@@ -4,9 +4,19 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+## [2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.1.0) - 2026-12-07
+
+Assists let you play to the end at your own pace.
+
 ### Added
 
 - A new **Assist** tab under Options has **Infinite hearts** and **Infinite rupees** for players who want to reach the end without the full challenge ([#4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/4)). Each player keeps their own settings, and they can be changed from the pause menu. Hits still knock you back, and a Max rupees challenge still caps the wallet. Turning Infinite rupees off keeps the rupees you have. Saves are unchanged.
+
+Validation: 48 host tests pass, and the release delta matches a clean source build. The new device tests compile but have not yet run on a device.
+
+From v2.0.0, update from **Options > About > Updates**, or run the **patch installer ZIP** under Assets. Existing saves remain compatible.
+
+[Changes from v2.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.0.0...v2.1.0).
 
 ## [2.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.0.0) - 2026-09-23
 
