@@ -246,6 +246,7 @@ Suite("Players screen", "menu", function() {
     });
     Test("Delete asks first and forgets the player's setup and date", function() {
         with (oMenu) { NovaSelectPlayer(2); NovaPlayedMark(); NovaSetupSave(); NovaGo("player", 2); }
+        global.NovaAssistSet("hearts", true);
         PressEvent(oMenu, "menu_input", oMenu, ev_step, ev_step_normal);
         Check("Delete player opens a dialog on Cancel", oMenu.NovaPlayerDialog && oMenu.NovaPlayerDialogFocus == 0 && oMenu.NovaPage == "player");
         PressEvent(oMenu, global.NovaCloseVerb(), oMenu, ev_step, ev_step_normal);
@@ -255,6 +256,10 @@ Suite("Players screen", "menu", function() {
         PressEvent(oMenu, "menu_input", oMenu, ev_step, ev_step_normal);
         Check("confirming deletes the player and returns to Players", global.Users[2].Name == "" && oMenu.NovaPage == "players" && !oMenu.NovaPlayerDialog);
         Check("deleting forgets the setup and last played date", oMenu.NovaPlayedText(2) == "" && oMenu.NovaSetupLoad(2).bonus == 0);
+        ini_open("nova-menu.ini");
+        var assist_kept = ini_key_exists("Assist", "Player2Hearts");
+        ini_close();
+        Check("deleting forgets the player's assists", !assist_kept);
         global.Users = PlayersUsers;
         global.UserIndex = PlayersUserIndex;
         with (oMenu) { NovaRememberPlayer(); NovaGo("home", 0); }

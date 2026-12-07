@@ -90,7 +90,13 @@ var challengeData = content.GetProperty("challenges");
 var challengeCode = "";
 foreach (var field in new[] { "Hearts", "Defense", "Rupees", "ShopPrices", "Curses" })
     challengeCode += "global.NovaChallenge" + field + " = " + challengeData.GetProperty("ChallengeMaxArray_" + field).GetRawText() + ";\n";
-group.QueueAppend("gml_GlobalScript___Menu", challengeCode + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/challenges.gml")));
+group.QueueAppend("gml_GlobalScript___Menu", challengeCode + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/challenges.gml"))
+    + "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/assist.gml")));
+// Assists: Infinite hearts drops every loss of hearts; Infinite rupees keeps the wallet full.
+Edit("gml_GlobalScript___Items", "function HealthAdd(arg0, arg1 = true)\n{",
+    "function HealthAdd(arg0, arg1 = true)\n{\n    if (arg0 < 0 && global.NovaAssistOn(\"hearts\")) arg0 = 0;");
+Edit("gml_Object_oHUD_Step_2", "if (AddRupees != 0)\n{",
+    "if (global.NovaAssistOn(\"rupees\"))\n{\n    AddRupees = 0;\n    global.Inventory_ItemData[40].Amount = global.NovaRupeeMax();\n}\nif (AddRupees != 0)\n{");
 Edit("gml_Object_oMenu_Create_0", "depth = -100;", "depth = -100;\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/challenge_menu.gml")));
 Edit("gml_GlobalScript___Users", "    global.Users[global.UserIndex].SaveData.Challenges = StructCopy(global.Challenges);",
     "    global.Users[global.UserIndex].SaveData.Challenges = StructCopy(global.Challenges);\n    global.Users[global.UserIndex].SaveData.NovaChallengeOptions = StructCopy(global.NovaChallengeOptions);");

@@ -219,6 +219,7 @@ function NovaPlayerDialogStep(close) {
         if (NovaPlayerDialogFocus == 1) {
             NovaSetupForget(global.UserIndex);
             NovaPlayedForget(global.UserIndex);
+            global.NovaAssistForget(global.UserIndex);
             User_Delete();
             NovaRestorePlayer();
             NovaGo("players", 0);

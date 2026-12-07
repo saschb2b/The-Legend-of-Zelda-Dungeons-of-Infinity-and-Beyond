@@ -34,12 +34,12 @@ Suite("Options", "menu", function() {
         OptionsPress("menu_input");
         var state = oMenu.NovaOptions;
         Check("home opens the Options list", oMenu.NovaPage == "options" && state.page == "list" && state.tab == 0);
-        Check("title Options ends with About", array_length(state.tabs) == 5 && state.tabs[4] == "About");
+        Check("title Options ends with Assist and About", array_length(state.tabs) == 6 && state.tabs[4] == "Assist" && state.tabs[5] == "About");
     });
     Test("the shoulders wrap between tabs and each tab keeps its row", function() {
         var state = oMenu.NovaOptions;
         OptionsPress("nova_bag_previous");
-        Check("left shoulder wraps to the last tab", state.tab == 4);
+        Check("left shoulder wraps to the last tab", state.tab == 5);
         OptionsPress("nova_bag_next");
         Check("right shoulder wraps to the first tab", state.tab == 0);
         OptionsOpenTab("Audio", 1);
@@ -112,6 +112,29 @@ Suite("Options", "menu", function() {
         OptionsPress("down");
         OptionsPress("menu_input");
         Check("Restore defaults resets only the current tab", state.page == "list" && global.NovaOptionGet("music") == 7 && global.NovaOptionGet("sfx") == 10 && !global.Gore);
+    });
+    Test("Assist toggles apply at once, belong to one player and restore with Defaults", function() {
+        var state = OptionsOpenTab("Assist", 0);
+        global.NovaAssistForget(0);
+        global.NovaAssistForget(1);
+        OptionsPress("right");
+        Check("right turns Infinite hearts on", global.NovaAssistOn("hearts") && !global.NovaAssistOn("rupees"));
+        OptionsPress("down");
+        OptionsPress("menu_input");
+        Check("confirm turns Infinite rupees on", global.NovaAssistOn("rupees"));
+        ini_open("nova-menu.ini");
+        var stored = ini_read_real("Assist", "Player0Hearts", 0) == 1 && ini_read_real("Assist", "Player0Rupees", 0) == 1;
+        ini_close();
+        Check("assists are stored under the player", stored);
+        global.UserIndex = 1;
+        Check("another player keeps assists off", !global.NovaAssistOn("hearts") && !global.NovaAssistOn("rupees") && global.NovaOptionGet("assist_hearts") == 0);
+        global.UserIndex = 0;
+        Check("switching back restores the player's assists", global.NovaAssistOn("hearts") && global.NovaOptionGet("assist_rupees") == 1);
+        OptionsPress("item");
+        OptionsPress("down");
+        OptionsPress("menu_input");
+        Check("Defaults turns both assists off", state.page == "list" && !global.NovaAssistOn("hearts") && !global.NovaAssistOn("rupees"));
+        global.NovaAssistForget(0);
     });
     Test("Controls groups the actions and keeps the menu buttons fixed", function() {
         var state = oMenu.NovaOptions;
@@ -235,7 +258,7 @@ Suite("Options", "menu", function() {
         OptionsPress("menu_input");
         Check("Credits opens from About", oMenu.NovaPage == "credits");
         OptionsPress(global.NovaCloseVerb());
-        Check("Credits returns to its About row", oMenu.NovaPage == "options" && state.tab == 4 && state.focus == 1);
+        Check("Credits returns to its About row", oMenu.NovaPage == "options" && state.tab == 5 && state.focus == 1);
         OptionsPress("item");
         Check("About has no defaults", state.page == "list");
     });
