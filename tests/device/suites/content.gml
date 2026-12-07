@@ -148,6 +148,55 @@ Suite("Challenge effects", "gameplay", function() {
     });
 });
 
+// Infinite hearts and rupees from the Assist tab, through the game's own HealthAdd and HUD step.
+Suite("Assists", "gameplay", function() {
+    BeforeAll(function() {
+        AssistSaved = {hearts: global.Inventory_ItemData[17].Amount, containers: global.Inventory_ItemData[18].Amount,
+            rupees: global.Inventory_ItemData[40].Amount, add_rupees: oHUD.AddRupees, add_health: oHUD.AddHealth,
+            options: StructCopy(global.NovaChallengeOptions)};
+        global.NovaChallengeOptions = array_create(12, 0);
+    });
+    Test("Infinite hearts blocks every loss of hearts and still heals", function() {
+        global.NovaAssistSet("hearts", true);
+        global.Inventory_ItemData[18].Amount = 8;
+        global.Inventory_ItemData[17].Amount = 1;
+        HealthAdd(-4);
+        Check("lethal damage leaves the hearts", global.Inventory_ItemData[17].Amount == 1 && oLink.State != 4 && !instance_exists(oLinkDeath));
+        HealthAdd(2, false);
+        Check("healing still adds hearts", global.Inventory_ItemData[17].Amount == 3);
+        global.NovaAssistSet("hearts", false);
+        HealthAdd(-0.5);
+        Check("turning it off restores damage", global.Inventory_ItemData[17].Amount == 2.5);
+        oHUD.AddHealth = 0;
+    });
+    Test("Infinite rupees keeps the wallet full within the challenge cap", function() {
+        global.NovaAssistSet("rupees", true);
+        global.Inventory_ItemData[40].Amount = 10;
+        oHUD.AddRupees = -5;
+        with (oHUD) event_perform_object(oHUD, ev_step, ev_step_end);
+        Check("spending refills the wallet to four digits", global.Inventory_ItemData[40].Amount == 9999 && oHUD.AddRupees == 0);
+        global.NovaChallengeOptions[5] = 3;
+        with (oHUD) event_perform_object(oHUD, ev_step, ev_step_end);
+        Check("the Max rupees challenge still caps the wallet", global.Inventory_ItemData[40].Amount == 200);
+        global.NovaAssistSet("rupees", false);
+        oHUD.AddRupees = -5;
+        with (oHUD) event_perform_object(oHUD, ev_step, ev_step_end);
+        Check("turning it off keeps the rupees and spending works", global.Inventory_ItemData[40].Amount == 199);
+    });
+    Test("forgetting a player's assists turns them off", function() {
+        global.NovaAssistSet("hearts", true);
+        global.NovaAssistSet("rupees", true);
+        global.NovaAssistForget(global.UserIndex);
+        Check("both assists are off", !global.NovaAssistOn("hearts") && !global.NovaAssistOn("rupees"));
+        global.Inventory_ItemData[17].Amount = AssistSaved.hearts;
+        global.Inventory_ItemData[18].Amount = AssistSaved.containers;
+        global.Inventory_ItemData[40].Amount = AssistSaved.rupees;
+        oHUD.AddRupees = AssistSaved.add_rupees;
+        oHUD.AddHealth = AssistSaved.add_health;
+        global.NovaChallengeOptions = AssistSaved.options;
+    });
+});
+
 // The tests run in order against one Wall Master in a dungeon level with the challenge on.
 Suite("Wall Master", "gameplay", function() {
     BeforeAll(function() {

@@ -45,7 +45,7 @@ global.NovaOptionsLayout = function() {
         list_top: 47, list_bottom: 181, header_height: 13, binding_height: 16};
 };
 global.NovaOptionsState = function(context) {
-    var tabs = ["Game", "Display", "Audio", "Controls"];
+    var tabs = ["Game", "Display", "Audio", "Controls", "Assist"];
     if (context == "title") array_push(tabs, "About");
     return {context: context, tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", device: 0, confirm: "", confirm_focus: 0,
@@ -57,6 +57,7 @@ global.NovaOptionRows = function(tab) {
         case "Display": return ["crt", "square_pixels", "integer_scale", "gore"];
         case "Audio": return ["music", "sfx"];
         case "Controls": return ["gamepad", "keyboard"];
+        case "Assist": return ["assist_hearts", "assist_rupees"];
         case "About": return ["updates", "credits"];
     }
     return [];
@@ -73,6 +74,8 @@ global.NovaOptionInfo = function(row) {
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: "Remap controller buttons. Saved for this player."};
         case "keyboard": return {label: "Keyboard", kind: "link", fallback: 0, help: "Remap keyboard keys. Saved for this player."};
+        case "assist_hearts": return {label: "Infinite hearts", kind: "toggle", fallback: 0, help: "Hearts never drop, so you cannot be defeated. Hits still knock you back. Saved for this player."};
+        case "assist_rupees": return {label: "Infinite rupees", kind: "toggle", fallback: 0, help: "Your wallet stays full. Turning this off keeps the rupees. Saved for this player."};
         case "updates": return {label: "Updates", kind: "link", fallback: 0, help: "Check for a newer patch and read what changed."};
         case "credits": return {label: "Credits", kind: "link", fallback: 0, help: "The people behind Dungeons of Infinity."};
     }
@@ -92,6 +95,8 @@ global.NovaOptionGet = function(row) {
         case "gore": return global.Gore ? 1 : 0;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
+        case "assist_hearts": return global.NovaAssistOn("hearts") ? 1 : 0;
+        case "assist_rupees": return global.NovaAssistOn("rupees") ? 1 : 0;
         // A muted player keeps the device volume for when they unmute.
         case "music": return user.Prefs[1] ? round(global.MusicVol * 10) : 0;
         case "sfx": return user.Prefs[0] ? round(global.SFXVol * 10) : 0;
@@ -115,6 +120,8 @@ global.NovaOptionSet = function(row, value) {
             global.NovaIntegerScale = value == 1;
             global.NovaOptionWrite("Display", "IntegerScale", value);
             break;
+        case "assist_hearts": global.NovaAssistSet("hearts", value == 1); break;
+        case "assist_rupees": global.NovaAssistSet("rupees", value == 1); break;
         case "gore":
             global.Gore = value == 1;
             global.NovaOptionWrite("Preferences", "Gore", value);
