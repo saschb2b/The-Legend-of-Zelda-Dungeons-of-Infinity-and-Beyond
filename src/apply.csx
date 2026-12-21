@@ -125,6 +125,39 @@ Edit("gml_Object_oEnemy_Cannon_Step_0", "if (ShootReady && oLink.State == 12 && 
 Edit("gml_Object_oEnemy_Pikit_Tongue_Step_0",
     "if (!ItemGrabbed && !oLink.Invincible && !oLink.Cape && Dist >= GrabDist)",
     "if (!ItemGrabbed && !oLink.Invincible && !oLink.Cape && oLink.State != 20 && oLink.State != 21 && Dist >= GrabDist)");
+// Lighting_RoomRGB.w is unused by the final colour, which takes alpha from
+// the sprite. Carry each room's active range there, including during travel.
+// Empty holes below the high-water mark have zero RGB. Never stop at a hole.
+var lighting = Data.Shaders.ByName("shd_PixelRender");
+var fragment = lighting.GLSL_ES_Fragment.Content;
+const string pixelScript = "gml_GlobalScript___PixelRender";
+foreach (int room in new[] { 0, 1 }) {
+    string light = $"Lighting_LightArray_Pos{room}[i]";
+    string color = $"Lighting_LightArray_RGB{room}[i]";
+    string distance = $"Distance = length({light}.xy - v_vPosition) / {light}.z;";
+    fragment = ReplaceOnce(fragment, distance,
+        $"if (float(i) >= Lighting_RoomRGB{room}.w) break;\n" +
+        $"if (all(equal({color}, vec3(0.0)))) continue;\n" + distance);
+    var rgb = $"shader_set_uniform_f(global.uLighting_RoomRGB[{room}], arg7[0], arg7[1], arg7[2], ";
+    var count = $"_Room{room}.Lights_LastIndex + 1";
+    Edit(pixelScript, rgb + "1);", rgb + count + ");");
+    foreach (string field in new[] { "Pos", "RGB" }) {
+        var upload = $"shader_set_uniform_f_array(global.uLighting_LightArray_{field}[{room}], _Room{room}.Lights_{field});";
+        Edit(pixelScript, upload, $"if (arg1 && _Room{room}.Lights_LastIndex >= 0) " + upload);
+    }
+}
+// The palette lookup must advance even when a texel is smaller than the
+// precision of a half float. Keep the original base glow for a zero-radius lamp without dividing by zero.
+fragment = ReplaceOnce(fragment, "precision mediump float;",
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif");
+var lamp = "Distance = length(Lighting_Link_Pos.xy - v_vPosition) / Lighting_Link_Pos.z;";
+if (fragment.Split(lamp).Length != 3) throw new Exception("Expected two room lamps");
+fragment = fragment.Replace(lamp, "if (Lighting_Link_Pos.z <= 0.0) { Light.rgb += BaseLightIntensity * Lighting_Link_RGB; return Light * Pixel; }\n" + lamp);
+lighting.GLSL_ES_Fragment = Data.Strings.MakeString(fragment);
+foreach (string rain in new[] { "oRainDrop", "oRainSplash" }) {
+    Edit($"gml_Object_{rain}_Draw_0", "PixelRender_Normal();",
+        File.ReadAllText(Path.Combine(patchDir, "src/gml/render/rain.gml")));
+}
 var renderName = "gml_Object_oRender_Draw_64";
 var render = FlattenEnums(Read(renderName));
 var marker = "if (global.Users[global.UserIndex].Prefs[3])";

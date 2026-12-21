@@ -4,8 +4,34 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+## [2.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.1) - 2026-12-21
+
+[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+
+### What's changed
+
+- Rain now draws in groups, and lighting skips unused lights. This reduces the work per frame during movement on Android and other platforms. Walking speed and game rules are unchanged.
+- The [signed Android installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/doi-beyond-installer.apk) can fetch and verify the original directly from PortMaster. Tap **Download and patch**, or choose an existing ZIP for offline use. RecompLauncher can also skip the original ZIP prompt.
+- On touchscreens, the browser requests fullscreen when you start. Use the corners button to leave or re-enter fullscreen where supported. Turning quickly on the D-pad now clears the previous direction.
+- The browser draws fewer pixels in intermediate passes on touch devices and avoids running a burst of steps after a stall. The HUD stays at full resolution.
 - The browser player hides touch controls when you use a keyboard or connect a controller. Buttons light up under your fingers and fade on release. In portrait, the controls sit below the game.
-- Browser startup downloads both PortMaster parts together and checks and patches them in a background worker. The player lets the browser repaint and respond to input while the dungeon loads. Existing browser saves and remembered downloads still work.
+- Browser startup downloads both PortMaster parts together and checks and patches them in a background worker. Existing browser saves and remembered downloads still work.
+
+### Updating
+
+**Android** — Updating the installer alone leaves the old game in place. Run it again, save Beyond.zip, then extract the updated Beyond folder into Internal storage/gmrunner. Keep the Saves folder. [gmRunner 0.3.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#android) is still a separate app.
+
+**ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Dungeons-of-Infinity-and-Beyond-v2.2.1-Patch-Installer.zip).
+
+**Windows, Linux and macOS** — Download the [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Beyond-Desktop-Launcher.zip) and follow the [setup guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#desktop).
+
+These downloads contain no game or runtime. No save migration is needed. Save at a Save Tent before updating.
+
+### Testing
+
+Checked the game build, controller movement and drawing in the Linux runner, both browser players in Chrome, and installation and gameplay in an Android 14 emulator. The reported stalls on the Honor MagicPad 3 and Poco M8 running Android 16 still need confirmation on those devices. The Nova and Flip 2 hardware suites were not rerun.
+
+[Changes from v2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.0...v2.2.1).
 
 ## [2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.0) - 2026-12-21
 

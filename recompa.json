@@ -4,6 +4,6 @@
   "kind": "port-builder",
   "name": "Dungeons of Infinity and Beyond Installer",
   "systems": ["pc"],
-  "description": "Choose the original PortMaster zeldadoi.zip (1.1.6 VM) in the installer to apply Beyond locally. Extract Beyond.zip into Internal storage/gmrunner and open Beyond with gmRunner 0.3.1, installed separately.",
+  "description": "Tap Download and patch to fetch the original from PortMaster, or choose zeldadoi.zip (1.1.6 VM) offline. Extract Beyond.zip into Internal storage/gmrunner and open Beyond with gmRunner 0.3.1, installed separately.",
   "asset_pattern": "(?i)^doi-beyond-installer\\.apk$"
 }

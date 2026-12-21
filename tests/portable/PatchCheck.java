@@ -2,7 +2,7 @@ package io.github.saschb2b.beyond;
 
 import java.io.*;
 
-/** Run the same patch implementation the Android file picker calls. */
+/** Run the same patch implementation used by downloads and the Android picker. */
 final class PatchCheck {
     public static void main(String[] args) throws Exception {
         File directory = new File(args[0]);
@@ -17,7 +17,12 @@ final class PatchCheck {
         }
         try (InputStream source = new FileInputStream(args[1]);
              InputStream patch = new FileInputStream(delta)) {
-            Patch.build(source, patch, directory, result);
+            int[] progress = {0};
+            Patch.build(source, patch, directory, result, percent -> {
+                if (percent <= progress[0] || percent > 100) throw new AssertionError("Invalid progress");
+                progress[0] = percent;
+            });
+            if (progress[0] != 100) throw new AssertionError("Incomplete download");
         }
     }
 }

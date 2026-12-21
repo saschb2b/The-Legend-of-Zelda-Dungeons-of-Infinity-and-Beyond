@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dungeons of Infinity and Beyond</title>
 <link rel="stylesheet" href="touch.css">
 <style>
@@ -58,6 +58,7 @@ folder.onchange = async () => {
   for (const name of ['data.win', 'data/data_r', 'data/data_d', 'audiogroup1.dat', 'audiogroup2.dat', 'patch-version.txt']) {
     if (!files.some(([path]) => name === path)) return fail('Choose the Beyond folder containing ' + name + '.');
   }
+  browserControls.enterFullscreen();
   choose.disabled = true;
   message.textContent = 'Opening the dungeon…';
   try {

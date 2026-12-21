@@ -38,7 +38,7 @@ Extract the [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zel
 
 Later, run just the second command. You can also use `--runner path/to/gmrunner`. The default data folder is `Dungeons of Infinity and Beyond` in your home directory. New versions use a fresh game folder and keep the same `savedata`. Pass `--data-dir` to keep a separate profile.
 
-**RecompLauncher** reads [the launcher manifest](../recomplauncher.json) from the root of the desktop ZIP. Supply the original PortMaster ZIP when prompted and make Python and gmRunner available on PATH. The launcher passes its own data folder and offers **Open Saves Folder**. To make a local archive, run `python3 -m platforms.desktop .build/Beyond.zip`. You can also extract it yourself and run `Beyond.cmd` or `Beyond.sh`.
+**RecompLauncher** reads [the launcher manifest](../recomplauncher.json) from the root of the desktop ZIP. Make Python and gmRunner available on PATH. Skip the optional ZIP to download from PortMaster on first launch, or select your original ZIP to install offline. The launcher passes its own data folder and offers **Open Saves Folder**. To make a local archive, run `python3 -m platforms.desktop .build/Beyond.zip`. You can also extract it yourself and run `Beyond.cmd` or `Beyond.sh`.
 
 ## Steam Deck and Flatpak
 
@@ -57,7 +57,7 @@ The first launch needs internet access to get the original ZIP. The built Flatpa
 
 [Open the browser player](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Start game**. Allow about 100 MiB for the original PortMaster files plus the patch and player. Your browser verifies the download and applies the patch locally. Leave **Remember the game in this browser** checked to reuse the original files. If the download fails, expand **Already have the original ZIP?** and choose the unopened 1.1.6 VM ZIP.
 
-Use a browser with WebGL and site storage enabled. On a phone, hold it upright for controls below the picture or turn it sideways for a larger picture with translucent controls. Buttons light up while pressed. Slide your thumb around the D-pad to move, including diagonally. **A** confirms or interacts, **B** goes back or swings the sword, **Select** pauses and **Start** opens inventory.
+Use a browser with WebGL and site storage enabled. On touchscreens, **Start game** requests fullscreen. Use the corners button at the right edge (below the picture in portrait) to enter or exit fullscreen if your browser supports it. On a phone, hold it upright for controls below the picture or turn it sideways for a larger picture with translucent controls. Buttons light up while pressed. Slide your thumb around the D-pad to move, including diagonally. **A** confirms or interacts, **B** goes back or swings the sword, **Select** pauses and **Start** opens inventory.
 
 Use Enter to confirm, the arrow keys to move and Ctrl for the sword. Pressing a key hides the touch controls. Tap the picture to bring them back. A connected controller keeps the controls hidden while the browser detects it.
 
@@ -78,9 +78,11 @@ Open `.build/browser/index.html` in a browser with WebGL, IndexedDB and folder s
 
 On ARM64 Android you can [prepare Beyond.zip in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) and start at step 2. For the native route use the [signed Beyond Installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk) and [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/releases/tag/v0.3.1). To build the installer locally, see [Testing](TESTING.md#portable-checks).
 
-1. Choose the intact original ZIP in **Beyond Installer**. Save the resulting `Beyond.zip` to Downloads.
+1. In **Beyond Installer**, tap **Download and patch** to fetch and verify the 44 MiB original from PortMaster. For offline installation, tap **Choose PortMaster ZIP** and pick the intact original. Save the resulting `Beyond.zip` to Downloads.
 2. Extract it into `Internal storage/gmrunner`. Check that you have `gmrunner/Beyond/data.win`.
-3. Open gmRunner, enable its shared storage option and select **Beyond**. The installer uses only the files you pick. gmRunner handles access to the game folder separately.
+3. Open gmRunner, enable its shared storage option and select **Beyond**. The installer uses the system file picker to save the ZIP. gmRunner handles access to the game folder separately.
+
+When updating, run the new installer and extract the new ZIP again. Keep the separate `gmrunner/Saves` folder. Updating the APK alone leaves the old game in place.
 
 Alternatively, run `python3 portable.py android --output .build/android-game --with-runner` on a computer. Install the downloaded runner APK and copy the exported `gmrunner/Beyond` folder into place.
 

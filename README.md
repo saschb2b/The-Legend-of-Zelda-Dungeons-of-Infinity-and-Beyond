@@ -6,9 +6,9 @@ Dungeons of Infinity is a fan-made Zelda roguelike. The Beyond patch keeps the f
 
 [**Play in browser**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) · [**Downloads by platform**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) · [**Download the PortMaster installer**](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) · [Installation](#install) · [Screens](#screens) · [Controls](#controls) · [What's changed](CHANGELOG.md)
 
-The browser downloads and patches the game automatically. Touch controls sit below the game in portrait and fade over the edges in landscape. A key press or a connected controller hides them. Save at a Save Tent and return in the same browser.
+Press Play to download and patch the game automatically. On touchscreens the player requests fullscreen where supported. Touch controls sit below the game in portrait and fade over the edges in landscape. A key press or a connected controller hides them. Save at a Save Tent and return in the same browser.
 
-**Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers the desktop launcher for Windows, Linux and macOS, the signed Android installer and setup for Steam Deck, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The installation steps below are for ROCKNIX.
+**Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers the desktop launcher for Windows, Linux and macOS, the signed Android installer and setup for Steam Deck, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The Android installer and desktop launcher can download the original from PortMaster for you. The installation steps below are for ROCKNIX.
 
 ![Dungeons of Infinity on a 16:9 Retroid Pocket Flip 2, with equipment, pendants and crystals left of the playfield and the minimap and floor progress to its right](docs/screenshots/widescreen.png)
 

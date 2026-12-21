@@ -2,6 +2,7 @@ package io.github.saschb2b.beyond;
 
 import java.io.*;
 import java.security.*;
+import java.util.function.IntConsumer;
 import java.util.zip.*;
 
 /** The installer reads only the known ZIP. Nothing from the port is ever executed. */
@@ -17,11 +18,22 @@ final class Patch {
     }
 
     static void copy(InputStream in, OutputStream out, long limit) throws IOException {
+        copy(in, out, limit, null);
+    }
+
+    private static void copy(InputStream in, OutputStream out, long limit, IntConsumer progress) throws IOException {
+        final long size = limit;
+        int previous = 0;
         byte[] buffer = new byte[65536];
         for (int n; (n = in.read(buffer)) != -1;) {
             limit -= n;
             if (limit < 0) throw new IOException("File is too large.");
             out.write(buffer, 0, n);
+            if (progress != null) {
+                int percent = (int) (100 * (size - limit) / size);
+                if (percent > previous) progress.accept(percent);
+                previous = percent;
+            }
         }
     }
 
@@ -50,11 +62,16 @@ final class Patch {
 
     static void build(InputStream source, InputStream delta, File cache, File result)
             throws IOException, NoSuchAlgorithmException {
+        build(source, delta, cache, result, null);
+    }
+
+    static void build(InputStream source, InputStream delta, File cache, File result, IntConsumer progress)
+            throws IOException, NoSuchAlgorithmException {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         File temp = File.createTempFile("original", ".zip", cache);
         try (DataInputStream patch = new DataInputStream(new BufferedInputStream(delta))) {
             try (OutputStream disk = new DigestOutputStream(new FileOutputStream(temp), sha)) {
-                copy(source, disk, patch.readLong());
+                copy(source, disk, patch.readLong(), progress);
             }
             verify(sha.digest(), read(patch, 32), "PortMaster ZIP");
             try (ZipFile port = new ZipFile(temp);
