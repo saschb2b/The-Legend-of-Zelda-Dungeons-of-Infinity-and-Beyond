@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.saschb2b.beyond">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <queries><package android:name="org.gmrunner.app" /></queries>
-    <application android:icon="@drawable/installer" android:label="Beyond Installer" android:allowBackup="false"
+    <application android:icon="@drawable/installer" android:label="Beyond Installer" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Installer" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden">

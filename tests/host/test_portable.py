@@ -101,6 +101,20 @@ class PortableTests(unittest.TestCase):
         self.assertEqual(len(list(self.out.glob('game-*'))), 2)
         self.assertEqual(call.call_args.args[0][-2:], ['--save-dir', save.parent.as_posix()])
 
+    @patch('portable.gmrunner.adapt', return_value=b'converted')
+    @patch('portable.subprocess.call', return_value=0)
+    def test_first_launch_downloads_once_without_an_input(self, call, adapt):
+        self.manifest['upstream_url'] = self.zip.as_uri()
+        self.save_manifest()
+        with patch('portable.download', wraps=portable.download) as download:
+            portable.play(self.out, None, 'runner')
+            portable.play(self.out, None, 'runner')
+        download.assert_called_once()
+        self.assertEqual(download.call_args.args[0], self.manifest['upstream_url'])
+        self.assertEqual(download.call_args.args[2], self.manifest['upstream_sha256'])
+        self.assertEqual(call.call_count, 2)
+        adapt.assert_called_once()
+
     def test_bad_paths_fail_before_extraction(self):
         for name in ('../game', 'data/../../file', 'data/C:/file', 'data/a\\b', 'unrelated'):
             with self.subTest(name=name), ZipFile(io.BytesIO(), 'w') as game:
@@ -165,6 +179,8 @@ class DistributionTests(unittest.TestCase):
             with ZipFile(path) as archive:
                 manifest = json.loads(archive.read('recomplauncher.json'))
                 self.assertEqual(set(archive.namelist()), set(desktop.FILES) | set(manifest['start']['program']))
+                self.assertTrue(manifest['inputs'][0]['optional'])
+                self.assertEqual(manifest['start']['args'], ['--data-dir', '{data}', '--upstream-zip={input:game}'])
                 self.assertIn('installer/patches/game.droid.bsdiff', archive.namelist())
                 self.assertTrue(archive.getinfo('Beyond.sh').external_attr >> 16 & 0o111)
                 self.assertFalse(any(name.endswith(('.win', '.so', '.droid', '.zip', '.exe', '.apk'))

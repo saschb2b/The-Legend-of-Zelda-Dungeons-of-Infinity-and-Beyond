@@ -33,6 +33,78 @@ def copy_controls(folder):
     (folder / 'touch.css').write_text(css)
 
 
+def webgl(renderer):
+    header = renderer.with_suffix('.h')
+    # The game submits the same uniforms per sprite. Only cross the WebGL
+    # boundary when their value changes. Keep each program's own state.
+    edit(header, '    void useProgram(Program& p);', """
+    void useProgram(Program& p);
+    uint32_t boundProgram_ = 0;
+    void bindProgram(uint32_t id);""")
+    edit(header, 'struct Program {', '''struct Program {
+        std::unordered_map<int, std::vector<float>> uniforms;''')
+    edit(renderer, """    if (!shaderValid(shader) || location < 0) return;
+    flush();
+    Program& p = programs_[shader];
+    UseProgram(p.id);""", """    if (!shaderValid(shader) || location < 0 || count <= 0 || components <= 0) return;
+    Program& p = programs_[shader];
+    const size_t n = static_cast<size_t>(components) * count;
+    auto& previous = p.uniforms[location];
+    if (previous.size() == n && !std::memcmp(previous.data(), values, n * sizeof(float))) return;
+    previous.assign(values, values + n);
+    flush();
+    bindProgram(p.id);""")
+    edit(renderer, 'void Renderer::useProgram(Program& p) {\n    UseProgram(p.id);', """
+void Renderer::bindProgram(uint32_t id) {
+    if (id == boundProgram_) return;
+    UseProgram(id);
+    boundProgram_ = id;
+}
+
+void Renderer::useProgram(Program& p) {
+    bindProgram(p.id);""")
+    for expr in ['p.id', 'programs_[shader_].id', 'programs_[shader].id']:
+        edit(renderer, f'UseProgram({expr});', f'bindProgram({expr});')
+
+    # The world is drawn at 4x and then reduced again. On touch devices
+    # rasterize these passes at 2x, retaining half-pixel steps, logical
+    # coordinates, texture UVs, the full-size backbuffer and native HUD.
+    edit(renderer, '#include "GL.h"', '#include "GL.h"\n#include <emscripten.h>')
+    edit(header, 'struct Target {', 'struct Target {\n        int scale = 1;')
+    edit(header, '    bool enabled_ = false, gles_ = false;', """
+    int scale() const { return target_ < 0 ? 1 : targets_[target_].scale; }
+    bool enabled_ = false, gles_ = false;""")
+    edit(renderer, '    t.live = true;', """
+    t.live = true;
+    if (((w == 1600 && h == 900) || (w == 1024 && h == 896)) &&
+        EM_ASM_INT({ return navigator.maxTouchPoints > 0; })) {
+        t.scale = 2;
+        w /= 2;
+        h /= 2;
+    }""")
+    edit(renderer, 'DEPTH_COMPONENT16, t.w, t.h);', 'DEPTH_COMPONENT16, t.w / t.scale, t.h / t.scale);')
+    edit(renderer, '    Viewport(x, gy, w, h);', """
+    const int s = scale();
+    Viewport(x / s, gy / s, w / s, h / s);""")
+    edit(renderer, '    Scissor(x, targetFlipped_ ? y : targetH_ - y - h, w, h);', """
+    const int s = scale();
+    Scissor(x / s, (targetFlipped_ ? y : targetH_ - y - h) / s, (w+s-1) / s, (h+s-1) / s);""")
+    edit(renderer, '    ReadPixels(x, gy, w, h, RGBA, UNSIGNED_BYTE, rgba);', """
+    if (scale() == 2) {
+        const int ox = x & 1, oy = gy & 1;
+        const int cols = (w + ox + 1) / 2, rows = (h + oy + 1) / 2;
+        std::vector<uint8_t> pixels(4 * cols * rows);
+        ReadPixels((x-ox)/2, (gy-oy)/2, cols, rows, RGBA, UNSIGNED_BYTE, pixels.data());
+        for (int j = 0; j < h; ++j)
+            for (int i = 0; i < w; ++i) {
+                int offset = ((j + oy) / 2) * cols + (i + ox) / 2;
+                std::memcpy(rgba + 4*(j*w+i), pixels.data() + 4*offset, 4);
+            }
+        return;
+    }
+    ReadPixels(x, gy, w, h, RGBA, UNSIGNED_BYTE, rgba);""")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-zip', type=Path)
@@ -119,9 +191,21 @@ find_package(SDL2 CONFIG QUIET)''')
             EM_ASM({ Module['onGameReady'](); });
         }
         double t = platform.now();""")
-    edit(host, 'while (!quit) {', 'while (!quit) {\n        emscripten_sleep(0);')
-    edit(host, 'if (wait > 0.002) SDL_Delay(static_cast<Uint32>((wait - 0.001) * 1000));',
-         'if (wait > 0.002) emscripten_sleep(static_cast<unsigned>(wait * 1000));')
+    # Yield once per iteration, including early exits for menus and focus.
+    # A slow draw must not enqueue a burst of catch-up steps between paints.
+    edit(host, 'while (!quit) {', """
+    unsigned sleepMs = 0;
+    while (!quit) {
+        emscripten_sleep(sleepMs);
+        sleepMs = 0;""")
+    edit(host, """            double wait = nextFrame - platform.now();
+            if (wait > 0.002) SDL_Delay(static_cast<Uint32>((wait - 0.001) * 1000));
+            while (platform.now() < nextFrame) {
+            }
+            if (platform.now() - nextFrame > 0.25) nextFrame = platform.now();  // fell far behind: resync""", """
+            const double now = platform.now();
+            if (nextFrame < now - period) nextFrame = now;
+            if (nextFrame > now) sleepMs = static_cast<unsigned>((nextFrame - now) * 1000);""")
     # WebGL 1 validates loop bounds at compile time. Walk at most one texture
     # height while keeping the pixel shader's original early exit.
     renderer = source / 'src/render/Renderer.cpp'
@@ -132,10 +216,7 @@ find_package(SDL2 CONFIG QUIET)''')
             body.replace(row, loop.size(), "for(int row=0; row<4096; ++row){"
                 "float i=corner.y+float(row)*u_pixelSize.y; if(i>=u_Uvs.w)break;");
         return out + body;''')
-    # Some effects send an empty vector array. WebGL rejects a zero-count
-    # uniform2fv call, while desktop GL treats it as a no-op.
-    edit(renderer, 'uint32_t type = uniformType(shader, location);',
-         'if (count <= 0) return;\n    uint32_t type = uniformType(shader, location);')
+    webgl(renderer)
     # Native WebAssembly exceptions avoid a JS round trip on the interpreter's
     # hot path. Older browsers need Asyncify and its compatible exception ABI.
     for name, jspi, exceptions in [('player-jspi', 'ON', '-fwasm-exceptions'), ('player', 'OFF', '-fexceptions')]:

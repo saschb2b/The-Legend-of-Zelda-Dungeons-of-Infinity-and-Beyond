@@ -110,7 +110,9 @@ fetch('https://api.github.com/repos/' + repo + '/releases/latest')
     if (available(apk)) Object.assign(systems.android, {
       title: 'Android installer', label: 'Download installer APK', href: base + apk,
       prepare: true,
-      details: 'Use the signed installer with your PortMaster ZIP or prepare the game in your browser to download the original automatically. Play with gmRunner on ARM64 Android.'
+      details: release.tag_name === 'v2.2.0'
+        ? 'Choose the PortMaster ZIP in the installer or download automatically in your browser. Play with gmRunner on ARM64 Android.'
+        : 'Download the original from PortMaster in the signed installer or your browser. You can also choose a ZIP offline. Play with gmRunner on ARM64 Android.'
     });
     choose();
   }).catch(() => {});

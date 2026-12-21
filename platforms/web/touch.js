@@ -54,6 +54,38 @@ const browserControls = (() => {
   button(utilities, 'menu', 'Menu');
   document.body.append(overlay);
 
+  // Fullscreen needs the original user gesture, before downloads or WASM
+  // startup. Leave the player usable when the browser denies the request.
+  const root = document.documentElement;
+  const screenButton = document.createElement('button');
+  screenButton.id = 'fullscreen';
+  screenButton.type = 'button';
+  screenButton.hidden = true;
+  document.body.append(screenButton);
+  const supported = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const fullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
+  async function setFullscreen(enter) {
+    if (!supported || !!fullscreen() === enter) return;
+    try {
+      if (!enter) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (root.requestFullscreen) await root.requestFullscreen({navigationUI: 'hide'});
+      else await root.webkitRequestFullscreen();
+    } catch { /* The toggle allows a retry after the game opens. */ }
+  }
+  function screenChanged() {
+    clear();
+    screenButton.title = fullscreen() ? 'Exit fullscreen' : 'Enter fullscreen';
+    screenButton.setAttribute('aria-label', screenButton.title);
+    screenButton.setAttribute('aria-pressed', String(!!fullscreen()));
+  }
+  document.addEventListener('fullscreenchange', screenChanged);
+  document.addEventListener('webkitfullscreenchange', screenChanged);
+  screenButton.onclick = () => {
+    setFullscreen(!fullscreen());
+    document.getElementById('canvas').focus();
+  };
+  screenChanged();
+
   function update() {
     let next = 0;
     for (const mask of fingers.values()) next |= mask;
@@ -95,7 +127,7 @@ const browserControls = (() => {
   }, true);
   // A tap on the picture restores the controls without firing a hidden action.
   window.addEventListener('pointerdown', event => {
-    if (overlay.contains(event.target)) return;
+    if (overlay.contains(event.target) || event.target === screenButton) return;
     touch = event.pointerType === 'touch' || event.pointerType === 'pen';
     if (touch) refreshPads();
     else show();
@@ -117,6 +149,9 @@ const browserControls = (() => {
     const {pointerId, clientX: x, clientY: y} = event;
     const control = event.target;
     if (control === dpad) {
+      // A thumb can cross several sectors between two frames. Never
+      // submit the previous sector along with its replacement.
+      tapped &= ~(flags.up | flags.down | flags.left | flags.right);
       fingers.set(pointerId, direction(x, y));
     } else {
       const target = document.elementFromPoint(x, y)?.closest('[data-key]');
@@ -134,13 +169,18 @@ const browserControls = (() => {
     if (fingers.has(event.pointerId)) point(event);
   });
   function release(event) {
+    if (event.type !== 'pointerup') tapped &= ~fingers.get(event.pointerId);
     if (fingers.delete(event.pointerId)) update();
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) overlay.addEventListener(type, release);
   overlay.addEventListener('contextmenu', event => event.preventDefault());
 
   return {
+    enterFullscreen() {
+      if (touch) setFullscreen(true);
+    },
     onGameReady() {
+      screenButton.hidden = !supported;
       // The title starts on a black frame but already accepts input.
       ready = true;
       opening.textContent = 'Ready';
@@ -158,6 +198,8 @@ const browserControls = (() => {
       return state;
     },
     stop() {
+      screenButton.hidden = true;
+      if (fullscreen() === root) setFullscreen(false);
       ready = false;
       opening.classList.remove('ready');
       document.body.classList.remove('opening');

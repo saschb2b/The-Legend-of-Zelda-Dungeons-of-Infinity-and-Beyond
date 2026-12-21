@@ -49,7 +49,7 @@ python3 -m platforms.build_runner
 python3 -m tests.portable.check
 ```
 
-The check uses the verified `.build/port.zip`, validates RecompLauncher's ZIP fingerprint and starts a fresh adventure in the Linux runner. It requires the dungeon and a draw call from the player event. It also verifies the mobile save name and compares the Android Java patcher's full output against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
+The check uses the verified `.build/port.zip`, validates RecompLauncher's ZIP fingerprint and starts a fresh adventure in the Linux runner. It compares the player position against controller holds, releases, a reversal and both camera draws in the opening rain. It also checks the number of shader changes to catch regressions in rain batching. It also verifies the mobile save name and compares the Android Java patcher's full output against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
 
 For a new gmRunner version, review the reserved variable names in `SequenceLib.cpp`, the VM variable import, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
 
@@ -73,11 +73,11 @@ The player downloads two parts from the pinned PortMaster source commit because 
 
 In a fresh browser profile, record startup in the Performance panel. The page should repaint throughout the download, patch and first room. Test both the JSPI player and the Asyncify fallback in a browser without JSPI. Check a second launch with the original download cached, and verify that **Forget download** leaves the save database intact.
 
-On a phone, try moving and swinging together. Check the translucent controls in landscape, rotate to portrait and verify that the entire game is above the controls. Press a key while moving and check that movement stops. Tap to restore the controls. Connect a controller, press a button so the browser can detect it and check that the controls stay hidden until disconnection.
+On a phone, verify fullscreen entry from Start game, exit and re-entry from the corners button, and normal play when fullscreen is unavailable. Try moving and swinging together. Check the translucent controls in landscape, rotate to portrait and verify that the entire game is above the controls. Press a key while moving and check that movement stops. Tap to restore the controls. Connect a controller, press a button so the browser can detect it and check that the controls stay hidden until disconnection.
 
 ### Android installer
 
-Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Check ZIP selection, rejection of a wrong file, cancellation, save location and the extracted game with the separate gmRunner app.
+Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Try Download and patch without a local ZIP. Confirm that a failed download allows a retry or offline ZIP selection. Verify rejection of a wrong file, cancellation and save location. Compare the extracted game with the desktop export and open it with the separate gmRunner app.
 
 The debug key stays in that folder. For an authorized release build, use `--keystore /private/path/key.jks --alias beyond` and provide `BEYOND_STORE_PASSWORD` through the environment. Always use the same release certificate. The embedded [Recompa manifest](https://recompa.app/sdk/) matches only `doi-beyond-installer.apk`. Catalog discovery also requires the repository topic and an eligible published release. The [RecompLauncher manifest](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) ships inside the local desktop ZIP. No catalog submission or additional publication is part of the PortMaster release procedure.
 

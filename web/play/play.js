@@ -107,6 +107,7 @@ async function install(file) {
 
 async function openGame(file) {
   if (busy) return;
+  if (!device) browserControls.enterFullscreen();
   busy = true;
   showChoice();
   try {
@@ -131,6 +132,7 @@ async function openGame(file) {
       start(files);
     }
   } catch (error) {
+    if (!device) browserControls.stop();
     busy = false;
     showChoice();
     if (!remembered) $('manual').open = true;

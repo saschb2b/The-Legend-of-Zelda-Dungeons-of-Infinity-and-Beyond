@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -38,17 +39,36 @@ def android(work, expected):
 
 
 def smoke(work, runner):
-    result = subprocess.run([runner, '--headless', '--fast', '--trace', '--frames', '210',
-                             '--press', '40:ENTER,100:ENTER,165:ENTER', '--save-dir',
+    result = subprocess.run([runner, '--headless', '--fast', '--trace', '--frames', '358',
+                             '--press', '1:PAD12,40:PAD1,100:PAD1,165:PAD1',
+                             '--input', '222:PAD12:down,273:PAD12:up,275:PAD14:down,301:PAD14:up,'
+                             '305:PAD15:down,355:PAD15:up', '--save-dir',
                              (work / 'saves').as_posix(), (work / 'desktop/Beyond').as_posix()],
-                            env={**os.environ, 'GMR_TRACE_CALL': 'draw_sprite'}, timeout=90,
+                            env={**os.environ, 'GMR_TRACE_CALL': 'draw_sprite,shader_set',
+                                 'GMR_DUMP_OBJ': 'oLink', 'GMR_DUMP_EVERY': '1'}, timeout=90,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     trace = result.stdout
-    if (result.returncode or '[room] -> Room_Dungeon' not in trace
-            or 'from gml_Object_oLink_Draw_0)' not in trace or '[gml] error' in trace):
+    if result.returncode or '[room] -> Room_Dungeon' not in trace or '[gml] error' in trace:
         print(trace[-1800:])
-        raise RuntimeError('The opening dungeon or player draw event failed')
-    print('Reached the opening dungeon and drew the player.')
+        raise RuntimeError('The opening dungeon failed')
+    # Input events apply to the following step. Compare both cameras with the
+    # simulation through holds, releases and a reversal in the opening rain.
+    positions = {int(n): (float(x), float(y)) for n, x, y in re.findall(
+        r'\[dump\] step (\d+) oLink .*? x=([.\d]+) y=([.\d]+)', trace)}
+    draws = {}
+    for n, x, y in re.findall(r'\[call\] step (\d+) draw_sprite\(\d+, [^,]+, ([.\d]+), ([.\d]+)\)'
+                              r' = undefined  \(from gml_Object_oLink_Draw_0\)', trace):
+        draws.setdefault(int(n), []).append((float(x), float(y)))
+    for n in range(223, 359):
+        x, y = positions[n - 1]
+        dx = -1.5 if 276 <= n <= 301 else 1.5 if 306 <= n <= 355 else 0
+        dy = -1.5 if n <= 273 else 0
+        if positions[n] != (x + dx, y + dy) or draws.get(n, []).count(positions[n]) < 2:
+            raise RuntimeError(f'Unexpected movement or draw at step {n}: {positions[n]}, {draws.get(n)}')
+    changes = trace.count('[call] step 240 shader_set(')
+    if not 0 < changes < 140:
+        raise RuntimeError(f'Expected batched rain, got {changes} shader changes at step 240')
+    print(f'Checked controller steps and drawn positions in the opening rain ({changes} shader changes).')
 
 
 def main():
