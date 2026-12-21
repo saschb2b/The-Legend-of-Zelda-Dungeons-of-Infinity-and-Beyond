@@ -4,13 +4,25 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
-### Added
+## [2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.0) - 2026-12-21
 
-- [Play in a browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) with an automatic PortMaster download, touch controls and local saves. The [website](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/) also offers screenshots and platform downloads.
-- [Portable installer](docs/PLATFORMS.md) for local desktop, Steam Deck, browser, Android, iOS and Switch builds. These use gmRunner 0.3.1 with separate save locations. PortMaster's patch, controls, saves and update path are unchanged.
-- Android can apply the patch directly to a selected PortMaster ZIP. Added Recompa metadata, an Obtainium link for signed builds and a RecompLauncher desktop manifest. Catalogs and new release downloads are pending.
-- GitHub Actions signs and verifies the Android installer on stable version tags and keeps the APK and checksum as a build artifact for 14 days.
-- Experimental YoYo Loader packaging for Vita and developer exports for PS4 and PS5. These require additional runtimes or development tools and have not been tested on consoles.
+[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads). The browser downloads the original files from PortMaster, verifies them and applies Beyond on your device. Turn a phone sideways to use the D-pad and buttons.
+
+### Downloads
+
+- **ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Dungeons-of-Infinity-and-Beyond-v2.2.0-Patch-Installer.zip). See the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/README.md#install).
+- **Windows, Linux and macOS** — The [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Beyond-Desktop-Launcher.zip) includes the patch, launch scripts and a RecompLauncher manifest. Follow the [desktop setup guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#desktop) for Python and gmRunner.
+- **Android** — The [signed patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/doi-beyond-installer.apk) accepts the original PortMaster ZIP and includes Recompa metadata and an Obtainium update link. You can also [prepare the game in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) with an automatic download. Both routes use [gmRunner](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#android) separately.
+
+The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md) also covers a local Steam Deck build, iPhone, iPad and Switch setup. PlayStation support is experimental and requires additional tools. These downloads contain no game or runtime.
+
+### Saves and testing
+
+The PortMaster game and save format are unchanged from v2.1.0. No migration is needed. Browser saves stay in that browser, separate from handheld and desktop saves. Save at a Save Tent before leaving.
+
+The clean build matches the previous game byte for byte. Tested in desktop Chrome, Chrome touch emulation and the Linux runner. The Android installer was tested in an emulator. The Nova and Flip 2 hardware suites were not rerun for this release. Mac, iOS, Steam Deck and console hardware remain unverified.
+
+[Changes from v2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.1.0...v2.2.0).
 
 ## [2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.1.0) - 2026-12-07
 

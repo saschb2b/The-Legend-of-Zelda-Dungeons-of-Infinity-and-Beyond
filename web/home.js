@@ -83,6 +83,7 @@ function choose() {
   document.querySelector('#details').textContent = item.details;
   get.textContent = item.label;
   get.href = item.href;
+  document.querySelector('#prepare').hidden = !item.prepare;
   const help = document.querySelector('#guide');
   help.hidden = !item.guide;
   help.href = item.guide || guide;
@@ -101,10 +102,15 @@ fetch('https://api.github.com/repos/' + repo + '/releases/latest')
     const available = name => release.assets.some(a => a.name === name && a.browser_download_url === base + name);
     const patch = 'Dungeons-of-Infinity-and-Beyond-' + release.tag_name + '-Patch-Installer.zip';
     if (available(patch)) portmaster.href = base + patch;
+    const desktop = 'Beyond-Desktop-Launcher.zip';
+    if (available(desktop)) {
+      for (const id of ['windows', 'macos', 'linux']) systems[id].href = base + desktop;
+    }
     const apk = 'doi-beyond-installer.apk';
     if (available(apk)) Object.assign(systems.android, {
       title: 'Android installer', label: 'Download installer APK', href: base + apk,
-      details: 'Install the patcher and choose the original PortMaster ZIP. Play with gmRunner on ARM64 Android.'
+      prepare: true,
+      details: 'Use the signed installer with your PortMaster ZIP or prepare the game in your browser to download the original automatically. Play with gmRunner on ARM64 Android.'
     });
     choose();
   }).catch(() => {});
