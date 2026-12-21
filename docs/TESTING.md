@@ -38,6 +38,27 @@ The compiler can exit successfully after a script exception. The build requires 
 
 `--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and the device harness. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. CI uploads only `.build/build-report.json`. It never uploads full games, runtimes, saves, or instrumented builds.
 
+## Portable checks
+
+The [platform guide](PLATFORMS.md) lists local builds and their verification limits. Portable builds use the **checked-in installer delta**. Rebuilding the PortMaster sources alone does not update the portable game. Keep exports under `.build/` and out of release artifacts.
+
+After the normal build, with CMake, SDL2 development files and a JDK on PATH, run the following.
+
+```sh
+python3 -m platforms.build_runner
+python3 -m tests.portable.check
+```
+
+The check uses the verified `.build/port.zip`, validates RecompLauncher's ZIP fingerprint and starts a fresh adventure in the Linux runner. It requires the dungeon and a draw call from the player event. It also verifies the mobile save name and compares the Android Java patcher's full output against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
+
+For a new gmRunner version, review the reserved variable names in `SequenceLib.cpp`, the VM variable import, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
+
+### Android installer
+
+Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Check ZIP selection, rejection of a wrong file, cancellation, save location and the extracted game with the separate gmRunner app.
+
+The debug key stays in that folder. For an authorized release build, use `--keystore /private/path/key.jks --alias beyond` and provide `BEYOND_STORE_PASSWORD` through the environment. Always use the same release certificate. The embedded [Recompa manifest](https://recompa.app/sdk/) matches only `doi-beyond-installer.apk`. Catalog discovery also requires the repository topic and an eligible published release. The [RecompLauncher manifest](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) ships inside the local desktop ZIP. No catalog submission or additional publication is part of the PortMaster release procedure.
+
 ## Device suite
 
 ### Running it

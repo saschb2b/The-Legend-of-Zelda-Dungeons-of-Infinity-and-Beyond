@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.saschb2b.beyond">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+    <queries><package android:name="org.gmrunner.app" /></queries>
+    <application android:icon="@drawable/installer" android:label="Beyond Installer" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".Installer" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

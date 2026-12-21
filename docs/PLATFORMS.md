@@ -1,0 +1,93 @@
+# Playing Beyond on more systems
+
+[PortMaster on ROCKNIX](../README.md#install) remains the released handheld edition. The other targets below are local builds. Use a fresh profile for testing. There is no separate download on the 2.1.0 release.
+
+| System | What works so far |
+| --- | --- |
+| [Linux](#desktop) | Tested the opening dungeon, movement and inventory with SDL2. |
+| [Windows](#desktop) | Cross-built for x64. Tested startup and character drawing under Wine. |
+| [macOS](#desktop) | Native build instructions, pending a Mac test. |
+| [Steam Deck](#steam-deck-and-flatpak) | Local Flatpak build for Linux. A Deck test is still needed. |
+| [Browser](#browser) | Local WebAssembly player. Tested in desktop Chrome, including loading a player profile again. |
+| [Android](#android) | On-device installer and separate gmRunner app. Tested in an Android 14 emulator. |
+| [iPhone and iPad](#iphone-and-ipad) | Game folder and optional unsigned runner IPA, pending device tests. |
+| [Switch](#switch) | SD card layout and optional runner NRO, pending a hardware test. |
+| [Vita](#playstation-development) | Experimental YoYo Loader package. Requires an external ARMv7 runner. |
+| [PS4 and PS5](#playstation-development) | Developer inputs only. No installable PlayStation build. |
+
+## Getting started
+
+Use Python 3.11 or newer from the project root. On Windows, substitute `python` for `python3`. The scripts use the checked-in patch, verify the [original PortMaster 1.1.6 VM ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and build your game on your own machine. To reuse that ZIP offline, pass `--upstream-zip path/to/zeldadoi.zip` to the installer. Leave it intact.
+
+Keep exports private. They contain game files. Each export needs a **new folder**. On a device, keep the old folder until the new one runs and back up your saves before changing versions. Save progress at a Save Tent. The Wi-Fi updater in the game needs the PortMaster launcher. On other platforms, rerun the installer with the updated patch.
+
+## Desktop
+
+1. Install CMake, a C++17 compiler and SDL2 development files.
+   - Debian or Ubuntu users can run `sudo apt install build-essential cmake libsdl2-dev python3`.
+   - On macOS, install the Xcode command line tools and run `brew install python cmake sdl2`.
+   - On Windows, use the MSYS2 UCRT64 shell and run `pacman -S --needed mingw-w64-ucrt-x86_64-{python,gcc,cmake,ninja,SDL2}`. Launch from the same shell so the SDL2 and compiler DLLs are available.
+2. Run these commands. The first builds [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/tree/v0.3.1) from verified source. Skip it if you already have this version on PATH.
+
+   ```sh
+   python3 -m platforms.build_runner
+   python3 portable.py play
+   ```
+
+Later, run just the second command. You can also use `--runner path/to/gmrunner`. The default data folder is `Dungeons of Infinity and Beyond` in your home directory. New versions use a fresh game folder and keep the same `savedata`. Pass `--data-dir` to keep a separate profile.
+
+**RecompLauncher** reads [the launcher manifest](../recomplauncher.json) from the root of the desktop ZIP. Supply the original PortMaster ZIP when prompted and make Python and gmRunner available on PATH. The launcher passes its own data folder and offers **Open Saves Folder**. To make a local archive, run `python3 -m platforms.desktop .build/Beyond.zip`. You can also extract it yourself and run `Beyond.cmd` or `Beyond.sh`.
+
+## Steam Deck and Flatpak
+
+On an x86-64 Linux PC or in Desktop Mode, install Flatpak 1.16 or newer and the Freedesktop SDK and runtime. With Flathub configured, use these commands.
+
+```sh
+flatpak install --user flathub org.freedesktop.Sdk//25.08 org.freedesktop.Platform//25.08
+python3 -m platforms.flatpak
+flatpak install --user .build/Beyond.flatpak
+flatpak run io.github.saschb2b.Beyond
+```
+
+The first launch needs internet access to get the original ZIP. The built Flatpak contains the local runner and must stay private. Add the installed app to Steam as a non-Steam game and use a gamepad layout. Saves are under `~/.var/app/io.github.saschb2b.Beyond/data/beyond/savedata`.
+
+## Browser
+
+With CMake and an activated Emscripten SDK, build the local player and export the game separately.
+
+```sh
+python3 -m platforms.web.build .build/browser
+python3 portable.py web --output .build/web-game
+```
+
+Open `.build/browser/index.html` in a browser with WebGL, IndexedDB and folder selection. Choose `.build/web-game/Beyond`. The page loads the files locally. You can reuse the same folder from a desktop export. Enter confirms, arrow keys move and Ctrl swings the sword. Use the same browser and player location for each session. Clearing site storage or using private browsing can lose your saves. Mobile browser support depends on folder selection and touch input.
+
+## Android
+
+On an ARM64 Android device use the Beyond Installer and [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/releases/tag/v0.3.1). To build the installer locally, see [Testing](TESTING.md#portable-checks).
+
+1. Choose the intact original ZIP in **Beyond Installer**. Save the resulting `Beyond.zip` to Downloads.
+2. Extract it into `Internal storage/gmrunner`. Check that you have `gmrunner/Beyond/data.win`.
+3. Open gmRunner, enable its shared storage option and select **Beyond**. The installer uses only the files you pick. gmRunner handles access to the game folder separately.
+
+Alternatively, run `python3 portable.py android --output .build/android-game --with-runner` on a computer. Install the downloaded runner APK and copy the exported `gmrunner/Beyond` folder into place.
+
+**Recompa and Obtainium** will need a published, consistently signed installer APK. The [Recompa metadata](../recompa.json) describes a port builder. A release-signed build offers **Track installer updates in Obtainium**. You can also add [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) in [Obtainium](https://obtainium.imranr.dev/) and select `doi-beyond-installer.apk` once available. These update the installer. Run it again for new game data. Debug builds have a different signing key.
+
+## iPhone and iPad
+
+Run `python3 portable.py ios --output .build/ios-game --with-runner`. Sign and install the included gmRunner IPA with SideStore or AltStore Classic on iOS or iPadOS 17 or newer. Open it once. In Files, copy the exported `Beyond` folder to **On My iPhone** or **On My iPad → gmRunner**. Select the game in the app. See [gmRunner's mobile guide](https://github.com/KliffDesaix/gmrunner/blob/v0.3.1/docs/MOBILE.md).
+
+On both mobile platforms, keep `Saves/NovaAdventureStep` beside the game folders. On the touch pad, the **right** face button confirms and interacts and the **bottom** button swings the sword and backs out. The letters on the runner overlay follow Xbox positions. Open the runner menu to adjust on-screen controls.
+
+## Switch
+
+Run `python3 portable.py switch --output .build/switch-game --with-runner`. Copy the contents of the new folder to the SD card, preserving existing profiles. Launch `switch/gmrunner/gmrunner.nro` with full application memory and select Beyond. The game goes in `switch/gmrunner/games/Beyond`. A confirms and B backs out. Keep `switch/gmrunner/profiles/<account>/NovaAdventureStep`. See [gmRunner's Switch guide](https://github.com/KliffDesaix/gmrunner/blob/v0.3.1/docs/SWITCH.md).
+
+For Android, iOS or Switch, omit `--with-runner` if you already have the matching runner. The optional downloads are verified against pinned SHA-256 checksums.
+
+## PlayStation development
+
+**Vita** requires [YoYo Loader](https://github.com/Rinnegatamante/yoyoloader_vita#setup) and a compatible ARMv7 GameMaker VM runner from your own blank Android export. The PortMaster package only supplies ARM64. Run `python3 portable.py vita --vita-template blank.apk --output .build/vita-game`. The experimental archive goes at `ux0:data/gms/Beyond/game.apk`. Its library architecture is checked, but loader compatibility, memory limits and controls need a real device test.
+
+**PS4 and PS5** require access to a compatible licensed GameMaker VM console project and the corresponding platform SDK. Run `python3 portable.py ps4 --output .build/ps4-game` or use `ps5` and a new folder. Import `games/beyond` as Included Files and use the generated `boot.gml` in the first room's Create event. This uses [GameMaker's game_change](https://manual.gamemaker.io/monthly/en/GameMaker_Language/GML_Reference/General_Game_Control/game_change.htm). The exports contain the original patched VM data without gmRunner changes. Console compilation, deployment and runtime compatibility are unverified.
