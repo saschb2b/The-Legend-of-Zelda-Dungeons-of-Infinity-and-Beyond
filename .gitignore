@@ -6,3 +6,22 @@ __pycache__/
 *.zip
 
 !assets/arcade-resources.zip
+
+# Local exports, mobile signing and runner builds
+*.win
+*.unx
+*.apk
+*.idsig
+*.ipa
+*.nro
+*.jks
+*.keystore
+*.p12
+*.exe
+gmrunner
+player.js
+*.flatpak
+Beyond/
+**/games/beyond/
+savedata/
+Saves/

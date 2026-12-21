@@ -1,0 +1,164 @@
+import hashlib
+import io
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import portable
+from platforms import desktop
+from platforms.android.build import version_code
+from tests.host.test_install import binary_patch
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class PortableTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.zip = self.root / 'original game.zip'
+        self.out = self.root / 'export'
+        game = io.BytesIO()
+        with ZipFile(game, 'w') as inner:
+            for name in sorted(portable.REQUIRED):
+                inner.writestr('assets/' + name, b'ABC')
+            inner.writestr('lib/arm64-v8a/libyoyo.so', b'never copy this')
+        with ZipFile(self.zip, 'w') as outer:
+            outer.writestr('zeldadoi/zeldadoi.port', game.getvalue())
+            outer.writestr('zeldadoi/license/notice.txt', b'notice')
+        delta = binary_patch([(3, 0, 0)], b'\1\1\1', b'', 3)
+        self.manifest = dict(upstream_sha256=digest(self.zip.read_bytes()), version='1.0.0',
+                             original_game_sha256=digest(b'ABC'), patched_game_sha256=digest(b'BCD'),
+                             patched_game_size=3, patch_sha256=digest(delta))
+        (self.root / 'patches').mkdir()
+        (self.root / 'patches/game.droid.bsdiff').write_bytes(delta)
+        self.save_manifest()
+        self.enterContext(patch.object(portable, 'PAYLOAD', self.root))
+
+    def save_manifest(self):
+        (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
+
+    @patch('portable.gmrunner.adapt', return_value=b'converted')
+    def test_target_layouts_and_runtime_separation(self, adapt):
+        for target, path in [('android', 'gmrunner/Beyond'), ('switch', 'switch/gmrunner/games/Beyond'),
+                             ('desktop', 'Beyond'), ('ios', 'Beyond'), ('web', 'Beyond'),
+                             ('ps4', 'games/beyond'), ('ps5', 'games/beyond')]:
+            with self.subTest(target=target):
+                out = self.out / target
+                portable.export(target, out, self.zip)
+                game = out / path
+                self.assertEqual((game / 'data/data_d').read_bytes(), b'ABC')
+                self.assertEqual((game / 'license/notice.txt').read_bytes(), b'notice')
+                self.assertFalse(list(out.rglob('*.so')))
+                if target.startswith('ps'):
+                    self.assertEqual((game / 'game.win').read_bytes(), b'BCD')
+                    self.assertIn('/app0/games/beyond/game.win', (out / 'boot.gml').read_text())
+                else:
+                    self.assertEqual((game / 'data.win').read_bytes(), b'converted')
+                    config = (game / 'gmrunner.ini').read_bytes()
+                    self.assertEqual(b'map_a = gp_face2' in config, target == 'switch')
+        self.assertEqual(adapt.call_count, 5)
+        adapt.assert_called_with(b'BCD')
+
+    def test_every_checksum_precedes_publication(self):
+        for field in ('upstream_sha256', 'patch_sha256', 'original_game_sha256', 'patched_game_sha256'):
+            with self.subTest(field=field), patch.dict(self.manifest, {field: '0' * 64}):
+                self.save_manifest()
+                with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                    portable.export('ps4', self.out, self.zip)
+                self.assertFalse(self.out.exists())
+                self.assertFalse(list(self.root.glob('.beyond-*')))
+
+    def test_does_not_replace_an_existing_export(self):
+        self.out.mkdir()
+        (self.out / 'Users').write_bytes(b'save')
+        with self.assertRaises(FileExistsError):
+            portable.export('desktop', self.out, self.zip)
+        self.assertEqual((self.out / 'Users').read_bytes(), b'save')
+
+    @patch('portable.gmrunner.adapt', return_value=b'converted')
+    @patch('portable.subprocess.call', return_value=0)
+    def test_play_reuses_data_and_preserves_saves_across_versions(self, call, adapt):
+        runner = self.root / 'my runner'
+        portable.play(self.out, self.zip, runner)
+        save = self.out / 'savedata/Users'
+        save.write_bytes(b'keep me')
+        portable.play(self.out, None, runner)
+        adapt.assert_called_once()
+        self.manifest['version'] = '1.0.1'
+        self.save_manifest()
+        portable.play(self.out, self.zip, runner)
+        self.assertEqual(adapt.call_count, 2)
+        self.assertEqual(save.read_bytes(), b'keep me')
+        self.assertEqual(len(list(self.out.glob('game-*'))), 2)
+        self.assertEqual(call.call_args.args[0][-2:], ['--save-dir', save.parent.as_posix()])
+
+    def test_bad_paths_fail_before_extraction(self):
+        for name in ('../game', 'data/../../file', 'data/C:/file', 'data/a\\b', 'unrelated'):
+            with self.subTest(name=name), ZipFile(io.BytesIO(), 'w') as game:
+                game.writestr('assets/' + name, b'bad')
+                with self.assertRaisesRegex(ValueError, 'Unexpected asset path'):
+                    portable.assets(game)
+
+    @patch('portable.gmrunner.adapt', return_value=b'converted')
+    def test_failed_runner_download_discards_staging_directory(self, _adapt):
+        with patch('portable.urllib.request.urlopen', return_value=io.BytesIO(b'wrong')):
+            with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                portable.export('switch', self.out, self.zip, with_runner=True)
+        self.assertFalse(self.out.exists())
+        self.assertFalse(list(self.root.glob('.beyond-*')))
+
+    def test_vita_requires_external_armv7_and_copies_only_the_library(self):
+        template = self.root / 'blank.apk'
+        with self.assertRaisesRegex(ValueError, 'vita-template'):
+            portable.export('vita', self.out, self.zip)
+        library = 'lib/armeabi-v7a/libyoyo.so'
+        for marker in (b'\x02', b'\x01'):
+            lib = b'\x7fELF' + marker + b'\x01' + bytes(12) + b'\x28\x00'
+            with ZipFile(template, 'w') as apk:
+                apk.writestr(library, lib)
+                apk.writestr('assets/other', b'unrelated')
+            if marker == b'\x02':
+                with self.assertRaisesRegex(ValueError, '32-bit ARM'):
+                    portable.export('vita', self.out, self.zip, vita_template=template)
+                continue
+            portable.export('vita', self.out, self.zip, vita_template=template)
+            with ZipFile(self.out / 'data/gms/Beyond/game.apk') as result:
+                self.assertEqual(result.read(library), lib)
+                self.assertEqual(result.read('assets/game.droid'), b'BCD')
+                self.assertNotIn('assets/other', result.namelist())
+
+
+class DistributionTests(unittest.TestCase):
+    def test_launcher_contains_patch_and_both_entry_points(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'Beyond.zip'
+            desktop.write_archive(path)
+            with ZipFile(path) as archive:
+                manifest = json.loads(archive.read('recomplauncher.json'))
+                self.assertEqual(set(archive.namelist()), set(desktop.FILES) | set(manifest['start']['program']))
+                self.assertIn('installer/patches/game.droid.bsdiff', archive.namelist())
+                self.assertTrue(archive.getinfo('Beyond.sh').external_attr >> 16 & 0o111)
+                self.assertFalse(any(name.endswith(('.win', '.so', '.droid', '.zip', '.exe', '.apk'))
+                                     for name in archive.namelist()))
+
+    def test_recompa_and_obtainium_use_the_release_installer(self):
+        manifest = json.loads((desktop.ROOT / 'recompa.json').read_text())
+        self.assertEqual(manifest['kind'], 'port-builder')
+        self.assertNotIn('assets', manifest)
+        self.assertRegex('doi-beyond-installer.apk', manifest['asset_pattern'])
+        self.assertIsNone(re.search(manifest['asset_pattern'], 'doi-beyond-installer-debug.apk'))
+        repo = json.loads((desktop.ROOT / 'recomplauncher.json').read_text())['repo']
+        source = (desktop.ROOT / 'platforms/android/Installer.java').read_text()
+        self.assertIn('obtainium://add/https://github.com/' + repo, source)
+        self.assertLess(version_code('2.1.9'), version_code('2.1.10'))
+        self.assertLess(version_code('2.99.99'), version_code('3.0.0'))
+        with self.assertRaises(ValueError):
+            version_code('2.1.100')
