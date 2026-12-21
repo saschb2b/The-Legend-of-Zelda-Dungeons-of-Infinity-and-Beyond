@@ -11,7 +11,7 @@ These versions identify the patch, independently of the original game's version.
 ### What's changed
 
 - Sliding from Up to Up-Right against the trees on the rainy path no longer throws Link through walls or out of view. The fix applies across platforms.
-- [Dungeons of Infinity and Beyond for Android](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/doi-beyond-installer.apk) is now one app. Open it online once to download, verify and start the game. It runs offline afterward.
+- [Dungeons of Infinity and Beyond for Android](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/doi-beyond-installer.apk) is now one app. Open it online once to download, verify and start the game. It runs offline afterward. The touch buttons use the same colors, translucent backgrounds and press feedback as the browser player.
 - Install the web app from your browser on computers, Steam Deck, iPhone and iPad. It launches directly from its icon. The [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Beyond-Desktop-Launcher.zip) opens the web player when no local player is installed. RecompLauncher no longer asks for a ZIP.
 - The [Switch download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=switch) prepares the game and a dedicated launcher together. The ROCKNIX installer opens the game when setup finishes.
 - Supported phones and controllers give short pulses for lost health, shield blocks, large chests with treasure and boss crystals. Adjust **Options → Audio → Vibration** or set it to zero. Walking and ordinary sword swings stay silent.

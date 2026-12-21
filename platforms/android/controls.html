@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Android control atlas</title>
+<link rel="stylesheet" href="touch.css">
+<style>
+  body { margin: 0; overflow: hidden }
+  #gamepad { inset: 0; --key: 72px; --idle: 1 }
+  #gamepad .face, #gamepad .middle, #gamepad .utilities { display: contents }
+  #gamepad button, #gamepad .directions {
+    position: absolute !important;
+    inset: var(--y) auto auto var(--x) !important;
+    opacity: 1 !important;
+    transform: translate(-50%, -50%) scale(var(--zoom)) !important;
+    scale: none !important;
+    transition: none !important;
+  }
+  #gamepad .directions::after { transition: none }
+</style>
+<body>
+<script src="touch.js"></script>
+<script>
+  // Use the live browser controls and their original glyphs, including shadows.
+  // Native input and animation use these transparent tiles without a WebView.
+  const pad = document.getElementById('gamepad');
+  pad.hidden = false;
+  let index = 0;
+  function place(node, zoom) {
+    node.style.setProperty('--x', (index % 8 * 256 + 128) + 'px');
+    node.style.setProperty('--y', (Math.floor(index / 8) * 256 + 128) + 'px');
+    node.style.setProperty('--zoom', zoom);
+    index++;
+  }
+  const keys = ['a','b','x','y','l','r','select','start','status','menu'];
+  for (const pressed of [false, true]) {
+    for (const key of keys) {
+      const first = pad.querySelector('[data-key=' + key + ']');
+      const node = pressed ? first.cloneNode(true) : first;
+      if (pressed) first.parentNode.append(node);
+      node.classList.toggle('pressed', pressed);
+      place(node, 1.65);
+    }
+  }
+  const dpad = pad.querySelector('.directions');
+  for (const y of ['up', '', 'down']) for (const x of ['left', '', 'right']) {
+    const node = dpad.cloneNode();
+    node.className = 'directions ' + x + ' ' + y;
+    pad.append(node);
+    place(node, 1);
+  }
+  dpad.remove();
+  // Fail the build instead of shipping a partial overlay after a markup change.
+  if (index === 29 && [...pad.querySelectorAll('button:not([data-key=menu]), .directions')].every(node => {
+    const mask = getComputedStyle(node, '::before').maskImage;
+    return mask.includes('data:image/png') && node.getBoundingClientRect().width > 0;
+  })) document.body.dataset.ready = 'true';
+  else pad.hidden = true;
+</script>

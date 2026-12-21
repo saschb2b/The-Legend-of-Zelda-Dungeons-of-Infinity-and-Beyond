@@ -7,6 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import portable
+from platforms.android import controls
 from platforms.build_runner import BUILD, edit, unpack
 
 SDL = 'SDL2-2.32.10'
@@ -41,11 +42,7 @@ def prepare(work):
     if (access(kSharedRoot, R_OK | W_OK) == 0) return kSharedRoot;
     const char* own = SDL_AndroidGetExternalStoragePath();''',
          '    const char* own = SDL_AndroidGetInternalStoragePath();')
-    # The game's confirm button is on the right, with B below it.
-    for slot, old, new in [(1, 'A', 'B'), (2, 'B', 'A'), (3, 'X', 'Y'), (4, 'Y', 'X')]:
-        pad = host / 'TouchPad.cpp'
-        line, = [line for line in pad.read_text().splitlines() if f'{{GP_FACE{slot},' in line]
-        edit(pad, line, line.replace(f'"{old}"', f'"{new}"'))
+    controls.apply(source)
     # A virtual pad has no SDL motor. Vibrate the phone only in that case.
     platform = host / 'SdlPlatform.cpp'
     edit(platform, '#include <algorithm>', '#include <algorithm>\n#include <SDL_system.h>\n#include <jni.h>')
@@ -71,6 +68,7 @@ def compile_player(work, assets):
     licenses.mkdir()
     for name in ('GPL-3.0', 'SDL2', 'liberation-fonts', 'stb', 'gamemaker-html5', 'bzip2'):
         shutil.copyfile(source / 'licenses' / (name + '.txt'), licenses / (name + '.txt'))
+    shutil.copyfile(work / 'buttons/LICENSE.txt', licenses / 'controls.txt')
     ndk = Path(os.environ.get('ANDROID_NDK_HOME') or Path(os.environ['ANDROID_HOME']) / 'ndk' / NDK)
     tools = ndk / 'toolchains/llvm/prebuilt/linux-x86_64/bin'
     for abi in ABIS:
