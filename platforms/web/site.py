@@ -12,12 +12,13 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import portable
 from platforms import build_runner, desktop, gmrunner
 from platforms.android.build import write_delta
+from platforms.web.build import copy_controls
 
 ROOT = portable.ROOT
 ASSETS = (
     'index.html', 'home.js', 'site.css', 'key.svg', 'entrance.png',
     'fonts/cinzel.woff2', 'fonts/OFL-Cinzel.txt', 'fonts/silkscreen-400.woff2', 'fonts/OFL-Silkscreen.txt',
-    'play/index.html', 'play/play.js', 'play/patch.js',
+    'play/index.html', 'play/play.js', 'play/patch.js', 'play/install-worker.js',
 )
 SCREENS = ('title', 'adventure-setup', 'playfield', 'village-claw', 'inventory-actions', 'map', 'widescreen')
 # PortMaster's 2024-12-03_1532 sources support browser downloads. The release
@@ -29,7 +30,8 @@ FFLATE_SHA = '61fd5061e2fc8e5e3e3129f7f2fec7bd78a313e1bf4becbf1cc1cc9998d141dc'
 
 
 def libraries(player, play, work):
-    shutil.copyfile(player / 'player.js', play / 'player.js')
+    for name in ('player.js', 'player-jspi.js'):
+        shutil.copyfile(player / name, play / name)
     source = player / 'src' / ('gmrunner-' + build_runner.COMMIT)
     # Retain exactly the modified runner sources used to produce this WebAssembly build.
     # Never deploy the compiler's working tree or link any files from an exported game.
@@ -42,12 +44,18 @@ def libraries(player, play, work):
                 if name and not name.endswith('/') and (name.startswith(('src/', 'third_party/', 'licenses/'))
                         or name in ('LICENSE', 'CMakeLists.txt', 'VERSION', 'tools/gmdump.cpp', 'README.md')):
                     archive.write(source / name, name)
+        archive.write(source / 'src/Startup.h', 'src/Startup.h')
+        archive.write(ROOT / 'platforms/web/index.html', 'index.html')
+        for name in ('touch.css', 'touch.js', 'buttons/LICENSE.txt', 'buttons/manifest.json'):
+            archive.write(play / name, name)
         archive.write(ROOT / 'platforms/web/build.py', 'browser-build.py')
         archive.writestr('BUILD.txt', '''gmRunner 0.3.1 modified for browser use by Saschb2b, December 2026.
 See browser-build.py for the changes. The source here already includes them.
 Using Emscripten 6.0.10 from this directory, run
 emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON -DCMAKE_CXX_FLAGS=-fexceptions
 cmake --build build --target player
+emcmake cmake -S . -B modern -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON -DBROWSER_JSPI=ON -DCMAKE_CXX_FLAGS=-fwasm-exceptions
+cmake --build modern --target player
 ''')
     lib = work / 'fflate.tgz'
     portable.download(FFLATE_URL, lib, FFLATE_SHA)
@@ -56,6 +64,7 @@ cmake --build build --target player
         notices = ['fflate 0.8.2\n' + package.extractfile('package/LICENSE').read().decode()]
     for name in ('GPL-3.0', 'SDL2', 'stb', 'gamemaker-html5', 'Apache-2.0', 'bzip2'):
         notices.append((source / 'licenses' / (name + '.txt')).read_text())
+    notices.append((play / 'buttons/LICENSE.txt').read_text())
     (play / 'licenses.txt').write_text('\n\n'.join(notices))
 
 
@@ -77,6 +86,7 @@ def stage(site, player, upstream):
     digest = hashlib.sha256((site / 'Beyond.zip').read_bytes()).hexdigest()
     (site / 'Beyond.zip.sha256').write_text(f'{digest}  Beyond.zip\n')
     play = site / 'play'
+    copy_controls(play)
     with tempfile.TemporaryDirectory(dir=site.parent) as temp:
         work = Path(temp)
         libraries(player, play, work)

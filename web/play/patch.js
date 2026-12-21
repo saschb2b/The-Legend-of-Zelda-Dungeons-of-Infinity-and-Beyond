@@ -56,8 +56,9 @@ async function applyDelta(port, patch, platform) {
   await check(game);
   const files = Object.create(null);
   files['data.win'] = game;
-  files['patch-version.txt'] = take(int());
-  files['gmrunner.ini'] = take(int());
+  // Keep the two small files without retaining the whole decompressed delta.
+  files['patch-version.txt'] = take(int()).slice();
+  files['gmrunner.ini'] = take(int()).slice();
   if (platform === 'switch') {
     files['gmrunner.ini'] = fflate.strToU8(fflate.strFromU8(files['gmrunner.ini']) + beyondConfig.switchConfig);
   }
@@ -74,11 +75,12 @@ async function downloadPart(name) {
 }
 
 async function downloadPort(status) {
-  const parts = [];
   let size = 0, last = -1;
   status('Connecting to PortMaster…');
-  for (const part of ['001', '002']) {
+  // Fetch concurrently but preserve archive order even when part two arrives first.
+  const parts = await Promise.all(['001', '002'].map(async part => {
     const response = await downloadPart('zeldadoi.port.part.' + part);
+    const chunks = [];
     const reader = response.body.getReader();
     while (true) {
       const {value, done} = await reader.read();
@@ -88,17 +90,26 @@ async function downloadPort(status) {
         await reader.cancel();
         throw Error('Unexpected game download. Please check the PortMaster version.');
       }
-      parts.push(value);
+      chunks.push(value);
       const percent = Math.floor(100 * size / beyondConfig.portSize);
       if (percent !== last) status('Downloading from PortMaster · ' + percent + '%');
       last = percent;
     }
-  }
+    return new Blob(chunks);
+  }));
   if (size !== beyondConfig.portSize) throw Error('Game download incomplete. Please try again.');
   return new Blob(parts);
 }
 
-async function prepare(file, platform, status) {
+async function downloadPatch() {
+  const response = await fetch('patch.bin?v=' + beyondConfig.delta);
+  if (!response.ok) throw Error('Could not load the patch. Check your connection and try again.');
+  const delta = new Uint8Array(await response.arrayBuffer());
+  if (await sha256(delta) !== beyondConfig.delta) throw Error('Patch download incomplete. Reload the page.');
+  return delta;
+}
+
+async function prepare(file, platform, status, patch) {
   let port, licenses;
   if (file.size === beyondConfig.portSize) {
     port = new Uint8Array(await file.arrayBuffer());
@@ -117,10 +128,7 @@ async function prepare(file, platform, status) {
   status('Checking the game…');
   if (await sha256(port) !== beyondConfig.portHash) throw Error('Game download incomplete. Please try again.');
   status('Loading the Beyond patch…');
-  const response = await fetch('patch.bin?v=' + beyondConfig.delta);
-  if (!response.ok) throw Error('Could not load the patch. Check your connection and try again.');
-  const delta = new Uint8Array(await response.arrayBuffer());
-  if (await sha256(delta) !== beyondConfig.delta) throw Error('Patch download incomplete. Reload the page.');
+  const delta = patch || await downloadPatch();
   status('Patching the game on this device…');
   const files = await applyDelta(port, fflate.gunzipSync(delta), platform);
   if (platform) {

@@ -9,6 +9,8 @@ on:
       - 'docs/screenshots/**'
       - 'platforms/**'
       - 'tests/portable/web.cjs'
+      - 'tests/portable/touch.html'
+      - 'assets/buttons/**'
       - 'installer/**'
       - 'portable.py'
   workflow_dispatch:
@@ -34,6 +36,7 @@ jobs:
           python3 -m platforms.web.site
           python3 portable.py web --upstream-zip .build/port.zip --output .build/web-game
           node tests/portable/web.cjs
+          google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/portable/touch.html" | grep 'data-result="passed"'
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

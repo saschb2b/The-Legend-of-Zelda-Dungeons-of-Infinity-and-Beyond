@@ -57,18 +57,23 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 The Website workflow tests changes to the site on pull requests. A push to `main` or a manual run on `main` builds and publishes the site through the `github-pages` environment. No signing secrets or release tag are needed. GitHub Pages must use GitHub Actions as its source.
 
-With Emscripten 6.0.10, CMake, Python 3.11+ and Node 22+ available, reproduce the checks in a clean checkout.
+With Emscripten 6.0.10, CMake, Python 3.11+, Node 22+ and Chrome available, reproduce the checks in a clean checkout.
 
 ```sh
 python3 -m platforms.web.build .build/pages-player
 python3 -m platforms.web.site
 python3 portable.py web --upstream-zip .build/port.zip --output .build/web-game
 node tests/portable/web.cjs
+google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/portable/touch.html" | grep 'data-result="passed"'
 ```
 
 Upload only `.build/pages`. The site builder stages an explicit list of assets, the desktop patch launcher, the WebAssembly player with its corresponding source and notices, and a compressed patch. The original ZIP, extracted game and Python reference export stay outside this directory.
 
-The player downloads two parts from the pinned PortMaster source commit because the release ZIP redirect does not allow cross-origin fetches. Update the source alongside any upstream version change. The check verifies browser access headers, compares both paths against the reference export and tests damaged input. In Chrome, try the download in a fresh profile, check the on-screen controls in landscape and play again with the original download cached. Verify that **Forget download** leaves the save database intact.
+The player downloads two parts from the pinned PortMaster source commit because the release ZIP redirect does not allow cross-origin fetches. Update the source alongside any upstream version change. The check verifies browser access headers, compares both paths against the reference export and tests damaged input. The Chrome check exercises input switching, short taps, diagonals, multiple fingers and interrupted touches.
+
+In a fresh browser profile, record startup in the Performance panel. The page should repaint throughout the download, patch and first room. Test both the JSPI player and the Asyncify fallback in a browser without JSPI. Check a second launch with the original download cached, and verify that **Forget download** leaves the save database intact.
+
+On a phone, try moving and swinging together. Check the translucent controls in landscape, rotate to portrait and verify that the entire game is above the controls. Press a key while moving and check that movement stops. Tap to restore the controls. Connect a controller, press a button so the browser can detect it and check that the controls stay hidden until disconnection.
 
 ### Android installer
 

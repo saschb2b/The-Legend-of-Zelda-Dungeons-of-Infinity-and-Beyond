@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dungeons of Infinity and Beyond</title>
+<link rel="stylesheet" href="touch.css">
 <style>
   :root { color-scheme: dark; font: 17px/1.55 system-ui; color: #fff3d4; background: #0c2123 }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center }
@@ -23,21 +24,23 @@
   <input id="folder" type="file" webkitdirectory multiple hidden>
   <button id="choose" disabled>Choose Beyond folder</button>
   <output id="message" aria-live="polite">Loading player…</output>
-  <p>Enter confirms. Arrow keys move. Ctrl swings the sword, Alt interacts, and Escape pauses. A controller works too.</p>
+  <p>Enter confirms. Arrow keys move. Ctrl swings the sword, Alt interacts, and Escape pauses. A key press or a connected controller hides touch controls. Tap the game to restore them once the controller is disconnected.</p>
   <p>Save at a Save Tent. This browser keeps saves in site storage. Clearing it or using private browsing can lose your progress.</p>
 </main>
 <canvas id="canvas" width="1600" height="900" hidden tabindex="0"></canvas>
+<script src="touch.js"></script>
 <script>
 const folder = document.querySelector('#folder'), choose = document.querySelector('#choose');
 const message = document.querySelector('output'), start = document.querySelector('main');
 const canvas = document.querySelector('canvas');
 function fail(error) {
+  browserControls.stop();
   canvas.hidden = true;
   start.hidden = false;
   message.textContent = String(error);
 }
 var Module = {
-  canvas, noInitialRun: true, onAbort: fail,
+  ...browserControls, canvas, noInitialRun: true, onAbort: fail,
   onRuntimeInitialized() {
     const fs = Module.FS;
     fs.mkdir('/savedata');
@@ -67,13 +70,17 @@ folder.onchange = async () => {
       fs.writeFile(target, new Uint8Array(await file.arrayBuffer()), {canOwn: true});
     }
     start.hidden = true;
+    document.body.classList.add('opening');
     canvas.hidden = false;
     canvas.focus();
     const args = ['/game', '--gles', '--save-dir', '/savedata'];
-    if (matchMedia('(pointer: coarse)').matches) args.push('--touch-controls');
-    Module.callMain(args);
+    const result = Module.callMain(args);
+    result?.catch?.(fail);
   } catch (error) { fail(error); }
 };
+const player = document.createElement('script');
+player.src = browserPlayer;
+player.onerror = () => fail('Could not load the player.');
+document.head.append(player);
 </script>
-<script src="player.js"></script>
 </html>

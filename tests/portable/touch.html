@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Browser control regression checks</title>
+<link rel="stylesheet" href="../../.build/pages/play/touch.css">
+<style>
+  /* Check the endpoints of the animations without waiting for a frame. */
+  #gamepad * {transition: none !important}
+</style>
+<body class="opening">
+<canvas id="canvas"></canvas>
+<script src="../../.build/pages/play/touch.js"></script>
+<script>
+'use strict';
+const pad = document.getElementById('gamepad');
+const a = pad.querySelector('[data-key=a]');
+const b = pad.querySelector('[data-key=b]');
+const dpad = pad.querySelector('.directions');
+const read = () => browserControls.readTouch(false, false);
+function check(ok, description) {
+  if (!ok) throw Error(description);
+}
+function pointer(node, type = 'pointerdown', id = 1, x = .5, y = .5) {
+  const box = node.getBoundingClientRect();
+  // Synthetic pointers have no hardware capture session.
+  node.setPointerCapture = () => {};
+  node.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerId: id, pointerType: 'touch',
+    clientX: box.left + box.width * x, clientY: box.top + box.height * y
+  }));
+}
+function key() {
+  window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'}));
+}
+const visible = 1 << 14;
+let pads = [];
+Object.defineProperty(navigator, 'getGamepads', {value: () => pads});
+key();
+browserControls.onGameReady();
+check(pad.hidden && read() === 0, 'Keyboard launch');
+pointer(canvas);
+check(!pad.hidden && read() === visible, 'First tap only reveals buttons');
+check(getComputedStyle(a).opacity < 1, 'See through the idle controls');
+pointer(a);
+pointer(dpad, 'pointerdown', 2, .75, .25);
+check(read() === (visible | 1 | (1 << 8) | (1 << 11)), 'A and diagonal movement');
+check(getComputedStyle(a).opacity === '1' && getComputedStyle(b).opacity < 1, 'Only pressed buttons light up');
+pointer(a, 'pointercancel');
+check(!a.classList.contains('pressed') && dpad.classList.contains('up'), 'Independent fingers');
+key();
+check(pad.hidden && read() === 0, 'Keyboard interrupts movement');
+pointer(canvas);
+check(read() === visible, 'Held directions cleared');
+pointer(b);
+pointer(b, 'pointerup');
+check(read() === (visible | 2) && read() === visible, 'Short taps last one frame');
+pointer(a);
+pads = [{connected: true}];
+window.dispatchEvent(new Event('gamepadconnected'));
+pointer(canvas);
+check(pad.hidden && read() === 0, 'Controller takes priority over touch');
+pads = [];
+window.dispatchEvent(new Event('gamepaddisconnected'));
+check(read() === visible, 'No stuck buttons on disconnect');
+check(browserControls.readTouch(false, true) === 0 && pad.hidden, 'Runner controller takes priority');
+check(browserControls.readTouch(true, false) === 0 && pad.hidden, 'Runner menu');
+check(read() === visible, 'Return from menu');
+pointer(a);
+window.dispatchEvent(new Event('blur'));
+check(read() === visible, 'Blur releases buttons');
+browserControls.stop();
+check(pad.hidden, 'Runner stopped');
+document.body.dataset.result = 'passed';
+</script>

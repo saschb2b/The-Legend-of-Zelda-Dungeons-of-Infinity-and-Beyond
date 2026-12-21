@@ -1,0 +1,233 @@
+/* The canvas stays 16:9. Use the extra width of a landscape phone for the
+   player's thumbs, or move the controls below the picture in portrait. */
+#gamepad {
+  --key: clamp(42px, min(14.5dvh, 7.5vw), 76px);
+  --edge: clamp(10px, 2.4vw, 40px);
+  --foot: max(env(safe-area-inset-bottom), 3dvh);
+  --idle: .48;
+  --rim: #fff0bd9e;
+  --ivory: #fff5d8;
+  --gold: #ffd682;
+  --well: linear-gradient(#1b3642e8, #071722df);
+  position: fixed;
+  inset: max(2.5dvh, env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+         var(--foot) max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  z-index: 1;
+}
+#gamepad[hidden] {display: none}
+body.touch-play {touch-action: none; overscroll-behavior: none}
+#gamepad button, #gamepad .directions {
+  appearance: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--well);
+  border: 1.5px solid var(--rim);
+  color: var(--ivory);
+  box-shadow: inset 0 2px 0 #ffffff27, inset 0 -3px 0 #0005, 0 2px 1px #000b, 0 0 0 2px #06141ca1;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  font: 700 clamp(10px, calc(.21 * var(--key)), 14px)/1 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: var(--idle);
+  transition: opacity 180ms ease-out, scale 180ms cubic-bezier(.2, 1.65, .4, 1),
+              box-shadow 150ms ease-out, border-color 150ms ease-out;
+}
+#gamepad button {width: var(--key); height: var(--key)}
+#gamepad button::before {
+  content: "";
+  display: block;
+  width: 110%;
+  height: 110%;
+  flex: none;
+  background: linear-gradient(var(--top, #f8efcf), var(--base, #c0b797));
+  mask: var(--icon) center / contain no-repeat;
+}
+#gamepad .face {
+  position: absolute;
+  width: calc(2.82 * var(--key));
+  height: calc(2.82 * var(--key));
+  right: 0;
+  bottom: 0;
+}
+#gamepad [data-key=a] {--icon: url(buttons/switch_button_a.png); right: 0; top: calc(.91 * var(--key)); --top: #adffd7; --base: #4fc4a2}
+#gamepad [data-key=b] {--icon: url(buttons/switch_button_b.png); bottom: 0; left: calc(.91 * var(--key)); --top: #ffbea0; --base: #fa7864}
+#gamepad [data-key=x] {--icon: url(buttons/switch_button_x.png); left: 0; top: calc(.91 * var(--key)); --top: #b1e6ff; --base: #6eaadb}
+#gamepad [data-key=y] {--icon: url(buttons/switch_button_y.png); top: 0; left: calc(.91 * var(--key)); --top: #ffecab; --base: #f2b64c}
+#gamepad .face button {
+  border-color: var(--base);
+  color: var(--top);
+  background: #06121fe0;
+  box-shadow: inset 0 0 0 2px #0006, 0 3px 1px #020d18ba, 0 0 0 2px #041321a6;
+}
+#gamepad .directions {
+  bottom: 0;
+  left: 0;
+  width: calc(2.72 * var(--key));
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #071826d9 61%, #173746dd 62%, #06111fda 71%);
+}
+#gamepad .directions::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  background: linear-gradient(#fff4d6, #b8c5bb 70%, #8fa9a9);
+  /* Each source glyph fills its active arrow. Intersect their silhouettes
+     so the neutral pad keeps the cutouts in all four directions. */
+  mask: url(buttons/switch_dpad_up.png) center / 130% no-repeat,
+        url(buttons/switch_dpad_down.png) center / 130% no-repeat;
+  mask-composite: intersect;
+}
+#gamepad .directions::after {
+  content: "";
+  width: 14%;
+  height: 14%;
+  transform: translate(var(--dx, 0), var(--dy, 0)) rotate(45deg);
+  background: linear-gradient(135deg, #315463, #0b1a2a);
+  border: 2px solid #163042;
+  box-shadow: inset 2px 2px #ffffff38, 1px 1px #fff5ccad;
+  border-radius: 20%;
+  transition: transform 50ms ease-out;
+}
+#gamepad .directions.up {--dy:-125%}
+#gamepad .directions.down {--dy:125%}
+#gamepad .directions.left {--dx:-125%}
+#gamepad .directions.right {--dx:125%}
+#gamepad .directions:is(.up,.down,.left,.right)::after {
+  background: var(--gold);
+  box-shadow: 0 0 12px #f4a130, inset 3px 3px #fff7c0;
+}
+#gamepad .middle, #gamepad .utilities {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: calc(.22 * var(--key));
+}
+#gamepad [data-key=select] {--icon: url(buttons/switch_button_minus.png)}
+#gamepad [data-key=start] {--icon: url(buttons/switch_button_plus.png)}
+#gamepad [data-key=status] {--icon: url(buttons/switch_stick_r_press.png)}
+/* Keep the entrance at bottom centre clear. The counters end just to
+   the left of centre, leaving room before the hearts for these two. */
+#gamepad .middle {bottom: 0; gap: min(14vw, 33dvh)}
+#gamepad .utilities {top: 0; left: calc(50% + min(6vw, 10dvh))}
+#gamepad :is(.middle,.utilities) button, #gamepad > button {
+  position: relative;
+  height: clamp(40px, .75 * var(--key), 52px);
+  width: auto;
+  border-radius: 24px;
+  padding-inline: .85em 1em;
+  gap: .4em;
+}
+#gamepad :is(.middle,.utilities) button::before {width: 2em; height: 2em; margin-left: -.3em}
+#gamepad .utilities [data-key=menu] {
+  font-size: 0;
+  width: clamp(40px, .75 * var(--key), 52px);
+  padding: 0;
+}
+#gamepad .utilities [data-key=menu]::before {
+  font-size: clamp(12px, calc(.24 * var(--key)), 16px);
+  mask: none;
+  height: 2px;
+  width: 1.12em;
+  margin-inline: .25em;
+  background: var(--gold);
+  box-shadow: 0 -.36em var(--gold), 0 .36em var(--gold);
+}
+#gamepad > button {position: absolute; top: 0; width: calc(1.45 * var(--key)); padding: 0}
+#gamepad [data-key=l] {--icon: url(buttons/switch_button_l.png); left: 0; border-radius: 55% 12px 12px 12px}
+#gamepad [data-key=r] {--icon: url(buttons/switch_button_r.png); right: 0; border-radius: 12px 55% 12px 12px}
+/* Let the field show through at rest. Compress quickly, then spring back
+   without delaying the actual button release or changing the input state. */
+#gamepad button.pressed, #gamepad .directions:is(.up,.down,.left,.right) {
+  opacity: 1;
+  border-color: var(--top, #ffefa6);
+  box-shadow: 0 0 13px var(--base, #ffc758a8), inset 0 0 10px #eaa54280;
+  transition-duration: 45ms;
+}
+#gamepad button.pressed {scale: .94}
+#gamepad .directions:is(.up,.down,.left,.right) {scale: .98}
+@media (max-aspect-ratio: 1/1) {
+  body.touch-play {
+    --picture: min(56.25vw, 48dvh);
+    --deck: min(52dvh, 430px);
+    --offset: max(env(safe-area-inset-top), (100dvh - var(--picture) - var(--deck)) / 2);
+    background: linear-gradient(#02090e, #112935 65%, #07131c) !important;
+  }
+  body.touch-play #canvas {
+    position: fixed;
+    top: var(--offset);
+    left: 50%;
+    transform: translateX(-50%);
+    height: var(--picture) !important;
+    width: calc(var(--picture) * 16 / 9) !important;
+    box-shadow: 0 1px #b58e50, 0 10px 24px #020b14b3;
+  }
+  #gamepad {
+    --idle: .78;
+    --key: min(14.5vw, 9.5dvh, 76px);
+    inset: calc(var(--offset) + var(--picture) + 2.4dvh) 4vw auto;
+    height: min(calc(var(--deck) - 5dvh - env(safe-area-inset-bottom)), 365px);
+  }
+  #gamepad .utilities {left: 50%}
+  #gamepad .directions, #gamepad .face {bottom: 50%; transform: translateY(50%)}
+}
+@media (max-width: 360px), (max-aspect-ratio: 5/4) {
+  #gamepad .middle button {padding-inline: .7em; font-size: 10px}
+  #gamepad .utilities [data-key=status]::before {display:none}
+}
+@media (prefers-reduced-motion: reduce) {
+  #gamepad button, #gamepad .directions, #gamepad .directions::after {transition: none}
+  #gamepad button.pressed, #gamepad .directions:is(.up,.down,.left,.right) {scale: none}
+}
+
+/* Cover the blank frames during game initialization, with a live indicator
+   while the VM periodically returns control to the browser. */
+#opening {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 70%, #112c37, #07131d 75%);
+  color: #ffe4a9;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+  font: 600 1rem/1.5 system-ui, sans-serif;
+}
+.opening #opening {display: flex}
+#opening.ready {
+  display: flex;
+  pointer-events: none;
+  background: none;
+  animation: ready 1.8s both;
+}
+@media (prefers-reduced-motion: reduce) {#opening.ready {animation-timing-function: step-end}}
+@keyframes ready {
+  0%, 60% {opacity: 1}
+  100% {opacity: 0; visibility: hidden}
+}
+#opening::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(135deg, #fff6bf, #f8ad3b);
+  transform: rotate(45deg);
+  box-shadow: 0 0 18px #ffa82688, 18px -18px #fbc96975, -18px 18px #fbc96975;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opening #opening::before {animation: opening 1s ease-in-out infinite alternate}
+  @keyframes opening {from {opacity: .45} to {opacity: 1}}
+}
