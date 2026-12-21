@@ -58,10 +58,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sdkmanager "ndk;28.2.13676358"
+      - run: bash platforms/android/ndk.sh
       - name: Build and verify the Android game without release secrets
-        env:
-          ANDROID_NDK_HOME: ""
         run: |
           python3 -m platforms.android.build --platform android-36.1
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 .build/android/doi-beyond-installer-debug.apk
@@ -85,10 +83,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install the pinned Android NDK
-        run: sdkmanager "ndk;28.2.13676358"
+        run: bash platforms/android/ndk.sh
       - name: Prepare the tagged Android app
-        env:
-          ANDROID_NDK_HOME: ""
         run: |
           git merge-base --is-ancestor HEAD origin/main || {
             echo "::error::The release commit must be on main"

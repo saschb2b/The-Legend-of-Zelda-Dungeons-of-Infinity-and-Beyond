@@ -29,6 +29,12 @@ def prepare(work):
     with ZipFile(archive) as files:
         files.extractall(source / 'third_party')
     (source / 'third_party' / SDL).rename(sdl)
+    # SDL also treats ordinary keyboards with arrow keys as controllers. On
+    # Android this hides touch forever and sends phone pulses to a phantom pad.
+    edit(sdl / 'android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java',
+         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) ||',
+         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && '
+         'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||')
     host = source / 'src/platform/sdl'
     # Keep saves and logs in the app's files directory. No shared storage permission.
     edit(host / 'TargetMobile.cpp', '''    makeDirs(kSharedRoot);

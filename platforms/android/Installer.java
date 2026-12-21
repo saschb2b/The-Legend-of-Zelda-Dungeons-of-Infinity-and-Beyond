@@ -75,7 +75,10 @@ public final class Installer extends Activity {
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     progress.setVisibility(View.GONE);
-                    status.setText("Could not prepare the game. Check your connection and free space.\n" + error.getMessage());
+                    status.setText(error instanceof java.net.UnknownHostException || error instanceof java.net.SocketException
+                            || error instanceof java.net.SocketTimeoutException
+                            ? "Connect to the internet to download the game."
+                            : "Could not prepare the game. Check your connection and free space.");
                     retry.setVisibility(View.VISIBLE);
                 });
             }
