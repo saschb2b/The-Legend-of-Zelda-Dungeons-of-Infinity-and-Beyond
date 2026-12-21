@@ -54,12 +54,13 @@ function showChoice() {
 function start(files) {
   const savePath = '/doi-beyond-saves';
   function stop(reason) {
+    browserControls.stop();
     document.body.classList.remove('running');
     canvas.hidden = true;
     setStatus(String(reason) + ' Reload to restart.');
   }
   window.Module = {
-    canvas, noInitialRun: true,
+    canvas, noInitialRun: true, ...browserControls,
     onAbort: () => stop('The player stopped. Check that WebGL is enabled.'),
     onRuntimeInitialized() {
       const fs = Module.FS;
@@ -73,22 +74,35 @@ function start(files) {
             fs.mkdirTree(path.slice(0, path.lastIndexOf('/')));
             fs.writeFile(path, bytes, {canOwn: true});
           }
-          document.body.classList.add('running');
+          document.body.classList.add('running', 'opening');
           canvas.hidden = false;
           canvas.focus();
-          const args = ['/game', '--gles', '--save-dir', savePath];
-          if (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) {
-            args.push('--touch-controls');
-          }
-          Module.callMain(args);
+          const result = Module.callMain(['/game', '--gles', '--save-dir', savePath]);
+          result?.catch?.(stop);
         } catch (error) { stop(error); }
       });
     }
   };
   const script = document.createElement('script');
-  script.src = 'player.js';
+  script.src = browserPlayer;
   script.onerror = () => stop('Could not load the browser player.');
   document.head.append(script);
+}
+
+async function install(file) {
+  const worker = new Worker('install-worker.js');
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onerror = () => reject(Error('Could not load the installer. Reload the page and try again.'));
+      worker.onmessage = ({data}) => {
+        if (data.status) setStatus(data.status);
+        else if (data.error) reject(Error(data.error));
+        else resolve(data);
+      };
+      worker.postMessage({file, platform: device ? target : null,
+                          remember: !device && !remembered && $('remember').checked});
+    });
+  } finally { worker.terminate(); }
 }
 
 async function openGame(file) {
@@ -96,20 +110,23 @@ async function openGame(file) {
   busy = true;
   showChoice();
   try {
-    if (!file) file = await downloadPort(setStatus);
-    const files = await prepare(file, device ? target : null, setStatus);
+    setStatus('Preparing your game…');
+    if (!device && !document.querySelector('link[rel=preload][as=script]')) {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'script';
+      preload.href = browserPlayer;
+      document.head.append(preload);
+    }
+    const {files, archive, original} = await install(file);
     if (device) {
-      setStatus('Building your ZIP…');
-      await new Promise(resolve => setTimeout(resolve, 30));
-      const data = exportZip(files, target);
-      $('save').href = URL.createObjectURL(new Blob([data], {type:'application/zip'}));
+      $('save').href = URL.createObjectURL(new Blob([archive], {type:'application/zip'}));
       $('save').download = 'Beyond.zip';
       $('save').hidden = false;
       setStatus('Your game folder is ready. Keep this copy for personal use.');
     } else {
-      if (!remembered && $('remember').checked) {
-        try { await cache('put', file.slice()); } catch { /* Optional, saves use separate storage. */ }
-      }
+      // Saving the optional download must not delay the first frame.
+      if (original) cache('put', original.slice()).catch(() => {});
       setStatus('Starting the player…');
       start(files);
     }
@@ -117,7 +134,7 @@ async function openGame(file) {
     busy = false;
     showChoice();
     if (!remembered) $('manual').open = true;
-    setStatus(error instanceof TypeError ? 'Download failed. Check your connection or use the original ZIP.' : error.message);
+    setStatus(error.message);
   }
 }
 

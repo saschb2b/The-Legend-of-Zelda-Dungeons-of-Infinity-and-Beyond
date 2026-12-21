@@ -57,7 +57,11 @@ The first launch needs internet access to get the original ZIP. The built Flatpa
 
 [Open the browser player](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Start game**. Allow about 100 MiB for the original PortMaster files plus the patch and player. Your browser verifies the download and applies the patch locally. Leave **Remember the game in this browser** checked to reuse the original files. If the download fails, expand **Already have the original ZIP?** and choose the unopened 1.1.6 VM ZIP.
 
-Use a browser with WebGL and site storage enabled. Turn a phone sideways for the D-pad and buttons. **A** confirms, **B** goes back or swings the sword. On a keyboard use Enter to confirm, the arrow keys to move and Ctrl for the sword. Save at a Save Tent and return on the same device and browser. **Forget download** keeps saves. Clearing site storage or playing in a private window can lose them.
+Use a browser with WebGL and site storage enabled. On a phone, hold it upright for controls below the picture or turn it sideways for a larger picture with translucent controls. Buttons light up while pressed. Slide your thumb around the D-pad to move, including diagonally. **A** confirms or interacts, **B** goes back or swings the sword, **Select** pauses and **Start** opens inventory.
+
+Use Enter to confirm, the arrow keys to move and Ctrl for the sword. Pressing a key hides the touch controls. Tap the picture to bring them back. A connected controller keeps the controls hidden while the browser detects it.
+
+Save at a Save Tent and return on the same device and browser. **Forget download** keeps saves. Clearing site storage or playing in a private window can lose them.
 
 ### Local browser build
 

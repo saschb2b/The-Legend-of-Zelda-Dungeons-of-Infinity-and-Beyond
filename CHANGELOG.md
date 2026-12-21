@@ -4,6 +4,9 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+- The browser player hides touch controls when you use a keyboard or connect a controller. Buttons light up under your fingers and fade on release. In portrait, the controls sit below the game.
+- Browser startup downloads both PortMaster parts together and checks and patches them in a background worker. The player lets the browser repaint and respond to input while the dungeon loads. Existing browser saves and remembered downloads still work.
+
 ## [2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.0) - 2026-12-21
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads). The browser downloads the original files from PortMaster, verifies them and applies Beyond on your device. Turn a phone sideways to use the D-pad and buttons.
