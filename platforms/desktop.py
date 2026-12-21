@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     'portable.py', 'platforms/__init__.py', 'platforms/gmrunner.py', 'platforms/build_runner.py', 'platforms/boot.gml',
     'installer/__init__.py', 'installer/install.py', 'installer/manifest.json', 'installer/patches/game.droid.bsdiff',
-    'recomplauncher.json', 'docs/PLATFORMS.md',
+    'recomplauncher.json', 'docs/PLATFORMS.md', 'Beyond.command',
 )
 
 
@@ -19,7 +19,7 @@ def write_archive(output):
             source = ROOT / name
             info = ZipInfo(name)
             info.create_system = 3
-            info.external_attr = (stat.S_IFREG | (0o755 if name.endswith('.sh') else 0o644)) << 16
+            info.external_attr = (stat.S_IFREG | (0o755 if name.endswith(('.sh', '.command')) else 0o644)) << 16
             archive.writestr(info, source.read_bytes(), compress_type=ZIP_DEFLATED)
 
 

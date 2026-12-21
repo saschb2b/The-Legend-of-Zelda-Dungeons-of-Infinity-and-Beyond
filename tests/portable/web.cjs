@@ -23,6 +23,9 @@ async function main() {
     assert.equal(response.headers.get('access-control-allow-origin'), '*', url);
     return response;
   };
+  const player = fs.readFileSync(path.join(play, 'Beyond.nro'));
+  assert.equal(await sha256(player), beyondConfig.switchHash);
+  assert.ok(player.includes('Dungeons of Infinity and Beyond') && player.includes('game.txt'));
   const status = () => {};
   const raw = await downloadPort(status);
   const automatic = await prepare(raw, 'android', status);
@@ -37,7 +40,8 @@ async function main() {
     assert.ok(wanted.equals(manual[name]), name);
   }
   for (const [platform, root] of [['android', 'Beyond/'], ['ios', 'Beyond/'], ['switch', 'switch/gmrunner/games/Beyond/']]) {
-    const result = fflate.unzipSync(exportZip({'data.win': manual['data.win']}, platform));
+    const result = fflate.unzipSync(exportZip({'data.win': manual['data.win']}, platform, player));
+    if (platform === 'switch') assert.ok(player.equals(result['switch/Dungeons of Infinity and Beyond/Beyond.nro']));
     assert.deepEqual(result[root + 'data.win'], manual['data.win']);
   }
   await assert.rejects(prepare(zip.slice(1), null, status), /original zeldadoi/);

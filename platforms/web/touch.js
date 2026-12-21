@@ -22,6 +22,7 @@ const browserControls = (() => {
   const fingers = new Map();
   const buttons = [];
   let touch = matchMedia('(pointer: coarse)').matches;
+  let motor = null;
   let ready = false, inMenu = false, controller = false, runnerPad = false;
   let held = 0, tapped = 0;
 
@@ -95,7 +96,36 @@ const browserControls = (() => {
     for (const [node, mask] of buttons) node.classList.toggle('pressed', !!(held & mask));
     for (const dir of ['up','down','left','right']) dpad.classList.toggle(dir, !!(held & flags[dir]));
   }
+  // Browsers can expose a dual-motor controller or just a timed phone pulse.
+  // Never send the controller's effects to the phone if it lacks rumble.
+  function stopPulse() {
+    const active = motor;
+    motor = null;
+    try {
+      if (active === navigator) navigator.vibrate(0);
+      else active?.reset?.()?.catch?.(() => {});
+    } catch { /* Optional hardware may disappear between frames. */ }
+  }
+  function rumble(pad, strong, weak) {
+    if (!strong && !weak) return stopPulse();
+    if (!ready || inMenu || document.hidden) return;
+    const duration = 20 + Math.round(110 * Math.max(strong, weak));
+    try {
+      if (controller || runnerPad) {
+        const pads = Array.from(navigator.getGamepads?.() || []).filter(p => p?.connected);
+        const actuator = pads[pad]?.vibrationActuator;
+        if (!actuator?.playEffect) return;
+        motor = actuator;
+        actuator.playEffect('dual-rumble', {
+          duration, startDelay: 0, strongMagnitude: strong, weakMagnitude: weak
+        })?.catch?.(() => {});
+      } else if (!overlay.hidden && navigator.vibrate?.(duration)) {
+        motor = navigator;
+      }
+    } catch { /* Vibration may be disabled or unsupported. */ }
+  }
   function clear() {
+    stopPulse();
     fingers.clear();
     update();
     tapped = 0;
@@ -113,6 +143,7 @@ const browserControls = (() => {
   }
   function refreshPads() {
     controller = hasPad();
+    if (document.hidden || (!controller && motor !== navigator)) stopPulse();
     show();
   }
   window.addEventListener('gamepadconnected', () => { controller = true; show(); });
@@ -176,6 +207,7 @@ const browserControls = (() => {
   overlay.addEventListener('contextmenu', event => event.preventDefault());
 
   return {
+    rumble,
     enterFullscreen() {
       if (touch) setFullscreen(true);
     },
@@ -189,6 +221,7 @@ const browserControls = (() => {
       refreshPads();
     },
     readTouch(menu, physicalPad) {
+      if (menu && !inMenu) stopPulse();
       inMenu = !!menu;
       runnerPad = !!physicalPad;
       show();
@@ -198,6 +231,7 @@ const browserControls = (() => {
       return state;
     },
     stop() {
+      stopPulse();
       screenButton.hidden = true;
       if (fullscreen() === root) setFullscreen(false);
       ready = false;

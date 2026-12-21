@@ -26,8 +26,9 @@ global.NovaVersionDraw = function(px, py, scale, alpha, tone = make_color_rgb(20
     draw_set_alpha(previous);
     draw_set_color(color);
 };
-// Picture settings belong to the screen, so they apply to every player on this device.
+// Picture and vibration settings apply to every player on this device.
 ini_open("options.ini");
+global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
 global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
 global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
 ini_close();
@@ -55,7 +56,7 @@ global.NovaOptionRows = function(tab) {
     switch (tab) {
         case "Game": return ["item_messages", "skip_title"];
         case "Display": return ["crt", "square_pixels", "integer_scale", "gore"];
-        case "Audio": return ["music", "sfx"];
+        case "Audio": return ["music", "sfx", "vibration"];
         case "Controls": return ["gamepad", "keyboard"];
         case "Assist": return ["assist_hearts", "assist_rupees"];
         case "About": return ["updates", "credits"];
@@ -70,6 +71,7 @@ global.NovaOptionInfo = function(row) {
         case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Show game pixels square instead of the slightly wide SNES shape. Narrows the playfield."};
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
+        case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
         case "music": return {label: "Music", kind: "volume", fallback: 7, help: "Volume of the background music."};
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: "Remap controller buttons. Saved for this player."};
@@ -97,6 +99,7 @@ global.NovaOptionGet = function(row) {
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
         case "assist_hearts": return global.NovaAssistOn("hearts") ? 1 : 0;
         case "assist_rupees": return global.NovaAssistOn("rupees") ? 1 : 0;
+        case "vibration": return global.NovaVibration;
         // A muted player keeps the device volume for when they unmute.
         case "music": return user.Prefs[1] ? round(global.MusicVol * 10) : 0;
         case "sfx": return user.Prefs[0] ? round(global.SFXVol * 10) : 0;
@@ -125,6 +128,11 @@ global.NovaOptionSet = function(row, value) {
         case "gore":
             global.Gore = value == 1;
             global.NovaOptionWrite("Preferences", "Gore", value);
+            break;
+        case "vibration":
+            global.NovaPulseStop();
+            global.NovaVibration = value;
+            global.NovaOptionWrite("Audio", "Vibration", value);
             break;
         case "music":
             global.Users[user].Prefs[1] = value > 0;
@@ -409,7 +417,10 @@ global.NovaOptionsStep = function(state, close) {
     if (horizontal != 0 && info.kind != "link") {
         var value = global.NovaOptionGet(row);
         var next = info.kind == "toggle" ? 1 - value : clamp(value + horizontal, 0, 10);
-        if (next != value) global.NovaOptionSet(row, next);
+        if (next != value) {
+            global.NovaOptionSet(row, next);
+            if (row == "vibration") global.NovaPulse(0.65, 0.35);
+        }
         // The menu sound previews the new effects volume.
         audio_play_sound(Sound_Text, 1, false);
     }

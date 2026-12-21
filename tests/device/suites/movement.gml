@@ -304,6 +304,19 @@ Suite("Movement and facing", "gameplay", function() {
                         wall.x += px - (wall.bbox_left + wall.bbox_right) / 2;
                         global.NovaTestHeld = ["right", wall_dir > 0 ? "down" : "up"];
                     }
+                    // Start flush with the wall on both inclusive and exclusive runners.
+                    var overlap = false;
+                    with (oLink) overlap = place_meeting(x, y, wall);
+                    if (overlap) {
+                        if (axis == 0) wall.x += wall_dir; else wall.y += wall_dir;
+                    }
+                    if (wall_mode == 0) {
+                        var diagonal = global.NovaTestHeld;
+                        global.NovaTestHeld = [diagonal[axis]];
+                        repeat (12) MovementTick();
+                        Check("pressing against a wall holds position", MovementAt(px, py));
+                        global.NovaTestHeld = diagonal;
+                    }
                     if (wall_mode == 3) array_push(global.NovaTestHeld, "sword");
                     repeat (4) MovementTick();
                     var distance = wall_mode == 0 ? 4 : 3.25;

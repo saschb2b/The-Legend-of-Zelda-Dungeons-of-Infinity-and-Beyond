@@ -61,21 +61,22 @@ const portmaster = {
 };
 const systems = {
   portmaster,
-  deck: {title: 'Steam Deck · Local build', details: 'Build the Flatpak from source in Desktop Mode with the Freedesktop SDK. Add the installed game to your Steam library.',
-    href: github + '/archive/refs/heads/main.zip', label: 'Download source ZIP', guide: guide + '#steam-deck-and-flatpak'},
+  deck: {title: 'Steam Deck', details: 'Open the game in Desktop Mode. Install it from your browser menu to play offline after the first launch.',
+    href: 'play/?play', label: 'Open game', guide: guide + '#steam-deck-and-flatpak'},
+  ios: {title: 'iPhone and iPad', details: 'Open in Safari and choose Share → Add to Home Screen. Launch from the icon for fullscreen play. The game downloads on first launch.',
+    href: 'play/', label: 'Open game', guide: guide + '#iphone-and-ipad'},
+  android: {title: 'Android', details: 'Install the signed APK and open it once online. The game starts automatically and works offline afterward.',
+    href: github + '/releases/latest/download/doi-beyond-installer.apk', label: 'Download APK', guide: guide + '#android'},
+  switch: {title: 'Nintendo Switch', details: 'Prepare one download with the game and its launcher. Extract it to your SD card and open Dungeons of Infinity and Beyond. Requires homebrew support.',
+    href: 'play/?download=switch', label: 'Prepare SD card', guide: guide + '#switch'},
   ps: {title: 'PlayStation · Experimental', details: 'Vita needs YoYo Loader and a compatible ARMv7 runner. PS4 and PS5 require GameMaker console development tools. There are no ready-to-install builds.',
     href: guide + '#playstation-development', label: 'View requirements'},
 };
 for (const [id, title] of [['windows','Windows'], ['macos','macOS'], ['linux','Linux']]) {
   systems[id] = {title: title + ' launcher',
-    details: 'Includes the patch and launch scripts. You need Python 3.11+ and gmRunner 0.3.1. The setup guide walks you through building the runner with CMake and SDL2.',
+    details: 'Extract the ZIP and open ' + (id === 'windows' ? 'Beyond.cmd' : id === 'macos' ? 'Beyond.command' : 'Beyond.sh') +
+      '. The launcher opens the web app if you do not have a local player. The first launch needs internet access.',
     href: 'Beyond.zip', label: 'Download launcher ZIP', guide: guide + '#desktop'};
-}
-for (const [id, title, section] of [['android','Android','android'], ['ios','iPhone and iPad','iphone-and-ipad'], ['switch','Nintendo Switch','switch']]) {
-  systems[id] = {title: title + ' · gmRunner',
-    details: 'Download from PortMaster and build a game folder on this device. Install gmRunner separately. ' +
-      (id === 'android' ? 'Requires ARM64 Android.' : 'Hardware testing is still pending.'),
-    href: 'play/?download=' + id, label: 'Prepare game ZIP', guide: guide + '#' + section};
 }
 function choose() {
   const item = systems[picker.value];
@@ -83,7 +84,6 @@ function choose() {
   document.querySelector('#details').textContent = item.details;
   get.textContent = item.label;
   get.href = item.href;
-  document.querySelector('#prepare').hidden = !item.prepare;
   const help = document.querySelector('#guide');
   help.hidden = !item.guide;
   help.href = item.guide || guide;
@@ -107,12 +107,11 @@ fetch('https://api.github.com/repos/' + repo + '/releases/latest')
       for (const id of ['windows', 'macos', 'linux']) systems[id].href = base + desktop;
     }
     const apk = 'doi-beyond-installer.apk';
-    if (available(apk)) Object.assign(systems.android, {
-      title: 'Android installer', label: 'Download installer APK', href: base + apk,
-      prepare: true,
-      details: release.tag_name === 'v2.2.0'
-        ? 'Choose the PortMaster ZIP in the installer or download automatically in your browser. Play with gmRunner on ARM64 Android.'
-        : 'Download the original from PortMaster in the signed installer or your browser. You can also choose a ZIP offline. Play with gmRunner on ARM64 Android.'
-    });
+    if (available(apk)) {
+      systems.android.href = base + apk;
+      if (['v2.2.0', 'v2.2.1'].includes(release.tag_name)) {
+        systems.android.details = 'This older installer requires the separate gmRunner app. Use Play in browser for automatic setup.';
+      }
+    }
     choose();
   }).catch(() => {});

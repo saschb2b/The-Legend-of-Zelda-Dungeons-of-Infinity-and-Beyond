@@ -18,6 +18,7 @@ ROOT = portable.ROOT
 ASSETS = (
     'index.html', 'home.js', 'site.css', 'key.svg', 'entrance.png',
     'fonts/cinzel.woff2', 'fonts/OFL-Cinzel.txt', 'fonts/silkscreen-400.woff2', 'fonts/OFL-Silkscreen.txt',
+    'play/app.webmanifest', 'play/key-192.png', 'play/key-512.png',
     'play/index.html', 'play/play.js', 'play/patch.js', 'play/install-worker.js',
 )
 SCREENS = ('title', 'adventure-setup', 'playfield', 'village-claw', 'inventory-actions', 'map', 'widescreen')
@@ -100,11 +101,26 @@ def stage(site, player, upstream):
                         for name in port.namelist() if name.startswith('zeldadoi/license/') and not name.endswith('/')}
             with gzip.GzipFile(play / 'patch.bin', 'wb', compresslevel=6, mtime=0) as delta:
                 write_delta(delta, manifest, patch, original, size)
-    config = dict(source=SOURCE, portHash=port_hash, portSize=port_size, licenses=licenses,
+    switch = build_runner.BUILD / 'Beyond.nro'
+    for name in ('Beyond.nro', 'switch-source.zip'):
+        shutil.copyfile(build_runner.BUILD / name, play / name)
+    config = dict(switchHash=hashlib.sha256(switch.read_bytes()).hexdigest(), source=SOURCE, portHash=port_hash, portSize=port_size, licenses=licenses,
                   size=size, sha256=manifest['upstream_sha256'],
                   delta=hashlib.sha256((play / 'patch.bin').read_bytes()).hexdigest(),
                   switchConfig=gmrunner.SWITCH_CONFIG.decode())
     (play / 'config.js').write_text('const beyondConfig = ' + json.dumps(config) + ';\n')
+
+    offline = ['../site.css', '../entrance.png', '../key.svg', '../fonts/cinzel.woff2', '../fonts/silkscreen-400.woff2',
+               'index.html', 'app.webmanifest', 'key-192.png', 'key-512.png', 'touch.css', 'touch.js',
+               'play.js', 'install-worker.js', 'config.js', 'fflate.js', 'patch.js', 'patch.bin',
+               'player.js', 'player-jspi.js']
+    worker = (ROOT / 'web/play/offline.js').read_text()
+    digest = hashlib.sha256(worker.encode())
+    for name in offline:
+        digest.update((play / name).read_bytes())
+    # Both the directory URL and index.html use the same shell.
+    worker = worker.replace('@@ASSETS@@', json.dumps(['./', *offline])).replace('@@HASH@@', digest.hexdigest())
+    (play / 'offline.js').write_text(worker)
 
 
 def main():

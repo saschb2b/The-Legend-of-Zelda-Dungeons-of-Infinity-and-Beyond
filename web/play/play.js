@@ -2,29 +2,18 @@
 
 const $ = id => document.getElementById(id);
 const setStatus = text => { $('status').textContent = text; };
-const exportsByDevice = {
-  android: ['Android', 'gmrunner-0.3.1-android.apk', 'Extract Beyond.zip into Internal storage/gmrunner. Enable shared storage in gmRunner, then select Beyond.'],
-  ios: ['iPhone and iPad', 'gmrunner-0.3.1-ios.ipa', 'Install the IPA with SideStore or AltStore Classic. In Files, unzip Beyond.zip and copy Beyond into the gmRunner folder on your device.'],
-  switch: ['Switch', 'gmrunner.nro', 'Extract Beyond.zip at the root of your SD card. Place gmrunner.nro in switch/gmrunner and launch it with full application memory.']
-};
-const target = new URLSearchParams(location.search).get('download');
-const device = Object.hasOwn(exportsByDevice, target) ? exportsByDevice[target] : null;
+const args = new URLSearchParams(location.search);
+const device = args.get('download') === 'switch';
 const canvas = $('canvas');
 let busy = false;
 let remembered;
 
 if (device) {
-  const [name, file, instructions] = device;
-  document.title = document.querySelector('h1').textContent = 'Prepare for ' + name;
-  $('intro').textContent = 'Download the original game from PortMaster (100 MiB) and build your game ZIP here. Your files stay on this device.';
-  $('auto').textContent = 'Prepare game ZIP';
-  $('resume').textContent = 'Use saved download';
-  $('cache').hidden = true;
-  $('controls').textContent = instructions;
-  const runner = document.createElement('a');
-  runner.textContent = 'Download gmRunner 0.3.1 for ' + name + ' ↓';
-  runner.href = 'https://github.com/KliffDesaix/gmrunner/releases/download/v0.3.1/' + file;
-  $('saves').replaceChildren(runner);
+  $('auto').textContent = 'Prepare Switch download';
+  $('controls').textContent = 'Extract the download at the root of your SD card. Open Dungeons of Infinity and Beyond with full application memory.';
+  $('saves').textContent = 'The download contains your personal copy. Keep it private.';
+} else if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('offline.js').catch(() => {});
 }
 
 async function cache(action, file) {
@@ -43,12 +32,6 @@ async function cache(action, file) {
       transaction.onabort = () => reject(transaction.error);
     });
   } finally { db.close(); }
-}
-
-function showChoice() {
-  $('remembered').hidden = busy || !remembered;
-  $('import').hidden = busy || !!remembered;
-  $('auto').disabled = $('pick').disabled = $('forget').disabled = $('resume').disabled = busy;
 }
 
 function start(files) {
@@ -99,8 +82,8 @@ async function install(file) {
         else if (data.error) reject(Error(data.error));
         else resolve(data);
       };
-      worker.postMessage({file, platform: device ? target : null,
-                          remember: !device && !remembered && $('remember').checked});
+      worker.postMessage({file, platform: device ? 'switch' : null,
+                          remember: !device && !remembered});
     });
   } finally { worker.terminate(); }
 }
@@ -109,7 +92,7 @@ async function openGame(file) {
   if (busy) return;
   if (!device) browserControls.enterFullscreen();
   busy = true;
-  showChoice();
+  $('auto').hidden = true;
   try {
     setStatus('Preparing your game…');
     if (!device && !document.querySelector('link[rel=preload][as=script]')) {
@@ -122,11 +105,11 @@ async function openGame(file) {
     const {files, archive, original} = await install(file);
     if (device) {
       $('save').href = URL.createObjectURL(new Blob([archive], {type:'application/zip'}));
-      $('save').download = 'Beyond.zip';
+      $('save').download = 'Dungeons of Infinity and Beyond.zip';
       $('save').hidden = false;
       setStatus('Your game folder is ready. Keep this copy for personal use.');
     } else {
-      // Saving the optional download must not delay the first frame.
+      // Persist the original for future patches without delaying the first frame.
       if (original) cache('put', original.slice()).catch(() => {});
       setStatus('Starting the player…');
       start(files);
@@ -134,41 +117,22 @@ async function openGame(file) {
   } catch (error) {
     if (!device) browserControls.stop();
     busy = false;
-    showChoice();
-    if (!remembered) $('manual').open = true;
+    if (remembered && error.message.includes('Game download incomplete')) {
+      remembered = null;
+      await cache('delete').catch(() => {});
+    }
+    $('auto').textContent = 'Try again';
+    $('auto').hidden = false;
     setStatus(error.message);
   }
 }
 
-$('auto').onclick = () => openGame();
-$('pick').onclick = () => $('zip').click();
-$('zip').onchange = () => {
-  if ($('zip').files.length) openGame($('zip').files[0]);
-  $('zip').value = '';
-};
-$('drop').ondragover = event => {
-  event.preventDefault();
-  $('drop').classList.add('over');
-};
-$('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = event => {
-  event.preventDefault();
-  $('drop').classList.remove('over');
-  if (event.dataTransfer.files.length) openGame(event.dataTransfer.files[0]);
-};
-$('resume').onclick = () => openGame(remembered);
-$('forget').onclick = async () => {
-  try {
-    await cache('delete');
-    remembered = null;
-    showChoice();
-    setStatus('Removed the download. Your saves are unchanged.');
-  } catch { setStatus('Could not remove the download. Check your browser storage settings.'); }
-};
-cache('get').then(file => { remembered = file; }).catch(() => {
-  $('cache').hidden = true;
-  $('remember').checked = false;
-}).finally(() => {
-  setStatus(remembered ? 'Your game is ready on this device.' : '');
-  showChoice();
+$('auto').onclick = () => openGame(remembered);
+cache('get').then(file => { remembered = file; }).catch(() => {}).finally(() => {
+  if (device || args.has('play') || navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+    openGame(remembered);
+  } else {
+    setStatus(remembered ? 'Ready to play.' : 'The first launch downloads about 100 MiB from PortMaster.');
+    $('auto').hidden = false;
+  }
 });

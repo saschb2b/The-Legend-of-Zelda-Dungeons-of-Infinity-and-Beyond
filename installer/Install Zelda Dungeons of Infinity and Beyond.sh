@@ -19,4 +19,7 @@ if [ "$result" -ne 0 ]; then
     pm_show_error "Installation failed. See zeldadoi-beyond-installer/install.log for details."
 fi
 pm_message_end
+if [ "$result" -eq 0 ]; then
+    exec bash "$PORTS_DIR/Zelda Dungeons of Infinity and Beyond.sh"
+fi
 exit "$result"

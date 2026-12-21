@@ -22,7 +22,7 @@ Suite("Options", "menu", function() {
         OptionsUsers = global.Users;
         OptionsUserIndex = global.UserIndex;
         OptionsInput = input_profile_get();
-        OptionsAudio = [global.MusicVol, global.SFXVol, global.Gore, global.CanSkipTitle];
+        OptionsAudio = [global.MusicVol, global.SFXVol, global.Gore, global.CanSkipTitle, global.NovaVibration];
         global.Users = [ProfileFixture("LINK", 0, 4, 3.5, 5), new User_Create(), new User_Create(), new User_Create(), new User_Create()];
         global.UserIndex = 0;
         input_profile_set("gamepad");
@@ -48,11 +48,11 @@ Suite("Options", "menu", function() {
         Check("tabs remember their highlighted row", state.tab == 2 && state.focus == 1);
     });
     Test("rows wrap in both directions", function() {
-        var state = OptionsOpenTab("Audio", 1);
+        var state = OptionsOpenTab("Audio", 2);
         OptionsPress("down");
         Check("rows wrap downward", state.focus == 0);
         OptionsPress("up");
-        Check("rows wrap upward", state.focus == 1);
+        Check("rows wrap upward", state.focus == 2);
     });
     Test("right and confirm change a toggle", function() {
         OptionsOpenTab("Game", 0);
@@ -83,6 +83,14 @@ Suite("Options", "menu", function() {
         OptionsPress("right");
         Check("blood setting is stored for the device", !global.Gore && OptionsIni("Preferences", "Gore") == 0);
     });
+    Test("vibration strength persists and zero cancels the preview", function() {
+        OptionsOpenTab("Audio", 2);
+        global.NovaOptionSet("vibration", 1);
+        OptionsPress("right");
+        Check("vibration saves on change", global.NovaVibration == 2 && OptionsIni("Audio", "Vibration") == 2);
+        repeat (3) OptionsPress("left");
+        Check("silent at zero", global.NovaVibration == 0 && global.NovaPulsePad == -1 && OptionsIni("Audio", "Vibration") == 0);
+    });
     Test("music volume steps between zero and ten", function() {
         OptionsOpenTab("Audio", 0);
         global.Users[0].Prefs[1] = true;
@@ -111,7 +119,7 @@ Suite("Options", "menu", function() {
         OptionsPress("item");
         OptionsPress("down");
         OptionsPress("menu_input");
-        Check("Restore defaults resets only the current tab", state.page == "list" && global.NovaOptionGet("music") == 7 && global.NovaOptionGet("sfx") == 10 && !global.Gore);
+        Check("Restore defaults resets only the current tab", state.page == "list" && global.NovaOptionGet("music") == 7 && global.NovaOptionGet("sfx") == 10 && global.NovaVibration == 5 && !global.Gore);
     });
     Test("Assist toggles apply at once, belong to one player and restore with Defaults", function() {
         var state = OptionsOpenTab("Assist", 0);
@@ -339,6 +347,7 @@ Suite("Options", "menu", function() {
         global.SFXVol = OptionsAudio[1];
         global.Gore = OptionsAudio[2];
         global.CanSkipTitle = OptionsAudio[3];
+        global.NovaOptionSet("vibration", OptionsAudio[4]);
         global.NovaOptionWrite("Audio", "MusicVol", OptionsAudio[0]);
         global.NovaOptionWrite("Audio", "SFXVol", OptionsAudio[1]);
         global.NovaOptionWrite("Preferences", "Gore", OptionsAudio[2]);
