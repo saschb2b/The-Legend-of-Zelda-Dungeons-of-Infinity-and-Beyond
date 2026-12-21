@@ -4,6 +4,32 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+## [2.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.2) - 2026-12-22
+
+[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+
+### What's changed
+
+- Sliding from Up to Up-Right against the trees on the rainy path no longer throws Link through walls or out of view. The fix applies across platforms.
+- [Dungeons of Infinity and Beyond for Android](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/doi-beyond-installer.apk) is now one app. Open it online once to download, verify and start the game. It runs offline afterward.
+- Install the web app from your browser on computers, Steam Deck, iPhone and iPad. It launches directly from its icon. The [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Beyond-Desktop-Launcher.zip) opens the web player when no local player is installed. RecompLauncher no longer asks for a ZIP.
+- The [Switch download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=switch) prepares the game and a dedicated launcher together. The ROCKNIX installer opens the game when setup finishes.
+- Supported phones and controllers give short pulses for lost health, shield blocks, large chests with treasure and boss crystals. Adjust **Options → Audio → Vibration** or set it to zero. Walking and ordinary sword swings stay silent.
+
+### Updating and saves
+
+Save at a Save Tent before updating. On Android install the APK over the previous installer. **The new Android app starts fresh.** It leaves the old gmRunner saves untouched and keeps its own saves through future APK updates. Uninstalling or clearing app data removes those private saves.
+
+On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Dungeons-of-Infinity-and-Beyond-v2.2.2-Patch-Installer.zip). The save format is unchanged. Keep using the same browser profile or native player for existing desktop saves.
+
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/PLATFORMS.md) · [Android player source and build instructions](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/TESTING.md#android-app).
+
+### Testing
+
+Automated checks cover the patch, movement, camera positions, touch controls and the Android installation path. Physical vibration, performance on the Honor MagicPad 3 and Poco M8, and the Nova, Flip 2, Apple and Switch hardware still need verification.
+
+[Changes from v2.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.1...v2.2.2).
+
 ## [2.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.1) - 2026-12-21
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).

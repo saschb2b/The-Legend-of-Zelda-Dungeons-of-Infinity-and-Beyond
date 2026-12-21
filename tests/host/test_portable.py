@@ -179,23 +179,24 @@ class DistributionTests(unittest.TestCase):
             with ZipFile(path) as archive:
                 manifest = json.loads(archive.read('recomplauncher.json'))
                 self.assertEqual(set(archive.namelist()), set(desktop.FILES) | set(manifest['start']['program']))
-                self.assertTrue(manifest['inputs'][0]['optional'])
-                self.assertEqual(manifest['start']['args'], ['--data-dir', '{data}', '--upstream-zip={input:game}'])
+                self.assertFalse(manifest.get('inputs'))
+                self.assertEqual(manifest['start']['args'], ['--data-dir', '{data}'])
                 self.assertIn('installer/patches/game.droid.bsdiff', archive.namelist())
                 self.assertTrue(archive.getinfo('Beyond.sh').external_attr >> 16 & 0o111)
                 self.assertFalse(any(name.endswith(('.win', '.so', '.droid', '.zip', '.exe', '.apk'))
                                      for name in archive.namelist()))
 
-    def test_recompa_and_obtainium_use_the_release_installer(self):
+    def test_recompa_and_obtainium_use_the_game_apk(self):
         manifest = json.loads((desktop.ROOT / 'recompa.json').read_text())
-        self.assertEqual(manifest['kind'], 'port-builder')
+        self.assertEqual(manifest['kind'], 'port')
+        self.assertEqual(manifest['name'], 'Dungeons of Infinity and Beyond')
         self.assertNotIn('assets', manifest)
         self.assertRegex('doi-beyond-installer.apk', manifest['asset_pattern'])
         self.assertIsNone(re.search(manifest['asset_pattern'], 'doi-beyond-installer-debug.apk'))
-        repo = json.loads((desktop.ROOT / 'recomplauncher.json').read_text())['repo']
+        app = (desktop.ROOT / 'platforms/android/AndroidManifest.xml').read_text()
+        self.assertIn(f'android:label="{manifest["name"]}"', app)
+        self.assertIn('android:name=".GameActivity"', app)
+        self.assertNotIn('EXTERNAL_STORAGE', app)
         source = (desktop.ROOT / 'platforms/android/Installer.java').read_text()
-        self.assertIn('obtainium://add/https://github.com/' + repo, source)
-        self.assertLess(version_code('2.1.9'), version_code('2.1.10'))
-        self.assertLess(version_code('2.99.99'), version_code('3.0.0'))
-        with self.assertRaises(ValueError):
-            version_code('2.1.100')
+        self.assertNotIn('ACTION_OPEN_DOCUMENT', source)
+        self.assertNotIn('ACTION_CREATE_DOCUMENT', source)

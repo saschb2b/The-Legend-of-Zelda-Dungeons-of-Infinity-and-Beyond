@@ -46,7 +46,7 @@ Diagonal movement follows the NTSC SNES walking ratio from [ALttP's reconstructe
 
 Carrying and sword-ready movement use the SNES 20/13 speed pair: 1.25 pixels straight and 0.8125 per diagonal axis on normal ground. The 48-update charge threshold follows [ALttP's sword controls](https://github.com/snesrev/zelda3/blob/fbbb3f967a51fafe642e6140d0753979e73b4090/src/player.c#L2198-L2245).
 
-DOI's running speed retains the two-thirds diagonal ratio. Opposing inputs cancel before scaling, and wall collisions resolve afterward. This adapts selected SNES movement states rather than copying its complete terrain and speed tables. Scripted movement, corner assistance, knockback, falls, and protection after damage retain DOI's behavior. These corrections are independent of the 1.2.1 backports.
+DOI's running speed retains the two-thirds diagonal ratio. Opposing inputs cancel before scaling. On each axis the player resolves the nearest blocking surface from the original position, checking for a shared edge pixel on inclusive runners. An overlapping wall can no longer move the player to its far side. This adapts selected SNES movement states rather than copying its complete terrain and speed tables. Scripted movement, corner assistance, knockback, falls, and protection after damage retain DOI's behavior. These corrections are independent of the 1.2.1 backports.
 
 Rod capacities, in game index order, are 20, 16, 16, 16, 12, and 12 charges, recovered from 1.2.1. Existing rods keep excess charges until spent. Fairy orbs produce one fairy 80% of the time, two 18%, or three 2%. The upstream notes specify mostly single-fairy orbs without giving numbers. The fairy distribution remains a patch choice.
 

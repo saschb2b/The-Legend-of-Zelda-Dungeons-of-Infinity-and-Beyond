@@ -3,21 +3,31 @@
   "format": 1,
   "name": "Dungeons of Infinity and Beyond",
   "repo": "saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond",
-  "inputs": [
-    {
-      "id": "game",
-      "optional": true,
-      "label": "Dungeons of Infinity 1.1.6 VM (PortMaster zeldadoi.zip)",
-      "help": "Skip to download automatically or select the original ZIP for offline use. Install Python 3.11+ and gmRunner 0.3.1 on PATH first.",
-      "formats": [{ "type": "file", "extensions": ["zip"] }],
-      "dumps": [{ "name": "PortMaster 2024-12-03", "size": 45939526, "crc32": "e1c0a73c" }]
-    }
-  ],
   "start": {
-    "program": ["Beyond.cmd", "Beyond.sh"],
-    "args": ["--data-dir", "{data}", "--upstream-zip={input:game}"]
+    "program": [
+      "Beyond.cmd",
+      "Beyond.sh"
+    ],
+    "args": [
+      "--data-dir",
+      "{data}"
+    ]
   },
-  "saves": ["{data}/savedata"],
-  "folders": { "saves": [{ "path": "{data}/savedata" }] },
-  "actions": [{ "id": "saves", "label": "Open Saves Folder", "open": "saves" }]
+  "saves": [
+    "{data}/savedata"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{data}/savedata"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Open Saves Folder",
+      "open": "saves"
+    }
+  ]
 }

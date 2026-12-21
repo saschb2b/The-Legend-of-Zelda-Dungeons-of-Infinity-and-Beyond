@@ -6,7 +6,6 @@ import re
 import struct
 import subprocess
 import tempfile
-import zlib
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -28,23 +27,24 @@ def android(work, expected):
     subprocess.run(['javac', '-d', work, ROOT / 'platforms/android/Patch.java',
                     ROOT / 'tests/portable/PatchCheck.java'], check=True)
     subprocess.run(['java', '-cp', work, 'io.github.saschb2b.beyond.PatchCheck', work, UPSTREAM], check=True)
-    with ZipFile(work / 'Beyond.zip') as archive:
-        files = {path.relative_to(expected).as_posix(): path for path in expected.rglob('*') if path.is_file()}
+    files = {path.relative_to(expected / 'Beyond'): path for path in (expected / 'Beyond').rglob('*') if path.is_file()}
+    for game in [work / 'android/Beyond', work / 'android/update']:
+        if {path.relative_to(game) for path in game.rglob('*') if path.is_file()} != files.keys():
+            raise RuntimeError('Unexpected files in the Android game')
         for name, path in files.items():
-            if archive.read(name) != path.read_bytes():
+            if (game / name).read_bytes() != path.read_bytes():
                 raise RuntimeError(f'Android and desktop exports differ in {name}')
-        if set(archive.namelist()) != files.keys():
-            raise RuntimeError('Unexpected files in the Android export')
-        print(f'Android rejected the wrong ZIP and matched all {len(files)} exported files.')
+    print(f'Android rejected the wrong ZIP and matched all {len(files)} files on first launch and offline update.')
 
 
 def smoke(work, runner):
-    result = subprocess.run([runner, '--headless', '--fast', '--trace', '--frames', '358',
-                             '--press', '1:PAD12,40:PAD1,100:PAD1,165:PAD1',
+    result = subprocess.run([runner, '--headless', '--fast', '--trace', '--frames', '675',
+                             '--press', '1:PAD12,40:PAD1,100:PAD1,165:PAD1,664:PAD0',
                              '--input', '222:PAD12:down,273:PAD12:up,275:PAD14:down,301:PAD14:up,'
-                             '305:PAD15:down,355:PAD15:up', '--save-dir',
+                             '305:PAD15:down,355:PAD15:up,360:PAD14:down,384:PAD14:up,'
+                             '390:PAD12:down,523:PAD15:down,557:PAD15:up,660:PAD12:up', '--save-dir',
                              (work / 'saves').as_posix(), (work / 'desktop/Beyond').as_posix()],
-                            env={**os.environ, 'GMR_TRACE_CALL': 'draw_sprite,shader_set',
+                            env={**os.environ, 'GMR_TRACE_CALL': 'draw_sprite,shader_set,camera_set_view_pos,gamepad_set_vibration',
                                  'GMR_DUMP_OBJ': 'oLink', 'GMR_DUMP_EVERY': '1'}, timeout=90,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     trace = result.stdout
@@ -65,6 +65,23 @@ def smoke(work, runner):
         dy = -1.5 if n <= 273 else 0
         if positions[n] != (x + dx, y + dy) or draws.get(n, []).count(positions[n]) < 2:
             raise RuntimeError(f'Unexpected movement or draw at step {n}: {positions[n]}, {draws.get(n)}')
+    # Walk north into the trees, slide up-right, then resume walking north.
+    # An inclusive edge used to teleport the player to the far side of the wall.
+    camera = {int(n): (float(x), float(y)) for n, x, y in re.findall(
+        r'\[call\] step (\d+) camera_set_view_pos\(\d+, ([.\d-]+), ([.\d-]+)\)'
+        r' = undefined  \(from gml_Object_oCamera_Step_2\)', trace)}
+    for n in range(359, 661):
+        for path in (positions, camera):
+            if max(abs(a - b) for a, b in zip(path[n], path[n - 1])) > 2.5:
+                raise RuntimeError(f'Jump at step {n}: {path[n - 1]} -> {path[n]}')
+        x, y = positions[n]
+        cx, cy = camera[n]
+        if not (0 <= x - cx < 256 and 0 <= y - cy < 224 and draws.get(n, []).count((x, y)) >= 2):
+            raise RuntimeError(f'Player left the camera at step {n}')
+    if positions[660][0] <= 920 or positions[660][1] >= 1180:
+        raise RuntimeError(f'Failed to slide past the trees: {positions[660]}')
+    if re.search(r'gamepad_set_vibration\(\d+, (?!0, 0\))', trace):
+        raise RuntimeError('Walking or swinging the sword triggered vibration')
     changes = trace.count('[call] step 240 shader_set(')
     if not 0 < changes < 140:
         raise RuntimeError(f'Expected batched rain, got {changes} shader changes at step 240')
@@ -80,10 +97,8 @@ def main():
         desktop.write_archive(work / 'launcher.zip')
         with ZipFile(work / 'launcher.zip') as launcher:
             config = json.loads(launcher.read('recomplauncher.json'))
-            dump = config['inputs'][0]['dumps'][0]
-            if (dump['size'] != UPSTREAM.stat().st_size or
-                    dump['crc32'] != f'{zlib.crc32(UPSTREAM.read_bytes()):08x}'):
-                raise RuntimeError('RecompLauncher input is out of sync')
+            if config.get('inputs') or config['start']['args'] != ['--data-dir', '{data}']:
+                raise RuntimeError('The launcher must start without requesting game files')
         expected = work / 'desktop'
         portable.export('desktop', expected, UPSTREAM)
         game = (expected / 'Beyond/data.win').read_bytes()

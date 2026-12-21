@@ -1,9 +1,11 @@
 {
   "$schema": "https://recompa.app/schema/recompa.json",
   "format": 1,
-  "kind": "port-builder",
-  "name": "Dungeons of Infinity and Beyond Installer",
-  "systems": ["pc"],
-  "description": "Tap Download and patch to fetch the original from PortMaster, or choose zeldadoi.zip (1.1.6 VM) offline. Extract Beyond.zip into Internal storage/gmrunner and open Beyond with gmRunner 0.3.1, installed separately.",
+  "kind": "port",
+  "name": "Dungeons of Infinity and Beyond",
+  "game": "Dungeons of Infinity and Beyond",
+  "original_platform": "pc",
+  "type": "emulator",
+  "description": "Open the app once online to fetch and verify the original from PortMaster. Play offline after setup.",
   "asset_pattern": "(?i)^doi-beyond-installer\\.apk$"
 }

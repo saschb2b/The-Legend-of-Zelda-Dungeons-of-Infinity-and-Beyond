@@ -6,24 +6,26 @@
 | --- | --- |
 | [Linux](#desktop) | Tested the opening dungeon, movement and inventory with SDL2. |
 | [Windows](#desktop) | Cross-built for x64. Tested startup and character drawing under Wine. |
-| [macOS](#desktop) | Native build instructions, pending a Mac test. |
-| [Steam Deck](#steam-deck-and-flatpak) | Local Flatpak build for Linux. A Deck test is still needed. |
+| [macOS](#desktop) | Web app or local player, pending a Mac test. |
+| [Steam Deck](#steam-deck-and-flatpak) | Web app or local Flatpak build for Linux. A Deck test is still needed. |
 | [Browser](#browser) | WebAssembly player with automatic installation, touch controls and browser saves. A local player is also available. |
-| [Android](#android) | On-device installer and separate gmRunner app. Tested in an Android 14 emulator. |
-| [iPhone and iPad](#iphone-and-ipad) | Game folder and optional unsigned runner IPA, pending device tests. |
-| [Switch](#switch) | SD card layout and optional runner NRO, pending a hardware test. |
+| [Android](#android) | One app for ARM64 and x86-64. Automatic setup, offline play and private saves. |
+| [iPhone and iPad](#iphone-and-ipad) | Home Screen web app, pending device tests. |
+| [Switch](#switch) | SD card download with a dedicated launcher, pending a hardware test. |
 | [Vita](#playstation-development) | Experimental YoYo Loader package. Requires an external ARMv7 runner. |
 | [PS4 and PS5](#playstation-development) | Developer inputs only. No installable PlayStation build. |
 
 ## Getting started
 
-The browser and Android installer work without Python. For command-line setup use Python 3.11 or newer from the project root. On Windows, substitute `python` for `python3`. The scripts use the checked-in patch, verify the [original PortMaster 1.1.6 VM ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and build your game on your own machine. To reuse that ZIP offline, pass `--upstream-zip path/to/zeldadoi.zip` to the installer. Leave it intact.
-
-Keep exports private. They contain game files. Each export needs a **new folder**. On a device, keep the old folder until the new one runs and back up your saves before changing versions. Save progress at a Save Tent. The Wi-Fi updater in the game needs the PortMaster launcher. On other platforms, rerun the installer with the updated patch.
+Open the app with internet access the first time. It checks the original PortMaster files and applies the patch locally. Save at a Save Tent before updating. Keep using the same app or browser profile for your saves.
 
 ## Desktop
 
-Extract the [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/Beyond-Desktop-Launcher.zip) and open a terminal in the extracted folder. The launcher downloads the original game on first use.
+On Windows, Linux or macOS, [open the game](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Install** or **Add to Dock** in your browser when available. Start it from the new icon. The installed web app opens directly and saves the original download for offline play.
+
+The [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/Beyond-Desktop-Launcher.zip) also works with RecompLauncher. Extract and open **Beyond.cmd** on Windows, **Beyond.command** on macOS or **Beyond.sh** on Linux. It uses the web player when there is no native installation. Browser saves belong to that browser. With Python 3.11+ and gmRunner on PATH, the launcher uses the native player and keeps the existing local saves.
+
+### Building the native player
 
 1. Install CMake, a C++17 compiler and SDL2 development files.
    - Debian or Ubuntu users can run `sudo apt install build-essential cmake libsdl2-dev python3`.
@@ -38,9 +40,11 @@ Extract the [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zel
 
 Later, run just the second command. You can also use `--runner path/to/gmrunner`. The default data folder is `Dungeons of Infinity and Beyond` in your home directory. New versions use a fresh game folder and keep the same `savedata`. Pass `--data-dir` to keep a separate profile.
 
-**RecompLauncher** reads [the launcher manifest](../recomplauncher.json) from the root of the desktop ZIP. Make Python and gmRunner available on PATH. Skip the optional ZIP to download from PortMaster on first launch, or select your original ZIP to install offline. The launcher passes its own data folder and offers **Open Saves Folder**. To make a local archive, run `python3 -m platforms.desktop .build/Beyond.zip`. You can also extract it yourself and run `Beyond.cmd` or `Beyond.sh`.
+RecompLauncher passes its own data folder to the native player. The [launcher manifest](../recomplauncher.json) asks for no input files. For command-line builds only, pass `--upstream-zip path/to/zeldadoi.zip` to reuse a verified PortMaster archive offline. Keep exports private.
 
 ## Steam Deck and Flatpak
+
+In Desktop Mode, [open the game](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?play) and install it from the browser menu. Add it to Steam as a non-Steam game to use it in Gaming Mode.
 
 On an x86-64 Linux PC or in Desktop Mode, install Flatpak 1.16 or newer and the Freedesktop SDK and runtime. With Flathub configured, use these commands.
 
@@ -55,13 +59,13 @@ The first launch needs internet access to get the original ZIP. The built Flatpa
 
 ## Browser
 
-[Open the browser player](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Start game**. Allow about 100 MiB for the original PortMaster files plus the patch and player. Your browser verifies the download and applies the patch locally. Leave **Remember the game in this browser** checked to reuse the original files. If the download fails, expand **Already have the original ZIP?** and choose the unopened 1.1.6 VM ZIP.
+[Open the browser player](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Start game**. Allow about 100 MiB for the original PortMaster files plus the patch and player. Keep your browser's site storage enabled. The installed app starts automatically. Let the first download and setup finish while online.
 
 Use a browser with WebGL and site storage enabled. On touchscreens, **Start game** requests fullscreen. Use the corners button at the right edge (below the picture in portrait) to enter or exit fullscreen if your browser supports it. On a phone, hold it upright for controls below the picture or turn it sideways for a larger picture with translucent controls. Buttons light up while pressed. Slide your thumb around the D-pad to move, including diagonally. **A** confirms or interacts, **B** goes back or swings the sword, **Select** pauses and **Start** opens inventory.
 
 Use Enter to confirm, the arrow keys to move and Ctrl for the sword. Pressing a key hides the touch controls. Tap the picture to bring them back. A connected controller keeps the controls hidden while the browser detects it.
 
-Save at a Save Tent and return on the same device and browser. **Forget download** keeps saves. Clearing site storage or playing in a private window can lose them.
+Save at a Save Tent and return on the same device and browser. Clearing site storage or playing in a private window can lose them.
 
 ### Local browser build
 
@@ -76,29 +80,19 @@ Open `.build/browser/index.html` in a browser with WebGL, IndexedDB and folder s
 
 ## Android
 
-On ARM64 Android you can [prepare Beyond.zip in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) and start at step 2. For the native route use the [signed Beyond Installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk) and [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/releases/tag/v0.3.1). To build the installer locally, see [Testing](TESTING.md#portable-checks).
+Install the [signed Dungeons of Infinity and Beyond APK](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk) on ARM64 or x86-64 Android 7 or newer. Open the game while online and allow about 250 MiB of free space. It downloads 44 MiB from PortMaster, verifies the files, prepares the game and launches it. Later launches work offline. On-screen **A** confirms and **B** swings or backs out. A connected controller takes over automatically.
 
-1. In **Beyond Installer**, tap **Download and patch** to fetch and verify the 44 MiB original from PortMaster. For offline installation, tap **Choose PortMaster ZIP** and pick the intact original. Save the resulting `Beyond.zip` to Downloads.
-2. Extract it into `Internal storage/gmrunner`. Check that you have `gmrunner/Beyond/data.win`.
-3. Open gmRunner, enable its shared storage option and select **Beyond**. The installer uses the system file picker to save the ZIP. gmRunner handles access to the game folder separately.
+Install future APKs over this one. The game updates on launch and keeps your saves. Clearing app storage or uninstalling deletes them. The first upgrade from the older installer starts fresh in private app storage. Your separate gmRunner folders remain untouched.
 
-When updating, run the new installer and extract the new ZIP again. Keep the separate `gmrunner/Saves` folder. Updating the APK alone leaves the old game in place.
-
-Alternatively, run `python3 portable.py android --output .build/android-game --with-runner` on a computer. Install the downloaded runner APK and copy the exported `gmrunner/Beyond` folder into place.
-
-**Recompa and Obtainium** — The signed installer embeds [Recompa metadata](../recompa.json) for a port builder and offers **Track installer updates in Obtainium**. Catalog listings are separate. You can also add [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) in [Obtainium](https://obtainium.imranr.dev/) and select `doi-beyond-installer.apk`. These update the installer. Run it again for new game data. Debug builds have a different signing key.
+[Obtainium](https://obtainium.imranr.dev/) can track [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) with the existing filename `doi-beyond-installer.apk`. The app includes [Recompa metadata](../recompa.json). See [building the Android app](TESTING.md#android-app) for sources and notices.
 
 ## iPhone and iPad
 
-[Prepare the game in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=ios) and download gmRunner separately, or run `python3 portable.py ios --output .build/ios-game --with-runner`. Sign and install the gmRunner IPA with SideStore or AltStore Classic on iOS or iPadOS 17 or newer. Open it once. In Files, copy the exported `Beyond` folder to **On My iPhone** or **On My iPad → gmRunner**. Select the game in the app. See [gmRunner's mobile guide](https://github.com/KliffDesaix/gmrunner/blob/v0.3.1/docs/MOBILE.md).
-
-On both mobile platforms, keep `Saves/NovaAdventureStep` beside the game folders. On the touch pad, the **right** face button confirms and interacts and the **bottom** button swings the sword and backs out. The letters on the runner overlay follow Xbox positions. Open the runner menu to adjust on-screen controls.
+Open the [game in Safari](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), choose **Share → Add to Home Screen**, then open **Dungeons of Infinity and Beyond** from that icon. The web app downloads and patches the game on first launch. Keep launching from the icon so you use the same save storage. Removing the app or clearing its data can remove saves.
 
 ## Switch
 
-[Prepare the SD card files in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=switch) and download gmrunner.nro separately, or run `python3 portable.py switch --output .build/switch-game --with-runner`. Copy the contents of the new folder to the SD card, preserving existing profiles. Launch `switch/gmrunner/gmrunner.nro` with full application memory and select Beyond. The game goes in `switch/gmrunner/games/Beyond`. A confirms and B backs out. Keep `switch/gmrunner/profiles/<account>/NovaAdventureStep`. See [gmRunner's Switch guide](https://github.com/KliffDesaix/gmrunner/blob/v0.3.1/docs/SWITCH.md).
-
-For Android, iOS or Switch, omit `--with-runner` if you already have the matching runner. The optional downloads are verified against pinned SHA-256 checksums.
+[Prepare the Switch download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=switch) on a computer. The browser combines the verified original, patch and game-specific launcher locally. Download the ZIP and extract it to the root of your SD card. In the Homebrew Menu, open **Dungeons of Infinity and Beyond** with full application memory. A confirms and B backs out. Preserve `switch/gmrunner/profiles/<account>/NovaAdventureStep` when updating. The [Switch launcher source](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/switch-source.zip) includes the build command. Hardware testing is pending.
 
 ## PlayStation development
 

@@ -1,4 +1,4 @@
-"""Build the patch-only Android installer with the Android SDK and JDK 17+."""
+"""Build the Android app with the Android SDK and JDK 17+."""
 import argparse
 import bz2
 import hashlib
@@ -15,6 +15,7 @@ from zipfile import ZipFile
 import portable
 from installer import install
 from platforms import gmrunner
+from platforms.android.player import compile_player
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -77,7 +78,6 @@ def main():
     version = manifest['version']
     if args.prepare_release is not None and args.prepare_release != 'v' + version:
         parser.error(f'Release tag must match installer/manifest.json (v{version}).')
-    release = args.keystore is not None or args.prepare_release is not None
     sdk = Path(os.environ['ANDROID_HOME'])
     tools = sdk / 'build-tools' / args.build_tools
     android = sdk / 'platforms' / args.platform / 'android.jar'
@@ -92,18 +92,18 @@ def main():
             with (assets / 'patch.bin').open('xb') as data:
                 write_delta(data, manifest, patch, original, Path(port.filename).stat().st_size)
         shutil.copyfile(ROOT / 'recompa.json', assets / 'recompa.json')
+        sdl = compile_player(work, assets)
         classes = work / 'classes'
         classes.mkdir()
         info = work / 'InstallerInfo.java'
         info.write_text(f'''package io.github.saschb2b.beyond;
 final class InstallerInfo {{
     static final String ZIP = "{manifest['upstream_url']}";
-    static final String RUNNER = "{portable.GMR + portable.RUNNERS['android'][0]}";
-    static final boolean RELEASE = {str(release).lower()};
+    static final String GAME = "game-{version}-{manifest['patched_game_sha256'][:16]}";
 }}
 ''')
         run('javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-cp', android,
-            '-d', classes, info, HERE / 'Patch.java', HERE / 'Installer.java')
+            '-d', classes, info, *HERE.glob('*.java'), *sdl)
         run(tools / 'd8', '--release', '--lib', android, '--min-api', '24',
             '--output', work, *classes.rglob('*.class'))
         raw = work / 'unsigned.apk'
@@ -113,8 +113,10 @@ final class InstallerInfo {{
             '--version-code', str(version_code(version)), '--version-name', version, '-A', assets, '-o', raw)
         with ZipFile(raw, 'a') as package:
             package.write(work / 'classes.dex', 'classes.dex')
+            for library in sorted((work / 'lib').glob('*/*.so')):
+                package.write(library, library.relative_to(work).as_posix())
         aligned = work / 'aligned.apk'
-        run(tools / 'zipalign', '4', raw, aligned)
+        run(tools / 'zipalign', '-P', '16', '4', raw, aligned)
         if args.prepare_release is not None:
             print(aligned.replace(output / 'doi-beyond-installer-unsigned.apk'))
             return

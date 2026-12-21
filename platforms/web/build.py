@@ -162,6 +162,16 @@ find_package(SDL2 CONFIG QUIET)''')
             pad = Input::Pad();
         if ((touch & (1 << 13)) && !input.menu.open) input.menu.show(*rt);
         if (input.menu.open) {""")
+    # SDL's virtual touch pad has no motors. Route the same game events
+    # to the browser's active controller or the phone's vibration API.
+    platform = source / 'src/platform/sdl/SdlPlatform.cpp'
+    edit(platform, '#include <algorithm>', '#include <algorithm>\n#include <emscripten.h>')
+    edit(platform, """    if (!pads || pad < 0 || pad >= static_cast<int>(pads->size()) || !(*pads)[pad]) return;
+    auto motor = [](double v) { return static_cast<Uint16>(std::clamp(v, 0.0, 1.0) * 0xFFFF); };
+    // GameMaker's vibration lasts until changed; SDL's runs for at most this long.
+    SDL_GameControllerRumble((*pads)[pad], motor(left), motor(right), 0xFFFF);""", """    EM_ASM({
+        Module['rumble']($0, $1, $2);
+    }, pad, left, right);""")
     shutil.copyfile(HERE / 'Startup.h', source / 'src/Startup.h')
     edit(host, '#include <SDL.h>', '#include <SDL.h>\n#include "../../Startup.h"')
     vm = source / 'src/vm/VM.cpp'

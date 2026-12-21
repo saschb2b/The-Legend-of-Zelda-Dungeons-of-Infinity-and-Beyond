@@ -34,6 +34,8 @@ function key() {
 const visible = 1 << 14;
 let pads = [];
 Object.defineProperty(navigator, 'getGamepads', {value: () => pads});
+const pulses = [];
+Object.defineProperty(navigator, 'vibrate', {value: ms => { pulses.push(ms); return true; }});
 let requests = 0;
 document.documentElement.requestFullscreen = () => {
   requests++;
@@ -42,11 +44,15 @@ document.documentElement.requestFullscreen = () => {
 key();
 browserControls.onGameReady();
 browserControls.enterFullscreen();
+browserControls.rumble(0, .5, .25);
+check(!pulses.length, 'Keyboard play is silent');
 check(requests === 0 && pad.hidden && read() === 0, 'Keyboard launch');
 pointer(canvas);
 browserControls.enterFullscreen();
 check(requests === Number(document.fullscreenEnabled), 'Only touch launch requests fullscreen');
 check(!pad.hidden && read() === visible, 'Fullscreen denial still allows play');
+browserControls.rumble(0, .5, .25);
+check(pulses.length === 1 && pulses[0] === 75, 'Bounded touch pulse');
 check(getComputedStyle(a).opacity < 1, 'See through the idle controls');
 pointer(a);
 pointer(dpad, 'pointerdown', 2, .75, .25);
@@ -55,6 +61,7 @@ check(getComputedStyle(a).opacity === '1' && getComputedStyle(b).opacity < 1, 'O
 pointer(a, 'pointercancel');
 check(!a.classList.contains('pressed') && dpad.classList.contains('up'), 'Independent fingers');
 key();
+check(pulses.join() === '75,0', 'Keyboard cancels vibration');
 check(pad.hidden && read() === 0, 'Keyboard interrupts movement');
 pointer(canvas);
 check(read() === visible, 'Held directions cleared');
@@ -71,10 +78,18 @@ pointer(b);
 pointer(b, 'pointerup');
 check(read() === (visible | 2) && read() === visible, 'Short taps last one frame');
 pointer(a);
-pads = [{connected: true}];
+let effect, stopped = false;
+pads = [null, {connected: true, vibrationActuator: {
+  playEffect(type, options) { effect = {type, ...options}; return Promise.reject(Error('unsupported')); },
+  reset() { stopped = true; }
+}}];
 window.dispatchEvent(new Event('gamepadconnected'));
 pointer(canvas);
 check(pad.hidden && read() === 0, 'Controller takes priority over touch');
+browserControls.rumble(0, .8, .2);
+check(effect.type === 'dual-rumble' && effect.strongMagnitude === .8 && effect.weakMagnitude === .2, 'Active controller');
+browserControls.rumble(0, 0, 0);
+check(stopped && pulses.length === 2, 'Stop only the active motor');
 pads = [];
 window.dispatchEvent(new Event('gamepaddisconnected'));
 check(read() === visible, 'No stuck buttons on disconnect');

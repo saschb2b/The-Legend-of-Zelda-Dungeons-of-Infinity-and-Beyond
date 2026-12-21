@@ -49,7 +49,7 @@ python3 -m platforms.build_runner
 python3 -m tests.portable.check
 ```
 
-The check uses the verified `.build/port.zip`, validates RecompLauncher's ZIP fingerprint and starts a fresh adventure in the Linux runner. It compares the player position against controller holds, releases, a reversal and both camera draws in the opening rain. It also checks the number of shader changes to catch regressions in rain batching. It also verifies the mobile save name and compares the Android Java patcher's full output against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
+The check uses the verified `.build/port.zip`, checks that RecompLauncher requests no files and starts a fresh adventure in the Linux runner. It compares the player position against controller holds, releases, a reversal and both camera draws in the opening rain. Hold Up against the first trees, slide to Up-Right and then back to Up. Link should stay visible without jumping or moving through walls. It also checks the number of shader changes to catch regressions in rain batching. It also verifies the mobile save name and compares the Android first install and offline update against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
 
 For a new gmRunner version, review the reserved variable names in `SequenceLib.cpp`, the VM variable import, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
 
@@ -57,27 +57,30 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 The Website workflow tests changes to the site on pull requests. A push to `main` or a manual run on `main` builds and publishes the site through the `github-pages` environment. No signing secrets or release tag are needed. GitHub Pages must use GitHub Actions as its source.
 
-With Emscripten 6.0.10, CMake, Python 3.11+, Node 22+ and Chrome available, reproduce the checks in a clean checkout.
+With Docker, Emscripten 6.0.10, CMake, Python 3.11+, Node 22+ and Chrome available, reproduce the checks in a clean checkout.
 
 ```sh
 python3 -m platforms.web.build .build/pages-player
+python3 -m platforms.switch
 python3 -m platforms.web.site
 python3 portable.py web --upstream-zip .build/port.zip --output .build/web-game
 node tests/portable/web.cjs
 google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/portable/touch.html" | grep 'data-result="passed"'
 ```
 
-Upload only `.build/pages`. The site builder stages an explicit list of assets, the desktop patch launcher, the WebAssembly player with its corresponding source and notices, and a compressed patch. The original ZIP, extracted game and Python reference export stay outside this directory.
+Upload only `.build/pages`. The site builder stages an explicit list of assets, the desktop patch launcher, the WebAssembly player and Switch launcher with corresponding source and notices, and a compressed patch. The original ZIP, extracted game and Python reference export stay outside this directory.
 
 The player downloads two parts from the pinned PortMaster source commit because the release ZIP redirect does not allow cross-origin fetches. Update the source alongside any upstream version change. The check verifies browser access headers, compares both paths against the reference export and tests damaged input. The Chrome check exercises input switching, short taps, diagonals, multiple fingers and interrupted touches.
 
-In a fresh browser profile, record startup in the Performance panel. The page should repaint throughout the download, patch and first room. Test both the JSPI player and the Asyncify fallback in a browser without JSPI. Check a second launch with the original download cached, and verify that **Forget download** leaves the save database intact.
+In a fresh browser profile, record startup in the Performance panel. The page should repaint throughout the download, patch and first room. Test both the JSPI player and the Asyncify fallback in a browser without JSPI. Check a second launch with the original download cached, then launch the installed web app offline. Confirm it opens directly with its saves. Test touch vibration and controller rumble separately. Losing health, a shield block, a filled large chest and a boss crystal should pulse. Walking, ordinary sword swings and empty chests should stay silent. Verify the Audio preview and zero setting.
 
 On a phone, verify fullscreen entry from Start game, exit and re-entry from the corners button, and normal play when fullscreen is unavailable. Try moving and swinging together. Check the translucent controls in landscape, rotate to portrait and verify that the entire game is above the controls. Press a key while moving and check that movement stops. Tap to restore the controls. Connect a controller, press a button so the browser can detect it and check that the controls stay hidden until disconnection.
 
-### Android installer
+### Android app
 
-Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Try Download and patch without a local ZIP. Confirm that a failed download allows a retry or offline ZIP selection. Verify rejection of a wrong file, cancellation and save location. Compare the extracted game with the desktop export and open it with the separate gmRunner app.
+Use Linux x86-64, JDK 17+, CMake, Ninja, Android SDK 36.1 with build tools 36.0.0, and NDK 28.2.13676358. Set `ANDROID_HOME` and optionally `ANDROID_NDK_HOME`. Run `python3 -m platforms.android.build --platform android-36.1 --upstream-zip .build/port.zip`. [The native build](../platforms/android/player.py) fetches and verifies [gmRunner 0.3.1 source](https://github.com/KliffDesaix/gmrunner/tree/4094404046e5824584c8ba171024bc9d268697d8) and [SDL 2.32.10 source](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10), then applies the private storage, controls and vibration changes. The Android player is based on gmRunner under GPL v3 or later. The APK includes notices under `assets/licenses`. No original game is included.
+
+Check the full launcher label, signature and 16 KiB alignment. On a fresh install, try offline first and confirm retry works. Launch online without touching any buttons and wait for the title. Start an adventure, walk into the first trees and slide diagonally. Close and relaunch offline. Check vibration preview, device rotation, backgrounding and controller input. Install an update in place. Verify that app saves survive and no shared-storage permissions or file pickers appear.
 
 The debug key stays in that folder. For an authorized release build, use `--keystore /private/path/key.jks --alias beyond` and provide `BEYOND_STORE_PASSWORD` through the environment. Always use the same release certificate. The embedded [Recompa manifest](https://recompa.app/sdk/) matches only `doi-beyond-installer.apk`. Catalog discovery also requires the repository topic and an eligible published release. The [RecompLauncher manifest](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) ships inside the local desktop ZIP. No catalog submission or additional publication is part of the PortMaster release procedure.
 

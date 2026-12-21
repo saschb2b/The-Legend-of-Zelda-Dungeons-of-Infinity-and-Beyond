@@ -31,6 +31,8 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src \
             emscripten/emsdk:6.0.10@sha256:d4d9b9a07e28f8795ebca83b4b3bf98febb65f956e1364ac32483eea3d99bd8f \
             python3 -m platforms.web.build .build/pages-player
+      - name: Build the Switch game launcher
+        run: python3 -m platforms.switch
       - name: Stage and verify the site
         run: |
           python3 -m platforms.web.site

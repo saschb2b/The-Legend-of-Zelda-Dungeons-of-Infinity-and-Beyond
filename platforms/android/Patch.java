@@ -5,7 +5,7 @@ import java.security.*;
 import java.util.function.IntConsumer;
 import java.util.zip.*;
 
-/** The installer reads only the known ZIP. Nothing from the port is ever executed. */
+/** Only verified input can be unpacked into a new private game directory. */
 final class Patch {
     private static void verify(byte[] actual, byte[] expected, String label) throws IOException {
         if (!MessageDigest.isEqual(actual, expected)) throw new IOException("Wrong " + label + ". Check the download.");
@@ -60,58 +60,90 @@ final class Patch {
         return output;
     }
 
-    static void build(InputStream source, InputStream delta, File cache, File result)
-            throws IOException, NoSuchAlgorithmException {
-        build(source, delta, cache, result, null);
+    private static File child(File folder, String name) throws IOException {
+        File file = new File(folder, name);
+        if (!file.getCanonicalPath().startsWith(folder.getCanonicalPath() + File.separator))
+            throw new IOException("Unexpected asset name.");
+        File parent = file.getParentFile();
+        if (!parent.mkdirs() && !parent.isDirectory()) throw new IOException("Could not create game folder.");
+        return file;
     }
 
-    static void build(InputStream source, InputStream delta, File cache, File result, IntConsumer progress)
+    // Only the app writes this directory. The caller serializes setup and supplies a
+    // fresh, versioned destination. A killed process leaves only disposable staging files.
+    static void install(InputStream source, InputStream delta, File root, File result, IntConsumer progress)
             throws IOException, NoSuchAlgorithmException {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
-        File temp = File.createTempFile("original", ".zip", cache);
+        File original = new File(root, "port.zip");
+        File temp = new File(root, "port.part");
+        File stage = new File(root, "preparing");
+        if (result.exists()) throw new IOException("Game folder already exists.");
+        remove(stage);
         try (DataInputStream patch = new DataInputStream(new BufferedInputStream(delta))) {
-            try (OutputStream disk = new DigestOutputStream(new FileOutputStream(temp), sha)) {
-                copy(source, disk, patch.readLong(), progress);
+            long length = patch.readLong();
+            byte[] expected = read(patch, 32);
+            if (source != null) {
+                try (OutputStream disk = new DigestOutputStream(new FileOutputStream(temp), sha)) {
+                    copy(source, disk, length, progress);
+                }
+                verify(sha.digest(), expected, "PortMaster ZIP");
+                if (!temp.renameTo(original)) throw new IOException("Could not save download.");
+            } else {
+                try (InputStream disk = new FileInputStream(original)) {
+                    byte[] buffer = new byte[65536];
+                    for (int n; (n = disk.read(buffer)) != -1;) sha.update(buffer, 0, n);
+                }
+                if (!MessageDigest.isEqual(sha.digest(), expected)) {
+                    original.delete();
+                    throw new IOException("Damaged download. Please retry.");
+                }
             }
-            verify(sha.digest(), read(patch, 32), "PortMaster ZIP");
-            try (ZipFile port = new ZipFile(temp);
+            try (ZipFile port = new ZipFile(original);
                  ZipInputStream game = new ZipInputStream(new BufferedInputStream(
-                         port.getInputStream(port.getEntry("zeldadoi/zeldadoi.port"))));
-                 ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(result)))) {
-                // All entries are covered by the pinned outer ZIP hash above.
+                         port.getInputStream(port.getEntry("zeldadoi/zeldadoi.port"))))) {
                 boolean applied = false;
                 for (ZipEntry e; (e = game.getNextEntry()) != null;) {
                     String path = e.getName();
                     if (e.isDirectory() || !path.startsWith("assets/")) continue;
                     String name = path.substring(7);
-                    if (name.equals("game.droid")) {
-                        out.putNextEntry(new ZipEntry("Beyond/data.win"));
-                        byte[] original = read(new DataInputStream(game), patch.readInt());
-                        if (game.read() != -1) throw new IOException("Wrong game size.");
-                        out.write(apply(patch, original, sha));
-                        applied = true;
-                    } else {
-                        out.putNextEntry(new ZipEntry("Beyond/" + name));
-                        copy(game, out, 100000000);
+                    boolean main = name.equals("game.droid");
+                    try (OutputStream out = new FileOutputStream(child(stage, main ? "data.win" : name))) {
+                        if (main) {
+                            byte[] bytes = read(new DataInputStream(game), patch.readInt());
+                            if (game.read() != -1) throw new IOException("Wrong game size.");
+                            out.write(apply(patch, bytes, sha));
+                            applied = true;
+                        } else {
+                            copy(game, out, 100000000);
+                        }
                     }
                 }
                 if (!applied) throw new IOException("Missing game.");
                 for (String name : new String[]{"patch-version.txt", "gmrunner.ini"}) {
-                    out.putNextEntry(new ZipEntry("Beyond/" + name));
-                    out.write(read(patch, patch.readInt()));
+                    try (OutputStream out = new FileOutputStream(child(stage, name))) {
+                        out.write(read(patch, patch.readInt()));
+                    }
                 }
                 for (java.util.Enumeration<? extends ZipEntry> it = port.entries(); it.hasMoreElements();) {
                     ZipEntry e = it.nextElement();
                     if (!e.isDirectory() && e.getName().startsWith("zeldadoi/license/")) {
-                        out.putNextEntry(new ZipEntry("Beyond/" + e.getName().substring(9)));
-                        try (InputStream license = port.getInputStream(e)) {
+                        try (InputStream license = port.getInputStream(e);
+                             OutputStream out = new FileOutputStream(child(stage, e.getName().substring(9)))) {
                             copy(license, out, 10000000);
                         }
                     }
                 }
             }
+            if (!stage.renameTo(result)) throw new IOException("Could not finish game setup.");
         } finally {
             temp.delete();
+            remove(stage);
         }
+    }
+
+    static void remove(File folder) {
+        File[] children = folder.listFiles();
+        if (children != null) for (File file : children) remove(file);
+        folder.delete();
     }
 }

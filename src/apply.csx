@@ -168,7 +168,7 @@ group.QueueAppend("gml_Object_oRender_Create_0", "NovaFrame = -1; NovaHUD = -1; 
 group.QueueAppend("gml_Object_oRender_Create_0", "NovaContext = global.NovaContextMotion();");
 group.QueueAppend("gml_Object_oRender_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/crt.gml")));
 group.QueueAppend("gml_Object_oRender_Step_2", "global.NovaContextUpdate(delta_time / 1000000);");
-group.QueueAppend("gml_Object_oRender_CleanUp_0", "if (surface_exists(NovaFrame)) surface_free(NovaFrame); if (surface_exists(NovaHUD)) surface_free(NovaHUD); display_set_gui_maximise(-1, -1);");
+group.QueueAppend("gml_Object_oRender_CleanUp_0", "global.NovaPulseStop(); if (surface_exists(NovaFrame)) surface_free(NovaFrame); if (surface_exists(NovaHUD)) surface_free(NovaHUD); display_set_gui_maximise(-1, -1);");
 group.QueueAppend("gml_Object_oRender_Create_0", "function NovaHUD_Draw(layout) { with (oHUD) {\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hud.gml")) + "\n} }");
 var hudName = "gml_Object_oHUD_Draw_0";
 var hud = FlattenEnums(Read(hudName));
@@ -242,6 +242,66 @@ Edit("gml_Object_oLink_Step_0",
     @"S = (ItemHolding == -4) ? ((Action[6] && !InDoorPassage) ? RunSpeed : WalkSpeed) : CarryingSpeed;
         // ALttP NTSC uses 16/24 for walking and 13/20 for carrying before collision resolution.
         if ((Action[0] || Action[1]) && (Action[2] || Action[3])) S = ItemHolding == -4 ? S * 2 / 3 : S * 13 / 20;");
+// WallCollision also moves enemies and items. Only the player's two
+// axis probes use this snap. Resolve all contacts from the same origin.
+const string collisions = "gml_GlobalScript___Collision";
+Edit(collisions, "function WallCollision(arg0, arg1, arg2, arg3)\n{", @"function WallCollision(arg0, arg1, arg2, arg3)
+{
+    var novaTravel = undefined;");
+Edit(collisions, @"if (arg1 != 0)
+                {
+                    if (arg1 > 0)
+                    {
+                        x = (x - bbox_right) + WallInst.bbox_left;
+                    }
+                    else
+                    {
+                        x = (x + WallInst.bbox_right) - bbox_left;
+                    }
+                }
+                if (arg2 != 0)
+                {
+                    if (arg2 > 0)
+                    {
+                        y = (y - bbox_bottom) + WallInst.bbox_top;
+                    }
+                    else
+                    {
+                        y = (y + WallInst.bbox_bottom) - bbox_top;
+                    }
+                }", @"
+                var dx = sign(arg1);
+                var dy = sign(arg2);
+                var gap;
+                if (dx > 0) gap = WallInst.bbox_left - bbox_right;
+                else if (dx < 0) gap = bbox_left - WallInst.bbox_right;
+                else if (dy > 0) gap = WallInst.bbox_top - bbox_bottom;
+                else gap = bbox_top - WallInst.bbox_bottom;
+                // gmRunner includes the last pixel in both bounding boxes.
+                // Back off only when matching their edges still overlaps.
+                if (place_meeting(x + dx * gap, y + dy * gap, WallInst)) gap--;
+                gap = clamp(gap, -1, abs(arg1) + abs(arg2));
+                if (novaTravel == undefined || gap < novaTravel) novaTravel = gap;");
+Edit(collisions, "ds_list_destroy(WallList);\n    return Success;", @"
+    if (novaTravel != undefined) {
+        x += sign(arg1) * novaTravel;
+        y += sign(arg2) * novaTravel;
+    }
+    ds_list_destroy(WallList);
+    return Success;");
+// Feedback follows confirmed events. Attacks and blocked damage alone are silent.
+Edit("gml_GlobalScript___Link", "HealthAdd(-_Damage);", @"
+    var novaBeforeHit = global.Inventory_ItemData[17].Amount;
+    HealthAdd(-_Damage);
+    var novaLoss = novaBeforeHit - global.Inventory_ItemData[17].Amount;
+    if (novaLoss > 0) global.NovaPulse(min(1, 0.45 + novaLoss * 0.25), 0.28);");
+Edit("gml_GlobalScript___Link", "audio_play_sound(Sound_Shield, 1, false);",
+    "audio_play_sound(Sound_Shield, 1, false); global.NovaPulse(0.08, 0.38);");
+Edit("gml_GlobalScript___Link", "audio_play_sound(Music_Boss_Defeated, 1, false);",
+    "audio_play_sound(Music_Boss_Defeated, 1, false); global.NovaPulse(1, 0.7);");
+Edit("gml_GlobalScript___Treasures", "\n        audio_play_sound(Sound_ChestOpen, 1, false);",
+    "\n        audio_play_sound(Sound_ChestOpen, 1, false); global.NovaPulse(0.45, 0.55);");
+Edit("gml_Object_oGame_Step_1", "AltTabCheck();", "AltTabCheck(); global.NovaPulseTick();");
 var linkCode = FlattenEnums(Read("gml_GlobalScript___Link"));
 var facingStart = linkCode.IndexOf("function Facing_Check()\n{");
 if (facingStart < 0) throw new Exception("Link facing function missing");
@@ -300,6 +360,7 @@ Edit("gml_GlobalScript___Input", "global.BindingVerbs[1] = [0, 1, 2, 3, 4, 5, 6,
 Edit("gml_GlobalScript___Input", "function GetInputVerbStr(arg0)\n{",
     "function GetInputVerbStr(arg0)\n{\n    if (arg0 == 12) return \"nova_bag_previous\";\n    if (arg0 == 13) return \"nova_bag_next\";");
 edits["gml_GlobalScript___Input"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/input/controls.gml"));
+edits["gml_GlobalScript___Input"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/input/rumble.gml"));
 edits["gml_GlobalScript___Input"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/options.gml"));
 edits["gml_GlobalScript___Input"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/pause.gml"));
 ApplyContent();
@@ -370,7 +431,7 @@ var creditStart = creditSource.IndexOf("TextArray = [];");
 var creditEnd = creditSource.IndexOf("TextArrayLen =", creditStart);
 if (creditStart < 0 || creditEnd < 0) throw new Exception("Original credits boundary missing");
 edits["gml_Object_oMenu_Create_0"] += "\n" + creditSource.Substring(creditStart, creditEnd - creditStart).Replace("TextArray", "NovaCredits");
-edits["gml_Object_oMenu_Step_0"] = "AltTabCheck(); NovaAdventureStep(input_check_pressed(global.NovaCloseVerb()) || keyboard_check_pressed(vk_escape));";
+edits["gml_Object_oMenu_Step_0"] = "AltTabCheck(); global.NovaPulseTick(); NovaAdventureStep(input_check_pressed(global.NovaCloseVerb()) || keyboard_check_pressed(vk_escape));";
 edits["gml_Object_oMenu_Draw_0"] = "NovaAdventureDraw();";
 edits["gml_Object_oMenuWin_Draw_0"] = "if (instance_exists(oMenu)) exit; draw_sprite_stretched(sprite_index, 0, x, y, W, H);";
 Edit("gml_Object_oTitle_Step_0", "audio_stop_all();", @"
@@ -383,7 +444,7 @@ if (surface_exists(application_surface)) {
 if (audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
 input_clear_momentary(true);");
 group.QueueReplace("gml_Object_oTitle_Alarm_6", "alarm[6] = -1;");
-group.QueueAppend("gml_Object_oMenu_CleanUp_0", "if (variable_global_exists(\"NovaTitleFrame\") && surface_exists(global.NovaTitleFrame)) surface_free(global.NovaTitleFrame);");
+group.QueueAppend("gml_Object_oMenu_CleanUp_0", "global.NovaPulseStop(); if (variable_global_exists(\"NovaTitleFrame\") && surface_exists(global.NovaTitleFrame)) surface_free(global.NovaTitleFrame);");
 foreach (var edit in edits) group.QueueReplace(edit.Key, GlobalInventoryCalls(edit.Value));
 group.Import();
 Console.WriteLine("Dungeons of Infinity and Beyond patch compiled.");

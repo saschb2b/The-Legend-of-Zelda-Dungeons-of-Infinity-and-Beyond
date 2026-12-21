@@ -70,7 +70,7 @@ async function applyDelta(port, patch, platform) {
 
 async function downloadPart(name) {
   const response = await fetch(beyondConfig.source + name, {credentials: 'omit'});
-  if (!response.ok) throw Error('PortMaster download failed. Try again or choose your own ZIP.');
+  if (!response.ok) throw Error('PortMaster download failed. Check your connection and try again.');
   return response;
 }
 
@@ -141,9 +141,10 @@ async function prepare(file, platform, status, patch) {
   return files;
 }
 
-function exportZip(files, platform) {
+function exportZip(files, platform, player) {
   const folder = platform === 'switch' ? 'switch/gmrunner/games/Beyond/' : 'Beyond/';
   const output = {};
   for (const [name, data] of Object.entries(files)) output[folder + name] = data;
+  if (platform === 'switch') output['switch/Dungeons of Infinity and Beyond/Beyond.nro'] = player;
   return fflate.zipSync(output, {level: 1});
 }

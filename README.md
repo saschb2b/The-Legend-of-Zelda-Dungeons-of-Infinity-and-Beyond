@@ -8,7 +8,9 @@ Dungeons of Infinity is a fan-made Zelda roguelike. The Beyond patch keeps the f
 
 Press Play to download and patch the game automatically. On touchscreens the player requests fullscreen where supported. Touch controls sit below the game in portrait and fade over the edges in landscape. A key press or a connected controller hides them. Save at a Save Tent and return in the same browser.
 
-**Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers the desktop launcher for Windows, Linux and macOS, the signed Android installer and setup for Steam Deck, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The Android installer and desktop launcher can download the original from PortMaster for you. The installation steps below are for ROCKNIX.
+**Android** — Install [Dungeons of Infinity and Beyond](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk) and open it once with internet access. It downloads the original from PortMaster, verifies it and starts the game. Later launches work offline. The app starts with its own saves. It leaves any older gmRunner saves alone.
+
+**Computers, Steam Deck, iPhone and iPad** — Open the [web app](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and install it from the browser menu, or choose **Add to Home Screen** on iOS. The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) also covers desktop launchers, the Switch SD card download and PlayStation requirements. The steps below are for ROCKNIX.
 
 ![Dungeons of Infinity on a 16:9 Retroid Pocket Flip 2, with equipment, pendants and crystals left of the playfield and the minimap and floor progress to its right](docs/screenshots/widescreen.png)
 
@@ -32,7 +34,7 @@ You need a ROCKNIX handheld with at least 4 GB of RAM, PortMaster, Wi-Fi, and ab
    ```
 
 3. Refresh the game list and run **Install Zelda Dungeons of Infinity and Beyond** from Ports.
-4. Wait for installation to finish, then launch **Zelda Dungeons of Infinity and Beyond**.
+4. The game opens when installation finishes. Next time, launch **Zelda Dungeons of Infinity and Beyond**.
 
 The installer downloads the official PortMaster package and applies the patch automatically. You do not need to download or patch game files yourself.
 
@@ -118,7 +120,9 @@ The title screen leads into an adventure menu with your last selected player. Th
 
 ![Options on the Display tab with CRT effect, Square pixels, Integer scaling and Blood and remains, and a description of the selected setting](docs/screenshots/options.png)
 
-**Options** opens the same screen from the adventure menu and the pause menu. L/R switch between Game, Display, Audio, Controls and Assist, and left/right changes the highlighted setting. **Display** holds the CRT effect, **Square pixels** and **Integer scaling**. **Assist** holds **Infinite hearts**, which stops hearts from dropping, and **Infinite rupees**, which keeps your wallet full up to any Max rupees challenge. Both apply at once, even from the pause menu, and are saved for each player. Changes apply immediately, and a line below the list explains each setting. **Defaults** restores the current tab after confirmation. Gamepad and Keyboard list every action by group. Choose one and press its new button; a button another action already uses swaps between them. Changed actions are marked, the help line shows the default, and **Reset** restores just the highlighted action. **Restore all defaults** at the end of the list asks first. Menu Confirm (A), Back (B) and Pause (Select) stay fixed, so remapping can never lock you out of the menus. Select cancels a remap, which also stops after ten seconds. Music and sound effects have ten volume steps; zero mutes them. Controls, CRT, item messages and assists are saved for each player. Volume, blood, title skipping, square pixels and integer scaling apply to the whole device. Updates and credits are under **About** in the adventure menu.
+**Options** opens the same screen from the adventure menu and the pause menu. L/R switch between Game, Display, Audio, Controls and Assist, and left/right changes the highlighted setting. **Display** holds the CRT effect, **Square pixels** and **Integer scaling**. **Assist** holds **Infinite hearts**, which stops hearts from dropping, and **Infinite rupees**, which keeps your wallet full up to any Max rupees challenge. Both apply at once, even from the pause menu, and are saved for each player. Changes apply immediately, and a line below the list explains each setting. **Defaults** restores the current tab after confirmation. Gamepad and Keyboard list every action by group. Choose one and press its new button; a button another action already uses swaps between them. Changed actions are marked, the help line shows the default, and **Reset** restores just the highlighted action. **Restore all defaults** at the end of the list asks first. Menu Confirm (A), Back (B) and Pause (Select) stay fixed, so remapping can never lock you out of the menus. Select cancels a remap, which also stops after ten seconds. Music and sound effects have ten volume steps; zero mutes them. Controls, CRT, item messages and assists are saved for each player. Volume, vibration, blood, title skipping, square pixels and integer scaling apply to the whole device. Updates and credits are under **About** in the adventure menu.
+
+**Audio → Vibration** lets you feel a shield block, lost health, a large chest with treasure or a boss crystal. Walking and swinging your sword are silent. Change the strength to preview it, or set it to zero to switch it off. Vibration depends on your phone, controller and browser.
 
 ## Playing and updating
 
@@ -148,7 +152,7 @@ Reinstallation keeps these backups. An earlier patch release can only read the s
 
 ## Development and testing
 
-The repository distributes patch code and binary deltas. Installer downloads contain no standalone game or runtime. Checksums verify the upstream package and patched output.
+The repository distributes patch code and binary deltas. No download includes the original game. Android includes an open-source player built from pinned gmRunner and SDL2 sources. Checksums verify the upstream package and patched output.
 
 [TESTING.md](docs/TESTING.md) covers builds, GitHub CI, the isolated device regression suite, and the release procedure. Patch versions are independent of the original game's versions. Related fixes stay under Unreleased until the batch is ready.
 
