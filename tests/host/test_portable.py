@@ -4,13 +4,14 @@ import json
 import re
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
 import portable
 from platforms import desktop
-from platforms.android.build import version_code
+from platforms.android.build import main as build_android, version_code
 from tests.host.test_install import binary_patch
 
 
@@ -137,6 +138,26 @@ class PortableTests(unittest.TestCase):
 
 
 class DistributionTests(unittest.TestCase):
+    def test_android_release_preparation_rejects_mismatched_tags_and_signing_keys(self):
+        cases = [
+            (['--prepare-release', 'v2.1.1'], 'Release tag must match'),
+            (['--prepare-release', 'v2.1.0', '--keystore', 'local.p12'], 'not allowed with argument'),
+        ]
+        for args, message in cases:
+            errors = io.StringIO()
+            with (
+                self.subTest(args=args),
+                patch('sys.argv', ['build', *args]),
+                redirect_stderr(errors),
+                patch.object(portable, 'payload', return_value=({'version': '2.1.0'}, b'')),
+                patch.object(portable, 'archive') as archive,
+            ):
+                with self.assertRaises(SystemExit) as result:
+                    build_android()
+                self.assertEqual(result.exception.code, 2)
+                self.assertIn(message, errors.getvalue())
+                archive.assert_not_called()
+
     def test_launcher_contains_patch_and_both_entry_points(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'Beyond.zip'

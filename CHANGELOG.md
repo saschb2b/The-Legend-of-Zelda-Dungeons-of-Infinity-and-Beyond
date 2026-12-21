@@ -8,6 +8,7 @@ These versions identify the patch, independently of the original game's version.
 
 - [Portable installer](docs/PLATFORMS.md) for local desktop, Steam Deck, browser, Android, iOS and Switch builds. These use gmRunner 0.3.1 with separate save locations. PortMaster's patch, controls, saves and update path are unchanged.
 - Android can apply the patch directly to a selected PortMaster ZIP. Added Recompa metadata, an Obtainium link for signed builds and a RecompLauncher desktop manifest. Catalogs and new release downloads are pending.
+- GitHub Actions signs and verifies the Android installer on stable version tags and keeps the APK and checksum as a build artifact for 14 days.
 - Experimental YoYo Loader packaging for Vita and developer exports for PS4 and PS5. These require additional runtimes or development tools and have not been tested on consoles.
 
 ## [2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.1.0) - 2026-12-07

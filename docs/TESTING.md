@@ -36,7 +36,7 @@ The host suite uses temporary synthetic archives and needs no game files or thir
 
 The compiler can exit successfully after a script exception. The build requires completion markers and an output file, then reloads the result for structural checks. The original game's audio alignment warning requires the CLI's verbose flag. The patch pins serialization to the older runner's format and verifies that the FUNC chunk includes a locals-table count. The tool can otherwise misidentify the empty upstream table as newer alignment padding and produce a file that crashes at startup.
 
-`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and the device harness. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. CI uploads only `.build/build-report.json`. It never uploads full games, runtimes, saves, or instrumented builds.
+`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and the device harness. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. The build job uploads only `.build/build-report.json`. Stable tags also produce the [signed Android installer](#android-signing-in-github-actions). CI never uploads full games, runtimes, saves, or instrumented builds.
 
 ## Portable checks
 
@@ -58,6 +58,14 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Check ZIP selection, rejection of a wrong file, cancellation, save location and the extracted game with the separate gmRunner app.
 
 The debug key stays in that folder. For an authorized release build, use `--keystore /private/path/key.jks --alias beyond` and provide `BEYOND_STORE_PASSWORD` through the environment. Always use the same release certificate. The embedded [Recompa manifest](https://recompa.app/sdk/) matches only `doi-beyond-installer.apk`. Catalog discovery also requires the repository topic and an eligible published release. The [RecompLauncher manifest](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) ships inside the local desktop ZIP. No catalog submission or additional publication is part of the PortMaster release procedure.
+
+### Android signing in GitHub Actions
+
+On a new stable `vX.Y.Z` tag push, **Patch checks** runs `android-release` after the host and build jobs pass. The commit must be on `main` and the tag must match the installer manifest. Pull requests, branch pushes, prerelease tags and manual checks skip signing.
+
+The job prepares an unsigned release build before the signing step receives the two repository secrets. `ANDROID_KEYSTORE_BASE64` holds the base64-encoded PKCS12 keystore with alias `beyond`. `ANDROID_KEYSTORE_PASSWORD` unlocks the keystore and key. Keep a separate backup. A missing or invalid secret fails the job. The temporary keystore is removed on exit.
+
+After signature verification, the `android-installer-vX.Y.Z` Actions artifact holds only `doi-beyond-installer.apk` and `doi-beyond-installer.apk.sha256` for 14 days. The job has read-only repository permissions and leaves GitHub Releases and catalog listings unchanged.
 
 ## Device suite
 

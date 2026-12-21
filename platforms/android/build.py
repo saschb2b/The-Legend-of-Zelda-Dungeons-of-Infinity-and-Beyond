@@ -67,14 +67,20 @@ def main():
     parser.add_argument('--upstream-zip', type=Path)
     parser.add_argument('--platform', default='android-36')
     parser.add_argument('--build-tools', default='36.0.0')
-    parser.add_argument('--keystore', type=Path, help='Release signing key. Set BEYOND_STORE_PASSWORD.')
+    signing = parser.add_mutually_exclusive_group()
+    signing.add_argument('--keystore', type=Path, help='Release signing key. Set BEYOND_STORE_PASSWORD.')
+    signing.add_argument('--prepare-release', metavar='TAG',
+                         help='Prepare the aligned release APK for a separate signing step.')
     parser.add_argument('--alias', default='beyond')
     args = parser.parse_args()
+    manifest, patch = portable.payload()
+    version = manifest['version']
+    if args.prepare_release is not None and args.prepare_release != 'v' + version:
+        parser.error(f'Release tag must match installer/manifest.json (v{version}).')
+    release = args.keystore is not None or args.prepare_release is not None
     sdk = Path(os.environ['ANDROID_HOME'])
     tools = sdk / 'build-tools' / args.build_tools
     android = sdk / 'platforms' / args.platform / 'android.jar'
-    manifest, patch = portable.payload()
-    version = manifest['version']
     output = ROOT / '.build/android'
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as temp:
@@ -93,7 +99,7 @@ def main():
 final class InstallerInfo {{
     static final String ZIP = "{manifest['upstream_url']}";
     static final String RUNNER = "{portable.GMR + portable.RUNNERS['android'][0]}";
-    static final boolean RELEASE = {str(bool(args.keystore)).lower()};
+    static final boolean RELEASE = {str(release).lower()};
 }}
 ''')
         run('javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-cp', android,
@@ -109,6 +115,9 @@ final class InstallerInfo {{
             package.write(work / 'classes.dex', 'classes.dex')
         aligned = work / 'aligned.apk'
         run(tools / 'zipalign', '4', raw, aligned)
+        if args.prepare_release is not None:
+            print(aligned.replace(output / 'doi-beyond-installer-unsigned.apk'))
+            return
         if args.keystore:
             sign = ['--ks', args.keystore, '--ks-key-alias', args.alias, '--ks-pass', 'env:BEYOND_STORE_PASSWORD']
             name = 'doi-beyond-installer.apk'
