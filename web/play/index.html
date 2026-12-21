@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08141c">
+  <title>Play · Dungeons of Infinity and Beyond</title>
+  <link rel="icon" href="../key.svg">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="config.js"></script>
+  <script defer src="fflate.js"></script>
+  <script defer src="patch.js"></script>
+  <script defer src="play.js"></script>
+</head>
+<body class="play">
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="../"><img src="../key.svg" alt="" width="32" height="32">Infinity &amp; Beyond</a>
+    <a href="../">← Back to game</a>
+  </nav>
+</header>
+<main id="start">
+  <section class="setup">
+    <span class="eyebrow">Beyond · v@@VERSION@@</span>
+    <h1>Play in browser</h1>
+    <output role="status" id="status">Loading installer…</output>
+    <div id="remembered" hidden>
+      <button class="button gold" id="resume">Play again</button>
+      <button id="forget">Forget download</button>
+    </div>
+    <div id="import">
+      <p id="intro">Start a run with a keyboard, controller or touchscreen. The first play downloads about 100 MiB from PortMaster and applies the patch on your device.</p>
+      <button id="auto" class="button gold" disabled>Start game</button>
+      <label id="cache"><input type="checkbox" id="remember" checked> Remember the game in this browser</label>
+      <details id="manual">
+        <summary>Already have the original ZIP?</summary>
+        <div id="drop">
+          <input type="file" id="zip" accept=".zip,application/zip" hidden>
+          <button id="pick" class="button" disabled>Choose zeldadoi.zip</button>
+          <p>or drop the unopened ZIP here</p>
+        </div>
+        <a class="original" href="@@UPSTREAM@@">Get zeldadoi.zip from PortMaster <small>44 MiB ↓</small></a>
+      </details>
+    </div>
+    <a class="button gold" id="save" hidden>Download Beyond.zip</a>
+    <div class="help">
+      <p id="controls"><b>Enter</b> confirms. <b>Arrow keys</b> move. <b>Ctrl</b> swings your sword. On touchscreens, turn sideways and tap <b>A</b> to confirm or <b>B</b> to go back.</p>
+      <p id="saves">Save at a Save Tent. Return in the same browser. Clearing site data or using private browsing can lose your progress.</p>
+    </div>
+    <noscript>Enable JavaScript to run the browser installer.</noscript>
+  </section>
+</main>
+<canvas id="canvas" width="1600" height="900" hidden tabindex="0" aria-label="Dungeons of Infinity and Beyond"></canvas>
+<footer><div class="wrap">
+  <p>Browser player based on gmRunner 0.3.1 · GPL v3 or later</p>
+  <a href="gmrunner-source.zip">Player source ↓</a>
+  <a href="licenses.txt">Licenses</a>
+</div></footer>
+</body>
+</html>

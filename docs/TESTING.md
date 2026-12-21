@@ -53,6 +53,23 @@ The check uses the verified `.build/port.zip`, validates RecompLauncher's ZIP fi
 
 For a new gmRunner version, review the reserved variable names in `SequenceLib.cpp`, the VM variable import, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
 
+### GitHub Pages
+
+The Website workflow tests changes to the site on pull requests. A push to `main` or a manual run on `main` builds and publishes the site through the `github-pages` environment. No signing secrets or release tag are needed. GitHub Pages must use GitHub Actions as its source.
+
+With Emscripten 6.0.10, CMake, Python 3.11+ and Node 22+ available, reproduce the checks in a clean checkout.
+
+```sh
+python3 -m platforms.web.build .build/pages-player
+python3 -m platforms.web.site
+python3 portable.py web --upstream-zip .build/port.zip --output .build/web-game
+node tests/portable/web.cjs
+```
+
+Upload only `.build/pages`. The site builder stages an explicit list of assets, the desktop patch launcher, the WebAssembly player with its corresponding source and notices, and a compressed patch. The original ZIP, extracted game and Python reference export stay outside this directory.
+
+The player downloads two parts from the pinned PortMaster source commit because the release ZIP redirect does not allow cross-origin fetches. Update the source alongside any upstream version change. The check verifies browser access headers, compares both paths against the reference export and tests damaged input. In Chrome, try the download in a fresh profile, check the on-screen controls in landscape and play again with the original download cached. Verify that **Forget download** leaves the save database intact.
+
 ### Android installer
 
 Use JDK 17 or newer. Set `ANDROID_HOME` to an SDK with platform 36 and build tools 36.0.0. Run `python3 -m platforms.android.build --upstream-zip .build/port.zip`. For SDK platform 36.1 add `--platform android-36.1`. The script verifies the local debug APK in `.build/android/`. Check ZIP selection, rejection of a wrong file, cancellation, save location and the extracted game with the separate gmRunner app.

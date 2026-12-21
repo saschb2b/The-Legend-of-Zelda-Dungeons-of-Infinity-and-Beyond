@@ -4,7 +4,9 @@
 
 Play Dungeons of Infinity fullscreen on ROCKNIX handhelds, with a classic Zelda HUD and a layout that fits 4:3, 16:9 and other screens. Health, magic, your active item and supplies stay in view. Equipment, the map and dungeon progress sit beside the playfield on wide screens and open over it on 4:3 screens.
 
-[**Download the PortMaster installer**](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) · [Installation](#install) · [Screens](#screens) · [Controls](#controls) · [What's changed](CHANGELOG.md)
+[**Play in browser**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) · [**Downloads by platform**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) · [**Download the PortMaster installer**](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) · [Installation](#install) · [Screens](#screens) · [Controls](#controls) · [What's changed](CHANGELOG.md)
+
+The browser downloads and patches the game automatically. On a phone, turn sideways for touch controls. Save at a Save Tent and return in the same browser.
 
 **Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers local builds for Windows, Linux, Steam Deck, macOS, browsers, Android, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The release below is for ROCKNIX.
 

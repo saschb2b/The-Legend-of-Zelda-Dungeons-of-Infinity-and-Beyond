@@ -6,6 +6,7 @@ These versions identify the patch, independently of the original game's version.
 
 ### Added
 
+- [Play in a browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) with an automatic PortMaster download, touch controls and local saves. The [website](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/) also offers screenshots and platform downloads.
 - [Portable installer](docs/PLATFORMS.md) for local desktop, Steam Deck, browser, Android, iOS and Switch builds. These use gmRunner 0.3.1 with separate save locations. PortMaster's patch, controls, saves and update path are unchanged.
 - Android can apply the patch directly to a selected PortMaster ZIP. Added Recompa metadata, an Obtainium link for signed builds and a RecompLauncher desktop manifest. Catalogs and new release downloads are pending.
 - GitHub Actions signs and verifies the Android installer on stable version tags and keeps the APK and checksum as a build artifact for 14 days.

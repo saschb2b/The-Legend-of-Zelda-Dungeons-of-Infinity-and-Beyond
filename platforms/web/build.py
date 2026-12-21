@@ -35,6 +35,16 @@ find_package(SDL2 CONFIG QUIET)''')
     # WASM has no native .incbin assembler. The patch draws with the game's own fonts.
     edit(source / 'src/util/BuiltinFonts.cpp', '#if defined(GMR_FONT_DIR)', '#if 0')
     host = source / 'src/platform/sdl/Main.cpp'
+    # CSS fits the canvas to the browser. A deferred SDL fullscreen request on
+    # the first tap would resize the drawing surface underneath the controls.
+    edit(host, 'flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;', '''
+        ww = platform.dispW = 1280;
+        wh = platform.dispH = 720;
+        platform.fs_ = platform.fixedWindow = true;''')
+    # Match the patch's A (east, confirm) and B (south, back) prompts.
+    pad = source / 'src/platform/sdl/TouchPad.cpp'
+    edit(pad, 'fy + d, rb, "A"', 'fy + d, rb, "B"')
+    edit(pad, 'fx + d, fy, rb, "B"', 'fx + d, fy, rb, "A"')
     edit(host, '#include <SDL.h>', '#include <SDL.h>\n#include <emscripten.h>')
     edit(host, 'while (!quit) {', 'while (!quit) {\n        emscripten_sleep(0);')
     edit(host, 'if (wait > 0.002) SDL_Delay(static_cast<Uint32>((wait - 0.001) * 1000));',
