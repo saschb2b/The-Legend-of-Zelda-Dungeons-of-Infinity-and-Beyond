@@ -1,6 +1,6 @@
 # Playing Beyond on more systems
 
-[PortMaster on ROCKNIX](../README.md#install) remains the released handheld edition. [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose a download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) for your device. Use a fresh profile for testing. There is no separate download on the 2.1.0 release.
+[PortMaster on ROCKNIX](../README.md#install) remains the released handheld edition. [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose a download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) for your device. Each installer applies the patch on your device. Keep exports private and back up your saves before updating.
 
 | System | What works so far |
 | --- | --- |
@@ -17,11 +17,13 @@
 
 ## Getting started
 
-Use Python 3.11 or newer from the project root. On Windows, substitute `python` for `python3`. The scripts use the checked-in patch, verify the [original PortMaster 1.1.6 VM ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and build your game on your own machine. To reuse that ZIP offline, pass `--upstream-zip path/to/zeldadoi.zip` to the installer. Leave it intact.
+The browser and Android installer work without Python. For command-line setup use Python 3.11 or newer from the project root. On Windows, substitute `python` for `python3`. The scripts use the checked-in patch, verify the [original PortMaster 1.1.6 VM ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and build your game on your own machine. To reuse that ZIP offline, pass `--upstream-zip path/to/zeldadoi.zip` to the installer. Leave it intact.
 
 Keep exports private. They contain game files. Each export needs a **new folder**. On a device, keep the old folder until the new one runs and back up your saves before changing versions. Save progress at a Save Tent. The Wi-Fi updater in the game needs the PortMaster launcher. On other platforms, rerun the installer with the updated patch.
 
 ## Desktop
+
+Extract the [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/Beyond-Desktop-Launcher.zip) and open a terminal in the extracted folder. The launcher downloads the original game on first use.
 
 1. Install CMake, a C++17 compiler and SDL2 development files.
    - Debian or Ubuntu users can run `sudo apt install build-essential cmake libsdl2-dev python3`.
@@ -70,7 +72,7 @@ Open `.build/browser/index.html` in a browser with WebGL, IndexedDB and folder s
 
 ## Android
 
-On ARM64 Android you can [prepare Beyond.zip in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) and start at step 2. For the native route use the Beyond Installer and [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/releases/tag/v0.3.1). To build the installer locally, see [Testing](TESTING.md#portable-checks).
+On ARM64 Android you can [prepare Beyond.zip in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) and start at step 2. For the native route use the [signed Beyond Installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk) and [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/releases/tag/v0.3.1). To build the installer locally, see [Testing](TESTING.md#portable-checks).
 
 1. Choose the intact original ZIP in **Beyond Installer**. Save the resulting `Beyond.zip` to Downloads.
 2. Extract it into `Internal storage/gmrunner`. Check that you have `gmrunner/Beyond/data.win`.
@@ -78,7 +80,7 @@ On ARM64 Android you can [prepare Beyond.zip in your browser](https://saschb2b.g
 
 Alternatively, run `python3 portable.py android --output .build/android-game --with-runner` on a computer. Install the downloaded runner APK and copy the exported `gmrunner/Beyond` folder into place.
 
-**Recompa and Obtainium** will need a published, consistently signed installer APK. The [Recompa metadata](../recompa.json) describes a port builder. A release-signed build offers **Track installer updates in Obtainium**. You can also add [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) in [Obtainium](https://obtainium.imranr.dev/) and select `doi-beyond-installer.apk` once available. These update the installer. Run it again for new game data. Debug builds have a different signing key.
+**Recompa and Obtainium** — The signed installer embeds [Recompa metadata](../recompa.json) for a port builder and offers **Track installer updates in Obtainium**. Catalog listings are separate. You can also add [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) in [Obtainium](https://obtainium.imranr.dev/) and select `doi-beyond-installer.apk`. These update the installer. Run it again for new game data. Debug builds have a different signing key.
 
 ## iPhone and iPad
 

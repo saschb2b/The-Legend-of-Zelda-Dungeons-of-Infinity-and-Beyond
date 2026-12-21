@@ -1,14 +1,14 @@
 # Dungeons of Infinity and Beyond
 
-**The full dungeon on your handheld, whatever its screen.**
+**Explore a new dungeon every run, on your handheld, computer or phone.**
 
-Play Dungeons of Infinity fullscreen on ROCKNIX handhelds, with a classic Zelda HUD and a layout that fits 4:3, 16:9 and other screens. Health, magic, your active item and supplies stay in view. Equipment, the map and dungeon progress sit beside the playfield on wide screens and open over it on 4:3 screens.
+Dungeons of Infinity is a fan-made Zelda roguelike. The Beyond patch keeps the full dungeon in view with a classic Zelda HUD that fits 4:3, 16:9 and other screens. Health, magic, your active item and supplies stay in view. Equipment, the map and dungeon progress sit beside the playfield on wide screens and open over it on 4:3 screens.
 
 [**Play in browser**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) · [**Downloads by platform**](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) · [**Download the PortMaster installer**](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) · [Installation](#install) · [Screens](#screens) · [Controls](#controls) · [What's changed](CHANGELOG.md)
 
 The browser downloads and patches the game automatically. On a phone, turn sideways for touch controls. Save at a Save Tent and return in the same browser.
 
-**Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers local builds for Windows, Linux, Steam Deck, macOS, browsers, Android, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The release below is for ROCKNIX.
+**Trying another device?** The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md) covers the desktop launcher for Windows, Linux and macOS, the signed Android installer and setup for Steam Deck, iPhone, iPad and Switch. It also explains the remaining PlayStation requirements. The installation steps below are for ROCKNIX.
 
 ![Dungeons of Infinity on a 16:9 Retroid Pocket Flip 2, with equipment, pendants and crystals left of the playfield and the minimap and floor progress to its right](docs/screenshots/widescreen.png)
 
@@ -22,7 +22,7 @@ The browser downloads and patches the game automatically. On a phone, turn sidew
 
 You need a ROCKNIX handheld with at least 4 GB of RAM, PortMaster, Wi-Fi, and about 300 MiB of free space. The game is tested on the Retroid Nova (4:3) and Retroid Pocket Flip 2 (16:9); other Qualcomm-based ROCKNIX handhelds share their graphics driver.
 
-1. Download the **patch installer ZIP** from the [latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
+1. Download the ZIP ending in **-Patch-Installer.zip** from the [latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
 2. Extract the ZIP and copy both items into `/storage/roms/ports/`:
 
    ```text
