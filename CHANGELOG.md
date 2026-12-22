@@ -4,6 +4,31 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+## [2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.3) - 2026-12-22
+
+[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+
+### What's changed
+
+- Bombing your way into Hyrule Castle no longer ends in a black screen with only the HUD and buttons visible. This stopped every new adventure on Android, in the browser, on Switch and in the desktop player. Building the first castle floor went past a limit in gmRunner, the player those versions use. All later floors and save rooms were affected too.
+- Rooms on those platforms use all their properties again. Push blocks that reveal a hidden chest were missing from every room that should have them, and other room details were ignored.
+
+ROCKNIX and PortMaster use the original GameMaker player and had neither problem. The floor layouts there are unchanged.
+
+### Updating and saves
+
+On Android install the [new APK](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online. An adventure stuck on the black screen cannot be resumed, so start a new one.
+
+On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/Dungeons-of-Infinity-and-Beyond-v2.2.3-Patch-Installer.zip). The save format is unchanged.
+
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.3/docs/PLATFORMS.md).
+
+### Testing
+
+An automated run in the Linux player entered the castle, walked through doors and took the stairs down to floor 13. It also saved and continued. The new ceiling code matched the original tile for tile on more than 200 floors. Physical phones and handhelds still need verification.
+
+[Changes from v2.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.2...v2.2.3).
+
 ## [2.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.2) - 2026-12-22
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).

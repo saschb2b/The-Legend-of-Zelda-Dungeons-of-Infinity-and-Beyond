@@ -44,8 +44,11 @@ def changes(game):
 
     start, end = chunks[b'VARI']
     entries = []
+    builtins = []
     for pos in range(start + 12, end - 19, 20):
         pointer, scope, slot = struct.unpack_from('<Iii', game, pos)
+        if scope == -6 and slot >= 0:
+            builtins.append((pos + 8, string(pointer)))
         # Locals and built-ins have different lookup rules in VM::init.
         if scope not in (-7, -6) and slot >= 0:
             entries.append((pos + 8, string(pointer), slot))
@@ -59,6 +62,12 @@ def changes(game):
             edits[offset] = first_free + slot
     if not {'type', 'name', 'value'} <= {name for _, name, _ in entries}:
         raise ValueError('Unexpected GameMaker variables')
+    # Arguments and one stale GemCount entry are compiled as built-ins in slot 0.
+    # VM.cpp still labels the slot after the last of them, so struct_get_names
+    # returned "GemCount" for "name" and every copied room lost its properties.
+    slots = {name: edits.get(offset, slot) for offset, name, slot in entries}
+    for offset, name in builtins:
+        edits[offset] = slots.get(name, -6) & 0xffffffff
 
     # In the pre-draw event the first ds_grid_add starts on a cleared
     # cell containing -1. gmRunner adds numerically to the instance ID,
