@@ -7,6 +7,9 @@
 #include <cstring>
 
 #include "GL.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 namespace gm {
 
@@ -141,6 +144,17 @@ int Renderer::createTarget(int w, int h) {
     t.w = w;
     t.h = h;
     t.live = true;
+#ifdef __EMSCRIPTEN__
+    // The world is drawn at 4x and then reduced again. On touch devices rasterize these passes
+    // at 2x, retaining half-pixel steps, logical coordinates, texture UVs, the full-size
+    // backbuffer and native HUD.
+    if (((w == 1600 && h == 900) || (w == 1024 && h == 896)) &&
+        EM_ASM_INT({ return navigator.maxTouchPoints > 0; })) {
+        t.scale = 2;
+        w /= 2;
+        h /= 2;
+    }
+#endif
     if (enabled_) {
         flush();
         t.tex = createTexture(w, h, nullptr);
@@ -206,7 +220,8 @@ void Renderer::setViewport(int x, int y, int w, int h) {
     if (!enabled_) return;
     // Targets store row 0 at the top, so their viewport y is already top-based.
     int gy = targetFlipped_ ? y : targetH_ - y - h;
-    Viewport(x, gy, w, h);
+    const int s = scale();
+    Viewport(x / s, gy / s, w / s, h / s);
     setScissor(x, y, w, h);
 }
 
@@ -217,7 +232,8 @@ void Renderer::setScissor(int x, int y, int w, int h) {
     scissor_[0] = x, scissor_[1] = y, scissor_[2] = w, scissor_[3] = h;
     if (!enabled_) return;
     Enable(SCISSOR_TEST);
-    Scissor(x, targetFlipped_ ? y : targetH_ - y - h, w, h);
+    const int s = scale();
+    Scissor(x / s, (targetFlipped_ ? y : targetH_ - y - h) / s, (w + s - 1) / s, (h + s - 1) / s);
 }
 
 void Renderer::setProjection(double x, double y, double w, double h, double angle) {
@@ -280,7 +296,8 @@ void Renderer::ensureDepthBuffer() {
     if (t.depth) return;
     GenRenderbuffers(1, &t.depth);
     BindRenderbuffer(RENDERBUFFER, t.depth);
-    RenderbufferStorage(RENDERBUFFER, packedDepthStencil_ ? DEPTH24_STENCIL8 : DEPTH_COMPONENT16, t.w, t.h);
+    RenderbufferStorage(RENDERBUFFER, packedDepthStencil_ ? DEPTH24_STENCIL8 : DEPTH_COMPONENT16, t.w / t.scale,
+                        t.h / t.scale);
     FramebufferRenderbuffer(FRAMEBUFFER, DEPTH_ATTACHMENT, RENDERBUFFER, t.depth);
     if (packedDepthStencil_) FramebufferRenderbuffer(FRAMEBUFFER, STENCIL_ATTACHMENT, RENDERBUFFER, t.depth);
     DepthMask(TRUE_);
@@ -385,9 +402,9 @@ int Renderer::samplerStage(int shader, const std::string& name) {
         if (p.samplers[i] == loc) return i;
         if (p.samplers[i] < 0) {
             p.samplers[i] = loc;
-            UseProgram(p.id);
+            bindProgram(p.id);
             Uniform1i(loc, i);
-            if (shader_ >= 0) UseProgram(programs_[shader_].id);
+            if (shader_ >= 0) bindProgram(programs_[shader_].id);
             return i;
         }
     }
@@ -523,8 +540,14 @@ void Renderer::clear(uint32_t color, double alpha) {
     ColorMask(mask_[0], mask_[1], mask_[2], mask_[3]);
 }
 
+void Renderer::bindProgram(uint32_t id) {
+    if (id == boundProgram_) return;
+    UseProgram(id);
+    boundProgram_ = id;
+}
+
 void Renderer::useProgram(Program& p) {
-    UseProgram(p.id);
+    bindProgram(p.id);
     if (p.matrixVersion != matrixVersion_) {
         if (p.uMatrices >= 0) {
             // view, projection, world, world-view, world-view-projection. The real screen
@@ -710,6 +733,18 @@ void Renderer::readPixels(int x, int y, int w, int h, uint8_t* rgba) {
     }
     PixelStorei(PACK_ALIGNMENT, 1);
     int gy = targetFlipped_ ? y : targetH_ - y - h;
+    if (scale() == 2) {
+        const int ox = x & 1, oy = gy & 1;
+        const int cols = (w + ox + 1) / 2, rows = (h + oy + 1) / 2;
+        std::vector<uint8_t> pixels(4 * cols * rows);
+        ReadPixels((x - ox) / 2, (gy - oy) / 2, cols, rows, RGBA, UNSIGNED_BYTE, pixels.data());
+        for (int j = 0; j < h; ++j)
+            for (int i = 0; i < w; ++i) {
+                int offset = ((j + oy) / 2) * cols + (i + ox) / 2;
+                std::memcpy(rgba + 4 * (j * w + i), pixels.data() + 4 * offset, 4);
+            }
+        return;
+    }
     ReadPixels(x, gy, w, h, RGBA, UNSIGNED_BYTE, rgba);
     if (!targetFlipped_) {  // default framebuffer is bottom-up
         std::vector<uint8_t> row(static_cast<size_t>(w) * 4);
@@ -768,6 +803,15 @@ std::string Renderer::adaptSource(const std::string& original, bool fragment) co
             extensions += "#extension GL_OES_standard_derivatives : enable\n";
         std::string out = version + extensions;
         if (fragment && src.find("precision ") == std::string::npos) out += "precision mediump float;\n";
+#ifdef __EMSCRIPTEN__
+        // WebGL 1 validates loop bounds at compile time. Walk at most one texture
+        // height while keeping the pixel shader's original early exit.
+        const std::string loop = "for(float i = corner.y; i < u_Uvs.w; i+=u_pixelSize.y ){";
+        size_t row = body.find(loop);
+        if (row != std::string::npos)
+            body.replace(row, loop.size(), "for(int row=0; row<4096; ++row){"
+                "float i=corner.y+float(row)*u_pixelSize.y; if(i>=u_Uvs.w)break;");
+#endif
         return out + body;
     }
     // Desktop GLSL 1.20: no precision statements or qualifiers; derivatives are built in (the
@@ -915,10 +959,15 @@ int Renderer::uniformComponents(int shader, int location) {
 }
 
 void Renderer::setUniform(int shader, int location, int components, const float* values, int count) {
-    if (!shaderValid(shader) || location < 0) return;
-    flush();
+    if (!shaderValid(shader) || location < 0 || count <= 0 || components <= 0) return;
     Program& p = programs_[shader];
-    UseProgram(p.id);
+    // The game submits the same uniforms per sprite. Batches go on until a value changes.
+    const size_t n = static_cast<size_t>(components) * count;
+    auto& previous = p.uniforms[location];
+    if (previous.size() == n && !std::memcmp(previous.data(), values, n * sizeof(float))) return;
+    previous.assign(values, values + n);
+    flush();
+    bindProgram(p.id);
     uint32_t type = uniformType(shader, location);
     bool isInt = type == 0x1404 || (type >= 0x8B53 && type <= 0x8B59) || type == 0x8B5E;  // int, ivec, bool, sampler
     if (isInt) {
@@ -943,7 +992,7 @@ void Renderer::setUniform(int shader, int location, int components, const float*
 void Renderer::setUniformMatrix(int shader, int location, const float* m) {
     if (!shaderValid(shader) || location < 0) return;
     flush();
-    UseProgram(programs_[shader].id);
+    bindProgram(programs_[shader].id);
     UniformMatrix4fv(location, 1, FALSE_, m);
 }
 

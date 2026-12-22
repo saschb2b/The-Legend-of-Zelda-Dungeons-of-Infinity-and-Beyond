@@ -20,7 +20,7 @@ def main():
         work = Path(temp)
         app = work / 'app'
         files = app / 'files'
-        source = build_runner.unpack(work)
+        source = build_runner.stage(work)
         flatpak('build-init', app, APP, 'org.freedesktop.Sdk', 'org.freedesktop.Platform', '25.08')
         flatpak('build', f'--filesystem={work}', f'--build-dir={work}', app,
                 'cmake', '-S', source, '-B', 'build', '-DCMAKE_BUILD_TYPE=Release')

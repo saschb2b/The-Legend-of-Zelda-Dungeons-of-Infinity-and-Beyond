@@ -15,7 +15,8 @@ FILES = (
 def write_archive(output):
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, 'x') as archive:
-        for name in (*FILES, 'Beyond.sh', 'Beyond.cmd'):
+        engine = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'engine').rglob('*') if path.is_file())
+        for name in (*FILES, 'Beyond.sh', 'Beyond.cmd', *engine):
             source = ROOT / name
             info = ZipInfo(name)
             info.create_system = 3

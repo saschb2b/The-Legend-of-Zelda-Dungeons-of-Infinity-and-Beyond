@@ -1,5 +1,8 @@
 # gmrunner
 
+> This is gmRunner's own introduction from the version this folder is based on. [BEYOND.md](BEYOND.md) describes the
+> fork and its changes.
+
 [![Latest release](https://img.shields.io/github/v/release/KliffDesaix/gmrunner?include_prereleases)](https://github.com/KliffDesaix/gmrunner/releases)
 
 An open-source runner for GameMaker games compiled to bytecode (`data.win`), aimed at

@@ -19,6 +19,7 @@
 #include "data/DataWin.h"
 #include "platform/sdl/Host.h"
 #include "platform/sdl/Target.h"
+#include "platform/web/Startup.h"
 #include "render/GL.h"
 #include "render/Renderer.h"
 #include "runtime/Audio.h"
@@ -154,7 +155,15 @@ std::string openWindow(SdlPlatform& platform, const DataWin& dw, const RunOption
         bool rot = opt.rotate == 90 || opt.rotate == 270;
         ww = (rot ? gh : gw) * scale;
         wh = (rot ? gw : gh) * scale;
+#ifdef __EMSCRIPTEN__
+        // CSS fits the canvas to the browser. A deferred SDL fullscreen request on
+        // the first tap would resize the drawing surface underneath the controls.
+        ww = platform.dispW = 1280;
+        wh = platform.dispH = 720;
+        platform.fs_ = platform.fixedWindow = true;
+#else
         flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
         if (opt.hidden) flags |= SDL_WINDOW_HIDDEN;
     }
     std::string title = dw.gen.displayName.empty() ? gameNameOf(dw) : std::string(dw.gen.displayName);
@@ -177,6 +186,28 @@ std::string openWindow(SdlPlatform& platform, const DataWin& dw, const RunOption
     }
     return {};
 }
+
+#ifdef __EMSCRIPTEN__
+// The page lays out its controls outside the canvas where space permits. Route its buttons
+// through the normal mappings, including short taps between frames. The last two bits request
+// the in-game menu and a virtual pad.
+void readPageControls(HostInput& input, Runner& rt) {
+    constexpr int webKeys[] = {GP_FACE2, GP_FACE1, GP_FACE3, GP_FACE4, GP_SHOULDERL, GP_SHOULDERR,
+                               GP_SELECT, GP_START, GP_PADU, GP_PADD, GP_PADL, GP_PADR, GP_STICKR};
+    const int touch = EM_ASM_INT({
+        return Module['readTouch']($0, $1);
+    }, int(input.menu.open), int(input.physicalPad()));
+    auto& pad = rt.input.pads[0];
+    if ((touch & (1 << 14)) && !pad.connected) {
+        pad.connected = true;
+        pad.name = "Touch controls";
+    }
+    for (int i = 0; i < int(sizeof(webKeys) / sizeof(webKeys[0])); ++i)
+        input.buttons.press(rt, Buttons::kOnScreen, webKeys[i], (touch & (1 << i)) != 0);
+    if (!(touch & (1 << 14)) && !input.pads[0] && pad.name == "Touch controls") pad = Input::Pad();
+    if ((touch & (1 << 13)) && !input.menu.open) input.menu.show(rt);
+}
+#endif
 
 constexpr int kClosed = -1;  // the picker was closed without a game
 
@@ -395,7 +426,15 @@ int runOnce(int argc, char** argv) {
     fprintf(stderr, "[load] ready to run after %.2fs\n",
             std::chrono::duration<double>(std::chrono::steady_clock::now() - mainStart).count());
     bool quit = false;
+#ifdef __EMSCRIPTEN__
+    unsigned sleepMs = 0;
+#endif
     while (!quit) {
+#ifdef __EMSCRIPTEN__
+        // Yield once per iteration, including early exits for menus and focus.
+        emscripten_sleep(sleepMs);
+        sleepMs = 0;
+#endif
         if (!targetFrame()) break;
         SDL_Event e;
         // In the background (a phone's home screen, the Switch's HOME menu): no drawing, no sound,
@@ -415,6 +454,9 @@ int runOnce(int argc, char** argv) {
             nextFrame = platform.now();  // don't race to catch up on the time away
             continue;
         }
+#ifdef __EMSCRIPTEN__
+        readPageControls(input, *rt);
+#endif
         if (input.menu.open) {  // the in-game menu: the game waits, silent, under it
             if (audioDev) SDL_PauseAudioDevice(audioDev, 1);
             while (SDL_PollEvent(&e)) input.handleEvent(e, *rt, platform, opt, quit);
@@ -459,6 +501,12 @@ int runOnce(int argc, char** argv) {
             SDL_GL_SwapWindow(platform.window);
         }
 
+#ifdef __EMSCRIPTEN__
+        if (browser::opening && rt->room >= 0 && dw->rooms[rt->room].name != "Room_Init") {
+            browser::opening = false;
+            EM_ASM({ Module['onGameReady'](); });
+        }
+#endif
         double t = platform.now();
         fpsFrames++;
         if (t - fpsTimer >= 1.0) {
@@ -473,11 +521,18 @@ int runOnce(int argc, char** argv) {
         if (!opt.fast && !opt.headless) {
             double period = 1.0 / (rt->roomSpeed > 0 ? rt->roomSpeed : 60);
             nextFrame += period;
+#ifdef __EMSCRIPTEN__
+            // A slow draw must not enqueue a burst of catch-up steps between paints.
+            const double now = platform.now();
+            if (nextFrame < now - period) nextFrame = now;
+            if (nextFrame > now) sleepMs = static_cast<unsigned>((nextFrame - now) * 1000);
+#else
             double wait = nextFrame - platform.now();
             if (wait > 0.002) SDL_Delay(static_cast<Uint32>((wait - 0.001) * 1000));
             while (platform.now() < nextFrame) {
             }
             if (platform.now() - nextFrame > 0.25) nextFrame = platform.now();  // fell far behind: resync
+#endif
         }
         if (opt.frames >= 0 && frame >= opt.frames) break;
     }

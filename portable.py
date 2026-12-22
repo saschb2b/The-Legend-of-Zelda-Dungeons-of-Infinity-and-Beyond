@@ -165,7 +165,7 @@ def play(data, upstream, runner):
     local = ROOT / '.build/gmrunner' / ('gmrunner.exe' if os.name == 'nt' else 'gmrunner')
     program = runner or (local if local.is_file() else shutil.which('gmrunner'))
     if not program:
-        raise ValueError('Run python -m platforms.build_runner or provide gmRunner 0.3.1 with --runner. See docs/PLATFORMS.md.')
+        raise ValueError('Run python -m platforms.build_runner or provide a built player with --runner. See docs/PLATFORMS.md.')
     manifest, _ = payload()
     # Updates get fresh assets. Never write into a previous game or its saves.
     game = data / ('game-1-' + manifest['version'] + '-' + manifest['patched_game_sha256'][:16])
@@ -184,7 +184,7 @@ def main():
     parser.add_argument('--upstream-zip', type=Path, help='Use the pinned zeldadoi.zip offline.')
     parser.add_argument('--output', type=Path, help='New local export folder. Never redistribute it.')
     parser.add_argument('--data-dir', type=Path, default=Path.home() / 'Dungeons of Infinity and Beyond')
-    parser.add_argument('--runner', type=Path, help='gmRunner 0.3.1 executable for desktop play.')
+    parser.add_argument('--runner', type=Path, help='Built player for desktop play (gmrunner).')
     parser.add_argument('--with-runner', action='store_true', help='Fetch the pinned mobile app or Switch NRO.')
     parser.add_argument('--vita-template', type=Path, help='Your own blank GameMaker VM APK with an ARMv7 runner.')
     args = parser.parse_args()

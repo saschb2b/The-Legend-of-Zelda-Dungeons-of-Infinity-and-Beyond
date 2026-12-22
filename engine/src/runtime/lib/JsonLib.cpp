@@ -1,9 +1,11 @@
 // JSON: json_parse / json_stringify (GMS 2.3 structs and arrays) and json_decode / json_encode
 // (ds_maps and ds_lists, with nested structures marked as GameMaker does).
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <string>
 
+#include "platform/web/Startup.h"
 #include "../Builtins.h"
 #include "../Stores.h"
 
@@ -90,6 +92,18 @@ struct JsonReader {
     double number() {
         const char* start = s.c_str() + p;
         char* end = nullptr;
+        if (browser::opening) {
+            // Most room values are small integers. Avoid WASM's software long-double
+            // conversion for them. Preserve strtod for -0, fractions, exponents and
+            // out-of-range numbers, as well as the original error handling.
+            int value;
+            auto [next, error] = std::from_chars(start, s.c_str() + s.size(), value);
+            if (error == std::errc{} && (value != 0 || *start != '-') &&
+                (*next == ',' || *next == ']' || *next == '}')) {
+                p += static_cast<size_t>(next - start);
+                return value;
+            }
+        }
         double d = strtod(start, &end);
         if (end == start) {
             ok = false;
@@ -115,6 +129,7 @@ struct JsonBuilder {
     bool ds;  // json_decode: objects -> ds_map, arrays -> ds_list
 
     Value parse(JsonReader& r, uint8_t* mark) {
+        browser::yieldDuringStartup(4);
         r.ws();
         if (mark) *mark = DS_MARK_NONE;
         if (r.p >= r.s.size()) {

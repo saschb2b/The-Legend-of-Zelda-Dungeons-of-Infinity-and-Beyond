@@ -91,8 +91,8 @@ target_compile_definitions(gmcore PRIVATE GMR_FONT_DIR="${CMAKE_CURRENT_SOURCE_D
 find_package(Threads REQUIRED)
 target_link_libraries(gmcore PUBLIC Threads::Threads)
 # Video playback (video_open) uses FFmpeg when it is installed; otherwise videos fail to open.
-# (Not for phone builds: pkg-config there would find the build machine's libraries.)
-if(NOT ANDROID AND NOT IOS)
+# (Not for phone and browser builds: pkg-config there would find the build machine's libraries.)
+if(NOT ANDROID AND NOT IOS AND NOT EMSCRIPTEN)
   find_package(PkgConfig QUIET)
 endif()
 if(PkgConfig_FOUND)
@@ -116,7 +116,7 @@ else()
   message(STATUS "Video playback: disabled (FFmpeg not found)")
 endif()
 # bzip2 texture pages with randomised blocks are decoded by libbz2 when it is installed.
-if(NOT ANDROID AND NOT IOS)
+if(NOT ANDROID AND NOT IOS AND NOT EMSCRIPTEN)
   find_package(BZip2 QUIET)
 endif()
 if(BZIP2_FOUND)
@@ -190,6 +190,24 @@ if(ANDROID OR IOS)
   return()
 endif()
 
+if(EMSCRIPTEN)
+  # The browser player (platforms/web), with the desktop's core and SDL host. A single thread keeps
+  # it independent of cross-origin isolation and SharedArrayBuffer.
+  option(BROWSER_JSPI "Pause with JavaScript Promise Integration instead of Asyncify" OFF)
+  add_executable(player ${HOST_SOURCES} src/platform/sdl/TargetDesktop.cpp)
+  target_link_libraries(player PRIVATE gmcore)
+  target_compile_options(player PRIVATE -sUSE_SDL=2)
+  target_link_options(player PRIVATE -sUSE_SDL=2 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608
+    -sSINGLE_FILE=1 -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain -lidbfs.js
+    -sGL_ENABLE_GET_PROC_ADDRESS=1)
+  if(BROWSER_JSPI)
+    target_link_options(player PRIVATE -sJSPI=1)
+  else()
+    target_link_options(player PRIVATE -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=262144)
+  endif()
+  return()
+endif()
+
 add_executable(gmdump tools/gmdump.cpp)
 target_link_libraries(gmdump PRIVATE gmcore)
 
@@ -201,6 +219,9 @@ if(NOT SDL2_FOUND OR NOT TARGET SDL2::SDL2)
   set(SDL2_TARGET PkgConfig::SDL2)
 else()
   set(SDL2_TARGET SDL2::SDL2)
+endif()
+if(WIN32)
+  set(SDL2_TARGET SDL2::SDL2main ${SDL2_TARGET})
 endif()
 
 # The SDL2 host. GMR_TARGET picks what it is built for: desktop (a window; the default) or

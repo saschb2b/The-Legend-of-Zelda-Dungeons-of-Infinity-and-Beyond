@@ -211,6 +211,9 @@ struct TouchPad {
     };
     Finger fingers[10] = {};
     bool down[GP_BUTTON_COUNT] = {};
+    uint32_t controlsTexture = 0;
+    uint32_t changed[GP_BUTTON_COUNT] = {};  // when a button was last pressed or released
+    bool animated[GP_BUTTON_COUNT] = {};
     Buttons* buttons = nullptr;  // where presses go; its map says which buttons are shown
     std::unique_ptr<Painter> painter;
     Renderer* painterOwner = nullptr;

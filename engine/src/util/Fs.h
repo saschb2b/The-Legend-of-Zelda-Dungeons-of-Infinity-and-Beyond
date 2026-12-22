@@ -4,6 +4,9 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 
 #include <cstdint>
 #include <cstdio>
@@ -29,7 +32,11 @@ inline void makeDirs(const std::string& path) {
         if (j == std::string::npos) j = path.size();
         if (j > i) {
             cur += path.substr(i, j - i);
+#ifdef _WIN32
+            _mkdir(cur.c_str());
+#else
             mkdir(cur.c_str(), 0755);
+#endif
             cur += '/';
         }
         i = j + 1;

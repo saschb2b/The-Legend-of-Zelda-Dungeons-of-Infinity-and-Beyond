@@ -9,6 +9,7 @@
 
 #include "data/DataWin.h"
 #include "native/Native.h"
+#include "platform/web/Startup.h"
 #include "runtime/BuiltinVars.h"
 #include "runtime/Instance.h"
 #include "runtime/Runner.h"
@@ -889,6 +890,7 @@ Value VM::execute(Frame& f) {
     for (;;) {
     try {
     while (pc < n) {
+        browser::yieldDuringStartup(1);
         const CInstr& c = ins[pc];
         switch (c.op) {
             case Op::PushI:

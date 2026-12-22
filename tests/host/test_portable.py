@@ -178,7 +178,10 @@ class DistributionTests(unittest.TestCase):
             desktop.write_archive(path)
             with ZipFile(path) as archive:
                 manifest = json.loads(archive.read('recomplauncher.json'))
-                self.assertEqual(set(archive.namelist()), set(desktop.FILES) | set(manifest['start']['program']))
+                engine = {name for name in archive.namelist() if name.startswith('engine/')}
+                self.assertEqual(set(archive.namelist()) - engine, set(desktop.FILES) | set(manifest['start']['program']))
+                # The launcher can build the native player from its own copy of the source.
+                self.assertLessEqual({'engine/CMakeLists.txt', 'engine/LICENSE', 'engine/BEYOND.md', 'engine/game/hd2d.c'}, engine)
                 self.assertFalse(manifest.get('inputs'))
                 self.assertEqual(manifest['start']['args'], ['--data-dir', '{data}'])
                 self.assertIn('installer/patches/game.droid.bsdiff', archive.namelist())

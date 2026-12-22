@@ -1,6 +1,12 @@
 // The runtime's Platform on SDL2: window, display and clock. On a fixed screen (console,
 // handheld) the window calls do nothing.
 #include <algorithm>
+#ifdef __ANDROID__
+#include <SDL_system.h>
+#include <jni.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
 #include <cctype>
 #include <cstdlib>
 
@@ -103,10 +109,33 @@ bool SdlPlatform::hasFocus() const {
 }
 
 void SdlPlatform::padRumble(int pad, double left, double right) {
+#ifdef __EMSCRIPTEN__
+    // SDL's virtual touch pad has no motors. Route the same game events
+    // to the browser's active controller or the phone's vibration API.
+    EM_ASM({
+        Module['rumble']($0, $1, $2);
+    }, pad, left, right);
+#else
+#ifdef __ANDROID__
+    const Uint32 longest = 150;
+    if (pad == 0 && (!pads || !(*pads)[0])) {  // the touch controls have no motor: vibrate the phone
+        auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+        auto activity = static_cast<jobject>(SDL_AndroidGetActivity());
+        auto cls = env->GetObjectClass(activity);
+        auto pulse = env->GetMethodID(cls, "pulse", "(D)V");
+        env->CallVoidMethod(activity, pulse, std::max(left, right));
+        env->DeleteLocalRef(cls);
+        env->DeleteLocalRef(activity);
+        return;
+    }
+#else
+    const Uint32 longest = 0xFFFF;
+#endif
     if (!pads || pad < 0 || pad >= static_cast<int>(pads->size()) || !(*pads)[pad]) return;
     auto motor = [](double v) { return static_cast<Uint16>(std::clamp(v, 0.0, 1.0) * 0xFFFF); };
     // GameMaker's vibration lasts until changed; SDL's runs for at most this long.
-    SDL_GameControllerRumble((*pads)[pad], motor(left), motor(right), 0xFFFF);
+    SDL_GameControllerRumble((*pads)[pad], motor(left), motor(right), longest);
+#endif
 }
 
 void SdlPlatform::padLight(int pad, uint32_t rgb) {

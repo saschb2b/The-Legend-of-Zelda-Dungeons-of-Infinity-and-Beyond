@@ -146,6 +146,7 @@ public:
 
 private:
     struct Program {
+        std::unordered_map<int, std::vector<float>> uniforms;  // the values set last
         uint32_t id = 0;
         bool valid = false;
         int uMatrices = -1, uBaseTexture = -1, uAlphaTest = -1, uAlphaRef = -1, uFogPS = -1, uFogVS = -1,
@@ -159,6 +160,7 @@ private:
         int samplers[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // texture stage -> sampler uniform
     };
     struct Target {
+        int scale = 1;  // 2: half the pixels in each direction, everything else as at full size
         uint32_t fbo = 0, tex = 0, depth = 0;
         int w = 0, h = 0;
         bool live = false;
@@ -167,7 +169,10 @@ private:
     bool buildProgram(Program& p, const std::string& vs, const std::string& fs, const std::string& name);
     std::string adaptSource(const std::string& src, bool fragment) const;
     void useProgram(Program& p);
+    uint32_t boundProgram_ = 0;
+    void bindProgram(uint32_t id);
 
+    int scale() const { return target_ < 0 ? 1 : targets_[target_].scale; }
     bool enabled_ = false, gles_ = false;
     bool repeat_ = false, repeatAllowed_ = true;
     int scissor_[4] = {0, 0, 0, 0};

@@ -3,7 +3,8 @@
 // GMR_FONT_DIR is set by the build to third_party/liberation-fonts.
 #include "util/BuiltinFonts.h"
 
-#if defined(GMR_FONT_DIR) && !defined(_MSC_VER)
+// (WebAssembly has no .incbin. This game draws with its own fonts.)
+#if defined(GMR_FONT_DIR) && !defined(_MSC_VER) && !defined(__EMSCRIPTEN__)
 
 #if defined(__APPLE__)
 #define GMR_DATA_SECTION ".const_data"

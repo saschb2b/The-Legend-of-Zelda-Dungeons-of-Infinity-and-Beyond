@@ -215,7 +215,7 @@ Geometry geometry(int w, int h, const double inset[4], size_t rows) {
 void buttonPlace(int w, int h, const double inset[4], double& cx, double& cy, double& r) {
     double s = std::min(w, h);
     r = 0.045 * s;
-    cx = (inset[0] + w - inset[2]) / 2;
+    cx = (inset[0] + w - inset[2]) / 2 + 0.225 * s;
     cy = inset[1] + r + 0.025 * s;
 }
 
@@ -533,7 +533,7 @@ bool GameMenu::handleEvent(const SDL_Event& e, Runner& rt, SdlPlatform& platform
     }
 
     if (!open) {  // only the floating button
-        bool visible = shortcut == FLOATING_BUTTON && (target().touchControls || input->touchPad.visible);
+        bool visible = shortcut == FLOATING_BUTTON && input->touchPad.visible;
         double cx, cy, r;
         buttonPlace(w, h, input->touchPad.inset, cx, cy, r);
         bool over = std::hypot(x - cx, y - cy) < r * 1.4;
@@ -585,7 +585,7 @@ bool GameMenu::handleEvent(const SDL_Event& e, Runner& rt, SdlPlatform& platform
 void GameMenu::draw(Renderer& r, int w, int h) {
     lastW = w, lastH = h;
     if (native) return;
-    bool buttonVisible = !open && shortcut == FLOATING_BUTTON && (target().touchControls || input->touchPad.visible);
+    bool buttonVisible = !open && shortcut == FLOATING_BUTTON && input->touchPad.visible;
     if (!open && !buttonVisible) return;
     if (!painter || painterOwner != &r) painter = std::make_unique<Painter>(r), painterOwner = &r;
     Painter& p = *painter;
@@ -594,10 +594,10 @@ void GameMenu::draw(Renderer& r, int w, int h) {
     if (!open) {
         double cx, cy, rad;
         buttonPlace(w, h, input->touchPad.inset, cx, cy, rad);
-        p.circle(cx, cy, rad, black, onButton ? 0.55 : 0.3);
+        p.circle(cx, cy, rad, rgb(11, 33, 45), onButton ? 0.96 : 0.48);
         p.ring(cx, cy, rad, std::max(1.0, rad * 0.06), white, 0.45);
         double bw = rad * 0.9, bh = std::max(1.0, rad * 0.12);
-        for (int i = -1; i <= 1; i++) p.rect(cx - bw / 2, cy + i * rad * 0.3 - bh / 2, bw, bh, white, 0.7);
+        for (int i = -1; i <= 1; i++) p.rect(cx - bw / 2, cy + i * rad * 0.3 - bh / 2, bw, bh, rgb(255, 214, 130), onButton ? 1 : 0.55);
         return;
     }
     auto rows = buildRows(*this, *input);

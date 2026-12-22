@@ -1,4 +1,4 @@
-"""Compatibility with gmRunner v0.3.1 (4094404046e5824584c8ba171024bc9d268697d8)."""
+"""Fit the patched game to the engine in this repository and to gmRunner 0.3.1, which it is based on."""
 import struct
 
 # SequenceLib.cpp initIds reserves these slots *before* VM.cpp imports VARI.

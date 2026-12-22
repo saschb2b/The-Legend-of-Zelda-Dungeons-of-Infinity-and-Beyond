@@ -1,8 +1,7 @@
 // Phone and tablet target: iOS and Android (GMR_MOBILE). Games are folders the player copies
 // into the app's own folder, as emulators do:
 //   iOS      the app's Documents folder, shown in the Files app as On My iPhone > gmRunner
-//   Android  gmrunner on internal storage (/storage/emulated/0/gmrunner; the app asks for
-//            All files access), or the app's own external folder without that permission
+//   Android  the app's private files folder, which its launcher fills (platforms/android)
 // A picker lists them; saves go in Saves/<game> next to them. Fullscreen OpenGL ES, the screen
 // turned to suit each game, on-screen controls unless a controller is connected.
 #ifdef GMR_MOBILE
@@ -55,13 +54,9 @@ const TargetInfo& target() {
 namespace {
 
 #ifdef __ANDROID__
-const char* const kSharedRoot = "/storage/emulated/0/gmrunner";
-
-// The shared folder when the app may use it (All files access), else the app's own folder.
+// Saves and logs stay in the app's files directory. No shared storage permission.
 std::string gamesRoot() {
-    makeDirs(kSharedRoot);
-    if (access(kSharedRoot, R_OK | W_OK) == 0) return kSharedRoot;
-    const char* own = SDL_AndroidGetExternalStoragePath();
+    const char* own = SDL_AndroidGetInternalStoragePath();
     return own ? own : ".";
 }
 #else
@@ -109,13 +104,7 @@ std::vector<std::string> targetGameList() {
 
 std::vector<std::string> targetPickerHelp() {
 #ifdef __ANDROID__
-    std::string root = gamesRoot();
-    if (root != kSharedRoot)
-        return {"gmrunner needs All files access to read games from the gmrunner folder on internal storage. "
-                "Allow it in Settings > Apps > gmrunner, then come back.",
-                "Or copy each game's folder (the one with data.win) into:", root, "Tap to look again."};
-    return {"Copy each game's folder (the one with data.win) into the gmrunner folder on internal storage:", root,
-            "Tap to look again."};
+    return {"No game found in", gamesRoot(), "Tap to look again."};
 #else
     return {"Open the Files app, go to On My iPhone (or iPad) > gmRunner, and copy each game's folder "
             "(the one with data.win) there.",

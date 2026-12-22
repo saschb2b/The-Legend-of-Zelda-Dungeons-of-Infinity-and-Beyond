@@ -33,29 +33,21 @@ FFLATE_SHA = '61fd5061e2fc8e5e3e3129f7f2fec7bd78a313e1bf4becbf1cc1cc9998d141dc'
 def libraries(player, play, work):
     for name in ('player.js', 'player-jspi.js'):
         shutil.copyfile(player / name, play / name)
-    source = player / 'src' / ('gmrunner-' + build_runner.COMMIT)
-    # Retain exactly the modified runner sources used to produce this WebAssembly build.
+    source = build_runner.ENGINE
+    # Offer exactly the source used to produce this WebAssembly build.
     # Never deploy the compiler's working tree or link any files from an exported game.
-    runner_zip = build_runner.BUILD / 'gmrunner-0.3.1.zip'
-    portable.verify_file(runner_zip, build_runner.SHA256)
     with ZipFile(play / 'gmrunner-source.zip', 'x', ZIP_DEFLATED) as archive:
-        with ZipFile(runner_zip) as original:
-            for entry in original.namelist():
-                name = entry.partition('/')[2]
-                if name and not name.endswith('/') and (name.startswith(('src/', 'third_party/', 'licenses/'))
-                        or name in ('LICENSE', 'CMakeLists.txt', 'VERSION', 'tools/gmdump.cpp', 'README.md')):
-                    archive.write(source / name, name)
-        archive.write(source / 'src/Startup.h', 'src/Startup.h')
+        for path in sorted(source.rglob('*')):
+            if path.is_file():
+                archive.write(path, path.relative_to(source))
         archive.write(ROOT / 'platforms/web/index.html', 'index.html')
         for name in ('touch.css', 'touch.js', 'buttons/LICENSE.txt', 'buttons/manifest.json'):
             archive.write(play / name, name)
-        archive.write(ROOT / 'platforms/web/build.py', 'browser-build.py')
-        archive.writestr('BUILD.txt', '''gmRunner 0.3.1 modified for browser use by Saschb2b, December 2026.
-See browser-build.py for the changes. The source here already includes them.
+        archive.writestr('BUILD.txt', '''The engine of Dungeons of Infinity and Beyond, based on gmRunner 0.3.1. BEYOND.md lists the changes.
 Using Emscripten 6.0.10 from this directory, run
-emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON -DCMAKE_CXX_FLAGS=-fexceptions
+emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-fexceptions
 cmake --build build --target player
-emcmake cmake -S . -B modern -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON -DBROWSER_JSPI=ON -DCMAKE_CXX_FLAGS=-fwasm-exceptions
+emcmake cmake -S . -B modern -DCMAKE_BUILD_TYPE=Release -DBROWSER_JSPI=ON -DCMAKE_CXX_FLAGS=-fwasm-exceptions
 cmake --build modern --target player
 ''')
     lib = work / 'fflate.tgz'

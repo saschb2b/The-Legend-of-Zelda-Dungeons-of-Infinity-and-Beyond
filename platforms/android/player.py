@@ -1,4 +1,4 @@
-"""Build the Android game activity's SDL2 and gmRunner libraries from pinned source."""
+"""Build the Android game activity's SDL2 and engine libraries."""
 import os
 import shutil
 import subprocess
@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 import portable
 from platforms.android import controls
-from platforms.build_runner import BUILD, edit, unpack
+from platforms.build_runner import BUILD, stage
 
 SDL = 'SDL2-2.32.10'
 SDL_URL = f'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/{SDL}.zip'
@@ -18,7 +18,7 @@ ABIS = ('arm64-v8a', 'x86_64')
 
 
 def prepare(work):
-    source = unpack(work)
+    source = stage(work)
     archive = BUILD / (SDL + '.zip')
     if not archive.exists():
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -32,33 +32,14 @@ def prepare(work):
     (source / 'third_party' / SDL).rename(sdl)
     # SDL also treats ordinary keyboards with arrow keys as controllers. On
     # Android this hides touch forever and sends phone pulses to a phantom pad.
-    edit(sdl / 'android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java',
-         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) ||',
-         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && '
-         'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||')
-    host = source / 'src/platform/sdl'
-    # Keep saves and logs in the app's files directory. No shared storage permission.
-    edit(host / 'TargetMobile.cpp', '''    makeDirs(kSharedRoot);
-    if (access(kSharedRoot, R_OK | W_OK) == 0) return kSharedRoot;
-    const char* own = SDL_AndroidGetExternalStoragePath();''',
-         '    const char* own = SDL_AndroidGetInternalStoragePath();')
-    controls.apply(source)
-    # A virtual pad has no SDL motor. Vibrate the phone only in that case.
-    platform = host / 'SdlPlatform.cpp'
-    edit(platform, '#include <algorithm>', '#include <algorithm>\n#include <SDL_system.h>\n#include <jni.h>')
-    edit(platform, 'void SdlPlatform::padRumble(int pad, double left, double right) {', '''
-void SdlPlatform::padRumble(int pad, double left, double right) {
-    if (pad == 0 && (!pads || !(*pads)[0])) {
-        auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-        auto activity = static_cast<jobject>(SDL_AndroidGetActivity());
-        auto cls = env->GetObjectClass(activity);
-        auto pulse = env->GetMethodID(cls, "pulse", "(D)V");
-        env->CallVoidMethod(activity, pulse, std::max(left, right));
-        env->DeleteLocalRef(cls);
-        env->DeleteLocalRef(activity);
-        return;
-    }''')
-    edit(platform, 'motor(right), 0xFFFF);', 'motor(right), 150);')
+    manager = sdl / 'android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java'
+    text = manager.read_text()
+    dpad = '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD'
+    if text.count(dpad + ') ||') != 1:
+        raise ValueError('Unexpected SDLControllerManager.java')
+    manager.write_text(text.replace(dpad + ') ||', dpad + ' && '
+                                    'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||'))
+    controls.write(source, work)
     return source
 
 

@@ -144,6 +144,8 @@ void Graphics::prefetchPages(std::vector<int> want) {
     // small batches keep few decoded pages in memory at once), uploaded here.
 #ifdef __SWITCH__
     size_t workers = 3;  // the application's cores (0-2)
+#elif defined(__EMSCRIPTEN__)
+    size_t workers = 1;
 #else
     size_t workers = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
 #endif
