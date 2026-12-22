@@ -1,10 +1,10 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "save_schema": 3,
   "upstream_url": "https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip",
   "upstream_sha256": "cf13009f3f8f5578a17ca4a45de051ea1315280037f01434c187ebc9d9e91353",
   "original_game_sha256": "d1c7f76420650d27d1abd6003657e81841efe5c28d35f012166a3ec4b981c047",
-  "patched_game_sha256": "4767189d18c69996bdafa9bf15f6fa46b1543d45a51888dcb67edaecb1caa9c3",
+  "patched_game_sha256": "f6b53043f05cf4ac645623ffc297f7ccf7de7c6129b9e12e5483ce6e5a43120b",
   "patched_game_size": 10399592,
-  "patch_sha256": "0bc98db8265b8b13d3d3f506ac756f11674e0e023510ff2ac23f0ffce91293bb"
+  "patch_sha256": "59d1ad369b7e856098a727cdb3ce83aefb0e2b0dab9341fb6c42ef69f77909c0"
 }

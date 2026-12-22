@@ -33,6 +33,7 @@ Check(Code("gml_Object_oMenu_Game_Step_0").Contains("global.NovaOptionsStep(Nova
 Check(!Code("gml_Object_oMenu_Game_Draw_0").Contains("draw_text(TextPosX"), "The original pause list must not draw");
 Check(Code("gml_Object_oRender_Draw_64").Contains("global.NovaPauseOverlay("), "Pause must draw after the CRT pass");
 Check(Code("gml_GlobalScript___Collision").Contains("novaTravel"), "Missing player wall contact guard");
+Check(Regex.Matches(Code("gml_GlobalScript___Dungeon_Draw_Ceiling"), @"\bDungeon_Draw_Ceiling\(").Count == 1, "The ceiling fill must not recurse once per tile");
 Check(Code("gml_GlobalScript___Link").Contains("novaLoss") && Code("gml_GlobalScript___Treasures").Contains("NovaPulse(")
     && Code("gml_Object_oGame_Step_1").Contains("NovaPulseTick()"), "Missing vibration events or stop timer");
 foreach (var name in new[] { "gml_Object_oInputRemap_Create_0", "gml_GlobalScript___Input" })

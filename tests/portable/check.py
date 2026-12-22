@@ -88,6 +88,39 @@ def smoke(work, runner):
     print(f'Checked controller steps and drawn positions in the opening rain ({changes} shader changes).')
 
 
+def castle(work, runner):
+    # Entering the castle builds the first floor. An error there leaves the
+    # screen black behind the HUD, because the fade only starts at the end.
+    for seed in range(1, 4):
+        result = subprocess.run([runner, '--headless', '--fast', '--trace', '--seed', str(seed), '--frames', '480',
+                                 '--press', '1:PAD12,40:PAD1,100:PAD1,165:PAD1',
+                                 '--set', 'oLink.Castle_Entering=1@300', '--save-dir',
+                                 (work / f'castle-{seed}').as_posix(), (work / 'desktop/Beyond').as_posix()],
+                                env={**os.environ, 'GMR_WATCH_GLOBAL': 'FadeIn'}, timeout=90,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        trace = result.stdout
+        fades = re.findall(r'step \d+ global\.FadeIn = (\w+)', trace)
+        if result.returncode or '[gml] error' in trace or fades[-2:] != ['true', 'false']:
+            print(trace[-1800:])
+            raise RuntimeError(f'The castle stayed black with seed {seed}')
+    print('Entered the castle and faded in on three generated floors.')
+
+
+def labels(game):
+    """Name each variable slot the way gmRunner's VM.cpp does, where the last entry wins."""
+    pos, names = 8, {}
+    while pos < len(game):
+        tag, size = struct.unpack_from('<4sI', game, pos)
+        if tag == b'VARI':
+            for entry in range(pos + 20, pos + 8 + size - 19, 20):
+                pointer, scope, slot = struct.unpack_from('<Iii', game, entry)
+                if slot >= 0 and scope != -7:
+                    length, = struct.unpack_from('<I', game, pointer - 4)
+                    names[slot] = game[pointer:pointer + length].decode()
+        pos += 8 + size
+    return names
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runner', type=Path, default=BUILD / 'gmrunner/gmrunner')
@@ -106,7 +139,13 @@ def main():
         pointer, = struct.unpack_from('<I', game, 16 + 40)
         if game[8:12] != b'GEN8' or not game.startswith(gmrunner.SAVE_NAME.encode() + b'\0', pointer):
             raise RuntimeError('Missing portable save name')
+        # Copied rooms look up their properties by these listed names.
+        names = labels(game)
+        for name in ('name', 'type', 'value'):
+            if names.get(gmrunner.SLOTS[name]) != name:
+                raise RuntimeError(f'gmRunner lists the field "{name}" as "{names.get(gmrunner.SLOTS[name])}"')
         smoke(work, args.runner)
+        castle(work, args.runner)
         android(work, expected)
 
 

@@ -289,6 +289,10 @@ Edit(collisions, "ds_list_destroy(WallList);\n    return Success;", @"
     }
     ds_list_destroy(WallList);
     return Success;");
+// The ceiling fill runs once per tile, so it must not use the call stack.
+const string ceiling = "gml_GlobalScript___Dungeon_Draw_Ceiling";
+if (Regex.Matches(Read(ceiling), @"\bDungeon_Draw_Ceiling\(").Count != 5) throw new Exception("Unexpected ceiling fill");
+edits[ceiling] = File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/ceiling.gml"));
 // Feedback follows confirmed events. Attacks and blocked damage alone are silent.
 Edit("gml_GlobalScript___Link", "HealthAdd(-_Damage);", @"
     var novaBeforeHit = global.Inventory_ItemData[17].Amount;
