@@ -31,6 +31,8 @@ ini_open("options.ini");
 global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
 global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
 global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
+global.NovaHDView = ini_read_real("Display", "HD2D", 0) == 1;
+global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
 ini_close();
 global.NovaMenuLayout = function() {
     return {
@@ -55,7 +57,7 @@ global.NovaOptionsState = function(context) {
 global.NovaOptionRows = function(tab) {
     switch (tab) {
         case "Game": return ["item_messages", "skip_title"];
-        case "Display": return ["crt", "square_pixels", "integer_scale", "gore"];
+        case "Display": return ["hd2d", "hd2d_blur", "crt", "square_pixels", "integer_scale", "gore"];
         case "Audio": return ["music", "sfx", "vibration"];
         case "Controls": return ["gamepad", "keyboard"];
         case "Assist": return ["assist_hearts", "assist_rupees"];
@@ -63,11 +65,18 @@ global.NovaOptionRows = function(tab) {
     }
     return [];
 };
+// Long tabs move their rows closer together to stay above the help text.
+global.NovaOptionRowHeight = function(count) {
+    var layout = global.NovaOptionsLayout();
+    return min(layout.row_height, floor((layout.help_rule_y - layout.rows_y) / max(1, count)));
+};
 global.NovaOptionInfo = function(row) {
     switch (row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
         case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Press Start or confirm to skip the opening title animation."};
-        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. The HUD stays sharp. Saved for this player."};
+        case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 0, help: "Tilt the camera over raised rooms with upright sprites, shadows, glow and depth blur. Needs more power."};
+        case "hd2d_blur": return {label: "HD-2D blur", kind: "volume", fallback: 5, help: "How far the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."};
+        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. The HD-2D view replaces it. Saved for this player."};
         case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Show game pixels square instead of the slightly wide SNES shape. Narrows the playfield."};
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
@@ -95,6 +104,8 @@ global.NovaOptionGet = function(row) {
         case "skip_title": return global.CanSkipTitle ? 1 : 0;
         case "crt": return user.Prefs[3] ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
+        case "hd2d": return global.NovaHDView ? 1 : 0;
+        case "hd2d_blur": return global.NovaHDBlur;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
         case "assist_hearts": return global.NovaAssistOn("hearts") ? 1 : 0;
@@ -114,6 +125,14 @@ global.NovaOptionSet = function(row, value) {
         case "skip_title":
             global.CanSkipTitle = value == 1;
             global.NovaOptionWrite("Preferences", "CanSkipTitle", value);
+            break;
+        case "hd2d":
+            global.NovaHDView = value == 1;
+            global.NovaOptionWrite("Display", "HD2D", value);
+            break;
+        case "hd2d_blur":
+            global.NovaHDBlur = value;
+            global.NovaOptionWrite("Display", "HD2DBlur", value);
             break;
         case "square_pixels":
             global.NovaSquarePixels = value == 1;
@@ -577,9 +596,10 @@ global.NovaOptionsDrawList = function(state, selector, show_focus = true) {
     var layout = global.NovaOptionsLayout();
     var rows = global.NovaOptionRows(state.tabs[state.tab]);
     var focus = clamp(state.focus, 0, array_length(rows) - 1);
+    var row_height = global.NovaOptionRowHeight(array_length(rows));
     for (var i = 0; i < array_length(rows); i++) {
         var info = global.NovaOptionInfo(rows[i]);
-        var py = layout.rows_y + i * layout.row_height;
+        var py = layout.rows_y + i * row_height;
         var focused = i == focus;
         global.NovaOptText(info.label, layout.label_x, py, focused, 0.9);
         if (focused && show_focus) draw_sprite(sMenu_Selector_Active, selector, layout.label_x - 22, py);
@@ -618,7 +638,7 @@ global.NovaOptionsDrawList = function(state, selector, show_focus = true) {
     }
     if (state.tabs[state.tab] == "About") {
         draw_set_alpha(0.6);
-        global.NovaOptText(global.NovaVersionDetail, layout.label_x, layout.rows_y + array_length(rows) * layout.row_height + 8, false, 0.7);
+        global.NovaOptText(global.NovaVersionDetail, layout.label_x, layout.rows_y + array_length(rows) * row_height + 8, false, 0.7);
         draw_set_alpha(1);
     }
     global.NovaOptionsHelp(global.NovaOptionInfo(rows[focus]).help);

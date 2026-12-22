@@ -64,6 +64,16 @@ Suite("Options", "menu", function() {
     });
     Test("Display settings apply at once and are stored for the device", function() {
         OptionsOpenTab("Display", 0);
+        OptionsPress("right");
+        Check("the HD-2D view is stored for the device", global.NovaHDView && OptionsIni("Display", "HD2D") == 1);
+        OptionsPress("left");
+        Check("the HD-2D view turns off again", !global.NovaHDView && OptionsIni("Display", "HD2D") == 0);
+        OptionsPress("down");
+        global.NovaOptionSet("hd2d_blur", 5);
+        OptionsPress("left");
+        Check("HD-2D blur is stored for the device", global.NovaHDBlur == 4 && OptionsIni("Display", "HD2DBlur") == 4);
+        OptionsPress("right");
+        OptionsPress("down");
         global.Users[0].Prefs[3] = false;
         OptionsPress("left");
         Check("CRT changes immediately for this player", global.Users[0].Prefs[3]);
@@ -310,7 +320,7 @@ Suite("Options", "menu", function() {
                 Check("help fits in two lines: " + tab_rows[r], lines <= 2.01 && layout.help_y + lines * line * 0.6 <= menu.y + menu.height - 2);
                 Check("label clears its value: " + tab_rows[r], layout.label_x + string_width(info.label) * 0.9 < layout.arrow_left - 8);
             }
-            Check("tab rows stay above the help text: " + state.tabs[t], layout.rows_y + array_length(tab_rows) * layout.row_height <= layout.help_rule_y);
+            Check("tab rows stay above the help text: " + state.tabs[t], layout.rows_y + array_length(tab_rows) * global.NovaOptionRowHeight(array_length(tab_rows)) <= layout.help_rule_y);
         }
     });
     Test("each tab's footer fits and orders its actions", function() {

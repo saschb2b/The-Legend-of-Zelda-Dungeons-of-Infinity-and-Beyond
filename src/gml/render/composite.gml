@@ -44,7 +44,8 @@ if (_nova_ww < _nova_w || _nova_wh < _nova_h)
     draw_rectangle(_nova_wx + _nova_ww, 0, _nova_w, _nova_h, false);
     draw_set_color(c_white);
 }
-if (global.Users[global.UserIndex].Prefs[3] && !global.ArcadeVP_Show)
+// The CRT filter rebuilds native pixels, which a tilted picture no longer has.
+if (global.Users[global.UserIndex].Prefs[3] && !global.ArcadeVP_Show && !global.NovaHD.on)
 {
     NovaCRT_Draw(NovaFrame, _nova_ww, _nova_wh, _nova_wx, _nova_wy);
 }

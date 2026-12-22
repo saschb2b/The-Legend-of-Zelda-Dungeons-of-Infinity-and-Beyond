@@ -16,17 +16,23 @@ Data.SetGMS2Version(2024, 6);
 Data.FORM.FUNC.CodeLocals ??= new UndertaleModLib.UndertaleSimpleList<UndertaleCodeLocals>();
 // build.py runs the compiler from the repository root; patch paths are relative to it.
 var patchDir = Directory.GetCurrentDirectory();
-var novaCRT = new UndertaleShader {
-    Name = Data.Strings.MakeString("shd_NovaCRT"),
-    Type = UndertaleShader.ShaderType.GLSL_ES,
-    GLSL_ES_Vertex = Data.Strings.MakeString(File.ReadAllText(Path.Combine(patchDir, "src/shaders/crt-lottes.vsh"))),
-    GLSL_ES_Fragment = Data.Strings.MakeString(File.ReadAllText(Path.Combine(patchDir, "src/shaders/crt-lottes.fsh"))),
-    GLSL_Vertex = Data.Strings.MakeString(""), GLSL_Fragment = Data.Strings.MakeString(""),
-    HLSL9_Vertex = Data.Strings.MakeString(""), HLSL9_Fragment = Data.Strings.MakeString("")
-};
-foreach (var attribute in new[] { "in_Position", "in_Colour", "in_TextureCoord" })
-    novaCRT.VertexShaderAttributes.Add(new UndertaleShader.VertexShaderAttribute { Name = Data.Strings.MakeString(attribute) });
-Data.Shaders.Add(novaCRT);
+void AddShader(string name, string vertex, string fragment) {
+    var shader = new UndertaleShader {
+        Name = Data.Strings.MakeString(name),
+        Type = UndertaleShader.ShaderType.GLSL_ES,
+        GLSL_ES_Vertex = Data.Strings.MakeString(File.ReadAllText(Path.Combine(patchDir, "src/shaders", vertex))),
+        GLSL_ES_Fragment = Data.Strings.MakeString(File.ReadAllText(Path.Combine(patchDir, "src/shaders", fragment))),
+        GLSL_Vertex = Data.Strings.MakeString(""), GLSL_Fragment = Data.Strings.MakeString(""),
+        HLSL9_Vertex = Data.Strings.MakeString(""), HLSL9_Fragment = Data.Strings.MakeString("")
+    };
+    foreach (var attribute in new[] { "in_Position", "in_Colour", "in_TextureCoord" })
+        shader.VertexShaderAttributes.Add(new UndertaleShader.VertexShaderAttribute { Name = Data.Strings.MakeString(attribute) });
+    Data.Shaders.Add(shader);
+}
+AddShader("shd_NovaCRT", "crt-lottes.vsh", "crt-lottes.fsh");
+AddShader("shd_NovaRelief", "relief.vsh", "relief.fsh");
+AddShader("shd_NovaBlur", "crt-lottes.vsh", "blur.fsh");
+AddShader("shd_NovaLens", "crt-lottes.vsh", "lens.fsh");
 var buttons = new UndertaleSprite {
     Name = Data.Strings.MakeString("sNovaButtons"), Width = 128, Height = 128,
     MarginRight = 127, MarginBottom = 127
@@ -158,12 +164,58 @@ foreach (string rain in new[] { "oRainDrop", "oRainSplash" }) {
     Edit($"gml_Object_{rain}_Draw_0", "PixelRender_Normal();",
         File.ReadAllText(Path.Combine(patchDir, "src/gml/render/rain.gml")));
 }
+// HD-2D view: take the picture between the tile layers and stand the objects on it.
+bool Draws(UndertaleGameObject type) {
+    for (; type != null; type = type.ParentId)
+        foreach (var entry in type.Events[8]) if (entry.EventSubtype == 0 && entry.Actions.Count > 0) return true;
+    return false;
+}
+var plain = new List<string>();
+foreach (var type in Data.GameObjects) if (!Draws(type)) plain.Add(type.Name.Content);
+var relief = ReplaceOnce(File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hd2d.gml")), "NOVA_PLAIN_OBJECTS", "[" + string.Join(", ", plain) + "]");
+// New functions need their own import before other code can refer to them.
+var reliefGroup = new CodeImportGroup(Data) { AutoCreateAssets = true };
+reliefGroup.QueueReplace("gml_GlobalScript_NovaHD", relief + @"
+function NovaHD_Floor_Upper() { NovaHD_Pass(0); PixelRender_Tiles_Floor_Upper(); }
+function NovaHD_Tiles_Higher() { NovaHD_Pass(1); PixelRender_Tiles_Simple(); }
+function NovaHD_Tiles_Highest() { NovaHD_Pass(2); PixelRender_Tiles_Simple(); }
+function NovaHD_Tiles_End() { PixelRender_Tiles_End(); NovaHD_Pass(3); }");
+reliefGroup.Import();
+Edit("gml_GlobalScript___Init", "layer_script_begin(global.LayerID_Tiles_Floor_Upper, PixelRender_Tiles_Floor_Upper);", "layer_script_begin(global.LayerID_Tiles_Floor_Upper, NovaHD_Floor_Upper);");
+Edit("gml_GlobalScript___Init", "layer_script_begin(global.LayerID_Tiles_Higher, PixelRender_Tiles_Simple);", "layer_script_begin(global.LayerID_Tiles_Higher, NovaHD_Tiles_Higher);");
+Edit("gml_GlobalScript___Init", "layer_script_begin(global.LayerID_Tiles_Highest, PixelRender_Tiles_Simple);", "layer_script_begin(global.LayerID_Tiles_Highest, NovaHD_Tiles_Highest);");
+Edit("gml_GlobalScript___Init", "layer_script_end(global.LayerID_Tiles_Ceiling, PixelRender_Tiles_End);", "layer_script_end(global.LayerID_Tiles_Ceiling, NovaHD_Tiles_End);");
+Edit("gml_GlobalScript___Tiles", "function DrawTileBlock(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7 = false, arg8 = false, arg9 = false)\n{", "function DrawTileBlock(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7 = false, arg8 = false, arg9 = false)\n{\n    NovaHD_Touch(arg0);");
+Edit("gml_GlobalScript___Tiles", "function ClearTileBlock(arg0, arg1, arg2, arg3, arg4, arg5 = 0)\n{", "function ClearTileBlock(arg0, arg1, arg2, arg3, arg4, arg5 = 0)\n{\n    NovaHD_Touch(arg0);");
+// What the game draws over the finished picture beside the player moves with the player.
+Edit("gml_Object_oInventoryFull_Draw_0", "draw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);", "NovaHD_Shift(oLink.x, oLink.y);\ndraw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);");
+Edit("gml_Object_oInventoryFull_Draw_0", "draw_set_halign(fa_left);", "draw_set_halign(fa_left);\nNovaHD_Unshift();");
+Edit("gml_Object_oLinkDeath_Draw_0", "else if (ReviveLink)\n{", "else if (ReviveLink)\n{\n    NovaHD_Shift(oLink.x, oLink.y);");
+Edit("gml_Object_oLinkDeath_Draw_0", "else if (!FadeToGame)\n{", "else if (!FadeToGame)\n{\n    NovaHD_Shift(oLink.x, oLink.y);");
+Edit("gml_Object_oLinkDeath_Draw_0", "if (PendantAni)\n{", "NovaHD_Unshift();\nif (PendantAni)\n{\n    NovaHD_Shift(oLink.x, oLink.y);");
+Edit("gml_Object_oLinkDeath_Draw_0", "if (FadeToWhite || FadeToGame)\n{", "NovaHD_Unshift();\nif (FadeToWhite || FadeToGame)\n{");
+Edit("gml_Object_oLinkRevive_Draw_0", "for (var i = 0; i < 4; i++)", "NovaHD_Shift(oLink.x, oLink.y);\nfor (var i = 0; i < 4; i++)");
+group.QueueAppend("gml_Object_oLinkRevive_Draw_0", "NovaHD_Unshift();");
+Edit("gml_Object_oLinkDeath_Alarm_10", "instance_create_depth(oLink.x + irandom_range(-2, 8), PendantAni_Y + irandom_range(-10, -2), depth - 40, oSparkle);", "var _spot = NovaHD_Beside(oLink.x + irandom_range(-2, 8), PendantAni_Y + irandom_range(-10, -2));\ninstance_create_depth(_spot[0], _spot[1], depth - 40, oSparkle);");
+Edit("gml_Object_oLinkDeath_Alarm_8", "var _Explosion = instance_create_depth(oLink.x + 3, PendantAni_Y - 7, depth - 20, oPotExplosion);", "var _spot = NovaHD_Beside(oLink.x + 3, PendantAni_Y - 7);\nvar _Explosion = instance_create_depth(_spot[0], _spot[1], depth - 20, oPotExplosion);");
+// The flash of the last gate covers the picture while its crystals fly over the floor.
+Edit("gml_Object_oCrystalEnd_Draw_0", "draw_rectangle(oCamera.X - 2, oCamera.Y - 2, oCamera.X + oCamera.W + 3, oCamera.Y + oCamera.H + 3, false);", "var _view = matrix_get(matrix_view);\n    if (global.NovaHD.on) matrix_set(matrix_view, NovaHD_Flat());\n    draw_rectangle(oCamera.X - 2, oCamera.Y - 2, oCamera.X + oCamera.W + 3, oCamera.Y + oCamera.H + 3, false);\n    matrix_set(matrix_view, _view);");
+group.QueueAppend("gml_Object_oRender_Create_0", "NovaHD_Init();");
+group.QueueAppend("gml_Object_oRender_CleanUp_0", "NovaHD_Free();");
+group.QueueAppend("gml_Object_oRender_Step_2", "NovaHD_Begin();");
 var renderName = "gml_Object_oRender_Draw_64";
 var render = FlattenEnums(Read(renderName));
 var marker = "if (global.Users[global.UserIndex].Prefs[3])";
 var position = render.IndexOf(marker);
 if (position < 0) throw new Exception("Final compositor not found");
-group.QueueReplace(renderName, render.Substring(0, position) + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/composite.gml")));
+render = render.Substring(0, position);
+// The iris and the frozen player of screen effects follow the tilted camera.
+render = ReplaceOnce(render, "var CentreX = oLink.x - oCamera.X - 1;", "var Centre = NovaHD_Point(oLink.x, oLink.y); var CentreX = Centre[0] - 1;");
+render = ReplaceOnce(render, "var CentreY = oLink.y - oCamera.Y - 8;", "var CentreY = Centre[1] - 8;");
+render = ReplaceOnce(render, "draw_sprite_ext(sShadow_Large, 0, _x, _y, 4, 4, 0, c_white, 1);", "matrix_set(matrix_world, NovaHD_Follow(x, y)); draw_sprite_ext(sShadow_Large, 0, _x, _y, 4, 4, 0, c_white, 1);");
+var frozen = render.IndexOf("surface_reset_target();", render.IndexOf("NovaHD_Follow"));
+render = render.Insert(frozen, "matrix_set(matrix_world, matrix_build_identity()); ");
+group.QueueReplace(renderName, render + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/composite.gml")));
 group.QueueAppend("gml_Object_oRender_Create_0", "NovaFrame = -1; NovaHUD = -1; NovaTransitionHUD = false; surface_resize(application_surface, 1600, 900); display_set_gui_maximise();");
 group.QueueAppend("gml_Object_oRender_Create_0", "NovaContext = global.NovaContextMotion();");
 group.QueueAppend("gml_Object_oRender_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/crt.gml")));
