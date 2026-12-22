@@ -95,6 +95,8 @@ public:
     Value run(int32_t code, Instance* self, Instance* other, int argc = 0, Value* args = nullptr);
     // Like run(), but propagates GMLError (used for script calls from built-ins).
     Value call(int32_t code, Instance* self, Instance* other, int argc, Value* args);
+    // Like call(), but always the game's own bytecode, even where C code has taken its place.
+    Value interpret(int32_t code, Instance* self, Instance* other, int argc, Value* args);
     // Calls a script or built-in by FUNC-style name; used by script_execute.
     Value callByName(std::string_view name, Instance* self, Instance* other, int argc, Value* args);
     int32_t scriptCode(int32_t scriptIndex) const;

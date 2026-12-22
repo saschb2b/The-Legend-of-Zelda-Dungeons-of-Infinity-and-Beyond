@@ -20,7 +20,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 
 TARGET      := gmrunner
 BUILD       := build-switch
-SOURCES     := src/data src/vm src/render src/runtime src/runtime/lib src/platform/sdl src/util
+SOURCES     := game src/data src/vm src/render src/runtime src/runtime/lib src/native src/platform/sdl src/util
 DATA        :=
 INCLUDES    := src third_party
 ROMFS       := $(if $(wildcard switch/romfs),switch/romfs,)

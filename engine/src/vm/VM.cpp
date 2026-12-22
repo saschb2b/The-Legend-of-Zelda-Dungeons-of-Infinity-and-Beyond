@@ -8,6 +8,7 @@
 #include <unordered_set>
 
 #include "data/DataWin.h"
+#include "native/Native.h"
 #include "runtime/BuiltinVars.h"
 #include "runtime/Instance.h"
 #include "runtime/Runner.h"
@@ -823,6 +824,11 @@ Value VM::run(int32_t code, Instance* self, Instance* other, int argc, Value* ar
 }
 
 Value VM::call(int32_t code, Instance* self, Instance* other, int argc, Value* args) {
+    if (rt_.native && rt_.native->replaces(code)) return rt_.native->run(code, self, other, argc, args);
+    return interpret(code, self, other, argc, args);
+}
+
+Value VM::interpret(int32_t code, Instance* self, Instance* other, int argc, Value* args) {
     if (code < 0 || static_cast<size_t>(code) >= compiled_.size()) return Value(0.0);
     CompiledCode& cc = compiled(code);
     if (cc.failed) return Value(0.0);

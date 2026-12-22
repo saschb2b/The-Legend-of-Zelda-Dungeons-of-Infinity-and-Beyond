@@ -125,6 +125,10 @@ public:
     void add(Prim prim, const Vertex* v, int n);
     void clear(uint32_t gmColor, double alpha);
     void flush();
+    // Triangles that stay on the graphics chip. They are drawn with the current state and texture.
+    int createMesh(const Vertex* v, int n);
+    void deleteMesh(int id);
+    void drawMesh(int id, int first, int count);
     void readPixels(int x, int y, int w, int h, uint8_t* rgba);  // top-left origin
 
     // GameMaker shaders (GLSL ES source from the SHDR chunk).
@@ -173,6 +177,7 @@ private:
     std::vector<Vertex> verts_;
     Prim prim_ = TRIANGLES;
     uint32_t vbo_ = 0, white_ = 0;
+    std::vector<uint32_t> meshes_;  // vertex buffers, 0 when freed
     uint32_t tex_ = 0;
     bool linear_ = false;
     uint32_t blend_[6] = {0, 0, 0, 0, 0, 0};
@@ -193,6 +198,8 @@ private:
     void applyDepthState();
     int attribLocation(Program& p, const std::string& name);
     void bindStages(Program& p);
+    void prepareDraw();  // program, texture and its sampling for vertices without normals
+    void vertexLayout();
     int shader_ = -1;
     Program builtin_;
     std::vector<Program> programs_;

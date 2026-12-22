@@ -493,10 +493,18 @@ static void resizeTilemap(LayerElement& e, uint32_t w, uint32_t h) {
     e.tiles = std::move(t);
     e.tilesX = w;
     e.tilesY = h;
+    e.change();
+}
+static void setTile(LayerElement& e, int x, int y, const Value& data) {
+    uint32_t& tile = e.tiles[static_cast<size_t>(y) * e.tilesX + x];
+    const uint32_t value = static_cast<uint32_t>(data.toInt64());
+    if (tile == value) return;
+    tile = value;
+    e.change();
 }
 TM_SET(tilemap_set_width, resizeTilemap(*e, static_cast<uint32_t>(std::max(0, I(1))), e->tilesY))
 TM_SET(tilemap_set_height, resizeTilemap(*e, e->tilesX, static_cast<uint32_t>(std::max(0, I(1)))))
-TM_SET(tilemap_clear, std::fill(e->tiles.begin(), e->tiles.end(), static_cast<uint32_t>(I(1))))
+TM_SET(tilemap_clear, std::fill(e->tiles.begin(), e->tiles.end(), static_cast<uint32_t>(I(1))); e->change())
 GMFN(tilemap_get) {  // (tilemap, cell x, cell y)
     LayerElement* e = elementOf(rt, args, argc, 0, ElementType::Tilemap);
     if (!e) return Value(-1.0);
@@ -509,7 +517,7 @@ GMFN(tilemap_set) {  // (tilemap, tile data, cell x, cell y)
     if (!e) return boolV(false);
     int x = I(2), y = I(3);
     if (x < 0 || y < 0 || x >= static_cast<int>(e->tilesX) || y >= static_cast<int>(e->tilesY)) return boolV(false);
-    e->tiles[static_cast<size_t>(y) * e->tilesX + x] = static_cast<uint32_t>(ARG(1).toInt64());
+    setTile(*e, x, y, ARG(1));
     return boolV(true);
 }
 GMFN(tilemap_get_at_pixel) {
@@ -522,7 +530,7 @@ GMFN(tilemap_set_at_pixel) {  // (tilemap, tile data, x, y)
     LayerElement* e = elementOf(rt, args, argc, 0, ElementType::Tilemap);
     int cx, cy;
     if (!e || !cellAt(rt, *e, D(2), D(3), cx, cy)) return boolV(false);
-    e->tiles[static_cast<size_t>(cy) * e->tilesX + cx] = static_cast<uint32_t>(ARG(1).toInt64());
+    setTile(*e, cx, cy, ARG(1));
     return boolV(true);
 }
 GMFN(tilemap_get_cell_x_at_pixel) {

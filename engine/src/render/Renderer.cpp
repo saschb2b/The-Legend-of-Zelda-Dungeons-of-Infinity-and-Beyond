@@ -576,12 +576,7 @@ void Renderer::useProgram(Program& p) {
     }
 }
 
-void Renderer::flush() {
-    if (verts_.empty()) return;
-    if (!enabled_) {
-        verts_.clear();
-        return;
-    }
+void Renderer::prepareDraw() {
     Program& p = shader_ >= 0 ? programs_[shader_] : builtin_;
     useProgram(p);
     if (p.uLighting >= 0) Uniform1i(p.uLighting, 0);  // batched 2D vertices carry no normals
@@ -594,14 +589,59 @@ void Renderer::flush() {
     GLint wrap = repeat_ ? REPEAT : CLAMP_TO_EDGE;
     TexParameteri(TEXTURE_2D, TEXTURE_WRAP_S, wrap);
     TexParameteri(TEXTURE_2D, TEXTURE_WRAP_T, wrap);
-    BindBuffer(ARRAY_BUFFER, vbo_);
-    BufferData(ARRAY_BUFFER, static_cast<GLsizeiptr>(verts_.size() * sizeof(Vertex)), verts_.data(), STREAM_DRAW);
+}
+
+void Renderer::vertexLayout() {
     EnableVertexAttribArray(0);
     EnableVertexAttribArray(1);
     EnableVertexAttribArray(2);
     VertexAttribPointer(0, 3, FLOAT, FALSE_, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, x)));
     VertexAttribPointer(1, 4, UNSIGNED_BYTE, TRUE_, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, color)));
     VertexAttribPointer(2, 2, FLOAT, FALSE_, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, u)));
+}
+
+int Renderer::createMesh(const Vertex* v, int n) {
+    GLuint buffer = 0;
+    if (enabled_ && n > 0) {
+        GenBuffers(1, &buffer);
+        BindBuffer(ARRAY_BUFFER, buffer);
+        BufferData(ARRAY_BUFFER, static_cast<GLsizeiptr>(n) * static_cast<GLsizeiptr>(sizeof(Vertex)), v, STATIC_DRAW);
+    }
+    for (size_t i = 0; buffer && i < meshes_.size(); i++)
+        if (!meshes_[i]) {
+            meshes_[i] = buffer;
+            return static_cast<int>(i);
+        }
+    meshes_.push_back(buffer);
+    return static_cast<int>(meshes_.size() - 1);
+}
+
+void Renderer::deleteMesh(int id) {
+    if (id < 0 || static_cast<size_t>(id) >= meshes_.size() || !meshes_[id]) return;
+    DeleteBuffers(1, &meshes_[id]);
+    meshes_[id] = 0;
+}
+
+void Renderer::drawMesh(int id, int first, int count) {
+    flush();
+    if (id < 0 || static_cast<size_t>(id) >= meshes_.size() || !meshes_[id] || count <= 0) return;
+    prepareDraw();
+    BindBuffer(ARRAY_BUFFER, meshes_[id]);
+    vertexLayout();
+    DrawArrays(gl::TRIANGLES, first, count);
+    drawCalls_++;
+}
+
+void Renderer::flush() {
+    if (verts_.empty()) return;
+    if (!enabled_) {
+        verts_.clear();
+        return;
+    }
+    prepareDraw();
+    BindBuffer(ARRAY_BUFFER, vbo_);
+    BufferData(ARRAY_BUFFER, static_cast<GLsizeiptr>(verts_.size() * sizeof(Vertex)), verts_.data(), STREAM_DRAW);
+    vertexLayout();
     GLenum mode = prim_ == TRIANGLES ? gl::TRIANGLES : (prim_ == LINES ? gl::LINES : gl::POINTS);
     DrawArrays(mode, 0, static_cast<GLsizei>(verts_.size()));
     drawCalls_++;

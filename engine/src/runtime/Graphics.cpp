@@ -15,6 +15,8 @@
 #include "Runner.h"
 #include "Sequences.h"
 #include "Stores.h"
+#include "../../game/game.h"
+#include "native/Native.h"
 #include "render/GL.h"
 #include "util/BuiltinFonts.h"
 #include "runtime/SkeletonSprites.h"
@@ -1707,6 +1709,10 @@ void Graphics::drawRoomBackgrounds(bool foreground) {
     }
 }
 
+bool Graphics::drawnByGame(const Instance* inst) const {
+    return rt_.native && game_draws(rt_.native.get(), reinterpret_cast<const Thing*>(inst));
+}
+
 // A GMS2 layer: its elements in order (backgrounds, instances, sprites, tile maps), offset by
 // the layer's scroll position.
 void Graphics::drawLayer(int32_t layerId, uint32_t subtype) {
@@ -1731,6 +1737,7 @@ void Graphics::drawLayer(int32_t layerId, uint32_t subtype) {
             Instance* inst = rt_.findById(e->instance);
             // Only while it is still on this layer (destroyed / moved instances are skipped).
             if (!inst || inst->layerElement != e->id || !Runner::live(inst) || !inst->visible) continue;
+            if (subtype == DRAW_NORMAL && drawnByGame(inst)) continue;
             if (inst->seqControlled && inst->drawnBySequence) continue;  // its sequence draws it
             drawDepth = inst->depth;
             if (drawZSet) drawZ = 0, drawZSet = false;
@@ -1886,12 +1893,14 @@ void Graphics::drawRoomPass() {
     for (auto& it : items) {
         if (it.kind == 0) {
             Instance* inst = static_cast<Instance*>(it.ptr);
-            if (!Runner::live(inst) || !inst->visible) continue;
+            if (!Runner::live(inst) || !inst->visible || drawnByGame(inst)) continue;
             if (!rt_.performEvent(inst, EV_DRAW, DRAW_NORMAL)) drawSelf(inst);
         } else if (it.kind == 1) {
             if (static_cast<size_t>(it.index) < rt_.tiles.size()) drawTile(rt_.tiles[it.index]);
         } else if (it.kind == 3) {
+            if (rt_.native) game_layer_begin(rt_.native.get(), it.layer);
             drawLayer(it.layer, DRAW_NORMAL);
+            if (rt_.native) game_layer_end(rt_.native.get(), it.layer);
         } else {
             rt_.particles->draw(it.index);
         }
@@ -1905,6 +1914,7 @@ void Graphics::drawFrame() {
     ensureBackbuffer();
     ensureAppSurface();
     targetStack_.clear();
+    if (rt_.native) game_frame(rt_.native.get());
 
     bindAndSetup(backbuffer_, winW_, winH_);
     r_.clear(0, 1);

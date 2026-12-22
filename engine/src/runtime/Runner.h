@@ -20,6 +20,8 @@
 #include "data/DataWin.h"
 #include "vm/VM.h"
 
+struct Engine;
+
 namespace gm {
 
 class Graphics;
@@ -122,6 +124,12 @@ struct LayerElement {
     uint32_t tilesX = 0, tilesY = 0;
     std::vector<uint32_t> tiles;
     uint32_t tileMask = 0xFFFFFFFF;  // tilemap_set_mask: ANDed with the tile data when drawn
+    // Number of the last change to any tile map's tiles that was made to this one.
+    uint32_t changed = 0;
+    void change() {
+        static uint32_t changes = 0;
+        changed = ++changes;
+    }
 };
 
 struct Layer {
@@ -177,6 +185,7 @@ public:
     std::unique_ptr<SkeletonStore, void (*)(SkeletonStore*)> skeletons{nullptr, destroySkeletonStore};
     std::unique_ptr<SequenceStore> sequences;
     std::unique_ptr<TimeSourceStore> timeSources;
+    std::unique_ptr<Engine> native;  // the game's own C code (native/Native.h)
     std::string gameDir, saveDir;
     GMRandom rng;
 

@@ -24,8 +24,16 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options("$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=>")
 endif()
 
-# Platform-independent core: data.win loading, the bytecode VM and the GameMaker runtime.
+# Platform-independent core: data.win loading, the bytecode VM and the GameMaker runtime,
+# and this game's own C code.
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
 add_library(gmcore STATIC
+  game/game.c
+  game/hd2d.c
+  game/relief.c
+  src/native/Native.cpp
   src/data/DataWin.cpp
   src/vm/Bytecode.cpp
   src/vm/Value.cpp

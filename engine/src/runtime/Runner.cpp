@@ -14,6 +14,8 @@
 #include "Graphics.h"
 #include "Sequences.h"
 #include "Stores.h"
+#include "../../game/game.h"
+#include "native/Native.h"
 
 namespace gm {
 
@@ -87,6 +89,7 @@ Runner::Runner(DataWin& d, Platform& p, std::string gd, std::string sd)
 }
 
 Runner::~Runner() {
+    if (native) game_close(native.get());
     for (Instance* i : instances) delete i;
     for (auto& [r, s] : savedRooms)
         for (Instance* i : s.instances) delete i;
@@ -908,6 +911,8 @@ void Runner::start(bool graphics) {
         log("[runner] %zu functions are not implemented yet:%s", unknown.size(), list.c_str());
     }
 
+    native = std::make_unique<Engine>(*this);
+    game_open(native.get());
     for (int32_t code : dw.globalInit) vm.run(code, &globalSelf, &globalSelf);
     double t4 = platform.now();
     log("[load] code %.2fs, textures %.2fs (%zu pages), audio %.2fs, global scripts %.2fs", t1 - t0, t2 - t1,
@@ -1542,6 +1547,7 @@ LayerElement* Runner::elementById(int32_t id) {
 int32_t Runner::addLayerElement(Layer& L, LayerElement e) {
     e.id = nextElementId++;
     e.layer = L.id;
+    if (e.type == ElementType::Tilemap) e.change();
     // Instances stay at the front in the order they were added; anything else goes right after
     // them (the intent of YoYo's AddNewElement; the C++ runner keeps instances first too).
     size_t at = 0;

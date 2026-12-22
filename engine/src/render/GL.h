@@ -36,7 +36,7 @@ constexpr GLenum TEXTURE_2D = 0x0DE1, TEXTURE0 = 0x84C0, RGBA = 0x1908, UNSIGNED
 constexpr GLenum TEXTURE_MIN_FILTER = 0x2801, TEXTURE_MAG_FILTER = 0x2800, TEXTURE_WRAP_S = 0x2802,
                  TEXTURE_WRAP_T = 0x2803, NEAREST = 0x2600, LINEAR = 0x2601, CLAMP_TO_EDGE = 0x812F, REPEAT = 0x2901;
 constexpr GLenum UNPACK_ALIGNMENT = 0x0CF5, PACK_ALIGNMENT = 0x0D05;
-constexpr GLenum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, DYNAMIC_DRAW = 0x88E8;
+constexpr GLenum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4, DYNAMIC_DRAW = 0x88E8;
 constexpr GLenum VERTEX_SHADER = 0x8B31, FRAGMENT_SHADER = 0x8B30, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82,
                  INFO_LOG_LENGTH = 0x8B84;
 constexpr GLenum FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5,
@@ -76,6 +76,7 @@ constexpr GLenum VERSION = 0x1F02, RENDERER = 0x1F01, EXTENSIONS = 0x1F03, SHADI
     X(void, ReadPixels, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*))                            \
     X(void, ActiveTexture, (GLenum))                                                                        \
     X(void, GenBuffers, (GLsizei, GLuint*))                                                                 \
+    X(void, DeleteBuffers, (GLsizei, const GLuint*))                                                        \
     X(void, BindBuffer, (GLenum, GLuint))                                                                   \
     X(void, BufferData, (GLenum, GLsizeiptr, const void*, GLenum))                                          \
     X(GLuint, CreateShader, (GLenum))                                                                       \

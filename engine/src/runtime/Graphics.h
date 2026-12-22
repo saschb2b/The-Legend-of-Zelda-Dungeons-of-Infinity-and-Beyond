@@ -13,6 +13,8 @@
 #include "runtime/TrueType.h"
 #include "vm/Value.h"
 
+struct Engine;
+
 namespace gm {
 
 class Runner;
@@ -278,6 +280,7 @@ public:
     bool pageLoaded(int index) const;
 
 private:
+    friend struct ::Engine;  // the game's own code draws between the layers (native/Native.h)
     struct Glyph {
         int frame = -1;      // sprite font frame
         int dataIndex = -1;  // data font glyph
@@ -310,6 +313,7 @@ private:
     void drawTpagPart(int tpag, double left, double top, double w, double h, double x, double y, double xs,
                       double ys, double rot, uint32_t col, double a, double ox = 0, double oy = 0);
     void drawLayer(int32_t layerId, uint32_t drawSubtype);
+    bool drawnByGame(const Instance* inst) const;  // by its own C code, not here
     void drawBackgroundElement(const struct Layer& L, const struct LayerElement& e);
     void drawTilemap(const struct Layer& L, const struct LayerElement& e);
     void drawTexRect(uint32_t tex, int texW, int texH, double sx, double sy, double sw, double sh, double lx,

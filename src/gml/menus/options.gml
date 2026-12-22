@@ -57,7 +57,9 @@ global.NovaOptionsState = function(context) {
 global.NovaOptionRows = function(tab) {
     switch (tab) {
         case "Game": return ["item_messages", "skip_title"];
-        case "Display": return ["hd2d", "hd2d_blur", "crt", "square_pixels", "integer_scale", "gore"];
+        case "Display":
+            var rows = ["crt", "square_pixels", "integer_scale", "gore"];
+            return NovaHD_Native() ? array_concat(["hd2d", "hd2d_blur"], rows) : rows;
         case "Audio": return ["music", "sfx", "vibration"];
         case "Controls": return ["gamepad", "keyboard"];
         case "Assist": return ["assist_hearts", "assist_rupees"];
@@ -76,7 +78,7 @@ global.NovaOptionInfo = function(row) {
         case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Press Start or confirm to skip the opening title animation."};
         case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 0, help: "Tilt the camera over raised rooms with upright sprites, shadows, glow and depth blur. Needs more power."};
         case "hd2d_blur": return {label: "HD-2D blur", kind: "volume", fallback: 5, help: "How far the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."};
-        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. The HD-2D view replaces it. Saved for this player."};
+        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. " + (NovaHD_Native() ? "The HD-2D view replaces it." : "The HUD stays sharp.") + " Saved for this player."};
         case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Show game pixels square instead of the slightly wide SNES shape. Narrows the playfield."};
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
