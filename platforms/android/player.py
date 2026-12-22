@@ -17,6 +17,13 @@ NDK = '28.2.13676358'
 ABIS = ('arm64-v8a', 'x86_64')
 
 
+def edit(path, old, new):
+    text = path.read_text()
+    if text.count(old) != 1:
+        raise ValueError(f'Unexpected {path.name}')
+    path.write_text(text.replace(old, new))
+
+
 def prepare(work):
     source = stage(work)
     archive = BUILD / (SDL + '.zip')
@@ -32,13 +39,21 @@ def prepare(work):
     (source / 'third_party' / SDL).rename(sdl)
     # SDL also treats ordinary keyboards with arrow keys as controllers. On
     # Android this hides touch forever and sends phone pulses to a phantom pad.
-    manager = sdl / 'android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java'
-    text = manager.read_text()
-    dpad = '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD'
-    if text.count(dpad + ') ||') != 1:
-        raise ValueError('Unexpected SDLControllerManager.java')
-    manager.write_text(text.replace(dpad + ') ||', dpad + ' && '
-                                    'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||'))
+    edit(sdl / 'android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java',
+         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) ||',
+         '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && '
+         'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||')
+    # Neither SDL nor Android lists the 8BitDo Pro 2 (D-input), which sends the
+    # key codes of its letters. Android corrects the SN30 Pro in the same way.
+    mapping = sdl / 'src/joystick/SDL_gamecontroller.c'
+    masks = 'axis_mask = SDL_SwapLE16(*(Uint16 *)(&guid.data[sizeof(guid.data) - 2]));'
+    edit(mapping, masks, masks + '''
+    Uint16 vendor, product;
+    SDL_GetJoystickGUIDInfo(guid, &vendor, &product, NULL, NULL);
+    const SDL_bool letters = vendor == 0x2dc8 && (product == 0x6003 || product == 0x6006);''')
+    for button, code, letter in [('a', 0, 1), ('b', 1, 0), ('x', 2, 3), ('y', 3, 2)]:
+        edit(mapping, f'SDL_strlcat(mapping_string, "{button}:b{code},"',
+             f'SDL_strlcat(mapping_string, letters ? "{button}:b{letter}," : "{button}:b{code},"')
     controls.write(source, work)
     return source
 

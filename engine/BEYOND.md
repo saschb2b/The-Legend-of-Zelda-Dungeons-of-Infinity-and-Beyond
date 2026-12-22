@@ -41,6 +41,6 @@ C++ exceptions must not cross a C function. `call_original` keeps an error until
 - `game/` can draw a tile layer in place of the engine, or pick for each of its tiles what the engine shows there. The renderer asks before it draws a layer that `game/` has claimed.
 - Repeated shader values no longer end a drawing batch.
 - Browser: the `player` target, pauses while loading, page controls, half-size world canvas on touch devices and loops that WebGL accepts.
-- Android: private storage, this game's touch controls and phone vibration.
+- Android: private storage, this game's touch controls, phone vibration and controller buttons by their place instead of their letter.
 - Windows: folder creation, environment and SDL's start code with MinGW.
 - The touch buttons follow the web player's positions, with A on the right.

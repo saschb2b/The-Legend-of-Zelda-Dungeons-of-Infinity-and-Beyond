@@ -69,26 +69,45 @@ def changes(game):
     for offset, name in builtins:
         edits[offset] = slots.get(name, -6) & 0xffffffff
 
+    def code(name, length):
+        table, end = chunks[b'CODE']
+        entries = [integer(table + 4 + 4 * index) for index in range(integer(table))]
+        entries = [entry for entry in entries if entry and string(integer(entry)) == name]
+        if len(entries) != 1:
+            raise ValueError(f'Expected one {name}')
+        start = entries[0] + 12 + struct.unpack_from('<i', game, entries[0] + 12)[0]
+        if integer(entries[0] + 4) != length or not table <= start < end - length:
+            raise ValueError(f'Unexpected size of {name}')
+        return start
+
     # In the pre-draw event the first ds_grid_add starts on a cleared
     # cell containing -1. gmRunner adds numerically to the instance ID,
     # so event_perform draws the preceding instance instead of the player.
     # Start the two sums at zero. Assert the exact event and command sequence.
-    code, end = chunks[b'CODE']
-    events = []
-    for index in range(integer(code)):
-        entry = integer(code + 4 + 4 * index)
-        if entry and string(integer(entry)) == 'gml_Object_oDepthDrawObjs_Draw_76':
-            events.append(entry)
-    if len(events) != 1:
-        raise ValueError('Expected one depth drawing event')
-    entry = events[0]
-    start = entry + 12 + struct.unpack_from('<i', game, entry + 12)[0]
+    start = code('gml_Object_oDepthDrawObjs_Draw_76', 528)
     clear = start + 48
-    if (integer(entry + 4) != 528 or not code <= start < end - 528
-            or game[clear:clear + 12] != bytes.fromhex('ffff0f84 00005207 faff05c0')
+    if (game[clear:clear + 12] != bytes.fromhex('ffff0f84 00005207 faff05c0')
             or integer(clear + 16) != 0xd9020002):
         raise ValueError('Unexpected depth grid clear operation')
     edits[clear] = 0x840f0000  # pushi.e 0
+
+    # The Input library was compiled for Windows. For the controllers it knows by
+    # vendor and product ID it reads raw button numbers, or ignores the pad as an
+    # XInput duplicate. gmRunner has already mapped the pad through SDL and only
+    # answers to gp_face1 and up, so 8BitDo, Xbox, Switch and PlayStation pads
+    # were connected but silent. Always branch to the library's own gp_* layout.
+    start = code('gml_GlobalScript___input_gamepad_set_mapping', 31756)
+    branch, layout = start + 32, start + 30020
+    if (game[branch - 4:branch + 8] != bytes.fromhex('f9ff0fff 00000f84 faff4545')
+            or game[layout:layout + 8] != bytes.fromhex('00000f84 00005407')):
+        raise ValueError('Unexpected controller mapping')
+    edits[branch] = 0xb6000000 | (layout - branch) // 4
+    # It reads ZL and ZR as axes there. gmRunner reports them as buttons only.
+    for button, gp in [(17, 32775), (18, 32776)]:
+        kind = layout + 84 * button + 24
+        if struct.unpack_from('<IqIII', game, kind - 4) != (0xc0030000, 1, 0x07530000, 0xc0020000, gp):
+            raise ValueError('Unexpected trigger mapping')
+        edits[kind] = 0
 
     name_field = chunks[b'GEN8'][0] + 40
     if string(integer(name_field)) != 'Zelda':

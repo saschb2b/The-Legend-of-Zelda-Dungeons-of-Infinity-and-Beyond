@@ -106,6 +106,32 @@ def castle(work, runner):
     print('Entered the castle and faded in on three generated floors.')
 
 
+def controllers(work, runner):
+    # A scripted pad has no ID. Real ones do, and the game's Input library picks
+    # a layout by ID: from its database, from built-in rules or from a blacklist.
+    # Each has to pass the title with A and report ZR.
+    shim = work / 'controller.so'
+    flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl2'], check=True, stdout=subprocess.PIPE, text=True)
+    subprocess.run(['cc', '-shared', '-fPIC', '-o', shim, ROOT / 'tests/portable/controller.c',
+                    *flags.stdout.split(), '-ldl'], check=True)
+    pads = {'8BitDo Pro 2': '2dc8:6006', 'Xbox One': '045e:02e0', 'Xbox Series': '045e:0b13',
+            'Switch Pro': '057e:2009', 'DualSense': '054c:0ce6'}
+    for name, pad in pads.items():
+        vendor, product = (part[2:] + part[:2] for part in pad.split(':'))
+        result = subprocess.run([runner, '--headless', '--fast', '--trace', '--frames', '160',
+                                 '--press', '40:PAD1,100:PAD1', '--input', '60:PAD7:down', '--save-dir',
+                                 (work / pad.replace(':', '-')).as_posix(), (work / 'desktop/Beyond').as_posix()],
+                                env={**os.environ, 'LD_PRELOAD': shim.as_posix(), 'PAD_ID': pad,
+                                     'GMR_TRACE_CALL': 'gamepad_button_check'}, timeout=90,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        trace = result.stdout
+        if (result.returncode or f'(vendor={vendor}, product={product})' not in trace or '[room] -> Room_Menu' not in trace
+                or not re.search(r'step 7\d gamepad_button_check\(0, 32776\) = 1', trace)):
+            print(trace[-1800:])
+            raise RuntimeError(f'The {name} controller ({pad}) did not reach the game')
+    print(f'Passed the title and read ZR with {len(pads)} controllers the game knows by ID.')
+
+
 def labels(game):
     """Name each variable slot the way gmRunner's VM.cpp does, where the last entry wins."""
     pos, names = 8, {}
@@ -146,6 +172,7 @@ def main():
                 raise RuntimeError(f'gmRunner lists the field "{name}" as "{names.get(gmrunner.SLOTS[name])}"')
         smoke(work, args.runner)
         castle(work, args.runner)
+        controllers(work, args.runner)
         android(work, expected)
 
 

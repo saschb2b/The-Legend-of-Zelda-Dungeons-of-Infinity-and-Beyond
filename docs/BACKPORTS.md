@@ -90,4 +90,4 @@ The inspected executable has SHA-256 `f80262606d6932ea2042ef3bb862e2585f06279d96
 
 The new prisoner, seasonal decorations, and character customization remain unported. Artwork changes beyond those listed above also remain outside this patch. Unspecified upstream tweaks remain unverified.
 
-GitHub CI compiles the patch and runtime tests, validates the release delta, and tests installation. The device suite runs in a disposable installation. It does not replace a full generated-dungeon playthrough or verification of every physical controller.
+GitHub CI compiles the patch, runs the device suite in our engine, validates the release delta, and tests installation. On a handheld the suite runs in a disposable installation. It does not replace a full generated-dungeon playthrough or verification of every physical controller.

@@ -299,6 +299,11 @@ int runOnce(int argc, char** argv) {
     // Keep Ctrl+C / kill working even if game code is stuck in a loop (SDL would turn the signal
     // into a quit event that a stuck loop never reads).
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+#ifdef __ANDROID__
+    // A confirms from the right and B backs out from below, as the prompts show.
+    // SDL goes by the letters instead, which reverses both on Nintendo-style pads.
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+#endif
     if (SDL_Init(flags) != 0) {
         targetShowError(std::string("SDL_Init failed: ") + SDL_GetError());
         targetFinish(0, true);
