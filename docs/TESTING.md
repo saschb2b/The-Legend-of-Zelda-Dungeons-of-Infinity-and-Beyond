@@ -31,7 +31,7 @@ python3 tools/doi.py test
 bash -n installer/*.sh
 ```
 
-The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
+The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. `CI gate` passes only when all of these jobs have. The ruleset `main CI gate` requires it, so an [armed pull request](../AGENTS.md#pull-requests-and-merging) merges once it is green. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
 
 `build.py` verifies every cached input before use. `--utmt /path/to/UndertaleModCli` and `--upstream-zip /path/to/zeldadoi.zip` can reuse local downloads. A custom compiler path bypasses the compiler archive download check. Use version 0.9.2.0.
 
@@ -291,7 +291,7 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
    ```
 
 4. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link.
-5. Commit the source, tests, binary delta, manifest, and changelog together. Push and require the GitHub checks to pass before tagging a release.
+5. Commit the source, tests, binary delta, manifest, and changelog together in one [pull request](../AGENTS.md#pull-requests-and-merging). Arm it once publication is authorized, because the browser player uses the new patch once it is on `main`. Tag the merge commit after the GitHub checks pass.
 6. Publish the matching changelog section, installer ZIP, and SHA-256 checksum. Never attach `.droid`, `.port`, `.build/`, test reports containing device data, or upstream downloads.
 
 `package_release.py` writes a fixed allowlist of installer files with stable ZIP timestamps. It verifies binary-patch reconstruction and refuses an existing output filename. `installer/manifest.json` records the original game, patched game, delta, and upstream archive hashes.

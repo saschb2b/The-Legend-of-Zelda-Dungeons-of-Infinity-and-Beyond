@@ -6,6 +6,8 @@ Dungeons of Infinity and Beyond (the 4:3 edition before 2.0.0) is a patch for RO
 
 Use Linux x86-64 and Python 3.11 or newer for builds. `build.py` downloads and verifies the pinned upstream package and UndertaleModTool CLI. The installer uses Python's standard library. Release packaging also needs `requirements-build.txt`.
 
+Work through to the merge without asking. Every finished change ends as an [armed pull request](#pull-requests-and-merging).
+
 Work from this repository's root. Check `git status` before editing and preserve unrelated changes. Keep generated games, native executables, decompilation dumps, saves, credentials and device logs out of commits and releases.
 
 ## Read before changing
@@ -96,6 +98,26 @@ For regressions, add a device test (a `Test` in the feature's suite under `tests
 
 GitHub CI runs the host tests, then the device suite in gmRunner, the PC player that `tools/doi.py` uses. It **does not execute the handheld's runtime** and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
 
+## Pull requests and merging
+
+This section is standing permission to commit, push, open a pull request and arm it. Once a change is verified, always do all four, without asking:
+
+```sh
+gh pr merge NUMBER --auto --merge --match-head-commit SHA
+```
+
+GitHub then merges it into `main` as soon as `CI gate` passes, and deletes the branch. The ruleset `main CI gate` requires that check, so no commit reaches `main` without it.
+
+- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one. Arm its pull request only once publication is authorized, because the browser player uses the new patch once it is on `main`.
+- Branch from `origin/main`. Open the pull request as a draft while work remains, because an armed one merges on its first green run.
+- Commits name only their author, without `Co-Authored-By` lines.
+- Keep the description short: what changes, **See it** for anything visible, **Checked** with what actually ran, and what remains open. Close issues with `Fixes #17`.
+- See it shows whole frames from `tools/doi.py shot`, before and after, at both screen sizes where they differ. Take the before pictures first. Put them on the orphan branch `pr-media` under `prs/BRANCH/`, from a detached worktree in `.build/`, and link them by commit.
+- A later push keeps the pull request armed and waits for its new checks. Fix a failed check on the branch.
+- Merge `origin/main` into the branch only for a conflict or for something it needs. Never rebase or force-push.
+- The Website build is not part of the gate. Look at it yourself when a change touches the site.
+- Watch the pull request until it merges, then delete the local branch. If the merge breaks `main`, fix it forward at once.
+
 ## Device work and crash investigation
 
 Use an authenticated SSH key or existing control socket. Keep device addresses and credentials in local session context, not this file.
@@ -135,4 +157,4 @@ When the user requests or has already authorized publication, follow [the releas
 
 Keep the README focused on the player: presentation, installation and controls before technical detail. Update the backport audit when coverage or provenance changes. Keep private device history and other installed games out of public documentation.
 
-When handing off, state what changed, which checks ran and what remains unverified. State whether you deployed, committed or published the change.
+When handing off, link the pull request and state what changed, which checks ran and what remains unverified. State whether you deployed or published the change.
