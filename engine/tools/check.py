@@ -130,7 +130,8 @@ def run(reference, program, name, keep, more, options):
     expected = reference / 'cases' / name / 'expected'
     for path in sorted(expected.iterdir()):
         if path.name == 'log.txt':
-            fine, text, details = compare_lines(path.read_text().splitlines(), marked(out, case['marks']), more)
+            wanted, got = path.read_text().splitlines(), marked(out, case['marks'])
+            fine, text, details = compare_lines(wanted, got[:len(wanted)] if case.get('open_end') else got, more)
         elif path.suffix in ('.png', '.rgba'):
             got = next((p for p in (folder / path.name, saves / path.name) if p.exists()), None)
             fine, text = compare_pictures(path, got, folder / f'compare-{path.stem}.png') if got else (False, 'no such picture')
