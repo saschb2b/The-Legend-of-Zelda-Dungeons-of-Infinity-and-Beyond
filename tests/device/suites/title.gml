@@ -21,6 +21,8 @@ Suite("Title screen", "title", function() {
         }
         Check("enabled title skip opens the adventure menu", room == Room_Menu);
         if (room != Room_Menu) room_goto(Room_Menu);
+        else Check("the adventure menu has the shape of the screen", abs(camera_get_view_width(view_camera[0]) / camera_get_view_height(view_camera[0])
+            - clamp(window_get_width() / window_get_height(), 4 / 3, 16 / 9)) < 0.01);
         return true;
     });
 }, true);

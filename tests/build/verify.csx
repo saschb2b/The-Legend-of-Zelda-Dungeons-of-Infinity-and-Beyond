@@ -28,6 +28,11 @@ Check(Code("gml_Object_oTitle_Step_0").Contains("global.CanSkipTitle"), "Title s
 Check(Code("gml_Object_oTitle_Draw_0").Contains("global.NovaVersionDraw("), "Title must show the patch version");
 var menuDraw = Code("gml_Object_oMenu_Draw_0");
 var menuCreate = Code("gml_Object_oMenu_Create_0");
+Check(menuCreate.Contains("oNovaScreen") && Code("gml_Object_oTitle_Create_0").Contains("oNovaScreen"), "Title and menus must follow the display shape");
+foreach (var name in new[] { "oInventoryFull", "oLinkDeath", "oLinkRevive" }) {
+    var draw = Code($"gml_Object_{name}_Draw_0");
+    Check(draw.Contains("NovaHD_Shift(") && draw.LastIndexOf("NovaHD_Unshift(") > draw.LastIndexOf("NovaHD_Shift("), "The HD-2D shift must end with its event: " + name);
+}
 Check(menuDraw.Contains("NovaAdventureDraw()") && menuCreate.Contains("NovaDraft") && menuCreate.Contains("global.NovaOptionsStep(NovaOptions") && Code("gml_GlobalScript___Input").Contains("Previous bag"), "Adventure, challenge and control paths must coexist");
 Check(Code("gml_Object_oMenu_Game_Step_0").Contains("global.NovaOptionsStep(NovaOptions") && Code("gml_Object_oMenu_Game_Step_0").Contains("NovaPauseDialog"), "Pause must use the redesigned menu and shared Options screen");
 Check(!Code("gml_Object_oMenu_Game_Draw_0").Contains("draw_text(TextPosX"), "The original pause list must not draw");

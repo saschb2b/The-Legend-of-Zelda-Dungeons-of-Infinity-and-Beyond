@@ -66,6 +66,9 @@ void Edit(string name, string anchor, string replacement) {
     var code = edits.ContainsKey(name) ? edits[name] : FlattenEnums(Read(name));
     edits[name] = ReplaceOnce(code, anchor, replacement);
 }
+// A replacement drops everything queued for its entry before it, so additions wait until all edits are in.
+var appended = new List<(string Name, string Code)>();
+void Append(string name, string code) => appended.Add((name, code));
 Edit("gml_Object_oInit_Create_0", "ini_close();",
     "global.CanSkipTitle = ini_read_real(\"Preferences\", \"CanSkipTitle\", 1) == 1;\nini_close();");
 Edit("gml_Object_oTitle_Step_0", "AllowStart || false", "AllowStart || global.CanSkipTitle");
@@ -74,7 +77,7 @@ edits["gml_Object_oMenu_Create_0"] += "\n" + File.ReadAllText(Path.Combine(patch
 edits["gml_Object_oMenu_Create_0"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/profiles.gml"));
 edits["gml_Object_oMenu_Create_0"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/setup.gml"));
 edits["gml_Object_oMenu_Create_0"] += "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/menus/players.gml"));
-group.QueueAppend("gml_Object_oMenu_Game_Create_0", "NovaOptionsOpen = false; NovaOptions = undefined; NovaPauseFocus = 0; NovaPauseDialog = false; NovaPauseDialogFocus = 0; NovaPauseTime = Time_PlayingTotal();");
+Append("gml_Object_oMenu_Game_Create_0", "NovaOptionsOpen = false; NovaOptions = undefined; NovaPauseFocus = 0; NovaPauseDialog = false; NovaPauseDialogFocus = 0; NovaPauseTime = Time_PlayingTotal();");
 // The pause panel draws after the CRT pass in the compositor; the event keeps only the dimming.
 edits["gml_Object_oMenu_Game_Draw_0"] = "draw_set_alpha(Alpha / 2.2);\ndraw_set_color(c_black);\ndraw_rectangle(oCamera.X, oCamera.Y, (oCamera.X + oCamera.W) - 1, (oCamera.Y + oCamera.H) - 1, false);\ndraw_set_alpha(1);\ndraw_set_color(c_white);";
 // Remapping also runs from the pause menu, where the adventure menu does not exist.
@@ -91,8 +94,8 @@ Edit("gml_Object_oMap_Create_0", "FrameX = oCamera.X + 26;\nFrameY = oCamera.Y +
 Edit("gml_Object_oMap_Draw_0", "FrameX, FrameY, 204, 204", "FrameX, FrameY, NovaFrameSize, NovaFrameSize");
 Edit("gml_Object_oMap_Draw_0", "MapX, MapY, 0.75, 0.75, 0, c_white, Alpha", "MapX, MapY, NovaMapScale, NovaMapScale, 0, c_white, Alpha");
 Edit("gml_Object_oMap_Draw_0", "MapX, MapY, 0.75, 0.75, 0, c_white, abs(dsin(LinkAlpha)) * Alpha", "MapX, MapY, NovaMapScale, NovaMapScale, 0, c_white, abs(dsin(LinkAlpha)) * Alpha");
-group.QueueAppend("gml_Object_oMap_Step_0", "if (!Open && !Close && (input_check_pressed(global.NovaCloseVerb()) || input_check_pressed(\"menu_access\") || keyboard_check_pressed(vk_escape))) { Close = true; input_clear_momentary(true); }");
-group.QueueAppend("gml_Object_oDialogueBox_Create_0", "NovaShopDialogue = false;");
+Append("gml_Object_oMap_Step_0", "if (!Open && !Close && (input_check_pressed(global.NovaCloseVerb()) || input_check_pressed(\"menu_access\") || keyboard_check_pressed(vk_escape))) { Close = true; input_clear_momentary(true); }");
+Append("gml_Object_oDialogueBox_Create_0", "NovaShopDialogue = false;");
 Edit("gml_Object_oShop_Step_0", "global.DB_Inst.Script = DB_Script;", @"
 global.DB_Inst.Script = DB_Script;
 global.DB_Inst.NovaShopDialogue = true;
@@ -115,7 +118,7 @@ if (CameraExists)");
 Edit("gml_Object_oDialogueBox_Step_2", "var Key = input_check_pressed(\"sword\") || input_check_pressed(\"action\");", "var Key = (NovaShopDialogue || global.NovaInventoryInfo()) ? input_check_pressed(global.NovaConfirmVerb()) : (input_check_pressed(\"sword\") || input_check_pressed(\"action\"));");
 Edit("gml_Object_oDialogueBox_Step_2", "if (input_check_pressed(\"sword\") || input_check_pressed(\"action\"))", "if (NovaShopDialogue ? input_check_pressed(global.NovaConfirmVerb()) : (input_check_pressed(\"sword\") || input_check_pressed(\"action\")))");
 foreach (var modal in new[] { "oInventory", "oMap", "oMenu_Game" })
-    group.QueueAppend("gml_Object_" + modal + "_Destroy_0", "input_clear_momentary(true);");
+    Append("gml_Object_" + modal + "_Destroy_0", "input_clear_momentary(true);");
 // A blocked alarm must stay armed so the Medusa can fire after the status ends.
 Edit("gml_Object_oEnemy_Medusa_Alarm_0", "if (StopWatch)\n{\n    exit;\n}",
     "if (global.Paused || StopWatch || Stoned || State == 15 || State == 17)\n{\n    alarm[0] = 1;\n    exit;\n}");
@@ -170,7 +173,7 @@ Edit("gml_Object_oLinkDeath_Draw_0", "else if (!FadeToGame)\n{", "else if (!Fade
 Edit("gml_Object_oLinkDeath_Draw_0", "if (PendantAni)\n{", "NovaHD_Unshift();\nif (PendantAni)\n{\n    NovaHD_Shift(oLink.x, oLink.y);");
 Edit("gml_Object_oLinkDeath_Draw_0", "if (FadeToWhite || FadeToGame)\n{", "NovaHD_Unshift();\nif (FadeToWhite || FadeToGame)\n{");
 Edit("gml_Object_oLinkRevive_Draw_0", "for (var i = 0; i < 4; i++)", "NovaHD_Shift(oLink.x, oLink.y);\nfor (var i = 0; i < 4; i++)");
-group.QueueAppend("gml_Object_oLinkRevive_Draw_0", "NovaHD_Unshift();");
+Append("gml_Object_oLinkRevive_Draw_0", "NovaHD_Unshift();");
 Edit("gml_Object_oLinkDeath_Alarm_10", "instance_create_depth(oLink.x + irandom_range(-2, 8), PendantAni_Y + irandom_range(-10, -2), depth - 40, oSparkle);", "var _spot = NovaHD_Beside(oLink.x + irandom_range(-2, 8), PendantAni_Y + irandom_range(-10, -2));\ninstance_create_depth(_spot[0], _spot[1], depth - 40, oSparkle);");
 Edit("gml_Object_oLinkDeath_Alarm_8", "var _Explosion = instance_create_depth(oLink.x + 3, PendantAni_Y - 7, depth - 20, oPotExplosion);", "var _spot = NovaHD_Beside(oLink.x + 3, PendantAni_Y - 7);\nvar _Explosion = instance_create_depth(_spot[0], _spot[1], depth - 20, oPotExplosion);");
 // The flash of the last gate covers the picture while its crystals fly over the floor.
@@ -188,12 +191,12 @@ render = ReplaceOnce(render, "draw_sprite_ext(sShadow_Large, 0, _x, _y, 4, 4, 0,
 var frozen = render.IndexOf("surface_reset_target();", render.IndexOf("NovaHD_Follow"));
 render = render.Insert(frozen, "matrix_set(matrix_world, matrix_build_identity()); ");
 group.QueueReplace(renderName, render + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/composite.gml")));
-group.QueueAppend("gml_Object_oRender_Create_0", "NovaFrame = -1; NovaHUD = -1; NovaTransitionHUD = false; surface_resize(application_surface, 1600, 900); display_set_gui_maximise();");
-group.QueueAppend("gml_Object_oRender_Create_0", "NovaContext = global.NovaContextMotion();");
-group.QueueAppend("gml_Object_oRender_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/crt.gml")));
-group.QueueAppend("gml_Object_oRender_Step_2", "global.NovaContextUpdate(delta_time / 1000000);");
-group.QueueAppend("gml_Object_oRender_CleanUp_0", "global.NovaPulseStop(); if (surface_exists(NovaFrame)) surface_free(NovaFrame); if (surface_exists(NovaHUD)) surface_free(NovaHUD); display_set_gui_maximise(-1, -1);");
-group.QueueAppend("gml_Object_oRender_Create_0", "function NovaHUD_Draw(layout) { with (oHUD) {\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hud.gml")) + "\n} }");
+Append("gml_Object_oRender_Create_0", "NovaFrame = -1; NovaHUD = -1; NovaTransitionHUD = false; surface_resize(application_surface, 1600, 900); display_set_gui_maximise();");
+Append("gml_Object_oRender_Create_0", "NovaContext = global.NovaContextMotion();");
+Append("gml_Object_oRender_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/crt.gml")));
+Append("gml_Object_oRender_Step_2", "global.NovaContextUpdate(delta_time / 1000000);");
+Append("gml_Object_oRender_CleanUp_0", "global.NovaPulseStop(); if (surface_exists(NovaFrame)) surface_free(NovaFrame); if (surface_exists(NovaHUD)) surface_free(NovaHUD); display_set_gui_maximise(-1, -1);");
+Append("gml_Object_oRender_Create_0", "function NovaHUD_Draw(layout) { with (oHUD) {\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hud.gml")) + "\n} }");
 var hudName = "gml_Object_oHUD_Draw_0";
 var hud = FlattenEnums(Read(hudName));
 var metricsStart = hud.IndexOf("draw_sprite_ext(sHUD_Life,");
@@ -212,7 +215,7 @@ var panelHUD = hud.Substring(0, metricsStart) + equipmentStats + hud.Substring(m
 panelHUD = ReplaceOnce(panelHUD, "if (ShowLamp)", "if (ShowLamp && (global.Inventory_ItemData[24].Owns[0] || global.Inventory_ItemData[51].Owns[0]))");
 group.QueueReplace(hudName, panelHUD);
 // Status starts open where the side panels fit beside the playfield.
-group.QueueAppend("gml_Object_oGame_Create_0", "global.Users[global.UserIndex].Prefs[2] = global.NovaHUDLayout(window_get_width(), window_get_height()).docked;");
+Append("gml_Object_oGame_Create_0", "global.Users[global.UserIndex].Prefs[2] = global.NovaHUDLayout(window_get_width(), window_get_height()).docked;");
 Edit("gml_GlobalScript___Users", "return [true, true, true, false, true, false, false, false];", "return [true, true, false, false, true, false, false, false];");
 var title = Data.Rooms.ByName("Room_Title");
 title.Views[0].ViewX = 50;
@@ -257,10 +260,10 @@ surface_resize(application_surface, NovaWidth, NovaHeight);");
 group.QueueReplace("gml_Object_oNovaScreen_Draw_64", "draw_surface_stretched(application_surface, 0, 0, NovaWidth, NovaHeight);");
 group.QueueReplace("gml_Object_oNovaScreen_CleanUp_0", "global.NovaMenuInset = 0; display_set_gui_maximise(-1, -1); application_surface_draw_enable(true);");
 foreach (var screen in new[] { "oTitle", "oMenu" }) {
-    group.QueueAppend($"gml_Object_{screen}_Create_0", "instance_create_layer(0, 0, \"System\", oNovaScreen);");
+    Append($"gml_Object_{screen}_Create_0", "instance_create_layer(0, 0, \"System\", oNovaScreen);");
 }
-group.QueueAppend("gml_Object_oLink_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/sword.gml")));
-group.QueueAppend("gml_Object_oLink_Create_0", "NovaCrystalHold = false; NovaCrystalTicks = 0;");
+Append("gml_Object_oLink_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/sword.gml")));
+Append("gml_Object_oLink_Create_0", "NovaCrystalHold = false; NovaCrystalTicks = 0;");
 Edit("gml_Object_oLink_Step_0",
     "S = (ItemHolding == -4) ? ((Action[6] && !InDoorPassage) ? RunSpeed : WalkSpeed) : CarryingSpeed;",
     @"S = (ItemHolding == -4) ? ((Action[6] && !InDoorPassage) ? RunSpeed : WalkSpeed) : CarryingSpeed;
@@ -446,7 +449,7 @@ foreach (var spec in new[] { ("oNovaFoodBag", "sNovaFoodBag"), ("oNovaPendantBag
     Data.GameObjects.Add(bag);
     group.QueueReplace("gml_Object_" + spec.Item1 + "_Create_0", "event_inherited(); ShadowOffsetY = -1; if (Class == 51) { image_index = 1; mask_index = sItem_Lamp; }");
 }
-group.QueueAppend("gml_Object_oInventory_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/inventory/inventory_ui.gml")));
+Append("gml_Object_oInventory_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/inventory/inventory_ui.gml")));
 group.QueueReplace("gml_Object_oInventory_Step_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/inventory/inventory_step.gml")));
 group.QueueReplace("gml_Object_oInventory_Draw_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/inventory/inventory_draw.gml")));
 group.QueueReplace("gml_Object_oInventory_Step_2", "if (Close) { Alpha -= AlphaSpeed; if (Alpha <= 0) instance_destroy(); }");
@@ -472,7 +475,8 @@ if (surface_exists(application_surface)) {
 if (audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
 input_clear_momentary(true);");
 group.QueueReplace("gml_Object_oTitle_Alarm_6", "alarm[6] = -1;");
-group.QueueAppend("gml_Object_oMenu_CleanUp_0", "global.NovaPulseStop(); if (variable_global_exists(\"NovaTitleFrame\") && surface_exists(global.NovaTitleFrame)) surface_free(global.NovaTitleFrame);");
+Append("gml_Object_oMenu_CleanUp_0", "global.NovaPulseStop(); if (variable_global_exists(\"NovaTitleFrame\") && surface_exists(global.NovaTitleFrame)) surface_free(global.NovaTitleFrame);");
 foreach (var edit in edits) group.QueueReplace(edit.Key, GlobalInventoryCalls(edit.Value));
+foreach (var entry in appended) group.QueueAppend(entry.Name, entry.Code);
 group.Import();
 Console.WriteLine("Dungeons of Infinity and Beyond patch compiled.");

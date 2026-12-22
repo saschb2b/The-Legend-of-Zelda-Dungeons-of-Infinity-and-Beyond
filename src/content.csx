@@ -90,7 +90,7 @@ var challengeData = content.GetProperty("challenges");
 var challengeCode = "";
 foreach (var field in new[] { "Hearts", "Defense", "Rupees", "ShopPrices", "Curses" })
     challengeCode += "global.NovaChallenge" + field + " = " + challengeData.GetProperty("ChallengeMaxArray_" + field).GetRawText() + ";\n";
-group.QueueAppend("gml_GlobalScript___Menu", challengeCode + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/challenges.gml"))
+Append("gml_GlobalScript___Menu", challengeCode + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/challenges.gml"))
     + "\n" + File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/assist.gml")));
 // Assists: Infinite hearts drops every loss of hearts; Infinite rupees keeps the wallet full.
 Edit("gml_GlobalScript___Items", "function HealthAdd(arg0, arg1 = true)\n{",
@@ -136,7 +136,7 @@ Data.GameObjects.Add(hand);
 group.QueueReplace("gml_Object_oNovaWallmaster_Create_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/wallmaster_create.gml")));
 group.QueueReplace("gml_Object_oNovaWallmaster_Step_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/wallmaster_step.gml")));
 group.QueueReplace("gml_Object_oNovaWallmaster_Draw_0", File.ReadAllText(Path.Combine(patchDir, "src/gml/gameplay/wallmaster_draw.gml")));
-group.QueueAppend("gml_Object_oLink_Step_2", @"
+Append("gml_Object_oLink_Step_2", @"
 if (global.NovaOption(11) && global.Level.Index > 0 && global.Level.Index < 13 && global.Level.Index != 6 && global.Level.Index != 10 && !instance_exists(oNovaWallmaster))
     instance_create_layer(x - 80, y, ""ObjsHighest"", oNovaWallmaster);");
 

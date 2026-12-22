@@ -122,7 +122,7 @@ void ApplyArcade() {
             ParentId = Data.GameObjects.ByName(name == "oClawMachine" ? "oPopMachine" : "oArcade")
         });
     }
-    group.QueueAppend("gml_GlobalScript___Arcade", File.ReadAllText(Path.Combine(patchDir, "src/gml/arcade/arcade.gml")));
+    Append("gml_GlobalScript___Arcade", File.ReadAllText(Path.Combine(patchDir, "src/gml/arcade/arcade.gml")));
     foreach (var entry in new[] { ("oArcade_Mothula", "slot"), ("oClawMachine", "claw") }) {
         foreach (var ev in new[] { "Create_0", "Step_0", "Draw_0", "CleanUp_0" }) {
             var path = Path.Combine(patchDir, "src/gml/arcade", entry.Item2 + "_" + ev.ToLowerInvariant() + ".gml");

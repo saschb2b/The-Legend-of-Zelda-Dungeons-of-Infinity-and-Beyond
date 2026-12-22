@@ -310,11 +310,11 @@ function NovaLandscape() {
     for (var px = left; px < right; px += 16) draw_sprite(sTitle_Foreground_Trees, 0, px, 193);
     var clouds = [left + 1, left + 48, right - 63];
     for (var i = 0; i < 3; i++) draw_sprite(sTitle_Foreground_Cloud, 0, clouds[i], 167);
-    draw_sprite(sTitle_Foreground_Castle, 0, right - 48, 121);
+    draw_sprite(sTitle_Foreground_Castle, 0, right - 40, 121);
     for (var px = left; px < right; px += 16) draw_sprite_stretched(sTitle_Water_Sky, 0, px, 215, 16, 47);
     for (var px = left; px < right; px += 16) draw_sprite(sTitle_Water_Trees, 0, px, 205);
     draw_sprite(sTitle_Water_Mountain, 0, left, 217);
-    draw_sprite_stretched(sTitle_Water_Castle, 0, right - 48, 232, 41, 32);
+    draw_sprite_stretched(sTitle_Water_Castle, 0, right - 40, 232, 41, 32);
     draw_set_color(make_color_rgb(8, 15, 27));
     draw_set_alpha(0.78);
     draw_rectangle(left, -38, right, 262, false);

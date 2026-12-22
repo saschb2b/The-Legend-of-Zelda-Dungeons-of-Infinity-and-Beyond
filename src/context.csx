@@ -68,5 +68,5 @@ function NovaShopCandidate() {
         if (!allowed.Contains(call.Groups[1].Value)) throw new Exception("Unreviewed interaction query call: " + call.Value);
     if (Regex.IsMatch(queries, @"\b\w+\.\w+\s*(?:=(?!=)|\+=|-=|\+\+|--)"))
         throw new Exception("Interaction query writes instance state");
-    group.QueueAppend("gml_Object_oLink_Create_0", queries);
+    Append("gml_Object_oLink_Create_0", queries);
 }
