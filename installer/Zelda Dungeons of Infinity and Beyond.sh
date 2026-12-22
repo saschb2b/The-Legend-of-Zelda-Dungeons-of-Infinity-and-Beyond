@@ -23,7 +23,13 @@ PORT_LAUNCHER="$(readlink -f "${BASH_SOURCE[0]}")"
 RECOVERY="${GAMEDIR%/*}/.${GAMEDIR##*/}-update/recovery.py"
 if [ -f "$RECOVERY" ]; then
   python3 "$RECOVERY" recover --game-dir "$GAMEDIR" || exit 1
+  # An interrupted update can bring back a release that needs its own launcher.
+  if [ ! -f "$GAMEDIR/beyond.aarch64" ] && [ -z "$DOI_RECOVERED" ]; then
+    DOI_RECOVERED=1 exec "$PORT_LAUNCHER"
+  fi
 fi
+# Only the updater of releases before 2.3.0 needed these two.
+rm -f "$GAMEDIR/zeldadoi.port" "$GAMEDIR/gmloader.json"
 
 # CD and set permissions
 cd "$GAMEDIR"
@@ -31,7 +37,6 @@ cd "$GAMEDIR"
 $ESUDO chmod +x -R $GAMEDIR/*
 
 # Exports
-export LD_LIBRARY_PATH="$GAMEDIR/libs.${DEVICE_ARCH}:$GAMEDIR/lib:$LD_LIBRARY_PATH"
 # Freedreno drives Qualcomm Adreno GPUs only; Mali devices keep Mesa's own driver choice.
 if [ -d /sys/module/msm ]; then
   export MESA_LOADER_DRIVER_OVERRIDE=msm
@@ -49,12 +54,12 @@ fi
 $ESUDO ./tools/splash $SPLASHFILE 5000
 
 # Assign configs and load the game
-$GPTOKEYB "gmloadernext.aarch64" &
-pm_platform_helper "gmloadernext.aarch64"
+$GPTOKEYB "beyond.aarch64" &
+pm_platform_helper "beyond.aarch64"
 python3 "$GAMEDIR/updater.py" serve --game-dir "$GAMEDIR" --parent "$$" >> "$GAMEDIR/update.log" 2>&1 &
 updater_pid=$!
 trap 'kill "$updater_pid" 2>/dev/null; wait "$updater_pid" 2>/dev/null' EXIT
-./gmloadernext.aarch64 -c gmloader.json
+./beyond.aarch64 game --save-dir savedata
 kill "$updater_pid" 2>/dev/null
 wait "$updater_pid" 2>/dev/null
 trap - EXIT

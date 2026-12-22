@@ -2,7 +2,7 @@ import sys
 
 
 def normalize_mapping(mapping):
-    """Keep GameMaker's A/B positions when PortMaster labels them for Nintendo."""
+    """Keep the SNES positions of A and B when PortMaster labels them for Nintendo."""
     if '# nintendo layout' not in mapping.lower():
         return mapping
     lines = []

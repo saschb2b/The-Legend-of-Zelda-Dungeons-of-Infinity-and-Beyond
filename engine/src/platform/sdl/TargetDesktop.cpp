@@ -14,6 +14,7 @@ const TargetInfo& target() {
         "desktop",  // osName
         false,      // fixedScreen
         0, 0,       // screen size
+        false,      // windowIsScreen
         false,      // gles (--gles asks for it)
         true,       // sdlControllers
         0,          // mouseStick: games get the real mouse

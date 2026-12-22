@@ -17,8 +17,6 @@ from platforms import gmrunner
 
 ROOT = Path(__file__).resolve().parent
 PAYLOAD = ROOT / 'installer'
-REQUIRED = {'game.droid', 'audiogroup1.dat', 'audiogroup2.dat', 'options.ini', 'polyglot.bin',
-            'data/data_d', 'data/data_r'}
 GMR = 'https://github.com/KliffDesaix/gmrunner/releases/download/v0.3.1/'
 RUNNERS = {
     'android': ('gmrunner-0.3.1-android.apk', '8ff1b239050c4504b2eb6446f69c50a70be3b2f44c93e76c8eb4f84ac01c9711'),
@@ -70,22 +68,6 @@ def archive(upstream, manifest, work):
             yield outer, game
 
 
-def assets(game):
-    files = {}
-    for entry in game.infolist():
-        if entry.is_dir() or not entry.filename.startswith('assets/'):
-            continue
-        name = entry.filename[7:]
-        if ('\\' in name or ':' in name or any(p in ('', '.', '..') for p in name.split('/'))
-                or (name not in REQUIRED and not name.startswith('data/')) or name in files):
-            raise ValueError(f'Unexpected asset path: {name}')
-        files[name] = entry
-    missing = REQUIRED - files.keys()
-    if missing:
-        raise ValueError(f'Incomplete game. Missing {sorted(missing)}.')
-    return files
-
-
 def copy_member(archive, entry, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with archive.open(entry) as source, path.open('xb') as output:
@@ -125,7 +107,7 @@ def export(platform, output, upstream=None, with_runner=False, vita_template=Non
         stage = work / 'export'
         stage.mkdir()
         with archive(upstream, manifest, work) as (outer, game):
-            files = assets(game)
+            files = install.assets(game)
             patched = reconstruct(game.read(files['game.droid']), manifest, patch)
             version = (manifest['version'] + '\n').encode()
             if platform == 'vita':

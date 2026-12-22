@@ -12,8 +12,8 @@ handheld screens and brings it to ROCKNIX handhelds, Android, the browser and de
   <img src="docs/screenshots/boss-armos.png" width="49%" alt="Link between six Armos Knights on the third floor" />
 </p>
 
-This repository contains patch code only. The installers download the original game from PortMaster, verify it and patch
-it on your device. It is an unofficial fan project and not affiliated with Nintendo.
+This repository contains the patch and our own player, but no game files. The installers download the original game from
+PortMaster, verify it and patch it on your device. It is an unofficial fan project and not affiliated with Nintendo.
 
 <p align="center"><sub>
 Free, and it stays free. If you like it, a ★ on this repository helps other players find it.
@@ -100,8 +100,7 @@ browse.</td>
   <img src="docs/screenshots/hd2d-ruins.png" width="49%" alt="A room of the Ancient Ruins with raised walls, a sunken floor and Link standing upright" />
 </p>
 
-From version 2.3.0 on, every version except ROCKNIX can tilt the camera over raised rooms. Turn on **HD-2D view** under
-**Options > Display**. Houses, trees and furniture have height, Link, enemies and items stand upright, and all of them cast
+From version 2.3.0 on, the game can tilt the camera over raised rooms. Turn on **HD-2D view** under **Options > Display**. Houses, trees and furniture have height, Link, enemies and items stand upright, and all of them cast
 shadows. Lights glow, and the near and far ends of a room blur. **HD-2D blur** sets how much, down to zero.
 
 Only the picture changes, so you can switch at any time. The view needs a stronger device than the flat one and replaces the
@@ -143,23 +142,23 @@ next version and the original 1.1.6. The New adventure and inventory pictures co
 ## Build from source
 
 You need Linux x86-64 and Python 3.11 or newer. The build downloads the pinned PortMaster package and UndertaleModTool,
-checks their hashes and compiles the patch.
+checks their hashes and compiles the patch. The handheld player needs Docker.
 
 ```sh
 python3 -m unittest discover -v
+python3 -m platforms.portmaster.build
 python3 build.py --check-release --runtime-tests
 ```
 
 [TESTING.md](docs/TESTING.md) covers device tests and releases. The [platform guide](docs/PLATFORMS.md) covers the other
-systems. Their player is in [engine/](engine/BEYOND.md), licensed under the GNU GPL, version 3 or later.
+systems. The player for all of them is in [engine/](engine/BEYOND.md), licensed under the GNU GPL, version 3 or later.
 
 ## Credits
 
 [Justin Bohemier](https://justinbohemier.wixsite.com/portfolio/game-design) created Dungeons of Infinity. The
 [PortMaster package](https://github.com/PortsMaster-MV/PortMaster-MV-New/tree/main/ports/zeldadoi) by t0b10, Shallow,
-JanTrueno and Jeod supplies the game files and the
-[GMLoader-next](https://github.com/JohnnyonFlame/gmloader-next) runtime. The other versions run on our fork of
-[gmRunner](https://github.com/KliffDesaix/gmrunner). Button glyphs are from Kenney's Input Prompts
+JanTrueno and Jeod supplies the game files. The game runs on our fork
+of [gmRunner](https://github.com/KliffDesaix/gmrunner). Button glyphs are from Kenney's Input Prompts
 ([CC0](assets/buttons/LICENSE.txt)), and the CRT effect adapts Timothy Lottes' public-domain
 [CRT-Lottes](src/shaders/README.md) shader.
 

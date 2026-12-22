@@ -1,7 +1,7 @@
 // Linux handheld target (PortMaster: ArkOS, ROCKNIX, muOS, Knulli and others). Fullscreen
 // OpenGL ES 2 at the panel's resolution, controllers through SDL (PortMaster sets
 // SDL_GAMECONTROLLERCONFIG for the device), Start + Select to quit. The launcher script names
-// the game folder and the save folder (tools/make-portmaster.sh writes it).
+// the game folder and the save folder (installer/ has it).
 #ifdef GMR_HANDHELD
 
 #include <unistd.h>
@@ -20,9 +20,10 @@ const TargetInfo& target() {
         "linux-handheld",  // osName
         true,              // fixedScreen
         0, 0,              // screen size: the display's current mode
+        true,              // windowIsScreen: menus and HUD suit 4:3 and 16:9 panels
         true,              // gles
         true,              // sdlControllers
-        2,                 // mouseStick: right stick
+        0,                 // mouseStick: the game uses the right stick itself
         true,              // devTools (--smoke works over SSH)
         false,  // picker
         false,  // touchControls
@@ -101,7 +102,7 @@ bool targetFrame() { return true; }
 bool targetSuspended() { return false; }
 void targetControllerSetup() {}
 void targetPollInput(Runner&, Buttons&, const RunOptions&, bool&) {}
-void targetWindowCreated(SDL_Window*) {}
+void targetWindowCreated(SDL_Window*) { SDL_ShowCursor(SDL_DISABLE); }
 void targetSafeArea(SDL_Window*, double inset[4]) { inset[0] = inset[1] = inset[2] = inset[3] = 0; }
 bool targetShowMenu(const std::string&) { return false; }
 int targetMenuResult() { return 0; }

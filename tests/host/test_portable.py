@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import install
 import portable
 from platforms import desktop
 from platforms.android.build import main as build_android, version_code
@@ -28,7 +29,7 @@ class PortableTests(unittest.TestCase):
         self.out = self.root / 'export'
         game = io.BytesIO()
         with ZipFile(game, 'w') as inner:
-            for name in sorted(portable.REQUIRED):
+            for name in sorted(install.GAME_FILES):
                 inner.writestr('assets/' + name, b'ABC')
             inner.writestr('lib/arm64-v8a/libyoyo.so', b'never copy this')
         with ZipFile(self.zip, 'w') as outer:
@@ -120,7 +121,7 @@ class PortableTests(unittest.TestCase):
             with self.subTest(name=name), ZipFile(io.BytesIO(), 'w') as game:
                 game.writestr('assets/' + name, b'bad')
                 with self.assertRaisesRegex(ValueError, 'Unexpected asset path'):
-                    portable.assets(game)
+                    install.assets(game)
 
     @patch('portable.gmrunner.adapt', return_value=b'converted')
     def test_failed_runner_download_discards_staging_directory(self, _adapt):

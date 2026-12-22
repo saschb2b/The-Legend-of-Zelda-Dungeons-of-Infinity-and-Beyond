@@ -2,7 +2,7 @@
 
 [PortMaster on ROCKNIX](../README.md#install) remains the released handheld edition. [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose a download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) for your device. Each installer applies the patch on your device. Keep exports private and back up your saves before updating.
 
-ROCKNIX runs the game in GameMaker's own player. Every other system here uses [our engine](../engine/BEYOND.md), a fork of gmRunner that also holds this game's own C code. The HD-2D view needs it.
+The handhelds and every system here run the game in [our engine](../engine/BEYOND.md), a fork of gmRunner that also holds this game's own C code. The PlayStation exports are the exception and lack the HD-2D view.
 
 | System | What works so far |
 | --- | --- |

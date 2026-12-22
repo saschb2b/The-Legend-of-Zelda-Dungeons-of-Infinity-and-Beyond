@@ -182,6 +182,7 @@ std::string openWindow(SdlPlatform& platform, const DataWin& dw, const RunOption
     if (t.fixedScreen) {
         int dw2, dh2;
         platform.drawableSize(dw2, dh2);
+        if (t.windowIsScreen && dw2 > 0 && dh2 > 0) platform.dispW = dw2, platform.dispH = dh2;
         fprintf(stderr, "[video] %dx%d fullscreen, %s\n", dw2, dh2, gles ? "OpenGL ES 2" : "OpenGL 2.1");
     }
     return {};

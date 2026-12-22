@@ -27,6 +27,7 @@ const TargetInfo& target() {
         "switch",  // osName
         true,      // fixedScreen
         1280, 720, // screen size (SDL scales it to the TV)
+        false,     // windowIsScreen
         true,      // gles
         false,     // sdlControllers: read through libnx below
         2,         // mouseStick: right stick

@@ -22,6 +22,7 @@ struct TargetInfo {
     const char* osName;
     bool fixedScreen;      // fullscreen at the display's size, no window to move or resize
     int screenW, screenH;  // fixedScreen: this size, or 0 for the display's current mode
+    bool windowIsScreen;   // fixedScreen: the game sees the screen's size as its window's
     bool gles;             // OpenGL ES 2 instead of desktop OpenGL 2.1
     bool sdlControllers;   // controllers through SDL's game controller API
     int mouseStick;        // default stick for the virtual mouse (0 off, 1 left, 2 right)

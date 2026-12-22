@@ -1,10 +1,12 @@
 import bz2
 import hashlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import install
 
@@ -17,6 +19,39 @@ def binary_patch(controls, diff, extra, size):
     control = bz2.compress(b''.join(integer(value) for triple in controls for value in triple))
     difference = bz2.compress(diff)
     return b'BSDIFF40' + integer(len(control)) + integer(len(difference)) + integer(size) + control + difference + bz2.compress(extra)
+
+
+def package(original):
+    """A small stand-in for the PortMaster download."""
+    port = io.BytesIO()
+    with ZipFile(port, 'w') as archive:
+        for name in sorted(install.GAME_FILES):
+            archive.writestr('assets/' + name, original if name == 'game.droid' else b'unchanged ' + name.encode())
+        archive.writestr('lib/arm64-v8a/libyoyo.so', b'GameMaker')
+    upstream = io.BytesIO()
+    with ZipFile(upstream, 'w') as archive:
+        archive.writestr('zeldadoi/zeldadoi.port', port.getvalue())
+        for name in (*install.PACKAGE_FILES, 'gmloadernext.aarch64', 'gmloader.json', 'lib/arm64-v8a/libm.so'):
+            archive.writestr('zeldadoi/' + name, name)
+    return upstream.getvalue()
+
+
+def make_payload(folder, original, patched, upstream):
+    """An unpacked installer whose patch turns one game file into the other. Returns its manifest."""
+    delta = binary_patch([(0, len(patched), 0)], b'', patched, len(patched))
+    (folder / 'patches').mkdir(parents=True)
+    (folder / 'license').mkdir()
+    (folder / 'patches/game.droid.bsdiff').write_bytes(delta)
+    for name in ('README.md', 'gameinfo.xml', 'license/GPL-3.0.txt', install.PLAYER, install.LAUNCHER):
+        (folder / name).write_text(name)
+    for name in ('install.py', 'controller.py', 'updater.py'):
+        (folder / name).write_bytes((Path(install.__file__).parent / name).read_bytes())
+    # Fixtures are no GameMaker files, so this one only marks them.
+    (folder / 'gmrunner.py').write_text("CONFIG = b'settings'\ndef adapt(game): return b'adapted ' + game\n")
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    return {'version': '1.6.0', 'save_schema': 3, 'patch_sha256': digest(delta), 'upstream_sha256': digest(upstream),
+            'original_game_sha256': digest(original), 'patched_game_sha256': digest(patched),
+            'patched_game_size': len(patched), 'player_sha256': digest((folder / install.PLAYER).read_bytes())}
 
 
 class InstallerTests(unittest.TestCase):
@@ -52,27 +87,24 @@ class InstallerTests(unittest.TestCase):
                 return entry
 
             # The Ports launcher keeps gptokeyb running after the game exits.
-            process(10715, b'/roms/ports/PortMaster/gptokeyb', b'-1', b'gmloadernext.aarch64')
-            process(10716, b'./gmloadernext.aarch64', b'-c', b'gmloader.json', cwd=root)
+            process(10715, b'/roms/ports/PortMaster/gptokeyb', b'-1', b'beyond.aarch64')
+            process(10716, b'./beyond.aarch64', b'game', cwd=root)
             (proc / 'self').mkdir()
             install.ensure_game_stopped(game, proc)
-            game_process = process(10717, b'./gmloadernext.aarch64', b'-c', b'gmloader.json')
-            with self.assertRaisesRegex(RuntimeError, 'Close Dungeons of Infinity'):
+            # Releases before 2.3.0 ran another player.
+            for pid, player in ((10717, b'./beyond.aarch64'), (10718, b'./gmloadernext.aarch64')):
+                game_process = process(pid, player)
+                with self.assertRaisesRegex(RuntimeError, 'Close Dungeons of Infinity'):
+                    install.ensure_game_stopped(game, proc)
+                (game_process / 'cmdline').write_bytes(b'')
                 install.ensure_game_stopped(game, proc)
-            (game_process / 'cmdline').write_bytes(b'')
-            install.ensure_game_stopped(game, proc)
 
     def test_bad_download_keeps_existing_install(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             payload = root / 'payload'
-            (payload / 'patches').mkdir(parents=True)
-            data = b'test patch'
-            (payload / 'patches/game.droid.bsdiff').write_bytes(data)
-            (payload / 'manifest.json').write_text(json.dumps({
-                'patch_sha256': hashlib.sha256(data).hexdigest(),
-                'upstream_sha256': '0' * 64,
-            }))
+            manifest = make_payload(payload, b'original', b'patched', b'another download')
+            (payload / 'manifest.json').write_text(json.dumps(manifest))
             ports = root / 'ports'
             game = ports / install.GAME_DIR
             (game / 'savedata').mkdir(parents=True)
@@ -137,10 +169,8 @@ class InstallerTests(unittest.TestCase):
             root = Path(temporary)
             ports, legacy = self.legacy_ports(root)
             payload = root / 'payload'
-            (payload / 'patches').mkdir(parents=True)
-            data = b'test patch'
-            (payload / 'patches/game.droid.bsdiff').write_bytes(data)
-            (payload / 'manifest.json').write_text(json.dumps({'patch_sha256': hashlib.sha256(data).hexdigest(), 'upstream_sha256': '0' * 64}))
+            manifest = make_payload(payload, b'original', b'patched', b'another download')
+            (payload / 'manifest.json').write_text(json.dumps(manifest))
             upstream = root / 'bad.zip'
             upstream.write_bytes(b'invalid download')
             with patch.object(install, 'ROOT', payload):

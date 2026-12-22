@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests/device')]
 import portable  # noqa: E402
 import run_device  # noqa: E402
+from installer import install  # noqa: E402
 from platforms import gmrunner  # noqa: E402
 
 BUILD = ROOT / '.build'
@@ -190,7 +191,7 @@ def build():
             PLAYER.touch()  # also when the change needed no new link
         if not (BUILD / 'assets').exists():
             with tempfile.TemporaryDirectory(dir=BUILD) as temporary, ZipFile(BUILD / 'original.port') as port:
-                for name, entry in portable.assets(port).items():
+                for name, entry in install.assets(port).items():
                     if name != 'game.droid':
                         portable.copy_member(port, entry, Path(temporary) / 'assets' / name)
                 (Path(temporary) / 'assets').rename(BUILD / 'assets')

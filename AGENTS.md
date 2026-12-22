@@ -2,13 +2,13 @@
 
 ## Project and scope
 
-Dungeons of Infinity and Beyond (the 4:3 edition before 2.0.0) is a patch for ROCKNIX handhelds with 4:3, 16:9 and other screens. The reference devices are the Retroid Nova (1280×960) and Retroid Pocket Flip 2 (1920×1080). The base is PortMaster's **1.1.6 GameMaker VM** build, with selected 1.2.x backports. Patch release numbers are independent of the original game's versions.
+Dungeons of Infinity and Beyond (the 4:3 edition before 2.0.0) is a patch and our own player for ROCKNIX handhelds with 4:3, 16:9 and other screens, phones, browsers, Switch and PCs. The reference devices are the Retroid Nova (1280×960) and Retroid Pocket Flip 2 (1920×1080). The base is PortMaster's **1.1.6 GameMaker VM** build, with selected 1.2.x backports. Patch release numbers are independent of the original game's versions.
 
 Use Linux x86-64 and Python 3.11 or newer for builds. `build.py` downloads and verifies the pinned upstream package and UndertaleModTool CLI. The installer uses Python's standard library. Release packaging also needs `requirements-build.txt`.
 
 Work through to the merge without asking. Every finished change ends as an [armed pull request](#pull-requests-and-merging).
 
-Work from this repository's root. Check `git status` before editing and preserve unrelated changes. Keep generated games, native executables, decompilation dumps, saves, credentials and device logs out of commits and releases.
+Work from this repository's root. Check `git status` before editing and preserve unrelated changes. Keep generated games, decompilation dumps, saves, credentials and device logs out of commits and releases. Executables stay out of commits, and releases contain only our own player.
 
 ## Read before changing
 
@@ -37,8 +37,8 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `src/gml/gameplay/` | Combat and challenges: `sword.gml`, `gems.gml`, `challenges.gml`, `wallmaster_*.gml` |
 | `src/gml/arcade/` | Village minigames, imported by `src/arcade.csx` |
 | `src/shaders/` | CRT-Lottes port and its provenance |
-| `engine/` | The player for Android, browser, Switch and desktop: our fork of gmRunner. This game's own C code is in `engine/game/` |
-| `platforms/`, `portable.py` | Builds and packages for those systems |
+| `engine/` | The player for every system: our fork of gmRunner. This game's own C code is in `engine/game/` |
+| `platforms/`, `portable.py` | Builds and packages for each system. `platforms/portmaster/` builds the player for ROCKNIX and PortMaster |
 | `assets/` | Imported art: controller glyphs, arcade resources, recovered content art |
 | `installer/` | Everything the patch installer ships beside the player README: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
 | `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
@@ -64,7 +64,7 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 
 - Move work out of GameMaker's script language into C under `engine/game/`, one script or event at a time. Reach the game only through `engine/game/engine.h`. Extend that interface before reaching around it.
 - Keep a C version's result equal to the GML it replaces. Compare state and pictures of equal runs before removing or bypassing the original.
-- ROCKNIX still runs GameMaker's own player, so the patch must stay complete without the engine. Hide options that need C code there, as `NovaHD_Native` does.
+- Every released version runs this engine. The game was made in GameMaker, so keep the engine's numbers, texts, collisions, random numbers and event order equal to GameMaker's own player. `engine/BEYOND.md` lists the measured rules.
 - Engine changes go into `engine/` itself. Platform scripts build it and must not patch its source.
 - The engine is under the GNU GPL, version 3 or later, and so is all code linked into it. Keep notices and the source downloads complete, and list changes from gmRunner in `engine/BEYOND.md`.
 
@@ -109,7 +109,7 @@ Run checks appropriate to the files and behavior changed:
 
 For regressions, add a device test (a `Test` in the feature's suite under `tests/device/suites/`) that fails through the affected game event, then verify the fix and neighboring behavior. A floor-generation fix needs actual generation and transition coverage. Test cancellation, remapping, save/load or vanished instances when the change affects those paths.
 
-GitHub CI runs the host tests, then the device suite in our engine, the PC player that `tools/doi.py` uses. It **does not execute GameMaker's own player**, which ROCKNIX uses, and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
+GitHub CI runs the host tests, then the device suite in our engine, the PC player that `tools/doi.py` uses. It uses the PC build with software rendering and cannot prove a handheld's GPU support, speed, physical button mapping or visual quality. Report those limits if device validation is unavailable.
 
 ## Pull requests and merging
 
@@ -144,7 +144,7 @@ python3 tests/device/run_device.py root@your-device.local \
 
 Confirm the device is idle before testing or replacing files. Do not terminate a player's active run to make room for tests. The runner checks EmulationStation's `runningGame` endpoint and creates a disposable installation with fresh saves.
 
-- Production lives in `/storage/roms/ports/zeldadoi-beyond` (`zeldadoi-43` before 2.0.0; the installer migrates it). Game code is `assets/game.droid` inside `zeldadoi.port`.
+- Production lives in `/storage/roms/ports/zeldadoi-beyond` (`zeldadoi-43` before 2.0.0; the installer migrates it). The player is `beyond.aarch64`. The game is in `game/`, with its code in `game/data.win`, as `installer/install.py` writes them. Before 2.3.0 it was `assets/game.droid` inside `zeldadoi.port`, run by GameMaker's own player.
 - Preserve `savedata/` and `save-backups/`. Verify save hashes around deployment. Install only the verified production build, never an instrumented test or village-preview build.
 - After a crash, preserve `log.txt` and the relevant saves locally before relaunching. Read the first error and call chain before attributing it to the latest visible change.
 - Reproduce with isolated fixtures or a private copy of the affected save. Keep the regression report and crash log under ignored `.build/`.
@@ -161,7 +161,7 @@ Group development changes under **Unreleased**. Use patch versions for fixes and
 When the user requests or has already authorized publication, follow [the release procedure](docs/TESTING.md#release-procedure). Finish the build, device checks and package verification before tagging.
 
 - Generate `installer/manifest.json` and the binary delta with `package_release.py`. Do not hand-edit their hashes. Use an unused output filename.
-- Publish only the patch installer ZIP and its SHA-256 checksum. Preserve the package allowlist and upstream hash checks. Never attach full games, runtimes or instrumented builds.
+- Publish only the patch installer ZIP and its SHA-256 checksum. The ZIP holds the patch and our own player, built with `python3 -m platforms.portmaster.build`. Preserve the package allowlist and upstream hash checks. Never attach full games, GameMaker's runtime or instrumented builds.
 - Keep published tags and downloads immutable unless the user explicitly requests replacement. Normally, ship corrections as the next patch version.
 - Commit source, tests, delta, manifest and release notes together. Require GitHub checks to pass before tagging. Tag CI also verifies the release delta.
 - Derive release notes from the matching changelog entry. Describe changes since the previous release and any save implications. Do not claim complete 1.2.1 parity.

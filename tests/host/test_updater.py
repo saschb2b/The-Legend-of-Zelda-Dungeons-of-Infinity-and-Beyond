@@ -9,6 +9,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import updater
+from tests.host.test_install import make_payload, package
 
 
 class ReleaseSelectionTests(unittest.TestCase):
@@ -69,7 +70,6 @@ class ReleaseSelectionTests(unittest.TestCase):
     def test_network_failure_does_not_change_installed_files(self):
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory)
-            (game / 'gmloader.json').write_text('{"save_dir":"savedata"}')
             (game / 'patch-version.txt').write_text('1.5.3')
             worker = updater.Updater(game)
             with patch.object(updater, 'fetch', side_effect=OSError('offline')):
@@ -89,14 +89,12 @@ class UpdateTransactionTests(unittest.TestCase):
         (self.game / 'savedata/Users').write_bytes(b'keep my save')
         (self.game / 'save-backups').mkdir()
         (self.game / 'save-backups/old.zip').write_bytes(b'keep my backup')
-        (self.game / 'gmloader.json').write_text('{"save_dir":"savedata"}')
         (self.game / 'patch-version.txt').write_text('1.5.3')
-        (self.game / 'zeldadoi.port').write_bytes(b'old game')
+        (self.game / 'game').mkdir()
+        (self.game / 'game/data.win').write_bytes(b'old game')
         (self.ports / updater.LAUNCHER).write_text('old launcher')
         self.worker = updater.Updater(self.game)
-        payload = self.worker.work / 'prepared/zeldadoi-beyond-installer'
-        payload.mkdir(parents=True)
-        (payload / 'manifest.json').write_text(json.dumps({'patched_game_sha256': hashlib.sha256(b'new game').hexdigest()}))
+        (self.worker.work / 'prepared').mkdir(parents=True)
         updater.write_json(self.worker.work / 'ready.json', {'id': 'test', 'version': '1.6.0'})
         updater.write_json(self.worker.request, {'id': 'test', 'action': 'restart'})
         self.addCleanup(patch.stopall)
@@ -106,13 +104,12 @@ class UpdateTransactionTests(unittest.TestCase):
     def fake_install(self, command, **kwargs):
         ports = Path(command[command.index('--ports-dir') + 1])
         game = ports / updater.GAME
-        with ZipFile(game / 'zeldadoi.port', 'w') as archive:
-            archive.writestr('assets/game.droid', b'new game')
+        (game / 'game/data.win').write_bytes(b'new game')
         (game / 'patch-version.txt').write_text('1.6.0')
         (ports / updater.LAUNCHER).write_text('new launcher')
 
     def assert_old_game(self):
-        self.assertEqual((self.game / 'zeldadoi.port').read_bytes(), b'old game')
+        self.assertEqual((self.game / 'game/data.win').read_bytes(), b'old game')
         self.assertEqual((self.ports / updater.LAUNCHER).read_text(), 'old launcher')
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'keep my save')
         self.assertEqual((self.game / 'save-backups/old.zip').read_bytes(), b'keep my backup')
@@ -120,8 +117,7 @@ class UpdateTransactionTests(unittest.TestCase):
     def test_install_switches_only_after_verification_and_preserves_saves(self):
         with patch.object(updater.subprocess, 'run', side_effect=self.fake_install):
             self.assertTrue(self.worker.apply())
-        with ZipFile(self.game / 'zeldadoi.port') as archive:
-            self.assertEqual(archive.read('assets/game.droid'), b'new game')
+        self.assertEqual((self.game / 'game/data.win').read_bytes(), b'new game')
         self.assertEqual((self.ports / updater.LAUNCHER).read_text(), 'new launcher')
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'keep my save')
         self.assertEqual((self.game / 'save-backups/old.zip').read_bytes(), b'keep my backup')
@@ -133,7 +129,7 @@ class UpdateTransactionTests(unittest.TestCase):
                 self.worker.apply()
         self.assert_old_game()
 
-    def test_checksum_failure_preserves_playable_game(self):
+    def test_another_version_than_the_download_preserves_playable_game(self):
         def wrong_game(*args, **kwargs):
             self.fake_install(*args, **kwargs)
             (self.worker.work / 'stage' / updater.GAME / 'patch-version.txt').write_text('wrong')
@@ -185,7 +181,6 @@ class UpdateTransactionTests(unittest.TestCase):
                 self.game.replace(old)
                 if stage >= 1:
                     self.game.mkdir()
-                    (self.game / 'gmloader.json').write_text('{"save_dir":"savedata"}')
                     (self.game / 'patch-version.txt').write_text('1.6.0')
                 if stage == 2:
                     (self.ports / updater.LAUNCHER).write_text('new launcher')
@@ -196,43 +191,26 @@ class UpdateTransactionTests(unittest.TestCase):
 
 class DownloadAndInstallTests(unittest.TestCase):
     def setUp(self):
-        from tests.host.test_install import binary_patch
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.game = self.root / updater.GAME
         (self.game / 'savedata').mkdir(parents=True)
         (self.game / 'savedata/Users').write_bytes(b'keep this save')
-        (self.game / 'gmloader.json').write_text('{"save_dir":"savedata"}')
         (self.game / 'patch-version.txt').write_text('1.5.3')
         (self.root / updater.LAUNCHER).write_text('old launcher')
         self.worker = updater.Updater(self.game)
         self.worker.request_id = 'download'
         updater.write_json(self.worker.request, {'id': 'download', 'action': 'install'})
-        original = b'original game'
-        updated = b'updated game'
-        port = io.BytesIO()
-        with ZipFile(port, 'w') as archive:
-            archive.writestr('assets/game.droid', original)
-        upstream = io.BytesIO()
-        with ZipFile(upstream, 'w') as archive:
-            archive.writestr('zeldadoi/zeldadoi.port', port.getvalue())
-            archive.writestr('zeldadoi/gmloader.json', '{"save_dir":"savedata"}')
-        self.upstream = upstream.getvalue()
-        delta = binary_patch([(0, len(updated), 0)], b'', updated, len(updated))
+        self.upstream = package(b'original game')
         self.url = 'https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/fixture/test.zip'
-        manifest = {'version': '1.6.0', 'save_schema': 3, 'upstream_url': self.url,
-                    'upstream_sha256': hashlib.sha256(self.upstream).hexdigest(),
-                    'original_game_sha256': hashlib.sha256(original).hexdigest(),
-                    'patched_game_sha256': hashlib.sha256(updated).hexdigest(),
-                    'patched_game_size': len(updated), 'patch_sha256': hashlib.sha256(delta).hexdigest()}
+        payload = self.root / 'payload'
+        manifest = make_payload(payload, b'original game', b'updated game', self.upstream)
+        (payload / 'manifest.json').write_text(json.dumps({**manifest, 'upstream_url': self.url}))
         installer = io.BytesIO()
-        root = Path(__file__).resolve().parents[2]
         with ZipFile(installer, 'w') as archive:
-            for name in ('install.py', 'controller.py', 'updater.py', 'README.md', 'gameinfo.xml', updater.LAUNCHER):
-                archive.writestr('zeldadoi-beyond-installer/' + name, (root / name if name == 'README.md' else root / 'installer' / name).read_bytes())
-            archive.writestr('zeldadoi-beyond-installer/manifest.json', json.dumps(manifest))
-            archive.writestr('zeldadoi-beyond-installer/patches/game.droid.bsdiff', delta)
+            for path in payload.rglob('*'):
+                archive.write(path, 'zeldadoi-beyond-installer/' + path.relative_to(payload).as_posix())
         self.installer = installer.getvalue()
         self.worker.release = {'version': '1.6.0', 'name': 'Dungeons-of-Infinity-and-Beyond-v1.6.0-Patch-Installer.zip',
                                'sha256': hashlib.sha256(self.installer).hexdigest(), 'size': len(self.installer)}
@@ -255,6 +233,7 @@ class DownloadAndInstallTests(unittest.TestCase):
             self.assertTrue(self.worker.apply())
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'keep this save')
         self.assertEqual((self.game / 'patch-version.txt').read_text().strip(), '1.6.0')
+        self.assertEqual((self.game / 'game/data.win').read_bytes(), b'adapted updated game')
         with ZipFile(self.game / 'save-backups/before-content-v3.zip') as archive:
             self.assertEqual(archive.read('Users'), b'keep this save')
 

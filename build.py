@@ -123,11 +123,11 @@ def check_release(original, rebuilt, manifest):
             install.install(ports, BUILD / 'port.zip', refresh=False)
         finally:
             install.ROOT = source_root
-        with ZipFile(ports / install.GAME_DIR / 'zeldadoi.port') as port:
-            if port.read('assets/game.droid') != rebuilt:
-                raise ValueError('Installed game differs from the clean build.')
-            if port.read('assets/patch-version.txt').decode().strip() != manifest['version']:
-                raise ValueError('Installed game lacks its patch version.')
+        installed = ports / install.GAME_DIR / 'game'
+        if (installed / 'data.win').read_bytes() != install.gmrunner.adapt(rebuilt):
+            raise ValueError('Installed game differs from the clean build.')
+        if (installed / 'patch-version.txt').read_text().strip() != manifest['version']:
+            raise ValueError('Installed game lacks its patch version.')
         if (savedata / 'Users').read_bytes() != b'CI save preservation sentinel':
             raise ValueError('Installer changed savedata.')
 
@@ -136,7 +136,7 @@ def main():
     parser = argparse.ArgumentParser(description='Build and verify the pinned PortMaster VM patch on Linux x86-64.')
     parser.add_argument('--utmt', type=Path, help='Use an existing UndertaleModCli 0.9.2.0 installation.')
     parser.add_argument('--upstream-zip', type=Path, help='Use an existing pinned PortMaster download.')
-    parser.add_argument('--check-release', action='store_true', help='Compare the checked-in delta with a clean build and install it twice.')
+    parser.add_argument('--check-release', action='store_true', help='Compare the checked-in delta with a clean build and install it twice. Needs python -m platforms.portmaster.build.')
     parser.add_argument('--runtime-tests', action='store_true', help='Also compile a separate instrumented game for the Nova harness.')
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)

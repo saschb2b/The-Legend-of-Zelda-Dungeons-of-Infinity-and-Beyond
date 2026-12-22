@@ -105,6 +105,7 @@ public:
     int displayWidth() const override { return dispW; }
     int displayHeight() const override { return dispH; }
     bool fullscreen() const override { return fs_; }
+    bool windowIsScreen() const override;
     void setFullscreen(bool on) override;
     void setWindowSize(int w, int h) override;
     void setWindowCaption(const std::string& c) override;

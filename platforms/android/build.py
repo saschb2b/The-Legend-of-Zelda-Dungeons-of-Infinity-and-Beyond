@@ -88,7 +88,7 @@ def main():
         assets = work / 'assets'
         assets.mkdir()
         with portable.archive(args.upstream_zip, manifest, work) as (port, game):
-            original = game.read(portable.assets(game)['game.droid'])
+            original = game.read(install.assets(game)['game.droid'])
             with (assets / 'patch.bin').open('xb') as data:
                 write_delta(data, manifest, patch, original, Path(port.filename).stat().st_size)
         shutil.copyfile(ROOT / 'recompa.json', assets / 'recompa.json')

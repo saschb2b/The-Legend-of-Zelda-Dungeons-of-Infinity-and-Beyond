@@ -15,7 +15,7 @@ SLOTS = {field: index for index, field in enumerate(SEQUENCE_FIELDS)}
 # Use an existing patch-specific string for the save directory on phones and
 # Switch, where gmRunner derives it from GEN8.name (otherwise simply "Zelda").
 SAVE_NAME = 'NovaAdventureStep'
-CONFIG = b'title = Dungeons of Infinity and Beyond\ngamepad_to_keyboard = 0\n'
+CONFIG = b'title = Dungeons of Infinity and Beyond\ngamepad_to_keyboard = 0\nmouse_stick = off\n'
 SWITCH_CONFIG = b'map_a = gp_face2\nmap_b = gp_face1\n'
 
 

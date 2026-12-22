@@ -21,7 +21,8 @@ LAUNCHER = 'Zelda Dungeons of Infinity and Beyond.sh'
 INSTALLER_LAUNCHER = 'Install Zelda Dungeons of Infinity and Beyond.sh'
 PAYLOAD = 'zeldadoi-beyond-installer'
 GAME = 'zeldadoi-beyond'
-MAX_INSTALLER = 8 * 1024 * 1024
+SAVES = 'savedata'
+MAX_INSTALLER = 32 * 1024 * 1024
 MAX_UPSTREAM = 128 * 1024 * 1024
 
 
@@ -137,7 +138,7 @@ def unpack_installer(data, destination, version):
             mode = entry.external_attr >> 16
             total += entry.file_size
             if (path.is_absolute() or '..' in path.parts or '\\' in name or name in seen
-                    or stat.S_ISLNK(mode) or total > 32 * 1024 * 1024
+                    or stat.S_ISLNK(mode) or total > MAX_UPSTREAM
                     or not (name == INSTALLER_LAUNCHER or name.startswith(PAYLOAD + '/'))):
                 raise ValueError('Invalid installer archive.')
             seen.add(name)
@@ -171,8 +172,7 @@ class Updater:
         self.game = game.resolve()
         self.work = self.game.parent / ('.' + self.game.name + '-update')
         source = self.game if self.game.exists() else self.work / 'previous'
-        config = read_json(source / 'gmloader.json')
-        self.saves = self.game / config['save_dir']
+        self.saves = self.game / SAVES
         self.request = self.saves / 'nova-update-request.json'
         self.status = self.saves / 'nova-update-status.json'
         self.installed = (source / 'patch-version.txt').read_text().strip()
@@ -320,16 +320,13 @@ class Updater:
             shutil.copytree(self.game, staged_game)
             command = [sys.executable, '-u', str(prepared / PAYLOAD / 'install.py'),
                        '--ports-dir', str(staged_ports), '--upstream-zip', str(prepared / 'upstream.zip'), '--no-refresh']
+            # The new release's own installer knows its files and verifies them.
             subprocess.run(command, check=True, timeout=240)
-            manifest = read_json(prepared / PAYLOAD / 'manifest.json')
-            with ZipFile(staged_game / 'zeldadoi.port') as port:
-                install.verify(port.read('assets/game.droid'), manifest['patched_game_sha256'], 'Installed game')
             if (staged_game / 'patch-version.txt').read_text().strip() != ready['version']:
                 raise ValueError('Installed version mismatch.')
             launcher = self.game.parent / LAUNCHER
             shutil.copy2(launcher, self.work / 'previous-launcher.sh')
             shutil.copy2(Path(__file__), self.work / 'recovery.py')
-            shutil.copy2(Path(install.__file__), self.work / 'install.py')
             previous = self.work / 'previous'
             if previous.exists():
                 shutil.rmtree(previous)

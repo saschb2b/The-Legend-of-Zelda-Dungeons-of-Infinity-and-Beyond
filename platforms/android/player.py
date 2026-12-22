@@ -62,7 +62,7 @@ def compile_player(work, assets):
     source = prepare(work)
     licenses = assets / 'licenses'
     licenses.mkdir()
-    for name in ('GPL-3.0', 'SDL2', 'liberation-fonts', 'stb', 'gamemaker-html5', 'bzip2'):
+    for name in ('GPL-3.0', 'SDL2', 'liberation-fonts', 'stb', 'gamemaker-html5', 'arm-optimized-routines', 'bzip2'):
         shutil.copyfile(source / 'licenses' / (name + '.txt'), licenses / (name + '.txt'))
     shutil.copyfile(work / 'buttons/LICENSE.txt', licenses / 'controls.txt')
     ndk = Path(os.environ.get('ANDROID_NDK_HOME') or Path(os.environ['ANDROID_HOME']) / 'ndk' / NDK)

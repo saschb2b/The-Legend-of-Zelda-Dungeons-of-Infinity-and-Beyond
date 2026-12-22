@@ -36,6 +36,10 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
+      - name: Build the handheld player
+        run: |
+          python -m platforms.portmaster.build
+          sha256sum .build/portmaster/beyond.aarch64
       - run: python build.py --runtime-tests ${{ startsWith(github.ref, 'refs/tags/v') && '--check-release' || '' }}
       - name: Check portable patch and opening dungeon
         run: |

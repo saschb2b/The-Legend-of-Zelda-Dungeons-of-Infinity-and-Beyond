@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import portable
+from installer import install
 from platforms import build_runner, desktop, gmrunner
 from platforms.android.build import write_delta
 from platforms.web.build import copy_controls
@@ -55,7 +56,7 @@ cmake --build modern --target player
     with tarfile.open(lib, 'r:gz') as package:
         (play / 'fflate.js').write_bytes(package.extractfile('package/umd/index.js').read())
         notices = ['fflate 0.8.2\n' + package.extractfile('package/LICENSE').read().decode()]
-    for name in ('GPL-3.0', 'SDL2', 'stb', 'gamemaker-html5', 'Apache-2.0', 'bzip2'):
+    for name in ('GPL-3.0', 'SDL2', 'stb', 'gamemaker-html5', 'Apache-2.0', 'arm-optimized-routines', 'bzip2'):
         notices.append((source / 'licenses' / (name + '.txt')).read_text())
     notices.append((play / 'buttons/LICENSE.txt').read_text())
     (play / 'licenses.txt').write_text('\n\n'.join(notices))
@@ -84,7 +85,7 @@ def stage(site, player, upstream):
         work = Path(temp)
         libraries(player, play, work)
         with portable.archive(upstream, manifest, work) as (port, game):
-            original = game.read(portable.assets(game)['game.droid'])
+            original = game.read(install.assets(game)['game.droid'])
             size = Path(port.filename).stat().st_size
             with Path(game.filename).open('rb') as raw:
                 port_hash = hashlib.file_digest(raw, 'sha256').hexdigest()

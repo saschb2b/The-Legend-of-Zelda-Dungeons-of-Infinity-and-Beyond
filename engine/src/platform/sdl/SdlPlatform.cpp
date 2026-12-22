@@ -21,6 +21,8 @@ void SdlPlatform::setFullscreen(bool on) {
     fs_ = on;
 }
 
+bool SdlPlatform::windowIsScreen() const { return window && target().windowIsScreen; }
+
 void SdlPlatform::setWindowSize(int w, int h) {
     if (fixedWindow || !window || fs_) return;
     if (rotate == 90 || rotate == 270) std::swap(w, h);
@@ -34,7 +36,7 @@ void SdlPlatform::setWindowCaption(const std::string& c) {
 
 void SdlPlatform::setCursorVisible(bool on) {
     cursorVisible = on;
-    SDL_ShowCursor(on ? SDL_ENABLE : SDL_DISABLE);
+    if (!target().windowIsScreen) SDL_ShowCursor(on ? SDL_ENABLE : SDL_DISABLE);  // no pointer on a handheld
 }
 
 void SdlPlatform::windowPosition(int& x, int& y) const {

@@ -12,12 +12,26 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+try:
+    import gmrunner  # beside this file in the installer
+except ImportError:
+    from platforms import gmrunner
 
 LAUNCHER = 'Zelda Dungeons of Infinity and Beyond.sh'
 GAME_DIR = 'zeldadoi-beyond'
 INSTALLER_LAUNCHER = 'Install Zelda Dungeons of Infinity and Beyond.sh'
 PAYLOAD_DIR = 'zeldadoi-beyond-installer'
+PLAYER = 'beyond.aarch64'
+GAME_FILES = {'game.droid', 'audiogroup1.dat', 'audiogroup2.dat', 'options.ini', 'polyglot.bin',
+              'data/data_d', 'data/data_r'}
+# What this edition keeps of the PortMaster package besides the game itself.
+PACKAGE_FILES = ('cover.png', 'screenshot.png', 'splash.png', 'tools/splash', 'license/LICENSE.zeldadoi.png')
+# Releases before 2.3.0 ran the game in GameMaker's Android player with these files.
+OLD_PLAYER = ('gmloadernext.aarch64', 'lib', 'libs.aarch64', 'zeldadoi.port', 'gmloader.json', 'zeldadoi.md',
+              'license/LICENSE.gmloadernext.md', 'license/LICENSE.libcrypto.txt', 'license/LICENSE.libzip.txt',
+              'license/LICENSE.openal.txt')
 # Releases before 2.0.0 were the 4:3 edition and installed under these names.
 LEGACY_LAUNCHER = 'Zelda Dungeons of Infinity 4-3.sh'
 LEGACY_GAME_DIR = 'zeldadoi-43'
@@ -82,9 +96,9 @@ def ensure_game_stopped(destination, proc=Path('/proc')):
         if not entry.name.isdigit():
             continue
         try:
-            # Match the executable only; gptokeyb names gmloadernext in its arguments and outlives the game.
+            # Match the executable only; gptokeyb names the player in its arguments and outlives the game.
             program = (entry / 'cmdline').read_bytes().split(b'\0', 1)[0]
-            if Path(program.decode(errors='replace')).name.startswith('gmloadernext'):
+            if Path(program.decode(errors='replace')).name in (PLAYER, OLD_PLAYER[0]):
                 if (entry / 'cwd').resolve() == destination.resolve():
                     raise RuntimeError('Close Dungeons of Infinity before installing the update.')
         except (OSError, PermissionError):
@@ -122,15 +136,19 @@ def refresh_artwork(ports):
         print('Refresh the Ports game list to display the new entry.', flush=True)
 
 
-def backup_legacy_saves(destination, work, target_schema):
+def backup_saves(destination, work, target_schema):
     saves = destination / 'savedata'
-    schema = destination / 'save-schema.txt'
-    current_schema = int(schema.read_text()) if schema.exists() else 0
     if not (saves / 'Users').is_file():
         return
-    for required_schema, name in ((1, 'before-inventory-v1.zip'), (3, 'before-content-v3.zip')):
+    schema = destination / 'save-schema.txt'
+    current_schema = int(schema.read_text()) if schema.exists() else 0
+    names = [name for required, name in ((1, 'before-inventory-v1.zip'), (3, 'before-content-v3.zip'))
+             if current_schema < required <= target_schema]
+    if not (destination / PLAYER).exists():
+        names.append('before-own-player.zip')  # written by GameMaker's player so far
+    for name in names:
         backup = destination / 'save-backups' / name
-        if current_schema >= required_schema or target_schema < required_schema or backup.exists():
+        if backup.exists():
             continue
         temporary = work / name
         with ZipFile(temporary, 'w') as archive:
@@ -174,6 +192,61 @@ def remove_legacy_installer(ports):
         (ports / LEGACY_INSTALLER_LAUNCHER).unlink(missing_ok=True)
 
 
+def assets(game):
+    """The files a player needs from GameMaker's archive."""
+    files = {}
+    for entry in game.infolist():
+        if entry.is_dir() or not entry.filename.startswith('assets/'):
+            continue
+        name = entry.filename[7:]
+        if ('\\' in name or ':' in name or any(p in ('', '.', '..') for p in name.split('/'))
+                or (name not in GAME_FILES and not name.startswith('data/')) or name in files):
+            raise ValueError(f'Unexpected asset path: {name}')
+        files[name] = entry
+    missing = GAME_FILES - files.keys()
+    if missing:
+        raise ValueError(f'Incomplete game. Missing {sorted(missing)}.')
+    return files
+
+
+def unpack(upstream_path, stage, work, version, patch):
+    """Write the game's folder from the PortMaster package. `patch` turns its game file into ours."""
+    def write(name, data):
+        target = stage / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(0o755 if name == 'tools/splash' else 0o644)
+
+    port = work / 'original.port'
+    with ZipFile(upstream_path) as upstream:
+        for name in PACKAGE_FILES:
+            write(name, upstream.read('zeldadoi/' + name))
+        with upstream.open('zeldadoi/zeldadoi.port') as source, port.open('wb') as target:
+            shutil.copyfileobj(source, target)
+    with ZipFile(port) as game:
+        files = assets(game)
+        patched = patch(game.read(files.pop('game.droid')))
+        for name, entry in files.items():
+            write('game/' + name, game.read(entry))
+    port.unlink()
+    write('game/data.win', gmrunner.adapt(patched))
+    write('game/gmrunner.ini', gmrunner.CONFIG)
+    # The start screens read the version as a file bundled with the game.
+    write('game/patch-version.txt', (version + '\n').encode())
+    return patched
+
+
+def remove_old_player(destination, keep):
+    for name in OLD_PLAYER:
+        path = destination / name
+        if name in keep:
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
+
+
 def install(ports, upstream_path=None, refresh=True):
     ports = ports.resolve()
     ports.mkdir(parents=True, exist_ok=True)
@@ -181,8 +254,17 @@ def install(ports, upstream_path=None, refresh=True):
     legacy = prepare_legacy(ports)
     ensure_game_stopped(destination)
     manifest = json.loads((ROOT / 'manifest.json').read_text())
-    patch = (ROOT / 'patches/game.droid.bsdiff').read_bytes()
-    verify(patch, manifest['patch_sha256'], 'Patch')
+    delta = (ROOT / 'patches/game.droid.bsdiff').read_bytes()
+    verify(delta, manifest['patch_sha256'], 'Patch')
+    player = (ROOT / PLAYER).read_bytes()
+    verify(player, manifest['player_sha256'], 'Player')
+
+    def patch(original):
+        verify(original, manifest['original_game_sha256'], 'Original game')
+        patched = apply_patch(original, delta, manifest['patched_game_size'])
+        verify(patched, manifest['patched_game_sha256'], 'Patched game')
+        return patched
+
     with tempfile.TemporaryDirectory(prefix='.doi-install-', dir=ports) as temporary:
         work = Path(temporary)
         if upstream_path is None:
@@ -194,41 +276,24 @@ def install(ports, upstream_path=None, refresh=True):
         verify(upstream_path.read_bytes(), manifest['upstream_sha256'], 'PortMaster package')
         print('Applying the patch...', flush=True)
         stage = work / GAME_DIR
-        stage.mkdir()
-        with ZipFile(upstream_path) as upstream:
-            for entry in upstream.infolist():
-                if not entry.filename.startswith('zeldadoi/') or entry.is_dir():
-                    continue
-                relative = Path(entry.filename.removeprefix('zeldadoi/'))
-                if relative.is_absolute() or '..' in relative.parts:
-                    raise ValueError('Invalid package path.')
-                if relative.as_posix() in ('port.json', 'gameinfo.xml'):
-                    continue
-                target = stage / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(upstream.read(entry))
-                target.chmod(0o755 if relative.as_posix() in ('gmloadernext.aarch64', 'tools/splash') else 0o644)
-        game_archive = stage / 'zeldadoi.port'
-        rebuilt_archive = work / 'patched.port'
-        with ZipFile(game_archive) as game:
-            original = game.read('assets/game.droid')
-            verify(original, manifest['original_game_sha256'], 'Original game')
-            patched = apply_patch(original, patch, manifest['patched_game_size'])
-            verify(patched, manifest['patched_game_sha256'], 'Patched game')
-            with ZipFile(rebuilt_archive, 'w') as rebuilt:
-                for entry in game.infolist():
-                    rebuilt.writestr(entry, patched if entry.filename == 'assets/game.droid' else game.read(entry))
-                # The start screens read the version as a file bundled with the game.
-                rebuilt.writestr('assets/patch-version.txt', manifest['version'] + '\n')
-        rebuilt_archive.replace(game_archive)
-        shutil.copyfile(ROOT / 'gameinfo.xml', stage / 'gameinfo.xml')
-        shutil.copyfile(ROOT / 'README.md', stage / 'README.md')
-        for helper in ('controller.py', 'updater.py', 'install.py'):
-            shutil.copyfile(ROOT / helper, stage / helper)
+        patched = unpack(upstream_path, stage, work, manifest['version'], patch)
+        (stage / PLAYER).write_bytes(player)
+        (stage / PLAYER).chmod(0o755)
+        for name in ('gameinfo.xml', 'README.md', 'controller.py', 'updater.py', 'install.py', 'gmrunner.py'):
+            shutil.copyfile(ROOT / name, stage / name)
+        for source in (ROOT / 'license').iterdir():
+            shutil.copyfile(source, stage / 'license' / source.name)
         (stage / 'patch-version.txt').write_text(manifest['version'] + '\n')
-        if manifest.get('save_schema', 0) >= 1:
-            backup_legacy_saves(legacy or destination, work, manifest['save_schema'])
-            (stage / 'save-schema.txt').write_text(str(manifest['save_schema']) + '\n')
+        # An update from inside the game of a release before 2.3.0 is run by that release. It checks
+        # the game in this archive and needs gmloader.json to recover from a power loss.
+        # The launcher removes both.
+        keep = ()
+        if not refresh and (destination / 'gmloader.json').is_file():
+            keep = ('zeldadoi.port', 'gmloader.json')
+            with ZipFile(stage / 'zeldadoi.port', 'w', ZIP_DEFLATED) as archive:
+                archive.writestr('assets/game.droid', patched)
+        backup_saves(legacy or destination, work, manifest['save_schema'])
+        (stage / 'save-schema.txt').write_text(str(manifest['save_schema']) + '\n')
         staged_launcher = work / LAUNCHER
         shutil.copyfile(ROOT / LAUNCHER, staged_launcher)
         staged_launcher.chmod(0o755)
@@ -242,6 +307,7 @@ def install(ports, upstream_path=None, refresh=True):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 source.replace(target)
         staged_launcher.replace(ports / LAUNCHER)
+        remove_old_player(destination, keep)
     remove_legacy_installer(ports)
     if refresh:
         refresh_artwork(ports)

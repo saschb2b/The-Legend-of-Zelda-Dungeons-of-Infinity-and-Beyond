@@ -9,8 +9,7 @@ from zipfile import ZipFile
 
 import build
 import install
-from tests.host.test_install import binary_patch
-from hashlib import sha256
+from tests.host.test_install import make_payload, package
 
 
 class InstallIntegrationTests(unittest.TestCase):
@@ -19,66 +18,76 @@ class InstallIntegrationTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.payload = self.root / 'payload'
-        (self.payload / 'patches').mkdir(parents=True)
-        self.original = b'original game'
-        self.patched = b'patched game'
-        self.delta = binary_patch([(0, len(self.patched), 0)], b'', self.patched, len(self.patched))
-        (self.payload / 'patches/game.droid.bsdiff').write_bytes(self.delta)
-        for name in ('README.md', 'controller.py', 'updater.py', 'install.py', 'gameinfo.xml', install.LAUNCHER):
-            (self.payload / name).write_text('fixture')
         self.upstream = self.root / 'upstream.zip'
-        self.make_upstream()
-        self.manifest = {
-            'version': 'test', 'patch_sha256': sha256(self.delta).hexdigest(),
-            'upstream_sha256': sha256(self.upstream.read_bytes()).hexdigest(),
-            'original_game_sha256': sha256(self.original).hexdigest(),
-            'patched_game_sha256': sha256(self.patched).hexdigest(),
-            'patched_game_size': len(self.patched),
-        }
+        self.upstream.write_bytes(package(b'original game'))
+        self.manifest = make_payload(self.payload, b'original game', b'patched game', self.upstream.read_bytes())
         self.ports = self.root / 'ports'
         self.game = self.ports / install.GAME_DIR
+        # A release before 2.3.0, with GameMaker's player.
         (self.game / 'savedata').mkdir(parents=True)
         (self.game / 'savedata/Users').write_bytes(b'precious save')
-        (self.game / 'zeldadoi.port').write_bytes(b'existing game')
+        (self.game / 'save-schema.txt').write_text('3\n')
+        (self.game / 'gmloader.json').write_text('{"save_dir":"savedata"}')
+        (self.game / 'gmloadernext.aarch64').write_bytes(b'old player')
+        (self.game / 'lib/arm64-v8a').mkdir(parents=True)
+        (self.game / 'lib/arm64-v8a/libm.so').write_bytes(b'old library')
+        with ZipFile(self.game / 'zeldadoi.port', 'w') as port:
+            port.writestr('assets/game.droid', b'existing game')
         (self.ports / install.LAUNCHER).write_text('existing launcher')
         self.addCleanup(patch.stopall)
         patch.object(install, 'ROOT', self.payload).start()
+        patch.object(install.gmrunner, 'adapt', lambda game: b'adapted ' + game).start()
         patch.object(install, 'ensure_game_stopped').start()
 
-    def make_upstream(self, extra=None):
-        buffer = io.BytesIO()
-        with ZipFile(buffer, 'w') as port:
-            port.writestr('assets/game.droid', self.original)
-            port.writestr('assets/audio.ogg', b'unchanged audio')
-        with ZipFile(self.upstream, 'w') as archive:
-            archive.writestr('zeldadoi/zeldadoi.port', buffer.getvalue())
-            archive.writestr('zeldadoi/gmloadernext.aarch64', b'runner')
-            archive.writestr('zeldadoi/cover.png', b'cover')
-            if extra:
-                archive.writestr(extra, b'untrusted path')
-
-    def run_install(self):
+    def run_install(self, refresh=True):
         (self.payload / 'manifest.json').write_text(json.dumps(self.manifest))
-        install.install(self.ports, self.upstream, refresh=False)
+        with patch.object(install, 'refresh_artwork'):
+            install.install(self.ports, self.upstream, refresh)
+
+    def port(self):
+        with ZipFile(self.game / 'zeldadoi.port') as port:
+            return port.read('assets/game.droid')
 
     def assert_preserved(self):
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'precious save')
-        self.assertEqual((self.game / 'zeldadoi.port').read_bytes(), b'existing game')
+        self.assertEqual(self.port(), b'existing game')
+        self.assertEqual((self.game / 'gmloadernext.aarch64').read_bytes(), b'old player')
         self.assertEqual((self.ports / install.LAUNCHER).read_text(), 'existing launcher')
         self.assertFalse(list(self.ports.glob('.doi-install-*')))
 
-    def test_install_and_reinstall_preserve_saves_and_assets(self):
+    def test_install_and_reinstall_replace_the_player_and_preserve_saves(self):
         for _ in range(2):
             self.run_install()
-            with ZipFile(self.game / 'zeldadoi.port') as port:
-                self.assertEqual(port.read('assets/game.droid'), self.patched)
-                self.assertEqual(port.read('assets/audio.ogg'), b'unchanged audio')
+            self.assertEqual({path.relative_to(self.game).as_posix() for path in self.game.rglob('*') if path.is_file()}, {
+                install.PLAYER, 'savedata/Users', 'save-schema.txt', 'save-backups/before-own-player.zip',
+                'license/GPL-3.0.txt', *install.PACKAGE_FILES,
+                'game/data.win', 'game/gmrunner.ini', 'game/patch-version.txt',
+                *(f'game/{name}' for name in install.GAME_FILES - {'game.droid'}),
+                'README.md', 'gameinfo.xml', 'patch-version.txt', 'controller.py', 'updater.py', 'install.py', 'gmrunner.py'})
+            self.assertEqual((self.game / 'game/data.win').read_bytes(), b'adapted patched game')
+            self.assertEqual((self.game / 'game/audiogroup1.dat').read_bytes(), b'unchanged audiogroup1.dat')
             self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'precious save')
-            self.assertEqual((self.game / 'patch-version.txt').read_text(), 'test\n')
-            self.assertEqual((self.game / 'controller.py').read_text(), 'fixture')
-            self.assertTrue((self.ports / install.LAUNCHER).stat().st_mode & 0o111)
+            for name in ('patch-version.txt', 'game/patch-version.txt'):
+                self.assertEqual((self.game / name).read_text(), '1.6.0\n')
+            for program in (self.game / install.PLAYER, self.game / 'tools/splash', self.ports / install.LAUNCHER):
+                self.assertTrue(program.stat().st_mode & 0o111)
+            with ZipFile(self.game / 'save-backups/before-own-player.zip') as archive:
+                self.assertEqual(archive.read('Users'), b'precious save')
+
+    def test_an_update_run_by_an_old_release_gets_the_files_it_checks(self):
+        self.run_install(refresh=False)
+        self.assertEqual(self.port(), b'patched game')
+        self.assertEqual(json.loads((self.game / 'gmloader.json').read_text()), {'save_dir': 'savedata'})
+        self.assertFalse((self.game / 'gmloadernext.aarch64').exists())
+        self.assertFalse((self.game / 'lib').exists())
+        # The launcher removes them. Later updates come from the new release and need neither.
+        (self.game / 'zeldadoi.port').unlink()
+        (self.game / 'gmloader.json').unlink()
+        self.run_install(refresh=False)
+        self.assertFalse((self.game / 'zeldadoi.port').exists())
 
     def test_inventory_migration_backup_survives_reinstallation(self):
+        (self.game / 'save-schema.txt').unlink()
         self.manifest['save_schema'] = 2
         self.run_install()
         backup = self.game / 'save-backups/before-inventory-v1.zip'
@@ -92,7 +101,7 @@ class InstallIntegrationTests(unittest.TestCase):
         self.assertEqual((self.game / 'save-schema.txt').read_text(), '2\n')
 
     def test_every_checksum_failure_keeps_the_existing_install(self):
-        for field in ('patch_sha256', 'upstream_sha256', 'original_game_sha256', 'patched_game_sha256'):
+        for field in ('patch_sha256', 'player_sha256', 'upstream_sha256', 'original_game_sha256', 'patched_game_sha256'):
             with self.subTest(field=field):
                 digest = self.manifest[field]
                 self.manifest[field] = '0' * 64
@@ -103,7 +112,6 @@ class InstallIntegrationTests(unittest.TestCase):
 
     def test_content_upgrade_backs_up_schema_two_saves_once(self):
         (self.game / 'save-schema.txt').write_text('2\n')
-        self.manifest['save_schema'] = 3
         self.run_install()
         backup = self.game / 'save-backups/before-content-v3.zip'
         snapshot = backup.read_bytes()
@@ -115,19 +123,37 @@ class InstallIntegrationTests(unittest.TestCase):
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), b'Topaz and challenge settings')
         self.assertEqual((self.game / 'save-schema.txt').read_text(), '3\n')
 
-    def test_archive_traversal_fails_before_commit(self):
-        self.make_upstream('zeldadoi/../../escape')
-        self.manifest['upstream_sha256'] = sha256(self.upstream.read_bytes()).hexdigest()
-        with self.assertRaisesRegex(ValueError, 'Invalid package path'):
-            self.run_install()
-        self.assert_preserved()
-        self.assertFalse((self.root / 'escape').exists())
-
     def test_running_game_blocks_the_install(self):
         install.ensure_game_stopped.side_effect = RuntimeError('Close the game')
         with self.assertRaisesRegex(RuntimeError, 'Close the game'):
             self.run_install()
         self.assert_preserved()
+
+
+class HandheldPlayerTests(unittest.TestCase):
+    def program(self, libraries, glibc, machine=183):
+        """The parts of an ELF program that the check reads: one loaded segment with its dynamic section."""
+        names = b'\0' + b'\0'.join(name.encode() for name in libraries) + f'\0GLIBC_2.17\0GLIBC_2.{glibc}\0'.encode()
+        start, table = 176, 176 + len(names)
+        dynamic = b''.join(struct.pack('<qQ', 1, names.index(name.encode())) for name in libraries)
+        dynamic += struct.pack('<qQ', 5, 0x400000 + start) + bytes(16)
+        header = b'\x7fELF\x02\x01' + bytes(12) + struct.pack('<HI', machine, 1) + struct.pack('<2Q', 0, 64)
+        header = header[:32] + struct.pack('<Q', 64) + bytes(14) + struct.pack('<2H', 56, 2)
+        header = header.ljust(64, b'\0')
+        size = table + len(dynamic)
+        header += struct.pack('<2I6Q', 1, 5, 0, 0x400000, 0, size, size, 4096)
+        header += struct.pack('<2I6Q', 2, 6, table, 0x400000 + table, 0, len(dynamic), len(dynamic), 8)
+        return header + names + dynamic
+
+    def test_only_programs_every_handheld_can_start_pass(self):
+        from platforms.portmaster.build import verify
+        good = self.program(['libc.so.6', 'libSDL2-2.0.so.0'], 27)
+        self.assertEqual(verify(good), good)
+        for program, reason in ((self.program(['libc.so.6'], 27, machine=62), 'arm64'), (b'#!/bin/sh', 'arm64'),
+                                (self.program(['libc.so.6', 'libavcodec.so.58'], 27), 'libavcodec'),
+                                (self.program(['libc.so.6'], 34), 'glibc 2.34')):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                verify(program)
 
 
 class BuildTests(unittest.TestCase):
@@ -174,10 +200,10 @@ class ReleaseTests(unittest.TestCase):
         import package_release
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / 'installer/patches').mkdir(parents=True)
-            names = (*package_release.PAYLOAD_FILES, package_release.INSTALLER_LAUNCHER)
-            for name in names:
-                package_release.source(root, name).write_text(name)
+            for name in (*package_release.PAYLOAD_FILES, package_release.INSTALLER_LAUNCHER):
+                path = package_release.source(root, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
             (root / 'game.droid').write_bytes(b'game must not ship')
             (root / 'runtime-tests.droid').write_bytes(b'test build must not ship')
             first, second = root / 'a.zip', root / 'b.zip'
@@ -189,7 +215,8 @@ class ReleaseTests(unittest.TestCase):
                     package_release.INSTALLER_LAUNCHER,
                     *(package_release.PAYLOAD_DIR + '/' + name for name in package_release.PAYLOAD_FILES),
                 })
-                self.assertTrue(archive.getinfo(package_release.INSTALLER_LAUNCHER).external_attr >> 16 & 0o111)
+                for program in (package_release.INSTALLER_LAUNCHER, package_release.PAYLOAD_DIR + '/beyond.aarch64'):
+                    self.assertTrue(archive.getinfo(program).external_attr >> 16 & 0o111)
             with self.assertRaises(FileExistsError):
                 package_release.write_archive(root, first)
 

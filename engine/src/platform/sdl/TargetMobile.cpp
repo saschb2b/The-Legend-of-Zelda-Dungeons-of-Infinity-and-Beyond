@@ -34,6 +34,7 @@ const TargetInfo& target() {
 #endif
         true,   // fixedScreen
         0, 0,   // screen size: the display's
+        false,  // windowIsScreen
         true,   // gles
         true,   // sdlControllers
         2,      // mouseStick: right stick, with a controller

@@ -4,8 +4,10 @@ import io
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import uuid
@@ -16,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 INSTALLER = ROOT / 'installer'
 sys.path.insert(0, str(INSTALLER))
+import install
 from install import GAME_DIR, LAUNCHER, LEGACY_GAME_DIR
 
 
@@ -25,10 +28,35 @@ def remote(host, control, command, data=None):
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=120).stdout
 
 
-def copy(host, control, source, destination):
-    options = ['-o', f'ControlPath={control}'] if control else []
-    subprocess.run(['scp', *options, '-o', 'BatchMode=yes', str(source), f'{host}:{destination}'],
-                   check=True, timeout=120)
+def installation(game, version=None):
+    """A tar archive of a complete installation with this game file, as the installer writes it."""
+    player = ROOT / '.build/portmaster' / install.PLAYER
+    if not player.exists():
+        raise SystemExit('Build the handheld player first: python3 -m platforms.portmaster.build')
+    output = io.BytesIO()
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory) / 'installation'
+        install.unpack(ROOT / '.build/port.zip', folder, Path(directory), version or '', lambda original: game)
+        if not version:
+            (folder / 'game/patch-version.txt').unlink()
+        for source in (player, *(INSTALLER / name for name in ('controller.py', 'updater.py', 'install.py')),
+                       ROOT / 'platforms/gmrunner.py'):
+            shutil.copy(source, folder)
+        (folder / 'savedata').mkdir()
+        with tarfile.open(fileobj=output, mode='w') as archive:
+            archive.add(folder, '.')
+    return output.getvalue()
+
+
+# Runs on the device. Its copy of the launcher starts the test installation without the updater.
+WRITE_LAUNCHER = '''
+text=LAUNCHER_TEXT
+for old,new in [('python3 "$GAMEDIR/updater.py" serve --game-dir "$GAMEDIR" --parent "$$"','sleep 3600'),('GAMEDIR="/$directory/ports/zeldadoi-beyond"','GAMEDIR='+repr(STAGE))]:
+ if text.count(old)!=1: raise RuntimeError('Unrecognised launcher boundary: '+old)
+ text=text.replace(old,new)
+launcher.write_text(text)
+launcher.chmod(0o755)
+'''
 
 
 def summarize(report):
@@ -99,47 +127,24 @@ def main():
     created = False
     captures = set()
     try:
-        setup = '''import hashlib,json,pathlib,shutil,urllib.request
+        setup = '''import hashlib,json,pathlib,urllib.request
 source=pathlib.Path(SOURCE)
-stage=pathlib.Path(STAGE)
-launcher=pathlib.Path(LAUNCHER)
 running=json.load(urllib.request.urlopen('http://127.0.0.1:1234/runningGame',timeout=5))
 if running.get('msg') != 'NO GAME RUNNING': raise RuntimeError('Close the running game before testing.')
-saves={str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (source/'savedata').rglob('*') if p.is_file()}
-print(json.dumps(saves))
-shutil.copytree(source,stage,ignore=shutil.ignore_patterns('savedata','test-savedata','log.txt'))
-config=json.loads((stage/'gmloader.json').read_text())
-config['save_dir']='harness-savedata'
-(stage/'harness-savedata').mkdir()
-if FILTER: (stage/'harness-savedata'/'nova-test-filter.txt').write_text('\\n'.join(FILTER)+'\\n')
-for enabled,name in [(CAPTURE_ARCADE,'nova-arcade-capture-enabled.txt'),(CAPTURE_CONTEXT,'nova-context-capture-enabled.txt'),(CAPTURE,'nova-capture-enabled.txt'),(CAPTURE_UPDATES,'nova-update-capture-enabled.txt'),(CAPTURE_PROFILES,'nova-profile-capture-enabled.txt')]:
- if enabled: (stage/'harness-savedata'/name).touch()
-(stage/'gmloader.json').write_text(json.dumps(config))
-text=LAUNCHER_TEXT
-service='python3 "$GAMEDIR/updater.py" serve --game-dir "$GAMEDIR" --parent "$$"'
-if text.count(service)!=1: raise RuntimeError('Updater service boundary missing.')
-text=text.replace(service, 'sleep 3600')
-anchor='GAMEDIR="/$directory/ports/zeldadoi-beyond"'
-if text.count(anchor)!=1: raise RuntimeError('Unrecognised launcher layout.')
-text=text.replace(anchor,'GAMEDIR='+repr(str(stage)))
-launcher.write_text(text)
-launcher.chmod(0o755)
+print(json.dumps({str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (source/'savedata').rglob('*') if p.is_file()}))
 '''
+        staging = '''import pathlib
+stage=pathlib.Path(STAGE)
+launcher=pathlib.Path(LAUNCHER)
+if FILTER: (stage/'savedata'/'nova-test-filter.txt').write_text('\\n'.join(FILTER)+'\\n')
+for enabled,name in [(CAPTURE_ARCADE,'nova-arcade-capture-enabled.txt'),(CAPTURE_CONTEXT,'nova-context-capture-enabled.txt'),(CAPTURE,'nova-capture-enabled.txt'),(CAPTURE_UPDATES,'nova-update-capture-enabled.txt'),(CAPTURE_PROFILES,'nova-profile-capture-enabled.txt')]:
+ if enabled: (stage/'savedata'/name).touch()
+''' + WRITE_LAUNCHER
         constants = f'FILTER={args.suite!r}\nCAPTURE_ARCADE={args.capture_arcade!r}\nCAPTURE_CONTEXT={args.capture_context!r}\nCAPTURE={args.capture!r}\nCAPTURE_UPDATES={args.capture_updates!r}\nCAPTURE_PROFILES={args.capture_profiles!r}\nSOURCE={source!r}\nSTAGE={stage!r}\nLAUNCHER={launcher!r}\nLAUNCHER_TEXT={(INSTALLER / LAUNCHER).read_text()!r}\n'
-        snapshot, staging = setup.split('shutil.copytree', 1)
-        before = json.loads(request('python3 -', (constants + snapshot).encode()))
+        before = json.loads(request('python3 -', (constants + setup).encode()))
         created = True
-        request('python3 -', (constants + 'import json,pathlib,shutil\nsource=pathlib.Path(SOURCE)\nstage=pathlib.Path(STAGE)\nlauncher=pathlib.Path(LAUNCHER)\nshutil.copytree' + staging).encode())
-        for helper in ('controller.py', 'updater.py', 'install.py'):
-            copy(args.host, args.control_path, INSTALLER / helper, stage + '/' + helper)
-        with tempfile.TemporaryDirectory() as directory:
-            port_path = Path(directory) / 'runtime.port'
-            with ZipFile(ROOT / '.build/original.port') as original, ZipFile(port_path, 'w') as port:
-                for entry in original.infolist():
-                    port.writestr(entry, game_bytes if entry.filename == 'assets/game.droid' else original.read(entry))
-                if args.patch_version:
-                    port.writestr('assets/patch-version.txt', args.patch_version + '\n')
-            copy(args.host, args.control_path, port_path, stage + '/zeldadoi.port')
+        request(f'mkdir -p {shlex.quote(stage)} && tar -xf - -C {shlex.quote(stage)}', installation(game_bytes, args.patch_version))
+        request('python3 -', (constants + staging).encode())
         launch_code = f'''import urllib.request,time
 urllib.request.urlopen('http://127.0.0.1:1234/reloadgames',timeout=5).read()
 time.sleep(2)
@@ -149,7 +154,7 @@ print(urllib.request.urlopen(r,timeout=10).read().decode())
         print(request('python3 -', launch_code.encode()).decode().strip(), flush=True)
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
-            data = request(f'cat {shlex.quote(stage + "/harness-savedata/nova-test-report.json")} 2>/dev/null || true')
+            data = request(f'cat {shlex.quote(stage + "/savedata/nova-test-report.json")} 2>/dev/null || true')
             if data:
                 try:
                     report = json.loads(data)
@@ -171,10 +176,10 @@ print(urllib.request.urlopen(r,timeout=10).read().decode())
                             request('source /etc/profile; grim ' + shlex.quote(path))
                             (args.report_dir / f'{capture}-sample{sample + 2}.png').write_bytes(request('cat ' + shlex.quote(path)))
                     captures.add(capture)
-                    request('touch ' + shlex.quote(stage + '/harness-savedata/nova-capture-done.txt'))
+                    request('touch ' + shlex.quote(stage + '/savedata/nova-capture-done.txt'))
                     # Large screenshots over a slow link can outlast the fixed limit; each capture shows progress.
                     deadline = max(deadline, time.monotonic() + 60)
-            error = request(f'grep -A5 "ERROR in action" {shlex.quote(stage + "/log.txt")} 2>/dev/null || true')
+            error = request(f'grep -A5 "^\\[gml\\] error" {shlex.quote(stage + "/log.txt")} 2>/dev/null || true')
             if error:
                 raise RuntimeError('Game runner failed: ' + error.decode(errors='replace'))
             time.sleep(2)
@@ -184,7 +189,7 @@ print(urllib.request.urlopen(r,timeout=10).read().decode())
             frames = request('python3 -', f'''import io,pathlib,sys,zipfile
 output=io.BytesIO()
 with zipfile.ZipFile(output,'w') as archive:
- for path in sorted(pathlib.Path({stage + '/harness-savedata'!r}).glob('nova-context-motion-*.png')):
+ for path in sorted(pathlib.Path({stage + '/savedata'!r}).glob('nova-context-motion-*.png')):
   archive.write(path,path.name)
 sys.stdout.buffer.write(output.getvalue())
 '''.encode())
@@ -208,7 +213,7 @@ stage=pathlib.Path(STAGE)
 for p in pathlib.Path('/proc').iterdir():
  if not p.name.isdigit(): continue
  try:
-  if (p/'cwd').resolve()==stage and b'gmloadernext' in (p/'cmdline').read_bytes(): os.kill(int(p.name),signal.SIGTERM)
+  if (p/'cwd').resolve()==stage and b'beyond.aarch64' in (p/'cmdline').read_bytes(): os.kill(int(p.name),signal.SIGTERM)
  except (OSError,ProcessLookupError): pass
 time.sleep(2)
 saves={str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (source/'savedata').rglob('*') if p.is_file()}
