@@ -10,7 +10,7 @@ These versions identify the patch, independently of the original game's version.
 
 ### What's changed
 
-- Bombing your way into Hyrule Castle no longer ends in a black screen with only the HUD and buttons visible. This stopped every new adventure on Android, in the browser, on Switch and in the desktop player. Building the first castle floor went past a limit in gmRunner, the player those versions use. All later floors and save rooms were affected too.
+- Bombing your way into Hyrule Castle no longer ends in a black screen with only the HUD and buttons visible. It depended on the random floor and stopped about two in three new adventures on Android, in the browser, on Switch and in the desktop player. Filling the ceiling around larger rooms went past a limit in gmRunner, the player those versions use. Later floors and save rooms could fail the same way.
 - Rooms on those platforms use all their properties again. Push blocks that reveal a hidden chest were missing from every room that should have them, and other room details were ignored.
 
 ROCKNIX and PortMaster use the original GameMaker player and had neither problem. The floor layouts there are unchanged.
