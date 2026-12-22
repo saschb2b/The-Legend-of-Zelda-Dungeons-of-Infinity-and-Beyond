@@ -1827,9 +1827,15 @@ void Graphics::drawTileData(int tileset, uint32_t data, int frame, double x, dou
                  rotate ? -90 : 0, col, a, hw, hh);
 }
 
-void Graphics::drawTilemap(const Layer& L, const LayerElement& e) { drawTilemapAt(e, L.x + e.x, L.y + e.y); }
+void Graphics::drawTilemap(const Layer& L, const LayerElement& e) {
+    ::Engine* game = rt_.native.get();
+    const int layer = L.id;
+    if (!game || !game_picks_tiles(game, layer)) drawTilemapAt(e, L.x + e.x, L.y + e.y);
+    else drawTilemapAt(e, L.x + e.x, L.y + e.y, [&](int x, int y, uint32_t tile) { return game_tile(game, layer, x, y, tile); });
+}
 
-void Graphics::drawTilemapAt(const LayerElement& e, double ox, double oy) {
+void Graphics::drawTilemapAt(const LayerElement& e, double ox, double oy,
+                             const std::function<uint32_t(int, int, uint32_t)>& pick) {
     if (e.tileset < 0 || static_cast<size_t>(e.tileset) >= rt_.dw.backgrounds.size()) return;
     const Background& ts = rt_.dw.backgrounds[e.tileset];
     if (!ts.tileWidth || !ts.tileHeight || !ts.columns || e.tiles.size() < static_cast<size_t>(e.tilesX) * e.tilesY) return;
@@ -1841,9 +1847,11 @@ void Graphics::drawTilemapAt(const LayerElement& e, double ox, double oy) {
     int cx1 = std::min(static_cast<int>(e.tilesX) - 1, static_cast<int>((projX_ + projW_ - ox) / ts.tileWidth));
     int cy1 = std::min(static_cast<int>(e.tilesY) - 1, static_cast<int>((projY_ + projH_ - oy) / ts.tileHeight));
     for (int ty = cy0; ty <= cy1; ty++)
-        for (int tx = cx0; tx <= cx1; tx++)
-            drawTileData(e.tileset, e.tiles[static_cast<size_t>(ty) * e.tilesX + tx] & mask, frame, ox + tx * ts.tileWidth,
-                         oy + ty * ts.tileHeight, 0xFFFFFF, 1);
+        for (int tx = cx0; tx <= cx1; tx++) {
+            uint32_t tile = e.tiles[static_cast<size_t>(ty) * e.tilesX + tx] & mask;
+            if (tile && pick) tile = pick(tx, ty, tile);
+            if (tile) drawTileData(e.tileset, tile, frame, ox + tx * ts.tileWidth, oy + ty * ts.tileHeight, 0xFFFFFF, 1);
+        }
 }
 
 void Graphics::drawRoomPass() {

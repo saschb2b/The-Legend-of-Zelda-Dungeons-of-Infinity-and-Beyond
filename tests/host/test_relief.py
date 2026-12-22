@@ -10,7 +10,7 @@ from pathlib import Path
 GAME = Path(__file__).resolve().parents[2] / 'engine/game'
 RIM, TILE, WALL_HEIGHT, LOW = 5, 8, 34, -22
 WALL, ABOVE, COVER, UNDER, ROOF, INNER = 1, 2, 4, 8, 16, 32
-PASS_RIM, PASS_LOWER, PASS_UPPER, PASS_ROOF = range(4)
+PASS_LOWER_RIM, PASS_LOWER, PASS_RIM, PASS_UPPER, PASS_ROOF = range(5)
 
 
 class Stairs(c.Structure):
@@ -36,7 +36,7 @@ class Relief(c.Structure):
 
 def room(rows, rim):
     """Cells of a room drawn as text, with the rim filled around it."""
-    kinds = {'#': WALL | ROOF | COVER | INNER, '.': COVER | INNER, '_': INNER, 'T': WALL | COVER | INNER, 'o': ABOVE | COVER | INNER}
+    kinds = {'#': WALL | ROOF | COVER | INNER, '.': COVER | INNER, '_': INNER}
     w, h = len(rows[0]) + 2 * RIM, len(rows) + 2 * RIM
     cells = [rim] * (w * h)
     for y, row in enumerate(rows):
@@ -56,15 +56,15 @@ class ReliefTests(unittest.TestCase):
                        check=True)
         cls.lib = c.CDLL(str(library))
         cls.lib.relief_build.restype = c.POINTER(Relief)
-        cls.lib.relief_build.argtypes = [c.c_char_p, c.c_int, c.c_int, c.c_double, c.c_double, c.c_bool, c.POINTER(Stairs), c.c_int]
+        cls.lib.relief_build.argtypes = [c.c_char_p, c.c_int, c.c_int, c.c_double, c.c_double, c.POINTER(Stairs), c.c_int]
         cls.lib.relief_free.argtypes = [c.POINTER(Relief)]
         cls.lib.relief_height.restype = c.c_double
         cls.lib.relief_height.argtypes = [c.POINTER(Relief), c.c_double, c.c_double, c.c_bool]
 
-    def build(self, rows, rim=WALL | ROOF | COVER, forest=False, stairs=()):
+    def build(self, rows, rim=WALL | ROOF | COVER, stairs=()):
         cells, w, h = room(rows, rim)
         list_ = (Stairs * max(1, len(stairs)))(*stairs)
-        relief = self.lib.relief_build(cells, w, h, 0, 0, forest, list_, len(stairs))
+        relief = self.lib.relief_build(cells, w, h, 0, 0, list_, len(stairs))
         self.assertTrue(relief)
         self.addCleanup(self.lib.relief_free, relief)
         return relief
@@ -100,18 +100,23 @@ class ReliefTests(unittest.TestCase):
         self.assertGreater(front, 0)
         self.assertLessEqual(front, WALL_HEIGHT * 0.35 + 0.001)
 
+    def test_a_step_in_a_side_wall_leaves_it_as_high_as_before(self):
+        # The beam beside a door of the lower floor.
+        plain, beam = '######' + '.' * 20 + '######', '######' + '.' * 19 + '#######'
+        stepped = self.build(['#' * 32] * 6 + [plain] * 5 + [beam] * 2 + [plain] * 9 + ['#' * 32] * 6)
+        straight = self.cavern()
+        for y in range(6, 22):
+            self.assertEqual(self.height(stepped, 30, y), self.height(straight, 30, y))
+
     def test_every_tile_of_the_room_is_drawn_once(self):
-        for name, relief in (('indoors', self.cavern()),
-                             ('forest', self.build(['TTTTTTTTTTTT', 'TToo....ooTT', 'TT........TT', 'TT........TT'] * 5,
-                                                   rim=WALL | COVER, forest=True))):
-            with self.subTest(name):
-                m = relief.contents
-                drawn = Counter((x, y) for left, right, y, _ in self.quads(relief, PASS_UPPER) for x in range(left, right))
-                inner = {(x, y) for x in range(RIM, m.w - RIM) for y in range(RIM, m.h - RIM)}
-                self.assertEqual(set(drawn), inner)
-                self.assertEqual(set(drawn.values()), {1})
-                rim = {(x, y) for left, right, y, _ in self.quads(relief, PASS_RIM) for x in range(left, right)}
-                self.assertFalse(rim & inner)
+        relief = self.cavern()
+        m = relief.contents
+        drawn = Counter((x, y) for left, right, y, _ in self.quads(relief, PASS_UPPER) for x in range(left, right))
+        inner = {(x, y) for x in range(RIM, m.w - RIM) for y in range(RIM, m.h - RIM)}
+        self.assertEqual(set(drawn), inner)
+        self.assertEqual(set(drawn.values()), {1})
+        rim = {(x, y) for left, right, y, _ in self.quads(relief, PASS_RIM) for x in range(left, right)}
+        self.assertFalse(rim & inner)
 
     def test_ceiling_goes_on_past_both_sides(self):
         def roof(relief):
@@ -124,6 +129,17 @@ class ReliefTests(unittest.TestCase):
         # Without a ceiling at the edge nothing covers what lies beyond.
         relief = self.build(['#' * 32] * 6 + ['######' + '.' * 26] * 4 + ['#' * 32] * 6, rim=COVER)
         self.assertFalse({(x, y) for x, y in roof(relief) if x >= relief.contents.w - RIM})
+
+    def test_lower_floor_goes_on_past_the_room(self):
+        # Water reaches the west edge of the room, the upper floor its east edge.
+        relief = self.build(['_' * 16 + '.' * 16] * 28, rim=0)
+        m = relief.contents
+        rim = {(x, y): quad for left, right, y, quad in self.quads(relief, PASS_LOWER_RIM) for x in range(left, right)}
+        self.assertIn((RIM - 1, RIM + 10), rim)
+        self.assertEqual({corner.z for corner in rim[RIM - 1, RIM + 10]}, {LOW})
+        self.assertFalse([1 for x, y in rim if RIM <= x < m.w - RIM and RIM <= y < m.h - RIM])
+        relief = self.build(['.' * 32] * 28, rim=COVER)
+        self.assertFalse(list(self.quads(relief, PASS_LOWER_RIM)))
 
     def test_strips_meet_without_gaps(self):
         relief = self.cavern()
@@ -147,14 +163,10 @@ class ReliefTests(unittest.TestCase):
             self.assertLess(climb[0], LOW * 0.9)
         self.assertTrue(list(self.quads(relief, PASS_LOWER)))
 
-    def test_forest_goes_on_past_the_edge(self):
-        relief = self.build(['T' * 32] * 28, rim=WALL | COVER, forest=True)
-        self.assertFalse(relief.contents.sky)
-        self.assertFalse(relief.contents.indoors)
-        self.assertTrue(list(self.quads(relief, PASS_RIM)))
-
     def test_open_sky_is_seen_above_a_room_without_a_back_wall(self):
-        self.assertTrue(self.build(['.' * 32] * 28, rim=0).contents.sky)
+        outside = self.build(['.' * 32] * 28, rim=0)
+        self.assertTrue(outside.contents.sky)
+        self.assertFalse(outside.contents.indoors)
         self.assertFalse(self.cavern().contents.sky)
 
     def test_points_outside_the_model_have_a_height(self):

@@ -69,11 +69,33 @@ void Engine::restore() {
 }
 
 void Engine::drawOn(int surface) {
+    drawOn(surface, 0, 0, rt.gfx->surfaceWidth(surface), rt.gfx->surfaceHeight(surface), 0, 0);
+}
+
+void Engine::drawOn(int surface, int left, int top, int width, int height, double x, double y) {
     Graphics& g = *rt.gfx;
     if (!g.surfaceExists(surface)) return;
-    g.bindAndSetup(g.surfaces_[static_cast<size_t>(surface)], g.surfaceWidth(surface), g.surfaceHeight(surface));
+    g.restoreState({g.surfaces_[static_cast<size_t>(surface)], left, top, width, height, x, y,
+                    static_cast<double>(width), static_cast<double>(height), 0});
     g.renderer().setWorld(kIdentity);
     g.drawZ = 0;
+}
+
+void Engine::drawTiles(int layer, uint32_t (*pick)(Engine*, void*, int, int, uint32_t), void* context) {
+    const Layer* found = rt.layerById(layer);
+    if (!found || !found->visible) return;
+    // Its scripts may add layers or elements.
+    const Value begin = found->scriptBegin, end = found->scriptEnd;
+    const std::vector<int32_t> elements = found->elements;
+    const double x = found->x, y = found->y;
+    rt.runLayerScript(layer, begin, DRAW_NORMAL);
+    for (int32_t id : elements) {
+        const LayerElement* map = rt.elementById(id);
+        if (map && map->type == ElementType::Tilemap)
+            rt.gfx->drawTilemapAt(*map, x + map->x, y + map->y,
+                                  [&](int tx, int ty, uint32_t tile) { return pick(this, context, tx, ty, tile); });
+    }
+    rt.runLayerScript(layer, end, DRAW_NORMAL);
 }
 
 // ---- The C interface
@@ -178,6 +200,8 @@ bool engine_tiles(Engine* e, int tilemap, Tiles* tiles) {
     return true;
 }
 
+void engine_draw_tiles(Engine* e, int layer, TilePick pick, void* context) { e->drawTiles(layer, pick, context); }
+
 int engine_view(Engine* e) { return e->rt.viewCurrent; }
 void engine_camera(Engine* e, double* x, double* y) {
     const Camera* camera = e->rt.cameraForView(e->rt.viewCurrent);
@@ -214,6 +238,9 @@ void draw_rect(Engine* e, double left, double top, double right, double bottom, 
 int canvas_create(Engine* e, int width, int height) { return graphics(e).surfaceCreate(width, height); }
 void canvas_free(Engine* e, int canvas) { graphics(e).surfaceFree(canvas); }
 void canvas_begin(Engine* e, int canvas) { e->drawOn(surfaceOf(e, canvas)); }
+void canvas_begin_part(Engine* e, int canvas, int left, int top, int width, int height, double x, double y) {
+    e->drawOn(surfaceOf(e, canvas), left, top, width, height, x, y);
+}
 void canvas_draw(Engine* e, int canvas, double x, double y, double width, double height, uint32_t rgb, double alpha) {
     graphics(e).drawSurfaceStretched(surfaceOf(e, canvas), x, y, width, height, gameColor(rgb), alpha);
 }

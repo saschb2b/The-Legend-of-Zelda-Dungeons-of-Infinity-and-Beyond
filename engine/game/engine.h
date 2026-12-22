@@ -53,6 +53,10 @@ typedef struct Tiles {
 } Tiles;
 #define TILE_INDEX 0x7FFFF
 bool engine_tiles(Engine *e, int tilemap, Tiles *tiles);
+// Draws the tiles of a layer with the layer's own scripts. `pick` gets each one with its place on the map
+// and returns what to show there: the same, another one, or 0 for none.
+typedef uint32_t (*TilePick)(Engine *e, void *context, int x, int y, uint32_t tile);
+void engine_draw_tiles(Engine *e, int layer, TilePick pick, void *context);
 
 // ---- Drawing. Matrices are in the game's layout: 16 numbers, applied to row vectors.
 typedef struct Corner {
@@ -84,6 +88,8 @@ void draw_rect(Engine *e, double left, double top, double right, double bottom, 
 int canvas_create(Engine *e, int width, int height);
 void canvas_free(Engine *e, int canvas);
 void canvas_begin(Engine *e, int canvas);  // draw on it, flat and pixel for pixel, until draw_restore
+// The same on a part of it that shows the room from the point (x, y).
+void canvas_begin_part(Engine *e, int canvas, int left, int top, int width, int height, double x, double y);
 void canvas_draw(Engine *e, int canvas, double x, double y, double width, double height, uint32_t rgb, double alpha);
 
 int mesh_create(Engine *e, const Corner *corners, int count);  // triangles kept by the graphics chip

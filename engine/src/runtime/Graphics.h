@@ -230,7 +230,9 @@ public:
     // Tile maps: the tileset's current animation frame, one tile, and a whole tile map at a position.
     int tilesetFrame(int tileset) const;
     void drawTileData(int tileset, uint32_t data, int frame, double x, double y, uint32_t col, double a);
-    void drawTilemapAt(const struct LayerElement& e, double x, double y);
+    // `pick` may show another tile at a column and row, or none for 0.
+    void drawTilemapAt(const struct LayerElement& e, double x, double y,
+                       const std::function<uint32_t(int, int, uint32_t)>& pick = {});
 
     // GML texture handles (sprite_get_texture, surface_get_texture): a texture page index, or
     // kSurfaceTexBase + surface id; -1 is "no texture".

@@ -32,7 +32,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(gmcore STATIC
   game/game.c
   game/hd2d.c
+  game/props.c
   game/relief.c
+  game/rooms.c
   src/native/Native.cpp
   src/data/DataWin.cpp
   src/vm/Bytecode.cpp

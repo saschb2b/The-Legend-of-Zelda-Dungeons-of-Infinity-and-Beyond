@@ -9,13 +9,12 @@ extern "C" {
 #endif
 
 #define RELIEF_RIM 5     // tiles the model reaches past the room, so that no gap opens behind a raised edge
-#define RELIEF_WALL 34   // height of an indoor wall in pixels
-#define RELIEF_TREE 20   // and of trees
+#define RELIEF_WALL 34   // height of a wall in pixels
 #define RELIEF_LOW -22   // the lower floor
 
 enum {
     CELL_WALL = 1,   // rises from the upper floor
-    CELL_ABOVE = 2,  // drawn over the player: roofs, treetops, door frames
+    CELL_ABOVE = 2,  // drawn over the player, like door frames
     CELL_COVER = 4,  // the upper floor or anything on it
     CELL_UNDER = 8,  // rises from the lower floor
     CELL_ROOF = 16,  // a ceiling
@@ -27,7 +26,7 @@ typedef struct Stairs {
     bool north;        // rises to the north
 } Stairs;
 
-typedef enum Pass { PASS_RIM, PASS_LOWER, PASS_UPPER, PASS_ROOF } Pass;
+typedef enum Pass { PASS_LOWER_RIM, PASS_LOWER, PASS_RIM, PASS_UPPER, PASS_ROOF } Pass;
 
 typedef struct Part {  // sixteen rows of tiles of one pass
     Pass pass;
@@ -50,10 +49,8 @@ typedef struct Relief {
     int corner_count;
 } Relief;
 
-// `cells` holds w * h tiles with the rim. The model starts at (x, y). In the forest the trees go on
-// past every edge.
-Relief *relief_build(const uint8_t *cells, int w, int h, double x, double y, bool forest,
-                     const Stairs *stairs, int stair_count);
+// `cells` holds w * h tiles with the rim. The model starts at (x, y).
+Relief *relief_build(const uint8_t *cells, int w, int h, double x, double y, const Stairs *stairs, int stair_count);
 void relief_free(Relief *relief);
 // Height of the floor at a point. Below the upper floor when `deep`, and on every stair.
 double relief_height(const Relief *relief, double x, double y, bool deep);

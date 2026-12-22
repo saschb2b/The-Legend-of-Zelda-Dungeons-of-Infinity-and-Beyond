@@ -77,6 +77,15 @@ static double *sink(const Relief *m, const uint8_t *cells) {
     return z;
 }
 
+// A single step in the line of a wall hides nothing behind it.
+static bool rises(const double *z, const uint8_t *cells, int tx, int ty, int w, int h) {
+    for (int row = ty; row < h && row < ty + 4 && (cells[row * w + tx] & CELL_WALL); row++) {
+        const double *at = &z[(row + 1) * (w + 1) + tx];
+        if (most(at[0], at[1]) > RELIEF_WALL / 2) return true;
+    }
+    return false;
+}
+
 // The camera looks over the walls south of a floor from behind. They stay low so that their doors,
 // cracks and lights remain visible, and the walls beside them slope down to meet them.
 static bool cut_away(double *z, const uint8_t *cells, int w, int h) {
@@ -88,6 +97,8 @@ static bool cut_away(double *z, const uint8_t *cells, int w, int h) {
         for (int ty = 1; ty < h; ty++) {
             if (!(cells[ty * w + tx] & CELL_WALL)) {
                 behind = 4;
+            } else if (behind == 4 && !rises(z, cells, tx, ty, w, h)) {
+                behind = 0;
             } else if (behind > 0) {
                 behind--;
                 part[ty * stride + tx] = part[ty * stride + tx + 1] = 0.35;
@@ -110,26 +121,6 @@ static bool cut_away(double *z, const uint8_t *cells, int w, int h) {
         }
     free(part);
     return true;
-}
-
-// Trees have no straight edges: round their slopes off.
-static double *soften(double *z, int w, int h) {
-    const int stride = w + 1;
-    for (int turn = 0; turn < 2; turn++) {
-        double *soft = numbers(stride * (h + 1), 0);
-        if (!soft) return z;
-        for (int ty = 0; ty <= h; ty++)
-            for (int tx = 0; tx <= w; tx++) {
-                const double *at = &z[ty * stride + tx];
-                const int left = tx > 0 ? -1 : 0, right = tx < w ? 1 : 0;
-                const int up = ty > 0 ? -stride : 0, down = ty < h ? stride : 0;
-                soft[ty * stride + tx] = (at[0] * 4 + (at[left] + at[right] + at[up] + at[down]) * 2 + at[left + up] +
-                                          at[right + up] + at[left + down] + at[right + down]) / 16;
-            }
-        free(z);
-        z = soft;
-    }
-    return z;
 }
 
 // A doorway is painted on the wall around it, so it rises with that wall.
@@ -233,14 +224,10 @@ static bool add_mesh(Mesh *mesh, Pass pass, const double *z, const uint8_t *only
     return done;
 }
 
-static void scale(double *z, int count, double by) {
-    for (int i = 0; i < count; i++) z[i] *= by;
-}
-
-static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only, bool forest) {
+static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only) {
     const int w = m->w, h = m->h, tiles = w * h, corners = (w + 1) * (h + 1), band = RELIEF_RIM + 5;
     bool deep = false;
-    m->sky = !forest;
+    m->sky = true;
     for (int ty = 0; ty < h; ty++)
         for (int tx = 0; tx < w; tx++) {
             const uint8_t c = given[ty * w + tx];
@@ -251,26 +238,17 @@ static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only
     if (m->indoors) close_doorways(cells, given, w, h);
 
     Mesh mesh = {m, 0};
-    const double high = m->indoors ? RELIEF_WALL : RELIEF_TREE;
     m->heights = raise(cells, CELL_WALL, w, h);
     if (!m->heights) return false;
-    scale(m->heights, corners, high);
-    double *roofs = NULL;
-    if (m->indoors) {
-        if (!cut_away(m->heights, cells, w, h)) return false;
-    } else {
-        // Treetops reach over the ground beside their trunks.
-        m->heights = soften(m->heights, w, h);
-        roofs = raise(cells, CELL_WALL | CELL_ABOVE, w, h);
-        if (!roofs) return false;
-        scale(roofs, corners, high);
-        roofs = soften(roofs, w, h);
-    }
+    for (int i = 0; i < corners; i++) m->heights[i] *= RELIEF_WALL;
+    if (!cut_away(m->heights, cells, w, h)) return false;
     bool done = true;
     if (deep) {
         m->depths = sink(m, cells);
+        for (int c = 0; c < tiles; c++) only[c] = !(cells[c] & (CELL_INNER | CELL_WALL | CELL_COVER));
+        done = add_mesh(&mesh, PASS_LOWER_RIM, m->depths, only);
         for (int c = 0; c < tiles; c++) only[c] = cells[c] & CELL_INNER;
-        done = add_mesh(&mesh, PASS_LOWER, m->depths, only);
+        done = done && add_mesh(&mesh, PASS_LOWER, m->depths, only);
     }
     // Beyond a roof under the open sky there is nothing to show.
     for (int c = 0; c < tiles; c++) only[c] = !(cells[c] & CELL_INNER) && (cells[c] & (CELL_WALL | CELL_COVER));
@@ -287,13 +265,10 @@ static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only
             if (c & CELL_INNER) only[ty * w + tx] = (c & CELL_ABOVE) || (m->indoors && (c & CELL_WALL) && outer);
             else only[ty * w + tx] = beside && (c & CELL_ROOF);
         }
-    done = done && add_mesh(&mesh, PASS_ROOF, roofs ? roofs : m->heights, only);
-    free(roofs);
-    return done;
+    return done && add_mesh(&mesh, PASS_ROOF, m->heights, only);
 }
 
-Relief *relief_build(const uint8_t *given, int w, int h, double x, double y, bool forest, const Stairs *stairs,
-                     int stair_count) {
+Relief *relief_build(const uint8_t *given, int w, int h, double x, double y, const Stairs *stairs, int stair_count) {
     Relief *m = calloc(1, sizeof *m);
     uint8_t *cells = malloc((size_t)w * (size_t)h * 2);
     if (stair_count > 0 && m) m->stairs = malloc((size_t)stair_count * sizeof *stairs);
@@ -306,7 +281,7 @@ Relief *relief_build(const uint8_t *given, int w, int h, double x, double y, boo
             m->stair_count = stair_count;
         }
         memcpy(cells, given, (size_t)w * (size_t)h);
-        done = build(m, cells, given, cells + w * h, forest);
+        done = build(m, cells, given, cells + w * h);
     }
     free(cells);
     if (done) return m;

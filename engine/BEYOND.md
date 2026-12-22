@@ -12,7 +12,9 @@ GameMaker's bytecode was too slow for a view that rebuilds a room as a 3D model,
 | --- | --- | --- |
 | `game/` | C11 | This game's own code. `engine.h` is everything it may use |
 | `game/hd2d.c`, `game/hd2d_shaders.h` | C11 | The HD-2D view |
-| `game/relief.c` | C11 | The raised model of a room. Plain data in and out, tested by `tests/host/test_relief.py` |
+| `game/relief.c` | C11 | The raised model of a room's floors and walls. Plain data in and out, tested by `tests/host/test_relief.py` |
+| `game/props.c` | C11 | Houses, trees, furniture and other scenery made of tiles, and how they stand. Tested by `tests/host/test_props.py` |
+| `game/rooms.c` | C11 | Reads the level and keeps the models of the rooms around the player |
 | `src/native/` | C++17 | Joins `game/` to the engine |
 | `src/` | C++17 | Loader, script interpreter, runtime, renderer and platforms |
 
@@ -25,11 +27,18 @@ GameMaker's bytecode was too slow for a view that rebuilds a room as a 3D model,
 
 C++ exceptions must not cross a C function. `call_original` keeps an error until the C function has returned.
 
+## Before ROCKNIX can use it
+
+- On a full screen `window_get_width` and `window_get_height` must report the display. They report the game's own 1600×900 window, so a 4:3 screen gets the 16:9 layout between black bars.
+- The installer has to write the game file that `platforms/gmrunner.py` prepares, and the launcher has to start the player from `tools/portmaster/build.sh` with the existing saves.
+- The device suite has to pass on a 4:3 and a 16:9 device.
+
 ## Changes from gmRunner
 
 - Own code in C: `game/`, `src/native/` and the hooks that call it.
 - Collision masks in games made with GameMaker 2024.6 or newer cover only the sprite's bounding box. They were read as the full sprite, which gave thirteen sprites a wrong shape, among them every sword.
 - Things created during play go to the front of their layer's list, so older ones are drawn over them, as in [GameMaker](https://github.com/YoYoGames/GameMaker-Bugs/issues/10290). They were added at its end, which drew torches, pots and machines over Link.
+- `game/` can draw a tile layer in place of the engine, or pick for each of its tiles what the engine shows there. The renderer asks before it draws a layer that `game/` has claimed.
 - Repeated shader values no longer end a drawing batch.
 - Browser: the `player` target, pauses while loading, page controls, half-size world canvas on touch devices and loops that WebGL accepts.
 - Android: private storage, this game's touch controls and phone vibration.
