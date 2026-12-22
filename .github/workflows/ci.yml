@@ -45,7 +45,7 @@ jobs:
           python -m tests.portable.check
       - name: Run the device suite in the PC player
         run: python tools/doi.py test
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-report
           path: .build/build-report.json
@@ -78,7 +78,7 @@ jobs:
         run: |
           python3 -m platforms.android.build --platform android-36.1
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 .build/android/doi-beyond-installer-debug.apk
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-test
           path: .build/android/doi-beyond-installer-debug.apk
@@ -128,7 +128,7 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs doi-beyond-installer.apk
           sha256sum doi-beyond-installer.apk > doi-beyond-installer.apk.sha256
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-installer-${{ github.ref_name }}
           path: |
