@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "runtime/Builtins.h"
+#include "runtime/Single.h"
 #include "util/Utf8.h"
 
 namespace gm {
@@ -38,16 +39,18 @@ GMFN(string) {
     if (argc > 1 && ARG(0).isString()) return Value(formatPlaceholders(S(0), args + 1, argc - 1));
     return Value(ARG(0).toString());
 }
-GMFN(int64) { return Value::i64(ARG(0).toInt64()); }
-GMFN(is_string) { return boolV(ARG(0).isString()); }
-// Any plain number, int32 included (variables written with pop.v.i hold int32s); not bools or int64s.
-GMFN(is_real) { return boolV(ARG(0).isReal() || ARG(0).type() == VT::Int32); }
-GMFN(is_array) { return boolV(ARG(0).isArray()); }
-GMFN(is_undefined) { return boolV(ARG(0).isUndefined()); }
-GMFN(is_bool) { return boolV(ARG(0).type() == VT::Bool); }
-GMFN(is_int32) { return boolV(ARG(0).type() == VT::Int32); }
-GMFN(is_int64) { return boolV(ARG(0).type() == VT::Int64); }
-GMFN(is_ptr) { return boolV(ARG(0).type() == VT::Ptr); }
+GMFN(int64) {
+    if (ARG(0).isString()) return Value::i64(std::strtoll(ARG(0).str().c_str(), nullptr, 10));
+    return Value::i64(ARG(0).toInt64());
+}
+GMFN(is_string) { return truth(ARG(0).isString()); }
+GMFN(is_real) { return truth(ARG(0).isReal()); }  // not bools or int64s
+GMFN(is_array) { return truth(ARG(0).isArray()); }
+GMFN(is_undefined) { return truth(ARG(0).isUndefined()); }
+GMFN(is_bool) { return truth(ARG(0).type() == VT::Bool); }
+GMFN(is_int32) { return truth(ARG(0).type() == VT::Int32); }
+GMFN(is_int64) { return truth(ARG(0).type() == VT::Int64); }
+GMFN(is_ptr) { return truth(ARG(0).type() == VT::Ptr); }
 
 // ---- strings (indices are 1-based code points)
 static std::u32string u32(const Value& v) { return utf8Decode(v.toString()); }
@@ -70,7 +73,7 @@ GMFN(string_byte_at) {
 GMFN(string_ord_at) {  // the character code at a position (1-based, clamped like string_char_at)
     auto s = u32(ARG(0));
     int i = std::max(1, I(1));
-    if (static_cast<size_t>(i) > s.size()) return Value(-1.0);
+    if (static_cast<size_t>(i) > s.size()) return Value(0.0);
     return Value(static_cast<double>(s[i - 1]));
 }
 GMFN(string_set_byte_at) {  // (string, position, byte): a copy with that byte replaced
@@ -87,7 +90,9 @@ GMFN(string_copy) {
 }
 GMFN(string_delete) {
     auto s = u32(ARG(0));
-    int idx = std::max(1, I(1)), cnt = I(2);  // indexes below 1 mean the first character
+    int idx = I(1), cnt = I(2);
+    if (idx < 0) idx += static_cast<int>(s.size()) + 1;  // -1 is the last character
+    idx = std::max(1, idx);
     if (static_cast<size_t>(idx) > s.size() || cnt <= 0) return Value(utf8Encode(s));
     s.erase(idx - 1, cnt);
     return Value(utf8Encode(s));
@@ -101,8 +106,7 @@ GMFN(string_insert) {
 }
 GMFN(string_pos) {
     auto sub = u32(ARG(0)), s = u32(ARG(1));
-    if (sub.empty()) return Value(0.0);
-    size_t p = s.find(sub);
+    size_t p = s.find(sub);  // nothing is found at the start of every text
     return Value(p == std::u32string::npos ? 0.0 : static_cast<double>(p + 1));
 }
 GMFN(string_last_pos) {
@@ -113,7 +117,7 @@ GMFN(string_last_pos) {
 }
 GMFN(string_count) {
     std::string sub = S(0), s = S(1);
-    if (sub.empty()) return Value(0.0);
+    if (sub.empty()) return Value(static_cast<double>(u32(ARG(1)).size()));
     int n = 0;
     for (size_t p = s.find(sub); p != std::string::npos; p = s.find(sub, p + sub.size())) n++;
     return Value(static_cast<double>(n));
@@ -185,10 +189,10 @@ GMFN(sign) { double d = D(0); return Value(d > 0 ? 1.0 : (d < 0 ? -1.0 : 0.0)); 
 GMFN(floor) { return Value(std::floor(D(0))); }
 GMFN(ceil) { return Value(std::ceil(D(0))); }
 GMFN(round) {
-    // GameMaker rounds halves to even, like the CPU default.
-    return Value(std::nearbyint(D(0)));
+    // GameMaker rounds halves to even, like the CPU default, and never to -0.
+    return Value(std::nearbyint(D(0)) + 0.0);
 }
-GMFN(frac) { double d = D(0); return Value(d - std::trunc(d)); }
+GMFN(frac) { double whole; return Value(std::modf(D(0), &whole)); }
 GMFN(sqr) { double d = D(0); return Value(d * d); }
 GMFN(sqrt) { return Value(std::sqrt(std::max(0.0, D(0)))); }
 GMFN(power) { return Value(std::pow(D(0), D(1))); }
@@ -213,17 +217,20 @@ GMFN(darctan) { return Value(deg(std::atan(D(0)))); }
 GMFN(darctan2) { return Value(deg(std::atan2(D(0), D(1)))); }
 GMFN(degtorad) { return Value(rad(D(0))); }
 GMFN(radtodeg) { return Value(deg(D(0))); }
+// The smallest and the largest argument, as the kind of number it is.
 GMFN(min) {
     if (argc == 0) return Value(0.0);
-    double m = D(0);
-    for (int i = 1; i < argc; i++) m = std::min(m, D(i));
-    return Value(m);
+    int best = 0;
+    for (int i = 1; i < argc; i++)
+        if (D(i) < D(best)) best = i;
+    return args[best].isNumeric() ? args[best] : Value(D(best));
 }
 GMFN(max) {
     if (argc == 0) return Value(0.0);
-    double m = D(0);
-    for (int i = 1; i < argc; i++) m = std::max(m, D(i));
-    return Value(m);
+    int best = 0;
+    for (int i = 1; i < argc; i++)
+        if (D(i) > D(best)) best = i;
+    return args[best].isNumeric() ? args[best] : Value(D(best));
 }
 GMFN(mean) {
     if (argc == 0) return Value(0.0);
@@ -238,20 +245,20 @@ GMFN(median) {
     std::sort(v.begin(), v.end());
     return Value(v[(v.size() - 1) / 2]);
 }
-GMFN(clamp) { return Value(std::max(D(1), std::min(D(2), D(0)))); }
-GMFN(lerp) { return Value(D(0) + (D(1) - D(0)) * D(2)); }
-GMFN(lengthdir_x) { return Value(D(0) * std::cos(rad(D(1)))); }
-GMFN(lengthdir_y) { return Value(-D(0) * std::sin(rad(D(1)))); }
+GMFN(clamp) { return Value(std::min(std::max(D(0), D(1)), D(2))); }
+GMFN(lerp) { return Value(std::fma(D(1) - D(0), D(2), D(0))); }  // rounded once, as on ARM
+// Lengths and directions are single precision, like the positions and speeds they are made of.
+#define F(i) static_cast<float>(D(i))
+GMFN(lengthdir_x) { return Value(single::settle(F(0) * single::cosine(single::radians(F(1))), 0.00001f)); }
+GMFN(lengthdir_y) { return Value(single::settle(-(F(0) * single::sine(single::radians(F(1)))), 0.00001f)); }
 GMFN(point_direction) {
-    double d = deg(std::atan2(-(D(3) - D(1)), D(2) - D(0)));
-    if (d < 0) d += 360;
-    return Value(d);
+    const float right = F(2) - F(0), down = F(3) - F(1);
+    return Value(right == 0 && down == 0 ? 0.0f : single::direction(right, down));
 }
-GMFN(point_distance) { return Value(std::hypot(D(2) - D(0), D(3) - D(1))); }
+GMFN(point_distance) { return Value(single::length(F(2) - F(0), F(3) - F(1))); }
 GMFN(angle_difference) {
-    double d = std::fmod(D(0) - D(1) + 540.0, 360.0);
-    if (d < 0) d += 360;
-    return Value(d - 180.0);
+    const float turn = std::fmod(F(0) - F(1), 360.0f) + 540.0f;
+    return Value(std::fmod(turn, 360.0f) - 180.0f);
 }
 GMFN(dot_product) { return Value(D(0) * D(2) + D(1) * D(3)); }
 GMFN(dot_product_3d) { return Value(D(0) * D(3) + D(1) * D(4) + D(2) * D(5)); }
@@ -267,48 +274,40 @@ GMFN(lin_to_db) { return Value(D(0) > 0 ? 20 * std::log10(D(0)) : -INFINITY); }
 GMFN(db_to_lin) { return Value(std::pow(10.0, D(0) / 20)); }
 
 // ---- random
-// GameMaker's own formulas (YoYo's HTML5 runner), including the extra draws in irandom and
-// random_range, so seeded sequences match the real runner.
+// The draws each function takes are part of a seeded sequence, also where the answer is certain.
 GMFN(random) { return Value(rt.rng.next() * D(0)); }
 GMFN(random_range) {
     double a = D(0), b = D(1);
-    if (a == b) return Value(a);
     if (a > b) std::swap(a, b);
-    double r = a + rt.rng.next() * (b - a);
-    rt.rng.next();
-    return Value(r);
+    return Value(a + rt.rng.next() * (b - a));
 }
 GMFN(irandom) {
-    int32_t n = I(0);
-    int32_t sign = n < 0 ? -1 : 1;
-    double r = rt.rng.next() * (static_cast<double>(n) + sign);
-    rt.rng.next();
-    return Value(std::trunc(r));
+    int64_t n = ARG(0).toInt64();
+    return Value(static_cast<double>(n < 0 ? -rt.rng.below(1 - n) : rt.rng.below(n + 1)));
 }
 GMFN(irandom_range) {
-    int32_t a = I(0), b = I(1);
+    int64_t a = ARG(0).toInt64(), b = ARG(1).toInt64();
     if (a > b) std::swap(a, b);
-    return Value(a + std::trunc(rt.rng.next() * (static_cast<double>(b) - a + 1)));
+    return Value(static_cast<double>(a + rt.rng.below(b - a + 1)));
 }
 GMFN(choose) {
     if (argc == 0) return Value(0.0);
-    int i = static_cast<int>(std::floor(rt.rng.next() * argc));
-    return args[std::min(i, argc - 1)];
+    return args[rt.rng.bits() % static_cast<uint32_t>(argc)];
 }
 GMFN(randomize) {
-    int32_t s = rt.fixedSeed >= 0 ? static_cast<int32_t>(rt.fixedSeed) : static_cast<int32_t>(std::random_device{}());
-    rt.rng.seed(s);
-    return Value(static_cast<double>(s));
+    rt.rng.seed(rt.fixedSeed >= 0 ? static_cast<uint32_t>(rt.fixedSeed) : std::random_device{}());
+    return Value(static_cast<double>(rt.rng.currentSeed()));
 }
 GMFN(random_set_seed) {
-    rt.rng.seed(static_cast<int32_t>(ARG(0).toInt64()));
-    return Value();
+    rt.rng.seed(static_cast<uint32_t>(ARG(0).toInt64()));
+    return Value(0.0);
 }
 GMFN(random_get_seed) { return Value(static_cast<double>(rt.rng.currentSeed())); }
 
 // ---- colours (GameMaker colours are 0xBBGGRR)
 GMFN(make_color_rgb) {
-    return Value(static_cast<double>((I(0) & 0xFF) | ((I(1) & 0xFF) << 8) | ((I(2) & 0xFF) << 16)));
+    // Values above 255 or below 0 run into the next colour.
+    return Value(static_cast<double>(static_cast<int64_t>(I(0)) + static_cast<int64_t>(I(1)) * 256 + static_cast<int64_t>(I(2)) * 65536));
 }
 GMFN(color_get_red) { return Value(static_cast<double>(C(0) & 0xFF)); }
 GMFN(color_get_green) { return Value(static_cast<double>((C(0) >> 8) & 0xFF)); }
@@ -319,7 +318,7 @@ GMFN(merge_color) {
     uint32_t out = 0;
     for (int sh = 0; sh < 24; sh += 8) {
         double ca = (a >> sh) & 0xFF, cb = (b >> sh) & 0xFF;
-        out |= static_cast<uint32_t>(std::lround(ca + (cb - ca) * t)) << sh;
+        out |= static_cast<uint32_t>(ca + (cb - ca) * t) << sh;
     }
     return Value(static_cast<double>(out));
 }
@@ -417,27 +416,29 @@ GMFN(variable_global_set) {
 }
 GMFN(variable_global_exists) {
     Value* v = rt.vm.findGlobal(rt.vm.varIdForName(S(0)));
-    return boolV(v && !v->isUndefined());
+    return truth(v && !v->isUndefined());
 }
-static Instance* instArg(Runner& rt, Instance* self, Instance* other, const Value& v) {
+static Instance* instArg(Runner& rt, Instance* self, Instance* other, const Value& v, bool gone) {
     int t = v.toInt();
     if (t == INST_SELF) return self;
     if (t == INST_OTHER) return other;
-    if (t >= 100000) return rt.findById(t);
+    if (t >= 100000) return gone ? rt.findForAccess(t) : rt.findById(t);
     return rt.firstOf(t);
 }
+// Reading and writing also reach sleeping instances and those destroyed in this step. Asking whether
+// a variable exists does not.
 GMFN(variable_instance_get) {
-    Instance* i = instArg(rt, self, other, ARG(0));
+    Instance* i = instArg(rt, self, other, ARG(0), true);
     return i ? rt.vm.memberGet(i, rt.vm.varIdForName(S(1))) : Value();
 }
 GMFN(variable_instance_set) {
-    Instance* i = instArg(rt, self, other, ARG(0));
+    Instance* i = instArg(rt, self, other, ARG(0), true);
     if (i) rt.vm.memberSet(i, rt.vm.varIdForName(S(1)), ARG(2));
     return Value();
 }
 GMFN(variable_instance_exists) {
-    Instance* i = instArg(rt, self, other, ARG(0));
-    return boolV(i && rt.vm.memberExists(i, rt.vm.varIdForName(S(1))));
+    Instance* i = instArg(rt, self, other, ARG(0), false);
+    return truth(i && rt.vm.memberExists(i, rt.vm.varIdForName(S(1))));
 }
 GMFN(game_end) {
     rt.gameEnded = true;

@@ -71,11 +71,7 @@ bool sameValue(const Value& a, const Value& b) {
     return a.type() == b.type();
 }
 
-bool looselyEqual(const Value& a, const Value& b) {  // array_get_index / array_contains
-    if (a.isString() && b.isString()) return a.str() == b.str();
-    if (a.isNumeric() && b.isNumeric()) return std::fabs(a.num() - b.num()) <= 0.00001;
-    return sameValue(a, b);
-}
+bool looselyEqual(const Value& a, const Value& b) { return same(a, b, gCompareEpsilon); }  // array_get_index, array_contains
 
 }  // namespace
 
@@ -101,11 +97,19 @@ GMFN(array_get_index) {
         if (looselyEqual((*r)[i], ARG(1))) return Value(static_cast<double>(i));
     return Value(-1.0);
 }
+GMFN(array_contains) {  // (array, value, offset, length)
+    auto* r = rowOf(ARG(0));
+    if (!r) return truth(false);
+    Span sp = span(static_cast<int64_t>(r->size()), args, argc, 2);
+    for (int64_t i = sp.offset; sp.loops > 0; i += sp.step, sp.loops--)
+        if (looselyEqual((*r)[i], ARG(1))) return truth(true);
+    return truth(false);
+}
 GMFN(array_contains_ext) {  // (array, values, match_all, offset, length)
     auto* r = rowOf(ARG(0));
     auto* vals = rowOf(ARG(1));
-    if (!r || !vals) return boolV(false);
-    if (vals->empty()) return boolV(true);
+    if (!r || !vals) return truth(false);
+    if (vals->empty()) return truth(true);
     bool all = B(2);
     Span sp = span(static_cast<int64_t>(r->size()), args, argc, 3);
     size_t matches = 0;
@@ -113,26 +117,26 @@ GMFN(array_contains_ext) {  // (array, values, match_all, offset, length)
         bool m = std::any_of(vals->begin(), vals->end(), [&](const Value& v) { return looselyEqual((*r)[i], v); });
         if (m) {
             matches++;
-            if (!all) return boolV(true);
+            if (!all) return truth(true);
         }
     }
-    return boolV(matches == vals->size());
+    return truth(matches == vals->size());
 }
 GMFN(array_any) {
     auto* r = rowOf(ARG(0));
-    if (!r) return boolV(false);
+    if (!r) return truth(false);
     Span sp = span(static_cast<int64_t>(r->size()), args, argc, 2);
     for (int64_t i = sp.offset; sp.loops > 0; i += sp.step, sp.loops--)
-        if (call(rt, self, other, ARG(1), {(*r)[i], Value(static_cast<double>(i))}).truthy()) return boolV(true);
-    return boolV(false);
+        if (call(rt, self, other, ARG(1), {(*r)[i], Value(static_cast<double>(i))}).truthy()) return truth(true);
+    return truth(false);
 }
 GMFN(array_all) {
     auto* r = rowOf(ARG(0));
-    if (!r) return boolV(false);
+    if (!r) return truth(false);
     Span sp = span(static_cast<int64_t>(r->size()), args, argc, 2);
     for (int64_t i = sp.offset; sp.loops > 0; i += sp.step, sp.loops--)
-        if (!call(rt, self, other, ARG(1), {(*r)[i], Value(static_cast<double>(i))}).truthy()) return boolV(false);
-    return boolV(true);
+        if (!call(rt, self, other, ARG(1), {(*r)[i], Value(static_cast<double>(i))}).truthy()) return truth(false);
+    return truth(true);
 }
 GMFN(array_foreach) {
     Value arr = ARG(0);  // keeps the array alive while callbacks run
@@ -264,7 +268,7 @@ GMFN(array_shuffle) {
     Span sp = span(static_cast<int64_t>(r->size()), args, argc, 1);
     int64_t start = sp.step < 0 ? sp.offset - (sp.loops - 1) : sp.offset;
     std::vector<Value> out(r->begin() + start, r->begin() + start + sp.loops);
-    for (size_t i = out.size(); i > 1; i--) std::swap(out[i - 1], out[std::min(i - 1, static_cast<size_t>(rt.rng.next() * i))]);
+    if (D(1) < static_cast<double>(r->size())) rt.rng.shuffle(out.data(), out.size());
     return newArray(std::move(out));
 }
 GMFN(array_shuffle_ext) {
@@ -273,8 +277,7 @@ GMFN(array_shuffle_ext) {
     if (!r) return Value(0.0);
     Span sp = span(static_cast<int64_t>(r->size()), args, argc, 1);
     int64_t start = sp.step < 0 ? sp.offset - (sp.loops - 1) : sp.offset;
-    for (int64_t i = sp.loops; i > 1; i--)
-        std::swap((*r)[start + i - 1], (*r)[start + std::min(i - 1, static_cast<int64_t>(rt.rng.next() * i))]);
+    if (D(1) < static_cast<double>(r->size())) rt.rng.shuffle(r->data() + start, static_cast<size_t>(sp.loops));
     return Value(static_cast<double>(sp.loops));
 }
 GMFN(array_shift) {  // removes and returns the first element
@@ -483,7 +486,7 @@ GMFN(string_foreach) {
 
 void registerArrayBuiltins(Runner& rt) {
     GMREG(string_foreach);
-    GMREG(array_create_ext); GMREG(array_find_index); GMREG(array_get_index); GMREG(array_contains_ext);
+    GMREG(array_create_ext); GMREG(array_find_index); GMREG(array_get_index); GMREG(array_contains); GMREG(array_contains_ext);
     GMREG(array_any); GMREG(array_all); GMREG(array_foreach); GMREG(array_reduce); GMREG(array_filter);
     GMREG(array_filter_ext); GMREG(array_map); GMREG(array_map_ext); GMREG(array_copy_while); GMREG(array_unique);
     GMREG(array_unique_ext); GMREG(array_reverse); GMREG(array_reverse_ext); GMREG(array_shuffle);

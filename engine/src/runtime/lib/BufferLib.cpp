@@ -11,6 +11,7 @@
 #include "util/Hash.h"
 #include "runtime/Stores.h"
 #include "util/Stb.h"
+#include "util/Zlib.h"
 
 namespace gm {
 namespace {
@@ -94,8 +95,10 @@ float fromHalf(uint16_t h) {
 // Makes room for n bytes at pos. Grow buffers grow; wrap buffers wrap pos; fixed fail.
 bool reserve(Buffer& b, size_t& pos, size_t n) {
     if (pos + n <= b.data.size()) return true;
-    if (b.type == BUF_GROW) {
-        b.data.resize(pos + n);
+    if (b.type == BUF_GROW) {  // to twice the size until it fits
+        size_t size = std::max<size_t>(1, b.data.size());
+        while (size < pos + n) size *= 2;
+        b.data.resize(size);
         return true;
     }
     if (b.type == BUF_WRAP && !b.data.empty() && n <= b.data.size()) {
@@ -212,30 +215,6 @@ uint32_t crc32(const uint8_t* p, size_t n) {
     return ~c;
 }
 
-// zlib stream using stored (uncompressed) deflate blocks: valid for any zlib reader.
-std::vector<uint8_t> zlibStore(const uint8_t* p, size_t n) {
-    std::vector<uint8_t> out = {0x78, 0x01};
-    size_t i = 0;
-    do {
-        size_t len = std::min<size_t>(65535, n - i);
-        out.push_back(i + len >= n ? 1 : 0);
-        out.push_back(static_cast<uint8_t>(len));
-        out.push_back(static_cast<uint8_t>(len >> 8));
-        out.push_back(static_cast<uint8_t>(~len));
-        out.push_back(static_cast<uint8_t>(~len >> 8));
-        out.insert(out.end(), p + i, p + i + len);
-        i += len;
-    } while (i < n);
-    uint32_t a = 1, b = 0;
-    for (size_t k = 0; k < n; k++) {
-        a = (a + p[k]) % 65521;
-        b = (b + a) % 65521;
-    }
-    uint32_t adler = (b << 16) | a;
-    for (int s = 24; s >= 0; s -= 8) out.push_back(static_cast<uint8_t>(adler >> s));
-    return out;
-}
-
 // Clamps [offset, offset + size) to the buffer.
 void clampRange(const Buffer& b, long& off, long& size) {
     long total = static_cast<long>(b.data.size());
@@ -269,7 +248,7 @@ GMFN(buffer_delete) {
     if (buf(I(0))) g_buffers[I(0)].reset();
     return Value();
 }
-GMFN(buffer_exists) { return boolV(buf(I(0)) != nullptr); }
+GMFN(buffer_exists) { return truth(buf(I(0)) != nullptr); }
 GMFN(buffer_get_size) { Buffer* b = buf(I(0)); return Value(b ? static_cast<double>(b->data.size()) : 0.0); }
 GMFN(buffer_get_type) { Buffer* b = buf(I(0)); return Value(b ? static_cast<double>(b->type) : -1.0); }
 GMFN(buffer_get_alignment) { Buffer* b = buf(I(0)); return Value(b ? static_cast<double>(b->align) : 0.0); }
@@ -505,7 +484,7 @@ GMFN(buffer_compress) {  // (buffer, offset, size) -> new buffer with a zlib str
     clampRange(*b, off, size);
     auto out = std::make_unique<Buffer>();
     out->type = BUF_GROW;
-    out->data = zlibStore(b->data.data() + off, static_cast<size_t>(size));
+    out->data = zlibPack(b->data.data() + off, static_cast<size_t>(size));
     return Value(static_cast<double>(addBuffer(std::move(out))));
 }
 GMFN(buffer_decompress) {

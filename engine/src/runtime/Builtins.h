@@ -107,6 +107,9 @@ inline uint32_t argC(Value* args, int argc, int i, uint32_t def = 0xFFFFFF) {
 #define C(i) argC(args, argc, i)
 #define ARG(i) argv(args, argc, i)
 
+// Most of GameMaker's functions answer yes and no with the numbers 1 and 0. The type checks and a
+// few others answer with a bool, which JSON writes as true and false.
 inline Value boolV(bool b) { return Value(b ? 1.0 : 0.0); }
+inline Value truth(bool b) { return Value::boolean(b); }
 
 }  // namespace gm

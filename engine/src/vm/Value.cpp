@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <strings.h>
 
 #include "runtime/Instance.h"
 
@@ -95,12 +97,11 @@ void Value::releaseCounted() {
 int64_t Value::toInt64() const {
     switch (t_) {
         case VT::Real: {
-            double d = u_.r;
-            if (!std::isfinite(d)) return 0;
-            // Snap values that are within float noise of an integer (e.g. 2.9999999) before truncating.
-            double r = std::round(d);
-            if (std::fabs(d - r) < 1e-7) return static_cast<int64_t>(r);
-            return static_cast<int64_t>(d);
+            constexpr double kEnd = 9223372036854775808.0;  // 2^63: everything beyond stops at the ends
+            const double d = u_.r;
+            if (d >= kEnd) return INT64_MAX;
+            if (d <= -kEnd) return INT64_MIN;
+            return d == d ? static_cast<int64_t>(d) : 0;
         }
         case VT::Int32: case VT::Int64: case VT::Bool: return u_.i;
         default: return 0;
@@ -112,19 +113,14 @@ const std::string& Value::str() const { return t_ == VT::String ? u_.s->s : kEmp
 std::string formatReal(double d) {
     if (std::isnan(d)) return "NaN";
     if (std::isinf(d)) return d > 0 ? "inf" : "-inf";
-    char buf[64];
-    double r = std::round(d);
-    if (std::fabs(d - r) < 1e-9 && std::fabs(r) < 1e15) {
-        snprintf(buf, sizeof buf, "%.0f", r == 0 ? 0.0 : r);
-    } else {
-        snprintf(buf, sizeof buf, "%.2f", d);
-        if (std::string(buf) == "-0.00") return "0.00";
-    }
+    // Whole numbers without decimals, all others with two, also when these are zeros.
+    char buf[400];
+    const bool whole = d == std::floor(d) && std::fabs(d) < 1e18;
+    snprintf(buf, sizeof buf, whole ? "%.0f" : "%.2f", d == 0 ? 0.0 : d);
     return buf;
 }
 
 std::string_view (*gVarNameForString)(int32_t id) = nullptr;
-bool gGms2Strings = false;
 
 // GML text for a value inside an array or struct: strings are quoted there.
 static std::string nestedString(const Value& v, int depth);
@@ -157,12 +153,78 @@ static std::string nestedString(const Value& v, int depth) {
     return v.toString();
 }
 
+// The number a string starts with, if there is one.
+static bool leadingNumber(const std::string& s, double& out) {
+    char* end = nullptr;
+    out = std::strtod(s.c_str(), &end);
+    return end != s.c_str();
+}
+
+// Next to an int64 only the whole number at the start counts: "9.5" is 9, "1e1" is 1, "0xA" is 10.
+static bool leadingWhole(const std::string& s, int64_t& out) {
+    size_t i = s.find_first_not_of(" \t\r\n");
+    if (i != std::string::npos && (s[i] == '+' || s[i] == '-')) i++;
+    const bool hex = i != std::string::npos && s[i] == '0' && i + 1 < s.size() && (s[i + 1] | 32) == 'x';
+    char* end = nullptr;
+    out = std::strtoll(s.c_str(), &end, hex ? 16 : 10);
+    return end != s.c_str();
+}
+
+static Order orderWhole(int64_t x, int64_t y) { return x == y ? Order::Equal : x < y ? Order::Less : Order::Greater; }
+
+Order order(const Value& a, const Value& b, double epsilon) {
+    if (a.isNumeric() && b.isNumeric()) {
+        if (a.type() == VT::Int64 && b.type() == VT::Int64) return orderWhole(a.rawInt(), b.rawInt());
+        return orderNumbers(a.num(), b.num(), epsilon);
+    }
+    if (a.isString() && b.isString()) {
+        const int r = a.str().compare(b.str());
+        return r == 0 ? Order::Equal : r < 0 ? Order::Less : Order::Greater;
+    }
+    if ((a.isString() && b.isNumeric()) || (a.isNumeric() && b.isString())) {
+        const bool first = a.isString();
+        const std::string& text = first ? a.str() : b.str();
+        const Value& number = first ? b : a;
+        if (number.type() == VT::Int64) {
+            int64_t whole;
+            if (!leadingWhole(text, whole)) return Order::Unequal;
+            return first ? orderWhole(whole, number.rawInt()) : orderWhole(number.rawInt(), whole);
+        }
+        double value;
+        if (!leadingNumber(text, value)) return Order::Unequal;
+        return first ? orderNumbers(value, number.num(), epsilon) : orderNumbers(number.num(), value, epsilon);
+    }
+    if (a.type() != b.type()) return Order::Unequal;
+    switch (a.type()) {
+        case VT::Undefined: return Order::Equal;
+        case VT::Array: return a.arr() == b.arr() ? Order::Equal : Order::Unequal;
+        case VT::Object: return a.obj() == b.obj() ? Order::Equal : Order::Unequal;
+        case VT::Method: {
+            const GMMethod *x = a.method(), *y = b.method();
+            return x == y || (x && y && x->code == y->code && x->builtin == y->builtin) ? Order::Equal : Order::Unequal;
+        }
+        case VT::Ptr: return a.rawPtr() == b.rawPtr() ? Order::Equal : a.rawPtr() < b.rawPtr() ? Order::Less : Order::Greater;
+        default: return Order::Unequal;
+    }
+}
+
+bool same(const Value& a, const Value& b, double epsilon) {
+    if ((a.type() == VT::Bool && b.isString()) || (a.isString() && b.type() == VT::Bool)) {
+        const std::string& text = a.isString() ? a.str() : b.str();
+        const bool want = (a.isString() ? b : a).truthy();
+        if (strcasecmp(text.c_str(), "true") == 0) return want;
+        if (strcasecmp(text.c_str(), "false") == 0) return !want;
+        double value;
+        return leadingNumber(text, value) && (value > 0.5) == want;
+    }
+    return order(a, b, epsilon) == Order::Equal;
+}
+
 std::string Value::toString() const {
     switch (t_) {
         case VT::Real: return formatReal(u_.r);
         case VT::String: return u_.s->s;
-        case VT::Int32: case VT::Int64: return std::to_string(u_.i);
-        case VT::Bool: return gGms2Strings ? (u_.i ? "true" : "false") : std::to_string(u_.i);
+        case VT::Int32: case VT::Int64: case VT::Bool: return std::to_string(u_.i);
         case VT::Undefined: return "undefined";
         case VT::Array: case VT::Object: return containerString(*this, 0);
         case VT::Method: return "function";

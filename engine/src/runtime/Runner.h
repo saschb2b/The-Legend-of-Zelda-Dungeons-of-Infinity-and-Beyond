@@ -44,6 +44,14 @@ enum OtherKind : uint32_t {
     OTHER_USER0 = 10, OTHER_BROADCAST = 76
 };
 
+// An instance's collision mask placed in the room.
+struct Body {
+    const Sprite* sprite = nullptr;
+    const uint8_t* mask = nullptr;  // the shape of its frame; without one the bounding box decides
+    float x = 0, y = 0, xscale = 1, yscale = 1, angle = 0;
+    BBox box;
+};
+
 // GMS2 camera; views point at one. As YoYo's camera manager: ids are never reused, the default
 // camera comes first, each room creates one camera per view (destroyed when a non-persistent
 // room ends) and camera_create cameras last until camera_destroy.
@@ -155,6 +163,7 @@ struct ObjectEvents {
     std::unordered_map<uint64_t, Handler> handlers;               // resolved through parents
     bool hasDraw = false;
     bool hasMouse = false;  // any Mouse event
+    bool hasAnimationEnd = false;
 };
 
 class Runner {
@@ -198,12 +207,18 @@ public:
     Instance globalSelf;  // `self` for room creation code and other instance-less code
 
     // ---- instances
-    std::vector<Instance*> instances;  // creation order, includes deactivated, excludes freed
+    // GameMaker keeps them in lists, and games see the order of these: the room's list with
+    // `with (all)`, one for every object and its children with `with (object)`, one for every object
+    // alone in events. A new instance joins them at their end. One that is destroyed or put to sleep is
+    // passed over at once but leaves only with settle(); one that wakes joins again at the end.
+    std::vector<Instance*> instances;              // the room's list
+    std::vector<Instance*> asleep;                 // in the order they left it
+    std::vector<std::vector<Instance*>> byObject;  // without the children
+    std::vector<std::vector<Instance*>> members;   // with them
+    std::vector<Instance*> changed;                // put to sleep or woken since the last settle()
     std::unordered_map<int32_t, Instance*> byId;
-    std::vector<std::vector<Instance*>> byObject;  // direct members only
-    std::vector<std::vector<int32_t>> family;      // object -> itself + all descendants
     int32_t nextInstanceId = 100000;
-    uint64_t createCounter = 0;
+    uint64_t drawCounter = 0;
 
     Instance* createInstance(double x, double y, int32_t object, int32_t id = -1, bool runCreate = true);
     void destroyInstance(Instance* inst, bool runEvent = true);
@@ -216,21 +231,29 @@ public:
     Instance* firstOfIncludingInactive(int32_t object);
     // Expands a GML instance target (object, instance id, self/other/all) into live instances.
     void collectTargets(int32_t target, Instance* self, Instance* other, std::vector<Instance*>& out);
+    // The same instances in the order of a `with` loop.
+    void loopTargets(int32_t target, Instance* self, Instance* other, std::vector<Instance*>& out);
+    // The room's live instances (-1) or those of an object and its children, in list order. An object's
+    // that woke since the last settle() come after the others, the room's list shows them only then.
     template <typename F> void forEachInstanceOf(int32_t object, F&& f) {
-        if (object < 0) {
-            for (size_t i = 0; i < instances.size(); i++)
-                if (live(instances[i])) f(instances[i]);
-            return;
-        }
-        if (static_cast<size_t>(object) >= family.size()) return;
-        for (int32_t o : family[object])
-            for (size_t i = 0; i < byObject[o].size(); i++)
-                if (live(byObject[o][i])) f(byObject[o][i]);
+        if (object >= 0 && static_cast<size_t>(object) >= members.size()) return;
+        const std::vector<Instance*>& list = object < 0 ? instances : members[object];
+        for (size_t i = 0; i < list.size(); i++)
+            if (live(list[i])) f(list[i]);
+        if (object < 0) return;
+        for (size_t i = 0; i < changed.size(); i++)
+            if (!changed[i]->listed && live(changed[i]) && objectIs(changed[i]->object, object)) f(changed[i]);
     }
     static bool live(const Instance* i) { return !i->destroyed && i->active; }
     bool objectIs(int32_t object, int32_t ancestor) const;
     int instanceCountOf(int32_t object);
     void setActive(Instance* inst, bool active);
+    // Brings the lists up to date, as GameMaker does after every kind of event.
+    void settle();
+    // Makes the instance one of another object (instance_change).
+    void changeObject(Instance* inst, int32_t object);
+    // Puts it after the others at its depth, or on its layer: GMS2 then draws it before them.
+    void joinDepth(Instance* inst);
 
     // ---- events
     const Handler* findHandler(int32_t object, uint32_t type, uint32_t subtype) const;
@@ -238,6 +261,11 @@ public:
     // names; `subtype` becomes the object of the event found.
     const Handler* findEvent(int32_t object, uint32_t type, uint32_t& subtype) const;
     bool performEvent(Instance* inst, uint32_t type, uint32_t subtype, Instance* other = nullptr);
+    // Runs the event in every instance that has it, object by object, each object's in list order. Those
+    // destroyed or put to sleep before their turn are left out, those made or woken meanwhile wait.
+    void performAll(uint32_t type, uint32_t subtype);
+    // The objects with that event, their own or a parent's, in ascending order.
+    const std::vector<int32_t>& objectsWith(uint32_t type, uint32_t subtype) const;
     // Asynchronous events (Async - HTTP 62, Dialog 63, Save/Load 72, ...): queued with the
     // contents of their async_load ds_map and dispatched after Begin Step.
     void queueAsync(uint32_t subtype, std::vector<std::pair<std::string, Value>> fields);
@@ -323,7 +351,7 @@ public:
     double score = 0, lives = -1, health = 100;
 
     struct SavedRoom {
-        std::vector<Instance*> instances;
+        std::vector<Instance*> instances, asleep;
         std::vector<Tile> tiles;
         std::vector<Layer> layers;
         std::unordered_map<int32_t, LayerElement> layerElements;
@@ -343,21 +371,21 @@ public:
     int32_t roomNext(int32_t r) const;
     int32_t roomPrevious(int32_t r) const;
 
-    // ---- motion / geometry helpers
-    struct BBox {
-        double left, top, right, bottom;
-        bool valid;
-    };
-    BBox bbox(const Instance* inst) const;
+    // ---- bounding boxes and collisions
+    const BBox& bbox(const Instance* inst) const;
+    // The instance's mask where it is, or where it would be at (x, y).
+    Body body(const Instance* inst) const;
+    Body bodyAt(const Instance* inst, double x, double y) const;
+    bool meets(const Body& body, const Instance* inst) const;
     // inst's bounding box at (x, y) over any set tile of a tilemap element (YoYo's
     // Tilemap_InstancePlace without per-pixel tile masks).
     bool tilemapPlace(const Instance* inst, double x, double y, int32_t element);
-    BBox bboxAt(const Instance* inst, double x, double y) const;
-    bool instancesCollide(const Instance* a, double ax, double ay, const Instance* b) const;
-    bool pointInInstance(const Instance* inst, double px, double py, bool precise) const;
+    bool pointInInstance(const Instance* inst, double x, double y, bool precise) const;
     bool rectInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const;
     bool lineInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const;
-    bool circleInInstance(const Instance* inst, double cx, double cy, double rx, double ry, bool precise) const;
+    bool circleInInstance(const Instance* inst, double x, double y, double radius, bool precise) const;
+    bool ellipseInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const;
+    uint32_t spriteShapes = 0;  // changes with any sprite's size, origin or mask
     int32_t maskSprite(const Instance* inst) const;
     int imageNumber(const Instance* inst) const;
 
@@ -395,6 +423,10 @@ private:
     void leaveRoom();
     void buildCollisionPairs();
     std::map<int32_t, std::set<int32_t>> collisionPairs;  // object -> objects it's tested against
+    std::unordered_map<uint64_t, std::vector<int32_t>> having_;  // event -> objectsWith()
+    void join(Instance* inst);
+    template <typename F> void unlist(F&& leaves);
+    void clearInstances();
     void advanceImage(Instance* inst);
     void wrapImage(Instance* inst);
     void runInstanceCreate(Instance* inst, int32_t creationCode, int32_t preCreateCode = -1);
@@ -410,7 +442,7 @@ private:
     void updateViews();
     void sweepDestroyed();
     void debugDump();
-    void freeInstance(Instance* inst);
+    void freeInstance(Instance* inst);  // one that is in no list any more
     std::vector<Instance*> snapshot();
 
     double startTime_ = 0;

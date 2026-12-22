@@ -188,6 +188,7 @@ private:
     CompiledCode& compiled(int32_t code);
     void compile(int32_t code, CompiledCode& out);
     Value execute(Frame& f);
+    Value nothing() const;  // what a function without a `return` gives
 
     Value readVar(Frame& f, int32_t target, Instance* direct, const VarInfo& v, int64_t index, int32_t slot);
     void writeVar(Frame& f, int32_t target, Instance* direct, const VarInfo& v, int64_t index, int32_t slot,

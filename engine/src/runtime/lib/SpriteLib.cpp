@@ -99,8 +99,7 @@ int newSprite(Runner& rt, int w, int h, int xorig, int yorig) {
     s.originX = xorig;
     s.originY = yorig;
     s.transparent = true;
-    s.playbackSpeed = 1;
-    s.playbackSpeedType = 1;
+    s.defaultSpeed(rt.dw.gen.gms2);
     rt.dw.sprites.push_back(s);
     return static_cast<int>(rt.dw.sprites.size() - 1);
 }
@@ -192,6 +191,8 @@ GMFN(sprite_replace) {  // (index, fname, imgnumb, removeback, smooth, xorig, yo
     s->height = static_cast<uint32_t>(fh);
     s->originX = I(5);
     s->originY = I(6);
+    s->shaped = false;
+    rt.spriteShapes++;
     for (auto& f : frames) s->frames.push_back(addFrame(rt, std::move(f), fw, fh));
     autoBBox(rt, *s);
     return Value();
@@ -211,6 +212,7 @@ GMFN(sprite_duplicate) {
     Sprite copy = *s;
     g_names.push_back("__newsprite" + std::to_string(rt.dw.sprites.size()));
     copy.name = g_names.back();
+    if (rt.dw.gen.gms2) copy.defaultSpeed(true);
     rt.dw.sprites.push_back(copy);
     return Value(static_cast<double>(rt.dw.sprites.size() - 1));
 }
@@ -221,6 +223,7 @@ GMFN(sprite_assign) {  // (dest, src): dest becomes a copy of src
     std::string_view name = d->name;
     *d = *src;
     d->name = name;
+    rt.spriteShapes++;
     return Value();
 }
 GMFN(sprite_merge) {  // (ind1, ind2): appends ind2's frames to ind1
@@ -238,6 +241,7 @@ GMFN(sprite_set_offset) {
     if (Sprite* s = sprite(rt, I(0))) {
         s->originX = I(1);
         s->originY = I(2);
+        rt.spriteShapes++;
     }
     return Value();
 }
@@ -265,6 +269,7 @@ GMFN(sprite_set_bbox_mode) {  // bboxmode_automatic 0, fullimage 1, manual 2
     } else if (I(1) == 0) {
         autoBBox(rt, *s);
     }
+    rt.spriteShapes++;
     return Value();
 }
 GMFN(sprite_set_bbox) {  // (sprite, left, top, right, bottom): manual mode only
@@ -274,6 +279,7 @@ GMFN(sprite_set_bbox) {  // (sprite, left, top, right, bottom): manual mode only
     s->marginTop = I(2);
     s->marginRight = I(3);
     s->marginBottom = I(4);
+    rt.spriteShapes++;
     return Value();
 }
 // (sprite, sepmasks, bboxmode, left, top, right, bottom, kind, tolerance); kind 0 precise,
@@ -281,7 +287,6 @@ GMFN(sprite_set_bbox) {  // (sprite, left, top, right, bottom): manual mode only
 GMFN(sprite_collision_mask) {
     Sprite* s = sprite(rt, I(0));
     if (!s) return Value();
-    s->sepMasks = B(1);
     s->bboxMode = static_cast<uint32_t>(I(2));
     if (I(2) == 1) {
         s->marginLeft = s->marginTop = 0;
@@ -296,8 +301,10 @@ GMFN(sprite_collision_mask) {
         autoBBox(rt, *s);
     }
     int kind = I(7);
-    if (kind == 0 || kind == 4) buildMasks(rt, *s, I(8));
+    s->shaped = kind == 0 || kind == 4;
+    if (s->shaped) buildMasks(rt, *s, I(8));
     else s->masks.clear();  // rectangle-like kinds use the bounding box
+    rt.spriteShapes++;
     return Value();
 }
 GMFN(sprite_save) {  // (sprite, subimg, fname)

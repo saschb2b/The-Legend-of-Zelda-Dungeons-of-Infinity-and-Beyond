@@ -22,10 +22,13 @@ GMFN(draw_set_font) { G.font = I(0); return Value(); }
 GMFN(draw_get_font) { return Value(static_cast<double>(G.font)); }
 GMFN(draw_set_color) { G.color = C(0); return Value(); }
 GMFN(draw_get_color) { return Value(static_cast<double>(G.color)); }
-GMFN(draw_set_alpha) { G.alpha = std::clamp(D(0), 0.0, 1.0); return Value(); }
+GMFN(draw_set_alpha) {  // kept as one of 256 steps, like the alpha of a colour
+    G.alpha = static_cast<float>(std::floor(std::clamp(D(0), 0.0, 1.0) * 255.0)) / 255.0f;
+    return Value();
+}
 GMFN(draw_get_alpha) { return Value(G.alpha); }
-GMFN(draw_set_halign) { G.halign = I(0); return Value(); }
-GMFN(draw_set_valign) { G.valign = I(0); return Value(); }
+GMFN(draw_set_halign) { G.halign = I(0) >= 0 && I(0) <= 2 ? I(0) : 0; return Value(); }
+GMFN(draw_set_valign) { G.valign = I(0) >= 0 && I(0) <= 2 ? I(0) : 0; return Value(); }
 GMFN(draw_set_circle_precision) { G.circlePrecision = I(0); return Value(); }
 GMFN(draw_set_blend_mode) { G.setBlendMode(I(0)); return Value(); }
 GMFN(draw_set_blend_mode_ext) { G.setBlendModeExt(I(0), I(1)); return Value(); }

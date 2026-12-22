@@ -6,7 +6,7 @@ The engine and all code linked into it, including `game/`, are licensed under th
 
 ## Why it is here
 
-GameMaker's bytecode was too slow for a view that rebuilds a room as a 3D model, and it cannot reach the graphics chip directly. The engine still runs the game's scripts, so everything keeps working while single parts move to C.
+GameMaker's bytecode was too slow for a view that rebuilds a room as a 3D model, and it cannot reach the graphics chip directly. The engine still runs the game's scripts, so everything keeps working while single parts move to C. Every version of the game runs on it.
 
 | Path | Language | Contents |
 | --- | --- | --- |
@@ -22,20 +22,39 @@ GameMaker's bytecode was too slow for a view that rebuilds a room as a 3D model,
 
 1. Read the script or event in the decompiled game. `engine_replace(e, "gml_Object_oName_Step_0", function)` runs a C function in its place. `call_original` still runs the game's version.
 2. Look names up once in `game_open`. Game values belong to the engine and stay valid until game code runs again.
-3. Keep the GML version until `python3 -m tests.portable.compare` shows the same state and pictures with both. ROCKNIX uses GameMaker's own player and still needs it.
+3. Keep the GML version until `python3 -m tests.portable.compare` shows the same state and pictures with both.
 4. Drawing must never change the game, use its random numbers or its sounds.
 
 C++ exceptions must not cross a C function. `call_original` keeps an error until the C function has returned.
 
-## Before ROCKNIX can use it
+## GameMaker's rules
 
-- On a full screen `window_get_width` and `window_get_height` must report the display. They report the game's own 1600×900 window, so a 4:3 screen gets the 16:9 layout between black bars.
-- The installer has to write the game file that `platforms/gmrunner.py` prepares, and the launcher has to start the player from `tools/portmaster/build.sh` with the existing saves.
-- The device suite has to pass on a 4:3 and a 16:9 device.
+The game was written and balanced in GameMaker 2024.6. Its own handheld player was run beside this engine with the same scripts, inputs and random seeds. Where they differed, the engine now does what GameMaker does:
+
+- **Random numbers** follow the same sequence, so a seed builds the same floors.
+- **Positions, speeds and directions** have single precision, and `Single.h` has the sine, cosine and arctangent that GameMaker's player uses.
+- **Collisions** use its rounding of boxes, masks, points and circles, which depends on the distance from the room's corner. The order in which an area lists its hits stays the order of creation. GameMaker takes it from a search tree.
+- **Numbers and texts** follow its kinds (real, whole number, yes or no), its cut to whole numbers, its divisions and its two decimals.
+- **Comparisons** of numbers allow the game's epsilon. A text next to a number counts as the number it starts with. Lists, arrays and maps search by the same rules, each with its own precision.
+- **Lists of instances:** new ones go to the end, and everything that slept or woke moves when the phase of the step is over. `with` goes from the newest to the oldest, but through exactly two instances of an object from the oldest.
+- **Events:** alarms run by their number and then by instance. Pictures advance at the start of the step, together with Animation End. A new sprite with fewer pictures starts at its first.
+- **Drawing order:** an instance that changes its depth or wakes up is drawn first among its new neighbours.
+- **Instances that are gone:** `variable_instance_get` and `variable_instance_set` still reach sleeping ones and those destroyed in the same step.
+- **A function without `return`** gives `undefined`, and `exit` does too.
+
+The tour in `tests/portable/` visits the rooms of a floor and logs what every object does. With the same seeds both players wrote the same log on every floor, and also while the same random buttons walked and fought through eight of them. Two kinds of steps differed, both because of the search tree above: a leaf that touched a door frame and a wall at once, and a sword that hit two enemies at once.
+
+Not reproduced, because this game does not depend on them: the order of a struct's names, the kind `ref`, the last digit of some sines, the text of dates, reading an instance through a stored `self` after it is gone, and `instance_change` in the middle of a phase.
 
 ## Changes from gmRunner
 
 - Own code in C: `game/`, `src/native/` and the hooks that call it.
+- [GameMaker's rules](#gamemakers-rules) for random numbers, precision, collisions, kinds of numbers, texts, lists of instances and the order of events.
+- Names used by sequences no longer take the numbers of the game's own variables. `variable_instance_get(id, "visible")` found nothing.
+- Enemies keep their kind, weapon, strength and size when a room is entered again. The game copies these from an instance it has just destroyed, which found nothing. Skeletons then stayed in their jump for good.
+- Sprites without a speed of their own play 30 pictures a second instead of 60.
+- Compressed buffers and saves are really compressed.
+- Handhelds: the window reports the size of the display, and the player is built for the glibc of every PortMaster firmware.
 - Collision masks in games made with GameMaker 2024.6 or newer cover only the sprite's bounding box. They were read as the full sprite, which gave thirteen sprites a wrong shape, among them every sword.
 - Things created during play go to the front of their layer's list, so older ones are drawn over them, as in [GameMaker](https://github.com/YoYoGames/GameMaker-Bugs/issues/10290). They were added at its end, which drew torches, pots and machines over Link.
 - `game/` can draw a tile layer in place of the engine, or pick for each of its tiles what the engine shows there. The renderer asks before it draws a layer that `game/` has claimed.

@@ -231,7 +231,17 @@ void Graphics::init(bool enabled) {
     loadFonts();
     winW_ = dw.gen.windowWidth ? static_cast<int>(dw.gen.windowWidth) : 640;
     winH_ = dw.gen.windowHeight ? static_cast<int>(dw.gen.windowHeight) : 480;
+    if (rt_.platform.windowIsScreen()) fitWindow(rt_.platform.displayWidth(), rt_.platform.displayHeight());
     setBlendMode(0);
+}
+
+// The largest window on the screen in a shape the game is drawn for: from 4:3 to 16:9. Its menus
+// stretch outside of that.
+void Graphics::fitWindow(int screenW, int screenH) {
+    if (screenW < 1 || screenH < 1) return;
+    winW_ = std::min(screenW, screenH * 16 / 9);
+    winH_ = std::min(screenH, screenW * 3 / 4);
+    windowSetByGame_ = true;  // a room's view doesn't change it
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1657,7 +1667,7 @@ void Graphics::runDrawEvent(uint32_t subtype, bool sortedByDepth) {
         std::vector<Item> items;
         for (Instance* i : rt_.instances)
             if (Runner::live(i) && i->visible && i->layerElement < 0 && rt_.findHandler(i->object, EV_DRAW, subtype))
-                items.push_back({i->depth, 0, ~i->createOrder, i, -1});
+                items.push_back({i->depth, 0, ~i->drawOrder, i, -1});
         for (const Layer& L : rt_.layers)
             if (L.visible) items.push_back({L.depth, 3, ~L.order, nullptr, L.id});
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
@@ -1882,7 +1892,7 @@ void Graphics::drawRoomPass() {
     // draws newer ones first, as they share a layer it manages.
     for (Instance* i : rt_.instances)
         if (Runner::live(i) && i->visible && i->layerElement < 0)
-            items.push_back({i->depth, 0, rt_.dw.gen.gms2 ? ~i->createOrder : i->createOrder, i, 0});
+            items.push_back({i->depth, 0, rt_.dw.gen.gms2 ? ~i->drawOrder : i->drawOrder, i, 0});
     for (size_t t = 0; t < rt_.tiles.size(); t++)
         if (rt_.tiles[t].visible) items.push_back({rt_.tiles[t].depth, 1, t, nullptr, static_cast<int>(t)});
     // Layers of equal depth: the later one is drawn first (GameMaker's sorted layer list).
@@ -2010,6 +2020,8 @@ void Graphics::present(int screenW, int screenH) {
     if (!enabled_ || !r_.targetExists(backbuffer_)) return;
     screenW_ = screenW;
     screenH_ = screenH;
+    // Some systems give a full screen its final size only after the first frames.
+    if (rt_.platform.windowIsScreen()) fitWindow(screenW, screenH);
     int sh = shader_;
     bool ab = alphaBlend_;
     r_.setShader(-1);

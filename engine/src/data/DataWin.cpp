@@ -334,9 +334,10 @@ void DataWin::parseSPRT(uint32_t o) {
         s.smooth = r_.b32(p + 32);
         s.preload = r_.b32(p + 36);
         s.bboxMode = r_.u32(p + 40);
-        s.sepMasks = r_.b32(p + 44);
+        s.shaped = r_.u32(p + 44) == 1;  // 0 the bounding box, 2 the bounding box turned with the sprite
         s.originX = r_.i32(p + 48);
         s.originY = r_.i32(p + 52);
+        s.defaultSpeed(gen.gms2);
         uint32_t q = p + 56;
         if (r_.i32(q) == -1) {
             // GMS2 header: -1, version, type, playback speed, speed type, then the sequence

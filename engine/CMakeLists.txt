@@ -19,6 +19,8 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   # (C and C++ only: the iOS build also compiles Swift, whose driver rejects these.)
   add_compile_options("$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wall;-Wextra;-Wno-unused-parameter;-Wno-unused-function>")
+  # Every platform calculates the same: no a * b + c in one step unless the code asks for it.
+  add_compile_options("$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffp-contract=off>")
   # Source paths in the binaries (__FILE__ in assertions, debug info) relative to the checkout,
   # so builds don't carry the folder (and user name) they were made in.
   add_compile_options("$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=>")
@@ -228,7 +230,7 @@ endif()
 
 # The SDL2 host. GMR_TARGET picks what it is built for: desktop (a window; the default) or
 # handheld (Linux handhelds through PortMaster: fullscreen OpenGL ES, Start + Select quits; see
-# tools/portmaster/). The Switch build uses Makefile.switch; iOS and Android are above.
+# platforms/portmaster/ in the repository). The Switch build uses Makefile.switch; iOS and Android are above.
 set(GMR_TARGET desktop CACHE STRING "desktop or handheld")
 add_executable(gmrunner ${HOST_SOURCES} src/platform/sdl/TargetDesktop.cpp src/platform/sdl/TargetHandheld.cpp)
 target_link_libraries(gmrunner PRIVATE gmcore ${SDL2_TARGET} ${CMAKE_DL_LIBS})  # dlsym: newer SDL functions

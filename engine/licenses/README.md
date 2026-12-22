@@ -10,6 +10,7 @@ PortMaster: `gmrunner/licenses/` in the port folder).
 |---|---|:-:|:-:|:-:|:-:|:-:|
 | SDL2 ([SDL2.txt](SDL2.txt)) | zlib | yes | yes | yes | from the device | system |
 | GameMaker HTML5 runner, whose behaviour parts of the runtime follow ([gamemaker-html5.txt](gamemaker-html5.txt)) | Apache 2.0 | yes | yes | yes | yes | yes |
+| Arm optimized routines and FreeBSD msun, whose sine, cosine and arctangent the runtime follows ([arm-optimized-routines.txt](arm-optimized-routines.txt)) | MIT, Sun's permissive notice | yes | yes | yes | yes | yes |
 | stb_image, stb_truetype, stb_vorbis ([stb.txt](stb.txt)) | MIT or public domain | yes | yes | yes | yes | yes |
 | Liberation Fonts: Sans, Serif, Mono ([liberation-fonts.txt](liberation-fonts.txt)) | SIL Open Font License 1.1 | yes | yes | yes | yes | yes |
 | AndroidX, Jetpack Compose, Material 3, Material Icons ([androidx.txt](androidx.txt)) | Apache 2.0 | yes | | | | |

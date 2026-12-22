@@ -104,3 +104,49 @@ Suite("Enemy status guards", "gameplay", function() {
         with (parent) instance_destroy();
     });
 });
+
+// Entering a room puts its enemies back to their starting places.
+Suite("Enemies in a room entered again", "gameplay", function() {
+    Test("they keep their kind, weapon, strength and shape", function() {
+        var other_room = (global.CurrentRoomIndex + 1) % global.Level.RoomCount;
+        var objects = [oEnemy_Skeleton, oEnemy_Goriya, oEnemy_Eyegore, oEnemy_Delavant, oEnemy_Pikit, oEnemy_Soldier_Advanced, oEnemy_Soldier_Slasher, oEnemy_RollingSpike, oEnemy_MovingSpikeBlock];
+        for (var i = 0; i < array_length(objects); i++) {
+            var name = object_get_name(objects[i]);
+            var enemy = instance_create_layer(oLink.x + 48, oLink.y, "Objs_Lower", objects[i], {FloorLevel: 0, RoomIndex: other_room});
+            var names = enemy.SaveVariables, before = [];
+            // These get their values from the room or the floor they live on.
+            if (objects[i] == oEnemy_Soldier_Advanced) { enemy.HeadIndex = 1; enemy.Weapon = 1; enemy.Attack = 0.75; }
+            if (objects[i] == oEnemy_Eyegore) enemy.Type = 1;
+            if (objects[i] == oEnemy_RollingSpike) { enemy.W = 64; enemy.InitialVY = 1; }
+            if (objects[i] == oEnemy_MovingSpikeBlock) { enemy.W = 16; enemy.H = 32; }
+            for (var n = 0; n < array_length(names); n++) array_push(before, variable_instance_get(enemy, names[n]));
+            Enemy_Reset(other_room);
+            var again = noone;
+            with (objects[i]) if (RoomIndex == other_room) again = id;
+            Check(name + " is there again", again != noone && again != enemy);
+            if (again == noone) continue;
+            for (n = 0; n < array_length(names); n++) {
+                var kept = variable_instance_get(again, names[n]);
+                Check(name + " keeps " + names[n], !is_undefined(kept) && kept == before[n]);
+            }
+            with (again) instance_destroy();
+        }
+    });
+    Test("a skeleton moves on after its jump", function() {
+        var other_room = (global.CurrentRoomIndex + 1) % global.Level.RoomCount;
+        instance_create_layer(oLink.x + 48, oLink.y, "Objs_Lower", oEnemy_Skeleton, {FloorLevel: 0, RoomIndex: other_room});
+        Enemy_Reset(other_room);
+        var skeleton = noone;
+        with (oEnemy_Skeleton) if (RoomIndex == other_room) skeleton = id;
+        global.Paused = false;
+        with (skeleton) {
+            Enemy_UpdateState(5);
+            GravityStatus = true;
+            z = 0;
+            vz = -1;
+            event_perform_object(oEnemy_Skeleton, ev_step, ev_step_normal);
+        }
+        Check("it leaves the jump when it lands", skeleton.State != 5);
+        with (skeleton) instance_destroy();
+    });
+});

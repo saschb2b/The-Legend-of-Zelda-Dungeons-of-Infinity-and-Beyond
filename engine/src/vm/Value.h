@@ -5,6 +5,7 @@
 // Strings and arrays are intrusively ref-counted so a Value stays 16 bytes.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -78,7 +79,7 @@ public:
             default: return 0.0;
         }
     }
-    int64_t toInt64() const;
+    int64_t toInt64() const;  // cut off towards zero, as GameMaker does wherever it wants a whole number
     int32_t toInt() const { return static_cast<int32_t>(toInt64()); }
     bool truthy() const {
         switch (t_) {
@@ -189,9 +190,24 @@ constexpr int64_t kArrayRowStride = 32000;
 
 std::string formatReal(double d);
 
-// How values turn into text in GML (string(), drawing, concatenation). Set by the VM:
-// variable names for struct output, and GMS 2.3+ rules (booleans print as true/false).
+// How two values compare, as measured with GameMaker's own player. Numbers within epsilon are
+// equal, and a string counts as the number it starts with ("9a" == 9).
+enum class Order : uint8_t {
+    Less, Equal, Greater,
+    Unequal,  // no order, like two structs or a string without a number: only != is true
+    Never,    // not-a-number next to a number: not even != is true
+};
+inline Order orderNumbers(double x, double y, double epsilon) {
+    if (x == y || std::fabs(x - y) <= epsilon) return Order::Equal;
+    if (x < y) return Order::Less;
+    return x > y || (x != x && y != y) ? Order::Greater : Order::Never;
+}
+Order order(const Value& a, const Value& b, double epsilon);
+// Searching lists, grids and arrays: the same, but a string next to a bool is read as a bool.
+bool same(const Value& a, const Value& b, double epsilon);
+
+// How structs turn into text in GML (string(), drawing, concatenation). Set by the VM: the names
+// of their variables.
 extern std::string_view (*gVarNameForString)(int32_t id);
-extern bool gGms2Strings;
 
 }  // namespace gm

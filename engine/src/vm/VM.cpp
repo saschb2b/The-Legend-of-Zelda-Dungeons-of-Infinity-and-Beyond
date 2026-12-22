@@ -29,7 +29,6 @@ void VM::init() {
     const DataWin& dw = rt_.dw;
     gStringVM = this;
     gVarNameForString = [](int32_t id) { return gStringVM->varName(id); };
-    gGms2Strings = dw.gen.gms23;  // booleans became their own type in GMS 2.3
     stack_.reset(new Value[kStackSize]);
     sizes_.reset(new uint8_t[kStackSize]);
     localPool_.reset(new Value[kLocalPoolSize]);
@@ -39,6 +38,7 @@ void VM::init() {
     for (auto s : dw.strings) strings_.emplace_back(s);
 
     int32_t maxId = 0;
+    varIdByName_.clear();
     vars_.reserve(dw.variables.size());
     for (auto& v : dw.variables) {
         VarInfo vi;
@@ -49,6 +49,8 @@ void VM::init() {
             vi.builtin = builtinVarId(v.name);
             if (vi.builtin < 0 && !builtins_.count(std::string(v.name)) && v.name.rfind("time_source_", 0) != 0)
                 warnOnce("bv:" + std::string(v.name), "unknown built-in variable " + std::string(v.name));
+        } else if (v.instanceType == INST_BUILTIN) {
+            vi.id = -1;  // GMS2 also marks a few ordinary variables this way, without an id of their own
         } else if (v.instanceType != INST_LOCAL && v.varId >= 0) {
             maxId = std::max(maxId, v.varId);
             varIdByName_.emplace(std::string(v.name), v.varId);
@@ -57,8 +59,11 @@ void VM::init() {
     }
     varNameById_.assign(maxId + 1, std::string_view());
     for (auto& v : dw.variables)
-        if (v.varId >= 0 && v.instanceType != INST_LOCAL) varNameById_[v.varId] = v.name;
+        if (v.varId >= 0 && v.instanceType != INST_LOCAL && v.instanceType != INST_BUILTIN)
+            varNameById_[v.varId] = v.name;
     globals_.resize(maxId + 1);
+    for (auto& vi : vars_)
+        if (vi.id == -1) vi.id = varIdForName(vi.name);
     // Structs have no built-in variables: `s.x` is an ordinary member there.
     for (auto& vi : vars_)
         if (vi.builtin >= 0 && (vi.builtin <= BV_timeline_loop || vi.builtin == BV_layer)) vi.memberId = varIdForName(vi.name);
@@ -297,44 +302,44 @@ static Value arith(Op op, const Value& a, const Value& b) {
         if (op == Op::Add) return Value(a.toString() + b.toString());
         throw GMLError(std::string("illegal string operation in ") + opName(op));
     }
-    bool integral = a.isIntegral() && b.isIntegral();
-    if (integral) {
-        int64_t x = a.rawInt(), y = b.rawInt();
-        bool bools = a.type() == VT::Bool && b.type() == VT::Bool;
-        switch (op) {
-            case Op::Add: return Value::i64(x + y);
-            case Op::Sub: return Value::i64(x - y);
-            case Op::Mul: return Value::i64(x * y);
-            // `/` is a real division and by zero gives infinity or NaN as IEEE floats do, in
-            // GMS 1.4 as well (8 / (lives + 1) with -1 lives, as in a game tested); only `div` and `mod`
-            // by zero are errors.
-            case Op::Div: return Value(static_cast<double>(x) / static_cast<double>(y));
-            case Op::Rem:
-                if (y == 0) throw GMLError("division by zero (div)");
-                return Value::i64(x / y);
-            case Op::Mod:
-                if (y == 0) throw GMLError("division by zero (mod)");
-                return Value::i64(x % y);
-            case Op::And: return bools ? Value::boolean(x & y) : Value::i64(x & y);
-            case Op::Or: return bools ? Value::boolean(x | y) : Value::i64(x | y);
-            case Op::Xor: return bools ? Value::boolean(x ^ y) : Value::i64(x ^ y);
-            case Op::Shl: return Value::i64(static_cast<int64_t>(static_cast<uint64_t>(x) << (y & 63)));
-            case Op::Shr: return Value::i64(x >> (y & 63));
-            default: break;
-        }
-    }
-    double x = a.num(), y = b.num();
+    // Which kind of number comes out, as measured with GameMaker's own player. Bitwise operators
+    // give int64s. The others give reals, unless both sides are whole number types: int64s (from
+    // bitwise operators and int64()) and int32s (constants in the code, reals once they are stored).
+    const bool longs = a.type() == VT::Int64 && b.type() == VT::Int64;
+    const bool whole = longs || (a.type() == VT::Int64 && b.type() == VT::Int32) ||
+                       (a.type() == VT::Int32 && b.type() == VT::Int64);
+    const bool constants = a.type() == VT::Int32 && b.type() == VT::Int32;
+    auto wrapped = [&](uint64_t v) {
+        return constants ? Value::i32(static_cast<int32_t>(v)) : Value::i64(static_cast<int64_t>(v));
+    };
+    // C++ leaves the smallest number divided by -1 open.
+    auto quotient = [](int64_t x, int64_t y) { return y == -1 ? static_cast<int64_t>(0 - static_cast<uint64_t>(x)) : x / y; };
     switch (op) {
-        case Op::Add: return Value(x + y);
-        case Op::Sub: return Value(x - y);
-        case Op::Mul: return Value(x * y);
-        case Op::Div: return Value(x / y);
-        case Op::Rem:
+        case Op::Add:
+            if (whole || constants) return wrapped(static_cast<uint64_t>(a.rawInt()) + static_cast<uint64_t>(b.rawInt()));
+            return Value(a.num() + b.num());
+        case Op::Sub:
+            if (whole || constants) return wrapped(static_cast<uint64_t>(a.rawInt()) - static_cast<uint64_t>(b.rawInt()));
+            return Value(a.num() - b.num());
+        case Op::Mul:
+            if (whole || constants) return wrapped(static_cast<uint64_t>(a.rawInt()) * static_cast<uint64_t>(b.rawInt()));
+            return Value(a.num() * b.num());
+        case Op::Div:
+            // Two int64s divide without a rest. Everything else is a real division, by zero as well.
+            if (!longs) return Value(a.num() / b.num());
+            if (b.rawInt() == 0) throw GMLError("division by zero");
+            return Value::i64(quotient(a.rawInt(), b.rawInt()));
+        case Op::Rem: {
+            // `div` cuts both sides off before it divides: -2.5 div 1.5 is -2.
+            const int64_t y = b.toInt64();
             if (y == 0) throw GMLError("division by zero (div)");
-            return Value(std::trunc(x / y));
+            const int64_t q = quotient(a.toInt64(), y);
+            return b.type() == VT::Int64 || whole ? Value::i64(q) : Value(static_cast<double>(q));
+        }
         case Op::Mod:
-            if (y == 0) throw GMLError("division by zero (mod)");
-            return Value(std::fmod(x, y));
+            if (b.num() == 0) throw GMLError("division by zero (mod)");
+            if (whole) return Value::i64(b.rawInt() == -1 ? 0 : a.rawInt() % b.rawInt());
+            return Value(std::fmod(a.num(), b.num()));
         case Op::And: return Value::i64(a.toInt64() & b.toInt64());
         case Op::Or: return Value::i64(a.toInt64() | b.toInt64());
         case Op::Xor: return Value::i64(a.toInt64() ^ b.toInt64());
@@ -345,57 +350,21 @@ static Value arith(Op op, const Value& a, const Value& b) {
     throw GMLError("bad arithmetic op");
 }
 
-// A string that is entirely a number ("2", " -1.5"), for GMS2's mixed comparisons.
-static bool numericString(const std::string& s, double& out) {
-    const char* p = s.c_str();
-    char* end = nullptr;
-    out = strtod(p, &end);
-    if (end == p) return false;
-    while (*end == ' ' || *end == '\t') end++;
-    return *end == 0;
+static bool holds(Order o, CmpKind k) {
+    switch (k) {
+        case CmpKind::LT: return o == Order::Less;
+        case CmpKind::LE: return o == Order::Less || o == Order::Equal;
+        case CmpKind::EQ: return o == Order::Equal;
+        case CmpKind::NE: return o != Order::Equal && o != Order::Never;
+        case CmpKind::GE: return o == Order::Greater || o == Order::Equal;
+        case CmpKind::GT: return o == Order::Greater;
+        default: return false;
+    }
 }
 
 static bool compare(const Value& a, const Value& b, CmpKind k, bool gms2) {
-    int c;  // -1, 0, 1
-    if (bothStrings(a, b)) {
-        int r = a.str().compare(b.str());
-        c = r < 0 ? -1 : (r > 0 ? 1 : 0);
-    } else if (a.isString() || b.isString()) {
-        // GMS2 compares a numeric string with a number by value ("2" == 2); 1.4 never matches.
-        double x, y;
-        bool ok = gms2 && (a.isString() ? numericString(a.str(), x) && b.isNumeric() && ((y = b.num()), true)
-                                        : numericString(b.str(), y) && a.isNumeric() && ((x = a.num()), true));
-        if (!ok) return k == CmpKind::NE;
-        c = std::fabs(x - y) <= gCompareEpsilon ? 0 : (x < y ? -1 : 1);
-    } else if (a.isArray() || b.isArray() || a.isObject() || b.isObject() || a.isMethod() || b.isMethod()) {
-        bool eq = a.type() == b.type() &&
-                  (a.isArray() ? a.arr() == b.arr()
-                               : a.isObject() ? a.obj() == b.obj()
-                                              : a.method() && b.method() && a.method()->code == b.method()->code &&
-                                                    a.method()->builtin == b.method()->builtin);
-        return k == CmpKind::EQ ? eq : (k == CmpKind::NE ? !eq : false);
-    } else if (a.isUndefined() || b.isUndefined()) {
-        bool eq = a.isUndefined() && b.isUndefined();
-        if (k == CmpKind::EQ) return eq;
-        if (k == CmpKind::NE) return !eq;
-        double x = a.num(), y = b.num();
-        c = x < y ? -1 : (x > y ? 1 : 0);
-    } else if (a.type() == VT::Ptr || b.type() == VT::Ptr) {
-        c = a.rawPtr() == b.rawPtr() ? 0 : (a.rawPtr() < b.rawPtr() ? -1 : 1);
-    } else {
-        double x = a.num(), y = b.num();
-        if (std::fabs(x - y) <= gCompareEpsilon) c = 0;
-        else c = x < y ? -1 : 1;
-    }
-    switch (k) {
-        case CmpKind::LT: return c < 0;
-        case CmpKind::LE: return c <= 0;
-        case CmpKind::EQ: return c == 0;
-        case CmpKind::NE: return c != 0;
-        case CmpKind::GE: return c >= 0;
-        case CmpKind::GT: return c > 0;
-        default: return false;
-    }
+    // GameMaker Studio 1.4 never finds a string and a number equal.
+    return holds(!gms2 && a.isString() != b.isString() ? Order::Unequal : order(a, b, gCompareEpsilon), k);
 }
 
 // Size of a stack item of the given type in YoYo's runner, which `dup` counts in.
@@ -412,10 +381,17 @@ static uint8_t resultSize(DataType a, DataType b) {
     return std::max(typeSize(a), typeSize(b));
 }
 
+// A value on its way into a variable, an argument or an array: a constant of the code becomes a
+// bool or a real there.
+static Value stored(Value v, DataType from) {
+    if (from == DataType::Boolean && v.type() != VT::Bool) return Value::boolean(v.truthy());
+    if (v.type() == VT::Int32) return Value(static_cast<double>(v.rawInt()));
+    return v;
+}
+
 static Value convert(Value v, DataType to, DataType from) {
-    // A bool-typed operand (true/false literals are pushed as pushi.e 1/0) becomes a real bool.
-    if (from == DataType::Boolean && to == DataType::Variable && v.type() != VT::Bool) return Value::boolean(v.truthy());
     switch (to) {
+        case DataType::Variable: return stored(std::move(v), from);
         case DataType::Boolean:
             if (v.type() == VT::Bool) return v;
             return Value::boolean(v.truthy());
@@ -869,6 +845,8 @@ Value VM::callByName(std::string_view name, Instance* self, Instance* other, int
     return Value(0.0);
 }
 
+Value VM::nothing() const { return rt_.dw.gen.gms23 ? Value() : Value(0.0); }
+
 Value VM::execute(Frame& f) {
     const std::vector<CInstr>& ins = f.code->ins;
     const size_t n = ins.size();
@@ -965,10 +943,7 @@ Value VM::execute(Frame& f) {
                 if (c.t1 == DataType::Int16) throw GMLError("pop.e swap is not supported");
                 const VarInfo& v = vars_[c.ref];
                 VarKind kind = static_cast<VarKind>(c.aux);
-                // `x = true` pops a bool-typed 1 (pop.v.b): store a real bool.
-                auto typed = [&](Value x) {
-                    return c.t2 == DataType::Boolean && x.type() != VT::Bool ? Value::boolean(x.truthy()) : x;
-                };
+                auto typed = [&](Value x) { return stored(std::move(x), c.t2); };
                 if (kind == VarKind::Array) {
                     Value val, tv;
                     int64_t idx;
@@ -1053,7 +1028,7 @@ Value VM::execute(Frame& f) {
                 // In place on the stack top (most conversions leave the value as it is).
                 if (sp_ <= base) throw GMLError("stack underflow");
                 Value& top = stk[sp_ - 1];
-                if (c.t2 != DataType::Variable || c.t1 == DataType::Boolean) top = convert(std::move(top), c.t2, c.t1);
+                if (c.t2 != DataType::Variable || top.isIntegral()) top = convert(std::move(top), c.t2, c.t1);
                 sizes[sp_ - 1] = typeSize(c.t2);
                 break;
             }
@@ -1088,24 +1063,12 @@ Value VM::execute(Frame& f) {
                 break;
             }
             case Op::Cmp: {
-                // Fast path, as compare() does for two numbers (reals, ints, bools): within epsilon is equal.
+                // Fast path, as compare() does for two numbers, unless both are int64.
                 if (sp_ >= base + 2) {
                     Value& a = stk[sp_ - 2];
                     const Value& b = stk[sp_ - 1];
-                    if (a.isNumeric() && b.isNumeric()) {
-                        double x = a.num(), y = b.num();
-                        int cmp = std::fabs(x - y) <= gCompareEpsilon ? 0 : (x < y ? -1 : 1);
-                        bool r;
-                        switch (static_cast<CmpKind>(c.aux)) {
-                            case CmpKind::LT: r = cmp < 0; break;
-                            case CmpKind::LE: r = cmp <= 0; break;
-                            case CmpKind::EQ: r = cmp == 0; break;
-                            case CmpKind::NE: r = cmp != 0; break;
-                            case CmpKind::GE: r = cmp >= 0; break;
-                            case CmpKind::GT: r = cmp > 0; break;
-                            default: r = false; break;
-                        }
-                        a = Value::boolean(r);
+                    if (a.isNumeric() && b.isNumeric() && !(a.type() == VT::Int64 && b.type() == VT::Int64)) {
+                        a = Value::boolean(holds(orderNumbers(a.num(), b.num(), gCompareEpsilon), static_cast<CmpKind>(c.aux)));
                         sp_--;
                         sizes[sp_ - 1] = 4;
                         break;
@@ -1118,7 +1081,7 @@ Value VM::execute(Frame& f) {
             }
             case Op::Neg: {
                 Value a = pop();
-                if (a.isIntegral()) push(Value::i64(-a.rawInt()), typeSize(c.t1));
+                if (a.type() == VT::Int64) push(Value::i64(static_cast<int64_t>(0 - static_cast<uint64_t>(a.rawInt()))), typeSize(c.t1));
                 else push(Value(-a.num()), typeSize(c.t1));
                 break;
             }
@@ -1149,7 +1112,7 @@ Value VM::execute(Frame& f) {
             case Op::Ret:
                 return pop();
             case Op::Exit:
-                return Value(0.0);
+                return nothing();
             case Op::PushEnv: {
                 Value tv = pop();
                 // GMS 2.3: -9 ("stacktop") means the real target is the value below it.
@@ -1159,7 +1122,7 @@ Value VM::execute(Frame& f) {
                     e.list.push_back(o->inst);
                     e.keep = tv;
                 } else {
-                    rt_.collectTargets(tv.toInt(), f.self, f.other, e.list);
+                    rt_.loopTargets(tv.toInt(), f.self, f.other, e.list);
                 }
                 e.index = 0;
                 e.savedSelf = f.self;
@@ -1178,16 +1141,12 @@ Value VM::execute(Frame& f) {
             case Op::PopEnv: {
                 if (env_.size() <= f.envBase) throw GMLError("popenv without pushenv");
                 EnvEntry& e = env_.back();
-                if (!c.popenvExit) {
-                    while (++e.index < e.list.size()) {
-                        Instance* next = e.list[e.index];
-                        if (!next->destroyed && next->active) {
-                            f.self = next;
-                            pc = c.target;
-                            break;
-                        }
-                    }
-                    if (e.index < e.list.size()) continue;
+                // The loop takes the instances it found at its start, also those destroyed or
+                // deactivated meanwhile (they stay in memory until the end of the step).
+                if (!c.popenvExit && ++e.index < e.list.size()) {
+                    f.self = e.list[e.index];
+                    pc = c.target;
+                    continue;
                 }
                 f.self = e.savedSelf;
                 f.other = e.savedOther;
@@ -1303,7 +1262,7 @@ Value VM::execute(Frame& f) {
         }
         pc++;
     }
-    return Value(0.0);
+    return nothing();
     } catch (const GMLError& e) {
         if (enterCatch(f, e, pc)) continue;  // a GML try covers it: on with the catch block
         if (std::string(e.what()).find(" @") != std::string::npos) throw;

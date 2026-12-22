@@ -1124,7 +1124,11 @@ struct SequenceStore::Impl {
     }
 };
 
-SequenceStore::SequenceStore(Runner& rt) : impl(std::make_unique<Impl>(rt)) {}
+// The names get their ids here, after the game's own variables have theirs.
+SequenceStore::SequenceStore(Runner& rt) : impl(std::make_unique<Impl>(rt)) {
+    gRt = &rt;
+    initIds(rt);
+}
 SequenceStore::~SequenceStore() = default;
 
 int32_t SequenceStore::createElement(Layer& L, int32_t sequence, double x, double y) {
@@ -1475,8 +1479,6 @@ GMFN(sequence_instance_override_object) {  // (sequence instance, object, instan
 }
 
 void registerSequenceBuiltins(Runner& rt) {
-    gRt = &rt;
-    initIds(rt);
     GMREG(layer_sequence_create); GMREG(layer_sequence_destroy); GMREG(layer_sequence_exists);
     GMREG(layer_sequence_get_instance); GMREG(layer_sequence_get_sequence); GMREG(layer_sequence_get_length);
     GMREG(layer_sequence_headpos); GMREG(layer_sequence_get_headpos); GMREG(layer_sequence_headdir);

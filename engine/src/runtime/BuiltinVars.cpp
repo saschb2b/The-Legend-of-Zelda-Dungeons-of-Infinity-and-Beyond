@@ -35,17 +35,6 @@ static int slot(int64_t index, int size) {
     return index < size ? static_cast<int>(index) : -1;
 }
 
-static Value bboxValue(Runner& rt, Instance* self, int which) {
-    Runner::BBox b = rt.bbox(self);
-    if (!b.valid) return Value(which == 0 || which == 1 ? self->x : self->y);
-    switch (which) {
-        case 0: return Value(static_cast<double>(std::lround(b.left)));
-        case 1: return Value(static_cast<double>(std::lround(b.right) - 1));
-        case 2: return Value(static_cast<double>(std::lround(b.top)));
-        default: return Value(static_cast<double>(std::lround(b.bottom) - 1));
-    }
-}
-
 Value getBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value* args, int argc) {
     const DataWin& dw = rt.dw;
     const Sprite* spr = self->sprite >= 0 && static_cast<size_t>(self->sprite) < dw.sprites.size()
@@ -77,19 +66,19 @@ Value getBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value
         case BV_image_single: return Value(self->imageSpeed != 0 ? -1.0 : self->imageIndex);
         case BV_mask_index: return Value(static_cast<double>(self->mask));
         case BV_depth: return Value(self->depth);
-        case BV_visible: return Value::boolean(self->visible);
-        case BV_solid: return Value::boolean(self->solid);
-        case BV_persistent: return Value::boolean(self->persistent);
+        case BV_visible: return Value(self->visible ? 1.0 : 0.0);
+        case BV_solid: return Value(self->solid ? 1.0 : 0.0);
+        case BV_persistent: return Value(self->persistent ? 1.0 : 0.0);
         case BV_id: return Value(static_cast<double>(self->id));
         case BV_object_index: return Value(static_cast<double>(self->object));
         case BV_alarm: {
             int a = slot(index, 12);
             return Value(a < 0 ? -1.0 : self->alarm[a]);
         }
-        case BV_bbox_left: return bboxValue(rt, self, 0);
-        case BV_bbox_right: return bboxValue(rt, self, 1);
-        case BV_bbox_top: return bboxValue(rt, self, 2);
-        case BV_bbox_bottom: return bboxValue(rt, self, 3);
+        case BV_bbox_left: return Value(rt.bbox(self).left);
+        case BV_bbox_right: return Value(rt.bbox(self).right);
+        case BV_bbox_top: return Value(rt.bbox(self).top);
+        case BV_bbox_bottom: return Value(rt.bbox(self).bottom);
         case BV_sprite_width: return Value(spr ? spr->width * self->imageXscale : 0.0);
         case BV_sprite_height: return Value(spr ? spr->height * self->imageYscale : 0.0);
         case BV_sprite_xoffset: return Value(spr ? spr->originX * self->imageXscale : 0.0);
@@ -104,8 +93,8 @@ Value getBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value
         case BV_timeline_index: return Value(static_cast<double>(self->timelineIndex));
         case BV_timeline_position: return Value(self->timelinePosition);
         case BV_timeline_speed: return Value(self->timelineSpeed);
-        case BV_timeline_running: return Value::boolean(self->timelineRunning);
-        case BV_timeline_loop: return Value::boolean(self->timelineLoop);
+        case BV_timeline_running: return Value(self->timelineRunning ? 1.0 : 0.0);
+        case BV_timeline_loop: return Value(self->timelineLoop ? 1.0 : 0.0);
 
         case BV_argument: {
             if (index < 0) index = 0;
@@ -182,7 +171,7 @@ Value getBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value
         case BV_delta_time: return Value(1000000.0 / (rt.roomSpeed > 0 ? rt.roomSpeed : 60));
         case BV_os_type: return Value(0.0);  // os_windows: the game was built for it
         case BV_os_device: return Value(0.0);
-        case BV_debug_mode: return Value::boolean(false);
+        case BV_debug_mode: return Value(0.0);
         case BV_cursor_sprite: return Value(-1.0);
         case BV_error_occurred: return Value::boolean(false);
         case BV_error_last: return Value("");
@@ -197,7 +186,7 @@ Value getBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value
         case BV_infinity: return Value(std::numeric_limits<double>::infinity());
         case BV_NaN: return Value(std::numeric_limits<double>::quiet_NaN());
         case BV_layer: return Value(static_cast<double>(self->layer));
-        case BV_in_sequence: return Value::boolean(self->inSequence);
+        case BV_in_sequence: return Value(self->inSequence ? 1.0 : 0.0);
         case BV_event_data: return Value(static_cast<double>(rt.eventData));
         case BV_sequence_instance: return sequenceInstanceStruct(rt, self->seqElement);
         case BV_drawn_by_sequence: return Value::boolean(self->drawnBySequence);
@@ -311,21 +300,34 @@ void setBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value 
         case BV_yprevious: self->yprevious = d; return;
         case BV_xstart: self->xstart = d; return;
         case BV_ystart: self->ystart = d; return;
-        case BV_hspeed: self->setHVSpeed(d, self->vspeed); return;
-        case BV_vspeed: self->setHVSpeed(self->hspeed, d); return;
-        case BV_speed: self->setSpeedDir(d, self->direction); return;
+        case BV_hspeed:
+            if (static_cast<float>(d) != self->hspeed) self->setHVSpeed(static_cast<float>(d), self->vspeed);
+            return;
+        case BV_vspeed:
+            if (static_cast<float>(d) != self->vspeed) self->setHVSpeed(self->hspeed, static_cast<float>(d));
+            return;
+        case BV_speed:
+            if (static_cast<float>(d) != self->speed) self->setSpeedDir(static_cast<float>(d), self->direction);
+            return;
         case BV_direction: self->setSpeedDir(self->speed, d); return;
         case BV_friction: self->friction = d; return;
         case BV_gravity: self->gravity = d; return;
         case BV_gravity_direction: self->gravityDirection = d; return;
-        case BV_sprite_index: self->sprite = v.toInt(); return;
+        case BV_sprite_index: {
+            const int32_t sprite = v.toInt();
+            if (sprite == self->sprite) return;
+            self->sprite = sprite;
+            // GMS2 starts over when the new sprite has no such frame.
+            if (rt.dw.gen.gms2 && self->imageIndex >= rt.imageNumber(self)) self->imageIndex = 0;
+            return;
+        }
         case BV_image_index: self->imageIndex = d; return;
         case BV_image_speed: self->imageSpeed = d; return;
         case BV_image_xscale: self->imageXscale = d; return;
         case BV_image_yscale: self->imageYscale = d; return;
         case BV_image_angle: self->imageAngle = d; return;
         case BV_image_alpha: self->imageAlpha = d; return;
-        case BV_image_blend: self->imageBlend = static_cast<uint32_t>(v.toInt64()) & 0xFFFFFF; return;
+        case BV_image_blend: self->imageBlend = static_cast<uint32_t>(v.toInt64()); return;
         case BV_image_single:
             if (d < 0) self->imageSpeed = 1;
             else {
@@ -335,16 +337,20 @@ void setBuiltinVar(Runner& rt, Instance* self, int16_t id, int64_t index, Value 
             return;
         case BV_mask_index: self->mask = v.toInt(); return;
         case BV_depth:
-            // GMS2 moves the instance off its layer to one at that depth; it is drawn by depth.
-            if (rt.dw.gen.gms2 && self->layerElement >= 0 && d != self->depth) rt.removeInstanceFromLayer(self);
+            if (static_cast<float>(d) == self->depth) return;
             self->depth = d;
+            // GMS2 moves the instance off its layer to one at that depth; it is drawn by depth.
+            if (rt.dw.gen.gms2) {
+                rt.removeInstanceFromLayer(self);
+                rt.joinDepth(self);
+            }
             return;
-        case BV_visible: self->visible = v.truthy(); return;
-        case BV_solid: self->solid = v.truthy(); return;
-        case BV_persistent: self->persistent = v.truthy(); return;
+        case BV_visible: self->visible = v.toInt() != 0; return;
+        case BV_solid: self->solid = v.toInt() != 0; return;
+        case BV_persistent: self->persistent = v.toInt() != 0; return;
         case BV_alarm: {
             int a = slot(index, 12);
-            if (a >= 0) self->alarm[a] = std::floor(d);
+            if (a >= 0) self->alarm[a] = std::trunc(d);
             return;
         }
         case BV_path_position: self->pathPosition = d; return;

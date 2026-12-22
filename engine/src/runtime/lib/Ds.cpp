@@ -8,13 +8,9 @@
 
 namespace gm {
 
-static double gDsPrecision = 0.00001;  // ds_set_precision
+static double gDsPrecision = 0.00000001;  // ds_set_precision
 
-static bool valueEq(const Value& a, const Value& b) {
-    if (a.isString() || b.isString()) return a.isString() && b.isString() && a.str() == b.str();
-    if (a.isArray() || b.isArray()) return a.arr() == b.arr();
-    return std::fabs(a.num() - b.num()) <= gDsPrecision;
-}
+static bool valueEq(const Value& a, const Value& b) { return same(a, b, gDsPrecision); }
 GMFN(ds_set_precision) { gDsPrecision = D(0); return Value(); }
 
 static std::vector<Value>* list(Runner& rt, const Value& id) {
@@ -119,10 +115,7 @@ GMFN(ds_list_copy) {
     return Value();
 }
 GMFN(ds_list_shuffle) {
-    if (auto* l = list(rt, ARG(0))) {
-        for (size_t i = l->size(); i > 1; i--)
-            std::swap((*l)[i - 1], (*l)[std::min(i - 1, static_cast<size_t>(rt.rng.next() * i))]);
-    }
+    if (auto* l = list(rt, ARG(0))) rt.rng.shuffle(l->data(), l->size());
     return Value();
 }
 GMFN(ds_list_sort) {
@@ -232,7 +225,7 @@ static Value mapToArray(Runner& rt, Value* args, int argc, bool keys) {
         for (const ValueKey& k : m->order) {
             auto it = m->values.find(k);
             if (it == m->values.end()) continue;
-            a->rows[0].push_back(keys ? (k.isString ? Value(k.str) : Value(k.num)) : it->second);
+            a->rows[0].push_back(keys ? k.toValue() : it->second);
         }
     return arr;
 }
@@ -495,8 +488,11 @@ GMFN(ds_grid_add_disk) { diskApply(rt, args, argc, 1); return Value(); }
 GMFN(ds_grid_multiply_disk) { diskApply(rt, args, argc, 2); return Value(); }
 GMFN(ds_grid_shuffle) {
     if (DsGrid* g = rt.ds->grids.get(I(0)))
-        for (size_t i = g->cells.size(); i > 1; i--)
-            std::swap(g->cells[i - 1], g->cells[static_cast<size_t>(rt.rng.next() * i)]);
+        for (size_t i = 0; i < g->cells.size() * 8; i++) {
+            uint32_t x1 = rt.rng.bits() % g->w, x2 = rt.rng.bits() % g->w;
+            uint32_t y1 = rt.rng.bits() % g->h, y2 = rt.rng.bits() % g->h;
+            std::swap(g->cells[y1 * static_cast<size_t>(g->w) + x1], g->cells[y2 * static_cast<size_t>(g->w) + x2]);
+        }
     return Value();
 }
 GMFN(ds_grid_sort) {  // (grid, column, ascending): rows reordered by that column, stably

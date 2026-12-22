@@ -18,21 +18,25 @@ class Runner;
 // ---- ds_*
 
 struct ValueKey {
-    bool isString;
+    enum Kind : uint8_t { Number, Text, Other };
+    Kind kind;
     double num;
     std::string str;
+    Value other;  // undefined, arrays, structs and functions are only the same key as themselves
     bool operator==(const ValueKey& o) const {
-        return isString == o.isString && (isString ? str == o.str : num == o.num);
+        if (kind != o.kind) return false;
+        return kind == Number ? num == o.num : kind == Text ? str == o.str : same(other, o.other, 0);
     }
     static ValueKey of(const Value& v) {
-        if (v.isString()) return {true, 0, v.str()};
-        return {false, v.num(), {}};
+        if (v.isString()) return {Text, 0, v.str(), {}};
+        if (v.isNumeric()) return {Number, v.num(), {}, {}};
+        return {Other, 0, {}, v};
     }
-    Value toValue() const { return isString ? Value(str) : Value(num); }
+    Value toValue() const { return kind == Number ? Value(num) : kind == Text ? Value(str) : other; }
 };
 struct ValueKeyHash {
     size_t operator()(const ValueKey& k) const {
-        return k.isString ? std::hash<std::string>()(k.str) : std::hash<double>()(k.num);
+        return k.kind == ValueKey::Text ? std::hash<std::string>()(k.str) : std::hash<double>()(k.num);
     }
 };
 

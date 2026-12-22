@@ -256,7 +256,7 @@ GMFN(sound_stop_all) { A.stopAll(); return Value(); }
 GMFN(sound_isplaying) { return boolV(A.isPlaying(I(0))); }
 GMFN(sound_volume) { A.setGain(I(0), D(1), 0); return Value(); }
 GMFN(audio_noop) { return Value(); }
-GMFN(audio_true) { return boolV(true); }
+GMFN(audio_true) { return truth(true); }
 
 // ---- keyboard
 // Key codes outside 0-255 (games store unbound controls as -4, noone) are never down, as in

@@ -100,6 +100,13 @@ private:
     uint32_t next_ = 0;
 };
 
+// An instance's bounding box in the room; right and bottom are just past it. Without a sprite or
+// mask it is the instance's position and not valid.
+struct BBox {
+    float left = 0, top = 0, right = 0, bottom = 0;
+    bool valid = false;
+};
+
 struct Instance {
     int32_t id = 0;
     int32_t object = -1;
@@ -108,14 +115,15 @@ struct Instance {
     bool visible = true, solid = false, persistent = false;
     bool mouseOver = false;  // the mouse was over it last step (Mouse Enter / Leave events)
 
-    double x = 0, y = 0, xprevious = 0, yprevious = 0, xstart = 0, ystart = 0;
-    double hspeed = 0, vspeed = 0, speed = 0, direction = 0;
-    double friction = 0, gravity = 0, gravityDirection = 270;
+    // GameMaker keeps these in single precision.
+    float x = 0, y = 0, xprevious = 0, yprevious = 0, xstart = 0, ystart = 0;
+    float hspeed = 0, vspeed = 0, speed = 0, direction = 0;
+    float friction = 0, gravity = 0, gravityDirection = 270;
 
     int32_t sprite = -1, mask = -1;
-    double imageIndex = 0, imageSpeed = 1, imageXscale = 1, imageYscale = 1, imageAngle = 0, imageAlpha = 1;
+    float imageIndex = 0, imageSpeed = 1, imageXscale = 1, imageYscale = 1, imageAngle = 0, imageAlpha = 1;
     uint32_t imageBlend = 0xFFFFFF;
-    double depth = 0;
+    float depth = 0;
 
     double alarm[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
@@ -128,8 +136,10 @@ struct Instance {
     double timelinePosition = 0, timelineSpeed = 1;
     bool timelineRunning = false, timelineLoop = false;
 
-    uint64_t createOrder = 0;  // for stable ordering
-    uint64_t createdStep = 0;  // step it was created in (alarms start counting the step after)
+    uint64_t drawOrder = 0;    // when it joined the others at its depth; GMS2 draws the latest first
+    uint64_t createdStep = 0;  // step it was created in
+    bool listed = false;       // in the runner's lists; not while it sleeps (Runner::settle)
+    bool changed = false;      // put to sleep or woken since the lists were last settled
     GMObject* structObj = nullptr;  // set when this Instance is a GMS 2.3 struct's storage
     Instance* staticParent = nullptr;  // GMS 2.3: the constructor's static scope (variable fallback)
     int32_t layer = -1;             // GMS2 layer id
@@ -143,10 +153,19 @@ struct Instance {
     bool wasOutside = false;   // edge-triggers the Outside Room event
     VarMap vars;
 
+    // The box last worked out (Runner::bbox), and what it was worked out from.
+    struct {
+        BBox box;
+        float x, y, xscale, yscale, angle;
+        int32_t sprite = -2;
+        uint32_t shapes = 0;
+    } mutable boxed;
+
     // GameMaker keeps speed/direction and hspeed/vspeed in sync.
-    void setHVSpeed(double h, double v);
-    void setSpeedDir(double s, double d);
-    void addSpeed(double dir, double amount);  // motion_add / gravity
+    void setHVSpeed(float h, float v);
+    void setSpeedDir(float s, float d);
+    void addSpeed(float dir, float amount);  // motion_add / gravity
+    void applyFriction();
 };
 
 }  // namespace gm

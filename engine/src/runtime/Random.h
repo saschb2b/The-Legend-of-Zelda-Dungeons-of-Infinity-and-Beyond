@@ -1,47 +1,58 @@
 // GameMaker's random number generator (WELL512 with GameMaker's seeding), so seeded sequences
-// match the real runner and are identical on every platform the runner is built for.
-// Follows YoYo's HTML5 runner (InitRandom / randReal in Function_Maths.js).
+// match GameMaker's native players and are identical on every platform the runner is built for.
+// Fitted to sequences recorded from GameMaker's own Android player (see BEYOND.md).
 #pragma once
 
 #include <cstdint>
+#include <utility>
 
 namespace gm {
 
 class GMRandom {
 public:
-    explicit GMRandom(int32_t s = 0) { seed(s); }
+    explicit GMRandom(uint32_t s = 0) { seed(s); }
 
-    void seed(int32_t s) {
+    void seed(uint32_t s) {
         seed_ = s;
-        uint32_t v = static_cast<uint32_t>(s);
-        for (int i = 0; i < 16; i++) {
-            v = static_cast<uint32_t>(static_cast<int32_t>(v * 214013u + 2531011u) >> 16) & 0x7fffffffu;
-            state_[i] = static_cast<int32_t>(v);
-        }
+        for (uint32_t& word : state_) word = s = (s * 214013u + 2531011u) >> 16;
         index_ = 0;
     }
-    int32_t currentSeed() const { return seed_; }
+    uint32_t currentSeed() const { return seed_; }
 
-    // A value in [0, 1] (inclusive of 1, as in GameMaker).
-    double next() {
-        auto shl = [](int32_t x, int n) { return static_cast<int32_t>(static_cast<uint32_t>(x) << n); };
-        int32_t a = state_[index_];
-        int32_t c = state_[(index_ + 13) & 15];
-        int32_t b = a ^ c ^ shl(a, 16) ^ shl(c, 15);
+    uint32_t bits() {
+        uint32_t a = state_[index_];
+        uint32_t c = state_[(index_ + 13) & 15];
+        uint32_t b = a ^ c ^ (a << 16) ^ (c << 15);
         c = state_[(index_ + 9) & 15];
-        c ^= c >> 11;  // arithmetic shift, as on int32 in the reference
+        c ^= c >> 11;
         a = state_[index_] = b ^ c;
-        int32_t d = a ^ static_cast<int32_t>(static_cast<uint32_t>(shl(a, 5)) & 0xDA442D24u);
+        uint32_t d = a ^ ((a << 5) & 0xDA442D24u);
         index_ = (index_ + 15) & 15;
         a = state_[index_];
-        state_[index_] = a ^ b ^ d ^ shl(a, 2) ^ shl(b, 18) ^ shl(c, 28);
-        return static_cast<double>(state_[index_] & 0x7fffffff) / 2147483647.0;
+        return state_[index_] = a ^ b ^ d ^ (a << 2) ^ (b << 18) ^ (c << 28);
+    }
+    // A value from 0 up to but not including 1.
+    double next() { return bits() / 4294967296.0; }
+    // A whole number from 0 up to but not including n. Takes two draws.
+    int64_t below(int64_t n) {
+        uint64_t low = bits();
+        uint64_t both = low | static_cast<uint64_t>(bits()) << 32;
+        return static_cast<int64_t>(both & 0x7fffffffffffffffu) % n;
+    }
+    // GameMaker shuffles by swapping eight random pairs for every element.
+    template <class Item>
+    void shuffle(Item* items, size_t count) {
+        for (size_t i = 0; i < count * 8; i++) {
+            size_t a = bits() % count;
+            size_t b = bits() % count;
+            if (a != b) std::swap(items[a], items[b]);
+        }
     }
 
 private:
-    int32_t state_[16];
+    uint32_t state_[16];
     int index_ = 0;
-    int32_t seed_ = 0;
+    uint32_t seed_ = 0;
 };
 
 }  // namespace gm

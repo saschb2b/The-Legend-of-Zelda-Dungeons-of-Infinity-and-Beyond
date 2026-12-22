@@ -6,6 +6,7 @@
 
 #include "runtime/Builtins.h"
 #include "runtime/Graphics.h"
+#include "runtime/Single.h"
 
 namespace gm {
 
@@ -62,14 +63,11 @@ GMFN(instance_find) {
     return idOf(list[n]);
 }
 static Value nearestFurthest(Runner& rt, Instance* self, Instance* other, double x, double y, int obj, bool nearest) {
-    Instance* best = nullptr;
+    Instance* best = nullptr;  // the oldest on a tie
     double bestD = nearest ? std::numeric_limits<double>::max() : -1;
     eachTarget(rt, self, other, obj, [&](Instance* i) {
         double d = std::hypot(i->x - x, i->y - y);
-        // GMS2 keeps the last instance found on a tie (YoYo's runner); 1.4 keeps the first.
-        bool better = nearest ? d < bestD : d > bestD;
-        if (rt.dw.gen.gms2 && d == bestD) better = true;
-        if (better) {
+        if (nearest ? d < bestD : d > bestD) {
             bestD = d;
             best = i;
         }
@@ -87,17 +85,14 @@ GMFN(instance_change) {
         rt.performEvent(self, EV_DESTROY, 0);
         if (rt.dw.gen.gms2) rt.performEvent(self, EV_CLEANUP, 0);
     }
-    auto& oldList = rt.byObject[self->object];
-    oldList.erase(std::remove(oldList.begin(), oldList.end(), self), oldList.end());
-    self->object = obj;
-    rt.byObject[obj].push_back(self);
+    rt.changeObject(self, obj);
     const GameObject& o = rt.dw.objects[obj];
     self->sprite = o.sprite;
     self->mask = o.mask;
     self->visible = o.visible;
     self->solid = o.solid;
     self->persistent = o.persistent;
-    self->depth = o.depth;
+    if (!rt.dw.gen.gms2) self->depth = o.depth;
     if (perf) {
         if (rt.dw.gen.gms2) rt.performEvent(self, EV_PRECREATE, 0);
         rt.performEvent(self, EV_CREATE, 0);
@@ -108,11 +103,13 @@ GMFN(instance_copy) {
     if (!self) return Value(kNoone);
     Instance* inst = rt.createInstance(self->x, self->y, self->object, -1, false);
     int id = inst->id;
-    uint64_t order = inst->createOrder, step = inst->createdStep;
+    uint64_t order = inst->drawOrder, step = inst->createdStep;
     *inst = *self;
     inst->id = id;
-    inst->createOrder = order;
+    inst->drawOrder = order;
     inst->createdStep = step;
+    inst->listed = true;
+    inst->changed = false;
     rt.byId[id] = inst;
     if (B(0)) {
         if (rt.dw.gen.gms2) rt.performEvent(inst, EV_PRECREATE, 0, self);
@@ -125,8 +122,9 @@ GMFN(instance_copy) {
 static Instance* placeFirst(Runner& rt, Instance* self, Instance* other, double x, double y, int obj) {
     Instance* hit = nullptr;
     if (!self) return nullptr;
+    const Body body = rt.bodyAt(self, x, y);
     eachTarget(rt, self, other, obj, [&](Instance* i) {
-        if (i != self && rt.instancesCollide(self, x, y, i)) {
+        if (i != self && rt.meets(body, i)) {
             hit = i;
             return false;
         }
@@ -233,20 +231,18 @@ GMFN(move_and_collide) {
     }
     return result;
 }
-GMFN(place_free) {
+// Whether self would meet no solid instance at (x, y), or no instance at all.
+static bool freeAt(Runner& rt, Instance* self, double x, double y, bool any) {
+    if (!self) return true;
+    const Body body = rt.bodyAt(self, x, y);
     bool free = true;
     rt.forEachInstanceOf(-1, [&](Instance* i) {
-        if (free && i != self && i->solid && rt.instancesCollide(self, D(0), D(1), i)) free = false;
+        if (free && i != self && (any || i->solid) && rt.meets(body, i)) free = false;
     });
-    return boolV(free);
+    return free;
 }
-GMFN(place_empty) {
-    bool empty = true;
-    rt.forEachInstanceOf(-1, [&](Instance* i) {
-        if (empty && i != self && rt.instancesCollide(self, D(0), D(1), i)) empty = false;
-    });
-    return boolV(empty);
-}
+GMFN(place_free) { return boolV(freeAt(rt, self, D(0), D(1), false)); }
+GMFN(place_empty) { return boolV(freeAt(rt, self, D(0), D(1), true)); }
 GMFN(position_meeting) {
     bool hit = false;
     eachTarget(rt, self, other, I(2), [&](Instance* i) {
@@ -304,36 +300,32 @@ GMFN(collision_line) {
 }
 GMFN(collision_circle) {
     return collisionFirst(rt, self, other, I(3), B(5),
-                          [&](Instance* i) { return rt.circleInInstance(i, D(0), D(1), D(2), D(2), B(4)); });
+                          [&](Instance* i) { return rt.circleInInstance(i, D(0), D(1), D(2), B(4)); });
 }
 GMFN(collision_ellipse) {
-    double cx = (D(0) + D(2)) / 2, cy = (D(1) + D(3)) / 2, rx = std::fabs(D(2) - D(0)) / 2, ry = std::fabs(D(3) - D(1)) / 2;
     return collisionFirst(rt, self, other, I(4), B(6),
-                          [&](Instance* i) { return rt.circleInInstance(i, cx, cy, rx, ry, B(5)); });
+                          [&](Instance* i) { return rt.ellipseInInstance(i, D(0), D(1), D(2), D(3), B(5)); });
 }
 
 // ---- distances and motion
-static double boxDistance(const Runner::BBox& b, double x, double y) {
-    double dx = x < b.left ? b.left - x : (x > b.right ? x - b.right : 0);
-    double dy = y < b.top ? b.top - y : (y > b.bottom ? y - b.bottom : 0);
-    return std::sqrt(dx * dx + dy * dy);
-}
 GMFN(distance_to_point) {
     if (!self) return Value(0.0);
-    Runner::BBox b = rt.bbox(self);
-    if (!b.valid) return Value(std::hypot(D(0) - self->x, D(1) - self->y));
-    return Value(boxDistance(b, D(0), D(1)));
+    const BBox& b = rt.bbox(self);
+    const double x = D(0), y = D(1);
+    const double dx = x > b.right ? x - b.right : x < b.left ? x - b.left : 0;
+    const double dy = y > b.bottom ? y - b.bottom : y < b.top ? y - b.top : 0;
+    return Value(std::sqrt(std::fma(dx, dx, dy * dy)));
 }
 GMFN(distance_to_object) {
     if (!self) return Value(0.0);
-    double best = 1e10;
-    Runner::BBox a = rt.bbox(self);
+    float best = 1e10f;
+    const BBox a = rt.bbox(self);
     eachTarget(rt, self, other, I(0), [&](Instance* i) {
         if (i == self) return true;
-        Runner::BBox b = rt.bbox(i);
-        double dx = std::max({0.0, b.left - a.right, a.left - b.right});
-        double dy = std::max({0.0, b.top - a.bottom, a.top - b.bottom});
-        best = std::min(best, std::sqrt(dx * dx + dy * dy));
+        const BBox& b = rt.bbox(i);
+        const float dx = b.left > a.right ? b.left - a.right : b.right < a.left ? b.right - a.left : 0;
+        const float dy = b.top > a.bottom ? b.top - a.bottom : b.bottom < a.top ? b.bottom - a.top : 0;
+        best = std::min(best, single::length(dx, dy));
         return true;
     });
     return Value(best);
@@ -349,19 +341,11 @@ GMFN(motion_add) {
 }
 GMFN(move_towards_point) {
     if (!self) return Value();
-    double dir = std::atan2(-(D(1) - self->y), D(0) - self->x) * 180.0 / M_PI;
-    self->setSpeedDir(D(2), dir);
+    const float right = static_cast<float>(D(0)) - self->x, down = static_cast<float>(D(1)) - self->y;
+    self->setSpeedDir(static_cast<float>(D(2)), single::direction(right, down));
     return Value();
 }
-// ---- classic motion (YoYo's Function_Movement): free = no solid instance there (or no
-// instance at all for the _all variants) at the instance's mask placed at x, y.
-static bool freeAt(Runner& rt, Instance* self, double x, double y, bool useAll) {
-    bool free = true;
-    rt.forEachInstanceOf(-1, [&](Instance* i) {
-        if (free && i != self && (useAll || i->solid) && rt.instancesCollide(self, x, y, i)) free = false;
-    });
-    return free;
-}
+// ---- classic motion (YoYo's Function_Movement)
 static void moveContact(Runner& rt, Instance* self, double dir, double maxDist, bool useAll) {
     if (!self) return;
     int steps = maxDist <= 0 ? 1000 : static_cast<int>(std::lround(maxDist));
@@ -432,7 +416,7 @@ GMFN(place_snapped) {
 GMFN(move_random) {  // a free position snapped to (hsnap, vsnap), at most 100 tries
     if (!self) return Value();
     double xmin = 0, xmax = rt.roomWidth, ymin = 0, ymax = rt.roomHeight;
-    Runner::BBox b = rt.bbox(self);
+    const BBox& b = rt.bbox(self);
     if (b.valid) {
         xmin = std::round(self->x - b.left);
         xmax = std::round(xmax + self->x - b.right);
@@ -475,36 +459,39 @@ GMFN(move_wrap) {
 }
 
 // ---- activation
+// Wakes those that `match` names, or puts them to sleep, in the order of their list.
+template <typename F> static void setActiveWhere(Runner& rt, bool active, F&& match) {
+    for (const auto* list : {&rt.instances, &rt.asleep})
+        for (Instance* i : *list)
+            if (i->active != active && !i->destroyed && match(i)) rt.setActive(i, active);
+}
 GMFN(instance_deactivate_all) {
-    bool notme = B(0);
-    for (Instance* i : rt.instances)
-        if (!i->destroyed && !(notme && i == self)) rt.setActive(i, false);
+    const bool notme = B(0);
+    setActiveWhere(rt, false, [&](const Instance* i) { return !(notme && i == self); });
     return Value();
 }
 GMFN(instance_activate_all) {
-    for (Instance* i : rt.instances)
-        if (!i->destroyed) rt.setActive(i, true);
+    setActiveWhere(rt, true, [](const Instance*) { return true; });
     return Value();
 }
 static void setActiveFor(Runner& rt, int target, bool active) {
-    for (Instance* i : rt.instances) {
-        if (i->destroyed) continue;
-        bool match = target == INST_ALL || (target >= 100000 ? i->id == target : rt.objectIs(i->object, target));
-        if (match) rt.setActive(i, active);
+    if (target >= 100000) {
+        if (Instance* i = rt.findForAccess(target); i && !i->destroyed) rt.setActive(i, active);
+        return;
     }
+    setActiveWhere(rt, active, [&](const Instance* i) { return target == INST_ALL || rt.objectIs(i->object, target); });
 }
 GMFN(instance_activate_object) { setActiveFor(rt, I(0), true); return Value(); }
 GMFN(instance_deactivate_object) { setActiveFor(rt, I(0), false); return Value(); }
 static void regionActivate(Runner& rt, Instance* self, double l, double t, double w, double h, bool inside,
                            bool active, bool notme) {
-    for (Instance* i : rt.instances) {
-        if (i->destroyed || (notme && i == self)) continue;
-        Runner::BBox b = rt.bbox(i);
+    setActiveWhere(rt, active, [&](const Instance* i) {
+        if (notme && i == self) return false;
+        const BBox& b = rt.bbox(i);
         double bl = b.valid ? b.left : i->x, br = b.valid ? b.right : i->x;
         double bt = b.valid ? b.top : i->y, bb = b.valid ? b.bottom : i->y;
-        bool in = br >= l && bl <= l + w && bb >= t && bt <= t + h;
-        if (in == inside) rt.setActive(i, active);
-    }
+        return (br >= l && bl <= l + w && bb >= t && bt <= t + h) == inside;
+    });
 }
 GMFN(instance_activate_region) {
     regionActivate(rt, self, D(0), D(1), D(2), D(3), B(4), true, false);
@@ -538,7 +525,7 @@ GMFN(event_inherited) {
 static const GameObject* obj(Runner& rt, int o) {
     return o >= 0 && static_cast<size_t>(o) < rt.dw.objects.size() ? &rt.dw.objects[o] : nullptr;
 }
-GMFN(object_exists) { return boolV(obj(rt, I(0)) != nullptr); }
+GMFN(object_exists) { return truth(obj(rt, I(0)) != nullptr); }
 GMFN(object_get_name) { auto* o = obj(rt, I(0)); return Value(o ? std::string(o->name) : "<undefined>"); }
 GMFN(object_get_parent) {
     auto* o = obj(rt, I(0));
@@ -585,8 +572,7 @@ static void layerActivate(Runner& rt, const Value& layer, bool active) {
     if (!L) return;
     for (int32_t id : L->elements)
         if (const LayerElement* e = rt.elementById(id); e && e->type == ElementType::Instance)
-            for (Instance* i : rt.instances)
-                if (i->id == e->instance && !i->destroyed) rt.setActive(i, active);
+            if (Instance* i = rt.findForAccess(e->instance); i && !i->destroyed) rt.setActive(i, active);
 }
 GMFN(instance_activate_layer) { layerActivate(rt, ARG(0), true); return Value(); }
 GMFN(instance_deactivate_layer) { layerActivate(rt, ARG(0), false); return Value(); }

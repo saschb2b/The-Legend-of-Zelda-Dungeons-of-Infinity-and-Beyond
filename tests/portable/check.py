@@ -100,7 +100,7 @@ def castle(work, runner):
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         trace = result.stdout
         fades = re.findall(r'step \d+ global\.FadeIn = (\w+)', trace)
-        if result.returncode or '[gml] error' in trace or fades[-2:] != ['true', 'false']:
+        if result.returncode or '[gml] error' in trace or fades[-2:] != ['1', '0']:
             print(trace[-1800:])
             raise RuntimeError(f'The castle stayed black with seed {seed}')
     print('Entered the castle and faded in on three generated floors.')

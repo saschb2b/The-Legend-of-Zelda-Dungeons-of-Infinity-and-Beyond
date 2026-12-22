@@ -47,7 +47,7 @@ if (variable_global_exists("NovaTour") && instance_exists(oLink) && room == Room
         var sums = {};
         with (all)
         {
-            var sum = x * 3 + y * 7 + image_index * 11 + image_xscale * 13 + image_alpha * 17 + image_angle * 19 + sprite_index * 23 + visible * 29;
+            var sum = x * 3 + y * 7 + image_index * 11 + image_xscale * 13 + image_alpha * 17 + image_angle * 19 + real(sprite_index) * 23 + visible * 29;
             if (variable_instance_exists(id, "y_base")) sum += y_base * 31;
             if (variable_instance_exists(id, "z") && is_real(z)) sum += z * 37;
             var name = object_get_name(object_index);

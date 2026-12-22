@@ -423,10 +423,7 @@ GMFN(ini_read_string) {
 }
 GMFN(ini_read_real) {
     const std::string* v = iniFind(rt, S(0), S(1));
-    if (!v) return Value(D(2));
-    char* end = nullptr;
-    double d = std::strtod(v->c_str(), &end);
-    return end == v->c_str() ? Value(D(2)) : Value(d);
+    return Value(v ? std::strtod(v->c_str(), nullptr) : D(2));  // 0 for a text that is no number
 }
 static void iniWrite(Runner& rt, const std::string& sec, const std::string& key, const std::string& val) {
     auto& ini = rt.files->ini;

@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "Runner.h"
+#include "Single.h"
 
 namespace gm {
 
@@ -22,29 +23,104 @@ int Runner::imageNumber(const Instance* inst) const {
     return static_cast<int>(dw.sprites[inst->sprite].frames.size());
 }
 
-Runner::BBox Runner::bboxAt(const Instance* inst, double x, double y) const {
-    int32_t s = maskSprite(inst);
-    if (s < 0) return {x, y, x, y, false};
-    const Sprite& sp = dw.sprites[s];
-    double l = sp.marginLeft - sp.originX, r = sp.marginRight + 1 - sp.originX;
-    double t = sp.marginTop - sp.originY, b = sp.marginBottom + 1 - sp.originY;
-    double xs = inst->imageXscale, ys = inst->imageYscale;
-    double cx[4] = {l * xs, r * xs, r * xs, l * xs};
-    double cy[4] = {t * ys, t * ys, b * ys, b * ys};
-    if (inst->imageAngle != 0) {
-        double a = inst->imageAngle * M_PI / 180.0, ca = std::cos(a), sa = std::sin(a);
-        for (int i = 0; i < 4; i++) {
-            double px = cx[i], py = cy[i];
-            cx[i] = px * ca + py * sa;
-            cy[i] = -px * sa + py * ca;
-        }
-    }
-    BBox bb{x + *std::min_element(cx, cx + 4), y + *std::min_element(cy, cy + 4),
-            x + *std::max_element(cx, cx + 4), y + *std::max_element(cy, cy + 4), true};
-    return bb;
+namespace {
+
+// Where a nine-slice sprite's own edges first..last are once it is drawn `drawn` pixels wide
+// instead of `size`: the border slices keep their size and the middle stretches.
+void slicedEdges(float& first, float& last, float size, float drawn, float before, float after) {
+    const float middle = size - after - before;
+    float head = before, body = 0, tail = after;
+    if (drawn < head) head = drawn, tail = 0;
+    else if (drawn < head + tail) tail = drawn - head;
+    else body = drawn - (head + tail);
+    auto placed = [&](float v) {
+        if (v <= before) return v;
+        if (v >= size - after) return head + body + (v - (size - after));
+        return head + body * ((v - before) / middle);
+    };
+    first = std::min(placed(first), drawn);
+    last = std::min(placed(last), drawn);
 }
 
-Runner::BBox Runner::bbox(const Instance* inst) const { return bboxAt(inst, inst->x, inst->y); }
+// The bounding box of a sprite's mask at (x, y), in GameMaker's order of rounding.
+BBox boxOf(const Sprite& s, float x, float y, float xscale, float yscale, float angle) {
+    float left, top, right, bottom;
+    if (s.nineSlice.enabled) {
+        const float wide = std::fabs(xscale), high = std::fabs(yscale);
+        left = s.marginLeft, right = s.marginRight + 1, top = s.marginTop, bottom = s.marginBottom + 1;
+        slicedEdges(left, right, s.width, s.width * wide, s.nineSlice.left, s.nineSlice.right);
+        slicedEdges(top, bottom, s.height, s.height * high, s.nineSlice.top, s.nineSlice.bottom);
+        left -= s.originX * wide, right -= s.originX * wide;
+        top -= s.originY * high, bottom -= s.originY * high;
+        if (xscale < 0) left = -left, right = -right;
+        if (yscale < 0) top = -top, bottom = -bottom;
+        if (left > right) std::swap(left, right);
+        if (top > bottom) std::swap(top, bottom);
+        if (angle == 0) return {x + left, y + top, x + right, y + bottom, true};
+    } else if (angle == 0) {
+        left = x + xscale * static_cast<float>(s.marginLeft - s.originX);
+        right = left + xscale * static_cast<float>(s.marginRight + 1 - s.marginLeft);
+        top = y + yscale * static_cast<float>(s.marginTop - s.originY);
+        bottom = top + yscale * static_cast<float>(s.marginBottom + 1 - s.marginTop);
+        if (left > right) std::swap(left, right);
+        if (top > bottom) std::swap(top, bottom);
+        return {left, top, right, bottom, true};
+    } else {
+        left = xscale * static_cast<float>(s.marginLeft - s.originX);
+        right = xscale * static_cast<float>(s.marginRight + 1 - s.originX);
+        top = yscale * static_cast<float>(s.marginTop - s.originY);
+        bottom = yscale * static_cast<float>(s.marginBottom + 1 - s.originY);
+    }
+    const float turn = single::radians(angle), c = single::cosine(turn), sn = single::sine(turn);
+    float cl = c * left, cr = c * right, st = sn * top, sb = sn * bottom;
+    float ct = c * top, cb = c * bottom, sl = sn * left, sr = sn * right;
+    if (cr < cl) std::swap(cl, cr);
+    if (sb < st) std::swap(st, sb);
+    if (cb < ct) std::swap(ct, cb);
+    if (sr < sl) std::swap(sl, sr);
+    return {x + cl + st, y + ct - sr, x + cr + sb, y + cb - sl, true};
+}
+
+}  // namespace
+
+const BBox& Runner::bbox(const Instance* inst) const {
+    auto& known = inst->boxed;
+    const int32_t sprite = maskSprite(inst);
+    if (known.sprite == sprite && known.shapes == spriteShapes && known.x == inst->x && known.y == inst->y &&
+        known.xscale == inst->imageXscale && known.yscale == inst->imageYscale && known.angle == inst->imageAngle)
+        return known.box;
+    known.x = inst->x;
+    known.y = inst->y;
+    known.xscale = inst->imageXscale;
+    known.yscale = inst->imageYscale;
+    known.angle = inst->imageAngle;
+    known.sprite = sprite;
+    known.shapes = spriteShapes;
+    known.box = sprite < 0 ? BBox{inst->x, inst->y, inst->x, inst->y, false}
+                           : boxOf(dw.sprites[sprite], inst->x, inst->y, inst->imageXscale, inst->imageYscale, inst->imageAngle);
+    return known.box;
+}
+
+Body Runner::body(const Instance* inst) const {
+    const int32_t sprite = maskSprite(inst);
+    Body b{sprite < 0 ? nullptr : &dw.sprites[sprite], nullptr, inst->x, inst->y,
+           inst->imageXscale, inst->imageYscale, inst->imageAngle, bbox(inst)};
+    if (!b.sprite || !b.sprite->shaped || b.sprite->masks.empty()) return b;
+    const int frames = static_cast<int>(b.sprite->masks.size());
+    const int frame = static_cast<int>(inst->imageIndex) % frames;
+    b.mask = b.sprite->masks[frame < 0 ? frame + frames : frame];
+    return b;
+}
+
+Body Runner::bodyAt(const Instance* inst, double x, double y) const {
+    Body b = body(inst);
+    const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+    if (fx == b.x && fy == b.y) return b;
+    b.x = fx;
+    b.y = fy;
+    b.box = b.sprite ? boxOf(*b.sprite, fx, fy, b.xscale, b.yscale, b.angle) : BBox{fx, fy, fx, fy, false};
+    return b;
+}
 
 bool Runner::tilemapPlace(const Instance* inst, double x, double y, int32_t element) {
     const LayerElement* e = elementById(element);
@@ -55,9 +131,9 @@ bool Runner::tilemapPlace(const Instance* inst, double x, double y, int32_t elem
     double ox = e->x, oy = e->y;
     if (const Layer* L = layerById(e->layer)) ox += L->x, oy += L->y;
     const double tw = ts.tileWidth, th = ts.tileHeight;
-    BBox bb = bboxAt(inst, x, y);
-    double l = std::max(bb.left, ox), t = std::max(bb.top, oy);
-    double r = std::min(bb.right, ox + e->tilesX * tw), b = std::min(bb.bottom, oy + e->tilesY * th);
+    const BBox bb = bodyAt(inst, x, y).box;
+    double l = std::max<double>(bb.left, ox), t = std::max<double>(bb.top, oy);
+    double r = std::min<double>(bb.right, ox + e->tilesX * tw), b = std::min<double>(bb.bottom, oy + e->tilesY * th);
     if (r <= l || b <= t) return false;
     int c0 = std::max(0, static_cast<int>((l - ox) / tw)), r0 = std::max(0, static_cast<int>((t - oy) / th));
     int c1 = std::min(static_cast<int>(e->tilesX) - 1, static_cast<int>((r - ox) / tw));
@@ -68,8 +144,8 @@ bool Runner::tilemapPlace(const Instance* inst, double x, double y, int32_t elem
             if ((data & 0x7FFFF) == 0) continue;
             // As precise collisions: the overlap must cross a pixel centre.
             double tl = ox + cx * tw, tt = oy + cy * th;
-            double il = std::max(bb.left, tl), ir = std::min(bb.right, tl + tw);
-            double it = std::max(bb.top, tt), ib = std::min(bb.bottom, tt + th);
+            double il = std::max<double>(bb.left, tl), ir = std::min<double>(bb.right, tl + tw);
+            double it = std::max<double>(bb.top, tt), ib = std::min<double>(bb.bottom, tt + th);
             if (std::floor(il + 0.49999) == std::floor(ir + 0.5)) continue;
             if (std::floor(it + 0.49999) == std::floor(ib + 0.5)) continue;
             return true;
@@ -77,132 +153,206 @@ bool Runner::tilemapPlace(const Instance* inst, double x, double y, int32_t elem
     return false;
 }
 
+// ---- What touches what
+//
+// These rules follow YoYo's open HTML5 runner without its compatibility mode. Where that leaves a
+// choice, they do what GameMaker's own player did in 700,000 recorded tests. Two boxes touch when
+// their overlap holds a pixel centre. A mask is asked at the pixel centres of the overlap.
+
 namespace {
 
-// GameMaker rounds bounding boxes to whole pixels (right/bottom inclusive).
-struct IBox {
-    int l, t, r, b;
-};
-IBox toInt(const Runner::BBox& bb) {
-    return {static_cast<int>(std::lround(bb.left)), static_cast<int>(std::lround(bb.top)),
-            static_cast<int>(std::lround(bb.right)) - 1, static_cast<int>(std::lround(bb.bottom)) - 1};
+using single::fused;
+
+bool holdsPixel(float left, float top, float right, float bottom, float edge = 0.5f) {
+    return std::floor(left + edge) != std::floor(right + 0.5f) && std::floor(top + edge) != std::floor(bottom + 0.5f);
 }
 
-// Tests whether world point (wx, wy) hits the instance's collision mask.
-bool maskHit(const DataWin& dw, int32_t spr, const Instance* inst, double ix, double iy, double wx, double wy) {
-    const Sprite& sp = dw.sprites[spr];
-    if (sp.masks.empty()) return true;
-    double dx = wx - ix, dy = wy - iy;
-    if (inst->imageAngle != 0) {
-        double a = inst->imageAngle * M_PI / 180.0, ca = std::cos(a), sa = std::sin(a);
-        double rx = dx * ca - dy * sa, ry = dx * sa + dy * ca;
-        dx = rx;
-        dy = ry;
+// Whether a pixel of the sprite belongs to its mask.
+bool solidAt(const Body& o, int u, int v) {
+    const Sprite& s = *o.sprite;
+    if (u < s.marginLeft || u > s.marginRight || v < s.marginTop || v > s.marginBottom) return false;
+    u -= s.maskLeft;
+    v -= s.maskTop;
+    if (u < 0 || v < 0 || u >= s.maskWidth || v >= s.maskHeight) return false;
+    return (o.mask[v * ((s.maskWidth + 7) >> 3) + (u >> 3)] >> (7 - (u & 7))) & 1;
+}
+
+// Room positions looked up in a body's sprite.
+struct Lookup {
+    const Body& o;
+    const float perX, perY;  // sprite pixels in a room pixel
+    const float left, top, right, bottom;
+    const bool turned;
+    float sine = 0, cosine = 1;
+
+    explicit Lookup(const Body& body)
+        : o(body), perX(1.0f / body.xscale), perY(1.0f / body.yscale), left(body.sprite->marginLeft),
+          top(body.sprite->marginTop), right(body.sprite->marginRight + 1), bottom(body.sprite->marginBottom + 1),
+          turned(std::fabs(body.angle) > 0.00001f) {
+        if (!turned) return;
+        const float turn = single::radians(-body.angle);
+        sine = single::sine(turn);
+        cosine = single::cosine(turn);
     }
-    if (inst->imageXscale == 0 || inst->imageYscale == 0) return false;
-    double lx = dx / inst->imageXscale + sp.originX, ly = dy / inst->imageYscale + sp.originY;
-    int px = static_cast<int>(std::floor(lx)), py = static_cast<int>(std::floor(ly));
-    px -= sp.maskLeft;
-    py -= sp.maskTop;
-    if (px < 0 || py < 0 || px >= sp.maskWidth || py >= sp.maskHeight) return false;
-    size_t frame = 0;
-    if (sp.masks.size() > 1) {
-        int n = static_cast<int>(sp.masks.size());
-        int f = static_cast<int>(std::floor(inst->imageIndex)) % n;
-        if (f < 0) f += n;
-        frame = static_cast<size_t>(f);
+    float column(float x) const { return fused(x - o.x, perX, o.sprite->originX); }
+    bool inColumn(float u) const { return u >= left && u < right; }
+    bool holds(float x, float y, float u) const {
+        const float dx = x - o.x, dy = y - o.y;
+        float v;
+        if (turned) {
+            u = fused(fused(cosine, dx, sine * dy), perX, o.sprite->originX);
+            v = fused(fused(cosine, dy, -(sine * dx)), perY, o.sprite->originY);
+        } else {
+            v = fused(dy, perY, o.sprite->originY);
+        }
+        if (!inColumn(u) || !(v >= top && v < bottom)) return false;
+        return !o.mask || solidAt(o, static_cast<int>(u), static_cast<int>(v));
     }
-    const uint8_t* m = sp.masks[frame];
-    size_t stride = static_cast<size_t>(sp.maskWidth + 7) / 8;
-    return (m[py * stride + px / 8] >> (7 - (px & 7))) & 1;
+};
+
+bool holdsPoint(const Body& o, float x, float y, bool precise) {
+    constexpr float edge = 0.00001f;
+    if (x >= o.box.right - edge || x < o.box.left || y >= o.box.bottom - edge || y < o.box.top) return false;
+    if (!precise || !o.mask) return true;
+    const float dx = x - std::floor(o.x), dy = y - std::floor(o.y);
+    const bool turned = !(std::fabs(o.angle) < 0.0001f);
+    const float turn = single::radians(-o.angle);
+    const float s = turned ? single::sine(turn) : 0, c = turned ? single::cosine(turn) : 1;
+    const float u = (c * dx + s * dy) / o.xscale + o.sprite->originX, v = (c * dy - s * dx) / o.yscale + o.sprite->originY;
+    return solidAt(o, static_cast<int>(std::floor(u)), static_cast<int>(std::floor(v)));
+}
+
+bool outside(const BBox& box, float x1, float y1, float x2, float y2) {
+    return std::min(x1, x2) >= box.right || std::max(x1, x2) < box.left || std::min(y1, y2) >= box.bottom ||
+           std::max(y1, y2) < box.top;
+}
+
+bool holdsRectangle(const Body& o, float x1, float y1, float x2, float y2, bool precise) {
+    if (outside(o.box, x1, y1, x2, y2)) return false;
+    if (x1 > x2) std::swap(x1, x2);
+    if (y1 > y2) std::swap(y1, y2);
+    const float left = std::max(o.box.left, x1), top = std::max(o.box.top, y1);
+    const float right = std::min(o.box.right, x2), bottom = std::min(o.box.bottom, y2);
+    if (!precise || !o.mask) return holdsPixel(left, top, right, bottom);
+    const Lookup in(o);
+    const float first = std::floor(left) + 0.5f, down = std::floor(top) + 0.5f;
+    float u = in.column(first);
+    for (float x = first; x <= right; x++, u += in.perX) {
+        if (!in.inColumn(u) || x < x1) continue;  // of a turned mask too, as GameMaker does
+        for (float y = down; y <= bottom; y++)
+            if (y >= y1 && in.holds(x, y, u)) return true;
+    }
+    return false;
+}
+
+bool holdsEllipse(const Body& o, float x1, float y1, float x2, float y2, bool precise) {
+    if (outside(o.box, x1, y1, x2, y2)) return false;
+    const float l = std::nearbyint(std::min(x1, x2)), r = std::nearbyint(std::max(x1, x2));
+    const float t = std::nearbyint(std::min(y1, y2)), b = std::nearbyint(std::max(y1, y2));
+    if (x1 == x2 || y1 == y2 || l == r || t == b) return holdsRectangle(o, x1, y1, x2, y2, precise);
+    const BBox& box = o.box;
+    const float cx = (l + r) * 0.5f, cy = (t + b) * 0.5f;
+    if (!(box.left <= cx && box.right >= cx) && !(box.top <= cy && box.bottom >= cy)) {  // only a corner is near
+        const float dx = ((box.right <= cx ? box.right : box.left) - cx) / ((r - l) * 0.5f);
+        const float dy = ((box.bottom <= cy ? box.bottom : box.top) - cy) / ((b - t) * 0.5f);
+        if (!(dx * dx + dy * dy <= 1)) return false;
+    }
+    if (!precise || !o.mask) return true;
+    const Lookup in(o);
+    const float ox = std::nearbyint(o.x) - 0.5f, oy = std::nearbyint(o.y) - 0.5f;
+    const float perX = 1.0f / ((r - l) / 2), perY = 1.0f / ((b - t) / 2);
+    const float right = std::min(box.right, r), bottom = std::min(box.bottom, b), down = std::floor(std::max(box.top, t));
+    for (float x = std::floor(std::max(box.left, l)); x <= right; x++)
+        for (float y = down; y <= bottom; y++) {
+            const float px = (x - cx) * perX, py = (y - cy) * perY;
+            if (fused(px, px, py * py) > 1) continue;
+            const float dx = x - ox, dy = y - oy;
+            const float u = fused(fused(in.cosine, dx, in.sine * dy), in.perX, o.sprite->originX);
+            const float v = fused(fused(in.cosine, dy, -(in.sine * dx)), in.perY, o.sprite->originY);
+            if (in.inColumn(u) && v >= in.top && v < in.bottom &&
+                solidAt(o, static_cast<int>(std::floor(u)), static_cast<int>(std::floor(v))))
+                return true;
+        }
+    return false;
+}
+
+bool holdsLine(const Body& o, float x1, float y1, float x2, float y2, bool precise) {
+    const BBox& box = o.box;
+    const float right = box.right - 0.00001f;
+    if (outside(box, x1, y1, x2, y2)) return false;
+    if (x2 < x1) std::swap(x1, x2), std::swap(y1, y2);
+    if (x1 < box.left) y1 = y1 + (box.left - x1) * (y2 - y1) / (x2 - x1), x1 = box.left;
+    if (x2 > right) y2 = y2 + (right - x2) * (y2 - y1) / (x2 - x1), x2 = right;
+    if ((y1 < box.top && y2 < box.top) || (y1 > box.bottom && y2 > box.bottom)) return false;
+    if (!precise || !o.mask) return true;
+    x1 = std::nearbyint(x1), y1 = std::nearbyint(y1), x2 = std::nearbyint(x2), y2 = std::nearbyint(y2);
+    if (x1 == x2 || y1 == y2) return holdsRectangle(o, x1, y1, x2, y2, true);
+    const Lookup in(o);
+    const float ox = std::nearbyint(o.x) - 0.5f, oy = std::nearbyint(o.y) - 0.5f;
+    auto solid = [&](float x, float y) {
+        const float u = (in.cosine * (x - ox) + in.sine * (y - oy)) / o.xscale + o.sprite->originX;
+        const float v = (in.cosine * (y - oy) - in.sine * (x - ox)) / o.yscale + o.sprite->originY;
+        return solidAt(o, static_cast<int>(std::floor(u)), static_cast<int>(std::floor(v)));
+    };
+    if (std::fabs(x2 - x1) >= std::fabs(y2 - y1)) {
+        const float slope = (y2 - y1) / (x2 - x1), last = std::min(box.right, x2);
+        for (float x = std::max(box.left, x1); x <= last; x++)
+            if (solid(x, y1 + (x - x1) * slope)) return true;
+    } else {
+        if (y2 < y1) std::swap(x1, x2), std::swap(y1, y2);
+        const float slope = (x2 - x1) / (y2 - y1), last = std::min(box.bottom, y2);
+        for (float y = std::max(box.top, y1); y <= last; y++)
+            if (solid(x1 + (y - y1) * slope, y)) return true;
+    }
+    return false;
 }
 
 }  // namespace
 
-bool Runner::instancesCollide(const Instance* a, double ax, double ay, const Instance* b) const {
-    int32_t sa = maskSprite(a), sb = maskSprite(b);
-    if (sa < 0 || sb < 0) return false;
-    IBox A = toInt(bboxAt(a, ax, ay)), B = toInt(bbox(b));
-    if (A.l > B.r || B.l > A.r || A.t > B.b || B.t > A.b) return false;
-    bool aRect = dw.sprites[sa].masks.empty(), bRect = dw.sprites[sb].masks.empty();
-    if (aRect && bRect) return true;
-    int l = std::max(A.l, B.l), r = std::min(A.r, B.r), t = std::max(A.t, B.t), bt = std::min(A.b, B.b);
-    for (int y = t; y <= bt; y++)
-        for (int x = l; x <= r; x++) {
-            double wx = x + 0.5, wy = y + 0.5;
-            if (maskHit(dw, sa, a, ax, ay, wx, wy) && maskHit(dw, sb, b, b->x, b->y, wx, wy)) return true;
-        }
+bool Runner::meets(const Body& a, const Instance* inst) const {
+    const BBox& p = bbox(inst);
+    if (p.left >= a.box.right || p.right <= a.box.left || p.top >= a.box.bottom || p.bottom <= a.box.top) return false;
+    if (!a.sprite || !p.valid) return false;
+    const float left = std::max(p.left, a.box.left), top = std::max(p.top, a.box.top);
+    const float right = std::min(p.right, a.box.right), bottom = std::min(p.bottom, a.box.bottom);
+    const Body b = body(inst);
+    // A pixel centre on the left or top edge counts below 256, where single precision can tell
+    // 0.49999 from a half.
+    if (!a.mask && !b.mask) return holdsPixel(left, top, right, bottom, 0.49999f);
+    const Lookup inA(a), inB(b);
+    const bool turned = inA.turned || inB.turned;
+    const float first = std::floor(left) + 0.5f, down = std::floor(top) + 0.5f;
+    float ua = inA.column(first), ub = inB.column(first);
+    for (float x = first; x <= right; x++, ua += inA.perX, ub += inB.perX) {
+        if (!turned && (!inA.inColumn(ua) || !inB.inColumn(ub))) continue;
+        for (float y = down; y <= bottom; y++)
+            if (inA.holds(x, y, turned ? inA.column(x) : ua) && inB.holds(x, y, turned ? inB.column(x) : ub)) return true;
+    }
     return false;
 }
 
-bool Runner::pointInInstance(const Instance* inst, double px, double py, bool precise) const {
-    int32_t s = maskSprite(inst);
-    if (s < 0) return false;
-    IBox B = toInt(bbox(inst));
-    int ix = static_cast<int>(std::floor(px)), iy = static_cast<int>(std::floor(py));
-    if (ix < B.l || ix > B.r || iy < B.t || iy > B.b) return false;
-    if (!precise) return true;
-    return maskHit(dw, s, inst, inst->x, inst->y, ix + 0.5, iy + 0.5);
+bool Runner::pointInInstance(const Instance* inst, double x, double y, bool precise) const {
+    return bbox(inst).valid && holdsPoint(body(inst), static_cast<float>(x), static_cast<float>(y), precise);
 }
 
 bool Runner::rectInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const {
-    int32_t s = maskSprite(inst);
-    if (s < 0) return false;
-    if (x1 > x2) std::swap(x1, x2);
-    if (y1 > y2) std::swap(y1, y2);
-    IBox B = toInt(bbox(inst));
-    int l = static_cast<int>(std::lround(x1)), r = static_cast<int>(std::lround(x2));
-    int t = static_cast<int>(std::lround(y1)), b = static_cast<int>(std::lround(y2));
-    if (l > B.r || B.l > r || t > B.b || B.t > b) return false;
-    if (!precise) return true;
-    for (int y = std::max(t, B.t); y <= std::min(b, B.b); y++)
-        for (int x = std::max(l, B.l); x <= std::min(r, B.r); x++)
-            if (maskHit(dw, s, inst, inst->x, inst->y, x + 0.5, y + 0.5)) return true;
-    return false;
+    return bbox(inst).valid && holdsRectangle(body(inst), static_cast<float>(x1), static_cast<float>(y1),
+                                              static_cast<float>(x2), static_cast<float>(y2), precise);
 }
 
-bool Runner::circleInInstance(const Instance* inst, double cx, double cy, double rx, double ry, bool precise) const {
-    int32_t s = maskSprite(inst);
-    if (s < 0 || rx <= 0 || ry <= 0) return false;
-    IBox B = toInt(bbox(inst));
-    int l = static_cast<int>(std::floor(cx - rx)), r = static_cast<int>(std::ceil(cx + rx));
-    int t = static_cast<int>(std::floor(cy - ry)), b = static_cast<int>(std::ceil(cy + ry));
-    if (l > B.r || B.l > r || t > B.b || B.t > b) return false;
-    for (int y = std::max(t, B.t); y <= std::min(b, B.b); y++)
-        for (int x = std::max(l, B.l); x <= std::min(r, B.r); x++) {
-            double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
-            if (dx * dx + dy * dy > 1.0) continue;
-            if (!precise || maskHit(dw, s, inst, inst->x, inst->y, x + 0.5, y + 0.5)) return true;
-        }
-    return false;
+bool Runner::circleInInstance(const Instance* inst, double x, double y, double radius, bool precise) const {
+    const float cx = static_cast<float>(x), cy = static_cast<float>(y), r = static_cast<float>(radius);
+    return bbox(inst).valid && holdsEllipse(body(inst), cx - r, cy - r, cx + r, cy + r, precise);
+}
+
+bool Runner::ellipseInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const {
+    return bbox(inst).valid && holdsEllipse(body(inst), static_cast<float>(x1), static_cast<float>(y1),
+                                            static_cast<float>(x2), static_cast<float>(y2), precise);
 }
 
 bool Runner::lineInInstance(const Instance* inst, double x1, double y1, double x2, double y2, bool precise) const {
-    int32_t s = maskSprite(inst);
-    if (s < 0) return false;
-    BBox bb = bbox(inst);
-    // Liang-Barsky clip of the segment against the bounding box.
-    double t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1;
-    double p[4] = {-dx, dx, -dy, dy};
-    double q[4] = {x1 - bb.left, bb.right - x1, y1 - bb.top, bb.bottom - y1};
-    for (int i = 0; i < 4; i++) {
-        if (p[i] == 0) {
-            if (q[i] < 0) return false;
-        } else {
-            double r = q[i] / p[i];
-            if (p[i] < 0) t0 = std::max(t0, r);
-            else t1 = std::min(t1, r);
-        }
-    }
-    if (t0 > t1) return false;
-    if (!precise) return true;
-    double len = std::sqrt(dx * dx + dy * dy) * (t1 - t0);
-    int steps = std::max(1, static_cast<int>(std::ceil(len)));
-    for (int i = 0; i <= steps; i++) {
-        double t = t0 + (t1 - t0) * i / steps;
-        if (maskHit(dw, s, inst, inst->x, inst->y, x1 + dx * t, y1 + dy * t)) return true;
-    }
-    return false;
+    return bbox(inst).valid && holdsLine(body(inst), static_cast<float>(x1), static_cast<float>(y1),
+                                         static_cast<float>(x2), static_cast<float>(y2), precise);
 }
 
 // ---------------------------------------------------------------------------------------------

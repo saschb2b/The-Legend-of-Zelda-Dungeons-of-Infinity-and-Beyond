@@ -406,6 +406,7 @@ private:
     int backbuffer_ = -1;   // renderer target for the virtual window
     int appSurface_ = -1;   // GML surface id
     int winW_ = 0, winH_ = 0;
+    void fitWindow(int screenW, int screenH);  // Platform::windowIsScreen
     double guiW_ = 0, guiH_ = 0;                                     // 0: the window size
     double guiScaleX_ = 0, guiScaleY_ = 0, guiOffX_ = 0, guiOffY_ = 0;  // display_set_gui_maximize
     bool windowSetByGame_ = false;

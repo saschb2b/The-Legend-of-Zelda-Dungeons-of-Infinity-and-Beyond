@@ -13,6 +13,7 @@
 #include "Builtins.h"
 #include "Graphics.h"
 #include "Sequences.h"
+#include "Single.h"
 #include "Stores.h"
 #include "../../game/game.h"
 #include "native/Native.h"
@@ -21,38 +22,38 @@ namespace gm {
 
 static uint64_t eventKey(uint32_t type, uint32_t subtype) { return (static_cast<uint64_t>(type) << 32) | subtype; }
 
-// GameMaker's motion maths (YoYo's runner: Compute_Speed1/2, AddTo_Speed): sin/cos are cut to
-// 6 decimals, degrees use 0.0174532925, and results within 0.0001 of a whole number snap to it.
-// Matching this keeps long movements landing exactly where they do in GameMaker.
-static double clampFloat(double f) { return static_cast<double>(static_cast<int32_t>(f * 1000000.0)) / 1000000.0; }
-static double snapWhole(double v) { return std::fabs(v - std::round(v)) < 0.0001 ? std::round(v) : v; }
-static constexpr double kDegToRad = 0.0174532925;
+// GameMaker's motion maths (YoYo's runner: Compute_Speed1/2, AddTo_Speed) in single precision.
+static float settle(float v) { return single::settle(v) + 0.0f; }  // + 0: never -0
 
-void Instance::setHVSpeed(double h, double v) {
+void Instance::setHVSpeed(float h, float v) {
     hspeed = h;
     vspeed = v;
-    if (h == 0) {
-        if (v > 0) direction = 270;
-        else if (v < 0) direction = 90;
-    } else {
-        double dd = clampFloat(180.0 * std::atan2(v, h) / M_PI);
-        direction = dd <= 0 ? -dd : 360.0 - dd;
-    }
-    direction = std::fmod(snapWhole(direction), 360.0);
-    speed = snapWhole(std::sqrt(h * h + v * v));
+    if (h != 0) direction = single::direction(h, v);
+    else if (v > 0) direction = 270;
+    else if (v < 0) direction = 90;
+    direction = std::fmod(settle(direction), 360.0f);
+    speed = settle(single::length(h, v));
 }
 
-void Instance::setSpeedDir(double s, double d) {
+void Instance::setSpeedDir(float s, float d) {
     speed = s;
-    direction = std::fmod(d, 360.0);
+    direction = std::fmod(d, 360.0f);
     if (direction < 0) direction += 360;
-    hspeed = snapWhole(s * clampFloat(std::cos(direction * kDegToRad)));
-    vspeed = snapWhole(-s * clampFloat(std::sin(direction * kDegToRad)));
+    const float angle = single::radians(direction);
+    hspeed = settle(s * single::cosine(angle));
+    vspeed = settle(-(s * single::sine(angle)));
 }
 
-void Instance::addSpeed(double dir, double amount) {
-    setHVSpeed(hspeed + amount * clampFloat(std::cos(dir * kDegToRad)),
-               vspeed - amount * clampFloat(std::sin(dir * kDegToRad)));
+void Instance::addSpeed(float dir, float amount) {
+    const float angle = single::radians(dir);
+    setHVSpeed(single::fused(amount, single::cosine(angle), hspeed), single::fused(-amount, single::sine(angle), vspeed));
+}
+
+// Moves the speed towards 0 without crossing it.
+void Instance::applyFriction() {
+    if (friction == 0 || speed == 0) return;
+    const float slower = speed > 0 ? speed - friction : speed + friction;
+    setSpeedDir((speed > 0) == (slower > 0) ? slower : 0, direction);
 }
 
 static int32_t traceId() {
@@ -73,15 +74,7 @@ Runner::Runner(DataWin& d, Platform& p, std::string gd, std::string sd)
                                                                        : ArrayCopy::Never;
     ArrayOwnership::current = 0;
     byObject.resize(dw.objects.size());
-    family.resize(dw.objects.size());
-    for (size_t o = 0; o < dw.objects.size(); o++) {
-        int32_t cur = static_cast<int32_t>(o);
-        int guard = 0;
-        while (cur >= 0 && static_cast<size_t>(cur) < dw.objects.size() && guard++ < 64) {
-            family[cur].push_back(static_cast<int32_t>(o));
-            cur = dw.objects[cur].parent;
-        }
-    }
+    members.resize(dw.objects.size());
     globalSelf.id = -1;
     globalSelf.object = -1;
     buildEventTables();
@@ -90,9 +83,7 @@ Runner::Runner(DataWin& d, Platform& p, std::string gd, std::string sd)
 
 Runner::~Runner() {
     if (native) game_close(native.get());
-    for (Instance* i : instances) delete i;
-    for (auto& [r, s] : savedRooms)
-        for (Instance* i : s.instances) delete i;
+    clearInstances();
 }
 
 void Runner::log(const char* fmt, ...) {
@@ -152,10 +143,22 @@ void Runner::buildEventTables() {
     };
     for (size_t o = 0; o < dw.objects.size(); o++) resolve(static_cast<int32_t>(o));
 
-    for (auto& ev : events) {
+    having_.clear();
+    for (size_t o = 0; o < events.size(); o++) {
+        ObjectEvents& ev = events[o];
         ev.hasDraw = ev.handlers.count(eventKey(EV_DRAW, DRAW_NORMAL)) != 0;
-        for (auto& [key, h] : ev.handlers) ev.hasMouse |= (key >> 32) == EV_MOUSE;
+        ev.hasAnimationEnd = ev.handlers.count(eventKey(EV_OTHER, OTHER_ANIMATION_END)) != 0;
+        for (auto& [key, h] : ev.handlers) {
+            ev.hasMouse |= (key >> 32) == EV_MOUSE;
+            having_[key].push_back(static_cast<int32_t>(o));
+        }
     }
+}
+
+const std::vector<int32_t>& Runner::objectsWith(uint32_t type, uint32_t subtype) const {
+    static const std::vector<int32_t> none;
+    auto it = having_.find(eventKey(type, subtype));
+    return it == having_.end() ? none : it->second;
 }
 
 const Handler* Runner::findHandler(int32_t object, uint32_t type, uint32_t subtype) const {
@@ -194,6 +197,16 @@ bool Runner::performEvent(Instance* inst, uint32_t type, uint32_t subtype, Insta
     if (!h) return false;
     Handler copy = *h;
     return runHandler(inst, copy, type, subtype, other);
+}
+
+void Runner::performAll(uint32_t type, uint32_t subtype) {
+    std::vector<Instance*> list;
+    for (int32_t o : objectsWith(type, subtype))
+        for (Instance* i : byObject[o])
+            if (live(i)) list.push_back(i);
+    for (Instance* i : list)
+        if (live(i)) performEvent(i, type, subtype);
+    settle();
 }
 
 bool Runner::performEventAs(Instance* inst, int32_t object, uint32_t type, uint32_t subtype, Instance* other) {
@@ -235,11 +248,10 @@ Instance* Runner::createInstance(double x, double y, int32_t object, int32_t id,
     inst->solid = o.solid;
     inst->persistent = o.persistent;
     inst->depth = o.depth;
-    inst->createOrder = createCounter++;
+    inst->drawOrder = drawCounter++;
     inst->createdStep = stepCount;
-    instances.push_back(inst);
+    join(inst);
     byId[inst->id] = inst;
-    byObject[object].push_back(inst);
     if (inst->id == traceId())
         log("[trace] create %d (%.*s) step %llu in %s", inst->id, int(o.name.size()), o.name.data(),
             (unsigned long long)stepCount, vm.currentCodeName().c_str());
@@ -271,31 +283,24 @@ Instance* Runner::findForAccess(int32_t id) {
 }
 
 Instance* Runner::firstOf(int32_t object) {
-    Instance* found = nullptr;
-    if (object < 0) {
-        for (Instance* i : instances)
-            if (live(i)) return i;
-        return nullptr;
-    }
-    if (static_cast<size_t>(object) >= family.size()) return nullptr;
-    // GameMaker returns the earliest-created instance among the object and its children.
-    for (int32_t o : family[object])
-        for (Instance* i : byObject[o])
-            if (live(i) && (!found || i->createOrder < found->createOrder)) {
-                found = i;
-                break;
-            }
-    return found;
+    if (object >= 0 && static_cast<size_t>(object) >= members.size()) return nullptr;
+    for (Instance* i : object < 0 ? instances : members[object])
+        if (live(i)) return i;
+    if (object >= 0)
+        for (Instance* i : changed)
+            if (!i->listed && live(i) && objectIs(i->object, object)) return i;
+    return nullptr;
 }
 
 Instance* Runner::firstOfIncludingInactive(int32_t object) {
+    if (object < 0 || static_cast<size_t>(object) >= members.size()) return nullptr;
+    for (Instance* i : members[object])
+        if (!i->destroyed) return i;
     if (Instance* i = firstOf(object)) return i;
-    if (object < 0 || static_cast<size_t>(object) >= family.size()) return nullptr;
-    Instance* found = nullptr;
-    for (int32_t o : family[object])
-        for (Instance* i : byObject[o])
-            if (!i->destroyed && (!found || i->createOrder < found->createOrder)) found = i;
-    return found;
+    // GameMaker's own player stops with an error here.
+    for (Instance* i : asleep)
+        if (!i->destroyed && objectIs(i->object, object)) return i;
+    return nullptr;
 }
 
 void Runner::collectTargets(int32_t target, Instance* self, Instance* other, std::vector<Instance*>& out) {
@@ -319,11 +324,24 @@ void Runner::collectTargets(int32_t target, Instance* self, Instance* other, std
         if (Instance* i = findById(target)) out.push_back(i);
         return;
     }
-    if (target >= 0 && static_cast<size_t>(target) < dw.objects.size()) {
-        forEachInstanceOf(target, [&](Instance* i) { out.push_back(i); });
-        if (family[target].size() > 1)
-            std::sort(out.begin(), out.end(), [](Instance* a, Instance* b) { return a->createOrder < b->createOrder; });
-    }
+    if (target >= 0) forEachInstanceOf(target, [&](Instance* i) { out.push_back(i); });
+}
+
+// GameMaker goes through its lists from the end, so the latest instance comes first, but through exactly
+// two of an object from the start. An object's that woke since the last settle(), also those put to
+// sleep only since then, come before the others, the last to change first.
+void Runner::loopTargets(int32_t target, Instance* self, Instance* other, std::vector<Instance*>& out) {
+    collectTargets(target, self, other, out);
+    const bool object = target >= 0 && static_cast<size_t>(target) < members.size();
+    if (object && out.size() == 2) return;
+    std::reverse(out.begin(), out.end());
+    if (!object || changed.empty() || out.size() < 2) return;
+    std::vector<Instance*> order;
+    for (size_t n = changed.size(); n-- > 0;)
+        if (live(changed[n]) && objectIs(changed[n]->object, target)) order.push_back(changed[n]);
+    for (Instance* i : out)
+        if (!i->changed) order.push_back(i);
+    out.swap(order);
 }
 
 bool Runner::objectIs(int32_t object, int32_t ancestor) const {
@@ -345,48 +363,131 @@ void Runner::setActive(Instance* inst, bool active) {
     if (inst->id == traceId() && inst->active != active)
         log("[trace] %s %d step %llu in %s", active ? "activate" : "deactivate", inst->id,
             (unsigned long long)stepCount, vm.currentCodeName().c_str());
+    if (inst->active == active) return;
     inst->active = active;
+    if (inst->changed) return;
+    inst->changed = true;
+    changed.push_back(inst);
 }
 
-// Instances in the order GameMaker dispatches events: object by object (ascending object
-// index), and by creation within an object. Games depend on it, e.g. a level
+void Runner::join(Instance* inst) {
+    inst->listed = true;
+    instances.push_back(inst);
+    byObject[inst->object].push_back(inst);
+    int guard = 0;
+    for (int32_t o = inst->object; o >= 0 && static_cast<size_t>(o) < members.size() && guard++ < 64; o = dw.objects[o].parent)
+        members[o].push_back(inst);
+}
+
+// Takes the instances that `leaves` names out of the room's list and their objects'.
+template <typename F> void Runner::unlist(F&& leaves) {
+    std::vector<int32_t> objects;
+    for (Instance* i : instances) {
+        if (!leaves(i)) continue;
+        i->listed = false;
+        int guard = 0;
+        for (int32_t o = i->object; o >= 0 && static_cast<size_t>(o) < members.size() && guard++ < 64; o = dw.objects[o].parent)
+            if (std::find(objects.begin(), objects.end(), o) == objects.end()) objects.push_back(o);
+    }
+    auto sift = [&](std::vector<Instance*>& list) { list.erase(std::remove_if(list.begin(), list.end(), leaves), list.end()); };
+    sift(instances);
+    for (int32_t o : objects) {
+        sift(byObject[o]);
+        sift(members[o]);
+    }
+}
+
+void Runner::settle() {
+    if (changed.empty()) return;
+    // Those that fell asleep leave in the order of the room's list. Those that woke join again in the
+    // order they had left it, whichever was woken first.
+    bool slept = false;
+    for (Instance* i : changed) {
+        slept |= i->listed && !i->active;
+        i->changed = false;
+    }
+    changed.clear();
+    if (slept) {
+        for (Instance* i : instances)
+            if (!i->active) asleep.push_back(i);
+        unlist([](const Instance* i) { return !i->active; });
+    }
+    for (Instance* i : asleep)
+        if (i->active) {
+            join(i);
+            joinDepth(i);
+        }
+    asleep.erase(std::remove_if(asleep.begin(), asleep.end(), [](const Instance* i) { return i->active; }), asleep.end());
+}
+
+void Runner::joinDepth(Instance* inst) {
+    inst->drawOrder = drawCounter++;
+    const LayerElement* e = inst->layerElement >= 0 ? elementById(inst->layerElement) : nullptr;
+    Layer* L = e ? layerById(e->layer) : nullptr;
+    if (!L) return;
+    auto at = std::find(L->elements.begin(), L->elements.end(), e->id);
+    if (at != L->elements.end()) std::rotate(L->elements.begin(), at, at + 1);
+}
+
+void Runner::changeObject(Instance* inst, int32_t object) {
+    auto leave = [&](std::vector<Instance*>& list) { list.erase(std::remove(list.begin(), list.end(), inst), list.end()); };
+    int guard = 0;
+    leave(byObject[inst->object]);
+    for (int32_t o = inst->object; o >= 0 && static_cast<size_t>(o) < members.size() && guard++ < 64; o = dw.objects[o].parent)
+        leave(members[o]);
+    inst->object = object;
+    byObject[object].push_back(inst);
+    guard = 0;
+    for (int32_t o = object; o >= 0 && static_cast<size_t>(o) < members.size() && guard++ < 64; o = dw.objects[o].parent)
+        members[o].push_back(inst);
+}
+
+// All live instances in the order of events: object by object. Games depend on it, e.g. a level
 // controller clears global.levelcontrol in its Room End after the player's Room End used it.
 std::vector<Instance*> Runner::snapshot() {
     std::vector<Instance*> out;
     out.reserve(instances.size());
-    for (Instance* i : instances)
-        if (live(i)) out.push_back(i);
-    std::stable_sort(out.begin(), out.end(), [](Instance* a, Instance* b) {
-        return a->object != b->object ? a->object < b->object : a->createOrder < b->createOrder;
-    });
+    for (auto& list : byObject)
+        for (Instance* i : list)
+            if (live(i)) out.push_back(i);
     return out;
 }
 
 void Runner::freeInstance(Instance* inst) {
     if (inst->id == traceId()) log("[trace] free %d step %llu", inst->id, (unsigned long long)stepCount);
     removeInstanceFromLayer(inst);
-    auto& list = byObject[inst->object];
-    list.erase(std::remove(list.begin(), list.end(), inst), list.end());
     auto it = byId.find(inst->id);
     if (it != byId.end() && it->second == inst) byId.erase(it);
     delete inst;
 }
 
-void Runner::sweepDestroyed() {
-    bool any = false;
-    for (Instance* i : instances)
-        if (i->destroyed) {
-            any = true;
-            break;
-        }
-    if (!any) return;
-    std::vector<Instance*> keep;
-    keep.reserve(instances.size());
-    for (Instance* i : instances) {
-        if (i->destroyed) freeInstance(i);
-        else keep.push_back(i);
+void Runner::clearInstances() {
+    for (Instance* i : instances) delete i;
+    for (Instance* i : asleep) delete i;
+    instances.clear();
+    asleep.clear();
+    changed.clear();
+    byId.clear();
+    for (auto& list : byObject) list.clear();
+    for (auto& list : members) list.clear();
+    for (auto& [r, s] : savedRooms) {
+        for (Instance* i : s.instances) delete i;
+        for (Instance* i : s.asleep) delete i;
     }
-    instances.swap(keep);
+    savedRooms.clear();
+}
+
+void Runner::sweepDestroyed() {
+    std::vector<Instance*> gone;
+    for (const auto* list : {&instances, &asleep})
+        for (Instance* i : *list)
+            if (i->destroyed) gone.push_back(i);
+    if (gone.empty()) return;
+    settle();
+    auto destroyed = [](const Instance* i) { return i->destroyed; };
+    unlist(destroyed);
+    asleep.erase(std::remove_if(asleep.begin(), asleep.end(), destroyed), asleep.end());
+    for (Instance* i : gone) freeInstance(i);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -431,31 +532,39 @@ void Runner::runInstanceCreate(Instance* inst, int32_t creationCode, int32_t pre
 }
 
 void Runner::leaveRoom() {
-    for (Instance* i : snapshot()) performEvent(i, EV_OTHER, OTHER_ROOM_END);
+    settle();
+    performAll(EV_OTHER, OTHER_ROOM_END);
     if (dw.gen.gms2 && !roomPersistent)
         for (Instance* i : snapshot())
             if (!i->persistent) performEvent(i, EV_CLEANUP, 0);
-    std::vector<Instance*> keep, saved;
-    for (Instance* i : instances) {
-        if (i->persistent && !i->destroyed) {
+    settle();
+    auto stays = [](const Instance* i) { return i->persistent && !i->destroyed; };
+    auto leaves = [&](const Instance* i) { return !stays(i); };
+    std::vector<Instance*> left[2];  // the awake and the sleeping ones
+    for (int n = 0; n < 2; n++)
+        for (Instance* i : n ? asleep : instances) {
+            if (!stays(i)) {
+                left[n].push_back(i);
+                continue;
+            }
             // Carried to the next room: remember the layer by name (GameMaker rejoins it there).
             Layer* L = layerById(i->layer);
             i->persistLayer = L && !L->dynamic ? L->name : std::string();
             removeInstanceFromLayer(i);
-            keep.push_back(i);
-            continue;
         }
-        if (roomPersistent && !i->destroyed) saved.push_back(i);
-        else freeInstance(i);
-    }
+    unlist(leaves);
+    asleep.erase(std::remove_if(asleep.begin(), asleep.end(), leaves), asleep.end());
+    for (auto& list : left)
+        list.erase(std::remove_if(list.begin(), list.end(), [&](Instance* i) {
+            const bool saved = roomPersistent && !i->destroyed;
+            if (saved) byId.erase(i->id);
+            else freeInstance(i);
+            return !saved;
+        }), list.end());
     if (roomPersistent) {
         SavedRoom& s = savedRooms[room];
-        for (Instance* i : saved) {
-            auto& list = byObject[i->object];
-            list.erase(std::remove(list.begin(), list.end(), i), list.end());
-            byId.erase(i->id);
-        }
-        s.instances = std::move(saved);
+        s.instances = std::move(left[0]);
+        s.asleep = std::move(left[1]);
         s.tiles = tiles;
         s.layers = layers;
         s.layerElements = layerElements;
@@ -467,7 +576,6 @@ void Runner::leaveRoom() {
         for (int32_t c : roomCameras)
             if (c >= 0 && static_cast<size_t>(c) < cameras.size()) cameras[c].live = false;
     roomCameras.clear();
-    instances.swap(keep);
     if (particles) particles->roomEnd();
     if (sequences) sequences->roomEnd(roomPersistent);
 }
@@ -498,9 +606,12 @@ void Runner::loadRoom(int32_t r, bool first) {
     auto saved = savedRooms.find(r);
     if (saved != savedRooms.end()) {
         for (Instance* i : saved->second.instances) {
-            instances.push_back(i);
+            join(i);
             byId[i->id] = i;
-            byObject[i->object].push_back(i);
+        }
+        for (Instance* i : saved->second.asleep) {
+            asleep.push_back(i);
+            byId[i->id] = i;
         }
         tiles = saved->second.tiles;
         layers = saved->second.layers;
@@ -510,7 +621,7 @@ void Runner::loadRoom(int32_t r, bool first) {
         backgrounds = saved->second.backgrounds;
         savedRooms.erase(saved);
         if (gfx) gfx->onRoomStart();
-        for (Instance* i : snapshot()) performEvent(i, EV_OTHER, OTHER_ROOM_START);
+        performAll(EV_OTHER, OTHER_ROOM_START);
         prefetchRoomTextures();
         return;
     }
@@ -764,10 +875,9 @@ void Runner::loadRoom(int32_t r, bool first) {
         if (dw.gen.gms2 && roomChangeRequested && !inst->persistent && !rm.persistent) continue;
         runInstanceCreate(inst, cc, pc);
     }
-    if (first)
-        for (Instance* i : snapshot()) performEvent(i, EV_OTHER, OTHER_GAME_START);
+    if (first) performAll(EV_OTHER, OTHER_GAME_START);
     if (rm.creationCode >= 0) vm.run(rm.creationCode, &globalSelf, &globalSelf);
-    for (Instance* i : snapshot()) performEvent(i, EV_OTHER, OTHER_ROOM_START);
+    performAll(EV_OTHER, OTHER_ROOM_START);
     prefetchRoomTextures();
     if (const char* g = getenv("GMR_TRACE_GLOBAL")) {
         Value* v = vm.findGlobal(vm.varIdForName(g));
@@ -930,34 +1040,33 @@ void Runner::start(bool graphics) {
 
 // Alarms (as YoYo's runner, HandleAlarm): only for objects with that alarm event; the value is
 // truncated, counted down while >= 0, and the event fires when it reaches exactly 0 (so an
-// alarm set to 0 never fires, and it reads 0 inside its own event).
+// alarm set to 0 never fires, and it reads 0 inside its own event). First every instance's alarm 0,
+// then every alarm 1. Instances made earlier in the step count too, those made by an alarm don't yet.
 void Runner::doAlarms() {
-    for (Instance* inst : snapshot()) {
-        // Instances created during this step start counting on the next one (GMS2).
-        if (inst->createdStep == stepCount && stepCount > 0 && dw.gen.gms2) continue;
-        for (int a = 0; a < 12; a++) {
-            const Handler* h = findHandler(inst->object, EV_ALARM, a);
-            if (!h) continue;
-            double al = std::trunc(inst->alarm[a]);
-            if (al >= 0) {
-                al -= 1;
-                inst->alarm[a] = al;
-            }
-            if (al == 0) {
-                Handler copy = *h;
-                runHandler(inst, copy, EV_ALARM, a, inst);
-                if (inst->destroyed) break;
-            }
+    std::vector<std::pair<uint32_t, Instance*>> list;
+    for (uint32_t a = 0; a < 12; a++)
+        for (int32_t o : objectsWith(EV_ALARM, a))
+            for (Instance* i : byObject[o])
+                if (live(i)) list.push_back({a, i});
+    for (auto& [a, inst] : list) {
+        if (!live(inst)) continue;
+        double al = std::trunc(inst->alarm[a]);
+        if (al >= 0) {
+            al -= 1;
+            inst->alarm[a] = al;
         }
+        if (al == 0) performEvent(inst, EV_ALARM, a);
     }
+    settle();
 }
 
 // Timelines (as YoYo's runner, HandleTimeLine): the position moves by timeline_speed and every
 // moment passed fires: [old, new) going forward, (new, old] going backward. Looping wraps past
 // the last moment back to 0 (or below 0 to the last moment).
 void Runner::doTimelines() {
+    if (dw.timelines.empty()) return;
     for (Instance* inst : snapshot()) {
-        if (!inst->timelineRunning || inst->timelineIndex < 0 ||
+        if (!live(inst) || !inst->timelineRunning || inst->timelineIndex < 0 ||
             static_cast<size_t>(inst->timelineIndex) >= dw.timelines.size() || dw.timelines[inst->timelineIndex].deleted)
             continue;
         if (inst->createdStep == stepCount && stepCount > 0 && dw.gen.gms2) continue;
@@ -999,22 +1108,13 @@ void Runner::doTimelines() {
 // key was in that state, otherwise vk_nokey (0).
 void Runner::doKeyboard() {
     auto pass = [&](uint32_t type, const auto& state) {
-        std::vector<Instance*> list = snapshot();
-        auto fire = [&](uint32_t key) {
-            for (Instance* inst : list)
-                if (live(inst))
-                    if (const Handler* h = findHandler(inst->object, type, key)) {
-                        Handler copy = *h;
-                        runHandler(inst, copy, type, key, inst);
-                    }
-        };
         bool any = false;
         for (uint32_t key = 2; key < Input::kKeys; key++)
             if (state[key]) {
                 any = true;
-                fire(key);
+                performAll(type, key);
             }
-        fire(any ? 1 : 0);
+        performAll(type, any ? 1 : 0);
     };
     pass(EV_KEYBOARD, input.down);
     pass(EV_KEYPRESS, input.pressed);
@@ -1069,20 +1169,17 @@ void Runner::doMouse() {
         if (input.wheelUp) fire(inst, WHEEL_UP);
         if (input.wheelDown) fire(inst, WHEEL_DOWN);
     }
+    settle();
 }
 
 // Motion (as YoYo's runner, UpdatePositions), per instance: friction and gravity, then path
 // following (Path End event), then x += hspeed, y += vspeed.
 void Runner::doMotion() {
-    for (Instance* inst : snapshot()) {
+    const size_t count = instances.size();
+    for (size_t n = 0; n < count; n++) {
+        Instance* inst = instances[n];
         if (!live(inst)) continue;
-        // Friction moves speed towards 0 without crossing it; gravity adds along its direction.
-        if (inst->friction != 0 && inst->speed != 0) {
-            double s = inst->speed;
-            double ns = s > 0 ? s - inst->friction : s + inst->friction;
-            if ((s > 0 && ns < 0) || (s < 0 && ns > 0)) ns = 0;
-            inst->setSpeedDir(ns, inst->direction);
-        }
+        inst->applyFriction();
         if (inst->gravity != 0) inst->addSpeed(inst->gravityDirection, inst->gravity);
         if (adaptPath(inst)) performEvent(inst, EV_OTHER, OTHER_PATH_END);
         if (!live(inst)) continue;
@@ -1099,6 +1196,10 @@ void Runner::doMotion() {
 // Intersect View n Boundary every step its box crosses that view's edge. Without a sprite or
 // mask the position is used (and the view boundary event doesn't apply).
 void Runner::doOutsideRoom() {
+    bool any = false;
+    for (uint32_t e : {uint32_t(OTHER_OUTSIDE), uint32_t(OTHER_BOUNDARY)}) any |= !objectsWith(EV_OTHER, e).empty();
+    for (uint32_t v = 0; v < 8; v++) any |= !objectsWith(EV_OTHER, 40 + v).empty() || !objectsWith(EV_OTHER, 50 + v).empty();
+    if (!any) return;
     auto newThisStep = [&](const Instance* i) { return dw.gen.gms2 && i->createdStep == stepCount && stepCount > 0; };
     for (Instance* inst : snapshot()) {
         if (!live(inst) || newThisStep(inst)) continue;
@@ -1109,7 +1210,7 @@ void Runner::doOutsideRoom() {
             for (int v = 0; v < 8 && !anyView; v++)
                 anyView = findHandler(inst->object, EV_OTHER, 40 + v) || findHandler(inst->object, EV_OTHER, 50 + v);
         if (!outsideEv && !boundaryEv && !anyView) continue;
-        BBox b = bbox(inst);
+        const BBox b = bbox(inst);
         double l = b.valid ? b.left : inst->x, r = b.valid ? b.right : inst->x;
         double t = b.valid ? b.top : inst->y, bt = b.valid ? b.bottom : inst->y;
         if (outsideEv) {
@@ -1198,7 +1299,7 @@ void Runner::doCollisions() {
                     if (!live(inst1)) break;
                     if (inst2 == inst1 || !live(inst2) || newThisStep(inst2)) continue;
                     if (inst1->object == inst2->object && b < a) continue;  // same pair, other way round
-                    if (!instancesCollide(inst1, inst1->x, inst1->y, inst2)) continue;
+                    if (!meets(body(inst1), inst2)) continue;
                     if (inst1->solid || inst2->solid) {
                         for (Instance* i : {inst1, inst2}) {
                             i->x = i->xprevious;
@@ -1225,21 +1326,21 @@ void Runner::advanceImage(Instance* inst) {
         return;
     }
     const Sprite& sp = dw.sprites[inst->sprite];
-    double rate = 1;
+    float rate = 1;
     if (dw.gen.gms2)
-        rate = sp.playbackSpeedType == 0 ? sp.playbackSpeed / (roomSpeed > 0 ? roomSpeed : 60) : sp.playbackSpeed;
-    inst->imageIndex += inst->imageSpeed * rate;
+        rate = sp.playbackSpeedType == 0 ? sp.playbackSpeed / static_cast<float>(roomSpeed > 0 ? roomSpeed : 60) : sp.playbackSpeed;
+    inst->imageIndex = single::fused(inst->imageSpeed, rate, inst->imageIndex);
 }
 
-// Past the last frame (or before the first): wrap by one cycle and run Animation End.
+// Past the last frame (or before the first): wrap by one cycle and run Animation End. GMS2 runs that
+// event in every step while there is no sprite.
 void Runner::wrapImage(Instance* inst) {
-    if (inst->sprite < 0 || static_cast<size_t>(inst->sprite) >= dw.sprites.size()) return;
-    int n = imageNumber(inst);
-    if (n <= 0) return;
-    if (inst->imageIndex >= n) inst->imageIndex -= n;
-    else if (inst->imageIndex < 0) inst->imageIndex += n;
+    const int n = imageNumber(inst);
+    if (n <= 0 && !dw.gen.gms2) return;
+    if (inst->imageIndex >= n || n <= 0) inst->imageIndex -= static_cast<float>(n);
+    else if (inst->imageIndex < 0) inst->imageIndex += static_cast<float>(n);
     else return;
-    performEvent(inst, EV_OTHER, OTHER_ANIMATION_END);
+    if (events[inst->object].hasAnimationEnd) performEvent(inst, EV_OTHER, OTHER_ANIMATION_END);
 }
 
 void Runner::doAnimation() {
@@ -1317,31 +1418,36 @@ bool Runner::step() {
         if (n > 0) audio->mix(silentMixBuffer.data(), n);
     }
 
-    // GMS2 (YoYo's runner: RememberOldPositions, UpdateImages): remember positions and
-    // advance animations, then wrap them and run Animation End, all before Begin Step.
-    // GMS 1.4 animates after End Step (doAnimation below).
+    // GMS2 (YoYo's runner: RememberOldPositions, UpdateImages): remember positions and advance
+    // animations before Begin Step. GMS 1.4 animates after End Step (doAnimation below).
     for (Instance* i : instances) {
         i->xprevious = i->x;
         i->yprevious = i->y;
         i->pathPositionPrevious = i->pathPosition;
-        if (dw.gen.gms2 && live(i)) advanceImage(i);
     }
     // Once a room change (or restart / game end) is requested, the rest of the step is
     // skipped, drawing included, as in YoYo's runner (GameMaker_DoAStep).
     auto changing = [&] { return pendingRoom >= 0 || restartPending || gameRestartPending || gameEnded; };
     [&] {
+        // One instance after the other, Animation End included, in the order of the room's list. The
+        // loop takes all it finds: also one that was destroyed while the last frame was drawn, and those
+        // that an earlier one's event destroys, puts to sleep or makes.
         if (dw.gen.gms2)
-            for (Instance* i : snapshot()) wrapImage(i);
+            for (size_t n = 0; n < instances.size(); n++) {
+                advanceImage(instances[n]);
+                wrapImage(instances[n]);
+            }
         if (changing()) return;
         if (dw.gen.gms2) updateLayers();
         if (sequences) sequences->stepEvent(STEP_BEGIN);
-        for (Instance* i : snapshot()) performEvent(i, EV_STEP, STEP_BEGIN);
+        performAll(EV_STEP, STEP_BEGIN);
         if (changing()) return;
         processAsync();  // YoYo's runner handles async events right after Begin Step
         if (changing()) return;
         doTimelines();
         if (changing()) return;
         timeSources->update(static_cast<int64_t>(1000000.0 / (roomSpeed > 0 ? roomSpeed : 60)));
+        settle();
         if (changing()) return;
         doAlarms();
         if (changing()) return;
@@ -1350,33 +1456,32 @@ bool Runner::step() {
         doMouse();
         if (changing()) return;
         if (sequences) sequences->update();  // also runs the sequences' own step events
+        settle();
         if (changing()) return;
-        for (Instance* i : snapshot()) performEvent(i, EV_STEP, STEP_NORMAL);
+        performAll(EV_STEP, STEP_NORMAL);
         if (changing()) return;
         doMotion();
         doOutsideRoom();
         if (changing()) return;
         doCollisions();
+        settle();
         if (changing()) return;
         if (sequences) sequences->stepEvent(STEP_END);
-        for (Instance* i : snapshot()) performEvent(i, EV_STEP, STEP_END);
+        performAll(EV_STEP, STEP_END);
         if (changing()) return;
+        sweepDestroyed();
         if (particles) particles->update();
         if (!dw.gen.gms2) doAnimation();
         updateViews();
         if (gfx) gfx->drawFrame();
+        settle();
     }();
     debugDump();
-    sweepDestroyed();
 
     if (gameRestartPending) {
         gameRestartPending = false;
         leaveRoom();
-        for (Instance* i : instances) freeInstance(i);
-        instances.clear();
-        for (auto& [r, s] : savedRooms)
-            for (Instance* i : s.instances) delete i;
-        savedRooms.clear();
+        clearInstances();
         pendingRoom = -1;
         loadRoom(dw.gen.roomOrder[0], true);
     } else if (pendingRoom >= 0 || restartPending) {
@@ -1386,13 +1491,10 @@ bool Runner::step() {
         restartPending = false;
         if (target >= 0 && static_cast<size_t>(target) < dw.rooms.size()) {
             leaveRoom();
-            sweepDestroyed();
             loadRoom(target, false);
         }
     }
-    if (gameEnded) {
-        for (Instance* i : snapshot()) performEvent(i, EV_OTHER, OTHER_GAME_END);
-    }
+    if (gameEnded) performAll(EV_OTHER, OTHER_GAME_END);
     return !gameEnded;
 }
 
@@ -1498,8 +1600,7 @@ void Runner::processAsync() {
         }
         int32_t saved = asyncLoad;
         asyncLoad = id;
-        for (Instance* i : snapshot())
-            if (live(i) && findHandler(i->object, EV_OTHER, e.subtype)) performEvent(i, EV_OTHER, e.subtype);
+        performAll(EV_OTHER, e.subtype);
         asyncLoad = saved;
         ds->maps.destroy(id);
     }

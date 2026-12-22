@@ -12,6 +12,9 @@ public:
     virtual int displayWidth() const = 0;
     virtual int displayHeight() const = 0;
     virtual bool fullscreen() const { return false; }
+    // The game's window is the screen itself (window_get_width is the display's), not a picture
+    // of the game's own size scaled to fit it.
+    virtual bool windowIsScreen() const { return false; }
     virtual void setFullscreen(bool) {}
     virtual void setWindowSize(int, int) {}
     virtual void setWindowCaption(const std::string&) {}

@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "platform/web/Startup.h"
@@ -151,7 +152,7 @@ struct JsonBuilder {
                     uint8_t m = 0;
                     Value v = parse(r, &m);
                     DsMap* map = rt.ds->maps.get(id);
-                    ValueKey k{true, 0, key};
+                    ValueKey k = ValueKey::of(Value(key));
                     if (!map->values.count(k)) map->order.push_back(k);
                     map->values[k] = v;
                     if (m) map->marks[k] = m;
@@ -205,7 +206,13 @@ struct JsonBuilder {
         }
         if (c == '"') {
             r.p++;
-            return Value(r.str());
+            const std::string text = r.str();
+            if (text.size() > 6 && text.compare(0, 2, "@@") == 0) {  // numbers JSON has no form for
+                if (text == "@@nan$$") return Value(std::nan(""));
+                if (text == "@@infinity$$") return Value(HUGE_VAL);
+                if (text == "@@-infinity$$") return Value(-HUGE_VAL);
+            }
+            return Value(text);
         }
         if (r.word("true")) return Value::boolean(true);
         if (r.word("false")) return Value::boolean(false);
@@ -240,33 +247,26 @@ void escape(std::string& out, const std::string& s) {
     out += '"';
 }
 
-// pointZero: whole numbers as "3.0", as GameMaker 2024+ writes reals in json_stringify and
-// json_encode (int64s stay "3").
-void number(std::string& out, double d, bool pointZero = false) {
-    if (!std::isfinite(d)) {
-        out += "0";
+// Reals with all digits a double can have, and always as reals: "3.0" (int64s stay "3").
+void number(std::string& out, double d) {
+    if (std::isnan(d)) {
+        out += "\"@@nan$$\"";
         return;
     }
-    if (d == std::floor(d) && std::fabs(d) < 1e15) {
-        char buf[32];
-        snprintf(buf, sizeof buf, pointZero ? "%.1f" : "%.0f", d);
-        out += buf;
+    if (std::isinf(d)) {
+        out += d > 0 ? "\"@@infinity$$\"" : "\"@@-infinity$$\"";
         return;
     }
-    // Shortest form that reads back as the same double.
     char buf[40];
-    for (int prec = 15; prec <= 17; prec++) {
-        snprintf(buf, sizeof buf, "%.*g", prec, d);
-        if (strtod(buf, nullptr) == d) break;
-    }
+    snprintf(buf, sizeof buf, "%.17g", d);
     out += buf;
+    if (!strpbrk(buf, ".e")) out += ".0";
 }
 
 struct JsonWriter {
     Runner& rt;
     bool pretty;
     int depth = 0;
-    bool pointZero = rt.dw.hasChunk("UILR");
 
     void newline(std::string& out) {
         if (!pretty) return;
@@ -278,7 +278,7 @@ struct JsonWriter {
         else if (v.type() == VT::Bool) out += v.truthy() ? "true" : "false";
         else if (v.isUndefined()) out += "null";
         else if (v.type() == VT::Int64) out += std::to_string(v.toInt64());
-        else if (v.isNumeric()) number(out, v.num(), pointZero);
+        else if (v.isNumeric()) number(out, v.num());
         else if (GMArray* a = v.arr()) {
             out += '[';
             depth++;
@@ -301,11 +301,11 @@ struct JsonWriter {
                 first = false;
                 newline(out);
                 escape(out, std::string(rt.vm.varName(id)));
-                out += pretty ? ": " : ":";
+                out += ':';
                 value(out, x);
             });
             depth--;
-            if (!first) newline(out);
+            newline(out);
             out += '}';
         } else {
             out += "null";
@@ -330,7 +330,7 @@ struct JsonWriter {
             if (it == m->values.end()) continue;
             if (!first) out += ',';
             first = false;
-            escape(out, k.isString ? k.str : formatReal(k.num));
+            escape(out, k.kind == ValueKey::Text ? k.str : k.toValue().toString());
             out += ':';
             auto mk = m->marks.find(k);
             dsValue(out, it->second, mk == m->marks.end() ? DS_MARK_NONE : mk->second);
@@ -396,7 +396,7 @@ GMFN(json_decode) {
     // A top-level array or value is wrapped in a map under "default", as GameMaker does.
     int id = rt.ds->maps.create();
     DsMap* m = rt.ds->maps.get(id);
-    ValueKey k{true, 0, "default"};
+    ValueKey k = ValueKey::of(Value("default"));
     m->order.push_back(k);
     m->values[k] = v;
     if (mark) m->marks[k] = mark;

@@ -86,13 +86,15 @@ struct Sprite {
     int32_t marginLeft = 0, marginRight = 0, marginBottom = 0, marginTop = 0;
     bool transparent = false, smooth = false, preload = false;
     uint32_t bboxMode = 0;
-    bool sepMasks = false;
+    bool shaped = false;            // collisions ask its masks instead of its bounding box
     int32_t originX = 0, originY = 0;
     bool unsupportedType = false;   // SWF sprites, and skeleton sprites in formats not read
     int32_t skeleton = -1;          // skeleton sprites: index into DataWin::skeletons
     bool deleted = false;           // sprite_delete
     float playbackSpeed = 1;        // GMS2: frames per game frame (type 1) or per second (type 0)
     uint32_t playbackSpeedType = 1;
+    // GMS2 gives sprites in the older format, and those made while the game runs, 30 frames a second.
+    void defaultSpeed(bool gms2) { playbackSpeed = gms2 ? 30.0f : 1.0f; playbackSpeedType = gms2 ? 0 : 1; }
     NineSlice nineSlice;
     std::vector<int32_t> frames;    // indices into DataWin::tpag
     std::vector<const uint8_t*> masks;  // 1bpp, ((maskWidth+7)/8) bytes per row
