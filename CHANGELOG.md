@@ -4,6 +4,34 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+## [2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
+
+[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+
+### What's changed
+
+- Controllers work in the Android app and the desktop player. The title screen ignored every button on 8BitDo, Xbox, Switch and PlayStation controllers, and on Android the touch buttons disappeared as well. The game was built for Windows and expected button numbers that gmRunner, the player those versions use, does not have.
+- ZR works on those platforms. It strafes by default and did nothing on any controller.
+- On Android, A and B on an 8BitDo Pro 2 match their labels. A confirms and B backs out.
+
+Button prompts use Nintendo's letters. On an Xbox controller the right button, labelled B, confirms and the bottom one, labelled A, backs out.
+
+ROCKNIX and PortMaster use the original GameMaker player and did not have these problems. The game there is identical to 2.2.3.
+
+### Updating and saves
+
+On Android install the [new APK](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online.
+
+On ROCKNIX this update is optional. Use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/Dungeons-of-Infinity-and-Beyond-v2.2.4-Patch-Installer.zip). The save format is unchanged.
+
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.4/docs/PLATFORMS.md).
+
+### Testing
+
+Simulated controllers with the IDs of real ones started an adventure in the Linux player and in Chrome. On an Android 16 emulator a simulated 8BitDo Pro 2 and an Xbox controller passed the title and used the menus. Physical controllers, phones and handhelds still need verification.
+
+[Changes from v2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.3...v2.2.4).
+
 ## [2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.3) - 2026-12-22
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
