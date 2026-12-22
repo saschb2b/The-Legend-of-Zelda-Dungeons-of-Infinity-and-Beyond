@@ -37,6 +37,22 @@ def prepare(work):
          '((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && '
          'device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) ||')
     host = source / 'src/platform/sdl'
+    # A confirms from the right and B backs out from below, as the prompts show.
+    # SDL goes by the letters instead, which reverses both on Nintendo-style pads.
+    edit(host / 'Main.cpp', 'SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");',
+         'SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");\n'
+         '    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");')
+    # Neither SDL nor Android lists the 8BitDo Pro 2 (D-input), which sends the
+    # key codes of its letters. Android corrects the SN30 Pro in the same way.
+    mapping = sdl / 'src/joystick/SDL_gamecontroller.c'
+    masks = 'axis_mask = SDL_SwapLE16(*(Uint16 *)(&guid.data[sizeof(guid.data) - 2]));'
+    edit(mapping, masks, masks + '''
+    Uint16 vendor, product;
+    SDL_GetJoystickGUIDInfo(guid, &vendor, &product, NULL, NULL);
+    const SDL_bool letters = vendor == 0x2dc8 && (product == 0x6003 || product == 0x6006);''')
+    for button, code, letter in [('a', 0, 1), ('b', 1, 0), ('x', 2, 3), ('y', 3, 2)]:
+        edit(mapping, f'SDL_strlcat(mapping_string, "{button}:b{code},"',
+             f'SDL_strlcat(mapping_string, letters ? "{button}:b{letter}," : "{button}:b{code},"')
     # Keep saves and logs in the app's files directory. No shared storage permission.
     edit(host / 'TargetMobile.cpp', '''    makeDirs(kSharedRoot);
     if (access(kSharedRoot, R_OK | W_OK) == 0) return kSharedRoot;
