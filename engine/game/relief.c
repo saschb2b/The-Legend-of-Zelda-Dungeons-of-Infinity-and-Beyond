@@ -277,12 +277,15 @@ static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only
     done = done && add_mesh(&mesh, PASS_RIM, m->heights, only);
     for (int c = 0; c < tiles; c++) only[c] = cells[c] & CELL_INNER;
     done = done && add_mesh(&mesh, PASS_UPPER, m->heights, only);
-    // Door frames and curtains can appear above any part of the outer wall.
+    // Door frames and curtains can appear above any part of the outer wall. In the far corners of the
+    // picture the ceiling goes on a little past both sides of the room.
     for (int ty = 0; ty < h; ty++)
         for (int tx = 0; tx < w; tx++) {
             const uint8_t c = cells[ty * w + tx];
             const bool outer = tx < band || ty < band || tx >= w - band || ty >= h - band;
-            only[ty * w + tx] = (c & CELL_INNER) && ((c & CELL_ABOVE) || (m->indoors && (c & CELL_WALL) && outer));
+            const bool beside = tx >= RELIEF_RIM - 2 && tx < w - RELIEF_RIM + 2 && ty >= RELIEF_RIM && ty < h - RELIEF_RIM;
+            if (c & CELL_INNER) only[ty * w + tx] = (c & CELL_ABOVE) || (m->indoors && (c & CELL_WALL) && outer);
+            else only[ty * w + tx] = beside && (c & CELL_ROOF);
         }
     done = done && add_mesh(&mesh, PASS_ROOF, roofs ? roofs : m->heights, only);
     free(roofs);
