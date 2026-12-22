@@ -163,6 +163,15 @@ class ReliefTests(unittest.TestCase):
             self.assertLess(climb[0], LOW * 0.9)
         self.assertTrue(list(self.quads(relief, PASS_LOWER)))
 
+    def test_sides_of_a_platform_are_darker_than_the_floor_around_it(self):
+        relief = self.build(['_' * 32] * 10 + ['_' * 10 + '.' * 12 + '_' * 10] * 8 + ['_' * 32] * 10, rim=0)
+        lights = {(left - RIM, y - RIM): [corner.r for corner in quad] for left, _, y, quad in self.quads(relief, PASS_LOWER)}
+        front = lights[16, 18]
+        self.assertLess(max(front), 255 * 0.7)
+        self.assertEqual(lights[0, 22], [255] * 6)
+        # The floor in front of it starts with its own light, so an edge shows where the wall ends.
+        self.assertGreater(min(lights[16, 19]), max(front))
+
     def test_open_sky_is_seen_above_a_room_without_a_back_wall(self):
         outside = self.build(['.' * 32] * 28, rim=0)
         self.assertTrue(outside.contents.sky)

@@ -146,11 +146,21 @@ static void close_doorways(uint8_t *cells, const uint8_t *before, int w, int h) 
 
 typedef struct Mesh {
     Relief *model;
+    const uint8_t *cells;
     int room;  // corners the model has space for
 } Mesh;
 
+// A platform has no picture of its sides. They stretch the floor beside it, and read as walls once they are dark.
+static double light(uint8_t cell, const double *z, int stride) {
+    if (cell & (CELL_WALL | CELL_UNDER)) return 1;
+    const double top = most(most(z[0], z[1]), most(z[stride], z[stride + 1]));
+    const double foot = least(least(z[0], z[1]), least(z[stride], z[stride + 1]));
+    return top - foot > -RELIEF_LOW * 0.9 ? 0.6 : 1;
+}
+
 static bool add_quad(Mesh *mesh, const double *z, const uint8_t *tone, int x0, int x1, int ty) {
     Relief *m = mesh->model;
+    const double lit = light(mesh->cells[ty * m->w + x0], &z[ty * (m->w + 1) + x0], m->w + 1);
     if (m->corner_count + 6 > mesh->room) {
         const int room = mesh->room ? mesh->room * 2 : 6 * 1024;
         Corner *corners = realloc(m->corners, (size_t)room * sizeof *corners);
@@ -161,8 +171,9 @@ static bool add_quad(Mesh *mesh, const double *z, const uint8_t *tone, int x0, i
     const int quad[6][2] = {{x0, ty}, {x1, ty}, {x0, ty + 1}, {x0, ty + 1}, {x1, ty}, {x1, ty + 1}};
     for (int i = 0; i < 6; i++) {
         const int v = quad[i][1] * (m->w + 1) + quad[i][0];
+        const uint8_t t = (uint8_t)whole(tone[v] * lit);
         m->corners[m->corner_count++] = (Corner){(float)(m->x + quad[i][0] * TILE), (float)(m->y + quad[i][1] * TILE),
-                                                 (float)z[v], tone[v], tone[v], tone[v], 255, 0, 0};
+                                                 (float)z[v], t, t, t, 255, 0, 0};
     }
     return true;
 }
@@ -237,7 +248,7 @@ static bool build(Relief *m, uint8_t *cells, const uint8_t *given, uint8_t *only
         }
     if (m->indoors) close_doorways(cells, given, w, h);
 
-    Mesh mesh = {m, 0};
+    Mesh mesh = {m, cells, 0};
     m->heights = raise(cells, CELL_WALL, w, h);
     if (!m->heights) return false;
     for (int i = 0; i < corners; i++) m->heights[i] *= RELIEF_WALL;
