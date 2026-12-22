@@ -14,6 +14,11 @@ void ApplyArcade() {
     var aspect = "vec2 aspect = uni_crt_sizes.xy / uni_crt_sizes.x;";
     if (!fragment.Contains(aspect) || !fragment.Contains("float border_corners(vec2 UV) {"))
         throw new Exception("CRT aspect boundary missing");
+    // The clock counts microseconds. Phones with 16-bit mediump numbers turned it into
+    // infinity, and the noise made from it left the whole machine black.
+    var clock = "uniform float uni_timer;";
+    if (fragment.Split(clock).Length != 2) throw new Exception("CRT clock boundary missing");
+    fragment = fragment.Replace(clock, "uniform highp float uni_timer;");
     crt.GLSL_ES_Fragment = Data.Strings.MakeString(fragment.Replace(aspect, "")
         .Replace("float border_corners(vec2 UV) {", "float border_corners(vec2 UV) {\n  " + aspect));
     var crtCode = Read("gml_GlobalScript___CRT");
