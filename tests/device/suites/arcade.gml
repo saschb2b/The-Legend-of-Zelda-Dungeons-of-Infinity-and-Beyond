@@ -72,17 +72,20 @@ function ArcadeTravelPlace() {
     ArcadeTravelPhase = 0;
     ArcadeTravelTick = 0;
 }
-function ArcadeTravelStart() {
+function ArcadeVillage() {
     global.Paused = false;
     global.SaveLevel = false;
     global.Continue = false;
     with (oIntro) instance_destroy();
-    var dormant = instance_create_layer(oLink.x + 48, oLink.y, "Objs_Lower", oEnemy_Soldier_Advanced,
-        {FloorLevel: 0, RoomIndex: oLink.RoomIndex, SectionID: 0});
-    instance_deactivate_object(dormant);
     // Dungeon_Clear visits active instances; normal floor travel activates them first.
     instance_activate_all();
     Dungeon_InitLevel(6);
+}
+function ArcadeTravelStart() {
+    var dormant = instance_create_layer(oLink.x + 48, oLink.y, "Objs_Lower", oEnemy_Soldier_Advanced,
+        {FloorLevel: 0, RoomIndex: oLink.RoomIndex, SectionID: 0});
+    instance_deactivate_object(dormant);
+    ArcadeVillage();
     instance_activate_object(dormant);
     Check("village fixture removes inactive enemies from the preceding floor", !instance_exists(dormant));
     instance_activate_object(oClawMachine);
@@ -107,6 +110,64 @@ function ArcadeTravelStep() {
         ArcadeTravelIndex++;
         if (ArcadeTravelIndex == 2) return true;
         ArcadeTravelPlace();
+    }
+    return false;
+}
+
+// Reads Link's column of the drawn frame, from his feet to his cap.
+function ArcadeOrderPixels() {
+    var camera = view_camera[1];
+    var scale = view_wport[1] / camera_get_view_width(camera);
+    var pixels = [];
+    for (var height = 4; height <= 16; height += 4) {
+        array_push(pixels, surface_getpixel(application_surface,
+            view_xport[1] + (ArcadeOrderX - camera_get_view_x(camera)) * scale,
+            view_yport[1] + (ArcadeOrderY - height - camera_get_view_y(camera)) * scale));
+    }
+    return pixels;
+}
+// The largest difference between two of these columns, over red, green and blue together.
+function ArcadeOrderDifference(first, second) {
+    var most = 0;
+    for (var i = 0; i < array_length(first); i++) {
+        most = max(most, abs(color_get_red(first[i]) - color_get_red(second[i])) + abs(color_get_green(first[i]) - color_get_green(second[i]))
+            + abs(color_get_blue(first[i]) - color_get_blue(second[i])));
+    }
+    return most;
+}
+// Stands Link right below the claw machine, whose cabinet reaches down behind him.
+function ArcadeOrderStart() {
+    if (global.Level.Index != 6) ArcadeVillage();
+    instance_activate_object(oClawMachine);
+    ArcadeOrderMachine = instance_find(oClawMachine,0);
+    ArcadeOrderX = ArcadeOrderMachine.x + 12;
+    ArcadeOrderY = ArcadeOrderMachine.y + 40;
+    oLink.x = ArcadeOrderX;
+    oLink.y = ArcadeOrderY;
+    oLink.Facing = 1;
+    oLink.RoomIndex = ArcadeOrderMachine.RoomIndex;
+    oLink.FloorLevel = ArcadeOrderMachine.FloorLevel;
+    oLink.FloorLevelStr = ArcadeOrderMachine.FloorLevelStr;
+    with (oCamera) {
+        if (global.CurrentRoomIndex != other.ArcadeOrderMachine.RoomIndex) SetToRoomIndex(other.ArcadeOrderMachine.RoomIndex,true);
+        Cam_UpdatePos();
+    }
+    with (oLink) UpdateState(1);
+    ArcadeOrderTick = 0;
+}
+function ArcadeOrderStep() {
+    ArcadeOrderTick++;
+    if (ArcadeOrderTick == 30) {
+        ArcadeOrderBoth = ArcadeOrderPixels();
+        ArcadeOrderMachine.visible = false;
+    } else if (ArcadeOrderTick == 40) {
+        ArcadeOrderLink = ArcadeOrderPixels();
+        ArcadeOrderMachine.visible = true;
+        oLink.x -= 48;
+    } else if (ArcadeOrderTick == 50) {
+        Check("the claw machine covers the place where Link stands", ArcadeOrderDifference(ArcadeOrderPixels(), ArcadeOrderLink) > 90);
+        Check("Link is drawn in front of the claw machine above him", ArcadeOrderDifference(ArcadeOrderBoth, ArcadeOrderLink) < 30);
+        return true;
     }
     return false;
 }
@@ -347,4 +408,5 @@ Suite("Arcade claw machine", "gameplay", function() {
 
 Suite("Arcade doorways", "travel", function() {
     AsyncTest("Link enters and leaves each arcade building through its door", ArcadeTravelStart, ArcadeTravelStep);
+    AsyncTest("Link is drawn in front of what stands behind him", ArcadeOrderStart, ArcadeOrderStep);
 });

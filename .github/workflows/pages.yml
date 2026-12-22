@@ -7,6 +7,7 @@ on:
       - '.github/workflows/pages.yml'
       - 'web/**'
       - 'docs/screenshots/**'
+      - 'engine/**'
       - 'platforms/**'
       - 'tests/portable/web.cjs'
       - 'tests/portable/touch.html'

@@ -64,16 +64,20 @@ Suite("Options", "menu", function() {
     });
     Test("Display settings apply at once and are stored for the device", function() {
         OptionsOpenTab("Display", 0);
-        OptionsPress("right");
-        Check("the HD-2D view is stored for the device", global.NovaHDView && OptionsIni("Display", "HD2D") == 1);
-        OptionsPress("left");
-        Check("the HD-2D view turns off again", !global.NovaHDView && OptionsIni("Display", "HD2D") == 0);
-        OptionsPress("down");
-        global.NovaOptionSet("hd2d_blur", 5);
-        OptionsPress("left");
-        Check("HD-2D blur is stored for the device", global.NovaHDBlur == 4 && OptionsIni("Display", "HD2DBlur") == 4);
-        OptionsPress("right");
-        OptionsPress("down");
+        var rows = global.NovaOptionRows("Display");
+        Check("the HD-2D view is offered where the player can draw it", array_contains(rows, "hd2d") == NovaHD_Native());
+        if (NovaHD_Native()) {
+            OptionsPress("right");
+            Check("the HD-2D view is stored for the device", global.NovaHDView && OptionsIni("Display", "HD2D") == 1);
+            OptionsPress("left");
+            Check("the HD-2D view turns off again", !global.NovaHDView && OptionsIni("Display", "HD2D") == 0);
+            OptionsPress("down");
+            global.NovaOptionSet("hd2d_blur", 5);
+            OptionsPress("left");
+            Check("HD-2D blur is stored for the device", global.NovaHDBlur == 4 && OptionsIni("Display", "HD2DBlur") == 4);
+            OptionsPress("right");
+            OptionsPress("down");
+        }
         global.Users[0].Prefs[3] = false;
         OptionsPress("left");
         Check("CRT changes immediately for this player", global.Users[0].Prefs[3]);

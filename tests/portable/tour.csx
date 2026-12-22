@@ -1,0 +1,10 @@
+using System;
+using System.IO;
+using UndertaleModLib.Compiler;
+using UndertaleModLib.Models;
+Data.SetGMS2Version(2024, 6);
+Data.FORM.FUNC.CodeLocals ??= new UndertaleModLib.UndertaleSimpleList<UndertaleCodeLocals>();
+var group = new CodeImportGroup(Data) { AutoCreateAssets = true };
+group.QueueAppend("gml_Object_oRender_Step_2", File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "tests/portable/tour.gml")));
+group.Import();
+Console.WriteLine("NOVA TOUR COMPILED");
