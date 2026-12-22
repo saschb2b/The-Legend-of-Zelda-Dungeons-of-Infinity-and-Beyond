@@ -29,6 +29,11 @@ Check(Code("gml_Object_oTitle_Draw_0").Contains("global.NovaVersionDraw("), "Tit
 var menuDraw = Code("gml_Object_oMenu_Draw_0");
 var menuCreate = Code("gml_Object_oMenu_Create_0");
 Check(menuCreate.Contains("oNovaScreen") && Code("gml_Object_oTitle_Create_0").Contains("oNovaScreen"), "Title and menus must follow the display shape");
+// A function the compiler does not know is read as a variable. GameMaker's own player stops there.
+var functions = Data.Scripts.Select(script => script.Name.Content).Where(name => name.StartsWith("gml_Script_")).Select(name => name.Substring(11)).ToHashSet();
+foreach (var code in Data.Code) foreach (var instruction in code.Instructions)
+    Check(instruction.Kind != UndertaleModLib.Models.UndertaleInstruction.Opcode.Push || instruction.ValueVariable == null || !functions.Contains(instruction.ValueVariable.Name.Content),
+        "Function read as a variable: " + instruction.ValueVariable?.Name.Content + " in " + code.Name.Content);
 foreach (var name in new[] { "oInventoryFull", "oLinkDeath", "oLinkRevive" }) {
     var draw = Code($"gml_Object_{name}_Draw_0");
     Check(draw.Contains("NovaHD_Shift(") && draw.LastIndexOf("NovaHD_Unshift(") > draw.LastIndexOf("NovaHD_Shift("), "The HD-2D shift must end with its event: " + name);

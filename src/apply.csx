@@ -48,6 +48,12 @@ using (var icons = JsonDocument.Parse(File.ReadAllText(Path.Combine(patchDir, "a
     }
 }
 Data.Sprites.Add(buttons);
+// The HD-2D view is part of our own engine. Its functions are imported and listed before everything else, because the
+// compiler reads the name of a function it does not know yet as a variable, which stops GameMaker's own player.
+var view = new CodeImportGroup(Data) { AutoCreateAssets = true };
+view.QueueReplace("gml_GlobalScript_NovaHD", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hd2d.gml")));
+view.Import();
+UndertaleModLib.Decompiler.GlobalDecompileContext.BuildGlobalFunctionCache(Data);
 var group = new CodeImportGroup(Data) { AutoCreateAssets = true };
 string Read(string name) => GetDecompiledText(name, null, new Underanalyzer.Decompiler.DecompileSettings());
 string FlattenEnums(string code) {
@@ -161,10 +167,6 @@ foreach (string rain in new[] { "oRainDrop", "oRainSplash" }) {
     Edit($"gml_Object_{rain}_Draw_0", "PixelRender_Normal();",
         File.ReadAllText(Path.Combine(patchDir, "src/gml/render/rain.gml")));
 }
-// The HD-2D view is part of our own engine. New functions need their own import before other code can refer to them.
-var view = new CodeImportGroup(Data) { AutoCreateAssets = true };
-view.QueueReplace("gml_GlobalScript_NovaHD", File.ReadAllText(Path.Combine(patchDir, "src/gml/render/hd2d.gml")));
-view.Import();
 // What the game draws over the finished picture beside the player moves with the player.
 Edit("gml_Object_oInventoryFull_Draw_0", "draw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);", "NovaHD_Shift(oLink.x, oLink.y);\ndraw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);");
 Edit("gml_Object_oInventoryFull_Draw_0", "draw_set_halign(fa_left);", "draw_set_halign(fa_left);\nNovaHD_Unshift();");
