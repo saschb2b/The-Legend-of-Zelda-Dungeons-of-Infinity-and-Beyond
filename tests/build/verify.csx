@@ -74,6 +74,7 @@ foreach (var name in new[] { "gml_GlobalScript___Input", "gml_GlobalScript___Arc
 Check(!Data.GameObjects.Any(obj => obj.Name.Content == "oNovaTests"), "Test object leaked into production");
 Check(!Data.Code.Any(code => code.Name.Content.Contains("NovaTest")), "Test code leaked into production");
 Check(!Data.GameObjects.Any(obj => obj.Name.Content == "oNovaVillageTest"), "Village preview leaked into production");
+Check(!Data.GameObjects.Any(obj => obj.Name.Content == "oNovaStage"), "Staging object leaked into production");
 Check(Data.GameObjects.ByName("oClawMachine").ParentId == Data.GameObjects.ByName("oPopMachine"), "Claw must share interaction and room cleanup with machines");
 Check(Data.GameObjects.ByName("oArcade_Mothula").ParentId == Data.GameObjects.ByName("oArcade"), "Slot must inherit arcade placement");
 Check(Data.Sprites.ByName("sClawMachine_Window").Textures.Count == 6, "Claw prize frames missing");

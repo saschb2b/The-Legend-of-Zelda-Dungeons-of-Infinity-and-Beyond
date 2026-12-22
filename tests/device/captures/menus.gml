@@ -76,7 +76,7 @@ function ProfileCaptureStep() {
         Capture = "options-display";
     } else if (Capture == "options-display") {
         // About shows the installed version beside Updates and the base game below the list.
-        oMenu.NovaOptions.tab = 4;
+        oMenu.NovaOptions.tab = array_get_index(oMenu.NovaOptions.tabs, "About");
         oMenu.NovaOptions.focus = 0;
         Capture = "options-about";
     } else if (Capture == "options-about") {

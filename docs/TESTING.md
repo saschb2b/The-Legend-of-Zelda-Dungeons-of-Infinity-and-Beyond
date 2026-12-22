@@ -6,7 +6,7 @@ Testing has three layers. Each catches a different failure:
 | --- | --- | --- | --- |
 | Host | `tests/host/` | Python, no downloads | Controller mapping, BSDIFF decoding, checksums, interrupted downloads, save preservation, 4:3-edition migration, repeated installation, archive traversal, release contents, compiler failure detection, runner binary format, device report formatting |
 | Build | `tests/build/verify.csx` | Linux x86-64 | Pinned upstream and compiler hashes, exact patch anchors, GML compilation, compiled room and code invariants, production/test separation, release delta equality, installation of the real package |
-| Device | `tests/device/` | ROCKNIX device (Nova 4:3, Flip 2 16:9) | Real GameMaker events: menus, combat, movement, inventory and saves, HUD and screen layouts, CRT, shops, interaction hints, arcade, floor travel |
+| Device | `tests/device/` | This PC and CI, in gmRunner; ROCKNIX device (Nova 4:3, Flip 2 16:9) | Real GameMaker events: menus, combat, movement, inventory and saves, HUD and screen layouts, CRT, shops, interaction hints, arcade, floor travel |
 
 ```text
 tests/
@@ -27,16 +27,47 @@ From the repository root:
 ```sh
 python3 -m unittest discover -v
 python3 build.py --runtime-tests
+python3 tools/doi.py test
 bash -n installer/*.sh
 ```
 
-The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
+The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. `CI gate` passes only when all of these jobs have. The ruleset `main CI gate` requires it, so an [armed pull request](../AGENTS.md#pull-requests-and-merging) merges once it is green. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
 
 `build.py` verifies every cached input before use. `--utmt /path/to/UndertaleModCli` and `--upstream-zip /path/to/zeldadoi.zip` can reuse local downloads. A custom compiler path bypasses the compiler archive download check. Use version 0.9.2.0.
 
 The compiler can exit successfully after a script exception. The build requires completion markers and an output file, then reloads the result for structural checks. The original game's audio alignment warning requires the CLI's verbose flag. The patch pins serialization to the older runner's format and verifies that the FUNC chunk includes a locals-table count. The tool can otherwise misidentify the empty upstream table as newer alignment padding and produce a file that crashes at startup.
 
-`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and the device harness. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. The build job uploads only `.build/build-report.json`. Stable tags also produce the [signed Android installer](#android-signing-in-github-actions). CI never uploads full games, runtimes, saves, or instrumented builds.
+`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and runs the device suite in gmRunner. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. The build job uploads only `.build/build-report.json`. Stable tags also produce the [signed Android installer](#android-signing-in-github-actions). CI never uploads full games, runtimes, saves, or instrumented builds.
+
+## Running the game on this PC
+
+`tools/doi.py` runs the patched game in gmRunner without a window or a handheld. It first rebuilds whatever changed. Agents get the same commands as MCP tools through `.mcp.json`. Building the player once needs CMake and SDL2 development files. Pictures need Pillow.
+
+```sh
+python3 tools/doi.py test --suite pause
+python3 tools/doi.py shot options/display --screen 1920x1080
+python3 tools/doi.py shot floor/3 --do "room boss; hold DOWN 40" --every 10
+python3 tools/doi.py play kai --start castle --do "hold UP 60"
+```
+
+- `test` runs the [device suite](#device-suite) at 1280×960 and 1920×1080. It prints the totals and every failed check, and writes the reports to `.build/device-results/player-WIDTHxHEIGHT/`.
+- `shot` starts a fresh game, goes to a screen and prints its state and the path of a picture. `--every N` makes a sheet with a picture every N frames.
+- `play` keeps a game between calls and adds steps to it. `--undo` takes back the last ones.
+
+`shot --help` lists the routes, which lead from power-on to a menu page, the castle or a floor. Add one to `ROUTES` when a new screen needs it. After a route, these steps run at 60 frames a second, separated by `;`.
+
+| Step | Effect |
+| --- | --- |
+| `press A`, `press A 20` | Hold a button for 6 or 20 frames, then release it for 6 |
+| `hold UP+B 30` | Hold buttons for 30 frames |
+| `mash A 90` | Press a button again and again for 90 frames |
+| `wait 60` | Wait for one second |
+| `shot` | Add a picture of this moment to the sheet |
+| `set oLink.x=120` | Set an object's variable to a number |
+| `floor 3`, `room boss` | Take the stairs to a floor. Put Link in the boss room, the `start` room or a room number |
+| `give hookshot`, `spawn oEnemy_Keese 48 0` | Give an item. Create an object at that distance from Link |
+
+The same script and seed always play the same game, so `play` stores only the script. The last two rows are commands of `oNovaStage` in `tools/stage.gml`. Only `stage.droid` contains this object, and packaging rejects it.
 
 ## Portable checks
 
@@ -94,9 +125,9 @@ After signature verification, the `android-installer-vX.Y.Z` Actions artifact ho
 
 ## Device suite
 
-### Running it
+### Running it on a device
 
-Close any running game first. The device needs this patch installed (or a 4:3-edition installation, which the runner reads from) and SSH access with a key or an existing control socket. The runner contains no credentials.
+[On this PC](#running-the-game-on-this-pc), `tools/doi.py test` runs the same suite. For a device, close any running game first. It needs this patch installed (or a 4:3-edition installation, which the runner reads from) and SSH access with a key or an existing control socket. The runner contains no credentials.
 
 ```sh
 python3 build.py --runtime-tests
@@ -200,7 +231,7 @@ python3 tests/device/run_device.py root@your-device.local \
 
 The baseline contains the unpatched 1.1.6 game with the same harness. It must fail on the behaviours the patch adds; review each failed test. Some original bugs end the run before the report completes; keep the partial report and the error in `game.log`. A launch error does not prove coverage.
 
-GitHub-hosted CI compiles the device suite but cannot execute the device's ARM/GPU runtime. Before a release, run the suite on a 4:3 and a 16:9 device. Injected input does not verify physical controller mapping, rendering quality, audio, or an entire generated dungeon run, so also check on the device: B swings the sword, A interacts, menus confirm with A and close with B, the glyphs match the buttons that trigger them, Status toggling, shoulder paging, item actions, the pause layout, CRT mode, all three challenge pages, and Select + Start. Verify **Options > Updates** through the real launcher, and check the live release service separately; the updater downloads and verifies while the game runs, installs after it exits, and logs to `zeldadoi-beyond/update.log`.
+CI runs the device suite at both screen sizes in gmRunner, with software rendering. The handheld uses the original GameMaker runtime with its own GPU driver, which CI cannot execute. gmRunner's clock advances exactly 1/60 second per frame, so the CRT frame-rate check always passes there and only a device measures it. Before a release, run the suite on a 4:3 and a 16:9 device. Injected input does not verify physical controller mapping, rendering quality, audio, or an entire generated dungeon run, so also check on the device: B swings the sword, A interacts, menus confirm with A and close with B, the glyphs match the buttons that trigger them, Status toggling, shoulder paging, item actions, the pause layout, CRT mode, all three challenge pages, and Select + Start. Verify **Options > Updates** through the real launcher, and check the live release service separately; the updater downloads and verifies while the game runs, installs after it exits, and logs to `zeldadoi-beyond/update.log`.
 
 ## Playable village test
 
@@ -243,7 +274,7 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
 
 ## Release procedure
 
-1. Review the Unreleased changes, choose the increment using the policy above, and run unit tests and `python3 build.py --runtime-tests`.
+1. Review the Unreleased changes, choose the increment using the policy above, and run unit tests, `python3 build.py --runtime-tests` and `python3 tools/doi.py test`.
 2. Run the device suite on a 4:3 device (Nova) and a 16:9 device (Flip 2) and inspect any failures. Complete the physical-control and visual checks above.
 3. Create the delta and patch-only installer with an unused version and output filename:
 
@@ -260,7 +291,7 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
    ```
 
 4. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link.
-5. Commit the source, tests, binary delta, manifest, and changelog together. Push and require the GitHub checks to pass before tagging a release.
+5. Commit the source, tests, binary delta, manifest, and changelog together in one [pull request](../AGENTS.md#pull-requests-and-merging). Arm it once publication is authorized, because the browser player uses the new patch once it is on `main`. Tag the merge commit after the GitHub checks pass.
 6. Publish the matching changelog section, installer ZIP, and SHA-256 checksum. Never attach `.droid`, `.port`, `.build/`, test reports containing device data, or upstream downloads.
 
 `package_release.py` writes a fixed allowlist of installer files with stable ZIP timestamps. It verifies binary-patch reconstruction and refuses an existing output filename. `installer/manifest.json` records the original game, patched game, delta, and upstream archive hashes.

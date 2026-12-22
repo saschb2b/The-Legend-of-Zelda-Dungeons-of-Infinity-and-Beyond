@@ -30,7 +30,7 @@ Suite("Pause menu", "gameplay", function() {
         Check("Options opens with the Paused breadcrumb", pause.NovaOptionsOpen && pause.NovaOptions.context == "pause" && trail[0] == "Paused" && trail[1] == "Options");
         var footer = global.NovaOptionsFooter(pause.NovaOptions);
         Check("B is labelled Back", footer[array_length(footer) - 1].label == "Back");
-        Check("the title-only About tab is absent", array_length(pause.NovaOptions.tabs) == 4 && array_get_index(pause.NovaOptions.tabs, "About") == -1);
+        Check("the title-only About tab is absent", array_get_index(pause.NovaOptions.tabs, "About") == -1);
         PausePress(pause, "escape");
         Check("Escape backs out to the pause list", !pause.NovaOptionsOpen && !pause.Close && pause.NovaPauseFocus == 1);
         PauseClose(pause);

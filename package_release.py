@@ -37,7 +37,7 @@ def write_archive(root, output):
 
 
 def validate_production(patched):
-    if any(name in patched for name in (b'oNovaTests', b'NovaTestInput', b'oNovaVillageTest')):
+    if any(name in patched for name in (b'oNovaTests', b'NovaTestInput', b'oNovaVillageTest', b'oNovaStage')):
         raise ValueError('Instrumented test builds cannot be packaged as a release.')
 
 
