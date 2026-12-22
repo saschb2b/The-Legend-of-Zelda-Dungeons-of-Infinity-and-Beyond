@@ -24,7 +24,7 @@ Suite("Updates", "menu", function() {
             Menu_ActiveIndex = 0;
             NovaPage = "options";
             NovaOptions = global.NovaOptionsState("title");
-            NovaOptions.tab = 4;
+            NovaOptions.tab = array_get_index(NovaOptions.tabs, "About");
             NovaOptions.focus = 0;
             Selector_Index_Main = global.MaxUsers;
         }
@@ -104,7 +104,7 @@ Suite("Updates", "menu", function() {
         PressEvent(oMenu, global.NovaCloseVerb(), oMenu, ev_step, ev_step_normal);
         Check("Close wins over a ready update", !global.NovaTestUpdateRestart && UpdateRequestRead().action == "cancel");
         Check("controller B closes Updates", !oMenu.NovaUpdateOpen);
-        Check("closing Updates restores its Options row", oMenu.NovaPage == "options" && oMenu.NovaOptions.tab == 4 && oMenu.NovaOptions.focus == 0);
+        Check("closing Updates restores its Options row", oMenu.NovaPage == "options" && oMenu.NovaOptions.tabs[oMenu.NovaOptions.tab] == "About" && oMenu.NovaOptions.focus == 0);
         input_profile_set(UpdateInput);
         file_delete("nova-update-request.json");
         file_delete("nova-update-status.json");
