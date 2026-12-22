@@ -743,12 +743,12 @@ void Runner::loadRoom(int32_t r, bool first) {
         }
         created.push_back({inst, ri.creationCode, ri.preCreateCode});
     }
-    // Room instances join their layers in each layer's own order; persistent instances carried
-    // over rejoin the layer with the same name, if this room has one.
+    // Room instances end up in each layer's own order, as every one added goes before the others.
+    // Persistent instances carried over rejoin the layer with the same name, if this room has one.
     for (auto& L : rm.layers)
         if (Layer* lay = layerById(static_cast<int32_t>(L.id)))
-            for (uint32_t id : L.instanceIds) {
-                auto it = byId.find(static_cast<int32_t>(id));
+            for (size_t n = L.instanceIds.size(); n-- > 0;) {
+                auto it = byId.find(static_cast<int32_t>(L.instanceIds[n]));
                 if (it != byId.end() && !it->second->destroyed && it->second->layerElement < 0)
                     addInstanceToLayer(it->second, *lay);
             }
@@ -1548,10 +1548,10 @@ int32_t Runner::addLayerElement(Layer& L, LayerElement e) {
     e.id = nextElementId++;
     e.layer = L.id;
     if (e.type == ElementType::Tilemap) e.change();
-    // Instances stay at the front in the order they were added; anything else goes right after
-    // them (the intent of YoYo's AddNewElement; the C++ runner keeps instances first too).
+    // A new instance goes to the front, so older ones on the layer are drawn over it. Only GameMaker
+    // 2024.13.0 put it last (YoYoGames/GameMaker-Bugs#10290). Anything else goes right after the instances.
     size_t at = 0;
-    while (at < L.elements.size()) {
+    while (e.type != ElementType::Instance && at < L.elements.size()) {
         const LayerElement* x = elementById(L.elements[at]);
         if (!x || x->type != ElementType::Instance) break;
         at++;

@@ -78,6 +78,7 @@ typedef struct Model {
 typedef struct Stand {  // a thing and where it stands
     Thing *thing;
     int level, object;
+    int turn;  // decides between things in the same place
     double order, foot, middle, below;
 } Stand;
 
@@ -350,11 +351,13 @@ static int level_of(const Pose *p) {
 }
 
 static bool in_front(const Stand *one, const Stand *two) {
-    return one->level != two->level ? one->level > two->level : one->order > two->order;
+    if (one->level != two->level) return one->level > two->level;
+    if (one->order != two->order) return one->order > two->order;
+    return one->turn > two->turn;
 }
 
 static void sort_stands(void) {
-    // The list is short, and things at the same place must keep their order.
+    // The list is short and mostly in order already.
     for (int i = 1; i < hd.stand_count; i++) {
         const Stand moving = hd.stands[i];
         int at = i;
@@ -403,7 +406,9 @@ static void collect(Engine *e) {
             if (p.origin_x * 4 < p.width) middle = p.x - p.origin_x + p.width / 2;
         }
         if (p.layer < 0) order += (DEPTHS[level] - p.depth) * 100;
-        hd.stands[hd.stand_count++] = (Stand){things[i], level, p.object, order, foot, middle, within(below, 0, 12)};
+        // In the same place newer things are behind older ones and what the game sorts is before both, as in the flat view.
+        const int turn = type->kind == KIND_SORTED ? count + i : count - i;
+        hd.stands[hd.stand_count++] = (Stand){things[i], level, p.object, turn, order, foot, middle, within(below, 0, 12)};
     }
     sort_stands();
 }

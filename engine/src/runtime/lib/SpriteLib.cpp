@@ -85,6 +85,9 @@ void buildMasks(Runner& rt, Sprite& s, int tolerance) {
         masks.push_back(g_masks.back().data());
     }
     s.masks = std::move(masks);
+    s.maskLeft = s.maskTop = 0;
+    s.maskWidth = static_cast<int32_t>(s.width);
+    s.maskHeight = static_cast<int32_t>(s.height);
 }
 
 int newSprite(Runner& rt, int w, int h, int xorig, int yorig) {
@@ -225,7 +228,9 @@ GMFN(sprite_merge) {  // (ind1, ind2): appends ind2's frames to ind1
     Sprite* b = sprite(rt, I(1));
     if (!a || !b) return Value();
     a->frames.insert(a->frames.end(), b->frames.begin(), b->frames.end());
-    if (!a->masks.empty() && !b->masks.empty()) a->masks.insert(a->masks.end(), b->masks.begin(), b->masks.end());
+    const bool same = a->maskLeft == b->maskLeft && a->maskTop == b->maskTop && a->maskWidth == b->maskWidth &&
+                      a->maskHeight == b->maskHeight;
+    if (same && !a->masks.empty() && !b->masks.empty()) a->masks.insert(a->masks.end(), b->masks.begin(), b->masks.end());
     else a->masks.clear();
     return Value();
 }

@@ -95,7 +95,8 @@ struct Sprite {
     uint32_t playbackSpeedType = 1;
     NineSlice nineSlice;
     std::vector<int32_t> frames;    // indices into DataWin::tpag
-    std::vector<const uint8_t*> masks;  // 1bpp, ((width+7)/8) bytes per row
+    std::vector<const uint8_t*> masks;  // 1bpp, ((maskWidth+7)/8) bytes per row
+    int32_t maskLeft = 0, maskTop = 0, maskWidth = 0, maskHeight = 0;  // the part of the sprite they cover
 };
 
 // A skeleton sprite's data as stored (read by the skeleton module, runtime/SkeletonSprites.h);

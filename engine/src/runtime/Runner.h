@@ -297,8 +297,8 @@ public:
     };
     std::vector<AsyncEvent> asyncQueue;
     LayerElement* elementById(int32_t id);
-    // Adds an element to a layer as GameMaker does (instances first, in order; other elements
-    // right after them) and returns its id.
+    // Adds an element to a layer as GameMaker does (instances at the front, newest first; other
+    // elements right after them) and returns its id.
     int32_t addLayerElement(Layer& L, LayerElement e);
     void removeLayerElement(int32_t id, bool destroyInstances);
     void addInstanceToLayer(Instance* inst, Layer& L);

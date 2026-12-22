@@ -308,7 +308,16 @@ void DataWin::parseTPAG(uint32_t o) {
 }
 
 void DataWin::parseSPRT(uint32_t o) {
-    pointerList(o, [&](uint32_t, uint32_t p) {
+    // Since GameMaker 2024.6 a mask covers the sprite's bounding box instead of the whole sprite.
+    // Only the room up to the next sprite tells which it is, and not for every sprite.
+    struct Masks {
+        size_t sprite;
+        uint32_t at, count;
+    };
+    std::vector<Masks> stored;
+    bool boxed = false;
+    const uint32_t count = r_.u32(o), chunkEnd = o + chunks_.at("SPRT").size;
+    pointerList(o, [&](uint32_t index, uint32_t p) {
         if (!p) {  // an empty slot (GameMaker 2024 can strip unused assets): keep the index
             sprites.emplace_back();
             return;
@@ -369,14 +378,36 @@ void DataWin::parseSPRT(uint32_t o) {
         q += 4 + frames * 4;
         uint32_t masks = r_.u32(q);
         q += 4;
-        uint32_t maskSize = ((s.width + 7) / 8) * s.height;
-        for (uint32_t i = 0; i < masks; i++) {
-            r_.check(q, maskSize);
-            s.masks.push_back(r_.data() + q);
-            q += maskSize;
+        s.maskWidth = static_cast<int32_t>(s.width);
+        s.maskHeight = static_cast<int32_t>(s.height);
+        if (masks > 0) {
+            uint32_t end = 0;
+            for (uint32_t i = index + 1; i < count && !end; i++) end = r_.u32(o + 4 + i * 4);
+            if (!end) end = chunkEnd;
+            auto fits = [&](int32_t w, int32_t h) {
+                return (static_cast<uint32_t>((w + 7) / 8 * h) * masks + 3) / 4 * 4 == end - q;
+            };
+            if (!fits(s.maskWidth, s.maskHeight) &&
+                fits(s.marginRight - s.marginLeft + 1, s.marginBottom - s.marginTop + 1))
+                boxed = true;
+            stored.push_back({sprites.size(), q, masks});
         }
         sprites.push_back(s);
     });
+    for (const Masks& m : stored) {
+        Sprite& s = sprites[m.sprite];
+        if (boxed) {
+            s.maskLeft = s.marginLeft;
+            s.maskTop = s.marginTop;
+            s.maskWidth = s.marginRight - s.marginLeft + 1;
+            s.maskHeight = s.marginBottom - s.marginTop + 1;
+        }
+        const uint32_t size = static_cast<uint32_t>((s.maskWidth + 7) / 8 * s.maskHeight);
+        for (uint32_t i = 0; i < m.count; i++) {
+            r_.check(m.at + i * size, size);
+            s.masks.push_back(r_.data() + m.at + i * size);
+        }
+    }
 }
 
 // A skeleton sprite's data (version 3, GameMaker 2023+): version, a flag, the sizes of the

@@ -102,7 +102,9 @@ bool maskHit(const DataWin& dw, int32_t spr, const Instance* inst, double ix, do
     if (inst->imageXscale == 0 || inst->imageYscale == 0) return false;
     double lx = dx / inst->imageXscale + sp.originX, ly = dy / inst->imageYscale + sp.originY;
     int px = static_cast<int>(std::floor(lx)), py = static_cast<int>(std::floor(ly));
-    if (px < 0 || py < 0 || px >= static_cast<int>(sp.width) || py >= static_cast<int>(sp.height)) return false;
+    px -= sp.maskLeft;
+    py -= sp.maskTop;
+    if (px < 0 || py < 0 || px >= sp.maskWidth || py >= sp.maskHeight) return false;
     size_t frame = 0;
     if (sp.masks.size() > 1) {
         int n = static_cast<int>(sp.masks.size());
@@ -111,7 +113,7 @@ bool maskHit(const DataWin& dw, int32_t spr, const Instance* inst, double ix, do
         frame = static_cast<size_t>(f);
     }
     const uint8_t* m = sp.masks[frame];
-    size_t stride = (sp.width + 7) / 8;
+    size_t stride = static_cast<size_t>(sp.maskWidth + 7) / 8;
     return (m[py * stride + px / 8] >> (7 - (px & 7))) & 1;
 }
 

@@ -1657,7 +1657,7 @@ void Graphics::runDrawEvent(uint32_t subtype, bool sortedByDepth) {
         std::vector<Item> items;
         for (Instance* i : rt_.instances)
             if (Runner::live(i) && i->visible && i->layerElement < 0 && rt_.findHandler(i->object, EV_DRAW, subtype))
-                items.push_back({i->depth, 0, i->createOrder, i, -1});
+                items.push_back({i->depth, 0, ~i->createOrder, i, -1});
         for (const Layer& L : rt_.layers)
             if (L.visible) items.push_back({L.depth, 3, ~L.order, nullptr, L.id});
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
@@ -1870,9 +1870,11 @@ void Graphics::drawRoomPass() {
     };
     std::vector<Item> items;
     items.reserve(rt_.instances.size() + rt_.tiles.size());
-    // Instances on a GMS2 layer are drawn by it; the rest on their own, by depth.
+    // Instances on a GMS2 layer are drawn by it; the rest on their own, by depth. At one depth GMS2
+    // draws newer ones first, as they share a layer it manages.
     for (Instance* i : rt_.instances)
-        if (Runner::live(i) && i->visible && i->layerElement < 0) items.push_back({i->depth, 0, i->createOrder, i, 0});
+        if (Runner::live(i) && i->visible && i->layerElement < 0)
+            items.push_back({i->depth, 0, rt_.dw.gen.gms2 ? ~i->createOrder : i->createOrder, i, 0});
     for (size_t t = 0; t < rt_.tiles.size(); t++)
         if (rt_.tiles[t].visible) items.push_back({rt_.tiles[t].depth, 1, t, nullptr, static_cast<int>(t)});
     // Layers of equal depth: the later one is drawn first (GameMaker's sorted layer list).
