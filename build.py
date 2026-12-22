@@ -159,6 +159,8 @@ def main():
         verify_runner_format((BUILD / 'runtime-baseline.droid').read_bytes())
         run_umt(tool, output, 'tests/device/village.csx', BUILD / 'village-preview.droid', 'NOVA VILLAGE PREVIEW COMPILED')
         verify_runner_format((BUILD / 'village-preview.droid').read_bytes())
+        run_umt(tool, output, 'tools/stage.csx', BUILD / 'stage.droid', 'NOVA STAGE COMPILED')
+        verify_runner_format((BUILD / 'stage.droid').read_bytes())
     summary = {'compiled': True, 'release_verified': args.check_release,
                'runtime_harness_compiled': args.runtime_tests,
                'sha256': hashlib.sha256(output.read_bytes()).hexdigest()}

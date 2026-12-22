@@ -13,7 +13,7 @@ Work from this repository's root. Check `git status` before editing and preserve
 | Task | Source of truth |
 | --- | --- |
 | Player experience, controls and installation | [README.md](README.md) |
-| Builds, device tests, captures and releases | [docs/TESTING.md](docs/TESTING.md) |
+| Builds, running the game on this PC, device tests, captures and releases | [docs/TESTING.md](docs/TESTING.md) |
 | Backport coverage, recovered behavior and deliberate adaptations | [docs/BACKPORTS.md](docs/BACKPORTS.md) |
 | Shipped changes and release notes | [CHANGELOG.md](CHANGELOG.md) |
 | CRT provenance and tuning | [src/shaders/README.md](src/shaders/README.md) |
@@ -38,7 +38,7 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `installer/` | Everything the patch installer ships beside the player README: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
 | `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
 | `docs/` | Testing and release guide, backport audit, README screenshots |
-| `tools/` | Manual helpers, such as `repack.py` for a local patched port |
+| `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
 
 `src/apply.csx` imports patch fragments into named GameMaker events. Treat `.gml` files as injected code: understand their event, instance scope and execution order before editing. Paths in the `.csx` scripts are relative to the repository root, where `build.py` runs the compiler.
 
@@ -87,14 +87,14 @@ Run checks appropriate to the files and behavior changed:
 | Documentation only | Check referenced paths, commands, claims and `git diff --check` |
 | Python, installer, updater or controller adapter | `python3 -m unittest discover -v` |
 | Shell launchers | `bash -n installer/*.sh`, plus affected installation or device behavior |
-| GML, shader, resource import or patch data | Unit suite, `python3 build.py --runtime-tests`, then affected device cases |
-| Release package | Full device suite and `python3 build.py --check-release --runtime-tests` after packaging |
+| GML, shader, resource import or patch data | Unit suite, `python3 tools/doi.py test`, a look at each changed screen with `tools/doi.py shot` at 1280x960 and 1920x1080, then affected device cases |
+| Release package | Full suite on devices and `python3 build.py --check-release --runtime-tests` after packaging |
 
-`--check-release` compares the checked-in release delta with a clean source build. During development, use `--runtime-tests`. Repackage before checking a changed release delta.
+`--check-release` compares the checked-in release delta with a clean source build. During development, use `--runtime-tests`, which `tools/doi.py` runs whenever a source changed. Repackage before checking a changed release delta.
 
 For regressions, add a device test (a `Test` in the feature's suite under `tests/device/suites/`) that fails through the affected game event, then verify the fix and neighboring behavior. A floor-generation fix needs actual generation and transition coverage. Test cancellation, remapping, save/load or vanished instances when the change affects those paths.
 
-GitHub CI runs host tests and compiles the device suite. It **does not execute the device runtime**. Compilation also cannot prove GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
+GitHub CI runs the host tests, then the device suite in gmRunner, the PC player that `tools/doi.py` uses. It **does not execute the handheld's runtime** and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
 
 ## Device work and crash investigation
 
