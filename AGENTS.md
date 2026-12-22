@@ -17,6 +17,7 @@ Work from this repository's root. Check `git status` before editing and preserve
 | Backport coverage, recovered behavior and deliberate adaptations | [docs/BACKPORTS.md](docs/BACKPORTS.md) |
 | Shipped changes and release notes | [CHANGELOG.md](CHANGELOG.md) |
 | CRT provenance and tuning | [src/shaders/README.md](src/shaders/README.md) |
+| Our engine, its C interface and changes from gmRunner | [engine/BEYOND.md](engine/BEYOND.md) |
 
 Read the relevant implementation too. If documentation disagrees with code, investigate the difference before repeating either claim.
 
@@ -34,6 +35,8 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `src/gml/gameplay/` | Combat and challenges: `sword.gml`, `gems.gml`, `challenges.gml`, `wallmaster_*.gml` |
 | `src/gml/arcade/` | Village minigames, imported by `src/arcade.csx` |
 | `src/shaders/` | CRT-Lottes port and its provenance |
+| `engine/` | The player for Android, browser, Switch and desktop: our fork of gmRunner. This game's own C code is in `engine/game/` |
+| `platforms/`, `portable.py` | Builds and packages for those systems |
 | `assets/` | Imported art: controller glyphs, arcade resources, recovered content art |
 | `installer/` | Everything the patch installer ships beside the player README: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
 | `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
@@ -48,11 +51,20 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 - Keep replacement anchors exact and unique. A missing or repeated anchor must fail the build. Do not bypass hash or structural checks to make an edit compile.
 - Preserve the GameMaker serialization version and FUNC locals-table handling unless deliberately changing the supported runtime.
 - Use `build.py` for compilation. The CLI can exit successfully after a script error. Require completion markers and output verification.
+- The compiler turns the accessor `struct[$ name]` into an array access without any error. Use `variable_struct_get` and `variable_struct_set`.
 - Inspect every caller before changing a shared GML function. Check object inheritance, constructor fields, instance lifetime and cleanup paths.
 - Do not assume every caller has an item `Class` field. `Item_SetIndex` also serves Kinstone pedestals. Keep candle-specific behavior scoped to candles.
 - Put behavior changes in Step events or shared state functions. Draw calls and contextual-hint queries must not advance gameplay or consume input.
 - Restore shader, texture-filtering, blend, alpha and alignment state after drawing when the code changes them.
 - Preserve saved item identities, inventory quantities and overflow access. Format changes need migration, save/load tests and installer backup coverage.
+
+## Engine rules
+
+- Move work out of GameMaker's script language into C under `engine/game/`, one script or event at a time. Reach the game only through `engine/game/engine.h`. Extend that interface before reaching around it.
+- Keep a C version's result equal to the GML it replaces. Compare state and pictures of equal runs before removing or bypassing the original.
+- ROCKNIX still runs GameMaker's own player, so the patch must stay complete without the engine. Hide options that need C code there, as `NovaHD_Native` does.
+- Engine changes go into `engine/` itself. Platform scripts build it and must not patch its source.
+- The engine is under the GNU GPL, version 3 or later, and so is all code linked into it. Keep notices and the source downloads complete, and list changes from gmRunner in `engine/BEYOND.md`.
 
 ## Controls and presentation
 
@@ -88,13 +100,14 @@ Run checks appropriate to the files and behavior changed:
 | Python, installer, updater or controller adapter | `python3 -m unittest discover -v` |
 | Shell launchers | `bash -n installer/*.sh`, plus affected installation or device behavior |
 | GML, shader, resource import or patch data | Unit suite, `python3 build.py --runtime-tests`, then affected device cases |
+| Engine | Unit suite, `python3 -m platforms.build_runner`, `python3 -m tests.portable.check`, `python3 -m tests.portable.suite`, `python3 -m tests.portable.compare` against the player from before the change, then a build for every system the change reaches |
 | Release package | Full device suite and `python3 build.py --check-release --runtime-tests` after packaging |
 
 `--check-release` compares the checked-in release delta with a clean source build. During development, use `--runtime-tests`. Repackage before checking a changed release delta.
 
 For regressions, add a device test (a `Test` in the feature's suite under `tests/device/suites/`) that fails through the affected game event, then verify the fix and neighboring behavior. A floor-generation fix needs actual generation and transition coverage. Test cancellation, remapping, save/load or vanished instances when the change affects those paths.
 
-GitHub CI runs host tests and compiles the device suite. It **does not execute the device runtime**. Compilation also cannot prove GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
+GitHub CI runs host tests and plays the device suite in our engine on Linux. It **does not execute GameMaker's own player**, which ROCKNIX uses. It also cannot prove GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
 
 ## Device work and crash investigation
 

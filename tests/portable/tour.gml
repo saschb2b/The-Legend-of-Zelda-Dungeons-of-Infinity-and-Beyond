@@ -7,6 +7,8 @@ if (variable_global_exists("NovaTour") && instance_exists(oLink) && room == Room
     oLink.Invincible = true;
     if (global.NovaTourStep == 40 && global.NovaTour > 1)
     {
+        // As the game does, or things from the other rooms of the first floor would stay.
+        instance_activate_all();
         global.SaveLevel = global.NovaTour >= 100;
         global.Level.Index = global.NovaTour % 100;
         if (global.SaveLevel) Dungeon_InitSaveLevel(global.Level.Index); else Dungeon_InitLevel(global.Level.Index);

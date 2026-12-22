@@ -47,6 +47,8 @@ def main():
     parser.add_argument('--hd2d', action='store_true', help='Use the HD-2D view')
     parser.add_argument('--output', type=Path, default=BUILD / 'compare', help='New folder for logs and pictures')
     args = parser.parse_args()
+    if args.output.exists():
+        parser.error(f'{args.output} already exists. Remove it or choose another --output.')
     different = False
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         ours = game(Path(folder) / 'ours', args.game)

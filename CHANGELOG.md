@@ -4,6 +4,17 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+### What's changed
+
+- **HD-2D view** under **Options → Display** on Android, in the browser, on Switch and on desktop. The camera tilts over raised rooms where houses, trees and furniture have height and Link, enemies and items stand upright, with shadows, glow and depth blur. **HD-2D blur** sets the blur from 0 to 10. The view is off by default and needs a stronger device than the flat picture.
+- Swords, sword beams and Moldorm's head and tail hit where they are drawn. On Android, in the browser, on Switch and on desktop they used shifted shapes, so some hits missed and others landed too early.
+- Link, enemies and items are drawn in front of what stands behind them. In the same versions torches, pots and the machines in the village covered them.
+- The slot machines in the village no longer show a black picture on some graphics chips.
+- The start menus keep their proportions on wide screens, with more landscape at both sides. They were stretched sideways since v2.1.0.
+- All versions except ROCKNIX and PortMaster now run on [our own engine](engine/BEYOND.md), a fork of gmRunner in this repository. The game's scripts still run as before. Parts of it can now move to C one at a time, starting with the HD-2D view.
+
+ROCKNIX and PortMaster still use the original GameMaker player. They keep the flat view. Hits and the drawing order were never wrong there.
+
 ## [2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.3) - 2026-12-22
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).

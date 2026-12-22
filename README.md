@@ -120,9 +120,18 @@ The title screen leads into an adventure menu with your last selected player. Th
 
 ![Options on the Display tab with CRT effect, Square pixels, Integer scaling and Blood and remains, and a description of the selected setting](docs/screenshots/options.png)
 
-**Options** opens the same screen from the adventure menu and the pause menu. L/R switch between Game, Display, Audio, Controls and Assist, and left/right changes the highlighted setting. **Display** holds the CRT effect, **Square pixels** and **Integer scaling**. **Assist** holds **Infinite hearts**, which stops hearts from dropping, and **Infinite rupees**, which keeps your wallet full up to any Max rupees challenge. Both apply at once, even from the pause menu, and are saved for each player. Changes apply immediately, and a line below the list explains each setting. **Defaults** restores the current tab after confirmation. Gamepad and Keyboard list every action by group. Choose one and press its new button; a button another action already uses swaps between them. Changed actions are marked, the help line shows the default, and **Reset** restores just the highlighted action. **Restore all defaults** at the end of the list asks first. Menu Confirm (A), Back (B) and Pause (Select) stay fixed, so remapping can never lock you out of the menus. Select cancels a remap, which also stops after ten seconds. Music and sound effects have ten volume steps; zero mutes them. Controls, CRT, item messages and assists are saved for each player. Volume, vibration, blood, title skipping, square pixels and integer scaling apply to the whole device. Updates and credits are under **About** in the adventure menu.
+**Options** opens the same screen from the adventure menu and the pause menu. L/R switch between Game, Display, Audio, Controls and Assist, and left/right changes the highlighted setting. **Display** holds the CRT effect, **Square pixels** and **Integer scaling**. Outside ROCKNIX it also offers the [HD-2D view](#hd-2d-view). **Assist** holds **Infinite hearts**, which stops hearts from dropping, and **Infinite rupees**, which keeps your wallet full up to any Max rupees challenge. Both apply at once, even from the pause menu, and are saved for each player. Changes apply immediately, and a line below the list explains each setting. **Defaults** restores the current tab after confirmation. Gamepad and Keyboard list every action by group. Choose one and press its new button; a button another action already uses swaps between them. Changed actions are marked, the help line shows the default, and **Reset** restores just the highlighted action. **Restore all defaults** at the end of the list asks first. Menu Confirm (A), Back (B) and Pause (Select) stay fixed, so remapping can never lock you out of the menus. Select cancels a remap, which also stops after ten seconds. Music and sound effects have ten volume steps; zero mutes them. Controls, CRT, item messages and assists are saved for each player. Volume, vibration, blood, title skipping, square pixels and integer scaling apply to the whole device. Updates and credits are under **About** in the adventure menu.
 
 **Audio → Vibration** lets you feel a shield block, lost health, a large chest with treasure or a boss crystal. Walking and swinging your sword are silent. Change the strength to preview it, or set it to zero to switch it off. Vibration depends on your phone, controller and browser.
+
+### HD-2D view
+
+| Flat | HD-2D |
+| --- | --- |
+| ![The Rebel Village seen straight from above](docs/screenshots/flat-village.png) | ![The same street with raised houses, trees and hedges that cast shadows, and a blurred far end](docs/screenshots/hd2d-village.png) |
+| ![A room of the Ancient Ruins seen straight from above](docs/screenshots/flat-ruins.png) | ![The same room with raised walls, a sunken floor, upright sprites and shadows](docs/screenshots/hd2d-ruins.png) |
+
+Turn on **HD-2D view** under **Options → Display** to tilt the camera over raised rooms. Houses, trees and furniture have height, Link, enemies and items stand upright, and all of them cast shadows. Lights glow, and the near and far ends of a room blur. **HD-2D blur** sets how much, down to zero. Nothing about the game changes, so you can switch at any time. It needs a stronger device than the flat picture and replaces the CRT effect. ROCKNIX does not have it yet.
 
 ## Playing and updating
 
@@ -152,7 +161,7 @@ Reinstallation keeps these backups. An earlier patch release can only read the s
 
 ## Development and testing
 
-The repository distributes patch code and binary deltas. No download includes the original game. Android includes an open-source player built from pinned gmRunner and SDL2 sources. Checksums verify the upstream package and patched output.
+The repository distributes patch code and binary deltas. No download includes the original game. Every version except ROCKNIX includes the open-source player in [engine/](engine/BEYOND.md), our fork of gmRunner under the GNU GPL. Checksums verify the upstream package and patched output.
 
 [TESTING.md](docs/TESTING.md) covers builds, GitHub CI, the isolated device regression suite, and the release procedure. Patch versions are independent of the original game's versions. Related fixes stay under Unreleased until the batch is ready.
 

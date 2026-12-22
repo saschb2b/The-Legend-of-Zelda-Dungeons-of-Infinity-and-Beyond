@@ -4,9 +4,9 @@ Testing has three layers. Each catches a different failure:
 
 | Layer | Location | Runs on | Checks |
 | --- | --- | --- | --- |
-| Host | `tests/host/` | Python, no downloads | Controller mapping, BSDIFF decoding, checksums, interrupted downloads, save preservation, 4:3-edition migration, repeated installation, archive traversal, release contents, compiler failure detection, runner binary format, device report formatting |
+| Host | `tests/host/` | Python, no downloads | Controller mapping, the HD-2D room model (with a C compiler), BSDIFF decoding, checksums, interrupted downloads, save preservation, 4:3-edition migration, repeated installation, archive traversal, release contents, compiler failure detection, runner binary format, device report formatting |
 | Build | `tests/build/verify.csx` | Linux x86-64 | Pinned upstream and compiler hashes, exact patch anchors, GML compilation, compiled room and code invariants, production/test separation, release delta equality, installation of the real package |
-| Device | `tests/device/` | ROCKNIX device (Nova 4:3, Flip 2 16:9) | Real GameMaker events: menus, combat, movement, inventory and saves, HUD and screen layouts, CRT, shops, interaction hints, arcade, floor travel |
+| Device | `tests/device/` | ROCKNIX device (Nova 4:3, Flip 2 16:9), and our engine on Linux | Real GameMaker events: menus, combat, movement, inventory and saves, HUD and screen layouts, CRT, shops, interaction hints, arcade, floor travel |
 
 ```text
 tests/
@@ -40,18 +40,33 @@ The compiler can exit successfully after a script exception. The build requires 
 
 ## Portable checks
 
-The [platform guide](PLATFORMS.md) lists local builds and their verification limits. Portable builds use the **checked-in installer delta**. Rebuilding the PortMaster sources alone does not update the portable game. Keep exports under `.build/` and out of release artifacts.
+The [platform guide](PLATFORMS.md) lists local builds and their verification limits. All of them compile [engine/](../engine/BEYOND.md). Portable builds use the **checked-in installer delta**. Rebuilding the PortMaster sources alone does not update the portable game. Keep exports under `.build/` and out of release artifacts.
 
-After the normal build, with CMake, SDL2 development files and a JDK on PATH, run the following.
+After the normal build, with CMake, SDL2 development files, Xvfb and a JDK on PATH, run the following.
 
 ```sh
+python3 build.py --runtime-tests
 python3 -m platforms.build_runner
 python3 -m tests.portable.check
+python3 -m tests.portable.suite
 ```
 
-The check uses the verified `.build/port.zip`, checks that RecompLauncher requests no files and starts a fresh adventure in the Linux runner. It compares the player position against controller holds, releases, a reversal and both camera draws in the opening rain. Hold Up against the first trees, slide to Up-Right and then back to Up. Link should stay visible without jumping or moving through walls. It also checks the number of shader changes to catch regressions in rain batching. It then enters the castle with three seeds and requires the fade-in to finish, because an error while building a floor leaves only the HUD on a black screen. gmRunner stops at 512 nested calls, so game code must not recurse once per tile. It also verifies the mobile save name and compares the Android first install and offline update against the Python export. CI runs this headless check alongside the compiler checks. No device is involved.
+`tests.portable.suite` plays the whole [device suite](#device-suite) in our engine on Linux, with the current source instead of the checked-in delta. It takes about two minutes and writes the same reports to `.build/suite-results`. It also runs in CI. Only a device can check GameMaker's own player, real graphics drivers and controllers.
 
-For a new gmRunner version, review the reserved variable names in `SequenceLib.cpp`, the VM variable import and the name it lists for each slot, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
+The check uses the verified `.build/port.zip`, checks that RecompLauncher requests no files and starts a fresh adventure in the Linux runner. It compares the player position against controller holds, releases, a reversal and both camera draws in the opening rain. Hold Up against the first trees, slide to Up-Right and then back to Up. Link should stay visible without jumping or moving through walls. It also checks the number of shader changes to catch regressions in rain batching. It then enters the castle with three seeds and requires the fade-in to finish, because an error while building a floor leaves only the HUD on a black screen. gmRunner stops at 512 nested calls, so game code must not recurse once per tile. It also verifies the mobile save name and compares the Android first install and offline update against the Python export. CI runs this headless check and the suite alongside the compiler checks. No device is involved.
+
+When taking changes from gmRunner into `engine/`, review the reserved variable names in `SequenceLib.cpp`, the VM variable import and the name it lists for each slot, the drawing grid and the save folder derived from `GEN8.name`. The conversion in `platforms/gmrunner.py` applies only after both patch and original have passed verification. Keep the depth event guard. Test a new game, movement, inventory, a Save Tent and a fresh launch on each target. On the web, verify all shaders compile and inspect site storage after reloading. On Switch, verify A and B on hardware.
+
+### Comparing engine changes
+
+Moving a script to C or changing the engine must not change the game. Keep a copy of the player from before the change and let both play the same tour through a floor.
+
+```sh
+python3 -m tests.portable.compare path/to/old/gmrunner --floor 1 --floor 8
+python3 -m tests.portable.compare path/to/old/gmrunner --floor 1 --floor 8 --hd2d
+```
+
+It compares the state of every object and the pictures of all rooms and keeps both versions in `.build/compare`. Add `--other-game` with the `tour.droid` of another source tree when the scripts differ too. Sounds end in real time, so leave them out of any comparison of your own. Software rendering proves the picture, not the speed. Measure that on the device.
 
 ### GitHub Pages
 
@@ -78,7 +93,7 @@ On a phone, verify fullscreen entry from Start game, exit and re-entry from the 
 
 ### Android app
 
-Use Linux x86-64, JDK 17+, CMake, Ninja, Google Chrome, Android SDK 36.1 with build tools 36.0.0, and NDK 28.2.13676358. Set `ANDROID_HOME` and optionally `ANDROID_NDK_HOME`. Run `python3 -m platforms.android.build --platform android-36.1 --upstream-zip .build/port.zip`. [The native build](../platforms/android/player.py) fetches and verifies [gmRunner 0.3.1 source](https://github.com/KliffDesaix/gmrunner/tree/4094404046e5824584c8ba171024bc9d268697d8) and [SDL 2.32.10 source](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10), then applies the private storage, controls and vibration changes. The Android player is based on gmRunner under GPL v3 or later. Chrome renders the same CSS and Kenney glyphs as the web player into a single transparent texture at build time. Check the idle and pressed D-pad, A/B positions and Status toggle on the opening path. The APK includes notices under `assets/licenses`. No original game is included.
+Use Linux x86-64, JDK 17+, CMake, Ninja, Google Chrome, Android SDK 36.1 with build tools 36.0.0, and NDK 28.2.13676358. Set `ANDROID_HOME` and optionally `ANDROID_NDK_HOME`. Run `python3 -m platforms.android.build --platform android-36.1 --upstream-zip .build/port.zip`. [The native build](../platforms/android/player.py) compiles [engine/](../engine/BEYOND.md) with verified [SDL 2.32.10 source](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10). The Android player is based on gmRunner under GPL v3 or later. Chrome renders the same CSS and Kenney glyphs as the web player into a single transparent texture at build time. Check the idle and pressed D-pad, A/B positions and Status toggle on the opening path. The APK includes notices under `assets/licenses`. No original game is included.
 
 Check the full launcher label, signature and 16 KiB alignment. On a fresh install, try offline first and confirm retry works. Launch online without touching any buttons and wait for the title. Start an adventure, walk into the first trees and slide diagonally. Close and relaunch offline. Check vibration preview, device rotation, backgrounding and controller input. Install an update in place. Verify that app saves survive and no shared-storage permissions or file pickers appear.
 
@@ -153,7 +168,7 @@ For a regression, add a test that fails through the affected game event before t
 
 | File | Suites | Covers |
 | --- | --- | --- |
-| `title.gml` | Title screen, Adventure menu exit | Title skip option, version label, Escape back to the title |
+| `title.gml` | Title screen, Adventure menu exit | Title skip option, version label, shape of the adventure menu, Escape back to the title |
 | `menus.gml` | Adventure menu navigation | Close, Back and Escape on every page; drafts, delete default, binding scans |
 | `setup.gml` | Challenges, New adventure setup | Presets, custom mixes, Random, remembered setups, damaged records, layout and footers |
 | `profiles.gml` | Player profiles, Players screen | Continue, partial hearts, player switching, rename, 64-bit play times, last-played dates, Cancel-first delete |
@@ -170,7 +185,7 @@ For a regression, add a test that fails through the affected game event before t
 | `crt.gml` | CRT shader, CRT image, CRT performance | Compilation, black level, neutral grays, bloom, native-pixel sampling, stable phosphors, fallback, restored graphics state; frame times with CRT off and on |
 | `shop.gml` | Shop | Closing every choice without buying, item information, insufficient funds, single charge on Buy |
 | `context.gml` | Interaction hints, Interaction hint motion | Talk, Open, Lift, Throw, Read and Inspect against the real Interact result; read-only queries; 120 ms entrance, 100 ms exit and label changes at 30, 60 and 120 Hz |
-| `arcade.gml` | Arcade slot machine, Arcade claw machine, Arcade doorways | Every slot roll, stakes and payouts, reel rendering against 1.2.1, wallet caps; claw pools, payment and refunds; walking through both doors |
+| `arcade.gml` | Arcade slot machine, Arcade claw machine, Arcade doorways | Every slot roll, stakes and payouts, reel rendering against 1.2.1, wallet caps; claw pools, payment and refunds; walking through both doors; Link in front of a machine behind him |
 
 The build verifier covers what needs no device: that prompts use the HUD layout, the HUD follows world scaling and restores filtering, the compositor draws into the playfield rectangle, the sword indicator uses the attack's readiness function, the interaction query stays read-only, and start screens size their views from the window.
 
@@ -200,7 +215,7 @@ python3 tests/device/run_device.py root@your-device.local \
 
 The baseline contains the unpatched 1.1.6 game with the same harness. It must fail on the behaviours the patch adds; review each failed test. Some original bugs end the run before the report completes; keep the partial report and the error in `game.log`. A launch error does not prove coverage.
 
-GitHub-hosted CI compiles the device suite but cannot execute the device's ARM/GPU runtime. Before a release, run the suite on a 4:3 and a 16:9 device. Injected input does not verify physical controller mapping, rendering quality, audio, or an entire generated dungeon run, so also check on the device: B swings the sword, A interacts, menus confirm with A and close with B, the glyphs match the buttons that trigger them, Status toggling, shoulder paging, item actions, the pause layout, CRT mode, all three challenge pages, and Select + Start. Verify **Options > Updates** through the real launcher, and check the live release service separately; the updater downloads and verifies while the game runs, installs after it exits, and logs to `zeldadoi-beyond/update.log`.
+GitHub CI plays the device suite in our engine but cannot execute GameMaker's own player or a device's graphics chip. Before a release, run the suite on a 4:3 and a 16:9 device. Injected input does not verify physical controller mapping, rendering quality, audio, or an entire generated dungeon run, so also check on the device: B swings the sword, A interacts, menus confirm with A and close with B, the glyphs match the buttons that trigger them, Status toggling, shoulder paging, item actions, the pause layout, CRT mode, all three challenge pages, and Select + Start. Verify **Options > Updates** through the real launcher, and check the live release service separately; the updater downloads and verifies while the game runs, installs after it exits, and logs to `zeldadoi-beyond/update.log`.
 
 ## Playable village test
 

@@ -2,6 +2,8 @@
 
 [PortMaster on ROCKNIX](../README.md#install) remains the released handheld edition. [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose a download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) for your device. Each installer applies the patch on your device. Keep exports private and back up your saves before updating.
 
+ROCKNIX runs the game in GameMaker's own player. Every other system here uses [our engine](../engine/BEYOND.md), a fork of gmRunner that also holds this game's own C code. The HD-2D view needs it.
+
 | System | What works so far |
 | --- | --- |
 | [Linux](#desktop) | Tested the opening dungeon, movement and inventory with SDL2. |
@@ -23,7 +25,7 @@ Open the app with internet access the first time. It checks the original PortMas
 
 On Windows, Linux or macOS, [open the game](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) and choose **Install** or **Add to Dock** in your browser when available. Start it from the new icon. The installed web app opens directly and saves the original download for offline play.
 
-The [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/Beyond-Desktop-Launcher.zip) also works with RecompLauncher. Extract and open **Beyond.cmd** on Windows, **Beyond.command** on macOS or **Beyond.sh** on Linux. It uses the web player when there is no native installation. Browser saves belong to that browser. With Python 3.11+ and gmRunner on PATH, the launcher uses the native player and keeps the existing local saves.
+The [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/Beyond-Desktop-Launcher.zip) also works with RecompLauncher. Extract and open **Beyond.cmd** on Windows, **Beyond.command** on macOS or **Beyond.sh** on Linux. It uses the web player when there is no native installation. Browser saves belong to that browser. With Python 3.11+ and a built `gmrunner` on PATH, the launcher uses the native player and keeps the existing local saves.
 
 ### Building the native player
 
@@ -31,7 +33,7 @@ The [desktop launcher ZIP](https://github.com/saschb2b/The-Legend-of-Zelda-Dunge
    - Debian or Ubuntu users can run `sudo apt install build-essential cmake libsdl2-dev python3`.
    - On macOS, install the Xcode command line tools and run `brew install python cmake sdl2`.
    - On Windows, use the MSYS2 UCRT64 shell and run `pacman -S --needed mingw-w64-ucrt-x86_64-{python,gcc,cmake,ninja,SDL2}`. Launch from the same shell so the SDL2 and compiler DLLs are available.
-2. Run these commands. The first builds [gmRunner 0.3.1](https://github.com/KliffDesaix/gmrunner/tree/v0.3.1) from verified source. Skip it if you already have this version on PATH.
+2. Run these commands. The first builds the player from [engine/](../engine/BEYOND.md). gmRunner 0.3.1 itself also plays the game, without the HD-2D view and with wrong sword hits.
 
    ```sh
    python3 -m platforms.build_runner
