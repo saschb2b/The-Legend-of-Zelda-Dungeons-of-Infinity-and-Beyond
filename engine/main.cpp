@@ -1,8 +1,16 @@
 #include "app/app.h"
+#include "script/native_code.h"
 #include "system/program.h"
 
+// The game's scripts as C++ code, if the program is built with them (docs/COMPILER.md).
+#ifdef BEYOND_SCRIPTS
+static const beyond::NativeCode* const scripts = &beyond::game_scripts;
+#else
+static const beyond::NativeCode* const scripts = nullptr;
+#endif
+
 int main(int count, char** arguments) {
-    static beyond::App app;  // the browser goes on with it after main() has ended
+    static beyond::App app(scripts);  // the browser goes on with it after main() has ended
     const int code = app.start(count, arguments);
     return code == beyond::App::kGoesOn ? beyond::run(app) : code;
 }

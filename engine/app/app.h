@@ -8,6 +8,7 @@
 #include "app/play.h"
 #include "app/screen.h"
 #include "app/timings.h"
+#include "app/touch_picture.h"
 #include "system/clock.h"
 #include "system/files.h"
 #include "system/input.h"
@@ -19,6 +20,9 @@ namespace beyond {
 class App {
 public:
     enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3 };
+
+    // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
+    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, scripts} {}
 
     // Reads the command line and starts everything. Gives kGoesOn if frame() is to be called now, otherwise the exit code.
     int start(int count, char** arguments);
@@ -32,6 +36,7 @@ private:
     bool goes_on() const { return !play_.ended() && steps_ != options_.steps; }
     void step();
     void show();
+    void draw_touch();
     void save_shot(int64_t step);
 
     Options options_;
@@ -41,9 +46,10 @@ private:
     Clock clock_;
     SoundDevice sound_;
     Screen screen_;
+    TouchPicture touch_picture_;
     Timings timings_;
     Play play_;
-    Play::Program program_{options_, files_, window_, input_, clock_, sound_, timings_};
+    Play::Program program_;
 
     bool begun_ = false;    // the game runs
     int64_t steps_ = 0;     // taken so far

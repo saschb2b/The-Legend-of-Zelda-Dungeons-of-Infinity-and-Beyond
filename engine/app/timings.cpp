@@ -16,8 +16,9 @@ void Timings::add(Part part, double seconds) {
 }
 
 void Timings::print() const {
-    constexpr const char* kNames[kParts] = {"steps", "scripts", "collisions", "drawing"};
+    constexpr const char* kNames[kParts] = {"steps", "their scripts", "their collisions", "drawing", "its scripts", "graphics chip after it"};
     if (!on_ || steps_[0].empty()) return;
+    log_line("the start took %.0f milliseconds", start_ * 1000);
     log_line("%zu steps, milliseconds    average    median   slowest", steps_[0].size());
     for (int part = 0; part < kParts; part++) {
         std::vector<float> times = steps_[part];
@@ -26,6 +27,7 @@ void Timings::print() const {
         const auto slowest = std::max_element(times.begin(), times.end());
         const auto step = slowest - times.begin();
         const double most = static_cast<double>(*slowest);
+        if (part == kGraphicsChip && most <= 0) continue;  // nobody has measured it
         const auto middle = times.begin() + static_cast<std::ptrdiff_t>(times.size() / 2);
         std::nth_element(times.begin(), middle, times.end());
         log_line("%-24s %9.3f %9.3f %9.3f in step %lld", kNames[part], sum * 1000 / static_cast<double>(times.size()),
