@@ -10,8 +10,8 @@ namespace {
 constexpr double kFirstSharp = 0.27, kLastSharp = 0.80;  // whatever the player does
 }
 
-void Lens::open() {
-    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(i <= kSoft ? 256 : 128, i <= kSoft ? 224 : 112);
+void Lens::open(int width, int height) {
+    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
     first_ = kFirstSharp;
     last_ = kLastSharp;
 }
@@ -21,66 +21,113 @@ void Lens::close() {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
     }
+    if (reduced_) graphics_.remove_texture(reduced_);
+    reduced_ = 0;
 }
 
-void Lens::focus(double row, double part) {
-    first_ += (std::min(std::clamp(row - 0.14, 0.0, 1.0), kFirstSharp) - first_) * part;
-    last_ += (std::max(std::clamp(row + 0.10, 0.0, 1.0), kLastSharp) - last_) * part;
+void Lens::focus(double player, double boss, double part) {
+    const double first = std::min({player - 0.14, boss - 0.12, kFirstSharp}), last = std::max(player + 0.10, kLastSharp);
+    first_ += (std::max(first, 0.0) - first_) * part;
+    last_ += (std::min(last, 1.0) - last_) * part;
 }
 
 void Lens::draw(const Sources& from, const Rectangle& to) {
     const Graphics::Settings before = graphics_.settings();
     const Mood& mood = from.lighting.mood();
-    const bool is_lit = shaders_[ShaderSet::kFigure] >= 0;
     graphics_.set_filter(true);
     graphics_.set_blending(false);
     graphics_.set_matrix(Graphics::kWorld, {});
-    int source = from.scene;
-    for (int i = 0; i < kCanvases; i++) {
-        const float width = static_cast<float>(graphics_.width(canvases_[i])), height = static_cast<float>(graphics_.height(canvases_[i]));
-        const bool across = i == kSoftAcross || i == kWideAcross;
-        const float step = is_lit && i >= kWideAcross ? 2 : 1.2f;
-        graphics_.set_target(canvases_[i]);
-        graphics_.set_shader(shaders_[static_cast<ShaderSet::Kind>(ShaderSet::kSoftAcross + i)]);
-        put(graphics_, "Step", {across ? step / width : 0, across ? 0 : step / height});
-        if (is_lit && i == kWide) use_air(from);
-        put_picture(graphics_, source, {0, 0, width, height});
-        graphics_.reset_target();
-        source = canvases_[i];
+    int source = reduce(from.scene);
+    for (int i = 0; i <= kWide; i++) {
+        const int shader = i == kSoftAcross && source != from.scene ? ShaderSet::kSoftDown : ShaderSet::kSoftAcross + i;
+        source = soften(source, static_cast<Canvas>(i), static_cast<ShaderSet::Kind>(shader), i >= kWideAcross ? 2 : 1.2f, &from);
     }
-    graphics_.set_shader(shaders_[ShaderSet::kLens]);
+    const bool is_staged = !from.stage.is_plain();
+    int softer = canvases_[kSoft];
+    if (is_staged && from.stage.spot.blur > 0) {
+        softer = soften(soften(canvases_[kSoft], kSofterAcross, ShaderSet::kSoftDown, 1.4f), kSofter, ShaderSet::kSoftDown, 1.4f);
+    }
+    graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : ShaderSet::kLens]);
+    if (is_staged) put_stage(from, softer);
     put(graphics_, "Focus", {static_cast<float>(first_), static_cast<float>(last_), 0.30f, static_cast<float>(from.blur * 1.15)});
-    put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, 0});
+    put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
     put(graphics_, "Darker", mood.darker);
     put(graphics_, "Brighter", mood.brighter + mood.darker * -1);
-    put(graphics_, "Haze", {mood.haze.red, mood.haze.green, mood.haze.blue, mood.haze_strength});
+    // Without fog between the trees a little of it lies over all of them.
+    const float fog = from.lighting.rain() && !shaders_.has(ShaderSet::kFog) ? 0.20f * mood.mist : 0, haze = mood.haze_strength + fog;
+    const Colour colour = haze > 0 ? (mood.haze * mood.haze_strength + mood.ambient * fog) * (1 / haze) : mood.haze;
+    put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
-    put_texture(graphics_, is_lit ? "Air" : "Wide", canvases_[kWide], Graphics::kFiltered);
-    if (is_lit) put_texture(graphics_, "Noise", shaders_.noise(), Graphics::kFiltered | Graphics::kRepeated);
+    put_texture(graphics_, "Air", canvases_[kWide], Graphics::kFiltered);
     put_picture(graphics_, from.scene, to, 16);
     graphics_.set_settings(before);
 }
 
+// The first blur reads a few places of the scene for every pixel of its small canvas. On large screens too much would lie between them,
+// and grass gets streaks that crawl when the camera moves. There all of it comes together on a small canvas first.
+int Lens::reduce(int scene) {
+    constexpr int kMuch = 3;
+    const int width = graphics_.width(canvases_[kSoft]), height = graphics_.height(canvases_[kSoft]);
+    if (!shaders_.has(ShaderSet::kReduced) || graphics_.width(scene) <= kMuch * width) return scene;
+    if (!reduced_) reduced_ = graphics_.add_surface(width, height);
+    graphics_.set_target(reduced_);
+    graphics_.set_shader(shaders_[ShaderSet::kReduced]);
+    put(graphics_, "Step", {1 / (3 * static_cast<float>(width)), 1 / (3 * static_cast<float>(height))});
+    put_picture(graphics_, scene, {0, 0, static_cast<float>(width), static_cast<float>(height)});
+    graphics_.reset_target();
+    return reduced_;
+}
+
+// Blurs a picture in one direction. Gives the canvas.
+int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air) {
+    const int target = canvases_[canvas];
+    const float width = static_cast<float>(graphics_.width(target)), height = static_cast<float>(graphics_.height(target));
+    const bool across = canvas == kSoftAcross || canvas == kWideAcross || canvas == kSofterAcross;
+    graphics_.set_target(target);
+    graphics_.set_shader(shaders_[shader]);
+    put(graphics_, "Step", {across ? step / width : 0, across ? 0 : step / height});
+    if (canvas == kWide && air) use_air(*air);
+    put_picture(graphics_, source, {0, 0, width, height});
+    graphics_.reset_target();
+    return target;
+}
+
+// What a moment does to the finished picture (stage.h).
+void Lens::put_stage(const Sources& from, int softer) {
+    const Stage& stage = from.stage;
+    const Spotlight& spot = stage.spot;
+    const TiltedCamera::Point at = from.camera.project(spot.at.x, spot.at.y, spot.at.z);
+    constexpr float kAll = static_cast<float>(TiltedCamera::kWidth), kHigh = static_cast<float>(TiltedCamera::kHeight);
+    const float reach = std::max(spot.reach * static_cast<float>(at.size), 1.0f), veil = static_cast<float>(at.size) / reach;
+    put(graphics_, "Spot", {static_cast<float>(at.x) / kAll, static_cast<float>(at.y) / kHigh, kAll / reach, kHigh / (reach * spot.high)});
+    put(graphics_, "Outside", {spot.outside.red, spot.outside.green, spot.outside.blue, spot.edge});
+    put(graphics_, "Beside", {spot.blur, spot.grey, spot.warm, stage.turn});
+    put(graphics_, "Veil", {stage.veil.colour.red, stage.veil.colour.green, stage.veil.colour.blue, stage.veil.much});
+    put(graphics_, "VeilEdge", {stage.veil.from * veil, stage.veil.to * veil, spot.inside});
+    put_texture(graphics_, "Softer", softer, Graphics::kFiltered);
+}
+
 void Lens::use_air(const Sources& from) {
-    constexpr float kAcross = 1.0f / static_cast<float>(TiltedCamera::kWidth), kDown = 1.0f / static_cast<float>(TiltedCamera::kHeight);
+    const float per_width = 1 / static_cast<float>(from.camera.width()), per_height = 1 / static_cast<float>(from.camera.height());
     const Mood& mood = from.lighting.mood();
     float halos[4 * Lamps::kMost], colours[4 * Lamps::kMost];
     for (int i = 0; i < Lamps::kMost; i++) {
         const Lamp& lamp = from.lighting.lamps().at(i);
-        const TiltedCamera::Point at = from.camera.project(lamp.x, lamp.y, lamp.z - Lamp::kAbove);
-        const float halo[4] = {static_cast<float>(at.x) * kAcross, static_cast<float>(at.y) * kDown,
-                               1 / (lamp.reach * 0.75f * static_cast<float>(at.size) * kDown), lamp.halo * mood.halo};
+        const TiltedCamera::Point at = from.camera.project(lamp.x, lamp.y, lamp.z);
+        const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height,
+                               1 / (lamp.reach * 0.75f * static_cast<float>(at.size) * per_height), lamp.halo * mood.halo};
         const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum()};
         std::copy_n(halo, 4, halos + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);
     }
+    put(graphics_, "Aspect", per_height / per_width);
     put(graphics_, "HaloAt", halos);
     put(graphics_, "LampColour", colours);
     put(graphics_, "Beams", {mood.beams.red, mood.beams.green, mood.beams.blue, mood.beam_strength});
-    put(graphics_, "Mist", {mood.haze.red, mood.haze.green, mood.haze.blue, mood.mist});
+    put(graphics_, "Mist", from.lighting.rain() ? 0 : mood.mist);  // there it lies between the trees (fog.h)
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
-    put_texture(graphics_, "Noise", shaders_.noise(), Graphics::kFiltered | Graphics::kRepeated);
-    put(graphics_, "Drift", {static_cast<float>(from.camera.x) * kAcross, static_cast<float>(from.camera.y) * kDown, static_cast<float>(from.time % 100000), mood.glow});
+    put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
+    put(graphics_, "Drift", {static_cast<float>(from.camera.x) * per_width, static_cast<float>(from.camera.y) * per_height, static_cast<float>(from.time % 100000), mood.glow});
 }
 
 }  // namespace beyond

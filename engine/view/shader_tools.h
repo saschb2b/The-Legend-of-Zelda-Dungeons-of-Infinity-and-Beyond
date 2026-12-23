@@ -25,6 +25,15 @@ inline void put_texture(Graphics& graphics, const char* name, int texture, uint3
     if (stage >= 0) graphics.set_stage(stage, texture, sampling);
 }
 
+// A part of a picture over a rectangle. That is measured from 0 to 1.
+inline void put_part(Graphics& graphics, int texture, const Rectangle& to, const Rectangle& from) {
+    Vertex* const corner = graphics.quads(1, texture);
+    corner[0] = {to.left, to.top, 0xffffffff, from.left, from.top};
+    corner[1] = {to.right, to.top, 0xffffffff, from.right, from.top};
+    corner[2] = {to.right, to.bottom, 0xffffffff, from.right, from.bottom};
+    corner[3] = {to.left, to.bottom, 0xffffffff, from.left, from.bottom};
+}
+
 // A picture over a rectangle, all of it. In many cells its shader can work out for every corner what changes only slowly.
 inline void put_picture(Graphics& graphics, int texture, const Rectangle& to, int cells = 1) {
     Vertex* corner = graphics.quads(cells * cells, texture);

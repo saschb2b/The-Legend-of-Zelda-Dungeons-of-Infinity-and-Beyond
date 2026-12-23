@@ -88,10 +88,17 @@ void Lamps::give_channels() {
         if (held.shadow <= 0) held.channel = -1;
         else taken[held.channel] = true;
     }
+    // Every second one shares a colour of the canvas with it (shadows.h), so that comes last.
+    const auto find_free = [&] {
+        for (int i = 0; i < kShadows; i++) {
+            if (!taken[i] && !taken[(i + 2) % kShadows]) return i;
+        }
+        return static_cast<int>(std::find(taken, taken + kShadows, false) - taken);
+    };
     for (Held* held : casting) {
-        const bool* const free = std::find(taken, taken + kShadows, false);
-        if (held->channel >= 0 || free == taken + kShadows) continue;
-        held->channel = static_cast<int>(free - taken);
+        const int free = find_free();
+        if (held->channel >= 0 || free == kShadows) continue;
+        held->channel = free;
         held->shadow = held->sudden ? 1 : kFade;
         taken[held->channel] = true;
     }

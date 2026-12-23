@@ -1,0 +1,216 @@
+#include "view/water.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/shader_tools.h"
+
+namespace beyond {
+
+namespace {
+
+// deep, shallow, web, stream, bed, on
+constexpr LiquidLook kNothing = {{}, {}, {}, {}, {}, 0};
+constexpr LiquidLook kRiver = {{0.02f, 0.21f, 0.48f, 0.10f}, {0.13f, 0.60f, 0.70f, 0.85f}, {0.55f, 0.93f, 0.96f, 0.40f}, {0.006f, 0.05f, 1, 0.85f}, {1, 0.8f, 0, 0}, 0.60f};
+constexpr LiquidLook kPool = {{0.04f, 0.26f, 0.50f, 0.10f}, {0.16f, 0.58f, 0.70f, 0.85f}, {0.55f, 0.92f, 0.96f, 0.40f}, {0, 0, 0.45f, 0.5f}, {0.7f, 0.3f, 0, 0}, 0.60f};
+constexpr LiquidLook kMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.06f}, {0, 0, 0.25f, 0.12f}, {0.4f, 0, 0, 0}, 0.60f};
+constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.20f}, {0, 0, 0.20f, 0.6f}, {0.4f, 0, 0, 0}, 0.60f};
+constexpr LiquidLook kPrison = {{0.04f, 0.18f, 0.32f, 0.10f}, {0.16f, 0.44f, 0.54f, 0.55f}, {0.46f, 0.76f, 0.84f, 0.34f}, {0.03f, 0, 0.5f, 0.45f}, {0, 0, 0.6f, 0}, 0.60f};
+constexpr LiquidLook kSewer = {{0.03f, 0.22f, 0.28f, 0.10f}, {0.16f, 0.50f, 0.50f, 0.60f}, {0.60f, 0.92f, 0.82f, 0.32f}, {0.02f, 0, 0.4f, 0.6f}, {0, 0.5f, 0, 0}, 0.60f};
+constexpr LiquidLook kTemple = {{0.03f, 0.32f, 0.68f, 0.12f}, {0.24f, 0.76f, 0.92f, 0.90f}, {0.72f, 0.98f, 1.0f, 0.50f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
+constexpr LiquidLook kLair = {{0.02f, 0.12f, 0.28f, 0.10f}, {0.12f, 0.42f, 0.58f, 0.75f}, {0.55f, 0.85f, 0.95f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 0.60f};
+constexpr LiquidLook kMine = {{0.03f, 0.44f, 0.30f, 0.24f}, {0.20f, 0.72f, 0.44f, 0.75f}, {0.66f, 1.0f, 0.62f, 0.42f}, {0, 0.01f, 0.6f, 0.6f}, {0.7f, 0.4f, 0, 0}, 1.30f};  // the floor there is dark itself
+constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0.45f}, {1.0f, 0.50f, 0.38f, 0.30f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
+
+}  // namespace
+
+const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors) {
+    switch (liquid) {
+        case Liquid::kNone: return kNothing;
+        case Liquid::kGreen: return kMine;
+        case Liquid::kRed: return kBlood;
+        case Liquid::kBlue: break;
+    }
+    switch (floor) {
+        case kTitlePlace: return kStillMoat;
+        case 0: return kMoat;
+        case 3: return kPrison;
+        case 5: return kSewer;
+        case 6: return outdoors ? kRiver : kPool;
+        case 9: return kTemple;
+        case 11: return kLair;
+        default: return kPool;
+    }
+}
+
+Colour tint_of(Liquid tiles, const LiquidLook& look) {
+    // The game has one blue for all water in tiles. What it draws green or red, and ponds, are close enough.
+    constexpr Colour kDrawn{0.31f, 0.365f, 0.73f};
+    if (tiles != Liquid::kBlue) return {1, 1, 1};
+    const auto mean = [&](int i) { return 0.45f * (look.deep[i] + look.shallow[i]) + 0.06f * look.web[i]; };
+    return {mean(0) / kDrawn.red, mean(1) / kDrawn.green, mean(2) / kDrawn.blue};
+}
+
+void Water::open() {
+    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(kWidth / kCoarse[i], kHeight / kCoarse[i]);
+    stale_ = true;
+    clear_ = false;
+}
+
+void Water::close() {
+    for (int& canvas : canvases_) {
+        if (canvas) graphics_.remove_texture(canvas);
+        canvas = 0;
+    }
+}
+
+void Water::begin(const Atlas& atlas, uint32_t version) {
+    constexpr float kFar = 16;  // that the picture may move within the canvas
+    if (std::fabs(atlas.above.left - atlas_.above.left) > kFar || std::fabs(atlas.above.top - atlas_.above.top) > kFar || version != version_) stale_ = true;
+    if (stale_) atlas_ = atlas;
+    version_ = version;
+    shapes_.clear();
+    pond_ = {};
+}
+
+void Water::add_pond(bool upper, const Rectangle& place, Liquid liquid) { pond_ = {upper, place, liquid}; }
+
+void Water::draw() {
+    if (!stale_ && pond_ == drawn_pond_) return;
+    if (!stale_) {
+        // Only the next picture knows the tiles again.
+        stale_ = true;
+        return;
+    }
+    stale_ = false;
+    drawn_pond_ = pond_;
+    const Parts parts = find_parts();
+    if (parts.none() && clear_) return;
+    clear_ = parts.none();
+    if (!clear_) draw_shapes();
+    graphics_.set_filter(true);
+    graphics_.set_blending(false);
+    struct Pass { ShaderSet::Kind shader; Canvas from; bool across; };
+    constexpr Pass kPasses[kCanvases] = {{}, {ShaderSet::kShoreWide, kShapes, true}, {ShaderSet::kShoreWide, kWideAcross, false},
+                                         {ShaderSet::kShoreAcross, kShapes, true}, {ShaderSet::kShoreDown, kSoftAcross, false},
+                                         {ShaderSet::kShore, kShapes, false}};
+    for (int i = clear_ ? kShores : kWideAcross; i <= kShores; i++) {
+        const Pass& pass = kPasses[i];
+        if (!shaders_.has(pass.shader)) continue;  // the smallest quality needs no more than the shore
+        const float step = i <= kWide ? static_cast<float>(kCoarse[kWide]) : 1;
+        graphics_.set_target(canvases_[i]);
+        graphics_.clear(0);
+        graphics_.set_shader(shaders_[pass.shader]);
+        put(graphics_, "Step", {pass.across ? step / kWidth : 0, pass.across ? 0 : step / kHeight});
+        if (i == kShores) {
+            put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
+            put_texture(graphics_, "Wide", canvases_[kWide], Graphics::kFiltered);
+        }
+        draw_parts(parts, pass.from, static_cast<Canvas>(i));
+        graphics_.reset_target();
+    }
+    graphics_.set_shader(-1);
+    graphics_.set_blending(true);
+    graphics_.set_filter(false);
+}
+
+Water::Parts Water::find_parts() const {
+    constexpr float kReach = 28;  // of the softest edge, in pixels of the canvas
+    Parts parts;
+    const Rectangle& seen = atlas_.above;
+    const float across = Atlas::kWidth / (seen.right - seen.left), down = Atlas::kHeight / (seen.bottom - seen.top);
+    const auto part_of = [](float at) { return static_cast<int>(std::floor(at / kPart)); };
+    const auto add = [&](Place place, const Rectangle& liquid) {
+        const int left = std::max(part_of((liquid.left - seen.left) * across - kReach), 0);
+        const int top = std::max(part_of((liquid.top - seen.top) * down - kReach), 0);
+        const int right = std::min(part_of((liquid.right - seen.left) * across + kReach), kColumns - 1);
+        const int bottom = std::min(part_of((liquid.bottom - seen.top) * down + kReach), kRows - 1);
+        for (int row = top; row <= bottom; row++) {
+            for (int column = left; column <= right; column++) parts.set(static_cast<size_t>((place * kRows + row) * kColumns + column));
+        }
+    };
+    rooms_.each_liquid(seen, [&](int map, const Rectangle& tile) { add(place_of(map), tile); });
+    if (pond_.liquid != Liquid::kNone) add(pond_.upper ? kOnUpper : kOnLower, pond_.place);
+    return parts;
+}
+
+// Those beside each other in one piece.
+void Water::draw_parts(const Parts& parts, Canvas from, Canvas to) {
+    const float size = static_cast<float>(kPart) / static_cast<float>(kCoarse[to]);
+    const float high = static_cast<float>(kHeight) / static_cast<float>(kCoarse[to]);
+    for (int row = 0; row < kPlaces * kRows; row++) {
+        const auto has = [&](int column) { return column < kColumns && parts.test(static_cast<size_t>(row * kColumns + column)); };
+        for (int first = 0; first < kColumns; first++) {
+            if (!has(first)) continue;
+            int last = first;
+            while (has(last)) last++;
+            const float start = static_cast<float>(row / kRows * kColumns), top = static_cast<float>(row % kRows) * size;
+            const Rectangle there{(start + static_cast<float>(first)) * size, top, (start + static_cast<float>(last)) * size, std::min(top + size, high)};
+            const float wide = size * kColumns * static_cast<float>(kPlaces);
+            put_part(graphics_, canvases_[from], there, {there.left / wide, there.top / high, there.right / wide, there.bottom / high});
+            first = last;
+        }
+    }
+}
+
+void Water::draw_shapes() {
+    graphics_.set_target(canvases_[kShapes]);
+    graphics_.clear(0);
+    const Rectangle& seen = atlas_.above;
+    for (int place = 0; place < kPlaces; place++) {
+        graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
+                           {place * Atlas::kWidth, 0, Atlas::kWidth, Atlas::kHeight});
+        graphics_.set_blend_factors(2, 6, 2, 6);
+        for (const Shape& shape : shapes_) {
+            if (shape.place == place) graphics_.draw_recording(shape.tiles, {-1, -1, Graphics::Retouch::kNew, false});
+        }
+        if (pond_.liquid == Liquid::kNone || place != (pond_.upper ? kOnUpper : kOnLower)) continue;
+        const Graphics::Plain plain = graphics_.plain();
+        put_part(graphics_, plain.texture, pond_.place, {plain.u, plain.v, plain.u, plain.v});
+    }
+    graphics_.reset_target();
+}
+
+FloorPair::Mapping Water::mapping(Place place) const { return FloorPair::mapping(atlas_, place, kPlaces); }
+
+// It needs no light and takes none.
+void Water::draw_lava(const Frame& frame) const {
+    bool begun = false;
+    rooms_.each([&](const RoomModel& room) {
+        // The tilted camera sees more than the flat picture shows.
+        constexpr float kAbove = 40, kBelow = 40;
+        const float left = frame.atlas.x, top = static_cast<float>(frame.camera.north()) - kAbove, bottom = static_cast<float>(frame.camera.south()) + kBelow;
+        const Rectangle seen{std::max(room.lava.left, left), std::max(room.lava.top, top), std::min(room.lava.right, left + Atlas::kWidth),
+                             std::min(room.lava.bottom, bottom)};
+        if (seen.right <= seen.left || seen.bottom <= seen.top || shaders_[ShaderSet::kLava] < 0) return;
+        if (!begun) {
+            graphics_.set_matrix(Graphics::kView, frame.camera.ground(kLowerFloor));
+            graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
+            graphics_.set_matrix(Graphics::kWorld, {});
+            graphics_.set_filter(true);
+            graphics_.set_blend_factors(2, 6, 1, 2);
+            graphics_.set_shader(shaders_[ShaderSet::kLava]);
+            put(graphics_, "OnWater", mapping(kLava).numbers);
+            put(graphics_, "Time", frame.time);
+            const Look look(graphics_, shaders_, frame);
+            look.put_flat(Atlas::kLower, frame.density);
+            look.put_patterns();
+            put_texture(graphics_, "Water", canvas(), Graphics::kFiltered);
+        }
+        begun = true;
+        put(graphics_, "Present", room.present);
+        put_part(graphics_, frame.flat, seen, seen);
+    });
+    if (!begun) return;
+    graphics_.set_shader(-1);
+    graphics_.set_filter(false);
+}
+
+Liquid Water::liquid_of(const RoomModel& room, bool upper) const {
+    const Liquid own = room.liquids[upper ? 1 : 0];
+    if (own != Liquid::kNone || pond_.upper != upper) return own;
+    const Rectangle& pond = pond_.place;
+    return pond.left < room.right && pond.right > room.left && pond.top < room.bottom && pond.bottom > room.top ? pond_.liquid : own;
+}
+
+}  // namespace beyond

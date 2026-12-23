@@ -1,0 +1,259 @@
+// What the view knows of the game's objects by their names.
+#include <algorithm>
+#include <iterator>
+
+#include "view/read.h"
+#include "view/things.h"
+#include "world/world.h"
+
+namespace beyond {
+
+namespace {
+
+// The game draws these itself, in the order of their position.
+constexpr const char* kSorted[] = {"oLink", "oEnemy", "oSword", "oItem", "oBomb", "oShopKeeper", "oHeartGuy", "oArcades", "oNPC", "oEffects",
+                                   "oZora"};
+// These throw a shadow on the floor. Lights, projectiles and effects do not.
+constexpr const char* kBodies[] = {"oLink", "oEnemy", "oNPC", "oShopKeeper", "oHeartGuy", "oDeadHungryGuy", "oPickupObj", "oItem", "oArcades",
+                                   "oSign", "oTorch", "oGemRock", "oPrisoner", "oFairy_Queen", "oTreasureLarge", "oSaveTent", "oPopMachine",
+                                   "oClawMachine", "oPoolTable", "oMineCart", "oPushBlock", "oItem_TreasureBlock", "oSpikeBlock", "oSwitchBlock",
+                                   "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath"};
+constexpr const char* kShading[] = {"oSword"};  // and is nothing solid
+constexpr const char* kStaying[] = {"oEnemy"};  // though some fly over walls
+constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Armos"};
+constexpr const char* kFalling[] = {"oRainDrop", "oRainSplash", "oLeaf_Outside"};
+constexpr const char* kHeroes[] = {"oLink"};
+constexpr const char* kLifted[] = {"oPickupObj"};
+constexpr const char* kHeld[] = {"oSword", "oLinkDeath", "oLinkRevive"};
+constexpr const char* kChains[] = {"oHookshot", "oEnemy_Pikit_Tongue", "oSoldierWeapon_Mace"};
+// These draw the hero while he dies and comes back, above everything else.
+constexpr const char* kLast[] = {"oLinkDeath", "oLinkRevive"};
+// Shots, what they leave behind them, and where they hit.
+constexpr const char* kFlying[] = {"oProjectile", "oWallHit", "oSwordBeam_Effect", "oSwordBeamHit", "oCaneBeamTail", "oCaneBeamHit", "oRodBeamTail",
+                                   "oRodFireEffect", "oFireEffect", "oBeamosHit", "oRock_Explosion", "oPotExplosion", "oRedBallTail",
+                                   "oAghanim_EnergyBall_Trail"};
+// Those of them that lie in the air, how high that is, and for which the game draws no shadow.
+constexpr struct {
+    const char* object;
+    float height;
+} kInFlight[] = {{"oArrow", 8}, {"oBoomerang", 8}, {"oBoss_Lanmola_Rock", 6}};
+constexpr const char* kBosses[] = {"oBoss_Aghanim", "oBoss_Armos", "oBoss_Lanmola", "oBoss_Moldorm"};
+constexpr const char* kPlaced[] = {"oItem", "oGemRock", "oBook", "oNovaFoodBag", "oStoreSign", "oNPC_OldLady", "oVillager_SleepingMan",
+                                   "oCastleWallDoor"};
+constexpr const char* kHosts[] = {"oArcades", "oMineCart"};
+
+// Whoever pushes a cart, and where he stands from its upper left corner.
+constexpr struct {
+    const char* sprite;
+    double middle, foot;
+} kPushers[] = {{"sMineCart_Dwarf_Up", 8, 27}, {"sMineCart_Dwarf_Down", 8, 5}, {"sMineCart_Dwarf_Left", 22, 18}, {"sMineCart_Dwarf_Right", -6, 19}};
+
+constexpr struct {
+    const char* object;
+    ThingType::Kind kind;
+} kKinds[] = {
+    {"oStarfield", ThingType::kSky}, {"oRainDrop", ThingType::kFloor}, {"oRainSplash", ThingType::kFloor}, {"oLeaf_Outside", ThingType::kFloor},
+    {"oCrystalEnd", ThingType::kFloor},
+    {"oWallLight", ThingType::kPainted}, {"oMovingFloor", ThingType::kPainted}, {"oWarp", ThingType::kPainted},
+    {"oFloorSwitch", ThingType::kPainted}, {"oStoreSign", ThingType::kPainted}, {"oCurtain", ThingType::kPainted},
+    {"oBoss_Lanmola_Dirt1", ThingType::kPainted}, {"oBoss_Lanmola_Dirt2", ThingType::kPainted}, {"oDelavantDirt", ThingType::kPainted},
+    {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden}, {"oChessBoard", ThingType::kCover},
+    {"oDepthDrawObjs", ThingType::kSorter},
+};
+
+// What things are made of. It counts for all that descend from an object, and the later entry wins.
+constexpr struct {
+    const char* object;
+    Matter::Kind matter;
+} kMadeOf[] = {
+    {"oItem", Matter::kGlaze}, {"oItem_Treasure", Matter::kGold}, {"oItem_Key", Matter::kGold}, {"oItem_Key_Master", Matter::kGold},
+    {"oItem_Key_Special", Matter::kGold}, {"oItem_MagicKey", Matter::kGold}, {"oItem_Bombs", Matter::kIron}, {"oItem_BombBag", Matter::kCloth},
+    {"oItem_FoodBag", Matter::kCloth}, {"oItem_GemBag", Matter::kCloth}, {"oItem_PendantBag", Matter::kCloth}, {"oItem_BagSlot", Matter::kCloth},
+    {"oItem_Tunic", Matter::kCloth}, {"oItem_Gloves", Matter::kCloth}, {"oItem_Map", Matter::kCloth}, {"oItem_Coupon", Matter::kCloth},
+    {"oItem_Arrows", Matter::kVarnish}, {"oItem_Bow", Matter::kVarnish}, {"oItem_Boomerang", Matter::kVarnish}, {"oItem_Shovel", Matter::kSteel},
+    {"oItem_Book", Matter::kVarnish}, {"oItem_Shield", Matter::kSteel}, {"oItem_Sword", Matter::kSteel}, {"oItem_Hookshot", Matter::kSteel},
+    {"oItem_Rupee", Matter::kCrystal}, {"oItem_Gem", Matter::kCrystal}, {"oItem_Crystal", Matter::kCrystal}, {"oItem_Mirror", Matter::kGlass},
+    {"oItem_Potion", Matter::kGlass}, {"oItem_Pop", Matter::kGlass}, {"oItem_Orb", Matter::kGlass}, {"oItem_Ring", Matter::kGold},
+    {"oItem_Medallion", Matter::kGold}, {"oItem_Pendant", Matter::kGold}, {"oItem_Compass", Matter::kGold}, {"oItem_Lamp", Matter::kGold},
+    {"oItem_Kinstone", Matter::kGold}, {"oItem_Kinstone_Main", Matter::kGold}, {"oItem_WishStone", Matter::kGold}, {"oWishStone", Matter::kGold},
+    {"oItem_Mushroom", Matter::kFigure}, {"oItem_Food", Matter::kClay}, {"oGem", Matter::kCrystal}, {"oOrb", Matter::kGlass},
+    {"oPot", Matter::kClay}, {"oBomb", Matter::kIron}, {"oBush", Matter::kLeaves}, {"oGemRock", Matter::kCrystal}, {"oSign", Matter::kWood},
+    {"oBook", Matter::kVarnish}, {"oPotion_Treasure", Matter::kGlass}, {"oPotion_Thrown", Matter::kGlass}, {"oSword", Matter::kSteel},
+    {"oHookshot", Matter::kSteel}, {"oRod_Cane", Matter::kGlaze}, {"oEnemy_Pikit_Tongue", Matter::kSlime},
+    {"oSoldierWeapon", Matter::kSteel}, {"oSoldierWeapon_Mace", Matter::kIron}, {"oBoomerang", Matter::kVarnish}, {"oArrow", Matter::kVarnish},
+    {"oBone", Matter::kBone}, {"oRock", Matter::kStone}, {"oIceShard", Matter::kCrystal}, {"oMineCart", Matter::kIron}, {"oSaveTent", Matter::kCloth},
+    {"oPushBlock", Matter::kStone}, {"oItem_TreasureBlock", Matter::kStone}, {"oSpikeBlock", Matter::kIron}, {"oSwitchBlock", Matter::kStone},
+    {"oTorch", Matter::kLamp}, {"oCrystalSwitch", Matter::kCrystal}, {"oRodCharger", Matter::kCrystal}, {"oArcades", Matter::kGlaze},
+    {"oPopMachine", Matter::kGlaze}, {"oClawMachine", Matter::kGlaze},
+    // Creatures
+    {"oEnemy_FootSoldier", Matter::kArmour}, {"oEnemy_Soldier_Advanced", Matter::kArmour}, {"oEnemy_Soldier_Mace", Matter::kArmour},
+    {"oEnemy_Soldier_Simple", Matter::kArmour}, {"oEnemy_Soldier_Slasher", Matter::kArmour}, {"oEnemy_Armos", Matter::kArmour},
+    {"oBoss_Armos", Matter::kArmour}, {"oEnemy_Beamos", Matter::kStone}, {"oEnemy_Cannon", Matter::kIron}, {"oEnemy_HardhatBeetle", Matter::kGlaze},
+    {"oEnemy_Helmasaur", Matter::kArmour}, {"oEnemy_Moldorm", Matter::kGlaze}, {"oBoss_Moldorm", Matter::kGlaze}, {"oBoss_Lanmola", Matter::kGlaze},
+    // Shells and scales
+    {"oEnemy_Crab", Matter::kVarnish}, {"oEnemy_Hoarder", Matter::kVarnish}, {"oEnemy_Tektite", Matter::kVarnish}, {"oEnemy_Pikit", Matter::kVarnish},
+    {"oEnemy_Octorok", Matter::kVarnish}, {"oEnemy_Buzz", Matter::kVarnish}, {"oEnemy_Hover", Matter::kVarnish}, {"oEnemy_Rope", Matter::kBone},
+    {"oEnemy_Kodongo", Matter::kBone}, {"oEnemy_SnapDragon", Matter::kBone}, {"oFrog", Matter::kVarnish}, {"oZora", Matter::kVarnish},
+    {"oEnemy_MovingSpikeBlock", Matter::kSteel}, {"oEnemy_RollingSpike", Matter::kSteel}, {"oEnemy_Medusa", Matter::kStone},
+    {"oEnemy_Eyegore", Matter::kStone}, {"oEnemy_Bari", Matter::kSlime}, {"oEnemy_BuzzBlob", Matter::kSlime}, {"oEnemy_Zol", Matter::kSlime},
+    {"oEnemy_Popo", Matter::kSlime}, {"oEnemy_Skeleton", Matter::kBone}, {"oEnemy_Gibdo", Matter::kCloth}, {"oEnemy_Kyameron_Moving", Matter::kGlass},
+    {"oWaterfall", Matter::kGlass}, {"oWaterSplash", Matter::kGlass}, {"oZoraSplash", Matter::kGlass},
+    // These shine by themselves.
+    {"oLampFlame", Matter::kFire}, {"oMineFire", Matter::kFire}, {"oSaveTentFire", Matter::kFire}, {"oFireEffect", Matter::kFire},
+    {"oRodFireEffect", Matter::kFire}, {"oFireTower", Matter::kFire}, {"oIceTower", Matter::kFire}, {"oFireIceTower", Matter::kFire},
+    {"oFireTower_Orb", Matter::kFire}, {"oBombExplosion", Matter::kFire}, {"oExplosion_Large", Matter::kFire}, {"oExplosionLight", Matter::kFire},
+    {"oEnemy_Zirro_BombExplosion", Matter::kFire}, {"oBoss_Armos_Explosion", Matter::kFire}, {"oFairy_Health", Matter::kFire},
+    {"oFairy_Queen", Matter::kFire}, {"oItem_Fairy", Matter::kFire}, {"oItem_Magic", Matter::kFire}, {"oItem_Magic_Large", Matter::kFire},
+    {"oItem_Star", Matter::kFire}, {"oBossHeartCrystal", Matter::kFire}, {"oCrystalEnd", Matter::kFire}, {"oEnemy_Fireball", Matter::kFire},
+    {"oEnemy_Fireball2", Matter::kFire}, {"oEnemy_Fire", Matter::kFire}, {"oEnemy_Bubble", Matter::kFire}, {"oEnemy_Spark", Matter::kFire},
+    {"oEnemy_Guru", Matter::kFire}, {"oEnemy_Guru_Bar", Matter::kFire}, {"oBeam", Matter::kFire}, {"oBeamosHit", Matter::kFire},
+    {"oCaneBeam", Matter::kFire}, {"oCaneBeamTail", Matter::kFire}, {"oCaneBeamHit", Matter::kFire}, {"oRodBeam", Matter::kFire},
+    {"oRodBeamTail", Matter::kFire}, {"oSwordBeam", Matter::kFire}, {"oSwordBeam_Effect", Matter::kFire}, {"oSwordBeamHit", Matter::kFire},
+    {"oSwordSpinSpark", Matter::kFire}, {"oSparkle", Matter::kFire}, {"oSparkle2", Matter::kFire}, {"oRedBall", Matter::kFire},
+    {"oRedBallTail", Matter::kFire}, {"oWarp", Matter::kFire}, {"oWallLight", Matter::kFire}, {"oStarfield", Matter::kFire},
+    {"oAghanim_EnergyBall", Matter::kFire}, {"oAghanim_EnergyBall_Trail", Matter::kFire}, {"oAghanim_NewBlueBall", Matter::kFire},
+    {"oAghanim_GravityBall", Matter::kFire}, {"oAghanim_MorphBall", Matter::kFire},
+};
+
+// What is grey or golden of these is metal.
+constexpr const char* kArmed[] = {"oEnemy_FootSoldier", "oEnemy_Soldier_Advanced", "oEnemy_Soldier_Mace", "oEnemy_Soldier_Simple",
+                                  "oEnemy_Soldier_Slasher", "oVillager_SwordMan", "oHeartGuy"};
+// So it is of the sprites of these names, which the player's Draw event draws for what he holds.
+constexpr const char* kGearSprites[] = {"sShield", "sBow"};
+// Light goes through these. The last number is light of their own.
+constexpr struct {
+    const char* object;
+    float clear, glow;
+} kClear[] = {
+    {"oEnemy_Bari", 0.55f, 0.05f}, {"oEnemy_BuzzBlob", 0.45f, 0}, {"oEnemy_Zol", 0.55f, 0}, {"oEnemy_Popo", 0.35f, 0},
+    {"oEnemy_Kyameron_Moving", 0.60f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
+};
+
+// The game's own shadows, and half their width.
+constexpr struct {
+    const char* sprite;
+    double half;
+} kShadowSprites[] = {{"sShadow_Large", 6}, {"sShadow_Medium", 4}, {"sShadow_Small", 3}, {"sShadow_Sign", 12}, {"sShadow_Armos", 13}, {"sLeaf_Shadow", 4}};
+
+// The ring around somebody who stands in one of these.
+constexpr struct {
+    const char* sprite;
+    Liquid liquid;
+} kRippleSprites[] = {{"sInWater", Liquid::kBlue}, {"sInMineWater", Liquid::kGreen}, {"sInBlood", Liquid::kRed}, {"sInSand", Liquid::kNone}};
+
+int find_sprite(const Game& game, std::string_view name) {
+    for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
+        if (game.sprites[sprite].name == name) return static_cast<int>(sprite);
+    }
+    return -1;
+}
+
+}  // namespace
+
+Things::Known::Known(Names& names)
+    : foot(names.number("y_base")), width(names.number("W")), height(names.number("H")), floor(names.number("FloorLevel")),
+      state(names.number("State")), colour(names.number("Color")), lit(names.number("Lit")), lighting(names.number("Lighting")),
+      picture(names.number("ImgIndex")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
+      player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")),
+      ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
+      corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
+      segments{names.number("Segment_L"), names.number("Segment_R"), names.number("Segment_T"), names.number("Segment_B")},
+      starts{names.number("Segment_L_Y"), names.number("Segment_R_Y"), names.number("Segment_T_X"), names.number("Segment_B_X")},
+      lengths{names.number("Segment_L_H"), names.number("Segment_R_H"), names.number("Segment_T_W"), names.number("Segment_B_W")} {}
+
+Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(rooms), known_(world.memory.names), types_(world.game.objects.size()) {
+    const Game& game = world.game;
+    link_ = find_object(game, "oLink");
+    camera_ = find_object(game, "oCamera");
+    renderer_ = find_object(game, "oRender");
+    intro_ = find_object(game, "oIntro");
+    fairy_queen_ = find_object(game, "oFairy_Queen");
+    ring_ = find_object(game, "oSwitchBlock");
+    roller_ = find_object(game, "oEnemy_RollingSpike");
+    torch_ = find_object(game, "oTorch");
+    cart_ = find_object(game, "oMineCart");
+    mark(kSorted, &ThingType::sorted);
+    mark(kBodies, &ThingType::casts);
+    mark(kBodies, &ThingType::solid);
+    mark(kShading, &ThingType::casts);
+    mark(kPlaced, &ThingType::placed);
+    mark(kHosts, &ThingType::hosts);
+    mark(kStaying, &ThingType::stays);
+    mark(kStatues, &ThingType::statue);
+    mark(kFalling, &ThingType::falls);
+    mark(kHeroes, &ThingType::hero);
+    mark(kLifted, &ThingType::lifted);
+    mark(kHeld, &ThingType::held);
+    mark(kChains, &ThingType::strung);
+    mark(kLast, &ThingType::last);
+    mark(kFlying, &ThingType::flies);
+    mark(kBosses, &ThingType::boss);
+    mark(kArmed, &ThingType::armed);
+    for (int form = 0; form < kForms; form++) {
+        form_objects_[form] = find_object(game, kFormTable[form].object);
+        mark({kFormTable[form].object}, &ThingType::solid);
+    }
+    for (const auto& [name, kind] : kKinds) {
+        const int object = find_object(game, name);
+        if (object >= 0) types_[static_cast<size_t>(object)].kind = kind;
+    }
+    for (const auto& [name, matter] : kMadeOf) {
+        each_kind_of(find_object(game, name), [made = matter](ThingType& type) { type.matter = made; });
+    }
+    for (const auto& [name, clear, glow] : kClear) {
+        each_kind_of(find_object(game, name), [through = clear, own = glow](ThingType& type) { type.clear = through, type.glow = own; });
+    }
+    for (const auto& [name, height] : kInFlight) {
+        each_kind_of(find_object(game, name), [high = height](ThingType& type) { type.flight = high; });
+    }
+    gear_type_.armed = gear_type_.held = gear_type_.casts = true;
+    gear_type_.matter = Matter::kVarnish;
+    for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
+        for (const std::string_view name : kGearSprites) {
+            if (game.sprites[sprite].name.compare(0, name.size(), name) == 0) gear_.push_back(static_cast<int>(sprite));
+        }
+    }
+    static_assert(std::size(kShadowSprites) == kShadows);
+    for (int i = 0; i < kShadows; i++) shadows_[i] = find_sprite(game, kShadowSprites[i].sprite);
+    static_assert(std::size(kRippleSprites) == kRipples);
+    for (int i = 0; i < kRipples; i++) ripples_[i] = find_sprite(game, kRippleSprites[i].sprite);
+    for (int i = 0; i < kWallPictures; i++) hung_[i] = find_sprite(game, kWallPictureTable[i].sprite);
+    static_assert(std::size(kPushers) == kWays);
+    for (int i = 0; i < kWays; i++) pushers_[i] = {find_sprite(game, kPushers[i].sprite), kPushers[i].middle, kPushers[i].foot};
+}
+
+// Goes through an object and all that descend from it.
+template <typename Change>
+void Things::each_kind_of(int ancestor, Change&& change) {
+    for (size_t object = 0; ancestor >= 0 && object < types_.size(); object++) {
+        if (world_.lists.is_a(static_cast<int>(object), ancestor)) change(types_[object]);
+    }
+}
+
+template <size_t kCount>
+void Things::mark(const char* const (&names)[kCount], bool ThingType::*what) {
+    for (const char* name : names) each_kind_of(find_object(world_.game, name), [what](ThingType& type) { type.*what = true; });
+}
+
+bool Things::is_gear(const ThingType& type, int sprite) const { return type.hero && std::find(gear_.begin(), gear_.end(), sprite) != gear_.end(); }
+
+bool Things::is_shadow(int sprite, double& half) const {
+    for (int i = 0; i < kShadows; i++) {
+        if (sprite != shadows_[i]) continue;
+        half = kShadowSprites[i].half;
+        return true;
+    }
+    return false;
+}
+
+bool Things::is_ripple(int sprite) const { return std::find(std::begin(ripples_), std::end(ripples_), sprite) != std::end(ripples_); }
+
+void Things::set_wading(int ripple, double y, Stand& stand) const {
+    constexpr double kLeast = 4, kMost = 7;
+    const SpriteFacts* const facts = world_.sprites.find(ripple);
+    if (!facts) return;
+    stand.wading.deep = std::clamp(stand.spot.foot - (y - facts->origin_y + facts->height * 0.5), kLeast, kMost);
+    stand.wading.liquid = kRippleSprites[std::find(std::begin(ripples_), std::end(ripples_), ripple) - std::begin(ripples_)].liquid;
+}
+
+}  // namespace beyond

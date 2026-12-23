@@ -3,21 +3,23 @@
 
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <vector>
 
 #include "draw/graphics.h"
 #include "script/names.h"
-#include "view/props.h"
+#include "view/forms.h"
+#include "view/matter.h"
+#include "view/rooms.h"
 #include "world/layers.h"
 
 namespace beyond {
 
-class RoomModels;
 class World;
 
 // The layers of objects from the lower floor up.
-enum Level { kLevelLower, kLevelAboveLower, kLevelUpper, kLevelAboveUpper, kLevelHighest, kLevels };
+enum ThingLevel { kLevelLower, kLevelAboveLower, kLevelUpper, kLevelAboveUpper, kLevelHighest, kLevels };
 
 struct ThingType {
     enum Kind : uint8_t {
@@ -25,48 +27,100 @@ struct ThingType {
         kSky,      // far below everything
         kFloor,    // spread over the floor
         kPainted,  // part of the room's picture
-        kFall,     // a waterfall: runs over the wall and stands in the lower floor's water
+        kFall,     // a waterfall
         kCover,    // covers the picture
         kSorter,   // the game's object that draws the sorted ones
+        kHidden,   // this view has something else for it
     };
     Kind kind = kStanding;
+    Matter::Kind matter = Matter::kFigure;
+    float clear = 0;      // how far light goes through it
+    float glow = 0;       // light of its own, for what does not shine like a flame
+    bool armed = false;   // what is grey or golden of it is metal
     bool sorted = false;  // drawn by the game in the order of their position, not by their layer
     bool casts = false;   // a shadow
+    bool solid = false;   // stands on the floor even if the game paints it on that: it casts a shadow or has a form
     bool placed = false;  // may hang on a house, lie on a table or sit on a stool, and moves with it
-    bool shines = false;  // by itself, like flames and magic
+    bool stays = false;   // never goes through a door
+    bool statue = false;  // looks like one until it wakes up
     bool falls = false;   // rain and leaves, which nothing lights by itself
     bool lifted = false;  // the player can carry it
+    bool hero = false;    // the player
+    bool strung = false;  // a chain: each of its pictures is somewhere else over the floor
     bool held = false;    // the player always has it in his hand
+    bool last = false;    // stands in the room though the game draws it over everything
     bool flies = false;   // from where it was shot to a wall
+    float flight = 0;     // lying in the air, so high above the floor
+    bool boss = false;
+    bool hosts = false;   // its picture may show somebody else beside it
+    bool shines() const { return matter == Matter::kFire; }
 };
 
 struct Stand {
     const ThingType* type = nullptr;
     int object = -1;
-    double x = 0, y = 0;   // where the game has it
+    int instance = 0;
+    double x = 0, y = 0;     // where the game has it
     int level = 0;
     Graphics::Recording drawing;  // what its Draw event drew
-    static constexpr double kMostBelow = 12;  // what reaches further, like a roller with spikes, lies on the floor
-    double below = 0;      // how far the figure reaches below spot.foot
-    double middle = 0;     // the sprite's, in the room
-    Spot spot;
-    bool low = false;      // belongs to the lower floor
-    bool raised = false;   // on scenery
-    float casts = 0;       // how strong its shadow on the floor under it is
-    Rectangle open;        // what the walls leave of it that it walks under, in the flat picture. Empty for everything else
-    bool is_cut() const { return open.right > open.left; }
+    double middle = 0;       // the sprite's, in the flat picture. Its place on a wall lies `spot.aside` further
+    Spot spot;               // whose foot is the lowest row of the picture that touches something
+    bool low = false;        // belongs to the lower floor,
+    bool tall = false;       // and that is the only one of its room
+    bool raised = false;     // on scenery
+    // In the way through a wall, how deep in there, and through which door.
+    double inside = 0;
+    const Door* gate = nullptr;
+    static constexpr double kDeepInside = 5;  // no floor mirrors it any more, and it throws no shadow
+    static constexpr double kGone = 22;       // nothing is seen of it
+    // The spot that the game itself draws under it, for which this view has a better shadow: half as wide as this, 0 for none.
+    struct Mark {
+        double half = 0, x = 0, y = 0;
+    } mark;
+    // Where it touches the floor, or would if it came down: the middle in the flat picture, half its width, and how far below it that is.
+    struct Touch {
+        double x = 0, y = 0, half = 7, air = 0;
+    } touch;
+    bool casts = false;        // a shadow there
+    // It stands in water or in sand, which reaches so high above its foot. Its middle is there, and half as wide as this is the hole that it
+    // makes in the surface.
+    struct Wading {
+        double deep = 0, x = 0, half = 0;  // 0: on dry land
+        Liquid liquid = Liquid::kNone;     // none: sand
+    } wading;
+    // What the moment makes of a creature.
+    enum Condition : uint8_t { kUsual, kFrozen, kBurning, kShocked, kPetrified } condition = kUsual;
+    float asleep = 0;          // how much of a statue is still stone. It loses that when it wakes up
+    // Something solid. Its picture is drawn into a place of its own on the canvas of the flat pictures.
+    const Form* form = nullptr;
+    double left = 0, top = 0;  // the upper left corner of its picture, in the room
+    bool burns = false;        // a flame stands on it
+    const WallPicture* hung = nullptr;  // has a body on a wall (wall_things.h)
+    Area cell;                 // that place. Empty as long as nobody can see it
+    int model = -1;            // in SolidThings
+    // Anything else has its picture on the page of figures: the cell there, and which place of the flat picture its upper left corner is.
+    struct Figure {
+        Area cell;
+        float left = 0, top = 0;
+        int fine = 1;          // pixels in a row for one of the game
+        float seen = 1;        // less for a ghost
+    } figure;
+
     // Wall lights and pieces of the floor belong to the picture that is draped over the room.
     bool is_painted() const { return type->kind == ThingType::kPainted && level < kLevelAboveUpper && !raised; }
+    bool is_in(RoomModels::Which which) const {
+        return which == RoomModels::kEvery || level > kLevelAboveLower || tall == (which == RoomModels::kTall);
+    }
 };
 
 // Goes through what stands on a level, which is in order, from the back to the front. Calls `thing` for each and before that `scenery` for
 // the rows that lie further back.
 template <typename Scenery, typename Thing>
-void each_from_the_back(const std::vector<Stand>& stands, int level, Scenery&& scenery, Thing&& thing) {
+void each_from_the_back(const std::vector<Stand>& stands, int level, RoomModels::Which which, Scenery&& scenery, Thing&& thing) {
     constexpr double kInfinity = std::numeric_limits<double>::infinity();
     double done = -kInfinity;
     for (const Stand& stand : stands) {
-        if (stand.level != level || stand.is_painted()) continue;
+        if (stand.level != level || stand.is_painted() || !stand.is_in(which)) continue;
         // Scenery with its foot in the same row stands behind.
         const double until = std::floor(stand.spot.order + 4) + 1;
         if (until > done) {
@@ -77,6 +131,12 @@ void each_from_the_back(const std::vector<Stand>& stands, int level, Scenery&& s
     }
     scenery(done, kInfinity);
 }
+
+// A waterfall as the flat picture has it, from the upper edge of the wall on.
+struct Fall {
+    double x = 0, y = 0, wide = 0, tall = 0;
+    bool green = false;
+};
 
 class Things {
 public:
@@ -97,36 +157,82 @@ public:
         double width = 0, height = 0, left = 0, top = 0;
     };
     Size size_of(const Instance& instance) const;
-    // How high it is at a place. Walls and doorways, which rise, do not lift what flies: it hits them as high as it flew. Only those south
-    // of the floor do.
-    double height_of(const ThingType& type, double x, double y, bool low) const;
     // Finds out where a thing stands. False if it belongs into the flat picture.
     bool find_stand(Instance& instance, const Layer& layer, Stand& stand);
+    // Adds it to those that stand, in one or many pieces. What it draws is known by now.
+    void add(Instance& instance, Stand stand, std::vector<Stand>& to);
+    // Finds out who else is in a thing's picture, like somebody who plays at an arcade, and where he stands. Gives his sprite, or -1.
+    int find_guest(Instance& instance, const Stand& host, Stand& guest) const;
+    // What the Draw event of a thing may draw besides itself: somebody else, or what it holds.
+    enum Piece : uint8_t { kItself, kGuest, kGear, kLink };
+    bool is_gear(const ThingType& type, int sprite) const;
+    void add_gear(const Stand& bearer, std::vector<Stand>& to) const;
+    // One link of a chain, whose picture has its middle there.
+    void add_link(const Stand& chain, int sprite, double x, double y, std::vector<Stand>& to) const;
+    // Whether this sprite is one of the game's own shadows, and how wide.
+    bool is_shadow(int sprite, double& half) const;
+    // Whether it is the ring that the game draws around somebody who stands in water or in sand, and how high that reaches if the ring is there.
+    bool is_ripple(int sprite) const;
+    void set_wading(int ripple, double y, Stand& stand) const;
+    Fall fall_of(Instance& instance) const;
 
 private:
     template <size_t kCount>
     void mark(const char* const (&names)[kCount], bool ThingType::*what);
-    template <size_t kCount>
-    void set_kind(const char* const (&names)[kCount], ThingType::Kind kind);
+    template <typename Change>
+    void each_kind_of(int ancestor, Change&& change);
     int level_of(const Instance& instance, const Layer& layer) const;
     Instance* holder_of(Instance& instance) const;
-    double drawn_below(const Instance& instance) const;
+    Rectangle drawn_part(const Instance& instance) const;
     int floor_of(Instance& instance, int level) const;
-    double glide(int instance, double height);
+    enum Slow { kHeight, kStone };
+    double glide(const Instance& instance, Slow what, double to);
+    double order_over(const Instance& instance, bool lower) const;
+    void place(const ThingType& type, double foot, double end, Stand& stand) const;
+    const Form* form_of(const Instance& instance, const Size& size) const;
+    const WallPicture* hung_as(const Instance& instance) const;
+    void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);
+    void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
+    Stand::Condition condition_of(Instance& instance) const;
+    bool is_asleep(Instance& instance) const;
+    double read(Instance& instance, Name name, double otherwise = 0) const;
 
     World& world_;
     const RoomModels& rooms_;
-    const Name foot_, width_, height_, floor_, state_;  // of the game's own variables
-    int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1;
+    struct Known {  // the game's own variables
+        explicit Known(Names& names);
+        Name foot, width, height, floor, state, colour, lit, lighting, picture, shows_price, price, player, player_foot, pusher, leaves, ring, x1, y1,
+            x2, y2;
+        Name corners[4], segments[4], starts[4], lengths[4];
+    };
+    const Known known_;
+    int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1;
     std::vector<ThingType> types_;        // of every object
+    int form_objects_[kForms] = {};
+    static constexpr int kShadows = 6, kRipples = 4;
+    int shadows_[kShadows] = {};          // sprites
+    int ripples_[kRipples] = {};
+    int hung_[kWallPictures] = {};        // and those of what hangs on walls
+    static constexpr int kWays = 4;
+    struct Pusher {
+        int sprite = -1;
+        double middle = 0, foot = 0;
+    } pushers_[kWays];                    // of carts
+    const ThingType guest_type_ = {};
+    ThingType gear_type_;                 // the player's shield and bow
+    std::vector<int> gear_;               // their sprites
+    std::deque<Form> pieces_;             // of rings and rollers in this picture, and with a price
     const Layer* levels_[kLevels] = {};
-    const Layer* floors_[2] = {};         // of what lies on the lower and the upper floor
-    struct Flight {
+    const Layer* floors_[2] = {};         // of what lies on the lower and the upper floor,
+    const Layer* doors_[2] = {};          // and of what is in its doors
+    // What does not jump: the height of what moves over both floors, and the stone of statues.
+    struct Gliding {
         int instance;
-        double height;
+        Slow what;
+        double value;
         bool seen;  // in this picture
     };
-    std::vector<Flight> flights_;         // of what moves over both
+    std::vector<Gliding> gliding_;
 };
 
 }  // namespace beyond

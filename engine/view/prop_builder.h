@@ -1,0 +1,112 @@
+// Builds the scenery of a room (props.h). The shapes that are made of single tiles are in prop_shapes.cpp, and stairs in stairs.cpp.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "view/meadow.h"
+#include "view/plants.h"
+#include "view/props.h"
+
+namespace beyond {
+
+class PropBuilder {
+public:
+    // Faces of one row are drawn in this order.
+    enum Turn { kSideTurn, kFrontTurn, kTopTurn, kBodyTurn, kOverheadTurn, kRoofTurn };
+    // Where a face comes in the order of drawing: in a row of the group, and there by the turn and then by y and x.
+    struct Order {
+        int group = 0, row = 0;
+        Turn turn = kBodyTurn;
+        double y = 0, x = 0;
+        int foot = -1;  // the row where it really stands, if that is another one
+        Props::Kind kind = Props::kBodies;
+    };
+    // How a face looks: its normal, its light from above, what it is made of and which half of the canvas has its picture.
+    struct Look {
+        double across = 0, down = 0, light = 1;
+        int matter = 0;
+        bool overhead = false;
+    };
+    static constexpr double kInset = 0.13;  // keeps the pixels beside a picture out of it, which the shader blends that far
+    static Corner corner(double x, double y, double z, const Look& look, double light, double u, double v);
+
+    // It has to stay until it is done. `leaves` says whether every leaf is there, or only nets that show pictures of plants (plants.h).
+    explicit PropBuilder(Props& props, bool leaves = true) : props_(props), leaves_(leaves) {}
+    // One of a few steps of about the same length. False if nothing was left to do.
+    bool step();
+    // After that: brings everything in order. The meadow comes among the trees, if that is how it is drawn (meadow_pictures.h).
+    void finish(const Meadow& meadow = {});
+
+    // The corners are the upper left, the upper right, the lower left and the lower right one.
+    void add(const Order& order, const Corner (&corners)[4]);
+    // Quads of something that grows, whose corners go around them, all in the order in which they are given.
+    void add_plant(Order order, const std::vector<Corner>& corners);
+    // Where something touches the floor, all around a point. `dark` is from 0 to 255.
+    void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
+    int row_of(double y) const;  // that something with its foot there belongs to
+
+private:
+    // A tile that is to be shown, and what it stands on.
+    struct Tile {
+        int plane, column, row;
+        int foot;    // row
+        int group;
+        double base;
+        bool is_over;  // its picture lies with the tiles over the player
+    };
+    // What a tile shows of the flat room.
+    struct Shown {
+        double left, top, right, bottom;
+    };
+
+    const Prop& prop(int plane, int column, int row) const { return props_.cell(plane, column, row).prop; }
+    bool goes_on(const Tile& tile, int across, int down) const;
+    Shown shown_by(const Tile& tile) const;
+
+    void add_plane(int plane);
+    void add_pieces();
+    void add_piece(int plane, int column, int row, int number);
+    void add_trees();
+    void add_tree(const Tree& tree, bool has_foot, int column, const Order& order, double x, double y, double z);
+    bool find_whole(int plane, int column, int row, int number) const;
+    void add_upons();
+    void add_upon(int plane, int column, int row);
+    void add_faces(const SolidFaces& faces, const Order& order);
+
+    void add_tile(int plane, int column, int row);
+    void add_stand(const Tile& tile);
+    void add_front(const Tile& tile);
+    void add_top(const Tile& tile);
+    void add_sides(const Tile& tile, const Props::Stretch& rows, int order, int foot);
+    void add_slope(const Tile& tile);
+    void add_log(const Tile& tile);
+    void add_small(const Tile& tile);
+    void add_low(const Tile& tile);
+    void add_post(const Tile& tile);
+    void add_stairs(const Tile& tile);
+
+    struct Face {
+        Order order;
+        uint32_t first;      // of its corners
+        uint32_t count = 4;  // more for many quads that stay together
+    };
+    void put_face(const Face& face);
+    void put_meadow(const Meadow& meadow, int group, int row);
+    uint32_t count_quads() const { return static_cast<uint32_t>(props_.corners.size() / 4); }
+    Props& props_;
+    const bool leaves_;
+    int stage_ = 0;
+    std::vector<Face> faces_;
+    std::vector<Corner> corners_;
+    struct Grown {
+        const Tree* tree;
+        int variant;
+        Plant look;
+    };
+    std::vector<Grown> trees_;  // that stand here, each kind once
+    bool copies_ = false;  // the present tile is shown a second time, turned around an edge of the room
+    double mirror_ = 0;    // that edge
+};
+
+}  // namespace beyond

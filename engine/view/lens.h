@@ -7,6 +7,7 @@
 #include "view/camera.h"
 #include "view/lighting.h"
 #include "view/shader_set.h"
+#include "view/stage.h"
 
 namespace beyond {
 
@@ -14,17 +15,20 @@ class Lens {
 public:
     Lens(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
-    void open();  // the canvases
+    // The canvases, for a scene of this size in pixels of the game
+    void open(int width = 256, int height = 224);
     void close();
 
-    // Keeps the surroundings of this row sharp, from 0 to 1, as well as the middle of the picture. `part` is how much of the way
-    // there the lens turns in this picture.
-    void focus(double row, double part);
+    // Keeps the middle of the picture sharp and the surroundings of two rows, from 0 to 1: the player's, and that of the boss who is
+    // furthest away. `part` is how much of the way there the lens turns in this picture.
+    void focus(double player, double boss, double part);
+    void focus_on(double first, double last) { first_ = first, last_ = last; }  // these rows at once
 
     struct Sources {
         int scene;    // its canvas
         const TiltedCamera& camera;
         const Lighting& lighting;
+        const Stage& stage;
         int64_t time;
         double blur;  // how strong, from 0 to 1
     };
@@ -34,13 +38,17 @@ public:
 private:
     // The scene, blurred in two steps, and from that a much wider blur: of everything, or of what shines together with the rest of the
     // air. They are as large on every screen, so the blur looks the same everywhere.
-    enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kCanvases };
+    // The last two are only drawn while a moment is staged, and blur the first ones once more.
+    enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kCanvases };
 
+    int reduce(int scene);
+    int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air = nullptr);
     void use_air(const Sources& from);
+    void put_stage(const Sources& from, int softer);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
-    int canvases_[kCanvases] = {};
+    int canvases_[kCanvases] = {}, reduced_ = 0;
     double first_ = 0.27, last_ = 0.80;  // the sharp rows
 };
 

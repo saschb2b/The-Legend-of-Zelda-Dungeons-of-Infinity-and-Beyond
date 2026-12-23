@@ -1,13 +1,16 @@
-// The raised model of a room (view/relief.h), built from small rooms that are drawn as text.
+// The model of a room (view/relief.h), built from small rooms that are drawn as text.
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "system_checks.h"
 #include "view/relief.h"
+#include "view/wall_faces.h"
 
 using namespace beyond;
 
@@ -16,265 +19,376 @@ namespace {
 using Rows = std::vector<std::string>;
 using Tile = std::pair<int, int>;  // column and row in the room, without the rim
 
-// '#' is a wall with a ceiling, '.' the upper floor and '_' the lower one. The rim around it is all of one kind.
-Relief build(const Rows& rows, uint8_t rim = kCellWall | kCellRoof | kCellCover, std::vector<Stairs> stairs = {}) {
-    const int width = static_cast<int>(rows[0].size()) + 2 * kRim, height = static_cast<int>(rows.size()) + 2 * kRim;
-    std::vector<uint8_t> cells(static_cast<size_t>(width * height), rim);
-    for (size_t row = 0; row < rows.size(); row++) {
-        for (size_t column = 0; column < rows[row].size(); column++) {
-            const char kind = rows[row][column];
-            uint8_t& cell = cells[(row + kRim) * static_cast<size_t>(width) + column + kRim];
-            cell = kind == '#' ? kCellWall | kCellRoof | kCellAbove | kCellCover | kCellInner : kind == '.' ? kCellCover | kCellInner : kCellInner;
+// '#' is a wall with a ceiling behind its picture, which is three tiles high, '^' one without a ceiling, '.' the upper floor, '_' the lower
+// one and '%' a wall around that. The rim goes on with what the room has at its edge.
+CellGrid read(const Rows& rows) {
+    CellGrid grid;
+    const int columns = static_cast<int>(rows[0].size()), lines = static_cast<int>(rows.size());
+    const auto is_picture = [&](int column, int row) {
+        for (int i = 0; i < 49; i++) {
+            const int x = std::clamp(column + i % 7 - 3, 0, columns - 1), y = std::clamp(row + i / 7 - 3, 0, lines - 1);
+            if (rows[static_cast<size_t>(y)][static_cast<size_t>(x)] != '#') return true;
+        }
+        return false;
+    };
+    grid.width = columns + 2 * kRim;
+    grid.height = lines + 2 * kRim;
+    for (int row = -kRim; row < lines + kRim; row++) {
+        for (int column = -kRim; column < columns + kRim; column++) {
+            const int across = std::clamp(column, 0, columns - 1), down = std::clamp(row, 0, lines - 1);
+            const char kind = rows[static_cast<size_t>(down)][static_cast<size_t>(across)];
+            unsigned cell = across == column && down == row ? kCellInner : 0;
+            if (kind == '#' || kind == '^') cell |= kCellWall | kCellCover | kCellUnder;
+            if (kind == '#' && !is_picture(across, down)) cell |= kCellRoof | kCellAbove;
+            if (kind == '.') cell |= kCellCover;
+            if (kind == '_' || kind == '%') cell |= kCellBed;
+            if (kind == '%') cell |= kCellUnder;
+            grid.cells.push_back(static_cast<uint16_t>(cell));
         }
     }
-    return build_relief(cells.data(), width, height, 0, 0, std::move(stairs));
+    return grid;
 }
 
 void add(Rows& rows, int count, const std::string& row) { rows.insert(rows.end(), static_cast<size_t>(count), row); }
+const std::string kSolid(32, '#');
 
 // A hall of 20 x 16 tiles with six tiles of wall on each side.
-Rows hall() {
+Rows hall(char wall = '#', char floor = '.') {
     Rows rows;
-    add(rows, 6, std::string(32, '#'));
-    add(rows, 16, "######....................######");
-    add(rows, 6, std::string(32, '#'));
+    const std::string side(6, wall), solid(32, wall);
+    add(rows, 6, solid);
+    add(rows, 16, side + std::string(20, floor) + side);
+    add(rows, 6, solid);
     return rows;
 }
 
-// At a point given in tiles of the room.
-float height(const Relief& relief, float column, float row, bool deep = false) {
-    return relief.height_at((column + kRim) * kTile, (row + kRim) * kTile, deep);
-}
+Relief build(const Rows& rows, std::vector<Stairs> stairs = {}, bool meadow = false) { return build_relief(read(rows), std::move(stairs), meadow); }
 
-struct Quad {
-    int left, right, row;
-    std::array<Corner, 4> corners;
-};
-std::vector<Quad> quads(const Relief& relief, Relief::Pass pass) {
+double pixels(double tiles) { return (tiles + kRim) * kTile; }
+// At a point given in tiles of the room.
+double height(const Relief& relief, double column, double row, bool deep = false) { return relief.height_at(pixels(column), pixels(row), deep); }
+bool is_near(double a, double b, double far = 0.01) { return std::fabs(a - b) < far; }
+
+// The corners of a quad are its upper right one, the upper left, the lower left and the lower right.
+using Quad = std::array<Corner, 4>;
+std::vector<Quad> quads(const Relief& relief, Relief::Pass pass, Relief::Layer layer) {
     std::vector<Quad> found;
     for (const Relief::Part& part : relief.parts) {
-        if (part.pass != pass) continue;
+        if (part.pass != pass || part.layer != layer) continue;
         for (uint32_t i = part.first; i < part.first + part.count; i++) {
-            const Corner* at = &relief.corners[i * 4];
-            found.push_back({static_cast<int>(at[1].x) / kTile - kRim, static_cast<int>(at[0].x) / kTile - kRim,
-                             static_cast<int>(at[0].y) / kTile - kRim, {at[0], at[1], at[2], at[3]}});
+            const Corner* const at = &relief.corners[i * 4];
+            found.push_back({at[0], at[1], at[2], at[3]});
         }
     }
     return found;
 }
 
-// How often a pass shows each tile.
+double part_of(uint32_t colour, int shift) { return (static_cast<double>(colour >> shift & 0xff) - 128) / 127; }
+double across(const Quad& quad) { return part_of(quad[0].colour, 0); }  // the way it faces
+double down(const Quad& quad) { return part_of(quad[0].colour, 8); }
+int light(const Corner& corner) { return static_cast<int>(corner.colour >> 16 & 0xff); }  // from above
+int all_light(const Corner& corner) { return static_cast<int>(corner.colour >> 24); }
+bool shows_ceiling(const Quad& quad) { return quad[0].u >= WallFaces::kRoof / 2; }
+std::pair<double, double> ends(const Quad& quad, float Corner::*number) {
+    const auto [least, most] = std::minmax_element(quad.begin(), quad.end(), [&](const Corner& a, const Corner& b) { return a.*number < b.*number; });
+    return {(*least).*number, (*most).*number};
+}
+
+// How often a pass shows each tile of a floor.
 std::map<Tile, int> tiles(const Relief& relief, Relief::Pass pass) {
     std::map<Tile, int> shown;
-    for (const Quad& quad : quads(relief, pass)) {
-        for (int column = quad.left; column < quad.right; column++) shown[{column, quad.row}]++;
+    for (const Quad& quad : quads(relief, pass, Relief::kLevel)) {
+        const int row = static_cast<int>(quad[0].y) / kTile - kRim;
+        for (int column = static_cast<int>(quad[1].x) / kTile; column < static_cast<int>(quad[0].x) / kTile; column++) shown[{column - kRim, row}]++;
     }
     return shown;
 }
-
-bool is_inside(const Relief& relief, const Tile& tile) {
-    return tile.first >= 0 && tile.second >= 0 && tile.first < relief.width - 2 * kRim && tile.second < relief.height - 2 * kRim;
+std::map<Tile, int> once(int left, int top, int right, int bottom) {
+    std::map<Tile, int> all;
+    for (int row = top; row < bottom; row++) {
+        for (int column = left; column < right; column++) all[{column, row}] = 1;
+    }
+    return all;
 }
 
-uint32_t red(const Corner& corner) { return corner.colour & 0xff; }
-uint32_t green(const Corner& corner) { return corner.colour >> 8 & 0xff; }
-
-// --- Heights ---------------------------------------------------------------------------------------------------------
+// --- Walls that stand straight ---------------------------------------------------------------------------------------
 
 void test_walls() {
     const Relief relief = build(hall());
-    check(relief.indoors && !relief.sky, "a hall is indoors");
-    check(height(relief, 16, 14) == 0 && height(relief, 16, 6) == 0, "its floor is level up to the wall");
-    check(height(relief, 16, 3) == kWallHeight, "which is as high as walls are");
-    bool climbs = true;
-    for (int row = 6; row > 3; row--) climbs = climbs && height(relief, 16, static_cast<float>(row)) <= height(relief, 16, static_cast<float>(row - 1));
-    check(climbs, "and never lower further back");
+    check(relief.indoors && !relief.sky && !relief.tall && relief.walls && !relief.below, "a hall has straight walls");
+    check(height(relief, 16, 14) == 0 && height(relief, 16, 6) == 0, "its floor is level up to them");
+    check(is_near(height(relief, 16, 3), kWallHeight) && is_near(height(relief, 16, 4.5), kWallHeight / 2), "and their picture is laid on them");
+    double front = 0;
+    for (double row = 22; row < 28; row += 0.5) front = std::max(front, height(relief, 16, row));
+    check(is_near(front, Walls::kLowRise), "the wall in front of the floor is low, so that it hides nothing");
 
-    float front = 0;
-    for (const float row : {22.0f, 23.0f, 24.0f, 25.0f}) front = std::max(front, height(relief, 16, row));
-    check(front > 0 && front <= kWallHeight * 0.35f + 0.001f, "the wall in front of the floor is low, so that it hides nothing");
+    Walls::Place place{};
+    check(!relief.find_place(pixels(16), pixels(14), false, place), "on a floor nothing is moved");
+    check(relief.find_place(pixels(16), pixels(3), false, place) && is_near(place.y, pixels(5)), "three tiles of a picture stand on one of the room");
+    check(relief.find_place(pixels(28.99), pixels(14), false, place) && is_near(place.x, pixels(26) + Walls::kAside, 0.1),
+          "a wall at the side leans back more, so that it is seen");
+    check(relief.walls->find_foot(pixels(16), pixels(4), place) && is_near(place.y, pixels(6)) && place.z == 0, "and one can ask where it stands");
 }
 
-// Like the beam beside a door of the lower floor.
-void test_step_in_a_wall() {
+void test_floor() {
+    const Relief relief = build(hall());
+    check(tiles(relief, Relief::kUpper) == once(6, 6, 26, 22), "every tile of the floor is drawn once, and nothing else is level");
+    int most = 0, corner = 255;
+    bool in_place = true;
+    for (const Quad& quad : quads(relief, Relief::kUpper, Relief::kLevel)) {
+        for (const Corner& at : quad) {
+            in_place = in_place && at.z == 0 && at.u == at.x && at.v == at.y && all_light(at) == 255;
+            most = std::max(most, light(at));
+            if (at.x == pixels(6) && at.y == pixels(6)) corner = light(at);
+        }
+    }
+    check(in_place, "with the picture that the flat one has there");
+    check(most == 255 && corner < 200, "in its corners it gets less light from above");
+}
+
+// The part of a line at a height that the faces cover which look one way.
+struct Stretch {
+    double from, to;
+};
+std::vector<Stretch> cut(const std::vector<Quad>& faces, double high, bool south) {
+    std::vector<Stretch> found;
+    for (const Quad& quad : faces) {
+        if (south ? down(quad) < 0.5 : std::fabs(across(quad)) < 0.5) continue;
+        const double upper = quad[0].z, lower = quad[2].z;
+        if (high < lower || high >= upper || shows_ceiling(quad)) continue;
+        const double part = (high - lower) / (upper - lower);
+        const auto at = [&](const Corner& over, const Corner& under) { return south ? under.x + (over.x - under.x) * part : under.y + (over.y - under.y) * part; };
+        found.push_back(south ? Stretch{at(quad[1], quad[2]), at(quad[0], quad[3])} : Stretch{at(quad[1], quad[2]), at(quad[0], quad[3])});
+        if (found.back().from > found.back().to) std::swap(found.back().from, found.back().to);
+    }
+    std::sort(found.begin(), found.end(), [](const Stretch& a, const Stretch& b) { return a.from < b.from; });
+    return found;
+}
+
+void test_faces() {
+    const Relief relief = build(hall());
+    std::vector<Quad> north, sides;
+    for (const Quad& quad : quads(relief, Relief::kUpper, Relief::kSteep)) {
+        if (quad[2].z > Walls::kLowRise - 0.01 || quad[0].z > Walls::kLowRise + 0.01) (down(quad) > 0.5 ? north : sides).push_back(quad);
+    }
+    // At every height it goes from the one beside it to the other.
+    bool closed = true;
+    for (const double high : {0.5, 5.0, 12.0, 20.0, 33.0}) {
+        double at = pixels(6) - Walls::kAside * high / kWallHeight;
+        for (const Stretch& piece : cut(quads(relief, Relief::kUpper, Relief::kSteep), high, true)) {
+            closed = closed && is_near(piece.from, at, 0.02);
+            at = piece.to;
+        }
+        closed = closed && is_near(at, pixels(26) + Walls::kAside * high / kWallHeight, 0.02);
+        const std::vector<Stretch> side = cut(sides, high, false);
+        if (high > Walls::kLowRise) closed = closed && !side.empty() && is_near(side[0].from, pixels(6) - kTile * high / kWallHeight, 0.02);
+    }
+    check(closed, "walls meet in the corners of a room without a gap, however high");
+
+    // Its picture on one column of tiles
+    std::vector<Stretch> rows;
+    for (const Quad& quad : north) {
+        const auto [left, right] = ends(quad, &Corner::u);
+        const auto [top, bottom] = ends(quad, &Corner::v);
+        if (is_near(left, pixels(16)) && is_near(right, pixels(17))) rows.push_back({top, bottom});
+    }
+    std::sort(rows.begin(), rows.end(), [](const Stretch& a, const Stretch& b) { return a.from < b.from; });
+    bool whole = rows.size() == 3;
+    for (size_t i = 0; i < rows.size(); i++) whole = whole && is_near(rows[i].from, pixels(3 + static_cast<double>(i))) && is_near(rows[i].to, rows[i].from + kTile);
+    check(whole, "a wall shows its whole picture, once");
+}
+
+void test_tops() {
+    const Relief relief = build(hall());
+    double left = 1e6, right = -1e6, top = 1e6, lowest = 0;
+    bool ends_dark = true, level = true;
+    for (const Relief::Pass pass : {Relief::kUpper, Relief::kUpperRim, Relief::kRoof}) {
+        for (const Quad& quad : quads(relief, pass, Relief::kSteep)) {
+            for (const Corner& corner : quad) {
+                left = std::min<double>(left, corner.x);
+                right = std::max<double>(right, corner.x);
+                top = std::min<double>(top, corner.y);
+                lowest = std::min<double>(lowest, corner.z);
+                if (corner.z == static_cast<float>(Walls::kFall)) ends_dark = ends_dark && all_light(corner) == 0;
+            }
+            const bool is_top = pass == Relief::kRoof && across(quad) == 0 && down(quad) == 0 && quad[0].z > Walls::kLowRise;
+            if (is_top) level = level && shows_ceiling(quad) && quad[0].z == quad[2].z && quad[1].z == quad[3].z;
+        }
+    }
+    check(level, "the tops of walls are level and show the ceiling");
+    check(left > pixels(2) && right < pixels(30) && top > pixels(2), "a room is a stage: behind its walls the ceiling ends");
+    check(lowest == Walls::kFall && ends_dark, "and its outer sides go down into the dark");
+}
+
+// The way through a door leads to the next room, under the wall.
+void test_doors() {
     Rows rows = hall();
-    for (const size_t row : {11u, 12u}) rows[row] = "######...................#######";
-    const Relief stepped = build(rows), straight = build(hall());
-    bool same = true;
-    for (float row = 6; row < 22; row++) same = same && height(stepped, 30, row) == height(straight, 30, row);
-    check(same, "a wall with a step in it stays as high as without");
+    for (size_t row = 0; row < 6; row++) rows[row] = "##############....##############";
+    for (size_t row = 12; row < 16; row++) rows[row] = "..........................######";
+    const Relief relief = build(rows);
+    const auto tile = [&](int column, int row) { return relief.walls->tile(column + kRim, row + kRim); };
+    check(tile(15, 4).door && tile(15, 4).kind == Walls::kHigh, "a door is painted on the wall, so it stands as that does");
+    check(tile(15, 1).kind == Walls::kLow && tile(15, -1).kind == Walls::kBeyond, "behind it a low way leads out of the room to the north");
+    check(tile(1, 13).kind == Walls::kHigh && tile(-2, 13).way == Walls::kOutside && tile(-2, 13).kind == Walls::kHigh,
+          "one to the west goes on under a top, even past the room");
+    std::set<int> columns;
+    for (const Quad& quad : quads(relief, Relief::kWays, Relief::kSteep)) {
+        for (const Corner& corner : quad) columns.insert(static_cast<int>(std::floor(corner.x / kTile)) - kRim);
+    }
+    check(!columns.empty() && *columns.begin() >= -kRim && *columns.rbegin() <= 0, "which is there as long as the next room is not");
+    Walls::Place place{};
+    check(!relief.find_place(pixels(15.5), pixels(4.5), false, place), "whoever goes through it is on the floor");
+}
+
+// --- Two floors ------------------------------------------------------------------------------------------------------
+
+Rows two_floors() {
+    Rows rows;
+    add(rows, 6, kSolid);
+    add(rows, 6, "######....................######");
+    add(rows, 3, "######%%%%%%%%%%%%%%%%%%%%######");
+    add(rows, 7, "######____________________######");
+    add(rows, 6, kSolid);
+    return rows;
+}
+
+void test_two_floors() {
+    const Relief relief = build(two_floors());
+    check(relief.below && !relief.tall && height(relief, 10, 9) == 0 && height(relief, 10, 18, true) == kLowerFloor, "two floors");
+    check(is_near(height(relief, 16, 12, true), 0) && is_near(height(relief, 16, 15, true), kLowerFloor), "the wall between them ends level with the upper one");
+    Walls::Place place{};
+    check(relief.find_place(pixels(16), pixels(12), true, place) && is_near(place.y, pixels(15) - Walls::kLean), "and is nearly upright");
+    check(tiles(relief, Relief::kLower) == once(6, 15, 26, 22), "where the lower floor begins");
+    bool deep = true;
+    for (const Quad& quad : quads(relief, Relief::kLower, Relief::kLevel)) deep = deep && quad[0].z == kLowerFloor;
+    check(deep, "as deep as it lies");
 }
 
 void test_stairs() {
-    Rows rows;
-    add(rows, 6, std::string(32, '#'));
-    add(rows, 6, "######....................######");
-    add(rows, 10, "######____________________######");
-    add(rows, 6, std::string(32, '#'));
-    const Relief relief = build(rows, kCellWall | kCellRoof | kCellCover, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
-    check(height(relief, 10, 9) == 0 && height(relief, 10, 18, true) == kLowerFloor, "two floors");
+    Rows rows = two_floors();
+    for (size_t row = 12; row < 15; row++) rows[row] = "######%%%%%%%%____%%%%%%%%######";
+    const Relief relief = build(rows, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
     for (const bool deep : {false, true}) {
         bool climbs = true;
-        float last = height(relief, 16, 15.9f, deep);
-        check(last < kLowerFloor * 0.9f, "stairs begin on the lower floor");
-        for (const float row : {15.0f, 14.0f, 13.0f, 12.0f}) {
+        double last = height(relief, 16, 15.9, deep);
+        check(last < kLowerFloor * 0.9, "stairs begin on the lower floor");
+        for (const double row : {15.0, 14.0, 13.0, 12.0}) {
             climbs = climbs && height(relief, 16, row, deep) >= last;
             last = height(relief, 16, row, deep);
         }
-        check(climbs && last > -0.001f, "and lead up to the other, also for what still counts as being up there");
+        check(climbs && last > -0.001, "and lead up to the other, also for what still counts as being up there");
     }
-    check(!quads(relief, Relief::kLower).empty(), "the lower floor is shown");
 }
 
-// The upper ends of the rails beside a stair are drawn with the upper floor.
-void test_rails() {
+// Where a room has only the lower floor, its walls rise from there.
+void test_tall_room() {
     Rows rows;
-    add(rows, 6, std::string(32, '#'));
-    add(rows, 6, "######....................######");
-    add(rows, 1, "######________.__.________######");
-    add(rows, 9, "######____________________######");
-    add(rows, 6, std::string(32, '#'));
-    const Relief relief = build(rows, kCellWall | kCellRoof | kCellCover, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
-    int found = 0;
-    for (const Quad& quad : quads(relief, Relief::kUpper)) {
-        if (quad.row != 12 || quad.right != quad.left + 1 || (quad.left != 14 && quad.left != 17)) continue;
-        found++;
-        for (const Corner& corner : quad.corners) {
-            const float step = height(relief, 16, corner.y / kTile - kRim, true);
-            check(std::fabs(corner.z - step) < 0.01f, "a rail goes down with the stair");
-        }
-    }
-    check(found == 2, "both rails are drawn once");
+    add(rows, 6, kSolid);
+    add(rows, 3, "######%%%%%%%%%%%%%%%%%%%%######");
+    add(rows, 10, "######%%%______________%%%######");
+    add(rows, 3, "######%%%%%%%%%%%%%%%%%%%%######");
+    add(rows, 6, kSolid);
+    const Relief relief = build(rows);
+    check(relief.tall && !relief.below && relief.walls_of(true) == relief.walls.get(), "a room with only the lower floor is tall");
+    check(height(relief, 16, 12, true) == kLowerFloor && is_near(height(relief, 16, 3, true), kWallHeight), "its walls end where others do");
+    check(is_near(height(relief, 16, 6, true), kLowerFloor + kWallHeight), "and doors in them keep their height");
+    check(!quads(relief, Relief::kBetween, Relief::kSteep).empty(), "what the upper pictures have there is laid over them");
 }
 
-void test_outside() {
-    const Relief relief = build(hall());
-    for (const Tile& at : {Tile{-500, 0}, Tile{0, -500}, Tile{500, 500}}) {
-        const float column = static_cast<float>(at.first), row = static_cast<float>(at.second);
-        check(height(relief, column, row) == 0 && height(relief, column, row, true) == kLowerFloor, "points outside of the model have a height, too");
-    }
-    const Relief open = build(Rows(28, std::string(32, '.')), 0);
-    check(open.sky && !open.indoors, "without a wall at the back there is the sky");
-}
+// --- Ground that slopes ----------------------------------------------------------------------------------------------
 
-// --- Faces -----------------------------------------------------------------------------------------------------------
+void test_slopes() {
+    const Relief relief = build(hall('^'));
+    check(!relief.indoors && !relief.walls, "without a ceiling the ground slopes");
+    check(height(relief, 16, 14) == 0 && height(relief, 16, 6) == 0 && height(relief, 16, 3) == kWallHeight, "from the floor to the height of a wall");
+    bool climbs = true;
+    for (int row = 6; row > 3; row--) climbs = climbs && height(relief, 16, row) <= height(relief, 16, row - 1);
+    check(climbs, "and never lower further back");
+    double front = 0;
+    for (const double row : {22.0, 23.0, 24.0, 25.0}) front = std::max(front, height(relief, 16, row));
+    check(front > 0 && front <= kWallHeight * 0.35 + 0.001, "in front of the floor it stays low");
 
-void test_tiles() {
-    const Relief relief = build(hall());
-    for (const auto& [tile, count] : tiles(relief, Relief::kUpper)) {
-        check(count == 1 && is_inside(relief, tile), "a tile of the room is drawn once");
-    }
-    const std::map<Tile, int> upper = tiles(relief, Relief::kUpper);
-    bool whole = true;
-    for (int row = 6; row < 22; row++) {
-        for (int column = 6; column < 26; column++) whole = whole && upper.count({column, row});
-    }
-    check(whole, "all of the floor is there");
-    for (const auto& [tile, count] : tiles(relief, Relief::kUpperRim)) check(!is_inside(relief, tile) && count == 1, "and the rim is around it");
-}
-
-void test_ceiling() {
-    const Relief relief = build(hall());
-    bool ends = true, lit = true;
-    for (const Relief::Pass pass : {Relief::kUpper, Relief::kUpperRim, Relief::kRoof}) {
-        for (const Quad& quad : quads(relief, pass)) {
-            for (const Corner& corner : quad.corners) {
-                // The nearest floor is a rectangle from (6, 6) to (26, 22).
-                const float column = corner.x / kTile - kRim, row = corner.y / kTile - kRim;
-                const float away = std::max({6 - column, column - 26, 6 - row, row - 22, 0.0f});
-                if (away >= 5 && green(corner) != 0) ends = false;
-                if (away <= 3 && green(corner) != 255) lit = false;
-            }
-        }
-    }
-    check(ends, "a room is a stage: its ceiling ends behind the walls");
-    check(lit, "but the walls themselves are whole");
-    // How far a tile reaches from the floor.
-    std::map<Tile, int> whole, ending;
-    for (int row = 0; row < 28; row++) {
-        for (int column = 0; column < 32; column++) {
-            (std::max({6 - column, column - 25, 6 - row, row - 21}) < 4 ? whole : ending)[{column, row}] = 1;
-        }
-    }
-    check(tiles(relief, Relief::kBeyond) == ending, "where it ends it still hides what lies below");
-    check(tiles(relief, Relief::kUpper) == whole, "and nothing shines through it");
-
-    // A room whose walls are thin: the ceiling goes on a little past both sides.
-    Rows rows;
-    add(rows, 3, std::string(32, '#'));
-    add(rows, 16, "##............................##");
-    add(rows, 3, std::string(32, '#'));
-    const Relief thin = build(rows);
-    std::set<int> beside;
-    for (const auto& [tile, count] : tiles(thin, Relief::kRoof)) {
-        if (!is_inside(thin, tile)) beside.insert(tile.first);
-    }
-    check(beside == std::set<int>{-2, -1, 32, 33}, "beside a room its ceiling goes on for two tiles");
-    rows.clear();
-    add(rows, 6, std::string(32, '#'));
-    add(rows, 4, "######..........................");
-    add(rows, 6, std::string(32, '#'));
-    const Relief open = build(rows, kCellCover);
-    const std::map<Tile, int> roof = tiles(open, Relief::kRoof);
-    check(std::none_of(roof.begin(), roof.end(), [](const auto& one) { return one.first.first >= 32; }), "if it has one there");
-}
-
-void test_lower_rim() {
-    // Water reaches the west edge of the room, the upper floor its east edge.
-    const Relief relief = build(Rows(28, "________________................"), 0);
-    bool found = false;
-    for (const Quad& quad : quads(relief, Relief::kLowerRim)) {
-        check(!is_inside(relief, {quad.left, quad.row}) && !is_inside(relief, {quad.right - 1, quad.row}), "the rim lies outside of the room");
-        if (quad.left > -1 || quad.right < 0 || quad.row != 10) continue;
-        found = true;
-        for (const Corner& corner : quad.corners) check(corner.z == kLowerFloor, "and goes on as low as the floor beside it");
-    }
-    check(found, "the lower floor goes on past the room");
-    check(quads(build(Rows(28, std::string(32, '.')), kCellCover), Relief::kLowerRim).empty(), "where there is one");
-}
-
-void test_seams() {
-    const Relief relief = build(hall());
     std::map<std::pair<float, float>, float> heights;
     bool closed = true;
     for (const Relief::Pass pass : {Relief::kUpper, Relief::kUpperRim}) {
-        for (const Quad& quad : quads(relief, pass)) {
-            for (const Corner& corner : quad.corners) closed = closed && heights.insert({{corner.x, corner.y}, corner.z}).first->second == corner.z;
+        for (const Quad& quad : quads(relief, pass, Relief::kLevel)) {
+            for (const Corner& corner : quad) closed = closed && heights.insert({{corner.x, corner.y}, corner.z}).first->second == corner.z;
         }
     }
-    check(closed, "where faces meet they are equally high");
+    check(closed && heights.size() > 500, "where faces meet they are equally high");
 }
 
-void test_platform() {
-    Rows rows(10, std::string(32, '_'));
-    add(rows, 8, "__________............__________");
-    add(rows, 10, std::string(32, '_'));
-    const Relief relief = build(rows, 0);
-    uint32_t front = 0, before = 255, far = 0;
-    for (const Quad& quad : quads(relief, Relief::kLower)) {
-        const auto [darkest, brightest] = std::minmax_element(quad.corners.begin(), quad.corners.end(), [](const Corner& a, const Corner& b) { return red(a) < red(b); });
-        const auto shows = [&](int column, int row) { return quad.row == row && quad.left <= column && column < quad.right; };
-        if (shows(16, 18)) front = red(*brightest);
-        if (shows(16, 19)) before = red(*darkest);
-        if (shows(0, 22)) far = red(*darkest);
+void test_sky() {
+    const Relief open = build(Rows(28, std::string(32, '.')));
+    check(open.sky && !open.indoors, "without a wall at the back there is the sky");
+    for (const Relief& relief : {build(hall()), build(hall('^'))}) {
+        for (const Tile& at : {Tile{-500, 0}, Tile{0, -500}, Tile{500, 500}}) {
+            check(height(relief, at.first, at.second) == 0 && height(relief, at.first, at.second, true) == kLowerFloor, "points outside of a room have a height, too");
+        }
     }
-    check(front > 0 && front < 255 * 7 / 10, "the side of a platform is dark");
-    check(far == 255, "the floor far from it is not");
-    check(before > front, "and an edge shows where the one ends and the other begins");
+}
+
+// Water reaches the west edge of the room, the upper floor its east edge.
+void test_lower_rim() {
+    const Relief relief = build(Rows(28, "________________................"));
+    bool found = false, outside = true, deep = true;
+    for (const Quad& quad : quads(relief, Relief::kLowerRim, Relief::kLevel)) {
+        const double left = quad[1].x / kTile - kRim, right = quad[0].x / kTile - kRim, row = quad[0].y / kTile - kRim;
+        outside = outside && (right <= 0 || left >= 32 || row < 0 || row >= 28);
+        if (row != 10 || right > 0) continue;
+        found = true;
+        for (const Corner& corner : quad) deep = deep && corner.z == kLowerFloor;
+    }
+    check(found && deep, "the lower floor goes on past the room");
+    check(outside, "and only there");
+    check(quads(build(Rows(28, std::string(32, '.'))), Relief::kLowerRim, Relief::kLevel).empty(), "where there is one");
+}
+
+// The cliffs of the village have walls that stand straight, but they are under the open sky.
+void test_meadow() {
+    const Relief relief = build(hall(), {}, true);
+    check(relief.meadow && !relief.indoors && relief.walls, "cliffs are walls without a room");
+    double top = 1e6;
+    for (const Quad& quad : quads(relief, Relief::kRoof, Relief::kSteep)) top = std::min(top, ends(quad, &Corner::y).first);
+    check(top < pixels(1), "and the land goes on behind them");
+}
+
+// --- What it is made of ----------------------------------------------------------------------------------------------
+
+void test_matter() {
+    CellGrid grid = read(hall());
+    constexpr uint8_t kOne = 3, kOther = 7;
+    grid.matters.assign(grid.cells.size() * CellGrid::kStoreys, kOne);
+    for (int row = 0; row < grid.height; row++) {
+        for (int column = kRim + 16; column < grid.width; column++) grid.matters[grid.cells.size() * CellGrid::kUpper + grid.at(column, row)] = kOther;
+    }
+    const Relief relief = build_relief(grid, {}, false);
+    bool right = true;
+    std::set<int> found;
+    for (const Quad& quad : quads(relief, Relief::kUpper, Relief::kLevel)) {
+        const int matter = static_cast<int>(std::floor(quad[2].v / Relief::kMatter));
+        found.insert(matter);
+        right = right && matter == (quad[1].x < pixels(16) ? kOne : kOther) && (quad[0].x <= pixels(16) || quad[1].x >= pixels(16));
+        for (const Corner& corner : quad) right = right && is_near(corner.v - static_cast<double>(matter) * Relief::kMatter, corner.y);
+    }
+    check(right && found.size() == 2, "a floor is cut where it is made of something else");
 }
 
 }  // namespace
 
 int main() {
     test_walls();
-    test_step_in_a_wall();
+    test_floor();
+    test_faces();
+    test_tops();
+    test_doors();
+    test_two_floors();
     test_stairs();
-    test_rails();
-    test_outside();
-    test_tiles();
-    test_ceiling();
+    test_tall_room();
+    test_slopes();
+    test_sky();
     test_lower_rim();
-    test_seams();
-    test_platform();
+    test_meadow();
+    test_matter();
     return result();
 }

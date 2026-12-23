@@ -12,6 +12,7 @@
 #include "core/stopwatch.h"
 #include "draw/drawing.h"
 #include "script/names.h"
+#include "view/effects.h"
 #include "view/lens.h"
 #include "view/lighting.h"
 #include "view/moment.h"
@@ -19,6 +20,7 @@
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
+#include "view/staging.h"
 #include "view/things.h"
 #include "world/picture.h"
 
@@ -37,12 +39,14 @@ public:
     bool ready() const { return things_.complete(); }  // whether this game can be shown like that
     bool on() const { return on_; }                    // whether the present picture is
 
-    // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 0 to leave it to this.
+    ShaderSet& shaders() { return shaders_; }          // for another view that draws in the same way
+
+    // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 4 best, 0 to leave it to this.
     QualityChoice choice;
     std::string report() const;  // what the last pictures were drawn with, for --time
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
-    // Where the picture shows a point of the upper floor.
+    // Where the picture shows a point of the floor.
     TiltedCamera::Point point(double x, double y) const;
     // How a flat picture beside a point of the room has to be scaled and then moved to appear where this view shows that point.
     TiltedCamera::Point follow(double x, double y) const;
@@ -55,7 +59,7 @@ public:
     void uncover();
 
 private:
-    void open(int scale, Quality quality);
+    void open(Quality quality);
     void close();
     bool begin_view();
     void begin_picture();
@@ -64,21 +68,30 @@ private:
     bool take(Layer& layer, const Element& element);
     bool take_tiles(const Layer& layer, TileMapThing& tiles);
     bool take_instance(Layer& layer, const Element& element);
-    bool find_open(const Instance& instance, Stand& stand) const;
-    void find_ceiling(double top, Stand& stand) const;
+    bool leave_out(int sprite, double x, double y);
+    void turn_to(Things::Piece piece, int sprite = -1, double x = 0, double y = 0);
+    void end_piece();
     void join(Stand& stand) const;
     Graphics::Recording record(Layer& layer, const Element& element);
     void draw_curtain(Instance& intro);
     void end();
+    void focus();
     void draw_picture();
     double draw_timed();
-    Quality next_quality();
-    int fitting_scale() const;
-    void set_detail(float detail);
+    struct Step {
+        Quality quality = Quality::kSmallest;
+        int scale = 0;                  // pixels for one of the game that there is time for
+        bool operator!=(const Step& other) const { return quality != other.quality || scale != other.scale; }
+    };
+    Step next_step(const Size& shown);
+    Size shown_size() const;
+    void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
+    bool is_low(double x, double y) const;
     double global(Name name, double otherwise) const;
 
     World& world_;
+    Drawing& drawing_;
     Graphics& graphics_;
     Picture& picture_;
     ShaderSet shaders_;
@@ -86,13 +99,18 @@ private:
     Things things_;
     Lighting lighting_;
     Moment moment_;
+    Staging staging_;
+    Effects effects_;
     Scene scene_;
     Lens lens_;
-    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, frame_, curtain_;
+    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
+    const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool jumped_ = true;                // the game's camera is somewhere else than in the last picture, so nothing eases over
     Quality quality_ = Quality::kSmallest;
-    int scale_ = 0;                     // pixels of the scene for one of the game
+    int scale_ = 0;                     // pixels for one of the game that there is time for,
+    int window_scale_ = 0;              // and as many as the window could show
+    Fitting fitting_;                   // what comes of that
     int64_t pictures_ = 0;
     int place_ = -1;                    // the room of the last picture, on whatever floor
     bool tested_ = false;               // the last picture was drawn a few times to see how long that takes
@@ -101,11 +119,26 @@ private:
     // While the layers are drawn:
     int floor_ = 0;                     // the flat picture that they belong to, Atlas::kPlaces above the ceiling
     const Layer* floors_[4] = {};       // the layers with which the next one begins, and the last one
-    const Layer* wet_[4] = {};          // the layers that can have water: two floors and their pools
-    bool inside_ = false;               // the Draw event of a single thing runs
+    bool inside_ = false;               // the Draw event of a single thing runs,
+    Stand::Mark mark_;                  // and this shadow of the game's own was in it,
+    struct Ripple {
+        int sprite = -1;
+        double y = 0;
+    } ripple_;                          // or this ring around who stands in water.
+    struct Drawn {
+        Graphics::Recording drawing;
+        Things::Piece piece = Things::kItself;
+        int sprite = -1;                // of a link,
+        double x = 0, y = 0;            // and its place
+    };
+    int guest_ = -1;                    // The sprite of somebody else whom it shows, or -1,
+    const ThingType* type_ = nullptr;   // what the thing is,
+    Drawn piece_;                       // and which piece of it is being drawn
+    bool sky_ = false;                  // the night sky is below the upper floor
     std::vector<Stand> stands_;         // what stands in this picture
+    std::vector<Fall> falls_;
     std::vector<Graphics::Recording> over_;  // what is drawn above the ceiling and stands nowhere: it stays flat
-    std::vector<Graphics::Recording> uncovered_;  // what a thing drew before it began to cover the picture
+    std::vector<Drawn> pieces_;         // what a thing drew, before it began to cover the picture
 };
 
 }  // namespace beyond

@@ -92,7 +92,7 @@ void add_dust(Sparks& sparks, const TiltedCamera& camera, const Lighting& lighti
 
 void draw_sparks(Graphics& graphics, const TiltedCamera& camera, const Lighting& lighting, const Moment& moment, int64_t time) {
     const Area& port = graphics.port();
-    graphics.set_view(0, 0, static_cast<float>(TiltedCamera::kWidth), static_cast<float>(TiltedCamera::kHeight), port);
+    graphics.set_view(0, 0, static_cast<float>(camera.width()), static_cast<float>(camera.height()), port);
     graphics.set_blend_factors(5, 2, 1, 2);
     Sparks sparks(graphics, camera);
     const double now = static_cast<double>(time);
@@ -101,7 +101,7 @@ void draw_sparks(Graphics& graphics, const TiltedCamera& camera, const Lighting&
         if (lamp.flame && lamp.sum() > 0) add_embers(sparks, lamp, i, now);
     }
     if (moment.part() > 0) add_find(sparks, moment, now);
-    add_dust(sparks, camera, lighting, now);
+    if (!lighting.rain()) add_dust(sparks, camera, lighting, now);
     graphics.set_blend_mode(0);
 }
 

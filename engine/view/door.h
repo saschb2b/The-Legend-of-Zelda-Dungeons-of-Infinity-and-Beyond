@@ -1,0 +1,41 @@
+// A door between two rooms of the game: a frame that is four tiles wide and three deep, with an opening of two tiles in its middle.
+#pragma once
+
+#include <cstdint>
+
+namespace beyond {
+
+struct Door {
+    static constexpr int kDeep = 24, kWide = 32;  // pixels of the frame. Behind it the way goes on to the next room
+    // As the game counts them. The half ones are on the way from one to another.
+    enum Status : uint8_t {
+        kOpen, kClosed, kLocked, kEntrance, kExit, kMainEntrance, kHalfClosed, kHalfLocked, kSecret, kFound, kCurtain, kUnused
+    };
+
+    double x = 0, y = 0;       // the upper left corner of the frame
+    int across = 0, down = 0;  // the way it leads out: one of them is -1 or 1, the other 0
+    bool lower = false;        // it is on the lower floor
+    bool secret = false;       // and nobody has found it yet
+    // These change without the walls:
+    Status status = kOpen;
+    bool lit = false;          // there is light in the next room
+    int id = -1;               // the game's own number for it
+    bool hole = false;         // blown into the castle's wall: it has no frame, and its picture shows all of it
+
+    // How deep in the way through the wall a place is. 0 if it is not in there.
+    double inside(double at_x, double at_y) const {
+        const double aside = across ? at_y - y : at_x - x;
+        const double deep = across > 0 ? at_x - x : across < 0 ? x + kDeep - at_x : down > 0 ? at_y - y : y + kDeep - at_y;
+        // The next room begins 104 pixels further, or 152 where walls are six tiles deep.
+        const double end = lower ? 88 : 64;
+        return aside > 2 && aside < (across ? 32 : 30) && deep > 0 && deep < end ? deep : 0;
+    }
+
+    // Whether they are the same way through the same wall.
+    bool operator==(const Door& other) const {
+        return x == other.x && y == other.y && across == other.across && down == other.down && lower == other.lower &&
+            secret == other.secret;
+    }
+};
+
+}  // namespace beyond

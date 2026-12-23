@@ -1,0 +1,41 @@
+// What hangs on the walls of a dungeon (carvings.h): where the game's tiles have it, and its faces in the room.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "draw/graphics.h"
+#include "view/carvings.h"
+#include "view/wall_frame.h"
+
+namespace beyond {
+
+class PropBuilder;
+struct Relief;
+struct RoomTiles;
+
+struct Hanging {
+    const Carving* carving = nullptr;
+    WallFrame::Side side = WallFrame::kNorth;
+    bool lower = false;       // on a wall around the lower floor
+    uint8_t map = 0;          // RoomTiles::Map, that has its tiles
+    int column = 0, row = 0;  // the upper left one, from the room's corner
+    int wide = 0, tall = 0;   // pixels, as seen from the front
+    int first = 0;            // the first column of the carving that it shows, in cells
+
+    bool is_turned() const { return side == WallFrame::kWest || side == WallFrame::kEast; }
+    int columns() const { return (is_turned() ? tall : wide) / kTile; }  // tiles in the flat picture
+    int rows() const { return (is_turned() ? wide : tall) / kTile; }
+};
+
+// Only those that are whole.
+std::vector<Hanging> find_hangings(const RoomTiles& tiles);
+
+// Adds faces on a wall to the scenery of a room. On one at the side those further south come later.
+void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners);
+// `x` and `y` are the room's corner.
+void add_hangings(PropBuilder& to, const std::vector<Hanging>& hangings, const Relief& relief, double x, double y);
+
+}  // namespace beyond

@@ -1,0 +1,34 @@
+// How large the scene is drawn for a screen. Plain numbers in and out, so it can be tested by itself.
+#pragma once
+
+#include "view/quality.h"
+
+namespace beyond {
+
+struct Size {
+    int width = 0, height = 0;
+    bool operator==(const Size& other) const { return width == other.width && height == other.height; }
+    bool operator!=(const Size& other) const { return !(*this == other); }
+};
+
+// So many pixels of a canvas show one of the game.
+struct Density {
+    float across = 1, down = 1;
+};
+
+struct Fitting {
+    Size scene;     // the canvas on which it is drawn
+    Size finished;  // what the lens makes of it, for the place on the screen where the game shows the room
+    bool operator!=(const Fitting& other) const { return scene != other.scene || finished != other.finished; }
+};
+
+// Whole numbers of pixels for one of the game which just fill a place of this size.
+int steps_in(const Size& shown);
+
+// For a room that is shown in this size. The finished picture has as many pixels as that, so nobody has to stretch it. So has the scene
+// in full quality, and more in the best one. The others have less to do: 2 to 4 pixels of the scene for one of the game.
+// With fewer steps than the screen could show the scene is coarser.
+constexpr int kLeastSteps = 2, kPlainSteps = 4;
+Fitting fit_to(const Size& shown, Quality quality, int steps);
+
+}  // namespace beyond

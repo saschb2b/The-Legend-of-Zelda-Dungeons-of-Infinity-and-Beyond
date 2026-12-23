@@ -9,7 +9,7 @@
 namespace beyond {
 
 namespace {
-constexpr int kOpensChest = 8, kHoldsUp = 9;  // the game's numbers for what Link does
+constexpr int kOpensChest = 8, kHoldsUp = 9;  // LinkState of the merged game: TreasureOpening and HoldingItem
 constexpr float kPace = 0.05f;                // for each picture
 }  // namespace
 

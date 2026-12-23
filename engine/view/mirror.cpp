@@ -1,18 +1,22 @@
 #include "view/mirror.h"
 
 #include <algorithm>
+#include <cmath>
 
+#include "view/figure_page.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
 
-namespace {
-constexpr int kWidth = static_cast<int>(TiltedCamera::kWidth), kHeight = static_cast<int>(TiltedCamera::kHeight);
-}
-
-void Mirror::open(int scale) {
-    density_ = (scale + 1) / 2;
-    canvas_ = graphics_.add_surface(2 * kWidth * density_, kHeight * density_);
+void Mirror::open(Quality quality, const TiltedCamera& camera, int height) {
+    close();
+    constexpr int kFinest = 2;  // what is seen in water is never sharp
+    const int wide = static_cast<int>(std::lround(camera.width())), high = static_cast<int>(std::lround(camera.height()));
+    has_floors_ = is_full(quality);
+    const int density = has_floors_ ? std::clamp((height + high) / (2 * high), 1, kFinest) : 1;
+    width_ = wide * density;
+    height_ = high * density;
+    canvas_ = graphics_.add_surface(has_floors_ ? 2 * width_ : width_, height_);
 }
 
 void Mirror::close() {
@@ -20,45 +24,107 @@ void Mirror::close() {
     canvas_ = 0;
 }
 
-void Mirror::look(const TiltedCamera& camera, const Matrix& view) {
+void Mirror::look_at(const TiltedCamera& camera, const Matrix& view) {
     graphics_.set_matrix(Graphics::kView, view);
     graphics_.set_matrix(Graphics::kProjection, camera.projection());
     graphics_.set_matrix(Graphics::kWorld, {});
 }
 
-void Mirror::draw(const Sources& from) {
+void Mirror::draw(const Frame& frame) {
     graphics_.set_target(canvas_);
     graphics_.clear(0);
     for (const bool upper : {false, true}) {
-        const int width = kWidth * density_;
-        graphics_.set_view(0, 0, static_cast<float>(kWidth), static_cast<float>(kHeight), {upper ? width : 0, 0, width, kHeight * density_});
-        each_from_the_back(from.stands, upper ? kLevelUpper : kLevelLower, [&](double first, double last) { draw_scenery(from, upper, first, last); },
-                           [&](const Stand& stand) {
-                               if (stand.raised || stand.is_cut() || stand.type->kind != ThingType::kStanding) return;
-                               look(from.camera, from.camera.mirrored(stand.spot, stand.below));
-                               graphics_.draw_recording(stand.drawing, {});
-                           });
+        if (!upper && !has_floors_) continue;
+        graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()),
+                           {upper && has_floors_ ? width_ : 0, 0, width_, height_});
+        castle_.draw(frame, shaders_.noise());
+        if (has_floors_) draw_floor(frame, upper);
     }
     graphics_.reset_target();
 }
 
-void Mirror::draw_scenery(const Sources& from, bool upper, double first, double last) {
-    const TiltedCamera& camera = from.camera;
+void Mirror::draw_floor(const Frame& frame, bool upper) {
+    draw_meadow(frame, upper);
+    each_from_the_back(frame.stands, upper ? kLevelUpper : kLevelLower, RoomModels::kEvery,
+                       [&](double from, double to) { draw_scenery(frame, upper, from, to); },
+                       [&](const Stand& stand) {
+                           if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding) return;
+                           if (stand.form) {
+                               draw_body(frame, upper, stand);
+                               return;
+                           }
+                           look_at(frame.camera, frame.camera.mirrored(stand.spot, -stand.wading.deep));
+                           if (stand.figure.cell.width == 0) {
+                               graphics_.draw_recording(stand.drawing, {});
+                               return;
+                           }
+                           graphics_.set_blend_factors(2, 6, 2, 6);
+                           draw_figure(frame, stand);
+                           graphics_.set_blend_mode(0);
+                       });
+}
+
+// Of who stands in water it is what looks out of it.
+void Mirror::draw_figure(const Frame& frame, const Stand& stand) {
+    Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
+    const float surface = static_cast<float>(stand.spot.foot - stand.wading.deep);
+    if (stand.wading.deep > 0 && place.bottom > surface) {
+        part.bottom -= (part.bottom - part.top) * (place.bottom - surface) / (place.bottom - place.top);
+        place.bottom = surface;
+    }
+    put_part(graphics_, frame.figures.colours(), place, part);
+}
+
+void Mirror::draw_scenery(const Frame& frame, bool upper, double from, double to) {
     const Props::Group group = upper ? Props::kOnUpper : Props::kOnLower;
-    first = std::max(first, camera.y - 64);
-    last = std::min(last, camera.y + kHeight);
-    if (first >= last || !rooms_.has_props(group, first, last)) return;
-    look(camera, camera.ground());
+    from = std::max(from, frame.camera.north() - 32 - Props::kDeepest);
+    to = std::min(to, frame.camera.south());
+    for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
+        if (from >= to || !rooms_.has_props(group, RoomModels::kEvery, from, to, kind)) continue;
+        use(frame, upper, shader_of(kind));
+        rooms_.each_props(group, RoomModels::kEvery, from, to, [&](const RoomModel& room, const Props::Range& range) {
+            graphics_.draw_mesh(room.props_mesh, range.first, range.count, frame.flat);
+        }, kind);
+        end();
+    }
+}
+
+// Blades on the rims of puddles. They hang down behind everybody.
+void Mirror::draw_meadow(const Frame& frame, bool upper) {
+    constexpr double kBeside = 16;
+    bool begun = false;
+    rooms_.each_meadow(upper ? Meadow::kOnUpper : Meadow::kOnLower, RoomModels::kEvery, frame.camera.north() - kBeside, frame.camera.south(),
+                       [&](const RoomModel& room, const Props::Range& range) {
+                           if (!begun) use(frame, upper, ShaderSet::kMeadowMirrored);
+                           begun = true;
+                           put(graphics_, "Rain", frame.lighting.room(room.index).rain ? 1.0f : 0.0f);
+                           graphics_.draw_mesh(room.meadow_mesh, range.first, range.count, frame.flat);
+                       });
+    if (begun) end();
+}
+
+void Mirror::draw_body(const Frame& frame, bool upper, const Stand& stand) {
+    if (stand.cell.width == 0) return;
+    use(frame, upper, shader_of(frame.bodies.grows(stand) ? Props::kPlants : Props::kBodies));
+    frame.bodies.draw(stand, frame.camera, frame.flat, SolidThings::kMirrored);
+    end();
+}
+
+void Mirror::use(const Frame& frame, bool upper, ShaderSet::Kind shader) {
+    const Look look(graphics_, shaders_, frame);
+    look_at(frame.camera, frame.camera.ground());
     graphics_.set_filter(true);
     graphics_.set_blend_factors(2, 6, 2, 6);
-    graphics_.set_shader(shaders_[ShaderSet::kMirrored]);
-    from.scenery.use(graphics_, from.atlas);
-    const Area flat = from.atlas.area(Atlas::kScenery);
-    put(graphics_, "Flat", {static_cast<float>(flat.x), static_cast<float>(flat.y), static_cast<float>(flat.width), static_cast<float>(flat.height)});
-    put(graphics_, "Canvas", {1 / static_cast<float>(from.atlas.width()), 1 / static_cast<float>(from.atlas.height()), 1});
-    put(graphics_, "Lean", {0, static_cast<float>(TiltedCamera::kCosine * camera.upright()), static_cast<float>(-TiltedCamera::kSine * camera.upright())});
+    graphics_.set_shader(shaders_[shader]);
+    look.put_plants();
+    look.put_scenery();
+    look.put_wind();
+    look.put_steps();
+    look.put_lean();
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
-    rooms_.draw_props(group, first, last, from.flat);
+}
+
+void Mirror::end() {
     graphics_.set_shader(-1);
     graphics_.set_filter(false);
     graphics_.set_blend_mode(0);

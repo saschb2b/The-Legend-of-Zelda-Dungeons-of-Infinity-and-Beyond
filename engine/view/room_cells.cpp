@@ -1,0 +1,333 @@
+#include "view/room_cells.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "draw/tiles.h"
+#include "view/growth.h"
+
+namespace beyond {
+
+namespace {
+
+struct Kind {
+    Props::Plane plane;
+    Sheet::Use use;
+};
+constexpr Kind kKinds[RoomTiles::kMaps] = {
+    {Props::kLower, Sheet::kFloor}, {Props::kLower, Sheet::kWall},    {Props::kLower, Sheet::kWall},    {Props::kUpper, Sheet::kFloor},
+    {Props::kUpper, Sheet::kWall},  {Props::kUpper, Sheet::kWall},    {Props::kUpper, Sheet::kWall},    {Props::kUpper, Sheet::kWall},
+    {Props::kOver, Sheet::kOverhead}, {Props::kOver, Sheet::kOverhead}, {Props::kOver, Sheet::kOverhead},
+    {Props::kLower, Sheet::kFloor}, {Props::kUpper, Sheet::kFloor}, {Props::kLower, Sheet::kFloor},
+};
+
+class Reader {
+public:
+    Reader(const Sheet& sheet, const RoomTiles& tiles) : sheet_(sheet), tiles_(tiles) {}
+    RoomCells read();
+
+private:
+    using Map = RoomTiles::Map;
+    PropCell& prop(int plane, int column, int row) {
+        return cells_.props[static_cast<size_t>((plane * tiles_.rows + row) * tiles_.columns + column)];
+    }
+    // Tiles of the room in the grid, which has a rim.
+    size_t at(int column, int row) const { return cells_.grid.at(column + kRim, row + kRim); }
+
+    void read_scenery();
+    void read_hangings();
+    bool hang(int map, int column, int row, int columns, int rows);
+    void read_doorways();
+    void read_grid();
+    void read_matters();
+    void find_liquids();
+    void close_borders();
+    void close_behind_counters();
+    void end_bars();
+    void end_cliffs();
+    void close_beside_doors();
+    void open_ways();
+
+    const Sheet& sheet_;
+    const RoomTiles& tiles_;
+    RoomCells cells_;
+};
+
+RoomCells Reader::read() {
+    read_scenery();
+    read_hangings();
+    read_doorways();
+    read_grid();
+    if (!tiles_.is_outdoors) close_borders();
+    close_beside_doors();
+    close_behind_counters();
+    end_bars();
+    if (tiles_.is_outdoors) end_cliffs();
+    open_ways();
+    read_matters();
+    find_liquids();
+    return std::move(cells_);
+}
+
+void Reader::read_scenery() {
+    cells_.props.assign(static_cast<size_t>(tiles_.columns * tiles_.rows * Props::kPlanes), {});
+    for (int row = 0; row < tiles_.rows; row++) {
+        for (int column = 0; column < tiles_.columns; column++) {
+            const bool cover = tiles_.at(Map::kFloor, column, row) || tiles_.at(Map::kWalls, column, row) ||
+                tiles_.at(Map::kCeiling, column, row);
+            for (int plane = 0; plane < Props::kPlanes; plane++) prop(plane, column, row).cover = cover;
+            const uint32_t wall = tiles_.at(Map::kWalls, column, row);
+            if (!cover) {
+                prop(Props::kLower, column, row).grows = growth_of(tiles_.at(Map::kWaterLower, column, row));
+            } else if (!Sheet::is_rampart(wall) && !Sheet::is_rampart(tiles_.at(Map::kHigher, column, row)) && Sheet::liquid(wall) == Liquid::kNone) {
+                prop(Props::kUpper, column, row).grows = growth_of(tiles_.at(Map::kWater, column, row));
+            }
+            for (int map = 0; map < RoomTiles::kPropMaps; map++) {
+                const auto [plane, use] = kKinds[map];
+                if (cover && plane == Props::kLower) continue;
+                const uint32_t tile = tiles_.at(map, column, row);
+                PropCell& cell = prop(plane, column, row);
+                if (plane != Props::kOver && sheet_.shows_upon(tile)) {
+                    cell.upon = static_cast<uint16_t>(tile & kTileNumber);
+                    cell.layer = static_cast<uint8_t>(map);
+                }
+                if (cell.prop.shape != Prop::kFlat) continue;
+                const Prop found = sheet_.prop(tile, use);
+                if (found.shape == Prop::kFlat) continue;
+                // Crystals in a wall stay part of it.
+                if (found.shape == Prop::kSmall &&
+                    Sheet::is_wall(tiles_.at(plane == Props::kLower ? Map::kWallsLower : Map::kWalls, column, row))) continue;
+                cell.prop = found;
+                cell.rampart = Sheet::is_rampart(tile);
+                cell.first = static_cast<uint8_t>(map);
+                const Matter::Kind matter = sheet_.matter(tile);
+                cell.matter = matter == Matter::kNone ? Matter::kStone : matter;
+            }
+        }
+    }
+}
+
+// What stands in front of one keeps its place in the picture that both would share. Then it stays flat.
+// Takes some tiles of a map out of the picture of its wall. False if scenery stands before them.
+bool Reader::hang(int map, int column, int row, int columns, int rows) {
+    const int plane = kKinds[map].plane;
+    for (int at = 0; at < columns * rows; at++) {
+        const int across = column + at % columns, down = row + at / columns;
+        if (prop(plane, across, down).prop.shape != Prop::kFlat || prop(Props::kOver, across, down).prop.shape != Prop::kFlat) return false;
+    }
+    for (int at = 0; at < columns * rows; at++) prop(plane, column + at % columns, row + at / columns).hung = static_cast<uint8_t>(map + 1);
+    return true;
+}
+
+void Reader::read_hangings() {
+    for (const Hanging& hanging : find_hangings(tiles_)) {
+        if (hang(hanging.map, hanging.column, hanging.row, hanging.columns(), hanging.rows())) cells_.hangings.push_back(hanging);
+    }
+}
+
+void Reader::read_doorways() {
+    for (const Doorway& doorway : find_doorways(tiles_)) {
+        const int columns = doorway.columns(), rows = doorway.rows();
+        if (!hang(doorway.map, doorway.column, doorway.row, columns, rows)) continue;
+        for (int at = 0; at < columns * rows; at++) {
+            if (doorway.is_beam(at % columns, at / columns)) hang(doorway.beam, doorway.column + at % columns, doorway.row + at / columns, 1, 1);
+        }
+        cells_.doorways.push_back(doorway);
+    }
+}
+
+void Reader::read_grid() {
+    CellGrid& grid = cells_.grid;
+    grid.width = tiles_.columns + 2 * kRim;
+    grid.height = tiles_.rows + 2 * kRim;
+    grid.x = tiles_.x - kRim * kTile;
+    grid.y = tiles_.y - kRim * kTile;
+    grid.cells.reserve(static_cast<size_t>(grid.width * grid.height));
+    for (int row = -kRim; row < tiles_.rows + kRim; row++) {
+        for (int column = -kRim; column < tiles_.columns + kRim; column++) {
+            // The rim goes on with the tiles of the room's edge.
+            const int across = std::clamp(column, 0, tiles_.columns - 1), down = std::clamp(row, 0, tiles_.rows - 1);
+            const auto tile = [&](Map map) { return tiles_.at(map, across, down); };
+            const PropCell& over = prop(Props::kOver, across, down);
+            const float x = static_cast<float>(tiles_.x + across * kTile), y = static_cast<float>(tiles_.y + down * kTile);
+            // The game cuts two rows out of the ceiling above a waterfall. The wall still goes on behind the water.
+            const bool falls = std::any_of(tiles_.falls.begin(), tiles_.falls.end(), [&](const Rectangle& fall) {
+                return x >= fall.left && x < fall.right && y >= fall.top && y < fall.bottom;
+            });
+            const bool hidden = Sheet::is_rampart(tile(Map::kHigher));
+            const bool roof = tile(Map::kCeiling) != 0, wall = roof || falls || (!hidden && Sheet::is_wall(tile(Map::kWalls)));
+            const bool flat = over.prop.shape == Prop::kFlat && !over.hung;
+            unsigned cell = 0;
+            if (roof) cell |= kCellRoof;
+            if (wall) cell |= kCellWall;
+            if (roof || (flat && (tile(Map::kHighest) || tile(Map::kHigher)))) cell |= kCellAbove;
+            if (flat && tile(Map::kHigher)) cell |= kCellHigher;
+            if (over.cover && (wall || !Sheet::is_broken(tile(Map::kFloor)))) cell |= kCellCover;
+            if (wall || Sheet::is_wall(tile(Map::kWallsLower)) || Sheet::is_doorway(tile(Map::kDecorLower))) cell |= kCellUnder;
+            if (across == column && down == row) cell |= kCellInner;
+            for (const Map map : {Map::kFloorLower, Map::kWallsLower, Map::kDecorLower, Map::kWaterLower, Map::kLava}) {
+                if (tile(map)) cell |= kCellBed;
+            }
+            for (const Map map : {Map::kWaterLower, Map::kWater, Map::kWalls}) {
+                if (Sheet::liquid(tile(map)) != Liquid::kNone) cell |= kCellWater;
+            }
+            grid.cells.push_back(static_cast<uint16_t>(cell));
+        }
+    }
+}
+
+// The outer two rows of a room belong to its ceiling, also where the level has none of its tiles behind a wall.
+void Reader::close_borders() {
+    constexpr int kBorder = 2;
+    for (int row = -kRim; row < tiles_.rows + kRim; row++) {
+        for (int column = -kRim; column < tiles_.columns + kRim; column++) {
+            const int across = std::clamp(column, 0, tiles_.columns - 1), down = std::clamp(row, 0, tiles_.rows - 1);
+            const int inner_x = std::clamp(across, kBorder, tiles_.columns - 1 - kBorder),
+                inner_y = std::clamp(down, kBorder, tiles_.rows - 1 - kBorder);
+            if (inner_x == across && inner_y == down) continue;
+            uint16_t& cell = cells_.grid.cells[at(column, row)];
+            if (cells_.grid.cells[at(inner_x, inner_y)] & kCellWall) cell =
+                static_cast<uint16_t>(cell | (cell & kCellWall ? 0 : kCellWall | kCellAbove | kCellCover | kCellUnder));
+        }
+    }
+}
+
+// The gate of the last floor has no wall behind its posts.
+void Reader::close_beside_doors() {
+    for (const Doorway& doorway : cells_.doorways) {
+        if (doorway.door.lower) continue;
+        for (int at = 0; at < doorway.columns() * doorway.rows(); at++) {
+            uint16_t& cell = cells_.grid.cells[this->at(doorway.column + at % doorway.columns(), doorway.row + at / doorway.columns())];
+            cell = static_cast<uint16_t>(cell | kCellWall | kCellCover | kCellUnder);
+        }
+    }
+}
+
+// A counter that ends at a wall takes the place of its lowest tiles. The wall goes on behind it.
+void Reader::close_behind_counters() {
+    constexpr int kLongest = 4;  // tiles
+    constexpr uint16_t kAny = kCellWall | kCellUnder;
+    std::vector<uint16_t>& cells = cells_.grid.cells;
+    for (int row = 0; row < tiles_.rows; row++) {
+        for (int column = 0; column < tiles_.columns; column++) {
+            const auto wall = [&](int across, int down) { return static_cast<uint16_t>(cells[at(column + across, row + down)] & kAny); };
+            if (wall(0, 0) || !wall(0, -1)) continue;
+            const int plane = cells[at(column, row)] & kCellCover ? Props::kUpper : Props::kLower;
+            const auto reach = [&](int way) {
+                int steps = 0;
+                while (steps < kLongest && !wall(way * steps, 0) && column + way * steps >= 0 && column + way * steps < tiles_.columns &&
+                       prop(plane, column + way * steps, row).prop.shape != Prop::kFlat) steps++;
+                return steps;
+            };
+            const int left = reach(-1), right = reach(1);
+            if (!wall(-left, 0) || !wall(right, 0) || left + right > kLongest) continue;
+            const uint16_t above = wall(0, -1);
+            for (int across = 1 - left; across < right; across++) {
+                uint16_t& cell = cells[at(column + across, row)];
+                cell = static_cast<uint16_t>(cell | above);
+            }
+        }
+    }
+}
+
+// The bars of a prison go on inside the walls that hold them.
+void Reader::end_bars() {
+    for (int plane = 0; plane < Props::kPlanes; plane++) {
+        for (int row = 0; row < tiles_.rows; row++) {
+            for (int column = 0; column < tiles_.columns; column++) {
+                PropCell& cell = prop(plane, column, row);
+                if (!cell.prop.stands() || cell.prop.piece || cell.matter != Matter::kIron) continue;
+                const int foot = std::clamp(row + cell.prop.rows - 1, 0, tiles_.rows - 1);
+                const uint16_t* const there = &cells_.grid.cells[at(column, foot)];
+                cell.inside = (there[-1] & there[0] & there[1] & (plane == Props::kLower ? kCellUnder : kCellWall)) != 0;
+            }
+        }
+    }
+}
+
+// Those of a room under the open sky end where a room with a ceiling begins.
+void Reader::end_cliffs() {
+    CellGrid& grid = cells_.grid;
+    for (int row = 0; row < grid.height; row++) {
+        for (int column = 0; column < grid.width; column++) {
+            uint16_t& cell = grid.cell(column, row);
+            if (cell & kCellInner) continue;
+            const float x = static_cast<float>(grid.x + column * kTile), y = static_cast<float>(grid.y + row * kTile);
+            const bool other = std::any_of(tiles_.rooms.begin(), tiles_.rooms.end(), [&](const Rectangle& room) {
+                return x >= room.left && x < room.right && y >= room.top && y < room.bottom;
+            });
+            cell = static_cast<uint16_t>(other ? cell | kCellBed : cell & ~kCellBed);
+        }
+    }
+}
+
+void Reader::open_ways() {
+    for (const Door& door : tiles_.doors) {
+        // Two by two tiles in the middle of the frame, on its outer side
+        const int left = static_cast<int>((door.x - tiles_.x) / kTile) + (door.across > 0 ? 0 : 1);
+        const int top = static_cast<int>((door.y - tiles_.y) / kTile) + (door.down > 0 ? 0 : 1);
+        if (door.secret || left < 0 || top < 0 || left + 2 > tiles_.columns || top + 2 > tiles_.rows) continue;
+        for (const size_t way : {at(left, top), at(left + 1, top), at(left, top + 1), at(left + 1, top + 1)}) {
+            cells_.grid.cells[way] = static_cast<uint16_t>(cells_.grid.cells[way] | kCellWay);
+        }
+    }
+}
+
+void Reader::find_liquids() {
+    Rectangle& lava = cells_.lava;
+    for (int row = 0; row < tiles_.rows; row++) {
+        for (int column = 0; column < tiles_.columns; column++) {
+            // The castle's moat lies between its walls.
+            for (const Map map : {Map::kWaterLower, Map::kWater, Map::kWalls}) {
+                Liquid& liquid = cells_.liquids[map == Map::kWaterLower ? 0 : 1];
+                if (liquid == Liquid::kNone) liquid = Sheet::liquid(tiles_.at(map, column, row));
+            }
+            if (!tiles_.at(Map::kLava, column, row)) continue;
+            const float x = static_cast<float>(tiles_.x + column * kTile), y = static_cast<float>(tiles_.y + row * kTile);
+            if (lava.right <= lava.left) lava = {x, y, x, y};
+            lava = {std::min(lava.left, x), lava.top, std::max(lava.right, x + kTile), y + kTile};
+        }
+    }
+}
+
+// What the uppermost tile shows that is part of the relief, for its lower floor, its upper one and its tops.
+void Reader::read_matters() {
+    constexpr int kMost = 6;
+    constexpr int kOrder[CellGrid::kStoreys][kMost] = {
+        {Map::kDecorLower, Map::kWallsLower, Map::kWaterLower, Map::kFloorLower, -1, -1},
+        {Map::kDecor, Map::kWalls, Map::kStairsDecor, Map::kStairs, Map::kWater, Map::kFloor},
+        {Map::kCeiling, Map::kHighest, Map::kHigher, Map::kDecor, Map::kWalls, Map::kFloor},
+    };
+    CellGrid& grid = cells_.grid;
+    grid.matters.assign(grid.cells.size() * CellGrid::kStoreys, Matter::kStone);
+    for (int storey = 0; storey < CellGrid::kStoreys; storey++) {
+        for (int row = 0; row < grid.height; row++) {
+            for (int column = 0; column < grid.width; column++) {
+                const int across = std::clamp(column - kRim, 0, tiles_.columns - 1), down = std::clamp(row - kRim, 0, tiles_.rows - 1);
+                for (const int map : kOrder[storey]) {
+                    if (map < 0) break;
+                    const uint32_t tile = tiles_.at(map, across, down);
+                    if (!tile) continue;
+                    if (map < RoomTiles::kPropMaps) {
+                        // What stands on the floor says nothing about it.
+                        const PropCell& cell = prop(kKinds[map].plane, across, down);
+                        if (cell.shows_upon(map) || cell.shows_prop(map)) continue;
+                    }
+                    const Matter::Kind matter = sheet_.matter(tile);
+                    if (matter == Matter::kNone) continue;
+                    grid.matters[grid.cells.size() * static_cast<size_t>(storey) + grid.at(column, row)] = matter;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+}  // namespace
+
+Props::Plane RoomTiles::plane_of(int map) { return kKinds[map].plane; }
+Sheet::Use RoomTiles::use_of(int map) { return kKinds[map].use; }
+
+RoomCells read_cells(const Sheet& sheet, const RoomTiles& tiles) { return Reader(sheet, tiles).read(); }
+
+}  // namespace beyond

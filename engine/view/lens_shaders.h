@@ -8,12 +8,12 @@ constexpr const char* kReadPlain = R"(
 uniform sampler2D gm_BaseTexture;
 vec4 read(vec2 at) { return texture2D(gm_BaseTexture, at); }
 )";
-// the scene, and in alpha how much shines there,
+// the scene, and in alpha how much shines there: nothing that is merely lit gets so bright (kShoulder in shaders.h),
 constexpr const char* kReadScene = R"(
 uniform sampler2D gm_BaseTexture;
 vec4 read(vec2 at) {
     vec3 colour = texture2D(gm_BaseTexture, at).rgb;
-    return vec4(colour, clamp((max(colour.r, max(colour.g, colour.b)) - 0.8) * 5.0, 0.0, 1.0));
+    return vec4(colour, smoothstep(0.69, 0.80, max(colour.r, max(colour.g, colour.b))));
 }
 )";
 // or only what shines, in its colour.
@@ -44,44 +44,60 @@ vec4 spread() {
     return sum + (read(place + Step * 4.0) + read(place - Step * 4.0)) * 0.043;
 }
 )";
+// Everything that a pixel of a much smaller picture covers, so that nothing between the samples gets lost.
+constexpr const char* kReduce = R"(
+varying vec2 place;
+uniform vec2 Step;      // a third of such a pixel
+vec4 spread() {
+    vec4 sum = vec4(0.0);
+    for (int row = -1; row < 2; row++) {
+        for (int column = -1; column < 2; column++) sum += read(place + vec2(float(column), float(row)) * Step);
+    }
+    return sum / 9.0;
+}
+)";
 constexpr const char* kBlurMain = "void main() { gl_FragColor = spread(); }\n";
 
 // Everything that is in the air, on a small canvas: glow, the halos of the lamps and beams from above. Each only adds as much as is
-// still missing to white. Alpha is how thick mist lies there, which is only seen where there is light.
+// still missing to white. Alpha is how thick mist lies there. All but the glow needs something bright behind it to be seen.
 constexpr const char* kAirMain = R"(
+uniform sampler2D Soft;
 uniform vec4 HaloAt[8];     // the place in the picture, 1 / its size and its strength
 uniform vec4 LampColour[8];
 uniform vec4 Beams;         // colour and strength
 uniform vec4 Drift;         // the corner of the picture in the room, in pictures, the time, and how strong the glow is
+uniform float Aspect;       // how much wider than high the picture is
 #ifdef FULL
-uniform sampler2D Soft;
-uniform vec4 Mist;          // colour and strength
+uniform sampler2D Noise;
+uniform float Mist;
 #endif
 float wave(float at) { return 0.5 + 0.5 * sin(at); }
 void main() {
     vec3 glow = spread().rgb * Drift.w;
     for (int i = 0; i < 8; i++) {
         if (LampColour[i].a <= 0.0) continue;
-        float near = max(1.0 - length((place - HaloAt[i].xy) * vec2(1.143, 1.0)) * HaloAt[i].z, 0.0);
+        float near = max(1.0 - length((place - HaloAt[i].xy) * vec2(Aspect, 1.0)) * HaloAt[i].z, 0.0);
         glow += LampColour[i].rgb * (near * near * near * HaloAt[i].w);
     }
-    vec3 missing = exp(-glow);
+    vec3 missing = exp(-glow), behind = texture2D(Soft, place).rgb;
+    float bright = max(behind.r, max(behind.g, behind.b));
     if (Beams.a > 0.0) {
         float slant = (place.x + Drift.x) * 2.2 - (place.y + Drift.y) * 1.1;
         float beam = 0.55 * smoothstep(0.35, 1.0, wave(slant * 6.2832 - 1.2 + 0.3 * sin(Drift.z * 0.004)));
         beam += 0.45 * smoothstep(0.45, 1.0, wave(slant * 15.1 + 0.8 + 0.4 * sin(Drift.z * 0.0057)));
-        missing *= 1.0 - Beams.rgb * (beam * Beams.a * smoothstep(-0.05, 0.15, place.y) * (1.0 - smoothstep(0.25, 0.85, place.y)));
+        beam *= (0.25 + 0.75 * smoothstep(0.02, 0.13, bright)) * smoothstep(-0.05, 0.15, place.y) * (1.0 - smoothstep(0.25, 0.85, place.y));
+        missing *= 1.0 - Beams.rgb * (beam * Beams.a);
     }
-    gl_FragColor = vec4(1.0 - missing, 0.0);
+    float thick = 0.0;
 #ifdef FULL
-    if (Mist.a > 0.0) {
-        vec2 at = (place + Drift.xy) * vec2(1.143, 1.6);
-        float drift = 0.62 * noise(at * 3.1 + Drift.z * vec2(0.0021, 0.0006)).r + 0.38 * noise(at * 7.3 - Drift.z * vec2(0.0017, -0.0009)).g;
-        vec3 light = texture2D(Soft, place).rgb;
-        float thick = Mist.a * smoothstep(0.38, 0.86, drift) * smoothstep(0.02, 0.25, max(light.r, max(light.g, light.b))) * (1.0 - 0.45 * smoothstep(0.0, 0.45, place.y));
-        gl_FragColor += vec4((Mist.rgb * 0.9 + light * 0.5) * thick, thick);
+    if (Mist > 0.0) {
+        vec2 at = (place + Drift.xy) * vec2(Aspect, 1.6);
+        float drift = 0.62 * texture2D(Noise, at * 0.39 + Drift.z * vec2(0.00026, 0.00008)).r +
+                      0.38 * texture2D(Noise, at * 0.91 - Drift.z * vec2(0.00021, -0.00011)).g;
+        thick = Mist * smoothstep(0.38, 0.86, drift) * smoothstep(0.02, 0.20, bright) * (1.0 - 0.45 * smoothstep(0.0, 0.45, place.y));
     }
 #endif
+    gl_FragColor = vec4(1.0 - missing, thick);
 }
 )";
 
@@ -99,41 +115,31 @@ uniform mat4 gm_Matrices[5];
 uniform vec4 Look;
 uniform vec4 Haze;
 varying vec2 place;
-varying vec2 slow;      // how much haze lies there, and how much light the corners keep
+varying vec3 slow;      // how much haze lies there, how much light the corners keep, and how blurred a row of the picture is
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
     place = in_TextureCoord;
     vec2 edge = place - 0.5;
-    slow = vec2((1.0 - smoothstep(0.0, 0.45, place.y)) * Haze.a, 1.0 - Look.y * smoothstep(0.12, 0.52, dot(edge, edge) * 1.15));
+    slow = vec3((1.0 - smoothstep(0.0, 0.45, place.y)) * Haze.a, 1.0 - Look.y * smoothstep(0.12, 0.52, dot(edge, edge) * 1.15), blurred(place.y));
 }
 )";
 
 // Warm light and cool shadow, and dark corners.
 constexpr const char* kGrading = R"(
 varying vec2 place;
-varying vec2 slow;
-uniform vec4 Look;      // glow, dark corners, saturation
+varying vec3 slow;
+uniform vec4 Look;      // glow, dark corners, saturation, and night
 uniform vec3 Darker;    // what dark colours are multiplied with, and how much more bright ones are
 uniform vec3 Brighter;
 vec3 graded(vec3 colour, float from, float to) {
     float grey = dot(colour, vec3(0.299, 0.587, 0.114));
-    return mix(vec3(grey), colour, Look.z) * ((Darker + Brighter * smoothstep(from, to, grey)) * slow.y);
-}
-)";
-
-// The lens of the smallest quality.
-constexpr const char* kSmallLensMain = R"(
-uniform sampler2D gm_BaseTexture;
-uniform sampler2D Soft;
-uniform sampler2D Wide;
-void main() {
-    vec3 sharp = texture2D(gm_BaseTexture, place).rgb;
-    vec3 soft = texture2D(Soft, place).rgb;
-    vec3 wide = texture2D(Wide, place).rgb;
-    float blur = blurred(place.y);
-    vec3 colour = mix(mix(sharp, soft, min(blur * 2.0, 1.0)), wide, max(blur * 2.0 - 1.0, 0.0));
-    colour = 1.0 - (1.0 - colour) * (1.0 - max(wide - 0.45, 0.0) * Look.x);
-    gl_FragColor = vec4(graded(colour, 0.1, 0.75), 1.0);
+    // At night eyes see few colours but those that a lamp lights, and the green of the meadow.
+    float blind = Look.w * 0.60 * (1.0 - smoothstep(0.12, 0.70, grey)) * (1.0 - smoothstep(-0.02, 0.10, colour.r - colour.b));
+    blind *= 1.0 - 0.75 * smoothstep(-0.30, 0.10, (colour.g - colour.b) / (grey + 0.01));
+    colour = mix(vec3(grey), mix(colour, grey * vec3(0.50, 1.03, 1.28), blind), Look.z) * ((Darker + Brighter * smoothstep(from, to, grey)) * slow.y);
+    // They are used to the dark: only what is darkest gets lighter, so that it can still be read on a small screen in a bright room.
+    grey *= slow.y * 10.0;
+    return colour * (1.0 + Look.w * 0.90 / (1.0 + grey * grey));
 }
 )";
 
@@ -141,17 +147,41 @@ constexpr const char* kLensMain = R"(
 uniform sampler2D gm_BaseTexture;  // alpha is the row in which something stands
 uniform sampler2D Soft;
 uniform sampler2D Air;
-uniform sampler2D Noise;
 uniform vec4 Haze;                 // its colour at the far end
+#ifdef STAGED
+uniform sampler2D Softer;
+#endif
 void main() {
-    vec4 scene = texture2D(gm_BaseTexture, place);
-    vec3 colour = mix(scene.rgb, texture2D(Soft, place).rgb, min(blurred(scene.a) * 2.0, 1.0)) * 1.25;
-    colour = min(mix(colour, Haze.rgb, slow.x), 1.0);
-    vec4 air = texture2D(Air, place);
-    colour *= 1.0 - air.a;
+    vec2 at = place;
+#ifdef STAGED
+    at = turned(at);
+#endif
+    vec4 scene = texture2D(gm_BaseTexture, at), air = texture2D(Air, at);
+#ifdef SMALL
+    float blur = slow.z;
+#else
+    float blur = blurred(scene.a);
+#endif
+    vec3 soft = texture2D(Soft, at).rgb, colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
+#ifdef STAGED
+    float much = Beside.x * away * 2.0;
+    colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
+#endif
+    colour = mix(colour, Haze.rgb, slow.x);
+#ifdef FULL
+    colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a);
+#endif
+    colour = min(colour, 1.0);
     colour += air.rgb * (1.0 - colour);
+    colour = graded(colour, 0.05, 0.6);
+#ifdef STAGED
+    colour = staged(colour);
+#endif
+#ifndef SMALL
     // A little noise against rings on plain floors.
-    gl_FragColor = vec4(graded(colour, 0.05, 0.6) + (texture2D(Noise, gl_FragCoord.xy / 64.0).r - 0.5) * 0.007, 1.0);
+    colour += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.007;
+#endif
+    gl_FragColor = vec4(colour, 1.0);
 }
 )";
 

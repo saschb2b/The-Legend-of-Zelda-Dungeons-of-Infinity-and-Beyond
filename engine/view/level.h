@@ -1,0 +1,64 @@
+// The game's own data about its present floor: where the rooms lie and what kind they are, their stairs, doors and waterfalls, and the
+// maps with their tiles.
+#pragma once
+
+#include <vector>
+
+#include "draw/graphics.h"
+#include "script/names.h"
+#include "view/cells.h"
+#include "view/door.h"
+#include "view/room_cells.h"
+#include "world/layers.h"
+
+namespace beyond {
+
+class World;
+
+class Level {
+public:
+    explicit Level(World& world);
+
+    struct Room {
+        double x = 0, y = 0;                             // in the engine's room
+        int column = 0, row = 0, columns = 0, rows = 0;  // its tiles on the maps
+        bool is_outdoors = false;                        // the village itself
+        bool is_house = false;                           // one of those there or in the town of the dwarves
+        double right() const { return x + columns * kTile; }
+        double bottom() const { return y + rows * kTile; }
+        bool operator==(const Room& other) const {
+            return x == other.x && y == other.y && column == other.column && row == other.row && columns == other.columns &&
+                rows == other.rows;
+        }
+    };
+
+    int floor() const;
+    int here() const;   // the number of the player's room
+    int next() const;   // and of the one that is being entered, -1 for none
+    int rooms() const;  // how many the floor has
+    bool find_room(int index, Room& room) const;
+    std::vector<Stairs> stairs_of(int index) const;
+    std::vector<Door> doors() const;      // of the rooms that are awake
+    std::vector<Door> all_doors() const;  // the game sends the things in a room to sleep when the player leaves it
+    std::vector<Door> holes() const;      // that somebody has blown into the castle's wall. No room is built after them
+    std::vector<Rectangle> falls() const;
+    const TileMapThing* find_map(int map) const;  // RoomTiles::Map. nullptr if the game has not made it yet
+
+private:
+    // The game's own names for what this reads.
+    struct Known {
+        explicit Known(Names& names);
+        Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width;
+        Name kind, sort, passage, status, floor, opened, light;
+        Name maps[RoomTiles::kMaps];
+    };
+    const Value* global(Name name) const;
+    const Value* room_data(int index) const;
+    bool read_door(Instance& instance, Door& door) const;
+
+    World& world_;
+    const Known known_;
+    const int waterfall_, door_, wall_door_;  // objects, or -1
+};
+
+}  // namespace beyond

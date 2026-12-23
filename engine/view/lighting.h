@@ -5,9 +5,11 @@
 #include <vector>
 
 #include "script/names.h"
+#include "view/cells.h"
 #include "view/lamps.h"
 #include "view/mood.h"
-#include "view/quality.h"
+#include "view/night.h"
+#include "view/torches.h"
 
 namespace beyond {
 
@@ -15,19 +17,35 @@ class Moment;
 class RoomModels;
 class World;
 struct RoomModel;
+struct Stage;
 
 class Lighting {
 public:
-    // The main light shines from here. It is not where the shadows say: those of the flat pictures fall to the south, and the walls
-    // that the camera sees must not be dark.
-    static constexpr float kKeyFrom[3] = {-0.55f, 0.22f, 0.806f};
+    // The main light: the way to it, 1 long, the way to where one sees it in what shines, and how far its shadows fall to the right and
+    // down for every pixel of height.
+    struct Sun {
+        float from[3], shine[3];
+        float across, down;
+    };
+    // By day these two do not fit together: the shadows of the flat pictures fall to the south, and the walls that the camera sees must
+    // not be dark.
+    static constexpr Sun kDay{{-0.55f, 0.22f, 0.806f}, {-0.55f, 0.22f, 0.806f}, static_cast<float>(kShadowAcross), static_cast<float>(kShadowDown)};
 
     Lighting(World& world, const RoomModels& rooms);
 
-    // Before a picture with its upper left corner here. `time` counts the pictures. In the smallest quality only the mood of the
-    // finished picture is worked out.
-    void update(double x, double y, int64_t time, const Moment& moment, Quality quality);
+    // Before a picture with its upper left corner here. `time` counts the pictures.
+    void update(double x, double y, int64_t time, const Moment& moment, const Stage& stage);
     void clear();  // the next picture has nothing in common with this one
+    // Instead of that for a place that is no room of the game: everything is as it is given here, and the first lamps are the strongest.
+    // It is so `wet`, from 0 to 1, and while it is a few clouds travel over it.
+    void set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time);
+    // Lamps that are not the game's, like the flash of an explosion. Set them before every update, with names below -100.
+    struct Guest {
+        int name;
+        Lamp lamp;
+        float weight;
+    };
+    std::vector<Guest> guests;
 
     struct Room {
         int index = -1;
@@ -40,29 +58,35 @@ public:
     const Mood& mood() const { return mood_; }  // of the whole picture, for what is in the air
     float open() const { return open_; }
     bool rain() const { return rain_; }
+    bool flash() const { return night_.strikes(); }  // of lightning
     const Lamps& lamps() const { return lamps_; }
+    const Sun& sun() const { return sun_; }
+    // The clouds and the lightning while it rains, how wet everything is, and how much of the main light comes through at a place.
+    const Night& night() const { return night_; }
+    float wet() const { return wet_; }
+    float sky() const { return sky_; }
+    float clouds() const { return clouds_; }  // how bright they are
+    float moonlight(double x, double y) const;
+    const Torches& torches() const { return torches_; }
 
-    // The light on something that stands: one for the whole figure and one for its edge on the side of the strongest lamp.
-    struct Figure {
-        Colour light, edge;
-        float across = 0, down = 0;  // the way to that lamp in the picture, about 1 long
-    };
-    Figure figure(double x, double y, double z) const;
     Colour away_from_lamps(double x, double y) const;  // of rain and leaves, which are everywhere
 
 private:
     const Value* global(Name name) const;
+    void update_night(int64_t time);
     Mood kind_of_mood(int room, int floor) const;
-    Room& update_room(const RoomModel& model, int floor, float moment);
+    void update_room(const RoomModel& model, int floor, float moment, const Stage& stage);
     void mix_moods(double x, double y);
-    void add_lamps(const Room& room, double x, double y, int64_t time);
+    void add_lamps(const Room& room, float present, double x, double y, int64_t time);
     void add_room_light(const Room& room, const RoomModel& model, double x, double y);
-    void add_player_light();
-    void add(int name, Lamp lamp, float weight);
+    void add_player_light(int64_t time);
+    void hang(double x, double y, Lamp& lamp) const;
+    float floor_at(double x, double y) const;
+    void add(int name, Lamp lamp, float weight, float present = 1);
 
     World& world_;
     const RoomModels& rooms_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_;
     const int link_, intro_;
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1)};
@@ -70,7 +94,14 @@ private:
     Mood mood_;
     float open_ = 1;
     float dimmed_ = 1;    // the lamps, while something found is held up
-    bool rain_ = false, flash_ = false, fresh_ = true;
+    Sun sun_ = kDay;
+    Night night_;
+    Torches torches_;
+    float sky_ = 0;       // how far the clouds are open,
+    float clouds_ = 0;    // and how bright
+    float wet_ = 0;
+    float time_ = 0;      // as the shaders count it
+    bool rain_ = false, fresh_ = true;
     int on_floor_ = -1;
     double x_ = 0, y_ = 0;
 };
