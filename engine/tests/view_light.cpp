@@ -1,0 +1,278 @@
+// What the HD-2D view works out with plain numbers: which lamps light a picture (view/lamps.h), where the camera shows a point
+// (view/camera.h), and the moods (view/mood.h).
+#include <cmath>
+#include <set>
+
+#include "system_checks.h"
+#include "view/camera.h"
+#include "view/lamps.h"
+#include "view/relief.h"
+
+using namespace beyond;
+
+namespace {
+
+bool is_near(double a, double b, double most = 0.001) { return std::fabs(a - b) <= most; }
+
+Lamp lamp_at(float x, bool casts = false) {
+    Lamp lamp;
+    lamp.x = x;
+    lamp.reach = 80;
+    lamp.colour = {1, 1, 1};
+    lamp.casts = casts;
+    return lamp;
+}
+
+struct Given {
+    int name;
+    float weight;
+    bool casts = false;
+};
+// The x of each lamp is its name, so that it can be found again.
+void show(Lamps& lamps, const std::vector<Given>& all, bool jumped = false) {
+    lamps.begin(jumped);
+    for (const Given& one : all) lamps.add(one.name, lamp_at(static_cast<float>(one.name), one.casts), one.weight);
+    lamps.choose();
+}
+int place_of(const Lamps& lamps, int name) {
+    for (int place = 0; place < Lamps::kMost; place++) {
+        if (lamps.at(place).sum() > 0 && lamps.at(place).x == static_cast<float>(name)) return place;
+    }
+    return -1;
+}
+float light_of(const Lamps& lamps, int name) {
+    const int place = place_of(lamps, name);
+    return place < 0 ? 0 : lamps.at(place).colour.red;
+}
+
+// --- Lamps -----------------------------------------------------------------------------------------------------------
+
+void test_reach() {
+    const Lamp lamp = lamp_at(100);
+    check(lamp.arrive(100, 0, 0).part == 1, "all of a lamp's light arrives where it is");
+    check(lamp.arrive(180, 0, 0).part == 0 && lamp.arrive(500, 0, 0).part == 0, "and nothing beyond its reach");
+    const Lamp::Arrival half = lamp.arrive(140, 0, 0);
+    check(half.part > 0.4f && half.part < 0.7f && half.across == -40 && half.down == 0, "in between it is something, and the way to it is known");
+}
+
+void test_strongest() {
+    Lamps lamps;
+    std::vector<Given> all;
+    for (int i = 1; i <= 12; i++) all.push_back({i, static_cast<float>(i)});
+    show(lamps, all, true);
+    bool right = true;
+    for (int i = 1; i <= 12; i++) right = right && light_of(lamps, i) == (i > 4 ? 1.0f : 0.0f);
+    check(right, "the eight strongest light the picture, at once after a jump");
+
+    // One that was too weak passes the weakest of the eight.
+    all[3].weight = 5.5f;
+    show(lamps, all);
+    check(place_of(lamps, 4) < 0 && light_of(lamps, 5) == 1, "a little stronger is not enough to take the place of another");
+    all[3].weight = 9;
+    float last = 1;
+    int steps = 0;
+    bool falls = true, waits = true;
+    for (; light_of(lamps, 5) > 0 && steps < 50; steps++) {
+        show(lamps, all);
+        const float now = light_of(lamps, 5);
+        falls = falls && last - now < 0.11f;
+        waits = waits && (now == 0 || light_of(lamps, 4) == 0);
+        last = now;
+    }
+    check(steps >= 9 && steps < 50 && falls, "one that loses its place fades out");
+    check(waits, "before the other begins");
+    for (steps = 0; light_of(lamps, 4) < 1 && steps < 50; steps++) {
+        const float before = light_of(lamps, 4);
+        show(lamps, all);
+        check(light_of(lamps, 4) - before < 0.11f, "which fades in");
+    }
+    check(steps >= 8 && steps < 50, "over some pictures");
+}
+
+void test_sudden() {
+    Lamps lamps;
+    show(lamps, {{1, 1}, {2, 1}}, true);
+    show(lamps, {{1, 1}, {2, 1}, {7, 0.1f}});
+    check(light_of(lamps, 7) == 1, "a light that has just been lit is there at once, like an explosion");
+    show(lamps, {{1, 1}, {7, 0.1f}});
+    check(light_of(lamps, 2) == 0, "and one that the game has put out is gone at once");
+
+    std::vector<Given> all;
+    for (int i = 1; i <= 8; i++) all.push_back({i, 1});
+    show(lamps, all, true);
+    all.push_back({20, 5});
+    show(lamps, all);
+    int lit = 0;
+    for (int place = 0; place < Lamps::kMost; place++) lit += lamps.at(place).sum() > 0;
+    check(lit == Lamps::kMost, "there are never more than eight");
+}
+
+void test_shadows() {
+    Lamps lamps;
+    std::vector<Given> all{{1, 9}, {2, 8, true}, {3, 7, true}, {4, 6, true}, {5, 5, true}};
+    show(lamps, all, true);
+    std::set<int> casting;
+    for (int place = 0; place < Lamps::kShadows; place++) {
+        check(lamps.shadow(place) == 1, "the first places throw shadows");
+        casting.insert(static_cast<int>(lamps.at(place).x));
+    }
+    check(casting == std::set<int>{2, 3, 4}, "and belong to the strongest that can");
+    check(place_of(lamps, 1) >= Lamps::kShadows, "others come behind them");
+    const int place = place_of(lamps, 3);
+
+    all[1].weight = 2;  // the lamp 2 gets weak, and 5 takes its shadows
+    bool stays = true, gentle = true;
+    float before[Lamps::kShadows] = {1, 1, 1};
+    for (int i = 0; i < 40; i++) {
+        show(lamps, all);
+        stays = stays && place_of(lamps, 3) == place && lamps.shadow(place) == 1;
+        for (int at = 0; at < Lamps::kShadows; at++) {
+            gentle = gentle && std::fabs(lamps.shadow(at) - before[at]) < 0.11f;
+            before[at] = lamps.shadow(at);
+        }
+    }
+    check(stays, "whose shadows stay in their place while others change");
+    check(gentle, "and none comes or goes at once");
+    check(place_of(lamps, 5) < Lamps::kShadows && place_of(lamps, 2) >= Lamps::kShadows, "in the end the stronger one throws them");
+}
+
+void test_no_lamps() {
+    Lamps lamps;
+    show(lamps, {}, true);
+    bool dark = true;
+    for (int place = 0; place < Lamps::kMost; place++) dark = dark && lamps.at(place).sum() == 0;
+    for (int place = 0; place < Lamps::kShadows; place++) dark = dark && lamps.shadow(place) == 0;
+    check(dark, "a room without lamps has none");
+}
+
+// --- The camera ------------------------------------------------------------------------------------------------------
+
+// Where a matrix and the lens put a point, in pixels of the flat picture.
+TiltedCamera::Point through(const Matrix& view, const Matrix& projection, double x, double y, double z) {
+    const Matrix whole = view * projection;
+    const auto at = [&](int column) { return x * whole.at[column] + y * whole.at[4 + column] + z * whole.at[8 + column] + whole.at[12 + column]; };
+    const double far = at(3);
+    // A surface shows what is up as its lower rows, which the matrices have taken into account.
+    return {(at(0) / far + 1) * TiltedCamera::kWidth / 2, (at(1) / far + 1) * TiltedCamera::kHeight / 2, 1};
+}
+
+void test_floor() {
+    TiltedCamera camera;
+    camera.x = 300;
+    camera.y = 500;
+    camera.aim(0);
+    const double left = camera.x, middle = camera.x + TiltedCamera::kWidth / 2, bottom = camera.y + TiltedCamera::kHeight;
+    check(is_near(camera.project(middle, bottom, 0).y, TiltedCamera::kHeight), "the floor meets the bottom of the picture");
+    check(is_near(camera.project(middle, camera.y, 0).y, 0), "and its top where a room goes on");
+    check(is_near(camera.project(middle, camera.y + 100, 0).x, TiltedCamera::kWidth / 2), "the middle stays in the middle");
+    check(camera.project(left, bottom, 0).size > camera.project(left, camera.y, 0).size, "what is nearer is larger");
+    camera.aim(1);
+    check(is_near(camera.project(middle, camera.y, kWallHeight).y, 0), "at the end of a room the top of the picture meets the raised wall");
+}
+
+void test_one_place() {
+    TiltedCamera camera;
+    camera.x = 40;
+    camera.y = 900;
+    camera.aim(0.4);
+    camera.follow(0.7, -0.5, 1);
+    bool same = true;
+    for (const double height : {-22.0, 0.0, 34.0}) {
+        for (const double x : {40.0, 100.0, 290.0}) {
+            for (const double y : {900.0, 1010.0, 1120.0}) {
+                const TiltedCamera::Point asked = camera.project(x, y, height);
+                const TiltedCamera::Point raised = through(camera.ground(), camera.projection(), x, y, height);
+                const TiltedCamera::Point spread = through(camera.ground(height), camera.projection(), x, y, 0);
+                Spot spot;
+                spot.y = spot.order = y;
+                spot.z = height;
+                spot.foot = y;
+                const TiltedCamera::Point standing = through(camera.standing(spot), camera.projection(), x, y, 0);
+                for (const TiltedCamera::Point& other : {raised, spread, standing}) {
+                    same = same && is_near(other.x, asked.x, 0.01) && is_near(other.y, asked.y, 0.01);
+                }
+            }
+        }
+    }
+    check(same, "raised faces, flat pictures and what stands meet where the camera says that a point is");
+}
+
+void test_what_stands() {
+    TiltedCamera camera;
+    camera.aim(1);
+    Spot spot;
+    spot.y = spot.foot = spot.order = 120;
+    const Matrix view = camera.standing(spot), lens = camera.projection();
+    const TiltedCamera::Point foot = through(view, lens, 100, 120, 0), head = through(view, lens, 100, 100, 0), side = through(view, lens, 120, 120, 0);
+    check(is_near(foot.x, head.x), "what stands is upright");
+    check(is_near(foot.y - head.y, side.x - foot.x, 0.01), "and keeps its shape");
+    const TiltedCamera::Point mirrored = through(camera.mirrored(spot, 0), lens, 100, 100, 0);
+    check(is_near(mirrored.y - foot.y, foot.y - head.y, 0.01) && is_near(mirrored.x, foot.x), "the floor mirrors it under its feet");
+}
+
+void test_eye() {
+    TiltedCamera camera;
+    camera.aim(1);
+    const TiltedCamera::Point floor = camera.project(50, 60, 0), wall = camera.project(50, 60, kWallHeight);
+    camera.follow(1, 1, 0.06);
+    const double first = wall.x - camera.project(50, 60, kWallHeight).x;
+    camera.follow(1, 1, 1);
+    const double whole = wall.x - camera.project(50, 60, kWallHeight).x;
+    check(first > 0 && first < whole * 0.1, "the eye follows the player slowly");
+    check(whole > 2, "so that what is high moves");
+    const TiltedCamera::Point after = camera.project(50, 60, 0);
+    check(is_near(after.x, floor.x) && is_near(after.y, floor.y), "while the floor stays where it was");
+    camera.look_straight();
+    check(is_near(camera.project(50, 60, kWallHeight).x, wall.x), "or not at all");
+}
+
+void test_behind_the_eye() {
+    TiltedCamera camera;
+    camera.aim(1);
+    double last = 0;
+    bool falls = true;
+    for (double y = 0; y < 5000; y += 50) {
+        const TiltedCamera::Point at = camera.project(100, y, 0);
+        falls = falls && at.y >= last && at.size > 0;
+        last = at.y;
+    }
+    check(falls && last > 2 * TiltedCamera::kHeight, "what lies behind the eye is below the picture and not above it");
+}
+
+// --- Moods -----------------------------------------------------------------------------------------------------------
+
+void test_moods() {
+    bool light = true;
+    const auto look = [&](const Mood& mood) {
+        const auto has = [](const Colour& colour) { return colour.red + colour.green + colour.blue; };
+        // Nobody may get lost: a white figure has at least a third of its brightness left without any lamp.
+        light = light && has(mood.ambient) + has(mood.key) > 1 && mood.saturation > 0.5f && mood.glow >= 0 && mood.haze_strength <= 1;
+    };
+    for (int floor = 0; floor <= 13; floor++) {
+        look(mood_of(floor));
+        look(mood_of_a_boss(floor));
+        look(mood_of_a_camp(floor));
+    }
+    look(mood_of_a_house());
+    check(light, "every floor, boss and camp has a mood in which something can be seen");
+    const Mood &a = mood_of(3), &b = mood_of(7), half = mix(a, b, 0.5f);
+    check(is_near(mix(a, b, 0).ambient.red, a.ambient.red) && is_near(mix(a, b, 1).ambient.red, b.ambient.red), "moods can be mixed");
+    check(is_near(half.key.green, (a.key.green + b.key.green) / 2) && is_near(half.halo, (a.halo + b.halo) / 2), "in every number");
+}
+
+}  // namespace
+
+int main() {
+    test_reach();
+    test_strongest();
+    test_sudden();
+    test_shadows();
+    test_no_lamps();
+    test_floor();
+    test_one_place();
+    test_what_stands();
+    test_eye();
+    test_behind_the_eye();
+    test_moods();
+    return result();
+}

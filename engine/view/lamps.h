@@ -1,0 +1,76 @@
+// The lamps of a picture. The game knows up to 48 in every room, and the graphics processor can only follow a few of them for each
+// pixel. This picks the strongest near the picture. Which these are changes all the time, so every one fades in and out.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <vector>
+
+#include "view/mood.h"
+
+namespace beyond {
+
+struct Lamp {
+    // The light comes from a place this far above the flame, so that it reaches the wall which the flame hangs on.
+    static constexpr float kAbove = 15;
+    float x = 0, y = 0, z = 0;  // of that place in the room, z over the upper floor
+    float reach = 1;            // pixels to where nothing of it arrives any more
+    Colour colour;
+    float halo = 0;             // how much the air around it shines
+    bool flame = false;         // has embers
+    bool casts = false;         // shadows
+    bool on_scenery = false;    // stands on a table or the like, so it throws no shadow of scenery
+
+    // How much of its light arrives at a point, from 0 to 1, and the way to it over the floor.
+    struct Arrival {
+        float part = 0, across = 0, down = 0;
+    };
+    Arrival arrive(float at_x, float at_y, float at_z) const;
+    float sum() const { return colour.red + colour.green + colour.blue; }
+};
+
+class Lamps {
+public:
+    static constexpr int kMost = 8;     // that light a picture
+    static constexpr int kShadows = 3;  // of these throw shadows, and stand in the first places
+
+    // At the beginning of a picture. After a jump of the camera nothing fades.
+    void begin(bool jumped);
+    // One that could be seen. The game keeps its lamps in the order of numbers, so `name` is the same in every picture.
+    void add(int name, const Lamp& lamp, float weight);
+    // When all are known.
+    void choose();
+
+    // What has been chosen, with the colours faded. Places without a lamp are black.
+    const Lamp& at(int place) const { return shown_[place]; }
+    float shadow(int place) const { return shadows_[place]; }  // how strong the shadows of one of the first are
+
+private:
+    struct Held {
+        int name;
+        Lamp lamp;
+        float weight;
+        float strength;       // from 0 to 1
+        int channel = -1;     // of the shadows that it has
+        float shadow = 0;     // and how strong they are
+        bool wanted = true;
+        bool sudden = true;   // was lit in this picture, so nothing of it fades in
+    };
+    struct Candidate {
+        int name;
+        Lamp lamp;
+        float weight;
+    };
+    void hold();
+    void give_channels();
+    void place();
+
+    std::vector<Candidate> candidates_;
+    std::vector<int> known_;  // the names of the last picture
+    std::vector<Held> held_;
+    bool jumped_ = true;
+    Lamp shown_[kMost];
+    float shadows_[kShadows] = {};
+};
+
+}  // namespace beyond

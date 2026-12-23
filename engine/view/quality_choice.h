@@ -1,0 +1,63 @@
+// Which quality suits this computer, for a player who leaves that to the program.
+//
+// It is measured how long the view really takes for a picture. What the other qualities would take is a known multiple of that. The
+// program keeps the result with the settings, so that the next game begins with it, and still looks a few times whether it holds. After
+// that it only looks again where many pictures come too late: a village asks for more than a cellar.
+//
+// A graphics processor with little to do gets slower to save energy, and then every picture takes longer. So a quality that was chosen
+// is only given up if the pictures really come too late as well.
+//
+// Plain numbers in and out, so it can be tested by itself.
+#pragma once
+
+#include "view/quality.h"
+
+namespace beyond {
+
+class QualityChoice {
+public:
+    static constexpr int kSamples = 9;         // pictures for one verdict
+    static constexpr double kMost = 0.010;     // seconds. The rest of a sixtieth belongs to the game and to the way to the screen
+    static constexpr double kLate = 0.020;     // seconds from one picture to the next
+    static constexpr double kCosts[kQualities] = {0.7, 1, 2.2};  // for one picture, in relation to each other (docs/VIEW.md)
+
+    // What suited the last time, with canvases of this scale (HdView). 0 if nothing is known yet.
+    struct Found {
+        int scale = 0;
+        Quality quality = Quality::kFull;
+    };
+
+    // Before that everything is drawn in the best quality and nothing is measured: a test has to give the same pictures on every computer.
+    void switch_on(const Found& found);
+    bool on() const { return on_; }
+
+    // Before every picture. With canvases of another scale everything begins anew.
+    void begin(int scale);
+    Quality best() const { return found_.quality; }
+    // The result for the settings. Each change is given only once.
+    bool take_news(Found& found);
+
+    bool unknown() const { return on_ && !known_; }         // not even a guess: one picture should be drawn a few times
+    bool wants_time() const { return on_ && looks_ > 0; }   // of some of the next pictures
+    void add(Quality quality, double seconds);
+    void pass(double seconds);                              // since the last picture, at every one
+    void decide();                                          // with fewer samples, if they take too long
+    double seconds() const { return seconds_; }             // for a picture, at the last verdict
+
+private:
+    static constexpr int kLooks = 3;
+
+    bool is_late() const { return late_ * 5 > pictures_; }
+
+    bool on_ = false, known_ = false, news_ = false;
+    Found found_;
+    Quality measured_ = Quality::kFull;  // that the samples belong to
+    int slow_ = kQualities;              // the lowest one that was really too slow
+    int looks_ = 0;                      // verdicts still to come
+    int count_ = 0;
+    double times_[kSamples] = {};
+    int pictures_ = 0, late_ = 0;        // since the last verdict
+    double seconds_ = 0;
+};
+
+}  // namespace beyond
