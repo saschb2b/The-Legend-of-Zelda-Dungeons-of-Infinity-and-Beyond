@@ -104,7 +104,8 @@ Value run_Light_At(Call& call) { return Light_At(call.real(0), call.real(1), cal
 - `get`, `set`, `change` (for `+=`), `make` (for `a[i] = …`, where the array may be new) reach variables. `get_x(who)`, `set_x(who, value)` reach GameMaker's own ones.
 - `add`, `less`, `equal` … stand where the kinds are open. Two numbers are added with `+`. Comparing always asks a function, because numbers that are nearly equal count as equal (`less(a, b)`).
 - `real`, `yes`, `text` … turn a `Value` into the type that is needed, as the scripts' rules want it.
-- A name that C++ or the headers use already has a `_` behind it. Functions inside of others are called `OUTER_name`, a function without a name gets one from what it is stored in.
+- Functions inside of others are called `OUTER_name`, a function without a name gets one from what it is stored in.
+- Scripts may use every name. One that already means something, in C++, in our headers (`Place`, `Call`) or in what the compiler writes itself (`less`, `value_1`), gets a `_` behind it, and one that begins with `__` a `u` in front. `cpp.py` reads the headers for this each time, so a new name in them needs no entry anywhere. Macros of the system can come from anywhere, so a file takes back those that it needs as names, with `#undef` at its beginning.
 - `Lent` arguments are those of library functions: the value stays with the caller, nothing is counted. `Given` are the arguments of a function that uses `argument[n]`.
 - `value_1`, `value_2` … are parts that had to be worked out first.
 

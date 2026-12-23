@@ -11,6 +11,8 @@
 | [docs/WORLD.md](docs/WORLD.md) | Steps, instances, layers, collisions |
 | [docs/PICTURE.md](docs/PICTURE.md) | Drawing |
 | [docs/VIEW.md](docs/VIEW.md) | The HD-2D view: how the rooms become models with light |
+| [docs/INTERFACE.md](docs/INTERFACE.md) | What lies over the picture: messages, hearts, prices, prompts |
+| [docs/MENUS.md](docs/MENUS.md) | The pages: menus, options, pause, map |
 | [docs/SYSTEM.md](docs/SYSTEM.md) | Command line, input, sound, files |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | What a player opens on each system, and where the game comes from |
 | [docs/LIBRARY.md](docs/LIBRARY.md) | Details of the functions |
