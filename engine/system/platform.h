@@ -1,6 +1,7 @@
 // What scripts want to know from the system besides window, input, files and sound.
 #pragma once
 
+#include <cstdio>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,10 @@ void set_clipboard(const std::string& text);
 // Whether the player probably has nothing but fingers: a phone, a tablet, or the browser on one.
 bool made_for_fingers();
 
+// Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.
+// Known when the window is open.
+bool has_windows();
+
 // Fills in how much of each edge of the display a notch or round corners cover, and whether the player wants less movement. Nothing
 // changes where the system says nothing of that.
 struct TouchScreen;
@@ -29,5 +34,8 @@ void pulse(double strength);
 
 // One line on the standard output, right away. That belongs to show_debug_message(), all other messages go to log_line().
 void print_line(std::string_view text);
+
+// The standard output for bytes instead of lines. From then on print_line() writes to the error output. nullptr if that fails.
+FILE* take_standard_output();
 
 }  // namespace beyond

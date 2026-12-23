@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "system/platform.h"
 #include "system/window.h"
 #include "tests/no_window.h"
 #include "tests/system_checks.h"
@@ -205,6 +206,34 @@ void check_fixed() {
     window.close();
 }
 
+SDL_Event press(SDL_Scancode key, int with = KMOD_NONE, int repeat = 0) {
+    SDL_Event event{};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.scancode = key;
+    event.key.keysym.mod = static_cast<Uint16>(with);
+    event.key.repeat = static_cast<Uint8>(repeat);
+    return event;
+}
+
+// The keys that change between a window and the full screen, wherever there are windows.
+void check_switch() {
+    Window window;
+    WindowSettings settings = settings_for(800, 600);
+    settings.hidden = false;
+    if (!open(window, settings, "open")) return;
+    if (has_windows()) {
+        check(window.take_switch(press(SDL_SCANCODE_F11)) && window.full_screen(), "F11 fills the screen");
+        check(window.take_switch(press(SDL_SCANCODE_F11, KMOD_NONE, 1)) && window.full_screen(), "once for each press");
+        check(window.take_switch(press(SDL_SCANCODE_RETURN, KMOD_LALT)) && !window.full_screen(), "ALT and ENTER lead back");
+    }
+    check(!window.take_switch(press(SDL_SCANCODE_RETURN)) && !window.full_screen(), "ENTER alone is the game's");
+    window.close();
+    settings.fixed = true;
+    if (!open(window, settings, "open")) return;
+    check(!window.take_switch(press(SDL_SCANCODE_F11)) && !window.full_screen(), "a fixed window stays as it is");
+    window.close();
+}
+
 void check_messages() {
     Window window;
     if (!open(window, settings_for(320, 240), "open")) return;
@@ -244,6 +273,7 @@ int main(int, char**) {
     for (const int degrees : {0, 90, 180, 270}) check_part(degrees);
     check_events();
     check_fixed();
+    check_switch();
     check_messages();
     check_failure();
     SDL_Quit();

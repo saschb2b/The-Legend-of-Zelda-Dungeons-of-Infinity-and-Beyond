@@ -86,28 +86,50 @@ struct Code {
     void put(BitWriter& out, int symbol) const { out.put(bits[symbol], lengths[symbol]); }
 };
 
-// The place of the range that a length or a distance lies in.
-template <size_t kCount>
-int range_of(const Range (&ranges)[kCount], size_t value) {
-    const auto is_before = [](size_t a, Range b) { return a < b.first; };
-    return static_cast<int>(std::upper_bound(ranges, ranges + kCount, value, is_before) - ranges) - 1;
+// The place in kDistances of the range that a distance lies in: there are two for each power of 2.
+constexpr int distance_symbol(size_t distance) {
+    if (distance < 5) return static_cast<int>(distance) - 1;
+    const uint32_t before = static_cast<uint32_t>(distance) - 1;
+    const int power = 31 - __builtin_clz(before);
+    return 2 * power + static_cast<int>(before >> (power - 1) & 1);
 }
-int length_symbol(size_t length) { return kEndSymbol + 1 + range_of(kLengths, length); }
-int distance_symbol(size_t distance) { return range_of(kDistances, distance); }
+// The same for lengths, with four for each power of 2, and the longest one by itself.
+constexpr int length_symbol(size_t length) {
+    int range = static_cast<int>(length) - 3;
+    if (length >= 11) {
+        const uint32_t above = static_cast<uint32_t>(range);
+        const int power = 31 - __builtin_clz(above);
+        range = length == kLongestMatch ? 28 : 4 * (power - 1) + static_cast<int>(above >> (power - 2) & 3);
+    }
+    return kEndSymbol + 1 + range;
+}
+
+constexpr bool agree_with_tables() {
+    for (int i = 0; i < kDistanceSymbols; ++i) {
+        if (distance_symbol(kDistances[i].first) != i || (i > 0 && distance_symbol(kDistances[i].first - 1u) != i - 1)) return false;
+    }
+    for (int i = kEndSymbol + 1; i < kLengthSymbols; ++i) {
+        const size_t first = kLengths[i - kEndSymbol - 1].first;
+        if (length_symbol(first) != i || (first > 3 && length_symbol(first - 1) != i - 1)) return false;
+    }
+    return true;
+}
+static_assert(agree_with_tables());
 
 class Packer {
 public:
-    explicit Packer(Bytes in) : in_(in), writer_(out_), newest_(kHashes, kNowhere), older_(kWindow, kNowhere) {}
+    Packer(Bytes in, Packing packing)
+        : in_(in), quick_(packing == Packing::kQuick), writer_(out_), newest_(kHashes, kNowhere), older_(kWindow, kNowhere) {}
 
     std::vector<uint8_t> run() {
         out_.reserve(in_.size / 4 + 64);
-        out_ = {0x78, 0xDA};  // deflate with a window of 32 KB, packed as well as possible
+        out_ = {0x78, static_cast<uint8_t>(quick_ ? 0x01 : 0xDA)};  // deflate with a window of 32 KB, packed as quickly or as well as possible
         size_t at = 0;
         while (at < in_.size) {
             Match match = find(at, 0);
             remember(at);
             // If a longer match begins one byte later, that byte is better sent alone.
-            while (match.length > 0 && match.length < kGoodMatch) {
+            while (!quick_ && match.length > 0 && match.length < kGoodMatch) {
                 const Match next = find(at + 1, match.length);
                 if (next.length == 0) break;
                 add(in_.data[at++]);
@@ -118,7 +140,8 @@ public:
                 add(in_.data[at++]);
             } else {
                 add(match);
-                for (size_t end = at++ + match.length; at < end; ++at) remember(at);
+                if (quick_ && match.length > kShortMatch) at += match.length;
+                else for (size_t end = at++ + match.length; at < end; ++at) remember(at);
             }
             if (tokens_.size() >= kBlock) end_block(at, at == in_.size);
         }
@@ -133,8 +156,9 @@ private:
     static constexpr int kHashBits = 15;
     static constexpr size_t kHashes = size_t{1} << kHashBits;
     static constexpr uint32_t kNowhere = 0xFFFFFFFF;
-    static constexpr int kTries = 128;          // earlier places that are compared. More pack a little better, but slower
+    static constexpr int kTries = 128, kQuickTries = 4;  // earlier places that are compared. More pack a little better, but slower
     static constexpr size_t kGoodMatch = 128;   // long enough to stop looking for a better one
+    static constexpr size_t kShortMatch = 8;    // kQuick only remembers the places inside of a match up to this length
     static constexpr size_t kBlock = 8192;      // symbols. Every block has a code that fits its own part of the data
 
     struct Match {
@@ -179,7 +203,7 @@ private:
         size_t longest = std::max<size_t>(than, 2);
         const uint8_t* here = in_.data + at;
         size_t place = newest_[hash(at)];
-        for (int tries = kTries; tries > 0 && place < at && at - place <= kWindow; --tries) {
+        for (int tries = quick_ ? kQuickTries : kTries; tries > 0 && place < at && at - place <= kWindow; --tries) {
             const uint8_t* there = in_.data + place;
             if (there[longest] == here[longest]) {
                 const size_t length = same_bytes(there, here, most);
@@ -347,6 +371,7 @@ private:
     };
 
     Bytes in_;
+    bool quick_;
     std::vector<uint8_t> out_;
     BitWriter writer_;
     std::vector<uint32_t> newest_, older_;
@@ -357,6 +382,6 @@ private:
 
 }  // namespace
 
-std::vector<uint8_t> zip(Bytes in) { return Packer(in).run(); }
+std::vector<uint8_t> zip(Bytes in, Packing packing) { return Packer(in, packing).run(); }
 
 }  // namespace beyond

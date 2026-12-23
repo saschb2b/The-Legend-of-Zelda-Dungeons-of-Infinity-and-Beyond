@@ -70,22 +70,12 @@ bool Play::start(const Program& program, std::string& error) {
 
 // Puts what our version adds into the original game (docs/ADDITIONS.md). The test copies of the game file already have it.
 bool Play::add_pack(const Program& program, Game& game, std::string& error) {
-    std::string path = program.options.additions;
-    std::vector<uint8_t> pack;
-    if (!path.empty()) {
-        if (!read_file(path, pack)) {
-            error = "there is no file " + path;
-            return false;
-        }
-    } else {
-        path = "beyond.pack";
-        if (!program.files.read(path, pack) && !read_file(program_folder() + path, pack)) {
-            error = "there is no " + path + " in " + program.files.game_folder() + " or beside the program, and no --additions";
-            return false;
-        }
+    if (program.pack.bytes().size == 0) {
+        error = program.pack.missing();
+        return false;
     }
-    if (add_additions(std::move(pack), game, error)) return true;
-    error = path + " cannot be used: " + error;
+    if (add_additions(program.pack.bytes(), game, error)) return program.files.set_added(program.pack.bytes(), game.added_files, error);
+    error = program.pack.name() + " cannot be used: " + error;
     return false;
 }
 
@@ -99,6 +89,8 @@ void Play::stop() {
     exit_code_ = engine_->world.exit_code();
     program_->sound.close();  // before the mixer and the bytes of the sounds go
     engine_->picture.stop();
+    std::string error;
+    program_->files.set_added({}, {}, error);
     engine_.reset();
     drawing_.stop();
 }
@@ -129,13 +121,6 @@ bool Play::draw() {
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
     drawing_.graphics.suspend();
     return true;
-}
-
-// A game file that already has the additions comes without their pack. Then such a file may lie beside it.
-bool Play::read_added(std::string_view name, std::vector<uint8_t>& contents) const {
-    std::string error;
-    const std::vector<uint8_t>& pack = engine_->game.pack;
-    return (!pack.empty() && read_added_file({pack.data(), pack.size()}, name, contents, error)) || program_->files.read(name, contents);
 }
 
 // --set

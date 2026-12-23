@@ -111,6 +111,7 @@ void take_events(Window& window, Input& input) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         window.handle(event);
+        if (window.take_switch(event)) continue;
         input.set_focus(window.focused());
         input.arrange(window);
         input.handle(event, window);

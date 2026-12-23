@@ -20,7 +20,7 @@ struct WindowSettings {
     std::string title;
     bool full_screen = true;
     int width = 0, height = 0;   // as a window. 0 for a size that suits the display
-    bool fixed = false;          // the game's scripts cannot change between window and full screen
+    bool fixed = false;          // nothing changes between window and full screen
     bool hidden = false;         // for tests: nothing appears. SDL draws into memory where it can, without any window
     bool pretends = false;       // for tests: density and edges are those of `touch`, not the system's
     TouchScreen touch;
@@ -79,6 +79,8 @@ public:
     void set_full_screen(bool on);
     // What was last asked for, also if the settings do not allow it, so that scripts do not ask again and again.
     bool full_screen() const { return full_screen_; }
+    // F11 and Alt+Enter change between both, wherever the player is. True if this was one of them, then the game does not hear it.
+    bool take_switch(const SDL_Event& event);
     // The place of the window on the desktop.
     int x() const;
     int y() const;

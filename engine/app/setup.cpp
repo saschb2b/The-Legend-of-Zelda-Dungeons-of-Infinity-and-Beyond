@@ -12,12 +12,13 @@ constexpr std::string_view kNameInZip = "zeldadoi/zeldadoi.port";
 constexpr std::string_view kFirstName = "assets/";  // of what lies in zeldadoi.port, which is a ZIP itself
 constexpr const char* kAnother = "this is not the version of the original game that is needed, or it was damaged on the way";
 
-bool not_written(std::string& error) {
+}  // namespace
+
+bool Setup::not_written(std::string& error) {
     error = std::string(Files::kPackage) + " cannot be written: " + error;
+    cannot_write_ = true;
     return false;
 }
-
-}  // namespace
 
 bool Setup::start(const std::string& folder, std::string& error) {
     return (make_folder(folder, error) && file_.open(folder + "/" + Files::kPackage, error)) || not_written(error);

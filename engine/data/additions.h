@@ -12,15 +12,17 @@
 
 namespace beyond {
 
-// Puts everything of a pack into a game that load_game has read. The pack then belongs to it, see Game::pack.
+// Puts everything of a pack into a game that load_game has read. The bytes of the pack have to stay as long as the game.
 // False with a reason if something in the pack is wrong. If it is in additions.txt, the reason begins with that and the line's
 // number. The game is not to be used then.
+bool add_additions(Bytes pack, Game& game, std::string& error);
+// The same with a pack that then belongs to the game, see Game::pack.
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error);
+
+// What the texts of our shaders do not say themselves, and what has to stand before each (docs/ADDITIONS.md).
+extern const std::string_view kBeforeVertexShader, kBeforeFragmentShader;
 
 // Whether the game file already has our additions, as those of the recorded cases do. Then it needs no pack.
 bool has_additions(const Game& game);
-
-// Reads a file that the program itself needs, those that `file` names in additions.txt. False with a reason if it is not there.
-bool read_added_file(Bytes pack, std::string_view name, std::vector<uint8_t>& contents, std::string& error);
 
 }  // namespace beyond

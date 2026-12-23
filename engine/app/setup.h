@@ -44,11 +44,16 @@ public:
     uint64_t received() const { return received_; }
     // How much of everything that is, from 0 to 1.
     double progress() const;
+    // How many bytes will come. As long as nobody knows which of the two files it is, those of the package.
+    uint64_t expected() const { return source_ == Source::kFile ? original_.size : original_.zip_size; }
     // After the last byte. If everything is there, on the disk and right, the file gets its name.
     bool finish(std::string& error);
+    // Whether the last false was because of the disk or the folder, and not because of the bytes.
+    bool cannot_write() const { return cannot_write_; }
 
 private:
     bool write(Bytes bytes, std::string& error);
+    bool not_written(std::string& error);
 
     enum class Source { kUnknown, kZip, kFile };
 
@@ -59,6 +64,7 @@ private:
     Sha256 checksum_;
     FileWriter file_;
     uint64_t received_ = 0, written_ = 0;
+    bool cannot_write_ = false;
 };
 
 // The same with one of the two files, for --install.

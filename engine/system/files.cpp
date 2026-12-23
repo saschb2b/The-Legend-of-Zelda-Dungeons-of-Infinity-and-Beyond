@@ -1,7 +1,5 @@
 #include "system/files.h"
 
-#include <SDL.h>
-
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -164,18 +162,16 @@ EM_JS(void, tell_database, (), {
     store.timer = setTimeout(store.write, 300);
 });
 EM_JS(int, database_ready, (), { return !Module.beyondStore || Module.beyondStore.ready; });
+EM_JS(int, store_now, (), {
+    const store = Module.beyondStore;
+    if (store && store.timer) store.write();
+    return !store || !store.busy;
+});
 #else
 void tell_database() {}
 #endif
 
 }  // namespace
-
-std::string Files::default_save_folder() {
-    char* path = SDL_GetPrefPath("", "beyond");
-    std::string result = path ? path : "saves";
-    SDL_free(path);
-    return result;
-}
 
 bool Files::open(const std::string& game_folder, const std::string& save_folder, std::string& error) {
     const auto without_end = [](std::string path) {
@@ -185,6 +181,7 @@ bool Files::open(const std::string& game_folder, const std::string& save_folder,
     game_folder_ = without_end(game_folder);
     save_folder_ = without_end(save_folder);
     listed_.clear();
+    added_.clear();
     std::vector<uint8_t> list;
     looks_ = !read_file(game_folder_ + "/beyond-files.txt", list);
     std::string_view rest(reinterpret_cast<const char*>(list.data()), list.size());
@@ -230,6 +227,29 @@ bool Files::add_package(uint64_t size, Archive::Read read, std::string& error) {
     return true;
 }
 
+bool Files::set_added(Bytes pack, const std::vector<std::string>& names, std::string& error) {
+    added_.clear();
+    if (names.empty()) return true;
+    if (!pack_.open(pack, error)) return false;
+    for (const std::string& name : names) {
+        const ArchiveEntry* const entry = pack_.find(name);
+        if (!entry) {
+            error = "there is no file " + name + " in the pack";
+            return false;
+        }
+        added_.push_back({name, static_cast<int>(entry - pack_.entries().data())});
+    }
+    return true;
+}
+
+bool Files::all_stored() {
+#if defined(__EMSCRIPTEN__)
+    return store_now();
+#else
+    return true;
+#endif
+}
+
 bool Files::ready() const {
 #if defined(__EMSCRIPTEN__)
     return database_ready();
@@ -259,13 +279,19 @@ Files::Place Files::find_file(std::string_view name) const {
     bool complete = false;
     std::string path = find_below(save_folder_, parts, complete);
     if (complete && is_file(path)) return {path};
+    const std::string wanted = join(parts, '/');
+    const auto in = [&](const Archive& archive, const std::vector<Listed>& list) -> Place {
+        for (const Listed& listed : list) {
+            if (!same(listed.name, wanted)) continue;
+            if (listed.entry < 0) return {game_folder_ + "/" + listed.name};
+            return {{}, &archive, &archive.entries()[static_cast<size_t>(listed.entry)]};
+        }
+        return {};
+    };
+    if (Place added = in(pack_, added_); added.found()) return added;
     if (looks_) path = find_below(game_folder_, parts, complete);
     if (looks_ && complete && is_file(path)) return {path};
-    const std::string wanted = join(parts, '/');
-    for (const Listed& listed : listed_) {
-        if (same(listed.name, wanted)) return listed.entry < 0 ? Place{game_folder_ + "/" + listed.name} : Place{{}, listed.entry};
-    }
-    return {};
+    return in(package_, listed_);
 }
 
 // The real path for writing. Empty if the name cannot be used.
@@ -287,11 +313,19 @@ bool Files::folder_exists(std::string_view name) const {
     bool complete = false;
     if (is_folder(find_below(save_folder_, parts, complete)) && complete) return true;
     if (looks_ && is_folder(find_below(game_folder_, parts, complete)) && complete) return true;
-    // A folder is on the list if something in it is.
+    // A folder is on a list if something in it is.
     const std::string beginning = join(parts, '/') + "/";
-    return std::any_of(listed_.begin(), listed_.end(), [&](const Listed& listed) {
-        return parts.empty() || same(std::string_view(listed.name).substr(0, beginning.size()), beginning);
-    });
+    const auto is_inside = [&](const Listed& listed) { return parts.empty() || same(std::string_view(listed.name).substr(0, beginning.size()), beginning); };
+    return std::any_of(added_.begin(), added_.end(), is_inside) || std::any_of(listed_.begin(), listed_.end(), is_inside);
+}
+
+// The contents of a file in an archive, to a vector or to a place with enough room.
+template <typename To>
+bool Files::unpack(const Place& place, To& to) const {
+    std::string error;
+    if (place.archive->read(*place.entry, to, error)) return true;
+    log_line("%s: %s", place.archive == &pack_ ? "the pack" : kPackage, error.c_str());
+    return false;
 }
 
 bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
@@ -301,10 +335,8 @@ bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
     }
     contents.clear();
     const Place place = find_file(name);
-    if (place.entry < 0) return place.found() && read_file(place.path, contents);
-    std::string error;
-    if (package_.read(package_.entries()[static_cast<size_t>(place.entry)], contents, error)) return true;
-    log_line("%s: %s", kPackage, error.c_str());
+    if (!place.entry) return place.found() && read_file(place.path, contents);
+    if (unpack(place, contents)) return true;
     contents.clear();
     return false;
 }
@@ -315,8 +347,8 @@ bool Files::find_size(std::string_view name, size_t& size) const {
         return true;
     }
     const Place place = find_file(name);
-    if (place.entry >= 0) {
-        size = package_.entries()[static_cast<size_t>(place.entry)].size;
+    if (place.entry) {
+        size = place.entry->size;
         return true;
     }
     FileReader file;
@@ -332,16 +364,9 @@ bool Files::read(std::string_view name, uint8_t* to, size_t size) const {
         return true;
     }
     const Place place = find_file(name);
-    if (place.entry < 0) {
-        FileReader file;
-        return place.found() && file.open(place.path) && file.size() == size && file.read(0, to, size);
-    }
-    const ArchiveEntry& entry = package_.entries()[static_cast<size_t>(place.entry)];
-    std::string error;
-    if (entry.size != size) return false;
-    if (package_.read(entry, to, error)) return true;
-    log_line("%s: %s", kPackage, error.c_str());
-    return false;
+    if (place.entry) return place.entry->size == size && unpack(place, to);
+    FileReader file;
+    return place.found() && file.open(place.path) && file.size() == size && file.read(0, to, size);
 }
 
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
@@ -414,12 +439,14 @@ std::vector<std::string> Files::find(std::string_view pattern, bool folders) con
     add_from(save_folder_);
     if (looks_) add_from(game_folder_);
     const std::string beginning = parts.empty() ? std::string() : join(parts, '/') + "/";
-    for (const Listed& listed : listed_) {
-        if (!same(std::string_view(listed.name).substr(0, beginning.size()), beginning)) continue;
-        const std::string rest = listed.name.substr(beginning.size());
-        const size_t end = rest.find('/');
-        const std::string name = rest.substr(0, end);
-        if (!name.empty() && (folders || end == rest.npos) && fits(name, wanted)) names.push_back(name);
+    for (const std::vector<Listed>* const list : {&added_, &listed_}) {
+        for (const Listed& listed : *list) {
+            if (!same(std::string_view(listed.name).substr(0, beginning.size()), beginning)) continue;
+            const std::string rest = listed.name.substr(beginning.size());
+            const size_t end = rest.find('/');
+            const std::string name = rest.substr(0, end);
+            if (!name.empty() && (folders || end == rest.npos) && fits(name, wanted)) names.push_back(name);
+        }
     }
     std::sort(names.begin(), names.end(), in_order);
     names.erase(std::unique(names.begin(), names.end(), [](const auto& a, const auto& b) { return same(a, b); }), names.end());

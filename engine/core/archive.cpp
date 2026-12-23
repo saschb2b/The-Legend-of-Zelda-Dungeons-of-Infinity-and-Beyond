@@ -61,6 +61,14 @@ bool read_entry(Bytes in, std::string_view name, ArchiveEntry& entry, std::strin
 
 // --- From the list ---------------------------------------------------------------------------------------------------------------
 
+bool Archive::open(Bytes archive, std::string& error) {
+    const auto read = [archive](uint64_t at, uint8_t* to, size_t count) {
+        if (count > 0) memcpy(to, archive.data + at, count);
+        return true;
+    };
+    return open(archive.size, read, error);
+}
+
 bool Archive::open(uint64_t size, Read read, std::string& error) {
     *this = {};
     read_ = std::move(read);

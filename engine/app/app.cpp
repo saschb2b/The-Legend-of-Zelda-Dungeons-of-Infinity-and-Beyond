@@ -5,6 +5,7 @@
 #include "app/setup.h"
 #include "core/log.h"
 #include "core/png.h"
+#include "system/app_folder.h"
 #include "system/platform.h"
 #include "system/program.h"
 
@@ -26,21 +27,22 @@ int App::start(int count, char** arguments) {
         return kCannotStart;
     }
 
-    const std::string saves = options_.saves.empty() ? Files::default_save_folder() : options_.saves;
+    const std::string saves = options_.saves.empty() ? find_app_folder(options_.data).saves : options_.saves;
     WindowSettings window;
     window.title = "beyond";
     window.hidden = options_.hidden;
     window.width = options_.width;
     window.height = options_.height;
     window.full_screen = !options_.window && options_.width == 0;
-    window.fixed = !window.full_screen;
+    window.fixed = options_.width > 0;
     window.pretends = options_.touched;
     window.touch = options_.touch;
-    if (!files_.open(options_.folder, saves, error) || !window_.open(window, error)) {
+    if (!film_.start(error) || !files_.open(options_.folder, saves, error) || !window_.open(window, error)) {
         log_line("beyond: %s", error.c_str());
         stop();
         return kCannotStart;
     }
+    pack_.open(options_);
     if (options_.time) timings_.switch_on();
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
@@ -90,7 +92,7 @@ bool App::frame() {
         return true;
     }
     // In a test every step has its picture, so that all runs are the same.
-    if (options_.counted() || !options_.shots.empty()) steps = 1;
+    if (options_.counted() || !options_.shots.empty() || !options_.film.file.empty()) steps = 1;
     for (int i = 0; i < steps && goes_on(); i++) {
         if (i > 0) take_events(window_, input_);
         step();
@@ -116,8 +118,7 @@ void App::show() {
     const bool drawn = play_.draw();
     if (drawn) draw_touch();
     timings_.add(Timings::kDrawing, Clock::now() - begin);
-    const int64_t step = steps_ - 1;
-    if (std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end()) save_shot(step);
+    save_picture(steps_ - 1);
     if (drawn) screen_.show(clock_.repeats() && !options_.fast);
     if (timings_.on() && options_.fast) {
         // The program would get far ahead of the graphics chip, and the next step that reads pixels back would wait for all of it.
@@ -133,22 +134,29 @@ void App::draw_touch() {
     if (!touch_picture_.started()) {
         std::vector<uint8_t> file;
         std::string error;
-        play_.read_added("touch/controls.png", file);
+        files_.read("touch/controls.png", file);
         if (!touch_picture_.start({file.data(), file.size()}, error)) log_line("beyond: the buttons cannot be drawn: %s", error.c_str());
     }
     screen_.begin();
     touch_picture_.draw(input_.touch, window_, static_cast<double>(clock_.microseconds()) / 1e6);
 }
 
-void App::save_shot(int64_t step) {
-    const std::vector<uint8_t> file = write_png(screen_.read());
+// For --shots and --film.
+void App::save_picture(int64_t step) {
+    const bool shot = std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end();
+    if (!shot && !film_.wants(step)) return;
+    const Pixels picture = screen_.read();
+    if (film_.wants(step)) film_.add(picture);
+    if (!shot) return;
+    const std::vector<uint8_t> file = write_png(picture, Packing::kQuick);
     const std::string path = options_.shots_to + "/shot_" + std::to_string(step) + ".png";
     std::string error;
-    if (!write_file(path, {file.data(), file.size()}, error)) log_line("beyond: %s cannot be written: %s", path.c_str(), error.c_str());
+    if (!write_quickly(path, {file.data(), file.size()}, error)) log_line("beyond: %s cannot be written: %s", path.c_str(), error.c_str());
 }
 
 int App::stop() {
     timings_.print();
+    film_.stop();
     play_.stop();
     if (exit_code_ == kDone) exit_code_ = play_.exit_code();
     begun_ = false;

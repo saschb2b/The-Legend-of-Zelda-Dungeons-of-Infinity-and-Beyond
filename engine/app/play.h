@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <string_view>
 #include <vector>
 
+#include "app/pack.h"
 #include "app/timings.h"
 #include "draw/drawing.h"
 #include "library/options.h"
@@ -33,6 +33,7 @@ public:
         Clock& clock;
         SoundDevice& sound;
         Timings& timings;
+        const Pack& pack;
         const NativeCode* scripts;  // the game's scripts as C++ code, nullptr to interpret those in the game file
     };
 
@@ -52,9 +53,6 @@ public:
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
     // picture, because the room changed in the middle of the step. Then the picture before stays.
     bool draw();
-
-    // Reads one of the files that our additions have for the program itself. False if it is not there.
-    bool read_added(std::string_view name, std::vector<uint8_t>& contents) const;
 
     // Whether the game ended itself, and the program's exit code for that: 3 after a script error with --strict, otherwise 0.
     bool ended() const;

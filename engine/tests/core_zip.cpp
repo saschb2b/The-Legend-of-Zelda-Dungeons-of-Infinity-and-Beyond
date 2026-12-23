@@ -13,7 +13,7 @@ using namespace beyond;
 namespace {
 
 // Data of a kind that packs in its own way.
-std::vector<uint8_t> make(int kind, size_t size, Dice& dice) {
+std::vector<uint8_t> make(int kind, size_t size, TestDice& dice) {
     std::vector<uint8_t> data(size);
     const char* const words[] = {"\"name\":", "{\"x\":", "[1.0,", "true", "Link", ",\"items\":", "},", "0.25", "\n  ", "sprite"};
     const size_t distance = 1 + dice.below(size < 40 ? 40 : 40000);
@@ -35,7 +35,7 @@ std::vector<uint8_t> make(int kind, size_t size, Dice& dice) {
 }
 
 // Unpacks the data in a zlib stream while they arrive in pieces of up to `most` bytes. False if that does not end well.
-bool unzip_in_pieces(Bytes stream, size_t most, Dice& dice, std::vector<uint8_t>& out) {
+bool unzip_in_pieces(Bytes stream, size_t most, TestDice& dice, std::vector<uint8_t>& out) {
     out.clear();
     if (stream.size < 6) return false;
     Bytes rest = stream.part(2, stream.size - 6);  // without the zlib header and the checksum
@@ -51,7 +51,7 @@ bool unzip_in_pieces(Bytes stream, size_t most, Dice& dice, std::vector<uint8_t>
 }
 
 void test_both_ways(Failures& failures) {
-    Dice dice;
+    TestDice dice;
     std::vector<uint8_t> out;
     for (int round = 0; round < 1000; ++round) {
         const int kind = round % 6;
@@ -61,6 +61,8 @@ void test_both_ways(Failures& failures) {
         std::vector<uint8_t> packed = zip(view(raw));
         failures.check(packed.size() <= size + 12 + size / 1000, name + " became larger");
         if (!failures.check(unzip(view(packed), out) && out == raw, name)) continue;
+        const std::vector<uint8_t> quick = zip(view(raw), Packing::kQuick);
+        failures.check(quick.size() <= size + 12 + size / 1000 && unzip(view(quick), out) && out == raw, name + " packed quickly");
         failures.check(unzip(view(packed), out, size) && out == raw, name + " with its size known");
         failures.check(!unzip(view(packed), out, size + 1) && out.empty(), name + " smaller than expected");
         failures.check(size == 0 || (!unzip(view(packed), out, size - 1) && out.empty()), name + " larger than expected");
@@ -102,7 +104,7 @@ void test_base64(Failures& failures) {
         failures.check(to_base64(view(raw)) == text && from_base64(text) == raw, std::string("base64 of ") + plain);
         failures.check(from_base64(std::string_view(text).substr(0, (raw.size() * 4 + 2) / 3)) == raw, std::string("base64 without = of ") + plain);
     }
-    Dice dice;
+    TestDice dice;
     for (size_t size = 0; size < 300; ++size) {
         const std::vector<uint8_t> raw = make(1, size, dice);
         std::string text = to_base64(view(raw));
@@ -113,7 +115,7 @@ void test_base64(Failures& failures) {
 }
 
 void compare(const std::string& folder, Failures& failures) {
-    Dice dice;
+    TestDice dice;
     std::vector<uint8_t> out;
     int number = 0;
     for (; has_file(folder + "/" + std::to_string(number) + ".raw"); ++number) {
