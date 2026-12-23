@@ -1,0 +1,464 @@
+// Staging commands: they put the player anywhere in the game at once, for tests and pictures. tools/stage.py adds this object to a
+// copy of game/, never to a release. nova-stage.txt in the folder of the saves holds one command a line, "STEP COMMAND ARGUMENTS".
+// Each runs in the End Step of its step, where the game itself builds floors, and writes "[stage] STEP ANSWER" into the log.
+// Begin Step counts the steps, because a step that changes rooms has no End Step.
+persistent = true;
+Frame = -1;
+Next = 0;
+Commands = [];
+Character = -1;  // whom a new adventure begins with, -1: none is about to begin
+ToMenu = false;  // past the title, to the first page of the menu
+Safe = false;    // nothing takes Link's hearts
+Bare = false;    // no status display and no hints, see tools/stage.py
+Page = -1;       // a function that draws over every finished picture
+if (file_exists("nova-stage.txt")) {
+    var file = file_text_open_read("nova-stage.txt");
+    while (!file_text_eof(file)) {
+        var words = string_split(string_trim(file_text_readln(file)), " ", true);
+        if (array_length(words) > 1) array_push(Commands, words);
+    }
+    file_text_close(file);
+}
+
+function RunDue() {
+    if (Character >= 0) Begin();
+    if (ToMenu && room == Room_Title) {
+        ToMenu = false;
+        audio_stop_all();
+        room_goto(Room_Menu);
+    }
+    if (instance_exists(oIntro) && instance_exists(oLink) && global.Level.Index > 0) instance_destroy(oIntro);
+    if (Safe && instance_exists(oLink)) global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+    while (Next < array_length(Commands) && real(Commands[Next][0]) <= Frame) {
+        var words = Commands[Next++];
+        var answer = "";
+        try { answer = Run(words); }
+        catch (error) { answer = "error: " + words[1] + ": " + (is_struct(error) ? error.message : string(error)); }
+        show_debug_message("[" + (words[1] == "state" ? "state" : "stage") + "] " + string(Frame) + " " + answer);
+    }
+}
+function Run(words) {
+    switch (words[1]) {
+        case "state": return State();
+        case "play": Character = Number(words, 2, 0); return "a new adventure";
+        case "call": return Call(words);
+        case "let": return Let(words);
+        case "set": return Set(words[2], words[3], words[4]);
+        case "menu": ToMenu = true; return "the menu";
+        case "safe": Safe = Number(words, 2, 1); return Safe ? "Link keeps his hearts" : "Link can be hurt";
+        case "page": return ShowPage(array_length(words) > 2 ? words[2] : "");
+        case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
+    }
+    if (!instance_exists(oLink)) throw "the adventure has not begun";
+    switch (words[1]) {
+        case "floor": return GoFloor(real(words[2]), true);
+        case "save": return GoFloor(real(words[2]), false);
+        case "room": return GoRoom(words[2]);
+        case "place": return PlaceAt(real(words[2]), real(words[3]), Number(words, 4, -1));
+        case "beside": return Beside(words[2], Number(words, 3, 0), Number(words, 4, 24));
+        case "find": return Find(words[2]);
+        case "here": return Here();
+        case "rooms": return Rooms(array_length(words) > 2 ? words[2] : "");
+        case "face": return Face(words[2]);
+        case "give": return Give(words[2], Number(words, 3, 0), Number(words, 4, 1));
+        case "equip": return Equip(words[2], false);
+        case "use": return Equip(words[2], true);
+        case "spawn": return Spawn(words[2], Number(words, 3, 48), Number(words, 4, 0));
+        case "clear": return Clear();
+        case "doors": return array_length(words) > 2 ? SetDoors(real(words[2])) : ListDoors();
+        case "dress": return Dress(words);
+        case "tiles": return Tiles(real(words[2]), real(words[3]), real(words[4]), real(words[5]));
+    }
+    throw "unknown command";
+}
+function Number(words, index, otherwise) {
+    return array_length(words) > index ? real(words[index]) : otherwise;
+}
+// An object by its full name, or by a word only one of them contains.
+function FindObject(word, candidates) {
+    var found = [];
+    for (var i = 0; i < array_length(candidates); i++) {
+        var name = object_get_name(candidates[i]);
+        if (string_lower(name) == string_lower(word)) return candidates[i];
+        if (string_pos(string_lower(word), string_lower(name)) > 0) array_push(found, name);
+    }
+    if (array_length(found) == 1) return asset_get_index(found[0]);
+    throw array_length(found) == 0 ? "nothing is called " + word : word + " could be " + string_join_ext(", ", found);
+}
+
+// Past the title and through the menu, as somebody would who only presses the button that confirms.
+function Begin() {
+    if (room == Room_Title) {
+        audio_stop_all();
+        room_goto(Room_Menu);
+    } else if (room == Room_Menu && instance_exists(oMenu)) {
+        var character = Character;
+        with (oMenu) {
+            NovaSetup_Open(0);
+            Draft.character = character;
+            NovaSetup_Begin();
+        }
+        Character = -1;
+    } else if (room == Room_Dungeon) Character = -1;
+}
+// Takes the game's own stairs, which build the floor, walk Link in and shut the door behind him. Before some floors they lead to a
+// room to save in, unless Link comes from one.
+function GoFloor(index, past_save) {
+    if (index < 1 || index > 13) throw "stairs lead to floors 1 to 13";
+    if (!past_save && !Dungeon_IsSaveLevel(index)) throw "there is no save room before floor " + string(index);
+    // The rain ends with the first floor. Until then the status display asks for it.
+    with (oIntro) { if (index > 1) instance_destroy(); else { alarm[1] = -1; alarm[2] = -1; } }
+    with (oHUD) MainAlpha = 1; // it comes up with the end of the darkness on the first floor
+    global.Paused = false;
+    global.Level.Index = index - 1;
+    global.SaveLevel = past_save;
+    with (oLink) { DescendingLocation = 1; UpdateState(LinkState.Descending); }
+    return "took the stairs to floor " + string(index);
+}
+// Puts Link on the free floor nearest the middle of a room, the way walking in would leave him.
+function GoRoom(name) {
+    if (name == "boss" && global.Level.RoomIndex_Boss < 0) throw "floor " + string(global.Level.Index) + " has no boss";
+    var index = name == "boss" ? global.Level.RoomIndex_Boss : (name == "start" ? global.Level.RoomIndex_Entrance : (name == "exit" ? RoomOfExit() : real(name)));
+    if (index < 0 || index >= global.Level.RoomCount) throw "this floor has rooms 0 to " + string(global.Level.RoomCount - 1);
+    var target = global.Level.Rooms[index];
+    var middle_x = target.x + target.width / 2;
+    var middle_y = target.y + target.height / 2;
+    // He goes first: leaving a room deactivates everything still inside it.
+    with (oLink) { x = middle_x; y = middle_y; HitBox.x = x; HitBox.y = y; }
+    if (global.CurrentRoomIndex != index) oCamera.SetToRoomIndex(index, true);
+    target.Visited = true;
+    Map_UpdateExploredRooms();
+    var free = false;
+    with (oLink) {
+        for (var distance = 0; distance < 160 && !free; distance += 6) {
+            for (var angle = 0; angle < 360 && !free; angle += 30) {
+                x = middle_x + lengthdir_x(distance, angle);
+                y = middle_y + lengthdir_y(distance, angle);
+                FloorLevel = GetFloorLevelID(x, y);
+                free = !place_meeting(x, y, oWall) && !OnWaterTile(global.TMID_Floor_Lower, x, y);
+            }
+        }
+    }
+    Settle(index);
+    if (!free) throw "no free floor in room " + string(index);
+    return "room " + string(index);
+}
+// Puts him on a place in his room, in pixels from its corner. Without a level it is the one that the floor there has.
+function PlaceAt(px, py, level) {
+    with (oLink) {
+        x = global.CurrentRoomX + px;
+        y = global.CurrentRoomY + py;
+        FloorLevel = level < 0 ? GetFloorLevelID(x, y) : level;
+    }
+    Settle(global.CurrentRoomIndex);
+    return "at " + string(px) + "," + string(py);
+}
+// Puts him beside the nearest thing of this kind in his room, below it if nothing else is said.
+function Beside(word, offset_x, offset_y) {
+    var thing = instance_nearest(oLink.x, oLink.y, asset_get_index(word));
+    if (thing == noone) throw "there is no " + word + " in this room";
+    return word + ", " + PlaceAt(thing.x - global.CurrentRoomX + offset_x, thing.y - global.CurrentRoomY + offset_y, -1);
+}
+// Where these things stand, in pixels from the corner of the room.
+function Find(word) {
+    var object = asset_get_index(word);
+    if (object < 0) throw "nothing is called " + word;
+    var text = word;
+    with (object) text += " " + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
+    return text;
+}
+// Everything that is awake in his room, with its place.
+function Here() {
+    var room_here = global.Level.Rooms[global.CurrentRoomIndex];
+    var text = "here:";
+    with (all) {
+        var px = round(x - room_here.x);
+        var py = round(y - room_here.y);
+        if (px >= 0 && py >= 0 && px < room_here.width && py < room_here.height) text += " " + object_get_name(object_index) + " " + string(px) + "," + string(py) + ";";
+    }
+    return text;
+}
+// What the rooms of this floor are, or which of them hold a kind of thing. The second question wakes up these things in every room and
+// needs to be asked twice: they are awake one step later. Only for looking around, never before a picture.
+function Rooms(word) {
+    var text = "rooms";
+    if (word != "") {
+        var object = asset_get_index(word);
+        if (object < 0) throw "nothing is called " + word;
+        instance_activate_object(object);
+        with (object) text += " " + string(Dungeon_GetRoomIndex(x, y));
+        return text + " have " + word;
+    }
+    var special = ["fairy", "shop", "gem pond", "treasure", "large treasure", "rupees", "gems", "kinstone"];
+    var other = ["boss", "start", "unique", "save"];
+    for (var i = 0; i < global.Level.RoomCount; i++) {
+        var place = global.Level.Rooms[i];
+        var name = "";
+        if (place.TemplateClass == RoomTemplateClass.Special) name = " " + special[place.TemplateSubClass];
+        if (place.TemplateClass == RoomTemplateClass.Other) name = " " + other[place.TemplateSubClass] + " " + string(place.TemplateName);
+        for (var door = 0; door < array_length(place.Doors); door++) {
+            var way = place.Doors[door].Status == DoorStatus.Exit ? "exit" : (place.Doors[door].Status == DoorStatus.Locked ? "locked"
+                : (place.Doors[door].Status == DoorStatus.Closed ? "closed" : (place.Doors[door].Status == DoorStatus.Secret_Closed ? "hidden" : "")));
+            if (way != "") name += " " + way + " " + string_lower(string(place.Doors[door].Location));
+        }
+        if (name != "") text += ", " + string(i) + name;
+    }
+    return text;
+}
+// The room with the stairs to the next floor.
+function RoomOfExit() {
+    for (var i = 0; i < global.Level.RoomCount; i++)
+        for (var door = 0; door < array_length(global.Level.Rooms[i].Doors); door++)
+            if (global.Level.Rooms[i].Doors[door].Status == DoorStatus.Exit) return i;
+    throw "this floor has no stairs down";
+}
+function Settle(index) {
+    with (oLink) {
+        HitBox.x = x;
+        HitBox.y = y;
+        FloorLevelStr = GetFloorLevelString(FloorLevel);
+        layer = FloorLevel == 1 ? global.LayerID_Objs_Upper : global.LayerID_Objs_Lower;
+        LampDim = FloorLevel;
+        RoomIndex = index;
+        FallSpawnX = x;
+        FallSpawnY = y;
+        FallSpawnFacing = Facing;
+        FallSpawnFloorLevel = FloorLevel;
+        UpdateState(LinkState.Standing);
+    }
+    with (oCamera) Cam_UpdatePos();
+}
+function Face(way) {
+    var ways = ["up", "down", "left", "right"];
+    for (var i = 0; i < 4; i++) {
+        if (ways[i] != way) continue;
+        oLink.Facing = i + 1;
+        with (oLink) UpdateState(LinkState.Standing);
+        return "looks " + way;
+    }
+    throw "ways are up, down, left and right";
+}
+function Give(word, index, amount) {
+    var objects = [];
+    for (var i = 0; i < array_length(global.ItemData); i++) {
+        var object = ObjIndexFromItemClass(i);
+        if (object >= 0 && object_exists(object)) array_push(objects, object);
+    }
+    var wanted = FindObject(asset_get_index("oItem_" + word) >= 0 ? "oItem_" + word : word, objects);
+    var item = 0;
+    while (ObjIndexFromItemClass(item) != wanted) item++;
+    // Hearts, magic, rupees, keys and what lies in its own bag are counted. Everything else takes a slot.
+    if (global.ItemData[item].Type == ItemType.Pickup) {
+        var held = global.Inventory.ItemData[item];
+        if (is_array(held.Amount)) held.Amount[index] += amount; else held.Amount += amount;
+    } else if (!Inventory_Add(item, index, amount)) throw "no free slot for " + word;
+    return "gave " + object_get_name(wanted);
+}
+// Takes something from the bags into the hand, or uses it at once as the inventory would.
+function Equip(word, at_once) {
+    var object = asset_get_index("oItem_" + word);
+    for (var bag = 0; bag < Inventory_Bags; bag++) {
+        var slots = global.Inventory.Bags[bag].Slots;
+        for (var slot = 0; slot < array_length(slots); slot++) {
+            if (slots[slot].ItemClass < 0 || ObjIndexFromItemClass(slots[slot].ItemClass) != object) continue;
+            if (at_once) Inventory_UseItem([bag, slot], false); else global.Inventory.SlotEquiped = [bag, slot];
+            return (at_once ? "used " : "holds ") + word;
+        }
+    }
+    throw "he has no " + word;
+}
+function Spawn(word, offset_x, offset_y) {
+    var objects = [];
+    for (var i = 0; object_exists(i); i++) array_push(objects, i);
+    var object = FindObject(word, objects);
+    var made = instance_create_layer(oLink.x + offset_x, oLink.y + offset_y, "Objs_" + oLink.FloorLevelStr, object,
+        {FloorLevel: oLink.FloorLevel, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1, EnemyIndex: 0, HeadIndex: 0, From: ItemFrom.Enemy});
+    return "spawned " + object_get_name(made.object_index);
+}
+// Nobody disturbs a picture any more.
+function Clear() {
+    var count = instance_number(oEnemy);
+    with (oEnemy) instance_destroy(id, false);
+    return string(count) + " enemies are gone";
+}
+// Every door of his room gets this status (see DoorStatus).
+function SetDoors(status) {
+    var count = 0;
+    with (oDoor) {
+        if (Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
+        Status = status;
+        UpdateStatus = true;
+        count++;
+    }
+    return string(count) + " doors have status " + string(status);
+}
+function ListDoors() {
+    var list = [];
+    with (oDoor) {
+        if (RoomIndex == global.CurrentRoomIndex) {
+            array_push(list, $"{Location}{FloorLevel == UPPER ? "" : " below"} status {Status} light {LightingFrame} at {x - global.Level.Rooms[RoomIndex].x},{y - global.Level.Rooms[RoomIndex].y} to {ConnectedRoomIndex}");
+        }
+    }
+    return string_join_ext("; ", list);
+}
+// What the maps have in a piece of his room, counted in tiles from its corner: column and row in the sheet, with the bits of a turned one.
+function Tiles(left, top, columns, rows) {
+    var names = ["Ceiling", "Highest", "Higher", "Decor_Upper", "Walls_Upper", "StairMonumentsDecor", "StairMonuments", "Water_Upper", "Floor_Upper",
+        "Decor_Lower", "Walls_Lower", "Water_Lower", "Floor_Lower", "Pit", "Lava"];
+    var text = "tiles";
+    for (var i = 0; i < array_length(names); i++) {
+        var map = layer_tilemap_get_id(layer_get_id("Tiles_" + names[i])), lines = "", any = false;
+        if (map == -1) continue;
+        for (var row = top; row < top + rows; row++) {
+            lines += "\n   ";
+            for (var column = left; column < left + columns; column++) {
+                var tile = tilemap_get_at_pixel(map, global.CurrentRoomX + column * 8 + 4, global.CurrentRoomY + row * 8 + 4);
+                var number = tile & 0x7ffff, turned = (tile & (1 << 28) ? "m" : "") + (tile & (1 << 29) ? "f" : "") + (tile & (1 << 30) ? "r" : "");
+                any = any || number > 0;
+                lines += number > 0 ? " " + string(number mod 156) + "," + string(number div 156) + turned : " .";
+            }
+        }
+        if (any) text += "\n " + names[i] + lines;
+    }
+    return text;
+}
+// Hangs these things on every wall of his room as often as they fit, in turn: a, b (the two murals), large, column, light, off, curtain.
+function Dress(words) {
+    var place = global.Level.Rooms[global.CurrentRoomIndex];
+    var walls = place.Template.WallsUpper;
+    var count = 0;
+    for (var i = 0; i < array_length(walls); i++) {
+        var gid = walls[i].gid;
+        var top = gid == TemplateObjGID.WallSideT, bottom = gid == TemplateObjGID.WallSideB, left = gid == TemplateObjGID.WallSideL;
+        if (!top && !bottom && !left && gid != TemplateObjGID.WallSideR) continue;
+        var wall = {gid: gid, x: place.x + walls[i].x, y: place.y + walls[i].y};
+        var tiles = (top || bottom ? walls[i].width : walls[i].height) / 8;
+        var next = 2;
+        for (var at = 1; at + 4 < tiles; at++) {
+            var word = words[next];
+            var long = word == "large" ? 8 : (word == "column" ? 2 : 4);
+            var px = wall.x + (top || bottom ? at * 8 : 0), py = wall.y + (top || bottom ? 0 : at * 8);
+            var x2 = px + (top || bottom ? long * 8 : 24) - 1, y2 = py + (top || bottom ? 24 : long * 8) - 1;
+            if (at + long >= tiles || (word == "large" && !top) || collision_rectangle(px - 8, py - 8, x2 + 8, y2 + 8, oDoor, false, true) != noone) continue;
+            var side = top ? "Top" : (bottom ? "Bottom" : (left ? "Left" : "Right"));
+            var lx = px + (left ? 8 : 0), ly = py + (top ? 8 : 0);
+            var where = top ? TOP : (bottom ? BOTTOM : (left ? LEFT : RIGHT));
+            switch (word) {
+                case "a": Decor_Draw(global.CurrentRoomIndex, DecorType.Mural, wall, at, 0); break;
+                case "b": Decor_Draw(global.CurrentRoomIndex, DecorType.Mural, wall, at, 1); break;
+                case "large": Decor_Draw(global.CurrentRoomIndex, DecorType.LargeMural, wall, at, count mod 2); break;
+                case "column": Decor_Draw(global.CurrentRoomIndex, DecorType.Column, wall, at, 0); break;
+                case "light": case "off":
+                    instance_create_layer(lx, ly, "ObjsDoors_Upper", oWallLight, {RoomIndex: global.CurrentRoomIndex, Location: where, Status: word == "light"});
+                    break;
+                case "curtain":
+                    instance_create_layer(px - (gid == TemplateObjGID.WallSideR ? 8 : 0), py - (bottom ? 8 : 0), "ObjsDoors_Upper", oCurtain, {Location: side, DoorInst: noone});
+                    break;
+                default: throw "nothing to hang is called " + word;
+            }
+            count++;
+            at += long;
+            next = next + 1 < array_length(words) ? next + 1 : 2;
+        }
+    }
+    return "hung up " + string(count);
+}
+// A function of the game with numbers and texts: "call MsgBox Hello_there 3". An underscore stands for a space.
+function Call(words) {
+    var script = asset_get_index(words[2]);
+    if (script < 0) throw "no function is called " + words[2];
+    var v = [];
+    for (var i = 3; i < array_length(words); i++) array_push(v, Value(words[i]));
+    switch (array_length(v)) {
+        case 0: script_execute(script); break;
+        case 1: script_execute(script, v[0]); break;
+        case 2: script_execute(script, v[0], v[1]); break;
+        case 3: script_execute(script, v[0], v[1], v[2]); break;
+        case 4: script_execute(script, v[0], v[1], v[2], v[3]); break;
+        default: throw "at most four values";
+    }
+    return "called " + words[2];
+}
+// "let oEnemy Enemy_UpdateState 15": all of this kind call a function, with four values at most.
+function Let(words) {
+    var object = asset_get_index(words[2]);
+    var script = asset_get_index(words[3]);
+    if (object < 0 || script < 0) throw "nothing is called " + words[object < 0 ? 2 : 3];
+    var v = [undefined, undefined, undefined, undefined];
+    for (var i = 4; i < array_length(words); i++) v[i - 4] = Value(words[i]);
+    var count = 0;
+    with (object) {
+        script_execute(script, v[0], v[1], v[2], v[3]);
+        count++;
+    }
+    return string(count) + " called " + words[3];
+}
+// "page NovaUI_Sample" shows what this function draws, "page" ends it.
+function ShowPage(name) {
+    Page = name == "" ? -1 : asset_get_index(name);
+    if (name != "" && Page < 0) throw "no function is called " + name;
+    return name == "" ? "no page" : "shows " + name;
+}
+// Changes a value of the game: "set global Paused 0", "set oLink Facing 2", or deeper "set global Users.1.Name The_fox".
+function Set(owner, path, text) {
+    var value = Value(text);
+    var names = string_split(path, ".");
+    var last = array_pop(names);
+    if (owner != "global") {
+        var object = asset_get_index(owner);
+        if (object < 0 || !instance_exists(object)) throw "there is no " + owner;
+        owner = instance_find(object, 0);
+    }
+    if (array_length(names) == 0) {
+        if (owner == "global") variable_global_set(last, value); else variable_instance_set(owner, last, value);
+        return path + " is " + string(value);
+    }
+    var place = owner == "global" ? variable_instance_get(global, names[0]) : variable_instance_get(owner, names[0]);
+    for (var i = 1; i < array_length(names); i++) place = is_array(place) ? place[real(names[i])] : variable_struct_get(place, names[i]);
+    if (is_array(place)) place[@ real(last)] = value; else variable_struct_set(place, last, value);
+    return path + " is " + string(value);
+}
+// A number, or a text in which an underscore stands for a space
+function Value(word) {
+    var digits = string_digits(word);
+    return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(word, "_", " ");
+}
+
+// One line that says what a picture of this step would show.
+function State() {
+    if (room == Room_Menu && instance_exists(oMenu)) return MenuState();
+    if (room != Room_Dungeon || !instance_exists(oLink)) return room_get_name(room);
+    var text = "playing";
+    if (instance_exists(oMenu_Game)) text = PauseState();
+    else if (instance_exists(oInventory)) text = "inventory page " + string(oInventory.Page) + " cell " + string(oInventory.Cell) + (oInventory.MenuEnable ? " action " + string(oInventory.MenuSelectionIndex) : "");
+    else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos);
+    else if (instance_exists(oMap)) text = "map";
+    else if (instance_exists(oDialogueBox)) text = "dialogue";
+    var items = global.Inventory.ItemData;
+    var facings = ["?", "up", "down", "left", "right"];
+    text += "; floor " + string(global.Level.Index) + " room " + string(global.CurrentRoomIndex) + " of " + string(global.Level.RoomCount)
+        + (global.Level.RoomIndex_Boss < 0 ? "" : ", boss in " + string(global.Level.RoomIndex_Boss))
+        + "; Link at " + string(round(oLink.x - global.CurrentRoomX)) + "," + string(round(oLink.y - global.CurrentRoomY))
+        + " level " + string(oLink.FloorLevel) + " facing " + facings[clamp(oLink.Facing, 0, 4)] + " state " + string(oLink.State)
+        + "; view at " + string(round(camera_get_view_x(view_camera[1]) - global.CurrentRoomX)) + "," + string(round(camera_get_view_y(view_camera[1]) - global.CurrentRoomY))
+        + "; hearts " + string(items[ItemClass.Heart].Amount) + "/" + string(items[ItemClass.HeartPiece].Amount) + " rupees " + string(items[ItemClass.Rupee].Amount);
+    var enemies = "";
+    with (oEnemy) enemies += " " + string_replace(object_get_name(object_index), "oEnemy_", "") + "@" + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
+    return text + (enemies == "" ? "" : "; enemies" + enemies);
+}
+function MenuState() {
+    if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
+    if (oMenu.Update.open) return "menu updates " + oMenu.Update.state;
+    if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
+    return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
+        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "");
+}
+function PauseState() {
+    if (oMenu_Game.OptionsOpen) return "pause " + OptionsState(oMenu_Game.Options);
+    return "pause row " + string(oMenu_Game.Focus) + (oMenu_Game.Dialog ? " asks row " + string(oMenu_Game.DialogFocus) : "");
+}
+function OptionsState(options) {
+    var tab = "options " + options.tabs[options.tab];
+    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : "");
+    return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "");
+}

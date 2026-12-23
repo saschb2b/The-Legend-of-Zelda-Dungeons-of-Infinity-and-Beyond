@@ -1,0 +1,59 @@
+// "call NovaUI_Texts": writes everything that the people of this floor say and its signs into the log, to look for texts that a box
+// does not hold.
+function NovaUI_Texts() {
+    instance_activate_object(oNPC);
+    instance_activate_object(oSign);
+    with (oNPC) {
+        var said = [Dialogue];
+        if (variable_instance_exists(id, "Response")) array_push(said, Response);
+        show_debug_message("[text] " + object_get_name(object_index) + " " + json_stringify(said));
+    }
+    with (oSign) show_debug_message("[text] " + object_get_name(object_index) + " " + json_stringify(Dialogue));
+}
+
+// "call NovaUI_Things": what stands in this room and where, in pixels from its corner
+function NovaUI_Things() {
+    var names = {};
+    with (all) {
+        var name = object_get_name(object_index);
+        if (names[$ name] == undefined) names[$ name] = "";
+        names[$ name] += " " + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
+    }
+    var list = variable_struct_get_names(names);
+    for (var i = 0; i < array_length(list); i++) show_debug_message("[thing] " + list[i] + string_copy(names[$ list[i]], 1, 120));
+}
+
+// "call NovaUI_Widths": how wide the lines of all these texts get in our letters, the widest first
+function NovaUI_Widths() {
+    NovaUI_Init();
+    var lines = NovaUI_AllLines();
+    for (var i = 0; i < array_length(lines); i++) lines[i] = [NovaUI_TextWidth(lines[i]), lines[i]];
+    array_sort(lines, function(a, b) { return b[0] - a[0]; });
+    for (var i = 0; i < min(40, array_length(lines)); i++) show_debug_message("[width] " + string(lines[i][0]) + " " + string(lines[i][1]));
+    show_debug_message("[width] of " + string(array_length(lines)) + " lines");
+}
+
+// Whatever the people and signs of this floor, the prisoners and the things say, broken into lines as the game does it
+function NovaUI_AllLines() {
+    instance_activate_object(oNPC);
+    instance_activate_object(oSign);
+    var texts = [];
+    with (oNPC) {
+        for (var i = 0; i < array_length(Dialogue); i++) array_push(texts, Dialogue[i]);
+        if (variable_instance_exists(id, "Response")) for (var i = 0; i < array_length(Response); i++) array_push(texts, Response[i]);
+    }
+    with (oSign) array_push(texts, Dialogue);
+    for (var i = 0; i < array_length(global.Dialogue_Prisoner); i++) for (var j = 0; j < array_length(global.Dialogue_Prisoner[i]); j++) array_push(texts, global.Dialogue_Prisoner[i][j]);
+    for (var i = 0; i < array_length(global.ItemData); i++) for (var j = 0; j < 12; j++) {
+        var info = undefined;
+        try { info = Item_Info(i, j); } catch (error) {}
+        if (is_string(info)) array_push(texts, info);
+    }
+    var lines = [];
+    for (var i = 0; i < array_length(texts); i++) {
+        if (!is_string(texts[i])) continue;
+        var parts = string_count("\\", texts[i]) > 0 ? SplitStrToArray(texts[i], "\\") : SplitSentenceToArray(string_replace(texts[i], "^", " "), global.Font_Blue, 186);
+        for (var j = 0; j < array_length(parts); j++) array_push(lines, parts[j]);
+    }
+    return lines;
+}

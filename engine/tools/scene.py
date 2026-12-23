@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Plays a scene of the game without a window and takes pictures of it. For looking at what one has changed.
+
+scene.py --build                          stages a copy of game/ (stage.py) and builds the program with it
+scene.py NAME --at 6:1 --shots 240,300    a new adventure, floor 6, room 1, pictures after these steps
+scene.py NAME --film 240:360              a film of these steps
+scene.py NAME --again                     the same scene as last time, with today's program, beside the old pictures
+
+Everything goes to BUILD/scenes/NAME: shot_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
+Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
+  floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, beside OBJECT [DX DY],
+  face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY],
+  doors [STATUS], dress a|b|large|column|light|off|curtain… (things on every wall), tiles LEFT TOP COLUMNS ROWS,
+  clear, safe (Link keeps his hearts), bare (no status display), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER, state
+Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right."""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def options(quality, blur):
+    return f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{0 if quality == 0 else 1}"\r\nHD2DQuality="{max(quality, 0)}"\r\nHD2DBlur="{blur}"\r\n'
+
+
+def forget_blind(out):
+    """The cache of compiled files can give one back without the list of its headers. It would stay as it is when they change, and a program made
+    of such parts crashes at random."""
+    known = subprocess.run(['ninja', '-C', str(out), '-t', 'deps'], stdout=subprocess.PIPE, text=True).stdout
+    blind = [out / line.split(':')[0] for line in known.splitlines() if ': #deps 0,' in line]
+    for part in blind:
+        part.unlink(missing_ok=True)
+    return bool(blind)
+
+
+def build(given):
+    out = given.build
+    stage = [sys.executable, str(ROOT / 'engine/tools/stage.py'), str(ROOT / 'game'), str(out / 'stage')]
+    subprocess.run(stage + (['--original', str(given.original)] if given.original else []), check=True)
+    cache = ['-DCMAKE_CXX_COMPILER_LAUNCHER=ccache', '-DCMAKE_C_COMPILER_LAUNCHER=ccache'] if shutil.which('ccache') else []
+    environment = dict(os.environ, CCACHE_BASEDIR=str(ROOT.parent), CCACHE_NOHASHDIR='1')
+    log = out / 'build.txt'
+    with log.open('w') as text:
+        made = subprocess.run(['cmake', '-S', str(ROOT / 'engine'), '-B', str(out), '-G', 'Ninja', f'-DBEYOND_SCRIPTS={out / "stage/game"}', *cache], stdout=text, stderr=text)
+        call = ['nice', 'ninja', '-C', str(out), f'-j{given.jobs}', *given.target]
+        if not made.returncode:
+            made = subprocess.run(call, stdout=text, stderr=text, env=environment)
+        if not made.returncode and forget_blind(out):
+            made = subprocess.run(call, stdout=text, stderr=text, env=environment | {'CCACHE_RECACHE': '1'})
+    if made.returncode:
+        lines = log.read_text(errors='replace').splitlines()
+        sys.exit('\n'.join([line[:300] for line in lines if 'error' in line or 'mistake' in line][:30] or lines[-20:]))
+    print('built')
+
+
+def sheet(pictures, across, width, out):
+    from PIL import Image
+    images = [Image.open(picture).convert('RGB') for picture in pictures]
+    across = min(across, len(images))
+    images = [image.resize((width, round(image.height * width / image.width)), Image.LANCZOS) if width != image.width else image for image in images]
+    high = max(image.height for image in images)
+    whole = Image.new('RGB', (across * (width + 6) - 6, -(-len(images) // across) * (high + 6) - 6), (90, 0, 90))
+    for i, image in enumerate(images):
+        whole.paste(image, (i % across * (width + 6), i // across * (high + 6)))
+    whole.save(out)
+    print(out)
+
+
+def cut(picture, crop):
+    from PIL import Image
+    x, y, w, h, factor = (list(map(int, crop.split(':'))) + [1])[:5]
+    image = Image.open(picture).convert('RGB').crop((x, y, x + w, y + h)).resize((w * factor, h * factor), Image.NEAREST)
+    out = picture.with_name(picture.stem + '_cut.png')
+    image.save(out)
+    return out
+
+
+def film(call, size, every, folder):
+    """Runs the program and makes a film of the pictures that it writes. Gives the exit code and what the program said."""
+    make = ['nice', 'ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', size, '-framerate', f'60/{every}', '-i', '-',
+            '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-r', '60', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-threads', '2',
+            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', str(folder / 'film.mp4')]
+    with tempfile.TemporaryFile() as log:
+        with subprocess.Popen(call, stdout=subprocess.PIPE, stderr=log) as game:
+            made = subprocess.run(make, stdin=game.stdout)
+            game.stdout.close()
+        if made.returncode:
+            sys.exit('ffmpeg could not make the film')
+        log.seek(0)
+        return game.returncode, log.read().decode(errors='replace')
+
+
+def play(given, folder):
+    commands = [f'2 play {given.character}'] if not given.raw else []
+    if given.at:
+        place, _, room = given.at.partition(':')
+        commands += [f'16 {"save" if place.startswith("s") else "floor"} {place.lstrip("s")}'] + ([f'200 room {room}'] if room else [])
+    commands += given.do
+    first, last, every = (list(map(int, given.film.split(':'))) + [1])[:3] if given.film else (0, 0, 1)
+    shots = list(range(first, last, every)) if given.film else [int(step) for step in given.shots.split(',') if step]
+    if given.bare:
+        commands += ['1 bare']
+    commands.sort(key=lambda command: int(command.split()[0]))
+    saves = folder / 'saves'
+    shutil.rmtree(folder, ignore_errors=True)
+    saves.mkdir(parents=True)
+    if given.saves:
+        shutil.copytree(given.saves, saves, dirs_exist_ok=True)
+    (saves / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
+    if not (saves / 'options.ini').exists():
+        (saves / 'options.ini').write_text(options(given.quality, given.blur))
+    steps = given.steps or max([*shots, *(int(command.split()[0]) for command in commands)]) + 2
+    call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
+            '--seed', str(given.seed), '--screen', given.size, '--steps', str(steps), *given.more]
+    if given.input:
+        call += ['--input', given.input]
+    few = shots[::max(1, -(-len(shots) // 12))] if given.film else shots  # a film has a sheet with some of its pictures beside it
+    if few:
+        call += ['--shots', ','.join(map(str, few)), '--shots-to', str(folder)]
+    start = time.monotonic()
+    call = ['timeout', str(given.limit), 'nice', *call]
+    if shots and given.film:
+        code, text = film([*call, '--film', f'{first}:{shots[-1]}:{every}', '-', str(given.data)], given.size, every, folder)
+    else:
+        done = subprocess.run([*call, str(given.data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        code, text = done.returncode, done.stdout
+    (folder / 'log.txt').write_text(text)
+    told = [line for line in text.splitlines() if not line.startswith('Input:')]
+    print('\n'.join(told[-given.lines:]))
+    print(f'exit {code}, {steps} steps in {time.monotonic() - start:.1f} s')
+    pictures = [folder / f'shot_{step}.png' for step in few if (folder / f'shot_{step}.png').exists()]
+    if given.film and pictures:
+        print(folder / 'film.mp4')
+        sheet(pictures, 4, 480, folder / 'sheet.png')
+    elif pictures:
+        if given.crop:
+            pictures = [cut(picture, given.crop) for picture in pictures]
+        from PIL import Image
+        wide = Image.open(pictures[0]).width
+        across = given.across or (1 if len(pictures) == 1 else 2 if len(pictures) < 5 else 3)
+        sheet(pictures, across, min(wide, given.width or 1920 // across), folder / 'sheet.png')
+    return code
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('name', nargs='?')
+    parser.add_argument('--build', nargs='?', const=ROOT / 'build', type=Path, help='the build folder, build/ if left out')
+    parser.add_argument('--target', action='append', default=[])
+    parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--at', default='', help='FLOOR or FLOOR:ROOM, sFLOOR for the save room before it')
+    parser.add_argument('--do', action='append', default=[])
+    parser.add_argument('--input', default='')
+    parser.add_argument('--shots', default='')
+    parser.add_argument('--film', default='', help='FROM:TO or FROM:TO:EVERY')
+    parser.add_argument('--steps', type=int, default=0)
+    parser.add_argument('--seed', type=int, default=6)
+    parser.add_argument('--character', type=int, default=0, help='0 to 8')
+    parser.add_argument('--quality', type=int, default=3, help='0 flat view, 1 smallest, 2 light, 3 full, 4 best, -1 automatic')
+    parser.add_argument('--blur', type=int, default=5)
+    parser.add_argument('--size', default='1280x960')
+    parser.add_argument('--bare', action='store_true', help='without the status display')
+    parser.add_argument('--raw', action='store_true', help='start with the title')
+    parser.add_argument('--saves', type=Path, help='begin with a copy of these saves')
+    parser.add_argument('--crop', default='', help='X:Y:WIDTH:HEIGHT[:FACTOR] of every picture for the sheet')
+    parser.add_argument('--across', type=int, default=0)
+    parser.add_argument('--width', type=int, default=0, help='of one picture on the sheet')
+    parser.add_argument('--again', action='store_true')
+    parser.add_argument('--lines', type=int, default=25, help='of the log that are shown')
+    parser.add_argument('--limit', type=int, default=300, help='seconds')
+    parser.add_argument('--program', type=Path)
+    parser.add_argument('--data', type=Path, default=os.environ.get('BEYOND_ORIGINAL'), help='the folder with the original game')
+    parser.add_argument('--original', type=Path, help='its game file, to check the additions against')
+    parser.add_argument('more', nargs='*', help='options for the program, after --')
+    given = parser.parse_args()
+    building = given.build is not None
+    given.build = (given.build or ROOT / 'build').resolve()
+    given.target = given.target or ['beyond']
+    given.program = given.program or given.build / 'beyond'
+    if building:
+        build(given)
+    if not given.name:
+        return 0
+    if not given.data:
+        parser.error('--data or BEYOND_ORIGINAL has to name the folder with the original game')
+    folder = given.build / 'scenes' / given.name
+    if given.again:
+        last = json.loads((folder / 'scene.json').read_text())
+        before = folder.with_name(given.name + '_before')
+        shutil.rmtree(before, ignore_errors=True)
+        folder.rename(before)
+        for key, value in last.items():
+            setattr(given, key, value)
+    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'crop', 'across', 'width', 'more')}
+    code = play(given, folder)
+    (folder / 'scene.json').write_text(json.dumps(keep))
+    if given.again and (before / 'sheet.png').exists() and (folder / 'sheet.png').exists():
+        sheet([before / 'sheet.png', folder / 'sheet.png'], 2, 960, folder / 'pair.png')
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

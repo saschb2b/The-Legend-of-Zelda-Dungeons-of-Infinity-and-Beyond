@@ -4,6 +4,7 @@
 small_tests.py BUILD [NAME ...]    BUILD is the folder that CMake built in. With names only those tests, for example `core draw_random`.
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,13 +12,19 @@ import time
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[1]
-PROGRAMS = """
-app_options app_screen app_setup app_touch core_archive core_png core_zip draw_graphics draw_random draw_recordings native_join
-script_calls script_values sound_files sound_mixer sound_threads system_clock system_controllers system_files system_input
-system_package system_sound_device system_touch_controls system_window view_light view_props view_quality view_relief world_bodies
-world_tree
+# Tests that can be given words, but do without them.
+OTHERS = """
+app_screen app_setup app_touch core_archive core_png core_zip draw_random sound_files sound_threads system_app_folder system_clock
+system_controllers system_download system_files system_input system_package system_sound_device system_window view_shaders world_bodies world_tree
 """.split()
-SCRIPTS = ['native_library', 'native_mistakes']
+SCRIPTS = ['native_library', 'native_mistakes', 'native_names']
+WITH_BUILD = ['network', 'first_start']  # these get the folder as an argument
+
+
+def programs():
+    """The tests that need nothing. One of them is every test whose main() takes no words."""
+    alone = [path.stem for path in (ENGINE / 'tests').glob('*.cpp') if re.search(r'^int main\(\) \{', path.read_text(encoding='utf-8'), re.M)]
+    return sorted({*alone, *OTHERS})
 
 
 def main():
@@ -26,8 +33,9 @@ def main():
     build, only = Path(sys.argv[1]).resolve(), sys.argv[2:]
     # No window, no sound device, and Mesa's software renderer where there is no graphics chip.
     settings = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1')
-    tests = [(name, [str(build / f'test_{name}')]) for name in PROGRAMS]
+    tests = [(name, [str(build / f'test_{name}')]) for name in programs()]
     tests += [(name, [sys.executable, str(ENGINE / 'tests' / f'{name}.py')]) for name in SCRIPTS]
+    tests += [(name, [sys.executable, '-B', str(ENGINE / 'tests' / f'{name}.py'), str(build)]) for name in WITH_BUILD]
     failed = []
     for name, command in tests:
         if only and not any(name.startswith(word) for word in only):
