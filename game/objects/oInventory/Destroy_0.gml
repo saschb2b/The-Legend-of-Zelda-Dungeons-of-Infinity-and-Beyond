@@ -26,3 +26,5 @@ for(var _BagIndex = 0; _BagIndex < Inventory_Bags; _BagIndex++){
 with(oLink){
 	if(State != LinkState.PickUp) UpdateState(LinkState.Standing);
 }
+
+input_clear_momentary(true); //the press that closed it must not do something in the game as well

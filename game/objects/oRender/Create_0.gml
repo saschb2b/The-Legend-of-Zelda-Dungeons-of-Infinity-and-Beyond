@@ -106,3 +106,5 @@ function FadeOut(){
 	global.FadeRadiusV = 16;
 	global.FadeOut = true;
 }
+
+NovaPicture_Init();

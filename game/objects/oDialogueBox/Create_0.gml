@@ -1,6 +1,8 @@
 if(!variable_instance_exists(id, "Y")) Y = 144;
 if(!variable_instance_exists(id, "CenterText")) CenterText = false;
 
+IsMenu = false; //true: Confirm goes on and Back closes it with exit code 0. Otherwise the buttons for the sword and for actions both go on
+
 //TextX = 0;
 //TextY = 0;
 TextColor = c_white;

@@ -22,103 +22,16 @@ draw_set_font(global.FontNumbers);
 if(!global.Users[global.UserIndex].Prefs[Pref.HUD]) exit;
 
 
-draw_sprite_ext(sHUD_Life, 0, MainSide + 15, 3, 1, 1, 0, HealthLowPulseColor, 1);
-
-//draw empty containers first
-for(var _HeartIndex = 0; _HeartIndex < global.Inventory.ItemData[ItemClass.HeartPiece].Amount; _HeartIndex++){
-	draw_sprite_ext(sHUD_Heart, 0, HeartsX[_HeartIndex], HeartsY[_HeartIndex], 1, 1, 0, HealthLowPulseColor, 1);
-}
-
-var _HealthToDraw = max(LinkHealth - AddHealth, 0);
-
-//full hearts
-var _FullHearts = floor(_HealthToDraw);
-for(var _HeartIndex = 0; _HeartIndex < _FullHearts; _HeartIndex++){
-	draw_sprite_ext(sHUD_Heart, 4, HeartsX[_HeartIndex], HeartsY[_HeartIndex], 1, 1, 0, HealthLowPulseColor, 1);
-}
-
-//last heart piece
-_HealthToDraw -= _FullHearts;
-if(_HealthToDraw > 0){
-	var _HeartValue = (_HealthToDraw < 0.25 ? 1 : clamp(floor(_HealthToDraw * 4), 0, 3));
-	draw_sprite_ext(sHUD_Heart, _HeartValue, HeartsX[_HeartIndex], HeartsY[_HeartIndex], 1, 1, 0, HealthLowPulseColor, 1);
-}
-
-
-//Magic Meter
-
-draw_sprite(sHUD_Magic, 0, MainSide + 2, 31);
-draw_sprite_stretched(sHUD_MagicMeterLiquid, 0, MMX, MMY, MagicW, 6);
-
-//Items
-
-draw_sprite(sHUD_Items, 0, MainSide + 4, 52);
-
-if(Inventory_ItemIsEquiped){
-
-	if(Inventory_EquipedItem != -1){
-
-		var _ItemClass = Inventory_EquipedItem.ItemClass;
-
-		var _ObjIndex = ObjIndexFromItemClass(_ItemClass);
-
-		if(_ObjIndex != -1){
-			var SprInd = object_get_sprite(_ObjIndex);
-
-			var ItemInd = Inventory_EquipedItem.ItemIndex;
-			Offset = Inventory_GetPosOffset(SprInd, ItemInd);
-
-			var _x = ItemX + Offset[0] + 3;
-			var _y = ItemY + Offset[1] + 2;
-
-			draw_sprite(SprInd, ItemInd, _x, _y);
-
-			var _ItemAmount = Inventory_EquipedItem.Amount;
-			var _DrawAmount = global.ItemData[_ItemClass].Type == ItemType.Inv_Chrg || _ItemAmount > 1;
-
-			if(_DrawAmount){
-				draw_set_font(global.Font_ItemValues);
-				draw_set_halign(fa_right);
-				draw_text(ItemX + 19, ItemY + 12, string(_ItemAmount));
-				draw_set_halign(fa_left);
-			}
-		}
-	}
-
-}
-
-
-draw_set_font(global.FontNumbers);
-
-//Keys
-if(global.Inventory.ItemData[ItemClass.MasterKey].Owns[0])
-	draw_sprite(sHUD_Infinite, 0, KeysX, KeysY + 1);
-else
-	draw_text(KeysX, KeysY, string(global.Inventory.ItemData[ItemClass.Key].Amount));
-
-//Rupees
-//draw_sprite(sHUD_Icon_Rupees, 0, RupeesX, RupeesY);
-draw_text(RupeesX, RupeesY, RupeesStr);
+//Hearts, magic, the item in hand and the counters are in the strip over the picture, see NovaHUD_Draw
 
 //Attack / Defense
+draw_sprite(sHUD_Icon_Attack, 0, MainSide + 7, 80);
+draw_sprite(sHUD_Icon_Defense, 0, MainSide + 38, 80);
 draw_set_color(AttackColor);
-draw_text(oHUD.AttackX, oHUD.AttackY, string(oLink.AttackPoints));
+draw_text(MainSide + 20, 82, string(oLink.AttackPoints));
 draw_set_color(DefenseColor);
-draw_text(oHUD.DefenseX, oHUD.DefenseY, string(oLink.DefensePoints));
-
-//Arrows
-draw_set_color(ArrowsColor);
-draw_text(ArrowsX, ArrowsY, ScoreText(global.Inventory.ItemData[ItemClass.Arrows].Amount[0], 2));
-
-//Bombs
-draw_set_color(BombsColor);
-draw_text(BombsX, BombsY, ScoreText(global.Inventory.ItemData[ItemClass.Bombs].Amount[0], 2));
-
-
-
+draw_text(MainSide + 51, 82, string(oLink.DefensePoints));
 draw_set_color(c_white);
-
-
 
 draw_sprite(sHUD_Side1, 0, MainSide + 3, 92);
 draw_sprite(sHUD_Side2, 0, MapSide + 2, 2);

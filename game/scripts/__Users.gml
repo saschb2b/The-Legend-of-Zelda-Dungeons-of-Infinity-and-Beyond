@@ -312,7 +312,7 @@ function DungeonSeq_Init(_UserIndex){
 }
 
 function User_DefaultPref(){
-	return [true, true, true, false, true, false, false, false]
+	return [true, true, false, false, true, false, false, false]
 }
 
 function User_Save(){

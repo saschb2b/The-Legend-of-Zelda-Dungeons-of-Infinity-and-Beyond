@@ -1,3 +1,10 @@
+if(IsMenu && (input_check_pressed(NovaVerb_Back) || keyboard_check_pressed(vk_escape))){
+	global.DB_ExitCode = 0;
+	ScriptNext = false;
+	Status = DialogueBoxStatus.Close;
+	input_clear_momentary(true);
+}
+
 if(CameraExists){
 
 	if(oCamera.RoomTransition != NONE || oLink.State == LinkState.AutoMove) exit;
@@ -104,7 +111,7 @@ switch(Status){
 
 	case DialogueBoxStatus.NextLineWait:
 
-			var Key = input_check_pressed("sword") || input_check_pressed("action");
+			var Key = IsMenu ? input_check_pressed(NovaVerb_Confirm) : (input_check_pressed("sword") || input_check_pressed("action"));
 
 			if(LinesLeft <= 3){
 				switch(ScriptCode){
@@ -167,7 +174,7 @@ switch(Status){
 		if(input_check_pressed("right")){
 			InputChoice = (InputChoice + 1) mod InputChoices;
 		}
-		if(input_check_pressed("sword") || input_check_pressed("action")){
+		if(IsMenu ? input_check_pressed(NovaVerb_Confirm) : (input_check_pressed("sword") || input_check_pressed("action"))){
 			ScriptPos = Script[# 2 + InputChoice, ScriptPos];
 			ScriptNext = true;
 			exit;

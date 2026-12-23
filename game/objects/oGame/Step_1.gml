@@ -2,7 +2,8 @@ AltTabCheck();
 NovaPulseTick();
 
 
-if(input_check_pressed("hud")){
+//only while playing, menus have hints of their own at this place
+if(input_check_pressed("hud") && !global.Paused && !instance_exists(oInventory) && !instance_exists(oMap) && !instance_exists(oMenu_Game) && !instance_exists(oDialogueBox)){
 	global.Users[global.UserIndex].Prefs[Pref.HUD] = !global.Users[global.UserIndex].Prefs[Pref.HUD];
 	User_Save();
 }

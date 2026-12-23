@@ -6,8 +6,10 @@ AlphaSpeed = 0.18;
 Open = true;
 Close = false;
 
-FrameX = oCamera.X + 26;
-FrameY = oCamera.Y + 10;
+FrameSize = 188;
+MapScale = (FrameSize - 12) / 256;
+FrameX = oCamera.X + (CAM_W - FrameSize) / 2;
+FrameY = oCamera.Y + 6;
 MapX = FrameX + 6;
 MapY = FrameY + 6;
 

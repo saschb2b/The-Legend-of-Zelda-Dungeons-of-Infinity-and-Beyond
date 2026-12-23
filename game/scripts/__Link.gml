@@ -1507,7 +1507,8 @@ function CheckHoles(){
 
 }
 
-function Interact(){
+//_Look: change nothing and only answer what the button would do right now ("OPEN", "LIFT", ...), undefined if nothing. The hint on the screen asks this in every step
+function Interact(_Look = false){
 
 	switch(State){
 		case LinkState.SwordSpin:
@@ -1524,6 +1525,7 @@ function Interact(){
 		if(oLink.Facing == RIGHT){
 			var SaveTentInst = instance_position(bbox_right, y, oSaveTent);
 			if(SaveTentInst != noone){
+				if(_Look) return "SAVE";
 				MsgBox("Take a break? Save and quit?", true);
 				SaveTentInst.DB_Started = true;
 			}
@@ -1533,6 +1535,7 @@ function Interact(){
 	var _HoldingItem = (ItemHolding != noone && instance_exists(ItemHolding));
 
 	if(_HoldingItem && !InDoor_Facing && InDoor_Aligned){
+		if(_Look) return "THROW";
 		UpdateState(LinkState.Throwing);
 		exit;
 	}
@@ -1540,6 +1543,7 @@ function Interact(){
 	//Treasure Small
 	var TreasureInst = instance_position(x, bbox_top - 3, oItem_Treasure);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.sprite_index != sItem_TreasureBlock && TreasureInst.image_index == 0){
+		if(_Look) return "OPEN";
 		UpdateState(LinkState.TreasureOpening);
 		Treasure_Open(TreasureInst);
 		exit;
@@ -1548,6 +1552,7 @@ function Interact(){
 	//Treasure Large
 	var TreasureInst = instance_position(x, bbox_top - 3, oTreasureLarge);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.image_index == 0){
+		if(_Look) return "OPEN";
 		UpdateState(LinkState.TreasureOpening);
 		TreasureLarge_Open(TreasureInst);
 		exit;
@@ -1570,9 +1575,11 @@ function Interact(){
 					var _ShopItems = collision_rectangle_list(x - 4, y - 30, x + 4, y - 16, oItem, false, true, CollidedShopItemList, false);
 
 					for(var i = 0; i < _ShopItems; i++){
-						ShopItemLook = CollidedShopItemList[| i];
-						if(ShopItemLook != noone){
-							if(ShopItemLook.ShopItem && FromAnyStore(ShopItemLook.From)){
+						var _ShopItem = CollidedShopItemList[| i];
+						if(_ShopItem != noone){
+							if(_ShopItem.ShopItem && FromAnyStore(_ShopItem.From)){
+								if(_Look) return "INSPECT";
+								ShopItemLook = _ShopItem;
 								UpdateState(LinkState.Standing);
 								ShopInst.DB_Init = true;
 								exit;
@@ -1593,6 +1600,7 @@ function Interact(){
 
 		if(KinstoneInst != noone){
 			if(KinstoneInst.State == KinstoneState.Idle){
+				if(_Look) return "FUSE";
 				KinstoneInst.DB_Init = true;
 				exit;
 			}
@@ -1606,6 +1614,7 @@ function Interact(){
 		var SignInst = instance_position(x, bbox_top - 3, oSign);
 		if(SignInst != noone){
 			if(SignInst.Active){
+				if(_Look) return "READ";
 				SignInst.DB_Init = true;
 				exit;
 			}
@@ -1617,8 +1626,9 @@ function Interact(){
 	//consume/pickup inventory full item
 
 	var CanPickupInst = noone;
-	if(InventoryFullInst != noone){
+	if(instance_exists(InventoryFullInst)){
 		if(InventoryFullInst.CanConsume){
+			if(_Look) return "USE";
 			var _ItemInst = InventoryFullInst.ItemInst;
 			Item_Consume(_ItemInst.Class, _ItemInst.Index);
 			if(_ItemInst.Class == ItemClass.Potion && _ItemInst.Index == Potion.Antidote) _ItemInst.Get_Sound = noone;
@@ -1633,16 +1643,17 @@ function Interact(){
 		}
 
 		if(InventoryFullInst.CanPickup){
-			CanPickupInst = CheckPickupItem(InventoryFullInst.ItemInst);
-			if(CanPickupInst != noone) exit;
+			CanPickupInst = CheckPickupItem(InventoryFullInst.ItemInst,, _Look);
+			if(CanPickupInst != noone) return CheckPickupItem_Label(CanPickupInst);
 		}
 	}
 
 	if(CanPickupInst == noone){
-		if(CheckPickupItem(oItem_Orb) != noone) exit;
-		if(CheckPickupItem(oItem_Bombs) != noone) exit;
-		if(CheckPickupItem(oItem_Gem) != noone) exit;
-		if(CheckPickupItem(oItem_WishStone) != noone) exit;
+		CanPickupInst = CheckPickupItem(oItem_Orb,, _Look);
+		if(CanPickupInst == noone) CanPickupInst = CheckPickupItem(oItem_Bombs,, _Look);
+		if(CanPickupInst == noone) CanPickupInst = CheckPickupItem(oItem_Gem,, _Look);
+		if(CanPickupInst == noone) CanPickupInst = CheckPickupItem(oItem_WishStone,, _Look);
+		if(CanPickupInst != noone) return CheckPickupItem_Label(CanPickupInst);
 	}
 
 
@@ -1670,6 +1681,7 @@ function Interact(){
 		}
 
 		if(_Pickup){
+			if(_Look) return "LIFT";
 			UpdateState(LinkState.PickUp, Inst);
 			if(Inst.object_index == oBomb){
 				if(global.Level.Index != DungeonLevel.Aghanim2 && !Inst.Red){ //for Aghanim fight, bombs must ignite even when picking up
@@ -1694,6 +1706,7 @@ function Interact(){
 		}
 		if(Inst != noone){
 			if(!Inst.Lit){
+				if(_Look) return "LIGHT";
 				Inst.Lighting = true;
 				exit;
 			}
@@ -1710,6 +1723,7 @@ function Interact(){
 		case DOWN: var DeadGuyInst = instance_position(x, bbox_bottom + 3, oDeadHungryGuy); break
 	}
 	if(DeadGuyInst != noone){
+		if(_Look) return "TALK";
 		DeadGuyInst.DB_Init = true;
 		exit;
 	}
@@ -1722,6 +1736,7 @@ function Interact(){
 		case DOWN: var HeartGuyInst = instance_position(x, bbox_bottom + 3, oHeartGuy); break
 	}
 	if(HeartGuyInst != noone){
+		if(_Look) return "TALK";
 		HeartGuyInst.DB_Init = true;
 		exit;
 	}
@@ -1735,6 +1750,7 @@ function Interact(){
 	}
 
 	if(NPCInst != noone){
+		if(_Look) return (NPCInst.DialogueIgnore || NPCInst.DB_Delay ? undefined : "TALK");
 		NPCInst.DB_Init = true;
 		exit;
 	}
@@ -1749,6 +1765,7 @@ function Interact(){
 	}
 	if(Inst != noone){
 		if(!Inst.Revealed && Inst.FloorLevel == FloorLevel && Door_LocationToDir(Inst.Location) == Facing){
+			if(_Look) return "OPEN";
 			Curtain_Reveal(Inst);
 			exit;
 		}
@@ -1763,6 +1780,7 @@ function Interact(){
 			var OldLadyInst = instance_position(bbox_left - 9, y - 6, oNPC_OldLady);
 			if(OldLadyInst != noone){
 				if(OldLadyInst.State == NPCState_OldLady.Sleeping){
+					if(_Look) return "TALK";
 					OldLadyInst.Wake_Init = true;
 					global.Paused = true;
 					UpdateState(LinkState.Idle);
@@ -1779,6 +1797,7 @@ function Interact(){
 		}
 		if(Inst != noone){
 			if(Inst.State != EnemyState.OnFire && Inst.State != EnemyState.Stone && Inst.State != EnemyState.Frozen && !oLink.InDoor && !oLink.InDoor_House){
+				if(_Look) return "LIFT";
 				UpdateState(LinkState.PickUp, Inst);
 				exit;
 			}
@@ -1797,6 +1816,7 @@ function Interact(){
 			if(oLink.Facing == UP){
 				var PopMachineInst = instance_position(x, bbox_top + 6, oPopMachine);
 				if(PopMachineInst != noone){
+					if(_Look) return "INSPECT";
 					if(global.Challenges[Challenges.NoFood]){
 						MsgBox("\\Out of Order",,,,,true);
 					}else{
@@ -1806,6 +1826,7 @@ function Interact(){
 				}
 				var ClawMachineInst = instance_position(x, bbox_top + 6, oClawMachine);
 				if(ClawMachineInst != noone){
+					if(_Look) return "INSPECT";
 					ClawMachineInst.DB_Init = true;
 					exit;
 				}
@@ -1817,6 +1838,7 @@ function Interact(){
 			var Inst = instance_place(x, bbox_top - 5, oSimonFrogs);
 			if(Inst != noone){
 				if(!Inst.PlayNote){
+					if(_Look) return "PLAY";
 					Inst.Index = floor((x - Inst.x) / 18);
 					Inst.PlayNoteInit = true;
 				}
@@ -1829,6 +1851,7 @@ function Interact(){
 		if(Facing == UP){
 			var PrisonerInst = collision_rectangle(x - 16, y - 48, x + 16, y, oPrisoner, false, true);
 			if(PrisonerInst != noone){
+				if(_Look) return "TALK";
 				PrisonerInst.DB_Init = true;
 				exit;
 			}
@@ -1838,7 +1861,7 @@ function Interact(){
 
 }
 
-function CheckPickupItem(_ItemObj, _Inst = noone){
+function CheckPickupItem(_ItemObj, _Inst = noone, _Look = false){
 
 	if(_Inst == noone){
 		switch(Facing){
@@ -1848,13 +1871,17 @@ function CheckPickupItem(_ItemObj, _Inst = noone){
 			case DOWN: _Inst = instance_place(x, bbox_bottom + 2, _ItemObj); break
 		}
 	}
-	if(_Inst != noone){
+	if(_Inst != noone && !_Look){
 		if(!_Inst.ShopItem && _Inst.FloorLevel == FloorLevel){
 			UpdateState(LinkState.PickUp, _Inst);
 		}
 	}
 
 	return _Inst;
+}
+
+function CheckPickupItem_Label(_Inst){
+	return (_Inst.ShopItem || _Inst.FloorLevel != FloorLevel ? undefined : "LIFT");
 }
 
 function CheckGravityBall(){
