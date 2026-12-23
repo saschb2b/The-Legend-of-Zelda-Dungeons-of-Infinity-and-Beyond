@@ -6,7 +6,6 @@ on:
     paths:
       - '.github/workflows/pages.yml'
       - 'web/**'
-      - 'docs/screenshots/**'
       - 'platforms/**'
       - 'tests/portable/web.cjs'
       - 'tests/portable/touch.html'

@@ -16,12 +16,12 @@ from platforms.web.build import copy_controls
 
 ROOT = portable.ROOT
 ASSETS = (
-    'index.html', 'home.js', 'site.css', 'key.svg', 'entrance.png',
-    'fonts/cinzel.woff2', 'fonts/OFL-Cinzel.txt', 'fonts/silkscreen-400.woff2', 'fonts/OFL-Silkscreen.txt',
+    'index.html', 'home.js', 'home.css', 'key.svg',
+    'fonts/cinzel.woff2', 'fonts/OFL-Cinzel.txt',
+    'fonts/alegreya-sans-400.woff2', 'fonts/alegreya-sans-700.woff2', 'fonts/OFL-Alegreya-Sans.txt',
     'play/app.webmanifest', 'play/key-192.png', 'play/key-512.png',
-    'play/index.html', 'play/play.js', 'play/patch.js', 'play/install-worker.js',
+    'play/index.html', 'play/play.css', 'play/play.js', 'play/patch.js', 'play/install-worker.js',
 )
-SCREENS = ('title', 'adventure-setup', 'playfield', 'village-claw', 'inventory-actions', 'map', 'widescreen')
 # PortMaster's 2024-12-03_1532 sources support browser downloads. The release
 # ZIP remains the source of truth for both the joined file and license hashes.
 SOURCE = ('https://raw.githubusercontent.com/PortsMaster-MV/PortMaster-MV-New/'
@@ -73,7 +73,6 @@ def stage(site, player, upstream):
     manifest, patch = portable.payload()
     (site / 'play').mkdir(parents=True)
     (site / 'fonts').mkdir()
-    (site / 'screens').mkdir()
     for name in ASSETS:
         original = ROOT / 'web' / name
         if name.endswith('.html'):
@@ -81,8 +80,8 @@ def stage(site, player, upstream):
             (site / name).write_text(html.replace('@@UPSTREAM@@', manifest['upstream_url']))
         else:
             shutil.copyfile(original, site / name)
-    for name in SCREENS:
-        shutil.copyfile(ROOT / 'docs/screenshots' / (name + '.png'), site / 'screens' / (name + '.png'))
+    # Pictures and films of the home page
+    shutil.copytree(ROOT / 'web/media', site / 'media')
     desktop.write_archive(site / 'Beyond.zip')
     digest = hashlib.sha256((site / 'Beyond.zip').read_bytes()).hexdigest()
     (site / 'Beyond.zip.sha256').write_text(f'{digest}  Beyond.zip\n')
@@ -110,8 +109,9 @@ def stage(site, player, upstream):
                   switchConfig=gmrunner.SWITCH_CONFIG.decode())
     (play / 'config.js').write_text('const beyondConfig = ' + json.dumps(config) + ';\n')
 
-    offline = ['../site.css', '../entrance.png', '../key.svg', '../fonts/cinzel.woff2', '../fonts/silkscreen-400.woff2',
-               'index.html', 'app.webmanifest', 'key-192.png', 'key-512.png', 'touch.css', 'touch.js',
+    offline = ['../key.svg', '../media/start.webp', '../media/logo.webp',
+               '../fonts/alegreya-sans-400.woff2', '../fonts/alegreya-sans-700.woff2',
+               'index.html', 'app.webmanifest', 'key-192.png', 'key-512.png', 'play.css', 'touch.css', 'touch.js',
                'play.js', 'install-worker.js', 'config.js', 'fflate.js', 'patch.js', 'patch.bin',
                'player.js', 'player-jspi.js']
     worker = (ROOT / 'web/play/offline.js').read_text()

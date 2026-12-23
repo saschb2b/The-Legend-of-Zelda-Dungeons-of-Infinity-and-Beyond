@@ -43,6 +43,7 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `installer/` | Everything the patch installer ships beside the player README and the `LICENSE`: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
 | `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
 | `docs/` | Testing and release guide, backport audit, README screenshots |
+| `web/` | The website: the home page and the start page of the browser player. `media/` holds films and pictures of the running game in its HD-2D view. Take new ones when the view changes. Show the game itself, no painted or generated scenes |
 | `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
 
 `src/apply.csx` imports patch fragments into named GameMaker events. Treat `.gml` files as injected code: understand their event, instance scope and execution order before editing. Paths in the `.csx` scripts are relative to the repository root, where `build.py` runs the compiler.
