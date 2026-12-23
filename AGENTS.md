@@ -37,7 +37,7 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `src/gml/arcade/` | Village minigames, imported by `src/arcade.csx` |
 | `src/shaders/` | CRT-Lottes port and its provenance |
 | `assets/` | Imported art: controller glyphs, arcade resources, recovered content art |
-| `installer/` | Everything the patch installer ships beside the player README: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
+| `installer/` | Everything the patch installer ships beside the player README and the `LICENSE`: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
 | `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
 | `docs/` | Testing and release guide, backport audit, README screenshots |
 | `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
