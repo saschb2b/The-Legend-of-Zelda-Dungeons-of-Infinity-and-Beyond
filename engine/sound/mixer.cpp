@@ -1,0 +1,310 @@
+#include "sound/mixer.h"
+
+#include <cmath>
+
+#include "core/log.h"
+
+namespace beyond {
+
+namespace {
+
+// Scripts can come with anything. What is not a number becomes the lowest value.
+double within(double value, double lowest, double highest) {
+    if (!(value > lowest)) return lowest;
+    return value < highest ? value : highest;
+}
+
+float to_gain(double gain) { return float(within(gain, 0, 1000)); }
+
+constexpr double kLowestPitch = 1.0 / 256, kHighestPitch = 256;
+float to_pitch(double pitch) { return float(within(pitch, kLowestPitch, kHighestPitch)); }
+
+int64_t to_frame(const Sound& sound, double seconds) {
+    return int64_t(within(std::round(seconds * sound.rate), 0, double(sound.frames - 1)));
+}
+
+Glide fixed(float gain) { return {gain, gain, 0, 0}; }
+
+}  // namespace
+
+// --- Sounds ----------------------------------------------------------------------------------------------------------
+
+Sound* Mixer::sound(int number) { return number >= 0 && size_t(number) < sounds_.size() ? &sounds_[size_t(number)] : nullptr; }
+
+void Mixer::load(int number, Bytes file, double volume, int group) {
+    while (sounds_.size() <= size_t(number)) sounds_.emplace_back();
+    Sound& sound = sounds_[size_t(number)];
+    sound.group = int(within(group, 0, SoundOutput::kGroups - 1));
+    sound.gain = sound.heard_gain = fixed(to_gain(volume));
+
+    std::vector<uint8_t> setup;
+    const char* wrong = read_sound(file, sound, setup);
+    if (!wrong && !setup.empty()) {
+        sound.setup = find_decoders(setup, sound.vorbis);
+        if (sound.setup < 0) wrong = "its headers are damaged";
+    }
+    if (!wrong) return;
+    sound.frames = 0;
+    log_line("sound %d cannot be played: %s", number, wrong);
+}
+
+// To make a stream takes a few milliseconds on a handheld. This makes those that are enough for one piece of music and one
+// sound that is heard for the first time. More of them are only made when they are needed.
+int Mixer::find_decoders(const std::vector<uint8_t>& setup, const VorbisFile& file) {
+    for (size_t i = 0; i < decoders_.size(); i++)
+        if (decoders_[i].setup == setup) return int(i);
+    auto ahead = has_good_headers(file) ? VorbisStream::make(file) : nullptr;
+    if (!ahead) return -1;
+    Decoders& decoders = decoders_.emplace_back();
+    decoders.setup = setup;
+    decoders.ahead = std::move(ahead);
+    for (int i = 0; i < 2; i++) decoders.streams.push_back(VorbisStream::make(file));
+    return int(decoders_.size() - 1);
+}
+
+VorbisStream* Mixer::take_stream(const Sound& sound) {
+    auto& streams = decoders_[size_t(sound.setup)].streams;
+    VorbisStream* stream = nullptr;
+    for (const auto& one : streams)
+        if (!one->taken.load(std::memory_order_acquire)) stream = one.get();
+    if (!stream) stream = streams.emplace_back(VorbisStream::make(sound.vorbis)).get();
+    stream->taken.store(true, std::memory_order_relaxed);
+    stream->play(sound.vorbis);
+    return stream;
+}
+
+// Lets the sound thread decode a short sound for all voices to come.
+void Mixer::prepare_samples(Sound& sound) {
+    if (sound.wants_samples || !sound.is_short()) return;
+    sound.wants_samples = true;
+    // With zeros, so that the system really gives the memory now and not when the sound thread writes to it.
+    sound.memory.reset(new int16_t[size_t(sound.channels) * size_t(sound.frames)]());
+    sound.samples = sound.memory.get();
+    Order order;
+    order.kind = Order::kDecode;
+    order.sound = &sound;
+    order.stream = decoders_[size_t(sound.setup)].ahead.get();
+    send(order);
+}
+
+// --- Voices ----------------------------------------------------------------------------------------------------------
+
+// Whether a voice is in this place. If it has ended the place becomes free.
+bool Mixer::plays(int slot) {
+    Booking& booking = bookings_[slot];
+    if (booking.number && output_.report(slot).ended.load(std::memory_order_acquire) == booking.serial) booking.number = 0;
+    return booking.number != 0;
+}
+
+bool Mixer::is_meant(int slot, int what) {
+    const Booking& booking = bookings_[slot];
+    return (what < kFirstVoice ? booking.sound : booking.number) == what && plays(slot);
+}
+
+// Finds a place for a new voice, -1 if there is none.
+int Mixer::make_room(double priority) {
+    int least = 0;
+    for (int slot = 0; slot < kVoices; slot++) {
+        if (!plays(slot)) return slot;
+        const Booking &one = bookings_[slot], &other = bookings_[least];
+        if (one.priority < other.priority || (one.priority == other.priority && one.number < other.number)) least = slot;
+    }
+    if (bookings_[least].priority > priority) return -1;
+    stop_slot(least);
+    return least;
+}
+
+int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch) {
+    Sound* sound = this->sound(number);
+    if (!sound || sound->frames == 0) return -1;
+    const int slot = make_room(priority);
+    if (slot < 0) return -1;
+
+    Booking& booking = bookings_[slot];
+    booking.number = next_voice_++;
+    booking.serial = next_serial_++;
+    booking.sound = number;
+    booking.priority = priority;
+    booking.start = to_frame(*sound, start);
+    booking.gain = fixed(to_gain(gain));
+    booking.pitch = to_pitch(pitch);
+
+    Order order;
+    order.kind = Order::kStart;
+    order.slot = slot;
+    order.serial = booking.serial;
+    order.sound = sound;
+    if (!sound->has_samples.load(std::memory_order_acquire)) order.stream = take_stream(*sound);
+    order.loops = loops;
+    order.frame = booking.start;
+    order.step = step(booking);
+    order.gain = booking.gain.to;
+    send(order);
+    if (order.stream) prepare_samples(*sound);
+    return booking.number;
+}
+
+void Mixer::stop_slot(int slot) {
+    bookings_[slot].number = 0;
+    send(Order::kStop, slot);
+}
+
+void Mixer::stop(int what) {
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) stop_slot(slot);
+}
+
+void Mixer::stop_all() {
+    for (int slot = 0; slot < kVoices; slot++)
+        if (plays(slot)) stop_slot(slot);
+}
+
+void Mixer::pause(int what) {
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) send(Order::kPause, slot);
+}
+
+void Mixer::resume(int what) {
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) send(Order::kResume, slot);
+}
+
+bool Mixer::is_playing(int what) {
+    send_waiting();
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) return true;
+    return false;
+}
+
+double Mixer::length(int what) {
+    if (const Sound* sound = this->sound(what)) return sound->seconds();
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) return sounds_[size_t(bookings_[slot].sound)].seconds();
+    return 0;
+}
+
+double Mixer::position(int voice) {
+    for (int slot = 0; slot < kVoices; slot++) {
+        if (!is_meant(slot, voice)) continue;
+        const Booking& booking = bookings_[slot];
+        const Report& report = output_.report(slot);
+        const bool known = report.begun.load(std::memory_order_acquire) == booking.serial;
+        const int64_t frame = known ? report.frame.load(std::memory_order_relaxed) : booking.start;
+        return double(frame) / sounds_[size_t(booking.sound)].rate;
+    }
+    return 0;
+}
+
+void Mixer::set_position(int voice, double seconds) {
+    for (int slot = 0; slot < kVoices; slot++) {
+        if (!is_meant(slot, voice)) continue;
+        Booking& booking = bookings_[slot];
+        booking.serial = next_serial_++;
+        booking.start = to_frame(sounds_[size_t(booking.sound)], seconds);
+        Order order;
+        order.kind = Order::kMove;
+        order.slot = slot;
+        order.serial = booking.serial;
+        order.frame = booking.start;
+        send(order);
+    }
+}
+
+double Mixer::pitch(int what) {
+    if (const Sound* sound = this->sound(what)) return sound->pitch;
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) return bookings_[slot].pitch;
+    return 0;
+}
+
+void Mixer::set_pitch(int what, double pitch) {
+    if (Sound* sound = this->sound(what)) sound->pitch = to_pitch(pitch);
+    for (int slot = 0; slot < kVoices; slot++) {
+        if (!is_meant(slot, what)) continue;
+        if (what >= kFirstVoice) bookings_[slot].pitch = to_pitch(pitch);
+        Order order;
+        order.kind = Order::kStep;
+        order.slot = slot;
+        order.step = step(bookings_[slot]);
+        send(order);
+    }
+}
+
+// How far a voice gets in its sound with each frame of the mixer.
+uint64_t Mixer::step(const Booking& booking) const {
+    const Sound& sound = sounds_[size_t(booking.sound)];
+    const double speed = double(sound.rate) / kMixRate * sound.pitch * booking.pitch;
+    return uint64_t(within(speed, kLowestPitch, kHighestPitch) * double(Voice::kOneFrame));
+}
+
+// --- Gains -----------------------------------------------------------------------------------------------------------
+
+double Mixer::gain(int what) {
+    if (const Sound* sound = this->sound(what)) return sound->gain.at(now());
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) return bookings_[slot].gain.at(now());
+    return 0;
+}
+
+void Mixer::set_gain(int what, double gain, double milliseconds) {
+    if (Sound* sound = this->sound(what)) return change(sound->gain, &sound->heard_gain, gain, milliseconds);
+    for (int slot = 0; slot < kVoices; slot++)
+        if (is_meant(slot, what)) change(bookings_[slot].gain, output_.voice_gain(slot), gain, milliseconds);
+}
+
+double Mixer::group_gain(int group) { return group >= 0 && group < SoundOutput::kGroups ? groups_[group].at(now()) : 0; }
+
+void Mixer::set_group_gain(int group, double gain, double milliseconds) {
+    if (group >= 0 && group < SoundOutput::kGroups) change(groups_[group], output_.group_gain(group), gain, milliseconds);
+}
+
+double Mixer::master_gain() { return master_.at(now()); }
+
+void Mixer::set_master_gain(double gain, double milliseconds) { change(master_, output_.master_gain(), gain, milliseconds); }
+
+// Changes a gain here, for whoever asks, and there, where it is heard.
+void Mixer::change(Glide& known, Glide* heard, double gain, double milliseconds) {
+    Order order;
+    order.kind = Order::kGain;
+    order.glide = heard;
+    order.gain = to_gain(gain);
+    order.frames = int64_t(within(milliseconds, 0, 1e9) * kMixRate / 1000);
+    known.go(order.gain, order.frames, now());
+    send(order);
+}
+
+// --- Time and orders -------------------------------------------------------------------------------------------------
+
+int64_t Mixer::now() {
+    time_ += uint32_t(output_.time() - uint32_t(time_));
+    return time_;
+}
+
+void Mixer::advance(double seconds) {
+    while (!waiting_.empty()) {
+        output_.advance(0);
+        send_waiting();
+    }
+    owed_ += within(seconds, 0, 1e6) * kMixRate;
+    const int64_t frames = std::llround(owed_);
+    owed_ -= double(frames);
+    output_.advance(frames);
+}
+
+void Mixer::send(const Order& order) {
+    send_waiting();
+    if (!waiting_.empty() || !output_.orders.push(order)) waiting_.push_back(order);
+}
+
+void Mixer::send(Order::Kind kind, int slot) {
+    Order order;
+    order.kind = kind;
+    order.slot = slot;
+    send(order);
+}
+
+void Mixer::send_waiting() {
+    while (!waiting_.empty() && output_.orders.push(waiting_.front())) waiting_.pop_front();
+}
+
+}  // namespace beyond

@@ -1,0 +1,287 @@
+// Tries controllers that only exist inside SDL: buttons, sticks, coming and going, unknown ones, rumble, and the scripted one.
+#include "tests/system_devices.h"
+
+#include <cmath>
+
+using namespace beyond;
+
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+
+namespace {
+
+void check_buttons(Program& program) {
+    const Controllers& pads = program.input.controllers;
+    const auto device = make_controller(1, "First");
+    check(device->there(), "SDL makes a controller");
+    program.step();
+    const int slot = program.find("First");
+    check(slot >= 0 && pads.connected(slot), "it is connected at the next step");
+    if (slot < 0) return;
+    check_same<size_t>(pads.guid(slot).size(), 32, "length of the GUID");
+    check(pads.mapping(slot).find("leftx:") != std::string::npos, "it has a mapping: " + pads.mapping(slot));
+    check_same<int>(pads.button_count(slot), SDL_CONTROLLER_BUTTON_MAX, "buttons");
+    check_same<int>(pads.axis_count(slot), SDL_CONTROLLER_AXIS_MAX, "axes");
+
+    // SDL's buttons in SDL's order.
+    constexpr int kNumbers[] = {32769, 32770, 32771, 32772, 32777, 32799, 32778, 32779, 32780, 32773, 32774,
+                                32781, 32782, 32783, 32784, 32800, 32804, 32805, 32806, 32807, 32808};
+    static_assert(SDL_arraysize(kNumbers) == SDL_CONTROLLER_BUTTON_MAX);
+    SDL_GameControllerAddMapping((pads.mapping(slot) + ",touchpad:b20,").c_str());  // SDL leaves that one out
+    for (int button = 0; button < SDL_CONTROLLER_BUTTON_MAX; button++) {
+        const std::string name = "button " + std::to_string(kNumbers[button]);
+        device->button(button, true);
+        program.step();
+        for (const int number : kNumbers) {
+            check(pads.down(slot, number) == (number == kNumbers[button]), name + " down, " + std::to_string(number));
+        }
+        check(pads.pressed(slot, kNumbers[button]) && !pads.released(slot, kNumbers[button]), name + " pressed");
+        check(pads.value(slot, kNumbers[button]) == 1, name + " value");
+        check(pads.down(slot, button) && pads.pressed(slot, button), name + " by the device's own number");
+        program.step();
+        check(pads.down(slot, kNumbers[button]) && !pads.pressed(slot, kNumbers[button]), name + " held");
+        if (button == SDL_CONTROLLER_BUTTON_GUIDE) SDL_Delay(300);  // SDL never reports a shorter press for this one
+        device->button(button, false);
+        program.step();
+        check(!pads.down(slot, kNumbers[button]) && pads.released(slot, kNumbers[button]), name + " released");
+        program.step();
+        check(!pads.released(slot, kNumbers[button]), name + " at rest");
+    }
+
+    // Between two steps.
+    device->button(0, true);
+    device->button(0, false);
+    program.step();
+    check(pads.down(slot, 32769) && pads.pressed(slot, 32769) && !pads.released(slot, 32769), "a short press counts for one step");
+    program.step();
+    check(!pads.down(slot, 32769) && !pads.pressed(slot, 32769) && pads.released(slot, 32769), "and ends in the next one");
+    device->button(0, true);
+    program.step();
+    device->button(0, false);
+    device->button(0, true);
+    program.step();
+    check(pads.down(slot, 32769) && pads.pressed(slot, 32769) && pads.released(slot, 32769), "let go and pressed again in one step");
+    device->button(0, false);
+    program.step();
+
+    for (const int other : {-1, Controllers::kSlots, 1000}) {
+        check(!pads.connected(other) && pads.name(other).empty(), "no such slot");
+        check(!pads.down(other, 32769) && pads.axis(other, 32785) == 0, "nobody presses anything there");
+        check(pads.button_count(other) == 0 && pads.hat(other, 0) == 0, "nothing in it");
+    }
+    for (const int other : {-1, 21, 32768, 32785, 32798, 32809}) check(!pads.down(slot, other), "no such button");
+}
+
+void check_axes(Program& program) {
+    Controllers& pads = program.input.controllers;
+    const auto device = make_controller(1, "First");
+    program.step();
+    const int slot = program.find("First");
+    if (slot < 0) return check(false, "no controller for the axes");
+    const auto close = [](double a, double b) { return std::fabs(a - b) < 0.0001; };
+
+    pads.set_dead_zone(slot, 0);
+    for (int axis = 0; axis < 4; axis++) {
+        const std::string name = "axis " + std::to_string(32785 + axis);
+        for (const int value : {-32768, -16384, 0, 16384, 32767}) {
+            device->axis(axis, value);
+            program.step();
+            check(close(pads.axis(slot, 32785 + axis), std::max(-1.0, value / 32767.0)), name + " at " + std::to_string(value));
+            check(close(pads.axis(slot, axis), std::max(-1.0, value / 32767.0)), name + " by the device's own number");
+        }
+        device->axis(axis, 0);
+    }
+    pads.set_dead_zone(slot, 0.2);
+    check(pads.dead_zone(slot) == 0.2, "dead zone");
+    // 0.5 and 0.9 are the examples in GameMaker's manual.
+    constexpr std::pair<double, double> kPlaces[] = {{0.1, 0},  {0.2, 0},  {0.5, 0.375},   {0.9, 0.875},
+                                                     {1, 1},    {-0.1, 0}, {-0.5, -0.375}, {-1, -1}};
+    for (const auto [value, expected] : kPlaces) {
+        device->axis(0, static_cast<int>(std::lround(value * 32767)));
+        program.step();
+        check(close(pads.axis(slot, 32785), expected), "dead zone at " + std::to_string(value));
+    }
+    device->axis(0, 0);
+
+    // A trigger rests at one end.
+    for (const int trigger : {0, 1}) {
+        const int number = 32775 + trigger;
+        const std::string name = "trigger " + std::to_string(number);
+        check(!pads.down(slot, number) && pads.value(slot, number) == 0, name + " at rest");
+        const auto pull = [&](double part) {
+            device->axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT + trigger, static_cast<int>(std::lround(part * 65535)) - 32768);
+        };
+        pull(0.3);
+        program.step();
+        check(!pads.down(slot, number) && close(pads.value(slot, number), 0.3), name + " pulled a little");
+        pull(0.7);
+        program.step();
+        check(pads.pressed(slot, number) && close(pads.value(slot, number), 0.7), name + " pulled");
+        pull(1);
+        program.step();
+        check(pads.down(slot, number) && !pads.pressed(slot, number) && close(pads.value(slot, number), 1), name + " to the end");
+        pull(0);
+        program.step();
+        check(pads.released(slot, number) && pads.value(slot, number) == 0, name + " let go");
+        pull(1);
+        pull(0);
+        program.step();
+        check(pads.pressed(slot, number), name + " for a short time");
+        program.step();
+    }
+}
+
+void check_coming_and_going(Program& program) {
+    const Controllers& pads = program.input.controllers;
+    auto first = make_controller(1, "First");
+    auto second = make_controller(2, "Second");
+    program.step();
+    const int slot = program.find("First"), other = program.find("Second");
+    check(slot >= 0 && other >= 0 && slot != other, "two controllers");
+    if (slot < 0 || other < 0) return;
+    first->button(0, true);
+    second->button(0, true);
+    program.step();
+    first.reset();
+    program.step();
+    check(!pads.connected(slot) && !pads.down(slot, 32769) && pads.name(slot).empty(), "one is gone");
+    check_same(pads.guid(slot), "none", "GUID of an empty slot");
+    check(pads.connected(other) && pads.down(other, 32769), "the other one stays where it is");
+
+    const auto third = make_controller(3, "Third");
+    program.step();
+    check(program.find("Third") >= 0 && program.find("Third") != slot, "another one does not take the free slot at once");
+    first = make_controller(1, "First");
+    program.step();
+    check_same(program.find("First"), slot, "the first one gets its slot back");
+    check(!pads.down(slot, 32769), "with its buttons at rest");
+
+    // More than there is room for.
+    std::vector<std::unique_ptr<Device>> many;
+    for (Uint16 i = 4; i < 14; i++) many.push_back(make_controller(i, ("Number " + std::to_string(i)).c_str()));
+    program.step();
+    int connected = 0;
+    for (int i = 0; i < Controllers::kSlots; i++) connected += pads.connected(i);
+    check_same(connected, Controllers::kSlots, "all slots are taken");
+    check(program.find("First") == slot && program.find("Second") == other, "the first ones stay");
+    many.clear();
+    program.step();
+    check(program.find("Number 4") < 0 && program.find("Third") >= 0, "the others are gone");
+    const auto late = make_controller(20, "Late");
+    program.step();
+    check(program.find("Late") >= 0, "a new one finds a slot that others had");
+}
+
+void check_unknown_joysticks(Program& program) {
+    const Controllers& pads = program.input.controllers;
+    const Device joystick(SDL_JOYSTICK_TYPE_UNKNOWN, 12, 4, 1, 14, "Unknown");
+    const Device sensor(SDL_JOYSTICK_TYPE_UNKNOWN, 0, 3, 0, 15, "Sensor");
+    program.step();
+    const int slot = program.find("Unknown") >= 0 ? program.find("Unknown") : program.find("Controller");
+    check(slot >= 0, "a joystick that SDL does not know counts as a controller");
+    check(program.find("Sensor") < 0, "something without buttons does not");
+    if (slot < 0) return;
+    check_same(pads.hat_count(slot), 1, "hats");
+    Device& device = const_cast<Device&>(joystick);
+    constexpr std::pair<int, int> kButtons[] = {{0, 32769}, {1, 32770}, {4, 32773}, {6, 32775},
+                                                {7, 32776}, {8, 32777}, {9, 32778}, {11, 32780}};
+    for (const auto [button, number] : kButtons) {
+        device.button(button, true);
+        program.step();
+        check(pads.pressed(slot, number), "button " + std::to_string(button) + " is " + std::to_string(number));
+        check(pads.value(slot, number) == 1, "and its value is 1");
+        device.button(button, false);
+        program.step();
+        check(!pads.down(slot, number), "button " + std::to_string(button) + " let go");
+    }
+    constexpr std::pair<Uint8, int> kPlaces[] = {
+        {SDL_HAT_UP, 32781}, {SDL_HAT_DOWN, 32782}, {SDL_HAT_LEFT, 32783}, {SDL_HAT_RIGHT, 32784}};
+    for (const auto [place, number] : kPlaces) {
+        device.hat(0, place);
+        program.step();
+        check(pads.pressed(slot, number) && pads.hat(slot, 0) == place, "hat " + std::to_string(number));
+    }
+    device.hat(0, SDL_HAT_CENTERED);
+}
+
+void check_rumble(Program& program) {
+    Controllers& pads = program.input.controllers;
+    const auto device = make_controller(1, "First");
+    program.step();
+    const int slot = program.find("First");
+    if (slot < 0) return check(false, "no controller for the rumble");
+    std::vector<Rumble>& felt = device->rumbles;
+    const auto wait = [&](double length) {
+        for (const double end = seconds() + length; seconds() < end; SDL_Delay(4)) program.step();
+    };
+
+    pads.rumble(slot, 0.5, 1, 0.15);
+    wait(0.4);
+    check_same<size_t>(felt.size(), 2, "rumble begins and ends");
+    if (felt.size() == 2) {
+        check(felt[0].left == 32768 && felt[0].right == 65535 && felt[1].left == 0 && felt[1].right == 0, "with its strength");
+        // Not less than asked for. It may be a little more, because it ends at a step.
+        check(felt[1].time - felt[0].time > 0.14 && felt[1].time - felt[0].time < 0.35, "and its length");
+    }
+
+    felt.clear();
+    pads.rumble(slot, 2, -1);
+    wait(1.3);
+    check(felt.size() == 1 && felt[0].left == 65535 && felt[0].right == 0, "rumble without an end goes on without a gap");
+    program.input.set_focus(false);
+    program.step();
+    check(felt.size() == 2 && felt[1].left == 0, "it rests without the focus");
+    program.input.set_focus(true);
+    program.step();
+    check(felt.size() == 3 && felt[2].left == 65535, "and goes on");
+    pads.rumble(slot, 0, 0);
+    program.step();
+    check(felt.size() == 4 && felt[3].left == 0, "until it is stopped");
+}
+
+void check_script() {
+    Program program(false);
+    Controllers& pads = program.input.controllers;
+    pads.add_script({{3, 0, 5}, {4, 15, 6}, {4, 6, 5}, {5, 0, 6}, {2, 99, 9}});
+    program.steps = 0;
+    const auto device = make_controller(1, "First");
+    program.step();
+    check(pads.connected(0) && pads.name(0) == "Script" && !pads.connected(1), "only the script is connected, from the first step on");
+    check_same(pads.guid(0), "none", "its GUID");
+    check_same(pads.button_count(0), 16, "its buttons");
+    send_key(SDL_SCANCODE_A, true);
+    for (int64_t step = 1; step < 8; step++) {
+        program.step();
+        const std::string name = "script in step " + std::to_string(step);
+        check(pads.down(0, 32769) == (step >= 3 && step < 6), name + ", first button");
+        check(pads.pressed(0, 32769) == (step == 3) && pads.released(0, 32769) == (step == 6), name + ", first button changes");
+        check(pads.down(0, 32784) == (step == 4 || step == 5), name + ", last button");
+        check(pads.value(0, 32775) == (step == 4) && pads.axis(0, 32785) == 0, name + ", trigger and stick");
+        check(!program.input.keyboard.down('A'), name + ", keys do not count");
+    }
+}
+
+}  // namespace
+
+int main(int, char**) {
+    ignore_real_controllers();
+    {
+        Program program(true);
+        check_buttons(program);
+        check_axes(program);
+        check_coming_and_going(program);
+        check_unknown_joysticks(program);
+        check_rumble(program);
+    }
+    check_script();
+    SDL_Quit();
+    return result();
+}
+
+#else
+
+int main(int, char**) {
+    printf("this version of SDL cannot make controllers\n");
+    return 0;
+}
+
+#endif

@@ -1,0 +1,174 @@
+#include "draw/shader.h"
+
+#include <algorithm>
+#include <cstring>
+
+#include "core/log.h"
+
+namespace beyond {
+
+namespace {
+
+// The game's shaders run as they stand in the file, with two exceptions. Neither changes a pixel where the original works.
+std::string adapted(std::string_view original) {
+    std::string text(original);
+    const auto replace = [&](std::string_view old, std::string_view better) {
+        if (const size_t at = text.find(old); at != std::string::npos) text.replace(at, old.size(), better);
+    };
+    // Some ask for numbers of 16 bits. Processors that have such numbers cannot find every pixel of a large surface with them.
+    if (text.find("GL_FRAGMENT_PRECISION_HIGH") == std::string::npos) {
+        replace("precision mediump float;",
+                "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n");
+    }
+    // Browsers only take loops that count in fixed steps to a fixed end. This one walks down a palette, and none has 256 rows.
+    replace("for(float i = corner.y; i < u_Uvs.w; i+=u_pixelSize.y )",
+            "float i = corner.y; for (int row = 0; row < 256; row++) if ((i += row > 0 ? u_pixelSize.y : 0.0) >= u_Uvs.w) break; else");
+    return text;
+}
+
+uint32_t compile(const OpenGL& open_gl, uint32_t kind, std::string_view name, std::string_view original) {
+    // Without a version an OpenGL that is not an ES would read the text as its own, older language.
+    const std::string text = "#version 100\n" + adapted(original);
+    const char* texts[] = {text.c_str()};
+    const uint32_t shader = open_gl.CreateShader(kind);
+    open_gl.ShaderSource(shader, 1, texts, nullptr);
+    open_gl.CompileShader(shader);
+    int good = 0;
+    open_gl.GetShaderiv(shader, gl::kCompileStatus, &good);
+    if (good) return shader;
+    char reasons[1000] = "";
+    open_gl.GetShaderInfoLog(shader, sizeof reasons, nullptr, reasons);
+    log_line("shader %.*s: %s", static_cast<int>(name.size()), name.data(), reasons);
+    open_gl.DeleteShader(shader);
+    return 0;
+}
+
+// Numbers in one element of a uniform of this type, 0 for types that no shader of the game uses.
+int parts_of(uint32_t type) {
+    switch (type) {
+        case gl::kFloat: case gl::kInt1: case gl::kBool: return 1;
+        case gl::kFloat2: case gl::kInt2: case gl::kBool2: return 2;
+        case gl::kFloat3: case gl::kInt3: case gl::kBool3: return 3;
+        case gl::kFloat4: case gl::kInt4: case gl::kBool4: return 4;
+        default: return 0;
+    }
+}
+
+bool holds_floats(uint32_t type) {
+    return type == gl::kFloat || type == gl::kFloat2 || type == gl::kFloat3 || type == gl::kFloat4;
+}
+
+}  // namespace
+
+uint32_t make_program(const OpenGL& open_gl, std::string_view name, std::string_view vertex, std::string_view fragment) {
+    const uint32_t first = compile(open_gl, gl::kVertexShader, name, vertex);
+    const uint32_t second = first ? compile(open_gl, gl::kFragmentShader, name, fragment) : 0;
+    uint32_t program = 0;
+    if (second) {
+        program = open_gl.CreateProgram();
+        open_gl.AttachShader(program, first);
+        open_gl.AttachShader(program, second);
+        open_gl.BindAttribLocation(program, 0, "in_Position");
+        open_gl.BindAttribLocation(program, 1, "in_Colour");
+        open_gl.BindAttribLocation(program, 2, "in_TextureCoord");
+        open_gl.LinkProgram(program);
+        int good = 0;
+        open_gl.GetProgramiv(program, gl::kLinkStatus, &good);
+        if (!good) {
+            char reasons[1000] = "";
+            open_gl.GetProgramInfoLog(program, sizeof reasons, nullptr, reasons);
+            log_line("shader %.*s: %s", static_cast<int>(name.size()), name.data(), reasons);
+            open_gl.DeleteProgram(program);
+            program = 0;
+        }
+    }
+    // The program keeps what it needs of them.
+    if (first) open_gl.DeleteShader(first);
+    if (second) open_gl.DeleteShader(second);
+    return program;
+}
+
+void Shader::prepare(const OpenGL& open_gl) {
+    program = make_program(open_gl, name, vertex, fragment);
+    condition = program ? kReady : kBroken;
+    if (!program) return;
+    open_gl.UseProgram(program);
+    samplers.assign(1, "gm_BaseTexture");
+    int count = 0;
+    open_gl.GetProgramiv(program, gl::kActiveUniforms, &count);
+    size_t numbers = 0;
+    for (int i = 0; i < count; i++) {
+        char text[256] = "";
+        Uniform uniform;
+        uint32_t type = 0;
+        open_gl.GetActiveUniform(program, static_cast<uint32_t>(i), sizeof text, nullptr, &uniform.elements, &type, text);
+        uniform.name = text;
+        uniform.place = open_gl.GetUniformLocation(program, text);
+        if (const size_t bracket = uniform.name.find('['); bracket != std::string::npos) uniform.name.resize(bracket);
+        if (uniform.name == "gm_Matrices") {
+            matrices = uniform.place;
+        } else if (type == gl::kSampler2D) {
+            int stage = 0;
+            if (uniform.name != samplers[0]) {
+                stage = static_cast<int>(samplers.size());
+                if (stage == kStages) continue;
+                samplers.push_back(uniform.name);
+            }
+            open_gl.Uniform1iv(uniform.place, 1, &stage);
+        } else if (parts_of(type) > 0) {
+            uniform.parts = parts_of(type);
+            uniform.whole = !holds_floats(type);
+            uniform.first = numbers;
+            numbers += uniform.count();
+            uniforms.push_back(std::move(uniform));
+        }
+    }
+    wanted.assign(numbers, 0);  // OpenGL also begins with zeros
+    sent = wanted;
+    touched.reserve(uniforms.size());
+}
+
+int Shader::find_uniform(std::string_view uniform) const {
+    for (size_t i = 0; i < uniforms.size(); i++) {
+        if (uniforms[i].name == uniform) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int Shader::find_sampler(std::string_view sampler) const {
+    for (size_t i = 0; i < samplers.size(); i++) {
+        if (samplers[i] == sampler) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// Where a uniform's numbers go, and not more of them than it has. nullptr for a uniform that does not exist.
+uint32_t* Shader::touch(int uniform, size_t& count) {
+    if (uniform < 0 || static_cast<size_t>(uniform) >= uniforms.size()) return nullptr;
+    Uniform& one = uniforms[static_cast<size_t>(uniform)];
+    if (!one.touched) touched.push_back(uniform);
+    one.touched = true;
+    count = std::min(count, one.count());
+    return wanted.data() + one.first;
+}
+
+void Shader::set(int uniform, const float* values, size_t count) {
+    uint32_t* to = touch(uniform, count);
+    if (!to) return;
+    if (uniforms[static_cast<size_t>(uniform)].whole) {
+        for (size_t i = 0; i < count; i++) to[i] = static_cast<uint32_t>(static_cast<int32_t>(values[i]));
+    } else {
+        std::memcpy(to, values, count * sizeof *to);
+    }
+}
+
+void Shader::set(int uniform, const int* values, size_t count) {
+    uint32_t* to = touch(uniform, count);
+    if (!to) return;
+    for (size_t i = 0; i < count; i++) {
+        const float real = static_cast<float>(values[i]);
+        std::memcpy(to + i, uniforms[static_cast<size_t>(uniform)].whole ? static_cast<const void*>(values + i) : &real, sizeof *to);
+    }
+}
+
+}  // namespace beyond

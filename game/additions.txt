@@ -1,0 +1,608 @@
+# What our version adds to PortMaster's download of the game besides its scripts. See engine/docs/ADDITIONS.md.
+
+# ---- What the author changed after version 1.1.6, which PortMaster offers
+
+sprite sCheckbox
+  size 8 8
+  box 0 0 7 7
+  picture 0 pictures/sCheckbox_0.png
+  picture 1 pictures/sCheckbox_1.png
+
+sprite sCheckBox_Innactive
+  size 8 8
+  box 0 0 7 7
+  picture 0 pictures/sCheckBox_Innactive.png
+
+sprite sEnemy_Leever_Sleep
+  speed 10
+  pictures 9 pictures/sEnemy_Leever_Sleep.png
+
+sprite sEnemy_Leever_Wake
+  speed 10
+  pictures 11 pictures/sEnemy_Leever_Wake.png
+
+sprite sEnemy_Zol_Wake
+  speed 5
+
+sprite sFloorSwitch
+  picture 0 pictures/sFloorSwitch_0.png
+  picture 1 pictures/sFloorSwitch_1.png
+
+sprite sHookshot_Handle
+  picture 0 pictures/sHookshot_Handle.png
+
+sprite sHUD_Icon_Bombs
+  speed 0
+
+sprite sHUD_Lamp
+  pictures 3 pictures/sHUD_Lamp.png
+
+sprite sHUD_MasterKey
+  box 1 1 14 14
+  picture 0 pictures/sHUD_MasterKey_0.png
+  picture 1 pictures/sHUD_MasterKey_1.png
+
+sprite sHUD_Skills
+  speed 0
+
+sprite sHUD_Tunic
+  speed 0
+  picture 0 pictures/sHUD_Tunic_0.png
+
+sprite sItem_BombBag
+  picture 0 pictures/sItem_BombBag.png
+
+sprite sItem_Cape
+  speed 0
+
+sprite sItem_Coupon
+  picture 0 pictures/sItem_Coupon_0.png
+  picture 1 pictures/sItem_Coupon_1.png
+
+sprite sItem_Gem
+  pictures 10 pictures/sItem_Gem.png
+
+sprite sItem_GemBag
+  speed 0
+  picture 0 pictures/sItem_GemBag.png
+
+sprite sItem_Hookshot
+  picture 0 pictures/sItem_Hookshot.png
+
+sprite sItem_Key_Master
+  box 0 0 15 15
+  picture 0 pictures/sItem_Key_Master.png
+
+sprite sItem_Lamp
+  picture 0 pictures/sItem_Lamp_0.png
+  picture 1 pictures/sItem_Lamp_1.png
+
+sprite sItem_Map
+  speed 0
+
+sprite sItem_Potion
+  picture 3 pictures/sItem_Potion_3.png
+
+sprite sLargeMap_Crystal
+  box 0 0 13 13
+
+sprite sLargeMap_Kinstone
+  size 11 11
+  origin 5 11
+  box 0 0 10 10
+  pictures 4 pictures/sLargeMap_Kinstone.png
+
+sprite sLargeMap_RodCharger
+  size 10 15
+  origin 5 8
+  box 0 0 9 14
+  picture 0 pictures/sLargeMap_RodCharger.png
+
+sprite sLargeMap_Shop
+  picture 0 pictures/sLargeMap_Shop.png
+
+sprite sLargeMap_Warp
+  size 7 7
+  box 0 0 6 6
+  picture 0 pictures/sLargeMap_Warp.png
+
+sprite sPoker_Button_Bet
+  speed 0
+
+sprite sPoker_Button_Deal
+  speed 0
+
+sprite sPoker_Button_Draw
+  speed 0
+
+sprite sPoker_Cards
+  pictures 52 pictures/sPoker_Cards.png
+
+sprite sPot
+  picture 2 pictures/sPot_2.png
+  picture 3 pictures/sPot_3.png
+
+sprite sPrisoner0
+  box 0 0 18 21
+
+sprite sPrisoner1
+  box 0 2 15 23
+
+sprite sPrisoner11
+  size 30 30
+  origin 16 31
+  box 0 13 29 31
+  picture 0 pictures/sPrisoner11.png
+
+sprite sPrisoner12
+  picture 0 pictures/sPrisoner12.png
+
+sprite sPrisoner13
+  size 24 15
+  picture 0 pictures/sPrisoner13.png
+
+sprite sTreasureLarge
+  picture 1 pictures/sTreasureLarge_1.png
+
+tileset Tileset
+  tiles 321 322 477 478 pictures/Tileset_Pot_Xmas.png
+
+sound Music_Dungeon1_Intro
+  volume 0.75
+
+sound Music_Dungeon1_Main
+  volume 0.75
+
+sound Music_Dungeon2_Intro
+  volume 0.75
+
+sound Music_Dungeon2_Main
+  volume 0.75
+
+sound Music_Dungeon3_Intro
+  volume 0.7
+
+sound Music_Dungeon3_Main
+  volume 0.7
+
+sound Music_GemPond
+  volume 0.5
+
+sound Music_Village_Intro
+  volume 0.6
+
+sound Music_Village_Letter
+  volume 0.6
+
+sound Music_Village_Main
+  volume 0.6
+
+sound Sound_ChestOpen
+  volume 0.6
+
+sound Sound_Frog1
+  group audiogroup_SFX
+
+sound Sound_Frog2
+  group audiogroup_SFX
+
+sound Sound_Frog3
+  group audiogroup_SFX
+
+sound Sound_Frog4
+  group audiogroup_SFX
+
+# ---- What is new since then
+
+sprite sArcade_Mothula
+  size 23 47
+  origin 12 40
+  box 3 10 19 28
+  picture 0 pictures/sArcade_Mothula.png
+
+sprite sArcade_Mothula_Icon_7
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_7.png
+
+sprite sArcade_Mothula_Icon_Bell
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Bell.png
+
+sprite sArcade_Mothula_Icon_Cherry
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Cherry.png
+
+sprite sArcade_Mothula_Icon_Jackpot
+  size 13 11
+  origin 0 0
+  box 0 0 12 10
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Jackpot.png
+
+sprite sArcade_Mothula_Icon_Orange
+  size 10 9
+  origin 0 0
+  box 0 0 8 8
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Orange.png
+
+sprite sArcade_Mothula_Icon_Plum
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Plum.png
+
+sprite sArcade_Mothula_Reel
+  size 12 12
+  origin 0 0
+  box 0 0 11 11
+  slices 4 4 4 4  0 0 0 0 0
+  picture 0 pictures/sArcade_Mothula_Reel.png
+
+sprite sArcade_Mothula_ReelLine
+  size 4 6
+  origin 0 0
+  box 0 0 3 5
+  picture 0 pictures/sArcade_Mothula_ReelLine.png
+
+sprite sArcade_Mothula_ReelShading
+  size 1 12
+  origin 0 0
+  box 0 0 0 11
+  picture 0 pictures/sArcade_Mothula_ReelShading.png
+
+sprite sArcade_Mothula_ReelShading_Flipped
+  size 1 12
+  origin 0 0
+  box 0 0 0 11
+  picture 0 pictures/sArcade_Mothula_ReelShading_Flipped.png
+
+sprite sArcade_Mothula_Symbols
+  size 48 32
+  origin 0 0
+  box 2 1 45 30
+  speed 0
+  pictures 6 pictures/sArcade_Mothula_Symbols.png
+
+sprite sArcade_Screen_Mothula
+  size 11 9
+  origin 0 0
+  box 0 0 10 8
+  picture 0 pictures/sArcade_Screen_Mothula.png
+
+sprite sBoss_Aghanim_LinkItems
+  size 14 16
+  origin 7 16
+  box 0 0 13 15
+  picture 0 pictures/sBoss_Aghanim_LinkItems.png
+
+sprite sClawMachine
+  size 24 43
+  origin 0 0
+  box 0 0 23 42
+  picture 0 pictures/sClawMachine.png
+
+sprite sClawMachine_Claw
+  size 9 8
+  origin 0 0
+  box 0 0 8 7
+  speed 0
+  slices 0 2 0 5  0 0 0 0 1
+  pictures 2 pictures/sClawMachine_Claw.png
+
+sprite sClawMachine_Item
+  size 6 6
+  origin 0 0
+  box 0 0 5 5
+  picture 0 pictures/sClawMachine_Item.png
+
+sprite sClawMachine_Window
+  size 18 13
+  origin 0 0
+  box 0 0 17 12
+  speed 0
+  pictures 6 pictures/sClawMachine_Window.png
+
+sprite sEnemy_Wallmaster
+  size 24 23
+  origin 12 11
+  box 3 3 20 19
+  speed 0
+  pictures 2 pictures/sEnemy_Wallmaster.png
+
+sprite sFont_Black
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0
+  pictures 110 pictures/sFont_Black.png
+
+sprite sFont_Blue
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0
+  pictures 110 pictures/sFont_Blue.png
+
+sprite sFont_Green
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0
+  pictures 110 pictures/sFont_Green.png
+
+sprite sFont_Grey
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0
+  pictures 110 pictures/sFont_Grey.png
+
+sprite sFont_Small
+  size 5 5
+  origin 0 0
+  box 0 0 4 4
+  speed 0
+  pictures 57 pictures/sFont_Small.png
+
+sprite sHUD_Window_Inventory_Pal
+  size 6 3
+  origin 0 0
+  box 0 0 5 2
+  picture 0 pictures/sHUD_Window_Inventory_Pal.png
+
+sprite sInventory_GreyedBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  picture 0 pictures/sInventory_GreyedBag.png
+
+sprite sInventory_SlotLocked
+  size 20 20
+  origin 0 0
+  box 0 0 19 19
+  picture 0 pictures/sInventory_SlotLocked.png
+
+sprite sItem_BagSlot
+  size 16 16
+  origin 8 16
+  box 3 0 13 15
+  picture 0 pictures/sItem_BagSlot.png
+
+sprite sItem_FoodBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  picture 0 pictures/sItem_FoodBag.png
+
+sprite sItem_PendantBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  picture 0 pictures/sItem_PendantBag.png
+
+sprite sItem_Treasure_Xmas1
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0
+  pictures 2 pictures/sItem_Treasure_Xmas1.png
+
+sprite sItem_Treasure_Xmas2
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0
+  pictures 2 pictures/sItem_Treasure_Xmas2.png
+
+sprite sItem_Treasure_XmasKey
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0
+  pictures 2 pictures/sItem_Treasure_XmasKey.png
+
+sprite sLinkCharacter_Link_Xmas
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  picture 0 pictures/sLinkCharacter_Link_Xmas.png
+
+sprite sPalette_Link_Xmas
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  picture 0 pictures/sPalette_Link_Xmas.png
+
+sprite sPoker_Button_Spin
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  picture 0 pictures/sPoker_Button_Spin.png
+
+sprite sPrisoner14
+  size 24 16
+  origin 12 17
+  box 0 0 23 15
+  picture 0 pictures/sPrisoner14.png
+
+sprite sSwordSpinSpark
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 20
+  pictures 4 pictures/sSwordSpinSpark.png
+
+sound Music_ClawMachine
+  file sounds/Music_ClawMachine.ogg
+  volume 0.7
+  group audiogroup_Music
+
+sound Sound_ClawMachine_Drop
+  file sounds/Sound_ClawMachine_Drop.ogg
+  group audiogroup_SFX
+
+sound Sound_ClawMachine_GotItem
+  file sounds/Sound_ClawMachine_GotItem.ogg
+  group audiogroup_SFX
+
+sound Sound_ClawMachine_Land
+  file sounds/Sound_ClawMachine_Land.ogg
+  volume 0.7
+  group audiogroup_SFX
+
+sound Sound_ClawMachine_Lose
+  file sounds/Sound_ClawMachine_Lose.ogg
+  volume 0.7
+  group audiogroup_SFX
+
+sound Sound_ClawMachine_Motor
+  file sounds/Sound_ClawMachine_Motor.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_ClawMachine_Raise
+  file sounds/Sound_ClawMachine_Raise.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotSpin
+  file sounds/Sound_SlotSpin.ogg
+  volume 0.45
+  group audiogroup_SFX
+
+sound Sound_SlotStop1
+  file sounds/Sound_SlotStop1.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotStop2
+  file sounds/Sound_SlotStop2.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotStop3
+  file sounds/Sound_SlotStop3.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotWin1
+  file sounds/Sound_SlotWin1.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotWin2
+  file sounds/Sound_SlotWin2.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotWin3
+  file sounds/Sound_SlotWin3.ogg
+  group audiogroup_SFX
+
+sound Sound_SlotWin4
+  file sounds/Sound_SlotWin4.ogg
+  group audiogroup_SFX
+
+sound Sound_SwordCharge
+  file sounds/Sound_SwordCharge.wav
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_SwordSpin
+  file sounds/Sound_SwordSpin.wav
+  volume 0.7
+  group audiogroup_SFX
+
+object oArcade_Mothula
+  sprite sArcade_Mothula
+  parent oArcades
+
+object oClawMachine
+  sprite sClawMachine
+
+object oEnemy_Wallmaster
+  sprite sEnemy_Wallmaster
+  parent oEnemy
+
+object oItem_BagSlot
+  sprite sItem_BagSlot
+  parent oItem
+
+object oItem_FoodBag
+  sprite sItem_FoodBag
+  parent oItem
+
+object oItem_PendantBag
+  sprite sItem_PendantBag
+  parent oItem
+
+object oSwordSpinSpark
+  sprite sSwordSpinSpark
+  parent oEffects
+
+# ---- Ours
+
+sprite sNovaButtons
+  size 128 128
+  origin 0 0
+  box 0 0 127 127
+  picture 0 buttons/switch_button_a.png
+  picture 1 buttons/switch_button_b.png
+  picture 2 buttons/switch_button_x.png
+  picture 3 buttons/switch_button_y.png
+  picture 4 buttons/switch_button_l.png
+  picture 5 buttons/switch_button_r.png
+  picture 6 buttons/switch_button_zl.png
+  picture 7 buttons/switch_button_zr.png
+  picture 8 buttons/switch_button_minus.png
+  picture 9 buttons/switch_stick_l_press.png
+  picture 10 buttons/switch_stick_r_press.png
+  picture 11 buttons/switch_dpad_up.png
+  picture 12 buttons/switch_dpad_down.png
+  picture 13 buttons/switch_dpad_left.png
+  picture 14 buttons/switch_dpad_right.png
+  picture 15 buttons/switch_stick_l_left.png
+  picture 16 buttons/switch_stick_l_right.png
+  picture 17 buttons/switch_stick_l_up.png
+  picture 18 buttons/switch_stick_l_down.png
+  picture 19 buttons/switch_stick_r_left.png
+  picture 20 buttons/switch_stick_r_right.png
+  picture 21 buttons/switch_stick_r_up.png
+  picture 22 buttons/switch_stick_r_down.png
+  picture 23 buttons/switch_button_plus.png
+
+shader shd_CRT
+  vertex shaders/shd_CRT.vsh
+  fragment shaders/shd_CRT.fsh
+
+shader shd_mosaic
+  vertex shaders/shd_mosaic.vsh
+  fragment shaders/shd_mosaic.fsh
+
+shader shd_PixelRender
+  vertex shaders/shd_PixelRender.vsh
+  fragment shaders/shd_PixelRender.fsh
+
+shader shd_NovaCRT
+  vertex shaders/shd_NovaCRT.vsh
+  fragment shaders/shd_NovaCRT.fsh
+
+object oNovaScreen
+
+room Room_Title
+  view 0 50 0 300 225 1200 900
+
+room Room_Menu
+  height 300
+  view 0 0 -38 400 300 1600 1200
+
+file touch/controls.png
+# The first page, while the original is loading
+file setup/scene.png
+file setup/title.png
+file setup/letters.png

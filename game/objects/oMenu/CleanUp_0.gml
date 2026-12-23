@@ -1,0 +1,2 @@
+NovaPulseStop();
+NovaTitle_Forget();

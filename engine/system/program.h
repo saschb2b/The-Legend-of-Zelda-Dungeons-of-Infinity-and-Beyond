@@ -1,0 +1,32 @@
+// Beginning and end of the program on every platform.
+//
+// On some platforms SDL has the real main() and calls the program's under another name. So the file with main() must include this.
+#pragma once
+
+#include <SDL_main.h>
+
+namespace beyond {
+
+// Whether the display calls the program for each picture. Otherwise the program runs by itself and waits for the display.
+#if defined(__EMSCRIPTEN__)
+constexpr bool kCalledByDisplay = true;
+#else
+constexpr bool kCalledByDisplay = false;
+#endif
+
+// Calls frame() again and again as long as it gives true, then stop(), and gives stop()'s exit code.
+// The browser must never be blocked. There this returns at once, main() ends, and the browser goes on calling frame() for each
+// picture. So `program` must stay when main() ends.
+template <typename Program>
+int run(Program& program);
+
+// The same with plain functions.
+int run(void* program, bool (*frame)(void* program), int (*stop)(void* program));
+
+template <typename Program>
+int run(Program& program) {
+    return run(&program, [](void* self) { return static_cast<Program*>(self)->frame(); },
+               [](void* self) { return static_cast<Program*>(self)->stop(); });
+}
+
+}  // namespace beyond

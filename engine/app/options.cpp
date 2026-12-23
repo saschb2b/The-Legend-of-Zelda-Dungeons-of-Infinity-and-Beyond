@@ -1,0 +1,159 @@
+#include "app/options.h"
+
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
+#include <string_view>
+
+namespace beyond {
+
+const char* const kHelp =
+    "beyond [options] FOLDER\n"
+    "FOLDER is the unpacked game with game.droid.\n"
+    "\n"
+    "  --saves DIR             folder for saves and settings\n"
+    "  --screen WxH            a window of this size\n"
+    "  --window                a window instead of the full screen\n"
+    "  --mute                  no sound\n"
+    "\n"
+    "For tests, steps count from 0 and 60 of them are a second:\n"
+    "  --seed N                random numbers begin with N\n"
+    "  --steps N               end after N steps\n"
+    "  --input DOWN:BUTTON:UP,...\n"
+    "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
+    "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
+    "                          left, right\n"
+    "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
+    "  --shots-to DIR          where, otherwise in the current folder\n"
+    "  --set OBJECT.NAME=NUMBER@STEP\n"
+    "                          set a variable of every instance of an object at the end of a step\n"
+    "  --game FILE             another game file than game.droid\n"
+    "  --fast                  as fast as possible\n"
+    "  --hidden                no visible window and no sound\n"
+    "  --strict                stop with exit code 3 at the first script error\n"
+    "  --time                  say at the end how long steps and pictures took";
+
+namespace {
+
+template <typename Number>
+bool read_whole(std::string_view text, Number& number) {
+    const auto [end, problem] = std::from_chars(text.data(), text.data() + text.size(), number);
+    return problem == std::errc() && end == text.data() + text.size();
+}
+
+// Cuts off what comes before the next `mark`, or everything if there is none.
+std::string_view cut(std::string_view& text, char mark) {
+    const size_t end = text.find(mark);
+    const std::string_view part = text.substr(0, end);
+    text = end == text.npos ? std::string_view() : text.substr(end + 1);
+    return part;
+}
+
+bool read_text(std::string_view text, std::string& to) {
+    to = text;
+    return !text.empty();
+}
+
+bool read_size(std::string_view text, Options& options) {
+    const std::string_view width = cut(text, 'x');
+    return read_whole(width, options.width) && read_whole(text, options.height) && options.width > 0 && options.height > 0;
+}
+
+bool read_presses(std::string_view text, Options& options) {
+    options.scripted = true;
+    while (!text.empty()) {
+        std::string_view press = cut(text, ',');
+        const std::string_view begin = cut(press, ':'), button = cut(press, ':');
+        ScriptedPress one;
+        if (!read_whole(begin, one.begin) || !read_whole(button, one.button) || !read_whole(press, one.end)) return false;
+        if (one.begin < 0 || one.button < 0 || one.button > 15) return false;
+        options.input.push_back(one);
+    }
+    return true;
+}
+
+bool read_shots(std::string_view text, Options& options) {
+    while (!text.empty()) {
+        int64_t step = 0;
+        if (!read_whole(cut(text, ','), step) || step < 0) return false;
+        options.shots.push_back(step);
+    }
+    return true;
+}
+
+bool read_change(std::string_view text, Options& options) {
+    Options::Change change;
+    change.object = cut(text, '.');
+    change.name = cut(text, '=');
+    const std::string value(cut(text, '@'));
+    char* end = nullptr;
+    change.value = std::strtod(value.c_str(), &end);
+    const bool good = !value.empty() && *end == 0 && std::isfinite(change.value) && read_whole(text, change.step) && change.step >= 0;
+    options.changes.push_back(change);
+    return good && !change.object.empty() && !change.name.empty();
+}
+
+}  // namespace
+
+bool read_options(int count, const char* const* arguments, Options& options, std::string& error) {
+    struct Switch {
+        const char* name;
+        bool Options::*on;
+    };
+    constexpr Switch kSwitches[] = {
+        {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
+        {"--strict", &Options::strict}, {"--time", &Options::time},     {"--help", &Options::help},
+    };
+    struct Setting {
+        const char* name;
+        const char* form;  // of the value, for the error
+        bool (*read)(std::string_view text, Options& options);
+    };
+    const Setting settings[] = {
+        {"--saves", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.saves); }},
+        {"--screen", "a size like 1280x960", read_size},
+        {"--seed", "a whole number from 0 on",
+         [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
+        {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
+        {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
+        {"--shots", "numbers of steps with commas in between", read_shots},
+        {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
+        {"--set", "OBJECT.NAME=NUMBER@STEP", read_change},
+        {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
+    };
+
+    for (int i = 1; i < count; i++) {
+        const std::string argument = arguments[i];
+        if (argument.empty() || argument[0] != '-') {
+            if (!options.folder.empty()) {
+                error = "there can only be one game folder, not \"" + options.folder + "\" and \"" + argument + "\"";
+                return false;
+            }
+            options.folder = argument;
+            continue;
+        }
+        bool known = false;
+        for (const Switch& one : kSwitches) {
+            if (argument == one.name) options.*one.on = known = true;
+        }
+        for (const Setting& one : settings) {
+            if (argument != one.name) continue;
+            known = true;
+            const char* value = i + 1 < count ? arguments[++i] : nullptr;
+            if (value && one.read(value, options)) continue;
+            error = argument + " needs " + one.form + (value ? ", not \"" + std::string(value) + "\"" : "");
+            return false;
+        }
+        if (!known) {
+            error = "there is no option " + argument + ". --help lists all of them";
+            return false;
+        }
+    }
+    if (options.folder.empty() && !options.help) {
+        error = "there is no game folder on the command line. It is beyond [options] FOLDER, --help lists the options";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace beyond

@@ -1,0 +1,290 @@
+// The part of Graphics that sends what was noted down.
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+
+#include "draw/graphics.h"
+
+namespace beyond {
+
+constexpr uint32_t kArrays[] = {0, 1, 2};  // place, colour and texture's place of the vertices, as make_program gives them out
+
+void Graphics::submit() {
+    if (!commands_.empty()) {
+        send_vertices();
+        order_passes();
+        for (const int first : order_) {
+            for (int number = first; number >= 0; number = passes_[index(number)].next) {
+                const Pass& pass = passes_[index(number)];
+                for (uint32_t i = 0; i < pass.count; i++) send(commands_[pass.first + i]);
+            }
+        }
+        commands_.clear();
+        uniform_values_.clear();
+        uniform_places_.clear();
+        if (!matrices_.empty()) matrices_ = {matrices_.back()};
+        state_.matrices = 0;
+        used_ = 0;
+        changed_ = true;
+        submits_++;
+    }
+    for (const size_t slot : removed_textures_) delete_texture(slot);
+    removed_textures_.clear();
+    constexpr size_t kSpares = 8;
+    while (spare_surfaces_.size() > kSpares) {
+        delete_texture(spare_surfaces_.front());
+        spare_surfaces_.erase(spare_surfaces_.begin());
+    }
+}
+
+void Graphics::suspend() {
+    submit();
+    send_target(state_);
+    gl_.Disable(gl::kScissorTest);
+    gl_.Disable(gl::kBlend);
+    gl_.ColorMask(1, 1, 1, 1);
+    for (const uint32_t place : kArrays) gl_.DisableVertexAttribArray(place);
+    gl_.BindBuffer(gl::kArrayBuffer, 0);
+    gl_.BindBuffer(gl::kIndexBuffer, 0);
+    gl_.UseProgram(0);
+}
+
+void Graphics::resume() {
+    sent_ = {};
+    constexpr uint32_t kUnknown = 4;
+    for (Texture& texture : textures_) texture.sampling = kUnknown;
+    changed_ = true;
+}
+
+void Graphics::send_vertices() {
+    if (used_ == 0) return;
+    // This buffer was used some pictures ago, so it is free again. One that is too small gets new memory.
+    const size_t size = used_ * sizeof(Vertex);
+    buffer_ = (buffer_ + 1) % kBuffers;
+    gl_.BindBuffer(gl::kArrayBuffer, buffers_[buffer_]);
+    if (size > buffer_sizes_[buffer_]) {
+        buffer_sizes_[buffer_] = vertices_.size() * sizeof(Vertex);
+        gl_.BufferData(gl::kArrayBuffer, static_cast<ptrdiff_t>(buffer_sizes_[buffer_]), nullptr, gl::kStreamDraw);
+    }
+    gl_.BufferSubData(gl::kArrayBuffer, 0, static_cast<ptrdiff_t>(size), vertices_.data());
+}
+
+// --- Order -----------------------------------------------------------------------------------------------------------
+
+void Graphics::Pass::read(int surface) {
+    int* place = std::find(std::begin(reads), std::end(reads) - 1, 0);
+    if (std::find(std::begin(reads), place, surface) == place) *place = surface;
+}
+
+bool Graphics::Pass::needs(int surface) const {
+    if (surface == 0) return false;  // nothing can draw from the window
+    constexpr size_t kLast = std::size(decltype(reads){}) - 1;
+    return reads[kLast] != 0 || std::find(std::begin(reads), std::end(reads), surface) != std::end(reads);
+}
+
+// The graphics processor of a handheld works on one target at a time. When it goes back to a target that it has left, it must
+// first load the whole picture again. Scripts often leave their target just to paint something small that they need next. Where
+// nothing depends on the order, such a pass is moved before the one that it interrupts, and that one goes on afterwards.
+void Graphics::order_passes() {
+    passes_.clear();
+    order_.clear();
+    for (uint32_t i = 0; i < commands_.size(); i++) {
+        const State& state = commands_[i].state;
+        if (passes_.empty() || passes_.back().target != state.target) {
+            passes_.emplace_back();
+            passes_.back().target = state.target;
+            passes_.back().first = i;
+        }
+        Pass& pass = passes_.back();
+        pass.count++;
+        if (commands_[i].kind == Command::kClear) continue;
+        for (const int slot : state.textures) {
+            if (textures_[index(slot)].framebuffer) pass.read(slot);
+        }
+    }
+    for (int i = 0; i < static_cast<int>(passes_.size()); i++) {
+        Pass& pass = passes_[index(i)];
+        pass.last = i;
+        size_t place = order_.size();
+        bool joined = false;
+        while (place > 0 && !joined) {
+            Pass& before = passes_[index(order_[place - 1])];
+            if (before.target == pass.target) {
+                passes_[index(before.last)].next = i;
+                before.last = i;
+                for (const int surface : pass.reads) {
+                    if (surface) before.read(surface);
+                }
+                joined = true;
+            } else if (before.needs(pass.target) || pass.needs(before.target)) {
+                break;
+            } else {
+                place--;
+            }
+        }
+        if (!joined) order_.insert(order_.begin() + static_cast<ptrdiff_t>(place), i);
+    }
+}
+
+// --- State -----------------------------------------------------------------------------------------------------------
+
+void Graphics::send(const Command& command) {
+    const State& state = command.state;
+    if (sent_.nothing) {
+        for (const uint32_t what : {gl::kDepthTest, gl::kStencilTest, gl::kCullFace, gl::kDither}) gl_.Disable(what);
+        gl_.BlendEquation(gl::kAdd);
+        gl_.BindBuffer(gl::kIndexBuffer, indices_);
+        for (const uint32_t place : kArrays) gl_.EnableVertexAttribArray(place);
+    }
+    send_target(state);
+    if (command.kind == Command::kClear) {
+        const auto channel = [&](int shift) { return static_cast<float>(command.first >> shift & 255) / 255.0f; };
+        gl_.ClearColor(channel(0), channel(8), channel(16), channel(24));
+        gl_.Clear(gl::kColourBuffer);
+        return;
+    }
+    send_shader(state);
+    send_textures(state);
+    send_blending(state);
+    sent_.nothing = false;
+    constexpr uint32_t kStretch = 4 * kMostQuads;
+    if (command.kind == Command::kBlock) {
+        for (uint32_t first = 0; first < command.count; first += kStretch) {
+            use_vertices(blocks_[command.first].buffer, first);
+            gl_.DrawElements(gl::kTriangles, static_cast<int>(std::min(command.count - first, kStretch) / 4 * 6), gl::kShort, nullptr);
+        }
+        return;
+    }
+    const int corners = static_cast<int>(command.count / 4 * 6);
+    const uint32_t first = command.first % kStretch;
+    use_vertices(buffers_[buffer_], command.first - first);
+    if (command.kind == Command::kLines) {
+        gl_.DrawArrays(gl::kLines, static_cast<int>(first), static_cast<int>(command.count));
+    } else {
+        gl_.DrawElements(gl::kTriangles, corners, gl::kShort, reinterpret_cast<const void*>(first / 4 * 6 * sizeof(uint16_t)));
+    }
+}
+
+static bool same(const Area& a, const Area& b) {
+    return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+
+void Graphics::send_target(const State& state) {
+    State& old = sent_.state;
+    const bool window = state.target == 0;
+    if (sent_.nothing || state.target != old.target) {
+        gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[index(state.target)].framebuffer);
+        old.target = state.target;
+        old.port = old.clip = {};  // the same port lies elsewhere now, if one of the two is the window
+    }
+    if (sent_.nothing || state.writes != old.writes) {
+        gl_.ColorMask(state.writes & 1, state.writes >> 1 & 1, state.writes >> 2 & 1, state.writes >> 3 & 1);
+        old.writes = state.writes;
+    }
+    // A window counts its rows from below, a surface from its first row.
+    const auto row = [&](const Area& area) { return window ? window_height_ - area.y - area.height : area.y; };
+    if (state.port.width > 0 && !same(state.port, old.port)) {
+        gl_.Viewport(state.port.x, row(state.port), state.port.width, state.port.height);
+        old.port = state.port;
+    }
+    const bool clipping = state.clip.width > 0;
+    if (sent_.nothing || clipping != sent_.clipping) clipping ? gl_.Enable(gl::kScissorTest) : gl_.Disable(gl::kScissorTest);
+    sent_.clipping = clipping;
+    if (clipping && !same(state.clip, old.clip)) {
+        gl_.Scissor(state.clip.x, row(state.clip), state.clip.width, state.clip.height);
+        old.clip = state.clip;
+    }
+}
+
+void Graphics::send_shader(const State& state) {
+    Shader* shader = state.shader < 0 ? nullptr : &shaders_[index(state.shader)];
+    const uint32_t program = shader ? shader->program : own_program_;
+    if (sent_.nothing || program != sent_.program) gl_.UseProgram(program);
+    sent_.program = program;
+
+    const Matrices& matrices = matrices_[state.matrices];
+    uint32_t& has = shader ? shader->matrices_sent : own_matrices_sent_;
+    if (has != matrices.number) {
+        has = matrices.number;
+        if (!shader) {
+            gl_.UniformMatrix4fv(own_matrix_, 1, 0, matrices.world_view_projection.at);
+        } else if (shader->matrices >= 0) {
+            gl_.UniformMatrix4fv(shader->matrices, 5, 0, matrices.view.at);
+        }
+    }
+    if (!shader) return;
+    const uint32_t* places = uniform_places_.data() + state.uniforms;
+    for (const Shader::Uniform& uniform : shader->uniforms) {
+        const uint32_t* values = uniform_values_.data() + *places++;
+        uint32_t* sent = shader->sent.data() + uniform.first;
+        if (std::memcmp(sent, values, uniform.count() * sizeof *sent) == 0) continue;
+        std::copy_n(values, uniform.count(), sent);
+        send_uniform(uniform, values);
+    }
+}
+
+void Graphics::send_uniform(const Shader::Uniform& uniform, const uint32_t* values) {
+    if (uniform.whole) {
+        const int* numbers = reinterpret_cast<const int*>(values);
+        switch (uniform.parts) {
+            case 1: return gl_.Uniform1iv(uniform.place, uniform.elements, numbers);
+            case 2: return gl_.Uniform2iv(uniform.place, uniform.elements, numbers);
+            case 3: return gl_.Uniform3iv(uniform.place, uniform.elements, numbers);
+            default: return gl_.Uniform4iv(uniform.place, uniform.elements, numbers);
+        }
+    }
+    const float* numbers = reinterpret_cast<const float*>(values);
+    switch (uniform.parts) {
+        case 1: return gl_.Uniform1fv(uniform.place, uniform.elements, numbers);
+        case 2: return gl_.Uniform2fv(uniform.place, uniform.elements, numbers);
+        case 3: return gl_.Uniform3fv(uniform.place, uniform.elements, numbers);
+        default: return gl_.Uniform4fv(uniform.place, uniform.elements, numbers);
+    }
+}
+
+void Graphics::bind_texture(int stage, uint32_t name) {
+    if (sent_.stage != stage) gl_.ActiveTexture(gl::kTexture0 + static_cast<uint32_t>(stage));
+    sent_.stage = stage;
+    if (sent_.textures[stage] != name) gl_.BindTexture(gl::kTexture2D, name);
+    sent_.textures[stage] = name;
+}
+
+void Graphics::send_textures(const State& state) {
+    for (int stage = 0; stage < Shader::kStages; stage++) {
+        if (state.textures[stage] == 0) continue;
+        Texture& texture = textures_[index(state.textures[stage])];
+        const uint32_t sampling = state.sampling >> (2 * stage) & 3;
+        if (sent_.textures[stage] != texture.name || texture.sampling != sampling) bind_texture(stage, texture.name);
+        if (texture.sampling == sampling) continue;
+        texture.sampling = sampling;
+        const int filter = sampling & kFiltered ? gl::kLinear : gl::kNearest;
+        const int wrap = sampling & kRepeated ? gl::kRepeat : gl::kClampToEdge;
+        gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, filter);
+        gl_.TexParameteri(gl::kTexture2D, gl::kMagFilter, filter);
+        gl_.TexParameteri(gl::kTexture2D, gl::kWrapS, wrap);
+        gl_.TexParameteri(gl::kTexture2D, gl::kWrapT, wrap);
+    }
+}
+
+void Graphics::send_blending(const State& state) {
+    State& old = sent_.state;
+    if (sent_.nothing || state.blending != old.blending) state.blending ? gl_.Enable(gl::kBlend) : gl_.Disable(gl::kBlend);
+    old.blending = state.blending;
+    if (!sent_.nothing && std::equal(state.factors, state.factors + 4, old.factors)) return;
+    gl_.BlendFuncSeparate(state.factors[0], state.factors[1], state.factors[2], state.factors[3]);
+    std::copy_n(state.factors, 4, old.factors);
+}
+
+void Graphics::use_vertices(uint32_t buffer, uint32_t first) {
+    if (sent_.buffer == buffer && sent_.first == first) return;
+    sent_.buffer = buffer;
+    sent_.first = first;
+    gl_.BindBuffer(gl::kArrayBuffer, buffer);
+    const auto place = [&](size_t offset) { return reinterpret_cast<const void*>(first * sizeof(Vertex) + offset); };
+    constexpr int kSize = static_cast<int>(sizeof(Vertex));
+    gl_.VertexAttribPointer(0, 2, gl::kFloat, 0, kSize, place(offsetof(Vertex, x)));
+    gl_.VertexAttribPointer(1, 4, gl::kByte, 1, kSize, place(offsetof(Vertex, colour)));
+    gl_.VertexAttribPointer(2, 2, gl::kFloat, 0, kSize, place(offsetof(Vertex, u)));
+}
+
+}  // namespace beyond

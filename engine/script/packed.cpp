@@ -1,0 +1,175 @@
+#include "script/packed.h"
+
+#include <cmath>
+#include <cstring>
+
+#include "script/array.h"
+#include "script/struct.h"
+
+namespace beyond {
+
+namespace {
+
+// Every value begins with one of these. From kSmall on it is a whole number, 0 or above, and that is all.
+//     kWhole16, kWhole32, kReal    2, 4 or 8 bytes
+//     kText                        its place in the list of texts
+//     kArray                       the count of values, how many bytes they take, the values
+//     kStruct                      the place in the list of shapes, how many bytes its values take, the values
+// Places, counts and sizes have 7 bits in a byte, the lowest first. The highest bit says that more follow.
+enum : uint8_t { kUndefined, kFalse, kTrue, kWhole16, kWhole32, kReal, kText, kArray, kStruct, kSmall };
+
+// A container with more bytes than this stays packed. A small one costs less when it is made at once.
+constexpr uint32_t kSmallContainer = 200;
+
+// Reads values from a place on.
+class Opener {
+public:
+    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), at_(packed->bytes.data() + place) {}
+
+    void fill(Container& container) {
+        const uint8_t code = *at_++;
+        const uint32_t count = take_size();
+        take_size();
+        if (code == kArray) return take_values(static_cast<Array&>(container).values, count);
+        Struct& structure = static_cast<Struct&>(container);
+        structure.shape = &shape(count);
+        structure.shape_number = structure.shape->number();
+        take_values(structure.values, structure.shape->size());
+    }
+
+    Value take_value() {
+        const uint8_t* const start = at_;
+        const uint8_t code = *at_++;
+        switch (code) {
+            case kUndefined: return {};
+            case kFalse: return false;
+            case kTrue: return true;
+            case kWhole16: return take<int16_t>();
+            case kWhole32: return take<int32_t>();
+            case kReal: return take<double>();
+            case kText: return packed_->texts[take_size()];
+            case kArray:
+            case kStruct: break;
+            default: return code - kSmall;
+        }
+        take_size();
+        const uint32_t size = take_size();
+        if (size > kSmallContainer) {
+            at_ += size;
+            return packed_->memory.make_packed(code == kArray ? Kind::kArray : Kind::kStruct, packed_, static_cast<size_t>(start - packed_->bytes.data()));
+        }
+        at_ = start;
+        if (code == kArray) return make(packed_->memory.make_array());
+        return make(packed_->memory.make_struct());
+    }
+
+private:
+    template <typename T>
+    T take() {
+        T number;
+        memcpy(&number, at_, sizeof number);
+        at_ += sizeof number;
+        return number;
+    }
+    uint32_t take_size() {
+        uint32_t size = 0;
+        for (int shift = 0;; shift += 7) {
+            const uint32_t byte = *at_++;
+            size |= (byte & 0x7F) << shift;
+            if (byte < 0x80) return size;
+        }
+    }
+    void take_values(std::vector<Value>& values, size_t count) {
+        values.reserve(count);
+        while (values.size() < count) values.push_back(take_value());
+    }
+    template <typename T>
+    Value make(Ref<T> container) {
+        fill(*container);
+        return container;
+    }
+    Shape& shape(uint32_t place) {
+        Shape& shape = *packed_->shapes[place];
+        return shape.is_single() ? packed_->memory.shapes.separate(shape) : shape;
+    }
+
+    const std::shared_ptr<const Packed>& packed_;
+    const uint8_t* at_;
+};
+
+// A code with what belongs to it.
+struct Head {
+    uint8_t bytes[1 + 8 + 2];
+    size_t size = 0;
+
+    explicit Head(uint8_t code) { bytes[size++] = code; }
+    void add_size(uint32_t number) {
+        for (; number >= 0x80; number >>= 7) bytes[size++] = static_cast<uint8_t>(number | 0x80);
+        bytes[size++] = static_cast<uint8_t>(number);
+    }
+    template <typename T>
+    void add(T number) {
+        memcpy(bytes + size, &number, sizeof number);
+        size += sizeof number;
+    }
+};
+
+}  // namespace
+
+Packed::~Packed() {
+    for (Shape* shape : shapes) memory.shapes.leave(*shape);
+}
+
+void fill(Container& container, const std::shared_ptr<const Packed>& packed, size_t place) { Opener(packed, place).fill(container); }
+
+void Packer::add_undefined() { packed_->bytes.push_back(kUndefined); }
+void Packer::add_bool(bool truth) { packed_->bytes.push_back(truth ? kTrue : kFalse); }
+
+template <typename T>
+void Packer::add_plain(uint8_t code, T number) {
+    Head head(code);
+    head.add(number);
+    packed_->bytes.insert(packed_->bytes.end(), head.bytes, head.bytes + head.size);
+}
+
+void Packer::add_number(double number) {
+    const int32_t whole = std::fabs(number) < 0x1p31 ? static_cast<int32_t>(number) : 0;
+    if (whole != number || (whole == 0 && std::signbit(number))) add_plain(kReal, number);
+    else if (whole >= 0 && whole <= UINT8_MAX - kSmall) packed_->bytes.push_back(static_cast<uint8_t>(kSmall + whole));
+    else if (whole >= INT16_MIN && whole <= INT16_MAX) add_plain(kWhole16, static_cast<int16_t>(whole));
+    else add_plain(kWhole32, whole);
+}
+
+void Packer::add_text(std::string_view text) {
+    auto known = texts_.find(text);
+    if (known == texts_.end()) {
+        packed_->texts.push_back(make_text(text));
+        known = texts_.emplace(packed_->texts.back()->view(), static_cast<uint32_t>(packed_->texts.size() - 1)).first;
+    }
+    Head head(kText);
+    head.add_size(known->second);
+    packed_->bytes.insert(packed_->bytes.end(), head.bytes, head.bytes + head.size);
+}
+
+void Packer::end_array(size_t start, uint32_t count) { put_in_front(start, kArray, count); }
+
+void Packer::end_struct(size_t start, Shape& shape) {
+    const auto [known, is_new] = shapes_.emplace(&shape, static_cast<uint32_t>(packed_->shapes.size()));
+    if (is_new) packed_->shapes.push_back(&shape);
+    put_in_front(start, kStruct, known->second);
+}
+
+void Packer::put_in_front(size_t start, uint8_t code, uint32_t count) {
+    std::vector<uint8_t>& bytes = packed_->bytes;
+    Head head(code);
+    head.add_size(count);
+    head.add_size(static_cast<uint32_t>(bytes.size() - start));
+    bytes.insert(bytes.begin() + static_cast<ptrdiff_t>(start), head.bytes, head.bytes + head.size);
+}
+
+Value Packer::open() const {
+    packed_->bytes.shrink_to_fit();
+    return Opener(packed_, 0).take_value();
+}
+
+}  // namespace beyond

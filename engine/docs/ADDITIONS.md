@@ -1,0 +1,59 @@
+# What our version adds
+
+The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`.
+
+`game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts deflated. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
+
+## The format
+
+An entry begins at the start of a line with its kind and name. Its settings stand below, moved in, with spaces between the words. `#` begins a comment. If the original has an entry of this kind and name, the settings change it. Otherwise it is new and gets the next number behind the original's, in the order of the file. New entries belong at the end of their kind, because numbers may stand in saved games.
+
+```
+sprite sSwordSpinSpark          a new sprite needs size, origin, box and a picture
+  size 16 16                    width and height in pixels
+  origin 8 8                    x and y
+  box 0 0 15 15                 left, top, right, bottom, the last two are inside. It collides as this box
+  speed 20                      pictures a second, 30 if left out
+  slices 0 2 0 5  0 0 0 0 1     nine-slice: widths left, top, right, bottom, then the modes left, top, right, bottom, middle
+  picture 0 pictures/a.png      its first picture. An existing number is replaced, the next one is added
+  pictures 4 pictures/b.png     all of its pictures at once: in rows from left to right, as many as fit into a row
+
+tileset Tileset
+  tiles 321 322 477 478 pictures/c.png    these tiles are replaced, in the file they lie in rows from left to right
+
+sound Sound_SwordSpin
+  file sounds/Sound_SwordSpin.wav    Ogg Vorbis or WAV. Only a new sound needs one
+  volume 0.7                    1 if left out
+  group audiogroup_SFX          audiogroup_default if left out
+
+shader shd_CRT
+  vertex shaders/shd_CRT.vsh
+  fragment shaders/shd_CRT.fsh
+
+object oSwordSpinSpark
+  sprite sSwordSpinSpark        none if left out
+  parent oEffects               none if left out
+  depth 0                       also: persistent, solid, invisible
+
+room Room_Menu
+  height 300                    or width
+  view 0 0 -38 400 300 1600 1200    number, x, y, width, height, width and height of its port
+
+file touch/controls.png         the program itself reads this one: the buttons on touch screens
+```
+
+- An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
+- Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
+- A picture with a size of its own has to come with all pictures of its sprite.
+- Fonts made of sprites (`font_add_sprite_ext`) measure how wide the visible part of a picture is. The pictures of the original are cut to it, for those from here the program has to look.
+
+## Shaders
+
+The texts are written as in GameMaker's editor. The engine puts this in front, so a text does not declare it itself:
+
+- vertex: `uniform mat4 gm_Matrices[5]` and the names `MATRIX_VIEW` 0, `MATRIX_PROJECTION` 1, `MATRIX_WORLD` 2, `MATRIX_WORLD_VIEW` 3, `MATRIX_WORLD_VIEW_PROJECTION` 4
+- fragment: `precision highp float` where the hardware has it, else `mediump`, and `uniform sampler2D gm_BaseTexture`
+
+They have to follow WebGL 1: loops with fixed limits, `break` is allowed, a global value may only be made of constants. Alpha test, fog and GameMaker's lights are not there, no script of the game uses them.
+
+`shd_PixelRender` is the game's light shader, made faster: empty pixels end at once and lamps that are off are left out. It draws the same pixels as the original (400 random pictures and settings, largest difference 1 of 255). `shd_CRT` is written anew, because the game's text contains a part under the GPL. `shd_NovaCRT` is Timothy Lottes' shader, which is in the public domain. The button pictures are Kenney's, CC0 (`game/buttons/LICENSE.txt`).

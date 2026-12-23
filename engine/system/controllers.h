@@ -1,0 +1,109 @@
+// Up to eight controllers, as GameMaker's gamepad_* functions see them. They may come and go at any time.
+//
+// Buttons and axes have GameMaker's numbers and go by their place, whatever is written on them: gp_face1 is the lowest of the
+// four buttons on the right. Small numbers from 0 on mean the device's own buttons and axes in the order of its maker.
+// Every function may be asked for any slot and any number, also for those that do not exist.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "system/press.h"
+
+struct _SDL_GameController;
+struct _SDL_Haptic;
+union SDL_Event;
+
+namespace beyond {
+
+// A button of the controller that a test plays: held in the steps begin <= step < end.
+struct ScriptedPress {
+    int64_t begin = 0;
+    int button = 0;  // 0 for gp_face1, 1 for gp_face2 and so on up to 15 for gp_padr
+    int64_t end = 0;
+};
+
+class Controllers {
+public:
+    static constexpr int kSlots = 8;
+    // GameMaker's numbers.
+    static constexpr int kFirstButton = 32769, kLeftTrigger = 32775, kRightTrigger = 32776, kLastButton = 32784;
+    static constexpr int kFirstAxis = 32785, kLastAxis = 32788;  // left x, left y, right x, right y
+    static constexpr int kGuide = 32799, kLastExtra = 32808;
+
+    bool connected(int slot) const { return get(slot) != nullptr; }
+    // Texts for a slot without a controller are those that GameMaker gives.
+    std::string name(int slot) const;
+    std::string guid(int slot) const;
+    std::string mapping(int slot) const;
+    // Of the device itself.
+    int button_count(int slot) const;
+    int axis_count(int slot) const;
+    int hat_count(int slot) const;
+    // 1 for up, 2 for right, 4 for down and 8 for left, added up.
+    int hat(int slot, int hat) const;
+
+    // In the present step. Triggers count as pressed from half way.
+    bool down(int slot, int button) const;
+    bool pressed(int slot, int button) const;
+    bool released(int slot, int button) const;
+    // 0 to 1. Only triggers know values in between.
+    double value(int slot, int button) const;
+    // -1 to 1, for a trigger 0 to 1. Up and left are negative.
+    double axis(int slot, int axis) const;
+    // Within the dead zone a stick gives 0, and from there on it goes up from 0 again.
+    void set_dead_zone(int slot, double zone);
+    double dead_zone(int slot) const;
+
+    // The strength of the two motors, 0 to 1, until something else is said or `seconds` are over. A phone without a controller
+    // vibrates itself.
+    void rumble(int slot, double left, double right, double seconds = 1e9);
+
+    // For Input. Without `devices` there is only the scripted controller.
+    bool start(bool devices);
+    void stop();
+    // Connects a controller called "Script" that presses these buttons.
+    void add_script(std::vector<ScriptedPress> presses);
+    void handle(const SDL_Event& event, bool focused);
+    void begin_step(int64_t step, bool focused);
+    void release_all();
+
+private:
+    static constexpr int kButtons = kLastButton - kFirstButton + 1;
+    static constexpr int kExtras = kLastExtra - kGuide + 1;
+
+    struct Slot {
+        _SDL_GameController* device = nullptr;
+        bool scripted = false;
+        int32_t instance = -1;      // SDL's number for the device as long as it is connected
+        std::string name, guid, mapping;
+        Press buttons[kButtons + kExtras];
+        double axes[kLastAxis - kFirstAxis + 1] = {};
+        double triggers[2] = {};
+        std::vector<Press> own_buttons;
+        std::vector<double> own_axes;
+        std::vector<int> hats;
+        double dead_zone = 0.5;     // the manual does not say what GameMaker begins with. The game itself sets 0
+        double left = 0, right = 0;  // motors
+        double rumble_end = 0;       // time in seconds
+        double renew_at = -1;        // the same. Below 0 while the motors stand still
+    };
+
+    const Slot* get(int slot) const;
+    Slot* find(int32_t instance);
+    const Press* press(int slot, int button) const;
+    void connect(int device);
+    void disconnect(Slot& slot);
+    void read(Slot& slot, bool focused);
+    void renew_rumble(Slot& slot, bool focused);
+
+    Slot slots_[kSlots];
+    std::vector<ScriptedPress> script_;
+    bool devices_ = false;
+#if defined(__ANDROID__)
+    _SDL_Haptic* phone_ = nullptr;
+#endif
+};
+
+}  // namespace beyond
