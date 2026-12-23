@@ -1,35 +1,38 @@
 # What our version adds
 
-The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads. What our version adds or changes is small, 1.3 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md).
+The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`.
 
-`game/additions.txt` lists everything. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts deflated. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
+`game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts deflated. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
 ## The format
 
 An entry begins at the start of a line with its kind and name. Its settings stand below, moved in, with spaces between the words. `#` begins a comment. If the original has an entry of this kind and name, the settings change it. Otherwise it is new and gets the next number behind the original's, in the order of the file. New entries belong at the end of their kind, because numbers may stand in saved games.
 
 ```
-sprite sNovaWallmaster          a new sprite needs size, origin, box and a picture
-  size 24 23                    width and height in pixels
-  origin 12 22                  x and y
-  box 1 1 14 14                 left, top, right, bottom, the last two are inside. It collides as this box
-  speed 15                      pictures a second, 30 if left out
+sprite sSwordSpinSpark          a new sprite needs size, origin, box and a picture
+  size 16 16                    width and height in pixels
+  origin 8 8                    x and y
+  box 0 0 15 15                 left, top, right, bottom, the last two are inside. It collides as this box
+  speed 20                      pictures a second, 30 if left out
   slices 0 2 0 5  0 0 0 0 1     nine-slice: widths left, top, right, bottom, then the modes left, top, right, bottom, middle
   picture 0 pictures/a.png      its first picture. An existing number is replaced, the next one is added
-  picture 1 pictures/b.png over sItem_Gem 1
-  picture 2 copy sHUD_Candle 0
+  pictures 4 pictures/b.png     all of its pictures at once: in rows from left to right, as many as fit into a row
 
-sound Music_ClawMachine
-  file sounds/Music_ClawMachine.ogg
+tileset Tileset
+  tiles 321 322 477 478 pictures/c.png    these tiles are replaced, in the file they lie in rows from left to right
+
+sound Sound_SwordSpin
+  file sounds/Sound_SwordSpin.wav    Ogg Vorbis or WAV. Only a new sound needs one
   volume 0.7                    1 if left out
+  group audiogroup_SFX          audiogroup_default if left out
 
 shader shd_CRT
   vertex shaders/shd_CRT.vsh
   fragment shaders/shd_CRT.fsh
 
-object oNovaCandle
-  sprite sNovaCandle            none if left out
-  parent oItem                  none if left out
+object oSwordSpinSpark
+  sprite sSwordSpinSpark        none if left out
+  parent oEffects               none if left out
   depth 0                       also: persistent, solid, invisible
 
 room Room_Menu
@@ -39,10 +42,10 @@ room Room_Menu
 file touch/controls.png         the program itself reads this one: the buttons on touch screens
 ```
 
-- `over SPRITE N`: the picture was drawn after one of the original. Where the file is empty (alpha 0), the original's pixel shows. A pixel with alpha 1 makes the place empty.
-- `copy SPRITE N`: the same picture as in the original.
-- An object's events are the scripts that carry its name, like `gml_Object_oNovaCandle_Create_0`. Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
-- Sounds belong to group 0.
+- An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
+- Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
+- A picture with a size of its own has to come with all pictures of its sprite.
+- Fonts made of sprites (`font_add_sprite_ext`) measure how wide the visible part of a picture is. The pictures of the original are cut to it, for those from here the program has to look.
 
 ## Shaders
 

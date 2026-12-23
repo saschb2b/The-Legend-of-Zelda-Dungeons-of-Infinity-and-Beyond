@@ -1090,6 +1090,7 @@ function Dungeon_LoadTemplates(){
 	var Templates_Dungeon_Temp = json_parse(buffer_read(_TemplateBuffer, buffer_string));
 	buffer_delete(_TemplateBuffer);
 	_TemplateBuffer = -1;
+	NovaData_Plans(Templates_Dungeon_Temp);
 
 	global.Templates_Dungeon = array_create(DungeonClasses);
 	for(var _ClassType = 0; _ClassType < DungeonClasses; _ClassType++){

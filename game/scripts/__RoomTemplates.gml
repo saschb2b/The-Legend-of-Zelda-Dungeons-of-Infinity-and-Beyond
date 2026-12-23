@@ -362,6 +362,7 @@ function RoomTemplates_Load(){
 	global.Templates_Room = json_parse(buffer_read(ParsedTemplates_Buffer, buffer_string));
 	buffer_delete(ParsedTemplates_Buffer);
 	ParsedTemplates_Buffer = -1;
+	NovaData_Rooms();
 
 	for(var _ClassIndex = 0; _ClassIndex < RoomTemplateClasses; _ClassIndex++){
 		var _SubClasses = array_length(global.Templates_Room[_ClassIndex]);
