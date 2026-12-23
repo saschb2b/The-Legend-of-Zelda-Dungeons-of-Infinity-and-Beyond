@@ -181,7 +181,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(name) {                                                                       \
         const Slot &x = r[i->b], &y = r[i->more.c];                                  \
         if (!are_real(x, y)) goto slow_compare;                                      \
-        const double d = x.real - y.real, e = scripts.epsilon;                       \
+        const double d = x.real - y.real, e = now.epsilon;                           \
         const bool truth = test;                                                     \
         if (!truth && d != d) goto slow_compare;                                     \
         set_bool(r[i->a], truth);                                                    \
@@ -190,7 +190,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(name##Number) {                                                               \
         const Slot& x = r[i->b];                                                     \
         double d;                                                                    \
-        const double e = scripts.epsilon;                                            \
+        const double e = now.epsilon;                                                \
         if (x.holds_real()) d = x.real - i->real;                                    \
         else if (x.kind == Kind::kInt64) d = static_cast<double>(x.whole) - i->real; \
         else goto slow_compare;                                                      \
@@ -200,7 +200,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(Jump##name) {                                                                 \
         const Slot &x = r[i->a], &y = r[i->b];                                       \
         if (!are_real(x, y)) goto slow_jump;                                         \
-        const double d = x.real - y.real, e = scripts.epsilon;                       \
+        const double d = x.real - y.real, e = now.epsilon;                           \
         if (test) JUMP(i->more.number);                                              \
         if (d != d) goto slow_jump;                                                  \
         NEXT;                                                                        \
@@ -208,7 +208,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(JumpUnless##name) {                                                           \
         const Slot &x = r[i->a], &y = r[i->b];                                       \
         if (!are_real(x, y)) goto slow_jump_unless;                                  \
-        const double d = x.real - y.real, e = scripts.epsilon;                       \
+        const double d = x.real - y.real, e = now.epsilon;                           \
         if (test) NEXT;                                                              \
         if (d != d) goto slow_jump_unless;                                           \
         JUMP(i->more.number);                                                        \
@@ -216,7 +216,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(Jump##name##Number) {                                                         \
         const Slot& x = r[i->a];                                                     \
         double d;                                                                    \
-        const double e = scripts.epsilon;                                            \
+        const double e = now.epsilon;                                                \
         if (x.holds_real()) d = x.real - i->real;                                    \
         else if (x.kind == Kind::kInt64) d = static_cast<double>(x.whole) - i->real; \
         else goto slow_jump_near;                                                    \
@@ -226,7 +226,7 @@ inline float& float_of(Struct* owner, const Instruction* i) {
     OP(JumpUnless##name##Number) {                                                   \
         const Slot& x = r[i->a];                                                     \
         double d;                                                                    \
-        const double e = scripts.epsilon;                                            \
+        const double e = now.epsilon;                                                \
         if (x.holds_real()) d = x.real - i->real;                                    \
         else if (x.kind == Kind::kInt64) d = static_cast<double>(x.whole) - i->real; \
         else goto slow_jump_unless_near;                                             \

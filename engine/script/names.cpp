@@ -15,7 +15,8 @@ Name Names::number(std::string_view text) {
 }
 
 Name Names::number(const Text& text) {
-    if (text.name == 0) text.name = static_cast<uint32_t>(number(text.view()));
+    // One that stands in the C++ code can still have the number that it got in an earlier game.
+    if (text.name == 0 || text.name >= texts_.size() || texts_[text.name]->view() != text.view()) text.name = static_cast<uint32_t>(number(text.view()));
     return Name{text.name};
 }
 

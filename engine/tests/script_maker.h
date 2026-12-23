@@ -54,7 +54,7 @@ public:
     }
 
     // The maker has to stay as long as the game is used.
-    const Game& finish() {
+    Game& finish() {
         for (Game::Code& code : game_.codes) code.bytecode = {game_.file.data() + code.start, code.size};
         game_.references.resize(game_.file.size() / 4 + 1, 0);
         return game_;

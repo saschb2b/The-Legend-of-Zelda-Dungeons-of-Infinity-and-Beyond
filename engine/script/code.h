@@ -21,6 +21,8 @@
 
 namespace beyond {
 
+class Call;
+
 // Name and meaning of every instruction. In the meaning a, b, c, d are registers, K a constant, NAME a variable, N a number
 // and JUMP the place where it goes on. show.cpp prints them like this.
 //
@@ -224,6 +226,7 @@ struct Note {
 
 // One piece of the game's code: a function, an event …
 struct Routine {
+    Value (*native)(Call&) = nullptr;  // its C++ code. Then nothing of what the interpreter needs is ever filled in
     Instruction* code = nullptr;  // nullptr as long as it was not needed
     int32_t registers = 0;        // counted from r[0]
     int16_t locals = 0;           // all are marked as not set at the start

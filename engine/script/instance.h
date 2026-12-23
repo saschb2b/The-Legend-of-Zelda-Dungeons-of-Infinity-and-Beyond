@@ -20,6 +20,7 @@ constexpr int kFirstInstance = 100000;
 enum Changed : uint8_t {
     kMoved = 1,     // only x or y
     kReshaped = 2,  // the sprite, mask, picture, scale or angle
+    kWaiting = 4,   // for the world alone: it has looked at the changes, but the instance is still in Instances::changed
 };
 
 // GameMaker's own variables of an instance. Scripts read and write these places directly, see script/variables.h.
@@ -51,6 +52,12 @@ struct InstanceFields {
     bool active = true;            // false: asleep or destroyed
     bool listed = false;           // from Instances::add to Instances::remove, which take care of it
     uint8_t changed = kMoved | kReshaped;  // what changed since the world last looked. All of it in a new instance
+    bool destroyed = false;        // for good. It stays in some lists until the present kind of event is over
+    uint8_t places = 0;            // which lists it is in, see world/lists.h
+    uint32_t joined = 0;           // goes up in the order in which instances joined the room's list, or that of the sleeping ones
+    int lies_on = -1;              // the number of the layer that has it among its elements, -1 for none
+    uint32_t element = 0;          // its place there
+    int body = -1;                 // its place in world/bodies.h
 };
 
 struct Instance : Struct, InstanceFields {

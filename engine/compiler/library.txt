@@ -1,0 +1,120 @@
+# The functions of the library, as the compiler has to know them. tests/native_library.py compares this list with the library itself.
+#
+# Each line: how much a function does, what it answers, then the functions with the least and the most arguments that they take.
+#
+#   free   depends on its arguments alone and changes nothing       R a number    B yes or no    L int64    I int32
+#   looks  looks at the state of the game and changes nothing       T a text      A an array     S a struct M a method
+#   acts   changes something, but no variable, array or struct      F a reference P a pointer    U undefined
+#   changes  also changes variables, arrays or structs              ? anything
+#   runs   can run scripts
+#
+# * behind a function: it looks at `self` or `other`.
+
+free R: make_color_rgb/3 make_color_hsv/3 color_get_red/1 color_get_green/1 color_get_blue/1 color_get_hue/1 color_get_saturation/1 color_get_value/1
+    merge_color/3 date_create_datetime/6 date_inc_day/2 date_day_span/2 date_get_year/1 date_get_month/1 date_get_day/1 date_get_weekday/1 date_get_hour/1 real/1
+    tile_set_mirror/2 tile_set_flip/2 tile_set_rotate/2 abs/1 sign/1 floor/1 ceil/1 round/1 frac/1 sqr/1 power/2 exp/1 ln/1 log2/1 log10/1 logn/2
+    sin/1 cos/1 tan/1 arcsin/1 arccos/1 arctan/1 arctan2/2 dsin/1 dcos/1 dtan/1 darctan/1 darctan2/2 degtorad/1 radtodeg/1 mean/1- median/1- clamp/3
+    lerp/3 lengthdir_x/2 lengthdir_y/2 point_direction/4 point_distance/4 angle_difference/2 dot_product/4 point_in_rectangle/6 point_in_circle/5
+    point_in_triangle/8 rectangle_in_rectangle/8 rectangle_in_circle/7 rectangle_in_triangle/10 string_length/1 string_byte_length/1 string_ord_at/2
+    string_byte_at/2 ord/1 string_pos/2 string_pos_ext/3 string_last_pos/2 string_count/2
+free T: date_datetime_string/1 date_date_string/1 date_time_string/1 filename_name/1 filename_path/1 filename_dir/1 filename_ext/1
+    filename_change_ext/2 typeof/1 string_char_at/2 chr/1 string_copy/3 string_delete/3 string_insert/3 string_repeat/2 string_trim/1 string_digits/1
+    string_letters/1 string_lettersdigits/1 string_lower/1 string_upper/1 string_replace/3 string_replace_all/3 string_concat/0- string_join/1-
+    string_format/3 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
+free B: is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
+    is_struct/1 is_undefined/1 bool/1 string_starts_with/2 string_ends_with/2
+free A: matrix_build/9 matrix_build_identity/0
+free ?: min/1- max/1-
+free TU: instanceof/1
+free L: int64/1
+free P: ptr/1
+free M: method/2*
+
+looks R: buffer_get_size/1 buffer_tell/1 place_meeting/3* place_free/2* position_meeting/3* distance_to_point/2* distance_to_object/1*
+    gamepad_get_device_count/0 gamepad_is_connected/1 gamepad_button_count/1 gamepad_axis_count/1 gamepad_hat_count/1 gamepad_button_check/2
+    gamepad_button_check_pressed/2 gamepad_button_check_released/2 gamepad_axis_value/2 gamepad_hat_value/2 gamepad_get_axis_deadzone/1
+    date_current_datetime/0 draw_get_color/0 draw_get_alpha/0 draw_get_halign/0 string_width/1 string_height/1 string_width_ext/3 string_height_ext/3
+    font_exists/1 font_get_size/1 font_get_first/1 font_get_last/1 is_debug_overlay_open/0 file_exists/1 directory_exists/1 file_text_eof/1
+    gpu_get_blendenable/0 gpu_get_texfilter/0 shader_is_compiled/1 shader_get_uniform/2 shader_get_sampler_index/2 texture_get_texel_width/1
+    texture_get_texel_height/1 ds_grid_width/1 ds_grid_height/1 ds_grid_get_sum/5 ds_grid_value_exists/6 ini_section_exists/1 ini_key_exists/2
+    instance_exists/1* instance_number/1* keyboard_check/1 keyboard_check_pressed/1 keyboard_check_released/1 keyboard_virtual_status/0
+    math_get_epsilon/0 variable_struct_names_count/1 script_exists/1 array_get_index/2-4 array_length/1 layer_exists/1 layer_get_visible/1
+    layer_sequence_is_finished/1 layer_tilemap_get_id/1 tilemap_get/3 tilemap_get_at_pixel/3 camera_get_view_x/1 camera_get_view_y/1
+    camera_get_view_width/1 camera_get_view_height/1 camera_get_view_angle/1 view_get_xport/1 view_get_yport/1 view_get_wport/1 view_get_hport/1
+    ds_list_size/1 ds_list_empty/1 ds_list_find_index/2 ds_map_size/1 ds_map_exists/2 ds_queue_size/1 ds_queue_empty/1 sqrt/1 object_get_sprite/1
+    object_get_mask/1 object_get_visible/1 object_get_solid/1 object_get_persistent/1 object_is_ancestor/2 room_exists/1 game_get_speed/1
+    path_exists/1 path_get_length/1 path_get_number/1 path_get_closed/1 path_get_kind/1 path_get_x/2 path_get_y/2 animcurve_exists/1 animcurve_get/1
+    animcurve_get_channel/2 animcurve_channel_evaluate/2 mouse_check_button/1 mouse_wheel_up/0 mouse_wheel_down/0 device_mouse_check_button/2
+    device_mouse_check_button_pressed/2 device_mouse_check_button_released/2 device_mouse_x/1 device_mouse_y/1 device_mouse_x_to_gui/1
+    device_mouse_y_to_gui/1 display_mouse_get_x/0 display_mouse_get_y/0 random_get_seed/0 display_get_gui_width/0 display_get_gui_height/0
+    audio_is_playing/1 audio_sound_get_gain/1 audio_get_master_gain/1 audio_exists/1 audio_sound_length/1 sprite_exists/1 sprite_get_width/1
+    sprite_get_height/1 sprite_get_xoffset/1 sprite_get_yoffset/1 sprite_get_number/1 sprite_get_speed/1 sprite_get_speed_type/1
+    sprite_get_bbox_left/1 sprite_get_bbox_top/1 sprite_get_bbox_right/1 sprite_get_bbox_bottom/1 sprite_get_bbox_mode/1 sprite_get_texture/2
+    surface_exists/1 surface_get_width/1 surface_get_height/1 surface_get_target/0 surface_getpixel/3 get_timer/0 os_is_paused/0 extension_exists/1
+    asset_get_type/1 window_get_width/0 window_get_height/0 window_get_x/0 window_get_y/0 window_get_fullscreen/0 window_has_focus/0
+    display_get_width/0 display_get_height/0
+looks T: buffer_md5/3 buffer_base64_encode/3 gamepad_get_description/1 gamepad_get_guid/1 gamepad_get_mapping/1 font_get_name/1 json_stringify/1-2
+    script_get_name/1 ds_list_write/1 object_get_name/1 room_get_name/1 path_get_name/1 audio_get_name/1 sprite_get_name/1 os_get_language/0
+    os_get_region/0 environment_get_variable/1 parameter_string/1 string_join_ext/2-4
+looks FR: instance_place/3* instance_position/3* collision_point/5* collision_rectangle/7* collision_ellipse/7* collision_line/7* collision_circle/6*
+    draw_get_font/0 shader_current/0 instance_find/2* instance_id_get/1 instance_nearest/3* instance_furthest/3* asset_get_index/1
+looks A: NovaHD_Point/2 NovaHD_Follow/2 NovaHD_Beside/2 matrix_get/1 matrix_multiply/2 variable_struct_get_names/1* variable_instance_get_names/1* array_concat/0- array_create/1-2 array_reverse/1-3
+    array_unique/1-3 application_get_position/0 sprite_get_uvs/2 string_split/2-4 string_split_ext/2-4 window_get_visible_rects/4
+looks ?: ds_grid_get/3 ds_grid_get_max/5 struct_get_from_hash/2* variable_struct_get/2* variable_instance_get/2* array_first/1 array_get/2
+    array_last/1 ds_list_find_value/2 ds_map_find_value/2 ds_map_find_first/1 ds_queue_head/1 ds_priority_find_min/1
+looks B: NovaHD_Native/0 NovaHD_On/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
+    array_equals/2 ds_exists/2 object_exists/1 audio_group_is_loaded/1
+looks F: layer_get_id/1 object_get_parent/1
+looks RILTU: buffer_peek/3
+
+acts U: NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Cover/0 NovaHD_Uncover/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1
+    draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
+    draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1
+    draw_set_halign/1 draw_set_valign/1 draw_text/3 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
+    file_text_write_string/2 file_text_write_real/2 file_text_writeln/1 gpu_set_blendmode/1 gpu_set_blendmode_ext/2 gpu_set_blendmode_ext_sepalpha/4
+    gpu_set_blendenable/1 gpu_set_colorwriteenable/4 gpu_set_texfilter/1 shader_set/1 shader_reset/0 shader_set_uniform_f/2-5 shader_set_uniform_i/2-5
+    shader_set_uniform_f_array/2 texture_set_stage/2 matrix_set/2 ds_grid_destroy/1 ds_grid_resize/3 ds_grid_set/4 ds_grid_clear/2 ds_grid_add/4
+    ds_grid_set_grid_region/8 ds_grid_sort/3 ini_open/1 ini_write_string/3 ini_write_real/3 ini_key_delete/2 ini_section_delete/1
+    instance_deactivate_object/1* instance_deactivate_all/1* instance_deactivate_region/6* instance_activate_object/1* instance_activate_all/0
+    instance_activate_region/5 keyboard_key_release/1 keyboard_virtual_show/4 keyboard_virtual_hide/0 math_set_epsilon/1 gc_collect/0
+    fx_set_parameter/3 layer_set_fx/2 layer_script_begin/2 layer_script_end/2 layer_set_visible/2
+    layer_sequence_play/1 layer_sequence_pause/1 tilemap_clear/2 camera_set_view_pos/3 camera_set_view_size/3 view_set_wport/2 view_set_hport/2
+    ds_list_destroy/1 ds_list_add/1- ds_list_set/3 ds_list_insert/3 ds_list_replace/3 ds_list_delete/2 ds_list_clear/1 ds_list_copy/2 ds_list_sort/2
+    ds_list_read/2 ds_map_destroy/1 ds_map_clear/1 ds_map_set/3 ds_queue_destroy/1 ds_queue_enqueue/2- ds_priority_destroy/1 ds_priority_add/3
+    ds_set_precision/1 room_goto/1 room_goto_next/0 game_end/0-1 time_source_start/1
+    device_mouse_dbclick_enable/1 window_mouse_set/2 ds_list_shuffle/1 ds_grid_shuffle/1 application_surface_draw_enable/1
+    display_set_gui_maximise/0-4 audio_stop_sound/1 audio_stop_all/0 audio_pause_sound/1 audio_resume_sound/1 audio_sound_gain/3
+    audio_group_set_gain/3 audio_set_master_gain/2 sprite_add_from_surface/8 sprite_delete/1 sprite_set_speed/3 sprite_collision_mask/9 surface_free/1
+    surface_resize/3 surface_copy/4 surface_copy_part/8 surface_save_part/6 buffer_get_surface/3 draw_surface/3 draw_surface_ext/8 draw_surface_part/7
+    draw_surface_part_ext/11 draw_surface_stretched/5 draw_surface_stretched_ext/7 clipboard_set_text/1 io_clear/0 show_message/1 show_error/2
+    show_debug_message/1 window_set_fullscreen/1 window_enable_borderless_fullscreen/1 window_set_showborder/1 display_reset/2
+    display_set_timing_method/1
+acts R: buffer_create/3 buffer_base64_decode/1 buffer_compress/3 buffer_decompress/1 buffer_load/1 instance_place_list/5* instance_position_list/5*
+    collision_rectangle_list/9* collision_circle_list/8* gamepad_remove_mapping/1 file_delete/1 file_rename/2 file_copy/2 file_text_open_read/1
+    file_text_open_write/1 file_text_open_append/1 file_text_close/1 file_text_read_real/1 ds_grid_create/2 ini_read_real/3 fx_create/1
+    layer_sequence_create/4 ds_list_create/0 ds_map_create/0 ds_map_add/3 ds_queue_create/0 ds_priority_create/0 time_source_create/4-7 randomize/0
+    random_set_seed/1 random/1 random_range/2 irandom/1 irandom_range/2 audio_play_sound/3-7 audio_group_load/1 surface_create/2 os_get_info/0
+    show_question/1
+acts ?: dbg_button/2 dbg_checkbox/2 dbg_same_line/0 dbg_section/1 dbg_text/1 dbg_text_input/2 dbg_view/6 dbg_view_delete/1 ref_create/2
+    ps5_gamepad_set_trigger_effect_feedback/4 ps5_gamepad_set_trigger_effect_off/2 ps5_gamepad_set_trigger_effect_vibration/5
+    ps5_gamepad_set_trigger_effect_weapon/5 switch_controller_acceleration/3 switch_controller_angular_velocity/3 json_parse/1 StructCopy/1
+    ds_queue_dequeue/1 ds_priority_delete_min/1 ds_priority_delete_max/1 choose/1-
+acts FR: font_add_sprite/4 font_add_sprite_ext/4 sprite_create_from_surface/9 sprite_add/6 sprite_duplicate/1
+acts T: file_find_first/2 file_find_next/0 file_text_read_string/1 file_text_readln/1 ini_close/0
+acts B: tilemap_set_at_pixel/4 surface_set_target/1 surface_reset_target/0
+acts RU: buffer_seek/3 buffer_write/3
+acts A: array_shuffle/1-3
+acts RILTU: buffer_read/2
+acts RT: ini_read_string/3
+
+changes U: variable_struct_remove/2* variable_struct_set/3* variable_instance_set/3* variable_global_set/2 array_copy/5 array_delete/3
+    array_insert/2- array_push/1- array_resize/2 array_set/3 array_shuffle_ext/1-3 motion_set/2* motion_add/2* move_towards_point/3*
+changes ?: array_pop/1 array_shift/1
+
+runs U: instance_destroy/0-2* instance_change/2* array_sort/2* event_inherited/0* event_perform/2* event_perform_object/3*
+runs ?: method_call/1-4* script_execute/1-* array_reduce/2-5*
+runs F: instance_create_layer/4-5 instance_create_depth/4-5
+runs B: array_all/2-4* array_any/2-4*
+runs A: array_filter/2-4* array_map/2-4*
+runs T: string/1-*
+runs R: array_find_index/2-4*

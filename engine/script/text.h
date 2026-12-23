@@ -26,6 +26,11 @@ struct Text : Counted {
 Ref<Text> make_text(std::string_view text);
 Ref<Text> join(std::string_view first, std::string_view second);
 
+// For contents that are too large to be copied once more: a text with room for `size` bytes, which have to be written to `bytes`.
+// Nobody may use the text before finish_text has looked at them.
+Ref<Text> begin_text(size_t size, char*& bytes);
+void finish_text(Text& text);
+
 // An empty text that is always there.
 const Text& empty_text();
 

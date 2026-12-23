@@ -1,5 +1,8 @@
 #include "script/shape.h"
 
+#include <algorithm>
+
+#include "script/now.h"
 #include "script/struct.h"
 
 namespace beyond {
@@ -53,8 +56,8 @@ void Shape::NameList::index() {
     }
 }
 
-Shapes::Shapes() = default;
-Shapes::~Shapes() = default;
+Shapes::Shapes() : last_number_(native::now.last_shape) {}
+Shapes::~Shapes() { native::now.last_shape = std::max(native::now.last_shape, last_number_); }
 
 Shape& Shapes::make(const Origin* origin) {
     shared_.push_back(std::make_unique<Shape>());

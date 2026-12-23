@@ -92,6 +92,7 @@ private:
 
 std::string Scripts::show(int code) {
     Routine& routine = program_->routines[static_cast<size_t>(code)];
+    if (routine.native) return std::string(routine.name) + " has C++ code\n";
     if (!interpreter_->prepare(routine)) {
         const std::string message = error_.message;
         clear_error();
@@ -141,7 +142,7 @@ std::string Scripts::show(int code) {
 std::vector<std::string> Scripts::translate_all() {
     std::vector<std::string> errors;
     for (Routine& routine : program_->routines) {
-        if (interpreter_->prepare(routine)) continue;
+        if (routine.native || interpreter_->prepare(routine)) continue;
         errors.push_back(error_.message);
         clear_error();
     }

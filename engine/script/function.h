@@ -49,7 +49,7 @@ public:
     int whole(int i);        // cut towards zero, beyond the range the nearest. Also the number of an asset or an instance
     int64_t int64(int i);    // cut towards zero, an int64 keeps all of its digits
     bool yes(int i);         // whether a script would take it for true
-    const Text& text(int i);  // a number becomes its text, as scripts ask for things like string_length(-1)
+    const Text& text(int i);  // a number or a reference becomes its text, as scripts ask for things like string_length(-1)
     Array* array(int i);
     Struct* structure(int i);  // or an instance
 
@@ -72,7 +72,9 @@ public:
     // Reports an error in the script, with a format like printf. The function should then return, the answer does not count.
     //     if (size < 0) return call.fail("a size of %d", size);
     Value fail(const char* format, ...)
-#if defined(__GNUC__)
+#if defined(__MINGW_PRINTF_FORMAT)  // see core/log.h
+        __attribute__((format(__MINGW_PRINTF_FORMAT, 2, 3)))
+#elif defined(__GNUC__)
         __attribute__((format(printf, 2, 3)))
 #endif
         ;
@@ -92,9 +94,10 @@ public:
     const char* name() const { return name_; }  // of the function
 
 private:
-    friend class Scripts;
+    friend class Rules;
     friend class Interpreter;
     friend class Translator;
+    friend struct NativeCall;  // script/native.h
     // Some of the arguments are only lent. This call has to let go of the others: those with a bit in `owned`, bit 0 for the
     // first one, and all behind the first kMostLent.
     static constexpr int kMostLent = 16;

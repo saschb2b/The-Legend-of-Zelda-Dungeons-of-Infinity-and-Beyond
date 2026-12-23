@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/format.h"
+#include "core/fused.h"
 #include "core/random.h"
 #include "core/single.h"
 #include "core/text.h"
@@ -402,7 +403,7 @@ Value of_real(Call& call) { return kFunction(call.real(0)); }
 inline double sign(double number) { return number > 0 ? 1 : number < 0 ? -1 : 0; }
 inline double round_even(double number) { return std::nearbyint(number) + 0.0; }
 inline double square(double number) { return number * number; }
-inline double fraction(double number) { return std::modf(number, &number); }
+inline double fraction(double number) { return std::fmod(number, 1); }
 inline double to_radians(double number) { return number * M_PI / 180; }
 inline double to_degrees(double number) { return number * 180 / M_PI; }
 inline double sine_of_degrees(double number) { return std::sin(to_radians(number)); }
@@ -412,7 +413,7 @@ Value of_singles(Call& call) { return kFunction(call.single(0), call.single(1));
 inline Value point_direction(Call& call) { return single::direction(call.single(0), call.single(1), call.single(2), call.single(3)); }
 inline Value point_distance(Call& call) { return single::length(call.single(2) - call.single(0), call.single(3) - call.single(1)); }
 inline Value clamp(Call& call) { return std::min(std::max(call.real(0), call.real(1)), call.real(2)); }
-inline Value lerp(Call& call) { return std::fma(call.real(1) - call.real(0), call.real(2), call.real(0)); }
+inline Value lerp(Call& call) { return fused(call.real(1) - call.real(0), call.real(2), call.real(0)); }
 inline Value dot_product(Call& call) { return call.real(0) * call.real(2) + call.real(1) * call.real(3); }
 inline Value string_format(Call& call) { return fixed_text(call.real(0), call.whole(1), call.whole(2)); }
 inline Value mean(Call& call) {

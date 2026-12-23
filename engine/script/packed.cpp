@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <iterator>
+#include <utility>
 
 #include "script/array.h"
 #include "script/struct.h"
@@ -97,22 +99,20 @@ private:
     const uint8_t* at_;
 };
 
-// A code with what belongs to it.
-struct Head {
-    uint8_t bytes[1 + 8 + 2];
-    size_t size = 0;
+// The bytes in front of an array or struct if its count and size are small.
+constexpr size_t kSmallHead = 3;
 
-    explicit Head(uint8_t code) { bytes[size++] = code; }
-    void add_size(uint32_t number) {
-        for (; number >= 0x80; number >>= 7) bytes[size++] = static_cast<uint8_t>(number | 0x80);
-        bytes[size++] = static_cast<uint8_t>(number);
-    }
-    template <typename T>
-    void add(T number) {
-        memcpy(bytes + size, &number, sizeof number);
-        size += sizeof number;
-    }
-};
+size_t bytes_of_size(uint32_t number) {
+    size_t bytes = 1;
+    while (number >>= 7) bytes++;
+    return bytes;
+}
+
+uint8_t* write_size(uint8_t* at, uint32_t number) {
+    for (; number >= 0x80; number >>= 7) *at++ = static_cast<uint8_t>(number | 0x80);
+    *at++ = static_cast<uint8_t>(number);
+    return at;
+}
 
 }  // namespace
 
@@ -122,53 +122,80 @@ Packed::~Packed() {
 
 void fill(Container& container, const std::shared_ptr<const Packed>& packed, size_t place) { Opener(packed, place).fill(container); }
 
-void Packer::add_undefined() { packed_->bytes.push_back(kUndefined); }
-void Packer::add_bool(bool truth) { packed_->bytes.push_back(truth ? kTrue : kFalse); }
+void Packer::make_room(size_t size) {
+    room_ = (size_ + size) * 2 + 1000;
+    std::unique_ptr<uint8_t[]> larger(new uint8_t[room_]);
+    if (size_ > 0) memcpy(larger.get(), bytes_.get(), size_);
+    bytes_ = std::move(larger);
+}
+
+void Packer::add_undefined() { *more(1) = kUndefined; }
+void Packer::add_bool(bool truth) { *more(1) = truth ? kTrue : kFalse; }
 
 template <typename T>
 void Packer::add_plain(uint8_t code, T number) {
-    Head head(code);
-    head.add(number);
-    packed_->bytes.insert(packed_->bytes.end(), head.bytes, head.bytes + head.size);
+    uint8_t* const at = more(1 + sizeof number);
+    *at = code;
+    memcpy(at + 1, &number, sizeof number);
 }
 
 void Packer::add_number(double number) {
     const int32_t whole = std::fabs(number) < 0x1p31 ? static_cast<int32_t>(number) : 0;
     if (whole != number || (whole == 0 && std::signbit(number))) add_plain(kReal, number);
-    else if (whole >= 0 && whole <= UINT8_MAX - kSmall) packed_->bytes.push_back(static_cast<uint8_t>(kSmall + whole));
+    else if (whole >= 0 && whole <= UINT8_MAX - kSmall) *more(1) = static_cast<uint8_t>(kSmall + whole);
     else if (whole >= INT16_MIN && whole <= INT16_MAX) add_plain(kWhole16, static_cast<int16_t>(whole));
     else add_plain(kWhole32, whole);
 }
 
 void Packer::add_text(std::string_view text) {
-    auto known = texts_.find(text);
-    if (known == texts_.end()) {
-        packed_->texts.push_back(make_text(text));
-        known = texts_.emplace(packed_->texts.back()->view(), static_cast<uint32_t>(packed_->texts.size() - 1)).first;
+    const size_t ends = text.empty() ? 0 : static_cast<uint8_t>(text.front()) * size_t{7} + static_cast<uint8_t>(text.back());
+    Known<Text>& often = often_[(ends + text.size()) % std::size(often_)];
+    if (!often.thing || often.thing->view() != text) {
+        auto known = texts_.find(text);
+        if (known == texts_.end()) {
+            packed_->texts.push_back(make_text(text));
+            known = texts_.emplace(packed_->texts.back()->view(), static_cast<uint32_t>(packed_->texts.size() - 1)).first;
+        }
+        often = {packed_->texts[known->second].get(), known->second};
     }
-    Head head(kText);
-    head.add_size(known->second);
-    packed_->bytes.insert(packed_->bytes.end(), head.bytes, head.bytes + head.size);
+    uint8_t* const at = more(1 + bytes_of_size(often.place));
+    *at = kText;
+    write_size(at + 1, often.place);
 }
 
-void Packer::end_array(size_t start, uint32_t count) { put_in_front(start, kArray, count); }
+size_t Packer::begin() {
+    more(kSmallHead);
+    return size_ - kSmallHead;
+}
+
+void Packer::end_array(size_t start, uint32_t count) { end(start, kArray, count); }
 
 void Packer::end_struct(size_t start, Shape& shape) {
-    const auto [known, is_new] = shapes_.emplace(&shape, static_cast<uint32_t>(packed_->shapes.size()));
-    if (is_new) packed_->shapes.push_back(&shape);
-    put_in_front(start, kStruct, known->second);
+    Known<Shape>& usual = usual_[shape.size() % std::size(usual_)];
+    if (usual.thing != &shape) {
+        const auto [known, is_new] = shapes_.emplace(&shape, static_cast<uint32_t>(packed_->shapes.size()));
+        if (is_new) packed_->shapes.push_back(&shape);
+        usual = {&shape, known->second};
+    }
+    end(start, kStruct, usual.place);
 }
 
-void Packer::put_in_front(size_t start, uint8_t code, uint32_t count) {
-    std::vector<uint8_t>& bytes = packed_->bytes;
-    Head head(code);
-    head.add_size(count);
-    head.add_size(static_cast<uint32_t>(bytes.size() - start));
-    bytes.insert(bytes.begin() + static_cast<ptrdiff_t>(start), head.bytes, head.bytes + head.size);
+// Writes what stands in front of the values, now that it is known.
+void Packer::end(size_t start, uint8_t code, uint32_t count) {
+    const size_t size = size_ - start - kSmallHead, head = 1 + bytes_of_size(count) + bytes_of_size(static_cast<uint32_t>(size));
+    if (head > kSmallHead) {
+        more(head - kSmallHead);
+        memmove(bytes_.get() + start + head, bytes_.get() + start + kSmallHead, size);
+    }
+    uint8_t* const at = bytes_.get() + start;
+    *at = code;
+    write_size(write_size(at + 1, count), static_cast<uint32_t>(size));
 }
 
-Value Packer::open() const {
-    packed_->bytes.shrink_to_fit();
+Value Packer::open() {
+    packed_->bytes.assign(bytes_.get(), bytes_.get() + size_);
+    bytes_.reset();
+    size_ = room_ = 0;
     return Opener(packed_, 0).take_value();
 }
 

@@ -39,10 +39,14 @@ enum class Order {
 };
 // `epsilon` is how far two numbers can be apart and still count as equal: Scripts::epsilon for comparisons in scripts.
 Order compare(const Value& a, const Value& b, double epsilon);
+enum class Comparison { kLess, kLessEqual, kEqual, kNotEqual, kGreaterEqual, kGreater };
 inline bool are_equal(const Value& a, const Value& b, double epsilon) { return compare(a, b, epsilon) == Order::kEqual; }
 
 // Whether a search in an array, list or grid takes two values for the same. It differs from == for a bool next to a text.
 // Searches in arrays use Scripts::epsilon, those in ds_ structures 1e-8.
 bool is_match(const Value& a, const Value& b, double epsilon);
+
+// --- Calculating -----------------------------------------------------------------------------------------------------
+enum class Sign { kAdd, kSubtract, kMultiply, kDivide, kQuotient, kRemainder, kAnd, kOr, kXor, kShiftLeft, kShiftRight };
 
 }  // namespace beyond

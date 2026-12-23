@@ -285,6 +285,12 @@ void try_texts() {
     same(strlen(plain->data()), size_t{4}, "a 0 stands at the end");
     same(empty_text().size, 0u, "the empty text");
     same(make_text(std::string_view("a\0b", 3))->size, 3u, "a 0 within a text");
+    constexpr const char* kLetters[] = {"a", "\xC3\xA4", "\xE2\x82\xAC", "\xF0\x9F\x98\x80"};
+    std::string mixed;
+    for (int n = 0; n < 60; n++) {
+        same(make_text(mixed)->characters(), n, "characters of a longer text");
+        mixed += kLetters[n * n % 7 % 4];
+    }
 
     Memory memory;
     const Name name = memory.names.number("some_name");
@@ -418,6 +424,11 @@ void try_json() {
         {"\"\\u00e4\\ud83d\\ude00\\n\\/\\t\"", "\"\xC3\xA4\xF0\x9F\x98\x80\\n/\\t\""},
         {"[\"@@nan$$\",\"@@infinity$$\",\"@@-infinity$$\",\"@@else\"]", "[\"@@nan$$\",\"@@infinity$$\",\"@@-infinity$$\",\"@@else\"]"},
         {"{\"a\":1,\"a\":2,\"b\":3}", "{\"a\":1.0,\"b\":3.0}"},
+        // Structs that are nearly like the one before.
+        {"[{\"a\":1,\"b\":2},{\"a\":3},{\"a\":4,\"b\":5,\"c\":6},{\"b\":7,\"a\":8},{\"a\":9,\"b\":10,\"a\":11}]",
+         "[{\"a\":1.0,\"b\":2.0},{\"a\":3.0},{\"a\":4.0,\"b\":5.0,\"c\":6.0},{\"b\":7.0,\"a\":8.0},{\"a\":9.0,\"b\":10.0}]"},
+        {"[{\"ab\":1,\"b\":2},{\"a\":3,\"b\":4},{\"\\u0061\":5,\"b\":6},{\"abc\":7},{},{\"ab\":8,\"b\":9}]",
+         "[{\"ab\":1.0,\"b\":2.0},{\"a\":3.0,\"b\":4.0},{\"a\":5.0,\"b\":6.0},{\"abc\":7.0},{},{\"ab\":8.0,\"b\":9.0}]"},
         {"-0", "-0.0"},
         {"[1,2", "a , or ] is expected at character 4"},
         {"[1,2] 3", "the end is expected at character 6"},
