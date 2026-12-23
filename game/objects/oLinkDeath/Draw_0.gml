@@ -30,6 +30,9 @@ if(ShowMenu){
 
 }else{
 	var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
+
+	NovaHD_Shift(oLink.x, oLink.y);
+
 	if(ReviveLink){
 		PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, true, oLink.StarColors[oLink.StarColorIndex]);
 		draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
@@ -41,10 +44,14 @@ if(ShowMenu){
 			shader_reset();
 		}
 	}
+
+	NovaHD_Unshift();
 }
 
 if(PendantAni){
-	draw_sprite(sItem_Pendant, Pendant.Revival, oLink.x + 4, PendantAni_Y)
+	NovaHD_Shift(oLink.x, oLink.y);
+	draw_sprite(sItem_Pendant, Pendant.Revival, oLink.x + 4, PendantAni_Y);
+	NovaHD_Unshift();
 }
 
 if(FadeToWhite || FadeToGame){

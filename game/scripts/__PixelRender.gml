@@ -120,10 +120,12 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 	var _Room0 = global.Level.Rooms[global.CurrentRoomIndex];
 
 	shader_set_uniform_f(global.uLighting_RoomBoundary[0], _Room0.x, _Room0.y, _Room0.x2, _Room0.y2);
-	shader_set_uniform_f(global.uLighting_RoomRGB[0], _BaseRGB[0], _BaseRGB[1], _BaseRGB[2], 1.0);
+	shader_set_uniform_f(global.uLighting_RoomRGB[0], _BaseRGB[0], _BaseRGB[1], _BaseRGB[2], _Room0.Lights_LastIndex + 1); //the shader only looks at that many lights
 
-	shader_set_uniform_f_array(global.uLighting_LightArray_Pos[0], _Room0.Lights_Pos);
-	shader_set_uniform_f_array(global.uLighting_LightArray_RGB[0], _Room0.Lights_RGB);
+	if(_DoLighting_Lights && _Room0.Lights_LastIndex >= 0){
+		shader_set_uniform_f_array(global.uLighting_LightArray_Pos[0], _Room0.Lights_Pos);
+		shader_set_uniform_f_array(global.uLighting_LightArray_RGB[0], _Room0.Lights_RGB);
+	}
 
 	var _DoRoom1Lights = false;
 	if(global.TransitionRoomIndex != -1){
@@ -136,10 +138,12 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 
 		var _Room1 = global.Level.Rooms[global.TransitionRoomIndex];
 		shader_set_uniform_f(global.uLighting_RoomBoundary[1], _Room1.x, _Room1.y, _Room1.x2, _Room1.y2);
-		shader_set_uniform_f(global.uLighting_RoomRGB[1], _BaseRGB[0], _BaseRGB[1], _BaseRGB[2], 1.0);
+		shader_set_uniform_f(global.uLighting_RoomRGB[1], _BaseRGB[0], _BaseRGB[1], _BaseRGB[2], _Room1.Lights_LastIndex + 1);
 
-		shader_set_uniform_f_array(global.uLighting_LightArray_Pos[1], _Room1.Lights_Pos);
-		shader_set_uniform_f_array(global.uLighting_LightArray_RGB[1], _Room1.Lights_RGB);
+		if(_DoLighting_Lights && _Room1.Lights_LastIndex >= 0){
+			shader_set_uniform_f_array(global.uLighting_LightArray_Pos[1], _Room1.Lights_Pos);
+			shader_set_uniform_f_array(global.uLighting_LightArray_RGB[1], _Room1.Lights_RGB);
+		}
 
 	}
 

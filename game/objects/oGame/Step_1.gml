@@ -1,4 +1,5 @@
 AltTabCheck();
+NovaPulseTick();
 
 
 if(input_check_pressed("hud")){

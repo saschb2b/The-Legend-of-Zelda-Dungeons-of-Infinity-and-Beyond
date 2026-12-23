@@ -1,1 +1,1 @@
-PixelRender_Normal();
+NovaRain_Draw();

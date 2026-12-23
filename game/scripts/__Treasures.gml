@@ -152,6 +152,7 @@ function TreasureLarge_Open(Inst){
 
 	if(_Item != noone){
 		audio_play_sound(Sound_ChestOpen, 1, false);
+		NovaPulse(0.45, 0.55);
 	}else{
 		audio_play_sound(Sound_Arrow_Hit, 1, false);
 		MsgBox("Nothing inside");

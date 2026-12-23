@@ -1818,6 +1818,8 @@ function Item_CheckFloorLevelSwitch(){
 
 function HealthAdd(Amount, Checks = true){
 
+	if(Amount < 0 && NovaAssist_On(NovaAssist.Hearts)) Amount = 0;
+
 	if(Checks && Amount > 0 && !global.CurseTreasure_HeartPiece){
 		if(Curse_Check(CurseEffects.HealthNoValue)) return 0;
 		if(Pendant_Check(Pendant.Health)) Amount *= 1.25;

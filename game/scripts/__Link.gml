@@ -2003,6 +2003,7 @@ function CheckEnemies(){
 					default:
 						instance_create_layer(Inst.x, Inst.y, "ObjsHigher_" + GetFloorLevelString(FloorLevel), oWallHit, {PlaySound: false});
 						audio_play_sound(Sound_Shield, 1, false);
+						NovaPulse(0.08, 0.38);
 						break;
 					case oBone:
 						break;
@@ -2059,7 +2060,9 @@ function LinkHit(_Dir, _Speed, _Time, _MaxAttackPoints, _Magic = 0){
 	if(State == LinkState.Hit || State == LinkState.Descending || State == LinkState.AutoMove || State == LinkState.FallingOverEdge || State == LinkState.Falling || Invincible || (Cape && State != LinkState.Shocked)) exit;
 
 	var _Damage = Enemy_Attack(_MaxAttackPoints);
+	var _HealthBefore = LinkHealth;
 	HealthAdd(-_Damage);
+	if(LinkHealth < _HealthBefore) NovaPulse(min(1, 0.45 + (_HealthBefore - LinkHealth) * 0.25), 0.28);
 
 	if(LinkHealth <= 0) exit;
 
@@ -2215,6 +2218,7 @@ function CheckItems(){
 					}
 					Music_Stop();
 					audio_play_sound(Music_Boss_Defeated, 1, false);
+					NovaPulse(1, 0.7);
 					HoldUpItem(ItemInst,, false, false);
 					HoldBossCrystal = true;
 					var _MusicLen = audio_sound_length(Music_Boss_Defeated);

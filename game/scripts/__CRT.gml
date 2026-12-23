@@ -6,18 +6,18 @@ function CRT_Do(Surface, SurfaceX, SurfaceY, Sizes, Radial_Distortion_Use, Radia
 
 	//shader_set_uniform_f(global.uni_brightness,			   clamp(Brightness, 0, 2));
 
-	shader_set_uniform_f(global.uni_use_radial_distortion,    Radial_Distortion_Use);
+	shader_set_uniform_i(global.uni_use_radial_distortion,    Radial_Distortion_Use);
 	shader_set_uniform_f(global.uni_radial_distortion_amount, clamp(Radial_Distortion_Amount, -2, 2));
 
-	shader_set_uniform_f(global.uni_use_border,               Border_Use);
+	shader_set_uniform_i(global.uni_use_border,               Border_Use);
 	shader_set_uniform_f(global.uni_border_corner_size,       Border_CornerSize);
 	shader_set_uniform_f(global.uni_border_corner_smoothness, Border_CornerSmoothness);
 
-	shader_set_uniform_f(global.uni_use_scanlines,            Scanlines_Use);
+	shader_set_uniform_i(global.uni_use_scanlines,            Scanlines_Use);
 
-	shader_set_uniform_f(global.uni_use_RGB_separation,       RGBSep_Use);
+	shader_set_uniform_i(global.uni_use_RGB_separation,       RGBSep_Use);
 
-	shader_set_uniform_f(global.uni_use_noise,				   Noise_Use);
+	shader_set_uniform_i(global.uni_use_noise,				   Noise_Use);
 	shader_set_uniform_f(global.uni_noise_strength,		   clamp(Noise_Strength, 0, 1));
 	shader_set_uniform_f(global.uni_timer, get_timer());
 
@@ -35,18 +35,18 @@ function CRT_Do_Stretch(Surface, SurfaceX, SurfaceY, StretchW, StretchH, Sizes, 
 
 	//shader_set_uniform_f(global.uni_brightness,			   clamp(Brightness, 0, 2));
 
-	shader_set_uniform_f(global.uni_use_radial_distortion,    Radial_Distortion_Use);
+	shader_set_uniform_i(global.uni_use_radial_distortion,    Radial_Distortion_Use);
 	shader_set_uniform_f(global.uni_radial_distortion_amount, clamp(Radial_Distortion_Amount, -2, 2));
 
-	shader_set_uniform_f(global.uni_use_border,               Border_Use);
+	shader_set_uniform_i(global.uni_use_border,               Border_Use);
 	shader_set_uniform_f(global.uni_border_corner_size,       Border_CornerSize);
 	shader_set_uniform_f(global.uni_border_corner_smoothness, Border_CornerSmoothness);
 
-	shader_set_uniform_f(global.uni_use_scanlines,            Scanlines_Use);
+	shader_set_uniform_i(global.uni_use_scanlines,            Scanlines_Use);
 
-	shader_set_uniform_f(global.uni_use_RGB_separation,       RGBSep_Use);
+	shader_set_uniform_i(global.uni_use_RGB_separation,       RGBSep_Use);
 
-	shader_set_uniform_f(global.uni_use_noise,				   Noise_Use);
+	shader_set_uniform_i(global.uni_use_noise,				   Noise_Use);
 	shader_set_uniform_f(global.uni_noise_strength,		   clamp(Noise_Strength, 0, 1));
 	shader_set_uniform_f(global.uni_timer, get_timer());
 

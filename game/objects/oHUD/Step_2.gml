@@ -104,6 +104,11 @@ if(AddMagic > 0){
 
 }
 
+if(NovaAssist_On(NovaAssist.Rupees)){
+	AddRupees = 0;
+	global.Inventory.ItemData[ItemClass.Rupee].Amount = NovaRupeeMax();
+}
+
 if(AddRupees != 0){
 
 	var Sign = sign(AddRupees);

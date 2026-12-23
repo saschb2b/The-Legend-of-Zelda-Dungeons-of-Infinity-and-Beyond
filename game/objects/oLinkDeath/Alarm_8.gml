@@ -1,4 +1,5 @@
-var _Explosion = instance_create_depth(oLink.x + 3, PendantAni_Y - 7, depth - 20, oPotExplosion);
+var _Pos = NovaHD_Beside(oLink.x + 3, PendantAni_Y - 7);
+var _Explosion = instance_create_depth(_Pos[0], _Pos[1], depth - 20, oPotExplosion);
 _Explosion.PaletteIndex = 0;
 audio_play_sound(Sound_PotShatter, 1, false);
 PendantAni = false;

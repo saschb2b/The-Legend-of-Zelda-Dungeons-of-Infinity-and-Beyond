@@ -1,5 +1,7 @@
 if(oLink.State == LinkState.TreasureOpening) exit;
 
+NovaHD_Shift(oLink.x, oLink.y);
+
 draw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);
 draw_set_font(global.Font_Small);
 draw_set_halign(fa_center);
@@ -21,3 +23,5 @@ if(CanConsume){
 }
 
 draw_set_halign(fa_left);
+
+NovaHD_Unshift();

@@ -21,6 +21,8 @@ if(global.MosaicDo){
 			var _x = ((x - oCamera.X) * 4);
 			var _y = ((y - oCamera.Y) * 4);
 
+			matrix_set(matrix_world, NovaHD_Follow(x, y));
+
 			draw_sprite_ext(sShadow_Large, 0, _x, _y, 4, 4, 0, c_white, 1);
 
 			if(Cape) break;
@@ -91,6 +93,8 @@ if(global.MosaicDo){
 
 		}
 
+		matrix_set(matrix_world, matrix_build_identity());
+
 	surface_reset_target();
 
 	surface_set_target(application_surface);
@@ -148,8 +152,9 @@ if(global.RoomFadeBlackOut || global.FadeIn || global.FadeOut){
 			gpu_set_blendmode(bm_subtract);
 
 			if(global.FadeRadius > 0){
-				var CentreX = oLink.x - oCamera.X - 1;
-				var CentreY = oLink.y - oCamera.Y - 8;
+				var _Centre = NovaHD_Point(oLink.x, oLink.y);
+				var CentreX = _Centre[0] - 1;
+				var CentreY = _Centre[1] - 8;
 				draw_ellipse(CentreX - global.FadeRadius, CentreY - (global.FadeRadius * 0.5), CentreX + global.FadeRadius, CentreY + (global.FadeRadius * 0.5), false);
 			}
 
