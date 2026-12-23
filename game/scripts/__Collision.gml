@@ -104,6 +104,8 @@ function WallCollision(CollidedWallList, VX, VY, WallObj){
 
 	ds_list_clear(CollidedWallList);
 
+	var _Travel = undefined; //how far Link can go until the nearest wall
+
 	for(var i = 0; i < Walls; i++){
 		var WallInst = WallList[|i];
 
@@ -112,25 +114,22 @@ function WallCollision(CollidedWallList, VX, VY, WallObj){
 			var Condition = (WallInst.BlockLink || (WallInst.BlockLinkCarry && ItemHolding != noone && !WallInst.IsHiddenObj));
 
 			if(Condition && (FloorLevel == WallInst.FloorLevel || WallInst.FloorLevel == UPPERLOWER)){
-				if(VX != 0){
 
-					if(VX > 0){
-						x = (x - bbox_right + WallInst.bbox_left);
-					}else{
-						x = (x + WallInst.bbox_right - bbox_left);
-					}
+				//Measure every wall from where Link stands. Moving him from wall to wall could throw him to the far side of one
+				var _DirX = sign(VX);
+				var _DirY = sign(VY);
+				var _Gap;
+				if(_DirX > 0) _Gap = WallInst.bbox_left - bbox_right;
+				else if(_DirX < 0) _Gap = bbox_left - WallInst.bbox_right;
+				else if(_DirY > 0) _Gap = WallInst.bbox_top - bbox_bottom;
+				else _Gap = bbox_top - WallInst.bbox_bottom;
 
+				//Step back a pixel if both still touch with their edges on each other
+				if(place_meeting(x + _DirX * _Gap, y + _DirY * _Gap, WallInst)) _Gap--;
 
-				}
-				if(VY != 0){
+				_Gap = clamp(_Gap, -1, abs(VX) + abs(VY));
+				if(_Travel == undefined || _Gap < _Travel) _Travel = _Gap;
 
-					if(VY > 0){
-						y = (y - bbox_bottom + WallInst.bbox_top);
-					}else{
-						y = (y + WallInst.bbox_bottom - bbox_top);
-					}
-
-				}
 				ds_list_add(CollidedWallList, WallInst);
 
 			}
@@ -178,6 +177,11 @@ function WallCollision(CollidedWallList, VX, VY, WallObj){
 		}
 
 
+	}
+
+	if(_Travel != undefined){
+		x += sign(VX) * _Travel;
+		y += sign(VY) * _Travel;
 	}
 
 	ds_list_destroy(WallList);

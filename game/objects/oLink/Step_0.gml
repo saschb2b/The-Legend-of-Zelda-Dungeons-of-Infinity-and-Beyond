@@ -191,6 +191,11 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 		var S = MoveAssistSpeed;
 	}else{
 		var S = ( (ItemHolding == noone && SwordCharge == 0) ? (Action[ActionKey.Run] && !InDoorPassage ? RunSpeed : WalkSpeed) : CarryingSpeed);
+
+		//A Link to the Past (NTSC) moves 24 units straight and 16 on each axis of a diagonal, and 20 and 13 while Link carries something or holds out the sword
+		if((Action[ActionKey.Up] || Action[ActionKey.Down]) && (Action[ActionKey.Left] || Action[ActionKey.Right])){
+			S = (ItemHolding == noone && SwordCharge == 0 ? S * 2 / 3 : S * 13 / 20);
+		}
 	}
 
 

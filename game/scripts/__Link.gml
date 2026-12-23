@@ -934,30 +934,13 @@ function Facing_Check(){
 
 	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe]) exit;
 
-	if(vx == 0){
-		if(vy < 0) {Facing = UP; exit;}
-		if(vy > 0) {Facing = DOWN; exit;}
-	}
-	if(vy == 0){
-		if(vx < 0) {Facing = LEFT; exit;}
-		if(vx > 0) {Facing = RIGHT;	exit;}
-	}
-	if(Facing == LEFT && vx > 0){
-		if(vy > 0) {Facing = choose(RIGHT, DOWN); exit;}
-		if(vy < 0) {Facing = choose(RIGHT, UP); exit;}
-	}
-	if(Facing == RIGHT && vx < 0){
-		if(vy > 0) {Facing = choose(LEFT, DOWN); exit;}
-		if(vy < 0) {Facing = choose(LEFT, UP); exit;}
-	}
-	if(Facing == UP && vy > 0){
-		if(vx > 0) {Facing = choose(LEFT, DOWN); exit;}
-		if(vx < 0) {Facing = choose(RIGHT, DOWN); exit;}
-	}
-	if(Facing == DOWN && vy < 0){
-		if(vx > 0) {Facing = choose(LEFT, UP); exit;}
-		if(vx < 0) {Facing = choose(RIGHT, UP); exit;}
-	}
+	//As on the SNES: Link keeps facing a direction that is part of the diagonal, otherwise the vertical one wins
+	if((Facing == UP && vy < 0) || (Facing == DOWN && vy > 0) || (Facing == LEFT && vx < 0) || (Facing == RIGHT && vx > 0)) exit;
+
+	if(vy < 0) Facing = UP;
+	else if(vy > 0) Facing = DOWN;
+	else if(vx < 0) Facing = LEFT;
+	else if(vx > 0) Facing = RIGHT;
 
 }
 
