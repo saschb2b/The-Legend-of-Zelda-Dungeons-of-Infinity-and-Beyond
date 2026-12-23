@@ -1,5 +1,6 @@
 // The part of Graphics that sends what was noted down.
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 
@@ -20,14 +21,16 @@ void Graphics::submit() {
             }
         }
         commands_.clear();
-        uniform_values_.clear();
-        uniform_places_.clear();
-        if (!matrices_.empty()) matrices_ = {matrices_.back()};
-        state_.matrices = 0;
-        used_ = 0;
-        changed_ = true;
-        submits_++;
+        if (recordings_.empty()) barrier_ = 0;
     }
+    submits_++;
+    changed_ = true;
+    if (!recorded_.empty() || !recordings_.empty()) return;  // these still need the rest
+    uniform_values_.clear();
+    uniform_places_.clear();
+    if (!matrices_.empty()) matrices_ = {matrices_.back()};
+    state_.matrices = 0;
+    used_ = 0;
     for (const size_t slot : removed_textures_) delete_texture(slot);
     removed_textures_.clear();
     constexpr size_t kSpares = 8;
@@ -35,6 +38,7 @@ void Graphics::submit() {
         delete_texture(spare_surfaces_.front());
         spare_surfaces_.erase(spare_surfaces_.begin());
     }
+    free_spares_ = spare_surfaces_.size();
 }
 
 void Graphics::suspend() {
@@ -84,7 +88,8 @@ bool Graphics::Pass::needs(int surface) const {
 
 // The graphics processor of a handheld works on one target at a time. When it goes back to a target that it has left, it must
 // first load the whole picture again. Scripts often leave their target just to paint something small that they need next. Where
-// nothing depends on the order, such a pass is moved before the one that it interrupts, and that one goes on afterwards.
+// nothing depends on the order, such a pass is moved before the one that it interrupts, and that one goes on afterwards. Where that
+// cannot be, the one before may be able to wait.
 void Graphics::order_passes() {
     passes_.clear();
     order_.clear();
@@ -122,8 +127,31 @@ void Graphics::order_passes() {
                 place--;
             }
         }
+        if (!joined) joined = join_later(place, i);
         if (!joined) order_.insert(order_.begin() + static_cast<ptrdiff_t>(place), i);
     }
+}
+
+// Lets what was drawn on the target of a pass before wait until that pass, which can begin at `place`.
+bool Graphics::join_later(size_t place, int number) {
+    Pass& pass = passes_[index(number)];
+    size_t early = place;
+    while (early > 0 && passes_[index(order_[early - 1])].target != pass.target) early--;
+    if (early == 0) return false;
+    const int first = order_[early - 1];
+    Pass& before = passes_[index(first)];
+    for (size_t i = early; i < place; i++) {
+        const Pass& between = passes_[index(order_[i])];
+        if (between.needs(pass.target) || before.needs(between.target)) return false;
+    }
+    passes_[index(before.last)].next = number;
+    before.last = number;
+    for (const int surface : pass.reads) {
+        if (surface) before.read(surface);
+    }
+    order_.erase(order_.begin() + static_cast<ptrdiff_t>(early - 1));
+    order_.insert(order_.begin() + static_cast<ptrdiff_t>(place - 1), first);
+    return true;
 }
 
 // --- State -----------------------------------------------------------------------------------------------------------
@@ -148,21 +176,27 @@ void Graphics::send(const Command& command) {
     send_blending(state);
     sent_.nothing = false;
     constexpr uint32_t kStretch = 4 * kMostQuads;
-    if (command.kind == Command::kBlock) {
-        for (uint32_t first = 0; first < command.count; first += kStretch) {
-            use_vertices(blocks_[command.first].buffer, first);
-            gl_.DrawElements(gl::kTriangles, static_cast<int>(std::min(command.count - first, kStretch) / 4 * 6), gl::kShort, nullptr);
+    const Block& block = blocks_[index(command.block)];
+    const uint32_t end = command.first + command.count;
+    for (uint32_t at = command.first; at < end;) {
+        const uint32_t first = at % kStretch, count = std::min(end - at, kStretch - first);
+        use_vertices(command.block ? block.buffer : buffers_[buffer_], at - first, block.solid);
+        if (command.kind == Command::kLines) {
+            gl_.DrawArrays(gl::kLines, static_cast<int>(first), static_cast<int>(count));
+        } else {
+            const void* const place = reinterpret_cast<const void*>(first / 4 * 6 * sizeof(uint16_t));
+            gl_.DrawElements(gl::kTriangles, static_cast<int>(count / 4 * 6), gl::kShort, place);
         }
-        return;
+        at += count;
     }
-    const int corners = static_cast<int>(command.count / 4 * 6);
-    const uint32_t first = command.first % kStretch;
-    use_vertices(buffers_[buffer_], command.first - first);
-    if (command.kind == Command::kLines) {
-        gl_.DrawArrays(gl::kLines, static_cast<int>(first), static_cast<int>(command.count));
-    } else {
-        gl_.DrawElements(gl::kTriangles, corners, gl::kShort, reinterpret_cast<const void*>(first / 4 * 6 * sizeof(uint16_t)));
-    }
+}
+
+// Where an area of a surface lies among the pixels that it has.
+static Area detailed(const Area& area, float detail) {
+    if (detail >= 1) return area;
+    const auto place = [&](int pixel) { return static_cast<int>(std::lrint(static_cast<float>(pixel) * detail)); };
+    const int left = place(area.x), top = place(area.y);
+    return {left, top, place(area.x + area.width) - left, place(area.y + area.height) - top};
 }
 
 static bool same(const Area& a, const Area& b) {
@@ -182,16 +216,21 @@ void Graphics::send_target(const State& state) {
         old.writes = state.writes;
     }
     // A window counts its rows from below, a surface from its first row.
-    const auto row = [&](const Area& area) { return window ? window_height_ - area.y - area.height : area.y; };
+    const auto place = [&](const Area& area) {
+        if (window) return Area{window_left_ + area.x, window_below_ + window_height_ - area.y - area.height, area.width, area.height};
+        return detailed(area, textures_[index(state.target)].detail);
+    };
     if (state.port.width > 0 && !same(state.port, old.port)) {
-        gl_.Viewport(state.port.x, row(state.port), state.port.width, state.port.height);
+        const Area port = place(state.port);
+        gl_.Viewport(port.x, port.y, port.width, port.height);
         old.port = state.port;
     }
     const bool clipping = state.clip.width > 0;
     if (sent_.nothing || clipping != sent_.clipping) clipping ? gl_.Enable(gl::kScissorTest) : gl_.Disable(gl::kScissorTest);
     sent_.clipping = clipping;
     if (clipping && !same(state.clip, old.clip)) {
-        gl_.Scissor(state.clip.x, row(state.clip), state.clip.width, state.clip.height);
+        const Area clip = place(state.clip);
+        gl_.Scissor(clip.x, clip.y, clip.width, clip.height);
         old.clip = state.clip;
     }
 }
@@ -270,21 +309,26 @@ void Graphics::send_blending(const State& state) {
     State& old = sent_.state;
     if (sent_.nothing || state.blending != old.blending) state.blending ? gl_.Enable(gl::kBlend) : gl_.Disable(gl::kBlend);
     old.blending = state.blending;
+    if (sent_.nothing || state.mark != old.mark) gl_.BlendColor(0, 0, 0, static_cast<float>(state.mark) / 255);
+    old.mark = state.mark;
     if (!sent_.nothing && std::equal(state.factors, state.factors + 4, old.factors)) return;
     gl_.BlendFuncSeparate(state.factors[0], state.factors[1], state.factors[2], state.factors[3]);
     std::copy_n(state.factors, 4, old.factors);
 }
 
-void Graphics::use_vertices(uint32_t buffer, uint32_t first) {
+void Graphics::use_vertices(uint32_t buffer, uint32_t first, bool solid) {
     if (sent_.buffer == buffer && sent_.first == first) return;
     sent_.buffer = buffer;
     sent_.first = first;
     gl_.BindBuffer(gl::kArrayBuffer, buffer);
-    const auto place = [&](size_t offset) { return reinterpret_cast<const void*>(first * sizeof(Vertex) + offset); };
-    constexpr int kSize = static_cast<int>(sizeof(Vertex));
-    gl_.VertexAttribPointer(0, 2, gl::kFloat, 0, kSize, place(offsetof(Vertex, x)));
-    gl_.VertexAttribPointer(1, 4, gl::kByte, 1, kSize, place(offsetof(Vertex, colour)));
-    gl_.VertexAttribPointer(2, 2, gl::kFloat, 0, kSize, place(offsetof(Vertex, u)));
+    const size_t size = solid ? sizeof(Corner) : sizeof(Vertex);
+    const auto say = [&](uint32_t place, int parts, uint32_t type, size_t offset) {
+        const void* const at = reinterpret_cast<const void*>(first * size + offset);
+        gl_.VertexAttribPointer(place, parts, type, type == gl::kByte, static_cast<int>(size), at);
+    };
+    say(0, solid ? 3 : 2, gl::kFloat, 0);
+    say(1, 4, gl::kByte, solid ? offsetof(Corner, colour) : offsetof(Vertex, colour));
+    say(2, 2, gl::kFloat, solid ? offsetof(Corner, u) : offsetof(Vertex, u));
 }
 
 }  // namespace beyond

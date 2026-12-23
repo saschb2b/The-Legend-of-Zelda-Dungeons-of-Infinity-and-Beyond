@@ -1,5 +1,6 @@
 // The part of Graphics that keeps textures, surfaces and blocks.
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "core/log.h"
@@ -64,6 +65,7 @@ void Graphics::remove_texture(int texture) {
     // From now on its number names nothing. But what is noted down may still need the texture itself.
     textures_[slot].uses = (textures_[slot].uses + 1) % (kPlaces / 2);
     (textures_[slot].framebuffer ? spare_surfaces_ : removed_textures_).push_back(slot);
+    if (recorded_.empty()) free_spares_ = spare_surfaces_.size();
 }
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------
@@ -71,10 +73,12 @@ void Graphics::remove_texture(int texture) {
 int Graphics::add_surface(int width, int height) {
     // Some objects make a surface and remove it again in every picture. Those get the same one each time.
     size_t slot = 0;
-    for (size_t& spare : spare_surfaces_) {
-        if (textures_[spare].width != width || textures_[spare].height != height) continue;
-        slot = spare;
-        spare_surfaces_.erase(spare_surfaces_.begin() + (&spare - spare_surfaces_.data()));
+    for (size_t i = 0; i < free_spares_; i++) {
+        const Texture& spare = textures_[spare_surfaces_[i]];
+        if (spare.width != width || spare.height != height || spare.detail != 1) continue;
+        slot = spare_surfaces_[i];
+        spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
+        free_spares_--;
         break;
     }
     if (slot == 0) {
@@ -95,8 +99,13 @@ int Graphics::add_surface(int width, int height) {
 void Graphics::empty_surface(size_t slot) {
     State state;
     state.target = static_cast<int>(slot);
-    commands_.push_back({Command::kClear, 0, 0, state});
+    noted().push_back({Command::kClear, 0, 0, state});
     changed_ = true;
+}
+
+size_t Graphics::count_surfaces() const {
+    const auto is_one = [](const Texture& texture) { return texture.framebuffer != 0; };
+    return static_cast<size_t>(std::count_if(textures_.begin(), textures_.end(), is_one)) - spare_surfaces_.size();
 }
 
 void Graphics::resize_surface(int surface, int width, int height) {
@@ -106,8 +115,25 @@ void Graphics::resize_surface(int surface, int width, int height) {
     Texture& texture = textures_[slot];
     texture.width = std::clamp(width, 1, largest_texture_);
     texture.height = std::clamp(height, 1, largest_texture_);
+    texture.detail = 1;
+    give_pixels(slot);
+}
+
+void Graphics::set_detail(int surface, float detail) {
+    const size_t slot = slot_of(surface);
+    if (!is_surface(surface) || textures_[slot].detail == detail) return;
+    submit();
+    textures_[slot].detail = std::clamp(detail, 0.0f, 1.0f);
+    give_pixels(slot);
+}
+
+void Graphics::give_pixels(size_t slot) {
+    const Texture& texture = textures_[slot];
+    const auto pixels = [&](int side) { return std::max(static_cast<int>(std::ceil(static_cast<float>(side) * texture.detail)), 1); };
     bind_texture(0, texture.name);
-    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), texture.width, texture.height, 0, gl::kRgba, gl::kByte, nullptr);
+    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), pixels(texture.width), pixels(texture.height), 0, gl::kRgba, gl::kByte,
+                   nullptr);
+    sent_.state.port = sent_.state.clip = {};  // the same port is another part of it now
     empty_surface(slot);
 }
 
@@ -144,10 +170,12 @@ void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
     const bool window = surface == 0;
     if (!window && !is_surface(surface)) return;
     const size_t slot = slot_of(surface);
+    if (!window && textures_[slot].detail < 1) return read_coarse(surface, part, rgba);
     gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot].framebuffer);
     sent_.state.target = kNoTarget;
-    const int y = window ? window_height_ - part.y - part.height : part.y;
-    gl_.ReadPixels(part.x, y, part.width, part.height, gl::kRgba, gl::kByte, rgba);
+    const int x = window ? window_left_ + part.x : part.x;
+    const int y = window ? window_below_ + window_height_ - part.y - part.height : part.y;
+    gl_.ReadPixels(x, y, part.width, part.height, gl::kRgba, gl::kByte, rgba);
     if (!window) return;
     const size_t row = static_cast<size_t>(part.width) * 4;  // OpenGL gives a window's lowest row first
     for (int i = 0; i < part.height / 2; i++) {
@@ -156,14 +184,37 @@ void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
     }
 }
 
+// A surface with less detail is drawn on one with all of it first.
+void Graphics::read_coarse(int surface, const Area& part, uint8_t* rgba) {
+    const int whole = add_surface(part.width, part.height);
+    copy(whole, 0, 0, surface, part);
+    read(whole, {0, 0, part.width, part.height}, rgba);
+    remove_texture(whole);
+}
+
 // --- Blocks ----------------------------------------------------------------------------------------------------------
 
-int Graphics::add_block() {
+size_t Graphics::new_block() {
     size_t number = 1;
     while (number < blocks_.size() && blocks_[number].buffer) number++;
     if (number == blocks_.size()) blocks_.emplace_back();
     gl_.GenBuffers(1, &blocks_[number].buffer);
+    return number;
+}
+
+int Graphics::add_block() { return static_cast<int>(new_block()); }
+
+int Graphics::add_mesh(const Corner* corners, size_t quads) {
+    const size_t number = new_block();
+    blocks_[number].quads = static_cast<int>(quads);
+    blocks_[number].solid = true;
+    gl_.BindBuffer(gl::kArrayBuffer, blocks_[number].buffer);
+    gl_.BufferData(gl::kArrayBuffer, static_cast<ptrdiff_t>(4 * quads * sizeof *corners), corners, gl::kStaticDraw);
     return static_cast<int>(number);
+}
+
+size_t Graphics::count_blocks() const {
+    return static_cast<size_t>(std::count_if(blocks_.begin(), blocks_.end(), [](const Block& block) { return block.buffer != 0; }));
 }
 
 void Graphics::remove_block(int block) {

@@ -5,12 +5,12 @@
 
 namespace beyond {
 
-Picture Drawing::whole_texture(int texture) const {
+Drawing::Picture Drawing::whole_texture(int texture) const {
     return {texture, 0, 0, 1, 1, 0, 0, static_cast<float>(graphics.width(texture)), static_cast<float>(graphics.height(texture))};
 }
 
 // The graphics processor copies the part, so nothing has to wait for it.
-Picture Drawing::copy_part(int texture, const Area& part) {
+Drawing::Picture Drawing::copy_part(int texture, const Area& part) {
     const int copy = graphics.add_surface(part.width, part.height);
     graphics.copy(copy, 0, 0, texture, part);
     return whole_texture(copy);

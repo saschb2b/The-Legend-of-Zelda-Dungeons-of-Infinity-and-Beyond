@@ -77,6 +77,7 @@ void TileMap::put(int column, int row, uint32_t tile) {
     uint32_t& old = tiles_[static_cast<size_t>(row) * static_cast<size_t>(columns_) + static_cast<size_t>(column)];
     if (old == tile) return;
     old = tile;
+    changes_++;
     for (Window& window : windows_) {
         if (column >= window.left && column < window.right && row >= window.top && row < window.bottom) window.outdated = true;
     }
@@ -84,10 +85,11 @@ void TileMap::put(int column, int row, uint32_t tile) {
 
 void TileMap::fill(uint32_t tile) {
     std::fill(tiles_.begin(), tiles_.end(), tile);
+    changes_++;
     for (Window& window : windows_) window.outdated = true;
 }
 
-void TileMap::draw(float x, float y, int64_t time) {
+void TileMap::draw(float x, float y, int64_t time, const TileChoice& choice) {
     const Rectangle seen = graphics_.visible();
     const auto cell = [](float place, float size, int most) {
         const float number = std::floor(place / size);
@@ -99,15 +101,18 @@ void TileMap::draw(float x, float y, int64_t time) {
     if (left >= right || top >= bottom) return;
 
     const auto holds = [&](const Window& window) {
-        return window.x == x && window.y == y && window.left <= left && window.right >= right && window.top <= top && window.bottom >= bottom;
+        return window.x == x && window.y == y && window.choice == choice && window.left <= left && window.right >= right &&
+               window.top <= top && window.bottom >= bottom;
     };
-    if (!holds(windows_[last_])) last_ = 1 - last_;
-    Window& window = windows_[last_];
-    if (!holds(window)) {
+    Window* found = std::find_if(std::begin(windows_), std::end(windows_), holds);
+    if (found == std::end(windows_)) {
+        found = std::min_element(std::begin(windows_), std::end(windows_), [](const Window& a, const Window& b) { return a.used < b.used; });
         constexpr int kMargin = 8;  // tiles that the view can move on before all of this is done again
-        window = {window.block, std::max(left - kMargin, 0), std::max(top - kMargin, 0), std::min(right + kMargin, columns_),
-                  std::min(bottom + kMargin, rows_), x, y};
+        *found = {found->block, std::max(left - kMargin, 0), std::max(top - kMargin, 0), std::min(right + kMargin, columns_),
+                  std::min(bottom + kMargin, rows_), x, y, choice};
     }
+    Window& window = *found;
+    window.used = ++draws_;
     const int frame = set_.frame_at(time);
     if (window.outdated || (window.moving && window.frame != frame)) {
         window.frame = frame;
@@ -121,7 +126,8 @@ void TileMap::build(Window& window) {
     vertices_.clear();
     for (int row = window.top; row < window.bottom; row++) {
         for (int column = window.left; column < window.right; column++) {
-            const uint32_t tile = static_cast<uint32_t>(get(column, row));
+            uint32_t tile = static_cast<uint32_t>(get(column, row));
+            if (window.choice.choose) tile = window.choice.choose(window.choice.self, column, row, tile);
             float u[4], v[4];
             if (!set_.find(tile, window.frame, u, v)) continue;
             window.moving = window.moving || set_.moving[tile & kTileNumber];

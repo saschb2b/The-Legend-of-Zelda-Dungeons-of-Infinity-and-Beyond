@@ -7,10 +7,10 @@
 
 namespace beyond {
 
-// OpenGL draws the pixels whose middle a line passes, but not the last one. A line at whole numbers runs exactly between two rows
-// of pixels, and every graphics processor may choose its own. Moved by a small part of a pixel it lies in the lower right one,
-// where GameMaker's player has it. Up to 0.012 the outlines of circles are the same as there, too.
-constexpr float kLineShift = 0.01f;
+// GameMaker moves lines, filled triangles and the outlines of rectangles and triangles a little to the right and down, but no other
+// shape. So a line at whole numbers, which runs exactly between two rows of pixels, lies in the lower one on every graphics processor.
+// This is measured in the units of the coordinates. 0.0084 to 0.013 give the same pictures as in the recordings.
+constexpr float kShift = 0.01f;
 
 float Drawing::pixel_size() const {
     const Matrix all = graphics.matrix(Graphics::kWorld) * graphics.matrix(Graphics::kView) * graphics.matrix(Graphics::kProjection);
@@ -20,17 +20,17 @@ float Drawing::pixel_size() const {
     return length > 0 ? 1 / length : 1;
 }
 
-void Drawing::lines(const Point* points, int count) {
+void Drawing::lines(const Point* points, int count, float shift) {
     const Graphics::Plain plain = graphics.plain();
     const uint32_t colour = blend(colour_, alpha());
-    const float shift = pixel_size() * kLineShift;
+    // OpenGL draws the pixels whose middle a line passes, but not the last one.
     Vertex* vertex = graphics.lines(count, plain.texture);
     for (int i = 0; i < 2 * count; i++) vertex[i] = {points[i].x + shift, points[i].y + shift, colour, plain.u, plain.v};
 }
 
 void Drawing::line(double x1, double y1, double x2, double y2) {
     const Point ends[] = {{static_cast<float>(x1), static_cast<float>(y1)}, {static_cast<float>(x2), static_cast<float>(y2)}};
-    lines(ends, 1);
+    lines(ends, 1, kShift);
 }
 
 // Fills a shape without dents. Its corners go around it.
@@ -46,13 +46,13 @@ void Drawing::fill(const Point* corners, int count) {
     }
 }
 
-void Drawing::outline(const Point* corners, int count) {
+void Drawing::outline(const Point* corners, int count, float shift) {
     Point ends[2 * kMostCorners];
     for (int i = 0; i < count; i++) {
         ends[2 * i] = corners[i];
         ends[2 * i + 1] = corners[(i + 1) % count];
     }
-    lines(ends, count);
+    lines(ends, count, shift);
 }
 
 void Drawing::rectangle(double x1, double y1, double x2, double y2, bool outlined) {
@@ -63,7 +63,7 @@ void Drawing::rectangle(double x1, double y1, double x2, double y2, bool outline
         return;
     }
     const Point corners[] = {{left, top}, {right, top}, {right, bottom}, {left, bottom}};
-    outline(corners, 4);
+    outline(corners, 4, kShift);
     // The lines leave out the last corner. GameMaker draws one more pixel on each, which shows if they are half transparent.
     const float pixel = pixel_size();
     Point ends[8];
@@ -71,7 +71,7 @@ void Drawing::rectangle(double x1, double y1, double x2, double y2, bool outline
         ends[2 * i] = corners[i];
         ends[2 * i + 1] = {corners[i].x + pixel, corners[i].y};
     }
-    lines(ends, 4);
+    lines(ends, 4, kShift);
 }
 
 void Drawing::set_circle_precision(int corners) { circle_corners_ = std::clamp(corners, 4, kMostCorners) / 4 * 4; }
@@ -91,13 +91,15 @@ void Drawing::round(float x, float y, float x_radius, float y_radius, bool outli
         const float angle = single::radians(360.0f * static_cast<float>(i) / static_cast<float>(circle_corners_));
         corners[i] = {x + x_radius * single::cosine(angle), y + y_radius * single::sine(angle)};
     }
-    outlined ? outline(corners, circle_corners_) : fill(corners, circle_corners_);
+    outlined ? outline(corners, circle_corners_, 0) : fill(corners, circle_corners_);
 }
 
 void Drawing::triangle(double x1, double y1, double x2, double y2, double x3, double y3, bool outlined) {
-    const Point corners[] = {{static_cast<float>(x1), static_cast<float>(y1)}, {static_cast<float>(x2), static_cast<float>(y2)},
-                             {static_cast<float>(x3), static_cast<float>(y3)}};
-    outlined ? outline(corners, 3) : fill(corners, 3);
+    Point corners[] = {{static_cast<float>(x1), static_cast<float>(y1)}, {static_cast<float>(x2), static_cast<float>(y2)},
+                       {static_cast<float>(x3), static_cast<float>(y3)}};
+    if (outlined) return outline(corners, 3, kShift);
+    for (Point& corner : corners) corner = {corner.x + kShift, corner.y + kShift};
+    fill(corners, 3);
 }
 
 }  // namespace beyond

@@ -1,0 +1,322 @@
+// Tries what the HD-2D view needs of Graphics: drawings that are kept and drawn later, shaders that take the place of others, meshes,
+// marks in the alpha channel, clipping, and surfaces with less detail.
+#include "draw/graphics.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "draw_context.h"
+#include "files.h"
+
+using namespace beyond;
+
+namespace {
+
+constexpr uint32_t kRed = 0xff0000ff, kGreen = 0xff00ff00, kBlue = 0xffff0000, kWhite = 0xffffffff, kBlack = 0xff000000;
+constexpr int kSize = 16;
+
+constexpr const char* kVertex =
+    "attribute vec3 in_Position;\nattribute vec4 in_Colour;\nattribute vec2 in_TextureCoord;\nuniform mat4 gm_Matrices[5];\n"
+    "void main() { gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }\n";
+constexpr const char* kTinted = "precision mediump float;\nuniform vec4 Tint;\nvoid main() { gl_FragColor = Tint; }\n";
+constexpr const char* kLit =
+    "precision mediump float;\nuniform vec4 Light;\nuniform vec4 Tint;\nvoid main() { gl_FragColor = Tint * Light; }\n";
+
+// Graphics processors may round differently.
+bool is_near(uint32_t a, uint32_t b) {
+    for (int shift = 0; shift < 32; shift += 8) {
+        if (std::abs(static_cast<int>(a >> shift & 255) - static_cast<int>(b >> shift & 255)) > 1) return false;
+    }
+    return true;
+}
+
+struct Tester {
+    Graphics graphics;
+    Failures failures;
+    int canvas = 0;
+
+    // Draws on the canvas and gives its pixels.
+    template <typename Draw>
+    std::vector<uint32_t> draw(uint32_t ground, Draw&& things) {
+        graphics.set_target(canvas);
+        graphics.clear(ground);
+        things();
+        graphics.reset_target();
+        return pixels(canvas);
+    }
+    std::vector<uint32_t> pixels(int surface) {
+        std::vector<uint32_t> result(static_cast<size_t>(kSize * kSize));
+        graphics.read(surface, {0, 0, kSize, kSize}, reinterpret_cast<uint8_t*>(result.data()));
+        return result;
+    }
+    template <typename Draw>
+    Graphics::Recording record(Draw&& things) {
+        graphics.begin_recording();
+        things();
+        return graphics.end_recording();
+    }
+
+    void box(float left, float top, float right, float bottom, uint32_t colour) {
+        const Graphics::Plain plain = graphics.plain();
+        Vertex* corner = graphics.quads(1, plain.texture);
+        corner[0] = {left, top, colour, plain.u, plain.v};
+        corner[1] = {right, top, colour, plain.u, plain.v};
+        corner[2] = {right, bottom, colour, plain.u, plain.v};
+        corner[3] = {left, bottom, colour, plain.u, plain.v};
+    }
+    void everywhere(uint32_t colour) { box(0, 0, kSize, kSize, colour); }
+
+    // Whether the pixels of a rectangle have one colour and all others another.
+    void expect(const std::vector<uint32_t>& all, const Area& inside, uint32_t colour, uint32_t around, const char* what) {
+        for (int i = 0; i < kSize * kSize; i++) {
+            const int x = i % kSize, y = i / kSize;
+            const bool in = x >= inside.x && x < inside.x + inside.width && y >= inside.y && y < inside.y + inside.height;
+            const uint32_t found = all[static_cast<size_t>(i)], wanted = in ? colour : around;
+            if (is_near(found, wanted)) continue;
+            char text[200];
+            snprintf(text, sizeof text, "%s: %08x instead of %08x at %d,%d", what, found, wanted, x, y);
+            failures.check(false, text);
+            return;
+        }
+    }
+
+    void kept();
+    void within();
+    void elsewhere();
+    void retouched();
+    void variants();
+    void shapes();
+    void meshes();
+    void marks();
+    void clipped();
+    void detail();
+};
+
+void Tester::kept() {
+    Graphics::Recording recording;
+    const Matrix aside = build_matrix(2, 0, 0, 0, 0, 0, 1, 1, 1);
+    expect(draw(kBlue, [&] {
+        recording = record([&] {
+            graphics.set_matrix(Graphics::kWorld, aside);
+            box(1, 1, 4, 3, kRed);
+            graphics.set_matrix(Graphics::kWorld, {});
+        });
+    }), {}, 0, kBlue, "what is kept is not drawn yet");
+    expect(draw(kBlue, [&] { graphics.draw_recording(recording, {}); }), {3, 1, 3, 2}, kRed, kBlue, "but later, where it was moved to");
+    const auto moved = [&] {
+        graphics.set_view(-4, -5, kSize, kSize, {0, 0, kSize, kSize});
+        graphics.draw_recording(recording, {});
+    };
+    expect(draw(kGreen, moved), {7, 6, 3, 2}, kRed, kGreen, "once more, and as the view shows it then");
+    graphics.release_recordings();
+}
+
+void Tester::within() {
+    Graphics::Recording whole, part;
+    graphics.set_target(canvas);
+    whole = record([&] {
+        box(0, 0, 4, 4, kRed);
+        part = record([&] { box(4, 0, 8, 4, kRed); });
+        box(8, 0, 12, 4, kRed);
+    });
+    graphics.reset_target();
+    expect(draw(kBlue, [&] { graphics.draw_recording(whole, {}); }), {0, 0, 12, 4}, kRed, kBlue, "a drawing with another one in it");
+    expect(draw(kBlue, [&] { graphics.draw_recording(part, {}); }), {4, 0, 4, 4}, kRed, kBlue, "and only that one");
+    graphics.release_recordings();
+}
+
+// What goes to another surface meanwhile is painted there once, before it is used.
+void Tester::elsewhere() {
+    const int other = graphics.add_surface(kSize, kSize);
+    graphics.set_target(canvas);
+    const Graphics::Recording recording = record([&] {
+        graphics.set_target(other);
+        everywhere(0x40004000);  // twice would be too much
+        graphics.reset_target();
+        Vertex* corner = graphics.quads(1, other);
+        for (int i = 0; i < 4; i++) {
+            const float x = i == 1 || i == 2, y = i > 1;
+            corner[i] = {x * 8, y * 8, kWhite, x, y};
+        }
+    });
+    graphics.reset_target();
+    const auto twice = [&] {
+        graphics.set_blending(false);
+        graphics.draw_recording(recording, {-1, -1, Graphics::Retouch::kNew, false});
+        graphics.draw_recording(recording, {-1, -1, Graphics::Retouch::kNew, false});
+        graphics.set_blending(true);
+    };
+    const uint32_t painted = pixels(other)[0];
+    failures.check(painted == 0, "nothing is painted there before the drawing is used");
+    const std::vector<uint32_t> all = draw(kBlue, twice);
+    expect(all, {0, 0, 8, 8}, pixels(other)[0], kBlue, "a picture that was made on the way");
+    expect(pixels(other), {}, 0, 0x10001000, "it is made once");
+    graphics.release_recordings();
+    graphics.remove_texture(other);
+}
+
+void Tester::retouched() {
+    graphics.set_target(canvas);
+    const Graphics::Recording recording = record([&] {
+        box(0, 0, 8, 8, 0x80808080);
+        graphics.set_blend_mode(1);
+        box(8, 0, 16, 8, 0xff404040);
+        graphics.set_blend_mode(0);
+    });
+    graphics.reset_target();
+    const auto with = [&](const Graphics::Retouch& retouch) { return draw(kBlack, [&] { graphics.draw_recording(recording, retouch); }); };
+    const std::vector<uint32_t> same = with({});
+    failures.check((same[0] & 0xff) == 0x40 && (same[8] & 0xff) == 0x40, "both are blended as they were");
+    Graphics::Retouch covering;
+    covering.only_covering = true;
+    const std::vector<uint32_t> covered = with(covering);
+    failures.check((covered[0] & 0xff) == 0x40 && covered[8] == kBlack, "without what only adds light");
+    graphics.set_blending(false);
+    Graphics::Retouch anew;
+    anew.blending = Graphics::Retouch::kNew;
+    const std::vector<uint32_t> plain = with(anew);
+    failures.check(plain[0] == 0x80808080 && plain[8] == 0xff404040, "blended as is set now");
+    graphics.set_blending(true);
+    const std::vector<uint32_t> red = draw(kBlack, [&] {
+        graphics.set_colour_writes(true, false, false, true);
+        graphics.draw_recording(recording, {});
+        graphics.set_colour_writes(true, true, true, true);
+    });
+    failures.check((red[0] & 0xffffff) == 0x40, "with the colours that are written now");
+    graphics.release_recordings();
+}
+
+void Tester::variants() {
+    const int tinted = graphics.add_shader("tinted", kVertex, kTinted), lit = graphics.add_variant(tinted, "lit", kVertex, kLit);
+    const auto set = [&](int shader, const char* name, float red, float green, float blue) {
+        graphics.set_shader(shader);
+        const float colour[4] = {red, green, blue, 1};
+        graphics.set_uniform(graphics.find_uniform(shader, name), colour, 4);
+        graphics.set_shader(-1);
+    };
+    set(tinted, "Tint", 1, 0.5f, 0);
+    graphics.set_target(canvas);
+    const Graphics::Recording recording = record([&] {
+        graphics.set_shader(tinted);
+        box(0, 0, 8, 8, kWhite);
+        graphics.set_shader(-1);
+        box(8, 0, 16, 8, kWhite);
+    });
+    graphics.reset_target();
+    set(tinted, "Tint", 0, 0, 1);  // too late for the drawing
+    set(lit, "Light", 0.5f, 1, 1);
+    const std::vector<uint32_t> all = draw(0, [&] { graphics.draw_recording(recording, {tinted, lit, Graphics::Retouch::kSame, false}); });
+    failures.check(is_near(all[0], 0xff008080), "a variant has the values of its original, and its own");
+    failures.check(all[8] == kBlue, "a shader in place of normal drawing has those that are set now");
+    graphics.release_recordings();
+}
+
+void Tester::shapes() {
+    graphics.set_target(canvas);
+    const Graphics::Recording recording = record([&] {
+        box(1, 1, 5, 3, 0x80ffffff);
+        graphics.set_blend_mode(1);
+        box(8, 8, 12, 12, kWhite);
+        graphics.set_blend_mode(0);
+    });
+    graphics.reset_target();
+    const Matrix move = build_matrix(3, 4, 0, 0, 0, 0, 1, 2, 1);
+    expect(draw(0, [&] {
+        graphics.set_blending(false);
+        graphics.draw_shapes(recording, move, 0xff00ff40);
+        graphics.set_blending(true);
+    }), {4, 6, 4, 4}, 0x80008020, 0, "the shape of what covers something, moved and stretched");
+    graphics.release_recordings();
+}
+
+void Tester::meshes() {
+    const size_t blocks = graphics.count_blocks();
+    std::vector<Corner> corners;
+    for (int i = 0; i < 4; i++) {
+        const float left = static_cast<float>(4 * i);
+        corners.insert(corners.end(), {{left, 0, 0}, {left + 4, 0, 0}, {left + 4, 4, 0}, {left, 4, 0}});
+    }
+    const int mesh = graphics.add_mesh(corners.data(), corners.size() / 4), shader = graphics.add_shader("mesh", kVertex, kTinted);
+    expect(draw(kBlue, [&] {
+        graphics.set_shader(shader);
+        const float colour[4] = {1, 0, 0, 1};
+        graphics.set_uniform(graphics.find_uniform(shader, "Tint"), colour, 4);
+        graphics.draw_mesh(mesh, 1, 1, graphics.plain().texture);
+        graphics.draw_mesh(mesh, 2, 1, graphics.plain().texture);
+        graphics.set_shader(-1);
+    }), {4, 0, 8, 4}, kRed, kBlue, "a part of a mesh");
+    failures.check(graphics.count_blocks() == blocks + 1, "a mesh is a block");
+    graphics.remove_block(mesh);
+    failures.check(graphics.count_blocks() == blocks, "that can be removed");
+}
+
+void Tester::marks() {
+    const auto marked = [&](uint32_t colour) {
+        return draw(kBlue, [&] {
+            graphics.set_alpha_mark(0.25f);
+            box(2, 2, 6, 6, colour);
+            graphics.set_blend_mode(0);
+        });
+    };
+    expect(marked(kRed), {2, 2, 4, 4}, 0x400000ff, kBlue, "alpha has the mark of what covers");
+    expect(marked(0x800000ff), {2, 2, 4, 4}, 0x9f7f0080, kBlue, "or a part of it");
+}
+
+void Tester::clipped() {
+    expect(draw(kBlue, [&] {
+        graphics.set_clip({3, 4, 5, 6});
+        everywhere(kRed);
+    }), {3, 4, 5, 6}, kRed, kBlue, "only a part of the target");
+    expect(draw(kBlue, [&] {
+        graphics.set_clip({3, 4, 5, 6});
+        graphics.set_view(0, 0, kSize, kSize, {0, 0, kSize, kSize});
+        everywhere(kRed);
+    }), {}, 0, kRed, "until there is another view");
+}
+
+void Tester::detail() {
+    const size_t surfaces = graphics.count_surfaces();
+    const int coarse = graphics.add_surface(kSize, kSize);
+    const auto paint = [&] {
+        graphics.set_target(coarse);
+        box(4, 4, 12, 10, kRed);
+        graphics.reset_target();
+    };
+    paint();
+    graphics.set_detail(coarse, 0.5f);
+    expect(pixels(coarse), {}, 0, 0, "a surface with other pixels is empty");
+    failures.check(graphics.width(coarse) == kSize && graphics.detail(coarse) == 0.5f, "but it says the same size");
+    paint();
+    expect(pixels(coarse), {4, 4, 8, 6}, kRed, 0, "and shows everything at the same place");
+    expect(draw(kBlue, [&] { graphics.copy(canvas, 0, 0, coarse, {0, 0, kSize, kSize}); }), {4, 4, 8, 6}, kRed, 0, "also as a copy");
+    graphics.set_detail(coarse, 1);
+    graphics.remove_texture(coarse);
+    failures.check(graphics.count_surfaces() == surfaces, "nothing is left of it");
+}
+
+}  // namespace
+
+int main() {
+    if (!test::open_context(kSize, kSize)) return 1;
+    Tester tester;
+    std::string error;
+    if (!tester.graphics.start(test::find, error)) return printf("%s\n", error.c_str()), 1;
+    tester.graphics.set_window(kSize, kSize);
+    tester.canvas = tester.graphics.add_surface(kSize, kSize);
+    tester.kept();
+    tester.within();
+    tester.elsewhere();
+    tester.retouched();
+    tester.variants();
+    tester.shapes();
+    tester.meshes();
+    tester.marks();
+    tester.clipped();
+    tester.detail();
+    tester.graphics.stop();
+    test::close_context();
+    printf("%s, %d wrong\n", tester.failures.count ? "FAILED" : "good", tester.failures.count);
+    return tester.failures.count ? 1 : 0;
+}

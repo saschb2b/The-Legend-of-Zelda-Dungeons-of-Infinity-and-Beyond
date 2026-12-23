@@ -62,9 +62,10 @@ inline int total_calls() {
     return total;
 }
 
-// Makes the context current. False with a line on the error output if this computer cannot.
-inline bool open_context(int width, int height) {
-    setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+// Makes the context current. False with a line on the error output if this computer cannot. `normal` asks for a normal OpenGL, which
+// can count pixels. Without `software` this computer's graphics processor draws.
+inline bool open_context(int width, int height, bool normal = false, bool software = true) {
+    if (software) setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
     setenv("EGL_PLATFORM", "surfaceless", 1);
     void* library = dlopen("libEGL.so.1", RTLD_NOW);
     if (!library) return std::fprintf(stderr, "no libEGL\n"), false;
@@ -79,10 +80,10 @@ inline bool open_context(int width, int height) {
 #undef FIND_EGL
     const auto get_display = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(find_function("eglGetPlatformDisplayEXT"));
     display = get_display ? get_display(EGL_PLATFORM_SURFACELESS_MESA, nullptr, nullptr) : EGL_NO_DISPLAY;
-    if (!display || !eglInitialize_(display, nullptr, nullptr) || !eglBindAPI_(EGL_OPENGL_ES_API)) {
+    if (!display || !eglInitialize_(display, nullptr, nullptr) || !eglBindAPI_(normal ? EGL_OPENGL_API : EGL_OPENGL_ES_API)) {
         return std::fprintf(stderr, "no EGL without a window\n"), false;
     }
-    const EGLint wanted[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RED_SIZE, 8,
+    const EGLint wanted[] = {EGL_RENDERABLE_TYPE, normal ? EGL_OPENGL_BIT : EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RED_SIZE, 8,
                              EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
     EGLConfig config;
     EGLint count = 0;
@@ -90,7 +91,7 @@ inline bool open_context(int width, int height) {
     const EGLint size[] = {EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE};
     const EGLint version[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     const EGLSurface window = eglCreatePbufferSurface_(display, config, size);
-    const EGLContext context = eglCreateContext_(display, config, EGL_NO_CONTEXT, version);
+    const EGLContext context = eglCreateContext_(display, config, EGL_NO_CONTEXT, normal ? nullptr : version);
     if (!context || !eglMakeCurrent_(display, window, window, context)) return std::fprintf(stderr, "no OpenGL ES 2\n"), false;
     return true;
 }
