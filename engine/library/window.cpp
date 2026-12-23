@@ -1,0 +1,67 @@
+// The window and the display: GameMaker's window_* and display_*, except those of the GUI. All sizes are in pixels.
+#include <algorithm>
+
+#include "library/engine.h"
+#include "library/library.h"
+
+namespace beyond {
+
+namespace {
+
+const Window& window(Call& call) { return call.engine().window; }
+
+Value window_get_width(Call& call) { return window(call).width(); }
+Value window_get_height(Call& call) { return window(call).height(); }
+Value window_get_x(Call& call) { return window(call).x(); }
+Value window_get_y(Call& call) { return window(call).y(); }
+Value window_get_fullscreen(Call& call) { return window(call).full_screen() ? 1 : 0; }
+Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 0; }
+
+Value window_set_fullscreen(Call& call) {
+    call.engine().window.set_full_screen(call.yes(0));
+    return {};
+}
+
+// For each display that shows a part of a rectangle on the desktop: that part, then the whole display, as left, top, right, bottom.
+Value window_get_visible_rects(Call& call) {
+    const int left = call.whole(0), top = call.whole(1), right = call.whole(2), bottom = call.whole(3);
+    const Ref<Array> found = call.memory().make_array();
+    for (const Display& display : window(call).displays()) {
+        const int display_right = display.x + display.width, display_bottom = display.y + display.height;
+        const int x1 = std::max(left, display.x), y1 = std::max(top, display.y);
+        const int x2 = std::min(right, display_right), y2 = std::min(bottom, display_bottom);
+        if (x1 >= x2 || y1 >= y2) continue;
+        for (const int side : {x1, y1, x2, y2, display.x, display.y, display_right, display_bottom}) found->values.push_back(side);
+    }
+    return found;
+}
+
+Value display_get_width(Call& call) { return window(call).display().width; }
+Value display_get_height(Call& call) { return window(call).display().height; }
+
+// The window never has a border in the full screen and always outside of it. The program waits for the display by its own rules
+// (system/clock.h).
+Value do_nothing(Call&) { return {}; }
+
+const Function window_functions[] = {
+    {"window_get_width", 0, 0, window_get_width},
+    {"window_get_height", 0, 0, window_get_height},
+    {"window_get_x", 0, 0, window_get_x},
+    {"window_get_y", 0, 0, window_get_y},
+    {"window_get_fullscreen", 0, 0, window_get_fullscreen},
+    {"window_set_fullscreen", 1, 1, window_set_fullscreen},
+    {"window_has_focus", 0, 0, window_has_focus},
+    {"window_get_visible_rects", 4, 4, window_get_visible_rects},
+    {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
+    {"window_set_showborder", 1, 1, do_nothing},
+    {"display_get_width", 0, 0, display_get_width},
+    {"display_get_height", 0, 0, display_get_height},
+    {"display_reset", 2, 2, do_nothing},
+    {"display_set_timing_method", 1, 1, do_nothing},
+};
+
+}  // namespace
+
+void add_window_functions(Scripts& scripts) { scripts.add(window_functions); }
+
+}  // namespace beyond

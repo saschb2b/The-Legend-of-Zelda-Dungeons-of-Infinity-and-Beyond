@@ -1,0 +1,69 @@
+// Everything there is, in one struct. The functions of the library reach it with call.engine().
+//
+// The program makes it at the start (app/play.cpp), and tests may do the same: a window that is not open, a drawing without
+// OpenGL and files without a folder can be handed over, too. The parts are made from the first to the last and go away in the
+// other direction. The world, the picture and the data do not know the engine, they get what they need when they are made.
+#pragma once
+
+#include <utility>
+
+#include "core/random.h"
+#include "data/game.h"
+#include "draw/drawing.h"
+#include "library/assets.h"
+#include "library/data.h"
+#include "library/options.h"
+#include "library/sound_files.h"
+#include "script/memory.h"
+#include "script/scripts.h"
+#include "sound/mixer.h"
+#include "system/clock.h"
+#include "system/files.h"
+#include "system/input.h"
+#include "system/window.h"
+#include "view/hd_view.h"
+#include "world/picture.h"
+#include "world/world.h"
+
+namespace beyond {
+
+struct Engine {
+    Engine(Game the_game, Drawing& the_drawing, Mixer& the_mixer, Files& the_files, Input& the_input, Window& the_window, Clock& the_clock,
+           const Options& the_options)
+        : game(std::move(the_game)),
+          assets(game),
+          scripts(memory, *this),
+          random(the_options.seeded ? the_options.seed : 0),
+          world(game, memory, scripts, the_drawing),
+          drawing(the_drawing),
+          picture(world, scripts, drawing),
+          hd_view(world, drawing, picture),
+          mixer(the_mixer),
+          files(the_files),
+          input(the_input),
+          window(the_window),
+          clock(the_clock),
+          options(the_options) {}
+    Engine(const Engine&) = delete;
+    Engine& operator=(const Engine&) = delete;
+
+    Game game;
+    Assets assets;           // their names
+    Memory memory;
+    Scripts scripts;
+    Random random;           // begins with the seed of --seed or 0, like GameMaker without randomize()
+    Data data;               // ds_ lists and the like, buffers, open files
+    World world;             // rooms, instances, events, collisions
+    Drawing& drawing;
+    Picture picture;         // how a whole frame is drawn
+    HdView hd_view;          // the other way to show a room, which the player can choose
+    Mixer& mixer;
+    SoundFiles sound_files;  // that the mixer plays
+    Files& files;
+    Input& input;
+    Window& window;
+    Clock& clock;
+    const Options& options;
+};
+
+}  // namespace beyond

@@ -22,7 +22,7 @@ template <Kind kKind>
 Value is_kind(Call& call) { return call[0].kind() == kKind; }
 
 Value is_real(Call& call) { return call[0].kind() == Kind::kReal || call[0].kind() == Kind::kInt32; }
-Value is_numeric(Call& call) { return call[0].is_number(); }
+Value is_numeric(Call& call) { return call[0].is_number() || call[0].is_reference(); }
 Value is_nan(Call& call) { return call[0].holds_real() && std::isnan(call[0].real()); }
 Value is_infinity(Call& call) { return call[0].holds_real() && std::isinf(call[0].real()); }
 // Measured: a method counts as a struct, an instance does not.
@@ -198,9 +198,11 @@ Value variable_struct_remove(Call& call) {
     return {};
 }
 
-// Puts a copy in the place of a value, with copies of all that is in it. False if there is no end.
+// Puts a copy in the place of a value, with copies of all that is in it. False if there is no end. Data that is still packed stays
+// so, in the original too: the game copies the plan of each room that it picks, and would keep all of them unpacked after a while.
 bool copy_deeply(Memory& memory, Value& value, int depth) {
     if (depth > 128) return false;
+    if (memory.copy_packed(value)) return true;
     std::vector<Value>* inner = nullptr;
     if (const Array* array = value.array()) {
         const Ref<Array> copy = memory.make_array();
