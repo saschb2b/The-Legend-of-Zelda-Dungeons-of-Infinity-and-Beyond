@@ -1,0 +1,1 @@
+/// @description Heart animation delay
