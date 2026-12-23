@@ -1,12 +1,13 @@
-// The player's game file as plain structs. load_game fills them once at the start, nothing changes them afterwards.
+// The player's game file as plain structs. load_game fills them once at the start, then add_additions (data/additions.h) puts in
+// what our version adds. Nothing changes them afterwards.
 //
 // Lists and fields have the names of tools/gamefile.py, which describes the file exactly. An entry's place in its list is
 // the number that the scripts know it by: sprite 5 is game.sprites[5]. The structs stand inside of Game, so that other
 // folders can have a Sprite, Layer, Instance or Function of their own.
 //
-// The Game owns the bytes of the file. Every text and every Bytes in it points into them and lives as long as the Game.
-// It can be moved, not copied. A text that the file leaves out has data() == nullptr and is empty. After every other text
-// stands a 0, so its data() is also a C string.
+// The Game owns the bytes of the file and of the additions. Every text and every Bytes in it points into them and lives as long as
+// the Game. It can be moved, not copied. A text that the file leaves out has data() == nullptr and is empty. After every other
+// text stands a 0, so its data() is also a C string.
 //
 // load_game checks every number that means an entry of another list, also the ids and tiles of layers: it is there, or the
 // number is negative for none. Only for the sounds of other files that is left to the caller, see Sound::data. Sizes that
@@ -20,6 +21,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "core/png.h"
 
 namespace beyond {
 
@@ -27,6 +29,7 @@ struct Game {
     // --- The game ----------------------------------------------------------------------------------------------------
     struct General {
         int bytecode = 0;                    // version of the bytecode, always 17
+        int last_instance = 0;               // the first one that a script makes gets the number after it
         std::string_view name;               // short name
         std::string_view display_name;       // for the window's title
         uint32_t version[4] = {};
@@ -42,12 +45,21 @@ struct Game {
         int target_x = 0, target_y = 0, target_width = 0, target_height = 0;  // where that part lies in the full picture
         int bound_width = 0, bound_height = 0;                                // size of the full picture
         int page = 0;                                                         // number in `textures`
+        // How many empty pixels the part still has at its edges. Text does not count them. Only pictures of the additions have any.
+        int empty_left = 0, empty_top = 0, empty_right = 0, empty_bottom = 0;
     };
 
-    // A texture page. read_png (core/png.h) turns the file into pixels.
+    // Pixels of the additions that take the place of what is on a page.
+    struct Patch {
+        int x = 0, y = 0;
+        Pixels pixels;
+    };
+
+    // A texture page. read_page gives its pixels.
     struct Texture {
         int width = 0, height = 0;           // as the PNG file says
-        Bytes file;
+        Bytes file;                          // PNG, or nothing for a page that only has patches
+        std::vector<Patch> patches;
     };
 
     struct NineSlice {
@@ -130,8 +142,9 @@ struct Game {
         uint32_t flags = 0, effects = 0;
         float volume = 1;
         float pitch = 1;                     // 0 in most of this game's sounds, although they play as they are
-        int group = 0;                       // number in `audio_groups`
-        int data = -1;                       // place in its group: `audio` for group 0, else the list from read_audio_group,
+        int group = 0;                       // number in `audio_groups`. All sounds of a group get louder and softer together
+        int file_group = 0;                  // the group whose file holds the sound. The same, if the additions change nothing
+        int data = -1;                       // place in that file: `audio` for group 0, else the list from read_audio_group,
                                              // which load_game does not know and cannot check
         float seconds = 0;                   // 0 if the file does not know
     };
@@ -335,7 +348,7 @@ struct Game {
     std::vector<Shader> shaders;
     std::vector<Sound> sounds;
     std::vector<std::string_view> audio_groups;
-    std::vector<Bytes> audio;                // the sound files (WAV or Ogg Vorbis) of group 0
+    std::vector<Bytes> audio;                // the sound files (WAV or Ogg Vorbis) of group 0 and of the additions
     std::vector<Object> objects;
     std::vector<Room> rooms;
     std::vector<Path> paths;
@@ -350,6 +363,8 @@ struct Game {
 
     std::vector<uint8_t> file;               // all bytes of the file. Addresses count from its beginning
     Bytes bytes() const { return {file.data(), file.size()}; }
+    std::vector<uint8_t> pack;               // all bytes of the additions. Empty without any
+    std::vector<std::vector<uint8_t>> made;  // texts that were put together from both
 
     // One number for every 4 bytes from first_code on: 0, a variable's number + 1, or a function's as -1 - number.
     std::vector<int32_t> references;
@@ -373,5 +388,8 @@ bool load_game(std::vector<uint8_t> file, Game& game, std::string& error);
 
 // Finds the sound files in the bytes of an audiogroupN.dat, N being the number in `audio_groups`. They point into `file`.
 bool read_audio_group(Bytes file, std::vector<Bytes>& sounds, std::string& error);
+
+// The pixels of a texture page with everything that lies on it. False if its file is damaged.
+bool read_page(const Game::Texture& texture, Pixels& page);
 
 }  // namespace beyond

@@ -128,8 +128,10 @@ float direction(float x1, float y1, float x2, float y2) {
 
 float length(float x, float y) { return std::sqrt(fused(x, x, y * y)); }
 
-float lengthdir_x(float length, float degrees) { return settle(length * cosine(radians(degrees)), 0.00001f); }
-float lengthdir_y(float length, float degrees) { return settle(-length * sine(radians(degrees)), 0.00001f); }
+// Close to 0 it is 0, with its sign. Other whole numbers attract nothing.
+static float step(float value) { return std::fabs(value) < 0.00001f ? std::copysign(0.0f, value) : value; }
+float lengthdir_x(float length, float degrees) { return step(length * cosine(radians(degrees))); }
+float lengthdir_y(float length, float degrees) { return step(-length * sine(radians(degrees))); }
 
 float angle_difference(float to, float from) {
     return std::fmod(std::fmod(to - from, 360.0f) + 540.0f, 360.0f) - 180.0f;

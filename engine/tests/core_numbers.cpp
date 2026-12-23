@@ -1,6 +1,7 @@
 // Compares random numbers, trigonometry, speeds and numbers as text with what GameMaker's player wrote.
 // test_core_numbers REFERENCE, with the folder that docs/TESTS.md describes. Without it there is nothing to compare.
 #include "core/format.h"
+#include "core/fused.h"
 #include "core/random.h"
 #include "core/single.h"
 #include "tests/recordings.h"
@@ -149,6 +150,19 @@ void test_math(const std::string& cases, Score& score) {
     }
 }
 
+// Four enemies on a bar that turns around (1408, 640), and the sum over them that `tour12/4` has in the steps 1100 and 1115. At 150
+// degrees they stand close to whole numbers, but not on them.
+void test_turning(Score& score) {
+    for (const auto& [degrees, recorded] : {std::pair(120, "124499.473"), std::pair(150, "126395.486")}) {
+        double sum = 15416;  // what the sum has of their pictures
+        for (int length = 16; length <= 58; length += 14) {
+            const double x = 1408 + double{lengthdir_x(length, degrees)}, y = 640 + double{lengthdir_y(length, degrees)};
+            sum += double{single_of(x)} * 3 + double{single_of(y)} * 7 + y * 31;
+        }
+        score.compare("trigonometry", "turning by " + std::to_string(degrees), {recorded}, {fixed_text(sum, 0, 3)});
+    }
+}
+
 // Numbers as text and back in other scripts, with the inputs from there.
 void test_texts(const std::string& cases, Score& score) {
     Recording strings(cases + "language/strings/expected/battery.txt", score, "texts");
@@ -210,6 +224,36 @@ void test_texts(const std::string& cases, Score& score) {
         leading_whole_number(text, found_whole);
         score.compare("texts", std::string("no number in ") + text, {0, 0}, {found, found_whole});
     }
+}
+
+// a * b + c, rounded once, against the C library. That of MinGW is not good enough to compare with.
+void test_fused([[maybe_unused]] Score& score) {
+#if !defined(_WIN32)
+    Random random(2);
+    const auto number = [&] {
+        const double digits = static_cast<double>(random.below(int64_t{1} << (1 + random.below(53))));
+        return std::ldexp(random.draw() % 2 ? digits : -digits, static_cast<int>(random.below(80)) - 70);
+    };
+    int64_t wrong = 0;
+    for (int i = 0; i < 1000000; i++) {
+        const double a = number(), b = number();
+        double c = number();
+        if (i % 4 == 1) c = -(a * b);  // only what the product's rounding leaves out
+        if (i % 4 == 2) c = -(a * b) * (1 + std::ldexp(1.0, -static_cast<int>(random.below(60))));
+        if (i % 4 == 3) c = std::ldexp(a * b, static_cast<int>(random.below(120)) - 60);  // often the middle between two doubles
+        wrong += fused(a, b, c) != std::fma(a, b, c);
+    }
+    score.compare("fused", "random numbers", {int64_t{0}}, {wrong});
+    for (const double a : {0.0, -0.0, 1.0, -3.5, 1e300, 1e-300, HUGE_VAL}) {
+        for (const double b : {0.0, -2.0, 1e10, 1e-10}) {
+            for (const double c : {0.0, -0.0, 7.0, 1e300}) {
+                const double ours = fused(a, b, c), right = std::fma(a, b, c);
+                const bool same = std::isnan(right) ? std::isnan(ours) : ours == right && std::signbit(ours) == std::signbit(right);
+                score.compare("fused", "special numbers", {int64_t{1}}, {int64_t{same}});
+            }
+        }
+    }
+#endif
 }
 
 // Numbers all over the range against the C library, which rounds right on the systems that run this test.
@@ -438,7 +482,9 @@ int main(int count, char** arguments) {
     test_random(cases, score);
     test_shuffle(cases, score);
     test_math(cases, score);
+    test_turning(score);
     test_texts(cases, score);
+    test_fused(score);
     test_against_library(score);
     test_speeds(cases, score);
     test_motion(cases, score);
