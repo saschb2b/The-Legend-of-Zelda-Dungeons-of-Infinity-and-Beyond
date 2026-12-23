@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "core/fused.h"
 #include "core/single.h"
 
 namespace beyond {
@@ -343,7 +344,7 @@ float distance(const Box& a, const Box& b) {
 double distance(const Box& box, double x, double y) {
     const double dx = std::max(std::max(static_cast<double>(box.left) - x, x - static_cast<double>(box.right)), 0.0);
     const double dy = std::max(std::max(static_cast<double>(box.top) - y, y - static_cast<double>(box.bottom)), 0.0);
-    return std::sqrt(std::fma(dx, dx, dy * dy));
+    return std::sqrt(fused(dx, dx, dy * dy));
 }
 
 }  // namespace beyond
