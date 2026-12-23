@@ -1,15 +1,3 @@
-if(DEBUG){
-
-	if(++FPS_UpdateCounter mod 30 == 0){
-		FPS_Real = fps_real;
-		FPS_Game = fps;
-		FPS_Updates++;
-		FPS_AverageAddition += FPS_Real;
-		FPS_Average = FPS_AverageAddition / FPS_Updates;
-	}
-
-}
-
 if(global.MosaicDo){
 
 	Mosaic_SizeIndex = Mosaic_SizeIndex + (Mosaic_Speed * Mosaic_SizeDir);

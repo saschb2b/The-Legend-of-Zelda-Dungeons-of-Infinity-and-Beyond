@@ -16,7 +16,7 @@ enum NovaInventoryPage {
 function NovaInventory_Init() {
     W = 208;
     H = 112;
-    X = oCamera.X + floor((oCamera.W - W) / 2);
+    X = oCamera.X + floor((CAM_W - W) / 2);
     Y = oCamera.Y + 64;
     Titles = ["GEAR", "ITEMS", "BAGS", "TREASURE", "FOOD", "PENDANTS", "OVERFLOW"];
     Pages = [];
@@ -329,7 +329,7 @@ function NovaInventory_Draw() {
     var alpha = NovaInventory_Alpha();
     draw_set_alpha(alpha * 0.6);
     draw_set_color(c_black);
-    draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + oCamera.W, oCamera.Y + oCamera.H, false);
+    draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W, oCamera.Y + CAM_H, false);
     draw_set_alpha(alpha);
     draw_set_color(c_white);
     draw_sprite_stretched(sprite_index, 0, X, Y, W, H);

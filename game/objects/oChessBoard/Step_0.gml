@@ -93,58 +93,7 @@ if(Status == ChessStatus.Playing){
 
 		case Player.AI:
 
-			if(!AllowAIMove) break;
-
-			do{
-
-				StockfishProcess = ProcessExecuteAsync(GAMEDIR_DATA + "sf.exe");
-
-				do{
-				}until ProcIdExists(StockfishProcess);
-
-				FEN_BeforeAIMove = BoardToFen();
-
-				if(HalfMove <= 9)
-					var DepthStr = string(irandom_range(5, 8)); //stronger for first few opening moves
-				else
-					var DepthStr = string(irandom_range(2, 5));
-
-				ExecutedProcessWriteToStandardInput(StockfishProcess, "position fen " + FEN_BeforeAIMove + "\ngo depth " + DepthStr + "\n");
-
-				do{
-					AIOutput = ExecutedProcessReadFromStandardOutput(StockfishProcess)
-					var BestMoveStrPos = string_pos("bestmove", AIOutput);
-
-				}until (BestMoveStrPos != 0)
-
-				AIOutput = string_copy(AIOutput, BestMoveStrPos, 100);
-
-				FreeExecutedProcessStandardInput(StockfishProcess);
-				FreeExecutedProcessStandardOutput(StockfishProcess);
-
-				ProcIdKill(StockfishProcess);
-				do{
-				}until !ProcIdExists(StockfishProcess);
-
-
-			}until (string_pos("sf", AIOutput) == 0 && BestMoveStrPos != 0); //sometimes SF doesn't understand the command and spits out the greeting message, if so restart process and try again
-
-
-
-			var StrStartX = 10;
-
-			var MoveStr1 = string_copy(AIOutput, StrStartX, 1);
-			var MoveStr2 = string_copy(AIOutput, StrStartX + 1, 1);
-			var MoveStr3 = string_copy(AIOutput, StrStartX + 2, 1);
-			var MoveStr4 = string_copy(AIOutput, StrStartX + 3, 1);
-
-			PromotePiece = string_copy(AIOutput, StrStartX + 4, 1);
-			if(PromotePiece == "b" || PromotePiece == "r") PromotePiece = "q"; //sometimes it picks a rook, might as well pick a queen
-
-			MoveStart = [ord(MoveStr1) - 97, ord(MoveStr2) - 49];
-			MoveEnd = [ord(MoveStr3) - 97, ord(MoveStr4) - 49];
-
-			move(MoveStart, MoveEnd);
+			//The computer's moves came from the Windows program Stockfish. Nobody in the game offers to play, so it has no successor.
 
 			break;
 

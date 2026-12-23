@@ -21,12 +21,10 @@ enum TileLayer{
 	Lava,
 	Pit,
 	Floor_Lower,
-	FloorFringe_Lower,
 	Water_Lower,
 	Walls_Lower,
 	Decor_Lower,
 	Floor_Upper,
-	FloorFringe_Upper,
 	Water_Upper,
 	StairMonuments,
 	StairMonumentsDecor,
@@ -644,16 +642,7 @@ function Dungeon_InitLevel(_LevelIndex){
 
 	Dungeon_Clear();
 
-	if(global.Continue){
-		Dungeon_LoadLevel();
-		Map_Init();
-		Dungeon_InitDoors();
-		Link_SetStartingPos();
-		global.Continue = false;
-		exit;
-	}else{
-		global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
-	}
+	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 
 
 	//Init Room data

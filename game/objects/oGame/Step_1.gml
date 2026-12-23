@@ -89,28 +89,10 @@ if(DEBUG){
 
 	if(keyboard_check_pressed(ord("R"))){// || (input_gamepad_check(input_player_get_gamepad(), gp_shoulderlb) && input_gamepad_check_pressed(input_player_get_gamepad(), gp_shoulderrb))){
 
-		if(keyboard_check(vk_shift)){
-			game_restart();
-			exit;
-		}
-
 		Restart = true;	//only resart a frame later above, we need to reactivate all objects in order to destroy them, which is done in oGame End Draw event
 
 	} else if(keyboard_check(vk_control) && keyboard_check(ord("R"))){
 		Restart = true;
-	}
-
-	if(mouse_check_button(mb_left)){
-
-
-		//Item_Get(ItemClass.Sword, Swords.Master);
-		//ItemSpawn(Probs_RandomItemClass(ItemFrom.Treasure), oLink.x, oLink.y, ItemFrom.Treasure, ItemSpawnType.DropScatter, UPPER);
-		//oHUD.BossesDefeated = (oHUD.BossesDefeated + 1) mod 4;
-		var inst = instance_create_layer(mouse_x, mouse_y, "Objs_Upper", oItem_Stopwatch);
-		//inst.vy = -inst.Speed;
-		//inst.Rot = 90;
-	////	//audio_play_sound(Sound_HeartContainer, 1, false);
-
 	}
 
 	//if(keyboard_check_pressed(ord("F"))){

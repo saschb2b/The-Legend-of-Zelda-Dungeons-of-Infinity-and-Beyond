@@ -1,11 +1,5 @@
 if(DEBUG){
 	Stats = false;
-	FPS_Real = 0;
-	FPS_Game = 0;
-	FPS_UpdateCounter = 0;
-	FPS_Updates = 0;
-	FPS_AverageAddition = 0;
-	FPS_Average = 0;
 }
 
 
