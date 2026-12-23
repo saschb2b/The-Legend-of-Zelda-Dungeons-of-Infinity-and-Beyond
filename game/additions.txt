@@ -602,3 +602,7 @@ room Room_Menu
   view 0 0 -38 400 300 1600 1200
 
 file touch/controls.png
+# The first page, while the original is loading
+file setup/scene.png
+file setup/title.png
+file setup/letters.png

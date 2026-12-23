@@ -2,7 +2,8 @@
 
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
-global.NovaHDView = false;
+global.NovaHDView = true;
+global.NovaHDQuality = 0;  // chosen by the program, or 1 to 3
 global.NovaHDBlur = 5;
 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
@@ -11,9 +12,22 @@ function NovaOptions_Load() {
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
-    global.NovaHDView = ini_read_real("Display", "HD2D", 0) == 1;
+    global.NovaHDView = ini_read_real("Display", "HD2D", 1) == 1;
+    global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 3);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     ini_close();
+}
+
+// What a row shows for each of its values
+function NovaOption_Names(info) {
+    return info.kind == "toggle" ? ["Off", "On"] : info.names;
+}
+
+// The value after `value`, or before it with a `step` of -1
+function NovaOption_Next(info, value, step) {
+    if (info.kind == "volume") return clamp(value + step, 0, 10);
+    var count = array_length(NovaOption_Names(info));
+    return (value + step + count) mod count;
 }
 
 function NovaOption_Write(section, key, value) {
@@ -32,12 +46,16 @@ function NovaOptions_State(context) {
         device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, capture: false, notice: "", notice_time: 0};
 }
 
-function NovaOption_Rows(tab) {
+// The rows of a tab. Those that would change nothing at the moment are left out, unless `all` is true
+function NovaOption_Rows(tab, all = false) {
     switch (tab) {
         case "Game": return ["item_messages", "skip_title"];
         case "Display":
-            var rows = ["crt", "square_pixels", "integer_scale", "gore"];
-            return NovaHD_Native() ? array_concat(["hd2d", "hd2d_blur"], rows) : rows;
+            var rows = ["hd2d"];
+            if (global.NovaHDView || all) array_push(rows, "hd2d_quality", "hd2d_blur");
+            if (!global.NovaHDView || all) array_push(rows, "crt");
+            array_push(rows, "square_pixels", "integer_scale", "gore");
+            return rows;
         case "Audio": return ["music", "sfx", "vibration"];
         case "Controls": return ["gamepad", "keyboard"];
         case "Assist": return ["assist_hearts", "assist_rupees"];
@@ -46,13 +64,15 @@ function NovaOption_Rows(tab) {
     return [];
 }
 
+// kind: "toggle", "choice" between `names`, "volume" from 0 to 10, or "link" to another page
 function NovaOption_Info(row) {
     switch (row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
         case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Press Start or confirm to skip the opening title animation."};
-        case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 0, help: "Tilt the camera over raised rooms with upright sprites, shadows, glow and depth blur. Needs more power."};
+        case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 1, help: "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."};
+        case "hd2d_quality": return {label: "HD-2D quality", kind: "choice", names: ["Automatic", "Low", "Medium", "High"], fallback: 0, help: "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power."};
         case "hd2d_blur": return {label: "HD-2D blur", kind: "volume", fallback: 5, help: "How far the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."};
-        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. " + (NovaHD_Native() ? "The HD-2D view replaces it." : "The HUD stays sharp.") + " Saved for this player."};
+        case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. The HUD stays sharp. Saved for this player."};
         case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Show game pixels square instead of the slightly wide SNES shape. Narrows the playfield."};
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
@@ -76,6 +96,7 @@ function NovaOption_Get(row) {
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
+        case "hd2d_quality": return global.NovaHDQuality;
         case "hd2d_blur": return global.NovaHDBlur;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
@@ -105,6 +126,10 @@ function NovaOption_Set(row, value) {
         case "hd2d":
             global.NovaHDView = value == 1;
             NovaOption_Write("Display", "HD2D", value);
+            break;
+        case "hd2d_quality":
+            global.NovaHDQuality = value;
+            NovaOption_Write("Display", "HD2DQuality", value);
             break;
         case "hd2d_blur":
             global.NovaHDBlur = value;
@@ -165,7 +190,7 @@ function NovaOptions_Reset(state) {
         NovaRemap_Reset(Input_Index.Keyboard);
         return;
     }
-    var rows = NovaOption_Rows(tab);
+    var rows = NovaOption_Rows(tab, true);
     for (var i = 0; i < array_length(rows); i++) NovaOption_Set(rows[i], NovaOption_Info(rows[i]).fallback);
     User_Save();
 }
@@ -222,7 +247,7 @@ function NovaOptions_Step(state, close) {
     var info = NovaOption_Info(row);
     if (horizontal != 0 && info.kind != "link") {
         var value = NovaOption_Get(row);
-        var next = info.kind == "toggle" ? 1 - value : clamp(value + horizontal, 0, 10);
+        var next = NovaOption_Next(info, value, horizontal);
         if (next != value) {
             NovaOption_Set(row, next);
             if (row == "vibration") NovaPulse(0.65, 0.35);
@@ -238,7 +263,7 @@ function NovaOptions_Step(state, close) {
 
     audio_play_sound(Sound_TextDone, 1, false);
     input_clear_momentary(true);
-    if (info.kind == "toggle") NovaOption_Set(row, 1 - NovaOption_Get(row));
+    if (info.kind == "toggle" || info.kind == "choice") NovaOption_Set(row, NovaOption_Next(info, NovaOption_Get(row), 1));
     else if (row == "gamepad") NovaOptions_OpenDevice(state, Input_Index.Gamepad);
     else if (row == "keyboard") NovaOptions_OpenDevice(state, Input_Index.Keyboard);
     else if (info.kind == "link") return row;
@@ -331,10 +356,10 @@ function NovaOptions_DrawList(state) {
         var focused = i == state.focus;
         NovaMenu_Text(info.label, layout.label_x, py, focused, 0.9);
         if (focused && state.page == "list") NovaMenu_Selector(layout.label_x - 22, py);
-        if (info.kind == "toggle") {
-            var on = NovaOption_Get(rows[i]) == 1;
-            draw_set_alpha(on || focused ? 1 : 0.6);
-            NovaMenu_Text(on ? "On" : "Off", layout.value_center, py + 1, focused, 0.85, fa_center);
+        if (info.kind == "toggle" || info.kind == "choice") {
+            var shown = NovaOption_Get(rows[i]);
+            draw_set_alpha(shown > 0 || info.kind == "choice" || focused ? 1 : 0.6);
+            NovaMenu_Text(NovaOption_Names(info)[shown], layout.value_center, py + 1, focused, 0.85, fa_center);
         } else if (info.kind == "volume") {
             var value = NovaOption_Get(rows[i]);
             for (var s = 0; s < 10; s++) {

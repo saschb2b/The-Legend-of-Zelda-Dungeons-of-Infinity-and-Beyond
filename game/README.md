@@ -7,6 +7,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 | `scripts/NAME.gml` | Functions, enums and macros |
 | `objects/OBJECT/EVENT.gml` | What an object does in an event. The names of events are GameMaker's: `Create_0`, `Step_0` (step), `Step_1` (begin step), `Step_2` (end step), `Alarm_N`, `Draw_0`, `Draw_64` (GUI), `Other_N`, `Collision_OBJECT`, `Destroy_0`, `CleanUp_0` |
 | `additions.txt`, `pictures/`, `sounds/`, `shaders/`, `touch/` | What the original lacks, see [the format](../engine/docs/ADDITIONS.md) |
+| `setup/` | The first page, while the original is loading: `scene.png` lies behind it, `title.png` is the name in letters of the font [Cinzel](setup/LICENSE.txt), `letters.png` has the characters from space to ~ of the font [Silkscreen](setup/LICENSE.txt), 16 in a row, 8 x 9 pixels each |
 | `buttons/` | Kenney's button glyphs |
 
 ## Where it comes from
