@@ -18,6 +18,7 @@ Work from this repository's root. Check `git status` before editing and preserve
 | Builds, running the game on this PC, device tests, captures and releases | [docs/TESTING.md](docs/TESTING.md) |
 | Backport coverage, recovered behavior and deliberate adaptations | [docs/BACKPORTS.md](docs/BACKPORTS.md) |
 | Shipped changes and release notes | [CHANGELOG.md](CHANGELOG.md) |
+| The new engine and the game's source | [engine/README.md](engine/README.md), [game/README.md](game/README.md) |
 | CRT provenance and tuning | [src/shaders/README.md](src/shaders/README.md) |
 
 Read the relevant implementation too. If documentation disagrees with code, investigate the difference before repeating either claim.
@@ -27,6 +28,8 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | Path | Contents |
 | --- | --- |
 | `build.py`, `package_release.py` | Build, verification and release packaging entry points |
+| `engine/` | Our own engine in C++17, see [The new engine](#the-new-engine) |
+| `game/` | The game's source as GML with our changes, and what we add in pictures, sounds and rooms |
 | `src/apply.csx` | Compiler entry script; loads `content.csx`, `context.csx` and `arcade.csx` beside it |
 | `src/data/` | Guarded upstream edits and recovered data: `backports.json`, `dungeon_fixes.json`, `content_1_2_1.json` |
 | `src/gml/render/` | World composition, HUD and CRT: `composite.gml`, `hud.gml`, `crt.gml` |
@@ -43,6 +46,15 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
 
 `src/apply.csx` imports patch fragments into named GameMaker events. Treat `.gml` files as injected code: understand their event, instance scope and execution order before editing. Paths in the `.csx` scripts are relative to the repository root, where `build.py` runs the compiler.
+
+## The new engine
+
+`engine/` runs the game without GameMaker and `game/` holds its scripts. They will replace the patch in `src/`, the PC player gmRunner and the platform builds on it. Until then releases and the website still come from those, so a change for players belongs in `src/`, and in `game/` as well.
+
+- The engine is our own from the first line. Whoever works on `engine/` does not read the source of other players or editors for GameMaker games. That includes gmRunner, which the scripts in `platforms/` download. The rules of GameMaker stand in `engine/docs/`, or can be measured with test scripts.
+- Do not add dependencies. SDL2 and `third_party/stb_vorbis.c` are the only ones.
+- `game/` keeps the author's names and his style in his files. Functions of our own begin with `Nova` and lie in files of their own.
+- The recordings of GameMaker's player contain parts of the game. Keep them out of commits.
 
 ## Patch implementation rules
 
@@ -90,13 +102,14 @@ Run checks appropriate to the files and behavior changed:
 | Python, installer, updater or controller adapter | `python3 -m unittest discover -v` |
 | Shell launchers | `bash -n installer/*.sh`, plus affected installation or device behavior |
 | GML, shader, resource import or patch data | Unit suite, `python3 tools/doi.py test`, a look at each changed screen with `tools/doi.py shot` at 1280x960 and 1920x1080, then affected device cases |
+| `engine/`, `game/` | A build without warnings, `engine/tools/small_tests.py BUILD` and the [recorded cases](engine/docs/TESTS.md) that the change can affect |
 | Release package | Full suite on devices and `python3 build.py --check-release --runtime-tests` after packaging |
 
 `--check-release` compares the checked-in release delta with a clean source build. During development, use `--runtime-tests`, which `tools/doi.py` runs whenever a source changed. Repackage before checking a changed release delta.
 
 For regressions, add a device test (a `Test` in the feature's suite under `tests/device/suites/`) that fails through the affected game event, then verify the fix and neighboring behavior. A floor-generation fix needs actual generation and transition coverage. Test cancellation, remapping, save/load or vanished instances when the change affects those paths.
 
-GitHub CI runs the host tests, then the device suite in gmRunner, the PC player that `tools/doi.py` uses. It **does not execute the handheld's runtime** and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
+GitHub CI runs the host tests, then the device suite in gmRunner, the PC player that `tools/doi.py` uses. A change of `engine/` or `game/` is also built with GCC and Clang and runs the engine's small tests. CI **does not execute the handheld's runtime** and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
 
 ## Pull requests and merging
 
