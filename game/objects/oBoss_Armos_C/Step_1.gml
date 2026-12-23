@@ -117,7 +117,8 @@ switch(State){
 
 		if(LastArmos_Jump){
 
-			if(Armos_MoveToWaypoint(LastArmos_Inst) && z >= LastArmos_JumpZ){
+			//If something keeps it from reaching the point above Link, it stomps from a little higher instead of rising forever
+			if((Armos_MoveToWaypoint(LastArmos_Inst) || z >= LastArmos_JumpZ + 16) && z >= LastArmos_JumpZ){
 				z = LastArmos_JumpZ;
 				LastArmos_Jump = false;
 				vz = 0;

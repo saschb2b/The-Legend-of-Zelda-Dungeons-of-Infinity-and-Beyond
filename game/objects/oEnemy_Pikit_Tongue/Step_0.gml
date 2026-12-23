@@ -16,7 +16,7 @@ with(ItemInst){
 	y = other.y + 8;
 }
 
-if(oLink.Invincible || oLink.Cape || oLink.State == LinkState.Falling) exit;
+if(oLink.Invincible || oLink.Cape || oLink.State == LinkState.Falling || oLink.State == LinkState.FallingOverEdge) exit;
 
 if(ItemGrabbed || Dist < GrabDist) exit;
 

@@ -1,5 +1,6 @@
 global.Paused = true;
 global.LinkDead = true;
+if(instance_exists(oIntro)) global.GlobalLighting = true;
 LastSongIndex = oMusic.SongPlaying_Index;
 Music_Stop();
 oMusic.SongPlaying_Index = -1;

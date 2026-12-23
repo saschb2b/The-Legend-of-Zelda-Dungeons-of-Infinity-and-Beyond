@@ -64,7 +64,7 @@ if(AttackScreenFade <= 0){
 	AttackScreenFade = 0;
 	AttackScreenFadeDir = 0;
 	if(AttackTurn == 3){
-		oFinalBossGate.Destroyed = true;
+		with(oFinalBossGate) Destroyed = true;
 		with(oLink) UpdateState(LinkState.Standing);
 		instance_destroy(id);
 	}

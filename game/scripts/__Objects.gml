@@ -27,7 +27,7 @@ function ObjSetImageSpeed(NewSpeed){
 
 function Obj_DrawInWater(_PixelRender = true){
 
-	if(!InWater || z > 3) exit;
+	if(!InWater || z > 3 || (instance_exists(oLink) && oLink.ItemHolding == id)) exit;
 
 	if(instance_exists(oLink.ItemHolding)){
 		if(id == oLink.ItemHolding) exit;

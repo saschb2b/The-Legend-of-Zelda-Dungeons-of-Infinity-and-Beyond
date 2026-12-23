@@ -17,7 +17,7 @@ if(WallInit){
 
 
 
-if(ShootReady && oLink.State == LinkState.Sword && !StopWatch && State != EnemyState.Stone && State != EnemyState.Frozen){
+if(ShootReady && oLink.State == LinkState.Sword && !global.Paused && !StopWatch && State != EnemyState.Stone && State != EnemyState.Frozen){
 
 	var Dir = DirFaceLink();
 
