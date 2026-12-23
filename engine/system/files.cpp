@@ -3,18 +3,15 @@
 #include <SDL.h>
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <memory>
 #include <system_error>
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
-#if defined(_WIN32)
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
+
+#include "core/log.h"
 
 namespace beyond {
 
@@ -131,8 +128,6 @@ bool fits(std::string_view name, std::string_view pattern) {
     return in_pattern == pattern.size();
 }
 
-std::string last_error() { return std::error_code(errno, std::generic_category()).message(); }
-
 #if defined(__EMSCRIPTEN__)
 // The browser forgets files. So the save folder is a copy of a database, which has to be told of changes. Several changes in a
 // row, like writing, deleting and renaming, are told together.
@@ -175,64 +170,6 @@ void tell_database() {}
 
 }  // namespace
 
-bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
-    contents.clear();
-    if (is_folder(path)) return false;
-    SDL_RWops* file = SDL_RWFromFile(path.c_str(), "rb");  // finds the assets of an Android app too
-    if (!file) return false;
-    const Sint64 size = SDL_RWsize(file);
-    if (size > 0) contents.resize(static_cast<size_t>(size));
-    size_t done = 0;
-    while (done < contents.size()) {
-        const size_t count = SDL_RWread(file, contents.data() + done, 1, contents.size() - done);
-        if (count == 0) break;
-        done += count;
-    }
-    SDL_RWclose(file);
-    return size >= 0 && done == contents.size();
-}
-
-bool write_file(const std::string& path, Bytes contents, std::string& error) {
-    // Where a link leads, so that the link stays.
-    std::error_code unknown;
-    fs::path target = real(path);
-    if (fs::is_symlink(target, unknown)) {
-        const fs::path linked = fs::canonical(target, unknown);
-        if (!unknown) target = linked;
-    }
-    fs::path fresh = target;
-    fresh += ".new";
-#if defined(_WIN32)
-    FILE* file = _wfopen(fresh.c_str(), L"wb");
-#else
-    FILE* file = fopen(fresh.c_str(), "wb");
-#endif
-    if (!file) {
-        error = last_error();
-        return false;
-    }
-    bool good = contents.size == 0 || fwrite(contents.data, 1, contents.size, file) == contents.size;
-    good = good && fflush(file) == 0;
-#if defined(_WIN32)
-    good = good && _commit(_fileno(file)) == 0;
-#else
-    good = good && (fsync(fileno(file)) == 0 || errno == EINVAL);  // some file systems cannot do it
-#endif
-    if (!good) error = last_error();
-    if (fclose(file) != 0 && good) {
-        error = last_error();
-        good = false;
-    }
-    if (good) {
-        std::error_code problem;
-        fs::rename(fresh, target, problem);
-        if (problem) error = problem.message();
-        good = !problem;
-    }
-    if (!good) fs::remove(fresh, unknown);
-    return good;
-}
-
 std::string Files::default_save_folder() {
     char* path = SDL_GetPrefPath("", "beyond");
     std::string result = path ? path : "saves";
@@ -249,27 +186,47 @@ bool Files::open(const std::string& game_folder, const std::string& save_folder,
     save_folder_ = without_end(save_folder);
     listed_.clear();
     std::vector<uint8_t> list;
-    if (read_file(game_folder_ + "/beyond-files.txt", list)) {
-        std::string_view rest(reinterpret_cast<const char*>(list.data()), list.size());
-        std::vector<std::string> parts;
-        while (!rest.empty()) {
-            const std::string_view line = rest.substr(0, rest.find_first_of("\r\n"));
-            if (split(line, parts) && !parts.empty()) listed_.push_back(join(parts, '/'));
-            rest.remove_prefix(std::min(line.size() + 1, rest.size()));
-        }
-    } else if (!is_folder(game_folder_)) {
+    looks_ = !read_file(game_folder_ + "/beyond-files.txt", list);
+    std::string_view rest(reinterpret_cast<const char*>(list.data()), list.size());
+    std::vector<std::string> parts;
+    while (!rest.empty()) {
+        const std::string_view line = rest.substr(0, rest.find_first_of("\r\n"));
+        if (split(line, parts) && !parts.empty()) listed_.push_back({join(parts, '/')});
+        rest.remove_prefix(std::min(line.size() + 1, rest.size()));
+    }
+    if (looks_ && !is_folder(game_folder_)) {
         error = "there is no folder " + game_folder_;
         return false;
     }
-    std::error_code problem;
-    fs::create_directories(real(save_folder_), problem);
-    if (!is_folder(save_folder_)) {
-        error = "the save folder " + save_folder_ + " cannot be made" + (problem ? ": " + problem.message() : "");
+    const auto package = std::make_shared<FileReader>();
+    const std::string path = game_folder_ + "/" + kPackage;
+    if (package->open(path) && !add_package(package->size(), [package](uint64_t at, uint8_t* to, size_t count) {
+            return package->read(at, to, count);
+        }, error)) {
+        error = path + " cannot be used: " + error;
+        return false;
+    }
+    if (!beyond::make_folder(save_folder_, error)) {
+        error = "the save folder " + save_folder_ + " cannot be made: " + error;
         return false;
     }
 #if defined(__EMSCRIPTEN__)
     open_database(save_folder_.c_str());
 #endif
+    return true;
+}
+
+bool Files::add_package(uint64_t size, Archive::Read read, std::string& error) {
+    constexpr std::string_view kGame = "assets/";  // beside it lie parts of the player for the devices that the author had in mind
+    listed_.erase(std::remove_if(listed_.begin(), listed_.end(), [](const Listed& listed) { return listed.entry >= 0; }), listed_.end());
+    if (!package_.open(size, std::move(read), error)) return false;
+    const std::vector<ArchiveEntry>& entries = package_.entries();
+    for (size_t i = 0; i < entries.size(); i++) {
+        const std::string_view name = entries[i].name;
+        if (name.size() > kGame.size() && name.substr(0, kGame.size()) == kGame) {
+            listed_.push_back({std::string(name.substr(kGame.size())), static_cast<int>(i)});
+        }
+    }
     return true;
 }
 
@@ -296,28 +253,19 @@ const std::string* Files::stand_in(std::string_view name) const {
     return nullptr;
 }
 
-// The real path of a file or folder in one of the two folders. Empty if there is none.
-std::string Files::find_path(std::string_view name, bool folder) const {
+Files::Place Files::find_file(std::string_view name) const {
     std::vector<std::string> parts;
-    if (!split(name, parts) || (parts.empty() && !folder)) return {};
+    if (!split(name, parts) || parts.empty()) return {};
     bool complete = false;
     std::string path = find_below(save_folder_, parts, complete);
-    if (complete && (folder ? is_folder(path) : is_file(path))) return path;
-    if (!listed_.empty()) {
-        const std::string wanted = join(parts, '/');
-        for (const std::string& listed : listed_) {
-            if (!folder) {
-                if (same(listed, wanted)) return game_folder_ + "/" + listed;
-                continue;
-            }
-            // A folder is on the list if something in it is.
-            const std::string beginning = listed.substr(0, wanted.size());
-            if (wanted.empty() || (same(beginning, wanted) && listed[wanted.size()] == '/')) return game_folder_ + "/" + beginning;
-        }
-        return {};
+    if (complete && is_file(path)) return {path};
+    if (looks_) path = find_below(game_folder_, parts, complete);
+    if (looks_ && complete && is_file(path)) return {path};
+    const std::string wanted = join(parts, '/');
+    for (const Listed& listed : listed_) {
+        if (same(listed.name, wanted)) return listed.entry < 0 ? Place{game_folder_ + "/" + listed.name} : Place{{}, listed.entry};
     }
-    path = find_below(game_folder_, parts, complete);
-    return complete && (folder ? is_folder(path) : is_file(path)) ? path : std::string();
+    return {};
 }
 
 // The real path for writing. Empty if the name cannot be used.
@@ -331,9 +279,20 @@ std::string Files::save_path(std::string_view name, std::string& error) const {
     return find_below(save_folder_, parts, complete);
 }
 
-bool Files::exists(std::string_view name) const { return stand_in(name) || !find_path(name, false).empty(); }
+bool Files::exists(std::string_view name) const { return stand_in(name) || find_file(name).found(); }
 
-bool Files::folder_exists(std::string_view name) const { return !find_path(name, true).empty(); }
+bool Files::folder_exists(std::string_view name) const {
+    std::vector<std::string> parts;
+    if (!split(name, parts)) return false;
+    bool complete = false;
+    if (is_folder(find_below(save_folder_, parts, complete)) && complete) return true;
+    if (looks_ && is_folder(find_below(game_folder_, parts, complete)) && complete) return true;
+    // A folder is on the list if something in it is.
+    const std::string beginning = join(parts, '/') + "/";
+    return std::any_of(listed_.begin(), listed_.end(), [&](const Listed& listed) {
+        return parts.empty() || same(std::string_view(listed.name).substr(0, beginning.size()), beginning);
+    });
+}
 
 bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
     if (const std::string* text = stand_in(name)) {
@@ -341,8 +300,48 @@ bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
         return true;
     }
     contents.clear();
-    const std::string path = find_path(name, false);
-    return !path.empty() && read_file(path, contents);
+    const Place place = find_file(name);
+    if (place.entry < 0) return place.found() && read_file(place.path, contents);
+    std::string error;
+    if (package_.read(package_.entries()[static_cast<size_t>(place.entry)], contents, error)) return true;
+    log_line("%s: %s", kPackage, error.c_str());
+    contents.clear();
+    return false;
+}
+
+bool Files::find_size(std::string_view name, size_t& size) const {
+    if (const std::string* text = stand_in(name)) {
+        size = text->size();
+        return true;
+    }
+    const Place place = find_file(name);
+    if (place.entry >= 0) {
+        size = package_.entries()[static_cast<size_t>(place.entry)].size;
+        return true;
+    }
+    FileReader file;
+    if (!place.found() || !file.open(place.path)) return false;
+    size = static_cast<size_t>(file.size());
+    return true;
+}
+
+bool Files::read(std::string_view name, uint8_t* to, size_t size) const {
+    if (const std::string* text = stand_in(name)) {
+        if (text->size() != size) return false;
+        memcpy(to, text->data(), size);
+        return true;
+    }
+    const Place place = find_file(name);
+    if (place.entry < 0) {
+        FileReader file;
+        return place.found() && file.open(place.path) && file.size() == size && file.read(0, to, size);
+    }
+    const ArchiveEntry& entry = package_.entries()[static_cast<size_t>(place.entry)];
+    std::string error;
+    if (entry.size != size) return false;
+    if (package_.read(entry, to, error)) return true;
+    log_line("%s: %s", kPackage, error.c_str());
+    return false;
 }
 
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
@@ -392,13 +391,7 @@ bool Files::remove(std::string_view name, std::string& error) {
 
 bool Files::make_folder(std::string_view name, std::string& error) {
     const std::string path = save_path(name, error);
-    if (path.empty()) return false;
-    std::error_code problem;
-    fs::create_directories(real(path), problem);
-    if (!is_folder(path)) {
-        error = problem.message();
-        return false;
-    }
+    if (path.empty() || !beyond::make_folder(path, error)) return false;
     tell_database();
     return true;
 }
@@ -419,17 +412,14 @@ std::vector<std::string> Files::find(std::string_view pattern, bool folders) con
         names.insert(names.end(), found.begin(), found.end());
     };
     add_from(save_folder_);
-    if (listed_.empty()) {
-        add_from(game_folder_);
-    } else {
-        const std::string beginning = parts.empty() ? std::string() : join(parts, '/') + "/";
-        for (const std::string& listed : listed_) {
-            if (!same(std::string_view(listed).substr(0, beginning.size()), beginning)) continue;
-            const std::string rest = listed.substr(beginning.size());
-            const size_t end = rest.find('/');
-            const std::string name = rest.substr(0, end);
-            if ((folders || end == rest.npos) && fits(name, wanted)) names.push_back(name);
-        }
+    if (looks_) add_from(game_folder_);
+    const std::string beginning = parts.empty() ? std::string() : join(parts, '/') + "/";
+    for (const Listed& listed : listed_) {
+        if (!same(std::string_view(listed.name).substr(0, beginning.size()), beginning)) continue;
+        const std::string rest = listed.name.substr(beginning.size());
+        const size_t end = rest.find('/');
+        const std::string name = rest.substr(0, end);
+        if (!name.empty() && (folders || end == rest.npos) && fits(name, wanted)) names.push_back(name);
     }
     std::sort(names.begin(), names.end(), in_order);
     names.erase(std::unique(names.begin(), names.end(), [](const auto& a, const auto& b) { return same(a, b); }), names.end());

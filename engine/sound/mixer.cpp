@@ -80,8 +80,8 @@ void Mixer::prepare_samples(Sound& sound) {
     // With zeros, so that the system really gives the memory now and not when the sound thread writes to it.
     sound.memory.reset(new int16_t[size_t(sound.channels) * size_t(sound.frames)]());
     sound.samples = sound.memory.get();
-    Order order;
-    order.kind = Order::kDecode;
+    SoundOrder order;
+    order.kind = SoundOrder::kDecode;
     order.sound = &sound;
     order.stream = decoders_[size_t(sound.setup)].ahead.get();
     send(order);
@@ -129,8 +129,8 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     booking.gain = fixed(to_gain(gain));
     booking.pitch = to_pitch(pitch);
 
-    Order order;
-    order.kind = Order::kStart;
+    SoundOrder order;
+    order.kind = SoundOrder::kStart;
     order.slot = slot;
     order.serial = booking.serial;
     order.sound = sound;
@@ -146,7 +146,7 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
 
 void Mixer::stop_slot(int slot) {
     bookings_[slot].number = 0;
-    send(Order::kStop, slot);
+    send(SoundOrder::kStop, slot);
 }
 
 void Mixer::stop(int what) {
@@ -161,12 +161,12 @@ void Mixer::stop_all() {
 
 void Mixer::pause(int what) {
     for (int slot = 0; slot < kVoices; slot++)
-        if (is_meant(slot, what)) send(Order::kPause, slot);
+        if (is_meant(slot, what)) send(SoundOrder::kPause, slot);
 }
 
 void Mixer::resume(int what) {
     for (int slot = 0; slot < kVoices; slot++)
-        if (is_meant(slot, what)) send(Order::kResume, slot);
+        if (is_meant(slot, what)) send(SoundOrder::kResume, slot);
 }
 
 bool Mixer::is_playing(int what) {
@@ -201,8 +201,8 @@ void Mixer::set_position(int voice, double seconds) {
         Booking& booking = bookings_[slot];
         booking.serial = next_serial_++;
         booking.start = to_frame(sounds_[size_t(booking.sound)], seconds);
-        Order order;
-        order.kind = Order::kMove;
+        SoundOrder order;
+        order.kind = SoundOrder::kMove;
         order.slot = slot;
         order.serial = booking.serial;
         order.frame = booking.start;
@@ -222,8 +222,8 @@ void Mixer::set_pitch(int what, double pitch) {
     for (int slot = 0; slot < kVoices; slot++) {
         if (!is_meant(slot, what)) continue;
         if (what >= kFirstVoice) bookings_[slot].pitch = to_pitch(pitch);
-        Order order;
-        order.kind = Order::kStep;
+        SoundOrder order;
+        order.kind = SoundOrder::kStep;
         order.slot = slot;
         order.step = step(bookings_[slot]);
         send(order);
@@ -264,8 +264,8 @@ void Mixer::set_master_gain(double gain, double milliseconds) { change(master_, 
 
 // Changes a gain here, for whoever asks, and there, where it is heard.
 void Mixer::change(Glide& known, Glide* heard, double gain, double milliseconds) {
-    Order order;
-    order.kind = Order::kGain;
+    SoundOrder order;
+    order.kind = SoundOrder::kGain;
     order.glide = heard;
     order.gain = to_gain(gain);
     order.frames = int64_t(within(milliseconds, 0, 1e9) * kMixRate / 1000);
@@ -291,13 +291,13 @@ void Mixer::advance(double seconds) {
     output_.advance(frames);
 }
 
-void Mixer::send(const Order& order) {
+void Mixer::send(const SoundOrder& order) {
     send_waiting();
     if (!waiting_.empty() || !output_.orders.push(order)) waiting_.push_back(order);
 }
 
-void Mixer::send(Order::Kind kind, int slot) {
-    Order order;
+void Mixer::send(SoundOrder::Kind kind, int slot) {
+    SoundOrder order;
     order.kind = kind;
     order.slot = slot;
     send(order);

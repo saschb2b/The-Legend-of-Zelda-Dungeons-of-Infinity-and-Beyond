@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "system/press.h"
+#include "system/touch_controls.h"
 
 struct _SDL_GameController;
-struct _SDL_Haptic;
 union SDL_Event;
 
 namespace beyond {
@@ -56,8 +56,8 @@ public:
     void set_dead_zone(int slot, double zone);
     double dead_zone(int slot) const;
 
-    // The strength of the two motors, 0 to 1, until something else is said or `seconds` are over. A phone without a controller
-    // vibrates itself.
+    // The strength of the two motors, 0 to 1, until something else is said or `seconds` are over. For the buttons on the touch
+    // screen the phone shakes once, and longer the stronger it is.
     void rumble(int slot, double left, double right, double seconds = 1e9);
 
     // For Input. Without `devices` there is only the scripted controller.
@@ -65,6 +65,10 @@ public:
     void stop();
     // Connects a controller called "Script" that presses these buttons.
     void add_script(std::vector<ScriptedPress> presses);
+    // Whether there is any but the buttons on the touch screen.
+    bool any() const;
+    // Before each step: those buttons, a controller called "Touch" in the first slot as long as they are `there`.
+    void set_touch(bool there, const TouchControls::Held& held);
     void handle(const SDL_Event& event, bool focused);
     void begin_step(int64_t step, bool focused);
     void release_all();
@@ -75,7 +79,8 @@ private:
 
     struct Slot {
         _SDL_GameController* device = nullptr;
-        bool scripted = false;
+        bool scripted = false;      // the one that a test plays
+        bool touched = false;       // the buttons on the touch screen
         int32_t instance = -1;      // SDL's number for the device as long as it is connected
         std::string name, guid, mapping;
         Press buttons[kButtons + kExtras];
@@ -91,6 +96,8 @@ private:
     };
 
     const Slot* get(int slot) const;
+    static void make(Slot& slot, const char* name);
+    void stop_pulse();
     Slot* find(int32_t instance);
     const Press* press(int slot, int button) const;
     void connect(int device);
@@ -100,10 +107,9 @@ private:
 
     Slot slots_[kSlots];
     std::vector<ScriptedPress> script_;
+    int pause_ = 0;                  // steps until the touch screen may take the first slot
+    bool pulsing_ = false;           // the phone
     bool devices_ = false;
-#if defined(__ANDROID__)
-    _SDL_Haptic* phone_ = nullptr;
-#endif
 };
 
 }  // namespace beyond

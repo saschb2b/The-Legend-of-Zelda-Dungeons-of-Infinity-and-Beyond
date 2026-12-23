@@ -20,7 +20,7 @@ struct Voice {
 
     Sound* sound = nullptr;          // null while the place is free
     VorbisStream* stream = nullptr;  // for a sound without samples
-    uint32_t serial = 0;             // see Order
+    uint32_t serial = 0;             // see SoundOrder
     bool loops = false;
     bool paused = false;
     Glide volume;                    // its own gain, one of four that are multiplied

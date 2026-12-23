@@ -2,10 +2,13 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 #include "system/controllers.h"
 #include "system/keyboard.h"
 #include "system/pointers.h"
+#include "system/touch_controls.h"
 
 namespace beyond {
 
@@ -36,12 +39,22 @@ public:
     Keyboard keyboard;
     Pointers pointers;
     Controllers controllers;
+    // The buttons on the touch screen. While they are there, they are also a controller called "Touch" in the first slot.
+    TouchControls touch;
+
+    // Fingers that a test puts on the screen.
+    void add_fingers(std::vector<ScriptedFinger> fingers) { script_ = std::move(fingers); }
 
     // For take_events().
     void handle(const SDL_Event& event, const Window& window);
     void set_focus(bool focused);
+    // The buttons on the touch screen find their places in the window and give the game its own.
+    void arrange(Window& window);
 
 private:
+    bool take_finger(const SDL_Event& event, const Window& window);
+
+    std::vector<ScriptedFinger> script_;
     bool devices_ = false;
     bool window_focused_ = true;  // right now
     bool lost_ = false;           // since the last step

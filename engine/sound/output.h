@@ -36,11 +36,11 @@ public:
 
 private:
     void take_orders(bool heard);
-    void start(const Order& order);
+    void start(const SoundOrder& order);
     void end(Voice& voice);
     void make(float* stereo, int count, float goal);
     void add_voices(int count);
-    void decode(const Order& order);
+    void decode(const SoundOrder& order);
     void decode_ahead(int64_t frames);
     void tell();
 

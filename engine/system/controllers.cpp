@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "system/platform.h"
+
 namespace beyond {
 
 namespace {
@@ -52,40 +54,64 @@ bool Controllers::start(bool devices) {
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");     // buttons go by their place
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");     // Input decides about that
     SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+    SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");                // it is a keyboard then, and so are the phones' fingerprint sensors
 #if defined(_WIN32)
     // In Wine a thread of this library goes on for a moment after SDL has unloaded it, and crashes. So it stays loaded.
     SDL_LoadObject("XInput1_4.dll");
 #endif
     devices_ = SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;  // SDL then reports those that are connected already
-#if defined(__ANDROID__)
-    if (SDL_InitSubSystem(SDL_INIT_HAPTIC) == 0 && SDL_NumHaptics() > 0) phone_ = SDL_HapticOpen(0);
-    if (phone_ && SDL_HapticRumbleInit(phone_) != 0) SDL_HapticClose(phone_), phone_ = nullptr;
-#endif
     return devices_;
 }
 
 void Controllers::stop() {
     for (Slot& slot : slots_) disconnect(slot);
-#if defined(__ANDROID__)
-    if (phone_) SDL_HapticClose(phone_);
-#endif
     if (devices_) SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
     *this = {};
 }
 
-void Controllers::add_script(std::vector<ScriptedPress> presses) {
-    script_ = std::move(presses);
-    Slot& slot = slots_[0];
+// A controller without a device.
+void Controllers::make(Slot& slot, const char* name) {
     slot = {};
-    slot.scripted = true;
-    slot.name = "Script";
+    slot.name = name;
     slot.guid = "none";
     slot.mapping = "no mapping";
 }
 
+void Controllers::add_script(std::vector<ScriptedPress> presses) {
+    script_ = std::move(presses);
+    make(slots_[0], "Script");
+    slots_[0].scripted = true;
+}
+
+bool Controllers::any() const {
+    return std::any_of(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.device || slot.scripted; });
+}
+
+void Controllers::set_touch(bool there, const TouchControls::Held& held) {
+    Slot& slot = slots_[0];
+    if (pause_ > 0) pause_--;
+    if (there && !slot.touched && pause_ == 0 && !slot.device && !slot.scripted) {
+        make(slot, "Touch");
+        slot.touched = true;
+    }
+    if (!slot.touched) return;
+    if (!there) {
+        slot.touched = false;
+        stop_pulse();
+        return;
+    }
+    for (int button = 0; button < kButtons; button++) {
+        if (held.begun >> button & 1) {
+            slot.buttons[button].set(false);
+            slot.buttons[button].set(true);
+        }
+        slot.buttons[button].set(held.now >> button & 1);
+    }
+}
+
 const Controllers::Slot* Controllers::get(int slot) const {
     if (slot < 0 || slot >= kSlots) return nullptr;
-    return slots_[slot].device || slots_[slot].scripted ? &slots_[slot] : nullptr;
+    return slots_[slot].device || slots_[slot].scripted || slots_[slot].touched ? &slots_[slot] : nullptr;
 }
 
 Controllers::Slot* Controllers::find(int32_t instance) {
@@ -106,7 +132,7 @@ void Controllers::connect(int device) {
     Slot* place = nullptr;
     int best = 0;
     for (Slot& slot : slots_) {
-        const int fits = slot.device || slot.scripted ? 0 : slot.guid == guid ? 3 : slot.guid.empty() ? 2 : 1;
+        const int fits = slot.device || slot.scripted || slot.touched ? 0 : slot.guid == guid ? 3 : slot.guid.empty() ? 2 : 1;
         if (fits > best) best = fits, place = &slot;
     }
     SDL_GameController* controller = place ? SDL_GameControllerOpen(device) : nullptr;
@@ -128,6 +154,8 @@ void Controllers::connect(int device) {
 }
 
 void Controllers::disconnect(Slot& slot) {
+    // The game's input library only sees that the first slot has another controller if nobody was there for 5 steps.
+    if (slot.device) pause_ = 10;
     if (slot.device) SDL_GameControllerClose(slot.device);
     std::string guid = std::move(slot.guid);
     slot = {};
@@ -155,12 +183,12 @@ std::string Controllers::mapping(int slot) const {
 
 int Controllers::button_count(int slot) const {
     const Slot* one = get(slot);
-    return !one ? 0 : one->scripted ? kButtons : static_cast<int>(one->own_buttons.size());
+    return !one ? 0 : one->device ? static_cast<int>(one->own_buttons.size()) : kButtons;
 }
 
 int Controllers::axis_count(int slot) const {
     const Slot* one = get(slot);
-    return !one ? 0 : one->scripted ? kLastAxis - kFirstAxis + 1 : static_cast<int>(one->own_axes.size());
+    return !one ? 0 : one->device ? static_cast<int>(one->own_axes.size()) : kLastAxis - kFirstAxis + 1;
 }
 
 int Controllers::hat_count(int slot) const {
@@ -228,21 +256,23 @@ double Controllers::dead_zone(int slot) const {
 void Controllers::rumble(int slot, double left, double right, double seconds) {
     left = std::clamp(left, 0.0, 1.0);
     right = std::clamp(right, 0.0, 1.0);
-#if defined(__ANDROID__)
-    if (phone_ && !connected(slot)) {
-        const double strength = std::max(left, right);
-        const Uint32 length = static_cast<Uint32>(std::min(seconds, 5.0) * 1000);
-        if (strength > 0) SDL_HapticRumblePlay(phone_, static_cast<float>(strength), length);
-        else SDL_HapticRumbleStop(phone_);
-    }
-#endif
     if (!connected(slot) || slots_[slot].scripted) return;
     Slot& one = slots_[slot];
+    if (one.touched) {
+        pulsing_ = left > 0 || right > 0;
+        pulse(std::max(left, right));
+        return;
+    }
     if (one.left != left || one.right != right) one.renew_at = 0;
     one.left = left;
     one.right = right;
     one.rumble_end = now() + seconds;
     renew_rumble(one, true);
+}
+
+void Controllers::stop_pulse() {
+    if (pulsing_) pulse(0);
+    pulsing_ = false;
 }
 
 // The motors are only told to run for a second at most, and then again and again, so that they stop when the program does.
@@ -331,6 +361,7 @@ void Controllers::begin_step(int64_t step, bool focused) {
 }
 
 void Controllers::release_all() {
+    stop_pulse();
     for (Slot& slot : slots_) {
         for (Press& button : slot.buttons) button.set(false);
         for (Press& button : slot.own_buttons) button.set(false);

@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "system/window.h"
+#include "tests/no_window.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -70,7 +71,12 @@ void check_drawing(const char* kind, bool embedded) {
     if (!text || !colour || !clear || !read) return;
     const char* version = text(0x1F02);
     printf("      %s: %s\n", kind, version);
-    check((std::strncmp(version, "OpenGL ES", 9) == 0) == embedded, std::string(kind) + " is what it says");
+    const bool is_embedded = std::strncmp(version, "OpenGL ES", 9) == 0;
+#if defined(_WIN32) || defined(__APPLE__)  // many computers have no OpenGL ES there, then it is a normal one, too
+    check(embedded || !is_embedded, std::string(kind) + " is what it says");
+#else
+    check(is_embedded == embedded, std::string(kind) + " is what it says");
+#endif
     uint8_t pixel[4] = {};
     colour(1, 0.2f, 0, 1);
     clear(0x4000);
@@ -106,6 +112,36 @@ void check_turn(int degrees, bool swapped, const float (&corners)[4][2]) {
     SDL_setenv("BEYOND_TURN", "", 1);
 }
 
+// The game may have only a part of the window. Then the pointers' places count from there, also outside of it.
+void check_part(int degrees) {
+    const std::string name = "a part of a window that is turned by " + std::to_string(degrees);
+    SDL_setenv("BEYOND_TURN", std::to_string(degrees).c_str(), 1);
+    Window window;
+    WindowSettings settings = settings_for(640, 480);
+    settings.pretends = true;
+    settings.touch = {0, 0, 2.5f, 1, 2, 3, 4};
+    if (!open(window, settings, name)) return;
+    const TouchScreen& screen = window.touch_screen();
+    check(screen.width == 640 && screen.height == 480 && screen.density == 2.5f, name + ", what the buttons get to know");
+    check(screen.left == 1 && screen.top == 2 && screen.right == 3 && screen.bottom == 4, name + ", the edges");
+    window.show_game_in({40, 60, 560, 315});
+    check(window.width() == 560 && window.height() == 315 && window.game().x == 40 && window.game().y == 60, name + ", the game's size");
+    check(window.whole_width() == 640 && window.whole_height() == 480, name + ", all of it");
+    // The middle stays the middle, however the display is turned.
+    float x = 0.5f, y = 0.5f;
+    window.finger_to_picture(x, y);
+    check(std::fabs(x - 280) < 0.01f && std::fabs(y - 180) < 0.01f, name + ", a finger for the game");
+    x = y = 0.5f;
+    window.finger_to_window(x, y);
+    check(std::fabs(x - 320) < 0.01f && std::fabs(y - 240) < 0.01f, name + ", the same finger for the buttons");
+    x = static_cast<float>(window.pixel_width()) / 2;
+    y = static_cast<float>(window.pixel_height()) / 2;
+    window.mouse_to_picture(x, y);
+    check(std::fabs(x - 280) < 0.01f && std::fabs(y - 180) < 0.01f, name + ", the mouse");
+    window.close();
+    SDL_setenv("BEYOND_TURN", "", 1);
+}
+
 void check_events() {
     Window window;
     WindowSettings settings = settings_for(800, 600);
@@ -135,9 +171,10 @@ void check_events() {
     check(window.take_change(), "it may be on another display now");
 
     check(!window.full_screen(), "it is a window");
+    window.show_game_in({0, 0, 800, 450});
     window.set_full_screen(true);
     take(window);
-    const Rectangle display = window.display();
+    const Display display = window.display();
     check(window.full_screen() && window.width() == display.width && window.height() == display.height, "full screen");
     window.set_full_screen(false);
     take(window);
@@ -189,14 +226,14 @@ void check_failure() {
     check(!opened && !error.empty(), "without a video driver");
     printf("      %s\n", error.c_str());
     window.close();
-    SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
+    show_nothing();
     if (open(window, settings, "the same window works afterwards")) window.close();
 }
 
 }  // namespace
 
 int main(int, char**) {
-    SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);  // whatever the caller says: nothing may appear
+    show_nothing();
     check_drawing("OpenGL ES", true);
     check_drawing("a normal OpenGL", false);
     // Which corner of the picture lies in the window's corners: left top, right top, left bottom, right bottom.
@@ -204,6 +241,7 @@ int main(int, char**) {
     check_turn(90, true, {{0, 1}, {0, 0}, {1, 1}, {1, 0}});
     check_turn(180, false, {{1, 1}, {0, 1}, {1, 0}, {0, 0}});
     check_turn(270, true, {{1, 0}, {1, 1}, {0, 0}, {0, 1}});
+    for (const int degrees : {0, 90, 180, 270}) check_part(degrees);
     check_events();
     check_fixed();
     check_messages();

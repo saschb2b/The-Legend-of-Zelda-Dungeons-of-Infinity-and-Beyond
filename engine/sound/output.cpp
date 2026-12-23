@@ -58,44 +58,44 @@ void SoundOutput::advance(int64_t frames) {
 
 // If somebody hears the voices, one that stops or jumps fades out first, into the frames that come next.
 void SoundOutput::take_orders(bool heard) {
-    for (Order order; orders.pop(order);) {
+    for (SoundOrder order; orders.pop(order);) {
         Voice& voice = voices_[order.slot];
         const bool fades = heard && voice.sound && !voice.paused;
         switch (order.kind) {
-            case Order::kStart:
+            case SoundOrder::kStart:
                 start(order);
                 break;
-            case Order::kStop:
+            case SoundOrder::kStop:
                 if (fades) voice.fade_out(left_ + held_, right_ + held_);
                 end(voice);
                 break;
-            case Order::kPause:
+            case SoundOrder::kPause:
                 if (fades && !voice.fade_out(left_ + held_, right_ + held_)) end(voice);
                 voice.paused = true;
                 break;
-            case Order::kResume:
+            case SoundOrder::kResume:
                 voice.paused = false;
                 break;
-            case Order::kMove:
+            case SoundOrder::kMove:
                 if (fades) voice.fade_out(left_ + held_, right_ + held_);
                 voice.serial = order.serial;
                 voice.go_to(order.frame);
                 if (!voice.sound) end(voice);  // it ended before the order came
                 break;
-            case Order::kStep:
+            case SoundOrder::kStep:
                 voice.step = order.step;
                 break;
-            case Order::kGain:
+            case SoundOrder::kGain:
                 order.glide->go(order.gain, order.frames, time_);
                 break;
-            case Order::kDecode:
+            case SoundOrder::kDecode:
                 decode(order);
                 break;
         }
     }
 }
 
-void SoundOutput::start(const Order& order) {
+void SoundOutput::start(const SoundOrder& order) {
     Voice& voice = voices_[order.slot];
     voice = Voice();
     voice.sound = order.sound;
@@ -145,7 +145,7 @@ void SoundOutput::add_voices(int count) {
     held_ += count;
 }
 
-void SoundOutput::decode(const Order& order) {
+void SoundOutput::decode(const SoundOrder& order) {
     order.sound->decoder = order.stream;
     if (first_) last_->next_to_decode = order.sound;
     else first_ = order.sound;
