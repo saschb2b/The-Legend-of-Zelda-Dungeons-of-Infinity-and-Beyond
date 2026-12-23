@@ -2,6 +2,12 @@
 
 GameMaker's own handheld player was run with our test scripts, seeds and buttons, and wrote down what happened. `tools/check.py` runs the same cases in our engine and compares line by line and pixel by pixel. That is the definition of correct.
 
+Whoever does not have the recordings can run the small tests, the ones that need no game. GitHub does it for every change, built with GCC and with Clang:
+
+```
+engine/tools/small_tests.py .build/engine
+```
+
 The recordings and the test copies of the game contain parts of the game, so they are not in the repository. They lie in `.build/reference` (while the engine is being written: `own-reference` next to this checkout):
 
 | Path | Contents |
@@ -24,21 +30,100 @@ The recordings and the test copies of the game contain parts of the game, so the
 | `walk/*` | Eight floors with random buttons: walking, fighting, items |
 | `screens/*` | Whole pictures of menus, rooms and effects at 1280 x 960 |
 
-A case that is known to differ says why under `known`.
+The scripts in `game/` are newer than the recordings, so `check.py` needs a program that has none and interprets those of the test copies:
+
+```
+cmake -S engine -B .build/plain -G Ninja -DCMAKE_BUILD_TYPE=Release -DBEYOND_SCRIPTS= && cmake --build .build/plain
+engine/tools/check.py language
+```
+
+The usual program does it as well if it is told to: `check.py --program .build/engine/beyond --with=--interpret`. The small tests are the same in both.
+
+`check.py` calls a case `ok` if everything is equal, `near` if it only differs where `tools/known.json` explains it, and BAD otherwise. That file is the list of all differences that stay, with the reason and the lines or the number of pixels that may differ. It has the order of names in a struct's JSON and the bytes of a compressed buffer (`language/*`), one spike (`tour/7`), and in pictures what graphics processors round differently.
+
+In `tour12/13` and `walk/1` the game itself has a mistake and GameMaker's player ended with an error. Ours has to end in the same step.
 
 `tests/core_numbers.cpp` and `tests/world_shapes.cpp` ask the functions of `core/` and `world/shapes.h` directly what `language/random`, `shuffle`, `math`, `strings` and `probe/collide*`, `masks`, `edge`, `motion`, `v*` hold. They need no running engine, only the reference folder: `DIR/test_world_shapes .build/reference`. `tests/recordings.h` reads the recorded lines, also for further tests.
 
 `DIR/test_data_game .build/reference` reads every game and sound file of the reference folder, and damaged copies of them. `tests/data_compare.py DIR .build/reference` compares every number that `data/` reads with `tools/gamefile.py`, and the pictures, zlib and base64 of `core/` with Python's (it needs Pillow).
+
+The original and our additions need `original/game.droid`, `original/zeldadoi.zip` and `additions/` in the reference folder. The last has the additions as they were for the recorded game, in the present format.
+
+- `tests/data_compare.py DIR .build/reference additions` packs these and `game/`, and calls `test_data_additions`. The original with the old pack has to be the recorded game: every number, every pixel, the length of every sound. Every word of the list is broken once, then the whole pack at random. Python then compares every value of the original with the pack of today, done a second time from the text and the pictures. `DIR/test_data_additions damage .build/reference PACK 4000` with `-DBEYOND_CHECKS=ON` looks for wrong memory.
+- `DIR/test_draw_additions .build/reference DIR/compare/additions/old.pack DIR/compare/additions/new.pack` draws the new sprites, fonts and tiles with Mesa's software renderer.
+- `DIR/test_core_archive` makes ZIP files, whole and in pieces, hostile and damaged. `tests/data_compare.py DIR .build/reference archive` compares with Python's `zipfile`.
+- `DIR/test_system_package [FOLDER]` reads small packages. `DIR/test_system_package all FOLDER UNPACKED` compares every file and many searches in the real one with what `unzip` made of it.
+- `DIR/test_app_setup [FOLDER]` makes `zeldadoi.port` from a small package, in pieces of all sizes, broken off, damaged, with a full disk, and measures the memory. `DIR/test_app_setup package zeldadoi.zip zeldadoi.port [FOLDER]` does it with the real one, `slow` instead of `package` only says how long the program stands still, for a slow disk like one that Docker makes with `--device-write-bps /dev/DISK:10mb`.
+- `DIR/test_app_run .build/reference FOLDER zeldadoi.zip PACK` also installs the real package and runs the game out of it.
+
+`DIR/test_world_stage .build/reference FOLDER [CASE …] [--time]` runs recorded cases like `check.py`, but in one process, without a window, a graphics driver and sound: also in a debugger and with `-DBEYOND_CHECKS=ON`, where `lists`, `probe`, `trace` and a few of `tour` and `walk` should report nothing after a change in `world/`. Without a name it takes `lists`, `probe` and `trace`. It shows the first lines that differ and leaves out pictures. OpenGL is there replaced by functions that do nothing, and all pixels that are read back are white (`tests/blind_gl.h`), because the game makes masks out of surfaces that it has filled with white. `--time` says how long the steps took without the drawing, and the questions about collisions in them.
+
+This is also the test for other processors, because it needs nothing but the reference folder. Of a build for the browser (32 bits) node runs it, like most small tests: `node DIR/test_world_stage.js .build/reference FOLDER lists probe trace tour walk`. A build for ARM runs with `qemu-aarch64`, a tour takes some ten seconds. On both every case is equal, with the scripts of the game file and with those that were [compiled into the program](#the-scripts-as-c).
+
+The programs for Windows run on Linux with Wine, a hidden display (`Xvfb`) and Mesa. All small tests that are built for Windows are right there, and the cases are as on Linux: give `check.py --program` a script that says `exec wine beyond.exe "$@"`. What to look at when one is not: the functions of Microsoft's and MinGW's C library, which come close where others are exact (`core/fused.h`) or lack something (`strftime` with `%e`).
+
+`test_world_bodies` and `test_world_tree` need neither the game nor the recordings. They ask the boxes of instances and their search tree for hits after thousands of random changes, and compare with looking at each instance by itself.
 
 `tests/script_values.cpp` and `tests/script_calls.cpp` need neither the game nor the recordings: values, circles, shapes and JSON, then calls, errors, `with` and constructors in small scripts that are written in GameMaker's instructions (`tests/script_maker.h`). The others need the reference folder:
 
 - `DIR/test_script_translate .build/reference` translates every script of the four games. `DIR/test_script_translate show GAME NAME` prints a function, GameMaker's instructions with ours below them.
 - `DIR/test_script_battery .build/reference` runs the start codes and the parts of `language` and `probe` that try the language. `tests/script_library.h` has stand-ins for the world and the functions of other folders.
 - `DIR/test_script_speed .build/reference` measures the start, a new dungeon, a step of everything in it and some functions. With a name as second argument it prints which instructions and functions ran how often.
-- `DIR/test_script_nonsense .build/reference` runs all code of the game with values that make no sense, while the functions of the library give anything, fail and change what they can. Afterwards nothing may be lost or let go of twice. Run it after every change in `script/`, also with `-DBEYOND_CHECKS=ON` and with other seeds (second argument). It needs Linux.
+- `DIR/test_script_nonsense .build/reference` runs all code of the game with values that make no sense, while the functions of the library give anything, fail and change what they can. Afterwards nothing may be lost or let go of twice. Run it after every change in `script/`, also with `-DBEYOND_CHECKS=ON` and with other seeds (second argument). It needs Linux. `test_native_nonsense` does the same with the scripts as C++ code, see [below](#the-scripts-as-c).
 
-`tests/system_*.cpp` and `tests/app_*.cpp` need neither the game nor the recordings, and no window appears. `test_system_clock` plays against simulated displays, `test_system_clock all` prints what it found for each. `test_system_controllers` makes controllers inside SDL (2.24 or newer). `test_system_files full FOLDER` fills a small disk, for example one that Docker makes with `--tmpfs /small:size=2m`.
+For numbers, texts and data there are two tests. Both run on the real game file and write to `FOLDER`, which has to be empty:
+
+- `DIR/test_library_data .build/reference FOLDER` runs the start codes and `INIT` and says how long they take. Then it runs all parts of `language` and the parts `w*` of `probe` in one go, and compares what they write byte by byte with the recordings. With a part of a name as third argument, like `math`, it runs only those and prints every line that differs. It leaves out what is known to differ: three lines with the order of a struct's names and one with the size and checksum of a compressed buffer.
+- `DIR/test_library_files .build/reference FOLDER` asks what no recording has: lists, maps, queues and grids at and beyond their ends, all types of buffers, checksums, text files, ini files that players have edited, an old `Users` file with base64, zlib and JSON, names of files, the calendar from 1970 to 2101.
+
+`tests/library_engine.h` makes an `Engine` for the tests of `library/`: the real game file, no window, no OpenGL, no sound device. `DIR/test_library_system .build/reference FOLDER` calls all functions for sound, controllers, keyboard, pointer, window and system like a script does, and says which names of the game nobody knows. `DIR/test_app_run .build/reference FOLDER` runs the whole program several times in a row: game files that are missing or damaged, the options for tests, script errors, the end. Both write to `FOLDER`.
+
+`DIR/test_library_frame .build/reference FOLDER [FLOOR]` goes through the rooms of a floor (1 to 13) as `screens/floor-*` do, with Mesa's software renderer and no window. It counts the calls of OpenGL and measures the processor time of the pictures, and tries the place where the HD-2D view takes over layers and single things. `FOLDER` has to be empty, else an earlier game goes on. The results are in [PICTURE.md](PICTURE.md#speed).
+
+The HD-2D view has no recordings of GameMaker to be compared with, because it is ours. These look after it ([VIEW.md](VIEW.md#tests)):
+
+- `test_view_relief`, `test_view_props`, `test_view_light` and `test_view_quality` need neither the game nor a window: heights, scenery, lamps, moods, the choice of quality.
+- `test_draw_recordings` tries what the view needs of `Graphics`: drawings that are kept and drawn later, shaders in place of others, meshes, surfaces with less detail. No game, no window.
+- `DIR/test_view_frame .build/reference FOLDER [FLOOR] [WIDTH HEIGHT] [shaders | hardware]` goes through the rooms of a floor like `test_library_frame`, in all three qualities. It counts what the view asks of OpenGL, and fails if it asks for too much or leaves something behind.
+- With and without the view the game has to write the same. Put `HD2D="1"` or `"0"` into `options.ini` of a recorded case and compare what comes out.
+
+`tests/system_*.cpp`, `test_app_options`, `test_app_setup`, `test_app_screen` and `test_app_touch` need neither the game nor the recordings, and no window appears. With `-DBEYOND_CHECKS=ON` the ones that open a window (`test_app_screen`, `test_app_touch`, `test_app_run`) end with a report of 500 to 900 bytes that were never given back. These are Mesa's. `test_system_clock` plays against simulated displays, `test_system_clock all` prints what it found for each. `test_system_controllers` makes controllers inside SDL (2.24 or newer). `test_system_touch_controls` puts the buttons for touch screens on some 1,500 screens, compares their places and movements with those that Chrome gave the website's, and lets random fingers play for a million steps. A picture with them: `beyond --touch 3 --screen 2400x1080 --hidden --steps 100 --shots 99 FOLDER`. `test_system_files full FOLDER` fills a small disk, for example one that Docker makes with `--tmpfs /small:size=2m`.
 
 Good order while building: `language`, `probe/v probe/w`, `probe/collide probe/masks probe/edge`, `lists probe/order probe/steps`, `trace`, `tour/1`, all tours and walks, `pictures`, `screens`.
 
+Pictures were recorded with Mesa's software renderer and are only compared with it. Every pixel has to be the same, to the last step of its colour. A graphics card rounds differently, with it nearly every picture differs by some hundred pixels, and with a processor that cannot multiply and add in one step (FMA) some twenty differ in each. For everything else the graphics card gives the same results and is 40 times faster:
+
+```
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy engine/tools/check.py language lists probe tour trace walk                 about a minute
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 engine/tools/check.py pictures screens     about ten minutes
+```
+
+The player that was recorded ran on a 64-bit ARM processor with Mesa 22.3. On a PC some of the picture cases are `near`, because Mesa rounds in other places there. `tools/check_arm.sh REFERENCE BUILD CASE …` makes a computer like the recorded one inside Docker, with an emulated processor. There every pixel that we compared is the same: all of `pictures/*`, the menus, the water of the title and the fading titles of the floors. It is slow. Take it for a picture that differs on a PC when nobody knows why: if it also differs there, we have a mistake.
+
+The recordings were made with a file `patch-version.txt` (`2.2.4`) beside the game, which the menu shows. `check.py` puts it into the save folder.
+
 `tools/check.py` keeps what each case wrote under `.build/check/NAME`, with the exact command in `command.txt`. For pictures it puts GameMaker's, ours and the difference side by side.
+
+`tools/random_play.py PROGRAM PROGRAM` plays all floors with random buttons and compares what two programs write: one with interpreted and one with compiled scripts, or one with a change and one without it. `--things` also gives Link items and puts enemies beside him, `--view` switches the HD-2D view on. No recording says what is right there, but it runs more of the game than the cases do. With one program that was built with `-DBEYOND_CHECKS=ON` it looks for mistakes in the engine. The script errors that it lists are mostly the game's own: `--things` gives it combinations that its author never saw.
+
+## The scripts as C++
+
+For this comparison the program needs the scripts of the test copies. `scripts/copies.py engine` in the reference folder writes them as text, each copy with its `names.json`: `scripts/oracle`, `scripts/pictures` and `scripts/trace`. Each becomes a program of its own:
+
+```
+cmake -S engine -B .build/oracle -G Ninja -DBEYOND_SCRIPTS=$PWD/.build/reference/scripts/oracle \
+  '-DBEYOND_COMPILE_OPTIONS=--lenient;--leave-out;LinkSprites_*;__LinkSprites'
+cmake --build .build/oracle
+engine/tools/check.py --program .build/oracle/beyond language lists probe tour tour12 walk
+```
+
+`pictures` is for the cases `pictures` and `screens`, `trace` for `trace`. `trace` was recorded with an older test script, so more has to stay in its game file: add `;__Init;__Users;DialogueBoxes;oInit;oRender;oNovaStage;oNovaProbe;oNovaChild;oNovaOther`. What is left out is interpreted. `--lenient` is there because these scripts have some mistakes of the author, like a call of a function that he never wrote.
+
+`test_world_stage` in the same folder has these scripts, too. `check.py --with=--interpret` runs the same program with its interpreter. Both ways have to write the same files, whether a case is equal to GameMaker or not: give each a folder with `--keep` and compare them with `diff -r -x command.txt`. Over all 146 cases only the words of two error reports differ (`tour12/13`, `walk/1`).
+
+- `tests/native_mistakes.py` needs nothing. It lets the compiler read scripts with every mistake that it knows, and looks whether it names the right line.
+- `tests/native_bytecode.py GAME_FILE SCRIPTS NAMES.json` needs no program. It compares how the compiler has read the scripts with GameMaker's bytecode of the same scripts: every constant, variable, call and operator in its order. Of the recorded game all 3587 pieces of code are equal, those of the libraries included. Of the test scripts 3 are not, because GameMaker has worked out `7 div 2` and `-1 / 3` itself and makes a struct inside of an array somewhere else. Give it the same `--leave-out` as above.
+- `tests/native_library.py` compares `compiler/library.txt` and `compiler/direct.h` with the tables of `library/`: missing functions, numbers of arguments, short ways without a test.
+- `DIR/test_native_direct .build/reference FOLDER` calls the busiest functions of the library by their short way and by their long one, with 146,000 combinations of arguments. Then it starts a second game in the same program.
+- `DIR/test_native_nonsense .build/reference [SEED]` runs every function and event of the C++ code with values that make no sense, in a program that was built with the scripts of `oracle`. For those of `game/` give it a folder whose `game/oracle.droid` is the original game file, with our additions beside it as `game/beyond.pack` (`tools/additions.py`). The functions of the library do their worst, but only what `library.txt` allows them: a function that changes variables without saying so there can leave the C++ code with a value that is gone. Run it with `-DBEYOND_CHECKS=ON` after every change in `script/native*`, `direct.h` and the half of the compiler that writes C++.
+- `DIR/test_native_join` needs no game. It puts C++ code into a small game that has scripts of its own: which names have to agree, whose events count, and that both kinds of code call each other.

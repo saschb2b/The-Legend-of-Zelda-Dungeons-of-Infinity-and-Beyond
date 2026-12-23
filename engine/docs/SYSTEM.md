@@ -22,28 +22,34 @@ The game runs 60 steps a second, whatever the display does (`game_get_speed`, `r
 beyond [options] FOLDER
 ```
 
-`FOLDER` holds the player's unpacked game: `game.droid` (the game file), `audiogroup1.dat`, `audiogroup2.dat`, `data/` and `options.ini`. Files are looked for in the save folder first, then there, whatever the case of their letters. Writing always goes to the save folder.
+`FOLDER` holds the original game: PortMaster's `zeldadoi.port`, or what lies in it unpacked, `game.droid` (the game file), `audiogroup1.dat`, `audiogroup2.dat`, `data/` and `options.ini`. Files are looked for in the save folder first, then there, then in the package, whatever the case of their letters. Writing always goes to the save folder.
 
 | Option | Meaning |
 | --- | --- |
 | `--saves DIR` | Save folder. Default: `beyond` in the place that the system has for apps, like `~/.local/share` or `%APPDATA%` |
 | `--screen WxH` | A window of this size. Default: the whole display |
 | `--window` | A window instead of the full screen. With this or `--screen` the game's own setting for the full screen changes nothing |
-| `--seed N` | `randomize()` uses this number |
+| `--seed N` | The random numbers begin with this seed, and `randomize()` uses it again |
 | `--steps N` | End after N steps, with the clock running on steps |
 | `--input DOWN:BUTTON:UP,…` | Controller buttons held in the steps `DOWN <= n < UP`. A controller called "Script" is connected from the start |
+| `--touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]` | As on a phone, with the [buttons on the screen](#touch-screens): pixels for each unit of a web page (3 on many phones), and pixels at the edges that a notch covers |
+| `--fingers DOWN:X:Y:UP,…` | Fingers that lie on pixel X, Y of the window in the steps `DOWN <= n < UP`. Not with `--input`, whose controller makes the buttons go away. The game listens to them from step 30 on |
 | `--shots N,N,…` | Save the picture shown at the end of these steps as `shot_N.png` |
 | `--shots-to DIR` | Where |
 | `--set OBJECT.NAME=NUMBER@STEP` | Set a variable of every instance of an object at the end of a step |
 | `--game FILE` | Another game file than `game.droid`, for the test copies |
+| `--additions FILE` | The pack with [what our version adds](ADDITIONS.md). Without it the program looks for `beyond.pack` in `FOLDER`, then beside itself. A game file that already has the additions (it has the object `oNovaScreen`), like the test copies, gets none |
+| `--install PACKAGE` | Only make `zeldadoi.port` in `FOLDER` out of PortMaster's `zeldadoi.zip`, and end |
 | `--fast` | As fast as possible, no waiting for the display |
-| `--hidden` | No visible window, no sound device, and only the controller of `--input`. Needs an SDL with the `offscreen` driver, which the ones for Windows and of Debian 11 lack. The browser does without |
+| `--hidden` | No visible window, no sound device, and only the controller of `--input`. On Linux it needs an SDL with the `offscreen` driver, which that of Debian 11 lacks. Windows and macOS hide the window, the browser does without |
 | `--mute` | No sound |
 | `--strict` | Stop with code 3 at the first script error |
-| `--time` | At the end say how long steps, scripts, collisions and drawing took: average, median, slowest |
+| `--time` | At the end say how long the start took, and steps, scripts, collisions and drawing: average, median, slowest. With `--fast` also how long the graphics chip went on drawing after each picture, which nobody waits for otherwise. Also with which quality the HD-2D view drew, and how it came to that |
+| `--count` | At the end say how often each instruction and each function of the scripts ran. This makes them slower. Only what is interpreted counts, with `--interpret` that is everything |
+| `--interpret` | Run the scripts in the game file and not those that were compiled into the program ([COMPILER.md](COMPILER.md)) |
 | `--help` | List the options |
 
-Steps count from 0. Step 0 is the first one that runs events of the first room, the object `oNovaStage` of the test copies then has `Frame` 0. With `--steps`, `--fast` and `--shots` every step has its picture, and a slow PC runs slower instead of leaving pictures out. Buttons by number, with Nintendo's names: B 0 (south), A 1 (east), Y 2 (west), X 3 (north), L 4, R 5, ZL 6, ZR 7, SELECT 8, START 9, left stick 10, right stick 11, up 12, down 13, left 14, right 15.
+Steps count from 0. Step 0 is the first one that runs events of the first room, the object `oNovaStage` of the test copies then has `Frame` 0. With `--steps`, `--fast` and `--shots` every step has its picture, and a slow PC runs slower instead of leaving pictures out. Buttons by number, with the letters that the game's prompts show: B 0 (south), A 1 (east), X 2 (west), Y 3 (north), L 4, R 5, ZL 6, ZR 7, SELECT 8, START 9, left stick 10, right stick 11, up 12, down 13, left 14, right 15.
 
 `show_debug_message` writes its text as one line to the standard output, right away and without anything around it. The engine's own messages and script errors go to the standard error output. Exit codes: 0 done, 1 cannot start (with one line that says why), 3 script error with `--strict`.
 
@@ -52,19 +58,42 @@ Steps count from 0. Step 0 is the first one that runs events of the first room, 
 - The state of buttons, sticks, keys and pointers is taken once before each step. `pressed` and `released` compare with the step before. A press that begins and ends within one step still counts as pressed for one step.
 - The game contains the Input library, which reads controllers through `gamepad_*`, the keyboard through `keyboard_*` and the pointer through `mouse_*` and `device_mouse_*`. It decides by itself which device is in use. Do not replace it.
 - GameMaker's button numbers: `gp_face1` 32769 (south), `gp_face2` 32770 (east), `gp_face3` 32771 (west), `gp_face4` 32772 (north), `gp_shoulderl` 32773, `gp_shoulderr` 32774, `gp_shoulderlb` 32775, `gp_shoulderrb` 32776, `gp_select` 32777, `gp_start` 32778, `gp_stickl` 32779, `gp_stickr` 32780, `gp_padu` 32781, `gp_padd` 32782, `gp_padl` 32783, `gp_padr` 32784, axes `gp_axislh` 32785, `gp_axislv` 32786, `gp_axisrh` 32787, `gp_axisrv` 32788. Triggers count as pressed from half way and give their value through `gamepad_button_value`.
-- Buttons go by their place, not their letter. The game's prompts name them Nintendo's way (B south, A east).
-- `gamepad_set_vibration(device, left, right)`: SDL's rumble. On Android without a controller the phone itself.
+- Buttons go by their place, not their letter. The game's prompts call them B (south), A (east), X (`gp_face3`) and Y (`gp_face4`). Handhelds with Nintendo's letters bring a mapping by PortMaster that names buttons by their letter. The start script exchanges A and B in it (`installer/controller.py`), so that all four prompts show what stands on the button.
+- `gamepad_set_vibration(device, left, right)`: SDL's rumble. For the buttons on the [touch screen](#touch-screens) the phone shakes itself.
 - `gamepad_get_description` and `gamepad_get_guid` give SDL's name and GUID, `gamepad_get_mapping` its mapping. `gamepad_remove_mapping` and `gamepad_test_mapping` may do nothing.
-- Touch: the engine draws and reads the touch controls itself (later, from the current Android app). For now a touch is the pointer.
+- A finger that is not on one of the buttons on the touch screen is a pointer. The remote control of a television is a keyboard.
 - Losing the focus releases every button. `os_is_paused` is true for the step after it, `window_has_focus` says whether it is there. After a pause it stays false for one more step, because the Input library only believes in the focus again after a step without it.
 - The Input library brings a list of controllers for SDL (`data/controller_db/sdl2.txt`) and would read raw buttons by it, whose numbers differ from ours. `Files::set_stand_in` gives it an empty list, then it uses GameMaker's numbers.
 - A controller that comes back gets its old slot. A joystick that SDL does not know gets the usual order of buttons.
 - Within the dead zone a stick gives 0, beyond it rises from 0 again: with a zone of 0.2, 0.5 becomes 0.375 (the manual's example). What GameMaker begins with is not known, the game sets 0.
-- The game never reads typed text. Phones and Wayland only report it after `keyboard_virtual_show`.
+- The game never reads typed text. Its input library calls `keyboard_virtual_show` whenever the window loses the focus. That would open a phone's keyboard on the screen, so it does nothing, as in GameMaker for Windows.
+
+## Touch screens
+
+Phones, tablets and browsers on them get buttons on the screen. `TouchControls` (`system/touch_controls.h`) knows their places, what the fingers hold and how the buttons look at each moment, in plain numbers without SDL and OpenGL. `TouchPicture` (`app/touch_picture.h`) draws them on top of everything. The website of version 2.2.4 was the model for all of it. Its places and movements were read out of Chrome, and the tests compare with these numbers.
+
+- The buttons come with the first touch, which does nothing else. On phones, tablets and in browsers without a mouse they are there from the start. A key or a click of the mouse hides them. While a controller is connected they are away, without it they come back. The keys for the volume and Android's "back" do not count as keys.
+- The game sees them as a controller called "Touch" in the first slot: A `gp_face2`, B `gp_face1`, X `gp_face3`, Y `gp_face4`, STATUS `gp_stickr`, the others by their name. After a controller has left, this slot stays empty for 10 steps, because the game's input library only sees another controller there if nobody was there for 5.
+- While they are there, the game has a part of the window with 16:9, and `window_get_width` and the pointers mean that part. A wide window gives it all of its height or width, and the buttons lie over it and beside it. In an upright window it is above and the buttons are below. When a phone is turned or a controller comes, the part changes. Floors follow at once, but the title and the menus only when the next room starts, because `oNovaScreen` looks at the size of the window only once.
+- Sizes are units of a web page, so that a button is as large as a thumb on every display. `Window::touch_screen` knows how many pixels one has: `devicePixelRatio` in the browser, a 160th of an inch on Android, a 96th on Windows, elsewhere one of SDL's units. In a window that is too small the buttons shrink until none lies on another.
+- `gamepad_set_vibration` for "Touch" shakes the phone once, for 20 milliseconds and up to 110 more for more strength. Both motors are one there. iPhones have nothing that shakes for a web page.
+- `touch/controls.png` comes from the [additions](ADDITIONS.md). Its texture (11 MB) is there only while the buttons are. Letters do not grow with their button, and STATUS has no symbol where there is little room, so the buttons with a word are put together from parts of the picture.
+
+What an app and the web page have to give the engine:
+
+| | Density | Covered edges | Shaking |
+| --- | --- | --- | --- |
+| Android | From the system | `int[] safeInsets()` of the activity: left, top, right, bottom in pixels | `void pulse(double strength)` of the activity, 0 ends it. The activity also ends it in `onPause` |
+| Browser | `devicePixelRatio` | From CSS. The engine makes an element for that by itself. The page has to have `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, without `viewport-fit` nothing is said to be covered | `navigator.vibrate` |
+| iPhone app | SDL | Not yet, the buttons may lie under the notch | Not yet |
+
+If the activity does not have these functions, nothing is covered and nothing shakes. The edges are asked for twice a second, because nobody says so when a phone is turned upside down.
+
+The web page lays the canvas over the whole window (`width: 100vw; height: 100dvh`, not 16:9: the engine makes room by itself) with `touch-action: none`, and takes no part in the buttons. It has to keep the browser from its own ideas about long touches and swipes: `user-select: none`, `-webkit-touch-callout: none` and `overscroll-behavior: none` for the body, and no menu (`contextmenu`) on the canvas. The full screen needs a tap on something of the page, and so does sound, so the page keeps its button for that and the message while the game opens. That button must not lie on those of the engine. Version 2.2.4 has it below R, and on an upright phone at the bottom in the middle. A page for players who want less movement (`prefers-reduced-motion`) needs nothing extra, the engine asks for that.
 
 ## Sound
 
-- 188 sounds: 19 in `game.droid` (4 Ogg, 15 WAV), 129 effects in `audiogroup1.dat`, 40 pieces of music in `audiogroup2.dat` (Ogg Vorbis, 23 minutes). All have 44100 frames a second. The WAV files hold plain 16 bit samples in one channel. 19 of the Ogg files have two channels, the other 154 one. All files with the same number of channels have the same tables in their headers, so that one decoder can play them all.
+- 188 sounds in the recorded game: 19 in `game.droid` (4 Ogg, 15 WAV), 129 effects in `audiogroup1.dat`, 40 pieces of music in `audiogroup2.dat` (Ogg Vorbis, 23 minutes). The 15 WAV files are ours. The original has 173 sounds, all Ogg, and those that our additions bring play from their pack. All have 44100 frames a second. The WAV files hold plain 16 bit samples in one channel. 19 of the Ogg files have two channels, the other 154 one. All files with the same number of channels have the same tables in their headers, so that one decoder can play them all.
 - In the list of sounds the pitch is 0 for all Ogg files and 1 for the WAV files, and the length is 0 for the WAV files. Do not use either. The volume is right.
 - The last page of an Ogg file says how long it is. ffmpeg (8.0) makes 61 of the files 128 frames shorter and 13 up to 1014 frames longer. Xiph's own library agrees with the files, and so does `sound/`.
 - WAV files play from the bytes of the game file. An Ogg file up to 6 seconds plays from its compressed bytes the first time, while the sound thread also decodes it for all later times (12 MB if a player hears every one of them). Longer ones, which are all music, are always decoded while they play.
@@ -73,7 +102,7 @@ Steps count from 0. Step 0 is the first one that runs events of the first room, 
 - `audio_play_sound(sound, priority, loops, gain, offset, pitch, …)` gives the number of the voice. The other functions take a sound (all of its voices) or a voice. At most 128 voices, the one with the lowest priority makes room.
 - Loudness: voice gain × sound's volume × group gain × master gain. `audio_sound_gain(what, gain, milliseconds)` moves there in a straight line and stays valid for voices that start later when `what` is a sound. A gain also moves on while its voice is paused.
 - A voice that has ended is no longer playing at the next step. With `--steps` or `--mute` a voice's time runs with the steps (`Mixer::advance`), so that `audio_is_playing` always gives the same answers. A step is 735 frames.
-- `audio_group_load` loads at once and `audio_group_is_loaded` says yes from the next step on.
+- `audio_group_load` loads at once and `audio_group_is_loaded` then says yes. The game does not wait for its groups. The bytes of a group's file stay in memory as they are (10.5 MB for both), nothing is copied out of them.
 - `Sound_X` names are assets, `asset_get_index` finds them.
 - When the program is paused or in the background, sound stops and goes on afterwards (`Mixer::sleep`, `Mixer::wake`). `SoundDevice` does this by itself for a window that is minimised and an app in the background.
 - There may be no device, or it may go away. `SoundDevice` then takes the next one. As long as `update()` says that none plays, the voices' time has to run with the steps.
@@ -82,9 +111,13 @@ Steps count from 0. Step 0 is the first one that runs events of the first room, 
 
 ## Files
 
+- `zeldadoi.port` is a ZIP of 104,829,399 bytes whose 493 entries are all stored without compression. `Files` keeps it open and reads a file of the game with one read from its place in `assets/`. That takes as long as reading a plain file. Its CRC-32 is compared, because memory cards do get damaged: 17 ms for the 66 MB that a start reads, 3.5 % of the time until the game has read all of its data on a PC. A file that is damaged goes to the log and counts as one that cannot be read.
+- `Files::add_package` takes a package whose bytes come from elsewhere than a file in `FOLDER`.
+- `Setup` (`app/setup.h`) makes `zeldadoi.port` while its bytes arrive, either packed in `zeldadoi.zip` or as they are. It takes 0.7 MB of memory. The file is called `zeldadoi.port.new` until everything has come, is on the disk and has the right SHA-256. A program that is killed before that leaves only this one, and the next setup replaces it. On Linux the disk begins with every half megabyte at once. Without that the program stood still for 10 seconds at the end on a disk that takes 10 MB a second, now never longer than 0.2 (measured).
 - Saves: `Users` (an ini with base64, zlib and JSON), `nova-menu.ini`, `options.ini` and a few more. The game writes `Users_Temp` first and renames it. `file_rename` replaces an existing file. A file is complete on disk before it replaces another one.
+- The program itself keeps one line in `options.ini`: `HD2DMeasured`, what the HD-2D view found out about this computer ([VIEW.md](VIEW.md#quality)).
 - Ini files: the names of sections and keys, quotes, order and unknown lines must survive reading and writing, because players keep these files between versions. `ini_open` reads the whole file, `ini_close` writes it if something changed.
-- `buffer_compress` gives a zlib stream, `buffer_decompress` reads one. `buffer_save` writes the buffer up to its used size.
+- `buffer_compress` gives a zlib stream (not the same bytes as zlib, see [LIBRARY.md](LIBRARY.md#buffers)), `buffer_decompress` reads one. `buffer_save` writes the buffer up to its used size.
 - `environment_get_variable`, `parameter_string`, `os_get_info`, `os_get_language`, `os_get_region`: real answers, or an empty text and an empty map. `extension_exists` is false.
 - In the browser the save folder is a copy of a database. `Files` writes it there 0.3 seconds after the last change (`FS.syncfs`), and nothing may be read before `Files::ready()`.
 - An Android app cannot list its assets. If the game lies there, the names of its files have to stand in `beyond-files.txt` in the same folder, one in each line.
