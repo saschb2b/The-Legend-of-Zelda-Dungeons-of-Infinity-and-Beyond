@@ -1,0 +1,299 @@
+# What our version adds to the game besides its scripts. See engine/docs/ADDITIONS.md.
+
+sprite sHUD_MasterKey
+  picture 0 pictures/sHUD_MasterKey_0.png over sHUD_MasterKey 0
+  picture 1 pictures/sHUD_MasterKey_1.png
+
+sprite sItem_Gem
+  picture 9 pictures/sItem_Gem_9.png over sItem_Gem 1
+
+sprite sNovaButtons
+  size 128 128
+  origin 0 0
+  box 0 0 127 127
+  picture 0 buttons/switch_button_a.png
+  picture 1 buttons/switch_button_b.png
+  picture 2 buttons/switch_button_x.png
+  picture 3 buttons/switch_button_y.png
+  picture 4 buttons/switch_button_l.png
+  picture 5 buttons/switch_button_r.png
+  picture 6 buttons/switch_button_zl.png
+  picture 7 buttons/switch_button_zr.png
+  picture 8 buttons/switch_button_minus.png
+  picture 9 buttons/switch_stick_l_press.png
+  picture 10 buttons/switch_stick_r_press.png
+  picture 11 buttons/switch_dpad_up.png
+  picture 12 buttons/switch_dpad_down.png
+  picture 13 buttons/switch_dpad_left.png
+  picture 14 buttons/switch_dpad_right.png
+  picture 15 buttons/switch_stick_l_left.png
+  picture 16 buttons/switch_stick_l_right.png
+  picture 17 buttons/switch_stick_l_up.png
+  picture 18 buttons/switch_stick_l_down.png
+  picture 19 buttons/switch_stick_r_left.png
+  picture 20 buttons/switch_stick_r_right.png
+  picture 21 buttons/switch_stick_r_up.png
+  picture 22 buttons/switch_stick_r_down.png
+  picture 23 buttons/switch_button_plus.png
+
+sprite sNovaFoodBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  picture 0 pictures/sNovaFoodBag_0.png
+
+sprite sNovaPendantBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  picture 0 pictures/sNovaPendantBag_0.png
+
+sprite sNovaWallmaster
+  size 24 23
+  origin 12 22
+  box 1 1 14 14
+  picture 0 pictures/sNovaWallmaster_0.png
+  picture 1 pictures/sNovaWallmaster_1.png
+
+sprite sArcade_Mothula_Icon_7
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_7_0.png
+
+sprite sArcade_Mothula_Icon_Bell
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Bell_0.png
+
+sprite sArcade_Mothula_Icon_Cherry
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Cherry_0.png
+
+sprite sArcade_Mothula_Icon_Jackpot
+  size 13 11
+  origin 0 0
+  box 0 0 12 10
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Jackpot_0.png
+
+sprite sArcade_Mothula_Icon_Orange
+  size 10 9
+  origin 0 0
+  box 0 0 8 8
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Orange_0.png
+
+sprite sArcade_Mothula_Icon_Plum
+  size 11 9
+  origin 0 0
+  box 0 0 9 8
+  speed 15
+  slices 0 0 0 0  0 0 0 0 1
+  picture 0 pictures/sArcade_Mothula_Icon_Plum_0.png
+
+sprite sArcade_Mothula_Reel
+  size 12 12
+  origin 0 0
+  box 0 0 11 11
+  speed 15
+  slices 4 4 4 4  0 0 0 0 0
+  picture 0 pictures/sArcade_Mothula_Reel_0.png
+
+sprite sArcade_Mothula_ReelLine
+  size 4 6
+  origin 0 0
+  box 0 0 3 5
+  picture 0 pictures/sArcade_Mothula_ReelLine_0.png
+
+sprite sArcade_Mothula_ReelShading_Flipped
+  size 1 12
+  origin 0 0
+  box 0 0 0 11
+  speed 15
+  picture 0 pictures/sArcade_Mothula_ReelShading_Flipped_0.png
+
+sprite sArcade_Mothula_ReelShading
+  size 1 12
+  origin 0 0
+  box 0 0 0 11
+  picture 0 pictures/sArcade_Mothula_ReelShading_0.png
+
+sprite sArcade_Mothula_Symbols
+  size 48 32
+  origin 0 0
+  box 2 1 45 30
+  picture 0 pictures/sArcade_Mothula_Symbols_0.png
+  picture 1 pictures/sArcade_Mothula_Symbols_1.png
+  picture 2 pictures/sArcade_Mothula_Symbols_2.png
+  picture 3 pictures/sArcade_Mothula_Symbols_3.png
+  picture 4 pictures/sArcade_Mothula_Symbols_4.png
+  picture 5 pictures/sArcade_Mothula_Symbols_5.png
+
+sprite sArcade_Mothula
+  size 23 47
+  origin 12 40
+  box 3 10 19 28
+  picture 0 pictures/sArcade_Mothula_0.png over sArcade_Poker 0
+
+sprite sArcade_Screen_Mothula
+  size 11 9
+  origin 0 0
+  box 0 0 10 8
+  picture 0 pictures/sArcade_Screen_Mothula_0.png
+
+sprite sClawMachine_Claw
+  size 9 8
+  origin 0 0
+  box 0 0 8 7
+  speed 15
+  slices 0 2 0 5  0 0 0 0 1
+  picture 0 pictures/sClawMachine_Claw_0.png
+  picture 1 pictures/sClawMachine_Claw_1.png
+
+sprite sClawMachine_Item
+  size 6 6
+  origin 0 0
+  box 0 0 5 5
+  picture 0 pictures/sClawMachine_Item_0.png
+
+sprite sClawMachine_Window
+  size 18 13
+  origin 0 0
+  box 0 0 17 12
+  picture 0 pictures/sClawMachine_Window_0.png
+  picture 1 pictures/sClawMachine_Window_1.png
+  picture 2 pictures/sClawMachine_Window_2.png
+  picture 3 pictures/sClawMachine_Window_3.png
+  picture 4 pictures/sClawMachine_Window_4.png
+  picture 5 pictures/sClawMachine_Window_5.png
+
+sprite sClawMachine
+  size 24 43
+  origin 0 0
+  box 0 0 23 42
+  picture 0 pictures/sClawMachine_0.png
+
+sprite sPoker_Button_Spin
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  picture 0 pictures/sPoker_Button_Spin_0.png over sPoker_Button_Deal 0
+
+sprite sNovaCandle
+  size 10 14
+  origin 5 13
+  box 1 1 9 13
+  picture 0 copy sHUD_Candle 0
+  picture 1 copy sHUD_Candle 1
+
+sound Music_ClawMachine
+  file sounds/Music_ClawMachine.ogg
+  volume 0.7
+
+sound Sound_ClawMachine_Drop
+  file sounds/Sound_ClawMachine_Drop.ogg
+
+sound Sound_ClawMachine_GotItem
+  file sounds/Sound_ClawMachine_GotItem.ogg
+
+sound Sound_ClawMachine_Land
+  file sounds/Sound_ClawMachine_Land.ogg
+  volume 0.7
+
+sound Sound_ClawMachine_Lose
+  file sounds/Sound_ClawMachine_Lose.ogg
+  volume 0.7
+
+sound Sound_ClawMachine_Motor
+  file sounds/Sound_ClawMachine_Motor.ogg
+  volume 0.6
+
+sound Sound_ClawMachine_Raise
+  file sounds/Sound_ClawMachine_Raise.ogg
+
+sound Sound_SlotSpin
+  file sounds/Sound_SlotSpin.ogg
+  volume 0.45
+
+sound Sound_SlotStop1
+  file sounds/Sound_SlotStop1.ogg
+
+sound Sound_SlotStop2
+  file sounds/Sound_SlotStop2.ogg
+
+sound Sound_SlotStop3
+  file sounds/Sound_SlotStop3.ogg
+
+sound Sound_SlotWin1
+  file sounds/Sound_SlotWin1.ogg
+
+sound Sound_SlotWin2
+  file sounds/Sound_SlotWin2.ogg
+
+sound Sound_SlotWin3
+  file sounds/Sound_SlotWin3.ogg
+
+sound Sound_SlotWin4
+  file sounds/Sound_SlotWin4.ogg
+
+shader shd_CRT
+  vertex shaders/shd_CRT.vsh
+  fragment shaders/shd_CRT.fsh
+
+shader shd_mosaic
+  vertex shaders/shd_mosaic.vsh
+  fragment shaders/shd_mosaic.fsh
+
+shader shd_PixelRender
+  vertex shaders/shd_PixelRender.vsh
+  fragment shaders/shd_PixelRender.fsh
+
+shader shd_NovaCRT
+  vertex shaders/shd_NovaCRT.vsh
+  fragment shaders/shd_NovaCRT.fsh
+
+object oNovaScreen
+
+object oNovaWallmaster
+  sprite sNovaWallmaster
+
+object oArcade_Mothula
+  sprite sArcade_Mothula
+  parent oArcade
+
+object oClawMachine
+  sprite sClawMachine
+  parent oPopMachine
+
+object oNovaFoodBag
+  sprite sNovaFoodBag
+  parent oItem
+
+object oNovaPendantBag
+  sprite sNovaPendantBag
+  parent oItem
+
+object oNovaCandle
+  sprite sNovaCandle
+  parent oItem
+
+room Room_Title
+  view 0 50 0 300 225 1200 900
+
+room Room_Menu
+  height 300
+  view 0 0 -38 400 300 1600 1200
+
+file touch/controls.png
