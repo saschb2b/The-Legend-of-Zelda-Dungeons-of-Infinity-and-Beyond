@@ -1,4 +1,5 @@
-// Our inventory window: one page per bag, all of the same size. These are oInventory's functions.
+// The inventory: one page per bag, what can be done with a thing, and the window of the flat view. These are oInventory's functions.
+// Over the HD-2D picture NovaItems.gml draws all of it on one page and leads the arrows across it.
 // The bags and what they do are the author's, in __Inventory. Status and Position of the main bag open and close the window.
 
 enum NovaInventoryPage {
@@ -26,6 +27,11 @@ function NovaInventory_Init() {
     Columns = 5;
     Inventory_Update();
     NovaInventory_Refresh();
+    NovaItems_Init();
+}
+
+function NovaInventory_Free() {
+    NovaUI_FreeBackdrop();
 }
 
 function NovaInventory_Alpha() { return global.Inventory.Bags[InventoryBag.Main].Position; }
@@ -97,10 +103,39 @@ function NovaInventory_BombCell() {
     return bombs.ItemClass != -1 ? [InventoryBag.Bombs, 0] : [InventoryBag.Main, InventoryBag.Bombs];
 }
 
+function NovaInventory_CellsOf(page) {
+    switch (page) {
+        case NovaInventoryPage.Gear: return NovaInventory_GearCells();
+        case NovaInventoryPage.Items:
+            var main = global.Inventory.Bags[InventoryBag.Main];
+            var cells = [];
+            for (var slot = main.Columns; slot < main.Rows * main.Columns; slot++) {
+                if (!main.Slots[slot].Locked) array_push(cells, [InventoryBag.Main, slot]);
+            }
+            return cells;
+        case NovaInventoryPage.Bags: return [NovaInventory_BombCell(), [InventoryBag.Main, InventoryBag.Gems], [InventoryBag.Main, InventoryBag.Food], [InventoryBag.Main, InventoryBag.Pendants]];
+        case NovaInventoryPage.Treasure: return NovaInventory_BagCells(InventoryBag.Gems);
+        case NovaInventoryPage.Food: return NovaInventory_BagCells(InventoryBag.Food);
+        case NovaInventoryPage.Pendants: return NovaInventory_BagCells(InventoryBag.Pendants);
+    }
+    var overflow = NovaInventory_OverflowCells();
+    var first = (page - NovaInventoryPage.Overflow) * NovaOverflowCells;
+    var part = [];
+    for (var i = first; i < min(array_length(overflow), first + NovaOverflowCells); i++) array_push(part, overflow[i]);
+    return part;
+}
+
+function NovaInventory_ColumnsOf(page) {
+    switch (page) {
+        case NovaInventoryPage.Items: return global.Inventory.Bags[InventoryBag.Main].Columns;
+        case NovaInventoryPage.Bags: return 4;
+    }
+    return page >= NovaInventoryPage.Overflow ? 6 : 3;
+}
+
 function NovaInventory_Refresh() {
     var bags = global.Inventory.Bags;
-    var overflow = NovaInventory_OverflowCells();
-    var overflow_pages = ceil(array_length(overflow) / NovaOverflowCells);
+    var overflow_pages = ceil(array_length(NovaInventory_OverflowCells()) / NovaOverflowCells);
 
     Pages = [NovaInventoryPage.Gear, NovaInventoryPage.Items, NovaInventoryPage.Bags];
     if (bags[InventoryBag.Gems].Owns) array_push(Pages, NovaInventoryPage.Treasure);
@@ -112,32 +147,8 @@ function NovaInventory_Refresh() {
     for (var i = 0; i < array_length(Pages); i++) if (Pages[i] == Page) exists = true;
     if (!exists) Page = overflow_pages > 0 && Page >= NovaInventoryPage.Overflow ? NovaInventoryPage.Overflow : NovaInventoryPage.Items;
 
-    Columns = 3;
-    switch (Page) {
-        case NovaInventoryPage.Gear: Cells = NovaInventory_GearCells(); break;
-        case NovaInventoryPage.Items:
-            var main = bags[InventoryBag.Main];
-            Cells = [];
-            Columns = main.Columns;
-            for (var slot = main.Columns; slot < main.Rows * main.Columns; slot++) {
-                if (!main.Slots[slot].Locked) array_push(Cells, [InventoryBag.Main, slot]);
-            }
-            break;
-        case NovaInventoryPage.Bags:
-            Cells = [NovaInventory_BombCell(), [InventoryBag.Main, InventoryBag.Gems], [InventoryBag.Main, InventoryBag.Food], [InventoryBag.Main, InventoryBag.Pendants]];
-            Columns = 4;
-            break;
-        case NovaInventoryPage.Treasure: Cells = NovaInventory_BagCells(InventoryBag.Gems); break;
-        case NovaInventoryPage.Food: Cells = NovaInventory_BagCells(InventoryBag.Food); break;
-        case NovaInventoryPage.Pendants: Cells = NovaInventory_BagCells(InventoryBag.Pendants); break;
-        default:
-            Cells = [];
-            Columns = 6;
-            var first = (Page - NovaInventoryPage.Overflow) * NovaOverflowCells;
-            for (var i = first; i < min(array_length(overflow), first + NovaOverflowCells); i++) array_push(Cells, overflow[i]);
-            break;
-    }
-
+    Cells = NovaInventory_CellsOf(Page);
+    Columns = NovaInventory_ColumnsOf(Page);
     Cell = clamp(Cell, 0, array_length(Cells) - 1);
     global.Inventory.SlotSelected = [Cells[Cell][0], Cells[Cell][1]];
 }
@@ -172,6 +183,20 @@ function NovaInventory_PageOf(item_class) {
     return -1;
 }
 
+// What can be done with the chosen thing, as the list of actions has it. Over the HD-2D picture its text is always there, so that needs none
+function NovaInventory_Actions() {
+    var item = NovaInventory_Selected();
+    if (item.ItemClass == -1) return [false, false, false, false];
+    var data = global.ItemData[item.ItemClass];
+    return [data.CanEquip, data.CanUse && Item_CanUse(item.ItemClass, item.ItemIndex),
+        (data.CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaHD_On()];
+}
+
+function NovaInventory_CanAct() {
+    var actions = NovaInventory_Actions();
+    return actions[0] || actions[1] || actions[2] || actions[3];
+}
+
 function NovaInventory_OpenMenu() {
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) return;
@@ -182,10 +207,9 @@ function NovaInventory_OpenMenu() {
         return;
     }
 
-    var data = global.ItemData[item.ItemClass];
-    MenuItemGrid[# 1, 0] = data.CanEquip;
-    MenuItemGrid[# 1, 1] = data.CanUse && Item_CanUse(item.ItemClass, item.ItemIndex);
-    MenuItemGrid[# 1, 2] = (data.CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start);
+    if (!NovaInventory_CanAct()) return;
+    var actions = NovaInventory_Actions();
+    for (var i = 0; i < MenuItems; i++) MenuItemGrid[# 1, i] = actions[i];
     MenuSelectionIndex = 0;
     while (!MenuItemGrid[# 1, MenuSelectionIndex]) MenuSelectionIndex++;
     MenuEnable = true;
@@ -297,7 +321,8 @@ function NovaInventory_Step() {
         return;
     }
 
-    if (move_x != 0 || move_y != 0) {
+    if (NovaHD_On() && (move_x != 0 || move_y != 0)) NovaItems_Move(move_x, move_y);
+    else if (move_x != 0 || move_y != 0) {
         var before = Cell;
         Cell = clamp(clamp(Cell + move_y * Columns, 0, array_length(Cells) - 1) + move_x, 0, array_length(Cells) - 1);
         if (Cell != before) audio_play_sound_stopall(Sound_Text);
@@ -404,9 +429,9 @@ function NovaInventory_Info() {
     return instance_exists(oInventory) && oInventory.DB_Started && instance_exists(global.DB_Inst) && global.DB_Inst.Script == oInventory.DBScript_Info;
 }
 
-// The strip with hearts and counters stays over the window
+// The strip with hearts and counters stays over the window of the flat view
 function NovaInventory_ShowsHUD() {
-    return instance_exists(oInventory) && !instance_exists(oMenu_Game) && (!instance_exists(oDialogueBox) || NovaInventory_Info()) && !global.ArcadeVP_Show;
+    return instance_exists(oInventory) && !NovaHD_On() && !instance_exists(oMenu_Game) && (!instance_exists(oDialogueBox) || NovaInventory_Info()) && !global.ArcadeVP_Show;
 }
 
 function NovaInventory_Action() {

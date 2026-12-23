@@ -104,3 +104,4 @@ switch(PrizeClass){
 }
 
 MsgBox("Thank you for the gems.\\Here's an item.");
+NovaMessage_Speaks(id);

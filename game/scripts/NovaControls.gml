@@ -161,4 +161,16 @@ function NovaConfirmBinding() {
 
 // ALT is Back, and ALT+ENTER changes to a window
 function NovaConfirmPressed() { return !keyboard_check(vk_alt) && input_check_pressed("menu_input"); }
-function NovaBackPressed() { return keyboard_check_pressed(vk_escape) || input_check_pressed(NovaVerb_Back); }
+function NovaBackPressed() {
+    if (keyboard_check_pressed(vk_escape)) return true;
+    if (!keyboard_check(vk_alt) && !keyboard_check_released(vk_alt)) return input_check_pressed(NovaVerb_Back);
+    return NovaAltTapped();
+}
+
+// ALT also begins ALT+ENTER and ALT+TAB. So it only counts when it is let go soon and nothing else has happened
+global.NovaAltTime = -10000;
+function NovaAltTapped() {
+    if (keyboard_check_pressed(vk_alt)) global.NovaAltTime = current_time;
+    if (!keyboard_check_released(vk_alt) || keyboard_check(vk_alt)) return false;
+    return window_has_focus() && current_time - global.NovaAltTime < 700 && global.NovaFullScreenTime < global.NovaAltTime;
+}

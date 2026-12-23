@@ -1,3 +1,5 @@
+if(NovaHD_On()) exit; //otherwise NovaChess_DrawOver, over the finished picture
+
 draw_set_alpha(0.5);
 draw_set_color(c_black)
 draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W - 1, oCamera.Y + CAM_H - 1, false);

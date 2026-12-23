@@ -31,8 +31,8 @@ global.NovaChallenges = [
 // Named after Zelda's harder second rounds
 global.NovaPresets = [
     {label: "Hero's Path", help: "The standard adventure, with no extra challenges.", values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
-    {label: "Second Quest", help: "A tougher run: fewer hearts, more enemies and curses, darker rooms and higher prices.", values: [1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0]},
-    {label: "Master Quest", help: "For veterans: scarce hearts, dark dungeons, crowds of enemies and the Wall Master.", values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]}
+    {label: "Second Quest", help: "Fewer hearts, more enemies and curses, darker rooms and higher prices.", values: [1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0]},
+    {label: "Master Quest", help: "For veterans: few hearts, dark rooms, crowds of enemies and the Wall Master.", values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]}
 ];
 
 function NovaChallenges_None() { return array_create(NovaChallengeCount, 0); }
@@ -74,7 +74,7 @@ function NovaChallenges_Preset(values) {
 function NovaChallenges_Label(preset) { return preset < 0 ? "Custom" : global.NovaPresets[preset].label; }
 
 // The level of a run that was started with challenges
-function NovaChallenges_Badge(px, py, level) {
-    NovaMenu_Icon(sHUD_Icon_Attack, 0, px, py + 1, 9);
-    NovaMenu_Text("Level " + string(level), px + 12, py, false, 0.6, fa_left, NovaGold);
+function NovaChallenges_Badge(px, py, level, size = 0.9, alpha = 1) {
+    NovaUI_Icon(sHUD_Icon_Attack, 0, px - 1, py + 1, 11 * size, alpha);
+    NovaUI_Text(px + 12 * size, py, "Level " + string(level), size, NovaGold, 0, alpha);
 }

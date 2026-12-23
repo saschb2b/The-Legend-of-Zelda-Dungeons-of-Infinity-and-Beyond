@@ -1,3 +1,5 @@
+if(NovaHD_On()) exit; //NovaAlert_Draw
+
 draw_set_font(global.Font_Small);
 draw_set_halign(fa_left);
 

@@ -11,7 +11,6 @@ enum NovaPauseRow {
     QuitDesktop
 }
 global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title", "Quit to desktop"];
-global.NovaPauseSurface = -1;
 
 function NovaPause_Init() {
     Focus = NovaPauseRow.Resume;
@@ -33,8 +32,34 @@ function NovaPause_OpenOptions() {
     OptionsOpen = true;
 }
 
+// What is seen. When it changes, the picture before fades over the new one
+function NovaPause_Shown() { return OptionsOpen ? NovaOptions_Shown(Options) : "pause" + string(Dialog); }
+
 function NovaPause_Step() {
     var close = NovaBackPressed();
+    var turns = close || NovaConfirmPressed() || input_check_pressed("nova_bag_next") || input_check_pressed("nova_bag_previous") || input_check_pressed("item");
+    if (turns) NovaPause_KeepPicture();
+    var before = NovaPause_Shown();
+    NovaPause_Play(close);
+    if (turns && (Close || NovaPause_Shown() == before)) NovaMenu_FreeLast();
+}
+
+// The menu lies on the window itself, which cannot be copied. So it is drawn once more
+function NovaPause_KeepPicture() {
+    NovaMenu_FreeLast();
+    var picture = surface_create(display_get_gui_width(), display_get_gui_height());
+    if (!surface_exists(picture)) return;
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_build_identity());
+    surface_set_target(picture);
+    draw_clear_alpha(c_black, 1);
+    NovaPause_DrawOver();
+    surface_reset_target();
+    matrix_set(matrix_world, world);
+    global.NovaMenuLast.picture = picture;
+}
+
+function NovaPause_Play(close) {
     if (OptionsOpen) {
         // SELECT leaves the whole menu from the options as well
         if (!close && !global.NovaRemapping && input_check_pressed("menu_access")) {
@@ -94,7 +119,7 @@ function NovaPause_Step() {
 }
 
 function NovaPause_Layout() {
-    return {rows_x: 60, rows_y: [26, 48, 70, 106, 128, 150], panel_x: 196, panel_y: 20, panel_w: 164, panel_h: 152};
+    return {rows_x: 35, rows_w: 155, row_h: 25, rows_y: [20, 49, 78, 121, 150, 179], line_y: 112, run_x: 212, run_w: 163, help_y: 168};
 }
 
 function NovaPause_Help() {
@@ -113,92 +138,85 @@ function NovaPause_DrawQuestion() {
     else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? "Quit to title?" : "Quit to desktop?", "Progress since your last Save Tent is lost.", DialogFocus, "Quit");
 }
 
-function NovaPause_Footer() {
-    return NovaMenu_FooterRow([NovaHint_Select()], Dialog ? "Back" : "Resume");
+// A bonus or challenge with its picture. Answers how high it is
+function NovaPause_DrawBonus(bonus, px, py) {
+    if (bonus == StartingGear.None) {
+        NovaUI_Text(px, py, "No bonus", 0.9, NovaQuiet);
+        return;
+    }
+    NovaUI_Icon(global.GearSprites[bonus * 4], global.GearSprites[bonus * 4 + 1], px - 1, py - 1, 15);
+    NovaUI_Text(px + 19, py, global.NovaBonuses[bonus].label, 0.9, NovaCream);
 }
 
 // The run that is being played
 function NovaPause_DrawRun() {
     var layout = NovaPause_Layout();
-    var left = layout.panel_x;
-    var top = layout.panel_y;
-    var right = left + layout.panel_w;
-    draw_set_color(c_black);
-    draw_set_alpha(0.22);
-    draw_rectangle(left, top, right, top + layout.panel_h, false);
-    draw_set_color(c_white);
-    draw_set_alpha(0.25);
-    draw_rectangle(left, top, right, top + layout.panel_h, true);
-    draw_set_alpha(1);
+    var menu = NovaMenu_Layout();
+    var left = layout.run_x + 14;
+    var right = layout.run_x + layout.run_w - 14;
+    NovaUI_Panel(layout.run_x, menu.top, layout.run_w, menu.height);
 
     var name = global.Users[global.UserIndex].Name;
-    NovaCharacter_Draw(global.LinkCharacterIndex, left + 8, top + 8, 2);
-    NovaMenu_Text(name == "" ? "Link" : name, left + 48, top + 8, false, 0.85);
-    NovaMenu_Text("Floor " + string(is_struct(global.Level) ? global.Level.Index : 0) + "   " + NovaPlayTime(TimePlayed), left + 48, top + 26, false, 0.6);
-    draw_sprite(sHUD_Heart, 4, left + 48, top + 41);
-    NovaMenu_Text(string(floor(LinkHealth)) + "/" + string(global.Inventory.ItemData[ItemClass.HeartPiece].Amount) + "   Bosses " + string(instance_exists(oHUD) ? oHUD.BossesDefeated : 0), left + 58, top + 39, false, 0.6);
+    NovaFigures_Dress(global.LinkCharacterIndex, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
+    NovaFigure_Ground(left + 16, 64, 29);
+    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16, 65, 1.9);
+    NovaUI_Text(left + 41, 18, name == "" ? "Link" : name, 1.25, c_white);
+    var floor_index = is_struct(global.Level) ? global.Level.Index : 0;
+    NovaUI_Text(left + 41, 38, NovaFloor_Name(floor_index), 0.9, NovaGold);
+    if (floor_index > 0) NovaUI_Text(left + 41, 52, "Floor " + string(floor_index), 0.85, NovaQuiet);
+    NovaUI_Text(right, 52, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
+    var hearts = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+    var step = hearts > 10 ? 13.2 : 13.6;
+    NovaUI_Hearts(left - 1, 73, LinkHealth, hearts, 12.5, step, 10);
 
-    var line = top + 66;
-    var bonus = global.StartingGear;
-    if (bonus != StartingGear.None) {
-        var gear = bonus * 4;
-        draw_sprite(global.GearSprites[gear], global.GearSprites[gear + 1], left + 16 + global.GearSprites[gear + 2], line + 14 + global.GearSprites[gear + 3]);
-        NovaMenu_Text(global.NovaBonuses[bonus].label, left + 30, line + 2, false, 0.6);
-    } else {
-        draw_set_alpha(0.6);
-        NovaMenu_Text("No bonus", left + 8, line + 2, false, 0.6);
-        draw_set_alpha(1);
-    }
+    var py = hearts > 10 ? 102 : 91;
+    var bosses = instance_exists(oHUD) ? oHUD.BossesDefeated : 0;
+    NovaUI_Text(left, py, "Bosses", 0.9, NovaQuiet);
+    for (var i = 0; i < 3; i++) NovaUI_Sprite(sHUD_DungeonIcons, 0, left + 46 + i * 15, py + 2, 1.25, i < bosses ? 1 : 0.3, i < bosses ? c_white : c_gray);
+    py += 16;
+    NovaPause_DrawBonus(global.StartingGear, left, py);
+    py += 16;
     var values = NovaChallenges_Join(global.ChallengeOptions, global.Challenges);
     var level = NovaChallenges_Level(values);
     var preset = NovaChallenges_Preset(values);
-    NovaMenu_Text(preset < 0 ? "Custom challenges" : NovaChallenges_Label(preset), left + 8, line + 22, false, 0.6, fa_left, level > 0 ? NovaGold : c_white);
-    if (level > 0) NovaMenu_Text("Level " + string(level), right - 8, line + 22, false, 0.6, fa_right, NovaGold);
+    NovaUI_Text(left, py, preset < 0 ? "Custom challenges" : NovaChallenges_Label(preset), 0.9, NovaGold);
+    if (level > 0) NovaUI_Text(right, py, "Level " + string(level), 0.9, NovaGold, 1);
     if (global.Cursed) {
-        NovaMenu_Text("Curse: " + global.CurseEffectStr, left + 8, line + 42, false, 0.6, fa_left, NovaGold);
-        draw_set_alpha(0.75);
-        NovaMenu_Text(global.CurseTaskStr + (global.CurseTaskCount > 0 ? " " + string(global.CurseTaskCount) : ""), left + 8, line + 56, false, 0.55);
-        draw_set_alpha(1);
+        // What the curse does and how to get rid of it, in the place of the help
+        NovaUI_Line(left, layout.help_y - 6, right - left, 0.7, #E070D0);
+        NovaUI_Text(left, layout.help_y, "Curse: " + global.CurseEffectStr, 0.85, #F0A0E8);
+        NovaUI_Paragraph(left, layout.help_y + 13, global.CurseTaskStr + (global.CurseTaskCount > 0 ? " " + string(global.CurseTaskCount) : ""), right - left, 0.8, NovaCream, 0, 1, 14);
+        return;
     }
+    NovaUI_Line(left, layout.help_y - 6, right - left, 0.55, NovaGold);
+    NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), right - left, 0.85, NovaCream, 0, 1, 14);
 }
 
 function NovaPause_Draw() {
-    NovaMenu_Frame("Paused");
     var layout = NovaPause_Layout();
+    var menu = NovaMenu_Layout();
+    NovaMenu_Heading("Paused");
+    NovaUI_Panel(menu.left, menu.top, 175, menu.height);
     for (var i = 0; i < array_length(global.NovaPauseRows); i++) {
-        var focused = i == Focus && !Dialog;
-        NovaMenu_Text(global.NovaPauseRows[i], layout.rows_x, layout.rows_y[i], focused, 0.9);
-        if (focused) NovaMenu_Selector(layout.rows_x - 22, layout.rows_y[i]);
+        NovaUI_Row(layout.rows_x + 9, layout.rows_y[i], layout.rows_w, layout.row_h, global.NovaPauseRows[i], i == Focus);
     }
     // What ends the run stands below a line, away from Resume
-    draw_set_alpha(0.25);
-    var line = layout.rows_y[NovaPauseRow.StartOver] - 9;
-    draw_rectangle(layout.rows_x, line, layout.panel_x - 16, line, false);
-    draw_set_alpha(1);
+    NovaUI_Line(layout.rows_x + 6, layout.line_y, layout.rows_w - 12, 0.55, NovaGold);
+    NovaMenu_Cursor(layout.rows_x, layout.rows_y[Focus], layout.rows_w, layout.row_h, Dialog ? 0.4 : 1);
     NovaPause_DrawRun();
-    NovaMenu_Help(NovaPause_Help());
     if (Dialog) NovaPause_DrawQuestion();
-    NovaMenu_Footer(NovaPause_Footer());
+    NovaMenu_Hints([NovaHint_Select()], Dialog ? "Back" : "Resume");
 }
 
-// Draws the menu over the finished picture: at four times its size like the main menu, then scaled to the picture
-function NovaPause_DrawOver(left, top, width, height) {
-    if (!surface_exists(global.NovaPauseSurface)) global.NovaPauseSurface = surface_create(1600, 1200);
-    surface_set_target(global.NovaPauseSurface);
-    draw_clear_alpha(c_black, 0);
-    var world = matrix_get(matrix_world);
-    matrix_set(matrix_world, matrix_build(0, 152, 0, 0, 0, 0, 4, 4, 1));
-    // The alpha adds up, so a question darkens the page below it and doesn't let the game shine through
-    gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
-    if (OptionsOpen) NovaOptions_Draw(Options);
-    else NovaPause_Draw();
-    gpu_set_blendmode(bm_normal);
-    matrix_set(matrix_world, world);
-    surface_reset_target();
-    draw_set_color(c_black);
-    draw_set_alpha(0.35 * Alpha);
-    draw_rectangle(left, top, left + width, top + height, false);
-    draw_set_color(c_white);
-    draw_surface_stretched_ext(global.NovaPauseSurface, left, top, width, height, c_white, Alpha);
-    draw_set_alpha(1);
+// Draws the menu over the finished picture, in the pixels of the window
+function NovaPause_DrawOver() {
+    NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha));
+    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    if (OptionsOpen) NovaOptions_Draw(Options, Alpha);
+    else {
+        NovaMenu_Appear("pause", Alpha);
+        NovaPause_Draw();
+    }
+    NovaUI_End();
+    if (Quitting) NovaMenu_DrawLeaving(1 - alarm[0] / QuitDelay);
 }

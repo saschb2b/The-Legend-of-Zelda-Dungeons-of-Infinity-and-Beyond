@@ -1,6 +1,10 @@
 if(!variable_instance_exists(id, "Y")) Y = 144;
 if(!variable_instance_exists(id, "CenterText")) CenterText = false;
 
+//For the drawing over the HD-2D picture (NovaMessage.gml)
+NovaSpeaker = noone;
+NovaTitle = false; //the first line stands above the rest
+
 IsMenu = false; //true: Confirm goes on and Back closes it with exit code 0. Otherwise the buttons for the sword and for actions both go on
 
 //TextX = 0;

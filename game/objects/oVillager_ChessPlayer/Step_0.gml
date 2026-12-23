@@ -12,6 +12,7 @@ if(DB_Started){
 
 if(OfferGame){
 	MsgBox("Want to play a game of chess with me?", true);
+	NovaMessage_Speaks(id);
 	OfferGame = false;
 	DB_Started = true;
 }

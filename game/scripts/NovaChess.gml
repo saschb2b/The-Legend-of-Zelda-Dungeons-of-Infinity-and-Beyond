@@ -1,0 +1,70 @@
+// The game of chess over the HD-2D picture: the board as large as the page, the pieces as small bodies on it, and beside it who plays
+// against Link and what is said. The rules and the buttons are the author's, in oChessBoard and __Chess.gml. The flat view has his board.
+
+#macro NovaChessBoard 136  // its picture: a rim of 4 pixels and squares of 16
+
+function NovaChess_Square(view, column, row) { return {x: view.x + (4 + column * 16) * view.scale, y: view.y + (4 + (7 - row) * 16) * view.scale, size: 16 * view.scale}; }
+
+function NovaChess_DrawSquare(view, square, colour, alpha) {
+    var place = NovaChess_Square(view, square[0], square[1]);
+    NovaUI_Fill(place.x, place.y, place.size, place.size, colour, alpha);
+}
+
+function NovaChess_DrawBoard(view) {
+    var size = NovaChessBoard * view.scale;
+    NovaUI_Panel(view.x - 4, view.y - 4, size + 8, size + 8);
+    NovaUI_Sprite(sprite_index, 0, view.x + sprite_get_xoffset(sprite_index) * view.scale, view.y + sprite_get_yoffset(sprite_index) * view.scale, view.scale, 1, c_white, 0, 0);
+    if (FromSquare[0] >= 0) NovaChess_DrawSquare(view, FromSquare, NovaGold, 0.28);
+    if (ToSquare[0] >= 0) NovaChess_DrawSquare(view, ToSquare, NovaGold, 0.42);
+    var plays = Status == ChessStatus.Playing && global.Chess_Player == Player.Human;
+    if (plays && array_length(piece_selected) > 0) {
+        NovaChess_DrawSquare(view, piece_selected, #60E0A0, 0.45);
+        for (var i = 0; i < array_length(array_can_capture); i++) NovaChess_DrawSquare(view, array_can_capture[i], #E05050, 0.45);
+        for (var i = 0; i < array_length(array_can_move); i++) {
+            var way = NovaChess_Square(view, array_can_move[i][0], array_can_move[i][1]);
+            NovaUI_Fill(way.x + way.size * 0.34, way.y + way.size * 0.34, way.size * 0.32, way.size * 0.32, #10583C, 0.8, 2.5);
+            NovaUI_DrawLight(way.x + way.size / 2 - 3, way.y + way.size / 2 - 3, 6, 6, 0, 0, #80F0B8, #60E0A0, 0.5, 1);
+        }
+    }
+    for (var row = 7; row >= 0; row--) {
+        for (var column = 0; column < 8; column++) {
+            var piece = global.Board[column][row];
+            if (piece == 0) continue;
+            var place = NovaChess_Square(view, column, row);
+            NovaStage_Shade(place.x + place.size / 2, place.y + place.size * 0.86, place.size * 0.9, 0.5, 0.32);
+            NovaUI_Sprite(sChessPiece, 6 + piece, place.x + view.scale, place.y + view.scale, view.scale, 1, c_white, 0.5);
+        }
+    }
+    if (!plays) return;
+    var chosen = NovaChess_Square(view, SelectionX, 7 - SelectionY);
+    NovaMenu_Cursor(chosen.x, chosen.y, chosen.size, chosen.size);
+}
+
+function NovaChess_DrawOver() {
+    var width = display_get_gui_width();
+    var height = display_get_gui_height();
+    NovaMenu_Backdrop(oRender.NovaFrame, 1);
+    NovaUI_BeginPage(0, 0, width, height);
+    NovaMenu_Appear("chess");
+    // Whole pixels of the screen for one of the board
+    var pixels = global.NovaUI.pixels;
+    var view = {x: 16, y: -28, scale: max(1, floor(258 * pixels / NovaChessBoard)) / pixels};
+    var size = NovaChessBoard * view.scale;
+    view.y += (258 - size) / 2;
+    view.x += (258 - size) / 2;
+    NovaChess_DrawBoard(view);
+    NovaUI_Panel(288, view.y - 4, 98, 118);
+    NovaStage_Shade(337, view.y + 52, 46, 0.7, 0.3);
+    NovaUI_Icon(sChess_AI_Icon, 0, 337 - 24, view.y + 6, 48);
+    // One sentence below the other
+    var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|");
+    for (var i = 0; i < array_length(sentences); i++) NovaUI_Paragraph(296, view.y + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+    if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
+    else {
+        var over = Status == ChessStatus.GameOver;
+        var prompts = [NovaHint_Item(over ? "New game" : "Resign")];
+        if (!over) array_push(prompts, NovaHint_Select(array_length(piece_selected) > 0 ? "Move" : "Select", "Select"));
+        NovaMenu_Hints(prompts, "");
+    }
+    NovaUI_End();
+}

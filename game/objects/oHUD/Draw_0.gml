@@ -1,12 +1,12 @@
 if(global.Level.Index == DungeonLevel.Start){
-	MainAlpha = 1 - oIntro.DarkScreenAlpha;
+	MainAlpha = NovaHD_On() ? NovaHUD_Opens() : 1 - oIntro.DarkScreenAlpha;
 }
 
 
 draw_set_color(c_white);
 draw_set_alpha(MainAlpha);
 
-if(ShowLevelName){
+if(ShowLevelName && !NovaHD_On()){ //NovaPlace.gml has it for the HD-2D picture
 	draw_set_halign(fa_center);
 	draw_set_font(global.Font_Blue);
 	draw_set_alpha(ShowLevelName_Alpha);

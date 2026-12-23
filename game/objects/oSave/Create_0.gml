@@ -5,12 +5,6 @@ AlphaSpeed = 0.18;
 
 Open = true;
 
-FrameW = 104;
-FrameH = 96;
-FrameX = oCamera.X + 48;
-FrameY = oCamera.Y + 48;
-FrameCentre = FrameX + (FrameW / 2);
-
 audio_play_sound(Sound_Antidote, 1, false);
 
 var i = 0;
@@ -24,6 +18,8 @@ SelectorPos = 0;
 QuitTo = 0;
 
 User_SaveGame();
+NovaPostcard_Keep();
+NovaSaved_Init();
 
 with(oLink){
 	UpdateState(LinkState.Dialogue);

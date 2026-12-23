@@ -576,6 +576,51 @@ sprite sNovaButtons
   picture 22 buttons/switch_stick_r_down.png
   picture 23 buttons/switch_button_plus.png
 
+# The interface over the HD-2D view: tools/interface.py makes these pictures, scripts/NovaUI.gml draws with them
+sprite sNovaLetters
+  size 20 20
+  origin 0 0
+  box 0 0 19 19
+  apart
+  pictures 110 pictures/sNovaLetters.png
+
+sprite sNovaSerif
+  size 78 74
+  origin 0 0
+  box 0 0 77 73
+  apart
+  pictures 78 pictures/sNovaSerif.png
+
+sprite sNovaHeart
+  size 48 48
+  origin 0 0
+  box 0 0 47 47
+  apart
+  pictures 1 pictures/sNovaHeart.png
+
+# The place behind the title and the menu: tools/place_pictures.py paints it
+sprite sNovaPlace
+  size 704 304
+  origin 0 0
+  box 0 0 703 303
+  picture 0 pictures/sNovaPlace.png
+  apart
+
+sprite sNovaPlace_Sky
+  size 512 512
+  origin 0 0
+  box 0 0 511 511
+  picture 0 pictures/sNovaPlace_Sky.png
+  apart
+
+# Made by engine/tools/logo_picture.py
+sprite sNovaLogo
+  size 1600 728
+  origin 0 0
+  box 0 0 1599 727
+  picture 0 pictures/sNovaLogo.png
+  apart
+
 shader shd_CRT
   vertex shaders/shd_CRT.vsh
   fragment shaders/shd_CRT.fsh
@@ -592,10 +637,75 @@ shader shd_NovaCRT
   vertex shaders/shd_NovaCRT.vsh
   fragment shaders/shd_NovaCRT.fsh
 
+shader shd_NovaLetters
+  vertex shaders/shd_NovaLetters.vsh
+  fragment shaders/shd_NovaLetters.fsh
+
+shader shd_NovaSerif
+  vertex shaders/shd_NovaSerif.vsh
+  fragment shaders/shd_NovaSerif.fsh
+
+shader shd_NovaPanel
+  vertex shaders/shd_NovaPanel.vsh
+  fragment shaders/shd_NovaPanel.fsh
+
+shader shd_NovaShade
+  vertex shaders/shd_NovaShade.vsh
+  fragment shaders/shd_NovaShade.fsh
+
+shader shd_NovaLight
+  vertex shaders/shd_NovaLight.vsh
+  fragment shaders/shd_NovaLight.fsh
+
+shader shd_NovaHeart
+  vertex shaders/shd_NovaHeart.vsh
+  fragment shaders/shd_NovaHeart.fsh
+
+shader shd_NovaSprite
+  vertex shaders/shd_NovaSprite.vsh
+  fragment shaders/shd_NovaSprite.fsh
+
+shader shd_NovaGlyph
+  vertex shaders/shd_NovaGlyph.vsh
+  fragment shaders/shd_NovaGlyph.fsh
+
+shader shd_NovaBlur
+  vertex shaders/shd_NovaBlur.vsh
+  fragment shaders/shd_NovaBlur.fsh
+
+shader shd_NovaMap
+  vertex shaders/shd_NovaMap.vsh
+  fragment shaders/shd_NovaMap.fsh
+
+shader shd_NovaSoft
+  vertex shaders/shd_NovaSoft.vsh
+  fragment shaders/shd_NovaSoft.fsh
+
+shader shd_NovaStage
+  vertex shaders/shd_NovaStage.vsh
+  fragment shaders/shd_NovaStage.fsh
+
+shader shd_NovaFigure
+  vertex shaders/shd_NovaFigure.vsh
+  fragment shaders/shd_NovaFigure.fsh
+
+shader shd_NovaLogo
+  vertex shaders/shd_NovaLogo.vsh
+  fragment shaders/shd_NovaLogo.fsh
+
+shader shd_NovaLogoKey
+  vertex shaders/shd_NovaLogo.vsh
+  fragment shaders/shd_NovaLogoKey.fsh
+
+shader shd_NovaSpark
+  vertex shaders/shd_NovaSpark.vsh
+  fragment shaders/shd_NovaSpark.fsh
+
 object oNovaScreen
 
 room Room_Title
-  view 0 50 0 300 225 1200 900
+  height 300
+  view 0 0 -38 400 300 1600 1200
 
 room Room_Menu
   height 300

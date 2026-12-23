@@ -1,160 +1,222 @@
-// What all menu pages share: the frame, headings, texts, hints and questions.
-// Pages are drawn in the main menu's view of 400x300, whose top edge is y = -38. The pause menu draws the same pages into a surface.
+// What all menu pages share: where things are on a page, headings, help, hints, questions, and the blurred place behind them.
+// NovaUI.gml has the glass, light and letters. A page has 400x300 units and its upper edge at y = -38: the heading stands at the top,
+// panels of glass lie between y 12 and 218, the hints at the lower right. The same pages lie over the first menu and over the game.
+//
+//   NovaMenu_Appear(name)      begins a page. A new one comes softly, but it takes buttons from its first step on
+//   NovaMenu_KeepLast(…)       the page as it was, which fades over the next one. _DrawLast comes at the end
+//   NovaMenu_Heading(trail)    its name, after those of the pages it lies in
+//   NovaMenu_Cursor(…)         the light around what is chosen, it glides from row to row
+//   NovaMenu_HelpPanel(…)      what the chosen row does: its name in gold and up to two lines
+//   NovaMenu_Hints(…)          what the buttons do, the last one always leads back
 
 #macro NovaGold #F8D060
 
-// Wider screens show landscape at both sides of the 400 units of the pages, this much at each
+// Wider screens show the place behind the page at both sides of its 400 units, this much at each
 global.NovaMenuInset = 0;
 
+global.NovaMenuPage = "";
+global.NovaMenuMotion = undefined;
+global.NovaMenuLight = undefined;
+
 function NovaMenu_Layout() {
-    return {
-        x: 24, y: 10, width: 352, height: 216,
-        header_y: -20, left: 42, right: 358,
-        rule_y: 184, help_x: 44, help_y: 192, help_width: 316,
-        footer_y: 242, footer_left: 28 - global.NovaMenuInset, footer_right: 372 + global.NovaMenuInset
-    };
+    return {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, hints_right: 380, hints_y: 247};
 }
 
-function NovaMenu_Text(text, px, py, active = false, scale = 1, align = fa_left, color = c_white) {
-    draw_set_color(color);
-    draw_set_halign(align);
-    draw_set_valign(fa_top);
-    draw_set_font(active ? global.MenuFont : global.MenuFont_Innactive);
-    draw_text_transformed(px, py, text, scale, scale, 0);
+function NovaMenu_Appear(name, alpha = 1) {
+    if (global.NovaMenuPage != name || global.NovaMenuMotion == undefined) {
+        global.NovaMenuPage = name;
+        global.NovaMenuMotion = NovaUI_NewMotion();
+        global.NovaMenuLight = NovaUI_NewCursor();
+        if (NovaMenu_Fades()) global.NovaMenuMotion.part = 1;
+    }
+    global.NovaUI.alpha = alpha * NovaUI_Move(global.NovaMenuMotion, true, 7);
+}
+
+function NovaMenu_Cursor(px, py, width, height, alpha = 1) { NovaUI_Cursor(global.NovaMenuLight, px, py, width, height, alpha); }
+
+// ---- From one page to the next
+
+// The picture of the page before. The next one is there at once below it, so the light never drops between them. `leaves` keeps the
+// picture when the menu itself goes, so that it fades over the beginning of the game
+global.NovaMenuLast = {picture: -1, motion: undefined, leaves: false};
+
+function NovaMenu_KeepLast(source, leaves = false) {
+    NovaMenu_FreeLast();
+    if (!surface_exists(source)) return;
+    var picture = surface_create(surface_get_width(source), surface_get_height(source));
+    if (!surface_exists(picture)) return;
+    surface_copy(picture, 0, 0, source);
+    global.NovaMenuLast = {picture: picture, motion: undefined, leaves: leaves};
+}
+
+function NovaMenu_FreeLast() {
+    if (surface_exists(global.NovaMenuLast.picture)) surface_free(global.NovaMenuLast.picture);
+    global.NovaMenuLast = {picture: -1, motion: undefined, leaves: false};
+}
+
+function NovaMenu_Fades() { return surface_exists(global.NovaMenuLast.picture); }
+
+function NovaMenu_DrawLast(x, y, width, height) {
+    if (!NovaMenu_Fades()) return;
+    var last = global.NovaMenuLast;
+    if (last.motion == undefined) last.motion = NovaUI_NewMotion();
+    var part = NovaUI_Move(last.motion, true, last.leaves ? 16 : 7);
+    if (part < 1) draw_surface_stretched_ext(last.picture, x, y, width, height, c_white, 1 - part);
+    else NovaMenu_FreeLast();
+}
+
+// ---- The place behind a page
+
+// Over the whole window, in pixels. The picture is made once, by the first page that asks, and lasts until NovaUI_FreeBackdrop
+function NovaMenu_Backdrop(source, alpha, dark = 0.55) {
+    NovaUI_Init();
+    if (!surface_exists(global.NovaUI.backdrop)) {
+        var world = matrix_get(matrix_world);
+        matrix_set(matrix_world, matrix_build_identity());
+        NovaUI_MakeBackdrop(source, dark);
+        matrix_set(matrix_world, world);
+    }
+    if (!surface_exists(global.NovaUI.backdrop)) return;
+    var width = display_get_gui_width();
+    var height = display_get_gui_height();
+    // As much of the 160x120 pixels as the shape of the window shows, so that nothing gets wide
+    var scale = max(width / 160, height / 120);
+    var part_w = width / scale;
+    var part_h = height / scale;
+    var filter = gpu_get_texfilter();
+    gpu_set_texfilter(true);
+    draw_surface_part_ext(global.NovaUI.backdrop, (160 - part_w) / 2, (120 - part_h) / 2, part_w, part_h, 0, 0, scale, scale, c_white, alpha);
+    gpu_set_texfilter(filter);
+}
+
+// The way out of the game or back to the title: everything goes dark until the next room begins, in the pixels of the window
+function NovaMenu_DrawLeaving(part) {
+    draw_set_color(c_black);
+    draw_set_alpha(NovaUI_Ease(part));
+    draw_rectangle(0, 0, display_get_gui_width(), display_get_gui_height(), false);
+    draw_set_alpha(1);
     draw_set_color(c_white);
 }
 
-// Width of a text of the menu in its own size
-function NovaMenu_TextWidth(text) {
-    var font = draw_get_font();
-    draw_set_font(global.MenuFont_Innactive);
-    var width = string_width(text);
-    draw_set_font(font);
-    return width;
-}
-
-function NovaMenu_Arrow(px, py, direction) {
-    draw_triangle(px - direction * 5, py - 4, px - direction * 5, py + 4, px, py, false);
-}
-
-// The blinking rupee beside the focused row
-function NovaMenu_Selector(px, py) {
-    draw_sprite(sMenu_Selector_Active, (current_time div 133) mod 2, px, py);
-}
-
-// A line across the page
-function NovaMenu_Rule(py) {
-    draw_set_alpha(0.3);
-    draw_rectangle(40, py, 360, py, false);
+// Darkens everything so far, for a question over a page
+function NovaMenu_Dim(alpha) {
+    var ui = global.NovaUI;
+    var left = -ui.x / ui.pixels;
+    var top = -ui.y / ui.pixels;
+    draw_set_color(NovaInk);
+    draw_set_alpha(alpha * ui.alpha);
+    draw_rectangle(left, top, left + display_get_gui_width() / ui.pixels, top + display_get_gui_height() / ui.pixels, false);
     draw_set_alpha(1);
+    draw_set_color(c_white);
 }
 
-// A picture of any size in a square of the given size
-function NovaMenu_Icon(sprite, frame, px, py, size, alpha = 1) {
-    var width = sprite_get_width(sprite);
-    var height = sprite_get_height(sprite);
-    var scale = min(1, size / max(width, height));
-    draw_sprite_ext(sprite, frame, px + (size - width * scale) / 2 + sprite_get_xoffset(sprite) * scale,
-        py + (size - height * scale) / 2 + sprite_get_yoffset(sprite) * scale, scale, scale, 0, c_white, alpha);
-}
+// ---- Headings and help
 
-// Pages inside pages name their parents in the heading, so the way back is always known
-function NovaMenu_TitleParts(trail) {
+// Pages inside pages name their parents, so the way back is always known
+function NovaMenu_Heading(trail) {
+    var layout = NovaMenu_Layout();
     if (!is_array(trail)) trail = [trail];
-    var parts = [];
-    var cursor = NovaMenu_Layout().left;
+    var px = layout.heading_x;
     for (var i = 0; i < array_length(trail); i++) {
-        var width = NovaMenu_TextWidth(trail[i]) * 1.25;
-        array_push(parts, {label: trail[i], x: cursor, width: width, current: i == array_length(trail) - 1});
-        cursor += width + 18;
+        var last = i == array_length(trail) - 1;
+        px = NovaUI_Heading(px, layout.heading_y, trail[i], 18, 0, last ? 1 : 0.55);
+        if (!last) {
+            NovaUI_Fill(px + 5, layout.heading_y + 4, 5, 5, NovaGold, 0.9, 2.5);
+            px += 15;
+        }
     }
-    return parts;
 }
 
-function NovaMenu_Title(trail) {
-    var py = NovaMenu_Layout().header_y;
-    var parts = NovaMenu_TitleParts(trail);
-    for (var i = 0; i < array_length(parts); i++) {
-        draw_set_alpha(parts[i].current ? 1 : 0.5);
-        NovaMenu_Text(parts[i].label, parts[i].x, py, false, 1.25);
-        if (!parts[i].current) NovaMenu_Arrow(parts[i].x + parts[i].width + 11, py + 10, 1);
-    }
-    draw_set_alpha(1);
-}
-
-// Window and heading
-function NovaMenu_Frame(trail) {
+// Names of pages between L and R: a page with parts. `names` in a row, the open one stands in gold
+function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
     var layout = NovaMenu_Layout();
+    var total = 0;
+    for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i], size);
+    var left = layout.left + 22;
+    var right = layout.right - 22;
+    if (active) {
+        NovaUI_Glyph(NovaBinding("nova_bag_previous"), layout.left, py + 7.5, 17);
+        var next = NovaBinding("nova_bag_next");
+        NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, 17), py + 7.5, 17);
+    }
+    var gap = min(26, (right - left - total) / max(1, array_length(names) - 1));
+    var px = 200 - (total + gap * (array_length(names) - 1)) / 2;
+    for (var i = 0; i < array_length(names); i++) px += NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
+}
+
+// The lower panel of a page: a name and what it does. Two lines of `size` fit into a height of 42
+function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88) {
+    var layout = NovaMenu_Layout();
+    NovaUI_Panel(layout.left, py, layout.width, height);
+    NovaMenu_Help(name, text, layout.left + 14, py + 5, layout.width - 28, size);
+}
+
+function NovaMenu_Help(name, text, px, py, width, size = 0.88) {
+    if (name != "") {
+        NovaUI_Text(px, py, name, 1, NovaGold);
+        py += 15;
+    }
+    NovaUI_Paragraph(px, py, text, width, size, NovaCream, 0, 1, 14);
+}
+
+// Small arrows beside a value that left and right change
+function NovaMenu_Arrows(left, right, middle, alpha = 1) {
+    NovaMenu_Arrow(left, middle, -1, alpha);
+    NovaMenu_Arrow(right, middle, 1, alpha);
+}
+
+function NovaMenu_Arrow(px, py, direction, alpha = 1, colour = NovaGold) {
+    draw_set_color(colour);
+    draw_set_alpha(alpha * global.NovaUI.alpha);
+    draw_triangle(px - direction * 2.2, py - 3.6, px - direction * 2.2, py + 3.6, px + direction * 2.2, py, false);
     draw_set_alpha(1);
     draw_set_color(c_white);
-    draw_sprite_stretched(sMenuWin, 0, layout.x, layout.y, layout.width, layout.height);
-    NovaMenu_Title(trail);
 }
 
-// What the focused row does, below a line at the foot of the page
-function NovaMenu_Help(text) {
-    var layout = NovaMenu_Layout();
-    NovaMenu_Rule(layout.rule_y);
-    draw_set_font(global.MenuFont_Innactive);
-    draw_set_halign(fa_left);
-    draw_set_valign(fa_top);
-    draw_set_alpha(0.85);
-    draw_text_ext_transformed(layout.help_x, layout.help_y, text, string_height("A") + 4, layout.help_width / 0.6, 0.6, 0.6, 0);
-    draw_set_alpha(1);
-}
-
-// Places hints in the lower right corner. The last one is always Back, under the name that fits the page.
-function NovaMenu_FooterRow(prompts, close = "Close") {
-    var layout = NovaMenu_Layout();
-    var font = draw_get_font();
-    draw_set_font(global.MenuFont_Innactive);
-    array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
-    NovaHintRow(prompts, layout.footer_right, layout.footer_y, 0.75, 0.75, 16, 12, layout.footer_right - layout.footer_left);
-    draw_set_font(font);
-    return prompts;
-}
-
-function NovaMenu_Footer(prompts) {
-    draw_set_font(global.MenuFont_Innactive);
-    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
-    draw_set_halign(fa_left);
-    draw_set_valign(fa_top);
-}
+// ---- Hints
 
 // reserve: the longest name this hint has on the page, so the hints beside it stay where they are when it changes
 function NovaHint_Select(label = "Select", reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
 function NovaHint_Change() { return {binding: NovaDirectionBinding("left"), binding2: NovaDirectionBinding("right"), label: "Change"}; }
+function NovaHint_Item(label) { return {binding: NovaBinding("item"), label: label}; }
 
-// L and R beside something that has pages
-function NovaMenu_Pager(left, right, py) {
-    draw_set_font(global.MenuFont_Innactive);
-    NovaPromptDraw(NovaBinding("nova_bag_previous"), "", left, py, 0.75, 0.75, 16);
-    NovaPromptDraw(NovaBinding("nova_bag_next"), "", right, py, 0.75, 0.75, 16);
+function NovaMenu_Hints(prompts, close = "Back") {
+    var layout = NovaMenu_Layout();
+    if (close != "") array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
+    NovaUI_Hints(prompts, layout.hints_right, layout.hints_y, 0.95, layout.hints_right - 20);
 }
 
-function NovaMenu_DialogBox() {
-    return {x: 60, y: 54, width: 280, height: 118};
-}
+// ---- Questions
 
-// A question over the dimmed page it is about. Cancel comes first.
-function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults") {
-    var menu = NovaMenu_Layout();
-    var dialog = NovaMenu_DialogBox();
-    draw_set_color(c_black);
-    draw_set_alpha(0.55);
-    draw_rectangle(menu.x, menu.y, menu.x + menu.width, menu.y + menu.height, false);
-    draw_set_alpha(1);
-    draw_set_color(c_white);
-    draw_sprite_stretched(sMenuWin, 0, dialog.x, dialog.y, dialog.width, dialog.height);
-    NovaMenu_Text(question, 200, dialog.y + 14, false, 0.9, fa_center);
-    NovaMenu_Text(detail, 200, dialog.y + 36, false, 0.7, fa_center);
-    var rows = ["Cancel", confirm];
-    for (var i = 0; i < 2; i++) {
-        var py = dialog.y + 62 + i * 24;
-        NovaMenu_Text(rows[i], dialog.x + 60, py, focus == i, 0.9);
-        if (focus == i) NovaMenu_Selector(dialog.x + 38, py);
+function NovaMenu_DialogBox() { return {x: 70, y: 40, width: 260, height: 132}; }
+
+// A question over the page it is about. The safe answer comes first.
+function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", cancel = "Cancel") {
+    var box = NovaMenu_DialogBox();
+    if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
+    var dialog = global.NovaMenuDialog;
+    // One that was not drawn for a moment is another one
+    if (current_time - dialog.time > 100) {
+        dialog.motion = NovaUI_NewMotion();
+        dialog.light = NovaUI_NewCursor();
+        if (NovaMenu_Fades()) dialog.motion.part = 1;
     }
+    dialog.time = current_time;
+    var ui = global.NovaUI;
+    var before = ui.alpha;
+    ui.alpha *= NovaUI_Move(dialog.motion, true, 6);
+    NovaMenu_Dim(0.62);
+    NovaUI_Panel(box.x, box.y, box.width, box.height);
+    NovaUI_Text(200, box.y + 10, question, 1.25, NovaWhite, 0.5);
+    NovaUI_Line(box.x + 30, box.y + 34, box.width - 60, 0.8, NovaGold);
+    var lines = NovaUI_Lines(detail, box.width - 32, 0.9);
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (array_length(lines) == 1 ? 46 : 40) + i * 13, lines[i], 0.9, NovaCream, 0.5);
+    var answers = [cancel, confirm];
+    for (var i = 0; i < 2; i++) NovaUI_Button(box.x + 40, box.y + 70 + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
+    NovaUI_Cursor(dialog.light, box.x + 40, box.y + 70 + focus * 28, box.width - 80, 22);
+    ui.alpha = before;
 }
+global.NovaMenuDialog = undefined;
 
 // The answer to such a question: "" while it is open, "cancel" or "confirm". `focus` is the row, 0 or 1.
 function NovaMenu_DialogStep(focus, close) {

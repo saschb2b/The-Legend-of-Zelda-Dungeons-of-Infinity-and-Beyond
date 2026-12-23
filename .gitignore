@@ -1,5 +1,6 @@
 /dist/
 /.build/
+/build/
 __pycache__/
 *.droid
 *.port

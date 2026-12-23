@@ -48,10 +48,18 @@ function NovaCredits_Arrange(groups) {
 function NovaCredits_Pages() { return array_length(global.NovaCreditPages); }
 
 function NovaCredits_Draw() {
-    NovaMenu_Frame(["Options", "About", "Credits"]);
-    NovaMenu_Text(string(CreditPage + 1) + " / " + string(NovaCredits_Pages()), 200, 22, false, 0.85, fa_center);
-    NovaMenu_Pager(52, 332, 28);
+    var menu = NovaMenu_Layout();
+    NovaMenu_Heading(["Options", "Credits"]);
+    NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
     var lines = global.NovaCreditPages[CreditPage];
-    for (var i = 0; i < array_length(lines); i++) NovaMenu_Text(lines[i], 200, 50 + i * 16, false, 0.65, fa_center);
-    NovaMenu_Footer(NovaMenu_FooterRow([], "Back"));
+    for (var i = 0; i < array_length(lines); i++) {
+        var heading = i == 0 || lines[i - 1] == "";
+        NovaUI_Text(200, menu.top + 10 + i * 17, lines[i], heading ? 1.05 : 0.95, heading ? NovaGold : NovaCream, 0.5);
+    }
+    var py = menu.bottom - 11;
+    var previous = NovaBinding("nova_bag_previous");
+    NovaUI_Glyph(previous, 200 - 24 - NovaUI_GlyphWidth(previous, 15), py, 15, CreditPage > 0 ? 1 : 0.35);
+    NovaUI_Text(200, py - 7, string(CreditPage + 1) + " / " + string(NovaCredits_Pages()), 0.9, NovaQuiet, 0.5);
+    NovaUI_Glyph(NovaBinding("nova_bag_next"), 224, py, 15, CreditPage < NovaCredits_Pages() - 1 ? 1 : 0.35);
+    NovaMenu_Hints([]);
 }

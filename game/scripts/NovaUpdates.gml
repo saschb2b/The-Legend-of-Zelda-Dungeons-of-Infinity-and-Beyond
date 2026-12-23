@@ -2,7 +2,8 @@
 // The page only asks: a helper beside the game looks for the newest version, loads it, and installs it after the game has closed.
 // The two talk through files in the folder of the saves.
 
-#macro NovaUpdate_Rows 7
+#macro NovaUpdate_Rows 8
+#macro NovaUpdate_Width 318
 
 // "v2.2.4". A build outside an installation has no such file and is called "dev".
 global.NovaVersion = "dev";
@@ -119,70 +120,73 @@ function NovaUpdate_WrapNotes() {
     var notes = NovaUpdate_Told("notes");
     if (notes == "") notes = "No release notes were provided.";
     if (notes == Update.notes) return;
+    NovaUI_Init();
     Update.notes = notes;
-    Update.lines = [];
+    Update.lines = NovaUI_Lines(string_replace_all(string_replace_all(notes, "{", "("), "}", ")"), NovaUpdate_Width, 0.95);
     Update.page = 0;
-    var layout = NovaMenu_Layout();
-    var room_for = (layout.right - layout.left) / 0.75;
-    var font = draw_get_font();
-    draw_set_font(global.MenuFont);
-    var paragraphs = string_split(notes, "\n");
-    for (var p = 0; p < array_length(paragraphs); p++) {
-        var words = string_split(paragraphs[p], " ");
-        var line = "";
-        for (var w = 0; w < array_length(words); w++) {
-            var word = words[w];
-            if (line != "" && string_width(line + " " + word) > room_for) {
-                array_push(Update.lines, line);
-                line = "";
-            }
-            // An address can be longer than a line
-            while (string_width(word) > room_for) {
-                var length = string_length(word) - 1;
-                while (length > 1 && string_width(string_copy(word, 1, length)) > room_for) length--;
-                array_push(Update.lines, string_copy(word, 1, length));
-                word = string_delete(word, 1, length);
-            }
-            line = line == "" ? word : line + " " + word;
-        }
-        array_push(Update.lines, line);
-    }
-    draw_set_font(font);
-}
-
-function NovaUpdate_Footer() {
-    if (Update.state == "checking" || Update.state == "downloading" || Update.state == "ready") return NovaMenu_FooterRow([], "Back");
-    return NovaMenu_FooterRow([NovaHint_Select(Update.state == "available" ? "Install update" : "Check again", "Install update")], "Back");
 }
 
 function NovaUpdate_Draw() {
-    NovaMenu_Frame(["Options", "About", "Updates"]);
-    var layout = NovaMenu_Layout();
-    var left = layout.left;
-    var top = layout.y + 12;
-    NovaMenu_Text("Installed: " + NovaUpdate_Told("installed"), left, top, false, 0.75);
+    var menu = NovaMenu_Layout();
+    var left = menu.left + 16;
+    var right = menu.right - 16;
+    NovaMenu_Heading("Updates");
+    NovaUI_Panel(menu.left, menu.top, menu.width, 40);
     var available = NovaUpdate_Told("available");
-    if (available != "") NovaMenu_Text("Available: " + available, left, top + 16, false, 0.75);
-    if (Update.state == "available") {
-        NovaMenu_Text("Restarts to install.", layout.right, top, false, 0.6, fa_right);
-        NovaMenu_Text("Your saves stay.", layout.right, top + 16, false, 0.6, fa_right);
-        NovaUpdate_WrapNotes();
-        NovaMenu_Text("What's changed", left, top + 38);
-        for (var row = 0; row < NovaUpdate_Rows; row++) {
-            var index = Update.page * NovaUpdate_Rows + row;
-            if (index < array_length(Update.lines)) NovaMenu_Text(Update.lines[index], left, top + 60 + row * 15, false, 0.75);
-        }
-        if (NovaUpdate_Pages() > 1) {
-            var pages_y = layout.y + layout.height - 30;
-            NovaMenu_Pager(148, 236, pages_y);
-            NovaMenu_Text(string(Update.page + 1) + " / " + string(NovaUpdate_Pages()), 200, pages_y - 6, false, 0.75, fa_center);
-        }
-    } else {
-        draw_set_halign(fa_left);
-        draw_set_font(global.MenuFont_Innactive);
-        draw_text_ext_transformed(left, top + 48, Update.message, 20, (layout.right - left) / 0.75, 0.75, 0.75, 0);
-        var percent = NovaUpdate_Told("percent", -1);
-        if (Update.state == "downloading" && percent >= 0) NovaMenu_Text(string(percent) + "%", left, top + 84);
+    var py = menu.top + (available == "" ? 13 : 6);
+    NovaUI_Text(left, py, "Installed", 0.9, NovaQuiet);
+    NovaUI_Text(left + 56, py - 1, NovaUpdate_Told("installed", global.NovaVersion), 1, c_white);
+    if (available != "") {
+        NovaUI_Text(left, py + 15, "Available", 0.9, NovaQuiet);
+        NovaUI_Text(left + 56, py + 14, available, 1, NovaGold);
     }
-    NovaMenu_Footer(NovaUpdate_Footer());
+    if (Update.state == "available") {
+        NovaUI_Text(right, menu.top + 6, "Restarts to install.", 0.9, NovaCream, 1);
+        NovaUI_Text(right, menu.top + 21, "Your saves stay.", 0.9, NovaCream, 1);
+    }
+
+    var top = menu.top + 48;
+    NovaUI_Panel(menu.left, top, menu.width, menu.bottom - top);
+    if (Update.state == "available") NovaUpdate_DrawNotes(left, right, top + 7);
+    else NovaUpdate_DrawState(left, right, top);
+
+    var prompts = [];
+    if (Update.state == "available") array_push(prompts, NovaHint_Select("Install"));
+    else if (Update.state != "checking" && Update.state != "downloading" && Update.state != "ready") array_push(prompts, NovaHint_Select("Check again"));
+    NovaMenu_Hints(prompts);
+}
+
+function NovaUpdate_DrawNotes(left, right, py) {
+    NovaUpdate_WrapNotes();
+    NovaUI_Text(left, py, "What's new", 1.1, NovaGold);
+    var pages = NovaUpdate_Pages();
+    if (pages > 1) {
+        var next = NovaBinding("nova_bag_next");
+        var px = right - NovaUI_GlyphWidth(next, 15);
+        NovaUI_Glyph(next, px, py + 8, 15);
+        NovaUI_Text(px - 22, py + 1, string(Update.page + 1) + " / " + string(pages), 0.9, NovaCream, 0.5);
+        var previous = NovaBinding("nova_bag_previous");
+        NovaUI_Glyph(previous, px - 44 - NovaUI_GlyphWidth(previous, 15), py + 8, 15);
+    }
+    for (var row = 0; row < NovaUpdate_Rows; row++) {
+        var index = Update.page * NovaUpdate_Rows + row;
+        if (index < array_length(Update.lines)) NovaUI_Text(left, py + 20 + row * 16, Update.lines[index], 0.95, NovaCream);
+    }
+}
+
+// What is going on: a search, a download with its bar, or the result
+function NovaUpdate_DrawState(left, right, top) {
+    var busy = Update.state == "checking" || Update.state == "downloading" || Update.state == "ready";
+    var lines = NovaUI_Lines(Update.message, right - left - 20, 1.1);
+    var py = top + 62 - array_length(lines) * 9;
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, py + i * 18, lines[i], 1.1, Update.state == "error" ? NovaKeyWord : c_white, 0.5);
+    py += array_length(lines) * 18 + 10;
+    var percent = NovaUpdate_Told("percent", -1);
+    if (Update.state == "downloading" && percent >= 0) {
+        NovaUI_Bar(90, py, 220, 8, percent / 100);
+        NovaUI_Text(200, py + 13, string(percent) + " %", 1, NovaGold, 0.5);
+    } else if (busy) {
+        // Three small lights, one after the other
+        for (var i = 0; i < 3; i++) NovaUI_Fill(200 + (i - 1) * 14 - 3, py + 2, 6, 6, NovaGold, 0.25 + 0.75 * max(0, sin(current_time / 260 - i * 0.9)), 3);
+    }
 }

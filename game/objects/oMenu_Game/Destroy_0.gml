@@ -1,4 +1,7 @@
 global.MenuInst = noone;
+NovaUI_FreeBackdrop();
+NovaMenu_FreeLast();
+NovaModel_Free();
 global.Paused = false;
 if(!global.LinkDead){
 	with(oLink) UpdateState(LinkState.Standing);

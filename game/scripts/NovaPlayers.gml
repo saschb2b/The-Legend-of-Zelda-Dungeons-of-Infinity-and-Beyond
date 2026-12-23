@@ -1,16 +1,5 @@
 // The list of players, the page of one player, and changing a name. These are functions of oMenu.
 
-// The characters in the order of LinkCharacter
-global.NovaCharacterNames = ["Link", "Girl", "Monkey", "Frog", "Fox", "Penguin", "Rabbit", "Wolf", "Mouse"];
-function NovaCharacter_Name(character) { return global.NovaCharacterNames[character]; }
-
-// Body and head from the character's own sheet, 16x24 pixels
-function NovaCharacter_Draw(character, px, py, scale, color = c_white) {
-    var sheet = global.LinkCharacterSpr[character];
-    draw_sprite_part_ext(sheet, 0, 48, 16, 16, 16, px, py + 8 * scale, scale, scale, color, 1);
-    draw_sprite_part_ext(sheet, 0, 16, 0, 16, 16, px, py, scale, scale, color, 1);
-}
-
 // The players that exist, and after them one free place
 function NovaPlayers_Rows() {
     var rows = [];
@@ -40,82 +29,67 @@ function NovaPlayers_Confirm() {
     }
 }
 
-function NovaPlayers_Layout() {
-    return {x: 52, right: 364, top: 16, height: 32, gap: 4, sprite_x: 58, name_x: 80, stats_x: 292, selector: 30, rule_y: 204, help_y: 208};
+function NovaPlayers_Layout() { return {x: 53, y: 14, width: 294, height: 60, step: 69, visible: 3}; }
+
+// The cards glide so that the chosen one and its neighbours are seen
+function NovaPlayers_Scroll() {
+    var layout = NovaPlayers_Layout();
+    var count = array_length(NovaPlayers_Rows());
+    var there = clamp(Focus - 1, 0, max(0, count - layout.visible)) * layout.step;
+    var passed = current_time - PlayersTime;
+    PlayersScroll = passed > 250 ? there : lerp(PlayersScroll, there, 1 - power(0.72, passed * 0.06));
+    PlayersTime = current_time;
+    return PlayersScroll;
 }
 
-function NovaPlayers_Help() {
-    var player = NovaPlayers_Focused();
-    if (global.Users[player].Name == "") return "Create a player with their own saves, records and controls.";
-    var summary = NovaSave_Summary(player);
-    var played = NovaPlayed_Text(player);
-    return (summary.saved ? "Resume on floor " + string(summary.floor) + "." : "Start a new adventure.") + (played == "" ? "" : " Last played " + played + ".");
-}
-
-function NovaPlayers_Footer() {
-    if (global.Users[NovaPlayers_Focused()].Name == "") return NovaMenu_FooterRow([NovaHint_Select("Create", "Continue")]);
-    return NovaMenu_FooterRow([{binding: NovaBinding("item"), label: "Details"}, NovaHint_Select("Select", "Continue")]);
-}
-
-function NovaPlayers_DrawCard(px, py, right, height, focused, dashed) {
-    if (focused) {
-        draw_set_alpha(0.14);
-        draw_rectangle(px, py, right, py + height, false);
+function NovaPlayers_DrawCard(player, py, focused, alpha) {
+    var layout = NovaPlayers_Layout();
+    var left = layout.x;
+    var right = layout.x + layout.width;
+    NovaUI_Glass(focused ? NovaGlass.Panel : NovaGlass.Plain, left, py, layout.width, layout.height, alpha);
+    if (global.Users[player].Name == "") {
+        NovaUI_Text(200, py + 20, "+  New player", 1.25, focused ? c_white : NovaQuiet, 0.5, alpha);
+        return;
     }
-    draw_set_color(focused ? NovaGold : c_white);
-    draw_set_alpha(focused ? 1 : 0.22);
-    if (dashed) {
-        for (var dx = px; dx < right; dx += 8) {
-            draw_line(dx, py, min(dx + 4, right), py);
-            draw_line(dx, py + height, min(dx + 4, right), py + height);
-        }
-        for (var dy = py; dy < py + height; dy += 8) {
-            draw_line(px, dy, px, min(dy + 4, py + height));
-            draw_line(right, dy, right, min(dy + 4, py + height));
-        }
-    } else draw_rectangle(px, py, right, py + height, true);
-    draw_set_color(c_white);
-    draw_set_alpha(1);
+    var summary = NovaSave_Summary(player);
+    var column = left + 82;
+    if (summary.saved) NovaPostcard_Draw(player, summary, left + 6, py + 6, 64, 48, alpha);
+    else {
+        summary.character = NovaSetup_Load(player).character;
+        NovaPostcard_DrawRoom(player, summary, left + 6, py + 6, 64, 48, alpha * 0.75);
+    }
+    var end_x = NovaUI_Text(column, py + 4, summary.name, 1.25, focused ? c_white : NovaCream, 0, alpha);
+    if (player == global.UserIndex) NovaUI_Fill(end_x + 7, py + 11, 6, 6, NovaGold, alpha, 3);
+    var played = NovaPlayed_Text(player);
+    NovaUI_Text(right - 12, py + 7, played, 0.85, NovaQuiet, 1, alpha);
+    if (!summary.saved) {
+        NovaUI_Text(column, py + 25, "No saved adventure", 0.95, NovaQuiet, 0, alpha);
+        return;
+    }
+    NovaUI_Text(column, py + 25, NovaFloor_Name(summary.floor), 0.95, NovaGold, 0, alpha);
+    NovaUI_Text(right - 12, py + 24, NovaPlayTime(summary.time), 0.95, NovaCream, 1, alpha);
+    NovaUI_Hearts(column - 1, py + 43, summary.health, summary.hearts, 10, summary.hearts > 14 ? 8.6 : 9.6, 20, alpha);
+    if (summary.level > 0) NovaUI_Text(right - 12, py + 40, "Level " + string(summary.level), 0.9, NovaGold, 1, alpha);
 }
 
 function NovaPlayers_Draw() {
-    NovaMenu_Frame("Players");
     var layout = NovaPlayers_Layout();
     var rows = NovaPlayers_Rows();
+    var scroll = NovaPlayers_Scroll();
+    NovaUI_Heading(200, -23, "Who is playing?", 17, 0.5);
     for (var i = 0; i < array_length(rows); i++) {
-        var player = rows[i];
-        var py = layout.top + i * (layout.height + layout.gap);
-        var focused = i == Focus;
-        var empty = global.Users[player].Name == "";
-        NovaPlayers_DrawCard(layout.x, py, layout.right, layout.height, focused, empty);
-        if (focused) NovaMenu_Selector(layout.selector, py + 8);
-        if (empty) {
-            NovaMenu_Text("+  New player", (layout.x + layout.right) / 2, py + 9, focused, 0.85, fa_center);
-            continue;
-        }
-        var summary = NovaSave_Summary(player);
-        if (summary.saved) NovaCharacter_Draw(summary.character, layout.sprite_x, py + 4, 1);
-        else NovaCharacter_Draw(NovaSetup_Load(player).character, layout.sprite_x, py + 4, 1, c_gray);
-        NovaMenu_Text(summary.name, layout.name_x, py + 3, focused, 0.8);
-        if (player == global.UserIndex) NovaMenu_Text("CURRENT", layout.name_x + NovaMenu_TextWidth(summary.name) * 0.8 + 8, py + 6, false, 0.5, fa_left, NovaGold);
-        var line = summary.saved ? "Floor " + string(summary.floor) + "  " + NovaPlayTime(summary.time) : "No saved run";
-        draw_set_alpha(summary.saved ? 0.9 : 0.55);
-        NovaMenu_Text(line, layout.name_x, py + 18, false, 0.6);
-        draw_set_alpha(1);
-        if (summary.level > 0) NovaChallenges_Badge(layout.name_x + NovaMenu_TextWidth(line) * 0.6 + 8, py + 18, summary.level);
-        // The hearts of the run, below them all wins and deaths
-        if (summary.saved) {
-            draw_sprite(sHUD_Heart, 4, layout.stats_x, py + 5);
-            NovaMenu_Text(string(floor(summary.health)) + "/" + string(summary.hearts), layout.stats_x + 10, py + 3, false, 0.6);
-        }
-        NovaMenu_Icon(sHUD_Crystal, 0, layout.stats_x, py + 18, 9);
-        NovaMenu_Text(string(NovaPlayer_Stat(player, Stat.GamesWon)), layout.stats_x + 11, py + 18, false, 0.6);
-        draw_sprite(sHUD_Heart, 0, layout.stats_x + 36, py + 19);
-        NovaMenu_Text(string(NovaPlayer_Stat(player, Stat.Deaths)), layout.stats_x + 46, py + 18, false, 0.6);
+        var py = layout.y + i * layout.step - scroll;
+        // Cards that leave the page at its upper or lower end fade away
+        var out = max(layout.y - py, py - (layout.y + (layout.visible - 1) * layout.step));
+        var alpha = 1 - clamp(out / 30, 0, 1);
+        if (alpha > 0) NovaPlayers_DrawCard(rows[i], py, i == Focus, alpha);
     }
-    NovaMenu_Rule(layout.rule_y);
-    NovaMenu_Text(NovaPlayers_Help(), 44, layout.help_y, false, 0.6);
-    NovaMenu_Footer(NovaPlayers_Footer());
+    var more = layout.visible * layout.step - 6 + layout.y;
+    if (scroll > 2) NovaRemap_DrawMore(200, layout.y - 5, -1);
+    if (scroll < (array_length(rows) - layout.visible) * layout.step - 2) NovaRemap_DrawMore(200, more + 1, 1);
+    NovaMenu_Cursor(layout.x, layout.y + Focus * layout.step - scroll, layout.width, layout.height);
+    var prompts = global.Users[NovaPlayers_Focused()].Name == "" ? [NovaHint_Select("Create")] : [NovaHint_Item("Edit"), NovaHint_Select()];
+    NovaMenu_Hints(prompts);
 }
 
 // One player: the saved run, all records, and what can be done
@@ -130,61 +104,56 @@ global.NovaRecords = [
     {label: "Best time", stat: Stat.BestTime, icon: -1}
 ];
 
-function NovaPlayer_Layout() {
-    return {sprite_x: 44, sprite_y: 20, info_x: 92, records_y: 86, record_h: 15, column_a: 44, column_b: 206, column_w: 150,
-        actions_y: 160, action_x: [60, 150, 240]};
+function NovaPlayer_DrawRun(player, summary, x, y, width) {
+    NovaUI_Panel(x, y, width, 74);
+    if (!summary.saved) summary.character = NovaSetup_Load(player).character;
+    if (summary.saved) NovaPostcard_Draw(player, summary, x + 7, y + 7, 80, 60);
+    else NovaPostcard_DrawRoom(player, summary, x + 7, y + 7, 80, 60, 0.75);
+    var left = x + 98;
+    var right = x + width - 12;
+    if (!summary.saved) {
+        NovaUI_Text(left, y + 28, "No saved adventure", 1, NovaQuiet);
+        return;
+    }
+    NovaUI_Text(left, y + 6, NovaFloor_Name(summary.floor), 1.1, NovaGold);
+    NovaUI_Text(right, y + 7, "Floor " + string(summary.floor), 0.9, NovaQuiet, 1);
+    NovaUI_Hearts(left - 1, y + 26, summary.health, summary.hearts, 10, 9.6, 20);
+    var bonus = summary.bonus == StartingGear.None ? "No bonus" : global.NovaBonuses[summary.bonus].label;
+    NovaUI_Text(left, y + 40, NovaPlayTime(summary.time) + "   Bosses " + string(summary.bosses) + "   " + bonus, 0.9, NovaCream);
+    NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset) + (summary.level > 0 ? "   Level " + string(summary.level) : ""), 0.9, summary.level > 0 ? NovaGold : NovaQuiet);
+}
+
+function NovaPlayer_DrawRecords(player, x, y, width) {
+    NovaUI_Panel(x, y, width, 76);
+    var column = width / 2;
+    for (var i = 0; i < array_length(global.NovaRecords); i++) {
+        var record = global.NovaRecords[i];
+        var px = x + 14 + (i mod 2) * column;
+        var py = y + 7 + (i div 2) * 16;
+        var value = NovaPlayer_Stat(player, record.stat);
+        var best = record.stat == Stat.BestTime;
+        if (record.icon != -1) NovaUI_Icon(record.icon, 0, px, py + 1, 11);
+        NovaUI_Text(px + 16, py, record.label, 0.9, best && value > 0 ? NovaGold : NovaQuiet);
+        NovaUI_Text(px + column - 28, py, best ? (value > 0 ? Time_Str(value) : "-") : string(value), 0.9, best && value > 0 ? NovaGold : c_white, 1);
+    }
 }
 
 function NovaPlayer_Draw() {
     var player = global.UserIndex;
+    var menu = NovaMenu_Layout();
     var summary = NovaSave_Summary(player);
-    NovaMenu_Frame(["Players", summary.name]);
-    var layout = NovaPlayer_Layout();
-    var left = layout.info_x;
-    var top = layout.sprite_y;
-    NovaCharacter_Draw(summary.saved ? summary.character : NovaSetup_Load(player).character, layout.sprite_x, top, 2);
-    NovaMenu_Text(summary.name, left, top);
-    if (summary.saved) {
-        NovaMenu_Text("Floor " + string(summary.floor) + "   " + NovaPlayTime(summary.time) + "   Bosses " + string(summary.bosses), left, top + 18, false, 0.65);
-        draw_sprite(sHUD_Heart, 4, left, top + 33);
-        var bonus = summary.bonus == StartingGear.None ? "No bonus" : global.NovaBonuses[summary.bonus].label;
-        NovaMenu_Text(string(floor(summary.health)) + "/" + string(summary.hearts) + "   " + bonus, left + 10, top + 31, false, 0.65);
-        NovaMenu_Text(NovaChallenges_Label(summary.preset) + (summary.level > 0 ? "  Level " + string(summary.level) : ""), left, top + 44, false, 0.65, fa_left, summary.level > 0 ? NovaGold : c_white);
-    } else {
-        draw_set_alpha(0.6);
-        NovaMenu_Text("No saved run", left, top + 18, false, 0.65);
-        draw_set_alpha(1);
-    }
-
-    draw_set_alpha(0.55);
-    NovaMenu_Text("RECORDS", layout.column_a, layout.records_y - 12, false, 0.55);
-    draw_set_alpha(1);
-    for (var i = 0; i < array_length(global.NovaRecords); i++) {
-        var record = global.NovaRecords[i];
-        var px = i mod 2 == 0 ? layout.column_a : layout.column_b;
-        var py = layout.records_y + (i div 2) * layout.record_h;
-        var value = NovaPlayer_Stat(player, record.stat);
-        var text = string(value);
-        var color = c_white;
-        if (record.stat == Stat.BestTime) {
-            text = value > 0 ? Time_Str(value) : "-";
-            if (value > 0) color = NovaGold;
-        }
-        if (record.icon != -1) NovaMenu_Icon(record.icon, 0, px, py, 9);
-        NovaMenu_Text(record.label, px + 13, py, false, 0.6, fa_left, color);
-        NovaMenu_Text(text, px + layout.column_w, py, false, 0.6, fa_right, color);
-    }
+    NovaMenu_Heading(["Players", summary.name]);
+    NovaPlayer_DrawRun(player, summary, menu.left, menu.top, menu.width);
+    NovaPlayer_DrawRecords(player, menu.left, menu.top + 82, menu.width);
 
     var actions = ["Play", "Rename", "Delete player"];
-    for (var i = 0; i < array_length(actions); i++) {
-        var focused = i == Focus && !Dialog;
-        NovaMenu_Text(actions[i], layout.action_x[i], layout.actions_y, focused, 0.85);
-        if (focused) NovaMenu_Selector(layout.action_x[i] - 22, layout.actions_y);
-    }
+    var width = (menu.width - 20) / 3;
+    for (var i = 0; i < array_length(actions); i++) NovaUI_Button(menu.left + i * (width + 10), 178, width, 24, actions[i], i == Focus, 1.05);
+    NovaMenu_Cursor(menu.left + Focus * (width + 10), 178, width, 24, Dialog ? 0.4 : 1);
     var help = ["Return to the adventure menu as " + summary.name + ".", "Change this player's name.", "Erase this player's save and records after you confirm."];
-    NovaMenu_Help(help[Focus]);
+    NovaUI_Text(200, 210, help[Focus], 0.9, NovaCream, 0.5);
     if (Dialog) NovaMenu_Dialog("Delete " + summary.name + "?", summary.saved ? "The floor " + string(summary.floor) + " run and all records are erased." : "All of this player's records are erased.", DialogFocus, "Delete player");
-    NovaMenu_Footer(NovaMenu_FooterRow([NovaHint_Select("Select", "Continue")], "Back"));
+    NovaMenu_Hints([NovaHint_Select()]);
 }
 
 // Answers true when the page has used the input
@@ -197,6 +166,7 @@ function NovaPlayer_Step(close) {
             NovaSetup_Forget(global.UserIndex);
             NovaPlayed_Forget(global.UserIndex);
             NovaAssist_Forget(global.UserIndex);
+            NovaPostcard_Remove(global.UserIndex);
             User_Delete();
             NovaMenu_RestorePlayer();
             NovaMenu_Go("players", 0);
@@ -265,25 +235,43 @@ function NovaRename_Confirm() {
     }
 }
 
-function NovaRename_Footer() {
-    return NovaMenu_FooterRow([{binding: NovaBinding("nova_bag_previous"), label: "Erase"}, {binding: NovaBinding("nova_bag_next"), label: "Space"},
-        NovaHint_Select("Select", "Continue")], "Back");
+// Each place lies where the way down from the letters leads: the space below A, Erase letter below B, Save name below all others
+function NovaRename_Cell(cell) {
+    var place = cell - NovaLetterCount + 1;
+    var row = place < 0 ? cell div 13 : 5;
+    var column = place < 0 ? cell mod 13 : place;
+    return {x: 41 + column * 24.6, y: row == 5 ? 180 : 58 + row * 23.5, width: place == 2 ? 268.2 : 22, height: row == 5 ? 25 : 21.5};
 }
 
+// The letters as keys, and above them the name on eight places
 function NovaRename_Draw() {
-    NovaMenu_Frame(["Players", global.Users[global.UserIndex].Name, "Rename"]);
-    NovaMenu_Text(TypedName + "_", 200, 22, false, 1.2, fa_center);
-    draw_set_alpha(0.7);
-    if (NameNotice != "") NovaMenu_Text(NameNotice, 200, 44, false, 0.6, fa_center, NovaGold);
-    else NovaMenu_Text(string(string_length(TypedName)) + " / 8", 200, 44, false, 0.6, fa_center);
-    draw_set_alpha(1);
-    for (var i = 0; i < NovaLetterCount; i++) {
-        var px = 53 + (i mod 13) * 24;
-        var py = 65 + (i div 13) * 24;
-        if (NameCell == i) NovaMenu_Selector(px - 12, py);
-        NovaMenu_Text(string_char_at(NovaLetters, i + 1), px, py, NameCell == i);
+    var menu = NovaMenu_Layout();
+    NovaMenu_Heading(["Players", global.Users[global.UserIndex].Name, "Rename"]);
+    NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
+    for (var i = 0; i < 8; i++) {
+        var px = 200 + (i - 4) * 22;
+        var next = i == string_length(TypedName);
+        NovaUI_Fill(px + 2, 43, 18, 1.4, next ? NovaGold : NovaQuiet, next ? 1 : 0.5);
+        if (i < string_length(TypedName)) NovaUI_Text(px + 11, 18, string_char_at(TypedName, i + 1), 1.6, c_white, 0.5);
     }
-    NovaMenu_Text("Erase letter", 60, 201, NameCell == NovaLetterCount);
-    NovaMenu_Text("Save name", 230, 201, NameCell == NovaLetterCount + 1);
-    NovaMenu_Footer(NovaRename_Footer());
+    if (NameNotice != "") NovaUI_Text(362, 22, NameNotice, 0.85, NovaKeyWord, 1);
+    for (var i = 0; i <= NovaLetterCount; i++) {
+        var cell = NovaRename_Cell(i);
+        var colour = i == NameCell ? c_white : NovaCream;
+        var middle = cell.x + cell.width / 2;
+        NovaUI_Glass(i == NameCell ? NovaGlass.Chosen : NovaGlass.Slot, cell.x, cell.y, cell.width, cell.height);
+        if (i < NovaLetterCount - 1) NovaUI_Text(middle, cell.y + 2, string_char_at(NovaLetters, i + 1), 1.15, colour, 0.5);
+        else if (i == NovaLetterCount) {
+            NovaUI_Arrow(middle - 4, cell.y + 12.5, 8, 4, 1, colour);
+            NovaUI_Fill(middle - 2, cell.y + 11.8, 8, 1.4, colour);
+        } else {
+            NovaUI_Fill(middle - 6, cell.y + 14, 12, 1.4, colour);
+            for (var side = 0; side < 2; side++) NovaUI_Fill(middle - 6 + side * 10.6, cell.y + 10.6, 1.4, 4, colour);
+        }
+    }
+    var save = NovaRename_Cell(NovaLetterCount + 1);
+    NovaUI_Button(save.x, save.y, save.width, save.height, "Save name", NameCell == NovaLetterCount + 1, 1.1);
+    var chosen = NovaRename_Cell(NameCell);
+    NovaMenu_Cursor(chosen.x, chosen.y, chosen.width, chosen.height);
+    NovaMenu_Hints([{binding: NovaBinding("nova_bag_previous"), label: "Erase"}, {binding: NovaBinding("nova_bag_next"), label: "Space"}, NovaHint_Select()]);
 }

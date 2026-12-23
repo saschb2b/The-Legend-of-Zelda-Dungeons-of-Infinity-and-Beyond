@@ -12,7 +12,8 @@ function AltTabCheck(){
 	}
 	global.OldWinFocus = CurrentWinFocus;
 
-	if(!global.AltTabPause) exit;
+	NovaFullScreen_Follow();
+	if(!global.AltTabPause || NovaFullScreen_Changing()) exit;
 
 	//mute the audio
 	if(CurrentWinFocus && global.AltTab){

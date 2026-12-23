@@ -1,9 +1,12 @@
-if(ShowRed){
+//The HD-2D view keeps the room, takes its light away and stages all of this in it
+var _HD = NovaHD_On();
+
+if(ShowRed && !_HD){
 	draw_set_color(#C60000);
 	draw_rectangle(oCamera.X, oCamera.Y, oCamera.X2, oCamera.Y2, false);
 }
 
-if(!FadeToGame){
+if(!FadeToGame && !_HD){
 	draw_set_color(c_black);
 	draw_set_alpha(FadeToBlack_Alpha);
 	draw_rectangle(oCamera.X, oCamera.Y, oCamera.X2, oCamera.Y2, false);
@@ -11,7 +14,8 @@ if(!FadeToGame){
 }
 
 
-if(ShowMenu){
+if(ShowMenu && !_HD){
+
 	draw_set_font(global.Font_Blue);
 	draw_set_halign(fa_left);
 	draw_set_color(c_white);
@@ -28,10 +32,10 @@ if(ShowMenu){
 
 	draw_sprite(sMenu_Selector_Active, Selector_Frame, Selector_X, Selector_Y[Selector_Index]);
 
-}else{
-	var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
+}
 
-	NovaHD_Shift(oLink.x, oLink.y);
+if(!ShowMenu || _HD){
+	var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
 
 	if(ReviveLink){
 		PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, true, oLink.StarColors[oLink.StarColorIndex]);
@@ -45,16 +49,11 @@ if(ShowMenu){
 		}
 	}
 
-	NovaHD_Unshift();
 }
 
-if(PendantAni){
-	NovaHD_Shift(oLink.x, oLink.y);
-	draw_sprite(sItem_Pendant, Pendant.Revival, oLink.x + 4, PendantAni_Y);
-	NovaHD_Unshift();
-}
+if(PendantAni) draw_sprite(sItem_Pendant, Pendant.Revival, oLink.x + 4, PendantAni_Y);
 
-if(FadeToWhite || FadeToGame){
+if((FadeToWhite || FadeToGame) && !_HD){
 	draw_set_color(c_white);
 	draw_set_alpha(FadeToWhite_Alpha);
 	draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W, oCamera.Y + CAM_H, false);

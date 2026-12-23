@@ -1,0 +1,1 @@
+NovaMenuPlace_Draw();

@@ -4,28 +4,15 @@
 //   Dialog        whether a question lies over the page, DialogFocus is its row
 //   Draft         the new adventure that is being set up
 
-// The last picture of the title. The menu begins with it, so that one becomes the other without a cut.
-global.NovaTitleFrame = -1;
-
-function NovaTitle_Keep() {
-    NovaTitle_Forget();
-    if (!surface_exists(application_surface)) return;
-    global.NovaTitleFrame = surface_create(surface_get_width(application_surface), surface_get_height(application_surface));
-    if (surface_exists(global.NovaTitleFrame)) surface_copy(global.NovaTitleFrame, 0, 0, application_surface);
-}
-
-function NovaTitle_Forget() {
-    if (surface_exists(global.NovaTitleFrame)) surface_free(global.NovaTitleFrame);
-    global.NovaTitleFrame = -1;
-}
-
 function NovaMenu_Init() {
+    NovaFigures_Dress(-1, 0);
     Page = "home";
     Focus = 0;
     FocusMemory = {};
     Dialog = false;
     DialogFocus = 0;
-    Transition = surface_exists(global.NovaTitleFrame) ? 0 : 36;
+    Transition = global.NovaTitle_Left == undefined ? 36 : 0;
+    NovaMenuPlace_Init();
     Options = NovaOptions_State("title");
     Update = NovaUpdate_State();
     Draft = NovaSetup_Empty();
@@ -33,6 +20,15 @@ function NovaMenu_Init() {
     SetupPlayer = 0;
     ChallengePage = 0;
     CreditPage = 0;
+    BehindMotion = NovaUI_NewMotion();
+    CardMotion = NovaUI_NewMotion();
+    Message = NovaMessage_New();
+    PlayersScroll = 0;
+    PlayersTime = 0;
+    HeroShown = -1;
+    HeroPlace = 0;
+    HeroTime = 0;
+    HeroTurn = 0;
     TypedName = "";
     NameCell = 0;
     NameNotice = "";
@@ -98,6 +94,7 @@ function NovaMenu_Continue() {
     }
     NovaMenu_RememberPlayer();
     NovaPlayed_Mark();
+    NovaMenu_KeepLast(application_surface, true);
     Menu_ContinueGame();
 }
 
@@ -117,6 +114,8 @@ function NovaMenu_Close() {
     switch (Page) {
         case "home":
             audio_stop_all();
+            PlaceStays = true;
+            NovaMenu_KeepLast(application_surface, true);
             room_goto(Room_Title);
             break;
         case "setup":
@@ -175,11 +174,24 @@ function NovaMenu_Confirm() {
     input_clear_momentary(true);
 }
 
+// What is seen. When it changes, the picture before fades over the new one
+function NovaMenu_Shown() {
+    if (Update.open) return "updates " + Update.state + string(Update.page);
+    if (Page == "options") return NovaOptions_Shown(Options);
+    return Page + string(Dialog) + string(ChallengePage) + string(CreditPage);
+}
+
 function NovaMenu_Step(close) {
-    if (Transition < 36) {
-        Transition++;
-        if (Transition == 36) NovaTitle_Forget();
-    }
+    if (Transition < 36) Transition++;
+    NovaMenuPlace_Step();
+    // As long as the camera is on its way from the title, so is the place out of focus behind a page
+    if (PlaceFrom != undefined && PlaceTime <= NovaMenuPlace_Swing) NovaUI_FreeBackdrop();
+    var before = NovaMenu_Shown();
+    NovaMenu_Play(close);
+    if (NovaMenu_Shown() != before) NovaMenu_KeepLast(application_surface);
+}
+
+function NovaMenu_Play(close) {
     if (Update.open) {
         NovaUpdate_Step(close);
         return;
@@ -214,6 +226,11 @@ function NovaMenu_Step(close) {
             NovaSetup_Random();
             return;
         }
+        if (Page == "home" && input_check_pressed("item")) {
+            NovaUpdate_Open();
+            audio_play_sound(Sound_TextDone, 1, false);
+            return;
+        }
         if (Page == "players" && input_check_pressed("item")) {
             var player = NovaPlayers_Focused();
             if (global.Users[player].Name == "") return;
@@ -240,99 +257,121 @@ function NovaMenu_Step(close) {
     if (NovaConfirmPressed()) NovaMenu_Confirm();
 }
 
-function NovaMenu_Row(label, row, px, py) {
-    NovaMenu_Text(label, px, py, Focus == row);
-    if (Focus == row) NovaMenu_Selector(px - 22, py);
+function NovaHome_Layout() { return {rows_x: 40, rows_y: 108, rows_w: 148, row_h: 23, step: 26, card_x: 197, card_y: 173, card_w: 178, card_h: 57}; }
+
+// A shade that comes from the left, so that the rows can be read over any place
+function NovaHome_DrawShade(alpha) {
+    var seen = global.NovaScreen;
+    NovaSoft_Draw(NovaSoft.Ramp, seen.left, seen.top, 270 - seen.left, seen.bottom - seen.top, #0A0C1A, alpha * 0.82);
 }
 
-// The scene of the title behind all pages: mountains at the left edge of the widened view, the castle at the right one
-function NovaMenu_DrawLandscape() {
-    var left = -global.NovaMenuInset;
-    var right = 400 + global.NovaMenuInset;
-    draw_set_alpha(1);
-    draw_clear(make_color_rgb(0, 150, 216));
-    draw_sprite_stretched(sTitle_Foreground_Sky, 0, left, 176, right - left, 21);
-    draw_sprite(sTitle_Foreground_Mountain, 0, left, 174);
-    for (var px = left; px < right; px += 16) draw_sprite(sTitle_Foreground_Trees, 0, px, 193);
-    draw_sprite(sTitle_Foreground_Cloud, 0, left + 1, 167);
-    draw_sprite(sTitle_Foreground_Cloud, 0, left + 48, 167);
-    draw_sprite(sTitle_Foreground_Cloud, 0, right - 63, 167);
-    draw_sprite(sTitle_Foreground_Castle, 0, right - 40, 121);
-    for (var px = left; px < right; px += 16) draw_sprite_stretched(sTitle_Water_Sky, 0, px, 215, 16, 47);
-    for (var px = left; px < right; px += 16) draw_sprite(sTitle_Water_Trees, 0, px, 205);
-    draw_sprite(sTitle_Water_Mountain, 0, left, 217);
-    draw_sprite_stretched(sTitle_Water_Castle, 0, right - 40, 232, 41, 32);
-    draw_set_color(make_color_rgb(8, 15, 27));
-    draw_set_alpha(0.78);
-    draw_rectangle(left, -38, right, 262, false);
-    draw_set_alpha(1);
-    draw_set_color(c_white);
+// The run that Continue goes on with
+function NovaHome_DrawCard(summary, alpha) {
+    var layout = NovaHome_Layout();
+    var left = layout.card_x;
+    var top = layout.card_y;
+    NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
+    NovaPostcard_Draw(global.UserIndex, summary, left + 6, top + 6, 60, 45, alpha);
+    var right = left + layout.card_w - 8;
+    NovaUI_Text(left + 74, top + 5, summary.name, 1, c_white, 0, alpha);
+    NovaUI_Text(right, top + 6, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
+    NovaUI_Text(left + 74, top + 19, NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
+    NovaUI_Hearts(left + 73, top + 33, summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
+    if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 42, "Level " + string(summary.level), 0.85, NovaGold, 1, alpha);
 }
 
 function NovaMenu_DrawHome() {
     // The logo moves from its place on the title while the rows appear
-    var t = clamp((Transition - 12) / 24, 0, 1);
-    t = t * t * (3 - 2 * t);
-    var scale = lerp(4 / 3, 1, t);
-    draw_sprite_ext(sTitle, 0, lerp(280 / 3, 32, t), lerp(64 / 3, 14, t) - 38, scale, scale, 0, c_white, 1);
+    var t = NovaUI_Ease((Transition - 12) / 24);
+    NovaHome_DrawShade(t);
+    NovaMenuPlace_DrawLogo();
 
+    var layout = NovaHome_Layout();
     var summary = NovaSave_Summary(global.UserIndex);
     var rows = NovaMenu_HomeRows();
-    draw_set_alpha(t);
-    for (var i = 0; i < array_length(rows); i++) NovaMenu_Row(rows[i], i, 55, summary.saved && i > 0 ? 149 + (i - 1) * 20 : 113 + i * 24);
-    if (summary.saved) {
-        // Whose run it is and how far, below Continue
-        draw_set_alpha(t * 0.8);
-        NovaMenu_Text(summary.name, 55, 131, false, 0.75);
-        var dot = 55 + NovaMenu_TextWidth(summary.name) * 0.75 + 6;
-        draw_rectangle(dot, 136, dot + 1, 137, false);
-        var floor_text = "Floor " + string(summary.floor);
-        NovaMenu_Text(floor_text, dot + 8, 131, false, 0.75);
-        if (summary.level > 0) NovaChallenges_Badge(dot + 16 + NovaMenu_TextWidth(floor_text) * 0.75, 131, summary.level);
-        draw_set_alpha(t);
+    global.NovaUI.alpha *= t;
+    for (var i = 0; i < array_length(rows); i++) {
+        var py = layout.rows_y + i * layout.step;
+        NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, layout.row_h, rows[i], i == Focus, "", 1.25);
+        if (rows[i] == "Continue") NovaUI_Text(layout.rows_x + layout.rows_w - 10, py + 5.8, "Floor " + string(summary.floor), 0.95, NovaGold, 1);
+        if (rows[i] == "Change player") NovaUI_Text(layout.rows_x + layout.rows_w - 10, py + 5.8, summary.name, 0.95, NovaQuiet, 1, 0.9);
     }
-    NovaMenu_Footer(NovaMenu_FooterRow([NovaHint_Select(Focus == 0 && summary.saved ? "Continue" : "Select", "Continue")]));
-    var layout = NovaMenu_Layout();
-    NovaVersion_Draw(layout.footer_left, layout.footer_y, t * 0.55, make_color_rgb(204, 204, 204));
-
-    if (Transition < 12 && surface_exists(global.NovaTitleFrame)) draw_surface_ext(global.NovaTitleFrame, -global.NovaMenuInset, -38,
-        (400 + 2 * global.NovaMenuInset) / surface_get_width(global.NovaTitleFrame), 300 / surface_get_height(global.NovaTitleFrame), 0, c_white, 1 - Transition / 12);
+    NovaMenu_Cursor(layout.rows_x, layout.rows_y + Focus * layout.step, layout.rows_w, layout.row_h);
+    // After the title the hero walks up to the gate first
+    var passed = PlaceFrom == undefined || PlaceTime > 75;
+    var shown = NovaUI_Move(CardMotion, summary.saved && Focus == 0 && passed, 8);
+    if (shown > 0) NovaHome_DrawCard(summary, shown);
+    NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
+    NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
 }
 
+// A question that has a page to itself: what it is about, and the safe answer first
 function NovaMenu_DrawReplace() {
-    NovaMenu_Frame("New adventure");
-    NovaMenu_Text("Replace your saved adventure?", 200, 52, false, 1, fa_center);
-    NovaMenu_Text("Your player and records stay.", 200, 82, false, 0.8, fa_center);
-    NovaMenu_Row("Keep save", 0, 60, 142);
-    NovaMenu_Row("Begin adventure", 1, 60, 182);
-    NovaMenu_Footer(NovaMenu_FooterRow([NovaHint_Select("Select", "Continue")]));
+    var summary = NovaSave_Summary(global.UserIndex);
+    NovaMenu_Heading("New adventure");
+    NovaUI_Panel(75, 20, 250, 190);
+    NovaUI_Text(200, 30, "Replace your saved adventure?", 1.15, c_white, 0.5);
+    NovaUI_Line(100, 52, 200, 0.8, NovaGold);
+    NovaPostcard_Draw(global.UserIndex, summary, 95, 62, 76, 57);
+    NovaUI_Text(180, 62, summary.name, 1, c_white);
+    NovaUI_Text(180, 77, NovaFloor_Name(summary.floor), 0.9, NovaGold);
+    NovaUI_Text(180, 91, "Floor " + string(summary.floor) + "   " + NovaPlayTime(summary.time), 0.9, NovaQuiet);
+    NovaUI_Hearts(179, 107, summary.health, summary.hearts, 9, summary.hearts > 14 ? 8.6 : 9.2, 16);
+    NovaUI_Text(200, 126, "Your player and records stay.", 0.9, NovaCream, 0.5);
+    var answers = ["Keep save", "Begin adventure"];
+    for (var i = 0; i < 2; i++) NovaUI_Button(110, 146 + i * 29, 180, 24, answers[i], i == Focus, 1.1);
+    NovaMenu_Cursor(110, 146 + Focus * 29, 180, 24);
+    NovaMenu_Hints([NovaHint_Select()]);
 }
 
 function NovaMenu_DrawSaveError() {
-    NovaMenu_Frame("Saved adventure");
-    NovaMenu_Text("This save uses a different game version.", 200, 72, false, 0.8, fa_center);
-    NovaMenu_Text("Your saved adventure has been kept.", 200, 107, false, 0.8, fa_center);
-    NovaMenu_Footer(NovaMenu_FooterRow([]));
+    NovaMenu_Heading("Saved adventure");
+    NovaUI_Panel(60, 56, 280, 96);
+    NovaUI_Text(200, 70, "This save uses a different game version.", 1, c_white, 0.5);
+    NovaUI_Line(100, 92, 200, 0.8, NovaGold);
+    NovaUI_Text(200, 102, "Your saved adventure has been kept.", 0.95, NovaCream, 0.5);
+    NovaUI_Text(200, 122, "A new adventure can begin from the menu.", 0.9, NovaQuiet, 0.5);
+    NovaMenu_Hints([]);
+}
+
+// Every page but the first lies over the same place out of focus
+function NovaMenu_DrawBehind() {
+    var there = Page != "home" || Update.open || instance_exists(ErrorMsgInst);
+    if (NovaMenu_Fades()) BehindMotion.part = there;
+    var part = NovaUI_Move(BehindMotion, there, 9);
+    if (part <= 0) {
+        NovaUI_FreeBackdrop();
+        return;
+    }
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_build(global.NovaScreen.left, global.NovaScreen.top, 0, 0, 0, 0, 1 / global.NovaScreen.scale, 1 / global.NovaScreen.scale, 1));
+    NovaMenu_Backdrop(application_surface, part, 0.42);
+    matrix_set(matrix_world, world);
 }
 
 function NovaMenu_Draw() {
-    NovaMenu_DrawLandscape();
-    if (instance_exists(ErrorMsgInst)) return;
-    if (Update.open) NovaUpdate_Draw();
-    else switch (Page) {
-        case "home": NovaMenu_DrawHome(); break;
-        case "setup": NovaSetup_Draw(); break;
-        case "challenges": NovaSetup_DrawChallenges(); break;
-        case "replace": NovaMenu_DrawReplace(); break;
-        case "players": NovaPlayers_Draw(); break;
-        case "player": NovaPlayer_Draw(); break;
-        case "rename": NovaRename_Draw(); break;
-        case "options": NovaOptions_Draw(Options); break;
-        case "credits": NovaCredits_Draw(); break;
-        case "save-error": NovaMenu_DrawSaveError(); break;
+    NovaMenuPlace_Show();
+    NovaUI_BeginMenu();
+    NovaMenu_DrawBehind();
+    if (!instance_exists(ErrorMsgInst)) {
+        NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : Page));
+        if (Update.open) NovaUpdate_Draw();
+        else switch (Page) {
+            case "home": NovaMenu_DrawHome(); break;
+            case "setup": NovaSetup_Draw(); break;
+            case "challenges": NovaSetup_DrawChallenges(); break;
+            case "replace": NovaMenu_DrawReplace(); break;
+            case "players": NovaPlayers_Draw(); break;
+            case "player": NovaPlayer_Draw(); break;
+            case "rename": NovaRename_Draw(); break;
+            case "options": NovaOptions_Draw(Options); break;
+            case "credits": NovaCredits_Draw(); break;
+            case "save-error": NovaMenu_DrawSaveError(); break;
+        }
     }
-    draw_set_alpha(1);
-    draw_set_color(c_white);
-    draw_set_halign(fa_left);
-    draw_set_valign(fa_top);
+    NovaMessage_DrawMenu();
+    NovaUI_End();
+
+    var seen = global.NovaScreen;
+    NovaMenu_DrawLast(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
 }

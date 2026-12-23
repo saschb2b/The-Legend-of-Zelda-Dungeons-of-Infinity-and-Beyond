@@ -1,0 +1,40 @@
+// The picture of the title and of the main menu has as many pixels as the window, so whatever is drawn on it can be as sharp as the
+// screen: letters and our logo with a filter, pictures of the game with their square pixels. These are functions of oNovaScreen.
+//
+// Pages are laid out on 400x300 units, from 0 to 400 and from -38 to 262. They are shown as large as they fit into the window and
+// in its middle. Wider and higher windows, also upright phones, show more of the place around them:
+//   global.NovaScreen.left, top, right, bottom   what is seen, in the same units
+//   global.NovaScreen.scale                      pixels of the window for one unit
+//   global.NovaMenuInset                         units beside the page at each side, 0 on 4:3
+// 0, -38 always lies on a whole pixel. In other rooms, where pages are drawn into surfaces, only the 400x300 units are there.
+
+global.NovaScreen = {left: 0, top: -38, right: 400, bottom: 262, scale: 1};
+
+function NovaScreen_Fit() {
+    WindowW = max(1, window_get_width());
+    WindowH = max(1, window_get_height());
+    var scale = min(WindowW / 400, WindowH / 300);
+    var left = -floor((WindowW - 400 * scale) / 2) / scale;
+    var top = -38 - floor((WindowH - 300 * scale) / 2) / scale;
+    global.NovaScreen = {left: left, top: top, right: left + WindowW / scale, bottom: top + WindowH / scale, scale: scale};
+    global.NovaMenuInset = -left;
+
+    camera_set_view_size(view_camera[0], WindowW / scale, WindowH / scale);
+    camera_set_view_pos(view_camera[0], left, top);
+    view_set_wport(0, WindowW);
+    view_set_hport(0, WindowH);
+    surface_resize(application_surface, WindowW, WindowH);
+    display_set_gui_maximise();
+}
+
+// A window can change while it is open: on a desktop, in a browser, when a phone is turned
+function NovaScreen_Follow() {
+    if (WindowW != max(1, window_get_width()) || WindowH != max(1, window_get_height())) NovaScreen_Fit();
+}
+
+function NovaScreen_Free() {
+    global.NovaScreen = {left: 0, top: -38, right: 400, bottom: 262, scale: 1};
+    global.NovaMenuInset = 0;
+    display_set_gui_maximise(-1, -1);
+    application_surface_draw_enable(true);
+}

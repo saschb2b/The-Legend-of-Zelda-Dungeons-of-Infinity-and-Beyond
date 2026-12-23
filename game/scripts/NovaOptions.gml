@@ -3,7 +3,7 @@
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
-global.NovaHDQuality = 0;  // chosen by the program, or 1 to 3
+global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
@@ -13,10 +13,34 @@ function NovaOptions_Load() {
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
     global.NovaHDView = ini_read_real("Display", "HD2D", 1) == 1;
-    global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 3);
+    global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
+    global.NovaFullScreen = ini_read_real("Display", "FullScreen", 1) == 1;
     ini_close();
 }
+
+// ---- The full screen, on computers
+
+global.NovaFullScreen = true;
+global.NovaFullScreenTime = -10000;
+
+// The program begins on the full screen, or in a window if its own option says so. The player's choice only changes the first
+function NovaFullScreen_Start() {
+    if (NovaWindow_Choice() && !global.NovaFullScreen) window_set_fullscreen(false);
+    global.NovaFullScreen = window_get_fullscreen();
+}
+
+// In every step: F11 and ALT+ENTER change it anywhere, and this keeps what they did
+function NovaFullScreen_Follow() {
+    var full = window_get_fullscreen();
+    if (full == global.NovaFullScreen) return;
+    global.NovaFullScreen = full;
+    global.NovaFullScreenTime = current_time;
+    NovaOption_Write("Display", "FullScreen", full ? 1 : 0);
+}
+
+// The window may lose the focus for a moment while it changes. That is no reason to pause
+function NovaFullScreen_Changing() { return current_time - global.NovaFullScreenTime < 1000; }
 
 // What a row shows for each of its values
 function NovaOption_Names(info) {
@@ -43,18 +67,19 @@ function NovaOptions_State(context) {
     if (context == "title") array_push(tabs, "About");
     return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", confirm: "", confirm_focus: 0,
-        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, capture: false, notice: "", notice_time: 0};
+        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, bind_shown: 0, bind_time: 0, capture: false, notice: "", notice_time: 0};
 }
 
-// The rows of a tab. Those that would change nothing at the moment are left out, unless `all` is true
-function NovaOption_Rows(tab, all = false) {
+// The rows of a tab. Those that would change nothing at the moment are left out, unless `complete` is true
+function NovaOption_Rows(tab, complete = false) {
     switch (tab) {
         case "Game": return ["item_messages", "skip_title"];
         case "Display":
             var rows = ["hd2d"];
-            if (global.NovaHDView || all) array_push(rows, "hd2d_quality", "hd2d_blur");
-            if (!global.NovaHDView || all) array_push(rows, "crt");
+            if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur");
+            if (!global.NovaHDView || complete) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore");
+            if (NovaWindow_Choice()) array_push(rows, "full_screen");
             return rows;
         case "Audio": return ["music", "sfx", "vibration"];
         case "Controls": return ["gamepad", "keyboard"];
@@ -70,12 +95,13 @@ function NovaOption_Info(row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
         case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Press Start or confirm to skip the opening title animation."};
         case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 1, help: "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."};
-        case "hd2d_quality": return {label: "HD-2D quality", kind: "choice", names: ["Automatic", "Low", "Medium", "High"], fallback: 0, help: "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power."};
+        case "hd2d_quality": return {label: "HD-2D quality", kind: "choice", names: ["Automatic", "Low", "Medium", "High", "Best"], fallback: 0, help: "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power, Best is for fast computers."};
         case "hd2d_blur": return {label: "HD-2D blur", kind: "volume", fallback: 5, help: "How far the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."};
         case "crt": return {label: "CRT effect", kind: "toggle", fallback: 0, help: "Scanlines, a phosphor grille and soft bloom on the playfield. The HUD stays sharp. Saved for this player."};
-        case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Show game pixels square instead of the slightly wide SNES shape. Narrows the playfield."};
+        case "square_pixels": return {label: "Square pixels", kind: "toggle", fallback: 0, help: "Square pixels instead of the slightly wide SNES shape. Narrows the playfield."};
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
+        case "full_screen": return {label: "Full screen", kind: "toggle", fallback: 1, help: "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."};
         case "music": return {label: "Music", kind: "volume", fallback: 7, help: "Volume of the background music."};
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
@@ -100,6 +126,7 @@ function NovaOption_Get(row) {
         case "hd2d_blur": return global.NovaHDBlur;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
+        case "full_screen": return window_get_fullscreen() ? 1 : 0;
         // Muted music keeps its volume for later
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
         case "sfx": return prefs[Pref.SFX] ? round(global.SFXVol * 10) : 0;
@@ -142,6 +169,10 @@ function NovaOption_Set(row, value) {
         case "integer_scale":
             global.NovaIntegerScale = value == 1;
             NovaOption_Write("Display", "IntegerScale", value);
+            break;
+        case "full_screen":
+            window_set_fullscreen(value == 1);
+            NovaFullScreen_Follow();
             break;
         case "music":
             prefs[Pref.Music] = value > 0;
@@ -271,125 +302,104 @@ function NovaOptions_Step(state, close) {
 }
 
 function NovaOptions_Layout() {
-    return {tabs_y: 21, tabs_left: 72, tabs_right: 328, rule_y: 42, rows_y: 56, row_height: 28,
-        label_x: 60, value_center: 285, arrow_left: 236, arrow_right: 334, bar_x: 246, bar_segment: 8};
+    return {tabs_y: 5, list_x: 25, list_y: 28, list_w: 214, list_h: 134, row_x: 33, row_w: 198, picture_x: 247, picture_w: 128,
+        value_right: 220, value_center: 184};
 }
 
-// Long tabs move their rows closer together to stay above the help
-function NovaOptions_RowHeight(count) {
-    var layout = NovaOptions_Layout();
-    return min(layout.row_height, floor((NovaMenu_Layout().rule_y - layout.rows_y) / max(1, count)));
-}
+// Long tabs have their rows closer together
+function NovaOptions_RowHeight(count) { return min(26, floor((NovaOptions_Layout().list_h - 8) / max(1, count) * 2) / 2); }
 
 function NovaOptions_Trail(state) {
     if (state.page == "device" || (state.page == "confirm" && state.confirm == "device"))
-        return [state.origin == "controls" ? "Paused" : "Options", "Controls", state.device == Input_Index.Gamepad ? "Gamepad" : "Keyboard"];
+        return [state.origin == "controls" ? "Paused" : "Options", state.device == Input_Index.Gamepad ? "Gamepad" : "Keyboard"];
     return state.context == "pause" ? ["Paused", "Options"] : ["Options"];
 }
 
-function NovaOptions_Footer(state) {
+function NovaOptions_DrawHints(state) {
     var prompts = [];
     if (state.page == "list") {
         var tab = state.tabs[state.tab];
         var info = NovaOption_Info(NovaOption_Rows(tab)[state.focus]);
         if (info.kind != "link") array_push(prompts, NovaHint_Change());
-        if (tab != "About") array_push(prompts, {binding: NovaBinding("item"), label: "Defaults"});
+        if (tab != "About") array_push(prompts, NovaHint_Item("Defaults"));
         if (info.kind == "link") array_push(prompts, NovaHint_Select());
-        return NovaMenu_FooterRow(prompts, state.context == "title" ? "Close" : "Back");
+        NovaMenu_Hints(prompts, state.context == "title" ? "Close" : "Back");
+        return;
     }
     if (state.page == "device") {
         if (state.capture) {
-            var layout = NovaMenu_Layout();
-            draw_set_font(global.MenuFont_Innactive);
-            return NovaHintRow([{binding: NovaBinding("menu_access"), label: "Cancel"}], layout.footer_right, layout.footer_y, 0.75, 0.75, 16, 12, layout.footer_right - layout.footer_left);
+            NovaMenu_Hints([{binding: NovaBinding("menu_access"), label: "Cancel"}], "");
+            return;
         }
         var item = NovaRemap_Items(state.device)[state.bind_focus];
-        if (item.kind == "action" && NovaRemap_Changed(item.verb, state.device)) array_push(prompts, {binding: NovaBinding("item"), label: "Reset"});
+        if (item.kind == "action" && NovaRemap_Changed(item.verb, state.device)) array_push(prompts, NovaHint_Item("Reset"));
         array_push(prompts, NovaHint_Select(item.kind == "reset" ? "Select" : "Remap"));
     } else array_push(prompts, NovaHint_Select());
-    return NovaMenu_FooterRow(prompts, "Back");
+    NovaMenu_Hints(prompts);
 }
 
-function NovaOptions_Tabs(state) {
-    var layout = NovaOptions_Layout();
-    var tabs = [];
-    var total = 0;
-    for (var i = 0; i < array_length(state.tabs); i++) {
-        array_push(tabs, {label: state.tabs[i], x: 0, width: NovaMenu_TextWidth(state.tabs[i]) * 0.75});
-        total += tabs[i].width;
-    }
-    var gap = (layout.tabs_right - layout.tabs_left - total) / max(1, array_length(tabs) - 1);
-    var cursor = layout.tabs_left;
-    for (var i = 0; i < array_length(tabs); i++) {
-        tabs[i].x = cursor;
-        cursor += tabs[i].width + gap;
-    }
-    return tabs;
+// A switch, with its state in words as well
+function NovaOptions_DrawSwitch(right, middle, on, focused) {
+    var width = 21;
+    var height = 10;
+    NovaUI_Glass(NovaGlass.Track, right - width, middle - height / 2, width, height);
+    if (on) NovaUI_Fill(right - width + 0.8, middle - height / 2 + 0.8, width - 1.6, height - 1.6, #C89838, 1, 1, 0.1);
+    NovaUI_Fill(on ? right - 10 : right - width + 1, middle - height / 2 + 1, 9, height - 2, on ? #FFF4C8 : #8A8098, 1, 1.6, 0.15);
+    NovaUI_Text(right - width - 6, middle - 7.5, on ? "On" : "Off", 1, focused ? (on ? NovaGold : c_white) : NovaQuiet, 1);
 }
 
-// The names of the tabs stay where they are on pages inside a tab, only the list below them changes.
-// The challenges of a new adventure have tabs as well: `state` needs tabs, tab and page.
-function NovaOptions_DrawTabs(state) {
+// Ten steps from silent to full, and the number
+function NovaOptions_DrawSlider(right, middle, value, focused) {
+    var width = 72;
+    var left = right - 18 - width;
+    NovaUI_Bar(left, middle - 2.5, width, 5, value / 10, focused ? NovaGold : #A89060);
+    var knob = left + 1 + (width - 2) * value / 10;
+    NovaUI_Fill(knob - 3, middle - 5, 6, 10, focused ? #FFF4C8 : NovaQuiet, 1, 1.4, 0.1);
+    NovaUI_Text(right, middle - 7.5, string(value), 1, focused ? c_white : NovaQuiet, 1);
+}
+
+function NovaOptions_DrawValue(row, info, middle, focused) {
     var layout = NovaOptions_Layout();
-    var tabs = NovaOptions_Tabs(state);
-    var browsing = state.page == "list";
-    for (var i = 0; i < array_length(tabs); i++) {
-        var active = i == state.tab;
-        draw_set_alpha(active ? 1 : (browsing ? 0.6 : 0.3));
-        NovaMenu_Text(tabs[i].label, tabs[i].x, layout.tabs_y, active, 0.75);
-        if (active) draw_rectangle(tabs[i].x, layout.tabs_y + 13, tabs[i].x + tabs[i].width - 1, layout.tabs_y + 14, false);
+    var right = layout.value_right;
+    var value = NovaOption_Get(row);
+    switch (info.kind) {
+        case "toggle": NovaOptions_DrawSwitch(right, middle, value == 1, focused); break;
+        case "volume": NovaOptions_DrawSlider(right, middle, value, focused); break;
+        case "choice":
+            NovaUI_Text(layout.value_center, middle - 7.5, info.names[value], 1, focused ? NovaGold : NovaQuiet, 0.5);
+            if (focused) NovaMenu_Arrows(layout.value_center - 33, right - 2, middle);
+            break;
+        case "link":
+            var said = "";
+            var custom = false;
+            if (row == "updates") said = global.NovaVersion;
+            if (row == "gamepad" || row == "keyboard") {
+                custom = NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
+                said = custom ? "Custom" : "Default";
+            }
+            NovaUI_Text(right - 10, middle - 7.5, said, 1, custom || focused ? NovaGold : NovaQuiet, 1);
+            NovaMenu_Arrow(right - 2, middle, 1, focused ? 1 : 0.5, focused ? NovaGold : NovaQuiet);
+            break;
     }
-    draw_set_alpha(1);
-    if (browsing) NovaMenu_Pager(44, 340, layout.tabs_y + 6);
-    NovaMenu_Rule(layout.rule_y);
 }
 
 function NovaOptions_DrawList(state) {
     var layout = NovaOptions_Layout();
-    var tab = state.tabs[state.tab];
-    var rows = NovaOption_Rows(tab);
-    var row_height = NovaOptions_RowHeight(array_length(rows));
+    var rows = NovaOption_Rows(state.tabs[state.tab]);
+    var height = NovaOptions_RowHeight(array_length(rows));
+    var top = layout.list_y + 4;
+    NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
     for (var i = 0; i < array_length(rows); i++) {
         var info = NovaOption_Info(rows[i]);
-        var py = layout.rows_y + i * row_height;
-        var cy = py + 7;
-        var focused = i == state.focus;
-        NovaMenu_Text(info.label, layout.label_x, py, focused, 0.9);
-        if (focused && state.page == "list") NovaMenu_Selector(layout.label_x - 22, py);
-        if (info.kind == "toggle" || info.kind == "choice") {
-            var shown = NovaOption_Get(rows[i]);
-            draw_set_alpha(shown > 0 || info.kind == "choice" || focused ? 1 : 0.6);
-            NovaMenu_Text(NovaOption_Names(info)[shown], layout.value_center, py + 1, focused, 0.85, fa_center);
-        } else if (info.kind == "volume") {
-            var value = NovaOption_Get(rows[i]);
-            for (var s = 0; s < 10; s++) {
-                var sx = layout.bar_x + s * layout.bar_segment;
-                draw_set_alpha(s < value ? 1 : 0.22);
-                draw_rectangle(sx, cy - 4, sx + layout.bar_segment - 3, cy + 4, false);
-            }
-            draw_set_alpha(focused ? 1 : 0.7);
-            NovaMenu_Text(string(value), 356, py + 1, false, 0.75, fa_right);
-        }
-        draw_set_alpha(focused ? 1 : 0.7);
-        if (rows[i] == "updates") NovaMenu_Text(global.NovaVersion, layout.value_center, py + 1, false, 0.85, fa_center);
-        if (rows[i] == "gamepad" || rows[i] == "keyboard") {
-            var custom = NovaRemap_Custom(rows[i] == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
-            NovaMenu_Text(custom ? "Custom" : "Default", layout.value_center, py + 1, false, 0.85, fa_center, custom ? NovaGold : c_white);
-        }
-        draw_set_alpha(focused ? 1 : 0.45);
-        if (info.kind == "link") NovaMenu_Arrow(layout.arrow_right, cy, 1);
-        else if (focused) {
-            NovaMenu_Arrow(layout.arrow_left, cy, -1);
-            NovaMenu_Arrow(layout.arrow_right, cy, 1);
-        }
-        draw_set_alpha(1);
+        NovaUI_Row(layout.row_x + 7, top + i * height, 100, height, info.label, i == state.focus, "", 1.05);
+        NovaOptions_DrawValue(rows[i], info, top + (i + 0.5) * height, i == state.focus);
     }
-    if (tab == "About") {
-        draw_set_alpha(0.6);
-        NovaMenu_Text("Based on Dungeons of Infinity " + VERSION + " by Justin Bohemier", layout.label_x, layout.rows_y + array_length(rows) * row_height + 8, false, 0.7);
-        draw_set_alpha(1);
-    }
-    NovaMenu_Help(NovaOption_Info(rows[state.focus]).help);
+    if (state.tabs[state.tab] == "About") NovaUI_Paragraph(layout.row_x + 7, top + array_length(rows) * height + 14, "Based on Dungeons of Infinity " + VERSION + " by Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
+    NovaMenu_Cursor(layout.row_x, top + state.focus * height + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
+    var row = rows[state.focus];
+    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.list_h);
+    NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.list_h - 10);
+    NovaMenu_HelpPanel(NovaOption_Info(row).label, NovaOption_Info(row).help);
 }
 
 function NovaOptions_DrawQuestion(state) {
@@ -407,11 +417,18 @@ function NovaOptions_DrawQuestion(state) {
     NovaMenu_Dialog("Restore default " + subject + "?", detail, state.confirm_focus);
 }
 
-function NovaOptions_Draw(state) {
-    NovaMenu_Frame(NovaOptions_Trail(state));
-    NovaOptions_DrawTabs(state);
-    if (state.page == "device" || (state.page == "confirm" && state.confirm == "device")) NovaRemap_Draw(state);
-    else NovaOptions_DrawList(state);
+// What is seen of them: another text means another page
+function NovaOptions_Shown(state) { return "options " + state.page + string(state.tab); }
+
+function NovaOptions_Draw(state, alpha = 1) {
+    var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
+    NovaMenu_Appear(device ? "options device" : "options", alpha);
+    NovaMenu_Heading(NovaOptions_Trail(state));
+    if (device) NovaRemap_Draw(state);
+    else {
+        NovaMenu_Tabs(state.tabs, state.tab, NovaOptions_Layout().tabs_y);
+        NovaOptions_DrawList(state);
+    }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
-    NovaMenu_Footer(NovaOptions_Footer(state));
+    NovaOptions_DrawHints(state);
 }
