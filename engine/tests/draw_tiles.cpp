@@ -24,7 +24,7 @@ struct Tester {
     const Game& game;
     Drawing drawing;
     Failures failures;
-    Dice dice;
+    TestDice dice;
     Pixels page;
 
     uint32_t random_tile() {
@@ -59,14 +59,16 @@ struct Tester {
         return page.rgba.data() + static_cast<size_t>(from_y * page.width + from_x) * 4;
     }
 
-    void compare(TileMap& map, int view_x, int view_y, int size, int64_t time, const std::string& what) {
+    void compare(TileMap& map, int view_x, int view_y, int size, int64_t time, const std::string& what) { compare(map, {}, map, view_x, view_y, size, time, what); }
+    // A choice of its tiles looks like another map.
+    void compare(TileMap& map, const TileChoice& choice, const TileMap& wanted_map, int view_x, int view_y, int size, int64_t time, const std::string& what) {
         Graphics& graphics = drawing.graphics;
         const int surface = graphics.add_surface(kWidth, kHeight);
         graphics.set_target(surface);
         graphics.set_view(static_cast<float>(view_x), static_cast<float>(view_y), static_cast<float>(kWidth) / static_cast<float>(size),
                           static_cast<float>(kHeight) / static_cast<float>(size), {0, 0, kWidth, kHeight});
         graphics.set_blending(false);
-        map.draw(0, 0, time);
+        map.draw(0, 0, time, choice);
         graphics.set_blending(true);
         graphics.reset_target();
         std::vector<uint8_t> ours(static_cast<size_t>(kWidth * kHeight) * 4);
@@ -74,7 +76,7 @@ struct Tester {
         graphics.remove_texture(surface);
         int wrong = 0;
         for (int i = 0; i < kWidth * kHeight; i++) {
-            const uint8_t* wanted = pixel(map, view_x + i % kWidth / size, view_y + i / kWidth / size, time);
+            const uint8_t* wanted = pixel(wanted_map, view_x + i % kWidth / size, view_y + i / kWidth / size, time);
             for (size_t channel = 0; channel < 4; channel++) {
                 if (std::abs(ours[static_cast<size_t>(i) * 4 + channel] - (wanted ? wanted[channel] : 0)) > 1) { wrong++; break; }
             }
@@ -83,9 +85,11 @@ struct Tester {
     }
 
     void pictures();
+    void choices();
     void sending();
     void large();
     void background();
+    void filter();
 };
 
 void Tester::pictures() {
@@ -111,6 +115,57 @@ void Tester::pictures() {
     map.fill(0);
     compare(map, 100, 100, 1, time, "empty");
     failures.check(map.get(-1, 0) == -1 && map.get(100, 0) == -1 && map.get(0, 80) == -1 && map.get(99, 79) == 0, "get");
+}
+
+// Shows only the tiles of some columns, and another one between them.
+struct Stripes {
+    uint32_t between = 0;
+    int first = 0;
+
+    static uint32_t choose(const void* self, int column, int, uint32_t tile) {
+        const Stripes& own = *static_cast<const Stripes*>(self);
+        return (column + own.first) % 3 ? tile : own.between;
+    }
+    TileChoice choice() const { return {this, choose, static_cast<uint32_t>(first)}; }
+};
+
+// The HD-2D view shows parts of a map one after the other. Each of them keeps what it has sent.
+void Tester::choices() {
+    constexpr int kColumns = 60, kRows = 40, kParts = 6;
+    std::vector<uint32_t> tiles(kColumns * kRows);
+    for (uint32_t& tile : tiles) tile = random_tile() & ~(1u << 31);
+    TileMap map(drawing.graphics, *drawing.find_tile_set(0), kColumns, kRows, tiles);
+    Stripes stripes[kParts];
+    for (int part = 0; part < kParts; part++) stripes[part].between = part % 2 ? 5 | kTileTurned : 0;
+    int64_t time = 0;
+    for (int step = 0; step < 24; step++) {
+        for (Stripes& part : stripes) {
+            part.first = step / 8;  // a new version of the same choice
+            std::vector<uint32_t> chosen(tiles.size());
+            for (int i = 0; i < kColumns * kRows; i++) {
+                const size_t at = static_cast<size_t>(i);
+                chosen[at] = Stripes::choose(&part, i % kColumns, i / kColumns, static_cast<uint32_t>(map.get(i % kColumns, i / kColumns)));
+            }
+            const TileMap wanted(drawing.graphics, *drawing.find_tile_set(0), kColumns, kRows, chosen);
+            compare(map, part.choice(), wanted, 20 + step, 30, 1 + step % 2, time, "a part of a map in step " + std::to_string(step));
+        }
+        map.put(8 + step, 6, random_tile() & ~(1u << 31));
+        time += 40000;
+    }
+
+    map.fill(200);  // one that does not move
+    Graphics& graphics = drawing.graphics;
+    const int surface = graphics.add_surface(kWidth, kHeight);
+    graphics.set_target(surface);
+    for (int step = 0; step < 20; step++) {
+        if (step == 2) test::forget_calls();
+        graphics.set_view(20 + static_cast<float>(step), 30, kWidth, kHeight, {0, 0, kWidth, kHeight});
+        for (const Stripes& part : stripes) map.draw(0, 0, 0, part.choice());
+        graphics.submit();
+    }
+    failures.check(test::calls["BufferData"] == 0, "six parts of a map send " + std::to_string(test::calls["BufferData"]) + " buffers");
+    graphics.reset_target();
+    graphics.remove_texture(surface);
 }
 
 // Two views that stay near their places need no new vertices, and one call each.
@@ -186,6 +241,46 @@ void Tester::background() {
     failures.check(pictures[0] == pictures[1], "a background of a repeated sprite");
 }
 
+// The HD-2D view leaves out sprites that it shows itself.
+void Tester::filter() {
+    int sprite = 0;
+    while (game.sprites[static_cast<size_t>(sprite)].name != "sMenuBG") sprite++;
+    Graphics& graphics = drawing.graphics;
+    struct Asked {
+        int sprite = -1, count = 0;
+        double x = 0, y = 0;
+        bool leaves_out = false;
+    } asked;
+    const auto count_painted = [&] {
+        const int surface = graphics.add_surface(kWidth, kHeight);
+        graphics.set_target(surface);
+        drawing.sprite(sprite, 0, 40, 30);
+        drawing.sprite_ext(sprite, 0, 90, 60, 1, 1, 0, kWhite, 1);
+        graphics.reset_target();
+        std::vector<uint8_t> pixels(static_cast<size_t>(kWidth * kHeight) * 4);
+        graphics.read(surface, {0, 0, kWidth, kHeight}, pixels.data());
+        graphics.remove_texture(surface);
+        int painted = 0;
+        for (size_t at = 3; at < pixels.size(); at += 4) painted += pixels[at] != 0;
+        return painted;
+    };
+    const int all = count_painted();
+    drawing.filter = {[](void* self, int which, double x, double y) {
+        Asked& own = *static_cast<Asked*>(self);
+        own.sprite = which;
+        own.x = x;
+        own.y = y;
+        own.count++;
+        return own.leaves_out;
+    }, &asked};
+    failures.check(all > 0 && count_painted() == all && asked.count == 2, "a filter is asked before a sprite is drawn");
+    failures.check(asked.sprite == sprite && asked.x == 90 && asked.y == 60, "and knows which one and where");
+    asked.leaves_out = true;
+    failures.check(count_painted() == 0, "it can leave it out");
+    drawing.filter = {};
+    failures.check(count_painted() == all, "without it all of them are there again");
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -201,9 +296,11 @@ int main(int count, char** arguments) {
         const Game::Tileset& set = game.tilesets[0];
         read_png(game.textures[static_cast<size_t>(game.texture_items[static_cast<size_t>(set.picture)].page)].file, tester.page);
         tester.pictures();
+        tester.choices();
         tester.sending();
         tester.large();
         tester.background();
+        tester.filter();
         wrong = tester.failures.count;
         tester.drawing.stop();
     }

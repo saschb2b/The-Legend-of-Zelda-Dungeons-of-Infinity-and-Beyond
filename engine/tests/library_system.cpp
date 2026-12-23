@@ -2,6 +2,7 @@
 //
 //     test_library_system REFERENCE FOLDER      the reference folder and a folder to write to
 #include "script/convert.h"
+#include "system/platform.h"
 #include "tests/library_engine.h"
 
 using namespace beyond;
@@ -125,6 +126,7 @@ void try_window(TestEngine& test) {
         check(test.call(name).holds_real(), std::string(name) + " gives a number");
     }
     check_value(test.call("window_has_focus"), 1, "window_has_focus");
+    check_value(test.call("NovaWindow_Choice"), has_windows(), "NovaWindow_Choice");
     check(test.call("window_get_visible_rects", {0, 0, 100, 100}).array() != nullptr, "window_get_visible_rects gives an array");
 }
 

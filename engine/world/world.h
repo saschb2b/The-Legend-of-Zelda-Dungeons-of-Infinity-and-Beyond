@@ -84,6 +84,7 @@ public:
     int exit_code() const { return exit_code_; }
 
     bool strict = false;                 // end with code 3 at the first script error that nothing catches
+    int64_t steps_taken = 0;
     double steps_per_second = 60;        // game_get_speed. Pictures of sprites and sequences go by it
     Stopwatch script_time, collision_time;  // for --time: what the events take, and in them the questions about collisions
 

@@ -22,6 +22,7 @@
 #include "system/input.h"
 #include "system/window.h"
 #include "view/hd_view.h"
+#include "view/vista.h"
 #include "world/picture.h"
 #include "world/world.h"
 
@@ -38,6 +39,7 @@ struct Engine {
           drawing(the_drawing),
           picture(world, scripts, drawing),
           hd_view(world, drawing, picture),
+          vista(world, drawing, picture, hd_view.shaders(), hd_view.choice),
           mixer(the_mixer),
           files(the_files),
           input(the_input),
@@ -57,6 +59,7 @@ struct Engine {
     Drawing& drawing;
     Picture picture;         // how a whole frame is drawn
     HdView hd_view;          // the other way to show a room, which the player can choose
+    Vista vista;             // the place of the title and the main menu
     Mixer& mixer;
     SoundFiles sound_files;  // that the mixer plays
     Files& files;

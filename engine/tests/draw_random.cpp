@@ -48,7 +48,7 @@ void main() {
 
 struct Scene {
     Graphics& graphics;
-    Dice dice;
+    TestDice dice;
     std::vector<int> surfaces = {};
     std::vector<int> targets = {};  // that are set, the present one last. The window is not in it
     int block = 0;

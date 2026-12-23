@@ -3,7 +3,7 @@
 GameMaker works out arguments from the last to the first and the sides of an operator from left to right, while C++ promises no order.
 Where that could be seen, a part goes into a variable of its own in front of the statement: see `in_order`."""
 import kinds
-from cpp import AND, BIT_AND, BIT_OR, BIT_XOR, CHOICE, EQUAL, KEPT, KEYWORDS, NAME, OR, PRODUCT, SIGN, SUM, Code, as_double, free_name, new_name, number, text
+from cpp import AND, BIT_AND, BIT_OR, BIT_XOR, CHOICE, EQUAL, KEPT, MEMBERS, NAME, OR, PRODUCT, SIGN, SUM, Code, as_double, free_name, new_name, number, text
 from effects import WRITES_VARIABLES, conflict, may_fail
 from library import RUNS
 from names import OWN
@@ -137,7 +137,7 @@ class Expressions:
         """Where the function remembers the place of a member: at.hp, at.oLink_hp."""
         key = owner_name(whom), name
         if key not in self.places:
-            wanted = free_name(f'{key[0]}_{name}' if key[0] else name, KEYWORDS)
+            wanted = free_name(f'{key[0]}_{name}' if key[0] else name, MEMBERS)
             self.places[key] = new_name(wanted, self.places.values())
         return f'at.{self.places[key]}'
 
@@ -395,7 +395,7 @@ class Expressions:
             return Code('empty_struct()', 'Value')
         codes = self.backwards([value for _, value in members], [self.member_value] * len(members))
         self.literals.append([name for name, _ in members])
-        values = (f'/*{name.replace("*/", "* /")}*/ {code.text}' for (name, _), code in zip(members, codes))
+        values = (f'/*{free_name(name, ())}*/ {code.text}' for (name, _), code in zip(members, codes))
         return Code(f'literal(at.literal_{len(self.literals)}, {", ".join(values)})', 'Value')
 
     def member_value(self, part):

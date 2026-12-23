@@ -1,22 +1,22 @@
 """Writes a whole function in C++: its head, what it does first, and the function through which the rest of the program calls it."""
-import re
 
 import kinds
-from cpp import RESERVED, STRINGS, free_name, new_name, text, type_of
+from cpp import RESERVED, free_name, text, type_of, words_in
 from effects import WRITES_ENGINE, WRITES_VARIABLES, may_fail
 from parts import everything_in
 from statements import Statements
 
 
-def prepare(program):
-    """Gives every function its name in C++ and the types of its arguments and its answer."""
-    taken, called = set(RESERVED), set().union(*(function.calls for function in program.every))
+def prepare(program, named):
+    """Gives every function its name in C++ and the types of its arguments and its answer. `named` are the names of all other things."""
+    taken, called = RESERVED | named, set().union(*(function.calls for function in program.every))
     for function in program.every:
-        name = function.name
-        if function.what == 'inside':
-            name = f'{function.outer.cname}_{name}'
-        function.cname = new_name(free_name(name), taken)
-        taken |= {function.cname, f'new_{function.cname}', f'run_{function.cname}'}
+        n, name = 1, f'{function.outer.title}_{function.name}' if function.what == 'inside' else function.name
+        function.title, function.cname = name, free_name(name)
+        while not taken.isdisjoint(names_with(function.cname)):
+            n += 1
+            function.title, function.cname = f'{name}_{n}', free_name(f'{name}_{n}')
+        taken.update(names_with(function.cname))
         found = function.answer.kinds
         function.type = 'void' if found in (0, kinds.UNDEFINED) else type_of(found)
         for local in function.locals.values():
@@ -24,6 +24,11 @@ def prepare(program):
         # Whether it has to look for an error that came before it, in the arguments of the call.
         function.looks_first = function in called and bool(function.fails or function.touches & (WRITES_VARIABLES | WRITES_ENGINE) or any(
             part.kind in ('while', 'until', 'for') for part in everything_in(function)))
+
+
+def names_with(name):
+    """What stands in the C++ code for a function: itself, how others call it, and what makes a struct with it."""
+    return name, f'run_{name}', f'new_{name}'
 
 
 def needed(function):
@@ -69,10 +74,9 @@ def write(unit, function):
         writer.add('return undefined;')
     elif lines and lines[-1] == '    return;':
         lines.pop()
-    used = set(re.findall(r'\w+', STRINGS.sub('', '\n'.join(lines))))
-    top = []
+    used, top = words_in('\n'.join(lines), without_owners=True), []
     if used & {'here', 'CHECK', 'IF', 'SWITCH'}:
-        top.append(f'    static constexpr Here<{function.type}> here{{{text(function.cname)}, {text(function.text.shown)}}};')
+        top.append(f'    static constexpr Here<{function.type}> here{{{text(function.title)}, {text(function.text.shown)}}};')
     if writer.places or writer.literals:
         top += remembered(writer)
     return [f'// {function.place}', head(function, used) + ' {', *top, *lines, '}']

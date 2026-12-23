@@ -1,5 +1,5 @@
-// An Engine for the tests of library/: the game of the reference folder, without a window, without OpenGL and without a sound
-// device. Files are written to a folder that the test names. The world is there, but no room is open.
+// An Engine for the tests of library/: the game of the reference folder, or the one that players have, without a window, without OpenGL
+// and without a sound device. Files are written to a folder that the test names. The world is there, but no room is open.
 #pragma once
 
 #include <initializer_list>
@@ -8,8 +8,10 @@
 #include <utility>
 #include <vector>
 
+#include "data/additions.h"
 #include "library/engine.h"
 #include "library/library.h"
+#include "script/native_code.h"
 #include "tests/system_checks.h"
 
 namespace beyond {
@@ -25,16 +27,23 @@ public:
             printf("no game in %s: %s\n", reference.c_str(), error.c_str());
             return false;
         }
-        options.seeded = true;
-        options.steps = 1;
-        clock.count_steps();
-        clock.start(0);
-        engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, options);
-        engine->sound_files.load(0, engine->game, files, mixer);
-        add_library(engine->scripts);
-        engine->scripts.load(engine->game);
-        engine->scripts.set_instances(engine->world);
+        begin(std::move(game), nullptr);
         return true;
+    }
+
+    // The game as players have it: the original in `folder`, the additions of `pack`, and scripts that are part of the test's program.
+    // `game_file` is a path, if the original's game.droid lies somewhere else.
+    bool open(const std::string& folder, const std::string& saves, const std::string& pack, const NativeCode& scripts, const std::string& game_file = {}) {
+        std::string error;
+        std::vector<uint8_t> file, added;
+        Game game;
+        if (!files.open(folder, saves, error) || !(game_file.empty() ? files.read("game.droid", file) : read_file(game_file, file)) ||
+            !load_game(std::move(file), game, error) || !read_file(pack, added) || !add_additions(std::move(added), game, error) || !join(scripts, game, error)) {
+            printf("no game in %s with %s: %s\n", folder.c_str(), pack.c_str(), error.c_str());
+            return false;
+        }
+        begin(std::move(game), &scripts);
+        return files.set_added({engine->game.pack.data(), engine->game.pack.size()}, engine->game.added_files, error);
     }
 
     // Calls a function by its name, for the global struct. An error is counted as a failure, unless `fails` is true, then it has
@@ -67,6 +76,20 @@ public:
     Mixer mixer;
     Drawing drawing;
     std::unique_ptr<Engine> engine;
+
+private:
+    void begin(Game&& game, const NativeCode* native) {
+        options.seeded = true;
+        options.steps = 1;
+        clock.count_steps();
+        clock.start(0);
+        engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, options);
+        engine->sound_files.load(0, engine->game, files, mixer);
+        add_library(engine->scripts);
+        if (native) engine->scripts.set_native(*native);
+        engine->scripts.load(engine->game);
+        engine->scripts.set_instances(engine->world);
+    }
 };
 
 }  // namespace beyond

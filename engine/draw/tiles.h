@@ -78,7 +78,7 @@ private:
     const TileSet& set_;
     int columns_, rows_;
     std::vector<uint32_t> tiles_;
-    Window windows_[4];          // for games with several views, or with some that make another choice
+    Window windows_[6];          // for games with several views, or with some that make another choice
     uint32_t draws_ = 0;
     uint32_t changes_ = 0;
     std::vector<Vertex> vertices_;

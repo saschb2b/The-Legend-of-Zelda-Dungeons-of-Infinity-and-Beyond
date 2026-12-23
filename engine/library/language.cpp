@@ -238,21 +238,25 @@ Value method(Call& call) {
     return call.memory().make_method(self, function);
 }
 
-// Calls a function with the arguments that lie in an array.
-Value method_call(Call& call) {
-    if (call.count() == 1) return call.run(call[0], {});
+// Calls a function with the arguments that lie in an array, or in a part of it.
+Value run_with_array(Call& call, const Value& function) {
+    if (call.count() == 1) return call.run(function, {});
     const Array* array = call.array(1);
     if (!array) return {};
     const Stretch part = call.stretch(2, array->values.size());
     std::vector<Value> arguments;
     for (int n = 0; n < part.count; n++) arguments.push_back(array->values[part.place(n)]);
-    return call.run(call[0], arguments.data(), part.count);
+    return call.run(function, arguments.data(), part.count);
 }
+// The function of a method without its owner. The script_ functions run it for whoever calls them, only method_call for the owner.
+Value without_owner(Call& call) { return call[0].method() ? Value(call.scripts().function_of(call[0])) : call[0]; }
 
+Value method_call(Call& call) { return run_with_array(call, call[0]); }
+Value script_execute_ext(Call& call) { return run_with_array(call, without_owner(call)); }
 Value script_execute(Call& call) {
     std::vector<Value> arguments;
     for (int i = 1; i < call.count(); i++) arguments.push_back(call[i]);
-    return call.run(call[0], arguments.data(), call.count() - 1);
+    return call.run(without_owner(call), arguments.data(), call.count() - 1);
 }
 
 Value script_exists(Call& call) { return call.scripts().function_of(call[0]) >= kFirstScript ? 1 : 0; }
@@ -587,6 +591,7 @@ const Function language_functions[] = {
     {"method", 2, 2, method},
     {"method_call", 1, 4, method_call},
     {"script_execute", 1, kAnyNumber, script_execute},
+    {"script_execute_ext", 1, 4, script_execute_ext},
     {"script_exists", 1, 1, script_exists},
     {"script_get_name", 1, 1, script_get_name},
 

@@ -180,6 +180,7 @@ void World::move_instances() {
 
 bool World::step() {
     if (ended_) return false;
+    steps_taken++;
     for (Instance* const instance : lists.room()) {
         instance->xprevious = instance->x;
         instance->yprevious = instance->y;

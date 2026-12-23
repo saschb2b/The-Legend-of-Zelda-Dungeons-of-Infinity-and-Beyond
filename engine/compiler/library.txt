@@ -62,12 +62,12 @@ looks A: NovaHD_Point/2 NovaHD_Follow/2 NovaHD_Beside/2 matrix_get/1 matrix_mult
     array_unique/1-3 application_get_position/0 sprite_get_uvs/2 string_split/2-4 string_split_ext/2-4 window_get_visible_rects/4
 looks ?: ds_grid_get/3 ds_grid_get_max/5 struct_get_from_hash/2* variable_struct_get/2* variable_instance_get/2* array_first/1 array_get/2
     array_last/1 ds_list_find_value/2 ds_map_find_value/2 ds_map_find_first/1 ds_queue_head/1 ds_priority_find_min/1
-looks B: NovaHD_Native/0 NovaHD_On/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
+looks B: NovaHD_Native/0 NovaHD_On/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
     array_equals/2 ds_exists/2 object_exists/1 audio_group_is_loaded/1
 looks F: layer_get_id/1 object_get_parent/1
 looks RILTU: buffer_peek/3
 
-acts U: NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Cover/0 NovaHD_Uncover/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1
+acts U: NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Open/1 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/4 NovaVista_Draw/1 NovaVista_Show/4 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1
     draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
     draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1
     draw_set_halign/1 draw_set_valign/1 draw_text/3 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
@@ -112,7 +112,7 @@ changes U: variable_struct_remove/2* variable_struct_set/3* variable_instance_se
 changes ?: array_pop/1 array_shift/1
 
 runs U: instance_destroy/0-2* instance_change/2* array_sort/2* event_inherited/0* event_perform/2* event_perform_object/3*
-runs ?: method_call/1-4* script_execute/1-* array_reduce/2-5*
+runs ?: method_call/1-4* script_execute/1-* script_execute_ext/1-4* array_reduce/2-5*
 runs F: instance_create_layer/4-5 instance_create_depth/4-5
 runs B: array_all/2-4* array_any/2-4*
 runs A: array_filter/2-4* array_map/2-4*

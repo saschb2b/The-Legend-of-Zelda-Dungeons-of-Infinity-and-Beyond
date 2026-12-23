@@ -17,8 +17,15 @@ struct Options {
         double value = 0;
         int64_t step = 0;
     };
+    // The pictures of some steps, one after the other in one file.
+    struct Film {
+        int64_t first = 0, last = 0, every = 1;  // steps
+        std::string file;                        // "-" for the standard output, empty for no film
+    };
 
-    std::string folder;
+    std::string folder;                // with the game. Empty for the app's own folder, into which it loads the game by itself
+    std::string data;                  // the app's own folder. Empty to find it
+    std::string from;                  // the address of the original game. Empty for PortMaster's
     std::string game_file = "game.droid";
     std::string additions;             // the pack with what our version adds. Empty to look for beyond.pack
     std::string install;               // only make zeldadoi.port in the folder out of this file, and end
@@ -35,6 +42,7 @@ struct Options {
     std::vector<ScriptedFinger> fingers;
     std::vector<int64_t> shots;
     std::string shots_to = ".";
+    Film film;
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)

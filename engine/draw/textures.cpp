@@ -75,7 +75,7 @@ int Graphics::add_surface(int width, int height) {
     size_t slot = 0;
     for (size_t i = 0; i < free_spares_; i++) {
         const Texture& spare = textures_[spare_surfaces_[i]];
-        if (spare.width != width || spare.height != height || spare.detail != 1) continue;
+        if (spare.width != width || spare.height != height || spare.detail != Detail{}) continue;
         slot = spare_surfaces_[i];
         spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
         free_spares_--;
@@ -115,24 +115,43 @@ void Graphics::resize_surface(int surface, int width, int height) {
     Texture& texture = textures_[slot];
     texture.width = std::clamp(width, 1, largest_texture_);
     texture.height = std::clamp(height, 1, largest_texture_);
-    texture.detail = 1;
+    texture.detail = {};
+    texture.port = {};
     give_pixels(slot);
 }
 
-void Graphics::set_detail(int surface, float detail) {
+void Graphics::set_detail(int surface, Detail detail) {
+    if (!is_surface(surface)) return;
     const size_t slot = slot_of(surface);
-    if (!is_surface(surface) || textures_[slot].detail == detail) return;
+    Texture& texture = textures_[slot];
+    const auto fits = [&](float wanted, int side) { return std::clamp(wanted, 0.0f, static_cast<float>(largest_texture_) / static_cast<float>(side)); };
+    detail = {fits(detail.across, texture.width), fits(detail.down, texture.height)};
+    if (texture.detail == detail) return;
     submit();
-    textures_[slot].detail = std::clamp(detail, 0.0f, 1.0f);
+    texture.detail = detail;
     give_pixels(slot);
+}
+
+Rectangle Graphics::share(int texture, const Rectangle& part) const {
+    const Texture& one = textures_[slot_of(texture)];
+    const Area &port = one.port, pixels = one.detail.pixels(port);
+    const Rectangle place{static_cast<float>(port.x), static_cast<float>(port.y), static_cast<float>(port.x + port.width), static_cast<float>(port.y + port.height)};
+    const bool is_port = port.width > 0 && part.left == place.left && part.top == place.top && part.right == place.right && part.bottom == place.bottom;
+    if (is_port && one.detail != Detail{}) {
+        const Area all = one.detail.pixels({0, 0, one.width, one.height});
+        const float u = 1 / static_cast<float>(all.width), v = 1 / static_cast<float>(all.height);
+        return {static_cast<float>(pixels.x) * u, static_cast<float>(pixels.y) * v, static_cast<float>(pixels.x + pixels.width) * u,
+                static_cast<float>(pixels.y + pixels.height) * v};
+    }
+    const float u = 1 / static_cast<float>(one.width), v = 1 / static_cast<float>(one.height);
+    return {part.left * u, part.top * v, part.right * u, part.bottom * v};
 }
 
 void Graphics::give_pixels(size_t slot) {
     const Texture& texture = textures_[slot];
-    const auto pixels = [&](int side) { return std::max(static_cast<int>(std::ceil(static_cast<float>(side) * texture.detail)), 1); };
+    const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     bind_texture(0, texture.name);
-    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), pixels(texture.width), pixels(texture.height), 0, gl::kRgba, gl::kByte,
-                   nullptr);
+    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), std::max(all.width, 1), std::max(all.height, 1), 0, gl::kRgba, gl::kByte, nullptr);
     sent_.state.port = sent_.state.clip = {};  // the same port is another part of it now
     empty_surface(slot);
 }
@@ -150,14 +169,13 @@ void Graphics::copy(int surface, int x, int y, int source, const Area& part) {
 
     const float left = static_cast<float>(x), top = static_cast<float>(y);
     const float right = static_cast<float>(x + part.width), bottom = static_cast<float>(y + part.height);
-    const float wide = static_cast<float>(width(source)), high = static_cast<float>(height(source));
-    const float u1 = static_cast<float>(part.x) / wide, u2 = static_cast<float>(part.x + part.width) / wide;
-    const float v1 = static_cast<float>(part.y) / high, v2 = static_cast<float>(part.y + part.height) / high;
+    const Rectangle from = share(source, {static_cast<float>(part.x), static_cast<float>(part.y), static_cast<float>(part.x + part.width),
+                                          static_cast<float>(part.y + part.height)});
     Vertex* corner = quads(1, source);
-    corner[0] = {left, top, 0xffffffff, u1, v1};
-    corner[1] = {right, top, 0xffffffff, u2, v1};
-    corner[2] = {right, bottom, 0xffffffff, u2, v2};
-    corner[3] = {left, bottom, 0xffffffff, u1, v2};
+    corner[0] = {left, top, 0xffffffff, from.left, from.top};
+    corner[1] = {right, top, 0xffffffff, from.right, from.top};
+    corner[2] = {right, bottom, 0xffffffff, from.right, from.bottom};
+    corner[3] = {left, bottom, 0xffffffff, from.left, from.bottom};
 
     state_ = state;
     filter_ = filtered;
@@ -170,7 +188,7 @@ void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
     const bool window = surface == 0;
     if (!window && !is_surface(surface)) return;
     const size_t slot = slot_of(surface);
-    if (!window && textures_[slot].detail < 1) return read_coarse(surface, part, rgba);
+    if (!window && textures_[slot].detail != Detail{}) return read_coarse(surface, part, rgba);
     gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot].framebuffer);
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
@@ -184,7 +202,7 @@ void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
     }
 }
 
-// A surface with less detail is drawn on one with all of it first.
+// A surface with other pixels is drawn on one with those that its size names first.
 void Graphics::read_coarse(int surface, const Area& part, uint8_t* rgba) {
     const int whole = add_surface(part.width, part.height);
     copy(whole, 0, 0, surface, part);

@@ -70,7 +70,7 @@ int main(int count, char** arguments) {
         const bool watched = allocations.exchange(0) == 2;
         static float stereo[2 * 1000];
         static int16_t whole[2 * 1000];
-        Dice dice{99};
+        TestDice dice{99};
         while (!done) {
             const int frames = int(1 + dice.below(1000));
             if (dice.below(3)) mixer->mix(stereo, frames);
@@ -84,7 +84,7 @@ int main(int count, char** arguments) {
         failures.check(watched || !kCounts, "nobody watches the memory");
     });
 
-    Dice dice;
+    TestDice dice;
     int lasting = mixer->play(own, 9, true), highest = lasting;
     std::vector<int> voices{1000000};
     for (int i = 0; i < 60000; i++) {

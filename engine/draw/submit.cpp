@@ -191,12 +191,12 @@ void Graphics::send(const Command& command) {
     }
 }
 
-// Where an area of a surface lies among the pixels that it has.
-static Area detailed(const Area& area, float detail) {
-    if (detail >= 1) return area;
-    const auto place = [&](int pixel) { return static_cast<int>(std::lrint(static_cast<float>(pixel) * detail)); };
-    const int left = place(area.x), top = place(area.y);
-    return {left, top, place(area.x + area.width) - left, place(area.y + area.height) - top};
+// Its edges are moved to the nearest edges of pixels, always in the same way, so that what fits together stays together.
+Area Graphics::Detail::pixels(const Area& area) const {
+    if (*this == Detail{}) return area;
+    const auto place = [](int pixel, float by) { return static_cast<int>(std::floor(static_cast<float>(pixel) * by + 0.5f)); };
+    const int left = place(area.x, across), top = place(area.y, down);
+    return {left, top, place(area.x + area.width, across) - left, place(area.y + area.height, down) - top};
 }
 
 static bool same(const Area& a, const Area& b) {
@@ -218,7 +218,7 @@ void Graphics::send_target(const State& state) {
     // A window counts its rows from below, a surface from its first row.
     const auto place = [&](const Area& area) {
         if (window) return Area{window_left_ + area.x, window_below_ + window_height_ - area.y - area.height, area.width, area.height};
-        return detailed(area, textures_[index(state.target)].detail);
+        return textures_[index(state.target)].detail.pixels(area);
     };
     if (state.port.width > 0 && !same(state.port, old.port)) {
         const Area port = place(state.port);

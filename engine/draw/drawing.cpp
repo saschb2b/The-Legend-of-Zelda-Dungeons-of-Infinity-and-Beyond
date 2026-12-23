@@ -26,10 +26,12 @@ void Drawing::stop() {
     *this = {};
 }
 
-// Pages of tiles always stay apart, because tiles are drawn by themselves, and so do pictures that filters read beyond their edges.
+// Pages of tiles always stay apart, because tiles are drawn by themselves, and so do pictures that filters read beyond their edges and
+// those whose shaders need a texture of their own.
 bool Drawing::add_pages(const Game& game, bool together) {
     const size_t count = game.textures.size();
     std::vector<bool> apart(count, !together);
+    for (size_t number = 0; number < count; number++) apart[number] = apart[number] || game.textures[number].apart;
     const auto leave_apart = [&](int picture) {
         const Game::TextureItem& item = game.texture_items[static_cast<size_t>(picture)];
         apart[static_cast<size_t>(item.page)] = true;
@@ -37,8 +39,8 @@ bool Drawing::add_pages(const Game& game, bool together) {
     for (const Game::Tileset& set : game.tilesets) {
         if (set.picture >= 0) leave_apart(set.picture);
     }
-    for (const Game::Filter& filter : game.filters) {
-        for (const Effect::Setting& setting : make_effect(filter.name).settings) {
+    for (const Game::Filter& one : game.filters) {
+        for (const Effect::Setting& setting : make_effect(one.name).settings) {
             if (setting.sprite >= 0) leave_apart(game.sprites[static_cast<size_t>(setting.sprite)].pictures[0]);
         }
     }

@@ -79,10 +79,18 @@ public:
     int add_surface(int width, int height);  // transparent black
     bool is_surface(int texture) const { return textures_[slot_of(texture)].framebuffer != 0; }
     void resize_surface(int surface, int width, int height);  // empties it
-    // Gives a surface fewer pixels than its size says, or all of them again with 1, and empties it. Whoever draws on it or with it
-    // notices nothing. For a picture that is larger than the screen.
-    void set_detail(int surface, float detail);
-    float detail(int surface) const { return textures_[slot_of(surface)].detail; }
+    // How many pixels a surface has in a row and in a column for each one that its size names. Whoever draws on it or with it notices
+    // nothing. For a picture that is not as large as the place on the screen where it is shown.
+    struct Detail {
+        float across = 1, down = 1;
+        bool operator==(const Detail& other) const { return across == other.across && down == other.down; }
+        bool operator!=(const Detail& other) const { return !(*this == other); }
+        Area pixels(const Area& area) const;  // where an area of the surface lies among them
+    };
+    void set_detail(int surface, Detail detail);  // empties it
+    Detail detail(int surface) const { return textures_[slot_of(surface)].detail; }
+    // Where a part of a texture begins and ends in it, from 0 to 1. What a view has drawn in its port is found again to the pixel.
+    Rectangle share(int texture, const Rectangle& part) const;
     // Copies all four channels of a part of a texture as they are. The part must lie within it, here as in read().
     void copy(int surface, int x, int y, int source, const Area& part);
     // Gives the pixels of a part, 4 bytes each, row by row from the top. Waits for the graphics processor, so not in every picture.
@@ -212,6 +220,17 @@ public:
     // Draws only the shapes in a recording, with everything as set now: the quads of what covers something, moved by a matrix that
     // leaves them flat. Each has this colour, all four numbers of it times the alpha that it had in normal drawing. For shadows.
     void draw_shapes(const Recording& recording, const Matrix& move, uint32_t colour);
+    // Where the quads of a recording lie in the coordinates in which it was drawn, those that cover something and those that add light.
+    // With this shader a uniform says how much they cover, and not their corners.
+    struct Extent {
+        Rectangle part;                  // around all of them. Empty if there are none
+        float grid_x = 0, grid_y = 0;    // the corner of the largest one
+        bool whole = true;               // there is nothing but quads with the same view
+        bool even = true;                // all show their pictures as they are, on one grid of pixels, neither stretched nor turned
+        bool adds = false;               // some add light
+        float seen = 0;                  // the most that a quad covers what is behind it, from 0 to 1
+    };
+    Extent extent_of(const Recording& recording, int shader = -1, int cover = -1) const;
 
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
@@ -220,7 +239,8 @@ private:
         uint32_t name = 0;
         uint32_t framebuffer = 0;    // only surfaces have one
         int width = 0, height = 0;
-        float detail = 1;            // the pixels in a row for each one that the size names
+        Detail detail;
+        Area port;                   // the last one that was a part of it
         uint32_t sampling = 0;       // as OpenGL knows it
         int uses = 0;
         float white_u = -1, white_v = -1;
@@ -267,7 +287,7 @@ private:
         int target = 0;
         uint32_t first = 0, count = 0;  // commands
         int next = -1, last = -1;       // of the passes that go on with it. `last` counts only in the first of them
-        int reads[7] = {};              // the surfaces that all of them draw from. The last place stands for any more
+        int reads[12] = {};             // the surfaces that all of them draw from. The last place stands for any more
         void read(int surface);
         bool needs(int surface) const;
     };
@@ -306,6 +326,7 @@ private:
     void note_matrices(const Matrix& view, const Matrix& projection, const Matrix& world);
     void note_uniforms(Shader& shader);
     void exchange_shader(State& state, int shader);
+    bool have_same_view(uint32_t one, uint32_t other) const;  // places in matrices_
     Vertex* collect(Command::Kind kind, int texture, uint32_t count);
 
     void send_vertices();
