@@ -45,7 +45,7 @@ A variable instruction holds a scope or an object's number, and how the owner is
 - `push.v` with the scope -9 in the form `normal` takes the member of the value on top. It comes before `callv`.
 - `pop.i.*` is the end of a compound assignment such as `a.b += 1`: the value lies above the owner and index that `dup` kept. `pop.v.*` finds the value below them.
 - Whether a name is one of GameMaker's own variables says VARI: those have the number -6.
-- Reading `obj.name` takes the first instance of the object, writing it writes to all of them.
+- Reading `obj.name` takes the first instance of the object, writing it writes to all of them. Writing an element of an array (`obj.list[0]`) only changes the first one. That is not measured.
 
 ### Newer instructions
 
@@ -65,11 +65,11 @@ A variable instruction holds a scope or an object's number, and how the owner is
 
 `pushenv` takes an owner from the stack (an object's or instance's number, `self`, `other`, `all`, `noone`, or -9 with a struct or instance below) and collects its instances. With none it jumps behind the block. In the block `self` is the instance and `other` the one outside. `popenv` goes back to the start of the block with the next instance, or restores both and goes on. `popenv leave` restores both without going back, before a `break`, `return` or `exit` leaves the block. Struct: one pass.
 
-*Measured:* `with (object)` and `with (all)` go from the newest instance to the oldest. An object with exactly two instances goes from the older to the newer. The list is fixed at the start. An instance that is destroyed or put to sleep before its turn is left out, one created meanwhile waits for the next `with`.
+*Measured:* `with (object)` and `with (all)` go from the newest instance to the oldest. An object with exactly two instances goes from the older to the newer. The list is fixed at the start: an instance that is destroyed or put to sleep before its turn still has its turn, unlike in an event, and one created meanwhile waits for the next `with`. The number of an instance that is destroyed or asleep leads nowhere. With a struct that was kept of it (`self`) the block runs.
 
 ### Errors
 
-The compiler turns `try`/`catch`/`finally` into `@@try_hook@@(finally, catch)` with the addresses of the two blocks, `@@try_unhook@@()`, `@@finish_catch@@()` and `@@throw@@(value)`, which never returns. Look at real functions with `bytecode.py show`. An error of the engine itself reaches `catch` as a struct with `message`, `longMessage`, `script` and `stacktrace`.
+The compiler turns `try`/`catch` into `@@try_hook@@(catch, end)`, `@@try_unhook@@()`, `@@finish_catch@@()` and `@@throw@@(value)`, which never returns. `catch` and `end` are constants: where the `catch` block and what follows it begin, in bytes from the start of the code's bytes. The `catch` block finds the thrown value on the stack. Look at real functions with `bytecode.py show`. The game has no `finally`. An error of the engine itself reaches `catch` as a struct with `message`, `longMessage`, `script` and `stacktrace`.
 
 In GameMaker an error that nothing catches ends the game. Here it ends the event, is logged once with the function's name and the game goes on, because a player would rather lose one enemy's step than the whole run. With `--strict` the program stops with code 3, which is what tests use.
 
@@ -98,11 +98,11 @@ In GameMaker an error that nothing catches ends the game. Here it ends the event
 
 All of this section is *measured* (`language/*`, `probe/v*`, `probe/w*`).
 
-**Arithmetic.** `+ - *` give int64 when both are int64, or one is int64 and the other an int32 constant. Everything else is real. `/` of two int64 that divide without rest gives int64, else real. Real division by zero gives infinity. `div` cuts both sides to whole numbers first, a divisor that cuts to 0 is an error. `%` is int64 for int64 with int64 or a constant, else the rest of the real division (`fmod`), by 0 an error. `& | ^ << >> ~` cut to int64. Text plus text joins. Text plus a number and the like are errors, as is arithmetic on `undefined`.
+**Arithmetic.** `+ - *` give int64 when both are int64, or one is int64 and the other an int32, which all whole constants are. Everything else is real. `/` of two int64 is int64, cut towards zero, else real. Real division by zero gives infinity. `div` cuts both sides to whole numbers first, a divisor that cuts to 0 is an error. It gives int64 when the right side is int64, or the left one with an int32 on the right. `%` is int64 for int64 with int64 or an int32, on either side, else the rest of the real division (`fmod`, which keeps -0), by 0 an error. `& | ^ << >> ~` cut to int64. A minus in front keeps the kind, also that of a bool. Text plus text joins. Text plus a number and the like are errors, as is arithmetic on `undefined`.
 
-**Yes or no.** A number counts as yes above 0.5. `&&`, `||` and `!` give bools.
+**Yes or no.** A number counts as yes above 0.5. `&&`, `||` and `!` give bools. `a ?? b` gives `a` with its kind. Not measured: we take `undefined` for no, arrays, structs and methods for yes, and a text for the number it starts with, or for `true` and `false`.
 
-**Comparing.** Two numbers are equal within the math epsilon, which the game sets to 0.000001. `<` and `>` need more than the epsilon between them. Text next to text compares by bytes. Text next to a number counts as the number it starts with, text without a number is only `!=`. `undefined` equals only `undefined`, and an order with it is always no. References of the same thing are equal. `switch` follows the same rules.
+**Comparing.** Two numbers are equal within the math epsilon, which the game sets to 0.000001. `<` and `>` need more than the epsilon between them. Text next to text compares by bytes. Text next to a number counts as the number it starts with after spaces, text without a number is only `!=`. Next to an int64 it is read as a whole number (`"1e1"` is 1, `"9.5"` is 9), next to a real as a real (`"1e1"` is 10, `"inf"` is infinity). Both read `"0x1F"`. `undefined` equals only `undefined`, and an order with it is always no. References of the same thing are equal. `switch` follows the same rules. Not a number (NaN) next to a number, or to a text with one: all six comparisons say no, also `!=`. The text `"nan"` next to a real or a bool likewise. Two NaN count as greater: `!=`, `>` and `>=` say yes.
 
 **Searching.** `array_contains`, `array_get_index` and `array_equals` use the math epsilon. `ds_list_find_index` and the searches in grids and priority queues use 1e-8. Keys of maps are exact: text never equals a number, a bool equals the same number.
 
@@ -112,7 +112,7 @@ All of this section is *measured* (`language/*`, `probe/v*`, `probe/w*`).
 
 **References.** `sprite_index`, `object_index`, `id`, `layer` and the like read as `ref`. Arithmetic on an asset reference is an error, `real()` gives its number. `string()` gives `ref KIND NUMBER`. This is the one rule where being more generous does no harm: arithmetic with the number is fine.
 
-**Numbers as text.** `string(real)`: whole numbers without decimals, others with two, rounded. From 1e18 on with `.00`. Bools give `1` and `0`. `string_format` follows the manual. JSON writes bools as `true` and `false` and reals with 17 significant digits, whole ones with `.0`. Arrays and structs as text follow the recordings in `language/strings`.
+**Numbers as text.** `string(real)`: whole numbers without decimals, others with two. From 1e18 on all have two. The exact binary value is rounded and a half goes to the even digit: 1.005 gives `1.00`, 0.125 gives `0.12`, -0.004 gives `-0.00`. Then there are `NaN`, `inf` and `-inf`. Bools give `1` and `0`. `string_format(value, total, decimals)` rounds likewise. Its `total` counts the characters before the point, and spaces fill up what is missing there. JSON writes bools as `true` and `false` and reals with 17 significant digits, whole ones with `.0`. Arrays and structs as text follow the recordings in `language/strings`.
 
 **Single precision.** Positions, speeds, directions, scales, angles, `image_index` and the other fields of an instance are 32-bit floats. Trigonometry on them follows the next section.
 
@@ -128,13 +128,13 @@ The tests compare long runs of the game, so these must give the same bits as Gam
 
 **Random numbers.** The generator is WELL512a with 16 words of 32 bits and an index that starts at 0. `random_set_seed(s)` fills the words in order: each is `s = (s * 214013 + 2531011) >> 16` in unsigned 32-bit arithmetic, starting from the seed. One draw with `a = state[index]`, `c = state[(index + 13) & 15]`: `b = a ^ c ^ (a << 16) ^ (c << 15)`, `c = state[(index + 9) & 15]`, `c ^= c >> 11`, `a = state[index] = b ^ c`, `d = a ^ ((a << 5) & 0xDA442D24)`, `index = (index + 15) & 15`, `a = state[index]`, `state[index] = a ^ b ^ d ^ (a << 2) ^ (b << 18) ^ (c << 28)`, which is also the result.
 
-- `random(n)`: one draw divided by 2^32, times `n`. `random_range(a, b)` the same between both.
-- `irandom(n)`: two draws make a number of 64 bits, the first draw is the low half. The top bit is cleared, then the rest by `n + 1`. `irandom_range(a, b)` likewise. The kinds and the order of the bounds follow the recordings in `language/random`.
-- `choose(…)` draws once, see the recordings.
-- `ds_list_shuffle`, `array_shuffle`: `8 * size` times two draws `% size`, and those two places swap. An `_ext` form or an offset follows the recordings in `language/shuffle`.
+- `random(n)`: one draw divided by 2^32, times `n`. `random_range(a, b)` is `lower + draw / 2^32 * (higher - lower)`, whichever bound comes first.
+- `irandom(n)`: two draws make a number of 64 bits, the first draw is the low half. The top bit is cleared, then the rest by `n + 1`. `irandom_range(a, b)` cuts both bounds to whole numbers and is `lower +` such a number below `higher - lower + 1`, whichever bound comes first.
+- `choose(…)` takes one draw `%` the number of arguments, also when there is only one.
+- `ds_list_shuffle`, `array_shuffle`: `8 * size` times two draws `% size`, and those two places swap. With an offset and a length, `size` is the length and the places count from the offset. `ds_grid_shuffle`: `8 * columns * rows` times four draws, a column, the other column, a row, the other row, and those two cells swap.
 - `random_get_seed` gives the seed as it was set. `random_set_seed` returns 0.
 
-**Trigonometry on floats.** `lengthdir_x(l, d)` is `l * cos(d)`, `lengthdir_y` is `-l * sin(d)`, in 32-bit floats, with the angle `d * 3.14159265358979f / 180.0f`. A result within 0.00001 of a whole number becomes that number.
+**Trigonometry on floats.** `lengthdir_x(l, d)` is `l * cos(d)`, `lengthdir_y` is `-l * sin(d)`, in 32-bit floats, with the angle `d * 3.14159265358979f / 180.0f`. A result within 0.00001 of a whole number becomes that number and keeps its sign, also as -0.
 
 The sine and cosine of a float are worked out in double precision. For `|x| < 120`: with `|x| >= 0x1.921FB6p-1` take `n = ((int32)(x * 0x1.45F306DC9C883p+23) + 0x800000) >> 24` quarter turns away (`x -= n * 0x1.921FB54442D18p0`). Then with `x2 = x * x`:
 
@@ -143,12 +143,12 @@ The sine and cosine of a float are worked out in double precision. For `|x| < 12
 
 chosen and signed by the quarter `n & 3`, and rounded to a float at the end. Larger angles need a reduction with more digits of 2/pi.
 
-The arctangent is worked out in floats. For `0 <= x`: below 0.4375 as it is, below 0.6875 as `atan(0.5) + atan((2x - 1) / (2 + x))`, below 1.1875 as `atan(1) + atan((x - 1) / (x + 1))`, below 2.4375 as `atan(1.5) + atan((x - 1.5) / (1 + 1.5x))`, above as `atan(inf) + atan(-1 / x)`. The base angles are kept as a high and a low float: 4.6364760399e-01 + 5.0121582440e-09, 7.8539812565e-01 + 3.7748947079e-08, 9.8279368877e-01 + 3.4473217170e-08, 1.5707962513e+00 + 7.5497894159e-08. With `z = x * x`, `w = z * z`, `s = z * (3.3333328366e-01 + w * (1.4253635705e-01 + w * 6.1687607318e-02)) + w * (-1.9999158382e-01 + w * -1.0648017377e-01)` the reduced arctangent is `x - x * s`, and with a base angle `high - ((x * s - low) - x)`. Below 2^-12 it is `x`. For two arguments: the angle of `|y / x|`, on the left side `pi - (z - rest)` with `pi = 3.1415927410e+00` and `rest = -8.7422776573e-08`, and the usual signs. `y / x` beyond 2^26 is a quarter turn.
+The arctangent is worked out in floats. For `0 <= x`: below 0.4375 as it is, below 0.6875 as `atan(0.5) + atan((2x - 1) / (2 + x))`, below 1.1875 as `atan(1) + atan((x - 1) / (x + 1))`, below 2.4375 as `atan(1.5) + atan((x - 1.5) / (1 + 1.5x))`, above as `atan(inf) + atan(-1 / x)`. The base angles are kept as a high and a low float: 4.6364760399e-01 + 5.0121582440e-09, 7.8539812565e-01 + 3.7748947079e-08, 9.8279368877e-01 + 3.4473217170e-08, 1.5707962513e+00 + 7.5497894159e-08. With `z = x * x`, `w = z * z`, `s = z * (3.3333328366e-01 + w * (1.4253635705e-01 + w * 6.1687607318e-02)) + w * (-1.9999158382e-01 + w * -1.0648017377e-01)` the reduced arctangent is `x - x * s`, and with a base angle `high - ((x * s - low) - x)`. Below 2^-12 it is `x`. For two arguments: the angle of `|y / x|`, on the left side `pi - (z - rest)` with `pi = 3.1415927410e+00` and `rest = -8.7422776573e-08`, and the usual signs. `|y / x|` beyond 2^26 is exactly a quarter turn on both sides.
 
-- `point_direction` is `atan2(-(y2 - y1), x2 - x1) * 180.0f / 3.14159265358979f`, plus 360 when negative. Without movement it is +0.
+- `point_direction` is `atan2(-(y2 - y1), x2 - x1) * 180.0f / 3.14159265358979f`, plus 360 when negative. Without movement it is +0, exactly to the right -0.
 - `point_distance` is `sqrt(dx * dx + dy * dy)`, where the first product and the sum round once (a fused multiply-add of floats).
 - `angle_difference` works in floats.
-- Speeds: setting `speed` or `direction` gives `hspeed = speed * cos`, `vspeed = -(speed * sin)`; setting `hspeed` or `vspeed` gives `speed` and `direction` (270 for straight down, 90 for straight up). Each result within 0.0001 of a whole number becomes that number. A direction is brought into 0 to 360 with `fmod`, and -0 becomes 0. Setting a speed to the value it already has changes nothing.
+- Speeds: setting `speed` or `direction` gives `hspeed = speed * cos`, `vspeed = -(speed * sin)`; setting `hspeed` or `vspeed` gives `speed` and `direction` (270 for straight down, 90 for straight up). When both parts are 0, the direction stays. Each result within 0.0001 of a whole number becomes that number, and none of them is -0. A direction is brought into 0 to 360 with `fmod`, where -360 gives -0 and stays so. Setting `speed`, `hspeed` or `vspeed` to the value it already has changes nothing.
 - Gravity and `motion_add` add `amount * cos` to `hspeed` and `-amount * sin` to `vspeed`, each rounded once.
 - Friction lowers `speed` towards 0 and stops there.
 

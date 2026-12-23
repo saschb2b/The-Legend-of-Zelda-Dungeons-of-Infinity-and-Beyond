@@ -26,6 +26,19 @@ The recordings and the test copies of the game contain parts of the game, so the
 
 A case that is known to differ says why under `known`.
 
+`tests/core_numbers.cpp` and `tests/world_shapes.cpp` ask the functions of `core/` and `world/shapes.h` directly what `language/random`, `shuffle`, `math`, `strings` and `probe/collide*`, `masks`, `edge`, `motion`, `v*` hold. They need no running engine, only the reference folder: `DIR/test_world_shapes .build/reference`. `tests/recordings.h` reads the recorded lines, also for further tests.
+
+`DIR/test_data_game .build/reference` reads every game and sound file of the reference folder, and damaged copies of them. `tests/data_compare.py DIR .build/reference` compares every number that `data/` reads with `tools/gamefile.py`, and the pictures, zlib and base64 of `core/` with Python's (it needs Pillow).
+
+`tests/script_values.cpp` and `tests/script_calls.cpp` need neither the game nor the recordings: values, circles, shapes and JSON, then calls, errors, `with` and constructors in small scripts that are written in GameMaker's instructions (`tests/script_maker.h`). The others need the reference folder:
+
+- `DIR/test_script_translate .build/reference` translates every script of the four games. `DIR/test_script_translate show GAME NAME` prints a function, GameMaker's instructions with ours below them.
+- `DIR/test_script_battery .build/reference` runs the start codes and the parts of `language` and `probe` that try the language. `tests/script_library.h` has stand-ins for the world and the functions of other folders.
+- `DIR/test_script_speed .build/reference` measures the start, a new dungeon, a step of everything in it and some functions. With a name as second argument it prints which instructions and functions ran how often.
+- `DIR/test_script_nonsense .build/reference` runs all code of the game with values that make no sense, while the functions of the library give anything, fail and change what they can. Afterwards nothing may be lost or let go of twice. Run it after every change in `script/`, also with `-DBEYOND_CHECKS=ON` and with other seeds (second argument). It needs Linux.
+
+`tests/system_*.cpp` and `tests/app_*.cpp` need neither the game nor the recordings, and no window appears. `test_system_clock` plays against simulated displays, `test_system_clock all` prints what it found for each. `test_system_controllers` makes controllers inside SDL (2.24 or newer). `test_system_files full FOLDER` fills a small disk, for example one that Docker makes with `--tmpfs /small:size=2m`.
+
 Good order while building: `language`, `probe/v probe/w`, `probe/collide probe/masks probe/edge`, `lists probe/order probe/steps`, `trace`, `tour/1`, all tours and walks, `pictures`, `screens`.
 
 `tools/check.py` keeps what each case wrote under `.build/check/NAME`, with the exact command in `command.txt`. For pictures it puts GameMaker's, ours and the difference side by side.

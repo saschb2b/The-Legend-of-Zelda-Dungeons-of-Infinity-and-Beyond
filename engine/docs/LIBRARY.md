@@ -4,17 +4,18 @@ GameMaker's manual describes them. This page only adds what the recordings of Ga
 
 ## Numbers
 
-- Reading an argument as a whole number cuts towards zero. A text that holds a number is read as that number by `real`, others are an error.
+- Reading an argument as a whole number cuts towards zero. A text that is a number, with spaces around it at most, is read as that number by `real`, others are an error.
 - `int64(text)` reads the whole number a text begins with.
-- `is_real` is only true for reals (and whole constants), not for bools or int64. `is_numeric` is true for all of them. `is_struct` is also true for methods. `is_nan` and `is_infinity` are false for anything that is not a number.
+- `is_real` is only true for reals (and whole constants), not for bools or int64. `is_numeric` is true for all of them. `is_struct` is also true for methods, but not for instances. `is_callable` is also true for the number of a function. `is_nan` and `is_infinity` are false for anything that is not a number.
 - `frac` keeps the sign. `sign` gives -1, 0, 1. `clamp`, `lerp`, `round`: see [LANGUAGE.md](LANGUAGE.md#values).
 - `angle_difference(a, b)`: in floats, `fmod(fmod(a - b, 360) + 540, 360) - 180`.
 - `make_color_rgb(r, g, b)` is `r + g * 256 + b * 65536` of the cut numbers. Values above 255 run into the next colour.
-- `random_range(a, b)` is `a + draw * (b - a)`. Every call takes its draws, also when the answer is certain. `irandom(n)` with a negative `n` gives minus the number below `1 - n`. `irandom_range(a, b)` takes one number below `b - a + 1`. `choose` takes one draw `%` the number of arguments.
+- `random_range(a, b)` is `lower + draw * (higher - lower)`, also with the bounds the wrong way round. Every call takes its draws, also when the answer is certain. `irandom(n)` with a negative `n` gives minus the number below `1 - n`. `irandom_range(a, b)` cuts both bounds, then takes one number below `higher - lower + 1`. `choose` takes one draw `%` the number of arguments.
 
 ## Texts
 
 - `string_char_at` before the first or past the last character is an empty text. `string_ord_at` likewise, past the end 0.
+- A number where a text is due counts as its text. That is not measured, but the game calls `string_length(-1)` for villagers without an answer and goes on.
 - `string_copy(text, index, count)`: an index below 0 counts from the end (-1 is the last character), 0 counts as 1.
 - `string_pos` finds an empty text nowhere (0). `string_split(text, delimiter, remove_empty, max_splits)`: removed parts do not count as splits.
 - `string(array)` and `string(struct)`, `string_format`: see the cases in `language/strings`.
@@ -42,7 +43,7 @@ GameMaker's manual describes them. This page only adds what the recordings of Ga
 ## JSON
 
 - `json_stringify` writes reals with 17 significant digits and `.0` for whole ones, int64 without, bools as `true` and `false`. Not a number and infinity become the texts `@@nan$$`, `@@infinity$$`, `@@-infinity$$`, which `json_parse` reads back.
-- `json_parse` makes structs, arrays, reals, bools and `undefined` for null.
+- `json_parse` makes structs, arrays, reals, bools and `undefined` for null. A text that is no JSON is an error that `catch` gets. GameMaker's manual allows 128 arrays and structs inside of each other. When a name comes twice in a struct, the first one counts here. Not measured, and neither is what happens to a struct that holds itself: `json_stringify` gives an error here from 128 on, and `string` ends its text with `...`.
 - The order of a struct's names in the text is not GameMaker's. We keep the order in which they were set. Nothing in the game depends on it.
 
 ## Instances
@@ -51,7 +52,7 @@ GameMaker's manual describes them. This page only adds what the recordings of Ga
 - `instance_nearest` and `instance_furthest` take the oldest of equals and measure from the position.
 - `move_towards_point` sets the speed and the direction together.
 - `instance_position`, `instance_place` give `noone` (-4) as a number when nothing is there.
-- `variable_instance_get` of a name that does not exist gives `undefined`.
+- `variable_instance_get` of a name that does not exist gives `undefined`, also with a number that belongs to no instance. There `variable_instance_set` does nothing. A name given as a number counts as its text.
 
 ## Dates
 

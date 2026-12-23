@@ -27,7 +27,9 @@ There are no global variables. One `Engine` struct owns the parts (`Game`, `Memo
 
 ## Decisions
 
-**Values** have 16 bytes: a kind, and a real, whole number, or pointer. Texts, arrays, structs, methods and instances live in memory with a counter of references. A `Value` in C++ keeps its counter right by itself (constructor, destructor, move), so library code cannot leak or use freed memory. Structures that point at each other in a circle are found by a collector that walks everything from the globals, the instances and the data structures. It only runs between two steps, when enough was made since the last time, and best while the game changes rooms.
+**Values** have 16 bytes: a kind, and a real, whole number, or pointer. Texts, arrays, structs, methods and instances live in memory with a counter of references. A `Value` in C++ keeps its counter right by itself (constructor, destructor, move), so library code cannot leak or use freed memory. Structures that point at each other in a circle are found by a collector. It compares each counter with the references that come from other containers: what has more of them is held from outside, by a variable of the program, a ds_list or anything else, and stays with all it leads to. So nobody has to tell it what is in use. It only runs between two steps, when enough was made since the last time, and best while the game changes rooms. What has outlived it, mostly the game's data, is left alone until much more has come together.
+
+**Large data** that scripts read from JSON, 47 MB at the start, stays in a tight form. An array or struct in it gets its content when somebody looks into it. Nobody has to know: `Value::array()` and `Value::structure()` see to it.
 
 **Texts** never change once made. They hold UTF-8 bytes, their length in bytes and characters, and a mark when both are equal, so positions in plain texts need no search. The game file's texts are made once at the start.
 

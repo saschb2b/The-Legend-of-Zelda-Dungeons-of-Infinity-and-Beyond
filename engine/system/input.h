@@ -1,0 +1,56 @@
+// Everything that the player does, taken once before each step, so that it stays the same while the step's scripts run.
+#pragma once
+
+#include <cstdint>
+
+#include "system/controllers.h"
+#include "system/keyboard.h"
+#include "system/pointers.h"
+
+namespace beyond {
+
+class Input {
+public:
+    // Starts listening to controllers. Without `devices` only the scripted one counts, so that a test does not depend on what is
+    // plugged in or typed. False if SDL cannot do it, then the keyboard still works.
+    bool start(bool devices);
+    // Has to be called at the end.
+    void stop();
+
+    // Takes what has happened since the step before. Steps count from 0.
+    void begin_step(int64_t step);
+
+    // os_is_paused(): the window lost the focus since the step before. Everything counts as let go then and stays so until the
+    // focus is back.
+    bool paused() const { return paused_; }
+    // window_has_focus(). Always false for one more step after paused(), because the game's input library waits for that to
+    // believe in the focus again.
+    bool focused() const { return focused_; }
+
+    // io_clear(): keys and mouse buttons that are held down now do not count until they are let go and pressed again.
+    void clear();
+
+    // Whether the player's hand is at the mouse. The pointer is only in the way otherwise.
+    bool mouse_in_use() const { return mouse_in_use_; }
+
+    Keyboard keyboard;
+    Pointers pointers;
+    Controllers controllers;
+
+    // For take_events().
+    void handle(const SDL_Event& event, const Window& window);
+    void set_focus(bool focused);
+
+private:
+    bool devices_ = false;
+    bool window_focused_ = true;  // right now
+    bool lost_ = false;           // since the last step
+    bool paused_ = false, focused_ = true;
+    bool mouse_in_use_ = false;
+};
+
+// Gives everything that has happened to the window and the input. To be called at least once in each turn of the program's loop
+// and before each step.
+void take_events(Window& window, Input& input);
+
+}  // namespace beyond

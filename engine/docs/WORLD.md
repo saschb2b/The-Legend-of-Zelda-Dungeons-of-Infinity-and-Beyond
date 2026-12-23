@@ -28,12 +28,12 @@ An instance is created with its object's defaults, then (for `instance_create_*`
 *Measured, all of it* (`lists/*`, `probe/order`, `probe/steps`, `probe/made`).
 
 - A new instance joins the end of the room's list and of its object's list at once.
-- An instance that is destroyed or put to sleep is passed over at once by everything, but its place in the lists is only taken away when the current kind of event is over. One that wakes joins the end of the lists at that same moment. Before that moment `with (object)` and the like already find it, before the others.
+- An instance that is destroyed or put to sleep is passed over at once by everything but a `with` that is already going on. Its place in the lists is only taken away when the current kind of event is over. One that wakes joins the end of the lists at that same moment. Before that moment `with (object)` and the like already find it, before the others.
 - When several wake in the same event, they join in the order in which they had left.
 - `with` runs from the newest to the oldest, and from the older to the newer when the object has exactly two instances. See [LANGUAGE.md](LANGUAGE.md#with).
 - `instance_find(object, n)`, `obj.variable` and `instance_nearest` on a tie take the oldest.
 - `instance_number`, `instance_exists`, `with` and events do not see sleeping instances. `id.variable` with the number of a sleeping instance still reads and writes it.
-- `variable_instance_get` and `_set` with a number also reach sleeping instances and those destroyed in the same step. `variable_instance_exists` says no for both, and `instance_exists` too.
+- `variable_instance_get` and `_set` with a number also reach sleeping instances and those destroyed in the same step. `variable_instance_exists` says no for both, and `instance_exists` too. With a struct that a script has kept (`self`) all of them but `instance_exists` still work, also long after.
 - `instance_activate_*` and `instance_deactivate_*` go through the lists in their order. The region functions compare the instance's box: `right >= left of the region`, `left <= right of the region`, and the same for the heights.
 - Destroy runs at once inside `instance_destroy`, then Clean Up. Leaving the room runs only Clean Up.
 
@@ -47,33 +47,48 @@ A room's layers lie in the file with their depth. A higher depth is drawn first.
 
 ## Boxes
 
-*Measured with 700,000 cases* (`probe/collide*`, `probe/masks`, `probe/edge`). All arithmetic is in 32-bit floats and in this order.
+*Measured with two million cases* (`probe/collide*`, `probe/masks`, `probe/edge`). All arithmetic is in 32-bit floats and in this order. *Joined* means that a product and the sum behind it round only once (a fused multiply-add). Everywhere else each step rounds.
 
 The box of an instance comes from its mask sprite (`mask_index`, else `sprite_index`) and that sprite's box `left, top, right, bottom` in pixels, where right and bottom are the last pixel:
 
-- Not turned: `x1 = x + xscale * (left - origin_x)`, `x2 = x1 + xscale * (right + 1 - left)`, swapped if negative, the same for y.
+- Not turned: `x1 = x + xscale * (left - origin_x)`, `x2 = x1 + xscale * (right + 1 - left)`, both joined, swapped if negative, the same for y.
 - Turned: the corners `xscale * (left - origin_x)` and `xscale * (right + 1 - origin_x)`, likewise for y, times cosine and sine of the angle. With the products sorted each: `x1 = x + min(c*l, c*r) + min(s*t, s*b)`, `x2 = x + max(c*l, c*r) + max(s*t, s*b)`, `y1 = y + min(c*t, c*b) - max(s*l, s*r)`, `y2 = y + max(c*t, c*b) - min(s*l, s*r)`.
-- A sprite with an active nine-slice: its box follows the slices. The borders keep their size and the middle stretches, see `tools/gamefile.py` for the slices and `probe/edge` and `probe/masks` for cases.
+- A sprite with an active nine-slice: its box follows the slices. The borders keep their size and the middle stretches. With `whole = |xscale| * width`, the edge before pixel `p` (`left` and `right + 1`) lies at `min(p, whole)` up to the first border, at `whole - (width - p)` from the last border on, and between them at `first + (p - first) * (whole - first - last) / (width - first - last)`. This gets the sign of the scale, then `- xscale * origin_x`, and takes the place of the corner above. The position is added last, not joined.
 
 `bbox_left` and the others give these four numbers as they are, right and bottom are just past the box. Without a sprite they give the position and nothing touches the instance.
 
 ## Shapes
 
-A sprite's collision shape is its box (`box_mode` and mask kind in SPRT) or, with separate masks, a picture of bits per frame. In this version a mask covers only the sprite's box, not the whole sprite. Measured rules, floats throughout:
+A sprite's collision shape is its box or, if its `separate_masks` is 1, a picture of bits per frame. In this version a mask covers only the sprite's box, not the whole sprite. A box can be larger than the sprite and begin left of it (`sSwordBeam_0`), so its pixels can have negative numbers. Measured rules, floats throughout:
 
 **Box with box** (`place_meeting`, `instance_place`, `instance_place_list`, `position_…` see below). First the overlap `left = max, top = max, right = min, bottom = min` of both boxes, empty if `right <= left` or `bottom <= top`. Then, when neither has a picture mask, they touch if `floor(left + 0.49999f) != floor(right + 0.5f)` and the same for top and bottom. The overlap must hold the middle of a pixel.
 
-**With picture masks.** The middles of the pixels in the overlap are asked, column by column from `floor(left) + 0.5` while `x <= right`, rows likewise. A room position is looked up in the sprite with `u = (x - body_x) * (1 / xscale) + origin_x` (one rounding for product and sum), for a turned body after turning `dx, dy` by the negative angle: `u' = c * dx + s * dy`, `v' = c * dy - s * dx`. The pixel is `trunc(u), trunc(v)`, and only inside the sprite's box. When neither body is turned, `u` of the first column is worked out and then grows by `1 / xscale` for each column. They touch if both have a set bit at the same position. A body without a picture mask counts as set inside its box.
+**With picture masks.** The middles of the pixels in the overlap are asked, columns from `floor(left) + 0.5` while `x <= right`, rows likewise. They touch if both have a set bit at the same position. A body without a picture mask counts as set inside its box.
 
-**A point** (`position_meeting`, `instance_position`, `collision_point`): inside if `left <= x < right - 0.00001f`, the same for y. With a picture mask and `precise`: the pixel at `floor` of the looked up position, where `dx = x - floor(body_x)`, `dy = y - floor(body_y)`, turned if the angle is at least 0.0001, divided by the scale, plus the origin.
+A room position is looked up in the sprite in one of two ways, starting from `dx = x - body_x`, `dy = y - body_y` and, for a turned body, the cosine `c` and sine `s` of its angle:
 
-**A rectangle** (`collision_rectangle`, `_list`): nothing if it is fully outside (`min(x1, x2) >= right`, `max(x1, x2) < left`, the same for y). The overlap uses `x1, y1, x2, y2` as given. Without mask: `floor(left + 0.5f) != floor(right + 0.5f)` and the same for the heights. With a mask and `precise`: pixel middles as above, for a turned body the column's untransformed `u` must also be inside the box.
+| | The middle of a pixel | A single point |
+| --- | --- | --- |
+| Turn back | `c * dx - s * dy` and `c * dy + s * dx`, the first product joined with the sum | the same, not joined |
+| Into the sprite | `u = dx * (1 / xscale) + origin_x`, joined | `u = dx / xscale + origin_x`, not joined |
+| To a pixel | cut towards zero, but only if `u >= left` before the cut | `floor(u)` |
 
-**A circle or ellipse** (`collision_circle`, `_ellipse`, `_list`): a circle is the ellipse from `x - r, y - r` to `x + r, y + r`. Outside as for the rectangle. The four sides are rounded to whole numbers (halves to even). If one side has no length, it is a rectangle. If the ellipse's middle lies neither within the box's columns nor its rows, the box's nearest corner must lie in the ellipse: `(dx / rx)^2 + (dy / ry)^2 <= 1`. With a mask and `precise`: whole positions from `floor(max(left, l))` while `<= min(right, r)`, each inside the ellipse by the same formula, looked up in the mask with the body's position rounded and moved by -0.5.
+The same goes for `v`. Only pixels inside the sprite's box count. When neither body is turned, `u` of the first column is worked out and then grows by `1 / xscale` for each column, while `v` is worked out anew for each row.
 
-**A line** (`collision_line`): outside as for the rectangle, then the line is cut at the box's left side and at `right - 0.00001f`. It misses if both ends are then above or both below the box. With a mask and `precise`: the ends are rounded to whole numbers, a level or upright line is a rectangle, else it is walked along its longer axis one unit at a time.
+**A point** (`position_meeting`, `instance_position`, `collision_point`): inside if `left <= x < right - 0.00001f`, the same for y. With a picture mask and `precise` it is looked up as a single point, with the body at `floor(body_x), floor(body_y)`, and turned only if the angle is at least 0.0001. `position_meeting` and `instance_position` are always precise.
 
-`distance_to_point` and `distance_to_object` measure from box to point and box to box, 0 when they overlap.
+**A rectangle** (`collision_rectangle`, `_list`): nothing if it is fully outside (`min(x1, x2) >= right`, `max(x1, x2) < left`, the same for y). The order of its corners does not matter. Without mask: the overlap needs `floor(left + 0.5f) != floor(right + 0.5f)` and the same for the heights. With a mask and `precise`: the middles of the pixels are asked as above, but only those within the overlap, so from `ceil(left - 0.5f) + 0.5f` on. For a turned body the column's `u` without turning must also be inside the box.
+
+**A circle or ellipse** (`collision_circle`, `_ellipse`, `_list`): a circle is the ellipse from `x - r, y - r` to `x + r, y + r`. Outside as for the rectangle. Then the four sides are rounded to whole numbers (halves to even). If one side has no length now, the question is asked for the rectangle with the corners as given. Otherwise they touch if `(x1 + x2) / 2`, not rounded, lies within the box's columns or `(y1 + y2) / 2` within its rows. Else the box's nearest corner must lie in the rounded ellipse: `(dx / rx)^2 + (dy / ry)^2 <= 1`, the first square joined with the sum. With a mask and `precise`: whole positions from `floor(max(left, l))` while `<= min(right, r)`, each inside the rounded ellipse by the same formula, looked up as single points with the body's position rounded and moved by -0.5.
+
+**A line** (`collision_line`): outside as for the rectangle. From its left end to its right one it is cut at the box's left side and at `right - 0.00001f`. It misses if both ends are then above or both below the box. With a mask and `precise`:
+
+- If the cut left a single point, it is asked like a point above.
+- Otherwise the line is walked and looked up as single points, with the body at its exact position. Nothing is rounded.
+- If it is at least as wide as high: `x` from the left end in steps of 1 while `x <= x2`, `y` grows by the slope.
+- If it is steeper: from the upper end down, but from the box's top at the highest. `y` grows by 1 and `x` by the inverse slope.
+
+`distance_to_point` and `distance_to_object` measure from box to point and box to box, 0 when they overlap: `sqrt(dx * dx + dy * dy)` with the first product joined, in doubles to a point and in floats between boxes.
 
 **Which one is hit first.** `instance_place`, `collision_*` and the lists of the `_list` functions give their hits in the order of GameMaker's internal search tree. We give them from the oldest to the newest. This differs in rare steps where one body touches two others at once (`probe/hits`). It is a known and accepted difference.
 

@@ -1,0 +1,297 @@
+// The lower half of the drawing: textures, surfaces, shaders and triangles. It knows nothing of sprites, fonts or tiles.
+//
+// Drawing is only noted down here. submit() sends all of it to OpenGL: one buffer with every vertex that was collected, then
+// the commands, each with just the state that differs from the command before. What is drawn with the same state as the thing
+// before it becomes one command with it. So the graphics processor gets few and large pieces, and nothing ever waits for a
+// buffer that the last picture still uses.
+//
+// Setting state costs nothing until something is drawn with it, and changing it back in between leaves no trace. So callers
+// may set everything they need each time.
+//
+// Textures have numbers above 0, and a surface is a texture that can be drawn on. In place of a surface 0 means the window.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/png.h"
+#include "draw/gl.h"
+#include "draw/matrix.h"
+#include "draw/shader.h"
+
+namespace beyond {
+
+// A rectangle of pixels, y grows downwards.
+struct Area {
+    int x = 0, y = 0, width = 0, height = 0;
+};
+
+// The same with parts of pixels.
+struct Rectangle {
+    float left = 0, top = 0, right = 0, bottom = 0;
+};
+
+struct Vertex {
+    float x = 0, y = 0;
+    uint32_t colour = 0xffffffff;  // red in the lowest byte, then green, blue, alpha
+    float u = 0, v = 0;            // 0 to 1 over the whole texture
+};
+
+class Graphics {
+public:
+    // Needs a current OpenGL context, and so does stop(). False with a reason in `error` if something is missing.
+    bool start(OpenGL::Find find, std::string& error);
+    void stop();
+
+    void set_window(int width, int height);  // its size in pixels, whenever it changes
+    void submit();                           // sends everything. At the end of a picture, and by itself where it must be
+
+    // Lets other code use OpenGL. suspend() sends everything before and leaves the present target bound with its port, but
+    // blending, clipping, buffers and arrays of vertices off. The other code may then change what it likes, except for our textures
+    // and buffers themselves. resume() sets everything anew.
+    void suspend();
+    void resume();
+    uint32_t open_gl_texture(int texture) const { return textures_[slot_of(texture)].name; }
+    uint32_t open_gl_framebuffer(int surface) const { return textures_[slot_of(surface)].framebuffer; }
+
+    // --- Textures and surfaces ---------------------------------------------------------------------------------------
+    int largest_texture() const { return largest_texture_; }  // side length in pixels
+    int add_texture(const Pixels& picture);
+    // This texture has a white pixel at this place. Plain colours use that, and so they need no change of the texture.
+    void set_white(int texture, int x, int y);
+    void remove_texture(int texture);  // also a surface, unless it is set as target. What was drawn with it before stays
+    int width(int texture) const { return textures_[slot_of(texture)].width; }  // 0 if it does not exist
+    int height(int texture) const { return textures_[slot_of(texture)].height; }
+
+    int add_surface(int width, int height);  // transparent black
+    bool is_surface(int texture) const { return textures_[slot_of(texture)].framebuffer != 0; }
+    void resize_surface(int surface, int width, int height);  // empties it
+    // Copies all four channels of a part of a texture as they are. The part must lie within it, here as in read().
+    void copy(int surface, int x, int y, int source, const Area& part);
+    // Gives the pixels of a part, 4 bytes each, row by row from the top. Waits for the graphics processor, so not in every picture.
+    void read(int surface, const Area& part, uint8_t* rgba);
+
+    // --- Where the drawing goes --------------------------------------------------------------------------------------
+    // Draws on a surface from now on, whose pixels are the coordinates. reset_target() goes back to the one before and its view.
+    bool set_target(int surface);
+    bool reset_target();
+    int target() const { return number_of(state_.target); }
+    // Shows this part of the room in the port, a rectangle of the target. Nothing outside of the port is drawn on. The world
+    // matrix changes nothing any more afterwards.
+    void set_view(float x, float y, float width, float height, const Area& port);
+
+    const Area& port() const { return state_.port; }
+    Rectangle visible() const;  // what the port shows of the coordinates. If the matrices turn them, a box around it
+
+    enum MatrixKind { kView = 0, kProjection = 1, kWorld = 2 };  // GameMaker's numbers
+    const Matrix& matrix(MatrixKind kind) const { return matrix_[kind]; }
+    void set_matrix(MatrixKind kind, const Matrix& matrix);
+
+    // --- State -------------------------------------------------------------------------------------------------------
+    // GameMaker's numbers: modes 0 normal, 1 add, 2 max, 3 subtract. Factors 1 zero, 2 one, 3 source colour, 4 its inverse,
+    // 5 source alpha, 6, 7 target alpha, 8, 9 target colour, 10, 11 source alpha saturate.
+    void set_blend_mode(int mode);
+    void set_blend_factors(int source, int target, int source_alpha, int target_alpha);
+    void set_blending(bool on);
+    bool blending() const { return state_.blending != 0; }
+    void set_colour_writes(bool red, bool green, bool blue, bool alpha);
+    void set_filter(bool on);
+    bool filter() const { return filter_; }
+
+    // --- The game's shaders ------------------------------------------------------------------------------------------
+    // The texts must stay. They are translated when they are first used, which takes a while.
+    void add_shader(std::string_view name, std::string_view vertex, std::string_view fragment);
+    bool shader_works(int shader) { return working_shader(shader) != nullptr; }
+    void set_shader(int shader);  // -1 for normal drawing
+    int shader() const { return state_.shader; }
+    int find_uniform(int shader, std::string_view name);  // -1 if there is none
+    int find_sampler(int shader, std::string_view name);  // the number of its stage, -1 if there is none
+    // Uniforms of the present shader. They keep their values. An unknown number is ignored.
+    template <typename Number>
+    void set_uniform(int uniform, const Number* values, size_t count) {
+        if (state_.shader < 0) return;
+        shaders_[index(state_.shader)].set(uniform, values, count);
+        changed_ = true;
+    }
+    // The texture that a sampler other than gm_BaseTexture reads. `sampling` 0 does as set_filter says.
+    static constexpr uint32_t kFiltered = 1, kRepeated = 2;
+    void set_stage(int stage, int texture, uint32_t sampling = 0);
+
+    // --- Drawing -----------------------------------------------------------------------------------------------------
+    // Clears the target, or only the present view's port.
+    void clear(uint32_t colour);
+
+    // Room for this many quads of 4 vertices each, or lines of 2, to be filled at once: at least 1, at most kMostQuads. A quad's
+    // corners go around it, from the top left as the picture sees it.
+    static constexpr int kMostQuads = 16384;
+    Vertex* quads(int count, int texture) { return collect(Command::kQuads, texture, 4 * static_cast<uint32_t>(count)); }
+    Vertex* lines(int count, int texture) { return collect(Command::kLines, texture, 2 * static_cast<uint32_t>(count)); }
+
+    // The texture and the place in it to use for plain colours.
+    struct Plain {
+        int texture;
+        float u, v;
+    };
+    Plain plain() const;
+
+    // A piece of quads with a buffer of its own, for what stays the same from picture to picture.
+    int add_block();
+    void remove_block(int block);
+    void fill_block(int block, const Vertex* vertices, int quads);
+    void draw_block(int block, int texture);
+
+private:
+    // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
+    // removed texture does not name the next one. Place 0 stays empty and stands for everything that does not exist.
+    struct Texture {
+        uint32_t name = 0;
+        uint32_t framebuffer = 0;    // only surfaces have one
+        int width = 0, height = 0;
+        uint32_t sampling = 0;       // as OpenGL knows it
+        int uses = 0;
+        float white_u = -1, white_v = -1;
+    };
+    static constexpr int kPlaces = 65536;
+
+    struct Block {
+        uint32_t buffer = 0;         // 0 for a free number
+        int quads = 0;
+        uint32_t used = 0;           // number of the submit that draws it next
+    };
+
+    // Everything a drawing depends on, compared byte by byte. Textures and the target are places in textures_.
+    struct State {
+        int target = 0;
+        Area port, clip;             // an empty clip is none
+        uint32_t matrices = 0;       // place in matrices_
+        int shader = -1;
+        uint32_t uniforms = 0;       // place in uniform_places_
+        int textures[Shader::kStages] = {};
+        uint32_t sampling = 0;       // 2 bits for each stage
+        uint32_t blending = 1;
+        uint32_t factors[4] = {gl::kSourceAlpha, gl::kOneMinusSourceAlpha, gl::kSourceAlpha, gl::kOneMinusSourceAlpha};
+        uint32_t writes = 15;        // bits for red, green, blue, alpha
+    };
+
+    struct Matrices {
+        uint32_t number = 0;
+        Matrix view, projection, world, world_view, world_view_projection;  // in the order of gm_Matrices
+    };
+
+    struct Command {
+        enum Kind { kQuads, kLines, kBlock, kClear } kind = kQuads;
+        uint32_t first = 0;          // vertex, or the number of the block, or the colour
+        uint32_t count = 0;          // of vertices
+        State state;
+    };
+
+    // Commands that follow each other on the same target.
+    struct Pass {
+        int target = 0;
+        uint32_t first = 0, count = 0;  // commands
+        int next = -1, last = -1;       // of the passes that go on with it. `last` counts only in the first of them
+        int reads[7] = {};              // the surfaces that all of them draw from. The last place stands for any more
+        void read(int surface);
+        bool needs(int surface) const;
+    };
+
+    struct Target {
+        int surface = 0;
+        Area port, clip;
+        Matrix view, projection;
+    };
+
+    static size_t index(int number) { return static_cast<size_t>(number); }
+    size_t slot_of(int texture) const {
+        const size_t slot = index(texture) % kPlaces;
+        return texture > 0 && slot < textures_.size() && textures_[slot].uses == texture / kPlaces ? slot : 0;
+    }
+    int number_of(int slot) const { return slot + textures_[index(slot)].uses * kPlaces; }
+    int readable(int texture) const {  // its place, or that of a white one if it does not exist
+        const size_t slot = slot_of(texture);
+        return slot ? static_cast<int>(slot) : white_;
+    }
+
+    Shader* working_shader(int shader);
+    size_t new_texture(int width, int height, const uint8_t* rgba);
+    void delete_texture(size_t slot);
+    void empty_surface(size_t slot);
+    Target present_target() const;
+    void use_target(const Target& target);
+
+    Command& note(Command::Kind kind, int slot);
+    void note_matrices();
+    void note_uniforms(Shader& shader);
+    Vertex* collect(Command::Kind kind, int texture, uint32_t count);
+
+    void send_vertices();
+    void order_passes();
+    void send(const Command& command);
+    void send_target(const State& state);
+    void send_shader(const State& state);
+    void send_uniform(const Shader::Uniform& uniform, const uint32_t* values);
+    void send_textures(const State& state);
+    void send_blending(const State& state);
+    void use_vertices(uint32_t buffer, uint32_t first);
+    void bind_texture(int stage, uint32_t name);
+
+    OpenGL gl_;
+    int largest_texture_ = 0;
+    int window_width_ = 0, window_height_ = 0;
+    uint32_t window_framebuffer_ = 0;
+    std::vector<Texture> textures_ = std::vector<Texture>(1);
+    std::vector<size_t> free_textures_;     // places without a texture
+    std::vector<size_t> removed_textures_;  // that the commands may still use
+    std::vector<size_t> spare_surfaces_;    // removed ones that wait for a new surface of their size
+    std::vector<Block> blocks_ = std::vector<Block>(1);
+    std::vector<Shader> shaders_;
+    int white_ = 0;                         // in place of a texture that does not exist
+    int plain_ = 0;                         // the last one with a white pixel
+
+    // What scripts and the drawing functions have set.
+    State state_;
+    Matrix matrix_[3];
+    bool filter_ = false;
+    int stage_textures_[Shader::kStages] = {};
+    uint32_t stage_sampling_[Shader::kStages] = {};
+    std::vector<Target> targets_;
+    bool changed_ = true;           // state_ or a uniform since the last command
+    bool matrices_changed_ = true;
+
+    // What is noted down until the next submit.
+    std::vector<Command> commands_;
+    std::vector<Vertex> vertices_;  // the first used_ of them. It only grows
+    uint32_t used_ = 0;
+    std::vector<Matrices> matrices_;
+    uint32_t matrices_number_ = 0;            // counts up with every change of the matrices
+    std::vector<uint32_t> uniform_values_;
+    std::vector<uint32_t> uniform_places_;    // lists with the place of each of a shader's uniforms in uniform_values_
+    std::vector<Pass> passes_;
+    std::vector<int> order_;                  // of the passes
+    uint32_t submits_ = 1;
+
+    // What OpenGL has been told, so that nothing is told twice.
+    static constexpr int kNoTarget = -1;      // in place of the target after another part has used OpenGL's
+    struct Sent {
+        bool nothing = true;                  // is known, so everything has to be sent
+        State state;
+        uint32_t program = 0;
+        int stage = -1;
+        uint32_t textures[Shader::kStages] = {};
+        uint32_t buffer = 0, first = 0;
+        bool clipping = false;
+    } sent_;
+    uint32_t indices_ = 0;
+    static constexpr int kBuffers = 4;        // taken in turns, so that a picture never waits for the one before
+    uint32_t buffers_[kBuffers] = {};
+    size_t buffer_sizes_[kBuffers] = {};
+    int buffer_ = 0;
+    uint32_t own_program_ = 0;                // for normal drawing
+    int own_matrix_ = -1;
+    uint32_t own_matrices_sent_ = 0;
+};
+
+}  // namespace beyond

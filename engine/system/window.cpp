@@ -1,0 +1,295 @@
+#include "system/window.h"
+
+#include <SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/html5.h>
+#endif
+
+#include "core/log.h"
+
+namespace beyond {
+
+namespace {
+
+// The kinds of OpenGL to ask for, one after the other.
+enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
+
+void ask_for(int kind) {
+    SDL_GL_ResetAttributes();
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+    if (kind != kAnyColours) {
+        for (const SDL_GLattr colour : {SDL_GL_RED_SIZE, SDL_GL_GREEN_SIZE, SDL_GL_BLUE_SIZE}) SDL_GL_SetAttribute(colour, 8);
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, kind == kNormal ? 0 : SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kind == kNormal ? 1 : 0);
+}
+
+// How far the picture has to be turned, from what the player says or, without a window system, from what Linux knows about the
+// built-in display: its text console has to be turned as well.
+int find_turn(bool portrait) {
+    if (const char* wanted = SDL_getenv("BEYOND_TURN")) {
+        const int degrees = std::atoi(wanted);
+        return degrees == 90 || degrees == 180 || degrees == 270 ? degrees : 0;
+    }
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (!driver || SDL_strcasecmp(driver, "KMSDRM") != 0) return 0;
+    int quarters = 0;
+    if (FILE* file = fopen("/sys/class/graphics/fbcon/rotate", "r")) {
+        if (fscanf(file, "%d", &quarters) != 1) quarters = 0;
+        fclose(file);
+    }
+    if (portrait) return quarters == 3 ? 270 : 90;
+    return quarters == 2 ? 180 : 0;
+}
+
+}  // namespace
+
+bool Window::open(const WindowSettings& settings, std::string& error) {
+    settings_ = settings;
+    full_screen_ = settings.full_screen;
+    // The hints of newer versions of SDL are given as text, older ones ignore them.
+    SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
+    SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#if !defined(__EMSCRIPTEN__)  // there is only the page's canvas there
+    if (settings.hidden) SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
+#endif
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+        error = std::string("SDL cannot start its video part: ") + SDL_GetError();
+        return false;
+    }
+    SDL_DisableScreenSaver();
+    // Without a window system there is only the whole display.
+    if (SDL_strcasecmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) settings_.full_screen = settings_.fixed = true;
+
+    unsigned flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
+    if (settings.hidden) flags |= SDL_WINDOW_HIDDEN;
+#if !defined(__EMSCRIPTEN__)  // the page decides there
+    if (settings_.full_screen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
+    turn_ = find_turn(false);  // measure() asks again when the window's form is known
+    const char* wanted = SDL_getenv("BEYOND_OPENGL");
+    int kind = wanted && std::strcmp(wanted, "normal") == 0 ? kNormal : kEmbedded;
+    while (kind < kKinds && !open_with(kind, flags)) kind++;
+    if (kind == kKinds) {
+        error = std::string("there is no window with OpenGL ES 2: ") + SDL_GetError();
+        close();
+        return false;
+    }
+    set_waiting(true);
+    measure();
+    if (settings.width > 0 && !settings_.full_screen && (width() != settings.width || height() != settings.height)) {
+        // The system counts in larger units than pixels.
+        const int across = turned() ? settings.height : settings.width, down = turned() ? settings.width : settings.height;
+        SDL_SetWindowSize(window_, static_cast<int>(std::lround(static_cast<float>(across) / scale_x_)),
+                          static_cast<int>(std::lround(static_cast<float>(down) / scale_y_)));
+        measure();
+    }
+    show_pointer(false);
+    return true;
+}
+
+bool Window::open_with(int kind, unsigned flags) {
+    ask_for(kind);
+    int across = settings_.width, down = settings_.height;
+    if (across <= 0 || down <= 0) {
+#if defined(__EMSCRIPTEN__)
+        double page_width = 0, page_height = 0;
+        emscripten_get_element_css_size("#canvas", &page_width, &page_height);
+        across = std::max(1, static_cast<int>(page_width));
+        down = std::max(1, static_cast<int>(page_height));
+#else
+        SDL_Rect room;
+        if (SDL_GetDisplayUsableBounds(0, &room) != 0) room = {0, 0, 1280, 720};
+        across = room.w * 3 / 4;
+        down = room.h * 3 / 4;
+#endif
+    } else if (turned()) {
+        std::swap(across, down);
+    }
+    window_ = SDL_CreateWindow(settings_.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, across, down, flags);
+    if (!window_) return false;
+    context_ = SDL_GL_CreateContext(window_);
+    // A normal OpenGL may be too old to draw on surfaces.
+    if (context_ && find_function("glGenFramebuffers")) return true;
+    if (context_) SDL_GL_DeleteContext(context_);
+    SDL_DestroyWindow(window_);
+    context_ = nullptr;
+    window_ = nullptr;
+    return false;
+}
+
+void Window::close() {
+    if (context_) SDL_GL_DeleteContext(context_);
+    if (window_) SDL_DestroyWindow(window_);
+    if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    *this = {};
+}
+
+void* Window::find_function(const char* name) { return SDL_GL_GetProcAddress(name); }
+
+void Window::set_waiting([[maybe_unused]] bool waits) {
+#if !defined(__EMSCRIPTEN__)  // the browser always sets the pace
+    SDL_GL_SetSwapInterval(waits ? 1 : 0);
+#endif
+    changed_ = true;
+}
+
+void Window::swap() { SDL_GL_SwapWindow(window_); }
+
+// Looks how large the window is now.
+void Window::measure() {
+    int units_x = 0, units_y = 0;
+    SDL_GetWindowSize(window_, &units_x, &units_y);
+    SDL_GL_GetDrawableSize(window_, &pixel_width_, &pixel_height_);
+    if (units_x > 0 && units_y > 0) {
+        scale_x_ = static_cast<float>(pixel_width_) / static_cast<float>(units_x);
+        scale_y_ = static_cast<float>(pixel_height_) / static_cast<float>(units_y);
+    }
+    turn_ = find_turn(pixel_height_ > pixel_width_);
+    changed_ = true;
+}
+
+bool Window::take_change() {
+    const bool changed = changed_;
+    changed_ = false;
+    return changed;
+}
+
+double Window::refresh_rate() const {
+    SDL_DisplayMode mode;
+    const int display = SDL_GetWindowDisplayIndex(window_);
+    return display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0 ? mode.refresh_rate : 0;
+}
+
+void Window::set_full_screen(bool on) {
+    if (on == full_screen_) return;
+    full_screen_ = on;
+#if !defined(__EMSCRIPTEN__)
+    if (settings_.fixed || settings_.hidden) return;
+    SDL_SetWindowFullscreen(window_, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    measure();
+#endif
+}
+
+int Window::x() const {
+    int x = 0;
+    SDL_GetWindowPosition(window_, &x, nullptr);
+    return static_cast<int>(std::lround(static_cast<float>(x) * scale_x_));
+}
+
+int Window::y() const {
+    int y = 0;
+    SDL_GetWindowPosition(window_, nullptr, &y);
+    return static_cast<int>(std::lround(static_cast<float>(y) * scale_y_));
+}
+
+std::vector<Rectangle> Window::displays() const {
+    std::vector<Rectangle> displays;
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) {
+        SDL_Rect area;
+        if (SDL_GetDisplayBounds(i, &area) != 0) continue;
+        const auto across = [&](int units) { return static_cast<int>(std::lround(static_cast<float>(units) * scale_x_)); };
+        const auto down = [&](int units) { return static_cast<int>(std::lround(static_cast<float>(units) * scale_y_)); };
+        Rectangle display{across(area.x), down(area.y), across(area.w), down(area.h)};
+        if (turned()) std::swap(display.width, display.height);
+        displays.push_back(display);
+    }
+    return displays;
+}
+
+Rectangle Window::display() const {
+    const std::vector<Rectangle> all = displays();
+    const int number = SDL_GetWindowDisplayIndex(window_);
+    if (settings_.hidden || number < 0 || static_cast<size_t>(number) >= all.size()) return {0, 0, width(), height()};
+    return all[static_cast<size_t>(number)];
+}
+
+void Window::show_pointer(bool on) {
+    if (pointer_shown_ == on) return;
+    pointer_shown_ = on;
+    SDL_ShowCursor(on ? SDL_ENABLE : SDL_DISABLE);
+}
+
+// A pixel of OpenGL's window becomes a place in the picture that was turned while it was copied there.
+void Window::to_picture(float across, float down, float& x, float& y) const {
+    const float right = static_cast<float>(pixel_width_), bottom = static_cast<float>(pixel_height_);
+    switch (turn_) {
+        case 90: x = down, y = right - across; break;
+        case 180: x = right - across, y = bottom - down; break;
+        case 270: x = bottom - down, y = across; break;
+        default: x = across, y = down;
+    }
+}
+
+void Window::move_pointer(int x, int y) {
+    int across = x, down = y;
+    if (turn_ == 90) across = pixel_width_ - y, down = x;
+    if (turn_ == 180) across = pixel_width_ - x, down = pixel_height_ - y;
+    if (turn_ == 270) across = y, down = pixel_height_ - x;
+    SDL_WarpMouseInWindow(window_, static_cast<int>(static_cast<float>(across) / scale_x_),
+                          static_cast<int>(static_cast<float>(down) / scale_y_));
+}
+
+// Gives the number of the button that the player chose, 0 for the first. -1 if there was no box.
+int Window::show_box(const std::string& text, int buttons) {
+    const SDL_MessageBoxButtonData both[] = {{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, buttons == 1 ? "OK" : "No"},
+                                             {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Yes"}};
+    const SDL_MessageBoxData box{SDL_MESSAGEBOX_INFORMATION, window_, settings_.title.c_str(), text.c_str(), buttons, both, nullptr};
+    int chosen = -1;
+    if (settings_.hidden || SDL_ShowMessageBox(&box, &chosen) != 0) {
+        log_line("%s", text.c_str());
+        return -1;
+    }
+    return chosen;
+}
+
+void Window::show_message(const std::string& text) { show_box(text, 1); }
+bool Window::ask(const std::string& question) { return show_box(question, 2) == 1; }
+
+void Window::handle(const SDL_Event& event) {
+    switch (event.type) {
+        case SDL_QUIT:
+        case SDL_APP_TERMINATING:
+            closing_ = true;
+            break;
+        case SDL_APP_WILLENTERBACKGROUND:
+            visible_ = false;
+            break;
+        case SDL_APP_DIDENTERFOREGROUND:
+            visible_ = true;
+            changed_ = true;
+            break;
+        case SDL_WINDOWEVENT:
+            switch (event.window.event) {
+                case SDL_WINDOWEVENT_FOCUS_GAINED: focused_ = true; break;
+                case SDL_WINDOWEVENT_FOCUS_LOST: focused_ = false; break;
+                case SDL_WINDOWEVENT_MINIMIZED:
+                case SDL_WINDOWEVENT_HIDDEN:
+                    visible_ = settings_.hidden;
+                    break;
+                case SDL_WINDOWEVENT_RESTORED:
+                case SDL_WINDOWEVENT_MAXIMIZED:
+                case SDL_WINDOWEVENT_SHOWN:
+                case SDL_WINDOWEVENT_EXPOSED:
+                    visible_ = true;
+                    break;
+                case SDL_WINDOWEVENT_SIZE_CHANGED: measure(); break;
+                case SDL_WINDOWEVENT_MOVED: changed_ = true; break;  // perhaps to another display
+                default: break;
+            }
+            break;
+        default: break;
+    }
+}
+
+}  // namespace beyond
