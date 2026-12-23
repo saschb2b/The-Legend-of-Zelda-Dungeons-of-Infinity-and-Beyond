@@ -4,6 +4,8 @@ These versions identify the patch, independently of the original game's version.
 
 ## Unreleased
 
+- The code of this project is now free software under the GNU General Public License, version 3. The installer ZIP includes the license.
+
 ## [2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).

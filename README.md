@@ -140,7 +140,9 @@ python3 build.py --check-release --runtime-tests
 
 ## Credits
 
-[Justin Bohemier](https://justinbohemier.wixsite.com/portfolio/game-design) created Dungeons of Infinity. The
+[Justin Bohemier](https://justinbohemier.wixsite.com/portfolio/game-design) created Dungeons of Infinity. He has
+released its source code, which a [community project](https://github.com/zdoi-devs/dungeons-of-infinity) continues, and
+allowed Beyond to use it. The
 [PortMaster package](https://github.com/PortsMaster-MV/PortMaster-MV-New/tree/main/ports/zeldadoi) by t0b10, Shallow,
 JanTrueno and Jeod supplies the game files and the
 [GMLoader-next](https://github.com/JohnnyonFlame/gmloader-next) runtime. The other versions run on
@@ -148,7 +150,11 @@ JanTrueno and Jeod supplies the game files and the
 ([CC0](assets/buttons/LICENSE.txt)), and the CRT effect adapts Timothy Lottes' public-domain
 [CRT-Lottes](src/shaders/README.md) shader.
 
-The Legend of Zelda is a trademark of Nintendo.
+## License
+
+The code in this repository is free software under the [GNU General Public License, version 3](LICENSE). The game's
+pictures, sounds, characters and names are not part of that and belong to their owners. The Legend of Zelda is a trademark
+of Nintendo.
 
 <p align="center">
 <a href="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/">Play</a> &nbsp;·&nbsp;
