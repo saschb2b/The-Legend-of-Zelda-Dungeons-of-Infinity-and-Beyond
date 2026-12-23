@@ -41,7 +41,8 @@ Read the relevant implementation too. If documentation disagrees with code, inve
 | `src/shaders/` | CRT-Lottes port and its provenance |
 | `assets/` | Imported art: controller glyphs, arcade resources, recovered content art |
 | `installer/` | Everything the patch installer ships beside the player README and the `LICENSE`: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
-| `tests/` | `host/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
+| `platforms/` | `build.py` with `docker/` and `handheld/` packs the new engine for handhelds, Windows and Linux. Releases do not use it yet. The other folders build today's versions with gmRunner |
+| `tests/` | `host/` and `platforms/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
 | `docs/` | Testing and release guide, backport audit, README screenshots |
 | `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
 
