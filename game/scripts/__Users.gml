@@ -49,13 +49,9 @@ function User_Create() constructor {
 
 }
 
-function User_VerifyIntegrity(){
+function User_AddMissing(User){
 
 	//preferences may change with updates. This function checks to see if there's fields missing then updates them
-
-	var _ErrorCode = 0;
-
-	var User = global.Users[global.UserIndex];
 
 	if(!variable_struct_exists(User, "Name")) variable_struct_set(User, "Name", "");
 
@@ -64,15 +60,6 @@ function User_VerifyIntegrity(){
 
 	NovaProfile_Update(User.InputProfile_Gamepad, "gamepad");
 	NovaProfile_Update(User.InputProfile_Keyboard, "keyboard");
-
-	if(!input_profile_verify(global.Users[global.UserIndex].InputProfile_Keyboard, "keyboard")){
-		global.Users[global.UserIndex].InputProfile_Keyboard = input_profile_export("keyboard",,false);
-		_ErrorCode = 1;
-	}
-	if(!input_profile_verify(global.Users[global.UserIndex].InputProfile_Gamepad, "gamepad")){
-		global.Users[global.UserIndex].InputProfile_Gamepad = input_profile_export("gamepad",,false);
-		_ErrorCode = 2;
-	}
 
 	if(variable_struct_exists(User, "Prefs")){
 		var _Prefs = array_length(User.Prefs);
@@ -144,6 +131,23 @@ function User_VerifyIntegrity(){
 
 	if(!variable_struct_exists(User, "UsedFortuneTellerReadings")) variable_struct_set(User, "UsedFortuneTellerReadings", []);
 	if(!variable_struct_exists(User, "UsedCatacombGraveHeadings")) variable_struct_set(User, "UsedCatacombGraveHeadings", []);
+
+}
+
+function User_VerifyIntegrity(){
+
+	var _ErrorCode = 0;
+
+	User_AddMissing(global.Users[global.UserIndex]);
+
+	if(!input_profile_verify(global.Users[global.UserIndex].InputProfile_Keyboard, "keyboard")){
+		global.Users[global.UserIndex].InputProfile_Keyboard = input_profile_export("keyboard",,false);
+		_ErrorCode = 1;
+	}
+	if(!input_profile_verify(global.Users[global.UserIndex].InputProfile_Gamepad, "gamepad")){
+		global.Users[global.UserIndex].InputProfile_Gamepad = input_profile_export("gamepad",,false);
+		_ErrorCode = 2;
+	}
 
 	User_Save();
 

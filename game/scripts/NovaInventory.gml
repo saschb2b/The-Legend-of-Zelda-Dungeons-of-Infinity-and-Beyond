@@ -46,6 +46,15 @@ function NovaInventory_OverflowCells() {
     return cells;
 }
 
+function NovaInventory_AddSlot() {
+    var main = global.Inventory.Bags[InventoryBag.Main];
+    var slot = new Inventory_InitBagSlot();
+    slot.Ignore = true; // the game puts nothing into it
+    array_push(main.Slots, slot);
+    main.SlotCount++;
+    return main.SlotCount - 1;
+}
+
 // Moves it into the main bag as soon as there is room
 function NovaInventory_Unpack() {
     var main = global.Inventory.Bags[InventoryBag.Main];

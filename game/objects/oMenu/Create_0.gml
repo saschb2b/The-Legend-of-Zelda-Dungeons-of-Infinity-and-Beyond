@@ -17,6 +17,10 @@ if(file_exists(USERSFILE)){
 		buffer_delete(Buffer);
 
 		global.Users = json_parse(JSONStr);
+
+		for(var i = 0; i < array_length(global.Users); i++) User_AddMissing(global.Users[i]);
+
+		NovaConvert_Users();
 	}
 
 }else{

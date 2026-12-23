@@ -7,6 +7,7 @@ function NovaSave_Summary(player) {
     if (user.Name == "" || !is_struct(user.SaveData)) return summary;
     var save = user.SaveData;
     summary.saved = true;
+    if (!NovaSave_Complete(save)) return summary;
     summary.character = clamp(floor(save.LinkCharacterIndex), 0, LinkCharacters - 1);
     summary.floor = max(0, floor(save.Level));
     summary.time = save.TimePlayed;
@@ -15,14 +16,12 @@ function NovaSave_Summary(player) {
     var values = NovaChallenges_Join(save.ChallengeOptions, save.Challenges);
     summary.level = NovaChallenges_Level(values);
     summary.preset = NovaChallenges_Preset(values);
-    if (NovaSave_Complete(save)) {
-        summary.hearts = save.Inventory.ItemData[ItemClass.HeartPiece].Amount;
-        summary.health = clamp(save.Inventory.ItemData[ItemClass.Heart].Amount, 0, summary.hearts);
-    }
+    summary.hearts = save.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+    summary.health = clamp(save.Inventory.ItemData[ItemClass.Heart].Amount, 0, summary.hearts);
     return summary;
 }
 
-// A save that lost its inventory cannot be continued
+// A run without its bags cannot be continued, for example an old one that could not be converted
 function NovaSave_Complete(save) {
     return is_struct(save.Inventory) && is_array(save.ItemData);
 }
