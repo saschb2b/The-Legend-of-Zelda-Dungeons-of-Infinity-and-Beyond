@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "app/screen.h"
+#include "tests/no_window.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -130,7 +131,7 @@ void check_not_kept() {
 }  // namespace
 
 int main(int, char**) {
-    SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);  // whatever the caller says: nothing may appear
+    show_nothing();
     for (const char* turn : {"0", "90", "180", "270"}) check_turn(turn);
     check_not_kept();
     SDL_Quit();

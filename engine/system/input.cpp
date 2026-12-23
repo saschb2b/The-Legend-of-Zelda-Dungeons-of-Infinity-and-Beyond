@@ -4,12 +4,14 @@
 
 #include <cstdlib>
 
+#include "system/platform.h"
 #include "system/window.h"
 
 namespace beyond {
 
 bool Input::start(bool devices) {
     devices_ = devices;
+    if (devices && made_for_fingers()) touch.show();
     // Fingers and mouse are told apart here.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
@@ -26,6 +28,7 @@ void Input::set_focus(bool focused) {
     keyboard.release_all();
     pointers.release_all();
     controllers.release_all();
+    touch.release_all();
 }
 
 void Input::begin_step(int64_t step) {
@@ -35,12 +38,49 @@ void Input::begin_step(int64_t step) {
     focused_ = window_focused_ && !paused_ && !was_paused;
     keyboard.begin_step();
     pointers.begin_step();
+    for (size_t i = 0; i < script_.size(); i++) {
+        const ScriptedFinger& finger = script_[i];
+        const int64_t number = -1 - static_cast<int64_t>(i);
+        if (finger.begin == step) touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+        if (finger.end == step) touch.up(number);
+    }
+    controllers.set_touch(touch.shown(), touch.take());
     controllers.begin_step(step, window_focused_);
+}
+
+void Input::arrange(Window& window) {
+    touch.set_controller(controllers.any());
+    touch.set_screen(window.touch_screen());
+    window.show_game_in(touch.game());
 }
 
 void Input::clear() {
     keyboard.clear();
     pointers.clear();
+}
+
+// True if this is a finger on one of the buttons.
+bool Input::take_finger(const SDL_Event& event, const Window& window) {
+    if (event.type != SDL_FINGERDOWN && event.type != SDL_FINGERMOTION && event.type != SDL_FINGERUP) return false;
+    float x = event.tfinger.x, y = event.tfinger.y;
+    window.finger_to_window(x, y);
+    const int64_t finger = event.tfinger.fingerId;
+    if (event.type == SDL_FINGERDOWN) return touch.down(finger, x, y);
+    return event.type == SDL_FINGERUP ? touch.up(finger) : touch.move(finger, x, y);
+}
+
+// Whether the player's hands are at a keyboard. Phones send keys too, for their volume and for going back.
+static bool is_typed(SDL_Scancode key) {
+    switch (key) {
+        case SDL_SCANCODE_UNKNOWN:
+        case SDL_SCANCODE_AC_BACK:
+        case SDL_SCANCODE_VOLUMEUP:
+        case SDL_SCANCODE_VOLUMEDOWN:
+        case SDL_SCANCODE_MUTE:
+        case SDL_SCANCODE_AUDIOMUTE:
+        case SDL_SCANCODE_POWER: return false;
+        default: return true;
+    }
 }
 
 void Input::handle(const SDL_Event& event, const Window& window) {
@@ -61,6 +101,8 @@ void Input::handle(const SDL_Event& event, const Window& window) {
     }
     controllers.handle(event, window_focused_);
     if (!window_focused_) return;
+    if (take_finger(event, window)) return;
+    if (event.type == SDL_MOUSEBUTTONDOWN || (event.type == SDL_KEYDOWN && is_typed(event.key.keysym.scancode))) touch.hide();
     keyboard.handle(event);
     pointers.handle(event, window);
 }
@@ -70,8 +112,10 @@ void take_events(Window& window, Input& input) {
     while (SDL_PollEvent(&event)) {
         window.handle(event);
         input.set_focus(window.focused());
+        input.arrange(window);
         input.handle(event, window);
     }
+    input.arrange(window);
     window.show_pointer(input.mouse_in_use());
 }
 

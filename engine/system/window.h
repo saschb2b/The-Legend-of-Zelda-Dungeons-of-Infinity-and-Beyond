@@ -1,11 +1,15 @@
 // The window with its OpenGL context, and the display that it is on.
 //
 // All sizes and places are pixels of the picture as the player sees it. The system may count in larger units (on displays with
-// small pixels) and the display may be built in turned, both is dealt with here.
+// small pixels) and the display may be built in turned, both is dealt with here. The game may have only a part of the window, when
+// buttons for a touch screen need the rest. It does not know of that: width(), height() and the places of the pointers are its own.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
+
+#include "system/touch_controls.h"
 
 struct SDL_Window;
 union SDL_Event;
@@ -17,10 +21,13 @@ struct WindowSettings {
     bool full_screen = true;
     int width = 0, height = 0;   // as a window. 0 for a size that suits the display
     bool fixed = false;          // the game's scripts cannot change between window and full screen
-    bool hidden = false;         // for tests: SDL draws somewhere in memory, nothing appears
+    bool hidden = false;         // for tests: nothing appears. SDL draws into memory where it can, without any window
+    bool pretends = false;       // for tests: density and edges are those of `touch`, not the system's
+    TouchScreen touch;
 };
 
-struct Rectangle {
+// The place of a display on the desktop.
+struct Display {
     int x = 0, y = 0, width = 0, height = 0;
 };
 
@@ -40,8 +47,17 @@ public:
     // Shows the picture that was drawn into the window.
     void swap();
 
-    int width() const { return turned() ? pixel_height_ : pixel_width_; }
-    int height() const { return turned() ? pixel_width_ : pixel_height_; }
+    int width() const { return game_.width; }
+    int height() const { return game_.height; }
+    // The game's part of the window. It is all of it again when the window gets another size.
+    const TouchControls::Part& game() const { return game_; }
+    void show_game_in(const TouchControls::Part& part) { game_ = part; }
+    int whole_width() const { return turned() ? pixel_height_ : pixel_width_; }
+    int whole_height() const { return turned() ? pixel_width_ : pixel_height_; }
+    // The whole window for the buttons on a touch screen. The covered edges are looked up again every half second, because nobody
+    // says so when a phone was turned upside down.
+    const TouchScreen& touch_screen();
+
     // Handhelds may have a display that is built in on its side, and without a window system nobody turns the picture for the
     // program. Then OpenGL's window has pixel_width() times pixel_height(), and the picture has to be turned clockwise by
     // this many degrees while it is copied there: 0, 90, 180 or 270. The environment variable BEYOND_TURN overrides it.
@@ -67,32 +83,44 @@ public:
     int x() const;
     int y() const;
     // The display that the window is on.
-    Rectangle display() const;
-    std::vector<Rectangle> displays() const;
+    Display display() const;
+    std::vector<Display> displays() const;
 
     void show_pointer(bool on);
     // Moves the mouse to a place in the picture.
     void move_pointer(int x, int y);
 
-    // show_message() and show_question(): the program waits until the player has answered. A hidden window or a system without
-    // such boxes only puts the text into the log and answers no.
+    // show_message() and show_question(): the program waits until the player has answered. Without a window that somebody sees, or on
+    // a system without such boxes, the text only goes into the log and the answer is no.
     void show_message(const std::string& text);
     bool ask(const std::string& question);
 
     // For the rest of system/.
     void handle(const SDL_Event& event);
-    // Turns coordinates of SDL's events into places in the picture. The mouse counts in the window's own units, a finger in
-    // parts of the window, 0 to 1.
-    void mouse_to_picture(float& x, float& y) const { to_picture(x * scale_x_, y * scale_y_, x, y); }
+    // Turns coordinates of SDL's events into places in the game's picture, the last one into places in the whole window. The mouse
+    // counts in the window's own units, a finger in parts of the window, 0 to 1.
+    void mouse_to_picture(float& x, float& y) const {
+        to_window(x * scale_x_, y * scale_y_, x, y);
+        window_to_picture(x, y);
+    }
     void finger_to_picture(float& x, float& y) const {
-        to_picture(x * static_cast<float>(pixel_width_), y * static_cast<float>(pixel_height_), x, y);
+        finger_to_window(x, y);
+        window_to_picture(x, y);
+    }
+    void finger_to_window(float& x, float& y) const {
+        to_window(x * static_cast<float>(pixel_width_), y * static_cast<float>(pixel_height_), x, y);
     }
 
 private:
     bool turned() const { return turn_ == 90 || turn_ == 270; }
     bool open_with(int kind, unsigned flags);
     void measure();
-    void to_picture(float across, float down, float& x, float& y) const;
+    float density() const;
+    void to_window(float across, float down, float& x, float& y) const;
+    void window_to_picture(float& x, float& y) const {
+        x -= static_cast<float>(game_.x);
+        y -= static_cast<float>(game_.y);
+    }
     int show_box(const std::string& text, int buttons);
 
     SDL_Window* window_ = nullptr;
@@ -101,6 +129,9 @@ private:
     int pixel_width_ = 0, pixel_height_ = 0;
     float scale_x_ = 1, scale_y_ = 1;  // pixels for each of SDL's units
     int turn_ = 0;
+    TouchControls::Part game_;
+    TouchScreen touch_screen_;
+    uint32_t next_look_ = 0;           // at the edges, in SDL's milliseconds
     bool full_screen_ = false;
     bool closing_ = false, focused_ = true, visible_ = true, changed_ = true;
     int pointer_shown_ = -1;

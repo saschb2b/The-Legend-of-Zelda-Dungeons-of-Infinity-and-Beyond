@@ -26,12 +26,14 @@ public:
 
     // Before the game draws a picture: follows the window's size and binds the framebuffer to draw into.
     void begin();
-    // The picture of window.width() times window.height() pixels that was drawn since begin().
+    // What was drawn into the whole window since begin().
     Pixels read();
     // Shows the picture. With `keep` it can be shown again afterwards.
     void show(bool keep);
     // Shows the last picture once more, if it was kept. False if not.
     bool show_again();
+    // Waits until the graphics chip has drawn everything that it was told to.
+    void wait();
 
 private:
     void resize();
@@ -40,6 +42,7 @@ private:
     Window* window_ = nullptr;
     OpenGL gl_;
     void(BEYOND_GL_CALL* copy_)(uint32_t target, int level, int to_x, int to_y, int x, int y, int width, int height) = nullptr;
+    void(BEYOND_GL_CALL* finish_)() = nullptr;
     uint32_t window_framebuffer_ = 0;  // 0 on most systems
     uint32_t program_ = 0, corners_ = 0;
     int turn_place_ = -1;

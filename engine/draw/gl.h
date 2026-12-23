@@ -21,6 +21,7 @@ namespace beyond {
     X(void, BindBuffer, (uint32_t target, uint32_t buffer)) \
     X(void, BindFramebuffer, (uint32_t target, uint32_t framebuffer)) \
     X(void, BindTexture, (uint32_t target, uint32_t texture)) \
+    X(void, BlendColor, (float red, float green, float blue, float alpha)) \
     X(void, BlendEquation, (uint32_t mode)) \
     X(void, BlendFuncSeparate, (uint32_t source, uint32_t target, uint32_t source_alpha, uint32_t target_alpha)) \
     X(void, BufferData, (uint32_t target, ptrdiff_t size, const void* data, uint32_t usage)) \
@@ -85,6 +86,10 @@ struct OpenGL {
 
     // Fills all pointers. Gives nullptr, or the name of a function that is missing.
     const char* load(Find find);
+
+    // Whether shaders get the colours of textures in 32 bits a number. Else the driver may choose 16, which is faster and changes a
+    // colour by one step now and then. Only pictures that are compared with GameMaker's need it.
+    bool fine_colours = false;
 };
 
 // The numbers that go with them, from the OpenGL ES 2.0 specification.
@@ -92,7 +97,7 @@ namespace gl {
 constexpr uint32_t kLines = 0x0001, kTriangles = 0x0004;
 constexpr uint32_t kZero = 0, kOne = 1, kSourceColour = 0x0300, kOneMinusSourceColour = 0x0301, kSourceAlpha = 0x0302,
                    kOneMinusSourceAlpha = 0x0303, kTargetAlpha = 0x0304, kOneMinusTargetAlpha = 0x0305, kTargetColour = 0x0306,
-                   kOneMinusTargetColour = 0x0307, kSourceAlphaSaturate = 0x0308;
+                   kOneMinusTargetColour = 0x0307, kSourceAlphaSaturate = 0x0308, kConstantAlpha = 0x8003;
 constexpr uint32_t kAdd = 0x8006, kReverseSubtract = 0x800B;
 constexpr uint32_t kBlend = 0x0BE2, kScissorTest = 0x0C11, kCullFace = 0x0B44, kDepthTest = 0x0B71, kStencilTest = 0x0B90,
                    kDither = 0x0BD0;

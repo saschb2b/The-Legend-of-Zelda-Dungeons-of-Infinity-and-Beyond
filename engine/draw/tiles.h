@@ -30,6 +30,15 @@ struct TileSet {
     bool find(uint32_t tile, int frame, float u[4], float v[4]) const;
 };
 
+// Shows other tiles than those of a map: what `choose` answers for each, 0 for none. `version` has another value whenever the
+// answers would be others.
+struct TileChoice {
+    const void* self = nullptr;
+    uint32_t (*choose)(const void* self, int column, int row, uint32_t tile) = nullptr;
+    uint32_t version = 0;
+    bool operator==(const TileChoice& other) const { return self == other.self && choose == other.choose && version == other.version; }
+};
+
 class TileMap {
 public:
     // `tiles` row by row, or nothing for an empty map. The Graphics and the set must outlive the map. Nothing touches OpenGL
@@ -45,9 +54,11 @@ public:
     int get(int column, int row) const;  // -1 outside of the map
     void put(int column, int row, uint32_t tile);
     void fill(uint32_t tile);
+    const std::vector<uint32_t>& tiles() const { return tiles_; }  // row by row
+    uint32_t changes() const { return changes_; }                  // goes up with every tile that changes
 
     // Draws what the present view shows of it, with its upper left corner at x, y. `time` in microseconds moves the animated tiles.
-    void draw(float x, float y, int64_t time);
+    void draw(float x, float y, int64_t time, const TileChoice& choice = {});
 
 private:
     // Tiles around a view whose vertices the graphics processor keeps. As long as the view stays inside, nothing has to be sent.
@@ -55,9 +66,11 @@ private:
         int block = 0;
         int left = 0, top = 0, right = 0, bottom = 0;  // columns and rows, right and bottom lie just past it
         float x = 0, y = 0;
+        TileChoice choice;
         int frame = 0;
         bool moving = false;     // holds animated tiles
         bool outdated = true;
+        uint32_t used = 0;       // goes up from drawing to drawing
     };
     void build(Window& window);
 
@@ -65,8 +78,9 @@ private:
     const TileSet& set_;
     int columns_, rows_;
     std::vector<uint32_t> tiles_;
-    Window windows_[2];          // for games with two views
-    int last_ = 0;               // the window that was used last
+    Window windows_[4];          // for games with several views, or with some that make another choice
+    uint32_t draws_ = 0;
+    uint32_t changes_ = 0;
     std::vector<Vertex> vertices_;
 };
 

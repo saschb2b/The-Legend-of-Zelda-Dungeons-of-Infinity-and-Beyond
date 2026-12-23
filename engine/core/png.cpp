@@ -6,7 +6,6 @@
 #include "core/png.h"
 
 #include <algorithm>
-#include <array>
 #include <cstdlib>
 
 #include "core/zip.h"
@@ -33,23 +32,6 @@ uint32_t big_u32(Bytes in, size_t at) {
 }
 void add_big_u32(std::vector<uint8_t>& out, uint32_t value) {
     for (int shift = 24; shift >= 0; shift -= 8) out.push_back(static_cast<uint8_t>(value >> shift));
-}
-
-// The checksum of a chunk's name and data (annex D).
-constexpr std::array<uint32_t, 256> make_crc_table() {
-    std::array<uint32_t, 256> table{};
-    for (uint32_t i = 0; i < 256; ++i) {
-        uint32_t value = i;
-        for (int bit = 0; bit < 8; ++bit) value = value >> 1 ^ (value & 1 ? 0xEDB88320u : 0);
-        table[i] = value;
-    }
-    return table;
-}
-constexpr std::array<uint32_t, 256> kCrcTable = make_crc_table();
-uint32_t crc32(Bytes in) {
-    uint32_t value = 0xFFFFFFFF;
-    for (size_t i = 0; i < in.size; ++i) value = kCrcTable[(value ^ in.data[i]) & 255] ^ value >> 8;
-    return ~value;
 }
 
 struct Header {

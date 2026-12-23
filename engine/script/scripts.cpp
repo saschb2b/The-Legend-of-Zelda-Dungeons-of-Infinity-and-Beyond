@@ -4,10 +4,24 @@
 
 #include "script/convert.h"
 #include "script/interpreter.h"
+#include "script/native_code.h"
 
 namespace beyond {
 
+namespace native {
+Now now;
+}
+using native::now;
+
 namespace {
+
+// For the next game, or for none.
+void clear_now() {
+    const uint32_t game = now.game, last_shape = now.last_shape;
+    now = {};
+    now.game = game + 1;
+    now.last_shape = last_shape;
+}
 
 constexpr std::string_view kScriptPrefix = "gml_Script_";
 // So the compiler calls the function that fills a struct in curly braces.
@@ -56,13 +70,9 @@ Value throw_value(Call& call) {
 struct Scripts::Inside {
     // `new` for a constructor that is only known now.
     static Value new_struct(Call& call) {
-        Scripts& scripts = call.scripts();
-        Routine* const routine = scripts.program_->routine_of(scripts.function_of(call[0]));
-        if (!routine) return call.fail("%s is no constructor", kind_name(call[0]));
-        const Ref<Struct> made = scripts.memory.make_struct(*routine->shape);
         std::vector<Value> arguments;
         for (int i = 1; i < call.count(); i++) arguments.push_back(call[i]);
-        return scripts.interpreter_->run(*routine, *made, *call.self, arguments.data(), call.count() - 1, true);
+        return call.scripts().interpreter_->construct(call[0], *call.self, arguments.data(), call.count() - 1);
     }
 
     // The first thing that a constructor does after it has called the one that it inherits from.
@@ -76,6 +86,10 @@ struct Scripts::Inside {
 };
 
 Routine* Program::routine_of(int function) {
+    if (function >= kFirstOwnFunction) {
+        const size_t own = static_cast<size_t>(function - kFirstOwnFunction);
+        return own < own_routines.size() ? &own_routines[own] : nullptr;
+    }
     const size_t number = static_cast<size_t>(function - kFirstScript);
     if (function < kFirstScript || number >= game->scripts.size() || game->scripts[number].code < 0) return nullptr;
     return &routines[static_cast<size_t>(game->scripts[number].code)];
@@ -88,8 +102,12 @@ Scripts::Scripts(Memory& the_memory, Engine& the_engine)
       engine(the_engine),
       own_variables(the_memory.names),
       globals_(the_memory.make_struct(the_memory.shapes.separate(the_memory.shapes.empty()))),
-      program_(std::make_unique<Program>(memory, own_variables, *globals_)),
-      interpreter_(std::make_unique<Interpreter>(*this, *program_)) {
+      program_(std::make_unique<Program>(memory, own_variables, *globals_)) {
+    clear_now();
+    now.scripts = this;
+    now.memory = &memory;
+    now.global_struct = globals_.get();
+    interpreter_ = std::make_unique<Interpreter>(*this, *program_);
     const Function functions[] = {
         {"@@NewGMLObject@@", 1, kAnyNumber, Inside::new_struct},
         {"@@CopyStatic@@", 1, 1, Inside::inherit},
@@ -99,7 +117,9 @@ Scripts::Scripts(Memory& the_memory, Engine& the_engine)
     globals_->keeps_places = true;
 }
 
-Scripts::~Scripts() = default;
+Scripts::~Scripts() {
+    if (now.scripts == this) clear_now();
+}
 
 void Scripts::add(const Function* table, size_t count) {
     for (size_t n = 0; n < count; n++) {
@@ -163,6 +183,10 @@ void Scripts::load(const Game& game) {
     }
     for (const auto& [name, number] : scripts) program.numbers.emplace(name, number);
     interpreter_->start();
+    if (native_) {
+        program.bind(*native_);
+        native_->start(engine);
+    }
 }
 
 // --- Running ---------------------------------------------------------------------------------------------------------
@@ -173,21 +197,9 @@ Value Scripts::run(int code, Struct* self, Struct* other) {
 }
 
 Value Scripts::call(const Value& function, Struct* self, Struct* other, const Value* arguments, int count) {
-    if (failed_) return {};
-    const int number = function_of(function);
-    if (number < 0) {
-        fail(std::string(kind_name(function)) + " cannot be called");
-        return {};
-    }
-    Struct* caller = self ? self : globals_.get();
-    Struct* runs_for = caller;
-    if (const Method* method = function.method(); method && method->self.structure()) {
-        runs_for = method->self.structure();
-        other = caller;
-    }
-    if (!other) other = caller;
-    if (Routine* routine = program_->routine_of(number)) return interpreter_->run(*routine, *runs_for, *other, arguments, count);
-    return interpreter_->run_function(program_->functions[static_cast<size_t>(number)], *runs_for, *other, arguments, count);
+    if (now.failed) return {};
+    Struct& caller = self ? *self : *globals_;
+    return interpreter_->run_value(function, caller, other ? *other : caller, caller, arguments, count);
 }
 
 int Scripts::find_function(std::string_view name) const {
@@ -198,6 +210,10 @@ int Scripts::find_function(std::string_view name) const {
 std::string_view Scripts::function_name(int function) const {
     const size_t number = static_cast<size_t>(function);
     if (function >= 0 && number < program_->functions.size()) return program_->functions[number].name;
+    if (function >= kFirstOwnFunction) {
+        const Routine* const own = program_->routine_of(function);
+        return own ? own->name : std::string_view();
+    }
     const size_t script = static_cast<size_t>(function - kFirstScript);
     if (function >= kFirstScript && program_->game && script < program_->game->scripts.size()) return plain_name(program_->game->scripts[script].name);
     return {};
@@ -216,38 +232,53 @@ int Scripts::function_of(const Value& value) const {
 // --- Errors ----------------------------------------------------------------------------------------------------------
 
 void Scripts::clear_error() {
-    failed_ = false;
+    now.failed = false;
     error_ = {};
 }
 
 void Scripts::fail(std::string_view message) {
-    if (failed_) return;  // what follows from the first error is of no interest
+    if (now.failed) return;  // what follows from the first error is of no interest
     const Ref<Struct> thrown = memory.make_struct();
-    const std::vector<std::string> trace = interpreter_->trace();
-    const Ref<Array> lines = memory.make_array();
-    for (const std::string& line : trace) lines->values.emplace_back(line);
     thrown->set("message", message);
     thrown->set("longMessage", message);
-    thrown->set("script", trace.empty() ? std::string() : trace.front());
-    thrown->set("stacktrace", lines);
     fail_with(thrown);
     error_.message = message;
+    names_places_ = true;
 }
 
 void Scripts::fail_with(const Value& thrown) {
-    if (failed_) return;
-    failed_ = true;
-    error_.trace = interpreter_->trace();
+    if (now.failed) return;
+    now.failed = true;
+    names_places_ = false;
     error_.thrown = thrown;
     Struct* const structure = thrown.structure();
     const Value* const message = structure ? structure->find("message") : nullptr;
     error_.message = to_text(message ? *message : thrown);
 }
 
+void Scripts::note_place(std::string place) {
+    if (error_.trace.size() < 50) error_.trace.push_back(std::move(place));
+}
+
+Value Scripts::take_error() {
+    const Value thrown = error_.thrown;
+    if (names_places_) {
+        const Ref<Array> lines = memory.make_array();
+        for (const std::string& line : error_.trace) lines->values.emplace_back(line);
+        thrown.structure()->set("script", error_.trace.empty() ? std::string() : error_.trace.front());
+        thrown.structure()->set("stacktrace", lines);
+    }
+    clear_error();
+    return thrown;
+}
+
 // --- Variables -------------------------------------------------------------------------------------------------------
 
 bool Scripts::read(Struct& owner, Name name, Value& value) { return interpreter_->read(owner, name, value) == Interpreter::Found::kYes; }
-bool Scripts::write(Struct& owner, Name name, const Value& value) { return interpreter_->write(owner, name, value) == Interpreter::Found::kYes; }
+bool Scripts::write(Struct& owner, Name name, const Value& value) {
+    int unused;
+    return interpreter_->write(owner, name, value, unused) == Interpreter::Found::kYes;
+}
 Struct* Scripts::find_owner(const Value& value, Struct* self, Struct* other) { return interpreter_->find_owner(value, self, other); }
 
 }  // namespace beyond

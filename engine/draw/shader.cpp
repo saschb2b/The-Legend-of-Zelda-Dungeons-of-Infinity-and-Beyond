@@ -9,26 +9,27 @@ namespace beyond {
 
 namespace {
 
-// The game's shaders run as they stand in the file, with two exceptions. Neither changes a pixel where the original works.
-std::string adapted(std::string_view original) {
+// The game's shaders run as they stand in the file, with one exception: most of the original's ask for numbers of 16 bits.
+// Processors that have such numbers cannot find every pixel of a large surface with them. Our own shaders ask for more. All of them
+// leave it to the driver how fine the colours of a texture are, unless it has to be the same everywhere (OpenGL::fine_colours).
+std::string adapted(std::string_view original, bool fine_colours) {
+    constexpr std::string_view kAsked = "precision mediump float;";
     std::string text(original);
-    const auto replace = [&](std::string_view old, std::string_view better) {
-        if (const size_t at = text.find(old); at != std::string::npos) text.replace(at, old.size(), better);
-    };
-    // Some ask for numbers of 16 bits. Processors that have such numbers cannot find every pixel of a large surface with them.
-    if (text.find("GL_FRAGMENT_PRECISION_HIGH") == std::string::npos) {
-        replace("precision mediump float;",
-                "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n");
+    const size_t at = text.find(kAsked);
+    if (at != std::string::npos && text.find("GL_FRAGMENT_PRECISION_HIGH") == std::string::npos) {
+        text.replace(at, kAsked.size(), "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n");
     }
-    // Browsers only take loops that count in fixed steps to a fixed end. This one walks down a palette, and none has 256 rows.
-    replace("for(float i = corner.y; i < u_Uvs.w; i+=u_pixelSize.y )",
-            "float i = corner.y; for (int row = 0; row < 256; row++) if ((i += row > 0 ? u_pixelSize.y : 0.0) >= u_Uvs.w) break; else");
+    constexpr std::string_view kFine = "precision highp float;";
+    const size_t fine = fine_colours ? text.find(kFine) : std::string::npos;
+    if (fine != std::string::npos) text.insert(fine + kFine.size(), "\nprecision highp sampler2D;");
     return text;
 }
 
 uint32_t compile(const OpenGL& open_gl, uint32_t kind, std::string_view name, std::string_view original) {
-    // Without a version an OpenGL that is not an ES would read the text as its own, older language.
-    const std::string text = "#version 100\n" + adapted(original);
+    // Without a version an OpenGL that is not an ES would read the text as its own, older language. The name is for the tools that show
+    // what a graphics processor does, and for tests.
+    std::string text = "#version 100\n// ";
+    text.append(name).append("\n").append(adapted(original, open_gl.fine_colours));
     const char* texts[] = {text.c_str()};
     const uint32_t shader = open_gl.CreateShader(kind);
     open_gl.ShaderSource(shader, 1, texts, nullptr);
@@ -126,6 +127,15 @@ void Shader::prepare(const OpenGL& open_gl) {
     wanted.assign(numbers, 0);  // OpenGL also begins with zeros
     sent = wanted;
     touched.reserve(uniforms.size());
+}
+
+void Shader::share_with(const Shader& from) {
+    for (const Uniform& uniform : uniforms) {
+        const int number = from.find_uniform(uniform.name);
+        const bool same = number >= 0 && from.uniforms[static_cast<size_t>(number)].count() == uniform.count();
+        shared.push_back(same ? number : -1);
+    }
+    for (size_t stage = 0; stage < samplers.size(); stage++) shared_stages[stage] = from.find_sampler(samplers[stage]);
 }
 
 int Shader::find_uniform(std::string_view uniform) const {

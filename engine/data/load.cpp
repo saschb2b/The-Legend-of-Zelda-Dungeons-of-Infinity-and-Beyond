@@ -94,6 +94,8 @@ void Loader::general() {
     if (general.bytecode != 17 && good()) {
         problem_ = "the game file has scripts of the version " + std::to_string(general.bytecode) + " instead of 17";
     }
+    in.at = begin + 12;
+    general.last_instance = in.whole();
     in.at = begin + 40;
     general.name = text(in);
     for (uint32_t& part : general.version) part = in.bits();
@@ -118,7 +120,7 @@ void Loader::sounds() {
         sound.effects = in.bits();
         sound.volume = in.real();
         sound.pitch = in.real();
-        sound.group = in.whole();
+        sound.group = sound.file_group = in.whole();
         sound.data = in.whole();
         sound.seconds = in.real();
         game_.sounds.push_back(sound);

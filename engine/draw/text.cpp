@@ -57,8 +57,9 @@ int Drawing::add_sprite_font(int sprite, std::string_view characters, bool propo
     font.height = static_cast<float>(from->height);
     font.space = static_cast<float>(from->width + separation);
     size_t at = 0;
-    for (const Picture& picture : from->pictures) {
+    for (const Picture& stored : from->pictures) {
         if (at >= characters.size()) break;
+        const Picture picture = without_empty(stored);
         Glyph glyph;
         glyph.character = read_character(characters, at);
         if (std::any_of(font.glyphs.begin(), font.glyphs.end(), [&](const Glyph& other) { return other.character == glyph.character; })) continue;
@@ -165,38 +166,48 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
     const Font* font = find_font(font_);
     if (!font || text.empty()) return;
     break_lines(*font, text, static_cast<float>(width));
-    const Place place = place_at(x, y, angle, blend(colour_, alpha()));
     const float x_scale = static_cast<float>(xscale), y_scale = static_cast<float>(yscale);
     const float step = separation < 0 ? font->height : static_cast<float>(separation), further = static_cast<float>(lines_.size() - 1);
-    // GameMaker cuts the half of an odd width or height.
-    const float tops[] = {0, -std::floor(font->height / 2) - further * std::floor(step / 2), -font->height - further * step};
-    float top = tops[vertical_];
+    // GameMaker goes from letter to letter with the scaled widths and rounds each place that it comes to. A letter's edge often
+    // lies exactly on the middle of a pixel, and then that decides.
+    const auto go = [&](Place& pen, float across, float down) {
+        across *= x_scale, down *= y_scale;
+        pen.x += across * pen.cosine + down * pen.sine;
+        pen.y += down * pen.cosine - across * pen.sine;
+    };
+    // It cuts the half of an odd width or height, but only of a text in its natural size.
+    const bool natural = !(x_scale < 1 || x_scale > 1 || y_scale < 1 || y_scale > 1 || angle < 0 || angle > 0);
+    const auto half = [&](float length) { return natural ? std::floor(length / 2) : length / 2; };
+    const float tops[] = {0, -half(font->height) - further * half(step), -font->height - further * step};
+    Place first = place_at(x, y, angle, blend(colour_, alpha()));  // of the line
+    go(first, 0, tops[vertical_]);
     for (const Line& line : lines_) {
-        const float pens[] = {0, -std::floor(line.width / 2), -line.width};
-        float pen = pens[horizontal_];
+        const float lefts[] = {0, -half(line.width), -line.width};
+        Place pen = first;
+        go(pen, lefts[horizontal_], 0);
         uint32_t before = 0;
         for (size_t at = line.begin; at < line.end;) {
             const uint32_t character = read_character(text, at);
             const Glyph* glyph = font->show(character);
             if (!glyph) {
-                pen += font->advance(character);
+                go(pen, font->advance(character), 0);
                 continue;
             }
             if (glyph->kerning && before) {
                 for (const Game::Kerning& pair : *glyph->kerning) {
-                    if (static_cast<uint32_t>(pair.character) == before) pen += static_cast<float>(pair.amount);
+                    if (static_cast<uint32_t>(pair.character) == before) go(pen, static_cast<float>(pair.amount), 0);
                 }
             }
             if (character != ' ') {  // a sprite font may have a picture for it, which is not drawn
                 const Picture& picture = glyph->picture;
-                const float left = (pen + glyph->x) * x_scale, up = (top + glyph->y) * y_scale;
-                quad(picture.texture, {left, up, left + picture.width * x_scale, up + picture.height * y_scale},
-                     {picture.u1, picture.v1, picture.u2, picture.v2}, place);
+                const float left = glyph->x * x_scale, top = glyph->y * y_scale;
+                quad(picture.texture, {left, top, left + picture.width * x_scale, top + picture.height * y_scale},
+                     {picture.u1, picture.v1, picture.u2, picture.v2}, pen);
             }
-            pen += glyph->advance;
+            go(pen, glyph->advance, 0);
             before = character;
         }
-        top += step;
+        go(first, 0, step);
     }
 }
 

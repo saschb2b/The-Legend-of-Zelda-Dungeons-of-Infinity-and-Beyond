@@ -1,11 +1,20 @@
 #include "core/text.h"
 
+#include <cstring>
+
 namespace beyond {
 
+// Eight bytes at a time, because a text can be a whole file of the game. A byte that continues a character begins with 10.
 size_t count_characters(std::string_view text) {
-    size_t count = 0;
-    for (const char byte : text) count += !continues_character(byte);
-    return count;
+    constexpr uint64_t kLowest = 0x0101010101010101;  // bit of each byte
+    size_t continued = 0, at = 0;
+    for (; at + 8 <= text.size(); at += 8) {
+        uint64_t bytes;
+        memcpy(&bytes, text.data() + at, sizeof bytes);
+        continued += ((bytes >> 7 & ~(bytes >> 6) & kLowest) * kLowest) >> 56;
+    }
+    for (; at < text.size(); at++) continued += continues_character(text[at]);
+    return text.size() - continued;
 }
 
 size_t find_character(std::string_view text, size_t index) {

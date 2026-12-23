@@ -1,0 +1,38 @@
+{
+  "language/buffers": {
+    "why": "another way to compress, any program can unpack both",
+    "battery.txt": ["compress = "]
+  },
+  "language/json": {
+    "why": "GameMaker writes the names of a struct in the order of its hash table, we in the order in which they were set",
+    "battery.txt": ["json order = ", "names order = ", "parse again = "]
+  },
+  "tour/7": {
+    "why": "one spike has an almost empty mask in GameMaker's player, as if it had been read back before it was drawn",
+    "log.txt": ["[tour] step 295 ", "[tour] step 300 ", "[tour] step 305 ", "[tour] step 310 ", "[tour] step 315 "]
+  },
+  "pictures/assets": {
+    "why": "GameMaker's player adds an object of its own behind those of the game",
+    "assets-objects.txt": ["[ \"__YYInternalObject__"]
+  },
+  "pictures/shapes": {
+    "why": "the recordings' Mesa (22.3) leaves a gap where two lines meet exactly in the middle of a pixel, newer ones do not",
+    "pic-shapes-256x256.rgba": [2, 255]
+  },
+  "pictures/surfaces": {
+    "why": "between two pixels of a texture Mesa cuts the result on the processor of the recording and rounds it on a PC",
+    "pic-filtered-256x256.rgba": [5200, 3]
+  },
+  "screens/title": {
+    "why": "the water moves its picture by what a filter finds between two pixels, see pictures/surfaces",
+    "shot_700.png": [2800, 30]
+  },
+  "screens/floor-*": {
+    "why": "the fading title: a blending that ends 0.002 steps away from the middle between two colours",
+    "shot_620.png": [400, 1]
+  },
+  "screens/options-display": {
+    "why": "two more lines for the HD-2D view, which GameMaker's player did not have when it was recorded",
+    "shot_210.png": [65000, 255]
+  }
+}

@@ -1,0 +1,136 @@
+// The buttons that lie on a touch screen, for phones, tablets and the browser: where they are, what the fingers hold on them and how
+// they look. Also where the game's picture goes, so that both have room.
+//
+// Plain data goes in and comes out, without SDL and OpenGL. Places are pixels of the window as the player sees it, y grows
+// downwards. The sizes in the .cpp are units like those of a web page, because the buttons were made for one. A phone has
+// TouchScreen::density pixels for each.
+//
+//     touch.set_screen(screen);                   whenever something of it may have changed
+//     if (touch.down(finger, x, y)) return;       the finger belongs to the buttons and means nothing else
+//     TouchControls::Held now = touch.take();     before each step
+//     draw(touch.pieces(seconds));                for each picture
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace beyond {
+
+// What the system says about the window.
+struct TouchScreen {
+    int width = 0, height = 0;                     // pixels
+    float density = 1;                             // pixels for a unit
+    int left = 0, top = 0, right = 0, bottom = 0;  // so much of each edge is lost to a notch or round corners, in pixels
+    bool still = false;                            // the player has asked the system for less movement
+};
+
+// A finger that a test puts on the screen: it lies there in the steps begin <= step < end.
+struct ScriptedFinger {
+    int64_t begin = 0;
+    int x = 0, y = 0;  // pixels
+    int64_t end = 0;
+};
+
+class TouchControls {
+public:
+    TouchControls();
+
+    // In the order of their pictures.
+    enum Control { kA, kB, kX, kY, kL, kR, kSelect, kStart, kStatus, kPad, kControls };
+
+    void set_screen(const TouchScreen& screen);
+    // The buttons are there from the first touch on, until the player presses a key or takes the mouse. While there is a
+    // controller, they are not.
+    bool shown() const { return wanted_ && !controller_; }
+    void show() { wanted_ = true; }
+    void hide();
+    void set_controller(bool there);
+
+    // A finger touches the screen, moves or leaves. `finger` is any number that no other finger has at the time. True if it belongs
+    // to the buttons. The finger that brings them up does too, but presses nothing.
+    bool down(int64_t finger, float x, float y);
+    bool move(int64_t finger, float x, float y);
+    bool up(int64_t finger);
+    // For the moments in which nobody tells how the fingers go on, as when the player looks at another app.
+    void release_all();
+
+    // Bits by GameMaker's numbers: bit 0 is gp_face1, bit 1 gp_face2 and so on up to bit 15 for gp_padr.
+    struct Held {
+        uint32_t now = 0;
+        uint32_t begun = 0;  // pressed since the last take(), perhaps not held any more
+    };
+    static constexpr uint32_t kUp = 1u << 12, kDown = 1u << 13, kLeft = 1u << 14, kRight = 1u << 15;
+    static constexpr uint32_t kDirections = kUp | kDown | kLeft | kRight;
+    Held take();
+
+    // The game's part of the window. It is all of it while the buttons are away.
+    struct Part {
+        int x = 0, y = 0, width = 0, height = 0;
+    };
+    Part game() const { return shown() ? game_ : Part{0, 0, screen_.width, screen_.height}; }
+    // Held upright, the game is above and the buttons are below it. Otherwise they lie over it and beside it.
+    bool upright() const { return upright_; }
+
+    // What to draw, one after the other: a place of touch/controls.png, or a part of it, and where it goes. That picture has eight
+    // places in a row, all of them squares: the controls from kA to kStatus, one that is not used any more, the same ten pressed,
+    // then the D-pad for up and left, up, up and right, left, nothing, right, down and left, down, down and right.
+    struct Piece {
+        int place = 0;
+        float x = 0, y = 0, width = 0, height = 0;
+        float opacity = 0;                             // 0 to 1
+        float left = 0, top = 0, right = 1, bottom = 1;  // the part of the place. Mirrored if left is larger than right
+    };
+    // `time` is in seconds and must not go back.
+    const std::vector<Piece>& pieces(double time);
+
+    // The place of a control, for tests. A round one is a circle.
+    struct Shape {
+        float x = 0, y = 0, width = 0, height = 0;
+        bool round = false;
+        bool contains(float at_x, float at_y) const;
+        bool touches(const Shape& other) const;
+    };
+    const Shape& shape(Control control) const { return shapes_[control]; }
+
+private:
+    struct Finger {
+        int64_t number = 0;
+        bool on_pad = false;   // it began there and stays with it, wherever it goes
+        uint32_t held = 0;
+    };
+    // A value that moves to another one.
+    struct Glide {
+        float from = 0, to = 0;
+        double begin = 0, seconds = 0;
+    };
+    struct Look {
+        int place = 0, before = 0;           // in the picture. The one goes over into the other
+        Glide change, opacity, size;         // 0 to 1: of the change itself, and how much of being pressed there is in the others
+    };
+
+    void arrange(float size);
+    bool fits() const;
+    void point(Finger& finger, float x, float y);
+    uint32_t direction(float x, float y) const;
+    void update();
+    int resting_place(Control control) const;
+    int present_place(Control control) const;
+    void rest();
+    void add(Control control, int place, float size, float opacity);
+
+    TouchScreen screen_;
+    bool upright_ = false;
+    Part game_;
+    Shape shapes_[kControls];
+    float letters_[3] = {}, after_[3] = {};  // SELECT, START and STATUS: size of the letters, room after the word, in pixels
+    bool plain_status_ = false;              // it has only its word then, and no picture before it
+
+    bool wanted_ = false, controller_ = false;
+    std::vector<Finger> fingers_;
+    uint32_t held_ = 0, begun_ = 0;
+
+    Look looks_[kControls];
+    std::vector<Piece> pieces_;
+};
+
+}  // namespace beyond

@@ -18,4 +18,7 @@ bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size = kUnknownSize);
 // Packs less than 2 GB, about as small as zlib does. unzip and every other zlib reader give the bytes back.
 std::vector<uint8_t> zip(Bytes in);
 
+// The checksum that ZIP and PNG files use, CRC-32. For data that comes in pieces, `before` is the checksum of all pieces so far.
+uint32_t crc32(Bytes in, uint32_t before = 0);
+
 }  // namespace beyond

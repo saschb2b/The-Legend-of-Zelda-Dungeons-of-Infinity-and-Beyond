@@ -38,6 +38,7 @@ bool Screen::start(Window& window, std::string& error) {
     }
     void* copy = Window::find_function("glCopyTexSubImage2D");
     copy_ = reinterpret_cast<decltype(copy_)>(copy);
+    finish_ = reinterpret_cast<decltype(finish_)>(Window::find_function("glFinish"));
     int framebuffer = 0;
     gl_.GetIntegerv(gl::kFramebufferBinding, &framebuffer);
     window_framebuffer_ = static_cast<uint32_t>(framebuffer);
@@ -92,9 +93,9 @@ void Screen::stop() {
 
 // Gives the texture the size of the picture.
 void Screen::resize() {
-    if (width_ == window_->width() && height_ == window_->height()) return;
-    width_ = window_->width();
-    height_ = window_->height();
+    if (width_ == window_->whole_width() && height_ == window_->whole_height()) return;
+    width_ = window_->whole_width();
+    height_ = window_->whole_height();
     // Every device can draw into a texture with alpha. But OpenGL ES does not copy a window into one that has more colours than
     // the window itself, and that usually has no alpha.
     constexpr uint32_t kRgb = 0x1907;
@@ -120,7 +121,7 @@ void Screen::begin() {
 }
 
 Pixels Screen::read() {
-    Pixels pixels{window_->width(), window_->height(), {}};
+    Pixels pixels{window_->whole_width(), window_->whole_height(), {}};
     const size_t row = 4 * static_cast<size_t>(pixels.width), rows = static_cast<size_t>(pixels.height);
     pixels.rgba.resize(row * rows);
     gl_.BindFramebuffer(gl::kFramebuffer, turned_ ? framebuffer_ : window_framebuffer_);
@@ -173,10 +174,14 @@ void Screen::show(bool keep) {
 }
 
 bool Screen::show_again() {
-    if (!kept_ || width_ != window_->width() || height_ != window_->height()) return false;
+    if (!kept_ || width_ != window_->whole_width() || height_ != window_->whole_height()) return false;
     paint();
     window_->swap();
     return true;
+}
+
+void Screen::wait() {
+    if (finish_) finish_();
 }
 
 }  // namespace beyond

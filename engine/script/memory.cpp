@@ -79,6 +79,14 @@ Value Memory::make_packed(Kind kind, const std::shared_ptr<const Packed>& packed
     return Value::share(made);
 }
 
+bool Memory::copy_packed(Value& value) {
+    const Slot& slot = value.slot();
+    if (slot.kind < Kind::kArray || !static_cast<const Container*>(slot.counted)->is_packed) return false;
+    const PackedPlace from = packed_.find(static_cast<const Container*>(slot.counted))->second;  // the list moves when it grows
+    value = make_packed(slot.kind, from.packed, from.place);
+    return true;
+}
+
 void unpack(Container& container) {
     std::unordered_map<const Container*, Memory::PackedPlace>& all = container.memory.packed_;
     const auto found = all.find(&container);
@@ -146,7 +154,13 @@ size_t Memory::held_from_outside() const {
     return held;
 }
 
+// So many new ones at once are data that the game has just read. That stays, and looking at it takes a handheld half a second.
 size_t Memory::collect() {
+    constexpr size_t kData = 200000;
+    if (all_.size() - settled_ > kData) {
+        settle();
+        return 0;
+    }
     const bool enough = settled_ > looked_at_ + looked_at_ / 2 + 100000;
     return enough ? collect_everything() : collect_from(settled_);
 }

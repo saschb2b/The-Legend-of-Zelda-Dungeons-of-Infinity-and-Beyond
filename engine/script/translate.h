@@ -30,7 +30,7 @@ public:
 private:
     // A value on GameMaker's stack.
     struct Entry {
-        enum Where : uint8_t { kConstant, kTemporary, kLocal, kSelf, kOther, kGlobals };
+        enum Where : uint8_t { kConstant, kTemporary, kLocal, kInSelf, kInOther, kInGlobals };
         Where where = kConstant;
         char kind = 'v';       // as GameMaker's instructions see it
         bool uncut = false;    // an 'i' that still has decimals. Whoever does not cut by itself calls `cut`

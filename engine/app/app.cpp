@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "app/setup.h"
 #include "core/log.h"
 #include "core/png.h"
 #include "system/platform.h"
@@ -19,6 +20,11 @@ int App::start(int count, char** arguments) {
         print_line(kHelp);
         return kDone;
     }
+    if (!options_.install.empty()) {
+        if (install(options_.install, options_.folder, error)) return kDone;
+        log_line("beyond: %s", error.c_str());
+        return kCannotStart;
+    }
 
     const std::string saves = options_.saves.empty() ? Files::default_save_folder() : options_.saves;
     WindowSettings window;
@@ -28,6 +34,8 @@ int App::start(int count, char** arguments) {
     window.height = options_.height;
     window.full_screen = !options_.window && options_.width == 0;
     window.fixed = !window.full_screen;
+    window.pretends = options_.touched;
+    window.touch = options_.touch;
     if (!files_.open(options_.folder, saves, error) || !window_.open(window, error)) {
         log_line("beyond: %s", error.c_str());
         stop();
@@ -39,6 +47,8 @@ int App::start(int count, char** arguments) {
     if (kCalledByDisplay) clock_.set_called_by_display();
     if (options_.scripted) input_.controllers.add_script(options_.input);
     input_.start(!options_.hidden);
+    input_.add_fingers(options_.fingers);
+    if (options_.touched) input_.touch.show();
     // The browser first has to read the saves from its database. frame() begins the game when they are there.
     if (files_.ready() && !begin()) {
         stop();
@@ -49,13 +59,16 @@ int App::start(int count, char** arguments) {
 
 bool App::begin() {
     std::string error;
+    const double before = Clock::now();
+    clock_.start(before);
+    take_events(window_, input_);  // the first room already asks how much of the window the game has
     if (!screen_.start(window_, error) || !play_.start(program_, error)) {
         log_line("beyond: %s", error.c_str());
         exit_code_ = kCannotStart;
         return false;
     }
-    clock_.start(Clock::now());
     begun_ = true;
+    timings_.set_start(Clock::now() - before);
     return true;
 }
 
@@ -100,11 +113,31 @@ void App::step() {
 void App::show() {
     const double begin = Clock::now();
     screen_.begin();
-    play_.draw();
+    const bool drawn = play_.draw();
+    if (drawn) draw_touch();
     timings_.add(Timings::kDrawing, Clock::now() - begin);
     const int64_t step = steps_ - 1;
     if (std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end()) save_shot(step);
-    screen_.show(clock_.repeats() && !options_.fast);
+    if (drawn) screen_.show(clock_.repeats() && !options_.fast);
+    if (timings_.on() && options_.fast) {
+        // The program would get far ahead of the graphics chip, and the next step that reads pixels back would wait for all of it.
+        const double shown = Clock::now();
+        screen_.wait();
+        timings_.add(Timings::kGraphicsChip, Clock::now() - shown);
+    }
+}
+
+// The buttons on a touch screen, and what is around the game's picture then.
+void App::draw_touch() {
+    if (!input_.touch.shown()) return touch_picture_.stop();
+    if (!touch_picture_.started()) {
+        std::vector<uint8_t> file;
+        std::string error;
+        play_.read_added("touch/controls.png", file);
+        if (!touch_picture_.start({file.data(), file.size()}, error)) log_line("beyond: the buttons cannot be drawn: %s", error.c_str());
+    }
+    screen_.begin();
+    touch_picture_.draw(input_.touch, window_, static_cast<double>(clock_.microseconds()) / 1e6);
 }
 
 void App::save_shot(int64_t step) {
@@ -116,11 +149,10 @@ void App::save_shot(int64_t step) {
 
 int App::stop() {
     timings_.print();
-    if (begun_) {
-        play_.stop();
-        if (exit_code_ == kDone) exit_code_ = play_.exit_code();
-        begun_ = false;
-    }
+    play_.stop();
+    if (exit_code_ == kDone) exit_code_ = play_.exit_code();
+    begun_ = false;
+    touch_picture_.stop();
     screen_.stop();
     input_.stop();
     window_.close();

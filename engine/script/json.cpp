@@ -39,8 +39,9 @@ private:
         error_ = error;
         return false;
     }
+    // Nearly always there is none.
     void skip_space() {
-        while (*at_ == ' ' || *at_ == '\n' || *at_ == '\r' || *at_ == '\t') at_++;
+        while (static_cast<uint8_t>(*at_) <= ' ' && (*at_ == ' ' || *at_ == '\n' || *at_ == '\r' || *at_ == '\t')) at_++;
     }
     // Goes past a character, if it is the next one after spaces.
     bool take(char c) {
@@ -188,19 +189,35 @@ private:
         return true;
     }
 
+    // Whether this name comes next, without anything special in it. Then `at_` is behind it.
+    bool take_name(Name name) {
+        const std::string_view text = memory_.names.text(name);
+        if (static_cast<size_t>(end_ - at_) < text.size() + 2 || at_[text.size() + 1] != '"') return false;
+        const char* const first = at_ + 1;
+        for (size_t n = 0; n < text.size(); n++) {
+            if (first[n] != text[n] || first[n] == '\\') return false;
+        }
+        at_ += text.size() + 2;
+        return true;
+    }
+
     bool read_variables(int depth, Shape*& shape) {
+        // Most structs have the same names as the last one at this depth.
+        Shape*& usual = usual_[depth];
+        bool is_usual = usual != nullptr;
+        size_t count = 0;  // of the names so far
         do {
-            std::string_view name;
             skip_space();
             if (*at_ != '"') return fail("a name is expected");
-            if (!read_text(name)) return false;
-            // Most structs have the same names as the one before.
-            Shape* const usual = shape->longer();
-            const size_t before = packer_.begin();
+            const size_t before = packer_.place();
             bool is_new = true;
-            if (usual && memory_.names.text(usual->name(shape->size())) == name) {
-                shape = usual;
+            if (is_usual && count < usual->size() && take_name(usual->name(count))) {
+                count++;
             } else {
+                if (is_usual) shape = &first_names(*usual, count);
+                is_usual = false;
+                std::string_view name;
+                if (!read_text(name)) return false;
                 const Name number = memory_.names.number(name);
                 is_new = shape->find(number) < 0;
                 if (is_new) shape = &memory_.shapes.add(*shape, number);
@@ -209,7 +226,17 @@ private:
             if (!read_value(depth + 1)) return false;
             if (!is_new) packer_.drop(before);
         } while (take(','));
+        if (is_usual) shape = &first_names(*usual, count);
+        if (!shape->is_single()) usual = shape;
         return take('}') || fail("a , or } is expected");
+    }
+
+    // The shape with the first names of another one.
+    Shape& first_names(Shape& other, size_t count) {
+        if (count == other.size()) return other;
+        Shape* shape = &empty_;
+        for (size_t n = 0; n < count; n++) shape = &memory_.shapes.add(*shape, other.name(n));
+        return *shape;
     }
 
     Memory& memory_;
@@ -219,6 +246,7 @@ private:
     const char* const end_;
     const char* at_;
     std::string unescaped_;
+    Shape* usual_[kDeepest] = {};  // that the last struct at each depth had
     const char* error_ = "";
 };
 

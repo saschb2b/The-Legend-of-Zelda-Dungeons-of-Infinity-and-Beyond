@@ -46,23 +46,42 @@ public:
 
     // An array or a struct: `begin` gives the place where it starts, then come its values, then its end. A struct has one value
     // for each name of its shape. A single shape then belongs to the packer.
-    size_t begin() const { return packed_->bytes.size(); }
+    size_t begin();
     void end_array(size_t start, uint32_t count);
     void end_struct(size_t start, Shape& shape);
-    // Forgets everything from a place on.
-    void drop(size_t start) { packed_->bytes.resize(start); }
+    // Where the next value comes. `drop` forgets everything from such a place on.
+    size_t place() const { return size_; }
+    void drop(size_t place) { size_ = place; }
 
-    // The first value, and the only one when all is done.
-    Value open() const;
+    // The first value, and the only one when all is done. The packer is empty afterwards.
+    Value open();
 
 private:
+    // Room for some bytes behind all others, which the caller fills.
+    uint8_t* more(size_t size) {
+        if (size_ + size > room_) make_room(size);
+        uint8_t* const at = bytes_.get() + size_;
+        size_ += size;
+        return at;
+    }
     template <typename T>
     void add_plain(uint8_t code, T number);
-    void put_in_front(size_t start, uint8_t code, uint32_t count);
+    void end(size_t start, uint8_t code, uint32_t count);
+    void make_room(size_t size);
 
+    std::unique_ptr<uint8_t[]> bytes_;  // `size_` of `room_` are in use
+    size_t size_ = 0, room_ = 0;
     std::shared_ptr<Packed> packed_;
     std::unordered_map<std::string_view, uint32_t> texts_;  // where each of them is in the list
     std::unordered_map<const Shape*, uint32_t> shapes_;
+    // Few texts and shapes come again and again. Those are found without the maps, texts by their length and their ends.
+    template <typename T>
+    struct Known {
+        const T* thing = nullptr;
+        uint32_t place = 0;
+    };
+    Known<Text> often_[64];
+    Known<Shape> usual_[16];
 };
 
 // Gives a container its content, which begins at a place in the bytes.

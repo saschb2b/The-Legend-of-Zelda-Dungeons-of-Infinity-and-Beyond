@@ -61,9 +61,9 @@ Translator::Entry Translator::pop_owner() {
     switch (static_cast<int>(owner.constant.real)) {
         case kScopeStack: return pop();
         case kScopeSelf:
-        case kScopeOwn: owner.where = Entry::kSelf; break;
-        case kScopeOther: owner.where = Entry::kOther; break;
-        case kScopeGlobal: owner.where = Entry::kGlobals; break;
+        case kScopeOwn: owner.where = Entry::kInSelf; break;
+        case kScopeOther: owner.where = Entry::kInOther; break;
+        case kScopeGlobal: owner.where = Entry::kInGlobals; break;
         default: break;
     }
     return owner;
@@ -115,19 +115,19 @@ bool Translator::is_last_owner(const Entry& entry) {
 
 // With `keeps_owner` the owner stays where it is until the caller releases it.
 void Translator::load_member(Entry& owner, int number, bool keeps_owner) {
-    if (owner.where == Entry::kGlobals) {
+    if (owner.where == Entry::kInGlobals) {
         load_global(number);
         return;
     }
     const bool own = is_own(number), is_float = is_plain_float(number, false);
     const int object = object_of(owner);
-    const int b = owner.where == Entry::kSelf ? 0 : object >= 0 ? object : read(owner);
+    const int b = owner.where == Entry::kInSelf ? 0 : object >= 0 ? object : read(owner);
     const bool goes = !keeps_owner && is_last_owner(owner);
     const bool counted = goes || is_kept(false);
     if (!goes && !keeps_owner) drop(owner);
 
     Op op;
-    if (owner.where == Entry::kSelf) op = is_float ? Op::kGetSelfFloat : own ? Op::kGetSelfOwn : counted ? Op::kGetSelf : Op::kLendFromSelf;
+    if (owner.where == Entry::kInSelf) op = is_float ? Op::kGetSelfFloat : own ? Op::kGetSelfOwn : counted ? Op::kGetSelf : Op::kLendFromSelf;
     else if (object >= 0) op = is_float ? Op::kGetObjectFloat : own ? Op::kGetObjectOwn : counted ? Op::kGetObject : Op::kLendObject;
     else op = is_float ? Op::kGetMemberFloat : own ? Op::kGetMemberOwn : counted ? Op::kGetMember : Op::kLendMember;
     const int place = take_register();
@@ -137,7 +137,7 @@ void Translator::load_member(Entry& owner, int number, bool keeps_owner) {
 }
 
 void Translator::store_member(Entry owner, int number, Entry value) {
-    if (owner.where == Entry::kGlobals) {
+    if (owner.where == Entry::kInGlobals) {
         const int from = own(value);
         temporary(from) = {};
         emit_name(Op::kSetGlobal, from, 0, number);
@@ -148,10 +148,10 @@ void Translator::store_member(Entry owner, int number, Entry value) {
     cut(value);
     if (!own_name) own(value);
     const int a = read(value);
-    const int b = owner.where == Entry::kSelf ? 0 : read(owner);
+    const int b = owner.where == Entry::kInSelf ? 0 : read(owner);
     const bool used_up = drop(value);
     Op op;
-    if (owner.where == Entry::kSelf) op = is_float ? Op::kSetSelfFloat : own_name ? Op::kSetSelfOwn : Op::kSetSelf;
+    if (owner.where == Entry::kInSelf) op = is_float ? Op::kSetSelfFloat : own_name ? Op::kSetSelfOwn : Op::kSetSelf;
     else op = is_float ? Op::kSetMemberFloat : own_name ? Op::kSetMemberOwn : Op::kSetMember;
     emit_name(op, a, b, number);
     if (used_up) flag(static_cast<int>(routine_.instructions.size()) - 1, Note::kUsesUpFirst);
@@ -203,10 +203,10 @@ void Translator::push_variable(const Original& original) {
             case kScopeSelf:
             case kScopeOwn:
                 if ((is_own(original.variable) || original.number != kScopeSelf) && push_known_name(variable(original.variable).name)) return;
-                owner.where = Entry::kSelf;
+                owner.where = Entry::kInSelf;
                 break;
-            case kScopeOther: owner.where = Entry::kOther; break;
-            case kScopeGlobal: owner.where = Entry::kGlobals; break;
+            case kScopeOther: owner.where = Entry::kInOther; break;
+            case kScopeGlobal: owner.where = Entry::kInGlobals; break;
             case kScopeStatic: load_static(original.variable); return;
             case kScopeStack: owner = pop(); break;
             default: owner.constant = real_slot(original.number);
@@ -253,9 +253,9 @@ void Translator::pop_variable(const Original& original) {
             case kScopeLocal: store_local(local(original.variable), value); return;
             case kScopeArgument: store_local(argument(argument_number(variable(original.variable).name)), value); return;
             case kScopeSelf:
-            case kScopeOwn: owner.where = Entry::kSelf; break;
-            case kScopeOther: owner.where = Entry::kOther; break;
-            case kScopeGlobal: owner.where = Entry::kGlobals; break;
+            case kScopeOwn: owner.where = Entry::kInSelf; break;
+            case kScopeOther: owner.where = Entry::kInOther; break;
+            case kScopeGlobal: owner.where = Entry::kInGlobals; break;
             case kScopeStatic: {
                 Entry owned = value;
                 const int from = own(owned);
@@ -283,7 +283,7 @@ void Translator::pop_variable(const Original& original) {
         if (!value_first) pop_value();
         // The function of a struct literal is put into a global variable that nobody ever reads.
         constexpr std::string_view kLiteral = "___struct___";
-        if (owner.where == Entry::kGlobals && value.where == Entry::kConstant && variable(original.variable).name.substr(0, kLiteral.size()) == kLiteral) return;
+        if (owner.where == Entry::kInGlobals && value.where == Entry::kConstant && variable(original.variable).name.substr(0, kLiteral.size()) == kLiteral) return;
         store_member(owner, original.variable, value);
         return;
     }
@@ -337,7 +337,7 @@ Translator::Entry Translator::argument_element(Entry index) {
 
 // An element of `alarm`, `view_camera` and the like. Writes it if there is a value.
 void Translator::own_element(Entry owner, int number, Entry index, Entry* value) {
-    const bool on_self = owner.where == Entry::kSelf;
+    const bool on_self = owner.where == Entry::kInSelf;
     const int b = on_self ? 0 : read(owner);
     const int c = read(index);
     const int from = value ? read(*value) : 0;
@@ -491,9 +491,9 @@ bool Translator::special_call(Special special, int count) {
     };
     Entry entry;
     switch (special) {
-        case Special::kPushSelf: entry.where = Entry::kSelf, push(entry); return true;
-        case Special::kPushOther: entry.where = Entry::kOther, push(entry); return true;
-        case Special::kPushGlobals: entry.where = Entry::kGlobals, push(entry); return true;
+        case Special::kPushSelf: entry.where = Entry::kInSelf, push(entry); return true;
+        case Special::kPushOther: entry.where = Entry::kInOther, push(entry); return true;
+        case Special::kPushGlobals: entry.where = Entry::kInGlobals, push(entry); return true;
         case Special::kPushNull: push_constant('v', slot_of(Kind::kPointer)); return true;
         case Special::kNewArray: {
             const int base = place_arguments(count);
@@ -508,7 +508,7 @@ bool Translator::special_call(Special special, int count) {
             const Entry& self = entry_at(0);
             const Entry function = entry_at(1);
             const bool is_real = self.where == Entry::kConstant && self.constant.kind == Kind::kReal;
-            const bool for_self = self.where == Entry::kSelf || (is_real && self.constant.real == kScopeSelf);
+            const bool for_self = self.where == Entry::kInSelf || (is_real && self.constant.real == kScopeSelf);
             const bool for_nobody = is_real && self.constant.real == kScopeStatic;
             const bool is_constructor = self.where == Entry::kConstant && self.constant.kind == Kind::kPointer;
             if (!for_self && !for_nobody && !is_constructor) return false;
@@ -574,11 +574,11 @@ bool Translator::special_call(Special special, int count) {
 // The function lies on top of the stack, below it the struct that it is called on, below that the arguments.
 void Translator::call_value(int count) {
     Entry function = pop(), self = pop();
-    if (function.where == Entry::kConstant && function.constant.kind == Kind::kReference && self.where == Entry::kSelf) {
+    if (function.where == Entry::kConstant && function.constant.kind == Kind::kReference && self.where == Entry::kInSelf) {
         call_function(function.constant.reference.number, count);
         return;
     }
-    const bool on_self = self.where == Entry::kSelf;
+    const bool on_self = self.where == Entry::kInSelf;
     const int c = read(function), d = on_self ? 0 : read(self);
     // Both are used up at the very start of the call, so they may lie where the called function gets its registers.
     leaving_.clear();

@@ -157,7 +157,7 @@ void Tester::palettes() {
         for (size_t i = 4; i < 11; i++) colours.rgba[row * 12 + i] = static_cast<uint8_t>(row * 10 + i);
     }
     const int palette = drawing.add_sprite(colours, 1, 0, 0);
-    const Picture& picture = Drawing::picture_of(*drawing.find_sprite(palette), 0);
+    const Drawing::Picture& picture = Drawing::picture_of(*drawing.find_sprite(palette), 0);
     const float wide = 1 / static_cast<float>(graphics.width(picture.texture)), high = 1 / static_cast<float>(graphics.height(picture.texture));
 
     int shader = 0;

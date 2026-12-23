@@ -110,8 +110,9 @@ int main(int count, char** arguments) {
         scripts.clear_error();
     }
 
-    // What the first room of the game does.
-    scripts.call(Value::reference(Thing::kScript, scripts.find_function("INIT")), nullptr, nullptr, {});
+    // What the first instance of the game does.
+    const Ref<Instance> first = memory.make_instance(object_named(game, "oInit"));
+    scripts.call(Value::reference(Thing::kScript, scripts.find_function("INIT")), first.get(), first.get(), {});
     if (scripts.failed()) failures.check(false, "INIT: " + text_of_error(scripts.error()));
     scripts.clear_error();
 

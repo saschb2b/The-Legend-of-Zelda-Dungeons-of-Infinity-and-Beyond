@@ -8,7 +8,7 @@
 namespace beyond {
 
 bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, bool together) {
-    if (!graphics.start(find, error)) return false;
+    if (!graphics.start(find, error, !together)) return false;
     game_ = &game;
     if (!add_pages(game, together)) {
         error = "a texture page of the game file is damaged";
@@ -52,7 +52,7 @@ bool Drawing::add_pages(const Game& game, bool together) {
     pages_.resize(count);
     for (const size_t number : order) {
         Pixels page;
-        if (!read_png(game.textures[number].file, page)) return false;
+        if (!read_page(game.textures[number], page)) return false;
         if (apart[number] || !sheets.fits(page)) pages_[number].texture = graphics.add_texture(page);
         else places[number] = sheets.add(page);
     }
@@ -69,7 +69,7 @@ bool Drawing::add_pages(const Game& game, bool together) {
     return true;
 }
 
-Picture Drawing::make_picture(const Game::TextureItem& item) const {
+Drawing::Picture Drawing::make_picture(const Game::TextureItem& item) const {
     const Page& page = pages_[static_cast<size_t>(item.page)];
     const float width = static_cast<float>(graphics.width(page.texture)), height = static_cast<float>(graphics.height(page.texture));
     Picture picture;
@@ -82,13 +82,31 @@ Picture Drawing::make_picture(const Game::TextureItem& item) const {
     picture.top = static_cast<float>(item.target_y);
     picture.width = static_cast<float>(item.target_width);
     picture.height = static_cast<float>(item.target_height);
+    picture.empty = {static_cast<float>(item.empty_left), static_cast<float>(item.empty_top), static_cast<float>(item.empty_right),
+                     static_cast<float>(item.empty_bottom)};
     return picture;
 }
 
-Picture Drawing::part_of(const Picture& picture, float x, float y, float width, float height) {
+Drawing::Picture Drawing::part_of(const Picture& picture, float x, float y, float width, float height) {
     const float u = (picture.u2 - picture.u1) / picture.width, v = (picture.v2 - picture.v1) / picture.height;
     const float left = picture.u1 + (x - picture.left) * u, top = picture.v1 + (y - picture.top) * v;
     return {picture.texture, left, top, left + width * u, top + height * v, 0, 0, width, height};
+}
+
+Drawing::Picture Drawing::without_empty(const Picture& picture) {
+    const Rectangle& empty = picture.empty;
+    const float u = (picture.u2 - picture.u1) / picture.width, v = (picture.v2 - picture.v1) / picture.height;
+    Picture part = picture;
+    part.u1 += empty.left * u;
+    part.v1 += empty.top * v;
+    part.u2 -= empty.right * u;
+    part.v2 -= empty.bottom * v;
+    part.left += empty.left;
+    part.top += empty.top;
+    part.width -= empty.left + empty.right;
+    part.height -= empty.top + empty.bottom;
+    part.empty = {};
+    return part;
 }
 
 }  // namespace beyond

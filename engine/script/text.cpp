@@ -10,31 +10,32 @@ namespace beyond {
 
 namespace {
 
-// An uncounted text with room for its bytes, which the caller fills.
-Text* allocate(size_t size) {
+char* bytes_of(Text& text) { return reinterpret_cast<char*>(&text + 1); }
+
+}  // namespace
+
+Ref<Text> begin_text(size_t size, char*& bytes) {
     Text* text = new (malloc(sizeof(Text) + size + 1)) Text;
     text->size = static_cast<uint32_t>(size);
     text->name = 0;
-    return text;
-}
-
-Ref<Text> finish(Text* text) {
-    char* bytes = reinterpret_cast<char*>(text + 1);
-    bytes[text->size] = 0;
-    text->character_count = static_cast<uint32_t>(count_characters(text->view()));
+    bytes = bytes_of(*text);
     return Ref<Text>(text);
 }
 
-}  // namespace
+void finish_text(Text& text) {
+    bytes_of(text)[text.size] = 0;
+    text.character_count = static_cast<uint32_t>(count_characters(text.view()));
+}
 
 Ref<Text> make_text(std::string_view text) { return join(text, {}); }
 
 Ref<Text> join(std::string_view first, std::string_view second) {
-    Text* text = allocate(first.size() + second.size());
-    char* bytes = reinterpret_cast<char*>(text + 1);
+    char* bytes = nullptr;
+    Ref<Text> text = begin_text(first.size() + second.size(), bytes);
     if (!first.empty()) memcpy(bytes, first.data(), first.size());
     if (!second.empty()) memcpy(bytes + first.size(), second.data(), second.size());
-    return finish(text);
+    finish_text(*text);
+    return text;
 }
 
 const Text& empty_text() {

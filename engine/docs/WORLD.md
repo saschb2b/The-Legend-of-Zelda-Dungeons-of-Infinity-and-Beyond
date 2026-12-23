@@ -4,45 +4,51 @@ GameMaker's manual describes objects, events, layers and cameras. This page adds
 
 ## One step
 
-1. `xprevious`, `yprevious` take the position of every instance. Then every instance in the room's list, one after the other, advances its picture: `image_index += image_speed * rate` in floats, joined into one rounding, where `rate` is the sprite's speed divided by 60 (pictures a second) or the speed itself (pictures a step). At or past the last picture `image_index` loses the number of pictures, below 0 it gains it, and Animation End runs at once. An instance without a sprite gets Animation End in every step. The loop takes all it finds: also instances that were destroyed while the last frame was drawn, and those that an earlier instance's event makes. *Measured.*
+1. `xprevious`, `yprevious` take the position of every instance. Then every instance in the room's list, one after the other, advances its picture: `image_index += image_speed * rate` in floats, joined into one rounding, where `rate` is the sprite's speed divided by 60 (pictures a second) or the speed itself (pictures a step). At or past the last picture `image_index` loses the number of pictures once, below 0 it gains it once, and Animation End runs at once. Without a sprite `rate` is 1, the pictures have no end, and Animation End runs in every step. The loop takes all it finds: also instances that were destroyed while the last frame was drawn, and those that an earlier instance's event makes. *Measured.*
 2. Begin Step
-3. Alarms: first every instance's alarm 0, then every alarm 1 and so on. Alarms above 0 count down by 1, and at 0 the event runs. The event sees the alarm as 0, afterwards it is -1. An alarm set to 0 never runs. The list is made before the first alarm runs. *Measured.*
-4. Step
+3. Alarms: first every instance's alarm 0, then every alarm 1 and so on. Alarms above 0 count down by 1, and at 0 the event runs. The alarm stays 0 for the rest of the step, and the next step makes it -1 without an event. So an alarm set to 0 never runs. One list of instances is made for all twelve, before the first alarm runs. *Measured.*
+4. Sequences on layers move on ([below](#paths-curves-sequences)), then Step
 5. Movement: friction, then gravity, then `x += hspeed`, `y += vspeed`
 6. End Step
-7. Instances that were destroyed leave the lists
-8. Drawing, see [PICTURE.md](PICTURE.md)
+7. Drawing, see [PICTURE.md](PICTURE.md)
+
+The lists of instances are brought in order ([below](#lists-of-instances)) after Begin Step, after the last alarm, after Step, after End Step and after the drawing, but not between the pictures and Begin Step. *Measured.*
 
 Time sources (`time_source_create`, used by the game's Input library to run every step) run before Begin Step. Collision, keyboard, mouse and Room Start/End events do not occur in this game. Leave room for them, but do not write them.
 
 An event runs object by object in the order of their numbers, for each object over its own instances from the oldest to the newest. The instances of a child object run with the child's number. Instances that are destroyed or put to sleep before their turn are left out, those made or woken meanwhile wait for the next event. *Measured.*
 
-A room change (`room_goto`, `room_goto_next`) happens as soon as the current kind of event is over. The rest of that step does not run, so a step that changes the room has no End Step. `game_end` ends the program after the current step and runs Game End.
+A room change (`room_goto`, `room_goto_next`) happens as soon as the current kind of event is over. The rest of that step does not run, so a step that changes the room has no End Step, and nothing is drawn. `game_end` ends the program just as early and runs Game End. *Assumed:* the manual says that the rest of the step still runs. But when a player quits from the pause menu, the game has thrown its level away before that, in a Begin Step, and its Step and End Step events would fail.
 
 Start of the game: the start codes (GLOB) in their order, then the first room. A room starts in this order: views, layers, instances with their Create event in the order of the room's instance list (first all of them exist, then the Create events run), the room's own code.
 
-An instance is created with its object's defaults, then (for `instance_create_*` with a struct) the struct's values are set as its variables, then its Create event runs, before the caller goes on. Persistent instances move to the next room.
+An instance is created with its object's defaults, then (for `instance_create_*` with a struct) the struct's values are set as its variables, then its Create event runs, before the caller goes on. Persistent instances move to the next room. The first instance that a script makes gets the number behind the one in the game file's general part. *Measured.*
+
+*Assumed*, because no recording shows it and this game does not depend on it: a persistent instance lies in the next room on the layer with the same name as before, over everything else there, and without such a layer it only keeps its depth. Clean Up at the end of a room also runs for those who sleep. The cameras of a room's views end with the room. Backgrounds and layers with a speed move on together with the pictures of the instances.
 
 ## Lists of instances
 
-*Measured, all of it* (`lists/*`, `probe/order`, `probe/steps`, `probe/made`).
+*Measured, all of it* (`lists/*`, `probe/order`, `probe/steps`, `probe/made`). There is one list for the room, one for each object with its instances and those of its children, and one for everybody who sleeps. Whether an instance is awake and how many there are of an object counts at once. The places in the lists change later, when the current kind of event is over ("the end").
 
-- A new instance joins the end of the room's list and of its object's list at once.
-- An instance that is destroyed or put to sleep is passed over at once by everything but a `with` that is already going on. Its place in the lists is only taken away when the current kind of event is over. One that wakes joins the end of the lists at that same moment. Before that moment `with (object)` and the like already find it, before the others.
-- When several wake in the same event, they join in the order in which they had left.
-- `with` runs from the newest to the oldest, and from the older to the newer when the object has exactly two instances. See [LANGUAGE.md](LANGUAGE.md#with).
-- `instance_find(object, n)`, `obj.variable` and `instance_nearest` on a tie take the oldest.
+- A new instance joins the end of the room's list and of its object's lists at once.
+- An instance that is destroyed or put to sleep is passed over at once by everything but a `with` that is already going on. At the end it loses its places. Those that sleep then join the list of the sleepers, in the order of the room's list. After the drawing those that were destroyed keep their place in the room's list, so that the loop over the pictures still finds them.
+- One that wakes joins the end of the room's list at the end, several of them in the order of the sleepers' list. In its object's lists it stands last at once, in the order of waking, and from the end on in that of the sleepers.
+- One that falls asleep and wakes in the same event keeps its places.
+- `with (object)` goes through the object's list from the last to the first, but from the first to the last if exactly two are awake. Those that fell asleep and woke in the same event come before all others: the one that fell asleep last is the first, or after `instance_activate_all` the last one of the room's list. `with (all)` always goes from the newest to the oldest. See [LANGUAGE.md](LANGUAGE.md#with).
+- `instance_find(object, n)` counts from the first one that is awake, `instance_nearest` takes the first on a tie. `object.variable` takes the first one that is not destroyed, also if it was put to sleep in the same event.
+- `instance_change` leaves the place in the room's list and on the layer. The new object has the instance at once, at the end of its list.
 - `instance_number`, `instance_exists`, `with` and events do not see sleeping instances. `id.variable` with the number of a sleeping instance still reads and writes it.
 - `variable_instance_get` and `_set` with a number also reach sleeping instances and those destroyed in the same step. `variable_instance_exists` says no for both, and `instance_exists` too. With a struct that a script has kept (`self`) all of them but `instance_exists` still work, also long after.
 - `instance_activate_*` and `instance_deactivate_*` go through the lists in their order. The region functions compare the instance's box: `right >= left of the region`, `left <= right of the region`, and the same for the heights.
-- Destroy runs at once inside `instance_destroy`, then Clean Up. Leaving the room runs only Clean Up.
+- Destroy runs at once inside `instance_destroy`, then Clean Up, for one instance after the other. `instance_destroy` with the number of a sleeping instance does nothing. Leaving the room runs only Clean Up.
 
 ## Layers and depth
 
 A room's layers lie in the file with their depth. A higher depth is drawn first. Every layer holds elements: instances, tile maps, backgrounds, sequences. `instance_create_layer` puts the instance on the layer and gives it the layer's depth, `instance_create_depth` puts it on a layer of its own for that depth.
 
 - Elements that a room's file names are drawn in the file's order. *Measured:* an instance created during play is put in front of the layer's list, so that older ones are drawn over it.
-- Setting `depth` to another value takes the instance off its layer. It is then drawn among the instances of that depth, before all that were there already. Setting the same value changes nothing. An instance that wakes up is also drawn first among its neighbours. *Measured.*
+- Setting `depth` to another value takes the instance off its layer. It is then drawn among the instances of that depth, before all that were there already. Setting the same value changes nothing. An instance that wakes up is also drawn first among its neighbours, several of them in the order in which they fell asleep. *Measured.*
+- One that is made while a frame is drawn is drawn in the same frame if its layer comes later. One that wakes then is drawn after everything else on its layer. *Measured.*
 - `layer = …` moves the instance to that layer and gives it its depth.
 
 ## Boxes
@@ -90,10 +96,35 @@ The same goes for `v`. Only pixels inside the sprite's box count. When neither b
 
 `distance_to_point` and `distance_to_object` measure from box to point and box to box, 0 when they overlap: `sqrt(dx * dx + dy * dy)` with the first product joined, in doubles to a point and in floats between boxes.
 
-**Which one is hit first.** `instance_place`, `collision_*` and the lists of the `_list` functions give their hits in the order of GameMaker's internal search tree. We give them from the oldest to the newest. This differs in rare steps where one body touches two others at once (`probe/hits`). It is a known and accepted difference.
+**Which one is hit first.** *Measured* (`probe/hits`, `language/instances`, `walk/*`, `tour*`, the leaves in `screens/castle`, `curse` and `inventory`). It decides whether something stops at a wall or in a door, and so all that follows. `collision_circle` and `collision_circle_list` go from the oldest to the newest. All other questions that give an instance or a list walk through a search tree, from the first entry of every node to the last. It is an R-tree as in A. Guttman, "R-trees: a dynamic index structure for spatial searching" (1984). What the paper leaves open, and when somebody goes into the tree, was found by trying which choices give the recorded answers.
+
+The tree:
+
+- A node has at most 6 entries and at least 2. In the tree is everybody who has a mask sprite. Those who sleep keep their place, the answers pass them over.
+- It only knows whole numbers: the sides of a box go in rounded, halves to even ones. The exact box and the mask decide afterwards.
+- *In:* down to where the cover grows least, among equals to the smallest, then to the first.
+- *Division:* the quadratic one of the paper. The first pair wins with equal waste. The next entry is the one for which it matters most where it goes, with equal differences the one whose group has fewer entries, then the first. An entry that both groups like equally goes to the first group. The old node keeps the first group, the new one goes to the end of the node above, and both keep the order of the entries, the new entry last.
+- *Out:* the last entry takes the place of the one that leaves. A node with a single entry left is given up, and what it held goes in again, beginning with the highest node.
+
+Who goes in when:
+
+- Nobody goes in at once. Who is new or has another box than at the last question *waits*. This also counts for one that was moved away and back if there was any question in between.
+- A question about an object puts in those of the object and its children who wait, one after the other, each of them taken out before. A question about `all` puts in everybody who waits, one about a single instance nobody. First come those who are not in the tree yet, from the lowest depth to the highest and among equal ones from the oldest to the newest. Then the others, from the oldest to the newest.
+- Who asks with `place_*` or `instance_place*` what is at another place than its own waits afterwards, although its box is the same.
+- `distance_to_object` puts in the caller together with those that it asks for. Afterwards the caller waits again.
+- The region functions put in everybody whom they look at and who waits, in the order in which they go through the instances.
+- Who is destroyed leaves at once.
+
+With this all recordings are equal. They leave open whether a question about a single instance puts that one in, and whether sleeping ones go in or wait until they wake. We do what costs least.
 
 The game asks for collisions thousands of times in a step, mostly against walls. Keep the boxes ready, close together in memory, and look at the numbers before anything else.
 
 ## Paths, curves, sequences
 
 Paths, animation curves and the two sequences are only used in a few places: `path_get_y`, `animcurve_channel_evaluate`, `layer_sequence_create`, `_play`, `_pause`, `_is_finished`. The title and the game over screen are the sequences. Write just what these need.
+
+*Measured* (`screens/title`, `screens/death`):
+
+- A sequence moves on after the alarms and before Step, by its speed divided by 60. So one that an alarm has started is a step further in the same step's picture already, one that a Step event has started begins there. Its time has to be counted in 64 bits: in 32 the small errors add up, and after 7 seconds the title's triangles lie beside GameMaker's.
+- *Assumed:* at its end it stops and goes on to show its last frame. The letters of the game over screen would disappear otherwise when the menu below them comes. No recording is that long.
+- It lies over all instances of the layer on which a script has put it, also over those that come later.

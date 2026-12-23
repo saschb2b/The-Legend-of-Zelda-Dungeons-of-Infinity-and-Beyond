@@ -1,5 +1,8 @@
-// The files that the game sees: those of the player's game folder, which are only read, and those of the save folder, which come
-// first and take everything that is written.
+// The files that the game sees. They are looked for in three places, one after the other:
+// - the save folder, which takes everything that is written
+// - the game folder
+// - the package zeldadoi.port, if it lies in the game folder: the original game in one file, as its author published it. It is a ZIP,
+//   and the game's files lie in it in assets/, not compressed. They are read right out of it, nobody has to unpack them.
 //
 // The game was made for Windows. So names may use \ or /, and the case of letters does not matter, also where the system
 // itself sees a difference. Names are relative to the two folders and cannot lead out of them.
@@ -11,19 +14,26 @@
 #include <utility>
 #include <vector>
 
+#include "core/archive.h"
 #include "core/bytes.h"
+#include "system/real_files.h"
 
 namespace beyond {
 
 class Files {
 public:
+    static constexpr const char* kPackage = "zeldadoi.port";
+
     // The place for this app's own files that the system wants.
     static std::string default_save_folder();
 
-    // Makes the save folder if it is not there. False with a reason if one of the folders cannot be used.
+    // Makes the save folder if it is not there. False with a reason if one of the folders or the package in it cannot be used.
     // In an Android app the game folder may lie in the assets, for example "game". The system does not list their names, so
     // they have to stand in a file beyond-files.txt in this folder, one in each line. Then only these are found.
     bool open(const std::string& game_folder, const std::string& save_folder, std::string& error);
+    // Looks into this package instead of one in the game folder, for bytes that come from elsewhere. `read` gives them (core/archive.h)
+    // and has to work as long as this object. False with a reason if the package is damaged.
+    bool add_package(uint64_t size, Archive::Read read, std::string& error);
     // In the browser the saves come from a database, which takes a moment. Nothing may be read or written before.
     bool ready() const;
 
@@ -32,7 +42,12 @@ public:
 
     bool exists(std::string_view name) const;
     bool folder_exists(std::string_view name) const;
+    // False if there is no such file, or if it is damaged. Then the log says so.
     bool read(std::string_view name, std::vector<uint8_t>& contents) const;
+    // For large files, which should be in memory only once: how many bytes a file has, and all of them to a place with room for
+    // just as many. Both give false if there is no such file, reading also if its size is another one by now.
+    bool find_size(std::string_view name, size_t& size) const;
+    bool read(std::string_view name, uint8_t* to, size_t size) const;
 
     // These change the save folder. False with a reason if it did not work, then everything is as it was before.
     // Writing makes the folders that a name leads through. Files that exist are replaced.
@@ -50,19 +65,27 @@ public:
     const std::string& save_folder() const { return save_folder_; }
 
 private:
+    // A name that comes from a list, because the system cannot be asked for it. That of a folder may be there too, with a / at its end.
+    struct Listed {
+        std::string name;
+        int entry = -1;  // in the package, or -1 for a file in the game folder
+    };
+    // Where a file is: at a path or in the package.
+    struct Place {
+        std::string path;
+        int entry = -1;
+        bool found() const { return !path.empty() || entry >= 0; }
+    };
+
     const std::string* stand_in(std::string_view name) const;
-    std::string find_path(std::string_view name, bool folder) const;
+    Place find_file(std::string_view name) const;
     std::string save_path(std::string_view name, std::string& error) const;
 
     std::string game_folder_, save_folder_;
-    std::vector<std::string> listed_;  // the names in game_folder_, only if they come from beyond-files.txt
+    bool looks_ = true;           // whether the system knows what is in the game folder
+    std::vector<Listed> listed_;  // the game folder's files, only if it does not, then the package's
+    Archive package_;
     std::vector<std::pair<std::string, std::string>> stand_ins_;  // names in small letters, contents
 };
-
-// Files by their real path, for everything that does not belong to the game.
-bool read_file(const std::string& path, std::vector<uint8_t>& contents);
-// The contents are complete on the disk before they take the place of an older file. False with a reason if that did not work,
-// then the older file is as it was.
-bool write_file(const std::string& path, Bytes contents, std::string& error);
 
 }  // namespace beyond

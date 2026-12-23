@@ -1,5 +1,6 @@
 // Everything about pictures: where they lie, sprites, tile sets, fonts, shaders and effects.
 #include <algorithm>
+#include <cstring>
 
 #include "core/png.h"
 #include "data/loader.h"
@@ -48,6 +49,22 @@ void Loader::textures() {
         if (!read_png_size(texture.file, texture.width, texture.height)) return wrong("a texture page is no PNG file", starts[i]);
         game_.textures.push_back(texture);
     }
+}
+
+bool read_page(const Game::Texture& texture, Pixels& page) {
+    if (texture.file.size == 0) {
+        page = {texture.width, texture.height, std::vector<uint8_t>(4 * static_cast<size_t>(texture.width) * static_cast<size_t>(texture.height))};
+    } else if (!read_png(texture.file, page)) {
+        return false;
+    }
+    for (const Game::Patch& patch : texture.patches) {
+        const size_t row = 4 * static_cast<size_t>(patch.pixels.width);
+        for (int y = 0; y < patch.pixels.height; ++y) {
+            const size_t to = 4 * (static_cast<size_t>(patch.y + y) * static_cast<size_t>(page.width) + static_cast<size_t>(patch.x));
+            memcpy(page.rgba.data() + to, patch.pixels.rgba.data() + static_cast<size_t>(y) * row, row);
+        }
+    }
+    return true;
 }
 
 void Loader::sprites() {

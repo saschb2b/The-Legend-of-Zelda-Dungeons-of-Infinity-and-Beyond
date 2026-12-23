@@ -1,12 +1,17 @@
 #include "script/struct.h"
 
+#include "script/scripts.h"
+
 namespace beyond {
+
+using native::now;
 
 void Struct::add(Name name, Value value) {
     shape = &memory.shapes.add(*shape, name);
     shape_number = shape->number();
     if (values.size() == values.capacity()) values.reserve(shape->usual_size());
     values.push_back(std::move(value));
+    if (keeps_places && now.scripts && this == &now.scripts->globals()) now.globals = values.data();
 }
 
 void Struct::set(Name name, Value value) {

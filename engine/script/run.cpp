@@ -6,6 +6,8 @@
 
 namespace beyond {
 
+using native::now;
+
 Slot Interpreter::loop(Instruction* i) {
 #if BEYOND_GOTO
     const char* const base = static_cast<const char*>(&&Move);
@@ -377,7 +379,7 @@ dispatch:
     OP(WithStart) {
         frame_->next = i;
         const bool found = start_with(i, r);
-        if (scripts.failed_) goto failed;
+        if (now.failed) goto failed;
         self = frame_->self;
         if (!found) JUMP(i->more.number);
         NEXT;
@@ -406,7 +408,13 @@ dispatch:
     // --- Functions ---------------------------------------------------------------------------------------------------
     OP(CallScript) {
         frame_->next = i;
-        if (!enter(program_.routines[static_cast<size_t>(i->more.number)], r + i->b, i->more.c, self, frame_->other, 0)) goto failed;
+        Routine& routine = program_.routines[static_cast<size_t>(i->more.number)];
+        if (routine.native) {
+            if (!call_native(routine, r + i->b, i->more.c, self, frame_->other, answer)) goto failed;
+            r[i->a] = answer;
+            NEXT;
+        }
+        if (!enter(routine, r + i->b, i->more.c, self, frame_->other, 0)) goto failed;
         goto entered;
     }
     OP(CallFunction) {
@@ -419,7 +427,7 @@ dispatch:
             Call call(scripts, function.name, first - 1, i->more.c, static_cast<uint16_t>(i->more.d), self, frame_->other);
             result = function.run(call).let_go();
         }
-        if (scripts.failed_) {
+        if (now.failed) {
             count_down(result);
             goto failed;
         }
@@ -430,13 +438,14 @@ dispatch:
     OP(CallValueSelf) {
         frame_->next = i;
         if (call_value(i, r, self)) goto entered;
-        if (scripts.failed_) goto failed;
+        if (now.failed) goto failed;
         NEXT;
     }
     OP(New) {
         frame_->next = i;
-        if (!construct(i, r, self)) goto failed;
-        goto entered;
+        if (construct(i, r, self)) goto entered;
+        if (now.failed) goto failed;
+        NEXT;
     }
     OP(MakeMethod) {
         r[i->a] = slot_of(scripts.memory.make_method(i->b == 0 ? Value(self) : Value(), i->more.number).let_go());

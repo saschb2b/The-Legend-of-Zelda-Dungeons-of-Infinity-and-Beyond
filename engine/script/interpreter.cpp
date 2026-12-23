@@ -2,13 +2,13 @@
 #include "script/interpreter.h"
 
 #include <algorithm>
-#include <cstdarg>
-#include <cstdio>
 
 #include "script/convert.h"
 #include "script/translate.h"
 
 namespace beyond {
+
+using native::now;
 
 namespace {
 
@@ -18,9 +18,7 @@ constexpr int kMostRuns = 200;
 }  // namespace
 
 Interpreter::Interpreter(Scripts& scripts, Program& program)
-    : scripts_(scripts),
-      program_(program),
-      globals_(program.globals),
+    : Rules(scripts, program),
       registers_(new Slot[kMostRegisters]),
       frames_(new Frame[kMostCalls]),
       top_(registers_.get()),
@@ -29,16 +27,9 @@ Interpreter::Interpreter(Scripts& scripts, Program& program)
     loop(nullptr);
 }
 
-void Interpreter::start() { firsts_.assign(program_.game->objects.size(), {}); }
-
-bool Interpreter::fail(const char* format, ...) {
-    char message[512];
-    va_list arguments;
-    va_start(arguments, format);
-    vsnprintf(message, sizeof message, format, arguments);
-    va_end(arguments);
-    scripts_.fail(message);
-    return false;
+void Interpreter::start() {
+    firsts_.assign(program_.game->objects.size(), {});
+    now.firsts = firsts_.data();
 }
 
 bool Interpreter::prepare(Routine& routine) {
@@ -76,14 +67,10 @@ void Interpreter::count(bool on) {
     }
 }
 
-std::vector<std::string> Interpreter::trace() const {
-    std::vector<std::string> trace;
-    for (const Frame* frame = frame_; frame != frames_.get() && trace.size() < 50; frame--) {
-        const Routine& routine = *frame->routine;
-        const uint32_t address = program_.code(routine).start + routine.notes[static_cast<size_t>(frame->next - routine.code)].address;
-        trace.push_back(std::string(routine.name) + " (" + std::to_string(address) + ")");
-    }
-    return trace;
+std::string Interpreter::place_of(const Frame& frame) const {
+    const Routine& routine = *frame.routine;
+    const uint32_t address = program_.code(routine).start + routine.notes[static_cast<size_t>(frame.next - routine.code)].address;
+    return std::string(routine.name) + " (" + std::to_string(address) + ")";
 }
 
 // --- From the outside ------------------------------------------------------------------------------------------------
@@ -98,12 +85,27 @@ Slot* Interpreter::pass(const Value* arguments, int count) {
     return first;
 }
 
+// Ends what `pass` has begun.
+void Interpreter::leave(Slot* old_top) {
+    depth_--;
+    top_ = old_top;
+    if (depth_ == 0) parked_.clear();
+}
+
 Value Interpreter::run(Routine& routine, Struct& self, Struct& other, const Value* arguments, int count, bool as_constructor) {
     if (scripts_.failed()) return {};  // the error before has not been looked at yet
     Slot* const old_top = top_;
     Slot* const first = pass(arguments, count);
     if (!first) return {};
     const Ref<Struct> held_self(&self), held_other(&other);
+    if (routine.native) {
+        Slot answer = slot_of(Kind::kUndefined);
+        depth_++;
+        const bool fine = call_native(routine, first, count, &self, &other, answer);
+        leave(old_top);
+        const Value given = Value::adopt(answer);
+        return as_constructor && fine ? Value(&self) : given;
+    }
     if (as_constructor) self.references++;
     if (!enter(routine, first, count, &self, &other, as_constructor ? kFirst | kConstructs : uint32_t{kFirst})) {
         if (as_constructor) self.references--;
@@ -111,9 +113,7 @@ Value Interpreter::run(Routine& routine, Struct& self, Struct& other, const Valu
     }
     depth_++;
     Value answer = Value::adopt(loop(frame_->routine->code));
-    depth_--;
-    top_ = old_top;
-    if (depth_ == 0) parked_.clear();
+    leave(old_top);
     return answer;
 }
 
@@ -126,9 +126,31 @@ Value Interpreter::run_function(const Function& function, Struct& self, Struct& 
     Slot answer = slot_of(Kind::kUndefined);
     depth_++;
     call_function(static_cast<int>(&function - program_.functions.data()), first, count, &self, &other, answer);
-    depth_--;
-    top_ = old_top;
+    leave(old_top);
     return Value::adopt(answer);
+}
+
+Value Interpreter::run_value(const Value& function, Struct& on, Struct& other, Struct& caller, const Value* arguments, int count) {
+    const int number = scripts_.function_of(function);
+    if (number < 0) {
+        fail("%s cannot be called", kind_name(function));
+        return {};
+    }
+    const Method* const method = function.method();
+    Struct* const bound = method ? method->self.structure() : nullptr;
+    Struct& self = bound ? *bound : on;
+    if (Routine* const routine = program_.routine_of(number)) return run(*routine, self, bound ? caller : other, arguments, count);
+    return run_function(program_.functions[static_cast<size_t>(number)], self, bound ? caller : other, arguments, count);
+}
+
+Value Interpreter::construct(const Value& constructor, Struct& self, const Value* arguments, int count) {
+    Routine* const routine = program_.routine_of(scripts_.function_of(constructor));
+    if (!routine) {
+        fail("%s is no constructor", kind_name(constructor));
+        return {};
+    }
+    const Ref<Struct> made = scripts_.memory.make_struct(*routine->shape);
+    return run(*routine, *made, self, arguments, count, true);
 }
 
 // --- Calls -----------------------------------------------------------------------------------------------------------
@@ -185,6 +207,18 @@ bool Interpreter::call_function(int number, Slot* first, int count, Struct* self
     return false;
 }
 
+// The same for a function of the game that has C++ code.
+bool Interpreter::call_native(const Routine& routine, Slot* first, int count, Struct* self, Struct* other, Slot& result) {
+    top_ = first;
+    {
+        Call call(scripts_, routine.name.data(), first - 1, count, Call::kOwnsAll, self, other);
+        result = routine.native(call).let_go();
+    }
+    if (!now.failed) return true;
+    replace_slot(result, slot_of(Kind::kUndefined));
+    return false;
+}
+
 // Calls what lies in register c. Both that and the struct in d, on which it is called, are used up first, because the
 // registers of the call may cover theirs.
 Interpreter::Frame* Interpreter::call_value(Instruction* i, Slot* r, Struct* self) {
@@ -210,10 +244,10 @@ Interpreter::Frame* Interpreter::call_value(Instruction* i, Slot* r, Struct* sel
         return nullptr;
     }
     Routine* routine = program_.routine_of(number);
-    if (routine) return enter(*routine, first, count, target, self, kHoldsSelf);
+    if (routine && !routine->native) return enter(*routine, first, count, target, self, kHoldsSelf);
     const Ref<Struct> held(target);
     Slot result = slot_of(Kind::kUndefined);
-    if (call_function(number, first, count, target, self, result)) r[i->a] = result;
+    if (routine ? call_native(*routine, first, count, target, self, result) : call_function(number, first, count, target, self, result)) r[i->a] = result;
     return nullptr;
 }
 
@@ -221,6 +255,14 @@ Interpreter::Frame* Interpreter::call_value(Instruction* i, Slot* r, Struct* sel
 Interpreter::Frame* Interpreter::construct(Instruction* i, Slot* r, Struct* self) {
     Routine& routine = program_.routines[static_cast<size_t>(i->more.number)];
     Struct* const made = scripts_.memory.make_struct(*routine.shape).let_go();
+    if (routine.native) {
+        Slot unused = slot_of(Kind::kUndefined);
+        const bool fine = call_native(routine, r + i->b, i->more.c, made, self, unused);
+        count_down(unused);
+        if (fine) r[i->a] = slot_of(made);
+        else count_down(slot_of(made));
+        return nullptr;
+    }
     if (Frame* const frame = enter(routine, r + i->b, i->more.c, made, self, kConstructs)) return frame;
     count_down(slot_of(made));
     return nullptr;
@@ -238,26 +280,14 @@ Slot Interpreter::make_array(Slot* first, int count) {
 // Collects the instances for a `with` block. False if there are none, or after an error.
 bool Interpreter::start_with(Instruction* i, Slot* r) {
     const Slot owner = r[i->a];
-    const With with = {frame_, frame_->self, frame_->other, with_list_.size(), with_list_.size()};
-    double number = 0;
-    if (Struct* const structure = as_value(owner).structure()) {
-        with_list_.push_back(structure);
-    } else if (!to_real(as_value(owner), number)) {
-        fail("with cannot go through %s", kind_name(as_value(owner)));
-    } else if (number == kAll || (number >= 0 && number < kFirstInstance)) {
-        found_.clear();
-        instances_->list(static_cast<int>(number), found_);
-        with_list_.insert(with_list_.end(), found_.begin(), found_.end());
-    } else if (number != kNoone) {
-        // The number of an instance that sleeps or was destroyed leads nowhere. As a struct it still does.
-        Struct* const found = owner_of(owner);
-        if (found && !(found->is_instance && !static_cast<Instance*>(found)->active)) with_list_.push_back(found);
-    }
-    for (size_t n = with.first; n < with_list_.size(); n++) with_list_[n]->references++;
+    With with = {frame_, frame_->self, frame_->other, present.size(), present.size(), 0};
+    find_for_with(as_value(owner), frame_->self, frame_->other, present);
+    with.end = present.size();
+    for (size_t n = with.first; n < with.end; n++) present[n]->references++;
     if (note(i).flags & Note::kUsesUpFirst) count_down(owner);
     withs_.push_back(with);
     frame_->other = frame_->self;
-    if (!scripts_.failed() && next_with()) return true;
+    if (!now.failed && next_with()) return true;
     end_with();
     return false;
 }
@@ -265,8 +295,8 @@ bool Interpreter::start_with(Instruction* i, Slot* r) {
 // The list was fixed at the start. Those that were destroyed or put to sleep since then have their turn like the others.
 bool Interpreter::next_with() {
     With& with = withs_.back();
-    if (with.next == with_list_.size()) return false;
-    frame_->self = with_list_[with.next++];
+    if (with.next == with.end) return false;
+    frame_->self = present[with.next++];
     return true;
 }
 
@@ -275,9 +305,9 @@ void Interpreter::end_with() {
     withs_.pop_back();
     with.frame->self = with.self;
     with.frame->other = with.other;
-    while (with_list_.size() > with.first) {
-        Struct* const last = with_list_.back();
-        with_list_.pop_back();
+    while (present.size() > with.first) {
+        Struct* const last = present.back();
+        present.pop_back();
         count_down(slot_of(last));
     }
 }
@@ -289,6 +319,7 @@ void Interpreter::start_try(Instruction* i) { tries_.push_back({frame_, i, withs
 bool Interpreter::unwind() {
     while (true) {
         Frame& frame = *frame_;
+        scripts_.note_place(place_of(frame));
         const std::vector<int16_t>& live = frame.routine->live[note(frame.next).live];
         if (!tries_.empty() && tries_.back().frame == frame_) {
             // The block itself ends at the start of `catch`, with an instruction of its own.
@@ -300,8 +331,7 @@ bool Interpreter::unwind() {
             while (withs_.size() > block.withs) end_with();
             frame.self = block.self;
             frame.other = block.other;
-            frame.registers[block.start->a] = Value(scripts_.error_.thrown).let_go();
-            scripts_.clear_error();
+            frame.registers[block.start->a] = scripts_.take_error().let_go();
             frame.next = block.start + block.start->more.number;
             return true;
         }

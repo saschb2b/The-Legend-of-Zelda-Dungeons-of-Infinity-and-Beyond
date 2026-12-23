@@ -11,7 +11,7 @@
 namespace beyond {
 
 struct Shader {
-    static constexpr int kStages = 4;  // textures that a shader can use at once
+    static constexpr int kStages = 8;  // textures that a shader can use at once. Every OpenGL ES 2 has as many
 
     struct Uniform {
         std::string name;
@@ -36,6 +36,9 @@ struct Shader {
     size_t noted = 0;                     // where Graphics keeps the values of that drawing
     uint32_t noted_in = 0;                // and for which submit
     uint32_t matrices_sent = 0;           // the number of those that OpenGL has
+    int original = -1;                    // the shader that this one was made from
+    std::vector<int> shared;              // for each uniform its number there, or -1
+    int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
 
     int find_uniform(std::string_view uniform) const;  // -1 if there is none
     int find_sampler(std::string_view sampler) const;
@@ -44,6 +47,7 @@ struct Shader {
 
     // Translates the texts and lists the uniforms. Leaves its own program in use.
     void prepare(const OpenGL& open_gl);
+    void share_with(const Shader& from);
 
 private:
     uint32_t* touch(int uniform, size_t& count);

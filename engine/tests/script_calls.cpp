@@ -515,6 +515,7 @@ void try_calls(Trial& trial) {
     trial.check(trial.scripts.failed() && trial.scripts.error().message.find("no constant") != std::string::npos, "writing argument[n] is an error of the script");
     trial.scripts.clear_error();
     trial.expect("sum", {6}, "12");
+    trial.expect("both", {Value::reference(Thing::kObject, 7), 1}, "ref object 71");
     trial.expect("call_replaced", {}, "the library");
     trial.check(trial.scripts.find_function("replaced") < kFirstScript, "the library's function has taken the place of the script");
 
@@ -538,6 +539,32 @@ void try_calls(Trial& trial) {
     trial.expect("StructCopy", {endless}, "error: StructCopy: a struct that holds itself cannot be copied");
     trial.check(to_text(trial.call("string", {endless})).size() < 2000, "the text of a struct that holds itself ends");
     endless->clear();
+
+    // A copy of large data that nobody has looked into: both stay packed. Later neither of them sees what happens to the other one.
+    std::string text = "[";
+    for (int room = 0; room < 50; room++) {
+        text += room ? ",{\"number\":" : "{\"number\":";
+        text += std::to_string(room) + ",\"doors\":[";
+        for (int door = 0; door < 200; door++) text += (door ? "," : "") + std::to_string(room * door);
+        text += "]}";
+    }
+    text += "]";
+    Value plan = trial.call("json_parse", {text});
+    const size_t before = trial.memory.count();
+    Value copy = trial.call("StructCopy", {plan});
+    trial.check(trial.memory.count() == before + 1, "a copy of packed data is one more container");
+    Value room = trial.call("StructCopy", {copy.array()->values[7]});
+    trial.check(trial.memory.count() < before + 60, "the copy only gets the content of its first level");
+    const std::string all = to_text(trial.call("json_stringify", {plan}));
+    trial.check(all.size() > text.size() && all == to_text(trial.call("json_stringify", {copy})), "both have the same content");
+    copy.array()->values[7].structure()->get("doors").array()->values[1] = "changed";
+    plan.array()->values[7].structure()->set("number", "also changed");
+    trial.check(to_text(room.structure()->get("number")) == "7" && to_text(room.structure()->get("doors").array()->values[1]) == "7", "a copy of a copy is as before");
+    trial.check(to_text(plan.array()->values[7].structure()->get("doors").array()->values[1]) == "7", "the original does not see changes of the copy");
+    trial.check(to_text(copy.array()->values[7].structure()->get("number")) == "7", "nor the other way round");
+    copy = trial.call("StructCopy", {plan.array()->values[9]});
+    plan = Value();
+    trial.check(to_text(copy.structure()->get("doors").array()->values[3]) == "27", "a packed copy outlives the original");
 
     // Arguments that are only lent, and values whose last owner goes while they are used.
     trial.expect("lend", {"text"}, "text4text4", "text text;");
@@ -598,6 +625,7 @@ void try_with(Trial& trial) {
     const Ref<Struct> a = trial.memory.make_struct(), b = trial.memory.make_struct();
     trial.check(to_text(trial.call("with_struct", {b}, a.get())) == "2" && to_text(a) == "{ hp : 1 }" && to_text(b) == "{ hp : 2 }", "with changes who is meant");
     trial.expect("with_struct", {-4}, "none");
+    trial.expect("with_struct", {Value()}, "none");
     trial.expect("with_struct", {"text"}, "error: with cannot go through string");
     trial.scripts.globals().set("hp", 0);
     trial.expect("with_error", {b}, "error: break_down: it broke down with inside");
@@ -615,7 +643,7 @@ void try_constructors(Trial& trial) {
     trial.check(to_text(trial.call("instanceof", {bird})) == "Bird" && to_text(trial.call("instanceof", {animal})) == "Animal", "the names of constructors");
     trial.check(trial.call("is_instanceof", {bird, trial.function("Animal")}).real() == 1, "a bird is an animal");
     trial.check(trial.call("is_instanceof", {animal, trial.function("Bird")}).real() == 0, "but not the other way round");
-    trial.expect("make_any", {"nothing", 1}, "error: @@NewGMLObject@@: string is no constructor");
+    trial.expect("make_any", {"nothing", 1}, "error: string is no constructor");
     trial.check(trial.memory.count() > 0, "there are structs");
 }
 

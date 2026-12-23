@@ -33,7 +33,8 @@ Op counting(Op op) {
 // One instruction of GameMaker can load an array from a variable and then its element.
 bool is_element(Op op) { return op >= Op::kGetElement && op <= Op::kLendElementAt; }
 
-// Whether something that was lent before the instruction could be gone after it.
+// Whether something that was lent before the instruction could be gone after it. Not if it only reads: also the functions of the library
+// that read one of GameMaker's own variables change nothing.
 bool can_free(Op op) {
     return op == Op::kReplace || op == Op::kRelease || (op >= Op::kSetSelf && op <= Op::kSetStatic) ||
            op == Op::kGetInner || op == Op::kSetElement || op == Op::kSetElementAt || (op >= Op::kWithStart && op <= Op::kNew);
@@ -132,11 +133,11 @@ int Translator::read(Entry& entry) {
             emit_constant(place, entry.constant, false);
             if (entry.constant.is_counted()) lent_by = static_cast<int>(routine_.instructions.size()) - 1;
             break;
-        case Entry::kSelf:
-        case Entry::kOther:
-        case Entry::kGlobals:
+        case Entry::kInSelf:
+        case Entry::kInOther:
+        case Entry::kInGlobals:
             place = take_register();
-            lent_by = emit(entry.where == Entry::kSelf ? Op::kLendSelf : entry.where == Entry::kOther ? Op::kLendOther : Op::kLendGlobals, place);
+            lent_by = emit(entry.where == Entry::kInSelf ? Op::kLendSelf : entry.where == Entry::kInOther ? Op::kLendOther : Op::kLendGlobals, place);
             break;
     }
     entry.where = Entry::kTemporary;
@@ -257,7 +258,7 @@ void Translator::keep_aliases(int local) {
 void Translator::keep_scopes() {
     for (size_t depth = 0; depth < state_.stack.size(); depth++) {
         Entry& entry = state_.stack[depth];
-        if (entry.where == Entry::kSelf || entry.where == Entry::kOther) own(entry, take_register(depth));
+        if (entry.where == Entry::kInSelf || entry.where == Entry::kInOther) own(entry, take_register(depth));
     }
 }
 

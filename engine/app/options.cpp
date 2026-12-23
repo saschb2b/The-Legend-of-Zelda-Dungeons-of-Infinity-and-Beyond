@@ -9,8 +9,10 @@ namespace beyond {
 
 const char* const kHelp =
     "beyond [options] FOLDER\n"
-    "FOLDER is the unpacked game with game.droid.\n"
+    "FOLDER has the original game: zeldadoi.port, or game.droid and what belongs to it.\n"
     "\n"
+    "  --install PACKAGE       make zeldadoi.port in FOLDER out of PortMaster's zeldadoi.zip, and end\n"
+    "  --additions FILE        what this version adds to the game, otherwise beyond.pack in FOLDER or beside the program\n"
     "  --saves DIR             folder for saves and settings\n"
     "  --screen WxH            a window of this size\n"
     "  --window                a window instead of the full screen\n"
@@ -23,6 +25,11 @@ const char* const kHelp =
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
     "                          left, right\n"
+    "  --touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]\n"
+    "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
+    "                          and pixels at the edges that a notch covers\n"
+    "  --fingers DOWN:X:Y:UP,...\n"
+    "                          a finger lies on this pixel from step DOWN until before step UP\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
     "  --set OBJECT.NAME=NUMBER@STEP\n"
@@ -31,7 +38,10 @@ const char* const kHelp =
     "  --fast                  as fast as possible\n"
     "  --hidden                no visible window and no sound\n"
     "  --strict                stop with exit code 3 at the first script error\n"
-    "  --time                  say at the end how long steps and pictures took";
+    "  --time                  say at the end how long the start, steps and pictures took\n"
+    "  --count                 say at the end how often each instruction and function of the scripts ran, as far as they are\n"
+    "                          interpreted\n"
+    "  --interpret             run the scripts in the game file, not those that were compiled into the program";
 
 namespace {
 
@@ -57,6 +67,32 @@ bool read_text(std::string_view text, std::string& to) {
 bool read_size(std::string_view text, Options& options) {
     const std::string_view width = cut(text, 'x');
     return read_whole(width, options.width) && read_whole(text, options.height) && options.width > 0 && options.height > 0;
+}
+
+bool read_touch(std::string_view text, Options& options) {
+    options.touched = true;
+    TouchScreen& touch = options.touch;
+    const std::string density(cut(text, ':'));
+    char* end = nullptr;
+    touch.density = std::strtof(density.c_str(), &end);
+    if (density.empty() || *end != 0 || !std::isfinite(touch.density) || touch.density <= 0) return false;
+    if (text.empty()) return true;
+    for (int* edge : {&touch.left, &touch.top, &touch.right, &touch.bottom}) {
+        if (!read_whole(cut(text, ':'), *edge) || *edge < 0) return false;
+    }
+    return text.empty();
+}
+
+bool read_fingers(std::string_view text, Options& options) {
+    while (!text.empty()) {
+        std::string_view finger = cut(text, ',');
+        const std::string_view begin = cut(finger, ':'), x = cut(finger, ':'), y = cut(finger, ':');
+        ScriptedFinger one;
+        if (!read_whole(begin, one.begin) || !read_whole(x, one.x) || !read_whole(y, one.y) || !read_whole(finger, one.end)) return false;
+        if (one.begin < 0) return false;
+        options.fingers.push_back(one);
+    }
+    return true;
 }
 
 bool read_presses(std::string_view text, Options& options) {
@@ -102,7 +138,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
     };
     constexpr Switch kSwitches[] = {
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
-        {"--strict", &Options::strict}, {"--time", &Options::time},     {"--help", &Options::help},
+        {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count},
+        {"--interpret", &Options::interpret}, {"--help", &Options::help},
     };
     struct Setting {
         const char* name;
@@ -116,10 +153,14 @@ bool read_options(int count, const char* const* arguments, Options& options, std
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
+        {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
+        {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
         {"--shots", "numbers of steps with commas in between", read_shots},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
         {"--set", "OBJECT.NAME=NUMBER@STEP", read_change},
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
+        {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},
+        {"--install", "a file", [](std::string_view text, Options& to) { return read_text(text, to.install); }},
     };
 
     for (int i = 1; i < count; i++) {

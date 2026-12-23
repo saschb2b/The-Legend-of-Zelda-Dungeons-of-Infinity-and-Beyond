@@ -7,11 +7,12 @@
 
 namespace beyond {
 
-bool Graphics::start(OpenGL::Find find, std::string& error) {
+bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
     if (const char* missing = gl_.load(find)) {
         error = std::string("OpenGL has no ") + missing;
         return false;
     }
+    gl_.fine_colours = fine_colours;
     own_program_ = make_program(gl_, "of the engine", R"(
 attribute vec2 in_Position;
 attribute vec4 in_Colour;
@@ -92,6 +93,14 @@ void Graphics::set_window(int width, int height) {
     if (state_.target == 0) set_view(0, 0, static_cast<float>(width), static_cast<float>(height), {0, 0, width, height});
 }
 
+void Graphics::set_window_place(int left, int below) {
+    if (left == window_left_ && below == window_below_) return;
+    submit();
+    sent_.state.target = kNoTarget;
+    window_left_ = left;
+    window_below_ = below;
+}
+
 // --- Where the drawing goes ------------------------------------------------------------------------------------------
 
 Graphics::Target Graphics::present_target() const {
@@ -122,6 +131,11 @@ bool Graphics::reset_target() {
     use_target(targets_.back());
     targets_.pop_back();
     return true;
+}
+
+void Graphics::set_clip(const Area& part) {
+    state_.clip = part;
+    changed_ = true;
 }
 
 void Graphics::set_view(float x, float y, float width, float height, const Area& port) {
@@ -168,6 +182,13 @@ void Graphics::set_blend_factors(int source, int target, int source_alpha, int t
     changed_ = true;
 }
 
+void Graphics::set_alpha_mark(float mark) {
+    state_.factors[2] = gl::kConstantAlpha;
+    state_.factors[3] = gl::kOneMinusSourceAlpha;
+    state_.mark = static_cast<uint32_t>(std::lrint(255 * std::clamp(mark, 0.0f, 1.0f)));
+    changed_ = true;
+}
+
 void Graphics::set_blending(bool on) {
     state_.blending = on;
     changed_ = true;
@@ -183,14 +204,47 @@ void Graphics::set_filter(bool on) {
     changed_ = true;
 }
 
-// --- The game's shaders ----------------------------------------------------------------------------------------------
+Graphics::Settings Graphics::settings() const {
+    Settings settings;
+    settings.state = state_;
+    settings.filter = filter_;
+    std::copy_n(matrix_, 3, settings.matrix);
+    std::copy_n(stage_textures_, Shader::kStages, settings.stage_textures);
+    std::copy_n(stage_sampling_, Shader::kStages, settings.stage_sampling);
+    return settings;
+}
 
-void Graphics::add_shader(std::string_view name, std::string_view vertex, std::string_view fragment) {
+void Graphics::set_settings(const Settings& settings) {
+    state_ = settings.state;
+    filter_ = settings.filter;
+    std::copy_n(settings.matrix, 3, matrix_);
+    std::copy_n(settings.stage_textures, Shader::kStages, stage_textures_);
+    std::copy_n(settings.stage_sampling, Shader::kStages, stage_sampling_);
+    changed_ = matrices_changed_ = true;
+}
+
+// --- Shaders ---------------------------------------------------------------------------------------------------------
+
+int Graphics::add_shader(std::string_view name, std::string_view vertex, std::string_view fragment) {
     Shader shader;
     shader.name = name;
     shader.vertex = vertex;
     shader.fragment = fragment;
     shaders_.push_back(std::move(shader));
+    return static_cast<int>(shaders_.size() - 1);
+}
+
+int Graphics::add_variant(int original, std::string_view name, std::string_view vertex, std::string_view fragment) {
+    const int number = add_shader(name, vertex, fragment);
+    shaders_.back().original = original;
+    return number;
+}
+
+int Graphics::find_shader(std::string_view name) const {
+    for (size_t i = 0; i < shaders_.size(); i++) {
+        if (shaders_[i].name == name) return static_cast<int>(i);
+    }
+    return -1;
 }
 
 Shader* Graphics::working_shader(int shader) {
@@ -199,6 +253,7 @@ Shader* Graphics::working_shader(int shader) {
     if (one.condition == Shader::kNew) {
         one.prepare(gl_);
         if (one.program) sent_.program = one.program;
+        if (const Shader* original = working_shader(one.original)) one.share_with(*original);
     }
     return one.condition == Shader::kReady ? &one : nullptr;
 }
@@ -229,6 +284,7 @@ void Graphics::set_stage(int stage, int texture, uint32_t sampling) {
 
 // The command for what is drawn now: the last one again if nothing has changed that matters to it, otherwise a new one.
 Graphics::Command& Graphics::note(Command::Kind kind, int slot) {
+    std::vector<Command>& commands = noted();
     if (changed_ || slot != state_.textures[0]) {
         changed_ = false;
         state_.textures[0] = slot;
@@ -244,22 +300,27 @@ Graphics::Command& Graphics::note(Command::Kind kind, int slot) {
         if (shader) note_uniforms(*shader);
     }
     static_assert(std::has_unique_object_representations_v<State>);
-    if (commands_.empty() || commands_.back().kind != kind || std::memcmp(&commands_.back().state, &state_, sizeof state_) != 0) {
-        commands_.push_back({kind, used_, 0, state_});
+    if (commands.size() <= barrier_ || commands.back().kind != kind || std::memcmp(&commands.back().state, &state_, sizeof state_) != 0) {
+        commands.push_back({kind, used_, 0, state_});
     }
-    return commands_.back();
+    return commands.back();
 }
 
 void Graphics::note_matrices() {
     matrices_changed_ = false;
-    Matrices next{matrices_number_, matrix_[kView], matrix_[kProjection], matrix_[kWorld], {}, {}};
+    note_matrices(matrix_[kView], matrix_[kProjection], matrix_[kWorld]);
+    state_.matrices = static_cast<uint32_t>(matrices_.size() - 1);
+}
+
+// They are the last of matrices_ afterwards.
+void Graphics::note_matrices(const Matrix& view, const Matrix& projection, const Matrix& world) {
+    Matrices next{matrices_number_, view, projection, world, {}, {}};
     next.world_view = next.world * next.view;
     next.world_view_projection = next.world_view * next.projection;
     if (matrices_.empty() || std::memcmp(&next, &matrices_.back(), sizeof next) != 0) {
         next.number = ++matrices_number_;
         matrices_.push_back(next);
     }
-    state_.matrices = static_cast<uint32_t>(matrices_.size() - 1);
 }
 
 // Every command knows the place of each uniform's numbers, so commands can change their order. A uniform that is different from
@@ -297,12 +358,15 @@ void Graphics::note_uniforms(Shader& shader) {
 Vertex* Graphics::collect(Command::Kind kind, int texture, uint32_t count) {
     // A corner in the list of triangles has 16 bits, so a command stays within a stretch of 65536 vertices.
     constexpr uint32_t kStretch = 4 * kMostQuads;
+    // Whoever builds a floor draws some 100,000 tiles in one go. In parts they need a tenth of the memory, here and in the graphics chip.
+    if (used_ + count > 2 * kStretch && recorded_.empty() && recordings_.empty()) submit();
     const int slot = readable(texture);
-    const bool joins = !changed_ && slot == state_.textures[0] && !commands_.empty() && commands_.back().kind == kind;
-    Command* command = joins ? &commands_.back() : &note(kind, slot);
+    std::vector<Command>& commands = noted();
+    const bool joins = !changed_ && slot == state_.textures[0] && commands.size() > barrier_ && commands.back().kind == kind;
+    Command* command = joins ? &commands.back() : &note(kind, slot);
     if (command->count > 0 && command->first / kStretch != (used_ + count - 1) / kStretch) {
-        commands_.push_back({kind, used_, 0, command->state});
-        command = &commands_.back();
+        commands.push_back({kind, used_, 0, command->state});
+        command = &commands.back();
     }
     if (command->count == 0) {
         used_ = (used_ + 3) & ~3u;  // quads begin at every fourth vertex
@@ -325,12 +389,29 @@ Graphics::Plain Graphics::plain() const {
 void Graphics::clear(uint32_t colour) { note(Command::kClear, state_.textures[0]).first = colour; }
 
 void Graphics::draw_block(int block, int texture) {
-    if (block <= 0 || index(block) >= blocks_.size() || blocks_[index(block)].quads == 0) return;
-    Block& one = blocks_[index(block)];
-    one.used = submits_;
-    if (note(Command::kBlock, readable(texture)).count > 0) commands_.push_back(Command(commands_.back()));
-    commands_.back().first = static_cast<uint32_t>(block);
-    commands_.back().count = 4 * static_cast<uint32_t>(one.quads);
+    if (block <= 0 || index(block) >= blocks_.size()) return;
+    draw_part(block, 0, static_cast<uint32_t>(blocks_[index(block)].quads), texture);
+}
+
+void Graphics::draw_mesh(int mesh, uint32_t first_quad, uint32_t quads, int texture) {
+    if (mesh > 0 && index(mesh) < blocks_.size()) draw_part(mesh, first_quad, quads, texture);
+}
+
+void Graphics::draw_part(int block, uint32_t first, uint32_t quads, int texture) {
+    if (quads == 0) return;
+    blocks_[index(block)].used = submits_;
+    Command* command = &note(Command::kBlock, readable(texture));
+    if (command->count > 0) {
+        if (command->block == block && command->first + command->count == 4 * first) {
+            command->count += 4 * quads;
+            return;
+        }
+        noted().push_back(Command(*command));
+        command = &noted().back();
+    }
+    command->block = block;
+    command->first = 4 * first;
+    command->count = 4 * quads;
 }
 
 }  // namespace beyond

@@ -36,9 +36,14 @@ std::string text_of(const fs::path& path) {
 }
 
 std::string read(const Files& files, const char* name) {
-    std::vector<uint8_t> contents;
-    if (!files.read(name, contents)) return "<nothing>";
-    return {contents.begin(), contents.end()};
+    std::vector<uint8_t> contents, same;
+    size_t size = 0;
+    const bool there = files.read(name, contents), there_too = files.find_size(name, size);
+    same.resize(size + 1);
+    if (there != (there_too && files.read(name, same.data(), size)) || files.read(name, same.data(), size + 1)) return "<both ways differ>";
+    same.resize(size);
+    if (!there) return "<nothing>";
+    return contents == same ? std::string(contents.begin(), contents.end()) : "<both ways differ>";
 }
 
 std::string list(const std::vector<std::string>& names) {
@@ -122,6 +127,39 @@ void check_names(const fs::path& root) {
     make(root / "file", "");
     check(!Files().open((root / "game").string(), (root / "file/saves").string(), error) && !error.empty(), "no save folder");
     printf("      %s\n", error.c_str());
+}
+
+// Real files, read and written in pieces.
+void check_pieces(const fs::path& root) {
+    std::string all, error;
+    for (uint32_t i = 0; i < 700000; i++) all += static_cast<char>(i * i >> 7);
+    const std::string path = (root / "pieces").string(), fresh = path + ".new";
+    make(path, "older");
+    for (const size_t size : {size_t{1000}, size_t{65536}, all.size()}) {
+        FileWriter writer;
+        bool good = writer.open(path, error);
+        for (size_t at = 0; at < all.size(); at += size) good = good && writer.write(bytes_of(all.substr(at, size)), error);
+        check(good && text_of(path) != all && fs::exists(fresh), "before the end it has another name");
+        check(writer.finish(error) && text_of(path) == all && !fs::exists(fresh), "a file of " + std::to_string(size) + " bytes at a time");
+        make(path, "older");
+    }
+    {
+        FileWriter writer;
+        check(writer.open(path, error) && writer.write(bytes_of(all), error) && fs::exists(fresh), "write without an end");
+    }
+    check(text_of(path) == "older" && !fs::exists(fresh), "nothing is left of it");
+    FileWriter writer;
+    check(!writer.open((root / "nothing/file").string(), error) && !writer.write(bytes_of("x"), error) && !writer.finish(error), "in a folder that is not there");
+
+    make(path, all);
+    FileReader reader;
+    std::string piece(5000, 0);
+    uint8_t* const to = reinterpret_cast<uint8_t*>(piece.data());
+    bool good = !reader.open(root.string()) && !reader.open(path + "x") && reader.open(path) && reader.size() == all.size();
+    for (const size_t at : {size_t{0}, size_t{5000}, size_t{300}, all.size() - 5000}) good = good && reader.read(at, to, 5000) && piece == all.substr(at, 5000);
+    check(good, "read from any place");
+    check(!reader.read(all.size() - 4999, to, 5000) && !reader.read(all.size() + 1, to, 0) && reader.read(all.size(), to, 0), "not beyond the end");
+    check(reader.read(7, to, 1) && piece[0] == all[7], "and go on");
 }
 
 // As in an Android app, where only the names in a list are known.
@@ -215,6 +253,7 @@ int main(int count, char** arguments) {
         check_full_disk(root);
     } else {
         check_names(root);
+        check_pieces(root);
         check_listed(root);
 #if !defined(_WIN32)
         check_failures(root);

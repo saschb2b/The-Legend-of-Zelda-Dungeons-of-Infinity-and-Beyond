@@ -7,15 +7,16 @@
 //
 // These are for tests/data_compare.py, which compares them with what tools/gamefile.py reads:
 //
-//   test_data_game json GAME OUT        everything as text, in the form of gamefile.py
-//   test_data_game pages GAME FOLDER    the pixels of every texture page
-//   test_data_game sounds FILE          where the sounds of an audiogroupN.dat lie
+//   test_data_game json GAME OUT [PACK]      everything as text, in the form of gamefile.py. With our additions if there is a pack
+//   test_data_game pages GAME FOLDER [PACK]  the pixels of every texture page
+//   test_data_game sounds FILE               where the sounds of an audiogroupN.dat lie
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <string>
 
 #include "core/png.h"
+#include "data/additions.h"
 #include "data/game.h"
 #include "tests/files.h"
 
@@ -89,6 +90,8 @@ void put_pictures(Json& json, const Game& game) {
             json.put("target_x", t.target_x), json.put("target_y", t.target_y);
             json.put("target_width", t.target_width), json.put("target_height", t.target_height);
             json.put("bound_width", t.bound_width), json.put("bound_height", t.bound_height), json.put("page", t.page);
+            json.put("empty_left", t.empty_left), json.put("empty_top", t.empty_top);
+            json.put("empty_right", t.empty_right), json.put("empty_bottom", t.empty_bottom);
         });
     });
     json.list("textures", [&] {
@@ -210,11 +213,18 @@ void put_world(Json& json, const Game& game) {
             json.put("name", s.name), json.put("flags", s.flags), json.put("type", s.type), json.put("file", s.file), json.put("effects", s.effects);
             json.put("volume", s.volume), json.put("pitch", s.pitch), json.put("group", s.group), json.put("data", s.data);
             json.put("seconds", s.seconds);
+            if (s.file_group != s.group) json.put("file_group", s.file_group);
         });
     });
     json.values("audio_groups", game.audio_groups);
     json.list("audio", [&] {
-        for (const Bytes a : game.audio) json.values(nullptr, std::vector<uint32_t>{address(game, a.data), static_cast<uint32_t>(a.size)});
+        for (const Bytes a : game.audio) {
+            // One of the additions has its place in the pack, and a 1 behind it.
+            const uint32_t place = static_cast<uint32_t>(a.data - game.pack.data()), size = static_cast<uint32_t>(a.size);
+            const bool added = a.data >= game.pack.data() && a.data < game.pack.data() + game.pack.size();
+            if (added) json.values(nullptr, std::vector<uint32_t>{place, size, 1});
+            else json.values(nullptr, std::vector<uint32_t>{address(game, a.data), size});
+        }
     });
     json.list("objects", [&] {
         for (const Game::Object& o : game.objects) json.entry(nullptr, [&] {
@@ -325,7 +335,7 @@ bool write_json(const Game& game, const char* path) {
 bool write_pages(const Game& game, const std::string& folder) {
     for (size_t i = 0; i < game.textures.size(); ++i) {
         Pixels pixels;
-        if (!read_png(game.textures[i].file, pixels) || !write_file(folder + "/" + std::to_string(i) + ".rgba", pixels.rgba)) return false;
+        if (!read_page(game.textures[i], pixels) || !write_file(folder + "/" + std::to_string(i) + ".rgba", pixels.rgba)) return false;
     }
     return true;
 }
@@ -478,7 +488,7 @@ void read_reference(const std::string& reference, Failures& failures) {
             counts.push_back(sounds.size());
         }
         for (const Game::Sound& sound : game.sounds) {
-            const bool good = sound.data >= 0 && static_cast<size_t>(sound.data) < counts[static_cast<size_t>(sound.group)];
+            const bool good = sound.data >= 0 && static_cast<size_t>(sound.data) < counts[static_cast<size_t>(sound.file_group)];
             failures.check(good, "the sound " + std::string(sound.name) + " of " + name + " has no file");
         }
         printf("%s: %zu objects, %zu sprites, %zu pages, %zu sounds, %zu scripts\n", name, game.objects.size(), game.sprites.size(),
@@ -507,10 +517,10 @@ int main(int count, char** arguments) {
         return list_sounds(arguments[2]) ? 0 : 1;
     } else if (count == 4 && mode == "damage") {
         read_damaged_games(arguments[2], atoi(arguments[3]), true, failures);
-    } else if (count == 4 && (mode == "json" || mode == "pages")) {
+    } else if ((count == 4 || count == 5) && (mode == "json" || mode == "pages")) {
         Game game;
         std::string error;
-        if (failures.check(load_game(arguments[2], game, error), error)) {
+        if (failures.check(load_game(arguments[2], game, error) && (count == 4 || add_additions(read_file(arguments[4]), game, error)), error)) {
             failures.check(mode == "json" ? write_json(game, arguments[3]) : write_pages(game, arguments[3]), "cannot write it");
         }
     }

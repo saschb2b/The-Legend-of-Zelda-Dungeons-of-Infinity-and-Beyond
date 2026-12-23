@@ -1,0 +1,166 @@
+// Reads the game's files out of the package zeldadoi.port.
+//
+//   test_system_package [FOLDER]           with small packages that it makes itself, in FOLDER/test_system_package.tmp
+//   test_system_package all GAME UNPACKED  GAME holds the real package, UNPACKED is a folder with what `unzip` makes of it. Every
+//                                          file and every search has to give the same from both
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <filesystem>
+#include <set>
+
+#include "system/files.h"
+#include "tests/archives.h"
+#include "tests/system_checks.h"
+
+using namespace beyond;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string text(const Files& files, const std::string& name) {
+    std::vector<uint8_t> contents, same;
+    size_t size = 0;
+    const bool there = files.read(name, contents), there_too = files.find_size(name, size);
+    same.resize(size + 1);
+    if (there != (there_too && files.read(name, same.data(), size)) || files.read(name, same.data(), size + 1)) return "<both ways differ>";
+    same.resize(size);
+    if (!there) return "<nothing>";
+    return contents == same ? std::string(contents.begin(), contents.end()) : "<both ways differ>";
+}
+
+std::string list(const std::vector<std::string>& names) {
+    std::string all;
+    for (const std::string& name : names) all += name + " ";
+    return all;
+}
+
+void make(const fs::path& path, const std::vector<uint8_t>& contents) {
+    fs::create_directories(path.parent_path());
+    write_file(path.u8string(), contents);
+}
+
+std::vector<ArchivedFile> package_files() {
+    return {{"assets/", {}}, {"assets/game.droid", bytes_of("the game")}, {"assets/options.ini", bytes_of("of the package")}, {"assets/data/", {}},
+            {"assets/data/Data_D", bytes_of("templates")}, {"assets/data/characters/", {}}, {"assets/data/characters/3/", {}},
+            {"assets/data/characters/3/B b [1].png", bytes_of("b")}, {"assets/data/characters/3/a.png", bytes_of("a")},
+            {"assets/data/characters/3/names.txt", {}}, {"assets/data/nothing/", {}}, {"lib/arm64-v8a/player.so", bytes_of("another program")}};
+}
+
+void check_places(const fs::path& root) {
+    make(root / "game/zeldadoi.port", make_archive(package_files()));
+    make(root / "game/data/characters/3/c.png", bytes_of("beside the package"));
+    make(root / "game/data/characters/3/A.PNG", bytes_of("instead of the one in it"));
+    Files files;
+    std::string error;
+    check(files.open((root / "game").u8string(), (root / "saves").u8string(), error), "open: " + error);
+    check(text(files, "game.droid") == "the game" && text(files, "DATA\\data_d") == "templates", "read from the package");
+    check(text(files, "data/characters/3/b B [1].PNG") == "b", "a name with spaces");
+    check(files.exists("data/characters/3/names.txt") && text(files, "data/characters/3/names.txt").empty(), "an empty file");
+    check(text(files, "data/characters/3/a.png") == "instead of the one in it", "files in the folder go first");
+    check(files.write("Data/Characters/3/a.png", view(bytes_of("saved")), error) && text(files, "data/characters/3/a.png") == "saved", "and saves before them");
+    check(files.write("OPTIONS.INI", view(bytes_of("of the player")), error) && text(files, "options.ini") == "of the player", "saves go before the package");
+    check(files.remove("options.ini", error) && text(files, "options.ini") == "of the package", "which stays as it is");
+    check(!files.remove("game.droid", error) && files.exists("game.droid"), "nobody can remove what lies in it");
+    check(files.copy("data/data_d", "copy", error) && text(files, "copy") == "templates", "copy out of it");
+
+    check(!files.exists("data") && !files.exists("data/") && !files.exists("assets/game.droid") && !files.exists("lib/arm64-v8a/player.so") &&
+          !files.exists("../lib/arm64-v8a/player.so") && !files.exists(""), "what is no file of the game");
+    check(files.folder_exists("data/characters\\3") && files.folder_exists("DATA/Characters") && files.folder_exists("data/nothing/") &&
+          files.folder_exists(""), "folders");
+    check(!files.folder_exists("data/data_d") && !files.folder_exists("dat") && !files.folder_exists("lib"), "what is no folder");
+    check(list(files.find("data/characters/3/*.png", false)) == "A.PNG B b [1].png c.png ", "find in all three places: " + list(files.find("data/characters/3/*.png", false)));
+    check(list(files.find("DATA\\*", true)) == "Characters Data_D nothing " && list(files.find("data\\*", false)) == "Data_D ", "find folders");
+    check(list(files.find("*.droid", true)) == "game.droid " && files.find("nothing/*", true).empty() && files.find("data/nothing/*", true).empty(), "find at the top and nowhere");
+}
+
+void check_damaged(const fs::path& root) {
+    std::string error;
+    std::vector<ArchivedFile> wrong = package_files();
+    wrong[4].checksum = 1;
+    const std::vector<uint8_t> bytes = make_archive(wrong);
+    make(root / "damaged/zeldadoi.port", bytes);
+    {
+        Files files;
+        check(files.open((root / "damaged").u8string(), (root / "saves2").u8string(), error), "open with a damaged file in it");
+        check(files.exists("data/data_d") && text(files, "data/data_d") == "<nothing>" && text(files, "game.droid") == "the game", "only that file cannot be read");
+    }
+    for (const size_t size : {size_t{0}, size_t{10}, bytes.size() / 2, bytes.size() - 1}) {
+        make(root / "damaged/zeldadoi.port", {bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size)});
+        error.clear();
+        check(!Files().open((root / "damaged").u8string(), (root / "saves2").u8string(), error) && error.find("zeldadoi.port") != error.npos, "a package that is cut off");
+    }
+    printf("      %s\n", error.c_str());
+
+    // From memory, as in the browser. One that names a file outside is refused.
+    fs::create_directories(root / "empty");
+    Files files;
+    const auto from = [](const std::vector<uint8_t>& all) {
+        return [&all](uint64_t at, uint8_t* to, size_t count) { return memcpy(to, all.data() + at, count) != nullptr; };
+    };
+    const std::vector<uint8_t> good = make_archive(package_files()), hostile = make_archive({{"assets/../../x", bytes_of("x")}});
+    check(files.open((root / "empty").u8string(), (root / "saves2").u8string(), error) && !files.exists("game.droid"), "an empty folder");
+    check(!files.add_package(hostile.size(), from(hostile), error) && !files.exists("x"), "a package with a name that leads out of it");
+    check(files.add_package(good.size(), from(good), error) && text(files, "Game.Droid") == "the game", "a package that is no file");
+}
+
+double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+void check_all(const std::string& game, const fs::path& unpacked) {
+    Files files, plain;
+    std::string error;
+    const std::string saves = (unpacked / "test_system_package.saves").u8string();
+    if (!files.open(game, saves, error) || !plain.open((unpacked / "assets").u8string(), saves, error)) return check(false, error);
+    size_t count = 0, bytes = 0;
+    double from_package = 0, from_folder = 0;
+    std::set<std::string> folders = {""};
+    for (const auto& entry : fs::recursive_directory_iterator(unpacked / "assets")) {
+        std::string name = entry.path().lexically_relative(unpacked / "assets").generic_u8string();
+        if (entry.is_directory()) {
+            folders.insert(name);
+            check(files.folder_exists(name), "the folder " + name);
+            continue;
+        }
+        std::vector<uint8_t> one, other;
+        double before = seconds();
+        const bool good = files.read(name, one);
+        from_package += seconds() - before;
+        before = seconds();
+        check(plain.read(name, other) && good && one == other && files.exists(name), name);
+        from_folder += seconds() - before;
+        for (char& letter : name) letter = letter == '/' ? '\\' : static_cast<char>(toupper(static_cast<unsigned char>(letter)));
+        check(files.read(name, one) && one == other, name);
+        count++;
+        bytes += one.size();
+    }
+    for (const std::string& folder : folders) {
+        for (const char* pattern : {"*", "*.png", "*.*", "?????*", "*a*"}) {
+            for (const bool with_folders : {false, true}) {
+                const std::string what = folder.empty() ? pattern : folder + "\\" + pattern;
+                std::vector<std::string> found = files.find(what, with_folders);
+                found.erase(std::remove(found.begin(), found.end(), Files::kPackage), found.end());
+                check(found == plain.find(what, with_folders), "find " + what);
+            }
+        }
+    }
+    std::error_code ignored;
+    fs::remove(saves, ignored);
+    printf("      %zu files with %zu bytes in %zu folders are the same. All of them take %.0f ms from the package, %.0f ms from the folder\n",
+           count, bytes, folders.size(), from_package * 1000, from_folder * 1000);
+}
+
+}  // namespace
+
+int main(int count, char** arguments) {
+    if (count == 4 && strcmp(arguments[1], "all") == 0) {
+        check_all(arguments[2], fs::u8path(arguments[3]));
+        return result();
+    }
+    const fs::path root = fs::path(count > 1 ? arguments[1] : ".") / "test_system_package.tmp";
+    std::error_code ignored;
+    fs::remove_all(root, ignored);
+    check_places(root);
+    check_damaged(root);
+    fs::remove_all(root, ignored);
+    return result();
+}

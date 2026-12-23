@@ -41,7 +41,7 @@ int64_t Call::int64(int i) {
 bool Call::yes(int i) { return is_true((*this)[i]); }
 
 const Text& Call::text(int i) {
-    if (i < count_ && (*this)[i].is_number()) {
+    if (i < count_ && ((*this)[i].is_number() || (*this)[i].is_reference())) {
         // The text takes the place of the number, so it lasts as long as the call.
         first_[-i] = Value(to_text((*this)[i])).let_go();
         if (i < kMostLent) owned_ |= 1u << i;

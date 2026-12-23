@@ -19,13 +19,6 @@
 
 namespace beyond {
 
-// A picture ready to be drawn: where it lies in a texture, and which part of its full size that covers. The rest is empty.
-struct Picture {
-    int texture = 0;                          // number in Graphics
-    float u1 = 0, v1 = 0, u2 = 0, v2 = 0;     // its corners in the texture, 0 to 1
-    float left = 0, top = 0, width = 0, height = 0;  // the part, in pixels of the full picture
-};
-
 class Drawing {
 public:
     // Views, surfaces, shaders, blending, matrices and texture filter: call these directly, they are GameMaker's too.
@@ -34,7 +27,7 @@ public:
     // Needs a current OpenGL context. The game must stay where it is. False with a reason in `error` if something is missing.
     // `together` puts the many texture pages of the game on one large texture, which saves most of the calls to OpenGL. Where the
     // middle of a pixel lies exactly between two pixels of a texture, chance decides, and then it decides in another way than in
-    // GameMaker's player. So leave the pages apart for comparing pictures with it.
+    // GameMaker's player. So leave the pages apart for comparing pictures with it. The colours of textures are finer then, too.
     bool start(const Game& game, OpenGL::Find find, std::string& error, bool together = true);
     void stop();
 
@@ -53,6 +46,13 @@ public:
     int vertical_alignment() const { return vertical_; }
 
     // --- Sprites -----------------------------------------------------------------------------------------------------
+    // A picture ready to be drawn: where it lies in a texture, and which part of its full size that covers. The rest is empty.
+    struct Picture {
+        int texture = 0;                          // number in Graphics
+        float u1 = 0, v1 = 0, u2 = 0, v2 = 0;     // its corners in the texture, 0 to 1
+        float left = 0, top = 0, width = 0, height = 0;  // the part, in pixels of the full picture
+        Rectangle empty = {};                     // how many empty pixels it has at each edge. Text does not count them
+    };
     // A picture's number is cut to a whole one and starts again after the last.
     struct Sprite {
         int width = 0, height = 0;
@@ -66,6 +66,12 @@ public:
     // The pointer is only good until the next sprite is made.
     const Sprite* find_sprite(int sprite) const;
     static const Picture& picture_of(const Sprite& sprite, double picture);
+
+    // Asked before sprite() and sprite_ext() draw, as long as it is set. True leaves the sprite out.
+    struct Filter {
+        bool (*leaves_out)(void* self, int sprite, double x, double y) = nullptr;
+        void* self = nullptr;
+    } sprite_filter;
 
     void sprite(int sprite, double picture, double x, double y);
     void sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour, double alpha);
@@ -190,6 +196,7 @@ private:
     Picture make_picture(const Game::TextureItem& item) const;
     // A rectangle of a picture as a picture of its own, in pixels of the full picture.
     static Picture part_of(const Picture& picture, float x, float y, float width, float height);
+    static Picture without_empty(const Picture& picture);
     Picture whole_texture(int texture) const;
     Picture copy_part(int texture, const Area& part);
     Area area_of(const Picture& picture) const;  // in its texture
@@ -198,9 +205,10 @@ private:
     static uint32_t blend(int colour, double alpha);
     static Place place_at(double x, double y, double angle, uint32_t colour);
     static void turn(Vertex* vertices, int count, const Place& place);  // from around the place to where it is
-    void quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place);
-    // Draws a part of a picture, in pixels of the full picture. Nothing comes from outside of what the picture has.
-    void put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place);
+    Vertex* quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place);
+    // Draws a part of a picture, in pixels of the full picture. Nothing comes from outside of what the picture has. Gives the four
+    // corners, or nullptr if the picture has nothing there.
+    Vertex* put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place);
     // Draws a whole picture in this size, with its nine-slice if it has one. A size below 0 mirrors it.
     void whole(const Sprite& sprite, const Picture& picture, float width, float height, const Mapping& across, const Mapping& down,
                const Place& place);
@@ -209,9 +217,10 @@ private:
     void break_lines(const Font& font, std::string_view text, float most);  // into lines_
 
     float pixel_size() const;  // the side of a pixel of the target, in the units of the coordinates
-    void lines(const Point* points, int count);  // from every first point to the second
+    // From every first point to the second. `shift` moves them to the right and down.
+    void lines(const Point* points, int count, float shift);
     void fill(const Point* corners, int count);
-    void outline(const Point* corners, int count);
+    void outline(const Point* corners, int count, float shift);
     void round(float x, float y, float x_radius, float y_radius, bool outlined);
 
     static constexpr int kMostCorners = 64;

@@ -69,7 +69,7 @@ void Loader::check_references() {
 
     each("sound", game.sounds, [&](const Game::Sound& sound) {
         needs(sound.group, game.audio_groups.size(), "group");
-        if (sound.group == 0) may_have(sound.data, game.audio.size(), "file");
+        if (sound.file_group == 0) may_have(sound.data, game.audio.size(), "file");
     });
 
     each("object", game.objects, [&](const Game::Object& object) {

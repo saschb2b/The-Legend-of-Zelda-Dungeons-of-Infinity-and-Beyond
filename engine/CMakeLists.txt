@@ -11,8 +11,12 @@ option(BEYOND_CHECKS "Address and undefined behaviour sanitizers" OFF)
 
 add_compile_options(-ffp-contract=off)
 if(BEYOND_CHECKS)
-  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -O1)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize=vptr -fno-sanitize-recover=undefined -g -O1)  # vptr needs RTTI
   add_link_options(-fsanitize=address,undefined)
+endif()
+
+if(MINGW)
+  add_link_options(-static)  # one file that starts on every PC, without the compiler's libraries beside it
 endif()
 
 if(EMSCRIPTEN)
@@ -30,6 +34,14 @@ else()
   endif()
 endif()
 
+# What tests need besides: threads, the clock of a thread and dlopen, which old C libraries and MinGW keep apart. As WebAssembly they
+# run with node and read files from the disk.
+if(EMSCRIPTEN)
+  set(test_needs -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXIT_RUNTIME)
+else()
+  set(test_needs pthread ${CMAKE_DL_LIBS})
+endif()
+
 # One library for each folder, with the folders it may use (docs/ARCHITECTURE.md).
 function(folder name)
   file(GLOB sources CONFIGURE_DEPENDS ${name}/*.cpp ${name}/*.h)
@@ -45,13 +57,16 @@ function(folder name)
   target_link_libraries(${name} PUBLIC ${ARGN})
   # Each tests/FOLDER_NAME.cpp is a program of its own, test_FOLDER_NAME. test_FOLDER builds all of the folder.
   file(GLOB tests CONFIGURE_DEPENDS tests/${name}_*.cpp)
+  if(WIN32 OR APPLE)  # no EGL there, with which tests/draw_context.h draws without a window
+    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_frame)\\.cpp$")
+  endif()
   if(tests)
     add_custom_target(test_${name})
   endif()
   foreach(test ${tests})
     get_filename_component(program ${test} NAME_WE)
     add_executable(test_${program} ${test})
-    target_link_libraries(test_${program} PRIVATE ${name})
+    target_link_libraries(test_${program} PRIVATE ${name} ${test_needs})
     add_dependencies(test_${name} test_${program})
   endforeach()
 endfunction()
@@ -71,14 +86,32 @@ folder(sound core vorbis)
 folder(draw data core)
 folder(system core sdl)
 folder(world script draw data core)
-folder(library world script sound draw system data core)
-folder(app library world script sound draw system data core)
+folder(view world script draw data core)
+folder(library view world script sound draw system data core)
+folder(app library view world script sound draw system data core)
+
+include(compiler/scripts.cmake)
+
+# These run the whole game, so they need everything above their folder, too.
+foreach(test world_stage view_frame)
+  if(TARGET test_${test})
+    target_link_libraries(test_${test} PRIVATE library)
+  endif()
+endforeach()
+if(TARGET scripts)
+  target_compile_definitions(test_world_stage PRIVATE BEYOND_SCRIPTS)
+  target_link_libraries(test_world_stage PRIVATE scripts)
+endif()
 
 file(GLOB program main.cpp)
 if(program)
   add_executable(beyond ${program})
   if(WIN32)
     target_link_libraries(beyond PRIVATE SDL2::SDL2main)
+  endif()
+  if(TARGET scripts)
+    target_compile_definitions(beyond PRIVATE BEYOND_SCRIPTS)
+    target_link_libraries(beyond PRIVATE scripts)
   endif()
   target_link_libraries(beyond PRIVATE app)
   target_compile_options(beyond PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)

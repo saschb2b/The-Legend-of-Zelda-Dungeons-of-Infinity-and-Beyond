@@ -15,7 +15,7 @@ class VorbisStream;
 constexpr int kVoices = 128;  // at most so many sounds play at the same time
 
 // One thing that the sound thread shall do.
-struct Order {
+struct SoundOrder {
     enum Kind {
         kStart,   // slot, serial, sound, stream, loops, frame, step, gain
         kStop,    // slot
@@ -43,7 +43,7 @@ struct Order {
 class OrderQueue {
 public:
     // False if it is full.
-    bool push(const Order& order) {
+    bool push(const SoundOrder& order) {
         const uint32_t at = pushed_.load(std::memory_order_relaxed);
         if (at - popped_.load(std::memory_order_acquire) == kSize) return false;
         orders_[at % kSize] = order;
@@ -52,7 +52,7 @@ public:
     }
 
     // False if it is empty.
-    bool pop(Order& order) {
+    bool pop(SoundOrder& order) {
         const uint32_t at = popped_.load(std::memory_order_relaxed);
         if (at == pushed_.load(std::memory_order_acquire)) return false;
         order = orders_[at % kSize];
@@ -62,7 +62,7 @@ public:
 
 private:
     static constexpr uint32_t kSize = 512;
-    std::array<Order, kSize> orders_;
+    std::array<SoundOrder, kSize> orders_;
     std::atomic<uint32_t> pushed_{0}, popped_{0};  // how many ever. The difference is right even after they start over
 };
 

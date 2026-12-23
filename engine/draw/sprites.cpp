@@ -21,12 +21,17 @@ void Drawing::add_file_sprites(const Game& game) {
     }
 }
 
-// What is not a number counts as 0.
-void Drawing::set_alpha(double alpha) { alpha_ = alpha > 0 ? static_cast<int>(std::min(alpha, 1.0) * 255.0) : 0; }
+namespace {
+
+// Worked out in 32 bits: 0.4, when it is what adding and subtracting left of it, still gives 102. What is not a number gives 0.
+int opacity(double alpha) { return alpha > 0 ? static_cast<int>(std::min(static_cast<float>(alpha), 1.0f) * 255.0f) : 0; }
+
+}  // namespace
+
+void Drawing::set_alpha(double alpha) { alpha_ = opacity(alpha); }
 
 uint32_t Drawing::blend(int colour, double alpha) {
-    const uint32_t opacity = alpha > 0 ? static_cast<uint32_t>(std::min(static_cast<float>(alpha), 1.0f) * 255.0f) : 0;
-    return (static_cast<uint32_t>(colour) & 0xffffff) | opacity << 24;
+    return (static_cast<uint32_t>(colour) & 0xffffff) | static_cast<uint32_t>(opacity(alpha)) << 24;
 }
 
 Drawing::Place Drawing::place_at(double x, double y, double angle, uint32_t colour) {
@@ -45,7 +50,7 @@ const Drawing::Sprite* Drawing::find_sprite(int sprite) const {
     return one.pictures.empty() ? nullptr : &one;
 }
 
-const Picture& Drawing::picture_of(const Sprite& sprite, double picture) {
+const Drawing::Picture& Drawing::picture_of(const Sprite& sprite, double picture) {
     const double count = static_cast<double>(sprite.pictures.size());
     double place = std::trunc(picture);
     if (!(place >= 0 && place < count)) {
@@ -55,13 +60,14 @@ const Picture& Drawing::picture_of(const Sprite& sprite, double picture) {
     return sprite.pictures[static_cast<size_t>(place)];
 }
 
-void Drawing::quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place) {
+Vertex* Drawing::quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place) {
     Vertex* corner = graphics.quads(1, texture);
     corner[0] = {where.left, where.top, place.colour, from.left, from.top};
     corner[1] = {where.right, where.top, place.colour, from.right, from.top};
     corner[2] = {where.right, where.bottom, place.colour, from.right, from.bottom};
     corner[3] = {where.left, where.bottom, place.colour, from.left, from.bottom};
     turn(corner, 4, place);
+    return corner;
 }
 
 void Drawing::turn(Vertex* vertices, int count, const Place& place) {
@@ -74,16 +80,16 @@ void Drawing::turn(Vertex* vertices, int count, const Place& place) {
     }
 }
 
-void Drawing::put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place) {
+Vertex* Drawing::put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place) {
     part.left = std::max(part.left, picture.left);
     part.top = std::max(part.top, picture.top);
     part.right = std::min(part.right, picture.left + picture.width);
     part.bottom = std::min(part.bottom, picture.top + picture.height);
-    if (part.left >= part.right || part.top >= part.bottom) return;
+    if (part.left >= part.right || part.top >= part.bottom) return nullptr;
     const float u = (picture.u2 - picture.u1) / picture.width, v = (picture.v2 - picture.v1) / picture.height;
     const Rectangle from{picture.u1 + (part.left - picture.left) * u, picture.v1 + (part.top - picture.top) * v,
                          picture.u1 + (part.right - picture.left) * u, picture.v1 + (part.bottom - picture.top) * v};
-    quad(picture.texture, {across(part.left), down(part.top), across(part.right), down(part.bottom)}, from, place);
+    return quad(picture.texture, {across(part.left), down(part.top), across(part.right), down(part.bottom)}, from, place);
 }
 
 void Drawing::whole(const Sprite& sprite, const Picture& picture, float width, float height, const Mapping& across, const Mapping& down,
@@ -130,8 +136,11 @@ void Drawing::slices(const Sprite& sprite, const Picture& picture, float width, 
                 for (float right_to = 0; right_to < x.room; right_to += x_step) {
                     const Rectangle part{x.from, y.from, x.from + std::min(x.length, (x.room - right_to) / x_scale),
                                          y.from + std::min(y.length, (y.room - down_to) / y_scale)};
-                    put(picture, part, {x.from, x_sign * x_scale, left + x_sign * (x.to + right_to)},
-                        {y.from, y_sign * y_scale, top + y_sign * (y.to + down_to)}, place);
+                    Vertex* corners = put(picture, part, {x.from, x_sign * x_scale, left + x_sign * (x.to + right_to)},
+                                          {y.from, y_sign * y_scale, top + y_sign * (y.to + down_to)}, place);
+                    // Here, unlike everywhere else, GameMaker's two triangles meet between the upper right and the lower left corner.
+                    // It shows on the edges of a window that is turned by 135 degrees.
+                    if (corners) std::rotate(corners, corners + 3, corners + 4);
                 }
             }
         }
@@ -144,6 +153,7 @@ void Drawing::sprite(int sprite, double picture, double x, double y) {
 
 void Drawing::sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour,
                          double alpha) {
+    if (sprite_filter.leaves_out && sprite_filter.leaves_out(sprite_filter.self, sprite, x, y)) return;
     const Sprite* one = find_sprite(sprite);
     if (one) sprite_around(sprite, picture, x, y, one->origin_x, one->origin_y, xscale, yscale, angle, colour, alpha);
 }

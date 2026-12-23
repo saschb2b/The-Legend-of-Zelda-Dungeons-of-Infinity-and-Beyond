@@ -119,7 +119,7 @@ void Drawing::apply(const Effect& effect, double seconds) {
     const float width = static_cast<float>(port.width), height = static_cast<float>(port.height);
     set("gm_pSurfaceDimensions", {width, height});
     set("gm_pSurfaceTexelSize", {1 / width, 1 / height});
-    set("gm_pCamOffset", {seen.left * width / (seen.right - seen.left), seen.top * height / (seen.bottom - seen.top)});
+    set("gm_pCamOffset", {seen.left, seen.top});
     set("gm_pTime", {static_cast<float>(seconds)});
     for (const Effect::Setting& setting : effect.settings) {
         if (const Sprite* sprite = find_sprite(setting.sprite)) {

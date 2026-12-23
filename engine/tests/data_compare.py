@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""Compare what core/ and data/ read and write with Python's zlib, base64, Pillow and tools/gamefile.py.
+"""Compare what core/ and data/ read and write with Python's zlib, zipfile, base64, Pillow and tools/gamefile.py.
 
-  engine/tests/data_compare.py BUILD REFERENCE [zip] [png] [game] [-v]
+  engine/tests/data_compare.py BUILD REFERENCE [zip] [archive] [png] [game] [additions] [-v]
 
-BUILD is the build folder with the programs test_core_zip, test_core_png and test_data_game, REFERENCE the folder that
-docs/TESTS.md describes. Everything is written to BUILD/compare, about 350 MB. -v shows how small each kind of data gets.
+BUILD is the build folder with the programs test_core_zip, test_core_archive, test_core_png, test_data_game and
+test_data_additions, REFERENCE the folder that docs/TESTS.md describes. Everything is written to BUILD/compare, about 350 MB.
+-v shows how small each kind of data gets.
 """
 import base64
+import hashlib
 import json
 import random
 import shutil
 import struct
 import subprocess
 import sys
+import zipfile
 import zlib
 from pathlib import Path
 
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).parent.parent / 'tools'))
+ENGINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ENGINE / 'tools'))
+import additions
 from bytecode import Bytecode
 from gamefile import KINDS, GameFile
 
@@ -99,6 +104,30 @@ def compare_zip(build, reference):
     print(f'zip: {len(all_samples)} samples, {ours} bytes packed, zlib makes {theirs} of them')
 
 
+# --- ZIP files -----------------------------------------------------------------------------------------------------------
+def compare_archive(build, reference):
+    folder, dice, wanted = fresh(build / 'compare/archive'), random.Random(3), []
+    pieces = [data for _, data in samples(reference, dice) if len(data) < 3000000]
+    for number in range(60):
+        lines = ''
+        with zipfile.ZipFile(folder / f'{number}.zip', 'w') as archive:
+            for index in range(dice.choice([0, 1, 10, 300 if number == 0 else 20])):
+                name = dice.choice(['', 'data/', 'data/more things/', 'Übung/']) + f'{index} {dice.choice(["x", "(1)", "é", "[a]"])}.bin'
+                data = dice.choice(pieces) if dice.random() < .3 else dice.randbytes(dice.randrange(50))
+                if dice.random() < .1: name, data = f'folder {index}/', b''
+                info = zipfile.ZipInfo(name, (1980 + dice.randrange(100), 2, 3, 4, 5, 6))
+                info.compress_type = zipfile.ZIP_STORED if name[-1] == '/' else dice.choice([zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED])
+                info.extra = dice.choice([b'', struct.pack('<HH', 0x7777, 5) + b'extra'])
+                info.comment = dice.choice([b'', b'of a file'])
+                archive.writestr(info, data, compresslevel=dice.randrange(1, 10))
+                lines += f'{hashlib.sha256(data).hexdigest()} {name}\n'
+            archive.comment = dice.choice([b'', b'PK\5\6 is not its end', bytes(65535)])
+        wanted.append(lines)
+    print(run(build / 'test_core_archive', folder), end='')
+    for number, lines in enumerate(wanted): check((folder / f'{number}.out').read_text() == lines, f'{number}.zip')
+    print(f'archive: {len(wanted)} files')
+
+
 # --- PNG -----------------------------------------------------------------------------------------------------------------
 def png(width, height, kind, rows, dice, extra=(), depth=8, interlaced=0, cut=1):
     """A PNG file with a random filter for every row. `rows` holds the bytes of the rows without filters."""
@@ -154,7 +183,7 @@ def compare_png(build):
 def expected(game):
     """Everything from gamefile.py in the form of the C++ structs."""
     lists = {kind: getattr(game, kind)() for kind in KINDS}
-    lists['texture_items'] = list(lists['texture_items'].values())
+    lists['texture_items'] = [item | dict(empty_left=0, empty_top=0, empty_right=0, empty_bottom=0) for item in lists['texture_items'].values()]
     for texture in lists['textures']:
         texture.pop('kind')
         texture['width'], texture['height'] = struct.unpack_from('>II', game.data, texture['start'] + 16)
@@ -215,12 +244,144 @@ def compare_game(build, reference):
         print(f'{path.name}: {count} sounds')
 
 
+# --- Our additions -------------------------------------------------------------------------------------------------------
+def pictures_of(path, width, height, count):
+    """The pictures in a sheet as RGBA, row by row, with nothing where nobody can see something."""
+    sheet = Image.open(path).convert('RGBA')
+    for number in range(count):
+        x, y = number % (sheet.width // width) * width, number // (sheet.width // width) * height
+        yield blank(sheet.crop((x, y, x + width, y + height)))
+
+
+def blank(picture):
+    return Image.composite(picture, Image.new('RGBA', picture.size), picture.getchannel('A').point(lambda alpha: 255 * (alpha > 0))).tobytes()
+
+
+def compare_additions(build, reference):
+    """The original with our additions as the program has it, against the original with every line of additions.txt done here."""
+    original, source = reference / 'original/game.droid', ENGINE.parent / 'game'
+    folder = fresh(build / 'compare/additions')
+    for name, added in (('old', reference / 'additions'), ('new', source)):
+        done = subprocess.run([sys.executable, ENGINE / 'tools/additions.py', added, folder / f'{name}.pack', '--original', original], timeout=600)
+        if not check(done.returncode == 0, f'the pack of {added}'): return
+    print(run(build / 'test_data_additions', reference, folder / 'old.pack', folder / 'new.pack'), end='')
+
+    run(build / 'test_data_game', 'json', original, folder / 'game.json', folder / 'new.pack')
+    run(build / 'test_data_game', 'pages', original, folder, folder / 'new.pack')
+    ours, game = json.loads((folder / 'game.json').read_text()), GameFile(original)
+    theirs, pack = expected(game), zipfile.ZipFile(folder / 'new.pack')
+    before = {kind: len(entries) for kind, entries in theirs.items() if isinstance(entries, list)}
+    pages = [Image.frombytes('RGBA', (t['width'], t['height']), (folder / f'{i}.rgba').read_bytes()) for i, t in enumerate(ours['textures'])]
+    data = (folder / 'new.pack').read_bytes()
+    looked_at = set()
+
+    def picture(number, wanted, what):
+        """Looks at one of our new pictures: that it is alone on its page, its pixels, and what text measures of it."""
+        item = ours['texture_items'][number]
+        page, width, height = item['page'], item['bound_width'], item['bound_height']
+        check(page >= before['textures'] and page not in looked_at, f'{what}: page {page} is not its own')
+        looked_at.add(page)
+        all_of_it = {'source_x': 0, 'source_y': 0, 'source_width': width, 'source_height': height,
+                     'target_x': 0, 'target_y': 0, 'target_width': width, 'target_height': height}
+        check(pages[page].size == (width, height) and all_of_it.items() <= item.items(), f'{what}: is {item}')
+        check(blank(pages[page]) == wanted, f'{what}: pixels')
+        seen = Image.frombytes('RGBA', (width, height), wanted).getchannel('A').getbbox() or (0, 0, 1, 1)
+        measured = (item['empty_left'], item['empty_top'], width - item['empty_right'], height - item['empty_bottom'])
+        check(measured == seen, f'{what}: text measures {measured} instead of {seen}')
+
+    def find(kind, name): return next(i for i, entry in enumerate(theirs[kind]) if entry['name'] == name)
+
+    for kind, name, line, settings in additions.read(source / 'additions.txt'):
+        if kind == 'file': continue
+        known = [entry['name'] for entry in theirs[kind + 's']]
+        if name not in known:
+            new = {'sprite': dict(name=name, transparent=0, smooth=0, preload=0, box_mode=0, speed=30, speed_kind=0, pictures=[]),
+                   'sound': dict(name=name, effects=0, volume=1, pitch=1, group=0, seconds=0), 'shader': dict(name=name, kind=1),
+                   'object': dict(name=name, sprite=-1, visible=1, managed=0, solid=0, depth=0, persistent=0, parent=-100, mask=-1, physics=0, events=[])}
+            theirs[kind + 's'].append(new[kind])
+        entry = theirs[kind + 's'][find(kind + 's', name)]
+        file_group = entry.get('group')
+        for _, (setting, *values) in settings:
+            if setting == 'file':
+                contents = (source / values[0]).read_bytes()
+                entry |= dict(file=Path(values[0]).name, type='.wav' if values[0].endswith('wav') else None, flags=101 if values[0].endswith('wav') else 102,
+                              pitch=1, effects=0, seconds=0, data=len(theirs['audio']))
+                file_group = 0
+                at = data.index(contents)
+                theirs['audio'].append([at, len(contents), 1])
+            elif setting == 'volume': entry['volume'] = struct.unpack('f', struct.pack('f', float(values[0])))[0]
+            elif setting == 'group': entry['group'] = theirs['audio_groups'].index(values[0])
+            elif setting == 'size': entry['width'], entry['height'] = map(int, values)
+            elif setting == 'origin': entry['origin_x'], entry['origin_y'] = map(int, values)
+            elif setting == 'box': entry |= dict(zip(('left', 'top', 'right', 'bottom'), map(int, values)))
+            elif setting == 'speed': entry |= dict(speed=float(values[0]), speed_kind=0)
+            elif setting == 'slices':
+                entry['nine_slice'] = dict(zip(('left', 'top', 'right', 'bottom'), map(int, values))) | dict(enabled=1, modes=[int(v) for v in values[4:]])
+            elif setting in ('vertex', 'fragment'):
+                text = next(shader for shader in ours['shaders'] if shader['name'] == name)[setting]
+                check(text.endswith((source / values[0]).read_text()) and 'gm_' in text[:300], f'{name}: {setting}')
+                entry[setting] = text
+                if setting == 'vertex': entry['attributes'] = [a for a in ('in_Position', 'in_Normal', 'in_Colour', 'in_TextureCoord') if a in text]
+            elif setting in ('sprite', 'parent'): entry[setting] = find('sprites' if setting == 'sprite' else 'objects', values[0])
+            elif setting in ('depth', 'width', 'height'): entry[setting] = int(values[0])
+            elif setting in ('persistent', 'solid'): entry[setting] = 1
+            elif setting == 'invisible': entry['visible'] = 0
+            elif setting == 'view':
+                number, *place = map(int, values)
+                entry['views'][number] |= dict(zip(('x', 'y', 'width', 'height', 'port_width', 'port_height'), place))
+        if kind == 'sound' and entry['group'] != file_group: entry['file_group'] = file_group
+        if kind == 'sprite':
+            if any(words[0] in ('size', 'box') for _, words in settings): entry |= dict(separate_masks=0, masks=0, masks_at=0, masks_size=0)
+            items = ours['sprites'][find('sprites', name)]['pictures']
+            for _, (setting, *values) in settings:
+                if setting == 'picture':
+                    place = int(values[0])
+                    picture(items[place], *pictures_of(source / values[1], entry['width'], entry['height'], 1), f'{name} {place}')
+                    entry['pictures'][place:place + 1] = [items[place]]
+                elif setting == 'pictures':
+                    for place, wanted in enumerate(pictures_of(source / values[1], entry['width'], entry['height'], int(values[0]))):
+                        picture(items[place], wanted, f'{name} {place}')
+                    entry['pictures'] = items[:int(values[0])]
+        if kind == 'tileset':
+            item = theirs['texture_items'][entry['picture']]
+            start, end = theirs['textures'][item['page']]['start'], theirs['textures'][item['page']]['end']
+            (folder / 'page.png').write_bytes(game.data[start:end])
+            page, width, height = Image.open(folder / 'page.png').convert('RGBA'), entry['tile_width'], entry['tile_height']
+            for _, (setting, *values) in settings:
+                sheet = Image.open(source / values[-1]).convert('RGBA')
+                for index, tile in enumerate(map(int, values[:-1])):
+                    x, y = index % (sheet.width // width) * width, index // (sheet.width // width) * height
+                    part = sheet.crop((x, y, x + width, y + height))
+                    border_x, border_y = entry['border_x'], entry['border_y']
+                    left = item['source_x'] + tile % entry['columns'] * (width + 2 * border_x)
+                    top = item['source_y'] + tile // entry['columns'] * (height + 2 * border_y)
+                    for to_y in range(height + 2 * border_y):
+                        for to_x in range(width + 2 * border_x):
+                            pixel = part.getpixel((min(max(to_x - border_x, 0), width - 1), min(max(to_y - border_y, 0), height - 1)))
+                            page.putpixel((left + to_x, top + to_y), pixel)
+                check(page.tobytes() == pages[item['page']].tobytes(), f'{name}: pixels of its page')
+            changed = item['page']
+
+    # Everything else is as it was. The new pictures were looked at one by one, and so were the new pages.
+    for kind in ('texture_items', 'textures'): ours[kind] = ours[kind][:before[kind]]
+    for definition in ours['filters']: definition['definition'] = json.loads(definition['definition'])
+    for difference in differences(ours, theirs, 'additions'): check(False, difference)
+    for number in range(before['textures']):
+        start, end = theirs['textures'][number]['start'], theirs['textures'][number]['end']
+        (folder / 'page.png').write_bytes(game.data[start:end])
+        check(number == changed or Image.open(folder / 'page.png').convert('RGBA').tobytes() == pages[number].tobytes(), f'pixels of page {number}')
+    check(len(looked_at) == len(pages) - before['textures'], 'a new page without a picture')
+    print(f'additions: {numbers(theirs)} values, {len(looked_at)} new pictures')
+
+
 def main():
     build, reference = Path(sys.argv[1]), Path(sys.argv[2])
-    parts = [part for part in sys.argv[3:] if not part.startswith('-')] or ['zip', 'png', 'game']
+    parts = [part for part in sys.argv[3:] if not part.startswith('-')] or ['zip', 'archive', 'png', 'game', 'additions']
     if 'zip' in parts: compare_zip(build, reference)
+    if 'archive' in parts: compare_archive(build, reference)
     if 'png' in parts: compare_png(build)
     if 'game' in parts: compare_game(build, reference)
+    if 'additions' in parts: compare_additions(build, reference)
     print(problems, 'problems')
     sys.exit(problems > 0)
 

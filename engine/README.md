@@ -1,16 +1,20 @@
 # The engine of Dungeons of Infinity and Beyond
 
-`beyond` runs Dungeons of Infinity on handhelds, PCs, phones and in the browser. It is our own program from the first line. It needs the player's own copy of the game and contains nothing of it: at the start it reads the game file, its pictures, sounds, rooms and scripts, and translates the scripts into its own fast form.
+`beyond` runs Dungeons of Infinity on handhelds, PCs, phones and in the browser. It is our own program from the first line. It needs the player's own copy of the game: at the start it reads the pictures, sounds, rooms and everything else from the game file. Only the scripts are part of the program. They lie in [`game/`](../game/README.md), because their author gave them to this project, and become C++ when it is built.
 
 | Read | For |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Folders, decisions, style, building |
 | [tools/gamefile.py](tools/gamefile.py), [tools/bytecode.py](tools/bytecode.py) | The game file and its bytecode, as programs that check what they read |
 | [docs/LANGUAGE.md](docs/LANGUAGE.md) | What the scripts mean |
+| [docs/COMPILER.md](docs/COMPILER.md) | How the scripts become C++, and how to read it |
 | [docs/WORLD.md](docs/WORLD.md) | Steps, instances, layers, collisions |
 | [docs/PICTURE.md](docs/PICTURE.md) | Drawing |
-| [docs/SYSTEM.md](docs/SYSTEM.md) | Platforms, command line, input, sound, files |
+| [docs/VIEW.md](docs/VIEW.md) | The HD-2D view: how the rooms become models with light |
+| [docs/SYSTEM.md](docs/SYSTEM.md) | Command line, input, sound, files |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | What a player opens on each system, and where the game comes from |
 | [docs/LIBRARY.md](docs/LIBRARY.md) | Details of the functions |
+| [docs/ADDITIONS.md](docs/ADDITIONS.md) | What our version adds to the original game |
 | [docs/TESTS.md](docs/TESTS.md) | The comparison with GameMaker's own player |
 
 ## Where it comes from

@@ -3,10 +3,10 @@
 //   test_draw_pictures REFERENCE [ONLY] [OUT]
 //
 // REFERENCE is the folder that docs/TESTS.md describes, ONLY the name of one group ("sprites", "text" …), OUT a folder for our pictures.
-// A channel may differ by 1. The recordings come from another OpenGL, whose processors round in other places.
-//
 // All of it is drawn twice: with the texture pages of the game apart, as GameMaker has them, and together, as the program draws. In
-// the second round some pixels may differ, those whose middle lies exactly between two pixels of a texture.
+// the first round every pixel has to be the same, but for a few whose reason stands with them. In the second round a channel may
+// differ by 1, because the driver chooses how fine the colours of textures are, and so may pixels whose middle lies exactly between
+// two pixels of a texture.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -42,6 +42,7 @@ public:
     void self();
     void shapes();
     void text();
+    void fading();
     void surfaces();
     void made();
     void shaders();
@@ -69,7 +70,7 @@ private:
 
     // `allowed` pixels may differ by more than `margin`, for a reason that stands there. `between` more lie between two pixels of a
     // texture.
-    void end(const char* group, const std::string& name, int allowed = 0, int margin = 1, int between = 0) {
+    void end(const char* group, const std::string& name, int allowed = 0, int margin = 0, int between = 0) {
         draw.graphics.reset_target();
         const int width = draw.graphics.width(surface_), height = draw.graphics.height(surface_);
         std::vector<uint8_t> ours(static_cast<size_t>(width * height) * 4);
@@ -83,6 +84,7 @@ private:
             different_pictures++;
             return;
         }
+        if (together_) margin = std::max(margin, 1);
         int different = 0, most = 0;
         for (size_t i = 0; i < ours.size(); i += 4) {
             int apart = 0;
@@ -129,7 +131,7 @@ void Pictures::sprites() {
     draw.set_alpha(1);
     draw.sprite(bomb, 0, -3, 230);
     draw.sprite(bomb, 0, 254, 230);
-    end("sprites", "sprites", 4, 1, 10);  // The 4 are those whose middle lies exactly on the edge of the window that is turned by 135 degrees
+    end("sprites", "sprites", 0, 0, 16);  // in the windows that are turned by 45 and 135 degrees
 }
 
 void Pictures::parts() {
@@ -146,7 +148,7 @@ void Pictures::parts() {
     draw.sprite_part_ext(link, 0, 16, 0, 16, 16, 10, 180, 3, 3, kWhite, 1);
     draw.sprite_part_ext(link, 0, 48, 16, 16, 16, 70, 180, -2, 2, rgb(0xff8080), 0.7);
     draw.sprite_part_ext(link, 0, 48, 16, 16, 16, 100, 180, 1.5, 0.5, kWhite, 1);
-    end("sprites", "parts", 0, 1, 100);
+    end("sprites", "parts", 0, 0, 100);
 }
 
 void Pictures::nine() {
@@ -248,7 +250,7 @@ void Pictures::shapes() {
     draw.line(190.5, 230.5, 200.5, 230.5);
     draw.line(230, 240, 210, 240);
     draw.line(240, 250, 240, 240);
-    end("shapes", "shapes", 2);  // gaps in GameMaker's circle of radius 5, at corners that lie exactly in the middle of a pixel
+    end("shapes", "shapes", 2);  // Mesa 22.3, with which GameMaker was recorded, leaves gaps where two lines meet in the middle of a pixel
 
     begin(512, 256, kBlack, 1);
     draw.ellipse(256 - 200, 128 - 100, 256 + 200, 128 + 100, false);
@@ -299,7 +301,7 @@ void Pictures::text() {
         draw.text(4, 230, "  spaces  between \u00e4\u20ac|");
         draw.text(200, 230, "12.50");
         draw.text(250, 230, "7");
-        end("text", "text" + std::to_string(f), 0, 1, 400);
+        end("text", "text" + std::to_string(f), 0, 0, 400);
 
         begin(256, 128, rgb(0x204060), 1);
         for (int i = 0; i < 3; i++) {
@@ -325,6 +327,18 @@ void Pictures::text() {
     if (wanted == widths) return void(printf("text sizes   all equal\n"));
     printf("text sizes   WRONG, ours are\n%s", widths.c_str());
     different_pictures++;
+}
+
+// The title of a floor fades out in steps of 0.05, which never add up exactly. In GameMaker's picture of it (screens/floor-*, step 620)
+// it had an alpha of 102.
+void Pictures::fading() {
+    double alpha = 1;
+    for (int step = 0; step < 12; step++) alpha -= 0.05;
+    draw.set_alpha(alpha);
+    const bool good = alpha < 0.4 && std::lround(draw.alpha() * 255) == 102;
+    draw.set_alpha(1);
+    different_pictures += !good;
+    printf("%-12s %s\n", "fading", good ? "good" : "WRONG");
 }
 
 // Squares with different colours and alphas, and a bomb.
@@ -568,6 +582,7 @@ int main(int count, char** arguments) {
         run("self", &Pictures::self);
         run("shapes", &Pictures::shapes);
         run("text", &Pictures::text);
+        run("text", &Pictures::fading);
         run("surfaces", &Pictures::surfaces);
         run("made", &Pictures::made);
         run("shaders", &Pictures::shaders);

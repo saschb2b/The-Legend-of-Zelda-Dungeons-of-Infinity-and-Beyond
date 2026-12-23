@@ -152,21 +152,30 @@ void check_pointers(Program& program) {
     program.step();
     check(!program.input.mouse_in_use(), "the hand is at the keyboard");
 
+    // The first touch brings up the buttons for the screen and is nothing else. From then on the game has 640 x 360 pixels in the
+    // middle of the window, and its places count from there.
+    send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.5f);
+    program.step();
+    check(program.input.touch.shown() && !pointers.down(0, Pointers::kLeft), "the first touch");
+    send_finger(SDL_FINGERUP, 5, 0.5f, 0.5f);
+    program.step();
+    check(!pointers.released(0, Pointers::kLeft) && program.window.width() == 640 && program.window.height() == 360, "the game's part");
+
     // Fingers with any numbers. 1 is the far end of the window.
     send_finger(SDL_FINGERDOWN, 900, 0.5f, 0.25f);
     send_finger(SDL_FINGERDOWN, -7, 0.25f, 0.5f);
     program.step();
-    check(at(0, 320, 120) && at(1, 160, 240), "two fingers");
+    check(at(0, 320, 60) && at(1, 160, 180), "two fingers");
     check(pointers.pressed(0, Pointers::kLeft) && pointers.pressed(1, Pointers::kLeft), "both touch");
     check(!pointers.down(2, Pointers::kLeft), "a third one does not");
     send_finger(SDL_FINGERUP, 900, 0.5f, 0.25f);
     send_finger(SDL_FINGERMOTION, -7, 0.75f, 0.5f);
     program.step();
-    check(pointers.released(0, Pointers::kLeft) && pointers.down(1, Pointers::kLeft) && at(1, 480, 240), "one leaves, the other moves");
+    check(pointers.released(0, Pointers::kLeft) && pointers.down(1, Pointers::kLeft) && at(1, 480, 180), "one leaves, the other moves");
     send_finger(SDL_FINGERDOWN, 901, 0, 0);
     send_finger(SDL_FINGERUP, 901, 0, 0);
     program.step();
-    check(pointers.pressed(0, Pointers::kLeft) && at(0, 0, 0), "a short touch with the next finger");
+    check(pointers.pressed(0, Pointers::kLeft) && at(0, 0, -60), "a short touch with the next finger");
     for (int finger = 0; finger < 20; finger++) send_finger(SDL_FINGERDOWN, 1000 + finger, 0.5f, 0.5f);
     program.step();
     int touching = 0;
@@ -181,7 +190,128 @@ void check_pointers(Program& program) {
     }
 }
 
+// The buttons on the touch screen, which the game sees as a controller.
+void check_touch_controls(Program& program) {
+    Input& input = program.input;
+    const Controllers& controllers = input.controllers;
+    const auto finger = [&](Uint32 type, SDL_FingerID number, TouchControls::Control control, float across = 0, float down = 0) {
+        const TouchControls::Shape& shape = input.touch.shape(control);
+        const float x = shape.x + shape.width * (0.5f + across), y = shape.y + shape.height * (0.5f + down);
+        const float width = static_cast<float>(program.window.whole_width()), height = static_cast<float>(program.window.whole_height());
+        send_finger(type, number, x / width, y / height);
+    };
+    input.touch.hide();
+    program.step();
+    check(!controllers.connected(0) && program.window.height() == 480, "without a touch there is no such controller");
+    finger(SDL_FINGERDOWN, 1, TouchControls::kA);
+    finger(SDL_FINGERUP, 1, TouchControls::kA);
+    program.step();
+    check_same(controllers.name(0), "Touch", "its name");
+    check(controllers.connected(0) && !controllers.down(0, 32770) && !controllers.pressed(0, 32770), "it comes with the first touch");
+    check(controllers.button_count(0) == 16 && controllers.axis_count(0) == 4 && controllers.hat_count(0) == 0, "its parts");
+
+    constexpr std::pair<TouchControls::Control, int> kButtons[] = {
+        {TouchControls::kA, 32770}, {TouchControls::kB, 32769}, {TouchControls::kX, 32771}, {TouchControls::kY, 32772},
+        {TouchControls::kL, 32773}, {TouchControls::kR, 32774}, {TouchControls::kSelect, 32777}, {TouchControls::kStart, 32778},
+        {TouchControls::kStatus, 32780}};
+    for (const auto [control, button] : kButtons) {
+        const std::string name = "button " + std::to_string(button);
+        finger(SDL_FINGERDOWN, 1, control);
+        program.step();
+        check(controllers.pressed(0, button) && controllers.value(0, button) == 1, name + " pressed");
+        check(!input.pointers.down(0, Pointers::kLeft), name + " is not a pointer");
+        program.step();
+        check(!controllers.pressed(0, button) && controllers.down(0, button), name + " held");
+        finger(SDL_FINGERUP, 1, control);
+        program.step();
+        check(controllers.released(0, button) && !controllers.down(0, button), name + " released");
+        finger(SDL_FINGERDOWN, 1, control);
+        finger(SDL_FINGERUP, 1, control);
+        program.step();
+        check(controllers.pressed(0, button) && controllers.down(0, button), name + ", a short tap counts for one step");
+        program.step();
+        check(controllers.released(0, button) && !controllers.down(0, button), name + ", and is over in the next");
+        program.step();
+        check(!controllers.pressed(0, button) && !controllers.released(0, button), name + " at rest");
+    }
+    finger(SDL_FINGERDOWN, 1, TouchControls::kPad, 0.3f, 0.3f);
+    program.step();
+    check(controllers.down(0, 32784) && controllers.down(0, 32782), "right and down");
+    check(!controllers.down(0, 32781) && !controllers.down(0, 32783), "but not left and up");
+    check(controllers.axis(0, 32785) == 0, "it has no stick");
+    input.controllers.rumble(0, 1, 1);  // nothing to shake here
+    input.controllers.rumble(0, 0, 0);
+
+    send_key(SDL_SCANCODE_VOLUMEUP, true);
+    send_key(SDL_SCANCODE_VOLUMEUP, false);
+    program.step();
+    check(input.touch.shown() && controllers.down(0, 32784), "the phone's own keys change nothing");
+    send_mouse(SDL_MOUSEMOTION, 0, 100, 50);
+    program.step();
+    check(input.touch.shown(), "nor does a mouse that only moves");
+    send_key(SDL_SCANCODE_A, true);
+    send_key(SDL_SCANCODE_A, false);
+    program.step();
+    check(!input.touch.shown() && !controllers.connected(0) && !controllers.down(0, 32784), "a key hides the buttons");
+    check(program.window.height() == 480 && input.keyboard.pressed('A'), "the game has the whole window again, and the key");
+    finger(SDL_FINGERUP, 1, TouchControls::kPad);
+    finger(SDL_FINGERDOWN, 2, TouchControls::kA);
+    finger(SDL_FINGERUP, 2, TouchControls::kA);
+    program.step();
+    check(input.touch.shown() && controllers.connected(0), "the next touch brings them back");
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 5, 5);
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 5, 5);
+    program.step();
+    check(!input.touch.shown() && !controllers.connected(0), "a click hides them too");
+
+    // As a test puts them there.
+    input.touch.show();
+    const TouchControls::Shape& a = input.touch.shape(TouchControls::kA);
+    const int x = static_cast<int>(a.x + a.width / 2), y = static_cast<int>(a.y + a.height / 2);
+    input.add_fingers({{program.steps + 1, x, y, program.steps + 3}, {program.steps + 2, 320, 240, program.steps + 3}});
+    program.step();
+    check(!controllers.down(0, 32770), "a scripted finger is not there yet");
+    program.step();
+    check(controllers.pressed(0, 32770), "it is there");
+    program.step();
+    check(controllers.down(0, 32770) && !controllers.pressed(0, 32770), "it stays");
+    program.step();
+    check(controllers.released(0, 32770) && !controllers.down(0, 32770), "it is gone");
+    input.add_fingers({});
+}
+
 #if SDL_VERSION_ATLEAST(2, 24, 0)
+
+// They leave when a controller comes, and come back when it leaves.
+void check_controller_and_touch(Program& program) {
+    const Input& input = program.input;
+    program.input.touch.show();
+    for (int i = 0; i < 12; i++) program.step();
+    check_same(input.controllers.name(0), "Touch", "the buttons at the beginning");
+    {
+        const auto device = make_controller(2, "Second");
+        program.step();
+        const int slot = program.find("Second");
+        check(slot >= 0 && !input.touch.shown() && program.find("Touch") < 0, "a controller comes, the buttons leave");
+        check(program.window.height() == 480, "it gets the whole window");
+        send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
+        program.step();
+        check(!input.touch.shown() && input.pointers.pressed(0, Pointers::kLeft), "a touch does not bring them back");
+        send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
+        device->button(0, true);
+        program.step();
+        check(slot >= 0 && input.controllers.pressed(slot, 32769), "the controller works");
+    }
+    int empty = 0;
+    for (int i = 0; i < 30 && program.find("Touch") < 0; i++) {
+        program.step();
+        empty += program.find("Second") < 0 && program.find("Touch") < 0;
+    }
+    check(input.touch.shown() && program.find("Touch") == 0, "without it they are back");
+    check(empty >= 5 && empty <= 15, "after a while in which the game sees that there is none: " + std::to_string(empty) + " steps");
+    program.input.touch.hide();
+    program.step();
+}
 
 void send_window(SDL_WindowEventID what) {
     SDL_Event event{};
@@ -192,6 +322,21 @@ void send_window(SDL_WindowEventID what) {
 
 void check_focus(Program& program) {
     const Input& input = program.input;
+    program.input.touch.show();
+    program.step();
+    const TouchControls::Shape& b = input.touch.shape(TouchControls::kB);
+    send_finger(SDL_FINGERDOWN, 1, (b.x + b.width / 2) / 640, (b.y + b.height / 2) / 480);
+    program.step();
+    check(input.controllers.down(0, 32769), "a finger on B");
+    send_window(SDL_WINDOWEVENT_FOCUS_LOST);
+    program.step();
+    check(!input.controllers.down(0, 32769), "another app comes to the front, and nobody says where the finger goes");
+    send_window(SDL_WINDOWEVENT_FOCUS_GAINED);
+    for (int i = 0; i < 3; i++) program.step();
+    check(!input.controllers.down(0, 32769) && input.touch.shown(), "back again, the buttons are there and at rest");
+    program.input.touch.hide();
+    program.step();
+
     const auto device = make_controller(1, "First");
     program.step();
     const int slot = program.find("First");
@@ -257,7 +402,9 @@ int main(int, char**) {
         Program program(true);
         check_keyboard(program);
         check_pointers(program);
+        check_touch_controls(program);
 #if SDL_VERSION_ATLEAST(2, 24, 0)
+        check_controller_and_touch(program);
         check_focus(program);
 #endif
     }

@@ -47,6 +47,19 @@ file touch/controls.png         the program itself reads this one: the buttons o
 - A picture with a size of its own has to come with all pictures of its sprite.
 - Fonts made of sprites (`font_add_sprite_ext`) measure how wide the visible part of a picture is. The pictures of the original are cut to it, for those from here the program has to look.
 
+## In the program
+
+`add_additions` (`data/additions.h`) puts a pack into a `Game` right after `load_game` has read the original. Both together are one `Game`: numbers, names and lists as if they came from one file. The bytes of the pack and the texts that were put together live in it (`pack`, `made`).
+
+- Every new picture gets a texture page of its own size. `draw/` puts all pages together on its one large texture, so a new sprite between two old ones costs no drawing call. With today's 688 pictures 1864 of its 2048 rows are in use.
+- New pictures keep their empty border, as in the recorded game. The game shows its buttons so small that pixels of the screen lie exactly between two pixels of the picture. There rounding decides, and it only decides the same with the same corners. Cut to the visible part the buttons even lost their last row and column. Text leaves the border out, `TextureItem::empty_left` and the others say how wide it is.
+- Replaced tiles are painted over the old ones on the page of their tile set (`Texture::patches`, `read_page` gives the result). A tile map is drawn as before, with one call.
+- A new sound lies in the pack, whatever its `group` is. That only says which volume it follows. `Sound::file_group` says which file holds the sound: 0 for the game file and the pack.
+- A sprite of the original that gets another `size` or `box` loses its masks and collides as that box.
+- `view` changes the numbers of a view. Whether it is in use stays as it is in the original.
+- Every line is checked again, also against the game: kinds, names, numbers, missing files, wrong pictures. A mistake ends the start with one line like `beyond.pack cannot be used: additions.txt:148: …`.
+- It takes 2 to 4 ms on a PC. Unpacking the pictures is most of it. Making the textures takes as long as before.
+
 ## Shaders
 
 The texts are written as in GameMaker's editor. The engine puts this in front, so a text does not declare it itself:

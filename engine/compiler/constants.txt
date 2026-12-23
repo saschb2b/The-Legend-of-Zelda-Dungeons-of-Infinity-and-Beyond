@@ -1,0 +1,39 @@
+# GameMaker's constants that the scripts of the game use, each with its number. A game file holds only the numbers.
+
+# colours: blue * 65536 + green * 256 + red
+c_aqua 16776960 c_black 0 c_blue 16711680 c_dkgray 4210752 c_dkgrey 4210752 c_fuchsia 16711935 c_gray 8421504 c_green 32768 c_grey 8421504
+c_lime 65280 c_ltgray 12632256 c_ltgrey 12632256 c_maroon 128 c_navy 8388608 c_olive 32896 c_orange 4235519 c_purple 8388736 c_red 255
+c_silver 12632256 c_teal 8421376 c_white 16777215 c_yellow 65535
+
+fa_left 0 fa_center 1 fa_right 2 fa_top 0 fa_middle 1 fa_bottom 2 fa_none 0
+bm_normal 0 bm_add 1 bm_max 2 bm_subtract 3 bm_zero 1 bm_one 2 bm_src_color 3 bm_inv_src_color 4 bm_src_alpha 5 bm_inv_src_alpha 6 bm_dest_alpha 7
+bm_inv_dest_alpha 8 bm_dest_color 9 bm_inv_dest_color 10 bm_src_alpha_sat 11
+matrix_view 0 matrix_projection 1 matrix_world 2
+bboxkind_precise 0 bboxkind_rectangular 1 bboxkind_ellipse 2 bboxkind_diamond 3
+spritespeed_framespersecond 0 spritespeed_framespergameframe 1
+
+ds_type_map 1 ds_type_list 2 ds_type_stack 3 ds_type_queue 4 ds_type_grid 5 ds_type_priority 6
+buffer_fixed 0 buffer_grow 1 buffer_wrap 2 buffer_fast 3
+buffer_u8 1 buffer_s8 2 buffer_u16 3 buffer_s16 4 buffer_u32 5 buffer_s32 6 buffer_f16 7 buffer_f32 8 buffer_f64 9 buffer_bool 10 buffer_string 11
+buffer_u64 12 buffer_text 13
+buffer_seek_start 0 buffer_seek_relative 1 buffer_seek_end 2
+
+ev_create 0 ev_destroy 1 ev_alarm 2 ev_step 3 ev_collision 4 ev_keyboard 5 ev_mouse 6 ev_other 7 ev_draw 8 ev_keypress 9 ev_keyrelease 10 ev_cleanup 12
+ev_step_normal 0 ev_step_begin 1 ev_step_end 2
+ev_draw_normal 0 ev_gui 64 ev_draw_begin 72 ev_draw_end 73 ev_gui_begin 74 ev_gui_end 75 ev_draw_pre 76 ev_draw_post 77
+
+tm_sleep 0 tm_countvsyncs 1 tm_systemtiming 2
+gamespeed_fps 0 time_source_global 0 time_source_units_frames 1
+
+mb_any -1 mb_none 0 mb_left 1 mb_right 2 mb_middle 3 mb_side1 4 mb_side2 5
+gp_face1 32769 gp_face2 32770 gp_face3 32771 gp_face4 32772 gp_shoulderl 32773 gp_shoulderr 32774 gp_shoulderlb 32775 gp_shoulderrb 32776
+gp_select 32777 gp_start 32778 gp_stickl 32779 gp_stickr 32780 gp_padu 32781 gp_padd 32782 gp_padl 32783 gp_padr 32784
+gp_axislh 32785 gp_axislv 32786 gp_axisrh 32787 gp_axisrv 32788 gp_axis_acceleration_x 32789 gp_axis_acceleration_y 32790 gp_axis_acceleration_z 32791
+gp_axis_angular_velocity_x 32792 gp_axis_angular_velocity_y 32793 gp_axis_angular_velocity_z 32794
+vk_nokey 0 vk_anykey 1 vk_left 37 vk_up 38 vk_right 39 vk_down 40 vk_enter 13 vk_escape 27 vk_space 32 vk_shift 16 vk_control 17 vk_alt 18
+vk_backspace 8 vk_tab 9 vk_home 36 vk_end 35 vk_delete 46 vk_insert 45 vk_pageup 33 vk_pagedown 34
+vk_f1 112 vk_f2 113 vk_f3 114 vk_f4 115 vk_f5 116 vk_f6 117 vk_f7 118 vk_f8 119 vk_f9 120 vk_f10 121 vk_f11 122 vk_f12 123
+vk_numpad0 96 vk_numpad1 97 vk_numpad2 98 vk_numpad3 99 vk_numpad4 100 vk_numpad5 101 vk_numpad6 102 vk_numpad7 103 vk_numpad8 104 vk_numpad9 105
+vk_multiply 106 vk_add 107 vk_subtract 109 vk_decimal 110 vk_divide 111
+vk_lshift 160 vk_rshift 161 vk_lcontrol 162 vk_rcontrol 163 vk_lalt 164 vk_ralt 165
+vk_fslash 191 vk_apostrophe 222

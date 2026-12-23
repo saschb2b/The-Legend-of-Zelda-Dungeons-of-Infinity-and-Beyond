@@ -52,18 +52,46 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Our own engine (engine/README.md) with the scripts of game/. The jobs end at once if nothing of it changed.
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the first parent of a merge is what it is merged into
+      - id: engine
+        run: |
+          git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml || echo changed=true >> "$GITHUB_OUTPUT"
+      - name: Build
+        if: steps.engine.outputs.changed
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
+          cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER"
+          cmake --build .build/engine
+        env:
+          COMPILER: ${{ matrix.compiler }}
+      - name: Run the tests that need no game
+        if: steps.engine.outputs.changed
+        run: python3 engine/tools/small_tests.py .build/engine
+
   # The one check main's ruleset requires, so an armed pull request waits for all of these jobs.
   # It always runs, because GitHub counts a skipped check as passed.
   gate:
     name: CI gate
     if: always()
-    needs: [unit, build]
+    needs: [unit, build, engine]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: test "$RESULTS" = 'success success'
+      - run: test "$RESULTS" = 'success success success'
         env:
-          RESULTS: ${{ needs.unit.result }} ${{ needs.build.result }}
+          RESULTS: ${{ needs.unit.result }} ${{ needs.build.result }} ${{ needs.engine.result }}
 
   android-check:
     if: github.event_name == 'push' && github.ref_type == 'branch'

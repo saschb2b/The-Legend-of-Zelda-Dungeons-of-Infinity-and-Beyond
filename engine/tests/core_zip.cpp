@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "core/base64.h"
+#include "core/unzip_stream.h"
 #include "tests/files.h"
 
 using namespace beyond;
@@ -33,6 +34,22 @@ std::vector<uint8_t> make(int kind, size_t size, Dice& dice) {
     return data;
 }
 
+// Unpacks the data in a zlib stream while they arrive in pieces of up to `most` bytes. False if that does not end well.
+bool unzip_in_pieces(Bytes stream, size_t most, Dice& dice, std::vector<uint8_t>& out) {
+    out.clear();
+    if (stream.size < 6) return false;
+    Bytes rest = stream.part(2, stream.size - 6);  // without the zlib header and the checksum
+    UnzipStream unpacking(rest.size);
+    while (rest.size > 0 && !unpacking.damaged()) {
+        const std::vector<uint8_t> piece(rest.data, rest.data + std::min(rest.size, 1 + dice.below(most)));  // so that sanitizers see its end
+        rest = rest.part(piece.size(), rest.size);
+        Bytes in = view(piece);
+        for (Bytes some = unpacking.next(in); some.size > 0; some = unpacking.next(in)) out.insert(out.end(), some.data, some.data + some.size);
+        if (in.size > 0 && !unpacking.damaged()) return false;
+    }
+    return unpacking.ended();
+}
+
 void test_both_ways(Failures& failures) {
     Dice dice;
     std::vector<uint8_t> out;
@@ -47,16 +64,22 @@ void test_both_ways(Failures& failures) {
         failures.check(unzip(view(packed), out, size) && out == raw, name + " with its size known");
         failures.check(!unzip(view(packed), out, size + 1) && out.empty(), name + " smaller than expected");
         failures.check(size == 0 || (!unzip(view(packed), out, size - 1) && out.empty()), name + " larger than expected");
+        for (const size_t most : {size_t{1}, size_t{100}, size_t{1000000}}) {
+            if (most > 1 || size < 20000) failures.check(unzip_in_pieces(view(packed), most, dice, out) && out == raw, name + " in pieces");
+        }
 
         // A part of a stream is never taken for the whole.
         for (int i = 0; i < 4; ++i) {
-            failures.check(!unzip({packed.data(), i ? dice.below(packed.size()) : packed.size() - 1}, out), name + " cut off");
+            const size_t rest = i ? dice.below(packed.size()) : packed.size() - 1;
+            failures.check(!unzip({packed.data(), rest}, out), name + " cut off");
+            failures.check(!unzip_in_pieces({packed.data(), rest}, 500, dice, out), name + " in pieces cut off");
         }
         // The checksum finds wrong bytes. Before it has a say, nothing may be written to a wrong place.
         for (int i = 0; i < 6; ++i) {
             std::vector<uint8_t> damaged = packed;
             for (size_t changes = 1 + dice.below(4); changes > 0; --changes) damaged[dice.below(damaged.size())] ^= static_cast<uint8_t>(1 + dice.below(255));
             failures.check(!unzip(view(damaged), out) || out == raw, name + " damaged");
+            unzip_in_pieces(view(damaged), 3000, dice, out);  // without the checksum it cannot find all of them
         }
         packed.insert(packed.end(), 5, 0x55);
         failures.check(unzip(view(packed), out) && out == raw, name + " with bytes behind it");
@@ -67,6 +90,7 @@ void test_both_ways(Failures& failures) {
         nonsense[0] = 0x78;
         nonsense[1] = 0x9C;
         unzip(view(nonsense), out, 100000);
+        unzip_in_pieces(view(nonsense), 1 + dice.below(200), dice, out);
     }
     failures.check(!unzip({}, out), "nothing at all");
 }
@@ -89,12 +113,15 @@ void test_base64(Failures& failures) {
 }
 
 void compare(const std::string& folder, Failures& failures) {
+    Dice dice;
     std::vector<uint8_t> out;
     int number = 0;
     for (; has_file(folder + "/" + std::to_string(number) + ".raw"); ++number) {
         const std::string name = folder + "/" + std::to_string(number);
         const std::vector<uint8_t> raw = read_file(name + ".raw");
-        failures.check(unzip(view(read_file(name + ".z")), out) && out == raw, name + ".z");
+        const std::vector<uint8_t> packed = read_file(name + ".z");
+        failures.check(unzip(view(packed), out) && out == raw, name + ".z");
+        for (const size_t most : {10, 1000, 100000}) failures.check(unzip_in_pieces(view(packed), most, dice, out) && out == raw, name + ".z in pieces");
         failures.check(write_file(name + ".out", zip(view(raw))), name + ".out");
         const std::string text = to_base64(view(raw));
         failures.check(write_file(name + ".base64", {text.begin(), text.end()}), name + ".base64");

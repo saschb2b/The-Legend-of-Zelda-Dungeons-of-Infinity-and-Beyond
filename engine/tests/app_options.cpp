@@ -27,7 +27,7 @@ void check_right() {
 
     good = read({"--saves", "s", "--screen", "1280x960", "--seed", "4294967295", "--steps", "600", "--input", "10:0:20,30:15:31", "--shots",
                  "0,5,599", "--shots-to", "pictures", "--set", "oLink.x=-1.5@7", "--set", "oNova.hp=3@0", "--game", "oracle.droid", "--fast",
-                 "--hidden", "--mute", "--strict", "--time", "--window", "folder with spaces"}, options, error);
+                 "--additions", "our.pack", "--install", "zeldadoi.zip", "--hidden", "--mute", "--strict", "--time", "--count", "--window", "folder with spaces"}, options, error);
     check(good, "all options: " + error);
     check(options.saves == "s" && options.width == 1280 && options.height == 960 && options.window, "saves and window");
     check(options.seeded && options.seed == 4294967295u && options.steps == 600, "seed and steps");
@@ -40,9 +40,20 @@ void check_right() {
         check(change.object == "oLink" && change.name == "x" && change.value == -1.5 && change.step == 7, "the first change");
     }
     check(options.game_file == "oracle.droid" && options.folder == "folder with spaces", "game");
-    check(options.fast && options.hidden && options.mute && options.strict && options.time, "switches");
+    check(options.additions == "our.pack" && options.install == "zeldadoi.zip", "additions and package");
+    check(options.fast && options.hidden && options.mute && options.strict && options.time && options.count, "switches");
 
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
+    check(!options.touched && options.fingers.empty(), "no touch screen");
+    check(read({"--touch", "2.625:90:0:80:63", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
+    const TouchScreen& touch = options.touch;
+    check(touch.density == 2.625f && touch.left == 90 && touch.top == 0 && touch.right == 80 && touch.bottom == 63, "its density and its edges");
+    check(options.fingers.size() == 2, "two fingers");
+    if (options.fingers.size() == 2) {
+        const ScriptedFinger& first = options.fingers[0];
+        check(first.begin == 5 && first.x == 10 && first.y == 20 && first.end == 6 && options.fingers[1].x == -3, "where and when they are");
+    }
+    check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent(), "no steps");
     check(read({"--fast", "game"}, options, error) && options.counted(), "fast");
     check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted(), "mute");
@@ -59,6 +70,9 @@ void check_wrong() {
         {{"--saves", "", "game"}, "--saves"}, {{"--screen", "1280", "game"}, "1280x960"}, {{"--screen", "0x5", "game"}, "0x5"},
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
         {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"},
+        {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
+        {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
+        {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:16:2", "game"}, "15"},
         {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--shots", "1,,2", "game"}, "1,,2"},
         {{"--shots", "-1", "game"}, "-1"}, {{"--set", "a.b=c@1", "game"}, "a.b=c@1"}, {{"--set", "a=1@1", "game"}, "OBJECT.NAME"},

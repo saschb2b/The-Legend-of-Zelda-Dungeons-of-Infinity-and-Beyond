@@ -12,6 +12,7 @@
 #endif
 
 #include "core/log.h"
+#include "system/platform.h"
 
 namespace beyond {
 
@@ -60,7 +61,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-#if !defined(__EMSCRIPTEN__)  // there is only the page's canvas there
+#if !defined(__EMSCRIPTEN__) && !defined(_WIN32) && !defined(__APPLE__)  // there it needs what the system lacks
     if (settings.hidden) SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
 #endif
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
@@ -87,7 +88,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     }
     set_waiting(true);
     measure();
-    if (settings.width > 0 && !settings_.full_screen && (width() != settings.width || height() != settings.height)) {
+    if (settings.width > 0 && !settings_.full_screen && (whole_width() != settings.width || whole_height() != settings.height)) {
         // The system counts in larger units than pixels.
         const int across = turned() ? settings.height : settings.width, down = turned() ? settings.width : settings.height;
         SDL_SetWindowSize(window_, static_cast<int>(std::lround(static_cast<float>(across) / scale_x_)),
@@ -148,6 +149,7 @@ void Window::swap() { SDL_GL_SwapWindow(window_); }
 
 // Looks how large the window is now.
 void Window::measure() {
+    const int width_before = whole_width(), height_before = whole_height();
     int units_x = 0, units_y = 0;
     SDL_GetWindowSize(window_, &units_x, &units_y);
     SDL_GL_GetDrawableSize(window_, &pixel_width_, &pixel_height_);
@@ -156,7 +158,40 @@ void Window::measure() {
         scale_y_ = static_cast<float>(pixel_height_) / static_cast<float>(units_y);
     }
     turn_ = find_turn(pixel_height_ > pixel_width_);
+    if (whole_width() != width_before || whole_height() != height_before) game_ = {0, 0, whole_width(), whole_height()};
     changed_ = true;
+}
+
+const TouchScreen& Window::touch_screen() {
+    const uint32_t now = SDL_GetTicks();
+    if (touch_screen_.width == whole_width() && touch_screen_.height == whole_height() && !SDL_TICKS_PASSED(now, next_look_)) {
+        return touch_screen_;
+    }
+    next_look_ = now + 500;
+    if (settings_.pretends) {
+        touch_screen_ = settings_.touch;
+    } else {
+        touch_screen_.density = density();
+        look_at_screen(touch_screen_);
+    }
+    touch_screen_.width = whole_width();
+    touch_screen_.height = whole_height();
+    return touch_screen_;
+}
+
+// Pixels for one of the units that phones and web pages count in. Android and Windows give all sizes in pixels and say the display's
+// density extra, on other systems SDL's units are those.
+float Window::density() const {
+#if defined(__ANDROID__) || defined(_WIN32)
+#if defined(__ANDROID__)
+    constexpr float kUsual = 160;
+#else
+    constexpr float kUsual = 96;
+#endif
+    float dots = 0;  // on an inch
+    if (SDL_GetDisplayDPI(SDL_GetWindowDisplayIndex(window_), &dots, nullptr, nullptr) == 0 && dots > 0) return dots / kUsual;
+#endif
+    return scale_x_;
 }
 
 bool Window::take_change() {
@@ -193,24 +228,24 @@ int Window::y() const {
     return static_cast<int>(std::lround(static_cast<float>(y) * scale_y_));
 }
 
-std::vector<Rectangle> Window::displays() const {
-    std::vector<Rectangle> displays;
+std::vector<Display> Window::displays() const {
+    std::vector<Display> displays;
     for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) {
         SDL_Rect area;
         if (SDL_GetDisplayBounds(i, &area) != 0) continue;
         const auto across = [&](int units) { return static_cast<int>(std::lround(static_cast<float>(units) * scale_x_)); };
         const auto down = [&](int units) { return static_cast<int>(std::lround(static_cast<float>(units) * scale_y_)); };
-        Rectangle display{across(area.x), down(area.y), across(area.w), down(area.h)};
+        Display display{across(area.x), down(area.y), across(area.w), down(area.h)};
         if (turned()) std::swap(display.width, display.height);
         displays.push_back(display);
     }
     return displays;
 }
 
-Rectangle Window::display() const {
-    const std::vector<Rectangle> all = displays();
+Display Window::display() const {
+    const std::vector<Display> all = displays();
     const int number = SDL_GetWindowDisplayIndex(window_);
-    if (settings_.hidden || number < 0 || static_cast<size_t>(number) >= all.size()) return {0, 0, width(), height()};
+    if (settings_.hidden || number < 0 || static_cast<size_t>(number) >= all.size()) return {0, 0, whole_width(), whole_height()};
     return all[static_cast<size_t>(number)];
 }
 
@@ -221,7 +256,7 @@ void Window::show_pointer(bool on) {
 }
 
 // A pixel of OpenGL's window becomes a place in the picture that was turned while it was copied there.
-void Window::to_picture(float across, float down, float& x, float& y) const {
+void Window::to_window(float across, float down, float& x, float& y) const {
     const float right = static_cast<float>(pixel_width_), bottom = static_cast<float>(pixel_height_);
     switch (turn_) {
         case 90: x = down, y = right - across; break;
@@ -232,6 +267,8 @@ void Window::to_picture(float across, float down, float& x, float& y) const {
 }
 
 void Window::move_pointer(int x, int y) {
+    x += game_.x;
+    y += game_.y;
     int across = x, down = y;
     if (turn_ == 90) across = pixel_width_ - y, down = x;
     if (turn_ == 180) across = pixel_width_ - x, down = pixel_height_ - y;
@@ -246,7 +283,7 @@ int Window::show_box(const std::string& text, int buttons) {
                                              {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Yes"}};
     const SDL_MessageBoxData box{SDL_MESSAGEBOX_INFORMATION, window_, settings_.title.c_str(), text.c_str(), buttons, both, nullptr};
     int chosen = -1;
-    if (settings_.hidden || SDL_ShowMessageBox(&box, &chosen) != 0) {
+    if (!window_ || settings_.hidden || SDL_ShowMessageBox(&box, &chosen) != 0) {
         log_line("%s", text.c_str());
         return -1;
     }

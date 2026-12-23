@@ -1,6 +1,6 @@
 # The scripts
 
-The game's scripts are GML, compiled to GameMaker's bytecode 17. This page says what that bytecode means and which rules its values follow. GameMaker's manual describes the language itself.
+The game's scripts are GML. Those in `game/` become C++ when the program is built ([COMPILER.md](COMPILER.md)), those in a game file are compiled to GameMaker's bytecode 17. This page says what that bytecode means and which rules values follow in both. GameMaker's manual describes the language itself.
 
 Everything marked *measured* was recorded from GameMaker's own player with our test scripts. The recordings decide when this page and a recording disagree.
 
@@ -76,6 +76,7 @@ In GameMaker an error that nothing catches ends the game. Here it ends the event
 ### Functions, structs, constructors
 
 - `method(owner, function)` binds. A function declared inside another one or in a struct is its own code entry in the same bytes and becomes a value with `push.i &name` or `pushref`.
+- A function with a name inside of another one goes into a variable of `self` with that name. In the piece of code where it stands the name means the function itself, also above it, and calling it needs no variable. Elsewhere it is the variable.
 - `@@NewGMLObject@@(constructor, arguments…)` makes a struct and runs the constructor on it. SCPT marks constructors. A constructor with a parent calls it first and copies its static variables' chain.
 - A name that a struct does not hold is looked up in its constructor's static variables, then in those of its parents.
 - `@@This@@`, `@@Other@@`, `@@Global@@`, `@@NullObject@@` give `self`, `other`, the global struct and null. `@@NewGMLArray@@(values…)` makes an array.
@@ -116,7 +117,9 @@ All of this section is *measured* (`language/*`, `probe/v*`, `probe/w*`).
 
 **Single precision.** Positions, speeds, directions, scales, angles, `image_index` and the other fields of an instance are 32-bit floats. Trigonometry on them follows the next section.
 
-**Order.** Arguments from the last to the first. Both sides of an operator from left to right. A plain assignment works out its value, then the owner, then the index. A compound assignment works out owner and index first.
+**Order.** Arguments from the last to the first. Both sides of an operator from left to right. A plain assignment works out its value, then the owner, then the index. A compound assignment works out owner and index first. `a.f(b)` works out `a`, then `b`, and only then looks for `f`. If the owner is itself the call of a function, its turn comes after the arguments: `f(a).g(b)` works out `b`, then `f(a)`. Any other value that is called comes after its arguments.
+
+**Constants** are worked out before the game runs, and what comes out is a plain constant, also if members of enums are in it: `Floor.Two + 1` is a real, while `Floor.Two` is an int64. `int64(5)` is an int64 constant.
 
 **Reading past the end of an array** is an error. Writing past it makes it longer, the new places hold 0.
 
@@ -134,7 +137,7 @@ The tests compare long runs of the game, so these must give the same bits as Gam
 - `ds_list_shuffle`, `array_shuffle`: `8 * size` times two draws `% size`, and those two places swap. With an offset and a length, `size` is the length and the places count from the offset. `ds_grid_shuffle`: `8 * columns * rows` times four draws, a column, the other column, a row, the other row, and those two cells swap.
 - `random_get_seed` gives the seed as it was set. `random_set_seed` returns 0.
 
-**Trigonometry on floats.** `lengthdir_x(l, d)` is `l * cos(d)`, `lengthdir_y` is `-l * sin(d)`, in 32-bit floats, with the angle `d * 3.14159265358979f / 180.0f`. A result within 0.00001 of a whole number becomes that number and keeps its sign, also as -0.
+**Trigonometry on floats.** `lengthdir_x(l, d)` is `l * cos(d)`, `lengthdir_y` is `-l * sin(d)`, in 32-bit floats, with the angle `d * 3.14159265358979f / 180.0f`. A result within 0.00001 of 0 becomes 0 and keeps its sign, also as -0. Other whole numbers attract nothing: `lengthdir_y(16, 150)` is -7.99999714 (`tour12/4`, step 1115).
 
 The sine and cosine of a float are worked out in double precision. For `|x| < 120`: with `|x| >= 0x1.921FB6p-1` take `n = ((int32)(x * 0x1.45F306DC9C883p+23) + 0x800000) >> 24` quarter turns away (`x -= n * 0x1.921FB54442D18p0`). Then with `x2 = x * x`:
 
@@ -152,6 +155,6 @@ The arctangent is worked out in floats. For `0 <= x`: below 0.4375 as it is, bel
 - Gravity and `motion_add` add `amount * cos` to `hspeed` and `-amount * sin` to `vspeed`, each rounded once.
 - Friction lowers `speed` towards 0 and stops there.
 
-The functions of reals (`sin`, `cos`, `sqrt`, `power`, `dsin` …) work in double precision with the C library's functions. Their last bit may differ between systems, and does not matter.
+The functions of reals work in double precision. `sin`, `cos`, `dsin` and `dcos` are worked out in `library/numbers.cpp`, because GameMaker's last bit is not that of every C library: the angle is brought to within an eighth of a turn, then comes the series for the sine (up to `x^13`) or the cosine (up to `x^14`) with the constants of FDLIBM. All recorded results are equal in every bit. The others (`tan`, `arctan`, `exp`, `ln`, `power` …) are those of the C library. They were equal, too, but their last bit may differ between systems. Where `power` has no result, like for `power(-8, 1/3)`, it gives a NaN without a sign.
 
 Compile with `-ffp-contract=off`, so that a product and a sum only join where this page says so. Never with `-ffast-math`.

@@ -75,7 +75,7 @@ private:
     // What the game's thread knows about a voice. The sound thread has its Voice in the same place.
     struct Booking {
         int number = 0;       // 0 while the place is free
-        uint32_t serial = 0;  // see Order
+        uint32_t serial = 0;  // see SoundOrder
         int sound = 0;
         double priority = 0;
         int64_t start = 0;    // the frame where it began or jumped to
@@ -103,8 +103,8 @@ private:
 
     int64_t now();
     void change(Glide& known, Glide* heard, double gain, double milliseconds);
-    void send(const Order& order);
-    void send(Order::Kind kind, int slot);
+    void send(const SoundOrder& order);
+    void send(SoundOrder::Kind kind, int slot);
     void send_waiting();
 
     std::deque<Sound> sounds_;  // they never move
@@ -115,7 +115,7 @@ private:
     uint32_t next_serial_ = 1;
     int64_t time_ = 0;          // in frames of the mixer
     double owed_ = 0;           // part of a frame that advance() still has to let pass
-    std::deque<Order> waiting_;  // for room in the queue, if the game does very much at once
+    std::deque<SoundOrder> waiting_;  // for room in the queue, if the game does very much at once
     SoundOutput output_;
 };
 

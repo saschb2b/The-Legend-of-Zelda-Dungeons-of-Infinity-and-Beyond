@@ -2,7 +2,15 @@
 
 #include <SDL.h>
 
+#include <cmath>
 #include <cstdio>
+#if defined(__ANDROID__)
+#include <jni.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
+
+#include "system/touch_controls.h"
 
 namespace beyond {
 
@@ -16,6 +24,49 @@ std::string first_locale(bool region) {
     SDL_free(locales);
     return result;
 }
+
+#if defined(__ANDROID__)
+
+// The app's activity (GameActivity.java), whose functions are looked up by their names.
+struct Activity {
+    JNIEnv* const java = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    const jobject self = static_cast<jobject>(SDL_AndroidGetActivity());
+    const jclass type = java->GetObjectClass(self);
+
+    Activity() = default;
+    Activity(const Activity&) = delete;
+    Activity& operator=(const Activity&) = delete;
+    ~Activity() {
+        java->ExceptionClear();
+        java->DeleteLocalRef(type);
+        java->DeleteLocalRef(self);
+    }
+    jmethodID find(const char* name, const char* form) const { return java->GetMethodID(type, name, form); }  // nullptr if there is none
+};
+
+#elif defined(__EMSCRIPTEN__)
+
+EM_JS(int, matches, (const char* question), { return matchMedia(UTF8ToString(question)).matches; });
+
+// Only CSS knows the covered edges, so an element that nobody sees takes them as its padding. In CSS pixels.
+EM_JS(double, covered_edge, (const char* side), {
+    let probe = Module.beyondEdges;
+    if (!probe) {
+        probe = Module.beyondEdges = document.createElement("div");
+        probe.style.position = "fixed";
+        probe.style.visibility = "hidden";
+        for (const name of ["left", "top", "right", "bottom"]) probe.style.setProperty("padding-" + name, "env(safe-area-inset-" + name + ")");
+        document.body.append(probe);
+    }
+    return parseFloat(getComputedStyle(probe).getPropertyValue("padding-" + UTF8ToString(side))) || 0;
+});
+
+// As long as GameActivity.java does it.
+EM_JS(void, vibrate, (double strength), {
+    if (navigator.vibrate) navigator.vibrate(strength > 0 ? 20 + Math.round(110 * strength) : 0);
+});
+
+#endif
 
 }  // namespace
 
@@ -35,6 +86,42 @@ std::string clipboard() {
 }
 
 void set_clipboard(const std::string& text) { SDL_SetClipboardText(text.c_str()); }
+
+bool made_for_fingers() {
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
+    return SDL_GetNumTouchDevices() > 0;  // a television has none
+#elif defined(__EMSCRIPTEN__)
+    return matches("(pointer: coarse)") != 0;
+#else
+    return false;
+#endif
+}
+
+void look_at_screen([[maybe_unused]] TouchScreen& screen) {
+#if defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID method = activity.find("safeInsets", "()[I");
+    const jintArray found = method ? static_cast<jintArray>(activity.java->CallObjectMethod(activity.self, method)) : nullptr;
+    if (!found) return;
+    jint edges[4] = {};
+    if (activity.java->GetArrayLength(found) == 4) activity.java->GetIntArrayRegion(found, 0, 4, edges);
+    activity.java->DeleteLocalRef(found);
+    screen.left = edges[0], screen.top = edges[1], screen.right = edges[2], screen.bottom = edges[3];
+#elif defined(__EMSCRIPTEN__)
+    const auto pixels = [&](const char* side) { return static_cast<int>(std::lround(covered_edge(side) * screen.density)); };
+    screen.left = pixels("left"), screen.top = pixels("top"), screen.right = pixels("right"), screen.bottom = pixels("bottom");
+    screen.still = matches("(prefers-reduced-motion: reduce)") != 0;
+#endif
+}
+
+void pulse([[maybe_unused]] double strength) {
+#if defined(__ANDROID__)
+    const Activity activity;
+    if (const jmethodID method = activity.find("pulse", "(D)V")) activity.java->CallVoidMethod(activity.self, method, strength);
+#elif defined(__EMSCRIPTEN__)
+    vibrate(strength);
+#endif
+}
 
 void print_line(std::string_view text) {
 #if defined(__ANDROID__)

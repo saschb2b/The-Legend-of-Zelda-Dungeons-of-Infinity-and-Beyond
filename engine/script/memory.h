@@ -50,8 +50,10 @@ public:
     Ref<Instance> make_instance(int object);
     // An array or struct that gets its content when somebody asks for it: from `packed`, where it begins at `place`.
     Value make_packed(Kind kind, const std::shared_ptr<const Packed>& packed, size_t place);
+    // If nobody has asked for the content of an array or struct yet: puts a copy of it, just as packed, in its place. Otherwise false.
+    bool copy_packed(Value& value);
 
-    // Frees what is only held in circles, and says how many containers that were.
+    // Frees what is only held in circles, and says how many containers that were. After a lot of data was read it only settles.
     size_t collect();
     size_t collect_everything();
     // Counts all there is as settled without looking at it. For large data that stays, right after it was read.

@@ -107,6 +107,8 @@ struct alignas(8) Slot {
 
     // Kind and content move one by one. As one piece of 16 bytes they would have to wait for the two that were just written.
     Slot() = default;
+    constexpr explicit Slot(Kind the_kind) : kind(the_kind), whole(0) {}
+    constexpr explicit Slot(Text* the_text) : kind(Kind::kText), text(the_text) {}
     Slot(const Slot& other) : kind(other.kind), whole(other.whole) {}
     Slot& operator=(const Slot& other) {
         kind = other.kind;
