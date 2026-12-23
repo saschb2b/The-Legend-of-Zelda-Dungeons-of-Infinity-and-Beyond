@@ -81,7 +81,7 @@ function NovaPicture_Draw() {
     }
 
     // The strip comes after the CRT shader, in pixels of its own size
-    if (instance_exists(oHUD) && ((!menu && (!global.Paused || travel)) || NovaInventoryHUD()) && !global.ArcadeVP_Show) {
+    if (instance_exists(oHUD) && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show) {
         if (surface_exists(NovaHUD) && surface_get_width(NovaHUD) != layout.width) surface_free(NovaHUD);
         if (!surface_exists(NovaHUD)) NovaHUD = surface_create(layout.width, 64);
         surface_set_target(NovaHUD);
@@ -94,7 +94,7 @@ function NovaPicture_Draw() {
     gpu_set_texfilter(filter);
 
     // Hints at the size of the screen, so that their letters stay readable
-    if (instance_exists(oInventory) && (!instance_exists(oDialogueBox) || NovaInventoryInfo())) NovaInventoryPrompts(oInventory, layout);
+    if (instance_exists(oInventory) && (!instance_exists(oDialogueBox) || NovaInventory_Info())) with (oInventory) NovaInventory_Prompts(layout);
     if (instance_exists(oMap) && !oMap.Close) NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
     if (instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers()) {
         var status_left = NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2);
@@ -102,7 +102,7 @@ function NovaPicture_Draw() {
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
     }
-    NovaArcadePrompts(layout);
+    NovaArcade_Prompts(layout);
 
     // The options lie over the finished picture and show at once what they change behind them
     with (oMenu_Game) NovaPause_DrawOver(left, top, width, height);

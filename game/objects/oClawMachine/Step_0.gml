@@ -1,3 +1,5 @@
+if(State != ClawMachineState.Reset && NovaBackPressed()) NovaClaw_Close();
+
 switch(State){
 
 	case ClawMachineState.Reset:
@@ -28,7 +30,7 @@ switch(State){
 			audio_play_sound(Sound_ClawMachine_Motor, 1, true);
 		}
 
-		if(ClawX > 6 && input_check_pressed("sword")){
+		if(ClawX > 6 && input_check_pressed(NovaVerb_Confirm)){
 			State = ClawMachineState.Drop;
 			ClawImg = 1;
 			audio_stop_sound(Sound_ClawMachine_Motor);
@@ -142,8 +144,8 @@ switch(State){
 
 			ds_list_destroy(_PrizeList);
 
-			if(_PrizeClass == HeartContainerAvailable) HeartContainerAvailable = false;
-			if(_PrizeClass == WishStoneAvailable) WishStoneAvailable = false;
+			if(_PrizeClass == ItemClass.HeartPiece) HeartContainerAvailable = false;
+			if(_PrizeClass == ItemClass.WishStone) WishStoneAvailable = false;
 
 			var _PrizeInst = instance_create_layer(x, y, "ObjsHigher_Upper", ObjIndexFromItemClass(_PrizeClass), {From : ItemFrom.Treasure});
 			with(_PrizeInst){
@@ -173,6 +175,7 @@ if(DB_Init){
 	global.DB_Inst = instance_create_layer(0,0, "System", oDialogueBox);
 
 	global.DB_Inst.Script = DB_Script;
+	global.DB_Inst.IsMenu = true;
 
 	DB_Init = false;
 	DB_Started = true;
@@ -191,6 +194,7 @@ if(DB_Started){
 			audio_play_sound(Music_ClawMachine, 1, true);
 
 			State = ClawMachineState.MoveClaw;
+			input_clear_momentary(true);
 
 			//var _Inst = instance_create_layer(x, y, "ObjsHigher_Upper", oItem_Pop);
 

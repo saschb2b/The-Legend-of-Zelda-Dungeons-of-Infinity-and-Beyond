@@ -1,6 +1,6 @@
 event_inherited();
 
-if(GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) Arcade_Slot_KeyCheck_Start();
+NovaSlot_Step();
 
 
 
@@ -137,23 +137,7 @@ switch(State){
 
 				}
 
-				if(!ReelSpin[0] && !ReelSpin[1] && !ReelSpin[2]){
-
-					GameState = SlotState.Win;
-					State = ArcadeState.GameOver;
-
-					audio_stop_sound(Sound_SlotSpin);
-
-					WinSound = WinSounds[ReelSpinResult];
-					if(ReelSpinResult != MothulaSlotSymbol.None) audio_play_sound(WinSound, 1, false);
-
-					WinAmount = WinMul[ReelSpinResult] * (Bet + 1);
-					global.Inventory.ItemData[ItemClass.Rupee].Amount += WinAmount;
-
-					GameReady = false;
-					alarm[4] = GameReadyDelay;
-
-				}
+				if(!ReelSpin[0] && !ReelSpin[1] && !ReelSpin[2]) NovaSlot_Settle();
 
 
 				break;

@@ -33,7 +33,7 @@ DB_Started = false
 #region DialogueBox
 
 	function DBScriptFunction_ClawMachine_ItemInfo(){
-		return "Control the claw using Left and Right, press Sword button to drop claw."
+		return "Move the claw left or right. Grab a prize when the claw is over the pile."
 	}
 
 	function DBScriptFunction_ClawMachine_CheckCost(){

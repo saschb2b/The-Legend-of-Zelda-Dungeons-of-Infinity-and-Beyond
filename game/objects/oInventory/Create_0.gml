@@ -1,75 +1,11 @@
 depth = -1000;
 
-X = oCamera.X + global.Inventory.Bags[InventoryBag.Main].X;
-Y = oCamera.Y + global.Inventory.Bags[InventoryBag.Main].Y;
-
 global.Inventory.Bags[InventoryBag.Main].Status = InventoryBagStatus.Opening;
 global.Inventory.Bags[InventoryBag.Main].Position = 0;
 
-OpenSpeed = 0.10;
+OpenSpeed = 0.18;
 
-
-BagCount[InventoryBag.Food] = Inventory_CountBagItems(InventoryBag.Food);
-BagCount[InventoryBag.Bombs] = Inventory_CountBagItems(InventoryBag.Bombs);
-BagCount[InventoryBag.Pendants] = Inventory_CountBagItems(InventoryBag.Pendants);
-BagCount[InventoryBag.Gems] = Inventory_CountBagItems(InventoryBag.Gems);
-
-//if cursor is inside special bag and there's no items, then move cursor outside of bag
-switch(global.Inventory.SlotSelected[0]){
-
-	case InventoryBag.Food:
-	case InventoryBag.Bombs:
-	case InventoryBag.Pendants:
-	case InventoryBag.Gems:
-		if(BagCount[global.Inventory.SlotSelected[0]] == 0){
-			global.Inventory.SlotSelected[1] = global.Inventory.SlotSelected[0];
-			global.Inventory.SlotSelected[0] = InventoryBag.Main;
-		}
-		break;
-
-}
-
-
-Inventory_Update();
-
-//Disable top row slots that don't have items, enable the rest.
-for(var i = 0; i < global.Inventory.Bags[InventoryBag.Main].Columns; i++) {
-
-	var _Slot = global.Inventory.Bags[InventoryBag.Main].Slots[i];
-
-	switch(i){
-		default: _Slot.Enabled = false; break;
-		case InventoryBag.Gear: _Slot.Enabled = true; break;
-		case InventoryBag.Food: _Slot.Enabled = global.Inventory.ItemData[ItemClass.FoodBag].Owns[0]; break;
-		case InventoryBag.Bombs: _Slot.Enabled = global.Inventory.ItemData[ItemClass.BombBag].Owns[0]; break;
-		case InventoryBag.Pendants: _Slot.Enabled = global.Inventory.ItemData[ItemClass.PendantBag].Owns[0]; break;
-		case InventoryBag.Gems: _Slot.Enabled = global.Inventory.ItemData[ItemClass.GemBag].Owns[0]; break;
-	}
-
-}
-
-
-//make sure to close any bag that's still open and isn't selected
-var _BagIndexSelected = global.Inventory.SlotSelected[0];
-var _SlotIndexSelected = global.Inventory.SlotSelected[1];
-
-for(var _BagIndex = 0; _BagIndex < Inventory_Bags; _BagIndex++){
-
-	if(_BagIndex == InventoryBag.Main) continue;
-
-	var _Bag = global.Inventory.Bags[_BagIndex];
-
-	var _OpenBag = (_BagIndexSelected == InventoryBag.Main && _SlotIndexSelected == _BagIndex) || (_BagIndexSelected != InventoryBag.Main && _BagIndexSelected == _BagIndex);
-
-	if(_OpenBag){
-		_Bag.Status = InventoryBagStatus.Open;
-		_Bag.Position = 1;
-	}else{
-		_Bag.Status = InventoryBagStatus.Closed;
-		_Bag.Position = 0;
-	}
-
-}
+BagCount = array_create(Inventory_Bags); //counted by Inventory_Update
 
 
 MenuEnable = false;
@@ -92,20 +28,12 @@ for(var i = 0; i < MenuItems; i++){
 	MenuItemPos[i+1] = string_width(MenuStr);
 }
 MenuStrW = string_width(MenuStr);
-MenuX = X + ((global.Inventory.Bags[InventoryBag.Main].W - MenuStrW) / 2) + 1;
-MenuY = Y + global.Inventory.Bags[InventoryBag.Main].H - 13;
 
 MenuSelectionIndex = 0;
-
-Fan = InventoryFanStatus.None;
-FanXOffset = Inventory_SlotW + 12;
-FanPosition = 0;
 
 audio_play_sound(Sound_Pickup, 1, false);
 
 
-DB_Script = 0;
-DB_Init = false;
 DB_Started = false;
 
 
@@ -134,5 +62,6 @@ var	Addr=0;	DBScript_Info[# 0, Addr] = DBScriptCode.Dialogue	DBScript_Info[# ++i
 	Addr=1;	DBScript_Info[# 0, Addr] = DBScriptCode.End;		DBScript_Info[# ++i, Addr] = 0; i = 0;
 
 
+NovaInventory_Init();
 
 global.Paused = true;

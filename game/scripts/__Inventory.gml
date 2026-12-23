@@ -1074,6 +1074,8 @@ function Inventory_Update(){
 
 	Inventory_TransferItemsToBags();
 
+	NovaInventory_Unpack(); //what an old save had too much
+
 	Inventory_Defrag();
 
 	Inventory_CountStackItems();
