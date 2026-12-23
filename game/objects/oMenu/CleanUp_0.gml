@@ -1,1 +1,2 @@
-sprite_delete(global.CharacterSprites);
+NovaPulseStop();
+NovaTitle_Forget();

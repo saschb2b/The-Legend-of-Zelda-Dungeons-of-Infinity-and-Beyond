@@ -1,11 +1,10 @@
 AltTabCheck();
 
-if(global.AltTab) alarm[6]++;
-
 if(AllowStart || DEBUG || global.CanSkipTitle){
-	if(!instance_exists(oCredits) && !keyboard_check(vk_alt) && input_check_pressed("menu_input")){
-		audio_stop_all();
-		//instance_destroy(id);
+	if(NovaConfirmPressed()){
+		NovaTitle_Keep();
+		if(audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
+		input_clear_momentary(true);
 		room_goto_next();
 		exit;
 	}

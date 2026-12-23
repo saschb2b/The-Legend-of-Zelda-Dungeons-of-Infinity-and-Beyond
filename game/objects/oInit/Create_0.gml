@@ -27,6 +27,8 @@ global.CanSkipTitle = ini_read_real("Preferences", "CanSkipTitle", 1) == 1 ? tru
 
 ini_close();
 
+NovaOptions_Load();
+
 Draw = false;
 Init = false;
 

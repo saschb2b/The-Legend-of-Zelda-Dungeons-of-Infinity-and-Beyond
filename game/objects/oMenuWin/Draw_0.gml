@@ -1,1 +1,1 @@
-draw_sprite_stretched(sprite_index, 0, x, y, W, H);
+//The room still places the windows of the author's menu. The menu draws its own.

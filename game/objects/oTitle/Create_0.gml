@@ -41,6 +41,4 @@ alarm[5] = _ShowBGFrame + 30;
 
 Music = noone;
 
-CreditStart = 1500;
-alarm[6] = CreditStart;
-//layer_sequence_headpos(seqTitle, 200);
+instance_create_layer(0, 0, "System", oNovaScreen);

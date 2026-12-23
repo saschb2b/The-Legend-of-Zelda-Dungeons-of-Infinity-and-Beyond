@@ -105,7 +105,7 @@ function NovaPicture_Draw() {
     NovaArcadePrompts(layout);
 
     // The options lie over the finished picture and show at once what they change behind them
-    if (instance_exists(oMenu_Game)) NovaPauseOverlay(oMenu_Game, width, height, left, top);
+    with (oMenu_Game) NovaPause_DrawOver(left, top, width, height);
 
 }
 

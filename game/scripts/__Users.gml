@@ -59,6 +59,12 @@ function User_VerifyIntegrity(){
 
 	if(!variable_struct_exists(User, "Name")) variable_struct_set(User, "Name", "");
 
+	if(!variable_struct_exists(User, "InputProfile_Gamepad")) variable_struct_set(User, "InputProfile_Gamepad", input_profile_export("gamepad",,false));
+	if(!variable_struct_exists(User, "InputProfile_Keyboard")) variable_struct_set(User, "InputProfile_Keyboard", input_profile_export("keyboard",,false));
+
+	NovaProfile_Update(User.InputProfile_Gamepad, "gamepad");
+	NovaProfile_Update(User.InputProfile_Keyboard, "keyboard");
+
 	if(!input_profile_verify(global.Users[global.UserIndex].InputProfile_Keyboard, "keyboard")){
 		global.Users[global.UserIndex].InputProfile_Keyboard = input_profile_export("keyboard",,false);
 		_ErrorCode = 1;
@@ -135,9 +141,6 @@ function User_VerifyIntegrity(){
 
 	if(!variable_struct_exists(User, "DungeonSeq")) variable_struct_set(User, "DungeonSeq", array_create(DungeonClasses - 1));
 	if(!variable_struct_exists(User, "DungeonSeqIndex")) variable_struct_set(User, "DungeonSeqIndex", array_create(DungeonClasses - 1));
-
-	if(!variable_struct_exists(User, "InputProfile_Gamepad")) variable_struct_set(User, "InputProfile_Gamepad", input_profile_export("gamepad",,false));
-	if(!variable_struct_exists(User, "InputProfile_Keyboard")) variable_struct_set(User, "InputProfile_Keyboard", input_profile_export("keyboard",,false));
 
 	if(!variable_struct_exists(User, "UsedFortuneTellerReadings")) variable_struct_set(User, "UsedFortuneTellerReadings", []);
 	if(!variable_struct_exists(User, "UsedCatacombGraveHeadings")) variable_struct_set(User, "UsedCatacombGraveHeadings", []);

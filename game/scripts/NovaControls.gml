@@ -145,3 +145,20 @@ function NovaHintDraw(prompt) {
         NovaPromptDraw(prompt.binding2, "", prompt.x + width + prompt.size / 6, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
     }
 }
+
+// Menus show the D-pad for left and right, because the pictures of stick directions are hard to tell apart
+function NovaDirectionBinding(verb) {
+    var alternate = input_binding_get(verb, 0, 1);
+    if (alternate.__type == "gamepad button" && alternate.__value >= gp_padu && alternate.__value <= gp_padr) return alternate;
+    return NovaBinding(verb);
+}
+
+// START and A both confirm, hints show A
+function NovaConfirmBinding() {
+    var binding = input_binding_get("menu_input", 0, 1);
+    return binding.__type == undefined ? NovaBinding("menu_input") : binding;
+}
+
+// ALT is Back, and ALT+ENTER changes to a window
+function NovaConfirmPressed() { return !keyboard_check(vk_alt) && input_check_pressed("menu_input"); }
+function NovaBackPressed() { return keyboard_check_pressed(vk_escape) || input_check_pressed(NovaVerb_Back); }
