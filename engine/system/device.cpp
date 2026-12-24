@@ -1,5 +1,6 @@
 #include "system/device.h"
 
+#include <SDL_cpuinfo.h>
 #include <SDL_platform.h>
 
 #include <algorithm>
@@ -176,5 +177,7 @@ Device this_device() {
     const Device device = look();
     return {plain(device.system), plain(device.name)};
 }
+
+int memory_of_device() { return SDL_GetSystemRAM(); }
 
 }  // namespace beyond

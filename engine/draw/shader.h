@@ -68,6 +68,7 @@ struct Shader {
     bool is_done() const { return condition >= kReady; }
     bool is_under_way() const { return condition == kSent || condition == kJoined; }
     bool was_kept = false;                // it came from the last start of the program
+    void lose();                          // its program has gone with the context. Names, numbers and values stay as they are
     void share_with(const Shader& from);
 
 private:

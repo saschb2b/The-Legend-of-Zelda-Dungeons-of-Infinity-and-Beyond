@@ -44,7 +44,7 @@ Value beyond_place(Call& call) {
     return {};
 }
 
-// `lines` for the page, each an array of parts, and whether they can be copied.
+// `lines` for the page, each an array of parts, whether they can be copied, and whether the log of the start before goes with them.
 Value beyond_device(Call& call) {
     Memory& memory = call.memory();
     const Ref<Array> lines = memory.make_array();
@@ -56,19 +56,27 @@ Value beyond_device(Call& call) {
     const Ref<Struct> device = memory.make_struct();
     device->set("lines", lines);
     device->set("copies", has_clipboard());
+    device->set("log_before", !call.engine().options.log_before.empty());
     return device;
 }
 
-// Everything that we know, for a message to us, with the end of the log. Answers whether the system took it.
+// The end of a log below a line of its own. Nothing if there is no such file.
+std::string part_of_log(const char* title, const std::string& path) {
+    constexpr size_t kMost = 50000;  // letters
+    std::vector<uint8_t> log;
+    if (path.empty() || !read_file(path, log)) return {};
+    const auto begin = log.size() > kMost ? std::find(log.end() - static_cast<std::ptrdiff_t>(kMost), log.end(), '\n') : log.begin();
+    return std::string("\n") + title + '\n' + std::string(begin, log.end());
+}
+
+// Everything that we know, for a message to us, with the log, and with the one of the start before if that ended in the middle of the game.
+// Answers whether the system took it.
 Value beyond_copy_device(Call& call) {
-    constexpr size_t kMost = 50000;  // letters of the log
+    const Options& options = call.engine().options;
     std::string text;
     for (const std::string& line : report_of(call.engine()).lines()) text += line + '\n';
-    std::vector<uint8_t> log;
-    if (!call.engine().options.log.empty() && read_file(call.engine().options.log, log)) {
-        const auto begin = log.size() > kMost ? std::find(log.end() - static_cast<std::ptrdiff_t>(kMost), log.end(), '\n') : log.begin();
-        text += "\nlog.txt:\n" + std::string(begin, log.end());
-    }
+    text += part_of_log("log.txt:", options.log);
+    text += part_of_log("The start before did not end by itself. Its log, log-before.txt:", options.log_before);
     text = without_home(text, home_folder());
     for (char& letter : text) {
         if (letter != '\n' && (letter < ' ' || letter > '~')) letter = '?';  // Java stumbles over what is no right UTF-8

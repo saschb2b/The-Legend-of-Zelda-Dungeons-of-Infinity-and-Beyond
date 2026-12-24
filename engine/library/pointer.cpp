@@ -70,6 +70,9 @@ Value touch_set_aside(Call& call) {
     return {};
 }
 
+// NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, wherever it is on the screen.
+Value touch_tapped(Call& call) { return call.engine().input.tapped_beside_buttons(); }
+
 const Function pointer_functions[] = {
     {"mouse_check_button", 1, 1, mouse_check_button},
     {"mouse_wheel_up", 0, 0, mouse_wheel_up},
@@ -87,6 +90,7 @@ const Function pointer_functions[] = {
     {"window_mouse_set", 2, 2, window_mouse_set},
     {"NovaTouch_Place", 1, 1, touch_place},
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
+    {"NovaTouch_Tapped", 0, 0, touch_tapped},
 };
 
 const Variable pointer_variables[] = {{"mouse_button", read_mouse_button, nullptr}};

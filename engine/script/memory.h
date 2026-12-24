@@ -62,6 +62,7 @@ public:
     void settle();
     size_t count() const { return all_.size(); }
     size_t made_since_collection() const { return made_; }
+    size_t unsettled() const { return all_.size() - settled_; }
     // How many references do not come from other containers. For tests: whoever lets go of all he took leaves it as it was.
     size_t held_from_outside() const;
 

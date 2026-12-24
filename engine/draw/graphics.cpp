@@ -8,11 +8,20 @@
 namespace beyond {
 
 bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
+    gl_.fine_colours = fine_colours;
+    if (!open(find, error)) return false;
+    vertices_.resize(kMostQuads);
+    white_ = add_texture({1, 1, {255, 255, 255, 255}});
+    set_white(white_, 0, 0);
+    return true;
+}
+
+// What it needs in every context
+bool Graphics::open(OpenGL::Find find, std::string& error) {
     if (const char* missing = gl_.load(find)) {
         error = std::string("OpenGL has no ") + missing;
         return false;
     }
-    gl_.fine_colours = fine_colours;
     own_program_ = make_program(gl_, "of the engine", R"(
 attribute vec2 in_Position;
 attribute vec4 in_Colour;
@@ -66,11 +75,62 @@ void main() {
     gl_.BindBuffer(gl::kIndexBuffer, indices_);
     gl_.BufferData(gl::kIndexBuffer, static_cast<ptrdiff_t>(corners.size() * sizeof corners[0]), corners.data(), gl::kStaticDraw);
     gl_.GenBuffers(kBuffers, buffers_);
-    vertices_.resize(kMostQuads);
-
-    white_ = add_texture({1, 1, {255, 255, 255, 255}});
-    set_white(white_, 0, 0);
     return true;
+}
+
+// The old names mean nothing in the new context, or something else. So they are only forgotten here.
+bool Graphics::renew(OpenGL::Find find, std::string& error) {
+    constexpr uint32_t kLately = 20;  // submits, which are some pictures
+    again_.clear();
+    for (size_t i = 0; i < shaders_.size(); i++) {
+        if (shaders_[i].noted_in + kLately > submits_) again_.push_back(static_cast<int>(i));
+        shaders_[i].lose();
+    }
+    std::vector<size_t> surfaces;
+    for (size_t slot = 1; slot < textures_.size(); slot++) {
+        Texture& texture = textures_[slot];
+        if (texture.framebuffer) surfaces.push_back(slot);
+        texture.name = texture.framebuffer = 0;
+    }
+    for (Block& block : blocks_) block.buffer = 0;
+    sent_ = {};
+    own_matrices_sent_ = 0;
+    std::fill(std::begin(buffer_sizes_), std::end(buffer_sizes_), size_t{0});
+    // Nothing of what was noted down can be sent any more.
+    while (reset_target()) {}
+    commands_.clear();
+    recordings_.clear();
+    release_recordings();
+    for (const size_t slot : spare_surfaces_) delete_texture(slot);
+    spare_surfaces_.clear();
+    submit();
+
+    if (!open(find, error)) return false;
+    told_lost_ = false;
+    for (const size_t slot : surfaces) {
+        Texture& texture = textures_[slot];
+        if (texture.width == 0) continue;  // that was a spare one
+        if (texture.fate == Fate::kGone) {
+            texture.uses = (texture.uses + 1) % (kPlaces / 2);
+            delete_texture(slot);
+            continue;
+        }
+        const bool is_saved = texture.fate == Fate::kSaved && !texture.copy.empty(), had_picture = !texture.is_blank;
+        make_surface(slot, is_saved ? texture.copy.data() : nullptr);
+        if (is_saved) continue;
+        empty_surface(slot);
+        texture.is_lost = had_picture;
+    }
+    set_shader(state_.shader);
+    return true;
+}
+
+bool Graphics::prepare_again() {
+    while (!again_.empty() && is_prepared(again_.back())) again_.pop_back();
+    for (const int shader : again_) {
+        if (prepare_shader(shader)) break;  // else the system has it under way, and the next one can begin
+    }
+    return !again_.empty();
 }
 
 void Graphics::stop() {
@@ -385,6 +445,7 @@ Graphics::Command& Graphics::note(Command::Kind kind, int slot) {
     static_assert(std::has_unique_object_representations_v<State>);
     if (commands.size() <= barrier_ || commands.back().kind != kind || std::memcmp(&commands.back().state, &state_, sizeof state_) != 0) {
         commands.push_back({kind, used_, 0, state_});
+        change(state_.target);
     }
     return commands.back();
 }
@@ -482,7 +543,9 @@ void Graphics::draw_mesh(int mesh, uint32_t first_quad, uint32_t quads, int text
 
 void Graphics::draw_part(int block, uint32_t first, uint32_t quads, int texture) {
     if (quads == 0) return;
-    blocks_[index(block)].used = submits_;
+    Block& one = blocks_[index(block)];
+    one.used = submits_;
+    if (!one.buffer) fill(one, one.copy.data(), one.copy.size());
     Command* command = &note(Command::kBlock, readable(texture));
     if (command->count > 0) {
         if (command->block == block && command->first + command->count == 4 * first) {

@@ -38,16 +38,20 @@ public:
     int stop();
 
 private:
-    WindowSettings window_settings() const;
+    WindowSettings window_settings();
     void open_page();
     void start_updates(bool by_player);
     bool show_page(int steps);
     bool begin();
     void go_on();
+    bool waits_for_context();
+    bool renew();
     int steps_due();
     void prepare(int steps);
     void step();
     void show();
+    void show_screen();
+    void interrupt();
     // For the first page and everything else that has to go on when the game begins.
     double seconds() const { return static_cast<double>(steps_) / 60; }
     void draw_touch();
@@ -80,6 +84,11 @@ private:
     bool told_pace_ = false;  // the log knows how fast the game was in its first minute
     bool told_standstill_ = false;
     Standstill standstill_;
+    // The OpenGL context in which everything was made (Window::context), whether all of it could be made, and when it came in place of a lost one,
+    // until there is a picture again.
+    int context_ = 1;
+    bool is_whole_ = true;
+    double renewed_ = 0;
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
     double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened

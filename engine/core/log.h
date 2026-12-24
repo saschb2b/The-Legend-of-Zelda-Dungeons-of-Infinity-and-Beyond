@@ -16,6 +16,11 @@ inline FILE*& log_file() {
     return file;
 }
 
+// A log that needs no attention has the first of these, because the program ended as it should, or the second one is its last line, because
+// phones end an app in the background without a word. After any other end the next start says so (app/home.h).
+constexpr const char* kProgramEnds = "The program ends.";
+constexpr const char* kAppRests = "The app is in the background.";
+
 // Writes one line, with a format like printf and without a line break at its end.
 #if defined(__MINGW_PRINTF_FORMAT)  // Windows has two kinds of formats, and only one of them knows %zu. This is the one in use
 __attribute__((format(__MINGW_PRINTF_FORMAT, 1, 2)))

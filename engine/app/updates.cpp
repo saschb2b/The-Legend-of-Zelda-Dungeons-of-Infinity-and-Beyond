@@ -145,12 +145,14 @@ void Updates::fail(const std::string& reason) {
     steps_->failed(reason);
 }
 
-void Updates::take_place(char** arguments) {
+void Updates::take_place() {
     std::string error;
-    if (!replace_program(request_.program, new_place(), error)) {
-        log_line("the new version cannot take the place of %s: %s", request_.program.c_str(), error.c_str());
-        remove_file(new_place());
-    }
+    if (replace_program(request_.program, new_place(), error)) return;
+    log_line("the new version cannot take the place of %s: %s", request_.program.c_str(), error.c_str());
+    remove_file(new_place());
+}
+
+void Updates::restart(char** arguments) {
     if (!start_again(request_.program, arguments)) log_line("%s cannot be started again", request_.program.c_str());
 }
 

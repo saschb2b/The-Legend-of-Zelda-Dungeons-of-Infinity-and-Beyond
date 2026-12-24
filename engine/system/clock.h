@@ -35,6 +35,7 @@ public:
     // the last picture has to be shown again, so that the display goes on setting the pace.
     // After more than a quarter of a second, or when the steps do not keep up, the missing time is forgotten.
     int steps(double now);
+    void interrupt() { last_ = -1; }  // The time until the next call does not count.
     double rest() const { return rest_; }
     // Whether the picture that belongs to these steps may have to be shown again.
     bool repeats() const { return !called_ && (trying_ || steps_per_refresh() < 0.99); }

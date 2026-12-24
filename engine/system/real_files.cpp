@@ -68,6 +68,12 @@ void remove_file(const std::string& path) {
     fs::remove(fs::u8path(path), unknown);
 }
 
+bool rename_file(const std::string& from, const std::string& to) {
+    std::error_code problem;
+    fs::rename(fs::u8path(from), fs::u8path(to), problem);
+    return !problem;
+}
+
 bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
     contents.clear();
     FileReader file;

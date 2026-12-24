@@ -61,7 +61,8 @@ public:
     // Bits by GameMaker's numbers: bit 0 is gp_face1, bit 1 gp_face2 and so on up to bit 15 for gp_padr.
     struct Held {
         uint32_t now = 0;
-        uint32_t begun = 0;  // pressed since the last take(), perhaps not held any more
+        uint32_t begun = 0;   // pressed since the last take(), perhaps not held any more
+        bool beside = false;  // since then a finger has come that lies on none of them. It may have brought them up
     };
     static constexpr uint32_t kUp = 1u << 12, kDown = 1u << 13, kLeft = 1u << 14, kRight = 1u << 15;
     static constexpr uint32_t kDirections = kUp | kDown | kLeft | kRight;
@@ -136,6 +137,7 @@ private:
     bool wanted_ = false, controller_ = false;
     std::vector<Finger> fingers_;
     uint32_t held_ = 0, begun_ = 0;
+    bool beside_ = false;
     uint32_t aside_ = 0, next_aside_ = 0;    // bits by Control, for the last picture and the next one
 
     Look looks_[kControls];

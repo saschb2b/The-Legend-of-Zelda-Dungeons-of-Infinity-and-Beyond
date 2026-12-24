@@ -80,6 +80,12 @@ void Screen::stop() {
     *this = {};
 }
 
+bool Screen::renew(std::string& error) {
+    Window& window = *window_;
+    *this = {};
+    return start(window, error);
+}
+
 std::string Screen::text(uint32_t what) const {
     const GlText letters = gl_.GetString(what);
     return letters ? reinterpret_cast<const char*>(letters) : "";
