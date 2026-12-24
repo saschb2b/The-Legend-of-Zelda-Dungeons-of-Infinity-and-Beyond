@@ -1,4 +1,5 @@
-// Plays the page of the game in Chrome without a window, as on a phone: start, menu, first field, a walk, and out through the menu.
+// Plays the page of the game in Chrome without a window, as on a phone: start, menu, first field, a walk, and out through the menu. On the way
+// the browser takes the graphics away and gives them back.
 //
 //   node tests/platforms/browser.mjs PAGE ORIGINAL OUT [SIZE [SLOWER [SECONDS]]]
 //
@@ -33,8 +34,16 @@ async function longest_gap() {  // until pictures come again, because a key that
   for (let now = []; now.length < 40; longest = Math.max(longest, ...now)) await wait(3), now = await gaps();
   return longest;
 }
+/** A phone takes the graphics away from a page in the background and gives them back later. The game goes on with the same picture. */
+async function lose_graphics(before, after) {
+  const size = await shot(before);
+  await evaluate(`lost = canvas.getContext('webgl').getExtension('WEBGL_lose_context'); lost.loseContext()`), await wait(2);
+  if (!await evaluate(`document.body.classList.contains('playing')`)) throw new Error('the game has ended');
+  await evaluate('lost.restoreContext()'), await wait(10);
+  if (await shot(after) < size / 2) throw new Error('the picture is gone');
+}
 if (!+seconds) {
-  await wait(10), await shot('2-title');
+  await wait(10), await lose_graphics('2-title', '3-title-again');
   process.exit();
 }
 await longest_gap();
@@ -44,9 +53,10 @@ let longest = 0;
 // Three or four presses lead there. One more is a stroke with the sword.
 for (let i = 0; i < 5; ++i) await press('ControlLeft', 0.3), longest = Math.max(longest, await longest_gap());
 await wait(5);
-await shot('3-field');
 await gaps();
 console.log(`${longest.toFixed(0)} ms of standstill at most on the way into the first field`);
+await lose_graphics('3-field', '4-field-again');
+console.log(`${(await longest_gap()).toFixed(0)} ms of standstill at most when the graphics are back`);
 for (const from = Date.now(); Date.now() - from < seconds * 1000;) {
   for (const code of ['ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) await press(code, 0.7), await press('ControlLeft');
 }
@@ -54,11 +64,11 @@ const walk = await gaps();
 const share = part => walk[Math.floor((walk.length - 1) * part)].toFixed(1);
 console.log(`${(walk.length / walk.reduce((sum, gap) => sum + gap) * 1000).toFixed(1)} pictures in a second of the walk, ${share(0.5)} ms from one to `
   + `the next, ${share(0.99)} ms or more once in a hundred, ${share(1)} ms at most`);
-await shot('4-walk');
-await press('Escape'), await wait(2), await shot('5-pause');
+await shot('5-walk');
+await press('Escape'), await wait(2), await shot('6-pause');
 await press('ArrowUp'), await wait(0.5), await press('Enter'), await wait(2);
 await press('ArrowUp'), await wait(0.5), await press('Enter');
 await until(`!said.hidden`);
-await shot('6-end');
+await shot('7-end');
 console.log(await evaluate(`said.textContent.split('\\n').filter(line => !line.startsWith('Input: ')).join('\\n')`));
 process.exit();

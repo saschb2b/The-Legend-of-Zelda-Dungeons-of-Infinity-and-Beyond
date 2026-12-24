@@ -149,8 +149,6 @@ function finished(code) {
 
 // SDL would end the program as soon as the player leaves the page, and finished() would then take them elsewhere.
 addEventListener('beforeunload', event => event.stopImmediatePropagation(), true);
-// A phone may take the graphics away from a page in the background. The program does not get them back, so it ends.
-$('canvas').addEventListener('webglcontextlost', () => location.replace(location.pathname + '?left'));
 
 async function play() {
   $('start').hidden = true;

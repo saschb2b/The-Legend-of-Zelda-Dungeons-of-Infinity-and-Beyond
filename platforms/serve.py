@@ -21,7 +21,7 @@ CERTIFICATE = ROOT / '.build/serve.pem'  # with its key
 
 class Request(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path != '/':
+        if self.path != '/' or self.headers.get('Sec-Fetch-Mode') != 'navigate':  # the page keeps itself for a start without a network
             return super().do_GET()
         self.send_response(302)
         self.send_header('Location', '/?option=--time')  # so the page tells at the end how fast the game was

@@ -1,6 +1,6 @@
 # Trials for your own devices
 
-Version 0.2.0 of the new engine: its state 32e2a1ba, with one line of a522628f in `engine/view/hd_view.cpp`. It is there to see how fast and how right it is on real devices. A trial has its own name, its own folder and its own saves. The game that you have installed stays as it is, and both can be there at once.
+Version 0.3.0 of the new engine: its state cce1fcd5. It is there to see how fast and how right it is on real devices. A trial has its own name, its own folder and its own saves. The game that you have installed stays as it is, and both can be there at once.
 
 Every trial loads the original game from PortMaster by itself at its first start (46 MB, in the browser 77 MB). After that it needs no network.
 
@@ -10,13 +10,16 @@ A newer trial goes over the old one in the same way, and its saves stay. The pag
 
 `Quit to desktop` ends the adventure, too. One that shall go on later is left at a Save Tent, before floor 4, 6, 8, 10 or 12: *Save*, *Yes*, `Quit to desktop`.
 
-## New since 0.1.0, the trials of this morning
+## New since 0.2.0
 
-- Rooms have windows, and their light lies on the floor.
-- Furniture, doors, chests and statues are solid and cast shadows. Dungeons have walls of real stones.
-- Spikes and blades in the floor are easy to see.
-- The village on floor 6 has a large arcade, in the house with the green roof beside the pub.
-- A phone can be held upright and turned in the middle of a game. Two crashes are gone: in rooms with sunlight, and on Android after a new wallpaper.
+- **0.2.0 could stand still for ever** while the picture glides from one part of a room to the next. That is gone. Please do not play 0.2.0 any more.
+- The title is the place where the game begins. The camera falls from the endless castle into the forest, and `New adventure` goes on from there to the first step without a cut. A tap anywhere begins.
+- Walls, floors, colours, furniture, houses and roofs are those of the game again. The screens of the arcade shine.
+- What hurts is seen first: spikes, rollers and blocks with spikes.
+- **Rooms are made ready before Link comes, so doors and stairs should no longer hold up the picture.** Whether that is so on a real device is what we most want to know.
+- If the system takes the picture away (home button, another app, the lid), the game stands still and goes on where it was.
+- On Android the picture turns with your hand, also if the phone is set to keep its rotation.
+- The log of the start before stays, so nothing is lost if you start the trial once more before you send it. The first log after 0.2.0 says "The start before did not end by itself", only because 0.2.0 did not write down how it ended.
 
 ## Straight into the village
 
@@ -74,7 +77,7 @@ Without a network between the two, an Android phone at a USB cable works too: `a
 | | |
 | --- | --- |
 | The start | How long from the tap to the title, the first time without the download and every later time? The picture may stand still when the first adventure begins, because the device prepares the view: for how long, and is it gone the next time? |
-| Doors | Does the picture stand still when you go into the next room or into a house? For how long, and only the first time? |
+| **Doors and stairs** | Does the picture stand still when you go into the next room, down the stairs or into a house? Where, for how long, and only the first time? |
 | Speed | Is it smooth in the rain right at the beginning, in a fight with several enemies, with bombs and fire, in the village after the fifth floor? Does it get slower when the device is warm? |
 | Picture | Does something flicker, is something black, missing or too dark? Is the text large enough, does a notch or a round corner cover something? |
 | Sound | Is it there, does it crackle, is it late? Does it come back after a call or after the home button? |
@@ -87,4 +90,4 @@ Without a network between the two, an Android phone at a USB cable works too: `a
 
 `log.txt`, and `log-before.txt`, which is the log of the start before. On a phone **Beyond Trial log** hands over what is needed of both, and `Copy` in `Options > About` does so everywhere but on handhelds. They have the version, the device with its graphics chip and display, how fast each place was, which quality the view had and when it changed. If there is no log, take a photo of `Options > About`.
 
-A sentence for each point above that is not as it should be, best with a picture or a short film. If the trial ended in the middle of the game, say whether it did so by itself or you ended it from outside, with two buttons of the handheld for example. The logs do not tell one from the other.
+A sentence for each point above that is not as it should be, best with a picture or a short film. If the trial ended in the middle of the game, say whether it did so by itself or you ended it from outside, with two buttons of the handheld for example. The logs do not tell one from the other. If the picture stands still for more than a minute, end the trial from outside and say where that was: the floor, the room, and which way you were walking.

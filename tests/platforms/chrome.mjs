@@ -68,8 +68,11 @@ export async function openChrome([width, height, density], original, out) {
       }
       return (Date.now() - from) / 1000;
     },
+    /** Returns how many bytes it has. */
     async shot(name) {
-      writeFileSync(`${out}/${name}.png`, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+      const picture = Buffer.from((await send('Page.captureScreenshot')).data, 'base64');
+      writeFileSync(`${out}/${name}.png`, picture);
+      return picture.length;
     },
     async press(code, hold = 0.15) {
       const key = {key: code === 'ControlLeft' ? 'Control' : code, code, windowsVirtualKeyCode: KEYS[code]};
