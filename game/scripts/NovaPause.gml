@@ -212,6 +212,7 @@ function NovaPause_Draw() {
 function NovaPause_DrawOver() {
     NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha));
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaMenu_Fit();
     if (OptionsOpen) NovaOptions_Draw(Options, Alpha);
     else {
         NovaMenu_Appear("pause", Alpha);

@@ -113,7 +113,7 @@ void Graphics::use_target(const Target& target) {
     state_.clip = target.clip;
     matrix_[kView] = target.view;
     matrix_[kProjection] = target.projection;
-    changed_ = matrices_changed_ = true;
+    change_matrices();
 }
 
 bool Graphics::set_target(int surface) {
@@ -159,9 +159,23 @@ Rectangle Graphics::visible() const {
     return seen;
 }
 
+bool Graphics::is_beside(const Vertex* corners, int count) {
+    if (!recordings_.empty()) return false;
+    if (!seen_) seen_ = visible();
+    const Rectangle& seen = *seen_;
+    const auto all = [&](auto is_past) { return std::all_of(corners, corners + count, is_past); };
+    return all([&](const Vertex& at) { return at.x <= seen.left; }) || all([&](const Vertex& at) { return at.x >= seen.right; }) ||
+           all([&](const Vertex& at) { return at.y <= seen.top; }) || all([&](const Vertex& at) { return at.y >= seen.bottom; });
+}
+
 void Graphics::set_matrix(MatrixKind kind, const Matrix& matrix) {
     matrix_[kind] = matrix;
+    change_matrices();
+}
+
+void Graphics::change_matrices() {
     changed_ = matrices_changed_ = true;
+    seen_.reset();
 }
 
 // --- State -----------------------------------------------------------------------------------------------------------
@@ -222,7 +236,7 @@ void Graphics::set_settings(const Settings& settings) {
     std::copy_n(settings.matrix, 3, matrix_);
     std::copy_n(settings.stage_textures, Shader::kStages, stage_textures_);
     std::copy_n(settings.stage_sampling, Shader::kStages, stage_sampling_);
-    changed_ = matrices_changed_ = true;
+    change_matrices();
 }
 
 // --- Shaders ---------------------------------------------------------------------------------------------------------

@@ -124,10 +124,20 @@ void Rain::land(const Drop& drop) {
 
 // Seven of ten are only a short light on the wet ground. The others throw up water that falls apart.
 void Rain::splash(const Cover& at, bool large, float strength) {
+    if (!at.level) return burst(at, large, strength);
     const bool jumps = large || dice_.roll() < 0.12f;
     trace(Trace::kTick, at, jumps ? 1.3f : 0.9f, jumps ? 4 : 3, strength);
     if (large || dice_.roll() < 0.4f) trace(Trace::kRing, at, large ? 2.4f : 1.5f, large ? 9 : 6, strength * 0.6f);
     if (jumps) add_beads(at, large ? 7 : 3, large ? 0.42f : 0.34f, large ? 1.15f : 0.85f, 0.30f, strength);
+}
+
+// Upright stone and wood hold no water. It bursts away from them, and some of it runs down.
+void Rain::burst(const Cover& at, bool large, float strength) {
+    constexpr float kFar = 0.5f;
+    const Cover before{at.on, at.x, at.y + kFar, at.z};
+    trace(Trace::kSpray, before, large ? 1.0f : 0.6f, 4, strength * 0.7f);
+    if (large || dice_.roll() < 0.14f) add_beads(before, large ? 4 : 2, 0.36f, 0.5f, 0.24f, strength * 0.8f);
+    if (dice_.roll() < (large ? 0.8f : 0.22f)) trace(Trace::kRun, before, dice_.between(1.4f, 2.8f), static_cast<int>(dice_.between(22, 48)), strength * 0.6f);
 }
 
 // Fine rain makes waves that are as quick as they are small. One sees them best where the sky is seen in the water.
@@ -196,7 +206,7 @@ void Rain::add_beads(const Cover& at, float count, float out, float up, float wi
         bead.across = std::cos(turn) * far + Wind::kAcross * out * 0.3f;
         bead.down = std::sin(turn) * far + Wind::kDown * out * 0.3f;
         bead.up = up * dice_.between(0.5f, 1.2f);
-        bead.floor = at.on == Cover::kLeaves || at.on == Cover::kFigure ? at.z - 7 : at.z;
+        bead.floor = at.on == Cover::kLeaves || at.on == Cover::kFigure || !at.level ? at.z - 7 : at.z;
         bead.wide = wide * (0.55f + 0.8f * heavy);
         bead.strength = strength;
         bead.life = 6 + static_cast<int>(7 * part);

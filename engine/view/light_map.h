@@ -12,6 +12,7 @@
 #include "view/quality.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/shadows.h"
 
 namespace beyond {
 
@@ -21,13 +22,13 @@ public:
 
     void open(Quality quality);
     void close();
-    // `shadows` is their canvas.
-    void draw(const Frame& frame, int shadows);
+    void draw(const Frame& frame, const Shadows& shadows);
     int canvas() const { return canvas_; }  // 0 if there is none
 
 private:
-    void draw_floor(const Frame& frame, bool upper, int shadows);
-    void draw_coarse(const Frame& frame, bool upper);
+    void draw_floor(const Frame& frame, bool upper, const Shadows& shadows);
+    void draw_coarse(const Frame& frame, bool upper, const Shadows& shadows);
+    void put_walls(const Shadows& shadows, bool upper);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

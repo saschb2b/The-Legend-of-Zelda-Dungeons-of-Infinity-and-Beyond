@@ -194,7 +194,7 @@ Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
     };
     const auto each = [&](double from, auto&& visit) {
         for (double y = from; y < camera.south(); y += kStep) {
-            for (double x = camera.x - kBeside; x < camera.x + camera.width() + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y));
+            for (double x = camera.x - kBeside; x < camera.x + camera.width() + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y, camera.eye()));
         }
     };
     each(camera.north(), [&](double x, double y, const Cover& cover) {

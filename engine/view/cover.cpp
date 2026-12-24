@@ -1,6 +1,8 @@
 #include "view/cover.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "view/rooms.h"
 
@@ -27,7 +29,18 @@ bool is_empty(const Prop& prop, double part, double rise) {
 }
 
 Cover standing(Matter::Kind matter, double x, double y, double z, double rise) {
-    return {made_of(matter), static_cast<float>(x), static_cast<float>(y), static_cast<float>(z + rise * kSolidRise)};
+    Cover cover{made_of(matter), static_cast<float>(x), static_cast<float>(y), static_cast<float>(z + rise * kSolidRise)};
+    cover.level = false;
+    return cover;
+}
+
+// Whether the edges of a top are so far away that a ring can open there.
+bool has_room(const Props& props, int plane, double x, double y) {
+    constexpr double kFar = 3;
+    const auto is_top = [&](double at_x, double at_y) {
+        return props.cell(plane, static_cast<int>(std::floor((at_x - props.x) / kTile)), static_cast<int>(std::floor((at_y - props.y) / kTile))).prop.is_top();
+    };
+    return is_top(x - kFar, y) && is_top(x + kFar, y) && is_top(x, y + kFar);
 }
 
 // What lies over the player: crowns and roofs.
@@ -40,6 +53,7 @@ bool find_over(const RoomModel& room, double x, double y, Cover& cover) {
         Spot spot;
         if (!props.find_roof(x, y, spot)) return false;
         cover = {Cover::kStone, static_cast<float>(x), static_cast<float>(spot.y), static_cast<float>(spot.z)};
+        cover.level = has_room(props, Props::kOver, x, y);
         return true;
     }
     if (!cell.prop.stands()) return false;
@@ -60,22 +74,71 @@ bool find_standing(const RoomModel& room, double x, double y, bool low, Cover& c
     const PropCell &upper = props.cell(Props::kUpper, column, row), &cell = low || upper.prop.shape == Prop::kFlat ? props.cell(Props::kLower, column, row) : upper;
     if (is_empty(cell.prop, across - column, spot.foot - y)) return false;
     cover = standing(cell.matter, x + spot.aside, spot.y, spot.z, spot.foot - y);
+    if (cell.prop.is_top()) cover.level = has_room(props, low || upper.prop.shape == Prop::kFlat ? Props::kLower : Props::kUpper, x, y);
     return true;
+}
+
+// What the flat picture shows there.
+Cover find_cover(const RoomModels& rooms, const RoomModel& room, double x, double y) {
+    Cover cover;
+    if (find_over(room, x, y, cover)) return cover;
+    const bool low = rooms.is_low(x, y);
+    if (find_standing(room, x, y, low, cover)) return cover;
+    Walls::Place place;
+    if (rooms.find_place(x, y, low, place)) {
+        constexpr double kEdge = 0.5;
+        cover = {Cover::kStone, static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.z)};
+        cover.level = place.z > rooms.height_at(x, y, low) - kEdge;
+        return cover;
+    }
+    cover = {made_of(rooms.matter_at(x, y, low)), static_cast<float>(x), static_cast<float>(y), static_cast<float>(rooms.height_at(x, y, low))};
+    if (rooms.has_liquid(x, y)) cover.on = Cover::kWater;
+    return cover;
 }
 
 }  // namespace
 
-Cover cover_at(const RoomModels& rooms, double x, double y) {
+Cover cover_at(const RoomModels& rooms, double x, double y, const TiltedCamera::Way& eye) {
     const RoomModel* const room = rooms.room_at(x, y);
-    Cover cover;
-    if (!room || find_over(*room, x, y, cover)) return cover;
-    const bool low = rooms.is_low(x, y);
-    if (find_standing(*room, x, y, low, cover)) return cover;
-    Walls::Place place;
-    if (rooms.find_place(x, y, low, place)) return {Cover::kStone, static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.z)};
-    cover = {made_of(rooms.matter_at(x, y, low)), static_cast<float>(x), static_cast<float>(y), static_cast<float>(rooms.height_at(x, y, low))};
-    if (rooms.has_liquid(x, y)) cover.on = Cover::kWater;
+    if (!room) return {};
+    Cover cover = find_cover(rooms, *room, x, y);
+    for (const Props::Raised& body : room->props.raised) meet(body, eye, cover);
     return cover;
+}
+
+// Where the way from there to the eye leaves it, as far as it is inside.
+void meet(const Props::Raised& body, const TiltedCamera::Way& eye, Cover& cover) {
+    if (cover.on == Cover::kNothing) return;
+    const double x = cover.x - body.x, y = cover.y - body.y;
+    if (cover.z >= body.high) {
+        // Other stones stand on top of a tower.
+        cover.level = cover.level && !(body.round && std::hypot(x, y) < body.wide);
+        return;
+    }
+    const double across = static_cast<double>(eye.x) - cover.x, down = static_cast<double>(eye.y) - cover.y;
+    double enters = 0, leaves = std::numeric_limits<double>::infinity();
+    if (body.round) {
+        const double far = across * across + down * down, half = (x * across + y * down) / far, rest = half * half - (x * x + y * y - body.wide * body.wide) / far;
+        if (rest <= 0) return;
+        enters = -half - std::sqrt(rest);
+        leaves = -half + std::sqrt(rest);
+    } else {
+        const double from[2] = {x, y}, way[2] = {across, down}, size[2] = {body.wide, body.deep};
+        for (int i = 0; i < 2; i++) {
+            if (std::fabs(way[i]) < 1e-6) {
+                if (std::fabs(from[i]) >= size[i]) return;
+                continue;
+            }
+            const double one = (-size[i] - from[i]) / way[i], other = (size[i] - from[i]) / way[i];
+            enters = std::max(enters, std::min(one, other));
+            leaves = std::min(leaves, std::max(one, other));
+        }
+    }
+    const double over = (body.high - cover.z) / (static_cast<double>(eye.z) - cover.z);  // there it is as high as that
+    if (leaves <= 0 || enters >= leaves || enters >= over) return;
+    const float part = static_cast<float>(std::min(leaves, over));
+    cover = {Cover::kStone, cover.x + (eye.x - cover.x) * part, cover.y + (eye.y - cover.y) * part, cover.z + (eye.z - cover.z) * part};
+    cover.level = false;
 }
 
 }  // namespace beyond

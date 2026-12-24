@@ -31,7 +31,7 @@ function NovaVista_DrawHero(x, y, walk = -1) {
     NovaVista_Begin();
     draw_sprite_part(sheet, 0, body[0], body[1], 16, 16, left, top + 8);
     draw_sprite_part(sheet, 0, 32, 0, 16, 16, left, top + down);
-    draw_sprite_part(sNovaPlace, 0, 434, 126, 9, 14, left + 13, top + 11 + swing);
+    draw_sprite(sNovaLantern, 0, left + 13, top + 11 + swing);
     NovaVista_Hero(floor(x), floor(y), 10, 9 - swing);
 }
 

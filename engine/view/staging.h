@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 #include "view/rooms.h"
 #include "view/stage.h"
@@ -26,9 +27,17 @@ public:
     void clear();
     const Stage& stage() const { return stage_; }
 
-    // Whom it knows: the hero, what plays his death and his return, the night in front of the castle, the frog there, a message, and the
-    // place where the castle's wall can be blown open.
-    enum Actor { kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kActors };
+    // Whom it knows: the hero, what plays his death and his return, the night in front of the castle, the frog there, a message, the place
+    // where the castle's wall can be blown open, chests, whatever he can pick up, what keeps him in a room, what else a switch can show, a
+    // curse, a fairy over her water, torches, the first boss with all that belongs to it, what bosses leave behind, a tent and its fire,
+    // the queen of the fairies, what changes the whole picture, the other bosses, what opens the last gate and ends the game, a gem that
+    // is thrown into a pond with who lives in there, all who talk to him, and machines with a game.
+    enum Actor {
+        kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy, kTorch,
+        kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
+        kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kActors
+    };
 
 private:
     // --- What the game says ------------------------------------------------------------------------------------------
@@ -39,6 +48,8 @@ private:
     Place place_of(Instance& thing) const;
     int floor() const;                  // the game's number of it
     bool saves() const;                 // whether this is a room between two floors
+    // The edges of the picture, in the colours of this area and a little of that light. It can be another time of the day there.
+    void dissolve(float much, const Colour& shine, const Colour& light = {1, 1, 1});
 
     // --- The ways: staging.cpp ---------------------------------------------------------------------------------------
     void go_down();
@@ -51,8 +62,116 @@ private:
     void talk();
     void open_wall();
     void arrive();
+    // --- Doors: staging_doors.cpp ------------------------------------------------------------------------------------
+    struct Way {
+        enum Goes : uint8_t { kRests, kFalls, kOpens, kIsFound };
+        int door;                       // the game's number
+        Door::Status status;
+        Goes goes;                      // what it did last,
+        int age;                        // and for how many pictures
+        Ease shines = {};               // the light that falls in through it
+        bool seen = true;               // in this picture
+    };
+    void watch_doors();
+    void turn(Way& way, const Door& door);
+    void hold_breath();
+    void shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far);
+    void let_in(const Place& room, const Colour& light, float far);
+    void add_dust(const WallFrame& frame, int count, float much);
+    void add_crumbs(const WallFrame& frame, int count);
+    void unlock(const WallFrame& frame);
+    void watch_hidden();
+    void appear();
+    void show_hidden();
+    // --- What he finds: staging_finds.cpp ----------------------------------------------------------------------------
+    void find_something();
+    static Colour light_of_find(int kind, int number);
+    Instance* look_for_find(bool opens, bool holds) const;
+    void look_for_chest();
+    void take_up(Instance& item);
+    void give();
+    void show_chest(bool is_full);
+    void show_find(bool is_there, bool waits);
+    void add_glint(float aside, float size);
     // --- What becomes of the hero: staging_states.cpp ----------------------------------------------------------------
     void die();
+    void put_out(float last, float now);
+    void heal();
+    void curse();
+    void add_wisp(const Place& from, float over, float goes);
+    void sink_in();
+    void set_free();
+    void shine();
+    void fall();
+
+    // --- Bosses: staging_bosses.cpp ----------------------------------------------------------------------------------
+    enum Phase : uint8_t { kNoBoss, kWaits, kWakes, kFights, kRages, kBreaks, kIsOver };
+    enum BossKind : uint8_t { kStoneKnights, kSandWorms, kBigWormAlone, kLastWizard, kBossKinds };
+    struct Tones {
+        Colour waits, first;            // of the room while nothing happens yet, and of the only light in it
+        Colour fights, eyes;            // of the room in the fight, and of what looks at him
+        Colour rages, fury;             // of the room when it is furious, and of the light that comes from it
+        Colour over;                    // of the room afterwards
+        Colour stone, dust;             // what comes down from the vault
+    };
+    static const Tones kTones[];
+    struct Burst {
+        int instance;                   // the game's number
+        Place at;
+        int age;
+        float much;
+    };
+    Phase look_at_boss();
+    void fight();
+    void shine_down();
+    void add_mote(float x, float y, float z, const Colour& colour);
+    void add_debris(const Place& around, float wide, float deep);
+    void stomp(const Place& at, float much);
+    void burst(int instance, const Place& at, float much);
+    void show_bursts();
+    void show_reward();
+    // --- Each of them: staging_fights.cpp ----------------------------------------------------------------------------
+    Phase look_at_knights(Instance& knights);
+    Phase look_at_worms(Instance& worms);
+    Phase look_at_big_worm(Instance& worm);
+    Phase look_at_wizard(Instance& wizard);
+    void face_knights();
+    void face_worms();
+    void face_big_worm();
+    void face_wizard();
+    void add_eye(const Instance& of, float x, float y, float wide, const Colour& colour);
+    void pour_sand(const Place& at);
+    void throw_sand(const Place& at, int count, float wide, float high);
+    void add_dust_of(const Place& at, float much);
+    void draw_in(const Place& to, float over, float far);
+    void add_rings(const Place& at, bool runs_in, const Colour& colour);
+
+    // --- The end of the adventure: staging_ending.cpp ----------------------------------------------------------------
+    void open_gate();
+    void strike_gate(const Place& at);
+    void find_peace();
+
+    // --- Where he rests and wishes: staging_places.cpp ---------------------------------------------------------------
+    void rest();
+    void wish();
+    void play();
+    void vanish();
+    void shock(float part);
+
+    // --- Out into the open, and by the pond: staging_village.cpp -----------------------------------------------------
+    bool leads_out(const Door& door) const;
+    void step_out();
+    void greet();
+    void bargain();
+    void splash(const Place& at, int count, float much, const Colour& colour);
+    void add_ripple(const Place& at, int age, const Colour& colour, float strong);
+
+    // --- Who talks to him: staging_people.cpp ------------------------------------------------------------------------
+    void listen();
+    void haunt();
+    void mourn();
+
+    static float ground(const void* self, float x, float y, bool& low);
 
     World& world_;
     const RoomModels& rooms_;
@@ -62,6 +181,7 @@ private:
     int64_t time_ = 0;                  // counts the pictures
 
     Ease arrives_;                      // he comes down the stairs
+    float walked_ = 0;                  // how far he has walked between two floors
     Ease opens_{1};                     // the night, after the beginning of an adventure
     Ease strikes_;                      // a lightning, and what is left of its light
     Ease near_frog_, talks_;
@@ -72,9 +192,105 @@ private:
     Ease storm_;                        // the cold light that comes into the castle with him
     bool from_storm_ = false;
     float leads_ = -1;                  // which way that hole leads in: to the north
+    struct {
+        int instance = 0, kind = -1;    // the game's numbers of the thing and of its class. 0: there is none
+        int age = 0;                    // in pictures
+        float much = 1;                 // how much it matters, from 0 to 1
+        Colour colour;                  // of its light
+        Place at;                       // on the floor below it,
+        float over = 0;                 // and so many rows of the flat picture higher
+        Ease there, shines;             // the light on him, and the rays
+    } find_;
+    struct {
+        int instance = 0;
+        Place at;                       // the middle of its opening,
+        float wide = 7;                 // half as wide as that is
+        Ease shines;
+    } chest_;
+    bool opens_chest_ = false;
+    Ease near_;
+    static constexpr int kThreads = 3;
+    std::vector<Way> ways_;             // those of the rooms that are awake
+    int landed_ = 1000;                 // pictures since a door hit the floor
+    Ease held_, relief_;                // the room holds its breath, and breathes out
+    std::vector<int> hidden_[2];        // things that cannot be seen, in the last picture and in this one
+    struct {
+        int instance = 0, age = 0;      // what has just appeared, and for how many pictures it is there
+        float wide = 8;
+        Place at;
+    } shown_;
+    Particles sparks_{240};             // that belong to these moments
     Ease hurt_;
     Spotlight dying_;
+    Ease goes_dark_;                    // the fires around him go out, the furthest first
     Ease lives_;                        // the light in which he comes back
+    Ease heals_, warms_;                // a fairy talks to him, and her light is in him
+    Place healer_;                      // the water below her
+    Ease cursed_;
+    bool was_cursed_ = false;
+    struct {
+        Place at;                       // who laughs at him, over a place of the floor
+        float over = 0;
+        bool is_in_him = false;         // and then he is gone
+    } laughs_;
+    struct {
+        BossKind kind = kStoneKnights;
+        Phase phase = kNoBoss;
+        int age = 0;                    // of that, in pictures
+        Place at, first;                // the middle of all of it, and where that was before the fight
+        float high = 0;                 // how high it has jumped, or which way it looks
+        Ease waits, awake, rages, over;
+        std::vector<Place> lit;         // where light falls through holes in the vault,
+        int floor = -1;                 // on which floor that is,
+        float falls = 0;                // and how much of it does
+        Place threads[kThreads];        // where sand trickles from the vault
+        bool is_away = false;           // the wizard, between two places
+        Ease gathers, shows;            // and what he does with the light
+    } boss_;
+    std::vector<int> holes_;            // that the worms have made, by the game's numbers
+    std::vector<Burst> bursts_;
+    Ease dusk_, night_;                 // he is asked whether he wants to rest, and does it
+    Ease gate_;                         // the crystals stand before the last gate
+    Place gate_at_;
+    int gate_hits_ = 0;                 // how many have struck it
+    int struck_ = 1000;                 // and how many pictures ago the last one did
+    Ease peace_;                        // the wizard is dead
+    Ease wishes_, gives_;               // she comes, and leaves something
+    Place gifts_;                       // the middle between the two
+    Place pond_;                        // the middle of the water into which he has thrown the stone
+    int under_sky_ = -1, last_floor_ = -1;  // whether he is in the open. -1: nobody knows yet
+    Ease blinded_, dims_;               // he has just come out there, or in
+    Ease greets_;                       // the floor to which he has come
+    struct {
+        Place at;                       // of the water below it
+        Colour colour;
+        bool flies = false;
+        int age = 1000;                 // pictures since it has sunk
+    } gem_;
+    Ease rises_;                        // somebody comes up from the pond
+    Ease listens_;                      // somebody talks to him
+    struct {
+        Place at;
+        int manner = 0;                 // how it looks around him
+    } partner_;
+    struct {
+        Place at;
+        bool is_up = false;
+    } deep_;
+    Ease plays_;
+    struct {
+        Place at;
+        Colour light;
+    } screen_;                          // of the machine at which he stands
+    Ease remembers_, dreams_;           // an old woman hears a letter, and thinks of who has written it
+    struct {
+        Ease there;
+        Colour colour;                  // of its light
+        Place at;                       // where he was in the last picture
+    } star_;
+    bool falls_ = false;                // over an edge
+    static constexpr int kFreed = 170;
+    int freed_ = kFreed;                // pictures since he is rid of it
 };
 
 }  // namespace beyond

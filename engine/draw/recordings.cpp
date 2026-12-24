@@ -171,4 +171,27 @@ Graphics::Extent Graphics::extent_of(const Recording& recording, int shader, int
     return extent;
 }
 
+Graphics::Mark Graphics::mark_of(const Recording& recording, double left, double top) const {
+    Mark mark;
+    const auto add = [&](uint64_t number) {
+        mark.sum = (mark.sum ^ number) * 0x9E3779B97F4A7C15u;
+        mark.sum ^= mark.sum >> 29;
+    };
+    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+        const Command& kept = recorded_[i];
+        if (kept.kind != Command::kQuads || kept.state.target != recording.target) continue;
+        const float* const world = matrices_[kept.state.matrices].world.at;
+        add(static_cast<uint64_t>(kept.state.textures[0]));
+        for (const Vertex *corner = vertices_.data() + kept.first, *const end = corner + kept.count; corner < end; corner++) {
+            const double x = corner->x * world[0] + corner->y * world[4] + world[12] - left, y = corner->x * world[1] + corner->y * world[5] + world[13] - top;
+            uint32_t from[2];
+            std::memcpy(from, &corner->u, sizeof from);
+            add(static_cast<uint64_t>(from[0]) << 32 | from[1]);
+            add(static_cast<uint64_t>(std::lround(x) + 4096) << 32 | static_cast<uint32_t>(std::lround(y) + 4096));
+            mark.plain = mark.plain && corner->colour == 0xffffffff;
+        }
+    }
+    return mark;
+}
+
 }  // namespace beyond

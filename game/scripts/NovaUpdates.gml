@@ -1,18 +1,15 @@
 // Which version this is, and the page that installs a newer one. These are functions of oMenu.
-// The page only asks: a helper beside the game looks for the newest version, loads it, and installs it after the game has closed.
-// The two talk through files in the folder of the saves.
+// The page only shows and asks. The program looks for the newest version, loads it, and puts it into its own place when it ends
+// (engine/docs/PLATFORMS.md, "Updates").
 
 #macro NovaUpdate_Rows 8
 #macro NovaUpdate_Width 318
 
-// "v2.2.4". A build outside an installation has no such file and is called "dev".
-global.NovaVersion = "dev";
-if (file_exists("patch-version.txt")) {
-    var version_file = file_text_open_read("patch-version.txt");
-    var version = string_trim(file_text_read_string(version_file));
-    file_text_close(version_file);
-    if (version != "") global.NovaVersion = "v" + version;
-}
+enum NovaNote { Text, Version, Heading, Point, More } // a line of the notes: More is the rest of a point
+
+// "v2.3.0". A build that is no release has no number and is called "dev".
+global.NovaVersion = beyond_version();
+if (global.NovaVersion != "dev") global.NovaVersion = "v" + global.NovaVersion;
 
 // Small beside the hints of the title and of the main menu
 function NovaVersion_Draw(px, py, alpha, color) {
@@ -27,132 +24,142 @@ function NovaVersion_Draw(px, py, alpha, color) {
     draw_set_alpha(1);
 }
 
-function NovaUpdate_State() {
-    return {open: false, id: "", ticks: 0, page: 0, notes: "", lines: [], state: "idle", message: "", status: {}};
-}
-
-function NovaUpdate_Set(state, message) {
-    Update.state = state;
-    Update.message = message;
-}
-
-function NovaUpdate_Request(action, keep_id = false) {
-    if (!keep_id) Update.id = string(current_time) + "-" + string(irandom(1000000));
-    var handle = file_text_open_write("nova-update-request.tmp");
-    file_text_write_string(handle, json_stringify({id: Update.id, action: action}));
-    file_text_close(handle);
-    if (file_exists("nova-update-request.json")) file_delete("nova-update-request.json");
-    file_rename("nova-update-request.tmp", "nova-update-request.json");
-    Update.ticks = 0;
-}
-
-function NovaUpdate_Check() {
-    NovaUpdate_Set("checking", "Checking for updates...");
-    NovaUpdate_Request("check");
-}
+// `now` is what the program says: state, message, percent, installed, available, notes
+function NovaUpdate_State() { return {open: false, page: 0, notes: "", pages: [[]], now: beyond_update_state()}; }
 
 function NovaUpdate_Open() {
     Update.open = true;
     Update.page = 0;
-    NovaUpdate_Check();
+    beyond_update("check");
     input_clear_momentary(true);
 }
 
-// Reads the helper's answer. One that cannot be read leaves the page as it is, so it can still be closed.
-function NovaUpdate_Poll() {
-    if (!file_exists("nova-update-status.json")) return;
-    var handle = file_text_open_read("nova-update-status.json");
-    var contents = file_text_read_string(handle);
-    file_text_close(handle);
-    try {
-        var status = json_parse(contents);
-        if (is_struct(status) && variable_struct_exists(status, "id") && status.id == Update.id) {
-            Update.status = status;
-            NovaUpdate_Set(status.state, status.message);
-        }
-    } catch (error) {
-    }
-}
-
-// Something the helper may have told
-function NovaUpdate_Told(name, otherwise = "") {
-    return variable_struct_exists(Update.status, name) ? variable_struct_get(Update.status, name) : otherwise;
-}
-
-function NovaUpdate_Pages() { return max(1, ceil(array_length(Update.lines) / NovaUpdate_Rows)); }
+function NovaUpdate_Pages() { return array_length(Update.pages); }
 
 function NovaUpdate_Step(close) {
     if (close) {
-        NovaUpdate_Request("cancel");
+        beyond_update("cancel");
         Update.open = false;
         input_clear_momentary(true);
         return;
     }
-    Update.ticks++;
-    if (Update.ticks mod 10 == 0) NovaUpdate_Poll();
-    switch (Update.state) {
-        case "available":
-            NovaUpdate_WrapNotes();
-            var turn = (input_check_pressed("nova_bag_next") || input_check_pressed("right")) - (input_check_pressed("nova_bag_previous") || input_check_pressed("left"));
-            Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);
-            break;
-        case "checking": case "downloading":
-            if (Update.ticks > 60 * (Update.state == "checking" ? 30 : 420)) {
-                NovaUpdate_Request("cancel");
-                NovaUpdate_Set("error", "Update timed out. Please try again.");
-            }
-            break;
-        case "ready":
-            NovaUpdate_Request("restart", true);
-            game_end();
-            return;
+    Update.now = beyond_update_state();
+    var state = Update.now.state;
+    if (state == "ready") {
+        beyond_update("restart");
+        game_end();
+        return;
+    }
+    if (state == "available") {
+        NovaUpdate_WrapNotes();
+        var turn = (input_check_pressed("nova_bag_next") || input_check_pressed("right")) - (input_check_pressed("nova_bag_previous") || input_check_pressed("left"));
+        Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);
     }
     if (!input_check_pressed("menu_input")) return;
-    if (Update.state == "available") {
-        NovaUpdate_Set("downloading", "Downloading update...");
-        NovaUpdate_Request("install");
-    } else if (Update.state != "checking" && Update.state != "downloading") NovaUpdate_Check();
+    if (state == "available") beyond_update("install");
+    else if (state != "checking" && state != "downloading") beyond_update("check");
     input_clear_momentary(true);
 }
 
-// Breaks the release notes into lines of the page
+// Breaks the release notes into pages of lines
 function NovaUpdate_WrapNotes() {
-    var notes = NovaUpdate_Told("notes");
+    var notes = Update.now.notes;
     if (notes == "") notes = "No release notes were provided.";
     if (notes == Update.notes) return;
     NovaUI_Init();
     Update.notes = notes;
-    Update.lines = NovaUI_Lines(string_replace_all(string_replace_all(notes, "{", "("), "}", ")"), NovaUpdate_Width, 0.95);
+    Update.pages = NovaUpdate_Arrange(NovaUpdate_ReadNotes(notes));
     Update.page = 0;
 }
 
+// A line begins with # if it is the number of a version, with ## if it is a heading, and with - if it is a point of a list.
+// Answers {text, kind} for every line of the page
+function NovaUpdate_ReadNotes(notes) {
+    var lines = [];
+    var parts = string_split(notes, "\n");
+    for (var i = 0; i < array_length(parts); i++) {
+        var text = parts[i];
+        var kind = NovaNote.Text;
+        switch (string_copy(text, 1, string_pos(" ", text))) {
+            case "# ": kind = NovaNote.Version; break;
+            case "## ": kind = NovaNote.Heading; break;
+            case "- ": kind = NovaNote.Point; break;
+        }
+        if (kind != NovaNote.Text) text = string_delete(text, 1, string_pos(" ", text));
+        text = string_replace_all(string_replace_all(text, "{", "("), "}", ")"); // curly brackets mark words in our own texts
+        if (text == "") {
+            var last = array_length(lines) - 1;
+            if (last >= 0 && lines[last].text != "" && NovaUpdate_RowsBelow(lines[last]) == 0) array_push(lines, {text: "", kind: NovaNote.Text});
+            continue;
+        }
+        if (NovaUpdate_StandsApart(lines, kind)) array_push(lines, {text: "", kind: NovaNote.Text});
+        var rows = NovaUI_Lines(text, NovaUpdate_Width - (kind == NovaNote.Point ? 11 : 0), 0.95);
+        for (var row = 0; row < array_length(rows); row++) array_push(lines, {text: rows[row], kind: kind == NovaNote.Point && row > 0 ? NovaNote.More : kind});
+    }
+    return lines;
+}
+
+// Versions and headings have an empty line above them, only the first heading stands right below its version
+function NovaUpdate_StandsApart(lines, kind) {
+    if (array_length(lines) == 0 || (kind != NovaNote.Version && kind != NovaNote.Heading)) return false;
+    var last = lines[array_length(lines) - 1];
+    return last.text != "" && last.kind != NovaNote.Version;
+}
+
+// How many more rows have to fit on the page of a line. No heading stands alone at the end of one
+function NovaUpdate_RowsBelow(line) { return line.kind == NovaNote.Version ? 2 : (line.kind == NovaNote.Heading ? 1 : 0); }
+
+// A page never begins with an empty line
+function NovaUpdate_Arrange(lines) {
+    var pages = [[]];
+    for (var i = 0; i < array_length(lines); i++) {
+        var page = pages[array_length(pages) - 1];
+        var rows = array_length(page);
+        if (rows == 0 && lines[i].text == "") continue;
+        if (rows >= NovaUpdate_Rows - NovaUpdate_RowsBelow(lines[i])) {
+            if (lines[i].text == "") continue;
+            page = [];
+            array_push(pages, page);
+        }
+        array_push(page, lines[i]);
+    }
+    return pages;
+}
+
 function NovaUpdate_Draw() {
+    Update.now = beyond_update_state(); // it may have answered since the step
+    var state = Update.now.state;
     var menu = NovaMenu_Layout();
     var left = menu.left + 16;
     var right = menu.right - 16;
     NovaMenu_Heading("Updates");
     NovaUI_Panel(menu.left, menu.top, menu.width, 40);
-    var available = NovaUpdate_Told("available");
+    var available = Update.now.available;
     var py = menu.top + (available == "" ? 13 : 6);
     NovaUI_Text(left, py, "Installed", 0.9, NovaQuiet);
-    NovaUI_Text(left + 56, py - 1, NovaUpdate_Told("installed", global.NovaVersion), 1, c_white);
+    NovaUI_Text(left + 56, py - 1, Update.now.installed, 1, c_white);
     if (available != "") {
         NovaUI_Text(left, py + 15, "Available", 0.9, NovaQuiet);
         NovaUI_Text(left + 56, py + 14, available, 1, NovaGold);
     }
-    if (Update.state == "available") {
+    // The program says something here where it cannot install a version by itself
+    var opens_page = state == "available" && Update.now.message != "";
+    if (opens_page) {
+        var said = NovaUI_Lines(Update.now.message, 130, 0.9);
+        for (var i = 0; i < min(2, array_length(said)); i++) NovaUI_Text(right, menu.top + 6 + i * 15, said[i], 0.9, NovaCream, 1);
+    } else if (state == "available") {
         NovaUI_Text(right, menu.top + 6, "Restarts to install.", 0.9, NovaCream, 1);
         NovaUI_Text(right, menu.top + 21, "Your saves stay.", 0.9, NovaCream, 1);
     }
 
     var top = menu.top + 48;
     NovaUI_Panel(menu.left, top, menu.width, menu.bottom - top);
-    if (Update.state == "available") NovaUpdate_DrawNotes(left, right, top + 7);
+    if (state == "available") NovaUpdate_DrawNotes(left, right, top + 7);
     else NovaUpdate_DrawState(left, right, top);
 
     var prompts = [];
-    if (Update.state == "available") array_push(prompts, NovaHint_Select("Install"));
-    else if (Update.state != "checking" && Update.state != "downloading" && Update.state != "ready") array_push(prompts, NovaHint_Select("Check again"));
+    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open page" : "Install"));
+    else if (state != "checking" && state != "downloading" && state != "ready") array_push(prompts, NovaHint_Select("Check again"));
     NovaMenu_Hints(prompts);
 }
 
@@ -168,23 +175,34 @@ function NovaUpdate_DrawNotes(left, right, py) {
         var previous = NovaBinding("nova_bag_previous");
         NovaUI_Glyph(previous, px - 44 - NovaUI_GlyphWidth(previous, 15), py + 8, 15);
     }
-    for (var row = 0; row < NovaUpdate_Rows; row++) {
-        var index = Update.page * NovaUpdate_Rows + row;
-        if (index < array_length(Update.lines)) NovaUI_Text(left, py + 20 + row * 16, Update.lines[index], 0.95, NovaCream);
+    var lines = Update.pages[Update.page];
+    for (var row = 0; row < array_length(lines); row++) {
+        var line = lines[row];
+        var line_y = py + 19 + row * 15.7;
+        var indent = line.kind == NovaNote.Point || line.kind == NovaNote.More ? 11 : 0;
+        if (line.kind == NovaNote.Point) NovaUI_Fill(left + 1.5, line_y + 5, 4.5, 4.5, NovaGold, 0.9, 2.25);
+        var color = line.kind == NovaNote.Version ? NovaGold : (line.kind == NovaNote.Heading ? c_white : NovaCream);
+        NovaUI_Text(left + indent, line_y, line.text, 0.95, color);
     }
 }
 
-// What is going on: a search, a download with its bar, or the result
+// What is going on, over the chest with the update: a search, a download with its bar, or the result
 function NovaUpdate_DrawState(left, right, top) {
-    var busy = Update.state == "checking" || Update.state == "downloading" || Update.state == "ready";
-    var lines = NovaUI_Lines(Update.message, right - left - 20, 1.1);
-    var py = top + 62 - array_length(lines) * 9;
-    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, py + i * 18, lines[i], 1.1, Update.state == "error" ? NovaKeyWord : c_white, 0.5);
+    var state = Update.now.state;
+    var busy = state == "checking" || state == "downloading" || state == "ready";
+    var percent = state == "downloading" ? Update.now.percent : -1;
+    var failed = state == "error";
+    NovaStage_Draw(200, top + 122, 104, 31, 4, 0, 0, 52);
+    NovaStage_Beam(200, top + 58, top + 125, 78, failed ? 0.3 : 1, 6);
+    NovaOptions_DrawThing(sItem_Treasure, 0, 200, top + 122, 1.9, failed ? #80788C : c_white);
+
+    var lines = NovaUI_Lines(Update.now.message, right - left - 20, 1.1);
+    var py = top + (percent >= 0 ? 20 : 34) - array_length(lines) * 9;
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, py + i * 18, lines[i], 1.1, failed ? NovaKeyWord : c_white, 0.5);
     py += array_length(lines) * 18 + 10;
-    var percent = NovaUpdate_Told("percent", -1);
-    if (Update.state == "downloading" && percent >= 0) {
+    if (percent >= 0) {
         NovaUI_Bar(90, py, 220, 8, percent / 100);
-        NovaUI_Text(200, py + 13, string(percent) + " %", 1, NovaGold, 0.5);
+        NovaUI_Text(200, py + 13, string(percent) + "%", 1, NovaGold, 0.5);
     } else if (busy) {
         // Three small lights, one after the other
         for (var i = 0; i < 3; i++) NovaUI_Fill(200 + (i - 1) * 14 - 3, py + 2, 6, 6, NovaGold, 0.25 + 0.75 * max(0, sin(current_time / 260 - i * 0.9)), 3);

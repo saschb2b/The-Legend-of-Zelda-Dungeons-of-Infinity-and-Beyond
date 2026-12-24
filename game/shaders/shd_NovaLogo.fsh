@@ -5,9 +5,12 @@ varying vec2 v_Place;
 varying vec4 v_Letter;
 
 uniform vec4 u_Shine;  // where the gleam is in widths of the logo, its strength, how much everything glows
+uniform vec2 u_Alone;  // as long as the letters above and below the keys are missing, so is their shade
 
 void main() {
     vec4 gold = texture2D(gm_BaseTexture, v_Texel);
+    float less = 0.42 * mix(u_Alone.x, u_Alone.y, smoothstep(470.0, 526.0, v_Place.y));
+    gold.a = max(gold.a - less, 0.0) / (1.0 - less);
     float bright = dot(gold.rgb, vec3(0.30, 0.55, 0.15));
     float metal = smoothstep(0.12, 0.45, bright) * gold.a;
     float along = (v_Place.x / 1600.0 - v_Letter.g) / max(v_Letter.b, 0.004);

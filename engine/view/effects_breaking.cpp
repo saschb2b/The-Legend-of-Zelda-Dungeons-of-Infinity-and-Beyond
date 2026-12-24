@@ -67,7 +67,7 @@ void Effects::explode(const Sight& sight, double y, float size) {
         fire.size = between(5.0f, 8.5f) * size;
         fire.grows = 0.10f;
         fire.life = static_cast<int>(between(17, 30));
-        fire.fades = 0.15f;
+        fire.fades = 0.30f;
         fire.colour = kFireColour;
         fire.last = kEmber;
         add(fire);
@@ -100,7 +100,7 @@ void Effects::explode(const Sight& sight, double y, float size) {
     add_sparks(middle, static_cast<int>(18 * size), 2.9f * size, kSpark);
     add_dust(floor, 14, 27 * size, 3.2f * size, kStoneDust, 0.50f);
     add_chips(middle, 13, 1.7f * size, 3.6f, 2.0f, kStone);
-    marks_.burn(floor.x, floor.y, floor.depth.low, static_cast<int>(17 * size), 560);
+    add_soot(floor, 18 * size, 560);
     // Dust trickles from the walls that are near.
     constexpr double kNear = 90;
     for (int i = many(16); i > 0; i--) {
@@ -182,7 +182,7 @@ void Effects::crumble(const Door& door) {
     for (int i = many(44); i > 0; i--) {
         Particle stone = from_there(1.7f);
         stone.size = i % 4 == 0 ? between(2.4f, 4.2f) : between(0.5f, 2.2f);
-        stone.shape = stone.size > 1.2f ? Particle::kStone : Particle::kSquare;
+        stone.shape = stone.size > 0.6f ? Particle::kStone : Particle::kGrain;
         stone.seed = static_cast<uint8_t>(between(0, 63));
         stone.up = between(-0.2f, 1.9f);
         stone.weight = 0.19f;
@@ -216,6 +216,9 @@ void Effects::crumble(const Door& door) {
 // --- What breaks -----------------------------------------------------------------------------------------------------
 
 bool Effects::watch_pot(Sight& sight) {
+    // Of sPot: the clay one and the golden skull
+    constexpr Colour kClay[] = {{0.60f, 0.40f, 0.27f}, {0.48f, 0.29f, 0.26f}, {0.54f, 0.35f, 0.27f}}, kLip{0.70f, 0.54f, 0.20f};
+    constexpr Colour kSkull[] = {{0.66f, 0.50f, 0.19f}, {0.56f, 0.40f, 0.26f}, {0.70f, 0.58f, 0.32f}};
     if (sight.age > 0) return false;
     const double index = read(sight, known_.palette, 1);
     if (index < 1) {
@@ -223,7 +226,10 @@ bool Effects::watch_pot(Sight& sight) {
         add_chips(on(sight, sight.instance->x, sight.instance->y), 10, 1.1f, 1.8f, 1.5f, kBone);
         return false;
     }
-    break_up(sight, pot_sprite_, index - 1, sight.instance->x, sight.instance->y + 8, {});
+    const Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    const Colour(&colours)[3] = index < 2 ? kClay : kSkull;
+    add_shards(middle, 15, 8, colours);
+    add_splinters(middle, 4, 8, kLip);
     add_dust(at(sight, sight.instance->x, sight.instance->y + 6), 6, 11, 2.2f, kStoneDust, 0.42f);
     return false;
 }

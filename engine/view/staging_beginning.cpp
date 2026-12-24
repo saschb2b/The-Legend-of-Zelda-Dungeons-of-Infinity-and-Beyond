@@ -116,7 +116,7 @@ void Staging::open_wall() {
     if (!is_open_) {
         shines_ = {};
         Glow crack{Glow::kSpark, {x + 13, y + 16, 0}, 17, 0, kFire * (0.34f * flicker)};
-        crack.on = door->object;
+        crack.on = door->id;
         stage_.glows.push_back(crack);
         return;
     }
@@ -129,7 +129,7 @@ void Staging::open_wall() {
     carpet.light = kLightFromInside;
     stage_.glows.push_back(carpet);
     Glow inside{Glow::kInside, {hole_.x, hole_.y - 1, 0}, 10, 15, kFire * (0.95f * strong)};
-    inside.on = door->object;
+    inside.on = door->id;
     stage_.glows.push_back(inside);
 }
 
@@ -154,9 +154,9 @@ void Staging::arrive() {
     storm_.go(false, 1, kFades);
     storm_.part = std::max(storm_.part, 0.001f);
     const float strong = mix(kStays, 1, softly(storm_.part));
-    const Colour night = Colour{0.72f, 0.96f, 1.46f} * strong;
+    const Colour night = Colour{0.80f, 1.00f, 1.34f} * strong;  // as through the windows
     stage_.add(kLightOfTheStorm, {hole_.x, hole_.y - leads_ * 24, hole_.z}, 9, 124, night, 0.12f, Stage::kShadesOfThings);
-    Glow carpet{Glow::kCarpet, {hole_.x, hole_.y, hole_.z}, 36, leads_ * 96, Colour{0.34f, 0.45f, 0.68f} * strong};
+    Glow carpet{Glow::kCarpet, {hole_.x, hole_.y, hole_.z}, 36, leads_ * 96, Colour{0.42f, 0.51f, 0.62f} * strong};
     carpet.light = kLightOfTheStorm;
     stage_.glows.push_back(carpet);
 }

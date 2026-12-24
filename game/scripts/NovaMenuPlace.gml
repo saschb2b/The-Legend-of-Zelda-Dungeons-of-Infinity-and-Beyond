@@ -63,12 +63,14 @@ function NovaMenuPlace_Show() {
 function NovaMenuPlace_DrawLogo() {
     var width = 168;
     var there = {x: 34 + width / 2, y: -31 + NovaLogo_RingY * width / NovaLogo_Wide, width: width};
+    var fit = NovaMenu_FindFit(NovaHome_Boxes());
+    there = {x: 200 + (there.x - 200) * fit.scale + fit.shift, y: (there.y + 38) * fit.scale - 38 + fit.drop, width: width * fit.scale};
     var time = (PlaceFrom ?? 700) + PlaceTime;
     var logo = NovaTitle_Logo(time);
     if (PlaceFrom == undefined) {
         logo.x = there.x;
         logo.y = there.y;
-        logo.width = width;
+        logo.width = there.width;
     } else {
         var part = NovaTitle_Swing(PlaceTime / 40), come = NovaTitle_Smooth(0, 34, PlaceTime);
         logo.x = lerp(logo.x, there.x, part);
@@ -78,5 +80,8 @@ function NovaMenuPlace_DrawLogo() {
         logo.key = lerp(logo.key, 1, come);
         for (var i = 0; i < 3; i++) logo.letters[i] = lerp(min(logo.letters[i], 1 + 9 * logo.steps[i]), 1 + 9 * logo.steps[i], come);
     }
-    NovaTitle_DrawLogo(logo);
+    if (NovaMenu_Dissolved() > 0) {
+        var scale = logo.width / NovaLogo_Wide;
+        NovaLogo_Draw(logo.x - NovaLogo_RingX * scale, logo.y - NovaLogo_RingY * scale, logo.width, 1 - NovaMenu_Dissolved());
+    } else NovaTitle_DrawLogo(logo);
 }

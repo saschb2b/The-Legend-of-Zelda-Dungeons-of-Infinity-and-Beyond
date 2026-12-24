@@ -19,6 +19,7 @@ QuitTo = 0;
 
 User_SaveGame();
 NovaPostcard_Keep();
+NovaStatus_Keep();
 NovaSaved_Init();
 
 with(oLink){

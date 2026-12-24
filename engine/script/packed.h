@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/bytes.h"
 #include "script/memory.h"
 #include "script/text.h"
 
@@ -86,5 +87,13 @@ private:
 
 // Gives a container its content, which begins at a place in the bytes.
 void fill(Container& container, const std::shared_ptr<const Packed>& packed, size_t place);
+
+// A packed value as bytes for a file, to have it again without what it was made of. There are none if it is small or if somebody has
+// looked into it already.
+std::vector<uint8_t> write_packed(const Value& value, const Memory& memory);
+// Makes the value of these bytes. They have to be exactly those that were written, so a checksum has to go with them, and the number of
+// their form too: it rises whenever they mean something else than before. False if some are missing.
+constexpr int kPackedForm = 2;
+bool read_packed(Memory& memory, Bytes bytes, Value& value);
 
 }  // namespace beyond

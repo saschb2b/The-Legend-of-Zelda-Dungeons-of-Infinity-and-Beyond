@@ -123,7 +123,8 @@ void Lens::use_air(const Sources& from) {
     put(graphics_, "Aspect", per_height / per_width);
     put(graphics_, "HaloAt", halos);
     put(graphics_, "LampColour", colours);
-    put(graphics_, "Beams", {mood.beams.red, mood.beams.green, mood.beams.blue, mood.beam_strength});
+    // Between walls they come from the windows (sunbeams.h).
+    put(graphics_, "Beams", {mood.beams.red, mood.beams.green, mood.beams.blue, mood.beam_strength * (1 - from.lighting.between_walls())});
     put(graphics_, "Mist", from.lighting.rain() ? 0 : mood.mist);  // there it lies between the trees (fog.h)
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);

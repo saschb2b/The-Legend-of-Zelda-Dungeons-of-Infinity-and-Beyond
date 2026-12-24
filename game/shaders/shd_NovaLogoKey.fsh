@@ -4,7 +4,8 @@ varying vec2 v_Texel;
 varying vec2 v_Place;
 varying vec4 v_Letter;
 
-uniform vec4 u_Go;  // how far the ring and the keys are, 0 to 1, how much the whole ring glows, opacity
+uniform vec4 u_Go;     // how far the ring and the keys are, 0 to 1, how much the whole ring glows, opacity
+uniform vec2 u_Alone;  // as long as the letters above and below the keys are missing, so is their shade
 
 const float kRound = 6.2831853;
 
@@ -53,6 +54,8 @@ void main() {
     }
     float behind = u_Go.x - when(turn);
     gold *= step(-64.0, at.y) * step(at.y, 78.0);
+    float less = 0.42 * mix(u_Alone.x, u_Alone.y, smoothstep(-28.0, 28.0, at.y));
+    gold.a = max(gold.a - less, 0.0) / (1.0 - less);
     float bright = dot(gold.rgb, vec3(0.30, 0.55, 0.15));
     float metal = smoothstep(0.12, 0.45, bright) * gold.a;
 

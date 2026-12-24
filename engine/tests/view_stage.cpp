@@ -59,15 +59,41 @@ void test_stage() {
     stage.glows.push_back({});
     stage.castle = 1;
     stage.near = 1.2f;
+    stage.found = 7;
+    stage.ways.push_back({3, {1, 1, 1}});
+    stage.sparks.push_back({});
+    stage.lamps = 0.5f;
+    stage.light = {0.5f, 0.5f, 0.5f};
+    stage.fires = 100;
+    stage.edges = {0.5f, 4, {1, 1, 1}};
+    stage.stair.light = 1;
     stage.clear();
     check(stage.is_plain() && stage.lights.empty() && stage.glows.empty() && stage.castle == 0 && stage.near == 1 && stage.back == 0,
           "for the next picture everything is as before");
+    check(stage.found == 0 && stage.ways.empty() && stage.sparks.empty() && stage.lamps == 1 && stage.light.red == 1,
+          "nothing is held up, no light comes through a door, and nothing flies");
+    check(stage.edges.much == 0 && stage.stair.light == 0 && stage.fire_at(5000, 5000) == 1, "no mist, no stair, and all fires burn");
+
+    stage.spot.at = {100, 100, 0};
+    stage.fires = 60;
+    check(stage.fire_at(110, 100) == 1 && stage.fire_at(100, 170) == 0, "those near the place of the spotlight burn, the others are out");
+    const float close = stage.fire_at(140, 100), far = stage.fire_at(150, 100);
+    check(close < 1 && far > 0 && close > far, "and between them they get smaller");
+    stage.clear();
 
     stage.veil.much = 0.5f;
     check(!stage.is_plain(), "a veil is something to do for the lens");
     stage.clear();
     stage.turn = -0.3f;
     check(!stage.is_plain(), "a twist as well");
+
+    stage.clear();
+    stage.spot.outside = {0, 0, 0};
+    check(!stage.is_black(), "with a light around the hero the picture is not black");
+    stage.spot.inside = 0;
+    check(stage.is_black(), "without it it is");
+    stage.stair.light = 0.5f;
+    check(!stage.is_black(), "but not while one sees him on the stair");
 }
 
 void test_between() {

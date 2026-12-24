@@ -45,6 +45,8 @@ public:
         const double size = std::hypot(out_.x, out_.y);
         out_ = {out_.x / size, out_.y / size, 0};
     }
+    // Two bowls without a wall behind them
+    void add_free();
     void add();
 
 private:
@@ -123,6 +125,15 @@ void LightFaces::add_bowl(int number) {
     }
 }
 
+void LightFaces::add_free() {
+    for (int number = 0; number < WallPicture::kFlames; number++) {
+        for (const double south : {-1.0, 1.0}) {
+            out_ = {0, south, 0};
+            add_bowl(number);
+        }
+    }
+}
+
 void LightFaces::add() {
     constexpr int kHalf = 8, kAll = 16;
     add_niche();
@@ -155,10 +166,17 @@ const WallPicture kWallPictureTable[kWallPictures] = {
     {"sCurtain_Left_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kWest}, {"sCurtain_Right_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kEast},
 };
 
+const WallPicture& WallPicture::put_out() const {
+    for (const WallPicture& other : kWallPictureTable) {
+        if (kind == kLit && other.kind == kDark && other.side == side) return other;
+    }
+    return *this;
+}
+
 bool WallPicture::find_frame(const Walls& walls, double left, double top, WallFrame& frame) const {
     if (is_light()) {
         frame = WallFrame(side, side == WallFrame::kWest ? left - kBelow : left, side == WallFrame::kNorth ? top - kBelow : top, kWide, kDeep);
-        return frame.hang(walls);
+        return frame.hang(walls) || frame.stand(walls, kRings[kBands].row);
     }
     // It reaches down to the floor in front of the wall. In the middle there may be a door.
     constexpr double kSize = 32, kBeside = 4;
@@ -174,7 +192,8 @@ int WallPicture::shape_of(const WallFrame& frame) const {
 
 void WallPicture::add_faces(const WallFrame& frame, int shape, std::vector<Corner>& to) const {
     constexpr double kBeforePosts = 3;
-    if (is_light()) LightFaces(frame, kind == kLit, to).add();
+    if (is_light() && frame.is_standing()) LightFaces(frame, kind == kLit, to).add_free();
+    else if (is_light()) LightFaces(frame, kind == kLit, to).add();
     else add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts : 0}, to);
 }
 
@@ -185,7 +204,7 @@ bool WallPicture::has_flame(const WallFrame& frame, int number) {
 
 WallFrame::Place WallPicture::flame(const WallFrame& frame, int number) {
     constexpr double kBefore = 2;
-    return frame.at(kBowls[number], kRings[0].row, kBefore);
+    return frame.at(kBowls[number], kRings[0].row, frame.is_standing() ? 0 : kBefore);
 }
 
 }  // namespace beyond

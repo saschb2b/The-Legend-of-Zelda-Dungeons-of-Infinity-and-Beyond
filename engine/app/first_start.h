@@ -27,7 +27,7 @@ public:
     struct Page {
         std::string line;    // what happens, or what is wrong
         std::string detail;  // how much of how much, or what helps
-        double progress = 0;  // 0 to 1
+        double progress = 0;  // 0 to 1, below 0 without a bar
         bool stands = false;  // nothing goes on without the player, or only when something outside changes
     };
     // Where the game comes from: PortMaster's server, or a package that lies there.

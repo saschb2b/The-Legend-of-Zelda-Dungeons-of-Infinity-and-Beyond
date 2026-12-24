@@ -29,6 +29,8 @@ void add_library(Scripts& scripts) {
     add_pointer_functions(scripts);
     add_window_functions(scripts);
     add_system_functions(scripts);
+    add_program_functions(scripts);
+    add_kept_functions(scripts);
     add_elsewhere_functions(scripts);
     add_sprite_functions(scripts);
     add_draw_sprite_functions(scripts);

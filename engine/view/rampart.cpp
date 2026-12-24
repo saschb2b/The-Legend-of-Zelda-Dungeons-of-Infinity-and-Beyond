@@ -278,46 +278,90 @@ void Rampart::add_tower(double x, double y) {
 
 // --- What water does -------------------------------------------------------------------------------------------------
 
-// Threads of water, as two quads on every piece of their way. Their corners say how far they are from its middle, from -1 to 1, and how
-// long it is already.
+namespace {
+
+struct Spot {
+    double x, y;
+};
+// A place of a thread on the face, in pixels of its picture, and the way that it goes on from there.
+struct Drip {
+    double across, row, way_across, way_row;
+};
+
+// Water never turns around a corner at once: it rounds them, and on its way down it wanders a little.
+std::vector<Drip> smoothed(const RampartStones::Thread& thread, int number) {
+    constexpr double kRound = 2.4, kEvery = 2.5;
+    std::vector<Spot> way;
+    const auto place = [&](size_t i) { return Spot{thread[i].across + 0.5, thread[i].row + 0.5}; };
+    for (size_t i = 0; i < thread.size(); i++) {
+        const Spot here = place(i);
+        if (i == 0 || i + 1 == thread.size()) {
+            way.push_back(here);
+            continue;
+        }
+        const Spot before = place(i - 1), after = place(i + 1);
+        const double back = std::hypot(before.x - here.x, before.y - here.y), on = std::hypot(after.x - here.x, after.y - here.y);
+        const double from = std::min(kRound, back / 2) / std::max(back, 0.01), to = std::min(kRound, on / 2) / std::max(on, 0.01);
+        const Spot first{here.x + (before.x - here.x) * from, here.y + (before.y - here.y) * from}, last{here.x + (after.x - here.x) * to, here.y + (after.y - here.y) * to};
+        for (const double part : {0.0, 0.33, 0.67, 1.0}) {
+            const double left = 1 - part;
+            way.push_back({first.x * left * left + here.x * 2 * left * part + last.x * part * part, first.y * left * left + here.y * 2 * left * part + last.y * part * part});
+        }
+    }
+    std::vector<Drip> drips;
+    for (size_t i = 0; i + 1 < way.size(); i++) {
+        const double far = std::hypot(way[i + 1].x - way[i].x, way[i + 1].y - way[i].y);
+        const int pieces = std::max(static_cast<int>(far / kEvery), 1);
+        for (int piece = 0; piece < pieces; piece++) {
+            const double part = static_cast<double>(piece) / pieces, row = way[i].y + (way[i + 1].y - way[i].y) * part;
+            drips.push_back({way[i].x + (way[i + 1].x - way[i].x) * part + 0.35 * std::sin(row * 0.55 + number * 2.1), row, 0, 1});
+        }
+    }
+    drips.push_back({way.back().x, way.back().y, 0, 1});
+    for (size_t i = 0; i < drips.size(); i++) {
+        const Drip &before = drips[i ? i - 1 : 0], &after = drips[std::min(i + 1, drips.size() - 1)];
+        const double across = after.across - before.across, down = after.row - before.row, far = std::max(std::hypot(across, down), 0.01);
+        drips[i].way_across = across / far;
+        drips[i].way_row = down / far;
+    }
+    return drips;
+}
+
+}  // namespace
+
+// Threads of water. Their corners say how far they are from its middle, from -1 to 1, and how long its way was up to there.
 void Rampart::add_threads(const Run& run) {
-    constexpr double kWide = 0.85;
     constexpr int kEach = 96;
     const std::vector<Strip> strips = strips_of(Stones::kWall);
     const double first = run.open_first ? -kPast : run.first * kTile + 6, end = run.open_end ? props_.width * kTile + kPast : run.end * kTile - 6;
+    const double line = run.line * kTile;
+    const Area nowhere{-Atlas::kRampart, -Atlas::kRoofsTop, 0, 0};
+    // Where a row of the picture is on the wall
+    const auto on_wall = [&](double across, double row, double u, double v) {
+        const Strip* found = &strips[0];
+        for (const Strip& strip : strips) {
+            if (strip.up != 1 && strip.from.out != kEdge && row >= strip.from.row) found = &strip;
+        }
+        const double part = std::clamp((row - found->from.row) / (found->to.row - found->from.row), 0.0, 1.0);
+        return Point{props_.x + across - kPast, props_.y + line + found->from.out + (found->to.out - found->from.out) * part,
+                     found->from.high + (found->to.high - found->from.high) * part, u, v, 1};
+    };
     int number = 0;
     for (const Stones::Thread& thread : Stones::threads()) {
         double length = ++number * kEach;
         if (thread.front().across - kPast < first || thread.front().across - kPast > end) continue;
-        const auto put = [&](double x0, double x1, double y0, double y1, double z0, double z1, double u, double v0, double v1, bool falls) {
-            const Area nowhere{-Atlas::kRampart, -Atlas::kRoofsTop, 0, 0};
-            const double left = falls ? -u : v0, right = falls ? u : v1;
-            const auto point = [&](double x, double y, double z, double a, double b) { return Point{props_.x + x, props_.y + y, z, a, b, 1}; };
-            if (falls) add(nowhere, {point(x0 - kWide, y0, z0, left, v0), point(x0 + kWide, y0, z0, right, v0), point(x1 - kWide, y1, z1, left, v1),
-                                     point(x1 + kWide, y1, z1, right, v1)}, 0, 1, 0, kFlames);
-            else add(nowhere, {point(x0, y0, z0 + kWide * kPropRise, -u, v0), point(x1, y1, z1 + kWide * kPropRise, -u, v1),
-                               point(x0, y0, z0 - kWide * kPropRise, u, v0), point(x1, y1, z1 - kWide * kPropRise, u, v1)}, 0, 1, 0, kFlames);
-        };
-        const double line = run.line * kTile;
-        for (size_t i = 0; i + 1 < thread.size(); i++) {
-            const Stones::Place &from = thread[i], &to = thread[i + 1];
-            if (from.row == to.row) {
-                const double high = (Stones::kFront.height - from.row - 0.5) * kPropRise, aside = std::abs(to.across - from.across);
-                put(from.across + 0.5 - kPast, to.across + 0.5 - kPast, line + kFace, line + kFace, high, high, 1, length, length + aside, false);
-                length += aside;
-                continue;
-            }
-            for (const Strip& strip : strips) {
-                if (strip.up == 1 || strip.from.out == kEdge) continue;
-                const double above = std::max(from.row + 0.5, static_cast<double>(strip.from.row)), below = std::min(to.row + 0.5, static_cast<double>(strip.to.row));
-                if (below <= above) continue;
-                const auto part_of = [&](double row) { return (row - strip.from.row) / (strip.to.row - strip.from.row); };
-                const auto out_at = [&](double row) { return line + strip.from.out + (strip.to.out - strip.from.out) * part_of(row); };
-                const auto high_at = [&](double row) { return strip.from.high + (strip.to.high - strip.from.high) * part_of(row); };
-                const double x = from.across + 0.5 - kPast;
-                put(x, x, out_at(above), out_at(below), high_at(above), high_at(below), 1, length, length + below - above, true);
-                length += below - above;
-            }
+        const std::vector<Drip> drips = smoothed(thread, number);
+        Point left{}, right{};
+        for (size_t i = 0; i < drips.size(); i++) {
+            const Drip& drip = drips[i];
+            if (i > 0) length += std::hypot(drip.across - drips[i - 1].across, drip.row - drips[i - 1].row);
+            // Here it is a thread, and there it spreads.
+            const double wide = (0.45 + 0.60 * chance(number, static_cast<int>(i) / 3, 157)) * std::min(1.0, 0.3 + 0.25 * static_cast<double>(i));
+            const Point next_left = on_wall(drip.across - drip.way_row * wide, drip.row + drip.way_across * wide, -1, length);
+            const Point next_right = on_wall(drip.across + drip.way_row * wide, drip.row - drip.way_across * wide, 1, length);
+            if (i > 0) add(nowhere, {left, right, next_left, next_right}, 0, 1, 0, kFlames);
+            left = next_left;
+            right = next_right;
         }
     }
 }

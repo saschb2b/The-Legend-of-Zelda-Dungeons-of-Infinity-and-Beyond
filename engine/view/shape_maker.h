@@ -1,0 +1,133 @@
+// Puts bodies together from rings around an upright axis, from lines that are drawn out from left to right, from cloth, wheels and spikes.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "view/solids.h"
+
+namespace beyond {
+
+// A body with all its sides. Four corners for each face, and the faces from the back to the front.
+struct ShapeFaces {
+    std::vector<Corner> seen;      // by the camera
+    std::vector<Corner> behind;    // the others, which only throw a shadow
+    std::vector<Corner> mirrored;  // what a floor below it shows
+    std::vector<SolidFaces::Foot> feet;
+};
+
+class ShapeMaker {
+public:
+    struct Vector {
+        double x = 0, y = 0, z = 0;
+    };
+    // A part of the picture, in columns and rows.
+    struct Window {
+        double left = 0, top = 0, right = 0, bottom = 0;
+    };
+    // How a body goes on at a ring or a step: around a bend, over an edge, or with a narrow round edge up to the next one.
+    enum Edge : uint8_t { kSoft, kSharp, kRounded };
+    struct Ring {
+        double wide, deep, corner;  // half its size, and the radius of its corners. More than its size: it is round
+        double z, light;            // light from above
+        Matter::Kind matter;        // from here to the next
+        Edge edge = kSoft;
+        Window shows = {};          // what one sees of the picture at its four sides. Nothing: as the camera sees them
+        bool covered = false;       // something else stands in front of its far side, which shows the same as its left and right end
+    };
+    static constexpr double kAll = 99;  // corners as round as can be
+    // A ring with such corners.
+    struct Level {
+        double radius, z, light;
+        Edge edge = kSoft;
+        Window shows = {};
+    };
+    // A point of the line that one sees of a body from its side, from the back to the front.
+    struct Step {
+        double y, z, row, light;
+        Edge edge = kSoft;
+    };
+    // From where to where something goes, and between which columns of the picture.
+    struct Span {
+        double left, right, first, last;
+    };
+    struct Spot {
+        double column, row;
+    };
+    // A corner of a cloth.
+    struct Pin {
+        Vector at;
+        Spot shows;
+        double light;
+    };
+    struct Wheel {
+        Vector middle;
+        double radius, half;        // half as thick
+        bool across;                // it rolls to the left and the right, and turns its side to the camera
+        Window shows;
+    };
+    struct Spike {
+        Vector foot, tip;
+        double radius;
+        Spot from, to;              // the line in the picture that runs along it
+        double end = 0;             // its radius at the tip
+    };
+
+    // `detail` is into how many pieces a quarter of a circle is cut.
+    ShapeMaker(const SolidPlace& place, int detail, ShapeFaces& to) : place_(place), detail_(detail), to_(to) {}
+    int detail() const { return detail_; }
+
+    void turn(const Ring* rings, int count, double x, double y);  // where its axis stands
+    template <int kCount>
+    void turn(const Ring (&rings)[kCount], double x, double y) { turn(rings, kCount, x, y); }
+    template <int kCount>
+    void turn(const Level (&levels)[kCount], Matter::Kind matter, double x, double y, bool covered = false) {
+        Ring rings[kCount];
+        for (int i = 0; i < kCount; i++) {
+            const Level& level = levels[i];
+            rings[i] = {level.radius, level.radius, kAll, level.z, level.light, matter, level.edge, level.shows, covered};
+        }
+        turn(rings, x, y);
+    }
+    // Moves and stretches the picture on everything so far, so that it shows this part. `margins` say for each row of a picture how many
+    // columns to leave out on both sides, where it is not drawn.
+    void fit(const Window& window, const uint8_t* margins = nullptr);
+    // `raised` over that line, with sides and a back. Every layer is drawn after the one below it.
+    void draw_out(const std::vector<Step>& steps, const Span& span, Matter::Kind matter, double raised = 0, int layer = 0);
+    // The left or the right end of such a body: a frame along its line, and what that holds, each of one colour.
+    void close(const std::vector<Step>& steps, double x, bool right, const Spot& frame, Matter::Kind matter, const Spot& inside, Matter::Kind held);
+    // Cloth between the upper left, upper right, lower left and lower right corner. In its middle it hangs so deep.
+    void spread(const Pin (&pins)[4], double sag, Matter::Kind matter);
+    void add_wheel(const Wheel& wheel, Matter::Kind matter);  // drawn before everything else
+    void add_spike(const Spike& spike, Matter::Kind matter, int layer = 0);
+    // Lays everything so far on its side: what was up points to the right now, or to the front. Its lower end comes to this place.
+    void lay_down(bool across, const Vector& to);
+    void add_foot(double x, double y, double wide, double deep, bool round);
+    void lie();  // everything is as low as kLies says
+    void finish();  // everything in order
+
+private:
+    struct Point {
+        Vector at, normal;
+        double light = 1, column = 0, row = 0;
+    };
+    struct Face {
+        Point corners[4];
+        Matter::Kind matter = Matter::kStone;
+        int layer = 0;
+        double facing = 0, below = 0;  // how much it turns to the camera, and to who looks up from below
+        double y = 0, z = 0;
+    };
+    void add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer = 0);
+    void put(const Face& face, std::vector<Corner>& to) const;
+    static Vector way(const Ring& ring, double angle);
+    Vector point(const Ring& ring, int number) const;
+    Point point_of(const Ring& ring, int number, const Vector& along) const;
+
+    SolidPlace place_;
+    const int detail_;
+    ShapeFaces& to_;
+    std::vector<Face> faces_;
+};
+
+}  // namespace beyond

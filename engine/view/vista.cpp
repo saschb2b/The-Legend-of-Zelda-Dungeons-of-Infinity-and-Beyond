@@ -37,6 +37,9 @@ Seen seen_by(const Vista::View& view) {
     return {view.width / 2 * 1.12 + 20, south};
 }
 
+// So many pixels of the flat pictures are one of the game. With more of them than the window shows they would shimmer.
+float fine_for(const Size& window) { return static_cast<float>(std::clamp(Vista::unit_of(window) * 0.85, 1.5, double{parts::kPlaceFine})); }
+
 float wind_of(const Vista::View& view) { return static_cast<float>(0.7 + 1.2 * view.storm); }
 
 float flicker(double time, double own) {
@@ -46,8 +49,8 @@ float flicker(double time, double own) {
 }  // namespace
 
 Vista::Vista(World& world, Drawing& drawing, Picture& picture, ShaderSet& shaders, QualityChoice& choice)
-    : drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(shaders), choice_(choice), rooms_(world, drawing.graphics), lighting_(world, rooms_), moment_(world),
-      effects_(world, drawing, rooms_), scene_(drawing.graphics, shaders, rooms_), lens_(drawing.graphics, shaders), backdrop_(drawing, shaders),
+    : drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(shaders), choice_(choice), rooms_(world, drawing.graphics), lighting_(world, rooms_),
+      effects_(world, drawing, rooms_, lighting_), scene_(drawing.graphics, shaders, rooms_), lens_(drawing.graphics, shaders), backdrop_(drawing, shaders),
       torches_(castle_torches()), windows_(castle_windows()), ground_sprite_(find_sprite(world.game, "sNovaPlace")), sky_sprite_(find_sprite(world.game, "sNovaPlace_Sky")) {
     figure_.kind = ThingType::kStanding;
     figure_.matter = Matter::kFigure;
@@ -82,7 +85,6 @@ void Vista::fit(const Size& window) {
         shaders_.choose(quality);
         scene_.open(quality);
         scene_.see_plants_from(Clearing::kSight);
-        backdrop_.open(quality, sky_sprite_);
         weather_.open(quality, shaders_.noise());
         static const std::string kVertex = std::string(kPrecision) + kGleamVertex, kFragment = std::string(kPrecision) + kGleamFragment;
         if (gleam_ < 0) gleam_ = graphics_.add_shader("gleam", kVertex.c_str(), kFragment.c_str());
@@ -94,6 +96,9 @@ void Vista::fit(const Size& window) {
         const double pixel = unit_of(window) * (is_full(quality) ? 1 : 4.0 / 3);
         lens_.close();
         lens_.open(static_cast<int>(std::lround(window.width / pixel)), static_cast<int>(std::lround(window.height / pixel)));
+        backdrop_.open(quality, sky_sprite_, unit_of(window));
+        scene_.refine(fine_for(window));
+        has_board_ = false;
         window_ = window;
     }
     size_ = canvas_for(window, quality, choice_.scale());
@@ -106,6 +111,7 @@ void Vista::close() {
     lighting_.clear();
     scene_.close();
     lens_.close();
+    backdrop_.close();
     is_open_ = false;
     canvas_ = 0;
 }
@@ -118,7 +124,9 @@ void Vista::lay_board() {
     scene_.atlas.x = scene_.atlas.y = 0;
     const auto part = [&](Atlas::Place place, double left) {
         scene_.begin_flat(place);
-        drawing_.sprite_part(ground_sprite_, 0, left, 0, Atlas::kWidth, Atlas::kHeight, 0, 0);
+        constexpr double kFine = parts::kPlaceFine;
+        graphics_.set_filter(true);
+        drawing_.sprite_part_ext(ground_sprite_, 0, left * kFine, 0, Atlas::kWidth * kFine, Atlas::kHeight * kFine, 0, 0, 1 / kFine, 1 / kFine, 0xffffff, 1);
         scene_.end_flat();
     };
     part(Atlas::kLower, 0);
@@ -292,7 +300,7 @@ void Vista::draw_scene() {
     if (hero_.drawing.count > 0) stands_.push_back(hero_);
     for (const Torch& torch : torches_) add_fire(torch.x, torch.y - 1, torch.z - 2);
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) { return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order; });
-    Scene::Contents contents{stands_, falls_, lighting_, moment_, stage_, effects_};
+    Scene::Contents contents{stands_, falls_, lighting_, stage_, effects_};
     contents.time = static_cast<int64_t>(view_.time);
     contents.behind = {this, [](void* self) { static_cast<Vista*>(self)->draw_behind(); }};
     contents.on_lower = {this, [](void* self) { static_cast<Vista*>(self)->draw_gleams(); }};
@@ -344,7 +352,7 @@ void Vista::draw_behind() {
     weather.strike = static_cast<int>(view_.strike);
     weather.time = view_.time;
     const TiltedCamera& camera = scene_.camera;
-    backdrop_.draw(camera, home_, weather, {static_cast<float>(scene_.size().width / camera.width()), static_cast<float>(scene_.size().height / camera.height())});
+    backdrop_.draw(camera, home_, weather);
     // From the foot of the wall on there is a floor, which is as sharp as the row in which one sees it.
     if (!shaders_.has(ShaderSet::kBack) || !shaders_.has_rows()) return;
     const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height());

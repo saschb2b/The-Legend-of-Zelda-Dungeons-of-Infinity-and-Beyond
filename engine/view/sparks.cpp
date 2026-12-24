@@ -7,8 +7,6 @@ namespace beyond {
 
 namespace {
 
-constexpr double kTurn = 6.283185307179586;
-
 // A number from 0 to 1 that only depends on `seed`.
 double chance(int seed) {
     const double value = std::sin(seed * 12.9898) * 43758.5453;
@@ -27,14 +25,16 @@ class Sparks {
 public:
     Sparks(Graphics& graphics, const TiltedCamera& camera) : graphics_(graphics), camera_(camera), plain_(graphics.plain()) {}
 
-    // A cross of two pieces, at a place of the room.
+    // A round dot of three pieces, brightest in its middle, at a place of the room.
     void add(double x, double y, double z, double size, uint32_t colour, double alpha) {
         if (alpha <= 0.01) return;
         const TiltedCamera::Point at = camera_.project(x, y, z);
-        const float wide = static_cast<float>(size * at.size), thin = wide / 2, across = static_cast<float>(at.x), down = static_cast<float>(at.y);
+        const float wide = static_cast<float>(size * at.size) * 1.1f, thin = wide * 0.4f, even = wide * 0.74f;
+        const float across = static_cast<float>(at.x), down = static_cast<float>(at.y);
         const uint32_t tone = colour | static_cast<uint32_t>(std::lround(std::min(alpha, 1.0) * 127)) << 24;
         piece(across - wide, down - thin, across + wide, down + thin, tone);
         piece(across - thin, down - wide, across + thin, down + wide, tone);
+        piece(across - even, down - even, across + even, down + even, tone);
     }
 
 private:
@@ -59,27 +59,19 @@ void add_embers(Sparks& sparks, const Lamp& lamp, int number, double time) {
     }
 }
 
-void add_find(Sparks& sparks, const Moment& moment, double time) {
-    for (int i = 0; i < 26; i++) {
-        const Life life(time, 60 + 40 * chance(i * 5 + 1), chance(i * 11) * 400);
-        const int seed = life.turn * 53 + i;
-        const double way = chance(seed) * kTurn + life.age * 1.4, wide = 9 + 13 * chance(seed + 7);
-        const double alpha = life.age < 0.15 ? life.age / 0.15 : 1 - life.age;
-        sparks.add(moment.x() + std::cos(way) * wide, moment.y() + std::sin(way) * wide * 0.5, moment.z() + 2 + life.age * (34 + 20 * chance(seed + 3)),
-                   0.35 + 0.35 * chance(i + 60), i % 3 ? 0xA8E9FF : 0xFFFFFF, moment.part() * alpha * 0.95);
-    }
-}
-
 // Dust is only seen where light falls.
 void add_dust(Sparks& sparks, const TiltedCamera& camera, const Lighting& lighting, double time) {
     constexpr double kWide = 320, kHigh = 300;
-    const double sun = 0.05 + lighting.mood().beam_strength * 1.5;
+    const Lighting::Sun& sun = lighting.sun();
     for (int i = 0; i < 60; i++) {
         const double pace = 0.03 + chance(i) * 0.05;
         const double x = around(chance(i + 100) * kWide + time * pace - camera.x, kWide) + camera.x - 32;
         const double y = around(chance(i + 200) * kHigh - time * pace * 0.4 - camera.y, kHigh) + camera.y - 40;
         const double z = 8 + chance(i + 300) * 40 + std::sin(time * 0.02 + i) * 4;
-        double light = sun;
+        const Lighting::Room& room = lighting.room_at(x, y);
+        // Between walls light falls in through windows, and one sees nothing beside it.
+        const float part = room.walls ? light_through(room.openings, static_cast<float>(x + sun.across * z), static_cast<float>(y + sun.down * z)) : 0;
+        double light = room.walls ? 0.02 + 3.0 * part * part * room.mood.beam_strength : 0.05 + 1.5 * room.mood.beam_strength;
         for (int k = 0; k < Lamps::kMost; k++) {
             const Lamp& lamp = lighting.lamps().at(k);
             light += lamp.arrive(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)).part * 0.5 * lamp.colour.red;
@@ -90,7 +82,7 @@ void add_dust(Sparks& sparks, const TiltedCamera& camera, const Lighting& lighti
 
 }  // namespace
 
-void draw_sparks(Graphics& graphics, const TiltedCamera& camera, const Lighting& lighting, const Moment& moment, int64_t time) {
+void draw_sparks(Graphics& graphics, const TiltedCamera& camera, const Lighting& lighting, int64_t time) {
     const Area& port = graphics.port();
     graphics.set_view(0, 0, static_cast<float>(camera.width()), static_cast<float>(camera.height()), port);
     graphics.set_blend_factors(5, 2, 1, 2);
@@ -100,7 +92,6 @@ void draw_sparks(Graphics& graphics, const TiltedCamera& camera, const Lighting&
         const Lamp& lamp = lighting.lamps().at(i);
         if (lamp.flame && lamp.sum() > 0) add_embers(sparks, lamp, i, now);
     }
-    if (moment.part() > 0) add_find(sparks, moment, now);
     if (!lighting.rain()) add_dust(sparks, camera, lighting, now);
     graphics.set_blend_mode(0);
 }

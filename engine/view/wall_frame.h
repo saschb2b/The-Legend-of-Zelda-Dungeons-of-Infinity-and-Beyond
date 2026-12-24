@@ -23,10 +23,17 @@ public:
     bool hang(const Walls& walls, double along, double deep);
     bool hang(const Walls& walls, double along) { return hang(walls, along, tall_); }
     bool hang(const Walls& walls) { return hang(walls, wide_ / 2); }
+    // The wall south of a lower floor is cut below what hangs on it. This puts the drawing upright on its top instead, so that a row of it
+    // stands there. False if there is no such wall.
+    bool stand(const Walls& walls, double row);
+    bool is_standing() const { return stands_; }
     // From now on all rows of the drawing are on the wall, a little closer together.
     void gather();
     // The same on another piece of such a wall.
     WallFrame moved(double x, double y) const;
+    // The same drawing leaning in another way: two of its rows, and how far down the wall and out of it they are now.
+    struct Row { double drawn, down, out; };
+    WallFrame leaning(const Row& upper, const Row& lower) const;
     bool is_like(const WallFrame& other) const;  // but for less than what one could see
     // Whether the wall is there. In a corner another one stands before it, and the flat picture has more of both than the room.
     bool is_wall(double along, double down) const;
@@ -51,6 +58,7 @@ public:
     double up(double down) const { return low_ + (high_ - low_) * (1 - down / deep_); }
 
 private:
+    void find_out();  // the way out of the wall from the ways along and down it
     // Where a wall ends: at its foot, how much further that is at its top, and the part of its height above which it goes on to another end.
     struct End {
         double along, leans, till, stops;
@@ -70,6 +78,7 @@ private:
     double deep_ = 1;
     double down_length_ = 1;  // of one row of the drawing
     double low_ = 0, high_ = 1;
+    bool stands_ = false;
     End first_{-kFar, 0, kAll, -kFar}, last_{kFar, 0, kAll, kFar};
 };
 

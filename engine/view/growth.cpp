@@ -13,15 +13,19 @@ namespace beyond {
 
 namespace {
 
-// Tufts and flowers
+// Tufts, flowers, stumps, and stones on a path
 struct Growing {
     uint8_t column, row, grows;
 };
 constexpr Growing kGrowing[] = {
     {112, 2, kGrowsLeft}, {113, 2, kGrowsRight}, {114, 2, kGrowsRight}, {115, 2, kGrowsFlower}, {115, 3, kGrowsLeft},
     {116, 2, kGrowsLeft}, {117, 2, kGrowsRight}, {118, 3, kGrowsLeft},  {119, 3, kGrowsRight},
+    {7, 0, kGrowsStump}, {8, 0, kGrowsPart}, {7, 1, kGrowsPart}, {8, 1, kGrowsPart},
+    {7, 2, kGrowsPetalStump}, {8, 2, kGrowsPart}, {7, 3, kGrowsPart}, {8, 3, kGrowsPart},
+    {35, 76, kGrowsStone}, {39, 76, kGrowsStone}, {35, 77, kGrowsPebble}, {39, 77, kGrowsPebble},
 };
-// The edges of a path. Its middle is the tile at 90, 78, below the uppermost one.
+// The edges of a path. Its middle is the tile at 90, 78, below the uppermost one. The path of the village lies in the same way around 37, 78.
+constexpr int kPathColumn = 37, kPathRow = 78, kToVillage = 90 - kPathColumn;
 struct Edge {
     uint8_t column, row;
     GrowthLine line;
@@ -60,8 +64,10 @@ std::vector<GrassEdge> find_grass(const Walls& walls, const std::vector<Rectangl
             });
             if (wet) continue;
             if (south || north) edges.push_back({left, top, right, top, z});
-            if (east) edges.push_back({left, top, left, bottom, z});
-            if (west) edges.push_back({right, top, right, bottom, z});
+            // A wall that looks aside leans back further than a tile, so its edge is above the next one.
+            const double over = south ? 0 : std::max(walls.lean_aside() - 1, 0.0) * kTile;
+            if (east) edges.push_back({left - over, top, left - over, bottom, z, 1});
+            if (west) edges.push_back({right + over, top, right + over, bottom, z, -1});
             if (!face && !north) edges.push_back({middle_x, middle_y, middle_x, middle_y, z});
         }
     }
@@ -75,13 +81,22 @@ uint8_t growth_of(uint32_t tile) {
         return (tile & kTileMirrored) && growing.grows < kGrowsFlower ? static_cast<uint8_t>(kGrowsLeft + kGrowsRight - growing.grows) : growing.grows;
     }
     for (size_t i = 0; i < std::size(kEdges); i++) {
-        if (kEdges[i].column == column && kEdges[i].row == row) return static_cast<uint8_t>(kGrowsEdge + i);
+        if (kEdges[i].row != row) continue;
+        if (kEdges[i].column == column) return static_cast<uint8_t>(kGrowsEdge + i);
+        if (kEdges[i].column == column + kToVillage) return static_cast<uint8_t>(kGrowsSoilEdge + i);
     }
     return kGrowsNothing;
 }
 
+uint32_t ground_below(uint32_t tile) {
+    const uint8_t grows = growth_of(tile);
+    if (grows == kGrowsStone || grows == kGrowsPebble) return kPathRow * Sheet::kColumns + kPathColumn;
+    return grows != kGrowsNothing && grows < kGrowsEdge ? 0 : tile;
+}
+
 const GrowthLine* line_of(uint8_t grows) {
-    return grows >= kGrowsEdge && grows < kGrowsEdge + std::size(kEdges) ? &kEdges[grows - kGrowsEdge].line : nullptr;
+    const size_t edge = grows < kGrowsSoilEdge ? static_cast<size_t>(grows - kGrowsEdge) : static_cast<size_t>(grows - kGrowsSoilEdge);
+    return grows >= kGrowsEdge && edge < std::size(kEdges) ? &kEdges[edge].line : nullptr;
 }
 
 // On the other side of the nearest piece of the line than the path's middle.

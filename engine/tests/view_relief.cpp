@@ -185,7 +185,7 @@ void test_faces() {
     }
     check(closed, "walls meet in the corners of a room without a gap, however high");
 
-    // Its picture on one column of tiles
+    // Its picture on one column of tiles, but for a little at its upper end, where the picture goes on with something else
     std::vector<Stretch> rows;
     for (const Quad& quad : north) {
         const auto [left, right] = ends(quad, &Corner::u);
@@ -194,7 +194,10 @@ void test_faces() {
     }
     std::sort(rows.begin(), rows.end(), [](const Stretch& a, const Stretch& b) { return a.from < b.from; });
     bool whole = rows.size() == 3;
-    for (size_t i = 0; i < rows.size(); i++) whole = whole && is_near(rows[i].from, pixels(3 + static_cast<double>(i))) && is_near(rows[i].to, rows[i].from + kTile);
+    for (size_t i = 0; i < rows.size(); i++) {
+        const double from = pixels(3 + static_cast<double>(i));
+        whole = whole && is_near(rows[i].from, from, i == 0 ? 0.5 : 0.01) && is_near(rows[i].to, from + kTile, 0.01);
+    }
     check(whole, "a wall shows its whole picture, once");
 }
 

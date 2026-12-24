@@ -7,25 +7,29 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "core/stopwatch.h"
 #include "draw/drawing.h"
 #include "script/names.h"
 #include "view/effects.h"
+#include "view/fringe.h"
 #include "view/lens.h"
 #include "view/lighting.h"
-#include "view/moment.h"
 #include "view/quality_choice.h"
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
 #include "view/staging.h"
+#include "view/stairwell.h"
 #include "view/things.h"
 #include "world/picture.h"
 
 namespace beyond {
 
+class FlatKinds;
+class Kinds;
 class World;
 
 class HdView {
@@ -44,6 +48,8 @@ public:
     // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 4 best, 0 to leave it to this.
     QualityChoice choice;
     std::string report() const;  // what the last pictures were drawn with, for --time
+    // From the next picture on only what everything in it is (kinds.h), also in the flat view. For tools.
+    void show_kinds(bool on);
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
     // Where the picture shows a point of the floor.
@@ -57,8 +63,11 @@ public:
     // Around something that covers the whole picture. It lies over the finished one, so that it keeps the colour the game gave it.
     void cover();
     void uncover();
+    // How far the player has walked on the stair between two floors (stairwell.h), below 0 if that leads down to the left. 0: he is not there.
+    double stair() const;
 
 private:
+    Picture::Other own_part();
     void open(Quality quality);
     void close();
     bool begin_view();
@@ -74,6 +83,7 @@ private:
     void join(Stand& stand) const;
     Graphics::Recording record(Layer& layer, const Element& element);
     void draw_curtain(Instance& intro);
+    void darken(double much);  // the whole picture, black at 1
     void end();
     void focus();
     void draw_picture();
@@ -87,6 +97,7 @@ private:
     Size shown_size() const;
     void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
+    TiltedCamera::Point ahead() const;  // how far this view's is ahead of it, between two rooms
     bool is_low(double x, double y) const;
     double global(Name name, double otherwise) const;
 
@@ -98,14 +109,16 @@ private:
     RoomModels rooms_;
     Things things_;
     Lighting lighting_;
-    Moment moment_;
     Staging staging_;
+    Stairwell stairwell_;
     Effects effects_;
     Scene scene_;
     Lens lens_;
-    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
+    Fringe fringe_;
+    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
+    double left_ = 0, top_ = 0;         // the corner of what the game's camera shows, where the finished picture has its place
     bool jumped_ = true;                // the game's camera is somewhere else than in the last picture, so nothing eases over
     Quality quality_ = Quality::kSmallest;
     int scale_ = 0;                     // pixels for one of the game that there is time for,
@@ -139,6 +152,10 @@ private:
     std::vector<Fall> falls_;
     std::vector<Graphics::Recording> over_;  // what is drawn above the ceiling and stands nowhere: it stays flat
     std::vector<Drawn> pieces_;         // what a thing drew, before it began to cover the picture
+    // Only there once somebody has asked what the pixels are:
+    std::unique_ptr<Kinds> kinds_;
+    std::unique_ptr<FlatKinds> flat_kinds_;
+    bool shows_kinds_ = false;
 };
 
 }  // namespace beyond

@@ -8,6 +8,7 @@
 //     touch.set_screen(screen);                   whenever something of it may have changed
 //     if (touch.down(finger, x, y)) return;       the finger belongs to the buttons and means nothing else
 //     TouchControls::Held now = touch.take();     before each step
+//     touch.set_aside(control);                   for each picture in which the game has no use for it
 //     draw(touch.pieces(seconds));                for each picture
 #pragma once
 
@@ -45,6 +46,9 @@ public:
     void show() { wanted_ = true; }
     void hide();
     void set_controller(bool there);
+    // The game has no use for this one in the next picture: it fades away, presses nothing and leaves its place to something else.
+    // It comes back by itself once a picture is drawn without this having been said again.
+    void set_aside(Control control);
 
     // A finger touches the screen, moves or leaves. `finger` is any number that no other finger has at the time. True if it belongs
     // to the buttons. The finger that brings them up does too, but presses nothing.
@@ -106,6 +110,8 @@ private:
     struct Look {
         int place = 0, before = 0;           // in the picture. The one goes over into the other
         Glide change, opacity, size;         // 0 to 1: of the change itself, and how much of being pressed there is in the others
+        bool aside = false;
+        Glide away;                          // 0 to 1
     };
 
     void arrange(float size);
@@ -113,6 +119,8 @@ private:
     void point(Finger& finger, float x, float y);
     uint32_t direction(float x, float y) const;
     void update();
+    bool is_aside(int control) const { return aside_ >> control & 1; }
+    void take_aside();
     int resting_place(Control control) const;
     int present_place(Control control) const;
     void rest();
@@ -128,8 +136,10 @@ private:
     bool wanted_ = false, controller_ = false;
     std::vector<Finger> fingers_;
     uint32_t held_ = 0, begun_ = 0;
+    uint32_t aside_ = 0, next_aside_ = 0;    // bits by Control, for the last picture and the next one
 
     Look looks_[kControls];
+    bool drawn_ = false;                     // whether the last picture had them
     std::vector<Piece> pieces_;
 };
 

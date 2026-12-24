@@ -11,7 +11,7 @@ varying vec2 place;
 varying vec4 tint;
 uniform sampler2D gm_BaseTexture;
 uniform vec2 Canvas;    // 1 / its size
-vec2 pixel_size;        // of the game
+vec2 pixel_size = vec2(0.0);  // of the game
 void begin() { pixel_size = floor(tint.r * 255.0 + 0.5) * Canvas; }
 vec4 at(vec2 aside) { return texture2D(gm_BaseTexture, place + aside * pixel_size); }
 float brightest(vec4 pixel) { return max(pixel.r, max(pixel.g, pixel.b)); }
@@ -91,7 +91,7 @@ float is_solid(vec2 aside) { return smoothstep(0.24, 0.32, brightest(at(aside)))
 uniform sampler2D Heights;
 float is_solid(vec2 aside) { return texture2D(Heights, place + aside * pixel_size).b; }
 #endif
-vec4 sum;
+vec4 sum = vec4(0.0);
 float outside = 0.0;
 void look(vec2 aside, float weight) {
     vec4 next = at(aside);

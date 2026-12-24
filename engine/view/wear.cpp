@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <string_view>
 
 #include "draw/tiles.h"
 #include "view/chance.h"
@@ -47,8 +48,18 @@ constexpr Motif kStraw[] = {{9, 4, "......33....3322..3322....,.,,,....."}, {7, 
 constexpr Motif kBones[] = {{8, 3, ".3....3.33222233.3,,,,3,"}, {5, 6, "33....23....23...23..23,.33,.."}, {4, 2, "33223,,3"}};
 constexpr Motif kBubbles[] = {{3, 3, ".3.3.1.1."}, {5, 3, "3...3...2.1..3."}, {2, 2, "3112"}};
 constexpr Motif kLeaves[] = {{4, 3, "..33.32211.,"}, {3, 3, "3..22..21"}, {5, 3, "33...2233..,,1."}};
-constexpr Motif kSeashells[] = {{5, 4, ".323.323232323.121,"}, {5, 4, ".33..3223.32123.111,"}, {5, 5, "..3..33233.323..3.3,2...2"}, {3, 2, "322.1,"}};
+constexpr Motif kSeashells[] = {{5, 4, ".323.3232332323.121,"}, {5, 4, ".33..3223.32123.111,"}, {5, 5, "..3..33233.323..3.3,2...2"}, {3, 2, "322.1,"}};
 constexpr Motif kShards[] = {{4, 6, "..3..32..32132212211.,,,"}, {3, 4, ".3.321321.,,"}, {5, 3, "..3..3321.211,,"}};
+
+template <size_t kCount>
+constexpr bool are_whole(const Motif (&motifs)[kCount]) {
+    for (const Motif& motif : motifs) {
+        if (std::string_view(motif.picture).size() != static_cast<size_t>(motif.width) * static_cast<size_t>(motif.height)) return false;
+    }
+    return true;
+}
+static_assert(are_whole(kPebbles) && are_whole(kStraw) && are_whole(kBones) && are_whole(kBubbles) && are_whole(kLeaves) &&
+              are_whole(kSeashells) && are_whole(kShards), "a mark for every pixel");
 
 template <size_t kCount>
 constexpr Things things(uint32_t dark, uint32_t body, uint32_t light, float often, const Motif (&motifs)[kCount]) {
@@ -182,7 +193,7 @@ double WearPainter::closeness(const Ground& ground, int x, int y, double reach) 
 // --- Painting --------------------------------------------------------------------------------------------------------
 
 bool WearPainter::step() {
-    constexpr int kRowsAtOnce = 16;
+    constexpr int kRowsAtOnce = 8;
     if (!kinds_ || next_ >= 2 * rows_) return false;
     for (int i = 0; i < kRowsAtOnce && next_ < 2 * rows_; i++, next_++) {
         const int row = next_ % rows_;

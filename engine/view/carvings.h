@@ -23,6 +23,8 @@ struct Carving {
     Matter::Kind own = Matter::kStone, other = Matter::kStone;
     uint8_t flags = 0;                          // BodyFlag for the other
     uint8_t cap = 0;                            // so many of its first rows are its level top, and the others hang below the wall's edge
+    bool outlined = false;                      // the sides of the other are as dark as the line around it
+    uint8_t plain_along = 0, plain_down = 0;    // what is made of `own` has only the colour of this pixel of the drawing. 0: all its colours
 
     int height(int column, int row) const;      // kNothing outside
     bool is_other(int column, int row) const;

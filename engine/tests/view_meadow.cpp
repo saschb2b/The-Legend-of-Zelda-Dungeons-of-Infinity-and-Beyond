@@ -125,7 +125,7 @@ void test_lines() {
         right = right && line->has_grass(middle - line->path_x * kTile, middle - line->path_y * kTile);
         right = right && !line->has_grass(middle - line->path_x * kTile, middle - line->path_y * kTile, 100);
     }
-    check(found == 12, "all edges of a path have a line");
+    check(found == 24, "all edges of both paths have a line");
     check(right, "and grass on one side of it");
 }
 

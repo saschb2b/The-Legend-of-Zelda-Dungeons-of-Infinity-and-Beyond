@@ -7,11 +7,9 @@ for(var i = 0; i < 3; i++){
 	}
 }
 
-if(AttackScreenFadeDir != 0){
+if(AttackScreenFadeDir != 0 && !NovaHD_On()){	//there the light of the blow comes from the gate
 	draw_set_color(c_white);
 	draw_set_alpha(AttackScreenFade);
-	NovaHD_Cover();
 	draw_rectangle(oCamera.X - 2, oCamera.Y - 2, oCamera.X + CAM_W + 3, oCamera.Y + CAM_H + 3, false);
-	NovaHD_Uncover();
 	draw_set_alpha(1);
 }

@@ -5,8 +5,9 @@ scene.py --build                          stages a copy of game/ (stage.py) and 
 scene.py NAME --at 6:1 --shots 240,300    a new adventure, floor 6, room 1, pictures after these steps
 scene.py NAME --film 240:360              a film of these steps
 scene.py NAME --again                     the same scene as last time, with today's program, beside the old pictures
+scene.py NAME --kinds …                   beside every picture another one that says what everything on it is (kinds.py)
 
-Everything goes to BUILD/scenes/NAME: shot_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
+Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, beside OBJECT [DX DY],
   face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY],
@@ -123,7 +124,7 @@ def play(given, folder):
         call += ['--input', given.input]
     few = shots[::max(1, -(-len(shots) // 12))] if given.film else shots  # a film has a sheet with some of its pictures beside it
     if few:
-        call += ['--shots', ','.join(map(str, few)), '--shots-to', str(folder)]
+        call += ['--shots', ','.join(map(str, few)), '--shots-to', str(folder)] + (['--kinds'] if given.kinds else [])
     start = time.monotonic()
     call = ['timeout', str(given.limit), 'nice', *call]
     if shots and given.film:
@@ -135,7 +136,8 @@ def play(given, folder):
     told = [line for line in text.splitlines() if not line.startswith('Input:')]
     print('\n'.join(told[-given.lines:]))
     print(f'exit {code}, {steps} steps in {time.monotonic() - start:.1f} s')
-    pictures = [folder / f'shot_{step}.png' for step in few if (folder / f'shot_{step}.png').exists()]
+    pictures = [folder / f'{name}_{step}.png' for step in few for name in ('shot', 'kinds')]
+    pictures = [picture for picture in pictures if picture.exists()]
     if given.film and pictures:
         print(folder / 'film.mp4')
         sheet(pictures, 4, 480, folder / 'sheet.png')
@@ -144,7 +146,7 @@ def play(given, folder):
             pictures = [cut(picture, given.crop) for picture in pictures]
         from PIL import Image
         wide = Image.open(pictures[0]).width
-        across = given.across or (1 if len(pictures) == 1 else 2 if len(pictures) < 5 else 3)
+        across = given.across or (1 if len(pictures) == 1 else 2 if len(pictures) < 5 else 4 if given.kinds else 3)
         sheet(pictures, across, min(wide, given.width or 1920 // across), folder / 'sheet.png')
     return code
 
@@ -155,7 +157,7 @@ def main():
     parser.add_argument('--build', nargs='?', const=ROOT / 'build', type=Path, help='the build folder, build/ if left out')
     parser.add_argument('--target', action='append', default=[])
     parser.add_argument('--jobs', type=int, default=3)
-    parser.add_argument('--at', default='', help='FLOOR or FLOOR:ROOM, sFLOOR for the save room before it')
+    parser.add_argument('--at', default='', help='FLOOR or FLOOR:ROOM, where ROOM is a number, boss, start or exit. sFLOOR for the save room before the floors 4, 6, 8, 10 and 12')
     parser.add_argument('--do', action='append', default=[])
     parser.add_argument('--input', default='')
     parser.add_argument('--shots', default='')
@@ -168,6 +170,7 @@ def main():
     parser.add_argument('--size', default='1280x960')
     parser.add_argument('--bare', action='store_true', help='without the status display')
     parser.add_argument('--raw', action='store_true', help='start with the title')
+    parser.add_argument('--kinds', action='store_true', help='also what everything on the pictures is')
     parser.add_argument('--saves', type=Path, help='begin with a copy of these saves')
     parser.add_argument('--crop', default='', help='X:Y:WIDTH:HEIGHT[:FACTOR] of every picture for the sheet')
     parser.add_argument('--across', type=int, default=0)
@@ -198,7 +201,7 @@ def main():
         folder.rename(before)
         for key, value in last.items():
             setattr(given, key, value)
-    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'crop', 'across', 'width', 'more')}
+    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'more')}
     code = play(given, folder)
     (folder / 'scene.json').write_text(json.dumps(keep))
     if given.again and (before / 'sheet.png').exists() and (folder / 'sheet.png').exists():

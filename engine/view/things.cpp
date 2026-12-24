@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "view/read.h"
+#include "view/solid_things.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -49,9 +50,10 @@ int Things::floor_of(Instance& instance, int level) const {
     return read_whole(instance.find(known_.floor), kFloorBoth) == kFloorLower ? kFloorLower : kFloorBoth;
 }
 
-// What flies from one floor to the other does not jump to its height, and a statue does not wake up at once.
+// What flies from one floor to the other does not jump to its height, a statue does not wake up at once, and the lid of a chest swings.
 double Things::glide(const Instance& instance, Slow what, double to) {
-    const double pace = what == kHeight ? 1.5 : 0.04;
+    constexpr double kPaces[] = {1.5, 0.04, 1.0 / SolidThings::kLidSteps};
+    const double pace = kPaces[what];
     const auto found = std::find_if(gliding_.begin(), gliding_.end(), [&](const Gliding& one) { return one.instance == instance.id && one.what == what; });
     if (found == gliding_.end()) {
         gliding_.push_back({instance.id, what, to, true});
@@ -238,12 +240,13 @@ int Things::find_guest(Instance& instance, const Stand& host, Stand& guest) cons
 
 // --- What it is in the picture ---------------------------------------------------------------------------------------
 
-const Form* Things::form_of(const Instance& instance, const Size& size) const {
+const Form* Things::form_of(Instance& instance, const Size& size) const {
     for (int i = 0; i < kForms; i++) {
         const Form& form = kFormTable[i];
-        if (size.width == form.width && size.height == form.height && form_objects_[i] >= 0 && world_.lists.is_a(instance.object, form_objects_[i])) {
-            return &form;
-        }
+        if (size.width != form.width || size.height != form.height || form_objects_[i] < 0) continue;
+        if (!world_.lists.is_a(instance.object, form_objects_[i])) continue;
+        const int frame = static_cast<int>(form.numbered ? read(instance, known_.which) : instance.image_index);
+        if (form.frame < 0 || form.frame == frame) return &form;
     }
     return nullptr;
 }
@@ -314,11 +317,21 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
     if (instance.object == ring_) return add_ring(instance, stand, to);
     if (instance.object == roller_) return add_roller(instance, stand, to);
     stand.form = size.height > 0 && stand.wading.deep <= 0 ? form_of(instance, size) : nullptr;
-    if (stand.form && read(instance, known_.shows_price) > 0.5 && read(instance, known_.price) > 1) {
+    if (instance.object == cart_ && size.width == 16) {
+        const int frame = static_cast<int>(instance.image_index);
+        pieces_.push_back(form_of_cart(instance.sprite == across_[0] || instance.sprite == across_[1], frame == 1 || frame == 2));
+        stand.form = &pieces_.back();
+    }
+    const int* const chest = std::find(chests_, chests_ + kChestKinds, instance.sprite);
+    if (stand.form && chest != chests_ + kChestKinds) {
+        stand.chest = static_cast<int>(chest - chests_);
+        stand.open = static_cast<float>(glide(instance, kLid, instance.image_index >= 1 ? 1 : 0));
+    } else if (stand.form && read(instance, known_.shows_price) > 0.5 && read(instance, known_.price) > 1) {
         pieces_.push_back(form_with_price(*stand.form));
         stand.form = &pieces_.back();
         stand.left -= Form::kAside;
     }
+    stand.twin = stand.form && rooms_.has_shape(stand.form->shape, stand.left, stand.top + stand.form->height, stand.low);
     stand.condition = condition_of(instance);
     if (stand.type->statue) stand.asleep = static_cast<float>(glide(instance, kStone, is_asleep(instance) ? 1 : 0));
     stand.burns = instance.object == torch_ && (read(instance, known_.lit) > 0.5 || read(instance, known_.lighting) > 0.5);
@@ -390,7 +403,7 @@ void Things::add_ring(Instance& instance, const Stand& ring, std::vector<Stand>&
 void Things::add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to) {
     const double wide = read(instance, known_.width, 12), deep = read(instance, known_.height, 12);
     if (wide < 1 || deep < 1 || wide > 255 || deep > 255) return;
-    pieces_.push_back(form_of_roller(static_cast<int>(wide), static_cast<int>(deep)));
+    pieces_.push_back(form_of_roller(static_cast<int>(wide), static_cast<int>(deep), wide >= deep ? instance.y : instance.x, static_cast<int>(instance.image_index) % 2));
     Stand stand = roller;
     stand.form = &pieces_.back();
     stand.left = instance.x;

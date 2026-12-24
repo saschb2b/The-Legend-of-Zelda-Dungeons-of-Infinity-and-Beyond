@@ -17,7 +17,6 @@
 #include "view/fitting.h"
 #include "view/lens.h"
 #include "view/lighting.h"
-#include "view/moment.h"
 #include "view/quality_choice.h"
 #include "view/rooms.h"
 #include "view/scene.h"
@@ -92,7 +91,6 @@ private:
     QualityChoice& choice_;
     RoomModels rooms_;
     Lighting lighting_;
-    Moment moment_;
     Stage stage_;
     Effects effects_;
     Weather weather_;

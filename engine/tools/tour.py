@@ -6,6 +6,8 @@ tour.py players pause           only these walks, and those whose saves they beg
 tour.py --pictures              also pictures: BUILD/tour/WALK/NAME.png, and sheet.png of each walk
 tour.py items --film            also a film: BUILD/tour/WALK/film.mp4
 tour.py --size 640x480          at this size. --quality 0 for the flat view
+tour.py --touch 3               with a finger on the buttons of a phone instead of a gamepad, 2400x1080 if no size is given. 3 is how many
+                                pixels one unit of its display has. --touch 2 --size 1280x720 is a shorter phone
 tour.py --list                  the walks and their pictures
 
 A walk is a line of words, one after the other:
@@ -17,12 +19,17 @@ A walk is a line of words, one after the other:
   < and >       a film begins and ends here, otherwise it shows the whole walk
   [give Bow 1]  a command for the stage, see scene.py"""
 import argparse
+import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +44,9 @@ def play(character, floor):
     return f'2 play {character}\n16 floor {floor}', 260
 
 
-FLAT = {'items': 'items-flat'}  # walks that are another one in the flat view
+FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'evening': None}  # walks that are another one in the flat view, or none
+HURRY = '''START&SELECT +12 =inventory_page_1_cell_0; SELECT +2 B +2 START +12 =playing B +2 B +2 SELECT +12 =pause_row_0 down~50 =pause_row_1 B&A +12 =playing
+        START +1 B +1 START +1 B +12 =playing Y +1 B +1 Y +12 =map B +20 =playing'''
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '
 MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give BombBag] [give Bombs 0 12] [give ArrowQuiver] [give Arrows 0 24]
     [give GemBag] [give FoodBag] [give PendantBag] [give Bow 1] [give Hookshot] [give Potion 2] [give Rod 2] [give Boomerang] [give Gem 3 4] [give Gem 5 2] [give Kinstone 1 2] [give Food 3 2] [give Food 1]
@@ -70,6 +79,8 @@ WALKS = {
         X =menu_player_row_0 @player right =row_1 A =menu_rename =typed_Bo @rename L L A right right A =typed_AC @rename-typed down*3 @rename-letters R B =menu_player
         right right =row_0 left =row_2 @player-delete A =asks_row_0 @delete A =row_2 B =menu_players
         down down =row_4 @players-new A =menu_setup B =menu_players up A =menu_home @home-old A =menu_save-error @save-error B =menu_home'''),
+    # The glass of a page goes away by itself, as it does on the way into the game. The buttons do nothing any more
+    'dissolve': ('book', MENU, 'down A =menu_setup_row_3 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_3 @gone'),
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
     'title': ('book', ('1 state', 100), '''
         =Room A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =Room +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again'''),
@@ -82,8 +93,12 @@ WALKS = {
         down @display-blur left left right right down @display-pixels down @display-integer down @display-gore
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
         R =options_Assist @hearts A @hearts-on A down @rupees R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
-        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R*3 @credits-5 R*9 @credits-last B =menu_options up A =menu_updates_checking @updates-checking B
+        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''),
+    # Somebody who looks for a new version three times. Versions says what comes. The steps of this walk take as long as those of a player
+    'updates': ('book', MENU, '''
+        X =menu_updates_checking @checking +240 =updates_current @current A +60 =updates_available @available R @available-2
+        A +60 =updates_downloading @downloading B =menu_home X +60 =updates_error @error B =menu_home'''),
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped down*3 @gamepad-map down*5 @gamepad-reset A =asks_row_0 @restore down A @restored
         B =Controls_row_0 down A =buttons_row_1 @keyboard down*6 @keyboard-middle down*7 @keyboard-end A SELECT B B =menu_home'''),
@@ -108,6 +123,11 @@ WALKS = {
     'items-flat': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second X @items-equipped A =action_0 @items-actions right =action_2 @items-drop right =action_3 @items-info A @info B +10 =page_1_cell_1
         down @items-row right A =action B L =page_0 @gear right right @gear-tunic A @gear-actions B L @pendants L @food L =page_3 @treasure right @treasure-gem L =page_2 @bags right A =page_3 START +10 =playing'''),
+    # Somebody who presses several buttons at once, holds them, and doesn't wait for anything
+    'hurry': (None, play(0, 6), MANY_THINGS + '''
+        START&Y =inventory_page_1_cell_0; right~40 =cell_1; down&right =cell_2; A&right =cell_3_action_0 A&B =cell_3; L&R =page_1_cell_3; down&right~40 =cell_4; X&A =cell_4_action_0 B&START +1 Y +12 =map B +1 ''' + HURRY),
+    'hurry-flat': (None, play(0, 6), MANY_THINGS + '''
+        START&Y =inventory_page_1_cell_0; right~40 =cell_1; down&right =cell_7; A&right =cell_8; A&B =playing L&R X&A ''' + HURRY),
     # The save of an older version had more than there is room for
     'items-overflow': (None, play(0, 6), '''[give Bow 1] [give Hookshot] [give Potion 2] [give Rod 2] [give Boomerang] [call NovaInventory_AddSlot] [call NovaInventory_AddSlot] [call NovaInventory_AddSlot]
         [set global Inventory.Bags.5.Slots.15.ItemClass 9] [set global Inventory.Bags.5.Slots.15.ItemIndex 0] [set global Inventory.Bags.5.Slots.15.Amount 1]
@@ -120,18 +140,82 @@ WALKS = {
         [set global MapHidden 1] Y +10 @hidden B +10 =playing'''),
     'map-large': (None, play(4, 9), '''[give Map] [give Compass] [room 12] [clear] +20 Y +10 =map @map B +10 =playing'''),
     'map-village': (None, play(0, 6), '''[give Map] [give Compass] Y +10 =map @map B +10 =playing'''),
+    # Somebody has seen a part of the floor. The small map stands beside the picture on a wide screen, otherwise STATUS brings it
+    'map-walked': (None, play(0, 9), '''[give Map] [give Compass] [room 0] +6 [room 1] +6 [room 2] +6 [room 3] +6 [room 4] +6 [room 5] +6 [room 6] +6 [room 7] +6 [room 8] +6 [clear] +20 @playing STATUS +20 @status STATUS +20
+        Y +10 =map @map B +10 =playing'''),
     # On the first floor, that has no number, and in the mines, that are half above the ground
     'map-forest': (None, ('2 play 6', 420), '''Y +10 =map @map B +10 =playing'''),
     'map-mines': (None, play(2, 10), '''[give Map] [give Compass] Y +10 =map @map B +10 =playing'''),
     # Nobody in the game offers this any more
     'chess': (None, play(0, 6), '''[room 3] [clear] +20 [spawn oChessBoard] +20 @board A +8 @chosen up up A +8 @moved X +30 @resign'''),
     'saved': (None, ('2 play 2\n16 save 4', 320), THINGS + '''@tent [spawn oSave] +10 =saved_row_0 @saved down =row_1 @saved-desktop up A +60 =Room'''),
+    # Somebody finds a bag, fills it, eats, looks at the map and stops at the tent. For a film: tour.py evening --film
+    'evening': (None, play(0, 5), '''[room 4] [clear] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give Bow 1] [give Hookshot] [give Potion 1] [give Boomerang] [give Food 3] [give Map] [give Compass]
+        [give Rupee 0 128] [give HeartPiece 0 2] [give Heart 0 -2] [spawn oItem_FoodBag 0 -40] [spawn oItem_Food 36 -40] +150
+        < +30 up~40 +50 @bag A +12 right~36 +50 @food A +24
+        START +36 =inventory_page_1_cell_0 right +14 X +30 @hand down +10 down +10 right +34 =page_2_cell_2 @bags A +16 =page_4_cell_0 right +20 @chosen A +12 right +16 @actions A +50 @eaten B +24 =playing
+        Y +100 =map @map B +24 =playing [save 6] +230 =playing down~4 right~80 +20 @tent A +40 @question A +90 =saved_row_0 @saved +20 A +60 =Room +720 >'''),
     # The run that was saved there, with the picture of the tent
     'continue': ('saved', MENU, '''=menu_home_row_0 @home down down A =menu_players @players X =menu_player @player B B up up A +300 =playing @playing'''),
 }
 PRESS = 3  # steps that a button is held
 PACE = 8   # steps from one press to the next
 REST = 26  # steps until a picture
+
+
+NOTES = """## A picture with depth
+
+Every floor stands in its own light now.
+
+- **All pages** are new, from the first menu to the [credits](https://example.org), and every letter can be read on a small screen
+- The map shows the floors
+
+## Corrections
+
+- A door no longer closes twice
+- The sound goes on after a pause"""
+
+
+class Versions(BaseHTTPRequestHandler):
+    """In place of GitHub: nothing new, and this only after a while, then a new version whose file comes slowly, then an error."""
+    asked, package = 0, b''
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        if self.path == '/file':
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(self.package)))
+            self.end_headers()
+            try:
+                for at in range(0, len(self.package), 100_000):
+                    self.wfile.write(self.package[at:at + 100_000])
+                    time.sleep(0.05)
+            except OSError:  # the player has left the page
+                pass
+            return
+        Versions.asked += 1
+        file = {'state': 'uploaded', 'size': len(self.package), 'digest': 'sha256:' + '0' * 64, 'browser_download_url': f'http://localhost:{self.server.server_port}/file'}
+        files = [file | {'name': f'Dungeons-of-Infinity-and-Beyond-{end}.zip'} for end in ('Linux', 'v99.1.0-Patch-Installer')]
+        answer = json.dumps([{'tag_name': 'v99.1.0', 'body': NOTES, 'assets': files}] if Versions.asked == 2 else []).encode()
+        if Versions.asked == 1:
+            time.sleep(1.5)
+        self.send_response(200 if Versions.asked < 3 else 500)
+        self.send_header('Content-Length', str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+
+
+def offer_versions(call):
+    """The call with this server, in real time."""
+    server = ThreadingHTTPServer(('localhost', 0), Versions)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    package = io.BytesIO()
+    with zipfile.ZipFile(package, 'w') as file:
+        file.writestr('README.txt', bytes(10_000_000))
+    Versions.asked, Versions.package = 0, package.getvalue()
+    return ['env', f'BEYOND_RELEASES=http://localhost:{server.server_port}/versions', *[word for word in call if word != '--fast']]
 
 
 def read(text, at):
@@ -160,9 +244,35 @@ def read(text, at):
             names, times, held = re.fullmatch(r'([^*~]+)(?:\*(\d+))?(?:~(\d+))?', word).groups()
             for _ in range(int(times or 1)):
                 down = int(held or PRESS)
-                presses += [f'{at}:{BUTTONS[name]}:{at + down}' for name in names.split('&')]
+                presses += [(at, name, at + down) for name in names.split('&')]
                 at += max(PACE, down + 2)
     return presses, commands, pictures, answers, (first, last or at), at + 10
+
+
+def start(given, saves, steps, commands):
+    """The beginning of the call that plays so many steps with these commands for the stage."""
+    saves.mkdir(parents=True, exist_ok=True)
+    (saves / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
+    (saves / 'options.ini').write_text(options(given.quality, 5))
+    call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
+            '--seed', '6', '--screen', given.size, '--steps', str(steps), *given.more]
+    return call + (['--touch', given.touch] if given.touch else [])
+
+
+def play_and_listen(call, data):
+    done = subprocess.run([*call, str(data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    return done.returncode, done.stdout
+
+
+def fingers(given, folder):
+    """Where the buttons lie on this touch screen, in pixels of the window. The game's part of it has 16:9 and lies in its middle."""
+    _, told = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
+    places = {name: (float(x), float(y), float(width)) for name, x, y, width in re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+)', re.search(r'\[stage\] 30 (.*)', told)[1])}
+    width, height = map(int, given.size.split('x'))
+    left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
+    x, y, wide = places.pop('pad')
+    places |= {'up': (x, y - wide * 0.3), 'down': (x, y + wide * 0.3), 'left': (x - wide * 0.3, y), 'right': (x + wide * 0.3, y)}
+    return {name: (round(left + place[0]), round(top + place[1])) for name, place in places.items()}
 
 
 def walk(given, name, folder):
@@ -172,21 +282,22 @@ def walk(given, name, folder):
     saves = folder / 'saves'
     if saves_of and saves_of != 'damaged':
         shutil.copytree(folder.parent / saves_of / 'saves', saves)
-    saves.mkdir(parents=True, exist_ok=True)
+    call = start(given, saves, steps, [*begin.split('\n'), *commands])
     if saves_of == 'damaged':
         (saves / 'Users').write_bytes(bytes(range(64)))
-    (saves / 'nova-stage.txt').write_text('\n'.join([*begin.split('\n'), *commands]) + '\n')
-    (saves / 'options.ini').write_text(options(given.quality, 5))
-    call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
-            '--seed', '6', '--screen', given.size, '--steps', str(steps), '--input', ','.join(presses), *given.more]
+    if given.touch:
+        call += ['--fingers', ','.join(f'{down}:{given.fingers[name][0]}:{given.fingers[name][1]}:{up}' for down, name, up in presses)]
+    else:
+        call += ['--input', ','.join(f'{down}:{BUTTONS[name]}:{up}' for down, name, up in presses)]
     if given.pictures:
         call += ['--shots', ','.join(map(str, pictures.values())), '--shots-to', str(folder)]
+    if name == 'updates':
+        call = offer_versions(call)
     call = ['timeout', '900', 'nice', *call]
     if given.film:
         code, told = film([*call, '--film', f'{seen[0]}:{seen[1]}', '-', str(given.data)], given.size, 1, folder)
     else:
-        done = subprocess.run([*call, str(given.data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-        code, told = done.returncode, done.stdout
+        code, told = play_and_listen(call, given.data)
     (folder / 'log.txt').write_text(told)
     mistakes = [line for line in told.splitlines() if re.match(r'\[stage\] \d+ error', line)]
     if code:
@@ -211,8 +322,9 @@ def main():
     parser.add_argument('--out', type=Path, help='BUILD/tour if left out')
     parser.add_argument('--program', type=Path)
     parser.add_argument('--data', type=Path, default=os.environ.get('BEYOND_ORIGINAL'), help='the folder with the original game')
-    parser.add_argument('--size', default='640x480')
+    parser.add_argument('--size')
     parser.add_argument('--quality', type=int, default=3)
+    parser.add_argument('--touch', metavar='PIXELS')
     parser.add_argument('--pictures', action='store_true')
     parser.add_argument('--film', action='store_true')
     parser.add_argument('--across', type=int, default=3)
@@ -227,18 +339,20 @@ def main():
     if not given.data:
         parser.error('--data or BEYOND_ORIGINAL has to name the folder with the original game')
     given.build = given.build.resolve()
+    given.size = given.size or ('2400x1080' if given.touch else '640x480')
     given.program = given.program or given.build / 'beyond'
     out = given.out or given.build / 'tour'
     others = set(FLAT) if given.quality == 0 else set(FLAT.values())
     wanted = given.walks or [name for name in WALKS if name not in others]
     needed = {WALKS[name][0] for name in wanted}
-    count, steps, start = 0, 0, time.monotonic()
+    given.fingers = fingers(given, out / 'touch') if given.touch else {}
+    count, steps, began = 0, 0, time.monotonic()
     for name in [name for name in WALKS if name in wanted or name in needed]:
         mistakes, length = walk(given, name, out / name)
         count += len(mistakes)
         steps += length
         print(f'{name}: {"good" if not mistakes else ""}', *mistakes, sep='\n  ' if mistakes else '', flush=True)
-    print(f'{count} mistakes in {steps} steps, {time.monotonic() - start:.1f} s')
+    print(f'{count} mistakes in {steps} steps, {time.monotonic() - began:.1f} s')
     return 1 if count else 0
 
 

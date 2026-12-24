@@ -256,13 +256,18 @@ function NovaItems_DrawChosen() {
 }
 
 function NovaItems_DrawHeading() {
+    var name = NovaInventory_Heading();
+    name = string_upper(string_char_at(name, 1)) + string_lower(string_delete(name, 1, 1));
+    if (!NovaMenu_Layout().centred) {
+        NovaMenu_Heading(name);
+        return;
+    }
     // The buttons stay where they are on every page, so the longest name counts
     var wide = NovaUI_HeadingWidth("Pendants", 18) / 2 + 12;
     var bindings = [NovaBinding("nova_bag_previous"), NovaBinding("nova_bag_next")];
     NovaUI_Glyph(bindings[0], 200 - wide - NovaUI_GlyphWidth(bindings[0], 17), -13, 17);
     NovaUI_Glyph(bindings[1], 200 + wide, -13, 17);
-    var name = NovaInventory_Heading();
-    NovaUI_Heading(200, -21, string_upper(string_char_at(name, 1)) + string_lower(string_delete(name, 1, 1)), 18, 0.5);
+    NovaUI_Heading(200, -21, name, 18, 0.5);
 }
 
 function NovaItems_DrawCurse() {
@@ -307,6 +312,7 @@ function NovaItems_DrawOver() {
     var part = NovaUI_Ease(NovaInventory_Alpha());
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaMenu_Fit();
     NovaMenu_Appear("items", part);
     NovaItems_Draw();
     NovaUI_End();

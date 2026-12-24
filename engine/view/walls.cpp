@@ -40,6 +40,7 @@ Walls::Walls(const CellGrid& given, int depth, double lean)
       points_(static_cast<size_t>((given.width + 1) * (given.height + 1))) {
     for (size_t i = 0; i < tiles_.size(); i++) {
         tiles_[i].inner = (given.cells[i] & kCellInner) != 0;
+        tiles_[i].ragged = (given.cells[i] & kCellRagged) != 0;
         tiles_[i].kind = kOpen;
     }
 }
@@ -85,6 +86,7 @@ Walls::Walls(const CellGrid& given, const std::vector<Stairs>& stairs) : Walls(g
         if (big && (cell & (kCellBed | kCellUnder)) == kCellBed) tile.beneath = kUnseen;
         solid.cells[i] = full ? kCellWall : static_cast<uint16_t>(cell & kCellWay);
     }
+    open_shafts(solid);
     show_beneath(solid);
     CellGrid closed = solid;
     close_doors(closed, solid);
@@ -113,6 +115,53 @@ void Walls::mark_blocks(const CellGrid& grid, uint16_t mask, uint16_t value, Mar
             if (down[at] < 3) continue;
             for (int i = 0; i < 9; i++) mark(grid.at(column - i % 3, row - i / 3));
         }
+    }
+}
+
+// The game paints the sides of a pit around it, like walls that lie flat. Upright they stand below the edge of the floor or the wall behind
+// them, and all that they have covered is open.
+void Walls::open_shafts(CellGrid& solid) {
+    const auto is_wall = [&](size_t tile) { return (solid.cells[tile] & kCellWall) != 0; };
+    const size_t line = static_cast<size_t>(width_);
+    std::vector<size_t> found;
+    std::vector<uint8_t> seen(tiles_.size());
+    for (size_t i = 0; i < tiles_.size(); i++) {
+        if (seen[i] || is_wall(i) || !tiles_[i].pit) continue;
+        found.assign(1, i);
+        seen[i] = 1;
+        bool only_pit = true;
+        for (size_t at = 0; at < found.size(); at++) {
+            const size_t here = found[at], column = here % line;
+            only_pit = only_pit && tiles_[here].pit;
+            const auto look = [&](bool there, size_t tile) {
+                if (!there || seen[tile] || is_wall(tile)) return;
+                seen[tile] = 1;
+                found.push_back(tile);
+            };
+            look(column > 0, here - 1);
+            look(column + 1 < line, here + 1);
+            look(here >= line, here - line);
+            look(here + line < tiles_.size(), here + line);
+        }
+        for (const size_t tile : found) tiles_[tile].shaft = only_pit;
+    }
+    found.clear();
+    for (int row = 0; row < height_; row++) {
+        for (int column = 0; column < width_; column++) {
+            if (!tile(column, row).ledge) continue;
+            bool shaft = false, floor = false;
+            for (int y = std::max(row - kDeep, 0); y <= std::min(row + kDeep, height_ - 1); y++) {
+                for (int x = std::max(column - kDeep, 0); x <= std::min(column + kDeep, width_ - 1); x++) {
+                    if (!is_wall(index(x, y))) (tile(x, y).shaft ? shaft : floor) = true;
+                }
+            }
+            if (shaft && !floor) found.push_back(index(column, row));
+        }
+    }
+    for (const size_t i : found) {
+        tiles_[i].ledge = tiles_[i].painted = false;
+        tiles_[i].pit = tiles_[i].shaft = true;
+        solid.cells[i] = 0;
     }
 }
 
@@ -149,6 +198,8 @@ void Walls::find_low() {
                 while (row + wall < end && tile(column, row + wall).ledge) wall++;
                 if (row + wall < end && !tile(column, row + wall).above) low = std::max(wall - 1, 0);
             }
+            // Nobody sees the side of a pit that looks to the north.
+            if (row > 0 && tile(column, row - 1).shaft) low = 0;
             // South of the lower floor its own low wall may take the place of the upper one.
             const bool taken = below_ && row > 0 && below_->kind(column, row - 1) == kLow && !below_->goes_under(column, row - 1);
             for (int y = row; y < end; y++) {

@@ -13,12 +13,14 @@ function NovaOver_Draw(layout) {
     }
     if (Over == undefined) {
         Over = NovaOver_New();
-        NovaOver_Place(Over);
+        NovaOver_Place(Over, layout);
     }
     var over = Over;
     var passed = clamp((current_time - over.time) * 0.06, 0, 6);
     over.time = current_time;
     over.step += passed;
+    var part = NovaUI_Move(over.answers, oLinkDeath.ShowMenu, 10);
+    if (oLinkDeath.ShowMenu) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: "Select"}], part);
 
     var scale = min(layout.world_height / 240, layout.world_width / 270);
     NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top, scale);
@@ -37,7 +39,6 @@ function NovaOver_Draw(layout) {
         NovaUI_DrawLight(-width * 0.52 * line, over.words + 25, width * 1.04 * line, 6, 0, 0.6, c_white, NovaGold, 1.6, 1 - line);
     }
 
-    var part = NovaUI_Move(over.answers, oLinkDeath.ShowMenu, 10);
     if (part > 0) {
         var answers = ["New game", "Quit to title", "Quit to desktop"];
         var y = over.first + 4 * (1 - part);
@@ -48,7 +49,6 @@ function NovaOver_Draw(layout) {
     }
     NovaUI_End();
 
-    if (oLinkDeath.ShowMenu) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: "Select"}], part);
     // The answer is taken: everything goes dark until the next room begins
     if (oLinkDeath.Quit) {
         draw_set_color(c_black);
@@ -59,17 +59,20 @@ function NovaOver_Draw(layout) {
     }
 }
 
-// Where the words and the first answer begin, of 240 units, so that the hero stays free
-function NovaOver_Place(over) {
+// Where the words and the first answer begin, of 240 units, so that the hero stays free. On a phone buttons cover both edges
+function NovaOver_Place(over, layout) {
     var feet = NovaHD_Point(oLink.x, oLink.y)[1] * 240 / 224;
+    var phone = layout.covered_bottom > 0;
+    var top = max(12, layout.covered_top * 240 / layout.world_height + 2);
+    var lowest = min(172, 176 - layout.covered_bottom * 240 / layout.world_height);
     if (feet < 70) {
         over.words = feet + 26;
-        over.first = feet + 68;
-    } else if (feet <= 150) {
-        over.words = max(12, feet - 66);
-        over.first = feet + 22;
+        over.first = min(feet + 68, lowest);
+    } else if (feet <= lowest - (phone ? 0 : 22)) {
+        over.words = max(top, feet - 66);
+        over.first = min(feet + 22, lowest);
     } else {
-        over.words = 14;
-        over.first = 54;
+        over.words = top + (phone ? 0 : 2);
+        over.first = top + (phone ? 36 : 42);
     }
 }

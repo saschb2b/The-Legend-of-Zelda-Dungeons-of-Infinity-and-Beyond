@@ -1,9 +1,12 @@
 #include "view/solid_things.h"
 
 #include <algorithm>
+#include <cmath>
 
-#include "view/plants.h"
+#include "view/chest.h"
+#include "view/flora.h"
 #include "view/shader_tools.h"
+#include "view/village_signs.h"
 
 namespace beyond {
 
@@ -11,13 +14,16 @@ namespace {
 
 constexpr int kGap = 8;  // between two pictures. The shaders look so far around a pixel
 
-bool is_same(const Solid& a, const Solid& b) {
-    return a.body == b.body && a.matter == b.matter && a.left == b.left && a.right == b.right && a.back == b.back && a.top == b.top &&
-        a.front == b.front && a.foot == b.foot && a.on == b.on && a.high == b.high;
-}
 bool is_same(const Form& a, const Form& b) {
-    return a.width == b.width && a.height == b.height && a.flags == b.flags && a.below == b.below &&
-        std::equal(a.parts, a.parts + Form::kParts, b.parts, [](const Solid& one, const Solid& other) { return is_same(one, other); });
+    return a.width == b.width && a.height == b.height && a.flags == b.flags && a.below == b.below && a.shape == b.shape &&
+        a.foot == b.foot && a.aside == b.aside && a.turned == b.turned && a.frame == b.frame && std::equal(a.parts, a.parts + Form::kParts, b.parts);
+}
+
+SolidPlace place_of(const Form& form) {
+    SolidPlace place;
+    place.rows = form.rows();
+    place.flags = form.flags;
+    return place;
 }
 
 // Whether something of it, or of its shadow, may lie in the picture.
@@ -32,19 +38,45 @@ bool is_seen(const Stand& stand, const TiltedCamera& camera) {
 void SolidThings::close() {
     for (const Model& model : models_) graphics_.remove_block(model.mesh);
     models_.clear();
+    if (paint_) graphics_.remove_texture(paint_);
+    paint_ = 0;
 }
 
 int SolidThings::model_of(const Stand& stand) {
     const Form& form = *stand.form;
-    const int variant = form.parts[0].matter == Matter::kLeaves ? stand.instance % kTreeVariants : -1;
+    const bool blooms = form.frame == kFlowersFrame;
+    // A chest has a model for every step of its lid, because the light on that changes with the way it faces.
+    const int chest = stand.chest, lid = chest < 0 ? 0 : static_cast<int>(std::lround(stand.open * kLidSteps));
+    const int variant = chest < 0 && form.parts[0].matter == Matter::kLeaves ? stand.instance % kTreeVariants + (blooms ? kTreeVariants : 0) : -1;
     for (size_t i = 0; i < models_.size(); i++) {
-        if (models_[i].variant == variant && is_same(models_[i].form, form)) return static_cast<int>(i);
+        const Model& model = models_[i];
+        if (model.chest != chest || model.lid != lid || model.variant != variant || (chest < 0 && !is_same(model.form, form))) continue;
+        return static_cast<int>(i);
     }
-    SolidPlace place;
-    place.rows = form.rows();
-    place.flags = form.flags;
+    if (chest >= 0) {
+        models_.push_back(make_chest(stand, lid));
+    } else if (variant < 0) {
+        models_.push_back(make_model(form));
+    } else {
+        const Tree& kind = blooms ? flora_of(floor_).flowers : flora_of(floor_).bush;
+        const std::vector<Corner> plant = (full_ ? grow_tree(kind, variant % kTreeVariants) : grow_net(kind, variant % kTreeVariants)).crown;
+        SolidFaces faces;
+        add_solids(form.parts, form.count_parts(), place_of(form), faces);
+        Model model;
+        model.form = form;
+        model.variant = variant;
+        model.seen = model.solid = model.mirrored = static_cast<uint32_t>(plant.size() / 4);
+        model.mesh = graphics_.add_mesh(plant.data(), model.seen);
+        model.feet = std::move(faces.feet);
+        models_.push_back(std::move(model));
+    }
+    return static_cast<int>(models_.size()) - 1;
+}
+
+SolidThings::Model SolidThings::make_model(const Form& form) const {
+    const SolidPlace place = place_of(form);
     SolidFaces faces;
-    add_solids(form.parts, form.count_parts(), place, faces);
+    ShapeFaces shape;
     if (form.below > 0) {
         Solid lying;
         lying.body = Solid::kFlat;
@@ -54,44 +86,98 @@ int SolidThings::model_of(const Stand& stand) {
         lying.front = lying.foot = form.height;
         add_solids(&lying, 1, place, faces);
     }
-    if (variant >= 0) {
-        const std::vector<Corner> plant = (leaves_ ? grow_tree(bush(), variant) : grow_net(bush(), variant)).crown;
-        const uint32_t leaves = static_cast<uint32_t>(plant.size() / 4);
-        models_.push_back({form, variant, graphics_.add_mesh(plant.data(), leaves), leaves, std::move(faces.feet)});
-        return static_cast<int>(models_.size()) - 1;
-    }
-    // A quad's corners go around it.
-    for (size_t i = 0; i + 3 < faces.corners.size(); i += 4) std::swap(faces.corners[i + 2], faces.corners[i + 3]);
-    const uint32_t quads = static_cast<uint32_t>(faces.corners.size() / 4);
-    models_.push_back({form, -1, graphics_.add_mesh(faces.corners.data(), quads), quads, std::move(faces.feet)});
-    return static_cast<int>(models_.size()) - 1;
+    add_solids(form.parts, form.count_parts(), place, faces);
+    SolidPlace inside = place;
+    inside.x = inside.u = form.aside;
+    const int detail = full_ ? kFineShapes : kCoarseShapes;
+    if (form.shape == ThingShape::kRoller) add_roller(form.width, form.height, static_cast<double>(form.turned) / Form::kTurns, form.frame, inside, detail, shape);
+    else if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor) add_village_thing(form.shape, form.frame, full_, shape);
+    else add_shape(form.shape, inside, detail, shape);
+    Model model;
+    model.form = form;
+    model.feet = std::move(faces.feet);
+    add_faces(faces.corners, shape, model);
+    return model;
 }
 
-void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
+SolidThings::Model SolidThings::make_chest(const Stand& stand, int lid) const {
+    ShapeFaces shape;
+    add_chest(kChestTable[stand.chest], lid / static_cast<double>(kLidSteps), shape);
+    Model model;
+    model.form = *stand.form;
+    model.chest = stand.chest;
+    model.lid = lid;
+    std::vector<Corner> corners;
+    add_faces(corners, shape, model);
+    return model;
+}
+
+// What is there already is seen from everywhere.
+void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, Model& model) const {
+    const auto add = [&](const std::vector<Corner>& more) {
+        corners.insert(corners.end(), more.begin(), more.end());
+        return static_cast<uint32_t>(corners.size() / 4);
+    };
+    model.seen = add(shape.seen);
+    model.solid = add(shape.behind);
+    model.mirrored_from = shape.mirrored.empty() ? 0 : model.solid;
+    const uint32_t quads = add(shape.mirrored);
+    model.mirrored = quads - model.mirrored_from;
+    model.feet.insert(model.feet.end(), shape.feet.begin(), shape.feet.end());
+    // A quad's corners go around it.
+    for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
+    model.mesh = graphics_.add_mesh(corners.data(), quads);
+}
+
+void SolidThings::enter(int floor) {
+    if (floor != floor_) close();
+    floor_ = floor;
+}
+
+void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, int above) {
     // Rings of blocks have many forms. Those of rooms that are far behind are not needed any more.
     constexpr size_t kMostModels = 200;
     if (models_.size() > kMostModels) close();
     int x = 0, y = 0, high = 0;
-    for (Stand& stand : stands) {
-        stand.cell = {};
-        if (!stand.form || !is_seen(stand, camera)) continue;
-        const int width = stand.form->width, height = stand.form->height;
+    const auto find_cell = [&](int width, int height) -> Area {
         if (x + width > Atlas::kCanvasWidth) {
             x = 0;
             y += high + kGap;
             high = 0;
         }
-        if (y + height > Atlas::kCellsHeight) {
+        return y + height > Atlas::kCellsHeight ? Area{} : Area{x, Atlas::kCells + y, width, height};
+    };
+    const auto take = [&](const Area& cell) {
+        x += cell.width + kGap;
+        high = std::max(high, cell.height);
+    };
+    const auto look_at = [&](double left, double top, const Area& cell) {
+        graphics_.set_view(static_cast<float>(left), static_cast<float>(top), static_cast<float>(cell.width), static_cast<float>(cell.height),
+                           {cell.x, cell.y - above, cell.width, cell.height});
+    };
+    Area paint;  // that all chests share
+    for (Stand& stand : stands) {
+        stand.cell = {};
+        if (!stand.form || !is_seen(stand, camera)) continue;
+        const bool is_chest = stand.chest >= 0;
+        const int width = is_chest ? kChestPaintWide : stand.form->width, height = is_chest ? kChestPaintTall : stand.form->height;
+        stand.cell = is_chest && paint.width > 0 ? paint : find_cell(width, height);
+        if (stand.cell.width == 0) {
             stand.form = nullptr;
             continue;
         }
-        stand.cell = {x, Atlas::kCells + y, width, height};
         stand.model = model_of(stand);
-        if (grows(stand)) continue;
-        graphics_.set_view(static_cast<float>(stand.left), static_cast<float>(stand.top), static_cast<float>(width), static_cast<float>(height), stand.cell);
+        if (grows(stand) || (is_chest && paint.width > 0)) continue;
+        take(stand.cell);
+        if (is_chest) {
+            if (!paint_) paint_ = graphics_.add_texture(paint_chests());
+            paint = stand.cell;
+            look_at(0, 0, paint);
+            put_picture(graphics_, paint_, {0, 0, static_cast<float>(width), static_cast<float>(height)});
+            continue;
+        }
+        look_at(stand.left, stand.top, stand.cell);
         graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
-        x += width + kGap;
-        high = std::max(high, height);
     }
     height_ = y + high;
 }
@@ -103,7 +189,8 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     put(graphics_, "Stands", {static_cast<float>(stand.left + stand.spot.aside), static_cast<float>(stand.spot.y - back),
                               static_cast<float>(stand.spot.z + high)});
     put(graphics_, "Flat", {0, 0, static_cast<float>(stand.cell.x), static_cast<float>(stand.cell.y)});
-    graphics_.draw_mesh(model.mesh, 0, model.quads, flat);
+    if (how == kMirrored) graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
+    else graphics_.draw_mesh(model.mesh, 0, how == kSeen ? model.seen : model.solid, flat);
 }
 
 }  // namespace beyond

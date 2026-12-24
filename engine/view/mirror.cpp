@@ -83,6 +83,7 @@ void Mirror::draw_scenery(const Frame& frame, bool upper, double from, double to
         if (from >= to || !rooms_.has_props(group, RoomModels::kEvery, from, to, kind)) continue;
         use(frame, upper, shader_of(kind));
         rooms_.each_props(group, RoomModels::kEvery, from, to, [&](const RoomModel& room, const Props::Range& range) {
+            Look(graphics_, shaders_, frame).put_room(frame.lighting.room(room.index), room.present);
             graphics_.draw_mesh(room.props_mesh, range.first, range.count, frame.flat);
         }, kind);
         end();
@@ -106,6 +107,7 @@ void Mirror::draw_meadow(const Frame& frame, bool upper) {
 void Mirror::draw_body(const Frame& frame, bool upper, const Stand& stand) {
     if (stand.cell.width == 0) return;
     use(frame, upper, shader_of(frame.bodies.grows(stand) ? Props::kPlants : Props::kBodies));
+    put(graphics_, "Shaded", {0, Look(graphics_, shaders_, frame).hidden(stand)});
     frame.bodies.draw(stand, frame.camera, frame.flat, SolidThings::kMirrored);
     end();
 }
@@ -118,6 +120,7 @@ void Mirror::use(const Frame& frame, bool upper, ShaderSet::Kind shader) {
     graphics_.set_shader(shaders_[shader]);
     look.put_plants();
     look.put_scenery();
+    look.put_patches();
     look.put_wind();
     look.put_steps();
     look.put_lean();

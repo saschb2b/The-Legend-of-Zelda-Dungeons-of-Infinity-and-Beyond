@@ -67,7 +67,7 @@ void Fog::draw(const Frame& frame) {
     graphics_.set_shader(shaders_[ShaderSet::kFog]);
     Look(graphics_, shaders_, frame).put_patterns();
     // Where it is hardly seen the light quality has none: every sheet costs time there.
-    const double least = shaders_.has(ShaderSet::kStructure) ? 0 : 0.20;
+    const double least = shaders_.have_all() ? 0 : 0.20;
     corners_.clear();
     for (int row = 0; row <= kRows; row++) {
         const double up = static_cast<double>(row) / kRows, y = next_ - up * kDeep;

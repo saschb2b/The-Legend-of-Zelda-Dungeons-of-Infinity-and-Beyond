@@ -5,10 +5,15 @@
 #include <iterator>
 #include <tuple>
 
+#include "view/bridges.h"
 #include "view/cells.h"
 #include "view/chance.h"
+#include "view/houses.h"
+#include "view/models.h"
+#include "view/palisades.h"
 #include "view/pieces.h"
 #include "view/rampart.h"
+#include "view/village_models.h"
 
 namespace beyond {
 
@@ -20,6 +25,9 @@ constexpr int kTallest = 16;  // tiles
 bool PropBuilder::step() {
     const int stage = stage_++;
     if (stage == 0) {
+        build_houses(*this, props_, leaves_);
+        build_palisades(*this, props_, leaves_);
+        build_bridges(*this, props_, leaves_);
         add_trees();
         add_pieces();
         add_upons();
@@ -35,6 +43,8 @@ void PropBuilder::add_plane(int plane) {
         for (int column = 0; column < props_.width; column++) {
             const PropCell& cell = props_.cell(plane, column, row);
             if (cell.prop.shape == Prop::kFlat || cell.whole || cell.inside) continue;
+            // Of a house only the leaves on its roof grow tile by tile.
+            if (cell.house && !is_leafy(plane, column, row)) continue;
             add_tile(plane, column, row);
             // The tilted camera sees a little past both sides of the room.
             if (column >= kEdge && column < props_.width - kEdge) continue;
@@ -63,6 +73,16 @@ void PropBuilder::add(const Order& order, const Corner (&corners)[4]) {
         }
         corners_.push_back(corner);
     }
+}
+
+void PropBuilder::add_body(Order order, const std::vector<Corner>& corners) {
+    if (corners.empty()) return;
+    const size_t first = faces_.size(), begin = corners_.size();
+    for (size_t at = 0; at + 4 <= corners.size(); at += 4) add(order, {corners[at], corners[at + 1], corners[at + 2], corners[at + 3]});
+    Face whole = faces_[first];
+    whole.count = static_cast<uint32_t>(corners_.size() - begin);
+    faces_.resize(first);
+    faces_.push_back(whole);
 }
 
 void PropBuilder::add_plant(Order order, const std::vector<Corner>& corners) {
@@ -106,23 +126,26 @@ void PropBuilder::add_tile(int plane, int column, int row) {
         case Prop::kLow: add_low(tile); break;
         case Prop::kSlope: add_slope(tile); break;
         case Prop::kLog: add_log(tile); break;
-        default: add_top(tile); break;
+        default: is_leafy(plane, column, row) ? add_hedge(tile) : add_top(tile); break;
     }
 }
 
 // --- Whole pieces ----------------------------------------------------------------------------------------------------
 
-// Whether every tile of a piece lies on this plane or over it.
+// Whether every tile of a piece lies on this plane or over it. Of what has a body of its own most are enough: the level has a wrong tile here
+// and there.
 bool PropBuilder::find_whole(int plane, int column, int row, int number) const {
     const Piece& piece = kPieceTable[number - 1];
-    for (int at = 0; at < piece.width * piece.height; at++) {
+    const int all = piece.width * piece.height;
+    int found = 0;
+    for (int at = 0; at < all; at++) {
         const auto is_there = [&](int on) {
             const Prop& here = prop(on, column + at % piece.width, row + at / piece.width);
             return here.shape == Prop::kStand && here.piece == number && here.at == at;
         };
-        if (!is_there(plane) && !is_there(Props::kOver)) return false;
+        found += is_there(plane) || is_there(Props::kOver);
     }
-    return true;
+    return find_village_body(piece.left, piece.top) ? found * 4 >= all * 3 : found == all;
 }
 
 void PropBuilder::add_faces(const SolidFaces& faces, const Order& order) {
@@ -138,34 +161,93 @@ void PropBuilder::add_pieces() {
     for (int plane = 0; plane < Props::kOver; plane++) {
         for (int row = 0; row < props_.height; row++) {
             for (int column = 0; column < props_.width; column++) {
-                int number = starts(props_.cell(plane, column, row));
-                if (!number) number = starts(props_.cell(Props::kOver, column, row));
-                if (number && find_whole(plane, column, row, number)) add_piece(plane, column, row, number);
+                for (const int on : {static_cast<int>(Props::kOver), plane}) {
+                    const int number = starts(props_.cell(on, column, row));
+                    if (number && find_whole(plane, column, row, number)) add_piece(plane, column, row, number);
+                }
             }
         }
     }
 }
 
-void PropBuilder::add_piece(int plane, int column, int row, int number) {
+// Whether a tile belongs to something with a body of its own of which too little is there to build it: the level has half a kerb here and there.
+bool PropBuilder::is_torn(int plane, int column, int row) const {
+    const Prop& here = prop(plane, column, row);
+    const Piece& piece = kPieceTable[here.piece - 1];
+    if (!find_village_body(piece.left, piece.top)) return false;
+    for (int below = 0; below < Props::kOver; below++) {
+        if (find_whole(below, column - here.at % piece.width, row - here.at / piece.width, here.piece)) return false;
+    }
+    return true;
+}
+
+// All of its tiles, and those of its mirrored half beside it. What one with a body of its own stands on or before is hidden, too.
+void PropBuilder::mark_piece(int plane, int column, int row, int number) {
     const Piece& piece = kPieceTable[number - 1];
-    const int foot = row + piece.height, middle = column + piece.width / 2;
-    const bool low = props_.is_on_lower(plane, middle, foot);
-    if (low != (plane == Props::kLower)) return;
-    for (int at = 0; at < piece.width * piece.height; at++) {
-        for (const int on : {plane, static_cast<int>(Props::kOver)}) {
-            PropCell& cell = props_.cells[static_cast<size_t>((on * props_.height + row + at / piece.width) * props_.width + column + at % piece.width)];
-            if (cell.prop.shape != Prop::kStand || cell.prop.piece != number || cell.prop.at != at) continue;
-            cell.whole = true;
-            break;
+    const bool has_body = find_village_body(piece.left, piece.top) != nullptr;
+    for (int half = 0; half <= int{piece.doubled}; half++) {
+        for (int at = 0; at < piece.width * piece.height; at++) {
+            const int across = column + (half ? 2 * piece.width - 1 - at % piece.width : at % piece.width), down = row + at / piece.width;
+            if (across >= props_.width || down >= props_.height) continue;
+            for (const int on : {plane, static_cast<int>(Props::kOver)}) {
+                PropCell& cell = props_.cells[static_cast<size_t>((on * props_.height + down) * props_.width + across)];
+                if (cell.prop.shape != Prop::kStand || !cell.prop.piece) continue;
+                const bool is_own = cell.prop.piece == number && cell.prop.at == at;
+                if (!is_own && !(has_body && is_torn(on, across, down))) continue;
+                cell.whole = true;
+                if (!has_body) break;
+            }
         }
     }
+}
+
+void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z) {
+    const double top = y - (piece.height + piece.under) * kTile;
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(x, top, z, 0, 0), leaves_, corners);
+    body.model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
+    add_body(order, corners);
+    if (body.wide > 0) add_foot(order.row, x + body.x, top + body.y, z, body.wide, body.deep, 200, body.round);
+}
+
+void PropBuilder::add_piece(int plane, int column, int row, int number) {
+    const Piece& piece = kPieceTable[number - 1];
+    const int foot = row + piece.height + piece.under, middle = column + piece.width / 2;
+    const bool low = props_.is_on_lower(plane, middle, foot);
+    if (low != (plane == Props::kLower)) return;
+    mark_piece(plane, column, row, number);
     const bool cover = props_.cell(plane, middle, std::min(foot, props_.height) - 1).cover;
     const double x = props_.x + column * kTile, y = props_.y + foot * kTile, z = low ? kLowerFloor : 0;
-    const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, y, 0};
+    // What lies on others comes after them.
+    const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, y, piece.under ? 1.0 : 0.0};
+    const bool at_edge = column < kEdge || column + piece.width > props_.width - kEdge;
+    if (const VillageBody* const body = find_village_body(piece.left, piece.top)) {
+        add_village_body(*body, piece, order, x, y, z);
+        if (!at_edge) return;
+        copies_ = true;
+        mirror_ = column < kEdge ? props_.x : props_.x + props_.width * kTile;
+        add_village_body(*body, piece, order, x, y, z);
+        copies_ = false;
+        return;
+    }
     SolidFaces faces;
-    add_solids(piece.parts, piece.count_parts(), {x, y, z, x, props_.y + row * kTile, piece.height * kTile, 0}, faces);
+    SolidPlace place{x, y, z, x, props_.y + row * kTile, piece.height * kTile, 0};
+    if (const Model model = find_piece_model(piece.left, piece.top)) {
+        const double wide = piece.width * kTile, deep = piece.height * kTile;
+        Modeller to(space_on_floor(x, y - deep, z, place.u, place.v), leaves_, faces.corners);
+        model(to);
+        faces.feet.push_back({x + wide / 2, y - deep / 2 + 2, z, wide / 2 + 3, deep / 2 + 1, false});
+    } else if (piece.shape == ThingShape::kNone) {
+        if (find_whole(plane, column - piece.width, row, number)) place.joined[0] = 0;
+        if (find_whole(plane, column + piece.width, row, number)) place.joined[1] = piece.width * kTile;
+        add_solids(piece.parts, piece.count_parts(), place, faces);
+    } else {
+        ShapeFaces shape;
+        add_shape(piece.shape, place, leaves_ ? kFineShapes : kCoarseShapes, shape);
+        faces = {std::move(shape.seen), std::move(shape.feet)};
+    }
     add_faces(faces, order);
-    if (column >= kEdge && column + piece.width <= props_.width - kEdge) return;
+    if (!at_edge) return;
     copies_ = true;
     mirror_ = column < kEdge ? props_.x : props_.x + props_.width * kTile;
     add_faces(faces, order);
@@ -194,7 +276,7 @@ void PropBuilder::add_trees() {
                 const int left = column - cell.prop.at % piece.width, top = row - cell.prop.at / piece.width;
                 auto one = std::find_if(all.begin(), all.end(), [&](const Found& found) { return found.tree == tree && found.column == left && found.row == top; });
                 if (one == all.end()) one = all.insert(one, {tree, &piece, left, top, plane});
-                one->has_foot = one->has_foot || cell.prop.at / piece.width >= piece.height * 0.7;
+                one->has_foot = one->has_foot || cell.prop.at / piece.width >= std::min(piece.height * 0.7, piece.height - 1.0);
                 cell.whole = true;
             }
         }
@@ -223,7 +305,11 @@ void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, const Or
         if (has_foot) plant_there(grown->look.foot, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         plant_there(grown->look.crown, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         add_plant(order, corners);
-        if (has_foot && tree.trunk > 0) add_foot(order.row, left + tree.middle, y - tree.stands + 2, z, tree.trunk * 2.5, tree.trunk * 1.5, 200, true);
+        if (!has_foot) return;
+        // What it stands on, or its crown if that lies on the ground
+        const double foot = tree.trunk > 0 ? tree.trunk * 2.5 : (tree.tub > 0 ? tree.tub : tree.radius) * 1.45;
+        add_foot(order.row, left + tree.middle, y - (tree.stands > 0 ? tree.stands - 2 : tree.radius * 0.7), z, foot, foot * 0.62, 200, true);
+        if (tree.behind > 0) add_foot(order.row, left + tree.middle, y - tree.behind - tree.radius * 0.7, z, foot, foot * 0.62, 200, true);
     };
     add(x, turned);
     // Past the room's edge its picture goes on in a mirror.
@@ -299,7 +385,7 @@ void PropBuilder::put_face(const Face& face) {
         if (walls.empty() || walls.back().group != at.group || walls.back().order != order || walls.back().foot != foot) {
             walls.push_back({at.group, order, foot, count_quads(), 0});
         }
-        walls.back().count++;
+        walls.back().count += face.count / 4;
     }
     props_.corners.insert(props_.corners.end(), &corners_[face.first], &corners_[face.first] + face.count);
 }

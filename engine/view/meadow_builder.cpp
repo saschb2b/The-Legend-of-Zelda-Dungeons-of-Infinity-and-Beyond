@@ -25,8 +25,10 @@ double smooth(double from, double to, double x) {
 
 // --- The ground ------------------------------------------------------------------------------------------------------
 
-MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges)
-    : grid_(grid), props_(props), edges_(edges), patches_(18), planter_(props.y, props.height * kTile) {}
+MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside)
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), patches_(18), planter_(props.y, props.height * kTile) {
+    planter_.set_hue(wayside.hue);
+}
 
 size_t MeadowBuilder::index(int column, int row) const {
     // Beside the room its picture goes on in a mirror, as that of the scenery does.
@@ -52,7 +54,7 @@ MeadowBuilder::Ground MeadowBuilder::read_tile(int column, int row) const {
             continue;
         }
         const int down = one->prop.at / piece->width, across = one->prop.at % piece->width;
-        if (down * 10 >= piece->height * 7) roots = true;
+        if (down * 10 >= piece->height * 7 || down + 1 == piece->height) roots = true;
         else hidden = hidden || (down > 0 && across > 0 && across + 1 < piece->width);
     }
     Ground ground;
@@ -61,7 +63,8 @@ MeadowBuilder::Ground MeadowBuilder::read_tile(int column, int row) const {
     ground.grows = here.grows;
     const size_t storey = grid_.cells.size() * (cover ? CellGrid::kUpper : CellGrid::kLower);
     ground.free = !hidden && !(cell & (kCellWall | kCellWay | kCellWater)) && (cover || (cell & kCellBed));
-    ground.grass = ground.free && !grid_.matters.empty() && grid_.matters[storey + at] == Matter::kGrass;
+    ground.matter = grid_.matters.empty() ? uint8_t{Matter::kNone} : grid_.matters[storey + at];
+    ground.grass = ground.free && ground.matter == Matter::kGrass;
     return ground;
 }
 
@@ -69,6 +72,7 @@ void MeadowBuilder::read_ground() {
     for (int row = 0; row < props_.height; row++) {
         for (int column = 0; column < props_.width; column++) grounds_.push_back(read_tile(column, row));
     }
+    has_lawn_ = std::any_of(grounds_.begin(), grounds_.end(), [](const Ground& ground) { return ground.grass; });
     for (const Ground& ground : grounds_) {
         to_shut_.push_back(ground.shut ? 0 : static_cast<float>(kFar));
         to_path_.push_back(ground.grass || ground.shut || ground.grows >= kGrowsEdge ? static_cast<float>(kFar) : 0);
@@ -132,9 +136,18 @@ bool MeadowBuilder::step() {
 void MeadowBuilder::grow_tile(int column, int row) {
     const Ground& here = ground(column, row);
     const GrowthLine* const line = line_of(here.grows);
-    if (!here.grass && !line) return;
     const double left = props_.x + column * kTile, top = props_.y + row * kTile;
     const bool beside = column < 0 || column >= props_.width;
+    if ((here.grows == kGrowsStump || here.grows == kGrowsPetalStump) && !beside) {
+        planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0);
+        planter_.add_stump(left + kTile, top + kTile + 3, here.grows == kGrowsPetalStump);
+    }
+    if (!beside) grow_small(column, row);
+    if (!has_lawn_) {
+        grow_wayside(column, row);
+        return;
+    }
+    if (!here.grass && !line) return;
     planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0, to_path_[index(column, row)] < 1.5 * kTile);
     if (line && !beside) grow_edge(*line, left, top);
 
@@ -170,6 +183,23 @@ void MeadowBuilder::grow_tile(int column, int row) {
     planter_.add_tuft(left + middle - 0.5, top + 7, 3.4, 5, 5);
     planter_.add_flower(left + middle, top + 7.6, 8.6, kind);
     if (own(21) > 0.4 && !beside) planter_.add_flower(left + 9.5, top + 5 + 5 * own(22), 6, kind);
+}
+
+// The mushrooms of the mines, where and as large as the game has them
+void MeadowBuilder::grow_small(int column, int row) {
+    for (const Props::Plane plane : {Props::kLower, Props::kUpper}) {
+        const Prop& prop = props_.cell(plane, column, row).prop;
+        if (prop.shape != Prop::kSmall) continue;
+        const bool lower = plane == Props::kLower, wet = grid_.cells[grid_.at(column + kRim, row + kRim)] & kCellWater;
+        planter_.go_to(lower ? Meadow::kOnLower : Meadow::kOnUpper, lower ? kLowerFloor : 0);
+        for (const Small& small : kSmallTable) {
+            if (!small.is_mushroom() || small.column != Small::kLeft + prop.across || small.row != Small::kTop + prop.gap % Small::kHeight) continue;
+            const double half = (small.right - small.left) / 2.0, middle = (small.left + small.right) / 2.0;
+            const double x = props_.x + column * kTile + (prop.gap >= Small::kHeight ? kTile - middle : middle), y = props_.y + row * kTile + small.bottom;
+            const int cap = (small.row < Small::kTop + 2 ? int{MeadowCard::kRosy} : int{MeadowCard::kYellow}) + (small.column < Small::kMushrooms + 4 ? 0 : 1);
+            planter_.add_mushroom(x, y, half * 1.05, (small.bottom - small.top) * 1.05, static_cast<MeadowCard::Cap>(cap), wet ? 0.45 : 1);
+        }
+    }
 }
 
 // Blades hang over the edges of a path.
@@ -225,10 +255,14 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
         else if (place(30) < 0.050) planter_.add_flower(edge.x0, edge.y0, 8, place(31));
         return;
     }
+    // It hangs over here and there, and in other places the turf just ends.
     const int count = static_cast<int>(length / 1.15);
     for (int i = 0; i < count; i++) {
-        const double along = (i + place(40 + i)) / count, aside = (place(60 + i) - 0.35) * 1.8;
-        planter_.add_blade(edge.x0 + way_x * along, edge.y0 + way_y * along + aside, place.between(80 + i, 3, 7.5), (place(100 + i) - 0.5) * 5, place.between(120 + i, 0.7, 1.0));
+        const double along = (i + place(40 + i)) / count, x = edge.x0 + way_x * along, y = edge.y0 + way_y * along;
+        const double thick = smooth(0.34, 0.66, patches_.at(std::fmod(std::fabs(x) * 1.7, 256), std::fmod(std::fabs(y) * 1.7, 256)));
+        if (place(140 + i) > 0.35 + 0.65 * thick) continue;
+        const double high = place.between(80 + i, 2.2, 5.0) * (0.75 + 0.5 * thick), aside = (place(60 + i) - 0.35) * 1.8;
+        planter_.add_blade(x - edge.out * 1.2 * place(160 + i), y + aside, high, edge.out * place.between(180 + i, 0.4, 3.2) + (place(100 + i) - 0.5) * 3.4, place.between(120 + i, 0.7, 1.0));
     }
 }
 

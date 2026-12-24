@@ -554,6 +554,73 @@ std::string in_english(const std::tm& time) {
     return start + std::string(time.tm_mday < 10 ? " " : "") + std::to_string(time.tm_mday) + end;
 }
 
+// What was made of a large file, kept for the next start. Whatever happens to that, the scripts get it right or not at all.
+void try_kept(Tests& test, const std::string& folder) {
+    std::string json = "[";
+    for (int n = 0; n < 300; n++) json += "{\"name\":\"room " + std::to_string(n % 7) + "\",\"place\":[" + std::to_string(n) + ",-0.5,true,null]},";
+    json += "\"\"]";
+    const auto offer = [&](const std::string& text) {
+        static std::vector<uint8_t> pack;
+        std::string error;
+        pack = make_archive({{"additions.txt", {}}, {"data/rooms", bytes_of(text)}});
+        check(test.files.set_added({pack.data(), pack.size()}, {"data/rooms"}, error), "a file for the rooms: " + error);
+    };
+    const char* const name = "data\\rooms";
+    const std::string path = folder + "/rooms.cache";
+    const auto keep = [&] { test.call("beyond_keep", {name, test.call("json_parse", {json})}); };
+    // What the scripts get, as JSON, or nothing.
+    const auto kept = [&] {
+        const Value value = test.call("beyond_kept", {name});
+        return value.is_undefined() ? std::string() : to_text(test.call("json_stringify", {value}));
+    };
+    const std::string right = to_text(test.call("json_stringify", {test.call("json_parse", {json})}));
+
+    offer(json);
+    keep();
+    check_same(kept(), std::string(), "without a folder nothing is kept");
+    test.options.keep = folder;
+    check_same(kept(), std::string(), "nothing is there yet");
+    keep();
+    check_same(kept(), right, "what was kept");
+    check(file_size(path) > 0 && file_size(path) < json.size() / 4, "it takes " + std::to_string(file_size(path)) + " bytes");
+
+    test.engine->about.version = "9.9.9";
+    check_same(kept(), std::string(), "another version kept it");
+    test.engine->about.version = AboutProgram().version;
+    offer(json + " ");
+    check_same(kept(), std::string(), "the file is another one");
+    offer(json);
+
+    std::vector<uint8_t> whole;
+    check(read_file(path, whole), "the file is not there");
+    std::string error;
+    TestDice dice;
+    for (int n = 0; n < 400; n++) {
+        std::vector<uint8_t> damaged = whole;
+        damaged[dice.below(whole.size())] ^= static_cast<uint8_t>(1 + dice.below(255));
+        if (n % 4 == 0) damaged.resize(dice.below(whole.size()));
+        write_quickly(path, {damaged.data(), damaged.size()}, error);
+        const std::string found = kept();
+        check(found.empty() || found == right, "a damaged file gives something else");
+    }
+    keep();
+    check_same(kept(), right, "it was kept again");
+
+    remove_file(path);
+    const Value value = test.call("json_parse", {json});
+    test.call("array_length", {value});
+    test.call("beyond_keep", {name, value});
+    test.call("beyond_keep", {name, test.call("json_parse", {"[1,2]"})});
+    test.call("beyond_keep", {name, 5});
+    test.call("beyond_keep", {"data/nothing", test.call("json_parse", {json})});
+    check(file_size(path) == 0, "something small or changed was kept");
+    test.options.keep = folder + "/no/such/folder";
+    keep();
+    check_same(kept(), std::string(), "a folder that is not there");
+    test.options.keep.clear();
+    test.files.set_added({}, {}, error);
+}
+
 void try_dates(Tests& test) {
     const std::time_t before = std::time(nullptr);
     const Value now = test.call("date_current_datetime");
@@ -606,6 +673,7 @@ int main(int count, char** arguments) {
     try_ini(test);
     try_saves(test);
     try_added(test);
+    try_kept(test, arguments[2]);
     try_dates(test);
     return result();
 }

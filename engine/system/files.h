@@ -51,6 +51,8 @@ public:
     // just as many. Both give false if there is no such file, reading also if its size is another one by now.
     bool find_size(std::string_view name, size_t& size) const;
     bool read(std::string_view name, uint8_t* to, size_t size) const;
+    // The crc32 of a file if that is known without reading it. So it is for those in the package.
+    bool find_checksum(std::string_view name, uint32_t& checksum) const;
 
     // These change the save folder. False with a reason if it did not work, then everything is as it was before.
     // Writing makes the folders that a name leads through. Files that exist are replaced.

@@ -27,6 +27,9 @@ public:
     // shaders, where it begins anew after 100000.
     static float sky(float time);
     static float brightness(float sky);  // of what one sees in puddles then, from 0 to 1
+    // Lightning so far away that one only sees it light up the clouds, for who is inside: it comes about twice a minute, swells and fades again within
+    // two or three seconds, and never flickers. From 0 to 1.
+    static float far(float time);
     // How much of the moon comes through at a place, from 0 to 1. The shaders work out the same (kNight in night_shaders.h): whoever
     // changes one changes the other.
     static float moon(float x, float y, float time, float sky);

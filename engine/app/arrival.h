@@ -30,7 +30,9 @@ public:
     explicit Arrival(Request request);
 
     // Whether the game is there, in its right size. More is not looked at, because it only gets its name when it is right.
-    static bool is_there(const std::string& folder, const OriginalGame& original = {});
+    static bool is_there(const Request& request);
+    // Looks at every byte of it, which takes seconds on a slow device.
+    static bool is_right(const Request& request);
 
     // Does as much as fits into so many seconds. False when the game is there.
     bool work(double seconds);

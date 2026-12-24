@@ -55,6 +55,9 @@ Value beside(Call& call) {
     return list(call, {at.x, at.y});
 }
 
+// How far the player has walked on the stair between two floors.
+Value stair(Call& call) { return view(call).stair(); }
+
 // Around something that covers the whole picture.
 Value cover(Call& call) {
     call.engine().hd_view.cover();
@@ -73,6 +76,7 @@ const Function view_functions[] = {
     {"NovaHD_Shift", 2, 2, shift},
     {"NovaHD_Unshift", 0, 0, unshift},
     {"NovaHD_Beside", 2, 2, beside},
+    {"NovaHD_Stair", 0, 0, stair},
     {"NovaHD_Cover", 0, 0, cover},
     {"NovaHD_Uncover", 0, 0, uncover},
 };

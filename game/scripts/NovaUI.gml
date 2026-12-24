@@ -9,6 +9,7 @@
 //   NovaUI_End()                      back to what was before
 //   global.NovaUI.alpha               opacity of everything that follows, 1 after every Begin
 //   global.NovaUI.written             letters right of this x are not written yet, NovaWhole for all of them
+//   global.NovaUI.ink                 the colours of letters on something light (NovaWritten.gml), undefined on glass
 //
 //   NovaUI_Panel(x, y, w, h)          dark glass with a line of gold. NovaUI_Glass draws it in one of the other kinds
 //   NovaUI_Button, _Slot, _Tab, _Bar  as their names say. What is chosen gets NovaUI_Cursor on top, whose corners glide there
@@ -18,6 +19,7 @@
 //   NovaUI_Hearts, _Heart             hearts of glass
 //   NovaUI_Sprite(sprite, frame, …)   a picture of the game as a small body with a shade
 //   NovaUI_Backdrop(…)                the picture of the game, blurred and darkened, made once
+//   NovaUI_BeginSurface, _DrawSurface something that rarely changes, drawn once
 //   NovaUI_Text, _Paragraph, _Heading, _Hint, _Hints: NovaUIText.gml
 //   NovaUI_Sample()                   all of it on one page (NovaUISample.gml)
 //
@@ -50,7 +52,7 @@ global.NovaUI = undefined;
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, alpha: 1, written: NovaWhole, stack: [], backdrop: -1};
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1};
     ui.letters = font_add_sprite_ext(sNovaLetters, NovaUI_Characters(), true, -5);
     ui.serif = font_add_sprite_ext(sNovaSerif, NovaSerifCharacters, true, -20);
     ui.kerning = NovaUI_Kerning();
@@ -135,6 +137,11 @@ function NovaUI_BeginMenu() {
 // The place on the nearest whole pixel of the screen
 function NovaUI_SnapX(x) { return (round(x * global.NovaUI.pixels + global.NovaUI.x) - global.NovaUI.x) / global.NovaUI.pixels; }
 function NovaUI_SnapY(y) { return (round(y * global.NovaUI.pixels + global.NovaUI.y) - global.NovaUI.y) / global.NovaUI.pixels; }
+
+// How far two boxes [x, y, width, height] are apart, less than 0 if one lies over the other
+function NovaUI_Apart(one, other) {
+    return max(one[0] - other[0] - other[2], other[0] - one[0] - one[2], one[1] - other[1] - other[3], other[1] - one[1] - one[3]);
+}
 
 // ---- Movement
 
@@ -287,15 +294,26 @@ function NovaUI_Arrow(x, y, size, direction = 1, alpha = 1, colour = NovaGold) {
 
 // `full` from 0 to 1. `flash` makes it white, `glow` shine
 function NovaUI_Heart(x, y, size, full, alpha = 1, flash = 0, glow = 0) {
+    NovaUI_BeginHearts(size);
+    NovaUI_DrawHeart(x, y, size, full, alpha, flash, glow);
+    shader_reset();
+}
+
+// Many of them, of about this size. shader_reset ends it
+function NovaUI_BeginHearts(size) {
     shader_set(shd_NovaHeart);
     shader_set_uniform_f(global.NovaUI.heart_edge, size * global.NovaUI.pixels * 10 / 48);
+}
+
+function NovaUI_DrawHeart(x, y, size, full, alpha, flash = 0, glow = 0) {
     draw_sprite_stretched_ext(sNovaHeart, 0, x, y, size, size, make_color_rgb(255 * clamp(full, 0, 1), 255 * clamp(flash, 0, 1), 255 * clamp(glow, 0, 1)), alpha * global.NovaUI.alpha);
-    shader_reset();
 }
 
 // Quarters count, as in the game. `step` is the way from one heart to the next
 function NovaUI_Hearts(x, y, health, capacity, size = 10, step = 9, columns = 10, alpha = 1) {
-    for (var i = 0; i < capacity; i++) NovaUI_Heart(x + (i mod columns) * step, y + (i div columns) * step, size, NovaUI_Quarters(health - i), alpha);
+    NovaUI_BeginHearts(size);
+    for (var i = 0; i < capacity; i++) NovaUI_DrawHeart(x + (i mod columns) * step, y + (i div columns) * step, size, NovaUI_Quarters(health - i), alpha);
+    shader_reset();
 }
 
 function NovaUI_Quarters(part) {
@@ -346,6 +364,35 @@ function NovaUI_Icon(sprite, frame, x, y, size, alpha = 1, shade = 0.5) {
     if (scale > 1) scale = max(1, floor(scale * 4) / 4);
     NovaUI_Sprite(sprite, frame, x + (size - width * scale) / 2 + sprite_get_xoffset(sprite) * scale,
         y + (size - height * scale) / 2 + sprite_get_yoffset(sprite) * scale, scale, alpha, c_white, shade);
+}
+
+// ---- Surfaces for what rarely changes
+
+// What is drawn between these two gets into a surface of this many pixels, whose colours are multiplied by their opacity then. (x, y)
+// is where the units begin in it. It is made if it is not there or has another size: surface = NovaUI_BeginSurface(surface, …)
+function NovaUI_BeginSurface(surface, width, height, x, y, scale) {
+    if (surface_exists(surface) && (surface_get_width(surface) != width || surface_get_height(surface) != height)) surface_free(surface);
+    if (!surface_exists(surface)) surface = surface_create(width, height);
+    surface_set_target(surface);
+    draw_clear_alpha(c_black, 0);
+    gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
+    NovaUI_Begin(x, y, scale);
+    return surface;
+}
+
+function NovaUI_EndSurface() {
+    NovaUI_End();
+    gpu_set_blendmode(bm_normal);
+    surface_reset_target();
+}
+
+// Pixel for pixel, with its corner at (x, y)
+function NovaUI_DrawSurface(surface, x, y, alpha) {
+    var size = 1 / global.NovaUI.pixels;
+    var light = 255 * alpha;
+    gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha);
+    draw_surface_ext(surface, NovaUI_SnapX(x), NovaUI_SnapY(y), size, size, 0, make_color_rgb(light, light, light), alpha);
+    gpu_set_blendmode(bm_normal);
 }
 
 // ---- The picture of the game behind a page

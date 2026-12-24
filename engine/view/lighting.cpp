@@ -4,8 +4,8 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/boughs.h"
 #include "view/camera.h"
-#include "view/moment.h"
 #include "view/read.h"
 #include "view/rooms.h"
 #include "view/stage.h"
@@ -17,8 +17,11 @@ namespace beyond {
 namespace {
 
 // Names of lamps. The game's own in a room count from 0 to 47.
-constexpr int kNamesOfRoom = 64, kRoomLight = 48, kDoorLight = 49, kPlayerLight = -1, kMomentLight = -2;
+constexpr int kNamesOfRoom = 64, kRoomLight = 48, kDoorLight = 49, kPlayerLight = -1;
 constexpr int kTorchLights = -3, kStageLights = -10;  // and below
+// The round patch of light that the game draws for a lamp in a dark room, measured in the flat view: how many pixels it is from its middle to
+// where it ends, for a lamp of the size 1, how bright its middle is, and how fast it gets darker.
+constexpr double kPatch = 64, kPatchMiddle = 2.2, kPatchFalls = 2.5;
 
 float highest(const Colour& colour) { return std::max({colour.red, colour.green, colour.blue}); }
 
@@ -30,6 +33,8 @@ Lighting::Sun sun_from(const float (&from)[3]) {
     const float x = from[0] * 0.30f, y = -0.52f;
     return {{from[0], from[1], from[2]}, {x, y, std::sqrt(1 - x * x - y * y)}, -from[0] / from[2], -from[1] / from[2]};
 }
+constexpr int kCastle = 1;              // the first floor, right behind the night in the rain
+constexpr int kVillage = 6;             // that of the village. The dwarves have their houses in the rock
 constexpr float kBehindClouds = 0.20f;  // so much of the moon is left there
 constexpr float kLightning = 4;         // how far the clouds are open for that: the whole sky is bright. The shaders know it by that number
 constexpr int kTimeAround = 100000;     // the time that the shaders have begins anew after so many pictures
@@ -62,12 +67,11 @@ void Lighting::clear() {
     fresh_ = true;
 }
 
-void Lighting::update(double x, double y, int64_t time, const Moment& moment, const Stage& stage) {
+void Lighting::update(double x, double y, int64_t time, const Stage& stage) {
     x_ = x;
     y_ = y;
     update_night(time);
-    const float found = moment.strength(), back = std::max(found, stage.back);
-    dimmed_ = (1 - 0.45f * back) * stage.lamps;
+    dimmed_ = (1 - 0.45f * stage.back) * stage.lamps;
     const auto gone = [&](const Room& room) {
         bool there = false;
         rooms_.each([&](const RoomModel& model) { there = there || model.index == room.index; });
@@ -77,7 +81,7 @@ void Lighting::update(double x, double y, int64_t time, const Moment& moment, co
     const int floor = read_whole(read_member(global(level_), floor_), 1);
     if (floor != on_floor_) clear();  // the stairs lead to other rooms with the same numbers
     on_floor_ = floor;
-    rooms_.each([&](const RoomModel& model) { update_room(model, floor, back, stage); });
+    rooms_.each([&](const RoomModel& model) { update_room(model, floor, stage); });
     mix_moods(x, y);
     mood_.darker = both(mood_.darker, stage.tint);
     mood_.brighter = both(mood_.brighter, stage.tint);
@@ -85,26 +89,19 @@ void Lighting::update(double x, double y, int64_t time, const Moment& moment, co
     mood_.corners += stage.corners;
 
     lamps_.begin(fresh_);
+    patches_.clear();
     rooms_.each([&](const RoomModel& model) {
         const Room& light = room(model.index);
-        add_lamps(light, model.present, x, y, time);
+        add_lamps(light, model.present, x, y, time, stage);
         add_room_light(light, model, x, y);
     });
     add_player_light(time);
+    sort_patches();
     int torch = kTorchLights;
     for (const Torches::Torch& one : torches_.all()) {
         for (const Lamp& lamp : one.lamps()) add(torch--, lamp, 20);
     }
     for (const Guest& guest : guests) add(guest.name, guest.lamp, guest.weight);
-    if (found > 0) {
-        Lamp lamp;
-        lamp.x = static_cast<float>(moment.x());
-        lamp.y = static_cast<float>(moment.y() - 6);
-        lamp.z = static_cast<float>(moment.z() + 58);
-        lamp.reach = 96;
-        lamp.colour = Colour{1.20f, 1.02f, 0.74f} * found;
-        lamps_.add(kMomentLight, lamp, 200);
-    }
     for (const Stage::Light& light : stage.lights) lamps_.add(kStageLights - light.name, light.lamp, 180);
     lamps_.choose();
     fresh_ = false;
@@ -115,13 +112,15 @@ void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, 
     shown_.clear();
     rain_ = wet > 0;
     wet_ = wet;
-    rooms_.each([&](const RoomModel& model) { shown_.push_back({model.index, 1, rain_, mood}); });
+    rooms_.each([&](const RoomModel& model) { shown_.push_back({model.index, 1, rain_, mood, false, {}, plain_tone()}); });
     mood_ = mood;
     sky_ = kFewClouds;
     clouds_ = brightness_of(Night::brightness(sky_), 0);
     time_ = static_cast<float>(time % kTimeAround);
     open_ = 1;
+    walls_ = 0;
     lamps_.begin(true);
+    patches_.clear();
     for (size_t i = 0; i < lamps.size(); i++) lamps_.add(static_cast<int>(i), lamps[i], static_cast<float>(lamps.size() - i));
     lamps_.choose();
 }
@@ -155,6 +154,14 @@ float Lighting::moonlight(double x, double y) const {
     return kBehindClouds + (1 - kBehindClouds) * Night::moon(static_cast<float>(x), static_cast<float>(y), time_, sky_);
 }
 
+float Lighting::shade_at(double x, double y, bool lower) const {
+    constexpr float kIndoors = 0.6f;  // He is lit better than the floor, so that one never has to look for him.
+    const float across = static_cast<float>(x), down = static_cast<float>(y), walls = static_cast<float>(rooms_.shade_at(x, y, lower, sun_.across, sun_.down));
+    const Room& here = room_at(x, y);
+    const float shade = here.walls ? kIndoors * (1 - light_through(here.openings, across, down)) : here.mood.leaves > 0 ? shade_of_crowns(across, down) : 0;
+    return 1 - (1 - walls) * (1 - shade * here.open);
+}
+
 const Lighting::Room& Lighting::room(int index) const {
     const auto found = std::find_if(shown_.begin(), shown_.end(), [&](const Room& room) { return room.index == index; });
     return found == shown_.end() ? none_ : *found;
@@ -169,12 +176,12 @@ Mood Lighting::kind_of_mood(int room, int floor) const {
     return boss ? mood_of_a_boss(floor) : mood_of(floor);
 }
 
-void Lighting::update_room(const RoomModel& model, int floor, float moment, const Stage& stage) {
+void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage) {
     const Value* const data = read_item(read_member(global(level_), rooms_name_), model.index);
     const float open = read_number(read_member(data, dark_), 0) > 0.5 ? 0.0f : 1.0f;
     auto found = std::find_if(shown_.begin(), shown_.end(), [&](const Room& room) { return room.index == model.index; });
     if (found == shown_.end()) {
-        shown_.push_back({model.index, open, false, {}});
+        shown_.push_back({model.index, open, false, {}, false, {}, plain_tone()});
         found = shown_.end() - 1;
     }
     Room& room = *found;
@@ -183,9 +190,9 @@ void Lighting::update_room(const RoomModel& model, int floor, float moment, cons
     room.rain = rain_ && !model.relief.indoors;
     Mood& mood = room.mood;
     mood = room.rain ? mood_of_the_rain() : model.is_house ? mood_of_a_house() : kind_of_mood(model.index, floor);
+    room.tone = room.rain ? plain_tone() : model.is_house && floor == kVillage ? tone_of_a_house() : tone_of(floor);
     if (model.relief.indoors) {
         mood.leaves = mood.clouds = mood.wind = 0;
-        if (mood.panes == 0) mood.beam_strength = 0;
     } else {
         mood.panes = 0;
     }
@@ -202,19 +209,33 @@ void Lighting::update_room(const RoomModel& model, int floor, float moment, cons
         mood.back = dark.back * (1 - far) + stroke.back * far;
         mood.exposure *= night_.eye();
     }
+    if (floor == kCastle && model.relief.walls) {
+        const float far = Night::far(time_);
+        mood.key = mood.key * (1 + 0.45f * far);
+        mood.haze = mood.haze * (1 + 0.40f * far);
+        mood.beam_strength *= 1 + 0.9f * far;
+    }
     // In the dark the game's own light counts. What this view adds would only make it grey.
-    mood.panes *= room.open * (1 - moment);
-    mood.beam_strength *= room.open * (1 - moment);
+    mood.panes *= room.open * (1 - stage.back);
+    mood.beam_strength *= room.open * (1 - stage.back);
     mood.haze_strength *= 0.12f + 0.88f * room.open;
     mood.mist *= 0.2f + 0.8f * room.open;
     mood.polish *= 0.4f + 0.6f * room.open;
-    mood.back = mood.back * (room.open * (1 - 0.7f * moment));
-    mood.key = mood.key * (room.open * (1 - 0.55f * moment));
+    mood.back = mood.back * (room.open * (1 - 0.7f * stage.back));
+    mood.key = mood.key * (room.open * (1 - 0.55f * stage.back));
     const float lifted = 0.75f * (1 - room.open);
-    mood.ambient = (mood.ambient * (0.35f + 0.65f * room.open) + Colour{lifted, lifted, lifted}) * (1 - 0.42f * moment);
+    mood.ambient = (mood.ambient * (0.35f + 0.65f * room.open) + Colour{lifted, lifted, lifted}) * (1 - 0.42f * stage.back);
     mood.back = both(mood.back, stage.light);
     mood.key = both(mood.key, stage.light);
     mood.ambient = both(mood.ambient, stage.light);
+    mood.beams = both(mood.beams, stage.light);
+    room.walls = model.relief.walls != nullptr;
+    room.openings.clear();
+    if (floor == kVillage && !model.relief.indoors) sun_ = kEvening;
+    if (!room.walls) return;
+    sun_ = kInside;
+    const Rectangle all{static_cast<float>(model.left), static_cast<float>(model.top), static_cast<float>(model.right), static_cast<float>(model.bottom)};
+    room.openings = openings_of(all, model.is_house ? Opening::kSquare : openings_on(floor), sun_.across, sun_.down, mood.pool, mood.panes);
 }
 
 // The air has the moods of all rooms in the picture, each as much as is seen of it. So nothing jumps while the camera moves over.
@@ -228,6 +249,7 @@ void Lighting::mix_moods(double x, double y) {
         const Room& light = room(model.index);
         mood_ = mix(mood_, light.mood, part);
         open_ += (light.open - open_) * part;
+        walls_ += ((light.walls ? 1.0f : 0.0f) - walls_) * part;
     });
 }
 
@@ -278,7 +300,7 @@ float Lighting::floor_at(double x, double y) const {
     return room && room->relief.tall ? kLowerFloor : 0;
 }
 
-void Lighting::add_lamps(const Room& room, float present, double x, double y, int64_t time) {
+void Lighting::add_lamps(const Room& room, float present, double x, double y, int64_t time, const Stage& stage) {
     const Value* const data = read_item(read_member(global(level_), rooms_name_), room.index);
     const Value *const places = read_member(data, places_), *const colours = read_member(data, colours_);
     const int last = read_whole(read_member(data, last_), -1);
@@ -290,6 +312,7 @@ void Lighting::add_lamps(const Room& room, float present, double x, double y, in
         const Colour given{tone(0), tone(1), tone(2)};
         const float top = highest(given), low = std::min({given.red, given.green, given.blue});
         if (top < 0.02f || radius < 0.02) continue;
+        if (room.open < 1) patches_.push_back({place(0), place(1), kPatch * radius, kPatchMiddle * top});
         const double across = place(0) - x - TiltedCamera::kWidth / 2, down = place(1) - y - TiltedCamera::kHeight / 2;
         const double far = across * across + down * down;
         Lamp lamp;
@@ -297,19 +320,27 @@ void Lighting::add_lamps(const Room& room, float present, double x, double y, in
         lamp.reach = static_cast<float>(std::clamp(48 * radius + 22, 22.0, 150.0));
         const bool white = top - low < 0.12f;
         if (white && radius > 1.2) {
-            // Torches are white in the game.
+            // Torches are white in the game. In a lit room they make warm islands, and around them everything keeps the colour of its area.
             const double beat = static_cast<double>(time), flicker = 1 + 0.05 * std::sin(beat * 0.23 + i * 2.1) + 0.04 * std::sin(beat * 0.41 + i * 4.7);
-            lamp.colour = Colour{1, 0.64f, 0.31f} * (top * 2.5f * static_cast<float>(flicker));
+            lamp.colour = Colour{1, 0.62f, 0.28f} * (top * (2.5f + 0.7f * room.open) * static_cast<float>(flicker));
             lamp.halo = 0.42f;
+            lamp.reach *= 1 - 0.26f * room.open;
+            // They can go out while something happens.
+            const float burns = stage.fire_at(lamp.x, lamp.y);
+            if (burns <= 0) continue;
+            lamp.colour = lamp.colour * burns;
+            lamp.halo *= burns;
         } else {
             // In the dark the flat pictures have this colour already. Twice would be too much of it.
-            const float grey = 0.8f * (1 - room.open) * top;
-            lamp.colour = (given * (1 - 0.8f * (1 - room.open)) + Colour{grey, grey, grey}) * 1.5f;
+            // In a lit one it is light from outside, which is no paint.
+            const float own = 0.2f + 0.4f * room.open, grey = (1 - own) * top;
+            lamp.colour = (given * own + Colour{grey, grey, grey}) * 1.5f;
             lamp.halo = white ? 0.10f : 0.30f;
         }
         // Link shall not stand in a mist of light.
         if (link) lamp.halo *= static_cast<float>(std::clamp<double>(std::hypot(lamp.x - link->x, lamp.y - link->y) / 48, 0.25, 1));
         lamp.flame = lamp.reach >= 70 && lamp.colour.red >= lamp.colour.blue * 2;
+        lamp.fixed = true;
         add(room.index * kNamesOfRoom + i, lamp, static_cast<float>(top * radius / (1 + far / 9000)), present);
     }
 }
@@ -336,6 +367,7 @@ void Lighting::add_room_light(const Room& room, const RoomModel& model, double x
     lamp.reach = 96;
     lamp.colour = Colour{1.5f, 1.42f, 1.22f} * part;
     lamp.halo = 0.34f;
+    lamp.fixed = true;
     add(room.index * kNamesOfRoom + kDoorLight, lamp, 5, model.present);
 }
 
@@ -360,14 +392,34 @@ void Lighting::add_player_light(int64_t time) {
         const Value* const place = global(link_place_);
         const float top = static_cast<float>(read_number(read_item(global(link_colour_), 0), 0)) * (1 - here.open);
         if (top < 0.02f) return;
+        const double radius = read_number(read_item(place, 2), 0);
         lamp.x = static_cast<float>(read_number(read_item(place, 0), 0));
         lamp.y = static_cast<float>(read_number(read_item(place, 1), 0));
         lamp.z = floor_at(link->x, link->y) + 18;
-        lamp.reach = static_cast<float>(std::clamp(50 * read_number(read_item(place, 2), 0), 20.0, 130.0));
+        lamp.reach = static_cast<float>(std::clamp(50 * radius, 20.0, 130.0));
+        if (radius > 0) patches_.push_back({lamp.x, lamp.y, kPatch * radius, kPatchMiddle * top});
         lamp.colour = Colour{1.6f, 1.05f, 0.5f} * top;
         lamp.halo = 0.2f;
     }
     add(kPlayerLight, lamp, 100);
+}
+
+void Lighting::sort_patches() {
+    const auto outside = [&](const Patch& patch) {
+        const double across = std::max({x_ - patch.x, patch.x - x_ - TiltedCamera::kWidth, 0.0}), down = std::max({y_ - patch.y, patch.y - y_ - TiltedCamera::kHeight, 0.0});
+        return std::hypot(across, down) - patch.reach;
+    };
+    std::stable_sort(patches_.begin(), patches_.end(), [&](const Patch& one, const Patch& other) { return outside(one) < outside(other); });
+}
+
+double Lighting::Patch::light(double at_x, double at_y) const { return bright * std::pow(std::max(1 - std::hypot(x - at_x, y - at_y) / reach, 0.0), kPatchFalls); }
+
+// The lamps above are stronger and end sooner than the game's light, so they cannot tell. body_shaders.h works out the same.
+float Lighting::shown_at(double x, double y) const {
+    const float open = room_at(x, y).open;
+    double lit = 0;
+    for (const Patch& patch : patches_) lit += patch.light(x, y);
+    return open + (1 - open) * static_cast<float>(std::min(lit, 1.0));
 }
 
 // Everything is also lit a little by itself, so that nobody gets lost in the dark.

@@ -40,6 +40,11 @@ public:
             if (room->present > 0) visit(static_cast<const RoomModel&>(*room));
         }
     }
+    // The same for those that are only near, too.
+    template <typename Visit>
+    void each_model(Visit&& visit) const {
+        for (const std::unique_ptr<RoomModel>& room : models_) visit(static_cast<const RoomModel&>(*room));
+    }
     int count() const;                                               // of these
     bool has_lava() const;                                           // whether one of them has some
     const RoomModel* current() const { return find(level_.here()); }  // or nullptr
@@ -110,6 +115,7 @@ public:
     bool find_foot(double x, double y, bool lower, Walls::Place& foot) const;  // the point of the floor beside such a wall
     bool find_spot(double x, double y, bool lower, Spot& spot) const;
     bool find_roof(double x, double y, Spot& spot) const;
+    bool has_shape(ThingShape shape, double left, double foot, bool lower) const;  // whether a piece of scenery with it stands exactly there
     bool is_on_stairs(double x, double y) const;
     // How much of the main light walls and scenery keep from something that stands there, from 0 to 1. Its shadows fall so far across and
     // down for every pixel of height.
@@ -155,6 +161,15 @@ public:
         constexpr decltype(TileChoice::choose) kChoices[] = {&choose_first, &choose_second, &choose_rest, &choose_liquid};
         return {&shares_[map], kChoices[share], version_};
     }
+    // What a share has at a place of its map. 0 for nothing.
+    uint32_t shown_tile(int map, Share share, int column, int row) const {
+        const uint32_t there = tile(map, column, row);
+        const TileChoice choice = this->share(map, share);
+        return there ? choice.choose(choice.self, column, row, there) : 0;
+    }
+    const TileMap* tile_map(int map) const { return maps_[map] ? &maps_[map]->map : nullptr; }
+    uint32_t changes() const { return changes_; }  // another number whenever one of their tiles is another one
+    const Sheet& sheet() const { return sheet_; }
 
 private:
     struct SharedMap {
@@ -163,7 +178,7 @@ private:
     };
 
     const RoomModel* find(int index) const;
-    bool is_same(const RoomModel& model, const Level::Room& place, bool changed) const;
+    bool is_same(RoomModel& model, const Level::Room& place, bool changed) const;
     bool is_near(double left, double top, double right, double bottom, double margin) const;
     bool is_shown(const RoomModel& model) const;
     void want(int index);
@@ -173,6 +188,7 @@ private:
     uint32_t tile(int map, int column, int row) const;
     uint32_t tile_at(int map, double x, double y) const;  // in the room
     const PropCell* cell_of(int map, int column, int row) const;
+    const PropCell* scenery_of(int map, int column, int row) const;
     uint32_t bare_tile(int map, int column, int row) const;
     static uint32_t choose_first(const void* map, int column, int row, uint32_t tile);
     static uint32_t choose_second(const void* map, int column, int row, uint32_t tile);

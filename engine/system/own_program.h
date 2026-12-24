@@ -1,6 +1,7 @@
 // The file of the running program: where it is, a new version in its place, and starting it again.
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace beyond {
@@ -18,6 +19,27 @@ void remove_replaced_program(const std::string& program);
 // Starts the program anew with these arguments, the first one is its name. Everything of the old one has to be closed. On Linux it only
 // returns if that did not work, on Windows this program has to end then.
 bool start_again(const std::string& program, char** arguments);
+
+// Runs another program with --version, unseen and beside this one, to find out whether it starts on this device at all.
+class Trial {
+public:
+    Trial() = default;
+    ~Trial() { stop(); }
+    Trial(const Trial&) = delete;
+    Trial& operator=(const Trial&) = delete;
+
+    void start(const std::string& program);
+    // Whether it has not ended yet. One that takes too long is ended.
+    bool runs();
+    // Whether it ended by itself, and as it should.
+    bool good() const { return good_; }
+    void stop();
+
+private:
+    intptr_t process_ = 0;
+    double until_ = 0;
+    bool good_ = false;
+};
 
 // No program that this one starts gets the files that are open here.
 void keep_files_to_ourselves();

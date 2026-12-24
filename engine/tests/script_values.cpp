@@ -12,6 +12,7 @@
 #include "script/json.h"
 #include "script/memory.h"
 #include "script/method.h"
+#include "script/packed.h"
 #include "script/struct.h"
 #include "script/text.h"
 #include "script/variables.h"
@@ -460,11 +461,24 @@ void try_json() {
 
     // Large values, of which most stay packed until they are written. Nobody may be able to tell.
     TestDice dice;
+    int kept = 0;
+    Memory other_memory;
+    Value again_later;
     for (int round = 0; round < 60; round++) {
         const Value made = make_random(memory, dice, 0);
         const std::string json = write(made, round % 2 == 0);
         same(read(memory, json, value), std::string(), "reading what was written");
         if (round % 5 == 0) memory.collect();
+        same(read(memory, json, again_later), std::string(), "reading it for a file");
+        const std::vector<uint8_t> bytes = write_packed(again_later, memory);
+        if (!bytes.empty()) {
+            kept++;
+            same(read_packed(other_memory, {bytes.data(), bytes.size()}, again_later), true, "making it of the bytes of a file");
+            same(write(again_later, round % 2 == 0), json, "what was in a file");
+            for (size_t size = 0; size < bytes.size(); size += 1 + size / 3) {
+                same(read_packed(other_memory, {bytes.data(), size}, again_later), false, "making it of some of these bytes");
+            }
+        }
         same(write(value, round % 2 == 0), json, "what was read again");
         // Damaged texts give an error or another value, and nothing worse.
         for (int n = 0; n < 50; n++) {
@@ -474,6 +488,9 @@ void try_json() {
             if (read(memory, damaged, value).empty()) write(value);
         }
     }
+
+    failures.check(kept >= 10, "only " + std::to_string(kept) + " of them were large enough to be kept");
+    again_later = {};
 
     // Some of it is changed, some never looked at, and some lost in a circle.
     std::string large = "[";
@@ -487,10 +504,12 @@ void try_json() {
     same(read(memory, large, value), std::string(), "a large text");
     const size_t packed = memory.count();
     failures.check(packed < 250, "large structs stay packed until somebody looks into them");
+    same(write_packed(value, memory).empty(), false, "nobody has looked into it");
     Array& array = *value.array();
     array.values[5].structure()->set("number", "changed");
     same(array.values[5].structure()->get("number").text()->view(), std::string_view("changed"), "a struct that was packed can be changed");
     same(array.values[7].structure()->get("list").array()->values.size(), size_t{153}, "an array that was packed");
+    same(write_packed(value, memory).empty() && write_packed(array.values[9], memory).empty(), true, "now it cannot be written any more");
     array.values[8].structure()->set("me", array.values[8]);
     array.values.erase(array.values.begin() + 8, array.values.begin() + 100);
     memory.collect_everything();

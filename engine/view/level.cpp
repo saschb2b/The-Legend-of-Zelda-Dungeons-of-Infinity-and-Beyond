@@ -23,14 +23,14 @@ Level::Known::Known(Names& names)
     : current_room(names.number("CurrentRoomIndex")), next_room(names.number("TransitionRoomIndex")), level(names.number("Level")),
       index(names.number("Index")), rooms(names.number("Rooms")), x(names.number("x")), y(names.number("y")), column(names.number("TileX")),
       row(names.number("TileY")), columns(names.number("TileW")), rows(names.number("TileH")), layout(names.number("Template")),
-      stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")),
+      stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")), high(names.number("H")),
       kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
       status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
 Level::Level(World& world)
-    : world_(world), known_(world.memory.names), waterfall_(find_object(world.game, "oWaterfall")),
+    : world_(world), known_(world.memory.names), waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
       door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")) {}
 
 const Value* Level::global(Name name) const { return world_.scripts.globals().find(name); }
@@ -121,18 +121,31 @@ std::vector<Door> Level::holes() const {
     return holes;
 }
 
+template <typename Take>
+void Level::each_of(int object, Take&& take) const {
+    world_.lists.each(object, take);
+    world_.lists.each_asleep([&](Instance& instance) {
+        if (instance.object == object) take(instance);
+    });
+}
+
 // The game cuts two rows out of the ceiling above each. That is the part that is asked for here.
 std::vector<Rectangle> Level::falls() const {
     std::vector<Rectangle> falls;
-    const auto add = [&](Instance& fall) {
+    each_of(waterfall_, [&](Instance& fall) {
         const float x = fall.x, y = fall.y;
         falls.push_back({x, y, x + static_cast<float>(read_number(fall.find(known_.width), 0)), y + 2 * kTile});
-    };
-    world_.lists.each(waterfall_, add);
-    world_.lists.each_asleep([&](Instance& instance) {
-        if (instance.object == waterfall_) add(instance);
     });
     return falls;
+}
+
+std::vector<Rectangle> Level::ponds() const {
+    std::vector<Rectangle> ponds;
+    each_of(pond_, [&](Instance& pond) {
+        const float x = pond.x, y = pond.y;
+        ponds.push_back({x, y, x + static_cast<float>(read_number(pond.find(known_.width), 0)), y + static_cast<float>(read_number(pond.find(known_.high), 0))});
+    });
+    return ponds;
 }
 
 }  // namespace beyond

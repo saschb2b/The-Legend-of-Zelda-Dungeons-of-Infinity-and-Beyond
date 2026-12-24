@@ -1,6 +1,9 @@
 // Calls the functions for sound, controllers, keyboard, pointer, window and system like a script does, without a window.
 //
 //     test_library_system REFERENCE FOLDER      the reference folder and a folder to write to
+#include <algorithm>
+#include <vector>
+
 #include "script/convert.h"
 #include "system/platform.h"
 #include "tests/library_engine.h"
@@ -118,6 +121,27 @@ void try_keys_and_pointer(TestEngine& test) {
         check(test.call(name, {0}).holds_real(), std::string(name) + " gives a number");
     }
     test.call("io_clear");
+
+    // The buttons of a touch screen, 780x360 units large and with three pixels for each
+    check(test.call("NovaTouch_Place", {0}).is_undefined(), "NovaTouch_Place without buttons");
+    test.input.touch.set_screen({2340, 1080, 3});
+    test.input.touch.show();
+    const TouchControls::Shape& shape = test.input.touch.shape(TouchControls::kStart);
+    const Value place = test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kStart)});
+    check(place.array() && place.array()->values.size() == 4, "NovaTouch_Place gives four numbers");
+    if (place.array() && place.array()->values.size() == 4) {
+        check_value(place.array()->values[0], static_cast<double>(shape.x) - test.input.touch.game().x, "the place counts from the game's part");
+        check_value(place.array()->values[3], static_cast<double>(shape.height), "how high it is");
+    }
+    check(test.call("NovaTouch_Place", {10}).is_undefined(), "no such button");
+    const auto shows_start = [&](double time) {
+        const std::vector<TouchControls::Piece>& pieces = test.input.touch.pieces(time);
+        return std::any_of(pieces.begin(), pieces.end(), [](const TouchControls::Piece& one) { return one.place == TouchControls::kStart; });
+    };
+    test.call("NovaTouch_SetAside", {static_cast<int>(TouchControls::kStart)});
+    test.call("NovaTouch_SetAside", {10});
+    check(!shows_start(0) && !shows_start(1) && shows_start(2), "NovaTouch_SetAside hides a button, and it comes back by itself");
+    test.input.touch.hide();
 }
 
 void try_window(TestEngine& test) {

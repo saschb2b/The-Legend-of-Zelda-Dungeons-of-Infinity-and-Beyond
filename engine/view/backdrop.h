@@ -15,8 +15,10 @@ class Backdrop {
 public:
     Backdrop(Drawing& drawing, const ShaderSet& shaders) : drawing_(drawing), graphics_(drawing.graphics), shaders_(shaders) {}
 
-    // `sprite` is the number of its pictures (tools/place_pictures.py).
-    void open(Quality quality, int sprite);
+    // `sprite` is the number of its pictures (tools/place_pictures.py). One pixel of the game is so many of the window: a small one shows
+    // them from a copy that is not as fine, so that nothing shimmers when they move.
+    void open(Quality quality, int sprite, double unit);
+    void close();
 
     struct Weather {
         double open = 0;    // how far the clouds are away from the moon
@@ -29,7 +31,7 @@ public:
     };
     // Over the whole view, which has the size of the camera's picture. `home` is the camera's place for which the layers are laid out: from
     // there all of them have the size of their pictures.
-    void draw(const TiltedCamera& camera, const TiltedCamera& home, const Weather& weather, Density density);
+    void draw(const TiltedCamera& camera, const TiltedCamera& home, const Weather& weather);
 
     // Where something is now that is so far away and lies there from the middle of the picture, seen from the camera's home.
     static TiltedCamera::Point find(const TiltedCamera& camera, const TiltedCamera& home, double distance, double across, double down);
@@ -56,12 +58,13 @@ private:
     Graphics& graphics_;
     const ShaderSet& shaders_;
     int sprite_ = -1;
+    int coarse_ = 0;  // the copy
+    double unit_ = 1;
     bool is_lit_ = false;
     int night_[2] = {-1, -1}, mist_[2] = {-1, -1}, distant_ = -1, breaking_ = -1;
     // Of the present picture
     const TiltedCamera* camera_ = nullptr;
     const TiltedCamera* home_ = nullptr;
-    Density density_;
     double time_ = 0, moon_ = 0;
     Colour haze_;
 };

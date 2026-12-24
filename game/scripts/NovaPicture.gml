@@ -17,7 +17,11 @@ function NovaPicture_Init() {
     Prices = {motion: NovaUI_NewMotion(), time: current_time};
     Alerts = NovaAlert_New();
     Claw = {motion: NovaUI_NewMotion(), machine: noone};
+    Tube = NovaUI_NewMotion();
     PromptPlace = undefined;
+    PromptBelow = false;
+    PromptBox = undefined;
+    Passing = NovaPassing_New();
     PlaceMotion = NovaUI_NewMotion();
     NovaCRTSource = shader_get_uniform(shd_NovaCRT, "SourceSize");
     NovaCRTBeam = shader_get_uniform(shd_NovaCRT, "hardScan");
@@ -29,6 +33,8 @@ function NovaPicture_Free() {
     if (surface_exists(NovaFrame)) surface_free(NovaFrame);
     if (surface_exists(NovaHUD)) surface_free(NovaHUD);
     NovaSides_Free();
+    NovaStatus_Free();
+    if (surface_exists(Message.light)) surface_free(Message.light);
     display_set_gui_maximise(-1, -1);
 }
 
@@ -56,14 +62,7 @@ function NovaPicture_Draw() {
         draw_surface_part_ext(application_surface, 0, 304, 288, 592, 16, 436, 0.75, 0.75, c_white, 0.9);
         draw_surface_part_ext(application_surface, 1312, 0, 288, 896, 792, 208, 0.75, 0.75, c_white, 0.9);
     }
-    if (global.ArcadeVP_Show) {
-        draw_set_color(c_black);
-        draw_set_alpha(0.5);
-        draw_rectangle(0, 0, 1023, 895, false);
-        draw_set_color(c_white);
-        draw_set_alpha(1);
-        CRT_Do_Stretch(global.ArcadeVP_Surface, global.ArcadeVP_RenderX - 288, global.ArcadeVP_RenderY, global.ArcadeVP_RenderW, global.ArcadeVP_RenderH, global.ArcadeVP_Sizes, true, 0.2, true, 0.025, 80, true, true, true, 0.04);
-    }
+    NovaArcade_DrawScreen();
     surface_reset_target();
 
     var left = layout.world_left;
@@ -106,19 +105,23 @@ function NovaPicture_Draw() {
         draw_clear_alpha(c_black, 0);
         NovaHUD_Draw(layout);
         surface_reset_target();
+        NovaStatus_LookForNew(Status);
         draw_surface_ext(NovaHUD, layout.x, layout.y, layout.scale, layout.scale, 0, c_white, 1);
     }
 
     gpu_set_texfilter(filter);
 
     // Over the HD-2D picture everything is made of NovaUI's glass and letters
+    var ends = NovaEnd_Comes();
     if (NovaHD_On()) {
         NovaPrices_Draw(layout, !global.ArcadeVP_Show && !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap));
-        NovaSides_Draw(layout, status && !modal && !global.ArcadeVP_Show);
-        NovaStatus_Draw(layout, strip);
+        NovaPassing_Draw(layout, strip && !ends && !travel && !modal && !NovaStatusCovers());
+        NovaSides_Draw(layout, status && !ends, !modal && !global.ArcadeVP_Show);
+        NovaStatus_Draw(layout, strip && !ends);
         NovaPlace_Draw(layout, menu);
         NovaAlert_Draw(layout, !menu && !global.ArcadeVP_Show);
         NovaOver_Draw(layout);
+        NovaEnd_Draw(layout);
         NovaClaw_DrawWindow(layout);
         NovaArcade_DrawFrame(layout);
         with (oInventory) NovaItems_DrawOver();
@@ -129,7 +132,7 @@ function NovaPicture_Draw() {
     if (instance_exists(oInventory) && !NovaHD_On() && (!instance_exists(oDialogueBox) || NovaInventory_Info())) with (oInventory) NovaInventory_Prompts(layout);
     with (oMap) if (HD) NovaMap_DrawOver();
     if (instance_exists(oMap) && !oMap.HD && !oMap.Close) NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
-    var prompts = instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers();
+    var prompts = instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers() && !ends;
     if (prompts && NovaHD_On()) NovaPrompt_Draw(layout);
     else if (prompts) {
         var status_left = NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2);
@@ -142,6 +145,7 @@ function NovaPicture_Draw() {
 
     // The options lie over the finished picture and show at once what they change behind them
     with (oMenu_Game) NovaPause_DrawOver();
+    if (NovaHD_On()) with (oSaveTent) if (alarm[0] > 0) NovaSaved_DrawSaving(layout, alarm[0]);
     with (oSave) NovaSaved_DrawOver();
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
 

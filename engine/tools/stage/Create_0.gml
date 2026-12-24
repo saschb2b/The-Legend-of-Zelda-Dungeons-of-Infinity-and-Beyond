@@ -44,9 +44,11 @@ function Run(words) {
         case "call": return Call(words);
         case "let": return Let(words);
         case "set": return Set(words[2], words[3], words[4]);
+        case "get": return Get(words[2], words[3]);
         case "menu": ToMenu = true; return "the menu";
         case "safe": Safe = Number(words, 2, 1); return Safe ? "Link keeps his hearts" : "Link can be hurt";
         case "page": return ShowPage(array_length(words) > 2 ? words[2] : "");
+        case "touch": return TouchPlaces();
         case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
     }
     if (!instance_exists(oLink)) throw "the adventure has not begun";
@@ -68,6 +70,7 @@ function Run(words) {
         case "doors": return array_length(words) > 2 ? SetDoors(real(words[2])) : ListDoors();
         case "dress": return Dress(words);
         case "tiles": return Tiles(real(words[2]), real(words[3]), real(words[4]), real(words[5]));
+        case "keep": return Keep();
     }
     throw "unknown command";
 }
@@ -196,6 +199,7 @@ function Rooms(word) {
         var name = "";
         if (place.TemplateClass == RoomTemplateClass.Special) name = " " + special[place.TemplateSubClass];
         if (place.TemplateClass == RoomTemplateClass.Other) name = " " + other[place.TemplateSubClass] + " " + string(place.TemplateName);
+        if (place.Lighting) name += " dark";
         for (var door = 0; door < array_length(place.Doors); door++) {
             var way = place.Doors[door].Status == DoorStatus.Exit ? "exit" : (place.Doors[door].Status == DoorStatus.Locked ? "locked"
                 : (place.Doors[door].Status == DoorStatus.Closed ? "closed" : (place.Doors[door].Status == DoorStatus.Secret_Closed ? "hidden" : "")));
@@ -279,13 +283,24 @@ function Spawn(word, offset_x, offset_y) {
 function Clear() {
     var count = instance_number(oEnemy);
     with (oEnemy) instance_destroy(id, false);
+    with (oSoldierWeapon) instance_destroy(id, false); // it asks its soldier what it may do
     return string(count) + " enemies are gone";
 }
-// Every door of his room gets this status (see DoorStatus).
+// Every door of his room gets this status (see DoorStatus). Curtains hang over those of the upper level.
 function SetDoors(status) {
     var count = 0;
+    if (status == DoorStatus.Curtain && global.Level.Index != DungeonLevel.Sewers && global.Level.Index != DungeonLevel.Ruins) throw "no curtains on this floor";
     with (oDoor) {
         if (Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
+        if (status == DoorStatus.Curtain) {
+            if (FloorLevel == LOWER) continue;
+            if (CurtainInst == noone) {
+                instance_create_layer(x - (Location == "Right" ? 8 : 0), y - (Location == "Bottom" ? 8 : 0), "ObjsDoors_Upper", oCurtain, {Location: Location, DoorInst: id});
+            }
+        } else if (CurtainInst != noone) {
+            with (CurtainInst) instance_destroy();
+            CurtainInst = noone;
+        }
         Status = status;
         UpdateStatus = true;
         count++;
@@ -319,6 +334,40 @@ function Tiles(left, top, columns, rows) {
             }
         }
         if (any) text += "\n " + names[i] + lines;
+    }
+    return text;
+}
+// All that the HD-2D view reads of his room, for the test of all rooms (engine/tests/view_rooms.cpp): its maps as runs of tiles, its doors
+// and its lights and curtains, counted in pixels from its corner.
+function Keep() {
+    var index = global.CurrentRoomIndex, place = global.Level.Rooms[index];
+    var maps = [global.TMID_Floor_Lower, global.TMID_Walls_Lower, global.TMID_Decor_Lower, global.TMID_Floor_Upper, global.TMID_StairMonuments,
+        global.TMID_StairMonumentsDecor, global.TMID_Walls_Upper, global.TMID_Decor_Upper, global.TMID_Tiles_Higher, global.TMID_Tiles_Highest,
+        global.TMID_Tiles_Ceiling, global.TMID_Water_Lower, global.TMID_Water_Upper, global.TMID_Lava];
+    var text = $"kept {global.Level.Index} {index} {place.TileW} {place.TileH} {place.TemplateClass} {place.TemplateSubClass}";
+    for (var i = 0; i < array_length(maps); i++) {
+        var last = -1, count = 0;
+        text += "\nmap";
+        for (var at = 0; at < place.TileW * place.TileH; at++) {
+            var tile = tilemap_get(maps[i], place.TileX + at mod place.TileW, place.TileY + at div place.TileW);
+            if (tile != last) {
+                if (count) text += $" {last}*{count}";
+                last = tile;
+                count = 0;
+            }
+            count++;
+        }
+        text += $" {last}*{count}";
+    }
+    var left = place.x, top = place.y;
+    with (oDoor) {
+        if (RoomIndex == index) text += $"\ndoor {x - left} {y - top} {PassageArea[0] - x} {PassageArea[1] - y} {PassageArea[2] - x} {FloorLevel} {Status}";
+    }
+    with (oWallLight) {
+        if (RoomIndex == index) text += $"\nlight {x - left} {y - top} {Location}";
+    }
+    with (oCurtain) {
+        if (x >= left && y >= top && x < left + place.width && y < top + place.height) text += $"\ncurtain {x - left} {y - top} {Location}";
     }
     return text;
 }
@@ -366,7 +415,7 @@ function Dress(words) {
 // A function of the game with numbers and texts: "call MsgBox Hello_there 3". An underscore stands for a space.
 function Call(words) {
     var script = asset_get_index(words[2]);
-    if (script < 0) throw "no function is called " + words[2];
+    if (script < 0) throw "no function of the game is called " + words[2] + ". One of GameMaker has to be called by a script";
     var v = [];
     for (var i = 3; i < array_length(words); i++) array_push(v, Value(words[i]));
     switch (array_length(v)) {
@@ -399,18 +448,30 @@ function ShowPage(name) {
     if (name != "" && Page < 0) throw "no function is called " + name;
     return name == "" ? "no page" : "shows " + name;
 }
-// Changes a value of the game: "set global Paused 0", "set oLink Facing 2", or deeper "set global Users.1.Name The_fox".
+// Changes a value of the game: "set global Paused 0", "set oLink Facing 2", or deeper "set global Users.1.Name The_fox". Of several of a kind
+// it is the first one, or the one that is asked for: "set oBoss_Lanmola:ID=2 vx 0".
 function Set(owner, path, text) {
     var value = Value(text);
     var names = string_split(path, ".");
     var last = array_pop(names);
     if (owner != "global") {
-        var object = asset_get_index(owner);
+        var asked = string_split(owner, ":");
+        var object = asset_get_index(asked[0]);
         if (object < 0 || !instance_exists(object)) throw "there is no " + owner;
         owner = instance_find(object, 0);
+        if (array_length(asked) > 1) {
+            var mark = string_split(asked[1], "="), wanted = Value(mark[1]), found = noone;
+            with (object) if (found == noone && variable_instance_get(id, mark[0]) == wanted) found = id;
+            if (found == noone) throw "none of them has " + asked[1];
+            owner = found;
+        }
     }
     if (array_length(names) == 0) {
         if (owner == "global") variable_global_set(last, value); else variable_instance_set(owner, last, value);
+        return path + " is " + string(value);
+    }
+    if (owner != "global" && names[0] == "alarm") {
+        owner.alarm[real(last)] = value;
         return path + " is " + string(value);
     }
     var place = owner == "global" ? variable_instance_get(global, names[0]) : variable_instance_get(owner, names[0]);
@@ -418,10 +479,27 @@ function Set(owner, path, text) {
     if (is_array(place)) place[@ real(last)] = value; else variable_struct_set(place, last, value);
     return path + " is " + string(value);
 }
-// A number, or a text in which an underscore stands for a space
+// "get oEnemy Energy": this value of all of this kind.
+function Get(owner, name) {
+    var told = "";
+    with (asset_get_index(owner)) told += " " + string(variable_instance_get(id, name));
+    return owner + " " + name + told;
+}
+// A number, or a text in which an underscore stands for a space and | for a new line
 function Value(word) {
     var digits = string_digits(word);
-    return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(word, "_", " ");
+    return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(string_replace_all(word, "_", " "), "|", "\n");
+}
+
+// The middle of every button of the touch screen, in pixels of the game's part of the window
+function TouchPlaces() {
+    if (!NovaTouch_There()) return "no touch screen";
+    var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"];
+    for (var i = 0; i < array_length(names); i++) {
+        var place = NovaTouch_Place(i);
+        names[i] += " " + string(place[0] + place[2] / 2) + " " + string(place[1] + place[3] / 2) + " " + string(place[2]);
+    }
+    return string_join_ext(", ", names);
 }
 
 // One line that says what a picture of this step would show.
@@ -448,7 +526,7 @@ function State() {
 }
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
-    if (oMenu.Update.open) return "menu updates " + oMenu.Update.state;
+    if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "");

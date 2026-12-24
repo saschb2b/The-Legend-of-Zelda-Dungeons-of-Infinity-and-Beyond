@@ -18,7 +18,7 @@ struct Band {
         bool first = false;  // of a new one
     };
     enum Kind : uint8_t {
-        kTrail,              // brightest in its middle
+        kTrail,              // brightest in its middle, to which it gets narrower as it ages
         kBlade,              // brightest close to its second edge, to which it gets narrower as it ages, like a moon. Both ends are points
     };
 

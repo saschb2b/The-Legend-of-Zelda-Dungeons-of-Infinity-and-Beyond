@@ -22,7 +22,7 @@ public:
     void draw(const Frame& frame, const Stand& stand, float mark, float seen = 1);
 
 private:
-    bool is_full() const { return shaders_[ShaderSet::kStructure] >= 0; }
+    bool is_full() const { return shaders_.have_all(); }
     void draw_card(const Frame& frame, const Stand& stand, float mark, float seen);
     void draw_itself(const Frame& frame, const Stand& stand, float mark, float seen);
     void put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright);

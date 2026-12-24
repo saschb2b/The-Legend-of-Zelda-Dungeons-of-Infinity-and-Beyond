@@ -6,8 +6,9 @@
 #include "view/figure_light.h"
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
-#include "view/moment.h"
+#include "view/kinds.h"
 #include "view/shader_tools.h"
+#include "view/stage.h"
 #include "view/water.h"
 
 namespace beyond {
@@ -21,7 +22,7 @@ bool lies(const Stand& stand) {
 
 // What covers the picture, and what is held up, keep their colours. So does the sky.
 bool keeps_its_colours(const Frame& frame, const Stand& stand) {
-    return &stand == frame.moment.find() || stand.type->kind == ThingType::kCover || stand.type->kind == ThingType::kSky;
+    return (stand.instance && stand.instance == frame.stage.found) || stand.type->kind == ThingType::kCover || stand.type->kind == ThingType::kSky;
 }
 
 // Nobody gets lost in the haze at the far end.
@@ -58,8 +59,7 @@ void Figures::draw(const Frame& frame, const Stand& stand, float mark, float see
 float Figures::shade_at(const Frame& frame, const Stand& stand) const {
     if (stand.gate) return 1;
     if (!shaders_.has(ShaderSet::kWallShade) || stand.raised || lies(stand) || stand.level >= kLevelAboveUpper || stand.type->shines()) return 0;
-    const Lighting::Sun& sun = frame.lighting.sun();
-    return static_cast<float>(rooms_.shade_at(stand.middle, stand.spot.y - 1, stand.low, sun.across, sun.down));
+    return frame.lighting.shade_at(stand.middle, stand.spot.y - 1, stand.low);
 }
 
 void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, float seen) {
@@ -104,7 +104,7 @@ void Figures::draw_itself(const Frame& frame, const Stand& stand, float mark, fl
     }
     graphics_.set_shader(-1);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark);
-    graphics_.draw_recording(stand.drawing, {shaders_[ShaderSet::kFigure], shaders_[ShaderSet::kGameFigure], Graphics::Retouch::kNewAlpha, false});
+    graphics_.draw_recording(stand.drawing, {shaders_[ShaderSet::kFigure], shaders_[ShaderSet::kGameFigure], Graphics::Retouch::kNewAlpha, frame.kinds != nullptr});
 }
 
 void Figures::put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright) {
@@ -118,6 +118,7 @@ void Figures::put_place(const Frame& frame, const Stand& stand, float shade, flo
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
     put(graphics_, "Shaded", {shade, dark});
     put(graphics_, "Seen", seen);
+    if (frame.kinds) frame.kinds->put(stand);
     put_gate(stand);
 }
 
@@ -161,8 +162,9 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
     const Stand::Wading& wading = stand.wading;
     put(graphics_, "Wading", {static_cast<float>(wading.x + stand.spot.aside), static_cast<float>(wading.deep), static_cast<float>(wading.half), frame.time});
     if (wading.deep <= 0) return;
+    const float shown = frame.lighting.shown_at(stand.middle, stand.spot.y);
     if (wading.liquid == Liquid::kNone) {
-        put(graphics_, "Shallows", {0.86f, 0.74f, 0.48f, 0});
+        put(graphics_, "Shallows", {0.86f * shown, 0.74f * shown, 0.48f * shown, 0});
         put(graphics_, "Shining", 0.0f);
         return;
     }
@@ -170,7 +172,7 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
     const RoomModel* const room = rooms_.room_at(stand.middle, stand.spot.foot);
     const LiquidLook& liquid = look_of(wading.liquid, room ? room->floor : 0, room && room->place.is_outdoors);
     float light[3];
-    for (int i = 0; i < 3; i++) light[i] = 0.35f + 0.65f * liquid.web[i];
+    for (int i = 0; i < 3; i++) light[i] = (0.35f + 0.65f * liquid.web[i]) * std::max(shown, liquid.deep[3]);
     put(graphics_, "Shallows", {light[0], light[1], light[2], kSeen});
     put(graphics_, "Shining", liquid.deep[3] * kShines);
 }

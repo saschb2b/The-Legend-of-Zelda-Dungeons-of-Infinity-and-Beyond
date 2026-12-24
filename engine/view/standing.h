@@ -9,10 +9,11 @@
 #include "view/fog.h"
 #include "view/glows.h"
 #include "view/look.h"
-#include "view/moment.h"
 #include "view/particle_drawing.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/shadows.h"
+#include "view/structure.h"
 #include "view/things.h"
 #include "view/wall_things.h"
 
@@ -26,9 +27,11 @@ public:
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), doors_(doors), hung_(hung),
           glows_(glows), fog_(graphics, shaders) {}
 
-    // Before a picture. Those with the slopes in the flat pictures, with the shadows and with the light on the floors, or 0.
+    // Before a picture. What the surfaces look like, or nullptr, the shadows, and the canvas with the light on the floors, or 0.
     struct Canvases {
-        int structure = 0, shadow = 0, light = 0;
+        const Structure* structure = nullptr;
+        const Shadows* shadows = nullptr;
+        int light = 0;
     };
     void begin(const Frame& frame, const Canvases& canvases);
     // The things of a level and between them the scenery of some groups: none if the last comes before the first.
@@ -51,10 +54,10 @@ private:
     bool has_meadow(const Frame& frame, RoomModels::Which which, double to) const;  // whether there is some up to a row that is not drawn yet
     void draw_meadow(const Frame& frame, RoomModels::Which which, double to);
     void draw_kind(const Frame& frame, RoomModels::Which which, Props::Group group, Props::Kind kind, double from, double to);
+    void draw_hung(const Frame& frame, bool on_top);
     void draw_thing(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand);
     void draw_flame(const Frame& frame, const Stand& stand);
-    void draw_rays(const Frame& frame, const Stand& stand);
     void look_at(const Frame& frame, const Matrix& view);
     float row_of(const Frame& frame, double x, double y, double z) const;
     float mark_of(const Frame& frame, const Stand& stand) const;

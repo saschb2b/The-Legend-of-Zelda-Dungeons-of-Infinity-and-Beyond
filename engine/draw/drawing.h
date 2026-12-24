@@ -206,9 +206,10 @@ private:
     static uint32_t blend(int colour, double alpha);
     static Place place_at(double x, double y, double angle, uint32_t colour);
     static void turn(Vertex* vertices, int count, const Place& place);  // from around the place to where it is
+    // Gives its four corners, or nullptr if nothing of it could be seen.
     Vertex* quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place);
     // Draws a part of a picture, in pixels of the full picture. Nothing comes from outside of what the picture has. Gives the four
-    // corners, or nullptr if the picture has nothing there.
+    // corners, or nullptr if there is nothing to see.
     Vertex* put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place);
     // Draws a whole picture in this size, with its nine-slice if it has one. A size below 0 mirrors it.
     void whole(const Sprite& sprite, const Picture& picture, float width, float height, const Mapping& across, const Mapping& down,

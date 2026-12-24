@@ -9,6 +9,7 @@
 
 #include "view/lamps.h"
 #include "view/mood.h"
+#include "view/particles.h"
 
 namespace beyond {
 
@@ -60,20 +61,24 @@ struct Glow {
         kPool,    // round
         kRing,    // the same with nothing in its middle
         kCarpet,  // falls through an opening and gets wider and weaker: how much brighter it makes the floor
+        kHole,    // falls straight down through a hole in the vault and has its outline: the same measure
         // Upright
-        kShaft,   // falls from above and gets wider
+        kShaft,   // what one sees of that in the air. Light never falls from above without a hole
         kRise,    // comes up from an opening
-        kRays,    // to all sides, turning slowly
+        kRays,    // to all sides, turning slowly. They leave the one who holds up what is in their middle in peace (`high` 1), or that itself (2)
         kSpark,   // a small light that hangs in the air
         kInside,  // the floor behind a hole in a wall
     };
     Shape shape = kPool;
     Place at;                    // its foot or its middle
-    float wide = 16, high = 40;  // half its width, and how far a ring is empty (from 0 to 1), how high a shaft, a rise or a hole is, or how
-                                 // far a carpet reaches to the south. Below 0: to the north
+    float wide = 16, high = 40;  // half its width, and how far a ring is empty (from 0 to 1), whether stones have fallen out of the vault (0) or
+                                 // it has a round grate (1), how high a shaft, a rise or a hole in a wall is, or how far a carpet reaches to
+                                 // the south. Below 0: to the north
     Colour colour;
-    int on = -1;                 // the object right over whose picture it is drawn. -1: over everything
+    int on = 0;                  // the thing right over whose picture it is drawn, by the game's number. 0: over everything
     int light = -1;              // the lamp that is the same light, by its name: whoever stands in it throws his shadow over a carpet, too
+    float over = 0;              // so many rows of the flat picture its middle is over its place
+    bool aside = false;          // a carpet that reaches to the east instead, and below 0 to the west
 };
 
 struct Stage {
@@ -81,6 +86,8 @@ struct Stage {
     float back = 0;              // how far they step back into the dark, 1 as far as behind something found
     Colour light{1, 1, 1};       // what their own light is multiplied with,
     float lamps = 1;             // and that of the game's lamps
+    static constexpr float kEverywhere = 100000;
+    float fires = kEverywhere;   // so far from the place of the spotlight its fires burn. Further away they are out
     struct Light {
         int name;                // the same in every picture, from 0 on
         Lamp lamp;
@@ -88,8 +95,24 @@ struct Stage {
     // Which shadows there are in such a light. In that of a hole in a wall the wall itself has none.
     enum Shades { kNoShades, kAllShades, kShadesOfThings };
     std::vector<Light> lights;
+    struct Way {
+        int door;                // the game's number
+        Colour light;            // that comes through it from the next room
+    };
+    std::vector<Way> ways;
     std::vector<Glow> glows;
     float castle = 0;            // how large the castle behind the forest is, which water on the ground shows (far_castle.h). 0: it is not there
+    int found = 0;               // the thing that is held up, by the game's number. It keeps its own colours
+    std::vector<Particle> sparks;  // that belong to this moment alone
+    // Between two floors one sees the hero on a stair instead (stairwell.h).
+    struct Stair {
+        float light = 0;         // how much of it is to be seen. 0: the rooms are
+        float walked = 0;        // how far he has come on it, in pixels of the game
+        float side = 1;          // 1 if it leads down to the right, -1 to the left
+        float next = 0;          // how far he has left the last floor behind him, from 0 to 1
+        int from = 1, to = 2;    // the game's numbers of both
+        Colour above, below;     // and the light that comes from there
+    } stair;
     // --- The finished picture ----------------------------------------------------------------------------------------
     Colour tint{1, 1, 1};        // all of it is multiplied with this,
     float saturation = 1;        // its colours are so strong,
@@ -97,17 +120,29 @@ struct Stage {
     Spotlight spot;
     float turn = 0;              // how far it is twisted around the place of the spotlight
     Veil veil;                   // around the same place
+    // Its edges dissolve in mist, and what is in the air there drifts past (fringe.h).
+    struct Edges {
+        float much = 0;
+        int area = 0;            // the game's number of the floor, and one more than the last for a room between two of them
+        Colour shine;            // of what happens, which the mist has some of
+        Colour light{1, 1, 1};   // that it lies in
+        float closes = 0;        // how far the mist comes in: at 1 only the place of the spotlight is free of it, at 2 nothing is
+        float whirls = 0;        // and how much it turns around that place
+    } edges;
     // --- The camera --------------------------------------------------------------------------------------------------
     float near = 1;              // everything is so much larger around that place, 1 and more
 
     void clear();
     void step_back(float part) { back = std::max(back, part); }
+    float fire_at(double x, double y) const;  // how strongly one burns at this place, from 0 to 1
     // Of several the one that takes more light away counts.
     void show(const Spotlight& spotlight);
     // Nothing comes of a light that is too weak to be seen.
     void add(int name, const Place& at, float over, float reach, const Colour& colour, float halo = 0, Shades shades = kNoShades);
     // Whether the lens has more to do than in every other picture.
     bool is_plain() const;
+    // Whether nothing at all is to be seen of the rooms.
+    bool is_black() const;
 };
 
 }  // namespace beyond

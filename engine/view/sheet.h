@@ -26,6 +26,7 @@ struct Prop {
         kStairs,  // from the lower floor to the upper one
         kSlope,   // the side of the castle's outer wall, which leans outwards
         kLog,     // one of a bridge that is level with the upper floor
+        kBuilt,   // of a bridge or a bank of the village, which are built as a whole (bridges.h)
     };
     Shape shape = kFlat;
     uint8_t rows = 0;    // of tiles down to its foot, with this one. For a top the height of its front. A front with 0 rows is as high
@@ -60,6 +61,7 @@ public:
 
     // Whether a tile of the wall layers is a wall. They also hold scenery, stairs and rails.
     static bool is_wall(uint32_t tile);
+    static bool is_lower_wall(uint32_t tile);  // the bricks around a lower floor. They are walls as well
     // The way through a door. A secret one that opens takes the wall behind it away.
     static bool is_doorway(uint32_t tile);
     // The ragged edge of a floor over a pit. Much of it is empty.

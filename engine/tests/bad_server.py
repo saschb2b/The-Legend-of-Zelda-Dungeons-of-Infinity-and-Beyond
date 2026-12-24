@@ -37,6 +37,9 @@ from pathlib import Path
 
 PIECE = 16384
 
+# Before a command: no file that it writes gets longer than 1 MB, as if the disk was full then.
+FULL_DISK = ['sh', '-c', 'trap "" XFSZ; ulimit -f 2048; exec "$@"', 'sh']
+
 
 class Answer(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'

@@ -36,16 +36,30 @@ void Input::begin_step(int64_t step) {
     paused_ = lost_;
     lost_ = false;
     focused_ = window_focused_ && !paused_ && !was_paused;
+    tapped_ = finger_came_;
+    finger_came_ = false;
     keyboard.begin_step();
     pointers.begin_step();
     for (size_t i = 0; i < script_.size(); i++) {
         const ScriptedFinger& finger = script_[i];
         const int64_t number = -1 - static_cast<int64_t>(i);
-        if (finger.begin == step) touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+        if (finger.begin == step) {
+            touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+            tapped_ = true;
+        }
         if (finger.end == step) touch.up(number);
     }
     controllers.set_touch(touch.shown(), touch.take());
     controllers.begin_step(step, window_focused_);
+}
+
+bool Input::anything_pressed() const {
+    return tapped_ || keyboard.pressed(Keyboard::kAnyKey) || pointers.pressed(0, Pointers::kAny) || controllers.anything_pressed();
+}
+
+bool Input::back_pressed() const {
+    constexpr int kEscape = 27;
+    return keyboard.pressed(kEscape) || controllers.back_pressed();
 }
 
 void Input::arrange(Window& window) {
@@ -93,6 +107,7 @@ void Input::handle(const SDL_Event& event, const Window& window) {
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_FINGERDOWN:
             mouse_in_use_ = false;
+            finger_came_ |= event.type == SDL_FINGERDOWN;
             break;
         case SDL_CONTROLLERAXISMOTION:
             if (std::abs(event.caxis.value) > 16000) mouse_in_use_ = false;

@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "view/hedges.h"
 #include "view/plants.h"
 #include "view/shader_tools.h"
 
@@ -22,16 +23,20 @@ void PlantPage::close() {
 
 void PlantPage::draw(const Frame& frame) {
     const float wet = frame.lighting.wet();
-    if (canvas_ && frame.density.across == density_.across && frame.density.down == density_.down && wet == wet_) return;
+    if (canvas_ && frame.density.across == density_.across && frame.density.down == density_.down && wet == wet_ && frame.floor == floor_) return;
     close();
     density_ = frame.density;
     wet_ = wet;
+    floor_ = frame.floor;
     canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
     graphics_.set_target(canvas_);
     graphics_.clear(0);
     graphics_.set_blend_factors(2, 6, 2, 6);
     graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
-    Look(graphics_, shaders_, frame).put_plants();
+    const Look look(graphics_, shaders_, frame);
+    const Tone tone = tone_of(floor_);
+    look.put_plants();
+    look.put_tone(tone);
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Night", {0, 0, 0, 0});
     put(graphics_, "KeyFrom", Lighting::kDay.from);
@@ -39,23 +44,33 @@ void PlantPage::draw(const Frame& frame) {
     put(graphics_, "Wet", {wet_, static_cast<float>(sight_.cosine), static_cast<float>(sight_.sine)});
     put(graphics_, "Ambient", {kAround, kAround, kAround});
     put(graphics_, "Key", {kMain, kMain, kMain});
-    put(graphics_, "Strength", {kExposure, 0, 0});
-    for (int variant = 0; variant < kTreeVariants; variant++) {
-        const Plant tree = grow_tree(large_tree(), variant, sight_);
-        draw_plant(tree.foot, kBarkColours, variant, large_tree());
-        draw_plant(tree.crown, kTreeColours, variant, large_tree());
-        draw_plant(grow_tree(bush(), variant).crown, kBushColours, variant, bush());
+    put(graphics_, "Strength", {kExposure, 0, 1});
+    bool drawn[kPlantPictures] = {};
+    for (const Tree& tree : all_trees(floor_)) {
+        // Some of them have the same tub.
+        const bool foot = !drawn[tree.foot], crown = !drawn[tree.picture];
+        for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
+            const Plant plant = grow_tree(tree, variant, sight_);
+            if (foot && variant < kPlantCells[tree.foot].variants) draw_plant(plant.foot, tree.foot, variant, tree);
+            if (crown) draw_plant(plant.crown, tree.picture, variant, tree);
+        }
+        drawn[tree.picture] = true;
+        drawn[tree.foot] = drawn[tree.foot] || tree.trunk > 0 || tree.tub > 0;
     }
+    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) draw_plant(grow_hedge_picture(number), kHedgePicture, number, {});
+    graphics_.set_shader(shaders_[ShaderSet::kSingleBlades]);
+    look.put_tone(tone);
     draw_meadow();
     graphics_.set_shader(-1);
     graphics_.reset_target();
 }
 
-void PlantPage::draw_plant(const std::vector<Corner>& corners, PlantColours kind, int variant, const Tree& tree) {
-    const PlantCell& cell = kPlantCells[kind];
-    graphics_.set_view(static_cast<float>(tree.middle - cell.width / 2.0), static_cast<float>(-cell.above), static_cast<float>(cell.width),
+void PlantPage::draw_plant(const std::vector<Corner>& corners, PlantPicture picture, int variant, const Tree& tree) {
+    if (corners.empty()) return;
+    const PlantCell& cell = kPlantCells[picture];
+    graphics_.set_view(static_cast<float>(tree.middle - cell.width / 2.0), static_cast<float>(-tree.above(picture)), static_cast<float>(cell.width),
                        static_cast<float>(cell.height),
-                       {pixels(variant * cell.width, density_.across), pixels(cell.top, density_.down), pixels(cell.width, density_.across),
+                       {pixels(cell.left + variant * cell.width, density_.across), pixels(cell.top, density_.down), pixels(cell.width, density_.across),
                         pixels(cell.height, density_.down)});
     // As the camera sees it
     const float cosine = static_cast<float>(sight_.cosine), sine = static_cast<float>(sight_.sine);
@@ -77,7 +92,6 @@ void PlantPage::draw_meadow() {
     }
     graphics_.set_view(0, 0, kWidth, kHeight, {0, 0, pixels(kWidth, density_.across), pixels(kHeight, density_.down)});
     graphics_.set_matrix(Graphics::kWorld, {});
-    graphics_.set_shader(shaders_[ShaderSet::kSingleBlades]);
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Size", {Pictures::kWidth - 2 * static_cast<float>(Pictures::kBeside), Pictures::kHeight - 2 * static_cast<float>(Pictures::kBeside)});
     const int mesh = graphics_.add_mesh(corners.data(), Pictures::kCount);
@@ -90,10 +104,10 @@ void PlantPage::draw_meadow() {
 }
 
 void PlantPage::put_cells() const {
-    float cells[4 * kPlantColours];
+    float cells[4 * kPlantPictures];
     float* to = cells;
     for (const PlantCell& cell : kPlantCells) {
-        *to++ = 0;
+        *to++ = static_cast<float>(cell.left) / kWidth;
         *to++ = static_cast<float>(cell.top) / kHeight;
         *to++ = static_cast<float>(cell.width) / kWidth;
         *to++ = static_cast<float>(cell.height) / kHeight;

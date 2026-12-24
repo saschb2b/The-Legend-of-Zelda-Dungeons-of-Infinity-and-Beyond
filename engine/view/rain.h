@@ -1,6 +1,6 @@
 // Rain. Every drop knows from the beginning where it will land, and when. It falls there, and in the moment in which it arrives something
-// answers: water jumps up from earth and stone, a ring opens on water, spray flies from leaves and shoulders. Nothing splashes without a
-// drop.
+// answers: water jumps up from earth and stone, a ring opens on water, spray flies from leaves and shoulders, and a wall sheds it. Nothing
+// splashes without a drop.
 //
 // Rain comes in curtains with the gusts of the wind (wind.h), and so does its slant.
 //
@@ -39,8 +39,9 @@ public:
     };
     // What is seen on the place itself.
     struct Trace {
-        // A short light, a ring that opens on the ground, a wave that runs out on water, water that rises once, and fine spray
-        enum Kind : uint8_t { kTick, kRing, kWave, kColumn, kSpray };
+        // A short light, a ring that opens on the ground, a wave that runs out on water, water that rises once, fine spray, and water that runs
+        // down
+        enum Kind : uint8_t { kTick, kRing, kWave, kColumn, kSpray, kRun };
         Kind kind = kTick;
         float x = 0, y = 0, z = 0;
         float size = 1, strength = 1;         // half its width
@@ -93,6 +94,7 @@ private:
     void land(const Drop& drop);
     bool hit_body(const Cover& at);
     void splash(const Cover& at, bool large, float strength);
+    void burst(const Cover& at, bool large, float strength);
     void hit_leaves(const Cover& at, bool large, float strength);
     void hit_water(const Drop& drop, float strength);
     void add_beads(const Cover& at, float count, float out, float up, float wide, float strength);

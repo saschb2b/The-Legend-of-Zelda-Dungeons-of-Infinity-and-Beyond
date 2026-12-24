@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/camera.h"
 #include "view/chance.h"
 #include "view/lighting.h"
 #include "view/quality.h"
@@ -25,7 +26,7 @@ public:
 
     // What there is in a picture. `time` counts the pictures as in the shaders, and `steps` are those of the game since the last one.
     struct Now {
-        double x = 0, y = 0;  // the camera
+        const TiltedCamera& camera;
         float time = 0;
         int steps = 1;
         const Lighting& lighting;
@@ -62,7 +63,8 @@ private:
     std::vector<Rain::Body> bodies_;      // in this picture. The first one is the player
     bool falls_ = false;
     float wind_ = 0, time_ = 0;
-    double x_ = 0, y_ = 0;                // the camera in the last picture
+    double x_ = 0, y_ = 0;                // the camera in the last picture,
+    TiltedCamera::Way eye_{};             // and where its eye is
     float ahead_x_ = 0, ahead_y_ = 0;     // and how far it moves in one
 };
 

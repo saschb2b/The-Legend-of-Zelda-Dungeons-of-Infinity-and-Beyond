@@ -71,15 +71,15 @@ void PropBuilder::add_small(const Tile& tile) {
         if (small.column != Small::kLeft + here.across || small.row != Small::kTop + here.gap % Small::kHeight) continue;
         const int left = mirrored ? kTile - small.right : small.left, right = left + small.right - small.left;
         const double foot = y + small.bottom, half = (right - left) / 2.0;
-        const Matter::Kind matter = small.column < Small::kMushrooms ? Matter::kCrystal : Matter::kGlaze;
+        add_foot(tile.row + 1, x + (left + right) / 2.0, foot - 0.6, tile.base, half + 1.6, half * 0.5 + 1.4, 190, true);
+        if (small.is_mushroom()) continue;
         Corner quad[4];
         for (int i = 0; i < 4; i++) {
-            const Look look{i % 2 ? 0.72 : -0.72, i < 2 ? -0.62 : 0.45, 1, int{matter} | kIsCard, tile.is_over};
+            const Look look{i % 2 ? 0.72 : -0.72, i < 2 ? -0.62 : 0.45, 1, int{Matter::kCrystal} | kIsCard, tile.is_over};
             quad[i] = corner(x + (i % 2 ? right : left), foot, tile.base, look, (i < 2 ? small.bottom - small.top : 0) / 255.0,
                              x + (i % 2 ? right - kInset : left + kInset), y + (i < 2 ? small.top + kInset : small.bottom - kInset));
         }
         add({tile.group, tile.row + 1, kBodyTurn, foot, x}, quad);
-        add_foot(tile.row + 1, x + (left + right) / 2.0, foot - 0.6, tile.base, half + 1.6, half * 0.5 + 1.4, 190, true);
     }
 }
 
@@ -97,8 +97,10 @@ void PropBuilder::add_front(const Tile& tile) {
         row = first + prop(Props::kOver, tile.column, first).rows;
     }
     if (props_.cell(tile.plane, tile.column, tile.row).rampart) row = tile.foot - 1;  // the hole of a bomb hangs on it and comes after it
+    const bool hedge = is_leafy(tile.plane, tile.column, highest - 1);
+    if (hedge) row = tile.foot - 1;  // and so do its leaves
     const double high = tile.base + (tile.foot - tile.row) * kTile * kPropRise, low = high - kTile * kPropRise;
-    const double top = under && highest == tile.row ? 0.60 : 1;  // below the eaves
+    const double top = highest != tile.row ? 1 : hedge ? 0.10 : under ? 0.60 : 1;  // below the eaves
     const double bottom = tile.foot > tile.row + 1 ? 1 : 0.72;
     const Look look{0, 1, 1, props_.cell(tile.plane, tile.column, tile.row).matter, tile.is_over};
     add({tile.group, row, kFrontTurn, y, x, tile.foot},
@@ -130,6 +132,69 @@ void PropBuilder::add_top(const Tile& tile) {
                          i / 2 ? shown.bottom : shown.top);
     }
     add({tile.group, order, tile.is_over ? kRoofTurn : kTopTurn, y, x}, quad);
+}
+
+bool PropBuilder::is_leafy(int plane, int column, int row) const {
+    const PropCell& cell = props_.cell(plane, column, row);
+    return cell.prop.is_top() && cell.matter == Matter::kLeaves;
+}
+
+// A hedge on its low wall, or a roof of leaves on a house.
+void PropBuilder::add_hedge(const Tile& tile) {
+    const Prop& here = prop(tile.plane, tile.column, tile.row);
+    const Props::Stretch rows = props_.rows_of_top(tile.plane, tile.column, tile.row);
+    const bool roof = here.shape == Prop::kRoof;
+    const int order = (tile.is_over ? rows.last : tile.row) + 1 + here.rows;
+    const double high = here.rows * kTile * kPropRise, x = props_.x + tile.column * kTile, y = props_.y + (tile.row + here.rows) * kTile;
+    HedgeTile hedge{x, y, tile.base + high, roof ? 0 : high};
+    for (int i = 0; i < 4 && roof; i++) hedge.rise[i] = props_.rise_of_roof(tile.column + i % 2, tile.row + i / 2);
+    constexpr int kAcross[HedgeTile::kSides] = {0, 1, 0, -1}, kDown[HedgeTile::kSides] = {-1, 0, 1, 0};
+    for (int side = 0; side < HedgeTile::kSides; side++) {
+        const int column = tile.column + kAcross[side], row = tile.row + kDown[side];
+        const bool outside = column < 0 || column >= props_.width || row < 0 || row >= props_.height;
+        hedge.open[side] = !outside && !(is_leafy(tile.plane, column, row) && prop(tile.plane, column, row).rows == here.rows);
+    }
+    const Plant plant = leaves_ ? grow_hedge(hedge) : grow_hedge_net(hedge);
+    const auto put = [&](Turn turn, const std::vector<Corner>& part) {
+        std::vector<Corner> corners;
+        plant_there(part, copies_ ? mirror_ * 2 : 0, 0, 0, copies_, 0, corners);
+        add_plant({tile.group, order, turn, y, x}, corners);
+    };
+    put(kSideTurn, plant.foot);
+    put(kBodyTurn, plant.crown);
+    if (roof) {
+        if (!props_.cell(tile.plane, tile.column, tile.row).house) add_sides(tile, rows, tile.is_over ? rows.first + here.rows : order, order);
+        return;
+    }
+    add_kerb(tile, hedge);
+}
+
+// The stones below a hedge go on along its sides, and all of it stands on its own shadow.
+void PropBuilder::add_kerb(const Tile& tile, const HedgeTile& hedge) {
+    const Props::Stretch rows = props_.rows_of_top(tile.plane, tile.column, tile.row);
+    const double x = hedge.x, y = hedge.y, wall = props_.y + (rows.last + 1) * kTile;
+    const PropCell& front = props_.cell(tile.plane, tile.column, rows.last + 1);
+    const int row = tile.row + prop(tile.plane, tile.column, tile.row).rows;
+    for (const HedgeTile::Side side : {HedgeTile::kEast, HedgeTile::kWest}) {
+        if (!hedge.open[side] || front.prop.shape != Prop::kFront) continue;
+        const bool east = side == HedgeTile::kEast;
+        const double edge = east ? x + kTile : x, first = x + kInset, last = x + kTile - kInset;
+        const Look look{east ? 1.0 : -1.0, 0, 1, front.matter, tile.is_over};
+        add({tile.group, row, kSideTurn, y, edge},
+            {corner(edge, y, hedge.z, look, 0.10, first, wall + kInset), corner(edge, y + kTile, hedge.z, look, 0.10, last, wall + kInset),
+             corner(edge, y, tile.base, look, 0.72, first, wall + kTile - kInset), corner(edge, y + kTile, tile.base, look, 0.72, last, wall + kTile - kInset)});
+    }
+    constexpr double kOut = 4.5;
+    const bool* const open = hedge.open;
+    if (!open[HedgeTile::kNorth] && !open[HedgeTile::kEast] && !open[HedgeTile::kSouth] && !open[HedgeTile::kWest]) return;
+    const double feet_x[2] = {x - (open[HedgeTile::kWest] ? kOut : 0), x + kTile + (open[HedgeTile::kEast] ? kOut : 0)};
+    const double feet_y[2] = {y - (open[HedgeTile::kNorth] ? kOut : 0), y + kTile + (open[HedgeTile::kSouth] ? kOut : 0)};
+    Corner feet[4];
+    for (int i = 0; i < 4; i++) {
+        feet[i] = {static_cast<float>(feet_x[i % 2]), static_cast<float>(feet_y[i / 2]), static_cast<float>(tile.base), 200,
+                   static_cast<float>(i % 2 ? open[HedgeTile::kEast] : -open[HedgeTile::kWest]), static_cast<float>(i / 2 ? open[HedgeTile::kSouth] : -open[HedgeTile::kNorth])};
+    }
+    add({tile.base < 0 ? Props::kFeetLower : Props::kFeetUpper, row + 1, kSideTurn, 0, 0}, feet);
 }
 
 // The wall below a top continues around both corners.

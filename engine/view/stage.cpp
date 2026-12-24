@@ -23,13 +23,25 @@ Spotlight mix(const Spotlight& from, const Spotlight& to, float part) {
 
 void Stage::clear() {
     std::vector<Light> no_lights = std::move(lights);
+    std::vector<Way> no_ways = std::move(ways);
     std::vector<Glow> no_glows = std::move(glows);
+    std::vector<Particle> no_sparks = std::move(sparks);
     *this = {};
     // They keep their memory.
     lights = std::move(no_lights);
+    ways = std::move(no_ways);
     glows = std::move(no_glows);
+    sparks = std::move(no_sparks);
     lights.clear();
+    ways.clear();
     glows.clear();
+    sparks.clear();
+}
+
+float Stage::fire_at(double x, double y) const {
+    constexpr float kSoft = 26;
+    const float far = std::hypot(static_cast<float>(x) - spot.at.x, static_cast<float>(y) - spot.at.y);
+    return softly(part_of(fires - far, 0, kSoft));
 }
 
 void Stage::show(const Spotlight& spotlight) {
@@ -55,5 +67,7 @@ bool Stage::is_plain() const {
     return light_of(spot.outside) > 1 - kNothing && std::fabs(spot.inside - 1) < kNothing && spot.blur < kNothing && spot.grey < kNothing &&
         veil.much < kNothing && std::fabs(turn) < kNothing;
 }
+
+bool Stage::is_black() const { return spot.inside <= 0 && light_of(spot.outside) <= 0 && edges.much <= 0 && veil.much <= 0 && stair.light <= 0; }
 
 }  // namespace beyond

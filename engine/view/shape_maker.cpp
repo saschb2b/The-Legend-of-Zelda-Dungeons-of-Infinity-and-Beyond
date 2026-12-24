@@ -1,0 +1,279 @@
+#include "view/shape_maker.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace beyond {
+
+namespace {
+
+using Vector = ShapeMaker::Vector;
+
+constexpr Vector kEye = {0, kTowardsY, kTowardsZ}, kEyeBelow = {0, kTowardsY, -kTowardsZ};
+constexpr double kQuarter = 1.5707963;
+constexpr double kInset = 0.06;  // keeps the pixels beside a part of a picture out of it
+
+Vector operator+(const Vector& a, const Vector& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vector operator-(const Vector& a, const Vector& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vector operator*(const Vector& a, double much) { return {a.x * much, a.y * much, a.z * much}; }
+double dot(const Vector& a, const Vector& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vector cross(const Vector& a, const Vector& b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+double length(const Vector& a) { return std::sqrt(dot(a, a)); }
+Vector unit(const Vector& a) { return length(a) > 1e-6 ? a * (1 / length(a)) : Vector{}; }
+double mix(double from, double to, double part) { return from + (to - from) * part; }
+
+// The way of piece `at` of a line at one of its ends. `along(i)` is that of a whole piece, and `parts[i].edge` how the line goes on there.
+template <typename Part, typename Along>
+Vector way_at_end(const Part* parts, int pieces, int at, bool at_last, const Along& along) {
+    const int beside = at_last ? at + 1 : at - 1;
+    if (beside < 0 || beside >= pieces) return along(at);
+    if (parts[at].edge == ShapeMaker::kRounded) return along(beside);
+    if (parts[at_last ? at + 1 : at].edge != ShapeMaker::kSoft || parts[beside].edge == ShapeMaker::kRounded) return along(at);
+    return unit(along(at) + along(beside));
+}
+
+}  // namespace
+
+void ShapeMaker::add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer) {
+    if (length(cross(d.at - a.at, c.at - b.at)) < 0.003) return;
+    Face face{{a, b, c, d}, matter, layer, -1, -1, 0, 0};
+    for (const Point& point : face.corners) {
+        face.facing = std::max(face.facing, dot(point.normal, kEye));
+        face.below = std::max(face.below, dot(point.normal, kEyeBelow));
+        face.y += point.at.y / 4;
+        face.z += point.at.z / 4;
+    }
+    faces_.push_back(face);
+}
+
+// --- Around an axis --------------------------------------------------------------------------------------------------
+
+Vector ShapeMaker::way(const Ring& ring, double angle) {
+    const double wide = std::max(std::min(ring.corner, ring.wide), 0.05), deep = std::max(std::min(ring.corner, ring.deep), 0.05);
+    return unit({std::cos(angle) / wide, std::sin(angle) / deep, 0});
+}
+
+// The points go around from corner to corner. Each of these has as many as the next.
+Vector ShapeMaker::point(const Ring& ring, int number) const {
+    const int quarter = number / (detail_ + 1);
+    const double angle = kQuarter * (quarter + static_cast<double>(number % (detail_ + 1)) / detail_);
+    const double wide = std::min(ring.corner, ring.wide), deep = std::min(ring.corner, ring.deep);
+    return {(quarter == 0 || quarter == 3 ? 1 : -1) * (ring.wide - wide) + wide * std::cos(angle),
+            (quarter < 2 ? 1 : -1) * (ring.deep - deep) + deep * std::sin(angle), ring.z};
+}
+
+ShapeMaker::Point ShapeMaker::point_of(const Ring& ring, int number, const Vector& along) const {
+    const Vector aside = way(ring, kQuarter * (number / (detail_ + 1) + static_cast<double>(number % (detail_ + 1)) / detail_));
+    Point made;
+    made.at = point(ring, number);
+    made.normal = unit({aside.x * along.z, aside.y * along.z, -dot(along, aside)});
+    made.light = ring.light;
+    made.column = mix(ring.shows.left, ring.shows.right, ring.wide > 0 ? 0.5 + 0.5 * made.at.x / ring.wide : 0.5);
+    made.row = mix(ring.shows.top, ring.shows.bottom, ring.deep > 0 ? 0.5 + 0.5 * made.at.y / ring.deep : 0.5);
+    return made;
+}
+
+void ShapeMaker::turn(const Ring* rings, int count, double x, double y) {
+    const int around = 4 * (detail_ + 1);
+    for (int i = 0; i + 1 < count; i++) {
+        for (int number = 0; number < around; number++) {
+            Point corners[4];
+            for (int k = 0; k < 4; k++) {
+                const bool upper = k < 2;
+                const int at = (number + (k % 2 ? 0 : 1)) % around;
+                const auto along = [&](int from) { return unit(point(rings[from + 1], at) - point(rings[from], at)); };
+                const Ring& ring = rings[upper ? i + 1 : i];
+                Point& corner = corners[k];
+                corner = point_of(ring, at, way_at_end(rings, count - 1, i, upper, along));
+                corner.at = corner.at + Vector{x, y, 0};
+                if (ring.shows.right > 0) continue;
+                const bool is_covered = rings[i].covered && corner.at.y < y;
+                corner.column = is_covered ? x + std::copysign(ring.wide, corner.at.x - x) : corner.at.x;
+                corner.row = place_.rows + (is_covered ? y : corner.at.y) * kTowardsZ - corner.at.z * kTowardsY;
+            }
+            add(corners[0], corners[1], corners[2], corners[3], rings[i].matter);
+        }
+    }
+}
+
+void ShapeMaker::fit(const Window& window, const uint8_t* margins) {
+    constexpr double kFar = std::numeric_limits<double>::infinity();
+    Window now = {kFar, kFar, -kFar, -kFar};
+    for (const Face& face : faces_) {
+        for (const Point& point : face.corners) {
+            now = {std::min(now.left, point.column), std::min(now.top, point.row), std::max(now.right, point.column), std::max(now.bottom, point.row)};
+        }
+    }
+    for (Face& face : faces_) {
+        for (Point& point : face.corners) {
+            point.column = mix(window.left, window.right, (point.column - now.left) / (now.right - now.left));
+            point.row = mix(window.top, window.bottom, (point.row - now.top) / (now.bottom - now.top));
+            if (!margins) continue;
+            const double margin = margins[static_cast<int>(point.row)] + kInset;
+            point.column = std::clamp(point.column, margin, window.left + window.right - margin);
+        }
+    }
+}
+
+// --- From left to right ----------------------------------------------------------------------------------------------
+
+void ShapeMaker::draw_out(const std::vector<Step>& steps, const Span& span, Matter::Kind matter, double raised, int layer) {
+    const int pieces = static_cast<int>(steps.size()) - 1;
+    const auto along = [&](int i) {
+        const Step &from = steps[static_cast<size_t>(i)], &to = steps[static_cast<size_t>(i + 1)];
+        return unit({0, to.y - from.y, to.z - from.z});
+    };
+    for (int i = 0; i < pieces; i++) {
+        Point low[4], high[4];
+        for (int k = 0; k < 4; k++) {
+            const Step& step = steps[static_cast<size_t>(i + k / 2)];
+            const Vector way = way_at_end(steps.data(), pieces, i, k > 1, along);
+            Point& point = low[k];
+            point.at = {k % 2 ? span.right : span.left, step.y, step.z};
+            point.normal = {0, -way.z, way.y};
+            point.light = step.light;
+            point.column = k % 2 ? span.last - kInset : span.first + kInset;
+            point.row = step.row;
+            high[k] = point;
+            high[k].at = point.at + point.normal * raised;
+        }
+        add(high[0], high[1], high[2], high[3], matter, layer);
+        if (raised <= 0) continue;
+        for (const int side : {0, 1}) {
+            Point edge[4] = {low[side], high[side], low[side + 2], high[side + 2]};
+            for (Point& point : edge) point.normal = {side ? 1.0 : -1.0, 0, 0};
+            add(edge[0], edge[1], edge[2], edge[3], matter, layer);
+        }
+        if (i > 0) continue;
+        Point back[4] = {low[0], low[1], high[0], high[1]};
+        for (Point& point : back) point.normal = along(0) * -1;
+        add(back[0], back[1], back[2], back[3], matter, layer);
+    }
+}
+
+void ShapeMaker::close(const std::vector<Step>& steps, double x, bool right, const Spot& frame, Matter::Kind matter, const Spot& inside, Matter::Kind held) {
+    constexpr double kFrame = 0.84;
+    const Vector normal = {right ? 1.0 : -1.0, 0, 0}, middle = {x, (steps.front().y + steps.back().y) / 2, steps.front().z / 2};
+    const auto point = [&](const Step& step, double part, const Spot& shows) {
+        return Point{middle + (Vector{x, step.y, step.z} - middle) * part, normal, step.light * mix(0.8, 1, part), shows.column, shows.row};
+    };
+    for (size_t i = 0; i + 1 < steps.size(); i++) {
+        const Step &from = steps[i], &to = steps[i + 1];
+        add(point(from, 1, frame), point(to, 1, frame), point(from, kFrame, frame), point(to, kFrame, frame), matter);
+        add(point(from, kFrame, inside), point(to, kFrame, inside), point(from, 0, inside), point(to, 0, inside), held);
+    }
+}
+
+// --- Cloth, wheels and spikes ----------------------------------------------------------------------------------------
+
+void ShapeMaker::spread(const Pin (&pins)[4], double sag, Matter::Kind matter) {
+    const int pieces = detail_ + 1;
+    const Vector out = unit(cross(pins[1].at - pins[2].at, pins[3].at - pins[0].at));
+    const auto place = [&](double a, double b) {
+        const Vector above = pins[0].at + (pins[1].at - pins[0].at) * a, below = pins[2].at + (pins[3].at - pins[2].at) * a;
+        return above + (below - above) * b - out * (sag * 16 * a * (1 - a) * b * (1 - b));
+    };
+    const auto point = [&](int column, int row) {
+        constexpr double kBeside = 0.01;
+        const double a = static_cast<double>(column) / pieces, b = static_cast<double>(row) / pieces;
+        const auto mixed = [&](double Spot::*part) {
+            return mix(mix(pins[0].shows.*part, pins[1].shows.*part, a), mix(pins[2].shows.*part, pins[3].shows.*part, a), b);
+        };
+        const Vector normal = unit(cross(place(a + kBeside, b) - place(a - kBeside, b), place(a, b + kBeside) - place(a, b - kBeside)));
+        return Point{place(a, b), normal, mix(mix(pins[0].light, pins[1].light, a), mix(pins[2].light, pins[3].light, a), b),
+                     mixed(&Spot::column), mixed(&Spot::row)};
+    };
+    for (int row = 0; row < pieces; row++) {
+        for (int column = 0; column < pieces; column++) {
+            add(point(column, row), point(column + 1, row), point(column, row + 1), point(column + 1, row + 1), matter);
+        }
+    }
+}
+
+void ShapeMaker::add_wheel(const Wheel& wheel, Matter::Kind matter) {
+    constexpr int kBelow = -1;  // the layer of what it carries
+    const int around = 4 * detail_;
+    const Window& shows = wheel.shows;
+    const auto out = [&](int number) {
+        const double angle = kQuarter * number / detail_, along = std::cos(angle);
+        return wheel.across ? Vector{along, 0, std::sin(angle)} : Vector{0, along, std::sin(angle)};
+    };
+    const Vector axis = wheel.across ? Vector{0, 1, 0} : Vector{1, 0, 0};
+    const auto point = [&](int number, double part, double side, const Vector& normal) {
+        const Vector away = out(number) * part;
+        const double across = wheel.across ? away.x : side, down = wheel.across ? -away.z : away.y * kTowardsZ - away.z * kTowardsY;
+        return Point{wheel.middle + away * wheel.radius + axis * (side * wheel.half), normal, 0.8 + 0.2 * away.z,
+                     mix(shows.left, shows.right, 0.5 + 0.48 * across), mix(shows.top, shows.bottom, 0.5 + 0.48 * down)};
+    };
+    for (int i = 0; i < around; i++) {
+        add(point(i, 1, -1, out(i)), point(i, 1, 1, out(i)), point(i + 1, 1, -1, out(i + 1)), point(i + 1, 1, 1, out(i + 1)), matter, kBelow);
+        for (const double side : {-1.0, 1.0}) {
+            const Vector normal = axis * side;
+            const Point middle = point(i, 0, side, normal);
+            add(point(i, 1, side, normal), point(i + 1, 1, side, normal), middle, middle, matter, kBelow);
+        }
+    }
+}
+
+void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
+    constexpr int kAround = 6;
+    const Vector way = unit(spike.tip - spike.foot), aside = unit(cross(way, {0, 0, 1})), up = cross(aside, way);
+    const double slope = (spike.radius - spike.end) / length(spike.tip - spike.foot);
+    const auto point = [&](int number, bool at_tip) {
+        const double angle = kQuarter * 4 * number / kAround;
+        const Vector out = aside * std::cos(angle) + up * std::sin(angle);
+        const Spot& shows = at_tip ? spike.to : spike.from;
+        return Point{at_tip ? spike.tip + out * spike.end : spike.foot + out * spike.radius, unit(out + way * slope), 0.75 + 0.25 * out.z, shows.column, shows.row};
+    };
+    for (int i = 0; i < kAround; i++) add(point(i, true), point(i + 1, true), point(i, false), point(i + 1, false), matter, layer);
+}
+
+// --- All together ----------------------------------------------------------------------------------------------------
+
+void ShapeMaker::lay_down(bool across, const Vector& to) {
+    const auto turned = [&](const Vector& one) { return across ? Vector{one.z, one.x, one.y} : Vector{one.y, one.z, one.x}; };
+    std::vector<Face> standing;
+    standing.swap(faces_);
+    for (Face& face : standing) {
+        for (Point& point : face.corners) {
+            point.at = turned(point.at) + to;
+            point.normal = turned(point.normal);
+            point.light *= 0.78 + 0.22 * point.normal.z;
+        }
+        add(face.corners[0], face.corners[1], face.corners[2], face.corners[3], face.matter, face.layer);
+    }
+}
+
+void ShapeMaker::add_foot(double x, double y, double wide, double deep, bool round) {
+    to_.feet.push_back({place_.x + x, place_.y + y, place_.z, wide, deep, round});
+}
+
+void ShapeMaker::lie() { place_.flags |= kLies; }
+
+void ShapeMaker::put(const Face& face, std::vector<Corner>& to) const {
+    for (const Point& point : face.corners) {
+        // A corner cannot say that it faces down.
+        const Vector normal = point.normal.z < 0 ? unit({point.normal.x, point.normal.y, 0}) : point.normal;
+        to.push_back({static_cast<float>(place_.x + point.at.x), static_cast<float>(place_.y + point.at.y), static_cast<float>(place_.z + point.at.z),
+                      body_colour(normal.x, normal.y, 255 * std::clamp(point.light, 0.0, 1.0), face.matter | place_.flags),
+                      static_cast<float>(place_.u + point.column), static_cast<float>(place_.v + point.row)});
+    }
+}
+
+void ShapeMaker::finish() {
+    constexpr double kAway = -0.05;  // of something round one sees a little of the pieces that already turn away
+    const auto sort = [&](double towards_z) {
+        std::stable_sort(faces_.begin(), faces_.end(), [=](const Face& a, const Face& b) {
+            return a.layer != b.layer ? a.layer < b.layer : a.y * kTowardsY + a.z * towards_z < b.y * kTowardsY + b.z * towards_z;
+        });
+    };
+    sort(-kTowardsZ);
+    for (const Face& face : faces_) {
+        if (face.below > kAway) put(face, to_.mirrored);
+    }
+    sort(kTowardsZ);
+    for (const Face& face : faces_) put(face, face.facing > kAway ? to_.seen : to_.behind);
+}
+
+}  // namespace beyond

@@ -23,6 +23,7 @@ function NovaMenu_Init() {
     BehindMotion = NovaUI_NewMotion();
     CardMotion = NovaUI_NewMotion();
     Message = NovaMessage_New();
+    Dissolving = undefined;
     PlayersScroll = 0;
     PlayersTime = 0;
     HeroShown = -1;
@@ -94,8 +95,7 @@ function NovaMenu_Continue() {
     }
     NovaMenu_RememberPlayer();
     NovaPlayed_Mark();
-    NovaMenu_KeepLast(application_surface, true);
-    Menu_ContinueGame();
+    NovaMenu_Leave(Menu_ContinueGame);
 }
 
 function NovaMenu_RowCount() {
@@ -176,7 +176,7 @@ function NovaMenu_Confirm() {
 
 // What is seen. When it changes, the picture before fades over the new one
 function NovaMenu_Shown() {
-    if (Update.open) return "updates " + Update.state + string(Update.page);
+    if (Update.open) return "updates " + Update.now.state + string(Update.page);
     if (Page == "options") return NovaOptions_Shown(Options);
     return Page + string(Dialog) + string(ChallengePage) + string(CreditPage);
 }
@@ -186,6 +186,7 @@ function NovaMenu_Step(close) {
     NovaMenuPlace_Step();
     // As long as the camera is on its way from the title, so is the place out of focus behind a page
     if (PlaceFrom != undefined && PlaceTime <= NovaMenuPlace_Swing) NovaUI_FreeBackdrop();
+    if (Dissolving != undefined) return;
     var before = NovaMenu_Shown();
     NovaMenu_Play(close);
     if (NovaMenu_Shown() != before) NovaMenu_KeepLast(application_surface);
@@ -259,6 +260,12 @@ function NovaMenu_Play(close) {
 
 function NovaHome_Layout() { return {rows_x: 40, rows_y: 108, rows_w: 148, row_h: 23, step: 26, card_x: 197, card_y: 173, card_w: 178, card_h: 57}; }
 
+// The rows and the card, for NovaMenu_Fit
+function NovaHome_Boxes() {
+    var layout = NovaHome_Layout();
+    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + 5 * layout.step], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h]];
+}
+
 // A shade that comes from the left, so that the rows can be read over any place
 function NovaHome_DrawShade(alpha) {
     var seen = global.NovaScreen;
@@ -287,6 +294,7 @@ function NovaMenu_DrawHome() {
     NovaMenuPlace_DrawLogo();
 
     var layout = NovaHome_Layout();
+    NovaMenu_Fit(NovaHome_Boxes());
     var summary = NovaSave_Summary(global.UserIndex);
     var rows = NovaMenu_HomeRows();
     global.NovaUI.alpha *= t;
@@ -302,7 +310,7 @@ function NovaMenu_DrawHome() {
     var shown = NovaUI_Move(CardMotion, summary.saved && Focus == 0 && passed, 8);
     if (shown > 0) NovaHome_DrawCard(summary, shown);
     NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
-    NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
+    if (!NovaTouch_There()) NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
 }
 
 // A question that has a page to itself: what it is about, and the safe answer first
@@ -338,7 +346,7 @@ function NovaMenu_DrawSaveError() {
 function NovaMenu_DrawBehind() {
     var there = Page != "home" || Update.open || instance_exists(ErrorMsgInst);
     if (NovaMenu_Fades()) BehindMotion.part = there;
-    var part = NovaUI_Move(BehindMotion, there, 9);
+    var part = Dissolving == undefined ? NovaUI_Move(BehindMotion, there, 9) : NovaUI_Move(BehindMotion, false, Dissolving.steps);
     if (part <= 0) {
         NovaUI_FreeBackdrop();
         return;
@@ -351,10 +359,12 @@ function NovaMenu_DrawBehind() {
 
 function NovaMenu_Draw() {
     NovaMenuPlace_Show();
+    NovaMenu_DissolveStep();
     NovaUI_BeginMenu();
     NovaMenu_DrawBehind();
     if (!instance_exists(ErrorMsgInst)) {
-        NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : Page));
+        if (Page != "home" || Update.open) NovaMenu_Fit();
+        NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : Page), 1 - NovaMenu_Dissolved());
         if (Update.open) NovaUpdate_Draw();
         else switch (Page) {
             case "home": NovaMenu_DrawHome(); break;

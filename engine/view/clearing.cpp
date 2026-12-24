@@ -5,6 +5,7 @@
 
 #include "view/castle.h"
 #include "view/chance.h"
+#include "view/flora.h"
 #include "view/masonry.h"
 #include "view/place_parts.h"
 #include "view/planter.h"
@@ -28,7 +29,7 @@ class Ground {
 public:
     explicit Ground(Relief& relief) : relief_(relief) {}
 
-    // Water in the moat, over its bed. In the smallest quality this is its picture, as the game draws it.
+    // Water in the moat, over its bed
     void add_moat(const Area& part) {
         constexpr double kPiece = 20, kFrom = Clearing::kWest - 88;
         begin(Relief::kLower);
@@ -49,16 +50,21 @@ public:
         for (double y = Clearing::kBank; y < Clearing::kSouth; y += kSide) {
             for (double x = Clearing::kWest; x < Clearing::kEast; x += kSide) {
                 const bool is_road = x >= parts::kWest && x + kSide <= parts::kWest + parts::kPath.width;
-                const bool is_paved = is_road && y < 150 && std::abs(x + kSide / 2 - Clearing::kMiddle) < 24;
-                const auto at = [&](double across, double down) { return land(x + across, y + down, x, y, is_road, is_paved); };
-                add(at(0, 0), at(kSide, 0), at(0, kSide), at(kSide, kSide));
+                const auto add_part = [&](double from, double to, bool is_paved) {
+                    const auto at = [&](double across, double down) { return land(x + across, y + down, x, y, is_road, is_paved); };
+                    add(at(from, 0), at(to, 0), at(from, kSide), at(to, kSide));
+                };
+                // Where stones pave the road it is wet, but not the turf beside it.
+                if (y < 150 && x == Clearing::kMiddle - kSide) add_part(0, kSide - kPaved, false), add_part(kSide - kPaved, kSide, true);
+                else if (y < 150 && x == Clearing::kMiddle) add_part(0, kPaved, true), add_part(kPaved, kSide, false);
+                else add_part(0, kSide, false);
             }
         }
         end();
     }
 
 private:
-    static constexpr double kSide = 16;
+    static constexpr double kSide = 16, kPaved = 12;
 
     static Corner corner(double x, double y, double z, double across, double down, double open, double u, double v, Matter::Kind matter) {
         const auto part = [](double value) { return static_cast<uint32_t>(std::lround(std::clamp(value, 0.0, 255.0))); };
@@ -157,7 +163,7 @@ void add_forest(PropBuilder& builder, bool leaves) {
             own.bulge *= size;
             // There are only pictures of the game's plants. A shrub is a large bush there.
             if (leaves) all.push_back(grow_tree(own, i, Clearing::kSight));
-            else all.push_back(grow_net(own, i, Clearing::kSight, planted.kind == kTree ? size : own.radius / bush().radius));
+            else all.push_back(grow_net(own, i, Clearing::kSight, planted.kind == kTree ? size : own.radius / flora_of(0).bush.radius));
         }
         const Plant& look = all[static_cast<size_t>(number % kTreeVariants)];
         const bool turned = planted.turned && leaves;  // the light in the pictures comes from one side
@@ -195,8 +201,8 @@ Meadow grow_meadow() {
     }
     for (int i = 0; i < 900; i++) {
         const double x = Clearing::kMiddle + (i - 450) * 1.03, own = chance(i, 7, 201), here = thick(x * 1.7, 40);
-        if (std::fabs(x - Clearing::kMiddle) < 17 || own > here * 0.9) continue;
-        plant(x, Clearing::kBank + 7 + 3 * chance(i, 7, 202), 3 + static_cast<int>(own * 3 + here * 4), (chance(i, 7, 203) - 0.5) * 5, own);
+        if (std::fabs(x - Clearing::kMiddle) < 17 || own > here * 0.65) continue;
+        plant(x, Clearing::kBank + 10 + 3 * chance(i, 7, 202), 2 + static_cast<int>(own * 3 + here * 3), (chance(i, 7, 203) - 0.5) * 5, own);
     }
     for (int i = 0; i < 620; i++) {
         const double x = Clearing::kMiddle + (chance(i, 1, 204) - 0.5) * 780, y = Clearing::kBank + 14 + chance(i, 2, 204) * 300;
@@ -349,7 +355,7 @@ std::unique_ptr<RoomModel> Clearing::build(Graphics& graphics, Quality quality) 
     model->relief.width = static_cast<int>((kEast - kWest) / kTile);
     model->relief.height = static_cast<int>(kSouth / kTile);
     Ground land(model->relief);
-    land.add_moat(quality == Quality::kSmallest ? parts::kMoat : parts::kBed);
+    land.add_moat(parts::kBed);
     land.add_land();
 
     Props& props = model->props;

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "view/camera.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -36,7 +35,7 @@ bool Storm::rains_at(double x, double y) const {
 Cover Storm::find_cover(const void* self, float x, float y) {
     const Storm& storm = *static_cast<const Storm*>(self);
     if (!storm.rains_at(x, y)) return {};
-    Cover cover = cover_at(storm.rooms_, x, y);
+    Cover cover = cover_at(storm.rooms_, x, y, storm.eye_);
     if (cover.on != Cover::kEarth) return cover;
     // Grass reaches over the edge of a path.
     constexpr float kOver = 4;
@@ -58,17 +57,18 @@ void Storm::step(const Now& now) {
     }
     lighting_ = &now.lighting;
     if (falls_) {
-        ahead_x_ += (static_cast<float>(now.x - x_) - ahead_x_) * 0.2f;
-        ahead_y_ += (static_cast<float>(now.y - y_) - ahead_y_) * 0.2f;
+        ahead_x_ += (static_cast<float>(now.camera.x - x_) - ahead_x_) * 0.2f;
+        ahead_y_ += (static_cast<float>(now.camera.y - y_) - ahead_y_) * 0.2f;
     } else {
         ahead_x_ = ahead_y_ = 0;
     }
-    x_ = now.x;
-    y_ = now.y;
+    x_ = now.camera.x;
+    y_ = now.camera.y;
+    eye_ = now.camera.eye();
     time_ = now.time;
     Rain::Sky sky;
-    sky.left = static_cast<float>(now.x) + ahead_x_ * kFalls - kRound;
-    sky.top = static_cast<float>(now.y) + ahead_y_ * kFalls - kAbove;
+    sky.left = static_cast<float>(x_) + ahead_x_ * kFalls - kRound;
+    sky.top = static_cast<float>(y_) + ahead_y_ * kFalls - kAbove;
     sky.wide = static_cast<float>(TiltedCamera::kWidth) + 2 * kRound;
     sky.high = static_cast<float>(TiltedCamera::kHeight) + kAbove + kRound;
     sky.time = now.time;

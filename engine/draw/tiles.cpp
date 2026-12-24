@@ -91,14 +91,11 @@ void TileMap::fill(uint32_t tile) {
 
 void TileMap::draw(float x, float y, int64_t time, const TileChoice& choice) {
     const Rectangle seen = graphics_.visible();
-    const auto cell = [](float place, float size, int most) {
-        const float number = std::floor(place / size);
-        return number > 0 ? static_cast<int>(std::min(number, static_cast<float>(most))) : 0;
-    };
+    const auto within = [](float number, int most) { return number > 0 ? static_cast<int>(std::min(number, static_cast<float>(most))) : 0; };
     const float wide = set_.tile_width, high = set_.tile_height;
-    const int left = cell(seen.left - x, wide, columns_), right = cell(seen.right - x + wide, wide, columns_);
-    const int top = cell(seen.top - y, high, rows_), bottom = cell(seen.bottom - y + high, high, rows_);
-    if (left >= right || top >= bottom) return;
+    const int left = within(std::floor((seen.left - x) / wide), columns_), right = within(std::ceil((seen.right - x) / wide), columns_);
+    const int top = within(std::floor((seen.top - y) / high), rows_), bottom = within(std::ceil((seen.bottom - y) / high), rows_);
+    if (left >= right || top >= bottom) return;  // also where the view only touches it
 
     const auto holds = [&](const Window& window) {
         return window.x == x && window.y == y && window.choice == choice && window.left <= left && window.right >= right &&

@@ -82,6 +82,7 @@ void Masonry::tower(double x, double y, double radius, double low, double high, 
 void Masonry::cone(double x, double y, double radius, double low, double high, const Stuff& stuff) {
     const int around = std::max(static_cast<int>(radius * 0.8), 10);
     constexpr int kRows = 8;
+    constexpr double kAside = 1.6;  // so that no gap between the slates runs straight down the middle
     const double steep = std::hypot(radius, high - low), aside = (high - low) / steep;
     const auto edge = [&](int i, int row) {
         const double turn = (kAround * 2 * i / around - kAround) * kPi / 180, across = std::sin(turn), south = std::cos(turn), part = row / static_cast<double>(kRows);
@@ -89,13 +90,13 @@ void Masonry::cone(double x, double y, double radius, double low, double high, c
         const double wide = radius * (part * 0.94 + 0.06 * part * part * part * part);
         // Every slate keeps its size. Towards the tip there are fewer around it.
         return Edge{{x + across * wide, y + south * wide, high - (high - low) * part}, across * aside, south * aside, 0.80 + 0.20 * part,
-                    turn * wide, part * steep};
+                    turn * wide + kAside, part * steep};
     };
     for (int i = 0; i < around; i++) {
         for (int k = 0; k < kRows; k++) {
             Edge a = edge(i, k), b = edge(i + 1, k), c = edge(i, k + 1), d = edge(i + 1, k + 1);
-            // The picture begins again and again, but never within a face.
-            const double half = stuff.part.width / 2, from_u = std::floor(std::min(a.u, c.u) / half) * half, from_v = std::floor(a.v / half) * half;
+            // The picture begins again and again, but never within a face. For that it is a bit larger.
+            const double again = stuff.again, from_u = std::floor(std::min(a.u, c.u) / again) * again, from_v = std::floor(a.v / again) * again;
             for (Edge* const at : {&a, &b, &c, &d}) {
                 at->u -= from_u;
                 at->v -= from_v;
@@ -116,18 +117,25 @@ void Masonry::disc(double x, double y, double inner, double outer, double z, con
 
 namespace {
 constexpr double kMerlonWide = 9, kMerlonHigh = 9, kMerlonDeep = 4, kGap = 7;
+
+Masonry::Stuff one_of(Masonry::Stuff all, int number) {
+    all.part.width /= all.kinds;
+    all.part.x += all.part.width * (number * 5 % 7 % all.kinds);
+    return all;
 }
+}  // namespace
 
 void Masonry::battlements(double x0, double x1, double y, double z, const Stuff& front, const Stuff& top) {
     const int count = static_cast<int>((x1 - x0 + kGap) / (kMerlonWide + kGap));
     const double between = count > 1 ? (x1 - x0 - kMerlonWide) / (count - 1) : 0;
     for (int i = 0; i < count; i++) {
         const double left = x0 + i * between, right = left + kMerlonWide, high = z + kMerlonHigh;
+        const Stuff own = one_of(front, i);
         // One only sees the side that is turned to the middle of the picture. The other one lies behind the front.
-        side(left, y - kMerlonDeep, y, z, high, true, front);
-        side(right, y - kMerlonDeep, y, z, high, false, front);
+        side(left, y - kMerlonDeep, y, z, high, true, own);
+        side(right, y - kMerlonDeep, y, z, high, false, own);
         level(left, right, y - kMerlonDeep, y, high, top);
-        wall(left, right, y, z, high, front);
+        face({{left, y, high}, {right, y, high}, {left, y, z}, {right, y, z}}, 0, 1, own);
     }
 }
 
@@ -138,6 +146,7 @@ void Masonry::crown(double x, double y, double radius, double z, bool behind, co
         // From the north to the south on both sides
         const int i = (number + 1) / 2 * (number % 2 ? 1 : -1);
         const double middle = kPi + 2 * kPi * i / count + kPi / count;
+        const Stuff own = one_of(front, number);
         if ((std::cos(middle) < 0) != behind) continue;
         const auto at = [&](double turn, double far, double height) {
             return Point{x + std::sin(turn) * far, y + std::cos(turn) * far, height};
@@ -148,8 +157,8 @@ void Masonry::crown(double x, double y, double radius, double z, bool behind, co
         face({at(left, inner, high), at(right, inner, high), at(left, radius, high), at(right, radius, high)}, 0, 0, top);
         // The one of its sides that looks south
         const double end = across > 0 ? from : to, away = end == from ? -1 : 1, far = behind ? radius : inner;
-        face({at(end, far, high), at(end, near, high), at(end, far, z), at(end, near, z)}, away * south, -away * across, front);
-        face({at(left, near, high), at(right, near, high), at(left, near, z), at(right, near, z)}, across * turned, south * turned, front);
+        face({at(end, far, high), at(end, near, high), at(end, far, z), at(end, near, z)}, away * south, -away * across, own);
+        face({at(left, near, high), at(right, near, high), at(left, near, z), at(right, near, z)}, across * turned, south * turned, own);
     }
 }
 

@@ -58,7 +58,7 @@ function(folder name)
   # Each tests/FOLDER_NAME.cpp is a program of its own, test_FOLDER_NAME. test_FOLDER builds all of the folder.
   file(GLOB tests CONFIGURE_DEPENDS tests/${name}_*.cpp)
   if(WIN32 OR APPLE)  # no EGL there, with which tests/draw_context.h draws without a window
-    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(frame|shaders))\\.cpp$")
+    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(frame|growth|shaders))\\.cpp$")
   endif()
   if(tests)
     add_custom_target(test_${name})
@@ -106,7 +106,7 @@ endif()
 include(compiler/scripts.cmake)
 
 # These run the whole game, so they need everything above their folder, too.
-foreach(test world_stage view_frame)
+foreach(test world_stage view_frame view_growth)
   if(TARGET test_${test})
     target_link_libraries(test_${test} PRIVATE library)
     if(TARGET scripts)
@@ -118,8 +118,16 @@ endforeach()
 
 file(GLOB program main.cpp)
 if(program)
-  add_executable(beyond ${program})
+  if(ANDROID)  # android/GameActivity.java loads the program as libmain.so
+    add_library(beyond SHARED ${program})
+    set_target_properties(beyond PROPERTIES OUTPUT_NAME main)
+    target_link_options(beyond PRIVATE -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL)  # pages of 16 KiB; only SDL_main is offered
+    target_link_libraries(beyond PRIVATE c++_static c++abi log)  # named first, or it would lean on the copy in SDL's library
+  else()
+    add_executable(beyond ${program})
+  endif()
   if(WIN32)
+    set_target_properties(beyond PROPERTIES WIN32_EXECUTABLE ON)  # no console opens beside the game
     target_link_libraries(beyond PRIVATE SDL2::SDL2main)
   endif()
   if(TARGET scripts)

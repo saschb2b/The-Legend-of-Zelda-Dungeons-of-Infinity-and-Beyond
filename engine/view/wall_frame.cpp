@@ -55,6 +55,27 @@ bool WallFrame::hang(const Walls& walls, double along, double deep) {
     return false;
 }
 
+bool WallFrame::stand(const Walls& walls, double row) {
+    if (side_ != kSouth || (!walls.below() && walls.depth() <= Walls::kDeep)) return false;
+    const Walls& lower = walls.below() ? *walls.below() : walls;
+    // The floor ends three rows further north. The last row of a low wall is level. In the middle there may be a door.
+    constexpr int kPlaces = 7;
+    for (int i = 0; i < kPlaces; i++) {
+        const double x = left_ + wide_ / 2 + (i % 2 ? 1 : -1) * ((i + 1) / 2) * kTile;
+        Walls::Place foot, top;
+        if (!lower.find_foot(x, top_ - Walls::kDeep * kTile + kEdge, foot) || std::fabs(foot.x - x) > kSame) continue;
+        if (!lower.find_place(x, foot.y + (Walls::kLowRows - 0.5) * kTile, top)) continue;
+        along_ = {-1, 0, 0};
+        down_ = {0, 0, -1};
+        corner_ = {left_ + wide_, top.y, top.z + row};
+        deep_ = tall_;
+        find_out();
+        stands_ = true;
+        return true;
+    }
+    return false;
+}
+
 // Goes along the foot of the wall until it turns.
 WallFrame::End WallFrame::find_end(const Walls& walls, double along, double line, int towards) const {
     const bool turned = side_ == kWest || side_ == kEast;
@@ -102,14 +123,18 @@ void WallFrame::lay(const Walls& walls, const Walls::Place& foot, double along, 
     const double rows = deep - 2 * kEdge;
     deep_ = deep;
     down_ = {(lower.x - upper.x) / rows, (lower.y - upper.y) / rows, (lower.z - upper.z) / rows};
-    down_length_ = length_of(down_);
     along_ = {side_ == kNorth ? 1.0 : side_ == kSouth ? -1.0 : 0.0, side_ == kEast ? 1.0 : side_ == kWest ? -1.0 : 0.0, 0};
-    out_ = {along_.y * down_.z, -along_.x * down_.z, along_.x * down_.y - along_.y * down_.x};
-    const double size = length_of(out_);
-    out_ = {out_.x / size, out_.y / size, out_.z / size};
+    find_out();
     corner_ = {upper.x - along_.x * along - down_.x * kEdge, upper.y - along_.y * along - down_.y * kEdge, upper.z - down_.z * kEdge};
     low_ = (lower.z - walls.base()) / walls.high();
     high_ = (upper.z - walls.base()) / walls.high();
+}
+
+void WallFrame::find_out() {
+    down_length_ = length_of(down_);
+    out_ = {along_.y * down_.z, -along_.x * down_.z, along_.x * down_.y - along_.y * down_.x};
+    const double size = length_of(out_);
+    out_ = {out_.x / size, out_.y / size, out_.z / size};
 }
 
 void WallFrame::gather() {
@@ -128,6 +153,16 @@ WallFrame WallFrame::moved(double x, double y) const {
     return other;
 }
 
+WallFrame WallFrame::leaning(const Row& upper, const Row& lower) const {
+    const Place top = at(0, upper.down, upper.out), foot = at(0, lower.down, lower.out);
+    const double rows = lower.drawn - upper.drawn;
+    WallFrame other = *this;
+    other.down_ = {(foot.x - top.x) / rows, (foot.y - top.y) / rows, (foot.z - top.z) / rows};
+    other.corner_ = {top.x - other.down_.x * upper.drawn, top.y - other.down_.y * upper.drawn, top.z - other.down_.z * upper.drawn};
+    other.find_out();
+    return other;
+}
+
 bool WallFrame::is_like(const WallFrame& other) const {
     const auto is_near = [](const Place& a, const Place& b) {
         return std::fabs(a.x - b.x) < kSame && std::fabs(a.y - b.y) < kSame && std::fabs(a.z - b.z) < kSame;
@@ -136,7 +171,7 @@ bool WallFrame::is_like(const WallFrame& other) const {
         return std::fabs(a.along - b.along) < kSame && std::fabs(a.leans - b.leans) < kSame && std::fabs(a.till - b.till) < kSame &&
             std::fabs(a.stops - b.stops) < kSame;
     };
-    return side_ == other.side_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
+    return side_ == other.side_ && stands_ == other.stands_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
         is_near(corner_, other.corner_) && is_near(down_, other.down_) && is_same(first_, other.first_) && is_same(last_, other.last_);
 }
 

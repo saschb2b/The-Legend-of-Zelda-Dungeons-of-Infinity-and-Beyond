@@ -7,12 +7,14 @@
 // oRender, and to oMenu for the only message of the main menu. Both keep it in `Message`.
 
 #macro NovaMessageLine 160   // the longest line in our letters, as the game breaks them
+#macro NovaMessageName 11    // so far the name stands out above the glass
 
 function NovaMessage_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, box: noone, speaker: noone, script: -1, uncovered: 0,
-        rows: [], per_page: 3, most_rows: 1, names: [], name: "", page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
+        rows: [], per_page: 3, most_rows: 1, names: [], name: "", on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
         choices: [], answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor(), choice: 0,
-        above: false, height: 0, spare: 0, side: 0, wait: 0, goes_on: false};
+        line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false,
+        above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0};
 }
 
 // Whether the box of the game leaves its drawing to this
@@ -20,24 +22,44 @@ function NovaMessage_Shows() { return instance_exists(oMenu) || (NovaHD_On() && 
 
 function NovaMessage_Draw(layout) {
     var box = noone;
-    if (instance_exists(oDialogueBox) && NovaMessage_Shows() && is_array(oDialogueBox.DialogueArray)) {
+    if (instance_exists(oDialogueBox) && is_array(oDialogueBox.DialogueArray)) {
         // It waits until the way through a door is over
         if (!instance_exists(oCamera) || (oCamera.RoomTransition == NONE && oLink.State != LinkState.AutoMove)) box = oDialogueBox.id;
     }
-    var scale = round(layout.world_height / 120 + 0.02) / 2;
-    scale = min(scale, layout.world_width / (NovaMessageLine + 44 + (Message.find == undefined ? 0 : NovaFindSide)));
+    var buttons = box == noone ? [] : NovaMessage_ClearButtons(box);
+    if (!NovaMessage_Shows()) box = noone;
+    // One with a picture has to fit between the buttons of a tablet
+    var width = min(layout.world_width, NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height));
+    var edges = NovaFindSide + 36;
+    var scale = min(round(layout.world_height / 120 + 0.02) / 2, width / (NovaMessageLine + edges));
     var height = layout.world_height / scale;
-    if (box != noone) NovaMessage_Read(Message, box, height);
+    Message.longest = width / scale - edges;
+    Message.across = layout.world_width / scale;
+    if (box != noone) {
+        var free = NovaTouch_Free(buttons, layout.screen_height);
+        Message.covered_top = max(0, free[0] - layout.world_top) / scale;
+        Message.covered_bottom = max(0, layout.world_top + layout.world_height - free[1]) / scale;
+        NovaMessage_Read(Message, box, height);
+    }
     NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top, scale);
     NovaMessage_DrawBox(Message, box, height);
     NovaUI_End();
+}
+
+// The game only reads four buttons while a box is open. On a touch screen those with a word in it make room, also for the box of the
+// flat picture. Answers which of them stay
+function NovaMessage_ClearButtons(box) {
+    return NovaTouch_Need(box.IsMenu ? [NovaVerb_Confirm, NovaVerb_Back, "left", "right"] : ["sword", "action", "left", "right"]);
 }
 
 // In the middle of a menu page, whose units end at y = 262
 function NovaMessage_DrawMenu() {
     var scale = 1.2;
     var box = instance_exists(oDialogueBox) && is_array(oDialogueBox.DialogueArray) ? oDialogueBox.id : noone;
-    if (box != noone) NovaMessage_Read(Message, box, 180 / scale);
+    if (box != noone) {
+        NovaMessage_ClearButtons(box);
+        NovaMessage_Read(Message, box, 180 / scale);
+    }
     NovaUI_Begin(200, 0, scale, global.NovaUI.pixels * scale);
     global.NovaUI.x = (200 - global.NovaScreen.left) * global.NovaScreen.scale;
     global.NovaUI.y = -global.NovaScreen.top * global.NovaScreen.scale;
@@ -57,25 +79,25 @@ function NovaMessage_DrawBox(message, box, height) {
     global.NovaUI.alpha = part;
     var last = message.page == array_length(message.names) - 1;
     var asks = last && array_length(message.choices) > 0;
-    var tall = 20 + max(message.page_rows, 1.5) * 15 - 4 + (asks ? 23 : 0);
-    message.spare = message.find == undefined ? 0 : max(0, 52 - tall);
+    var tall = NovaMessage_Tall(message.page_rows, asks);
+    message.spare = message.find == undefined ? 0 : max(0, NovaFindTall - tall);
     tall += message.spare;
     var follow = message.motion.part < 0.5 || message.height == 0 ? 1 : 1 - power(0.72, passed);
     message.height = lerp(message.height, tall, follow);
     message.side = lerp(message.side, message.find == undefined ? 0 : NovaFindSide, follow);
-    var width = NovaMessageLine + 34 + message.side;
-    var top = message.above ? 24 : height * 0.907 - message.height;
-    top += (message.above ? -4 : 4) * (1 - part);
-    NovaUI_Panel(-width / 2, top, width, message.height);
-
-    // The page that goes, and the lines of the one that comes. The glass is there before the first letter
+    message.wide = lerp(message.wide, message.line, follow);
+    var width = message.wide + 34 + message.side;
+    var top = NovaMessage_Top(message, message.above, message.height, height) + (message.above ? -4 : 4) * (1 - part);
+    // The page that goes, and the lines of the one that comes. What they stand on is there before the first letter
     message.left = min(1, message.left + passed / 5);
-    var name = message.left < 0.7 ? message.leaving.name : message.name;
-    if (name != "") NovaMessage_DrawName(-width / 2 + 12, top, name);
+    if (message.left < 1 && message.leaving.on != message.on) {
+        NovaMessage_DrawGround(message, message.leaving.on, message.leaving.name, top, width, min(1, 2 - 2 * message.left));
+        NovaMessage_DrawGround(message, message.on, message.name, top, width, min(1, 2 * message.left));
+    } else NovaMessage_DrawGround(message, message.on, message.left < 0.7 ? message.leaving.name : message.name, top, width, 1);
     var middle = top + message.height / 2;
     if (message.left < 1 && message.leaving.find != message.find) NovaFind_Draw(message.leaving.find, 31 - width / 2, middle, 1 - message.left);
     NovaFind_Draw(message.find, 31 - width / 2, middle, 1, message.motion.part >= 0.4);
-    var text_x = (message.side - NovaMessageLine) / 2;
+    var text_x = (message.side - message.wide) / 2;
     if (message.left < 1) NovaMessage_DrawPage(message.leaving, message.leaving.page, text_x, top - 3 * message.left, 1 - message.left, 0);
     var written = NovaMessage_DrawPage(message, message.page, text_x, top, 1, message.motion.part < 0.4 ? 0 : passed);
 
@@ -84,16 +106,29 @@ function NovaMessage_DrawBox(message, box, height) {
     if (asks) NovaMessage_DrawChoices(message, message.side / 2, top + message.height - 26, answers);
     else if (written && message.wait == DialogueBoxStatus.NextLineWait && box != noone) {
         var edge = top + message.height;
-        if (message.goes_on) NovaUI_Arrow(0, edge + 1.7 + 0.8 * sin(current_time / 190), 8.5);
+        if (message.on != NovaWritten.Not) NovaWritten_DrawMark(message.on, message.goes_on, 0, edge - 4.6);
+        else if (message.goes_on) NovaUI_Arrow(0, edge + 1.7 + 0.8 * sin(current_time / 190), 8.5);
         else NovaUI_DrawLight(-2.3, edge - 3, 4.6, 4.6, 0, 0, NovaGold, NovaGold, 0.45 + 0.2 * sin(current_time / 320), 1);
     }
 }
 
-function NovaMessage_DrawName(x, top, name) {
-    var width = NovaUI_TextWidth(name, 0.9) + 17;
-    NovaUI_Glass(NovaGlass.Name, x, top - 11, width, 15.5);
-    NovaUI_Text(x + width / 2, top - 10.6, name, 0.9, NovaGold, 0.5);
+// Glass with a tag for the name on its upper edge, or a sheet that is as much higher, with the name as its heading
+function NovaMessage_DrawGround(message, on, name, top, width, alpha) {
+    var x = -width / 2;
+    if (on == NovaWritten.Not) {
+        NovaUI_Panel(x, top, width, message.height, alpha);
+        if (name == "") return;
+        var name_width = NovaMessage_NameWidth(name);
+        NovaUI_Glass(NovaGlass.Name, x + 12, top - NovaMessageName, name_width, 15.5, alpha);
+        NovaUI_Text(x + 12 + name_width / 2, top - 10.6, name, 0.9, NovaGold, 0.5, alpha);
+        return;
+    }
+    var head = name == "" ? 0 : NovaMessageName;
+    NovaWritten_Draw(on, message.light, x, top - head, width, message.height + head, alpha);
+    if (name != "") NovaWritten_DrawHeading(on, -message.wide / 2, top - 7.8, message.wide, name, alpha);
 }
+
+function NovaMessage_NameWidth(name) { return NovaUI_TextWidth(name, 0.9) + 17; }
 
 // Its lines stand in the middle of the box, however many they are. Answers whether all of them are written
 function NovaMessage_DrawPage(text, page, left, top, alpha, passed) {
@@ -102,6 +137,8 @@ function NovaMessage_DrawPage(text, page, left, top, alpha, passed) {
     var first = there.first;
     var count = there.count;
     if (first < 0) return true;
+    var ink = NovaWritten_Ink(text.on);
+    global.NovaUI.ink = ink;
     var written = true;
     var y = top + 8.5 + (max(text.page_rows, 1.5) - count) * 7.5 + text.spare / 2;
     for (var i = first; i < first + count; i++) {
@@ -113,10 +150,12 @@ function NovaMessage_DrawPage(text, page, left, top, alpha, passed) {
         var x = left + (row.middle ? (NovaMessageLine - row.width) / 2 : 0);
         var row_y = y + (i - first) * 15;
         global.NovaUI.written = row.shown >= 1 ? NovaWhole : x + (row.width + 17) * row.shown;
-        NovaUI_Runs(x, row_y + (1 - row.size) * 7.5, row.runs, row.size, row.colour, 0, alpha);
+        var colour = ink == undefined ? row.colour : (row.colour == NovaGold ? ink.title : ink.colour);
+        NovaUI_Runs(x, row_y + (1 - row.size) * 7.5, row.runs, row.size, colour, 0, alpha);
         global.NovaUI.written = NovaWhole;
         if (row.price != undefined) NovaPrices_DrawPrice(x + row.width - NovaPrices_Width(row.price, 1), row_y + 7.5, row.price, 1, alpha * row.shown);
     }
+    global.NovaUI.ink = undefined;
     return written;
 }
 
@@ -148,12 +187,16 @@ function NovaMessage_Read(message, box, height) {
         NovaMessage_TurnTo(message, page);
     }
     message.name = message.names[message.page];
+    if (message.on != NovaWritten.Not && !(message.lit && surface_exists(message.light))) {
+        message.light = NovaWritten_TakeLight(message.light, message.on, message.speaker);
+        message.lit = true;
+    }
 }
 
 // The page on the glass begins to go
 function NovaMessage_Leave(message) {
     message.leaving = {rows: message.rows, per_page: message.per_page, page_rows: message.page_rows, uncovered: message.uncovered, page: message.page,
-        name: message.name, find: message.find, spare: message.spare};
+        name: message.name, on: message.on, find: message.find, spare: message.spare};
     message.left = message.motion.part > 0 ? 0 : 1;
 }
 
@@ -170,12 +213,11 @@ function NovaMessage_Open(message, box, height) {
     }
     message.answers = NovaUI_NewMotion();
     message.cursor = NovaUI_NewCursor();
-    if (fresh) {
-        message.speaker = NovaMessage_SpeakerOf(box);
-        message.above = NovaMessage_IsAbove(message.speaker, height);
-    }
+    if (fresh) message.speaker = NovaMessage_SpeakerOf(box);
     message.find = NovaFind_Of(box, message.speaker, message.find);
+    message.line = NovaMessageLine;
     if (!NovaFind_ReadOffer(message, box)) NovaMessage_ReadRows(message, box);
+    if (fresh) message.above = NovaMessage_IsAbove(message, NovaMessage_Tallest(message, box), height);
     NovaMessage_TurnTo(message, 0);
 }
 
@@ -183,21 +225,72 @@ function NovaMessage_Open(message, box, height) {
 function NovaMessage_TurnTo(message, page) {
     var asks = page == array_length(message.names) - 1 && array_length(message.choices) > 0;
     message.page = page;
+    message.on = NovaWritten_On(message, message.names[page]);
+    message.lit = false;
     message.page_rows = asks ? NovaMessage_RowsOf(message, page).count : message.most_rows;
 }
 
-// Below, where the game has it, unless it hides Link or who speaks there and would not above
-function NovaMessage_IsAbove(speaker, height) {
-    var below = 0;
-    var above = 0;
-    var tall = 70 * 224 / height;
-    var figures = [oLink, speaker];
+// ---- Where the glass stands
+
+function NovaMessage_Tall(rows, asks) { return 16 + max(rows, 1.5) * 15 + (asks ? 23 : 0); }
+
+// As high as it gets until it closes: this text, and three lines for whatever the game may say after it
+function NovaMessage_Tallest(message, box) {
+    var last = NovaMessage_RowsOf(message, array_length(message.names) - 1).count;
+    var tall = max(NovaMessage_Tall(message.most_rows, false), NovaMessage_Tall(last, array_length(message.choices) > 0));
+    if (message.find != undefined) tall = max(tall, NovaFindTall);
+    var script = box.Script;
+    for (var i = 0; i < ds_grid_height(script); i++) {
+        var text = script[# 1, i];
+        if (i == box.ScriptPos || !(is_string(text) || is_method(text))) continue;
+        switch (script[# 0, i]) {
+            case DBScriptCode.Dialogue:
+            case DBScriptCode.Dialogue_NoSound: tall = max(tall, NovaMessage_Tall(3, false)); break;
+            case DBScriptCode.Dialogue_YesNo:
+            case DBScriptCode.Dialogue_Buy:
+            case DBScriptCode.Dialogue_ChessEnd: tall = max(tall, NovaMessage_Tall(3, true)); break;
+        }
+    }
+    return tall;
+}
+
+// One that is higher than three lines also grows towards the edge of the picture, as far as there is room. A button of a phone that is
+// needed now may lie on its rim, not on its words. Above, it leaves the face of a tall speaker free
+function NovaMessage_Top(message, above, tall, height) {
+    if (above) return max(24 - max(message.higher, clamp(tall - 61, 0, 8)), message.covered_top - 5);
+    return min(height * 0.907 + clamp(tall - 61, 0, height * 0.06), height - message.covered_bottom + 5) - tall;
+}
+
+// Below, where the game has it, unless that hides Link. If he is free in both places, it is decided by who speaks or what is for sale
+function NovaMessage_IsAbove(message, tall, height) {
+    var figures = [oLink, message.speaker];
+    if (instance_exists(message.speaker) && message.speaker.object_index == oShop) figures[1] = oLink.ShopItemLook;
+    // Most are as tall as Link. The queen of the fairies is not
+    message.higher = instance_exists(figures[1]) && sprite_exists(figures[1].sprite_index) && sprite_get_yoffset(figures[1].sprite_index) > 32 ? 12 : 0;
     for (var i = 0; i < 2; i++) {
         if (!instance_exists(figures[i])) continue;
         var place = NovaHD_Point(figures[i].x, figures[i].y);
-        if (abs(place[0] - 128) > 112) continue;
-        below += clamp(place[1] + 4 - (203 - tall), 0, 30);
-        above += clamp(12 + tall - (place[1] - 26), 0, 30);
+        var below = NovaMessage_Hides(message, false, tall, height, place);
+        var above = NovaMessage_Hides(message, true, tall, height, place);
+        if (below != above) return below > above;
     }
-    return below > above;
+    return false;
+}
+
+// How much of somebody who stands at this place of the picture lies behind the glass or the name on it
+function NovaMessage_Hides(message, above, tall, height, place) {
+    var left = (message.find == undefined ? 0 : -NovaFindSide / 2) - message.line / 2 - 17;
+    var x = (place[0] - 128) * message.across / 256;
+    if (abs(x) > 12 - left) return 0;
+    var top = NovaMessage_Top(message, above, tall, height);
+    var bottom = top + tall;
+    for (var i = 0; i < array_length(message.names); i++) {
+        var name = message.names[i];
+        if (name == "" || (x > left + 24 + NovaMessage_NameWidth(name) && NovaWritten_On(message, name) == NovaWritten.Not)) continue;
+        top -= NovaMessageName;
+        break;
+    }
+    // A figure is 23 pixels high in the picture, and its feet are a little below its place
+    var pixel = height / 224;
+    return max(0, min((place[1] + 4) * pixel, bottom) - max((place[1] - 23) * pixel, top));
 }

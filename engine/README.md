@@ -14,7 +14,7 @@
 | [docs/INTERFACE.md](docs/INTERFACE.md) | What lies over the picture: messages, hearts, prices, prompts |
 | [docs/MENUS.md](docs/MENUS.md) | The pages: menus, options, pause, map |
 | [docs/SYSTEM.md](docs/SYSTEM.md) | Command line, input, sound, files |
-| [docs/PLATFORMS.md](docs/PLATFORMS.md) | What a player opens on each system, and where the game comes from |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | What a player opens on each system, where the game comes from, and how new versions come |
 | [docs/LIBRARY.md](docs/LIBRARY.md) | Details of the functions |
 | [docs/ADDITIONS.md](docs/ADDITIONS.md) | What our version adds to the original game |
 | [docs/TESTS.md](docs/TESTS.md) | The comparison with GameMaker's own player |

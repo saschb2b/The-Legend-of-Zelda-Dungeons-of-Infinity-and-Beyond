@@ -4,6 +4,8 @@
 #include <set>
 
 #include "system_checks.h"
+#include "view/flora.h"
+#include "view/hedges.h"
 #include "view/plants.h"
 
 using namespace beyond;
@@ -118,47 +120,140 @@ void test_places() {
     check(numbers, "its boughs get numbers of their own");
 }
 
+// The other plants of the game: how large they are in its pictures, and that all of them are made of leaves.
+void test_garden() {
+    bool fits = true, few = true, grounded = true;
+    std::vector<Tree> all;
+    for (int floor = 0; floor <= 13; floor++) {
+        for (const Tree& tree : all_trees(floor)) all.push_back(tree);
+    }
+    for (const Tree& tree : all) {
+        if (tree.trunk > 0) continue;
+        double left = 100, right = -100, low = 100;
+        const Plant plant = grow_tree(tree, 1);
+        few = few && plant.crown.size() % 4 == 0 && plant.crown.size() > 40 && plant.crown.size() < 4 * 900;
+        for (const std::vector<Corner>* const part : {&plant.foot, &plant.crown}) {
+            for (const Corner& corner : *part) {
+                left = std::min(left, static_cast<double>(corner.x));
+                right = std::max(right, static_cast<double>(corner.x));
+                low = std::min(low, unpack(corner).high + corner.z * 0.559 - corner.y * 0.829);
+            }
+        }
+        // Nobody takes it for wider than what one cannot walk through.
+        fits = fits && left > -5 && right < 2 * tree.middle + 5 && right - left > tree.middle;
+        grounded = grounded && low > -5 && low < 8;
+    }
+    check(few, "bushes, flowers and cactuses are made of single leaves");
+    check(fits, "and as wide as in the game's pictures");
+    check(grounded, "and stand on the ground");
+}
+
+// --- Hedges ----------------------------------------------------------------------------------------------------------
+
+HedgeTile hedge_at(int column, int row, bool roof) {
+    HedgeTile tile{column * 8.0, row * 8.0, roof ? 26.4 : 13.2, roof ? 0 : 13.2};
+    for (const HedgeTile::Side side : {HedgeTile::kEast, HedgeTile::kSouth, HedgeTile::kWest}) tile.open[side] = true;
+    return tile;
+}
+
+void test_hedges() {
+    bool inside = true, low = true, few = true, same = true, nets = true;
+    for (int i = 0; i < 40; i++) {
+        const HedgeTile tile = hedge_at(i * 3, i % 7, i % 2);
+        const Plant plant = grow_hedge(tile), again = grow_hedge(tile), net = grow_hedge_net(tile);
+        few = few && plant.crown.size() % 4 == 0 && plant.crown.size() < 4 * 150 && plant.foot.size() == 4;
+        same = same && plant.crown.size() == again.crown.size() && plant.crown[5].x == again.crown[5].x;
+        for (const Corner& corner : plant.crown) {
+            inside = inside && corner.x > tile.x - 8 && corner.x < tile.x + 16 && corner.y > tile.y - 8 && corner.y < tile.y + 16;
+            low = low && corner.z < tile.z + 6 && corner.z > tile.z - 15;
+        }
+        nets = nets && net.foot.size() == 4 && net.crown.size() == 4 * 4;
+        for (const Corner& corner : net.crown) nets = nets && unpack(corner).colours == kHedgePicture;
+    }
+    check(few, "a tile of a hedge has not too many leaves");
+    check(same, "and always the same ones");
+    check(inside && low, "they stay close to it");
+    check(nets, "in the lighter qualities it shows pictures");
+    HedgeTile middle = hedge_at(4, 4, false);
+    const size_t open = grow_hedge(middle).crown.size();
+    for (bool& side : middle.open) side = false;
+    check(grow_hedge(middle).crown.size() < open, "nothing hangs down where the hedge goes on");
+}
+
 // The lighter qualities show pictures of plants (view/plant_page.h). A net has to lie where its picture does, or a tree would be another one there.
 void test_nets() {
     constexpr double kCosine = 0.829, kSine = 0.559;
     bool fits = true, lies = true, faces = true, few = true;
-    const auto compare = [&](const std::vector<Corner>& leaves, const std::vector<Corner>& net, const Tree& tree, PlantColours kind, int variant) {
+    const auto down = [&](const Corner& corner, int above) { return corner.y * kCosine - corner.z * kSine + above; };
+    const auto is_in = [&](const std::vector<Corner>& leaves, const PlantCell& cell, int above, double middle) {
+        return std::all_of(leaves.begin(), leaves.end(), [&](const Corner& corner) {
+            return std::fabs(corner.x - middle) < cell.width / 2.0 && down(corner, above) > 0 && down(corner, above) < cell.height;
+        });
+    };
+    const auto compare = [&](const std::vector<Corner>& leaves, const std::vector<Corner>& net, const Tree& tree, PlantPicture kind, int variant) {
         const PlantCell& cell = kPlantCells[kind];
-        const auto down = [&](const Corner& corner) { return corner.y * kCosine - corner.z * kSine + cell.above; };
-        for (const Corner& corner : leaves) {
-            fits = fits && std::fabs(corner.x - tree.middle) < cell.width / 2.0 && down(corner) > 0 && down(corner) < cell.height;
-        }
+        const int above = tree.above(kind);
+        fits = fits && is_in(leaves, cell, above, tree.middle);
         for (const Corner& corner : net) {
             const Unpacked found = unpack(corner);
-            lies = lies && is_near(corner.x - tree.middle, found.across * cell.width / 2, 0.01) && is_near(down(corner), found.along * cell.height, 0.05);
-            faces = faces && found.shape == static_cast<int>(PlantShape::kPicture) && found.colours == kind && is_near(found.own * 63, variant, 0.01);
+            lies = lies && is_near(corner.x - tree.middle, found.across * cell.width / 2, 0.01) && is_near(down(corner, above), found.along * cell.height, 0.05);
+            faces = faces && found.shape == static_cast<int>(PlantShape::kPicture) && found.colours == kind && is_near(found.own * 63, variant % cell.variants, 0.01);
         }
         few = few && !net.empty() && net.size() * 5 < leaves.size();
     };
-    for (int variant = 0; variant < kTreeVariants; variant++) {
-        const Plant tree = grow_tree(large_tree(), variant), tree_net = grow_net(large_tree(), variant);
-        compare(tree.foot, tree_net.foot, large_tree(), kBarkColours, variant);
-        compare(tree.crown, tree_net.crown, large_tree(), kTreeColours, variant);
-        compare(grow_tree(bush(), variant).crown, grow_net(bush(), variant).crown, bush(), kBushColours, variant);
+    std::vector<Tree> all = all_trees(0);
+    for (int floor = 1; floor <= 13; floor++) all.push_back(flora_of(floor).bush);
+    for (const Tree& tree : all) {
+        for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
+            const Plant plant = grow_tree(tree, variant), net = grow_net(tree, variant);
+            if (!plant.foot.empty()) compare(plant.foot, net.foot, tree, tree.foot, variant);
+            compare(plant.crown, net.crown, tree, tree.picture, variant);
+        }
     }
     check(fits, "the picture of a plant has all of it");
     check(lies, "a net lies where its picture does");
     check(faces, "and says which one that is");
     check(few, "with much fewer corners");
-    int below = 0;
+    bool hedges = true, apart = true, there = true;
+    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) hedges = hedges && is_in(grow_hedge_picture(number), kPlantCells[kHedgePicture], kPlantCells[kHedgePicture].above, 0);
+    check(hedges, "so do those of hedges");
     for (const PlantCell& cell : kPlantCells) {
-        check(cell.top == below && cell.width * kTreeVariants <= kPlantCanvasWidth, "no picture lies on another one");
-        below += cell.height;
+        const int right = cell.left + cell.width * cell.variants, bottom = cell.top + cell.height;
+        there = there && right <= kPlantCanvasWidth && bottom <= kPlantCanvasBottom;
+        for (const PlantCell& other : kPlantCells) {
+            if (&other == &cell) continue;
+            apart = apart && (other.left >= right || other.left + other.width * other.variants <= cell.left || other.top >= bottom || other.top + other.height <= cell.top);
+        }
     }
-    check(below <= kPlantCanvasBottom, "and all are on the canvas");
+    check(apart, "no picture lies on another one");
+    check(there, "and all are on the canvas");
 }
 
 }  // namespace
+
+// The same bush must not stand in two areas in the same colours.
+void test_areas() {
+    constexpr int kFloors = 13;
+    bool other = true;
+    for (int floor = 0; floor < kFloors; floor++) {
+        for (int before = 0; before < floor; before++) {
+            const Flora &one = flora_of(floor), &two = flora_of(before);
+            double far = 0;
+            for (int i = 0; i < 3; i++) far += std::fabs((one.tints[0].width > 0 ? one.tints[0].shades[1][i] : kPlantPalette[kBushColours * kColoursOfPlant + 1][i]) - (two.tints[0].width > 0 ? two.tints[0].shades[1][i] : kPlantPalette[kBushColours * kColoursOfPlant + 1][i]));
+            other = other && far > 0.1;
+        }
+    }
+    check(other, "every area has a green of its own");
+    check(&flora_of(13) == &flora_of(12) && &flora_of(-1) == &flora_of(0) && &flora_of(99) == &flora_of(0), "and a floor that nobody knows has that of the forest");
+}
 
 int main() {
     test_packing();
     test_trees();
     test_places();
+    test_garden();
+    test_hedges();
     test_nets();
+    test_areas();
     return result();
 }

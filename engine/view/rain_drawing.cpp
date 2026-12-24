@@ -155,7 +155,19 @@ void RainDrawing::add_bead(const Rain::Bead& bead) {
              times(light_at(bead.x, bead.y, bead.z, 0.5f), (bead.muddy ? kMud : kWater) * 1.25f), bead.strength * (1 - gone * gone));
 }
 
+// It starts and stops on its way, as water does on rough stone.
+void RainDrawing::add_run(const Rain::Trace& trace) {
+    constexpr float kFast = 0.42f, kWide = 0.34f, kUpright = 1.65f;
+    const float time = static_cast<float>(trace.age), low = trace.z - (time * kFast + 1.2f * std::sin(time * 0.31f)) * kUpright;
+    const TiltedCamera::Point head = frame_->camera.project(trace.x, trace.y, low), tail = frame_->camera.project(trace.x, trace.y, low + trace.size * kUpright);
+    if (!is_seen(head)) return;
+    const float gone = time / static_cast<float>(trace.life), strength = trace.strength * std::min(time * 0.2f, 1.0f) * (1 - gone * gone);
+    add_line(kDot, {static_cast<float>(tail.x), static_cast<float>(tail.y)}, {static_cast<float>(head.x), static_cast<float>(head.y)}, kWide,
+             times(light_at(trace.x, trace.y, low, 0.5f), kWater * 1.2f), strength);
+}
+
 void RainDrawing::add_trace(const Rain::Trace& trace) {
+    if (trace.kind == Rain::Trace::kRun) return add_run(trace);
     const TiltedCamera::Point at = frame_->camera.project(trace.x, trace.y, trace.z);
     const float x = static_cast<float>(at.x), y = static_cast<float>(at.y), half = trace.size * static_cast<float>(at.size);
     if (!is_seen(at)) return;

@@ -37,7 +37,7 @@ void Effects::tear_off_leaf(const TiltedCamera& camera, float time) {
     if (chance() * 10 > (kSeldom + kOften * blow * blow) * static_cast<float>(many(10))) return;
     leaf.z = between(20, 120);
     if (from_crown) {
-        const Cover crown = cover_at(rooms_, leaf.x, leaf.y);
+        const Cover crown = cover_at(rooms_, leaf.x, leaf.y, camera.eye());
         if (crown.on != Cover::kLeaves) return;
         leaf.y = crown.y + 4;
         leaf.z = crown.z;
@@ -131,8 +131,8 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
         constexpr int kDries = 540;
         const double ahead = across / far, along = down / far, foot = wet_.is_right ? -kBeside : kBeside;
         const double middle_x = x - across / 2 - along * foot, middle_y = y - down / 2 + ahead * foot;
-        add_spot(middle_x + ahead * kBall, middle_y + along * kBall, 1.35f, 0.44f * wet_.soles, kDries, 0);
-        add_spot(middle_x - ahead * kHeel, middle_y - along * kHeel, 0.85f, 0.40f * wet_.soles, kDries - 60, 0);
+        add_spot(middle_x + ahead * kBall, middle_y + along * kBall, 1.6f, 0.28f * wet_.soles, kDries, 0);
+        add_spot(middle_x - ahead * kHeel, middle_y - along * kHeel, 1.1f, 0.25f * wet_.soles, kDries - 60, 0);
         wet_ = {wet_.drips, std::max(wet_.soles - 1 / kPrints, 0.0f), x, y, !wet_.is_right};
     }
     wet_.drips -= static_cast<float>(passed_) / kDrips;
@@ -153,7 +153,7 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
     drop.strength = 0.8f;
     drop.colour = drop.last = {0.80f, 0.94f, 1.16f};
     add(drop, 0.4f);
-    add_spot(drop.x, drop.y, between(0.5f, 0.9f), 0.36f, 260, drop.life);
+    add_spot(drop.x, drop.y, between(0.6f, 1.0f), 0.24f, 260, drop.life);
 }
 
 }  // namespace beyond

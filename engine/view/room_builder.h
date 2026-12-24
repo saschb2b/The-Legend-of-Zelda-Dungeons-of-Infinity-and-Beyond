@@ -26,10 +26,14 @@ struct RoomModel {
     double door_x = 0, door_y = 0;                     // the middle of the way out to the south, and a little before it
     int roof_column = -1, roof_row = -1;               // a tile of its ceiling, counted from its corner. -1 for none
     int stones = 0;                                    // the number in Graphics of what the tops of its walls show instead (wall_stones.h). 0: nothing
+    Pixels stone_picture;                              // that picture, for its skin (skins.h),
+    Pixels stone_skin;                                 // or that skin, if somebody has painted it: the same place with SkinPainter::kBestFine texels for a
+                                                       //   pixel, as skin_painter.h says what they mean
     int rampart = 0;                                   // the same of the stones of the castle's outer wall (rampart_stones.h)
     Liquid liquids[2] = {};                            // that lie on its lower floor and on the upper one
     Rectangle lava;                                    // around all of it, below the lower floor. Empty for none
     int serial = 0;                                    // another number for every room that was built
+    uint64_t mark = 0;                                 // of the tiles that it was built from (room_cells.h)
     CellGrid grid;                                     // what the relief was built from
     Relief relief;                                     // both without their corners, which the graphics processor has
     Props props;
@@ -53,6 +57,7 @@ public:
     RoomBuilder& operator=(const RoomBuilder&) = delete;
 
     bool step();  // false if nothing was left to do
+    RoomModel& model() { return *model_; }
     const RoomModel& model() const { return *model_; }
     bool has_cells() const { return stage_ > kRead; }  // whether the model says what it is built from
     std::unique_ptr<RoomModel> take() { return std::move(model_); }
@@ -65,6 +70,7 @@ private:
     bool paint_wear();
     void find_door();
     void find_roof(const RoomTiles& tiles);
+    void lay_ponds();
     void paint_stones();
 
     const Sheet& sheet_;

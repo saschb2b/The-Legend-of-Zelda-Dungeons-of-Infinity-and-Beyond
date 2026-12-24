@@ -29,7 +29,7 @@ void check_choice(const fs::path& root) {
     check(folder.saves == system_saves && folder.given_by_system, "nothing beside the program: " + folder.saves);
     check(choose("", {}).saves == system_saves, "a system that does not say where the program lies");
     folder = choose("", with_saves);
-    check(folder.path == with_saves.u8string() && folder.saves == (with_saves / "savedata").u8string() && !folder.given_by_system, "saves beside it");
+    check(folder.path == with_saves.u8string() && fs::u8path(folder.saves) == with_saves / "savedata" && !folder.given_by_system, "saves beside it");
     check(choose("", with_game).path == with_game.u8string(), "the game beside it");
     folder = choose((root / "mine/").u8string(), with_game);
     check(folder.path == (root / "mine").u8string() && !folder.given_by_system, "the player's own folder comes first: " + folder.path);
@@ -75,7 +75,7 @@ void check_old_saves(const fs::path& root) {
     write_file((root / "fifth").u8string(), bytes_of("a file"));
     folder = folder_at("fifth");
     bring_old_saves(folder, home.u8string());
-    check(folder.saves == old.u8string(), "the old folder is used if they cannot be copied: " + folder.saves);
+    check(fs::u8path(folder.saves) == old, "the old folder is used if they cannot be copied: " + folder.saves);
 }
 
 }  // namespace

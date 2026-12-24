@@ -13,7 +13,7 @@ namespace beyond {
 
 class WallFaces {
 public:
-    // Added to u: tops and outer sides show the stones of walls, and u and v say where in their picture. And some go down into the dark.
+    // Added to u: tops and outer sides show the stones of walls, and u and v say where in their picture. And some go down into a pit.
     static constexpr float kRoof = 32768, kPit = 65536;
 
     enum Part {
@@ -69,6 +69,7 @@ private:
     // Floors and low walls
     void add_floors(int row, Part part, const std::vector<uint8_t>& only);
     void add_floor(int from, int to, int row);
+    void add_ragged(int column, int row);
     void add_low(int column, int row);
     void add_low_edge(int column, int row, int side);
     void add_low_side(int column, int row, Side way);
@@ -80,6 +81,7 @@ private:
     void add_end(int column, int row, Side way, int side);
     void add_sheer(int column, int row, Side way, double low, bool pit, bool hidden);
     void add_sheers(int column, int row, double low);
+    void add_shaft(int column, int row, Side way);
     // Tops and outer sides
     void add_top(int column, int row);
     void add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down, const Four& fall);

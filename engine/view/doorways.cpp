@@ -51,6 +51,14 @@ bool Doorway::is_beam(int across, int down) const {
     return door.across < 0 ? across == 0 : door.across > 0 ? across == kRows - 1 : door.down > 0 ? down == kRows - 1 : down == 0;
 }
 
+WallFrame Doorway::frame_of(Part part) const {
+    constexpr double kBeamEnds = kBeamRows * Carving::kCell, kHigher = 2, kBehind = 3;
+    if (!is_turned()) return part == kLeaf ? frame.leaning({kBeamEnds, kBeamEnds, -kBehind}, {Door::kDeep, Door::kDeep, -kBehind}) : frame;
+    constexpr double kUpper = kBeamEnds - kHigher;
+    if (part == kBeam) return frame.leaning({0, -kHigher, 0}, {kBeamEnds, kUpper, 0});
+    return frame.leaning({kBeamEnds, kUpper, part == kLeaf ? -2.0 : 0.0}, {Door::kDeep, Door::kDeep, part == kLeaf ? 3.0 : 0.0});
+}
+
 std::vector<Doorway> find_doorways(const RoomTiles& tiles) {
     std::vector<Doorway> doorways;
     for (const Door& door : tiles.doors) {
@@ -97,15 +105,16 @@ void add_doorways(PropBuilder& to, std::vector<Doorway>& doorways, const Relief&
         }
         add_to_wall(to, group, doorway.frame, corners);
         corners.clear();
-        add_carving(door_posts(doorway.kind, doorway.look), doorway.frame, {0, kBeamTall}, static_cast<double>(Props::kOverhead), corners);
+        const WallFrame posts = doorway.frame_of(Doorway::kPosts), beam = doorway.frame_of(Doorway::kBeam);
+        add_carving(door_posts(doorway.kind, doorway.look), posts, {0, kBeamTall}, static_cast<double>(Props::kOverhead), corners);
         add_to_wall(to, group, doorway.frame, corners);
         corners.clear();
         // To the south one goes away under the beam. It must not hide the way there.
-        const double stretch = south ? 0.45 : 0.85;
+        const double stretch = south ? 0.45 : doorway.is_turned() ? 0.4 : 0.85;
         // What is left over the breach is only as wide as the hole.
         const bool narrow = doorway.look == DoorLook::kBreach;
         const CarvingSpot over{0, 0, 0, stretch, narrow ? 4 : 0, narrow ? 11 : 15};
-        add_carving(door_beam(doorway.kind, doorway.look), doorway.frame, over, static_cast<double>(Props::kOverhead), corners);
+        add_carving(door_beam(doorway.kind, doorway.look), beam, over, static_cast<double>(Props::kOverhead), corners);
         add_to_wall(to, south && (!doorway.door.lower || relief.tall) ? Props::kOnWalls : group, doorway.frame, corners);
     }
 }

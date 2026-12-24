@@ -8,6 +8,12 @@
 
 namespace beyond {
 
+namespace {
+
+constexpr double kMistBeside = 20, kMistHigh = 44;  // so far the mist of a fall reaches to both sides and up. The shader knows it as well
+
+}  // namespace
+
 void Falls::close() {
     for (const Model& model : models_) graphics_.remove_block(model.mesh);
     models_.clear();
@@ -97,6 +103,13 @@ Falls::Model Falls::build(const Fall& fall) const {
         for (const auto& [across, down] : around) {
             corners.push_back({static_cast<float>(middle + across), static_cast<float>(y + down), static_cast<float>(z), body_colour(0, 0, 0, 255),
                                static_cast<float>(across), static_cast<float>(down)});
+        }
+        // The mist over it, in which it disappears
+        const double wide = fall.wide / 2 + kMistBeside;
+        const double mist[4][2] = {{-wide, kMistHigh}, {wide, kMistHigh}, {wide, 0}, {-wide, 0}};
+        for (const auto& [across, up] : mist) {
+            corners.push_back({static_cast<float>(middle + across), static_cast<float>(y + 9), static_cast<float>(z + up), body_colour(0, 0, 0, 190),
+                               static_cast<float>(across), static_cast<float>(up)});
         }
     }
     model.first[kParts] = static_cast<uint32_t>(corners.size() / 4);

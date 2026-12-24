@@ -9,7 +9,6 @@ namespace {
 
 constexpr double kInset = 0.13;  // keeps the pixels beside a picture out of it, which the shader blends that far
 constexpr double kBevel = 1;     // edges are a little broken, so that they catch the light
-constexpr double kTowardsY = 0.559, kTowardsZ = 0.829;  // the camera
 constexpr double kPi = 3.14159265;
 
 uint32_t byte(double value) { return static_cast<uint32_t>(std::clamp(value, 0.0, 255.0) + 0.5); }
@@ -49,7 +48,6 @@ private:
     void add_card();
     void add_box();
     void add_round();
-    void add_roll();
     void add_flat();
     void add_foot();
 
@@ -106,6 +104,7 @@ void Maker::add_box() {
     const double front = solid_.front, foot = solid_.foot, far_row = solid_.top;
     const double below = front + bevel / (high / std::max(foot - front, 1.0));  // the row of the front where its broken edge ends
     for (int side = 0; side < 2 && high > 0; side++) {
+        if (place_.joined[side] == (side ? solid_.right : solid_.left)) continue;
         // Its sides show the edge of its front.
         const double x = side ? right : left, turned = side ? 1 : -1, near = side ? right - 1.5 : left + 1.5,
             far = side ? right - 3.5 : left + 3.5;
@@ -125,9 +124,9 @@ void Maker::add_box() {
             corner(r, near, top, 0, 0, 255, r, front - bevel));
         if (bevel > 0) {
             add(corner(left, back, top - bevel, -0.7, 0, 255, left, far_row), corner(l, back, top, -0.7, 0, 255, l, far_row),
-                corner(left, near, top - bevel, -0.7, 0, 255, left, front - bevel), corner(l, near, top, -0.7, 0, 255, l, front - bevel));
+                corner(left, y, top - bevel, -0.7, 0, 255, left, front), corner(l, near, top, -0.7, 0, 255, l, front - bevel));
             add(corner(r, back, top, 0.7, 0, 255, r, far_row), corner(right, back, top - bevel, 0.7, 0, 255, right, far_row),
-                corner(r, near, top, 0.7, 0, 255, r, front - bevel), corner(right, near, top - bevel, 0.7, 0, 255, right, front - bevel));
+                corner(r, near, top, 0.7, 0, 255, r, front - bevel), corner(right, y, top - bevel, 0.7, 0, 255, right, front));
         }
     }
     if (high <= 0) return;
@@ -166,32 +165,6 @@ void Maker::add_round() {
     }
 }
 
-// Its picture bends from the far side of the bar over its top to the near side.
-void Maker::add_roll() {
-    constexpr int kAround = 8;
-    const double wide = solid_.right - solid_.left, deep = solid_.foot - solid_.back, left = solid_.left, y = part_.y;
-    const bool across = wide >= deep;
-    const double radius = (across ? deep : wide) / 2, first = across ? -0.9 : -1.5, last = across ? 1.9 : 1.5;
-    for (int piece = 0; piece < kAround; piece++) {
-        Corner corners[4], end[4];
-        for (int i = 0; i < 4; i++) {
-            const double part = (piece + (across ? i / 2 : i % 2)) / static_cast<double>(kAround), angle = first + (last - first) * part;
-            const double aside = std::sin(angle), z = part_.z + radius + radius * std::cos(angle),
-                light = 255 * (0.72 + 0.28 * std::clamp(std::cos(angle), 0.0, 1.0));
-            if (across) {
-                corners[i] = corner(left + i % 2 * wide, y - radius + radius * aside, z, 0, aside, light, left + i % 2 * wide,
-                                    solid_.back + part * deep);
-            } else {
-                const double x = left + radius + radius * aside, column = left + part * wide;
-                corners[i] = corner(x, y - (1 - i / 2) * deep, z, aside, 0, light, column, solid_.back + i / 2 * deep);
-                end[i] = corner(x, y, i / 2 ? part_.z : z, 0, 1, 190, column, solid_.foot - 0.6);
-            }
-        }
-        add(corners[0], corners[1], corners[2], corners[3]);
-        if (!across) add(end[0], end[1], end[2], end[3]);
-    }
-}
-
 void Maker::add_flat() {
     const double left = solid_.left, right = solid_.right, y = part_.y, back = y - (solid_.foot - solid_.back), z = part_.z;
     add(corner(left, back, z, 0, 0, 255, left, solid_.back), corner(right, back, z, 0, 0, 255, right, solid_.back),
@@ -216,12 +189,16 @@ void Maker::make() {
         case Solid::kBall: add_card(); break;
         case Solid::kBox: add_box(); break;
         case Solid::kRound: add_round(); break;
-        case Solid::kRoll: add_roll(); break;
         case Solid::kFlat: add_flat(); break;
     }
 }
 
 }  // namespace
+
+bool Solid::operator==(const Solid& other) const {
+    return body == other.body && matter == other.matter && left == other.left && right == other.right && back == other.back &&
+        top == other.top && front == other.front && foot == other.foot && on == other.on && high == other.high;
+}
 
 uint32_t body_colour(double across, double down, double light, int matter) {
     return byte(128 + 127 * across) | byte(128 + 127 * down) << 8 | byte(light) << 16 | static_cast<uint32_t>(matter) << 24;

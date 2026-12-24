@@ -41,6 +41,13 @@ void Graphics::submit() {
     free_spares_ = spare_surfaces_.size();
 }
 
+// As long as a recording is kept, submit() cannot begin anew, and every picture would send the vertices of all pictures before it again.
+void Graphics::end_picture() {
+    recordings_.clear();
+    release_recordings();
+    submit();
+}
+
 void Graphics::suspend() {
     submit();
     send_target(state_);

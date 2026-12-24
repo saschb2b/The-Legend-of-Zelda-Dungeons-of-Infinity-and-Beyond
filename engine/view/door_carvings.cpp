@@ -1,5 +1,7 @@
 #include "view/door_carvings.h"
 
+#include "view/door.h"
+
 namespace beyond {
 
 namespace {
@@ -91,7 +93,7 @@ constexpr const char* kStakes =
     "56......"
     "66......"
     "66......";
-constexpr const char* kPlanks =
+constexpr const char* kBoards =
     "5564...."
     "5664...."
     "5664...."
@@ -130,14 +132,43 @@ constexpr const char* kSkull =
     "..355566"
     "..345555"
     "..3.4545";
+// In a wall at a side one looks along them. There they are plain plates with a rim, and only their eyes are left of the drawing.
+constexpr const char* kDemonAside =
+    "..888888"
+    "..85A555"
+    "..85AA55"
+    "..855AA5"
+    "..855555"
+    "..855555"
+    "..855555"
+    "..888888";
+constexpr const char* kSkullAside =
+    "..888888"
+    "..855555"
+    "..855555"
+    "..85AA55"
+    "..855AA5"
+    "..855555"
+    "..855555"
+    "..888888";
+// A heavy block in front of planks between two bands. Its front leans back, so that one sees the keyhole from above.
 constexpr const char* kBolted =
     "..555555"
-    "..333333"
-    "..3333FF"
     "..3333GG"
-    "..3333GE"
-    "..5555GE"
-    "..3333FG"
+    "..5555HH"
+    "..3333II"
+    "..3333JJ"
+    "..3333JJ"
+    "..333333"
+    "..555555";
+constexpr const char* kPlanked =
+    "..555555"
+    "..333333"
+    "..555555"
+    "..333333"
+    "..333333"
+    "..333333"
+    "..333333"
     "..555555";
 constexpr const char* kCrossed =
     "..3F3333"
@@ -191,12 +222,16 @@ constexpr Frame framed(const char* over, Matter::Kind matter, const char* beside
 constexpr Frame kFrames[kFloorKinds] = {
     framed(kGems, Matter::kStone), framed(kArch, Matter::kStone), framed(kArch, Matter::kStone), framed(kScallops, Matter::kRough),
     framed(kPanel, Matter::kWet), framed(kLogs, Matter::kWood, kStakes), framed(kHorns, Matter::kStone), framed(kPlain, Matter::kStone),
-    framed(kScallops, Matter::kGlaze), framed(kTimbers, Matter::kWood, kPlanks), framed(kRocks, Matter::kRough), framed(kHorns, Matter::kMarble),
+    framed(kScallops, Matter::kGlaze), framed(kTimbers, Matter::kWood, kBoards), framed(kRocks, Matter::kRough), framed(kHorns, Matter::kMarble),
 };
 constexpr Frame kHoles[] = {framed(kBroken, Matter::kStone, kRagged), framed(kBroken, Matter::kRough, kRagged)};
 constexpr Carving kSigns[] = {beam(kSign, Matter::kStone), beam(kSign, Matter::kGlaze), beam(kSign, Matter::kMarble)};
-constexpr Carving kShutters[] = {posts(kDemon, Matter::kIron), posts(kSkull, Matter::kIron)};
-constexpr Carving kLocks[] = {posts(kBolted, Matter::kWood), posts(kCrossed, Matter::kWood, Matter::kWood)};
+constexpr Carving plate(const char* heights) {
+    return {16, kPostRows, Carving::kMirrored, heights, Matter::kMarble, Matter::kIron, 0, 0, false, Door::kWide / 2, 5};
+}
+constexpr Carving kShutters[2][2] = {{posts(kDemon, Matter::kIron), plate(kDemonAside)}, {posts(kSkull, Matter::kIron), plate(kSkullAside)}};
+constexpr Carving kLock = {16, kPostRows, Carving::kMirrored, kBolted, Matter::kWood, Matter::kIron, 0, 0, true};
+constexpr Carving kPlanks[] = {posts(kPlanked, Matter::kWood), posts(kCrossed, Matter::kWood, Matter::kWood)};
 constexpr Carving kGuards[] = {{16, 16, Carving::kMirrored, kEyedPillar, Matter::kStone, Matter::kStone, 0, 4},
                                {24, 16, Carving::kMirrored, kHeadBesideDoor, Matter::kStone, Matter::kCrystal, 0, 4}};
 constexpr int kCaves = 5, kTemple = 8, kFortress = 11;
@@ -215,12 +250,14 @@ const Carving& door_beam(int kind, DoorLook look) {
 
 const Carving& door_posts(int kind, DoorLook look) { return frame_of(kind, look).posts; }
 
-const Carving& door_shutter(int kind) {
+const Carving& door_shutter(int kind, bool aside) {
     constexpr bool kHasSkull[kFloorKinds] = {false, false, false, true, false, false, false, false, true, true, true, true};
-    return kShutters[kHasSkull[kind]];
+    return kShutters[kHasSkull[kind]][aside];
 }
 
-const Carving& door_lock(int kind) { return kLocks[kind == kCaves]; }
+const Carving& door_planks(int kind, bool north) { return kPlanks[kind == kCaves && north]; }
+
+const Carving& door_lock(int kind, bool north) { return kind == kCaves && north ? kPlanks[1] : kLock; }
 
 const Carving& gate_guard(bool is_head) { return kGuards[is_head]; }
 

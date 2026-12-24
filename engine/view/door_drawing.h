@@ -8,6 +8,7 @@
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/structure.h"
 #include "view/wall_meshes.h"
 
 namespace beyond {
@@ -21,7 +22,8 @@ public:
     // Once for every picture: moves the leaves.
     void update();
     // Those that move have other pictures in the game. This draws them whole, onto the canvas of the flat pictures, which is the target.
-    void lay(const Atlas& atlas);
+    // The game's own shader darkens them like all others, where a room is dark.
+    void lay(const Atlas& atlas, Structure& structure, bool upper);
     void draw_ways(const Frame& frame, bool upper);
     bool has_leaves(bool upper) const;
     void draw_leaves(const Frame& frame, bool upper);  // with the shader of scenery

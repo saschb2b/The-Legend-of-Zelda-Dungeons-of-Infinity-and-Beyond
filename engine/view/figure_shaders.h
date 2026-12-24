@@ -109,7 +109,7 @@ uniform sampler2D gm_BaseTexture;  // the page with the colours
 varying vec2 v_vTexcoord;
 varying vec4 tint;
 uniform vec3 Side;      // how far its back lies beside its front, in pixels of the page, and how dark the side is
-vec4 front, side;
+vec4 front = vec4(0.0), side = vec4(0.0);
 void look(float below) {
     vec2 at = v_vTexcoord / Canvas.xy;
     at.x += Side.y * 0.24 * sin(stands.w * 0.9 + Wading.w * 0.09) * clamp(below, 0.0, 1.0);
@@ -208,14 +208,14 @@ void main() {
     }
     // An edge towards a light catches more of it.
     dull = (dull + max(dull - Ambient * open, 0.0) * (0.6 * edge)) * (1.0 + grain * 1.5) + Least;
-    // The colour of a lamp must not hide those of who holds it.
-    dull = max(dull, vec3(0.62 * max(dull.r, max(dull.g, dull.b))));
+    // The colour of a lamp must not hide those of who holds it, and least of all a blade's.
+    dull = max(dull, mix(vec3(0.62), vec3(0.84, 0.82, 0.70), made.z) * max(dull.r, max(dull.g, dull.b)));
     // What is clear glows where it is thin, and there one sees a little of what is behind it.
     float thin = Clear * (1.0 - shape.b);
     colour *= 1.0 + 0.5 * thin;
     front.a *= 1.0 - 0.18 * Clear - 0.35 * thin;
-    // Metal shows the sky above it and the dark floor around it.
-    colour *= mix(1.0, mix(0.50, 1.50, smoothstep(0.10, 0.85, reflect(normalize(at - EyeAt), normal).z)), made.z);
+    // Metal shows what is above it bright and the floor around it dark. As if seen from straight ahead, so that it stays the same wherever it goes.
+    colour *= mix(1.0, mix(0.60, 1.40, smoothstep(-0.30, 0.60, 2.0 * ahead * normal.z - Facing.x)), made.z);
     vec3 body = shoulder(colour * limited(dull)), bright = rim + shine * mix(vec3(1.0), colour * 1.8, made.z) * (gloss * (1.0 + grain * 2.0) * Strength.y);
     vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + shoulder(side.rgb * limited(dull)) * side.a;
     gl_FragColor = vec4(lit * 0.8, front.a + side.a);

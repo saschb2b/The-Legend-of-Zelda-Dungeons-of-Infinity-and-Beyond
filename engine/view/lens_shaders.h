@@ -132,14 +132,17 @@ uniform vec4 Look;      // glow, dark corners, saturation, and night
 uniform vec3 Darker;    // what dark colours are multiplied with, and how much more bright ones are
 uniform vec3 Brighter;
 vec3 graded(vec3 colour, float from, float to) {
-    float grey = dot(colour, vec3(0.299, 0.587, 0.114));
-    // At night eyes see few colours but those that a lamp lights, and the green of the meadow.
-    float blind = Look.w * 0.60 * (1.0 - smoothstep(0.12, 0.70, grey)) * (1.0 - smoothstep(-0.02, 0.10, colour.r - colour.b));
-    blind *= 1.0 - 0.75 * smoothstep(-0.30, 0.10, (colour.g - colour.b) / (grey + 0.01));
-    colour = mix(vec3(grey), mix(colour, grey * vec3(0.50, 1.03, 1.28), blind), Look.z) * ((Darker + Brighter * smoothstep(from, to, grey)) * slow.y);
-    // They are used to the dark: only what is darkest gets lighter, so that it can still be read on a small screen in a bright room.
-    grey *= slow.y * 10.0;
-    return colour * (1.0 + Look.w * 0.90 / (1.0 + grey * grey));
+    float grey = dot(colour, vec3(0.299, 0.587, 0.114)), much = slow.y;
+    if (Look.w > 0.0) {
+        // At night eyes see few colours but those that a lamp lights, and the green of the meadow.
+        float blind = Look.w * 0.60 * (1.0 - smoothstep(0.12, 0.70, grey)) * (1.0 - smoothstep(-0.02, 0.10, colour.r - colour.b));
+        blind *= 1.0 - 0.75 * smoothstep(-0.30, 0.10, (colour.g - colour.b) / (grey + 0.01));
+        colour = mix(colour, grey * vec3(0.50, 1.03, 1.28), blind);
+        // They are used to the dark: only what is darkest gets lighter, so that it can still be read on a small screen in a bright room.
+        float known = grey * slow.y * 10.0;
+        much *= 1.0 + Look.w * 0.90 / (1.0 + known * known);
+    }
+    return mix(vec3(grey), colour, Look.z) * ((Darker + Brighter * smoothstep(from, to, grey)) * much);
 }
 )";
 
@@ -167,7 +170,8 @@ void main() {
     float much = Beside.x * away * 2.0;
     colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
 #endif
-    colour = mix(colour, Haze.rgb, slow.x);
+    // The cold air of an area does not lie before the warm one around a flame.
+    colour = mix(colour, Haze.rgb, slow.x * (1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85)));
 #ifdef FULL
     colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a);
 #endif

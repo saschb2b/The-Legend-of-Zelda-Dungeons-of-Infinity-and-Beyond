@@ -1,0 +1,53 @@
+// Single leaves and blossoms, of which everything is made that grows (plants.h). Whoever makes a plant adds them in any order and gets them
+// from the back to the front.
+#pragma once
+
+#include <vector>
+
+#include "view/plants.h"
+#include "view/vector.h"
+
+namespace beyond {
+
+constexpr Vector kPlantEye{0, 0.559, 0.829};       // the way to the camera, for what stands upright
+constexpr Vector kPlantLight{-0.45, 0.20, 0.87};   // and that to most of the light
+
+// 0 up to `from`, 1 after `to`, and softly from one to the other
+inline double softly(double from, double to, double x) {
+    const double part = std::clamp((x - from) / (to - from), 0.0, 1.0);
+    return part * part * (3 - 2 * part);
+}
+
+class Leaves {
+public:
+    static constexpr double kWide = 0.74;  // a leaf, of its length
+
+    // `like` has what all of its corners share. `down` is the way from its root to its tip, and `normal` the one in which it faces.
+    struct Leaf {
+        PlantCorner like;
+        Vector root, down, normal;
+        double long_by = 5, wide = kWide;
+        double thick = 0.5;    // how far it stands out
+        double stiff = 0.78;   // how much less its root moves than its tip
+    };
+    void add(const Leaf& leaf);
+    void add(const Leaf& leaf, double depth);  // for whoever knows better what lies over what
+    // Petals around `middle`, seen from where they face. `nearer` moves something to the front in the order.
+    void add_blossom(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
+    // The dark between leaves: a disc that faces the eye
+    void add_dark(PlantCorner like, const Vector& middle, double wide, double nearer);
+    // Any quad, whose corners go around it.
+    void add(double depth, const PlantCorner (&corners)[4]);
+
+    size_t count() const { return quads_.size(); }
+    std::vector<Corner> take();
+
+private:
+    struct Quad {
+        double depth;  // how close to the eye
+        PlantCorner corners[4];
+    };
+    std::vector<Quad> quads_;
+};
+
+}  // namespace beyond

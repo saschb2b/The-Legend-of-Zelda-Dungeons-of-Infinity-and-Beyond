@@ -11,6 +11,15 @@ namespace beyond {
 std::string system_language();
 std::string system_region();
 
+// What the program runs on, for messages: "Linux", "Windows", "Android".
+std::string system_name();
+// A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. Nothing happens
+// where there are no such boxes, as on handhelds.
+void show_box(const std::string& title, const std::string& text);
+
+// Shows a page in the player's browser.
+void open_page(const std::string& address);
+
 // An environment variable, empty if there is none.
 std::string environment(const std::string& name);
 

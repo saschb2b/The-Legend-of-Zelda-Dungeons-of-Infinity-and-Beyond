@@ -14,11 +14,17 @@ constexpr bool kCalledByDisplay = true;
 constexpr bool kCalledByDisplay = false;
 #endif
 
+// Before the first message: on Windows a program with a window has no console. If it was started from one, its messages go there.
+void find_console();
+
 // Calls frame() again and again as long as it gives true, then stop(), and gives stop()'s exit code.
 // The browser must never be blocked. There this returns at once, main() ends, and the browser goes on calling frame() for each
 // picture. So `program` must stay when main() ends.
 template <typename Program>
 int run(Program& program);
+
+// Tells the page around the program in the browser that the game is there now: calls Module.onOpened, if the page has it.
+void tell_opened();
 
 // The same with plain functions.
 int run(void* program, bool (*frame)(void* program), int (*stop)(void* program));

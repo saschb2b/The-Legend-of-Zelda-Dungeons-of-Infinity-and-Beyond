@@ -101,7 +101,14 @@ def try_loader(loader, server, contents):
     expect('500', f'{https}/error=500/file', 'not there', size=0, count=0)
     expect('broken off', f'{https}/cut=500000/file', 'broken off', count=500_000)
     expect('broken off after the middle', f'{https}/cut=5/file', 'broken off', first=0 if small else 1_000_000, count=5)
-    expect('a certificate of tomorrow', f'{tomorrow}/file', 'no answer' if small else 'certificate', size=0, count=0)
+    proven = loader.load(f'{https}/file')['proven']
+    check(proven != small, f'{loader.name}: whether it proves who answers: {proven}')
+    if small:  # some look at the certificate and some do not
+        result = loader.load(f'{tomorrow}/file')
+        check(result['problem'] in ('none', 'no answer') and not result['proven'], f'{loader.name}, a certificate of tomorrow: {result}')
+        expect('a server that says nothing', f'{https}/silent/file', 'no answer', size=0, count=0)
+    else:
+        expect('a certificate of tomorrow', f'{tomorrow}/file', 'certificate', size=0, count=0)
     expect('nobody is there', 'https://localhost:1/file', 'no answer', size=0, count=0)
     expect('no such name', 'https://nowhere.invalid/file', 'no network', size=0, count=0)
     expect('not https', 'http://example.org/file', 'not there', size=0, count=0)

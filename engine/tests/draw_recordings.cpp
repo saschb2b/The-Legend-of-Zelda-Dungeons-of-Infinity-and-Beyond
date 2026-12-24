@@ -2,8 +2,10 @@
 // marks in the alpha channel, clipping, and surfaces with less detail.
 #include "draw/graphics.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -23,6 +25,21 @@ constexpr const char* kVertex =
 constexpr const char* kTinted = "precision mediump float;\nuniform vec4 Tint;\nvoid main() { gl_FragColor = Tint; }\n";
 constexpr const char* kLit =
     "precision mediump float;\nuniform vec4 Light;\nuniform vec4 Tint;\nvoid main() { gl_FragColor = Tint * Light; }\n";
+
+// The bytes of all vertices that were sent.
+ptrdiff_t sent = 0;
+decltype(OpenGL::BufferSubData) send_part = nullptr;
+
+void* find(const char* name) {
+    void* const found = test::find(name);
+    if (std::strcmp(name, "glBufferSubData") != 0) return found;
+    send_part = reinterpret_cast<decltype(send_part)>(found);
+    const decltype(send_part) counted = [](uint32_t target, ptrdiff_t offset, ptrdiff_t size, const void* data) {
+        sent += size;
+        send_part(target, offset, size, data);
+    };
+    return reinterpret_cast<void*>(counted);
+}
 
 // Graphics processors may round differently.
 bool is_near(uint32_t a, uint32_t b) {
@@ -84,6 +101,7 @@ struct Tester {
 
     void kept();
     void within();
+    void forgotten();
     void elsewhere();
     void retouched();
     void variants();
@@ -126,6 +144,21 @@ void Tester::within() {
     expect(draw(kBlue, [&] { graphics.draw_recording(whole, {}); }), {0, 0, 12, 4}, kRed, kBlue, "a drawing with another one in it");
     expect(draw(kBlue, [&] { graphics.draw_recording(part, {}); }), {4, 0, 4, 4}, kRed, kBlue, "and only that one");
     graphics.release_recordings();
+}
+
+// Nobody has to remember that a recording ends: a picture sends what belongs to it, and nothing of those before.
+void Tester::forgotten() {
+    ptrdiff_t first = 0, most = 0;
+    for (int picture = 0; picture < 300; picture++) {
+        sent = 0;
+        graphics.draw_recording(record([&] { box(4, 4, 8, 8, kRed); }), {});
+        if (picture % 3 == 1) graphics.begin_recording();  // and one that somebody left open
+        everywhere(kGreen);
+        graphics.end_picture();
+        if (picture == 0) first = sent;
+        most = std::max(most, sent);
+    }
+    failures.check(first > 0 && most == first, "a picture sends vertices of the pictures before it: " + std::to_string(most) + " bytes instead of " + std::to_string(first));
 }
 
 // What goes to another surface meanwhile is painted there once, before it is used.
@@ -355,11 +388,12 @@ int main() {
     if (!test::open_context(kSize, kSize)) return 1;
     Tester tester;
     std::string error;
-    if (!tester.graphics.start(test::find, error)) return printf("%s\n", error.c_str()), 1;
+    if (!tester.graphics.start(find, error)) return printf("%s\n", error.c_str()), 1;
     tester.graphics.set_window(kSize, kSize);
     tester.canvas = tester.graphics.add_surface(kSize, kSize);
     tester.kept();
     tester.within();
+    tester.forgotten();
     tester.elsewhere();
     tester.retouched();
     tester.variants();

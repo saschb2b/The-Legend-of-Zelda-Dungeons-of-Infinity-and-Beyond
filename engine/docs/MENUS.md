@@ -5,11 +5,19 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | Script | What it has |
 | --- | --- |
 | `NovaMenuUI` | What all pages share: places, headings, help, hints, questions, the light around what is chosen, one page fading into the next |
+| `NovaMenuTouch` | Fits a page between the buttons of a touch screen |
 | `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure |
+| `NovaMenuLeave` | The way from the main menu into the game |
 | `NovaOptions`, `NovaOptionPictures`, `NovaRemap`, `NovaPad` | The options, the pictures beside them, changing buttons, the drawing of the pad and the keyboard |
-| `NovaPause`, `NovaUpdates`, `NovaCredits`, `NovaMap` | As their names say. The flat view keeps its own map (`oMap/Draw_0`) and inventory |
+| `NovaPause`, `NovaUpdates`, `NovaCredits` | As their names say |
+| `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`) |
+| `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
+| `NovaItems`, `NovaInventory` | The page of the items, and what it does: cells, bags, what can be done with a thing |
+| `NovaSaved`, `NovaChess` | "Game saved" at the tent, the board of the game of chess, which `shd_NovaBoard` makes out of his picture |
 | `NovaStage`, `NovaFigures` | The round stage with soft light and shade, and the nine heroes as small bodies |
 | `NovaSaves`, `NovaPostcard` | What the menus know about a player, and the small picture of the place where they saved |
+
+Both views show the same pages, except three that keep their classic drawing in the flat view: items (`NovaInventory_Draw`), map (`oMap/Draw_0`) and chess (`oChessBoard`).
 
 ## Rules
 
@@ -18,15 +26,40 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 - **Speed:** a page takes buttons from its first step on. The old picture fades over it for 7 steps (`NovaMenu_KeepLast`), so nothing has to wait for a movement.
 - **What is behind:** the picture of the place, or of the game, is blurred once when a page opens (`NovaUI_MakeBackdrop`). While an option is chosen that changes the picture, the game itself can be seen.
 - **Pictures:** heroes, things, rooms and floors are the game's own sprites, colours and layouts, drawn with shaders of ours. Only `place-PLAYER-FLOOR.png` is kept beside the saves, 320 x 240, made when somebody saves and removed together with the run. Without it a small room in the colours of the floor stands there.
+- **Every part fades by itself:** what a page draws is multiplied with `global.NovaUI.alpha`, which `NovaMenu_Appear` sets. Whoever draws with functions of GameMaker instead of `NovaUI` has to do that, too.
+- **Parchment** is computed for every pixel by `shd_NovaParchment`, so a sheet is drawn once, into a surface: with all that lies on it, like the map, or alone (`NovaParchment_DrawKept`). It takes on a little of the light of the area (`global.NovaParchmentLights`). Between `NovaParchment_BeginInk` and `_EndInk` everything is written in ink, and the buttons are dark discs.
+- **The map** shows the game's own picture of a floor, 256 x 256: `shd_NovaPlan` sorts its colours into ground and walls of rooms where one has been and of rooms that one only knows, `shd_NovaInk` rounds these shapes, lets the lines tremble and washes the ground in the colour of the area (`global.NovaMapPaints`). It tells no more than the flat map: what one doesn't know is not on it. Signs lie on top and keep their pictures. Nothing stands beside the sheet: bosses, village, mines and tents are painted on the tabs of their floors.
 
 `surface_set_target` keeps the matrix of the page. Whoever draws into a surface in the middle of a page sets the identity matrix first.
+
+## A new page
+
+```gml
+NovaUI_BeginMenu();                  // over the first menu, NovaUI_BeginPage() over the game
+NovaMenu_Fit();                      // makes room for touch buttons, always right after the Begin
+NovaMenu_Appear("name");             // it comes softly, its light starts anew
+NovaMenu_Heading(["Options", "Name"]);
+var menu = NovaMenu_Layout();        // left, right, top, bottom, width, height of its panels
+NovaUI_Panel(menu.left, menu.top, menu.width, 100);
+NovaMenu_HelpPanel("What is chosen", "What it does, in up to two lines.");
+NovaMenu_Hints([NovaHint_Select()]); // "Back" is always the last
+NovaUI_End();
+```
+
+- `NovaMenu_Fit` needs the parts of the page that no touch button may lie on, unless these are the usual ones (`NovaMenuBoxes`). The page then becomes up to a sixth smaller and moves aside. On long phones the hints stand at the upper right: `crowded` in `NovaMenu_Layout` says so, and `centred` whether there is room for something in the middle of the upper edge.
+- The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
+- The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). No page of them begins with an empty line or ends with a heading.
 
 ## Going through all of them
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players
+engine/tools/tour.py evening --film       a film of it: from the items to a full bag, the map and the tent
 engine/tools/tour.py --quality 0          in the flat view, --size 1920x1080 in another window
+engine/tools/tour.py --touch 3            with fingers on the buttons of a long phone, --touch 2 --size 1280x720 is a short one
 ```
 
-A walk presses buttons and says after each part where it has to be, in the words of `State` in `engine/tools/stage/Create_0.gml`. A new page gets a word there and a line in a walk.
+A walk presses buttons and says after each part where it has to be, in the words of `State` in `engine/tools/stage/Create_0.gml`. A new page gets a word there and a line in a walk. Between `<` and `>` lies what a film shows, and `[…]` is a command for the stage: there an underscore stands for a space and `|` for a new line. `FLAT` names the walks that are another one in the flat view, because the items have no window there that shows everything at once.
+
+A walk also finds what nobody would press on purpose: `hurry` opens and closes pages faster than they fade, and presses two buttons at once.

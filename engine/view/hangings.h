@@ -8,6 +8,7 @@
 
 #include "draw/graphics.h"
 #include "view/carvings.h"
+#include "view/models.h"
 #include "view/wall_frame.h"
 
 namespace beyond {
@@ -24,6 +25,7 @@ struct Hanging {
     int column = 0, row = 0;  // the upper left one, from the room's corner
     int wide = 0, tall = 0;   // pixels, as seen from the front
     int first = 0;            // the first column of the carving that it shows, in cells
+    Model model = nullptr;    // that takes its place where nothing hides a part of the wall
 
     bool is_turned() const { return side == WallFrame::kWest || side == WallFrame::kEast; }
     int columns() const { return (is_turned() ? tall : wide) / kTile; }  // tiles in the flat picture
@@ -33,8 +35,8 @@ struct Hanging {
 // Only those that are whole.
 std::vector<Hanging> find_hangings(const RoomTiles& tiles);
 
-// Adds faces on a wall to the scenery of a room. On one at the side those further south come later.
-void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners);
+// Adds faces on a wall to the scenery of a room. On one at the side those further south come later, unless they are to stay in their order.
+void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order = false);
 // `x` and `y` are the room's corner.
 void add_hangings(PropBuilder& to, const std::vector<Hanging>& hangings, const Relief& relief, double x, double y);
 

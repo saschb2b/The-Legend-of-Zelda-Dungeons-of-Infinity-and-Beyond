@@ -210,6 +210,18 @@ const Press* Controllers::press(int slot, int button) const {
     return nullptr;
 }
 
+bool Controllers::anything_pressed() const {
+    const auto pressed = [](const Press& button) { return button.pressed(); };
+    return std::any_of(std::begin(slots_), std::end(slots_), [&](const Slot& slot) {
+        return std::any_of(std::begin(slot.buttons), std::end(slot.buttons), pressed) ||
+               std::any_of(slot.own_buttons.begin(), slot.own_buttons.end(), pressed);
+    });
+}
+
+bool Controllers::back_pressed() const {
+    return std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) { return !slot.touched && slot.buttons[0].pressed(); });
+}
+
 bool Controllers::down(int slot, int button) const {
     const Press* one = press(slot, button);
     return one && one->down();

@@ -7,21 +7,34 @@ function NovaPrompt_Draw(layout) {
     var width = layout.world_width / scale;
     var height = layout.world_height / scale;
     global.NovaUI.alpha = oHUD.MainAlpha;
-    NovaUI_Hints([{binding: NovaBinding("hud"), label: "Status"}], width - 14, height - 15, 0.8, width - 28, 9, 0.8);
+    // A touch screen has a button with that word
+    if (!layout.touch) NovaUI_Hints([{binding: NovaBinding("hud"), label: "Status"}], width - 14, height - 15, 0.8, width - 28, 9, 0.8);
     NovaPrompt_DrawAction(layout, width, height, scale);
     NovaUI_End();
 }
 
-// Several of them in the corner, for the arcade
-function NovaPrompt_DrawRow(layout, prompts, alpha = 1) {
+// Several of them in the lower right corner. Buttons of a touch screen may lie there. `above` then takes the upper one, for the screens
+// of the arcade, while neither hearts nor counters are there
+function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false) {
     var scale = NovaStatus_Scale(layout);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    var width = layout.world_width / scale;
-    var height = layout.world_height / scale;
+    var left = 14;
+    var right = layout.world_width / scale - 14;
+    var y = layout.world_height / scale - 15;
+    if (layout.touch) {
+        if (above && layout.covered_bottom > 0) {
+            var status = NovaTouch_Place(NovaTouch.Status);
+            left = max(left, (status[0] + status[2] - layout.world_left) / scale + 6);
+            right = min(right, (NovaTouch_Place(NovaTouch.R)[0] - layout.world_left) / scale - 4);
+            y = 22;
+        } else {
+            right = min(right, (NovaTouch_Place(NovaTouch.X)[0] - layout.world_left) / scale - 4);
+            y -= layout.covered_bottom / scale;
+        }
+    } else NovaUI_Shade(right - 136, y - 7, 170, 40, 20, 0.45 * alpha);
     global.NovaUI.alpha = alpha;
-    NovaUI_Shade(width - 150, height - 22, 170, 40, 20, 0.45);
     for (var i = 0; i < array_length(prompts); i++) prompts[i].label = NovaPrompt_Word(prompts[i].label);
-    NovaUI_Hints(prompts, width - 14, height - 15, 0.8, width - 28);
+    NovaUI_Hints(prompts, right, y, 0.8, right - left);
     NovaUI_End();
 }
 
@@ -30,10 +43,14 @@ function NovaPrompt_Word(label) { return string_char_at(label, 1) + string_lower
 
 function NovaPrompt_DrawAction(layout, width, height, scale) {
     var motion = NovaContext;
+    PromptBox = undefined;
     if (motion.alpha <= 0 || NovaContextBlocked()) {
         PromptPlace = undefined;
+        PromptBelow = false;
         return;
     }
+    // Words of somebody who speaks stand where this one would. It stays below then until he leaves
+    if (Passing.person != noone) PromptBelow = true;
     // In pixels of the game: the middle of the word
     if (motion.label != "" && NovaContextAction() != "") {
         var there = NovaPrompt_Place(motion.label);
@@ -46,13 +63,14 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
     if (PromptPlace == undefined) return;
     // "Carrot|20" has a price
     var parts = string_split(motion.shown_label, "|");
-    var price = array_length(parts) > 1 ? {number: parts[1], colour: real(parts[2])} : undefined;
+    var price = array_length(parts) > 1 ? {number: parts[1], change: real(parts[2])} : undefined;
     var prompt = {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : ""};
     var size = 0.8;
     var wide = NovaUI_HintWidth(prompt, prompt.label, size) + 9;
     if (price != undefined) wide += NovaUI_TextWidth(parts[0], size) + NovaPrices_Width(price, size) + 9;
     var x = clamp(PromptPlace[0] * layout.world_x / scale - wide / 2, 6, width - wide - 6);
     var y = clamp(PromptPlace[1] * layout.world_y / scale, 14, height - 14) + 3 * (1 - motion.alpha);
+    PromptBox = [x, y - 8, wide, 16];
     global.NovaUI.alpha = oHUD.MainAlpha * motion.alpha;
     NovaUI_Glass(NovaGlass.Tag, x, y - 8, wide, 16);
     x += 5.5;
@@ -86,7 +104,7 @@ function NovaPrompt_Place(label) {
     // And in some shops somebody sits behind the things
     var keeper = false;
     with (oShopKeeper) keeper = keeper || (abs(x - oLink.x) < 44 && oLink.y - y > 0 && oLink.y - y < 70);
-    if (place[1] - above < 38 || named || keeper) {
+    if (place[1] - above < 38 || named || keeper || PromptBelow) {
         place = NovaHD_Point(oLink.x, oLink.y);
         above = -9;
     }

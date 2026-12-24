@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "draw/graphics.h"
 #include "view/quality.h"
@@ -16,10 +17,12 @@ public:
     enum Kind {
         kRelief, kBody, kPlant, kMeadow, kCard,  // the scene: floors and walls, scenery, figures,
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader
-        kFall, kLava, kFlame, kTorch, kParticle, kRain, kMist, kFog, kBack, kStars, kShaft, kRays, kGlow,
-        kStructure, kBodyStructure, kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
+        kFall, kLava, kFlame, kTorch, kParticle, kRain, kMist, kFog, kBack, kStars, kSunbeam, kGlow, kFringe, kFringeThing, kStairwell,
+        kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kShadeAcross, kShadeDown,  // shadows
-        kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored,
+        kOpening, kLampShade, kThrown, kSpread,                        // light between walls,
+        kBough,                                                        // and under trees
+        kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kFineSkin, kWithoutLines,
         kFigureHeight, kFigureSlope, kFigurePaint,                     // the page of figures
         kSingleLeaves, kSingleBlades,                                  // and that of plants (plant_page.h), where kPlant shows only their pictures
         kWay,                                                          // what one sees through a door
@@ -40,6 +43,11 @@ public:
     bool prepared(Quality quality) const { return ready_[static_cast<int>(quality)] == kSteps; }
     int operator[](Kind kind) const { return numbers_[chosen_][kind]; }  // -1 if this quality has none
     bool has(Kind kind) const { return numbers_[chosen_][kind] >= 0; }
+    // Puts another one in the place of one of them and gives that. For pictures that show something else (kinds.h).
+    int exchange(Kind kind, int shader) { return std::exchange(numbers_[chosen_][kind], shader); }
+    Quality quality() const { return static_cast<Quality>(chosen_); }
+    // Whether they work out all light for every pixel, which only those of the best qualities do.
+    bool have_all() const { return is_full(static_cast<Quality>(chosen_)); }
     // Whether the lens looks for the row of everything in the alpha channel. In the smallest quality it takes that of the screen.
     bool has_rows() const { return chosen_ > 0; }
 

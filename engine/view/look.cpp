@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "view/flora.h"
 #include "view/matter.h"
 #include "view/plant_page.h"
 #include "view/plants.h"
@@ -25,7 +26,20 @@ void Look::put_lamps() const {
     put(graphics_, "KeyFrom", frame_.lighting.sun().from);
     put(graphics_, "KeyShine", frame_.lighting.sun().shine);
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
+    put_patches();
 }
+
+void Look::put_patches() const {
+    const std::vector<Lighting::Patch>& patches = frame_.lighting.patches();
+    float numbers[4 * Lighting::kPatches] = {}, *to = numbers;
+    for (size_t i = 0; i < std::min<size_t>(patches.size(), Lighting::kPatches); i++) {
+        const Lighting::Patch& patch = patches[i];
+        for (const double value : {patch.x, patch.y, 1 / patch.reach, patch.bright}) *to++ = static_cast<float>(value);
+    }
+    put(graphics_, "Patches", numbers);
+}
+
+float Look::hidden(const Stand& stand) const { return stand.chest >= 0 ? 1 - frame_.lighting.shown_at(stand.middle, stand.spot.y) : 0; }
 
 void Look::put_night() const {
     const Lighting& lighting = frame_.lighting;
@@ -38,13 +52,26 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "Key", mood.key);
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
     put(graphics_, "Present", present);
+    put_tone(room.tone);
+    put(graphics_, "Nets", mood.nets);
+    put(graphics_, "Between", {room.walls ? 1.0f : 0.0f, mood.corner, mood.thrown, 0.6f - 0.45f * room.open});
+}
+
+void Look::put_tone(const Tone& tone) const {
+    // What two or three parts of a colour become together, without what each becomes alone, so that a pixel only adds it all up
+    const Colour yellow = tone.yellow - tone.red - tone.green, cyan = tone.cyan - tone.green - tone.blue, magenta = tone.magenta - tone.blue - tone.red;
+    const Colour white = tone.white - tone.red - tone.green - tone.blue - yellow - cyan - magenta;
+    float colours[3 * 8], *to = colours;
+    for (const Colour& colour : {tone.red, tone.green, tone.blue, yellow, cyan, magenta, white, Colour{tone.pale, tone.much, 0}}) {
+        for (const float value : {colour.red, colour.green, colour.blue}) *to++ = value;
+    }
+    put(graphics_, "Tones", colours);
 }
 
 void Look::put_ways(const RoomModel& room) const {
     const Lighting::Room& light = frame_.lighting.room(room.index);
     const Mood& mood = light.mood;
-    put(graphics_, "Ways", {mood.leaves, mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : 0.0f});
-    put(graphics_, "Panes", {static_cast<float>(room.left), static_cast<float>(room.top) + 62, mood.panes, 0.6f - 0.45f * light.open});
+    put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : 0.0f});
 }
 
 void Look::put_wind() const {
@@ -73,16 +100,42 @@ void Look::put_matter() const {
         to = std::copy(std::begin(surface.grain), std::end(surface.grain), to);
     }
     put(graphics_, "Surfaces", surfaces);
+    float families[3 * Matter::kKinds], *next = families;
+    for (const Family& family : kFamilies) {
+        for (const float value : {family.much, family.full, family.light}) *next++ = value;
+    }
+    put(graphics_, "Families", families);
+}
+
+// Brings the colours of a plant closer to the one in their middle, and that one closer to grey.
+static void calm_down(float* colours, float much) {
+    float middle[3] = {};
+    for (int i = 0; i < kColoursOfPlant * 4; i++) {
+        if (i % 4 < 3) middle[i % 4] += colours[i] / kColoursOfPlant;
+    }
+    const float grey = middle[0] * 0.3f + middle[1] * 0.6f + middle[2] * 0.1f;
+    for (int i = 0; i < kColoursOfPlant * 4; i++) {
+        if (i % 4 < 3) colours[i] += (middle[i % 4] + (grey - middle[i % 4]) * much - colours[i]) * much;
+    }
 }
 
 void Look::put_plants() const {
-    constexpr int kMost = 32;  // that the shaders have room for
+    constexpr int kMost = 60;  // that the shaders have room for
     static_assert(kPlantColours * kColoursOfPlant <= kMost);
     float colours[kMost * 4] = {};
     for (int i = 0; i < kPlantColours * kColoursOfPlant; i++) {
         std::copy(std::begin(kPlantPalette[i]), std::end(kPlantPalette[i]), colours + i * 4);
         colours[i * 4 + 3] = kPlantWidths[i / kColoursOfPlant];
     }
+    const Flora& flora = flora_of(frame_.floor);
+    for (const Flora::Tint& tint : flora.tints) {
+        for (int i = 0; i < kColoursOfPlant && tint.width > 0; i++) {
+            float* const to = colours + (tint.colours * kColoursOfPlant + i) * 4;
+            std::copy(std::begin(tint.shades[i]), std::end(tint.shades[i]), to);
+            to[3] = tint.width;
+        }
+    }
+    for (int plant = 0; plant < kPlantColours && flora.calm > 0; plant++) calm_down(colours + plant * kColoursOfPlant * 4, flora.calm);
     put(graphics_, "Colours", colours);
     if (frame_.plants.canvas()) frame_.plants.put_cells();
 }
@@ -100,11 +153,13 @@ void Look::put_flat(Atlas::Place place, Density density) const {
     const Area area = Atlas::area(place);
     put(graphics_, "Flat", {frame_.atlas.x, frame_.atlas.y, static_cast<float>(area.x), static_cast<float>(area.y)});
     put(graphics_, "Canvas", {1.0f / Atlas::kCanvasWidth, 1.0f / Atlas::kCanvasHeight, density.across, density.down});
+    put(graphics_, "Fine", frame_.atlas.fine > 1 ? 1.0f : 0.0f);
 }
 
 void Look::put_scenery() const {
     put(graphics_, "Stands", {0, 0, 0});
     put(graphics_, "Shaded", {0, 0});
+    put(graphics_, "Own", 0.0f);
     put_flat(Atlas::kScenery, frame_.density);
 }
 

@@ -15,23 +15,24 @@ Each folder is a library of its own in the build. A folder may only use those le
 | `script/` | Values and their memory, what the scripts' C++ code calls, translation of the bytecode, the interpreter, errors, the table of functions | core, data |
 | `sound/` | Mixer, WAV and Ogg Vorbis | core |
 | `draw/` | OpenGL: textures, surfaces, shaders, batches. Then sprites, text, shapes and tiles on top of them | core, data |
-| `system/` | SDL: window, input, sound device, files, clock, platform differences | core |
+| `system/` | SDL: window, input, sound device, files, clock, loading from the network, the program's own file, platform differences | core |
 | `world/` | Instances, lists, events, rooms, layers, cameras, collisions, sequences, and how a whole frame is put together (`picture.h`) | core, data, script, draw |
 | `view/` | The HD-2D view: rooms as models, scenery, lamps, shadows, the lens ([VIEW.md](VIEW.md)) | core, data, script, draw, world |
 | `library/` | The functions that scripts call, one file for each subject | all of the above |
 | `compiler/` | Turns the game's scripts into C++ ([COMPILER.md](COMPILER.md)). Python, except for short ways to the busiest functions of the library | all of the above |
-| `app/` | Command line, making the game out of its package, start, the frame loop, test options, `main` | all |
+| `app/` | Command line, [the app that a player opens](SYSTEM.md#the-app) (first page, loading the original, new versions), start, the frame loop, test options, `main` | all |
+| `android/` | The Java part of the Android app | |
 | `third_party/` | `stb_vorbis.c` (public domain) | |
 | `tests/` | Small tests of single folders, plain programs that return 0 | |
 | `tools/` | Python: the game file, the bytecode, the comparison with GameMaker | |
 
-There is one global variable, `now` (`script/now.h`): what running scripts always need, where their C++ code can reach it without a pointer. One `Engine` struct (`library/engine.h`) holds the parts (`Game`, `Memory`, `Scripts`, `Random`, `Data`, `World`, `Drawing`, `Picture`, `HdView`, `Mixer`, `Files`, `Input`, `Window`, `Clock`) and is passed on by reference.
+There are two global variables. `now` (`script/now.h`) is what running scripts always need, where their C++ code can reach it without a pointer. `log_file()` (`core/log.h`) is the file that gets the messages for people besides the error output. One `Engine` struct (`library/engine.h`) holds the parts (`Game`, `Memory`, `Scripts`, `Random`, `Data`, `World`, `Drawing`, `Picture`, `HdView`, `Mixer`, `Files`, `Input`, `Window`, `Clock`) and is passed on by reference.
 
 ## Decisions
 
 **Values** have 16 bytes: a kind, and a real, whole number, or pointer. Texts, arrays, structs, methods and instances live in memory with a counter of references. A `Value` in C++ keeps its counter right by itself (constructor, destructor, move), so library code cannot leak or use freed memory. Structures that point at each other in a circle are found by a collector. It compares each counter with the references that come from other containers: what has more of them is held from outside, by a variable of the program, a ds_list or anything else, and stays with all it leads to. So nobody has to tell it what is in use. It only runs between two steps, when enough was made since the last time, and best while the game changes rooms. What has outlived it, mostly the game's data, is left alone until much more has come together.
 
-**Large data** that scripts read from JSON, 47 MB at the start, stays in a tight form. An array or struct in it gets its content when somebody looks into it. Nobody has to know: `Value::array()` and `Value::structure()` see to it. A copy of it (`StructCopy`) is as tight and leaves the original closed. The file with it is in memory only once, because the text that a script reads from a whole buffer is the one that `buffer_load` has made.
+**Large data** that scripts read from JSON, 47 MB at the start, stays in a tight form. An array or struct in it gets its content when somebody looks into it. Nobody has to know: `Value::array()` and `Value::structure()` see to it. A copy of it (`StructCopy`) is as tight and leaves the original closed. In the app this form is kept in a file, so that only the first start has to read the JSON ([SYSTEM.md](SYSTEM.md#files)). The file with it is in memory only once, because the text that a script reads from a whole buffer is the one that `buffer_load` has made.
 
 **Texts** never change once made. They hold UTF-8 bytes, their length in bytes and characters, and a mark when both are equal, so positions in plain texts need no search. The game file's texts are made once at the start.
 
@@ -45,7 +46,7 @@ There is one global variable, `now` (`script/now.h`): what running scripts alway
 
 **Floats**: `-ffp-contract=off`, no fast-math. See [LANGUAGE.md](LANGUAGE.md#numbers-that-must-match).
 
-**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC with the scripts of `game/`: 152 MB after 77 floors, or 231 with the files of the program and what it shares with the graphics driver. While the game reads its level data these are 194 for a moment. The start takes 0.08 seconds, the game's own loading right after it 0.14. A Cortex-A35 takes about 15 times as long, so there both together miss the goal by about a second. Most of that time and memory goes into the level data, 47 MB of JSON.
+**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC with the scripts of `game/`: 152 MB after 77 floors, or 231 with the files of the program and what it shares with the graphics driver. While the game reads its level data these are 194 for a moment. The start takes 0.08 seconds, the game's own loading right after it 0.14. A Cortex-A35 takes about 15 times as long, so there both together miss the goal by about a second. Half of that time goes into the level data, 47 MB of JSON, but only once: from the second start on the app takes what it has kept.
 
 ## The functions of the library
 

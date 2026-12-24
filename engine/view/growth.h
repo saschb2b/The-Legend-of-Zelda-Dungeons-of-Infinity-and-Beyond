@@ -13,14 +13,21 @@ class Walls;
 // The upper edge of a wall, on which grass grows. One without a length is the middle of a tile, where some may grow.
 struct GrassEdge {
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 0;
+    double out = 0;  // 1 if the wall falls to the east, and -1 if to the west
 };
 
 // It leaves out where water runs over the edge.
 std::vector<GrassEdge> find_grass(const Walls& walls, const std::vector<Rectangle>& falls);
 
-// What a tile right on the floor shows of it: 0 for nothing. From kGrowsEdge on it is one of the edges of a path.
-enum Growth : uint8_t { kGrowsNothing, kGrowsLeft, kGrowsRight, kGrowsFlower, kGrowsEdge };
+// What a tile right on the floor shows of it: 0 for nothing. A stump with leaves or petals around it stays where a bush has been cut, and is
+// told by its upper left tile. Stones lie on the paths of the village. From kGrowsEdge on it is one of the edges of a path through grass, and
+// from kGrowsSoilEdge on one of those of a path through bare soil.
+enum Growth : uint8_t {
+    kGrowsNothing, kGrowsLeft, kGrowsRight, kGrowsFlower, kGrowsStump, kGrowsPetalStump, kGrowsPart, kGrowsStone, kGrowsPebble, kGrowsEdge, kGrowsSoilEdge = 64,
+};
 uint8_t growth_of(uint32_t tile);
+// What is drawn on the floor for such a tile: nothing where all that it shows grows there, and the plain path below its stones.
+uint32_t ground_below(uint32_t tile);
 
 // The line along which grass meets a path in the picture of a tile, in half pixels from the tile's corner.
 struct GrowthLine {

@@ -5,12 +5,15 @@
 #include <string>
 
 #include "app/film.h"
+#include "app/home.h"
+#include "app/opening.h"
 #include "app/options.h"
 #include "app/pack.h"
 #include "app/play.h"
 #include "app/screen.h"
 #include "app/timings.h"
 #include "app/touch_picture.h"
+#include "app/updates.h"
 #include "system/clock.h"
 #include "system/files.h"
 #include "system/input.h"
@@ -34,14 +37,21 @@ public:
     int stop();
 
 private:
+    WindowSettings window_settings() const;
+    void open_page();
+    void start_updates(bool by_player);
+    bool show_page();
     bool begin();
-    bool goes_on() const { return !play_.ended() && steps_ != options_.steps; }
+    int steps_due();
     void step();
     void show();
+    // For the first page and everything else that has to go on when the game begins.
+    double seconds() const { return static_cast<double>(steps_) / 60; }
     void draw_touch();
     void save_picture(int64_t step);
 
     Options options_;
+    Home home_;
     Pack pack_;
     Files files_;
     Window window_;
@@ -49,15 +59,20 @@ private:
     Clock clock_;
     SoundDevice sound_;
     Screen screen_;
+    Opening opening_;  // only without FOLDER
     TouchPicture touch_picture_;
     Film film_{options_.film};
     Timings timings_;
+    Updates updates_;
     Play play_;
     Play::Program program_;
 
     bool begun_ = false;    // the game runs
-    int64_t steps_ = 0;     // taken so far
+    bool told_ = false;     // the page in the browser knows that it does
+    int64_t steps_ = 0;     // taken so far, also by the first page
+    int64_t first_ = 0;     // step of the game
     int exit_code_ = kDone;
+    char** arguments_ = nullptr;  // as they came, to start again with them
 };
 
 }  // namespace beyond

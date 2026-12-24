@@ -11,6 +11,7 @@
 #include "draw/graphics.h"
 #include "view/sheet.h"
 #include "view/solids.h"
+#include "view/thing_shapes.h"
 
 namespace beyond {
 
@@ -41,8 +42,11 @@ struct PropCell {
     uint8_t layer = 0;    // the tile layer that shows something small here,
     uint16_t upon = 0;    // and that tile of the sheet. 0: none
     uint8_t hung = 0;     // the tile layer that shows something here that hangs on the wall (hangings.h), counted from 1. 0: none
+    uint16_t tile = 0;     // the tile of the sheet that gives it its shape,
+    uint16_t decor = 0;    // and the uppermost one that lies on that. 0: none
     bool rampart = false;  // of the castle's outer wall
-    bool whole = false;    // build_props says it: this is a part of a whole piece
+    bool whole = false;    // build_props says it: this is a part of a whole piece,
+    bool house = false;    // or of a house (houses.h)
 
     // Whether its picture lies with those of the floors below the player even if the tile is over the player.
     bool is_one_body() const { return whole || rampart; }
@@ -53,7 +57,7 @@ struct PropCell {
 
     bool operator==(const PropCell& other) const {
         return prop == other.prop && first == other.first && cover == other.cover && matter == other.matter && inside == other.inside &&
-               grows == other.grows && layer == other.layer && upon == other.upon && hung == other.hung;
+               grows == other.grows && layer == other.layer && upon == other.upon && hung == other.hung && tile == other.tile && decor == other.decor;
     }
 };
 
@@ -103,10 +107,19 @@ struct Props {
     };
     std::vector<Raised> raised;
 
+    // What lies on the walls of a house: where it is on the ground, and how high it rises there. A gable has no slopes to the west and the east.
+    static constexpr double kRoofPitch = 0.62;
+    struct Roof {
+        double left = 0, back = 0, right = 0, front = 0;
+        bool gable = false;
+        double rise(double at_x, double at_y) const;  // below 0 beside it
+    };
+    std::vector<Roof> roofs;
+
     const PropCell& cell(int plane, int column, int row) const;  // an empty one outside of the room
 
     // Nothing reaches further south of its row than the walls of the largest house.
-    static constexpr double kDeepest = 144;
+    static constexpr double kDeepest = 148;
 
     // The quads of a group whose row lies north of `to` but not of `from`, both in the room.
     struct Range {
@@ -118,6 +131,9 @@ struct Props {
     bool find_spot(double at_x, double at_y, bool lower, Spot& spot) const;
     // The same for the roof of a house, which lies over everything that stands.
     bool find_roof(double at_x, double at_y, Spot& spot) const;
+
+    // Whether a whole piece of this shape has its left end and its foot there.
+    bool has_shape(ThingShape shape, double left, double foot, bool lower) const;
 
     // Whether scenery keeps the main light from a point so high over this floor.
     bool blocks(double at_x, double at_y, double high, bool lower) const;

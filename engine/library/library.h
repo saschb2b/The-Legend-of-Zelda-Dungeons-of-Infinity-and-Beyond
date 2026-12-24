@@ -36,6 +36,8 @@ void add_keyboard_functions(Scripts& scripts);    // keyboard_*
 void add_pointer_functions(Scripts& scripts);     // mouse_*, device_mouse_*
 void add_window_functions(Scripts& scripts);      // window_*, display_*
 void add_system_functions(Scripts& scripts);      // time, language, messages, asset_get_index
+void add_program_functions(Scripts& scripts);     // beyond_*, for updates
+void add_kept_functions(Scripts& scripts);        // beyond_kept, beyond_keep
 void add_elsewhere_functions(Scripts& scripts);   // what only other systems have
 void add_sprite_functions(Scripts& scripts);        // sprite_*
 void add_draw_sprite_functions(Scripts& scripts);   // draw_sprite*, draw_self

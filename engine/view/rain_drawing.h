@@ -31,6 +31,7 @@ private:
     void add_drop(const Rain::Drop& drop);
     void add_bead(const Rain::Bead& bead);
     void add_trace(const Rain::Trace& trace);
+    void add_run(const Rain::Trace& trace);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

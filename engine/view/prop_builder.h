@@ -4,11 +4,14 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/hedges.h"
 #include "view/meadow.h"
 #include "view/plants.h"
 #include "view/props.h"
 
 namespace beyond {
+
+struct VillageBody;
 
 class PropBuilder {
 public:
@@ -40,11 +43,14 @@ public:
 
     // The corners are the upper left, the upper right, the lower left and the lower right one.
     void add(const Order& order, const Corner (&corners)[4]);
+    // Many quads that stay together, each in the same order of its corners.
+    void add_body(Order order, const std::vector<Corner>& corners);
     // Quads of something that grows, whose corners go around them, all in the order in which they are given.
     void add_plant(Order order, const std::vector<Corner>& corners);
     // Where something touches the floor, all around a point. `dark` is from 0 to 255.
     void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
     int row_of(double y) const;  // that something with its foot there belongs to
+    bool is_fine() const { return leaves_; }
 
 private:
     // A tile that is to be shown, and what it stands on.
@@ -67,9 +73,12 @@ private:
     void add_plane(int plane);
     void add_pieces();
     void add_piece(int plane, int column, int row, int number);
+    void mark_piece(int plane, int column, int row, int number);
+    void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z);
     void add_trees();
     void add_tree(const Tree& tree, bool has_foot, int column, const Order& order, double x, double y, double z);
     bool find_whole(int plane, int column, int row, int number) const;
+    bool is_torn(int plane, int column, int row) const;
     void add_upons();
     void add_upon(int plane, int column, int row);
     void add_faces(const SolidFaces& faces, const Order& order);
@@ -78,6 +87,9 @@ private:
     void add_stand(const Tile& tile);
     void add_front(const Tile& tile);
     void add_top(const Tile& tile);
+    bool is_leafy(int plane, int column, int row) const;
+    void add_hedge(const Tile& tile);
+    void add_kerb(const Tile& tile, const HedgeTile& hedge);
     void add_sides(const Tile& tile, const Props::Stretch& rows, int order, int foot);
     void add_slope(const Tile& tile);
     void add_log(const Tile& tile);

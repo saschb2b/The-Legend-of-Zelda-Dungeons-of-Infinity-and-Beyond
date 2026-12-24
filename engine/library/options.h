@@ -30,6 +30,7 @@ struct Options {
     std::string additions;             // the pack with what our version adds. Empty to look for beyond.pack
     std::string install;               // only make zeldadoi.port in the folder out of this file, and end
     std::string saves;                 // empty for the platform's own place
+    std::string keep;                  // the folder for what makes the next start quicker (library/kept.cpp). Empty to keep nothing
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
     bool seeded = false;
@@ -42,11 +43,12 @@ struct Options {
     std::vector<ScriptedFinger> fingers;
     std::vector<int64_t> shots;
     std::string shots_to = ".";
+    bool kinds = false;                // of every one of these another picture, which says what everything on it is
     Film film;
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
-    bool help = false;                 // only wants to know the options
+    bool help = false, version = false;  // only wants to know the options, or the number
 
     // Whether every run has to give the same result: then the time is the number of steps, and every step draws its picture.
     bool counted() const { return fast || steps >= 0; }

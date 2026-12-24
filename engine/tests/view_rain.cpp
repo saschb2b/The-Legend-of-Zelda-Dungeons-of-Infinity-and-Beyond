@@ -1,8 +1,9 @@
-// The rain of the HD-2D view: view/rain.h and view/rings.h.
+// The rain of the HD-2D view: view/rain.h, view/rings.h and what it meets, view/cover.h.
 #include <algorithm>
 #include <cmath>
 
 #include "system_checks.h"
+#include "view/cover.h"
 #include "view/made_pictures.h"
 #include "view/rain.h"
 #include "view/rings.h"
@@ -13,11 +14,14 @@ using namespace beyond;
 namespace {
 
 Cover::On ground = Cover::kEarth;
+bool is_level = true;
 
 // The same everywhere, but nothing in the west.
 Cover cover(const void*, float x, float y) {
     if (x < 20) return {};
-    return {ground, x, y, 0};
+    Cover place{ground, x, y, 0};
+    place.level = is_level;
+    return place;
 }
 
 Rain::Sky sky_at(float time) {
@@ -129,6 +133,50 @@ void test_water() {
     check_same(columns, 0, "so many large drops fell where somebody else draws their rings");
 }
 
+void test_walls() {
+    // A ring needs level ground. On a wall water runs down.
+    int counts[2][2] = {};
+    for (const bool level : {false, true}) {
+        is_level = level;
+        ground = Cover::kStone;
+        Rain rain;
+        rain.allow(40, 1);
+        for (int step = 0; step < 300; step++) {
+            rain.step(sky_at(static_cast<float>(step)));
+            for (const Rain::Trace& trace : rain.traces()) {
+                if (trace.age > 0) continue;
+                counts[level][0] += trace.kind == Rain::Trace::kRing || trace.kind == Rain::Trace::kWave;
+                counts[level][1] += trace.kind == Rain::Trace::kRun;
+            }
+        }
+    }
+    is_level = true;
+    ground = Cover::kEarth;
+    check(counts[1][0] > 300 && counts[1][1] == 0, "drops open rings on level stone");
+    check(counts[0][0] == 0 && counts[0][1] > 300, "they run down on upright stone, and open none");
+}
+
+// What the flat picture shows behind a tower is on its side here, and the way from there to the eye goes through it.
+void test_towers() {
+    const TiltedCamera::Way eye{128, 400, 300};
+    for (const bool is_round : {true, false}) {
+        const Props::Raised body{128, 100, 14, 8, 60, is_round};
+        const auto met = [&](float x, float y, float z) {
+            Cover place{Cover::kEarth, x, y, z};
+            meet(body, eye, place);
+            return place;
+        };
+        const double deep = is_round ? body.wide : body.deep;
+        const Cover behind = met(128, 80, 10), beside = met(150, 100, 0), before = met(128, 130, 0), above = met(128, 100, 60);
+        check(!behind.level && behind.on == Cover::kStone && std::fabs(behind.y - (body.y + deep)) < 0.1 && behind.z > 10 && behind.z < body.high,
+              "a drop behind it meets its side");
+        check(beside.level && beside.x == 150 && before.level && before.y == 130 && above.x == 128, "one beside it, before it or on its top does not");
+        check(above.level != is_round, "there is no room for a ring on top of a tower");
+        const Cover high = met(128, 90, 55);
+        check(!high.level && std::fabs(high.z - body.high) < 0.1 && high.y < body.y + deep, "a little below its top it meets that");
+    }
+}
+
 void test_rings() {
     const Pixels noise = make_noise();
     Rings rings;
@@ -175,6 +223,8 @@ int main() {
     test_curtains();
     test_bodies();
     test_water();
+    test_walls();
+    test_towers();
     test_rings();
     return result();
 }

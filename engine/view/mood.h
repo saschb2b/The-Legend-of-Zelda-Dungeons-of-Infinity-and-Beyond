@@ -8,6 +8,7 @@ struct Colour {
 };
 inline Colour operator*(const Colour& colour, float by) { return {colour.red * by, colour.green * by, colour.blue * by}; }
 inline Colour operator+(const Colour& a, const Colour& b) { return {a.red + b.red, a.green + b.green, a.blue + b.blue}; }
+inline Colour operator-(const Colour& a, const Colour& b) { return {a.red - b.red, a.green - b.green, a.blue - b.blue}; }
 
 // Only numbers of the same kind, so that two moods can be mixed.
 struct Mood {
@@ -22,11 +23,16 @@ struct Mood {
     float exposure;              // how bright all of it is
     float gloss;                 // how much everything shines
     float polish;                // of the floor, which mirrors what stands on it
-    float leaves, clouds;        // that move through the main light
-    float panes;                 // light through windows
+    float leaves, clouds;        // how much of the main light trees keep that are not in the picture (boughs.h), and clouds
+    float panes;                 // how much of the main light falls in through windows (openings.h),
     float wind, mist;
     float glow, corners, saturation, halo;
     float night = 0;             // how much of its own colour everything loses that no lamp lights
+    // Between walls:
+    float pool = 0.5f;           // and how much there is without them, in the middle of the room
+    float corner = 0.5f;         // so much of the light from everywhere gets into a corner
+    float thrown = 1;            // how much light comes back from the floors,
+    float nets = 0;              // and how much of it has been in water, which draws bright lines on walls and floors
 };
 
 const Mood& mood_of(int floor);   // the game's number, 0 to 13

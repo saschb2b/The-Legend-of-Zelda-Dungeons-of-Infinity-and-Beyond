@@ -1,3 +1,5 @@
+if(NovaHD_On()) exit; //the light goes out in its own way there, and NovaEnd.gml draws the end
+
 draw_set_alpha(BlackoutFade);
 draw_set_color(0);
 draw_rectangle(oCamera.X, oCamera.Y, oCamera.X2, oCamera.Y2, false);

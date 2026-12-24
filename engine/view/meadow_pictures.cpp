@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/planter.h"
+
 namespace beyond {
 
 namespace {
@@ -13,9 +15,12 @@ enum First {
     kTuft = kBlade + kBent,
     kFern = kTuft + (kMost - kLeast + 1) * kForms,
     kClover = kFern + kFronds,  // two, and one that blooms
-    kMushroom = kClover + 3,    // a dark one and a light one
-    kFallen = kMushroom + 2,    // leaves in three colours, and a twig
-    kFlower = kFallen + 4,
+    kMushroom = kClover + 3,    // a dark brown one and a light one, and those of the mines
+    kFallen = kMushroom + 6,    // leaves in three colours, a twig, a leaf of a bush and a petal
+    kPebble = kFallen + 6,      // stones in every tone
+    kMoss = kPebble + Planter::kTones,  // and moss as well
+    kStump = kMoss + MeadowCard::kMossTones,
+    kFlower = kStump + 1,
     kWetFlower = kFlower + MeadowPictures::kFlowers,
 };
 static_assert(kWetFlower + MeadowPictures::kFlowers == MeadowPictures::kCount);
@@ -25,19 +30,25 @@ constexpr double kPink = 0.6, kBlue = 0.82, kBlooms = 0.91, kYellowLeaf = 0.4, k
 constexpr double kFarthestBlade = 1;  // that still counts as upright
 
 int choose(double value, double first, double second) { return value < first ? 0 : value < second ? 1 : 2; }
+int tone_of(double hue, int tones) { return std::clamp(static_cast<int>(hue * tones), 0, tones - 1); }
 }  // namespace
 
 int MeadowPictures::find(const MeadowCard& card) {
     const auto one_of = [&](int count) { return std::clamp(static_cast<int>(card.number * count), 0, count - 1); };
     switch (card.kind) {
         case MeadowCard::kBlades:
+        case MeadowCard::kStraw:
             if (card.count == 1) return kBlade + choose(card.lean, -kFarthestBlade, kFarthestBlade);
             return kTuft + (std::clamp(card.count, kLeast, kMost) - kLeast) * kForms + one_of(kForms);
         case MeadowCard::kPetals: return kFlower + choose(card.hue, kPink, kBlue);
         case MeadowCard::kClover: return kClover + (card.hue > kBlooms ? 2 : one_of(2));
         case MeadowCard::kFrond: return kFern + std::clamp(static_cast<int>(std::lround((card.lean / MeadowCard::kFarthest + 1) / 2 * (kFronds - 1))), 0, kFronds - 1);
-        case MeadowCard::kMushroom: return kMushroom + (card.hue > 0.5);
-        case MeadowCard::kLying: return kFallen + (card.count > 1 ? 3 : choose(card.hue, kYellowLeaf, kGreenLeaf));
+        case MeadowCard::kMushroom: return kMushroom + (card.count > MeadowCard::kBrown ? card.count : card.hue > 0.5 ? 1 : 0);
+        case MeadowCard::kLying:
+            if (card.count == MeadowCard::kMoss) return kMoss + tone_of(card.hue, MeadowCard::kMossTones);
+            if (card.count == MeadowCard::kPebble) return kPebble + tone_of(card.hue, Planter::kTones);
+            return kFallen + (card.count > MeadowCard::kLeaf ? card.count + 1 : choose(card.hue, kYellowLeaf, kGreenLeaf));
+        case MeadowCard::kStump: return kStump;
     }
     return 0;
 }
@@ -68,18 +79,33 @@ MeadowCard MeadowPictures::card(int number) {
         card.number = number == kClover ? 0.25 : 0.75;
         if (number - kClover == 2) card.hue = 1;
     } else if (number < kFallen) {
+        const int which = number - kMushroom;
         card.kind = MeadowCard::kMushroom;
-        card.wide = 1.7;
-        card.high = 3.3;
-        card.hue = number == kMushroom ? 0.2 : 0.8;
-    } else if (number < kFlower) {
-        const int which = number - kFallen;
+        card.count = std::max(which, 1);
+        card.wide = which < 2 ? 1.7 : 3.2;
+        card.high = which < 2 ? 3.3 : 6.5;
+        card.hue = which == 0 ? 0.2 : 0.8;
+    } else if (number >= kPebble && number < kStump) {
+        const bool moss = number >= kMoss;
         card.kind = MeadowCard::kLying;
-        card.count = which == 3 ? 2 : 1;
-        card.wide = 1.15 * card.count;
-        card.high = 3 * card.count;
-        card.hue = which * 0.3 + 0.2;
+        card.count = moss ? MeadowCard::kMoss : MeadowCard::kPebble;
+        card.wide = moss ? 2.4 : 1.6;
+        card.high = card.wide * 1.6;
+        card.hue = moss ? (number - kMoss + 0.5) / MeadowCard::kMossTones : (number - kPebble + 0.5) / Planter::kTones;
+        card.number = 0.3;
+    } else if (number < kStump) {
+        const int which = number - kFallen;
+        const bool twig = which == 3;
+        card.kind = MeadowCard::kLying;
+        card.count = which < 3 ? int{MeadowCard::kLeaf} : which - 1;
+        card.wide = twig ? 2.3 : 1.15;
+        card.high = twig ? 6 : 3;
+        card.hue = which < 4 ? which * 0.3 + 0.2 : 0.5;
         card.number = 0.6;
+    } else if (number == kStump) {
+        card.kind = MeadowCard::kStump;
+        card.wide = 3.9;
+        card.high = 7;
     } else {
         const int colour = (number - kFlower) % kFlowers;
         card.kind = MeadowCard::kPetals;

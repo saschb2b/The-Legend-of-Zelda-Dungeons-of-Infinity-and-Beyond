@@ -103,13 +103,12 @@ void add_earth(Pixels& picture) {
     });
 }
 
-// Every stitch is as large as a pixel of the game.
+// Two stitches are as wide as a pixel of the game. Some threads are thicker than others, and all of it lies in soft waves.
 void add_cloth(Pixels& picture) {
-    const NoiseField folds(32, 32, 71);
+    const NoiseField waves(16, 16, 71), threads(8, 128, 72), others(128, 8, 73);
     add_structure(picture, 3, 0.42, [&](int x, int y) {
-        const double across = std::fabs(x % 4 - 1.5) / 2, down = std::fabs(y % 4 - 1.5) / 2;
-        const double thread = (x / 4 + y / 4) & 1 ? 1 - down * down * 2.2 - across * 0.35 : 1 - across * across * 2.2 - down * 0.35;
-        return thread * 1.5 + folds.at(x / 8.0, y / 8.0) * 0.5;
+        const double stitch = (x / 2 + y / 2) & 1 ? 0.7 : 0;
+        return stitch + threads.at(x / 32.0, y / 2.0) * 0.6 + others.at(x / 2.0, y / 32.0) * 0.6 + waves.at(x / 16.0, y / 16.0) * 2.2;
     });
 }
 

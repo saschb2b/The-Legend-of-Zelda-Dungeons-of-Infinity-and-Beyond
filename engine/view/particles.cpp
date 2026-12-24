@@ -36,8 +36,9 @@ void Particles::add(const Particle& particle, float matters) {
     if (static_cast<float>(all_.size()) < static_cast<float>(most_) * matters) all_.push_back(particle);
 }
 
-void Particles::step(const Ground& ground, const Air& air) {
-    all_.erase(std::remove_if(all_.begin(), all_.end(), [&](Particle& particle) { return !move(particle, ground, air); }), all_.end());
+void Particles::step(const Ground& ground, const Air& air, bool game_waits) {
+    const auto is_over = [&](Particle& particle) { return !(game_waits && particle.waits) && !move(particle, ground, air); };
+    all_.erase(std::remove_if(all_.begin(), all_.end(), is_over), all_.end());
 }
 
 // Where it cannot stay, like on the bowl of a torch or on the foot of a wall, it goes to where it is lower.

@@ -57,3 +57,18 @@ function NovaUI_AllLines() {
     }
     return lines;
 }
+
+// "call NovaUI_Passing": the first words of everything that the people of this floor say, as somebody hears them who comes by
+function NovaUI_Passing() {
+    NovaUI_Init();
+    instance_activate_object(oNPC);
+    with (oNPC) {
+        var before = DialogueIndex;
+        show_debug_message("[person] room " + string(RoomIndex) + " " + object_get_name(object_index) + " " + string(x - global.Level.Rooms[RoomIndex].x) + "," + string(y - global.Level.Rooms[RoomIndex].y)
+            + " height " + string(sprite_height) + " from " + string(sprite_get_bbox_top(sprite_index)) + " to " + string(sprite_get_bbox_bottom(sprite_index)) + " origin " + string(sprite_yoffset));
+        for (DialogueIndex = 0; DialogueIndex < array_length(Dialogue); DialogueIndex++) {
+            show_debug_message("[passing] " + object_get_name(object_index) + ": " + string_join_ext(" / ", NovaPassing_WordsOf(id)) + " | " + string_copy(Dialogue[DialogueIndex], 1, 90));
+        }
+        DialogueIndex = before;
+    }
+}

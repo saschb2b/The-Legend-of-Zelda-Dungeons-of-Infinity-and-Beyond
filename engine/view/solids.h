@@ -14,15 +14,20 @@ namespace beyond {
 
 constexpr double kSolidRise = 1.65;  // height of a front for every pixel of its picture, as the camera looks down on it
 constexpr double kSolidTallest = 40;
+constexpr double kTowardsY = 0.559, kTowardsZ = 0.829;  // the way to the camera
 
 // What the corners of all bodies carry, those of scenery and those of things. Red and green are the normal: in the room for boxes, in the
 // plane of its picture for what stands like a card. Blue is the light from above, for a card the height over its foot, which is where the
 // corner itself lies. Alpha is the matter and these:
 enum BodyFlag : uint8_t {
     kIsCard = 32,
-    kSways = 64,     // in the wind
-    kFlames = 128,   // of a lamp: they shine
-    kIsLarge = 128,  // of leaves: a crown of a whole tree
+    kSways = 64,     // a card in the wind
+    kLies = 64,      // everything else: so low that it lies in the shadows on its floor and throws none
+    kFlames = 128,    // of a lamp: they shine
+    kIsLarge = 128,   // of leaves: a crown of a whole tree
+    kGrownUp = 128,   // of wood in one colour: its grain runs up and down, or from north to south
+    kShingled = 128,  // of a roof: it has shingles of wood instead of tiles
+    kMossy = 128,     // of stone in one colour: it is old, and moss grows on it
 };
 
 struct Solid {
@@ -31,7 +36,6 @@ struct Solid {
         kBall,   // the same, but round: `front` is how far its middle comes forward
         kBox,    // a level top over an upright front
         kRound,  // the same with a round top
-        kRoll,   // a round bar that lies, as long as the longer side of its picture
         kFlat,   // level on the floor
     };
     Body body = kCard;
@@ -43,6 +47,7 @@ struct Solid {
     uint8_t high = 0;             // of its front in the room, 0: as its picture says
 
     bool is_card() const { return body == kCard || body == kBall; }
+    bool operator==(const Solid& other) const;
 };
 
 // Where a body stands.
@@ -51,6 +56,9 @@ struct SolidPlace {
     double u = 0, v = 0;         // the upper left corner of the picture in its texture
     int rows = 0;                // of the picture down to that corner
     uint8_t flags = 0;           // more for all corners
+    // The columns of its picture where another one like it touches its left and its right end: nobody sees its sides there, and the one
+    // that is drawn later would show them over the other.
+    int joined[2] = {-1, -1};
 };
 
 struct SolidFaces {

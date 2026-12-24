@@ -61,8 +61,7 @@ function NovaSetup_Begin() {
     NovaChallenges_Apply(Draft.challenges);
     global.Continue = false;
     global.SaveLevel = false;
-    NovaMenu_KeepLast(application_surface, true);
-    Menu_StartGame();
+    NovaMenu_Leave(Menu_StartGame);
 }
 
 function NovaSetup_Cycle(delta) {
@@ -94,7 +93,18 @@ function NovaSetup_Random() {
     input_clear_momentary(true);
 }
 
-function NovaSetup_Layout() { return {stage_y: 12, stage_h: 102, rows_y: 118, gear_h: 22, rows_h: 66, value_center: 206, begin_x: 100, begin_y: 189, begin_w: 200, begin_h: 23, help_y: 216}; }
+function NovaSetup_Layout() {
+    var layout = {stage_y: 12, stage_h: 102, rows_y: 118, gear_h: 22, rows_h: 66, value_center: 206, begin_x: 100, begin_y: 189, begin_w: 200, begin_h: 23, help_y: 216};
+    if (NovaMenu_Layout().crowded) {
+        // Closer together, so that the help is above the buttons on the screen
+        layout.rows_y = 117;
+        layout.rows_h = 65;
+        layout.begin_y = 185;
+        layout.begin_h = 21;
+        layout.help_y = 208;
+    }
+    return layout;
+}
 
 function NovaSetup_Help() {
     switch (Focus) {

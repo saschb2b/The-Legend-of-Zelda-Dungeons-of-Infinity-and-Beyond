@@ -10,6 +10,7 @@
 #include "app/timings.h"
 #include "draw/drawing.h"
 #include "library/options.h"
+#include "library/program.h"
 #include "sound/mixer.h"
 #include "system/clock.h"
 #include "system/files.h"
@@ -53,6 +54,11 @@ public:
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
     // picture, because the room changed in the middle of the step. Then the picture before stays.
     bool draw();
+    // The same once more, but only what everything in it is (view/kinds.h), for --kinds.
+    void draw_kinds();
+
+    // For the scripts, as long as the game runs.
+    AboutProgram& about();
 
     // Whether the game ended itself, and the program's exit code for that: 3 after a script error with --strict, otherwise 0.
     bool ended() const;

@@ -4,6 +4,7 @@
 #include "draw/graphics.h"
 #include "view/look.h"
 #include "view/shader_set.h"
+#include "view/shadows.h"
 #include "view/stage.h"
 #include "view/things.h"
 
@@ -13,20 +14,22 @@ class Glows {
 public:
     Glows(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
-    // `shadows` is the canvas with those of the lamps, or 0 if they have none.
-    void begin(int shadows) { shadows_ = shadows; }
+    // nullptr if lamps throw no shadows.
+    void begin(const Shadows* shadows) { shadows_ = shadows; }
     enum Where { kOnLowerFloor, kOnUpperFloor, kInAir };
     void draw(const Frame& frame, Where where);
-    // Those that belong to this thing, whose picture has just been drawn. Their places are in the flat picture then.
+    // Those that belong to this thing, which has just been drawn. Over a picture their places are in the flat one.
     void draw_over(const Frame& frame, const Stand& stand);
+    static bool has(const Frame& frame, const Stand& stand);
 
 private:
     void draw(const Frame& frame, const Glow& glow, const Matrix& view);
-    void put_shadows(const Frame& frame, const Glow& glow, const Rectangle& around);
+    void lay_carpet(const Glow& glow);
+    void put_shadows(const Frame& frame, const Glow& glow);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
-    int shadows_ = 0;
+    const Shadows* shadows_ = nullptr;
 };
 
 }  // namespace beyond

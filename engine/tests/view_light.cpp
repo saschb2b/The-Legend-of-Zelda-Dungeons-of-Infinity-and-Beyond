@@ -1,5 +1,6 @@
 // What the HD-2D view works out with plain numbers: which lamps light a picture (view/lamps.h), where the camera shows a point
 // (view/camera.h), and the moods (view/mood.h).
+#include <algorithm>
 #include <cmath>
 #include <set>
 
@@ -207,6 +208,21 @@ void test_one_place() {
     check(same, "raised faces, flat pictures and what stands meet where the camera says that a point is");
 }
 
+void test_passage() {
+    constexpr int kSteps = 64;
+    double last = 0, furthest = 0;
+    bool goes_on = true;
+    for (int i = 0; i <= kSteps; i++) {
+        const double part = static_cast<double>(i) / kSteps, now = TiltedCamera::passage(part);
+        goes_on = goes_on && now >= last;
+        furthest = std::max(furthest, std::fabs(now - part));
+        last = now;
+    }
+    check(is_near(TiltedCamera::passage(0), 0) && is_near(TiltedCamera::passage(1), 1), "from room to room the camera begins and ends where the game's does");
+    check(goes_on && furthest < 0.125, "never goes back, and is never far from that one");
+    check(1 - TiltedCamera::passage(0.9) < 0.03, "and it arrives softly");
+}
+
 void test_what_stands() {
     TiltedCamera camera;
     camera.aim(1);
@@ -299,6 +315,7 @@ int main() {
     test_no_lamps();
     test_floor();
     test_one_place();
+    test_passage();
     test_what_stands();
     test_behind_the_eye();
     test_shot();

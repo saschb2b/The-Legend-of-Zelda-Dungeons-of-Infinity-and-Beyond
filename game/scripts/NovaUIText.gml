@@ -49,7 +49,7 @@ function NovaUI_Text(x, y, text, size = 1, colour = NovaCream, align = 0, alpha 
     return x + width;
 }
 
-// One line in one colour from a place on. The shade comes first, so that it lies on no letter
+// One line in one colour from a place on. The shade comes first, so that it lies on no letter. What is carved catches light below instead
 function NovaUI_Letters(x, y, text, size, colour, alpha) {
     var ui = global.NovaUI;
     var texture = sprite_get_texture(sNovaLetters, 0);
@@ -65,8 +65,16 @@ function NovaUI_Letters(x, y, text, size, colour, alpha) {
     shader_set_uniform_f(ui.letters_u.pixel, ui.pixels * size, texel_x, texel_y);
     shader_set_uniform_f(ui.letters_u.written, ui.written, 0.06);
     draw_set_alpha(alpha * ui.alpha);
-    draw_set_color(NovaShade);
-    draw_text_transformed(left, top, text, size, size, 0);
+    if (ui.ink == undefined) {
+        draw_set_color(NovaShade);
+        draw_text_transformed(left, top, text, size, size, 0);
+    } else if (ui.ink.edge > 0) {
+        var drop = max(1, round(0.5 * size * ui.pixels)) / ui.pixels;
+        draw_set_alpha(alpha * ui.alpha * ui.ink.edge);
+        draw_set_color(NovaWhite);
+        draw_text_transformed(left, top + drop, text, size, size, 0);
+        draw_set_alpha(alpha * ui.alpha);
+    }
     draw_set_color(colour);
     draw_text_transformed(left, top, text, size, size, 0);
     shader_reset();
@@ -103,10 +111,11 @@ function NovaUI_RunsWidth(runs, size) {
 
 function NovaUI_Runs(x, y, runs, size = 1, colour = NovaCream, align = 0, alpha = 1) {
     if (align != 0) x -= NovaUI_RunsWidth(runs, size) * align;
+    var key = global.NovaUI.ink == undefined ? NovaKeyWord : global.NovaUI.ink.key;
     for (var i = 0; i < array_length(runs); i++) {
         var run = runs[i];
         if (run.binding == undefined) {
-            NovaUI_Letters(x, y, run.text, size, run.key ? NovaKeyWord : colour, alpha);
+            NovaUI_Letters(x, y, run.text, size, run.key ? key : colour, alpha);
             x += NovaUI_TextWidth(run.text, size);
         } else {
             // The spaces beside it are wide enough without its own edge
@@ -172,7 +181,7 @@ function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = No
     shader_set_uniform_f(ui.serif_edge, 14 * scale * ui.pixels, 0.12);
     shader_set_uniform_f(ui.serif_written, ui.written, 0.02);
     var drop = max(1, size * ui.pixels * 0.03) / ui.pixels;
-    for (var pass = 0; pass < 2; pass++) {
+    for (var pass = ui.ink == undefined ? 0 : 1; pass < 2; pass++) {
         draw_set_color(pass == 0 ? NovaShade : colour);
         // Letters that stay where the font puts them go together
         var pen = x;
@@ -210,7 +219,7 @@ function NovaUI_Glyph(binding, x, y, size, alpha = 1) {
         var step = 128 / (size * ui.pixels) / 4;
         shader_set(shd_NovaGlyph);
         shader_set_uniform_f(ui.glyph_step, step * texture_get_texel_width(texture), step * texture_get_texel_height(texture));
-        draw_sprite_stretched_ext(sNovaButtons, frame, x, top, size, size, c_white, alpha * ui.alpha);
+        draw_sprite_stretched_ext(sNovaButtons, frame, x, top, size, size, ui.ink == undefined ? c_white : ui.ink.colour, alpha * ui.alpha);
         shader_reset();
     } else {
         NovaUI_Glass(NovaGlass.Button, x, y - size * 0.4, width, size * 0.8, alpha);
