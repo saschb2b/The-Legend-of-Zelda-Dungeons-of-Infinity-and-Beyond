@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import shutil
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -43,6 +45,42 @@ def package(folder, version='2.3.0', program='#!/bin/sh\necho "started with $SDL
     with patch.object(build, 'PORTMASTER', small), patch.object(build, 'ORIGINAL_GAME', (sha256(b'the original game'), 17)), \
             patch('builtins.print'):
         return build.handheld(version, folder / 'program', folder)
+
+
+class PowerLoss(BaseException):
+    pass
+
+
+@contextmanager
+def power_loss(stop, *functions):
+    """Ends what happens inside before the call number `stop` of these functions. What it gives is only true if that never came."""
+    calls, whole = itertools.count(1), []
+
+    def counted(function):
+        def call(*args, **options):
+            if next(calls) == stop:
+                raise PowerLoss
+            return function(*args, **options)
+        return call
+
+    with ExitStack() as patches:
+        for owner, name in functions:
+            patches.enter_context(patch.object(owner, name, counted(getattr(owner, name))))
+        try:
+            yield whole
+            whole.append(True)
+        except PowerLoss:
+            pass
+
+
+class Kept(tempfile.TemporaryDirectory):
+    """Nobody clears away the folder of a program that ends with the power."""
+
+    def __exit__(self, kind, *rest):
+        if kind is PowerLoss:
+            self._finalizer.detach()
+        else:
+            super().__exit__(kind, *rest)
 
 
 class Device(unittest.TestCase):
@@ -108,6 +146,7 @@ class InstallTests(Device):
         self.assert_installed()
         self.assertEqual({p.name for p in self.game.iterdir()},
                          {'beyond.aarch64', 'cover.png', 'gameinfo.xml', 'README.md', 'LICENSE', 'savedata', 'save-schema.txt'})
+        self.assertEqual((self.game / 'LICENSE').read_text(), build.licenses())
         self.assertIn('started', self.start(self.launcher))
 
     def test_a_handheld_with_letters_as_on_a_switch_swaps_a_and_b(self):
@@ -147,6 +186,47 @@ class InstallTests(Device):
         self.copy_installer()
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_installed()
+        self.assertEqual((self.game / 'savedata/Users').read_bytes(), SAVE)
+
+    def test_the_device_can_go_off_at_any_moment_of_the_installation(self):
+        """Then the version that starts has all the saves, and installing again brings the new one."""
+        self.copy_installer()
+        spec = importlib.util.spec_from_file_location('new_install', self.ports / 'zeldadoi-beyond-installer/install.py')
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        started = []
+        for edition_43 in (False, True):
+            for stop in itertools.count(1):
+                shutil.rmtree(self.game, ignore_errors=True)
+                self.old_version(self.ports / 'zeldadoi-43' if edition_43 else self.game)
+                with power_loss(stop, (Path, 'replace'), (installer.os, 'sync'), (installer, 'remove')) as whole, patch.object(installer, 'say'), \
+                        patch.object(installer.tempfile, 'TemporaryDirectory', Kept):
+                    installer.install(self.ports, refresh=False)
+                if whole:
+                    break
+                with self.subTest(step=stop, edition_43=edition_43):
+                    saves = [path for path in self.ports.glob('zeldadoi-*/savedata/Users')]
+                    self.assertEqual([path.read_bytes() for path in saves], [SAVE])
+                    if not edition_43:
+                        started.append(self.start(self.launcher).splitlines()[0].split(' with')[0])
+                    self.assertEqual(self.install().returncode, 0)
+                    self.assert_installed()
+            self.assertGreater(stop, 20)
+        self.assertEqual(list(dict.fromkeys(started)), ['the old version started', 'started'])
+        self.assertEqual(started, sorted(started, reverse=True))  # and never the old one again
+
+    def test_after_an_interrupted_update_of_the_old_version_the_installer_finds_the_saves(self):
+        self.old_version()
+        work = self.ports / '.zeldadoi-beyond-update'
+        work.mkdir()
+        shutil.copy(OLD_VERSION / 'updater.py', work / 'recovery.py')
+        (work / 'transaction.json').write_text('{}')
+        self.game.replace(work / 'previous')
+        self.copy_installer()
+        result = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('started with', self.start(self.launcher))
         self.assert_installed()
         self.assertEqual((self.game / 'savedata/Users').read_bytes(), SAVE)
 
