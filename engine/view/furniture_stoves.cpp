@@ -135,11 +135,13 @@ void add_kitchen(Modeller& to, int seed) {
     const Paint steel = painted(Box::kSteel, Matter::kSteel, 0.95), pale = painted(Box::kPaleSteel, Matter::kSteel, 0.95), dull = iron(Box::kDullSteel), black = iron(Box::kBlack, 1.15);
     to.block({0.6, kBack + 1, 0}, {47.4, kFront - 0.8, 12.6}, 0.4, stone(Box::kBlack, 0.8));
     Modeller front = to.upright({0, kFront, 0});
+    // The joints of a row. Both lists have names, because a list without one may be gone before the loop reads it.
+    const std::initializer_list<double> straight{7.6, 15.6, 24, 32.4, 40.4, 47.6}, shifted{11.4, 19.6, 28.4, 36.6, 47.6};
     int number = 0;
     for (int row = 0; row < 3; row++) {
         const double top = -12.4 + row * 4.15;
         double left = 0.4;
-        for (const double right : row % 2 ? std::initializer_list<double>{11.4, 19.6, 28.4, 36.6, 47.6} : std::initializer_list<double>{7.6, 15.6, 24, 32.4, 40.4, 47.6}) {
+        for (const double right : row % 2 ? shifted : straight) {
             const double own = chance(seed, number++, 222);
             front.block({left + 0.2, top + 0.2, -1.6}, {right - 0.2, top + 3.95, 0.2}, 0.7, stone(Box::kOldStone, 0.9 + 0.16 * own));
             if (row < 2) front.block({left + 0.3, top + 0.1, -1}, {right - 0.3, top + 1.9, 0.5}, 0.6, stone(Box::kCreamStone, 0.98 + 0.1 * own));
