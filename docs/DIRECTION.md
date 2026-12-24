@@ -8,24 +8,25 @@ Nobody has to read all of it. `python3 tools/guide.py picture world judge water`
 
 The HD-2D view is the face of this game and its main work. It shows every room as a small model that somebody has built by hand and lit like a stage, with the game's own figures in it. The yardstick is the entry scene, the night before the castle: `python3 tools/beyond.py shot yardstick --shots 420`. The rest of the world comes to its quality.
 
-1. **It stays this game.** Colours, layout and proportions come from the game's sprites and tiles. What we add is form, fineness, light, material, air and movement. Where a drawing does not work in space, it is built from better pieces of the same game or as a body in its colours: shields on side walls were smears, until they hung there as the bodies of the shields from the north wall. A new drawing is made only where the game has nothing, in its palette, by hand or by a script in this repository.
+1. **The design is the game's, the making is ours.** Silhouette, proportions, main colours, patterns and the ornament by which one remembers a thing come from the game's sprites and tiles. We add form, fineness, light, material, air and movement. Lay the flat picture beside your own and ask what somebody who loves this game would miss. The village's houses once had roofs of small tiles, chimneys and half-timbering, and could have stood in any game: the owner missed theirs at once. Where a drawing does not work in space, it becomes a body in its shape and colours, as the shields on the side walls did. A new drawing is made only where the game has nothing, in its palette, by hand or by a script in this repository.
 2. **Drawn figures in a fine world.** What moves by itself, and what is small and picked up, stays a drawing in pixels, every pixel a square: heroes, people, animals, enemies, items. This view lives from that contrast. All the rest is world, and the world is as fine as the leaves, blades and puddles of the entry scene, on every floor and in every quality: round clean outlines, shades that run into each other, worn lighter edges, a fine grain.
-3. **Even, as from one hand.** Light, wind, grain, edges and fineness are the same everywhere. A beautiful thing among plain ones makes the picture worse. So before you make a thing better that is already the best in its room, look for the weakest thing beside it. Whoever needs a new material or a new lamp first looks how the others do it, and adds it where they are.
+3. **Even, as from one hand.** Light, wind, grain, edges and fineness are the same everywhere. A beautiful thing among plain ones makes the picture worse. So look for the weakest thing in a room first. Whoever needs a new material or a new lamp first looks how the others do it, and adds it where they are.
 4. **Ours or the game's.** Nothing generated, painted over or photographed. No artwork, letters, shapes or sounds of others, except what is here with its licence. From other works only ideas are taken: how light, material or depth behaves. A generated picture was taken out again for this reason.
 5. **Everything has a body.** Painted clay, wood, stone, felt, glass. Edges are worn round and lighter than the faces. Even a carpet is as thick as a finger. Things stand in their own soft shadow and are darkest where they touch the floor. Nothing floats, ends in the air, shows a seam or looks like a card.
 6. **Light comes from somewhere.** It is warm, the shade is cool and never black.
 7. **A room is a stage.** It is open towards us and stands in a dark, soft surrounding that goes on. Its near and far ends are out of focus.
-8. **Few colours in one place, and full ones.** A floor of the dungeon is recognised by them in a picture as small as a stamp.
+8. **Few colours in one place, and the game's.** A floor of the dungeon is recognised by them in a picture as small as a stamp.
 9. **Something small always moves,** slowly and for a reason.
 
 When two wishes are at odds, the upper one wins:
 
 1. **The game.** The view changes no rule, no number, no timing, no control and no chance.
 2. **Reading.** First the hero, then enemies and their shots, then items and doors, then the room. The whole playfield of 256x224 is always seen. A price, a switch, a crack in a wall, a hole, the state of a door are found exactly as easily as in the flat view, not harder and not easier. What the flat view hides, in the dark or behind something, stays hidden here, and what this view hides must not matter there.
-3. **Time.** Nothing takes longer than the game takes for it, and nobody has to wait for a movement.
-4. **Calm.** Nothing flickers, jumps, pumps or crawls. What is built stands still: in a room the camera does not move with the hero, and indoors there is no wind. No shaking and no flash that the flat view does not have. No effect for its own sake.
-5. **Weak handhelds.** They get the same shapes in a simpler light, and never a slower game.
-6. **Beauty.** And here it may be as rich as the rest allows.
+3. **Recognition.** First it is the thing of the game, then a beautiful one.
+4. **Time.** Nothing takes longer than the game takes for it, and nobody has to wait for a movement.
+5. **Calm.** Nothing flickers, jumps, pumps or crawls. What is built stands still: in a room the camera does not move with the hero, and indoors there is no wind. No shaking and no flash that the flat view does not have. No effect for its own sake.
+6. **Weak handhelds.** They get the same shapes in a simpler light, and never a slower game.
+7. **Beauty.** And here it may be as rich as the rest allows.
 
 ## World: one world, and each area a place of its own
 
@@ -33,35 +34,35 @@ All areas are one world, and each is a place of its own. Nothing in it may look 
 
 **Real light on handmade things.** Light, shade, air, wetness and wear behave as in reality. Shapes are made by hand, and figures are drawn. That is how far into realism this game goes: no photographic surfaces, no fine noise.
 
-**Paint down, light up.** The colour of an area comes from its light, its shade and its air, and only a little from the paint of its walls. Stone, wood and earth are quiet, nearly grey when they are looked at alone. So everything that stands in a place belongs to it, also what is put there later. Few things are allowed to sing: figures, items, flames, glass, blossoms, a carpet.
+**The game's colours, our light.** Every area keeps the colours by which one knows it: its wall, its floor and the border between them stand against each other as in the game (table in `floors`). They are weathered, about two thirds as full as in the flat view, so that the few things that may sing are heard: figures, items, flames, glass, blossoms, a carpet. What holds a place together is the light on it, one lamp, one shade and one air, and not one paint for everything. Golden stone in a blue night is blue in the shade and golden again where a lamp reaches it. So whatever stands in a place belongs to it, also what is put there later.
 
-**One story of the light.** The game is a way from one night into another, and every area takes something over from the one before. The colours are those of the finished picture in normal light: they are the family to which everything in the area belongs, stone, cloth, plants, things and what is around the room.
+**One story of the light.** The game is a way from one night into another, and every area takes something over from the one before.
 
-| Floor | Time and air | Large colours | Shade | Accent, less than a tenth |
-| --- | --- | --- | --- | --- |
-| 0 The night before the castle | Storm, deepest night | blue green `#1C3B38`, `#5F8F4E` in the lamp | `#0E2230`, haze `#3C6488` | the lamp |
-| 1 Hyrule Castle | The same night, inside: storm light falls cold through the windows onto the tiles, torches make islands of warm stone | slate tiles `#54708E`, sandstone `#7A6A4E` | night blue `#1B2340` | deep red cloth `#7C2233`, gold `#C99B45` |
-| 2 Castle Basement | Below it, no window, damp | blue violet `#3D3F6B`, cobbles `#35506E` | `#14152E` | torches, moss `#3F5A2F` |
-| 3 Castle Prison | A first grey light through bars | slate `#56637A`, olive grey `#6E6C4E` | `#1A2230` | straw `#B59A4B`, iron |
-| 4 Catacombs | Nothing but lamps, dust | brown grey `#5E5348`, `#5A5A3E` | violet black `#17131C` | bone `#D8C9A4` |
-| 5 Sewers | A green glimmer of water | brick `#454F78`, water `#2F7F74` | `#10232B` | moss `#5E8A3A` |
-| 6 Rebel Village | Outdoors at last: golden late sun after the rain, long shadows | earth `#8A5E3A`, green `#4E7F3A`, stone `#B5AF90` | violet `#4A3C5E` | roofs `#A8423A`, blossoms |
-| 7 Lanmola's Lair | Heat under the ground, low light over sand | sand `#C79A4E`, stone `#B08A5E` | wine `#4A2438` | turquoise `#3F8A86` |
-| 8 Ancient Ruins | Sun through a broken roof, dust in it | moss green `#6B7F45`, violet slabs `#5C4E6E` | blue green `#182A26` | the shaft of sun `#F2DFA0` |
-| 9 Water Temple | Light that has come through water | sea blue `#2F7FA6`, glaze `#8DB8A6`, never violet blue | petrol `#0C2C44` | coral `#E0A890`, coloured glass |
-| 10 Dwarven Mining Town | Fire in the rock, soot | red brown `#6B3A26`, gravel `#4E3526` | `#1E1010` | lava `#FF9A3C`, crystals |
-| 11 Moldorm's Lair | High, thin and cold | basalt `#3A3A44`, rock `#77757A` | blue black `#12141E` | red veins `#C8402E` |
-| 12 Agahnim's Fortress | The second night, hostile | violet `#56507E`, wine red marble `#6E2236` | `#191230` | silver `#B6B6CC`, eyes, flames |
-| 13 Agahnim | Nothing around | slate violet `#5A4E6E` | `#140C22` | red `#D0344A`, the stars |
+| Floor | Time and air | Shade | Accent, less than a tenth |
+| --- | --- | --- | --- |
+| 0 The night before the castle | Storm, deepest night, blue green `#1C3B38` | `#0E2230`, haze `#3C6488` | the lamp, `#5F8F4E` in it |
+| 1 Hyrule Castle | The same night, inside: storm light falls cold through the windows, torches make islands of warm stone | night blue `#1B2340` | wine red cloth, gold `#C99B45` |
+| 2 Castle Basement | Below it, no window, damp | `#14152E` | torches, moss `#3F5A2F` |
+| 3 Castle Prison | A first grey light through bars | `#1A2230` | straw `#B59A4B`, iron |
+| 4 Catacombs | Nothing but lamps, dust | violet black `#17131C` | bone `#D8C9A4` |
+| 5 Sewers | A green glimmer of water | `#10232B` | water, moss `#5E8A3A` |
+| 6 Rebel Village | Outdoors at last: golden late sun after the rain, long shadows | violet `#4A3C5E` | roofs, blossoms |
+| 7 Lanmola's Lair | Heat under the ground, low light over sand | wine `#4A2438` | turquoise `#3F8A86` |
+| 8 Ancient Ruins | Sun through a broken roof, dust in it | blue green `#182A26` | the shaft of sun `#F2DFA0` |
+| 9 Water Temple | Light that has come through water | petrol `#0C2C44` | coral `#E0A890`, coloured glass |
+| 10 Dwarven Mining Town | Fire in the rock, soot | `#1E1010` | lava `#FF9A3C`, crystals |
+| 11 Moldorm's Lair | High, thin and cold | blue black `#12141E` | red veins `#C8402E` |
+| 12 Agahnim's Fortress | The second night, hostile | violet `#191230` | red eyes, blood red water |
+| 13 Agahnim | Nothing around | `#140C22` | red `#D0344A`, the stars |
 
 **The same everywhere**
 
 1. *The lamp.* Every flame has one colour and falls off in one way. It warms what is near and leaves the colour of a floor recognisable.
 2. *The shade* is the dark colour of the area, never grey and never black.
-3. *Fullness.* The middle one of all colours of an area is quiet (`quiet` below about 20, before the castle 16, fire and sand up to 35), and nearly all colour leans to two hues, that of the lamps and that of the area (`two` from 0.85 on, before the castle 0.90. Which two stands behind it). The strongest twentieth (`full` in that sheet, see below) lies between 30 and 55, as before the castle (36). Fuller than that are only figures, items, flames, lava, crystals and glass.
+3. *Fullness.* The middle one of all colours of an area is quiet (`quiet` below about 20, before the castle 16, fire and sand up to 35), and nearly all colour leans to two hues (`two` from 0.85 on, before the castle 0.90). These are the game's: a hue that has a quarter of all colour there has a quarter here, too, at most 25 degrees away (`hues`, behind them those of the flat view). The strongest twentieth (`full` in that sheet, see below) lies between 30 and 55, as before the castle (36). Fuller than that are only figures, items, flames, lava, crystals and glass.
 4. *Light and dark.* The middle of a room is lighter than its ends. Tops of walls take the light of their room and are never the lightest thing in it: around a dark room they are dark, too.
 5. *Outlines.* Things of the world have no black line around them. The line is a darker tone of their own colour, and thin.
-6. *Everything takes part in the light.* A barrel beside a torch is warm on that side and has the colour of the shade on the other. Nothing is brighter than the light that falls on it.
+6. *Everything takes part in the light.* A barrel beside a torch is warm on that side and has the colour of the shade on the other. Nothing is brighter than the light that falls on it. Only what hurts keeps its cool white steel in every area and every light (key `ground`).
 7. *Fineness.* The smallest detail has the same size on everything (`fine`, before the castle 43).
 8. *The same thing is made the same way.* A pot, a torch, a chest is the same object everywhere, in the light of its area. Plants are not: each area has its own kinds and its own green.
 9. *Around a room* there is something, and never a plain colour that runs into another.
@@ -101,9 +102,11 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 ## Light: lamps, shade, air and depth
 
-**Wanted.** Every room is lit as if somebody had thought about it. A torch in a corner makes the corner glow and leaves the room behind the pillar dark. Shadows are sharp where they begin and soft where they end. Light has touched something: a red carpet warms the foot of the wall, water throws moving light on it, lava glows from below. Where wall meets floor, under a table, between pots it is a little darker. Around the room one looks into something, dim masonry, fog, dark water, stars, and not into nothing. Every floor has one light, one shade and one accent of its own (key `world`).
+**Wanted.** Every room is lit as if somebody had thought about it. A torch in a corner makes the corner glow and leaves the room behind the pillar dark. Light has touched something: a red carpet warms the foot of the wall, water throws moving light on it, lava glows from below. Where wall meets floor, under a table, between pots it is a little darker. Around the room one looks into something, dim masonry, fog, dark water, stars, and not into nothing. Every floor has one light, one shade and one accent of its own (key `world`).
 
-**Refused.** Even light everywhere. Black shade. A plain dark colour around the rooms. Coloured light that takes away the colour of a tunic, a rupee or a key. Jumps: a lamp, a mood or a shadow that comes or goes always fades.
+**Shadows are natural, and they tell where things stand.** A shadow has an owner that one sees, and whatever stands throws one: hero, pot, hedge, statue, house, wall. In one place they all fall one way, away from its sun, moon, window or fire, and that same light falls on the things themselves. A shadow begins at the foot, dark and sharp, and gets softer and lighter on its way. It lies on whatever is there, steps, walls, tables, people, and who walks into it gets darker with it. It takes the main light away and leaves the light from everywhere: so it has the colour of the shade, the floor can be seen in it, and two of them are no darker than one. Where things touch there is a narrow dark line. What is in the air has its mark straight below it, where it will come down, and the gap between them is its height.
+
+**Refused.** A shadow without an owner, an owner without a shadow, dark stains under feet. Even light everywhere. Black shade. A plain dark colour around the rooms. Coloured light that takes away the colour of a tunic, a rupee or a key. Jumps: a lamp, a mood or a shadow that comes or goes always fades.
 
 **Dark rooms** show exactly as far as the game says. Within that they may be beautiful, warm in the middle and cool at the edge. The darkness is in the flat pictures. So what takes its colour from them is dark there by itself, and what has a colour of its own glows: look at it in a dark room (guide `places`).
 
@@ -187,6 +190,7 @@ Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 - *Sword.* A bright arc that follows the blade and fades quickly, in the colour of the sword. Sparks where it meets a wall or a shield.
 - *Fire and bombs.* A flash, a ball in lit puffs, smoke that is lit from inside and drifts with the wind, a scorch mark that fades.
 - *Finds.* Slow rays, a glint, rising sparks. Picking something up answers with a small sparkle.
+- *Quiet life.* While nobody does anything a room goes on in the way of its floor: drops, dust in the light, a moth at a lamp, sand that trickles. All of it is small and dim, keeps away from whoever stands there, and tells nothing.
 
 **The truth.** An arc is not longer than the sword reaches, a fire not wider than it burns, a ring ends where the bomb stops to hurt. The last blinking of a bomb is information and stays.
 
@@ -194,7 +198,7 @@ Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 
 **Finished when** it reads in its first tenth of a second, is over in one, and looks right in slow motion.
 
-**In the code.** The table in `engine/view/effects.cpp` names the objects of the game that have an effect, and the function that makes it (`engine/view/effects_breaking.cpp`, `engine/view/effects_sword.cpp`). `engine/view/particles.h` moves everything small and has what stays on the floor for a while (`kPool`, `kSoot`), `engine/view/prints.h` the prints of boots, `engine/view/sparks.h` what shines in the air.
+**In the code.** The table in `engine/view/effects.cpp` names the objects of the game that have an effect, and the function that makes it (`engine/view/effects_breaking.cpp`, `engine/view/effects_sword.cpp`). `engine/view/particles.h` moves everything small and has what stays on the floor for a while (`kPool`, `kSoot`), `engine/view/prints.h` the prints of boots, `engine/view/life.h` the quiet life.
 
 **To add.** A line in that table and a function. It says also whether the game's own picture is still shown. Then the lighter qualities: fewer particles of the same shape.
 
@@ -204,66 +208,92 @@ Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 
 On the right the bodies are there, but everything shows the squares of its drawing, and it is noon in the room. Skins (key `materials`) have since given floor and walls clean outlines. What comes next: cloth and furniture as clean, a floor that is laid and not printed, and the same night as outside, with islands of warm light.
 
-**Wanted.** Straight thick walls of real stones with worn edges, tops that belong to the floor of the dungeon, and things that hang on them as bodies: cloth with folds, shields of metal, round roots, windows that sit deep and glow. The stones of a floor differ a little in tone and height, and some are cracked. Pits are shafts that end in haze.
+**Wanted.** Straight thick walls of real stones with worn edges, tops that belong to the floor of the dungeon, and things that hang on them as bodies: cloth with folds, shields of metal, round roots, windows that sit deep and glow. The stones of a floor differ a little in tone and height, and some are cracked. A pit is a hole: at its top the stones of its shaft have the light of the room, on the way down they get dark, and below that there is nothing but black. No haze is down there, and no rim shines.
 
 **Doors** are openings in a thick wall, with a frame, a depth and a leaf that sits back in it. One knows at a glance where a door is and whether it is open, on all four walls.
 
-**Refused.** Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron. Stones so lively that they look like a switch or a hole.
+**Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
+
+**Refused.** The same rough blocks on every floor, only tinted. Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron, or like a flat blue plane. Stones so lively that they look like a switch or a hole.
 
 **Rules for whatever is added.** Rooms are random, so a rule places it, never a hand. Nothing lies where one walks if it could be taken for an obstacle, an item or a switch. What is on the floor stays faint, and only the edge along the walls may be covered. Nothing reaches over the ground on which one walks. Cracked walls and secret doors stay as hard to find as they are.
 
 **Finished when** an empty room is worth a look, and a full one is still read in a second.
 
-**In the code.** `engine/view/walls.h`, `engine/view/wall_stones.cpp` (tops and sides, one line for each floor), `engine/view/wear.cpp` (floors, what gathers along the walls), `engine/view/carvings.h` and `engine/view/hangings.h` (what hangs), `engine/view/doorways.h` and `engine/view/door_drawing.h`, `engine/view/pieces.cpp` (furniture). A model of its own for one piece of furniture or one thing on a wall: `engine/view/models.h`.
+**In the code.** `engine/view/walls.h`, `engine/view/wall_stones.cpp` (tops and sides, one line for each floor), `engine/view/carvings.h` and `engine/view/hangings.h` (what hangs), `engine/view/doorways.h` and `engine/view/door_drawing.h`, `engine/view/pieces.cpp` (furniture). A model of its own for one piece of furniture or one thing on a wall: `engine/view/models.h`.
 
 ## Ground: what one walks on
 
-**Wanted.** A place, not a painted plane. The ground is laid, poured, trodden, woven or grown. A stone has edges that catch the light, joints with something in them, a height and a tone of its own. Sand lies in waves and against the walls. A carpet is as thick as a finger. A floor tells where people walk, where it is damp and what has fallen on it, so no pattern repeats before the eye. It answers a step a little, as the grass does.
+**Wanted.** A place, not a painted plane. The ground is laid, poured, trodden, woven or grown. Which stones lie there, how large they are, what pattern they make and which border runs around them says the game: even round cobbles in the ruins, rose tiles with a cut frame in the castle. A stone has edges that catch the light, joints with something in them, a height and a tone of its own. Sand lies in waves and against the walls. A carpet is as thick as a finger. A floor tells where people walk, where it is damp and what has fallen on it, so no pattern repeats before the eye. It answers a step a little, as the grass does.
 
 **Loved.** Field stones with small cobbles, earth and moss between them. Sand in waves that keeps the print of a boot and fills it up again.
 
-**Refused.** The same stones every two tiles. Highlights and joints that are only drawn. Plain cloth in one colour. Borders between two grounds that follow the tiles.
+**Refused.** The same stones every two tiles. Highlights and joints that are only drawn. Plain cloth in one colour. Borders between two grounds that follow the tiles. Large natural flags where the game has small even stones.
+
+**It tells the truth.** What moves is seen to move, and where to: nothing lies over it, no light plays on it. What one falls into is the darkest thing on its floor. What hurts has points, and they are the lightest thing on their floor: slender blades of polished steel, seen from the front, with a glint on every point, on a plate that is darker than any floor. That goes for spikes, for blocks, rollers and traps, and no area tints them. The owner missed them when they were dark cones on a dark plate. A switch, a warp and a floor that gives way stay exactly as easy to find as in the flat view, so nothing that is only there to be beautiful may crack, sink or shine in the middle of a room. In a dark room the ground is as dark as the game has it, and nothing on it has light of its own there.
 
 **First the figures.** The ground may have as much form as it wants and only as much contrast as it needs. It is quiet in the middle of a room and richer at its edges. Nothing on it looks like an item, an obstacle, a hole or a switch.
 
 **Finished when** an empty room makes one want to walk through it, and hero, enemies and items stand out as clearly as in the flat view, also in grey.
 
-**In the code.** `engine/view/paving.h` knows where each stone of a floor lies, `engine/view/wear.cpp` what the years have left on it, one line for each kind of dungeon. The skins (see `materials`) are the finest structure on top. `engine/view/trail.h` and `engine/view/prints.h` are what answers a step.
+**In the code.** `engine/view/ground_styles.cpp` is a table with one entry for every kind of ground: how its stones are laid and cut, how wide their joints are and what is in them, their tone and gloss, what grows, gathers and lies on them, how damp they are and whether they keep prints. A floor changes there, and all rooms with it. `engine/view/ground_reader.cpp` says which tiles of the game are which kind. Everything else of the `ground_` files paints what the table says, for all areas in the same way. `engine/view/trail.h` and `engine/view/prints.h` are what answers a step. More in [VIEW.md](../engine/docs/VIEW.md#the-ground).
 
 ## Floors: what belongs only to one of them
 
 Every floor is a place of its own. It is recognised by its light and colours, which are in the table of `world`, and by one or two things that no other floor has.
 
-| Floor | Name | Belongs only to it |
-| --- | --- | --- |
-| 0 | The night before the castle | Rain, puddles, the castle seen in lightning |
-| 1 | Hyrule Castle | Cloth and gold: banners, carpets with fringes |
-| 2 | Castle Basement | Damp, moss in the joints |
-| 3 | Castle Prison | Chains and iron, straw |
-| 4 | Catacombs | Bones, dust, low fog |
-| 5 | Sewers | Slime, pipes, drops that fall and open a ring |
-| 6 | Rebel Village | Everything that lives, see `village` |
-| 7 | Lanmola's Lair | Sand that has blown into the corners and trickles from above |
-| 8 | Ancient Ruins | Roots that break the stones, leaves |
-| 9 | Water Temple | Wet shining tiles, shells |
-| 10 | Dwarven Mining Town | Crystals in their own light, embers, steam, rails |
-| 11 | Moldorm's Lair | Sharp black rock with red veins |
-| 12 | Agahnim's Fortress | Dark polished marble with inlays, spikes |
-| 13 | Agahnim | The stars below and around |
+| Floor | Its walls | Its floor and the border around it | Belongs only to it |
+| --- | --- | --- | --- |
+| 0 The night before the castle | the castle's outer wall at the end of a valley | grass, wet earth | Rain, puddles, the castle seen in lightning |
+| 1 Hyrule Castle | golden sandstone `#847329`, long smooth blocks in three steps, a cream ledge `#AD9C6B` | slate green slabs `#5A737B` as diamonds, or rose tiles `#885858` with a cut frame; red bricks `#733939` | Cloth and gold: banners, carpets with fringes |
+| 2 Castle Basement | the same steps, violet `#504878` with a pale edge, over small dark bricks `#383058` | petrol cobbles `#203848`; bricks of rust `#523021` | Damp, moss in the joints |
+| 3 Castle Prison | the same steps, grey violet `#505060`, the edge nearly white | olive brown cobbles `#605840`; green bricks `#306030` | Chains and iron, straw |
+| 4 Catacombs | swollen grey rubble `#747474` | grey green slabs `#48584C`, woven; a chain of bones | Bones, dust, low fog |
+| 5 Sewers | violet `#504878`, on top blocks with a square eye, below small dark bricks | brown earth `#504030` or petrol `#203848`; brown with a cord | Slime, pipes, red brown roots, drops that open a ring |
+| 6 Rebel Village | cream stone `#B8B088`, golden wood `#987850` | wine red earth `#5A3831`, sand `#907850`, pale green stone `#78B890` | Everything that lives, see `village` |
+| 7 Lanmola's Lair | large round sandstones `#CEBD94`, joints and lower bricks of plum `#5A314A` | sand with some olive `#847939`; petrol `#396363` with a zigzag | Sand that has blown into the corners and trickles from above |
+| 8 Ancient Ruins | leaf green `#407048`, on top blocks with a square eye, below grooved and cracked ones | even round violet cobbles `#505070`; a key pattern | Violet roots that break the stones, leaves |
+| 9 Water Temple | royal blue `#4850D0`, here half as full: folds and points of stone under a wavy crown | slate blue `#47599B` or sage `#6C826C`, like shells or ribbons; sage | Wet shining tiles, shells |
+| 10 Dwarven Mining Town | upright lumps of brown rock `#524131`; in the shops blue grey, brick red or cream | gravel `#524131`; jade `#478566` with a chain | Crystals in their own light, embers, steam, rails |
+| 11 Moldorm's Lair | rows of pointed grey rocks `#636163`, below smaller and darker ones | blue black basalt `#393A4D`; dark red with a chain | Sharp black rock with red veins |
+| 12 Agahnim's Fortress | iron grey `#636163`, a crown that breaks up into thorns pointing downwards | wine red tiles `#683030` with cut corners, slate plates `#505870` with waves; red | Inlays, spikes, skulls with red eyes |
+| 13 Agahnim | none | chevrons of grey slate `#606060` that break off over the black; a red carpet `#733939` | The stars below and around |
+
+These are the colours of the flat view. In the finished picture they keep their hue and take the light of their place (key `world`).
 
 Boss rooms are harder and redder than their floor, rooms where one saves are warmer and calmer.
 
-**To add** something to a floor: the table says what is wanted, not what is there. So look first at what it has (`gallery 7`), and choose what tells its story, not what is missing in a list. Take it from the game's own drawings of that floor if there is one. In `kStyles` of `engine/view/wear.cpp` and of `engine/view/wall_stones.cpp` a line belongs to a kind of dungeon, which is the number of its floor less one. `engine/view/mood.cpp` has the light and what is in the air, `engine/view/sparks.h` and `engine/view/effects.h` what moves there. One strong thing beats five weak ones. It has to be in at least every third room, and never in the way.
+**To add** something to a floor: the table says what is wanted, not what is there. So look first at what it has (`gallery 7`), and choose what tells its story, not what is missing in a list. Take it from the game's own drawings of that floor if there is one. Its ground is in `engine/view/ground_styles.cpp`. In `kStyles` of `engine/view/wall_stones.cpp` a line belongs to a kind of dungeon, which is the number of its floor less one. `engine/view/mood.cpp` has the light and what is in the air, `all_floors` in `engine/view/life.cpp` what moves there by itself. One strong thing beats five weak ones. It has to be in at least every third room, and never in the way.
 
 ## Village: outdoors, houses and mines
 
-**Wanted.** Places where a player stands still to look. Houses with plaster between beams, stone feet, glass that glows from inside, roofs of single tiles with a ridge and moss. Ground whose kinds grow into each other: earth with pebbles, plates with grass between them, trodden edges of a path. Rooms that somebody lives in: things that stand on shelves, cloth on beds, light from the stove. Mines with rough rock, props of wood, rails on sleepers, crystals that glow.
+**Wanted.** Places where a player stands still to look. The houses of the game: a broad low roof in one calm colour, wine red, steel blue or green, with a lighter raised field in a thin golden moulding, light lines along its edges, and around it all a thick rim of golden brown wood with notches, which throws its shadow on a low front of cream stone. Two small windows that glow softly, a door with a heart between two posts. The pub's sign hangs at the lower edge of the field, shops have a golden frame like a stage. Ground whose kinds grow into each other: earth with pebbles, plates with grass between them, trodden edges of a path. Rooms that somebody lives in: things that stand on shelves, cloth on beds, light from the stove. Mines with rough rock, props of wood, rails on sleepers, crystals that glow.
 
 **Life** is small and rare: smoke, washing on a line, a cat, birds that fly up. It never looks like something of the game.
 
-**Refused.** Roofs of one flat colour. Edges of ground cut along the tiles. A thing that looks like an obstacle where one can walk, or hides an item, a sign or a secret.
+**Refused.** What the game's houses do not have: roofs of many small tiles, ridges, chimneys, dormer windows, half-timbering, carpets of moss. A roof without form, wear or light. Edges of ground cut along the tiles. A thing that looks like an obstacle where one can walk, or hides an item, a sign or a secret.
 
 **In the code.** `engine/view/roofs.h`, `engine/view/growth.h`, `engine/view/props.h`, `engine/view/prop_shapes.cpp`, `engine/view/pieces.cpp`, `engine/view/slopes.h`. The village scrolls: nothing may appear or vanish at the edge of the picture.
+
+## Arcade: the hall behind the small door of the village
+
+**Wanted.** A hall that a player shows to a friend. One comes in from a warm evening and stands before a dark, deep place where everything that is bright belongs to a machine, a sign or a lamp. All of it is handmade: painted wood with worn edges, thick bent glass, neon as blown tubes, leather, a woven carpet with threads that shine, and the author's humour in every name.
+
+**The author's machines are his.** One knows each at first sight as that of the game: the dark posts, the bright lid, its sign, its black stick and four buttons, the ornament below them, the claw, the drinks, the counter and who stands behind it. Under the threads the carpet still has his grey cord and coloured chips. We make them finer, we do not design them. What we add has the same posts and lids, as if it had been drawn for the same room.
+
+**Three colours.** Blue violet for the room, magenta and turquoise for the large lights, and amber only where somebody serves. Everything else that has a colour is small.
+
+**It leads.** From the door one sees the stage, and from every place something that one wants to look at next. A way is 32 pixels wide everywhere, and what can be played is less than four seconds from the door. One bumps into what one sees, and into nothing else.
+
+**It lives, and it is calm.** Screens run small scenes from the game, bulbs go around a sign, balls fall, somebody wins and hops, somebody carries a pizza. Only the stage may be loud. One hears a machine when one stands near it, and never louder than the music.
+
+**Nobody lives twice.** Who stands in the village does not stand in the hall as well. The guests are people of the game with other hair, hats and clothes, and figures keep their own colours in every light.
+
+**Refused.** Names, figures, shapes or logos of real machines. Lamps that hang between us and the hero, and light whose source one does not see. Posts that hide somebody. A glow that lies over everything like fog. A thing that looks as if it could be played and cannot, right at the door.
+
+**Finished when** a picture from any place in it is one that somebody would send to a friend, in the flat view as well, and when it comes from the same hand as the forest.
+
+**In the code.** `game/scripts/NovaArcadeHall.gml` is the plan, the section on the arcade in [VIEW.md](../engine/docs/VIEW.md) says how each thing is made. After every change in the plan run `engine/tools/arcade_light.py`, then `engine/tests/walks.py`, which walks to every thing and back, and `engine/tests/own_rooms.py`: every other room stays the author's.
 
 ## Moments: what a player remembers
 

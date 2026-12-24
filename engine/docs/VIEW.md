@@ -23,7 +23,7 @@ The game draws as always, with all of its scripts, as often and in the same orde
 | a | flat pictures | wall lights, switches, marks and other things that are part of a floor. Below the floors the tiles of the ceilings, and a cell for each solid thing | all | `scene`, `roofs`, `solid_things` |
 | b | page of figures | everybody who stands like a card, in a cell of its own. From that how round the parts of a body are | all | `figure_page` |
 |  | page of plants | a picture of every kind of tree, bush, tuft and flower. Only once, and again when it begins to rain or stops | smallest, light | `plant_page` |
-| c | structure | the skins of all surfaces: from where the drawing is read, how high it is there and how bright. Only when the camera has gone some way or something has changed. Solid things have a canvas of their own | all | `structure`, `skins`, `thing_skins` |
+| c | structure | the skins of all surfaces: from where the drawing is read, how high it is there and how bright. All of it when the camera has gone some way, and otherwise what has changed. Solid things have a canvas of their own | all | `structure`, `skins`, `thing_skins` |
 | d | water | how far every place in it is from the shore. Only when the camera has gone some way | all | `water` |
 | e | shadows | where something touches the floor, shadows of lamps and of the main light, seen from straight above | all | `shadows` |
 | f | light | how much light falls on the level floors | smallest, light | `light_map` |
@@ -36,28 +36,40 @@ The game draws as always, with all of its scripts, as often and in the same orde
 
 **From the back to the front.** There is no depth buffer, handhelds would have to pay for it and half transparent edges would need the order anyway. `Scene::draw_floors` draws this, always for all rooms that are seen:
 
-1. The glow behind the rooms or the night sky, and lava.
+1. The glow behind the rooms, what lies around and below them, or the night sky, and lava.
 2. The lower floor with its walls, what hangs on them, water that falls there, then what stands there.
 3. The upper floor with its walls, in the same way, and mist over wet ground.
 4. In rooms whose walls rise from the lower floor in one piece: what stands on the lower floor, and only now the walls between both.
 5. What stands on the upper floor, in the night of the forest with sheets of fog and the castle's torches in between, each in its row. Then once more, faintly, who is hidden by it (`Standing::draw_hidden`).
 6. What is over the player, like the frames of doors, and who stands on that.
 7. The tops of the walls, water that falls over an edge, signs on roofs, light in the air, and what flies above everything.
-8. Rain and sparks.
+8. Rain.
 
 What stands is sorted by the row of the floor that it touches. Scenery comes in rows of tiles, things between them (`each_from_the_back`). Whatever makes a new kind of thing has to find its place in this list, and never needs a second pass.
 
-**Canvases**
+**Canvases.** This is what every channel of them holds. All numbers go from 0 to 1.
 
-| Canvas | Pixels |
-| --- | --- |
-| flat pictures | six of 352 x 304, one pixel for each of the game: what the game's camera shows, 48 more on both sides and 56 above. Below them 120 rows for solid things |
-| shadows | two of 352 x 304, the lower floor on the left and the upper one on the right |
-| light | the same in the light quality, a quarter of that in both directions in the smallest |
-| structure | laid out like the flat pictures, 3 texels for each of their pixels in both directions, 33 MB. In the lighter qualities 2 with two bytes each, 7 MB |
-| water | three of 352 x 304, the shapes a quarter and half as fine in between |
-| mirror | two of 256 x 224, times 1 or 2 in both directions. In the lighter qualities one |
-| lens | two of 256 x 224, two of 128 x 112, on every screen, so that the blur looks the same everywhere |
+| Canvas | Pixels | Red, green, blue | Alpha |
+| --- | --- | --- | --- |
+| flat pictures (`atlas`) | six of 352 x 304, one pixel for each of the game: what the game's camera shows, 48 more on both sides and 56 above. Below them the stones of walls, 120 rows for solid things and the paints of what is built | the colour as the game draws it, so a dark room is dark in it, but without the black lines | whether something is drawn there |
+| ceilings (`roofs`), only where a room has none of stone | 32 of 24 x 24 | the tile of a room's ceiling, three by three times | whether something is drawn there |
+| page of figures (`figure_page`): the picture | 512 x 384, one for each of the game | the colour, black lines in a dark tone of what is beside them | whether something is drawn there |
+| and the shape of that, not in the smallest quality | the same | red and green: the slope to the right and down, 0.5 for none. Blue: how far it stands out from the lines around this part of the body | whether it is metal |
+| page of plants (`plant_page`), smallest and light | as fine as the scene | the colour in the tone of the area, with the light that falls on each leaf | how much of the pixel is covered |
+| structure (`structure`), full and best | laid out like the flat pictures, 3 texels for each of their pixels in both directions, 33 MB | red and green: from where the drawing is read, 0.5 for its own place, but on the ground how much it shines and what it is made of (see *The ground*). Blue: how high the surface is there | how much brighter than the drawing it is, 0.5 for as bright |
+| the same in smallest and light | 2 texels, two bytes for each, 7 MB | red and blue: from where the drawing is read. Green: how bright it is there, with the light from the top left in it | none |
+| prints in mud, full and best | one of 352 x 304 for the upper floor | red and green: the slope, 0.5 for none | how dry it is |
+| water (`water`) | three of 352 x 304: on both floors, and the lava. What it is made of is a quarter and half as fine | red: its shape. Green: the same with soft edges. Blue: how many of eight rows it is below the bank in the north | the shape with very soft edges, which is how far from the shore it is |
+| shadows (`shadows`) | two of 352 x 304, the lower floor on the left and the upper one on the right | red: where something touches the floor. Green: shadows of the first and third lamp, blue: of the second and fourth. In smallest and light green is the light that falls in through windows, and blue how much of its red the pane has kept | shadow of the main light |
+| what walls keep (`lamp_shade`) | both floors with 32 pixels more around them, a point for 4 x 4, in full and best for 2 x 2. All of it twice: for the first four lamps and for the others. In full and best the shaders find it on the canvas of the shadows, below them | how much is missing of the light of the first, second and third lamp | of the fourth |
+| what floors throw back (`thrown_light`) | both floors, a point for 8 x 8 pixels, in full and best for 4 x 4 and below the last one | half of that light | how much of the light from all sides gets there |
+| light (`light_map`), smallest and light | both floors like the shadows, in the smallest quality a quarter of that in both directions | half of the light that falls there | how much of the main light shines white there |
+| mirror (`mirror`) | two of 256 x 224, times 1 or 2 in both directions. In smallest and light one | what is seen in it, with its light | how much of the pixel is covered |
+| scene (`scene`) | see below. A very large one is made smaller once before the lens reads it | four fifths of the light that comes from there | the row of the picture in which it stands, 0 far away and 1 close by. Nothing in the smallest quality |
+| lens (`lens`): the scene out of focus | 256 x 224 on every screen, so that the blur looks the same everywhere | the scene, blurred | how much shines there |
+| and the air | 128 x 112 | what glow, halos and beams add | how thick mist is, only in full and best |
+
+What lies in textures that no canvas has made is written where they are made: noise, grain and leaves in `made_pictures.h`, how far the next wall is in `wall_map.h`, skins in `skin_texture.h`.
 
 The game says how large it shows the room (`NovaShownWidth`, `NovaShownHeight` of `oRender`). The finished picture has exactly these pixels, so nobody stretches it: `application_surface` and the game's own `NovaFrame` keep their logical sizes and get as many real pixels as it takes, not the same number across and down (`Graphics::set_detail`). How large the scene is before the lens depends on the quality (`fitting`):
 
@@ -96,13 +108,26 @@ The same step finds the scenery, what hangs on the walls, the liquids of both fl
 
 **A room with a ceiling has steep walls** (`walls`). The game draws a wall three tiles deep. Here it stands on the tile beside the floor: its face shows the drawing, and on it lies a level top with the tile of the ceiling. The camera looks over a wall south of a floor from behind, so that one is only 10 pixels high. One at the side leans back by 12 pixels, so that its drawing is seen. A room that has only the lower floor is `tall`: its walls are drawn six tiles deep and stand there as one. Around a lower floor under an upper one the walls end level with that one, in a ledge. Doorways are openings in the face. `wall_faces` and `wall_tops` make the quads. Whoever wants to know how high something is asks `Relief::height_at`.
 
+**The walls of a dungeon are built of stones** (`wall_courses`, `wall_runs`). Whoever looks along a wall at the side sees the ledges of its stones, not their fronts. So a wall is laid in courses that step back from its foot to its top, on all four sides, and the last one is the crown on its top. `wall_styles` says how each kind of dungeon does it: hewn blocks, round boulders, split rock, shells, stones that hang, bricks and rubble for the lower half of tall walls, and three steps for a low wall in the south, behind which nobody shall disappear. A stone is a small net with round edges. It has one of five tones of the game's own drawing, and what the game draws over a wall besides, a stain or a picture, is seen on it as it is. A run of wall ends in a corner of the room, at a corner that stands out, or upright beside a door, and joints never lie over each other.
+
+*No two stones are alike.* In its row one is longer than the next, one stands out a little and another has sunk back (`varied` and `stands` in `StoneCut`). What is finer than their faces is done for each pixel (`stone_shaders.h`): a corner of a stone says in the fraction of its u and v where on that stone it is (`WallCourses::kPlain`), so the shader knows how far the next joint and the next edge are. Joints are deep, dark and never straight, edges have chipped or are worn light. A picture that the view paints for itself gives all worked stone the same traces: chisel marks, flakes, small holes and a crack here and there (`make_grain`, its fourth part). Plain stone bodies show them, too, so pillars, doors and tables come from the same hand. On top of that something grows or lies on the stones, more of it in joints and on ledges: moss, sand, rust, dust, and in the rock of Moldorm a glow in its cracks (`wall_growth`). In the lighter qualities the joints and the light edges are left, without a single read of a picture.
+
+*Around a lower floor* the wall is as thick as the game draws it. Its bricks lie around that floor like those of the drawing, dark, so that nobody takes them for a floor (`WallFaces::find_brick`). The edge of an upper floor is built of the same ones. The top of a thick wall is filled with smaller and darker stones between those of its two sides (`WallFaces::find_fill`). What stands between two floors is high from its northern edge on (`Walls::raise_masses`).
+
+- *Cracks* (`wall_cracks`) are grooves with a lip that run over all courses. Some of them show where a bomb opens a wall, so they are as easy to find as in the flat picture.
+- *Pilasters* (`pilasters`, `models_pilasters`) stand on the floor before their wall. In the north they lean with it, and their rings stay level, so that they hide no floor. On a wall at the side they stand upright, a little before its foot, and carry a piece of its rim. In the south there is a post with a dark head in the low wall. They are as dark as the wall behind them.
+- *Doors* have a frame that stands out, two piers and a lintel (`door_frames`, `models_doors`). Every kind of dungeon has its own: gems, a grille, bones, rings, horns, beads, shells, timbers. In a low wall the piers lie beside the way and the lintel at its outer end, so that whoever goes through is seen. What closes them (`door_leaves`) stands back in the opening and moves: an iron shutter with a face goes up behind the lintel, the halves of a locked door turn around their hinges, and in a wall at the side, where one could not see that, they get narrow. `door_drawing` draws it with the way behind.
+- *Lights* (`wall_lights`) are a niche between two piers with two bowls of iron. What hangs in a corner of the room is cut where the next wall begins (`WallFrame::cut`).
+- *Rails* around upper floors (`rails`) and the *borders* of platforms (`borders`) are put together from pieces that go on from tile to tile. Every kind of dungeon has one form of post (`posts`) for its rail and its low doors. The ring of stones around the hole of the sewers is one as well (`rims`). The floor within it stays the drawing. The steps of a platform (`kStep`) are slabs that lie aslant on the floor, for the game has the platform no higher than what is around it. The *low walls* that divide a room (`parapets`) are built once for all their tiles, so their stones are of any length: a kerb, two courses and a coping, between pillars with a ball, a stud or a pyramid.
+- `tests/view_stones.cpp` looks at every kind from where the camera stands: no hole between two stones, and nothing that reaches out over the floor.
+
 **Everywhere else the ground slopes** (`slopes`): under the open sky and in caves. The distance to the nearest open floor becomes height.
 
-The lower floor rises to the upper one below every edge, so no gap opens. Stairs are bodies with steps (`stairs`).
+The lower floor rises to the upper one below every edge, so no gap opens. Stairs are laid of slabs between two stepped walls, between boulders in caves and between drums in the temple (`stairs`).
 
 Level floors are quads as long as a row of tiles of the same matter. *Light at their corners says nothing about the middle.* Everything that is worked out at corners has to be for faces that stand, and floors get theirs for each pixel or from a canvas.
 
-**Rooms** (`rooms`, `room_builder`): every room that touches the picture has a model. One that comes near is built ahead, a part of the work in every picture. A model is built anew if its tiles have changed, for example when a bomb opens a wall. The game writes tiles all the time, mostly the same ones again, so each model remembers a mark, one number made of all its tiles (`mark_of`), and only a room with another one is read again. A room that is entered or left fades (`RoomModel::present`).
+**Rooms** (`rooms`, `room_builder`): every room that touches the picture has a model. Those that come near are built ahead, a part of the work in every picture, and the one that the hero is nearest to comes first. A model is built anew if its tiles have changed, for example when a bomb opens a wall. The game writes tiles all the time, mostly the same ones again, so each model remembers a mark, one number made of all its tiles (`mark_of`), and only a room with another one is read again. Where a picture hangs on its wall and how much light walls keep from a place are found once for as long as the models are the same (`answers.h`): a hall full of things that stand still asks for them in every picture. A room that is entered or left fades (`RoomModel::present`).
 
 ## What a tile of the sheet means
 
@@ -112,42 +137,60 @@ Level floors are quads as long as a row of tiles of the same matter. *Light at t
 | --- | --- | --- |
 | `kFlat` | nothing, it stays painted on the floor. Everything that is not in the table | |
 | `kStand` | puts it upright on its lower edge, facing the camera, like a sprite | empty pixels between the picture and that edge |
-| `kBars` | the same, but only 0.83 times as high. So the bars of a prison cover as much of the floor behind them as in the flat picture, and the prisoner is seen over them | the same |
+| `kBars` | a piece of the front of a cell. The whole front is found and built at once (`jails`): a sill, bars of iron with two bands, and a beam as high as the walls. What is no whole front stands like `kStand`, but only 0.83 times as high. Either way the bars cover as much of the floor behind them as in the flat picture, and the prisoner is seen over them | the same |
 | `kFront` | the wall of a house or the front of a counter: upright, 1.65 times as high as its picture, because the drawing shows it from above | tiles down to its foot, 0 if the tiles below say it |
 | `kTop` | the level top above such a front, with sides | the height of its front in tiles |
 | `kRoof` | a top that slopes up from its edges | the same |
-| `kLow` | a rail or the border of a platform | |
+| `kLow` | a rail, a low wall, the border of a platform or the rim of a hole | |
 | `kSlope` | the side of the castle's outer wall, which leans outwards | the height of that wall |
 | `kLog` | one log of a bridge | 2 if it lies across the way |
 | `kBuilt` | a part of a bridge or a bank of the village, which are found and built as a whole | |
 | `kStairs`, `kSmall` | stairs, crystals and mushrooms. They have tables of their own | |
+| `kStep` | one of the steps before a platform | |
 
 The last number says on which layers this counts: the same tile can be a roof over the player and a wall below.
 
 **Whole pieces.** A table that is cut out along its drawing looks like a card. So `kPieceTable` (`pieces.cpp`) knows most of the furniture as a whole, with the parts it is made of (`solids.h`): boxes, round pots, balls, bars that lie, cards. Each part says which columns and rows of the picture are its top and which are its front. What is drawn becomes the top and the front, and the sides show the pixels at its edge, but not where the same piece stands beside it. `forms.cpp` does the same for things of the game that are as solid. `kUponTable` has what stands on furniture.
 
-**Turned and forged.** Pots, blocks, torches, carts, machines and the like have a shape of their own (`thing_shapes.cpp`, and `built_shapes.cpp` for the larger ones). `ShapeMaker` puts them together: `turn` lays rings around an upright axis, as a potter does, `draw_out` draws a line out from the left to the right side, as for a lid and its bands, `spread` is cloth, `add_wheel` a wheel, `add_spike` a spike. `lay_down` tips over what stands: so a roller is made, and it turns as far as it rolls. An edge is soft, sharp or a little round. The game's picture lies on the body so that from the camera it looks as drawn, without its black outline: a ring says which part it shows, or `fit` lays the picture over all of them. What is drawn only one pixel wide, like the rim of a pot, takes one colour, since a ring of pixels would not go around it. The camera, a mirror below and the light each see other sides, so a body has three lists of faces. `tests/view_shapes.cpp` tries every shape: no holes, nothing beside its picture, back to front. A piece of the room can have such a body, too: a block that can be pushed stands among others that are only tiles, and nobody shall see which one it is. The plate below a pot is so low (`kLies`) that the shadows on its floor fall on it. A higher body would only find its own there.
+**Turned and forged.** Pots, blocks, torches, carts, machines and the like have a shape of their own (`thing_shapes.cpp`, and `built_shapes.cpp` for the larger ones). `ShapeMaker` puts them together: `turn` lays rings around an upright axis, as a potter does, `draw_out` draws a line out from the left to the right side, as for a lid, its bands and the boards of a sign, `spread` is cloth, `add_wheel` a wheel, `add_spike` a spike. `lay_down` tips over what stands: so a roller is made, and it turns as far as it rolls. An edge is soft, sharp or a little round. The game's picture lies on the body so that from the camera it looks as drawn, without its black outline: a ring says which part it shows, or `fit` lays the picture over all of them. What is drawn only one pixel wide, like the golden rim of a pot, takes one colour, since a ring of pixels would not go around it, and is made thick enough to be seen. *A body is first the thing of the game.* Lay the flat picture beside it: its silhouette, its main colours and the ornament by which one knows it have to be there, the eyes of a skull, the lock of a block, every gem of a rock (`kGemRocks`). What a player knows by its colour, or shall find, keeps that in every area (`kKeeping`). The camera, a mirror below and the light each see other sides, so a body has three lists of faces. `tests/view_shapes.cpp` tries every shape: no holes, nothing beside its picture, back to front. A piece of the room can have such a body, too: a block that can be pushed stands among others that are only tiles, and nobody shall see which one it is. The plate below a pot is so low (`kLies`) that the shadows on its floor fall on it. A higher body would only find its own there.
 
 **Chests** (`chest`) are built of boards, bands, rivets and a lock, in the colours of their pictures, and have an inside. The lid turns around its hinges when the game changes the picture, for as long as he looks into it. Six kinds: the wooden one, the large one, three presents and the box of a key. The game's darkness is not in their paint, so `shown_at` says how much of one is seen in a dark room.
 
-**Modelled.** Furniture and hangings with a form of their own can have a model in `models_….cpp`, so far the banners and crests of the castle do. It is one function for each drawing, which puts it together with a `Modeller`: blocks with round edges, turned and tapered shapes, balls, rods, cords, plates with any outline and bent surfaces. Each part takes its colour from one pixel of the game's drawing, so the same model serves for every floor that has this drawing in other colours. The space it stands in says where it is: `space_on_floor`, or `space_on_wall` for all four walls. In the lighter qualities the same parts have fewer corners. To add one, write the function, enter it in the `FloorModels` of its floor and give the piece in `kPieceTable` the height of its top, since things that stand on it find their place through that.
+**Modelled.** The furniture of dungeons, what lies on it and what hangs on their walls have models in `models_….cpp`, one file for some floors each. It is one function for each drawing, which puts it together with a `Modeller`: blocks with round edges, turned and tapered shapes, balls, rods, cords, plates with any outline and bent surfaces. Each part takes its colour from one pixel of the game's drawing, so the same model serves for every floor that has this drawing in other colours. The space it stands in says where it is: `space_on_floor`, or `space_on_wall` for all four walls. In the lighter qualities the same parts have fewer corners. To add one, write the function, enter it in the `FloorModels` of its floor and give the piece in `kPieceTable` the height of its top, since things that stand on it find their place through that. Rooms have furniture either way round (`Prop::mirrored`): the model is built once and turned around with its picture. What a room has several times is built once and moved (`PropBuilder::place_model`). Pillars and statues (`models_pillars.cpp`) take the place of the floor tiles below them, so they have a foot of stone that covers all of these. The places where Link fuses Kinstones or charges his lamp (`models_stations.cpp`) are level on top, since he climbs them. The large carvings of the fortress and its blocks with a red mask are in `models_great.cpp`.
 
-**Painted by the view.** What has a colour of the view, and not one from the game's pictures, says so in its corners (`Props::kOnCanvas`, which `painted()` adds). The game's darkness is not in that colour. So the shaders of bodies and of their mirrored pictures get to know the round lights that the game draws in its dark rooms (`Lighting::patches`), and make it as dark as the picture of the floor beside it, for every pixel, in the lighter qualities for every corner. Such a body has no drawn shades either, so what looks towards these lamps gets more of their light than a floor, and what turns away less. Nothing is to be done for that when a new body is built.
+*Pale stone steps back.* Many drawings have far lighter stones for doors, pillars, rails and lights than for the walls. The view leaves them less light (`kQuiet` in `carvings.h`), and the palest colour of a drawing is only for edges. Otherwise a rail would be the brightest thing in its room.
+
+**Painted by the view.** What has a colour of the view, and not one from the game's pictures, says so in its corners (`Props::kOnCanvas`, which `painted()` adds). The game's darkness is not in that colour. So the shaders of bodies and of their mirrored pictures get to know the round lights that the game draws in its dark rooms (`Lighting::patches`), and make it as dark as the picture of the floor beside it, for every pixel, in the lighter qualities for every corner. Such a body has no drawn shades either, so what looks towards these lamps gets more of their light than a floor, and what turns away less. Nothing is to be done for that when a new body is built. These lights have the colours of the game's: beside a red one grey stone is dark and red. The tops of walls and the stones around a lower floor get their darkness in the same way.
 
 **The village is built, not drawn.** Of a house the tiles only say where it stands, how large its roof is, what covers it, and where its front has a door and windows (`find_houses`). The rest is put together with a `Modeller`:
 
 | What | Where | How |
 | --- | --- | --- |
-| Fronts | `house_fronts` | timber and plaster on field stones, rubble, cut blocks or reed. Small panes that glow, shutters in the colour of the roof, flowers before some windows, a lantern beside the door |
-| Roofs | `house_roofs` | four slopes or a gable, caps on every ridge, rafters below the eaves, a chimney. Old ridges hang through a little. A deep house has two roofs, one behind the other, with windows in the front one |
+| Fronts | `house_fronts` | timber and plaster on field stones, rubble, cut blocks or reed. Small panes that glow, shutters in the colour of the roof, flowers before some windows, a lantern beside the door. Where the wall is free for long enough washing hangs below the eaves |
+| Roofs | `house_roofs` | four slopes or a gable, caps on every ridge, rafters below the eaves, a chimney (`Props::chimneys` says where its smoke comes out). Old ridges hang through a little. A deep house has two roofs, one behind the other, with windows in the front one. On one or two of them sits a cat |
 | Signs of shops, doors | `village_signs` | things of the game with a body (`forms.cpp`). A sign finds its height through `Props::roofs` |
 | Statues, graves, the gate, the weathercock | `village_stone` | pieces of `kPieceTable` that `find_village_body` knows. Only three quarters of their tiles have to be there, because the level has a wrong one here and there |
 | Troughs, benches, fences | `village_wood` | the same |
 | Palisades, bridges, the stakes along the river | `palisades`, `bridges` | found by their tiles and built as a whole |
+| Tables, beds, shelves, counters, stoves, barrels, boulders | `furniture_…` | the same table. Each kind has one body, and the game's room says how it is turned (`PropCell::turned`, for those that the level has as in a mirror) |
+| What stands on them | `furniture_things` | by the first tile in `kUponTable`, on the height that the body below it has there |
+| Portrait, skull, masks | `trophies` | hang on the wall like the banners of the castle |
+
+A body is only as good as the piece it stands for: the game walks on its tiles and lays things on its top, so it is neither wider nor higher than the picture, and `tests/view_houses.cpp` tries both for each of them. Its seed is its place in the room, so two tables of one kind differ in their boards and scratches, but not in their form.
+
+**The mines** are built the same way, of rock that breaks into flat faces (`rocks`):
+
+| What | Where | How |
+| --- | --- | --- |
+| Tracks | `tracks` | iron on sleepers, with bends. Where no floor is below them, beams and trestles carry them |
+| Crystals | `crystals` | six sides and a point, each side cut flat. They grow out of the wall in groups (`add_grown_crystals`), or stand on the floor. Their light on the rock is a soft quad behind them (`kGleams`), which all come first, or it would lie over the crystal beside it |
+| Fires in rings of rocks | `coal_pits` | the tiles of the rim say how large one is. The rocks are black with soot, and what looks at the coals has their light (`Fireside`). Paint in a fire has to be dark: the game's lamp over it is stronger than any other light |
+| Bridges of logs | `logs` | each log by itself, on two ropes |
+| Stones of the walls | `wall_stones` | the style `kRock`: no courses, but broken rock with edges |
 
 Single tiles of a roof are no geometry. `lay_tiles` in `body_shaders.h` finds the row, the tile, its shade and the moss on it from the place on the slope, so they are as fine as everything else in every window. Moss and lichen on old stone (`kMossy`) come from there as well. Their colours are those of the game's tiles, from a paint box on the canvas with the flat pictures (`paint_box`): a house reaches far beyond the part of the room that is in the picture, and beyond it there would be no tile to take a colour from. The front of a house is drawn before whoever stands in its doorway, and its roof after him (`Props::Wall`).
 
-**What it is made of** (`matter.h`): stone, wood, iron and so on, 27 kinds. Each has how much it shines and how sharply, how high its drawing stands out, and which of the four fine structures it shows. `kPatches` gives the tiles of the sheet their matter, `kMadeOf` in `thing_types.cpp` the things.
+**What it is made of** (`matter.h`): stone, wood, iron and so on, 29 kinds. Each has how much it shines and how sharply, how high its drawing stands out, and which of the four fine structures it shows. `kPatches` gives the tiles of the sheet their matter, `kMadeOf` in `thing_types.cpp` the things.
 
 **Adding a piece of scenery**
 
@@ -184,7 +227,7 @@ Floors, walls and doors of a new set of tiles are found by `is_wall` and `is_doo
 
 **Every area has plants of its own** (`flora`). The game draws one bush and one kind of flowers for all floors. Here the bush that Link cuts and carries is round and clipped in the castle, a cushion of moss in the basement and the prison, dead in the catacombs, reeds in the sewers, lush in the village, a rosette of thick leaves in the desert, torn and half yellow in the ruins, broad and blue green in the water temple, pale in the mines, thorny in the cold and violet in the fortress, and the flowers have a colour of their own everywhere. `kFloras` says for each floor which kind it is, its colours, and what grows by the wayside. The colours are given to the shaders with the floor (`Look::put_plants`), so a plant costs the same on all of them, and the page of plants is drawn again on another floor. All colours outside the forest are a little closer together (`Flora::calm`).
 
-**By the wayside** (`wayside`), on ground without a lawn, there is dry grass, moss and a few stones: at the edge of a path, at the foot of walls and fences, between cobbles. Some places have much of it, long stretches have nothing, and nothing is higher than a knee. In dungeons only moss grows, in the colour of the area, in the ruins and the sewers also grass between the slabs. `growth` knows the edges of the paths. Houses have none of it. In a dark room it gets only the light of lamps (`Strength.z`), as everything else there.
+**By the wayside** (`wayside`), on ground without a lawn, there is dry grass, moss and a few stones: at the edge of a path, at the foot of walls and fences, between cobbles. Some places have much of it, long stretches have nothing, and nothing is higher than a knee. In dungeons only moss grows, in the colour of the area, in the ruins and the sewers also grass between the slabs. `growth` knows the edges of the paths. Houses have none of it. In the village a few petals lie before every bush in blossom, and here and there a leaf. In a dark room all of it gets only the light of lamps (`Strength.z`), as everything else there. *No edge of grass is a line*: blades hang over it where it falls to the side, and grow out of the rock right below it where one looks at it from the south (`grow_cliff`).
 
 **A crown** (`crowns`) is not one ball: some boughs bulge and leave dark gaps between them, each has a time of its own in the wind, and its leaves have three sizes. There are `kTreeVariants` of every tree, and a place in the room chooses one. A gust pushes the crown away, it stays there and swings back. The foot of a trunk never moves.
 
@@ -198,7 +241,7 @@ The game's drawings have 16 x 16 pixels, and what the view builds itself is as f
 
 **A skin is a map and no picture.** It is three times as fine as the game's pixels, in the lighter qualities twice, and says for each of its texels from where the flat picture is read, how high the surface is there, and how much brighter it is than the drawing. So the picture stays the canvas that the game draws, with its darkness, its palettes and everything that happens there.
 
-`Skins` makes it room by room, in small steps before every picture: first for the rooms that one sees, then for those that come near. How long a step takes is counted and not measured, 3 ms at most while a room is seen without its skin, so that a scene looks the same whenever it is played. Until the skin is there the room stays as it is drawn. It comes when every drawing in the room is painted **once**, a quarter of a second after one has come in, and a better one when each is painted for every place of the pattern. In a large room, like those of the village, what one sees comes first. `SkinStore` keeps what is painted, so a room that one comes back to has its skin at once, and `SkinPages` brings it to the graphics processor. What moves has no skin, and nothing of the stones below shows through it: tiles with several pictures, and the moving floors, which the game draws over the floor of the room (`leave`). For each of the flat pictures
+`Skins` makes it room by room, in small steps before every picture: first for the rooms that one sees, then for those that come near. How long a step takes is counted and not measured, 3 ms at most while a room is seen without its skin, so that a scene looks the same whenever it is played. The program itself also measures how much slower a device is, and does less at once there (`SpareTime`): a room gets its skin some pictures later, and hardly one of them comes late for it. Until the skin is there the room stays as it is drawn. It comes when every drawing in the room is painted **once**, a quarter of a second after one has come in or half a second in the largest rooms, and a better one when each is painted for every place of the pattern. In a large room, like those of the village, what one sees comes first. `SkinStore` keeps what is painted, so a room that one comes back to has its skin at once, and `SkinPages` brings it to the graphics processor. What moves has no skin, and nothing of the stones below shows through it: tiles with several pictures, and the moving floors, which the game draws over the floor of the room (`leave`). For each of the flat pictures
 
 1. `RoomPicture` lays the tiles over each other on the processor, the way the game does.
 2. `Outlines` takes the **black lines** away. A line is what is dark and so thin that it is gone if everything dark is taken off that has no room for 3 x 3 pixels. Every pixel of one gets the colour of what it belongs to, and the skin has a groove there in a darker tone of that. A line stands for shade, and this world has its own.
@@ -208,17 +251,61 @@ The game's drawings have 16 x 16 pixels, and what the view builds itself is as f
 
 What the second and the third step change has to be in the flat pictures themselves. `Skins::draw_over` lays it over each of the game's maps when that has just been drawn, with the game's own shader, so it gets dark with the room.
 
-`Structure` lays the skins of all rooms in the picture onto a canvas like that of the flat pictures. `read_skin` in `skin_shaders.h` is all that a shader needs: it gives the place where to read the picture, and `slope_there` and `depth_there()` for the light. The lighter qualities get two bytes for a texel and don't ask how high it is. For them the light on that, from the top left, is in its brightness already.
+`Structure` lays the skins of all rooms in the picture onto a canvas like that of the flat pictures. A room that has got another skin is painted again there, only on those of the flat pictures that show something of it (`Skins::places_of`), and so is every place that the game draws over since the last picture or does no more. All of it is when the camera has gone some way: 30 pixels to a side or 15 up or down, because the flat pictures show that much more than the camera, and the canvas begins a little further on where it goes. While no room in the picture has a skin nothing is painted at all, except for the ground in the two best qualities, which has its own from the first picture on. The shader gets a single pixel then, repeated everywhere, that stays the square that it is. `read_skin` in `skin_shaders.h` is all that a shader needs: it gives the place where to read the picture, and `slope_there` and `depth_there()` for the light. The lighter qualities get two bytes for a texel and don't ask how high it is. For them the light on that, from the top left, is in its brightness already.
 
 **Things** that belong to the world, pots, blocks, bushes that are cut to a ball, have pictures of their own in the game, and nobody knows these before one is seen. `ThingSkins` reads one back when the next picture begins, makes its skin, and all that look the same share it.
 
 **What you can do with it**
 
-- *Choose the hand for a tile.* It is treated like what it is made of (`kPatches` in `sheet.cpp`, `matter.h`). For letters, signs and small dots that tell the player something there is `Hand::kClear` in the table of `skin_hands.cpp`, which leaves their lines and has no structure.
+- *Choose the hand for a tile.* It is treated like what it is made of (`kPatches` in `sheet.cpp`, `matter.h`). For letters, signs and small dots that tell the player something there is `Hand::kClear` in the table of `skin_hands.cpp`, which leaves their lines and has no structure. `Hand::kShelf` leaves the shade between dishes, books and bottles, which is no line either. Nor is that between rocks that lie upon each other, `Hand::kRocks`. And `bands_of` says which pixels of a tile are iron bands, whatever the drawing shows there: barrels have some.
 - *Leave something out.* `Hand::kSquares` in the same table keeps every pixel of a tile as it is. For what the game draws onto a floor or a wall in this picture there is `Structure::leave(place, part of the room)`. Tiles that move, what grows and water never had a skin.
-- *Give a matter another structure.* `FineStructures::of` says which one it has, and a new one is a function of a place that gives a height and a tone. How much the tones of its parts differ is in `much_of` in `own_tones.cpp`. Both change how light a thing is, but never its hue: that belongs to the light of the area.
+- *Give a matter another structure.* `FineStructures::of` says which one it has, and a new one is a function of a place that gives a height and a tone. How much the tones of its parts differ is in `much_of` in `own_tones.cpp`. Both change how light a thing is, but never its hue: that belongs to the light of the area. Walls, their tops, door frames and furniture that are built of plain bodies have no skin. They get the same structures from a repeated picture (`make_grain` in `made_pictures.cpp`), and `matter.h` says how much of which.
 - *Paint finer than the game's pixels.* Whoever paints pictures for a room himself (`RoomModel::stone_picture`) can give the skin with it: `RoomModel::stone_skin`, `SkinPainter::kBestFine` texels for a pixel in both directions, with the channels of `SkinPainter::kLevel`. Then nothing is made up for it.
 - *Look at it.* A pattern belongs to its place in the room and never to time or the camera, or it swims.
+
+## The ground
+
+What one walks on is the largest surface of every picture. It has a place of its own in this view, `ground_*`, because a skin that is made from the drawing alone stays a print. The drawing says which stones lie where and what pattern a floor has. How they are cut, laid and worn, what lies between them and what has gathered in the corners is made here, room by room, and no stone is there twice.
+
+1. `ground_reader` finds it in the tiles: which pixels are ground and of what **kind**, which stones the drawing has there with their outlines, and what goes on below blood, bones and leaves. Its tables name the tiles. Whatever is not in them keeps the skin that everything has. A path lies over the ground of a garden, a cave or a mine, and ends softly in it.
+2. `ground_use` finds out how it is used: how far the next wall is, what lies in corners, and where one walks from door to door. There stones are smooth and shine, joints are full of dust, pile lies flat and sand is trodden. *The middle of a room is quiet, and what is rich lies along its walls.*
+3. `ground_slabs` lays the stones, each with its own outline, tilt, height and tone. The edge of each runs halfway to its neighbours (`kShared`), as it is drawn (`kDrawn`), in rows (`kCourses`) or like scales (`kScaly`). Fewer stones than the drawing has are larger ones (`fewer`), and how many are missing may change from place to place (`patchy`).
+4. `ground_looks`, with `ground_soft` for sand and earth and `ground_cloth` for carpets and inlays, says for every texel how high it is, how much it shines, whether it is metal, and its colour. `ground_litter` lays straw, leaves, bones, shells, chips, ore and roots along the walls, `ground_remains` the blood and the bones that the game has drawn.
+5. `ground_painter` puts all of it together and makes a picture with one pixel for each of the game and a skin that is three times as fine, twice in the lighter qualities. A room that is only near is painted before each picture for a millisecond or two, which is counted in texels and not measured. So whatever has to be known of the whole room is a step of its own there (`GroundPainter::prepare`), and none of them may be long. What is finished goes to the graphics processor in strips, and a room that is built anew while one walks on the same tiles keeps all of it (`PaintedGround`).
+
+`Scene::lay_ground` lays the picture over that of the game's floor when this has just been drawn, with the game's own shader, so it gets dark with the room and everything the game draws on it lies above it. `Structure` lays the skin below those of all other tiles. Where nothing but ground is seen, a room needs no other one there.
+
+**What is a body** and not only a height in the skin (`ground_form`, `ReliefBuilder::set_ground`): a carpet is 1.4 pixels thick, sand lies in long waves and in heaps against the walls (in small pieces there, or one would see the corners of tiles in their outline), blades stand on a sunk plate. `Rooms::ground_at` knows these heights, so feet, shadows, things and drops are on them. Nothing else is higher than a pixel.
+
+**A pit** is the darkest thing on its floor, however small it is. Its sides go down in stones of the same hand as the walls, with the light of the room on them, and then fade into black (`out_of_pit` in the shader), never into haze or into the colour of the air. In caves these are boulders (`WallStones::side`). Its rim is as light as the floor beside it, and as dark in a dark room.
+
+**What the game lays there as a thing**, floors that move, switches for feet and warps, has a picture and a skin of ours as well: `ground_pieces` paints them, `Things::find_piece` finds them, and `floor_pieces` lays them in place of the game's drawing, but only on ground that we have painted. `HdView::lay_piece` does that in the middle of the game's own drawing, so they get dark with the room. The picture of a floor that moves has no pattern along its way. Its skin says where it goes (`GroundStyle::moves`), and the shader moves that by the way the game has gone (`Moved`), so its lines stay sharp. No light that has been in water plays on it, or one would not see where it goes.
+
+**What the skin of the ground says.** Its matter is `kGround`. Red is how much it shines and green whether it is metal, both from the middle up. Below the middle green is light of its own, for warps and embers. Red says there how soft it is: feet sink into sand, dust and carpets and leave prints. Further below it says that a floor moves, and where to. Blue is how high it is, alpha how bright. In a dark room light of its own is only seen where a lamp has found it, or it would give away what the game hides.
+
+**What it looks like** is a table, `ground_styles.cpp`, with a line for each kind: the stones, their shape and tint, the joint, what creeps over it, what lies about, how damp it is. Colours in it are nearly grey, the area's come from its tone and its light.
+
+| Floor | Its ground |
+| --- | --- |
+| 1 | cut slabs of cool stone, polished on the ways, in the lower halls with a line around each; red carpets with golden cords, an inlay of red stones in brass |
+| 2 | round cobbles in wet earth, moss and puddles, water that trickles along the walls |
+| 3 | small flags as close together as in the drawing, sunk in and leaning, straw in the corners, in the lower cells moss and water between them |
+| 4 | old slabs with the last of a woven pattern, dust that keeps the prints of feet, bones |
+| 5 | bricks under a green film, water in the hollows |
+| 6 | trodden earth with pebbles, a pavement of field stones, single stones as steps, boards in the houses and rugs with fringes |
+| 7 | sand in waves, which keeps the prints of feet (`GroundStyle::keeps`, `prints`), and under it turquoise tiles |
+| 8 | large violet slabs, broken to pieces in one place and gone in another, where earth and moss have come up, roots that come out below the walls, leaves and chips |
+| 9 | glazed tiles, like shells and like the back of a fish, under a film of water |
+| 10 | rough rock and gravel, trodden smooth between the rails, soot, coal, a little ore. Beside lava its cracks glow |
+| 11 | sharp plates of basalt, with embers in the widest joints where nobody walks |
+| 12 | dark marble with silver between the slabs |
+| 13 | slates that lie over each other, loose at the edge of nothing |
+
+*Another floor for an area* is another line in the table. *Another kind of tile* needs one in `ground_reader.cpp` first. `tests/view_ground.cpp` paints every kind and tries what must hold for all of them: nothing so high or so deep that a foot hangs in the air, the same picture every time, the same colours in every quality.
+
+**What has points** (`Matter::kBlade`, `blade_shaders.h`): the blades in a floor, blocks with spikes, standing or moving, and rollers. The game draws them nearly white on black, so that one sees them from the other end of the room, and so they are here. Every part has the colour of one pixel of the game's picture. It takes on neither the tone of an area nor the colour of a lamp, and is light on the side towards us wherever the lamps are: polished steel in which one sees the whole room. Where the game is dark they are as dark as there. A blade in the floor is a quad that turns to us, two for a tile, where the game draws them (`GroundForm::kBlades`). The shader gives it its form: one side in the light, one in the shade, a glint on the point and a thin line of shade beside it. They stand on a plate that is darker than any floor. The box of a block is dark, and its points lie before it. Outlines cannot be read for that: they are gone from the pictures of things. `beyond.py tell` says how far each of them is from the floor around it. None may fall below the flat view.
+
+**It never lies.** What moves, a hole, a switch and spikes have to be seen before anything else on a floor. What the game draws over it stays as it is drawn (`Structure::leave`). A stone has a crack only beside a wall, so that nobody takes it for a floor that breaks, and no puddle is so small and round that it looks like a hole (`GroundPainter::drain`), nor so dark: water shows what little light there is (`flood` in `ground_looks.cpp`).
 
 ## Things
 
@@ -236,6 +323,7 @@ What the second and the third step change has to be in the flat pictures themsel
 | `kInFlight` | those of them that lie in the air like an arrow, and how high |
 | `kSorted` | the game itself draws these by their position and not by their layer |
 | `kFalling` | rain and leaves, which no lamp lights |
+| `kHovering` | the game draws its shadow first and itself over it (`ThingType::hovers`): it stands where that shadow lies, however the game changes its layer |
 | `kHosts` | its picture may show somebody else beside it: who plays at an arcade machine or pushes a cart. That one stands by himself here |
 
 Where something stands comes from its layer, its height from the relief there. Shadows and mirrored pictures begin at the lowest pixel of its drawing. What flies over both floors glides from one height to the other, and what flies over furniture is in front of it. A shot hits a wall as high as it flew. Who walks through a door is seen as deep as the opening goes, and then no more (`Stand::inside`). Whoever crosses a bridge of logs walks on the logs.
@@ -246,15 +334,17 @@ Everybody who moves is a card with the game's own drawing, always turned to the 
 
 **Taking a picture apart.** What a Draw event draws is one figure, however many sprites or scripts it takes, also if another object runs it. `HdView::leave_out` hears of every sprite in it. It leaves out the game's round shadows and the rings around who stands in water, for which the view has something better, and cuts the rest into pieces where one drawing shows things that stand in different places: a guest at an arcade, the player's shield and bow (`kGear`), every link of a chain (`kLink`).
 
-**The page** (`figure_page`). Each figure gets a cell of its own, in which one pixel is one of the game, and four if it is turned or stretched. Everything after that needs one quad for a figure, in the scene, in every shadow and in mirrors. From the drawing the page works out
+**The page** (`figure_page`). Each figure gets a cell of its own, in which one pixel is one of the game, and four if it is turned or stretched. Everything after that needs one quad for a figure, in the scene, in every shadow and in mirrors. Only a cell with another drawing than before is drawn and worked out again (`kept_cells.h`): most of those who stand around have the same one for a while, and who walks only changes it from step to step. The canvas with the drawings of solid things does the same. `Graphics::picture_of` makes one number of all that a drawing depends on, and says 0 where nobody can know, for example if it shows a surface. From the drawing the page works out
 
 - its colours, without the black of the lines around it: they become a dark tone of what lies beside them, so they take part in the light
 - how high every pixel lies, from the way to the nearest line, and out of that a slope. So each part of a body is round in itself, a face, an arm, a hat
 - where metal is, for those in `kArmed`: what is grey or golden
 
-**The card** (`Figures::draw_card`, `kCardFull`) has a front and, a little behind it, a dark side of one to two pixels. Its light is that of everything else: the main light, the nearest lamps, the sky above and the floor below. `FigureMatter` says what somebody is like: gloss, metal, fine structure, how far light goes through, light of his own. It comes from `kMadeOf` and `kClear` and from what happens to him (`Stand::Condition`): frozen in a block of ice, burning, shocked, turned to stone. `kStatues` are grey stone as long as they sleep, and take on their colours when they wake up.
+**The card** (`Figures::draw_card`, `kCardFull`) has a front and, a little behind it, a dark side of one to two pixels. Its light is that of everything else: the main light, the nearest lamps, the sky above and the floor below. `FigureMatter` says what somebody is like: gloss, metal, fine structure, how far light goes through, light of his own. How much light there may be at most is one number for all of him (`FigureLight::limit`), not one for each pixel, or his two sides would be the same beside a lamp. The same number raises all of his light where too little of it reaches the side that he turns to the eye, with a lamp behind him or in a dim room: everybody is about as light as in the flat view. `FigureMatter` comes from `kMadeOf` and `kClear` and from what happens to him (`Stand::Condition`): frozen in a block of ice, burning, shocked, turned to stone. `kStatues` shine like stone as long as they sleep, and like what they are made of once they wake up. Their colours are the game's all the time, only a little paler while they sleep.
 
-**On the ground.** A figure has three shadows: a dark place where it touches the floor, its own shape away from the main light, and that away from every near lamp. Shapes get softer and lighter with their height, and climb the walls and steps behind (`climbing` in the shader of the relief: a place on a wall looks up the point of the floor to which its light would go on). What flies throws its shadow where it would come down, so one sees how high it is. What wades is cut at the surface (`Stand::Wading`): its legs are seen through the water, a wet line runs along it, and a ring around it. On its way through a wall it is seen through the opening only.
+**In its place.** A figure keeps its own colours on every floor, it does not pass through the tone of the area. What ties it to the place is the shade: its black lines (`Shade` in `kPaintFragment`) and its side away from the light have the colour of the light from everywhere, and only where a lamp, a window or the moon reaches it does it become warm or white. In dark rooms the game has already lit its drawings, in red light too: `take_colour_away` leaves them as dark as the game made them, or else one would see who hides, but takes most of the colour of that light out again. `kept` makes bright colours brighter without making them pale, and what is white on a figure is a little lighter than any stone may be (`crest`). Shade and tones bring a figure closer to its floor than in the flat view. So everybody is a little lighter than the room, no coloured light makes him darker than white light would, and no light reaches his black lines (`under_light`): with that he stands out from the floor on average as well as in the flat view, also in grey. The glow that the lens adds spares dark lines before something bright for the same reason.
+
+**On the ground.** A figure has three shadows: a dark place where it touches the floor, its own shape away from the main light, and that away from every near lamp. The dark place is laid onto the floor after all light on it has been limited, or else nobody would stand on it below a strong lamp. Shapes get softer and lighter with their height, and climb the walls and steps behind (`climbing` in the shader of the relief: a place on a wall looks up the point of the floor to which its light would go on). What flies throws its shadow where it would come down, so one sees how high it is. What wades is cut at the surface (`Stand::Wading`): its legs are seen through the water, a wet line runs along it, and a ring around it. On its way through a wall it is seen through the opening only.
 
 **The two lighter qualities** have the same shapes: the light one a main light and the strongest lamp from their sides, the smallest one light for the whole figure, brighter towards the top. `light_on` works it out for each figure.
 
@@ -270,7 +360,7 @@ Everybody who moves is a card with the game's own drawing, always turned to the 
 
 ## Water and lava
 
-`water` takes the shape of the game's own tiles and finds the way to the shore, for both floors side by side. The shader of the relief paints the surface with it (`water_shaders.h`): the bed that is seen through it, a bank in the north, foam at the shore, a web of light on the bed, rings. Lava is drawn before the lower floor and shines through where that is open.
+`water` takes the shape of the game's own tiles and finds the way to the shore, for both floors side by side. The shader of the relief paints the surface with it (`water_shaders.h`): the bed that is seen through it, a bank in the north, foam at the shore, a web of light on the bed, rings. Lava is drawn before the lower floor and shines through where that is open. The red edge that the game draws around it is left out (`Sheet::is_lava_edge`). In the flat picture most of the broken edge around it lies below the walls, whose slopes take more room there. So lava goes on below that edge (`RoomModels::is_over_lava`), and the rock beside it shows the brown tiles instead of the red ones (`Sheet::cooled`): it is red here because the lava lights it. That light comes from a few places over it, no further apart than one reaches (`light_by_lava` in `room_builder`).
 
 **Every water is one of its own** (`look_of`): its colours, how clear it is, how fast it runs, how rough it is, and how soon one loses sight of its bed. It is clear only close to the shore. *What shines on it is a light that it mirrors*, and small waves break that into short strokes that lie one below the other (`kStrokes`), in the colour of the light that falls there. White comes only from water that is torn.
 
@@ -286,15 +376,15 @@ All qualities pour the same water. The smallest has the colour of the stones on 
 
 **Lamps.** The game keeps up to 48 lights for each room and one for Link in the dark. Torches are white there and become warm here. A lit room also gets some light in its middle, a house daylight at its door, and Link a small lamp in the rain, which the flat picture does not have. The eight strongest near the picture count (`lamps`). One that comes or goes fades, and four of them throw shadows. The light comes from a place a little above the flame, so that it reaches the wall behind it, but its halo is around the flame. One that stands on scenery itself throws only the shadows of figures.
 
-**Dark rooms** (`Rooms[i].Lighting`) already have the game's own light in their flat pictures, exactly as far as it reaches. There the view adds nothing: its main light, haze, glow and the look of water fade out, only shadows and warmth of the lamps stay.
+**Dark rooms** (`Rooms[i].Lighting`) already have the game's own light in their flat pictures, exactly as far as it reaches. There the view adds nothing: its main light, haze, glow and the look of water fade out, only shadows and warmth of the lamps stay. It is one lamp everywhere: where it reaches, its light takes the place of the light from everywhere (`with_lamps`), and stone near it turns warm whatever its colour is (`warmed`). Further out everything has the hue of the area and is as light as in the flat view (`in_a_dark_room`), so whatever that shows is found here, too. All of this law is in `dark_rooms`, and its test holds it to that. What we put over that picture does not have this darkness in it. Bodies get it by themselves (*Painted by the view*). The stones on tops and ledges and the sides of pits show only where lamps shine (`shown_there`), and what lies in a pit not even faintly elsewhere. All else, a chest, a glint, a bubble, takes only as much light as `Lighting::shown_at` says of its place, or it gives away what the dark hides. There a lamp of the game reaches 64 pixels times its size, measured in the flat view, and lights all the rest of its room with a hundredth of that. Rooms with many lamps live on it (`Lighting::everywhere`).
 
-**Moods** (`kMoods`): light from everywhere and from one side, the glow behind the room, haze, beams, colours of the finished picture, and how much there is of polish, leaves, clouds, mist and so on. There is one for each floor 0 to 13, the night in the rain and houses. Boss rooms make that of their floor harder and redder, the rooms in which the game saves warmer and calmer. All of a mood are numbers of the same kind, so two can be mixed: while the camera moves from one room to the next, the air has a part of both, as much as is seen of each.
+**Moods** (`kMoods`): light from everywhere and from one side, the glow behind the room, haze, beams, colours of the finished picture, and how much there is of polish, leaves, clouds, mist and so on. Between walls also how much falls in through windows and in which colour, and how much there is without them. There is one for each floor 0 to 13, the night in the rain and houses. Boss rooms make that of their floor harder and redder, the rooms in which the game saves warmer and calmer. All of a mood are numbers of the same kind, so two can be mixed: while the camera moves from one room to the next, the air has a part of both, as much as is seen of each.
 
 **What a surface does with it** (`kLight`, `kDull`, `kShine` in `shaders.h`): what is dull, what shines, and the surroundings that are seen in what is polished. All shaders ask the same functions, so a pot on a floor looks as if it stood there.
 
-**Limits.** Too much light at one place would turn everything white, so the sum is limited softly (`limited`, `shoulder`). A figure gets at least 0.88 of its light in every colour, so that a red lamp does not hide a green tunic, and the edge towards the strongest lamp is brighter.
+**Limits.** Too much light at one place would turn everything white, so the sum is limited softly (`limited`, `shoulder`). The light on a figure has at least 0.78 of its strongest colour in every other one where a lamp reaches it, so that a red one does not hide a green tunic, and 0.50 in the shade.
 
-**The shaders** are texts in the headers `*_shaders.h`. `shader_set.cpp` puts them together from their pieces for each quality: `FULL` is defined in the two upper ones, `BEST` in the uppermost, `SMALL` in the smallest. Things that the game draws with its own shader `shd_PixelRender` get a second version of that, with our light behind it. Rules: GLSL ES 1.00, at most eight textures and eight varyings, only ASCII, `smoothstep` from the lower to the higher edge, repeated textures with powers of two.
+**The shaders** are texts in the headers `*_shaders.h`. `shader_set.cpp` puts them together from their pieces for each quality: `FULL` is defined in the two upper ones, `BEST` in the uppermost, `SMALL` in the smallest, each only where a text asks for it. What comes out the same in two qualities is one shader, and a change of the quality clears its uniforms. Things that the game draws with its own shader `shd_PixelRender` get a second version of that, with our light behind it. Rules: GLSL ES 1.00, at most eight textures (and one more for the corners where `Graphics::corners_read()` says so) and eight varyings, only ASCII, `smoothstep` from the lower to the higher edge, repeated textures with powers of two.
 
 ### The tone of an area
 
@@ -304,13 +394,37 @@ A `Tone` (`tones.h`) says what becomes of white and of the six full colours. Eve
 
 **Where it is set.** `kTones` in `tones.cpp` has one line for each floor 0 to 13, `kHouse` the one for houses and shops. `Lighting::update_room` puts it into the room, `Look::put_room` hands it to the shaders. The colours that an area shall have in the end stand in the table of the areas ([DIRECTION.md](../../docs/DIRECTION.md)), and the lines of `kTones` are worked out from them. The forest and its night have `plain_tone()`, which changes nothing.
 
-**A new shader** needs three things: `kFamily` in the shader of corners, where `find_family(number of the matter)` takes along how this matter behaves, `kToned` in that of pixels, and there `colour = toned(colour, family)` once, on the bare colour, before any light. Before drawing, `Look::put_matter` and `Look::put_room` set the numbers. What is worked out on the processor asks `toned(room.tone, colour, matter)`.
+**A new shader** needs three things: `kFamily` in the shader of corners, where `find_family(number of the matter)` takes along how this matter behaves, `kToned` in that of pixels, and there `colour = toned(colour, family)` once, on the bare colour, before any light. In the light of a flame `warmed(colour, family, light)` follows. Before drawing, `Look::put_matter` and `Look::put_room` set the numbers. What is worked out on the processor asks `toned(room.tone, colour, matter)`.
 
-**A new matter** gets a line in `kFamilies`: `much`, how much of the tone it takes on, `full`, how full of colour, and `light`, how light it is after that, on every floor in the same way. Is something too loud or too light everywhere, that line is the place, not the drawing.
+**A new matter** gets a line in `kFamilies`: `much`, how much of the tone it takes on, `full`, how full of colour, and `light`, how light it is after that, on every floor in the same way. Is something too loud or too light everywhere, that line is the place, not the drawing. The last number, `own`, is for what a player can cut, lift, light or open: so far such light as has a colour does not change it. Clay stays clay under water, and roots over a way are brown and lighter than the green wall behind them. Painted walls have a number in the tone as well (`Tone::plaster`): in a house they are the lightest large thing after the windows. Lacquer is the darkest wood of a shop, and as smooth as a mirror: `sharp` above 0.95 shows no haze of the room, only its lamps, and in the best qualities the windows of the wall behind it (`windows_in_lacquer`).
 
-**What keeps its own colours**: matters whose `much` is 0 (figures, armour, flames, glass, crystal, slime), and kinds of things that have to be told apart by their colour, by a line in `kKeeping` (`thing_types.cpp`): items, bombs, the blocks of the switches. 1 keeps all, 0.5 half.
+**What keeps its own colours**: matters whose `much` is 0 (figures, armour, flames, glass, crystal, slime), and kinds of things that have to be told apart by their colour, by a line in `kKeeping` (`thing_types.cpp`): items, bombs, the blocks of the switches. 1 keeps all, 0.5 half, in the light of the area as well.
 
 **How one compares.** `../bin/gallery` takes a picture of every room, `../bin/world` lays one room of each area on a sheet, with the colours of all its rooms and a few numbers: `quiet` (the middle fullness of colours, below 20, over sand and fire up to 35), `one` (how much all lean to one hue, 0.7 and more), `full` (the fullest twentieth, 30 to 55). `--against` lays an older gallery above. `tools/kinds.py` says which kind of thing sticks out. The question to the sheet: could each picture be from the same film as the first one, and is every area known with its name covered?
+
+### Light between walls
+
+**Light has an origin that one sees.** A beam and every patch on a floor begin at something in the picture: a window, a hole in the ceiling, a lamp, a fire. Nothing shines in over the top of a wall, because one sees the walls end.
+
+**Windows** (`windows`) are one family, and the view makes all of them: frame, recess, bars or lead, and the glass, which is the lightest thing of its wall. Some the game has drawn: the lattice of houses, the holes of the prison, the rosettes of the temple. Those are hangings with a `window`. Where an area wants light and has none, the view builds some into free pieces of the walls in the north and at the left. `windows_on` says which kind a floor has, `kShapes` its measures, `kLooks` (`window_drawing`) its frame and its sky. The flat picture knows nothing of them, so nobody may take one for a door or a secret: they hang high up, always at the same places of a room, and keep away from doors, also the secret ones, from corners, lights, curtains and every tile that shows more than a bare wall. In the sewers and the ruins they are holes in the ceiling. Those one does not see, but the light falls straight down, and its patch shows what it came through: a grate, or leaves. Between leaves the sun falls in round spots (`between_leaves`), which run together in the middle of a hole and sway a little (`Stir`). Only every second room of the ruins has a broken roof, with one large hole off the middle or two small ones, by dice that always fall in the same way for a room (`dice_of`): what is everywhere is nothing special.
+
+**The sun or the moon** (`sunlight`) stands behind the walls at the left and in the north, as outdoors. In one room its light has one way everywhere: the one by which the windows make the broadest patches on the floor. The sun is low, in houses and in the prison (`kLow`). The moon stands high (`kHigh`), so its light lies one or two tiles before the wall and is not much longer than the window: one has to know its shape in it. No window is built whose light would lie there as a thin line, or would meet a pillar or a curtain beside it. *A place is lit if the line from there back to the sun goes through the glass of a window.* The shaders work that out for every pixel of floors, walls and furniture (`sun_at` in `window_shaders.h`). So the light climbs over a table instead of going through it, and the pattern on the boards is that of the window above, because both ask `passes`. What stands upright gets the light without the pattern (`sharp_on`): on a pillar it would be nothing but splinters. On the processor `Sunlight::through` says the same for who walks through it. Windows at the right and beside a door have only the sky: glass that glows, a little cool light before it in houses, and no beam. `Mood::panes` and `Mood::sun` are the strength and the colour. The two lighter qualities draw the patches on the canvas of the shadows.
+
+**Beams** (`sunbeams`) are sheets of light from the glass down to the floor, softer and weaker the further they get, and dust is seen only in them and near lamps.
+
+**What comes from no side** has most of its light in the middle of the room (`Sunlight::broad`, `Mood::pool`), less in corners (`wall_map`, `Mood::corner`), and some that floors throw back in their own colour (`thrown_light`, `Mood::thrown`).
+
+**Fires** (`fires`) burn where the game has drawn a hearth with its kettle, a stove, a hot plate, a forge or a candle, and on the bend of a counter stands an oil lamp if there is room. The furniture is a body (`furniture_…`) that says where in it something burns (`find_hearth`, `Props::Fire`). `ember_shaders.h` has what moves there: flames around the kettle, embers behind the bars of the stove, heat that wanders through the coals. They light their surroundings like torches and go down when a moment does that with all fires (`Stage::fire_at`). Iron that is still hot and lava give light the same way (`kShines`) and have no drawing here. The game has a red lamp of its own in some of these rooms, which gets the colour of fire in a lit one.
+
+`KEPT=FOLDER test_view_windows` goes through all rooms that the stage command `keep` has written: every window hangs on its wall and away from doors, every lit place has its window, no light goes through a wall, and a house has the sun or a fire. With `TELL=1` it lists them.
+
+### What lies around the rooms
+
+A room never ends in plain colour. Around and far below lies more of its area (`distant_places`): roofs, towers and lit windows in the storm around the castle, halls on pillars below it, crypts with candles, sewers whose water glimmers, a village at dusk around the houses, crowns of trees and old stairs around the ruins, arcades under water, rock with fire in it, mountains above the clouds. It is made up of a few simple bodies, always the same at the same place, and it is never the next room of the game, so nobody learns anything from it.
+
+Each cell of 88 x 64 pixels has one thing on it and room around that. So the rows from north to south, each from its ends to its middle, are the right order without a depth buffer. The corners have only a colour and the way they look, no picture: all of it costs no read. `distant_view` makes one mesh of the cells that the picture could show, and again when the camera has gone past one. The shader (`distant_shaders.h`) lets it sink into the air of the area, two thirds of it 110 pixels down, and it tells the lens that this is as far away as something can be. `Scene::mark_rooms` takes that back wherever a room lies before it: whatever draws a hole into a room has to be drawn there, too, as the openings of doors are. Around a dark room hardly more than the lamps is left. What may move there is what really moves: fire, water, clouds.
+
+A new area gets a value of `Distance`, a line in `light_of`, and a function that builds one cell. `test_view_distant` says whether it keeps to its cell and is small enough.
 
 ### The night before the castle
 
@@ -336,11 +450,54 @@ Another place gets such a night with `Lighting::set`, like the title: how wet it
 
 ## Effects
 
-What happens for a moment and is not a drawing of the game: sparks, fire, dust, splinters, trails, and the weather.
+What happens for a moment and is not a drawing of the game: blows, fire, smoke, dust, water, splinters, magic, the weather, and what goes on in a room by itself.
 
-`effects` looks at the instances that the view gets anyway (`see`). A table names the objects for which it has something, each with a function of its own (`effects_sword.cpp`, `effects_breaking.cpp`). That function sees the object in every picture, with the steps since it was seen first, and adds particles, lamps or bands of light. It also says whether the game's own picture of it is still shown. The effects never write to an instance, and their random numbers are their own.
+What holds for each of them:
 
-`particles` moves small things: weight, drag, wind, bouncing on what the relief has at their place. `particle_drawing` sorts them between what stands in a room. All that is more than a square is drawn by one shader. The quality says how many there may be, not what they look like.
+- *It tells the truth.* The light behind a sword is as long as the sword reaches, a flame stands where it burns, the ring of a bomb ends where it does harm. The game's own picture may be left out where ours is better, but never what it tells.
+- *What hurts is seen first.* A shot has a light core, a dark rim and a trail that is fainter than itself. Nothing of ours flies in front of it.
+- *It is a piece of the thing itself, a spark, or soft light.* Nothing looks as if it could be picked up: no bright small grain lies still on the floor, and what has fallen is darker than what flies. Only matter has an edge. Light runs out into the air around it, or it looks like a sign cut out of paper (`show_stroke`).
+- *Light swells and never strikes.* There is no flash and no shaking that the flat picture does not have.
+- *It can be read in a tenth of a second and is over in one.* Only soot, frost and water stay a little longer.
+- *The same thing looks the same everywhere, in the dust and the light of its area.*
+
+`effects` looks at the instances that the view gets anyway (`see`, and `see_at_rest` for what is a part of the floor). A table, `kKinds`, names the objects for which it has something, each with a function of its own. That function sees the object in every picture, with the steps since it was seen first, and adds particles, lamps or bands of light. It also says whether the game's own picture of it is still shown. What the game never draws, like a medallion, the cape or a waterfall, is looked for in `end`. The effects never write to an instance, and their random numbers are their own. They stand still while the game waits, unless it waits to show something (`shows_something`). What is loose in the air also goes on while somebody talks, or he would stand in smoke that does not move.
+
+| File `effects_…` | What it has |
+| --- | --- |
+| `sword` | the light behind a blade, sparks at walls, cut grass, the loading of a spin, the beam |
+| `breaking` | bombs, pots, bushes, rocks, and the hidden doors that a bomb opens: they fall into blocks along their joints. A bush falls apart into the leaves, needles, blades or petals of the plant that grows there (`flora_of`) |
+| `fire` | flames, burning things, columns of fire, embers and smoke. All of them have the tongue and the colours of `fire_shaders.h`, as have the torches |
+| `enemies`, `shots` | blows and defeats, those who come out of the ground, and what flies and hurts. A breath of light says where a shot began (`leave_muzzle`) |
+| `items` | glints, and the sparkle when something is taken. What comes out of a chest is a moment (`staging_finds`) |
+| `magic`, `ice`, `shock` | rods, canes, powder, cape, medallions, balls of glass, the boomerang and the hookshot. Ice grows and breaks, bolts are crooked lines that change |
+| `water` | who wades, falls in or comes up, what falls into it, the foam and the spray of waterfalls (`boil`), Zora |
+| `bosses` | the four great enemies, and how he comes back to life |
+| `steps`, `walls`, `storm` | dust under feet and heavy things, the crack in the outer wall, curtains and roots that are drawn aside, blocks with a lock, plates in the floor, leaves in the storm |
+| `dust` | what lies on the floors of an area (`kAreas`), its walls, and `stir_up`, which throws that up: dust, sand, soot with embers, or drops where it is wet. `blow_out` does the same from under the edge of what sinks or stops there. Whoever needs dust asks for it here. `as_there` gives a colour of the game's drawings as things have it in this area (`toned`), for whatever breaks: stones, shards, splinters. `cloud_there` only leans to it, for what hangs in the light: dust and smoke |
+| `pieces` | what all of these are made of: `add_sparks`, `add_cold_sparks` (hard things on stone), `add_dust`, `add_chips`, `add_shards`, `add_cloud`, `add_ring`, `add_stain`, `cast_light` (a spell colours its whole room for a moment) and more |
+
+**Particles** (`particles`) have a place in the room, a shape and a way: weight, drag, wind, bouncing on what the relief has there. What is hard sinks where there is water, and a ring opens. `add` lets one go, `show` puts one into this picture alone, for what always goes with its thing. `particle_drawing` sorts them between what stands in a room, and one shader draws all their shapes (`particle_shaders.h`), as fine as the screen. A trail is a **band** between two edges (`bands`), so it is the same behind a slow stroke and a fast one. On the lower floor of a tall room a particle needs `depth.tall`, or the walls hide it. *A place on a wall of the flat picture is not one in the room*: that wall is 48 pixels deep, and ours stands on 16. `RoomModels::find_place` says where something of the picture is, `find_hung` where a thing hangs, and `WallFace` where a wall begins and ends. *Nor is a pixel of an upright picture straight above its foot*: the picture faces the camera, and what is really high is closer to the eye. `on` and `over` give the place in the room that is seen there (`TiltedCamera::above`), `on_front` the one on a wall or a block. The quality says how many there may be, not what they look like: at a time 130, 260 and 420.
+
+**Quiet life** (`life`, `wings`, `embers`, `glimmers`, `village_life`) is what a room does while nobody does anything. `all_floors` has the habits of each floor:
+
+| Floor | |
+| --- | --- |
+| 0, 6 | pollen, now and then a leaf, birds and butterflies, in the village petals. In the storm nothing |
+| 6 | besides that smoke from some chimneys, a few sparrows that pick at the ground and fly up when Link comes near, and fish in the river, of which one sees the backs (`village_life`) |
+| 1, 2, 3 | dust in the shafts of light from the windows and around lamps, a moth at a lamp, drops from the ceiling below ground |
+| 4 | ash that sinks, dust that runs off a wall |
+| 5, 9 | drops with a ring where they land, bubbles |
+| 7 | sand that runs down a wall |
+| 8 | spores that rise, a leaf |
+| 10 | embers, steam out of a crack. In dark rooms what shines by itself (`glimmers`) |
+| 11, 12, 13 | crystals of ice in the wind, red sparks that rise, stars that pass |
+
+The dark rooms of the mines have cracks with fire behind them, ore whose specks glint as he walks by, and small crystals at the foot of a wall. Always the same ones in the same room, and always on its walls (`wall_face` finds them), so they say where the room ends. The light of a dark room is in the flat pictures, so lamps of ours show nothing there: what shall be seen has to shine by itself.
+
+Nothing of it may be taken for an item, a danger or a sign. So it is small and dim, points of light are only seen before the dark (`darkness`), nothing begins close to anybody (`find_free`), and nothing moves towards the player. Where the game keeps a room dark it stays dark: what floats has `Particle::dims`, and what floats before the lens (`fringe`) is only as strong as `Lighting::shown_at` says of the place behind it.
+
+**A new effect** gets a line in `kKinds` and a function in the file where its like is. First look at what the game does with the object, in slow motion, and at which step it hurts. Take the pieces that are there. Look at it at 640 x 480, on a light floor and in a dark room, with an enemy in it.
 
 **One wind** (`wind.h`, for shaders `gust` in `shaders.h`) blows through rooms with `Mood::wind`. Everything asks for it at its own place, so a gust is seen coming, passing and going: in the crowns, the grass, the rain, in leaves and smoke. `downpour` says how hard it rains at a place: with the gusts, and in curtains.
 
@@ -365,14 +522,15 @@ The turning points of the game are staged: its beginning, who dies, the ways bet
 | Of the stage | What it does |
 | --- | --- |
 | `lights` | lamps that only this moment has. Each has a name, so it keeps its place among all the others and fades |
-| `glows` | light that is only added (`glows`): a pool, a ring, a carpet that falls out of an opening onto the floor, to any side, with the shadow of whoever stands in it, a hole in the vault and the shaft below it, light that rises, rays, sparks, the floor behind a hole in a wall |
+| `glows` | light that is only added (`glows`): a pool, a ring, a carpet that falls out of an opening onto the floor, to any side, with the shadow of whoever stands in it, a hole in the vault and the shaft below it, light that rises, rays, sparks, the floor behind a hole in a wall. It is over everything, or right over the picture of one thing (`on`), or right behind that (`behind`), which then keeps its colours |
 | `sparks` | what flies in this moment alone: dust, crumbs, sparks (`Particle`) |
 | `ways` | light that comes through a door from the next room: the way behind it glows |
-| `found` | what is held up. It keeps its own colours, whatever the room does |
+| `found`, `brought_out` | what is held up. It keeps its own colours, whatever the room does, and what a boss leaves has them also where the game draws it in the dark |
 | `back`, `light`, `lamps` | how far the room steps back into the dark, and what its own light is multiplied with |
 | `spot` | a place that stays as it is, while everything around it gets darker, blurred, grey, or warm |
-| `tint`, `saturation`, `corners`, `veil`, `turn` | the finished picture as a whole |
-| `edges` | its edges dissolve in mist of the colours of this area, and what is in the air there drifts past: leaves, petals, drops, motes, embers (`fringe`). Only for what is special. The mist can lie in another light than by day (`light`), close over everything (`closes`) and turn around the place of the spotlight (`whirls`) |
+| `tint`, `saturation`, `corners`, `veil` | the finished picture as a whole |
+| `squares` | it falls into squares around that place, which stays whole. They grow by four becoming one, are cut like small stones that this place lights, and go out one after the other, the furthest first (`gone`) |
+| `edges` | its edges dissolve in mist of the colours of this area, and what is in the air there drifts past: leaves, petals, drops, motes, embers (`fringe`), under a roof only dust. Only for what is special. Around a dark room it is dim, and where black bars follow, in a window of another shape, it runs out into black before them: the scripts ask `NovaHD_Mist`, and no light goes on there (`NovaSides_Light`). The mist can lie in another light than by day (`light`), close over everything (`closes`) and turn around the place of the spotlight (`whirls`) |
 | `fires` | how far from the place of the spotlight torches burn. Those beyond it are out, with their flames, their light and what glows in their bowls |
 | `stair` | the hero on the stair between two floors is seen instead of the rooms (`stairwell`) |
 | `near` | the camera comes near to that place. It always comes back exactly, and never goes further away |
@@ -380,7 +538,9 @@ The turning points of the game are staged: its beginning, who dies, the ways bet
 
 Rules for whoever stages something:
 
-- *The light is that of the area*, stronger or weaker, colder or warmer: one main light and at most one other, and what matters is the only thing in its own colour.
+- *A moment keeps the game's picture of it*: what stands where, and the colours of the floor, the walls and everybody in it. Only light, lens and camera are ours. Lay the flat picture beside it: whoever stands out there stands out as far here, spikes too.
+- *So light is nearly white*, a little colder or warmer than that of the area. In a colour of its own shines only a small thing, close around it: eyes, a crystal, a curse. A lamp in a strong colour that reaches over half a room paints its floor.
+- *What matters keeps its own colours.* Rays and light that rises go behind it (`Glow::behind`), and the air before it hardly shines: the halo of a lamp there is 0.1 at most, because it is laid over the picture like a pale veil.
 - *Light has an origin that one sees*: a door, a fire, water, the thing itself. It falls from above only where the patch on the floor shows the hole through which it comes (`Glow::kHole`), straight down. Everywhere else it goes up from what shines (`kRise`).
 - *Nothing takes time of its own.* What is seen follows a number of the game: the picture of an animation, the radius of a circle, how long somebody has been in a state. If that is too short for something, it is left out.
 - What the game does not count itself goes softly to and fro (`Ease`), in pictures and not in steps, because it goes on while the game waits. It has to look right as well if it is interrupted in any picture. After a jump of the camera nothing goes on that belongs to the place before.
@@ -413,13 +573,13 @@ The first floors (`staging_finds.cpp`, `staging_doors.cpp`):
 | Moment | How the view knows of it | What is seen |
 | --- | --- | --- |
 | A chest | `image_index` of `oItem_Treasure` or `oTreasureLarge` changes to 1 | the lid goes up, light comes out of it onto his face, the wall and the floor before it, and dust that has lain on it |
-| Something is held up | an `oItem` that floats, or `oLink.ItemHolding` | the room steps back, a light of the thing's own colour over him, slow rays. How much of it depends on what it is worth: `kRanks` has every class. A heart beats, rupees only glint. When he takes it, its light goes into him |
+| Something is held up | an `oItem` that floats, or `oLink.ItemHolding` | the room steps back, a light of the thing's own colour over him, slow rays behind it. How much of it depends on what it is worth: `kRanks` has every class. A heart beats, rupees only glint. When he takes it, its light goes into him |
 | A door falls shut behind him | `oLink.GoingThruClosedDoorID`, `Door::status` | light of the last room falls in with him and is cut off by the door. Dust under it. The room gets colder as long as something in it keeps him there (`oEnemyTrap`) |
 | It opens again | `Door::status` | light falls in through all of them, and the room breathes out |
 | A locked door | `Door::status` | a glint and golden sparks at the lock |
 | A secret is found | `Door::status` | light comes through the dust, onto the rubble, and stays a while |
 | A switch shows something | `visible` of a chest, a crystal or a warp | light that goes up from it, a ring, and dust |
-| A curse | `oCursed`, `global.Cursed` | the room turns violet, a light only on him and on who laughs at him. Smoke goes into him, and he is grey. When the curse ends, the smoke leaves him again |
+| A curse | `oCursed`, `global.Cursed` | the room gets dark and cold, a light only on him and on who laughs at him, and that is the only one with a colour. Smoke goes into him, and he is grey. When the curse ends, the smoke leaves him again |
 | The stairs | `oLink.DescendingPhase`, `image_index`, and after the change of the floors that he walks by himself | the light of the next floor comes up to him while the room goes dark around the door. Then one sees him on a stair in a round well, with his own warm light: above him is that of the floor he has left, below him that of the next one. The room opens around the door through which he comes |
 
 What goes wrong, and what helps (`staging_states.cpp`):
@@ -427,8 +587,8 @@ What goes wrong, and what helps (`staging_states.cpp`):
 | Moment | How the view knows of it | What is seen |
 | --- | --- | --- |
 | He dies | the numbers of `oLinkDeath` | the last light is on him. While he turns, the room is red and dim, and one fire after the other goes out, the furthest first, each with its smoke. When he lies there it is cold. What the player decides is written over this picture |
-| A pendant brings him back | `PendantAni`, `FadeToWhite` | light comes out of him and spreads, the fires burn again as it reaches them, and behind it the room has its colours |
-| A fairy over her water | `oFairy_Health.DB_Started`, `Add` | everything sinks into the light of the water, drops of light go up from it. Her light wanders over to him and warms him. In this view she fades when she goes, in the flat one she flickers |
+| A pendant brings him back | `PendantAni`, `FadeToWhite` | the pendant and he are as bright as in the flat view. Light comes out from behind him and spreads, the fires burn again as it reaches them, and behind it the room has its colours |
+| A fairy over her water | `oFairy_Health.DB_Started`, `Add` | everything steps back around her water, and drops of light go up from it. Her light wanders over to him and warms him. In this view she fades when she goes, in the flat one she flickers |
 | A star makes him invincible | `oLink.State`, `LampLightR` and the others | the light around him follows the colours that the game gives him, but slowly and always as strong, so nothing flickers. A little of it stays behind where he runs, and it gets weaker when the music does |
 | He falls over an edge | `oLink.State` | the edge breaks away under his feet, and the pieces go down with him. Where he finds himself again, dust goes up |
 
@@ -436,20 +596,20 @@ Bosses (`staging_bosses.cpp`). `look_at_boss` says in which of these phases a fi
 
 | Phase | What is seen |
 | --- | --- |
-| He waits | the room is dark and cold, and the only light falls on him, through holes in the vault. It stays there afterwards, weaker |
+| He waits | the room is dim, and the only light falls on him, through holes in the vault. It stays there afterwards, weaker |
 | He wakes | his eyes begin to glow, and dust comes down |
 | The fight | the light of the room is back, a little less than elsewhere, and the eyes stay |
-| He gets furious | everything has the colour of his eyes |
+| He gets furious | a light in the colour of his eyes is around him, and the room gets a little darker and warmer |
 | He breaks | a short light and pieces of what he was made of, for every explosion of the game |
 | It is over | it gets warm. What he has guarded shines, and the light through the vault shows where he was |
 
-All of them have these phases, and each has the light of the floor on which he lives (`kTones`): cold light through a grate over each of the knights of stone, a late sun through the broken vault on the sand of the worms, steel grey around the large worm, violet around the wizard, and that is his own. One colour of light for the room, and the eyes are the only thing in another. What each does himself is in `staging_fights.cpp`, a function to look at him (`look_at_…`) and one for what is seen then (`face_…`):
+All of them have these phases, and each a light of his own (`kTones`): day through a grate over each of the knights of stone, the sun through the broken vault on the sand of the worms, a pale shaft over the large worm, the stars over the wizard. All of these are nearly white, so that every room keeps what the game has painted: a green floor under blue knights, olive sand, basalt, grey slate with white spikes. Only the eyes are in another colour. What each does himself is in `staging_fights.cpp`, a function to look at him (`look_at_…`) and one for what is seen then (`face_…`):
 
 | Boss | What is his own |
 | --- | --- |
 | The six knights of stone (`oBoss_Armos_C`) | their eyes begin to glow one after the other. When they jump, everything shakes loose above them. The last one is furious |
 | The worms in the sand (`oBoss_Lanmola_C`) | first there is only sand, and some of it trickles from the edge of the hole in the vault. Where one comes up, the sand trembles before, and then it flies |
-| The large worm (`oBoss_Moldorm`) | one sees nothing but its outline, until two eyes open. A little light stays on it, because it is as dark as its room |
+| The large worm (`oBoss_Moldorm`) | one hardly sees more than its outline, until two eyes open. A little light stays on it, because it is as dark as its room |
 | The wizard (`oBoss_Aghanim`) | light runs into his hands before every shot, and rings where he goes and comes. His ball of gravity draws all light into it |
 
 Places (`staging_places.cpp`):
@@ -457,11 +617,11 @@ Places (`staging_places.cpp`):
 | Moment | How the view knows of it | What is seen |
 | --- | --- | --- |
 | The tent | `oSaveTent.DB_Started`, `oSaveTentFire.FireLit` | evening comes while he is asked. When he lies in the tent it is night: the torches go out, a cold light falls in through the way on, and all that is warm is his fire and the tent. This is the picture that is kept with the saved game |
-| The wishing stone | `oFairy_Queen` | the water shines like the stone, light goes up from it, and in it she appears. The two gifts shine like it |
-| A warp | `global.Mosaic_SizeIndex`, `Mosaic_Type` 0 | mist of the area closes around him and turns, the picture twists, and where he comes out it opens again. The game's picture of large squares is not drawn here |
-| He strikes somebody who is under current | the same with type 1 | everything goes dark and blue, and light runs over the picture from him |
-| Out into the open, and back under a roof | `relief.meadow` of the room | the eyes need two seconds: outside it is too bright at first, inside too dark. Every door that leads out lets the day fall in (`leads_out`) |
-| A machine with a game | `global.ArcadeVP_Show`, `oArcades.State` | its screen goes on like a tube, large over the room (`NovaArcade.gml`), and the room behind it goes soft and lies in the colours of that game |
+| The wishing stone | `oFairy_Queen` | the green water shines from below, light goes up from it, and in it she appears. The two gifts shine like the stone |
+| A warp | `global.Mosaic_SizeIndex`, `Mosaic_Type` 0 | the room falls into squares that grow, as in the flat view, and he alone stays whole, in a column of light. They go out from the edges on. In the dark he comes to the other place, and there they light up again around him |
+| He strikes somebody who is under current | the same with type 1 | the same squares without the dark, and light runs over the picture from him |
+| Out into the open, and back under a roof | `relief.meadow` of the room | the eyes need two seconds: outside it is too bright at first, inside too dark. Where the camera goes from one to the other this begins on the way, and in its middle there is only light, mist and petals, or only the dark: nobody looks between the two, where nothing is. Every door that leads out lets the day fall in (`leads_out`) |
+| A machine with a game | `global.ArcadeVP_Show`, `oArcades.State` | its screen goes on like a tube, large over the room and in the front of that machine (`NovaArcade.gml`, `NovaArcadeFront.gml`), and the room behind it goes soft and lies in the colours of that game |
 | A new floor | after the stairs | its own mist and what is in its air at the edges, for five seconds |
 | A gem in the pond | `oGem`, `oGemPondWater`, `oZora` | the water has the colour of the gem for a moment. After the second one it begins to shine from below, rings run over it, and Zora comes up in that light |
 
@@ -470,7 +630,7 @@ Those who talk to him (`staging_people.cpp`):
 | Moment | How the view knows of it | What is seen |
 | --- | --- | --- |
 | Somebody talks | `DB_Started` of whoever is near him while there is a message | the two stand in the light, everything around them steps back a little, and the camera comes near. How it looks around them depends on who it is (`kManners`) |
-| The dead king | `oVillager_King.Alpha` | for as long as he is there it is night in the village, and all light comes from him |
+| The dead king | `oVillager_King.Alpha` | for as long as he is there it gets dark in the village, and light comes from him |
 | The old woman and the letter | `oNPC_OldLady.State`, `TurningGreyAlpha` | while he reads to her it is warm, and there are only the two of them. Then the light goes out of the room as the colour goes out of her, and one small light leaves her and rises. The room stays like that |
 
 The end (`staging_ending.cpp`):
@@ -503,6 +663,28 @@ A door that opens, or a chest that appears, is known because the view remembers 
 - **Its canvas** has the pixels of the window, in the lighter qualities 2 to 4 for one of the game (`Vista::canvas_for`). Nobody sees the first pictures of the title, so an unknown computer is measured there, and a change of quality waits for such a moment.
 - **Without a window:** `tools/title_pictures.py setup` takes the pictures for the page that is shown while the original is loading, `wide FOLDER` those for the home page. *After the place has changed they have to be taken again.* Any other view of it: `--do "690 page NovaStill_Place" --do "690 set global NovaStill.x 300"`, see `tools/stage/scripts/NovaStill.gml`.
 
+## The arcade of the village
+
+The hall 6:7 is the one room that is ours ([ADDITIONS.md](ADDITIONS.md#rooms-of-our-own)). `NovaArcadeHall.gml` says what stands where, and both views show the same hall. For the game it is a dark room. So the flat pictures have its light in them, and the view adds what only it can do: bodies, glass, mirrors, halos, light on what moves. `Room.NovaArcade` gives the room a mood and a tone of its own (`kArcade`).
+
+| What | How the flat picture has it | What the view makes of it |
+| --- | --- | --- |
+| Light that stands still | `sNovaArcade_Light`: one picture for the whole room, a pixel for four of it, which floor, walls and mats are multiplied with. `tools/arcade_light.py` paints it from the plan. *Run it again whenever something there has moved* | on the walls the same picture. On the floor and on what stands there the lamps of the plan (`NovaArcade_Lamps`), of which the eight nearest count. They come on top of what the game allows (`Lighting::add_lamps`), and each is something that one sees shine |
+| The author's machines | his own pictures, in one light for each that is found out once (`NovaLight`) | `arcade_machines`, put together by `Joinery` (`arcade_joinery.h`) as a joiner would: his dark posts, the bright lid, the grey lip, his sign, screen, black stick, four buttons and ornament, each at its place in his picture, and from it all colours. Signs and ornaments are his as well, drawn again with a finer pen (`tools/arcade_marquees.py`), and lie on the canvas |
+| What runs on their screens | his small screens, twelve by eight pixels | `ArcadeScenes` and `arcade_plays`: a game for each of them that plays by itself, 96 by 64 pixels, with the sprites of the game: a maze, a cucco that jumps, a swarm, a cave, cards, and Pitfall and Zerberk as they are. Now and then it shows its name. The stage, the four races and the tables have their own. They lie on the canvas of the flat pictures below the paint box, and only those are drawn that somebody sees. The fronts of the claw machine and the drinks machine lie there as well, just as the game draws them, but with 4 x 4 pixels for each of his (`lay_front`): so one knows the claw, and it moves |
+| What we have added: pinball, races, balls, stage, tables, prizes | pictures in his manner, with the same posts, lids and grey lips | `arcade_machines`, `arcade_furniture`, `arcade_prizes` |
+| The carpet | tiles (`tools/arcade_carpet.py`): his own pattern, a grey cord that runs aslant and chips of wool, and over it threads that shine, drawn without the game's light | `arcade_carpet` weaves the same lines into the skin of the ground, whose texels can have light of their own in the two best qualities. The others draw the threads as the flat view does (`NovaHD_Shines`). `tools/arcade_carpet.py` writes the lines down for it (`arcade_threads.h`) |
+| Mats at the door and below the racers | pictures over the threads (`NovaArcade_DrawMats`) | the same as the carpet: `lay_mats` |
+| The floor around the stage | polished stones | the ground `kWaxed`, which mirrors what stands on it. `Mirror::is_seen` leaves out what no such stone could show |
+| Neon on the walls and along their feet | `sNovaArcade_Neon_…`, turned for the walls at the side, and a line | glass that is bent along the same lines (`arcade_neon`, `arcade_signs.h`). `tools/arcade_neon.py` paints the one and writes down the other. A tube that is out stays to be seen. The lighter qualities have no glow around it, so there all of it has the colour of its glass |
+| The plates of the stage | drawn over the floor without the game's light (`NovaArcade_DrawPlates`): hers on the beat, his when he stands there | the same, and they lie in the mirror |
+| Guests | people of the game in other clothes: a palette for each, `tools/arcade_people.py` | figures as everywhere |
+| The door | from inside the evening on the mat, from outside tubes around it, their light on it, and the sign | `add_arcade_porch`, and the sign of the village's own kind (`village_signs`) in a line of tubes. The flat front is left out (`oNovaArcadeFront`) |
+
+A screen, a sign or a lamp is `Matter::kFire`: it shines and takes no light. What moves follows the clock of the hall (`oNovaArcadeFloor.Timer`), the stage in eighths of its tune. Nothing hangs from the ceiling, because it would lie before the hero.
+
+While somebody plays, `NovaArcadeFront.gml` puts the front of that very machine around its screen, with the black stick and the four buttons of the author, and `Staging::play` leaves the hall behind it dark and out of focus. The author's machines have the same bodies and fronts in the pub, in the sewers and in every other room.
+
 ## Quality
 
 | | Smallest | Light | Full |
@@ -510,11 +692,13 @@ A door that opens, or a chest that appears, is known because the view remembers 
 | Models, moods, lamps, halos, embers, lens, leaves and blades in the wind, rain, puddles | yes | yes | yes |
 | Trees and bushes | pictures on nets that the wind bends | the same | every leaf by itself |
 | The meadow | pictures on cards that the wind bends | the same, in the shadows of the floor | every blade by itself, wet ones shine. It lies where Link has walked |
-| Light on what stands | at its corners | at its corners | for every pixel, with the relief of its drawing |
+| Light on what stands | at its corners, and what shines white there of the main light | the same | for every pixel and every lamp, with the relief of its drawing |
 | Figures | one light for each, a dark side, legs in water | and round, lit from two sides | every lamp for every pixel, metal, ice, fine structure |
 | Light on level floors | from a canvas with a point for 4 x 4 pixels | from one with a point for each, with the relief of the drawing | for every pixel of the screen |
 | Shadows | where something touches the floor, and of leaves outside of the picture | and of the main light | and of four lamps |
-| What walls keep of the light of lamps, what floors throw back, light that falls in through windows and gates | yes | yes | yes |
+| What walls keep of the light of lamps, what floors throw back, what lies around the rooms | yes | yes | yes |
+| Light that falls in through windows | on the canvas of the shadows, on floors | the same | for every pixel of floors, walls and furniture, with the pattern of the window |
+| Beams below windows | two sheets | two sheets | four |
 | Water, blood, lava | a web of light, glitter, foam and a bank | and stones and weeds on the bed | and waves that bend what lies below, bubbles in lava |
 | Rings on puddles and water | drawn with the rain | by the shader | by the shader |
 | The castle behind the forest in the puddles | yes | yes | yes |
@@ -526,7 +710,7 @@ A door that opens, or a chest that appears, is known because the view remembers 
 | Moon, shadows of clouds, lightning, torches of the castle | yes | yes | yes |
 | Fog between the trees | as more haze | where it is thick | yes |
 | Wet ground | shines in the light of lamps | the same, with the relief of the drawing | and draws every lamp out into a long line |
-| Wet leaves | show the sky and the moon in their pictures | the same | show them where they are now, and the lamps |
+| Leaves | show the sun of their floor in their pictures, wet ones the sky and the moon | the same | show them where they are now, and the lamps |
 | Mud | flat, with threads of water | the same | lies in lumps that shine, and keeps the prints of feet |
 | A rim around wet figures | | | yes |
 
@@ -536,13 +720,35 @@ The fourth quality, *best*, has everything of the full one and draws it finer, f
 
 The player can choose (`global.NovaHDQuality`: 1 smallest, 2 light, 3 full, 4 best). 0 leaves it to the program (`quality_choice`):
 
-- The first picture of the game is black. On an unknown computer it is drawn a few times, for at most 0.3 seconds, in the light quality. That gives a first guess, rather too low than too high.
+- The title begins with a light that waits in the dark. On an unknown computer the place of the title is drawn a few times meanwhile, for at most 0.3 seconds in all and 0.05 at once, in the light quality. That gives a first guess, rather too low than too high.
 - Then every 15th picture is timed until there are three verdicts, each from nine pictures. A picture may take 10 ms, the rest of a sixtieth belongs to the game. A quality with which the pictures still come in time is kept. The best one costs more than twice as much as the full one, so it is only taken where a picture in full quality needs less than 4 ms.
 - Below the smallest quality there is nothing, so where that is too slow it gets fewer pixels, down to 2 in a row for one of the game. A screen with 720 rows asks for 3, which is more than twice as much work.
 - Later it only looks again if a fifth of the pictures in ten seconds come too late.
-- It changes only on the way into another room, and only when the shaders for it are translated, one every fourth picture.
+- It changes only when nobody sees it: on the way into another room or behind a page that covers everything, and only when its shaders are translated. What the player chooses counts at once, as soon as they are.
+- How long a computer translates shaders says nothing about how fast it draws. Where one takes more than 30 ms in the mean, an unknown computer begins with the smallest quality, which has the fewest, so that the title comes soon. If it has time for a better one, that comes in the same session, as soon as its shaders are there: 49 on the way from the smallest quality to the full one, 21 from the light one, none from there to the best. Until then the pictures go on to be measured, because the rooms of the game take longer than the title.
+- So a new player who goes from the title over the page "New adventure" to the castle sees the night there in the quality of the next start, from its first picture on. That was tried in Chrome, over Vulkan and over OpenGL, and here with a driver made five times as slow. The shaders took up to eight seconds of calm pages. For somebody who is faster the change comes behind the next page: the bag, the map, a message of the menu.
+- If the present quality turns out to be too slow, any lower one that is there already will do until the shaders of the right one are.
 - The result is kept in `options.ini`, `[Display] HD2DMeasured="QUALITY SCALE FINE"`: the quality, the size of the window for which it was found, and how many pixels of the scene there is time for. With another size of the window it is measured anew.
-- Tests (`--steps`) never measure and always draw in full quality. `--time` says at the end what was chosen.
+- Tests (`--steps`) never measure and always draw in full quality. `log.txt` and `--time` say each time that something else is chosen, and at the end what it came to, in the words of the options: Low, Medium, High, Best.
+
+**No picture waits for a shader** (`shader_set`). A quality has 40 to 56 of them, our pages 27, and on a slow device each takes a tenth of a second or more. So whoever draws says before every picture which quality he has and which one he wants, and `ShaderSet::work()` goes on with both after it, first with what is drawn now:
+
+- Each shader comes in parts: both texts go to the system, they are joined, and the result is read. A system that translates on the side (`KHR_parallel_shader_compile`: browsers, Mesa) gets six at a time and is only asked for the result when it says that it is there. Some say so and stand still all the same: in Chrome over OpenGL the program goes on, but its picture comes late. So what a picture takes longer than usual counts like a part of our own, and then they come one after the other. The three pictures that our shaders read again and again are made in parts as well.
+- The ten that every page of ours needs come before the first step of the game, while the first page goes on (`App::prepare`), because the scripts ask for them in one of the first steps.
+- First come those of the pages, of the title and of the first floor (all but `kLater`), then the rest. Where one part takes more than 30 ms the title waits for all of its quality, because the player would see every one that comes later.
+- A single one can stop everything for a tenth of a second and more, and it cannot be divided. So the longer they take, the calmer it has to be (`shader_time.h`). Pages tell when it is: `NovaHD_Rest(covered)` in every picture in which they lie still. All of them do that already that blur what is behind them (`NovaMenu_Backdrop`), and so do the title and the menu while they wait for a button.
+
+| Moment | Time after a picture | Pause after a part of more than 8 ms | Parts that take longer than this wait for a calmer one |
+| --- | --- | --- | --- |
+| the title's light waits in the dark | 12 ms | none | |
+| a page covers everything, and for half a second nobody has pressed anything | 12 ms | as long | |
+| a page is in use, or the title or the menu waits for a button | 3 ms | 9 times | 100 ms |
+| anything else | 3 ms | 9 times | 30 ms |
+
+- Until the shaders of another quality are there, everything stays as it is. If the view is switched on in the middle of the game, the flat picture stays until then.
+- What is used without being asked for is translated at once, and the picture waits. `Graphics::late_shaders()` has their names, `--time` and `log.txt` tell them together with the three longest standstills in the first twenty seconds, and `test_view_growth` fails if there is one. A new shader of the view needs nothing but its place in `ShaderSet::Kind`. One that another part of the program adds goes with `ask_for()`, like those of the title's place.
+- Mesa, Android and browsers keep what they have translated for the next start of the program. The drivers of many handhelds do not. There we keep it ourselves (`KeptPrograms`), in `shaders.bin` beside the saves, for the same driver and the same version of ours: 80 shaders then take a part of a second and not a quarter of a minute. What the driver refuses is translated again. `BEYOND_KEEP_SHADERS=1` keeps them on every system that gives them out, to try it, and `0` nowhere. `log.txt` says how many of them were kept and who does it.
+- Tests do not wait: with `--steps` everything is made when it is first used.
 
 ## Interface
 
@@ -557,18 +763,22 @@ Every header begins with what it is for, and `*_shaders.h` have the shaders of w
 | The picture as a whole | `hd_view`, which the program calls, `scene`, `standing`, `lens`, `camera`, `atlas`. `look` tells the shaders the light, `shader_set` puts them together, `shaders.h` has the pieces that they share |
 | What the game says | `level` (rooms, doors, stairs), `things`, `thing_types`, `read`, `sheet`, `room_cells`, `cover` |
 | Models of rooms | `rooms` and `room_builder`, one part of the work after the other. `relief`, `relief_builder`, `walls`, `wall_faces`, `wall_tops`, `roofs`, `slopes`, `stairs`, `wall_meshes` |
-| Stones of dungeons | `paving`, `wear`, `wall_stones` |
-| On their walls | `carvings`, `carving_faces`, `hangings`, `wall_frame`, `wall_pictures`, `wall_things` |
-| Their doors | `door.h`, `doorways`, `door_carvings`, `door_drawing` |
-| Scenery | `props`, `prop_builder`, `prop_shapes`, `pieces`, `solids`, `forms`, `solid_things`, `chest`, `modeller`, `models`. The outer wall of the castle: `rampart`, `rampart_stones` |
+| Stones of dungeons | `paving`, `wear`, `wall_stones`, `wall_courses`, `wall_runs`, `wall_styles`, `wall_cracks` |
+| What one walks on | `ground.h`, `ground_reader`, `ground_use`, `ground_slabs`, `ground_styles`, `ground_looks`, `ground_soft`, `ground_cloth`, `ground_litter`, `ground_remains`, `ground_painter`, `ground_form`, `ground_paint.h`, `ground_pieces`, `floor_pieces` |
+| On their walls | `carvings`, `carving_faces`, `hangings`, `pilasters`, `wall_frame`, `wall_pictures`, `wall_things`, `wall_lights`, `wall_roots` |
+| Their doors | `door.h`, `doorways`, `door_frames`, `models_doors`, `door_leaves`, `door_drawing`, `door_carvings` for what stands beside those of a boss |
+| Scenery | `props`, `prop_builder`, `prop_shapes`, `pieces`, `solids`, `forms`, `solid_things`, `chest`, `modeller`, `models`, `rails`, `parapets`, `jails`, `borders`, `rims`, `posts`. The outer wall of the castle: `rampart`, `rampart_stones` |
 | What grows | `flora`, `plants`, `leaves`, `crowns`, `clipped`, `garden`, `hedges`, `wild`, `wayside`, `plant_page`, `growth`, `meadow`, `meadow_builder`, `meadow_pictures`, `planter`, `trail`, `wind` |
-| Figures | `figures`, `figure_page`, `figure_light`, `figure_matter` |
-| Light | `lighting`, `lamps`, `mood`, `tones`, `light_map`, `shadows`, `openings`, `boughs`, `sunbeams`, `thrown_light`, `mirror`, `matter`, `night`, `fog`, `torches` |
+| Figures | `figures`, `figure_page`, `kept_cells.h`, `figure_light`, `figure_matter` |
+| Light | `lighting`, `lamps`, `mood`, `tones`, `light_map`, `shadows`, `windows`, `window_drawing`, `sunlight`, `sunbeams`, `dark_rooms`, `fires`, `fire_drawing`, `boughs`, `thrown_light`, `mirror`, `matter`, `night`, `fog`, `torches` |
+| Around the rooms | `distant_places`, `distant_view`, `distant_shaders.h` |
 | Skins | `structure`, `skins`, `skin_store`, `skin_pages`, `thing_skins`, `room_picture`, `tile_pictures`, `thing_tiles`, `outlines`, `own_tones`, `skin_painter`, `fine_structures`, `skin_hands`, `skin_texture.h`, `skin_shaders.h` |
 | Water and lava | `water`, `falls`, `rings` |
-| Weather and effects | `storm`, `rain`, `rain_drawing`, `effects` and its parts, `particles`, `particle_drawing`, `bands`, `marks`, `sparks` |
+| The village and the mines | `houses`, `house_fronts`, `house_roofs`, `village_…`, `furniture_…`, `palisades`, `bridges`, `trophies`, `tracks`, `crystals`, `rocks`, `coal_pits`, `logs`, `paint_box` |
+| Weather and effects | `storm`, `rain`, `rain_drawing`, `effects` and its parts, `particles`, `particle_drawing`, `bands`, `fire_shaders.h`, `life`, `wings`, `embers`, `glimmers`, `village_life`, `wall_face` |
 | Moments | `staging` and its parts (`_beginning`, `_doors`, `_finds`, `_states`, `_bosses`, `_fights`, `_places`, `_village`, `_people`, `_ending`), `stage`, `glows`, `fringe`, `stairwell`, `far_castle` |
 | The place of the title | `vista`, `clearing`, `castle`, `masonry`, `backdrop`, `weather`, `place_parts.h` |
+| The arcade | `arcade_joinery`, `arcade_machines`, `arcade_scenes`, `arcade_plays`, `arcade_furniture`, `arcade_prizes`, `arcade_shapes`, `arcade_neon`, `arcade_signs.h`, `arcade_carpet`, `arcade_threads.h` |
 | How well it is drawn | `quality.h`, `quality_choice`, `fitting` |
 | Threads of water and prints of feet on wet ground | `rills`, `prints`, `mud_shaders.h` |
 | Small helpers | `vector.h`, `chance.h`, `own_chance.h`, `soft_noise.h`, `paint.h`, `made_pictures`, `shader_tools.h` |
@@ -588,24 +798,24 @@ Averages of 400 steps through the rooms of a floor, or of the title while its st
 |  | light | 882 | 17.0 | 97 | 69,932 | 12.3 | 20.7 | 21 |
 |  | full | 1300 | 19.0 | 174 | 707,764 | 22.8 | 52.9 | 55 |
 |  | best | 1306 | 20.0 | 175 | 707,886 | 38.9 | 76.5 | 80 |
-| 6, the village | flat picture | 197 | 4.0 | 31 | 23,031 | 11.2 | 11.6 | 15 |
-|  | smallest | 703 | 14.5 | 87 | 70,252 | 7.0 | 12.3 | 16 |
-|  | light | 897 | 16.7 | 106 | 88,189 | 7.6 | 14.8 | 21 |
-|  | full | 1059 | 19.4 | 132 | 88,072 | 11.1 | 43.7 | 50 |
-|  | best | 1066 | 20.4 | 133 | 88,094 | 15.1 | 54.4 | 64 |
-| 10, the mines | flat picture | 224 | 4.5 | 40 | 21,658 | 13.1 | 13.9 | 21 |
-|  | smallest | 674 | 15.2 | 88 | 54,040 | 8.3 | 13.1 | 20 |
-|  | light | 774 | 17.5 | 94 | 59,162 | 8.6 | 14.4 | 23 |
-|  | full | 916 | 20.5 | 114 | 58,344 | 11.9 | 41.2 | 53 |
-|  | best | 920 | 21.5 | 115 | 58,230 | 15.2 | 49.7 | 64 |
+| 6, the village | flat picture | 120 | 4.0 | 16 | 18,873 | 11.2 | 11.6 | 15 |
+|  | smallest | 1084 | 21.6 | 138 | 105,197 | 8.6 | 15.6 | 19 |
+|  | light | 1388 | 23.6 | 161 | 145,850 | 9.4 | 19.9 | 29 |
+|  | full | 1707 | 25.2 | 203 | 413,486 | 12.0 | 36.0 | 45 |
+|  | best | 1797 | 26.5 | 213 | 420,034 | 19.2 | 58.6 | 78 |
+| 10, the mines | flat picture | 143 | 4.5 | 20 | 17,732 | 13.1 | 13.9 | 21 |
+|  | smallest | 976 | 22.5 | 117 | 67,547 | 9.7 | 16.2 | 24 |
+|  | light | 1136 | 24.5 | 125 | 74,287 | 9.9 | 18.0 | 28 |
+|  | full | 1252 | 26.7 | 140 | 145,186 | 15.7 | 37.8 | 65 |
+|  | best | 1246 | 27.7 | 140 | 144,851 | 19.4 | 54.1 | 86 |
 
-The other floors lie close together: 11 to 12 reads in the smallest quality, 12 to 13 in the light one, 40 to 43 in the full one, 48 to 52 in the best one, and 500 to 750 calls in the smallest one. In a room with much water it can be up to three reads more, seven in the best quality.
+The other floors lie close together: 14 to 17 reads in the smallest quality, 15 to 19 in the light one, 31 to 36 in the full one, 44 to 58 in the best one, and 670 to 1150 calls in the smallest one. In a room with much water it can be up to three reads more, seven in the best quality. The tour goes through other rooms every time, which moves the mean of a floor by up to two reads.
 
 **The limits** are 17 reads in the smallest quality, 26 in the light one and 85 in the full one, in the mean of every floor. `test_view_frame` fails above them. The most expensive place is the forest in the storm.
 
 **Weak chips.** A Mali-G31 at 480 MHz has time for about 52 reads and some 300 steps of arithmetic for each pixel of 640 x 480 in a sixtieth of a second. So reads are not what holds it up, arithmetic is. If no shader could leave anything out, floor 0 would ask for about 600 steps in the smallest quality and 1500 in the light one, counted in what Mesa makes of the shaders for an Intel chip, of which a third only moves numbers. Most pixels do leave out water and puddles. That makes the forest the place where the smallest quality is at its limit on such a chip. It draws fewer pixels there if it has to (see *Quality*), and the game keeps its pace even if a picture comes late. The light quality is for chips that are four times as fast, like a Mali-G52. *Not measured:* a real Mali.
 
-**The processor** works 0.2 ms on a flat picture of floor 0, and 0.5, 0.7 and 0.8 ms in the smallest, light and full quality. That is on one core of a new laptop, which is ten to fifteen times as fast as a Cortex-A35.
+**The processor** works 0.2 ms on a flat picture of floor 0, and 0.5, 0.7 and 0.8 ms in the smallest, light and full quality. That is on one core of a new laptop, which is ten to fifteen times as fast as a Cortex-A35. Skins that are there take 0.03 ms of it. Painting those of a room takes 1 to 3 ms before a picture until they are done (see *Skins*).
 
 What keeps it cheap:
 
@@ -624,13 +834,18 @@ On an Intel Arc B390 a picture takes 0.4 to 0.6 ms in the lighter qualities, 0.7
 - `test_view_cells`, `test_view_relief`, `test_view_props`, `test_view_plants`: what tiles mean, walls, scenery and what grows, without a window and without the game.
 - `test_view_shapes`, `test_view_hangings`, `test_view_figures`: turned and forged bodies, what hangs on walls, light on a figure and its place on the page.
 - `test_view_meadow`, `test_view_rampart`, `test_view_rills`, `test_view_prints`: where grass grows and lies, the castle's outer wall, threads of water and footprints.
-- `test_view_hangings`, `test_view_rooms`: what hangs on walls, on every place of some small rooms and in rooms as the game lays them. The stage command `keep` writes the shape of the room that one is in, and with a folder of these in `KEPT` the second one goes through all of them.
+- `test_view_hangings`, `test_view_stones`, `test_view_rooms`: what hangs on walls and the stones they are made of, on every place of some small rooms and in rooms as the game lays them. The stage command `keep` writes the shape of the room that one is in, and with a folder of these in `KEPT` the last one goes through all of them.
 - `test_view_skins`: lines go away and holes stay, every stone has its tone, structures go on past their edges, outlines are clean, and what must be read stays clear.
 - `test_view_light`, `test_view_quality`: lamps, moods, the choice of quality, the size of the scene.
+- `test_view_tones`: in the tone of an area what is lighter stays lighter, colours that tell things apart still do, and some things keep their own.
+- `test_view_dark_rooms`: nothing in a dark room is darker than in the flat view, a lamp has no ring around it, it is warm on every floor, and further out is the hue of the area.
+- `test_view_distant`: what lies around the rooms is below them, keeps to its cells and is the same every time.
+- `test_view_windows`, `test_view_sunlight`: windows of all rooms and fires of all houses (see *Light between walls*), and the way of the light from the glass to the floor.
 - `test_view_night`: clouds and lightning. No stroke more than the game has, none longer, and nothing that jumps.
 - `test_view_place`: the title's place. Everything stands where it should, rain lands on it, the sky moves less than what is near.
+- `test_view_arcade`: the games on the screens keep their own rules, something always happens there, each shows its name now and then, the steps on the stage come on the beat, and no two pictures lie over each other on the canvas.
 - `test_view_wind`, `test_view_rain`: the gusts, and that every splash and every ring has its drop, at its place and in its step.
-- `test_view_particles`: what flies through a room stays between its walls and comes to rest on the floor.
+- `test_view_particles`: what flies through a room stays between its walls and comes to rest on the floor, and what is hard sinks in water.
 - `test_view_stage`: what a moment may ask of the picture, the camera that comes near, the way through a hole in a wall, the castle in the puddles.
 - `test_draw_recordings`, `test_draw_tiles`: what the view needs of `draw/`. The second one compares pictures and needs the game.
 - `test_view_shaders [REFERENCE]`: whether every shader works in every quality, also with the least that a graphics processor may offer, and also those that paint what everything is.

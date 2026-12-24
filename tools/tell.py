@@ -27,6 +27,7 @@ COVERS = ('Ceiling', 'Highest', 'Higher')  # maps over the player
 MAPS = {**dict.fromkeys(COVERS, 'wall'), 'Walls_Upper': 'wall', 'StairMonuments': 'wall', 'Floor_Upper': 'floor', 'Walls_Lower': 'lower wall',
         'Floor_Lower': 'lower floor'}  # from above. Where none of them has a tile there is a hole
 PAINTED = ('Water_Lower', 'Decor_Lower', 'Water_Upper', 'Decor_Upper')  # what lies on a floor: liquids, blood, bones, carpets
+SPIKES = {f'{column},{row}' for row in (0, 1) for column in range(20, 24)}  # their tiles, which are part of a floor
 SIGNS = ('oMovingFloor', 'oFloorSwitch', 'oWarp')  # lie flat on it, and their drawing says what they do
 NOBODY = re.compile('oWall|oDoor|oHouseDoor|oLink|oGame|oNova|oShop$|oShopWall|oSoldierWeapon|oEnemyTrap|oDepth|oDialogue')  # not drawn, part of a wall, or a message
 WAYS = {'bright': 'Bright here, although everything near it is dark in the flat view (how light it is, from 0 to 100):',
@@ -131,14 +132,18 @@ class Room:
         self.covers = [standing(box) for name, *box in boxes if name == 'oLink' or not NOBODY.match(name) and name not in SIGNS]
         doors = [box for name, *box in boxes if name == 'oDoor']
         painted = {place: tile(name, place) for name in PAINTED for place in places if 'floor' in self.kinds[place] and tile(name, place)}
-        for some in ([place for place in places if self.kinds[place] == 'hole'], painted):
+        def is_spike(place):
+            return any((tile(name, place) or '').rstrip('mfr') in SPIKES for name, kind in MAPS.items() if 'floor' in kind)
+
+        spikes = [place for place in places if 'floor' in self.kinds[place] and is_spike(place)]
+        for some in ([place for place in places if self.kinds[place] == 'hole'], painted, spikes):
             for group in groups(some):
                 lefts, tops, rights, bottoms = zip(*self.boxes(group))
                 box = min(lefts), min(tops), max(rights), max(bottoms)
                 # The foot of a pillar belongs to its wall.
                 at_wall = some is painted and any('wall' in self.kinds.get((column + x, row + y), '') for column, row in group for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)))
                 if not at_wall and not any(meet(box, door) for door in doors):
-                    self.things.append((f'tile {painted[group[0]].rstrip("mfr")}' if some is painted else 'hole', box, group))
+                    self.things.append((f'tile {painted[group[0]].rstrip("mfr")}' if some is painted else 'spikes' if some is spikes else 'hole', box, group))
 
     def boxes(self, places):
         return [(column * TILE - self.edge[0], row * TILE - self.edge[1], (column + 1) * TILE - self.edge[0], (row + 1) * TILE - self.edge[1]) for column, row in places]
