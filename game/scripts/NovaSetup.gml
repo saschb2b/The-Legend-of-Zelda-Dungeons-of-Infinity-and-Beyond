@@ -61,7 +61,7 @@ function NovaSetup_Begin() {
     NovaChallenges_Apply(Draft.challenges);
     global.Continue = false;
     global.SaveLevel = false;
-    NovaMenu_Leave(Menu_StartGame);
+    NovaMenu_Leave(Menu_StartGame, true);
 }
 
 function NovaSetup_Cycle(delta) {

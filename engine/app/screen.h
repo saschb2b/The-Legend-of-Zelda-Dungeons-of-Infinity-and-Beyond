@@ -28,6 +28,7 @@ public:
     std::string maker() const { return text(gl::kVendor); }
     std::string chip() const;
     std::string driver() const { return text(gl::kVersion); }
+    const char* language() const { return gl_.takes_es_shaders ? "GLSL ES 1.00" : "GLSL 1.20"; }  // that shaders are given to it in
 
     // Before the game draws a picture: follows the window's size and binds the framebuffer to draw into.
     void begin();

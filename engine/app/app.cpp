@@ -114,8 +114,9 @@ void App::start_updates(bool by_player) {
 // Opens the game. False if the program has to end.
 bool App::begin() {
     std::string error;
-    const double before = Clock::now();
+    const double before = went_on_ = Clock::now();
     if (game_there_ == 0) game_there_ = before;
+    if (!options_.counted()) standstill_.shown(before);
     clock_.start(before);
     take_events(window_, input_);  // the first room already asks how much of the window the game has
     if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, error)) {
@@ -137,6 +138,24 @@ bool App::begin() {
     return opening_.goes_on();
 }
 
+// Between two parts of that: if the last picture is a while ago, the first page gets another one. The browser would not show it, because
+// there everything waits until frame() returns.
+void App::go_on() {
+    constexpr double kBetween = 1.0 / 30;
+    const double passed = Clock::now() - went_on_;
+    if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < kBetween) return;
+    take_events(window_, input_);
+    if (!window_.visible()) return standstill_.interrupt();
+    went_on_ += passed;
+    steps_ += std::lround(passed * 60);
+    play_.suspend();
+    screen_.begin();
+    opening_.draw(window_, seconds());
+    screen_.show(false);
+    play_.resume();
+    standstill_.shown(Clock::now());
+}
+
 bool App::frame() {
     if (!begun_ && !opening_.goes_on()) return !files_.ready() || begin();
     take_events(window_, input_);
@@ -145,8 +164,8 @@ bool App::frame() {
     if (!begun_) opening_.work(kPart);
     const int steps = steps_due();
     const auto goes_on = [this] { return (!begun_ || !play_.ended()) && steps_ != options_.steps; };
-    if (!begun_) return steps == 0 || (show_page() && goes_on());
-    if (steps > 0 && prepares_) return prepare(), goes_on();
+    if (!begun_) return steps == 0 || (show_page(steps) && goes_on());
+    if (steps > 0 && prepares_) return prepare(steps), goes_on();
     for (int i = 0; i < steps && goes_on(); i++) {
         if (i > 0) take_events(window_, input_);
         step();
@@ -177,9 +196,10 @@ int App::steps_due() {
     return options_.counted() || !options_.shots.empty() || !options_.film.file.empty() ? 1 : steps;
 }
 
-// A step of the first page. False if the program has to end.
-bool App::show_page() {
-    input_.begin_step(steps_++);
+// A picture of the first page. It goes by the clock, so that its light is no slower on a slow device. False if the program has to end.
+bool App::show_page(int steps) {
+    steps_ += steps;
+    input_.begin_step(steps_ - 1);
     if (!opening_.step(input_)) return false;
     screen_.begin();
     opening_.draw(window_, seconds());
@@ -190,12 +210,13 @@ bool App::show_page() {
 }
 
 // Before its first step the game needs some shaders and its large files. The first page goes on until they are there.
-void App::prepare() {
+void App::prepare(int steps) {
     screen_.begin();
     if (opening_.covers()) opening_.cover(window_, seconds(), 0);
     screen_.show(clock_.repeats() && !options_.fast);
+    standstill_.shown(Clock::now());
     prepares_ = play_.prepare();
-    first_ = ++steps_;
+    first_ = steps_ += steps;
 }
 
 void App::step() {
@@ -246,9 +267,9 @@ void App::show() {
 
 // "It is slow" can only be judged with this, and most devices are not here.
 void App::tell_graphics() {
-    log_line("Graphics: %s, %s, %s, window of %d x %d pixels, density %.3g, display with %.0f Hz", screen_.maker().c_str(), screen_.chip().c_str(),
-             screen_.driver().c_str(), window_.whole_width(), window_.whole_height(), static_cast<double>(window_.touch_screen().density),
-             window_.refresh_rate());
+    log_line("Graphics: %s, %s, %s, shaders in %s, window of %d x %d pixels, density %.3g, display with %.0f Hz", screen_.maker().c_str(),
+             screen_.chip().c_str(), screen_.driver().c_str(), screen_.language(), window_.whole_width(), window_.whole_height(),
+             static_cast<double>(window_.touch_screen().density), window_.refresh_rate());
 }
 
 // The game shows itself. How long that took, for the log and for what a player sends us.

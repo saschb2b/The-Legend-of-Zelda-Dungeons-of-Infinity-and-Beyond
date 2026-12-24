@@ -5,23 +5,24 @@
 beyond_expect_json(GAMEFILE_DUNGEONTEMPLATES);
 beyond_expect_json(GAMEFILE_ROOMTEMPLATES);
 
-// The rooms that are not the author's any more, on purpose. engine/tests/own_rooms.py plays the game with them and without, and finds every
-// other room as it was (engine/docs/ADDITIONS.md).
+// The rooms that are not the author's any more, on purpose. `door` is the room of his where the door to it is, and there things of ours may stand
+// before that. engine/tests/own_rooms.py plays the game with them and without, and finds everything else as it was (engine/docs/ADDITIONS.md).
 function NovaData_OwnRooms() {
     return [
-        {level: DungeonLevel.Village, room: 7, name: "Arcade"},
+        {level: DungeonLevel.Village, room: 7, door: 1, name: "Arcade"},
     ];
 }
 
-// Whether the game has this one of them. Only that test leaves them out
-function NovaData_IsOwn(name) {
-    if (variable_global_exists("NovaAuthorsRooms")) return false;
+function NovaData_OwnRoom(name) {
     var rooms = NovaData_OwnRooms();
     for (var i = 0; i < array_length(rooms); i++) {
-        if (rooms[i].name == name) return true;
+        if (rooms[i].name == name) return rooms[i];
     }
-    return false;
+    return undefined;
 }
+
+// Whether the game has this one of them. Only that test leaves them out
+function NovaData_IsOwn(name) { return !variable_global_exists("NovaAuthorsRooms") && !is_undefined(NovaData_OwnRoom(name)); }
 
 // Called when the templates of the rooms are loaded
 function NovaData_Rooms() {

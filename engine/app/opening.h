@@ -6,8 +6,8 @@
 //       opening.work(seconds);
 //       if (!opening.step(input)) …      the player wants to end the program
 //       opening.draw(window, now);
-//       if (opening.ready()) …           the game is opened, which takes a while. The page stands. Then
-//                                        opening.end(), or opening.failed(reason) if that was not possible
+//       if (opening.ready()) …           the game is opened, which takes a while. Only draw() goes on, where that is possible. Then
+//                                        opening.end(), or opening.failed(reason) if the game cannot be used
 //   if (opening.covers()) opening.cover(window, now, step);      over every picture of the game
 #pragma once
 

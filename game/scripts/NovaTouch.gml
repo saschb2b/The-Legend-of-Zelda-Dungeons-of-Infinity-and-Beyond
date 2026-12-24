@@ -27,6 +27,15 @@ function NovaTouch_Need(verbs) {
     return stay;
 }
 
+// For a picture that waits for one button: all others go away, for as long as this is called in every picture
+function NovaTouch_Only(binding) {
+    if (!NovaTouch_There()) return;
+    var numbers = [gp_face2, gp_face1, gp_face3, gp_face4, gp_shoulderl, gp_shoulderr, gp_select, gp_start, gp_stickr];
+    var only = binding.__type == "gamepad button" ? array_get_index(numbers, binding.__value) : -1;
+    if (only < 0) return;
+    for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) if (button != only) NovaTouch_SetAside(button);
+}
+
 // How much of the screen is free around its middle between the D-pad and the round buttons, if they reach up into a picture that ends at y
 function NovaTouch_FreeWidth(width, y) {
     var pad = NovaTouch_Place(NovaTouch.Pad);

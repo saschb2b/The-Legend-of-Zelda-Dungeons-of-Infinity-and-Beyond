@@ -1,4 +1,4 @@
-// The first thing that a player sees: our title above the castle in the night, and below it what happens while the original game is
+// The first thing that a player sees: our title above the place where every adventure begins, and below it what happens while the original game is
 // loading (app/first_start.h). The same page without the text stands there while the game is being opened, and covers its first
 // pictures. No script can run yet, so it draws by itself, with the pictures, letters and shaders that lie in the pack for our other pages.
 //
@@ -56,7 +56,7 @@ private:
     void draw_quad(int texture, float left, float top, float right, float bottom, uint32_t colour = 0xffffffff);
     void draw_scene(double now);
     void draw_drops(double now, Size window);
-    void draw_shades(Size window);
+    void draw_shade(float top, float bottom, float upper, float lower);
     void draw_glass(const Area& box, const struct Glass& glass, float opacity);
     void draw_text();
     void draw_spark(double now);

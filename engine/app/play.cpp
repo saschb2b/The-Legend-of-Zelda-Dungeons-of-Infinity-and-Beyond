@@ -36,6 +36,7 @@ bool Play::start(const Program& program, std::string& error) {
         error = options.game_file + " cannot be used: " + error;
         return false;
     }
+    program.meanwhile();
     if (!has_additions(game) && !add_pack(program, game, error)) return false;
     const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
     if (scripts && !join(*scripts, game, error)) {
@@ -45,20 +46,24 @@ bool Play::start(const Program& program, std::string& error) {
     engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, options);
     Engine& engine = *engine_;
     engine.about.version = version();
+    program.meanwhile();
 
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.
     const bool compared = options.counted() && !options.time;
-    if (!drawing_.start(engine.game, Window::find_function, error, !compared)) return false;
+    if (!drawing_.start(engine.game, Window::find_function, error, !compared, program.meanwhile)) return false;
+    program.meanwhile();
     if (!options.counted()) recall_shaders();
     engine.picture.start(program.window.width(), program.window.height());
 
     engine.sound_files.load(0, engine.game, engine.files, mixer_);
     if (!options.silent()) program.sound.open(mixer_);
+    program.meanwhile();
 
     add_library(engine.scripts);
     if (scripts) engine.scripts.set_native(*scripts);
     engine.scripts.load(engine.game);
     engine.scripts.set_instances(engine.world);
+    program.meanwhile();
     if (!engine.scripts.missing().empty()) {
         std::string names;
         for (const std::string_view name : engine.scripts.missing()) (names += ' ') += name;
@@ -68,7 +73,7 @@ bool Play::start(const Program& program, std::string& error) {
     engine.world.strict = options.strict;
     if (!options.counted()) recall_quality(engine);
     begun_ = true;
-    engine.world.start();
+    engine.world.start(program.meanwhile);
     engine.world.script_time.on = engine.world.collision_time.on = program.timings.on();
     return true;
 }
@@ -79,7 +84,7 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
         error = program.pack.missing();
         return false;
     }
-    if (add_additions(program.pack.bytes(), game, error)) return program.files.set_added(program.pack.bytes(), game.added_files, error);
+    if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) return program.files.set_added(program.pack.bytes(), game.added_files, error);
     error = program.pack.name() + " cannot be used: " + error;
     return false;
 }
@@ -98,6 +103,14 @@ void Play::stop() {
     program_->files.set_added({}, {}, error);
     engine_.reset();
     drawing_.stop();
+}
+
+// There may be nothing to suspend yet.
+void Play::suspend() {
+    if (drawing_.graphics.largest_texture() > 0) drawing_.graphics.suspend();
+}
+void Play::resume() {
+    if (drawing_.graphics.largest_texture() > 0) drawing_.graphics.resume();
 }
 
 AboutProgram& Play::about() { return engine_->about; }
@@ -160,7 +173,8 @@ void Play::tell_shaders() const {
 void Play::step(int64_t number) {
     Engine& engine = *engine_;
     drawing_.graphics.resume();  // scripts may draw at any time
-    whole_ = engine.world.step();
+    engine.passage.step();
+    whole_ = engine.passage.game() == Passage::kStandsStill || engine.world.step();
     if (program_->timings.on()) {
         program_->timings.add(Timings::kScripts, engine.world.script_time.take());
         program_->timings.add(Timings::kCollisions, engine.world.collision_time.take());
@@ -176,7 +190,9 @@ bool Play::draw() {
     const Window& window = program_->window;
     drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
-    engine_->picture.draw(program_->clock.microseconds());
+    engine_->passage.before();
+    if (engine_->passage.game() == Passage::kGoesOn) engine_->picture.draw(program_->clock.microseconds());
+    engine_->passage.over(window.width(), window.height());
     keep_quality(*engine_);
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
     if (!program_->options.counted()) work_on_shaders();

@@ -346,6 +346,7 @@ function User_Save(){
 	}
 
 	buffer_delete(Buffer);
+	NovaVista_Note();
 
 }
 

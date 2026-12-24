@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -70,8 +71,8 @@ public:
     World& operator=(const World&) = delete;
 
     // --- The program -------------------------------------------------------------------------------------------------
-    // Runs the start codes and opens the first room.
-    void start();
+    // Runs the start codes and opens the first room. That takes a while, so `meanwhile` is called again and again.
+    void start(const std::function<void()>& meanwhile = {});
     // One step without the drawing, in the order of docs/WORLD.md. False if the room changed or the game ended in the middle of it:
     // then the rest is left out, also the drawing. The new room is drawn for the first time after a whole step.
     bool step();

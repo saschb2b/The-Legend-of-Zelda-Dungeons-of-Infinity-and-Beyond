@@ -1,7 +1,9 @@
 // The way out of the main menu into the game. These are functions of oMenu.
 //
-//   NovaMenu_Leave(go)         "Begin adventure" and "Continue" both end here, when everything about the run is decided. `go` opens the
-//                              room of the game. Today it does so at once, and the last picture of the menu fades over the first ones
+//   NovaMenu_Leave(go, begins) "Begin adventure" and "Continue" both end here, when everything about the run is decided. `go` opens the
+//                              room of the game. Before a new adventure the camera flies down to the hero (NovaFlight.gml), and into a saved run
+//                              it flies through the wall (NovaReturn.gml). Where neither can be, the last picture of the menu fades over the first
+//                              ones of the game
 //   NovaMenu_Dissolve(steps)   the glass of a page, its letters, the blur and the shade behind them go away by themselves. The place goes on
 //                              and is sharp again, nothing gets darker. From then on the menu takes no buttons
 //   NovaMenu_Dissolved()       how far that is, 0 to 1
@@ -9,8 +11,10 @@
 //
 // A way that shows both in one shot keeps `go`, calls NovaMenu_Dissolve in NovaMenu_Leave, and `go` when nobody can see the change of rooms.
 
-function NovaMenu_Leave(go) {
-    NovaMenu_KeepLast(application_surface, true);
+function NovaMenu_Leave(go, begins = false) {
+    if (begins && NovaFlight_Can()) NovaFlight_Begin();
+    else if (!begins && NovaReturn_Can()) NovaReturn_Begin();
+    else NovaMenu_KeepLast(application_surface, true);
     go();
 }
 

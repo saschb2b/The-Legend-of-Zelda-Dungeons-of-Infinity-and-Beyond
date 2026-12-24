@@ -1,0 +1,49 @@
+// A film between two rooms of the game, as the flight from the main menu to the first step of a new adventure. A script begins it, and from
+// then on its three functions run beside the events of the game:
+//
+//   step()    before every step. It answers what the game does meanwhile, see Game
+//   before()  before every picture, while nothing is being drawn yet
+//   over()    after that, onto the window, in its pixels
+//
+// While the game stands still it notices nothing of that: it does not take the step, so its dice and everything that it counts wait, too.
+// This changes nothing in the world except through the scripts.
+#pragma once
+
+#include "draw/drawing.h"
+#include "script/scripts.h"
+#include "script/value.h"
+
+namespace beyond {
+
+class World;
+
+class Passage {
+public:
+    enum Game { kGoesOn, kGoesOnUnseen, kStandsStill };  // under an unseen one no drawing event runs
+
+    Passage(World& world, Scripts& scripts, Drawing& drawing) : world_(world), scripts_(scripts), drawing_(drawing) {}
+
+    void begin(Value step, Value before, Value over);
+    void end();
+    bool is_on() const { return is_on_; }
+
+    // For the program, in every step and for every picture. All of them do nothing without a passage.
+    void step();
+    Game game() const { return game_; }
+    int stood() const { return stood_; }  // so many steps the game has stood still, in all passages together
+    void before();
+    void over(int width, int height);
+
+private:
+    Value run(const Value& script);
+
+    World& world_;
+    Scripts& scripts_;
+    Drawing& drawing_;
+    Value step_, before_, over_;
+    bool is_on_ = false;
+    Game game_ = kGoesOn;
+    int stood_ = 0;
+};
+
+}  // namespace beyond
