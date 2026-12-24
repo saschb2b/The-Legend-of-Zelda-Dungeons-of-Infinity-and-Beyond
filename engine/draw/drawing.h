@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,7 +29,8 @@ public:
     // `together` puts the many texture pages of the game on one large texture, which saves most of the calls to OpenGL. Where the
     // middle of a pixel lies exactly between two pixels of a texture, chance decides, and then it decides in another way than in
     // GameMaker's player. So leave the pages apart for comparing pictures with it. The colours of textures are finer then, too.
-    bool start(const Game& game, OpenGL::Find find, std::string& error, bool together = true);
+    // The pages take a while, so `meanwhile` is called after each of them.
+    bool start(const Game& game, OpenGL::Find find, std::string& error, bool together = true, const std::function<void()>& meanwhile = {});
     void stop();
 
     void clear(int colour, double alpha = 1) { graphics.clear(blend(colour, alpha)); }
@@ -190,7 +192,7 @@ private:
         float width = 0;
     };
 
-    bool add_pages(const Game& game, bool together);  // false if one is damaged
+    bool add_pages(const Game& game, bool together, const std::function<void()>& meanwhile);  // false if one is damaged
     void add_file_sprites(const Game& game);
     void add_file_fonts(const Game& game);
     void add_file_tile_sets(const Game& game);
@@ -200,6 +202,7 @@ private:
     static Picture without_empty(const Picture& picture);
     Picture whole_texture(int texture) const;
     Picture copy_part(int texture, const Area& part);
+    void remove_copy(int texture);
     Area area_of(const Picture& picture) const;  // in its texture
     int add_sprite(Sprite sprite);
 
@@ -237,6 +240,15 @@ private:
         int x = 0, y = 0;  // where it lies in there
     };
     std::vector<Page> pages_;
+    // A texture that small pictures share which were made while the game runs. They come in rows.
+    struct MadePage {
+        int texture = 0;
+        int x = 0, y = 0, row = 0;  // where the next one begins, and the height of its row
+        int uses = 0;
+        bool has_place(int width, int height);  // begins the next row if this one is full
+    };
+    std::vector<MadePage> made_pages_;
+    bool shares_pages_ = false;
     std::vector<Sprite> sprites_;
     std::vector<Font> fonts_;
     std::vector<TileSet> tile_sets_;

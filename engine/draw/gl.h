@@ -50,6 +50,7 @@ using GlText = const uint8_t*;  // the lists below need one word for it
     X(void, GenBuffers, (int count, uint32_t* buffers)) \
     X(void, GenFramebuffers, (int count, uint32_t* framebuffers)) \
     X(void, GenTextures, (int count, uint32_t* textures)) \
+    X(void, GenerateMipmap, (uint32_t target)) \
     X(void, GetActiveUniform, (uint32_t program, uint32_t number, int room, int* length, int* size, uint32_t* type, char* name)) \
     X(void, GetIntegerv, (uint32_t what, int* value)) \
     X(void, GetProgramInfoLog, (uint32_t program, int room, int* length, char* text)) \
@@ -91,6 +92,11 @@ struct OpenGL {
     // Fills all pointers. Gives nullptr, or the name of a function that is missing.
     const char* load(Find find);
 
+    // Whether it takes shaders in the language of OpenGL ES 2, GLSL ES 1.00, in which all of them are written. A normal OpenGL has to only with
+    // GL_ARB_ES2_compatibility, and that of macOS has it not. There shader.cpp turns them into its own, older language, GLSL 1.20. With
+    // BEYOND_OPENGL=old in the environment it does that wherever there is a normal OpenGL.
+    bool takes_es_shaders = true;
+
     // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
     bool on_the_side = false;
 
@@ -115,7 +121,7 @@ constexpr uint32_t kBlend = 0x0BE2, kScissorTest = 0x0C11, kCullFace = 0x0B44, k
 constexpr uint32_t kByte = 0x1401, kShort = 0x1403, kFloat = 0x1406;  // the first two are the unsigned ones
 constexpr uint32_t kTexture2D = 0x0DE1, kTexture0 = 0x84C0, kRgb = 0x1907, kRgba = 0x1908, kShort565 = 0x8363;
 constexpr uint32_t kMagFilter = 0x2800, kMinFilter = 0x2801, kWrapS = 0x2802, kWrapT = 0x2803;
-constexpr int kNearest = 0x2600, kLinear = 0x2601, kRepeat = 0x2901, kClampToEdge = 0x812F;
+constexpr int kNearest = 0x2600, kLinear = 0x2601, kLinearMipmapLinear = 0x2703, kRepeat = 0x2901, kClampToEdge = 0x812F;
 constexpr uint32_t kArrayBuffer = 0x8892, kIndexBuffer = 0x8893, kStreamDraw = 0x88E0, kStaticDraw = 0x88E4;
 constexpr uint32_t kFramebuffer = 0x8D40, kColourAttachment = 0x8CE0, kFramebufferComplete = 0x8CD5, kFramebufferBinding = 0x8CA6;
 constexpr uint32_t kColourBuffer = 0x4000;

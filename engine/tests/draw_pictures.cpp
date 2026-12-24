@@ -45,6 +45,7 @@ public:
     void fading();
     void surfaces();
     void made();
+    void many();
     void shaders();
 
     int different_pictures = 0;
@@ -516,6 +517,39 @@ void Pictures::made() {
     for (const int sprite : {part, twin, strip}) draw.remove_sprite(sprite);
 }
 
+// Many small sprites, as the hero is made of. They share textures where the pages of the game do, and whichever of them goes, the others
+// keep their pixels.
+void Pictures::many() {
+    Graphics& graphics = draw.graphics;
+    const size_t before = graphics.count_surfaces();
+    const int source = pattern(64, 48);
+    const auto part_of = [](int i) { return Area{i % 20, i % 9, 10 + i % 31, 12 + i % 27}; };
+    std::vector<int> made;
+    for (int i = 0; i < 100; i++) made.push_back(draw.add_sprite(source, part_of(i), 0, 0));
+    const size_t textures = graphics.count_surfaces() - before - 1;
+    for (int i = 0; i < 100; i += 3) {
+        draw.remove_sprite(made[static_cast<size_t>(i)]);
+        made[static_cast<size_t>(i)] = draw.add_sprite(source, part_of(i), 0, 0);
+    }
+    int wrong = 0;
+    for (int i = 0; i < 100; i++) {
+        const Area part = part_of(i);
+        std::vector<uint8_t> right(static_cast<size_t>(part.width * part.height) * 4);
+        graphics.read(source, part, right.data());
+        Pixels pixels;
+        wrong += !draw.read_picture(made[static_cast<size_t>(i)], 0, pixels) || pixels.rgba != right;
+    }
+    const int twin = draw.duplicate_sprite(made[50]);
+    Pixels one, other;
+    wrong += !draw.read_picture(made[50], 0, one) || !draw.read_picture(twin, 0, other) || one.rgba != other.rgba;
+    for (const int sprite : made) draw.remove_sprite(sprite);
+    draw.remove_sprite(twin);
+    graphics.remove_texture(source);
+    const bool good = wrong == 0 && graphics.count_surfaces() == before && (together_ ? textures < 20 : textures == 100);
+    different_pictures += !good;
+    printf("%-12s %s, %d textures\n", "made many", good ? "good" : "WRONG", static_cast<int>(textures));
+}
+
 // The game's own shaders.
 void Pictures::shaders() {
     Graphics& graphics = draw.graphics;
@@ -585,6 +619,7 @@ int main(int count, char** arguments) {
         run("text", &Pictures::fading);
         run("surfaces", &Pictures::surfaces);
         run("made", &Pictures::made);
+        run("made", &Pictures::many);
         run("shaders", &Pictures::shaders);
         wrong += pictures.different_pictures;
         pictures.stop();

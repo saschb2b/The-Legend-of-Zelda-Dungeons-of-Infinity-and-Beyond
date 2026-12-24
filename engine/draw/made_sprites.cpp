@@ -1,19 +1,58 @@
 // Sprites that the game makes while it runs.
+#include <algorithm>
 #include <cmath>
 
 #include "draw/drawing.h"
 
 namespace beyond {
 
+namespace {
+
+// Making a texture takes its time, and the hero alone is made of two hundred pictures as a game begins. So the small ones share a few
+// textures. Those are small as well, because many graphics processors read and write the whole of a surface for every copy.
+constexpr int kPage = 128, kSmall = 40;
+
+}  // namespace
+
+bool Drawing::MadePage::has_place(int width, int height) {
+    if (x + width > kPage) {
+        y += row;
+        x = row = 0;
+    }
+    return y + height <= kPage;
+}
+
 Drawing::Picture Drawing::whole_texture(int texture) const {
     return {texture, 0, 0, 1, 1, 0, 0, static_cast<float>(graphics.width(texture)), static_cast<float>(graphics.height(texture))};
 }
 
-// The graphics processor copies the part, so nothing has to wait for it.
+// The graphics processor copies the part, so nothing has to wait for it. It cannot copy from a texture to the same one.
 Drawing::Picture Drawing::copy_part(int texture, const Area& part) {
-    const int copy = graphics.add_surface(part.width, part.height);
-    graphics.copy(copy, 0, 0, texture, part);
-    return whole_texture(copy);
+    const bool is_page = std::any_of(made_pages_.begin(), made_pages_.end(), [&](const MadePage& page) { return page.texture == texture; });
+    if (!shares_pages_ || is_page || part.width > kSmall || part.height > kSmall) {
+        const int copy = graphics.add_surface(part.width, part.height);
+        graphics.copy(copy, 0, 0, texture, part);
+        return whole_texture(copy);
+    }
+    if (made_pages_.empty() || !made_pages_.back().has_place(part.width, part.height)) made_pages_.push_back({graphics.add_surface(kPage, kPage)});
+    MadePage& page = made_pages_.back();
+    graphics.copy(page.texture, page.x, page.y, texture, part);
+    const auto share = [](int pixels) { return static_cast<float>(pixels) / kPage; };
+    const Picture picture{page.texture, share(page.x), share(page.y), share(page.x + part.width), share(page.y + part.height),
+                          0, 0, static_cast<float>(part.width), static_cast<float>(part.height)};
+    page.x += part.width + 1;  // an empty pixel between two
+    page.row = std::max(page.row, part.height + 1);
+    page.uses++;
+    return picture;
+}
+
+void Drawing::remove_copy(int texture) {
+    const auto page = std::find_if(made_pages_.begin(), made_pages_.end(), [&](const MadePage& one) { return one.texture == texture; });
+    if (page != made_pages_.end()) {
+        if (--page->uses > 0) return;
+        made_pages_.erase(page);
+    }
+    graphics.remove_texture(texture);
 }
 
 Area Drawing::area_of(const Picture& picture) const {
@@ -66,7 +105,7 @@ void Drawing::remove_sprite(int sprite) {
     if (!find_sprite(sprite)) return;
     Sprite& one = sprites_[static_cast<size_t>(sprite)];
     if (one.made) {
-        for (const Picture& picture : one.pictures) graphics.remove_texture(picture.texture);
+        for (const Picture& picture : one.pictures) remove_copy(picture.texture);
     }
     one = {};
 }

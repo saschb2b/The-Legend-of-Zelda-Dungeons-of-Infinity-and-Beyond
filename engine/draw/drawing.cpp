@@ -7,10 +7,11 @@
 
 namespace beyond {
 
-bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, bool together) {
+bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, bool together, const std::function<void()>& meanwhile) {
     if (!graphics.start(find, error, !together)) return false;
     game_ = &game;
-    if (!add_pages(game, together)) {
+    shares_pages_ = together;
+    if (!add_pages(game, together, meanwhile)) {
         error = "a texture page of the game file is damaged";
         return false;
     }
@@ -28,7 +29,7 @@ void Drawing::stop() {
 
 // Pages of tiles always stay apart, because tiles are drawn by themselves, and so do pictures that filters read beyond their edges and
 // those whose shaders need a texture of their own.
-bool Drawing::add_pages(const Game& game, bool together) {
+bool Drawing::add_pages(const Game& game, bool together, const std::function<void()>& meanwhile) {
     const size_t count = game.textures.size();
     std::vector<bool> apart(count, !together);
     for (size_t number = 0; number < count; number++) apart[number] = apart[number] || game.textures[number].apart;
@@ -57,12 +58,16 @@ bool Drawing::add_pages(const Game& game, bool together) {
         if (!read_page(game.textures[number], page)) return false;
         if (apart[number] || !sheets.fits(page)) pages_[number].texture = graphics.add_texture(page);
         else places[number] = sheets.add(page);
+        if (meanwhile) meanwhile();
     }
     if (sheets.sheets().empty()) return true;
     const Sheets::Place white = sheets.add({1, 1, {255, 255, 255, 255}});  // for plain colours
 
     std::vector<int> textures;
-    for (const Pixels& sheet : sheets.sheets()) textures.push_back(graphics.add_texture(sheet));
+    for (const Pixels& sheet : sheets.sheets()) {
+        textures.push_back(graphics.add_texture(sheet));
+        if (meanwhile) meanwhile();
+    }
     for (size_t number = 0; number < count; number++) {
         const Sheets::Place& place = places[number];
         if (pages_[number].texture == 0) pages_[number] = {textures[static_cast<size_t>(place.sheet)], place.x, place.y};

@@ -60,7 +60,6 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     // The hints of newer versions of SDL are given as text, older ones ignore them.
     SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #if !defined(__EMSCRIPTEN__) && !defined(_WIN32) && !defined(__APPLE__)  // there it needs what the system lacks
     if (settings.hidden) SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
 #endif
@@ -79,7 +78,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
 #endif
     turn_ = find_turn(false);  // measure() asks again when the window's form is known
     const char* wanted = SDL_getenv("BEYOND_OPENGL");
-    int kind = wanted && std::strcmp(wanted, "normal") == 0 ? kNormal : kEmbedded;
+    int kind = wanted && (std::strcmp(wanted, "normal") == 0 || std::strcmp(wanted, "old") == 0) ? kNormal : kEmbedded;
     while (kind < kKinds && !open_with(kind, flags)) kind++;
     if (kind == kKinds) {
         error = std::string("there is no window with OpenGL ES 2: ") + SDL_GetError();
@@ -311,6 +310,16 @@ int Window::show_box(const std::string& text, int buttons) {
 void Window::show_message(const std::string& text) { show_box(text, 1); }
 bool Window::ask(const std::string& question) { return show_box(question, 2) == 1; }
 
+bool Window::focused() const {
+#if defined(__ANDROID__)
+    constexpr bool is_phone = true;
+#else
+    const bool is_phone = settings_.pretends;
+#endif
+    constexpr uint32_t kMoment = 500;
+    return focused_ || (is_phone && visible_ && SDL_GetTicks() - lost_ < kMoment);
+}
+
 void Window::handle(const SDL_Event& event) {
     switch (event.type) {
         case SDL_QUIT:
@@ -327,7 +336,10 @@ void Window::handle(const SDL_Event& event) {
         case SDL_WINDOWEVENT:
             switch (event.window.event) {
                 case SDL_WINDOWEVENT_FOCUS_GAINED: focused_ = true; break;
-                case SDL_WINDOWEVENT_FOCUS_LOST: focused_ = false; break;
+                case SDL_WINDOWEVENT_FOCUS_LOST:
+                    focused_ = false;
+                    lost_ = SDL_GetTicks();
+                    break;
                 case SDL_WINDOWEVENT_MINIMIZED:
                 case SDL_WINDOWEVENT_HIDDEN:
                     visible_ = settings_.hidden;

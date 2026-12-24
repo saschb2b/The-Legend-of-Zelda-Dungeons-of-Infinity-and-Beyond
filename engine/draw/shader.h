@@ -41,12 +41,21 @@ struct Shader {
     std::vector<int> touched;             // uniforms that were set since the last drawing with this shader
     size_t noted = 0;                     // where Graphics keeps the values of that drawing
     uint32_t noted_in = 0;                // and for which submit
+    size_t sent_last = 0;                 // where Graphics keeps those that it sent last,
+    uint32_t sent_in = 0;                 // and in which submit
     uint32_t matrices_sent = 0;           // the number of those that OpenGL has
     int original = -1;                    // the shader that this one was made from
     std::vector<int> shared;              // for each uniform its number there, or -1
     int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
 
-    int find_uniform(std::string_view uniform) const;  // -1 if there is none
+    // -1 if there is none. Those who draw ask for the same names again and again, and always with the same text, so the answers are kept where
+    // that lies.
+    int find_uniform(std::string_view uniform) const;
+    struct Answer {
+        std::string name;
+        int number = -1;
+    };
+    mutable std::vector<Answer> answers;
     int find_sampler(std::string_view sampler) const;
     void set(int uniform, const float* values, size_t count);
     void set(int uniform, const int* values, size_t count);
