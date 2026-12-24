@@ -1,6 +1,5 @@
-// Who lives in the village besides its people: sparrows that pick at the ground and fly up as soon as somebody comes, fish that one sees
-// under the water of the river, and the smoke of those who cook. All of it is small and keeps away from everybody, like the rest of the
-// quiet life (life.h).
+// Who lives in the village besides its people: sparrows that pick at the ground and fly up as soon as somebody comes, and fish that one sees
+// under the water of the river. All of it is small and keeps away from everybody, like the rest of the quiet life (life.h).
 #pragma once
 
 #include <vector>
@@ -54,7 +53,6 @@ private:
     bool is_water(float x, float y) const;
     void bring_sparrows(const RoomModel& room, const Now& now);
     void bring_fish(const RoomModel& room);
-    void smoke(const Now& now, Particles& particles);
     void move(Sparrow& one, const Now& now);
     void fly_up(Sparrow& one, const Now& now);
     void swim(Fish& one, const Now& now, Particles& particles);

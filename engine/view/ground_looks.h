@@ -30,6 +30,7 @@ private:
     GroundTexel shade_joint(const GroundPlace& here, float edge, const GroundStyle& style) const;
     GroundTexel shade_earth(const GroundPlace& here, float edge) const;
     GroundTexel shade_teeth(const GroundPlace& here) const;
+    void add_verge(const GroundPlace& here, float wide, GroundTexel& texel) const;
     // How much of what lies around a place each piece of an inlay has, and how strong the lines of a drawing are there, from 0 to 1
     void weigh(const GroundPlace& here, float (&votes)[kKerbPieces]) const;
     float mark_at(const GroundPlace& here) const;

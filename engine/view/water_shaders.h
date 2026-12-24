@@ -56,9 +56,16 @@ uniform vec4 Wet;           // how bright the floor beside a liquid is where the
                             // whether the room is lit
 uniform vec4 Deep;          // its colours. How much it shines by itself,
 uniform vec4 Shallow;       // how clear it is,
-uniform vec4 Web;           // and how much light there is on its bed
+uniform vec4 Web;           // and how much light there is on its bed. 1 more if that is a net without gaps
 uniform vec4 Stream;        // so far it runs in a step to the east and to the south, how rough it is, and how much foam it has
 uniform vec4 Bed;           // whether stones and plants lie on it, whether its edge is of hewn stone, and how soon one loses sight of it
+uniform float Lava;         // so far beside that of this floor the shape of the lava below it lies on the canvas. 0 if there is none
+// The rock around it is red for two tiles, as the game has painted it, and less so further up. The softest edge of its shape says how near it is.
+vec3 from_lava(vec3 at) {
+    if (Lava <= 0.0) return vec3(0.0);
+    float near = texture2D(Water, OnWater.xy + vec2(Lava, 0.0) + at.xy * OnWater.zw).a;
+    return vec3(2.8, 0.26, 0.09) * (smoothstep(0.0, 0.42, near) * clamp(0.72 - at.z / 64.0, 0.3, 1.0));
+}
 )";
 
 // Small waves lie across the picture. A light that they mirror falls apart into short strokes, one below the other. Gives how much of one
@@ -109,8 +116,8 @@ vec3 pour(vec4 shore, vec3 below) {
     below = mix(below, vec3(0.07, 0.24, 0.13) * (0.5 + 1.0 * stone.b), weed);
     float clear = Shallow.a * (1.0 - mix(0.62, 0.90, Bed.w) * deep) * (0.35 + 0.65 * Wet.w);
     vec3 sea = mix(mix(Shallow.rgb, Deep.rgb, deep), below * mix(vec3(1.0), Shallow.rgb * 1.6, 0.35 + 0.65 * near), clear);
-    float web = smoothstep(0.26, 0.74, net);
-    sea = mix(sea, Web.rgb, web * Web.a * (0.45 + 0.75 * smoothstep(0.30, 0.65, broad)) * (1.0 - mix(0.45, 0.88, Bed.w) * deep));
+    float whole = step(1.0, Web.a), web = mix(smoothstep(0.26, 0.74, net), smoothstep(0.68, 0.94, two.b) * (0.60 + 0.60 * one.b), whole);
+    sea = mix(sea, Web.rgb, min(web * (Web.a - whole) * (0.45 + 0.75 * smoothstep(0.30, 0.65, broad)) * (1.0 - mix(0.45, 0.88, Bed.w) * deep), 1.0));
     // The bank keeps some light away. Before it lies a thin broken line of foam, and further out a softer one that comes and goes.
     sea *= 0.66 + 0.34 * smoothstep(0.48, 0.66, shore.g);
     float lap = shore.g + (flow.x + flow.y) * 0.12, part = smoothstep(0.40, 0.60, broad);
@@ -155,8 +162,10 @@ varying vec2 on;        // from its left edge and from that of the wall. Of foam
 varying vec4 made;      // where it is on the floor, whether it is foam (1), mist (0.75) or nothing yet (0.5), and how high it is over its foot
 varying vec3 light;
 varying vec2 turned;    // to the side and down
+varying vec3 seen;      // how much of it the game shows in a dark room
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0);
+    seen = shown_there(in_Position.xy, vec3(0.0, 0.0, 1.0));
     on = in_TextureCoord;
     made = vec4(in_Position.xy, in_Colour.a, Size.y - in_TextureCoord.y);
     turned = (in_Colour.rg * 255.0 - 128.0) / 127.0;
@@ -170,8 +179,9 @@ varying vec2 on;
 varying vec4 made;
 varying vec3 light;
 varying vec2 turned;
+varying vec3 seen;
 uniform vec4 Size;
-uniform vec4 Deep;
+uniform vec4 Deep;           // and whether it hides something
 uniform vec4 Shallow;
 uniform vec4 Web;            // and how white its foam is. Where it is green it stays so in the light of a lamp
 uniform sampler2D Water;
@@ -227,10 +237,10 @@ void main() {
         float torn = smoothstep(0.62 - 0.27 * far, 0.92 - 0.22 * far, streak + 0.3 * bulge) * falls;
         torn = max(torn, 0.35 * exp((on.y - 1.0) * (on.y - 1.0) * -0.10) * smoothstep(0.35, 0.70, thin.r));
         vec3 colour = mix(glass, white * (0.92 + 0.6 * bulge), torn * 0.88);
-        float side = min(on.x, Size.x - on.x) + (thin.g - 0.5) * 7.0 * falls;
-        // Thin places far down let the rock through. Its end is lost in the mist.
+        float side = min(on.x, Size.x - on.x) + (thin.g - 0.5) * (7.0 - 5.0 * Deep.a) * falls;
+        // Thin places far down let the rock through, but nothing that lies behind the water. Its end is lost in the mist.
         float much = smoothstep(0.0, 2.0, side) * smoothstep(0.0, 7.0, foot) * (1.0 - made.z * 2.0);
-        much *= 1.0 - (0.65 - 0.53 * green) * (1.0 - smoothstep(0.30, 0.46, streak)) * smoothstep(4.0, 26.0, fallen);
+        much *= 1.0 - (0.65 - 0.53 * green) * (1.0 - Deep.a) * (1.0 - smoothstep(0.30, 0.46, streak)) * smoothstep(4.0, 26.0, fallen);
         // The brook above it has a bank: wet earth, shallow water, and strokes of light like those of a river.
         float brook = 1.0 - smoothstep(-7.0, -1.0, on.y), bank = min(on.x, Size.x - on.x) - 1.0 - 5.0 * noise(vec2(on.x > Size.x * 0.5 ? 0.7 : 0.2, on.y / 90.0)).r;
         vec3 calm = mix(Shallow.rgb * 0.95, Deep.rgb * 1.1, smoothstep(0.0, 9.0, bank)) * (0.86 + 0.30 * wide.g);
@@ -238,8 +248,9 @@ void main() {
         calm = mix(vec3(0.25, 0.20, 0.12), calm, smoothstep(-0.4, 0.8, bank));
         made_of = vec4(mix(colour, calm, brook), mix(much, smoothstep(-2.6, -1.6, bank) * (1.0 - made.z * 2.0), brook));
     }
+    // That of the mines brings its own light into the dark, all others are as dark there as the water below them.
     vec3 grey = vec3(dot(light, vec3(0.30, 0.59, 0.11)));
-    gl_FragColor = shown(shoulder(made_of.rgb * (mix(light, grey, 0.7 * green) + from_above)), made_of.a);
+    gl_FragColor = shown(shoulder(made_of.rgb * (mix(light, grey, 0.7 * green) + from_above) * mix(seen, vec3(1.0), green)), made_of.a);
 }
 )";
 

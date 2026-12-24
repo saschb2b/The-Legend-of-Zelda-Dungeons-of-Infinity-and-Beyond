@@ -33,7 +33,7 @@ RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) 
 
 // --- The models ------------------------------------------------------------------------------------------------------
 
-void RoomModels::update(double x, double y, Sure sure) {
+void RoomModels::update(double x, double y, Sure sure, int passed) {
     x_ = x;
     y_ = y;
     uint32_t changes = 0;
@@ -90,12 +90,12 @@ void RoomModels::update(double x, double y, Sure sure) {
         if (is_needed && (!model || (whole && model->is_old))) want(index, place, whole);
     }
 
-    constexpr float kComes = 0.1f, kGoes = 0.07f, kAppears = 1.0f / 15;
+    const float much = static_cast<float>(passed), comes = 0.1f * much, goes = 0.07f * much, appears = much / 15;
     for (const std::unique_ptr<RoomModel>& model : models_) {
-        if (!is_shown(*model)) model->present = std::max(model->present - kGoes, 0.0f);
-        else model->present = is_first ? 1 : std::min(model->present + kComes, 1.0f);
+        if (!is_shown(*model)) model->present = std::max(model->present - goes, 0.0f);
+        else model->present = is_first ? 1 : std::min(model->present + comes, 1.0f);
         if (sure == Sure::kComplete && model->present > 0) while (paint(*model, 0, false)) {}
-        for (GroundModel& ground : model->ground) ground.shown = std::min(ground.shown + kAppears, 1.0f);
+        for (GroundModel& ground : model->ground) ground.shown = std::min(ground.shown + appears, 1.0f);
     }
 }
 
@@ -455,6 +455,11 @@ bool RoomModels::find_spot(double x, double y, bool lower, Spot& spot) const {
 bool RoomModels::find_roof(double x, double y, Spot& spot) const {
     const RoomModel* const room = room_at(x, y);
     return room && room->props.find_roof(x, y, spot);
+}
+
+bool RoomModels::is_dark(double x, double y) const {
+    const RoomModel* const room = room_at(x, y);
+    return room && room->props.is_dark(x, y);
 }
 
 bool RoomModels::has_shape(ThingShape shape, double left, double foot, bool lower) const {

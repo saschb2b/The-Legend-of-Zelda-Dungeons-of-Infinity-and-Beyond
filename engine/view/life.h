@@ -34,7 +34,7 @@ public:
         const TiltedCamera& camera;
         const Lighting& lighting;
         const std::vector<Stand>& stands;
-        float time = 0;                // counts the pictures as in the shaders
+        float time = 0;                // counts the steps as in the shaders
         int steps = 1;                 // of the game since the last picture. None while it waits, and then all of this does
         bool has_link = false;
         float link_x = 0, link_y = 0;
@@ -69,7 +69,6 @@ private:
     void run(const Habits& habits, const Now& now);
     void bubble(const Now& now);
     Glimmers::Now in_the_dark(const Now& now) const;
-    void spit_ember(const Now& now);
     void flutter(Particle& leaf);  // sets how it falls and lets it go
     void lose_leaf(const Now& now);
     void carry_petal(const Now& now);

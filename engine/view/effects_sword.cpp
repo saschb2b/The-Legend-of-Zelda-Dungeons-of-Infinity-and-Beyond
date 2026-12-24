@@ -162,7 +162,7 @@ bool Effects::watch_spin_spark(Sight& sight) {
 bool Effects::watch_sparkle(Sight& sight) {
     if (sight.age > 0) return false;
     Particle star = on(sight, sight.instance->x, sight.instance->y);
-    star.depth.row = 14;  // in front of whom it belongs to
+    star.depth.row = std::max(static_cast<float>(sight.order - sight.row) + 1, 14.0f);  // in front of whom it belongs to
     if (sight.rests) {
         // What is left of a piece of ice. There are many of them.
         for (int i = many(2); i > 0; i--) add_frost(star);
@@ -199,7 +199,8 @@ bool Effects::watch_charge_spark(Sight& sight) {
 
 // --- The beam --------------------------------------------------------------------------------------------------------
 
-// Four stars that fly around a middle, each smaller than the one before it, now golden and now blue. The game says where each of them is.
+// Four stars that fly around a middle, each smaller than the one before it, now golden and now blue. The game says where each of them is. The same
+// ones fly around the player and bring him back to life.
 bool Effects::watch_sword_beam(Sight& sight) {
     constexpr Colour kBlue{0.50f, 0.82f, 1.25f};
     constexpr float kDegree = 0.0174533f, kFar = 16, kInside = 0.66f, kLong = 1.9f, kOld = 10;  // radians, and pixels

@@ -10,6 +10,7 @@
 
 #include "draw/graphics.h"
 #include "view/cells.h"
+#include "view/crags.h"
 #include "view/vector.h"
 #include "view/wall_stones.h"
 #include "view/wall_styles.h"
@@ -61,6 +62,7 @@ public:
     // Whether the walls in these pictures have stones of their own.
     bool has(CellGrid::Storey storey) const { return tones_[storey][kTones / 2].found; }
     int count(WallPart part) const { return wall_style(grid_.wall_kind, part).count; }
+    bool is_rock(WallPart part) const { return count(part) > 0 && wall_style(grid_.wall_kind, part).courses[0].cut.shape == StoneCut::kCrag; }
     // Adds what lies between two places along a run: one of its courses, counted from the foot, or what the last one has on the wall's
     // top. The corners of a quad go around it.
     void add(const Run& run, int number, double from, double to, std::vector<Corner>& corners) const { build(run, number, false, from, to, corners); }
@@ -148,6 +150,23 @@ private:
     static Patch cut(const Patch& patch, double Mark::*at, double limit, double side);
     void add_patch(const Run& run, const std::vector<Knot>& knots, const Patch& patch, const Stone& stone, double open, std::vector<Corner>& corners) const;
     bool is_in(const Run& run, const WallCrack& crack, double& begins) const;
+
+    // Walls of rock (wall_crags.cpp)
+    void add_crag(const Run& run, const WallCourse& course, bool on_top, double from, double to, std::vector<Corner>& corners) const;
+    void add_rock(const Run& run, const Crag::Wall& wall, bool on_top, double from, double to, std::vector<Corner>& corners) const;
+    void add_flanks(const Run& run, const WallCourse& course, double from, double to, std::vector<Corner>& corners) const;
+    Crag::Wall crag_of(const Run& run, bool whole_wall) const;
+    static Vector normal_of(const std::vector<Node>& face);
+    static Node node_of(const Run& run, const Crag::Wall& wall, const Crag::Point& point);
+    const std::vector<Crag::Lump>& lumps_of(const Run& run, const Crag::Wall& wall, double from, double to) const;
+    void put_flat(const Run& run, const Stone& stone, std::vector<Node>& face, bool top, bool plain, double from, double to, std::vector<Corner>& corners) const;
+    struct Rock {
+        Crag::Wall wall;
+        double from = 0, to = 0;
+        std::vector<Crag::Lump> lumps;
+    };
+    mutable std::vector<Rock> rocks_;       // the last ones that were broken
+    mutable size_t next_rock_ = 0;
 
     const CellGrid& grid_;
     Tone tones_[CellGrid::kTops][kTones];   // one place for each, for walls that have none of their own

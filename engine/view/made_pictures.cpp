@@ -89,8 +89,8 @@ void add_matter(Pixels& picture, int channel, const FineStructures& structures, 
     }
 }
 
-// Stone as a mason leaves it: broad dents, places where it has flaked off, the marks of a chisel, holes and a few cracks. 4 pixels for each one of
-// the game. Red and green say how it falls to the right and to the next row, blue how light it is, and alpha how far its edges have chipped.
+// Stone as a mason leaves it: broad dents, places where it has flaked off, the marks of a chisel and holes, but no cracks, which only the game has.
+// 4 pixels for each one of the game. Red and green say how it falls to the right and to the next row, blue how light it is, and alpha how far its edges have chipped.
 class WorkedStone {
 public:
     WorkedStone() : high_(kAll), tone_(kAll) {
@@ -105,7 +105,6 @@ public:
             }
         }
         for (int hole = 0; hole < 330; hole++) add_hole(hole);
-        for (int crack = 0; crack < 11; crack++) add_crack(crack);
     }
     void paint_into(Pixels& picture, int left) const;
 
@@ -132,19 +131,6 @@ private:
     void add_hole(int hole) {
         const double size = 1.0 + 2.6 * std::pow(chance(hole, 1, 411), 3);
         dig(chance(hole, 2, 411) * kSide, chance(hole, 3, 411) * kSide, size, 0.16 * size, 0.14 + 0.05 * size);
-    }
-    // It runs zigzag, and gets thinner on its way.
-    void add_crack(int crack) {
-        double x = chance(crack, 1, 412) * kSide + kSide, y = chance(crack, 2, 412) * kSide + kSide;
-        const double way = chance(crack, 3, 412) * 4 * kQuarterTurn;
-        const int steps = 30 + static_cast<int>(46 * chance(crack, 4, 412));
-        for (int step = 0; step < steps; step++) {
-            const double turn = way + (chance(crack, step / 6, 413) - 0.5) * 2.0 + (chance(crack, step, 414) - 0.5) * 0.7;
-            x += std::cos(turn);
-            y += std::sin(turn);
-            const double left = 1 - step / static_cast<double>(steps);
-            dig(x, y, 0.8 + 0.9 * left, 0.30 * (0.4 + 0.6 * left), 0.42 * (0.5 + 0.5 * left));
-        }
     }
 
     std::vector<double> high_, tone_;

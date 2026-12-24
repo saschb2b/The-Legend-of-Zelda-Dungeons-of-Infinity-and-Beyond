@@ -14,8 +14,8 @@ namespace {
 
 using Shape = RoomFire::Shape;
 constexpr Shape kShapes[RoomFire::kKinds] = {
-    {9.5f, 10.5f, Shape::kInFront}, {5.5f, 3.6f, Shape::kInFront}, {4.5f, 4.5f, Shape::kLevel}, {12.5f, 3.8f, Shape::kLevel}, {4, 5, Shape::kUpright}, {5.5f, 8.5f, Shape::kUpright},
-    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
+    {9.5f, 10.5f, Shape::kInFront}, {5.5f, 3.6f, Shape::kInFront}, {4.5f, 4.5f, Shape::kLevel}, {12.5f, 3.8f, Shape::kLevel}, {4, 5, Shape::kUpright},
+    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
 };
 
 // How it lights the room: from so far before it and above it, and how much it moves.
@@ -29,54 +29,11 @@ constexpr Shine kShines[RoomFire::kKinds] = {
     {{0.40f, 0.12f, 0.05f}, 34, 0.05f, 0, 9, 0.2f},
     {{1.60f, 0.86f, 0.36f}, 78, 0.22f, 4, 12, 0.3f},
     {{1.26f, 0.78f, 0.36f}, 62, 0.28f, 3, 9, 0.6f},
-    {{1.50f, 0.96f, 0.46f}, 76, 0.30f, 3, 13, 0.3f},
     {{0.96f, 0.44f, 0.15f}, 62, 0.16f, 0, 6, 0},
     {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, 0.6f},
     {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, 0},
+    {{0.60f, 0.54f, 0.43f}, 110, 0, 0, 60, 0},
 };
-
-// The counter of a shop goes around a corner. There is room for a lamp, two tiles wide and deep, or if something else stands there, at the end of
-// its level part.
-void find_on_counters(const RoomTiles& tiles, const Props& props, std::vector<RoomFire>& fires) {
-    constexpr int kLeft = 80, kTop = 80, kColumns = 6, kRows = 3;  // the tiles of all counters
-    constexpr int kAcross = 1, kDown = 2;                          // the four at the inner side of that corner: left and right, above and below
-    const auto is_counter = [&](int column, int row) {
-        const int number = static_cast<int>(tiles.at(RoomTiles::kWalls, column, row) & kTileNumber);
-        const int right = number % Sheet::kColumns - kLeft, below = number / Sheet::kColumns - kTop;
-        return right >= 0 && right < kColumns && below >= 0 && below < kRows;
-    };
-    const auto is_free = [&](int column, int row) {
-        for (int down = -1; down <= 1; down++) {
-            for (int across = -2; across <= 1; across++) {
-                if (props.cell(Props::kUpper, column + across, row + down).upon) return false;
-            }
-        }
-        return true;
-    };
-    for (int row = 1; row < tiles.rows - 1; row++) {
-        for (int column = 1; column < tiles.columns - 1; column++) {
-            const int number = static_cast<int>(tiles.at(RoomTiles::kWalls, column, row) & kTileNumber);
-            const int right = number % Sheet::kColumns - kLeft, below = number / Sheet::kColumns - kTop;
-            if ((right != 0 && right != kAcross) || (below != 0 && below != kDown)) continue;
-            int first = column + (right ? 0 : -1);
-            const int upper = row + (below ? 0 : -1);
-            if (!is_free(first, upper)) {
-                const int way = right ? -1 : 1, next = right ? -1 : 2;
-                while (is_counter(first + next, upper)) first += way;
-            }
-            const double x = props.x + (first + 1) * kTile, y = props.y + (upper + 1) * kTile;
-            Spot spot;
-            if (!is_free(first, upper) || !props.find_spot(x, y, false, spot)) continue;
-            RoomFire lamp;
-            lamp.kind = RoomFire::kLamp;
-            lamp.x = x;
-            lamp.y = spot.y + 1;
-            lamp.z = spot.z;
-            lamp.order = spot.order;
-            fires.push_back(lamp);
-        }
-    }
-}
 
 }  // namespace
 
@@ -99,10 +56,9 @@ Lamp RoomFire::lamp(float time) const {
     return lamp;
 }
 
-std::vector<RoomFire> find_fires(const RoomTiles& tiles, const Props& props) {
+std::vector<RoomFire> find_fires(const Props& props) {
     std::vector<RoomFire> fires;
     for (const Props::Fire& fire : props.fires) fires.push_back({static_cast<RoomFire::Kind>(fire.kind), fire.lower, fire.x, fire.y, fire.z, fire.order});
-    find_on_counters(tiles, props, fires);
     return fires;
 }
 
@@ -120,6 +76,21 @@ void light_by_windows(const Props& props, std::vector<RoomFire>& fires) {
     constexpr double kMiddle = 13;  // of the pane over the ground
     for (const House& house : find_houses(props)) {
         for (const int across : house.windows) fires.push_back({RoomFire::kPane, house.lower, house.x + across, house.y + house.deep(), house.z + kMiddle, 0});
+    }
+}
+
+void light_stalls(const std::vector<Rectangle>& rugs, const CellGrid& grid, std::vector<RoomFire>& fires) {
+    constexpr double kReaches = 120;  // so wide a rug has enough of one
+    for (const Rectangle& rug : rugs) {
+        const double wide = rug.right - rug.left, y = (rug.top + rug.bottom) / 2;
+        const int many = static_cast<int>(std::ceil(wide / kReaches)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
+        for (int i = 0; i < many; i++) {
+            const double x = rug.left + (i + 0.5) * wide / many;
+            const int column = static_cast<int>(std::floor((x - grid.x) / kTile));
+            if (!grid.has(column, row)) continue;
+            const bool lower = !(grid.cell(column, row) & kCellCover);
+            fires.push_back({RoomFire::kStall, lower, x, y, lower ? kLowerFloor : 0.0, 0});
+        }
     }
 }
 

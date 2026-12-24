@@ -33,13 +33,12 @@ void VillageLife::clear() {
 
 void VillageLife::enter(const RoomModel& room, const Now& now) {
     clear();
-    bring_sparrows(room, now);
+    if (room.place.is_outdoors) bring_sparrows(room, now);
     bring_fish(room);
 }
 
 void VillageLife::step(const Now& now, Particles& particles) {
     clock_++;
-    smoke(now, particles);
     for (Sparrow& one : sparrows_) move(one, now);
     for (Fish& one : fish_) swim(one, now, particles);
 }
@@ -50,48 +49,6 @@ bool VillageLife::is_out(const Now& now, const Particle& place) {
            seen < static_cast<float>(now.camera.north()) - kBeside || seen > static_cast<float>(now.camera.south()) + kBeside;
 }
 bool VillageLife::is_quiet(const Now& now, float x, float y, float far) const { return !now.has_link || std::hypot(x - now.link_x, y - now.link_y) > far; }
-
-// --- Smoke -----------------------------------------------------------------------------------------------------------
-
-// Not every house has a fire, and it does not burn equally all the time.
-void VillageLife::smoke(const Now& now, Particles& particles) {
-    constexpr int kEvery = 13;
-    constexpr double kOften = 0.6, kNearby = 60;
-    if (clock_ % kEvery) return;
-    rooms_.each([&](const RoomModel& room) {
-        for (const Props::Chimney& chimney : room.props.chimneys) {
-            const int seed = static_cast<int>(chimney.x) * 3 + static_cast<int>(chimney.y);
-            if (chance(seed, 1, 271) > kOften || chimney.x < now.camera.x - kNearby || chimney.x > now.camera.x + now.camera.width() + kNearby ||
-                chimney.y < now.camera.north() - kNearby || chimney.y > now.camera.south() + 2 * kNearby) continue;
-            const float much = 0.65f + 0.35f * std::sin(static_cast<float>(clock_) * 0.004f + static_cast<float>(seed));
-            if (dice_.roll() > now.much * much) continue;
-            Particle one;
-            one.shape = Particle::kPuff;
-            one.seed = static_cast<uint8_t>(dice_.between(0, 63));
-            one.x = static_cast<float>(chimney.x) + dice_.around(0, 0.8f);
-            one.y = static_cast<float>(chimney.y);
-            one.z = one.under = static_cast<float>(chimney.z);
-            one.up = dice_.between(0.24f, 0.32f);
-            one.across = dice_.between(0.03f, 0.08f);
-            one.down = -0.02f;
-            one.sways = 0.05f;
-            one.wind = 0.3f;
-            one.size = dice_.between(1.5f, 2.1f);
-            one.grows = 0.026f;
-            one.spin = dice_.around(0, 0.008f);
-            one.life = static_cast<int>(dice_.between(190, 270));
-            one.opens = 26;
-            one.fades = 0.75f;
-            one.strength = 0.36f * much;
-            one.colour = {0.86f, 0.80f, 0.76f};
-            one.last = {0.80f, 0.76f, 0.80f};
-            one.depth.level = chimney.lower ? kLevelLower : kLevelUpper;
-            one.depth.low = chimney.lower;
-            one.depth.row = static_cast<float>(chimney.foot - chimney.y) + 6;  // it comes after the roof
-            particles.add(one);
-        }
-    });
-}
 
 // --- Sparrows --------------------------------------------------------------------------------------------------------
 

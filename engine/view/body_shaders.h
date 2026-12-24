@@ -28,6 +28,10 @@ vec3 shown_there(vec2 place, vec3 normal) {
     float turned = 0.45 + 0.55 * normal.z + 0.75 * dot(normal.xy, from) / max(all, 0.001);
     return mix(min(lit, vec3(1.0)) * max(turned, 0.2), vec3(1.0), open);
 }
+float much_shown(vec2 place, vec3 normal) { return dot(shown_there(place, normal), vec3(0.30, 0.59, 0.11)); }
+// What has the colour of one pixel of those pictures would be as dark everywhere as the place of that pixel, a tomb as its far edge. The game shows
+// `there` of that. So much lighter or darker is another place.
+float beside(float there, vec2 place, vec3 normal) { return clamp(much_shown(place, vec3(0.5 * normal.xy, 0.5 + 0.5 * normal.z)) / there, 0.6, 4.0); }
 )";
 
 constexpr const char* kBodyCorner = R"(
@@ -40,6 +44,7 @@ uniform vec2 Wind;      // time and strength
 uniform vec3 Stands;    // where a thing stands whose corners start at 0. 0 for scenery
 varying vec2 at;        // its picture on the canvas, in pixels
 float flags = 0.0, kind = 0.0, card = 0.0, rise = 0.0, blow = 0.0, plain = 0.0, lies = 0.0;
+vec2 taken = vec2(0.0); // the place in the room that its colour is from
 float painted = 0.0;    // 1: its colour is one of this view (Props::kOnCanvas), and not from the game's pictures
 vec3 foot = vec3(0.0);  // where that corner is without wind
 // Its place in the room, moved by the wind. That of a card is the one of its foot, and `rise` its height above that.
@@ -66,6 +71,7 @@ vec3 place() {
     if (painted > 0.5) {
         at = drawn - vec2(131072.0, 0.0);
     } else {
+        taken = drawn - vec2(65536.0 * step(32768.0, drawn.x), 0.0);
         // The picture of what lies over the player is the next on the canvas.
         if (drawn.x > 32768.0) drawn.x += 352.0 - 65536.0;
         at = drawn - Flat.xy + Flat.zw;
@@ -94,12 +100,13 @@ varying vec3 facing;
 uniform vec4 Surfaces[2 * MATTERS];
 varying vec4 matter;
 varying vec4 weave;
-varying float own;      // `painted`
+varying float own;      // `painted`, or below 0 how much the game shows of the place that its one colour is from
 varying float screen;   // how much of its light gets here
 #else
 uniform vec2 Shining[MATTERS];  // of every matter: how much it shines, and how narrowly
 varying vec3 light;
 varying vec3 gleam;        // what it shows of the main light on top of that
+varying float lighter;     // this place than the one that its one colour is from
 #endif
 // All of the screen's light is at its edge, and none a hand further. It counts three times on what has that colour, and a third of it shines back from
 // whatever this is made of: here in the lighter qualities, and in kBodyFull.
@@ -108,6 +115,8 @@ float from_screen(vec3 normal) {
     float left = max(1.0 - length(max(abs(way) - ScreenHalf, 0.0)) / 9.0, 0.0);
     return left * left * clamp(0.45 + 0.75 * dot(normal, way) / max(length(way), 0.1), 0.0, 1.0);
 }
+// Things have pictures of their own, so only scenery takes its colour from a place in the room.
+float shown_where_taken() { return painted < 0.5 && plain > 0.5 && Stands == vec3(0.0) ? max(much_shown(taken, vec3(0.0, 0.0, 1.0)), 0.03) : 0.0; }
 void main() {
     vec3 stands = place();
     gl_Position = gm_Matrices[4] * vec4(stands + Lean * rise, 1.0);
@@ -128,7 +137,7 @@ void main() {
     int first = int(kind + 0.5) * 2;
     matter = Surfaces[first];
     weave = Surfaces[first + 1];
-    own = painted;
+    own = painted - shown_where_taken();
     screen = from_screen(normal);
 #else
     // The gloss of the better qualities, but without that of lamps
@@ -136,6 +145,8 @@ void main() {
     vec2 shines = Shining[int(kind + 0.5)];
     shines = vec2(shines.x * much + 0.50 * wet, mix(shines.y, max(shines.y, 27.0), wet));
     vec3 back = reflect(normalize(foot - EyeAt), normal), there = painted > 0.5 ? shown_there(foot.xy, normal) : vec3(1.0);
+    float first = shown_where_taken();
+    lighter = first > 0.0 ? beside(first, foot.xy, normal) : 1.0;
     float sun = max(dot(back, KeyShine), 0.0);
     gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
     gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
@@ -260,7 +271,7 @@ vec4 its_steel() {
 // what lies on a floor is dark where that is.
 constexpr const char* kOnItsFloor = R"(
 float shining(float special) { return special > 3.5 ? 1.6 : 1.18; }
-float spare(vec3 light, float own) { return 1.0 / (1.0 + 0.85 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0)); }
+float spare(vec3 light, float own) { return 1.0 / max(1.0 + 0.85 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0), 0.7); }
 uniform sampler2D Shadow;
 uniform vec4 OnFloor;   // a place in the room times the last two plus the first two is its place on that canvas
 vec4 dark_there() { return abs(fract(form.z) - 0.25) < 0.1 ? texture2D(Shadow, OnFloor.xy + world.xy * OnFloor.zw) : vec4(0.0); }
@@ -370,6 +381,8 @@ void main() {
         vec3 seen = mix(shown_there(world.xy, normal), vec3(1.0), fire);
         colour *= seen;
         gloss *= max(seen.r, max(seen.g, seen.b));
+    } else if (own < 0.0) {
+        colour *= beside(-own, world.xy, normal);
     }
     vec4 dark = dark_there();
     float open = world.w * under * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * (1.0 - SunFall.w * dark.a) * moonlight(world.xy);
@@ -392,6 +405,7 @@ void main() {
 constexpr const char* kBodyPlain = R"(
 varying vec3 light;
 varying vec3 gleam;
+varying float lighter;
 varying vec4 family;
 uniform vec3 KeyFrom, SunWay;
 uniform float Floor;    // the height of the one below it
@@ -413,7 +427,7 @@ void main() {
     vec2 from = read_skin(at);
     vec4 pixel = texture2D(gm_BaseTexture, (plain ? at : from) * Canvas.xy);
     float tone = plain ? 1.0 : skin_tone;
-    vec3 colour = pixel.rgb * (tone / max(pixel.a, 0.004));
+    vec3 colour = pixel.rgb * (tone * lighter / max(pixel.a, 0.004));
     float fire = special > 2.5 ? light.r : special * step(form.z, 0.5) * smoothstep(0.30, 0.55, colour.r - colour.b) * smoothstep(0.80, 0.95, colour.r);
     vec3 lit = light;
     if (leaves || tiled) {

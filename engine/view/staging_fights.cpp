@@ -170,12 +170,12 @@ void Staging::throw_sand(const Place& at, int count, float wide, float high) {
         grain.up = high * sparks_.between(0.55f, 1.1f);
         grain.weight = 0.085f;
         grain.bounce = 0.16f;
-        grain.size = grain.shape == Particle::kStone ? sparks_.between(0.6f, 1.2f) : sparks_.between(0.22f, 0.60f);
+        grain.size = grain.shape == Particle::kStone ? sparks_.between(0.6f, 1.2f) : sparks_.between(0.20f, 0.42f);
         grain.spin = sparks_.between(-0.2f, 0.2f);
         grain.life = static_cast<int>(sparks_.between(50, 96));
         grain.fades = 0.25f;
         grain.shades = 0.25f;
-        grain.colour = grain.last = sand * sparks_.between(0.72f, 1.25f);
+        grain.colour = grain.last = sand * sparks_.between(0.32f, 0.58f);  // as dark as the sand it falls on, or it looks like gold
         sparks_.add(grain, 0.5f);
     }
 }

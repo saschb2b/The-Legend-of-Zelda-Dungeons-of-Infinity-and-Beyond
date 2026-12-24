@@ -17,6 +17,7 @@ namespace {
 constexpr double kMiddle = (KeptFloor::kLeft + KeptFloor::kRight) / 2;
 constexpr double kLeft = KeptFloor::kLeft - kRim * kTile, kRight = KeptFloor::kRight + kRim * kTile;  // so far the room's ground reaches
 constexpr double kPath = 888;
+constexpr double kPassed = 1800;  // The camera passes the trees behind that on its way to the hero.
 
 float number(double value) { return static_cast<float>(value); }
 
@@ -112,20 +113,22 @@ bool Surroundings::step(PropBuilder& builder, Props& props) {
         }
         return !models_.empty();
     }
-    add_tree(builder, *models_[step - 1]);
+    const GroveTree& tree = *models_[step - 1];
+    add_tree(builder, tree, false);
+    if (tree.y > Valley::kFromAbove && tree.y <= kPassed) add_tree(builder, tree, true);
     return step < models_.size();
 }
 
-const std::vector<Corner>& Surroundings::leaves(LobeKind kind, int variant) {
-    std::vector<Corner>& all = leaves_[static_cast<int>(kind)][variant];
-    if (all.empty()) all = grow_lobe(kind, variant, sight_);
+const std::vector<Corner>& Surroundings::leaves(LobeKind kind, int variant, bool later) {
+    std::vector<Corner>& all = leaves_[later][static_cast<int>(kind)][variant];
+    if (all.empty()) all = grow_lobe(kind, variant, later ? PlantSight() : sight_);
     return all;
 }
 
 // With the same crowns as its picture has. They only have leaves where the camera sees them while it waits, and those that it passes at last are
-// turned to its way.
-void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree) {
-    constexpr double kPassed = 1800, kTurned = 45;
+// turned to its way. On those that are left the game's camera looks down, so they give way to others with leaves for that (grove.h).
+void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree, bool later) {
+    constexpr double kTurned = 45;
     const GroveLook& look = kGroveLook[tree.look];
     const int x = static_cast<int>(tree.x), y = static_cast<int>(tree.y), boughs = static_cast<int>(chance(x, y, 263) * PlantCorner::kBoughs);
     std::vector<Corner> corners;
@@ -147,7 +150,7 @@ void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree) {
         const Lobe& lobe = look.lobes[i];
         const double radius = static_cast<double>(lobe.radius), scale = radius / lobe_tree(look.kind(lobe)).radius, tall = scale * static_cast<double>(lobe.stretch);
         const Vector middle{static_cast<double>(lobe.across), static_cast<double>(lobe.toward), static_cast<double>(lobe.up)};
-        for (Corner corner : leaves(look.kind(lobe), (tree.look + i) % kLobeVariants)) {
+        for (Corner corner : leaves(look.kind(lobe), (tree.look + i) % kLobeVariants, later)) {
             const Vector at = middle + Vector{static_cast<double>(corner.x) * scale, static_cast<double>(corner.y) * scale, static_cast<double>(corner.z) * tall};
             corner.v += static_cast<float>(((bough_of(corner) + boughs + i * 11) % PlantCorner::kBoughs - bough_of(corner)) * 32);  // for its own time in the wind
             darken(corner, light_in(look, i, at));
@@ -163,9 +166,10 @@ void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree) {
         corner.z = number(tree.z + z * tree.size);
     }
     const int row = builder.row_of(tree.y);
-    PropBuilder::Order order{Props::kReachingUp, row, PropBuilder::kBodyTurn, tree.y, tree.x};
+    PropBuilder::Order order{later ? Props::kNearTrees : Props::kReachingUp, row, PropBuilder::kBodyTurn, tree.y, tree.x};
     order.trunk = tree.x;
     builder.add_plant(order, corners);
+    if (later) return;
     const double wide = std::max(static_cast<double>(look.stem), 4.0) * 2.5 * tree.size;
     builder.add_foot(row, tree.x, tree.y - tree.stands + 2, tree.z, wide, wide * 0.6, 200, true);
 }

@@ -60,6 +60,8 @@ double WallFaces::light_on_top(double column, double row) const {
 void WallFaces::add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down,
                               const Four& fall) {
     if (right - left < 1e-6 || lower - upper < 1e-6) return;
+    // The broken edge of rock belongs to that (crags.h). A cut one would lie over it like a ribbon.
+    if (top.is_rock && (across != 0 || down != 0)) return;
     Corner quad[4];
     for (int i = 0; i < 4; i++) {
         const double column = i % 2 ? right : left, row = i / 2 ? lower : upper, along = (column - top.column) * kTile, over = (row - top.row) * kTile;
@@ -94,7 +96,7 @@ WallFaces::Brick WallFaces::half_a_brick(int along, int course, int seed) {
 }
 
 // The wall around a lower floor is as thick as the game draws it, and its bricks lie around that floor like those of the drawing. Where two of
-// its sides meet, a whole one covers a tile.
+// its sides meet, a whole one covers a tile. Pebbles do not care.
 WallFaces::Brick WallFaces::find_brick(int column, int row, bool& turned) const {
     constexpr int kFar = 4, kSeed = 59;
     int far = kFar + 1, aside = 0, down = 0;
@@ -112,7 +114,8 @@ WallFaces::Brick WallFaces::find_brick(int column, int row, bool& turned) const 
     turned = std::abs(aside) > std::abs(down);
     const int way = turned ? aside : down;
     Brick brick = half_a_brick(turned ? row : column, far, kSeed + (turned ? column : row) + (way > 0 ? kFar : -kFar));
-    if (std::abs(aside) == std::abs(down)) brick.from = 0, brick.much = 1;
+    if (std::abs(aside) == std::abs(down) && !has_pebbles(kind_)) brick.from = 0, brick.much = 1;
+    brick.row = std::min(far, 3) - 1;
     if (far == 1) brick.edge = way > 0 ? 1 : -1;
     return brick;
 }
@@ -142,22 +145,26 @@ void WallFaces::add_top(int column, int row) {
     const double beside_west = low ? leaning(column - 1, row, Walls::kLowRise) / kTile : 0,
         beside_east = low ? leaning(column + 1, row, Walls::kLowRise) / kTile : 0;
     // The slabs of a ledge lie along its edge. A wide one is laid like all other tops.
-    const bool is_brick = open ? has_bricks() : courses_ && courses_->has(CellGrid::kUpper), slabs = open && !is_brick && !is_wide_ledge(column, row);
+    // On a cliff of rock there is turf, and nobody has laid stones below that.
+    const bool is_turf = !open && walls_.is_cliff() && courses_ && courses_->is_rock(WallPart::kUpper);
+    const bool is_brick = open ? has_bricks() : courses_ && courses_->has(CellGrid::kUpper) && !is_turf, is_rock = open && courses_ && courses_->is_rock(WallPart::kLower);
+    const bool slabs = open && !is_brick && !is_rock && !is_wide_ledge(column, row);
     bool turned = slabs && (west || east) && !south;
     const Brick brick = !is_brick ? Brick{} : open ? find_brick(column, row, turned) : find_fill(column, row, turned);
     const Top top{column + (west ? cut : leans_over(column, row, -1) - beside_west),
                   column + 1 - (east ? cut : leans_over(column, row, 1) - beside_east), row + (north ? cut : 0),
                   row + 1 - (south ? cut : 0),
                   walls_.base() + (open ? 0 : rise_of(column, row)), column, row,
-                  is_brick ? WallStones::colour(open ? WallStones::kOfSides : WallStones::kOfTops) : slabs ? WallStones::ledge(turned ? row : column) : WallStones::top(kind_, column, row), turned, brick};
+                  is_brick ? WallStones::colour(open ? static_cast<WallStones::Colour>(WallStones::kOfRows + brick.row) : WallStones::kOfTops) : slabs ? WallStones::ledge(turned ? row : column) : WallStones::top(kind_, column, row), turned, brick, is_rock};
     // The outer edge is as pale as that of the crown, and goes around the room like that of the drawing. It has no joints, for a little of it may
-    // lie over the stones of the next tile.
+    // lie over the stones of the next tile. The ways to other rooms are as dark as the game leaves them, and so is what lies behind the crown of
+    // a wall that is only its drawing, as in shops.
     Top across = top, down = top;
-    if (!open) {
+    if (!open && !tile.way && (is_brick || is_turf)) {
         across.is_edge = down.is_edge = down.turned = true;
         across.turned = false;
         across.stones = down.stones = WallStones::colour(WallStones::kOfEdges);
-        across.brick = down.brick = {WallCourses::kOnEdge, 0.3, 0.4};
+        if (!is_turf) across.brick = down.brick = {WallCourses::kOnEdge, 0.3, 0.4};
     }
     const double left = top.left + (west ? kEdge : 0), right = top.right - (east ? kEdge : 0);
     const double upper = top.top + (north ? kEdge : 0), lower = top.bottom - (south ? kEdge : 0);
@@ -179,14 +186,16 @@ void WallFaces::add_top(int column, int row) {
         if (!corners[i]) continue;
         // The broken edges of both neighbours meet around it.
         const bool is_right = i % 2, is_lower = i / 2;
+        // Along a way it is as dark as that.
+        const bool has_way_aside = walls_.tile(column + (is_right ? 1 : -1), row).way, has_way_ahead = walls_.tile(column, row + (is_lower ? 1 : -1)).way;
         const double first_x = is_right ? right - inner : left + cut, last_x = is_right ? right - cut : left + inner;
         const double first_y = is_lower ? lower - inner : upper + cut, last_y = is_lower ? lower - cut : upper + inner;
         Four fall{};
         fall.at[i] = kBevel;
         add_top_piece(across, first_x, last_x, first_y, last_y, is_right ? 0.5 : -0.5, is_lower ? 0.5 : -0.5, fall);
-        add_top_piece(across, is_right ? last_x : left, is_right ? right : first_x, first_y, last_y, 0, is_lower ? 0.7 : -0.7,
+        add_top_piece(has_way_aside ? top : across, is_right ? last_x : left, is_right ? right : first_x, first_y, last_y, 0, is_lower ? 0.7 : -0.7,
                       is_lower ? kSouthern : kNorth);
-        add_top_piece(down, first_x, last_x, is_lower ? last_y : upper, is_lower ? lower : first_y, is_right ? 0.7 : -0.7, 0,
+        add_top_piece(has_way_ahead ? top : down, first_x, last_x, is_lower ? last_y : upper, is_lower ? lower : first_y, is_right ? 0.7 : -0.7, 0,
                       is_right ? kEastern : kWestern);
     }
     // One hardly sees the edge that falls away from us, so it goes on a little on the level.
@@ -249,7 +258,7 @@ void WallFaces::add_side(int column, int row, Side way, double rise) {
             next_y = south ? row + 1 : y;
         const auto stands = [&](int a, int b) { return walls_.kind(a, b) == Walls::kHigh || walls_.kind(a, b) == Walls::kLow; };
         End& end = both[i];
-        end.at = (south ? room_x(column + i) : room_y(row + i)) - (ends(x, y) ? side * kCut : 0);
+        end.at = (south ? room_x(column + i) : room_y(row + i)) - (ends_top(column, row, x, y) ? side * kCut : 0);
         // In an inner corner it goes on to the other side, which is cut back too, up to the height of that one.
         end.meets = stands(x, y) && stands(next_x, next_y) ? base + std::min(rise_of(x, y), rise_of(next_x, next_y)) - kBevel : -HUGE_VAL;
         // The face of the wall leans back.

@@ -22,23 +22,31 @@ constexpr Colour kOfWarps{1.00f, 0.70f, 0.60f}, kElectric{0.80f, 0.92f, 1.15f};
 
 // He is asked whether he wants to rest, and evening comes. Then he lies in the tent, and it is night: the fires in the room are out, a cold
 // light falls in through the way on, and all that is warm is his small fire and the tent in which he sleeps. This is the picture that is kept
-// with the saved game.
+// with the saved game. Whoever goes on at once finds it is morning: behind the page that goes away the torches burn again, the nearest ones
+// first, and only his fire is left of the night.
 void Staging::rest() {
     Instance* const tent = find(kTent);
     Instance* const fire = tent ? find(kTentFire) : nullptr;
     if (!fire) {
-        dusk_ = night_ = {};
+        dusk_ = night_ = camp_ = {};
         return;
     }
-    const bool sleeps = read(fire, "FireLit") > 0.5;
-    dusk_.go(sleeps || read(tent, "DB_Started") > 0.5, 46, 70);
-    night_.go(sleeps, 22, 1);
-    if (dusk_.part <= 0) return;
+    // He lies there from the moment in which he lights his fire until he leaves the page that comes when the game is saved.
+    Instance* const page = find(kSavedPage);
+    const bool burns = read(fire, "FireLit") > 0.5, sleeps = burns && (tent->alarm[0] > 0 || (page && read(page, "Close") < 0.5));
+    dusk_.go(sleeps || read(tent, "DB_Started") > 0.5, 46, 80);
+    night_.go(sleeps, 22, 70);
+    camp_.go(burns, 22, 22);
 
     const float night = night_.soft(), late = mix(0.45f * dusk_.soft(), 1, night), time = static_cast<float>(time_ % 100000);
     const float flicker = 1 + 0.05f * std::sin(time * 0.11f) + 0.04f * std::sin(time * 0.23f + 1);
     // Both hang from their upper left corners in the flat picture.
     const Place corner = place_of(*fire), camp{corner.x + 8, corner.y + 7, corner.z}, door{static_cast<float>(tent->x) + 16, static_cast<float>(tent->y) + 31, corner.z};
+    if (burns) {
+        stage_.add(kCampfire, {camp.x, camp.y + 3, camp.z}, 10, mix(84, 132, night), Colour{1.95f, 1.02f, 0.42f} * (camp_.soft() * mix(0.32f, 1, night) * flicker), 0.26f * night,
+                   Stage::kAllShades);
+    }
+    if (dusk_.part <= 0) return;
     stage_.light = both(stage_.light, mix(kWhite, {0.42f, 0.49f, 0.70f}, late));
     stage_.corners += 0.35f * late;
     Spotlight spot;
@@ -54,7 +62,6 @@ void Staging::rest() {
 
     let_in(camp, kMoon * (1.5f * late), 118);
     if (night <= 0) return;
-    stage_.add(kCampfire, {camp.x, camp.y + 3, camp.z}, 10, 132, Colour{1.95f, 1.02f, 0.42f} * (night * flicker), 0.26f, Stage::kAllShades);
     // A lamp burns inside, and the cloth lets it through.
     stage_.add(kTentLight, {door.x, door.y - 4, door.z}, 9, 40, kFire * (1.2f * night), 0.10f);
     Glow lamp{Glow::kSpark, door, 25, 1, kFire * (0.46f * night * (2 - flicker))};

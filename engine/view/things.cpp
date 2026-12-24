@@ -18,7 +18,8 @@ constexpr double kDepths[kLevels] = {1600, 1500, 600, 400, 100};
 enum { kFloorLower, kFloorUpper, kFloorBoth };  // as the game counts them
 }  // namespace
 
-void Things::begin() {
+void Things::begin(int passed) {
+    passed_ = passed;
     gliding_.erase(std::remove_if(gliding_.begin(), gliding_.end(), [](const Gliding& one) { return !one.seen; }), gliding_.end());
     for (Gliding& one : gliding_) one.seen = false;
     for (int level = 0; level < kLevels; level++) levels_[level] = world_.layers.find(kLevelNames[level]);
@@ -71,8 +72,12 @@ int Things::level_of(const Instance& instance, const Layer& layer) const {
     }
     // A chest's item and the Fairy Queen come from above all layers.
     if (instance.depth == 0 && (type_of(instance).sorted || instance.object == fairy_queen_)) return kLevelHighest;
-    // The game paints pots, chests and switches onto the floor. Here they stand.
-    if (!type_of(instance).solid) return -1;
+    // So do the stars around the pendant that brings the player back, and its pieces.
+    if (layer.name.empty() && instance.depth < kDepths[kLevelHighest] && death_ >= 0 && world_.first(death_)) return kLevelHighest;
+    // The game paints pots, chests and switches onto the floor, and to the north also a rod in his hand and an arrow that has just left the
+    // bow. Here nothing of that lies.
+    const ThingType& type = type_of(instance);
+    if (!type.solid && !type.held && type.flight <= 0) return -1;
     return &layer == floors_[0] || &layer == doors_[0] ? kLevelLower : &layer == floors_[1] || &layer == doors_[1] ? kLevelUpper : -1;
 }
 
@@ -86,7 +91,7 @@ int Things::floor_of(Instance& instance, int level) const {
 // What flies from one floor to the other does not jump to its height, a statue does not wake up at once, and the lid of a chest swings.
 double Things::glide(const Instance& instance, Slow what, double to) {
     constexpr double kPaces[] = {1.5, 0.04, 1.0 / SolidThings::kLidSteps};
-    const double pace = kPaces[what];
+    const double pace = kPaces[what] * passed_;
     const auto found = std::find_if(gliding_.begin(), gliding_.end(), [&](const Gliding& one) { return one.instance == instance.id && one.what == what; });
     if (found == gliding_.end()) {
         gliding_.push_back({instance.id, what, to, true});
@@ -182,6 +187,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     }
     if (layer.name.empty()) order += (kDepths[level] - instance.depth) * 100;
     if (holder.object == link_) order -= 1;  // the game's own list, too, has him a row further back
+    if (type.held && (&layer == doors_[0] || &layer == doors_[1])) order -= 0.5;  // that rod is behind him
     stand.level = level;
     stand.middle = middle;
     const int floor = floor_of(instance, level);
@@ -189,6 +195,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     const RoomModel* const room = rooms_.room_at(middle, foot);
     stand.tall = stand.low && room && room->relief.tall;
 
+    if (instance.object == house_door_ && rooms_.is_dark(middle, instance.y + 1)) return false;  // the game shows no door there either
     if (type.kind == ThingType::kPainted && type.placed) stand.raised = rooms_.find_roof(middle, end - 2, stand.spot);
     else stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (type.placed || stand.spot.step);
     if (stand.raised) {

@@ -15,9 +15,9 @@ namespace beyond {
 
 class MeadowBuilder {
 public:
-    // All of these have to stay until it is done. The edges are those of cliffs.
+    // All of these have to stay until it is done. The edges are those of cliffs, and `hung` is where lights hang on walls.
     // In the title somebody else plants so many pixels further south, too.
-    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {}, double further = 0);
+    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {}, std::vector<Rectangle> hung = {}, double further = 0);
     bool step();  // one of a few of about the same length. False if nothing was left to do
     Planter& planter() { return planter_; }
     Meadow take() { return planter_.take(); }
@@ -50,6 +50,7 @@ private:
 
     // In rooms without a lawn (wayside.cpp)
     double wild_at(double x, double y) const;
+    bool is_before_light(double x, double y) const;
     void grow_wayside(int column, int row);
     void drop_petals(int column, int row);
     void grow_something(double x, double y, bool soft, bool sheltered, double which);
@@ -59,6 +60,7 @@ private:
     const Props& props_;
     const std::vector<GrassEdge>& edges_;
     const Flora::Wayside wayside_;
+    const std::vector<Rectangle> hung_;
     const bool is_low_;  // the title's camera sees it from the side (vista.h)
     const SoftNoise patches_;
     Planter planter_;

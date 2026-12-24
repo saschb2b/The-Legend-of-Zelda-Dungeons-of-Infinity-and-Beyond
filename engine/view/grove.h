@@ -44,19 +44,20 @@ public:
     void draw_ground(const Frame& frame);  // over the edges of the room's own
     bool has(double from, double to) const;  // whether one sees some of its trees whose feet lie between two rows
     void draw(const Frame& frame, double from, double to, float mark);  // them, and the row of the picture there
-    // Of the room's own quads those that one sees, piece by piece: without the trees beside the picture.
+    // Of the room's own quads those that one sees, piece by piece, and how much of each piece is there: without the trees beside the picture.
     template <typename Draw>
     void each_seen(const Props::Range& range, Draw&& draw) const {
         uint32_t at = range.first;
         const uint32_t end = range.first + range.count;
         for (auto model = std::lower_bound(models_.begin(), models_.end(), at, [](const Model& one, uint32_t first) { return one.first < first; }); model != models_.end() && model->first < end; ++model) {
-            if (is_seen_[model->tree]) continue;
-            if (model->first > at) draw(Props::Range{at, model->first - at});
+            if (model->there >= 1) continue;
+            if (model->first > at) draw(Props::Range{at, model->first - at}, 1.0f);
+            if (model->there > 0) draw(Props::Range{model->first, model->count}, model->there);
             at = model->first + model->count;
         }
-        if (at < end) draw(Props::Range{at, end - at});
+        if (at < end) draw(Props::Range{at, end - at}, 1.0f);
     }
-    // At the end of the way into the game its own trees take the place of those in the rooms. How much of them is there in this picture
+    // At the end of the way into the game its own trees take the place of those in the rooms. How much of all of them is there in this picture
     float near_trees() const { return near_; }
     // What it adds before a row of the ground in the smallest quality: its light, and how much of what lies behind it is not seen.
     struct Air {
@@ -78,6 +79,7 @@ private:
     void add_shaders();
     void add_models(const Props& room);
     void look_for_trees(const TiltedCamera& camera);
+    void change_trees(double passed);
     void make_page();
     void paint(int look);
     std::vector<Knot> weave(int look) const;
@@ -110,7 +112,9 @@ private:
     std::array<double, 9> seen_by_{};       // by a camera like this
     struct Model {
         uint32_t first = 0, count = 0;      // quads of the room
-        size_t tree = 0;
+        size_t tree = 0;                    // or behind the last one, if it is a copy beyond the edge of the room
+        bool later = false, is_pair = false;  // One of the game takes the place of one of the title,
+        float moment = 0, there = 1;        // at a moment of its own. How much of it this picture shows
     };
     std::vector<Model> models_;             // in order
     std::vector<Knot> nets_[kGroveLooks];

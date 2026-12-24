@@ -26,12 +26,12 @@ GroundTexel shade_sand(const GroundPlace& here) {
 
 float drift_at(const GroundPlace& here) { return 0.50f * here.blotch + 0.30f * here.warp + 0.22f * here.wide + 0.10f * here.rough + 0.42f * (here.rise - 0.6f); }
 
-void blow_sand(const GroundPlace& here, GroundTexel& texel, float less) {
+void blow_sand(const GroundPlace& here, GroundTexel& texel, float less, float pale) {
     const float over = drift_at(here) - less - texel.high;
     const GroundTexel sand = shade_sand(here);
     const float much = soft_step(-0.14f, 0.10f, over);
     // So thin it has less colour than a dune.
-    texel.cover(mixed({sand.red, sand.green, sand.blue}, 0x8d877a, 0.35f), much);
+    texel.cover(mixed({sand.red, sand.green, sand.blue}, 0x8d877a, pale), much);
     texel.gloss += (sand.gloss - texel.gloss) * much;
     texel.metal *= 1 - much;
     texel.high += -0.35f + (sand.high - texel.high + 0.35f) * much;

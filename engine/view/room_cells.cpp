@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "draw/tiles.h"
+#include "view/ground_reader.h"
 #include "view/growth.h"
 #include "view/pieces.h"
 #include "view/tracks.h"
@@ -45,6 +46,8 @@ private:
         return Sheet::is_lower_wall(tile) && !tiles_.at(Map::kFloor, column, row) ? 0 : tile;
     }
     void read_scenery();
+    bool is_behind_water(int column, int row) const;
+    bool has_slab(int column, int row, bool upper) const;
     void put(PropCell& cell, const Prop& found, int map, uint32_t tile) const;
     void put_before_counters();
     void read_plates();
@@ -89,7 +92,7 @@ RoomCells Reader::read() {
     if (tiles_.is_outdoors) end_cliffs();
     open_ways();
     read_matters();
-    if (!tiles_.is_outdoors) read_walls();
+    read_walls();
     find_liquids();
     return std::move(cells_);
 }
@@ -101,7 +104,9 @@ void Reader::read_scenery() {
             const bool cover = tiles_.at(Map::kFloor, column, row) || upper_wall(column, row) || tiles_.at(Map::kCeiling, column, row);
             for (int plane = 0; plane < Props::kPlanes; plane++) prop(plane, column, row).cover = cover;
             const uint32_t wall = tiles_.at(Map::kWalls, column, row);
-            if (!cover) {
+            if (has_slab(column, row, cover)) {
+                prop(cover ? Props::kUpper : Props::kLower, column, row).grows = kGrowsPart;
+            } else if (!cover) {
                 prop(Props::kLower, column, row).grows = growth_of(tiles_.at(Map::kWaterLower, column, row));
             } else if (!Sheet::is_rampart(wall) && !Sheet::is_rampart(tiles_.at(Map::kHigher, column, row)) && Sheet::liquid(wall) == Liquid::kNone) {
                 prop(Props::kUpper, column, row).grows = growth_of(tiles_.at(Map::kWater, column, row));
@@ -126,8 +131,25 @@ void Reader::read_scenery() {
                     Sheet::is_wall(tiles_.at(plane == Props::kLower ? Map::kWallsLower : Map::kWalls, column, row))) continue;
                 put(cell, found, map, tile);
             }
+            if (is_behind_water(column, row)) prop(Props::kLower, column, row).inside = prop(Props::kUpper, column, row).inside = true;
         }
     }
+}
+
+// Nothing grows on a stone that lies alone in the soil.
+bool Reader::has_slab(int column, int row, bool upper) const {
+    for (const Map map : {upper ? Map::kWalls : Map::kWallsLower, upper ? Map::kDecor : Map::kDecorLower, upper ? Map::kWater : Map::kWaterLower}) {
+        if (is_part_of_ground(tiles_.at(map, column, row))) return true;
+    }
+    return false;
+}
+
+// The game has stakes there that nobody sees, or what somebody has hidden would lie behind a fence.
+bool Reader::is_behind_water(int column, int row) const {
+    const float x = static_cast<float>(tiles_.x + (column + 0.5) * kTile), y = static_cast<float>(tiles_.y + (row + 0.5) * kTile);
+    return std::any_of(tiles_.curtains.begin(), tiles_.curtains.end(), [&](const Rectangle& curtain) {
+        return x > curtain.left && x < curtain.right && y > curtain.top && y < curtain.bottom;
+    });
 }
 
 void Reader::put(PropCell& cell, const Prop& found, int map, uint32_t tile) const {
@@ -483,7 +505,7 @@ void Reader::read_walls() {
             for (int column = 0; column < grid.width; column++) {
                 const int across = std::clamp(column - kRim, 0, tiles_.columns - 1), down = std::clamp(row - kRim, 0, tiles_.rows - 1);
                 const bool hung = prop(kKinds[over].plane, across, down).hung == over + 1;
-                const uint32_t tile = tiles_.at(walls, across, down);
+                const uint32_t tile = Sheet::cooled(tiles_.at(walls, across, down));  // the light of lava is no part of the wall
                 const uint8_t mark = Sheet::wall_mark(tile);
                 uint8_t& own = marks[grid.at(column, row)];
                 const uint32_t on_it = tiles_.at(over, across, down);

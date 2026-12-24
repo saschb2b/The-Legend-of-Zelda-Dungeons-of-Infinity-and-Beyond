@@ -11,9 +11,9 @@ namespace beyond {
 
 class Night {
 public:
-    // Before a picture. `wait` is how many steps are left until the next stroke, -1 if none is coming, and `strikes` whether there is one
-    // now.
-    void update(int wait, bool strikes);
+    // Before a picture, so many steps after the last one. `wait` is how many are left until the next stroke, -1 if none is coming, and `strikes`
+    // whether there is one now.
+    void update(int wait, bool strikes, int passed = 1);
     void clear() { *this = {}; }
 
     bool strikes() const { return since_ == 0; }  // the game has a stroke now
@@ -25,7 +25,7 @@ public:
     float aside() const { return aside_of(strokes_); }  // In the sky over the castle the last one is there, from -1 in the west to 1,
     float next_aside() const { return aside_of(strokes_ + 1); }  // and there the next one will be
 
-    // How far the clouds are open: below -2 nothing of the moon comes through, above 2 all of it. `time` counts the pictures as in the
+    // How far the clouds are open: below -2 nothing of the moon comes through, above 2 all of it. `time` counts the steps as in the
     // shaders, where it begins anew after 100000.
     static float sky(float time);
     static float brightness(float sky);  // of what one sees in puddles then, from 0 to 1
@@ -40,7 +40,7 @@ private:
     static float aside_of(int stroke);
     float flash_ = 0, glow_ = 0, eye_ = 1, calm_ = 1;
     int strokes_ = 0;
-    int since_ = -1;  // pictures since the end of the last stroke, 0 in one, -1 before the first
+    int since_ = -1;  // steps since the end of the last stroke, 0 in one, -1 before the first
 };
 
 }  // namespace beyond

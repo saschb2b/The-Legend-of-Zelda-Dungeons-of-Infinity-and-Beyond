@@ -53,7 +53,7 @@ void Effects::follow_player(Instance* link) {
         constexpr Colour kPain{1.25f, 0.46f, 0.36f};
         Particle middle = over(player_, link->x, player_.foot, 9);
         middle.depth.row = 6;
-        add_flash(middle, 15, 9, kPain, 0.55f);
+        add_flash(middle, 13, 7, kPain, 0.28f);  // he blinks away in these pictures, so a strong one would lie there like a fire
         add_sparks(middle, 9, 1.8f, {1.25f, 0.80f, 0.52f});
     } else if (before == kJumpsDown) {
         stir_up(foot, 9, 13, 2.1f, 0.45f);

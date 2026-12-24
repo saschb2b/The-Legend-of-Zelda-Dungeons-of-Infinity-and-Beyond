@@ -1,12 +1,19 @@
 #include "view/quality_choice.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace beyond {
+
+bool has_graphics_chip(std::string_view renderer) {
+    constexpr std::string_view kWithout[] = {"Apple Software Renderer", "llvmpipe", "softpipe", "SwiftShader", "GDI Generic", "Microsoft Basic Render", "Software Rasterizer"};
+    return std::none_of(std::begin(kWithout), std::end(kWithout), [&](std::string_view name) { return renderer.find(name) != renderer.npos; });
+}
 
 void QualityChoice::switch_on(const Found& found) {
     on_ = true;
     found_ = found;
+    if (!has_chip_) found_.quality = std::min(found_.quality, Quality::kLight);  // it may be from a time when there was one
     known_ = found.scale > 0;
     looks_ = kLooks;
     count_ = pictures_ = late_ = 0;
@@ -36,7 +43,7 @@ void QualityChoice::begin(int scale, int own) {
     } else {
         if (is_other_window) {
             // Until a picture has been measured this is a guess, rather too low than too high.
-            const Quality guess = !is_careful_ ? Quality::kLight : known_ ? found_.quality : Quality::kSmallest;
+            const Quality guess = !is_careful_ && has_chip_ ? Quality::kLight : known_ ? found_.quality : Quality::kSmallest;
             switch_on({});
             found_ = {scale, guess};
         }
@@ -107,8 +114,9 @@ int QualityChoice::find_quality(double seconds, int drawn, bool in_time) const {
     if (own_) return own_ - 1;
     const int measured = static_cast<int>(measured_), plain = std::min(found_.scale, kPlainScale);
     const double coarse = seconds * plain * plain / (drawn * drawn);
+    const int end = has_chip_ ? kQualities : static_cast<int>(Quality::kLight) + 1;
     int best = 0;
-    for (int quality = 1; quality < std::min(slow_, kQualities); quality++) {
+    for (int quality = 1; quality < std::min(slow_, end); quality++) {
         if (fits(coarse * kCosts[quality] / kCosts[measured], quality > measured, in_time)) best = quality;
     }
     return best;

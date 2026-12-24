@@ -60,7 +60,7 @@ int Props::tiles_to_edge(int column, int row, int across, int down) const {
     }
 }
 
-double Props::Roof::size() const { return std::min({1.0, (front - back - 8) / (kBack + kFront), (right - left - 12) / (2 * kAside)}); }
+double Props::Roof::size() const { return std::min({1.0, (front - back - 8) / (kBack + slope_front), (right - left - 12) / (2 * slope_aside)}); }
 
 double Props::Roof::arch() const {
     const Place first = corner(false, false, 1), last = corner(true, true, 1);
@@ -75,7 +75,7 @@ double Props::Roof::rise_after(double part) {
 }
 
 Props::Roof::Place Props::Roof::corner(bool is_right, bool is_front, double part) const {
-    const double much = size(), aside = (kFoot + (kAside - kFoot) * part) * much, deep = (kFoot + ((is_front ? kFront : kBack) - kFoot) * part) * much;
+    const double much = size(), aside = (kFoot + (slope_aside - kFoot) * part) * much, deep = (kFoot + ((is_front ? slope_front : kBack) - kFoot) * part) * much;
     return {is_right ? right - aside : left + aside, is_front ? front - deep : back + deep, rise_after(part)};
 }
 
@@ -83,7 +83,7 @@ double Props::Roof::rise(double at_x, double at_y) const {
     if (at_x < left || at_x > right || at_y < back || at_y > front) return -1;
     if (boards) return (front - at_y) / (front - back) * kBoardsHigh;
     const auto part = [&](double in, double till) { return (in / size() - kFoot) / (till - kFoot); };
-    const double high = rise_after(std::min({part(std::min(at_x - left, right - at_x), kAside), part(at_y - back, kBack), part(front - at_y, kFront)}));
+    const double high = rise_after(std::min({part(std::min(at_x - left, right - at_x), slope_aside), part(at_y - back, kBack), part(front - at_y, slope_front)}));
     const Place first = corner(false, false, 1), last = corner(true, true, 1);
     const double across = (at_x - first.x) / (last.x - first.x) * 2 - 1, below = (at_y - first.y) / (last.y - first.y) * 2 - 1;
     return high + arch() * std::max(1 - across * across, 0.0) * std::max(1 - below * below, 0.0);
@@ -203,6 +203,13 @@ bool Props::has_shape(ThingShape shape, double left, double foot, bool lower) co
     bool mirrored = false;
     const Piece* const piece = piece_at(lower ? kLower : kUpper, column, row, first, top, mirrored);
     return piece && piece->shape == shape && first == column && top + piece->height == row + 1;
+}
+
+bool Props::is_dark(double at_x, double at_y) const {
+    constexpr int kDark = 86 * Sheet::kColumns + 15;
+    const int column = static_cast<int>(std::floor((at_x - x) / kTile)), row = static_cast<int>(std::floor((at_y - y) / kTile));
+    const int lower = cell(kLower, column, row).tile, upper = cell(kUpper, column, row).tile;
+    return lower == kDark || lower == kDark + 1 || upper == kDark || upper == kDark + 1;
 }
 
 bool Props::find_roof(double at_x, double at_y, Spot& spot) const {

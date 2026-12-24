@@ -23,20 +23,22 @@ struct Style {
     float chipped = 0;      // so many corners are broken off
     uint32_t growth = 0;    // what lies or grows on it,
     float grown = 0;        // and how much of it does
-    enum Extra : uint8_t { kNothing, kClamps, kTufts, kEmbers, kInlay } extra = kNothing;
+    enum Extra : uint8_t { kNothing, kClamps, kTufts, kInlay } extra = kNothing;
+    uint32_t rows[3] = {};  // of the stones around a lower floor, from it on. 0: like the sides
+    float lit = 1;          // so much lighter than their colour are tops, where walls have more light than the floor (Mood::walls)
 };
 constexpr Style kStyles[kKinds] = {
     {Style::kBlocks, 0xad9c6b, 0x988038, 0.09f, 0.20f, 0.12f, 0, 0, Style::kNothing},           // the castle
     {Style::kBlocks, 0x706890, 0x62549c, 0.12f, 0.20f, 0.25f, 0x4c6a58, 0.10f, Style::kNothing},
     {Style::kBlocks, 0x787888, 0x66687c, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps},
-    {Style::kBoulders, 0x909090, 0x7c7a74, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing},
+    {Style::kBoulders, 0x909090, 0x7c7a74, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing, {0x808080, 0xa0a0a0, 0xd0d0d0}},
     {Style::kBlocks, 0x706890, 0x584c90, 0.11f, 0.20f, 0.18f, 0x4c8a58, 0.20f, Style::kNothing},
     {Style::kBlocks, 0x7c6350, 0x6a5040, 0.10f, 0.18f, 0.18f, 0x5c6a40, 0.08f, Style::kNothing},           // the village
-    {Style::kBlocks, 0xa58c6b, 0x94565c, 0.10f, 0.18f, 0.26f, 0xd0b070, 0.27f, Style::kNothing},
+    {Style::kBlocks, 0xa58c6b, 0x94565c, 0.10f, 0.18f, 0.26f, 0xd0b070, 0.27f, Style::kNothing, {}, 1.5f},
     {Style::kBlocks, 0x80a870, 0x55904c, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
     {Style::kPlates, 0x6f79db, 0x5460d8, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
-    {Style::kRock, 0x54402f, 0x4e3a2c, 0.20f, 1.30f, 0.45f, 0x3e2e26, 0.12f, Style::kNothing},             // the mines
-    {Style::kBoulders, 0x464548, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
+    {Style::kRock, 0x54402f, 0x4e3a2c, 0.20f, 1.30f, 0.45f, 0x3e2e26, 0.12f, Style::kNothing, {0x7a6048, 0x9a7c60, 0xc8a080}},             // the mines
+    {Style::kBoulders, 0x464548, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kNothing, {0x686768, 0x868586, 0xb8b6b8}},
     {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
 };
 
@@ -47,6 +49,8 @@ uint32_t shaded(uint32_t colour, double by) {
     }
     return result;
 }
+
+uint32_t colour_of(const Style& style) { return shaded(style.top, static_cast<double>(style.lit)); }  // of a top
 
 // A piece of it: how high every pixel lies, from 0 to 1, how much brighter it is than others, and its colour. What lies past an edge is
 // taken from the other side.
@@ -107,7 +111,7 @@ private:
 class Mason {
 public:
     Mason(const Style& style, int number) : style_(style), number_(number), rough_(number * 64 + 60), growth_(number * 64 + 61),
-          tops_(kSide, kSide, style.top), sides_(kSide, WallStones::kDeep, style.side), ledge_(kSide, kTile, style.top) {}
+          tops_(kSide, kSide, colour_of(style)), sides_(kSide, WallStones::kDeep, style.side), ledge_(kSide, kTile, colour_of(style)) {}
     Pixels work();
 
 private:
@@ -207,14 +211,6 @@ void Mason::add_extra(int number, int row) {
             for (const auto& [x, y] : {std::pair{i, 3}, {i, 11}, {3, i}, {11, i}}) draw(left + x, top + y, 0x716e76, 0.02f);
         }
     }
-    if (style_.extra == Style::kEmbers && roll(number, row, 31) < 0.25) {
-        // A joint that glows
-        const bool is_across = roll(number, row, 36) < 0.5;
-        for (int i = 2; i < 14; i++) {
-            const double much = roll(number * 16 + i, row, 32);
-            if (much > 0.25) draw(left + (is_across ? i : kStone - 1), top + (is_across ? kStone - 1 : i), much > 0.6 ? 0xff7a28 : 0xb03818, 0);
-        }
-    }
     if (style_.extra == Style::kTufts && roll(number, row, 33) < 0.35) {
         const int x = left + 3 + static_cast<int>(roll(number, row, 34) * 8), y = top + 5 + static_cast<int>(roll(number, row, 35) * 7);
         constexpr char kTuft[] = "3...3.33.23.2323223222.212111,.,111,";  // seven wide
@@ -230,7 +226,7 @@ void Mason::add_extra(int number, int row) {
 
 // --- Rock ------------------------------------------------------------------------------------------------------------
 
-// Nobody has cut it: faces of many sizes that tilt towards all sides, with cracks where they meet. It begins again after so many rows.
+// Nobody has cut it: faces of many sizes that tilt towards all sides, with joints where they meet. It begins again after so many rows.
 void Mason::lay_rock(Relievo& on, int from, int tall, int pieces, int which) {
     struct Face {
         double x, y, across, down, tone;
@@ -372,7 +368,9 @@ Pixels Mason::work() {
     for (const Relievo* piece : {&sides_, &ledge_}) {
         for (int y = -kMargin; y < piece->height() + kMargin; y++) add_row(*piece, std::clamp(y, 0, piece->height() - 1));
     }
-    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, wall_colour(number_ % kKinds, kTones - 1), wall_colour(number_ % kKinds, kTones - 2)};
+    uint32_t colours[WallStones::kColours] = {colour_of(style_), style_.side};
+    for (int i = 0; i < 2; i++) colours[WallStones::kOfEdges + i] = wall_colour(number_ % kKinds, kTones - 1 - i);
+    for (int i = 0; i < 3; i++) colours[WallStones::kOfRows + i] = style_.rows[i] ? style_.rows[i] : style_.side;
     for (int which = 0; which < WallStones::kColours; which++) {
         const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
         for (int i = 0; i < 3; i++) {

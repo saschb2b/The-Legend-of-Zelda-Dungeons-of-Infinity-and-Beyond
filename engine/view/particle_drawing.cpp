@@ -60,6 +60,7 @@ uint32_t ParticleDrawing::colour_of(const Particle& particle, float part) const 
         constexpr float kShade = 0.25f;
         Colour light = light_on(frame_->lighting, frame_->camera, particle.x, particle.y, particle.z, kShade).on_all_sides();
         if (particle.shape == Particle::kPuff) light = calmed(light);
+        if (particle.shape == Particle::kOrb) light = {std::min(light.red, 1.0f), std::min(light.green, 1.0f), std::min(light.blue, 1.0f)};  // or its rim would be white, too
         light = light * frame_->lighting.shown_at(particle.x, particle.y);
         colour = {colour.red * light.red, colour.green * light.green, colour.blue * light.blue};
     } else if (particle.dims) {
@@ -138,7 +139,9 @@ void ParticleDrawing::add_soft(const Particle& particle, float x, float y, float
 void ParticleDrawing::add_sign(const Particle& particle, float x, float y, float near, uint32_t colour) {
     constexpr float kAir = 2;  // around it, in pixels
     const float turns = particle.turn / 6.2832f, eighths = std::round(std::clamp(particle.size, 0.125f, 120.0f) * 8), size = (eighths / 8 + kAir) * near;
-    const float turned = particle.shape == Particle::kHoop ? static_cast<float>(particle.seed % 64) : std::floor((turns - std::floor(turns)) * 64);
+    float turned = std::floor((turns - std::floor(turns)) * 64);
+    if (particle.shape == Particle::kHoop) turned = static_cast<float>(particle.seed % 64);
+    if (particle.shape == Particle::kOrb) turned = particle.light == Particle::kLit ? 1 : 0;  // whether it is water
     const float u = 2 * (static_cast<float>(particle.shape - Particle::kStar) + kShapes * std::round(state_of(particle) * 255)), v = 2 * (turned + 64 * eighths);
     const Vertex corners[4] = {{x - size, y - size, colour, u, v}, {x + size, y - size, colour, u + 1, v},
                                {x + size, y + size, colour, u + 1, v + 1}, {x - size, y + size, colour, u, v + 1}};

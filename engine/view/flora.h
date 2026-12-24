@@ -1,6 +1,6 @@
-// The plants of every area. The game draws one bush and one kind of flowers for all of them. Here each area has its own kind and its own
-// green, in the family of its colours (docs/DIRECTION.md): clipped, dark and cool in the castle, moss below it, reeds in the sewers, lush in
-// the village, thick leaves in the desert, dry ones in the ruins, wet ones in the water temple, pale ones in the mines.
+// The plants of every area. The game draws one bush and one kind of flowers for all of them, and one has to know them again everywhere: a leaf
+// green ball of eight lobes, and violet heads with a yellow heart. Each area has its own leaf and its own shade of that green (docs/DIRECTION.md):
+// small and cool in the castle, soft like moss below it, smooth in the sewers, lush in the village, thick in the desert, like ivy in the ruins.
 //
 // Plants beside the ways of an area are in here as well (wayside.cpp). What only one area has, like the hedges of the village, keeps the
 // colours of plants.cpp.
@@ -28,6 +28,7 @@ struct Flora {
         bool cracks = false;  // grass grows between the slabs of a floor as well
         bool stones = false;
         bool leaves = false;  // here and there one that the wind has brought
+        bool still = false;   // the turf on its cliffs is short and dark, for the game has nothing there that draws the eye
     };
     Tree bush, flowers;
     Tint tints[kTints];

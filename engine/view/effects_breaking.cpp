@@ -12,7 +12,7 @@ namespace beyond {
 namespace {
 constexpr Colour kFireColour{1.25f, 0.56f, 0.13f}, kSpark{1.25f, 0.95f, 0.42f}, kFlash{1.25f, 1.12f, 0.80f};
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kSmoke{0.58f, 0.55f, 0.58f}, kLitSmoke{0.86f, 0.50f, 0.30f}, kStoneDust{0.72f, 0.66f, 0.60f}, kStone{0.50f, 0.47f, 0.44f}, kBone{0.90f, 0.87f, 0.78f};
+constexpr Colour kSmoke{0.58f, 0.55f, 0.58f}, kLitSmoke{0.86f, 0.50f, 0.30f}, kStoneDust{0.72f, 0.66f, 0.60f}, kStone{0.50f, 0.47f, 0.44f};
 
 // One of the four colours of such a plant as it grows in an area.
 enum { kShady, kSunny, kTip, kHeart };
@@ -345,36 +345,68 @@ void Effects::crumble(const Door& door) {
 
 // --- What breaks -----------------------------------------------------------------------------------------------------
 
+// What a snow globe leaves apart from its glass: a small white cloud, and flakes that whirl about in it and take their time.
+void Effects::let_snow(const Particle& middle, const Particle& foot) {
+    constexpr Colour kSnow{0.88f, 0.94f, 1.05f};
+    add_dust(foot, 5, 8, 2.0f, kSnow, 0.36f);
+    for (int i = many(24); i > 0; i--) {
+        Particle flake = middle;
+        const float way = between(0, kRound), fast = between(0.15f, 0.70f);
+        flake.shape = Particle::kGrain;
+        flake.z += between(-2, 4);
+        flake.across = std::cos(way) * fast;
+        flake.down = std::sin(way) * fast * 0.7f;
+        flake.up = between(0.5f, 1.5f);
+        flake.weight = 0.035f;
+        flake.drag = 0.05f;
+        flake.sways = 0.12f;
+        flake.size = between(0.26f, 0.60f);
+        flake.life = static_cast<int>(between(60, 120));
+        flake.fades = 0.4f;
+        flake.colour = flake.last = kSnow * between(0.85f, 1.1f);
+        add(flake, 0.8f);
+    }
+}
+
 bool Effects::watch_pot(Sight& sight) {
-    // Of sPot: the clay one and the golden skull
-    constexpr Colour kClay[] = {{0.60f, 0.40f, 0.27f}, {0.48f, 0.29f, 0.26f}, {0.54f, 0.35f, 0.27f}}, kLip{0.70f, 0.54f, 0.20f};
+    // Of sPotExplosion: what a bone leaves that hits something, and the pendant that brings the player back, the clay pot, and the golden skull.
+    // On the 25th of December snow globes stand in place of the pots, and the first is theirs as well.
+    constexpr Colour kWhite[] = {{0.80f, 0.80f, 0.82f}, {0.56f, 0.56f, 0.59f}, {0.68f, 0.67f, 0.66f}};
+    constexpr Colour kGlass[] = {{0.90f, 0.96f, 1.02f}, {0.60f, 0.72f, 0.80f}, {0.76f, 0.88f, 0.96f}};
+    constexpr Colour kClay[] = {{0.48f, 0.35f, 0.30f}, {0.38f, 0.25f, 0.27f}, {0.43f, 0.30f, 0.29f}}, kLip{0.56f, 0.42f, 0.19f};
     constexpr Colour kSkull[] = {{0.66f, 0.50f, 0.19f}, {0.56f, 0.40f, 0.26f}, {0.70f, 0.58f, 0.32f}};
     if (sight.age > 0) return false;
     const double index = read(sight, known_.palette, 1);
-    if (index < 1) {
-        // A bone that hits something ends like a pot, too.
-        add_chips(on(sight, sight.instance->x, sight.instance->y), 10, 1.1f, 1.8f, 1.5f, kBone);
-        return false;
+    const bool is_white = index < 1, is_globe = is_white && is_christmas();
+    Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    middle.depth.row = std::max(static_cast<float>(sight.order - sight.row), 0.0f);
+    const Particle foot = at(sight, sight.instance->x, sight.instance->y + 6);
+    if (is_globe) {
+        let_snow(middle, foot);
+        middle.strength = 0.82f;  // one sees through its glass
     }
-    const Particle middle = on(sight, sight.instance->x, sight.instance->y);
-    const Colour(&drawn)[3] = index < 2 ? kClay : kSkull;
+    const Colour(&drawn)[3] = is_globe ? kGlass : is_white ? kWhite : index < 2 ? kClay : kSkull;
     const Colour colours[3] = {as_there(middle, drawn[0], Matter::kClay), as_there(middle, drawn[1], Matter::kClay), as_there(middle, drawn[2], Matter::kClay)};
-    // The four large pieces that one knows from the game fly to the corners.
+    // The four large pieces that one knows from the game fly to the corners. Three of a pot show their two glazes first.
     constexpr int kLarge = 4;
+    constexpr uint8_t kOwn[kLarge] = {38, 34, 37, 32}, kOneTone[kLarge] = {24, 27, 22, 30};
     for (int i = 0; i < kLarge; i++) {
         Particle piece = piece_of(middle, kRound * (static_cast<float>(i) + 0.5f) / kLarge, 8);
-        piece.seed = static_cast<uint8_t>(between(0, 39));
-        piece.size = between(3.3f, 4.0f);
+        piece.seed = is_white ? kOneTone[i] : kOwn[i];
+        piece.size = between(3.4f, 4.0f);
+        piece.flips = around(0, 0.06f);
         piece.across *= 0.75f;
         piece.down *= 0.9f;
         piece.up = between(1.1f, 1.7f);
         piece.weight = 0.13f;
-        piece.colour = piece.last = colours[i % 3];
+        piece.colour = piece.last = colours[is_white ? i % 2 : 0];
         add(piece);
     }
-    add_shards(middle, 11, 7, colours);
+    add_shards(middle, is_white ? 5 : 9, 7, colours);
+    if (is_globe) add_splinters(middle, 3, 8, colours[0]);
+    if (is_white) return false;  // it was in the air, or snow is its dust
     add_splinters(middle, 4, 8, as_there(middle, kLip, Matter::kClay));
-    add_dust(at(sight, sight.instance->x, sight.instance->y + 6), 6, 11, 2.2f, cloud_there(middle, kStoneDust, Matter::kClay), 0.42f);
+    add_dust(foot, 6, 11, 2.2f, cloud_there(middle, kStoneDust, Matter::kClay), 0.42f);
     return false;
 }
 
@@ -387,10 +419,9 @@ bool Effects::watch_bush(Sight& sight) {
     const Flora& flora = flora_of(rooms_.floor());
     const bool blooms = sight.instance->sprite == flowers_sprite_;
     const Tree& plant = blooms ? flora.flowers : flora.bush;
-    const bool is_thin = plant.kind == Tree::kReeds, is_dry = plant.form == LeafForm::kNeedles && plant.kind == Tree::kCrown;
-    const int twigs = is_thin ? 2 : is_dry ? 4 : 11;  // every so many is one
+    constexpr int kTwigs = 11;  // every so many is one
     // What is one leaf on the plant is a whole twig of small ones there.
-    const bool is_fine = !blooms && (plant.form == LeafForm::kNeedles || plant.form == LeafForm::kSprig);
+    const bool is_fine = !blooms && plant.form == LeafForm::kSprig;
     Particle middle = at(sight, sight.instance->x, sight.instance->y + kFoot - kMiddle, kMiddle);
     middle.depth.level = middle.depth.low ? kLevelLower : kLevelUpper;
     // The four large ones that one knows from the game drift apart and turn. The small ones are what else it is made of.
@@ -411,8 +442,8 @@ bool Effects::watch_bush(Sight& sight) {
         add_leaf(leaf, kLong * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), false);
     }
     for (int i = many(is_fine ? 34 : 22); i > 0; i--) {
-        const bool is_petal = blooms && i % 4 != 0, is_other = !blooms && chance() < static_cast<float>(plant.turned);
-        const PlantColours colours = is_petal ? kVioletColours : is_other ? kTurnedColours : plant.colours;
+        const bool is_petal = blooms && i % 4 != 0;
+        const PlantColours colours = is_petal ? kVioletColours : plant.colours;
         const Colour sunny = colour_of(flora, colours, kSunny), lit = mix(colour_of(flora, colours, kShady), sunny, between(0.3f, 1.2f));
         const bool is_light = i % (is_petal ? 3 : 8) == 0;
         const Colour drawn = is_petal && i % 9 == 0 ? colour_of(flora, colours, kHeart) : is_light ? mix(sunny, colour_of(flora, colours, kTip), 0.45f) : lit;
@@ -426,7 +457,7 @@ bool Effects::watch_bush(Sight& sight) {
         leaf.up = between(0.3f, 1.6f);
         const float wide = is_fine ? 0.62f : std::clamp(half_width_of(flora, colours) / kUsual, 0.75f, 1.3f);
         const float size = kLeaf * wide * (i % 3 ? between(0.85f, 1.15f) : between(0.35f, 0.6f));
-        add_leaf(leaf, size, mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned), i % twigs == 0);
+        add_leaf(leaf, size, mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned), i % kTwigs == 0);
     }
     return false;
 }

@@ -22,6 +22,9 @@ constexpr LiquidLook kTemple = {{0.05f, 0.24f, 0.70f, 0.12f}, {0.25f, 0.57f, 0.9
 constexpr LiquidLook kLair = {{0.10f, 0.21f, 0.56f, 0.10f}, {0.22f, 0.43f, 0.80f, 0.75f}, {0.57f, 0.78f, 0.98f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 1.0f};
 // Old water in the rock, of the green by which one knows the mines. It has hardly any light of its own: a lamp or a crystal shows it.
 constexpr LiquidLook kMine = {{0.03f, 0.31f, 0.16f, 0.035f}, {0.13f, 0.50f, 0.27f, 0.62f}, {0.34f, 0.88f, 0.50f, 0.30f}, {0, 0.01f, 0.5f, 0.35f}, {0.7f, 0.4f, 0, 0}, 0.95f};
+// The basins into which one throws gems. The game draws them unlike all other water, as a bright net over deep colour, and one knows them by that.
+constexpr LiquidLook kBlueBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.09f, 0.31f, 0.76f, 0.35f}, {0.30f, 0.72f, 1.0f, 1.80f}, {0, 0, 0.26f, 0.4f}, {0, 0, 0, 0.4f}, 1.0f};
+constexpr LiquidLook kGreenBasin = {{0.03f, 0.27f, 0.15f, 0.08f}, {0.08f, 0.46f, 0.26f, 0.35f}, {0.36f, 0.94f, 0.58f, 1.80f}, {0, 0, 0.26f, 0.4f}, {0, 0, 0, 0.4f}, 1.0f};
 constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0.45f}, {1.0f, 0.50f, 0.38f, 0.30f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
 
 }  // namespace
@@ -203,6 +206,12 @@ Liquid Water::liquid_of(const RoomModel& room, bool upper) const {
     if (own != Liquid::kNone || pond_.upper != upper) return own;
     const Rectangle& pond = pond_.place;
     return pond.left < room.right && pond.right > room.left && pond.top < room.bottom && pond.bottom > room.top ? pond_.liquid : own;
+}
+
+const LiquidLook& Water::look_in(const RoomModel& room, bool upper) const {
+    const Liquid liquid = liquid_of(room, upper);
+    if (liquid != Liquid::kNone && room.liquids[upper ? 1 : 0] == Liquid::kNone) return liquid == Liquid::kGreen ? kGreenBasin : kBlueBasin;
+    return look_of(liquid, room.floor, room.place.is_outdoors);
 }
 
 }  // namespace beyond

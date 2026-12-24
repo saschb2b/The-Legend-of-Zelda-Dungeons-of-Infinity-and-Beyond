@@ -265,8 +265,8 @@ vec4 pebble() {
     // Large ones have a few faces.
     float faces = smoothstep(2.5, 5.0, card.x) * (0.5 - abs(fract(on.x * 0.9 + on.y * 1.3 + 0.35 * sin(on.y * 4.0 + on.w * 30.0)) - 0.5)), round = sqrt(max(1.0 - far * far, 0.0));
     float lit = clamp(0.34 + 0.34 * round - dot(at, vec2(0.30, 0.44)) + 0.5 * faces - 0.12 * smoothstep(0.2, 0.9, at.y), 0.0, 1.0);
-    vec3 dark = tone < 1.0 ? vec3(0.27, 0.18, 0.09) : tone < 2.0 ? vec3(0.21, 0.18, 0.17) : tone < 3.0 ? vec3(0.13, 0.27, 0.25) : vec3(0.15, 0.16, 0.24);
-    vec3 bright = tone < 1.0 ? vec3(0.76, 0.60, 0.36) : tone < 2.0 ? vec3(0.66, 0.60, 0.52) : tone < 3.0 ? vec3(0.62, 0.82, 0.68) : vec3(0.58, 0.60, 0.72);
+    vec3 dark = tone < 1.0 ? vec3(0.23, 0.17, 0.09) : tone < 2.0 ? vec3(0.21, 0.18, 0.17) : tone < 3.0 ? vec3(0.13, 0.27, 0.25) : vec3(0.15, 0.16, 0.24);
+    vec3 bright = tone < 1.0 ? vec3(0.60, 0.49, 0.29) : tone < 2.0 ? vec3(0.66, 0.60, 0.52) : tone < 3.0 ? vec3(0.62, 0.82, 0.68) : vec3(0.58, 0.60, 0.72);
     vec3 colour = mix(dark, bright, lit) * (0.86 + 0.24 * light);
     float shade = 0.55 * (1.0 - smoothstep(0.55, 1.0, length(on.xy - vec2(0.16, 0.20))));
     return vec4(mix(vec3(0.05, 0.03, 0.05), colour, there), max(there, shade));

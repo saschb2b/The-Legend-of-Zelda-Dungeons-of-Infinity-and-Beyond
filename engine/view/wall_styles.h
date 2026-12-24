@@ -19,6 +19,7 @@ struct StoneCut {
         kBrick,   // so small that its front is one face
         kEyed,    // with an eye between two raised edges (wall_friezes.cpp)
         kPeaked,  // a rock that gets narrow towards its lower end, and its light face, too
+        kCrag,    // no stones at all but the rock itself, of which a course is the whole wall (wall_crags.cpp)
         // What hangs from the top of a wall and ends in the air, before what was added earlier (wall_fringes.cpp)
         kScale,   // round at its lower end
         kFold,    // of a curtain: it stands out in its middle, and there it has a point
@@ -33,7 +34,7 @@ struct StoneCut {
     double broken = 0;      // so many of their corners have broken off
     double varied = 0;      // so much of their length may one be longer or shorter than the others,
     double stands = 0;      // and so many pixels does one of them stand out, or has sunk back
-    double mottled = 0.26;  // and so much darker than the others is one of them at most
+    double mottled = 0.26;  // and so much darker than the others is one of them at most. Still darker ones are bricks for the shader
     bool seamless = false;  // one does not see where one of them ends and the next begins
     double full = 0.45;     // so much of its bulge has a front near its ends: with 1 it is a cushion, with 0 half a ball
     bool loose = false;     // a pebble: its upper corners are as round as its lower ones, and beside it one sees the dark behind it
@@ -61,6 +62,8 @@ struct WallStyle {
 // the game's drawing. The last course of an upper and of a low wall also lies on its top.
 enum class WallPart : uint8_t { kLower, kUpper, kLow };
 WallStyle wall_style(int kind, WallPart part);
+// Whether the stones around a lower floor are round, and no bricks.
+bool has_pebbles(int kind);
 
 // Where the drawing of a wall that is seen from the front has a tone: pixels along it, up to 15, and from its outer edge, up to 23. From
 // its other end it is the same.
@@ -72,7 +75,7 @@ TonePlace tone_place(int kind, bool lower, int tone);
 // And the colour that it has there
 uint32_t wall_colour(int kind, int tone);
 
-// What grows or lies on the stones: its colour against their own grey, and how much there is of it. Below 0 it runs through their cracks.
+// What grows or lies on the stones: its colour against their own grey, and how much there is of it.
 struct WallGrowth {
     float red = 1, green = 1, blue = 1, much = 0;
     bool low = false;  // it is no growth, but the shade that the drawing has at the foot of every stone
@@ -81,5 +84,8 @@ WallGrowth wall_growth(int kind);
 
 // How rough the stones are: 1 as they came from the quarry, 0 without a trace of the chisel.
 float wall_roughness(int kind);
+
+// The rock itself instead of stones (StoneCut::kCrag)
+bool is_crag(int kind);
 
 }  // namespace beyond

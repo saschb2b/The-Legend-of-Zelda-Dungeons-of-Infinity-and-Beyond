@@ -16,13 +16,21 @@
 // A phone is turned while somebody plays. What was found for the window before is kept, so turning it back asks for nothing, and a new size begins with
 // what the last pictures tell about it: nobody stands still for that.
 //
+// Some computers have no graphics chip, or no driver for it, and their processor draws. That can take a hundred times as long, and its shaders minutes:
+// Apple's renderer needs a quarter of an hour for a single one of the full quality.
+//
 // Plain numbers in and out, so it can be tested by itself.
 #pragma once
+
+#include <string_view>
 
 #include "view/fitting.h"
 #include "view/quality.h"
 
 namespace beyond {
+
+// By the name of what draws.
+bool has_graphics_chip(std::string_view renderer);
 
 class QualityChoice {
 public:
@@ -51,6 +59,8 @@ public:
     int scale() const;  // to draw it with
     // Whether every shader means a long wait here. Then a computer that nobody knows begins with the smallest quality, which has the fewest.
     void be_careful(bool careful) { is_careful_ = careful; }
+    // The processor draws. So it begins like that as well, and takes nothing better than the light quality by itself. Before switch_on().
+    void do_without_chip() { has_chip_ = false; }
     // The result for the settings. Each change is given only once.
     bool take_news(Found& found);
 
@@ -74,7 +84,7 @@ private:
     void change(Quality quality);
     bool is_late() const { return late_ * 5 > pictures_; }
 
-    bool on_ = false, known_ = false, news_ = false, is_careful_ = false;
+    bool on_ = false, known_ = false, news_ = false, is_careful_ = false, has_chip_ = true;
     int own_ = 0;
     Found found_;
     Quality measured_ = Quality::kFull;  // that the samples belong to

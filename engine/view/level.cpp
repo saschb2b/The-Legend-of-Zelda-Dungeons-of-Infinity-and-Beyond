@@ -17,7 +17,7 @@ constexpr const char* kMapNames[RoomTiles::kMaps] = {
 };
 constexpr int kLongestSide = 512;       // tiles. No room of the game is nearly as large
 // Numbers of the game
-constexpr int kStairsToTheNorth = 8, kVillage = 4, kTownOfDwarves = 5, kOutdoors = 0, kHouse = 1, kUpperFloor = 1;
+constexpr int kStairsToTheNorth = 8, kVillage = 4, kTownOfDwarves = 5, kOutdoors = 0, kHouse = 1, kUpperFloor = 1, kOnRug = 0;
 }  // namespace
 
 Level::Known::Known(Names& names)
@@ -27,13 +27,14 @@ Level::Known::Known(Names& names)
       stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")), high(names.number("H")),
       kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
       status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")),
-      house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")) {
+      house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")), shop(names.number("ShopType")),
+      shop_width(names.number("ShopW")), shop_high(names.number("ShopH")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
 Level::Level(World& world, const KeptFloor* kept, bool in_rooms)
     : world_(world), kept_(kept), in_rooms_(in_rooms), known_(world.memory.names), player_(find_object(world.game, "oLink")),
-      waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
+      waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")), shop_(find_object(world.game, "oShop")),
       door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")),
       wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")), house_door_(find_object(world.game, "oHouseDoor")) {}
 
@@ -219,6 +220,15 @@ std::vector<Rectangle> Level::falls() const {
     return falls;
 }
 
+std::vector<Rectangle> Level::curtains() const {
+    std::vector<Rectangle> curtains;
+    each_of(waterfall_, [&](Instance& fall) {
+        const float x = fall.x, y = fall.y, wide = static_cast<float>(read_number(fall.find(known_.width), 0)), high = static_cast<float>(read_number(fall.find(known_.high), 0));
+        curtains.push_back({x, y, x + wide, y + high + static_cast<float>(kFallFoam)});
+    });
+    return curtains;
+}
+
 std::vector<Rectangle> Level::ponds() const {
     std::vector<Rectangle> ponds;
     each_of(pond_, [&](Instance& pond) {
@@ -226,6 +236,17 @@ std::vector<Rectangle> Level::ponds() const {
         ponds.push_back({x, y, x + static_cast<float>(read_number(pond.find(known_.width), 0)), y + static_cast<float>(read_number(pond.find(known_.high), 0))});
     });
     return ponds;
+}
+
+// Other shops have a counter.
+std::vector<Rectangle> Level::stalls() const {
+    std::vector<Rectangle> stalls;
+    each_of(shop_, [&](Instance& shop) {
+        if (read_whole(shop.find(known_.shop), -1) != kOnRug) return;
+        const float x = shop.x, y = shop.y;
+        stalls.push_back({x, y, x + static_cast<float>(read_number(shop.find(known_.shop_width), 0)), y + static_cast<float>(read_number(shop.find(known_.shop_high), 0))});
+    });
+    return stalls;
 }
 
 std::vector<Rectangle> Level::hung() const {

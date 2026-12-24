@@ -8,6 +8,7 @@
 #include "view/chest.h"
 #include "view/flora.h"
 #include "view/shader_tools.h"
+#include "view/snow_globes.h"
 #include "view/village_signs.h"
 
 namespace beyond {
@@ -138,15 +139,18 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     model.mirrored_from = shape.mirrored.empty() ? 0 : quads;
     quads = add(shape.mirrored);
     model.mirrored = quads - model.mirrored_from;
+    model.flakes_from = shape.flakes.empty() ? 0 : quads;
+    quads = add(shape.flakes);
     model.feet.insert(model.feet.end(), shape.feet.begin(), shape.feet.end());
     // A quad's corners go around it.
     for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
     model.mesh = graphics_.add_mesh(corners.data(), quads);
 }
 
-void SolidThings::enter(int floor) {
+void SolidThings::enter(int floor, int64_t pictures) {
     if (floor != floor_) close();
     floor_ = floor;
+    pictures_ = pictures;
 }
 
 void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, KeptCells& kept) {
@@ -208,8 +212,13 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     put(graphics_, "Stands", {static_cast<float>(stand.left + stand.spot.aside), static_cast<float>(stand.spot.y - back),
                               static_cast<float>(stand.spot.z + high)});
     put(graphics_, "Flat", {0, 0, static_cast<float>(stand.cell.x), static_cast<float>(stand.cell.y)});
-    if (how == kSeen) graphics_.draw_mesh(model.mesh, 0, model.seen, flat);
-    else if (how == kShaded) graphics_.draw_mesh(model.mesh, model.solid_from, model.solid, flat);
+    if (how == kSeen) {
+        graphics_.draw_mesh(model.mesh, 0, model.seen, flat);
+        // Each globe is somewhere else on the way.
+        constexpr int kPace = 5, kApart = 17;
+        const auto step = static_cast<uint32_t>((pictures_ / kPace + stand.instance % kFlakeSteps * kApart) % kFlakeSteps);
+        if (model.flakes_from) graphics_.draw_mesh(model.mesh, model.flakes_from + step * kFlakes, kFlakes, flat);
+    } else if (how == kShaded) graphics_.draw_mesh(model.mesh, model.solid_from, model.solid, flat);
     else graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
 }
 

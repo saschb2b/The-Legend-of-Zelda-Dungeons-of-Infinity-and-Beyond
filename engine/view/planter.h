@@ -20,7 +20,7 @@ public:
     enum Grass { kGreen, kStraw };
     // Short blades side by side, of which a lawn is made.
     void add_blades(double x, double y, double high, double light = 1);
-    void add_blade(double x, double y, double high, double lean, double wide, Grass grass = kGreen);
+    void add_blade(double x, double y, double high, double lean, double wide, Grass grass = kGreen, double light = 1);
     void add_tuft(double x, double y, double wide, int count, double high, Grass grass = kGreen);  // from one root, the longest in the middle
     void add_flower(double x, double y, double high, double kind, double wide = 3);           // white, pink or blue, from 0 to 1
     void add_clover(double x, double y);

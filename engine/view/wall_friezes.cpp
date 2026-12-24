@@ -66,7 +66,8 @@ public:
     }
     // A flat one, in a tone of the wall. Three corners make a triangle.
     void add(std::initializer_list<Node> nodes, int tone) const { add(nodes, tones_[tone], lit_); }
-    void add(std::initializer_list<Node> nodes, const Stone::Colour& colour, double lit) const {
+    // `leans`: it has light as if it leaned so far towards the room.
+    void add(std::initializer_list<Node> nodes, const Stone::Colour& colour, double lit, double leans = 0) const {
         constexpr double kHidden = -0.3, kFlat = 1e-6;  // what looks away from us so far is never seen
         std::array<Node, 4> around;
         for (size_t i = 0; i < 4; i++) around[i] = nodes.begin()[std::min(i, nodes.size() - 1)];
@@ -76,6 +77,7 @@ public:
         if (outwards < -kFlat || (outwards < kFlat && faces.z < 0)) faces = faces * -1.0;  // one straight out of the wall looks up
         const double south = run_.way == kSouth ? faces.y : run_.way == kNorth ? -faces.y : faces.x;
         if (south * 0.56 + faces.z * 0.83 < kHidden) return;
+        if (leans > 0) faces = unit(faces + Vector{0, leans, 0});
         for (Node& at : around) {
             at.normal = faces;
             corners_.push_back(corner(run_, colour, lit, at, true));
@@ -197,7 +199,7 @@ void WallCourses::add_peaked(const Run& run, const WallCourse& course, const Pla
 
 // The upper faces of those rocks, one beside the other all around the room, with worn edges that are the lightest of all.
 void WallCourses::add_crests(const Run& run, double from, double to, std::vector<Corner>& corners) const {
-    constexpr double kThick = 1.7, kBevel = 0.7, kPale = 1.5, kBeside = 5, kPaleLit = 1.0, kLit = 0.85, kSide = 0.8, kLip = 0.7, kLow = 0.3;
+    constexpr double kThick = 1.7, kBevel = 0.7, kPale = 1.5, kBeside = 5, kPaleLit = 1.0, kLit = 0.85, kSide = 0.8, kLip = 0.7, kLow = 0.3, kLeans = 0.8;
     const WallStyle style = wall_style(grid_.wall_kind, run.part);
     const int number = style.count - 2;
     if (number < 0 || run.far <= 0 || run.part == WallPart::kLow || style.courses[number].cut.shape != StoneCut::kPeaked) return;
@@ -220,9 +222,10 @@ void WallCourses::add_crests(const Run& run, double from, double to, std::vector
                                on.above(right - kPale, -kLip / is.deep, kLow, kLit), on.above(right - kPale, 0, kThick, kLit), on.above(is.right - kPale * 1.6, inner, kThick, kLit)};
         on.add({on.above(is.left - kBevel, 1, 0, 0.3), on.above(left - kBevel, 0, 0, 0.6), outer[1], outer[0]}, side, kSide);
         on.add({on.above(right + kBevel, 0, 0, 0.6), on.above(is.right + kBevel, 1, 0, 0.3), outer[5], outer[4]}, side, kSide);
-        on.add({within[0], within[1], within[4], within[5]}, face, kOnEdge);
-        on.add({within[1], within[2], within[3], within[4]}, face, kOnEdge);
-        for (const int at : {0, 1, 3, 4, 5}) on.add({outer[at], outer[(at + 1) % 6], within[(at + 1) % 6], within[at]}, pale, kOnEdge);
+        // It lies on the level, but shines like that of a rock which falls towards the room.
+        on.add({within[0], within[1], within[4], within[5]}, face, kOnEdge, kLeans);
+        on.add({within[1], within[2], within[3], within[4]}, face, kOnEdge, kLeans);
+        for (const int at : {0, 1, 3, 4, 5}) on.add({outer[at], outer[(at + 1) % 6], within[(at + 1) % 6], within[at]}, pale, kOnEdge, kLeans);
     }
 }
 

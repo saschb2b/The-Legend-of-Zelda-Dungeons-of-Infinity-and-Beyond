@@ -12,6 +12,7 @@ using Paint = Modeller::Paint;
 
 constexpr double kTile = 8, kSill = 32, kLine = 36;                        // where its stones begin, and the line on which the bars stand
 constexpr double kStones = 6.4, kLow = 8.4, kUp = 17.4, kBeam = 27, kHigh = 33;  // how high the stones, both bands and the beam are
+constexpr Matter::Kind kBars = Matter::kClay;  // steel beside a lamp would be as brown as wood
 
 struct Tones {
     Paint dark, shade, mid, light;
@@ -72,7 +73,7 @@ void build_jail(Modeller& to, const Jail& jail) {
         for (double x = first; x < foot.right + (to_wall ? kTile : 0) - 1; x += kTile) bars.push_back(x);
         for (const double x : bars) {
             const double aside = std::max(foot.left - x, x - foot.right), low = from_wall || to_wall ? std::max(kStones - 1, aside > 0 ? aside * 34 / 12 : 0.0) : kStones - 1;
-            to.rod({{{x, kLine, low}, 1.05}, {{x, kLine, kBeam + 1}, 1.05}}, colours.at(x, Matter::kIron, 0.9).mid);
+            to.rod({{{x, kLine, low}, 1.05}, {{x, kLine, kBeam + 1}, 1.05}}, colours.at(x, kBars, 0.9).mid);
         }
         for (const double z : {kLow, kUp}) {
             const double left = from_wall ? foot.left - lean_at(z) + 0.4 : foot.left + 0.4, right = to_wall ? foot.right + lean_at(z) - 0.4 : foot.right - 0.4;
@@ -80,23 +81,23 @@ void build_jail(Modeller& to, const Jail& jail) {
             constexpr double kPiece = 24;
             for (double x = left; x < right; x += kPiece) {
                 const double until = std::min(x + kPiece, right);
-                to.block({x, kLine + 0.4, z}, {until, kLine + 1.7, z + 3.2}, 0.4, colours.at((x + until) / 2, Matter::kIron, 0.86).shade);
+                to.block({x, kLine + 0.4, z}, {until, kLine + 1.7, z + 3.2}, 0.4, colours.at((x + until) / 2, kBars, 0.86).shade);
             }
             for (const double x : bars) {
-                if (x > left + 1 && x < right - 1) to.ball({x, kLine + 1.8, z + 1.6}, {1.05, 0.8, 1.05}, colours.at(x, Matter::kIron, 0.9).mid);
+                if (x > left + 1 && x < right - 1) to.ball({x, kLine + 1.8, z + 1.6}, {1.05, 0.8, 1.05}, colours.at(x, Matter::kSteel, 0.9).mid);
             }
         }
         if (!jail.is_open) continue;
         // A post on each side of the way, with the hinges of a door that is gone
         const double x = part ? foot.left + 2.1 : foot.right - 2.1;
-        const Tones iron = colours.at(x, Matter::kIron, 0.9);
+        const Tones iron = colours.at(x, Matter::kSteel, 0.9);
         to.block({x - 1.5, kLine - 1.4, kStones - 1}, {x + 1.5, kLine + 1.9, kBeam + 0.5}, 0.6, iron.shade);
         for (const double z : {kLow + 0.4, kUp + 0.4}) to.block({x - 2, kLine - 1.6, z}, {x + 2, kLine + 2.4, z + 2.4}, 0.6, iron.mid);
     }
     if (!jail.is_open) {
         // The lock
         const double x = middle - 4.5;
-        const Tones iron = colours.at(x, Matter::kIron, 0.9);
+        const Tones iron = colours.at(x, Matter::kSteel, 0.9);
         to.block({x - 4, kLine + 1, kLow - 0.6}, {x + 4, kLine + 2.9, kUp + 4}, 0.8, iron.shade);
         to.ball({x, kLine + 2.9, 15.4}, {1.5, 0.5, 1.6}, iron.dark);
         to.block({x - 0.7, kLine + 2.4, 11.4}, {x + 0.7, kLine + 3.2, 15}, 0.2, iron.dark);
@@ -105,7 +106,7 @@ void build_jail(Modeller& to, const Jail& jail) {
     constexpr double kPiece = 16, kEnd = Jail::kAside * kTile - 14;
     for (double x = kEnd; x < wide - kEnd; x += kPiece) {
         const double until = std::min(x + kPiece, wide - kEnd), at = (x + until) / 2;
-        const Tones iron = colours.at(at, Matter::kIron, 0.9);
+        const Tones iron = colours.at(at, Matter::kSteel, 0.9);
         to.block({x, kLine - 2.4, kBeam}, {until, kLine + 2.6, kHigh}, 0.7, iron.dark);
         for (const double z : {kBeam, kHigh - 1.5}) to.block({x, kLine - 2.8, z}, {until, kLine + 3.2, z + 1.5}, 0.4, iron.shade);
         for (const double rivet : {x + 4, x + 12}) {

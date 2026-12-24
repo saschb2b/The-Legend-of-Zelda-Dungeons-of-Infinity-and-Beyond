@@ -47,9 +47,28 @@ std::vector<Props::Roof> roofs_of(const House& house);
 // Whoever builds one: its upper left corner on the ground is at 0, and the foot of its front at house.deep(). `shades` gets the shade below its
 // eaves, which goes to the same place as what is built.
 void add_front(Modeller& to, const House& house, std::vector<Corner>& shades);
-Vector add_roof(Modeller& to, const House& house, std::vector<Corner>& shades);  // gives the place where its smoke comes out, below 0 if it has none
+void add_roof(Modeller& to, const House& house, std::vector<Corner>& shades);
+
+// What the house of the jeweller has on its roof, and before its door (golden_shop.cpp)
+void add_stage(Modeller& to, const House& house, const Props::Roof& roof);
+void add_horns(Modeller& to, const House& house);
 
 // Builds all of them, and says in `props` which tiles are theirs and where their roofs are.
 void build_houses(PropBuilder& builder, Props& props, bool fine);
+
+// The hut in the south: a mat of reed on four pillars (reed_hut.cpp). The part in its middle reaches further to the front, on two pillars of its own.
+struct Hut {
+    static constexpr int kPillarRows = 3;
+    static constexpr double kHigh = kPillarRows * kTile * kPropRise;
+
+    int left = 0, top = 0, columns = 0, rows = 0;  // of the mat behind that in the game's picture, in tiles
+    int in = 0, out = 0;                           // the part in the middle begins so many tiles further in, and is so long
+    bool lower = true;
+    int seed = 0;
+    double x = 0, y = 0, z = 0;                    // in the room, like that of a house
+};
+std::vector<Hut> find_huts(const Props& props);
+void add_hut(Modeller& to, const Hut& hut, bool front);  // one of its two parts: the hero can stand between their pillars
+void build_huts(PropBuilder& builder, Props& props, bool fine);
 
 }  // namespace beyond

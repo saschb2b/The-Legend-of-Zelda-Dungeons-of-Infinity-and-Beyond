@@ -26,15 +26,13 @@ enum class PlantShape : uint8_t {
 enum class LeafForm : uint8_t {
     kPointed,  // of forest trees and bushes
     kSprig,    // small round ones in pairs along a twig: of a clipped hedge
-    kNeedles,  // on both sides of a twig
     kLobed,    // with three points, like ivy
 };
 
 // Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up. Blossoms have
 // that of their hearts at last, and staves only the first two.
 enum PlantColours : uint8_t { kTreeColours, kBarkColours, kBushColours, kPinkColours, kRedColours, kYellowColours, kVioletColours, kCactusColours, kTubColours, kWhiteColours,
-                              kHedgeColours, kNeedleColours, kVineColours, kBronzeColours, kSilverColours, kPlantColours };
-constexpr PlantColours kTurnedColours = kVineColours;  // where no vines grow
+                              kHedgeColours, kNeedleColours, kVineColours, kSilverColours, kPlantColours };
 constexpr int kColoursOfPlant = 4;
 extern const float kPlantPalette[kPlantColours * kColoursOfPlant][3];
 extern const float kPlantWidths[kPlantColours];  // half of that of a leaf, in pixels of the game
@@ -73,7 +71,7 @@ constexpr PlantSet only(PlantPicture picture) { return 1u << picture; }
 constexpr PlantSet kNoPlants = 0, kMeadowPlants = 1u << kPlantPictures, kAllPlants = 2 * kMeadowPlants - 1;
 
 struct Tree {
-    enum Kind : uint8_t { kCrown, kClipped, kCactus, kFlowers, kReeds, kRosette };
+    enum Kind : uint8_t { kCrown, kClipped, kLobed, kCactus, kFlowers };
     // The boughs of its crown (crowns.h): around its widest place, above them, and on its top
     static constexpr int kRings = 3;
     uint8_t left = 0, top = 0;     // the piece of the sheet that it stands for (pieces.h)
@@ -82,20 +80,19 @@ struct Tree {
     double soft = 1;               // how far the wind bends its boughs
     PlantColours colours = kTreeColours;
     double radius = 0, rise = 0;   // of the crown at its widest, and how much higher its top is than that place
-    double bulge = 0;              // the radius of a bough. Without any: how wide a leaf is, of its length
+    double bulge = 0;              // the radius of a bough
     int boughs[kRings] = {};
     double trunk = 0;              // its radius. 0: none is seen
     double stands = 0;             // so far north of the foot the middle of the trunk is, or that of what has no crown
     int roots = 0;
     PlantPicture picture = kBushPicture, foot = kTubPicture;  // the second one is that of its trunk or tub
     double tub = 0;                // the radius of the one that it stands in. 0: none
-    double bloom = 0;              // so much of its crown are blossoms
+    bool blooms = false;           // Its crown is made of blossoms instead of leaves.
     PlantColours blossoms = kPinkColours;
     double behind = 0;             // so far north of it stands another one, a little smaller. 0: none
     Kind kind = kCrown;
     LeafForm form = LeafForm::kPointed;
-    double turned = 0;             // so many of its leaves have the colours of kTurnedColours
-    bool has_crown() const { return kind == kCrown || kind == kClipped; }
+    bool has_crown() const { return kind == kCrown || kind == kClipped || kind == kLobed; }
     bool has_foot() const { return trunk > 0 || tub > 0; }
     PlantSet pictures() const { return only(picture) | (has_foot() ? only(foot) : kNoPlants); }
     int above(PlantPicture shown) const;  // so much of this picture of it (kPlantCells) lies above the middle of its crown, or above its foot
@@ -131,7 +128,7 @@ struct PlantCell {
 };
 constexpr PlantCell kPlantCells[kPlantPictures] = {
     {0, 0, 72, 68, 35}, {0, 68, 56, 40, 37}, {0, 108, 24, 27, 13}, {144, 108, 22, 27, 21, 4}, {232, 108, 26, 27, 15, 4}, {336, 108, 24, 27, 25, 4},
-    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 23, 22, 1}, {0, 176, 34, 46, 28, 4},
+    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 28, 27, 1}, {0, 176, 34, 46, 28, 4},
     {136, 177, 18, 18, 9, 16},
 };
 // Seen from the side a crown is higher over its middle than below it.

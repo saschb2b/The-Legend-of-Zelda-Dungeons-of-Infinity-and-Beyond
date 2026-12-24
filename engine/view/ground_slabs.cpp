@@ -287,17 +287,19 @@ Slab SlabLayer::make(Stone stone) {
         const float way = roll(16) * 6.2832f;
         slab.ridge = side_through(slab.x + 1.2f * around(17), slab.y + 1.2f * around(18), std::cos(way), std::sin(way));
     }
-    if (roll(10) < style.shape.cracked) {
-        const float way = roll(11) * 6.2832f;
-        slab.crack = side_through(slab.x + 1.6f * around(12), slab.y + 1.6f * around(13), std::cos(way), std::sin(way));
-        slab.is_broken = roll(14) < 0.5f && !laying.seamless;
-    }
+    slab.is_dark = is_dark(stone);
     return slab;
+}
+
+bool SlabLayer::is_dark(const Stone& stone) const {
+    const GroundPlan::Kind& kind = ground_.kinds[stone.ground];
+    return 2 * GroundPlan::bright_of(stone.colour) < kind.darkest + kind.brightest;
 }
 
 // Halfway to every neighbour, and no further than its reach.
 void SlabLayer::share(const Stone& stone, const GroundStyle::Laying& laying, float gap) {
     sides_.clear();
+    const float smaller = laying.inlaid <= 0 ? 0 : is_dark(stone) ? -laying.inlaid : laying.inlaid;
     for (int i = 0; i < 25; i++) {
         const float x = stone.x + static_cast<float>((i % 5 - 2) * kCell), y = stone.y + static_cast<float>((i / 5 - 2) * kCell);
         for (const int other : cell(x, y)) {
@@ -306,6 +308,7 @@ void SlabLayer::share(const Stone& stone, const GroundStyle::Laying& laying, flo
             if (far < 0.01f || far > 2 * laying.far || style_of(there.ground).laying.whole) continue;
             sides_.push_back(side_through((stone.x + there.x) / 2, (stone.y + there.y) / 2, across, down));
             sides_.back().from -= gap;
+            if (smaller != 0 && is_dark(there) != is_dark(stone)) sides_.back().from -= smaller;
         }
     }
     constexpr int kAround = 7;

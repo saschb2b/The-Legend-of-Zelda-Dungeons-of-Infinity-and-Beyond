@@ -78,7 +78,7 @@ public:
     // Right after open(): what another scene in the same quality has painted for the same pictures does not have to be painted again.
     void learn(const Scene& other) { structure_.learn(other.structure_); }
     // At the beginning of a picture: what the game's camera sees, with this place in its upper left corner.
-    void begin(double x, double y);
+    void begin(double x, double y, int passed = 1);
     // The flat pictures are drawn between these two, which set the canvas for them and take it back.
     void begin_flat(Atlas::Place place);
     void end_flat() { graphics_.reset_target(); }
@@ -106,7 +106,7 @@ public:
         const Lighting& lighting;
         const Stage& stage;
         const Effects& effects;
-        int64_t time = 0;            // counts the pictures
+        int64_t time = 0;            // counts the steps of the game
         bool sky = false;            // there is nothing but the night below the upper floor
         bool has_link = false;
         double link_x = 0, link_y = 0;
@@ -170,6 +170,7 @@ private:
     Size size_;
     int flat_ = 0, canvas_ = 0;
     float stars_ = 0;  // how bright they are
+    int passed_ = 1;   // steps since the last picture
 };
 
 }  // namespace beyond

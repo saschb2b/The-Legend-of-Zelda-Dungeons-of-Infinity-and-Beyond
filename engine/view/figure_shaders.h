@@ -40,10 +40,10 @@ uniform vec3 Lean;      // what a pixel of height adds to the place of something
 uniform vec4 Gate;      // the foot of the wall that it is behind, its opening from and to, and how high that is. 0: behind none
 uniform vec4 GateWay;   // where the opening leads, how far the wall leans back for every pixel of its height, and where it stands
 uniform vec2 Shaded;    // how much of the main light walls take away, and how dark the way is
-uniform float Seen;     // 1, or how much of it shines through what hides it. Not of its feet: blades of grass stand before them
+uniform float Seen;     // 1, or how much of it shines through what hides it. Not of its feet: blades of grass stand before them. More for a ghost
 float behind(vec3 at) { return dot(at.xy, GateWay.xy) - Gate.x * (GateWay.x + GateWay.y) - (at.z - GateWay.w) * GateWay.z; }
 float through() {
-    if (Gate.w <= 0.0) return Seen < 1.0 ? Seen * smoothstep(4.0, 15.0, stands.w) : 1.0;
+    if (Gate.w <= 0.0) return Seen < 1.0 ? Seen * smoothstep(4.0, 15.0, stands.w) : Seen;
     // Where the line from the eye to this pixel passes the wall
     vec3 at = stands.xyz + Lean * stands.w;
     float own = behind(stands.xyz + vec3(0.0, 0.0, stands.w)), near = behind(EyeAt), far = max(behind(at), 0.001);

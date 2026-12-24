@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "view/shader_tools.h"
 #include "view/water.h"
@@ -13,7 +14,38 @@ namespace {
 constexpr double kMistBeside = 20, kMistHigh = 44;  // so far the mist of a fall reaches to both sides and up. The shader knows it as well
 constexpr float kWhiteFoam = 0.70f, kGreenFoam = 0.12f;  // how white its foam is. The water of the mines is green also where it is full of air
 
+// The last row that is still on top of the wall.
+size_t find_edge(const std::vector<FallRow>& rows) {
+    size_t edge = 0;
+    while (edge + 1 < rows.size() && rows[edge + 1].z > rows[0].z - 0.5) edge++;
+    return edge;
+}
+
 }  // namespace
+
+// What falls is the faster the deeper it has fallen, and goes on to the south as it was.
+double throw_out(std::vector<FallRow>& rows, double foot) {
+    if (rows.empty()) return 0;
+    const size_t edge = find_edge(rows);
+    const double further = foot - rows.back().y, top = rows[edge].z, deep = top - rows.back().z;
+    if (further <= 0 || deep <= 0) return 0;
+    for (size_t i = edge + 1; i < rows.size(); i++) rows[i].y += further * std::sqrt((top - rows[i].z) / deep);
+    return further;
+}
+
+void measure(std::vector<FallRow>& rows) {
+    if (rows.size() < 2) return;
+    for (size_t i = 0; i + 1 < rows.size(); i++) {
+        const double down = rows[i + 1].y - rows[i].y, fallen = rows[i].z - rows[i + 1].z, length = std::hypot(down, fallen) + 0.001;
+        rows[i].south = fallen / length;
+        rows[i].up = down / length;
+        rows[i + 1].along = rows[i].along + length;
+    }
+    rows.back().south = rows[rows.size() - 2].south;
+    rows.back().up = rows[rows.size() - 2].up;
+    const double before = rows[find_edge(rows)].along;
+    for (FallRow& row : rows) row.along -= before;
+}
 
 void Falls::close() {
     for (const Model& model : models_) graphics_.remove_block(model.mesh);
@@ -31,11 +63,11 @@ void Falls::update(const std::vector<Fall>& falls) {
 }
 
 // From a stream on top of the wall over its edge down to the water. Through a meadow it comes from far, in a cave out of the dark.
-std::vector<Falls::Row> Falls::find_rows(const Fall& fall, bool tall, bool from_meadow) const {
+std::vector<FallRow> Falls::find_rows(const Fall& fall, bool tall, bool from_meadow) const {
     constexpr int kStep = 4, kMostRows = 56;               // of the flat picture, and how many of them at most
-    constexpr double kDeepest = 40, kDawn = 8, kInto = 4;  // its edge is not further down, it comes out of nothing, and it dives in
+    constexpr double kDeepest = 40, kDawn = 8;             // its edge is not further down, and it comes out of nothing
     const double middle = fall.x + fall.wide / 2, behind = from_meadow ? 96 : 0;
-    std::vector<Row> rows;
+    std::vector<FallRow> rows;
     for (double row = fall.y; static_cast<int>(rows.size()) < kMostRows; row += kStep) {
         Walls::Place at;
         if (!rooms_.find_place(middle, row, tall, at)) {
@@ -49,46 +81,38 @@ std::vector<Falls::Row> Falls::find_rows(const Fall& fall, bool tall, bool from_
         rows.push_back({at.y, at.z});
         if (at.z <= kLowerFloor + 0.01) break;
     }
-    if (rows.size() < 2) return {};
-    rows.back().y += kInto;
-    size_t edge = 0;
-    for (size_t i = 0; i + 1 < rows.size(); i++) {
-        const double down = rows[i + 1].y - rows[i].y, fallen = rows[i].z - rows[i + 1].z, length = std::hypot(down, fallen) + 0.001;
-        rows[i].south = fallen / length;
-        rows[i].up = down / length;
-        rows[i + 1].along = rows[i].along + length;
-        if (rows[i].z > rows[0].z - 0.5) edge = i;
-    }
-    rows.back().south = rows[rows.size() - 2].south;
-    rows.back().up = rows[rows.size() - 2].up;
-    const double before = rows[edge].along;
-    for (Row& row : rows) row.along -= before;
     return rows;
 }
 
 Falls::Model Falls::build(const Fall& fall) const {
     constexpr double kBefore = 1.2, kThick = 2.6, kEdge = 12;        // so far it stands off the wall, more in its middle, and so far down its edge reaches
+    constexpr double kInto = 4;                                      // it dives in
     const double middle = fall.x + fall.wide / 2;
     const RoomModel* const room = rooms_.room_at(middle, fall.y + 24);
     const bool tall = room && room->relief.tall;
-    const std::vector<Row> rows = find_rows(fall, tall, room && room->relief.meadow);
+    std::vector<FallRow> rows = find_rows(fall, tall, room && room->relief.meadow);
     Model model;
     model.fall = fall;
-    if (rows.empty()) return model;
+    model.tall = tall;
+    if (rows.size() < 2) return model;
+    model.closed = throw_out(rows, fall.y + fall.tall + kFallFoam * 2 / 3) >= kTile;
+    model.foot = rows.back().y;
+    rows.back().y += kInto;
+    measure(rows);
     model.length = static_cast<float>(rows.back().along);
     std::vector<Corner> corners;
     const int columns = std::clamp(static_cast<int>(fall.wide / kTile), 3, 12);
     const auto add_corner = [&](int column, size_t number) {
-        const Row &row = rows[number], &last = rows[number > 0 ? number - 1 : 0];
+        const FallRow &row = rows[number], &last = rows[number > 0 ? number - 1 : 0];
         const double part = static_cast<double>(column) / columns, aside = part * 2 - 1, faces = (row.south + last.south) / 2, lies = (row.up + last.up) / 2;
         const double off = kBefore + kThick * (1 - aside * aside) * std::clamp(row.along / 6 + 0.3, 0.0, 1.0);
         corners.push_back({static_cast<float>(fall.x + part * fall.wide), static_cast<float>(row.y + faces * off), static_cast<float>(row.z + lies * std::min(off, 1.5) + 0.3),
                            body_colour(aside * 0.45, faces * 0.9, 0, number == 0 ? 127 : 0), static_cast<float>(part * fall.wide), static_cast<float>(row.along)});
     };
-    for (int part = kAtLower; part < kParts; part++) {
+    for (int part = kStanding; part < kParts; part++) {
         model.first[part] = static_cast<uint32_t>(corners.size() / 4);
         for (size_t i = 0; i + 1 < rows.size(); i++) {
-            const bool is_upper = tall || rows[i + 1].z >= -0.01, is_edge = rows[i].z > rows[0].z - kEdge, is_stream = rows[i].along < 0;
+            const bool is_upper = !tall && rows[i + 1].z >= -0.01, is_edge = rows[i].z > rows[0].z - kEdge, is_stream = rows[i].along < 0;
             if (part == kOverEdge ? !is_edge : is_stream || is_upper != (part == kAtUpper)) continue;
             for (int column = 0; column < columns; column++) {
                 add_corner(column, i);
@@ -97,7 +121,7 @@ Falls::Model Falls::build(const Fall& fall) const {
                 add_corner(column, i + 1);
             }
         }
-        if (part != (tall ? kAtUpper : kAtLower)) continue;
+        if (part != kStanding) continue;
         // The foam around its foot, and what the water takes along
         const double half = fall.wide / 2 + 14, y = rows.back().y, z = rows.back().z + 0.2, above = -10, below = 70;
         const double around[4][2] = {{-half, above}, {half, above}, {half, below}, {-half, below}};
@@ -119,9 +143,28 @@ Falls::Model Falls::build(const Fall& fall) const {
 }
 
 void Falls::draw(const Frame& frame, Part part) const {
+    draw_those(frame, part, [](const Model&) { return true; });
+}
+
+double Falls::next(RoomModels::Which which, double done) const {
+    double next = std::numeric_limits<double>::infinity();
+    for (const Model& model : models_) {
+        if (model.mesh && model.tall == (which == RoomModels::kTall) && model.foot > done) next = std::min(next, model.foot);
+    }
+    return next;
+}
+
+void Falls::draw_next(const Frame& frame, RoomModels::Which which, double done) const {
+    const double foot = next(which, done);
+    draw_those(frame, kStanding, [&](const Model& model) { return model.tall == (which == RoomModels::kTall) && model.foot == foot; });
+}
+
+template <typename Wanted>
+void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
     const Look look(graphics_, shaders_, frame);
     bool begun = false;
     for (const Model& model : models_) {
+        if (!wanted(model)) continue;
         const Fall& fall = model.fall;
         const TiltedCamera& camera = frame.camera;
         const uint32_t first = model.first[part], count = model.first[part + 1] - first;
@@ -141,7 +184,7 @@ void Falls::draw(const Frame& frame, Part part) const {
         const LiquidLook& liquid = look_of(fall.green ? Liquid::kGreen : Liquid::kBlue, place ? place->floor : 0, place && place->place.is_outdoors);
         look.put_room(room, 1);
         put(graphics_, "Size", {static_cast<float>(fall.wide), model.length, frame.time, room.open});
-        put(graphics_, "Deep", liquid.deep);
+        put(graphics_, "Deep", {liquid.deep[0], liquid.deep[1], liquid.deep[2], model.closed ? 1.0f : 0.0f});
         put(graphics_, "Shallow", liquid.shallow);
         put(graphics_, "Web", {liquid.web[0], liquid.web[1], liquid.web[2], fall.green ? kGreenFoam : kWhiteFoam});
         graphics_.draw_mesh(model.mesh, first, count, graphics_.plain().texture);

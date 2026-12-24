@@ -52,7 +52,7 @@ public:
     static const char* name_of(Quality quality);  // "High", in the words of the options
     std::string looks() const;   // "High, automatic"
     std::string report() const;  // what the last pictures were drawn with, for --time and the log
-    void go_on_at(int64_t time) { pictures_ = time; }  // where another view has got to with its wind and its rain
+    void go_on_at(int64_t time) { time_ = time; }  // where another view has got to with its wind and its rain
     // The first room of an adventure is the one that the title shows. So before there is a game this makes what its first picture there needs, a
     // portion each time. `known` is a scene that has painted a part of it already, and so large the game will show its room. A saved run goes on
     // somewhere else: for that it does the same as soon as the game has made its floor. False if there was nothing to do.
@@ -152,7 +152,10 @@ private:
     int window_scale_ = 0;              // and as many as the window could show
     Fitting fitting_;                   // what comes of that
     Graphics::Detail detail_;           // of the game's surfaces for the finished picture
-    int64_t pictures_ = 0;
+    int64_t steps_ = 0;                 // of the game, at the last picture,
+    int passed_ = 1;                    // and since then (passed.h)
+    int64_t time_ = 0;                  // of all that moves by itself, in steps
+    int untimed_ = 0;                   // pictures since the last one that was timed
     int place_ = -1;                    // the room of the last picture, on whatever floor
     bool tested_ = false;               // the last picture was drawn a few times to see how long that takes
     bool is_covered_ = false;           // a page lies over the next one,

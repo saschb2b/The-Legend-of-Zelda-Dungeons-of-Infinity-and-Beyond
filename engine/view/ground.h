@@ -45,6 +45,7 @@ struct GroundPlan {
     std::vector<uint8_t> most;           // or at least more of it than of anything else,
     std::vector<uint8_t> fire;           // whether it is lava,
     std::vector<uint8_t> rails;          // whether carts roll there,
+    std::vector<uint8_t> drops;          // whether the last scales of a roof hang over nothing there,
     std::vector<uint8_t> hidden;         // and whether nobody sees it, below walls or another floor: nothing of it is read. Empty: there is none of it
     // Of every tile and of those around the room, `columns` + 2 in a row:
     std::vector<uint8_t> walls;          // whether a wall stands there. Doors are none
@@ -57,6 +58,9 @@ struct GroundPlan {
         return x < 0 || y < 0 || x >= width() || y >= height() ? uint8_t{GroundStyle::kNothing} : grounds[static_cast<size_t>(y * width() + x)];
     }
     bool is_hidden(int column, int row) const { return !hidden.empty() && hidden[static_cast<size_t>(row * columns + column)]; }
+    bool drops_at(int column, int row) const {
+        return !drops.empty() && column >= 0 && row >= 0 && column < columns && row < rows && drops[static_cast<size_t>(row * columns + column)];
+    }
     // Whether nobody sees any of these tiles
     bool hides(const std::vector<uint8_t>& tiles) const {
         for (size_t at = 0; at < tiles.size(); at++) {

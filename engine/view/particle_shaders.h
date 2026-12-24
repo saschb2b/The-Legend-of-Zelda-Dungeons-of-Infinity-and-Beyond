@@ -105,8 +105,8 @@ vec4 stone(vec2 at, float size, float turned) {
     float outside = max(near.z - 0.10, length(at) - 0.93);  // its corners have broken off
     return vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(-blur, blur, outside));
 }
-// A piece of something thin and hard: the outer side of a pot, bent like it was, its broken edge and its darker inside. Or a long splinter
-// with a ridge along its middle.
+// A piece of something thin and hard: its outer side, bent like it was, its broken edge and its darker inside. From the seed 32 on it is a
+// large round one of a pot with two glazes, from 40 on a long splinter with a ridge along its middle.
 vec4 shard(vec2 at, float size, float state) {
     float back = step(127.5, state), turned = (state - 128.0 * back) * 6.2832 / 128.0, blur = Fine / size;
     vec2 to_light = vec2(-0.42 * cos(turned) - 0.90 * sin(turned), 0.42 * sin(turned) - 0.90 * cos(turned));
@@ -115,11 +115,16 @@ vec4 shard(vec2 at, float size, float state) {
         float light = 0.86 + 0.34 * (off < 0.12 ? -to_light.y : to_light.y) + 0.45 * (1.0 - smoothstep(0.0, 0.16, abs(off - 0.12)));
         return vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(wide - blur, wide + blur, abs(at.y)));
     }
-    at.y += (fract(how.w * 0.37) - 0.5) * 1.1 * (at.x * at.x - 0.25);
-    vec4 near = sides(at, how.w < 22.0 ? 4.0 : 5.0, 0.55, 0.44, 0.36);
-    float thick = 0.20 * max(-dot(near.xy, to_light), 0.0) + 0.02, face = 1.0 - smoothstep(-blur, blur * 0.5, near.z);
-    float light = 0.92 + 0.22 * dot(at, to_light) * (1.0 - 2.0 * back) - 0.30 * back + 0.14 * smoothstep(-0.16, 0.0, near.z) * dot(near.xy, to_light);
-    return vec4(tint.rgb * mix(0.52, light, face), 1.0) * (1.0 - smoothstep(thick - blur, thick + blur * 0.5, near.z));
+    float glazed = step(31.5, how.w), bent = fract(how.w * 0.37) - 0.5;
+    at.y += mix(1.1 * bent, 0.24, glazed) * (at.x * at.x - 0.25);
+    vec4 near = sides(at, how.w < 22.0 ? 4.0 : 5.0, 0.55, 0.44 + 0.20 * glazed, 0.36 - 0.12 * glazed);
+    float outside = max(near.z, length(at) - 0.96 - 2.0 * (1.0 - glazed)), thick = (0.20 + 0.06 * glazed) * max(-dot(near.xy, to_light), 0.0) + 0.02;
+    float face = 1.0 - smoothstep(-blur, blur * 0.5, outside), rim = 0.14 * smoothstep(-0.16, 0.0, outside) * dot(near.xy, to_light);
+    float light = 0.92 + (0.22 + 0.16 * glazed) * dot(at, to_light) * (1.0 - 2.0 * back) - 0.30 * back + rim;
+    // Its lower half has the darker glaze, which has run down unevenly.
+    float dark = glazed * (1.0 - back) * smoothstep(-blur, blur, dot(at, vec2(cos(how.w), sin(how.w))) + 0.12 * sin(at.x * 6.0 + at.y * 5.0 + how.w));
+    vec3 tone = tint.rgb * mix(vec3(1.0), vec3(0.64, 0.49, 0.72), dark);
+    return vec4(tone * mix(0.52, light, face), 1.0) * (1.0 - smoothstep(thick - blur, thick + blur * 0.5, outside));
 }
 // The colours of what burns. Of what is cold and magical they are blue at the rim, then pale.
 vec3 glowing(float heat) {
@@ -156,7 +161,7 @@ vec2 column(vec2 at, float size, float torn) {
     float body = max(1.0 - off * off, 1.25 - strand / 4.2) + 1.1 * licks - ends;
     float heat = max(1.06 - 0.26 * strand, min(0.12 * strand - 0.06, 0.47)) + 0.8 * licks;
     float turn = up * 0.42 - time * 6.0 + how.w, side = cos(turn), lump = 1.0 - side * side;
-    float alone = 1.0 - abs(at.x - 4.6 * sin(turn)) / (sqrt(1.0 + 3.73 * side * side) * max(1.7 + 2.2 * lump * lump + 3.0 * licks, 0.3));
+    float alone = 1.0 - abs(at.x - (4.6 - 1.3 * lump * lump) * sin(turn)) / (sqrt(1.0 + 3.73 * side * side) * max(1.7 + 2.2 * lump * lump + 3.0 * licks, 0.3));
     body = mix(body, alone - 0.5 * ends, winds) - 1.6 * (1.0 - smoothstep(torn - 0.25, torn + 0.02, high));
     heat = mix(heat, (0.30 + 0.40 * lump) * max(alone, 0.0) + 0.6 * licks + 0.08, winds);
     return vec2(body, min(heat, 0.03 + 0.90 * max(body, 0.0) * max(body, 0.0)));

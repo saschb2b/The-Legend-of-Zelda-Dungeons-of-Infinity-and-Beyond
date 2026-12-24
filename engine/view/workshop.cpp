@@ -16,11 +16,14 @@ constexpr float kNow = 3000, kAhead = 3300, kLightNow = 1800, kLightAhead = 900;
 // In the same measure: a step of the plan of a floor, and the picture of one plant. Some take a tenth of that, some three times as long.
 constexpr float kPlans = 300, kPlantTakes = 200;
 constexpr double kMilliseconds = 1000;
+// For a player the time is cut into parts that should take so long, in seconds. After each of them `WorkPace` knows better what the next one takes: some
+// drawings of a skin need three times as long as others.
+constexpr double kPart = 0.004;
 }  // namespace
 
-void Workshop::begin(double x, double y, bool are_hidden) {
+void Workshop::begin(double x, double y, bool are_hidden, int passed) {
     if (measures_) begun_picture_ = Stopwatch::now();
-    rooms_.update(x, y, !measures_ ? RoomModels::Sure::kComplete : are_hidden ? RoomModels::Sure::kNoRoom : RoomModels::Sure::kPresent);
+    rooms_.update(x, y, !measures_ ? RoomModels::Sure::kComplete : are_hidden ? RoomModels::Sure::kNoRoom : RoomModels::Sure::kPresent, passed);
     skins_.look_at_rooms();
 }
 
@@ -158,8 +161,8 @@ void Workshop::work(const Rectangle& seen, Sight sight) {
         if (measures_) left = paces_[need].work_in(time - (before - begun));
         // At least one step before every picture, whatever it takes. And when nothing is missing any more, the rest has as much time as always.
         if (!is_first && (left < least_of(*next) || (urgent && sight == Sight::kRooms && !is_missing(*next)))) break;
-        // One that takes longer than it should is still within its time if the rest comes in several parts.
-        const float took = do_some(*next, seen, measures_ ? left / 2 : left, measures_ && next->is_seen && sight == Sight::kRooms && !arrives_);
+        const float part = measures_ ? std::min(left / 2, paces_[need].work_in(kPart)) : left;
+        const float took = do_some(*next, seen, part, measures_ && next->is_seen && sight == Sight::kRooms && !arrives_);
         left -= took;
         next->need = need_of(*next);
         if (!measures_) continue;

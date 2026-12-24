@@ -33,8 +33,8 @@ public:
     static constexpr int kMost = 8;     // that light a picture
     static constexpr int kShadows = 4;  // of these throw shadows, and stand in the first places
 
-    // At the beginning of a picture. After a jump of the camera nothing fades.
-    void begin(bool jumped);
+    // At the beginning of a picture, so many steps after the last one. After a jump of the camera nothing fades.
+    void begin(bool jumped, int passed = 1);
     // One that could be seen. The game keeps its lamps in the order of numbers, so `name` is the same in every picture.
     void add(int name, const Lamp& lamp, float weight);
     // When all are known.
@@ -54,7 +54,7 @@ private:
         float shadow = 0;     // and how strong they are
         bool wanted = true;
         bool sudden = true;   // was lit in this picture, so nothing of it fades in
-        int still = 0;        // so many pictures it must not move until it counts as fixed
+        int still = 0;        // so many steps it must not move until it counts as fixed
     };
     struct Candidate {
         int name;
@@ -69,6 +69,8 @@ private:
     std::vector<int> known_;  // the names of the last picture
     std::vector<Held> held_;
     bool jumped_ = true;
+    int passed_ = 1;
+    float fade_ = 0;          // so much of a lamp comes or goes in them
     Lamp shown_[kMost];
     float shadows_[kShadows] = {};
 };

@@ -56,8 +56,9 @@ struct Particle {
         kShines,  // and covers nothing
     };
     Light light = kLit;
-    static constexpr uint8_t kWave = 63, kBlock = 48;
+    static constexpr uint8_t kWave = 63, kBlock = 48, kGlazed = 32, kSplinter = 40;
     uint8_t seed = 0;          // tells it from others of its shape. For a ring kWave: on water. For a stone kBlock or more: with few sides.
+                               // For a shard kGlazed or more: large and round, with the two glazes of a pot, and kSplinter or more: long.
                                // For the shade of a pool more than 0: a wet spot, without an edge. For a hoop: how many dots are left of it
     float x = 0, y = 0, z = 0; // in the room, z over the upper floor
     float across = 0, down = 0, up = 0;  // how far it goes in a step

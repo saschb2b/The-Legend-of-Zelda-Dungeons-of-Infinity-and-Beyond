@@ -13,7 +13,7 @@ namespace {
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
 constexpr Colour kStone{0.62f, 0.60f, 0.68f}, kSpirit{0.58f, 0.50f, 1.25f}, kSpark{1.25f, 0.92f, 0.42f};
 constexpr Colour kWarm{1.25f, 0.70f, 0.26f}, kCold{0.42f, 0.86f, 1.25f}, kDark{0.10f, 0.05f, 0.16f};
-constexpr Colour kDeepEarth{0.34f, 0.28f, 0.13f};  // which one sees at once on light sand
+constexpr Colour kDeepEarth{0.25f, 0.24f, 0.12f};  // which one sees at once on light sand
 
 }  // namespace
 
@@ -58,7 +58,7 @@ bool Effects::watch_broken_statue(Sight& sight) {
             Particle piece = middle;
             piece.shape = i % 2 ? Particle::kShard : Particle::kStone;
             piece.light = Particle::kBurns;
-            piece.seed = static_cast<uint8_t>(between(0, 39));
+            piece.seed = static_cast<uint8_t>(between(0, Particle::kGlazed - 1));
             piece.x += across * kFrom + std::cos(way) * far * kHalf;
             piece.z += (up * kFrom + std::sin(way) * far * kHalf) * kUpright;
             piece.across = across * kFast + around(0, 0.05f);
@@ -78,30 +78,32 @@ bool Effects::watch_broken_statue(Sight& sight) {
 
 // --- The worm --------------------------------------------------------------------------------------------------------
 
-// Lumps that something pushes up from below. They are higher towards the middle, and none of them lies still.
+// Five clods that something pushes up from below, around a dark hollow, and crumbs that have rolled off them. None of them lies still.
 void Effects::show_heap(const Particle& middle, float half, float wild, float time, const Colour& colour) {
-    constexpr int kLumps = 19;
-    constexpr float kNext = 2.4f;  // radians, so that no two of them are at the same place
+    constexpr int kClods = 5, kCrumbs = 9;
+    constexpr float kRing = 0.60f, kOuter = 1.02f;
     const auto own = [](int number, int which) { return static_cast<float>(beyond::chance(number, which, 57)); };
     Particle hollow = middle;
     hollow.shape = Particle::kPool;
-    hollow.size = half * 1.35f;
+    hollow.size = half * 1.45f;
     hollow.y -= hollow.size * 0.22f;  // a shadow lies a little in front of what throws it, but this one is all around
     hollow.strength = 0.01f;
-    hollow.shades = 0.62f;
+    hollow.shades = 0.75f;
     hollow.under = hollow.z;
     show(hollow);
-    for (int i = 0; i < kLumps; i++) {
-        const float part = std::sqrt((static_cast<float>(i) + 0.5f) / kLumps), way = static_cast<float>(i) * kNext + 0.5f * own(i, 1), beat = time * 0.33f + own(i, 2) * kRound;
+    for (int i = 0; i < kClods + kCrumbs; i++) {
+        const bool is_clod = i < kClods;
+        const float way = kRound * (static_cast<float>(i) + (is_clod ? 0.35f : 0.8f) * own(i, 1)) / static_cast<float>(is_clod ? kClods : kCrumbs);
+        const float part = is_clod ? kRing : kOuter * (0.85f + 0.3f * own(i, 7)), beat = time * 0.33f + own(i, 2) * kRound;
         Particle lump = middle;
         lump.shape = Particle::kStone;
         lump.seed = static_cast<uint8_t>(own(i, 3) * (Particle::kBlock - 1));
         lump.x += std::cos(way) * part * half;
         lump.y += std::sin(way) * part * half * 0.72f;
-        lump.z += (1 - part * part) * half * 0.55f + wild * (0.5f + 0.5f * std::sin(beat));
-        lump.size = half * (0.40f - 0.16f * part) * (0.8f + 0.4f * own(i, 4));
+        lump.z += is_clod ? half * 0.30f + wild * (0.5f + 0.5f * std::sin(beat)) : 0.5f;
+        lump.size = half * (is_clod ? 0.47f + 0.10f * own(i, 4) : 0.12f + 0.09f * own(i, 4));
         lump.turn = own(i, 5) * kRound + 0.10f * wild * std::sin(beat * 0.7f);
-        lump.colour = lump.last = colour * (0.34f + 0.26f * own(i, 6) + 0.16f * (1 - part));
+        lump.colour = lump.last = colour * (0.62f + 0.34f * own(i, 6));
         show(lump);
     }
 }
@@ -120,21 +122,24 @@ bool Effects::watch_heaving_sand(Sight& sight) {
     place.y += around(0, half * 0.4f);
     place.z += 3;
     if (now(sight, is_close ? 2 : 5)) add_chips(place, 1, 0.7f, is_close ? 2.6f : 1.5f, 1.2f, earth);
-    if (now(sight, is_close ? 5 : 9)) add_dust(place, 3, is_close ? 20 : 12, 3.6f, sand, 0.36f);
+    if (now(sight, is_close ? 6 : 12)) add_dust(place, 2, is_close ? 20 : 12, 3.2f, sand, 0.17f);
     return false;
 }
 
-// It shoots out of the floor.
+// It shoots out of the floor to both sides, again and again while the worm passes.
 bool Effects::watch_sand_fountain(Sight& sight) {
+    constexpr int kAgain = 15;  // steps. So long the game's pictures of it take
     Particle middle = at(sight, sight.instance->x, sight.instance->y);
     const Colour sand = dust_of(middle), crumbs = crumbs_of(middle);
-    if (sight.age == 0) {
+    if (now(sight, kAgain)) {
         Particle lump = middle;
         lump.shape = Particle::kStone;
         lump.size = 3.4f;
         lump.shades = 0.35f;
         lump.colour = lump.last = as_there(middle, kDeepEarth, Matter::kEarth) * 0.8f;
-        fan_out(middle, lump, 30, 1);
+        fan_out(middle, lump, sight.age == 0 ? 30 : 18, 1);
+    }
+    if (sight.age == 0) {
         add_dust(middle, 16, 34, 3.6f, sand, 0.55f);
         for (int i = many(30); i > 0; i--) {
             Particle grain = middle;
@@ -294,41 +299,9 @@ bool Effects::watch_dark_ball(Sight& sight) {
     return true;
 }
 
-// --- Coming back to life ---------------------------------------------------------------------------------------------
+// --- The last gate ----------------------------------------------------------------------------------------------------
 
-// Light flies around the player and brings him back. In the game these are four stars.
-bool Effects::watch_revival(Sight& sight) {
-    constexpr float kFar = 16, kFast = 0.42f, kLong = 4.2f, kOld = 10;
-    constexpr int kParts = 20;
-    constexpr Colour kLife{0.90f, 1.10f, 0.72f};
-    const Instance& self = *sight.instance;
-    const float turn = static_cast<float>(sight.age) * kFast;
-    const auto at_turn = [&](float where, float out) { return on(sight, self.x + std::cos(where) * out, self.y - std::sin(where) * out); };
-    Band& band = find_band(sight);
-    band.kind = Band::kBlade;
-    band.colour = kLife;
-    band.hot = kLife * 0.6f + Colour{0.35f, 0.35f, 0.35f};
-    band.life = kOld + 2;
-    band.covers = 0.2f;
-    band.nodes.clear();
-    for (int i = 0; i <= kParts; i++) {
-        const float back = 1 - static_cast<float>(i) / static_cast<float>(kParts), where = turn - back * kLong;
-        const float inner = kFar * (0.78f + 0.16f * back);
-        if (i == 0) band.begin(at_turn(where, inner), at_turn(where, kFar));
-        else band.go_on(at_turn(where, inner), at_turn(where, kFar), kFar * kLong / static_cast<float>(kParts), back * kOld);
-    }
-    Particle middle = on(sight, self.x, self.y);
-    show_light(at_turn(turn, kFar * 0.9f), 9, kLife, 0.24f);
-    show_pool(middle, 30, kLife, 0.14f);
-    if (now(sight, 2)) {
-        Particle mote = at_turn(turn, kFar);
-        mote.up = between(0.2f, 0.7f);
-        add_mote(mote, kLife);
-    }
-    return false;
-}
-
-// Three crystals open the last gate: light goes with each of them, and where it strikes it breaks.
+// Three crystals open the last gate: light goes with each of them, and where it strikes it breaks. The blow itself is Staging::strike_gate.
 bool Effects::watch_last_crystals(Sight& sight) {
     constexpr Colour kBlue{0.56f, 0.70f, 1.25f};
     constexpr Colour kPieces[3] = {{0.52f, 0.62f, 1.10f}, {0.70f, 0.80f, 1.15f}, {0.40f, 0.44f, 0.95f}};
@@ -356,12 +329,7 @@ bool Effects::watch_last_crystals(Sight& sight) {
                 add_mote(mote, kBlue);
             }
         } else if (was > 0) {
-            add_flash(middle, 44, 26, kBlue, 0.5f);
-            add_shards(middle, 8, 7, kPieces);
-            add_splinters(middle, 12, 7, {0.85f, 0.92f, 1.15f});
-            add_sparks(middle, 16, 2.8f, kSpark);
-            add_motes(middle, 18, 20, kBlue);
-            add_lamp(middle, 130, kBlue * 0.7f, 36, 0);
+            add_shards(middle, 10, 7, kPieces);
         }
         was = is_there ? 1.0f : 0.0f;
     }

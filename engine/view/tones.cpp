@@ -60,7 +60,7 @@ constexpr Family kFamilies[Matter::kKinds] = {
     {1, 1, 1},              // grass
     {1, 1, 1},              // leaves
     {1, 1, 1},              // roofs
-    {1, 1, 1},              // iron
+    {1, 1, 1.2f},           // iron, which is drawn as light as stone and has less of the light in it
     {0.7f, 1, 1, 0.4f},     // steel
     {0.5f, 1, 1, 0.85f},    // gold, and copper, which is still copper in green light
     {0.45f, 1, 1.3f, 0.7f},  // clay, also pale blocks, which one has to see

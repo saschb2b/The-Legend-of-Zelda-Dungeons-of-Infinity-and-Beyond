@@ -34,6 +34,12 @@ double MeadowBuilder::wild_at(double x, double y) const {
     return part * part * (3 - 2 * part);
 }
 
+// A light on the wall in the south leans out over the floor before it. What grew there would be drawn over its flame.
+bool MeadowBuilder::is_before_light(double x, double y) const {
+    constexpr double kDeep = 2 * kTile;
+    return std::any_of(hung_.begin(), hung_.end(), [&](const Rectangle& light) { return x > light.left && x < light.right && y > light.top - kDeep && y < light.bottom; });
+}
+
 void MeadowBuilder::grow_wayside(int column, int row) {
     const Ground& here = ground(column, row);
     if (wayside_.much <= 0 || !here.free || here.shut || column < 0 || column >= props_.width) return;
@@ -61,6 +67,7 @@ void MeadowBuilder::grow_wayside(int column, int row) {
         // Somewhere along that side, and close to it
         const double along = own.between(which + 1, 0.5, kTile - 0.5), away = middle - own.between(which + 2, 0.4, 1.8);
         const double x = left + (way.column ? middle + way.column * away : along), y = top + (way.row ? middle + way.row * away : along);
+        if (way.row > 0 && is_before_light(x, y)) return;
         grow_something(x, y, soft, there.shut, own(which + 3));
         return;
     }
@@ -75,7 +82,7 @@ void MeadowBuilder::drop_petals(int column, int row) {
         if (!prop.piece || prop.at) continue;
         const Piece& piece = kPieceTable[prop.piece - 1];
         const Tree* const tree = find_tree(piece.left, piece.top);
-        if (!tree || tree->bloom <= 0) continue;
+        if (!tree || !tree->blooms) continue;
         const bool lower = plane == Props::kLower;
         const double x = props_.x + column * kTile + tree->middle, y = props_.y + (row + piece.height) * kTile - 1.6 * tree->tub * 0.5;
         const Own own(x, y);

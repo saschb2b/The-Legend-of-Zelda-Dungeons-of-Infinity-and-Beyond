@@ -1,6 +1,7 @@
 // Water: what falls into it, wades through it or comes out of it, and what boils at the foot of a waterfall.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/effects.h"
 #include "view/read.h"
@@ -150,9 +151,45 @@ void Effects::wade(Sight& sight) {
     }
 }
 
+// What has been struck stands up around the place like a crown, blue and with white tips, as the game draws it. Then it leans out and sinks.
+void Effects::show_crown(const Particle& middle, float size, float part, const Colour& colour) {
+    constexpr int kTongues = 13;
+    constexpr float kWide = kRound / kTongues;
+    constexpr Colour kDeep{0.16f, 0.38f, 1.05f};
+    if (part >= 1) return;
+    const auto own = [](int number, int which) { return static_cast<float>(beyond::chance(number % kTongues, which, 43)); };
+    const float shown = shown_there(middle), opens = part * (2 - part), rises = std::min(part * 5, 1.0f), sinks = std::clamp((part - 0.45f) / 0.55f, 0.0f, 1.0f);
+    const float high = size * 1.25f * rises * (1 - sinks * sinks), foot = size * (0.42f + 0.42f * opens), out = size * (0.08f + 0.42f * opens);
+    const Colour deep = (colour * 0.35f + kDeep * 0.65f) * shown, tip = kFoam * shown;
+    const auto point = [&](float way, float far, float up, const Colour& of, float strength) {
+        return ParticleDrawing::Piece::Point{middle.x + std::cos(way) * far, middle.y + std::sin(way) * far * 0.85f, middle.z + 0.5f + up * kUpright, of, strength * (1 - sinks * 0.6f)};
+    };
+    for (int i = 0; i < kTongues; i++) {
+        const float way = kWide * (static_cast<float>(i) + 0.4f * own(i, 1)), next = kWide * (static_cast<float>(i + 1) + 0.4f * own(i + 1, 1));
+        const float tall = high * (0.55f + 0.60f * own(i, 2)), wall = high * 0.42f, between_them = (way + next) / 2;
+        const Colour half = deep * 0.5f + tip * 0.5f;
+        ParticleDrawing::Piece piece;
+        piece.depth = middle.depth;
+        piece.covers = 0.85f;
+        piece.points[0] = point(way, foot, 0, deep, 0.75f);
+        piece.points[1] = point(next, foot, 0, deep, 0.75f);
+        piece.points[2] = point(next, foot + out * 0.4f, wall, half, 0.80f);
+        piece.points[3] = point(way, foot + out * 0.4f, wall, half, 0.80f);
+        pieces_.push_back(piece);
+        piece.points[0] = piece.points[3];
+        piece.points[1] = piece.points[2];
+        piece.points[2] = point(between_them + kWide * 0.10f, foot + out, tall, tip, 0.95f);
+        piece.points[3] = point(between_them - kWide * 0.10f, foot + out, tall, tip, 0.95f);
+        pieces_.push_back(piece);
+    }
+}
+
 // Something thrown into a pond.
 bool Effects::watch_water_splash(Sight& sight) {
-    if (sight.age == 0) splash(at(sight, sight.instance->x, sight.instance->y), 9);
+    constexpr float kStands = 18, kSize = 8;  // steps, and pixels
+    const Particle place = at(sight, sight.instance->x, sight.instance->y);
+    if (sight.age == 0) splash(place, kSize + 1);
+    show_crown(place, kSize, static_cast<float>(sight.age + 1) / kStands, water_of(place));
     return false;
 }
 
@@ -170,7 +207,7 @@ bool Effects::watch_zora(Sight& sight) {
         return true;
     }
     const float half = static_cast<float>(sprite->width) * 0.62f;
-    show_whirl(middle, half, static_cast<float>(sight.age) * 0.085f, colour);
+    show_whirl(middle, half, static_cast<float>(sight.age) * 0.085f, colour, true);
     if (now(sight, 3)) {
         Particle place = middle;
         const float way = between(0, kRound), far = std::sqrt(chance()) * half * 0.8f;
@@ -183,31 +220,60 @@ bool Effects::watch_zora(Sight& sight) {
     return false;
 }
 
-// Foam that is drawn into its middle, in arms of which none is like another, and in flecks between them. It lies on the water.
-void Effects::show_whirl(const Particle& middle, float half, float turn, const Colour& colour) {
-    constexpr int kArms = 5, kParts = 10, kFlecks = 16;
-    constexpr float kTurns = 3.2f;  // radians, from its edge to its middle
-    const Colour bright = (colour * 0.35f + kFoam * 0.65f) * shown_there(middle);
+// Foam that is drawn into its middle, in arms of which none is like another, and in flecks between them. It lies on the water. A dense one is as
+// white as that of the game, over a blue that turns with it, around a dark eye.
+void Effects::show_whirl(const Particle& middle, float half, float turn, const Colour& colour, bool dense) {
+    constexpr int kArms = 5, kParts = 10, kFlecks = 16, kSides = 16;
+    constexpr float kTurns = 3.2f, kEye = 0.17f;  // radians, from its edge to its middle, and how much of it is hollow
+    const float shown = shown_there(middle), covers = dense ? 0.85f : 0.6f;
+    const Colour bright = (colour * (dense ? 0.10f : 0.35f) + kFoam * (dense ? 0.95f : 0.65f)) * shown;
     const auto own = [](int number, int which) { return static_cast<float>(beyond::chance(number, which, 41)); };
+    const auto add_part = [&](const ParticleDrawing::Piece::Point (&points)[4], float below) {
+        ParticleDrawing::Piece& piece = pieces_.emplace_back();
+        std::copy(points, points + 4, piece.points);
+        piece.depth = middle.depth;
+        piece.depth.row += middle.y - points[0].y - below;  // it is one, whichever part of it is further to the south
+        piece.covers = covers;
+    };
+    if (dense) {
+        constexpr Colour kViolet{0.48f, 0.58f, 1.25f};
+        const Colour blue = (colour * 0.15f + kViolet * 0.85f) * shown;
+        const auto around_it = [&](int side, float far, float strength) {
+            const float way = kRound * static_cast<float>(side) / kSides, x = middle.x + std::cos(way) * far * half, y = middle.y + std::sin(way) * far * half;
+            return ParticleDrawing::Piece::Point{x, y, middle.z + 0.5f, blue, is_water(x, y) ? strength : 0};
+        };
+        const auto edge_at = [&](int side) { return around_it(side, 0.98f + 0.10f * std::sin(static_cast<float>(side % kSides) * 2.4f + turn), 0); };
+        for (int side = 0; side < kSides; side++) {
+            const auto from = around_it(side, 0.70f, 0.75f), to = around_it(side + 1, 0.70f, 0.75f);
+            add_part({around_it(side, kEye, 0.85f), around_it(side + 1, kEye, 0.85f), to, from}, 0.4f);
+            add_part({from, to, edge_at(side + 1), edge_at(side)}, 0.4f);
+        }
+        // Its eye covers whatever is there: waves begin in it, and through a shade they would be seen as grey.
+        constexpr Colour kDark{0.03f, 0.06f, 0.18f};
+        const auto eye_at = [&](int side, float far, float strength) {
+            const float way = kRound * static_cast<float>(side) / kSides;
+            return ParticleDrawing::Piece::Point{middle.x + std::cos(way) * far * half, middle.y + std::sin(way) * far * half, middle.z + 0.7f, kDark * shown, strength};
+        };
+        for (int side = 0; side < kSides; side++) {
+            const auto from = eye_at(side, kEye, 0.96f), to = eye_at(side + 1, kEye, 0.96f);
+            add_part({eye_at(side, 0, 1), eye_at(side + 1, 0, 1), to, from}, -0.4f);
+            pieces_.back().covers = 1;
+            add_part({from, to, eye_at(side + 1, kEye * 1.35f, 0), eye_at(side, kEye * 1.35f, 0)}, -0.4f);
+            pieces_.back().covers = 1;
+        }
+    }
     const auto edge = [&](int arm, int part, float side) {
-        const float along = static_cast<float>(part) / kParts, from = 0.55f + 0.5f * own(arm, 1), far = half * from * (1 - along * 0.92f);
+        const float along = static_cast<float>(part) / kParts, from = dense ? 0.86f + 0.16f * own(arm, 1) : 0.55f + 0.5f * own(arm, 1);
+        const float far = half * from * (1 - along * (dense ? 1 - kEye : 0.92f)), thick = (dense ? 0.13f : 0.06f) + 0.10f * own(arm, 4);
         const float way = turn * (0.9f + 0.2f * own(arm, 2)) + kRound * (static_cast<float>(arm) + 0.7f * own(arm, 3)) / kArms + along * kTurns;
-        const float wide = half * (0.06f + 0.10f * own(arm, 4)) * std::sin(along * 3.1416f) * (0.75f + 0.25f * std::sin(along * 17 + turn)) * side;
+        const float wide = half * thick * std::sin(along * 3.1416f) * (0.75f + 0.25f * std::sin(along * 17 + turn)) * side;
         const float x = middle.x + std::cos(way) * (far + wide), y = middle.y + std::sin(way) * (far + wide);
-        const float strength = side == 0 && is_water(x, y) ? 0.46f + 0.36f * own(arm, 5) : 0;
+        const float strength = side == 0 && is_water(x, y) ? (dense ? 0.84f : 0.46f + 0.36f * own(arm, 5)) : 0;
         return ParticleDrawing::Piece::Point{x, y, middle.z + 0.6f, bright, strength};
     };
     for (int arm = 0; arm < kArms; arm++) {
         for (int part = 0; part < kParts; part++) {
-            for (const float side : {-1.0f, 1.0f}) {
-                ParticleDrawing::Piece& piece = pieces_.emplace_back();
-                piece.points[0] = edge(arm, part, 0);
-                piece.points[1] = edge(arm, part, side);
-                piece.points[2] = edge(arm, part + 1, side);
-                piece.points[3] = edge(arm, part + 1, 0);
-                piece.depth = middle.depth;
-                piece.covers = 0.6f;
-            }
+            for (const float side : {-1.0f, 1.0f}) add_part({edge(arm, part, 0), edge(arm, part, side), edge(arm, part + 1, side), edge(arm, part + 1, 0)}, 0);
         }
     }
     for (int i = 0; i < kFlecks; i++) {
@@ -215,13 +281,20 @@ void Effects::show_whirl(const Particle& middle, float half, float turn, const C
         Particle fleck = middle;
         fleck.x += std::cos(way) * far;
         fleck.y += std::sin(way) * far;
-        if (!is_water(fleck.x, fleck.y)) continue;
+        if (!is_water(fleck.x, fleck.y) || (dense && far < half * kEye * 1.5f)) continue;
         fleck.z += 0.8f;
         fleck.size = 0.25f + 0.45f * own(i, 9);
         fleck.strength = 0.8f * std::min(along * 5, 1.0f) * std::min((1 - along) * 4, 1.0f);
         fleck.colour = fleck.last = kFoam;
         show(fleck);
     }
+}
+
+// As the game draws what splashes: white, and blue at its rim. It is no light and has none around it.
+Particle Effects::ball_of_water(const Particle& from, float size) {
+    Particle ball = sign_of(Particle::kOrb, from, size, 1, kBubble);
+    ball.light = Particle::kLit;
+    return ball;
 }
 
 // Water that he throws up when he comes and goes: it flies, and splashes where it lands.
@@ -239,7 +312,7 @@ bool Effects::watch_zora_splash(Sight& sight) {
             Particle ball = blob;
             ball.x += std::cos(way) * far;
             ball.z += std::sin(way) * far * kUpright;
-            show(sign_of(Particle::kOrb, ball, size, 1, kBubble));
+            show(ball_of_water(ball, size));
             far = far * 0.7f + 3.1f;
             way += 2.4f;
         }
@@ -262,37 +335,57 @@ bool Effects::watch_zora_splash(Sight& sight) {
         }
     } else if (before == 0) {
         before = 1;
-        splash(foot_of(sight), 5);
-        ring_foam(foot_of(sight), 6.2f, 30);
+        // A ring of it stands up there with a star at its top, and falls back.
+        Particle ring = foot_of(sight);
+        splash(ring, 5);
+        ring.z += 5 * kUpright;
+        add_hoop(ring, 7.6f, 11, kBubble);
+        ring.z += 7 * kUpright;
+        add_star(ring, 2.8f, 9, kBubble);
     }
     return false;
-}
-
-// Where it lands a ring of foam opens, falls apart into its lumps and is gone.
-void Effects::ring_foam(const Particle& middle, float size, int life) {
-    constexpr Colour kPale{0.62f, 0.80f, 1.22f};  // or one would count its lumps
-    const int lumps = std::max(many(9), 6);
-    const float begin = between(0, kRound), steps = static_cast<float>(life);
-    for (int i = 0; i < lumps; i++) {
-        const float way = begin + kRound * (static_cast<float>(i) + around(0, 0.25f)) / static_cast<float>(lumps), far = size * between(0.50f, 0.64f);
-        Particle lump = middle;
-        lump.x += std::cos(way) * far;
-        lump.y += std::sin(way) * far * 0.8f;
-        lump.z += 0.8f;
-        lump.across = std::cos(way) * size * 0.5f / steps;
-        lump.down = std::sin(way) * size * 0.4f / steps;
-        lump.grows = -0.02f * size;
-        add_puff(lump, size * between(0.38f, 0.62f), life - i % 6, kPale);
-    }
 }
 
 bool Effects::watch_great_splash(Sight& sight) {
-    if (sight.age > 0) return false;
+    constexpr float kStands = 24;  // steps
     const Particle place = at(sight, sight.instance->x, sight.instance->y);
-    splash(place, 17);
-    add_foam(place, 8, 15, 5, 0.55f);
-    fan_out(place, sign_of(Particle::kOrb, place, 3.0f, 1, kBubble), 26, 1);
+    if (sight.age == 0) splash(place, 11);
+    show_fans(place, static_cast<float>(sight.age + 1) / kStands);
     return false;
+}
+
+// Water thrown to both sides: two fans of slanted strokes in the three blues of the game. They slide apart, and one stroke after the other goes.
+void Effects::show_fans(const Particle& middle, float part) {
+    constexpr int kStrokes = 27;
+    constexpr Colour kColours[] = {kFoam, {0.32f, 0.68f, 1.18f}, {0.30f, 0.38f, 1.12f}};
+    if (part >= 1) return;
+    const auto own = [](int number, int which) { return static_cast<float>(beyond::chance(number, which, 47)); };
+    const float shown = shown_there(middle), opens = std::min(0.5f + part * 4, 1.0f), apart = 5 * std::min(part * 3, 1.0f) + 26 * std::max(part - 0.5f, 0.0f);
+    for (int i = 0; i < kStrokes * 2; i++) {
+        const float side = i % 2 ? 1.0f : -1.0f, out = own(i, 1), leaves = std::clamp((part - 0.35f - 0.35f * own(i, 2)) * 4, 0.0f, 1.0f);
+        const float way = 1.05f - 0.65f * out + 0.3f * (own(i, 3) - 0.5f), length = (4.0f + 3.0f * own(i, 4)) * opens * (1 - 0.5f * leaves);
+        const float from_x = 0.5f + 10 * out + apart * (1 + 0.35f * leaves), from_up = 0.5f + 10 * own(i, 5) * opens + 5 * part * (1 - part) - 3 * leaves;
+        const float thick = 0.60f + 0.35f * own(i, 6), across = std::cos(way), up = std::sin(way);
+        const Colour colour = kColours[i / 2 % 3] * shown, tip = (kColours[i / 2 % 3] * 0.6f + kFoam * 0.4f) * shown;
+        // `along` it, and to its left.
+        const auto point = [&](float along, float left, const Colour& of, float strength) {
+            const float x = from_x + across * along * length - up * left, high = from_up + up * along * length + across * left;
+            return ParticleDrawing::Piece::Point{middle.x + side * x, middle.y, middle.z + high * kUpright, of, strength * (1 - leaves)};
+        };
+        ParticleDrawing::Piece piece;
+        piece.depth = middle.depth;
+        piece.covers = 0.85f;
+        piece.points[0] = point(0, thick * 0.2f, colour, 0.6f);
+        piece.points[1] = point(0, -thick * 0.2f, colour, 0.6f);
+        piece.points[2] = point(0.75f, -thick, tip, 0.95f);
+        piece.points[3] = point(0.75f, thick, tip, 0.95f);
+        pieces_.push_back(piece);
+        piece.points[0] = piece.points[3];
+        piece.points[1] = piece.points[2];
+        piece.points[2] = point(1, -thick * 0.5f, tip, 0.95f);
+        piece.points[3] = point(1, thick * 0.5f, tip, 0.95f);
+        pieces_.push_back(piece);
+    }
 }
 
 // --- Kyameron --------------------------------------------------------------------------------------------------------
@@ -301,6 +394,18 @@ bool Effects::watch_great_splash(Sight& sight) {
 Particle Effects::middle_of_water(const Sight& sight) const {
     const Pixel pixel = pixel_of(*sight.instance, 0, 0);
     return at(sight, pixel.x, pixel.y);
+}
+
+// It is as blue as the game draws it: beside a lamp water would be as pale as what stands around it.
+void Effects::show_blue(const Particle& middle, float size) {
+    Particle light = middle;
+    light.depth.row = 2;
+    light.shape = Particle::kSoftLight;
+    light.light = Particle::kShines;
+    light.size = size;
+    light.colour = light.last = {0.03f, 0.24f, 1.0f};
+    light.strength = 0.34f * shown_there(light);
+    show(light);
 }
 
 // It is water itself. Where it comes up the pool boils first, and wherever it goes drops fall from it.
@@ -319,7 +424,7 @@ bool Effects::watch_water_source(Sight& sight) {
         body.shades = 0.52f;
         body.under = body.z;
         show(body);
-        show_whirl(middle, 10, static_cast<float>(sight.age) * 0.12f, colour);
+        show_whirl(middle, 10, static_cast<float>(sight.age) * 0.12f, colour, false);
         if (now(sight, 3)) {
             Particle place = middle;
             place.x += around(0, 6);
@@ -332,6 +437,11 @@ bool Effects::watch_water_source(Sight& sight) {
         return false;
     }
     if (doing == kJumps) {
+        // The game draws the whole jump in one place: so high its body is in each of the pictures.
+        constexpr float kHigh[] = {3, 8, 19, 26, 31, 33, 31, 26, 16, 4};
+        Particle body = middle;
+        body.z += kHigh[std::clamp(static_cast<int>(sight.picture), 0, static_cast<int>(std::size(kHigh)) - 1)] * kUpright;
+        show_blue(body, 9);
         if (static_cast<int>(before) != kJumps) splash(middle, 9);
         if (now(sight, 3)) add_drops(middle, 1, 5, between(4, 16), colour);
     }
@@ -354,6 +464,7 @@ bool Effects::watch_water_ball(Sight& sight) {
         add(drop, 0.7f);
     }
     if (now(sight, 9)) add_wave(foot_of(sight), 9, 22, water_of(middle), 0.26f, 0);
+    show_blue(middle, 11);
     return watch_enemy(sight);
 }
 
@@ -377,7 +488,10 @@ bool Effects::watch_water_burst(Sight& sight) {
         Particle ball = out(kFrom);
         ball.across = std::cos(way) * fast;
         ball.up = std::sin(way) * fast * kUpright;
-        add_orb(ball, 3.7f, kTakes + 1, kBubble);
+        ball = ball_of_water(ball, 3.7f);
+        ball.grows = -0.6f * ball.size / kTakes;
+        ball.life = kTakes + 1;
+        add(ball);
         add_star(out(kFar), 3.2f, 9, kBubble, 0, kTakes);
     }
     for (int i = many(11); i > 0; i--) {
@@ -410,6 +524,7 @@ void Effects::follow_waterfalls() {
         const double middle = fall.x + wide / 2, before = fall.y + high + kBefore;
         double foot = before - wall_behind(middle, before, true, kFar);
         while (foot < before && rooms_.height_at(middle, foot, true) > static_cast<double>(kLowerFloor) + 1) foot += kStep;
+        foot = std::max(foot, fall.y + high + kFallFoam / 2);
         if (fall.x + wide < camera_.x - kBeside || fall.x > camera_.x + camera_.width() + kBeside || foot < camera_.north() - kBeside || foot > camera_.south() + kBeside) return;
         Particle place;
         place.x = static_cast<float>(fall.x + wide * static_cast<double>(chance()));

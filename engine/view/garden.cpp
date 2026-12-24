@@ -28,7 +28,6 @@ private:
     PlantCorner start(PlantShape shape, PlantColours colours, double number) const;
     void add_strip(PlantCorner like, double from, double to, double left, double right, const Ring& upper, const Ring& lower);
     void add_disc(PlantCorner like, double wide, double z, double nearer);
-    void add_petals(const Vector& middle, int count, double long_by, double up, int which);
 
     const Tree& tree_;
     const int seed_;
@@ -84,10 +83,10 @@ void Gardener::add_disc(PlantCorner like, double wide, double z, double nearer) 
 
 // --- The tub ---------------------------------------------------------------------------------------------------------
 
-// Staves that widen upwards, two hoops around them, and earth. Most of it is in the shade of the crown.
+// As low as the game draws it: dark staves with a hoop around them, and eight thick posts that hold them. Most of it is in the shade of the crown.
 void Gardener::put_tub() {
-    constexpr int kStaves = 18;
-    constexpr double kStep = 2 * kPi / kStaves, kHigh = 9.5, kNarrow = 0.80, kEdge = 1.5;
+    constexpr int kStaves = 24, kPosts = 8;
+    constexpr double kStep = 2 * kPi / kStaves, kHigh = 6.6, kNarrow = 0.92, kEdge = 1.4;
     const double wide = tree_.tub;
     const Ring top{wide, kHigh, 0.55}, bottom{wide * kNarrow, 0, 0.72};
     PlantCorner inside = start(PlantShape::kHollow, kBarkColours, 0);
@@ -104,7 +103,16 @@ void Gardener::put_tub() {
         add_strip(end, from, to, -1, 1, {wide - kEdge, kHigh, 0.6}, {wide + 0.3, kHigh - 0.01, 0.8});
         if (std::sin(turn) < -0.3) continue;
         add_strip(stave, from, to, -1, 1, top, bottom);
-        for (const double part : {0.16, 0.66}) add_strip(start(PlantShape::kStave, kBarkColours, 0.12), from, to, -0.01, 0.01, ring_at(part + 0.17, 0.35), ring_at(part, 0.35));
+        add_strip(start(PlantShape::kStave, kBarkColours, 0.12), from, to, -0.01, 0.01, ring_at(0.62, 0.3), ring_at(0.34, 0.3));
+    }
+    for (int i = 0; i < kPosts; i++) {
+        constexpr double kHalf = 1.7, kTall = 8.6, kOut = 1.5;
+        const double turn = i * 2 * kPi / kPosts, half = kHalf / wide;
+        const PlantCorner post = start(PlantShape::kStave, kBarkColours, 0.80 + 0.2 * own(40 + i));
+        add_strip(post, turn - half, turn + half, -0.5, 0.5, {wide - 0.6, kTall, 1}, {wide + kOut - 0.3, kTall, 1});
+        if (std::sin(turn) < -0.3) continue;
+        add_strip(post, turn - half, turn + half, -0.7, 0.7, {wide + kOut - 0.3, kTall, 0.95}, {wide + kOut, kTall - 0.7, 0.9});
+        add_strip(post, turn - half, turn + half, -1, 1, {wide + kOut, kTall - 0.7, 0.85}, {wide * kNarrow + kOut, 0, 0.62});
     }
 }
 
@@ -147,21 +155,25 @@ void Gardener::put_cactus() {
             }
         }
     }
-    const Vector top = around(0, 0, high);
-    add_petals(top, 8, 5.4, 0.35, 40);
-    add_petals(top + Vector{0, 0, 0.4}, 6, 3.9, 0.85, 60);
-    leaves_.add_blossom(start(PlantShape::kDaisy, kYellowColours, 0.9), top + Vector{0, 0, 1.6}, kPlantEye, 1.5);
-}
-
-// The petals of a large blossom, one for each leaf
-void Gardener::add_petals(const Vector& middle, int count, double long_by, double up, int which) {
-    for (int i = 0; i < count; i++) {
-        const double turn = (i + 0.3 * own(which + i)) * 2 * kPi / count + which;
-        const Vector away{std::cos(turn), std::sin(turn), 0}, down = unit(away + Vector{0, 0, up}), normal = unit(Vector{0, 0, 1} - away * up);
-        PlantCorner like = start(PlantShape::kLeaf, kYellowColours, between(which + 10 + i, 0.35, 0.95));
-        like.light = 0.9;
-        leaves_.add({like, middle + away * 0.5, down, normal, long_by * between(which + 20 + i, 0.88, 1.1), 0.62, 0.5});
+    // Strong thorns, every other one on a rib of its own
+    for (int i = 0; i < 2 * kRibs; i++) {
+        const double turn = first + (i % kRibs) * kStep, up = (i < kRibs ? 0.70 : 0.34) + (i % 2 ? 0.14 : 0);
+        if (std::sin(turn) < -0.2) continue;
+        const Vector away{std::cos(turn), std::sin(turn), 0};
+        PlantCorner thorn = start(PlantShape::kLeaf, kBarkColours, 0.74);
+        thorn.light = 0.62 + 0.38 * up;
+        leaves_.add({thorn, around(turn, tree_.radius * 0.94, high * up), unit(away + Vector{0, 0, 0.5}), unit(Vector{0, 0.4, 1} - away * 0.5), 2.6 * between(20 + i, 0.85, 1.15), 0.42, 0.3});
     }
+    // A dry star of six rays lies on its top.
+    const Vector top = around(0, 0, high + 0.3);
+    for (int i = 0; i < 6; i++) {
+        const double turn = (i + 0.5 + 0.12 * (own(40 + i) - 0.5)) * 2 * kPi / 6;
+        const Vector away{std::cos(turn), std::sin(turn), 0};
+        PlantCorner ray = start(PlantShape::kLeaf, kBarkColours, between(50 + i, 0.72, 0.88));
+        ray.light = 0.95;
+        leaves_.add({ray, top + away * 0.6, unit(away + Vector{0, 0, 0.1}), unit(Vector{0, 0, 1} - away * 0.1), 6.6 * between(60 + i, 0.94, 1.06), 0.40, 0.5});
+    }
+    leaves_.add_blossom(start(PlantShape::kDaisy, kBarkColours, 0.05), top + Vector{0, 0, 0.8}, kPlantEye, 1.3);
 }
 
 // --- Flowers ---------------------------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@
 #include "view/flora.h"
 #include "view/garden.h"
 #include "view/leaves.h"
-#include "view/wild.h"
+#include "view/lobed.h"
 
 namespace beyond {
 
@@ -30,9 +30,9 @@ const float kPlantPalette[kPlantColours * kColoursOfPlant][3] = {
     // Bushes
     {0.080f, 0.330f, 0.100f}, {0.180f, 0.560f, 0.180f}, {0.480f, 0.800f, 0.310f}, {0.640f, 0.840f, 0.500f},
     // Blossoms: of the pink trees and the red bushes, yellow ones, and the violet ones of a flower bed
-    {0.460f, 0.160f, 0.270f}, {0.800f, 0.410f, 0.530f}, {0.960f, 0.700f, 0.760f}, {0.900f, 0.620f, 0.420f},
-    {0.500f, 0.110f, 0.150f}, {0.840f, 0.310f, 0.350f}, {0.970f, 0.600f, 0.580f}, {0.930f, 0.680f, 0.340f},
-    {0.620f, 0.300f, 0.050f}, {0.930f, 0.580f, 0.120f}, {1.000f, 0.820f, 0.360f}, {0.620f, 0.300f, 0.060f},
+    {0.660f, 0.280f, 0.380f}, {1.040f, 0.560f, 0.690f}, {1.140f, 0.830f, 0.920f}, {0.960f, 0.760f, 0.540f},
+    {0.780f, 0.260f, 0.260f}, {1.160f, 0.540f, 0.560f}, {1.200f, 0.800f, 0.830f}, {0.990f, 0.800f, 0.580f},
+    {0.940f, 0.480f, 0.120f}, {1.240f, 0.780f, 0.280f}, {1.250f, 0.980f, 0.580f}, {0.860f, 0.440f, 0.120f},
     {0.300f, 0.200f, 0.440f}, {0.540f, 0.410f, 0.700f}, {0.700f, 0.680f, 0.930f}, {0.850f, 0.690f, 0.110f},
     // Cactuses and their spines
     {0.050f, 0.250f, 0.120f}, {0.130f, 0.430f, 0.190f}, {0.420f, 0.630f, 0.300f}, {0.930f, 0.860f, 0.620f},
@@ -40,15 +40,14 @@ const float kPlantPalette[kPlantColours * kColoursOfPlant][3] = {
     {0.300f, 0.180f, 0.090f}, {0.560f, 0.370f, 0.190f}, {0, 0, 0}, {0, 0, 0},
     // White blossoms on hedges and roofs of leaves
     {0.560f, 0.690f, 0.560f}, {0.800f, 0.880f, 0.760f}, {0.960f, 0.980f, 0.900f}, {0.950f, 0.760f, 0.260f},
-    // No two greens beside each other are the same: hedges are fresh and light, the needles of clipped trees dark and cool, the vine on roofs
-    // is olive, the leaves between pink blossoms are bronze, and those below violet ones silvery.
-    {0.130f, 0.350f, 0.090f}, {0.330f, 0.630f, 0.200f}, {0.690f, 0.870f, 0.380f}, {0.740f, 0.880f, 0.520f},
+    // No two greens beside each other are the same: hedges are fresh and light, clipped trees dark and cool, the vine on roofs is of a full green,
+    // and the leaves below violet blossoms are silvery.
+    {0.110f, 0.390f, 0.130f}, {0.330f, 0.720f, 0.290f}, {0.610f, 0.930f, 0.460f}, {0.690f, 0.950f, 0.570f},
     {0.050f, 0.220f, 0.150f}, {0.140f, 0.430f, 0.290f}, {0.400f, 0.680f, 0.470f}, {0.480f, 0.720f, 0.580f},
-    {0.130f, 0.250f, 0.070f}, {0.300f, 0.490f, 0.130f}, {0.620f, 0.730f, 0.260f}, {0.690f, 0.790f, 0.480f},
-    {0.200f, 0.180f, 0.090f}, {0.420f, 0.370f, 0.170f}, {0.680f, 0.520f, 0.280f}, {0.620f, 0.640f, 0.400f},
+    {0.130f, 0.430f, 0.150f}, {0.330f, 0.800f, 0.300f}, {0.680f, 1.050f, 0.480f}, {0.800f, 1.080f, 0.680f},
     {0.130f, 0.270f, 0.210f}, {0.340f, 0.510f, 0.400f}, {0.620f, 0.760f, 0.620f}, {0.720f, 0.820f, 0.700f},
 };
-const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f, 2.1f, 2.1f, 1.8f, 2.6f, 2.0f, 1.9f, 1.6f, 1.9f, 1.5f, 2.4f, 1.7f, 1.2f};
+const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f, 2.1f, 2.1f, 1.8f, 2.6f, 2.0f, 1.9f, 1.6f, 1.9f, 1.5f, 2.4f, 1.2f};
 
 // --- Corners ---------------------------------------------------------------------------------------------------------
 
@@ -101,14 +100,14 @@ namespace {
 constexpr Tree kTrees[] = {
     // The large one of the forest
     {93, 76, 32, 51, 6.8, 1, kTreeColours, 27, 19, 11.5, {7, 4, 1}, 11, 17, 6, kForestCrown, kForestTrunk},
-    // The village: round trees in tubs, green ones and pink ones
-    {34, 82, 16, 21.4, 3.5, 0.3, kNeedleColours, 13.4, 12.0, 0, {7}, 0, 9.6, 0, kGreenCrown, kTubPicture, 10, 0, kPinkColours, 0, Tree::kClipped},
-    {116, 34, 16, 21.4, 3.5, 0.3, kNeedleColours, 13.4, 12.0, 0, {7}, 0, 9.6, 0, kGreenCrown, kTubPicture, 10, 0, kPinkColours, 0, Tree::kClipped},
-    {38, 82, 16, 22.4, 4.4, 0.8, kBronzeColours, 12.3, 10.0, 5.9, {7, 3, 1}, 0, 9.6, 0, kPinkCrown, kTubPicture, 10, 0.80, kPinkColours},
+    // The village: clipped bushes and pink trees, in low frames of posts
+    {34, 82, 16, 21.4, 3.7, 0.2, kNeedleColours, 12.9, 11.0, 0, {7}, 0, 12.6, 0, kGreenCrown, kTubPicture, 11.8, false, kPinkColours, 0, Tree::kClipped},
+    {116, 34, 16, 21.4, 3.7, 0.2, kNeedleColours, 12.9, 11.0, 0, {7}, 0, 12.6, 0, kGreenCrown, kTubPicture, 11.8, false, kPinkColours, 0, Tree::kClipped},
+    {38, 82, 16, 21.4, 2.9, 0.2, kPinkColours, 12.5, 11.0, 0, {10}, 0, 12.6, 0, kPinkCrown, kTubPicture, 11.8, true, kPinkColours, 0, Tree::kClipped},
     // Bushes in blossom: two red ones, one behind the other, and a small yellow one
-    {47, 76, 12, 11, 4.2, 0.6, kNeedleColours, 11.3, 8.5, 6.0, {6, 2, 1}, 0, 0, 0, kPinkBush, kTubPicture, 0, 0.66, kRedColours, 13},
-    {45, 76, 8, 9, 3.3, 0.5, kVineColours, 7.8, 8.0, 5.0, {5, 1, 1}, 0, 0, 0, kYellowPicture, kTubPicture, 0, 0.60, kYellowColours},
-    {45, 79, 8, 0, 4, 0, kCactusColours, 6.0, 21, 0, {}, 0, 7, 0, kCactusPicture, kTubPicture, 0, 0, kYellowColours, 0, Tree::kCactus},
+    {47, 76, 12, 12.5, 3.0, 0.2, kRedColours, 10.6, 9.0, 0, {5}, 0, 0, 0, kPinkBush, kTubPicture, 0, true, kRedColours, 12.5, Tree::kClipped},
+    {45, 76, 8, 10.5, 2.5, 0.2, kYellowColours, 7.3, 9.4, 0, {5}, 0, 0, 0, kYellowPicture, kTubPicture, 0, true, kYellowColours, 0, Tree::kClipped},
+    {45, 79, 8, 0, 4, 0, kCactusColours, 6.8, 19.6, 0, {}, 0, 7, 0, kCactusPicture, kTubPicture, 0, false, kYellowColours, 0, Tree::kCactus},
 };
 
 class Grower {
@@ -252,23 +251,14 @@ Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight) {
     const int seed = variant * 7919 + tree.left * 131 + tree.top;
     if (tree.kind == Tree::kCactus) return {{}, grow_cactus(tree, seed)};
     if (tree.kind == Tree::kFlowers) return {{}, grow_flowers(tree, seed)};
-    if (tree.kind == Tree::kReeds) return {{}, grow_reeds(tree, seed)};
-    if (tree.kind == Tree::kRosette) return {{}, grow_rosette(tree, seed)};
     Plant plant;
     if (tree.trunk > 0) plant.foot = Grower(tree, seed).grow_trunk(sight.is_low());
     if (tree.tub > 0) plant.foot = grow_tub(tree, seed);
-    if (tree.kind == Tree::kClipped) {
-        plant.crown = grow_clipped(tree, seed);
+    if (tree.kind == Tree::kClipped || tree.kind == Tree::kLobed) {
+        plant.crown = tree.kind == Tree::kLobed ? grow_lobed(tree, seed) : grow_clipped(tree, seed);
         return plant;
     }
-    if (tree.behind > 0) {
-        constexpr double kSmaller = 0.90;
-        Tree second = tree;
-        for (double* const size : {&second.radius, &second.rise, &second.bulge}) *size *= kSmaller;
-        plant_there(grow_crown(second, seed + 1), 0, -tree.behind, 0, false, 31, plant.crown);
-    }
-    const std::vector<Corner> crown = grow_crown(tree, seed, {0, sight.sine, sight.cosine});
-    plant.crown.insert(plant.crown.end(), crown.begin(), crown.end());
+    plant.crown = grow_crown(tree, seed, {0, sight.sine, sight.cosine});
     return plant;
 }
 

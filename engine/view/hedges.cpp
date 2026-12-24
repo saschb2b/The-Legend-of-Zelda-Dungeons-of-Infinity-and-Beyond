@@ -9,8 +9,9 @@ namespace beyond {
 namespace {
 
 constexpr double kPi = 3.14159265358979;
-constexpr double kLeaf = 5.4, kTwig = 4.6;  // how long most leaves of the vine on roofs are, and the twigs of hedges
+constexpr double kLeaf = 4.9, kTwig = 4.6;  // how long most leaves of the vine on roofs are, and the twigs of hedges
 constexpr double kRound = 3.0;              // the radius of the edges of a roof
+constexpr double kThick = 2.6;              // so high are the lobes on it
 constexpr double kLump = 13;                // how wide the stretches are that differ a little in colour
 
 // The pictures: a stretch of the top of a hedge from the darkest to the lightest one, two of them with a blossom, of its sides, and of a roof,
@@ -24,6 +25,25 @@ double tone_at(double x, double y) {
     const auto number = [&](int aside, int below) { return chance(static_cast<int>(left) + aside, static_cast<int>(top) + below, 231); };
     const double right = softly(0, 1, across - left), low = softly(0, 1, down - top);
     return (number(0, 0) * (1 - right) + number(1, 0) * right) * (1 - low) + (number(0, 1) * (1 - right) + number(1, 1) * right) * low;
+}
+
+// The vine on a roof lies there in round lobes: how high it is at a place, from 0 between two of them to 1 on top of one, and the way that it falls.
+struct Lobe {
+    double high = 0;
+    Vector falls;
+};
+Lobe lobe_at(double x, double y) {
+    constexpr double kEach = 10.4, kWide = 7.8, kMoved = 0.44;
+    const int column = static_cast<int>(std::floor(x / kEach)), row = static_cast<int>(std::floor(y / kEach));
+    Lobe best;
+    for (int i = 0; i < 9; i++) {
+        const int across = column + i % 3 - 1, down = row + i / 3 - 1;
+        const auto middle = [&](int at, int which) { return (at + 0.5 + kMoved * (chance(across, down, which) - 0.5)) * kEach; };
+        const Vector away = Vector{x - middle(across, 241), y - middle(down, 242), 0} * (1 / kWide);
+        const double high = 1 - dot(away, away);
+        if (high > best.high) best = {high, away};
+    }
+    return best;
 }
 
 // Of a roof over its lowest edge, from 0 to 1 across the tile and down
@@ -70,9 +90,10 @@ Plant Hedge::grow() {
         if (!roof) add_rim(side);
         if (side != HedgeTile::kNorth) roof ? add_eaves(side) : add_side(side);
     }
-    if (own(300) < (roof ? 0.30 : 0.20)) {
+    if (own(300) < (roof ? 0.30 : 0.45)) {
         const double across = between(301, 0.2, 0.8), down = between(302, 0.2, 0.8);
-        add_flower({tile_.x + across * kTile, tile_.y + down * kTile, tile_.z + rise_at(tile_, across, down) + 1.2}, 303);
+        const double over = roof ? lobe_at(tile_.x + across * kTile, tile_.y + down * kTile).high * kThick : 0;
+        add_flower({tile_.x + across * kTile, tile_.y + down * kTile, tile_.z + rise_at(tile_, across, down) + 1.2 + over}, 303);
     }
     return {inside_.take(), leaves_.take()};
 }
@@ -163,7 +184,7 @@ void Hedge::add_top(double tone) {
         // Twigs start before their middle.
         const Vector way = unit({std::cos(turn), std::sin(turn), between(which + 4, 0.05, 0.40)});
         const Vector root = Vector{tile_.x + across, tile_.y + down, tile_.z + order * 0.9 - 0.6} - way * (kTwig * 0.4);
-        add({root, way, {0, 0, 1}, 0.55 + 0.45 * order, 0.10 + 0.34 * tone + 0.42 * order * own(which + 5), between(which + 6, 0.84, 1.14), depth + order * 2}, LeafForm::kSprig, which + 7);
+        add({root, way, {0, 0, 1}, 0.60 + 0.40 * order, 0.34 + 0.22 * tone + 0.34 * order * own(which + 5), between(which + 6, 0.84, 1.14), depth + order * 2}, LeafForm::kSprig, which + 7);
     }
 }
 
@@ -179,7 +200,7 @@ Beside beside(const HedgeTile& tile, HedgeTile::Side side, double along, double 
 }
 constexpr double kSouthDown = 6.4;  // Below that one sees the stones that the hedge stands on.
 
-// Its upper edge catches the light.
+// A darker edge goes around the light top, as the game draws it, so that one sees where it ends.
 void Hedge::add_rim(HedgeTile::Side side) {
     constexpr int kCount = 4;
     for (int i = 0; i < kCount; i++) {
@@ -187,7 +208,7 @@ void Hedge::add_rim(HedgeTile::Side side) {
         const Beside at = beside(tile_, side, (i + 0.5 + between(which, -0.3, 0.3)) / kCount * kTile, 0.5);
         const Vector along{at.out.y, at.out.x, 0}, way = unit(at.out + along * between(which + 1, -0.9, 0.9) + Vector{0, 0, between(which + 2, -0.1, 0.5)});
         const Vector root = at.middle - at.out * 2.6;
-        add({root, way, unit(at.out * 0.3 + Vector{0, 0, 1}), 1, between(which + 3, 0.52, 0.86), between(which + 4, 0.75, 0.95), dot(root, kPlantEye) + 2.5}, LeafForm::kSprig, which + 5);
+        add({root, way, unit(at.out * 0.3 + Vector{0, 0, 1}), 0.72, between(which + 3, 0.0, 0.16), between(which + 4, 0.75, 0.95), dot(root, kPlantEye) + 2.5}, LeafForm::kSprig, which + 5);
     }
 }
 
@@ -203,14 +224,14 @@ void Hedge::add_side(HedgeTile::Side side) {
         const Beside at = beside(tile_, side, (i % kInRow + 0.5 + between(which + 1, -0.4, 0.4)) / kInRow * kTile, down);
         const Vector along{at.out.y, at.out.x, 0}, way = unit(at.out * between(which + 2, 0.3, 0.8) + along * between(which + 3, -0.9, 0.9) - Vector{0, 0, 0.6});
         const Vector root = at.middle - at.out * 1.2;
-        const double light = 0.70 - 0.42 * down / most;
-        add({root, way, unit(at.out + Vector{0, 0, 0.35}), light, 0.10 + 0.30 * tone_at(root.x, root.y) + 0.25 * own(which + 4), between(which + 5, 0.8, 1.05), dot(root, kPlantEye)}, LeafForm::kSprig, which + 6);
+        const double light = 0.55 - 0.38 * down / most;
+        add({root, way, unit(at.out + Vector{0, 0, 0.35}), light, 0.02 + 0.16 * tone_at(root.x, root.y) + 0.16 * own(which + 4), between(which + 5, 0.8, 1.05), dot(root, kPlantEye)}, LeafForm::kSprig, which + 6);
     }
 }
 
 // --- A roof ----------------------------------------------------------------------------------------------------------
 
-// A vine: large leaves that all hang the way that water runs, each over the next one.
+// A vine: large leaves that hang down the sides of its lobes, each over the next one. Between the lobes it is dark.
 void Hedge::add_roof() {
     constexpr int kAcross = 3, kDown = 4;
     const double (&rise)[4] = tile_.rise;
@@ -222,25 +243,28 @@ void Hedge::add_roof() {
         const auto past = [&](HedgeTile::Side side, double inside) { return tile_.open[side] ? std::max(kRound - inside, 0.0) : 0; };
         const Vector out{past(HedgeTile::kEast, kTile - across) - past(HedgeTile::kWest, across), past(HedgeTile::kSouth, kTile - down) - past(HedgeTile::kNorth, down), 0};
         const double far = std::min(length(out) / kRound, 1.0), turn = far * kPi / 2, order = own(which + 2);
-        const Vector edge = far > 0 ? unit(out) : Vector{}, facing = unit(up * std::cos(turn) + edge * std::sin(turn));
-        const Vector at = Vector{tile_.x + across, tile_.y + down, tile_.z + rise_at(tile_, across / kTile, down / kTile) + order * 1.2 - 0.8} - out +
-            edge * (kRound * std::sin(turn)) - Vector{0, 0, kRound * (1 - std::cos(turn))};
-        const Vector falls = unit(Vector{up.x * 1.6 + between(which + 3, -1.1, 1.1), up.y * 1.6 + between(which + 4, -0.3, 1.0), 0} + edge * (1.4 * far));
+        const Lobe lobe = lobe_at(tile_.x + across, tile_.y + down);
+        const Vector edge = far > 0 ? unit(out) : Vector{}, facing = unit(up * std::cos(turn) + edge * std::sin(turn) + lobe.falls * 0.85);
+        const Vector at = Vector{tile_.x + across, tile_.y + down, tile_.z + rise_at(tile_, across / kTile, down / kTile) + order * 1.0 + lobe.high * kThick - 1.4} - out +
+            edge * (kRound * std::sin(turn) + (lobe.high - 0.4) * kThick * far) - Vector{0, 0, kRound * (1 - std::cos(turn))};
+        const Vector falls = unit(Vector{up.x + between(which + 3, -0.7, 0.7), up.y + between(which + 4, -0.2, 0.8), 0} + lobe.falls * 1.6 + edge * (1.4 * far));
         Vector way = falls - facing * dot(falls, facing);
         way = unit(unit(way) + facing * between(which + 5, 0.02, 0.35) - Vector{0, 0, 0.8 * far});
         const Vector root = at - way * (kLeaf * 0.35);
-        const double tone = tone_at(at.x, at.y), bright = 0.06 + 0.36 * tone + 0.44 * order * own(which + 6);
-        add({root, way, facing, (0.58 + 0.42 * order) * (1 - 0.22 * far), bright, between(which + 7, 0.72, 1.12), dot(at, kPlantEye) + order * 1.5}, LeafForm::kLobed, which + 8);
+        const double tone = tone_at(at.x, at.y), bright = 0.06 + 0.20 * tone + 0.30 * lobe.high + 0.30 * order * own(which + 6);
+        const double light = (0.40 + 0.60 * softly(0, 0.65, lobe.high)) * (0.72 + 0.28 * order) * (1 - 0.18 * far);
+        add({root, way, facing, light, bright, between(which + 7, 0.72, 1.12), dot(at, kPlantEye) + order * 1.5}, LeafForm::kLobed, which + 8);
     }
 }
 
-// What hangs over its edge: single leaves, and now and then a shoot with several of them
+// What hangs over its edge: single leaves, and now and then a short shoot. What the wall below has to show stays free.
 void Hedge::add_eaves(HedgeTile::Side side) {
-    constexpr int kCount = 3, kShoot = 4;
+    constexpr int kCount = 3, kShoot = 2;
     const auto put = [&](double along, double down, double size, double bright, double light, int which) {
         const Beside at = beside(tile_, side, along, kRound + down);
         const double rise = side == HedgeTile::kSouth ? rise_at(tile_, along / kTile, 1) : rise_at(tile_, side == HedgeTile::kEast, along / kTile);
-        const Vector root = at.middle - at.out * 0.6 + Vector{0, 0, rise + 1.6}, beside{at.out.y, at.out.x, 0};
+        const double lobe = lobe_at(at.middle.x, at.middle.y).high;
+        const Vector root = at.middle + at.out * ((lobe - 0.4) * kThick - 0.6) + Vector{0, 0, rise + 2.4 - lobe}, beside{at.out.y, at.out.x, 0};
         const Vector way = unit(at.out * between(which, 0.2, 0.6) + beside * between(which + 1, -0.8, 0.8) - Vector{0, 0, 1});
         add({root, way, unit(at.out + Vector{0, 0, 0.5}), light, bright, size, dot(root, kPlantEye)}, LeafForm::kLobed, which + 2);
     };
@@ -249,7 +273,7 @@ void Hedge::add_eaves(HedgeTile::Side side) {
         put((i + 0.5 + between(which, -0.4, 0.4)) / kCount * kTile, between(which + 1, -0.6, 1.6), between(which + 2, 0.7, 0.95), between(which + 3, 0.10, 0.55), 0.72, which + 4);
     }
     const int first = 700 + side * 60;
-    if (own(first) > 0.36) return;
+    if (own(first) > 0.22) return;
     const double along = between(first + 1, 1.5, kTile - 1.5);
     for (int i = kShoot - 1; i >= 0; i--) {
         const int which = first + 2 + i * 7;
@@ -262,7 +286,7 @@ void Hedge::add_flower(const Vector& at, int which) {
     like.shape = PlantShape::kBlossom;
     like.colours = kWhiteColours;
     like.own = between(which, 0.6, 1);
-    leaves_.add_blossom(like, at, unit(Vector{0, 0.35, 1}), between(which + 1, 1.3, 1.7), 4);
+    leaves_.add_blossom(like, at, unit(Vector{0, 0.35, 1}), tile_.deep > 0 ? between(which + 1, 0.75, 1.0) : between(which + 1, 1.0, 1.4), 4);
 }
 
 // --- Its pictures ----------------------------------------------------------------------------------------------------

@@ -44,10 +44,18 @@ std::vector<Cut> cuts_of(int count, int seed) {
     return cuts;
 }
 
-}  // namespace
+// How its faces are painted
+struct Coat {
+    const Modeller::Paint* paints;  // one for each of them, or the same for all
+    bool same;
+    const Modeller::Paint* edge;    // or none
+    double worn;                    // how wide that is,
+    double lowest;                  // and on which edges it is: 1 is above the middle of a face, -1 below it
+    const Fireside* fire;
+};
 
-void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed, bool is_small, const Fireside* fire) {
-    const std::vector<Cut> cuts = cuts_of(is_small ? 8 : to.is_fine() ? 17 : 9, seed);
+void add_faces(Modeller& to, const Vector& foot, const Vector& half, const std::vector<Cut>& cuts, const Coat& coat, int seed) {
+    const Fireside* const fire = coat.fire;
     for (size_t i = 0; i + 1 < cuts.size(); i++) {
         const Vector& way = cuts[i].way;
         const Vector faces = unit(Vector{way.x / half.x, way.y / half.y, way.z / half.z});
@@ -66,7 +74,7 @@ void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modell
             return Vector{foot.x + std::clamp(at.x, -kFarthest, kFarthest) * half.x, foot.y + std::clamp(at.y, -kFarthest, kFarthest) * half.y, foot.z + std::min(at.z, 1.0) * half.z};
         };
         // Its foot is in the shade of the ground.
-        Modeller::Paint own = fire && along(faces, unit(fire->middle - place(centre))) > 0.3 ? fire->paint : paint;
+        Modeller::Paint own = fire && along(faces, unit(fire->middle - place(centre))) > 0.3 ? fire->paint : coat.paints[coat.same ? 0 : i];
         const double high = std::clamp(centre.z * 1.4, 0.0, 1.0);
         own.light = std::min(own.light * (own.foot + (1 - own.foot) * high) * (0.84 + 0.30 * chance(seed, static_cast<int>(i), 259)), 1.0);
         own.foot = 1;
@@ -74,21 +82,41 @@ void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modell
         for (size_t k = 1; k + 1 < face.size(); k += 2) {
             // Two corners more at a time. The last one may be alone. Then its side is not quite nothing, or it would face nowhere there.
             const Vector here = place(face[k]), next = place(face[k + 1]), last = k + 2 < face.size() ? place(face[k + 2]) : first + (next - here) * 0.002;
-            to.surface(1, 1, own, [&](double across, double below) { return below < 0.5 ? (across < 0.5 ? first : last) : (across < 0.5 ? here : next); });
+            to.surface(1, 1, own, [&](double across, double below) { return below < 0.5 ? (across < 0.5 ? first : here) : (across < 0.5 ? last : next); });
         }
-        if (!to.is_fine() || is_small) continue;
+        if (!coat.edge) continue;
         // Worn light along the edges that lie above
-        own.light = std::min(own.light * 1.2, 1.0);
+        const double light = std::min(own.light * 1.2, 1.0) / std::max(coat.paints[coat.same ? 0 : i].light, 0.01) * coat.edge->light;
+        own = *coat.edge;
+        own.light = std::min(light, 1.0);
+        own.foot = 1;
         for (size_t k = 0; k < face.size(); k++) {
             const Vector &a = face[k], &b = face[(k + 1) % face.size()];
             const Vector out = unit(place((a + b) * 0.5) - place(centre));
-            if (out.z < 0.25 || length(place(a) - place(b)) < 1.2) continue;
-            const double wide = std::min(0.34 / std::max(length(place((a + b) * 0.5) - place(centre)), 0.4), 0.3);
+            if (out.z < (way.z > 0.4 ? coat.lowest : 0.25) || length(place(a) - place(b)) < 1.2) continue;
+            const double wide = std::min(coat.worn / std::max(length(place((a + b) * 0.5) - place(centre)), 0.4), 0.3);
             const auto inwards = [&](const Vector& at) { return place(at + (centre - at) * wide); };
             const Vector outer[] = {place(a), place(b)}, inner[] = {inwards(a), inwards(b)};
-            to.surface(1, 1, own, [&](double across, double below) { return (below < 0.5 ? inner : outer)[across < 0.5 ? 0 : 1]; });
+            to.surface(1, 1, own, [&](double across, double below) { return (below < 0.5 ? outer : inner)[across < 0.5 ? 0 : 1]; });
         }
     }
+}
+
+}  // namespace
+
+void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed, bool is_small, const Fireside* fire) {
+    add_faces(to, foot, half, cuts_of(is_small ? 8 : to.is_fine() ? 17 : 9, seed), {&paint, true, to.is_fine() && !is_small ? &paint : nullptr, 0.34, 0.25, fire}, seed);
+}
+
+void add_rock(Modeller& to, const Vector& foot, const Vector& half, const std::vector<RockFace>& faces, const Modeller::Paint& edge, int seed) {
+    std::vector<Cut> cuts;
+    std::vector<Modeller::Paint> paints;
+    for (const RockFace& face : faces) {
+        cuts.push_back({unit(face.way), face.far});
+        paints.push_back(face.paint);
+    }
+    cuts.push_back({{0, 0, -1}, 0});
+    add_faces(to, foot, half, cuts, {paints.data(), false, &edge, 0.6, -0.5, nullptr}, seed);
 }
 
 }  // namespace beyond

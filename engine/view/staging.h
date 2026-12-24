@@ -22,24 +22,28 @@ class Staging {
 public:
     Staging(World& world, const RoomModels& rooms);
 
-    // Before a picture. After a jump of the camera nothing goes on that belongs to the place before.
+    // Before a picture. After a jump of the camera nothing goes on that belongs to the place before. On a slow device several steps of the game
+    // lie between two pictures: what is counted here goes on for each of them, or its light would come too late for what it belongs to.
     void update(bool jumped);
     void clear();
     const Stage& stage() const { return stage_; }
 
     // Whom it knows: the hero, what plays his death and his return, the night in front of the castle, the frog there, a message, the place
     // where the castle's wall can be blown open, chests, whatever he can pick up, what keeps him in a room, what else a switch can show, a
-    // curse, a fairy over her water, torches, the first boss with all that belongs to it, what bosses leave behind, a tent and its fire,
-    // the queen of the fairies, what changes the whole picture, the other bosses, what opens the last gate and ends the game, a gem that
-    // is thrown into a pond with who lives in there, all who talk to him, machines with a game, and what follows him through the rooms.
+    // curse, a fairy over her water, torches, the first boss with all that belongs to it, what bosses leave behind, a tent, its fire and
+    // the page that comes when he has saved there, the queen of the fairies, what changes the whole picture, the other bosses, what opens the
+    // last gate and ends the game, a gem that is thrown into a pond with who lives in there, all who talk to him, machines with a game, and
+    // what follows him through the rooms.
     enum Actor {
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy, kTorch,
-        kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
+        kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
         kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kActors
     };
 
 private:
+    void go_on(bool jumped);            // by one step
+
     // --- What the game says ------------------------------------------------------------------------------------------
     Instance* find(Actor actor) const;  // the first one, or nullptr
     static double read(Instance* of, std::string_view name, double otherwise = 0);
@@ -182,7 +186,8 @@ private:
     int objects_[kActors] = {};
     Stage stage_;
     Place hero_;                        // where he stands
-    int64_t time_ = 0;                  // counts the pictures
+    int64_t time_ = 0;                  // counts the steps
+    int64_t steps_ = -1;                // the game's, at the last picture. None after a break
 
     Ease arrives_;                      // he comes down the stairs
     float walked_ = 0;                  // how far he has walked between two floors
@@ -198,7 +203,7 @@ private:
     float leads_ = -1;                  // which way that hole leads in: to the north
     struct {
         int instance = 0, kind = -1;    // the game's numbers of the thing and of its class. 0: there is none
-        int age = 0;                    // in pictures
+        int age = 0;                    // in steps
         float much = 1;                 // how much it matters, from 0 to 1
         Colour colour;                  // of its light
         Place at;                       // on the floor below it,
@@ -240,7 +245,7 @@ private:
     struct {
         BossKind kind = kStoneKnights;
         Phase phase = kNoBoss;
-        int age = 0;                    // of that, in pictures
+        int age = 0;                    // of that, in steps
         Place at, first;                // the middle of all of it, and where that was before the fight
         float high = 0;                 // how high it has jumped, or which way it looks
         Ease waits, awake, rages, over;
@@ -253,7 +258,7 @@ private:
     } boss_;
     std::vector<int> holes_;            // that the worms have made, by the game's numbers
     std::vector<Burst> bursts_;
-    Ease dusk_, night_;                 // he is asked whether he wants to rest, and does it
+    Ease dusk_, night_, camp_;          // he is asked whether he wants to rest, and does it. His fire burns on
     Ease gate_;                         // the crystals stand before the last gate
     Place gate_at_;
     int gate_hits_ = 0;                 // how many have struck it

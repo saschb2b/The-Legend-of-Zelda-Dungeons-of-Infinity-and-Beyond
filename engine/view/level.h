@@ -47,9 +47,11 @@ public:
     std::vector<Door> holes() const;      // that somebody has blown into the castle's wall. No room is built after them
     // From all rooms to all others of the floor: through doors, over the edge between two under the open sky, into houses and by warps
     std::vector<Way> ways() const;
-    std::vector<Rectangle> falls() const;
+    std::vector<Rectangle> falls() const;     // the ceiling above waterfalls
+    std::vector<Rectangle> curtains() const;  // and all that their water hides
     std::vector<Rectangle> hung() const;  // where lights and curtains may be on a wall
     std::vector<Rectangle> ponds() const;  // water that is a thing and no tile
+    std::vector<Rectangle> stalls() const;  // the rugs from which somebody sells something
     const TileMapThing* find_map(int map) const;  // RoomTiles::Map. nullptr if the game has not made it yet
     Instance* first(int object) const;            // the first one there, or nullptr
     const Value* global(Name name) const;         // what a global variable of the game says about the floor, or nullptr
@@ -60,7 +62,7 @@ private:
     struct Known {
         explicit Known(Names& names);
         Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width, high;
-        Name kind, sort, passage, status, floor, opened, light, house, warp;
+        Name kind, sort, passage, status, floor, opened, light, house, warp, shop, shop_width, shop_high;
         Name maps[RoomTiles::kMaps];
     };
     template <typename Take>
@@ -72,7 +74,7 @@ private:
     const KeptFloor* const kept_;
     const bool in_rooms_;
     const Known known_;
-    const int player_, waterfall_, pond_, door_, wall_door_, wall_light_, curtain_, house_door_;  // objects, or -1
+    const int player_, waterfall_, pond_, shop_, door_, wall_door_, wall_light_, curtain_, house_door_;  // objects, or -1
 };
 
 }  // namespace beyond

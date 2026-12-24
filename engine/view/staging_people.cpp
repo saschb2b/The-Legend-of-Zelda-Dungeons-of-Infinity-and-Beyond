@@ -109,7 +109,10 @@ void Staging::haunt() {
     spot.outside = mix(kWhite, {0.66f, 0.68f, 0.75f}, there);
     spot.blur = 0.5f * there;
     stage_.show(spot);
+    // He hangs so high that a message above would hide him, and one below would hide the hero, if both did not rise a little.
     stage_.near = std::max(stage_.near, 1 + 0.09f * there);
+    stage_.low = there;
+    stage_.found = king->id;
     dissolve(0.8f * there, kGhost * 0.55f, {0.44f, 0.54f, 0.74f});
     stage_.add(kKingLight, at, 20, 124, mix(kGhost, kWhite, 0.4f) * (1.1f * there * breath), 0.07f, Stage::kShadesOfThings);
     stage_.glows.push_back({Glow::kPool, at, 46, 1, kGhost * (0.14f * there * breath)});

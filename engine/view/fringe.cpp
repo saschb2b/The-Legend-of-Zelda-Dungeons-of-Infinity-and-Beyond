@@ -85,14 +85,15 @@ Passing fallen(int which, float time) {
 
 void Fringe::draw(const Now& now, float x, float y, const Rectangle& to) {
     // Around a dark room it is dim, or it would be the lightest thing there. Slowly, because a warp leads from one into another below it.
-    constexpr float kDim = 0.42f, kPace = 0.03f;
+    constexpr float kDim = 0.42f;
     const Stage::Edges& edges = now.edges;
     if (edges.much <= 0.004f) {
         open_ = -1;
         return;
     }
     const float open = now.lighting.open();
-    open_ = open_ < 0 ? open : std::clamp(open, open_ - kPace, open_ + kPace);
+    const float pace = 0.03f * static_cast<float>(now.passed);
+    open_ = open_ < 0 ? open : std::clamp(open, open_ - pace, open_ + pace);
     const Graphics::Settings before = graphics_.settings();
     const Colour mist = lit(both(light_of(kAirs[std::clamp(edges.area, 0, kAreas - 1)].mist), edges.light), edges.shine) * (kDim + (1 - kDim) * open_);
     graphics_.set_matrix(Graphics::kWorld, {});

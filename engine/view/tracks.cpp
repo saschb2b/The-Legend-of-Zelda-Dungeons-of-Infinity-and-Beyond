@@ -21,6 +21,7 @@ constexpr double kGauge[2] = {4.4, 11.6};             // of the rails, from the 
 constexpr double kSleeperHigh = 0.8, kRailHigh = 2.3;
 constexpr int kTogether = 4;                          // tiles of a run that are built as one, so that things find their place among them
 constexpr int kBetweenTrestles = 6;                   // tiles
+constexpr int kOfMines = 9, kWorn = 3, kDull = 2;     // rails and sleepers have the lightest brown of the rock around them, as in the game
 
 Paint wood(PaintBox::Colour colour, double light = 1, uint8_t flags = 0) { return painted(colour, Matter::kWood, light, 0.75, flags); }
 Paint iron(PaintBox::Colour colour, double light = 1, uint8_t flags = 0) { return painted(colour, Matter::kIron, light, 0.75, flags); }
@@ -70,20 +71,19 @@ void TrackLayer::put(double x, double y, double order, Model&& model) {
 void TrackLayer::add_sleeper(Modeller& to, bool along, double way, int seed) const {
     const auto own = [&](int which) { return chance(seed, which, 251); };
     const double middle = way + 0.8 * (own(0) - 0.5), half = 1.25 + 0.3 * own(1), from = 0.9 + 0.9 * own(2), till = 15.1 - 0.9 * own(3);
-    const PaintBox::Colour colour = own(4) < 0.25 ? Box::kDarkGreyWood : own(4) < 0.6 ? Box::kBark : Box::kDark;
-    add_block(to, along, {middle - half, from, 0}, {middle + half, till, kSleeperHigh + 0.25 * own(5)}, 0.4, wood(colour, 0.66 + 0.22 * own(6), static_cast<uint8_t>(kLies | (along ? 0 : kGrownUp))));
+    add_block(to, along, {middle - half, from, 0}, {middle + half, till, kSleeperHigh + 0.25 * own(5)}, 0.4, wood(Box::of_wall(kOfMines, kWorn), 0.70 + 0.24 * own(6), static_cast<uint8_t>(kLies | (along ? 0 : kGrownUp))));
     if (!to.is_fine()) return;
     for (const double rail : kGauge) {
         for (const double side : {-1.5, 1.5}) to.ball(at(along, middle, rail + side, kSleeperHigh + 0.4), {0.42, 0.42, 0.3}, iron(Box::kSoot, 1.2, kLies));
     }
 }
 
-// Rust below, and bright above where the wheels run
+// Dull below, and bright above where the wheels run
 void TrackLayer::add_rails(Modeller& to, bool along, double from, double till) const {
     for (const double rail : kGauge) {
-        add_block(to, along, {from, rail - 0.85, 0.5}, {till, rail + 0.85, 1.2}, 0.2, iron(Box::kRust, 1.0, kLies));
-        add_block(to, along, {from, rail - 0.5, 1.0}, {till, rail + 0.5, kRailHigh}, 0.3, iron(Box::kDullSteel, 1.15, kLies));
-        if (to.is_fine()) add_block(to, along, {from, rail - 0.28, kRailHigh - 0.1}, {till, rail + 0.28, kRailHigh + 0.08}, 0.05, painted(Box::kSteel, Matter::kSteel, 0.95, 1, kLies));
+        add_block(to, along, {from, rail - 0.85, 0.5}, {till, rail + 0.85, 1.2}, 0.2, iron(Box::of_wall(kOfMines, kDull), 0.8, kLies));
+        add_block(to, along, {from, rail - 0.5, 1.0}, {till, rail + 0.5, kRailHigh}, 0.3, iron(Box::of_wall(kOfMines, kWorn), 0.95, kLies));
+        if (to.is_fine()) add_block(to, along, {from, rail - 0.28, kRailHigh - 0.1}, {till, rail + 0.28, kRailHigh + 0.08}, 0.05, painted(Box::of_wall(kOfMines, kWorn), Matter::kSteel, 1.25, 1, kLies));
     }
 }
 
@@ -150,7 +150,7 @@ void TrackLayer::lay_bend(const TrackRun& run) {
         const int sleepers = 3;
         for (int i = 0; i < sleepers; i++) {
             const double turn = (i + 0.5) / sleepers;
-            to.rod({{place(turn, 1.6, 0.2), 1}, {place(turn, 8, 0.3), 1.15}, {place(turn, 15, 0.2), 1.3}}, wood(i == 1 ? Box::kBark : Box::kDark, 0.8, kLies));
+            to.rod({{place(turn, 1.6, 0.2), 1}, {place(turn, 8, 0.3), 1.15}, {place(turn, 15, 0.2), 1.3}}, wood(Box::of_wall(kOfMines, kWorn), i == 1 ? 0.76 : 0.88, kLies));
         }
         const int steps = to.is_fine() ? 8 : 4;
         for (const double gauge : kGauge) {
@@ -158,11 +158,11 @@ void TrackLayer::lay_bend(const TrackRun& run) {
             for (const bool bright : {false, true}) {
                 if (bright && !to.is_fine()) continue;
                 const double half = bright ? 0.28 : 0.6, z = bright ? kRailHigh + 0.05 : kRailHigh - 0.05;
-                to.surface(steps, 1, bright ? painted(Box::kSteel, Matter::kSteel, 0.95, 1, kLies) : iron(Box::kDullSteel, 1.1, kLies),
+                to.surface(steps, 1, bright ? painted(Box::of_wall(kOfMines, kWorn), Matter::kSteel, 1.25, 1, kLies) : iron(Box::of_wall(kOfMines, kWorn), 0.92, kLies),
                            [&](double across, double below) { return place(side_x * side_y > 0 ? 1 - across : across, far + (below - 0.5) * 2 * half * side_y, z); });
                 if (!bright) {
                     // The side that one sees from the south
-                    to.surface(steps, 1, iron(Box::kRust, 0.9, kLies), [&](double across, double below) {
+                    to.surface(steps, 1, iron(Box::of_wall(kOfMines, kDull), 0.8, kLies), [&](double across, double below) {
                         Vector side = place(side_x * side_y > 0 ? 1 - across : across, far + half * side_y, below < 0.5 ? z : 0.4);
                         return side;
                     });

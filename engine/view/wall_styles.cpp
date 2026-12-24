@@ -12,11 +12,12 @@ using Course = WallCourse;
 
 // Shape, edges, corners, joints, bulge, uneven, broken, varied, stands
 constexpr StoneCut kWorn{StoneCut::kHewn, 1.6, 0.8, 1.1, 0.4, 0.5, 0.08, 0.06, 0.4, 0.14}, kSwollen{StoneCut::kHewn, 3.0, 1.2, 1.3, 1.9, 0.8, 0, 0.14, 0.7, 0.16, false, 0.85},
-    kLump{StoneCut::kHewn, 2.8, 2.0, 1.6, 1.8, 1.5, 0, 0.42, 1.2, 0.32, false, 0.45, true}, kCrag{StoneCut::kHewn, 2.2, 1.8, 1.2, 0.9, 1.5, 0.12, 0.48, 1.0, 0.26};
+    kLump{StoneCut::kHewn, 2.8, 2.0, 1.6, 1.8, 1.5, 0, 0.42, 1.2, 0.26, false, 0.45, true}, kCrag{StoneCut::kHewn, 2.2, 1.8, 1.2, 0.9, 1.5, 0.12, 0.48, 1.0, 0.26};
 // Those that the game has drawn smooth, and what hangs
 constexpr StoneCut kSleek{StoneCut::kHewn, 0.8, 0, 0.12, 0, 0.04, 0, 0.02, 0, 0.08}, kBand{StoneCut::kHewn, 0.7, 0, 0, 0, 0, 0, 0, 0, 0, true}, kRow{StoneCut::kBrick, 0, 0, 0, 0, 0, 0, 0.05, 0.3, 0.22}, kWave{StoneCut::kScale, 0, 0, 0, 1.4, 0, 0, 0, 0, 0, true},
-    kCracked{StoneCut::kHewn, 1.2, 0.5, 0.9, 0, 0.35, 0.18, 0.10, 0.6}, kNotched{StoneCut::kHewn, 0.8, 0.5, 0.8, 0, 0.16, 0.08, 0, 0.2, 0.12}, kEye{StoneCut::kEyed, 0, 0, 0, 0, 0, 0.10, 0, 0, 0.12},
-    kDrape{StoneCut::kFold, 0, 0, 0, 2.2, 0, 0, 0.10, 0, 0, true}, kSpine{StoneCut::kThorn, 0, 0, 0, 2.2, 0, 0, 0.55, 0, 0, true}, kPeak{StoneCut::kPeaked, 0, 0, 0, 0, 0, 0, 0.10};
+    kChipped{StoneCut::kHewn, 1.2, 0.5, 0.9, 0, 0.35, 0.18, 0.10, 0.6}, kNotched{StoneCut::kHewn, 0.8, 0.5, 0.8, 0, 0.16, 0.08, 0, 0.2, 0.12}, kEye{StoneCut::kEyed, 0, 0, 0, 0, 0, 0.10, 0, 0, 0.12},
+    kDrape{StoneCut::kFold, 0, 0, 0, 2.2, 0, 0, 0.10, 0, 0, true}, kSpine{StoneCut::kThorn, 0, 0, 0, 2.2, 0, 0, 0.55, 0, 0, true}, kPeak{StoneCut::kPeaked, 0, 0, 0, 0, 0, 0, 0.10},
+    kWhole{StoneCut::kCrag, 0, 0, 0, 0, 0};
 
 // --- Walls that rise from a floor ------------------------------------------------------------------------------------
 
@@ -47,11 +48,11 @@ constexpr Course kDrapes[] = {
     {0.720, 1.000, 8, kWave, 3, 4, 1.6, 0, false, 0.07},
     {1.000, 1.000, 16, kBand, 3, 3, 0.2, 0.85},
 };
-// Two rows of cracked blocks below a crown of blocks with an eye each, and a pale edge on that
+// Two rows of chipped blocks below a crown of blocks with an eye each, and a pale edge on that
 constexpr Course kEyes[] = {
-    {0.000, 0.145, 16, kCracked, 1, 2, 1.4, 0.70},
-    {0.145, 0.355, 16, kCracked, 1, 3, 0.7, 0.60, true},
-    {0.355, 0.600, 16, kCracked, 2, 1, 0.0, 0.30},
+    {0.000, 0.145, 16, kChipped, 1, 2, 1.4, 0.70},
+    {0.145, 0.355, 16, kChipped, 1, 3, 0.7, 0.60, true},
+    {0.355, 0.600, 16, kChipped, 2, 1, 0.0, 0.30},
     {0.600, 0.915, 16, kEye, 1, 2, 0.6, 0.00},
     {0.915, 1.000, 16, kNotched, 4, 4, 2.0, 0.60, false, 0, 0.7575},
     {1.000, 1.000, 16, kNotched, 3, 3, 0.2, 0.85, false, 0, 0.7575},
@@ -72,6 +73,8 @@ constexpr Course kLumps[] = {
     {0.800, 1.000, 11, kCrag, 4, 4, 1.0, 0.60},
     {1.000, 1.000, 13, kCrag, 4, 4, 0.2, 0.85},
 };
+// The rock itself, around caves and as a cliff. Such a course is all of the wall.
+constexpr Course kCliff[] = {{0.00, 1.00, 15, kWhole, 2, 3, 1.0, 0.10}};
 // Smooth blocks below a crown that breaks up into thorns
 constexpr Course kThorns[] = {
     {0.000, 0.125, 16, kSleek, 1, 2, 1.4, 0.70},
@@ -101,8 +104,8 @@ constexpr Course kPebbles[] = {
 
 // The crown has more of them than of a high wall, because one looks down on it.
 constexpr Course kEyedSteps[] = {
-    {0.00, 0.16, 16, kCracked, 1, 1, 0.8, 0.70},
-    {0.16, 0.44, 16, kCracked, 2, 2, 0.2, 0.60, true},
+    {0.00, 0.16, 16, kChipped, 1, 1, 0.8, 0.70},
+    {0.16, 0.44, 16, kChipped, 2, 2, 0.2, 0.60, true},
     {0.44, 1.00, 16, kEye, 1, 2, 0.4, 0.00},
     {1.00, 1.00, 16, kNotched, 3, 3, 0.2, 0.85, false, 0, 0.72},
 };
@@ -118,7 +121,7 @@ constexpr Styles kStyles[kWallKinds] = {
     kLedgedWalls, kLedgedWalls, kLedgedWalls,
     {all_of(kPebbles), all_of(kBoulders), all_of(kBoulders)},
     kEyedWalls,
-    {},
+    {all_of(kCliff), all_of(kCliff), all_of(kCliff)},
     {all_of(kRows), all_of(kBoulders), all_of(kBoulders)},
     kEyedWalls,
     {all_of(kRows), all_of(kDrapes), all_of(kDrapes)},
@@ -135,14 +138,16 @@ using Tones = TonePlace[kTones];
 constexpr Tones kOfLedges = {{8, 3}, {8, 4}, {8, 6}, {8, 2}, {8, 0}}, kOfBoulders = {{8, 4}, {8, 3}, {8, 3}, {8, 21}, {8, 0}}, kOfSandstone = {{10, 12}, {10, 12}, {8, 3}, {8, 21}, {8, 0}},
     kOfEyes = {{8, 9}, {4, 18}, {1, 8}, {6, 4}, {2, 0}}, kOfDrapes = {{8, 20}, {3, 22}, {8, 10}, {4, 0}, {0, 0}},
     kOfRock = {{0, 14}, {1, 12}, {5, 10}, {0, 18}, {7, 1}}, kOfThorns = {{8, 20}, {3, 18}, {3, 15}, {8, 0}, {0, 1}},
-    kOfLumps = {{8, 6}, {1, 15}, {12, 15}, {12, 13}, {7, 2}}, kOfBricks = {{8, 3}, {3, 4}, {3, 4}, {3, 4}, {3, 4}}, kOfPebbles = {{8, 22}, {0, 8}, {1, 12}, {6, 3}, {3, 4}};
+    kOfLumps = {{8, 6}, {1, 15}, {12, 15}, {12, 13}, {7, 2}}, kOfBricks = {{8, 3}, {3, 4}, {3, 4}, {3, 4}, {3, 4}}, kOfPebbles = {{8, 22}, {0, 8}, {1, 12}, {6, 3}, {3, 4}},
+    kOfCliff = {{0, 14}, {2, 7}, {8, 8}, {4, 3}, {8, 1}}, kBelowThose = {{8, 16}, {8, 9}, {0, 1}, {3, 2}, {4, 3}};
 
 const Tones& tones_of(int kind, bool lower) {
     switch (kind) {
         case 3: return lower ? kOfPebbles : kOfBoulders;
         case 6: return lower ? kOfBricks : kOfSandstone;
         case 4: case 7: return lower ? kOfBricks : kOfEyes;
-        case 5: case 10: return lower ? kOfPebbles : kOfRock;
+        case 5: return lower ? kBelowThose : kOfCliff;
+        case 10: return lower ? kOfPebbles : kOfRock;
         case 8: return lower ? kOfBricks : kOfDrapes;
         case 9: return lower ? kOfPebbles : kOfLumps;
         case 11: return lower ? kOfBricks : kOfThorns;
@@ -158,11 +163,10 @@ constexpr uint32_t kColours[kWallKinds][kTones] = {
     {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C},
 };
 
-// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress: dirt, moss, rust, dust, slime, plum
-// shade, moss, algae, and the glow in the cracks of the last rock
+// Castle, basement, prison, catacombs, sewers, Lanmola, ruins, temple: dirt, moss, rust, dust, slime, plum shade, moss, algae
 constexpr WallGrowth kGrowths[kWallKinds] = {
     {0.95f, 0.85f, 0.62f, 0.35f}, {0.62f, 0.88f, 0.66f, 0.32f}, {1.32f, 0.91f, 0.57f, 0.40f}, {1.38f, 1.32f, 1.14f, 0.45f}, {0.64f, 0.92f, 0.62f, 0.36f}, {},
-    {0.68f, 0.45f, 0.48f, 0.75f, true}, {1.02f, 1.21f, 0.66f, 1.00f}, {0.50f, 1.10f, 1.00f, 0.35f}, {}, {3.00f, 0.90f, 0.50f, -0.30f}, {},
+    {0.68f, 0.45f, 0.48f, 0.75f, true}, {1.02f, 1.21f, 0.66f, 1.00f}, {0.50f, 1.10f, 1.00f, 0.35f}, {}, {}, {},
 };
 
 constexpr float kRoughness[kWallKinds] = {0.32f, 0.45f, 0.42f, 0.75f, 0.60f, 1, 0.65f, 0.60f, 0.35f, 1, 1, 0.40f, 0.35f};
@@ -179,8 +183,18 @@ TonePlace tone_place(int kind, bool lower, int tone) { return tones_of(kind, low
 
 uint32_t wall_colour(int kind, int tone) { return kColours[kind][tone]; }
 
+bool has_pebbles(int kind) {
+    const WallStyle lower = wall_style(kind, WallPart::kLower);
+    return lower.count > 0 && lower.courses[0].cut.loose;
+}
+
 WallGrowth wall_growth(int kind) { return kind >= 0 && kind < kWallKinds ? kGrowths[kind] : WallGrowth{}; }
 
 float wall_roughness(int kind) { return kind >= 0 && kind < kWallKinds ? kRoughness[kind] : 1; }
+
+bool is_crag(int kind) {
+    const WallStyle style = wall_style(kind, WallPart::kUpper);
+    return style.count > 0 && style.courses[0].cut.shape == StoneCut::kCrag;
+}
 
 }  // namespace beyond

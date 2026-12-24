@@ -38,7 +38,7 @@ struct PropCell {
     uint8_t first = 0;   // the lowest tile layer that belongs to it. Those above it on this plane do too
     bool cover = false;  // the upper floor is here
     Matter::Kind matter = Matter::kStone;
-    bool inside = false;  // of a wall, where nobody sees it
+    bool inside = false;  // of a wall or behind falling water, where nobody sees it
     uint8_t grows = 0;    // what grows here (growth.h)
     uint8_t layer = 0;    // the tile layer that shows something small here,
     uint16_t upon = 0;    // and that tile of the sheet, with kMirrored if the level has it turned. 0: none
@@ -111,6 +111,7 @@ struct Props {
     struct Grown {
         double x = 0, y = 0;
         uint32_t first = 0, count = 0;
+        bool later = false;  // one of kNearTrees
     };
     std::vector<Grown> grown;
     // What burns in a stove or on a candle, or is hot (RoomFire::Kind): the middle of its drawing, and the row of the piece that is drawn before it.
@@ -135,6 +136,7 @@ struct Props {
         static constexpr double kFoot = 5.4, kAside = 15.2, kBack = 15.6, kFront = 18.6, kLow = 0.8, kHigh = 13.5, kBoardsHigh = 9;
         double left = 0, back = 0, right = 0, front = 0;
         bool boards = false;
+        double slope_aside = kAside, slope_front = kFront;
         double rise(double at_x, double at_y) const;  // below 0 beside it
         // The place of a corner after a part of the way up the slopes, and how high they are there
         struct Place { double x, y, z; };
@@ -146,12 +148,6 @@ struct Props {
         double find_row(double at_x, double drawn_y) const;
     };
     std::vector<Roof> roofs;
-    // Where its smoke comes out, and the foot of its house
-    struct Chimney {
-        double x = 0, y = 0, z = 0, foot = 0;
-        bool lower = false;
-    };
-    std::vector<Chimney> chimneys;
 
     const PropCell& cell(int plane, int column, int row) const;  // an empty one outside of the room
 
@@ -168,6 +164,9 @@ struct Props {
     bool find_spot(double at_x, double at_y, bool lower, Spot& spot) const;
     // The same for the roof of a house, which lies over everything that stands.
     bool find_roof(double at_x, double at_y, Spot& spot) const;
+
+    // Whether the dark in the way into the hut (houses.h) covers this place.
+    bool is_dark(double at_x, double at_y) const;
 
     // Whether a whole piece of this shape has its left end and its foot there.
     bool has_shape(ThingShape shape, double left, double foot, bool lower) const;

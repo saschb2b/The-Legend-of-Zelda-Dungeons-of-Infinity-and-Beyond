@@ -21,7 +21,6 @@ constexpr Style stones(uint32_t colour) {
     to.tint.colour = colour;
     to.tint.tones = 0.10f;
     to.tint.hues = 0.045f;
-    to.shape.cracked = 0.015f;
     return to;
 }
 
@@ -31,7 +30,7 @@ constexpr float kPale = 1;  // `full` where the drawing itself has little colour
 constexpr Style slabs(uint32_t colour) {
     Style to = stones(colour);
     to.laying.aside = 0.12f, to.laying.chipped = 0.06f, to.laying.lift = 0.12f, to.laying.tilt = 0.016f;
-    to.shape.bevel = 1.0f, to.shape.deep = 0.40f, to.shape.cracked = 0.05f;
+    to.shape.bevel = 1.0f, to.shape.deep = 0.40f;
     to.tint.rim = 0.06f, to.tint.shade = 0.16f;
     return to;
 }
@@ -43,7 +42,7 @@ constexpr Style cobbles(uint32_t colour) {
     laying.way = Style::kDrawn, laying.gap = -0.70f, laying.uneven = 0.35f, laying.far = 20, laying.aside = 1.8f, laying.sizes = 0.25f, laying.fewer = 0.07f;
     laying.round = 2.2f, laying.lift = 0.16f, laying.tilt = 0.035f;
     Style::Shape& shape = to.shape;
-    shape.bevel = 1.9f, shape.deep = 0.62f, shape.dome = 0.34f, shape.rough = 0.12f, shape.wobble = 0.30f, shape.cracked = 0.02f;
+    shape.bevel = 1.9f, shape.deep = 0.62f, shape.dome = 0.34f, shape.rough = 0.12f, shape.wobble = 0.30f;
     to.tint.hues = 0.05f, to.tint.rim = 0.07f, to.tint.shade = 0.24f;
     to.gloss = 0.34f, to.polish = 0.10f;
     to.joint = {0x302f33, 0x4e4a45, -0.5f, 0.12f, 0.30f, false, 0};
@@ -55,7 +54,7 @@ constexpr Style glazed(uint32_t colour) {
     Style::Laying& laying = to.laying;
     laying.way = Style::kDrawn, laying.gap = -0.35f, laying.uneven = 0.20f, laying.far = 20, laying.round = 1.0f, laying.broken = 0.5f, laying.lift = 0.06f, laying.tilt = 0.008f, laying.slant = 0.030f;
     Style::Shape& shape = to.shape;
-    shape.bevel = 1.1f, shape.deep = 0.34f, shape.dome = 0.10f, shape.rough = 0.03f, shape.wobble = 0.05f, shape.cracked = 0.02f, shape.carved = 0.14f;
+    shape.bevel = 1.1f, shape.deep = 0.34f, shape.dome = 0.10f, shape.rough = 0.03f, shape.wobble = 0.05f, shape.carved = 0.14f;
     to.tint.tones = 0.12f, to.tint.hues = 0.07f, to.tint.rim = 0.10f, to.tint.shade = 0.22f;
     to.gloss = 0.86f, to.polish = 0;
     to.joint = {0x2f3b40, 0x54646a, -0.45f, 0.06f, 0.20f, false, 0};
@@ -78,7 +77,7 @@ constexpr Style rocks(uint32_t colour) {
     Style::Laying& laying = to.laying;
     laying.way = Style::kDrawn, laying.gap = -0.10f, laying.uneven = 0.60f, laying.far = 20, laying.aside = 0.45f, laying.sizes = 0.05f, laying.round = 0.30f, laying.lift = 0.36f, laying.tilt = 0.050f;
     Style::Shape& shape = to.shape;
-    shape.bevel = 0.8f, shape.deep = 0.64f, shape.dome = 0, shape.rough = 0.12f, shape.wobble = 0.18f, shape.fold = 0.050f, shape.cracked = 0.03f, shape.carved = 0.70f;
+    shape.bevel = 0.8f, shape.deep = 0.64f, shape.dome = 0, shape.rough = 0.12f, shape.wobble = 0.18f, shape.fold = 0.050f, shape.carved = 0.70f;
     to.tint.tones = 0.13f, to.tint.rim = 0.11f, to.tint.shade = 0.24f, to.tint.line = 0.55f;
     to.gloss = 0.40f, to.polish = 0.15f;
     to.joint = {0x1f1e24, 0x36343d, -0.80f, 0.14f, 0.30f, false, 0};
@@ -91,8 +90,8 @@ constexpr Style marble(uint32_t colour) {
     Style::Laying& laying = to.laying;
     laying.gap = 0.50f, laying.uneven = 0, laying.round = 0.35f, laying.broken = 0.3f, laying.lift = 0.02f, laying.tilt = 0.003f;
     Style::Shape& shape = to.shape;
-    shape.bevel = 0.5f, shape.deep = 0.10f, shape.dome = 0, shape.rough = 0.012f, shape.wobble = 0.03f, shape.cracked = 0.01f;
-    to.tint.tones = 0.08f, to.tint.hues = 0.03f, to.tint.rim = 0.04f, to.tint.veins = 0.5f;
+    shape.bevel = 0.5f, shape.deep = 0.10f, shape.dome = 0, shape.rough = 0.012f, shape.wobble = 0.03f;
+    to.tint.tones = 0.08f, to.tint.hues = 0.03f, to.tint.rim = 0.04f, to.tint.clouds = 0.5f;
     to.gloss = 0.92f, to.polish = 0;
     to.joint = {0x56565f, 0x787884, -0.07f, 0.02f, 0.45f, false, 0.9f};
     return to;
@@ -129,22 +128,23 @@ constexpr Style::Weave kWeaves[Style::kAreas] = {
 constexpr Style make(int kind) {
     Style to;
     switch (kind) {
-        // The game's floors, area by area. Slate slabs with a light ring in every second one
+        // The game's floors, area by area. Slate slabs, small light ones between large dark ones with a light ring
         case Style::kCastle:
             to = slabs(0x667c83);
-            to.tint.hues = 0.02f, to.tint.full = kPale;
-            to.shape.frame = 2.4f, to.tint.band = 0.15f;
+            to.laying.inlaid = 1.1f;
+            to.tint.hues = 0.02f, to.tint.full = kPale, to.tint.own = 2.2f, to.tint.tones = 0.05f;
+            to.shape.ring = 2.3f, to.tint.band = 0.22f;
             to.joint.dark = 0x3a4f55, to.joint.light = 0x5e7479;
             return to;
-        // Rose tiles with a raised frame
+        // Rose tiles with a notched frame
         case Style::kRose:
             to = slabs(0x855858);
-            to.shape.frame = 1.9f, to.tint.band = 0.30f;
+            to.shape.frame = 1.6f, to.shape.notched = true, to.tint.band = 0.36f, to.tint.hues = 0.025f;
             to.joint.dark = 0x553938, to.joint.light = 0x7c5a57;
             return to;
         case Style::kCellar:
             to = cobbles(0x566d7b);
-            to.tint.full = kPale;
+            to.tint.full = 1.15f;  // what grows in its joints takes some of it
             to.laying.fewer = 0, to.laying.aside = 0.7f, to.laying.sizes = 0.12f;
             to.joint.dark = 0x20313a, to.joint.light = 0x3c4f5a;
             to.cover = kCellarMoss, to.damp = 1, to.pools = 0.34f, to.trickle = 1;
@@ -167,7 +167,7 @@ constexpr Style make(int kind) {
             to = stones(0x5f6c5f);
             to.laying.way = Style::kCourses, to.laying.seamless = true, to.laying.gap = 0, to.laying.uneven = 0, to.laying.round = 0, to.laying.lift = 0, to.laying.tilt = 0;
             to.laying.high = 16, to.laying.least = 16, to.laying.most = 32;
-            to.shape.deep = 0, to.shape.dome = 0, to.shape.rough = 0.10f, to.shape.wobble = 0, to.shape.cracked = 0.16f, to.shape.carved = 0.56f;
+            to.shape.deep = 0, to.shape.dome = 0, to.shape.rough = 0.10f, to.shape.wobble = 0, to.shape.carved = 0.56f;
             to.tint.tones = 0, to.tint.hues = 0, to.tint.line = 0.35f;
             to.gloss = 0.12f, to.polish = 0.22f;
             to.joint = {0x2b332b, 0x4d5749, -0.50f, 0.12f, 0.24f, true, 0};
@@ -180,7 +180,7 @@ constexpr Style make(int kind) {
         case Style::kSewers: case Style::kDrains:
             to = make(Style::kWoven);
             to.tint.colour = kind == Style::kSewers ? 0x43606f : 0x64503b;
-            to.shape.carved = 0.74f, to.shape.cracked = 0.10f, to.tint.line = 0.36f;
+            to.shape.carved = 0.74f, to.tint.line = 0.36f;
             to.gloss = 0.40f, to.polish = 0.10f, to.keeps = 0;
             to.tint.full = 0.80f;
             to.joint = {0x1b262c, 0x34424a, -0.55f, 0.12f, 0.24f, false, 0};
@@ -192,7 +192,7 @@ constexpr Style make(int kind) {
         case Style::kTiles:
             to = stones(0x6b6b72);
             to.laying.way = Style::kDrawn, to.laying.gap = -0.30f, to.laying.uneven = 0.30f, to.laying.round = 0.8f, to.laying.lift = 0.12f, to.laying.tilt = 0.014f;
-            to.shape.deep = 0.34f, to.shape.dome = 0.04f, to.shape.rough = 0.06f, to.shape.cracked = 0.03f;
+            to.shape.deep = 0.34f, to.shape.dome = 0.04f, to.shape.rough = 0.06f;
             to.gloss = 0.34f, to.polish = 0.20f;
             to.joint = {0x34333a, 0x5c5650, -0.50f, 0.10f, 0.24f, true, 0};
             to.sandy = true, to.keeps = 1;
@@ -236,30 +236,33 @@ constexpr Style make(int kind) {
         case Style::kBasalt:
             to = rocks(0x4a4c5c);
             to.tint.full = kPale;
-            to.joint.dark = 0x17171d, to.joint.light = 0x282830, to.joint.ember = 0.5f;
+            to.joint.dark = 0x17171d, to.joint.light = 0x282830;
             return to;
         // Red rock in lumps like clouds
         case Style::kVeined:
             to = rocks(0x743b3b);
-            to.laying.gap = -0.9f, to.laying.round = 2.2f;
-            to.shape.fold = 0.08f, to.shape.carved = 0.45f, to.tint.line = 0.22f;
-            to.joint = {0x2c1213, 0x4a2322, -0.80f, 0.14f, 0.30f, false, 0, 0.5f};
+            to.laying.gap = -1.0f, to.laying.round = 2.2f, to.laying.uneven = 0, to.laying.aside = 0, to.laying.sizes = 0, to.laying.traced = true;
+            to.laying.lift = 0.12f, to.laying.tilt = 0.016f;
+            to.shape.fold = 0, to.shape.carved = 0.45f, to.shape.wobble = 0;
+            to.tint.line = 0.30f, to.tint.tones = 0.06f, to.tint.hues = 0.015f;
+            to.joint = {0x2c1213, 0x4a2322, -0.80f, 0.14f, 0.30f, false, 0};
             return to;
-        // Wine red tiles with a light frame, and others whose corners are cut off by a line
+        // Wine red tiles with a notched frame, and others whose corners are cut off by lines
         case Style::kMarble:
             to = marble(0x5e2d2d);
             to.laying.way = Style::kDrawn, to.laying.gap = -0.10f;
-            to.shape.frame = 1.8f, to.tint.band = 0.34f, to.tint.veins = 0.25f;
+            to.shape.frame = 1.3f, to.shape.notched = true, to.tint.band = 0.52f, to.tint.clouds = 0.20f;
             to.joint = {0x3c1c1e, 0x5c3032, -0.22f, 0.04f, 0.45f, false, 0};
             return to;
         case Style::kInlaid:
             to = make(Style::kMarble);
             to.tint.colour = 0x482424;
-            to.shape.frame = 1.2f, to.tint.band = 0.75f, to.shape.eight = 9.1f;
+            to.shape.frame = 1.1f, to.shape.notched = false, to.shape.cornered = true, to.tint.band = 0.80f;
             return to;
         // Slate, laid like the scales of a fish
         case Style::kScales:
             to = scales(0x5e5e64);
+            to.verge = 3.0f;
             to.gloss = 0.30f;
             to.shape.rough = 0.08f, to.shape.wobble = 0.12f;
             to.laying.lift = 0.12f, to.laying.loose = 1;
@@ -269,7 +272,7 @@ constexpr Style make(int kind) {
         case Style::kPlates:
             to = slabs(0x5c5c60);
             to.laying.way = Style::kDrawn, to.laying.gap = 0.1f, to.laying.aside = 0, to.laying.chipped = 0, to.laying.whole = true;
-            to.shape.frame = 2.0f, to.tint.band = 0.20f;
+            to.shape.frame = 1.4f, to.shape.notched = true, to.tint.band = 0.42f;
             to.gloss = 0.42f;
             return to;
         // The plaza of the village, of a mint green stone. Moss and sand fill its joints.
@@ -277,7 +280,7 @@ constexpr Style make(int kind) {
             to = stones(0x93ad98);
             to.tint.full = 0.72f;
             to.laying.gap = 0.34f, to.laying.uneven = 0.40f, to.laying.far = 8.5f, to.laying.aside = 1.1f, to.laying.fewer = 0.10f, to.laying.round = 2.0f, to.laying.lift = 0.17f, to.laying.tilt = 0.030f;
-            to.shape.bevel = 1.3f, to.shape.deep = 0.46f, to.shape.dome = 0.10f, to.shape.rough = 0.13f, to.shape.wobble = 0.42f, to.shape.cracked = 0.03f;
+            to.shape.bevel = 1.3f, to.shape.deep = 0.46f, to.shape.dome = 0.10f, to.shape.rough = 0.13f, to.shape.wobble = 0.42f;
             to.tint.hues = 0.05f, to.tint.rim = 0.07f, to.tint.shade = 0.24f;
             to.gloss = 0.12f, to.polish = 0.10f;
             to.joint = {0x47573f, 0x6c8163, -0.5f, 0.12f, 0.60f, false, 0};
@@ -309,6 +312,8 @@ constexpr Style make(int kind) {
             to = slabs(0x8f9092);
             to.laying.way = Style::kDrawn, to.laying.gap = 0.1f, to.laying.aside = 0, to.laying.whole = true;
             to.shape.bevel = 1.2f, to.shape.deep = 0.55f, to.shape.disc = 4.4f;
+            to.tint.tones = 0.04f, to.tint.hues = 0.01f;
+            to.joint.dark = 0x2c2c2f, to.joint.light = 0x48484c;
             to.gloss = 0.22f;
             return to;
         case Style::kButton:
@@ -322,7 +327,7 @@ constexpr Style make(int kind) {
             to = stones(0x94693c);
             to.sort = Style::kWood;
             to.laying.way = Style::kCourses, to.laying.gap = 0.20f, to.laying.uneven = 0.60f, to.laying.round = 0.5f, to.laying.lift = 0.10f, to.laying.tilt = 0.004f, to.laying.least = 20, to.laying.most = 44;
-            to.shape.bevel = 0.7f, to.shape.deep = 0.34f, to.shape.dome = 0, to.shape.rough = 0.03f, to.shape.wobble = 0.03f, to.shape.cracked = 0;
+            to.shape.bevel = 0.7f, to.shape.deep = 0.34f, to.shape.dome = 0, to.shape.rough = 0.03f, to.shape.wobble = 0.03f;
             to.tint.hues = 0.05f, to.tint.rim = 0.04f, to.tint.shade = 0.30f;
             to.gloss = 0.16f, to.polish = 0.30f;
             to.joint = {0x1c1209, 0x342312, -1.0f, 0.05f, 0.20f, false, 0};
@@ -357,14 +362,14 @@ constexpr Style make(int kind) {
             to.moves = static_cast<uint8_t>(1 + kind - Style::kPieces);
             return to;
         case Style::kSwitch: case Style::kSwitchDown: case Style::kWarp: return soft(Style::kPiece);
-        case Style::kRug: return cloth(Style::kCloth, {0x82613c, 0x543d2a, 0x9b7a4c, 0x6a5038, 0, true});
-        case Style::kRugHem: return cloth(Style::kHem, {0x82613c, 0x543d2a, 0x9b7a4c, 0x6a5038, 0, true});
+        case Style::kRug: return cloth(Style::kCloth, {0x926d43, 0x614630, 0xab8654, 0x75583e, 0, true});
+        case Style::kRugHem: return cloth(Style::kHem, {0x926d43, 0x614630, 0xab8654, 0x75583e, 0, true});
         case Style::kArcade: return cloth(Style::kCloth, kDusk);
         case Style::kArcadeHem: return cloth(Style::kHem, kDusk);
         case Style::kWaxed:
             // Somebody polishes them every evening.
             to = marble(0x3a3a50);
-            to.tint.veins = 0.15f, to.tint.rim = 0.10f;
+            to.tint.clouds = 0.15f, to.tint.rim = 0.10f;
             to.shape.bevel = 0.8f, to.shape.deep = 0.16f;
             to.gloss = 0.96f;
             to.joint = {0x1b1a26, 0x272634, -0.30f, 0.05f, 0.35f, false, 0};

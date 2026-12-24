@@ -120,7 +120,7 @@ double Crown::open_at(int number, const Vector& at) const {
     return open;
 }
 
-// One that grows on a bough in this way from its middle, or a blossom.
+// One that grows on a bough in this way from its middle.
 void Crown::add_leaf(int number, int which, const Vector& way) {
     const auto chances = [&](int salt) { return chance(seed_ + 17, which, 220 + salt); };
     const Bough& bough = boughs_[static_cast<size_t>(number)];
@@ -148,16 +148,7 @@ void Crown::add_leaf(int number, int which, const Vector& way) {
     like.light = open * low;
     like.flex = tree_.soft;
     like.beside = std::clamp(dot(root - bough.middle, unit(cross(bough.hangs, eye_))) / bough.radius, -1.0, 1.0);
-    if (chances(8) < tree_.bloom) {
-        like.shape = PlantShape::kBlossom;
-        like.colours = tree_.blossoms;
-        like.own = std::clamp(0.20 + 0.50 * chances(7) + 0.50 * bough.tone + 0.15 * bough.ring, 0.0, 1.0);
-        const Vector faces = unit(way + down * (0.55 * (chances(9) - 0.35)) + beside * (0.7 * (chances(10) - 0.5)));
-        leaves_.add_blossom(like, root + way * (tree_.leaf * (0.10 + 0.22 * chances(11))), faces, tree_.leaf * (0.40 + 0.18 * chances(6)));
-        return;
-    }
     like.form = tree_.form;
-    if (tree_.turned > 0 && chances(12) < tree_.turned) like.colours = kTurnedColours;
     const double kind = chances(4);
     const bool young = chances(5) < 0.05 + 0.20 * edge * open + 0.10 * top;
     const double size = (young ? 0.62 : kind < 0.30 ? 0.74 : kind < 0.74 ? 1.0 : 1.26) * (1 - 0.12 * top) * (0.92 + 0.16 * chances(6));

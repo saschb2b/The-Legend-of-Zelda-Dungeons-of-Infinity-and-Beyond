@@ -160,8 +160,8 @@ public:
     int renderer() const { return renderer_; }  // which brings the room's picture to the window, or -1
     int intro() const { return intro_; }        // the night in front of the castle, or -1
 
-    // Before a picture: looks up the layers of the present room.
-    void begin();
+    // Before a picture, so many steps after the last one: looks up the layers of the present room.
+    void begin(int passed = 1);
     const ThingType& type_of(const Instance& instance) const { return types_[static_cast<size_t>(instance.object)]; }
     // An instance's sprite as it is drawn, with its origin from the upper left corner. All 0 without one.
     struct Size {
@@ -223,7 +223,8 @@ private:
     };
     const Known known_;
     const ArcadeScenes& games_;           // on the screens of the arcade
-    int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1;
+    int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
+        house_door_ = -1;
     int across_[2] = {};                  // the sprites of a cart that rolls to the left and to the right
     std::vector<ThingType> types_;        // of every object
     int form_objects_[kForms] = {};
@@ -254,6 +255,7 @@ private:
         bool seen;  // in this picture
     };
     std::vector<Gliding> gliding_;
+    int passed_ = 1;  // steps since the last picture
     double beats_ = 0;
 };
 

@@ -17,6 +17,7 @@
 
 namespace beyond {
 
+class Falls;
 class FigurePage;
 class Kinds;
 class PlantPage;
@@ -33,12 +34,13 @@ struct Frame {
     const PlantPage& plants;           // empty where every leaf is drawn
     int flat = 0;                      // the canvas with the flat pictures
     Density density;                   // of the scene
-    float time = 0;                    // counts the pictures
+    float time = 0;                    // counts the steps of the game (passed.h)
     double link_x = 0, link_y = 0;     // where the player walks
     bool has_link = false;
     const Trail& trail;                // where he has walked
     const Kinds* kinds = nullptr;      // there if this picture only says what everything is
     int floor = 0;                     // of the game, whose plants have a green of their own
+    const Falls* falls = nullptr;      // water that stands among the things, if there is any
 };
 
 // The same for the shaders of pictures that are drawn before there is any frame: the colours of the plants of a floor of the game, and those of an

@@ -20,8 +20,8 @@ public:
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), meshes_(graphics) {}
 
     void close();
-    // Once for every picture: moves the leaves.
-    void update();
+    // Once for every picture: moves the leaves as far as they get in so many steps.
+    void update(int passed);
     // Those that move have other pictures in the game. This draws them whole, onto the canvas of the flat pictures, which is the target.
     // The game's own shader darkens them like all others, where a room is dark.
     void lay(const Atlas& atlas, Structure& structure, bool upper);
@@ -41,7 +41,7 @@ private:
     template <typename Visit>
     void each(bool upper, Visit&& visit) const;
     const Leaf* leaf_of(const Doorway& doorway) const;  // nullptr if nothing is in the opening
-    void move(const Door& door);
+    void move(const Door& door, float by);
     void draw_way(const Frame& frame, const Doorway& doorway);
     void draw_opening(const Frame& frame, const Doorway& doorway);
     // The model of a leaf without what is over a line.

@@ -9,6 +9,7 @@
 #include "view/flat_kinds.h"
 #include "view/kinds.h"
 #include "view/laying.h"
+#include "view/passed.h"
 #include "view/read.h"
 #include "world/world.h"
 
@@ -205,11 +206,11 @@ bool HdView::begin_view() {
         lighting_.clear();
         effects_.clear();
     }
-    scene_.begin(x, y);
+    scene_.begin(x, y, passed_);
     // The view begins at the upper edge of a wall. The more of a room's end is open, the less it is lifted there.
     const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
     const double rim = here ? closed * std::clamp(1 - (y - here->top - 16) / 48, 0.0, 1.0) : 0;
-    scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : 0.15));
+    scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
     staging_.update(jumped_);
     const Stage& stage = staging_.stage();
     const Atlas& atlas = scene_.atlas;
@@ -217,7 +218,9 @@ bool HdView::begin_view() {
     workshop_.work({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + Atlas::kHeight},
                    stage.hides_rooms() ? Workshop::Sight::kNothing : sees_page_ ? Workshop::Sight::kPage : Workshop::Sight::kRooms);
     scene_.camera.come_near({}, 1);
-    scene_.camera.come_near(scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z), stage.near);
+    TiltedCamera::Point around = scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z);
+    around.y += (scene_.camera.height() - around.y) * stage.low;
+    scene_.camera.come_near(around, stage.near);
     effects_.begin(world_.steps_taken, scene_.camera);
     for (int i = 0; i < 4; i++) floors_[i] = world_.layers.find(kFloorLayers[i]);
     if (Instance* const pond = world_.first(pond_)) {
@@ -235,7 +238,9 @@ bool HdView::begin_view() {
 
 void HdView::begin_picture() {
     const bool on = ready() && global(wanted_, 0) > 0.5 && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
-    if (!shows_kinds_) pictures_++;
+    passed_ = on_ ? passed_since(steps_, world_.steps_taken) : 1;
+    steps_ = world_.steps_taken;
+    time_ += passed_;
     if (on_ && !on) {
         close();
         set_detail({});
@@ -256,10 +261,10 @@ void HdView::begin_picture() {
     on_ = true;
     set_detail({static_cast<float>(fitting_.finished.width) / (Scene::kWidth * kOwnScale),
                 static_cast<float>(fitting_.finished.height) / (Scene::kHeight * kOwnScale)});
-    things_.begin();
+    things_.begin(passed_);
     const Camera* const camera = world_.cameras.find(world_.room.views[kView].camera);
     const TiltedCamera::Point more = ahead();
-    if (camera) workshop_.begin(camera->x + more.x, camera->y + more.y, staging_.stage().hides_rooms());  // as in the last one
+    if (camera) workshop_.begin(camera->x + more.x, camera->y + more.y, staging_.stage().hides_rooms(), passed_);  // as in the last one
 }
 
 void HdView::before(const Layer& layer) {
@@ -468,10 +473,10 @@ void HdView::end() {
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) {
         return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order;
     });
-    effects_.end(stands_, pictures_);
+    effects_.end(stands_, time_);
     lighting_.guests = effects_.lamps();
-    lighting_.update(scene_.camera.x, scene_.camera.y, pictures_, staging_.stage());
-    lighting_.screens.update(stands_, static_cast<double>(pictures_), lighting_.open());
+    lighting_.update(scene_.camera.x, scene_.camera.y, time_, staging_.stage(), passed_);
+    lighting_.screens.update(stands_, static_cast<double>(time_), lighting_.open());
     focus();
     jumped_ = false;
 
@@ -489,7 +494,8 @@ void HdView::end() {
         for (double spent = 0; choice.unknown() && spent < kLongest;) spent += draw_timed();
         choice.decide();
         tested_ = true;
-    } else if (choice.wants_time() && scale_ == choice.scale() && pictures_ % kEvery == 0) {
+    } else if (choice.wants_time() && scale_ == choice.scale() && ++untimed_ >= kEvery) {
+        untimed_ = 0;
         draw_timed();
     } else {
         draw_picture();
@@ -506,7 +512,7 @@ void HdView::focus() {
     for (const Stand& stand : stands_) {
         if (stand.type->boss) boss = std::min(boss, row_of(stand.middle, stand.spot.y));
     }
-    lens_.focus(row_of(link->x, link->y), boss, lighting_.between_walls(), jumped_ ? 1 : 0.2);
+    lens_.focus(row_of(link->x, link->y), boss, lighting_.between_walls(), jumped_ ? 1 : eased(0.2, passed_));
 }
 
 // What runs on the machines that are in the picture, and their painted glass
@@ -521,12 +527,12 @@ void HdView::play_games() {
         if (has_glass(shape)) looks |= 1u << (stand.form->frame >> 4);
     }
     if (looks) games_.lay_glass(drawing_, looks);
-    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(pictures_), things_.beats());
+    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats());
 }
 
 void HdView::draw_picture() {
     const Instance* const link = world_.first(things_.link());
-    Scene::Contents contents{stands_, falls_, lighting_, staging_.stage(), effects_, pictures_, sky_, link != nullptr, link ? link->x : 0, link ? link->y : 0};
+    Scene::Contents contents{stands_, falls_, lighting_, staging_.stage(), effects_, time_, sky_, link != nullptr, link ? link->x : 0, link ? link->y : 0};
     contents.screens = {this, [](void* self) { static_cast<HdView*>(self)->play_games(); }};
     const float left = static_cast<float>(left_), top = static_cast<float>(top_);
     const Rectangle all{left, top, left + Scene::kWidth, top + Scene::kHeight};
@@ -544,17 +550,17 @@ void HdView::draw_picture() {
     }
     const double blur = global(blur_, 5) / 10;
     if (stage.stair.light > 0) {
-        stairwell_.look(stage, stands_, pictures_);
-        const int scene = scene_.draw_stair(stairwell_, pictures_);
-        lens_.draw({scene, stairwell_.camera(), stairwell_.lighting(), stairwell_.stage(), pictures_, blur}, all);
+        stairwell_.look(stage, stands_, time_);
+        const int scene = scene_.draw_stair(stairwell_, time_);
+        lens_.draw({scene, stairwell_.camera(), stairwell_.lighting(), stairwell_.stage(), time_, blur}, all);
         return;
     }
-    lens_.draw({scene_.draw(contents), scene_.camera, lighting_, stage, pictures_, blur}, all);
+    lens_.draw({scene_.draw(contents), scene_.camera, lighting_, stage, time_, blur}, all);
     const TiltedCamera::Point spot = scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z);
     constexpr int kBars = 16;  // two that are too thin to be seen (NovaSides_Light)
     const Size shown = shown_size();
     const bool beside = picture_.window_width() - shown.width >= kBars, above = picture_.window_height() - shown.height >= kBars;
-    fringe_.draw({stage.edges, scene_.camera, lighting_, static_cast<float>(pictures_ % 100000), beside, above}, static_cast<float>(spot.x) / Scene::kWidth,
+    fringe_.draw({stage.edges, scene_.camera, lighting_, static_cast<float>(time_ % 100000), beside, above, passed_}, static_cast<float>(spot.x) / Scene::kWidth,
                  static_cast<float>(spot.y) / Scene::kHeight, all);
 }
 

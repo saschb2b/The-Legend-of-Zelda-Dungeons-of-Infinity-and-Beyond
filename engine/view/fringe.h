@@ -23,6 +23,7 @@ public:
         const Lighting& lighting;
         float time;
         bool beside, above;  // whether there is black beside the picture, or above and below it
+        int passed = 1;      // steps since the last picture
     };
     void draw(const Now& now, float x, float y, const Rectangle& to);
 

@@ -50,6 +50,7 @@ Walls::Walls(const CellGrid& given, int depth, double lean)
 Walls::Walls(const CellGrid& given, const CellGrid& closed, bool tall, bool solid, const Walls* below)
     : Walls(given, tall ? kTallDepth : kDeep, 1) {
     below_ = below;
+    cliff_ = solid;
     base_ = tall ? static_cast<double>(kLowerFloor) : 0;
     high_ = kWallHeight - base_;
     band_ = kRim + 2 + depth_;

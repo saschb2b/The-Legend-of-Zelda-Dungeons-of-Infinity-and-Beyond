@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "view/matter.h"
 #include "view/own_chance.h"
@@ -25,8 +26,8 @@ double smooth(double from, double to, double x) {
 
 // --- The ground ------------------------------------------------------------------------------------------------------
 
-MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, double further)
-    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further) {
+MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, std::vector<Rectangle> hung, double further)
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further) {
     planter_.set_hue(wayside.hue);
 }
 
@@ -247,6 +248,12 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
     planter_.go_to(Meadow::kOnWalls, edge.z);
     const double way_x = edge.x1 - edge.x0, way_y = edge.y1 - edge.y0, length = std::fabs(way_x) + std::fabs(way_y);
     const Own place(edge.x0 + edge.x1, edge.y0 + edge.y1);
+    // Over the village the turf is short and dark, and only here and there some of it stands higher.
+    const double light = wayside_.still ? 0.42 : 1;
+    if (length < 1 && wayside_.still) {
+        if (place(0) < 0.20) planter_.add_blades(edge.x0 + (place(1) - 0.5) * 7, edge.y0 + (place(2) - 0.5) * 7, place.between(12, 2.0, 3.4), light);
+        return;
+    }
     if (length < 1) {
         constexpr int kCards = 4;
         for (int i = 0; i < kCards; i++) {
@@ -263,13 +270,14 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
         return;
     }
     // It hangs over here and there, and in other places the turf just ends. In the north nobody sees more than that end, so there blades hide it.
-    const int count = static_cast<int>(length / (edge.north ? 0.8 : 1.15));
+    // Between boulders there is not much room for it.
+    const int count = static_cast<int>(length / (edge.rocky ? 3.6 : edge.north ? 0.8 : 1.15));
     for (int i = 0; i < count; i++) {
         const double along = (i + place(40 + i)) / count, x = edge.x0 + way_x * along, y = edge.y0 + way_y * along;
         const double thick = smooth(0.34, 0.66, patches_.at(std::fmod(std::fabs(x) * 1.7, 256), std::fmod(std::fabs(y) * 1.7, 256)));
         if (place(140 + i) > (edge.north ? 0.7 : 0.35) + 0.65 * thick) continue;
         const double high = place.between(80 + i, 2.2, 5.0) * (0.75 + 0.5 * thick), aside = edge.north ? 0.2 + 2 * place(60 + i) : (place(60 + i) - 0.35) * 1.8;
-        planter_.add_blade(x - edge.out * 1.2 * place(160 + i), y + aside, high, edge.out * place.between(180 + i, 0.4, 3.2) + (place(100 + i) - 0.5) * 3.4, place.between(120 + i, 0.7, 1.0));
+        planter_.add_blade(x - edge.out * 1.2 * place(160 + i), y + aside, high, edge.out * place.between(180 + i, 0.4, 3.2) + (place(100 + i) - 0.5) * 3.4, place.between(120 + i, 0.7, 1.0), Planter::kGreen, light);
     }
     if (edge.out != 0 || edge.north) return;
     // From the south one would see the turf end in a line. What grows out of the rock right below breaks it, here more and there less.
@@ -279,7 +287,7 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
         if (place(220 + i) > 0.25 + 0.70 * thick) continue;
         const double below = place.between(240 + i, 0.5, 1.4 + 2.2 * thick);
         planter_.go_to(Meadow::kOnWalls, edge.z - below);
-        planter_.add_blade(x, edge.y0 + 0.4 + 0.24 * below, below + place.between(260 + i, 1.0, 2.6), (place(280 + i) - 0.5) * 4, place.between(300 + i, 0.7, 1.0));
+        planter_.add_blade(x, edge.y0 + 0.4 + 0.24 * below, below + place.between(260 + i, 1.0, 2.6), (place(280 + i) - 0.5) * 4, place.between(300 + i, 0.7, 1.0), Planter::kGreen, light);
     }
 }
 

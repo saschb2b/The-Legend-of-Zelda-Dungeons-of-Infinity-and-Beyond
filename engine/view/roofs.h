@@ -23,7 +23,8 @@ public:
     // as it is in the picture, because all skins would have to be drawn anew otherwise (structure.h).
     void lay();
     bool has_rampart() const { return has_rampart_; }  // whether the castle's outer wall is there, too
-    // Where the first top of a room lies there. Below 0 for one under the open sky.
+    // Where the first top of a room lies there. One under the open sky has none: then x is one of these, and y says whether its turf is still.
+    static constexpr float kUnderTheSky = -1, kOnRock = -2;
     struct Place {
         float x, y;
     };

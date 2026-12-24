@@ -111,7 +111,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oAghanim_NewBlueBall", &Effects::watch_energy_ball, 1},
     {"oAghanim_GravityBall", &Effects::watch_gravity_ball},
     {"oAghanim_MorphBall", &Effects::watch_dark_ball},
-    {"oLinkRevive", &Effects::watch_revival},
+    {"oLinkRevive", &Effects::watch_sword_beam},
     {"oCrystalEnd", &Effects::watch_last_crystals},
     {"oCastleWallDoor", &Effects::watch_wall_door},
     {"oCurtain", &Effects::watch_curtain},
@@ -140,7 +140,7 @@ Effects::Known::Known(Names& names)
       meets_across(names.number("WallCollide_X")), meets_down(names.number("WallCollide_Y")), revealed(names.number("Revealed")),
       unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
       beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")),
-      started(names.number("Started")) {}
+      started(names.number("Started")), christmas(names.number("Xmas")) {}
 
 Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting)
     : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone),
@@ -208,6 +208,8 @@ void Effects::clear() {
 bool Effects::is_still() const {
     return read_number(world_.scripts.globals().find(known_.paused), 0) > 0.5 && !shows_something();
 }
+
+bool Effects::is_christmas() const { return read_number(world_.scripts.globals().find(known_.christmas), 0) > 0.5; }
 
 // A medallion, the queen of the fairies, Zora, how he dies and comes back, the fire before his tent, or what he finds in a chest and holds up.
 bool Effects::shows_something() const {
@@ -327,7 +329,7 @@ void Effects::end(const std::vector<Stand>& stands, int64_t time) {
     bands_.step(flown_, pieces_);
     move_bolts();
     const int facing = link ? read_whole(link->find(known_.facing), 0) : 0;
-    storm_.step({camera_, pictures, passed_, lighting_, stands, link, facing});
+    storm_.step({camera_, pictures, elapsed_, lighting_, stands, link, facing});
     if (storm_.falls()) blow_leaves(pictures);
     dry(link, stands, facing);
     live(stands, link, pictures);

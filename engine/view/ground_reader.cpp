@@ -43,7 +43,7 @@ constexpr Known kKnown[] = {
 constexpr Known kRails[] = {{122, 76, 6, 4, Style::kNothing}};
 
 // Blood and bones, and those in the desert, which lie on the map of the walls
-constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
+constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}, {14, 88, 1, 1, Style::kNothing}, {17, 88, 1, 1, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
 
 // Stones that lie alone: their tiles, in pixels from there the middle of each and half its size, and its colour in the drawing.
 struct Single {
@@ -54,8 +54,11 @@ struct Single {
 constexpr Single kSingles[] = {
     {32, 80, 1, 1, Style::kSteps, 4.5f, 3.5f, 3.4f, 3.4f, 0x5d967a}, {32, 82, 1, 1, Style::kSteps, 4, 4, 3.7f, 3.7f, 0x659f80},
     {33, 80, 2, 2, Style::kSteps, 8, 8, 7.4f, 7.2f, 0xacb67e},       {30, 82, 2, 1, Style::kSteps, 8, 5, 7.2f, 2.9f, 0x9c9965},
-    {30, 83, 2, 1, Style::kSteps, 8, 3.1f, 7.2f, 2.9f, 0x9c9965},    {15, 80, 2, 1, Style::kDoorstep, 8, 3.7f, 7.4f, 3.4f, 0x649c80},
+    {30, 83, 2, 1, Style::kSteps, 8, 3.1f, 7.2f, 2.9f, 0x9c9965},    {15, 80, 2, 1, Style::kDoorstep, 8, 3.7f, 7.4f, 3.4f, 0x94d094},
+    {15, 88, 2, 1, Style::kDoorstep, 8, 3.7f, 7.4f, 3.4f, 0x94d094},
 };
+// The slabs of the village's garden paths. Each has an upper and a lower half, which also lie alone.
+constexpr Single kSlab = {30, 82, 2, 2, Style::kSteps, 8, 8, 7.3f, 6.5f, 0x9c9965};
 template <typename Rectangles>
 auto find_in(const Rectangles& all, int column, int row) {
     return std::find_if(std::begin(all), std::end(all), [&](const auto& one) { return column >= one.left && column < one.left + one.width && row >= one.top && row < one.top + one.height; });
@@ -210,7 +213,7 @@ public:
                 if (ground_.is_hidden(column, row)) continue;
                 const uint32_t tile = tile_at(tiles, map, column, row);
                 if (!tile) continue;
-                if (is_single_stone(tile)) add_single(tile, column, row);
+                if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
                 else if (which < 2 || is_part_of_ground(tile)) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
@@ -344,22 +347,27 @@ private:
     }
 
     // At its first tile
-    void add_single(uint32_t tile, int column, int row) {
-        const int left = static_cast<int>(tile & kTileNumber) % Sheet::kColumns, top = static_cast<int>(tile & kTileNumber) / Sheet::kColumns;
+    void add_single(const RoomTiles& tiles, int map, uint32_t tile, int column, int row) {
+        const auto is_at = [](uint32_t there, int left, int top) { return static_cast<int>(there & kTileNumber) == top * Sheet::kColumns + left; };
+        if (is_at(tile, kSlab.left, kSlab.top + 1) && is_at(tile_at(tiles, map, column, row - 1), kSlab.left, kSlab.top)) return;
+        if (is_at(tile, kSlab.left, kSlab.top) && is_at(tile_at(tiles, map, column, row + 1), kSlab.left, kSlab.top + 1)) return lay(kSlab, column, row);
         for (const Single& single : kSingles) {
-            if (single.left != left || single.top != top) continue;
-            GroundPlan::Stone stone;
-            stone.ground = single.ground;
-            stone.colour = single.colour >> 16 | (single.colour & 0xff00) | (single.colour & 255) << 16;
-            stone.x = static_cast<float>(column * kTile) + single.x;
-            stone.y = static_cast<float>(row * kTile) + single.y;
-            // Eight corners, between a box and an oval
-            for (const auto& [across, down] : {std::pair(-0.55f, -1.0f), {0.55f, -1.0f}, {1.0f, -0.5f}, {1.0f, 0.5f}, {0.55f, 1.0f}, {-0.55f, 1.0f}, {-1.0f, 0.5f}, {-1.0f, -0.5f}}) {
-                stone.corner_x[stone.corners] = stone.x + across * single.wide;
-                stone.corner_y[stone.corners++] = stone.y + down * single.tall;
-            }
-            ground_.stones.push_back(stone);
+            if (is_at(tile, single.left, single.top)) lay(single, column, row);
         }
+    }
+
+    void lay(const Single& single, int column, int row) {
+        GroundPlan::Stone stone;
+        stone.ground = single.ground;
+        stone.colour = single.colour >> 16 | (single.colour & 0xff00) | (single.colour & 255) << 16;
+        stone.x = static_cast<float>(column * kTile) + single.x;
+        stone.y = static_cast<float>(row * kTile) + single.y;
+        // Eight corners, between a box and an oval
+        for (const auto& [across, down] : {std::pair(-0.55f, -1.0f), {0.55f, -1.0f}, {1.0f, -0.5f}, {1.0f, 0.5f}, {0.55f, 1.0f}, {-0.55f, 1.0f}, {-1.0f, 0.5f}, {-1.0f, -0.5f}}) {
+            stone.corner_x[stone.corners] = stone.x + across * single.wide;
+            stone.corner_y[stone.corners++] = stone.y + down * single.tall;
+        }
+        ground_.stones.push_back(stone);
     }
 
     // Those that lie on this tile, unless they are there already.
@@ -522,6 +530,9 @@ void GroundReader::find_around(const RoomTiles& tiles) {
     if (!upper_) find(RoomTiles::kLava, [](uint32_t tile) { return tile != 0; }, ground_.fire);
     find(upper_ ? RoomTiles::kWater : RoomTiles::kWaterLower, [](uint32_t tile) { return is_in(kRails, tile); }, ground_.rails);
     const CellGrid& grid = cells_.grid;
+    if (upper_ && ground_.kinds[Style::kScales].is_there) {
+        for (int at = 0; at < tiles.columns * tiles.rows; at++) ground_.drops.push_back((grid.cell(at % tiles.columns + kRim, at / tiles.columns + kRim) & kCellRagged) != 0);
+    }
     ground_.walls.resize(static_cast<size_t>((tiles.columns + 2) * (tiles.rows + 2)));
     ground_.ways.resize(ground_.walls.size());
     const unsigned bits = upper_ ? kCellWall : kCellWall | kCellUnder | kCellCover;

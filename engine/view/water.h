@@ -21,7 +21,7 @@ namespace beyond {
 struct LiquidLook {
     float deep[4];     // its colour far from the shore, and how much it shines by itself
     float shallow[4];  // that near the shore, and how clear it is
-    float web[4];      // the light on its bed, and how much there is of it
+    float web[4];      // the light on its bed, and how much there is of it. 1 more if it is a net without gaps
     float stream[4];   // so far it runs in a step to the east and to the south, how rough it is, and how much foam it has
     float bed[4];      // whether stones and plants lie on it, whether its edge is of hewn stone, and how soon one loses sight of it
     float on;          // how much brighter it is than the floor around it where the room is dark
@@ -51,8 +51,9 @@ public:
     // The lava of all rooms in the picture.
     void draw_lava(const Frame& frame) const;
 
-    // What lies on a floor of a room.
+    // What lies on a floor of a room, and how it looks there.
     Liquid liquid_of(const RoomModel& room, bool upper) const;
+    const LiquidLook& look_in(const RoomModel& room, bool upper) const;
     int canvas() const { return canvases_[kShores]; }
     // A place in the room times the last two plus the first two is its place there, from 0 to 1.
     FloorPair::Mapping mapping(Place place) const;

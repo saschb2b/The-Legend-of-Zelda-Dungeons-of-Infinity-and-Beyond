@@ -27,15 +27,15 @@ public:
     void add_meadow(Planter& planter, bool is_fine) const;
 
 private:
-    void add_tree(PropBuilder& builder, const GroveTree& tree);
-    const std::vector<Corner>& leaves(LobeKind kind, int variant);
+    void add_tree(PropBuilder& builder, const GroveTree& tree, bool later);
+    const std::vector<Corner>& leaves(LobeKind kind, int variant, bool later);
 
     const PlantSight sight_;
     int step_ = 0;
     std::unique_ptr<WoodsBuilder> woods_;                // while the trees grow
     std::vector<GroveTree> trees_;                       // all of them
     std::vector<const GroveTree*> models_;               // and those that have every leaf
-    std::vector<Corner> leaves_[3][kLobeVariants], stem_;  // of which they are made
+    std::vector<Corner> leaves_[2][3][kLobeVariants], stem_;  // of which they are made. The second ones are for the game's camera
 };
 
 }  // namespace beyond
