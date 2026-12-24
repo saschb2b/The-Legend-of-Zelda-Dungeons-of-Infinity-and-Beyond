@@ -17,6 +17,7 @@ sprite sSwordSpinSpark          a new sprite needs size, origin, box and a pictu
   slices 0 2 0 5  0 0 0 0 1     nine-slice: widths left, top, right, bottom, then the modes left, top, right, bottom, middle
   picture 0 pictures/a.png      its first picture. An existing number is replaced, the next one is added
   pictures 4 pictures/b.png     all of its pictures at once: in rows from left to right, as many as fit into a row
+  apart                         this file stays a texture of its own, for a shader that reads around in it
 
 tileset Tileset
   tiles 321 322 477 478 pictures/c.png    these tiles are replaced, in the file they lie in rows from left to right
@@ -39,7 +40,8 @@ room Room_Menu
   height 300                    or width
   view 0 0 -38 400 300 1600 1200    number, x, y, width, height, width and height of its port
 
-file touch/controls.png         the program itself reads this one: the buttons on touch screens
+file touch/controls.png         comes along as it is. Scripts read it like a file of the game, for example with sprite_add,
+                                buffer_load and file_exists. The program reads this one itself: the buttons on touch screens
 ```
 
 - An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
@@ -49,13 +51,14 @@ file touch/controls.png         the program itself reads this one: the buttons o
 
 ## In the program
 
-`add_additions` (`data/additions.h`) puts a pack into a `Game` right after `load_game` has read the original. Both together are one `Game`: numbers, names and lists as if they came from one file. The bytes of the pack and the texts that were put together live in it (`pack`, `made`).
+`add_additions` (`data/additions.h`) puts a pack into a `Game` right after `load_game` has read the original. Both together are one `Game`: numbers, names and lists as if they came from one file. The texts that were put together live in it (`made`), and the bytes of the pack too if nobody else keeps them (`pack`).
 
-- Every new picture gets a texture page of its own size. `draw/` puts all pages together on its one large texture, so a new sprite between two old ones costs no drawing call. With today's 688 pictures 1864 of its 2048 rows are in use.
+- Every new picture gets a texture page of its own size. `draw/` puts all pages together on its one large texture, so a new sprite between two old ones costs no drawing call. With today's 688 pictures 1864 of its 2048 rows are in use. Only a file of a sprite with `apart` stays as it is.
 - New pictures keep their empty border, as in the recorded game. The game shows its buttons so small that pixels of the screen lie exactly between two pixels of the picture. There rounding decides, and it only decides the same with the same corners. Cut to the visible part the buttons even lost their last row and column. Text leaves the border out, `TextureItem::empty_left` and the others say how wide it is.
 - Replaced tiles are painted over the old ones on the page of their tile set (`Texture::patches`, `read_page` gives the result). A tile map is drawn as before, with one call.
 - A new sound lies in the pack, whatever its `group` is. That only says which volume it follows. `Sound::file_group` says which file holds the sound: 0 for the game file and the pack.
 - A sprite of the original that gets another `size` or `box` loses its masks and collides as that box.
+- A `file` is there for every function that reads files (`Files::set_added`). One of the same name in the save folder goes first, one in the game folder does not.
 - `view` changes the numbers of a view. Whether it is in use stays as it is in the original.
 - Every line is checked again, also against the game: kinds, names, numbers, missing files, wrong pictures. A mistake ends the start with one line like `beyond.pack cannot be used: additions.txt:148: …`.
 - It takes 2 to 4 ms on a PC. Unpacking the pictures is most of it. Making the textures takes as long as before.

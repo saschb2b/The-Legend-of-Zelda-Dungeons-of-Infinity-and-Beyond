@@ -153,7 +153,7 @@ void Drawing::sprite(int sprite, double picture, double x, double y) {
 
 void Drawing::sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour,
                          double alpha) {
-    if (sprite_filter.leaves_out && sprite_filter.leaves_out(sprite_filter.self, sprite, x, y)) return;
+    if (filter.leaves_out && filter.leaves_out(filter.self, sprite, x, y)) return;
     const Sprite* one = find_sprite(sprite);
     if (one) sprite_around(sprite, picture, x, y, one->origin_x, one->origin_y, xscale, yscale, angle, colour, alpha);
 }
@@ -189,6 +189,7 @@ void Drawing::sprite_stretched_ext(int sprite, double picture, double x, double 
                                    double alpha) {
     const Sprite* one = find_sprite(sprite);
     if (!one) return;
+    if (filter.leaves_out && filter.leaves_out(filter.self, sprite, x + one->origin_x * width / one->width, y + one->origin_y * height / one->height)) return;
     const float wide = static_cast<float>(width), high = static_cast<float>(height);
     whole(*one, picture_of(*one, picture), wide, high, {0, wide / static_cast<float>(one->width)},
           {0, high / static_cast<float>(one->height)}, place_at(x, y, 0, blend(colour, alpha)));

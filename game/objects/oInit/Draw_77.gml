@@ -1,7 +1,8 @@
 if(Init){
 	Init = false;
+	NovaLoading_Draw(); //The room ends here, so this last picture has no Draw GUI.
 	INIT();
-	if(!window_get_fullscreen()) window_set_fullscreen(true);
+	NovaFullScreen_Start();
 	instance_destroy(id);
 	room_goto_next();
 }

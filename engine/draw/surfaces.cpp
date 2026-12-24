@@ -22,11 +22,10 @@ void Drawing::surface_part_ext(int surface, double left, double top, double widt
                                double yscale, int colour, double alpha) {
     if (!graphics.is_surface(surface)) return;
     // It is not cut to the surface: beyond the edge the last pixels go on.
-    const float u = 1 / static_cast<float>(graphics.width(surface)), v = 1 / static_cast<float>(graphics.height(surface));
     const float x1 = static_cast<float>(left), y1 = static_cast<float>(top);
     const float wide = static_cast<float>(width), high = static_cast<float>(height);
     quad(surface, {0, 0, wide * static_cast<float>(xscale), high * static_cast<float>(yscale)},
-         {x1 * u, y1 * v, (x1 + wide) * u, (y1 + high) * v}, place_at(x, y, 0, blend(colour, alpha)));
+         graphics.share(surface, {x1, y1, x1 + wide, y1 + high}), place_at(x, y, 0, blend(colour, alpha)));
 }
 
 void Drawing::surface_stretched(int surface, double x, double y, double width, double height) {

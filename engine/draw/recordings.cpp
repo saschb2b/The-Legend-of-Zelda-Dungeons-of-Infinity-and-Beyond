@@ -1,5 +1,6 @@
 // The part of Graphics that keeps what is drawn for later.
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "draw/graphics.h"
@@ -27,12 +28,14 @@ void Graphics::release_recordings() {
     free_spares_ = spare_surfaces_.size();
 }
 
+bool Graphics::have_same_view(uint32_t one, uint32_t other) const {
+    const Matrices &a = matrices_[one], &b = matrices_[other];
+    return std::memcmp(&a.view, &b.view, sizeof a.view) == 0 && std::memcmp(&a.projection, &b.projection, sizeof a.projection) == 0;
+}
+
 void Graphics::draw_recording(const Recording& recording, const Retouch& retouch) {
     if (matrices_changed_) note_matrices();
     const uint32_t present = state_.matrices;
-    const auto same_view = [&](const Matrices& a, const Matrices& b) {
-        return std::memcmp(&a.view, &b.view, sizeof a.view) == 0 && std::memcmp(&a.projection, &b.projection, sizeof a.projection) == 0;
-    };
     for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
         Command& kept = recorded_[i];
         if (kept.kind == Command::kDone) continue;
@@ -56,7 +59,7 @@ void Graphics::draw_recording(const Recording& recording, const Retouch& retouch
         } else if (retouch.blending == Retouch::kNewAlpha) {
             std::copy_n(state_.factors + 2, 2, state.factors + 2);
         }
-        if (same_view(matrices_[state.matrices], matrices_[recording.matrices])) {
+        if (have_same_view(state.matrices, recording.matrices)) {
             const Matrix view = matrices_[present].view, projection = matrices_[present].projection, world = matrices_[state.matrices].world;
             note_matrices(view, projection, world);
             state.matrices = static_cast<uint32_t>(matrices_.size() - 1);
@@ -113,6 +116,59 @@ void Graphics::draw_shapes(const Recording& recording, const Matrix& move, uint3
                      from->u, from->v};
         }
     }
+}
+
+Graphics::Extent Graphics::extent_of(const Recording& recording, int shader, int cover) const {
+    constexpr float kLittle = 1.0f / 32;
+    Extent extent;
+    float largest = -1, first_x = 0, first_y = 0;
+    const auto are_apart = [](float a, float b) { return std::fabs(a - b - std::round(a - b)) > kLittle; };
+    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+        const Command& kept = recorded_[i];
+        if (kept.kind == Command::kDone || kept.kind == Command::kClear || kept.state.target != recording.target) continue;
+        if (kept.kind != Command::kQuads || !have_same_view(kept.state.matrices, recording.matrices)) {
+            extent.whole = false;
+            continue;
+        }
+        extent.adds = extent.adds || kept.state.factors[1] == gl::kOne;
+        const bool is_veiled = cover >= 0 && kept.state.shader == shader;
+        if (is_veiled) {
+            float covers;
+            std::memcpy(&covers, &uniform_values_[uniform_places_[kept.state.uniforms + index(cover)]], sizeof covers);
+            extent.seen = std::max(extent.seen, covers);
+        }
+        const float* const world = matrices_[kept.state.matrices].world.at;
+        const Texture& texture = textures_[index(kept.state.textures[0])];
+        const Vertex* const end = vertices_.data() + kept.first + kept.count;
+        for (const Vertex* corner = vertices_.data() + kept.first; corner < end; corner += 4) {
+            float x[4], y[4];
+            if (!is_veiled) extent.seen = std::max(extent.seen, static_cast<float>(corner->colour >> 24) / 255);
+            for (int j = 0; j < 4; j++) {
+                x[j] = corner[j].x * world[0] + corner[j].y * world[4] + world[12];
+                y[j] = corner[j].x * world[1] + corner[j].y * world[5] + world[13];
+            }
+            const auto [left, right] = std::minmax({x[0], x[1], x[2], x[3]});
+            const auto [top, bottom] = std::minmax({y[0], y[1], y[2], y[3]});
+            if (largest < 0) {
+                extent.part = {left, top, right, bottom};
+                first_x = left;
+                first_y = top;
+            }
+            Rectangle& part = extent.part;
+            part = {std::min(part.left, left), std::min(part.top, top), std::max(part.right, right), std::max(part.bottom, bottom)};
+            // A single pixel of a picture stands for one colour.
+            const float across = std::fabs(corner[1].u - corner[0].u) * static_cast<float>(texture.width);
+            const float down = std::fabs(corner[3].v - corner[0].v) * static_cast<float>(texture.height);
+            const bool coloured = across + down < kLittle, straight = std::fabs(x[0] - x[3]) + std::fabs(y[0] - y[1]) < kLittle;
+            const bool as_it_is = coloured || std::fabs(across - right + left) + std::fabs(down - bottom + top) < 2 * kLittle;
+            extent.even = extent.even && straight && as_it_is && !are_apart(left, first_x) && !are_apart(top, first_y);
+            if ((right - left) * (bottom - top) <= largest) continue;
+            largest = (right - left) * (bottom - top);
+            extent.grid_x = left;
+            extent.grid_y = top;
+        }
+    }
+    return extent;
 }
 
 }  // namespace beyond

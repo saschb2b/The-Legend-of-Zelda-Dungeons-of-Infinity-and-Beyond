@@ -126,7 +126,7 @@ struct Tester {
 
     // Broken off somewhere: an older file stays, nothing else does. The same Setup can go on from there.
     void check_broken(int rounds) {
-        Dice dice;
+        TestDice dice;
         const std::vector<uint8_t> older = bytes_of("an older file");
         for (int round = 0; round < rounds; round++) {
             const std::vector<uint8_t>& source = round % 2 ? package.file : package.zip;
@@ -152,7 +152,7 @@ struct Tester {
 
     // One byte is wrong. Either somebody notices, or it did not matter.
     void check_changed(int rounds) {
-        Dice dice;
+        TestDice dice;
         int noticed = 0;
         for (int round = 0; round < rounds; round++) {
             std::vector<uint8_t>& source = const_cast<std::vector<uint8_t>&>(round % 2 ? package.file : package.zip);
@@ -201,7 +201,7 @@ struct Tester {
 };
 
 std::vector<uint8_t> noise(size_t size, uint32_t seed) {
-    Dice dice{seed};
+    TestDice dice{seed};
     std::vector<uint8_t> bytes(size);
     for (uint8_t& byte : bytes) byte = static_cast<uint8_t>(dice.below(3) ? 'a' + dice.below(8) : dice.roll());
     return bytes;

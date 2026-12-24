@@ -11,15 +11,13 @@
 namespace beyond {
 
 struct Lamp {
-    // The light comes from a place this far above the flame, so that it reaches the wall which the flame hangs on.
-    static constexpr float kAbove = 15;
-    float x = 0, y = 0, z = 0;  // of that place in the room, z over the upper floor
+    float x = 0, y = 0, z = 0;  // in the room, z over the upper floor
     float reach = 1;            // pixels to where nothing of it arrives any more
     Colour colour;
     float halo = 0;             // how much the air around it shines
     bool flame = false;         // has embers
     bool casts = false;         // shadows
-    bool on_scenery = false;    // stands on a table or the like, so it throws no shadow of scenery
+    bool on_scenery = false;    // stands on a table or the like, which must not throw a shadow then
 
     // How much of its light arrives at a point, from 0 to 1, and the way to it over the floor.
     struct Arrival {
@@ -32,7 +30,7 @@ struct Lamp {
 class Lamps {
 public:
     static constexpr int kMost = 8;     // that light a picture
-    static constexpr int kShadows = 3;  // of these throw shadows, and stand in the first places
+    static constexpr int kShadows = 4;  // of these throw shadows, and stand in the first places
 
     // At the beginning of a picture. After a jump of the camera nothing fades.
     void begin(bool jumped);

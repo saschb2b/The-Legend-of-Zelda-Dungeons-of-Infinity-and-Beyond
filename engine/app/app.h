@@ -4,7 +4,9 @@
 #include <cstdint>
 #include <string>
 
+#include "app/film.h"
 #include "app/options.h"
+#include "app/pack.h"
 #include "app/play.h"
 #include "app/screen.h"
 #include "app/timings.h"
@@ -22,7 +24,7 @@ public:
     enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3 };
 
     // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
-    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, scripts} {}
+    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, pack_, scripts} {}
 
     // Reads the command line and starts everything. Gives kGoesOn if frame() is to be called now, otherwise the exit code.
     int start(int count, char** arguments);
@@ -37,9 +39,10 @@ private:
     void step();
     void show();
     void draw_touch();
-    void save_shot(int64_t step);
+    void save_picture(int64_t step);
 
     Options options_;
+    Pack pack_;
     Files files_;
     Window window_;
     Input input_;
@@ -47,6 +50,7 @@ private:
     SoundDevice sound_;
     Screen screen_;
     TouchPicture touch_picture_;
+    Film film_{options_.film};
     Timings timings_;
     Play play_;
     Play::Program program_;

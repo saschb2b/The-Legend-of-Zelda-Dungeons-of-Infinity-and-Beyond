@@ -1,0 +1,141 @@
+#include "app/arrival.h"
+
+#include <algorithm>
+#include <ctime>
+#include <utility>
+
+#include "core/log.h"
+#include "system/clock.h"
+#include "system/files.h"
+
+namespace beyond {
+
+namespace {
+
+constexpr size_t kPiece = 64 * 1024;
+
+// "3 January 2021", as the device sees it.
+std::string today() {
+    constexpr const char* kMonths[] = {"January", "February", "March",     "April",   "May",      "June",
+                                       "July",    "August",   "September", "October", "November", "December"};
+    const time_t now = time(nullptr);
+    const tm* const date = localtime(&now);
+    return date ? std::to_string(date->tm_mday) + " " + kMonths[date->tm_mon] + " " + std::to_string(date->tm_year + 1900) : "nothing";
+}
+
+}  // namespace
+
+Arrival::Arrival(Request request) : request_(std::move(request)), start_({request_.folder, request_.fingers}) {}
+
+bool Arrival::is_there(const std::string& folder, const OriginalGame& original) {
+    return file_size(folder + "/" + Files::kPackage) == original.size;
+}
+
+void Arrival::press() { start_.pressed(Clock::now()); }
+
+bool Arrival::work(double seconds) {
+    const double end = Clock::now() + seconds;
+    switch (start_.next(Clock::now())) {
+        case FirstStart::kBegin: begin(); break;
+        case FirstStart::kContinue:
+            download_.start(request_.address, setup_->received());
+            loads_ = true;
+            break;
+        case FirstStart::kNothing: break;
+    }
+    while (loads_ && Clock::now() < end && take()) {
+    }
+    return !done_;
+}
+
+// A package that lies there already.
+std::string Arrival::find_package() const {
+    std::vector<std::string> places = {request_.folder + "/zeldadoi.zip"};
+#if defined(__ANDROID__)
+    places.push_back(request_.folder + "/port.zip");  // up to version 2.2.4
+#endif
+    if (!request_.beside_program.empty()) places.push_back(request_.beside_program + "/zeldadoi.zip");
+    for (const std::string& place : places) {
+        if (!refused_ && file_size(place) > 0) return place;
+    }
+    return {};
+}
+
+void Arrival::begin() {
+    std::string error;
+    setup_.reset();
+    make_folder(request_.folder, error);
+    if (!lock_.take(request_.folder)) return start_.failed(FirstStart::Failure::kBusy, Clock::now());
+    if (is_there(request_.folder, request_.original)) {  // the other program has brought it
+        done_ = true;
+        return;
+    }
+    remove_file(request_.folder + "/" + Files::kPackage + ".new");  // of an earlier start that ended early
+    const uint64_t free = free_space(request_.folder);
+    if (free < request_.original.size) return start_.failed(FirstStart::Failure::kNoSpace, Clock::now(), {}, free);
+    package_ = find_package();
+    start_.takes(package_.empty() ? FirstStart::kNetwork : FirstStart::kFile);
+    setup_.emplace(request_.original);
+    if (!setup_->start(request_.folder, error)) return fail(error);
+    if (package_.empty()) download_.start(request_.address);
+    else if (!file_.open(package_)) return fail(package_ + " cannot be read");
+    loads_ = true;
+}
+
+// The next piece. False if there is none at the moment, or no more.
+bool Arrival::take() {
+    Bytes bytes;
+    bool ended = false;
+    if (package_.empty()) {
+        bytes = download_.take(kPiece);
+        ended = !download_.running();
+    } else {
+        const uint64_t at = setup_->received();
+        piece_.resize(static_cast<size_t>(std::min<uint64_t>(kPiece, file_.size() - at)));
+        ended = piece_.empty() || !file_.read(at, piece_.data(), piece_.size());
+        if (!ended) bytes = {piece_.data(), piece_.size()};
+    }
+    std::string error;
+    if (bytes.size > 0 && !setup_->put(bytes, error)) {
+        fail(error);
+        return false;
+    }
+    start_.arrived(setup_->received(), setup_->expected());
+    const Download::Problem problem = package_.empty() ? download_.problem() : Download::Problem::kNone;
+    if (setup_->progress() >= 1 || (ended && problem == Download::Problem::kNone)) {
+        finish();
+    } else if (ended) {
+        loads_ = false;
+        start_.broke_off(problem, today(), Clock::now());
+    }
+    return loads_ && bytes.size > 0;
+}
+
+void Arrival::finish() {
+    std::string error;
+    if (!setup_->finish(error)) return fail(error);
+    loads_ = false;
+    done_ = true;
+    setup_.reset();
+    download_.stop();
+    file_.close();
+    lock_.let_go();
+    // The game needs it no longer. What lies beside the program belongs to the player.
+    if (package_.compare(0, request_.folder.size() + 1, request_.folder + "/") == 0) remove_file(package_);
+}
+
+void Arrival::fail(const std::string& error) {
+    constexpr uint64_t kLittle = 1024 * 1024;
+    log_line("%s", error.c_str());
+    const bool cannot_write = setup_->cannot_write();
+    setup_.reset();  // and with it what it has written
+    loads_ = false;
+    download_.stop();
+    refused_ = refused_ || (!cannot_write && !package_.empty());
+    if (!cannot_write) return start_.failed(FirstStart::Failure::kWrongFile, Clock::now());
+    const uint64_t free = free_space(request_.folder);
+    if (free < request_.original.size + kLittle) return start_.failed(FirstStart::Failure::kNoSpace, Clock::now(), {}, free);
+    start_.failed(FirstStart::Failure::kNoWriting, Clock::now(), error.substr(error.rfind(": ") == error.npos ? 0 : error.rfind(": ") + 2));
+}
+
+}  // namespace beyond

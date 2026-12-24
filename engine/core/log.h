@@ -1,10 +1,17 @@
-// Messages for people. The standard output belongs to the results that a command asks for, so these go to the error output.
+// Messages for people. The standard output belongs to the results that a command asks for, so these go to the error output, and into
+// a file as soon as the program has one for them.
 #pragma once
 
 #include <cstdarg>
 #include <cstdio>
 
 namespace beyond {
+
+// That file, nullptr without one. Whoever sets it owns it.
+inline FILE*& log_file() {
+    static FILE* file = nullptr;
+    return file;
+}
 
 // Writes one line, with a format like printf and without a line break at its end.
 #if defined(__MINGW_PRINTF_FORMAT)  // Windows has two kinds of formats, and only one of them knows %zu. This is the one in use
@@ -13,11 +20,16 @@ __attribute__((format(__MINGW_PRINTF_FORMAT, 1, 2)))
 __attribute__((format(printf, 1, 2)))
 #endif
 inline void log_line(const char* format, ...) {
-    va_list arguments;
-    va_start(arguments, format);
-    vfprintf(stderr, format, arguments);
-    va_end(arguments);
-    fputc('\n', stderr);
+    FILE* const files[] = {stderr, log_file()};
+    for (FILE* const to : files) {
+        if (!to) continue;
+        va_list arguments;
+        va_start(arguments, format);
+        vfprintf(to, format, arguments);
+        va_end(arguments);
+        fputc('\n', to);
+        fflush(to);  // a program that crashes would take it along
+    }
 }
 
 }  // namespace beyond

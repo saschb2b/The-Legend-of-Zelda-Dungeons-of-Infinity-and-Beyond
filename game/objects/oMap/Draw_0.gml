@@ -1,3 +1,5 @@
+if(HD) exit; //the page lies over the finished picture, see NovaMap_DrawOver
+
 draw_set_alpha(Alpha / 2.2);
 draw_set_color(c_black)
 draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W - 1, oCamera.Y + CAM_H - 1, false);

@@ -69,7 +69,7 @@ enum Use : uint8_t { kHoldsArray = 1, kHoldsArrays = 2, kHoldsOwner = 4 };
 
 namespace beyond {
 struct Engine {
-    Dice dice;
+    TestDice dice;
     World world;
     size_t oddness = 100;          // so many of a hundred values make no sense at all. With fewer the scripts get further
     std::vector<Name> used;        // the variables that the running piece of code uses

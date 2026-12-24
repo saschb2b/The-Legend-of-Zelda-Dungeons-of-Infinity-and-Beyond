@@ -247,6 +247,8 @@ void test_mistakes(const std::string& original, Failures& failures) {
         {"sprite sNew\n  size 4 4\n  box 0 0 3 3\n  pictures 2 a.png\n", "additions.txt:1: a new sprite needs \"origin\""},
         {"sprite sNew\n  size 4 4\n  origin 1 2\n  pictures 2 a.png\n", "additions.txt:1: a new sprite needs \"box\""},
         {"sprite sNew\n  size 4 4\n  origin 1 2\n  box 0 0 3 3\n", "additions.txt:1: a new sprite needs a picture"},
+        {sprite + "  apart\n", ""},
+        {sprite + "  apart 1\n", "additions.txt:6: apart needs 0 values"},
         {sprite + "  origin 1 2\n", "additions.txt:6: origin stands here twice"},
         {sprite + "  colour 1\n", "additions.txt:6: \"colour\" is no setting of a sprite"},
         {sprite + "  speed\n", "additions.txt:6: speed needs 1 value"},
@@ -320,17 +322,16 @@ void test_mistakes(const std::string& original, Failures& failures) {
         failures.check(!load(original, nothing, game, error) && !error.empty(), "this is no pack");
         printf("%s\n", error.c_str());
     }
-    std::vector<uint8_t> contents;
+    Game game;
     std::string error;
-    const std::vector<uint8_t> good = pack("file text\n");
-    failures.check(read_added_file(view(good), "text", contents, error) && contents == bytes_of("void main() {}"), "read_added_file");
-    failures.check(!read_added_file(view(good), "nothing", contents, error) && !error.empty(), "read_added_file without a file");
+    failures.check(load(original, pack("file text\nfile a.png\n"), game, error) && game.added_files == std::vector<std::string>{"text", "a.png"}, "the files for scripts");
 }
 
 std::string list_of(const std::vector<uint8_t>& pack) {
+    Archive archive;
     std::vector<uint8_t> list;
     std::string error;
-    read_added_file(view(pack), "additions.txt", list, error);
+    if (archive.open(view(pack), error) && archive.find("additions.txt")) archive.read(*archive.find("additions.txt"), list, error);
     return {list.begin(), list.end()};
 }
 
@@ -385,7 +386,7 @@ void test_every_line(const std::string& original, const std::vector<uint8_t>& pa
 }
 
 void test_random_changes(const std::string& original, const std::vector<uint8_t>& pack, int rounds, Failures& failures) {
-    Dice dice;
+    TestDice dice;
     const std::string list = list_of(pack);
     const std::vector<std::string> lines = split(list, '\n');
     int refused = 0;

@@ -70,6 +70,8 @@ function NovaContextUpdate(seconds) {
     var label = NovaContextAction();
     // Link finishes lifting before the button can throw.
     if (label == "" && oLink.State == LinkState.PickUp && instance_exists(oLink.ItemHolding) && motion.label == "LIFT") label = "LIFT";
+    // Over the HD-2D picture the thing in a shop has its name and its price
+    if (label == "INSPECT" && NovaHD_On()) label = NovaPrices_Before(label);
     NovaContextAdvance(motion, label, seconds);
 }
 

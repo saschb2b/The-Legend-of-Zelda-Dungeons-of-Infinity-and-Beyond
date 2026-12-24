@@ -99,7 +99,7 @@ void recall_quality(Engine& engine) {
     const std::string* const text = settings.find(kSection, kKey);
     QualityChoice::Found found;
     int quality = 0;
-    if (text && std::sscanf(text->c_str(), "%d %d", &quality, &found.scale) == 2 && quality >= 1 && quality <= kQualities) {
+    if (text && std::sscanf(text->c_str(), "%d %d %d", &quality, &found.scale, &found.fine) >= 2 && quality >= 1 && quality <= kQualities) {
         found.quality = static_cast<Quality>(quality - 1);
     } else {
         found = {};
@@ -111,7 +111,8 @@ void keep_quality(Engine& engine) {
     QualityChoice::Found found;
     if (!engine.hd_view.choice.take_news(found)) return;
     Ini settings = read_settings(engine);
-    settings.set(kSection, kKey, std::to_string(static_cast<int>(found.quality) + 1) + " " + std::to_string(found.scale));
+    const std::string quality = std::to_string(static_cast<int>(found.quality) + 1);
+    settings.set(kSection, kKey, quality + " " + std::to_string(found.scale) + " " + std::to_string(found.fine));
     const std::string text = settings.text();
     std::string error;
     if (!engine.files.write(kSettings, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error)) log_line("%s", error.c_str());

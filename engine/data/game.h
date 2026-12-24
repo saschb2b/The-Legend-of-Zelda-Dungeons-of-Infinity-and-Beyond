@@ -60,6 +60,7 @@ struct Game {
         int width = 0, height = 0;           // as the PNG file says
         Bytes file;                          // PNG, or nothing for a page that only has patches
         std::vector<Patch> patches;
+        bool apart = false;                  // it shall not lie on one large texture with others
     };
 
     struct NineSlice {
@@ -363,7 +364,8 @@ struct Game {
 
     std::vector<uint8_t> file;               // all bytes of the file. Addresses count from its beginning
     Bytes bytes() const { return {file.data(), file.size()}; }
-    std::vector<uint8_t> pack;               // all bytes of the additions. Empty without any
+    std::vector<uint8_t> pack;               // all bytes of the additions, if they belong to the game
+    std::vector<std::string> added_files;    // files in it that scripts and the program read like all others (system/files.h)
     std::vector<std::vector<uint8_t>> made;  // texts that were put together from both
 
     // One number for every 4 bytes from first_code on: 0, a variable's number + 1, or a function's as -1 - number.

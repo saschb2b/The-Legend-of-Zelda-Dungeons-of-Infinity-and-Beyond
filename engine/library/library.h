@@ -46,5 +46,6 @@ void add_graphics_functions(Scripts& scripts);      // gpu_*, shader_*, texture_
 void add_layer_effect_functions(Scripts& scripts);  // fx_*, layer_set_fx, layer_script_*
 void add_screen_functions(Scripts& scripts);        // application_*, display_*_gui*, view_current
 void add_view_functions(Scripts& scripts);          // the game's own NovaHD_*, for the HD-2D view
+void add_vista_functions(Scripts& scripts);         // NovaVista_*, for the title
 
 }  // namespace beyond

@@ -1,0 +1,77 @@
+// Bodies for flat pictures. The game draws a table as seen from above: its top, and below that its front. Here the top becomes level,
+// the front upright, and both get sides. Pots and barrels become round.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "draw/graphics.h"
+#include "view/matter.h"
+
+namespace beyond {
+
+constexpr double kSolidRise = 1.65;  // height of a front for every pixel of its picture, as the camera looks down on it
+constexpr double kSolidTallest = 40;
+
+// What the corners of all bodies carry, those of scenery and those of things. Red and green are the normal: in the room for boxes, in the
+// plane of its picture for what stands like a card. Blue is the light from above, for a card the height over its foot, which is where the
+// corner itself lies. Alpha is the matter and these:
+enum BodyFlag : uint8_t {
+    kIsCard = 32,
+    kSways = 64,     // in the wind
+    kFlames = 128,   // of a lamp: they shine
+    kIsLarge = 128,  // of leaves: a crown of a whole tree
+};
+
+struct Solid {
+    enum Body : uint8_t {
+        kCard,   // upright and facing the camera, like a sprite
+        kBall,   // the same, but round: `front` is how far its middle comes forward
+        kBox,    // a level top over an upright front
+        kRound,  // the same with a round top
+        kRoll,   // a round bar that lies, as long as the longer side of its picture
+        kFlat,   // level on the floor
+    };
+    Body body = kCard;
+    Matter::Kind matter = Matter::kStone;
+    uint8_t left = 0, right = 0;  // columns of the picture
+    uint8_t back = 0, top = 0;    // the rows between these stand upright at the far edge
+    uint8_t front = 0, foot = 0;  // those down to `front` are level, those down to `foot` upright at the near edge
+    uint8_t on = 0;               // 1 for what stands on the first part, 2 on the second. 0: on the floor
+    uint8_t high = 0;             // of its front in the room, 0: as its picture says
+
+    bool is_card() const { return body == kCard || body == kBall; }
+};
+
+// Where a body stands.
+struct SolidPlace {
+    double x = 0, y = 0, z = 0;  // of the lower left corner of its picture
+    double u = 0, v = 0;         // the upper left corner of the picture in its texture
+    int rows = 0;                // of the picture down to that corner
+    uint8_t flags = 0;           // more for all corners
+};
+
+struct SolidFaces {
+    // Where it touches the floor: the middle, and half its size.
+    struct Foot {
+        double x = 0, y = 0, z = 0, wide = 0, deep = 0;
+        bool round = false;
+    };
+    std::vector<Corner> corners;  // four for each face from the back to the front: upper left, upper right, lower left and lower right
+    std::vector<Foot> feet;
+};
+void add_solids(const Solid* parts, int count, const SolidPlace& place, SolidFaces& to);
+
+// Where a pixel of the picture is: how far north of the picture's foot and how high. For a card that is its foot.
+struct SolidSpot {
+    enum Kind { kNothing, kCard, kSolid } kind = kNothing;
+    double north = 0, rise = 0;
+};
+SolidSpot find_solid(const Solid* parts, int count, int rows, double column, double row);
+
+// The bytes of a corner's colour.
+uint32_t body_colour(double across, double down, double light, int matter);
+
+}  // namespace beyond

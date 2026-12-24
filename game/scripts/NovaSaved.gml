@@ -1,0 +1,51 @@
+// "Game saved": the place where the run goes on, as a picture that was just taken, and the two ways out. Both views show it, over the
+// finished picture. oSave saves, takes the picture and decides what happens. These are its functions.
+
+function NovaSaved_Init() {
+    Summary = NovaSave_Summary(global.UserIndex);
+    Light = NovaUI_NewCursor();
+    Taken = NovaUI_NewMotion();
+}
+
+function NovaSaved_Free() {
+    NovaUI_FreeBackdrop();
+    NovaPostcard_Forget(global.UserIndex);
+}
+
+function NovaSaved_Draw() {
+    var player = global.UserIndex;
+    NovaUI_Heading(200, -2, "Game saved", 26, 0.5);
+    NovaUI_Line(115, 34, 170, 0.9, NovaGold);
+
+    NovaUI_Panel(58, 52, 284, 98);
+    NovaPostcard_Draw(player, Summary, 67, 61, 107, 80);
+    // The flash of the picture that was taken
+    var flash = 1 - NovaUI_Move(Taken, Alpha > 0.5, 22);
+    if (flash > 0) {
+        gpu_set_blendmode(bm_add);
+        NovaUI_Fill(67, 61, 107, 80, #FFE8B8, 0.9 * flash);
+        gpu_set_blendmode(bm_normal);
+    }
+    var left = 187;
+    var right = 330;
+    NovaUI_Text(left, 58, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
+    NovaUI_Text(left, 79, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
+    NovaUI_Text(left, 95, NovaPlayTime(Summary.time), 0.9, NovaCream);
+    if (Summary.floor > 0) NovaUI_Text(right, 95, "Floor " + string(Summary.floor), 0.9, NovaQuiet, 1);
+    NovaUI_Hearts(left - 1, 116, Summary.health, Summary.hearts, 12.5, 13.6, 10);
+
+    var answers = ["Quit to title", "Quit to desktop"];
+    for (var i = 0; i < 2; i++) NovaUI_Button(125, 166 + i * 29, 150, 23, answers[i], i == SelectorPos, 1.1);
+    NovaUI_Cursor(Light, 125, 166 + SelectorPos * 29, 150, 23);
+    NovaMenu_Hints([NovaHint_Select()], "");
+}
+
+function NovaSaved_DrawOver() {
+    var part = NovaUI_Ease(Alpha);
+    NovaMenu_Backdrop(oRender.NovaFrame, part);
+    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    global.NovaUI.alpha = part;
+    NovaSaved_Draw();
+    NovaUI_End();
+    if (QuitTo > 0) NovaMenu_DrawLeaving(1 - alarm[0] / 15);
+}

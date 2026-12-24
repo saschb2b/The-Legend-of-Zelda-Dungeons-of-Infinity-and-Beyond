@@ -1,0 +1,40 @@
+// The night in front of the castle: clouds that travel before the moon, and lightning.
+//
+// The game has a stroke whenever it likes, one to three steps long, and counts down to the next one. So this view knows when it comes: it
+// flickers behind the clouds before it. Its light fades for a third of a second, longest in the clouds and far away, and then the eye has to
+// get used to the dark again. No stroke is added.
+//
+// Plain numbers, so it can be tested by itself.
+#pragma once
+
+namespace beyond {
+
+class Night {
+public:
+    // Before a picture. `wait` is how many steps are left until the next stroke, -1 if none is coming, and `strikes` whether there is one
+    // now.
+    void update(int wait, bool strikes);
+    void clear() { *this = {}; }
+
+    bool strikes() const { return since_ == 0; }  // the game has a stroke now
+    float flash() const { return flash_; }        // its light, from 0 to 1
+    float glow() const { return glow_; }          // that in the clouds, from 0 to 1
+    float eye() const { return eye_; }            // how much one sees: 1 when one is used to the dark
+    float calm() const { return calm_; }          // how much of the moon is there again. None as long as there is another light in the sky
+    int strokes() const { return strokes_; }      // so many there have been. Every one comes from elsewhere
+
+    // How far the clouds are open: below -2 nothing of the moon comes through, above 2 all of it. `time` counts the pictures as in the
+    // shaders, where it begins anew after 100000.
+    static float sky(float time);
+    static float brightness(float sky);  // of what one sees in puddles then, from 0 to 1
+    // How much of the moon comes through at a place, from 0 to 1. The shaders work out the same (kNight in night_shaders.h): whoever
+    // changes one changes the other.
+    static float moon(float x, float y, float time, float sky);
+
+private:
+    float flash_ = 0, glow_ = 0, eye_ = 1, calm_ = 1;
+    int strokes_ = 0;
+    int since_ = -1;  // pictures since the end of the last stroke, 0 in one, -1 before the first
+};
+
+}  // namespace beyond

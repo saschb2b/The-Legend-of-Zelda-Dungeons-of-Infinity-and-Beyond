@@ -1,0 +1,301 @@
+// Beside the options stands a picture of what the chosen one does. In the pause menu those that change the picture of the game show the
+// game itself. In the first menu a small room on a table shows them, and the others have a stage with things from the game.
+
+function NovaOptions_DrawPicture(state, row, x, y, width, height) {
+    var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "crt", "square_pixels", "integer_scale"], row);
+    if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (shown || row == "full_screen") NovaOptions_DrawModel(row, x, y, width, height);
+    else NovaOptions_DrawScene(row, x, y, width, height);
+}
+
+// The picture of the game as it is now: around Link in its own size, or all of it where the edges matter
+function NovaOptions_DrawGame(row, x, y, width, height) {
+    var frame = oRender.NovaFrame;
+    if (!surface_exists(frame)) return;
+    var ui = global.NovaUI;
+    var screen_w = display_get_gui_width();
+    var screen_h = display_get_gui_height();
+    var world = NovaWorldRect(screen_w, screen_h);
+    var filter = gpu_get_texfilter();
+    gpu_set_texfilter(true);
+    if (row == "square_pixels" || row == "integer_scale") {
+        // The screen with its borders
+        var fit = min(width / screen_w, height / screen_h);
+        var left = x + (width - screen_w * fit) / 2;
+        var top = y + (height - screen_h * fit) / 2;
+        NovaUI_Fill(left, top, screen_w * fit, screen_h * fit, c_black);
+        draw_surface_stretched_ext(frame, left + world.x * fit, top + world.y * fit, world.w * fit, world.h * fit, c_white, ui.alpha);
+        NovaUI_Glass(NovaGlass.Slot, left, top, screen_w * fit, screen_h * fit, 0.6);
+    } else {
+        var zoom = row == "hd2d_blur" ? max(height * ui.pixels / world.h, width * ui.pixels / world.w) : 1;
+        var part_w = min(1024, width * ui.pixels / zoom / world.w * 1024);
+        var part_h = min(896, height * ui.pixels / zoom / world.h * 896);
+        var link = instance_exists(oLink) && instance_exists(oCamera) ? NovaHD_Point(oLink.x, oLink.y) : [128, 112];
+        var from_x = clamp(link[0] * 4 - part_w / 2, 0, 1024 - part_w);
+        var from_y = clamp(link[1] * 4 - part_h / 2, 0, 896 - part_h);
+        draw_surface_part_ext(frame, from_x, from_y, part_w, part_h, x, y, width / part_w, height / part_h, c_white, ui.alpha);
+    }
+    gpu_set_texfilter(filter);
+}
+
+// ---- The small room
+
+// The whole picture in pixels of the small room. The room itself is as high as a playfield and lies in the middle
+#macro NovaModelW 44
+#macro NovaModelH 46
+#macro NovaModelRoomH 33
+#macro NovaModelPlan 16  // no floor: it has the last colours of NovaMapColors and a corner at the upper right
+
+// `height` follows the HD-2D option, so one sees the room rise. `key` says what `room` shows, `scene` has the hero in it
+global.NovaModel = {height: 1, full: 0, time: 0, key: "", detail: 0, room: -1, scene: -1};
+
+// Shade and light for each quality. What the program chooses itself looks like "High" here
+global.NovaModelLooks = [[1, 0.8], [0.25, 0], [0.7, 0.3], [1, 0.8], [1, 1.3]];
+
+function NovaModel_Free() {
+    var model = global.NovaModel;
+    if (surface_exists(model.room)) surface_free(model.room);
+    if (surface_exists(model.scene)) surface_free(model.scene);
+    model.room = -1;
+    model.scene = -1;
+    model.key = "";
+}
+
+function NovaModel_MakeRoom(detail) {
+    var model = global.NovaModel;
+    var look = global.NovaModelLooks[global.NovaHDQuality];
+    var blur = global.NovaHDView ? global.NovaHDBlur : 0;
+    var key = string(round(model.height * 50)) + "," + string(global.NovaHDQuality) + "," + string(blur) + "," + string(detail);
+    if (model.key == key && surface_exists(model.room)) return;
+    NovaModel_Free();
+    model.key = key;
+    model.detail = detail;
+    var plate = NovaMap_MakeRoom(NovaModelPlan, NovaModelW, NovaModelRoomH, detail, [model.height, look[0], look[1]]);
+    var width = NovaModelW * detail;
+    var height = NovaModelH * detail;
+    model.scene = surface_create(width, height);
+    model.room = surface_create(width, height);
+    surface_set_target(model.room);
+    draw_clear_alpha(#15101D, 1);
+    NovaUI_Begin(0, 0, detail);
+    NovaSoft_Draw(NovaSoft.Pool, -6, 2, NovaModelW + 12, NovaModelH - 2, #B08058, 0.32 * look[1] * model.height);
+    NovaUI_End();
+    draw_surface(plate, 0, (NovaModelH - NovaModelRoomH) / 2 * detail);
+    surface_reset_target();
+    surface_free(plate);
+    if (blur > 0) NovaModel_Blur(model.room, blur * detail * 0.03);
+}
+
+// Both ends get soft, more and more towards the edge
+function NovaModel_Blur(picture, reach) {
+    var width = surface_get_width(picture);
+    var height = surface_get_height(picture);
+    var one = surface_create(width, height);
+    var two = surface_create(width, height);
+    gpu_set_blendenable(false);
+    NovaUI_BlurPass(picture, one, reach / width, 0);
+    NovaUI_BlurPass(one, two, 0, reach / height);
+    gpu_set_blendenable(true);
+    surface_set_target(picture);
+    var rows = height * 0.45;
+    var step = 2;
+    for (var i = 0; i < rows; i += step) {
+        var part = NovaUI_Ease((1 - i / rows) * 1.4);
+        draw_surface_part_ext(two, 0, i, width, step, 0, i, 1, 1, c_white, part);
+        draw_surface_part_ext(two, 0, height - i - step, width, step, 0, height - i - step, 1, 1, c_white, part);
+    }
+    surface_reset_target();
+    surface_free(one);
+    surface_free(two);
+}
+
+// The room with the hero who walks in it, `rows` of the picture from its middle
+function NovaModel_Draw(x, y, width, height, rows) {
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_build_identity());
+    NovaModel_MakeRoom(clamp(ceil(global.NovaUI.pixels * width / NovaModelW), 3, 9));
+    var model = global.NovaModel;
+    var raised = model.height;
+    surface_set_target(model.scene);
+    draw_surface(model.room, 0, 0);
+    NovaUI_Begin(0, 0, model.detail);
+    var shade = global.NovaHDQuality == 1 ? 0 : raised;
+    NovaModel_DrawThing(sPot, 0, 12.5, 22, shade, 2);
+    NovaModel_DrawThing(sTorch_Lit, (current_time div 130) mod 4, 32, 25, shade, 0.6);
+    // Its light, which flickers a little
+    var light = global.NovaModelLooks[global.NovaHDQuality][1] * raised * (0.92 + 0.05 * sin(current_time / 170) + 0.03 * sin(current_time / 61));
+    if (light > 0) {
+        gpu_set_blendmode(bm_add);
+        NovaSoft_Draw(NovaSoft.Pool, 14, 10, 27, 20, #C86828, 0.6 * light);
+        NovaSoft_Draw(NovaSoft.Pool, 32 - 5, 18.5 - 5, 10, 10, #FFB050, 0.5 * light);
+        gpu_set_blendmode(bm_normal);
+    }
+    if (shade > 0.3) NovaStage_Shade(22, 28.6, 17, 0.9 * shade, 0.32);
+    NovaFigure_Draw(global.LinkCharacterIndex, NovaFigure_Walking(), 22, 29, 0.68, 1, c_white, 0.4 * raised);
+    NovaUI_End();
+    surface_reset_target();
+    matrix_set(matrix_world, world);
+    var part_h = rows * model.detail;
+    draw_surface_part_ext(model.scene, 0, (NovaModelH - rows) / 2 * model.detail, NovaModelW * model.detail, part_h, x, y,
+        width / (NovaModelW * model.detail), height / part_h, c_white, global.NovaUI.alpha);
+}
+
+// `foot` is how far its foot lies above the lower edge of its picture
+function NovaModel_DrawThing(sprite, frame, px, py, shade, foot) {
+    var scale = 0.55;
+    var width = sprite_get_width(sprite) * scale;
+    var height = sprite_get_height(sprite) * scale;
+    if (shade > 0) NovaStage_Shade(px, py - foot, width * 1.5, 0.8 * shade, 0.4);
+    NovaUI_Sprite(sprite, frame, px - width / 2 + sprite_get_xoffset(sprite) * scale, py - height + sprite_get_yoffset(sprite) * scale, scale, 1, c_white, 0.4 * shade, shade);
+}
+
+function NovaOptions_DrawModel(row, x, y, width, height) {
+    var model = global.NovaModel;
+    var passed = current_time - model.time;
+    model.time = current_time;
+    var quick = passed > 250 ? 1 : 1 - power(0.82, passed * 0.06);
+    model.height = lerp(model.height, global.NovaHDView, quick);
+    if (abs(model.height - global.NovaHDView) < 0.01) model.height = global.NovaHDView;
+    if (row == "square_pixels" || row == "integer_scale" || row == "full_screen") {
+        NovaUI_Fill(x, y, width, height, #15101D, 1, 2, 0.05);
+        NovaOptions_DrawScreen(row, x, y, width, height, quick);
+        return;
+    }
+    NovaModel_Draw(x, y, width, height, NovaModelH);
+    if (row == "crt" && NovaOption_Get("crt")) {
+        for (var i = 0; i < height; i += 2) NovaUI_Fill(x, y + i, width, 0.9, c_black, 0.34);
+        NovaUI_Fill(x, y, width, height, #60C0FF, 0.05);
+    }
+}
+
+// The screen of this device in small, with the borders that the game has on it
+function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
+    var screen_w = row == "full_screen" ? 16 : max(1, display_get_gui_width());
+    var screen_h = row == "full_screen" ? 10 : max(1, display_get_gui_height());
+    var fit = min((width - 14) / screen_w, (height - 34) / screen_h);
+    var wide = screen_w * fit;
+    var high = screen_h * fit;
+    var left = x + (width - wide) / 2;
+    var top = y + (height - high) / 2 - 5;
+    // Its case and foot
+    NovaUI_Fill(x + width / 2 - 9, top + high + 2, 18, 9, #2C2438, 1, 0);
+    NovaUI_Fill(x + width / 2 - 22, top + high + 9, 44, 4, #4A3E5C, 1, 1.4, 0.1);
+    NovaUI_Fill(left - 3.5, top - 3.5, wide + 7, high + 7, #4A3E5C, 1, 2, 0.12);
+    NovaUI_Fill(left, top, wide, high, c_black);
+    if (row != "full_screen") {
+        var world = NovaWorldRect(screen_w, screen_h);
+        NovaModel_Draw(left + world.x * fit, top + world.y * fit, world.w * fit, world.h * fit, NovaModelRoomH);
+        return;
+    }
+    // A window on the desk, or all of the screen
+    var model = global.NovaModel;
+    model.full = lerp(model.full, NovaOption_Get(row), quick);
+    var part = lerp(0.58, 1, model.full);
+    var window_w = wide * part;
+    var window_h = high * part;
+    var window_x = left + (wide - window_w) / 2;
+    var window_y = top + (high - window_h) / 2;
+    NovaUI_Fill(left, top, wide, high, #34415C, 1 - model.full, 0, 0.14);
+    if (model.full < 0.98) {
+        NovaUI_Fill(window_x - 0.6, window_y - 5.5, window_w + 1.2, window_h + 6.1, #8C7CA8, 1 - model.full, 0.6);
+        NovaUI_Fill(window_x + window_w - 4, window_y - 4, 2.5, 2.5, #2C2438, 1 - model.full);
+    }
+    NovaUI_Fill(window_x, window_y, window_w, window_h, c_black);
+    var world_w = min(window_w, window_h * 4 / 3);
+    NovaModel_Draw(window_x + (window_w - world_w) / 2, window_y, world_w, window_h, NovaModelRoomH);
+}
+
+// ---- The stage
+
+// A small round stage in a dark niche. Answers where things stand on it
+function NovaOptions_DrawStage(x, y, width, height) {
+    NovaUI_Fill(x, y, width, height, #140F1C, 1, 2, 0.05);
+    var middle = x + width / 2;
+    var ground = y + height * 0.72;
+    var wide = min(width - 16, height * 1.1);
+    NovaStage_Draw(middle, ground, wide, wide * 0.30, 4, 0, 0, wide * 0.5);
+    NovaStage_Beam(middle, y + 1, ground + 3, wide * 0.8, 1, 6);
+    return {x: middle, y: ground};
+}
+
+// Moving bars: waves for music, beats for sounds. `value` from 0 to 10
+function NovaOptions_DrawBars(px, py, value, beats) {
+    var count = 11;
+    for (var i = 0; i < count; i++) {
+        var far = abs(i - count div 2) / (count div 2);
+        var wave = 0.55 + 0.45 * sin(current_time / 230 + i * 1.3) * sin(current_time / 410 - i * 0.7);
+        if (beats) wave = (1 - far * 0.8) * power(1 - frac(current_time / 900), 2) * (0.7 + 0.3 * sin(i * 2.3));
+        var high = 2 + 34 * wave * value / 10;
+        NovaUI_Fill(px - count * 3.6 + i * 7.2 + 1, py - high / 2, 5, high, value > 0 ? NovaGold : #4A4060, 1, 1, 0.25);
+    }
+}
+
+// Things hover a little over the stage
+function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white) {
+    var lift = 5 + 1.5 * sin(current_time / 600);
+    var wide = sprite_get_width(sprite) * scale;
+    var high = sprite_get_height(sprite) * scale;
+    NovaStage_Shade(px, py, wide * 0.9, 0.7);
+    NovaUI_Sprite(sprite, frame, px - wide / 2 + sprite_get_xoffset(sprite) * scale, py - lift - high + sprite_get_yoffset(sprite) * scale, scale, 1, colour, 0.3);
+}
+
+function NovaOptions_DrawHero(character, pose, px, py, scale, colour = c_white) {
+    NovaFigure_Mirror(character, pose, px, py, scale, 11, 0.28, colour);
+    NovaStage_Shade(px, py - 0.5, 21 * scale, 0.7, 0.3);
+    NovaFigure_Draw(character, pose, px, py, scale, 1, colour, 0.35);
+}
+
+function NovaOptions_DrawScene(row, x, y, width, height) {
+    var stage = NovaOptions_DrawStage(x, y, width, height);
+    var value = NovaOption_Get(row);
+    var px = stage.x;
+    var py = stage.y;
+    switch (row) {
+        case "item_messages":
+            NovaOptions_DrawThing(sItem_Hookshot, 0, px, py, 2.2);
+            if (value) {
+                NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
+                NovaUI_Text(px, y + 10, "You got the {Hookshot}!", 0.8, NovaCream, 0.5);
+            }
+            break;
+        case "skip_title":
+            NovaUI_Glyph(NovaConfirmBinding(), px - 32, py - 28, 28);
+            for (var i = 0; i < 2; i++) NovaOptions_DrawForward(px + 14 + i * 15, py - 28, value);
+            break;
+        case "gore": NovaOptions_DrawThing(sBone, 0, px, py, 2.4, value ? c_white : #50465E); break;
+        case "music": NovaOptions_DrawBars(px, py - 30, value, false); break;
+        case "sfx":
+            NovaOptions_DrawThing(sItem_Sword, 0, px, py, 2.2);
+            NovaOptions_DrawBars(px, y + 20, value, true);
+            break;
+        case "vibration":
+            var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
+            NovaPad_DrawGamepad(px + shake, py - 22, 0.6);
+            break;
+        case "gamepad": NovaPad_DrawGamepad(px, py - 22, 0.62); break;
+        case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
+        case "assist_hearts":
+            var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
+            NovaStage_Shade(px, py, 34, 0.7);
+            NovaUI_Heart(px - 21 * beat, py - 27 - 21 * beat, 42 * beat, value, 1, 0, value * 0.5);
+            break;
+        case "assist_rupees":
+            for (var i = 0; i < 3; i++) NovaOptions_DrawThing(sItem_Rupee, i, px - 26 + i * 26, py + (i == 1 ? 5 : -2), 2, value ? c_white : #70667E);
+            break;
+        case "updates": NovaOptions_DrawThing(sItem_Treasure, 0, px, py, 2.4); break;
+        case "credits":
+            NovaOptions_DrawHero(LinkCharacter.Girl, NovaPose.Down, px - 27, py - 6, 1.7, #A89CB8);
+            NovaOptions_DrawHero(LinkCharacter.Fox, NovaPose.Down, px + 27, py - 6, 1.7, #A89CB8);
+            NovaOptions_DrawHero(LinkCharacter.Link, NovaPose.Down, px, py + 6, 2.2);
+            break;
+        default: NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6); break;
+    }
+}
+
+function NovaOptions_DrawForward(px, py, value) {
+    draw_set_color(value ? NovaGold : #50465E);
+    draw_set_alpha(global.NovaUI.alpha);
+    draw_triangle(px - 6, py - 10, px - 6, py + 10, px + 7, py, false);
+    draw_set_alpha(1);
+    draw_set_color(c_white);
+}

@@ -1,0 +1,69 @@
+// What one picture is made with, and how the shaders of everything in the light get to know it: the lamps and the eye, the mood of a room,
+// the wind, and what things are made of.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "draw/graphics.h"
+#include "view/atlas.h"
+#include "view/solid_things.h"
+#include "view/camera.h"
+#include "view/fitting.h"
+#include "view/lighting.h"
+#include "view/shader_set.h"
+#include "view/things.h"
+#include "view/trail.h"
+
+namespace beyond {
+
+class FigurePage;
+class PlantPage;
+class Moment;
+struct Stage;
+
+struct Frame {
+    const TiltedCamera& camera;
+    const Atlas& atlas;
+    const Lighting& lighting;
+    const Moment& moment;
+    const Stage& stage;
+    const std::vector<Stand>& stands;  // in order
+    const SolidThings& bodies;              // of those that are solid
+    const FigurePage& figures;         // and of the others
+    const PlantPage& plants;           // empty where every leaf is drawn
+    int flat = 0;                      // the canvas with the flat pictures
+    Density density;                   // of the scene
+    float time = 0;                    // counts the pictures
+    double link_x = 0, link_y = 0;     // where the player walks
+    bool has_link = false;
+    const Trail& trail;                // where he has walked
+};
+
+// Sets these values of the present shader, as far as it has them.
+class Look {
+public:
+    Look(Graphics& graphics, const ShaderSet& shaders, const Frame& frame) : graphics_(graphics), shaders_(shaders), frame_(frame) {}
+
+    void put_lamps() const;                                       // and the eye
+    void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
+    void put_ways(const RoomModel& room) const;                   // what moves through the main light there
+    void put_wind() const;                                        // and the night, if there is one
+    void put_night() const;
+    void put_steps() const;                                       // where grass lies that the player has walked on
+    void put_matter() const;                                      // of all kinds, for the corners that carry their number
+    void put_plants() const;                                      // their colours, and where their pictures lie
+    int picture(Props::Kind kind) const;                          // what scenery of this kind is drawn with
+    void put_patterns() const;
+    // How the flat pictures are read, for a target of this density.
+    void put_flat(Atlas::Place place, Density density) const;
+    void put_lean() const;                                        // of what stands
+    void put_scenery() const;                                     // takes back what SolidThings and a thing's shade have set
+
+private:
+    Graphics& graphics_;
+    const ShaderSet& shaders_;
+    const Frame& frame_;
+};
+
+}  // namespace beyond

@@ -1,0 +1,264 @@
+// The shaders of the game's figures in the scene. Most are cards from the page of figures (figure_page.h). What has no place there is drawn by its
+// own Draw event, with a shader in place of the plain one and one around that which the game has for palettes and dark rooms.
+//
+// Names of one letter are not safe in the latter: the game's own shader has a macro `e`.
+#pragma once
+
+namespace beyond {
+
+constexpr const char* kFigureVertex = R"(
+attribute vec2 in_Position;
+attribute vec4 in_Colour;
+attribute vec2 in_TextureCoord;
+uniform mat4 gm_Matrices[5];
+varying vec2 v_vTexcoord;
+varying vec4 tint;
+void drawn_by_the_game() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
+    v_vTexcoord = in_TextureCoord;
+    tint = in_Colour;
+}
+)";
+constexpr const char* kFigureVertexMain = R"(
+uniform vec4 Spot;      // what is added to a column, the place and the height of its feet, and their row in the flat picture
+uniform float Upright;  // 0 for what lies on the floor
+varying vec4 stands;    // the feet in the room, and how high above them this is
+void main() {
+    drawn_by_the_game();
+    vec2 on = (gm_Matrices[2] * vec4(in_Position.xy, 0.0, 1.0)).xy;
+    stands = Upright > 0.5 ? vec4(on.x + Spot.x, Spot.yz, Spot.w - on.y) : vec4(on, Spot.z, 0.0);
+}
+)";
+
+// Someone in the way through a wall is seen through its opening only.
+constexpr const char* kGate = R"(
+varying vec4 stands;
+#ifndef LIT
+uniform vec3 EyeAt;
+#endif
+uniform vec3 Lean;      // what a pixel of height adds to the place of something upright
+uniform vec4 Gate;      // the foot of the wall that it is behind, its opening from and to, and how high that is. 0: behind none
+uniform vec4 GateWay;   // where the opening leads, how far the wall leans back for every pixel of its height, and where it stands
+uniform vec2 Shaded;    // how much of the main light walls take away, and how dark the way is
+uniform float Seen;     // 1, or how much of it shines through what hides it. Not of its feet: blades of grass stand before them
+float behind(vec3 at) { return dot(at.xy, GateWay.xy) - Gate.x * (GateWay.x + GateWay.y) - (at.z - GateWay.w) * GateWay.z; }
+float through() {
+    if (Gate.w <= 0.0) return Seen < 1.0 ? Seen * smoothstep(4.0, 15.0, stands.w) : 1.0;
+    // Where the line from the eye to this pixel passes the wall
+    vec3 at = stands.xyz + Lean * stands.w;
+    float own = behind(stands.xyz + vec3(0.0, 0.0, stands.w)), near = behind(EyeAt), far = max(behind(at), 0.001);
+    vec3 on = EyeAt + (at - EyeAt) * (near / (near - far));
+    float along = abs(GateWay.x) > 0.5 ? on.y : on.x;
+    vec3 edges = clamp(vec3(along - Gate.y, Gate.z - along, Gate.w - on.z + GateWay.w) * 3.0 + 0.5, 0.0, 1.0);
+    return max(edges.x * edges.y * edges.z, clamp(0.5 - own * 3.0, 0.0, 1.0));
+}
+)";
+
+// What is drawn by its own Draw event has one light for all of it.
+constexpr const char* kFigurePlain = R"(
+uniform vec4 FigureLight;  // and whether it shines by itself
+vec4 in_light(vec4 pixel) {
+    pixel.a *= through();
+    vec3 lit = pixel.rgb * FigureLight.rgb;
+    return vec4(mix(shoulder(lit), lit, FigureLight.a) * (0.8 - 0.8 * Shaded.y), pixel.a);
+}
+)";
+constexpr const char* kFigureFragment = R"(
+uniform sampler2D gm_BaseTexture;
+varying vec2 v_vTexcoord;
+varying vec4 tint;
+void drawn_by_the_game() { gl_FragColor = texture2D(gm_BaseTexture, v_vTexcoord) * tint; }
+)";
+constexpr const char* kFigureMain = "void main() {\n    drawn_by_the_game();\n    gl_FragColor = in_light(gl_FragColor);\n}\n";
+
+// Somebody stands in water. What is below the surface is seen through it, and around the legs lies a ring. Sand hides what is in it.
+constexpr const char* kWading = R"(
+uniform vec4 Wading;    // the middle of the hole that the legs make in the surface, how high above the feet that is, half its width, and time.
+                        // 0: on dry land
+uniform vec4 Shallows;  // the colour of what is light on it, and how far one sees into it
+uniform float Shining;  // how much light the liquid has by itself
+const float kRound = 0.36;  // how deep that hole is for its width, as the picture shows it
+// How far below the surface this is. That ends at the front of the legs.
+float under() {
+    if (Wading.y <= 0.0) return -99.0;
+    float across = (stands.x - Wading.x) / Wading.z;
+    return Wading.y - stands.w - kRound * Wading.z * sqrt(max(1.0 - across * across, 0.0));
+}
+// How far outside of the ring a place is, or of one that is larger, in pixels.
+float outside(vec2 on, float larger) {
+    vec2 round = vec2(Wading.z, Wading.z * kRound) * larger, part = on / round;
+    float far = length(part);
+    return far * (far - 1.0) / max(length(part / round), 0.001);
+}
+vec4 wade(vec4 seen, float below, vec3 light) {
+    seen *= mix(1.0, Shallows.a * exp(-0.20 * max(below, 0.0)), smoothstep(-0.4, 0.4, below));
+    vec2 on = vec2(stands.x - Wading.x, Wading.y - stands.w);
+    float turn = atan(on.y / kRound, on.x), age = fract(Wading.w / 70.0);
+    float line = 1.0 - smoothstep(0.25, 0.80, abs(outside(on, 1.0) - 0.4 - 0.35 * sin(turn * 3.0 + Wading.w * 0.06)));
+    line *= 0.62 + 0.38 * sin(turn * 2.0 - Wading.w * 0.041);
+    float ripple = (1.0 - smoothstep(0.2, 1.0, abs(outside(on, 1.04 + 0.36 * age)))) * min(age * 6.0, 1.0) * (1.0 - age) * 0.5;
+    // Only the front half of both lies before the legs.
+    float much = max(line * 0.85, ripple) * (on.y > 0.0 ? 1.0 : 1.0 - seen.a);
+    return vec4(mix(seen.rgb, shoulder(Shallows.rgb * max(dot(light, vec3(0.33)), Shining)) * 0.8, much), seen.a + (1.0 - seen.a) * much);
+}
+)";
+
+// A card from the page: its front, and behind that its side, which is as thick as clay.
+constexpr const char* kCardReads = R"(
+uniform sampler2D gm_BaseTexture;  // the page with the colours
+varying vec2 v_vTexcoord;
+varying vec4 tint;
+uniform vec3 Side;      // how far its back lies beside its front, in pixels of the page, and how dark the side is
+vec4 front, side;
+void look(float below) {
+    vec2 at = v_vTexcoord / Canvas.xy;
+    at.x += Side.y * 0.24 * sin(stands.w * 0.9 + Wading.w * 0.09) * clamp(below, 0.0, 1.0);
+    front = texture2D(gm_BaseTexture, sharp(at) * Canvas.xy);
+    side = max(texture2D(gm_BaseTexture, sharp(at - Side.xy) * Canvas.xy), texture2D(gm_BaseTexture, sharp(at - Side.xy * 0.5) * Canvas.xy));
+    // Only what stands out behind the front is seen of it.
+    side.rgb *= Side.z / max(side.a, 0.004);
+    side.a = clamp(side.a - front.a, 0.0, 1.0);
+    front.rgb /= max(front.a, 0.004);
+    float there = through();
+    front.a *= there;
+    side.a *= there;
+}
+)";
+
+// A block around it: a face towards the eye, one above it, and light that breaks at the edges.
+constexpr const char* kIce = R"(
+uniform vec4 Ice;       // its middle and half its size, from the middle of the feet. 0: none
+uniform vec2 Facing;    // the cosine and the sine of how far a card leans back to face the eye
+vec4 in_ice(vec4 inside, vec2 on, vec3 at, float key) {
+    const float kRound = 1.8, kTop = 4.0;
+    on -= Ice.xy;
+    // No edge of ice is quite straight, and frost grows from there.
+    vec4 rough = noise(on / 46.0);
+    vec2 over = abs(on) - Ice.zw + kRound + (rough.rg - 0.5) * 1.6;
+    float far = length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - kRound, there = clamp(0.5 - far * 4.0, 0.0, 1.0);
+    if (there <= 0.0) return inside;
+    float down = on.y + Ice.w + (rough.g - 0.5) * 1.2 + on.x * 0.03, top = smoothstep(kTop + 0.2, kTop - 0.2, down), ridge = smoothstep(0.7, 0.1, abs(down - kTop));
+    float frost = smoothstep(-3.0 - 5.0 * rough.r, 0.0, far), vein = smoothstep(0.030, 0.0, abs(noise(on.yx / 74.0 + 0.3).r - 0.5));
+    float glint = smoothstep(0.90, 0.97, sin((on.x + on.y * 0.7) * 0.42 + 0.8)) * (1.0 - top);
+    vec2 corner = clamp(over / kRound, 0.0, 1.0) * sign(on);
+    vec3 normal = normalize(mix(vec3(corner.x, 1.0 - 0.5 * abs(corner.x), 0.25), vec3(corner.x * 0.5, 0.25, 1.0), top) + vec3(vein * 0.3 + (rough.g - 0.5) * 0.4));
+    light_up(at, normal, 1.0, key, vec2(0.0), 0.86, 0.6);
+    vec3 colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.7 + vein * 0.5 + glint * 0.5, 0.0, 1.0));
+    vec3 lit = shoulder(colour * limited(dull)) + (1.0 - exp(-shine * Strength.y));
+    float much = there * clamp(0.24 + 0.55 * frost + 0.26 * top + 0.40 * ridge + 0.25 * vein + 0.22 * glint, 0.0, 0.94);
+    return vec4(mix(inside.rgb, lit * 0.8, much), 1.0 - (1.0 - inside.a) * (1.0 - much));
+}
+)";
+
+// The same with one light for all of it, and nothing in the ice.
+constexpr const char* kIcePlain = R"(
+uniform vec4 Ice;
+vec4 in_ice(vec4 inside, vec2 on, vec3 light) {
+    const float kEdge = 1.8, kTop = 4.0;
+    on -= Ice.xy;
+    vec2 over = abs(on) - Ice.zw + kEdge;
+    float far = length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - kEdge, down = on.y + Ice.w - kTop;
+    float frost = clamp(1.0 + far * 0.2, 0.0, 1.0), top = clamp(0.5 - down * 2.5, 0.0, 1.0), ridge = clamp(1.2 - abs(down) * 1.7, 0.0, 1.0);
+    vec3 colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.70, 0.0, 1.0));
+    float much = clamp(0.5 - far * 4.0, 0.0, 1.0) * clamp(0.24 + 0.55 * frost + 0.26 * top + 0.40 * ridge, 0.0, 0.94);
+    return vec4(mix(inside.rgb, shoulder(colour * light) * 0.8, much), 1.0 - (1.0 - inside.a) * (1.0 - much));
+}
+)";
+
+// With all light for every pixel.
+constexpr const char* kCardFull = R"(
+uniform sampler2D Shapes;  // the page with the slopes
+uniform vec4 Matter;       // gloss, sharpness, metal, and how round its parts are (matter.h). Metal below -2: keeps its colours
+uniform vec4 Weave;        // its fine structures
+uniform vec3 From;         // the middle of its feet on the page, and how many pixels of that are one of the game
+uniform float Least;       // light that is there even in the dark
+uniform float Clear;       // how far light goes through
+uniform float Grey;        // how much of its colours is gone
+void main() {
+    float below = under();
+    look(below);
+    if (front.a + side.a < 0.004 && Ice.z <= 0.0 && Wading.y <= 0.0) discard;
+    if (Matter.z < -2.0) {
+        gl_FragColor = vec4((front.rgb * front.a + side.rgb * side.a) * 0.8, front.a + side.a);
+        return;
+    }
+    vec4 shape = texture2D(Shapes, v_vTexcoord);
+    vec2 slope = (shape.rg * 2.0 - 1.0) * Matter.w;
+    float ahead = sqrt(max(1.0 - dot(slope, slope), 0.04)), edge = smoothstep(0.35, 0.80, length(slope)) * (1.0 - side.a);
+    vec3 normal = normalize(vec3(slope.x, Facing.x * slope.y + Facing.y * ahead, Facing.x * ahead - Facing.y * slope.y));
+    normal = normalize(mix(normal, vec3(Side.x * 0.4, 0.80, 0.05), side.a));
+    // The sky is above, and what turns away from the eye lies closer to what is beside it.
+    float open = (0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w)) * mix(0.58, 1.12, clamp(normal.z, 0.0, 1.0)) * mix((0.80 + 0.20 * ahead) * (0.80 + 0.20 * shape.b), 0.95, side.a);
+    vec3 made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), shape.a);
+    float key = (1.0 - 0.75 * Shaded.x) * mix(min(open, 1.0), 1.0, 0.5) * moonlight(stands.xy), gloss = made.x * shape.b, sharpness = made.y;
+    vec3 colour = mix(front.rgb, vec3(dot(front.rgb, vec3(0.30, 0.55, 0.15))), Grey), at = stands.xyz + vec3(0.0, 0.0, stands.w);
+    vec2 on = (v_vTexcoord / Canvas.xy - From.xy) / From.z;
+    float grain = dot(grain_at(on / 64.0) - 0.5, Weave);
+    // Whatever gets onto a figure changes these four here. Rain reaches first what looks up.
+    if (Night.z > 0.0) soak(Night.z * 0.6 * smoothstep(0.2, 0.9, normal.z), colour, gloss, sharpness);
+    float wet = step(-90.0, below) * smoothstep(-4.0, -1.0, below);
+    colour *= 1.0 - 0.40 * wet;
+    gloss += 0.35 * wet;
+    light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, 0.25 + 0.75 * Clear);
+    // At night the clouds behind draw a thin line of light around whoever is wet: where there is nothing of him beside a place, further out.
+    vec3 rim = vec3(0.0);
+    if (Night.z > 0.0) {
+        float last = 1.0 - texture2D(gm_BaseTexture, v_vTexcoord + slope * (1.6 * From.z / max(length(slope), 0.1)) * Canvas.xy).a;
+        rim = Ambient * (0.60 * Night.z * Night.y * last * (1.0 - side.a) * smoothstep(0.2, 0.9, normal.z));
+    }
+    // An edge towards a light catches more of it.
+    dull = (dull + max(dull - Ambient * open, 0.0) * (0.6 * edge)) * (1.0 + grain * 1.5) + Least;
+    // The colour of a lamp must not hide those of who holds it.
+    dull = max(dull, vec3(0.62 * max(dull.r, max(dull.g, dull.b))));
+    // What is clear glows where it is thin, and there one sees a little of what is behind it.
+    float thin = Clear * (1.0 - shape.b);
+    colour *= 1.0 + 0.5 * thin;
+    front.a *= 1.0 - 0.18 * Clear - 0.35 * thin;
+    // Metal shows the sky above it and the dark floor around it.
+    colour *= mix(1.0, mix(0.50, 1.50, smoothstep(0.10, 0.85, reflect(normalize(at - EyeAt), normal).z)), made.z);
+    vec3 body = shoulder(colour * limited(dull)), bright = rim + shine * mix(vec3(1.0), colour * 1.8, made.z) * (gloss * (1.0 + grain * 2.0) * Strength.y);
+    vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + shoulder(side.rgb * limited(dull)) * side.a;
+    gl_FragColor = vec4(lit * 0.8, front.a + side.a);
+    if (Wading.y > 0.0) {
+        light_up(vec3(stands.xyz), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
+        gl_FragColor = wade(gl_FragColor, below, limited(dull)) * through();
+    }
+    if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, on, at, key) * through();
+    gl_FragColor.rgb *= 1.0 - Shaded.y;
+}
+)";
+
+// The main light and the strongest lamp come from their sides, everything else from everywhere. In the smallest quality all of it does.
+constexpr const char* kCardPlain = R"(
+uniform vec4 FigureLight;  // and whether it keeps its colours
+uniform vec3 From;         // as above
+uniform float Grey;
+#ifndef SMALL
+uniform sampler2D Shapes;
+uniform vec3 FigureKey, FigureLamp;
+uniform vec3 KeyWay, LampWay;  // towards both, across and down the card and ahead of it
+#endif
+void main() {
+    float below = under();
+    look(below);
+    front.rgb = mix(front.rgb, vec3(dot(front.rgb, vec3(0.30, 0.55, 0.15))), Grey) * (1.0 - 0.40 * step(-90.0, below) * smoothstep(-4.0, -1.0, below));
+    float open = 0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w);
+#ifdef SMALL
+    vec3 light = FigureLight.rgb * open;
+#else
+    vec4 shape = texture2D(Shapes, v_vTexcoord);
+    vec3 normal = vec3(shape.rg * 2.0 - 1.0, 0.0);
+    normal.z = sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.04));
+    normal = mix(normal, vec3(0.0, 0.9, 0.3), side.a);
+    open *= mix(0.80 + 0.20 * shape.b, 0.85, side.a);
+    vec3 light = FigureLight.rgb * open + FigureKey * max(dot(normal, KeyWay), 0.0) + FigureLamp * (max(dot(normal, LampWay) + 0.25, 0.0) * 0.64 + 0.2);
+#endif
+    light = mix(light, vec3(1.0), FigureLight.a);
+    vec3 lit = shoulder(front.rgb * light) * front.a + shoulder(side.rgb * light) * side.a;
+    gl_FragColor = vec4(lit * (0.8 - 0.8 * Shaded.y), front.a + side.a);
+    if (Wading.y > 0.0) gl_FragColor = wade(gl_FragColor, below, light) * through();
+    if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, (v_vTexcoord / Canvas.xy - From.xy) / From.z, light) * through();
+}
+)";
+
+}  // namespace beyond

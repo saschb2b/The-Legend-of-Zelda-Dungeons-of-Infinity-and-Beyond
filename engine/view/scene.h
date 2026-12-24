@@ -1,8 +1,8 @@
-// Makes one picture of a room: the relief with the flat pictures of its floors on it, the scenery, and everything that stands there.
+// Makes one picture of the rooms: the relief with the flat pictures of its floors on it, the scenery, and everything that stands there.
 // docs/VIEW.md has the order in which it draws, and why.
 //
-// With real light the colours on its canvas are four fifths of what they mean, so that something that shines can be brighter than white,
-// and alpha is the row of the picture in which something stands, for the lens.
+// The colours on its canvas are four fifths of what they mean, so that something that shines can be brighter than white, and alpha is the
+// row of the picture in which something stands, for the lens.
 #pragma once
 
 #include <cstdint>
@@ -10,16 +10,35 @@
 
 #include "draw/graphics.h"
 #include "view/atlas.h"
+#include "view/solid_things.h"
 #include "view/camera.h"
+#include "view/door_drawing.h"
+#include "view/falls.h"
+#include "view/figure_page.h"
+#include "view/fitting.h"
+#include "view/glows.h"
 #include "view/light_map.h"
 #include "view/lighting.h"
+#include "view/effects.h"
+#include "view/look.h"
 #include "view/mirror.h"
 #include "view/moment.h"
+#include "view/particle_drawing.h"
+#include "view/plant_page.h"
+#include "view/prints.h"
+#include "view/rain_drawing.h"
+#include "view/rills.h"
+#include "view/roofs.h"
 #include "view/rooms.h"
-#include "view/scenery_look.h"
 #include "view/shader_set.h"
 #include "view/shadows.h"
+#include "view/stage.h"
+#include "view/standing.h"
+#include "view/structure.h"
 #include "view/things.h"
+#include "view/trail.h"
+#include "view/wall_things.h"
+#include "view/water.h"
 
 namespace beyond {
 
@@ -27,72 +46,94 @@ class Scene {
 public:
     static constexpr int kWidth = 256, kHeight = 224;  // what the game's camera shows of the room
 
-    Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
-        : graphics_(graphics), shaders_(shaders), rooms_(rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms),
-          mirror_(graphics, shaders, rooms) {}
+    Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms);
 
-    // The canvases. `scale` is how many pixels in a row the finished scene has for one of the game.
-    void open(int scale, Quality quality);
+    // The canvases
+    void open(Quality quality);
     void close();
-    int width() const { return kWidth * scale_; }
-    int height() const { return kHeight * scale_; }
+    // That of the finished scene, after the camera has been told how much it shows. At any time, everything else stays as it is.
+    void set_size(const Size& size);
+    const Size& size() const { return size_; }
+    // For pictures of plants that are not for the game's camera, right after open().
+    void see_plants_from(const PlantSight& sight) { plants_.look_from(sight); }
 
     TiltedCamera camera;
     Atlas atlas;
+    Roofs roofs;  // these two want to see some of the game's tile maps
+    Water water;
 
     // At the beginning of a picture: what the game's camera sees, with this place in its upper left corner.
     void begin(double x, double y);
-    // The flat pictures are drawn between these two, which set the canvas for them and take it back. A floor can look like water, a pool
-    // is some, and whatever is dry is none, even if it is as blue. The flames of a wall light burn.
-    enum Ground { kFloor, kPool, kDry, kFire };
-    void begin_flat(Atlas::Place place, Ground ground);
+    // The flat pictures are drawn between these two, which set the canvas for them and take it back.
+    void begin_flat(Atlas::Place place);
     void end_flat() { graphics_.reset_target(); }
+    // Makes one of them empty again.
+    void clear_flat(Atlas::Place place);
+    // What we have painted over the floors of dungeons (wear.h), right after the game has drawn them there.
+    void lay_wear(bool upper);
 
-    // Draws `stands`, which must be in order, and everything else. `time` counts the pictures. Gives the canvas with the scene.
-    int draw(const std::vector<Stand>& stands, const Lighting& lighting, const Moment& moment, int64_t time);
-
-private:
-    // One picture is made in four passes from the lower floor to the ceiling, each with a relief and the things above it.
-    enum Pass { kAtLower, kAtUpper, kAtHigher, kAtTop, kPasses };
-
-    // What all of them need to know.
-    struct Frame {
-        const std::vector<Stand>& stands;
+    // Somebody else draws there.
+    struct Guest {
+        void* self = nullptr;
+        void (*draw)(void* self) = nullptr;
+    };
+    struct Contents {
+        std::vector<Stand>& stands;  // in order. Those that are solid get their place on the canvas
+        const std::vector<Fall>& falls;
         const Lighting& lighting;
         const Moment& moment;
-        SceneryLook scenery;
-        int64_t time;
+        const Stage& stage;
+        const Effects& effects;
+        int64_t time = 0;            // counts the pictures
+        bool sky = false;            // there is nothing but the night below the upper floor
+        bool has_link = false;
+        double link_x = 0, link_y = 0;
+        Guest behind = {};           // what lies behind all rooms, over the whole view, which has the size of the camera's picture
+        Guest on_lower = {};         // and what is seen on the lower floor, below everything that stands there
+        bool same_flat = false;      // the flat pictures are those of the picture before, with nothing new on them
+        const Rain* rain = nullptr;  // and what flies through the air, instead of that of the effects
+        const std::vector<Particle>* flying = nullptr;
     };
+    // Draws all of it. Gives the canvas with the scene.
+    int draw(const Contents& contents);
 
-    bool is_lit() const { return quality_ != Quality::kSmallest; }
-    void mark(Ground ground);  // what covers the flat picture from now on
-    void draw_painted(const std::vector<Stand>& stands);
-    void draw_back(const Frame& frame);
-    void use_flat();
-    void drape(const Frame& frame, Pass pass);
-    void end_ceilings(const Frame& frame);
-    template <typename Draw>
-    void each_part(Relief::Pass pass, Draw&& draw) const { rooms_.each_part(pass, camera.y - 60, camera.y + kHeight + 40, draw); }
-    void draw_things(const Frame& frame, Pass pass);
-    void draw_thing(const Frame& frame, const Stand& stand);
-    Area open_part(const Stand& stand) const;
-    void draw_scenery(const Frame& frame, int group, double from, double to);
-    void mark_walls(int group, double from, double to);
+private:
+    bool has_mirrors(const Lighting& lighting) const;
+    void finish_flat(const Contents& contents);
+    void draw_back(const Frame& frame, bool sky);
+    void draw_floors(const Frame& frame, const Contents& contents);
+    void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);
+    void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
+    void draw_falls(const Frame& frame, Falls::Part part);
+    void draw_mist(const Frame& frame);
     void draw_shaft(const Moment& moment);
-    void draw_rays(const Frame& frame, const Stand& stand);
-    void draw_dust(int64_t time);
-    void look(const Matrix& view);
-    float row_of(double x, double y, double z) const;
+    void look_at_all();
+    void look_at_room();
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
+    SolidThings bodies_;
+    FigurePage figures_;
+    PlantPage plants_;
+    Structure structure_;
+    Falls falls_;
+    Rills rills_;
     Shadows shadows_;
     LightMap light_map_;
     Mirror mirror_;
+    ParticleDrawing air_;
+    Glows glows_;
+    RainDrawing rain_;
+    DoorDrawing doors_;
+    WallThings hung_;
+    Standing standing_;
+    Trail trail_;
+    Prints prints_;
     Quality quality_ = Quality::kSmallest;
-    int scale_ = 4;
+    Size size_;
     int flat_ = 0, canvas_ = 0;
+    float stars_ = 0;  // how bright they are
 };
 
 }  // namespace beyond

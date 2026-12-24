@@ -1,0 +1,39 @@
+// What hangs on the walls of a dungeon and stands out from them: banners, shields, faces, pipes. The game draws each of them as seen from
+// the front, and here is written for every two by two pixels of such a drawing how far they come forward.
+//
+// Plain data, so it can be tested by itself.
+#pragma once
+
+#include <cstdint>
+
+#include "view/matter.h"
+
+namespace beyond {
+
+struct Carving {
+    enum Fold : uint8_t { kWhole, kMirrored, kRepeated };  // the right half is given, or the left one turned around, or that once more
+    static constexpr int kCell = 2;             // pixels
+    static constexpr double kStep = 0.7;        // pixels that one more in `heights` stands out further
+    static constexpr int kNothing = -1;
+
+    uint8_t columns = 0, rows = 0;              // cells of the whole drawing
+    Fold fold = kWhole;
+    // Row by row. '.': nothing, one sees the wall. '0' to '9': heights of what is made of `own`. 'A' to 'J': the same heights of `other`.
+    const char* heights = nullptr;
+    Matter::Kind own = Matter::kStone, other = Matter::kStone;
+    uint8_t flags = 0;                          // BodyFlag for the other
+    uint8_t cap = 0;                            // so many of its first rows are its level top, and the others hang below the wall's edge
+
+    int height(int column, int row) const;      // kNothing outside
+    bool is_other(int column, int row) const;
+
+private:
+    char at(int column, int row) const;
+};
+
+// The decoration of a wall, one of two styles for every kind of floor in the order of the sheet. nullptr: it stays flat.
+constexpr int kFloorKinds = 12, kMuralStyles = 2;
+const Carving* find_mural(int kind, int style);
+const Carving* find_large_mural(int style);
+
+}  // namespace beyond

@@ -2,46 +2,66 @@
 // ever leaving the canvas, and the scene is made of them afterwards.
 //
 // Each of them shows the same part of the room: what the game's camera sees and a margin around it, because the tilted camera sees
-// more and because what stands beside the picture throws its shadow into it.
+// more, because the picture of a wall lies further out than the wall, and because what stands beside the picture throws its shadow
+// into it.
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/rampart_stones.h"
+#include "view/wall_stones.h"
 
 namespace beyond {
 
 struct Atlas {
     // The floors from the bottom to the top, and the tiles of all scenery, which are drawn apart: those on both floors and those
     // over the player.
-    enum Place { kFloorBelow, kFloorAbove, kHigher, kRoof, kScenery, kOverhead, kPlaces };
+    enum Place { kLower, kUpper, kHigher, kRoof, kScenery, kOverhead, kPlaces };
 
-    static constexpr int kWidth = 336, kHeight = 304;  // of each one, in pixels of the game
+    // One pixel of the canvas is one of the game.
+    static constexpr int kWidth = 352, kHeight = 304;  // of each picture
     static constexpr int kLeft = 48, kTop = 56;        // margins
     static constexpr int kColumns = 3, kRows = 2;
+    // Below the pictures lie the stones of the walls of every room, side by side (roofs.h).
+    static constexpr int kRoofsTop = kRows * kHeight, kRoofs = kColumns * kWidth / WallStones::kWidth;
+    // At its right end lie those of the castle's outer wall. Under the open sky there are no others (rampart.h).
+    static constexpr int kRampart = kColumns * kWidth - RampartStones::kWidth;
+    // And below these the pictures of all things that are solid (solid_things.h).
+    static constexpr int kCells = kRoofsTop + WallStones::kHeight, kCellsHeight = 120;
+    static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kCells + kCellsHeight;
 
     float x = 0, y = 0;  // the upper left corner of that part of the room
-    int density = 1;     // pixels of the canvas in a row for each one of the game
+    // What the pictures of light and shadow on the floors show, as seen from straight above. In the game that is the same part. A place
+    // that is no room may show more of itself there, and less finely.
+    Rectangle above;
 
     void look_at(double camera_x, double camera_y);
-    int width() const { return kColumns * kWidth * density; }
-    int height() const { return kRows * kHeight * density; }
-
     // Draw into one of the pictures from now on, in the coordinates of the room. The canvas is set as target.
     void use(Graphics& graphics, Place place) const { graphics.set_view(x, y, kWidth, kHeight, area(place)); }
-    Area area(Place place) const {
-        const int width = kWidth * density, height = kHeight * density;
-        return {place % kColumns * width, place / kColumns * height, width, height};
+    static Area area(Place place) { return {place % kColumns * kWidth, place / kColumns * kHeight, kWidth, kHeight}; }
+};
+
+// A canvas that shows the same part of the room twice, side by side: the lower floor and the upper one, as seen from straight above.
+struct FloorPair {
+    static constexpr int kWidth = 2 * Atlas::kWidth, kHeight = Atlas::kHeight;
+
+    // Draw one of them from now on. A coarse canvas has only a part of these sizes.
+    static void use(Graphics& graphics, const Atlas& atlas, bool upper, int coarse = 1) {
+        const Rectangle& seen = atlas.above;
+        const int width = Atlas::kWidth / coarse;
+        graphics.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
+                          {upper ? width : 0, 0, width, Atlas::kHeight / coarse});
     }
-    // For shaders: a point of the room times the third and fourth plus the first and second is its place on the canvas, from 0 to 1.
+    // A place in the room times the last two plus the first two is its place on the canvas, from 0 to 1.
     struct Mapping {
         float numbers[4];
     };
-    Mapping mapping(Place place) const;
-    // The same for the part of a room that is here: its corner and its size, then the place of that corner on the canvas and the way
-    // for one pixel of the game.
-    struct Edges {
-        float part[4], map[4];
-    };
-    Edges edges(double left, double top, double right, double bottom, Place place) const;
+    static Mapping mapping(const Atlas& atlas, bool upper) { return mapping(atlas, upper ? 1 : 0, 2); }
+    // The same for one of several pictures side by side.
+    static Mapping mapping(const Atlas& atlas, int number, int count) {
+        const Rectangle& seen = atlas.above;
+        const float across = 1 / (static_cast<float>(count) * (seen.right - seen.left)), down = 1 / (seen.bottom - seen.top);
+        return {{static_cast<float>(number) / static_cast<float>(count) - seen.left * across, -seen.top * down, across, down}};
+    }
 };
 
 }  // namespace beyond

@@ -1,0 +1,1 @@
+NovaTitle_DrawPlace();

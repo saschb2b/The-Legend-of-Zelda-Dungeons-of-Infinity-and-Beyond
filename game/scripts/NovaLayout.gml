@@ -10,7 +10,8 @@ function NovaWorldRect(width, height) {
     return {x: floor((width - w) / 2), y: floor((height - h) / 2), w: w, h: h};
 }
 
-function NovaHUDLayout(width, height) {
+// `tilted` is whether it is for the HD-2D picture
+function NovaHUDLayout(width, height, tilted = NovaHD_On()) {
     var world = NovaWorldRect(width, height);
     var fit = min(world.w / 256, world.h / 224);
     var scale = max(1, min(floor(fit), round(fit * 0.75)));
@@ -20,9 +21,11 @@ function NovaHUDLayout(width, height) {
     var top = world.y + floor((world.h - rows * scale) / 2);
     // Side gutters wide enough for the original 72-pixel Status panels dock them there.
     var panel_scale = floor(min((world.x - 8) / 72, world.h / 224));
+    // Those of the HD-2D picture are smaller, but not in every size
+    var docked = tilted ? NovaSides_Fit(world) : panel_scale >= 2;
     return {scale: scale, width: columns, height: rows, x: left, y: top,
         world_left: world.x, world_top: world.y, world_width: world.w, world_height: world.h,
-        screen_width: width, screen_height: height, panel_scale: panel_scale, docked: panel_scale >= 2,
+        screen_width: width, screen_height: height, panel_scale: panel_scale, docked: docked,
         world_x: world.w / 256, world_y: world.h / 224,
         right: left + (columns - 16) * scale, footer_y: top + (rows - 15) * scale,
         footer_left: left + 16 * scale, footer_width: (columns - 32) * scale};

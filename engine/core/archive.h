@@ -34,6 +34,8 @@ public:
 
     // Reads the list of files at the end of the archive. False with a reason if it is damaged or no archive at all.
     bool open(uint64_t size, Read read, std::string& error);
+    // The same for one that is in memory and stays there.
+    bool open(Bytes archive, std::string& error);
 
     const std::vector<ArchiveEntry>& entries() const { return entries_; }
     // nullptr if there is no file with exactly this name.

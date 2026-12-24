@@ -7,8 +7,10 @@
 #include <system_error>
 #if defined(_WIN32)
 #include <io.h>
+#include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/file.h>
 #include <unistd.h>
 #endif
 
@@ -49,6 +51,23 @@ bool make_folder(const std::string& path, std::string& error) {
     return false;
 }
 
+uint64_t free_space(const std::string& folder) {
+    std::error_code problem;
+    const fs::space_info space = fs::space(fs::u8path(folder), problem);
+    return problem ? UINT64_MAX : space.available;
+}
+
+uint64_t file_size(const std::string& path) {
+    std::error_code problem;
+    const uint64_t size = fs::file_size(fs::u8path(path), problem);
+    return problem ? 0 : size;
+}
+
+void remove_file(const std::string& path) {
+    std::error_code unknown;
+    fs::remove(fs::u8path(path), unknown);
+}
+
 bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
     contents.clear();
     FileReader file;
@@ -62,16 +81,38 @@ bool write_file(const std::string& path, Bytes contents, std::string& error) {
     return file.open(path, error) && file.write(contents, error) && file.finish(error);
 }
 
-// --- Reading ------------------------------------------------------------------------------------------------------------------------
-
-FileReader::~FileReader() {
-    if (file_) SDL_RWclose(file_);
+bool write_quickly(const std::string& path, Bytes contents, std::string& error) {
+    FILE* file = open_to_write(path, error);
+    if (!file) return false;
+    bool good = fwrite(contents.data, 1, contents.size, file) == contents.size;
+    if (!good) error = last_error();
+    if (fclose(file) != 0 && good) {
+        error = last_error();
+        good = false;
+    }
+    return good;
 }
 
-bool FileReader::open(const std::string& path) {
+FILE* open_to_write(const std::string& path, std::string& error) {
+#if defined(_WIN32)
+    FILE* file = _wfopen(fs::u8path(path).c_str(), L"wb");
+#else
+    FILE* file = fopen(path.c_str(), "wb");
+#endif
+    if (!file) error = last_error();
+    return file;
+}
+
+// --- Reading ------------------------------------------------------------------------------------------------------------------------
+
+void FileReader::close() {
     if (file_) SDL_RWclose(file_);
     file_ = nullptr;
     size_ = at_ = 0;
+}
+
+bool FileReader::open(const std::string& path) {
+    close();
     std::error_code unknown;
     if (fs::is_directory(fs::u8path(path), unknown)) return false;
     file_ = SDL_RWFromFile(path.c_str(), "rb");
@@ -107,15 +148,8 @@ bool FileWriter::open(const std::string& path, std::string& error) {
     }
     path_ = target.u8string();
     fresh_path_ = path_ + ".new";
-#if defined(_WIN32)
-    file_ = _wfopen(fs::u8path(fresh_path_).c_str(), L"wb");
-#else
-    file_ = fopen(fresh_path_.c_str(), "wb");
-#endif
-    if (!file_) {
-        error = last_error();
-        return false;
-    }
+    file_ = open_to_write(fresh_path_, error);
+    if (!file_) return false;
     if (!buffer_) buffer_.reset(new char[kBlock]);
     setvbuf(file_, buffer_.get(), _IOFBF, kBlock);
     size_ = asked_ = waited_ = 0;
@@ -173,6 +207,40 @@ void FileWriter::give_up() {
     file_ = nullptr;
     std::error_code unknown;
     fs::remove(fs::u8path(fresh_path_), unknown);
+}
+
+// --- One program at a time -------------------------------------------------------------------------------------------------------------
+
+bool FolderLock::take(const std::string& folder) {
+    if (handle_ != -1) return true;
+#if defined(_WIN32)
+    // A file that nobody else can open, and that goes when it is closed.
+    const HANDLE file = CreateFileW(fs::u8path(folder + "/beyond.lock").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                    FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (file != INVALID_HANDLE_VALUE) handle_ = reinterpret_cast<intptr_t>(file);
+    return file != INVALID_HANDLE_VALUE || (GetLastError() != ERROR_SHARING_VIOLATION && GetLastError() != ERROR_ACCESS_DENIED);
+#elif defined(__EMSCRIPTEN__)
+    return folder.size() > 0;
+#else
+    const int file = ::open(folder.c_str(), O_RDONLY | O_CLOEXEC);
+    if (file < 0) return true;
+    if (flock(file, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK) {
+        ::close(file);
+        return false;
+    }
+    handle_ = file;
+    return true;
+#endif
+}
+
+void FolderLock::let_go() {
+    if (handle_ == -1) return;
+#if defined(_WIN32)
+    CloseHandle(reinterpret_cast<HANDLE>(handle_));
+#elif !defined(__EMSCRIPTEN__)
+    ::close(static_cast<int>(handle_));
+#endif
+    handle_ = -1;
 }
 
 }  // namespace beyond

@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "archives.h"
+#include "core/png.h"
 #include "draw_context.h"
 #include "library_engine.h"
 
@@ -41,6 +43,7 @@ struct Tour : TestEngine {
     void draw() { engine->picture.draw(clock.microseconds()); }
     void measure();
     void take_over();
+    void add_sprite();
 };
 
 bool Tour::start(const std::string& reference, const std::string& folder, const std::string& floor) {
@@ -148,6 +151,17 @@ void Tour::take_over() {
     engine->picture.other = {};
 }
 
+// A picture that our additions bring for sprite_add: two of 3 x 2 pixels side by side.
+void Tour::add_sprite() {
+    const std::vector<uint8_t> pack = make_archive({{"buttons/two.png", write_png({6, 2, std::vector<uint8_t>(48, 200)})}});
+    std::string error;
+    check(call("sprite_add", {"buttons/two.png", 2, 0, 0, 0, 0}).real() == -1, "sprite_add without the pack");
+    check(files.set_added(view(pack), {"buttons/two.png"}, error), "set_added: " + error);
+    const Value sprite = call("sprite_add", {"buttons/two.png", 2, 0, 0, 1, 2});
+    check(sprite.is_reference() && call("sprite_get_number", {sprite}).real() == 2 && call("sprite_get_width", {sprite}).real() == 3, "sprite_add from the pack");
+    files.set_added({}, {}, error);
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -161,6 +175,7 @@ int main(int count, char** arguments) {
     }
     tour.measure();
     tour.take_over();
+    tour.add_sprite();
     check(!tour.engine->world.ended() && tour.drawing.graphics.target_count() == 0, "the game goes on");
     tour.engine->world.stop();
     tour.engine->picture.stop();

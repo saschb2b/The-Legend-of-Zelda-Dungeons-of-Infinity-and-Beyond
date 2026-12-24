@@ -5,6 +5,7 @@
 #include <ctime>
 
 #include "script/convert.h"
+#include "tests/archives.h"
 #include "tests/library_engine.h"
 
 using namespace beyond;
@@ -521,6 +522,28 @@ void try_saves(Tests& test) {
     test.expect("xzip_count", {"Users"}, 1);
 }
 
+// Files that our additions bring lie in their pack. The game reads them like all others.
+void try_added(Tests& test) {
+    const std::vector<uint8_t> pack = make_archive({{"additions.txt", {}}, {"buttons/names.txt", bytes_of("A\nB\n")}, {"setup/more.ini", bytes_of("[a]\nb=\"c\"\n")}});
+    std::string error;
+    test.expect("file_exists", {"buttons/names.txt"}, 0);
+    check(test.files.set_added(view(pack), {"buttons/names.txt", "setup/more.ini"}, error), "set_added: " + error);
+    test.expect("file_exists", {"buttons/names.txt"}, 1);
+    test.expect("file_exists", {"Buttons\\Names.txt"}, 1);
+    test.expect("file_exists", {"additions.txt"}, 0);
+    const Value buffer = test.call("buffer_load", {"buttons/names.txt"});
+    test.expect("buffer_get_size", {buffer}, 4);
+    test.call("buffer_delete", {buffer});
+    const Value text = test.call("file_text_open_read", {"buttons/names.txt"});
+    test.expect("file_text_read_string", {text}, "A");
+    test.call("file_text_close", {text});
+    test.call("ini_open", {"setup/more.ini"});
+    test.expect("ini_read_string", {"a", "b", ""}, "c");
+    test.call("ini_close");
+    test.files.set_added({}, {}, error);
+    test.expect("file_exists", {"buttons/names.txt"}, 0);
+}
+
 // --- Dates -------------------------------------------------------------------------------------------------------------
 
 // "Thu Mar  1 23:59:59 2001". Windows' strftime() has no way to say "a day of the month without 0 in front".
@@ -582,6 +605,7 @@ int main(int count, char** arguments) {
     try_files(test);
     try_ini(test);
     try_saves(test);
+    try_added(test);
     try_dates(test);
     return result();
 }

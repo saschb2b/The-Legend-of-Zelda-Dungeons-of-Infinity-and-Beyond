@@ -15,8 +15,11 @@ namespace beyond {
 constexpr size_t kUnknownSize = SIZE_MAX;
 bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size = kUnknownSize);
 
-// Packs less than 2 GB, about as small as zlib does. unzip and every other zlib reader give the bytes back.
-std::vector<uint8_t> zip(Bytes in);
+// Whether the result has to be small or soon there. kQuick takes about a third of the time and makes pictures 5 to 40 % larger.
+enum class Packing { kSmall, kQuick };
+
+// Packs less than 2 GB, usually about as small as zlib does. unzip and every other zlib reader give the bytes back.
+std::vector<uint8_t> zip(Bytes in, Packing packing = Packing::kSmall);
 
 // The checksum that ZIP and PNG files use, CRC-32. For data that comes in pieces, `before` is the checksum of all pieces so far.
 uint32_t crc32(Bytes in, uint32_t before = 0);

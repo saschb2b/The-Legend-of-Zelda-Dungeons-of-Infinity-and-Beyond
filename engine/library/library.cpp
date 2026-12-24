@@ -39,6 +39,7 @@ void add_library(Scripts& scripts) {
     add_layer_effect_functions(scripts);
     add_screen_functions(scripts);
     add_view_functions(scripts);
+    add_vista_functions(scripts);
 }
 
 }  // namespace beyond

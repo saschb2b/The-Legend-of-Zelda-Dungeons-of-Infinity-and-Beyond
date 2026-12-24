@@ -1,1 +1,0 @@
-ShowBG = true;

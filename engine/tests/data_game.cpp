@@ -376,7 +376,7 @@ bool measure(const char* path) {
 // Each must be refused with a reason, or read and then be complete. Nothing may touch memory that it should not touch.
 
 // Changes one or a few places between `at` and `at + size`.
-void damage(std::vector<uint8_t>& file, size_t at, size_t size, Dice& dice) {
+void damage(std::vector<uint8_t>& file, size_t at, size_t size, TestDice& dice) {
     for (size_t changes = dice.below(2) ? 1 : 1 + dice.below(20); changes > 0; --changes) {
         const size_t place = at + dice.below(size);
         const uint32_t values[] = {0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, static_cast<uint32_t>(dice.below(file.size())), dice.roll()};
@@ -398,7 +398,7 @@ void read_damaged_games(const std::string& path, int rounds, bool say_why, Failu
         at += 8 + size;
     }
 
-    Dice dice;
+    TestDice dice;
     int refused = 0;
     for (int round = 0; round < rounds; ++round) {
         std::vector<uint8_t> file = whole;
@@ -426,7 +426,7 @@ void read_damaged_games(const std::string& path, int rounds, bool say_why, Failu
 
 // Checksums guard everything that matters in a picture. So if a damaged one is read at all, it must look the same.
 void read_damaged_pages(const Game& game, int rounds, Failures& failures) {
-    Dice dice;
+    TestDice dice;
     int refused = 0;
     for (int round = 0; round < rounds; ++round) {
         const Bytes page = game.textures[dice.below(game.textures.size())].file;
@@ -441,7 +441,7 @@ void read_damaged_pages(const Game& game, int rounds, Failures& failures) {
 }
 
 void read_damaged_sounds(const std::vector<uint8_t>& whole, int rounds, Failures& failures) {
-    Dice dice;
+    TestDice dice;
     int refused = 0;
     for (int round = 0; round < rounds; ++round) {
         std::vector<uint8_t> file = whole;

@@ -1,45 +1,46 @@
 // What stands on a floor, upside down below its feet, for floors that mirror: water, puddles and polished stone. The shader of the
 // relief mixes it into them. There is one picture for each of the two floors, side by side on one canvas.
+//
+// In the two lighter qualities nothing mirrors but the puddles of the forest, and all they show is the castle far behind it.
 #pragma once
 
-#include <vector>
-
 #include "draw/graphics.h"
-#include "view/atlas.h"
-#include "view/camera.h"
+#include "view/far_castle.h"
+#include "view/look.h"
+#include "view/quality.h"
 #include "view/rooms.h"
-#include "view/scenery_look.h"
 #include "view/shader_set.h"
-#include "view/things.h"
 
 namespace beyond {
 
 class Mirror {
 public:
-    Mirror(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
+    Mirror(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
+        : graphics_(graphics), shaders_(shaders), rooms_(rooms), castle_(graphics, rooms) {}
 
-    // `scale` is that of the scene. What water mirrors needs no more than half as many pixels.
-    void open(int scale);
+    // For a camera that shows so much, and a scene of this height. What water mirrors needs no more than half as many pixels.
+    void open(Quality quality, const TiltedCamera& camera, int height);
     void close();
-
-    struct Sources {
-        const TiltedCamera& camera;
-        const Atlas& atlas;
-        int flat;  // the canvas with the flat pictures
-        const std::vector<Stand>& stands;
-        const SceneryLook& scenery;
-    };
-    void draw(const Sources& from);
-    int canvas() const { return canvas_; }  // 0 while nothing mirrors
+    void draw(const Frame& frame);
+    int canvas() const { return canvas_; }
 
 private:
-    void draw_scenery(const Sources& from, bool upper, double first, double last);
-    void look(const TiltedCamera& camera, const Matrix& view);
+    void draw_floor(const Frame& frame, bool upper);
+    void draw_scenery(const Frame& frame, bool upper, double from, double to);
+    void draw_body(const Frame& frame, bool upper, const Stand& stand);
+    void draw_figure(const Frame& frame, const Stand& stand);
+    void draw_meadow(const Frame& frame, bool upper);
+    static ShaderSet::Kind shader_of(Props::Kind kind) { return kind == Props::kPlants ? ShaderSet::kPlantMirrored : ShaderSet::kBodyMirrored; }
+    void use(const Frame& frame, bool upper, ShaderSet::Kind shader);
+    void end();
+    void look_at(const TiltedCamera& camera, const Matrix& view);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
-    int density_ = 1;  // pixels in a row for each one of the flat picture
+    FarCastle castle_;
+    bool has_floors_ = false;     // and not only the castle
+    int width_ = 0, height_ = 0;  // of the picture of one floor on the canvas
     int canvas_ = 0;
 };
 

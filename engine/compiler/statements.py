@@ -2,7 +2,7 @@
 import re
 
 import kinds
-from cpp import NAME, RESERVED, SIGN, Code, as_double, free_name, wrapped
+from cpp import NAME, SIGN, Code, as_double, free_name, wrapped
 from effects import WRITES_LOCALS, WRITES_VARIABLES, may_fail, touches
 from expressions import NUMBERS, Expressions, is_place
 from locals import Assignment, Placing
@@ -23,7 +23,7 @@ class Statements(Expressions):
         self.placing = Placing(function)
         self.used = names_of_others(function)
         for variable in (*function.locals.values(), *function.statics.values()):
-            variable.cname = free_name(variable.name, RESERVED | self.used)
+            variable.cname = free_name(variable.name, used=self.used)
             self.used.add(variable.cname)
 
     # --- Lines ----------------------------------------------------------------------------------------------------------------------
@@ -226,7 +226,9 @@ class Statements(Expressions):
             name = name[0].lower() + name[1:]
         elif whom.kind in ('local', 'global', 'member'):
             name = (whom.parts[0].name if whom.kind != 'member' else whom.parts[1]) + '_'
-        name = free_name(name, RESERVED | self.used)
+        name = free_name(name, used=self.used)
+        while name in self.unit.named or name in self.used:  # nothing that the script has given a name to
+            name += '_'
         self.used.add(name)
         return name
 
@@ -237,7 +239,7 @@ class Statements(Expressions):
     def do_return(self, s):
         value, type = s.parts[0], self.function.type
         if type == 'void':
-            if value and value.kind != 'undefined':
+            if value and (calls_something(value) or may_fail(value)):
                 self.do_do(s)
             return self.add('return;')
         if value is None:
@@ -403,9 +405,9 @@ def names_of_others(function):
         elif kind == 'library':
             names.add(free_name(parts[0].name))
         elif kind == 'asset':
-            names.add(parts[0].name)
+            names.add(free_name(parts[0].name))
         elif kind == 'number' and parts[1]:
-            names.add(parts[1])
+            names.add(free_name(parts[1]))
         elif kind == 'int64' and parts[1]:
-            names.add(parts[1][0])
+            names.add(free_name(parts[1][0]))
     return names

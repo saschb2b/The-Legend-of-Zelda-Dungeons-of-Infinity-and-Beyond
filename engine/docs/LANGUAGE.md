@@ -75,7 +75,7 @@ In GameMaker an error that nothing catches ends the game. Here it ends the event
 
 ### Functions, structs, constructors
 
-- `method(owner, function)` binds. A function declared inside another one or in a struct is its own code entry in the same bytes and becomes a value with `push.i &name` or `pushref`.
+- `method(owner, function)` binds. `script_execute` and `script_execute_ext` run such a function for whoever calls them, `method_call` and a plain call for its owner (the manual says so). A function declared inside another one or in a struct is its own code entry in the same bytes and becomes a value with `push.i &name` or `pushref`.
 - A function with a name inside of another one goes into a variable of `self` with that name. In the piece of code where it stands the name means the function itself, also above it, and calling it needs no variable. Elsewhere it is the variable.
 - `@@NewGMLObject@@(constructor, arguments…)` makes a struct and runs the constructor on it. SCPT marks constructors. A constructor with a parent calls it first and copies its static variables' chain.
 - A name that a struct does not hold is looked up in its constructor's static variables, then in those of its parents.

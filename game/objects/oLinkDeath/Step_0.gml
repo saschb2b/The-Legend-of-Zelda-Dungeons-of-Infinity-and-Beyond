@@ -34,7 +34,8 @@ if(FadeToGameOver){
 			alarm[5] = 40;
 		}else{
 			GameOver = true;
-			GameOverSeq = layer_sequence_create("System", oCamera.X, oCamera.Y, seqGameOver);
+			//Its letters are for the flat picture. In the HD-2D view NovaOver.gml writes them, and the sequence only keeps the time
+			GameOverSeq = layer_sequence_create("System", oCamera.X + (NovaHD_On() ? 10000 : 0), oCamera.Y, seqGameOver);
 			layer_sequence_play(GameOverSeq);
 			alarm[11] = 98;
 			global.StatsToAdd[Stat.Deaths]++;

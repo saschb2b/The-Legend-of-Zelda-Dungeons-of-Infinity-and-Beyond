@@ -5,14 +5,19 @@
 #include <cstdlib>
 #include <string_view>
 
+#include "system/download.h"
+
 namespace beyond {
 
 const char* const kHelp =
-    "beyond [options] FOLDER\n"
-    "FOLDER has the original game: zeldadoi.port, or game.droid and what belongs to it.\n"
+    "beyond [options] [FOLDER]\n"
+    "Without FOLDER it uses the folder of the app and loads the original game there if that is missing. With FOLDER it plays the\n"
+    "game in it: zeldadoi.port, or game.droid and what belongs to it.\n"
     "\n"
-    "  --install PACKAGE       make zeldadoi.port in FOLDER out of PortMaster's zeldadoi.zip, and end\n"
-    "  --additions FILE        what this version adds to the game, otherwise beyond.pack in FOLDER or beside the program\n"
+    "  --data DIR              the folder of the app, otherwise the one of the program or the one that the system has for it\n"
+    "  --install PACKAGE       make zeldadoi.port out of PortMaster's zeldadoi.zip, and end\n"
+    "  --additions FILE        what this version adds to the game, otherwise what is in the program, or beyond.pack in FOLDER or\n"
+    "                          beside the program\n"
     "  --saves DIR             folder for saves and settings\n"
     "  --screen WxH            a window of this size\n"
     "  --window                a window instead of the full screen\n"
@@ -32,9 +37,13 @@ const char* const kHelp =
     "                          a finger lies on this pixel from step DOWN until before step UP\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
+    "  --film FIRST:LAST[:EVERY] FILE\n"
+    "                          write the pictures after these steps, or after every few of them, into one file as they are, 4 bytes\n"
+    "                          for each pixel: red, green, blue, alpha. FILE - is the standard output\n"
     "  --set OBJECT.NAME=NUMBER@STEP\n"
     "                          set a variable of every instance of an object at the end of a step\n"
     "  --game FILE             another game file than game.droid\n"
+    "  --from ADDRESS          load the original game from there: https, or this computer\n"
     "  --fast                  as fast as possible\n"
     "  --hidden                no visible window and no sound\n"
     "  --strict                stop with exit code 3 at the first script error\n"
@@ -117,6 +126,12 @@ bool read_shots(std::string_view text, Options& options) {
     return true;
 }
 
+bool read_film(std::string_view text, Options& options) {
+    Options::Film& film = options.film;
+    if (!read_whole(cut(text, ':'), film.first) || !read_whole(cut(text, ':'), film.last)) return false;
+    return (text.empty() || read_whole(text, film.every)) && film.first >= 0 && film.last >= film.first && film.every > 0;
+}
+
 bool read_change(std::string_view text, Options& options) {
     Options::Change change;
     change.object = cut(text, '.');
@@ -146,7 +161,10 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         const char* form;  // of the value, for the error
         bool (*read)(std::string_view text, Options& options);
     };
+    // One that stands here twice needs two values.
     const Setting settings[] = {
+        {"--data", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.data); }},
+        {"--from", "an address with https", [](std::string_view text, Options& to) { return read_text(text, to.from) && can_be_loaded(to.from); }},
         {"--saves", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.saves); }},
         {"--screen", "a size like 1280x960", read_size},
         {"--seed", "a whole number from 0 on",
@@ -157,6 +175,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
         {"--shots", "numbers of steps with commas in between", read_shots},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
+        {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
+        {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},
         {"--set", "OBJECT.NAME=NUMBER@STEP", read_change},
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
         {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},
@@ -190,8 +210,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
             return false;
         }
     }
-    if (options.folder.empty() && !options.help) {
-        error = "there is no game folder on the command line. It is beyond [options] FOLDER, --help lists the options";
+    if (!options.folder.empty() && !options.data.empty()) {
+        error = "the game is either in the folder of the app, --data, or in " + options.folder;
         return false;
     }
     return true;

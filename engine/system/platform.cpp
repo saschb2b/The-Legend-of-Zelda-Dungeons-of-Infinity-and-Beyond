@@ -3,13 +3,19 @@
 #include <SDL.h>
 
 #include <cmath>
-#include <cstdio>
-#if defined(__ANDROID__)
-#include <jni.h>
-#elif defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
+#if defined(__ANDROID__)
+#include "system/activity.h"
+#endif
 #include "system/touch_controls.h"
 
 namespace beyond {
@@ -25,26 +31,7 @@ std::string first_locale(bool region) {
     return result;
 }
 
-#if defined(__ANDROID__)
-
-// The app's activity (GameActivity.java), whose functions are looked up by their names.
-struct Activity {
-    JNIEnv* const java = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-    const jobject self = static_cast<jobject>(SDL_AndroidGetActivity());
-    const jclass type = java->GetObjectClass(self);
-
-    Activity() = default;
-    Activity(const Activity&) = delete;
-    Activity& operator=(const Activity&) = delete;
-    ~Activity() {
-        java->ExceptionClear();
-        java->DeleteLocalRef(type);
-        java->DeleteLocalRef(self);
-    }
-    jmethodID find(const char* name, const char* form) const { return java->GetMethodID(type, name, form); }  // nullptr if there is none
-};
-
-#elif defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
 
 EM_JS(int, matches, (const char* question), { return matchMedia(UTF8ToString(question)).matches; });
 
@@ -97,6 +84,16 @@ bool made_for_fingers() {
 #endif
 }
 
+bool has_windows() {
+    // Linux with another processor is a handheld
+#if defined(_WIN32) || defined(__MACOSX__) || (defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__))
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && SDL_strcasecmp(driver, "KMSDRM") != 0;
+#else
+    return false;
+#endif
+}
+
 void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #if defined(__ANDROID__)
     const Activity activity;
@@ -130,6 +127,22 @@ void print_line(std::string_view text) {
     fwrite(text.data(), 1, text.size(), stdout);
     fputc('\n', stdout);
     fflush(stdout);
+#endif
+}
+
+FILE* take_standard_output() {
+    fflush(stdout);
+#if defined(_WIN32)
+    const int own = _dup(_fileno(stdout));
+    if (own < 0) return nullptr;
+    _dup2(_fileno(stderr), _fileno(stdout));
+    _setmode(own, _O_BINARY);  // otherwise a 10 becomes a 13 and a 10
+    return _fdopen(own, "wb");
+#else
+    const int own = dup(fileno(stdout));
+    if (own < 0) return nullptr;
+    dup2(fileno(stderr), fileno(stdout));
+    return fdopen(own, "wb");
 #endif
 }
 

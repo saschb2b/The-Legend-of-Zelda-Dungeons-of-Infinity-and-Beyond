@@ -1,0 +1,52 @@
+// Draws what changes in the doors of the rooms: the way that one sees through the opening, and the leaf that closes it. The game swaps
+// pictures of a door at once. Here its shutter slides up, and the halves of a locked one swing open.
+#pragma once
+
+#include <vector>
+
+#include "draw/graphics.h"
+#include "view/look.h"
+#include "view/rooms.h"
+#include "view/shader_set.h"
+#include "view/wall_meshes.h"
+
+namespace beyond {
+
+class DoorDrawing {
+public:
+    DoorDrawing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
+        : graphics_(graphics), shaders_(shaders), rooms_(rooms), meshes_(graphics) {}
+
+    void close();
+    // Once for every picture: moves the leaves.
+    void update();
+    // Those that move have other pictures in the game. This draws them whole, onto the canvas of the flat pictures, which is the target.
+    void lay(const Atlas& atlas);
+    void draw_ways(const Frame& frame, bool upper);
+    bool has_leaves(bool upper) const;
+    void draw_leaves(const Frame& frame, bool upper);  // with the shader of scenery
+
+private:
+    struct Leaf {
+        int door;           // the game's number
+        bool locked;        // a locked one, which has two halves
+        float open;         // from 0 to 1
+        bool seen;          // in this picture
+        bool is_moving() const { return open > 0 && open < 1; }
+    };
+    template <typename Visit>
+    void each(bool upper, Visit&& visit) const;
+    const Leaf* leaf_of(const Doorway& doorway) const;  // nullptr if nothing is in the opening
+    void move(const Door& door);
+    void draw_way(const Frame& frame, const Doorway& doorway);
+    void draw_shutter(const Frame& frame, const Doorway& doorway, const Leaf& leaf);
+    void draw_halves(const Frame& frame, const Doorway& doorway, const Leaf& leaf);
+
+    Graphics& graphics_;
+    const ShaderSet& shaders_;
+    const RoomModels& rooms_;
+    WallMeshes meshes_;
+    std::vector<Leaf> leaves_;
+};
+
+}  // namespace beyond

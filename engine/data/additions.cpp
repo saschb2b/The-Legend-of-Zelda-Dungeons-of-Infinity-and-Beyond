@@ -10,21 +10,15 @@
 #include "data/page_maker.h"
 
 namespace beyond {
-namespace {
 
-constexpr const char* kList = "additions.txt";
-constexpr int kLargest = 16384;    // pixels of a side
-constexpr int kFarthest = 1000000;  // of every other number
-
-// What the texts of shaders do not say themselves (docs/ADDITIONS.md).
-constexpr std::string_view kBeforeVertex =
+const std::string_view kBeforeVertexShader =
     "uniform mat4 gm_Matrices[5];\n"
     "#define MATRIX_VIEW 0\n"
     "#define MATRIX_PROJECTION 1\n"
     "#define MATRIX_WORLD 2\n"
     "#define MATRIX_WORLD_VIEW 3\n"
     "#define MATRIX_WORLD_VIEW_PROJECTION 4\n";
-constexpr std::string_view kBeforeFragment =
+const std::string_view kBeforeFragmentShader =
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
     "precision highp float;\n"
     "#else\n"
@@ -32,15 +26,13 @@ constexpr std::string_view kBeforeFragment =
     "#endif\n"
     "uniform sampler2D gm_BaseTexture;\n";
 
-std::string quoted(std::string_view text) { return "\"" + std::string(text) + "\""; }
+namespace {
 
-bool open_pack(Bytes pack, Archive& archive, std::string& error) {
-    const auto read = [pack](uint64_t at, uint8_t* to, size_t count) {
-        if (count > 0) memcpy(to, pack.data + at, count);
-        return true;
-    };
-    return archive.open(pack.size, read, error);
-}
+constexpr const char* kList = "additions.txt";
+constexpr int kLargest = 16384;    // pixels of a side
+constexpr int kFarthest = 1000000;  // of every other number
+
+std::string quoted(std::string_view text) { return "\"" + std::string(text) + "\""; }
 
 // A line of additions.txt without its comment.
 struct Line {
@@ -57,7 +49,7 @@ struct Addition {
 // or missing then read as 0 or as nothing, so that the rest of the line can go on.
 class Adder {
 public:
-    explicit Adder(Game& game) : game_(game), pack_{game.pack.data(), game.pack.size()} {}
+    Adder(Game& game, Bytes pack) : game_(game), pack_(pack) {}
 
     bool run(std::string& error);
 
@@ -67,7 +59,7 @@ private:
     // Each looks at the settings of an entry, then puts it in.
     void sprite(const Addition& addition);
     void picture(const Line& line, Game::Sprite& sprite);
-    void pictures(const Line& line, Game::Sprite& sprite);
+    void pictures(const Line& line, Game::Sprite& sprite, bool apart);
     void tileset(const Addition& addition);
     void tiles(const Line& line, const Game::Tileset& tileset);
     void sound(const Addition& addition);
@@ -75,7 +67,7 @@ private:
     void shader(const Addition& addition);
     void object(const Addition& addition);
     void room(const Addition& addition);
-    void program_file(const Addition& addition);
+    void loose_file(const Addition& addition);
 
     void wrong(const Line& line, const std::string& what) {
         if (problem_.empty()) problem_ = std::string(kList) + ":" + std::to_string(line.number) + ": " + what;
@@ -170,9 +162,9 @@ bool Adder::run(std::string& error) {
         void (Adder::*add)(const Addition& addition);
     };
     constexpr Kind kKinds[] = {{"sprite", &Adder::sprite}, {"tileset", &Adder::tileset}, {"sound", &Adder::sound}, {"shader", &Adder::shader},
-                               {"object", &Adder::object}, {"room", &Adder::room},       {"file", &Adder::program_file}};
+                               {"object", &Adder::object}, {"room", &Adder::room},       {"file", &Adder::loose_file}};
     std::vector<uint8_t> text;
-    if (!open_pack(pack_, archive_, error)) return false;
+    if (!archive_.open(pack_, error)) return false;
     const ArchiveEntry* const list = archive_.find(kList);
     if (!list) {
         error = std::string("it has no ") + kList;
@@ -284,10 +276,11 @@ std::string_view Adder::shader_text(const Line& line, std::string_view before) {
 // --- The kinds of entries --------------------------------------------------------------------------------------------------------
 
 void Adder::sprite(const Addition& addition) {
-    bool fresh = false, resized = false, boxed = false;
+    bool fresh = false, resized = false, boxed = false, apart = false;
     Game::Sprite& sprite = entry(game_.sprites, addition, fresh);
-    check(addition, fresh, {{"size", 2, true}, {"origin", 2, true}, {"box", 4, true}, {"speed", 1}, {"slices", 9}, {"picture", 2, false, true}, {"pictures", 2}});
-    for (const Line& line : addition.settings) {  // the size first, because the pictures need it
+    check(addition, fresh, {{"size", 2, true}, {"origin", 2, true}, {"box", 4, true}, {"speed", 1}, {"slices", 9}, {"picture", 2, false, true}, {"pictures", 2}, {"apart"}});
+    for (const Line& line : addition.settings) {  // these first, because the pictures need them
+        apart = apart || line.words[0] == "apart";
         if (!good() || line.words[0] != "size") continue;
         sprite.width = whole(line, 1, 1, kLargest);
         sprite.height = whole(line, 2, 1, kLargest);
@@ -319,7 +312,7 @@ void Adder::sprite(const Addition& addition) {
         } else if (setting == "picture") {
             picture(line, sprite);
         } else if (setting == "pictures") {
-            pictures(line, sprite);
+            pictures(line, sprite, apart);
         }
     }
     if (sprite.pictures.empty()) wrong(addition.head, "a new sprite needs a picture");
@@ -344,7 +337,7 @@ void Adder::picture(const Line& line, Game::Sprite& sprite) {
     sprite.pictures[place] = add_picture(game_, pixels, 0, 0, sprite.width, sprite.height);
 }
 
-void Adder::pictures(const Line& line, Game::Sprite& sprite) {
+void Adder::pictures(const Line& line, Game::Sprite& sprite, bool apart) {
     const int count = whole(line, 1, 1), width = sprite.width, height = sprite.height;
     const Pixels& pixels = png(line);
     const int columns = pixels.width / width, rows = columns > 0 ? (count + columns - 1) / columns : 0;
@@ -354,7 +347,11 @@ void Adder::pictures(const Line& line, Game::Sprite& sprite) {
     }
     if (!good()) return;
     sprite.pictures.clear();
-    for (int i = 0; i < count; ++i) sprite.pictures.push_back(add_picture(game_, pixels, i % columns * width, i / columns * height, width, height));
+    const int page = apart ? add_sheet(game_, pixels) : -1;
+    for (int i = 0; i < count; ++i) {
+        const int x = i % columns * width, y = i / columns * height;
+        sprite.pictures.push_back(apart ? add_part(game_, page, x, y, width, height) : add_picture(game_, pixels, x, y, width, height));
+    }
 }
 
 void Adder::tileset(const Addition& addition) {
@@ -436,10 +433,10 @@ void Adder::shader(const Addition& addition) {
     for (const Line& line : addition.settings) {
         if (!good()) return;
         if (line.words[0] == "fragment") {
-            shader.fragment = shader_text(line, kBeforeFragment);
+            shader.fragment = shader_text(line, kBeforeFragmentShader);
             continue;
         }
-        shader.vertex = shader_text(line, kBeforeVertex);
+        shader.vertex = shader_text(line, kBeforeVertexShader);
         shader.attributes.clear();
         for (const std::string_view attribute : {"in_Position", "in_Normal", "in_Colour", "in_TextureCoord"}) {
             if (shader.vertex.find(attribute) != shader.vertex.npos) shader.attributes.push_back(attribute);
@@ -494,29 +491,24 @@ void Adder::room(const Addition& addition) {
     }
 }
 
-// The program reads it later, with read_added_file.
-void Adder::program_file(const Addition& addition) {
+// Scripts and the program read it later, from Files.
+void Adder::loose_file(const Addition& addition) {
     check(addition, false, {});
     file(addition.head, 1);
+    if (good()) game_.added_files.emplace_back(addition.head.words[1]);
 }
 
 }  // namespace
 
+bool add_additions(Bytes pack, Game& game, std::string& error) { return Adder(game, pack).run(error); }
+
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error) {
     game.pack = std::move(pack);
-    return Adder(game).run(error);
+    return add_additions(Bytes{game.pack.data(), game.pack.size()}, game, error);
 }
 
 bool has_additions(const Game& game) {
     return std::any_of(game.objects.begin(), game.objects.end(), [](const Game::Object& object) { return object.name == "oNovaScreen"; });
-}
-
-bool read_added_file(Bytes pack, std::string_view name, std::vector<uint8_t>& contents, std::string& error) {
-    Archive archive;
-    if (!open_pack(pack, archive, error)) return false;
-    if (const ArchiveEntry* const entry = archive.find(name)) return archive.read(*entry, contents, error);
-    error = "it has no file " + std::string(name);
-    return false;
 }
 
 }  // namespace beyond

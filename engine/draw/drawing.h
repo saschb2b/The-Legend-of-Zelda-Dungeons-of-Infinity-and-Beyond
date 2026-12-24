@@ -67,11 +67,12 @@ public:
     const Sprite* find_sprite(int sprite) const;
     static const Picture& picture_of(const Sprite& sprite, double picture);
 
-    // Asked before sprite() and sprite_ext() draw, as long as it is set. True leaves the sprite out.
+    // Asked before sprite(), sprite_ext() and sprite_stretched() draw, as long as it is set. The place is that of the sprite's origin. True
+    // leaves the sprite out.
     struct Filter {
         bool (*leaves_out)(void* self, int sprite, double x, double y) = nullptr;
         void* self = nullptr;
-    } sprite_filter;
+    } filter;
 
     void sprite(int sprite, double picture, double x, double y);
     void sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour, double alpha);

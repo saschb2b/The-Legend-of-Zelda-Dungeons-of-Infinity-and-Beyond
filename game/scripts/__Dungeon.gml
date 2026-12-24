@@ -184,7 +184,7 @@ function Dungeon_CreateStruct_Level(_LevelIndex) constructor{
 		DungeonTemplate_Index = Dungeon_PickTemplateIndex(Index, Class, Transformation);
 	}
 
-	DungeonTemplate = global.Templates_Dungeon[Class][Transformation][DungeonTemplate_Index];
+	DungeonTemplate = Dungeon_TransformedTemplate(Class, Transformation, DungeonTemplate_Index);
 
 	RoomCount = array_length(DungeonTemplate.Rooms);
 
@@ -1076,118 +1076,69 @@ function Dungeon_LoadTemplates(){
 
 	var _TemplateBuffer = buffer_load(GAMEFILE_DUNGEONTEMPLATES);
 
-	var Templates_Dungeon_Temp = json_parse(buffer_read(_TemplateBuffer, buffer_string));
+	global.Templates_Dungeon = json_parse(buffer_read(_TemplateBuffer, buffer_string));
 	buffer_delete(_TemplateBuffer);
 	_TemplateBuffer = -1;
-	NovaData_Plans(Templates_Dungeon_Temp);
+	NovaData_Plans(global.Templates_Dungeon);
 
-	global.Templates_Dungeon = array_create(DungeonClasses);
-	for(var _ClassType = 0; _ClassType < DungeonClasses; _ClassType++){
+	gc_collect();
 
-		if(_ClassType != DungeonClass.Special) global.Templates_Dungeon[_ClassType] = array_create(TransformTypes);
+}
 
-		global.Templates_Dungeon[_ClassType][ObjTransformation.None] = StructCopy(Templates_Dungeon_Temp[_ClassType]);
+//a copy of a template that is flipped and rotated. Only the level that uses it needs one
+function Dungeon_TransformedTemplate(_ClassType, _TransformType, _DungeonIndex){
 
-		if(_ClassType == DungeonClass.Special) continue; //special templates don't need the extra transformations added
+	var _Dungeon = StructCopy(global.Templates_Dungeon[_ClassType][_DungeonIndex]);
 
-		var _DungeonCount = array_length(global.Templates_Dungeon[_ClassType][ObjTransformation.None]);
+	if(_TransformType == ObjTransformation.None) return _Dungeon;
 
-		for(var _TransformType = 1; _TransformType < TransformTypes; _TransformType++){
+	var _RoomArray = _Dungeon[$ "Rooms"];
+	var _Rooms = array_length(_RoomArray);
 
-			for(var _DungeonIndex = 0; _DungeonIndex < _DungeonCount; _DungeonIndex++){
+	for(var _RoomIndex = 0; _RoomIndex < _Rooms; _RoomIndex++){
 
-				global.Templates_Dungeon[_ClassType][_TransformType][_DungeonIndex] = StructCopy(Templates_Dungeon_Temp[_ClassType][_DungeonIndex]);
+		var _Room = _RoomArray[_RoomIndex];
 
-				var _Dungeon = global.Templates_Dungeon[_ClassType][_TransformType][_DungeonIndex];
+		var NewData = GetTransformedDungeonGrid(_Room.GridX, _Room.GridY, _Room.GridW, _Room.GridH, _TransformType);
 
-				var _RoomArray = _Dungeon[$ "Rooms"];
-				var _Rooms = array_length(_RoomArray);
+		_Room.GridX = NewData[0];
+		_Room.GridY = NewData[1];
+		_Room.GridW = NewData[2];
+		_Room.GridH = NewData[3];
 
-				for(var _RoomIndex = 0; _RoomIndex < _Rooms; _RoomIndex++){
+		_Room.x = _Room.GridX * 256;
+		_Room.y = _Room.GridY * 256;
+		_Room.width = _Room.GridW * 256;
+		_Room.height = _Room.GridH * 256;
 
-					var _Room = _RoomArray[_RoomIndex];
+		var _RoomSizeIndex = global.RoomSizeIndex[_Room.GridW][_Room.GridH];
 
-					var NewData = GetTransformedDungeonGrid(_Room.GridX, _Room.GridY, _Room.GridW, _Room.GridH, _TransformType);
+		//transform Doors
+		var _DoorArray = _Room.Doors;
+		var _Doors = array_length(_DoorArray);
+		for(var _DoorIndex = 0; _DoorIndex < _Doors; _DoorIndex++){
 
-					_Room.GridX = NewData[0];
-					_Room.GridY = NewData[1];
-					_Room.GridW = NewData[2];
-					_Room.GridH = NewData[3];
+			var _Door = _DoorArray[_DoorIndex];
 
-					_Room.x = _Room.GridX * 256;
-					_Room.y = _Room.GridY * 256;
-					_Room.width = _Room.GridW * 256;
-					_Room.height = _Room.GridH * 256;
+			_Door.Position = GetTransformedDoorPosition(_Door.Position, _TransformType);
+			_Door.ConnectedDoorPos = GetTransformedDoorPosition(_Door.ConnectedDoorPos, _TransformType);
+			_Door.x = global.DoorCoordinates[_RoomSizeIndex][_Door.Position].x;
+			_Door.y = global.DoorCoordinates[_RoomSizeIndex][_Door.Position].y;
+			_Door.Location = GetTransformedDoorLocation(_Door.Location, _TransformType);
 
-					var _RoomSizeIndex = global.RoomSizeIndex[_Room.GridW][_Room.GridH];
-
-					//transform Doors
-					var _DoorArray = _Room.Doors;
-					var _Doors = array_length(_DoorArray);
-					for(var _DoorIndex = 0; _DoorIndex < _Doors; _DoorIndex++){
-
-						var _Door = _DoorArray[_DoorIndex];
-
-						_Door.Position = GetTransformedDoorPosition(_Door.Position, _TransformType);
-						_Door.ConnectedDoorPos = GetTransformedDoorPosition(_Door.ConnectedDoorPos, _TransformType);
-						_Door.x = global.DoorCoordinates[_RoomSizeIndex][_Door.Position].x;
-						_Door.y = global.DoorCoordinates[_RoomSizeIndex][_Door.Position].y;
-						_Door.Location = GetTransformedDoorLocation(_Door.Location, _TransformType);
-
-						if(_Door.Status == DoorStatus.Entrance){
-							_Dungeon.EntranceRoomIndex = _RoomIndex;
-						}
-
-					}
-
-					//Flip Section
-					if(_Room[$ "Section_ID"] > 0) _Room[$ "Section_ID"] = GetTransformedSectionID(_Room[$ "Section_ID"], _TransformType);
-
-
-				}
+			if(_Door.Status == DoorStatus.Entrance){
+				_Dungeon.EntranceRoomIndex = _RoomIndex;
 			}
 
 		}
 
+		//Flip Section
+		if(_Room[$ "Section_ID"] > 0) _Room[$ "Section_ID"] = GetTransformedSectionID(_Room[$ "Section_ID"], _TransformType);
+
+
 	}
 
-
-	////set entrance index for all rooms in all dungeon templates
-
-	//for(var _TransformType = 0; _TransformType < TransformTypes; _TransformType++){
-
-	//	for(var _DungeonIndex = 0; _DungeonIndex < array_length(global.Templates_Dungeon[_TransformType]); _DungeonIndex++){
-
-	//		var _Dungeon = global.Templates_Dungeon[_TransformType][_DungeonIndex];
-	//		var _RoomArray = _Dungeon.Rooms;
-	//		var _Rooms = array_length(_RoomArray);
-
-	//		for(var _RoomIndex = 0; _RoomIndex < _Rooms; _RoomIndex++){
-
-	//			var _Room = _RoomArray[_RoomIndex];
-	//			variable_struct_set(_Room, "DoorCode", 0);
-
-	//			var _DoorArray = _Room.Doors;
-
-	//			var _Doors = array_length(_DoorArray);
-	//			if(_Doors == 0) continue;
-
-	//			for(var _DoorIndex = 0; _DoorIndex < _Doors; _DoorIndex++){
-
-	//				var _Door = _DoorArray[_DoorIndex];
-
-	//				_Room.DoorCode = _Room.DoorCode | power(2, _Door.Position - 1);
-
-
-
-	//			}
-
-	//		}
-	//	}
-	//}
-
-	Templates_Dungeon_Temp = -1;
-	gc_collect();
+	return _Dungeon;
 
 }
 
@@ -1374,7 +1325,7 @@ function Dungeon_PickTemplateIndex(_LevelIndex, _Class, _Transformation){
 		}
 	}
 
-	var _Templates = array_length(global.Templates_Dungeon[_Class][0]);
+	var _Templates = array_length(global.Templates_Dungeon[_Class]);
 
 	var _Seq = global.Users[global.UserIndex].DungeonSeq[_Class];
 

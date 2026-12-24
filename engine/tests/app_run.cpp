@@ -5,6 +5,8 @@
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -12,6 +14,7 @@
 
 #include "app/app.h"
 #include "core/png.h"
+#include "system/platform.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -46,10 +49,28 @@ void write(const std::string& name, const std::string& text) {
     check(write_file(saves + "/" + name, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), "writes " + name + ": " + error);
 }
 
+// `ninth` is the picture after step 9. The last run writes to the standard output, which is a file first and the error output afterwards.
+void check_film(const Pixels& ninth) {
+    const std::string to = saves + "/film.rgba", out = saves + "/output.rgba";
+    const size_t size = ninth.rgba.size();
+    std::vector<uint8_t> film, output;
+    check_same<int>(run({"--film", "0:5", saves + "/no-such-folder/film"}).code, App::kCannotStart, "a film in a folder that is not there");
+    check_same<int>(run({"--game", "oracle.droid", "--steps", "20", "--film", "3:14:3", to}).code, App::kDone, "a film");
+    check(read_file(to, film) && film.size() == 4 * size, "pictures after steps 3, 6, 9 and 12");
+    check(film.size() == 4 * size && std::equal(ninth.rgba.begin(), ninth.rgba.end(), film.begin() + static_cast<std::ptrdiff_t>(2 * size)),
+          "the third is that of step 9");
+    check(freopen(out.c_str(), "wb", stdout) != nullptr, "a file as standard output");
+    check_same<int>(run({"--game", "oracle.droid", "--steps", "10", "--film", "9:20", "-"}).code, App::kDone, "a film on the standard output");
+    print_line("This is not part of the film.");
+    check(read_file(out, output) && output == ninth.rgba, "it has the picture and none of the game's lines");
+}
+
 // Makes the original game out of its package and runs it with our additions.
 void run_original(const std::string& package, const std::string& additions) {
     const std::string folder = saves + "/original", old = "zeldadoi.port that is older";
+    std::string error;
     check_same<int>(run({"--install", saves + "/no-such.zip"}, folder).code, App::kCannotStart, "a package that is not there");
+    check(make_folder(folder, error), "a folder for the game: " + error);
     write("broken.zip", "PK and then nothing");
     write("original/zeldadoi.port", old);
     check_same<int>(run({"--install", saves + "/broken.zip"}, folder).code, App::kCannotStart, "a package that is damaged");
@@ -64,7 +85,6 @@ void run_original(const std::string& package, const std::string& additions) {
     const Run one = run({"--additions", additions, "--strict", "--interpret", "--steps", "150"}, folder);
     check_same<int>(one.code, App::kDone, "the original with our additions");
     check_same(one.frames, 149, "the original with our additions, frames");
-    std::string error;
     check(read_file(additions, pack) && write_file(folder + "/beyond.pack", {pack.data(), pack.size()}, error), "copy the additions: " + error);
     check_same<int>(run({"--steps", "3"}, folder).code, App::kDone, "additions in the folder of the game");
 }
@@ -107,5 +127,6 @@ int main(int count, char** arguments) {
     check_same<int>(one.code, App::kScriptError, "a script error with --strict");
     check_same(one.frames, 7, "a script error with --strict, frames");
     if (count > 4) run_original(arguments[3], arguments[4]);
+    check_film(picture);  // last, because from then on nothing goes to the standard output any more
     return result();
 }

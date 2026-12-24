@@ -1,0 +1,67 @@
+// What each tile of a room is, for the relief with its rim and for the scenery. The game puts the tiles of a whole floor on a few maps, and
+// this reads them.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "draw/graphics.h"
+#include "view/cells.h"
+#include "view/door.h"
+#include "view/doorways.h"
+#include "view/hangings.h"
+#include "view/props.h"
+#include "view/sheet.h"
+
+namespace beyond {
+
+struct RoomTiles {
+    // The maps that shape a room. Those that may hold scenery come first from the back to the front, and of them those over the player
+    // last.
+    enum Map {
+        kFloorLower, kWallsLower, kDecorLower, kFloor, kStairs, kStairsDecor, kWalls, kDecor, kHigher, kHighest, kCeiling,
+        kWaterLower, kWater,  // water, paths and grass, right on the floors
+        kLava,                // below the lower floor, which is open there
+        kMaps
+    };
+    static constexpr int kPropMaps = kCeiling, kFirstOverhead = kHigher;
+    static Props::Plane plane_of(int map);
+    static Sheet::Use use_of(int map);
+
+    struct Source {
+        const uint32_t* tiles = nullptr;
+        int columns = 0, rows = 0;
+    };
+    Source maps[kMaps];
+    int column = 0, row = 0;       // of the room's first tile on them
+    int columns = 0, rows = 0;     // its size
+    double x = 0, y = 0;           // where it lies in the engine's room
+    bool is_outdoors = false;
+    // And what else is there, in the engine's room.
+    std::vector<Door> doors;
+    std::vector<Rectangle> falls;  // waterfalls
+    std::vector<Rectangle> rooms;  // others that have a ceiling
+
+    // Counted from the room's corner. 0 for none.
+    uint32_t at(int map, int across, int down) const {
+        const Source& from = maps[map];
+        const int x_there = column + across, y_there = row + down;
+        if (x_there < 0 || y_there < 0 || x_there >= from.columns || y_there >= from.rows) return 0;
+        return from.tiles[static_cast<size_t>(y_there) * static_cast<size_t>(from.columns) + static_cast<size_t>(x_there)];
+    }
+};
+
+struct RoomCells {
+    CellGrid grid;
+    std::vector<PropCell> props;  // the planes of Props one after another
+    std::vector<Hanging> hangings;
+    std::vector<Doorway> doorways;
+    Liquid liquids[2] = {};       // that lie on the lower floor and on the upper one
+    Rectangle lava;               // around all of it, in the engine's room. Empty for none
+};
+RoomCells read_cells(const Sheet& sheet, const RoomTiles& tiles);
+
+}  // namespace beyond

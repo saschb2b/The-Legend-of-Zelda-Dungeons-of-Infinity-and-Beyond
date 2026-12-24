@@ -46,7 +46,7 @@ def png_size(data):
 class Checker:
     # What stands after the name of each setting: n a number, c a count or an index, f a file, w another word.
     FORMS = {
-        'sprite': {'size': 'cc', 'origin': 'nn', 'box': 'nnnn', 'speed': 'n', 'slices': 'nnnnnnnnn', 'picture': 'cf', 'pictures': 'cf'},
+        'sprite': {'size': 'cc', 'origin': 'nn', 'box': 'nnnn', 'speed': 'n', 'slices': 'nnnnnnnnn', 'picture': 'cf', 'pictures': 'cf', 'apart': ''},
         'tileset': {},
         'sound': {'file': 'f', 'volume': 'n', 'group': 'w'},
         'shader': {'vertex': 'f', 'fragment': 'f'},

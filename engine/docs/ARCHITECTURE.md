@@ -45,7 +45,7 @@ There is one global variable, `now` (`script/now.h`): what running scripts alway
 
 **Floats**: `-ffp-contract=off`, no fast-math. See [LANGUAGE.md](LANGUAGE.md#numbers-that-must-match).
 
-**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC: 140 MB on the first floors, 190 after 77 of them, and for a moment 245 while the game reads its level data. The start takes 0.07 seconds, the game's own loading right after it 0.14. A Cortex-A35 takes about 15 times as long, so there both together miss the goal by a second. Most of that is the level data: reading 47 MB of JSON, and the turned and mirrored copies that the game makes of all its plans for floors.
+**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC with the scripts of `game/`: 152 MB after 77 floors, or 231 with the files of the program and what it shares with the graphics driver. While the game reads its level data these are 194 for a moment. The start takes 0.08 seconds, the game's own loading right after it 0.14. A Cortex-A35 takes about 15 times as long, so there both together miss the goal by about a second. Most of that time and memory goes into the level data, 47 MB of JSON.
 
 ## The functions of the library
 

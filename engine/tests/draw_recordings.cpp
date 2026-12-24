@@ -88,6 +88,7 @@ struct Tester {
     void retouched();
     void variants();
     void shapes();
+    void extents();
     void meshes();
     void marks();
     void clipped();
@@ -231,6 +232,45 @@ void Tester::shapes() {
     graphics.release_recordings();
 }
 
+void Tester::extents() {
+    const auto is = [](const Graphics::Extent& extent, float left, float top, float right, float bottom) {
+        return extent.part.left == left && extent.part.top == top && extent.part.right == right && extent.part.bottom == bottom;
+    };
+    const auto turned = [&](double angle) {
+        graphics.set_matrix(Graphics::kWorld, build_matrix(6, 6, 0, 0, 0, angle, 1, 1, 1));
+        box(-2, -2, 2, 2, 0x60ffffff);
+        graphics.set_matrix(Graphics::kWorld, {});
+    };
+    graphics.set_target(canvas);
+    const Graphics::Extent empty = graphics.extent_of(record([] {})), faint = graphics.extent_of(record([&] { box(1, 1, 5, 3, 0x80ffffff); }));
+    const Graphics::Extent both = graphics.extent_of(record([&] {
+        box(1, 1, 5, 3, 0x80ffffff);
+        box(8, 8, 12, 13, kWhite);
+    }));
+    const Graphics::Extent light = graphics.extent_of(record([&] {
+        graphics.set_blend_mode(1);
+        box(8, 8, 12, 12, kWhite);
+        graphics.set_blend_mode(0);
+    }));
+    const Graphics::Extent straight = graphics.extent_of(record([&] { turned(0); })), slanted = graphics.extent_of(record([&] { turned(30); }));
+    const int veil = graphics.add_shader("veil", kVertex, kTinted), cover = graphics.find_uniform(veil, "Tint");
+    const Graphics::Extent veiled = graphics.extent_of(record([&] {
+        const float little[4] = {0.25f, 1, 1, 1};
+        graphics.set_shader(veil);
+        graphics.set_uniform(cover, little, 4);
+        box(1, 1, 5, 3, kWhite);
+        graphics.set_shader(-1);
+    }), veil, cover);
+    graphics.reset_target();
+    failures.check(veiled.seen == 0.25f, "a uniform may say how much is hidden");
+    failures.check(is(empty, 0, 0, 0, 0) && empty.seen == 0, "nothing has no size and hides nothing");
+    failures.check(is(faint, 1, 1, 5, 3) && std::abs(faint.seen - 0.5f) < 0.01f, "how large something is, and how much it hides");
+    failures.check(is(both, 1, 1, 12, 13) && both.grid_x == 8 && both.grid_y == 8 && both.seen == 1, "two together, with the pixels of the larger one");
+    failures.check(both.whole && both.even && !both.adds && light.adds, "whether there is light among it");
+    failures.check(is(straight, 4, 4, 8, 8) && straight.even && !slanted.even && slanted.part.left < 4, "and whether its pixels lie straight");
+    graphics.release_recordings();
+}
+
 void Tester::meshes() {
     const size_t blocks = graphics.count_blocks();
     std::vector<Corner> corners;
@@ -285,13 +325,26 @@ void Tester::detail() {
         graphics.reset_target();
     };
     paint();
-    graphics.set_detail(coarse, 0.5f);
+    graphics.set_detail(coarse, {0.5f, 0.5f});
     expect(pixels(coarse), {}, 0, 0, "a surface with other pixels is empty");
-    failures.check(graphics.width(coarse) == kSize && graphics.detail(coarse) == 0.5f, "but it says the same size");
+    failures.check(graphics.width(coarse) == kSize && graphics.detail(coarse).across == 0.5f, "but it says the same size");
     paint();
     expect(pixels(coarse), {4, 4, 8, 6}, kRed, 0, "and shows everything at the same place");
     expect(draw(kBlue, [&] { graphics.copy(canvas, 0, 0, coarse, {0, 0, kSize, kSize}); }), {4, 4, 8, 6}, kRed, 0, "also as a copy");
-    graphics.set_detail(coarse, 1);
+    graphics.set_detail(coarse, {2.5f, 1.5f});
+    paint();
+    expect(pixels(coarse), {4, 4, 8, 6}, kRed, 0, "it can have more pixels, too, and not as many more in both directions");
+    // With 1.3 for one the port begins between two pixels, so it is moved to the next, and whoever draws that part finds it there.
+    graphics.set_detail(coarse, {1.3f, 1.3f});
+    graphics.set_target(coarse);
+    graphics.set_view(0, 0, kSize, kSize, {5, 3, 10, 10});
+    everywhere(kRed);
+    graphics.reset_target();
+    const Rectangle port = graphics.share(coarse, {5, 3, 15, 13}), other = graphics.share(coarse, {4, 4, 8, 8});
+    failures.check(is_near(port.left * 21, 7) && is_near(port.right * 21, 20) && is_near(port.top * 21, 4) && is_near(port.bottom * 21, 17),
+                   "what was drawn in a port has whole pixels");
+    failures.check(is_near(other.left, 0.25) && is_near(other.bottom, 0.5), "and any other part its share of the whole");
+    graphics.set_detail(coarse, {});
     graphics.remove_texture(coarse);
     failures.check(graphics.count_surfaces() == surfaces, "nothing is left of it");
 }
@@ -311,6 +364,7 @@ int main() {
     tester.retouched();
     tester.variants();
     tester.shapes();
+    tester.extents();
     tester.meshes();
     tester.marks();
     tester.clipped();

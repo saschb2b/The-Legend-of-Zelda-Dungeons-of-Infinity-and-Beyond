@@ -40,7 +40,7 @@ double difference(Rows& rows, int count, const std::vector<float>& truth, int ch
 }
 
 // A stream has to give the same as the truth, whatever the size of the pieces and wherever it jumps to.
-double compare_stream(const Sound& sound, const std::vector<float>& truth, Dice& dice) {
+double compare_stream(const Sound& sound, const std::vector<float>& truth, TestDice& dice) {
     const auto stream = VorbisStream::make(sound.vorbis);
     if (!failures.check(stream != nullptr, "opening the decoder")) return 1;
     stream->play(sound.vorbis);
@@ -92,7 +92,7 @@ int main(int count, char** arguments) {
     const std::vector<GameSound> sounds = read_sounds(count > 1 ? arguments[1] : nullptr);
     if (sounds.empty()) printf("no list of the game's sounds, nothing to compare\n");
     Mixer mixer(kMixRate);
-    Dice dice;
+    TestDice dice;
     double streams = 0, voices = 0;
     for (size_t i = 0; i < sounds.size(); i++) {
         const GameSound& expected = sounds[i];

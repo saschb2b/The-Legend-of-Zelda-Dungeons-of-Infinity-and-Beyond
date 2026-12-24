@@ -58,4 +58,4 @@ if(!DEBUG) User_DelSaveData();
 Time_PauseEnd();
 
 //The side panels start open where they fit beside the picture
-global.Users[global.UserIndex].Prefs[Pref.HUD] = NovaHUDLayout(window_get_width(), window_get_height()).docked;
+global.Users[global.UserIndex].Prefs[Pref.HUD] = NovaHUDLayout(window_get_width(), window_get_height(), NovaHD_Native() && global.NovaHDView).docked;

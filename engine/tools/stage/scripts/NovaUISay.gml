@@ -1,0 +1,26 @@
+// "call NovaUI_Say WHO": the messages that a scene hardly ever comes to, said by whoever says them in the game.
+// WHO: heart, magic, hungry, dead, curse, queen, resign
+function NovaUI_Say(who) {
+    var x = oLink.x;
+    var y = oLink.y - 24;
+    var layer_name = "Objs_" + oLink.FloorLevelStr;
+    var made = noone;
+    switch (who) {
+        case "heart": made = instance_create_layer(x, y, layer_name, oHeartGuy, {Type: 1}); break;
+        case "magic": made = instance_create_layer(x, y, layer_name, oHeartGuy, {Type: 2}); break;
+        case "hungry": made = instance_create_layer(x, y, layer_name, oHungryGuy); break;
+        case "dead": made = instance_create_layer(x, y, layer_name, oDeadGuy); break;
+        case "curse": instance_create_layer(x, y - 6, "ObjsHighest", oCursed); return;
+        case "resign": instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg: "Resign?"}); return;
+        case "queen":
+            instance_create_layer(x, y - 30, "System", oFairy_Queen, {RoomIndex: oLink.RoomIndex});
+            with (oFairy_Queen) {
+                image_alpha = 1;
+                alarm[0] = -1;
+                alarm[2] = 1;
+            }
+            return;
+        default: throw "nobody is called " + string(who);
+    }
+    made.DB_Init = true;
+}

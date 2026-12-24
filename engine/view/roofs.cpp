@@ -1,0 +1,71 @@
+#include "view/roofs.h"
+
+#include <algorithm>
+
+#include "view/shader_tools.h"
+
+namespace beyond {
+
+void Roofs::open() {
+    canvas_ = graphics_.add_surface(kCells * kSide, kSide);
+    std::fill(std::begin(taken_), std::end(taken_), 0);
+    count_ = 0;
+}
+
+void Roofs::close() {
+    if (canvas_) graphics_.remove_texture(canvas_);
+    canvas_ = 0;
+}
+
+void Roofs::take(TileMap& map, float x, float y, int64_t time) {
+    rooms_.each([&](const RoomModel& room) {
+        const int cell = cell_of(room);
+        if (room.roof_row < 0 || room.stones || taken_[cell] == room.serial) return;
+        taken_[cell] = room.serial;
+        graphics_.set_target(canvas_);
+        for (int copy = 0; copy < 9; copy++) {
+            const Area to{cell * kSide + copy % 3 * kTile, copy / 3 * kTile, kTile, kTile};
+            graphics_.set_view(static_cast<float>(room.left + room.roof_column * kTile), static_cast<float>(room.top + room.roof_row * kTile), kTile, kTile, to);
+            graphics_.clear(0);
+            map.draw(x, y, time);
+        }
+        graphics_.reset_target();
+    });
+}
+
+void Roofs::lay() {
+    constexpr float kFrom = -WallStones::kMargin, kWidth = WallStones::kWidth, kHeight = WallStones::kHeight;
+    count_ = 0;
+    has_rampart_ = false;
+    rooms_.each([&](const RoomModel& room) {
+        if (room.rampart) {
+            constexpr int kAcross = RampartStones::kWidth, kDown = RampartStones::kHeight;
+            graphics_.set_view(0, 0, kAcross, kDown, {Atlas::kRampart, Atlas::kRoofsTop, kAcross, kDown});
+            put_picture(graphics_, room.rampart, {0, 0, kAcross, kDown});
+            has_rampart_ = true;
+        }
+        if (room.relief.meadow || count_ == Atlas::kRoofs) return;
+        graphics_.set_view(kFrom, kFrom, kWidth, kHeight, {count_ * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight});
+        laid_[count_++] = room.serial;
+        if (room.stones) {
+            put_picture(graphics_, room.stones, {kFrom, kFrom, kFrom + kWidth, kFrom + kHeight});
+            return;
+        }
+        constexpr float kPart = 1.0f / kCells;
+        const float left = static_cast<float>(cell_of(room)) * kPart;
+        for (int y = -kSide; y < WallStones::kHeight; y += kSide) {
+            for (int x = -kSide; x < WallStones::kWidth; x += kSide) {
+                const float across = static_cast<float>(x), down = static_cast<float>(y);
+                put_part(graphics_, canvas_, {across, down, across + kSide, down + kSide}, {left, 0, left + kPart, 1});
+            }
+        }
+    });
+}
+
+Roofs::Place Roofs::place_of(const RoomModel& room) const {
+    if (room.relief.meadow) return {-1, -1};
+    const auto cell = std::find(laid_, laid_ + std::max(count_ - 1, 0), room.serial) - laid_;
+    return {static_cast<float>(cell * WallStones::kWidth + WallStones::kMargin), static_cast<float>(Atlas::kRoofsTop + WallStones::kMargin)};
+}
+
+}  // namespace beyond

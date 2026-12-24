@@ -112,7 +112,7 @@ void try_circles() {
     same(outside->references, 1u, "what is held from outside");
 
     // Those that have settled stand first in the memory's list. They go in any order, among new ones.
-    Dice dice;
+    TestDice dice;
     std::vector<Value> all;
     for (int round = 0; round < 300; round++) {
         for (size_t n = dice.below(60); n > 0; n--) {
@@ -248,7 +248,7 @@ void try_instances() {
     }
 
     // Many of them, in any order. Numbers go up like in the game, with gaps.
-    Dice dice;
+    TestDice dice;
     std::vector<Ref<Instance>> all;
     std::vector<int> gone;
     int id = kFirstInstance;
@@ -394,7 +394,7 @@ std::string again(Memory& memory, std::string_view json) {
     return error.empty() ? write(value) : error;
 }
 
-Value make_random(Memory& memory, Dice& dice, int depth) {
+Value make_random(Memory& memory, TestDice& dice, int depth) {
     switch (dice.below(depth > 5 ? 7 : 10)) {
         case 0: return {};
         case 1: return dice.below(2) == 0;
@@ -459,7 +459,7 @@ void try_json() {
     }
 
     // Large values, of which most stay packed until they are written. Nobody may be able to tell.
-    Dice dice;
+    TestDice dice;
     for (int round = 0; round < 60; round++) {
         const Value made = make_random(memory, dice, 0);
         const std::string json = write(made, round % 2 == 0);

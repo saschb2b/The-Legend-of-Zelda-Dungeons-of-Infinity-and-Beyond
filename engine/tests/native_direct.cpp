@@ -100,7 +100,7 @@ std::vector<Value> join(std::vector<Value> values, const std::vector<Value>& mor
 void remember(Engine& engine, bool is_first) {
     using namespace native;
     static struct {
-        Place hp{0};
+        native::Place hp{0};
         Literal<2> pair{{0, 1}};
     } at;
     Memory& memory = engine.memory;

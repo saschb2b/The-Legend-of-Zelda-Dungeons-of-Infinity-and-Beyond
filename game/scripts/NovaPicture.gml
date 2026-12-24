@@ -3,9 +3,22 @@
 
 function NovaPicture_Init() {
     NovaFrame = -1; // the room, 1024x896
+    NovaShownWidth = 0; // so large it is shown, which the HD-2D view asks for
+    NovaShownHeight = 0;
     NovaHUD = -1; // the strip
     NovaTransitionHUD = false;
     NovaContext = NovaContextMotion();
+    NovaUI_Init();
+    Message = NovaMessage_New();
+    Status = NovaStatus_New();
+    Sides = NovaSides_New();
+    PlaceAbove = undefined;
+    Over = undefined;
+    Prices = {motion: NovaUI_NewMotion(), time: current_time};
+    Alerts = NovaAlert_New();
+    Claw = {motion: NovaUI_NewMotion(), machine: noone};
+    PromptPlace = undefined;
+    PlaceMotion = NovaUI_NewMotion();
     NovaCRTSource = shader_get_uniform(shd_NovaCRT, "SourceSize");
     NovaCRTBeam = shader_get_uniform(shd_NovaCRT, "hardScan");
     surface_resize(application_surface, 1600, 900);
@@ -15,6 +28,7 @@ function NovaPicture_Init() {
 function NovaPicture_Free() {
     if (surface_exists(NovaFrame)) surface_free(NovaFrame);
     if (surface_exists(NovaHUD)) surface_free(NovaHUD);
+    NovaSides_Free();
     display_set_gui_maximise(-1, -1);
 }
 
@@ -28,7 +42,7 @@ function NovaPicture_Draw() {
     // Going through a door, and doors that close behind Link, keep the game paused after the camera has stopped
     NovaTransitionHUD = instance_exists(oCamera) && (oCamera.RoomTransition != NONE || (NovaTransitionHUD && global.Paused));
     var travel = NovaTransitionHUD || (instance_exists(oLink) && oLink.StairsAutoMove);
-    var menu = instance_exists(oInventory) || instance_exists(oMenu_Game) || instance_exists(oDialogueBox) || instance_exists(oMap);
+    var menu = instance_exists(oInventory) || instance_exists(oMenu_Game) || instance_exists(oDialogueBox) || instance_exists(oMap) || (NovaHD_On() && instance_exists(oChessBoard));
     var modal = global.Paused || menu;
 
     // The room, with the panels over it where they don't fit beside it
@@ -38,7 +52,7 @@ function NovaPicture_Draw() {
     draw_set_alpha(1);
     draw_set_color(c_white);
     draw_surface_part(application_surface, 288, 0, 1024, 896, 0, 0);
-    if (status && !modal && !layout.docked) {
+    if (status && !modal && !layout.docked && !NovaHD_On()) {
         draw_surface_part_ext(application_surface, 0, 304, 288, 592, 16, 436, 0.75, 0.75, c_white, 0.9);
         draw_surface_part_ext(application_surface, 1312, 0, 288, 896, 792, 208, 0.75, 0.75, c_white, 0.9);
     }
@@ -56,6 +70,8 @@ function NovaPicture_Draw() {
     var top = layout.world_top;
     var width = layout.world_width;
     var height = layout.world_height;
+    NovaShownWidth = width;
+    NovaShownHeight = height;
     if (width < screen_w || height < screen_h) {
         draw_set_color(c_black);
         draw_rectangle(0, 0, screen_w, top - 1, false);
@@ -63,6 +79,7 @@ function NovaPicture_Draw() {
         draw_rectangle(0, 0, left - 1, screen_h, false);
         draw_rectangle(left + width, 0, screen_w, screen_h, false);
         draw_set_color(c_white);
+        if (NovaHD_On()) NovaSides_Light(layout);
     }
     // The CRT shader rebuilds the pixels of the game, which a tilted picture no longer has
     if (global.Users[global.UserIndex].Prefs[Pref.CRT] && !global.ArcadeVP_Show && !NovaHD_On()) NovaPicture_DrawCRT(NovaFrame, left, top, width, height);
@@ -72,7 +89,7 @@ function NovaPicture_Draw() {
     gpu_set_texfilter(false);
 
     // Wide screens show the side panels beside the room, in whole pixels
-    if (layout.docked && status && instance_exists(oHUD) && !modal && !global.ArcadeVP_Show) {
+    if (layout.docked && status && instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaHD_On()) {
         var scale = layout.panel_scale;
         var panel_x = floor((left - 72 * scale) / 2);
         var panel_y = top + floor((height - 224 * scale) / 2);
@@ -81,7 +98,8 @@ function NovaPicture_Draw() {
     }
 
     // The strip comes after the CRT shader, in pixels of its own size
-    if (instance_exists(oHUD) && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show) {
+    var strip = instance_exists(oHUD) && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show;
+    if (strip && !NovaHD_On()) {
         if (surface_exists(NovaHUD) && surface_get_width(NovaHUD) != layout.width) surface_free(NovaHUD);
         if (!surface_exists(NovaHUD)) NovaHUD = surface_create(layout.width, 64);
         surface_set_target(NovaHUD);
@@ -93,19 +111,39 @@ function NovaPicture_Draw() {
 
     gpu_set_texfilter(filter);
 
+    // Over the HD-2D picture everything is made of NovaUI's glass and letters
+    if (NovaHD_On()) {
+        NovaPrices_Draw(layout, !global.ArcadeVP_Show && !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap));
+        NovaSides_Draw(layout, status && !modal && !global.ArcadeVP_Show);
+        NovaStatus_Draw(layout, strip);
+        NovaPlace_Draw(layout, menu);
+        NovaAlert_Draw(layout, !menu && !global.ArcadeVP_Show);
+        NovaOver_Draw(layout);
+        NovaClaw_DrawWindow(layout);
+        NovaArcade_DrawFrame(layout);
+        with (oInventory) NovaItems_DrawOver();
+        with (oChessBoard) NovaChess_DrawOver();
+    }
+
     // Hints at the size of the screen, so that their letters stay readable
-    if (instance_exists(oInventory) && (!instance_exists(oDialogueBox) || NovaInventory_Info())) with (oInventory) NovaInventory_Prompts(layout);
-    if (instance_exists(oMap) && !oMap.Close) NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
-    if (instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers()) {
+    if (instance_exists(oInventory) && !NovaHD_On() && (!instance_exists(oDialogueBox) || NovaInventory_Info())) with (oInventory) NovaInventory_Prompts(layout);
+    with (oMap) if (HD) NovaMap_DrawOver();
+    if (instance_exists(oMap) && !oMap.HD && !oMap.Close) NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
+    var prompts = instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers();
+    if (prompts && NovaHD_On()) NovaPrompt_Draw(layout);
+    else if (prompts) {
         var status_left = NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2);
         draw_set_alpha(oHUD.MainAlpha);
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
     }
     NovaArcade_Prompts(layout);
+    NovaMessage_Draw(layout);
 
     // The options lie over the finished picture and show at once what they change behind them
-    with (oMenu_Game) NovaPause_DrawOver(left, top, width, height);
+    with (oMenu_Game) NovaPause_DrawOver();
+    with (oSave) NovaSaved_DrawOver();
+    NovaMenu_DrawLast(0, 0, screen_w, screen_h);
 
 }
 

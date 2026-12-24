@@ -1,5 +1,12 @@
 // The strip over the picture: magic, the item in hand, counters and hearts. The side panels (oHUD's own drawing) hold the rest.
 
+// After the menu the picture opens around the hero alone. What he has comes when the menu's page is gone and the forest is there. The game
+// counts from -3 while its black goes, which takes 14 steps of 0.05, and the name of the place follows from -0.9 on.
+function NovaHUD_Opens() {
+    if (oIntro.DarkScreenAlpha > 0) return 0;
+    return ShowLevelName && ShowLevelName_FadeDir == 1 ? NovaUI_Ease((ShowLevelName_Alpha + 2.3) / 1.2) : 1;
+}
+
 // Draws the strip into the current surface, one pixel of it is one pixel of the HUD.
 function NovaHUD_Draw(layout) { with (oHUD) {
 

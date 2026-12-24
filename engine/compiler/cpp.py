@@ -5,34 +5,101 @@ from pathlib import Path
 import kinds
 from names import OWN
 
-KEYWORDS = set('''alignas alignof and and_eq asm auto bitand bitor bool break case catch char char16_t char32_t class compl const constexpr const_cast continue
-decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept
-not not_eq nullptr operator or or_eq private protected public register reinterpret_cast return short signed sizeof static static_assert static_cast struct
-switch template this thread_local throw true try typedef typeid typename typeof union unsigned using virtual void volatile wchar_t while xor xor_eq
-linux unix assert errno stdin stdout stderr main int64_t int32_t uint32_t size_t std'''.split())
-# What generated functions call their own things, and the types that they use.
-TAKEN = set('''at here self other global given code own library beyond native game now the_text the_slot
-Value Struct Instance Array Text Method Ref Thing Kind Call Slot Name'''.split())
+# --- Names that mean something ---------------------------------------------------------------------------------------------------------
+# A script can call a thing whatever it likes. Three sorts of names mean something else in C++:
+#   words of the language and names of our headers    those get a _ behind them
+#   names of the compilers, which begin with __       those get a u in front
+#   macros of the system's headers                    the C++ file takes them back, because each system has others: `maybe_macros`
 
-
-def names_in(header):
-    """Every name that a header of ours gives to a function, type, macro or constant."""
-    text = header.read_text(encoding='utf-8')
-    found = set(re.findall(r'\b([A-Za-z_]\w*)\s*\(', text)) | set(re.findall(r'(?:struct|class|namespace|#define|using)\s+(\w+)', text))
-    return found | set(re.findall(r'constexpr\s+\w+\s+(\w+)', text)) | {f'{way}_{name}' for way in ('get', 'set') for name in OWN}
-
+# The words of C++ and of its compilers, and some of C that are there wherever a program looks.
+KEYWORDS = set('''alignas alignof and and_eq asm auto bitand bitor bool break case catch char char8_t char16_t char32_t class co_await co_return co_yield
+compl concept const consteval constexpr constinit const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern false
+float for friend goto if inline int long mutable namespace new noexcept not not_eq nullptr operator or or_eq private protected public register
+reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid
+typename typeof union unsigned using virtual void volatile wchar_t while xor xor_eq
+_Accum _Alignas _Alignof _Atomic _BitInt _Bool _Complex _Decimal128 _Decimal32 _Decimal64 _ExtInt _Float128 _Float128x _Float16 _Float32 _Float32x _Float64
+_Float64x _Fract _Generic _Imaginary _Nonnull _Noreturn _Null_unspecified _Nullable _Nullable_result _Pragma _Sat _Static_assert _Thread_local _Unwind_Resume
+assert daylight environ errno int32_t int64_t main optarg opterr optind optopt signgam size_t std stderr stdin stdout timezone tzname uint32_t uint8_t'''.split())
+# What generated functions call their own things.
+TAKEN = set('at call code game given global here library made native now other own recursion self the_slot the_text beyond'.split())
+# Names that generated code makes with a number: test_12 stands in the macros for conditions.
+NUMBERED = re.compile(r'(?:case|literal|test)_\d+_*')
 
 ENGINE = Path(__file__).absolute().parents[1]
-HEADERS = 'script/native_values.h', 'script/native_access.h', 'script/native_calls.h', 'compiler/direct.h'
-RESERVED = KEYWORDS | TAKEN | set().union(*(names_in(ENGINE / header) for header in HEADERS))
 
 
-def free_name(name, taken=RESERVED):
-    """The name itself if C++ allows it. It gets a _ for every sign that only a text can have, and one behind it if it means something else."""
+def headers():
+    """The headers of ours that the generated code includes, without comments and texts."""
+    found, open_ = {}, ['compiler/direct.h', 'script/native_code.h']
+    for name in open_:
+        path = ENGINE / name
+        if name not in found and path.exists():
+            text = path.read_text(encoding='utf-8')
+            open_ += re.findall(r'^#include "([^"]+)"', text, re.M)
+            found[name] = re.sub(r'//.*|"(?:[^"\\\n]|\\.)*"', '', text)
+    return found
+
+
+def macros_in(text):
+    return set(re.findall(r'^\s*#\s*define\s+(\w+)', text, re.M))
+
+
+def names_in(text):
+    """What a header has outside of functions, structs and brackets: the names of all that it declares there, and types of ours.
+    Our macros that declare something have its name first in their brackets."""
+    text = re.sub(r'^\s*#(?:.*\\\n)*.*|\[\[.*?\]\]', '', text, flags=re.M)
+    found, last, statement, is_value = set(), '', [], False
+    open_ = []  # every bracket around a word, and whether names in it count all the same
+    for word in re.findall(r'\w+|\S', text):
+        is_outside = all(counts for _, counts in open_)
+        if word in '({' or word == '<' and (last == 'template' or open_ and open_[-1][0] == '<'):
+            of_all = word == '{' and ('namespace' in statement or 'enum' in statement and 'class' not in statement)
+            open_.append((word, of_all or word == '(' and last.startswith('BEYOND_')))
+        elif word in ')}' or word == '>' and open_ and open_[-1][0] == '<':
+            open_.pop()
+        elif word == ',' and open_ and open_[-1][0] == '(':
+            open_[-1] = '(', False
+        elif word[0].isalpha() and is_outside and not is_value and last != ':':
+            found.add(word)
+        if is_outside:
+            is_value = word == '=' or is_value and word not in ',;{}'
+        statement = [] if word in ';{}' else [*statement, word]
+        last = word
+    return found
+
+
+OURS = set().union(*map(macros_in, headers().values()))
+RESERVED = KEYWORDS | TAKEN | OURS | {f'{way}_{name}' for way in ('get', 'set') for name in OWN}.union(*map(names_in, headers().values()))
+# What means something even where a name stands behind `at.`, `global.` or `own::`: the types there, and what is no name at all.
+MEMBERS = KEYWORDS | OURS | {'Global', 'Literal', 'Place'}
+
+
+def free_name(name, taken=RESERVED, used=()):
+    """The name itself if it means nothing else in C++ and is not in use. It gets a _ for every sign that only a text can have. Different
+    names stay different: what is called Place_ in a script gets another _ behind it because Place has one."""
     name = re.sub(r'\W|^(?=\d|$)', '_', name, flags=re.ASCII)
-    while name in taken:
+    if re.match('u*__', name):
+        name = 'u' + name
+    if name.rstrip('_') in taken or NUMBERED.fullmatch(name):
+        name += '_'
+    while name in taken or name in used:
         name += '_'
     return name
+
+
+# Macros with small letters in the headers of GCC, Clang, MinGW, Emscripten and the kits for consoles.
+MACROS = re.compile(r'''M_\w+f?\d*[lx]?|L_(?:ctermid|cuserid|tmpnam(?:_s)?)|(?:_|_w)?P_tmpdir|_\w+_(?:l|nolock)|_?va_(?:arg|copy|end|start)|_crt_va_\w+|
+(?:be|le)(?:16|32|64)toh|hto(?:be|le)(?:16|32|64)|(?:f(?:getpos|open|reopen|seeko|setpos|stat|stati|tello)|fpos|off|w?stat|mko?stemps?|tmpfile|creat|open|lseek)64(?:_t)?|
+_?(?:cdecl|stdcall|fastcall|thiscall|inline|far|near|huge|pascal|export|interface)|_?(?:alloca|malloca|countof|offsetof|setjmp|onexit)(?:_t)?|
+_?w?f?stat(?:i64)?|_ftime(?:_s)?|_timeb|_wfind\w+|_?(?:daylight|timezone|tzname|environ)|_(?:wenviron|doserrno|fmode|iob|osplatform|osver|pw?ctype|wctype|w?pgmptr)|
+_(?:threadid|winmajor|winminor|winver)|_?(?:nan|copysign|hypot)[fl]?|_?to(?:ascii|lower|upper)|isascii|iscanonical|iscsymf?|isinff?|isnanf?|issubnormal|isfinite|
+_?(?:get|put|unget)w?c(?:har)?|clearerr|ferror|feof|fileno|w?popen|pclose|strn?(?:casecmp|dupa)|strtok_r|wcswcs|matherr|math_errhandling|fpclassify|signbit|
+pthread_cleanup_\w+|sched_priority|sys_(?:errlist|nerr|siglist)|linux|unix|major|minor|makedev|small|hyper|_(?:CRT_|ISbit|WConst_)\w*|_GLIBCXX\w+'''.replace('\n', ''))
+
+
+def maybe_macros(words):
+    """Those of the names in a file that a system's header can have a macro for. Taking back one that is not there does nothing."""
+    return {word for word in words if word not in OURS and (not re.search('[a-z]', word) or word not in RESERVED and MACROS.fullmatch(word))}
 
 
 def new_name(name, taken):
@@ -101,6 +168,12 @@ def text(content):
 
 
 STRINGS = re.compile(r'"(?:[^"\\]|\\.)*"')
+NOISE = re.compile(STRINGS.pattern + r'|/\*.*?\*/|//.*')
+
+
+def words_in(code, without_owners=False):
+    """The words of a piece of C++ outside of texts and comments. `without_owners`: only those that no `at.` or `own::` stands before."""
+    return set(re.findall(r'(?<![\w.:])[A-Za-z_]\w*' if without_owners else r'\b[A-Za-z_]\w*', NOISE.sub('', code)))
 
 
 TAIL = re.compile(r';  (?:// \d+|(?:TRY_)?CHECK\([^()]*\);)$')

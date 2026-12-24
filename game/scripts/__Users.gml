@@ -311,7 +311,7 @@ function DungeonSeq_Randomize(_DungeonClass){
 function DungeonSeq_Init(_UserIndex){
 
 	for(var _DungeonClass = 0; _DungeonClass < DungeonClasses - 1; _DungeonClass++){
-		var _Dungeons = array_length(global.Templates_Dungeon[_DungeonClass][0]);
+		var _Dungeons = array_length(global.Templates_Dungeon[_DungeonClass]);
 		global.Users[_UserIndex].DungeonSeq[_DungeonClass] = array_create_sequence_shuffled(0, _Dungeons - 1);
 		global.Users[_UserIndex].DungeonSeqIndex[_DungeonClass] = 0;
 	}

@@ -12,14 +12,14 @@ draw_sprite(sprite_index, image_index, x, _y);
 Obj_DrawInWater(false);
 
 
-if( (ShowAmount && Amount > 1) || global.ItemData[Class].Type == ItemType.Inv_Chrg){
+if( ((ShowAmount && Amount > 1) || global.ItemData[Class].Type == ItemType.Inv_Chrg) && !NovaPrices_Counts() ){ //otherwise NovaPrices.gml
 	draw_set_font(global.Font_ItemValues);
 	draw_set_halign(fa_left);
 	draw_text(x + AmountOffsetX, _y - 6, string(Amount));
 }
 
 
-if(ShowPrice && Price > 1){
+if(ShowPrice && Price > 1 && !NovaHD_On()){ //otherwise NovaPrices_Draw
 
 	draw_set_font(global.FontNumbers);
 	draw_set_halign(fa_center);

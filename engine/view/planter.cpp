@@ -1,0 +1,176 @@
+#include "view/planter.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/own_chance.h"
+
+namespace beyond {
+
+Planter::Planter(double top, double height) : broad_(11), top_(top), rows_(static_cast<int>(std::ceil(height / Meadow::kRow)) + 8) {}
+
+void Planter::go_to(Meadow::Layer layer, double z, bool mirrored) {
+    layer_ = layer;
+    z_ = z;
+    mirrored_ = mirrored;
+}
+
+// The shader of floors colours the ground in the same broad patches.
+double Planter::hue_at(double x, double y) const {
+    constexpr double kWide = 300;
+    const auto part = [](double at) { return (at / kWide - std::floor(at / kWide)) * 256; };
+    return std::clamp(broad_.at(part(x), part(y)), 0.0, 1.0);
+}
+
+void Planter::add(MeadowCard card) {
+    const int row = static_cast<int>(std::ceil((card.y - top_) / Meadow::kRow));
+    card.z = z_;
+    card.mirrored = mirrored_;
+    cards_.push_back({layer_ * rows_ + std::clamp(row, 0, rows_ - 1), card});
+}
+
+void Planter::add_blades(double x, double y, double high, double light) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.x = x;
+    card.y = y;
+    card.count = 5 + static_cast<int>(own(160) * 2);
+    card.wide = own.between(161, 3.4, 4.2);
+    card.high = high;
+    card.lean = (own(162) - 0.5) * high * 0.7;
+    card.number = own(163);
+    card.hue = hue_at(x, y) + (own(164) - 0.5) * 0.25;
+    card.light = light;
+    add(card);
+}
+
+void Planter::add_blade(double x, double y, double high, double lean, double wide) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.x = x;
+    card.y = y;
+    card.wide = wide;
+    card.high = high;
+    card.lean = lean;
+    card.number = own(130);
+    card.hue = hue_at(x, y) + (own(131) - 0.3) * 0.5;
+    add(card);
+}
+
+// Blades that come from one place, the longest in its middle: some behind and some before.
+void Planter::add_tuft(double x, double y, double wide, int count, double high) {
+    for (int i = 0; i < 2; i++) {
+        const Own own(x + i, y);
+        MeadowCard card;
+        card.x = x + (own(140) - 0.5);
+        card.y = y - 1 + i * 1.8;
+        card.wide = wide * (1 - 0.15 * i);
+        card.high = high * (1 - 0.28 * i);
+        card.lean = (own(141) - 0.5) * 3;
+        card.count = count - i;
+        card.number = own(142);
+        card.hue = hue_at(x, y) + 0.15 + 0.2 * own(143);
+        add(card);
+    }
+}
+
+void Planter::add_flower(double x, double y, double high, double kind) {
+    add_blade(x, y, high, 0, 0.5);
+    MeadowCard card;
+    card.kind = MeadowCard::kPetals;
+    card.x = x;
+    card.y = y + 0.1;
+    card.wide = 3;
+    card.high = high;
+    // The same stem moves in the same way.
+    card.number = Own(x, y)(130);
+    card.hue = kind;
+    add(card);
+}
+
+void Planter::add_clover(double x, double y) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.kind = MeadowCard::kClover;
+    card.x = x;
+    card.y = y;
+    card.wide = own.between(150, 1.3, 1.9);
+    card.high = own.between(151, 1.6, 2.8);
+    card.number = own(152);
+    // A few of them bloom.
+    card.hue = own(153);
+    add(card);
+}
+
+void Planter::add_fern(double x, double y, double size) {
+    constexpr int kFronds = 6;
+    for (int i = 0; i < kFronds; i++) {
+        const Own own(x + i, y);
+        // Those behind first
+        const double part = (i % 2 ? kFronds - 1 - i / 2 : i / 2) / (kFronds - 1.0) * 2 - 1;
+        MeadowCard card;
+        card.kind = MeadowCard::kFrond;
+        card.x = x + part * 0.8;
+        card.y = y + i * 0.45;
+        card.wide = size * 0.24;
+        card.high = size * own.between(160, 0.85, 1.1);
+        card.lean = std::clamp(part * size * 0.85, -MeadowCard::kFarthest, MeadowCard::kFarthest);
+        card.number = own(161);
+        card.hue = hue_at(x, y) * 0.6;
+        card.light = 0.8;
+        add(card);
+    }
+}
+
+void Planter::add_mushroom(double x, double y) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.kind = MeadowCard::kMushroom;
+    card.x = x;
+    card.y = y;
+    card.wide = own.between(170, 1.3, 2.1);
+    card.high = card.wide * own.between(171, 1.7, 2.2);
+    card.number = own(172);
+    card.hue = own(173);
+    add(card);
+}
+
+void Planter::add_fallen(double x, double y) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.kind = MeadowCard::kLying;
+    card.x = x;
+    card.y = y;
+    card.count = own(180) < 0.25 ? 2 : 1;
+    card.wide = own.between(181, 0.9, 1.4) * card.count;
+    card.high = card.wide * (card.count > 1 ? 3 : 2.6);
+    card.number = own(182);
+    card.hue = own(183);
+    add(card);
+}
+
+// --- In order --------------------------------------------------------------------------------------------------------
+
+Meadow Planter::take() {
+    Meadow meadow;
+    meadow.top = top_;
+    meadow.rows = rows_;
+    meadow.starts.assign(static_cast<size_t>(Meadow::kLayers * rows_ + 1), 0);
+    if (cards_.empty()) {
+        meadow.starts.clear();
+        return meadow;
+    }
+    std::sort(cards_.begin(), cards_.end(), [](const Placed& a, const Placed& b) {
+        return a.slot != b.slot ? a.slot < b.slot : a.card.y != b.card.y ? a.card.y < b.card.y : a.card.x < b.card.x;
+    });
+    meadow.corners.reserve(cards_.size() * 4);
+    for (const Placed& placed : cards_) {
+        meadow.starts[static_cast<size_t>(placed.slot + 1)]++;
+        placed.card.add_to(meadow.corners);
+    }
+    for (size_t i = 1; i < meadow.starts.size(); i++) meadow.starts[i] += meadow.starts[i - 1];
+    cards_ = {};
+    return meadow;
+}
+
+}  // namespace beyond

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "core/zip.h"
 
 namespace beyond {
 
@@ -23,6 +24,6 @@ bool read_png(Bytes file, Pixels& picture);
 bool read_png_size(Bytes file, int& width, int& height);
 
 // A PNG file of a picture, as RGBA, or as RGB if every pixel is opaque.
-std::vector<uint8_t> write_png(const Pixels& picture);
+std::vector<uint8_t> write_png(const Pixels& picture, Packing packing = Packing::kSmall);
 
 }  // namespace beyond

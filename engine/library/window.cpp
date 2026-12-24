@@ -3,6 +3,7 @@
 
 #include "library/engine.h"
 #include "library/library.h"
+#include "system/platform.h"
 
 namespace beyond {
 
@@ -16,6 +17,9 @@ Value window_get_x(Call& call) { return window(call).x(); }
 Value window_get_y(Call& call) { return window(call).y(); }
 Value window_get_fullscreen(Call& call) { return window(call).full_screen() ? 1 : 0; }
 Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 0; }
+
+// Whether the player can have a window at all.
+Value choice(Call&) { return has_windows(); }
 
 Value window_set_fullscreen(Call& call) {
     call.engine().window.set_full_screen(call.yes(0));
@@ -54,6 +58,7 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_Choice", 0, 0, choice},
     {"display_get_width", 0, 0, display_get_width},
     {"display_get_height", 0, 0, display_get_height},
     {"display_reset", 2, 2, do_nothing},

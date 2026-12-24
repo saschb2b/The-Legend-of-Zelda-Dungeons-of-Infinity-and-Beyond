@@ -1,5 +1,7 @@
-// How the HD-2D view chooses its quality from the time that pictures took (view/quality_choice.h).
+// How the HD-2D view chooses its quality from the time that pictures took (view/quality_choice.h), and how large it draws for a screen
+// (view/fitting.h).
 #include "system_checks.h"
+#include "view/fitting.h"
 #include "view/quality_choice.h"
 
 using namespace beyond;
@@ -35,6 +37,11 @@ void test_first_time() {
 
     choice.switch_on({});
     choice.begin(2);
+    for (int picture = 0; picture < QualityChoice::kSamples; picture++) choice.add(Quality::kLight, 0.001);
+    check(choice.best() == Quality::kBest, "one with a lot of time left gets the finest");
+
+    choice.switch_on({});
+    choice.begin(2);
     for (const double seconds : {0.030, 0.012, 0.011, 0.012, 0.013, 0.012, 0.012, 0.011, 0.012}) choice.add(Quality::kLight, seconds);
     check(choice.best() == Quality::kSmallest, "a slow one the least");
     choice.switch_on({});
@@ -62,14 +69,14 @@ void test_next_time() {
     check(looks < 10, "it ends looking at some time");
 
     choice.switch_on({2, Quality::kFull});
-    show(choice, 0.003, 0.050);
+    show(choice, 0.005, 0.050);
     check(choice.best() == Quality::kFull, "pictures that are late for other reasons do not count");
 }
 
 void test_later() {
     QualityChoice choice;
     choice.switch_on({2, Quality::kFull});
-    while (choice.wants_time()) show(choice, 0.003);
+    while (choice.wants_time()) show(choice, 0.005);
     for (int picture = 0; picture < 5000; picture++) choice.pass(1.0 / 60);
     check(!choice.wants_time(), "as long as all is well nothing is measured");
     for (int picture = 0; picture < 1500; picture++) choice.pass(1.0 / 30);
@@ -78,6 +85,21 @@ void test_later() {
     check(choice.best() == Quality::kLight, "and gets less");
     show(choice, 0.008, 1.0 / 30);
     check(choice.best() == Quality::kLight && !choice.wants_time(), "but not again if that does not help");
+}
+
+void test_best() {
+    QualityChoice choice;
+    choice.switch_on({2, Quality::kFull});
+    show(choice, 0.005);
+    check(choice.best() == Quality::kFull, "what costs twice as much and more needs more than a little time");
+    show(choice, 0.003);
+    check(choice.best() == Quality::kBest, "less than four milliseconds are enough");
+    show(choice, 0.007);
+    check(choice.best() == Quality::kBest, "it stays while it fits");
+    show(choice, 0.016, 0.030);
+    check(choice.best() == Quality::kFull, "and makes room when pictures come late");
+    show(choice, 0.003);
+    check(choice.best() == Quality::kFull, "for good");
 }
 
 void test_other_window() {
@@ -91,12 +113,99 @@ void test_other_window() {
     check(choice.take_news(found) && found.scale == 4 && found.quality == Quality::kLight, "and is what is kept then");
 }
 
+void test_large_window() {
+    QualityChoice choice;
+    choice.begin(8);
+    check(choice.scale() == 8, "tests draw as fine as the window shows");
+    choice.begin(8, 1);
+    check(choice.best() == Quality::kSmallest && choice.scale() == QualityChoice::kPlainScale, "but not in the lighter qualities");
+
+    Found found;
+    choice.switch_on({8, Quality::kFull});
+    choice.begin(8);
+    check(choice.scale() == QualityChoice::kPlainScale, "nothing is drawn finer before it has been measured");
+    show(choice, 0.005);
+    check(choice.scale() == 5 && choice.take_news(found) && found.fine == 5, "a little time makes it a little finer");
+    show(choice, 0.0085);
+    check(choice.scale() == 5 && !choice.take_news(found), "it stays while it fits");
+    show(choice, 0.014, 0.030);
+    check(choice.scale() == 4 && choice.best() == Quality::kFull, "and is given up before the quality");
+    show(choice, 0.005);
+    check(choice.scale() == 4, "for good");
+    choice.switch_on({8, Quality::kFull, 5});
+    choice.begin(8);
+    check(choice.scale() == 5, "it comes back the next time");
+}
+
+void test_weak_computer() {
+    QualityChoice choice;
+    Found found;
+    choice.switch_on({});
+    choice.begin(3);
+    choice.add(Quality::kLight, 0.025);
+    choice.decide();
+    check(choice.best() == Quality::kSmallest && choice.scale() == 2 && choice.take_news(found) && found.fine == 2, "a weak one with a large screen begins with few pixels");
+    show(choice, 0.003);
+    check(choice.best() == Quality::kSmallest && choice.scale() == 3, "it gets more where there is time");
+    show(choice, 0.012, 0.030);
+    check(choice.best() == Quality::kSmallest && choice.scale() == 2, "and fewer again when pictures come late");
+    show(choice, 0.001);
+    check(choice.best() == Quality::kSmallest && choice.scale() == 2, "for good");
+    choice.switch_on({3, Quality::kSmallest, 2});
+    choice.begin(3);
+    check(choice.scale() == 2, "that comes back the next time");
+
+    choice.switch_on({});
+    choice.begin(3);
+    choice.add(Quality::kLight, 0.0125);
+    choice.decide();
+    check(choice.best() == Quality::kSmallest && choice.scale() == 3, "one that is only a little slow has all of them");
+}
+
+void test_own_choice() {
+    QualityChoice choice;
+    choice.switch_on({});
+    choice.begin(2, 1);
+    check(choice.best() == Quality::kSmallest && !choice.unknown(), "what the player wants counts at once");
+    show(choice, 0.001);
+    check(choice.best() == Quality::kSmallest, "and stays, however fast the computer is");
+    choice.begin(2, 3);
+    show(choice, 0.050, 0.060);
+    check(choice.best() == Quality::kFull, "or slow");
+    choice.begin(2);
+    check(choice.wants_time(), "then the program looks for itself again");
+    show(choice, 0.050, 0.060);
+    check(choice.best() < Quality::kFull, "and chooses");
+}
+
+void test_sizes() {
+    const auto fits = [](Size shown, Quality quality, Size scene, Size finished) {
+        const Fitting fitting = fit_to(shown, quality, steps_in(shown));
+        return fitting.scene == scene && fitting.finished == finished;
+    };
+    check(fits({1280, 960}, Quality::kFull, {1280, 960}, {1280, 960}), "in full quality the scene has the pixels of the screen");
+    check(fits({1440, 1080}, Quality::kBest, {2160, 1620}, {1440, 1080}), "in the best one more");
+    check(fits({2560, 1920}, Quality::kBest, {2560, 1920}, {2560, 1920}), "but not where they are tiny");
+    check(fits({320, 240}, Quality::kFull, {640, 480}, {320, 240}), "a small screen gets a larger scene, or the game's pixels would melt into each other");
+    check(fits({640, 480}, Quality::kLight, {512, 448}, {640, 480}), "with less power it has whole steps");
+    check(fits({640, 480}, Quality::kSmallest, {512, 448}, {640, 480}), "whatever the light");
+    check(fits({2880, 2160}, Quality::kLight, {1024, 896}, {1024, 896}), "and stays small on a large screen");
+    check(steps_in({640, 480}) == 2 && steps_in({1280, 960}) == 4 && steps_in({300, 200}) == 2, "which are counted from the window");
+    const Fitting coarse = fit_to({2560, 1920}, Quality::kFull, 6);
+    check(steps_in({2560, 1920}) == 9 && coarse.scene == Size{1707, 1280} && coarse.finished == Size{2560, 1920}, "where time is short the scene is coarser");
+}
+
 }  // namespace
 
 int main() {
     test_first_time();
     test_next_time();
     test_later();
+    test_best();
     test_other_window();
+    test_large_window();
+    test_weak_computer();
+    test_own_choice();
+    test_sizes();
     return result();
 }

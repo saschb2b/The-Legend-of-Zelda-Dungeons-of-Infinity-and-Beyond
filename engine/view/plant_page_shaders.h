@@ -1,0 +1,126 @@
+// The shaders of the nets and cards that show the pictures of plants and of the meadow (plant_page.h). They follow those of single leaves and
+// blades, whose pieces they use.
+#pragma once
+
+namespace beyond {
+
+// Where a corner of a net lies in the picture of its plant.
+constexpr const char* kPlantNet = R"(
+uniform vec4 Cells[3];   // of every kind: the first variant and the size of one on the canvas, from 0 to 1
+vec2 seen_at() {
+    vec4 cell = Cells[int(colours + 0.5)];
+    return cell.xy + vec2(floor(own * 64.0 + 0.5) + across * 0.5 + 0.5, along) * cell.zw;
+}
+)";
+
+constexpr const char* kPlantNetVertex = R"(
+uniform vec3 Lean;       // what a pixel of height adds to the place of what stands like a card
+uniform float Least;     // light that is there even in the dark
+uniform vec2 Shaded;     // how much of the main light walls keep from a thing, and how dark the way is that it stands in
+uniform vec4 Drawn;      // the main light in the picture, and that of the surroundings
+uniform vec4 Cards[2];   // of the meadow: the first picture and the way to the next one, the size of one, how many are side by side, and the flowers
+varying vec2 on;
+varying vec3 shed;       // the light on it
+#ifndef SMALL
+uniform vec4 OnFloor;    // a place in the room times the last two plus the first two is its place on a canvas of both floors, from 0 to 1
+uniform float Level;     // whether a floor is there, and not the top of a wall
+varying vec3 ground;     // of a blade: its root on that canvas, and 1
+#endif
+// The picture of a card of the meadow
+void show_card() {
+    vec3 at = unfold(Lean), root = in_Position + vec3(at.x - in_Position.x, 0.0, 2.0), tint = vec3(1.0 + 0.20 * sheen * corner.y);
+    gl_Position = gm_Matrices[4] * vec4(at, 1.0);
+    float which = floor((-1.0 - in_TextureCoord.y) * 0.5), open = in_Colour.g;
+    // In the rain flowers are half closed.
+    if (kind > 0.5 && kind < 1.5 && Rain > 0.5) which += Cards[1].w;
+    float row = floor((which + 0.5) / Cards[1].z);
+    on = Cards[0].xy + vec2(which - row * Cards[1].z, row) * Cards[0].zw + vec2(corner.x * 0.5 + 0.5, 1.0 - corner.y) * Cards[1].xy;
+    // All pictures of grass have the same green.
+    if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) tint *= mix(vec3(0.55, 0.83, 1.06), vec3(1.45, 1.17, 0.94), in_Colour.r);
+#ifndef SMALL
+    ground = vec3(OnFloor.xy + root.xy * OnFloor.zw, Level);
+    shed = tint * (2.5 * open);
+    if (Level > 0.5) return;
+#endif
+    shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35));
+}
+void main() {
+    if (in_TextureCoord.y < 0.0) {
+        show_card();
+        return;
+    }
+    vec3 at = place() + Lean * high;
+    gl_Position = gm_Matrices[4] * vec4(at, 1.0);
+    on = seen_at();
+    // The picture has its own light already, which is that of a day. Too little of it is left between its leaves at night. A gust that turns
+    // them over makes them pale.
+    float known = (Drawn.w + max(dot(normal, Drawn.xyz), 0.0)) * (1.0 - 0.22 * Night.z);
+    shed = limited(dull_light(at, normal, 1.0, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
+#ifndef SMALL
+    ground = vec3(0.0);
+#endif
+}
+)";
+constexpr const char* kPlantNetFragment = R"(
+varying vec2 on;
+varying vec3 shed;
+uniform sampler2D gm_BaseTexture;
+#ifndef SMALL
+varying vec3 ground;
+uniform sampler2D Light; // on the floors
+#endif
+void main() {
+    vec4 seen = texture2D(gm_BaseTexture, on);
+    vec3 much = shed;
+#ifndef SMALL
+    if (ground.z * seen.a > 0.0) much *= texture2D(Light, ground.xy).rgb;
+#endif
+    gl_FragColor = vec4(shoulder(seen.rgb * much) * 0.8, seen.a);
+}
+)";
+
+// Its shadow on a floor, away from the main light. For that it stands upright. Blades throw none.
+constexpr const char* kPlantNetShadeVertex = R"(
+uniform vec4 From;       // the way of the shadow for one pixel of height
+uniform float Floor;     // its height
+varying vec2 on;
+void main() {
+    if (in_TextureCoord.y < 0.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        on = vec2(0.0);
+        return;
+    }
+    vec3 at = place();
+    // Seen from the light it is a little larger than for the eye.
+    at.xy += From.xy * (at.z - Floor + high * 1.15) + vec2(across, along * 2.0 - 1.0) * (high * 0.09);
+    gl_Position = gm_Matrices[4] * vec4(at.xy, 0.0, 1.0);
+    on = seen_at();
+}
+)";
+constexpr const char* kPlantNetShadeFragment = R"(
+varying vec2 on;
+uniform sampler2D gm_BaseTexture;
+uniform vec4 Shade;
+void main() { gl_FragColor = Shade * texture2D(gm_BaseTexture, on).a; }
+)";
+
+// For the pictures themselves: a card of the meadow that fills its place on the canvas, without any light.
+constexpr const char* kMeadowPictureVertex = R"(
+uniform vec2 Size;
+varying vec4 on;
+varying vec4 card;
+void main() {
+    unfold(vec3(0.0));
+    on = spread;
+    card = sizes;
+    gl_Position = gm_Matrices[4] * vec4(in_Position.xy + vec2(corner.x * 0.5, -corner.y) * Size, 0.0, 1.0);
+}
+)";
+constexpr const char* kMeadowPictureFragment = R"(
+void main() {
+    vec4 seen = drawn();
+    gl_FragColor = shown(seen.rgb, seen.a);
+}
+)";
+
+}  // namespace beyond

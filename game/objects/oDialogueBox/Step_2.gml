@@ -48,6 +48,7 @@ if(ScriptNext){
 					array_insert(DialogueArray, 0, Title[0]);
 				}else DialogueArray = SplitSentenceToArray(DialogueStr, global.Font_Blue, SurfaceW) ;
 
+				NovaTitle = string_count("\\", DialogueStr) == 0 && string_count("^", DialogueStr) > 0;
 				LinesLeft = array_length(DialogueArray);
 				SurfaceH = 0;
 				SurfaceY = 0;

@@ -5,6 +5,11 @@ if(global.MosaicDo) exit;
 
 if(HitFlashingStatus) exit;
 
+//In the HD-2D view the room stays when he dies, and oLinkDeath draws him in it
+if(NovaHD_On() && instance_exists(oLinkDeath)){
+	if(!oLinkDeath.StartFade && oLinkDeath.alarm[0] < 0 && !oLinkDeath.FadeToGame) exit;
+}
+
 
 //Use surface if descending so we can dim the sprite, something we can't do because of the shader
 if(State == LinkState.Descending){

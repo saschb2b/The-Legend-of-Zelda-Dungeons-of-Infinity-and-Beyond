@@ -348,7 +348,7 @@ void try_jumps(const std::vector<uint8_t>& ogg) {
     stream->read(0, 3 * 22000, row);
     check(std::equal(straight.begin(), straight.begin() + 22000, straight.begin() + 22000), "the second round is another one");
     int wrong = 0;
-    Dice dice;
+    TestDice dice;
     for (int i = 0; i < 2000; i++) {
         const int frame = int(dice.below(3 * 22000 - 500)), count = int(1 + dice.below(500));
         while (!stream->find(frame)) {}
@@ -405,7 +405,7 @@ void try_damage(const std::vector<uint8_t>& ogg, const std::vector<uint8_t>& wav
     constexpr size_t kSound = 3513;  // where the headers of the Ogg file end
     int refused = 0;
     for (uint32_t round = 1; round <= 400; round++) {
-        Dice dice{round * 2654435761u};
+        TestDice dice{round * 2654435761u};
         std::vector<uint8_t> file = round > 300 ? wav : ogg;
         const size_t from = round > 300 || round % 10 == 0 ? 0 : kSound, to = round > 300 ? 44 : file.size();
         for (size_t i = dice.below(5); i > 0; i--) file[from + dice.below(to - from)] = uint8_t(dice.roll());
@@ -426,7 +426,7 @@ std::vector<float> play_anything(uint32_t seed, const std::vector<uint8_t>& ogg)
     Sounds sounds(48000);
     Mixer& mixer = sounds.mixer;
     std::vector<int16_t> noise(2 * 777);
-    Dice dice{seed};
+    TestDice dice{seed};
     for (int16_t& sample : noise) sample = int16_t(dice.roll());
     for (auto& file : {wav_file(noise, 2, 32000), ogg, wav_file({12345}), wav_file(tone(50, 9999, 1))}) sounds.add(file);
     std::vector<int> voices{0, 1, 2, 3};

@@ -1,0 +1,462 @@
+// The shaders of floors, walls and water. relief.h says what the corners of a relief carry.
+//
+// In the best quality a pixel of the screen gets its own light, with everything that its surface does to it. In the lighter ones what is
+// level has it from a canvas (light_map.h), and for all the rest it is worked out at the corners.
+#pragma once
+
+namespace beyond {
+
+constexpr const char* kReliefCorner = R"(
+attribute vec3 in_Position;
+attribute vec4 in_Colour;
+attribute vec2 in_TextureCoord;
+uniform mat4 gm_Matrices[5];
+uniform vec4 Flat;      // the part of the room that the flat pictures show begins here, and there on their canvas, in its pixels
+uniform vec4 OnFloor;   // a place in the room times the last two plus the first two is its place on a canvas of both floors, from 0 to 1
+uniform vec2 Roof;      // where the stones of this room's walls begin on the canvas. Below 0: it is under the open sky
+varying vec3 world;
+varying vec3 face;      // the way it faces
+varying vec4 drawn;     // where in the room its picture is, 1 if it shows the stones of walls, 1 if it goes down into the dark
+varying vec4 at;        // its picture on the canvas in pixels, and its own place on that of both floors
+varying vec2 shade;     // how much light from above there is, and how much of all light
+float number;           // of what it is made of
+void read_corner() {
+    float kind = floor((in_TextureCoord.x + 16384.0) / 32768.0);
+    number = floor((in_TextureCoord.y + 1024.0) / 8192.0);
+    drawn = vec4(in_TextureCoord - vec2(kind * 32768.0, number * 8192.0), mod(kind, 2.0), step(1.5, kind));
+    world = in_Position;
+    vec2 aside = (in_Colour.rg * 255.0 - 128.0) / 127.0;
+    face = vec3(aside, sqrt(max(1.0 - dot(aside, aside), 0.0)));
+    at = vec4(drawn.xy + (drawn.z > 0.5 ? Roof : Flat.zw - Flat.xy), OnFloor.xy + in_Position.xy * OnFloor.zw);
+    shade = in_Colour.ba;
+}
+)";
+// The ledge around a lower floor. In a dark room it only shows where lamps shine, like the floors in the game's own picture.
+constexpr const char* kLedge = R"(
+bool is_ledge() { return drawn.z > 0.5 && drawn.w < 0.5 && abs(world.z) < 2.0 && face.z > 0.6; }
+float shown_by_lamps(vec3 much) { return 0.22 + 0.78 * smoothstep(0.02, 0.30, max(much.r, max(much.g, much.b))); }
+)";
+constexpr const char* kReliefVertex = R"(
+#ifdef FULL
+uniform vec4 Surfaces[54];  // two of every matter (matter.h)
+varying vec4 matter;
+varying vec4 weave;         // how much there is of every fine structure
+#else
+varying vec3 light;         // on what is not level
+uniform vec4 Wet;           // the last: how light it is in the room
+#endif
+void main() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0);
+    read_corner();
+#ifdef FULL
+    int first = int(number + 0.5) * 2;
+    matter = Surfaces[first];
+    weave = Surfaces[first + 1];
+#else
+    // Tops of walls are lighter along their edges.
+    float upright = 1.0 - smoothstep(0.85, 0.97, face.z), tone = 1.0;
+    if (drawn.z > 0.5 && Roof.x >= 0.0) tone = (1.0 + 0.45 * upright * smoothstep(0.3, 0.6, face.z)) * (0.42 + 0.50 * shade.x);
+    if (Wet.w < 1.0 && is_ledge()) tone *= mix(shown_by_lamps(dull_light(world, face, 0.0, 0.0, 0.2)), 1.0, Wet.w);
+    tone *= mix(1.0, smoothstep(-21.0, -1.0, world.z), drawn.w);
+    light = limited(dull_light(world, face, shade.x, mix(shade.x, 1.0, 0.5) * moonlight(world.xy), 0.2)) * (tone * mix(shade.y, 1.0, 0.25));
+#endif
+}
+)";
+
+// The picture of a place of the relief.
+constexpr const char* kDrawn = R"(
+varying vec3 world;
+varying vec3 face;
+varying vec4 drawn;
+varying vec4 at;
+varying vec2 shade;
+uniform sampler2D gm_BaseTexture;
+uniform vec4 Flat;
+uniform vec2 Roof;
+// It ends in the same place as the others beside it on the canvas.
+vec4 flat_at(vec2 from) { return texture2D(gm_BaseTexture, clamp(from, Flat.zw + 0.5, Flat.zw + vec2(351.5, 303.5)) * Canvas.xy); }
+vec4 picture(bool roof) {
+    if (!roof) return flat_at(sharp(at.xy));
+    // Cliffs are of earth, with grass on them.
+    if (Roof.x < 0.0) return vec4(mix(vec3(0.30, 0.22, 0.16), vec3(0.29, 0.61, 0.28), smoothstep(0.2, 0.4, face.z)), 1.0);
+    return texture2D(gm_BaseTexture, sharp(at.xy) * Canvas.xy);
+}
+)";
+
+// What rain does to the ground: puddles, and rings where drops fall on them. rings.h works out the same.
+constexpr const char* kRings = R"(
+// How much water has collected at a place, from 0 to 1.
+float puddle_at(vec2 at) { return 0.55 * noise(at / vec2(230.0, 150.0)).r + 0.45 * noise(at / vec2(96.0, 64.0)).g; }
+// The slope of a wave that runs out from where a drop has fallen, and of a smaller one behind it.
+vec2 ring(vec2 on, float time, float pace) {
+    vec2 cell = floor(on / 13.0);
+    float chance = noise((cell + 0.5) / 256.0).a, turn = time * pace / 36.0 + chance * 7.0, age = fract(turn), count = floor(turn);
+    vec2 drop = (cell + 0.3 + 0.4 * vec2(fract(chance * 91.7 + count * 0.37), fract(chance * 37.3 + count * 0.61))) * 13.0, way = on - drop;
+    float far = length(way), off = far - age * 5.6;
+    if (off > 1.0 || off < -3.2) return vec2(0.0);
+    float wave = sin(clamp(off, -1.0, 1.0) * 3.1416) + 0.6 * sin(clamp(off + 2.1, -1.0, 1.0) * 3.1416) * step(2.1, age * 5.6);
+    float much = step(fract(chance * 53.3 + count * 0.73), downpour(pace < 1.0 ? drop.yx - 31.0 : drop, time - age * 36.0 / pace));
+    return way * (wave * (1.0 - age) * (1.0 - age) * much / max(far, 0.3));
+}
+vec2 rings(vec2 at, float time) { return ring(at, time, 1.0) + ring(at.yx + 31.0, time, 0.83).yx; }
+)";
+// The puddles of the lighter qualities, where only the sky is seen in them, and the castle far behind the forest. The full one has its own
+// among everything else. `light` is what falls on them, and in alpha what shines white.
+constexpr const char* kPuddles = R"(
+uniform sampler2D Mirror;     // the castle, upside down
+uniform vec4 Screen;          // 1 / the size of the target
+uniform float Castle;         // whether it is there
+void lay_puddles(float bare, float time, inout vec3 colour, inout vec4 light) {
+    float deep = puddle_at(world.xy), pool = smoothstep(0.565, 0.585, deep) * bare, flash = clamp(Night.x - 4.0, 0.0, 1.0);
+    vec2 drops = vec2(0.0);
+    colour *= 1.0 - 0.42 * smoothstep(0.42, 0.58, deep) * bare;
+    if (pool > 0.0) {
+        float cloud = smoothstep(0.30, 0.72, noise(world.xy / vec2(150.0, 80.0) + vec2(time * 0.0004, 0.0)).g), bright = cloud * cloud;
+#ifndef SMALL
+        drops = rings(world.xy, time);
+        bright -= dot(drops, vec2(0.45, 0.90));
+#endif
+        colour = mix(colour, colour * 0.55 + mix(vec3(0.05, 0.09, 0.12), vec3(0.34, 0.48, 0.56), clamp(bright, 0.0, 1.4)), pool * 0.85);
+        // The sky is as bright in the shade of a tree.
+        light.rgb = max(light.rgb, vec3(0.80, 0.92, 1.05) * (pool * Night.y));
+    }
+    // In lightning all wet earth shines like water, also in the shade.
+    light.a = max(light.a, 0.30 * bare * flash);
+    float still = Castle * max(pool * (0.55 + 0.20 * Night.y), 0.30 * bare * flash);
+    if (still > 0.0) {
+        vec4 castle = texture2D(Mirror, gl_FragCoord.xy * Screen.xy + drops * 0.01);
+        colour = colour * (1.0 - castle.a * still) + castle.rgb * still;
+        light.a *= 1.0 - max(castle.a - castle.b, 0.0);  // it is black before the sky
+    }
+    // A thin light line where its surface bends up to the ground
+    colour += vec3(0.20, 0.27, 0.31) * (smoothstep(0.558, 0.572, deep) * (1.0 - smoothstep(0.578, 0.596, deep)) * bare);
+}
+)";
+
+// Light that something stands in the way of.
+constexpr const char* kWays = R"(
+uniform vec4 Ways;          // light through leaves, clouds, wind, puddles
+uniform vec4 Panes;         // where the windows' light begins in the room, how strong it is, and how much light from above a lamp's shadow takes
+float panes(vec2 from) {
+    vec2 on = from - Panes.xy;
+    float across = fract((on.x - on.y * 0.55) / 112.0);
+    float pane = smoothstep(0.30, 0.34, across) * (1.0 - smoothstep(0.62, 0.66, across));
+    pane *= 1.0 - 0.8 * (1.0 - smoothstep(0.010, 0.030, abs(across - 0.48)));
+    float rows = smoothstep(0.0, 6.0, on.y) * (1.0 - smoothstep(70.0, 80.0, on.y));
+    return pane * rows * (1.0 - 0.8 * (1.0 - smoothstep(1.0, 3.0, abs(on.y - 38.0))));
+}
+// How much of the main light comes through at a place that lies level.
+float let_through(float key, vec2 from, float level, float time) {
+    if (Ways.x > 0.0) {
+        float leaves = 0.65 * noise(from / 118.0 + vec2(sin(time * 0.017), cos(time * 0.013)) * 0.02).r +
+                       0.35 * noise(from / 50.0 - vec2(sin(time * 0.021), 0.0) * 0.03).g;
+        key *= mix(1.0, smoothstep(0.42, 0.58, leaves) * 1.7, Ways.x * level);
+    }
+    if (Ways.y > 0.0) key *= 1.0 - Ways.y * smoothstep(0.45, 0.70, noise(from / 720.0 + vec2(time * 0.00031, time * 0.00012)).g);
+    if (Panes.z > 0.0) key += panes(from) * Panes.z * level;
+    return key;
+}
+)";
+
+constexpr const char* kReliefFull = R"(
+varying vec4 matter;
+varying vec4 weave;
+uniform sampler2D Structure;  // the slopes in the flat pictures (structure.h)
+uniform sampler2D Shadow;     // dark where something touches the floor, the shadows of two lamps, that of the main light
+uniform sampler2D Mirror;     // what stands on both floors, upside down
+uniform vec4 Screen;          // 1 / the size of the target, which half of the mirror belongs to this floor, and its height
+uniform vec4 OnFloor;
+uniform vec2 Fall;            // so far the shadow of the main light falls for every pixel of height
+// The shadows of who stands before a wall climb it. The line from a lamp through a place there meets the floor behind the wall, and that is where
+// the canvas has it. Two lamps share a channel, and the closer one counts.
+vec4 climbing(vec4 lamp, vec4 other) {
+    vec2 way = world.xy - lamp.xy, there = world.xy - other.xy;
+    if (dot(there, there) * other.w * other.w < dot(way, way) * lamp.w * lamp.w) {
+        way = there;
+        lamp = other;
+    }
+    float far = max(length(way), 1.0), fall = clamp(far / max(lamp.z - Screen.w, 8.0) * 0.55, 0.3, 1.5) / 1.65;
+    return texture2D(Shadow, at.zw + way / far * (fall * max(world.z - Screen.w, 0.0)) * OnFloor.zw);
+}
+void main() {
+    bool roof = drawn.z > 0.5;
+    vec4 pixel = picture(roof);
+    float there = smoothstep(0.0, 0.35, shade.y) * pixel.a;
+    if (there < 0.004) {
+        gl_FragColor = vec4(0.0);
+        return;
+    }
+    vec4 structure = texture2D(Structure, at.xy * Canvas.xy), woven = weave;
+    vec3 normal = normalize(face), colour = pixel.rgb;
+    float level = smoothstep(0.85, 0.97, normal.z), time = Wet.z;
+    // The shade of the floor is not theirs who stand before it.
+    vec4 dark = texture2D(Shadow, at.zw) * (roof && abs(world.z) > 2.0 ? 0.0 : smoothstep(0.0, 0.3, normal.z));
+    if (!roof && normal.z < 0.5) {
+        dark.gb = vec2(climbing(LampAt[0], LampAt[2]).g, climbing(LampAt[1], LampAt[3]).b);
+        // That of the main light only climbs what it reaches.
+        dark.a = smoothstep(0.02, 0.12, -dot(normal.xy, Fall)) * texture2D(Shadow, at.zw + Fall * (max(world.z - Screen.w, 0.0) * OnFloor.zw)).a;
+    }
+    float open = shade.x * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * (1.0 - 0.94 * dark.a);
+    // Black does not shine: a hole, or the lines around things.
+    float gloss = matter.x * smoothstep(0.02, 0.14, max(pixel.r, max(pixel.g, pixel.b))), sharpness = matter.y, metal = max(matter.z, 0.0);
+    vec2 slope = (structure.rg * 2.0 - 1.0) * matter.w;
+    if (roof) {
+        // Tops of walls are of worn stone, lighter along their edges.
+        if (Roof.x < 0.0) structure = vec4(0.5, 0.5, 0.0, 1.0);
+        slope = (structure.rg * 2.0 - 1.0) * 0.8;
+        gloss = 0.16;
+        sharpness = 0.35;
+        metal = 0.0;
+        woven = vec4(0.40, 0.0, 0.0, 0.0);
+        colour *= (1.0 + 0.45 * (1.0 - level) * smoothstep(0.3, 0.6, normal.z)) * (Roof.x < 0.0 ? 1.0 : 0.42 + 0.50 * open);
+    }
+    // A wall that turns away ends as a line. Its picture would only flicker there.
+    colour = min(colour, 0.10 + step(0.6, normal.z) + smoothstep(0.02, 0.09, dot(normal, normalize(EyeAt - world))));
+    float grain = dot(grain_at(drawn.xy / 64.0) - 0.5, woven);
+    key = let_through(key, world.xy, level, time) * moonlight(world.xy);
+
+    // Short grass, blade over blade. Wind combs it: blades that lean show their light side.
+    float other = max(colour.r, colour.b), grass = level * smoothstep(0.05, 0.16, colour.g - other) * smoothstep(1.15, 1.35, colour.g / (other + 0.03));
+    if (grass > 0.0) {
+        float blow = gust(world.xy, time) * Ways.z, broad = noise(world.xy / 300.0).r - 0.5;
+        vec4 blade = turf_at((world.xy + vec2(blow * 1.1 * sin(time * 0.11 + world.y * 0.25), 0.0)) / 72.0);
+        slope = mix(slope, (blade.rg * 2.0 - 1.0) * (0.50 - 0.20 * Night.z) + kDownwind * (0.33 * blow), grass);
+        colour *= 1.0 + grass * ((blade.b - 0.60) * 0.42 + (blade.a - 0.5) * 0.10 + 0.16 * blow);
+        colour *= 1.0 + grass * broad * vec3(0.50, 0.18, -0.25);
+        // A little darker than the blades that stand on it here and there (meadow_builder.h)
+        colour *= 1.0 - 0.14 * grass;
+    }
+
+    // Rain runs off what is steep, and little of it gets through the crowns.
+    if (Night.z > 0.0) soak(Night.z * (0.40 + 0.60 * level) * (0.50 + 0.50 * open) * (1.0 - 0.45 * grass), colour, gloss, sharpness);
+    gloss *= 1.0 - 0.70 * grass * Night.z;
+
+    float water = 0.0, pool = 0.0, damp = 0.0, seen = 1.0, glow = 0.0, flash = clamp(Night.x - 4.0, 0.0, 1.0);
+    vec4 shore = Wet.x > 0.0 ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
+    if (shore.r * level > 0.01) {
+        water = shore.r * level;
+        vec3 sea = pour(shore, colour);
+        if (Wet.w < 1.0) {
+            vec3 near = flat_at(at.xy + vec2(5.0, 2.0)).rgb + flat_at(at.xy + vec2(-5.0, -2.0)).rgb + flat_at(at.xy + vec2(-2.0, 5.0)).rgb +
+                        flat_at(at.xy + vec2(2.0, -5.0)).rgb;
+            seen = mix(min(max(near.r, max(near.g, near.b)) * Wet.x, 1.1), 1.0, Wet.w);
+        }
+        colour = mix(colour, sea * mix(1.0, seen, surface), water);
+        water *= surface;
+        slope = mix(slope * surface, lean, water);
+        gloss = mix(gloss, 0.80 * seen, water);
+        sharpness = mix(sharpness, 0.80, water);
+        metal *= 1.0 - water;
+        grain *= 1.0 - water;
+    } else if (Wet.x > 0.0) {
+        glow = lay_edge(shore, level, colour, gloss);
+    }
+
+    // Rain collects on bare ground, not on grass. Around it the ground is dark and shines a little. In it one sees the sky.
+    if (Ways.w > 0.0) {
+        float deep = puddle_at(world.xy);
+        float bare = level * Ways.w * (1.0 - grass) * (1.0 - smoothstep(0.02, 0.07, colour.g - max(colour.r, colour.b))) * (1.0 - water);
+        if (bare > 0.0) lay_mud(deep, bare, colour, slope, gloss, sharpness);
+        // The prints of feet fill with it.
+        deep = max(deep, 0.40 + 0.22 * (1.0 - structure.a));
+        damp = smoothstep(0.42, 0.58, deep) * bare;
+        pool = smoothstep(0.565, 0.585, deep) * bare;
+        vec2 drops = max(pool, water) > 0.0 ? rings(world.xy, time) : vec2(0.0);
+        float cloud = smoothstep(0.30, 0.72, noise((world.xy + slope * 2.0) / vec2(150.0, 80.0) + vec2(time * 0.0004, 0.0)).g);
+        drops *= mix(1.0, 0.75 + 0.75 * cloud, pool);
+        if (water > 0.0) {
+            // It boils, and shows the sky as well.
+            drops += rings(world.xy * 1.7 + 47.0, time) * 1.2;
+            colour = mix(colour, mix(vec3(0.03, 0.06, 0.09), vec3(0.30, 0.42, 0.50), cloud * cloud), water * 0.6);
+        }
+        colour *= 1.0 - 0.42 * damp;
+        colour = mix(colour, colour * 0.55 + mix(vec3(0.05, 0.09, 0.12), vec3(0.34, 0.48, 0.56), clamp(cloud * cloud - dot(drops, vec2(0.45, 0.90)), 0.0, 1.4)), pool * 0.85);
+        // A thin light line where its surface bends up to the ground
+        colour += vec3(0.20, 0.27, 0.31) * (smoothstep(0.558, 0.572, deep) * (1.0 - smoothstep(0.578, 0.596, deep)) * bare);
+        slope = mix(slope, waves(world.xy, time) * 0.05 + drops * 0.6, pool);
+        slope += drops * (0.6 * water);
+        float bright = -dot(drops, vec2(0.45, 0.90));  // the side of a ring that shows the sky
+        colour = colour * (1.0 + min(bright, 0.0) * 0.6 * water) + vec3(0.34, 0.48, 0.58) * (max(bright, 0.0) * water);
+        gloss = mix(gloss + 0.30 * damp, 0.90, pool);
+        sharpness = mix(max(sharpness, 0.35 + 0.25 * damp), 0.85, pool);
+        grain *= 1.0 - pool;
+        damp = max(damp, bare * flash);
+    }
+
+    // What stands on it is seen in water, in puddles, a little in wet earth, and in polished floors. In lightning all wet earth shines like
+    // water, and what stands before the sky is black in it.
+    float stirred = max(water, pool), still = max(max(water * 0.42, max(pool * (0.55 + 0.20 * Night.y), damp * (0.14 + 0.40 * flash))), Wet.y * level * smoothstep(0.55, 0.85, gloss) * (1.0 - structure.b));
+    float before = 0.0;  // how much of the sky it hides there
+    if (still > 0.0) {
+        vec2 on = gl_FragCoord.xy * Screen.xy + slope * (0.004 + 0.012 * stirred);
+        vec4 mirrored = texture2D(Mirror, vec2((clamp(on.x, 0.002, 0.998) + Screen.z) * 0.5, on.y));
+        still = max(still, damp * 0.42 * mirrored.b);
+        before = mirrored.a * (1.0 - mirrored.b) * pool;
+        colour = colour * (1.0 - mirrored.a * still) + mirrored.rgb * mix(vec3(1.0), vec3(0.70, 0.90, 1.05), stirred) * still;
+    }
+
+    normal = tilted(normal, slope);
+    gloss *= (1.0 - structure.b) * (1.0 + grain * 2.0);
+    float shaded = max(dark.g, dark.b);
+    light_up(world, normal, open * (1.0 - 0.30 * dark.a) * (1.0 - Panes.w * shaded) * (1.0 - 0.22 * structure.b), key, dark.gb, sharpness, 0.2);
+    if (Wet.w < 1.0 && is_ledge()) dull *= mix(shown_by_lamps(dull - Ambient * open), 1.0, Wet.w);
+    dull *= (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r);
+    if (Night.z > 0.0) {
+        // A puddle shows the sky, which is as bright in the shade of a tree.
+        dull = max(dull, vec3(0.80, 0.92, 1.05) * (pool * Night.y));
+        shine += light_lines(world, slope + (structure.rg * 2.0 - 1.0) * 0.4) * (Night.z * level * (0.42 - 0.30 * grass));
+        // It keeps its colour, however bright it is.
+        shine *= (1.0 - 0.85 * before) * 1.5 / max(max(shine.r, max(shine.g, shine.b)) * gloss * Strength.y, 1.5);
+    }
+    dull = max(dull, vec3(max(Deep.a * water, burns(pixel.rgb) * step(0.75, dull.r) * (1.0 - water)) * 1.7)) + Shallow.rgb * glow;
+    vec3 lit = finished(colour, normal, gloss, metal) * mix(shade.y, 1.0, 0.25 * there);
+    lit = mix(lit, mix(Web.rgb, vec3(0.94, 1.0, 1.0), 0.7), glint * water * seen * 0.85 * min(0.25 + 0.75 * dot(dull, vec3(0.33)), 1.0));
+    gl_FragColor = shown(lit * mix(1.0, smoothstep(-21.0, -1.0, world.z), drawn.w), there);
+}
+)";
+
+constexpr const char* kReliefPlain = R"(
+varying vec3 light;
+uniform sampler2D Shadow;
+uniform sampler2D Light;      // that on what is level: half of it, and in alpha how much shines white
+uniform float Level;          // whether this is
+uniform vec4 Ways;            // the last: whether it rains
+#ifdef SMALL
+uniform vec3 Tint;            // of water, see water.h
+#endif
+void main() {
+    bool roof = drawn.z > 0.5;
+    vec4 pixel = picture(roof);
+    float there = smoothstep(0.0, 0.35, shade.y) * pixel.a;
+    if (there < 0.004) {
+        gl_FragColor = vec4(0.0);
+        return;
+    }
+    vec3 colour = pixel.rgb;
+    // A little darker than the blades that stand on it here and there (meadow_builder.h)
+    float other = max(colour.r, colour.b), grass = smoothstep(0.05, 0.16, colour.g - other) * smoothstep(1.15, 1.35, colour.g / (other + 0.03)) * step(0.93, face.z);
+    colour *= 1.0 - 0.12 * grass;
+    vec4 much = vec4(light, 0.0);
+    if (Level > 0.5) much = texture2D(Light, at.zw) * vec4(2.0, 2.0, 2.0, 1.0);
+#ifdef SMALL
+    // It is coarse, so what is close by does not count there, nor what lies on the floor.
+    if (Level > 0.5) much *= mix(vec4(0.50, 0.50, 0.50, 0.25 - 0.25 * grass), vec4(1.0, 1.0, 1.0, 1.0 - 0.75 * grass), shade.x);
+#else
+    else
+#endif
+    {
+        vec4 dark = texture2D(Shadow, at.zw) * (roof && abs(world.z) > 2.0 ? 0.0 : smoothstep(0.0, 0.3, face.z));
+        much.rgb *= (1.0 - 0.62 * dark.r) * (1.0 - 0.40 * dark.a);
+    }
+    float dry = 1.0;
+    if (Wet.x > 0.0 && face.z > 0.93) {
+        vec4 shore = texture2D(Water, OnWater.xy + world.xy * OnWater.zw);
+        if (shore.r > 0.01) {
+            float bank, seen = 1.0;
+            vec3 sea;
+#ifdef SMALL
+            // As the game draws it, in the colours of the better qualities
+            float down = shore.b * 8.0, lap = shore.g;
+            bank = 1.0 - smoothstep(4.6, 5.4, down);
+            sea = pixel.rgb * Tint;
+            if (Wet.w < 1.0) seen = mix(min(max(pixel.r, max(pixel.g, pixel.b)) * 1.5, 1.0), 1.0, Wet.w);
+            float foam = max(smoothstep(0.49, 0.54, lap) * (1.0 - smoothstep(0.585, 0.64, lap)) * 0.85,
+                             smoothstep(5.0, 5.5, down) * (1.0 - smoothstep(5.9, 6.6, down)) * 0.80);
+            sea = mix(sea, vec3(0.90, 0.98, 1.0) * seen, foam);
+            // The bank in the north
+            sea = mix(sea, colour * mix(vec3(0.92), Shallow.rgb * 0.75, down / 6.0), bank);
+#else
+            sea = pour(shore, pixel.rgb);
+            bank = 1.0 - surface;
+            if (Wet.w < 1.0) seen = mix(min(max(pixel.r, max(pixel.g, pixel.b)) * Wet.x * 4.0, 1.1), 1.0, Wet.w);
+            sea = mix(sea, vec3(0.92, 0.99, 1.0), glint * 0.8) * mix(seen, 1.0, bank);
+#endif
+            colour = mix(colour, sea, shore.r);
+            dry -= shore.r;
+            much = mix(much, vec4(max(much.rgb, vec3(Deep.a * 1.7)), 0.0), shore.r * (1.0 - bank));
+        }
+#ifndef SMALL
+        else much.rgb += Shallow.rgb * lay_edge(shore, 1.0, colour, much.a);
+#endif
+    }
+    if (Ways.w > 0.0 && Level > 0.5) {
+        float bare = dry * (1.0 - smoothstep(0.02, 0.07, colour.g - max(colour.r, colour.b)));
+        if (bare > 0.0) lay_puddles(bare * Ways.w, Wet.z, colour, much);
+    }
+    colour = shoulder(colour * much.rgb);
+    gl_FragColor = shown(colour + (1.0 - colour * 0.5) * much.a, there);
+}
+)";
+
+// The light on the level floors, once for each pixel of the game.
+constexpr const char* kReliefLightVertex = R"(
+uniform vec4 Surfaces[54];
+varying vec4 matter;
+void main() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position.xy, 0.0, 1.0);
+    read_corner();
+    matter = Surfaces[int(number + 0.5) * 2];
+}
+)";
+constexpr const char* kReliefLightHead = R"(
+varying vec4 matter;
+uniform sampler2D Shadow;
+uniform sampler2D Noise;
+uniform float Time;
+uniform vec4 OnFloor;
+vec4 noise(vec2 at) { return texture2D(Noise, at); }
+// That of the main light. The moon behind clouds has no hard ones.
+float shaded(float hard) {
+    if (Night.z <= 0.0) return hard;
+    vec2 aside = 2.6 * OnFloor.zw, other = vec2(aside.x, -aside.y);
+    return 0.25 * (texture2D(Shadow, at.zw + aside).a + texture2D(Shadow, at.zw - aside).a + texture2D(Shadow, at.zw + other).a + texture2D(Shadow, at.zw - other).a);
+}
+)";
+constexpr const char* kReliefLightMain = R"(
+float bright(vec2 aside) {
+    vec4 beside = flat_at(at.xy + aside);
+    return dot(beside.rgb, vec3(0.3, 0.6, 0.1)) + 0.4 * (1.0 - beside.a);
+}
+void main() {
+    vec4 pixel = flat_at(at.xy), dark = texture2D(Shadow, at.zw);
+    dark.a = shaded(dark.a);
+    float here = dot(pixel.rgb, vec3(0.3, 0.6, 0.1)), w = bright(vec2(-1.0, 0.0)), e = bright(vec2(1.0, 0.0)), n = bright(vec2(0.0, -1.0)), s = bright(vec2(0.0, 1.0));
+    float mean = (here * 2.0 + w + e + n + s) / 6.0, deep = clamp((mean - here) / (mean + 0.10) * 1.5, 0.0, 1.0);
+    vec2 slope = clamp(vec2(w - e, n - s) * 0.80 / (mean + 0.14), -1.0, 1.0) * matter.w;
+    float open = shade.x * (1.0 - 0.45 * dark.r), key = let_through(mix(open, 1.0, 0.5) * (1.0 - 0.94 * dark.a), world.xy, 1.0, Time) * moonlight(world.xy);
+    float gloss = matter.x * smoothstep(0.02, 0.14, max(pixel.r, max(pixel.g, pixel.b))) * (1.0 - deep), sharpness = matter.y;
+    vec3 tone = vec3(1.0);
+    if (Night.z > 0.0) {
+        soak(Night.z * (0.50 + 0.50 * open), tone, gloss, sharpness);
+        tone = mix(tone, vec3(1.0), 0.45);  // little shines here, so what is wet cannot be as dark
+        gloss *= 1.0 - 0.75 * smoothstep(0.0, 0.04, pixel.g - max(pixel.r, pixel.b));
+    }
+    vec3 normal = tilted(normalize(face), slope);
+    light_up(world, normal, open * (1.0 - 0.30 * dark.a) * (1.0 - 0.22 * deep), key, vec2(0.0), sharpness, 0.2);
+    dull *= 1.0 - 0.55 * dark.r;
+    dull = max(dull, vec3(burns(pixel.rgb) * step(0.75, dull.r) * 1.7));
+    gl_FragColor = vec4(limited(dull) * tone * 0.5, 1.0 - exp(dot(shine, vec3(0.3, 0.6, 0.1)) * gloss * -Strength.y));
+}
+)";
+// And in the smallest quality only here and there: what falls on a level floor of this height.
+constexpr const char* kFloorLightVertex = R"(
+attribute vec2 in_Position;
+uniform mat4 gm_Matrices[5];
+uniform float Floor;
+varying vec3 world;
+void main() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
+    world = vec3(in_Position, Floor);
+}
+)";
+constexpr const char* kFloorLightFragment = R"(
+varying vec3 world;
+void main() {
+    light_up(world, vec3(0.0, 0.0, 1.0), 1.0, moonlight(world.xy), vec2(0.0), 0.60, 0.2);
+    // No tree stands in the way of lightning here, so with all of its shine everything would be white.
+    float wet = max(Night.z, 0.0), flash = clamp(Night.x - 4.0, 0.0, 1.0);
+    gl_FragColor = vec4(limited(dull) * (0.5 - wet * (0.19 - 0.12 * flash)), wet * (1.0 - 0.75 * flash) * (1.0 - exp(dot(shine, vec3(0.3, 0.6, 0.1)) * -0.65 * Strength.y)));
+}
+)";
+
+}  // namespace beyond

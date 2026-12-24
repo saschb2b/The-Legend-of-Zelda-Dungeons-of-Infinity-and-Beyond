@@ -1,0 +1,138 @@
+#include "view/level.h"
+
+#include <algorithm>
+
+#include "view/read.h"
+#include "world/world.h"
+
+namespace beyond {
+
+namespace {
+// The global variables that hold the maps, in the order of RoomTiles::Map.
+constexpr const char* kMapNames[RoomTiles::kMaps] = {
+    "TMID_Floor_Lower", "TMID_Walls_Lower", "TMID_Decor_Lower", "TMID_Floor_Upper", "TMID_StairMonuments", "TMID_StairMonumentsDecor",
+    "TMID_Walls_Upper", "TMID_Decor_Upper", "TMID_Tiles_Higher", "TMID_Tiles_Highest", "TMID_Tiles_Ceiling", "TMID_Water_Lower",
+    "TMID_Water_Upper", "TMID_Lava",
+};
+constexpr int kLongestSide = 512;       // tiles. No room of the game is nearly as large
+// Numbers of the game
+constexpr int kStairsToTheNorth = 8, kVillage = 4, kTownOfDwarves = 5, kOutdoors = 0, kHouse = 1, kUpperFloor = 1;
+}  // namespace
+
+Level::Known::Known(Names& names)
+    : current_room(names.number("CurrentRoomIndex")), next_room(names.number("TransitionRoomIndex")), level(names.number("Level")),
+      index(names.number("Index")), rooms(names.number("Rooms")), x(names.number("x")), y(names.number("y")), column(names.number("TileX")),
+      row(names.number("TileY")), columns(names.number("TileW")), rows(names.number("TileH")), layout(names.number("Template")),
+      stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")),
+      kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
+      status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")) {
+    for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
+}
+
+Level::Level(World& world)
+    : world_(world), known_(world.memory.names), waterfall_(find_object(world.game, "oWaterfall")),
+      door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")) {}
+
+const Value* Level::global(Name name) const { return world_.scripts.globals().find(name); }
+int Level::here() const { return read_whole(global(known_.current_room), -1); }
+int Level::next() const { return read_whole(global(known_.next_room), -1); }
+int Level::floor() const { return read_whole(read_member(global(known_.level), known_.index), -1); }
+int Level::rooms() const { return read_length(read_member(global(known_.level), known_.rooms)); }
+const Value* Level::room_data(int index) const { return read_item(read_member(global(known_.level), known_.rooms), index); }
+const TileMapThing* Level::find_map(int map) const { return world_.layers.find_tile_map(read_whole(global(known_.maps[map]), -1)); }
+
+bool Level::find_room(int index, Room& room) const {
+    const Value* const data = room_data(index);
+    const auto whole = [&](Name name) { return read_whole(read_member(data, name), 0); };
+    room.x = read_number(read_member(data, known_.x), 0);
+    room.y = read_number(read_member(data, known_.y), 0);
+    room.column = whole(known_.column);
+    room.row = whole(known_.row);
+    room.columns = whole(known_.columns);
+    room.rows = whole(known_.rows);
+    const int kind = whole(known_.kind), sort = whole(known_.sort);
+    room.is_outdoors = kind == kVillage && sort == kOutdoors;
+    room.is_house = (kind == kVillage || kind == kTownOfDwarves) && sort == kHouse;
+    return room.columns > 0 && room.rows > 0 && room.columns <= kLongestSide && room.rows <= kLongestSide;
+}
+
+std::vector<Stairs> Level::stairs_of(int index) const {
+    const Value* const list = read_member(read_member(room_data(index), known_.layout), known_.stairs);
+    std::vector<Stairs> stairs;
+    for (int i = 0; i < read_length(list); i++) {
+        const Value* const data = read_item(list, i);
+        const auto whole = [&](Name name) { return read_whole(read_member(data, name), 0); };
+        stairs.push_back({whole(known_.x), whole(known_.y), whole(known_.height), whole(known_.number) == kStairsToTheNorth});
+    }
+    return stairs;
+}
+
+// False for one that leads nowhere.
+bool Level::read_door(Instance& instance, Door& door) const {
+    // The game keeps the way behind the frame, on the side that it leads to.
+    const Value* const passage = instance.find(known_.passage);
+    const double left = read_number(read_item(passage, 0), instance.x) - instance.x,
+        top = read_number(read_item(passage, 1), instance.y) - instance.y;
+    const double right = read_number(read_item(passage, 2), instance.x) - instance.x;
+    if (left == 0 && right == 0) return false;
+    door.x = instance.x;
+    door.y = instance.y;
+    constexpr double kBeside = 20, kPast = 50;
+    if (left < -kBeside) door.across = -1;
+    else if (right > kPast) door.across = 1;
+    else door.down = top < -kBeside ? -1 : 1;
+    door.lower = read_whole(instance.find(known_.floor), kUpperFloor) != kUpperFloor;
+    door.status = static_cast<Door::Status>(std::clamp(read_whole(instance.find(known_.status), 0), 0, static_cast<int>(Door::kUnused)));
+    door.secret = door.status == Door::kSecret;
+    // Its picture shows whether there is light here, and in the next room.
+    constexpr int kFromLightToLight = 0, kFromDarkToLight = 2;
+    const int light = read_whole(instance.find(known_.light), 1);
+    door.lit = light == kFromLightToLight || light == kFromDarkToLight;
+    door.id = instance.id;
+    return true;
+}
+
+std::vector<Door> Level::doors() const {
+    std::vector<Door> doors;
+    world_.lists.each(door_, [&](Instance& instance) {
+        Door door;
+        if (read_door(instance, door)) doors.push_back(door);
+    });
+    return doors;
+}
+
+std::vector<Door> Level::all_doors() const {
+    std::vector<Door> doors = this->doors();
+    world_.lists.each_asleep([&](Instance& instance) {
+        Door door;
+        if (instance.object == door_ && read_door(instance, door)) doors.push_back(door);
+    });
+    return doors;
+}
+
+std::vector<Door> Level::holes() const {
+    std::vector<Door> holes;
+    world_.lists.each(wall_door_, [&](Instance& instance) {
+        Door door;
+        if (read_number(instance.find(known_.opened), 0) < 0.5 || !read_door(instance, door)) return;
+        door.hole = true;
+        holes.push_back(door);
+    });
+    return holes;
+}
+
+// The game cuts two rows out of the ceiling above each. That is the part that is asked for here.
+std::vector<Rectangle> Level::falls() const {
+    std::vector<Rectangle> falls;
+    const auto add = [&](Instance& fall) {
+        const float x = fall.x, y = fall.y;
+        falls.push_back({x, y, x + static_cast<float>(read_number(fall.find(known_.width), 0)), y + 2 * kTile});
+    };
+    world_.lists.each(waterfall_, add);
+    world_.lists.each_asleep([&](Instance& instance) {
+        if (instance.object == waterfall_) add(instance);
+    });
+    return falls;
+}
+
+}  // namespace beyond

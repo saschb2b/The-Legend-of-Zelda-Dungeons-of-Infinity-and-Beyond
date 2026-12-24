@@ -123,6 +123,38 @@ void compare_parts(TestEngine& test, const std::string& reference, const char* w
     }
 }
 
+// A method runs for its owner with method_call, and for whoever calls it with the other two.
+void compare_callers(TestEngine& test) {
+    Engine& engine = *test.engine;
+    const int object = test.call("asset_get_index", {"oNovaStage"}).reference().number;
+    Layer& layer = *engine.world.layers.all().front();
+    Instance &owner = engine.world.create(object, 0, 0, layer), &caller = engine.world.create(object, 0, 0, layer);
+    const Value method = engine.memory.make_method(&owner, engine.scripts.find_function("motion_set"));
+    const Ref<Array> all = engine.memory.make_array();
+    all->values = {90, 0, 3};
+    struct {
+        const char* name;
+        std::vector<Value> arguments;
+        float owner, caller;
+    } const tries[] = {
+        {"method_call", {method, all, 1}, 3, 0},
+        {"script_execute_ext", {method, all, 1}, 0, 3},
+        {"script_execute_ext", {method, all, 1, 2}, 0, 3},
+        {"script_execute_ext", {method, all, -2, 2}, 0, 3},
+        {"script_execute_ext", {method, all, 0, 2}, 0, 0},
+        {"script_execute", {method, 0, 3}, 0, 3},
+    };
+    for (const auto& one : tries) {
+        owner.motion = caller.motion = {};
+        const Value function = Value::reference(Thing::kScript, engine.scripts.find_function(one.name));
+        engine.scripts.call(function, &caller, &caller, one.arguments.data(), static_cast<int>(one.arguments.size()));
+        report(engine.scripts, one.name);
+        check_same(owner.motion.speed, one.owner, std::string(one.name) + ": the speed of the owner");
+        check_same(caller.motion.speed, one.caller, std::string(one.name) + ": the speed of the caller");
+    }
+    test.call("script_execute_ext", {-5, all}, true);
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -136,5 +168,6 @@ int main(int count, char** arguments) {
     if (!test.open(arguments[1], arguments[2], "oracle.droid")) return 1;
     start(test);
     compare_parts(test, arguments[1], count > 3 ? arguments[3] : nullptr);
+    compare_callers(test);
     return result();
 }

@@ -8,7 +8,7 @@ if(file_exists(USERSFILE)){
 	var Buffer = xzip_read(USERSFILE, XZIPFILE_USERS);
 	if(Buffer == -1){
 
-		ErrorMsgInst = MsgBox("Error reading User file, creating new file.",,,,80);
+		ErrorMsgInst = MsgBox("The file with your players could not be read. A new one was made.",,,,80);
 
 		_CreateNewFile = true;
 

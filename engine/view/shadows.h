@@ -1,14 +1,11 @@
-// The shadows on both floors, as seen from straight above like the flat pictures. Red, green and blue are those of the three strongest
-// lamps, each of which only darkens the light of its own lamp. Alpha is that of the main light.
+// What darkens the two floors, as seen from straight above like the flat pictures: red where something touches them, green and blue the
+// shadows of the four strongest lamps, two in each, which only darken the light of their own lamps, and alpha that of the main light.
 #pragma once
-
-#include <vector>
 
 #include "draw/graphics.h"
 #include "view/atlas.h"
-#include "view/lighting.h"
+#include "view/look.h"
 #include "view/rooms.h"
-#include "view/scenery_look.h"
 #include "view/shader_set.h"
 #include "view/things.h"
 
@@ -20,22 +17,26 @@ public:
 
     void open(Quality quality);
     void close();
-
-    // `flat` is the canvas with the flat pictures.
-    void draw(const Atlas& atlas, int flat, const std::vector<Stand>& stands, const Lighting& lighting, const SceneryLook& look);
-    int canvas() const { return canvas_; }
-    Atlas::Mapping mapping(const Atlas& atlas, bool upper) const;
+    void draw(const Frame& frame);
+    int canvas() const { return canvases_[is_full(quality_) ? kSoft : kHard]; }
 
 private:
-    void draw_main(const std::vector<Stand>& stands, bool upper);
-    void draw_lamp(const std::vector<Stand>& stands, bool upper, const Lamp& lamp, int channel, float strength);
-    void draw_scenery(const Atlas& atlas, int flat, bool upper, const float (&from)[4], const float (&strength)[4], const SceneryLook& look);
+    enum Canvas { kHard, kAcross, kSoft, kCanvases };
+
+    void draw_walls(const Frame& frame, bool upper);
+    void draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4]);
+    void use_shapes();
+    void draw_things(const Frame& frame, bool upper);
+    void draw_lamp(const Frame& frame, bool upper, int number);
+    void draw_shape(const Frame& frame, const Stand& stand, const Matrix& move, uint32_t colour);
+    void draw_touches(const Frame& frame, bool upper);
+    void soften(float much);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
     Quality quality_ = Quality::kSmallest;
-    int canvas_ = 0;
+    int canvases_[kCanvases] = {};
 };
 
 }  // namespace beyond

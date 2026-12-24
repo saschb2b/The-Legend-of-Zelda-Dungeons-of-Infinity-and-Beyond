@@ -1,0 +1,53 @@
+// The weather over the title's place (clearing.h): rain, what that does where it lands, and leaves that the wind carries away. It only rains
+// where the camera looks.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <vector>
+
+#include "view/camera.h"
+#include "view/particles.h"
+#include "view/quality.h"
+#include "view/rain.h"
+#include "view/rings.h"
+
+namespace beyond {
+
+class Weather {
+public:
+    // `noise` is the picture that the shaders have. The puddles are where it says.
+    void open(Quality quality, const Pixels& noise);
+    void clear();
+
+    struct Now {
+        const TiltedCamera& camera;
+        double time = 0;                 // in steps
+        double storm = 0;                // from 0, no rain at all, to 1
+        double wind = 1;                 // of the mood
+        bool still = false;              // the moment of a flash of lightning, in which the drops seem to stand still
+        double hero_x = 0, hero_y = 0;   // where his feet are
+    };
+    void step(const Now& now);
+
+    const Rain& rain() const { return rain_; }
+    const std::vector<Particle>& leaves() const { return leaves_.all(); }
+
+private:
+    static Cover find(const void* self, float across, float down);
+    void rain_once(const Now& now, double time);
+    void send_to_rings(const Rain::Sky& sky, const Now& now);
+    void drip(const Now& now);
+    void blow(const Now& now, double time);
+
+    Quality quality_ = Quality::kSmallest;
+    Rain rain_;
+    Rings rings_;
+    Particles leaves_{80};
+    Dice dice_;
+    const TiltedCamera* camera_ = nullptr;  // while a step is worked out
+    std::vector<Rain::Body> bodies_;        // the hero
+    double last_ = -1;
+};
+
+}  // namespace beyond

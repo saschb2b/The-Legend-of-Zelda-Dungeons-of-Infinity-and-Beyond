@@ -1,0 +1,27 @@
+#include "view/figure_matter.h"
+
+#include <iterator>
+
+#include "view/matter.h"
+#include "view/things.h"
+
+namespace beyond {
+
+FigureMatter matter_of(const Stand& stand) {
+    const ThingType& type = *stand.type;
+    const bool is_petrified = stand.condition == Stand::kPetrified;
+    const float stone = is_petrified ? 1 : stand.asleep;
+    const Surface &own = kSurfaces[type.matter], &rock = kSurfaces[Matter::kStone];
+    const auto mixed = [&](float usual, float asleep) { return usual + (asleep - usual) * stone; };
+    FigureMatter matter{mixed(own.gloss, rock.gloss), mixed(own.sharp, rock.sharp), mixed(own.metal, rock.metal)};
+    for (size_t i = 0; i < std::size(matter.grain); i++) matter.grain[i] = mixed(own.grain[i], rock.grain[i]);
+    if (is_petrified) return matter;  // the game itself has taken its colours
+    matter.grey = 0.55f * stand.asleep;
+    matter.clear = type.clear;
+    matter.glow = type.glow;
+    if (stand.condition == Stand::kFrozen) matter.in_ice = true;
+    if (stand.condition == Stand::kBurning || stand.condition == Stand::kShocked) matter.glow = 0.30f;
+    return matter;
+}
+
+}  // namespace beyond

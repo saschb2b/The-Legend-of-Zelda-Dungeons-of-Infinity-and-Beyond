@@ -4,11 +4,11 @@
 
 First: Linux handhelds with 64-bit ARM (PortMaster, ROCKNIX), Linux, Windows, the browser (Emscripten) and Android. Then: Nintendo Switch, iPhone, PS Vita, PlayStation 4 and 5.
 
-SDL2 is the only library the engine needs, 2.0.14 or newer: window, OpenGL ES context, controllers, touch, sound output, files of the program. All calls to SDL stay in `system/`, and so does everything that differs between platforms. Below that, code is the same everywhere. No threads except SDL's sound callback and, where it helps, one that decodes music.
+SDL2 is the only library the engine needs, 2.0.14 or newer: window, OpenGL ES context, controllers, touch, sound output, files of the program. All calls to SDL stay in `system/`, and so does everything that differs between platforms. Below that, code is the same everywhere. No threads except SDL's sound callback and what a system needs [to load from the network](#loading-from-the-network).
 
 The picture uses OpenGL ES 2.0 (WebGL 1). On a PC a normal OpenGL context with the same functions also works. OpenGL functions are loaded with `SDL_GL_GetProcAddress`. Newer versions (ES 3) may be used where present, but nothing may need them. Mesa, the driver of most PCs with Linux, allows more than the standard. The browser is strict, so a mistake may only show there: for example, a window usually has no alpha and then cannot be copied into a texture that has it.
 
-The browser calls a function for each frame and must never be blocked. So the program is `start()`, `frame()` and `stop()`, on every platform. `run()` in `system/program.h` calls them, in the browser it returns at once and `main()` ends. The page learns the exit code through `Module.onExit`. The browser build needs these options for linking: `-sUSE_SDL=2 -lidbfs.js -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXIT_RUNTIME` (the usual stack has only 64 KB). On Windows `SDL2::SDL2main` has to be linked before SDL2, it turns the command line into UTF-8.
+The browser calls a function for each frame and must never be blocked. So the program is `start()`, `frame()` and `stop()`, on every platform. `run()` in `system/program.h` calls them, in the browser it returns at once and `main()` ends. The page learns the exit code through `Module.onExit`, once the last saves are in the database, so it may start the program again at once. The browser build needs these options for linking: `-sUSE_SDL=2 -lidbfs.js -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXIT_RUNTIME` (the usual stack has only 64 KB). On Windows `SDL2::SDL2main` has to be linked before SDL2, it turns the command line into UTF-8.
 
 A handheld without a window system (SDL's driver `KMSDRM`) may have its display built in on its side. The program then draws into a texture and turns that. It takes the angle from Linux's text console, which has to be turned too. `BEYOND_TURN=90`, `180` or `270` (degrees clockwise) in the environment overrides that. `BEYOND_OPENGL=normal` skips OpenGL ES, to look for errors in drivers.
 
@@ -22,13 +22,13 @@ The game runs 60 steps a second, whatever the display does (`game_get_speed`, `r
 beyond [options] FOLDER
 ```
 
-`FOLDER` holds the original game: PortMaster's `zeldadoi.port`, or what lies in it unpacked, `game.droid` (the game file), `audiogroup1.dat`, `audiogroup2.dat`, `data/` and `options.ini`. Files are looked for in the save folder first, then there, then in the package, whatever the case of their letters. Writing always goes to the save folder.
+`FOLDER` holds the original game: PortMaster's `zeldadoi.port`, or what lies in it unpacked, `game.droid` (the game file), `audiogroup1.dat`, `audiogroup2.dat`, `data/` and `options.ini`. Files are looked for in the save folder first, then among those that [our additions](ADDITIONS.md) bring for this (`file`), then in `FOLDER`, then in the package, whatever the case of their letters. Writing always goes to the save folder.
 
 | Option | Meaning |
 | --- | --- |
 | `--saves DIR` | Save folder. Default: `beyond` in the place that the system has for apps, like `~/.local/share` or `%APPDATA%` |
-| `--screen WxH` | A window of this size. Default: the whole display |
-| `--window` | A window instead of the full screen. With this or `--screen` the game's own setting for the full screen changes nothing |
+| `--screen WxH` | A window of this size, which nothing changes. Default: the whole display |
+| `--window` | Begin in a window, whatever the options say. The keys and the option for the full screen still change it |
 | `--seed N` | The random numbers begin with this seed, and `randomize()` uses it again |
 | `--steps N` | End after N steps, with the clock running on steps |
 | `--input DOWN:BUTTON:UP,…` | Controller buttons held in the steps `DOWN <= n < UP`. A controller called "Script" is connected from the start |
@@ -36,9 +36,10 @@ beyond [options] FOLDER
 | `--fingers DOWN:X:Y:UP,…` | Fingers that lie on pixel X, Y of the window in the steps `DOWN <= n < UP`. Not with `--input`, whose controller makes the buttons go away. The game listens to them from step 30 on |
 | `--shots N,N,…` | Save the picture shown at the end of these steps as `shot_N.png` |
 | `--shots-to DIR` | Where |
+| `--film FIRST:LAST[:EVERY] FILE` | Write the pictures shown at the end of these steps, or of every few of them, into one file, for [a program that makes a film](#films) |
 | `--set OBJECT.NAME=NUMBER@STEP` | Set a variable of every instance of an object at the end of a step |
 | `--game FILE` | Another game file than `game.droid`, for the test copies |
-| `--additions FILE` | The pack with [what our version adds](ADDITIONS.md). Without it the program looks for `beyond.pack` in `FOLDER`, then beside itself. A game file that already has the additions (it has the object `oNovaScreen`), like the test copies, gets none |
+| `--additions FILE` | The pack with [what our version adds](ADDITIONS.md). Without it the program takes the one inside itself (`-DBEYOND_PACK=FILE`), or looks for `beyond.pack` in `FOLDER`, then beside itself. A game file that already has the additions (it has the object `oNovaScreen`), like the test copies, gets none |
 | `--install PACKAGE` | Only make `zeldadoi.port` in `FOLDER` out of PortMaster's `zeldadoi.zip`, and end |
 | `--fast` | As fast as possible, no waiting for the display |
 | `--hidden` | No visible window, no sound device, and only the controller of `--input`. On Linux it needs an SDL with the `offscreen` driver, which that of Debian 11 lacks. Windows and macOS hide the window, the browser does without |
@@ -49,9 +50,19 @@ beyond [options] FOLDER
 | `--interpret` | Run the scripts in the game file and not those that were compiled into the program ([COMPILER.md](COMPILER.md)) |
 | `--help` | List the options |
 
-Steps count from 0. Step 0 is the first one that runs events of the first room, the object `oNovaStage` of the test copies then has `Frame` 0. With `--steps`, `--fast` and `--shots` every step has its picture, and a slow PC runs slower instead of leaving pictures out. Buttons by number, with the letters that the game's prompts show: B 0 (south), A 1 (east), X 2 (west), Y 3 (north), L 4, R 5, ZL 6, ZR 7, SELECT 8, START 9, left stick 10, right stick 11, up 12, down 13, left 14, right 15.
+Steps count from 0. Step 0 is the first one that runs events of the first room, the object `oNovaStage` of the test copies then has `Frame` 0. With `--steps`, `--fast`, `--shots` and `--film` every step has its picture, and a slow PC runs slower instead of leaving pictures out. Buttons by number, with the letters that the game's prompts show: B 0 (south), A 1 (east), X 2 (west), Y 3 (north), L 4, R 5, ZL 6, ZR 7, SELECT 8, START 9, left stick 10, right stick 11, up 12, down 13, left 14, right 15.
 
 `show_debug_message` writes its text as one line to the standard output, right away and without anything around it. The engine's own messages and script errors go to the standard error output. Exit codes: 0 done, 1 cannot start (with one line that says why), 3 script error with `--strict`.
+
+### Films
+
+The file of `--film` has nothing but the pixels of the whole window, from the top left, 4 bytes for each: red, green, blue and alpha, which is always 255. When the first picture comes, one line on the error output says what `ffmpeg` has to know about it. A picture of 1280x960 has 5 MB, so it is better not to keep them: the file can be a pipe, and `-` is the standard output. Then `show_debug_message` writes to the error output.
+
+```sh
+beyond --hidden --fast --screen 1280x960 --steps 1201 --film 600:1200 - FOLDER | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x960 -framerate 60 -i - film.mp4
+```
+
+A picture takes about 5 ms this way, with `--shots` 7 (pixel art) to 80 ms (HD-2D view). If the window changes its size the film ends, with a message.
 
 ## Input
 
@@ -62,6 +73,7 @@ Steps count from 0. Step 0 is the first one that runs events of the first room, 
 - `gamepad_set_vibration(device, left, right)`: SDL's rumble. For the buttons on the [touch screen](#touch-screens) the phone shakes itself.
 - `gamepad_get_description` and `gamepad_get_guid` give SDL's name and GUID, `gamepad_get_mapping` its mapping. `gamepad_remove_mapping` and `gamepad_test_mapping` may do nothing.
 - A finger that is not on one of the buttons on the touch screen is a pointer. The remote control of a television is a keyboard.
+- On computers F11 and Alt+Enter change between the full screen and a window, in every room and on the program's own page (`Window::take_switch`). The game does not hear them. Its scripts see the change through `window_get_fullscreen` and keep it in `options.ini`, `[Display] FullScreen`. `NovaWindow_Choice()` says whether there is a choice at all (`has_windows` in `system/platform.h`): not on handhelds, phones and in the browser.
 - Losing the focus releases every button. `os_is_paused` is true for the step after it, `window_has_focus` says whether it is there. After a pause it stays false for one more step, because the Input library only believes in the focus again after a step without it.
 - The Input library brings a list of controllers for SDL (`data/controller_db/sdl2.txt`) and would read raw buttons by it, whose numbers differ from ours. `Files::set_stand_in` gives it an empty list, then it uses GameMaker's numbers.
 - A controller that comes back gets its old slot. A joystick that SDL does not know gets the usual order of buttons.
@@ -108,6 +120,7 @@ The web page lays the canvas over the whole window (`width: 100vw; height: 100dv
 - There may be no device, or it may go away. `SoundDevice` then takes the next one. As long as `update()` says that none plays, the voices' time has to run with the steps.
 - SDL gets a power of 2 for the size of a block. With other numbers SDL 2.32 writes behind its own buffer.
 - `tests/sound_compare.py` plays every sound and some scenes and compares them with what ffmpeg decodes.
+- `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=out.raw beyond --window FOLDER`, with none of the options that make it silent, writes down what the whole program plays: 32 bit numbers, 48000 frames a second, left and right. *Measured*: the music of the title and of a floor is there as in the files, and the main part follows the beginning without a pause where the scripts wait for its end. SDL writes this file about 5 % faster than the time runs, so things that go by steps lie further apart in it.
 
 ## Files
 
@@ -119,8 +132,23 @@ The web page lays the canvas over the whole window (`width: 100vw; height: 100dv
 - Ini files: the names of sections and keys, quotes, order and unknown lines must survive reading and writing, because players keep these files between versions. `ini_open` reads the whole file, `ini_close` writes it if something changed.
 - `buffer_compress` gives a zlib stream (not the same bytes as zlib, see [LIBRARY.md](LIBRARY.md#buffers)), `buffer_decompress` reads one. `buffer_save` writes the buffer up to its used size.
 - `environment_get_variable`, `parameter_string`, `os_get_info`, `os_get_language`, `os_get_region`: real answers, or an empty text and an empty map. `extension_exists` is false.
-- In the browser the save folder is a copy of a database. `Files` writes it there 0.3 seconds after the last change (`FS.syncfs`), and nothing may be read before `Files::ready()`.
+- In the browser the save folder is a copy of a database. `Files` writes it there 0.3 seconds after the last change (`FS.syncfs`), at the end of the program and when the page is hidden at once. Nothing may be read before `Files::ready()`.
 - An Android app cannot list its assets. If the game lies there, the names of its files have to stand in `beyond-files.txt` in the same folder, one in each line.
+
+## Loading from the network
+
+`Download` (`system/download.h`) loads an address while the program goes on. In every frame somebody takes what has arrived, and at the end it is known whether everything came or what went wrong, in the few kinds that a player can do something about. It begins at any byte. If the server begins at 0 all the same, it leaves out what is known already. It only loads from `https` and does not let itself be led away from there. This computer is the exception, for tests.
+
+There is no library for this that every system has, so each has a file of its own, behind the same `Download::Connection` (`system/connection.h`). A new system brings another one.
+
+| System | What it uses |
+| --- | --- |
+| Linux, macOS | The program `curl`, or `wget` if there is no `curl`. It runs beside ours and writes into a pipe of 1 MB (64 KB on macOS). When that is full it waits, and so does the server. On Linux the system ends it together with our program, elsewhere it ends itself when nobody reads any more. It gets none of our open files, and `LD_LIBRARY_PATH` and `LD_PRELOAD` only if it does not start without them. What went wrong is told by its exit code |
+| Windows | WinHTTP, with the proxies and certificates of the system, in a thread |
+| Android | `HttpsURLConnection` in a thread (`android/Download.java`) |
+| Browser | `fetch`. It does not know how much comes |
+
+*Measured*: GNU `wget` leaves out by itself what comes before the byte that was asked for. The `wget` of BusyBox cannot begin in the middle, so everything comes again and is left out here. It also does not tell a certificate that is not valid from a server that is silent, and in some systems it cannot check certificates at all. Then `Download::proven()` is false, and only a known checksum makes sure that the bytes are right.
 
 ## Tests
 

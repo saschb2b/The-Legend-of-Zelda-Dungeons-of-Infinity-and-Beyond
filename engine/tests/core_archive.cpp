@@ -30,7 +30,7 @@ void test_checksums(Failures& failures) {
     is(std::string(1000000, 'a'), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
     failures.check(crc32(view(bytes_of("123456789"))) == 0xCBF43926 && crc32({}) == 0, "CRC-32");
 
-    Dice dice;
+    TestDice dice;
     std::vector<uint8_t> data(3000);
     for (uint8_t& byte : data) byte = static_cast<uint8_t>(dice.roll());
     for (int round = 0; round < 500; ++round) {
@@ -87,7 +87,7 @@ Result read_whole(const std::vector<uint8_t>& archive) {
     return result;
 }
 
-Result read_in_pieces(const std::vector<uint8_t>& archive, size_t most, Dice& dice, bool skips = false) {
+Result read_in_pieces(const std::vector<uint8_t>& archive, size_t most, TestDice& dice, bool skips = false) {
     Result result;
     ArchiveStream stream;
     for (size_t at = 0; at < archive.size();) {
@@ -115,7 +115,7 @@ Result read_in_pieces(const std::vector<uint8_t>& archive, size_t most, Dice& di
     return result;
 }
 
-std::vector<ArchivedFile> some_files(Dice& dice, size_t largest) {
+std::vector<ArchivedFile> some_files(TestDice& dice, size_t largest) {
     std::vector<ArchivedFile> files;
     const size_t count = dice.below(6);
     for (size_t i = 0; i < count; ++i) {
@@ -137,7 +137,7 @@ bool same(const Result& result, const std::vector<ArchivedFile>& files) {
 }
 
 void test_good(Failures& failures) {
-    Dice dice;
+    TestDice dice;
     for (int round = 0; round < 600; ++round) {
         const std::vector<ArchivedFile> files = some_files(dice, round % 20 ? 3000 : 300000);
         const std::string comment = round % 3 ? "" : std::string(dice.below(round % 30 ? 100 : 65536), 'P');
@@ -159,7 +159,7 @@ void test_good(Failures& failures) {
 }
 
 void test_hostile(Failures& failures) {
-    Dice dice;
+    TestDice dice;
     // Both readers have to refuse it, and to say why.
     const auto refuse = [&](const std::vector<ArchivedFile>& files, const char* reason, bool only_list = false) {
         const std::vector<uint8_t> archive = make_archive(files);
@@ -214,7 +214,7 @@ void test_hostile(Failures& failures) {
 
 // Whatever is changed: no crash, no endless loop, and a file that is read is the right one or lies in a skipped part.
 void test_damaged(Failures& failures, int rounds) {
-    Dice dice;
+    TestDice dice;
     int whole_good = 0, pieces_good = 0;
     for (int round = 0; round < rounds; ++round) {
         const std::vector<ArchivedFile> files = some_files(dice, 400);
@@ -242,7 +242,7 @@ void test_damaged(Failures& failures, int rounds) {
 }
 
 void compare(const std::string& folder, Failures& failures) {
-    Dice dice;
+    TestDice dice;
     int number = 0;
     for (; has_file(folder + "/" + std::to_string(number) + ".zip"); ++number) {
         const std::string name = folder + "/" + std::to_string(number);

@@ -1,5 +1,5 @@
 // The HD-2D view chooses by itself how much work a picture may be (view/quality_choice.h). The program keeps the result with the
-// game's settings: options.ini, [Display], HD2DMeasured="QUALITY SCALE".
+// game's settings: options.ini, [Display], HD2DMeasured="QUALITY SCALE FINE", see QualityChoice::Found.
 #pragma once
 
 namespace beyond {

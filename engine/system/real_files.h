@@ -20,21 +20,34 @@ std::string program_folder();
 // Makes a folder and those around it if they are not there. False with a reason if that did not work.
 bool make_folder(const std::string& path, std::string& error);
 
+// How many bytes are still free on the disk with this folder. A very large number if the system does not say.
+uint64_t free_space(const std::string& folder);
+
+// Whether there is a file with this path, and how large it is. 0 if there is none.
+uint64_t file_size(const std::string& path);
+void remove_file(const std::string& path);
+
 bool read_file(const std::string& path, std::vector<uint8_t>& contents);
 // The contents are complete on the disk before they take the place of an older file. False with a reason if that did not work,
 // then the older file is as it was.
 bool write_file(const std::string& path, Bytes contents, std::string& error);
 
+// For what a test leaves behind: writes from the beginning, without a care for an older file and without waiting for the disk.
+bool write_quickly(const std::string& path, Bytes contents, std::string& error);
+// The same for more than fits into memory. The path can also be a pipe. nullptr with a reason if it cannot be opened.
+FILE* open_to_write(const std::string& path, std::string& error);
+
 // A file that stays open, to read pieces of it from any place.
 class FileReader {
 public:
     FileReader() = default;
-    ~FileReader();
+    ~FileReader() { close(); }
     FileReader(const FileReader&) = delete;
     FileReader& operator=(const FileReader&) = delete;
 
     // Finds the assets of an Android app too. False if there is no such file.
     bool open(const std::string& path);
+    void close();
     uint64_t size() const { return size_; }
     // Copies `count` bytes that begin at `at`. False if not all of them are there.
     bool read(uint64_t at, uint8_t* to, size_t count);
@@ -70,6 +83,22 @@ private:
     std::unique_ptr<char[]> buffer_;
     uint64_t size_ = 0;                 // written so far
     uint64_t asked_ = 0, waited_ = 0;   // as much of it is on its way to the disk, and as much has arrived there
+};
+
+// Only one program at a time can hold a folder. It lets go by itself when it ends, however that happens.
+class FolderLock {
+public:
+    FolderLock() = default;
+    ~FolderLock() { let_go(); }
+    FolderLock(const FolderLock&) = delete;
+    FolderLock& operator=(const FolderLock&) = delete;
+
+    // False if another program holds it. Where the system cannot tell, nobody does.
+    bool take(const std::string& folder);
+    void let_go();
+
+private:
+    intptr_t handle_ = -1;
 };
 
 }  // namespace beyond

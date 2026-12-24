@@ -73,7 +73,7 @@ struct Tester {
 };
 
 void Tester::sprites() {
-    Dice dice;
+    TestDice dice;
     std::vector<int> all;
     for (size_t i = 0; i < game.sprites.size(); i++) {
         if (drawing.find_sprite(static_cast<int>(i))->width <= 64) all.push_back(static_cast<int>(i));
@@ -101,7 +101,7 @@ void Tester::sprites() {
 
 void Tester::tiles() {
     Graphics& graphics = drawing.graphics;
-    Dice dice;
+    TestDice dice;
     const TileSet& set = *drawing.find_tile_set(0);
     std::vector<std::unique_ptr<TileMap>> layers;
     for (int layer = 0; layer < 14; layer++) {

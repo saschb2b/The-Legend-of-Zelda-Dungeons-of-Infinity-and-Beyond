@@ -61,8 +61,8 @@ def play(options, program, folder, floor, seed, things):
     if options.view:
         settings = (options.reference / 'game/options.ini').read_text(errors='replace')
         (folder / 'saves/options.ini').write_text(settings + '\n[Display]\nHD2D="1"\n')
-    command = [str(program), '--saves', str(folder / 'saves'), '--screen', '1280x960', '--steps', str(options.steps), '--fast', '--hidden',
-               '--game', 'oracle.droid', '--input', presses(dice, options.steps), str(options.reference / 'game')]
+    command = [str(program), '--saves', str(folder / 'saves'), '--screen', '1280x960', '--steps', str(options.steps), '--seed', str(seed), '--fast',
+               '--hidden', '--game', 'oracle.droid', '--input', presses(dice, options.steps), str(options.reference / 'game')]
     (folder / 'command.txt').write_text(' '.join(command) + '\n')
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=options.limit)

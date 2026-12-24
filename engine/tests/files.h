@@ -45,7 +45,7 @@ struct Failures {
 };
 
 // The same numbers in every run.
-struct Dice {
+struct TestDice {
     uint32_t state = 1;
     uint32_t roll() {
         state ^= state << 13;

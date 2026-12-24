@@ -1,0 +1,262 @@
+#include "view/far_castle.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/cover.h"
+#include "view/look.h"
+#include "view/night.h"
+#include "view/rings.h"
+#include "view/stage.h"
+
+namespace beyond {
+
+namespace {
+
+// A piece of wall or roof: from left to right at its lower and at its upper edge, and how high these are over the foot.
+struct Block {
+    float left, right, low;
+    float top_left, top_right, high;
+};
+constexpr Block wall(float middle, float half, float low, float high) { return {middle - half, middle + half, low, middle - half, middle + half, high}; }
+constexpr Block roof(float middle, float half, float low, float high) { return {middle - half, middle + half, low, middle - 0.3f, middle + 0.3f, high}; }
+
+// Towers with pointed roofs around a keep, on which the highest one stands. It is steep, so that a puddle has room for it.
+constexpr Block kBlocks[] = {
+    wall(0, 47, 0, 23),
+    wall(-26, 6, 0, 45), wall(-26, 8, 43, 48), roof(-26, 7, 48, 72),
+    wall(27, 6, 0, 41), wall(27, 8, 39, 44), roof(27, 7, 44, 67),
+    wall(-43, 4.5f, 0, 32), roof(-43, 6.5f, 32, 51),
+    wall(43, 4.5f, 0, 29), roof(43, 6.5f, 29, 48),
+    wall(-64, 5, 0, 25), roof(-64, 7, 25, 43),
+    wall(62, 5, 0, 27), roof(62, 7, 27, 45),
+    wall(1, 14, 0, 58), wall(1, 16, 55, 60),
+    wall(-11, 3.2f, 58, 71), roof(-11, 4.6f, 71, 85),
+    wall(14, 3.2f, 58, 68), roof(14, 4.6f, 68, 81),
+    wall(3, 6, 58, 88), wall(3, 8.5f, 85, 91), roof(3, 7, 91, 121),
+};
+// Rows of battlements: from, to, and on which height
+constexpr float kBattlements[][3] = {{-40, 40, 23}, {-34, -18, 48}, {19, 35, 44}, {-15, 17, 60}, {-5.5f, 11.5f, 91}};
+constexpr float kWindows[][2] = {{-27, 36}, {26, 31}, {-24.5f, 25}, {-6, 46}, {9, 37}, {8.5f, 50}, {44, 23}, {-43, 26}};
+constexpr float kHighest[2] = {3, 78};  // the window of the one who rules there
+
+constexpr Colour kBlack{0.012f, 0.018f, 0.035f}, kWarm{1.0f, 0.70f, 0.30f}, kViolet{0.80f, 0.36f, 1.0f};
+
+uint32_t packed(const Colour& colour, float alpha) {
+    const auto part = [](float value) { return static_cast<uint32_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255)); };
+    return part(colour.red) | part(colour.green) << 8 | part(colour.blue) << 16 | part(alpha) << 24;
+}
+
+// Collects quads of one colour each, or one above and one below.
+class Pen {
+public:
+    Pen(Graphics& graphics, float middle, float foot, float size) : graphics_(graphics), plain_(graphics.plain()), middle_(middle), foot_(foot), size_(size) {}
+    // Its edges to both sides are soft: slanted ones would have steps on the small canvas of a mirror.
+    void draw(const Block& block, uint32_t colour) const {
+        const float soft = 0.7f / size_;
+        const float low[4] = {block.left - soft, block.left, block.right, block.right + soft};
+        const float high[4] = {block.top_left - soft, block.top_left, block.top_right, block.top_right + soft};
+        const uint32_t colours[4] = {0, colour, colour, 0};
+        for (int i = 0; i < 3; i++) {
+            Vertex* const corner = graphics_.quads(1, plain_.texture);
+            corner[0] = at(low[i], block.low, colours[i]);
+            corner[1] = at(low[i + 1], block.low, colours[i + 1]);
+            corner[2] = at(high[i + 1], block.high, colours[i + 1]);
+            corner[3] = at(high[i], block.high, colours[i]);
+        }
+    }
+    void draw(float left, float top, float right, float bottom, uint32_t above, uint32_t below) const {
+        Vertex* const corner = graphics_.quads(1, plain_.texture);
+        corner[0] = {left, top, above, plain_.u, plain_.v};
+        corner[1] = {right, top, above, plain_.u, plain_.v};
+        corner[2] = {right, bottom, below, plain_.u, plain_.v};
+        corner[3] = {left, bottom, below, plain_.u, plain_.v};
+    }
+
+    // All across the picture, between two heights
+    void draw_across(float width, float low, float high, uint32_t below, uint32_t above) const {
+        draw(0, foot_ + low * size_, width, foot_ + high * size_, below, above);
+    }
+
+private:
+    // Upside down: what is high lies further down in the picture.
+    Vertex at(float x, float up, uint32_t colour) const { return {middle_ + x * size_, foot_ + up * size_, colour, plain_.u, plain_.v}; }
+
+    Graphics& graphics_;
+    const Graphics::Plain plain_;
+    const float middle_, foot_, size_;
+};
+
+// From the clouds down to the horizon behind the castle, on one `side` of it, with a branch or two. Every one is another. It is `bright` from
+// 0 to 1.
+void draw_bolt(const Pen& pen, int number, float side, float bright) {
+    uint32_t state = static_cast<uint32_t>(number) * 2654435761u + 12345u;
+    const auto chance = [&] {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<float>(state >> 8) / 16777216.0f;
+    };
+    constexpr int kSteps = 13;
+    constexpr float kHigh = 190;
+    const uint32_t white = packed(Colour{1, 1, 1} * bright, bright);
+    const auto draw = [&](float x, float high, float lean, int steps, float wide) {
+        for (int i = 0; i < steps; i++) {
+            const float to_x = x + lean + (chance() - 0.5f) * 15, to_high = high - kHigh / kSteps, thin = wide * (1 - 0.6f * static_cast<float>(i) / static_cast<float>(steps));
+            pen.draw({to_x - thin, to_x + thin, to_high, x - thin, x + thin, high}, white);
+            x = to_x;
+            high = to_high;
+        }
+    };
+    const float from = side * (26 + 18 * chance());
+    draw(from, kHigh, side * 0.6f, kSteps, 1.7f);
+    draw(from - side * 4, kHigh * 0.72f, side * 4.5f, 5, 0.9f);
+    draw(from + side * 3, kHigh * 0.50f, side * -5.0f, 4, 0.8f);
+}
+
+// The edge of the forest stands before it, crown beside crown, and mist hides their feet.
+void draw_forest(const Pen& pen, float width, float size, uint32_t black) {
+    constexpr float kApart = 8, kDeep = 13;
+    const int most = static_cast<int>(std::ceil(width / (size * kApart)));
+    for (int i = -most; i <= most; i++) {
+        const auto chance = [&](float turn) { return std::fabs(std::fmod(std::sin(static_cast<float>(i) * turn) * 437.0f, 1.0f)); };
+        const float x = (static_cast<float>(i) + 0.6f * chance(12.9f)) * kApart, wide = 5 + 2.5f * chance(7.3f), high = 9 + 10 * chance(3.7f);
+        pen.draw({x - wide, x + wide, 0, x - wide * 0.72f, x + wide * 0.72f, high * 0.68f}, black);
+        pen.draw({x - wide * 0.72f, x + wide * 0.72f, high * 0.68f, x - wide * 0.22f, x + wide * 0.22f, high}, black);
+    }
+    pen.draw_across(width, -kDeep, 0, 0, black);
+}
+
+// What has to be seen of it, so that one knows it: across from the middle, how high it is, and how much it counts. Some of these are the
+// sky beside it, because black is only seen before something bright.
+constexpr float kFeatures[][3] = {
+    {3, 108, 2}, {3, 92, 2}, {3, 74, 2}, {-10, 104, 1}, {16, 104, 1}, {-8, 50, 1.5f}, {10, 50, 1.5f}, {1, 34, 1},
+    {-26, 62, 1.5f}, {-26, 50, 1.5f}, {-26, 34, 1}, {27, 58, 1.5f}, {27, 46, 1.5f}, {27, 30, 1}, {-20, 78, 1}, {22, 76, 1}, {-43, 38, 1}, {43, 36, 1},
+};
+
+}  // namespace
+
+Pools::Pools(float width, float height)
+    : width_(width), columns_(static_cast<int>(std::ceil(width / kCell))), rows_(static_cast<int>(std::ceil(height / kCell))),
+      cells_(static_cast<size_t>(columns_) * static_cast<size_t>(rows_)) {}
+
+int Pools::index_of(float x, float y) const {
+    const int column = static_cast<int>(std::floor(x / kCell)), row = static_cast<int>(std::floor(y / kCell));
+    return column < 0 || row < 0 || column >= columns_ || row >= rows_ ? -1 : row * columns_ + column;
+}
+
+void Pools::set(float x, float y, Shows shows) {
+    if (const int index = index_of(x, y); index >= 0) cells_[static_cast<size_t>(index)] = shows;
+}
+
+Pools::Shows Pools::at(float x, float y) const {
+    const int index = index_of(x, y);
+    return index < 0 ? kNothing : cells_[static_cast<size_t>(index)];
+}
+
+FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
+    // The eye is in the middle of the picture, in front of the player.
+    constexpr float kFirst = 36, kLast = 132, kStep = 4, kRow = 100, kMean = 55, kOff = 0.0012f, kWorth[] = {0, 0.4f, 1};
+    Place best{pools.width() / 2, kRow - kMean * size, 1};
+    float most = -1;
+    for (float foot = kFirst; foot <= kLast; foot += kStep) {
+        for (float middle = pools.width() * 0.16f; middle <= pools.width() * 0.84f; middle += kStep) {
+            float seen = 0, all = 0;
+            for (const auto& [x, up, counts] : kFeatures) {
+                all += counts;
+                seen += counts * kWorth[pools.at(middle + x * size, foot + up * size)];
+            }
+            const float good = seen / all - kOff * (std::fabs(middle - pools.width() / 2) + std::fabs(foot + kMean * size - kRow));
+            if (good <= most) continue;
+            most = good;
+            best = {middle, foot, 1};
+        }
+    }
+    // Lightning goes down where more of the sky is seen.
+    int more = 0;
+    for (float up = 4; up < 100; up += Pools::kCell) {
+        for (const float aside : {22.0f, 28.0f, 34.0f}) more += pools.at(best.middle + aside, best.foot + up) - pools.at(best.middle - aside, best.foot + up);
+    }
+    best.side = more < 0 ? -1.0f : 1.0f;
+    return best;
+}
+
+// Not where it shows the player, or the crown of a tree that stands behind it.
+Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
+    constexpr double kStep = 5, kBeside = 24, kTallest = 48, kHero = 24, kHalfHero = 8;
+    const TiltedCamera& camera = frame.camera;
+    Pools pools(static_cast<float>(camera.width()), static_cast<float>(camera.height()));
+    Rings puddles;
+    puddles.read(&noise);
+    const auto set = [&](double x, double y, Pools::Shows shows) {
+        const TiltedCamera::Point at = camera.project(x, y, 0);
+        pools.set(static_cast<float>(at.x), static_cast<float>(at.y), shows);
+    };
+    const auto each = [&](double from, auto&& visit) {
+        for (double y = from; y < camera.south(); y += kStep) {
+            for (double x = camera.x - kBeside; x < camera.x + camera.width() + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y));
+        }
+    };
+    each(camera.north(), [&](double x, double y, const Cover& cover) {
+        if (cover.on == Cover::kEarth) set(x, y, puddles.is_puddle(static_cast<float>(x), static_cast<float>(y)) ? Pools::kAlways : Pools::kInLightning);
+    });
+    each(camera.north() - kTallest, [&](double x, double y, const Cover& cover) {
+        if (cover.on == Cover::kLeaves) set(x, 2 * cover.y - y, Pools::kNothing);
+    });
+    for (double down = 0; frame.has_link && down < kHero; down += kStep) {
+        for (const double aside : {-kHalfHero, 0.0, kHalfHero}) set(frame.link_x + aside, frame.link_y + down, Pools::kNothing);
+    }
+    return pools;
+}
+
+void FarCastle::draw(const Frame& frame, const Pixels& noise) {
+    const float size = frame.stage.castle;
+    if (size <= 0) {
+        place_ = {};
+        is_lit_ = false;
+        return;
+    }
+    // The clouds behind it keep the light of a stroke for a while. What flickers in them before that only hints at something.
+    const Night& night = frame.lighting.night();
+    const bool was_seen = night.strokes() > 0;
+    const float bright = std::max(night.flash(), was_seen ? 0.9f * std::sqrt(night.glow()) : 0.7f * night.glow());
+    const float there = mix(was_seen ? 0.65f : 0, 1, std::min(1.5f * bright, 1.0f));
+    // It gets another place when nobody sees that: in the moment of a stroke, and before the first one whenever it is dark.
+    constexpr float kDark = 0.05f;
+    const bool is_lit = was_seen ? night.strikes() : bright > kDark, is_new = (is_lit && !is_lit_) || place_.foot <= 0;
+    is_lit_ = is_lit;
+    if (is_new) place_ = find_place(find_pools(frame, noise), size);
+    if (there <= 0) return;
+
+    const float width = static_cast<float>(frame.camera.width()), height = static_cast<float>(frame.camera.height());
+    graphics_.set_shader(-1);
+    graphics_.set_blending(true);
+    graphics_.set_blend_factors(2, 6, 2, 6);  // the colours have their alpha in them already
+    const Pen pen(graphics_, place_.middle, place_.foot, size);
+    if (bright > 0) {
+        // The clouds are brightest where the castle stands before them.
+        const auto sky = [&](float part) { return packed(Colour{0.62f, 0.74f, 0.92f} * (bright * part), bright * part); };
+        const float low = place_.foot + 60 * size;
+        pen.draw(0, 0, width, place_.foot, sky(0.5f), sky(1));
+        pen.draw(0, place_.foot, width, low, sky(1), sky(1));
+        pen.draw(0, low, width, height, sky(1), sky(0.45f));
+    }
+    // The bolt is gone long before its light is. It is near, compared with the castle.
+    constexpr float kGone = 0.24f, kNear = 0.8f;
+    if (night.flash() > kGone) draw_bolt(Pen(graphics_, place_.middle, place_.foot, std::max(size, kNear)), night.strokes(), place_.side, part_of(night.flash(), kGone, 0.9f));
+    const uint32_t black = packed(kBlack * there, there);
+    for (const Block& block : kBlocks) pen.draw(block, black);
+    for (const auto& [from, to, high] : kBattlements) {
+        constexpr float kEvery = 4.2f, kWide = 1.3f, kTall = 2.6f;
+        for (float x = from + kWide; x <= to; x += kEvery) pen.draw(wall(x, kWide, high, high + kTall), black);
+    }
+    const auto light = [&](const float (&window)[2], const Colour& colour, float large) {
+        pen.draw(wall(window[0], 0.7f * large, window[1], window[1] + 2.2f * large), packed(colour * there, there));
+    };
+    for (const auto& window : kWindows) light(window, kWarm, 1.9f);
+    light(kHighest, kViolet, 2.3f);
+    draw_forest(pen, width, size, black);
+    graphics_.set_blend_mode(0);
+}
+
+}  // namespace beyond

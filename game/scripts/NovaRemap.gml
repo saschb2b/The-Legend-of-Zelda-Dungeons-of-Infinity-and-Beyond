@@ -104,7 +104,7 @@ function NovaRemap_Begin(state) {
     else input_binding_scan_params_set([],
         [vk_left, vk_right, vk_up, vk_down, vk_lcontrol, vk_rcontrol, vk_lalt, vk_ralt, vk_space, vk_shift, vk_enter, vk_home, vk_end, vk_pageup, vk_pagedown, vk_insert, vk_delete,
          188, 190, 220, 222, 189, 187, 186, // , . \ ' - = ;
-         vk_f1, vk_f2, vk_f3, vk_f4, vk_f5, vk_f6, vk_f7, vk_f8, vk_f9, vk_f10, vk_f11, vk_f12,
+         vk_f1, vk_f2, vk_f3, vk_f4, vk_f5, vk_f6, vk_f7, vk_f8, vk_f9, vk_f10, vk_f12, // F11 is for the full screen
          vk_numpad0, vk_numpad1, vk_numpad2, vk_numpad3, vk_numpad4, vk_numpad5, vk_numpad6, vk_numpad7, vk_numpad8, vk_numpad9, vk_decimal, vk_divide, vk_multiply, vk_subtract, vk_add,
          "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
     state.capture = true;
@@ -198,7 +198,7 @@ function NovaRemap_Step(state, close, confirm, vertical, reset) {
 }
 
 function NovaRemap_Layout() {
-    return {top: 47, bottom: 181, header_height: 13, row_height: 16};
+    return {x: 25, width: 166, top: 18, bottom: 158, header_height: 15, row_height: 18, right: 181};
 }
 
 function NovaRemap_Rows(state) {
@@ -225,79 +225,86 @@ function NovaRemap_Scroll(state) {
     state.bind_scroll = clamp(state.bind_scroll, 0, max(0, list.total - list.visible));
 }
 
-function NovaRemap_DrawBinding(binding, right, py, alpha) {
-    draw_set_alpha(alpha);
-    if (NovaGlyph(binding) >= 0) draw_sprite_stretched_ext(sNovaButtons, NovaGlyph(binding), right - 14, py - 1, 14, 14, c_white, alpha);
-    else NovaMenu_Text(binding.__type == undefined ? "-" : NovaKeyLabel(binding), right, py, false, 0.6, fa_right);
-    draw_set_alpha(1);
+function NovaRemap_DrawBinding(binding, right, middle, alpha = 1, size = 15) {
+    if (binding.__type == undefined) NovaUI_Text(right, middle - 7.5, "-", 0.9, NovaQuiet, 1, alpha);
+    else NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, size), middle, size, alpha);
+}
+
+function NovaRemap_DrawRow(item, py, focused, state, alpha) {
+    var layout = NovaRemap_Layout();
+    var left = layout.x + 12;
+    var middle = py + layout.row_height / 2;
+    var text_y = middle - 7.5 * 0.95;
+    if (item.kind == "reset") {
+        NovaUI_Text(left, text_y, item.label, 0.95, focused ? c_white : NovaQuiet, 0, alpha * (NovaRemap_Custom(state.device) ? 1 : 0.5));
+        return;
+    }
+    var binding = NovaRemap_Binding(item.verb, state.device);
+    if (item.kind == "fixed") {
+        NovaUI_Text(left, text_y, item.label, 0.95, NovaQuiet, 0, alpha * 0.55);
+        NovaRemap_DrawBinding(binding, layout.right, middle, alpha * 0.55);
+        return;
+    }
+    // Changed actions have a colour and a diamond, so nobody has to tell colours apart
+    var changed = NovaRemap_Changed(item.verb, state.device);
+    var end_x = NovaUI_Text(left, text_y, item.label, 0.95, changed ? NovaGold : (focused ? c_white : NovaQuiet), 0, alpha);
+    if (changed) NovaUI_Fill(end_x + 5, middle - 2, 4, 4, NovaGold, alpha, 2);
+    if (focused && state.capture) NovaUI_Text(layout.right, text_y, "Press...", 0.95, NovaGold, 1, alpha);
+    else NovaRemap_DrawBinding(binding, layout.right, middle, alpha);
 }
 
 function NovaRemap_Draw(state) {
     var layout = NovaRemap_Layout();
-    var device = state.device;
+    var menu = NovaMenu_Layout();
     var list = NovaRemap_Rows(state);
-    var custom = NovaRemap_Custom(device);
+    // The list glides to its place, and its rows fade at both ends
+    var passed = current_time - state.bind_time;
+    state.bind_time = current_time;
+    state.bind_shown = passed > 250 ? state.bind_scroll : lerp(state.bind_shown, state.bind_scroll, 1 - power(0.7, passed * 0.06));
+    NovaUI_Panel(layout.x, menu.top, layout.width, 152);
     for (var i = 0; i < array_length(list.rows); i++) {
         var row = list.rows[i];
-        var item = row.item;
-        var py = layout.top + row.y - state.bind_scroll;
-        if (py < layout.top - 0.5 || py + row.height > layout.bottom + 0.5) continue;
-        var focused = i == state.bind_focus && state.page == "device";
-        if (item.kind == "header") {
-            draw_set_alpha(0.55);
-            NovaMenu_Text(string_upper(item.label), 44, py + 3, false, 0.55);
-            draw_set_alpha(1);
-            continue;
-        }
-        var capturing = focused && state.capture;
-        if (capturing) {
-            draw_set_alpha(0.15);
-            draw_rectangle(52, py - 1, 346, py + row.height - 3, false);
-            draw_set_alpha(1);
-        }
-        if (focused && !state.capture) NovaMenu_Selector(38, py - 1);
-        if (item.kind == "reset") {
-            draw_set_alpha(custom ? 1 : 0.4);
-            NovaMenu_Text(item.label, 60, py, focused, 0.75);
-            draw_set_alpha(1);
-            continue;
-        }
-        var binding = NovaRemap_Binding(item.verb, device);
-        if (item.kind == "fixed") {
-            draw_set_alpha(0.45);
-            NovaMenu_Text(item.label, 60, py, false, 0.75);
-            NovaRemap_DrawBinding(binding, 330, py, 0.45);
-            continue;
-        }
-        // Changed actions have a colour and a dot, so nobody has to tell colours apart
-        var changed = NovaRemap_Changed(item.verb, device);
-        NovaMenu_Text(item.label, 60, py, focused, 0.75, fa_left, changed && !focused ? NovaGold : c_white);
-        if (changed) {
-            draw_set_color(NovaGold);
-            draw_circle(339, py + 6, 2, false);
-            draw_set_color(c_white);
-        }
-        if (capturing) NovaMenu_Text("Press...", 330, py, true, 0.6, fa_right);
-        else NovaRemap_DrawBinding(binding, 330, py, 1);
+        var py = layout.top + row.y - state.bind_shown;
+        var alpha = clamp(1 - max(layout.top - py, py + row.height - layout.bottom) / 12, 0, 1);
+        if (alpha <= 0) continue;
+        if (row.item.kind == "header") NovaUI_Text(layout.x + 10, py + 2, row.item.label, 0.8, NovaGold, 0, 0.8 * alpha);
+        else NovaRemap_DrawRow(row.item, py, i == state.bind_focus && state.page == "device", state, alpha);
     }
-    draw_set_alpha(0.6);
-    if (state.bind_scroll > 0) draw_triangle(352, layout.top + 6, 360, layout.top + 6, 356, layout.top + 1, false);
-    if (state.bind_scroll < list.total - list.visible) draw_triangle(352, layout.bottom - 6, 360, layout.bottom - 6, 356, layout.bottom - 1, false);
-    draw_set_alpha(1);
+    if (state.bind_scroll > 0) NovaRemap_DrawMore(layout.x + layout.width / 2, menu.top + 3.5, -1);
+    if (state.bind_scroll < list.total - list.visible) NovaRemap_DrawMore(layout.x + layout.width / 2, menu.top + 148.5, 1);
+    NovaMenu_Cursor(layout.x + 6, layout.top + list.rows[state.bind_focus].y - state.bind_scroll + 0.5, layout.width - 12, layout.row_height - 1, state.page == "device" ? 1 : 0.4);
 
-    var noun = NovaRemap_Noun(device);
     var item = list.rows[state.bind_focus].item;
+    NovaUI_Panel(layout.x + layout.width + 8, menu.top, menu.width - layout.width - 8, 152);
+    NovaPad_Draw(state, item, layout.x + layout.width + 8, menu.top, menu.width - layout.width - 8, 152);
+    NovaRemap_DrawHelp(state, item);
+}
+
+// The list goes on above or below
+function NovaRemap_DrawMore(px, py, direction) {
+    draw_set_color(NovaGold);
+    draw_set_alpha(0.9 * global.NovaUI.alpha);
+    draw_triangle(px - 4, py - direction * 1.6, px + 4, py - direction * 1.6, px, py + direction * 1.6, false);
+    draw_set_alpha(1);
+    draw_set_color(c_white);
+}
+
+function NovaRemap_DrawHelp(state, item) {
+    var noun = NovaRemap_Noun(state.device);
+    var custom = NovaRemap_Custom(state.device);
+    var name = item.label;
+    var text = "Choose a new " + noun + " for this. One already in use swaps with it.";
     if (state.capture) {
         var seconds = ceil(max(0, input_binding_scan_time_remaining()) / 1000);
-        NovaMenu_Help("Press the new " + noun + " for " + item.label + ". " + (device == Input_Index.Gamepad ? "Select" : "Esc") + " cancels." + (seconds > 0 ? " " + string(seconds) : ""));
-    } else if (state.notice != "" && current_time - state.notice_time < 4000) NovaMenu_Help(state.notice);
-    else if (item.kind == "reset") NovaMenu_Help(custom ? "Return every action on this page to its default." : "Every action already uses its default.");
-    else if (NovaRemap_Changed(item.verb, device)) {
-        var text = "Changed. Default:";
-        NovaMenu_Help(text);
-        var menu = NovaMenu_Layout();
-        NovaRemap_DrawBinding(NovaRemap_Default(item.verb, device), menu.help_x + NovaMenu_TextWidth(text) * 0.6 + 20, menu.help_y, 0.85);
-    } else NovaMenu_Help("Remap to choose a new " + noun + ". One already in use swaps with this action.");
+        text = "Press the new " + noun + " for " + item.label + ". " + (state.device == Input_Index.Gamepad ? "Select" : "Esc") + " cancels." + (seconds > 0 ? " " + string(seconds) : "");
+    } else if (state.notice != "" && current_time - state.notice_time < 4000) text = state.notice;
+    else if (item.kind == "reset") text = custom ? "Return every action on this page to its default." : "Every action already uses its default.";
+    else if (NovaRemap_Changed(item.verb, state.device)) {
+        NovaMenu_HelpPanel(name, "Changed. Its default is");
+        NovaRemap_DrawBinding(NovaRemap_Default(item.verb, state.device), 39 + NovaUI_TextWidth("Changed. Its default is", 0.88) + 22, 170 + 5 + 15 + 6.5);
+        return;
+    }
+    NovaMenu_HelpPanel(name, text);
 }
 
 // Players of the original, and of our first versions, have no bindings yet for the verbs that came later, and confirmed with B.

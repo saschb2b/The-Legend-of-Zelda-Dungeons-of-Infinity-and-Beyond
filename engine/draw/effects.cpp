@@ -56,11 +56,11 @@ void Effect::set(std::string_view name, const float* numbers, int count) {
     }
 }
 
-Effect Drawing::make_effect(std::string_view filter, const std::vector<Game::Property>& settings) const {
+Effect Drawing::make_effect(std::string_view name, const std::vector<Game::Property>& settings) const {
     Effect effect;
-    const int number = number_of(game_->filters, filter);
+    const int number = number_of(game_->filters, name);
     if (number < 0) return effect;
-    effect.shader = number_of(game_->shaders, std::string(filter) + "_shader");
+    effect.shader = number_of(game_->shaders, std::string(name) + "_shader");
 
     std::string_view text = game_->filters[static_cast<size_t>(number)].definition;
     text.remove_prefix(std::min(text.find("\"parameters\""), text.size()));

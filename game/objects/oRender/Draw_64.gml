@@ -138,7 +138,8 @@ if(HeatDo){
 
 }
 
-if(global.RoomFadeBlackOut || global.FadeIn || global.FadeOut){
+//The HD-2D view lets its light close around him instead
+if((global.RoomFadeBlackOut || global.FadeIn || global.FadeOut) && !NovaHD_On()){
 
 	if(!surface_exists(global.RoomFadeSurface)) global.RoomFadeSurface = surface_create(256, 224);
 

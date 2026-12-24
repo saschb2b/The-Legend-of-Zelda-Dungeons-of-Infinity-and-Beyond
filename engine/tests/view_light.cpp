@@ -109,20 +109,20 @@ void test_sudden() {
 
 void test_shadows() {
     Lamps lamps;
-    std::vector<Given> all{{1, 9}, {2, 8, true}, {3, 7, true}, {4, 6, true}, {5, 5, true}};
+    std::vector<Given> all{{1, 9}, {2, 8, true}, {3, 7, true}, {4, 6, true}, {5, 5, true}, {6, 4, true}};
     show(lamps, all, true);
     std::set<int> casting;
     for (int place = 0; place < Lamps::kShadows; place++) {
         check(lamps.shadow(place) == 1, "the first places throw shadows");
         casting.insert(static_cast<int>(lamps.at(place).x));
     }
-    check(casting == std::set<int>{2, 3, 4}, "and belong to the strongest that can");
+    check(casting == std::set<int>{2, 3, 4, 5}, "and belong to the strongest that can");
     check(place_of(lamps, 1) >= Lamps::kShadows, "others come behind them");
     const int place = place_of(lamps, 3);
 
-    all[1].weight = 2;  // the lamp 2 gets weak, and 5 takes its shadows
+    all[1].weight = 2;  // the lamp 2 gets weak, and 6 takes its shadows
     bool stays = true, gentle = true;
-    float before[Lamps::kShadows] = {1, 1, 1};
+    float before[Lamps::kShadows] = {1, 1, 1, 1};
     for (int i = 0; i < 40; i++) {
         show(lamps, all);
         stays = stays && place_of(lamps, 3) == place && lamps.shadow(place) == 1;
@@ -133,7 +133,18 @@ void test_shadows() {
     }
     check(stays, "whose shadows stay in their place while others change");
     check(gentle, "and none comes or goes at once");
-    check(place_of(lamps, 5) < Lamps::kShadows && place_of(lamps, 2) >= Lamps::kShadows, "in the end the stronger one throws them");
+    check(place_of(lamps, 6) < Lamps::kShadows && place_of(lamps, 2) >= Lamps::kShadows, "in the end the stronger one throws them");
+}
+
+// Every second place has its shadows in the same colour of their canvas.
+void test_colours_of_shadows() {
+    Lamps lamps;
+    show(lamps, {{1, 9, true}, {2, 8, true}}, true);
+    check(place_of(lamps, 1) % 2 != place_of(lamps, 2) % 2, "two lamps do not share a colour for their shadows");
+    show(lamps, {{1, 9, true}, {2, 8, true}, {3, 7, true}});
+    show(lamps, {{1, 9, true}, {3, 7, true}});
+    show(lamps, {{1, 9, true}, {3, 7, true}, {4, 6, true}});
+    check(place_of(lamps, 1) % 2 != place_of(lamps, 4) % 2 || place_of(lamps, 1) % 2 != place_of(lamps, 3) % 2, "three do only if there is no other way");
 }
 
 void test_no_lamps() {
@@ -175,7 +186,6 @@ void test_one_place() {
     camera.x = 40;
     camera.y = 900;
     camera.aim(0.4);
-    camera.follow(0.7, -0.5, 1);
     bool same = true;
     for (const double height : {-22.0, 0.0, 34.0}) {
         for (const double x : {40.0, 100.0, 290.0}) {
@@ -210,22 +220,6 @@ void test_what_stands() {
     check(is_near(mirrored.y - foot.y, foot.y - head.y, 0.01) && is_near(mirrored.x, foot.x), "the floor mirrors it under its feet");
 }
 
-void test_eye() {
-    TiltedCamera camera;
-    camera.aim(1);
-    const TiltedCamera::Point floor = camera.project(50, 60, 0), wall = camera.project(50, 60, kWallHeight);
-    camera.follow(1, 1, 0.06);
-    const double first = wall.x - camera.project(50, 60, kWallHeight).x;
-    camera.follow(1, 1, 1);
-    const double whole = wall.x - camera.project(50, 60, kWallHeight).x;
-    check(first > 0 && first < whole * 0.1, "the eye follows the player slowly");
-    check(whole > 2, "so that what is high moves");
-    const TiltedCamera::Point after = camera.project(50, 60, 0);
-    check(is_near(after.x, floor.x) && is_near(after.y, floor.y), "while the floor stays where it was");
-    camera.look_straight();
-    check(is_near(camera.project(50, 60, kWallHeight).x, wall.x), "or not at all");
-}
-
 void test_behind_the_eye() {
     TiltedCamera camera;
     camera.aim(1);
@@ -237,6 +231,40 @@ void test_behind_the_eye() {
         last = at.y;
     }
     check(falls && last > 2 * TiltedCamera::kHeight, "what lies behind the eye is below the picture and not above it");
+}
+
+// A view of another size and tilt, for a place that is no room.
+void test_shot() {
+    TiltedCamera camera;
+    TiltedCamera::Shot shot;
+    shot.x = 352;
+    shot.y = 140;
+    shot.z = 38;
+    shot.away = 1000;
+    shot.tilt = 61;
+    shot.width = 400;
+    shot.height = 300;
+    shot.north = -100;
+    shot.south = 480;
+    camera.take(shot);
+    const TiltedCamera::Point middle = camera.project(352, 140, 38), side = camera.project(402, 140, 38);
+    check(is_near(middle.x, 200) && is_near(middle.y, 150), "the point that a shot looks at is in the middle of its picture");
+    check(is_near(side.x - middle.x, 50) && is_near(middle.size, 1), "and as large there as it says");
+    check(is_near(camera.north(), -100) && is_near(camera.south(), 480), "it knows which rows of the floor it shows");
+    const TiltedCamera::Way eye = camera.eye();
+    check(is_near(std::hypot(eye.x - 352, eye.y - 140, eye.z - 38), 1000), "the eye is as far away as it says");
+    Spot spot;
+    spot.y = spot.foot = spot.order = 200;
+    const auto shown = [&](const Matrix& view, double x, double y, double z) {
+        const Matrix whole = view * camera.projection();
+        const auto at = [&](int column) { return x * whole.at[column] + y * whole.at[4 + column] + z * whole.at[8 + column] + whole.at[12 + column]; };
+        return TiltedCamera::Point{(at(0) / at(3) + 1) * 200, (at(1) / at(3) + 1) * 150, 1};
+    };
+    const TiltedCamera::Point foot = shown(camera.standing(spot), 300, 200, 0), head = shown(camera.standing(spot), 300, 176, 0),
+                              beside = shown(camera.standing(spot), 324, 200, 0), floor = camera.project(300, 200, 0), raised = shown(camera.ground(), 300, 200, 20);
+    check(is_near(foot.x, floor.x, 0.01) && is_near(foot.y, floor.y, 0.01), "what stands meets the floor in it");
+    check(is_near(foot.y - head.y, beside.x - foot.x, 0.01), "and keeps its shape");
+    check(is_near(raised.y, camera.project(300, 200, 20).y, 0.01), "raised faces are where the camera says");
 }
 
 // --- Moods -----------------------------------------------------------------------------------------------------------
@@ -267,12 +295,13 @@ int main() {
     test_strongest();
     test_sudden();
     test_shadows();
+    test_colours_of_shadows();
     test_no_lamps();
     test_floor();
     test_one_place();
     test_what_stands();
-    test_eye();
     test_behind_the_eye();
+    test_shot();
     test_moods();
     return result();
 }

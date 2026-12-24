@@ -1,3 +1,5 @@
+if(NovaHD_On()) exit; //NovaAlert_Draw
+
 if(oLink.State == LinkState.TreasureOpening) exit;
 
 NovaHD_Shift(oLink.x, oLink.y);

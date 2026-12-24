@@ -166,7 +166,7 @@ bool read_png(Bytes file, Pixels& picture) {
     return true;
 }
 
-std::vector<uint8_t> write_png(const Pixels& picture) {
+std::vector<uint8_t> write_png(const Pixels& picture, Packing packing) {
     const size_t width = static_cast<size_t>(picture.width), height = static_cast<size_t>(picture.height);
     if (picture.width <= 0 || picture.height <= 0 || picture.rgba.size() != 4 * width * height) return {};
     bool opaque = true;
@@ -194,7 +194,7 @@ std::vector<uint8_t> write_png(const Pixels& picture) {
     add_big_u32(header, static_cast<uint32_t>(picture.height));
     for (int value : {8, int{opaque ? kRgb : kRgba}, 0, 0, 0}) header.push_back(static_cast<uint8_t>(value));
     add_chunk(chunk_name("IHDR"), header);
-    add_chunk(chunk_name("IDAT"), zip({values.data(), values.size()}));
+    add_chunk(chunk_name("IDAT"), zip({values.data(), values.size()}, packing));
     add_chunk(chunk_name("IEND"), {});
     return out;
 }

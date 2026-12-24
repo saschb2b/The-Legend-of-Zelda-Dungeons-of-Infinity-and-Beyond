@@ -1,0 +1,235 @@
+#include "view/meadow_builder.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/matter.h"
+#include "view/own_chance.h"
+#include "view/pieces.h"
+#include "view/plants.h"
+
+namespace beyond {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979;
+constexpr int kBeside = 3;       // tiles that the tilted camera sees past both sides of the room
+constexpr double kFar = 1000;    // from everything
+
+double smooth(double from, double to, double x) {
+    const double part = std::clamp((x - from) / (to - from), 0.0, 1.0);
+    return part * part * (3 - 2 * part);
+}
+
+}  // namespace
+
+// --- The ground ------------------------------------------------------------------------------------------------------
+
+MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges)
+    : grid_(grid), props_(props), edges_(edges), patches_(18), planter_(props.y, props.height * kTile) {}
+
+size_t MeadowBuilder::index(int column, int row) const {
+    // Beside the room its picture goes on in a mirror, as that of the scenery does.
+    if (column < 0) column = -1 - column;
+    if (column >= props_.width) column = 2 * props_.width - 1 - column;
+    row = std::clamp(row, 0, props_.height - 1);
+    return static_cast<size_t>(row * props_.width + std::clamp(column, 0, props_.width - 1));
+}
+
+MeadowBuilder::Ground MeadowBuilder::read_tile(int column, int row) const {
+    const size_t at = grid_.at(column + kRim, row + kRim);
+    const uint16_t cell = grid_.cells[at];
+    const bool cover = cell & kCellCover;
+    const PropCell& here = props_.cell(cover ? Props::kUpper : Props::kLower, column, row);
+    const PropCell& over = props_.cell(Props::kOver, column, row);
+    // A tree hides the ground, except between its roots and where its crown ends.
+    bool roots = false, hidden = false;
+    for (const PropCell* const one : {&here, &over}) {
+        if (one->prop.shape == Prop::kFlat) continue;
+        const Piece* const piece = one->prop.piece ? &kPieceTable[one->prop.piece - 1] : nullptr;
+        if (!piece || !find_tree(piece->left, piece->top)) {
+            hidden = true;
+            continue;
+        }
+        const int down = one->prop.at / piece->width, across = one->prop.at % piece->width;
+        if (down * 10 >= piece->height * 7) roots = true;
+        else hidden = hidden || (down > 0 && across > 0 && across + 1 < piece->width);
+    }
+    Ground ground;
+    ground.lower = !cover;
+    ground.shut = roots || hidden || (cell & (cover ? kCellWall : kCellUnder));
+    ground.grows = here.grows;
+    const size_t storey = grid_.cells.size() * (cover ? CellGrid::kUpper : CellGrid::kLower);
+    ground.free = !hidden && !(cell & (kCellWall | kCellWay | kCellWater)) && (cover || (cell & kCellBed));
+    ground.grass = ground.free && !grid_.matters.empty() && grid_.matters[storey + at] == Matter::kGrass;
+    return ground;
+}
+
+void MeadowBuilder::read_ground() {
+    for (int row = 0; row < props_.height; row++) {
+        for (int column = 0; column < props_.width; column++) grounds_.push_back(read_tile(column, row));
+    }
+    for (const Ground& ground : grounds_) {
+        to_shut_.push_back(ground.shut ? 0 : static_cast<float>(kFar));
+        to_path_.push_back(ground.grass || ground.shut || ground.grows >= kGrowsEdge ? static_cast<float>(kFar) : 0);
+    }
+    measure(to_shut_);
+    measure(to_path_);
+}
+
+// The way from tile to tile, there and back again over all of them.
+void MeadowBuilder::measure(std::vector<float>& far) const {
+    constexpr float kStraight = kTile, kAcross = kTile * 1.4142f;
+    const auto pass = [&](int column, int row, int way) {
+        float& here = far[index(column, row)];
+        const auto from = [&](int across, int down, float length) {
+            const int x = column + across * way, y = row + down * way;
+            if (x >= 0 && y >= 0 && x < props_.width && y < props_.height) here = std::min(here, far[index(x, y)] + length);
+        };
+        from(-1, 0, kStraight);
+        from(0, -1, kStraight);
+        from(-1, -1, kAcross);
+        from(1, -1, kAcross);
+    };
+    for (int at = 0; at < props_.width * props_.height; at++) pass(at % props_.width, at / props_.width, 1);
+    for (int at = props_.width * props_.height; at-- > 0;) pass(at % props_.width, at / props_.width, -1);
+}
+
+double MeadowBuilder::between_tiles(const std::vector<float>& far, double x, double y) const {
+    const double across = (x - props_.x) / kTile - 0.5, down = (y - props_.y) / kTile - 0.5;
+    const int column = static_cast<int>(std::floor(across)), row = static_cast<int>(std::floor(down));
+    const double right = across - column, below = down - row;
+    const auto at = [&](int i, int j) { return static_cast<double>(far[index(column + i, row + j)]); };
+    return (at(0, 0) * (1 - right) + at(1, 0) * right) * (1 - below) + (at(0, 1) * (1 - right) + at(1, 1) * right) * below;
+}
+
+bool MeadowBuilder::is_in_trunk(double x, double y, bool lower) const {
+    return std::any_of(props_.trunks.begin(), props_.trunks.end(), [&](const Props::Trunk& trunk) {
+        return trunk.lower == lower && std::hypot((x - trunk.x) / 1.35, y - trunk.y) < trunk.wide;
+    });
+}
+
+// --- What grows ------------------------------------------------------------------------------------------------------
+
+bool MeadowBuilder::step() {
+    constexpr int kRowsAtOnce = 16;
+    const int stage = stage_++, parts = (props_.height + kRowsAtOnce - 1) / kRowsAtOnce;
+    if (stage == 0) {
+        read_ground();
+    } else if (stage <= parts) {
+        for (int row = (stage - 1) * kRowsAtOnce; row < std::min(stage * kRowsAtOnce, props_.height); row++) {
+            for (int column = -kBeside; column < props_.width + kBeside; column++) grow_tile(column, row);
+        }
+    } else if (stage == parts + 1) {
+        for (const Props::Trunk& trunk : props_.trunks) grow_trunk(trunk);
+        for (const GrassEdge& edge : edges_) grow_cliff(edge);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+void MeadowBuilder::grow_tile(int column, int row) {
+    const Ground& here = ground(column, row);
+    const GrowthLine* const line = line_of(here.grows);
+    if (!here.grass && !line) return;
+    const double left = props_.x + column * kTile, top = props_.y + row * kTile;
+    const bool beside = column < 0 || column >= props_.width;
+    planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0, to_path_[index(column, row)] < 1.5 * kTile);
+    if (line && !beside) grow_edge(*line, left, top);
+
+    constexpr int kAcross = 2, kDown = 3;
+    for (int i = 0; i < kAcross * kDown; i++) {
+        const Own place(left + i % kAcross * 4, top + i / kAcross * 2);
+        const double x = left + (i % kAcross + 0.5 + (place(0) - 0.5) * 0.9) * kTile / kAcross;
+        const double y = top + (i / kAcross + 0.25 + 0.5 * (i % kAcross) + (place(1) - 0.5) * 1.1) * kTile / kDown;
+        if (line && !line->has_grass(x - left, y - top, 0.8)) continue;
+        if (is_in_trunk(x, y, here.lower)) continue;
+        // Grass is thick below the trees and along walls. The open field stays calm: short turf, on which a few tufts stand together here and
+        // there, and in some places clover.
+        const double wild = 1 - smooth(3, 15, between_tiles(to_shut_, x, y));
+        const double patch = patches_.at(std::fmod(std::fabs(x), 256), std::fmod(std::fabs(y), 256));
+        if (place(9) < 0.92 * wild) {
+            const double high = 2.8 + 1.0 * place(2) + wild * wild * place.between(3, 1.6, 4.4);
+            planter_.add_blades(x, y, high, 1 - 0.36 * wild);
+            // Single blades stand higher.
+            if (place(6) < 0.40 * wild) planter_.add_blade(x + (place(7) - 0.5) * 4, y + 0.6, high * place.between(8, 1.2, 1.7) + 0.6, (place(10) - 0.5) * 6, 0.8);
+        } else if (patch > 0.77) {
+            if (place(4) < 0.42) planter_.add_clover(x + (place(5) - 0.5) * 4, y + 0.8);
+        } else if (place(4) < 0.10 * smooth(0.50, 0.66, patch)) {
+            planter_.add_tuft(x, y, place.between(5, 2.0, 3.6), 4 + static_cast<int>(3 * place(7)), place.between(8, 3.6, 7.0));
+        }
+    }
+
+    // What the game itself has painted there
+    const Own own(left, top);
+    const double middle = beside ? kTile - 4.5 : 4.5;
+    if (here.grows == kGrowsLeft || here.grows == kGrowsRight) planter_.add_tuft(left + (here.grows == kGrowsLeft ? 4.5 : 3.5), top + 6.5, 4.2, 7, 8.6);
+    if (here.grows != kGrowsFlower) return;
+    const double kind = own(20);
+    planter_.add_tuft(left + middle - 0.5, top + 7, 3.4, 5, 5);
+    planter_.add_flower(left + middle, top + 7.6, 8.6, kind);
+    if (own(21) > 0.4 && !beside) planter_.add_flower(left + 9.5, top + 5 + 5 * own(22), 6, kind);
+}
+
+// Blades hang over the edges of a path.
+void MeadowBuilder::grow_edge(const GrowthLine& line, double left, double top) {
+    for (int part = 0; part + 1 < line.count; part++) {
+        const double from_x = line.points[part].x / 2.0, from_y = line.points[part].y / 2.0;
+        const double way_x = line.points[part + 1].x / 2.0 - from_x, way_y = line.points[part + 1].y / 2.0 - from_y;
+        const int count = static_cast<int>(std::hypot(way_x, way_y) / 1.25 + 0.5);
+        for (int i = 0; i < count; i++) {
+            const Own own(left + i, top + part * 2);
+            const double along = (i + own(30)) / count;
+            planter_.add_blade(left + from_x + way_x * along, top + from_y + way_y * along + (own(31) - 0.5) * 2.4, own.between(32, 3, 7.5), (own(33) - 0.5) * 4.5,
+                               own.between(34, 0.65, 0.95));
+        }
+    }
+}
+
+// Ferns beside the roots, a few mushrooms before them, and around them leaves that have fallen.
+void MeadowBuilder::grow_trunk(const Props::Trunk& trunk) {
+    const Own own(trunk.x, trunk.y);
+    planter_.go_to(trunk.lower ? Meadow::kOnLower : Meadow::kOnUpper, trunk.lower ? kLowerFloor : 0);
+    const auto is_free = [&](double x, double y) {
+        const int column = static_cast<int>(std::floor((x - props_.x) / kTile)), row = static_cast<int>(std::floor((y - props_.y) / kTile));
+        const bool inside = column >= -kBeside && column < props_.width + kBeside && row >= 0 && row < props_.height;
+        return inside && ground(column, row).free && ground(column, row).lower == trunk.lower && !is_in_trunk(x, y, trunk.lower);
+    };
+    for (int side = -1; side <= 1; side += 2) {
+        const int which = 40 + side * 5;
+        const double x = trunk.x + side * trunk.wide * own.between(which, 1.7, 2.3), y = trunk.y + trunk.wide * own.between(which + 1, 0.0, 0.9);
+        if (own(which + 2) < 0.7 && is_free(x, y)) planter_.add_fern(x, y, own.between(which + 3, 7, 10));
+    }
+    for (int i = 0; i < 3 && own(50) < 0.35; i++) {
+        const double x = trunk.x + (own(51) - 0.5) * trunk.wide * 2.6 + (i - 1) * 3.1, y = trunk.y + trunk.wide * 1.45 + (own(52 + i) - 0.5) * 2;
+        if ((i == 0 || own(56 + i) < 0.7) && is_free(x, y)) planter_.add_mushroom(x, y);
+    }
+    for (int i = 0; i < 7; i++) {
+        const double turn = own(80 + i) * 2 * kPi, far = own.between(90 + i, 1.6, 3.6) * trunk.wide;
+        const double x = trunk.x + std::cos(turn) * far, y = trunk.y + std::sin(turn) * far * 0.8;
+        if (is_free(x, y)) planter_.add_fallen(x, y);
+    }
+}
+
+void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
+    planter_.go_to(Meadow::kOnWalls, edge.z);
+    const double way_x = edge.x1 - edge.x0, way_y = edge.y1 - edge.y0, length = std::fabs(way_x) + std::fabs(way_y);
+    const Own place(edge.x0 + edge.x1, edge.y0 + edge.y1);
+    if (length < 1) {
+        constexpr int kCards = 4;
+        for (int i = 0; i < kCards; i++) {
+            planter_.add_blades(edge.x0 + (i % 2 - 0.5 + (place(i) - 0.5) * 0.9) * 4, edge.y0 + (i / 2 - 0.5 + (place(i + 4) - 0.5) * 0.9) * 4, place.between(i + 12, 3.2, 5.2));
+        }
+        if (place(30) < 0.030) planter_.add_tuft(edge.x0, edge.y0, 4.2, 7, 9);
+        else if (place(30) < 0.050) planter_.add_flower(edge.x0, edge.y0, 8, place(31));
+        return;
+    }
+    const int count = static_cast<int>(length / 1.15);
+    for (int i = 0; i < count; i++) {
+        const double along = (i + place(40 + i)) / count, aside = (place(60 + i) - 0.35) * 1.8;
+        planter_.add_blade(edge.x0 + way_x * along, edge.y0 + way_y * along + aside, place.between(80 + i, 3, 7.5), (place(100 + i) - 0.5) * 5, place.between(120 + i, 0.7, 1.0));
+    }
+}
+
+}  // namespace beyond

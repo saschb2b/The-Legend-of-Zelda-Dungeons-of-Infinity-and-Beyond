@@ -1,3 +1,5 @@
+if(NovaMessage_Shows()) exit; //the HD-2D picture has its own, see NovaMessage.gml
+
 if(CameraExists){
 	if(oCamera.RoomTransition != NONE || oLink.State == LinkState.AutoMove) exit;
 

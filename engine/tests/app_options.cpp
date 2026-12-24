@@ -24,6 +24,10 @@ void check_right() {
     check(good, "only a folder: " + error);
     check(options.folder == "game" && options.game_file == "game.droid" && options.steps == -1 && options.shots_to == ".", "defaults");
     check(!options.counted() && !options.silent() && !options.scripted && !options.seeded, "nothing special without options");
+    check(read({}, options, error) && options.folder.empty() && options.data.empty() && options.from.empty(), "nothing at all: " + error);
+    check(read({"--data", "d", "--from", "https://example.org/a.zip"}, options, error), "the app's own folder: " + error);
+    check(options.data == "d" && options.from == "https://example.org/a.zip" && options.folder.empty(), "its name and an address");
+    check(read({"--from", "http://localhost:8080/a.zip"}, options, error), "an address of this computer: " + error);
 
     good = read({"--saves", "s", "--screen", "1280x960", "--seed", "4294967295", "--steps", "600", "--input", "10:0:20,30:15:31", "--shots",
                  "0,5,599", "--shots-to", "pictures", "--set", "oLink.x=-1.5@7", "--set", "oNova.hp=3@0", "--game", "oracle.droid", "--fast",
@@ -43,6 +47,11 @@ void check_right() {
     check(options.additions == "our.pack" && options.install == "zeldadoi.zip", "additions and package");
     check(options.fast && options.hidden && options.mute && options.strict && options.time && options.count, "switches");
 
+    check(options.film.file.empty(), "no film");
+    check(read({"--film", "3:3", "one.rgba", "game"}, options, error) && options.film.first == 3 && options.film.last == 3, "a film: " + error);
+    check(options.film.every == 1 && options.film.file == "one.rgba" && options.folder == "game", "of one picture");
+    check(read({"--film", "10:600:4", "-", "game"}, options, error) && options.film.last == 600 && options.film.every == 4, "with gaps: " + error);
+    check(options.film.file == "-" && options.folder == "game", "on the standard output");
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
     check(!options.touched && options.fingers.empty(), "no touch screen");
     check(read({"--touch", "2.625:90:0:80:63", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
@@ -66,7 +75,7 @@ void check_wrong() {
         const char* named;  // has to be in the error
     };
     const Case cases[] = {
-        {{}, "folder"}, {{"one", "two"}, "two"}, {{"--nonsense", "game"}, "--nonsense"}, {{"-h", "game"}, "-h"}, {{"game", "--saves"}, "--saves"},
+        {{"--data", "d", "game"}, "game"}, {{"--from", "http://example.org/a", "game"}, "https"}, {{"--data", ""}, "--data"}, {{"one", "two"}, "two"}, {{"--nonsense", "game"}, "--nonsense"}, {{"-h", "game"}, "-h"}, {{"game", "--saves"}, "--saves"},
         {{"--saves", "", "game"}, "--saves"}, {{"--screen", "1280", "game"}, "1280x960"}, {{"--screen", "0x5", "game"}, "0x5"},
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
         {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"},
@@ -75,6 +84,8 @@ void check_wrong() {
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:16:2", "game"}, "15"},
         {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--shots", "1,,2", "game"}, "1,,2"},
+        {{"--film", "5", "a", "game"}, "FIRST:LAST"}, {{"--film", "5:4", "a", "game"}, "5:4"}, {{"--film", "5:6:0", "a", "game"}, "5:6:0"},
+        {{"--film", "-1:6", "a", "game"}, "-1:6"}, {{"--film", "1:6:2:3", "a", "game"}, "1:6:2:3"}, {{"--film", "1:6"}, "a file after the steps"},
         {{"--shots", "-1", "game"}, "-1"}, {{"--set", "a.b=c@1", "game"}, "a.b=c@1"}, {{"--set", "a=1@1", "game"}, "OBJECT.NAME"},
         {{"--set", "a.b=1", "game"}, "a.b=1"}, {{"--set", "a.b=nan@1", "game"}, "nan"}, {{"--set", ".b=1@1", "game"}, ".b=1@1"},
     };

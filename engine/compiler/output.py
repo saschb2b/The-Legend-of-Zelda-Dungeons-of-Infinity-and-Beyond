@@ -2,9 +2,10 @@
 import json
 
 import functions
-from cpp import KEYWORDS, Code, free_name, number, text, wrapped
+from cpp import MEMBERS, Code, free_name, maybe_macros, new_name, number, text, words_in, wrapped
 from kinds import BOOL, INT64, REAL, UNDEFINED
 from library import RUNS
+from names import CONSTANTS
 from source import EVENTS
 
 FILES = 24
@@ -50,8 +51,8 @@ class Numbers:
 class Unit:
     """One C++ file: its functions, and the names from elsewhere that they use."""
 
-    def __init__(self, numbers, trouble, checks_kinds):
-        self.numbers, self.trouble, self.checks_kinds = numbers, trouble, checks_kinds
+    def __init__(self, numbers, named, trouble, checks_kinds):
+        self.numbers, self.named, self.trouble, self.checks_kinds = numbers, named, trouble, checks_kinds
         self.assets, self.constants, self.enums, self.globals = {}, {}, {}, {}
         self.used = {'own': {}, 'code': {}, 'library': {}}
         self.wrappers, self.called, self.constructed = {}, {}, {}
@@ -66,28 +67,27 @@ class Unit:
         code = number(value)
         if code.text[-3:] in ('NaN', 'ity'):
             return code
-        self.constants[name] = code
-        return Code(name, code.type)
+        self.constants[free_name(name)] = code
+        return Code(free_name(name), code.type)
 
     def enum(self, enum, member, value):
-        self.enums.setdefault(free_name(enum), {})[free_name(member, KEYWORDS)] = value
-        return f'{free_name(enum)}::{free_name(member, KEYWORDS)}'
+        self.enums.setdefault(free_name(enum), {})[free_name(member, MEMBERS)] = value
+        return f'{free_name(enum)}::{free_name(member, MEMBERS)}'
 
     def global_(self, name):
-        number, shown = self.numbers.of('globals', name), free_name(name, KEYWORDS)
+        number, shown = self.numbers.of('globals', name), free_name(name, MEMBERS)
         while self.globals.setdefault(shown, number) != number:
             shown += '_'
         return f'global.{shown}'
 
-    def numbered(self, space, kind, name):
-        shown = free_name(name, KEYWORDS)
+    def numbered(self, space, kind, name, shown):
         self.used[space][shown] = self.numbers.of(kind, name)
         return f'{space}::{shown}'
 
-    def own(self, name): return self.numbered('own', 'own', name)
-    def library(self, name): return self.numbered('library', 'library', name)
-    def number(self, function): return self.numbered('code', 'functions', function.cname)
-    def foreign(self, name): return self.numbered('code', 'functions', name)
+    def own(self, name): return self.numbered('own', 'own', name, free_name(name, MEMBERS))
+    def library(self, name): return self.numbered('library', 'library', name, free_name(name, MEMBERS))
+    def number(self, function): return self.numbered('code', 'functions', function.cname, function.cname)
+    def foreign(self, name): return self.numbered('code', 'functions', name, free_name(name, MEMBERS))
     def name(self, member): return self.numbers.of('names', member)
 
     def call(self, function):
@@ -113,7 +113,7 @@ class Unit:
         self.lines += functions.write(self, function) + functions.adapter(function, self.checks_kinds) + ['']
 
     def text(self):
-        lines = [HEAD + '#include "compiler/direct.h"', '', 'namespace beyond::game {', 'using namespace native;', '']
+        lines = ['namespace beyond::game {', 'using namespace native;', '']
         lines += [f'constexpr Asset {free_name(name)}{{Thing::{asset.thing}, {asset.number}}};' for name, asset in sorted(self.assets.items())]
         lines += [f'constexpr {code.type} {name} = {code.text};' for name, code in sorted(self.constants.items())]
         for enum, members in sorted(self.enums.items()):
@@ -125,20 +125,23 @@ class Unit:
             lines += wrapped(f'static constexpr struct {{ Global {", ".join(f"{name}{{{n}}}" for name, n in sorted(self.globals.items()))}; }} global{{}};')
         lines.append('')
         for (name, count), (function, type) in sorted(self.wrappers.items()):
-            lines.append(wrapper(name, count, function, type, self.checks_kinds))
+            lines.append(wrapper(name, count, function, type, self.named, self.checks_kinds))
         lines.append('')
         lines += [f'{functions.head(f)};' for _, f in sorted(self.called.items())]
         for function in self.constructed.values():
             lines += functions.constructor(function)
-        return '\n'.join([*lines, '', *self.lines, '}  // namespace beyond::game', ''])
+        lines += ['', *self.lines, '}  // namespace beyond::game', '']
+        code = '\n'.join(lines)
+        head = [HEAD + '#include "compiler/direct.h"', '', *(f'#undef {word}' for word in sorted(maybe_macros(words_in(code)))), '']
+        return '\n'.join(head) + '\n' + code
 
 
-def wrapper(name, count, function, type, checks_kinds):
+def wrapper(name, count, function, type, named, checks_kinds):
     """The function through which the C++ code calls one of the library."""
-    letters = [chr(ord('a') + i) if i < 26 else f'a{i}' for i in range(count)]
+    letters = [new_name(chr(ord('a') + i) if i < 26 else f'a{i}', named) for i in range(count)]
     who = ['self', 'other'][:2 if function.effect == RUNS else 1] if function.looks_at_self else []
     both = [who[0], who[-1]] if who else []  # without scripts that could run nobody asks for `other`
-    call = f'call_library({", ".join([f"library::{free_name(function.name, KEYWORDS)}", *both, *letters])})'
+    call = f'call_library({", ".join([f"library::{free_name(function.name, MEMBERS)}", *both, *letters])})'
     if checks_kinds and type != 'Value':
         call = f'expect({call}, {function.kinds}, {text(function.name)})'
     take = {'double': 'number_in', 'bool': 'truth_in', 'int64_t': 'whole_in'}.get(type)
@@ -151,10 +154,11 @@ def wrapper(name, count, function, type, checks_kinds):
 
 def write_all(program, folder, trouble, checks_kinds=False):
     folder.mkdir(parents=True, exist_ok=True)
-    functions.prepare(program)
+    named = {free_name(name) for name in (*program.names.assets, *program.enums, *CONSTANTS)}
+    functions.prepare(program, named)
     numbers = Numbers(folder / 'numbers.json')
     numbers.share_out(program.texts)
-    units = [Unit(numbers, trouble, checks_kinds) for _ in range(FILES)]
+    units = [Unit(numbers, named, trouble, checks_kinds) for _ in range(FILES)]
     written = [function for function in program.every if is_there(function)]
     for function in written:
         numbers.of('functions', function.cname)
@@ -180,7 +184,7 @@ def tables(program, units, written, numbers):
             rows.append(f'{{NativeFunction::{"kForeign" if name in names.left_out else "kGone"}, {text(name)}, nullptr}}')
             continue
         kind = {'script': 'kScript', 'inside': 'kInside'}.get(function.what, 'kCode')
-        shown = function.name if kind == 'kScript' else function.text.code if kind == 'kCode' else function.cname
+        shown = function.name if kind == 'kScript' else function.text.code if kind == 'kCode' else function.title
         parent = numbers.of('functions', function.parent.parts[0].cname) if function.parent else -1
         more = f', {len(statics)}, {len(function.statics)}, {parent}' if function.statics or parent >= 0 else ''
         rows.append(f'{{NativeFunction::{kind}, {text(shown)}, game::run_{name}{more}}}')

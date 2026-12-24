@@ -74,6 +74,29 @@ void check_places(const fs::path& root) {
     check(list(files.find("*.droid", true)) == "game.droid " && files.find("nothing/*", true).empty() && files.find("data/nothing/*", true).empty(), "find at the top and nowhere");
 }
 
+// The files that our additions bring lie in their pack. It is in memory.
+void check_added(const fs::path& root) {
+    make(root / "mixed/zeldadoi.port", make_archive(package_files()));
+    make(root / "mixed/buttons/b.png", bytes_of("beside the pack"));
+    make(root / "mixed/buttons/c.png", bytes_of("only in the folder"));
+    const std::vector<uint8_t> pack = make_archive({{"additions.txt", bytes_of("the list")}, {"buttons/a.png", bytes_of("a button"), true},
+        {"buttons/b.png", bytes_of("another button")}, {"data/data_d", bytes_of("ours")}, {"pictures/x.png", bytes_of("a sprite")}});
+    Files files;
+    std::string error;
+    check(files.open((root / "mixed").u8string(), (root / "saves3").u8string(), error) && !files.exists("buttons/a.png"), "a folder without the pack");
+    check(files.set_added(view(pack), {"buttons/a.png", "buttons/b.png", "data/data_d"}, error), "set_added: " + error);
+    check(text(files, "Buttons\\A.png") == "a button" && text(files, "buttons/b.png") == "another button", "the pack goes before the folder");
+    check(text(files, "buttons/c.png") == "only in the folder" && text(files, "Data/Data_D") == "ours", "and before the package");
+    check(!files.exists("additions.txt") && !files.exists("pictures/x.png"), "what the game reads out of the pack itself is no file");
+    check(list(files.find("buttons/*.png", false)) == "a.png b.png c.png " && list(files.find("*", true)) == "buttons data game.droid options.ini zeldadoi.port ",
+          "find in all places: " + list(files.find("*", true)));
+    check(files.folder_exists("BUTTONS") && !files.folder_exists("pictures"), "folders in the pack");
+    check(files.write("buttons/a.png", view(bytes_of("saved")), error) && text(files, "buttons/a.png") == "saved", "saves go before the pack");
+    check(files.copy("buttons/b.png", "copy", error) && text(files, "copy") == "another button", "copy out of the pack");
+    check(!files.set_added(view(pack), {"buttons/x.png"}, error) && error.find("buttons/x.png") != error.npos, "a name that is not in the pack");
+    check(files.set_added({}, {}, error) && text(files, "buttons/b.png") == "beside the pack" && text(files, "data/data_d") == "templates", "and without the pack again");
+}
+
 void check_damaged(const fs::path& root) {
     std::string error;
     std::vector<ArchivedFile> wrong = package_files();
@@ -160,6 +183,7 @@ int main(int count, char** arguments) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     check_places(root);
+    check_added(root);
     check_damaged(root);
     fs::remove_all(root, ignored);
     return result();

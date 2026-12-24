@@ -139,6 +139,8 @@ void Graphics::set_clip(const Area& part) {
 }
 
 void Graphics::set_view(float x, float y, float width, float height, const Area& port) {
+    Texture& target = textures_[static_cast<size_t>(state_.target)];
+    if (port.width < target.width || port.height < target.height) target.port = port;
     use_target({state_.target, port, port, view_matrix(x, y, width, height), projection_matrix(width, height, state_.target == 0)});
     matrix_[kWorld] = {};
 }

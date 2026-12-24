@@ -1,0 +1,78 @@
+// Draws what stands in the rooms, things and scenery, from the back to the front, so that everything hides what is behind it.
+//
+// Something solid is a model like scenery (solid_things.h), and everything else stands like a card (figures.h).
+#pragma once
+
+#include "draw/graphics.h"
+#include "view/door_drawing.h"
+#include "view/figures.h"
+#include "view/fog.h"
+#include "view/glows.h"
+#include "view/look.h"
+#include "view/moment.h"
+#include "view/particle_drawing.h"
+#include "view/rooms.h"
+#include "view/shader_set.h"
+#include "view/things.h"
+#include "view/wall_things.h"
+
+namespace beyond {
+
+class Standing {
+public:
+    // `air` has what flies between the things, `doors` what is in the doors of the rooms, `hung` what changes on their walls, and `glows` the
+    // light that belongs to some things.
+    Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, DoorDrawing& doors, WallThings& hung, Glows& glows)
+        : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), doors_(doors), hung_(hung),
+          glows_(glows), fog_(graphics, shaders) {}
+
+    // Before a picture. Those with the slopes in the flat pictures, with the shadows and with the light on the floors, or 0.
+    struct Canvases {
+        int structure = 0, shadow = 0, light = 0;
+    };
+    void begin(const Frame& frame, const Canvases& canvases);
+    // The things of a level and between them the scenery of some groups: none if the last comes before the first.
+    struct Groups {
+        int first = 0, last = -1;
+    };
+    void draw(const Frame& frame, int level, RoomModels::Which which, Groups groups);
+    void draw_on_walls(const Frame& frame);
+    // The player, and who stands close behind the edge of a floor above, once more after everything that may hide them.
+    void draw_hidden(const Frame& frame);
+    void draw_on_faces(const Frame& frame, bool upper);
+
+private:
+    enum Using { kNothing, kScenery, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
+    void use(const Frame& frame, Using what);
+    void prepare(const Frame& frame, Using what);
+    void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
+    void draw_group(const Frame& frame, RoomModels::Which which, Props::Group group, double from, double to);
+    void begin_meadow(Groups groups);
+    bool has_meadow(const Frame& frame, RoomModels::Which which, double to) const;  // whether there is some up to a row that is not drawn yet
+    void draw_meadow(const Frame& frame, RoomModels::Which which, double to);
+    void draw_kind(const Frame& frame, RoomModels::Which which, Props::Group group, Props::Kind kind, double from, double to);
+    void draw_thing(const Frame& frame, const Stand& stand);
+    void draw_body(const Frame& frame, const Stand& stand);
+    void draw_flame(const Frame& frame, const Stand& stand);
+    void draw_rays(const Frame& frame, const Stand& stand);
+    void look_at(const Frame& frame, const Matrix& view);
+    float row_of(const Frame& frame, double x, double y, double z) const;
+    float mark_of(const Frame& frame, const Stand& stand) const;
+
+    Graphics& graphics_;
+    const ShaderSet& shaders_;
+    const RoomModels& rooms_;
+    Figures figures_;
+    ParticleDrawing& air_;
+    Canvases canvases_;
+    DoorDrawing& doors_;
+    WallThings& hung_;
+    Glows& glows_;
+    Fog fog_;
+    Using using_ = kNothing;
+    Using known_[3] = {kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants and the meadow have in this picture
+    Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none
+    double grown_ = 0;                       // and up to which row it is there already
+};
+
+}  // namespace beyond

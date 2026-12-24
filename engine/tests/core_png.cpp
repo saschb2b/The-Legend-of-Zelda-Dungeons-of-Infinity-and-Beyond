@@ -9,7 +9,7 @@ using namespace beyond;
 namespace {
 
 // 0: one colour, 1: noise, 2: slow changes, 3: a pattern of tiles.
-Pixels make(int kind, int width, int height, bool opaque, Dice& dice) {
+Pixels make(int kind, int width, int height, bool opaque, TestDice& dice) {
     Pixels picture;
     picture.width = width;
     picture.height = height;
@@ -28,7 +28,7 @@ Pixels make(int kind, int width, int height, bool opaque, Dice& dice) {
 }
 
 void test_both_ways(Failures& failures) {
-    Dice dice;
+    TestDice dice;
     for (int round = 0; round < 400; ++round) {
         const int width = 1 + static_cast<int>(dice.below(round < 300 ? 20 : 300)), height = 1 + static_cast<int>(dice.below(round < 300 ? 20 : 200));
         const Pixels picture = make(round % 4, width, height, round % 8 < 4, dice);
@@ -37,6 +37,7 @@ void test_both_ways(Failures& failures) {
         Pixels read;
         int seen_width = 0, seen_height = 0;
         failures.check(read_png(view(file), read) && read.width == width && read.height == height && read.rgba == picture.rgba, name);
+        failures.check(read_png(view(write_png(picture, Packing::kQuick)), read) && read.rgba == picture.rgba, name + " packed quickly");
         failures.check(read_png_size(view(file), seen_width, seen_height) && seen_width == width && seen_height == height, name + ": size");
         for (int i = 0; i < 4; ++i) failures.check(!read_png({file.data(), dice.below(file.size())}, read), name + " cut off");
         for (int i = 0; i < 10; ++i) {

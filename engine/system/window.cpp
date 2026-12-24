@@ -216,6 +216,15 @@ void Window::set_full_screen(bool on) {
 #endif
 }
 
+bool Window::take_switch(const SDL_Event& event) {
+    if (event.type != SDL_KEYDOWN || settings_.fixed || !has_windows()) return false;
+    const SDL_Keysym& key = event.key.keysym;
+    const bool enter = key.scancode == SDL_SCANCODE_RETURN || key.scancode == SDL_SCANCODE_KP_ENTER;
+    if (key.scancode != SDL_SCANCODE_F11 && !(enter && (key.mod & KMOD_ALT))) return false;
+    if (event.key.repeat == 0) set_full_screen(!full_screen_);
+    return true;
+}
+
 int Window::x() const {
     int x = 0;
     SDL_GetWindowPosition(window_, &x, nullptr);

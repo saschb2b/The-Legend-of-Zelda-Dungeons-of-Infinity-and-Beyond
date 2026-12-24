@@ -1199,7 +1199,11 @@ function Item_GetDialogue(_ItemClass, _ItemIndex = 0, _Amount = 1){
 
 	}
 
-	MsgBox("You got " + _Suffix + Item_Name(_ItemClass, _ItemIndex, _Amount) + "!^" + Item_Info(_ItemClass, _ItemIndex))
+	var _Str = "You got " + _Suffix + Item_Name(_ItemClass, _ItemIndex, _Amount) + "!^" + Item_Info(_ItemClass, _ItemIndex);
+
+	NovaFind_Note(_Str, _ItemClass, _ItemIndex); //which picture the message shows
+
+	MsgBox(_Str)
 
 }
 

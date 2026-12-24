@@ -1,0 +1,139 @@
+// What the HD-2D view works out for its figures with plain numbers: where light comes from on a card (view/figure_light.h), what somebody is
+// like for it (view/figure_matter.h), where their pictures lie on the page (view/figure_page.h), and who stands in front of whom (view/things.h).
+#include <cmath>
+#include <vector>
+
+#include "system_checks.h"
+#include "view/figure_light.h"
+#include "view/figure_matter.h"
+#include "view/figure_page.h"
+
+using namespace beyond;
+
+namespace {
+
+bool is_near(double a, double b, double most = 0.001) { return std::fabs(a - b) <= most; }
+
+// --- Light -----------------------------------------------------------------------------------------------------------
+
+void test_ways() {
+    const TiltedCamera camera;
+    const float cosine = static_cast<float>(camera.cosine()), sine = static_cast<float>(camera.sine());
+    const FigureLight::Way eye = way_on_card(camera, 0, sine, cosine);
+    check(is_near(eye.across, 0) && is_near(eye.down, 0) && is_near(eye.ahead, 1), "a card faces the eye");
+    const FigureLight::Way east = way_on_card(camera, 1, 0, 0);
+    check(is_near(east.across, 1) && is_near(east.down, 0) && is_near(east.ahead, 0), "the east is at its right");
+    const FigureLight::Way above = way_on_card(camera, 0, 0, 1);
+    check(above.down < -0.5f && above.ahead > 0.5f, "light from above comes from its upper edge, and reaches its front");
+    const FigureLight::Way behind = way_on_card(camera, 0, -1, 0);
+    check(behind.down < 0 && behind.ahead < 0, "a lamp in the north is behind it");
+    const FigureLight::Way way = way_on_card(camera, 0.48f, -0.6f, 0.64f);
+    check(is_near(std::hypot(way.across, way.down, way.ahead), 1), "a way keeps its length");
+}
+
+// --- Matter ----------------------------------------------------------------------------------------------------------
+
+Stand stand_of(const ThingType& type) {
+    Stand stand;
+    stand.type = &type;
+    return stand;
+}
+
+void test_matter() {
+    ThingType type;
+    type.matter = Matter::kFigure;
+    type.clear = 0.5f;
+    type.glow = 0.2f;
+    Stand stand = stand_of(type);
+    const FigureMatter usual = matter_of(stand);
+    check(usual.gloss == kSurfaces[Matter::kFigure].gloss && usual.clear == 0.5f && usual.glow == 0.2f, "a creature is what its kind is");
+    check(!usual.in_ice && usual.grey == 0, "and nothing else as long as nothing happens to it");
+
+    stand.condition = Stand::kFrozen;
+    check(matter_of(stand).in_ice && matter_of(stand).gloss == usual.gloss, "somebody frozen has ice around him, and stays himself in there");
+    stand.condition = Stand::kBurning;
+    check(matter_of(stand).glow > usual.glow, "fire lights who burns");
+    stand.condition = Stand::kPetrified;
+    check(matter_of(stand).gloss == kSurfaces[Matter::kStone].gloss && matter_of(stand).clear == 0 && matter_of(stand).glow == 0, "stone is only stone");
+    check(matter_of(stand).grey == 0, "whose colour the game has given it");
+}
+
+void test_waking() {
+    ThingType type;
+    type.matter = Matter::kIron;
+    Stand stand = stand_of(type);
+    const float iron = kSurfaces[Matter::kIron].metal, stone = kSurfaces[Matter::kStone].metal;
+    float last = stone;
+    bool grows = true;
+    for (int step = 10; step >= 0; step--) {
+        stand.asleep = static_cast<float>(step) / 10;
+        const FigureMatter matter = matter_of(stand);
+        grows = grows && (step == 10 ? is_near(matter.metal, stone) && matter.grey > 0.5f : matter.metal > last);
+        last = matter.metal;
+    }
+    check(grows && is_near(last, iron), "a statue that wakes up is stone at first, and becomes more and more what it is");
+    check(matter_of(stand).grey == 0, "with all of its colours in the end");
+}
+
+// --- The page --------------------------------------------------------------------------------------------------------
+
+void test_cells() {
+    Stand stand;
+    stand.figure = {{128, 96, 64, 96}, 200.5f, 40.25f, 4};
+    const Rectangle part = FigurePage::part_of(stand), place = FigurePage::place_of(stand);
+    check(is_near(part.left, 128.0 / FigurePage::kWidth) && is_near(part.bottom, 192.0 / FigurePage::kHeight), "a cell is a part of the page");
+    check(is_near(place.left, 200.5) && is_near(place.top, 40.25), "whose corner is a place in the flat picture");
+    check(is_near(place.right - place.left, 16) && is_near(place.bottom - place.top, 24), "a fine one has more pixels for the same size");
+}
+
+// --- Order -----------------------------------------------------------------------------------------------------------
+
+void test_order() {
+    ThingType type, painted;
+    painted.kind = ThingType::kPainted;
+    std::vector<Stand> stands;
+    const auto add = [&](const ThingType& what, int level, double order, bool tall = false) {
+        Stand stand = stand_of(what);
+        stand.level = level;
+        stand.spot.order = order;
+        stand.tall = tall;
+        stand.object = static_cast<int>(stands.size());
+        stands.push_back(stand);
+    };
+    add(type, kLevelUpper, 20);
+    add(type, kLevelLower, 30);
+    add(painted, kLevelUpper, 40);
+    add(type, kLevelUpper, 50);
+    add(type, kLevelUpper, 50.5);
+    add(type, kLevelLower, 60, true);
+    std::vector<int> seen;
+    double done = 0;
+    bool in_order = true;
+    const auto go = [&](int level, RoomModels::Which which) {
+        seen.clear();
+        done = -INFINITY;
+        each_from_the_back(stands, level, which, [&](double from, double to) {
+            in_order = in_order && to > from && from >= done;
+            done = to;
+        }, [&](const Stand& stand) {
+            in_order = in_order && done > stand.spot.order + 4;
+            seen.push_back(stand.object);
+        });
+        return seen;
+    };
+    check(go(kLevelUpper, RoomModels::kEvery) == std::vector<int>{0, 3, 4}, "everybody on a level comes once, but not what is part of the floor");
+    check(in_order && std::isinf(done), "after the scenery that stands behind them, and in the end comes what is left of it");
+    check(go(kLevelLower, RoomModels::kEvery) == std::vector<int>{1, 5}, "the lower floor has its own");
+    check(go(kLevelLower, RoomModels::kTall) == std::vector<int>{5}, "and those in rooms that have only that one can be asked for alone");
+}
+
+}  // namespace
+
+int main() {
+    test_ways();
+    test_matter();
+    test_waking();
+    test_cells();
+    test_order();
+    return result();
+}
