@@ -290,7 +290,7 @@ function NovaInventory_Step() {
     }
     if (instance_exists(global.DB_Inst)) return;
 
-    if (input_check_pressed("menu_access") || input_check_pressed("inventory") || keyboard_check_pressed(vk_escape)) {
+    if (input_check_pressed("menu_access") || NovaPage_ClosesInventory() || keyboard_check_pressed(vk_escape)) {
         NovaInventory_Close();
         input_clear_momentary(true);
         return;
@@ -302,7 +302,7 @@ function NovaInventory_Step() {
         return;
     }
 
-    var turn = input_check_pressed("nova_bag_next") - input_check_pressed("nova_bag_previous");
+    var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (turn != 0) {
         NovaInventory_Turn(turn);
         input_clear_momentary(true);
@@ -332,7 +332,7 @@ function NovaInventory_Step() {
         NovaInventory_Refresh();
     }
     if (confirm) NovaInventory_OpenMenu();
-    else if (input_check_pressed("item")) {
+    else if (NovaPage_Pressed("item")) {
         var item = NovaInventory_Selected();
         if (item.ItemClass != -1 && global.ItemData[item.ItemClass].CanEquip) NovaInventory_Equip();
     }
@@ -457,7 +457,7 @@ function NovaInventory_Pager(layout) {
     // The buttons stay where they are on every page, so the widest title counts
     var heading_width = string_width(Titles[NovaInventoryPage.Overflow] + " 2");
     for (var i = 0; i < array_length(Titles); i++) heading_width = max(heading_width, string_width(Titles[i]));
-    var bindings = [NovaBinding("nova_bag_previous"), NovaBinding("nova_bag_next")];
+    var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
     // The title is part of the game's picture, the buttons have the square pixels of the screen
     var scale = layout.scale;
     var size = 12 * scale;
@@ -477,7 +477,7 @@ function NovaInventory_Footer(layout) {
     var item_class = NovaInventory_Selected().ItemClass;
     var action = info ? "MORE" : NovaInventory_Action();
     var prompts = [
-        {binding: NovaBinding("item"), label: "EQUIP", visible: !info && !MenuEnable && item_class != -1 && global.ItemData[item_class].CanEquip},
+        {binding: NovaPage_Binding("item"), label: "EQUIP", visible: !info && !MenuEnable && item_class != -1 && global.ItemData[item_class].CanEquip},
         {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: "ACTIONS", visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
         {binding: NovaBinding(NovaVerb_Back), label: "CLOSE", visible: true}
     ];

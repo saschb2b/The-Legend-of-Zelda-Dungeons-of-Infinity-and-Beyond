@@ -16,8 +16,8 @@ enum ArcadeState{
 }
 
 
-global.ArcadeFont =  font_add_sprite_ext(sVideoGame_Font , " !'#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_'abcdefghijklmnopqrstuvwxyz{|}", false, 0);
-global.ArcadeFont2 = font_add_sprite_ext(sVideoGame_Font2, " !'#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_'abcdefghijklmnopqrstuvwxyz{|}", false, 0);
+global.ArcadeFont =  font_add_sprite_ext(sVideoGame_Font , " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}", false, 0);
+global.ArcadeFont2 = font_add_sprite_ext(sVideoGame_Font2, " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}", false, 0);
 
 global.ArcadeVP_Sizes = array_create(4);
 

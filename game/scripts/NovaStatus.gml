@@ -132,11 +132,11 @@ function NovaStatus_FreeRoom(layout, scale, width) {
 }
 
 // How many hearts stand in a row, and how far apart. `usual` is as far as on a large screen, where ten have room. If the eye wants them
-// larger the room decides, and a row takes one more when all of them get hardly smaller for it. Never nine: sixteen are the most, two rows of eight
+// larger, ten stand in a row only where they hardly get smaller for it, and otherwise eight: sixteen are the most, two such rows. Before a
+// row has fewer than that, all shrink to the usual size
 function NovaStatus_HeartRows(width, usual, seen) {
     if (seen <= usual) return {step: usual, columns: 10};
-    var columns = clamp(floor(width / seen + 0.6), 5, 10);
-    if (columns == 9) columns = 8;
+    var columns = width >= 9.4 * seen ? 10 : clamp(floor(width / usual), 5, 8);
     return {step: max(usual, min(seen, width / columns)), columns: columns};
 }
 

@@ -2,12 +2,13 @@
 // has been are washed in the colour of their area, of others there are only thin lines. The floors of the dungeon are tabs at its left
 // edge, its name and what the signs mean stand at the right. What is known and where it lies comes from NovaMap.gml.
 // Nothing on it moves, so it is drawn once, into a surface. Functions of oMap, which has besides those of NovaMap.gml:
-//   Plan         the game's map with its colours sorted (shd_NovaPlan), 256x256
+//   Plan         the game's map with its colours sorted (shd_NovaPlan), 256x256, or half of it on a small display
 //   Sheet        the finished sheet, a surface. SheetPixels is how many pixels of the screen one of its units has
 
 #macro NovaMapMargin 4        // pixels of the map around the rooms, for hands that shake
 #macro NovaMapSheetMargin 8   // units around the page, for shades
 #macro NovaMapTabStep 21.8    // from one floor to the next
+#macro NovaMapLeastPixels 1.1 // pixels of the screen that one of the map needs for walls in ink
 
 // Paint of the ground and of the walls on each floor: the large colour of the area and its shade
 global.NovaMapPaints = [
@@ -114,8 +115,7 @@ function NovaMap_PaintSheet(view) {
     var scale = global.NovaUI.pixels;
     if (surface_exists(Sheet) && SheetPixels == scale) return;
     SheetPixels = scale;
-    NovaMap_DrawRooms();
-    Plan = NovaMap_SortPlan(Plan);
+    NovaMap_PaintPlan(view);
     var margin = NovaMapSheetMargin;
     Sheet = NovaUI_BeginSurface(Sheet, ceil((400 + 2 * margin) * scale), ceil(300 * scale), margin * scale, 38 * scale, scale);
     NovaParchment_BeginInk();
@@ -129,10 +129,22 @@ function NovaMap_PaintSheet(view) {
     NovaUI_EndSurface();
 }
 
+// On a small display the pen is wider than a wall. The rooms are then drawn like those of the small map
+function NovaMap_PaintPlan(view) {
+    NovaMap_DrawRooms();
+    if (surface_exists(Plan)) surface_free(Plan);
+    Plan = NovaMap_SortPlan(-1);
+    if (view.zoom * global.NovaUI.pixels >= NovaMapLeastPixels) return;
+    var whole = Plan;
+    Plan = NovaMap_HalvePlan(whole);
+    surface_free(whole);
+}
+
 function NovaMap_PaintRooms(view) {
+    var size = surface_get_width(Plan) / 256;
     var margin = NovaMapMargin;
-    NovaMap_DrawInk(Plan, {x: Area.x - margin, y: Area.y - margin, w: Area.w + 2 * margin, h: Area.h + 2 * margin},
-        view.left - margin * view.zoom, view.top - margin * view.zoom, view.zoom, global.Level.Index);
+    NovaMap_DrawInk(Plan, {x: (Area.x - margin) * size, y: (Area.y - margin) * size, w: (Area.w + 2 * margin) * size, h: (Area.h + 2 * margin) * size},
+        view.left - margin * view.zoom, view.top - margin * view.zoom, view.zoom / size, global.Level.Index, size == 1);
     for (var i = 0; i < array_length(Symbols); i++) {
         var sign = Symbols[i];
         NovaUI_Sprite(sign.sprite, sign.frame, view.left + (sign.x - Area.x) * view.zoom, view.top + (sign.y - Area.y) * view.zoom, max(1.25, view.zoom), 1, c_white, 0.9);

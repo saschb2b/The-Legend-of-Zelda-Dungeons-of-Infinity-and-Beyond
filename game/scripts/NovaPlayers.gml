@@ -209,8 +209,8 @@ function NovaRename_Erase() { TypedName = string_delete(TypedName, string_length
 // Answers true when the page has used the input
 function NovaRename_Step() {
     // L erases and R adds a space, so names need fewer trips across the letters
-    var erase = input_check_pressed("nova_bag_previous");
-    if (erase || input_check_pressed("nova_bag_next")) {
+    var erase = NovaPage_Pressed("nova_bag_previous");
+    if (erase || NovaPage_Pressed("nova_bag_next")) {
         if (erase) NovaRename_Erase();
         else NovaRename_Add(" ");
         audio_play_sound(Sound_Text, 1, false);
@@ -274,5 +274,5 @@ function NovaRename_Draw() {
     NovaUI_Button(save.x, save.y, save.width, save.height, "Save name", NameCell == NovaLetterCount + 1, 1.1);
     var chosen = NovaRename_Cell(NameCell);
     NovaMenu_Cursor(chosen.x, chosen.y, chosen.width, chosen.height);
-    NovaMenu_Hints([{binding: NovaBinding("nova_bag_previous"), label: "Erase"}, {binding: NovaBinding("nova_bag_next"), label: "Space"}, NovaHint_Select()]);
+    NovaMenu_Hints([{binding: NovaPage_Binding("nova_bag_previous"), label: "Erase"}, {binding: NovaPage_Binding("nova_bag_next"), label: "Space"}, NovaHint_Select()]);
 }

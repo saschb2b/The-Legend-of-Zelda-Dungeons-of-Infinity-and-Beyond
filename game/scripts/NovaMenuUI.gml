@@ -160,8 +160,8 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
     var left = layout.left + 22;
     var right = layout.right - 22;
     if (active) {
-        NovaUI_Glyph(NovaBinding("nova_bag_previous"), layout.left, py + 7.5, 17);
-        var next = NovaBinding("nova_bag_next");
+        NovaUI_Glyph(NovaPage_Binding("nova_bag_previous"), layout.left, py + 7.5, 17);
+        var next = NovaPage_Binding("nova_bag_next");
         NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, 17), py + 7.5, 17);
     }
     var gap = min(26, (right - left - total) / max(1, array_length(names) - 1));
@@ -203,7 +203,7 @@ function NovaMenu_Arrow(px, py, direction, alpha = 1, colour = NovaGold) {
 // reserve: the longest name this hint has on the page, so the hints beside it stay where they are when it changes
 function NovaHint_Select(label = "Select", reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
 function NovaHint_Change() { return {binding: NovaDirectionBinding("left"), binding2: NovaDirectionBinding("right"), label: "Change"}; }
-function NovaHint_Item(label) { return {binding: NovaBinding("item"), label: label}; }
+function NovaHint_Item(label) { return {binding: NovaPage_Binding("item"), label: label}; }
 
 function NovaMenu_Hints(prompts, close = "Back") {
     var layout = NovaMenu_Layout();
@@ -213,11 +213,25 @@ function NovaMenu_Hints(prompts, close = "Back") {
 
 // ---- Questions
 
-function NovaMenu_DialogBox() { return {x: 70, y: 40, width: 260, height: 132}; }
+// Two lines break where a sentence or a thought ends, if both parts fit
+function NovaMenu_DialogLines(detail, width) {
+    var lines = NovaUI_Lines(detail, width, 0.9);
+    if (array_length(lines) == 1) return lines;
+    var middle = string_length(detail) / 2;
+    var best = 0;
+    for (var i = 1; i < string_length(detail); i++) {
+        var sign = string_char_at(detail, i);
+        if ((sign == "." || sign == ",") && abs(i - middle) < abs(best - middle)) best = i;
+    }
+    var parts = [string_copy(detail, 1, best), string_delete(detail, 1, best + 1)];
+    return best > 0 && max(NovaUI_TextWidth(parts[0], 0.9), NovaUI_TextWidth(parts[1], 0.9)) <= width ? parts : lines;
+}
 
 // A question over the page it is about. The safe answer comes first.
 function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", cancel = "Cancel") {
-    var box = NovaMenu_DialogBox();
+    var lines = NovaMenu_DialogLines(detail, 228);
+    var more = array_length(lines) > 1 ? 10 : 0;
+    var box = {x: 70, y: 40 - more / 2, width: 260, height: 132 + more};
     if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
     var dialog = global.NovaMenuDialog;
     // One that was not drawn for a moment is another one
@@ -234,11 +248,11 @@ function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", 
     NovaUI_Panel(box.x, box.y, box.width, box.height);
     NovaUI_Text(200, box.y + 10, question, 1.25, NovaWhite, 0.5);
     NovaUI_Line(box.x + 30, box.y + 34, box.width - 60, 0.8, NovaGold);
-    var lines = NovaUI_Lines(detail, box.width - 32, 0.9);
-    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (array_length(lines) == 1 ? 46 : 40) + i * 13, lines[i], 0.9, NovaCream, 0.5);
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (more == 0 ? 46 : 43) + i * 14, lines[i], 0.9, NovaCream, 0.5);
     var answers = [cancel, confirm];
-    for (var i = 0; i < 2; i++) NovaUI_Button(box.x + 40, box.y + 70 + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
-    NovaUI_Cursor(dialog.light, box.x + 40, box.y + 70 + focus * 28, box.width - 80, 22);
+    var top = box.y + 70 + more;
+    for (var i = 0; i < 2; i++) NovaUI_Button(box.x + 40, top + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
+    NovaUI_Cursor(dialog.light, box.x + 40, top + focus * 28, box.width - 80, 22);
     ui.alpha = before;
 }
 global.NovaMenuDialog = undefined;

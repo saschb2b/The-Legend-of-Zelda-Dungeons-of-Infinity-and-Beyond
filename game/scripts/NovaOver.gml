@@ -38,7 +38,7 @@ function NovaOver_Draw(layout) {
     }
 
     if (part > 0) {
-        var answers = ["New game", "Quit to title", "Quit to desktop"];
+        var answers = ["New game", "Quit to title", "Quit game"];
         var y = over.first + 4 * (1 - part);
         global.NovaUI.alpha = part;
         for (var i = 0; i < 3; i++) NovaUI_Button(-58, y + i * 21, 116, 18, answers[i], i == oLinkDeath.Selector_Index, 1);

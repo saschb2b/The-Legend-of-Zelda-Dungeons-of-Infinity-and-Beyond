@@ -1,4 +1,4 @@
-// "Game saved": the place where the run goes on, as a picture that was just taken, and the two ways out. Both views show it, over the
+// "Game saved": the place where the run goes on, as a picture that was just taken, and what one can do now. Both views show it, over the
 // finished picture. oSave saves, takes the picture and decides what happens. These are its functions.
 
 function NovaSaved_Init() {
@@ -12,32 +12,58 @@ function NovaSaved_Free() {
     NovaPostcard_Forget(global.UserIndex);
 }
 
+// The run goes on right away, just as if he had quit and continued: he stands where Continue puts him. The page still covers how he gets there
+function NovaSaved_Leave() {
+    Close = true;
+    with (oLink) {
+        x = 912;
+        y = 830;
+        HitBox.x = x;
+        HitBox.y = y;
+        layer = FloorLevel == UPPER ? global.LayerID_Objs_Upper : global.LayerID_Objs_Lower;
+        Facing = DOWN;
+        UpdateState(LinkState.Idle);
+    }
+    input_clear_momentary(true);
+}
+
+// The page is gone
+function NovaSaved_GoOn() {
+    with (oLink) UpdateState(LinkState.Standing);
+    global.Paused = false;
+    Time_PauseEnd();
+    input_clear_momentary(true);
+    instance_destroy();
+}
+
 function NovaSaved_Draw() {
     var player = global.UserIndex;
-    NovaUI_Heading(200, -2, "Game saved", 26, 0.5);
-    NovaUI_Line(115, 34, 170, 0.9, NovaGold);
+    NovaUI_Heading(200, -6, "Game saved", 26, 0.5);
+    NovaUI_Line(115, 30, 170, 0.9, NovaGold);
 
-    NovaUI_Panel(58, 52, 284, 98);
-    NovaPostcard_Draw(player, Summary, 67, 61, 107, 80);
+    var top = 34;
+    NovaUI_Panel(58, top, 284, 98);
+    NovaPostcard_Draw(player, Summary, 67, top + 9, 107, 80);
     // The flash of the picture that was taken
     var flash = 1 - NovaUI_Move(Taken, Alpha > 0.5, 22);
     if (flash > 0) {
         gpu_set_blendmode(bm_add);
-        NovaUI_Fill(67, 61, 107, 80, #FFE8B8, 0.5 * flash);
+        NovaUI_Fill(67, top + 9, 107, 80, #FFE8B8, 0.5 * flash);
         gpu_set_blendmode(bm_normal);
     }
     var left = 187;
     var right = 330;
-    NovaUI_Text(left, 58, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
-    NovaUI_Text(left, 79, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
-    NovaUI_Text(left, 95, NovaPlayTime(Summary.time), 0.9, NovaCream);
-    if (Summary.floor > 0) NovaUI_Text(right, 95, "Floor " + string(Summary.floor), 0.9, NovaQuiet, 1);
-    NovaUI_Hearts(left - 1, 116, Summary.health, Summary.hearts, 12.5, 13.6, 10);
+    NovaUI_Text(left, top + 6, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
+    NovaUI_Text(left, top + 27, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
+    NovaUI_Text(left, top + 43, NovaPlayTime(Summary.time), 0.9, NovaCream);
+    if (Summary.floor > 0) NovaUI_Text(right, top + 43, "Floor " + string(Summary.floor), 0.9, NovaQuiet, 1);
+    NovaUI_Hearts(left - 1, top + 64, Summary.health, Summary.hearts, 12.5, 13.6, 10);
 
-    var answers = ["Quit to title", "Quit to desktop"];
-    for (var i = 0; i < 2; i++) NovaUI_Button(125, 166 + i * 29, 150, 23, answers[i], i == SelectorPos, 1.1);
-    NovaUI_Cursor(Light, 125, 166 + SelectorPos * 29, 150, 23);
-    NovaMenu_Hints([NovaHint_Select()], "");
+    var answers = ["Keep playing", "Quit to title", "Quit game"];
+    // Above the buttons of a phone
+    for (var i = 0; i < 3; i++) NovaUI_Button(125, 137 + i * 24, 150, 20, answers[i], i == SelectorPos, 1.05);
+    NovaUI_Cursor(Light, 125, 137 + SelectorPos * 24, 150, 20);
+    NovaMenu_Hints([NovaHint_Select()], "Keep playing");
 }
 
 function NovaSaved_DrawOver() {

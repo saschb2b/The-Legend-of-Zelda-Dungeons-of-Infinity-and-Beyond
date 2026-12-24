@@ -49,6 +49,7 @@ function NovaMenu_SelectPlayer(player) {
     User_VerifyIntegrity();
     input_profile_import(global.Users[player].InputProfile_Gamepad, "gamepad");
     input_profile_import(global.Users[player].InputProfile_Keyboard, "keyboard");
+    NovaPage_Forget();
     NovaMenu_RememberPlayer();
 }
 
@@ -224,16 +225,16 @@ function NovaMenu_Play(close) {
     if (Page == "rename") {
         if (NovaRename_Step()) return;
     } else {
-        if (Page == "setup" && Focus == 0 && input_check_pressed("item")) {
+        if (Page == "setup" && Focus == 0 && NovaPage_Pressed("item")) {
             NovaSetup_Random();
             return;
         }
-        if (Page == "home" && input_check_pressed("item")) {
+        if (Page == "home" && NovaPage_Pressed("item")) {
             NovaUpdate_Open();
             audio_play_sound(Sound_TextDone, 1, false);
             return;
         }
-        if (Page == "players" && input_check_pressed("item")) {
+        if (Page == "players" && NovaPage_Pressed("item")) {
             var player = NovaPlayers_Focused();
             if (global.Users[player].Name == "") return;
             NovaMenu_SelectPlayer(player);
@@ -248,7 +249,7 @@ function NovaMenu_Play(close) {
         }
         var horizontal = input_check_pressed("right") - input_check_pressed("left");
         if (horizontal != 0) NovaMenu_Cycle(horizontal);
-        var turn = input_check_pressed("nova_bag_next") - input_check_pressed("nova_bag_previous");
+        var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
         if (turn != 0 && Page == "challenges") {
             var pages = array_length(global.NovaChallengePages);
             ChallengePage = (ChallengePage + turn + pages) mod pages;

@@ -67,7 +67,7 @@ function NovaOptions_State(context) {
     if (context == "title") array_push(tabs, "About");
     return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", confirm: "", confirm_focus: 0,
-        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, bind_shown: 0, bind_time: 0, capture: false, notice: "", notice_time: 0};
+        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, bind_shown: 0, bind_time: 0, capture: false, chosen: false, notice: "", notice_time: 0};
 }
 
 // The rows of a tab. Those that would change nothing at the moment are left out, unless `complete` is true
@@ -239,7 +239,7 @@ function NovaOptions_Step(state, close) {
     var confirm = NovaConfirmPressed();
     var vertical = input_check_pressed("down") - input_check_pressed("up");
     var horizontal = input_check_pressed("right") - input_check_pressed("left");
-    var defaults = input_check_pressed("item");
+    var defaults = NovaPage_Pressed("item");
 
     if (state.page == "confirm") {
         var answer = NovaMenu_DialogStep(state.confirm_focus, close);
@@ -259,7 +259,7 @@ function NovaOptions_Step(state, close) {
         return "close";
     }
 
-    var tab_delta = input_check_pressed("nova_bag_next") - input_check_pressed("nova_bag_previous");
+    var tab_delta = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (tab_delta != 0) {
         var tabs = array_length(state.tabs);
         state.memory[state.tab] = state.focus;

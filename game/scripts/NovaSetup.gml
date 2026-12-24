@@ -261,7 +261,7 @@ function NovaSetup_ChallengeStep(close) {
         if (answer.result != "") Dialog = false;
         return true;
     }
-    if (input_check_pressed("item")) {
+    if (NovaPage_Pressed("item")) {
         NovaMenu_Ask();
         return true;
     }

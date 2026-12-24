@@ -7,10 +7,10 @@ function NovaSave_Summary(player) {
     if (user.Name == "" || !is_struct(user.SaveData)) return summary;
     var save = user.SaveData;
     summary.saved = true;
+    summary.floor = max(0, floor(save[$ "Level"] ?? 0));
+    summary.time = save[$ "TimePlayed"] ?? 0;
     if (!NovaSave_Complete(save)) return summary;
     summary.character = clamp(floor(save.LinkCharacterIndex), 0, LinkCharacters - 1);
-    summary.floor = max(0, floor(save.Level));
-    summary.time = save.TimePlayed;
     summary.bosses = save.BossesDefeated;
     summary.bonus = clamp(floor(save.BonusItem), 0, GearItems - 1);
     var values = NovaChallenges_Join(save.ChallengeOptions, save.Challenges);

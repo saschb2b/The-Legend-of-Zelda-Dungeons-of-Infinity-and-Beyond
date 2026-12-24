@@ -65,7 +65,7 @@ function NovaSlot_Step() {
     }
     if (!GameReady || (State != ArcadeState.AttractScreen && State != ArcadeState.GameOver)) return;
 
-    var change = input_check_pressed("nova_bag_next") - input_check_pressed("nova_bag_previous");
+    var change = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (change != 0) {
         Bet = (Bet + change + 5) mod 5;
         audio_play_sound(Sound_Poker_Blip, 1, false);
@@ -167,7 +167,7 @@ function NovaArcade_Prompts(layout) {
     with (oArcade_Mothula) {
         if (State == ArcadeState.UnUsed) continue;
         if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
-            array_push(prompts, {binding: NovaBinding("nova_bag_previous"), binding2: NovaBinding("nova_bag_next"), label: "BET"});
+            array_push(prompts, {binding: NovaPage_Binding("nova_bag_previous"), binding2: NovaPage_Binding("nova_bag_next"), label: "BET"});
             array_push(prompts, {binding: NovaBinding(NovaVerb_Confirm), label: "SPIN"});
         }
         array_push(prompts, close);
@@ -193,10 +193,10 @@ function NovaArcade_Prompts(layout) {
 // The other machines never say it, and one leaves them by walking away
 function NovaArcade_AddPrompts(prompts) {
     var sword = NovaBinding("sword");
-    var leave = {binding: NovaBinding("down"), label: "LEAVE"};
+    var leave = {binding: NovaDirectionBinding("down"), label: "LEAVE"};
     with (oArcade_Poker) {
         if (State == ArcadeState.GameStarted && GameState == PokerState.Hold) {
-            array_push(prompts, {binding: NovaBinding("left"), binding2: NovaBinding("right"), label: "CARD"}, {binding: NovaBinding("action"), label: "HOLD"});
+            array_push(prompts, {binding: NovaDirectionBinding("left"), binding2: NovaDirectionBinding("right"), label: "CARD"}, {binding: NovaBinding("action"), label: "HOLD"});
             if (GameReady) array_push(prompts, {binding: sword, label: "DEAL"});
         } else if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
             array_push(prompts, {binding: NovaBinding("item"), label: "BET"}, {binding: sword, label: "DEAL"}, leave);

@@ -38,6 +38,8 @@ Time_PlayingStart();
 
 Time_PauseStart();
 
+var _Continues = global.Continue; //Link takes it back as soon as he is there
+
 if(global.Continue){
 	global.SaveLevel = true;
 	User_LoadGame();
@@ -51,7 +53,7 @@ if(global.Continue){
 	}
 }
 
-if(!DEBUG) User_DelSaveData();
+if(!DEBUG && !_Continues) User_DelSaveData(); //a new run takes the place of the saved one, which stays otherwise until the next Save Tent or its end
 
 
 

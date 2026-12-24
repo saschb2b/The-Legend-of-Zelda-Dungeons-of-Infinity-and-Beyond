@@ -18,7 +18,7 @@ if(NormalLinkState){// && !global.FinalBoss){
 		if(!instance_exists(oDialogueBox) && global.DB_Inst == noone){
 			if(!instance_exists(oMap) && !instance_exists(oMenu_Game) && oCamera.RoomTransition == NONE){
 				if(instance_exists(oInventory)){
-					if(global.Inventory.Bags[InventoryBag.Main].Status == InventoryBagStatus.Open){
+					if(global.Inventory.Bags[InventoryBag.Main].Status == InventoryBagStatus.Open && NovaPage_ClosesInventory()){
 						global.Inventory.Bags[InventoryBag.Main].Status = InventoryBagStatus.Closing;
 						if(!audio_is_playing(Sound_Throw)) audio_play_sound(Sound_Throw, 1, false);
 					}
