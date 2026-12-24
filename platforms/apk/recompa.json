@@ -1,0 +1,11 @@
+{
+  "$schema": "https://recompa.app/schema/recompa.json",
+  "format": 1,
+  "kind": "port",
+  "name": "Dungeons of Infinity and Beyond",
+  "game": "Dungeons of Infinity and Beyond",
+  "original_platform": "pc",
+  "type": "source-port",
+  "description": "The first start loads the original game from PortMaster. After that it needs no network.",
+  "asset_pattern": "(?i)^doi-beyond-installer\\.apk$"
+}

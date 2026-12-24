@@ -1,0 +1,8 @@
+Apple has not checked this game, so your Mac asks you once whether you trust it.
+
+1. Open the game. Your Mac says that it was not opened. Press "Done".
+2. Open System Settings > Privacy & Security and scroll down. There it says
+   that the game was blocked. Press "Open Anyway" beside it.
+3. Press "Open Anyway" once more.
+
+From then on it opens like every other game.

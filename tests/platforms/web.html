@@ -1,0 +1,252 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tests of the page that starts the game in a browser</title>
+<script>
+'use strict';
+// tests/platforms/test_web.py serves this page, a small game instead of the original, and a program that only notes how it was
+// started. Each test opens the page in a frame, as a player does, and looks at it. The server breaks what the address says.
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const equal = (is, should, what) => {
+  if (JSON.stringify(is) !== JSON.stringify(should)) throw new Error(`${what}: ${JSON.stringify(is)} instead of ${JSON.stringify(should)}`);
+};
+async function until(condition, what) {
+  for (let i = 0; i < 400; ++i, await wait(25)) if (condition()) return;
+  throw new Error('waited in vain for ' + what);
+}
+const server = async (path) => (await fetch('/control/' + path)).json();
+
+class Visit {
+  static async open(fault = 'none', search = '') {
+    await server('fault/' + fault);
+    const visit = new Visit;
+    visit.frame = document.createElement('iframe');
+    visit.frame.style = 'width:900px;height:600px';
+    visit.frame.src = '/page/' + search;
+    document.body.append(visit.frame);
+    await until(() => visit.window?.document?.querySelector('#status')?.textContent.trim(), 'the page');
+    return visit;
+  }
+  get window() { return this.frame.contentWindow; }
+  get(id) { return this.window.document.getElementById(id); }
+  get status() { return this.get('status').textContent; }
+  get body() { return this.window.document.body.classList; }
+  shows(id) { return this.window.getComputedStyle(this.get(id)).display !== 'none'; }
+  async start() { this.get('start').click(); await until(() => this.window.started, 'the start of the program'); }
+  close() { this.frame.remove(); }
+}
+async function database(action) {
+  const open = indexedDB.open('doi-beyond-zip', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('games');
+  await new Promise(resolve => { open.onsuccess = resolve; });
+  const transaction = open.result.transaction('games', 'readwrite');
+  const answer = action(transaction.objectStore('games'));
+  await new Promise(resolve => { transaction.oncomplete = resolve; });
+  open.result.close();
+  return answer.result;
+}
+async function isKept() {
+  for (let i = 0; i < 100; ++i, await wait(25)) if (await database(games => games.get('files'))) return;
+  throw new Error('the browser does not keep the files');
+}
+async function sameGame(visit) {
+  const should = await server('files');
+  const is = {};
+  for (const name in should) {
+    const hash = await crypto.subtle.digest('SHA-256', visit.window.started.files.get('/game/' + name));
+    is[name] = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  equal(is, should, 'the files that the program got');
+}
+
+const tests = {
+  async 'the first visit loads the game, keeps it and starts it'() {
+    const visit = await Visit.open();
+    equal(visit.status, 'The first start loads the original game, 2 MB.', 'what the page says');
+    equal([visit.shows('start'), visit.shows('bar'), visit.shows('canvas')], [true, false, false], 'button, bar, picture');
+    await visit.start();
+    await sameGame(visit);
+    equal(visit.window.started.args, ['--saves', '/doi-beyond-saves', '/game'], 'the command line');
+    equal(visit.window.started.files.get('/beyond.pack').length, 6, 'the length of the pack');
+    equal([visit.body.contains('opening'), visit.shows('canvas'), visit.status], [true, true, 'Opening the dungeon…'], 'while it opens');
+    visit.window.Module.onOpened();
+    await until(() => visit.window.getComputedStyle(visit.window.document.querySelector('main')).visibility === 'hidden', 'the game alone');
+    await isKept();
+    equal(Object.keys(await database(games => games.get('files'))), Object.keys(await server('files')), 'the files that the browser keeps');
+    visit.close();
+  },
+  async 'the second visit loads nothing'() {
+    const visit = await Visit.open('gone');
+    equal(visit.status, 'Ready to play.', 'what the page says');
+    await visit.start();
+    await sameGame(visit);
+    equal(await server('requests'), [], 'requests to PortMaster');
+    visit.close();
+  },
+  async 'an address for the home screen starts by itself'() {
+    const visit = await Visit.open('none', '?play');
+    await until(() => visit.window.started, 'the start of the program');
+    visit.close();
+  },
+  async 'the whole original of earlier versions is enough'() {
+    const halves = await Promise.all(['001', '002'].map(async n => (await fetch('/original/' + n)).blob()));
+    await database(games => { games.clear(); return games.put(new Blob(halves), 'original'); });
+    const visit = await Visit.open('gone');
+    equal(visit.status, 'Ready to play.', 'what the page says');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
+  async 'a connection that breaks goes on where it stopped'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('breaks');
+    await visit.start();
+    await sameGame(visit);
+    const asked = await server('requests');
+    if (!asked.some(line => /^GET 00\d bytes=\d{4,}-$/.test(line))) throw new Error('nothing was asked for in part: ' + asked);
+    visit.close();
+  },
+  async 'a server that only gives whole files is enough too'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('breaks-whole');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
+  async 'a browser that may not ask for parts begins again'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('breaks-refuses');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
+  async 'without an answer the page says so, and tries again on a click'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('gone');
+    visit.get('start').click();
+    await until(() => visit.status.startsWith('PortMaster does not answer'), 'the message');
+    equal([visit.get('start').textContent, visit.shows('start'), visit.shows('bar')], ['Try again', true, false], 'button and bar');
+    await server('fault/none');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
+  async 'a browser that cannot draw the game says so and loads nothing'() {
+    await database(games => games.clear());
+    const visit = await Visit.open();
+    visit.window.HTMLCanvasElement.prototype.getContext = () => null;
+    visit.get('start').click();
+    await until(() => visit.status.startsWith('This browser has no WebGL'), 'the message');
+    equal([visit.shows('start'), await server('requests')], [true, []], 'button and requests to PortMaster');
+    visit.close();
+  },
+  async 'something else than the game is not started'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('other');
+    visit.get('start').click();
+    await until(() => visit.status.startsWith('What arrived is not the game'), 'the message');
+    equal([await database(games => games.get('files')) ?? null, visit.window.started ?? null], [null, null], 'nothing kept, nothing started');
+    await server('fault/none');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
+  async 'the address of the download for the Switch leads to its own page'() {
+    const visit = await Visit.open('none', '?download=switch');
+    await until(() => visit.window.location.pathname === '/page/switch.html', 'that page');
+    equal(visit.window.location.search, '?download=switch', 'the rest of the address');
+    visit.close();
+  },
+  async 'leaving the game leads back to the page'() {
+    const visit = await Visit.open('none', '?play');
+    await until(() => visit.window.started, 'the start of the program');
+    await isKept();
+    visit.window.Module.onExit(0);
+    await until(() => !visit.window.started && visit.window.document.querySelector('#status')?.textContent === 'Ready to play.', 'the start page');
+    equal(visit.window.location.search, '?left', 'the address');
+    visit.close();
+  },
+  async 'the program gets the options in the address, and the page shows what it said'() {
+    const visit = await Visit.open('none', '?option=--mute&option=--time&play');
+    await until(() => visit.window.started, 'the start of the program');
+    equal(visit.window.started.args, ['--mute', '--time', '--saves', '/doi-beyond-saves', '/game'], 'the command line');
+    visit.window.Module.printErr('the start took 1 millisecond');
+    visit.window.Module.onExit(0);
+    equal([visit.shows('said'), visit.get('said').textContent, visit.shows('canvas')], [true, 'the start took 1 millisecond', false], 'the page');
+    visit.close();
+  },
+  async 'the button for the full screen lies on none of the program'() {
+    const visit = await Visit.open('none', '?left');
+    visit.body.add('playing');
+    visit.get('screen').hidden = false;
+    for (const [width, height, ...edges] of await server('buttons')) {
+      visit.frame.style = `width:${width}px;height:${height}px;border:0`;
+      const button = visit.get('screen').getBoundingClientRect();
+      if (button.left < 0 || button.top < 0 || button.right > width || button.bottom > height) throw new Error(`outside of ${width}x${height}`);
+      for (let i = 0; i < edges.length; i += 4) {
+        const [left, top, right, bottom] = edges.slice(i, i + 4);
+        if (button.left < right && button.right > left && button.top < bottom && button.bottom > top) {
+          throw new Error(`with ${width}x${height} it lies on number ${i / 4} of TouchControls::Control`);
+        }
+      }
+    }
+    visit.close();
+  },
+  async 'a game that stops says why'() {
+    const visit = await Visit.open('none', '?play');
+    await until(() => visit.window.started, 'the start of the program');
+    visit.window.Module.printErr('no WebGL');
+    visit.window.Module.onExit(1);
+    equal([visit.status, visit.shows('canvas')], ['The game had to stop. Reload the page to start it again. no WebGL', false], 'the page');
+    visit.close();
+  },
+  async 'the page and the program are there without a network'() {
+    const visit = await Visit.open();
+    await visit.window.navigator.serviceWorker.ready;
+    const names = (await caches.keys()).filter(name => name.startsWith('doi-beyond-'));
+    equal(names.length, 1, 'stores of the page');
+    const kept = (await (await caches.open(names[0])).keys()).map(request => new URL(request.url).pathname);
+    for (const name of ['/page/', '/page/beyond.js', '/page/beyond.wasm', '/page/beyond.pack', '/page/page.js', '/page/scene.png', '/page/licenses.txt']) {
+      if (!kept.includes(name)) throw new Error(name + ' is not kept');
+    }
+    visit.close();
+    await server('fault/off');
+    const second = await Visit.open('off', '?play');
+    await until(() => second.window.started, 'the start of the program');
+    await sameGame(second);
+    second.close();
+  },
+  async 'who has version 2.2.4 gets this one with the next visit'() {
+    for (const worker of await navigator.serviceWorker.getRegistrations()) await worker.unregister();
+    for (const name of await caches.keys()) await caches.delete(name);
+    const first = await Visit.open('old');
+    await first.window.navigator.serviceWorker.ready;
+    first.close();
+    const second = await Visit.open('old');
+    equal([second.status, !!second.window.navigator.serviceWorker.controller], ['Version 2.2.4', true], 'the old page and its worker');
+    await until(() => second.window.document.readyState === 'complete', 'the old page');
+
+    await server('fault/none');
+    const old = second.window.navigator.serviceWorker.controller;
+    await (await second.window.navigator.serviceWorker.getRegistration()).update();
+    await until(() => second.window.navigator.serviceWorker.controller !== old, 'the new worker');
+    equal(await (await second.window.fetch('player.js?1')).text(), 'the old player', 'what the page that is still open gets');
+    second.close();
+
+    const third = await Visit.open();
+    if (third.status.startsWith('Version')) throw new Error('the old page is still there');
+    await until(() => third.window.Module, 'the new page');
+    await wait(200);
+    equal((await caches.keys()).length, 1, 'stores of the page');
+    third.close();
+  }
+};
+
+(async () => {
+  const results = {};
+  for (const [name, test] of Object.entries(tests)) {
+    try { await test(); results[name] = ''; } catch (error) { results[name] = String(error.message || error); }
+    document.querySelectorAll('iframe').forEach(frame => frame.remove());
+  }
+  await fetch('/control/done', {method: 'POST', body: JSON.stringify(results)});
+})();
+</script>

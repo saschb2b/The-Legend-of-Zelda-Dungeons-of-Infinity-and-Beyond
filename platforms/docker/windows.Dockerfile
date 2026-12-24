@@ -1,7 +1,9 @@
 # 64-bit Windows. Everything the program needs is inside the .exe.
-FROM debian:trixie
-RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+# The image names a snapshot of its packages. Taken from there they are the same next year.
+FROM debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+RUN sed -i -E '/^# (http:.*)/{s//Check-Valid-Until: no\nURIs: \1/;n;d}' /etc/apt/sources.list.d/debian.sources \
+ && apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
     gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 mingw-w64-tools cmake make pkg-config python3 ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
 COPY windows.cmake /opt/toolchain.cmake

@@ -8,6 +8,7 @@ It has to run with Python 3.7, the oldest one on current handhelds.
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -71,31 +72,31 @@ def ensure_stopped(game, proc=Path('/proc')):
             continue
 
 
+def recover(game):
+    """If an update of an old version was interrupted, the only whole copy of the game and its saves may lie elsewhere."""
+    recovery = game.parent / f'.{game.name}-update/recovery.py'
+    if recovery.is_file():
+        subprocess.run([sys.executable, str(recovery), 'recover', '--game-dir', str(game)], check=True)
+
+
 def find_edition_43(ports):
     """The folder of the 4:3 edition if it has to be moved, checked but not changed."""
     old = ports / EDITION_43['game']
+    recover(old)
     if not old.is_dir():
         return None
-    recovery = ports / f'.{old.name}-update/recovery.py'
-    if recovery.is_file():  # an update of it was interrupted, and the only whole copy of the game may lie elsewhere
-        subprocess.run([sys.executable, str(recovery), 'recover', '--game-dir', str(old)], check=True)
     ensure_stopped(old)
     if (ports / GAME).exists():
         raise RuntimeError(f'Both {old.name} and {GAME} exist. Keep the folder with your saves, then run the installer again.')
     return old
 
 
-def move_edition_43(ports, old):
-    old.replace(ports / GAME)
+def remove_edition_43(ports):
+    """What is left of it when its folder has the new name. Its installer would bring it back."""
     remove(ports / EDITION_43['launcher'])
-    work = ports / f'.{old.name}-update'
+    work = ports / f'.{EDITION_43["game"]}-update'
     if work.is_dir() and not (work / 'transaction.json').exists():
         remove(work)
-    say(f'Moved the 4:3 edition and its saves to {GAME}.')
-
-
-def remove_installer_43(ports):
-    """The old installer would bring the 4:3 edition back."""
     payload = ports / EDITION_43['installer']
     if (payload / 'install.py').is_file() and (payload / 'manifest.json').is_file():
         remove(payload)
@@ -158,13 +159,17 @@ def install(ports, package=None, refresh=True):
     ports = ports.resolve()
     ports.mkdir(parents=True, exist_ok=True)
     game = ports / GAME
+    recover(game)
     edition_43 = find_edition_43(ports)
     ensure_stopped(game)
     manifest = json.loads((HERE / 'manifest.json').read_text())
     if sha256(HERE / PROGRAM) != manifest['program_sha256']:
         raise ValueError(f'{PROGRAM} is damaged. Copy the installer to the device again.')
-    with tempfile.TemporaryDirectory(prefix='.doi-install-', dir=ports) as folder:
-        # Everything that can fail comes first, and only then the game's folder changes.
+    for left in ports.glob('.doi-install-*'):  # by an installation that was interrupted
+        remove(left)
+    with tempfile.TemporaryDirectory(prefix='.doi-install-', dir=str(ports)) as folder:
+        # Everything that can fail comes first, and only then the game's folder changes. The device can go off at any moment: until the
+        # launcher is replaced the old version still has all of its files, and what lies on the card is never younger than its name.
         work = Path(folder)
         if package:
             say('Unpacking the original game...')
@@ -178,18 +183,22 @@ def install(ports, package=None, refresh=True):
         (work / 'save-schema.txt').write_text(f'{SAVES_FORMAT}\n')
 
         say('Installing. Your saves stay as they are...')
-        if edition_43:
-            move_edition_43(ports, edition_43)
-        (game / 'savedata').mkdir(parents=True, exist_ok=True)
-        if (game / OLD_FILES[0]).exists() and not package:
-            remove(game / ORIGINAL)  # it has the changes of the old version in it
+        target = edition_43 or game
+        (target / 'savedata').mkdir(parents=True, exist_ok=True)
+        changed = (target / OLD_FILES[0]).exists() and not package  # the original there has the changes of the old version in it
+        os.sync()
         for file in sorted(work.iterdir()):
             if file.is_file() and file.name != LAUNCHER:
-                file.replace(game / file.name)
-        for name in OLD_FILES + (() if package else OLD_UPDATER_FILES):
-            remove(game / name)
+                file.replace(target / file.name)
+        os.sync()
+        if edition_43:
+            edition_43.replace(game)
+            say(f'Moved the 4:3 edition and its saves to {GAME}.')
         (work / LAUNCHER).replace(ports / LAUNCHER)
-    remove_installer_43(ports)
+        os.sync()
+    for name in ((ORIGINAL,) if changed else ()) + OLD_FILES + (() if package else OLD_UPDATER_FILES):
+        remove(game / name)
+    remove_edition_43(ports)
     if refresh:
         refresh_list(ports)
     say('Installed. Start Zelda Dungeons of Infinity and Beyond from Ports.')

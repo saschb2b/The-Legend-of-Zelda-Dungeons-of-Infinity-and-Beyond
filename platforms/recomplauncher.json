@@ -1,0 +1,45 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Dungeons of Infinity and Beyond",
+  "repo": "saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond",
+  "start": {
+    "program": [
+      "Dungeons of Infinity and Beyond.exe",
+      "Dungeons of Infinity and Beyond",
+      "Dungeons of Infinity and Beyond.app"
+    ],
+    "args": [
+      "--data",
+      "{data}"
+    ]
+  },
+  "saves": [
+    "{data}/savedata"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{data}/savedata"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Open Saves Folder",
+      "open": "saves"
+    }
+  ],
+  "system": {
+    "windows": {
+      "version": "10"
+    },
+    "linux": {
+      "glibc": "2.31"
+    },
+    "macos": {
+      "version": "10.15"
+    }
+  }
+}

@@ -1,0 +1,86 @@
+/* The page has the picture, the name and the places of the one that the program itself shows on other systems (app/page_layout.cpp). */
+:root{
+  color-scheme:dark;background:#07131c;color:#cec6ce;font:400 clamp(15px,2.3dvh,24px)/1.4 system-ui,sans-serif;-webkit-text-size-adjust:100%;
+  --left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)
+}
+*{box-sizing:border-box}
+body,h1,p,pre{margin:0}
+[hidden]{display:none!important}
+body{overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* The lower edge of the picture stays. Its gate is at 78 hundredths of its width, and the page has it to the right of the text. */
+main{
+  --gate:72vw;position:fixed;inset:0;height:100dvh;text-align:center;text-shadow:0 1px 3px #000,0 0 12px #000a;
+  background:radial-gradient(62vw 74dvh at 29vw 60dvh,#07060ec7 30%,#07060e00),
+    url(scene.png?@@HASH@@) min(0px,max(100vw - 240.3dvh,var(--gate) - 187.4dvh)) bottom/cover #07131c
+}
+h1{position:absolute;left:29%;top:40%;width:min(80dvh,47vw);transform:translate(-50%,-50%)}
+h1 img{display:block;width:100%;height:auto}
+#go{position:absolute;left:29%;top:66%;width:min(50%,40em);transform:translateX(-50%);display:grid;justify-items:center;gap:.75em}
+#status{color:#f4eee0;min-height:1.4em}
+#bar{width:min(53dvh,31vw);height:max(5px,1.4dvh);padding:max(1px,.3dvh);border-radius:1px;background:#0b0911c7;box-shadow:0 0 0 1px #d9c7e68c}
+#bar i{display:block;height:100%;width:calc(100% * var(--part));background:linear-gradient(#ffe39a,#f8d060)}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid #f8d060;outline-offset:4px}
+#start{
+  min-width:13em;padding:.62em 1.6em;border:0;border-radius:2px;font-weight:700;color:#231505;text-shadow:none;
+  background:linear-gradient(#ffe39a,#f3b548);box-shadow:0 2px 14px #000a
+}
+#start:hover{filter:brightness(1.07)}
+#keys,#home{font-size:.88em}
+#said{
+  max-width:92vw;max-height:78dvh;overflow:auto;padding:.8em 1em;text-align:left;font:12px/1.45 ui-monospace,monospace;color:#f4eee0;background:#07060ee6;
+  -webkit-user-select:text;user-select:text;white-space:pre-wrap
+}
+main:has(#said:not([hidden])) :is(h1,footer,#keys,#home){display:none}
+main:has(#said:not([hidden])) #go{inset:max(4dvh,var(--top)) 4vw auto;width:auto;transform:none}
+footer{
+  position:absolute;left:calc(29% - 25%);width:50%;bottom:max(2.4dvh,var(--bottom));display:flex;justify-content:center;gap:1.4em;font-size:.82em
+}
+footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d06088}
+
+/* Too narrow for the text beside the gate: the name above it, the rest below */
+@media(max-aspect-ratio:145/100){
+  main{background:linear-gradient(#07060e00 62%,#07060ed9 84%),
+    url(scene.png?@@HASH@@) min(0px,max(100vw - 240.3dvh,var(--gate) - 187.4dvh)) bottom/cover #07131c}
+  h1{left:50%;top:calc(2.4dvh + var(--top));width:min(84dvh,90vw);transform:translateX(-50%)}
+  #go{left:50%;top:auto;bottom:calc(8dvh + var(--bottom));width:92%}
+  #bar{width:60vw;height:max(5px,.9dvh)}
+  footer{left:4%;width:92%}
+}
+@media(max-aspect-ratio:1/1){
+  main{--gate:50vw}
+  h1{top:calc(8dvh + var(--top))}
+}
+@media(pointer:coarse),(max-height:430px){#keys{display:none}}
+/* An iPhone on its side has little room, and one more thing to say. */
+@media(min-aspect-ratio:145/100) and (max-height:430px){
+  main:has(#home:not([hidden])) h1{top:32%}
+  main:has(#home:not([hidden])) #go{top:55%;gap:.55em}
+}
+
+/* The game, and the page over it until its first picture is there. That one is black, and the page goes dark with it. */
+#canvas{position:fixed;inset:0;width:100vw;height:100dvh;display:none;outline:none;touch-action:none;background:#000}
+.playing #canvas{display:block}
+.playing main{z-index:1;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.playing.opening main{opacity:1;visibility:visible;transition:none}
+.opening footer,.opening :is(#keys,#home){visibility:hidden}
+
+/* For the full screen. The program's own buttons leave this place free: below R, or in the middle of the lower edge if the screen is
+   upright (system/touch_controls.cpp). */
+#screen{
+  position:fixed;z-index:2;right:max(clamp(10px,2.4vw,40px),var(--right));top:max(2.5dvh,var(--top));width:42px;height:42px;
+  padding:0;border:1px solid #fff0bd9e;border-radius:12px;background:linear-gradient(#1b3642e8,#071722df);opacity:.48;transition:opacity .16s
+}
+#screen:is(:active,:hover,:focus-visible){opacity:1}
+body:not(.playing) #screen,.opening #screen{display:none}
+#screen::before{
+  content:"";position:absolute;inset:10px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda92' stroke-width='2.5'%3E%3Cpath d='M1.5 8V1.5H8 M12 1.5H18.5V8 M18.5 12V18.5H12 M8 18.5H1.5V12'/%3E%3C/svg%3E")
+}
+#screen[aria-pressed=true]::before{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda92' stroke-width='2.5'%3E%3Cpath d='M0 7H7V0 M13 0V7H20 M20 13H13V20 M7 20V13H0'/%3E%3C/svg%3E")
+}
+@media(any-pointer:coarse){#screen{margin-top:calc(clamp(40px,.75*min(14.5dvh,7.5vw),52px) + 10px)}}
+@media(any-pointer:coarse) and (max-aspect-ratio:1/1){#screen{inset:auto auto max(2.5dvh,var(--bottom)) calc(50% - 21px);margin:0}}
+/* A browser with its bars leaves less room below SELECT and START. */
+@media(any-pointer:coarse) and (min-aspect-ratio:1/2) and (max-aspect-ratio:1/1){#screen{bottom:max(5px,var(--bottom))}}

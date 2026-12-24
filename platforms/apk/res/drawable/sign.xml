@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign of the game, a key whose handle is the sign for infinity. The same as web/key.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24.56" android:translateY="22.17" android:scaleX="0.92" android:scaleY="0.92">
+        <path android:pathData="M28.5 24h7v18H46v6.5H35.5V52H43v6h-7.5v2.5L32 63.5l-3.5-3z" android:strokeWidth="5" android:strokeLineJoin="round" android:strokeColor="#1a0f12" android:fillColor="#1a0f12" />
+        <path android:pathData="M28.5 24h7v18H46v6.5H35.5V52H43v6h-7.5v2.5L32 63.5l-3.5-3z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:endX="0" android:startY="30" android:endY="64">
+                    <item android:offset="0" android:color="#ffd883" />
+                    <item android:offset="0.5" android:color="#f2b24b" />
+                    <item android:offset="1" android:color="#b9661f" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M57.0 20.0C57.0 23.8 54.9 27.3 52.1 28.9 49.4 30.6 46.4 30.5 43.8 29.7 41.2 28.8 39.1 27.3 37.2 25.5 35.3 23.8 33.6 21.9 32.0 20.0 30.4 18.1 28.7 16.2 26.8 14.5 24.9 12.7 22.8 11.2 20.2 10.3 17.6 9.5 14.6 9.4 11.9 11.1 9.1 12.7 7.0 16.2 7.0 20.0 7.0 23.8 9.1 27.3 11.9 28.9 14.6 30.6 17.6 30.5 20.2 29.7 22.8 28.8 24.9 27.3 26.8 25.5 28.7 23.8 30.4 21.9 32.0 20.0 33.6 18.1 35.3 16.2 37.2 14.5 39.1 12.7 41.2 11.2 43.8 10.3 46.4 9.5 49.4 9.4 52.1 11.1 54.9 12.7 57.0 16.2 57.0 20.0z" android:strokeWidth="13" android:strokeLineJoin="round" android:strokeColor="#1a0f12" />
+        <path android:pathData="M57.0 20.0C57.0 23.8 54.9 27.3 52.1 28.9 49.4 30.6 46.4 30.5 43.8 29.7 41.2 28.8 39.1 27.3 37.2 25.5 35.3 23.8 33.6 21.9 32.0 20.0 30.4 18.1 28.7 16.2 26.8 14.5 24.9 12.7 22.8 11.2 20.2 10.3 17.6 9.5 14.6 9.4 11.9 11.1 9.1 12.7 7.0 16.2 7.0 20.0 7.0 23.8 9.1 27.3 11.9 28.9 14.6 30.6 17.6 30.5 20.2 29.7 22.8 28.8 24.9 27.3 26.8 25.5 28.7 23.8 30.4 21.9 32.0 20.0 33.6 18.1 35.3 16.2 37.2 14.5 39.1 12.7 41.2 11.2 43.8 10.3 46.4 9.5 49.4 9.4 52.1 11.1 54.9 12.7 57.0 16.2 57.0 20.0z" android:strokeWidth="8.5" android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:endX="0" android:startY="6" android:endY="34">
+                    <item android:offset="0" android:color="#fff6d2" />
+                    <item android:offset="0.5" android:color="#ffcf6b" />
+                    <item android:offset="1" android:color="#c26f24" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M38.0 26.3C36.5 25.0 35.2 23.6 33.9 22.2 32.6 20.7 31.4 19.3 30.1 17.8 28.8 16.4 27.5 15.0 26.0 13.7" android:strokeWidth="12" android:strokeLineJoin="round" android:strokeColor="#1a0f12" />
+        <path android:pathData="M39.6 27.5C37.6 26.1 35.9 24.4 34.3 22.7 32.7 20.9 31.3 19.1 29.7 17.4 28.1 15.6 26.4 13.9 24.4 12.5" android:strokeWidth="8.5" android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:endX="0" android:startY="6" android:endY="34">
+                    <item android:offset="0" android:color="#fff6d2" />
+                    <item android:offset="0.5" android:color="#ffcf6b" />
+                    <item android:offset="1" android:color="#c26f24" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

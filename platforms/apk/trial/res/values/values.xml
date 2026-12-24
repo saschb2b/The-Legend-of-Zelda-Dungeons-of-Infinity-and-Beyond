@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a trial has instead, so that nobody takes it for the game itself -->
+<resources>
+    <string name="name">Beyond Trial</string>
+    <string name="log">Beyond Trial log</string>
+    <color name="air">#7a2f4c</color>
+    <color name="night">#1c0a14</color>
+</resources>

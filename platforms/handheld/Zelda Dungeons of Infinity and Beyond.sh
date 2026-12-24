@@ -22,7 +22,7 @@ LAUNCHER="$(readlink -f "${BASH_SOURCE[0]}")"
 # The updater of versions up to 2.2.4 brought this file here. If the device went off in the middle of it, its own script puts the
 # old version back, which has a launcher of its own.
 WORK="${GAMEDIR%/*}/.zeldadoi-beyond-update"
-if [ -f "$WORK/recovery.py" ]; then
+if [ -f "$WORK/transaction.json" ]; then
   python3 "$WORK/recovery.py" recover --game-dir "$GAMEDIR" || exit 1
   [ ! -f "$GAMEDIR/gmloadernext.aarch64" ] || exec bash "$LAUNCHER"
 fi
@@ -40,6 +40,8 @@ if grep -qi '# nintendo layout' <<< "$sdl_controllerconfig"; then
 fi
 # A file with other names for the buttons would count more than the line above.
 unset SDL_GAMECONTROLLERCONFIG_FILE
+# What log.txt and Options > About say about the device.
+export CFW_NAME CFW_VERSION DEVICE_NAME
 
 $GPTOKEYB "beyond.aarch64" &
 pm_platform_helper "$GAMEDIR/beyond.aarch64"

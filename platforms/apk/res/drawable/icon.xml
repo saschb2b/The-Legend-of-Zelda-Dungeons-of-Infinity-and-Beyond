@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7. Later ones cut out the shape that they want (drawable-v26). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <solid android:color="@color/night" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/sign" android:left="-14dp" android:top="-14dp" android:right="-14dp" android:bottom="-14dp" />
+</layer-list>

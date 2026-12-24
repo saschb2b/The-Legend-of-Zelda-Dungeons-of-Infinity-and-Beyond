@@ -1,0 +1,8 @@
+        <meta-data android:name="arguments" android:value="--time" />
+        <activity android:name="io.github.saschb2b.beyond.LogActivity" android:exported="true" android:label="@string/log"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
