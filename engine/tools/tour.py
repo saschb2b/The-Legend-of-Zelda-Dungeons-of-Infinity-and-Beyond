@@ -7,7 +7,8 @@ tour.py --pictures              also pictures: BUILD/tour/WALK/NAME.png, and she
 tour.py items --film            also a film: BUILD/tour/WALK/film.mp4
 tour.py --size 640x480          at this size. --quality 0 for the flat view
 tour.py --touch 3               with a finger on the buttons of a phone instead of a gamepad, 2400x1080 if no size is given. 3 is how many
-                                pixels one unit of its display has. --touch 2 --size 1280x720 is a shorter phone
+                                pixels one unit of its display has. --touch 2 --size 1280x720 is a shorter phone, and
+                                --touch 3:0:141:0:102 --size 1170x2532 one that is held upright and has a notch
 tour.py --list                  the walks and their pictures
 
 A walk is a line of words, one after the other:
@@ -46,7 +47,7 @@ def play(character, floor):
 
 
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'evening': None}  # walks that are another one in the flat view, or none
-HURRY = '''START&SELECT +12 =inventory_page_1_cell_0; SELECT +2 B +2 START +12 =playing B +2 B +2 SELECT +12 =pause_row_0 down~50 =pause_row_1 B&A +12 =playing
+HURRY = '''START&SELECT +12 =inventory_page_1_cell_0_in SELECT +2 B +2 START +12 =playing B +2 B +2 SELECT +12 =pause_row_0 down~50 =pause_row_1 B&A +12 =playing
         START +1 B +1 START +1 B +12 =playing Y +1 B +1 Y +12 =map B +20 =playing'''
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '
 MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give BombBag] [give Bombs 0 12] [give ArrowQuiver] [give Arrows 0 24]
@@ -109,6 +110,14 @@ WALKS = {
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped down*3 @gamepad-map down*5 @gamepad-reset A =asks_row_0 @restore down A @restored
         B =Controls_row_0 down A =buttons_row_1 @keyboard down*6 @keyboard-middle down*7 @keyboard-end A SELECT B B =menu_home'''),
+    # Somebody puts "Item" on Back, then on Confirm, and then "Previous bag" on Confirm. In every page X still does what the hint says, and L and R turn it
+    'third': ('book', MENU, '''
+        up up A R R R =options_Controls_row_0 A down A =waits +30 B +10 =says_Item_changed @on-b X =says_Item_restored A =waits +30 B +10 =says_Item_changed
+        B =Controls_row_0 X =asks_row_0 B =Controls_row_0 B =menu_home_row_3 @home-b X =menu_updates B =menu_home up A =menu_players @players-b X =menu_player_row_0 B =menu_players B =menu_home_row_2
+        up A =menu_setup_row_3 up A =menu_challenges_row_0 @challenges-b X =asks_row_0 B =challenges_row_0 B =menu_setup_row_2 up up @setup-b X =menu_setup_row_0 @random B =menu_home_row_1
+        down down A =options_Controls_row_0 A down A =waits +30 A +10 =says_Item_changed @on-a B =Controls_row_0 X =asks_row_0 B B =menu_home_row_3 @home-a X =menu_updates B =menu_home
+        A =options_Controls_row_0 A =buttons_row_1 down X =says_Item_restored down*6 A =waits +30 A +10 =says_Previous_bag_changed @bag-on-a B =Controls_row_0 L =options_Audio @tabs R =options_Controls
+        B =menu_home_row_3 up A =menu_players X =menu_player_row_0 right A =menu_rename =typed_Mira L =typed_Mir @letters A =typed_MirA B B B =menu_home'''),
     # The pause menu over a game
     'pause': (None, play(1, 6), THINGS + '''[give Bow] [set oHUD BossesDefeated 2] [set global Time_PlayingTotalSaved 2520000000] [set global StartingGear 4] [room 3] [clear] +20
         SELECT +8 =pause_row_0 @pause down @options-row down @controls-row down @start-over-row down @title-row down @desktop-row
@@ -129,15 +138,21 @@ WALKS = {
         right A right =action_1 A +12 @used down =cell_7 @items-empty right right =cell_9 right =cell_9
         down =page_2_cell_3 @bag-pendants left =cell_2 @bag-food left =cell_1 @bag-treasure up =page_3_cell_3 up right A =action_0 @treasure-gem right =action_1 B down down =page_2_cell_2 left left left =page_0_cell_5 @gear-quiver
         up up left =page_0_cell_0 @gear-sword A =page_0_cell_0 down @gear-tunic right right =page_1_cell_5 L =page_0 L =page_5 @pendants A =action_2 @pendant-drop B R =page_0 R =page_1 B +10 =playing'''),
+    # With "Item" on Back, and then with "Inventory" on Confirm
+    'items-third': (None, play(0, 6), MANY_THINGS + '''
+        SELECT +8 =pause_row_0 down down A =buttons_row_1 down A =waits +30 B +10 =says_Item_changed B =pause_row_2 B +10 =playing
+        START +8 =inventory_page_1_cell_0 @items-b right =cell_1_in_hand_-1 X =cell_1_in_hand_6 A =action_0 B =cell_1_in_hand_6 B +10 =playing
+        SELECT +8 =pause_row_0 down down A =buttons_row_1 up*4 =buttons_row_9 A =waits +30 A +10 =says_Inventory_changed B B +10 =playing
+        A +8 =inventory_page_1 A =action_0 @actions B =page_1_cell_0 X =in_hand_5 R =page_2 START =page_2 B +10 =playing'''),
     # The same in the window of the flat view
     'items-flat': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second X @items-equipped A =action_0 @items-actions right =action_2 @items-drop right =action_3 @items-info A @info B +10 =page_1_cell_1
         down @items-row right A =action B L =page_0 @gear right right @gear-tunic A @gear-actions B L @pendants L @food L =page_3 @treasure right @treasure-gem L =page_2 @bags right A =page_3 START +10 =playing'''),
     # Somebody who presses several buttons at once, holds them, and doesn't wait for anything
     'hurry': (None, play(0, 6), MANY_THINGS + '''
-        START&Y =inventory_page_1_cell_0; right~40 =cell_1; down&right =cell_2; A&right =cell_3_action_0 A&B =cell_3; L&R =page_1_cell_3; down&right~40 =cell_4; X&A =cell_4_action_0 B&START +1 Y +12 =map B +1 ''' + HURRY),
+        START&Y =inventory_page_1_cell_0_in right~40 =cell_1_in down&right =cell_2_in A&right =cell_3_action_0 A&B =cell_3_in L&R =page_1_cell_3_in down&right~40 =cell_4_in X&A =cell_4_action_0 B&START +1 Y +12 =map B +1 ''' + HURRY),
     'hurry-flat': (None, play(0, 6), MANY_THINGS + '''
-        START&Y =inventory_page_1_cell_0; right~40 =cell_1; down&right =cell_7; A&right =cell_8; A&B =playing L&R X&A ''' + HURRY),
+        START&Y =inventory_page_1_cell_0_in right~40 =cell_1_in down&right =cell_7_in A&right =cell_8_in A&B =playing L&R X&A ''' + HURRY),
     # The save of an older version had more than there is room for
     'items-overflow': (None, play(0, 6), '''[give Bow 1] [give Hookshot] [give Potion 2] [give Rod 2] [give Boomerang] [call NovaInventory_AddSlot] [call NovaInventory_AddSlot] [call NovaInventory_AddSlot]
         [set global Inventory.Bags.5.Slots.15.ItemClass 9] [set global Inventory.Bags.5.Slots.15.ItemIndex 0] [set global Inventory.Bags.5.Slots.15.Amount 1]
@@ -164,14 +179,17 @@ WALKS = {
     'notice': (None, play(0, 6), '''[room 2] [clear] +40 [call NovaUI_Say notice] +50 @notice A +20 =playing'''),
     # Nobody in the game offers this any more
     'chess': (None, play(0, 6), '''[room 3] [clear] +20 [spawn oChessBoard] +20 @board A +8 @chosen up up A +8 @moved X +30 @resign'''),
-    'saved': (None, ('2 play 2\n16 save 4', 320), THINGS + '''@tent [spawn oSave] +10 =saved_row_0 @saved down =row_1 @saved-desktop up A +60 =Room'''),
+    'saved': (None, ('2 play 2\n16 save 4', 320), THINGS + '''@tent [spawn oSave] +10 =saved_row_0 @saved down =row_1 @saved-title down =row_2 @saved-desktop up up
+        A +20 =playing @goes-on [spawn oSave] +10 =saved_row_0 B +20 =playing [spawn oSave] +10 =saved_row_0 down =row_1 A +60 =Room'''),
     # Somebody finds a bag, fills it, eats, looks at the map and stops at the tent. For a film: tour.py evening --film
     'evening': (None, play(0, 5), '''[room 4] [clear] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give Bow 1] [give Hookshot] [give Potion 1] [give Boomerang] [give Food 3] [give Map] [give Compass]
         [give Rupee 0 128] [give HeartPiece 0 2] [give Heart 0 -2] [spawn oItem_FoodBag 0 -40] [spawn oItem_Food 36 -40] +150
         < +30 up~40 +50 @bag A +12 right~36 +50 @food A +24
         START +36 =inventory_page_1_cell_0 right +14 X +30 @hand down +10 down +10 right +34 =page_2_cell_2 @bags A +16 =page_4_cell_0 right +20 @chosen A +12 right +16 @actions A +50 @eaten B +24 =playing
-        Y +100 =map @map B +24 =playing [save 6] +230 =playing down~4 right~80 +20 @tent A +40 @question A +90 =saved_row_0 @saved +20 A +60 =Room +720 >'''),
+        Y +100 =map @map B +24 =playing [save 6] +230 =playing down~4 right~80 +20 @tent A +40 @question A +90 =saved_row_0 @saved +20 down +20 A +60 =Room +720 >'''),
     # The run that was saved there, with the picture of the tent
+    'kept': ('saved', MENU, '''=home_row_0_Continue A +300 =rupees_347 [give Rupee 0 100] +60 =rupees_447 SELECT +8 =pause_row_0 up up =row_4 @title-row A @quit-title down A +80 =Room
+        A =home_row_0_Continue A +300 =rupees_347 SELECT +8 down down down =row_3 A @start-over B B +10 =playing [let oLink UpdateState 4] +600 @over down A +120 =Room A =home_row_0_New_adventure @home'''),
     'continue': ('saved', MENU, '''=menu_home_row_0 @home down down A =menu_players @players X =menu_player @player B B up up A +300 =playing @playing'''),
 }
 PRESS = 3  # steps that a button is held
@@ -179,21 +197,49 @@ PACE = 8   # steps from one press to the next
 REST = 26  # steps until a picture
 
 
-NOTES = """## A picture with depth
+NOTES = """<p align="center"><img src="https://example.org/a.jpg" width="640" alt="Link stands in the forest below the castle, in the rain"></p>
 
-Every floor stands in its own light now.
+<h2 align="center">A picture with depth</h2>
 
-- **All pages** are new, from the first menu to the [credits](https://example.org), and every letter can be read on a small screen
-- The map shows the floors
+<p align="center">Every floor stands in its own light now, and the way into the castle begins on the title.</p>
 
-## Corrections
+<p align="center">Report bugs and share ideas on <a href="https://example.org/issues">GitHub</a>.</p>
 
-- A door no longer closes twice
-- The sound goes on after a pause"""
+---
+
+## ✨ Highlights
+
+### The HD-2D view.
+
+<p align="center"><img src="https://example.org/b.jpg" width="640" alt="A room of the castle with two torches"></p>
+
+Every room is a small lit model that you see from a slant, and Link walks through it as the pixel drawing of the game. The flat picture is one switch away, under **Options > Display** ([how](https://example.org/a.md)).
+
+### A saved adventure stays.
+
+It is there until the next Save Tent, a new adventure, your death or your victory.
+
+## 🧭 Everything else
+
+The [changelog](https://example.org/CHANGELOG.md) has every entry in full.
+
+<details markdown>
+<summary><b>Title, menus, map and status</b> (2)</summary>
+
+- All menus are new, in one look and in the right shape on every screen, from the first page to the credits.
+- The map is ink on parchment.
+
+</details>
+
+## 🔧 Fixes
+
+- A door no longer closes twice.
+- The letter Z is there in the names of items."""
 
 
 class Versions(BaseHTTPRequestHandler):
-    """In place of GitHub: nothing new, and this only after a while, then a new version whose file comes slowly, then an error."""
+    """In place of GitHub: nothing new, and this only after a while, then new versions whose file comes slowly, then an error. The newest one is a
+    beta, which only a program hears of that is one itself (BEYOND_VERSION, engine/docs/PLATFORMS.md)."""
     asked, package = 0, b''
 
     def log_message(self, *_):
@@ -213,8 +259,9 @@ class Versions(BaseHTTPRequestHandler):
             return
         Versions.asked += 1
         file = {'state': 'uploaded', 'size': len(self.package), 'digest': 'sha256:' + '0' * 64, 'browser_download_url': f'http://localhost:{self.server.server_port}/file'}
-        files = [file | {'name': f'Dungeons-of-Infinity-and-Beyond-{end}.zip'} for end in ('Linux', 'v99.1.0-Patch-Installer')]
-        answer = json.dumps([{'tag_name': 'v99.1.0', 'body': NOTES, 'assets': files}] if Versions.asked == 2 else []).encode()
+        new = [{'tag_name': tag, 'body': NOTES, 'assets': [file | {'name': f'Dungeons-of-Infinity-and-Beyond-{end}.zip'} for end in ('Linux', f'{tag}-Patch-Installer')]}
+               for tag in ('v99.2.0-beta.10', 'v99.1.0')]
+        answer = json.dumps(new if Versions.asked == 2 else []).encode()
         if Versions.asked == 1:
             time.sleep(1.5)
         self.send_response(200 if Versions.asked < 3 else 500)
@@ -282,15 +329,16 @@ def play_and_listen(call, data):
 
 def fingers(given, folder):
     """Where the buttons lie on this touch screen, in pixels of the window. The game's part of it has 16:9 and lies in its middle. An
-    upright window gives it 4:3, the buttons are below it, and both together lie there."""
+    upright window gives it 4:3, the buttons are below it, and both together lie there, or below a notch."""
     _, told = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
     places = {name: (float(x), float(y), float(width)) for name, x, y, width in re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+)', re.search(r'\[stage\] 30 (.*)', told)[1])}
     width, height = map(int, given.size.split('x'))
     left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
     if height >= width:
-        buttons = min(height * 0.52, float(given.touch) * 430)
+        density, _, notch = [*map(float, given.touch.split(':')), 0, 0][:3]
+        buttons = min(height * 0.52, density * 430)
         high = min(width * 3 / 4, height - buttons)
-        left, top = (width - high * 4 / 3) / 2, (height - high - buttons) / 2
+        left, top = (width - high * 4 / 3) / 2, max(notch, (height - high - buttons) / 2)
     x, y, wide = places.pop('pad')
     places |= {'up': (x, y - wide * 0.3), 'down': (x, y + wide * 0.3), 'left': (x - wide * 0.3, y), 'right': (x + wide * 0.3, y)}
     places['TAP'] = (width / 2 - left, height / 3 - top)

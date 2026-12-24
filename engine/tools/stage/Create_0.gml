@@ -57,6 +57,14 @@ function Run(words) {
         case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
     }
     if (!instance_exists(oLink)) throw "the adventure has not begun";
+    if (words[1] == "free") {  // and a command: only while he can walk, for a game that plays itself
+        var state = State();
+        // Once a door has taken him, the room behind him goes to sleep a second later, with everybody who is in it then
+        var leaves = oCamera.RoomTransition != NONE;
+        if (global.Paused || leaves || string_pos("playing", state) != 1 || (oLink.State != LinkState.Standing && oLink.State != LinkState.Walking))
+            return "not now, " + string_copy(state, 1, string_pos(";", state) - 1) + ", state " + string(oLink.State) + (global.Paused ? ", paused" : "") + (leaves ? ", in a door" : "");
+        array_delete(words, 1, 1);
+    }
     switch (words[1]) {
         case "floor": return GoFloor(real(words[2]), true);
         case "save": return GoFloor(real(words[2]), false);
@@ -134,6 +142,7 @@ function GoRoom(name) {
     var target = global.Level.Rooms[index];
     var middle_x = target.x + target.width / 2;
     var middle_y = target.y + target.height / 2;
+    var from = { x: oLink.x, y: oLink.y, room: global.CurrentRoomIndex };
     // He goes first: leaving a room deactivates everything still inside it.
     with (oLink) { x = middle_x; y = middle_y; HitBox.x = x; HitBox.y = y; }
     if (global.CurrentRoomIndex != index) oCamera.SetToRoomIndex(index, true);
@@ -146,11 +155,18 @@ function GoRoom(name) {
                 x = middle_x + lengthdir_x(distance, angle);
                 y = middle_y + lengthdir_y(distance, angle);
                 FloorLevel = GetFloorLevelID(x, y);
-                free = !place_meeting(x, y, oWall) && !OnWaterTile(global.TMID_Floor_Lower, x, y);
+                // Behind the walls there is nothing at all, and from there he would walk off the floor's grid. In their doors he would belong to no room
+                var inside = point_in_rectangle(x, y, target.x + 24, target.y + 24, target.x + target.width - 24, target.y + target.height - 24);
+                var floor_here = tilemap_get_at_pixel(global.TMID_Floor_Upper, x, y) > 0 || tilemap_get_at_pixel(global.TMID_Floor_Lower, x, y) > 0;
+                free = inside && floor_here && !place_meeting(x, y, oWall) && !OnWaterTile(global.TMID_Floor_Lower, x, y);
             }
         }
     }
-    Settle(index);
+    if (!free) { // some floors have a room that was never built
+        with (oLink) { x = from.x; y = from.y; FloorLevel = GetFloorLevelID(x, y); }
+        if (from.room != index) oCamera.SetToRoomIndex(from.room, true);
+    }
+    Settle(free ? index : from.room);
     if (!free) throw "no free floor in room " + string(index);
     return "room " + string(index);
 }
@@ -591,7 +607,7 @@ function State() {
     if (room != Room_Dungeon || !instance_exists(oLink)) return room_get_name(room);
     var text = "playing";
     if (instance_exists(oMenu_Game)) text = PauseState();
-    else if (instance_exists(oInventory)) text = "inventory page " + string(oInventory.Page) + " cell " + string(oInventory.Cell) + (oInventory.MenuEnable ? " action " + string(oInventory.MenuSelectionIndex) : "");
+    else if (instance_exists(oInventory)) text = "inventory page " + string(oInventory.Page) + " cell " + string(oInventory.Cell) + (oInventory.MenuEnable ? " action " + string(oInventory.MenuSelectionIndex) : "") + " in hand " + string(global.Inventory.SlotEquiped[1]);
     else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos);
     else if (instance_exists(oMap)) text = "map";
     else if (instance_exists(oDialogueBox)) text = "dialogue";
@@ -611,7 +627,7 @@ function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
-    return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
+    return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "");
 }
 function PauseState() {
@@ -620,7 +636,7 @@ function PauseState() {
 }
 function OptionsState(options) {
     var tab = "options " + options.tabs[options.tab];
-    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : "");
+    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : " says " + options.notice);
     var device = options.tabs[options.tab] == "About" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + options.notice : "";
     return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
 }

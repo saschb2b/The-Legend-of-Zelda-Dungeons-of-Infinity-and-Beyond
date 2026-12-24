@@ -17,6 +17,7 @@ Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right."""
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -26,6 +27,11 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -44,7 +50,27 @@ def forget_blind(out):
     return bool(blind)
 
 
+@contextlib.contextmanager
+def alone(out):
+    """One build at a time in a folder. Two at once leave a wrong record in ninja's list of headers. It stops reading there from then on, so it
+    forgets most of the list and compiles nearly everything again each time. Such a list goes, and the next build makes a whole one."""
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / 'build.lock').open('w') as lock:
+        if fcntl:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if 'premature end of file' in (out / 'build.txt').read_text(errors='replace'):
+                (out / '.ninja_deps').unlink(missing_ok=True)
+
+
 def build(given):
+    with alone(given.build):
+        build_alone(given)
+
+
+def build_alone(given):
     out = given.build
     stage = [sys.executable, str(ROOT / 'engine/tools/stage.py'), str(ROOT / 'game'), str(out / 'stage')]
     subprocess.run(stage + (['--original', str(given.original)] if given.original else []), check=True)

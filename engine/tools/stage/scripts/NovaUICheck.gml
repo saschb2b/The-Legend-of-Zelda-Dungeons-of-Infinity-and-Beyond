@@ -22,6 +22,7 @@ function NovaUI_Check() {
     NovaUI_CheckHearts();
     NovaUI_CheckHeartRows();
     NovaUI_CheckBehind();
+    NovaUI_CheckPageButtons();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
@@ -175,8 +176,8 @@ function NovaUI_CheckHearts() {
     for (var i = 0; i < array_length(parts); i++) NovaUI_CheckThat(string(parts[i][0]) + " of a heart", NovaUI_Quarters(parts[i][0]), parts[i][1]);
 }
 
-// They have their usual size and stand ten in a row, unless the eye wants them larger. Then a row never needs more room than there is, and
-// they lose at most a tenth of their size to it, as long as five of them fit
+// They have their usual size and stand ten in a row, unless the eye wants them larger. Then a row never needs more room than there is, eight
+// are one row wherever they fit, and they are as large as that allows
 function NovaUI_CheckHeartRows() {
     var usual = 9.8;
     for (var width = 60; width <= 200; width += 7) {
@@ -186,8 +187,9 @@ function NovaUI_CheckHeartRows() {
             if (seen <= usual) NovaUI_CheckThat(what, string(rows.columns) + " of " + string(rows.step), "10 of " + string(usual));
             else {
                 NovaUI_CheckThat(what + " fit", rows.columns * rows.step <= width + 0.01, true);
-                NovaUI_CheckThat(what + " are as large as they can be", rows.step >= min(seen * 0.9, width / 5) - 0.01, true);
-                NovaUI_CheckThat(what + " in a row", rows.columns >= 5 && rows.columns <= 10 && rows.columns != 9, true);
+                NovaUI_CheckThat(what + " are as large as they can be", rows.step >= min(seen, width / rows.columns) - 0.01, true);
+                NovaUI_CheckThat(what + " in a row", rows.columns == 10 || rows.columns == min(8, floor(width / usual)), true);
+                if (rows.columns == 10) NovaUI_CheckThat(what + " hardly get smaller for ten", rows.step >= seen * 0.93, true);
             }
         }
     }
@@ -214,4 +216,43 @@ function NovaUI_CheckBehindOne(who, layout, scale, body, wanted) {
     NovaStatus_LookBehind(status, layout, scale);
     NovaUI_CheckThat("hearts in front of " + who + " turn clear", status.halves[1].waits > 0, wanted);
     NovaUI_CheckThat("the word in front of " + who + " turns clear", status.corner.waits > 0, wanted);
+}
+
+// Whatever actions a player puts on whatever buttons and keys, one after the other: a page has three free ones besides those that it needs
+function NovaUI_CheckPageButtons() {
+    var verbs = ["item", "nova_bag_previous", "nova_bag_next", "inventory", "action", "sword", "map"];
+    for (var device = 0; device < 2; device++) {
+        var pad = device == Input_Index.Gamepad;
+        var profile = NovaRemap_Profile(device);
+        var before = input_profile_export(profile,, false);
+        var choices = NovaRemap_Choices(device);
+        for (var i = 0; i < array_length(verbs); i++) {
+            for (var j = 0; j < array_length(choices); j++) {
+                var value = is_string(choices[j]) ? ord(choices[j]) : choices[j];
+                NovaRemap_Swap(verbs[i], pad ? input_binding_gamepad_button(value) : input_binding_key(value), device);
+                NovaUI_CheckPageButtonsOf(profile, false);
+                if (pad) NovaUI_CheckPageButtonsOf(profile, true);
+            }
+        }
+        input_profile_import(before, profile);
+    }
+    NovaPage_Forget();
+}
+
+// They are not in the way of each other either, they lie on a touch screen, and a button that the player has chosen stays if it can
+function NovaUI_CheckPageButtonsOf(profile, glass) {
+    var verbs = ["item", "nova_bag_previous", "nova_bag_next"];
+    var buttons = NovaPage_Choose(profile, glass);
+    var taken = NovaPage_Taken(profile);
+    for (var i = 0; i < 3; i++) {
+        var button = variable_struct_get(buttons, verbs[i]);
+        var chosen = input_binding_get(verbs[i], 0, 0, profile);
+        var key = NovaRemap_Key(button.binding);
+        var what = "\"" + verbs[i] + "\" on " + NovaRemap_Key(chosen) + ", in pages on " + key;
+        NovaUI_CheckThat(what + ", is free", array_contains(taken, key), false);
+        NovaUI_CheckThat(what + ", stays", button.own, NovaPage_IsFree(chosen, NovaPage_Taken(profile), glass));
+        if (button.own) NovaUI_CheckThat(what + ", is the player's", key, NovaRemap_Key(chosen));
+        if (glass) NovaUI_CheckThat(what + ", can be touched", NovaTouch_Of(button.binding) >= 0, true);
+        array_push(taken, key);
+    }
 }
