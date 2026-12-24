@@ -30,14 +30,14 @@ void check_right() {
     check(read({"--from", "http://localhost:8080/a.zip"}, options, error), "an address of this computer: " + error);
 
     good = read({"--saves", "s", "--screen", "1280x960", "--seed", "4294967295", "--steps", "600", "--input", "10:0:20,30:15:31", "--shots",
-                 "0,5,599", "--shots-to", "pictures", "--set", "oLink.x=-1.5@7", "--set", "oNova.hp=3@0", "--game", "oracle.droid", "--fast",
+                 "0,5,599", "--shots-to", "pictures", "--kinds", "--set", "oLink.x=-1.5@7", "--set", "oNova.hp=3@0", "--game", "oracle.droid", "--fast",
                  "--additions", "our.pack", "--install", "zeldadoi.zip", "--hidden", "--mute", "--strict", "--time", "--count", "--window", "folder with spaces"}, options, error);
     check(good, "all options: " + error);
     check(options.saves == "s" && options.width == 1280 && options.height == 960 && options.window, "saves and window");
     check(options.seeded && options.seed == 4294967295u && options.steps == 600, "seed and steps");
     check(options.scripted && options.input.size() == 2, "presses");
     if (options.input.size() == 2) check(options.input[1].begin == 30 && options.input[1].button == 15 && options.input[1].end == 31, "the second press");
-    check(options.shots == std::vector<int64_t>{0, 5, 599} && options.shots_to == "pictures", "pictures");
+    check(options.shots == std::vector<int64_t>{0, 5, 599} && options.shots_to == "pictures" && options.kinds, "pictures");
     check(options.changes.size() == 2, "changes");
     if (options.changes.size() == 2) {
         const Options::Change& change = options.changes[0];

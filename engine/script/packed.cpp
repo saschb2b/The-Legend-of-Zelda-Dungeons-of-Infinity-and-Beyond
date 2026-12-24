@@ -192,6 +192,62 @@ void Packer::end(size_t start, uint8_t code, uint32_t count) {
     write_size(write_size(at + 1, count), static_cast<uint32_t>(size));
 }
 
+// First the texts, then for each shape its names, then how many bytes the values have, and these as they are.
+std::vector<uint8_t> write_packed(const Value& value, const Memory& memory) {
+    std::vector<uint8_t> bytes;
+    const std::shared_ptr<const Packed> packed = memory.find_packed(value);
+    if (!packed) return bytes;
+    const auto add_size = [&](size_t size) {
+        uint8_t written[5];
+        bytes.insert(bytes.end(), written, write_size(written, static_cast<uint32_t>(size)));
+    };
+    const auto add_text = [&](std::string_view text) {
+        add_size(text.size());
+        bytes.insert(bytes.end(), text.begin(), text.end());
+    };
+    add_size(packed->texts.size());
+    for (const Ref<Text>& text : packed->texts) add_text(*text);
+    add_size(packed->shapes.size());
+    for (const Shape* shape : packed->shapes) {
+        add_size(shape->size());
+        for (size_t place = 0; place < shape->size(); place++) add_text(memory.names.text(shape->name(place)));
+    }
+    add_size(packed->bytes.size());
+    bytes.insert(bytes.end(), packed->bytes.begin(), packed->bytes.end());
+    return bytes;
+}
+
+bool read_packed(Memory& memory, Bytes bytes, Value& value) {
+    size_t at = 0;
+    const auto take_size = [&] {
+        uint32_t size = 0;
+        for (int shift = 0; shift < 32; shift += 7) {
+            const uint32_t byte = bytes.u8(at++);  // 0 behind the end
+            size |= (byte & 0x7F) << shift;
+            if (byte < 0x80) break;
+        }
+        return size;
+    };
+    const auto take_text = [&]() -> std::string_view {
+        const size_t size = take_size();
+        const Bytes text = bytes.part(at, size);
+        at += size;
+        return {reinterpret_cast<const char*>(text.data), text.size};
+    };
+    const auto packed = std::make_shared<Packed>(memory);
+    for (uint32_t left = take_size(); left > 0 && at < bytes.size; left--) packed->texts.push_back(make_text(take_text()));
+    for (uint32_t left = take_size(); left > 0 && at < bytes.size; left--) {
+        Shape* shape = &memory.shapes.empty();
+        for (uint32_t names = take_size(); names > 0 && at < bytes.size; names--) shape = &memory.shapes.add(*shape, memory.names.number(take_text()));
+        packed->shapes.push_back(shape);
+    }
+    const uint32_t size = take_size();
+    if (size == 0 || at > bytes.size || size != bytes.size - at) return false;
+    packed->bytes.assign(bytes.data + at, bytes.data + bytes.size);
+    value = Opener(packed, 0).take_value();
+    return true;
+}
+
 Value Packer::open() {
     packed_->bytes.assign(bytes_.get(), bytes_.get() + size_);
     bytes_.reset();

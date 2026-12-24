@@ -87,6 +87,13 @@ bool Memory::copy_packed(Value& value) {
     return true;
 }
 
+std::shared_ptr<const Packed> Memory::find_packed(const Value& value) const {
+    const Slot& slot = value.slot();
+    if (slot.kind < Kind::kArray || !static_cast<const Container*>(slot.counted)->is_packed) return nullptr;
+    const PackedPlace& from = packed_.find(static_cast<const Container*>(slot.counted))->second;
+    return from.place == 0 ? from.packed : nullptr;
+}
+
 void unpack(Container& container) {
     std::unordered_map<const Container*, Memory::PackedPlace>& all = container.memory.packed_;
     const auto found = all.find(&container);

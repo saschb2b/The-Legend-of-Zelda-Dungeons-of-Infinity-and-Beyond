@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
 #include "library/engine.h"
@@ -41,6 +42,7 @@ bool Play::start(const Program& program, std::string& error) {
     }
     engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, options);
     Engine& engine = *engine_;
+    engine.about.version = version();
 
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.
     const bool compared = options.counted() && !options.time;
@@ -95,6 +97,8 @@ void Play::stop() {
     drawing_.stop();
 }
 
+AboutProgram& Play::about() { return engine_->about; }
+
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }
 
 void Play::step(int64_t number) {
@@ -121,6 +125,15 @@ bool Play::draw() {
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
     drawing_.graphics.suspend();
     return true;
+}
+
+// The game must not notice that it draws a second time.
+void Play::draw_kinds() {
+    const Random random = engine_->random;
+    engine_->hd_view.show_kinds(true);
+    draw();
+    engine_->hd_view.show_kinds(false);
+    engine_->random = random;
 }
 
 // --set

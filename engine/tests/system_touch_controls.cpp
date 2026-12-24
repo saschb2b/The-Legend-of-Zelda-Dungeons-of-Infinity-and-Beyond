@@ -464,6 +464,73 @@ void check_looks() {
     }
 }
 
+// A button that the game has no use for fades away, and so long its place belongs to something else.
+void check_aside() {
+    Rig rig;
+    constexpr uint32_t kBit = kBits[Controls::kStart];
+    const auto see = [&](double time, bool aside, int control = Controls::kStart) {
+        if (aside) rig.touch.set_aside(Controls::kStart);
+        float opacity = 0;
+        for (const Controls::Piece& piece : rig.touch.pieces(time)) {
+            if (piece.place == control || piece.place == control + 10) opacity = std::max(opacity, piece.opacity);
+        }
+        return opacity;
+    };
+    check(see(0, false) == 0.48f, "START is there");
+    rig.down(1, Controls::kStart);
+    rig.expect(kBit, kBit, "and pressed");
+    see(1, true);
+    rig.expect(0, 0, "what is set aside is let go");
+    const float half = see(1.05, true);
+    check(half > 0.1f && half < 0.4f, "it fades: " + std::to_string(half));
+    check(see(1.15, true) == 0, "it is away");
+    check(see(1.15, true, Controls::kSelect) == 0.48f && see(1.15, true, Controls::kA) == 0.48f, "the others stay");
+    check(!rig.down(2, Controls::kStart), "a finger there does not belong to the buttons");
+    check(rig.move(1, Controls::kStart), "the old one still does");
+    rig.down(3, Controls::kSelect);
+    rig.move(3, Controls::kStart);
+    rig.expect(0, kBits[Controls::kSelect], "but nothing is pressed there");
+
+    check(see(2, false) == 0 && see(2.2, false) == 0, "it does not come back at once");
+    check(see(2.25, true) == 0 && see(2.6, true) == 0, "because the next message may follow");
+    check(see(3, false) == 0 && see(3.25, false) == 0, "it waits again");
+    const float back = see(3.3, false);
+    check(back > 0.1f && back < 0.48f && see(3.4, false) == 0.48f, "then it comes back: " + std::to_string(back));
+    rig.expect(0, 0, "fingers that were there all the time press nothing");
+    rig.touch.release_all();
+
+    see(4, true);
+    check(see(4.2, true) == 0 && see(5, false) == 0, "away once more");
+    rig.down(1, Controls::kStart);
+    rig.expect(kBit, kBit, "it works before it is seen");
+    see(5.1, false);
+    check(see(5.15, false) == 1, "and is seen as soon as it is pressed");
+
+    rig.touch.hide();
+    rig.touch.set_aside(Controls::kStart);
+    rig.down(1, Controls::kA);
+    check(see(6, false) == 0.48f, "what was said while there are no buttons is forgotten");
+    rig.touch.hide();
+    rig.down(1, Controls::kA);
+    check(see(7, true) == 0 && see(7, true, Controls::kA) == 0.48f, "buttons that come during a message come without it");
+
+    const Place right = rig.on_pad(0, 0.3);
+    rig.touch.release_all();
+    rig.touch.down(1, right.x, right.y);
+    rig.expect(kRight, kRight, "the D-pad");
+    rig.touch.set_aside(Controls::kPad);
+    check_same(rig.touch.pieces(8).back().place, 24, "it begins to go");
+    rig.touch.move(1, right.x, right.y + 1);
+    rig.expect(0, 0, "is let go too");
+    check(!rig.touch.down(2, right.x, right.y), "and leaves its place");
+
+    TouchScreen still = kPhone;
+    still.still = true;
+    rig.touch.set_screen(still);
+    see(10, false);
+    check(see(11, true) == 0 && see(11.1, false) == 0 && see(11.4, false) == 0.48f, "with less movement it only waits");
+}
+
 // The parts of a button with a word have to fit together without a gap, and none may lie on another, because they are not opaque.
 void check_parts() {
     const TouchScreen screens[] = {
@@ -586,10 +653,14 @@ void check_random_fingers(int steps) {
         check(((held.now | held.begun) & ~all) == 0, "step " + std::to_string(step) + ": buttons that are not there");
         pressed += held.now != 0;
         if (step % 16 == 0) {
+            const uint32_t aside = chance.number(4 * Controls::kControls);
+            if (aside < Controls::kControls) touch.set_aside(static_cast<Controls::Control>(aside));
             for (const Controls::Piece& piece : touch.pieces(step / 60.0)) {
                 if (piece.opacity >= 0 && piece.opacity <= 1.0001f && piece.place >= 0 && piece.place < 29 && piece.width > 0) continue;
                 check(false, "step " + std::to_string(step) + ": a piece that cannot be drawn");
             }
+            const uint32_t gone = aside < Controls::kPad ? kBits[aside] : aside == Controls::kPad ? Controls::kDirections : 0;
+            check((touch.take().now & gone) == 0, "step " + std::to_string(step) + ": a button that is set aside is held");
         }
         if (failures > 20) return;
     }
@@ -607,6 +678,7 @@ int main() {
     check_pad();
     check_lost_releases();
     check_looks();
+    check_aside();
     check_parts();
     check_random_fingers(1000000);
     return result();

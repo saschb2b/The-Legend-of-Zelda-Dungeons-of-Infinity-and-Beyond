@@ -27,8 +27,19 @@ std::string today() {
 
 Arrival::Arrival(Request request) : request_(std::move(request)), start_({request_.folder, request_.fingers}) {}
 
-bool Arrival::is_there(const std::string& folder, const OriginalGame& original) {
-    return file_size(folder + "/" + Files::kPackage) == original.size;
+bool Arrival::is_there(const Request& request) { return file_size(request.folder + "/" + Files::kPackage) == request.original.size; }
+
+bool Arrival::is_right(const Request& request) {
+    FileReader file;
+    if (!file.open(request.folder + "/" + Files::kPackage)) return false;
+    Sha256 checksum;
+    std::vector<uint8_t> piece(kPiece);
+    for (uint64_t at = 0; at < file.size(); at += piece.size()) {
+        piece.resize(static_cast<size_t>(std::min<uint64_t>(kPiece, file.size() - at)));
+        if (!file.read(at, piece.data(), piece.size())) return false;
+        checksum.add({piece.data(), piece.size()});
+    }
+    return checksum.finish() == request.original.checksum;
 }
 
 void Arrival::press() { start_.pressed(Clock::now()); }
@@ -66,7 +77,7 @@ void Arrival::begin() {
     setup_.reset();
     make_folder(request_.folder, error);
     if (!lock_.take(request_.folder)) return start_.failed(FirstStart::Failure::kBusy, Clock::now());
-    if (is_there(request_.folder, request_.original)) {  // the other program has brought it
+    if (is_there(request_)) {  // the other program has brought it
         done_ = true;
         return;
     }

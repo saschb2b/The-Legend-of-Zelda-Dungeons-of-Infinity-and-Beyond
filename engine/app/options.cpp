@@ -22,6 +22,7 @@ const char* const kHelp =
     "  --screen WxH            a window of this size\n"
     "  --window                a window instead of the full screen\n"
     "  --mute                  no sound\n"
+    "  --version               say which version this is, and end\n"
     "\n"
     "For tests, steps count from 0 and 60 of them are a second:\n"
     "  --seed N                random numbers begin with N\n"
@@ -37,6 +38,7 @@ const char* const kHelp =
     "                          a finger lies on this pixel from step DOWN until before step UP\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
+    "  --kinds                 also save as kinds_N.png what everything on these pictures is, each kind in a colour of its own\n"
     "  --film FIRST:LAST[:EVERY] FILE\n"
     "                          write the pictures after these steps, or after every few of them, into one file as they are, 4 bytes\n"
     "                          for each pixel: red, green, blue, alpha. FILE - is the standard output\n"
@@ -153,8 +155,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
     };
     constexpr Switch kSwitches[] = {
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
-        {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count},
-        {"--interpret", &Options::interpret}, {"--help", &Options::help},
+        {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
+        {"--interpret", &Options::interpret}, {"--help", &Options::help}, {"--version", &Options::version},
     };
     struct Setting {
         const char* name;

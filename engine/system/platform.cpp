@@ -60,6 +60,16 @@ EM_JS(void, vibrate, (double strength), {
 std::string system_language() { return first_locale(false); }
 std::string system_region() { return first_locale(true); }
 
+std::string system_name() { return SDL_GetPlatform(); }
+
+void show_box(const std::string& title, const std::string& text) {
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), nullptr);
+}
+
+void open_page(const std::string& address) {
+    if (address.compare(0, 8, "https://") == 0) SDL_OpenURL(address.c_str());
+}
+
 std::string environment(const std::string& name) {
     const char* text = SDL_getenv(name.c_str());
     return text ? text : "";

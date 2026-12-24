@@ -33,6 +33,10 @@ public:
     // io_clear(): keys and mouse buttons that are held down now do not count until they are let go and pressed again.
     void clear();
 
+    // Any key, button, click or tap in the present step, wherever it is. And what players press to go back: Escape, or B on a controller.
+    bool anything_pressed() const;
+    bool back_pressed() const;
+
     // Whether the player's hand is at the mouse. The pointer is only in the way otherwise.
     bool mouse_in_use() const { return mouse_in_use_; }
 
@@ -60,6 +64,7 @@ private:
     bool lost_ = false;           // since the last step
     bool paused_ = false, focused_ = true;
     bool mouse_in_use_ = false;
+    bool finger_came_ = false, tapped_ = false;  // since the last step, and before the present one
 };
 
 // Gives everything that has happened to the window and the input. To be called at least once in each turn of the program's loop

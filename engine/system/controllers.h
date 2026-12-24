@@ -48,6 +48,9 @@ public:
     bool down(int slot, int button) const;
     bool pressed(int slot, int button) const;
     bool released(int slot, int button) const;
+    // Any button of any controller. And B, with which players go back, but not that on the touch screen.
+    bool anything_pressed() const;
+    bool back_pressed() const;
     // 0 to 1. Only triggers know values in between.
     double value(int slot, int button) const;
     // -1 to 1, for a trigger 0 to 1. Up and left are negative.

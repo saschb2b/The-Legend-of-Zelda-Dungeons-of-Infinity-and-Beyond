@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "core/log.h"
+#include "system/clock.h"
 #include "system/connection.h"
 #include "system/own_program.h"
 
@@ -32,20 +33,21 @@ using Problem = Download::Problem;
 // The programs in the order in which they are tried. The two called wget understand different things.
 enum Loader { kCurl, kWget, kBusyBoxWget, kLoaders };
 
+constexpr double kPatience = 30;  // seconds without a byte until nobody answers any more
 constexpr int kNotStarted = 127;  // what a child ends with that could not become the other program, or that lacks a library
 
 std::vector<std::string> command_of(Loader loader, const std::string& address, uint64_t from) {
-    const std::string place = std::to_string(from);
+    const std::string place = std::to_string(from), patience = std::to_string(static_cast<int>(kPatience));
     if (loader == kCurl) {  // writes what the server says in front of the bytes
         std::vector<std::string> command = {"curl", "--disable", "--silent", "--show-error", "--globoff", "--include", "--location",
                                             "--suppress-connect-headers", "--max-redirs", "8", "--proto-redir", "=https",
-                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", "30", "--url", address};
+                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", patience, "--url", address};
         if (from > 0) command.insert(command.end(), {"--range", place + "-"});
         return command;
     }
-    // Both write it among their messages. BusyBox can only begin at 0.
-    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", "-T", "30", address};
-    return {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8", "--timeout=30",
+    // Both write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash.
+    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", address};
+    return {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8", "--timeout=" + patience,
             "--start-pos=" + place, address};
 }
 
@@ -112,6 +114,7 @@ struct Download::Connection::System {
     int attempt = -1;  // two for each loader: without and with the environment's libraries
     pid_t child = 0;
     int code = 0;                   // of its end
+    double silent_since = 0;        // the time of the last byte
     int bytes = -1, messages = -1;  // our ends of its pipes
     bool reads_head = false;        // the bytes begin with what the server says
     std::string head;               // the part of that which is no whole line yet
@@ -125,6 +128,7 @@ struct Download::Connection::System {
     bool run(std::vector<std::string> command, bool with_libraries);
     void end_child();
     void look_after_child();
+    void end_silence(size_t count);
     void read_head(Answer& said);
     size_t read_bytes(uint8_t* to, size_t most);
     void read_messages(Answer& said);
@@ -136,6 +140,7 @@ bool Download::Connection::System::try_next(Answer& said) {
     said = {};
     head.clear(), line.clear(), words.clear(), early.clear();
     taken = 0;
+    silent_since = Clock::now();
     const bool has_libraries = getenv("LD_LIBRARY_PATH") || getenv("LD_PRELOAD");
     attempt += has_libraries || attempt % 2 != 0 ? 1 : 2;
     if (attempt >= kLoaders * 2) return false;
@@ -190,6 +195,14 @@ void Download::Connection::System::look_after_child() {
     if (child <= 0 || waitpid(child, &status, WNOHANG) != child) return;
     child = 0;
     code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+// The others have their own patience.
+void Download::Connection::System::end_silence(size_t count) {
+    if (count > 0) silent_since = Clock::now();
+    if (loader() != kBusyBoxWget || child <= 0 || Clock::now() - silent_since < kPatience) return;
+    end_child();
+    code = 1;
 }
 
 // What the server says in front of the bytes. An empty line ends it, but more of it follows if it leads to another address.
@@ -256,7 +269,8 @@ size_t Download::Connection::read(uint8_t* to, size_t most) {
     own.read_messages(answer);  // last, because everything that was said before the bytes is there now
     // This one leaves out what comes before `from` by itself if the server does not.
     if (own.loader() == kWget && answer.status == 200) answer.first = own.from;
-    if (say(own.words, "certificate validation not implemented")) proven = false;
+    proven = own.loader() != kBusyBoxWget;  // many of these take any certificate, and not all of them say so
+    own.end_silence(count);
     if (count > 0 || own.child > 0) return count;
 
     if (answer.status == 0 && is_missing(own.code, own.words)) {

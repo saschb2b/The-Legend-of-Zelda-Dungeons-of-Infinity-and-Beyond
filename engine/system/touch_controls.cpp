@@ -22,8 +22,9 @@ constexpr uint32_t kButtons[] = {1u << 1, 1u << 0, 1u << 2, 1u << 3, 1u << 4, 1u
 constexpr int kPressed = 10;     // so many places further, a button's picture is a pressed one
 constexpr int kPadAtRest = 24;   // the place of the D-pad without a direction, in the middle of three rows of three
 
-// Seconds. A button goes down at once and comes back slowly.
-constexpr double kPress = 0.045, kRelease = 0.18, kFade = 0.15, kTurn = 0.05;
+// Seconds. A button goes down at once and comes back slowly. One that was set aside waits before it comes back, because one message
+// often follows another.
+constexpr double kPress = 0.045, kRelease = 0.18, kFade = 0.15, kTurn = 0.05, kWait = 0.25;
 
 // A curve like CSS's cubic-bezier(): from 0, 0 to 1, 1, drawn towards two points.
 struct Curve {
@@ -208,7 +209,7 @@ bool TouchControls::down(int64_t finger, float x, float y) {
     if (!shown()) return false;
     if (!seen) return true;
     for (int control = 0; control < kControls; control++) {
-        if (!shapes_[control].contains(x, y)) continue;
+        if (is_aside(control) || !shapes_[control].contains(x, y)) continue;
         fingers_.push_back({finger, control == kPad, 0});
         point(fingers_.back(), x, y);
         return true;
@@ -240,7 +241,7 @@ void TouchControls::release_all() {
 
 void TouchControls::point(Finger& finger, float x, float y) {
     if (finger.on_pad) {
-        finger.held = direction(x, y);
+        finger.held = is_aside(kPad) ? 0 : direction(x, y);
         update();
         begun_ &= held_ | ~kDirections;  // a thumb may cross several directions within a step, only the last one counts
         return;
@@ -248,7 +249,7 @@ void TouchControls::point(Finger& finger, float x, float y) {
     // Any other finger may slide from button to button.
     finger.held = 0;
     for (int control = 0; control < kPad; control++) {
-        if (shapes_[control].contains(x, y)) finger.held = kButtons[control];
+        if (!is_aside(control) && shapes_[control].contains(x, y)) finger.held = kButtons[control];
     }
     update();
 }
@@ -270,6 +271,20 @@ void TouchControls::update() {
     held_ = now;
 }
 
+void TouchControls::set_aside(Control control) {
+    if (shown()) next_aside_ |= 1u << control;
+}
+
+// What was said since the last picture holds now. A finger that lies on such a button holds nothing any more, also when it is back.
+void TouchControls::take_aside() {
+    aside_ = next_aside_;
+    next_aside_ = 0;
+    uint32_t gone = is_aside(kPad) ? kDirections : 0;
+    for (int control = 0; control < kPad; control++) gone |= is_aside(control) ? kButtons[control] : 0;
+    for (Finger& finger : fingers_) finger.held &= ~gone;
+    update();
+}
+
 TouchControls::Held TouchControls::take() {
     const Held held{held_, begun_};
     begun_ = 0;
@@ -289,8 +304,10 @@ int TouchControls::present_place(Control control) const {
 void TouchControls::rest() {
     for (int i = 0; i < kControls; i++) {
         const int place = resting_place(static_cast<Control>(i));
-        looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}};
+        looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}, false, {}};
     }
+    aside_ = next_aside_ = 0;
+    drawn_ = false;
 }
 
 // One control in one of its pictures. `size` is smaller than 1 for a pressed one.
@@ -340,21 +357,27 @@ void TouchControls::add(Control control, int place, float size, float opacity) {
 const std::vector<TouchControls::Piece>& TouchControls::pieces(double time) {
     pieces_.clear();
     if (!shown()) return pieces_;
+    take_aside();
     const auto value = [&](const Glide& glide, const Curve& curve) {
-        const double part = glide.seconds > 0 ? (time - glide.begin) / glide.seconds : 1;
+        const double passed = time - glide.begin, part = glide.seconds > 0 ? passed / glide.seconds : passed < 0 ? 0 : 1;
         return glide.from + (glide.to - glide.from) * follow(curve, static_cast<float>(part));
     };
     // What turns back half way needs only half the time, as in a browser.
-    const auto go = [&](Glide& glide, const Curve& curve, float to, double seconds) {
+    const auto go = [&](Glide& glide, const Curve& curve, float to, double seconds, double wait = 0) {
         const float from = value(glide, curve);
-        glide = {from, to, time, screen_.still ? 0 : seconds * std::min(1.0f, std::fabs(to - from))};
+        glide = {from, to, time + wait, screen_.still || !drawn_ ? 0 : seconds * std::min(1.0f, std::fabs(to - from))};
     };
     for (int i = 0; i < kControls; i++) {
         const Control control = static_cast<Control>(i);
         const int place = present_place(control), resting = resting_place(control);
         Look& look = looks_[i];
+        if (is_aside(i) != look.aside) {
+            look.aside = is_aside(i);
+            go(look.away, kEaseOut, look.aside ? 1.0f : 0.0f, kFade, look.aside ? 0 : kWait);
+        }
         if (place != look.place) {
             const bool pressed = place != resting, turned = pressed && look.place != resting;
+            if (pressed) look.away = {};  // somebody needs it before it is back
             if (!turned) {
                 go(look.opacity, kEaseOut, pressed ? 1.0f : 0.0f, pressed ? kPress : kRelease);
                 go(look.size, kSpring, pressed ? 1.0f : 0.0f, pressed ? kPress : kRelease);
@@ -365,13 +388,16 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time) {
             look.place = place;
         }
 
-        const float idle = upright_ ? 0.78f : 0.48f, opacity = idle + (1 - idle) * value(look.opacity, kEaseOut);
+        const float there = 1 - value(look.away, kEaseOut);
+        if (there <= 0) continue;
+        const float idle = upright_ ? 0.78f : 0.48f, opacity = there * (idle + (1 - idle) * value(look.opacity, kEaseOut));
         const float smaller = screen_.still ? 0 : control == kPad ? 0.02f : 0.06f, size = 1 - smaller * value(look.size, kSpring);
         // Both pictures together are as opaque as one.
         const float change = value(look.change, kEaseOut);
         if (change < 1) add(control, look.before, size, opacity * (1 - change) / (1 - opacity * change));
         add(control, look.place, size, opacity * change);
     }
+    drawn_ = true;
     return pieces_;
 }
 

@@ -18,7 +18,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from bad_server import BadServer
+from bad_server import FULL_DISK, BadServer
 
 mistakes = []
 
@@ -59,8 +59,9 @@ class Player:
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
         self.pages = ''
 
-    def open(self, address, seconds=60, presses=0, beside=''):
-        command = [str(self.build / 'test_app_arrival'), str(self.folder), address, str(len(self.package.port)), str(len(self.package.zip)),
+    def open(self, address, seconds=60, presses=0, beside='', by=()):
+        """`by` starts the program."""
+        command = [*by, str(self.build / 'test_app_arrival'), str(self.folder), address, str(len(self.package.port)), str(len(self.package.zip)),
                    self.package.checksum, str(seconds), str(presses), str(beside)]
         return subprocess.Popen(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
@@ -193,6 +194,12 @@ def try_device(player, server, package):
         one.folder.chmod(0o755)
         one.ends(run)
 
+    def full():
+        one = player('a disk that gets full')
+        one.start(f'{https}/zip', wanted=False, seconds=2, by=FULL_DISK)
+        one.says(f'The game cannot be stored. | {one.folder}: File too large. Any button tries again.')
+        one.start(f'{https}/zip')
+
     def killed():
         dice = random.Random(4)
         one = player('killed at any moment')
@@ -227,7 +234,7 @@ def try_device(player, server, package):
         second.ends(other)
         second.says(busy)
 
-    return permission, killed, two, two_and_one_is_killed
+    return permission, full, killed, two, two_and_one_is_killed
 
 
 def main():

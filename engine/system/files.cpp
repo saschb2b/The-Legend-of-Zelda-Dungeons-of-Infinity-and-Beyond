@@ -369,6 +369,12 @@ bool Files::read(std::string_view name, uint8_t* to, size_t size) const {
     return place.found() && file.open(place.path) && file.size() == size && file.read(0, to, size);
 }
 
+bool Files::find_checksum(std::string_view name, uint32_t& checksum) const {
+    const Place place = stand_in(name) ? Place() : find_file(name);
+    if (place.entry) checksum = place.entry->checksum;
+    return place.entry;
+}
+
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
     const std::string path = save_path(name, error);
     if (path.empty()) return false;

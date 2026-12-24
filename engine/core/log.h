@@ -1,9 +1,12 @@
 // Messages for people. The standard output belongs to the results that a command asks for, so these go to the error output, and into
-// a file as soon as the program has one for them.
+// a file as soon as the program has one for them. An Android app has no error output, there `adb logcat -s beyond` shows them.
 #pragma once
 
 #include <cstdarg>
 #include <cstdio>
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
 
 namespace beyond {
 
@@ -30,6 +33,12 @@ inline void log_line(const char* format, ...) {
         fputc('\n', to);
         fflush(to);  // a program that crashes would take it along
     }
+#if defined(__ANDROID__)
+    va_list arguments;
+    va_start(arguments, format);
+    __android_log_vprint(ANDROID_LOG_INFO, "beyond", format, arguments);
+    va_end(arguments);
+#endif
 }
 
 }  // namespace beyond
