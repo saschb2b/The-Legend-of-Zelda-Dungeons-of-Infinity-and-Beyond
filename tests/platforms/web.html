@@ -150,6 +150,12 @@ const tests = {
     await sameGame(visit);
     visit.close();
   },
+  async 'the address of the download for the Switch leads to its own page'() {
+    const visit = await Visit.open('none', '?download=switch');
+    await until(() => visit.window.location.pathname === '/page/switch.html', 'that page');
+    equal(visit.window.location.search, '?download=switch', 'the rest of the address');
+    visit.close();
+  },
   async 'leaving the game leads back to the page'() {
     const visit = await Visit.open('none', '?play');
     await until(() => visit.window.started, 'the start of the program');

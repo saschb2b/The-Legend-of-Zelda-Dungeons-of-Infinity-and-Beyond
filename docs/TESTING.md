@@ -88,7 +88,9 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 ### GitHub Pages
 
-The Website workflow puts the home page of `main` and the browser version of the newest release together ([platforms/site.py](../platforms/site.py)) and publishes both through the `github-pages` environment. It is only started by hand, after a release, so nothing that is merged into `main` reaches players before one. On another branch it builds the site and publishes nothing. GitHub Pages must use GitHub Actions as its source.
+The Website workflow puts the home page of `main` and the browser version of the newest release together ([platforms/site.py](../platforms/site.py)) and publishes both through the `github-pages` environment. It is only started by hand, after a release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
+
+The new engine does not run on a Switch yet, so its players keep version 2.2.4. The workflow builds the website of that version from its tag and takes over the page that makes the download for the Switch: `play/?download=switch` leads to `play/switch.html`. Before anything is published, `tests/platforms/switch.mjs` lets that page make the download in Chrome.
 
 ### Android app
 

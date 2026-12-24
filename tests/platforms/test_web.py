@@ -174,6 +174,7 @@ class PageTests(unittest.TestCase):
             server.buttons = buttons(folder)
             table = {'address': '/original/', 'half': HALF, 'size': len(server.data), 'files': server.files}
             (site / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
+            (site / 'switch.html').write_text('<!doctype html><output id="status">For the Switch</output>')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             browser = subprocess.Popen([BROWSER, '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run',

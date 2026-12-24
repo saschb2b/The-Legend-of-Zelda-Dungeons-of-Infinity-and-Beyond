@@ -9,6 +9,9 @@ const asked = new URLSearchParams(location.search);
 const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => start + size));
 
+// The new engine does not run on a Switch yet, so the page that makes its download has stayed (platforms/site.py).
+if (asked.get('download') === 'switch' && !location.pathname.endsWith('/switch.html')) location.replace('switch.html' + location.search);
+
 /** Something that the player can do something about, in words for them. */
 class Problem extends Error {}
 

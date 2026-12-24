@@ -1,13 +1,18 @@
-# The home page of main with the game of the newest release. Only started by hand, after a release: nothing reaches players before one.
+# The home page with the game of the newest release, and the page of version 2.2.4 that makes the download for the Switch. It goes online
+# only when it is started by hand on main, after a release: nothing reaches players before one. Anywhere else it takes the game as it is
+# there and publishes nothing.
 name: Website
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/pages.yml, platforms/site.py]
 permissions:
   contents: read
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -16,22 +21,47 @@ jobs:
       - name: Find the newest release
         id: release
         run: |
-          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')
-          git worktree add .build/release "$tag"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          tag=HEAD version=0.0.0
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')
+            version=${tag#v}
+          fi
+          git worktree add --detach .build/release "$tag"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse "$tag^{commit}")" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: kept
         with:
           path: .build/release/dist/web
-          key: web-${{ steps.release.outputs.version }}
+          key: web-${{ steps.release.outputs.commit }}
       - name: Build it for the browser
         if: steps.kept.outputs.cache-hit != 'true'
         run: python3 .build/release/platforms/build.py web --version "$VERSION"
         env:
           VERSION: ${{ steps.release.outputs.version }}
-      - run: python3 platforms/site.py "$VERSION" .build/release/dist/web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: old
+        with:
+          path: .build/v2.2.4/.build/pages
+          key: website-v2.2.4
+      - name: Build the website of version 2.2.4
+        if: steps.old.outputs.cache-hit != 'true'
+        run: |
+          git worktree add .build/v2.2.4 v2.2.4
+          cd .build/v2.2.4
+          mkdir .build
+          docker run --rm -v "$PWD:/src" -w /src \
+            emscripten/emsdk:6.0.10@sha256:d4d9b9a07e28f8795ebca83b4b3bf98febb65f956e1364ac32483eea3d99bd8f \
+            python3 -m platforms.web.build .build/pages-player
+          python3 -m platforms.switch
+          python3 -m platforms.web.site
+      - run: python3 platforms/site.py "$VERSION" .build/release/dist/web .build/v2.2.4/.build/pages
         env:
           VERSION: ${{ steps.release.outputs.version }}
+      - name: Let it make the download for the Switch
+        run: node tests/platforms/switch.mjs .build/site - .build/switch
+        env:
+          ANGLE: swiftshader
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:
