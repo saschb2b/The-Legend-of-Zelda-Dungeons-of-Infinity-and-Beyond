@@ -1,5 +1,6 @@
 #include "view/relief.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -44,6 +45,16 @@ double Relief::height_at(double at_x, double at_y, bool deep) const {
     const auto between = [&](size_t point) { return slopes[point] + (slopes[point + 1] - slopes[point]) * across; };
     const double upper = between(at);
     return upper + (between(at + stride) - upper) * down;
+}
+
+double Relief::ground_at(double at_x, double at_y, bool deep) const {
+    const GroundForm& form = forms[!deep];
+    if (form.empty()) return 0;
+    const double left = x + kRim * kTile, top = y + kRim * kTile;
+    Walls::Place place;
+    if (find_place(at_x, at_y, deep, place)) return 0;
+    if (std::any_of(stairs.begin(), stairs.end(), [&](const Stairs& stair) { return stair.has(at_x - left, at_y - top); })) return 0;
+    return form.height_at(at_x - left, at_y - top);
 }
 
 double Relief::rise_at(double at_x, double at_y, bool deep) const {

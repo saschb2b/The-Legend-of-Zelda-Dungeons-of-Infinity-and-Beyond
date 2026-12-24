@@ -12,8 +12,8 @@
 namespace beyond {
 
 struct ChestKind {
-    // All colours of chests, each from light to dark.
-    enum Paint : uint8_t { kRed, kGold, kSilver, kIron, kVelvet, kBoard, kGreen, kScarlet, kPaints };
+    // All colours of chests, each from light to dark. The gleam runs from white to gold.
+    enum Paint : uint8_t { kRed, kGold, kGleam, kSilver, kIron, kVelvet, kBoard, kGreen, kScarlet, kPaints };
     const char* sprite;             // the game's
     uint8_t wide, deep, high;       // pixels. With the lid shut it is so high
     Paint panel, band, rim;         // what its bands hold together, they themselves, and the edge that is seen when it is open

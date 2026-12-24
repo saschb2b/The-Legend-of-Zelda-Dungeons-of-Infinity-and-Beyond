@@ -61,7 +61,7 @@ bool WallFaces::ends_ledge(int column, int row) const {
 
 bool WallFaces::is_over_pit(int column, int row) const {
     for (int i = 0; i < 9 && walls_.is_storey(); i++) {
-        if (walls_.tile(column + i % 3 - 1, row + i / 3 - 1).pit) return true;
+        if (walls_.tile(column + i % 3 - 1, row + i / 3 - 1).hole) return true;
     }
     return false;
 }
@@ -75,6 +75,15 @@ bool WallFaces::has_face(int column, int row) const {
     return walls_.lies(column, row + 1) || walls_.lies(column + 1, row) || walls_.lies(column - 1, row) ||
         walls_.lies(column + 1, row + 1) ||
            walls_.lies(column - 1, row + 1);
+}
+
+// Whether a high wall south of the top of a low one reaches over that, seen from the middle of the room.
+bool WallFaces::lies_behind(int column, int row) const {
+    constexpr int kReaches = 2;
+    for (int beside = column - kReaches; beside <= column + kReaches; beside++) {
+        if (walls_.kind(beside, row + 1) == Walls::kHigh) return true;
+    }
+    return false;
 }
 
 // Whether the top of a low wall has reached its height here.
@@ -108,6 +117,14 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
         storey = walls_.is_storey();
     const Rows rows{lower && part == kPlain ? Walls::kDeep : 0, part == kLowerPart || between ? Walls::kDeep : walls_.depth()};
     const auto counts = [&](int column) { return only[static_cast<size_t>(row * width + column)] != 0; };
+    storey_ = part == kLowerPart ? CellGrid::kLower : CellGrid::kUpper;
+    has_stones_ = courses_ && (part == kPlain || part == kLowerPart || part == kTops) && courses_->has(storey_);
+    only_ = &only;
+    tops_ = tops;
+    // The outer sides come before the faces of all these rows, over which they would reach.
+    if (part == (lower ? kLowerPart : kPlain) && row % kPartRows == 0) {
+        for (int at = row; at < std::min(row + kPartRows, walls_.height()); at++) add_sides(at);
+    }
     if (!tops && !between) add_floors(row, part, only);
     for (int column = 0; column < width; column++) {
         const Walls::Tile& tile = walls_.tile(column, row);
@@ -117,15 +134,7 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
             if (ends(column + 1, row)) add_low_side(column, row, kEast);
             if (ends(column - 1, row)) add_low_side(column, row, kWest);
         }
-        // The outer sides come before the faces further south, over which they would reach.
-        const bool own = part == (lower ? kLowerPart : kPlain) &&
-            (tile.kind == Walls::kHigh ? !storey : tile.kind == Walls::kLow && tile.way);
-        const double high = tile.kind == Walls::kHigh ? tile.height : Walls::kLowRise;
-        if (own && ends(column + 1, row)) add_side(column, row, kEast, high);
-        if (own && ends(column - 1, row)) add_side(column, row, kWest, high);
-        if ((own || ways) && tile.kind == Walls::kHigh && ends(column, row + 1)) add_side(column, row, kSouth, high);
-        // A low way lies behind the wall of the room south of it.
-        if (own && tile.kind == Walls::kLow) add_top(column, row);
+        if (ways && tile.kind == Walls::kHigh && ends(column, row + 1)) add_side(column, row, kSouth, tile.height);
     }
     for (int column = 0; column < width; column++) {
         const Walls::Tile& tile = walls_.tile(column, row);
@@ -140,22 +149,54 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
         if (!tops && has_face(column, row)) add_faces(column, row, rows);
         else if (tops && !has_face(column, row)) add_top(column, row);
     }
-    const auto is_own_top = [&](int column) { return !(storey && walls_.goes_under(column, row)); };
-    for (int column = 0; column < width; column++) {
-        const Walls::Tile& tile = walls_.tile(column, row);
-        if (!counts(column) || tile.kind != Walls::kLow || tile.way) continue;
-        if (!tops && !(lower && part == kPlain)) {
-            add_low(column, row);
-            add_low_edge(column, row, -1);
-            add_low_edge(column, row, 1);
-        } else if (tops && tile.depth == Walls::kLowRows && is_level(column, row) && is_own_top(column)) {
-            add_top(column, row);
-        }
+    // What their stones have on the tops lies over those.
+    for (int column = 0; column < width && has_stones_ && part == kTops && !storey; column++) {
+        if (counts(column) && walls_.kind(column, row) == Walls::kHigh && has_face(column, row)) add_crowns(column, row);
     }
-    for (int column = 0; column < width && tops; column++) {
+    const bool first = part == kLowerPart || (part == kPlain && !lower), again = part == kBetween || part == kOver;
+    for (int column = 0; column < width && (first || again); column++) {
         const Walls::Tile& tile = walls_.tile(column, row);
-        if (counts(column) && tile.kind == Walls::kLow && !tile.way && ends(column, row + 1) &&
-            is_own_top(column)) add_side(column, row, kSouth, Walls::kLowRise);
+        if (!counts(column) || tile.kind != Walls::kLow || tile.way || add_steps(column, row, false)) continue;
+        if (again && tile.depth == Walls::kLowRows && lies_behind(column, row)) continue;  // its top is there already
+        add_low(column, row);
+        add_low_edge(column, row, -1);
+        add_low_edge(column, row, 1);
+    }
+    if (first || tops) add_low_tops(row, ways);
+}
+
+// Those of low walls and their outer sides. They go over whoever stands behind them, but a high wall that goes on south of one leans over its
+// end, so there they come before the faces of that.
+void WallFaces::add_low_tops(int row, bool ways) {
+    const int width = walls_.width();
+    const auto is_here = [&](int column) {
+        const Walls::Tile& tile = walls_.tile(column, row);
+        return (*only_)[static_cast<size_t>(row * width + column)] && tile.kind == Walls::kLow && !tile.way && (ways || lies_behind(column, row) != tops_) &&
+               !(walls_.is_storey() && walls_.goes_under(column, row));
+    };
+    for (int column = 0; column < width; column++) {
+        if (is_here(column) && walls_.tile(column, row).depth == Walls::kLowRows && is_level(column, row)) add_top(column, row);
+    }
+    // What their stones have on the tops lies over those.
+    for (int column = 0; column < width && has_stones_; column++) {
+        if (is_here(column) && walls_.tile(column, row).depth == Walls::kLowRows) add_steps(column, row, true);
+    }
+    for (int column = 0; column < width; column++) {
+        if (is_here(column) && ends(column, row + 1)) add_side(column, row, kSouth, Walls::kLowRise);
+    }
+}
+
+// Those of high walls, and of the low ones of a way, which lies behind the wall of the room south of it.
+void WallFaces::add_sides(int row) {
+    for (int column = 0; column < walls_.width(); column++) {
+        const Walls::Tile& tile = walls_.tile(column, row);
+        const bool high = tile.kind == Walls::kHigh && !walls_.is_storey(), way = tile.kind == Walls::kLow && tile.way;
+        if (!(*only_)[static_cast<size_t>(row * walls_.width() + column)] || (!high && !way)) continue;
+        const double rise = high ? tile.height : Walls::kLowRise;
+        if (ends(column + 1, row)) add_side(column, row, kEast, rise);
+        if (ends(column - 1, row)) add_side(column, row, kWest, rise);
+        if (high && ends(column, row + 1)) add_side(column, row, kSouth, rise);
+        if (way) add_top(column, row);
     }
 }
 
@@ -173,7 +214,13 @@ void WallFaces::add_floors(int row, Part part, const std::vector<uint8_t>& only)
             add_top(column, row);
             continue;
         }
-        if (walls_.tile(column, row).shaft) continue;
+        if (walls_.tile(column, row).shaft) {
+            int stop = column + 1;
+            while (stop < width && is_floor(stop) && walls_.tile(stop, row).shaft && walls_.tile(stop, row).hole == walls_.tile(column, row).hole) stop++;
+            if (part == kLowerPart && walls_.tile(column, row).hole) add_dark(column, stop, row);
+            column = stop - 1;
+            continue;
+        }
         if (part == kPlain && walls_.tile(column, row).ragged) add_ragged(column, row);
         // What the picture has over a low wall belongs to a door in it.
         if (part == kPlain && below && below->kind(column, row) == Walls::kLow) continue;
@@ -198,6 +245,13 @@ void WallFaces::add_floor(int from, int to, int row) {
         const double x = room_x(column), y = room_y(line);
         quad[i] = corner(x, y, walls_.base(), 0, 0, walls_.point(column, line).open, 1, x, y);
     }
+    add(level_, quad);
+}
+
+// What one sees of the bottom of a pit, from one tile to another: nothing but the dark.
+void WallFaces::add_dark(int from, int to, int row) {
+    Corner quad[4];
+    for (int i = 0; i < 4; i++) quad[i] = corner(room_x(i % 2 ? to : from), room_y(row + i / 2), -Walls::kShaft, 0, 0, 0, 1, kRoof + kPit, WallStones::side(0).y);
     add(level_, quad);
 }
 
@@ -299,15 +353,22 @@ void WallFaces::add_end(int column, int row, Side way, int side) {
     else add(steep_, {edge, away, foot, foot});
 }
 
+// How high the face of a wall is on one tile. A ledge has a broken edge, but not beside stairs.
+double WallFaces::height_of(int column, int row, Side way) const {
+    const int across = way == kEast ? 1 : way == kWest ? -1 : 0;
+    if (!walls_.is_storey()) return walls_.tile(column, row).height;
+    return walls_.high() - (across && meets_stairs(column + across, row) ? 0 : kBevel);
+}
+
 // The face of a high wall on one tile, from its foot to its top.
-void WallFaces::add_face(int column, int row, Side way, Rows rows, Stop from, Stop to) {
+void WallFaces::add_face(int column, int row, const Face& face, Rows rows) {
+    const Side way = face.way;
     const int across = way == kEast ? 1 : way == kWest ? -1 : 0, down = way == kSouth ? 1 : 0;
     const bool storey = walls_.is_storey();
     // How far it leans, and how far that does which it meets at a corner
     const double lean = across ? walls_.lean_aside() : walls_.lean(), other = across ? walls_.lean() : walls_.lean_aside();
-    // A ledge has a broken edge, but not beside stairs.
     const double leans = across && meets_stairs(column + across, row) ? 0 : 1;
-    const double high = storey ? walls_.high() - kBevel * leans : walls_.tile(column, row).height, deeper = kTile * lean;
+    const double high = height_of(column, row, way), deeper = kTile * lean;
     const double steep = high / std::sqrt(high * high + deeper * deeper), pit = is_over_pit(column, row) ? kPit : 0;
     if (storey && leans > 0) {
         for (const int side : {-1, 1}) {
@@ -315,6 +376,10 @@ void WallFaces::add_face(int column, int row, Side way, Rows rows, Stop from, St
             if (is_upright(column + (down ? side : 0), row + (down ? 0 : side)) ||
                 (across && meets_stairs(column + across, row - 1))) add_end(column, row, way, side);
         }
+    }
+    if (has_stones_) {
+        add_stones(column, row, face, rows);
+        return;
     }
     // It ends with the wall's top, which is cut back. A ledge has the upper floor over its end.
     constexpr double kPart = kCut / kTile;
@@ -339,13 +404,13 @@ void WallFaces::add_face(int column, int row, Side way, Rows rows, Stop from, St
         const double start = piece.row + (follows ? 0 : kInside), stop = piece.row + (goes_on ? 1 : 1 - kInside);
         // It is cut where the edge of an outer corner leaves the tile.
         const double lower = walls_.part_of(deep), upper = walls_.part_of(deep + 1), leaves = 1 / other;
-        const bool cut = (from.outer || to.outer) && leaves > lower + 0.01 && leaves < upper - 0.01;
+        const bool cut = (face.from.outer || face.to.outer) && leaves > lower + 0.01 && leaves < upper - 0.01;
         const double stops[] = {lower, cut ? leaves : upper, upper};
         for (int part = 0; part < (cut ? 2 : 1); part++) {
             Corner quad[4];
             for (int i = 0; i < 4; i++) {
                 const double up = stops[part + (i < 2)], back = up * lean, line = start + (stop - start) * (up - lower) / (upper - lower);
-                const double along = place_of(i % 2 ? to : from, up);
+                const double along = place_of(i % 2 ? face.to : face.from, up);
                 const double open = 0.50 + 0.50 * std::sqrt(up), z = walls_.base() + high * up;
                 if (way == kSouth) {
                     const double x = room_x(column + along), y = room_y(row + 1 - back);
@@ -363,7 +428,8 @@ void WallFaces::add_face(int column, int row, Side way, Rows rows, Stop from, St
     }
 }
 
-void WallFaces::add_faces(int column, int row, Rows rows) {
+// Those that a tile of a wall has: one, or two at a corner.
+WallFaces::Faces WallFaces::find_faces(int column, int row) const {
     const bool south = walls_.lies(column, row + 1), east = walls_.lies(column + 1, row), west = walls_.lies(column - 1, row);
     constexpr Stop kStart{0}, kStop{1};
     if (south) {
@@ -374,65 +440,43 @@ void WallFaces::add_faces(int column, int row, Rows rows) {
             return is_corner(column) ? 1 : walls_.kind(next, row) == Walls::kHigh && walls_.lies(next, row + 1) && is_corner(next) ? 2 : 0;
         };
         const int before = turns(-1), after = turns(1);
-        add_face(column, row, kSouth, rows, before ? Stop{1.0 - before, 1, true} : kStart, after ? Stop{static_cast<double>(after), -1, true} : kStop);
-        if (east && !west) add_face(column, row, kEast, rows, kStart, {1, -1, true});
-        if (west && !east) add_face(column, row, kWest, rows, kStart, {1, -1, true});
-    } else if (east) {
-        add_face(column, row, kEast, rows, kStart, kStop);
-    } else if (west) {
-        add_face(column, row, kWest, rows, kStart, kStop);
-    } else if (walls_.lies(column + 1, row + 1)) {
-        add_face(column, row, kSouth, rows, {1, -1}, kStop);
-        add_face(column, row, kEast, rows, {1, -1}, kStop);
-    } else if (walls_.lies(column - 1, row + 1)) {
-        add_face(column, row, kSouth, rows, kStart, {0, 1});
-        add_face(column, row, kWest, rows, {1, -1}, kStop);
+        const Face first{kSouth, before ? Stop{1.0 - before, 1, true} : kStart, after ? Stop{static_cast<double>(after), -1, true} : kStop};
+        if (east && !west) return {{first, {kEast, kStart, {1, -1, true}}}, 2};
+        if (west && !east) return {{first, {kWest, kStart, {1, -1, true}}}, 2};
+        return {{first, first}, 1};
     }
+    if (east || west) {
+        const Face only{east ? kEast : kWest, kStart, kStop};
+        return {{only, only}, 1};
+    }
+    if (walls_.lies(column + 1, row + 1)) return {{{kSouth, {1, -1}, kStop}, {kEast, {1, -1}, kStop}}, 2};
+    if (walls_.lies(column - 1, row + 1)) return {{{kSouth, kStart, {0, 1}}, {kWest, {1, -1}, kStop}}, 2};
+    return {{{kSouth, kStart, kStop}, {kSouth, kStart, kStop}}, 0};
 }
 
-// A side of the upper floor that has no picture, from its edge down.
+void WallFaces::add_faces(int column, int row, Rows rows) {
+    const Faces faces = find_faces(column, row);
+    for (int i = 0; i < faces.count; i++) add_face(column, row, faces.each[i], rows);
+}
+
+// A side of the upper floor that has no picture, from its edge down. That of a pit is a picture of stones, which ends in the dark.
 void WallFaces::add_sheer(int column, int row, Side way, double low, bool pit, bool hidden) {
-    const WallStones::Spot stones = WallStones::side(way == kSouth ? column : row);
-    const double u = static_cast<double>(stones.x) + kRoof + (pit ? kPit : 0);
-    Corner quad[4];
-    for (int i = 0; i < 4; i++) {
-        const double z = i / 2 ? low : 0, open = (1 + z / 40) * (hidden ? 0.6 : 1);
-        const double x = room_x(way == kEast ? column + 1 : way == kWest ? column : column + i % 2),
-            y = room_y(way == kSouth ? row + 1 : row + i % 2);
-        quad[i] = corner(x, y, z, way == kEast ? 1 : way == kWest ? -1 : 0, way == kSouth, open, 1,
-                         u + (way == kSouth ? x - room_x(column) : y - room_y(row)), stones.y - z);
-    }
-    add(walls_.is_storey() ? steep_ : under_, quad);
-}
-
-// The side of a pit, down into the dark. On the way there is a step.
-void WallFaces::add_shaft(int column, int row, Side way) {
-    constexpr double kStep = 19, kWide = 2, kEdge = 5;  // so deep below the floor, where a row of stones ends. The edge is only at the top
-    const bool south = way == kSouth;
-    const int ahead = way == kWest ? -1 : 1;
-    const auto is_open = [&](int aside, int out) { return south ? walls_.lies(column + aside, row + out) : walls_.lies(column + out * ahead, row + aside); };
-    const double start = south ? room_x(column) : room_y(row), edge = south ? room_y(row + 1) : room_x(way == kEast ? column + 1 : column);
-    // Below the step it lies further out. At a corner it meets the next side there.
-    double ends[2];
-    for (int i = 0; i < 2; i++) {
-        const int side = i ? 1 : -1;
-        ends[i] = start + i * kTile + (is_open(side, 1) ? is_open(side, 0) ? side : 0 : -side) * kWide;
-    }
-    const WallStones::Spot stones = WallStones::side(south ? column : row), slabs = WallStones::ledge(south ? column : row);
-    const auto add_piece = [&](double upper, double lower, double from, double to, double light, double darker, bool level) {
+    constexpr double kCourse = 7.5;
+    const bool south = way == kSouth, bricks = !pit && has_bricks();
+    const int along = south ? column : row, courses = bricks ? std::max(static_cast<int>(std::lround(-low / kCourse)), 1) : 1;
+    const WallStones::Spot stones = bricks ? WallStones::colour(WallStones::kOfSides) : WallStones::side(along);
+    const double u = static_cast<double>(stones.x) + kRoof + (pit ? kPit : 0) + (bricks ? WallCourses::kPlain : 0);
+    for (int course = 0; course < courses; course++) {
+        const Brick brick = half_a_brick(along, course, way * 13 + (south ? row : column));
         Corner quad[4];
         for (int i = 0; i < 4; i++) {
-            const bool is_lower = i / 2;
-            const double out = is_lower ? to : from, along = out > 0 ? ends[i % 2] : start + i % 2 * kTile, z = -(is_lower ? lower : upper);
-            const double x = south ? along : edge + ahead * out, y = south ? edge + out : along, open = is_lower ? darker : light;
-            const double u = along - start + (level ? slabs.x : stones.x) + kRoof + kPit, v = level ? slabs.y + out : stones.y - z - (upper > 0 ? kStep - kEdge : 0);
-            quad[i] = corner(x, y, z, level || south ? 0 : ahead, !level && south ? 1 : 0, open, 1, u, v);
+            const double z = low * (course + i / 2) / courses, open = std::max(1 + z / 40, 0.3) * (hidden ? 0.6 : 1);
+            const double x = room_x(way == kEast ? column + 1 : way == kWest ? column : column + i % 2), y = room_y(south ? row + 1 : row + i % 2);
+            const Brick::Place on = bricks ? brick.at(i % 2, i / 2) : Brick::Place{static_cast<double>(i % 2 * kTile), -z};
+            quad[i] = corner(x, y, z, way == kEast ? 1 : way == kWest ? -1 : 0, south, open, bricks ? brick.lit : 1, u + on.u, stones.y + on.v);
         }
-        add(steep_, quad);
-    };
-    add_piece(0, kStep, 0, 0, 0.95, 0.70, false);
-    add_piece(kStep, kStep, 0, kWide, 0.90, 0.90, true);
-    add_piece(kStep, Walls::kShaft, kWide, kWide, 0.75, 0.35, false);
+        add(walls_.is_storey() ? steep_ : under_, quad);
+    }
 }
 
 // All of them that this tile has, over the lower floor or over a pit.
@@ -444,12 +488,11 @@ void WallFaces::add_sheers(int column, int row, double low) {
         const Walls::Tile& beside = lower.tile(x, y);
         if (!lower.lies(x, y) || (beside.beneath && !storey) || (way == kSouth && beside.steps)) continue;
         if (beside.shaft) {
-            if (storey) add_shaft(column, row, way);
+            if (storey && beside.hole) add_sheer(column, row, way, -Walls::kShaft, true, false);
             continue;
         }
         // Where all below is solid, the lower storey has the whole side, also below the upper floor.
-        if (storey || beside.pit || lower.tile(column, row).beneath) add_sheer(column, row, way, low, beside.pit,
-                                                                               beside.beneath != Walls::kNotBeneath);
+        if (storey || beside.pit || lower.tile(column, row).beneath) add_sheer(column, row, way, low, false, beside.beneath != Walls::kNotBeneath);
     }
 }
 

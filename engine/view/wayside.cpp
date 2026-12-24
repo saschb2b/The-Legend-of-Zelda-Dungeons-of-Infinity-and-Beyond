@@ -6,6 +6,8 @@
 #include "view/matter.h"
 #include "view/meadow_builder.h"
 #include "view/own_chance.h"
+#include "view/pieces.h"
+#include "view/plants.h"
 
 namespace beyond {
 
@@ -62,7 +64,32 @@ void MeadowBuilder::grow_wayside(int column, int row) {
         grow_something(x, y, soft, there.shut, own(which + 3));
         return;
     }
+    if (wayside_.leaves && own(5) < (soft ? 0.004 : 0.012)) planter_.add_fallen(left + own(6) * kTile, top + own(7) * kTile);
     if (own(1) < wayside_.much * (soft ? 0.006 + 0.030 * wild : wayside_.cracks ? 0.002 + 0.040 * wild : 0)) grow_something(left + own(2) * kTile, top + own(3) * kTile, soft, false, own(4));
+}
+
+// A few petals have fallen from every bush in blossom, most of them on the side from where one sees it.
+void MeadowBuilder::drop_petals(int column, int row) {
+    for (const Props::Plane plane : {Props::kLower, Props::kUpper}) {
+        const Prop& prop = props_.cell(plane, column, row).prop;
+        if (!prop.piece || prop.at) continue;
+        const Piece& piece = kPieceTable[prop.piece - 1];
+        const Tree* const tree = find_tree(piece.left, piece.top);
+        if (!tree || tree->bloom <= 0) continue;
+        const bool lower = plane == Props::kLower;
+        const double x = props_.x + column * kTile + tree->middle, y = props_.y + (row + piece.height) * kTile - 1.6 * tree->tub * 0.5;
+        const Own own(x, y);
+        planter_.go_to(lower ? Meadow::kOnLower : Meadow::kOnUpper, lower ? kLowerFloor : 0);
+        for (int i = 0; i < 5; i++) {
+            const double turn = own.between(60 + i, -0.12, 1.12) * kPi, far = tree->radius * own.between(70 + i, 0.72, 1.42);
+            const double there_x = x + std::cos(turn) * far, there_y = y + std::sin(turn) * far * 0.62;
+            const int across = static_cast<int>(std::floor((there_x - props_.x) / kTile)), down = static_cast<int>(std::floor((there_y - props_.y) / kTile));
+            if (across < 0 || across >= props_.width || down < 0 || down >= props_.height) continue;
+            const Ground& there = ground(across, down);
+            if (!there.free || there.lower != lower) continue;
+            planter_.add_petal(there_x, there_y, own.between(80 + i, 0.8, 1.15), tree->blossoms == kYellowColours ? Planter::kGolden : Planter::kRosy);
+        }
+    }
 }
 
 // One of the things that are found there. In the shelter of a wall there is more grass, and it is higher.

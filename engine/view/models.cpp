@@ -8,18 +8,26 @@ namespace {
 
 // Where the sheet has the furniture: for every kind of floor four pieces in the first of six rows.
 constexpr int kPieces = 116, kPieceColumns = 4, kKindsTop = 4, kKindRows = 6;
+constexpr int kPillar = 136, kOtherPillar = 140, kPillarLine = 4;
+constexpr int kMaskBlock = 134, kMaskBlockRow = 84;  // the one that only the last floor has
 
 const FloorModels* models_of(int kind) {
-    const FloorModels* const kAll[] = {&kCastleModels};
-    return kind >= 0 && kind < static_cast<int>(sizeof kAll / sizeof *kAll) ? kAll[kind] : nullptr;
+    // Caves and mines have those of the village.
+    const FloorModels* const kAll[kFloorKinds] = {&kCastleModels, &kBasementModels, &kPrisonModels, &kCatacombsModels, &kSewersModels, nullptr, &kLanmolaModels, &kRuinsModels, &kTempleModels, nullptr, &kMoldormModels,
+                                                  &kFortressModels};
+    return kind >= 0 && kind < kFloorKinds ? kAll[kind] : nullptr;
 }
 
 }  // namespace
 
 Model find_piece_model(int column, int row) {
-    const int at = column - kPieces, line = row - kKindsTop;
-    if (at < 0 || at % kPieceColumns || at / kPieceColumns >= 4 || line < 0 || line % kKindRows) return nullptr;
-    const FloorModels* const models = models_of(line / kKindRows);
+    const int at = column - kPieces, line = row - kKindsTop, kind = line / kKindRows;
+    if (row == 0) return find_station_model(column);
+    if (column == kMaskBlock && row == kMaskBlockRow) return mask_block_model();
+    if (line < 0 || kind >= kFloorKinds) return nullptr;
+    if ((column == kPillar || column == kOtherPillar) && line % kKindRows == kPillarLine) return find_pillar_model(kind, column == kOtherPillar);
+    if (at < 0 || at % kPieceColumns || at / kPieceColumns >= 4 || line % kKindRows) return nullptr;
+    const FloorModels* const models = models_of(kind);
     return models ? models->pieces[at / kPieceColumns] : nullptr;
 }
 

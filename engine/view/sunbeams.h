@@ -1,6 +1,8 @@
-// The light that falls into a room through its windows and holes (openings.h), as one sees it in the air. From every patch on the floor a shaft goes
-// up to where the light comes from. A few sheets of it, one behind the other, make it look deep.
+// The light that falls into a room through its windows and holes (windows.h), as one sees it in the air: thin sheets that begin at the glass and end
+// where the light meets the floor.
 #pragma once
+
+#include <cstdint>
 
 #include "draw/graphics.h"
 #include "view/look.h"
@@ -13,10 +15,11 @@ class Sunbeams {
 public:
     Sunbeams(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
-    void draw(const Frame& frame) const;  // over everything that stands in the rooms
+    void draw(const Frame& frame) const;  // over all that stands in the rooms
 
 private:
-    void add(const Frame& frame, const Opening& opening, float floor, uint32_t colour) const;
+    void add(const Frame& frame, const RoomWindow& window, const Sunlight& light, uint32_t colour) const;
+    int sheets() const { return shaders_.have_all() ? 4 : 2; }
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

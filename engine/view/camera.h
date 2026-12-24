@@ -61,6 +61,13 @@ public:
     Way lean() const;
     Way eye() const;  // where it is in the room
 
+    // The other way around: where over a place of the room is what the picture shows at a pixel so far `up` in something upright there?
+    // All of that is as far away as its foot, and what is really high is closer to the eye.
+    struct Above {
+        double x, z;
+    };
+    Above above(double at_x, double at_y, double height, double up) const;
+
     // The game's camera runs from one room to the next at one speed. How far this one is when that has gone `part` of the way: it sets off
     // at half that speed, so that who walks out of the picture stays in it, and arrives softly, but at the same time.
     static double passage(double part) { return part * (0.5 + part * (2 - 1.5 * part)); }

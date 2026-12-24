@@ -18,9 +18,11 @@ public:
     void begin(const Shadows* shadows) { shadows_ = shadows; }
     enum Where { kOnLowerFloor, kOnUpperFloor, kInAir };
     void draw(const Frame& frame, Where where);
-    // Those that belong to this thing, which has just been drawn. Over a picture their places are in the flat one.
-    void draw_over(const Frame& frame, const Stand& stand);
-    static bool has(const Frame& frame, const Stand& stand);
+    // Those that belong to this thing: behind it before it is drawn, over it when that has just been done. Over a picture their places are in the
+    // flat one.
+    enum Side { kBehind, kOver };
+    void draw_at(const Frame& frame, const Stand& stand, Side side);
+    static bool has(const Frame& frame, const Stand& stand, Side side);
 
 private:
     void draw(const Frame& frame, const Glow& glow, const Matrix& view);

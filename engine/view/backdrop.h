@@ -2,6 +2,8 @@
 // stand far away, each at a distance of its own, so they move against each other when the camera does. Mist lies between them.
 #pragma once
 
+#include <vector>
+
 #include "draw/drawing.h"
 #include "view/camera.h"
 #include "view/fitting.h"
@@ -19,6 +21,8 @@ public:
     // them from a copy that is not as fine, so that nothing shimmers when they move.
     void open(Quality quality, int sprite, double unit);
     void close();
+    // Its shaders for this quality.
+    std::vector<int> shaders(Quality quality);
 
     struct Weather {
         double open = 0;    // how far the clouds are away from the moon
@@ -49,6 +53,7 @@ private:
         bool once = false; // it does not go on to both sides
         double broken = 0;  // how far clouds have broken up around the moon, from 0 to 1
     };
+    void add_shaders();
     void draw_layer(const Layer& layer);
     void draw_night(const Weather& weather);
     void draw_mist(double distance, double top, double bottom, float much, const Colour& colour);

@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "view/chance.h"
+#include "view/furniture.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
 #include "view/village_models.h"
@@ -86,6 +87,7 @@ void add_guardian(Modeller& to, int seed) {
 // An old slab. Of its words nobody can read more than a few letters.
 void add_grave(Modeller& to, int seed) {
     const Paint body = stone(Box::kStone, 0.92 + 0.08 * chance(seed, 0, 31)), dark = stone(Box::kDarkStone), pale = stone(Box::kLightStone), hollow = stone(Box::kHollow, 1, 0.9);
+    const Paint written = painted(Box::kSoot, Matter::kRough, 0.45, 1);  // no moss grows over that
     to.tapered({0.6, 20.4, 31.4, 32, 0}, {1.4, 21, 30.6, 31, 3.8}, 1.1, dark);
     to.block({2.8, 21.6, 3.8}, {29.2, 29.4, 6.2}, 1, body);
     Modeller slab = to.leaning({16, 27.6, 5.6}, 0.18 + 0.16 * chance(seed, 0, 32));
@@ -102,7 +104,7 @@ void add_grave(Modeller& to, int seed) {
     for (int line = 0; line < 4; line++) {
         for (double x = -5.8 + line % 2; x < 4.6;) {
             const double wide = 1.2 + 3.4 * chance(seed, line * 16 + static_cast<int>(x + 8), 33), to_x = std::min(x + wide, 5.8);
-            if (chance(seed, line * 16 + static_cast<int>(x + 8), 34) < 0.78) slab.block({x, -18.4 + line * 3, 0.1}, {to_x, -17.3 + line * 3, 0.34}, 0.12, hollow);
+            if (chance(seed, line * 16 + static_cast<int>(x + 8), 34) < 0.78) slab.block({x, -18.6 + line * 3, 0.1}, {to_x, -17.1 + line * 3, 0.34}, 0.12, written);
             x = to_x + 0.9;
         }
     }
@@ -242,8 +244,10 @@ const VillageBody* find_stone_body(int column, int row) {
 }
 
 const VillageBody* find_village_body(int column, int row) {
-    const VillageBody* const cut = find_stone_body(column, row);
-    return cut ? cut : find_wooden_body(column, row);
+    for (const auto find : {find_stone_body, find_wooden_body, find_table, find_bed, find_shelf, find_stove, find_heavy}) {
+        if (const VillageBody* const body = find(column, row)) return body;
+    }
+    return nullptr;
 }
 
 }  // namespace beyond

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <vector>
 
 namespace beyond {
@@ -25,13 +26,14 @@ public:
         kStained,      // tiles on a roof
         kFibres,       // wood whose fibres run across,
         kStaves,       // and up and down
+        kWoven,        // cloth
         kKinds,
     };
     struct Texel {
         float high = 0, tone = 1;
     };
-    // Of so many texels a side. `margin` more lie around it, so that a cell at its edge has them, too.
-    FineStructures(int side, int margin);
+    // Of so many texels a side. `margin` more lie around it, so that a cell at its edge has them, too. With a list there are only those kinds.
+    FineStructures(int side, int margin, std::initializer_list<Kind> only = {});
     // The one in this column and row of the square. The next one in the row follows it, that below is `stride` further on.
     const Texel* at(Kind kind, int column, int row) const {
         return &texels_[kind][static_cast<size_t>((column + margin_) * stride() + row + margin_)];
@@ -44,6 +46,7 @@ private:
     void fill(Kind kind, Make&& make);
 
     const int side_, margin_;
+    const std::vector<Kind> only_;
     std::vector<Texel> texels_[kKinds];
 };
 

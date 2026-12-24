@@ -111,6 +111,9 @@ void Storm::find_bodies(const Now& now) {
         const bool is_link = now.link && stand.object == now.link->object;
         body.half = is_link ? 6.5f : static_cast<float>(std::clamp(stand.touch.half, 3.0, 12.0));
         body.tall = is_link ? 21 : static_cast<float>(std::clamp(stand.spot.foot - stand.top - 1, 6.0, 26.0));
+        const TiltedCamera::Above top = now.camera.above(stand.middle, stand.spot.y, stand.spot.z, static_cast<double>(body.tall));
+        body.leans = static_cast<float>(top.x - stand.middle) / body.tall;
+        body.rises = static_cast<float>(top.z - stand.spot.z) / body.tall;
         if (is_link) bodies_[0] = body;
         else bodies_.push_back(body);
     }
@@ -130,7 +133,7 @@ void Storm::wet_bodies(const Now& now) {
     const float which = dice_.roll();
     const Tip tip = find_tip(now.facing, which, dice_.roll());
     const Cover ground = find_cover(this, link.x + tip.aside, link.y + 1);
-    if (ground.on != Cover::kNothing) rain_.drip(link.x + tip.aside, link.y + 1, link.z + tip.up * 1.65f, ground.z, ground.on, 0.4f);
+    if (ground.on != Cover::kNothing) rain_.drip(link.x + tip.aside + tip.up * link.leans, link.y + 1, link.z + tip.up * link.rises, ground.z, ground.on, 0.4f);
 }
 
 Storm::Tip Storm::find_tip(int facing, float chance, float side) {

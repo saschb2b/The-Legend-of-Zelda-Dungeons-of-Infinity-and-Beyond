@@ -24,6 +24,7 @@ Value list(Call& call, const double (&numbers)[kCount]) {
 
 Value native(Call& call) { return view(call).ready(); }
 Value on(Call& call) { return view(call).on(); }
+Value shines(Call& call) { return view(call).shines(); }
 
 // Where the picture shows a point of the room, in pixels of the flat picture.
 Value point(Call& call) {
@@ -57,6 +58,15 @@ Value beside(Call& call) {
 
 // How far the player has walked on the stair between two floors.
 Value stair(Call& call) { return view(call).stair(); }
+// How much of the edges of the picture lies in mist.
+Value mist(Call& call) { return view(call).mist(); }
+
+// In this picture a page lies still, and whether it covers the rooms.
+Value rest(Call& call) {
+    Engine& engine = call.engine();
+    engine.hd_view.rest(call.yes(0), engine.input.anything_pressed());
+    return {};
+}
 
 // Around something that covers the whole picture.
 Value cover(Call& call) {
@@ -71,12 +81,15 @@ Value uncover(Call& call) {
 const Function view_functions[] = {
     {"NovaHD_Native", 0, 0, native},
     {"NovaHD_On", 0, 0, on},
+    {"NovaHD_Shines", 0, 0, shines},
     {"NovaHD_Point", 2, 2, point},
     {"NovaHD_Follow", 2, 2, follow},
     {"NovaHD_Shift", 2, 2, shift},
     {"NovaHD_Unshift", 0, 0, unshift},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
+    {"NovaHD_Mist", 0, 0, mist},
+    {"NovaHD_Rest", 1, 1, rest},
     {"NovaHD_Cover", 0, 0, cover},
     {"NovaHD_Uncover", 0, 0, uncover},
 };
@@ -113,7 +126,13 @@ void recall_quality(Engine& engine) {
 
 void keep_quality(Engine& engine) {
     QualityChoice::Found found;
-    if (!engine.hd_view.choice.take_news(found)) return;
+    HdView& view = engine.hd_view;
+    const long long step = engine.world.steps_taken;
+    if (view.shaders().take_change() && engine.options.reports()) log_line("Step %lld, now drawn in quality %s", step, HdView::name_of(view.shaders().quality()));
+    if (!view.choice.take_news(found)) return;
+    if (engine.options.reports()) {
+        log_line("Step %lld, %s. Chosen: %s, at most %d pixels for one of the game", step, view.report().c_str(), view.looks().c_str(), view.choice.scale());
+    }
     Ini settings = read_settings(engine);
     const std::string quality = std::to_string(static_cast<int>(found.quality) + 1);
     settings.set(kSection, kKey, quality + " " + std::to_string(found.scale) + " " + std::to_string(found.fine));

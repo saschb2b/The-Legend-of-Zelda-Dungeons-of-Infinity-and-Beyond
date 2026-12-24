@@ -25,6 +25,13 @@ bool keeps_its_colours(const Frame& frame, const Stand& stand) {
     return (stand.instance && stand.instance == frame.stage.found) || stand.type->kind == ThingType::kCover || stand.type->kind == ThingType::kSky;
 }
 
+// How much brighter than the game draws it something is that keeps its colours. Where a room is dark one would see its light, but not what it is.
+float brightness_of(const Frame& frame, const Stand& stand) {
+    constexpr float kDarkest = 0.22f;
+    if (frame.stage.brought_out <= 0 || stand.instance != frame.stage.found) return 1;
+    return 1 + frame.stage.brought_out * (1 / std::max(frame.lighting.shown_at(stand.middle, stand.spot.y), kDarkest) - 1);
+}
+
 // Nobody gets lost in the haze at the far end.
 float clearness(const Frame& frame, const Stand& stand) {
     const double row = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z).y / frame.camera.height();
@@ -59,7 +66,7 @@ void Figures::draw(const Frame& frame, const Stand& stand, float mark, float see
 float Figures::shade_at(const Frame& frame, const Stand& stand) const {
     if (stand.gate) return 1;
     if (!shaders_.has(ShaderSet::kWallShade) || stand.raised || lies(stand) || stand.level >= kLevelAboveUpper || stand.type->shines()) return 0;
-    return frame.lighting.shade_at(stand.middle, stand.spot.y - 1, stand.low);
+    return frame.lighting.shade_of_figure(stand.middle, stand.spot.y - 1, stand.low);
 }
 
 void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, float seen) {
@@ -179,7 +186,7 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     const bool plain = keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
-    const float clear = clearness(frame, stand);
+    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) : 1;
     const FigureMatter matter = matter_of(stand);
     if (card) {
         put(graphics_, "Grey", plain ? 0 : matter.grey);
@@ -188,17 +195,20 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     if (card && is_full()) {
         constexpr float kPlain = -3;
         const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
+        const float gleams = matter.gloss * frame.lighting.shown_at(stand.middle, stand.spot.y);  // as dark as the game draws him there
         Look(graphics_, shaders_, frame).put_room(room, 1);
+        if (room.walls) put(graphics_, "Pool", {0, 1});  // `shade` has it already
         put(graphics_, "Strength", {room.mood.exposure * clear, 0.35f + room.mood.gloss, 0.08f + 0.92f * room.open});
-        put(graphics_, "Matter", {matter.gloss, matter.sharp, plain ? kPlain : matter.metal, 1.0f});
+        put(graphics_, "Matter", {plain ? own : gleams, matter.sharp, plain ? kPlain : matter.metal, 1.0f});
         put(graphics_, "Clear", matter.clear);
         put(graphics_, "Weave", matter.grain);
         put(graphics_, "Facing", {static_cast<float>(frame.camera.cosine()), static_cast<float>(frame.camera.sine())});
         put(graphics_, "Least", 0.05f + matter.glow + 0.20f * room.mood.night);
+        put(graphics_, "Limit", clear * light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade).limit);
         return;
     }
     FigureLight light;
-    if (plain) light.around = {1, 1, 1};
+    if (plain) light.around = {own, own, own};
     else if (shines) light.around = {1.15f, 1.15f, 1.15f};
     else if (stand.type->falls) light.around = frame.lighting.away_from_lamps(stand.middle, stand.spot.y) * clear;
     else light = light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade);
@@ -208,7 +218,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     if (!has_shape && !plain && !shines) light.around = light.around + light.key * 0.8f + light.lamp * 0.62f;
     const float (&from)[3] = frame.lighting.sun().from;
     const FigureLight::Way key = way_on_card(frame.camera, from[0], from[1], from[2]), &lamp = light.lamp_way;
-    put(graphics_, "FigureLight", {light.around.red, light.around.green, light.around.blue, plain || shines ? 1.0f : 0.0f});
+    put(graphics_, "FigureLight", {light.around.red, light.around.green, light.around.blue, plain || shines ? own : 0.0f});
     put(graphics_, "FigureKey", light.key * clear);
     put(graphics_, "FigureLamp", light.lamp * clear);
     put(graphics_, "KeyWay", {key.across, key.down, key.ahead});

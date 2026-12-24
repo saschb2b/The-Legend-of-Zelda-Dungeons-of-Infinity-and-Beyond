@@ -7,6 +7,9 @@
 // A graphics processor with little to do gets slower to save energy, and then every picture takes longer. So a quality that was chosen
 // is only given up if the pictures really come too late as well.
 //
+// Another quality has other shaders, and some computers take seconds to translate them (shader_set.h). That says nothing about how fast they draw.
+// So best() is the quality that suits the computer, whoever draws keeps the one he has until he can take that, and what that one takes counts too.
+//
 // On a large screen the two upper qualities can be drawn with more pixels: as many as the window shows, if there is time for them
 // (fitting.h). Where even the smallest one takes too long it has fewer than the window could show.
 //
@@ -43,11 +46,14 @@ public:
     void begin(int scale, int own = 0);
     Quality best() const { return found_.quality; }
     int scale() const;  // to draw it with
+    // Whether every shader means a long wait here. Then a computer that nobody knows begins with the smallest quality, which has the fewest.
+    void be_careful(bool careful) { is_careful_ = careful; }
     // The result for the settings. Each change is given only once.
     bool take_news(Found& found);
 
     bool unknown() const { return on_ && !known_; }         // not even a guess: one picture should be drawn a few times
     bool wants_time() const { return on_ && looks_ > 0; }   // of some of the next pictures
+    void look_again() { looks_ = looks_ > 0 ? looks_ : 1; }  // because from now on another one is drawn
     void add(Quality quality, double seconds);
     void pass(double seconds);                              // since the last picture, at every one
     void decide();                                          // with fewer samples, if they take too long
@@ -59,7 +65,7 @@ private:
     void change(Quality quality);
     bool is_late() const { return late_ * 5 > pictures_; }
 
-    bool on_ = false, known_ = false, news_ = false;
+    bool on_ = false, known_ = false, news_ = false, is_careful_ = false;
     int own_ = 0;
     Found found_;
     Quality measured_ = Quality::kFull;  // that the samples belong to

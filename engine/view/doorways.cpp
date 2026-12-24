@@ -4,7 +4,10 @@
 
 #include "draw/tiles.h"
 #include "view/carving_faces.h"
+#include "view/door_frames.h"
 #include "view/hangings.h"
+#include "view/pilasters.h"
+#include "view/prop_builder.h"
 #include "view/relief.h"
 #include "view/room_cells.h"
 
@@ -51,14 +54,6 @@ bool Doorway::is_beam(int across, int down) const {
     return door.across < 0 ? across == 0 : door.across > 0 ? across == kRows - 1 : door.down > 0 ? down == kRows - 1 : down == 0;
 }
 
-WallFrame Doorway::frame_of(Part part) const {
-    constexpr double kBeamEnds = kBeamRows * Carving::kCell, kHigher = 2, kBehind = 3;
-    if (!is_turned()) return part == kLeaf ? frame.leaning({kBeamEnds, kBeamEnds, -kBehind}, {Door::kDeep, Door::kDeep, -kBehind}) : frame;
-    constexpr double kUpper = kBeamEnds - kHigher;
-    if (part == kBeam) return frame.leaning({0, -kHigher, 0}, {kBeamEnds, kUpper, 0});
-    return frame.leaning({kBeamEnds, kUpper, part == kLeaf ? -2.0 : 0.0}, {Door::kDeep, Door::kDeep, part == kLeaf ? 3.0 : 0.0});
-}
-
 std::vector<Doorway> find_doorways(const RoomTiles& tiles) {
     std::vector<Doorway> doorways;
     for (const Door& door : tiles.doors) {
@@ -92,30 +87,34 @@ bool find_frame(const Door& door, const Relief& relief, WallFrame& frame) {
     return walls && frame.hang(*walls, kPost);
 }
 
-void add_doorways(PropBuilder& to, std::vector<Doorway>& doorways, const Relief& relief) {
-    constexpr double kBeamTall = kBeamRows * Carving::kCell, kDark = 0.5;
-    for (Doorway& doorway : doorways) {
-        doorway.on_wall = find_frame(doorway.door, relief, doorway.frame);
-        if (!doorway.on_wall) continue;
-        const bool south = doorway.door.down > 0;
-        const int group = doorway.door.lower ? Props::kHungLower : Props::kHungUpper;
-        std::vector<Corner> corners;
-        for (const WallShade& shade : {WallShade{-6, 3, 8, 27, kDark}, WallShade{Door::kWide - 8, 3, Door::kWide + 6, 27, kDark}}) {
-            add_wall_shade(shade, doorway.frame, corners);
-        }
+void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief) {
+    constexpr double kDark = 0.5, kPier = 4;
+    const Door& door = doorway.door;
+    doorway.on_wall = find_frame(door, relief, doorway.frame);
+    if (!doorway.on_wall) return;
+    const WallFrame::Side side = doorway.frame.side();
+    const int group = door.lower ? Props::kHungLower : Props::kHungUpper;
+    std::vector<Corner> corners;
+    if (side != WallFrame::kSouth) {
+        for (const WallShade& shade : {WallShade{-6, 3, 8, 27, kDark}, WallShade{Door::kWide - 8, 3, Door::kWide + 6, 27, kDark}}) add_wall_shade(shade, doorway.frame, corners);
         add_to_wall(to, group, doorway.frame, corners);
         corners.clear();
-        const WallFrame posts = doorway.frame_of(Doorway::kPosts), beam = doorway.frame_of(Doorway::kBeam);
-        add_carving(door_posts(doorway.kind, doorway.look), posts, {0, kBeamTall}, static_cast<double>(Props::kOverhead), corners);
-        add_to_wall(to, group, doorway.frame, corners);
-        corners.clear();
-        // To the south one goes away under the beam. It must not hide the way there.
-        const double stretch = south ? 0.45 : doorway.is_turned() ? 0.4 : 0.85;
-        // What is left over the breach is only as wide as the hole.
-        const bool narrow = doorway.look == DoorLook::kBreach;
-        const CarvingSpot over{0, 0, 0, stretch, narrow ? 4 : 0, narrow ? 11 : 15};
-        add_carving(door_beam(doorway.kind, doorway.look), beam, over, static_cast<double>(Props::kOverhead), corners);
-        add_to_wall(to, south && (!doorway.door.lower || relief.tall) ? Props::kOnWalls : group, doorway.frame, corners);
+    }
+    ModelSpace space = space_before_wall(doorway.frame);
+    space.u += static_cast<double>(Props::kOverhead);
+    const DoorFrame frame{doorway.kind, doorway.look, door.lower, side};
+    Modeller model(space, to.is_fine(), corners);
+    build_door_piers(model, frame);
+    add_to_wall(to, group, doorway.frame, corners, true);
+    corners.clear();
+    // One goes away under the beam. To the north it is hidden by the dark of the way, because who stands before such a door reaches up to its beam.
+    build_door_lintel(model, frame);
+    add_to_wall(to, side != WallFrame::kNorth && (!door.lower || relief.tall) ? Props::kOnWalls : group, doorway.frame, corners, true);
+    for (const double along : {kPier, Door::kWide - kPier}) {
+        const Vector foot = space.place({along, 2, 0});
+        constexpr double kAround = 8;
+        constexpr int kSoft = 110;
+        to.add_foot(to.row_of(foot.y), foot.x, foot.y, foot.z, kAround, kAround, kSoft, true);
     }
 }
 

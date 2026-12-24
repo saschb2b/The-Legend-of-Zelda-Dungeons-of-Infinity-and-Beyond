@@ -19,6 +19,7 @@ uniform float Least;     // light that is there even in the dark
 uniform vec2 Shaded;     // how much of the main light walls keep from a thing, and how dark the way is that it stands in
 uniform vec4 Drawn;      // the main light in the picture, and that of the surroundings
 uniform vec4 Cards[2];   // of the meadow: the first picture and the way to the next one, the size of one, how many are side by side, and the flowers
+uniform vec3 Hues[4];    // what the grass in the pictures is multiplied with for the coldest and the warmest blade, first the fresh ones, then the dry ones
 varying vec2 on;
 varying vec3 shed;       // the light on it
 #ifndef SMALL
@@ -36,15 +37,15 @@ void show_card() {
     float row = floor((which + 0.5) / Cards[1].z);
     on = Cards[0].xy + vec2(which - row * Cards[1].z, row) * Cards[0].zw + vec2(corner.x * 0.5 + 0.5, 1.0 - corner.y) * Cards[1].xy;
     // All pictures of grass have the same green, also those of dry grass.
-    if (spread.z > 1.5) tint *= mix(vec3(1.75, 0.87, 0.98), vec3(1.72, 1.02, 1.10), in_Colour.r);
-    else if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) tint *= mix(vec3(0.55, 0.83, 1.06), vec3(1.45, 1.17, 0.94), in_Colour.r);
+    if (spread.z > 1.5) tint *= mix(Hues[2], Hues[3], in_Colour.r);
+    else if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) tint *= mix(Hues[0], Hues[1], in_Colour.r);
 #ifndef SMALL
     // Where a room is dark, only the picture of a floor knows how far its light reaches. There a card finds that of the lamps itself.
     ground = vec3(OnFloor.xy + root.xy * OnFloor.zw, Level * step(0.5, Strength.z));
     shed = tint * (2.5 * open);
     if (ground.z > 0.5) return;
 #endif
-    shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35));
+    shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root));
 }
 void main() {
     if (in_TextureCoord.y < 0.0) {
@@ -57,7 +58,7 @@ void main() {
     // The picture has its own light already, which is that of a day. Too little of it is left between its leaves at night. A gust that turns
     // them over makes them pale.
     float known = (Drawn.w + max(dot(normal, Drawn.xyz), 0.0)) * (1.0 - 0.22 * Night.z);
-    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
+    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
 #ifndef SMALL
     ground = vec3(0.0);
 #endif
@@ -121,7 +122,7 @@ void main() {
 constexpr const char* kMeadowPictureFragment = R"(
 void main() {
     vec4 seen = drawn();
-    gl_FragColor = in_its_area(shown(seen.rgb, seen.a));
+    gl_FragColor = shown(toned(seen.rgb, vec3(1.0)), seen.a);
 }
 )";
 

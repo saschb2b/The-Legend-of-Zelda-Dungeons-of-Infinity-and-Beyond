@@ -1,5 +1,5 @@
-// The shaders of what light does between walls: which lamps a place of the floor sees (lamp_shade.h), how it falls in through windows
-// (windows.h), and what the floors throw back (thrown_light.h).
+// The shaders of what light does between walls: which lamps a place of the floor sees (lamp_shade.h), and what the floors throw back
+// (thrown_light.h). How it falls in through windows is in window_shaders.h.
 #pragma once
 
 namespace beyond {
@@ -41,6 +41,14 @@ void main() {
 }
 )";
 
+// What of the light from windows arrives on a floor. A canvas that is so coarse needs none of its pattern.
+constexpr const char* kFromWindows = R"(
+#ifdef FULL
+vec3 from_windows(vec3 at, vec4 dark) { return sun_at(at, 2.5) * (1.0 - 0.92 * dark.a); }
+#else
+vec3 from_windows(vec3 at, vec4 dark) { return sun_of(dark); }
+#endif
+)";
 // What of the light on a floor comes back from it, in its colour, and whether there is a floor and no wall.
 constexpr const char* kThrownFragment = R"(
 varying vec2 place;             // in the room
@@ -61,7 +69,7 @@ void main() {
     float free = OnMap.z > 0.0 ? smoothstep(0.40, 0.60, Floor.y > 0.5 ? min(far.r, far.g) : far.r) : 1.0;
     vec3 colour = (flat_at(vec2(-1.0, -1.0)) + flat_at(vec2(1.0, -1.0)) + flat_at(vec2(-1.0, 1.0)) + flat_at(vec2(1.0, 1.0))) * 0.25;
     vec4 first = 1.0 - texture2D(Kept, OnKept.xy + place * OnKept.zw), second = 1.0 - texture2D(Kept, OnKept.xy + vec2(Floor.z, 0.0) + place * OnKept.zw);
-    vec3 light = Ambient * 0.35 + Key * (KeyFrom.z * (1.0 - 0.94 * dark.a));
+    vec3 light = Ambient * 0.35 + Key * (KeyFrom.z * (1.0 - SunFall.w * dark.a) * moonlight(place)) + from_windows(vec3(place, Floor.x), dark);
     for (int i = 0; i < 8; i++) {
         vec3 way = LampAt[i].xyz - vec3(place, Floor.x);
         float away = max(length(way), 1.0), near = away * LampAt[i].w, part = max(1.0 - near * near, 0.0) * LampColour[i].a;
@@ -78,64 +86,6 @@ varying vec4 touch;             // along it and across it, from -1 to 1
 uniform float Much;
 void main() {
     gl_FragColor = vec4(0.0, 0.0, 0.0, Much * smoothstep(0.0, 0.60, 1.0 - touch.x * touch.x - abs(touch.y)));
-}
-)";
-
-// One patch of the light that falls into a room (openings.h): alpha is how much of it arrives there.
-constexpr const char* kOpeningVertex = R"(
-attribute vec2 in_Position;
-attribute vec4 in_Colour;
-attribute vec2 in_TextureCoord;
-uniform mat4 gm_Matrices[5];
-varying vec4 patch_at;          // across it from -1 to 1, and from the end where the light comes from on from 0 to 1. Its place in the room
-varying vec2 how;               // which kind it is, and how bright
-void main() {
-    gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
-    patch_at = vec4(in_TextureCoord, in_Position);
-    how = vec2(floor(in_Colour.r * 255.0 + 0.5), in_Colour.a);
-}
-)";
-constexpr const char* kOpeningFragment = R"(
-varying vec4 patch_at;
-varying vec2 how;
-uniform sampler2D Noise;
-float inner(float from, float to, float at) { return 1.0 - smoothstep(from, to, at); }
-// What is left of the light beside a bar in its middle.
-float bar(float away, float wide, float soft) { return mix(0.22, 1.0, smoothstep(wide, wide + soft, abs(away))); }
-void main() {
-    float side = patch_at.x, along = patch_at.y, much, away = abs(side);
-    // The further it falls the softer are its edges.
-    float soft = mix(0.06, 0.26, clamp(along, 0.0, 1.0)), begins = smoothstep(0.0, 0.04, along), fades = 1.0 - 0.45 * along;
-    if (how.x < 0.5) {
-        much = max(1.0 - along * along - side * side, 0.0);
-        much = much * much * (3.0 - 2.0 * much);
-    } else if (how.x < 1.5) {
-        float arch = length(vec2(side, max(along - 0.80, 0.0) * 5.0));
-        much = inner(1.0 - soft, 1.0, arch) * bar(side, 0.05, soft * 0.5) * bar(along - 0.36, 0.010, soft * 0.09) * bar(along - 0.70, 0.010, soft * 0.09) * begins * fades;
-    } else if (how.x < 2.5) {
-        much = inner(1.0 - soft, 1.0, away) * bar(fract(side * 1.5 + 0.5) - 0.5, 0.09, soft * 0.8) * inner(0.90, 1.0, along) * begins * fades;
-    } else if (how.x < 3.5) {
-        float far = length(vec2(side, along * 2.0 - 1.0));
-        much = inner(0.88, 1.0, far) * bar(fract(side * 2.0) - 0.5, 0.10, 0.12) * bar(fract(along * 4.0) - 0.5, 0.10, 0.12);
-    } else if (how.x < 4.5) {
-        float far = length(vec2(side, along * 2.0 - 1.0)), leaves = texture2D(Noise, patch_at.zw / 190.0).r * 0.6 + texture2D(Noise, patch_at.zw / 74.0).g * 0.4;
-        // Roots hang down through the hole.
-        float root = abs(texture2D(Noise, patch_at.zw / vec2(170.0, 310.0) + 0.21).r - 0.5);
-        much = smoothstep(0.02, 0.16, leaves - 0.36 - 0.30 * far * far) * inner(0.7, 1.0, far) * mix(0.25, 1.0, smoothstep(0.004, 0.022, root));
-    } else if (how.x < 5.5) {
-        // A rose above two lights
-        vec2 rose = vec2(side, (along - 0.80) * 4.6);
-        float far = length(rose), turn = atan(rose.y, rose.x);
-        float round = inner(0.92, 1.0, far) * bar(far - 0.42, 0.03, 0.12) * mix(bar(sin(turn * 4.0), 0.10, 0.25), 1.0, inner(0.36, 0.42, far));
-        float below = inner(0.88, 1.0, away) * bar(side, 0.08, 0.14) * inner(0.52, 0.57, along) * bar(along - 0.28, 0.008, 0.03);
-        much = max(round, below) * begins * fades;
-    } else if (how.x < 6.5) {
-        float wide = sqrt(max(1.0 - max(along - 0.55, 0.0) * max(along - 0.55, 0.0) * 4.94, 0.0));
-        much = inner(wide - soft, wide, away) * bar(side, 0.06, soft * 0.5) * bar(along - 0.40, 0.008, soft * 0.08) * begins * fades;
-    } else {
-        much = inner(1.0 - soft, 1.0, away) * bar(side, 0.06, soft * 0.5) * bar(along - 0.48, 0.03, soft * 0.2) * begins * inner(0.92, 1.0, along) * fades;
-    }
-    gl_FragColor = vec4(0.0, 0.0, 0.0, clamp(much * how.y, 0.0, 1.0));
 }
 )";
 
@@ -162,6 +112,24 @@ void see_walls(vec2 on, float high) {
     thrown.rgb *= Between.z * exp2(high * -0.06);
     thrown.a = mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, smoothstep(0.30, 0.92, thrown.a));
 }
+)";
+
+// The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all
+// light through. Of what lies in the corners of a room only the mean is known.
+constexpr const char* kKeptAtCorners = R"(
+#ifdef CORNERS_READ
+uniform sampler2D Kept;
+uniform vec4 OnKept;
+uniform vec4 Between;       // as above
+float see_walls(vec2 at, float high) {
+    if (Between.x <= 0.0) return 1.0;
+    kept_first = texture2DLod(Kept, OnKept.xy + at * OnKept.zw, 0.0);
+    kept_second = texture2DLod(Kept, OnKept.xy + vec2(0.5, 0.0) + at * OnKept.zw, 0.0);
+    return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, 0.35);
+}
+#else
+float see_walls(vec2 at, float high) { return 1.0; }
+#endif
 )";
 
 }  // namespace beyond

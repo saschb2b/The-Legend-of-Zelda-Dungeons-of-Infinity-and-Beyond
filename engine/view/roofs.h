@@ -19,9 +19,9 @@ public:
     void close();
     // While the game draws the map of its ceilings with its corner here: takes the tiles of rooms that are new in the picture.
     void take(TileMap& map, float x, float y, int64_t time);
-    // Lays those of all rooms in the picture side by side below the flat pictures, on the present target.
+    // Lays those of all rooms in the picture side by side below the flat pictures, on the present target. A room keeps its place there as long
+    // as it is in the picture, because all skins would have to be drawn anew otherwise (structure.h).
     void lay();
-    int count() const { return count_; }
     bool has_rampart() const { return has_rampart_; }  // whether the castle's outer wall is there, too
     // Where the first top of a room lies there. Below 0 for one under the open sky.
     struct Place {
@@ -38,8 +38,7 @@ private:
     const RoomModels& rooms_;
     int canvas_ = 0;
     int taken_[kCells] = {};         // the room in every cell of that, by its serial number,
-    int laid_[Atlas::kRoofs] = {};   // and those that are laid
-    int count_ = 0;
+    int laid_[Atlas::kRoofs] = {};   // and those that are laid, 0 where there is none
     bool has_rampart_ = false;
 };
 

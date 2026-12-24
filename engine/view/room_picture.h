@@ -1,18 +1,17 @@
-// What a part of a room's flat pictures shows, worked out by the processor: its tiles over each other, the way the game lays them, but without
-// the black lines of the drawings (outlines.h) and with a tone of its own for every stone and board (own_tones.h).
+// What a part of a room's flat pictures shows, worked out by the processor: its tiles over each other, the way the game lays them, and the ground
+// that we lay over its floors (ground_painter.h), but without the black lines of the drawings (outlines.h) and with a tone of its own for every
+// stone and board (own_tones.h).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-#include "draw/graphics.h"
 #include "view/atlas.h"
 #include "view/outlines.h"
 #include "view/own_tones.h"
 #include "view/rooms.h"
 #include "view/thing_tiles.h"
-#include "view/tile_pictures.h"
 
 namespace beyond {
 
@@ -29,9 +28,9 @@ public:
     static Side side_in(const RoomModel& room, int part, const Rectangle& seen);
     // A number for all that a part shows. The other parts may be what they were when some tiles change.
     static uint64_t sum_of(const RoomModels& rooms, const RoomModel& room, int part);
+    // The maps that have their tiles in it, a bit for each.
+    static uint32_t maps_of(Atlas::Place place);
 
-    // Reads the drawings of the tiles if that has not happened yet. False if it has.
-    bool read_tiles(Graphics& graphics, const TileSet& set);
     // Makes one of them, one step after the other: lays its tiles, then takes the lines away and finds the tones.
     enum Step { kLay, kLookAt, kFindLines, kTakeLines, kFindSeams, kFindTones, kSteps };
     // The first one, for these tiles of a part. False if nothing is there, and nothing more is to be done.
@@ -62,11 +61,11 @@ private:
     };
     bool find_tiles(const RoomModels& rooms, const RoomModel& room);
     void begin();
+    void lay_ground(const RoomModel& room);
     void copy(const Pixels& picture);
     void find_tones();
     bool has_things() const { return part_ == Atlas::kScenery || part_ == Atlas::kOverhead; }
 
-    TilePictures pictures_;
     Outlines outlines_;
     OwnTones own_;
     std::vector<Tile> tiles_;

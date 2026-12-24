@@ -1,8 +1,11 @@
-// Walls that are blown open.
+// Walls that are blown open, and what else gives way there: curtains, blocks with a lock, plates in the floor.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/effects.h"
+#include "view/wall_pictures.h"
+#include "world/world.h"
 
 namespace beyond {
 
@@ -10,12 +13,15 @@ namespace {
 constexpr Colour kDust{0.70f, 0.65f, 0.61f}, kLitDust{1.02f, 0.72f, 0.46f}, kMote{0.80f, 0.50f, 0.22f};
 constexpr float kMiddle = 16, kFoot = 24;  // of the picture of the castle's wall door
 constexpr float kHigh = 17;                // how high its opening is there
+
+// The shader gives twigs a brown of their own. A thread keeps the colour of what it was a part of.
+Colour as_thread(const Colour& colour) { return {colour.red / 0.62f, colour.green / 0.40f, colour.blue / 0.30f}; }
 }  // namespace
 
 // A few grains that run down a wall from a point of its picture.
 void Effects::trickle(const Sight& sight, double x, double y, int count, float far) {
     for (int i = many(static_cast<float>(count)); i > 0; i--) {
-        Particle grain = on(sight, x + around(0, far), y);
+        Particle grain = on_front(sight, x + around(0, far), y);
         grain.y += 1.5f;
         grain.weight = 0.045f;
         grain.drag = 0.02f;
@@ -40,7 +46,7 @@ bool Effects::watch_wall_door(Sight& sight) {
         return true;
     }
     const auto throw_stone = [&](double from, double up, float speed) {
-        Particle stone = on(sight, from, foot - up);
+        Particle stone = on_front(sight, from, foot - up);
         stone.y += 1.5f;
         const bool is_large = chance() < 0.4f;
         stone.size = is_large ? between(1.6f, 3.4f) : between(0.4f, 1.3f);
@@ -62,7 +68,7 @@ bool Effects::watch_wall_door(Sight& sight) {
     };
     const auto roll_dust = [&](int count, float size, float speed) {
         for (int i = many(static_cast<float>(count)); i > 0; i--) {
-            Particle puff = on(sight, x + around(0, 8), foot - between(1, kHigh * 0.7f));
+            Particle puff = on_front(sight, x + around(0, 8), foot - between(1, kHigh * 0.7f));
             puff.shape = Particle::kPuff;
             puff.seed = static_cast<uint8_t>(between(0, 63));
             puff.y += 2;
@@ -103,7 +109,7 @@ bool Effects::watch_wall_door(Sight& sight) {
     }
     // What floats in the light that falls out.
     if (now(sight, 7)) {
-        Particle mote = on(sight, x + around(0, 11), foot);
+        Particle mote = on_front(sight, x + around(0, 11), foot);
         mote.light = Particle::kShines;
         mote.y += between(3, 42);
         mote.z += between(2, 24);
@@ -140,6 +146,116 @@ void Effects::blow_in_rain(const Sight& sight) {
         drop.colour = drop.last = Colour{0.78f, 0.92f, 1.15f} * between(0.7f, 1.1f);
         add(drop, 0.4f);
     }
+}
+
+// Cloth or roots before an opening, which a sword cuts through. The dust of years falls out of them.
+bool Effects::watch_curtain(Sight& sight) {
+    constexpr Colour kStuffs[] = {{0.20f, 0.42f, 0.70f}, {0.26f, 0.50f, 0.34f}, {0.52f, 0.29f, 0.27f}, {0.50f, 0.50f, 0.66f}};
+    constexpr int kOfCloth = 2;  // of these. The others are roots
+    constexpr double kWide = 32;
+    constexpr float kUpper = 9, kLower = 30;  // rows of its picture
+    float& was_open = sight.held[0];
+    const float is_open = read(sight, known_.revealed) > 0.5 ? 1.0f : 0.0f;
+    const bool opens = sight.age > 0 && is_open > was_open;
+    was_open = is_open;
+    if (!opens) return true;
+    const std::string_view name = world_.game.sprites[static_cast<size_t>(sight.instance->sprite)].name;
+    const WallPicture* const picture = std::find_if(std::begin(kWallPictureTable), std::end(kWallPictureTable), [&](const WallPicture& one) { return name == one.sprite; });
+    WallFrame frame;
+    if (picture == std::end(kWallPictureTable) || !rooms_.find_hung(*picture, sight.instance->x, sight.instance->y, frame)) return true;
+    const WallFrame::Place out = frame.way(0, 0, 1);
+    const auto from_there = [&](float down) {
+        const WallFrame::Place there = frame.at(kWide * static_cast<double>(between(0.12f, 0.88f)), static_cast<double>(down), 2);
+        Particle one = at(sight, sight.instance->x, sight.instance->y);
+        const float fast = between(0.1f, 0.7f);
+        one.x = static_cast<float>(there.x);
+        one.y = static_cast<float>(there.y);
+        one.z = static_cast<float>(there.z);
+        one.across = static_cast<float>(out.x) * fast + around(0, 0.25f);
+        one.down = static_cast<float>(out.y) * fast + around(0, 0.2f);
+        return one;
+    };
+    const int kind = std::clamp(static_cast<int>(sight.picture), 0, static_cast<int>(std::size(kStuffs)) - 1);
+    const bool is_cloth = kind < kOfCloth;
+    const Particle foot = from_there(kLower);
+    const Colour stuff = as_there(foot, kStuffs[kind], is_cloth ? Matter::kCloth : Matter::kWood), dust = dust_of(foot);
+    const Colour crumbs = is_cloth ? dust * 0.55f : as_there(foot, {0.36f, 0.28f, 0.20f}, Matter::kEarth);
+    for (int i = many(is_cloth ? 8 : 15); i > 0; i--) {
+        Particle thread = from_there(between(kUpper, kLower));
+        thread.up = between(0.1f, 0.9f);
+        add_leaf(thread, is_cloth ? between(0.8f, 1.4f) : between(1.3f, 2.7f), as_thread(stuff) * between(0.55f, 0.95f), true);
+    }
+    for (int i = many(is_cloth ? 11 : 7); i > 0; i--) {
+        Particle puff = from_there(between(kUpper, kLower));
+        puff.shape = Particle::kPuff;
+        puff.seed = static_cast<uint8_t>(between(0, 63));
+        puff.up = between(-0.1f, 0.15f);
+        puff.drag = 0.04f;
+        puff.wind = 0.5f;
+        puff.age = -static_cast<int>(between(0, 8));
+        puff.size = between(2.4f, 4.4f);
+        puff.grows = 0.045f;
+        puff.life = static_cast<int>(between(38, 74));
+        puff.opens = 5;
+        puff.fades = 0.85f;
+        puff.strength = 0.34f;
+        puff.colour = puff.last = dust;
+        add(puff);
+    }
+    for (int i = many(18); i > 0; i--) {
+        Particle grain = from_there(kUpper);
+        grain.across *= 0.4f;
+        grain.down *= 0.4f;
+        grain.weight = 0.06f;
+        grain.drag = 0.02f;
+        grain.size = between(0.3f, 0.6f);
+        grain.age = -static_cast<int>(between(0, 24));
+        grain.life = static_cast<int>(between(40, 70));
+        grain.colour = grain.last = crumbs * between(0.7f, 1.1f);
+        add(grain, 0.5f);
+    }
+    return true;
+}
+
+// A block with a lock. It glints when the key turns, and a moment later only its dust is there.
+bool Effects::watch_key_block(Sight& sight) {
+    constexpr Colour kGold{1.25f, 0.98f, 0.45f};
+    constexpr double kHalf = 8;
+    float& was_open = sight.held[0];
+    const float is_open = read(sight, known_.unlocked) > 0.5 ? 1.0f : 0.0f;
+    if (is_open > was_open) {
+        Particle lock = at(sight, sight.instance->x + kHalf, sight.instance->y + 2 * kHalf, kHalf);
+        lock.depth.row = 6;
+        add_glint(lock, 7, 16, kGold);
+        add_sparks(lock, 6, 1.1f, kGold);
+    }
+    was_open = is_open;
+    return true;
+}
+
+void Effects::leave_key_block(Sight& sight) {
+    if (sight.held[0] <= 0) return;  // the room was left
+    constexpr float kHalf = 8;
+    constexpr Colour kStone{0.56f, 0.52f, 0.58f};  // it has the same colour in every area
+    Particle middle;
+    middle.depth = sight.depth;
+    middle.x = static_cast<float>(sight.x) + kHalf;
+    middle.y = static_cast<float>(sight.y) + kHalf;
+    middle.z = static_cast<float>(sight.z);
+    stir_up(middle, 10, 18, 2.6f, 0.55f);
+    add_chips(middle, 10, 1.2f, 1.7f, 1.6f, kStone);
+    middle.z += 7;
+    add_cloud(middle, 12, 13, kStone * 1.75f, kStone * 1.2f, 0.7f);  // as large as the block that was there
+}
+
+// A plate that sinks into the floor under somebody's weight. The air below it blows the dust out of the joint.
+bool Effects::watch_floor_switch(Sight& sight) {
+    constexpr float kHalf = 8;
+    if (sight.age > 0 && sight.picture >= 1 && sight.last_picture < 1) {
+        const Particle middle = at(sight, sight.instance->x + kHalf, sight.instance->y + kHalf);
+        blow_out(middle, kHalf, kHalf * 0.8f, 14, 9, 1.9f, 0.50f);
+    }
+    return true;
 }
 
 }  // namespace beyond

@@ -6,6 +6,9 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/pieces.h"
+#include "view/prop_builder.h"
+#include "view/relief.h"
 #include "view/room_cells.h"
 
 using namespace beyond;
@@ -154,6 +157,12 @@ void test_scenery() {
     check(prop(cells, Props::kUpper, 8, 12).prop.shape == Prop::kSmall && prop(cells, Props::kUpper, 8, 4).prop.shape == Prop::kFlat, "crystals grow out of the floor, and those in a wall stay in it");
     check(prop(cells, Props::kLower, 11, 8).prop.shape == Prop::kFlat, "nobody sees what is below the floor");
     check(matter(cells, CellGrid::kUpper, 8, 8) == Matter::kMarble, "and the floor below a bush is still a floor");
+
+    // The front of a pillar has the place of the floor on its map.
+    Level hall;
+    hall.build_room();
+    hall.show(Map::kFloor, 10, 10, 2, 2, tile(138, 8));
+    check(matter(hall.read(), CellGrid::kUpper, 10, 10) == Matter::kMarble && matter(hall.read(), CellGrid::kUpper, 11, 11) == Matter::kMarble, "what stands instead of a floor stands on the one beside it");
 }
 
 // One that is cut off and one under the floor stay pictures.
@@ -226,7 +235,7 @@ void test_liquids() {
     const RoomCells cells = level.read();
     check(cells.liquids[1] == Liquid::kBlue && cells.liquids[0] == Liquid::kNone, "it is known which liquid lies on which floor");
     const Rectangle& lava = cells.lava;
-    check(lava.left == kX + 14 * kTile && lava.right == kX + 17 * kTile && lava.top == kY + 9 * kTile && lava.bottom == kY + 11 * kTile, "and where lava is");
+    check(lava.left == kX + 13 * kTile && lava.right == kX + 18 * kTile && lava.top == kY + 8 * kTile && lava.bottom == kY + 12 * kTile, "and where lava is, also below the edge around it");
     check(has(cells, 9, 7, kCellWall) && !has(cells, 10, 7, kCellWall), "behind a waterfall the wall goes on");
 
     Level sewers;
@@ -275,6 +284,87 @@ void test_marks() {
 
 }  // namespace
 
+// The mines have both: a track lies on the maps of paths, and crystals grow in the walls.
+void test_mines() {
+    Level level;
+    level.build_room();
+    level.fill(Map::kFloorLower, 0, 0, kColumns, kRows, kGround);
+    for (int row = 6; row < 12; row++) level.show(Map::kWater, 8, row, 2, 1, tile(122, 76));
+    level.show(Map::kDecor, 12, 3, 2, 2, tile(122, 80));
+    for (int i = 0; i < 4; i++) level.at(Map::kDecor, 17 - i % 2, 3 + i / 2) = tile(122 + i % 2, 80 + i / 2) | kTileMirrored;
+    level.show(Map::kDecor, 12, 8, 2, 2, tile(122, 80));
+    const RoomCells cells = level.read();
+    const PropCell& rail = prop(cells, Props::kUpper, 9, 8);
+    check(rail.prop.shape == Prop::kBuilt && rail.tile == tile(123, 76) && rail.first == Map::kWater && rail.matter == Matter::kIron, "a track is scenery");
+    check(prop(cells, Props::kLower, 9, 8).prop.shape == Prop::kFlat, "but not of the floor below it");
+    check_same(static_cast<int>(cells.crystals.size()), 4, "crystals in the walls");
+    for (int i = 0; i < 4; i++) {
+        check(prop(cells, Props::kUpper, 12 + i % 2, 3 + i / 2).hung == Map::kDecor + 1 && prop(cells, Props::kUpper, 16 + i % 2, 3 + i / 2).hung == Map::kDecor + 1, "nothing of them stays in the wall's picture");
+        check(prop(cells, Props::kUpper, 12 + i % 2, 8 + i / 2).hung == 0, "those on the floor are others");
+    }
+    check(prop(cells, Props::kUpper, 13, 8).prop.shape == Prop::kSmall || prop(cells, Props::kUpper, 12, 9).prop.shape == Prop::kSmall, "which stand there");
+    check_same(static_cast<int>(std::count_if(cells.crystals.begin(), cells.crystals.end(), [](const RockCrystal& crystal) { return crystal.mirrored && !crystal.lower; })), 2, "mirrored ones");
+
+    const Relief relief = build_relief(cells.grid, {}, false);
+    for (const bool fine : {true, false}) {
+        Props props;
+        props.width = kColumns;
+        props.height = kRows;
+        props.x = kX;
+        props.y = kY;
+        props.cells = cells.props;
+        PropBuilder builder(props, fine);
+        add_rock_crystals(builder, cells.crystals, relief, kX, kY);
+        while (builder.step()) {}
+        builder.finish();
+        const Props::Range range = props.between(Props::kHungUpper, -1e6, 1e6);
+        check(range.count > 0, "they have bodies");
+        for (size_t at = range.first * 4; at < (range.first + range.count) * 4; at++) {
+            const Corner& corner = props.corners[at];
+            if ((corner.colour >> 24 & 31) == Matter::kShade) continue;  // Their light falls on what is around them.
+            // Its foot is on the wall north of the floor, which is as high as one sees it there.
+            const double seen = corner.y - corner.z * 0.674;
+            check(corner.x > kX + 12 * kTile - 8 && corner.x < kX + 18 * kTile + 8 && corner.y < kY + 6 * kTile + 2 && corner.z > 0 && seen > kY + 2 * kTile - 4 && seen < kY + 5 * kTile + 6, "that grow where the level has them");
+        }
+    }
+}
+
+// What hangs on the walls of the houses
+void test_trophies() {
+    Level level;
+    level.build_room();
+    for (int kind = 0; kind < Trophy::kKinds; kind++) level.show(Map::kDecor, kind < 3 ? 7 + kind * 4 : 8 + (kind - 3) * 6, kind < 3 ? 3 : 8, 4, 2, static_cast<uint32_t>(Trophy::tile(kind, 0)));
+    const RoomCells cells = level.read();
+    check_same(static_cast<int>(cells.trophies.size()), 3, "trophies on the wall, but none on the floor");
+    level.at(Map::kDecor, 8, 4) = 0;
+    check_same(static_cast<int>(level.read().trophies.size()), 2, "and only whole ones");
+    const Relief relief = build_relief(cells.grid, {}, false);
+    for (const Trophy& trophy : cells.trophies) {
+        size_t faces[2] = {};
+        for (const bool fine : {true, false}) {
+            Props props;
+            props.width = kColumns;
+            props.height = kRows;
+            props.x = kX;
+            props.y = kY;
+            props.cells = cells.props;
+            PropBuilder builder(props, fine);
+            add_trophies(builder, {trophy}, relief, kX, kY);
+            builder.finish();
+            const Props::Range range = props.between(Props::kHungUpper, -1e6, 1e6);
+            faces[fine] = range.count;
+            for (size_t at = range.first * 4; at < (range.first + range.count) * 4; at++) {
+                const Corner& corner = props.corners[at];
+                if ((corner.colour >> 24 & 31) == Matter::kShade) continue;
+                // As high as the flat picture has it
+                const double seen = corner.y - corner.z * 0.674, left = kX + trophy.column * kTile, top = kY + trophy.row * kTile;
+                check(corner.x > left - 2 && corner.x < left + 34 && seen > top - 9 && seen < top + 20 && corner.z > 4, "each has the place of its picture");
+            }
+        }
+        check(faces[false] > 5 && faces[true] > faces[false], "and fewer faces for the lighter qualities");
+    }
+}
+
 int main() {
     test_walls();
     test_two_floors();
@@ -287,5 +377,7 @@ int main() {
     test_liquids();
     test_small_things();
     test_marks();
+    test_mines();
+    test_trophies();
     return result();
 }

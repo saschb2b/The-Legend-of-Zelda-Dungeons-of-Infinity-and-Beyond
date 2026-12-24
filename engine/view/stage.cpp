@@ -65,7 +65,7 @@ void Stage::add(int name, const Place& at, float over, float reach, const Colour
 bool Stage::is_plain() const {
     constexpr float kNothing = 0.004f;
     return light_of(spot.outside) > 1 - kNothing && std::fabs(spot.inside - 1) < kNothing && spot.blur < kNothing && spot.grey < kNothing &&
-        veil.much < kNothing && std::fabs(turn) < kNothing;
+        veil.much < kNothing && squares.much < kNothing;
 }
 
 bool Stage::is_black() const { return spot.inside <= 0 && light_of(spot.outside) <= 0 && edges.much <= 0 && veil.much <= 0 && stair.light <= 0; }

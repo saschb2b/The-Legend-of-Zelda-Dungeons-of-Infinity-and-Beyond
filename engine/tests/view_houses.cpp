@@ -1,4 +1,5 @@
-// The houses of the village (view/houses.h) and what stands beside them under the open sky (view/village_models.h, view/palisades.h).
+// The houses of the village (view/houses.h), what stands beside them under the open sky (view/village_models.h, view/palisades.h), and what
+// stands inside of them (view/furniture.h). view_mines.cpp has the mines.
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -9,6 +10,7 @@
 #include "system_checks.h"
 #include "view/atlas.h"
 #include "view/bridges.h"
+#include "view/furniture.h"
 #include "view/houses.h"
 #include "view/models.h"
 #include "view/paint_box.h"
@@ -16,93 +18,11 @@
 #include "view/props.h"
 #include "view/village_models.h"
 #include "view/village_signs.h"
+#include "view_scenery.h"
 
 using namespace beyond;
 
 namespace {
-
-constexpr int kColumns = 32, kRows = 32;     // of the room, in tiles
-constexpr double kLeft = 512, kTop = 256;    // of the room
-
-bool is_near(double a, double b, double far = 0.02) { return std::fabs(a - b) < far; }
-
-// A room of the village that is filled with tiles of the sheet, as the game's level has them.
-class Room {
-public:
-    explicit Room(bool upper = false) : cells_(static_cast<size_t>(Props::kPlanes * kColumns * kRows)) {
-        for (PropCell& cell : cells_) cell.cover = upper;
-    }
-    PropCell& at(int plane, int column, int row) { return cells_[static_cast<size_t>((plane * kRows + row) * kColumns + column)]; }
-    void put(int plane, int column, int row, int from_column, int from_row, bool mirrored = false) {
-        const uint32_t tile = static_cast<uint32_t>(from_row * Sheet::kColumns + from_column);
-        PropCell& cell = at(plane, column, row);
-        cell.prop = sheet_.prop(tile | (mirrored ? kTileMirrored : 0), plane == Props::kOver ? Sheet::kOverhead : Sheet::kWall);
-        cell.tile = static_cast<uint16_t>(tile);
-        cell.matter = sheet_.matter(tile);
-    }
-    void put_all(int plane, int column, int row, int width, int height, int from_column, int from_row) {
-        for (int i = 0; i < width * height; i++) put(plane, column + i % width, row + i / width, from_column + i % width, from_row + i / width);
-    }
-    // One with a red roof, a wall of plaster, a door in its middle and a window on both sides.
-    void house(int column, int row, int width, int height, int plane = Props::kLower) {
-        for (int i = 0; i < width * height; i++) put(Props::kOver, column + i % width, row + i / width, 7 + std::min(i % width, 6), 76 + std::min(i / width, 5));
-        for (int i = 0; i < width * 2; i++) put(plane, column + i % width, row + height + i / width, std::min(i % width, 6), 82 + i / width);
-        const auto decor = [&](int across, int from_column, int from_row) { at(plane, column + across, row + height).decor = static_cast<uint16_t>(from_row * Sheet::kColumns + from_column); };
-        decor(width / 2 - 2, 14, 78);
-        decor(1, 8, 82);
-        decor(width - 4, 8, 82);
-    }
-    Props build(bool fine = true) const { return build_props(cells_, kColumns, kRows, kLeft, kTop, fine); }
-    // Only the cells, as whoever looks for houses gets them
-    Props look() const {
-        Props props;
-        props.width = kColumns;
-        props.height = kRows;
-        props.x = kLeft;
-        props.y = kTop;
-        props.cells = cells_;
-        return props;
-    }
-
-private:
-    const Sheet sheet_;
-    std::vector<PropCell> cells_;
-};
-
-std::vector<Corner> bodies(const Props& props, Props::Group group, double from = -1e6, double to = 1e6) {
-    const Props::Range range = props.between(group, kTop + from, kTop + to);
-    return {props.corners.begin() + range.first * 4, props.corners.begin() + (range.first + range.count) * 4};
-}
-
-bool is_shade(const Corner& corner) { return (corner.colour >> 24 & 31) == Matter::kShade; }
-// Whether it shows one of the colours of the paint box.
-bool is_painted(const Corner& corner) {
-    const double u = corner.u - Props::kOnCanvas, v = corner.v - Modeller::kPlain;
-    return u > 0 && u < PaintBox::kColours * PaintBox::kField && v > Atlas::kPaints && v < Atlas::kPaints + PaintBox::kField;
-}
-
-struct Extent {
-    double left = 1e6, right = -1e6, back = 1e6, front = -1e6, low = 1e6, high = -1e6;
-};
-Extent extent_of(const std::vector<Corner>& corners) {
-    Extent all;
-    for (const Corner& corner : corners) {
-        if (is_shade(corner)) continue;
-        all.left = std::min<double>(all.left, corner.x);
-        all.right = std::max<double>(all.right, corner.x);
-        all.back = std::min<double>(all.back, corner.y);
-        all.front = std::max<double>(all.front, corner.y);
-        all.low = std::min<double>(all.low, corner.z);
-        all.high = std::max<double>(all.high, corner.z);
-    }
-    return all;
-}
-// Where something is, for the one who has to find out what is wrong
-std::string told(const Extent& size) {
-    std::string text = ":";
-    for (const double number : {size.left, size.right, size.back, size.front, size.low, size.high}) text += " " + std::to_string(number);
-    return text;
-}
 
 void test_finding() {
     Room room;
@@ -207,7 +127,164 @@ void test_bodies() {
         check(seeds[true].size() > seeds[false].size(), name + " has fewer faces for the lighter qualities");
         check(body->wide <= wide && body->x + body->wide / 2 <= wide + 4, name + " darkens the ground below itself");
     }
-    check_same(found, 15, "pieces with a body of the village");
+    check_same(found, 59, "pieces with a body of the village");
+}
+
+double top_of(const VillageBody& body, double x, double y) {
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(0, 0, 0, 0, 0), true, corners);
+    body.model(to, 7);
+    // The highest level face over that place
+    double highest = -1;
+    for (size_t at = 0; at + 4 <= corners.size(); at += 4) {
+        const Extent face = extent_of({corners[at], corners[at + 1], corners[at + 2], corners[at + 3]});
+        if (face.left <= x && face.right >= x && face.back <= y && face.front >= y && face.high - face.low < 0.8) highest = std::max(highest, face.high);
+    }
+    return highest;
+}
+
+// What lies on a table lies at the height that its piece has. So its body has to be as high.
+void test_tables() {
+    struct Table {
+        int column, row;
+        double x, y;  // a place on it where nothing stands
+    };
+    for (const Table& table : {Table{54, 76, 16, 12}, Table{58, 76, 22, 8}, Table{62, 76, 4, 16}, Table{66, 76, 12, 14}, Table{50, 86, 8, 8}, Table{120, 58, 16, 14}}) {
+        const Piece* const piece = std::find_if(std::begin(kPieceTable), std::end(kPieceTable), [&](const Piece& one) { return one.left == table.column && one.top == table.row; });
+        const VillageBody* const body = find_village_body(table.column, table.row);
+        const std::string name = "the table at " + std::to_string(table.column) + ", " + std::to_string(table.row);
+        check(body && piece != std::end(kPieceTable), name + " is there");
+        if (!body || piece == std::end(kPieceTable)) continue;
+        const SolidSpot spot = find_solid(piece->parts, piece->count_parts(), piece->height * kTile, table.x, table.y);
+        const double y = piece->height * kTile - spot.north, high = top_of(*body, table.x, y);
+        check(spot.kind == SolidSpot::kSolid && is_near(high, spot.rise, 1), name + " is as high as what lies on it: " + std::to_string(high) + " and " + std::to_string(spot.rise));
+    }
+}
+
+void test_things_on_tables() {
+    for (const Upon& upon : kUponTable) {
+        if (upon.top >= 20 && upon.top < 28) continue;  // those of the prison and of the catacombs (view_models.cpp)
+        const std::string name = "the thing at " + std::to_string(upon.left) + ", " + std::to_string(upon.top);
+        const VillageBody* const body = find_table_thing(upon.left, upon.top);
+        check(body != nullptr, name + " has a body");
+        if (!body) continue;
+        for (const bool fine : {true, false}) {
+            std::vector<Corner> corners;
+            Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, corners);
+            body->model(to, 7);
+            const Extent size = extent_of(corners);
+            check(std::all_of(corners.begin(), corners.end(), is_painted), name + " has colours of its own");
+            check(size.left > -2 && size.right < upon.width * kTile + 3 && size.back > -15 && size.front < 3 && size.low > -0.5 && size.high < 16, name + " is as large as its picture" + told(size));
+        }
+    }
+}
+
+// The level has some of them as in a mirror.
+void test_mirrored_pieces() {
+    Room room(true);
+    constexpr int kSide = 4;
+    for (int at = 0; at < kSide * kSide; at++) {
+        room.put(Props::kUpper, 6 + at % kSide, 6 + at / kSide, 116 + at % kSide, 58 + at / kSide);
+        room.put(Props::kUpper, 23 - at % kSide, 6 + at / kSide, 116 + at % kSide, 58 + at / kSide, true);
+    }
+    const Props props = room.build();
+    int whole = 0, turned = 0;
+    for (const PropCell& cell : props.cells) whole += cell.whole, turned += cell.whole && cell.prop.mirrored;
+    check(whole == 32 && turned == 16, "one that is mirrored is as whole");
+    const std::vector<Corner> all = bodies(props, Props::kOnUpper);
+    double sum = 0, extent[2] = {0, 0};
+    for (const Corner& corner : all) {
+        const bool other = corner.x > kLeft + 15 * kTile;
+        const double from_axis = corner.x - kLeft - 15 * kTile;
+        sum += from_axis;
+        extent[other] = std::max(extent[other], std::fabs(from_axis));
+    }
+    check(!all.empty() && is_near(extent[0], extent[1], 0.01), "and has the same form the other way round");
+    Spot left, right;
+    const double y = kTop + 6 * kTile + 20;
+    check(props.find_spot(kLeft + 6 * kTile + 3, y, false, left) && props.find_spot(kLeft + 24 * kTile - 3, y, false, right) && left.z == right.z && left.z > 0, "what lies on one is as high");
+}
+
+// A till that the level has mirrored, on a counter.
+void test_mirrored_things() {
+    for (const bool mirrored : {false, true}) {
+        Room room(true);
+        for (int at = 0; at < 4 * 4; at++) room.put(Props::kUpper, 8 + at % 4, 8 + at / 4, 120 + at % 4, 58 + at / 4);
+        for (int at = 0; at < 4; at++) {
+            const int tile = (86 + at / 2) * Sheet::kColumns + 52 + at % 2, column = 9 + (mirrored ? 1 - at % 2 : at % 2);
+            room.at(Props::kUpper, column, 8 + at / 2).upon = static_cast<uint16_t>(tile | (mirrored ? PropCell::kMirrored : 0));
+        }
+        const Props props = room.build();
+        const Extent size = extent_of(bodies(props, Props::kOnUpper));
+        check(size.high > 17 && size.high < 26, "a till stands on its table" + told(size));
+    }
+}
+
+// Three rooms of the level where furniture stands close together.
+void test_crowded_rooms() {
+    constexpr int kOverCounter = 7;  // the tile layer that has the pieces
+    {
+        // A fireplace before a counter, whose tiles are below the upper half of its picture
+        Room room(true);
+        for (int at = 0; at < 4 * 4; at++) {
+            const int column = 8 + at % 4, row = 8 + at / 4;
+            if (at >= 8) {
+                room.put(Props::kUpper, column, row, 72 + at % 4, 76 + at / 4);
+                continue;
+            }
+            room.put(Props::kUpper, column, row, 83, 81 + at / 4);
+            room.at(Props::kUpper, column, row).decor = static_cast<uint16_t>((76 + at / 4) * Sheet::kColumns + 72 + at % 4);
+            room.at(Props::kUpper, column, row).over = kOverCounter + 1;
+        }
+        const Props props = room.build();
+        const int taken = static_cast<int>(std::count_if(props.cells.begin(), props.cells.end(), [](const PropCell& cell) { return cell.shows_hung(kOverCounter); }));
+        check(props.fires.size() == 1 && taken == 8, "a fireplace that stands before a counter is whole, and its picture does not lie on that");
+    }
+    {
+        // A bookcase that has all of its tiles over the player but those of its foot
+        Room room(true);
+        room.put_all(Props::kOver, 8, 8, 6, 3, 74, 81);
+        room.put_all(Props::kUpper, 8, 11, 6, 1, 74, 84);
+        const Extent size = extent_of(bodies(room.build(), Props::kOnUpper));
+        check(size.low > -0.1 && size.high > 30, "a bookcase stands on the floor that has its foot" + told(size));
+    }
+    {
+        // A plate that has the place of four tiles of its table
+        Room room(true);
+        room.put_all(Props::kUpper, 8, 8, 4, 4, 54, 76);
+        for (int at = 0; at < 4; at++) {
+            PropCell& cell = room.at(Props::kUpper, 9 + at % 2, 8 + at / 2);
+            cell = {};
+            cell.cover = true;
+            cell.upon = static_cast<uint16_t>((90 + at / 2) * Sheet::kColumns + 50 + at % 2);
+        }
+        std::vector<Corner> all = bodies(room.build(), Props::kOnUpper);
+        const double table = extent_of(all).high;
+        double plate = -1;
+        for (const Corner& corner : all) {
+            if (is_shade(corner)) plate = std::max<double>(plate, corner.z);
+        }
+        check(plate > 10 && table > plate && table < plate + 5, "and a plate lies on it all the same: " + std::to_string(plate) + " and " + std::to_string(table));
+    }
+}
+
+// Fires that light a room burn where one sees them.
+void test_fires() {
+    int found = 0;
+    for (const Piece& piece : kPieceTable) {
+        const Hearth* const hearth = find_hearth(piece.left, piece.top);
+        if (!hearth) continue;
+        found++;
+        Room room(true);
+        room.put_all(Props::kUpper, 8, 8, piece.width, piece.height, piece.left, piece.top);
+        const Props props = room.build();
+        check_same(static_cast<int>(props.fires.size()), 1, "fires in one stove");
+        if (props.fires.size() != 1) continue;
+        const Props::Fire& fire = props.fires[0];
+        const double left = kLeft + 8 * kTile, top = kTop + 8 * kTile, foot = top + piece.height * kTile;
+        check(fire.x > left && fire.x < left + piece.width * kTile && fire.y > top && fire.y < foot + 4 && fire.z > 0 && fire.order == foot && fire.kind < RoomFire::kKinds, "and it burns there");
+    }
+    check_same(found, 5, "kinds of furniture with a fire");
 }
 
 // They have the size of the game's pictures.
@@ -310,11 +387,11 @@ void test_gate() {
 void test_paints() {
     const Pixels picture = PaintBox::picture();
     std::set<uint32_t> colours;
-    for (int i = 0; i < PaintBox::kColours; i++) {
+    for (int i = 0; i < PaintBox::kTops; i++) {
         const uint8_t* const at = &picture.rgba[static_cast<size_t>((i * PaintBox::kField + 2) * 4)];
         colours.insert(at[0] << 16 | at[1] << 8 | at[2]);
     }
-    check(static_cast<int>(colours.size()) == PaintBox::kColours, "every paint is there once");
+    check(static_cast<int>(colours.size()) == PaintBox::kTops && picture.width == PaintBox::kColours * PaintBox::kField, "every paint is there once, and then those of the tops of walls");
     check(picture.width <= Atlas::kCanvasWidth && picture.height <= Atlas::kPaintsHeight, "and all of them fit on the canvas");
 }
 
@@ -325,6 +402,12 @@ int main() {
     test_building();
     test_roofs();
     test_bodies();
+    test_tables();
+    test_things_on_tables();
+    test_mirrored_pieces();
+    test_mirrored_things();
+    test_crowded_rooms();
+    test_fires();
     test_things();
     test_fences();
     test_bridges();

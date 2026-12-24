@@ -10,12 +10,14 @@
 #include "system_checks.h"
 #include "draw/tiles.h"
 #include "view/fine_structures.h"
+#include "view/made_pictures.h"
 #include "view/outlines.h"
 #include "view/own_tones.h"
 #include "view/skin_hands.h"
 #include "view/skin_painter.h"
 #include "view/skin_store.h"
 #include "view/skin_texture.h"
+#include "view/spare_time.h"
 #include "view/thing_tiles.h"
 
 using namespace beyond;
@@ -76,11 +78,28 @@ void test_lines() {
     check(spot.pixels[Drawing::at(21, 30)] == kEye && spot.lines[Drawing::at(21, 30)] == 0, "the dark half of a red eye stays");
     check(spot.lines[Drawing::at(30, 22)] > 0, "a line that is only a little red goes away");
 
+    // A skull, with nothing around its outline
+    Drawing skull;
+    std::fill(skull.pixels.begin(), skull.pixels.end(), 0u);
+    std::fill(skull.hands.begin(), skull.hands.end(), Matter::kBone);
+    skull.fill(10, 10, 24, 24, kBlack);
+    skull.fill(11, 11, 23, 23, kSand);
+    skull.fill(13, 14, 16, 16, kBlack);
+    skull.take();
+    check(skull.lines[Drawing::at(10, 16)] > 0 && skull.pixels[Drawing::at(10, 16)] == kSand, "a skull loses the line around it");
+    check(skull.lines[Drawing::at(14, 15)] == 0 && skull.pixels[Drawing::at(14, 15)] == kBlack, "and not its eyes");
+
     Drawing sign;
     sign.fill(10, 20, 30, 21, kBlack);
     std::fill(sign.hands.begin(), sign.hands.end(), Hand::kClear);
     sign.take();
     check(sign.pixels[Drawing::at(20, 20)] == kBlack && sign.lines[Drawing::at(20, 20)] == 0, "what one must be able to read keeps its lines");
+
+    Drawing shelf;
+    shelf.fill(20, 10, 21, 30, kBlack);
+    std::fill(shelf.hands.begin(), shelf.hands.end(), Hand::kShelf);
+    shelf.take();
+    check(shelf.pixels[Drawing::at(20, 20)] == kBlack && shelf.lines[Drawing::at(20, 20)] == 0, "and between things on a shelf it stays dark");
 }
 
 // Four rows of stones with joints, which are only a little darker.
@@ -275,8 +294,20 @@ void test_painter() {
         for (size_t i = 0; i < cell.size(); i++) darker += texel_of(cracked[i]).tone < texel_of(cell[i]).tone - 0.1;
         check(darker > fine && darker < side * side / 5, name + "a crack is thin");
 
-        std::fill(std::begin(patch.hands), std::end(patch.hands), Hand::kClear);
+        // The fourth and the fifth row of pixels are iron, and the drawing shows nothing of it.
         patch.crack = 0;
+        std::fill(std::begin(patch.hands), std::end(patch.hands), Hand::kStaves);
+        std::fill_n(patch.hands + (SkinPainter::kAround + 3) * SkinPainter::kSide, 2 * SkinPainter::kSide, Hand::kBand);
+        painter.paint(patch, 0, 0, cell.data(), side);
+        double iron = 0, wood = 0, higher = 0;
+        for (int x = 0; x < side; x++) {
+            iron += at(x, 4 * fine).tone / side;
+            wood += at(x, 7 * fine).tone / side;
+            higher += (at(x, 4 * fine).high - at(x, 7 * fine).high) / side;
+        }
+        check(iron < 0.7 * wood && higher > 5, name + "iron bands are dark and stand out");
+
+        std::fill(std::begin(patch.hands), std::end(patch.hands), Hand::kClear);
         painter.paint(patch, 0, 0, cell.data(), side);
         check(std::all_of(cell.begin(), cell.end(), [&](uint32_t texel) { return texel == cell[0]; }), name + "what one must be able to read gets no structure");
 
@@ -307,6 +338,12 @@ void test_light() {
     }
     check(shade < 0.95 && light > shade + 0.1, "light falls from the top left onto what lies deep");
     check(small_texel(SkinPainter::kLevel) == (16 << 11 | 32 << 5 | 16), "what changes nothing changes nothing in two bytes");
+    bool is_square = true;
+    for (int x = 0; x < SkinPainter::kMostFine; x++) {
+        const int way = small_texel(SkinPainter::square(x, 0, SkinPainter::kMostFine)) >> 11;
+        is_square &= std::fabs((x + 0.5) / SkinPainter::kMostFine + (way - 16) * 0.11667 - 0.5) < 0.06;
+    }
+    check(is_square, "and a pixel that stays as it is is read in its middle");
     bool is_close = true;
     for (uint32_t byte = 1; byte < 256; byte++) {
         const int small = small_texel(byte | byte << 8 | byte << 24), wide = small >> 11, down = small & 31, tone = small >> 5 & 63;
@@ -315,6 +352,37 @@ void test_light() {
         is_close = is_close && std::fabs(1 + (tone - 32) / 48.0 - wanted) < 0.012;
     }
     check(is_close, "and everything else nearly the same");
+    bool all_come_back = true;
+    for (int tone = 0; tone < 64; tone++) {
+        const uint16_t small = static_cast<uint16_t>(16 << 11 | tone << 5 | 16);
+        all_come_back = all_come_back && small_texel(wide_texel(small)) == small;
+    }
+    check(all_come_back, "what is bright in two bytes is as bright in four");
+}
+
+// What is built of plain bodies shows the same structures (view/made_pictures.h).
+void test_grain() {
+    const Pixels grain = make_grain();
+    const auto at = [&](int x, int y, int channel) { return static_cast<int>(grain.rgba[static_cast<size_t>((y * grain.width + x) * 4 + channel)]); };
+    bool is_even = true, is_endless = true, is_seen = true;
+    for (int channel = 0; channel < 4; channel++) {
+        double sum = 0, spread = 0, edge = 0, inside = 0;
+        for (int y = 0; y < kPatternSide; y++) {
+            for (int x = 0; x < kPatternSide; x++) {
+                sum += at(x, y, channel);
+                spread += std::abs(at(x, y, channel) - 128);
+            }
+            edge += std::abs(at(kPatternSide - 1, y, channel) - at(0, y, channel));
+            inside += std::abs(at(kPatternSide / 4, y, channel) - at(kPatternSide / 4 + 1, y, channel));
+        }
+        constexpr double kPixels = kPatternSide * kPatternSide;
+        is_even = is_even && std::fabs(sum / kPixels - 127.5) < 1;
+        is_seen = is_seen && spread / kPixels > 7 && spread / kPixels < 20;
+        is_endless = is_endless && edge < inside * 2;
+    }
+    check(is_even, "the grain of plain bodies makes them neither lighter nor darker");
+    check(is_seen, "every matter shows as much of it as the others");
+    check(is_endless, "and it goes on past its edge");
 }
 
 void test_store() {
@@ -348,6 +416,25 @@ void test_store() {
     check(store.count() == 1 && store.is_painted(SkinStore::kSquares), "when it forgets them the squares are still there");
 }
 
+void test_spare_time() {
+    constexpr float kWork = 1800, kMost = 8000;
+    SpareTime spare;
+    spare.add(kWork, 0.03);
+    check(spare.of(kWork, kMost) == kWork, "in a test every computer does the same before a picture");
+    spare.measure(true);
+    check(spare.of(kWork, kMost) == kWork, "and so does one that has measured nothing yet");
+    spare.add(kWork, kWork * 1.2e-6);
+    check(spare.of(kWork, kMost) == kWork, "a fast one does all of it");
+    const float once = spare.of(kWork, kMost);
+    spare.add(kWork, 2);
+    for (int i = 0; i < 25; i++) spare.add(kWork, kWork * 1.2e-6);
+    check(spare.of(kWork, kMost) == once, "one long wait is soon forgotten");
+    for (int i = 0; i < 25; i++) spare.add(kWork, kWork * 15e-6);
+    const float slow = spare.of(kWork, kMost);
+    check(slow > kMost / 16 && slow < kMost / 13, "and one that is slower does so much less");
+    check(spare.of(kWork, 100) == kWork / 6, "but always some of it");
+}
+
 }  // namespace
 
 int main() {
@@ -357,6 +444,8 @@ int main() {
     test_structures();
     test_painter();
     test_light();
+    test_grain();
     test_store();
+    test_spare_time();
     return result();
 }

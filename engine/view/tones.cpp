@@ -21,21 +21,21 @@ constexpr Tone kTones[] = {
     {{0.87f, 0.91f, 0.85f}, {0.93f, 0.09f, 0.00f}, {0.18f, 0.86f, 0.20f}, {0.03f, 0.03f, 0.70f}, {1.52f, 1.24f, 0.60f}, {0.37f, 1.41f, 1.43f}, {0.83f, 0.10f, 0.79f}},  // 7: Lanmola's lair
     {{0.96f, 0.91f, 0.86f}, {0.59f, 0.10f, 0.11f}, {0.51f, 0.89f, 0.21f}, {0.28f, 0.16f, 0.91f}, {0.82f, 0.85f, 0.42f}, {0.35f, 0.85f, 0.82f}, {0.69f, 0.15f, 0.69f}},  // 8: the ruins
     {{0.90f, 1.03f, 1.03f}, {0.88f, 0.18f, 0.00f}, {0.75f, 1.46f, 0.93f}, {0.20f, 0.26f, 0.36f}, {0.78f, 0.79f, 0.48f}, {0.40f, 0.79f, 0.80f}, {0.60f, 0.17f, 0.60f}},  // 9: the Water Temple
-    {{0.95f, 0.89f, 0.80f}, {1.02f, 0.15f, 0.09f}, {0.39f, 0.86f, 0.30f}, {0.03f, 0.03f, 0.65f}, {0.80f, 0.70f, 0.35f}, {0.26f, 0.83f, 0.85f}, {0.72f, 0.11f, 0.72f}},  // 10: the town of the dwarves
+    {{0.95f, 0.89f, 0.80f}, {1.02f, 0.15f, 0.09f}, {0.39f, 0.86f, 0.30f}, {0.03f, 0.03f, 0.65f}, {0.80f, 0.70f, 0.35f}, {0.26f, 0.83f, 0.85f}, {0.72f, 0.11f, 0.72f}, 0.32f, 1, 1.40f},  // 10: the town of the dwarves
     {{0.99f, 0.99f, 1.05f}, {1.01f, 0.08f, 0.03f}, {0.17f, 0.81f, 0.17f}, {0.03f, 0.03f, 0.71f}, {0.43f, 0.60f, 0.32f}, {0.19f, 0.84f, 0.84f}, {0.76f, 0.11f, 0.76f}},  // 11: Moldorm's tower
     {{0.91f, 0.91f, 1.06f}, {0.95f, 0.00f, 0.07f}, {0.19f, 0.77f, 0.19f}, {0.03f, 0.03f, 0.62f}, {0.33f, 0.53f, 0.33f}, {0.22f, 0.81f, 0.81f}, {0.90f, 0.30f, 0.81f}},  // 12: the fortress
-    {{0.98f, 0.92f, 1.11f}, {1.03f, 0.00f, 0.00f}, {0.18f, 0.83f, 0.18f}, {0.03f, 0.03f, 0.67f}, {0.40f, 0.63f, 0.40f}, {0.19f, 0.84f, 0.84f}, {0.78f, 0.21f, 0.80f}},  // 13: the last fight
+    {{0.93f, 0.90f, 1.03f}, {0.90f, 0.02f, 0.03f}, {0.18f, 0.83f, 0.18f}, {0.03f, 0.03f, 0.67f}, {0.40f, 0.63f, 0.40f}, {0.19f, 0.84f, 0.84f}, {0.78f, 0.16f, 0.52f}},  // 13: the last fight
 };
 constexpr int kFloors = static_cast<int>(std::size(kTones)), kUnknownFloor = 2;
 constexpr float kPale = 0.42f, kWhite = 0.95f;  // between these two brightnesses something gets pale
-constexpr Tone kHouse = {{0.97f, 0.93f, 0.90f}, {0.82f, 0.17f, 0.12f}, {0.23f, 0.81f, 0.20f}, {0.07f, 0.07f, 0.72f}, {0.80f, 0.95f, 0.50f}, {0.19f, 0.82f, 0.82f}, {0.74f, 0.11f, 0.74f}};
+// Here people live and trade: their things join each other, but plaster stays cream, lacquer red and a stove dark.
+constexpr Tone kHouse = {{1.06f, 0.97f, 0.84f}, {0.86f, 0.13f, 0.10f}, {0.25f, 0.72f, 0.30f}, {0.18f, 0.20f, 0.72f}, {0.92f, 0.88f, 0.42f}, {0.30f, 0.80f, 0.78f}, {0.80f, 0.16f, 0.36f}, 0.22f, 0.55f, 1.55f};
+constexpr Tone kArcade = {{0.92f, 0.90f, 1.00f}, {0.95f, 0.12f, 0.20f}, {0.14f, 0.92f, 0.34f}, {0.12f, 0.12f, 0.95f}, {0.98f, 0.86f, 0.36f}, {0.12f, 0.94f, 0.96f}, {0.98f, 0.14f, 0.90f}, 0.20f};
 
-}  // namespace
-
-const Family kFamilies[Matter::kKinds] = {
+constexpr Family kFamilies[Matter::kKinds] = {
     {1, 1, 1},              // stone
     {1, 1, 1},              // rock
-    {1, 1, 1},              // marble
+    {1, 0.90f, 0.80f},      // marble, which is drawn nearly white
     {1, 1, 1},              // glaze
     {1, 1, 1},              // wet stone
     {1, 1, 1},              // plaster
@@ -50,7 +50,7 @@ const Family kFamilies[Matter::kKinds] = {
     {1, 1, 1},              // iron
     {0.7f, 1, 1},           // steel
     {0.5f, 1, 1},           // gold
-    {0.8f, 0.95f, 1},       // clay
+    {0.45f, 1, 1, 0.7f},    // clay
     {0, 1, 1},              // glass
     {0, 1, 1},              // crystal
     {0.6f, 1, 1},           // bone
@@ -58,17 +58,30 @@ const Family kFamilies[Matter::kKinds] = {
     {0, 1, 1},              // armour
     {0, 1, 1},              // slime
     {0, 1, 1},              // fire
-    {1, 1, 1},              // lamps, without their flames
+    {0.7f, 1, 1.25f, 0.5f}, // lamps, without their flames
     {0, 1, 1},              // shade
+    {0.7f, 1.35f, 0.28f},   // lacquer, the darkest wood of a room. What makes it bright is what it mirrors
+    {0.4f, 1.05f, 1.2f, 0.8f},  // roots
+    {1, 1, 1},              // ground
+    {-1, 1, 1},             // blades, and that is how the shaders know them (blade_shaders.h)
 };
+
+}  // namespace
 
 Tone tone_of(int floor) { return kTones[floor >= 0 && floor < kFloors ? floor : kUnknownFloor]; }
 Tone tone_of_a_house() { return kHouse; }
+Tone tone_of_the_arcade() { return kArcade; }
 Tone plain_tone() { return kPlain; }
+
+Family family_of(const Tone& tone, Matter::Kind matter) {
+    Family family = kFamilies[std::min<int>(matter, Matter::kKinds - 1)];
+    if (matter == Matter::kPlaster) family.light *= tone.plaster;
+    return family;
+}
 
 // The same as in tone_shaders.h
 Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) {
-    const Family& family = kFamilies[std::min<int>(matter, Matter::kKinds - 1)];
+    const Family family = family_of(tone, matter);
     const float low = std::min({colour.red, colour.green, colour.blue});
     const float red = colour.red - low, green = colour.green - low, blue = colour.blue - low;
     const float yellow = std::min(red, green), cyan = std::min(green, blue), magenta = std::min(blue, red);
@@ -77,8 +90,19 @@ Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) {
     const float grey = 0.30f * all.red + 0.59f * all.green + 0.11f * all.blue;
     const float part = std::clamp((grey - kPale) / (kWhite - kPale), 0.0f, 1.0f), pale = 1 - tone.pale * part * part * (3 - 2 * part);
     all = (Colour{grey, grey, grey} * (1 - family.full) + all * family.full) * (family.light * pale);
-    const float much = family.much * tone.much;
+    const float much = std::max(family.much, 0.0f) * tone.much;
     return colour * (1 - much) + all * much;
+}
+
+Colour warmed(const Tone& tone, const Colour& colour, const Colour& light, Matter::Kind matter) {
+    const Family& family = kFamilies[std::min<int>(matter, Matter::kKinds - 1)];
+    const auto grey_of = [](const Colour& one) { return 0.30f * one.red + 0.59f * one.green + 0.11f * one.blue; };
+    const float warm = std::clamp((light.red - light.blue) / std::max(light.red, 0.01f) * 2.2f - 0.35f, 0.0f, 0.88f), much = warm * std::max(family.much, 0.0f) * tone.much;
+    const float most = std::max(colour.green, colour.blue), cool = std::clamp((most - colour.red) / std::max(most, 0.01f) * 1.6f, 0.0f, 1.0f);
+    const Colour all = colour * (1 - much * cool) + Colour{1.10f, 1.00f, 0.84f} * (grey_of(colour) * much * cool);
+    const float own = family.own * (1 - warm) * tone.much, grey = grey_of(light);
+    const auto kept = [&](float part) { return 1 - own + own * grey / std::max(part, 0.02f); };
+    return {all.red * kept(light.red), all.green * kept(light.green), all.blue * kept(light.blue)};
 }
 
 }  // namespace beyond

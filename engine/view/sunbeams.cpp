@@ -9,22 +9,7 @@ namespace beyond {
 
 namespace {
 
-constexpr float kHigh = 104;  // pixels. There nothing is left of a shaft, far above the walls
-constexpr int kPieces = 4;    // one above the other, because what is higher is nearer to the camera
-
-// Bars part the light into strands: how many there are about, and how dark it is between them.
-struct Strands {
-    float many, deep;
-};
-Strands strands_of(Opening::Kind kind) {
-    switch (kind) {
-        case Opening::kBars: return {3, 0.75f};
-        case Opening::kLeaves: return {5.5f, 0.85f};
-        case Opening::kGlass: return {4, 0.45f};
-        case Opening::kGrate: return {4, 0.55f};
-        default: return {2, 0.50f};
-    }
-}
+constexpr int kPieces = 4;  // one below the other, because what is higher is nearer to the camera
 
 uint32_t packed(const Colour& colour, float much) {
     const auto part = [](float value) { return static_cast<uint32_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255)); };
@@ -35,44 +20,46 @@ uint32_t packed(const Colour& colour, float much) {
 
 void Sunbeams::draw(const Frame& frame) const {
     if (!shaders_.has(ShaderSet::kSunbeam)) return;
+    constexpr float kCanvas = 0.8f, kTogether = 3;  // how much of a colour that holds, and how strong all sheets are together
     rooms_.each([&](const RoomModel& room) {
         const Lighting::Room& light = frame.lighting.room(room.index);
         const float strength = light.mood.beam_strength * room.present;
-        const auto first = std::find_if(light.openings.begin(), light.openings.end(), [](const Opening& one) { return one.kind != Opening::kPool; });
-        if (strength <= 0 || first == light.openings.end()) return;
+        if (strength <= 0 || !light.sunlight.has_sun()) return;
         graphics_.set_matrix(Graphics::kWorld, {});
         graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()), graphics_.port());
         graphics_.set_blend_factors(2, 4, 1, 2);
         graphics_.set_shader(shaders_[ShaderSet::kSunbeam]);
-        const Strands strands = strands_of(first->kind);
-        put(graphics_, "Strands", {strands.many, strands.deep});
-        const uint32_t colour = packed(light.mood.beams * 0.8f, strength);  // the canvas holds four fifths
-        for (const Opening& one : light.openings) {
-            if (one.kind != Opening::kPool) add(frame, one, room.relief.tall ? kLowerFloor : 0, colour);
-        }
+        const float tall = shape_of(light.sunlight.style).tall, step = 2 * tall / static_cast<float>(sheets());
+        Look(graphics_, shaders_, frame).put_sunlight(light);
+        put(graphics_, "Sheets", {step / 2 - tall, step});
+        const uint32_t colour = packed(light.mood.beams * kCanvas, strength * kTogether / static_cast<float>(sheets()));
+        for (int i = 0; i < light.sunlight.count; i++) add(frame, light.sunlight.panes[i].window, light.sunlight, colour);
         graphics_.set_shader(-1);
     });
 }
 
-void Sunbeams::add(const Frame& frame, const Opening& opening, float floor, uint32_t colour) const {
-    const int sheets = shaders_.have_all() ? 3 : 1;
-    const Lighting::Sun& sun = frame.lighting.sun();
-    const int texture = graphics_.plain().texture;
-    for (int i = 0; i < sheets; i++) {
-        const float along = (static_cast<float>(i) + 0.5f) / static_cast<float>(sheets) * 0.8f * opening.length;
-        const auto place = [&](float side, float up) -> Vertex {
-            const float high = up * kHigh, x = opening.x + side * opening.half + opening.slant * along - sun.across * high, y = opening.y + along - sun.down * high;
-            const TiltedCamera::Point at = frame.camera.project(x, y, floor + high);
-            return {static_cast<float>(at.x), static_cast<float>(at.y), colour, side, up + static_cast<float>(i)};
+void Sunbeams::add(const Frame& frame, const RoomWindow& window, const Sunlight& light, uint32_t colour) const {
+    constexpr float kSoft = 2, kWhole = 0.98f;
+    const float kWider = window.style >= RoomWindow::kBroken ? 1.35f : 1.15f;
+    const RoomWindow::Shape& shape = shape_of(window.style);
+    const float half = shape.half * kWider + kSoft, fallen = static_cast<float>(window.fallen);
+    for (int i = 0; i < sheets(); i++) {
+        const float down = ((static_cast<float>(i) + 0.5f) / static_cast<float>(sheets()) * 2 - 1) * shape.tall;
+        const auto place = [&](float side, float along) -> Vertex {
+            const RoomWindow::Way from = window.at(side * half, down, 0);
+            // Every sheet ends at the floor.
+            const double way = along * (fallen + from.z - window.middle.z);
+            const TiltedCamera::Point at = frame.camera.project(from.x + light.across * way, from.y + light.down * way, from.z - way);
+            return {static_cast<float>(at.x), static_cast<float>(at.y), colour, side * half, static_cast<float>(i) + along * kWhole};
         };
-        Vertex* const corner = graphics_.quads(kPieces, texture);
+        Vertex* const corner = graphics_.quads(kPieces, graphics_.plain().texture);
         for (int piece = 0; piece < kPieces; piece++) {
             const float from = static_cast<float>(piece) / kPieces, to = static_cast<float>(piece + 1) / kPieces;
             Vertex* const four = corner + 4 * piece;
-            four[0] = place(-1, to);
-            four[1] = place(1, to);
-            four[2] = place(1, from);
-            four[3] = place(-1, from);
+            four[0] = place(-1, from);
+            four[1] = place(1, from);
+            four[2] = place(1, to);
+            four[3] = place(-1, to);
         }
     }
 }

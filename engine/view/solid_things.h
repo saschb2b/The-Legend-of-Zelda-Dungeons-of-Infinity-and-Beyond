@@ -7,6 +7,7 @@
 #include "draw/graphics.h"
 #include "view/atlas.h"
 #include "view/camera.h"
+#include "view/kept_cells.h"
 #include "view/things.h"
 
 namespace beyond {
@@ -18,9 +19,9 @@ public:
     void open(bool full) { full_ = full; }  // or coarser, and plants without every leaf, but nets that show pictures of them (plants.h)
     void close();
     void enter(int floor);  // Each has plants of its own.
-    // Gives all that can be seen a place on that canvas, which is the target, and draws their pictures there. What finds no place any
-    // more stands like a card. A target of their own has none of the rows that lie above those places.
-    void lay(std::vector<Stand>& stands, const TiltedCamera& camera, int above = 0);
+    // Gives all that can be seen a place on that canvas and draws their pictures on the target, a canvas of their own that has none of the rows
+    // above those places. What has the same picture as before stays there. What finds no place any more stands like a card.
+    void lay(std::vector<Stand>& stands, const TiltedCamera& camera, KeptCells& kept);
     int height() const { return height_; }  // rows of pixels that are in use there
     // Whether it is a plant (plants.h), which has shaders of its own and needs no picture.
     bool grows(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].variant >= 0; }
@@ -40,14 +41,16 @@ private:
         int variant = -1;                       // of a plant. Those of flowers follow after those of bushes
         int chest = -1, lid = 0;                // which kind of chest, and how many steps its lid has gone
         int mesh = 0;
-        uint32_t seen = 0, solid = 0;           // so many of its first faces the camera sees, and so many throw a shadow
-        uint32_t mirrored = 0, mirrored_from = 0;  // those that a floor below it shows
+        uint32_t seen = 0;                      // so many of its first faces the camera sees
+        uint32_t solid = 0, solid_from = 0;     // those that throw a shadow
+        uint32_t mirrored = 0, mirrored_from = 0;  // and those that a floor below it shows
         std::vector<SolidFaces::Foot> feet;
     };
     int model_of(const Stand& stand);
     Model make_model(const Form& form) const;
     Model make_chest(const Stand& stand, int lid) const;
-    void add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, Model& model) const;
+    // `shade` is a coarser shape of it, if that is enough for its shadow.
+    void add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, const ShapeFaces* shade, Model& model) const;
 
     Graphics& graphics_;
     bool full_ = true;

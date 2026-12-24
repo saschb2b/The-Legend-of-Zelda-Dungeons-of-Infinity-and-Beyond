@@ -65,7 +65,10 @@ constexpr Form with_height(Form form, int height) {
 }
 // Each has a body of its own (village_signs.h).
 constexpr Form sign(int frame) { return with_height(shaped("oStoreSign", 32, ThingShape::kStoreSign, 24, frame), 24); }
+constexpr Form rock(int frame) { return shaped("oGemRock", 16, ThingShape::kGemRock, 16, frame); }  // with other gems
 constexpr Form door(int frame) { return shaped("oHouseDoor", 16, ThingShape::kHouseDoor, 16, frame); }
+// What stands in the hall of the arcade (arcade_shapes.h)
+constexpr Form in_hall(int width, int height, ThingShape shape) { return with_height(shaped("oNovaArcade", width, shape, height), height); }
 
 }  // namespace
 
@@ -74,9 +77,10 @@ const Form kFormTable[kForms] = {
     pot(1, ThingShape::kSkull),
     plant(kFlowersFrame),
     plant(-1),
-    {"oBomb", 13, 14, 0, {ball(Matter::kIron, 0, 13, 0, 5, 14)}},
     with_height(shaped("oOrb", 14, ThingShape::kOrb, 13), 13),
-    {"oGemRock", 16, 16, 0, {ball(Matter::kCrystal, 1, 15, 2, 5, 15)}},
+    rock(0), rock(1), rock(2), rock(3), rock(4), rock(5), rock(6), rock(7), rock(8), rock(9),
+    shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 0),
+    shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 1),
     shaped("oCrystalSwitch", 16, ThingShape::kSwitch),
     with_height(shaped("oItem_Treasure", 16, ThingShape::kNone, 16), 16),  // their bodies are in chest.h
     with_height(shaped("oTreasureLarge", 32, ThingShape::kNone, 24), 24),
@@ -89,13 +93,26 @@ const Form kFormTable[kForms] = {
     {"oBook", 14, 16, 0, {box(Matter::kVarnish, 14, 13, 16)}},
     shaped("oSaveTent", 32, ThingShape::kTent, 31),
     shaped("oSaveTentFire", 16, ThingShape::kFirewood),
+    shaped("oSign", 16, ThingShape::kSign),
     with_height(shaped("oPopMachine", 24, ThingShape::kPopMachine, 40), 40),
     with_height(shaped("oClawMachine", 24, ThingShape::kClawMachine, 43), 43),
     with_height(shaped("oPoolTable", 30, ThingShape::kPoolTable, 43), 43),
     with_height(shaped("oArcades", 24, ThingShape::kCabinet, 40), 40),
     with_height(shaped("oArcades", 23, ThingShape::kPokerCabinet, 47), 47),
+    shaped("oArcades", 32, ThingShape::kTelevision, 32),
     sign(0), sign(1), sign(2), sign(3), sign(4), sign(5), sign(6), sign(7), sign(8), sign(9),
     door(0), door(1), door(2),
+    in_hall(24, 56, ThingShape::kPinball),
+    in_hall(32, 48, ThingShape::kRacer),
+    in_hall(20, 22, ThingShape::kRacerSeat),
+    in_hall(80, 54, ThingShape::kDanceStage),
+    in_hall(16, 44, ThingShape::kBallRain),
+    in_hall(44, 38, ThingShape::kRoundTable),
+    in_hall(26, 26, ThingShape::kSmallTable),
+    in_hall(12, 14, ThingShape::kStool),
+    in_hall(104, 46, ThingShape::kPrizes),
+    in_hall(14, 28, ThingShape::kFairyPost),
+    with_height(shaped("oNovaArcadePorch", 28, ThingShape::kArcadePorch, 22), 22),
 };
 
 int Form::count_parts() const {

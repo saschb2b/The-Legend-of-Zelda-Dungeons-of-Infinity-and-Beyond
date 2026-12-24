@@ -31,8 +31,9 @@ void QualityChoice::begin(int scale, int own) {
     }
     if (is_other_window) {
         // Until a picture has been measured this is a guess, rather too low than too high.
+        const Quality guess = !is_careful_ ? Quality::kLight : known_ ? found_.quality : Quality::kSmallest;
         switch_on({});
-        found_ = {scale, Quality::kLight};
+        found_ = {scale, guess};
     }
     looks_ = kLooks;
     if (!own) return;

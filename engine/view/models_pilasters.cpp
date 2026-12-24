@@ -1,0 +1,307 @@
+// The pillars before the walls of dungeons (pilasters.h). Several kinds of dungeon share a form, each in the tones of its own drawing.
+#include <algorithm>
+#include <cmath>
+
+#include "view/carvings.h"
+#include "view/paint_box.h"
+#include "view/pilasters.h"
+
+namespace beyond {
+
+namespace {
+
+using Paint = Modeller::Paint;
+using Slice = Modeller::Slice;
+
+constexpr double kMiddle = 8, kPi = 3.14159265358979323846;
+// Below the stones that lie on the wall's top, and with them. Those stand out a little.
+constexpr double kTop = 28.8, kRim = 34.8, kBehind = 1.4;
+
+struct Tone { double column, row; };
+struct Tones {
+    Paint dark, shade, mid, light, bright;
+    Paint rim;  // of what lies as high as the top of the wall. No light gets there
+};
+
+// --- Plans -----------------------------------------------------------------------------------------------------------
+
+// Those of a pillar that goes into the wall end at its sides, and the others go all around.
+Outline round_plan(int pieces, bool whole) {
+    Outline plan;
+    for (int i = 0; i <= pieces * (1 + whole); i++) plan.push_back({-std::cos(kPi * i / pieces), std::sin(kPi * i / pieces)});
+    return plan;
+}
+
+// Its edges are worn round.
+Outline edged_plan(bool fine, bool whole) {
+    Outline corners{{-1, 0}, {-1, 0.62}, {-0.52, 1}, {0.52, 1}, {1, 0.62}, {1, 0}};
+    if (whole) corners = {{-1, 0}, {-1, 0.5}, {-0.5, 1}, {0.5, 1}, {1, 0.5}, {1, -0.5}, {0.5, -1}, {-0.5, -1}, {-1, -0.5}, {-1, 0}};
+    if (!fine) return corners;
+    Outline plan{corners.front()};
+    for (size_t i = 1; i + 1 < corners.size(); i++) {
+        constexpr double kWorn = 0.16;
+        const Dot &before = corners[i - 1], &here = corners[i], &after = corners[i + 1];
+        plan.push_back({here.x + (before.x - here.x) * kWorn, here.y + (before.y - here.y) * kWorn});
+        plan.push_back({here.x + (after.x - here.x) * kWorn, here.y + (after.y - here.y) * kWorn});
+    }
+    plan.push_back(corners.back());
+    return plan;
+}
+
+// Hollows all around, with sharp edges between them
+Outline fluted_plan(bool fine, int flutes, double deep, bool whole) {
+    const int pieces = fine ? 3 : 1;
+    Outline plan;
+    for (int i = 0; i <= flutes * pieces * (1 + whole); i++) {
+        const double angle = kPi * i / (flutes * pieces), out = 1 - deep * std::sin(kPi * (i % pieces) / pieces);
+        plan.push_back({-std::cos(angle) * out, std::sin(angle) * out});
+    }
+    return plan;
+}
+
+// --- Parts -----------------------------------------------------------------------------------------------------------
+
+// A pillar that stands free is slimmer, because one sees all of it.
+struct Builder {
+    Modeller& to;
+    const Tones& tones;
+    const PilasterPlace& place;
+    const bool whole = place.stand == PilasterPlace::kUpright;
+    const double size = whole ? 0.80 : 1, before = whole ? 1.6 : 0;  // and so far is its middle from the foot of the wall
+    const Outline round = round_plan(to.is_fine() ? 12 : 6, whole), edged = edged_plan(to.is_fine(), whole);
+
+    Vector at(double aside, double out, double z) const { return {kMiddle + aside * size, before + out * size, z}; }
+    void body(const Outline& plan, std::initializer_list<Slice> slices, const Paint& paint) const {
+        std::vector<Slice> all(slices);
+        for (Slice& slice : all) slice.wide *= size, slice.deep *= size;
+        to.pillar(kMiddle, before, plan, all, paint);
+    }
+    // A ring with round edges, from one height to another
+    void ring(double low, double high, double wide, const Paint& paint) const {
+        const double soft = std::min((high - low) * 0.35, 0.8);
+        if (to.is_fine()) {
+            body(round, {{low, wide - soft, wide - 0.2 - soft}, {low + soft, wide, wide - 0.2}, {high - soft, wide, wide - 0.2}, {high, wide - soft, wide - 0.2 - soft}, {high, wide - 3, wide - 3.2}}, paint);
+        } else {
+            body(round, {{low, wide, wide - 0.2}, {high - soft, wide, wide - 0.2}, {high, wide - 3, wide - 3.2}}, paint);
+        }
+    }
+    // What it carries: a slab before the wall's rim, with a panel that lies in a border, or a stone that goes on from that rim.
+    void head(double low, double wide, double deep, const Paint& border, const Paint& panel) const {
+        if (!whole) {
+            to.pillar(kMiddle, kBehind, edged, {{low - 1.2, wide - 1.4, deep - 1.4}, {low, wide - 0.2, deep - 0.2}, {low + 0.5, wide, deep}, {kTop - 0.7, wide, deep}, {kTop, wide - 0.7, deep - 0.7},
+                                                {kTop, 0.1, 0.1}}, border);
+            to.pillar(kMiddle, kBehind, edged, {{kTop - 0.1, wide - 2, deep - 1.8}, {kTop + 0.25, wide - 2.3, deep - 2.1}, {kTop + 0.25, 0.1, 0.1}}, panel);
+            return;
+        }
+        // Its capital has the stone of the shaft. Behind that lies a stone of the crown, which is higher.
+        constexpr double kHalf = 5.6, kCrown = 5;
+        const auto back = [&](double z) { return -place.lean * z / kRim; };
+        const double left = kMiddle - kHalf, right = kMiddle + kHalf;
+        to.block({left - 1, back(kRim) - 1, kTop - 1}, {right + 1, back(kRim) + kCrown, kRim}, 1.2, tones.rim);
+        to.tapered({left + 1.8, back(low) - 1, right - 1.8, before + 4.4, low - 0.8}, {left + 0.2, back(low) - 1, right - 0.2, before + 5.4, kTop - 2}, 0.7, border);
+        to.block({left - 0.4, back(kTop) - 1, kTop - 2.4}, {right + 0.4, before + 6, kTop + 0.6}, 0.9, border);
+        to.block({left + 0.9, back(kTop) + kCrown - 1, kTop + 0.3}, {right - 0.9, before + 4.7, kTop + 0.7}, 0.4, panel);
+        to.block({left + 1.5, back(kTop) + kCrown - 1, kTop + 0.4}, {right - 1.5, before + 4.1, kTop + 1.4}, 0.8, border);
+    }
+    // Two eyes and a mouth, which the drawing has on some of these slabs
+    void face(double y) const {
+        if (whole) return;
+        for (const double side : {-1.0, 1.0}) to.ball({kMiddle + side * 2.6, y, kTop + 0.3}, {0.85, 0.75, 0.2}, tones.dark);
+        to.ball({kMiddle, y + 2, kTop + 0.3}, {1.3, 0.5, 0.2}, tones.dark);
+    }
+};
+
+// --- Forms -----------------------------------------------------------------------------------------------------------
+
+// A fluted shaft between two rings, and dark notches in its neck
+void add_column(const Builder& with) {
+    const Tones& tones = with.tones;
+    Modeller& to = with.to;
+    with.body(with.edged, {{0, 7.9, 7.6}, {2.2, 7.9, 7.6}, {3, 7.2, 6.9}, {3, 4.5, 4.3}}, tones.shade);
+    with.ring(2.9, 4.9, 6.9, tones.mid);
+    with.body(fluted_plan(to.is_fine(), 7, 0.13, with.whole), {{4.8, 5.6, 5.5}, {16.6, 5.8, 5.7}}, tones.mid);
+    with.ring(16.2, 18.4, 7.0, tones.mid);
+    with.body(with.round, {{18.2, 5.6, 5.5}, {23.6, 6.4, 6.3}}, tones.dark);
+    const int notches = with.whole ? 9 : 4;
+    for (int i = 0; i < notches; i++) {
+        const double angle = with.whole ? i * 2 * kPi / notches : -1.35 + i * 0.9, x = std::sin(angle), y = std::cos(angle);
+        if (with.whole && y < -0.6) continue;
+        to.rod({{with.at(x * 5.7, y * 5.6, 18.6), 0.9 * with.size}, {with.at(x * 6.7, y * 6.6, 23.6), 1.2 * with.size}}, tones.mid);
+    }
+    with.head(24.4, 8, 6.7, tones.mid, tones.shade);
+}
+
+// The skull of an animal with horns, above a foot that has lost its shaft
+void add_beast(const Builder& with) {
+    const Tones& tones = with.tones;
+    Modeller& to = with.to;
+    const Outline front = round_plan(to.is_fine() ? 12 : 6, false);
+    with.body(with.round, {{0, 7.6, 7.4}, {1.8, 7.8, 7.6}, {3, 7, 6.8}, {3, 3, 3}}, tones.shade);
+    with.ring(2.8, 4.4, 6.2, tones.shade);
+    with.body(with.edged, {{4.2, 4.4, 3.6}, {13, 5, 4}, {24, 7, 5}}, tones.shade);
+    // From its snout to its forehead
+    to.pillar(kMiddle, with.before, front, {{6.4, 0.9, 5.2}, {7.4, 1.9, 6.2}, {11, 2.6, 6.8}, {14.4, 3.4, 7.2}, {17.2, 5.2, 7}, {20.4, 6, 6.6}, {23.4, 5.6, 6}, {25, 4.4, 5}}, tones.light);
+    for (const double side : {-1.0, 1.0}) {
+        to.ball({kMiddle + side * 3.1, with.before + 6, 17.8}, {1.7, 1.2, 1.5}, tones.dark);
+        to.ball({kMiddle + side * 0.8, with.before + 6.9, 9}, {0.45, 0.5, 1.1}, tones.dark);
+        to.rod({{{kMiddle + side * 2.2, with.before + 6.6, 20}, 0.5}, {{kMiddle + side * 4.8, with.before + 5.8, 21.2}, 0.8}, {{kMiddle + side * 6.2, with.before + 4.6, 20.6}, 0.4}}, tones.light);
+    }
+    with.head(25.6, 7.2, 5.2, tones.mid, tones.shade);
+    for (const double side : {-1.0, 1.0}) {
+        to.rod({{{kMiddle + side * 4.4, with.before + 4.6, 22.8}, 1.7}, {{kMiddle + side * 7.4, with.before + 5.2, 23.4}, 1.4}, {{kMiddle + side * 9, with.before + 6.4, 26.4}, 0.9},
+                {{kMiddle + side * 8.4, with.before + 7.4, 29.6}, 0.35}}, tones.bright);
+    }
+}
+
+// Something thick has run down over its front, and two bands hold it together.
+void add_molten(const Builder& with) {
+    const Tones& tones = with.tones;
+    Modeller& to = with.to;
+    with.body(with.edged, {{0, 6.8, 6.6}, {4.6, 7, 6.8}}, tones.shade);
+    with.ring(4.4, 6.4, 7.2, tones.mid);
+    with.body(with.edged, {{6.2, 6.6, 6.4}, {11, 6.9, 6.7}}, tones.mid);
+    with.ring(10.8, 12.8, 7.5, tones.mid);
+    with.body(with.edged, {{12.6, 6.6, 6.2}, {24, 7.2, 6.6}}, tones.shade);
+    struct Drop { double turn, till, thick; };
+    for (const Drop& drop : {Drop{-1.9, 17, 1.2}, {1.9, 16, 1.2}, {-1.15, 16, 1.3}, {1.15, 16.8, 1.3}, {-0.5, 17.6, 1.5}, {0.5, 18.4, 1.5}, {0, 14.4, 1.8}}) {
+        if (!with.whole && std::fabs(drop.turn) > kPi / 2) continue;
+        const double x = std::sin(drop.turn), y = std::cos(drop.turn);
+        to.rod({{with.at(x * 6.8, y * 6.4, 25.4), drop.thick * 0.9}, {with.at(x * 6.9, y * 6.6, (25 + drop.till) / 2), drop.thick * 0.75}, {with.at(x * 7, y * 6.8, drop.till + 1), drop.thick}}, tones.mid);
+    }
+    with.head(24.8, 8, 6.7, tones.mid, tones.shade);
+    with.face(3.4);
+}
+
+// Drums that get wider from its foot to its top
+void add_drums(const Builder& with) {
+    const Tones& tones = with.tones;
+    struct Drum { double low, high, wide; };
+    for (const Drum& drum : {Drum{0, 6.6, 5.9}, {6.4, 13.4, 6.6}, {13.2, 22.4, 7.3}}) {
+        with.body(with.edged, {{drum.low, drum.wide - 0.7, drum.wide - 0.9}, {drum.low + 0.9, drum.wide, drum.wide - 0.2}, {drum.high - 1.5, drum.wide, drum.wide - 0.2}}, tones.shade);
+        with.body(with.edged, {{drum.high - 1.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high - 0.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high, drum.wide - 0.6, drum.wide - 0.8}, {drum.high, 3.5, 3.3}},
+                  tones.mid);
+    }
+    with.head(23, 8, 6.7, tones.mid, tones.shade);
+    with.face(3.2);
+}
+
+// A smooth shaft with a light rib, below a collar that ends in a point
+void add_smooth(const Builder& with, const Paint& rib) {
+    const Tones& tones = with.tones;
+    Modeller& to = with.to;
+    with.body(with.round, {{0, 6.2, 6}, {1.6, 6.4, 6.2}, {2.6, 5.8, 5.6}, {2.6, 3, 3}}, tones.mid);
+    with.body(with.round, {{2.4, 4.9, 4.8}, {9, 5.4, 5.3}, {16, 6.3, 6.2}, {21, 7.4, 7.2}}, tones.shade);
+    const auto front = [](double z) { return z < 9 ? 4.8 + (z - 2.4) * 0.076 : z < 16 ? 5.3 + (z - 9) * 0.129 : 6.2 + (z - 16) * 0.2; };
+    // A free pillar has one on each side that one sees.
+    for (const double turn : {-kPi / 2, 0.0, kPi / 2}) {
+        if (!with.whole && turn != 0) continue;
+        const auto on = [&](double aside, double out, double z) { return with.at(std::cos(turn) * aside + std::sin(turn) * out, std::cos(turn) * out - std::sin(turn) * aside, z); };
+        to.rod({{on(0, front(3) - 0.4, 3), 1.1 * with.size}, {on(0, front(10) - 0.4, 10), 1.1 * with.size}, {on(0, front(20) - 0.4, 20.4), 1.1 * with.size}}, rib);
+        for (const double side : {-1.0, 1.0}) {
+            to.rod({{on(side * 6.4, 3, 20.6), 0.55}, {on(side * 4, front(17.4) - 1.2, 17.4), 0.6}, {on(0, front(13) + 0.2, 13), 0.65}}, rib);
+        }
+    }
+    with.ring(20.8, 23, 7.7, tones.dark);
+    with.head(24, 8, 6.7, tones.mid, tones.shade);
+}
+
+// Scales wound around it, over a foot of glaze
+void add_scales(const Builder& with) {
+    const Tones& tones = with.tones;
+    Modeller& to = with.to;
+    with.body(with.round, {{0, 7.4, 7.2}, {2.4, 7.6, 7.4}, {4, 6.4, 6.2}, {5, 5.4, 5.2}}, tones.mid);
+    const int scales = with.whole ? 10 : 5, pieces = to.is_fine() ? 4 : 2;
+    constexpr int kRows = 6;
+    const double around = with.whole ? 2 * kPi : kPi;
+    for (int row = 0; row < kRows; row++) {
+        const double low = 4 + row * 2.9, wide = 5 + row * 0.32;
+        to.mantle(scales * pieces, 2, row % 2 ? tones.mid : tones.shade, [&](double across, double above) {
+            const double at = across * scales + (row % 2 ? 0.5 : 0), from = at - std::floor(at) - 0.5, tip = std::sqrt(std::max(1 - from * from * 4, 0.0));
+            const double angle = around * across, out = wide + 0.35 + 0.75 * tip * (1 - above);
+            return with.at(-std::cos(angle) * out, std::sin(angle) * (out - 0.2), low + 1.5 - 1.7 * tip * (1 - above) + above * 2.6);
+        });
+    }
+    // A capital like a flower
+    Outline plan;
+    for (int i = 0; i <= scales * pieces; i++) {
+        const double angle = around * i / (scales * pieces), out = 1 - 0.14 * (0.5 + 0.5 * std::cos(2 * kPi * i / pieces));
+        plan.push_back({-std::cos(angle) * out, std::sin(angle) * out});
+    }
+    with.ring(20.8, 22, 7.1, tones.light);
+    with.body(plan, {{21.8, 5.8, 5.6}, {24, 6.8, 6.6}, {24.8, 7.9, 7.7}, {24.8, 3, 3}}, tones.mid);
+    with.head(25.6, 8, 6.7, tones.mid, tones.shade);
+}
+
+// --- Posts -----------------------------------------------------------------------------------------------------------
+
+// The wall south of a floor is low, and so is what stands there: a shaft between its foot and a head as dark as the top of the wall. It stands so far
+// in the wall that it hides no more of the floor than its drawing does.
+void add_post(Modeller& to, const Tones& tones, int kind) {
+    constexpr double kY = -4.4, kNeck = 9.6, kHigh = 14.4;
+    const bool drums = kind == 5 || kind == 7, smooth = kind == 8 || kind == 11;
+    to.turned(kMiddle, kY, {{6.8, 0}, {6.8, 2.6}, {5.6, 3.6}}, tones.shade);
+    to.turned(kMiddle, kY, {{4.9, 3.2}, {drums ? 5.8 : 4.7, kNeck + 0.4}}, tones.mid);
+    if (!smooth) to.turned(kMiddle, kY, {{5, 6.2}, {5.5, 6.7}, {5.5, 7.5}, {5, 8}}, tones.shade);
+    if (smooth) {
+        to.turned(kMiddle, kY, {{4.9, kNeck - 0.4}, {6.6, kNeck + 1.6}, {7, kNeck + 2.6}, {6.8, kHigh - 0.8}, {5.8, kHigh}, {0.1, kHigh + 0.2}}, tones.rim);
+        return;
+    }
+    const auto plan = [&](double size) {
+        constexpr double kCut = 0.52;
+        const Outline corners{{size, size * kCut}, {size * kCut, size}, {-size * kCut, size}, {-size, size * kCut}, {-size, -size * kCut}, {-size * kCut, -size}, {size * kCut, -size}, {size, -size * kCut}};
+        Outline placed;
+        for (const Dot& dot : corners) placed.push_back({kMiddle + dot.x, kY + dot.y});
+        return to.is_fine() ? softened(placed) : placed;
+    };
+    to.plate(plan(6.2), {kMiddle, kY}, kNeck, kNeck + 2, 0.8, tones.mid);
+    to.plate(plan(7.2), {kMiddle, kY}, kNeck + 1.6, kHigh, 0.9, tones.rim);
+    if (kind != 3) return;
+    for (const double side : {-1.0, 1.0}) to.rod({{{kMiddle + side * 5, kY - 1, kHigh - 1}, 1.5}, {{kMiddle + side * 7.6, kY - 1.6, kHigh + 0.2}, 1.1}, {{kMiddle + side * 7.4, kY - 2, kHigh + 3}, 0.4}}, tones.light);
+}
+
+// --- What each kind has ----------------------------------------------------------------------------------------------
+
+enum Form { kColumn, kBeast, kMolten, kDrums, kSmooth, kScaly };
+struct Look {
+    Form form;
+    Matter::Kind matter;
+    Tone tones[5];  // from dark to bright: pixels of the drawing
+};
+constexpr Tone kColumnTones[5] = {{1, 14}, {8, 16}, {13, 11}, {5, 5}, {0, 3}};
+constexpr Look look(Form form, Matter::Kind matter, const Tone (&tones)[5]) { return {form, matter, {tones[0], tones[1], tones[2], tones[3], tones[4]}}; }
+constexpr Tone kBeastTones[5] = {{3, 17}, {2, 11}, {2, 10}, {1, 8}, {7, 3}}, kMoltenTones[5] = {{9, 16}, {4, 18}, {4, 13}, {9, 6}, {2, 6}},
+    kDrumTones[5] = {{0, 17}, {1, 18}, {13, 12}, {5, 5}, {1, 4}}, kSmoothTones[5] = {{1, 17}, {11, 15}, {5, 6}, {4, 8}, {4, 8}};
+// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
+constexpr Look kLooks[kFloorKinds] = {
+    look(kColumn, Matter::kStone, kColumnTones), look(kColumn, Matter::kStone, kColumnTones), look(kColumn, Matter::kStone, kColumnTones), look(kBeast, Matter::kBone, kBeastTones),
+    look(kMolten, Matter::kStone, kMoltenTones), look(kDrums, Matter::kRough, kDrumTones),    look(kColumn, Matter::kStone, kColumnTones), look(kDrums, Matter::kStone, kDrumTones),
+    look(kScaly, Matter::kGlaze, kSmoothTones),  look(kMolten, Matter::kRough, kMoltenTones), look(kMolten, Matter::kRough, kMoltenTones), look(kSmooth, Matter::kMarble, kSmoothTones),
+};
+
+}  // namespace
+
+void build_pilaster(Modeller& to, int kind, const PilasterPlace& place) {
+    constexpr double kLess = 0.72, kUnlit = 0.34;  // of the light on it, so that it is no lighter than the wall behind it
+    const int number = std::clamp(kind, 0, kFloorKinds - 1);
+    const Look& look = kLooks[number];
+    const auto paint = [&](int tone, double light) { return Paint{look.tones[tone].column, look.tones[tone].row, look.matter, kQuiet[number] * light}; };
+    const Paint rim = painted(static_cast<PaintBox::Colour>(PaintBox::kTops + number), Matter::kStone, kUnlit);
+    const Tones tones{paint(0, kLess), paint(1, kLess), paint(2, kLess), paint(3, kLess), paint(4, kLess), rim};
+    if (place.stand == PilasterPlace::kPost) {
+        add_post(to, tones, kind);
+        return;
+    }
+    const Builder with{to, tones, place};
+    Paint rib = tones.bright;
+    if (kind == 11) rib.matter = Matter::kSteel;
+    switch (look.form) {
+        case kColumn: add_column(with); break;
+        case kBeast: add_beast(with); break;
+        case kMolten: add_molten(with); break;
+        case kDrums: add_drums(with); break;
+        case kSmooth: add_smooth(with, rib); break;
+        case kScaly: add_scales(with); break;
+    }
+}
+
+}  // namespace beyond

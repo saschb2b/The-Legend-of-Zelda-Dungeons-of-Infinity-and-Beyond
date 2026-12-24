@@ -11,15 +11,13 @@ namespace beyond {
 namespace {
 
 // Of the drawing of a door: from one side of the opening to the other, and down to the floor.
-constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kBelow = 24.2, kBeamTall = kBeamRows * Carving::kCell;
-constexpr double kShaded = 5;  // so much of a leaf lies in the shade of the beam
-constexpr double kFlat = 0.35;  // one looks along a wall at a side, and what stands out there would only disturb
+constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kBelow = 24.2;
 constexpr float kPace = 1 / 14.0f, kHalfWay = 0.55f;
 
 float eased(float part) { return part * part * (3 - 2 * part); }
 
 // Turns around an axis through a place. `axis` is one long.
-Matrix turned(const WallFrame::Place& place, const WallFrame::Place& axis, double angle) {
+Matrix turned(const Vector& place, const Vector& axis, double angle) {
     const double cosine = std::cos(angle), sine = std::sin(angle), rest = 1 - cosine;
     const double a[3] = {axis.x, axis.y, axis.z}, from[3] = {place.x, place.y, place.z};
     const double cross[3][3] = {{0, a[2], -a[1]}, {-a[2], 0, a[0]}, {a[1], -a[0], 0}};  // of the axis with x, y and z
@@ -37,7 +35,7 @@ Matrix turned(const WallFrame::Place& place, const WallFrame::Place& axis, doubl
 }
 
 // Everything gets narrower from north to south, towards a place.
-Matrix narrowed(const WallFrame::Place& place, double size) {
+Matrix narrowed(const Vector& place, double size) {
     Matrix matrix;
     matrix.at[5] = static_cast<float>(size);
     matrix.at[13] = static_cast<float>(place.y * (1 - size));
@@ -50,6 +48,7 @@ struct Tiles {
 };
 constexpr Tiles kShutters[] = {{70, 4}, {78, 4}, {78, 0}, {82, 0}}, kLocks[] = {{86, 0}, {86, 4}, {90, 0}, {94, 0}};
 constexpr int kKindsTop = 4, kKindRows = 6;
+constexpr char kLeaves = 0;  // its address stands for them among the models on walls
 
 }  // namespace
 
@@ -70,6 +69,8 @@ void DoorDrawing::each(bool upper, Visit&& visit) const {
 // --- How far they are open -------------------------------------------------------------------------------------------
 
 void DoorDrawing::update() {
+    if (floor_ != rooms_.floor()) meshes_.close();
+    floor_ = rooms_.floor();
     leaves_.erase(std::remove_if(leaves_.begin(), leaves_.end(), [](const Leaf& leaf) { return !leaf.seen; }), leaves_.end());
     for (Leaf& leaf : leaves_) leaf.seen = false;
     for (const bool upper : {false, true}) {
@@ -112,25 +113,13 @@ void DoorDrawing::lay(const Atlas& atlas, Structure& structure, bool upper) {
         const double left = doorway.door.x + (side == WallFrame::kWest ? kTile : 0), top = doorway.door.y + (side == WallFrame::kNorth ? kTile : 0);
         structure.leave(Atlas::kOverhead, {static_cast<float>(left), static_cast<float>(top), static_cast<float>(left + columns * kTile), static_cast<float>(top + rows * kTile)});
         for (int at = 0; at < columns * rows; at++) {
-            const int column = at % columns, row = at / columns, along = turned ? row : column;
+            const int column = at % columns, row = at / columns;
             const int number = (kKindsTop + doorway.kind * kKindRows + first.line + row) * Sheet::kColumns + first.column + column;
             float u[4], v[4];
             if (!set->find(static_cast<uint32_t>(number), 0, u, v)) continue;
             const float x = static_cast<float>(left + column * kTile), y = static_cast<float>(top + row * kTile), tile = static_cast<float>(kTile);
             Vertex* const corner = graphics_.quads(1, set->texture);
             for (int i = 0; i < 4; i++) corner[i] = {x + (i == 1 || i == 2 ? tile : 0), y + (i > 1 ? tile : 0), 0xffffffff, u[i], v[i]};
-            // The lock is gone as soon as it opens. Where it was are now the planks beside it: the outer half of a tile once more.
-            if (!leaf->locked || along == 0 || along == 3) continue;
-            Vertex* const again = graphics_.quads(1, set->texture);
-            const float half = tile / 2, inwards = along == 1 ? half : -half;
-            for (int i = 0; i < 4; i++) {
-                again[i] = corner[i];
-                const bool second = turned ? i > 1 : i == 1 || i == 2, inner = second == (along == 1);
-                if (inner) {
-                    again[i].u -= turned ? 0 : (corner[1].u - corner[0].u) * (along == 1 ? 0.5f : -0.5f);
-                    again[i].v -= turned ? (corner[3].v - corner[0].v) * (along == 1 ? 0.5f : -0.5f) : 0;
-                } else (turned ? again[i].y : again[i].x) += inwards;
-            }
         }
     });
 }
@@ -168,17 +157,30 @@ void DoorDrawing::draw_way(const Frame& frame, const Doorway& doorway) {
     const double start = door.across ? door.y : door.x, out = foot.x * door.across + foot.y * door.down;
     const Mood& mood = frame.lighting.room_at(foot.x, foot.y - 4 * door.down).mood;
     Colour next = door.lit ? (mood.ambient + mood.key * 0.55f) * mood.exposure : Colour{};
+    float comes = next.red > 0 ? 1.0f : 0.0f;
     for (const Stage::Way& way : frame.stage.ways) {
-        if (way.door == door.id) next = next + way.light;
+        if (way.door != door.id) continue;
+        next = next + way.light;
+        comes = 1 + std::min(way.light.green * 1.2f, 1.0f);
     }
-    put(graphics_, "Stands", {static_cast<float>(door.x), static_cast<float>(door.y), 0});
     put(graphics_, "Side", {static_cast<float>(start + kLeft), static_cast<float>(start + kRight), static_cast<float>(out), static_cast<float>(foot.z)});
-    put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), next.red > 0 ? 1.0f : 0.0f, doorway.look == DoorLook::kExit ? 1.0f : 0.0f});
+    put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), comes, doorway.look == DoorLook::kExit ? 1.0f : 0.0f});
     put(graphics_, "Post", {static_cast<float>(start), static_cast<float>(Door::kDeep / (top.z - foot.z))});
     put(graphics_, "Next", next);
+    draw_opening(frame, doorway);
+}
+
+void DoorDrawing::draw_opening(const Frame& frame, const Doorway& doorway) {
+    put(graphics_, "Stands", {static_cast<float>(doorway.door.x), static_cast<float>(doorway.door.y), 0});
     const double over = doorway.is_turned() ? kOverAside : kOver;
     const WallMeshes::Mesh& mesh = meshes_.opening(doorway.frame, {static_cast<float>(kLeft), static_cast<float>(over), static_cast<float>(kRight), static_cast<float>(kBelow)});
     graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
+}
+
+void DoorDrawing::draw_openings(const Frame& frame) {
+    for (const bool upper : {false, true}) {
+        each(upper, [&](const RoomModel&, const Doorway& doorway) { draw_opening(frame, doorway); });
+    }
 }
 
 // --- What closes it --------------------------------------------------------------------------------------------------
@@ -202,38 +204,48 @@ void DoorDrawing::draw_leaves(const Frame& frame, bool upper) {
     look.put_scenery();
 }
 
-// It goes up into the wall. What is behind the beam cannot be seen.
+const WallMeshes::Mesh& DoorDrawing::mesh_of(const Doorway& doorway, DoorLeaf::Part part, int line) {
+    const bool fine = is_full(shaders_.quality());
+    const int shape = ((line * DoorLeaf::kParts + part) * kFloorKinds + doorway.kind) * 2 + fine;
+    return meshes_.model(&kLeaves, shape, doorway.frame, [&](const WallFrame& own, std::vector<Corner>& corners) {
+        ModelSpace space = leaf_space(own);
+        space.u += static_cast<double>(Props::kOverhead);
+        Modeller model(space, fine, corners);
+        build_door_leaf(model, {doorway.kind, part, own.side()});
+        if (line > 0) cut_leaf(corners, space, line);
+    });
+}
+
+// It goes up into the wall behind the lintel, and what would come out over that is cut off, a little more with every step.
 void DoorDrawing::draw_shutter(const Frame& frame, const Doorway& doorway, const Leaf& leaf) {
-    const WallFrame frame_there = doorway.frame_of(Doorway::kLeaf);
-    const CarvingSpot spot{0, kBeamTall, 0, doorway.is_turned() ? kFlat : 1, 0, 255, kShaded};
-    const WallMeshes::Mesh& mesh = meshes_.carving(door_shutter(doorway.kind, doorway.is_turned()), frame_there, spot);
-    const double up = eased(leaf.open) * kPostRows * Carving::kCell;
-    const int hidden = static_cast<int>(up / Carving::kCell);
-    if (hidden >= kPostRows) return;
+    constexpr int kHidden = 9, kStep = 2;
+    const double up = eased(leaf.open) * DoorLeaf::kHigh;
+    const int steps = std::max(static_cast<int>(std::ceil((up - kHidden) / kStep)), 0);
+    const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kShutter, steps * kStep);
     if (up > 0) {
-        const WallFrame::Place here = frame_there.at(0, 0, 0), there = frame_there.at(0, -up, 0);
-        put(graphics_, "Stands", {static_cast<float>(doorway.door.x + there.x - here.x), static_cast<float>(doorway.door.y + there.y - here.y),
-                                  static_cast<float>(there.z - here.z)});
+        const Vector moved = leaf_space(doorway.frame).down * -up;
+        put(graphics_, "Stands", {static_cast<float>(doorway.door.x + moved.x), static_cast<float>(doorway.door.y + moved.y), static_cast<float>(moved.z)});
     }
-    graphics_.draw_mesh(mesh.number, 0, mesh.ends[static_cast<size_t>(kPostRows - 1 - hidden)], frame.flat);
+    graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
 }
 
 void DoorDrawing::draw_halves(const Frame& frame, const Doorway& doorway, const Leaf& leaf) {
-    constexpr double kHinge = 4, kWidest = 1.45;
-    constexpr int kMiddle = 8;
+    constexpr double kWidest = 1.45;
     const double angle = eased(leaf.open) * kWidest;
-    const bool north = doorway.frame.side() == WallFrame::kNorth;
-    const WallFrame frame_there = doorway.frame_of(Doorway::kLeaf);
+    if (!leaf.is_moving()) {
+        const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kLock);
+        graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
+        return;
+    }
+    const ModelSpace space = leaf_space(doorway.frame);
     for (const bool right : {false, true}) {
-        const CarvingSpot spot{0, kBeamTall, 0, doorway.is_turned() ? kFlat : 1, right ? kMiddle : 0, right ? 2 * kMiddle : kMiddle - 1, kShaded};
-        const WallMeshes::Mesh& mesh = meshes_.carving(leaf.is_moving() ? door_planks(doorway.kind, north) : door_lock(doorway.kind, north), frame_there, spot);
-        const WallFrame::Place hinge = frame_there.at(right ? Door::kWide - kHinge : kHinge, kBeamTall, 0), axis = frame_there.way(0, 1, 0);
+        const WallMeshes::Mesh& mesh = mesh_of(doorway, right ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf);
+        const Vector hinge = space.place({right ? Door::kWide - DoorLeaf::kHinge : DoorLeaf::kHinge, DoorLeaf::kHigh, 0});
         // In a wall at a side they would go behind it, and nothing would hide them there. From here they look narrower.
-        const Matrix moved = doorway.is_turned() ? narrowed(hinge, std::cos(angle)) : turned(hinge, axis, right ? -angle : angle);
-        if (angle > 0) graphics_.set_matrix(Graphics::kWorld, moved);
+        graphics_.set_matrix(Graphics::kWorld, doorway.is_turned() ? narrowed(hinge, std::cos(angle)) : turned(hinge, unit(space.down), right ? -angle : angle));
         graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
     }
-    if (angle > 0) graphics_.set_matrix(Graphics::kWorld, {});
+    graphics_.set_matrix(Graphics::kWorld, {});
 }
 
 }  // namespace beyond

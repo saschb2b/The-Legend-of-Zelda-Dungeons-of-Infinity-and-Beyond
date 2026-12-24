@@ -71,6 +71,7 @@ public:
         double radius;
         Spot from, to;              // the line in the picture that runs along it
         double end = 0;             // its radius at the tip
+        bool cut = false;           // there are edges between its sides, as on a gem
     };
 
     // `detail` is into how many pieces a quarter of a circle is cut.
@@ -102,6 +103,7 @@ public:
     void add_spike(const Spike& spike, Matter::Kind matter, int layer = 0);
     // Lays everything so far on its side: what was up points to the right now, or to the front. Its lower end comes to this place.
     void lay_down(bool across, const Vector& to);
+    void begin_layer() { layer_++; }  // what follows stands on everything so far: from above it is drawn after that, and from below before it
     void add_foot(double x, double y, double wide, double deep, bool round);
     void lie();  // everything is as low as kLies says
     void finish();  // everything in order
@@ -114,7 +116,7 @@ private:
     struct Face {
         Point corners[4];
         Matter::Kind matter = Matter::kStone;
-        int layer = 0;
+        int layer = 0, stands = 0;     // `stands` counts begin_layer
         double facing = 0, below = 0;  // how much it turns to the camera, and to who looks up from below
         double y = 0, z = 0;
     };
@@ -128,6 +130,7 @@ private:
     const int detail_;
     ShapeFaces& to_;
     std::vector<Face> faces_;
+    int layer_ = 0;
 };
 
 }  // namespace beyond

@@ -24,9 +24,14 @@ struct WallStones {
     struct Spot {
         int x, y;
     };
-    static Spot top(int column, int row);
+    static Spot top(int kind, int column, int row);
     static Spot side(int along) { return {along % kTiles * kTile, kSides}; }
     static Spot ledge(int along) { return {along % kTiles * kTile, kLedge}; }
+    // Single pixels of one colour, in the lowest margin: that of the tops, that of the sides, and what grows or lies on them.
+    enum Colour { kOfTops, kOfSides, kOfGrowth, kColours };
+    static Spot colour(Colour which) { return {which, kLedge + kTile + kMargin - 1}; }
+    static constexpr int kKinds = 12;  // of dungeon
+    static uint32_t colour_of_tops(int kind);
     // How much higher the rows lie that a side shows from one depth to another, because they begin again further down.
     static double higher(double lower);
 

@@ -1,0 +1,58 @@
+// What one walks on, on one floor of a room: which pixels of the flat picture are ground, of what kind (ground_styles.h), and the stones that
+// lie there. ground_reader.h finds it in the tiles, ground_painter.h makes a surface of it, and ground_form.h its broad heights.
+//
+// Plain data, so all of that can be tested by itself.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "view/ground_styles.h"
+
+namespace beyond {
+
+struct GroundPlan {
+    // A stone as the game draws it: the middle of its pixels and their outline, in pixels of the room.
+    struct Stone {
+        static constexpr int kMost = 12;
+        float x = 0, y = 0;
+        uint32_t colour = 0;             // the mean one, red in the lowest byte
+        uint8_t ground = GroundStyle::kNothing;
+        bool covered = false;            // a path lies over it. Nobody sees it, but its neighbours end where it begins
+        int corners = 0;
+        float corner_x[kMost] = {}, corner_y[kMost] = {};
+    };
+
+    int columns = 0, rows = 0;           // tiles
+    int number = 0;                      // tells rooms apart
+    bool lower = false;
+    float keeps = 0;                     // how deep feet sink into the softest of it (GroundStyle::keeps)
+    std::vector<uint32_t> drawn;         // what the game draws, of every pixel, red in the lowest byte
+    std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
+    std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn. Empty: there are none
+    std::vector<Stone> stones;
+    // Whether the pattern of a kind of ground, which has two times two tiles, begins in an odd column (1) and in an odd row (2)
+    std::array<uint8_t, GroundStyle::kKinds> phases{};
+    // Of every tile:
+    std::vector<uint8_t> bare;           // whether one sees nothing there but ground,
+    std::vector<uint8_t> most;           // or at least more of it than of anything else,
+    std::vector<uint8_t> fire;           // whether it is lava,
+    std::vector<uint8_t> rails;          // and whether carts roll there. Empty: there is none of it
+    // Of every tile and of those around the room, `columns` + 2 in a row:
+    std::vector<uint8_t> walls;          // whether a wall stands there. Doors are none
+    std::vector<uint8_t> ways;           // whether one comes in there
+
+    int width() const { return columns * 8; }
+    int height() const { return rows * 8; }
+    bool empty() const { return grounds.empty(); }
+    uint8_t ground(int x, int y) const {
+        return x < 0 || y < 0 || x >= width() || y >= height() ? uint8_t{GroundStyle::kNothing} : grounds[static_cast<size_t>(y * width() + x)];
+    }
+    GroundStyle::Sort sort(int x, int y) const { return style_of(ground(x, y)).sort; }
+    uint32_t lies_at(int x, int y) const { return x < 0 || y < 0 || x >= width() || y >= height() ? 0 : upon[static_cast<size_t>(y * width() + x)]; }
+    size_t around(int column, int row) const { return static_cast<size_t>((row + 1) * (columns + 2) + column + 1); }
+};
+
+}  // namespace beyond

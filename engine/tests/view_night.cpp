@@ -111,11 +111,31 @@ void test_lightning() {
     check(quiet.glow() == 0 && quiet.flash() == 0, "without a stroke to come nothing flickers");
 }
 
+// What one sees of it through the windows of the castle.
+void test_far_lightning() {
+    constexpr int kAll = 100000;  // the shaders count the time up to this
+    int strokes = 0, dark = 0;
+    float fastest = 0, most = 0, least = 1;
+    for (int step = 1; step <= kAll; step++) {
+        const float now = Night::far(static_cast<float>(step % kAll)), before = Night::far(static_cast<float>(step - 1));
+        fastest = std::max(fastest, std::fabs(now - before));
+        most = std::max(most, now);
+        least = std::min(least, now);
+        dark += now == 0;
+        strokes += now > 0 && before == 0;
+    }
+    check(least == 0 && most > 0.95f && most <= 1, "it goes from nothing to all of it");
+    check(fastest < 0.05f, "it swells and fades, also where the time begins again: nothing flickers");
+    check(strokes > kAll / (kSecond * 60) && strokes < 3 * kAll / (kSecond * 60), "about twice a minute");
+    check(dark > kAll * 8 / 10, "and most of the time there is none");
+}
+
 }  // namespace
 
 int main() {
     test_clouds();
     test_moon();
     test_lightning();
+    test_far_lightning();
     return result();
 }

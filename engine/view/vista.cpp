@@ -68,17 +68,50 @@ Size Vista::canvas_for(const Size& window, Quality quality, int steps) {
     return {pixels(window.width), pixels(window.height)};
 }
 
-void Vista::open(const Size& window, int own, bool unseen) {
-    const bool same = is_open_ && window == window_ && own == own_;
-    if (same && !unseen) return;
-    own_ = own;
-    choice_.begin(steps_in(window), own);
-    fit(window);
+bool Vista::open(const Size& window, int own, bool unseen) {
+    const bool may_change = unseen || is_unsettled_ || !is_open_ || window != window_ || own != own_, are_slow = shaders_.are_slow(), was_open = is_open_;
+    waits_ = waits_ || !was_open;
+    choice_.be_careful(are_slow);
+    if (may_change) choice_.begin(steps_in(window), own);
+    ask_for_shaders(choice_.best(), own > 0);
+    if (!may_change) return true;
+    // A test does not wait for anything. Everybody else keeps what there is until a picture can be drawn with the other.
+    if (!choice_.on() || shaders_.ready(choice_.best())) {
+        own_ = own;
+        fit(window, choice_.best());
+        if (choice_.unknown()) measure();
+        else if (was_open && !canvas_) draw_scene();  // The first picture makes much that stays.
+    } else if (is_open_ && window != window_) {
+        fit(window, quality_);
+    }
+    is_unsettled_ = choice_.unknown() || choice_.best() < quality_ || (choice_.best() > quality_ && waits_ && !are_slow);
+    const bool is_there = is_open_ && !(unseen && is_unsettled_);
+    waits_ = waits_ && !is_there;
+    return is_there;
 }
 
-// The canvases and shaders for what is chosen now.
-void Vista::fit(const Size& window) {
-    const Quality quality = choice_.best();
+void Vista::ask_for_shaders(Quality best, bool is_wanted) {
+    const Quality now = is_open_ && best >= quality_ ? quality_ : best;
+    std::vector<int> own = own_shaders(now);
+    if (best != now) {
+        const std::vector<int> others = own_shaders(best);
+        own.insert(own.end(), others.begin(), others.end());
+    }
+    const bool is_urgent = is_wanted || best < quality_;
+    shaders_.ask_for(now, best, waits_ ? ShaderTime::kHeldUp : is_urgent ? ShaderTime::kAtRest : ShaderTime::kMoving, own);
+}
+
+// Those that only this place has.
+std::vector<int> Vista::own_shaders(Quality quality) {
+    static const std::string kVertex = std::string(kPrecision) + kGleamVertex, kFragment = std::string(kPrecision) + kGleamFragment;
+    if (gleam_ < 0) gleam_ = graphics_.add_shader("gleam", kVertex.c_str(), kFragment.c_str());
+    std::vector<int> shaders = backdrop_.shaders(quality);
+    shaders.push_back(gleam_);
+    return shaders;
+}
+
+// The canvases and shaders for this.
+void Vista::fit(const Size& window, Quality quality) {
     if (!is_open_ || quality != quality_) {
         close();
         quality_ = quality;
@@ -86,8 +119,6 @@ void Vista::fit(const Size& window) {
         scene_.open(quality);
         scene_.see_plants_from(Clearing::kSight);
         weather_.open(quality, shaders_.noise());
-        static const std::string kVertex = std::string(kPrecision) + kGleamVertex, kFragment = std::string(kPrecision) + kGleamFragment;
-        if (gleam_ < 0) gleam_ = graphics_.add_shader("gleam", kVertex.c_str(), kFragment.c_str());
         rooms_.show(Clearing::build(graphics_, quality));
         has_board_ = false;
     }
@@ -242,7 +273,6 @@ void Vista::look(const View& view) {
 void Vista::draw(const View& view) {
     if (!is_open_) return;
     view_ = view;
-    if (choice_.unknown()) measure();
     // Waiting for the graphics processor costs time by itself.
     constexpr int kEvery = 15;
     begun_ = 0;
@@ -251,7 +281,7 @@ void Vista::draw(const View& view) {
         begun_ = Stopwatch::now();
     }
     look(view_);
-    weather_.step({scene_.camera, view.time, view.storm, wind_of(view), view.flash > 0.6, hero_.x, hero_.y});
+    weather_.step({scene_.camera, view.time, view.storm, wind_of(view), view.flash > 0.6, hero_.x, hero_.y, &lighting_.lamps()});
     draw_scene();
 }
 
@@ -261,14 +291,18 @@ void Vista::wait() {
     graphics_.read(picture_.application_surface(), {0, 0, 1, 1}, pixel);
 }
 
-// Nothing is known about this computer yet. The title begins in the dark, so nobody sees that it stays a little longer.
+// Nothing is known about this computer yet. A few pictures that nobody sees tell it, not all at once, because the light in the dark goes on
+// breathing. With only one of them at a time the graphics processor would have so little to do that it gets slower to save energy.
 void Vista::measure() {
-    constexpr double kLongest = 0.3;
+    constexpr double kAtOnce = 0.05, kLongest = 0.3;  // seconds
     const int canvas = graphics_.add_surface(window_.width, window_.height);
     const Rectangle whole{0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)};
     uint8_t pixel[4];
-    draw_scene();
-    for (double spent = 0; choice_.unknown() && spent < kLongest;) {
+    if (!canvas_) {
+        measured_ = 0;
+        draw_scene();  // The first one makes much that stays.
+    }
+    for (double spent = 0; choice_.unknown() && spent < kAtOnce;) {
         graphics_.read(canvas, {0, 0, 1, 1}, pixel);
         const double begun = Stopwatch::now();
         draw_scene();
@@ -279,10 +313,10 @@ void Vista::measure() {
         const double seconds = Stopwatch::now() - begun;
         choice_.add(quality_, seconds);
         spent += seconds;
+        measured_ += seconds;
     }
-    choice_.decide();
+    if (choice_.unknown() && measured_ > kLongest) choice_.decide();
     graphics_.remove_texture(canvas);
-    fit(window_);
 }
 
 void Vista::draw_scene() {

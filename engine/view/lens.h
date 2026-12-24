@@ -20,8 +20,9 @@ public:
     void close();
 
     // Keeps the middle of the picture sharp and the surroundings of two rows, from 0 to 1: the player's, and that of the boss who is
-    // furthest away. `part` is how much of the way there the lens turns in this picture.
-    void focus(double player, double boss, double part);
+    // furthest away. Between `walls` (1) more of the far end is sharp than outside (0). `part` is how much of the way there the lens turns in
+    // this picture.
+    void focus(double player, double boss, double walls, double part);
     void focus_on(double first, double last) { first_ = first, last_ = last; }  // these rows at once
 
     struct Sources {

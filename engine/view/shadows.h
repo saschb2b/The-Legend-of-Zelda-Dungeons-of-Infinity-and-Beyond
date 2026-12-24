@@ -1,5 +1,6 @@
 // What darkens the two floors, as seen from straight above like the flat pictures: red where something touches them, green and blue the
 // shadows of the four strongest lamps, two in each, which only darken the light of their own lamps, and alpha that of the main light.
+// The lighter qualities have no shadows of lamps. There green is the light that falls in through windows, and blue its colour (window_shaders.h).
 //
 // Between walls there is more: what these keep from the lamps, and what the floors throw back. In the best qualities all of it lies on one canvas,
 // because their shaders have no place for another texture. There it is below the shadows (kBetweenWalls in floor_light_shaders.h).
@@ -38,7 +39,7 @@ private:
     // What lies on the last one, from the top to the bottom, in its pixels.
     static constexpr int kKept = FloorPair::kHeight / 2, kThrown = FloorPair::kHeight / 4, kAll = FloorPair::kHeight + kKept + kThrown;
 
-    void draw_openings(const Frame& frame, bool upper);
+    void draw_sunlight(const Frame& frame, bool upper);
     void draw_walls(const Frame& frame, bool upper);
     void draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4]);
     void use_shapes();

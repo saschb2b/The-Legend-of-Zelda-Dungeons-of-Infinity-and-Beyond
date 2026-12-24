@@ -9,6 +9,9 @@ namespace beyond {
 
 namespace {
 bool lies(const Glow& glow) { return glow.shape < Glow::kShaft; }
+bool belongs(const Glow& glow, const Stand& stand, Glows::Side side) {
+    return glow.on && glow.on == stand.instance && glow.behind == (side == Glows::kBehind);
+}
 }  // namespace
 
 void Glows::draw(const Frame& frame, Where where) {
@@ -19,16 +22,17 @@ void Glows::draw(const Frame& frame, Where where) {
     }
 }
 
-void Glows::draw_over(const Frame& frame, const Stand& stand) {
+void Glows::draw_at(const Frame& frame, const Stand& stand, Side side) {
     for (const Glow& glow : frame.stage.glows) {
         const Place& at = glow.at;
-        if (glow.on && glow.on == stand.instance) draw(frame, glow, frame.camera.standing(stand.form ? Spot{at.y, at.z, at.y, at.y} : stand.spot));
+        if (!belongs(glow, stand, side)) continue;
+        draw(frame, glow, frame.camera.standing(stand.form ? Spot{at.y, at.z, at.y, at.y} : stand.spot));
     }
 }
 
-bool Glows::has(const Frame& frame, const Stand& stand) {
+bool Glows::has(const Frame& frame, const Stand& stand, Side side) {
     const std::vector<Glow>& glows = frame.stage.glows;
-    return stand.instance && std::any_of(glows.begin(), glows.end(), [&](const Glow& glow) { return glow.on == stand.instance; });
+    return std::any_of(glows.begin(), glows.end(), [&](const Glow& glow) { return belongs(glow, stand, side); });
 }
 
 void Glows::draw(const Frame& frame, const Glow& glow, const Matrix& view) {

@@ -8,15 +8,25 @@ namespace beyond {
 
 constexpr int kPatternSide = 256;
 
+// Each is made in parts, because on a slow processor a whole one would keep a picture of the game waiting. Without one it is made at once.
+//
 // Red and green change softly from place to place, blue is a net between cells, and alpha is another number for every pixel.
+constexpr int kNoiseParts = 4;
 Pixels make_noise();
+void make_noise(Pixels& picture, int part);
 
-// Four pictures side by side. In the first one every channel is the light on a structure of its own: stone, wood, earth and cloth, 4 pixels
-// for each one of the game. In the others things lie over each other: blades of grass, pebbles, and what falls from trees. There red and
-// green are the way in which one leans, blue how much light reaches it, and alpha is the same for all of it.
+// Four pictures side by side. In the first one every channel is the light on a structure of its own: stone, wood, broken rock and cloth, 4
+// pixels for each one of the game. In the next two things lie over each other: blades of grass, and pebbles. There red and green are the way in
+// which one leans, blue how much light reaches it, and alpha is the same for all of it. The last one is a stone as a mason leaves it: how it
+// falls to the right and to the next row, up to `kWorkedSteep`, how light it is, and how far its edges have chipped there.
+constexpr double kWorkedSteep = 1.6;
+constexpr int kGrainParts = 13;
 Pixels make_grain();
+void make_grain(Pixels& picture, int part);
 
 // Leaves that hang over each other in 16 rows of 16: across a leaf, along it, how much light reaches it, and one number for each.
+constexpr int kLeavesParts = 4;
 Pixels make_leaves();
+void make_leaves(Pixels& picture, int part);
 
 }  // namespace beyond

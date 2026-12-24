@@ -1,0 +1,177 @@
+// The small games on the screens of the arcade (view/arcade_scenes.h).
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+#include "system_checks.h"
+#include "view/arcade_scenes.h"
+
+using namespace beyond;
+
+namespace {
+
+using Pieces = std::vector<ArcadeScenes::Piece>;
+using Scene = ArcadeScenes::Scene;
+constexpr double kMinute = 3600;
+constexpr const char* kNames[] = {"the maze", "the run", "the swarm", "the tunnel", "the jungle", "the robots", "the cards", "the dance", "the first race", "the second race", "the third race", "the fourth race", "the eggs"};
+static_assert(std::size(kNames) == ArcadeScenes::kScenes);
+
+Pieces at(int scene, double time) {
+    Pieces pieces;
+    ArcadeScenes::play(static_cast<Scene>(scene), time, pieces);
+    return pieces;
+}
+
+const ArcadeScenes::Piece* find(const Pieces& pieces, ArcadeScenes::Actor who) {
+    const auto found = std::find_if(pieces.begin(), pieces.end(), [&](const auto& piece) { return piece.who == who; });
+    return found == pieces.end() ? nullptr : &*found;
+}
+
+// A number for all that is seen
+double looks(const Pieces& pieces) {
+    double sum = 0;
+    for (const auto& piece : pieces) sum = sum * 0.9 + piece.x + piece.y * 3 + std::floor(piece.picture) + static_cast<int>(piece.who) + piece.colour % 1000;
+    return sum;
+}
+
+// Whether what lay there before shines through between the pieces from one side to the other
+bool covers(const Pieces& pieces, double wide, double high) {
+    for (double y = 1; y < high; y += 3) {
+        for (double x = 1; x < wide; x += 5) {
+            const bool found = std::any_of(pieces.begin(), pieces.end(), [&](const auto& piece) {
+                return piece.who == ArcadeScenes::kForest || (piece.who == ArcadeScenes::kBox && std::fabs(piece.x - x) <= piece.wide / 2 && std::fabs(piece.y - y) <= piece.high / 2);
+            });
+            if (!found) return false;
+        }
+    }
+    return true;
+}
+
+// Nothing of what lay there before shines through, and nobody sees a screen on which nothing happens.
+void test_pictures() {
+    for (int scene = 0; scene < ArcadeScenes::kScenes; scene++) {
+        const std::string name = kNames[scene];
+        const Area place = ArcadeScenes::place(static_cast<Scene>(scene));
+        bool is_full = true, is_near = true, moves = true;
+        size_t most = 0;
+        for (double time = 0; time < kMinute; time += 40) {
+            const Pieces pieces = at(scene, time);
+            for (const auto& piece : pieces) is_near = is_near && std::fabs(piece.x - place.width / 2.0) < place.width * 1.5 && std::fabs(piece.y - place.height / 2.0) < place.height * 1.2;
+            is_full = is_full && covers(pieces, place.width, place.height);
+            moves = moves && (looks(pieces) != looks(at(scene, time + 11)) || looks(pieces) != looks(at(scene, time + 23)));
+            most = std::max(most, pieces.size());
+        }
+        check(is_full, name + " covers its whole screen");
+        check(is_near, name + " has nothing far beside it");
+        check(moves, name + " never stands still for long");
+        check(most > 3 && most < 130, name + " has neither few nor too many pieces");
+    }
+}
+
+// Each plays by its own rules.
+void test_rules() {
+    bool in_ways = true, jumps = true, hits = true;
+    size_t many = 0, few = 100;
+    for (double time = 0; time < kMinute; time++) {
+        if (!ArcadeScenes::shows_name(ArcadeScenes::kMaze, time)) {
+            const Pieces maze = at(ArcadeScenes::kMaze, time);
+            const auto *aside = find(maze, ArcadeScenes::kLinkAside), *ahead = find(maze, ArcadeScenes::kLinkAhead);
+            const auto* const link = aside ? aside : ahead;
+            for (size_t i = 1; link && i < maze.size() && maze[i].who == ArcadeScenes::kBox; i++) {
+                in_ways = in_ways && !(std::fabs(link->x - maze[i].x) < maze[i].wide / 2 + 2 && std::fabs(link->y + 1 - maze[i].y) < maze[i].high / 2 + 2);
+            }
+            in_ways = in_ways && link;
+        }
+        if (!ArcadeScenes::shows_name(ArcadeScenes::kRun, time)) {
+            const Pieces run = at(ArcadeScenes::kRun, time);
+            const auto* const cucco = find(run, ArcadeScenes::kCucco);
+            for (const auto& piece : run) {
+                if (cucco && piece.who == ArcadeScenes::kBush) jumps = jumps && std::hypot(piece.x - cucco->x, piece.y - cucco->y) > 11;
+            }
+            jumps = jumps && cucco;
+        }
+        if (!ArcadeScenes::shows_name(ArcadeScenes::kSwarm, time)) {
+            const Pieces swarm = at(ArcadeScenes::kSwarm, time);
+            const size_t left = static_cast<size_t>(std::count_if(swarm.begin(), swarm.end(), [](const auto& piece) { return piece.who == ArcadeScenes::kOctorok; }));
+            many = std::max(many, left);
+            few = std::min(few, left);
+            hits = hits && find(swarm, ArcadeScenes::kLinkAhead);
+        }
+    }
+    check(in_ways, "Link never walks through a wall of the maze");
+    check(jumps, "the cucco jumps over every bush");
+    check(hits && many == 10 && few == 0, "no Octorok is left at the end, and then they come again");
+}
+
+// The dance: a print of a foot is at its place above just when she lands on the plate that it stands for.
+void test_dance() {
+    constexpr double kBeat = ArcadeScenes::kBeat, kMiddle = ArcadeScenes::kStageWide / 2.0;
+    int arrive = 0, wrong = 0;
+    for (int beat = 1; beat <= 64; beat++) {
+        const Pieces before = at(ArcadeScenes::kDance, beat * kBeat - 0.5), after = at(ArcadeScenes::kDance, (beat + 0.5) * kBeat);
+        double above = 1e9;  // where they wait is the uppermost row
+        for (const auto& piece : before) {
+            if (piece.who == ArcadeScenes::kPrint) above = std::min(above, piece.y);
+        }
+        double side = 0;
+        for (const auto& piece : before) {
+            if (piece.who != ArcadeScenes::kPrint || piece.y <= above || piece.y > above + 1) continue;
+            arrive++;
+            if (piece.picture < 1) side = -1;
+            if (piece.picture > 2) side = 1;
+        }
+        const auto* const cucco = find(after, ArcadeScenes::kCucco);
+        const double stands = cucco ? cucco->x - kMiddle : 99;
+        if (side == 0 ? std::fabs(stands) > 5 : stands * side < 5) wrong++;
+    }
+    check(arrive > 60, "a print arrives on almost every beat");
+    check(wrong == 0, "she lands where the prints say");
+}
+
+// Now and then a game says what it is called. The name fits onto the screen, and one can read it before it goes.
+void test_names() {
+    for (int scene = 0; scene < ArcadeScenes::kNamed; scene++) {
+        bool fits = true;
+        int shown = 0;
+        for (double time = 0; time < kMinute; time++) {
+            if (!ArcadeScenes::shows_name(static_cast<Scene>(scene), time)) continue;
+            shown++;
+            const Pieces pieces = at(scene, time);
+            for (const auto& piece : pieces) fits = fits && (piece.who != ArcadeScenes::kLetter || (piece.x > 4 && piece.x < ArcadeScenes::kWide - 4));
+            fits = fits && find(pieces, ArcadeScenes::kLetter);
+        }
+        check(fits, std::string("the name of ") + kNames[scene] + " fits onto its screen");
+        check(shown > 240 && shown < 900, std::string("the name of ") + kNames[scene] + " is there now and then");
+    }
+}
+
+// Each has a place of its own on the canvas.
+void test_places() {
+    std::vector<Modeller::Picture> all;
+    for (int scene = 0; scene < ArcadeScenes::kScenes; scene++) all.push_back(ArcadeScenes::picture(static_cast<Scene>(scene)));
+    for (int look = 0; look < ArcadeScenes::kLooks; look++) all.push_back(ArcadeScenes::sign(look)), all.push_back(ArcadeScenes::strip(look));
+    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle}) {
+        const Area& part = ArcadeScenes::all_of(front);
+        const Modeller::Picture whole{static_cast<double>(part.x), static_cast<double>(part.y), static_cast<double>(part.x + part.width), static_cast<double>(part.y + part.height)};
+        all.push_back(ArcadeScenes::front(front, whole));
+    }
+    bool is_apart = true, is_within = true;
+    for (size_t i = 0; i < all.size(); i++) {
+        const double left = std::fmod(all[i].left, 65536), right = left + all[i].right - all[i].left;
+        is_within = is_within && left >= 0 && right <= Atlas::kCanvasWidth && all[i].top >= Atlas::kScreens && all[i].bottom <= Atlas::kCanvasHeight && all[i].right > all[i].left;
+        for (size_t k = 0; k < i; k++) is_apart = is_apart && (all[i].right < all[k].left || all[k].right < all[i].left || all[i].bottom < all[k].top || all[k].bottom < all[i].top);
+    }
+    check(is_apart, "no two pictures lie over each other on the canvas");
+    check(is_within, "all of them lie on it");
+}
+
+}  // namespace
+
+int main() {
+    test_pictures();
+    test_rules();
+    test_dance();
+    test_names();
+    test_places();
+    return result();
+}

@@ -259,6 +259,4 @@ const Carving* find_mural(int kind, int style) {
     return carving.heights ? &carving : nullptr;
 }
 
-const Carving* find_large_mural(int) { return nullptr; }
-
 }  // namespace beyond

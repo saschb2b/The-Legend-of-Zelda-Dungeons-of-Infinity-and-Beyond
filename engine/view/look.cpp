@@ -1,6 +1,7 @@
 #include "view/look.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "view/flora.h"
 #include "view/matter.h"
@@ -31,12 +32,16 @@ void Look::put_lamps() const {
 
 void Look::put_patches() const {
     const std::vector<Lighting::Patch>& patches = frame_.lighting.patches();
-    float numbers[4 * Lighting::kPatches] = {}, *to = numbers;
+    float numbers[4 * Lighting::kPatches] = {}, hues[3 * Lighting::kPatches] = {}, *to = numbers;
     for (size_t i = 0; i < std::min<size_t>(patches.size(), Lighting::kPatches); i++) {
         const Lighting::Patch& patch = patches[i];
         for (const double value : {patch.x, patch.y, 1 / patch.reach, patch.bright}) *to++ = static_cast<float>(value);
+        const float hue[3] = {patch.hue.red, patch.hue.green, patch.hue.blue};
+        std::copy_n(hue, 3, hues + 3 * i);
     }
     put(graphics_, "Patches", numbers);
+    put(graphics_, "PatchHues", hues);
+    put(graphics_, "Everywhere", frame_.lighting.everywhere());
 }
 
 float Look::hidden(const Stand& stand) const { return stand.chest >= 0 ? 1 - frame_.lighting.shown_at(stand.middle, stand.spot.y) : 0; }
@@ -53,8 +58,10 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
     put(graphics_, "Present", present);
     put_tone(room.tone);
+    put_sunlight(room);
     put(graphics_, "Nets", mood.nets);
-    put(graphics_, "Between", {room.walls ? 1.0f : 0.0f, mood.corner, mood.thrown, 0.6f - 0.45f * room.open});
+    // In the dark every corner has to be found that the flat picture shows.
+    put(graphics_, "Between", {room.walls ? 1.0f : 0.0f, mood.corner + (0.9f - mood.corner) * (1 - room.open), mood.thrown, 0.6f - 0.45f * room.open});
 }
 
 void Look::put_tone(const Tone& tone) const {
@@ -66,12 +73,51 @@ void Look::put_tone(const Tone& tone) const {
         for (const float value : {colour.red, colour.green, colour.blue}) *to++ = value;
     }
     put(graphics_, "Tones", colours);
+    float families[4 * Matter::kKinds], *next = families;
+    for (int matter = 0; matter < Matter::kKinds; matter++) {
+        const Family family = family_of(tone, static_cast<Matter::Kind>(matter));
+        for (const float value : {family.much, family.full, family.light, family.own}) *next++ = value;
+    }
+    put(graphics_, "Families", families);
+}
+
+void Look::put_sunlight(const Lighting::Room& room) const {
+    constexpr float kMain = 0.94f, kInShadow = 0.30f;  // of the main light, and so much of it a shadow takes where another light throws that
+    const Sunlight& light = room.sunlight;
+    const bool is_broad = light.wide > 0, has_sun = light.has_sun(), is_slanted = has_sun && light.down > 0;
+    if (is_broad) put(graphics_, "Broad", {light.x, light.y, 1 / light.wide, 1 / light.tall});
+    else put(graphics_, "Broad", {0, 0, 0, 0});
+    put(graphics_, "Pool", {is_broad ? kMain * light.pool : 0, is_broad ? 1 - kMain : 1});
+    put(graphics_, "SunFall", {light.across, light.down, 0, is_slanted ? kInShadow : kMain});
+    const RoomWindow::Shape& shape = shape_of(light.style);
+    put(graphics_, "Pane", {static_cast<float>(light.style), shape.half, shape.tall, static_cast<float>(light.count)});
+    constexpr float kSway = 0.021f;  // of leaves in a quiet air
+    put(graphics_, "Stir", frame_.time * kSway);
+    if (!has_sun) return;
+    const float far = std::sqrt(light.across * light.across + light.down * light.down + 1);
+    put(graphics_, "Sun", room.sun);
+    put(graphics_, "SunWay", {-light.across / far, -light.down / far, 1 / far});
+    float places[4 * Sunlight::kMost] = {}, turns[4 * Sunlight::kMost] = {};
+    for (int i = 0; i < light.count; i++) {
+        const Sunlight::Pane& pane = light.panes[i];
+        const float place[4] = {pane.x, pane.y, pane.z, pane.rise};
+        std::copy_n(place, 4, places + 4 * i);
+        std::copy_n(pane.turn, 4, turns + 4 * i);
+    }
+    put(graphics_, "PaneAt", places);
+    put(graphics_, "PaneTurn", turns);
+}
+
+void Look::put_back() const {
+    const Mood& mood = frame_.lighting.mood();
+    put(graphics_, "Back", mood.back);
+    put(graphics_, "Far", {mood.haze.red, mood.haze.green, mood.haze.blue, frame_.lighting.between_walls() * std::min(mood.haze_strength * 2.5f, 1.0f)});
 }
 
 void Look::put_ways(const RoomModel& room) const {
     const Lighting::Room& light = frame_.lighting.room(room.index);
     const Mood& mood = light.mood;
-    put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : 0.0f});
+    put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : -room.keeps()});
 }
 
 void Look::put_wind() const {
@@ -100,11 +146,12 @@ void Look::put_matter() const {
         to = std::copy(std::begin(surface.grain), std::end(surface.grain), to);
     }
     put(graphics_, "Surfaces", surfaces);
-    float families[3 * Matter::kKinds], *next = families;
-    for (const Family& family : kFamilies) {
-        for (const float value : {family.much, family.full, family.light}) *next++ = value;
+    float shining[2 * Matter::kKinds], *last = shining;
+    for (const Surface& surface : kSurfaces) {
+        *last++ = surface.gloss * std::min(8 - 8 * surface.sharp, 1.0f);
+        *last++ = 3 + 110 * surface.sharp * surface.sharp * surface.sharp;  // both as in light_up (shaders.h)
     }
-    put(graphics_, "Families", families);
+    put(graphics_, "Shining", shining);
 }
 
 // Brings the colours of a plant closer to the one in their middle, and that one closer to grey.

@@ -38,6 +38,7 @@ class RoofMaker {
 public:
     RoofMaker(Modeller& to, const House& house) : to_(to), house_(house), covering_(covering_of(house.cover)) {}
     void make();
+    const Vector& smoke() const { return smoke_; }
 
 private:
     double roll(int which) const { return chance(house_.seed, which, 61); }
@@ -50,6 +51,7 @@ private:
     void add_noses(const Props::Roof& part);
     void add_caps(const Vector& low, const Vector& high, double sag, double thick);
     void add_chimney(double x, double y);
+    void add_cat(double x, double y, double side);
     void add_dormer(double x, double y);
     void add_skylight(const Props::Roof& part);
 
@@ -57,6 +59,7 @@ private:
     const House& house_;
     const Covering covering_;
     std::vector<Props::Roof> parts_;
+    Vector smoke_{0, 0, -1};
 };
 
 double RoofMaker::height_at(double x, double y) const {
@@ -212,6 +215,23 @@ void RoofMaker::add_chimney(double x, double y) {
     for (const double side : {-1.8, 1.8}) {
         to_.turned(x + side, y, {{1.5, high + 1.6}, {1.35, high + 5}, {1.65, high + 5.6}, {1.1, high + 5.8}, {1.0, high + 4.6}}, painted(Box::kRed, Matter::kClay));
     }
+    smoke_ = {x, y, high + 6};
+}
+
+// It sits on the ridge in the last sun, and its tail hangs down over the tiles. It looks to one side.
+void RoofMaker::add_cat(double x, double y, double side) {
+    const double z = height_at(x, y) + 1.4;
+    const bool is_dark = roll(92) < 0.5;
+    const Paint fur = painted(is_dark ? Box::kSoot : Box::kHoney, Matter::kCloth, is_dark ? 0.9 : 0.8, 0.7), pale = painted(Box::kCream, Matter::kCloth, 0.95);
+    to_.rod({{{x - side * 2.2, y + 0.8, z + 1}, 0.62}, {{x - side * 3.4, y + 1.9, z + 0.3}, 0.58}, {{x - side * 3.6, y + 3.6, z - 1.0}, 0.52}, {{x - side * 2.9, y + 5.0, z - 1.8}, 0.42}}, fur);
+    to_.ball({x - side * 0.5, y + 0.3, z + 1.7}, {2.4, 1.7, 1.9}, fur);
+    to_.ball({x + side * 0.9, y + 0.5, z + 2.9}, {1.4, 1.3, 2.1}, fur);
+    to_.ball({x + side * 1.3, y + 1.4, z + 2.6}, {0.8, 0.6, 1.3}, pale);
+    for (const double paw : {0.7, 1.7}) to_.ball({x + side * paw, y + 1.6, z + 0.5}, {0.5, 0.7, 0.45}, pale);
+    const double head_x = x + side * 1.5, head_z = z + 5.6;
+    for (const double ear : {-0.85, 0.85}) to_.turned(head_x + ear, y + 0.7, {{0.55, head_z + 0.7}, {0.35, head_z + 1.5}, {0.05, head_z + 2.1}}, fur);
+    to_.ball({head_x, y + 0.9, head_z}, {1.55, 1.35, 1.3}, fur);
+    to_.ball({head_x + side * 0.4, y + 2.0, head_z - 0.35}, {0.75, 0.5, 0.5}, pale);
 }
 
 // A window in the roof, below a small one of its own
@@ -278,6 +298,8 @@ void RoofMaker::make() {
     }
     const double in = front.gable ? 14 : (front.front - front.back) / 2 + 5;  // from the end of the ridge
     add_chimney(west ? front.left + in : front.right - in, middle - 1);
+    // One cat is enough for many houses.
+    if (house_.cover != House::Cover::kLeaves && wide > 80 && roll(90) < 0.2) add_cat(west ? front.right - in - 8 * roll(91) : front.left + in + 8 * roll(91), middle, west ? -1 : 1);
     if (parts_.size() > 1) {
         for (const double part : {0.3, 0.7}) add_dormer(front.left + wide * part, front.front - 11);
     }
@@ -299,6 +321,10 @@ std::vector<Props::Roof> roofs_of(const House& house) {
     return roofs;
 }
 
-void add_roof(Modeller& to, const House& house) { RoofMaker(to, house).make(); }
+Vector add_roof(Modeller& to, const House& house) {
+    RoofMaker maker(to, house);
+    maker.make();
+    return maker.smoke();
+}
 
 }  // namespace beyond

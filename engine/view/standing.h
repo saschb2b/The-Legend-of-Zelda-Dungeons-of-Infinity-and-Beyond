@@ -6,6 +6,7 @@
 #include "draw/graphics.h"
 #include "view/door_drawing.h"
 #include "view/figures.h"
+#include "view/fire_drawing.h"
 #include "view/fog.h"
 #include "view/glows.h"
 #include "view/look.h"
@@ -25,7 +26,9 @@ public:
     // light that belongs to some things.
     Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, DoorDrawing& doors, WallThings& hung, Glows& glows)
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), doors_(doors), hung_(hung),
-          glows_(glows), fog_(graphics, shaders) {}
+          glows_(glows), fog_(graphics, shaders), fires_(graphics, shaders, rooms) {}
+
+    void close() { fires_.close(); }
 
     // Before a picture. What the surfaces look like, or nullptr, the shadows, and the canvas with the light on the floors, or 0.
     struct Canvases {
@@ -72,6 +75,7 @@ private:
     WallThings& hung_;
     Glows& glows_;
     Fog fog_;
+    FireDrawing fires_;
     Using using_ = kNothing;
     Using known_[3] = {kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants and the meadow have in this picture
     Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none

@@ -9,7 +9,7 @@
 #include "view/lamps.h"
 #include "view/mood.h"
 #include "view/night.h"
-#include "view/openings.h"
+#include "view/sunlight.h"
 #include "view/tones.h"
 #include "view/torches.h"
 
@@ -33,8 +33,12 @@ public:
     static constexpr Sun kDay{{-0.55f, 0.22f, 0.806f}, {-0.55f, 0.22f, 0.806f}, static_cast<float>(kShadowAcross), static_cast<float>(kShadowDown)};
     // The village lies in a low sun from the west. The shadows are long, and the walls that the camera sees have some of its light.
     static constexpr Sun kEvening{{-0.74f, 0.27f, 0.616f}, {-0.70f, -0.20f, 0.685f}, 1.05f, 0.28f};
-    // Between walls it comes in over the one in the north.
+    // Between walls most of the light comes from no side, and more from above. In a room with windows its shadows fall as the light does that comes
+    // in there (windows.h).
     static constexpr Sun kInside{{-0.46f, 0.16f, 0.873f}, {-0.40f, -0.45f, 0.798f}, 0.30f, 0.48f};
+
+    // That of most rooms of a floor, or of its night in the rain.
+    static Sun sun_on(int floor, bool night);
 
     Lighting(World& world, const RoomModels& rooms);
 
@@ -58,8 +62,11 @@ public:
         bool rain = false;
         Mood mood;        // as it is in this room now
         bool walls = false;               // it stands between walls,
-        std::vector<Opening> openings;    // and that is how light falls in
+        Sunlight sunlight;                // and that is how light falls in through its windows
         Tone tone;                        // the colours of its area
+        Colour sun = {};                  // that light where it falls on a floor
+        float glass = 0;                  // how bright the sky is behind the windows
+        bool is_arcade = false;           // the hall in the village, where every machine paints the floor before it
     };
     const Room& room(int index) const;       // that is shown
     const Room& room_at(double x, double y) const;
@@ -76,8 +83,10 @@ public:
     float sky() const { return sky_; }
     float clouds() const { return clouds_; }  // how bright they are
     float moonlight(double x, double y) const;
-    // How much of the main light does not reach who stands there: a wall is in the way, no window lets it in, or a tree stands before it.
+    // How much of the main light does not reach a place, from 0 to 1, because a wall or a tree is in the way.
     float shade_at(double x, double y, bool lower) const;
+    // The same for figures, whose shader does not know how light falls in between walls. In the light of a window it is below 0.
+    float shade_of_figure(double x, double y, bool lower) const;
     const Torches& torches() const { return torches_; }
 
     Colour away_from_lamps(double x, double y) const;  // of rain and leaves, which are everywhere
@@ -87,10 +96,13 @@ public:
     // The round light of one of its lamps. The shaders know that many, those first that reach furthest into the picture.
     struct Patch {
         double x, y, reach, bright;
+        Colour hue{1, 1, 1};  // the brightest part of it is 1
         double light(double at_x, double at_y) const;
     };
     static constexpr int kPatches = 12;
     const std::vector<Patch>& patches() const { return patches_; }
+    // Besides that every lamp lights its whole room a little. In one with many of them that is a third of what one sees.
+    Colour everywhere() const { return everywhere_; }
 
 private:
     const Value* global(Name name) const;
@@ -98,8 +110,10 @@ private:
     Mood kind_of_mood(int room, int floor) const;
     void update_room(const RoomModel& model, int floor, const Stage& stage);
     void mix_moods(double x, double y);
-    void add_lamps(const Room& room, float present, double x, double y, int64_t time, const Stage& stage);
+    Sun sun_of(const RoomModel& model) const;
+    void add_lamps(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage);
     void add_room_light(const Room& room, const RoomModel& model, double x, double y);
+    void add_fires(const Room& room, const RoomModel& model, const Stage& stage);
     void add_player_light(int64_t time);
     void sort_patches();
     void hang(double x, double y, Lamp& lamp) const;
@@ -108,14 +122,16 @@ private:
 
     World& world_;
     const RoomModels& rooms_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_;
     const int link_, intro_;
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1), false, {}, plain_tone()};
     Lamps lamps_;
-    std::vector<Patch> patches_;  // the light of dark rooms, as it is in the flat pictures
+    std::vector<Patch> patches_;  // the light of dark rooms, as it is in the flat pictures,
+    Colour everywhere_{0, 0, 0};  // and what all of them together give to every place there
     Mood mood_;
     float open_ = 1, walls_ = 0;
+    float used_to_ = 1;   // as open_, what the eyes are used to
     float dimmed_ = 1;    // the lamps, while something found is held up
     Sun sun_ = kDay;
     Night night_;

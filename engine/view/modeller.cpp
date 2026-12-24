@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/props.h"
 #include "view/solids.h"
 
 namespace beyond {
@@ -14,6 +15,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr Vector kViewer{0, 0.559, 0.829};
 constexpr double kBeside = 0.38;  // the picture shows things from a little to the left or the right, too
 constexpr double kWorn = 1.10;    // an edge is lighter than what lies around it
+constexpr double kSmall = 1;       // what is not even two pixels thick gets fewer faces
 
 // How far something is turned to the viewer. Below 0 it is never seen.
 double turned_by(const Vector& way) { return dot(way, kViewer) + std::fabs(way.x) * kBeside; }
@@ -32,27 +34,20 @@ Vector ModelSpace::way(const Vector& normal) const {
 }
 
 // Its light comes from above the floor as before.
-ModelSpace ModelSpace::upright(const Vector& from) const {
+ModelSpace ModelSpace::laid(const Vector& from, const Vector& way_down, const Vector& way_out) const {
     ModelSpace other = *this;
     other.corner = place(from);
-    other.down = out * -1;
-    other.out = down;
+    other.down = right * way_down.x + down * way_down.y + out * way_down.z;
+    other.out = right * way_out.x + down * way_out.y + out * way_out.z;
     other.light = light + light_down * from.y + light_out * from.z;
-    other.light_down = -light_out;
-    other.light_out = light_down;
+    other.light_down = light_down * way_down.y + light_out * way_down.z;
+    other.light_out = light_down * way_out.y + light_out * way_out.z;
     return other;
 }
 
 ModelSpace ModelSpace::leaning(const Vector& from, double back) const {
     const double far = std::sin(back), high = std::cos(back);
-    ModelSpace other = *this;
-    other.corner = place(from);
-    other.down = down * far - out * high;
-    other.out = down * high + out * far;
-    other.light = light + light_down * from.y + light_out * from.z;
-    other.light_down = light_down * far - light_out * high;
-    other.light_out = light_down * high + light_out * far;
-    return other;
+    return laid(from, {0, far, -high}, {0, high, far});
 }
 
 Outline oval(const Dot& middle, double wide, double deep, int dots) {
@@ -109,7 +104,7 @@ void Modeller::light_from(double foot_z, double top_z, const Paint&) {
 double Modeller::light_of(const Edge& edge, const Paint& paint) const {
     const double own = mix(paint.foot, 1, ease((edge.at.z - low_) / (high_ - low_)));
     const double above = std::clamp(space_.light + space_.light_down * edge.at.y + space_.light_out * edge.at.z, space_.least, 1.0);
-    return edge.light * paint.light * own * above;
+    return edge.light * paint.light * own * above * (1 - space_.aside * (0.5 - 0.5 * edge.facing.z));
 }
 
 void Modeller::put(const Edge (&around)[4], const Paint& paint) {
@@ -124,7 +119,9 @@ void Modeller::put(const Edge (&around)[4], const Paint& paint) {
             column = std::clamp(edge.column, picture_.left + kInset, picture_.right - kInset);
             row = std::clamp(edge.row, picture_.top + kInset, picture_.bottom - kInset);
         }
-        const double u = space_.u + space_.right_u * column + space_.down_u * row, v = space_.v + space_.right_v * column + space_.down_v * row;
+        // A colour of the paint box (paint_box.h) lies where it lies, whatever picture the model has.
+        const bool boxed = paint.column >= static_cast<double>(Props::kOnCanvas);
+        const double u = boxed ? column : space_.u + space_.right_u * column + space_.down_u * row, v = boxed ? row : space_.v + space_.right_v * column + space_.down_v * row;
         to_.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
                        body_colour(edge.facing.x, edge.facing.y, 255 * light_of(edge, paint), paint.matter | paint.flags), static_cast<float>(u),
                        static_cast<float>(v + (shows ? 0 : kPlain))});
@@ -137,13 +134,15 @@ void Modeller::keep(const Edge (&around)[4]) {
     if (length(way) < 1e-6) return;
     const double turned = turned_by(unit(way));
     if (turned < 0.01) return;
-    kept_.push_back({{around[0], around[1], around[2], around[3]}, turned});
+    order_.push_back({turned, static_cast<uint32_t>(kept_.size())});
+    kept_.push_back({{around[0], around[1], around[2], around[3]}});
 }
 
-void Modeller::put_kept(const Paint& paint) {
-    std::stable_sort(kept_.begin(), kept_.end(), [](const Face& a, const Face& b) { return a.turned < b.turned; });
-    for (const Face& face : kept_) put(face.edges, paint);
+void Modeller::put_kept(const Paint& paint, bool sorted) {
+    if (sorted) std::sort(order_.begin(), order_.end());
+    for (const Turned& next : order_) put(kept_[next.face].edges, paint);
     kept_.clear();
+    order_.clear();
 }
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------
@@ -188,6 +187,58 @@ void Modeller::put_grid(const Paint& paint) {
     has_picture_ = false;
 }
 
+// Every row over the one below it
+void Modeller::put_mantle(const Paint& paint) {
+    constexpr double kEdge = 0.8;  // faces that are turned further from each other than that meet in an edge
+    std::vector<Vector> ways;
+    low_ = 1e9;
+    double high = -1e9;
+    for (const Edge& edge : grid_) {
+        low_ = std::min(low_, edge.at.z);
+        high = std::max(high, edge.at.z);
+    }
+    high_ = std::max(high, low_ + 0.01);
+    for (int row = 0; row < rows_; row++) {
+        for (int column = 0; column < columns_; column++) {
+            const Vector way = cross(space_.place(grid(column + 1, row).at) - space_.place(grid(column, row + 1).at),
+                                     space_.place(grid(column, row).at) - space_.place(grid(column + 1, row + 1).at));
+            ways.push_back(length(way) < 1e-6 ? Vector{0, 0, 0} : unit(way));
+        }
+    }
+    const auto way_of = [&](int column, int row) { return ways[static_cast<size_t>(row * columns_ + column)]; };
+    const auto edge_of = [&](int column, int row, int right, int above) {
+        const Vector own = way_of(column, row);
+        Edge edge = grid(column + right, row + above);
+        for (int i = 0; i < 4; i++) {
+            const int x = column + (i % 2 ? right * 2 - 1 : 0), y = row + (i / 2 ? above * 2 - 1 : 0);
+            if (x < 0 || y < 0 || x >= columns_ || y >= rows_) continue;
+            const Vector other = way_of(x, y);
+            if (dot(own, other) > kEdge) edge.facing = edge.facing + other;
+        }
+        edge.facing = unit(edge.facing);
+        return edge;
+    };
+    for (int row = 0; row < rows_; row++) {
+        for (int column = 0; column < columns_; column++) {
+            if (length(way_of(column, row)) > 0.5) keep({edge_of(column, row, 0, 1), edge_of(column, row, 1, 1), edge_of(column, row, 1, 0), edge_of(column, row, 0, 0)});
+        }
+        put_kept(paint);
+    }
+}
+
+void Modeller::pillar(double x, double y, const Outline& plan, const std::vector<Slice>& slices, const Paint& paint) {
+    begin_grid(static_cast<int>(plan.size()) - 1, static_cast<int>(slices.size()) - 1);
+    int row = 0;
+    for (const Slice& slice : slices) {
+        for (int column = 0; column <= columns_; column++) {
+            const Dot& dot = plan[static_cast<size_t>(column)];
+            grid(column, row).at = {x + dot.x * slice.wide, y + dot.y * slice.deep, slice.z};
+        }
+        row++;
+    }
+    put_mantle(paint);
+}
+
 // --- Blocks ----------------------------------------------------------------------------------------------------------
 
 void Modeller::block(const Vector& from, const Vector& to, double round, const Paint& paint, double bulge) {
@@ -218,12 +269,12 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
         if (row <= rounds) {
             const double up = kPi / 2 * (1 - static_cast<double>(row) / rounds), out = std::cos(up), rise = std::sin(up);
             edge.at = {way.inner_x + way.x * out * round, way.inner_y + way.y * out * round, top.z - round + rise * round};
-            edge.facing = space_.way({way.x * out, way.y * out, rise + way.lean * out});
+            edge.facing = facing_of({way.x * out, way.y * out, rise + way.lean * out});
             edge.light = row == 0 ? 1 : kWorn;
             edge.shows = has_picture_;
         } else {
             edge.at = {way.foot_x + way.x * round, way.foot_y + way.y * round, foot.z};
-            edge.facing = space_.way({way.x, way.y, way.lean});
+            edge.facing = facing_of({way.x, way.y, way.lean});
         }
         edge.column = mix(picture_.left, picture_.right, (edge.at.x - top.left) / (top.right - top.left));
         edge.row = mix(picture_.top, picture_.bottom, (edge.at.y - top.top) / (top.bottom - top.top));
@@ -243,7 +294,7 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
             const double wide = top.right - top.left - 2 * round, deep = top.bottom - top.top - 2 * round;
             Edge& edge = grid(column, row);
             edge.at = {top.left + round + across * wide, top.top + round + below * deep, top.z + bulge * (1 - a * a) * (1 - b * b)};
-            edge.facing = space_.way({bulge * 4 * a * (1 - b * b) / std::max(wide, 0.1), bulge * 4 * b * (1 - a * a) / std::max(deep, 0.1), 1});
+            edge.facing = facing_of({bulge * 4 * a * (1 - b * b) / std::max(wide, 0.1), bulge * 4 * b * (1 - a * a) / std::max(deep, 0.1), 1});
             edge.shows = has_picture_;
             edge.column = mix(picture_.left, picture_.right, (edge.at.x - top.left) / (top.right - top.left));
             edge.row = mix(picture_.top, picture_.bottom, (edge.at.y - top.top) / (top.bottom - top.top));
@@ -285,7 +336,7 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
         const Dot way = way_at(piece, end);
         Edge edge;
         edge.at = {x + std::cos(angle) * ring.radius, y + std::sin(angle) * ring.radius * flat, ring.z};
-        edge.facing = space_.way({std::cos(angle) * way.x * flat, std::sin(angle) * way.x, way.y * flat});
+        edge.facing = facing_of({std::cos(angle) * way.x * flat, std::sin(angle) * way.x, way.y * flat});
         return edge;
     };
     const auto add_piece = [&](int piece) {
@@ -295,8 +346,7 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
                 const double from = -kPi / 2 + side * kPi * i / half, to = -kPi / 2 + side * kPi * (i + 1) / half;
                 const double first = side > 0 ? to : from, second = side > 0 ? from : to;
                 keep({edge_of(piece, true, first), edge_of(piece, true, second), edge_of(piece, false, second), edge_of(piece, false, first)});
-                for (const Face& face : kept_) put(face.edges, paint);
-                kept_.clear();
+                put_kept(paint, false);
             }
         }
     };
@@ -306,13 +356,14 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
 
 void Modeller::ball(const Vector& middle, const Vector& size, const Paint& paint) {
     light_from(middle.z - size.z, middle.z + size.z, paint);
-    const int half = fine_ ? 7 : 5, rows = fine_ ? 6 : 4;
+    const bool small = std::max({size.x, size.y, size.z}) < kSmall;
+    const int half = (fine_ ? 7 : 5) - 2 * small, rows = (fine_ ? 6 : 4) - (fine_ ? 2 : 1) * small;
     const auto edge_of = [&](int column, int row) {
         const double angle = kPi * column / half, up = kPi * row / rows - kPi / 2, out = std::cos(up);
         const Vector way{std::cos(angle) * out, std::sin(angle) * out, -std::sin(up)};
         Edge edge;
         edge.at = {middle.x + way.x * size.x, middle.y + way.y * size.y, middle.z + way.z * size.z};
-        edge.facing = space_.way({way.x / size.x, way.y / size.y, way.z / size.z});
+        edge.facing = facing_of({way.x / size.x, way.y / size.y, way.z / size.z});
         return edge;
     };
     for (int row = 0; row < rows; row++) {
@@ -369,7 +420,8 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
         high = std::max(high, knot.at.z + knot.thick);
     }
     light_from(low, high, paint);
-    const int sides = fine_ ? 8 : 5;
+    const bool small = std::all_of(all.begin(), all.end(), [](const Knot& knot) { return knot.thick < kSmall; });
+    const int sides = fine_ ? (small ? 6 : 8) : (small ? 4 : 5);
     Vector aside{0, 0, 0};
     std::vector<Edge> rings;
     for (size_t i = 0; i < all.size(); i++) {
@@ -382,7 +434,7 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
             const Vector out = aside * std::cos(angle) + other * std::sin(angle);
             Edge edge;
             edge.at = all[i].at + out * all[i].thick;
-            edge.facing = space_.way(out);
+            edge.facing = facing_of(out);
             rings.push_back(edge);
         }
     }
@@ -414,15 +466,15 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
     };
     const auto shown = [&](Edge& edge) {
         edge.shows = has_picture_;
-        edge.column = edge.at.x;
-        edge.row = edge.at.y;
+        edge.column = is_moved_ ? mix(picture_.left, picture_.right, (edge.at.x - where_.left) / (where_.right - where_.left)) : edge.at.x;
+        edge.row = is_moved_ ? mix(picture_.top, picture_.bottom, (edge.at.y - where_.top) / (where_.bottom - where_.top)) : edge.at.y;
     };
     const auto edge_of = [&](int i, int row) {
         const Dot here = dot_at(i), way = way_of(i);
         Edge edge;
         const double up = kPi / 2 * (1 - static_cast<double>(std::min(row, rounds)) / rounds), out = std::cos(up), rise = std::sin(up);
         edge.at = {here.x - way.x * round * (1 - out), here.y - way.y * round * (1 - out), row > rounds ? from : to - round + rise * round};
-        edge.facing = space_.way({way.x * out, way.y * out, rise});
+        edge.facing = facing_of({way.x * out, way.y * out, rise});
         edge.light = row == 0 || row > rounds ? 1 : kWorn;
         if (row <= rounds) shown(edge);
         return edge;
@@ -439,7 +491,7 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
         Edge edge;
         edge.at = {x, y, to + bulge * (1 - (1 - part) * (1 - part))};
         const double wide = std::max(std::hypot(outer.at.x - middle.x, outer.at.y - middle.y), 0.1), steep = 2 * bulge * (1 - part) / wide;
-        edge.facing = space_.way({(outer.at.x - middle.x) / wide * steep, (outer.at.y - middle.y) / wide * steep, 1});
+        edge.facing = facing_of({(outer.at.x - middle.x) / wide * steep, (outer.at.y - middle.y) / wide * steep, 1});
         shown(edge);
         return edge;
     };
@@ -447,6 +499,31 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
         for (int i = 0; i < count; i++) put({inner(i, ring), inner(i + 1, ring), inner(i + 1, ring + 1), inner(i, ring + 1)}, paint);
     }
     has_picture_ = false;
+}
+
+void Modeller::rock(const Outline& outline, const Vector& peak, double from, double to, const Paint& paint) {
+    constexpr double kIn = 0.22;  // so much narrower where its sides end
+    const int count = static_cast<int>(outline.size());
+    light_from(from, peak.z, paint);
+    const auto place = [&](int i, bool upper) {
+        const Dot& dot = outline[static_cast<size_t>(i % count)];
+        return upper ? Vector{mix(dot.x, peak.x, kIn), mix(dot.y, peak.y, kIn), to} : Vector{dot.x, dot.y, from};
+    };
+    const auto add = [&](const Vector (&at)[4]) {
+        const Vector way = cross(space_.place(at[2]) - space_.place(at[0]), space_.place(at[3]) - space_.place(at[1]));
+        if (length(way) < 1e-6) return;
+        Edge edges[4];
+        for (int i = 0; i < 4; i++) {
+            edges[i].at = at[i];
+            edges[i].facing = unit(way);
+        }
+        keep(edges);
+    };
+    for (int i = 0; i < count; i++) {
+        add({place(i + 1, true), place(i, true), place(i, false), place(i + 1, false)});
+        add({place(i, true), place(i + 1, true), peak, peak});
+    }
+    put_kept(paint);
 }
 
 }  // namespace beyond

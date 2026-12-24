@@ -24,6 +24,7 @@ void main() {
     on = ((in_TextureCoord - number * 2.0) * 2.0 - 1.0) * (how.z + 1.0);
     tint = in_Colour;
     float turn = how.w * 2.4, far = 0.36 + 0.26 * how.y;
+    if (how.x > 0.5) far = (0.41 + 0.36 * how.y) * smoothstep(1.5, 6.0, how.z);  // what bursts falls further apart, but a small puff of it is one
     balls = vec4(way(turn, far), way(turn + 1.9, far * 0.92));
     others = vec4(way(turn + 3.3, far * 1.08), way(turn + 4.8, far * 0.96));
 }
@@ -39,11 +40,12 @@ uniform float Time;
 uniform float Fine;     // a pixel of the canvas, in pixels of the game
 vec4 heap = vec4(0.0);  // of all balls there: which way their surface looks, how thick they are, and how much they weigh
 float open = 1.0;       // how much is seen through them
+float solid = 1.0;      // whether each of them has an edge, or all of them are one haze
 void ball(vec2 away, float wide) {
     away /= wide;
     float high = max(1.0 - dot(away, away), 0.0), much = high * high * high;
     heap += vec4(away, high, 1.0) * much;
-    open *= 1.0 - high * 0.94;
+    open *= 1.0 - high * mix(high, 1.0, solid) * 0.94;
 }
 void add_balls(vec2 at) {
     float wide = 0.62 - 0.22 * how.y;
@@ -57,6 +59,11 @@ void add_balls(vec2 at) {
     ball(at - others.xy, wide * 0.94);
     ball(at - others.zw, wide * 0.76);
     heap.xyz /= heap.w;
+}
+// One of the round puffs of what bursts: which way its surface looks where it is the nearest one, how near it is, and how near the next one.
+void puff(vec2 away, float wide) {
+    float high = 1.0 - dot(away, away) / (wide * wide);
+    heap = high > heap.z ? vec4(away / wide, high, heap.z) : vec4(heap.xyz, max(heap.w, high));
 }
 // A leaf of the crowns with its stem on the left, or a twig. Its halves lie in different light, and its lower side is pale.
 vec4 leaf(vec2 at, float size, float state, float seed) {
@@ -72,29 +79,30 @@ vec4 leaf(vec2 at, float size, float state, float seed) {
     return vec4(tone * light, 1.0) * (max(inside, stem) * ends / (1.0 + 1.5 * (blur - Fine / size)));
 }
 // What has straight sides: which of them is the nearest, how far outside of it this is, and how far the next one.
-vec4 sides(vec2 at, float number_of, float least, float more) {
+vec4 sides(vec2 at, float number_of, float uneven, float least, float more) {
     vec4 near = vec4(0.0, 0.0, -2.0, -2.0);
     for (int i = 0; i < 6; i++) {
         float number = float(i);
         if (number >= number_of) break;
-        float turn = (number + 0.55 * fract(sin(number * 5.31 + how.w * 2.17) * 43.7)) * 6.2832 / number_of;
+        float turn = (number + uneven * fract(sin(number * 5.31 + how.w * 2.17) * 43.7)) * 6.2832 / number_of;
         vec2 way = vec2(cos(turn), sin(turn));
         float off = dot(at, way) - least - more * fract(sin(number * 7.13 + how.w * 3.71) * 43.7);
         near = off > near.z ? vec4(way, off, near.z) : vec4(near.xyz, max(near.w, off));
     }
     return near;
 }
-// A broken stone: a flat face and six sides around it, each in its own light, with worn edges between them.
+// A broken stone: a flat face and the sides around it, each in its own light, with worn edges between them. Or a block, that has fewer.
 vec4 stone(vec2 at, float size, float turned) {
-    float blur = Fine / size, cosine = cos(turned), sine = sin(turned);
-    at += 0.05 * sin(at.yx * 9.0 + how.w);
-    vec4 near = sides(vec2(at.x * cosine + at.y * sine, at.y * cosine - at.x * sine), 6.0, 0.62, 0.32);
+    float blur = Fine / size, cosine = cos(turned), sine = sin(turned), block = step(47.5, how.w), worn = smoothstep(0.8, 3.2, size);
+    at += 0.028 * sin(at.yx * 9.0 + how.w);
+    vec4 near = sides(vec2(at.x * cosine + at.y * sine, at.y * cosine - at.x * sine), 6.0 - block, 0.42 - 0.18 * block, 0.62 + 0.04 * block, 0.30);
     vec2 side = vec2(near.x * cosine - near.y * sine, near.x * sine + near.y * cosine);
     float slope = smoothstep(-0.34 - blur, -0.26 + blur, near.z), edge = 1.0 - smoothstep(0.0, 0.10 + blur, abs(near.z + 0.30));
     edge = max(edge, slope * (1.0 - smoothstep(0.0, 0.07 + blur, near.z - near.w)));
-    float light = mix(0.96, 0.70 - 0.40 * dot(side, vec2(0.42, 0.90)), slope) + 0.16 * edge;
+    float light = mix(0.96, 0.70 - 0.40 * dot(side, vec2(0.42, 0.90)), slope) + 0.16 * edge * worn;
     light *= 0.95 + 0.10 * fract(sin(dot(floor(at * 7.0), vec2(12.98, 78.23)) + how.w) * 437.5);
-    return vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(0.10 - blur, 0.10 + blur, near.z));
+    float outside = max(near.z - 0.10, length(at) - 0.93);  // its corners have broken off
+    return vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(-blur, blur, outside));
 }
 // A piece of something thin and hard: the outer side of a pot, bent like it was, its broken edge and its darker inside. Or a long splinter
 // with a ridge along its middle.
@@ -107,10 +115,15 @@ vec4 shard(vec2 at, float size, float state) {
         return vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(wide - blur, wide + blur, abs(at.y)));
     }
     at.y += (fract(how.w * 0.37) - 0.5) * 1.1 * (at.x * at.x - 0.25);
-    vec4 near = sides(at, how.w < 22.0 ? 4.0 : 5.0, 0.44, 0.36);
+    vec4 near = sides(at, how.w < 22.0 ? 4.0 : 5.0, 0.55, 0.44, 0.36);
     float thick = 0.20 * max(-dot(near.xy, to_light), 0.0) + 0.02, face = 1.0 - smoothstep(-blur, blur * 0.5, near.z);
     float light = 0.92 + 0.22 * dot(at, to_light) * (1.0 - 2.0 * back) - 0.30 * back + 0.14 * smoothstep(-0.16, 0.0, near.z) * dot(near.xy, to_light);
     return vec4(tint.rgb * mix(0.52, light, face), 1.0) * (1.0 - smoothstep(thick - blur, thick + blur * 0.5, near.z));
+}
+// The colours of what burns. Of what is cold and magical they are blue at the rim, then pale.
+vec3 glowing(float heat) {
+    vec3 cold = mix(mix(tint.rgb * 0.92, vec3(0.50, 0.77, 1.0), smoothstep(0.26, 0.62, heat)), vec3(1.0), smoothstep(0.72, 1.02, heat));
+    return tint.b > tint.r ? cold : burning(heat, tint.rgb);
 }
 float roll(vec2 cell) { return fract(sin(dot(cell, vec2(1.27, 3.11)) + how.w) * 43.76); }
 float noise(vec2 at) {
@@ -121,20 +134,22 @@ float noise(vec2 at) {
 // How hot a whole fire is there: three tongues, and what tears off them.
 float blaze(vec2 at) {
     float time = Time * 0.11 + how.w * 3.7, turn = fract(time * 0.13);
-    at.y -= 0.34 * at.x * at.x;  // it stands on the floor, and is as round there
+    at.y -= 0.19 + 0.32 * at.x * at.x;  // it stands on the floor, and is as round there
     float heat = tongue(at / 1.72, time, 0.0);
     heat = max(heat, tongue((at + vec2(0.36, 0.0)) / (1.02 + 0.26 * sin(time * 1.27 + 1.0)), time * 1.3 + 2.0, 0.0) * 0.90);
     heat = max(heat, tongue((at + vec2(-0.35, 0.03)) / (0.96 + 0.28 * sin(time * 1.09 + 4.0)), time * 1.2 + 5.0, 0.0) * 0.90);
     vec2 loose = (at - vec2(0.36 * sin(time * 0.37 + 2.0), 0.95 + 0.80 * turn)) * 7.0;
     return max(heat, (0.60 - 0.34 * turn) - dot(loose, loose * vec2(0.55, 0.26)));
 }
-// A column of fire turns around itself. What rises through it tears its upper end, and as much of it as `torn` says is no more on the floor.
+// A column of fire turns around itself like a rope, in bright and dark strands. What rises through it tears its upper end, and as much of it
+// as `torn` says is no more on the floor.
 float column(vec2 at, float size, float torn) {
-    float time = mod(Time * 0.0625, 240.0), high = (size - at.y) / (size * 2.0), off = at.x / size - 0.13 * sin(high * 9.0 - time * 2.1 + how.w) * high;
+    float time = mod(Time * 0.0625, 240.0), high = (size - at.y) / (size * 2.0), way = high * 12.5 - time * 5.2 + how.w, off = at.x / size - 0.09 * sin(way) * smoothstep(0.0, 0.25, high);
     float licks = noise(vec2(at.x * 0.24, at.y * 0.17 + time * 1.7)) * 0.60 + noise(vec2(at.x * 0.47 + 7.0, at.y * 0.33 + time * 2.9)) * 0.40 - 0.5;
-    off /= 0.34 * smoothstep(-0.10, 0.12, high);
-    float heat = 0.88 - off * off - 1.9 * smoothstep(0.66, 1.0, high) + licks * (0.7 + 1.5 * high);
-    return heat * 0.82 - 1.6 * (1.0 - smoothstep(torn - 0.25, torn + 0.02, high));
+    off /= 0.30 * smoothstep(-0.10, 0.12, high);
+    float strands = 0.5 + 0.5 * sin(way + 1.9 * off + 1.2), heat = 0.50 + 0.62 * strands * strands - 0.72 * off * off - 1.7 * smoothstep(0.70, 1.0, high) + licks * (0.5 + 1.0 * high);
+    heat -= 1.2 * (1.0 - smoothstep(0.0, 0.07, high - 0.05 * off * off));  // its foot is as round as what it stands on
+    return heat * 1.02 - 1.6 * (1.0 - smoothstep(torn - 0.25, torn + 0.02, high));
 }
 // Crystals of ice that have grown out of the floor so far. Each has a lighter and a darker side, a tip with the same, and a bright ridge, and
 // the one in the middle stands in front.
@@ -160,19 +175,30 @@ void main() {
     gl_FragColor = vec4(0.0);
     float shape = how.x, age = how.y, size = how.z, near = max(1.0 - dot(on, on) / (size * size), 0.0);
     if (shape < 0.5) {
+        solid = smoothstep(2.5, 9.0, size);
         add_balls(on / size);
         float light = dot(vec3(heap.xy, sqrt(heap.z)), vec3(-0.42, -0.66, 0.62)) * 0.5 + 0.5, there = 1.0 - open;
-        gl_FragColor = vec4(tint.rgb * (0.50 + 0.62 * light), 1.0) * (tint.a * there * there * (1.6 - 0.6 * there));
+        there = mix(0.2 * there + 0.8 * near * near, there, smoothstep(2.0, 6.0, size));  // a small one is a breath, and one does not count its balls
+        there = mix(there * 0.85, there * there * (1.6 - 0.6 * there), solid);
+        gl_FragColor = vec4(tint.rgb * mix(0.90, 0.50 + 0.62 * light, 0.2 + 0.8 * solid), 1.0) * (tint.a * there);
     } else if (shape < 1.5) {
-        // The older, the more of it has burnt away from its edges.
-        add_balls(on / size);
-        float there = 1.0 - open;
-        there *= mix(there, 1.0, min(size * 0.08, 1.0));  // a small one is not all core
-        float heat = there * 1.06 + 0.16 - age + (noise(on * (1.7 / sqrt(size))) - 0.5) * (0.20 + 1.1 * age);
-        gl_FragColor = vec4(burning(heat, tint.rgb), 1.0) * (tint.a * smoothstep(0.02, 0.24, heat) * smoothstep(0.0, 0.25, 1.0 - open));
+        // Round puffs of gas that push each other aside: white where they bulge, and their colour in the creases between them and at the rim. The
+        // older, the smaller they are and the further apart, and the less hot.
+        float large = smoothstep(1.5, 6.0, size), wide = mix(0.92 - 0.45 * age, 0.60 - 0.34 * age, large);
+        vec2 at = on / (size * mix(0.55, 0.94, smoothstep(0.0, 0.16, age)));
+        at += 0.035 * sin(at.yx * 6.0 + how.w) + 0.018 * sin(at.yx * 15.0 - how.w);
+        heap = vec4(0.0, 0.0, -1.0, -1.0);
+        puff(at, wide * (1.0 - 0.45 * age * large));
+        puff(at - balls.xy, wide);
+        puff(at - balls.zw, wide * 0.90);
+        puff(at - others.xy, wide * 0.96);
+        puff(at - others.zw, wide * 0.84);
+        float apart = smoothstep(0.0, 0.75, heap.z - max(heap.w, 0.0)), heat = heap.z * mix(1.0, mix(0.58, 1.0, apart), large) - 0.13 * dot(heap.xy, vec2(0.42, 0.66));
+        heat += 0.14 * (1.0 - dot(at, at)) + 0.26 * (noise(on * 0.8 + how.w) - 0.5) - 0.30 * age;
+        gl_FragColor = vec4(glowing(heat), 0.96) * (tint.a * smoothstep(0.0, mix(0.50, 0.24, large), heap.z));
     } else if (shape < 2.5) {
         float heat = tongue(vec2(on.x, size - on.y) / (size * 1.45 * (1.0 - age) + 0.1), Time * 0.11 + how.w * 3.7, 0.0);
-        gl_FragColor = vec4(burning(heat, tint.rgb), 1.0) * (tint.a * smoothstep(0.02, 0.20, heat));
+        gl_FragColor = vec4(glowing(heat * heat * 0.92), 1.0) * (tint.a * smoothstep(0.02, 0.20, heat));
     } else if (shape < 3.5) {
         gl_FragColor = vec4(tint.rgb * (near * near * tint.a), 0.0);
     } else if (shape < 4.5) {
@@ -182,37 +208,44 @@ void main() {
         float star = arm * max(1.0 - thin * thin * 0.5, 0.0) + near * near * near * 0.30;
         gl_FragColor = vec4(mix(tint.rgb, vec3(tint.a > 0.0 ? 1.0 : 0.0), arm * arm * 0.6) * (star * tint.a), 0.0);
     } else if (shape < 5.5) {
-        float far = length(on), wide = 1.2 + 2.6 * (1.0 - age), off = (size * age - far) / wide;
-        float line = off < 0.0 ? max(1.0 + off * 1.4, 0.0) : max(1.0 - off * 0.45, 0.0);
-        gl_FragColor = vec4(tint.rgb, 0.0) * (line * line * tint.a);
+        // A wave on water is thin, and dark behind its crest.
+        float far = length(on), wave = step(31.5, how.w), wide = (1.2 + 2.6 * (1.0 - age)) * (1.0 - 0.58 * wave), off = (size * age - far) / wide;
+        float line = off < 0.0 ? max(1.0 + off * 1.4, 0.0) : max(1.0 - off * 0.45, 0.0), trough = wave * max(1.0 - abs(off - 2.4) * 0.6, 0.0);
+        gl_FragColor = vec4(tint.rgb * (line * line), 0.34 * trough) * tint.a;
     } else if (shape < 6.5) {
         vec4 seen = leaf(on / size, size, age * 255.0, how.w);
         gl_FragColor = vec4(seen.rgb * tint.rgb, seen.a) * tint.a;
     } else if (shape < 7.5) {
-        gl_FragColor = vec4(0.0, 0.0, 0.0, tint.a * near * (2.0 - near));
+        // A shadow, or a wet spot on stone, which has no edge.
+        gl_FragColor = vec4(0.0, 0.0, 0.0, tint.a * near * (how.w > 0.5 ? near * (0.55 + 0.9 * noise(on * 1.3)) : 2.0 - near));
     } else if (shape < 8.5) {
         gl_FragColor = stone(on / size, size, age * 6.2832) * tint.a;
     } else if (shape < 9.5) {
         float heat = age < 0.002 ? blaze(vec2(on.x, size - on.y) / size) : column(on, size, age);
-        gl_FragColor = vec4(burning(heat, tint.rgb), 1.0) * (tint.a * smoothstep(0.03, 0.17, heat) * step(on.y, size));
+        gl_FragColor = vec4(glowing(heat * heat * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, heat) * step(on.y, size));
     } else if (shape < 10.5) {
         gl_FragColor = shard(on / size, size, age * 255.0) * tint.a;
     } else if (shape < 11.5) {
-        float far = length(on), light = 0.86 - 0.20 * dot(on, vec2(0.42, 0.90)) / size;
-        gl_FragColor = vec4(tint.rgb * light, 1.0) * (tint.a * (1.0 - smoothstep(size - Fine * 0.5, size + Fine * 0.5, far)));
+        // A grain in the light of the room. Or one that glows: hottest in its middle as long as it is young, and its edge is air.
+        float far = length(on), light = 0.86 - 0.20 * dot(on, vec2(0.42, 0.90)) / size, core = max(1.0 - far / max(size * 2.4, 0.5 + Fine), 0.0);
+        vec4 glows = vec4(mix(tint.rgb, vec3(1.0, 0.96, 0.80), smoothstep(0.35, 0.9, core) * tint.g) * 1.25, 0.7) * smoothstep(0.0, 0.55, core);
+        gl_FragColor = mix(vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(size - Fine * 0.5, size + Fine * 0.5, far)), glows, age) * tint.a;
     } else if (shape < 12.5) {
-        // Soot on the floor, in rays that chance made longer or shorter.
+        // Soot on the floor, in rays that chance made longer or shorter. Of something small it is only a smudge.
         vec2 way = on / max(length(on), 0.01);
-        float rays = noise(way * 2.4 + 5.0) * 0.5 + noise(way * 5.6 + 11.0) * 0.5, much = 1.0 - length(on) / (size * (0.50 + 0.50 * rays));
-        much += 0.22 * (noise(on * 0.7) - 0.5);
-        gl_FragColor = vec4(tint.rgb, 1.0) * (tint.a * smoothstep(0.0, 0.62, much));
+        float rays = noise(way * 2.4 + 5.0) * 0.5 + noise(way * 5.6 + 11.0) * 0.5, blown = smoothstep(8.0, 15.0, size);
+        float much = 1.0 - length(on) / (size * mix(0.78 + 0.22 * rays, 0.50 + 0.50 * rays, blown));
+        much += mix(0.5, 0.22, blown) * (noise(on * 0.7) - 0.5);
+        gl_FragColor = vec4(tint.rgb, 1.0) * (tint.a * smoothstep(0.0, mix(1.0, 0.62, blown), much));
     } else if (shape < 13.5) {
         // From its tail to its round head. The seed says how much longer than wide it is.
         vec2 at = on / (size + 1.0);
-        float far = how.w * 0.25, along = (0.5 + 0.5 * at.x) * far, part = along / far;
-        vec2 off = vec2(max(along - far + 1.0, 0.0), at.y / mix(0.35, 1.0, part));
+        float far = how.w * 0.25, along = (0.5 + 0.5 * at.x) * far, part = along / far, fine = mix(0.64, 1.0, age);  // a spark is thinner than a drop
+        vec2 off = vec2(max(along - far + fine, 0.0), at.y / mix(0.35, 1.0, part)) / fine, away = off - vec2(0.12, -0.30);
         float much = max(1.0 - dot(off, off), 0.0) * mix(part * part, 1.0, step(far, 2.1));
-        gl_FragColor = vec4(tint.rgb, age) * (min(much * 1.5, 1.0) * tint.a);
+        // Where the picture is fine enough one sees that a slow drop is clear, and that the light stands in it.
+        float clear = age * (1.0 - smoothstep(3.0, 7.0, far)) * (1.0 - smoothstep(0.14, 0.34, Fine)), gleam = max(1.0 - 4.6 * dot(away, away), 0.0);
+        gl_FragColor = vec4(tint.rgb * mix(1.0, 0.66 + 1.10 * gleam, clear), age) * (min(much * 1.5, 1.0) * tint.a * mix(1.0, 0.58 + 0.42 * gleam, clear));
     } else if (shape > 14.5) {
         gl_FragColor = ice(on, size, age) * tint.a;
     } else {

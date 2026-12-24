@@ -6,6 +6,7 @@
 
 #include "tests/system_checks.h"
 #include "view/bands.h"
+#include "view/embers.h"
 #include "view/particles.h"
 
 namespace beyond {
@@ -51,6 +52,9 @@ void test_falling() {
     down.down = 1.5f;
     const Particle below = later(down, 200);
     check(below.rests && below.z == -22 && below.depth.low && below.depth.level == 0, "one that rolls over the edge lies on the lower floor");
+    Particle above = stone(20, 20, 30);
+    above.depth.level = 4;
+    check(later(above, 2).depth.level == 4 && later(above, 200).depth.level == 2, "what fell from above all things lies among them");
     Particle leaf = stone(20, 20, 30);
     leaf.bounce = 0;
     check(later(leaf, 100).z == 0, "a leaf stays where it falls");
@@ -85,6 +89,63 @@ void test_life() {
     check(all.all().empty(), "all of them go when their room is left");
 }
 
+// West of 0 there is a pond.
+bool pond(const void*, float x, float, Colour& ring) {
+    ring = {0, 0, 1};
+    return x < 0;
+}
+
+void test_water() {
+    const Particles::Ground ground{&beyond::ground, nullptr, &pond};
+    const auto falls = [&](Particle particle) {
+        Particles all;
+        all.add(particle);
+        while (!all.all().empty() && all.all().front().z > 0.5f) all.step(ground, {});
+        return all.all().empty() ? Particle{} : all.all().front();
+    };
+    const Particle ring = falls(stone(-20, 20, 12));
+    check(ring.shape == Particle::kRing && ring.colour.blue == 1 && !ring.rests, "a stone that falls into water is gone, and a ring opens there");
+    check(falls(stone(20, 20, 12)).shape == Particle::kGrain, "beside it, it stays what it is");
+    Particle leaf = stone(-20, 20, 12);
+    leaf.shape = Particle::kLeaf;
+    leaf.bounce = 0;
+    check(falls(leaf).shape == Particle::kLeaf, "a leaf floats");
+}
+
+void test_waiting() {
+    Particles all;
+    Particle one = stone(20, 20, 30), other = one;
+    other.waits = false;
+    all.add(one);
+    all.add(other);
+    for (int i = 0; i < 5; i++) all.step(kGround, {}, true);
+    check(all.all()[0].age == 0 && all.all()[0].z == 30, "while the game waits, so does everything in the air");
+    check(all.all()[1].age == 5 && all.all()[1].z < 30, "but not what appeared since then");
+}
+
+void test_embers() {
+    Lamps lamps;
+    Lamp cold;
+    cold.reach = 90;
+    cold.colour = {1, 1, 1};
+    lamps.begin(true);
+    lamps.add(1, cold, 1);
+    lamps.choose();
+    Dice dice;
+    Particles all;
+    for (int i = 0; i < 400; i++) rise_embers(lamps, 1, dice, all);
+    check(all.all().empty(), "a lamp without a flame has no embers");
+    Lamp flame = cold;
+    flame.flame = true;
+    flame.x = 50;
+    lamps.begin(true);
+    lamps.add(2, flame, 1);
+    lamps.choose();
+    for (int i = 0; i < 400; i++) rise_embers(lamps, 1, dice, all);
+    const auto is_near = [](const Particle& ember) { return std::fabs(ember.x - 50) < 5 && ember.light == Particle::kShines; };
+    check(all.all().size() > 10 && all.all().size() < 40 && std::all_of(all.all().begin(), all.all().end(), is_near), "from a flame they rise now and then");
+}
+
 void test_bands() {
     Bands bands;
     std::vector<ParticleDrawing::Piece> pieces;
@@ -112,6 +173,9 @@ int main() {
     beyond::test_falling();
     beyond::test_walls();
     beyond::test_life();
+    beyond::test_water();
+    beyond::test_waiting();
+    beyond::test_embers();
     beyond::test_bands();
     return beyond::result();
 }

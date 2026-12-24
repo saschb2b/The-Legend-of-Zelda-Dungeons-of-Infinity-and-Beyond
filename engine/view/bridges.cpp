@@ -38,7 +38,8 @@ bool is_stake(int tile) { return tile == kCorner || tile == kBehind || tile == k
 // The tile of a bridge that lies there, or 0. Where a bank ends, its last stake lies below that.
 int bridge_tile(const PropCell& cell) {
     if (cell.prop.shape != Prop::kBuilt) return 0;
-    return is_stake(cell.tile) ? is_stake(cell.decor) ? 0 : cell.decor : cell.tile;
+    const int tile = is_stake(cell.tile) ? cell.decor : cell.tile, column = tile % Sheet::kColumns;
+    return column >= kAcross && column < kAlong + 5 ? tile : 0;  // others are of a track (tracks.h)
 }
 
 // What one bridge or one piece of a bank is made with.

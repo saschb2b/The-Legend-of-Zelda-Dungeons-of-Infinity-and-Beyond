@@ -1,6 +1,7 @@
 #include "view/lens.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "view/shader_tools.h"
 
@@ -8,6 +9,7 @@ namespace beyond {
 
 namespace {
 constexpr double kFirstSharp = 0.27, kLastSharp = 0.80;  // whatever the player does
+constexpr double kFirstInRoom = 0.20;  // the wall at its end has doors, windows and what hangs there
 }
 
 void Lens::open(int width, int height) {
@@ -25,8 +27,9 @@ void Lens::close() {
     reduced_ = 0;
 }
 
-void Lens::focus(double player, double boss, double part) {
-    const double first = std::min({player - 0.14, boss - 0.12, kFirstSharp}), last = std::max(player + 0.10, kLastSharp);
+void Lens::focus(double player, double boss, double walls, double part) {
+    const double sharp = kFirstSharp + (kFirstInRoom - kFirstSharp) * walls;
+    const double first = std::min({player - 0.14, boss - 0.12, sharp}), last = std::max(player + 0.10, kLastSharp);
     first_ += (std::max(first, 0.0) - first_) * part;
     last_ += (std::min(last, 1.0) - last_) * part;
 }
@@ -101,9 +104,15 @@ void Lens::put_stage(const Sources& from, int softer) {
     const float reach = std::max(spot.reach * static_cast<float>(at.size), 1.0f), veil = static_cast<float>(at.size) / reach;
     put(graphics_, "Spot", {static_cast<float>(at.x) / kAll, static_cast<float>(at.y) / kHigh, kAll / reach, kHigh / (reach * spot.high)});
     put(graphics_, "Outside", {spot.outside.red, spot.outside.green, spot.outside.blue, spot.edge});
-    put(graphics_, "Beside", {spot.blur, spot.grey, spot.warm, stage.turn});
+    put(graphics_, "Beside", {spot.blur, spot.grey, spot.warm});
     put(graphics_, "Veil", {stage.veil.colour.red, stage.veil.colour.green, stage.veil.colour.blue, stage.veil.much});
     put(graphics_, "VeilEdge", {stage.veil.from * veil, stage.veil.to * veil, spot.inside});
+    // The larger they are, the more one sees of their edges, and the less of what lies in them.
+    constexpr float kFinest = 0.644f, kDeep = 0.30f;
+    const Stage::Squares& squares = stage.squares;
+    const float twice = std::max(std::log2(squares.wide / kFinest), 0.0f), times = std::floor(twice), across = kAll / (kFinest * std::exp2(times));
+    put(graphics_, "Squares", {across, across * kHigh / kAll, softly(twice - times), squares.much});
+    put(graphics_, "Gone", {squares.gone, kDeep * part_of(squares.wide, 1.2f, 4), part_of(squares.wide, 1.6f, 6)});
     put_texture(graphics_, "Softer", softer, Graphics::kFiltered);
 }
 

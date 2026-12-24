@@ -31,12 +31,12 @@ public:
     // where the castle's wall can be blown open, chests, whatever he can pick up, what keeps him in a room, what else a switch can show, a
     // curse, a fairy over her water, torches, the first boss with all that belongs to it, what bosses leave behind, a tent and its fire,
     // the queen of the fairies, what changes the whole picture, the other bosses, what opens the last gate and ends the game, a gem that
-    // is thrown into a pond with who lives in there, all who talk to him, and machines with a game.
+    // is thrown into a pond with who lives in there, all who talk to him, machines with a game, and what follows him through the rooms.
     enum Actor {
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy, kTorch,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
-        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kActors
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kActors
     };
 
 private:
@@ -161,6 +161,8 @@ private:
     // --- Out into the open, and by the pond: staging_village.cpp -----------------------------------------------------
     bool leads_out(const Door& door) const;
     void step_out();
+    void dazzle(float part, float hides);
+    void darken(float part, float hides);
     void greet();
     void bargain();
     void splash(const Place& at, int count, float much, const Colour& colour);

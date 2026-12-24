@@ -9,7 +9,7 @@ namespace beyond {
 void Roofs::open() {
     canvas_ = graphics_.add_surface(kCells * kSide, kSide);
     std::fill(std::begin(taken_), std::end(taken_), 0);
-    count_ = 0;
+    std::fill(std::begin(laid_), std::end(laid_), 0);
 }
 
 void Roofs::close() {
@@ -35,8 +35,12 @@ void Roofs::take(TileMap& map, float x, float y, int64_t time) {
 
 void Roofs::lay() {
     constexpr float kFrom = -WallStones::kMargin, kWidth = WallStones::kWidth, kHeight = WallStones::kHeight;
-    count_ = 0;
     has_rampart_ = false;
+    for (int& serial : laid_) {
+        bool is_there = false;
+        rooms_.each([&](const RoomModel& room) { is_there |= room.serial == serial; });
+        if (!is_there) serial = 0;
+    }
     rooms_.each([&](const RoomModel& room) {
         if (room.rampart) {
             constexpr int kAcross = RampartStones::kWidth, kDown = RampartStones::kHeight;
@@ -44,9 +48,12 @@ void Roofs::lay() {
             put_picture(graphics_, room.rampart, {0, 0, kAcross, kDown});
             has_rampart_ = true;
         }
-        if (room.relief.meadow || count_ == Atlas::kRoofs) return;
-        graphics_.set_view(kFrom, kFrom, kWidth, kHeight, {count_ * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight});
-        laid_[count_++] = room.serial;
+        if (room.relief.meadow) return;
+        int* place = std::find(std::begin(laid_), std::end(laid_), room.serial);
+        if (place == std::end(laid_)) place = std::find(std::begin(laid_), std::end(laid_), 0);
+        if (place == std::end(laid_)) return;
+        *place = room.serial;
+        graphics_.set_view(kFrom, kFrom, kWidth, kHeight, {static_cast<int>(place - laid_) * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight});
         if (room.stones) {
             put_picture(graphics_, room.stones, {kFrom, kFrom, kFrom + kWidth, kFrom + kHeight});
             return;
@@ -64,7 +71,7 @@ void Roofs::lay() {
 
 Roofs::Place Roofs::place_of(const RoomModel& room) const {
     if (room.relief.meadow) return {-1, -1};
-    const auto cell = std::find(laid_, laid_ + std::max(count_ - 1, 0), room.serial) - laid_;
+    const auto cell = std::find(laid_, laid_ + Atlas::kRoofs - 1, room.serial) - laid_;  // the last one if there are too many
     return {static_cast<float>(cell * WallStones::kWidth + WallStones::kMargin), static_cast<float>(Atlas::kRoofsTop + WallStones::kMargin)};
 }
 

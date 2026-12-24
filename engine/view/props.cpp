@@ -76,15 +76,27 @@ double Props::rise_of_roof(int column, int row) const {
     return std::min({left, right, back, front, 1.0}) * kRoofRise;
 }
 
-// The whole piece that shows this tile, and its upper left tile. What lies below one of its tiles over the player is behind it and
-// hidden, as in the flat picture.
-const Piece* Props::piece_at(int plane, int column, int row, int& left, int& top) const {
-    const PropCell& here = cell(plane, column, row);
-    if (!here.whole || !here.prop.piece) return nullptr;  // stakes and bridges are built in another way
-    const Piece& piece = kPieceTable[here.prop.piece - 1];
-    left = column - here.prop.at % piece.width;
-    top = row - here.prop.at / piece.width;
-    return &piece;
+// The whole piece that shows this tile, its upper left tile, and whether it stands as in a mirror. What lies below one of its tiles over the
+// player is behind it and hidden, as in the flat picture.
+const Piece* Props::piece_at(int plane, int column, int row, int& left, int& top, bool& mirrored) const {
+    const auto look = [&](int beside) -> const Piece* {
+        const PropCell& here = cell(plane, beside, row);
+        if (!here.whole || !here.prop.piece) return nullptr;  // stakes and bridges are built in another way
+        const Piece& piece = kPieceTable[here.prop.piece - 1];
+        mirrored = here.prop.mirrored;
+        left = beside - here.prop.at % piece.width;
+        top = row - here.prop.at / piece.width;
+        return column >= left && column < left + piece.width ? &piece : nullptr;
+    };
+    if (const Piece* const own = look(column)) return own;
+    // A plate may have the place of some tiles of its table. Those beside it know that they belong together.
+    constexpr int kWidest = 3;
+    for (int far = 1; cell(plane, column, row).upon && far <= kWidest; far++) {
+        for (const int beside : {column - far, column + far}) {
+            if (const Piece* const around = look(beside)) return around;
+        }
+    }
+    return nullptr;
 }
 
 // Of a top over the floor that carries it, at a place on that floor.
@@ -103,12 +115,14 @@ bool Props::find_spot(double at_x, double at_y, bool lower, Spot& spot) const {
     const int column = static_cast<int>((at_x - x) / kTile), row = static_cast<int>((at_y - y) / kTile);
     if (column >= width || row >= height) return false;
     int plane = lower ? kLower : kUpper, left = 0, top = 0;
+    bool mirrored = false;
     if (!lower && cell(plane, column, row).prop.shape == Prop::kFlat && !cell(plane, column, row).cover) plane = kLower;
     const double base = plane == kLower ? kLowerFloor : 0;
-    if (const Piece* const piece = piece_at(plane, column, row, left, top)) {
+    if (const Piece* const piece = piece_at(plane, column, row, left, top, mirrored)) {
         const int tall = piece->height * kTile;
         const double end = y + top * kTile + tall;
-        const SolidSpot found = find_solid(piece->parts, piece->count_parts(), tall, at_x - x - left * kTile, at_y - y - top * kTile);
+        const double across = at_x - x - left * kTile;
+        const SolidSpot found = find_solid(piece->parts, piece->count_parts(), tall, mirrored ? piece->width * kTile - across : across, at_y - y - top * kTile);
         if (found.kind == SolidSpot::kNothing) return false;
         spot = {end - found.north, base + found.rise, found.kind == SolidSpot::kCard ? end : at_y, end, 0, piece->step, false};
         return true;
@@ -136,7 +150,8 @@ bool Props::has_shape(ThingShape shape, double left, double foot, bool lower) co
     const int column = static_cast<int>(across), row = static_cast<int>(down) - 1;
     if (shape == ThingShape::kNone || across != column || down != row + 1) return false;
     int first = 0, top = 0;
-    const Piece* const piece = piece_at(lower ? kLower : kUpper, column, row, first, top);
+    bool mirrored = false;
+    const Piece* const piece = piece_at(lower ? kLower : kUpper, column, row, first, top, mirrored);
     return piece && piece->shape == shape && first == column && top + piece->height == row + 1;
 }
 

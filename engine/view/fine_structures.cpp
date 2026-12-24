@@ -88,23 +88,27 @@ FineStructures::Kind FineStructures::of(uint8_t hand) {
         case Matter::kStone:
         case Matter::kWet:
         case Matter::kBone: return kHewn;
-        case Matter::kRough: return kBroken;
+        case Matter::kRough:
+        case Hand::kRocks: return kBroken;
         case Matter::kPlaster: return kSpread;
         case Matter::kMarble: return kVeined;
         case Matter::kGlaze: return kCrackled;
         case Matter::kClay: return kTurned;
         case Matter::kIron:
-        case Matter::kLamp: return kHammered;
+        case Matter::kLamp:
+        case Hand::kBand: return kHammered;
         case Matter::kRoof: return kStained;
         case Matter::kWood:
         case Matter::kVarnish: return kFibres;
         case Hand::kStaves: return kStaves;
+        case Matter::kCloth: return kWoven;
         default: return kUneven;
     }
 }
 
 template <typename Make>
 void FineStructures::fill(Kind kind, Make&& make) {
+    if (!only_.empty() && std::find(only_.begin(), only_.end(), kind) == only_.end()) return;
     std::vector<Texel>& to = texels_[kind];
     to.reserve(static_cast<size_t>(stride() * stride()));
     for (int column = -margin_; column < side_ + margin_; column++) {
@@ -116,7 +120,7 @@ void FineStructures::fill(Kind kind, Make&& make) {
     }
 }
 
-FineStructures::FineStructures(int side, int margin) : side_(side), margin_(margin) {
+FineStructures::FineStructures(int side, int margin, std::initializer_list<Kind> only) : side_(side), margin_(margin), only_(only) {
     const Soft wide(46, 46, 305), middle(93, 93, 306), narrow(128, 128, 307), other(88, 88, 308), patches(9, 9, 331), soft(17, 17, 332);
     const auto uneven = [&](double x, double y) { return 3.5 * wide.at(x, y) + 2.1 * middle.at(x, y) + 1.4 * narrow.at(x, y) + 2.2 * other.at(x, y); };
     fill(kUneven, [&](double x, double y, double& high, double&) { high = uneven(x, y); });
@@ -165,9 +169,9 @@ FineStructures::FineStructures(int side, int margin) : side_(side), margin_(marg
     });
     fill(kHammered, [&](double x, double y, double& high, double& tone) {
         const Cuts::Cut dent = dents.at(x, y);
-        const double rust = smooth(0.05, 0.40, soft.at(x, y) + 0.30 * wide.at(x, y));
-        high = 9 * dent.high + 0.4 * uneven(x, y) + 2 * rust;
-        tone = 0.12 * dent.ridge + 0.10 * (dent.chance - 0.5) - rust * (0.20 - 0.4 * middle.at(x, y));
+        const double rust = smooth(0.05, 0.45, soft.at(x, y) + 0.12 * wide.at(x, y));
+        high = 11 * dent.high + 0.4 * uneven(x, y) + 2 * rust;
+        tone = 0.07 * dent.ridge + 0.12 * (dent.chance - 0.5) - rust * (0.16 - 0.10 * wide.at(x, y));
     });
     const Soft runs(40, 5, 388), thin_runs(93, 11, 389);
     fill(kStained, [&](double x, double y, double& high, double& tone) {
@@ -186,6 +190,15 @@ FineStructures::FineStructures(int side, int margin) : side_(side), margin_(marg
     };
     fill(kFibres, [&](double x, double y, double& high, double& tone) { wood(x, y, high, tone); });
     fill(kStaves, [&](double x, double y, double& high, double& tone) { wood(y, x, high, tone); });
+
+    // Threads go over and under each other, two pixels from one to the next, and cloth never lies quite flat.
+    const Soft folds(4, 6, 392), thick(7, 61, 393);
+    fill(kWoven, [&](double x, double y, double& high, double& tone) {
+        constexpr double kThreads = 16 * 2 * 3.14159265358979;
+        const double fold = folds.at(x + 0.06 * patches.at(x, y), y), thread = std::sin(x * kThreads) * std::sin(y * kThreads), uneven_thread = 0.5 * (thick.at(x, y) + thick.at(y, x));
+        high = 13 * fold + 1.6 * thread + 3 * uneven_thread;
+        tone = 0.10 * fold + 0.035 * thread + 0.10 * uneven_thread;
+    });
 }
 
 }  // namespace beyond

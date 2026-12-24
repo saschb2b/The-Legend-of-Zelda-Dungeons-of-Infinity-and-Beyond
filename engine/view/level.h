@@ -36,12 +36,14 @@ public:
     int here() const;   // the number of the player's room
     int next() const;   // and of the one that is being entered, -1 for none
     int rooms() const;  // how many the floor has
+    bool find_player(double& x, double& y) const;  // Where the player stands. False if nobody is there
     bool find_room(int index, Room& room) const;
     std::vector<Stairs> stairs_of(int index) const;
     std::vector<Door> doors() const;      // of the rooms that are awake
     std::vector<Door> all_doors() const;  // the game sends the things in a room to sleep when the player leaves it
     std::vector<Door> holes() const;      // that somebody has blown into the castle's wall. No room is built after them
     std::vector<Rectangle> falls() const;
+    std::vector<Rectangle> hung() const;  // where lights and curtains may be on a wall
     std::vector<Rectangle> ponds() const;  // water that is a thing and no tile
     const TileMapThing* find_map(int map) const;  // RoomTiles::Map. nullptr if the game has not made it yet
 
@@ -61,7 +63,7 @@ private:
 
     World& world_;
     const Known known_;
-    const int waterfall_, pond_, door_, wall_door_;  // objects, or -1
+    const int player_, waterfall_, pond_, door_, wall_door_, wall_light_, curtain_;  // objects, or -1
 };
 
 }  // namespace beyond

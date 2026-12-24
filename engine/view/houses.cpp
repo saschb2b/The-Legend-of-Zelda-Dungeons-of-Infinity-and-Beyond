@@ -114,7 +114,8 @@ void build_houses(PropBuilder& builder, Props& props, bool fine) {
         Modeller walls(ground, fine, wall), top(space, fine, roof);
         add_front(walls, house, wall);
         builder.add_body({group, house.top + House::kFrontRows, PropBuilder::kFrontTurn, line, house.x, foot}, wall);
-        add_roof(top, house);
+        const Vector smoke = add_roof(top, house);
+        if (smoke.z > 0) props.chimneys.push_back({house.x + smoke.x, house.y + smoke.y, house.z + smoke.z, line, house.lower});
         builder.add_body({group, foot, PropBuilder::kRoofTurn, line, house.x}, roof);
         constexpr double kEach = 16;
         for (double x = kEach / 2; x < house.wide(); x += kEach) builder.add_foot(foot, house.x + x, line - 1.5, house.z, kEach * 0.62, 5, 190, false);

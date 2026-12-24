@@ -1,5 +1,6 @@
 // Whether anything grows while the game goes on: the vertices that a picture sends, the textures, canvases and buffers that are there, and
-// the memory that this program has asked for.
+// the memory that this program has asked for. And whether a picture ever has to wait until a shader is translated: they come between the
+// pictures, for the title while its light waits in the dark (view/shader_set.h).
 //
 //   test_view_growth REFERENCE FOLDER [MINUTES]
 //
@@ -13,12 +14,14 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "draw_context.h"
 #include "library_engine.h"
 #include "script/native_code.h"
 #include "system/real_files.h"
+#include "view/read.h"
 
 using namespace beyond;
 
@@ -73,17 +76,16 @@ void* find(const char* name) {
     return found;
 }
 
-// How many textures, canvases, buffers and programs there are.
+// How many textures, canvases and buffers there are. Shaders become more while the title is shown, and then never again.
 int count_things() {
     const auto left = [](const char* made, const char* removed) { return test::calls[made] - test::calls[removed]; };
-    return left("GenTextures", "DeleteTextures") + left("GenFramebuffers", "DeleteFramebuffers") + left("GenBuffers", "DeleteBuffers") +
-           left("CreateProgram", "DeleteProgram");
+    return left("GenTextures", "DeleteTextures") + left("GenFramebuffers", "DeleteFramebuffers") + left("GenBuffers", "DeleteBuffers");
 }
 
 // --- Where the game stays --------------------------------------------------------------------------------------------
 
 constexpr int64_t kMinute = 60 * 60;       // steps
-constexpr int64_t kSettles = 10 * 60;      // after which everything is there that a place needs
+constexpr int64_t kSettles = 15 * 60;      // after which everything is there that a place needs. The rooms beside it are built a little with each picture
 constexpr int64_t kCompared = 5 * 60;      // so many pictures at the beginning and at the end
 
 struct Stay {
@@ -119,6 +121,10 @@ struct Tour : TestEngine {
     bool start(const std::string& reference, const std::string& folder, int64_t steps);
     void measure(const Stay& stay, int64_t begin, int64_t steps);
     void set_view(int view);
+    double title_time();
+    size_t late = 0;     // so many shaders were late so far
+    bool waits = true;   // the title for its place,
+    double time = 0;     // and stands at this step until then
 };
 
 bool Tour::start(const std::string& reference, const std::string& folder, int64_t steps) {
@@ -144,13 +150,23 @@ bool Tour::start(const std::string& reference, const std::string& folder, int64_
     input.start(false);
     engine->picture.start(320, 240);
     window.show_game_in({0, 0, 320, 240});
+    // Every player has this, no other test: it makes the program wait for its shaders.
+    engine->hd_view.choice.switch_on({});
     engine->world.start();
+    while (engine->hd_view.shaders().work()) {}  // as App::prepare() does
     return true;
 }
 
 void Tour::set_view(int view) {
     engine->scripts.globals().set("NovaHDView", view > 0 ? 1 : 0);
     engine->scripts.globals().set("NovaHDQuality", std::max(view, 1));
+}
+
+// The step at which the title is, or -1.
+double Tour::title_time() {
+    const Reference* const object = engine->assets.find("oTitle");
+    Instance* const title = object ? engine->world.first(object->number) : nullptr;
+    return title ? read_number(title->find(engine->memory.names.number("Time")), -1) : -1;
 }
 
 void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
@@ -162,6 +178,15 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
         if (!engine->world.step()) continue;
         sent = 0;
         engine->picture.draw(clock.microseconds());
+        // As if each of them took long, so that the title has to wait, and what it does not show comes later. After the title all of them are there.
+        constexpr int kSlowly = 12;
+        if (number % kSlowly == 0) engine->hd_view.shaders().work();
+        if (waits = waits && !engine->vista.is_open(); waits) time = std::max(time, title_time());
+        if (&stay != kStays) {
+            ShaderSet& shaders = engine->hd_view.shaders();
+            do shaders.rest(ShaderTime::kHeldUp);  // however long they take here
+            while (shaders.work());
+        }
         if (number >= kSettles && number < kSettles + kCompared) first.add(sent);
         if (number >= steps - kCompared) last.add(sent);
     }
@@ -169,6 +194,9 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
     const std::string name = stay.name;
     check(last.sent < 1.5 * first.sent + 16 * kKilo, name + ": a picture sends more and more");
     check(last.things <= first.things, name + ": something is made again and again and never removed");
+    std::string names;
+    for (const std::vector<std::string_view>& all = drawing.graphics.late_shaders(); late < all.size(); late++) (names += " ") += all[late];
+    check(names.empty(), name + ": pictures had to wait for these shaders:" + names);
     check(last.memory < first.memory + (1 + 0.5 * static_cast<double>(steps) / kMinute) * kMega, name + ": it needs more and more memory");
     printf("%-34s %7.1f KB of vertices for a picture, then %7.1f; %4.0f things, then %4.0f; %6.2f MB, then %6.2f\n", stay.name, first.sent / kKilo, last.sent / kKilo,
            first.things, last.things, first.memory / kMega, last.memory / kMega);
@@ -188,6 +216,9 @@ int main(int count, char** arguments) {
         tour.measure(stay, begin, steps);
         begin += steps;
     }
+    constexpr double kSpark = 45;  // with which the title begins to move (NovaTitle.gml)
+    check(!tour.waits, "the place of the title is there");
+    check(tour.time > 0 && tour.time < kSpark, "the light in the dark waits for it, at step " + std::to_string(tour.time));
     check(!tour.engine->world.ended(), "the game goes on");
     tour.engine->world.stop();
     tour.engine->picture.stop();

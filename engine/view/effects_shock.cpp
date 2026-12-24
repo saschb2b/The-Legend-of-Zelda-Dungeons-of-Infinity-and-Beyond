@@ -110,8 +110,7 @@ bool Effects::watch_shocker(Sight& sight) {
 
 // The player has touched one.
 void Effects::shock_player(const Sight& sight) {
-    Particle middle = foot_of(sight);
-    middle.z += 11 * kUpright;
+    Particle middle = over(sight, sight.instance->x, sight.foot, 11);
     middle.depth.row = 6;
     show_light(middle, 24, kElectric, 0.30f);
     if (now(sight, 3)) crackle(middle, 9, 12, chance() < 0.6f ? kElectric : kYellow);

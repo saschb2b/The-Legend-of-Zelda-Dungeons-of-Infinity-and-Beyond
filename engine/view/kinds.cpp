@@ -44,6 +44,7 @@ constexpr const char* kIsAround = "vec4 what_is_it() { return vec4(AROUND, 2.0);
 constexpr const char* kIsPlant = "vec4 what_is_it() { return vec4(PLANT, 1.0); }\n";
 constexpr const char* kIsLiquid = "vec4 what_is_it() { return vec4(LIQUID, 1.0); }\n";
 constexpr const char* kIsFlame = "vec4 what_is_it() { return vec4(FLAME, 1.0); }\n";
+constexpr const char* kIsWall = "vec4 what_is_it() { return vec4(WALL, 1.0); }\n";
 constexpr const char* kIsDoor = "vec4 what_is_it() { return vec4(DOOR, 1.0); }\n";
 constexpr const char* kIsAsTold = "uniform vec4 Belongs;\nvec4 what_is_it() { return Belongs; }\n";
 
@@ -94,9 +95,10 @@ constexpr struct {
 } kSceneShaders[] = {
     {ShaderSet::kRelief, kIsRelief}, {ShaderSet::kBody, kIsBody}, {ShaderSet::kPlant, kIsPlant}, {ShaderSet::kMeadow, kIsPlant},
     {ShaderSet::kCard, kIsAsTold}, {ShaderSet::kFigure, kIsAsTold}, {ShaderSet::kGameFigure, kIsAsTold}, {ShaderSet::kFall, kIsLiquid},
-    {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kWay, kIsDoor},
-    {ShaderSet::kBack, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kRain, kNothing}, {ShaderSet::kMist, kNothing},
-    {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kRill, kNothing},
+    {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kEmber, kIsFlame}, {ShaderSet::kWay, kIsDoor},
+    {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing},
+    {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kRill, kNothing},
+    {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kWindow, kIsWall},
 };
 
 std::string with_main_as(std::string_view shader, const char* name) {

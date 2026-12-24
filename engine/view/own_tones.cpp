@@ -22,7 +22,7 @@ constexpr double kOfThings = 0.5;                      // the tones of the parts
 double much_of(uint8_t hand) {
     switch (hand) {
         case Matter::kStone: case Matter::kRoof: return 0.30;
-        case Matter::kRough: case Matter::kWet: case Matter::kWood: case Hand::kStaves: return 0.26;
+        case Matter::kRough: case Hand::kRocks: case Matter::kWet: case Matter::kWood: case Hand::kStaves: return 0.26;
         case Matter::kMarble: case Matter::kVarnish: case Matter::kClay: return 0.17;
         case Matter::kGlaze: return 0.15;
         case Matter::kPlaster: case Matter::kIron: return 0.12;

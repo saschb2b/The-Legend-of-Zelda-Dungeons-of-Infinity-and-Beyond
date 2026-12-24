@@ -11,10 +11,13 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/answers.h"
+#include "view/grit.h"
 #include "view/level.h"
 #include "view/matter.h"
 #include "view/room_builder.h"
 #include "view/sheet.h"
+#include "view/tile_pictures.h"
 #include "view/wall_pictures.h"
 
 namespace beyond {
@@ -48,6 +51,7 @@ public:
     int count() const;                                               // of these
     bool has_lava() const;                                           // whether one of them has some
     const RoomModel* current() const { return find(level_.here()); }  // or nullptr
+    const RoomModel* next() const { return find(level_.next()); }     // to which the camera is on its way, or nullptr
     int place() const { return level_.floor() * 1000 + level_.here(); }  // another number for every room of the game
     int floor() const { return level_.floor(); }
 
@@ -105,11 +109,15 @@ public:
     // --- Questions about places --------------------------------------------------------------------------------------
     const RoomModel* room_at(double x, double y) const;  // or nullptr
     double height_at(double x, double y, bool lower) const;
+    double ground_at(double x, double y, bool lower) const;  // how high sand or a carpet lies over that
     bool has_floor(double x, double y) const;  // false over holes and deep water, as the game sees it
     bool is_low(double x, double y) const;     // whether only the lower floor is there
-    bool has_liquid(double x, double y) const;  // whether there is water
+    Liquid liquid_at(double x, double y) const;  // the water there,
+    bool has_liquid(double x, double y) const { return liquid_at(x, y) != Liquid::kNone; }  // and whether there is some
+    bool is_ground(const Rectangle& part, bool lower) const;  // whether we have painted all of a floor there (ground_painter.h)
     bool is_covered(double x, double y, bool lower) const;  // whether tiles hide what stands on a floor in the flat picture
     Matter::Kind matter_at(double x, double y, bool lower) const;  // what a floor is made of
+    bool is_wall(double x, double y) const;    // also in the south of a room, where the model has none that would hide it
     // Where the model has what the flat picture shows on a wall. False if there is none.
     bool find_place(double x, double y, bool lower, Walls::Place& place) const;
     bool find_foot(double x, double y, bool lower, Walls::Place& foot) const;  // the point of the floor beside such a wall
@@ -131,6 +139,7 @@ public:
 
     // --- The tile maps -----------------------------------------------------------------------------------------------
     const TileSet* tile_set() const { return maps_[RoomTiles::kDecor] ? &maps_[RoomTiles::kDecor]->map.set() : nullptr; }
+    const TilePictures& pictures() const { return pictures_; }  // of it, once there is one
     // Calls `visit(map, place)` for every tile of a liquid in a part of the rooms.
     template <typename Visit>
     void each_liquid(const Rectangle& seen, Visit&& visit) const {
@@ -139,10 +148,11 @@ public:
             const Level::Room& place = room.place;
             const int left = tiles_to(seen.left - place.x - kTile, place.columns), right = tiles_to(seen.right - place.x, place.columns);
             const int top = tiles_to(seen.top - place.y - kTile, place.rows), bottom = tiles_to(seen.bottom - place.y, place.rows);
-            for (const int map : {RoomTiles::kWalls, RoomTiles::kWaterLower, RoomTiles::kWater, RoomTiles::kLava}) {
+            for (const int map : {RoomTiles::kWalls, RoomTiles::kWaterLower, RoomTiles::kWater, RoomTiles::kLava, RoomTiles::kFloorLower}) {
+                if (map == RoomTiles::kFloorLower && room.lava.right <= room.lava.left) continue;
                 for (int row = top; row < bottom; row++) {
                     for (int column = left; column < right; column++) {
-                        if (!choose_liquid(&shares_[map], 0, 0, tile(map, place.column + column, place.row + row))) continue;
+                        if (!choose_liquid(&shares_[map], place.column + column, place.row + row, tile(map, place.column + column, place.row + row))) continue;
                         const float x = static_cast<float>(place.x + column * kTile), y = static_cast<float>(place.y + row * kTile);
                         visit(map, Rectangle{x, y, x + kTile, y + kTile});
                     }
@@ -169,6 +179,8 @@ public:
     }
     const TileMap* tile_map(int map) const { return maps_[map] ? &maps_[map]->map : nullptr; }
     uint32_t changes() const { return changes_; }  // another number whenever one of their tiles is another one
+    // How long it has worked before this picture for a room that will be needed soon, in thousandths of a millisecond on a PC (spare_time.h)
+    float spent() const { return spent_; }
     const Sheet& sheet() const { return sheet_; }
 
 private:
@@ -178,10 +190,13 @@ private:
     };
 
     const RoomModel* find(int index) const;
+    double find_shade(double x, double y, bool lower, double across, double down) const;
     bool is_same(RoomModel& model, const Level::Room& place, bool changed) const;
     bool is_near(double left, double top, double right, double bottom, double margin) const;
     bool is_shown(const RoomModel& model) const;
+    RoomBuilder& builder_of(int index, const Level::Room& place);
     void want(int index);
+    void finish(int index);
     void add(std::unique_ptr<RoomModel> model);
     void drop(size_t place);
 
@@ -190,6 +205,7 @@ private:
     const PropCell* cell_of(int map, int column, int row) const;
     const PropCell* scenery_of(int map, int column, int row) const;
     uint32_t bare_tile(int map, int column, int row) const;
+    bool is_over_lava(int column, int row, uint32_t tile) const;
     static uint32_t choose_first(const void* map, int column, int row, uint32_t tile);
     static uint32_t choose_second(const void* map, int column, int row, uint32_t tile);
     static uint32_t choose_rest(const void* map, int column, int row, uint32_t tile);
@@ -197,16 +213,41 @@ private:
 
     Graphics& graphics_;
     const Sheet sheet_;
+    TilePictures pictures_;
+    std::vector<PaintedGround> painted_;          // of rooms whose tiles have just changed
+    const Grit grit_;
     const Level level_;
     const TileMapThing* maps_[RoomTiles::kMaps] = {};
     SharedMap shares_[RoomTiles::kMaps];
     std::vector<std::unique_ptr<RoomModel>> models_;  // from north to south
-    std::unique_ptr<RoomBuilder> builder_;            // of one that will be needed soon
+    std::vector<std::unique_ptr<RoomBuilder>> builders_;  // of those that will be needed soon
     std::vector<Door> doors_, holes_;           // the ways out of them
     double x_ = 0, y_ = 0;                      // the upper left corner of the picture
     uint32_t changes_ = 0;                      // of all maps when the models were last compared with them
     uint32_t version_ = 0;                      // of the models
+    // What things that stay where they are have asked for before.
+    struct HungAt {
+        const WallPicture* picture;
+        double left, top;
+        uint32_t number() const { return number_of_place(left, top); }
+        bool operator==(const HungAt& other) const { return picture == other.picture && left == other.left && top == other.top; }
+    };
+    struct Hung {
+        const RoomModel* room;
+        WallFrame frame;
+    };
+    struct ShadeAt {
+        double x, y, across, down;
+        bool lower;
+        uint32_t number() const { return number_of_place(x, y) + lower; }
+        bool operator==(const ShadeAt& other) const {
+            return x == other.x && y == other.y && across == other.across && down == other.down && lower == other.lower;
+        }
+    };
+    mutable Answers<HungAt, Hung, 64> hung_;
+    mutable Answers<ShadeAt, double, 1024> shades_;
     int serial_ = 0;
+    float spent_ = 0;
     bool leaves_ = true;
 };
 

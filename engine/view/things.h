@@ -9,7 +9,9 @@
 
 #include "draw/graphics.h"
 #include "script/names.h"
+#include "view/arcade_scenes.h"
 #include "view/chest.h"
+#include "view/floor_pieces.h"
 #include "view/forms.h"
 #include "view/matter.h"
 #include "view/rooms.h"
@@ -48,7 +50,8 @@ struct ThingType {
     bool falls = false;   // rain and leaves, which nothing lights by itself
     bool lifted = false;  // the player can carry it
     bool hero = false;    // the player
-    bool strung = false;  // a chain: each of its pictures is somewhere else over the floor
+    bool strung = false;  // a chain: each of its pictures is somewhere else over the floor,
+    bool hovers = false;  // and that over the game's own shadow, which it draws first
     bool held = false;    // the player always has it in his hand
     bool last = false;    // stands in the room though the game draws it over everything
     bool flies = false;   // from where it was shot to a wall
@@ -145,7 +148,7 @@ struct Fall {
 
 class Things {
 public:
-    Things(World& world, const RoomModels& rooms);
+    Things(World& world, const RoomModels& rooms, const ArcadeScenes& games);
 
     // Whether the game has what the view cannot do without.
     bool complete() const { return link_ >= 0 && camera_ >= 0; }
@@ -172,14 +175,17 @@ public:
     enum Piece : uint8_t { kItself, kGuest, kGear, kLink };
     bool is_gear(const ThingType& type, int sprite) const;
     void add_gear(const Stand& bearer, std::vector<Stand>& to) const;
-    // One link of a chain, whose picture has its middle there.
-    void add_link(const Stand& chain, int sprite, double x, double y, std::vector<Stand>& to) const;
+    // One link of a chain, whose picture has its origin there. `below` is the row of its shadow, if it has one.
+    void add_link(const Stand& chain, int sprite, double x, double y, double below, std::vector<Stand>& to) const;
     // Whether this sprite is one of the game's own shadows, and how wide.
     bool is_shadow(int sprite, double& half) const;
     // Whether it is the ring that the game draws around somebody who stands in water or in sand, and how high that reaches if the ring is there.
     bool is_ripple(int sprite) const;
     void set_wading(int ripple, double y, Stand& stand) const;
     Fall fall_of(Instance& instance) const;
+    double beats() const { return beats_; }  // the time of the arcade's stage, in steps
+    // Whether it is a piece of the floor that we paint ourselves, and which one.
+    bool find_piece(const Instance& instance, FloorPiece& piece) const;
 
 private:
     template <size_t kCount>
@@ -200,6 +206,7 @@ private:
     void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
     Stand::Condition condition_of(Instance& instance) const;
     bool is_asleep(Instance& instance) const;
+    int inside_of(Instance& instance, ThingShape shape) const;
     double read(Instance& instance, Name name, double otherwise = 0) const;
 
     World& world_;
@@ -207,10 +214,11 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, picture, which, shows_price, price, player, player_foot, pusher, leaves, ring, x1, y1,
-            x2, y2;
+            x2, y2, screen, front, prizes, timer;
         Name corners[4], segments[4], starts[4], lengths[4];
     };
     const Known known_;
+    const ArcadeScenes& games_;           // on the screens of the arcade
     int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1;
     int across_[2] = {};                  // the sprites of a cart that rolls to the left and to the right
     std::vector<ThingType> types_;        // of every object
@@ -220,6 +228,8 @@ private:
     int ripples_[kRipples] = {};
     int hung_[kWallPictures] = {};        // and those of what hangs on walls
     int chests_[kChestKinds] = {};
+    static constexpr int kPieces = 6;
+    int floor_[kPieces] = {};             // of belts, buttons and warps
     static constexpr int kWays = 4;
     struct Pusher {
         int sprite = -1;
@@ -240,6 +250,7 @@ private:
         bool seen;  // in this picture
     };
     std::vector<Gliding> gliding_;
+    double beats_ = 0;
 };
 
 }  // namespace beyond

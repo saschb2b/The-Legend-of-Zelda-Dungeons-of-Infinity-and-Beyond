@@ -30,8 +30,9 @@ Level::Known::Known(Names& names)
 }
 
 Level::Level(World& world)
-    : world_(world), known_(world.memory.names), waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
-      door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")) {}
+    : world_(world), known_(world.memory.names), player_(find_object(world.game, "oLink")), waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
+      door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")),
+      wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")) {}
 
 const Value* Level::global(Name name) const { return world_.scripts.globals().find(name); }
 int Level::here() const { return read_whole(global(known_.current_room), -1); }
@@ -54,6 +55,12 @@ bool Level::find_room(int index, Room& room) const {
     room.is_outdoors = kind == kVillage && sort == kOutdoors;
     room.is_house = (kind == kVillage || kind == kTownOfDwarves) && sort == kHouse;
     return room.columns > 0 && room.rows > 0 && room.columns <= kLongestSide && room.rows <= kLongestSide;
+}
+
+bool Level::find_player(double& x, double& y) const {
+    bool found = false;
+    world_.lists.each(player_, [&](const Instance& player) { found = true, x = player.x, y = player.y; });
+    return found;
 }
 
 std::vector<Stairs> Level::stairs_of(int index) const {
@@ -146,6 +153,18 @@ std::vector<Rectangle> Level::ponds() const {
         ponds.push_back({x, y, x + static_cast<float>(read_number(pond.find(known_.width), 0)), y + static_cast<float>(read_number(pond.find(known_.high), 0))});
     });
     return ponds;
+}
+
+std::vector<Rectangle> Level::hung() const {
+    constexpr float kSide = 4 * kTile;  // the longer one of all their pictures
+    std::vector<Rectangle> hung;
+    for (const int object : {wall_light_, curtain_}) {
+        each_of(object, [&](Instance& thing) {
+            const float x = thing.x, y = thing.y;
+            hung.push_back({x, y, x + kSide, y + kSide});
+        });
+    }
+    return hung;
 }
 
 }  // namespace beyond

@@ -10,6 +10,8 @@ namespace beyond {
 
 namespace {
 
+constexpr float kRagged = 1.35f;  // the edges of a hole in a roof reach so far beyond its size
+
 // What flies above a floor does so, too.
 bool throws_shadow(const Stand& stand, bool upper) {
     return stand.casts && stand.low != upper && !stand.raised && stand.inside < Stand::kDeepInside;
@@ -60,7 +62,7 @@ void Shadows::draw(const Frame& frame) {
     graphics_.set_filter(true);
     for (const bool upper : {false, true}) {
         FloorPair::use(graphics_, frame.atlas, upper);
-        draw_openings(frame, upper);
+        if (!is_full(quality_)) draw_sunlight(frame, upper);
         graphics_.set_blend_factors(2, 4, 2, 6);  // shadows over each other are not darker than one
         boughs_.draw(frame);
         if (quality_ != Quality::kSmallest && frame.lighting.open() > 0) {
@@ -91,39 +93,37 @@ FloorPair::Mapping Shadows::mapping(const Atlas& atlas, bool upper) const {
     return on;
 }
 
-// Between walls it is as dark as in a shadow wherever no light falls in.
-void Shadows::draw_openings(const Frame& frame, bool upper) {
-    const Lighting::Sun& sun = frame.lighting.sun();
-    const auto lay = [&](const Opening& one, float first, float fallen) {
-        const uint32_t colour = channel_of(3, one.strength) | static_cast<uint32_t>(one.kind);
-        const float x = one.x + sun.across * fallen, y = one.y + sun.down * fallen, shift = one.slant * one.length;
-        const float top = one.kind == Opening::kPool ? y - one.length : y, bottom = y + one.length;
-        Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
-        corner[0] = {x - one.half, top, colour, -1, first};
-        corner[1] = {x + one.half, top, colour, 1, first};
-        corner[2] = {x + one.half + shift, bottom, colour, 1, 1};
-        corner[3] = {x - one.half + shift, bottom, colour, -1, 1};
-    };
-    graphics_.set_shader(-1);
+// What falls in through windows, with their pattern. The better qualities find out for every pixel by themselves.
+void Shadows::draw_sunlight(const Frame& frame, bool upper) {
+    const float floor = upper ? 0 : kLowerFloor;
+    bool begun = false;
     rooms_.each([&](const RoomModel& room) {
-        const Lighting::Room& light = frame.lighting.room(room.index);
-        if (!light.walls || light.open <= 0 || (!upper && !room.relief.tall && !room.relief.below)) return;
-        // The openings are where the light meets the floor that most of the room has. Above and below that it is elsewhere.
-        const float fallen = room.relief.tall == upper ? (upper ? kLowerFloor : -kLowerFloor) : 0;
-        graphics_.set_blend_factors(1, 2, 2, 1);
-        Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
-        const Graphics::Plain plain = graphics_.plain();
-        const float left = static_cast<float>(room.left), top = static_cast<float>(room.top), right = static_cast<float>(room.right), bottom = static_cast<float>(room.bottom);
-        corner[0] = {left, top, 0xff000000, plain.u, plain.v};
-        corner[1] = {right, top, 0xff000000, plain.u, plain.v};
-        corner[2] = {right, bottom, 0xff000000, plain.u, plain.v};
-        corner[3] = {left, bottom, 0xff000000, plain.u, plain.v};
-        graphics_.set_blend_factors(1, 2, 1, 6);  // so much of the dark goes away
-        graphics_.set_shader(shaders_[ShaderSet::kOpening]);
-        put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
-        for (const Opening& one : light.openings) lay(one, one.kind == Opening::kPool ? -1.0f : 0.0f, fallen);
-        graphics_.set_shader(-1);
+        const Sunlight& light = frame.lighting.room(room.index).sunlight;
+        if (!light.has_sun()) return;
+        if (!begun) {
+            graphics_.set_shader(shaders_[ShaderSet::kSunPatch]);
+            graphics_.set_blend_factors(2, 2, 2, 2);
+        }
+        begun = true;
+        Look(graphics_, shaders_, frame).put_sunlight(frame.lighting.room(room.index));
+        for (int i = 0; i < light.count; i++) {
+            const RoomWindow& window = light.panes[i].window;
+            const RoomWindow::Shape& shape = shape_of(window.style);
+            const float soft = std::max(0.25f + 0.013f * (static_cast<float>(window.middle.z) - floor), 0.6f), half = shape.half * kRagged + soft, tall = shape.tall * kRagged + soft;
+            const uint32_t colour = channel_of(3, soft / 64);
+            Vertex* corner = graphics_.quads(1, graphics_.plain().texture);
+            const auto add = [&](float x, float y) {
+                const RoomWindow::Way at = window.at(x, y, 0);
+                const float fallen = static_cast<float>(at.z) - floor;
+                *corner++ = {static_cast<float>(at.x) + light.across * fallen, static_cast<float>(at.y) + light.down * fallen, colour, x, y};
+            };
+            add(-half, -tall);
+            add(half, -tall);
+            add(half, tall);
+            add(-half, tall);
+        }
     });
+    if (begun) graphics_.set_shader(-1);
 }
 
 // Walls between the main light and the floor. The upper floor darkens the lower one, too.
@@ -134,7 +134,8 @@ void Shadows::draw_walls(const Frame& frame, bool upper) {
     for (int pass = upper ? Relief::kUpperRim : Relief::kLowerRim; pass <= Relief::kUpper; pass++) {
         rooms_.each_part(static_cast<Relief::Pass>(pass), top, bottom, [&](const RoomModel& room, const Relief::Part& part) {
             const bool is_high = part.layer != Relief::kLevel || (!upper && pass >= Relief::kUpperRim);
-            if (is_high) graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.flat);
+            // The light from a window has its way free (windows.h).
+            if (is_high && !frame.lighting.room(room.index).sunlight.has_sun()) graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.flat);
         });
     }
 }
@@ -142,7 +143,17 @@ void Shadows::draw_walls(const Frame& frame, bool upper) {
 void Shadows::draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4]) {
     // Scenery that reaches over the upper floor still throws its shadow on the lower one.
     const int first = upper ? Props::kOnUpper : Props::kOnLower, last = upper ? Props::kOnUpper : Props::kReachingUp;
-    const double top = frame.atlas.above.top - 32 - Props::kDeepest, bottom = frame.atlas.above.bottom + 32;
+    double top = frame.atlas.above.top - 32 - Props::kDeepest, bottom = frame.atlas.above.bottom + 32;
+    // What the light of a lamp does not reach throws no shadow either.
+    const bool is_lamp = from[2] > 0;
+    const double reach = is_lamp ? 1 / static_cast<double>(from[3]) : 0;
+    if (is_lamp) top = std::max(top, from[1] - reach - Props::kDeepest), bottom = std::min(bottom, from[1] + reach + 32);
+    const auto is_reached = [&](const Stand& stand) {
+        constexpr double kBeside = 8, kDeep = 48;
+        const double left = stand.left + stand.spot.aside - from[0], across = std::max({left - kBeside, -left - stand.form->width - kBeside, 0.0});
+        const double foot = stand.spot.y - from[1], down = std::max({foot - std::max<double>(stand.form->height, kDeep) - kBeside, -foot - kBeside, 0.0});
+        return !is_lamp || across * across + down * down < reach * reach;
+    };
     const Look look(graphics_, shaders_, frame);
     for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
         graphics_.set_shader(shaders_[kind == Props::kPlants ? ShaderSet::kPlantShade : ShaderSet::kBodyShade]);
@@ -158,7 +169,7 @@ void Shadows::draw_scenery(const Frame& frame, bool upper, const float (&from)[4
             }, kind);
         }
         for (const Stand& stand : frame.stands) {
-            if (stand.cell.width == 0 || !throws_shadow(stand, upper) || frame.bodies.grows(stand) != (kind == Props::kPlants)) continue;
+            if (stand.cell.width == 0 || !throws_shadow(stand, upper) || frame.bodies.grows(stand) != (kind == Props::kPlants) || !is_reached(stand)) continue;
             frame.bodies.draw(stand, frame.camera, look.picture(kind), SolidThings::kShaded);
         }
     }
@@ -269,7 +280,7 @@ void Shadows::soften(const Frame& frame, float much) {
     for (int i = kAcross; i <= kSoft; i++) {
         const bool across = i == kAcross;
         graphics_.set_target(canvases_[i]);
-        graphics_.set_shader(shaders_[across ? ShaderSet::kShadeAcross : ShaderSet::kShadeDown]);
+        graphics_.set_shader(shaders_[ShaderSet::kSoftDown]);
         put(graphics_, "Step", {across ? 0.8f * much / FloorPair::kWidth : 0, across ? 0 : 0.8f * much / FloorPair::kHeight});
         put_picture(graphics_, canvases_[i - 1], {0, 0, FloorPair::kWidth, FloorPair::kHeight});
         graphics_.set_shader(-1);

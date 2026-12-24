@@ -1,0 +1,111 @@
+// The light between walls: what falls in through windows (view/sunlight.h), and how far every place is from the next wall (view/wall_map.h).
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <iterator>
+#include <random>
+#include <vector>
+
+#include "system_checks.h"
+#include "view/sunlight.h"
+#include "view/wall_map.h"
+
+using namespace beyond;
+
+namespace {
+
+const Rectangle kRoom{0, 0, 256, 224};
+
+// A lattice in the wall in the north, 22 pixels above the floor.
+RoomWindow window_at(double x, double y) {
+    RoomWindow window;
+    window.style = RoomWindow::kLattice;
+    window.sunny = true;
+    window.middle = {x, y, 22};
+    window.along = {1, 0, 0};
+    window.down = {0, 0.23, -0.973};
+    window.out = {0, 0.973, 0.23};
+    return window;
+}
+
+void test_way() {
+    RoomWindows windows;
+    windows.across = 1.9f;
+    windows.down = 2.1f;
+    windows.all = {window_at(80, 30)};
+    const Sunlight light = sunlight_of(windows, kRoom, 0.5f, 128, 112);
+    check(light.count == 1 && light.has_sun(), "the sun stands behind the window");
+    // Every line from a point of the glass along the way of the light is lit, and beside it none.
+    bool whole = true, beside = false;
+    for (const double x : {-9.0, 0.0, 9.0}) {
+        for (const double y : {-4.0, 0.0, 4.0}) {
+            const RoomWindow::Way from = windows.all[0].at(x, y, 0), past = windows.all[0].at(x + 27, y, 0);
+            for (double fallen = 1; fallen < from.z; fallen += 3) {
+                const float across = static_cast<float>(from.x + windows.across * fallen), down = static_cast<float>(from.y + windows.down * fallen), high = static_cast<float>(from.z - fallen);
+                whole = whole && light.through(across, down, high) > 0.8f;
+                beside = beside || light.through(static_cast<float>(past.x + windows.across * fallen), down, high) > 0;
+            }
+        }
+    }
+    check(whole, "the light goes from the glass to the floor");
+    check(!beside, "and beside that there is none");
+    check(light.through(80, 60, 40) == 0, "above the window there is none either");
+    float steepest = 0, last = 0;
+    for (float x = 0; x < 256; x += 0.5f) {
+        const float here = light.through(x, 76, 0);
+        steepest = std::max(steepest, std::fabs(here - last));
+        last = here;
+    }
+    check(steepest < 0.30f, "who walks into its light gets it bit by bit");
+}
+
+void test_nearest() {
+    RoomWindows windows;
+    windows.across = 1.3f;
+    windows.down = 1.3f;
+    for (int i = 0; i < 9; i++) windows.all.push_back(window_at(40 + 60 * i, 30));
+    windows.all[4].sunny = false;
+    const Sunlight light = sunlight_of(windows, {0, 0, 640, 224}, 0.5f, 100, 60);
+    windows.all.clear();
+    check(!sunlight_of(windows, kRoom, 0.5f, 128, 112).has_sun(), "without a window there is no sun");
+    // The effects ask for the light of the picture before this one, and since then the room may have been built anew without them.
+    bool nearest = light.count == Sunlight::kMost;
+    const double wanted[] = {40, 100, 160, 220, 340, 400};
+    for (int i = 0; i < light.count; i++) nearest = nearest && std::count(std::begin(wanted), std::end(wanted), light.panes[i].window.middle.x) == 1;
+    check(nearest, "of many windows those count that are close to the middle of the picture, and the light knows them by itself");
+}
+
+void test_broad() {
+    const Sunlight light = sunlight_of({}, kRoom, 0.5f, 128, 112), open;
+    check(light.broad(128, 118) == 0.5f && light.broad(128, -100) == 0, "the middle of a room has the most of the other light, and there is none far away");
+    check(open.broad(300, 500) == 1, "under the open sky it is the same everywhere");
+}
+
+void test_distances() {
+    constexpr int kWidth = 40, kHeight = 30;
+    std::mt19937 chance(7);
+    float worst = 0;
+    for (int turn = 0; turn < 20; turn++) {
+        std::vector<uint8_t> marked(kWidth * kHeight);
+        for (int i = 0; i <= turn * 3; i++) marked[chance() % marked.size()] = 1;
+        const std::vector<float> far = distances(marked, kWidth, kHeight);
+        for (int i = 0; i < kWidth * kHeight; i++) {
+            float least = 1e9f;
+            for (int j = 0; j < kWidth * kHeight; j++) {
+                if (marked[static_cast<size_t>(j)]) least = std::min(least, std::hypot(static_cast<float>(i % kWidth - j % kWidth), static_cast<float>(i / kWidth - j / kWidth)));
+            }
+            worst = std::max(worst, std::fabs(least - far[static_cast<size_t>(i)]));
+        }
+    }
+    check(worst < 0.3f, "every cell knows how far it is to the next marked one");
+}
+
+}  // namespace
+
+int main() {
+    test_way();
+    test_nearest();
+    test_broad();
+    test_distances();
+    return result();
+}

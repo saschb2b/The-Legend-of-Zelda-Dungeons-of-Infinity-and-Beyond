@@ -20,7 +20,7 @@ Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour
 
 // Water that has stood in wood for long: dark, and it shines where the light falls on its small waves.
 void add_still_water(Modeller& to, double left, double top, double right, double bottom, double z) {
-    to.surface(to.is_fine() ? 16 : 2, to.is_fine() ? 12 : 2, painted(Box::kDarkSlate, Matter::kGlass, 0.5, 1), [&](double across, double below) {
+    to.surface(to.is_fine() ? 16 : 8, to.is_fine() ? 12 : 6, painted(Box::kDarkSlate, Matter::kGlass, 0.5, 1), [&](double across, double below) {
         const double x = left + (right - left) * across, y = top + (bottom - top) * below;
         return Vector{x, y, z + 0.10 * std::sin(y * 2.1 + std::sin(x * 0.5) * 1.6) + 0.05 * std::sin(x * 0.9 + y * 0.7)};
     });

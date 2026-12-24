@@ -66,6 +66,8 @@ void SkinStore::paint(int number) {
     cell.texels = std::make_unique<uint32_t[]>(area());
     painter_->paint(*cell.patch, cell.column, cell.row, cell.texels.get(), painter_->side());
     cell.patch.reset();
+    for (size_t i = 0; i < cell.over.size(); i++) cell.texels[i] = cell.over[i] ? cell.over[i] : cell.texels[i];
+    cell.over = {};
     int& first = painted_[static_cast<size_t>(cell.drawing)];
     if (first == kSquares) first = number;
 }

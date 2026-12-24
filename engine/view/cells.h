@@ -27,6 +27,29 @@ constexpr uint16_t kCellHigher = 256; // has a tile that is over the player and 
 constexpr uint16_t kCellWater = 512;  // a liquid lies there on one of the floors
 constexpr uint16_t kCellRagged = 1024; // the upper floor ends here, with a ragged edge over what is below it
 
+// What the pictures have on a wall there: nothing, something else, a wall, or a straight piece of one, of which each tile is known. Added
+// to that one: 6 for every side of the room, 2 for every tile from the outer edge of the drawing, and 1 for its second tile along the wall.
+struct WallMark {
+    enum : uint8_t { kNone, kElse, kWall, kStraight };
+    enum Side : uint8_t { kNorth, kSouth, kWest, kEast };
+    // The middle of a pixel of the drawing in its tile: so many along it, and so many from its outer edge.
+    static constexpr double across(int side, int along, int deep) {
+        return (side == kWest ? deep % kTile : side == kEast ? kTile - 1 - deep % kTile : along % kTile) + 0.5;
+    }
+    static constexpr double down(int side, int along, int deep) {
+        return (side == kNorth ? deep % kTile : side == kSouth ? kTile - 1 - deep % kTile : along % kTile) + 0.5;
+    }
+};
+
+// One half of a crack in a wall. It is as wide as a tile, and as high as two of the three that the drawing of a wall has.
+struct WallCrack {
+    uint8_t side = 0;         // of the room (WallMark::Side)
+    uint8_t half = 0;         // the left one, as the game drew it, or the right one
+    bool lower = false;       // on a wall around the lower floor
+    bool backwards = false;   // it goes from its left to its right against x or y
+    int column = 0, row = 0;  // its tile at the foot of the wall
+};
+
 // All tiles of a room with the rim around it, row by row.
 struct CellGrid {
     int width = 0, height = 0;        // tiles
@@ -35,6 +58,9 @@ struct CellGrid {
     // What the pictures of the lower floor, of the upper one and of the tops show (Matter::Kind), one after the other. Empty: stone
     enum Storey { kLower, kUpper, kTops, kStoreys };
     std::vector<uint8_t> matters;
+    std::vector<uint8_t> walls[kTops];  // of the first two storeys (WallMark). Empty: nobody knows
+    int wall_kind = -1;                 // of dungeon that these walls belong to
+    std::vector<WallCrack> cracks;      // in these walls
 
     size_t at(int column, int row) const { return static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column); }
     bool has(int column, int row) const { return column >= 0 && row >= 0 && column < width && row < height; }

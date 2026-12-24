@@ -26,6 +26,12 @@ struct Particle {
         kGlint,   // a star with four points
         kStreak,  // from where it was to where it is
         kLeaf,    // or a twig, which both turn over in the wind
+        // The signs by which one knows an effect in the game (sign_shaders.h)
+        kStar,    // four points: a cross, or as plump as a clover
+        kOrb,     // a ball of light, or a clear one like a bubble
+        kBurst,   // a ball with teeth, or with four long flares
+        kBolt,    // a small one that flies with its tip first
+        kHoop,    // it opens, and gets thinner
         kRing,    // opens on the floor
         kPool,    // soft light on the floor
         kSoot,    // of a fire that was there
@@ -37,6 +43,8 @@ struct Particle {
         bool low = false;      // the floor below it is the lower one
         bool tall = false;     // and the only one of its room
         float row = 0;         // more than its own: it is in front of what stands there
+        // Where it is when it lies on the floor. What blows up may be above all things, but its soot is not.
+        uint8_t on_floor() const { return low ? 0 : 2; }
     };
 
     Shape shape = kGrain;
@@ -47,7 +55,9 @@ struct Particle {
         kShines,  // and covers nothing
     };
     Light light = kLit;
-    uint8_t seed = 0;          // tells it from others of its shape
+    static constexpr uint8_t kWave = 63, kBlock = 48;
+    uint8_t seed = 0;          // tells it from others of its shape. For a ring kWave: on water. For a stone kBlock or more: with few sides.
+                               // For the shade of a pool more than 0: a wet spot, without an edge. For a hoop: how many dots are left of it
     float x = 0, y = 0, z = 0; // in the room, z over the upper floor
     float across = 0, down = 0, up = 0;  // how far it goes in a step
     float weight = 0;          // so much `up` loses in every step,
@@ -65,12 +75,14 @@ struct Particle {
     float opens = 0;           // so many steps until all of it is there
     float fades = 0.4f;        // the part of its life in which it goes away again
     float blinks = 0;          // how much of it comes and goes
-    float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column. For ice: how much of it has grown
+    float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column. For ice: how much of it has grown.
+                               // Of a star how plump it begins, of an orb how clear it is, of a burst how long its flares are
     Colour colour, last;       // at the beginning and at the end
     float cools = 1;           // the part of its life after which it has the last one
     float strength = 1;        // how much of what is behind it is covered, or how bright it is
     float shades = 0;          // how dark its shadow is on the floor below
     float under = 0;           // the height of that floor
+    bool dims = false;         // it shines, but not where the game keeps a room dark
     bool rests = false;        // it lies there now
     bool waits = true;         // when the game does
 
@@ -90,10 +102,12 @@ public:
     // One more. With too many already, those that would stay longest without mattering are not made at all: `matters` is from 0 to 1.
     void add(const Particle& particle, float matters = 1);
 
-    // What they fall on: gives the height of what is solid at a place, seen from the floor that they belong to.
+    // What they fall on: gives the height of what is solid at a place, seen from the floor that they belong to. And whether water is there,
+    // and the colour of its rings.
     struct Ground {
         float (*height)(const void* self, float x, float y, bool& low) = nullptr;
         const void* self = nullptr;
+        bool (*water)(const void* self, float x, float y, Colour& ring) = nullptr;
     };
     // How much wind there is in the room, and the time of its gusts (wind.h).
     struct Air {
@@ -111,6 +125,7 @@ public:
 private:
     static bool move(Particle& particle, const Ground& ground, const Air& air);
     static void slide(Particle& particle, const Ground& ground, float x, float y);
+    static void sink(Particle& particle, const Colour& colour);
 
     int most_;
     std::vector<Particle> all_;

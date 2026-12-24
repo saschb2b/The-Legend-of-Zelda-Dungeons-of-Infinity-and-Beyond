@@ -80,13 +80,47 @@ int count_textures(const std::vector<std::string>& words) {
     return static_cast<int>(read.size());
 }
 
-void test_shader(Graphics& graphics, int shader, const std::string& name) {
+// And how many the values take at least that are the same for all corners.
+int count_uniforms(const std::vector<std::string>& words) {
+    int rows = 0, pairs = 0, singles = 0;
+    for (size_t i = 0; i + 1 < words.size(); i++) {
+        if (words[i] != "uniform") continue;
+        const std::string& type = words[i + 1];
+        for (size_t next = i + 2; next + 1 < words.size() && words[next] != ";";) {
+            int many = 1;
+            if (words[++next] == "[") {
+                while (words[++next] != "]") many *= words[next] == "*" ? 1 : words[next] == "MATTERS" ? Matter::kKinds : std::atoi(words[next].c_str());
+                next++;
+            }
+            if (type == "mat4") rows += 4 * many;
+            else if (type == "vec4") rows += many;
+            else if (type == "vec3") rows += many, singles -= many;
+            else if (type == "vec2") pairs += many;
+            else if (type != "sampler2D") singles += many;
+            if (words[next] == ",") next++;
+        }
+    }
+    return rows + (std::max(singles, 0) + 2 * pairs + 3) / 4;
+}
+
+// Whoever draws in the two best qualities has room for more of those.
+constexpr int most_uniforms(Quality quality) { return is_full(quality) ? 224 : 128; }
+
+void test_shader(Graphics& graphics, int shader, const std::string& name, int most = 128) {
     check(graphics.shader_works(shader), name + " is refused");
     const std::vector<std::string> corners = words_of(graphics.vertex_text(shader)), pixels = words_of(graphics.fragment_text(shader));
     // No OpenGL ES 2 may have less than these, and some have no more.
-    const int varyings = count_varyings(corners), textures = count_textures(pixels);
+    const int varyings = count_varyings(corners), textures = count_textures(pixels), uniforms = count_uniforms(corners);
     check(varyings <= 8, name + " has " + std::to_string(varyings) + " varyings");
+    check(uniforms <= most, name + " has " + std::to_string(uniforms) + " rows of uniforms for its corners");
     check(textures <= 8, name + " reads " + std::to_string(textures) + " textures");
+    // A driver says nothing if one reads past the end of a list, and gives whatever lies there.
+    for (size_t i = 0; i + 6 < corners.size(); i++) {
+        if (corners[i] != "uniform" || (corners[i + 2] != "Surfaces" && corners[i + 2] != "Families" && corners[i + 2] != "Shining")) continue;
+        const std::string size = corners[i + 4] + corners[i + 5] + corners[i + 6];
+        check(corners[i + 2] == "Surfaces" ? size == "2*MATTERS" : corners[i + 4] == "MATTERS", name + ": " + corners[i + 2] + " has no place for some matters");
+        check(graphics.vertex_text(shader).find("#define MATTERS " + std::to_string(Matter::kKinds) + "\n") != std::string_view::npos, name + " does not know how many matters there are");
+    }
 }
 
 void test_quality(Graphics& graphics, Quality quality) {
@@ -94,8 +128,64 @@ void test_quality(Graphics& graphics, Quality quality) {
     shaders.choose(quality);
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
         const int shader = shaders[static_cast<ShaderSet::Kind>(kind)];
-        if (shader >= 0) test_shader(graphics, shader, "shader " + std::to_string(kind) + " of quality " + std::to_string(static_cast<int>(quality) + 1));
+        if (shader >= 0) test_shader(graphics, shader, "shader " + std::to_string(kind) + " of quality " + std::to_string(static_cast<int>(quality) + 1), most_uniforms(quality));
     }
+}
+
+// The program translates them between the pictures. Then no picture has to wait for one, and none is forgotten.
+void test_waiting(Graphics& graphics, Quality quality) {
+    ShaderSet shaders(graphics);
+    const std::string name = "quality " + std::to_string(static_cast<int>(quality) + 1);
+    while (shaders.work()) {}
+    check(!shaders.ready(quality), name + ": before somebody asks for it only the pages have theirs");
+    int pictures = 0;
+    while (!shaders.ready(quality)) {
+        shaders.ask_for(quality, quality, ShaderTime::kHeldUp);
+        shaders.work();
+        pictures++;
+    }
+    while (shaders.work()) {}
+    check(shaders.are_enough(), name + ": then all of it is there");
+    const size_t late = graphics.late_shaders().size();
+    shaders.choose(quality);
+    for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
+        const int shader = shaders[static_cast<ShaderSet::Kind>(kind)];
+        check(shader < 0 || graphics.shader_works(shader), name + ": shader " + std::to_string(kind) + " works");
+    }
+    check(shaders.pattern(ShaderSet::kNoise) && shaders.pattern(ShaderSet::kLeaves), name + ": the made pictures are there");
+    check(graphics.late_shaders().size() == late, name + ": no shader is late");
+    printf("%s is there after %d pictures\n", name.c_str(), pictures);
+}
+
+// While a better quality is on its way, what is drawn comes first.
+void test_order(Graphics& graphics) {
+    ShaderSet shaders(graphics);
+    shaders.ask_for(Quality::kSmallest, Quality::kLight, ShaderTime::kHeldUp);
+    while (!shaders.are_enough()) shaders.work();
+    check(shaders.ready(Quality::kSmallest) && !shaders.ready(Quality::kLight), "the present quality is there first");
+    while (shaders.work()) {}
+    check(shaders.ready(Quality::kLight), "and then the better one");
+}
+
+// On the way from one quality to a better one only what is different has to be translated.
+void test_shared(Graphics& graphics) {
+    ShaderSet shaders(graphics);
+    const auto numbers = [&](Quality quality) {
+        shaders.choose(quality);
+        std::vector<int> all;
+        for (int kind = 0; kind < ShaderSet::kKinds; kind++) all.push_back(shaders[static_cast<ShaderSet::Kind>(kind)]);
+        return all;
+    };
+    const std::vector<int> smallest = numbers(Quality::kSmallest), light = numbers(Quality::kLight), full = numbers(Quality::kFull), best = numbers(Quality::kBest);
+    int all = 0, from_smallest = 0, from_light = 0, from_full = 0;
+    for (size_t kind = 0; kind < full.size(); kind++) {
+        all += full[kind] >= 0;
+        from_smallest += full[kind] >= 0 && full[kind] == smallest[kind];
+        from_light += full[kind] >= 0 && full[kind] == light[kind];
+        from_full += full[kind] >= 0 && full[kind] == best[kind];
+    }
+    printf("%d shaders in the full quality, %d of them also in the smallest one, %d in the light one, %d in the best one\n", all, from_smallest, from_light, from_full);
+    check(2 * from_light > all && 2 * from_full > all, "neighbouring qualities have most shaders in common");
 }
 
 // The same when they only say what everything is, and that the colours for that cannot be taken for each other.
@@ -111,7 +201,7 @@ void test_kinds(Graphics& graphics, Quality quality) {
         const int shader = shaders[static_cast<ShaderSet::Kind>(kind)];
         if (shader == before[static_cast<size_t>(kind)]) continue;
         exchanged++;
-        test_shader(graphics, shader, "shader " + std::to_string(kind) + " for the kinds of quality " + std::to_string(static_cast<int>(quality) + 1));
+        test_shader(graphics, shader, "shader " + std::to_string(kind) + " for the kinds of quality " + std::to_string(static_cast<int>(quality) + 1), most_uniforms(quality));
     }
     kinds.end();
     check(exchanged > 12, "the shaders of the scene are exchanged");
@@ -129,6 +219,7 @@ void test_kinds(Graphics& graphics, Quality quality) {
 void test_painted(Graphics& graphics, Quality quality) {
     constexpr int kSide = 8, kColour = 200;
     constexpr float kX = 100, kY = 50, kAmbient = 0.75f;
+    constexpr float kDull[2] = {0, 1};  // what it is made of does not shine
     const Lighting::Patch patch{kX + 24, kY + 8, 64, 1.6};
     const float light = static_cast<float>(patch.light(kX, kY));
     check(light > 0.2f && light < 0.8f, "the lamp lights the place a little");
@@ -146,7 +237,7 @@ void test_painted(Graphics& graphics, Quality quality) {
     skin.width = skin.height = 1;
     skin.rgba = {132, 130, 132, 128};
     const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), structure = graphics.add_texture(skin);
-    const auto draw = [&](bool painted, float open, bool lamp) {
+    const auto draw = [&](bool painted, float open, bool lamp, float everywhere = 0) {
         std::vector<Corner> corners;
         const float u = painted ? Props::kOnCanvas + 2 : 6, v = 4 + static_cast<float>(Modeller::kPlain);
         for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) corners.push_back({kX + static_cast<float>(x), kY + static_cast<float>(y), 0, 0x00ff8080, u, v});
@@ -160,7 +251,10 @@ void test_painted(Graphics& graphics, Quality quality) {
         put(graphics, "KeyFrom", {0, 0, 1});
         put(graphics, "EyeAt", {kX, kY + 100, 200});
         put(graphics, "Strength", {1, 0, 0.08f + 0.92f * open});
+        put(graphics, "Shining", kDull);
         put(graphics, "Patches", {static_cast<float>(patch.x), static_cast<float>(patch.y), 1 / static_cast<float>(patch.reach), lamp ? static_cast<float>(patch.bright) : 0});
+        put(graphics, "Everywhere", {everywhere, everywhere, everywhere});
+        put(graphics, "PatchHues", {patch.hue.red, patch.hue.green, patch.hue.blue});
         put_texture(graphics, "Structure", structure, Graphics::kFiltered);
         graphics.draw_mesh(mesh, 0, 1, texture);
         graphics.set_shader(-1);
@@ -174,6 +268,8 @@ void test_painted(Graphics& graphics, Quality quality) {
     const int seen = draw(false, 0, true), whole = draw(true, 1, false);
     check(std::abs(whole - static_cast<int>(kColour * kAmbient * 0.8f)) <= 3, name + "one sees all of the colour in a lit room: " + std::to_string(whole));
     check(draw(true, 0, false) == 0, name + "nothing of it is left in a dark one");
+    const int some = draw(true, 0, false, 0.25f);
+    check(std::abs(some - whole / 4) <= 3 && draw(true, 1, false, 0.25f) == whole, name + "far away from many lamps one still sees some of it: " + std::to_string(some));
     const int beside = draw(true, 0, true);
     check(seen > 10 && std::abs(beside - seen) * 8 <= seen, name + "beside a lamp it is as bright as the game's picture, about: " + std::to_string(beside) + " and " + std::to_string(seen));
     for (const int one : {texture, target, structure}) graphics.remove_texture(one);
@@ -183,7 +279,7 @@ void test_painted(Graphics& graphics, Quality quality) {
 void test_place(Drawing& drawing) {
     const ShaderSet shaders(drawing.graphics);
     Backdrop backdrop(drawing, shaders);
-    backdrop.open(Quality::kFull, -1, 1);
+    backdrop.shaders(Quality::kFull);
     for (const char* const name : {"night", "night, small", "far mist", "far mist, small", "distant", "breaking clouds"}) test_shader(drawing.graphics, drawing.graphics.find_shader(name), name);
     test_shader(drawing.graphics, drawing.graphics.add_shader("gleam", std::string(kPrecision) + kGleamVertex, std::string(kPrecision) + kGleamFragment), "gleam");
 }
@@ -198,6 +294,9 @@ int main(int count, char** arguments) {
         Drawing drawing;
         if (count > 1 && !load_game(std::string(arguments[1]) + "/game/pictures.droid", game, error)) return printf("%s\n", error.c_str()), 1;
         if (!(count > 1 ? drawing.start(game, test::find, error) : drawing.graphics.start(test::find, error))) return printf("%s\n", error.c_str()), 1;
+        test_order(drawing.graphics);
+        test_shared(drawing.graphics);
+        for (int quality = 0; quality < kQualities; quality++) test_waiting(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));

@@ -111,8 +111,10 @@ constexpr Flora kFloras[] = {
     area({wild(Tree::kReeds, 1, 0, 15.5, 6.0), {{{0.030f, 0.130f, 0.100f}, {0.130f, 0.350f, 0.200f}, {0.470f, 0.640f, 0.290f}, {0.500f, 0.680f, 0.420f}}}, 0.72,
           {{{0.500f, 0.340f, 0.050f}, {0.840f, 0.660f, 0.140f}, {0.970f, 0.880f, 0.400f}, {0.700f, 0.440f, 0.080f}}}, {0.8, 0, 0.14, 0.86, Moss::kSlime, 0.2, true}}),
     // 6: the village, where all that grows gets sun and water
-    area({crown(4.6, 6.9, 5.6, 4.7, 5, 0, LeafForm::kPointed), {{{0.090f, 0.290f, 0.060f}, {0.250f, 0.520f, 0.130f}, {0.560f, 0.740f, 0.260f}, {0.700f, 0.820f, 0.440f}}}, 2.2,
-          {{{0.460f, 0.200f, 0.360f}, {0.760f, 0.440f, 0.620f}, {0.940f, 0.740f, 0.840f}, {0.950f, 0.760f, 0.260f}}}, {1, 0.32, 0.18, 0.18, Moss::kFresh, 0.6, false, true}}),
+    // Its soil is dark, so its bushes are lighter than others, and so are the balls in their tubs.
+    area({crown(4.6, 6.9, 5.6, 4.7, 5, 0, LeafForm::kPointed), {{{0.180f, 0.430f, 0.100f}, {0.370f, 0.650f, 0.180f}, {0.680f, 0.840f, 0.340f}, {0.780f, 0.880f, 0.520f}}}, 2.2,
+          {{{0.460f, 0.200f, 0.360f}, {0.760f, 0.440f, 0.620f}, {0.940f, 0.740f, 0.840f}, {0.950f, 0.760f, 0.260f}}}, {1, 0.32, 0.18, 0.18, Moss::kFresh, 0.6, false, true, true},
+          kNeedleColours, {{{0.140f, 0.350f, 0.180f}, {0.290f, 0.590f, 0.290f}, {0.600f, 0.820f, 0.450f}, {0.660f, 0.850f, 0.550f}}}, 1.9}),
     // 7: the desert. Thick leaves that keep their water
     area({wild(Tree::kRosette, 8.6, 0.36, 0, 6.0), {{{0.100f, 0.200f, 0.170f}, {0.270f, 0.460f, 0.390f}, {0.640f, 0.740f, 0.560f}, {0.860f, 0.800f, 0.560f}}}, 1.95,
           {{{0.500f, 0.180f, 0.060f}, {0.860f, 0.400f, 0.140f}, {0.980f, 0.680f, 0.340f}, {0.500f, 0.220f, 0.080f}}}, {0.35, 0.9, 0, 0, Moss::kDry}}),

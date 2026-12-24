@@ -42,7 +42,20 @@ void Backdrop::open(Quality quality, int sprite, double unit) {
         graphics_.reset_target();
         graphics_.set_settings(before);
     }
-    if (distant_ >= 0) return;
+}
+
+void Backdrop::close() {
+    if (coarse_) graphics_.remove_texture(coarse_);
+    coarse_ = 0;
+}
+
+std::vector<int> Backdrop::shaders(Quality quality) {
+    if (distant_ < 0) add_shaders();
+    const bool is_lit = quality != Quality::kSmallest;
+    return {night_[is_lit], mist_[is_lit], distant_, breaking_};
+}
+
+void Backdrop::add_shaders() {
     // Graphics only keeps views of the texts.
     static const std::string kVertex = std::string(kPrecision) + kPlainVertex, kSmaller = std::string("#define SMALL\n") + kPrecision;
     static const std::string kNights[2] = {kSmaller + kNightFragment, std::string(kPrecision) + kNightFragment};
@@ -54,11 +67,6 @@ void Backdrop::open(Quality quality, int sprite, double unit) {
     }
     distant_ = graphics_.add_shader("distant", kVertex.c_str(), kDistant.c_str());
     breaking_ = graphics_.add_shader("breaking clouds", kVertex.c_str(), kBreaking.c_str());
-}
-
-void Backdrop::close() {
-    if (coarse_) graphics_.remove_texture(coarse_);
-    coarse_ = 0;
 }
 
 TiltedCamera::Point Backdrop::find(const TiltedCamera& camera, const TiltedCamera& home, double distance, double across, double down) {

@@ -128,6 +128,7 @@ void main() {
         else if (i < 4) share.y += much;
     }
     ground.zw = share / max(dot(sum, vec3(0.35, 0.5, 0.15)), 0.001);
+    sum += sun_on(root) * mix(open, 1.0, 0.6);
     shed = vec4(sum, dot(normal, KeyFrom) * mix(open, 1.0, 0.4));
 }
 )";
@@ -186,8 +187,11 @@ vec4 petals() {
     // Five of them. In the rain they are half closed.
     float own = on.z, close = 0.42 * Rain;
     vec2 at = vec2(on.x / (1.0 - close * (0.9 - 0.5 * on.y)), on.y - close * 0.35);
-    float far = length(at), petal = 0.70 + 0.28 * cos(atan(at.y, at.x) * 5.0 + on.w * 6.0 * (1.0 - Rain) - 1.57 * Rain);
+    float far = length(at), turn = atan(at.y, at.x) * 5.0 + on.w * 6.0 * (1.0 - Rain) - 1.57 * Rain, middle = abs(cos(turn * 0.5));
+    // When it is dry they are round, with a fold along the middle of each and dark gaps between them.
+    float petal = mix(0.44 + 0.54 * sqrt(middle), 0.70 + 0.28 * cos(turn), Rain);
     vec3 colour = own < 0.6 ? vec3(0.98, 0.97, 0.92) : own < 0.82 ? vec3(0.98, 0.66, 0.74) : vec3(0.60, 0.74, 0.98);
+    colour *= mix((0.66 + 0.34 * smoothstep(0.15, 0.6, middle)) * (0.92 + 0.10 * on.y - 0.10 * smoothstep(0.90, 1.0, middle)), 1.0, Rain);
     colour = mix(colour * (0.70 + 0.36 * far), vec3(0.98, 0.78, 0.24), 1.0 - smoothstep(0.22, 0.32, length(at + vec2(0.0, close * 0.5))));
     return vec4(colour, clamp((petal - far) * card.x * Canvas.z + 0.5, 0.0, 1.0));
 }
@@ -276,7 +280,8 @@ vec4 lying() {
     if (card.w > 41.5) {
         // A leaf of a bush, or a petal
         float green = step(card.w, 42.5), beside = mix(sqrt(max(1.0 - along * along, 0.0)) * (0.80 - 0.20 * along), (1.0 - along * along) * (0.92 - 0.25 * along), green);
-        vec3 tint = mix(mix(vec3(0.54, 0.41, 0.70), vec3(0.74, 0.72, 0.95), on.z), mix(vec3(0.10, 0.38, 0.13), vec3(0.34, 0.66, 0.26), on.z), green);
+        vec3 petal = on.z < 0.5 ? mix(vec3(0.54, 0.41, 0.70), vec3(0.74, 0.72, 0.95), on.z * 2.0) : on.z < 0.8 ? mix(vec3(0.74, 0.25, 0.20), vec3(0.94, 0.62, 0.56), on.z * 3.33 - 1.66) : vec3(0.88, 0.62, 0.20);
+        vec3 tint = mix(petal, mix(vec3(0.10, 0.38, 0.13), vec3(0.34, 0.66, 0.26), on.z), green);
         return vec4(tint * (0.80 + 0.26 * smoothstep(0.02, 0.16, abs(on.x)) + 0.14 * along), clamp((beside - abs(on.x)) * size + 0.5, 0.0, 1.0));
     }
     if (card.w > 40.5) {
@@ -319,6 +324,7 @@ varying vec4 ground;
 varying vec4 shed;
 varying vec4 air;
 uniform float Level;     // whether it grows on a level floor, and not on top of a wall
+uniform vec4 SunFall;    // the last: how much a shadow takes of the main light
 uniform sampler2D Shadow;
 uniform sampler2D Noise;
 uniform float Time;
@@ -334,9 +340,9 @@ void main() {
     float up = clamp(on.y, 0.0, 1.0);
     vec3 colour = toned(seen.rgb, vec3(1.0)) * (1.0 + 0.20 * air.y * up);
     vec4 dark = texture2D(Shadow, ground.xy) * Level;
-    float key = let_through(shed.a * (1.0 - 0.94 * dark.a), air.zw, Time) * moonlight(air.zw);
+    float key = let_through(shed.a * (1.0 - SunFall.w * dark.a), air.zw, Time) * moonlight(air.zw);
     vec3 much = Ambient * (air.x * (1.0 - 0.30 * dark.a)) + Key * key + shed.rgb * (1.0 - dot(ground.zw, dark.gb));
-    much = limited(much * (1.0 - 0.45 * dark.r));
+    much = limited(much) * (1.0 - 0.45 * dark.r);
     // Wet blades show the sky, most of all while they lean.
     colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * Rain * min(0.35 + 0.5 * air.y, 1.0));
     gl_FragColor = shown(shoulder(colour * (much + glows)), seen.a);

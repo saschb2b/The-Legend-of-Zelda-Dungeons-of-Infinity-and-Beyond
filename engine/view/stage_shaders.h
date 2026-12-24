@@ -21,10 +21,18 @@ float rays(float turn, float far, float count, float seed, float thin) {
     float ray = edge(wide * 0.35, wide, side) * edge(0.30 * (0.4 + b), 0.42 + 0.55 * b, far);
     return ray * (0.68 + 0.32 * sin(Kind.y * (0.02 + 0.03 * a) + b * 6.2832)) * step(0.25, b);
 }
-// How wide a course of stones is open, which is so many away from the middle.
-float gap(float course, float at) {
-    float round = sqrt(max(1.0 - course * course * 0.045, 0.0)), left = round * (0.60 + 0.36 * chance(course + 11.0)), right = round * (0.60 + 0.36 * chance(course + 29.0));
-    return smoothstep(-0.07, 0.07, at + left) * edge(-0.07, 0.07, at - right) * step(0.05, round);
+// The rim of a hole that has broken into a vault has eleven corners, none like the other, and is straight between them.
+float moved(float corner) { return 0.6 * chance(corner + 11.0); }
+vec2 corner(float at) {
+    float one = mod(at, 11.0), turn = (one + moved(one)) * 0.571199 - 3.141593;
+    return vec2(cos(turn), sin(turn)) * (0.64 + 0.30 * chance(one + 29.0));
+}
+// How far inside of it a place is.
+float inside(vec2 way) {
+    float turn = atan(way.y, way.x) * 1.750704 + 5.5, at = floor(turn);
+    at -= step(fract(turn), moved(mod(at, 11.0)));
+    vec2 from = corner(at), along = corner(at + 1.0) - from, to = way - from;
+    return (along.x * to.y - along.y * to.x) / length(along);
 }
 void main() {
     vec2 way = place * 2.0 - 1.0;
@@ -42,11 +50,9 @@ void main() {
         vec2 there = Kind.w > 0.5 ? place.yx : place;
         if (Cast.x + Cast.y > 0.0) much *= 1.0 - min(dot(texture2D(Shadow, OnFloor.xy + there * OnFloor.zw).gb, Cast) * 1.2, 1.0);
     } else if (Kind.x < 3.5) {
-        // It is high up, so that its edge is soft. A grate has as many bars as those of the sewers (floor_light_shaders.h). Where there are none,
-        // stones have fallen out of the courses of the vault, in one more than in the other.
+        // It is high up, so that its edge is soft. A grate has as many bars as those of the sewers (floor_light_shaders.h).
         vec2 bars = 0.22 + 0.78 * smoothstep(0.05, 0.15, abs(fract(way * 2.0) - 0.5));
-        float down = way.y * 5.0 + 0.5, course = floor(down);
-        much = Kind.z > 0.5 ? edge(0.79, 0.93, far) * bars.x * bars.y : mix(gap(course - 0.5, way.x), gap(course + 0.5, way.x), smoothstep(0.30, 0.70, fract(down)));
+        much = Kind.z > 0.5 ? edge(0.79, 0.93, far) * bars.x * bars.y : smoothstep(-0.05, 0.08, inside(way));
     } else if (Kind.x < 5.5) {
         bool falls = Kind.x < 4.5;
         float side = way.x / (falls ? 1.0 - 0.16 * up : 0.45 + 0.55 * up), round = max(1.0 - side * side, 0.0);
@@ -62,7 +68,7 @@ void main() {
         // is there keeps its colours.
         float is_free = step(1.5, Kind.z), holder = step(0.5, Kind.z) * (1.0 - is_free) * max(smoothstep(-0.02, 0.14, way.y) * edge(0.10, 0.24, abs(way.x)), 0.85 * smoothstep(-0.10, 0.50, way.y));
         vec3 pale = mix(shine, vec3(max(shine.r, max(shine.g, shine.b))), 0.45);
-        shine = (shine * (0.75 * broad) + pale * (0.9 * thin)) * (smoothstep(0.03 + 0.15 * is_free, 0.16 + 0.24 * is_free, far) * (1.0 - 0.80 * holder))
+        shine = (shine * (0.75 * broad) + pale * ((0.9 - 0.65 * is_free) * thin)) * (smoothstep(0.03 + 0.09 * is_free, 0.16 + 0.44 * is_free, far) * (1.0 - 0.80 * holder))
               + pale * (exp(far * far * -42.0) * (1.0 - 0.75 * holder) * (1.0 - is_free));
         much = 1.0;
     } else if (Kind.x < 7.5) {
@@ -84,25 +90,41 @@ void main() {
 constexpr const char* kStaged = R"(
 uniform vec4 Spot;      // that place in the picture, and 1 / how far its light reaches to the sides and up and down
 uniform vec4 Outside;   // what the colours are multiplied with where it ends, and in which part of its reach it fades
-uniform vec4 Beside;    // how blurred and how grey they are there, how much longer red stays, and how far everything is turned
+uniform vec3 Beside;    // how blurred and how grey they are there, and how much longer red stays
 uniform vec4 Veil;      // the light that swallows the picture from that place on, and how much of it
 uniform vec3 VeilEdge;  // from where to where it ends, in the same measure, and how bright it is in the middle of all this
+uniform vec4 Squares;   // how many squares there are across and down, how far four of them have become one, and how far the picture has fallen into them
+uniform vec3 Gone;      // how many of them have gone out, how deep their edges are, and how far each has only one colour
 float away = 0.0, spread = 0.0;  // from the middle: 0 in the light and 1 where it ends
-vec2 turned(vec2 at) {
+float falls = 0.0, lit = 1.0;    // how far this place has fallen into a square, and how much light that has
+// The furthest go out first, and each a little before or after those beside it.
+float light_of(vec2 one, vec2 middle) {
+    float near = 1.0 - min(length(middle * vec2(256.0, 224.0)) / 190.0, 1.0);
+    float gone = clamp(Gone.x * 2.2 - 0.85 * near - 0.35 * fract(dot(one, vec2(0.7549, 0.5698))), 0.0, 1.0);
+    return 1.0 - gone * gone;
+}
+// Which edge of a square this is, from -1 to 1 both ways, and 0 between them.
+vec2 edge_of(vec2 part, float wide) { return sign(part - 0.5) * smoothstep(0.5 - wide, 0.5, abs(part - 0.5)); }
+// What is seen at a place: that itself, or the middle of its square.
+vec2 seen_from(vec2 at) {
     vec2 way = at - Spot.xy;
     spread = length(way * Spot.zw);
     away = smoothstep(1.0 - Outside.w, 1.0, spread);
-    if (Beside.w == 0.0) return at;
-    float far = length(way * vec2(1.143, 1.0)), by = Beside.w * far * (1.0 - far * 0.5), across = sin(by), along = cos(by);
-    way.x *= 1.143;
-    way = vec2(way.x * along - way.y * across, way.x * across + way.y * along) * (1.0 - 0.35 * abs(Beside.w) * far);
-    way.x /= 1.143;
-    return Spot.xy + way;
+    if (Squares.w <= 0.0) return at;
+    vec2 far = way * vec2(256.0, 224.0), fine = way * Squares.xy, wide = fine * 0.5, one = floor(fine), four = floor(wide);
+    vec2 of_one = (one + 0.5) / Squares.xy, of_four = (four + 0.5) * 2.0 / Squares.xy;
+    float pixels = length(far);
+    falls = Squares.w * smoothstep(11.0, 19.0, pixels);
+    // They are cut like small stones, and the light comes from the middle.
+    vec2 edge = mix(edge_of(fine - one, 0.30), edge_of(wide - four, 0.15), Squares.z);
+    lit = mix(light_of(one, of_one), light_of(four, of_four), Squares.z) * (1.0 - Gone.y * dot(edge, far) / max(pixels, 1.0));
+    lit = mix(1.0, lit, falls);
+    return Spot.xy + mix(way, mix(of_one, of_four, Squares.z), falls);
 }
 vec3 staged(vec3 colour) {
     colour = mix(colour, vec3(dot(colour, vec3(0.299, 0.587, 0.114))), Beside.y * away);
     vec3 gone = vec3(mix(away, away * away, Beside.z), away, mix(away, sqrt(away), Beside.z));
-    colour *= mix(vec3(VeilEdge.z), Outside.rgb, gone);
+    colour *= mix(vec3(VeilEdge.z), Outside.rgb, gone) * lit;
     // What is bright anyway gets white first.
     float veil = Veil.a * (1.0 - smoothstep(VeilEdge.x, VeilEdge.y, spread));
     return min(colour * (1.0 + 1.4 * veil) + Veil.rgb * (veil * veil), 1.0);

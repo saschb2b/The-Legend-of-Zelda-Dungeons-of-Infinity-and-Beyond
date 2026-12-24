@@ -10,15 +10,17 @@ namespace beyond {
 
 enum class ThingShape : uint8_t { kNone, kPot, kSkull, kBlock, kPlate, kSpikes, kTorch, kSwitch, kOrb,
                                   kCartAlong, kCartAlongShaken, kCartAcross, kCartAcrossShaken, kTent, kFirewood, kCabinet,
-                                  kPokerCabinet, kClawMachine, kPopMachine, kPoolTable, kRoller, kStoreSign, kHouseDoor };
-constexpr int kThingShapes = 23;
+                                  kPokerCabinet, kClawMachine, kPopMachine, kPoolTable, kRoller, kStoreSign, kHouseDoor, kSign, kKeyBlock, kGemRock,
+                                  kPinball, kRacer, kRacerSeat, kDanceStage, kBallRain, kRoundTable, kSmallTable, kStool, kPrizes, kFairyPost,
+                                  kArcadePorch, kTelevision };
+constexpr int kThingShapes = 38;
 
 // Into how many pieces a quarter of a circle is cut, in the full quality and in the lighter ones.
 constexpr int kFineShapes = 6, kCoarseShapes = 2;
 
-// Adds one whose picture stands at that place, in such a detail. A roller has its own function, and so do the signs and doors of the village
-// (village_signs.h).
-void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces& to);
+// Adds one whose picture stands at that place, in such a detail. For some it matters which frame of its sprite that is. A roller has its own
+// function, and so do the signs and doors of the village (village_signs.h).
+void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces& to, int frame = 0);
 // It has spikes and lies along the longer side of its picture. `turned` is from 0 to 1, for a quarter of a turn.
 // Its picture has two frames.
 void add_roller(double wide, double deep, double turned, int frame, const SolidPlace& place, int detail, ShapeFaces& to);

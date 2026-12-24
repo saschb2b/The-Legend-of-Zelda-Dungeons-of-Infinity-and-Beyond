@@ -78,13 +78,17 @@ void main() {
     vec2 square = (here * 4.0 + (w + e + n + s) * 2.0 + nw + ne + sw + se).rg * (81.0 / 16.0);
     // A ball's normal is the way from its middle, and half the slope of the square of its height is that way.
     vec3 part = normalize(vec3(across.x, down.x, sqrt(square.x) * 2.0 + 1.4)), whole = normalize(vec3(across.y, down.y, sqrt(square.y) * 2.0 + 1.4));
-    vec2 slope = part.xy * (0.7 * smoothstep(0.5, 3.0, square.x)) + whole.xy * 0.75;
-    gl_FragColor = vec4(clamp(slope, -1.0, 1.0) * 0.5 + 0.5, clamp(sqrt(square.x) / 5.0, 0.0, 1.0), here.a);
+    // A hair, a spark in an eye or a stud is too small for a slope. It looks at the eye, or the shade between the parts would swallow it.
+    float small = here.b * (1.0 - smoothstep(0.4, 1.0, here.r * 81.0));
+    vec2 slope = (part.xy * (0.7 * smoothstep(0.5, 3.0, square.x)) + whole.xy * 0.75) * (1.0 - 0.7 * small);
+    gl_FragColor = vec4(clamp(slope, -1.0, 1.0) * 0.5 + 0.5, clamp(sqrt(square.x) / 5.0 + small, 0.0, 1.0), here.a);
 }
 )";
 
-// The colours. A black line at the edge takes on a dark tone of what it surrounds, one between two parts only a little of it.
+// The colours. A black line at the edge takes on a dark tone of what it surrounds, one between two parts only a little of it, and both that of
+// the shade in this place.
 constexpr const char* kPaintFragment = R"(
+uniform vec3 Shade;     // its strongest part is 1
 #ifdef SMALL
 float is_solid(vec2 aside) { return smoothstep(0.24, 0.32, brightest(at(aside))); }
 #else
@@ -127,7 +131,8 @@ void main() {
         outside = edge;
     }
     vec3 beside = sum.rgb / max(sum.a, 0.01);
-    vec3 line = mix(max(here.rgb * 0.80, beside * 0.21), max(here.rgb * 0.55, beside * 0.42), outside);
+    vec3 line = mix(max(here.rgb * 0.80, beside * 0.21), max(here.rgb * 0.55, beside * 0.32), outside);
+    line = mix(line, Shade * brightest(vec4(line, 0.0)), 0.6);
     gl_FragColor = vec4(mix(here.rgb, line, (1.0 - is_solid(vec2(0.0))) * min(sum.a, 1.0)), here.a);
 }
 )";

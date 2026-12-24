@@ -53,6 +53,26 @@ void Particles::slide(Particle& particle, const Ground& ground, float x, float y
     particle.down = steep > 0 ? down / steep * kFast : kFast;
 }
 
+// What falls into water is gone, and a ring opens there.
+void Particles::sink(Particle& particle, const Colour& colour) {
+    constexpr float kLargest = 9;
+    Particle ring;
+    ring.shape = Particle::kRing;
+    ring.light = Particle::kShines;
+    ring.seed = Particle::kWave;
+    ring.depth = particle.depth;
+    ring.waits = particle.waits;
+    ring.x = particle.x;
+    ring.y = particle.y;
+    ring.z = particle.z + 0.4f;
+    ring.size = std::min(2.5f + 2.2f * particle.size, kLargest);
+    ring.life = 18 + static_cast<int>(2 * ring.size);
+    ring.fades = 0.85f;
+    ring.strength = 0.45f;
+    ring.colour = ring.last = colour;
+    particle = ring;
+}
+
 // False when it is over.
 bool Particles::move(Particle& particle, const Ground& ground, const Air& air) {
     if (++particle.age <= 0) return true;
@@ -88,6 +108,14 @@ bool Particles::move(Particle& particle, const Ground& ground, const Air& air) {
         if (z <= high && high <= particle.z + kStep) {
             z = high;
             const bool lies = high < (low ? kLowerFloor : 0) + kStep;
+            Colour ring;
+            if (lies && particle.shape != Particle::kLeaf && ground.water && ground.water(ground.self, x, y, ring)) {
+                particle.x = x;
+                particle.y = y;
+                particle.z = z;
+                sink(particle, ring);
+                return true;
+            }
             if (!lies) slide(particle, ground, x, y);
             particle.rests = lies && (particle.up > -kSlowest || particle.bounce <= 0);
             particle.up *= -particle.bounce;
@@ -99,6 +127,7 @@ bool Particles::move(Particle& particle, const Ground& ground, const Air& air) {
         particle.under = high;
         particle.depth.low = low;
         if (low && z < -1) particle.depth.level = 0;  // it fell over the edge of the upper floor
+        if (particle.rests) particle.depth.level = particle.depth.on_floor();
     }
     particle.x = x;
     particle.y = y;

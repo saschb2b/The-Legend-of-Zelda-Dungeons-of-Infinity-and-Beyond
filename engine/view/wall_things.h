@@ -1,4 +1,4 @@
-// Draws the lights and curtains on the walls of dungeons (wall_pictures.h). The picture that the game draws of each lies on the canvas of
+// Draws the lights, curtains and signs on the walls of rooms (wall_pictures.h). The picture that the game draws of each lies on the canvas of
 // the flat pictures, and its body shows it.
 #pragma once
 

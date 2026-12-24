@@ -10,6 +10,7 @@
 
 #include "draw/graphics.h"
 #include "view/cells.h"
+#include "view/ground_form.h"
 #include "view/walls.h"
 
 namespace beyond {
@@ -41,6 +42,7 @@ struct Relief {
     bool sky = false;                 // nothing closes the room's top edge
     bool meadow = false;              // it lies under the open sky, and its walls are cliffs with grass on them
     bool tall = false;                // it has only the lower floor. Its walls rise from there
+    int wall_kind = -1;               // of dungeon that its walls belong to (wall_styles.h)
     std::vector<Stairs> stairs;
     std::vector<Part> parts;
     // Four for each quad. Red and green are x and y of the normal, blue is the light from above, alpha how much of all light is there.
@@ -52,12 +54,15 @@ struct Relief {
     // Of a room with walls that stand straight:
     std::unique_ptr<const Walls> walls;
     std::unique_ptr<const Walls> below;  // those around its lower floor, if it has both
+    GroundForm forms[2];                 // what lies on the lower floor and on the upper one
     // Of slopes:
     std::vector<float> heights;       // of the upper floor at every corner of a tile, row by row
     std::vector<float> depths;        // of the lower floor. Empty if the room has none
 
     // Height of the model at a point of the room. That of the lower floor if `deep`, and on every stair.
     double height_at(double at_x, double at_y, bool deep) const;
+    // And how high sand or a carpet lies over that. Feet stand on it.
+    double ground_at(double at_x, double at_y, bool deep) const;
     // How far everything that stands there rises over this floor.
     double rise_at(double at_x, double at_y, bool deep) const;
     // Where the model has what the flat picture shows on a wall of this floor. False if that is not on a wall.

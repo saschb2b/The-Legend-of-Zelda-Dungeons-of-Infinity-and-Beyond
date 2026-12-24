@@ -3,11 +3,16 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "system_checks.h"
+#include "view/arcade_scenes.h"
+#include "view/atlas.h"
 #include "view/chest.h"
 #include "view/forms.h"
+#include "view/paint_box.h"
+#include "view/props.h"
 #include "view/thing_shapes.h"
 
 using namespace beyond;
@@ -20,7 +25,9 @@ const char* name_of(ThingShape shape) {
     constexpr const char* kNames[kThingShapes] = {
         "nothing", "a pot", "a skull", "a block", "a plate", "spikes", "a torch", "a switch", "an orb",
         "a cart that rolls away", "the same, shaken", "a cart that rolls to the side", "the same, shaken", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
-        "a pop machine", "a pool table", "a roller", "a sign", "a door",
+        "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
+        "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
+        "a television",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -36,6 +43,9 @@ bool has_gaps(ThingShape shape) {
         case ThingShape::kFirewood:
         case ThingShape::kPokerCabinet:
         case ThingShape::kPoolTable:
+        case ThingShape::kPinball:
+        case ThingShape::kFairyPost:
+        case ThingShape::kTelevision:
         case ThingShape::kRoller: return true;
         default: return false;
     }
@@ -46,8 +56,26 @@ ShapeFaces make(const Form& form, int detail) {
     place.rows = form.rows();
     ShapeFaces faces;
     if (form.shape == ThingShape::kRoller) add_roller(form.width, form.height, static_cast<double>(form.turned) / Form::kTurns, form.frame, place, detail, faces);
-    else add_shape(form.shape, place, detail, faces);
+    else add_shape(form.shape, place, detail, faces, form.frame);
     return faces;
+}
+
+// A part of some pictures is drawn again on the canvas (arcade_scenes.h).
+bool is_on_front(const Corner& corner) {
+    constexpr double kNear = 0.05;
+    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle}) {
+        const Area& all = ArcadeScenes::all_of(front);
+        const Modeller::Picture there = ArcadeScenes::front(front, {static_cast<double>(all.x), static_cast<double>(all.y), static_cast<double>(all.x + all.width), static_cast<double>(all.y + all.height)});
+        if (corner.u > there.left - kNear && corner.u < there.right + kNear && corner.v > there.top - kNear && corner.v < there.bottom + kNear) return true;
+    }
+    return false;
+}
+
+// It shows its picture, or has the colour of one pixel of that or of the paint box (modeller.h, paint_box.h).
+bool is_on(const Corner& corner, const Form& form) {
+    const double row = corner.v >= Modeller::kPlain ? corner.v - Modeller::kPlain : corner.v, column = corner.u - Props::kOnCanvas;
+    if (column >= 0) return is_on_front(corner) || (column < PaintBox::kColours * PaintBox::kField && row > Atlas::kPaints && row < Atlas::kPaints + PaintBox::kField);
+    return corner.u > 0 && corner.u < form.width && row > 0 && row < form.rows();
 }
 
 double way(uint32_t colour, int byte) { return (static_cast<double>(colour >> 8 * byte & 0xff) - 128) / 127; }
@@ -55,7 +83,7 @@ double way(uint32_t colour, int byte) { return (static_cast<double>(colour >> 8 
 // What the camera sees of a body, in small cells.
 class Picture {
 public:
-    explicit Picture(const std::vector<Corner>& corners) : cells_(kSide * kSide) {
+    explicit Picture(const std::vector<Corner>& corners) : cells_(kColumns * kRows) {
         for (size_t i = 0; i + 3 < corners.size(); i += 4) {
             draw(corners[i], corners[i + 1], corners[i + 2]);
             draw(corners[i + 1], corners[i + 3], corners[i + 2]);
@@ -65,13 +93,13 @@ public:
     int holes() const {
         int found = 0;
         const auto is_covered = [&](int column, int row, int across, int down) {
-            for (; column >= 0 && row >= 0 && column < kSide && row < kSide; column += across, row += down) {
+            for (; column >= 0 && row >= 0 && column < kColumns && row < kRows; column += across, row += down) {
                 if (at(column, row).nearest > -kFar) return true;
             }
             return false;
         };
-        for (int row = 0; row < kSide; row++) {
-            for (int column = 0; column < kSide; column++) {
+        for (int row = 0; row < kRows; row++) {
+            for (int column = 0; column < kColumns; column++) {
                 found += at(column, row).nearest <= -kFar && is_covered(column, row, 1, 0) && is_covered(column, row, -1, 0) &&
                     is_covered(column, row, 0, 1) && is_covered(column, row, 0, -1);
             }
@@ -87,7 +115,7 @@ public:
     }
 
 private:
-    static constexpr int kSide = 240;
+    static constexpr int kColumns = 560, kRows = 320;
     static constexpr double kFine = 0.2;
     struct Cell {
         double last = -kFar, nearest = -kFar;
@@ -96,22 +124,22 @@ private:
         double x, y, near;
     };
     static Spot spot(const Corner& corner) {
-        return {static_cast<double>(corner.x) + 2, corner.y * kTowardsZ - corner.z * kTowardsY + 42, corner.y * kTowardsY + corner.z * kTowardsZ};
+        return {static_cast<double>(corner.x) + 2, corner.y * kTowardsZ - corner.z * kTowardsY + 58, corner.y * kTowardsY + corner.z * kTowardsZ};
     }
-    const Cell& at(int column, int row) const { return cells_[static_cast<size_t>(row * kSide + column)]; }
+    const Cell& at(int column, int row) const { return cells_[static_cast<size_t>(row * kColumns + column)]; }
 
     void draw(const Corner& a, const Corner& b, const Corner& c) {
         const Spot p = spot(a), q = spot(b), r = spot(c);
         const double area = (q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y);
         if (std::fabs(area) < 1e-6) return;
-        const auto first = [](double value) { return std::clamp(static_cast<int>(value / kFine) - 1, 0, kSide - 1); };
-        for (int row = first(std::min({p.y, q.y, r.y})); row <= first(std::max({p.y, q.y, r.y}) + 2 * kFine); row++) {
-            for (int column = first(std::min({p.x, q.x, r.x})); column <= first(std::max({p.x, q.x, r.x}) + 2 * kFine); column++) {
+        const auto first = [](double value, int cells) { return std::clamp(static_cast<int>(value / kFine) - 1, 0, cells - 1); };
+        for (int row = first(std::min({p.y, q.y, r.y}), kRows); row <= first(std::max({p.y, q.y, r.y}) + 2 * kFine, kRows); row++) {
+            for (int column = first(std::min({p.x, q.x, r.x}), kColumns); column <= first(std::max({p.x, q.x, r.x}) + 2 * kFine, kColumns); column++) {
                 const double x = (column + 0.5) * kFine, y = (row + 0.5) * kFine;
                 const double second = ((x - p.x) * (r.y - p.y) - (r.x - p.x) * (y - p.y)) / area,
                     third = ((q.x - p.x) * (y - p.y) - (x - p.x) * (q.y - p.y)) / area;
                 if (second < 0 || third < 0 || second + third > 1) continue;
-                Cell& cell = cells_[static_cast<size_t>(row * kSide + column)];
+                Cell& cell = cells_[static_cast<size_t>(row * kColumns + column)];
                 cell.last = p.near + (q.near - p.near) * second + (r.near - p.near) * third;
                 cell.nearest = std::max(cell.nearest, cell.last);
             }
@@ -123,7 +151,7 @@ private:
 
 void test_body(const Form& form, int detail) {
     const ShapeFaces faces = make(form, detail);
-    const std::string who = std::string(name_of(form.shape)) + " in " + std::to_string(detail) + " pieces: ";
+    const std::string who = std::string(name_of(form.shape)) + " (" + std::to_string(form.frame) + ") in " + std::to_string(detail) + " pieces: ";
     check(!faces.seen.empty() && !faces.behind.empty() && !faces.mirrored.empty(), who + "it has all its sides");
     check(faces.seen.size() % 4 == 0 && faces.behind.size() % 4 == 0 && faces.mirrored.size() % 4 == 0, who + "of four corners each");
     check(faces.feet.size() == 1, who + "it stands on the floor");
@@ -135,7 +163,7 @@ void test_body(const Form& form, int detail) {
             lowest = std::min<double>(lowest, corner.z), highest = std::max<double>(highest, corner.z);
             left = std::min<double>(left, corner.x), right = std::max<double>(right, corner.x);
             back = std::min<double>(back, corner.y), front = std::max<double>(front, corner.y);
-            inside = inside && corner.u > 0 && corner.u < form.width && corner.v > 0 && corner.v < form.rows();
+            inside = inside && is_on(corner, form);
         }
     };
     look(faces.seen);
@@ -150,7 +178,8 @@ void test_body(const Form& form, int detail) {
     }
     check(inside, who + "it shows its picture and nothing beside it");
     check(turned, who + "what the camera sees turns to it");
-    check(std::fabs(lowest) < 0.01 && highest > 6 && highest < form.rows() + 2, who + "it stands on the floor and is as high as it looks");
+    const double thin = form.shape == ThingShape::kSign ? 2 : 0;  // the camera sees less of what is thin and high
+    check(std::fabs(lowest) < 0.01 && highest > 6 && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
     const double aside = form.shape == ThingShape::kRoller ? 2.5 : 0.5;  // its spikes
     check(left > -aside && right < form.width + aside && front < 2.5 && back > -form.rows() - aside, who + "and it stays on its place");
     const Picture picture(faces.seen);
@@ -168,8 +197,8 @@ void test_forms() {
             continue;
         }
         shaped++;
-        // Those have a test of their own (view_houses.cpp).
-        if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor) continue;
+        // Those have a test of their own (view_houses.cpp), or only show what a house looks like behind them.
+        if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor || form.shape == ThingShape::kArcadePorch) continue;
         check(form.count_parts() == 0 && form.rows() > 0 && form.rows() <= form.height, std::string(form.object) + " has a foot in its picture");
         for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form, detail);
         const Form sold = form_with_price(form);
@@ -183,6 +212,25 @@ void test_forms() {
 double top_of(const ShapeFaces& faces) {
     const auto lower = [](const Corner& a, const Corner& b) { return a.z < b.z; };
     return std::max_element(faces.seen.begin(), faces.seen.end(), lower)->z;
+}
+
+// What stands on the box of a block with spikes is seen before it, and behind it by whoever looks up from below.
+void test_spike_block() {
+    for (const Form& form : kFormTable) {
+        if (form.shape != ThingShape::kSpikes) continue;
+        const ShapeFaces faces = make(form, kFineShapes);
+        // The box shows another pixel of the picture than the rest.
+        const auto changes = [](const std::vector<Corner>& corners, bool is_box) {
+            int count = 0;
+            for (size_t i = 0; i < corners.size(); i += 4) {
+                const bool was = std::exchange(is_box, corners[i].u < 5);
+                count += was != is_box;
+            }
+            return count;
+        };
+        check_same(changes(faces.seen, true), 1, "the spikes of a block are drawn after its box");
+        check_same(changes(faces.mirrored, false), 1, "and before it in a mirror below");
+    }
 }
 
 void test_carts() {
@@ -272,6 +320,7 @@ void test_rollers() {
 int main() {
     test_forms();
     test_chests();
+    test_spike_block();
     test_carts();
     test_rollers();
     test_place();

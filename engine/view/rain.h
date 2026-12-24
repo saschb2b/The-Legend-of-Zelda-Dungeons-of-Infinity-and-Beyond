@@ -57,7 +57,8 @@ public:
     // Somebody in the rain, as the flat picture shows them: the middle and the lowest row, half as wide as they are, and how tall.
     struct Body {
         float x = 0, foot = 0, half = 6, tall = 16;
-        float y = 0, z = 0;                   // where that row is in the room
+        float y = 0, z = 0;                   // where that row is in the room,
+        float leans = 0, rises = 1.65f;       // and the way from one pixel of the picture to the one above it, across and up (TiltedCamera::above)
     };
 
     // The part of the flat picture in which it rains, what is there, and the wind of the room.

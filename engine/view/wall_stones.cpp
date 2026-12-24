@@ -12,10 +12,10 @@ namespace beyond {
 namespace {
 
 constexpr int kStone = WallStones::kStone, kStones = WallStones::kStones, kSide = WallStones::kSide, kMargin = WallStones::kMargin;
-constexpr int kKinds = 12, kEdge = 5, kCourse = 7;  // how high the edge of a side is, and a row of stones below it
+constexpr int kKinds = WallStones::kKinds, kEdge = 5, kCourse = 7;  // how high the edge of a side is, and a row of stones below it
 
 struct Style {
-    enum Shape : uint8_t { kTile, kBlocks, kPlates, kBoulders } shape = kTile;  // the first is the game's own
+    enum Shape : uint8_t { kTile, kBlocks, kPlates, kBoulders, kRock } shape = kTile;  // the first is the game's own, the last has not been cut
     uint32_t top = 0, side = 0;  // colours
     float tones = 0;        // how much brighter or darker a stone is
     float bevel = 0;        // and its edges
@@ -30,11 +30,11 @@ constexpr Style kStyles[kKinds] = {
     {Style::kBlocks, 0x787888, 0x66687c, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps},
     {Style::kBoulders, 0x909090, 0x7c7a74, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing},
     {Style::kBlocks, 0x706890, 0x584c90, 0.11f, 0.20f, 0.18f, 0x4c8a58, 0.20f, Style::kNothing},
-    {},
+    {Style::kBlocks, 0x7c6350, 0x6a5040, 0.10f, 0.18f, 0.18f, 0x5c6a40, 0.08f, Style::kNothing},           // the village
     {Style::kBlocks, 0xa58c6b, 0x94565c, 0.10f, 0.18f, 0.26f, 0xd0b070, 0.27f, Style::kNothing},
     {Style::kBlocks, 0x80a870, 0x55904c, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
     {Style::kPlates, 0x6f79db, 0x5460d8, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
-    {},
+    {Style::kRock, 0x54402f, 0x4e3a2c, 0.20f, 1.30f, 0.45f, 0x3e2e26, 0.12f, Style::kNothing},             // the mines
     {Style::kBoulders, 0x636163, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
     {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
 };
@@ -118,8 +118,10 @@ private:
     void lay_stone(int number, int row);
     void break_corners(int number, int row);
     void add_extra(int number, int row);
+    void lay_rock(Relievo& on, int from, int tall, int pieces, int which);
     void lay_sides();
     void lay_ledge();
+    void break_edge();
     void grow(Relievo& on, int from, double more);
 
     const Style& style_;
@@ -225,22 +227,78 @@ void Mason::add_extra(int number, int row) {
     }
 }
 
+// --- Rock ------------------------------------------------------------------------------------------------------------
+
+// Nobody has cut it: faces of many sizes that tilt towards all sides, with cracks where they meet. It begins again after so many rows.
+void Mason::lay_rock(Relievo& on, int from, int tall, int pieces, int which) {
+    struct Face {
+        double x, y, across, down, tone;
+    };
+    std::vector<Face> faces;
+    for (int i = 0; i < pieces; i++) {
+        faces.push_back({roll(i, 0, which) * kSide, roll(i, 1, which) * tall, (roll(i, 2, which) - 0.5) * 0.075, (roll(i, 3, which) - 0.5) * 0.075, (roll(i, 4, which) - 0.5) * 2 * style_.tones});
+    }
+    const auto around = [](double way, double all) { return way - all * std::round(way / all); };
+    for (int y = from; y < on.height(); y++) {
+        for (int x = 0; x < kSide; x++) {
+            // Their edges are not straight.
+            const double at_x = x + (rough_.at(x, y - from) - 0.5) * 7, at_y = y - from + (rough_.at(x + 23, y - from + 41) - 0.5) * 7;
+            double near = HUGE_VAL, next = HUGE_VAL;
+            const Face* face = nullptr;
+            for (const Face& one : faces) {
+                const double across = around(at_x - one.x, kSide), down = around(at_y - one.y, tall) * 1.25, far = std::sqrt(across * across + down * down);
+                if (far < near) {
+                    next = near;
+                    near = far;
+                    face = &one;
+                } else {
+                    next = std::min(next, far);
+                }
+            }
+            const double edge = next - near, tilt = around(x - face->x, kSide) * face->across + around(y - from - face->y, tall) * face->down;
+            on.high(x, y) = static_cast<float>(std::clamp(0.80 + tilt, 0.5, 1.0) * std::clamp(0.45 + edge * 0.30, 0.0, 1.0));
+            on.tone(x, y) = static_cast<float>(face->tone + (rough_.at(x + 11, y - from + 7) - 0.5) * 0.24 + (roll(x, y, which + 1) - 0.5) * 0.07);
+        }
+    }
+}
+
 // --- Sides -----------------------------------------------------------------------------------------------------------
 
-// The edge of the slabs above, and below it rows of stones. All of them end together, too.
+// The edge of the slabs above, and below it rows of stones. All of them end together, too, but for boulders: one that is cut off there goes on at
+// the other end.
 void Mason::lay_sides() {
+    if (style_.shape == Style::kRock) {
+        lay_rock(sides_, 0, 4 * kCourse, 11, 70);
+        for (int x = 0; x < kSide; x++) {
+            // Here and there worn bright where it ends above, and in the shade below that
+            const double worn = std::clamp((rough_.at(x + 5, 3) - 0.40) * 1.2, 0.0, 0.20), deep = 1 + 2.4 * rough_.at(x + 31, 17);
+            for (int y = 0; y < WallStones::kDeep; y++) sides_.tone(x, y) += static_cast<float>(y < deep ? worn : -0.10);
+        }
+        break_edge();
+        return;
+    }
     for (int y = 0; y < WallStones::kDeep; y++) {
         const int course = y < kEdge ? 0 : 1 + (y - kEdge) / kCourse, line = y < kEdge ? y : (y - kEdge) % kCourse, last = y < kEdge ? kEdge - 1 : kCourse - 1;
-        const int moved = course % 2 * kStone / 2;
+        const bool is_boulder = style_.shape == Style::kBoulders && course > 0;
+        const int wide = is_boulder ? kStone / 2 : kStone, moved = course % 2 * wide / 2;
         for (int x = 0; x < kSide; x++) {
-            const int stone = (x + moved) / kStone;
+            const int stone = is_boulder ? (x + moved) % kSide / wide : (x + moved) / wide;
             const double rough = (rough_.at(x, y) - 0.5) * (style_.shape == Style::kBoulders ? 0.20 : 0.06);
-            sides_.high(x, y) = line == last || (x + moved) % kStone == kStone - 1 || x == kSide - 1 ? 0.0f : 1.0f;
+            float& high = sides_.high(x, y);
+            high = line == last || (x + moved) % wide == wide - 1 || x == kSide - 1 ? 0.0f : 1.0f;
+            if (is_boulder) {
+                const double across = ((x + moved) % wide - 3.5) / 4, down = (line - 3.0) / 3.5, size = 0.92 + 0.22 * roll(stone, course, 49);
+                high = static_cast<float>(std::clamp((size - std::pow(std::pow(std::fabs(across), 3) + std::pow(std::fabs(down), 3), 1 / 3.0) + 2.5 * rough) / 0.45, 0.0, 1.0));
+            }
             sides_.tone(x, y) = static_cast<float>((roll(stone, course, 43) - 0.5) * 2.6 * style_.tones + (roll(x, y, 44) - 0.5) * 0.05 + rough -
                                                    (course == 0 ? 0.0 : 0.16));
         }
     }
-    // Pieces are missing along the edge.
+    break_edge();
+}
+
+// Pieces are missing along the edge.
+void Mason::break_edge() {
     for (int piece = 0; piece < kStones * 2; piece++) {
         if (roll(piece, 0, 45) >= style_.chipped * 1.6) continue;
         const int from = piece * 8 + static_cast<int>(roll(piece, 0, 46) * 4), wide = 3 + static_cast<int>(roll(piece, 0, 47) * 4);
@@ -253,6 +311,7 @@ void Mason::lay_sides() {
 
 // A row of slabs around a lower floor.
 void Mason::lay_ledge() {
+    if (style_.shape == Style::kRock) return lay_rock(ledge_, 0, kSide, 26, 80);
     for (int y = 0; y < kTile; y++) {
         for (int x = 0; x < kSide; x++) {
             ledge_.high(x, y) = x % kStone == kStone - 1 || y == kTile - 1 ? 0.0f : 1.0f;
@@ -286,8 +345,12 @@ Pixels Mason::work() {
     const auto each = [&](void (Mason::*job)(int, int)) {
         for (int at = 0; at < (kStones + 1) * kStones; at++) (this->*job)(at % (kStones + 1), at / (kStones + 1));
     };
-    each(&Mason::lay_stone);
-    each(&Mason::break_corners);
+    if (style_.shape == Style::kRock) {
+        lay_rock(tops_, 0, kSide, 26, 60);
+    } else {
+        each(&Mason::lay_stone);
+        each(&Mason::break_corners);
+    }
     lay_sides();
     lay_ledge();
     grow(tops_, 0, 0);
@@ -308,16 +371,26 @@ Pixels Mason::work() {
     for (const Relievo* piece : {&sides_, &ledge_}) {
         for (int y = -kMargin; y < piece->height() + kMargin; y++) add_row(*piece, std::clamp(y, 0, piece->height() - 1));
     }
+    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, style_.grown > 0 ? style_.growth : style_.top};
+    for (int which = 0; which < WallStones::kColours; which++) {
+        const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
+        for (int i = 0; i < 3; i++) {
+            picture.rgba[static_cast<size_t>(((at.y + kMargin) * picture.width + at.x + kMargin) * 4 + i)] = static_cast<uint8_t>(colours[which] >> (16 - 8 * i));
+        }
+    }
     return picture;
 }
 
 }  // namespace
 
-// In every piece of a top its rows begin with another one, because all of them end together.
-WallStones::Spot WallStones::top(int column, int row) {
-    const int moved = static_cast<int>(chance(column / kTiles, row / kTiles, 3) * kStones) * 2;
+// In every piece of a top its rows begin with another one, because all of them end together. Those of rock do not.
+WallStones::Spot WallStones::top(int kind, int column, int row) {
+    const bool is_rock = kind >= 0 && kind < kKinds && kStyles[kind].shape == Style::kRock;
+    const int moved = is_rock ? 0 : static_cast<int>(chance(column / kTiles, row / kTiles, 3) * kStones) * 2;
     return {column % kTiles * kTile, (row + moved) % kTiles * kTile};
 }
+
+uint32_t WallStones::colour_of_tops(int kind) { return kStyles[kind].top; }
 
 double WallStones::higher(double lower) {
     constexpr int kTogether = 4 * kCourse;  // of these any two have their joints in the same place

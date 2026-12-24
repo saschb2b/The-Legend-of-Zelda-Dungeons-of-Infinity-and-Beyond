@@ -46,6 +46,8 @@ public:
     void paint(const Patch& patch, int column, int row, uint32_t* to, int stride);
     // A cell in which every pixel stays the square that it is.
     void paint_squares(uint32_t* to, int stride) const;
+    // One texel of such a pixel, which has so many side by side: the way to its middle.
+    static uint32_t square(int x, int y, int fine);
 
 private:
     static constexpr int kMargin = 2;                     // texels around a cell that its heights are made with
@@ -68,12 +70,12 @@ private:
     void cast_votes(const float* wobble);
     void cast_votes_in(int column, int row, const float* wobble);
     void clean(const uint8_t* here, const float* shades, float& x, float& y) const;
+    void smooth_wood(const Patch& patch, float* high) const;
     void lay_structure(const Patch& patch, int column, int row, float* high, float* tones) const;
     void wear_edges(const Patch& patch, int column, int row, float* high, float* tones) const;
     void crack(int number, float* high, float* tones) const;
     void light(const float* high, float* tones) const;
     float like(int one, int other) const;
-    uint32_t square(int x, int y) const;
 
     const int fine_, across_;                             // texels in a cell with its margin
     const bool is_lit_;

@@ -35,7 +35,9 @@ private:
 
 // The decoration of a wall, one of two styles for every kind of floor in the order of the sheet. nullptr: it stays flat.
 constexpr int kFloorKinds = 12, kMuralStyles = 2;
+// Some drawings have far lighter stones for what is built into their walls than for the walls: for doors, pillars, rails and borders. So much of
+// the light is left to those, for otherwise they would be brighter than all that matters in the room.
+constexpr double kQuiet[kFloorKinds] = {0.50, 0.68, 0.58, 0.60, 0.74, 0.80, 0.66, 0.72, 0.74, 0.90, 0.74, 0.68};
 const Carving* find_mural(int kind, int style);
-const Carving* find_large_mural(int style);
 
 }  // namespace beyond

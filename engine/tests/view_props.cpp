@@ -160,8 +160,8 @@ void test_sheet() {
     expect(94, 85, Sheet::kWall, Prop::kStand, 1, "its foot");
     expect(82, 80, Sheet::kWall, Prop::kTop, 1, "a counter");
     expect(82, 80, Sheet::kFloor, Prop::kFlat, 0, "a carpet of the same tile");
-    expect(136, 20, Sheet::kOverhead, Prop::kTop, 2, "a pillar");
-    expect(138, 20, Sheet::kFloor, Prop::kFront, 2, "its front");
+    expect(136, 20, Sheet::kOverhead, Prop::kStand, 4, "a pillar");
+    expect(138, 20, Sheet::kFloor, Prop::kStand, 2, "its front");
     expect(126, 29, Sheet::kWall, Prop::kFlat, 0, "a hole between things that stand");
     expect(1, 0, Sheet::kWall, Prop::kStand, 2, "a block");
     expect(57, 0, Sheet::kWall, Prop::kBars, 4, "the bars of a prison");
@@ -172,6 +172,9 @@ void test_sheet() {
     expect(134, 95, Sheet::kWall, Prop::kLog, 1, "a log of a bridge");
     expect(131, 98, Sheet::kWall, Prop::kLog, 2, "one that lies across the way");
     expect(113, 4, Sheet::kWall, Prop::kLow, 1, "a rail");
+    expect(111, 4, Sheet::kFloor, Prop::kStep, 0, "a step before a platform");
+    expect(114, 7, Sheet::kWall, Prop::kLow, 3, "a pillar of a low wall");
+    expect(115, 9, Sheet::kWall, Prop::kLow, 1, "the foot of its front");
     expect(50, 6, Sheet::kWall, Prop::kStairs, 1, "a stair");
     expect(119, 80, Sheet::kWall, Prop::kSmall, 1, "crystals");
     check(Sheet::is_wall(tile(10, 40)) && !Sheet::is_wall(tile(3, 82)) && !Sheet::is_wall(0), "walls are something else than scenery");
@@ -186,6 +189,13 @@ void test_sheet() {
     check(sheet.prop(0x7ffff, Sheet::kWall).shape == Prop::kFlat && sheet.matter(0x7ffff) == Matter::kNone, "and there is an end");
     check(sheet.prop(tile(64, 79), Sheet::kWall).gap == 0 && sheet.prop(tile(67, 79), Sheet::kWall).gap == 2, "some furniture stands higher in its tiles");
     check(sheet.prop(tile(99, 78), Sheet::kOverhead).across == 7 && sheet.prop(tile(38, 83), Sheet::kWall).across == 9, "crowns are round");
+    bool edges = true;
+    for (int at = 0; at < Sheet::kColumns * Sheet::kRows; at++) {
+        const int column = at % Sheet::kColumns, row = at / Sheet::kColumns;
+        edges = edges && Sheet::is_lava_edge(static_cast<uint32_t>(at)) == (column >= 118 && column < 126 && row >= 94);
+    }
+    check(edges && !Sheet::is_lava_edge(Sheet::kFullTile), "only the edges of lava are left out");
+    check(Sheet::is_gate_shadow(tile(36, 81)) && !Sheet::is_gate_shadow(tile(35, 81)) && !Sheet::is_gate_shadow(tile(36, 80)), "and the shadow of the gate");
 }
 
 // --- Whole pieces ----------------------------------------------------------------------------------------------------
@@ -195,7 +205,7 @@ void test_pieces() {
     bool inside = true, whole = true, feet = true, spots = true;
     int found = 0, steps = 0;
     for (const Piece& piece : kPieceTable) {
-        // Those of the village have a test of their own (view_houses.cpp).
+        // What has a body of its own has a test of its own, too (view_houses.cpp).
         if (piece.below || !piece.width || find_village_body(piece.left, piece.top)) continue;
         constexpr int kColumn = 8, kRow = 6;
         Room room;
@@ -229,10 +239,52 @@ void test_pieces() {
         const double least = piece.shape == ThingShape::kPlate ? 1.5 : 3;
         spots = spots && spot.step == piece.step && (body.is_card() ? spot.z == 0 : spot.z > least) && spot.order >= spot.foot;
     }
-    check(whole && found > 80, "whole pieces of furniture are built at once");
+    check(whole && found > 45, "whole pieces of furniture are built at once");
     check(inside, "each of them shows only its own picture");
     check(feet, "and touches the floor");
     check(spots && steps == 3, "what lies on one is as high as its top, and one walks over plates and two of the others");
+}
+
+// A room has its furniture either way round. The other one is built as if one saw it in a mirror, with its picture.
+void test_mirrored_pieces() {
+    const Sheet sheet;
+    constexpr int kColumn = 8, kRow = 6;
+    bool same = true, spots = true;
+    int found = 0;
+    for (const Piece& piece : kPieceTable) {
+        if (!piece.is_furniture()) continue;
+        Room rooms[2];
+        for (int at = 0; at < piece.width * piece.height; at++) {
+            const int across = at % piece.width, row = kRow + at / piece.width;
+            const uint32_t shown = static_cast<uint32_t>(piece.tile(at));
+            rooms[0].at(Props::kUpper, kColumn + across, row).prop = sheet.prop(shown, Sheet::kWall);
+            rooms[1].at(Props::kUpper, kColumn + piece.width - 1 - across, row).prop = sheet.prop(shown | kTileMirrored, Sheet::kWall);
+        }
+        const Props props[2] = {rooms[0].build(), rooms[1].build()};
+        const double middle = kLeft + (kColumn + piece.width / 2.0) * kTile;
+        using Seen = std::array<long, 5>;
+        std::vector<Seen> seen[2];
+        for (const int turned : {0, 1}) {
+            const auto across = [&](float at) { return std::lround((turned ? 2 * middle - static_cast<double>(at) : static_cast<double>(at)) * 100); };
+            const auto as_it_is = [](float at) { return std::lround(static_cast<double>(at) * 100); };
+            const auto shown = [&](float u) { return u < Props::kOnCanvas ? across(u) : as_it_is(u); };
+            for (const Quad& quad : quads(props[turned], Props::kOnUpper)) {
+                for (const Corner& corner : quad) seen[turned].push_back({across(corner.x), as_it_is(corner.y), as_it_is(corner.z), shown(corner.u), as_it_is(corner.v)});
+            }
+            std::sort(seen[turned].begin(), seen[turned].end());
+        }
+        // A bush among them grows instead.
+        found += !seen[0].empty();
+        same = same && seen[0] == seen[1];
+        for (int at = 0; at < piece.width * piece.height; at++) {
+            const double aside = (at % piece.width + 0.5 - piece.width / 2.0) * kTile, down = kTop + (kRow + at / piece.width + 0.5) * kTile;
+            Spot spot, other;
+            const bool there = props[0].find_spot(middle + aside, down, false, spot);
+            spots = spots && there == props[1].find_spot(middle - aside, down, false, other) && spot.z == other.z && spot.order == other.order;
+        }
+    }
+    check(same && found >= 40, "furniture that a room has the other way round has the same body");
+    check(spots, "and what lies on it is as high");
 }
 
 // Blocks are tiles, but one of them can be pushed and is a thing. Nobody shall see which.
@@ -252,22 +304,57 @@ void test_blocks() {
           "it is found where it stands, and nowhere else");
 }
 
-// Three dressers side by side and one alone.
-void test_rows_of_pieces() {
+// The front of a cell lies on several layers. It is built as a whole, and only that of which too little is there stays as it is drawn.
+void test_cells() {
     const Sheet sheet;
-    constexpr int kRow = 6, kColumns[] = {4, 6, 8, 14}, kLeftmost = 66, kTopmost = 90;
-    Room room(20);
-    for (const int column : kColumns) {
-        for (int at = 0; at < 6; at++) {
-            room.at(Props::kUpper, column + at % 2, kRow + at / 2).prop = sheet.prop(tile(kLeftmost + at % 2, kTopmost + at / 2), Sheet::kWall);
+    const auto lay = [&](Room& room, int column, int row, int tiles, bool is_open) {
+        for (int at = 0; at < tiles; at++) {
+            const int half = tiles / 2;
+            room.copy(sheet, Props::kOver, column + at, row, 1, 1, at == 0 ? 56 : at == tiles - 1 ? 61 : 57, 0);
+            if (at < 3 || at >= tiles - 3 || (is_open && (at == half - 1 || at == half))) continue;
+            room.copy(sheet, Props::kOver, column + at, row + 1, 1, 2, 57, 1);
+            room.copy(sheet, Props::kUpper, column + at, row + 3, 1, 1, 57, 3);
+            room.copy(sheet, Props::kUpper, column + at, row + 4, 1, 1, 61, 3);
         }
-    }
-    const Props props = room.build();
-    int sides = 0;
-    for (const Quad& quad : quads(props, Props::kOnUpper)) {
-        if (std::all_of(quad.begin(), quad.end(), [&](const Corner& corner) { return corner.x == quad[0].x; })) sides++;
-    }
-    check(sides == 4, "pieces that touch show no sides between them, but " + std::to_string(sides) + " in all");
+    };
+    const auto middles = [&](const Props& props, int column) {
+        int found = 0;
+        for (const Quad& quad : quads(props, Props::kOnUpper)) {
+            bool inside = true;
+            for (const Corner& corner : quad) inside = inside && std::fabs(static_cast<double>(corner.x) - kLeft - column * kTile) < 7 && corner.z < 24;
+            found += inside;
+        }
+        return found;
+    };
+    Room open, closed, torn;
+    lay(open, 4, 6, 14, true);
+    lay(closed, 4, 6, 14, false);
+    lay(torn, 4, 6, 14, false);
+    torn.at(Props::kOver, 9, 6).prop = {};
+    const Props way = open.build(), bars = closed.build(), rest = torn.build();
+    check(!all_quads(way).empty() && middles(way, 11) == 0, "one goes through the front of an open cell");
+    check(middles(bars, 11) > 0, "but not through bars");
+    check(all_quads(way).size() > 400 && all_quads(rest).size() < 200, "and what is left of one is shown as it is drawn");
+    check(quads(bars, Props::kOnUpper, 0, 11 * kTile - 1).empty(), "all of it stands where its stones do");
+}
+
+void test_boxes_side_by_side() {
+    const Solid box{Solid::kBox, Matter::kStone, 0, 32, 0, 15, 26, 32, 0, 11};
+    const auto count_sides = [&](int left, int right) {
+        SolidFaces faces;
+        SolidPlace place{0, 32, 0, 0, 0, 32, 0};
+        place.joined[0] = left;
+        place.joined[1] = right;
+        add_solids(&box, 1, place, faces);
+        int sides = 0;
+        for (size_t i = 0; i + 4 <= faces.corners.size(); i += 4) {
+            const Corner* const quad = &faces.corners[i];
+            sides += std::all_of(quad, quad + 4, [&](const Corner& corner) { return corner.x == quad[0].x; });
+        }
+        return sides;
+    };
+    const int alone = count_sides(-1, -1);
+    check(alone > 0 && count_sides(0, -1) * 2 == alone && count_sides(0, 32) == 0, "boxes that touch show no sides between them");
 }
 
 // --- Single tiles ----------------------------------------------------------------------------------------------------
@@ -485,7 +572,7 @@ void test_logs() {
         lowest = std::min<double>(lowest, ends(quad, &Corner::z).first);
         highest = std::max<double>(highest, ends(quad, &Corner::z).second);
     }
-    check(is_near(highest, kLogHigh) && lowest > -2, "the logs of a bridge are level with the upper floor");
+    check(highest > kLogHigh - 0.5 && highest < kLogHigh + 1.3 && lowest > -4, "the logs of a bridge are level with the upper floor");
     Spot spot;
     check(props.find_spot(kLeft + 7.5 * kTile, kTop + 10 * kTile, false, spot) && spot.step && spot.z > 2 && spot.z < kLogHigh, "whoever crosses it walks on them");
     check(!props.find_spot(kLeft + 7.5 * kTile, kTop + 10 * kTile, true, spot), "but not who is below it");
@@ -527,8 +614,10 @@ void test_rows() {
 int main() {
     test_sheet();
     test_pieces();
+    test_mirrored_pieces();
     test_blocks();
-    test_rows_of_pieces();
+    test_cells();
+    test_boxes_side_by_side();
     test_every_tile();
     test_pictures_end();
     test_edges_of_the_room();

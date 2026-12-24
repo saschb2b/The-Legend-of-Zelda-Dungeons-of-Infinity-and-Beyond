@@ -12,6 +12,7 @@
 #include "view/modeller.h"
 #include "view/prop_builder.h"
 #include "view/props.h"
+#include "view/vector.h"
 
 namespace beyond {
 
@@ -43,7 +44,7 @@ std::vector<Props::Roof> roofs_of(const House& house);
 // Whoever builds one: its upper left corner on the ground is at 0, and the foot of its front at house.deep(). `shades` gets the shade below its
 // eaves, which goes to the same place as what is built.
 void add_front(Modeller& to, const House& house, std::vector<Corner>& shades);
-void add_roof(Modeller& to, const House& house);
+Vector add_roof(Modeller& to, const House& house);  // gives the place where its smoke comes out, below 0 without a chimney
 
 // Builds all of them, and says in `props` which tiles are theirs and where their roofs are.
 void build_houses(PropBuilder& builder, Props& props, bool fine);

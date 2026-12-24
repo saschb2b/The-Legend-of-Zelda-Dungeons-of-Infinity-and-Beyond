@@ -39,7 +39,7 @@ public:
     void draw(const Frame& frame, double until);
 
 private:
-    enum Kind : uint8_t { kSoft, kHard, kPlain };  // the last ones are drawn without the shader
+    enum Kind : uint8_t { kSoft, kHard, kPlain, kSign };  // plain ones are drawn without a shader, and signs with their own
     struct Quad {
         int part = 0;      // of the picture, see part_of
         float row = 0;
@@ -58,13 +58,14 @@ private:
     void add(const Particle& particle);
     void add_piece(const Piece& piece);
     void add_soft(const Particle& particle, float x, float y, float size, uint32_t colour);
+    void add_sign(const Particle& particle, float x, float y, float near, uint32_t colour);
     void add_turning(const Particle& particle, float x, float y, float near, uint32_t colour);
     void add_streak(const Particle& particle, float x, float y, float half, uint32_t colour);
     void add_shade(const Particle& particle);
     Quad& add_quad(const Particle& particle, Kind kind);
     uint32_t colour_of(const Particle& particle) const;
     static uint32_t packed(const Colour& colour, float alpha);
-    void use_shader(const Frame& frame);
+    void use_shader(const Frame& frame, Kind kind);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

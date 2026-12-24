@@ -2,9 +2,17 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/borders.h"
 #include "view/cells.h"
+#include "view/chance.h"
+#include "view/crystals.h"
+#include "view/logs.h"
+#include "view/models.h"
+#include "view/parapets.h"
 #include "view/pieces.h"
 #include "view/prop_builder.h"
+#include "view/rails.h"
+#include "view/rims.h"
 
 namespace beyond {
 
@@ -73,13 +81,10 @@ void PropBuilder::add_small(const Tile& tile) {
         const double foot = y + small.bottom, half = (right - left) / 2.0;
         add_foot(tile.row + 1, x + (left + right) / 2.0, foot - 0.6, tile.base, half + 1.6, half * 0.5 + 1.4, 190, true);
         if (small.is_mushroom()) continue;
-        Corner quad[4];
-        for (int i = 0; i < 4; i++) {
-            const Look look{i % 2 ? 0.72 : -0.72, i < 2 ? -0.62 : 0.45, 1, int{Matter::kCrystal} | kIsCard, tile.is_over};
-            quad[i] = corner(x + (i % 2 ? right : left), foot, tile.base, look, (i < 2 ? small.bottom - small.top : 0) / 255.0,
-                             x + (i % 2 ? right - kInset : left + kInset), y + (i < 2 ? small.top + kInset : small.bottom - kInset));
-        }
-        add({tile.group, tile.row + 1, kBodyTurn, foot, x}, quad);
+        std::vector<Corner> corners;
+        Modeller to(space_on_floor(x + (left + right) / 2.0, foot, tile.base, 0, 0), leaves_, corners);
+        add_small_crystal(to, small, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 152) * 4096));
+        add_body({tile.group, tile.row + 1, kBodyTurn, foot, x}, corners);
     }
 }
 
@@ -252,120 +257,128 @@ void PropBuilder::add_slope(const Tile& tile) {
         {tip, tip, corner(x, to, tile.base, front, 0.72, u, to - kLine), corner(end, to, tile.base, front, 0.72, x + kWide - 1.2, to - kLine)});
 }
 
-// Half a round log on the ropes of its bridge. Whoever walks there is level with the upper floor, and what lies below is seen between
-// two of them.
+// Whoever walks there is level with the upper floor, so its logs come before everything that stands on them.
 void PropBuilder::add_log(const Tile& tile) {
-    constexpr double kRopes = 0.4, kTurned = 0.92;
     const int lies = prop(tile.plane, tile.column, tile.row).rows;
-    const auto goes_on_at = [&](int row) {
-        const Prop& next = prop(tile.plane, tile.column, row);
+    const bool is_across = lies == 2;
+    const auto goes_on = [&](int steps) {
+        const Prop& next = prop(tile.plane, tile.column + (is_across ? steps : 0), tile.row + (is_across ? 0 : steps));
         return next.shape == Prop::kLog && next.rows == lies;
     };
+    if (goes_on(-1)) return;
+    int length = 1;
+    while (goes_on(length)) length++;
     const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile;
-    const Look back{0, 0, 1, Matter::kWood};
-    const Order order{Props::kReachingUp, tile.row, kTopTurn, y, x};
-    const bool is_across = lies == 2, starts = !goes_on_at(tile.row - 1), ends = !goes_on_at(tile.row + 1);
-    // Its two sides, from the middle of its back down to the ropes
-    for (const bool second : {false, true}) {
-        const double way = second ? kTurned : -kTurned, z0 = second ? kLogHigh : kRopes, z1 = second ? kRopes : kLogHigh;
-        const Look side{is_across ? 0 : way, is_across ? way : 0, 1, Matter::kWood};
-        const Look &from = second ? back : side, &to = second ? side : back;
-        if (is_across) {
-            const double y0 = y + (second ? 4 : 0.6), y1 = y + (second ? 7.9 : 4), end = x + kTile;
-            add(order, {corner(x, y0, z0, from, 1, x, y0), corner(end, y0, z0, from, 1, end, y0), corner(x, y1, z1, to, 1, x, y1),
-                        corner(end, y1, z1, to, 1, end, y1)});
-        } else {
-            const double x0 = x + (second ? 4.5 : 0.9), x1 = x + (second ? 7.9 : 4.5), y0 = y + (starts ? 1.5 : 0), y1 = y + (ends ? 6.5 : kTile);
-            add(order, {corner(x0, y0, z0, from, 1, x0, y0), corner(x1, y0, z1, to, 1, x1, y0), corner(x0, y1, z0, from, 1, x0, y1),
-                        corner(x1, y1, z1, to, 1, x1, y1)});
-        }
-    }
-    if (is_across || !ends) return;
-    constexpr double kEnd = 6.5, kUnder = 0.6;
-    const Look cut{0, 1, 0.8, Matter::kWood};
-    add({Props::kReachingUp, tile.row, kFrontTurn, y, x},
-        {corner(x + 2, y + kEnd, kLogHigh - 0.5, cut, 1, x + 2, y + 4.2), corner(x + 7, y + kEnd, kLogHigh - 0.5, cut, 1, x + 7, y + 4.2),
-         corner(x + 2, y + kEnd, -kUnder, cut, 0.7, x + 2, y + 5.9), corner(x + 7, y + kEnd, -kUnder, cut, 0.7, x + 7, y + 5.9)});
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(x, y, 0, 0, 0), leaves_, corners);
+    add_bridge_log(to, length * kTile, is_across, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 265) * 4096));
+    add_body({Props::kReachingUp, tile.row, kTopTurn, y, x}, corners);
 }
 
 // --- Rails and borders -----------------------------------------------------------------------------------------------
 
-// Their picture shows the tops, which lie three rows further up than the place they stand on.
-void PropBuilder::add_low(const Tile& tile) {
-    constexpr double kHigh = 6, kFront = 3, kDark = 0.62;
-    const Prop &here = prop(tile.plane, tile.column, tile.row), &north = prop(tile.plane, tile.column, tile.row - 1);
-    const bool up = north.shape == Prop::kLow, down = prop(tile.plane, tile.column, tile.row + 1).shape == Prop::kLow;
-    const Prop* const beside[2] = {&prop(tile.plane, tile.column - 1, tile.row), &prop(tile.plane, tile.column + 1, tile.row)};
-    const bool open[2] = {beside[0]->shape != Prop::kLow, beside[1]->shape != Prop::kLow};
-    const int matter = props_.cell(tile.plane, tile.column, tile.row).matter;
-    const double u = props_.x + tile.column * kTile, v = props_.y + tile.row * kTile, x[2] = {u + open[0], u + kTile - open[1]};
-    const double first = v + !up, last = v + kTile - here.gap, base = tile.base, z = base + kHigh;
-    // Behind the front of a post it goes on without a gap.
-    const double back = up && north.gap ? v : first + kFront, front = v + kTile + (here.gap ? 0 : kFront);
-    const Look flat{0, 0, 1, matter}, south{0, 1, 1, matter}, edge{0, 0.7, 1, matter};
-    const auto put = [&](Turn turn, const Corner(&quad)[4]) { add({tile.group, tile.row + 1, turn, static_cast<double>(quad[0].y),
-                                                                   static_cast<double>(quad[0].x)}, quad); };
-    const double cut_left = open[0], cut_right = open[1], cut = here.gap || !down ? 1 : 0;
-    for (int side = 0; side < 2; side++) {
-        const double turned = side ? 1 : -1, in = -turned, from = open[side] ? back : v + kTile, column = x[side] + in * 0.5;
-        if (!open[side] && (here.gap || !beside[side]->gap)) continue;
-        const Look look{turned, 0, 1, matter}, bevel{turned * 0.7, 0, 1, matter};
-        put(kSideTurn, {corner(x[side], from, z - 1, look, 1, column, first + 0.5),
-                        corner(x[side], front, z - 1, look, 1, column, last - 0.5),
-                        corner(x[side], from, base, look, kDark, column, first + 0.5),
-                        corner(x[side], front, base, look, kDark, column, last - 0.5)});
-        put(kFrontTurn, {corner(x[side], from, z - 1, bevel, 1, column, first + 0.5),
-                         corner(x[side] + in, from, z, bevel, 1, column + in, first + 0.5),
-                         corner(x[side], front - cut, z - 1, bevel, 1, column, last - 0.5),
-                         corner(x[side] + in, front - cut, z, bevel, 1, column + in, last - 0.5)});
-    }
-    if (here.gap || !down) {
-        const double start = here.gap ? last : last - 2, end = v + kTile - kInset, left = x[0] + kInset, right = x[1] - kInset;
-        put(kFrontTurn, {corner(x[0], front, z - 1, south, 1, left, start + kInset),
-                         corner(x[1], front, z - 1, south, 1, right, start + kInset),
-                         corner(x[0], front, base, south, kDark, left, end), corner(x[1], front, base, south, kDark, right, end)});
-        put(kTopTurn, {corner(x[0] + cut_left, front - 1, z, edge, 1, x[0] + cut_left + kInset, start - 0.6),
-                       corner(x[1] - cut_right, front - 1, z, edge, 1, x[1] - cut_right - kInset, start - 0.6),
-                       corner(x[0], front, z - 1, edge, 1, left, start - 0.3), corner(x[1], front, z - 1, edge, 1, right, start - 0.3)});
-    }
-    const double left = x[0] + cut_left, right = x[1] - cut_right, u0 = left + (open[0] ? 0 : kInset), u1 = right - (open[1] ? 0 : kInset);
-    put(kTopTurn, {corner(left, back, z, flat, 1, u0, first + kInset), corner(right, back, z, flat, 1, u1, first + kInset),
-                   corner(left, front - cut, z, flat, 1, u0, last - kInset), corner(right, front - cut, z, flat, 1, u1, last - kInset)});
-    if (here.across) add_post(tile);
-    // Where it touches the floor. Its parts share one shadow, which ends only at its free sides.
-    constexpr double kOut = 2.6;
-    const double feet_x[2] = {x[0] - (open[0] ? kOut : 0), x[1] + (open[1] ? kOut : 0)},
-        feet_y[2] = {back - (up ? 0 : kOut), front + (down ? 0 : kOut)};
-    Corner feet[4];
-    for (int i = 0; i < 4; i++) {
-        feet[i] = {static_cast<float>(feet_x[i % 2]), static_cast<float>(feet_y[i / 2]), static_cast<float>(base), 170,
-                   static_cast<float>(i % 2 ? open[1] : -open[0]), static_cast<float>(i / 2 ? !down : -!up)};
-    }
-    add({base < 0 ? Props::kFeetLower : Props::kFeetUpper, tile.row + 1, kSideTurn, 0, 0}, feet);
+namespace {
+constexpr double kLowFront = 3;  // their picture shows the tops, which lie so much further up than the place they stand on
 }
 
-// It is a little wider and higher than the rail that it holds.
-void PropBuilder::add_post(const Tile& tile) {
-    const int matter = props_.cell(tile.plane, tile.column, tile.row).matter, row = tile.row + 1;
-    const double u = props_.x + tile.column * kTile, v = props_.y + tile.row * kTile, base = tile.base, high = base + 9;
-    const double left = u + 0.4, right = u + kTile - 0.4, back = v + 2.6, front = v + kTile + 0.6;
-    const Look flat{0, 0, 1, matter}, south{0, 1, 1, matter};
-    for (int side = 0; side < 2; side++) {
-        const Look look{side ? 1.0 : -1.0, 0, 1, matter};
-        const double x = side ? right : left, column = side ? u + 6.5 : u + 1.5;
-        add({tile.group, row, kBodyTurn, back, x},
-            {corner(x, back, high, look, 1, column, v + 5.3), corner(x, front, high, look, 1, column, v + 5.3),
-                                                    corner(x, back, base, look, 0.62, column, v + 6.7),
-                                                    corner(x, front, base, look, 0.62, column, v + 6.7)});
+void PropBuilder::add_low(const Tile& tile) {
+    const Prop &here = prop(tile.plane, tile.column, tile.row), &north = prop(tile.plane, tile.column, tile.row - 1);
+    if (here.across >= Prop::kParapet) return add_parapet(tile);
+    const auto goes_on = [&](int across, int down) { return prop(tile.plane, tile.column + across, tile.row + down).shape == Prop::kLow; };
+    const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile;
+    ModelSpace space = space_on_floor(x, y, tile.base, x, y);
+    std::vector<Corner> corners;
+    // Posts stand before what they hold.
+    double front = y;
+    if (here.across >= Prop::kRim) {
+        Modeller to(space, leaves_, corners);
+        build_rim(to, RimTile::of_number(here.across - Prop::kRim), tile.column * 7 + tile.row * 13);
+    } else if (here.across >= Prop::kBorder) {
+        const auto is_corner = [&](int down) { return (goes_on(0, down - 1) || goes_on(0, down + 1)) && (goes_on(-1, down) || goes_on(1, down)); };
+        Modeller to(space, leaves_, corners);
+        build_border(to, {here.kind, here.across - Prop::kBorder, goes_on(0, -1), goes_on(0, 1), goes_on(-1, 0), goes_on(1, 0), goes_on(0, -1) && is_corner(-1)});
+        if (is_corner(0)) front++;
+    } else {
+        RailTile rail{here.kind, static_cast<RailTile::Form>(here.across), 0, kTile, tile.column * 7 + tile.row * 13};
+        if (rail.form == RailTile::kPost) {
+            constexpr double kSize = 0.86;
+            space.corner = space.corner + Vector{kTile / 2.0, kTile - kLowFront + 0.6, 0};
+            for (Vector* const way : {&space.right, &space.down, &space.out}) *way = *way * kSize;
+            front++;
+        } else if (rail.form == RailTile::kAcross) {
+            rail.from = goes_on(-1, 0) ? 0 : 1;
+            rail.to = goes_on(1, 0) ? kTile : kTile - 1;
+        } else {
+            // Behind the front of a post it goes on without a gap.
+            rail.from = north.shape != Prop::kLow ? kLowFront + 1 : north.gap ? 0 : kLowFront;
+            rail.to = kTile + kLowFront;
+        }
+        Modeller to(space, leaves_, corners);
+        build_rail(to, rail);
     }
-    add({tile.group, row, kBodyTurn, front, u},
-        {corner(left, front, high, south, 1, u + 1.2, v + 5.2), corner(right, front, high, south, 1, u + 6.8, v + 5.2),
-                                                 corner(left, front, base, south, 0.62, u + 1.2, v + 7.4),
-                                                 corner(right, front, base, south, 0.62, u + 6.8, v + 7.4)});
-    add({tile.group, row, kBodyTurn, front + 0.1, u},
-        {corner(left, back, high, flat, 1, u + 1.2, v + 0.2), corner(right, back, high, flat, 1, u + 6.8, v + 0.2),
-                                                       corner(left, front, high, flat, 1, u + 1.2, v + 4.9),
-                                                       corner(right, front, high, flat, 1, u + 6.8, v + 4.9)});
+    add_body({tile.group, tile.row + 1, kBodyTurn, front, x}, corners);
+    add_low_foot(tile);
+}
+
+// All of a flight are built at the first of its tiles.
+void PropBuilder::add_steps(const Tile& tile) {
+    const auto goes_on = [&](int across, int down) { return prop(tile.plane, tile.column + across, tile.row + down).shape == Prop::kStep; };
+    if (goes_on(-1, 0) || goes_on(0, -1)) return;
+    PlatformSteps steps{prop(tile.plane, tile.column, tile.row).kind, 1, 1, tile.column * 7 + tile.row * 13};
+    while (goes_on(steps.columns, 0)) steps.columns++;
+    while (goes_on(0, steps.rows)) steps.rows++;
+    const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile;
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(x, y, tile.base, x, y), leaves_, corners);
+    build_platform_steps(to, steps);
+    add_body({tile.group, tile.row, kTopTurn, y, x}, corners);
+}
+
+// One that goes on over several tiles is built at the first of them, so that its stones need not end with a tile.
+void PropBuilder::add_parapet(const Tile& tile) {
+    const auto form_at = [&](int across, int down) {
+        const Prop& there = prop(tile.plane, tile.column + across, tile.row + down);
+        return there.shape == Prop::kLow && there.across >= Prop::kParapet ? static_cast<Parapet::Form>(there.across - Prop::kParapet) : Parapet::kRest;
+    };
+    Parapet parapet{prop(tile.plane, tile.column, tile.row).kind, form_at(0, 0), 1, tile.column * 7 + tile.row * 13};
+    const int across = parapet.form == Parapet::kAcross, down = parapet.form == Parapet::kAlong;
+    if (parapet.form == Parapet::kRest || ((across || down) && form_at(-across, -down) == parapet.form)) return;
+    while ((across || down) && form_at(across * parapet.tiles, down * parapet.tiles) == parapet.form) parapet.tiles++;
+    const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile;
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(x, y, tile.base, x, y), leaves_, corners);
+    build_parapet(to, parapet);
+    const ParapetFoot foot = parapet_foot(parapet);
+    // What runs to the south comes after the pillar where it begins and before the one where it ends.
+    const int row = tile.row + 3;
+    add_body({tile.group, row + down, kBodyTurn, y, x}, corners);
+    // Its shadow ends only at its free sides.
+    constexpr double kOut = 3;
+    const double feet_x[2] = {x + foot.left - (across ? 0 : kOut), x + foot.right + (across ? 0 : kOut)},
+                 feet_y[2] = {y + foot.top - (down ? 0 : kOut), y + foot.bottom + (down ? 0 : kOut)};
+    Corner feet[4];
+    for (int i = 0; i < 4; i++) {
+        feet[i] = {static_cast<float>(feet_x[i % 2]), static_cast<float>(feet_y[i / 2]), static_cast<float>(tile.base), 170,
+                   across ? 0.0f : i % 2 ? 1.0f : -1.0f, down ? 0.0f : i / 2 ? 1.0f : -1.0f};
+    }
+    add({tile.base < 0 ? Props::kFeetLower : Props::kFeetUpper, row, kSideTurn, 0, 0}, feet);
+}
+
+// Where it touches the floor. The parts of a rail share one shadow, which ends only at its free sides.
+void PropBuilder::add_low_foot(const Tile& tile) {
+    constexpr double kOut = 2.6;
+    const auto is_open = [&](int across, int down) { return prop(tile.plane, tile.column + across, tile.row + down).shape != Prop::kLow; };
+    const Prop &here = prop(tile.plane, tile.column, tile.row), &north = prop(tile.plane, tile.column, tile.row - 1);
+    const bool open[2] = {is_open(-1, 0), is_open(1, 0)}, up = !is_open(0, -1), down = !is_open(0, 1);
+    const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile, back = up && north.gap ? y : y + !up + kLowFront,
+        front = y + kTile + (here.gap ? 0 : kLowFront);
+    const double feet_x[2] = {x + (open[0] ? 1 - kOut : 0), x + kTile + (open[1] ? kOut - 1 : 0)}, feet_y[2] = {back - (up ? 0 : kOut), front + (down ? 0 : kOut)};
+    Corner feet[4];
+    for (int i = 0; i < 4; i++) {
+        feet[i] = {static_cast<float>(feet_x[i % 2]), static_cast<float>(feet_y[i / 2]), static_cast<float>(tile.base), 170,
+                   static_cast<float>(i % 2 ? open[1] : -open[0]), static_cast<float>(i / 2 ? !down : -!up)};
+    }
+    add({tile.base < 0 ? Props::kFeetLower : Props::kFeetUpper, tile.row + 1, kSideTurn, 0, 0}, feet);
 }
 
 }  // namespace beyond

@@ -8,10 +8,11 @@ constexpr const char* kFringeFragment = R"(
 varying vec2 place;
 uniform vec4 Mist;      // its colour, and how much of it there is
 uniform vec4 Around;    // that place, how far it closes in, and how much it turns around it
+uniform vec2 Bars;      // 1 where black follows to the left and right, and above and below
 uniform float Time;
 uniform sampler2D Noise;
 void main() {
-    vec2 way = place * 2.0 - 1.0, middle = Around.xy * vec2(1.33, 1.0), from = place * vec2(1.33, 1.0) - middle;
+    vec2 way = place * 2.0 - 1.0, side = abs(way), middle = Around.xy * vec2(1.33, 1.0), from = place * vec2(1.33, 1.0) - middle;
     way *= way;
     float near = length(from), bend = Around.w / (1.0 + 9.0 * near * near), c = cos(bend), s = sin(bend), closes = min(Around.z, 1.0);
     vec2 flow = middle + vec2(from.x * c - from.y * s, from.x * s + from.y * c);
@@ -25,7 +26,9 @@ void main() {
 #endif
     // Soft: what is seen of it are its large billows, and the fine layer only breaks their rims.
     float billow = slow * 0.74 + fine * 0.26, much = smoothstep(0.14, 1.85, far + (billow - 0.5) * 0.60) * Mist.a * mix(0.80, 1.0, closes);
-    gl_FragColor = vec4(Mist.rgb * (0.68 + 0.44 * billow), 1.0) * much;
+    vec2 last = smoothstep(0.80, 0.94, side + (billow - 0.5) * 0.10) * Bars;
+    float stays = 1.0 - (1.0 - (1.0 - last.x) * (1.0 - last.y)) * smoothstep(0.0, 0.3, Mist.a);
+    gl_FragColor = vec4(Mist.rgb * (0.68 + 0.44 * billow) * much * stays, 1.0 - (1.0 - much) * stays);
 }
 )";
 
@@ -55,8 +58,8 @@ void main() {
         much = 1.0 - smoothstep(-0.24, 0.10, abs(side) - wide);
         light = 0.72 + 0.50 * smoothstep(-0.12, 0.20, side);
     } else if (Kind.x < 1.5) {
-        much = (1.0 - smoothstep(0.76, 0.98, far)) * (0.35 + 0.65 * smoothstep(0.30, 0.84, far));
-        light = 1.0 + 0.4 * smoothstep(0.2, 0.9, dot(at, vec2(-0.6, -0.8)));
+        much = (1.0 - smoothstep(0.56, 1.0, far)) * (0.50 + 0.50 * smoothstep(0.10, 0.80, far));
+        light = 0.85 + 0.5 * smoothstep(-0.2, 0.9, dot(at, vec2(-0.6, -0.8)));
     } else {
         much = (exp(far * far * -16.0) + 0.30 * exp(far * far * -4.0)) * (1.0 - smoothstep(0.7, 1.0, far));
     }

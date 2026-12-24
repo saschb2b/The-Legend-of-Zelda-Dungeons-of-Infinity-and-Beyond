@@ -6,6 +6,8 @@
 #include "view/matter.h"
 #include "view/meadow_builder.h"
 #include "view/meadow_pictures.h"
+#include "view/pieces.h"
+#include "view/plants.h"
 #include "view/prop_builder.h"
 #include "view/trail.h"
 
@@ -149,8 +151,7 @@ struct Room {
         grid.cell(20 + kRim, 20 + kRim) |= kCellWater;
         props.trunks.push_back({512 + 50, 512 + 100, 8, false});
     }
-    Meadow grow() const {
-        const std::vector<GrassEdge> edges;
+    Meadow grow(const std::vector<GrassEdge>& edges = {}) const {
         MeadowBuilder builder(grid, props, edges);
         while (builder.step()) {}
         return builder.take();
@@ -192,6 +193,59 @@ void test_meadow() {
     check(meadow.between(Meadow::kOnLower, -1e9, 1e9).count == 0 && Meadow().between(Meadow::kOnUpper, 0, 100).count == 0, "and there may be none");
 }
 
+// Around a bush in blossom, where the ground is bare
+void test_petals() {
+    constexpr int kColumn = 8, kRow = 10;
+    const auto yellow = std::find_if(std::begin(kPieceTable), std::end(kPieceTable), [](const Piece& piece) { return piece.left == 45 && piece.top == 76; });
+    const auto count = [&](bool grown) {
+        Room room;
+        std::fill(room.grid.matters.begin(), room.grid.matters.end(), Matter::kEarth);
+        for (int i = 0; i < yellow->width * yellow->height && grown; i++) {
+            Prop& prop = room.props.cells[static_cast<size_t>((Props::kUpper * Room::kSize + kRow + i / yellow->width) * Room::kSize + kColumn + i % yellow->width)].prop;
+            prop.shape = Prop::kStand;
+            prop.piece = static_cast<uint8_t>(yellow - std::begin(kPieceTable) + 1);
+            prop.at = static_cast<uint8_t>(i);
+        }
+        const Meadow meadow = room.grow();
+        int found = 0;
+        for (size_t i = 0; i < meadow.corners.size(); i += 4) {
+            const Corner& corner = meadow.corners[i];
+            const Unpacked card = unpack(corner);
+            if (card.kind != MeadowCard::kLying || card.count != MeadowCard::kPetal) continue;
+            found++;
+            const double across = corner.x - 512.0 - (kColumn + yellow->width / 2.0) * kTile, down = corner.y - 512.0 - (kRow + yellow->height) * kTile;
+            check(std::fabs(across) < 14 && down > -6 && down < 10 && card.hue > MeadowCard::kGoldenPetal, "a petal lies before its bush and has the colour of its flowers");
+        }
+        return found;
+    };
+    const int fallen = count(true);
+    check(fallen > 0 && fallen <= 5 && count(false) == 0, "a bush in blossom has lost a few petals");
+}
+
+// The upper edge of a cliff, once as one sees it from the south and once from the side
+void test_lip() {
+    constexpr double kHigh = 34;
+    const auto count = [&](const GrassEdge& edge) {
+        const Meadow meadow = Room().grow({edge});
+        const Props::Range range = meadow.between(Meadow::kOnWalls, -1e6, 1e6);
+        int below = 0;
+        for (size_t i = range.first * 4; i < (range.first + range.count) * 4; i += 4) {
+            const Corner& root = meadow.corners[i];
+            if (root.z > kHigh - 0.1) continue;
+            below++;
+            check(root.z > kHigh - 4 && root.z + unpack(root).high > kHigh, "what grows below the edge reaches over it");
+        }
+        return below;
+    };
+    int south = 0, aside = 0;
+    for (int column = 4; column < 20; column++) {
+        const double x = 512 + column * kTile, y = 512 + 8 * kTile;
+        south += count({x, y, x + kTile, y, kHigh});
+        aside += count({x, y, x, y + kTile, kHigh, 1}) + count({x, y, x + kTile, y, kHigh, 0, true});
+    }
+    check(south > 16 && aside == 0, "from the south no edge of grass is a line");
+}
+
 void test_trail() {
     Trail trail;
     check(trail.at(0).lies == 0 && trail.at(Trail::kPoints - 1).lies == 0, "nobody has walked anywhere yet");
@@ -223,6 +277,8 @@ int main() {
     test_order();
     test_lines();
     test_meadow();
+    test_petals();
+    test_lip();
     test_trail();
     return result();
 }

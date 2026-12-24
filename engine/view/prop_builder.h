@@ -6,6 +6,7 @@
 
 #include "view/hedges.h"
 #include "view/meadow.h"
+#include "view/modeller.h"
 #include "view/plants.h"
 #include "view/props.h"
 
@@ -44,7 +45,7 @@ public:
     // The corners are the upper left, the upper right, the lower left and the lower right one.
     void add(const Order& order, const Corner (&corners)[4]);
     // Many quads that stay together, each in the same order of its corners.
-    void add_body(Order order, const std::vector<Corner>& corners);
+    void add_body(const Order& order, const std::vector<Corner>& corners);
     // Quads of something that grows, whose corners go around them, all in the order in which they are given.
     void add_plant(Order order, const std::vector<Corner>& corners);
     // Where something touches the floor, all around a point. `dark` is from 0 to 255.
@@ -74,13 +75,22 @@ private:
     void add_pieces();
     void add_piece(int plane, int column, int row, int number);
     void mark_piece(int plane, int column, int row, int number);
-    void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z);
+    void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored);
     void add_trees();
     void add_tree(const Tree& tree, bool has_foot, int column, const Order& order, double x, double y, double z);
+    bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
     bool find_whole(int plane, int column, int row, int number) const;
+    bool is_mirrored(int plane, int column, int row, int number) const;
     bool is_torn(int plane, int column, int row) const;
+    void add_jails();
+    void add_jail(int column, int row, int tiles);
     void add_upons();
     void add_upon(int plane, int column, int row);
+    void add_table_thing(const VillageBody& body, const Order& order, const Vector& at, double wide, bool mirrored, bool raised);
+    // Turns something around that was built as the sheet shows it, if the room has it the other way round. Its middle is at `x`.
+    static void turn(double x, std::vector<Corner>& corners);
+    // A model (models.h) that stands there, whose picture begins at `u` and `v`
+    void place_model(void (*model)(Modeller&), const Vector& at, double u, double v, std::vector<Corner>& to);
     void add_faces(const SolidFaces& faces, const Order& order);
 
     void add_tile(int plane, int column, int row);
@@ -95,7 +105,9 @@ private:
     void add_log(const Tile& tile);
     void add_small(const Tile& tile);
     void add_low(const Tile& tile);
-    void add_post(const Tile& tile);
+    void add_low_foot(const Tile& tile);
+    void add_parapet(const Tile& tile);
+    void add_steps(const Tile& tile);
     void add_stairs(const Tile& tile);
 
     struct Face {
@@ -103,6 +115,7 @@ private:
         uint32_t first;      // of its corners
         uint32_t count = 4;  // more for many quads that stay together
     };
+    void keep(const Order& order, const Corner* corners, size_t count);
     void put_face(const Face& face);
     void put_meadow(const Meadow& meadow, int group, int row);
     uint32_t count_quads() const { return static_cast<uint32_t>(props_.corners.size() / 4); }
@@ -117,6 +130,11 @@ private:
         Plant look;
     };
     std::vector<Grown> trees_;  // that stand here, each kind once
+    struct Built {
+        void (*model)(Modeller&);
+        std::vector<Corner> corners;
+    };
+    std::vector<Built> models_;  // the same of furniture, as if it stood in the corner of the room
     bool copies_ = false;  // the present tile is shown a second time, turned around an edge of the room
     double mirror_ = 0;    // that edge
 };
