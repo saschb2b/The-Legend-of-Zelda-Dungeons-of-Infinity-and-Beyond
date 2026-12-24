@@ -35,6 +35,8 @@ void ThingSkins::open(int fine, bool is_small) {
     is_small_ = is_small;
     painter_ = std::make_unique<SkinPainter>(fine, is_small);
     drawn_ = graphics_.add_surface(kWidth, kHeight);
+    is_clean_ = false;
+    kept_.forget();
     std::vector<uint32_t> cell(static_cast<size_t>(painter_->side() * painter_->side()));
     painter_->paint_squares(cell.data(), painter_->side());
     squares_ = add_skin(graphics_, painter_->side(), painter_->side(), cell, is_small_);
@@ -67,8 +69,9 @@ void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const Tilt
     new_.clear();
     read_one(stands);
     graphics_.set_target(drawn_);
-    graphics_.clear(0);
-    bodies.lay(stands, camera, Atlas::kCells);
+    if (!is_clean_) graphics_.clear(0);
+    is_clean_ = true;
+    bodies.lay(stands, camera, kept_);
     graphics_.reset_target();
 
     places_.clear();
@@ -105,7 +108,11 @@ int ThingSkins::look_of(const Stand& stand) {
     const Graphics::Mark mark = graphics_.mark_of(stand.drawing, stand.left, stand.top);
     const auto found = std::find_if(looks_.begin(), looks_.end(), [&](const Look& look) { return look.mark == mark.sum && look.width == stand.cell.width && look.height == stand.cell.height; });
     if (found != looks_.end()) return static_cast<int>(found - looks_.begin());
-    if (mark.plain) new_.push_back({mark.sum, stand.cell, stand.type->matter});
+    if (mark.plain) {
+        new_.push_back({mark.sum, stand.cell, stand.type->matter});
+        // The game has skulls among its pots.
+        if (stand.form && stand.form->shape == ThingShape::kSkull) new_.back().matter = Matter::kBone;
+    }
     return kSquares;
 }
 

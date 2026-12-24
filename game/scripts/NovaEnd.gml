@@ -18,8 +18,10 @@ function NovaEnd_Draw(layout) {
     var dawn = NovaUI_Ease(step / 820);
     var strong = NovaUI_Ease(step / 90) * (1 + 0.05 * sin(current_time / 900));
     var scale = min(layout.world_height / 240, layout.world_width / 270);
-    var width = layout.world_width / scale;
     var more = (layout.world_height / scale - 240) / 2; // above and below, where the picture is higher than it is wide
+    var width = layout.screen_width / scale;            // the morning goes on beside the game's picture
+    var left = -(layout.world_left + layout.world_width / 2) / scale;
+    var top = -layout.world_top / scale - more;
     NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top + more * scale, scale);
 
     var stands = NovaEnd_Horizon + 16; // the origin of his picture, a little over his soles
@@ -27,7 +29,7 @@ function NovaEnd_Draw(layout) {
     shader_set(shd_NovaDawn);
     shader_set_uniform_f(global.NovaEnd.dawn, dawn, strong, (current_time mod 628318) / 10000, global.NovaUI.pixels);
     shader_set_uniform_f(global.NovaEnd.place, 0, shines, NovaEnd_Horizon, width);
-    draw_rectangle(-width / 2, -more, width / 2, 240 + more, false);
+    draw_rectangle(left, top, left + width, top + layout.screen_height / scale, false);
     shader_reset();
 
     NovaEnd_DrawClouds(dawn);
@@ -94,7 +96,8 @@ function NovaEnd_DrawTriforce(x, y, scale) {
 
 // Thin ones that catch the morning from below
 function NovaEnd_DrawClouds(dawn) {
-    var clouds = [[-118, 88, 104, 6], [-60, 104, 88, 5], [-140, 112, 70, 4], [34, 72, 120, 6], [128, 60, 96, 5], [-20, 58, 80, 4], [140, 100, 66, 4]];
+    var clouds = [[-118, 88, 104, 6], [-60, 104, 88, 5], [-140, 112, 70, 4], [34, 72, 120, 6], [128, 60, 96, 5], [-20, 58, 80, 4], [140, 100, 66, 4],
+        [-212, 92, 92, 5], [216, 82, 104, 5]];
     for (var i = 0; i < array_length(clouds); i++) {
         var cloud = clouds[i];
         var x = cloud[0] + 9 * sin(current_time / 31000 + i * 1.7);

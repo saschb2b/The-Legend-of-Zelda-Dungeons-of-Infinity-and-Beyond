@@ -60,6 +60,7 @@ void test_stage() {
     stage.castle = 1;
     stage.near = 1.2f;
     stage.found = 7;
+    stage.brought_out = 1;
     stage.ways.push_back({3, {1, 1, 1}});
     stage.sparks.push_back({});
     stage.lamps = 0.5f;
@@ -70,7 +71,7 @@ void test_stage() {
     stage.clear();
     check(stage.is_plain() && stage.lights.empty() && stage.glows.empty() && stage.castle == 0 && stage.near == 1 && stage.back == 0,
           "for the next picture everything is as before");
-    check(stage.found == 0 && stage.ways.empty() && stage.sparks.empty() && stage.lamps == 1 && stage.light.red == 1,
+    check(stage.found == 0 && stage.brought_out == 0 && stage.ways.empty() && stage.sparks.empty() && stage.lamps == 1 && stage.light.red == 1,
           "nothing is held up, no light comes through a door, and nothing flies");
     check(stage.edges.much == 0 && stage.stair.light == 0 && stage.fire_at(5000, 5000) == 1, "no mist, no stair, and all fires burn");
 
@@ -84,8 +85,8 @@ void test_stage() {
     stage.veil.much = 0.5f;
     check(!stage.is_plain(), "a veil is something to do for the lens");
     stage.clear();
-    stage.turn = -0.3f;
-    check(!stage.is_plain(), "a twist as well");
+    stage.squares.much = 0.3f;
+    check(!stage.is_plain(), "so are squares");
 
     stage.clear();
     stage.spot.outside = {0, 0, 0};

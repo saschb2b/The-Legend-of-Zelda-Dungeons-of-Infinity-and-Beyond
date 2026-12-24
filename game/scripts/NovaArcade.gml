@@ -122,6 +122,11 @@ function NovaArcade_DrawScreen() {
     draw_set_color(c_black);
     draw_set_alpha(NovaHD_On() ? 0.22 * across : 0.5);
     draw_rectangle(0, 0, 1023, 895, false);
+    if (NovaHD_On() && NovaArcadeFront_Look() != undefined) { // the dark glass of its machine, before there is a picture on it
+        draw_set_color(#08070D);
+        draw_set_alpha(across);
+        draw_rectangle(global.ArcadeVP_RenderX - 288, global.ArcadeVP_RenderY, global.ArcadeVP_RenderX - 289 + global.ArcadeVP_RenderW, global.ArcadeVP_RenderY + global.ArcadeVP_RenderH - 1, false);
+    }
     draw_set_color(c_white);
     draw_set_alpha(1);
     CRT_Do_Stretch(global.ArcadeVP_Surface, x, y, width, height, global.ArcadeVP_Sizes, true, 0.2, true, 0.025, 80, true, true, true, 0.04);
@@ -138,8 +143,9 @@ function NovaArcade_DrawScreen() {
 // How far its picture is open, from 0 to 1
 function NovaArcade_Opens() { return NovaUI_Ease(clamp((Tube.part - 0.45) / 0.55, 0, 1)); }
 
-// A line of gold around it
+// The machine around it (NovaArcadeFront.gml), or a line of gold
 function NovaArcade_DrawFrame(layout) {
+    if (Tube.part <= 0 || NovaArcadeFront_Draw(layout)) return;
     var open = NovaArcade_Opens();
     if (open <= 0) return;
     var scale = NovaStatus_Scale(layout);

@@ -2,12 +2,15 @@
 // like the one with the flat pictures but has a few pixels for each one of them: three across and three down in the best qualities, and in the
 // lighter ones two, which only have two bytes (skin_texture.h).
 //
-// It shows more of the room than the picture, so it stays as it is until the camera has gone some way or something has changed.
+// It shows more of the room than the picture, so it stays as it is until the camera has gone some way, and only what has changed is drawn again
+// before that. The first pictures of a room that is suddenly there show it as it is drawn, but in the best qualities the ground has its skin at
+// once. For all others no canvas is needed until then.
 #pragma once
 
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/floor_pieces.h"
 #include "view/look.h"
 #include "view/prints.h"
 #include "view/roofs.h"
@@ -20,10 +23,11 @@ namespace beyond {
 
 class Structure {
 public:
-    Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders) {}
+    Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics) {}
 
     void open(bool full);
     void close();
+    void measure(bool on) { skins_.measure(on); }  // for a slow device
 
     // At the beginning of a picture, with the rooms of it and the part of them that the flat pictures show.
     void begin(const Atlas& atlas);
@@ -32,10 +36,13 @@ public:
     // What the game draws over the floors and walls in this picture stays as it is drawn there: this part of the room, on one of the flat
     // pictures.
     void leave(Atlas::Place place, const Rectangle& part);
+    // But a piece of the floor has a picture of ours there, which this draws, and a skin.
+    void lay(Atlas::Place place, const FloorPiece& piece);
     // Draws the pictures of all solid things on the canvas with the flat ones, without their black lines.
     void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera) { bodies_.lay(stands, bodies, camera); }
     void draw(const Frame& frame, const Roofs& roofs);  // these say which stones of walls are there
-    void press(const Atlas& atlas, const Prints& prints);  // on a canvas of their own, for the upper floor. Only the best qualities have it
+    // On a canvas of their own, for the upper floor, where each foot is so much of what it is in mud. Only the best qualities have it.
+    void press(const Atlas& atlas, const Prints& prints, double size);
 
     // For the present shader (skin_shaders.h). Things have their pictures below the others (solid_things.h).
     void put(const Atlas& atlas, bool things) const;
@@ -43,25 +50,48 @@ public:
 
 private:
     void draw_fine(const Frame& frame);  // of drawings that are finer than those of the game
+    void paint(Atlas::Place place, const Rectangle& there);  // a part of the room
+    void paint(uint32_t places, const Rectangle& part);      // on some of the flat pictures, a bit for each of them
 
     static constexpr int kHeight = Atlas::kCells;  // of what is not things, in those
-    static constexpr float kFar = 8;              // that the camera may go until it is drawn anew
+    static constexpr int kPrintFine = 2;           // texels side by side in one of them
+    // How far it may begin before or after the flat pictures, left and right and up and down, until it is drawn anew: the camera never shows so
+    // much of their edges. Another view than the game's shows more of them.
+    struct Slack {
+        float before, after;
+    };
+    static constexpr Slack kSlackAcross{20, 20}, kSlackDown{8, 12}, kSlackLow{8, 8};
+    static float begin_at(float now, float last, Slack slack);  // where the camera goes on as it does it lasts longest
+    static constexpr float kBeside = 16;          // rooms that are further away than this don't matter
     struct Left {
         Atlas::Place place;
         Rectangle part;
+        int piece = 0;                        // the kind of it (FloorPiece), or 0
         bool operator==(const Left& other) const {
-            return place == other.place && part.left == other.part.left && part.top == other.part.top && part.right == other.part.right &&
+            return place == other.place && piece == other.piece && part.left == other.part.left && part.top == other.part.top && part.right == other.part.right &&
                 part.bottom == other.part.bottom;
+        }
+    };
+    struct Shown {                                // of a room
+        int floor = 0, index = 0;                 // which one it is,
+        uint32_t skin = 0, places = 0;            // the number of its skin, on which of the flat pictures it has anything,
+        int serial = 0;                           // and of its model, to which the ground belongs,
+        float roof = 0;                           // where the stones of its walls lie,
+        bool has_rampart = false;                 // and whether those of the castle's outer wall are there
+        bool operator==(const Shown& other) const {
+            return is_of(other) && skin == other.skin && places == other.places && serial == other.serial && roof == other.roof && has_rampart == other.has_rampart;
+        }
+        bool is_of(const Shown& other) const { return floor == other.floor && index == other.index; }  // the same room
+        // On which of the flat pictures it looks different now, a bit for each of them
+        uint32_t changed_since(const Shown& before) const {
+            constexpr uint32_t kFloors = 1u << Atlas::kLower | 1u << Atlas::kUpper;
+            return skin != before.skin ? places | before.places : (serial != before.serial ? kFloors : 0) | (places ^ before.places);
         }
     };
     struct Known {                                // what is on the canvas
         float x = 0, y = 0;                       // the corner of the part of the room
-        uint32_t skins = 0, rooms = 0;
-        int roofs = 0;
+        std::vector<Shown> skins;
         std::vector<Left> left;
-        bool operator==(const Known& other) const {
-            return x == other.x && y == other.y && skins == other.skins && rooms == other.rooms && roofs == other.roofs && left == other.left;
-        }
     };
 
     Graphics& graphics_;
@@ -69,11 +99,18 @@ private:
     const RoomModels& rooms_;
     Skins skins_;
     ThingSkins bodies_;
+    FloorPieces pieces_;
+    float moved_ = 0;                             // how far floors that move have gone
     int fine_ = 0;                                // texels side by side in a pixel of the game
     bool is_small_ = false;
     int canvas_ = 0, things_ = 0, prints_ = 0;
+    int square_ = 0;                              // a texture as large as a pixel of the game, which stays a square
+    bool is_bare_ = false;                        // no room in the picture has a skin yet
     bool is_new_ = true;
+    bool is_pressed_ = true;                      // something may be on the canvas of prints
+    float x_ = 0, y_ = 0;                         // where the flat pictures began last time
     Known known_;
+    std::vector<Shown> shown_;
     std::vector<Left> left_;
 };
 

@@ -44,6 +44,10 @@ void main() {
     }
     own_matrix_ = gl_.GetUniformLocation(own_program_, "transform");
     gl_.GetIntegerv(gl::kMaxTextureSize, &largest_texture_);
+    int for_corners = 0, for_all = 0;
+    gl_.GetIntegerv(gl::kMaxCornerTextures, &for_corners);
+    gl_.GetIntegerv(gl::kMaxTextures, &for_all);
+    corners_read_ = for_corners > 0 && for_all >= Shader::kStages;
     int framebuffer = 0;  // some systems draw their windows through one that is not 0
     gl_.GetIntegerv(gl::kFramebufferBinding, &framebuffer);
     window_framebuffer_ = static_cast<uint32_t>(framebuffer);
@@ -77,6 +81,9 @@ void Graphics::stop() {
     }
     for (const Shader& shader : shaders_) {
         if (shader.program) gl_.DeleteProgram(shader.program);
+        for (const uint32_t half : shader.halves) {
+            if (half) gl_.DeleteShader(half);
+        }
     }
     gl_.DeleteBuffers(kBuffers, buffers_);
     gl_.DeleteBuffers(1, &indices_);
@@ -263,15 +270,75 @@ int Graphics::find_shader(std::string_view name) const {
     return -1;
 }
 
+std::vector<int> Graphics::find_shaders(std::string_view begin) const {
+    std::vector<int> found;
+    for (size_t i = 0; i < shaders_.size(); i++) {
+        if (shaders_[i].name.substr(0, begin.size()) == begin) found.push_back(static_cast<int>(i));
+    }
+    return found;
+}
+
 Shader* Graphics::working_shader(int shader) {
     if (shader < 0 || index(shader) >= shaders_.size()) return nullptr;
     Shader& one = shaders_[index(shader)];
-    if (one.condition == Shader::kNew) {
-        one.prepare(gl_);
-        if (one.program) sent_.program = one.program;
-        if (const Shader* original = working_shader(one.original)) one.share_with(*original);
+    if (!one.is_done()) {
+        late_shaders_.push_back(one.name);
+        while (!one.is_done()) one.prepare(gl_, programs_, true);
+        end_shader(one);
     }
     return one.condition == Shader::kReady ? &one : nullptr;
+}
+
+void Graphics::end_shader(Shader& shader) {
+    if (shader.program) sent_.program = shader.program;
+    if (const Shader* const original = working_shader(shader.original)) shader.share_with(*original);
+}
+
+Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway) {
+#if defined(__ANDROID__)
+    constexpr bool kIsAndroid = true;
+#else
+    constexpr bool kIsAndroid = false;
+#endif
+    std::string maker;
+    for (const uint32_t what : {gl::kVendor, gl::kRenderer, gl::kVersion}) {
+        const uint8_t* const text = gl_.GetString(what);
+        maker.append(text ? reinterpret_cast<const char*>(text) : "").append(", ");
+    }
+    if (!anyway && (kIsAndroid || maker.find("Mesa") != std::string::npos)) return Keeping::kBySystem;
+    if (!gl_.ProgramBinary) return Keeping::kNowhere;
+    programs_.open(std::move(file), maker.append(version));
+    return Keeping::kHere;
+}
+
+Graphics::Prepared Graphics::count_prepared() const {
+    Prepared count;
+    for (const Shader& shader : shaders_) {
+        count.all += shader.is_done();
+        count.kept += shader.was_kept;
+    }
+    return count;
+}
+
+int Graphics::count_under_way() const {
+    if (!gl_.on_the_side) return 0;
+    return static_cast<int>(std::count_if(shaders_.begin(), shaders_.end(), [](const Shader& shader) { return shader.is_under_way(); }));
+}
+
+void Graphics::clear_uniforms(int shader) {
+    if (shader < 0) return;
+    shaders_[index(shader)].clear();
+    changed_ = true;
+}
+
+bool Graphics::prepare_shader(int shader) {
+    if (is_prepared(shader)) return false;
+    Shader& one = shaders_[index(shader)];
+    // What it was made from comes first, because it takes over that one's uniforms.
+    if (!is_prepared(one.original)) return prepare_shader(one.original);
+    const bool worked = one.prepare(gl_, programs_, false);
+    if (one.is_done()) end_shader(one);
+    return worked;
 }
 
 void Graphics::set_shader(int shader) {

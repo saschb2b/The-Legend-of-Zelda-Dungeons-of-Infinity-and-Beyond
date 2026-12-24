@@ -24,13 +24,25 @@ struct ModelSpace {
     double u = 0, v = 0;              // the same corner in the flat picture,
     double right_u = 1, right_v = 0, down_u = 0, down_v = 1;  // and the ways there
     double light = 1, light_down = 0, light_out = 0, least = 0;  // from above: at the corner, more of it for each pixel, and never less
+    double aside = 0;                 // and so much of it does not get to what looks down
 
     Vector place(const Vector& at) const { return corner + right * at.x + down * at.y + out * at.z; }
     Vector way(const Vector& normal) const;  // that a surface faces in the room
+    // Another one in it that begins there, with its own ways down and out. Its pixels are the same.
+    ModelSpace laid(const Vector& from, const Vector& way_down, const Vector& way_out) const;
     // The same as seen from the front: down goes down from this place, and out goes to the south. For what stands upright on the floor.
-    ModelSpace upright(const Vector& from) const;
+    ModelSpace upright(const Vector& from) const { return laid(from, {0, 0, -1}, {0, 1, 0}); }
     // And the same for what leans back from there, like a slab or a roof: by nothing it is upright, and by half of pi it lies.
     ModelSpace leaning(const Vector& from, double back) const;
+    // And in another size, where only this place stays.
+    ModelSpace sized(const Vector& around, double times) const {
+        ModelSpace other = *this;
+        other.right = right * times;
+        other.down = down * times;
+        other.out = out * times;
+        other.corner = place(around) - (other.right * around.x + other.down * around.y + other.out * around.z);
+        return other;
+    }
 };
 
 // A place of an outline.
@@ -58,7 +70,8 @@ public:
     static constexpr double kPlain = 65536;      // is added to the row of what has only one colour (body_shaders.h)
 
     // `fine` is false for the lighter qualities: the same shapes from fewer faces.
-    Modeller(const ModelSpace& space, bool fine, std::vector<Corner>& to) : space_(space), fine_(fine), to_(to) {}
+    Modeller(const ModelSpace& space, bool fine, std::vector<Corner>& to)
+        : space_(space), ways_{cross(space.down, space.out), cross(space.out, space.right), cross(space.right, space.down)}, fine_(fine), to_(to) {}
 
     // From one corner to the opposite one. Its edges are round, and its top may bulge like a cushion.
     void block(const Vector& from, const Vector& to, double round, const Paint& paint, double bulge = 0);
@@ -68,7 +81,9 @@ public:
     };
     void tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge = 0);
     // Gives the last top a part of the drawing.
-    void show(const Picture& picture) { picture_ = picture; has_picture_ = true; }
+    void show(const Picture& picture) { picture_ = picture; has_picture_ = true; is_moved_ = false; }
+    // A plate has the places of the drawing, so it shows what is drawn there. With this it shows that part of it, laid over `where`.
+    void show(const Picture& picture, const Picture& where) { show(picture); where_ = where; is_moved_ = true; }
 
     // Turned around an upright line: rings from its foot to its top, and on to the bottom of a hollow. `flat` makes it narrower from north
     // to south.
@@ -89,6 +104,8 @@ public:
 
     // Its outline goes around as the hands of a clock do, and all of it can be seen from the middle.
     void plate(const Outline& outline, const Dot& middle, double from, double to, double round, const Paint& paint, double bulge = 0);
+    // The same with flat faces that meet in sharp edges, up to the one place that stands out furthest.
+    void rock(const Outline& outline, const Vector& peak, double from, double to, const Paint& paint);
 
     // Any surface. `place(across, below)` gives its places for numbers from 0 to 1.
     template <typename Place>
@@ -101,9 +118,29 @@ public:
         put_grid(paint);
     }
 
-    // The same model as seen from the front (ModelSpace::upright).
+    // What goes around something, from its left side over its front to its right one, and in rows from its foot to its top. Where its faces
+    // meet in an edge, that stays sharp. `place(across, above)` gives its places for numbers from 0 to 1.
+    template <typename Place>
+    void mantle(int columns, int rows, const Paint& paint, Place&& place) {
+        begin_grid(columns, rows);
+        for (int row = 0; row <= rows; row++) {
+            for (int column = 0; column <= columns; column++) grid(column, row).at = place(static_cast<double>(column) / columns, static_cast<double>(row) / rows);
+        }
+        put_mantle(paint);
+    }
+    // A pillar that stands before a wall, which lies at `y`. Its plan is a line from its left end over its front to its right one, as wide as
+    // 1 to both sides and as deep. Each slice says how high it is, and how wide and how deep the plan is there.
+    struct Slice {
+        double z, wide, deep;
+    };
+    void pillar(double x, double y, const Outline& plan, std::initializer_list<Slice> slices, const Paint& paint) { pillar(x, y, plan, std::vector<Slice>(slices), paint); }
+    void pillar(double x, double y, const Outline& plan, const std::vector<Slice>& slices, const Paint& paint);
+
+    // The same model in another space (ModelSpace).
     Modeller upright(const Vector& from) const { return {space_.upright(from), fine_, to_}; }
+    Modeller laid(const Vector& from, const Vector& down, const Vector& out) const { return {space_.laid(from, down, out), fine_, to_}; }
     Modeller leaning(const Vector& from, double back) const { return {space_.leaning(from, back), fine_, to_}; }
+    Modeller sized(const Vector& around, double times) const { return {space_.sized(around, times), fine_, to_}; }
     bool is_fine() const { return fine_; }
 
 private:
@@ -116,7 +153,11 @@ private:
     };
     struct Face {
         Edge edges[4];  // around it
-        double turned;  // how far to the viewer
+    };
+    struct Turned {
+        double much;     // to the viewer
+        uint32_t face;
+        bool operator<(const Turned& other) const { return much != other.much ? much < other.much : face < other.face; }
     };
 
     int rounds_of(double round) const { return !fine_ || round < 0.8 ? 1 : round < 2.5 ? 2 : 3; }  // faces of a quarter of a circle
@@ -124,22 +165,27 @@ private:
     void begin_grid(int columns, int rows);
     void bend_grid();                    // finds out which way it faces everywhere
     void put_grid(const Paint& paint);   // row by row
+    void put_mantle(const Paint& paint);
     void put(const Edge (&around)[4], const Paint& paint);
     void keep(const Edge (&around)[4]);  // of a body without a hollow. They are put together, those that face the viewer last
-    void put_kept(const Paint& paint);
+    void put_kept(const Paint& paint, bool sorted = true);
     void bend_rod(const std::vector<Knot>& knots, const Paint& paint);
     void light_from(double foot_z, double top_z, const Paint& paint);
     double light_of(const Edge& edge, const Paint& paint) const;
 
+    Vector facing_of(const Vector& normal) const { return unit(ways_[0] * normal.x + ways_[1] * normal.y + ways_[2] * normal.z); }  // as ModelSpace::way
+
     const ModelSpace space_;
+    const Vector ways_[3];
     const bool fine_;
     std::vector<Corner>& to_;
     std::vector<Edge> grid_;
     int columns_ = 0, rows_ = 0;
     std::vector<Face> kept_;
+    std::vector<Turned> order_;          // in which they are put together
     double low_ = 0, high_ = 1;          // where the shape begins and ends, for its light
-    Picture picture_;
-    bool has_picture_ = false;
+    Picture picture_, where_;
+    bool has_picture_ = false, is_moved_ = false;
 };
 
 }  // namespace beyond

@@ -96,6 +96,14 @@ TiltedCamera::Way TiltedCamera::eye() const {
             static_cast<float>(away_ * cosine_ - shift_ * sine_)};
 }
 
+TiltedCamera::Above TiltedCamera::above(double at_x, double at_y, double height, double up) const {
+    constexpr double kLeast = 0.05;  // against a view from straight above
+    const double middle = x + width_ / 2, down = at_y - y - height_ / 2, far = std::max(away_ - down * sine_ - height * cosine_, kNearest);
+    const double below = (down * cosine_ - height * sine_ - shift_ - up * upright_) / far;  // of the line from the eye through that pixel
+    const double rise = up * upright_ / std::max(sine_ - below * cosine_, kLeast);
+    return {middle + (at_x - middle) * (far - rise * cosine_) / far, height + rise};
+}
+
 TiltedCamera::Point TiltedCamera::project(double camera_x, double camera_y, double at_x, double at_y, double height) const {
     const double right = at_x - camera_x - width_ / 2, down = at_y - camera_y - height_ / 2;
     // What lies behind the eye is far below the picture.

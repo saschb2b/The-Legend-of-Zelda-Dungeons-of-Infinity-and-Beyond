@@ -13,7 +13,6 @@ constexpr float kWeight = 0.17f;    // what water that jumps up loses of its spe
 constexpr float kHeavy = 0.34f;     // the same for what drips, which is seen from close by
 constexpr float kHighest = 310;     // over the floor. The camera is not much higher
 constexpr float kTurn = 6.2831853f;
-constexpr float kUpright = 1.65f;   // height for every pixel of an upright picture: kSolidRise
 constexpr size_t kMostBeads = 700, kMostTraces = 900;
 
 bool is_water(Cover::On on) { return on == Cover::kWater || on == Cover::kPuddle; }
@@ -172,7 +171,7 @@ bool Rain::hit_body(const Cover& at) {
 }
 
 void Rain::spray(const Body& body, float aside, float up) {
-    const Cover at{Cover::kFigure, body.x + aside, body.y + 0.5f, body.z + up * kUpright};
+    const Cover at{Cover::kFigure, body.x + aside + up * body.leans, body.y + 0.5f, body.z + up * body.rises};
     trace(Trace::kSpray, at, 1.4f, 5, 0.6f);
     add_beads(at, 3, 0.36f, 0.66f, 0.24f, 0.85f);
 }

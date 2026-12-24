@@ -75,8 +75,8 @@ void main() {
     vec2 along = Turned(place);
     colour *= 0.98 + 0.032 * Noise(vec2(along.x * 0.09 + Noise(place * 0.06), along.y * 1.1)) + 0.02 * (Noise(place * 0.9) - 0.5);
 
-    // Hands and air have made it brown from the edge on
-    float brown = exp(-max(inside, 0.0) * 0.17) * (0.55 + 0.6 * Noise(place * 0.09 + 5.0));
+    // Hands and air have made it brown from the edge on, the more it is worn the further
+    float brown = exp(-max(inside, 0.0) * 0.17 / max(u_Look.x, 0.3)) * (0.55 + 0.6 * Noise(place * 0.09 + 5.0));
     colour = mix(colour, EDGE, clamp(brown, 0.0, 0.9) * 0.8);
 
     // Paint gathers at its own edge and lies unevenly

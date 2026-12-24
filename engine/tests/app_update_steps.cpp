@@ -13,7 +13,8 @@ using Way = UpdateSteps::Way;
 using Problem = Download::Problem;
 
 const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "For-v*-Installer.zip", "folder/game"},
-                            kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""};
+                            kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""},
+                            kLaunched = {Way::kLauncher, "PC.zip", "Game"};
 
 std::string release(const std::string& tag, const std::vector<std::string>& files, const std::string& more = {}) {
     std::string text = R"({"tag_name":")" + tag + R"(","html_url":"https://a.b/)" + tag + R"(","body":"- What is new in )" + tag + "\"" + more + R"(,"assets":[)";
@@ -66,6 +67,16 @@ void check_choice() {
     check_state(website, "current", "Version 2.4.1 is there. Reload this page to play it.", "a website");
     website.ask("install");
     check(website.next(0) == UpdateSteps::kNothing, "it installs nothing");
+
+    UpdateSteps launched("2.3.0", kLaunched);
+    check_same(launched.state().state, "idle", "somebody else brings new versions, and nobody has asked");
+    for (const char* action : {"check", "check", "install", "restart"}) {
+        launched.ask(action);
+        check_state(launched, "elsewhere", "RecompLauncher keeps this game up to date.", action);
+        check(launched.next(9) == UpdateSteps::kNothing && !launched.restarts(), "and nothing happens");
+    }
+    launched.ask("cancel");
+    check_same(launched.state().state, "idle", "the page is left");
 
     for (const char* newest : {"2.4.0", "2.4.7", "3.0.0"}) check_state(checked(newest, kPc), "current", "You have the newest version.", newest);
     check_same(checked("dev", kPc).state().notes, "# 2.4.0\n- What is new in v2.4.0", "a build without a number only gets the newest notes");

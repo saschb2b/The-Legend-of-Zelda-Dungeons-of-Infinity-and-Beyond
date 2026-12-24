@@ -10,11 +10,14 @@
 
 #include "draw/graphics.h"
 #include "view/cells.h"
+#include "view/crystals.h"
 #include "view/door.h"
 #include "view/doorways.h"
 #include "view/hangings.h"
+#include "view/pilasters.h"
 #include "view/props.h"
 #include "view/sheet.h"
+#include "view/trophies.h"
 
 namespace beyond {
 
@@ -43,6 +46,7 @@ struct RoomTiles {
     // And what else is there, in the engine's room.
     std::vector<Door> doors;
     std::vector<Rectangle> falls;  // waterfalls
+    std::vector<Rectangle> hung;   // lights and curtains on its walls, and never less than what their pictures cover
     std::vector<Rectangle> rooms;  // others that have a ceiling
 
     // Counted from the room's corner. 0 for none.
@@ -58,11 +62,28 @@ struct RoomCells {
     CellGrid grid;
     std::vector<PropCell> props;  // the planes of Props one after another
     std::vector<Hanging> hangings;
+    std::vector<Pilaster> pilasters;
     std::vector<Doorway> doorways;
+    std::vector<RockCrystal> crystals;
+    std::vector<Trophy> trophies;
     Liquid liquids[2] = {};       // that lie on the lower floor and on the upper one
     Rectangle lava;               // around all of it, in the engine's room. Empty for none
 };
 RoomCells read_cells(const Sheet& sheet, const RoomTiles& tiles);
+// The floor beside scenery goes on below it. Two tiles at a time keep to its pattern, and the nearer side comes first. `tile(far)` gives the one
+// that lies so many columns to the east in the same map. 0 if there is no bare one.
+template <typename Tile>
+uint32_t find_bare_floor(const Sheet& sheet, Tile&& tile) {
+    const auto is_prop = [&](uint32_t other) { return sheet.prop(other, Sheet::kFloor).shape != Prop::kFlat; };
+    const int near = is_prop(tile(-1)) ? 1 : -1;
+    for (int far = 2; far <= 8; far += 2) {
+        for (const int side : {near, -near}) {
+            const uint32_t beside = tile(side * far);
+            if (beside && !is_prop(beside)) return beside;
+        }
+    }
+    return 0;
+}
 // Another number as soon as a tile has changed that read_cells() looks at, or a door. That is found out much sooner than the cells.
 uint64_t mark_of(const RoomTiles& tiles);
 

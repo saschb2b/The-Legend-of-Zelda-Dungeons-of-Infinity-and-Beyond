@@ -1,6 +1,6 @@
 # What our version adds
 
-The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`.
+The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`, and so is [the one room that is ours](#rooms-of-our-own).
 
 `game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts deflated. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
@@ -62,6 +62,17 @@ file touch/controls.png         comes along as it is. Scripts read it like a fil
 - `view` changes the numbers of a view. Whether it is in use stays as it is in the original.
 - Every line is checked again, also against the game: kinds, names, numbers, missing files, wrong pictures. A mistake ends the start with one line like `beyond.pack cannot be used: additions.txt:148: …`.
 - It takes 2 to 4 ms on a PC. Unpacking the pictures is most of it. Making the textures takes as long as before.
+
+## Rooms of our own
+
+A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) lists it: floor, number and name. Today that is one, the arcade of the village, 6:7. Its plan is `game/scripts/NovaArcadeHall.gml`. Everything else stays, also the dice: with the same seed every other room has the same tiles, things, doors and answers.
+
+`tests/own_rooms.py` plays with our rooms and with the author's and compares all others. To build another room anew:
+
+1. Add its line to `NovaData_OwnRooms`, and change its template and plan in `NovaData_Rooms` and `NovaData_Plans`, each behind `NovaData_IsOwn(name)`, so that the test can leave it out.
+2. Keep the order and the number of the things in the author's list, because the dice follow it. What is new gets no line in that list: a script makes it when the author's things stand (`NovaArcade_Furnish`), and nothing there may ask `random`.
+3. What one can buy, win and hear there stays, and so do the door and what the map shows.
+4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
 
 ## Shaders
 

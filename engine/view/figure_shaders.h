@@ -56,11 +56,11 @@ float through() {
 
 // What is drawn by its own Draw event has one light for all of it.
 constexpr const char* kFigurePlain = R"(
-uniform vec4 FigureLight;  // and whether it shines by itself
+uniform vec4 FigureLight;  // and how brightly it shines by itself
 vec4 in_light(vec4 pixel) {
     pixel.a *= through();
     vec3 lit = pixel.rgb * FigureLight.rgb;
-    return vec4(mix(shoulder(lit), lit, FigureLight.a) * (0.8 - 0.8 * Shaded.y), pixel.a);
+    return vec4(mix(shoulder(lit), lit, min(FigureLight.a, 1.0)) * (0.8 - 0.8 * Shaded.y), pixel.a);
 }
 )";
 constexpr const char* kFigureFragment = R"(
@@ -70,6 +70,18 @@ varying vec4 tint;
 void drawn_by_the_game() { gl_FragColor = texture2D(gm_BaseTexture, v_vTexcoord) * tint; }
 )";
 constexpr const char* kFigureMain = "void main() {\n    drawn_by_the_game();\n    gl_FragColor = in_light(gl_FragColor);\n}\n";
+
+// In a dark room the game has lit its drawings already, and red light has turned green hats brown. The view lights everybody itself. So of that
+// light it keeps how bright it is, or else one would see who hides in the dark, but only little of its colour.
+constexpr const char* kOwnColours = R"(
+void take_colour_away() {
+    vec3 given = DoLighting_Room0(DoLighting_Room1(vec4(0.5, 0.5, 0.5, 1.0))).rgb * 2.0;
+    float level = mix(dot(given, vec3(0.30, 0.55, 0.15)), max(given.r, max(given.g, given.b)), 0.4);
+    gl_FragColor.rgb *= mix(vec3(1.0), vec3(level) / max(given, 0.02), 0.8) * min(1.0, 1.1 / max(level, 0.01));
+}
+)";
+constexpr const char* kGameFigureMain = "void main() {\n    drawn_by_the_game();\n    take_colour_away();\n    gl_FragColor = in_light(gl_FragColor);\n}\n";
+constexpr const char* kPagedFigureMain = "void main() {\n    drawn_by_the_game();\n    take_colour_away();\n}\n";
 
 // Somebody stands in water. What is below the surface is seen through it, and around the legs lies a ring. Sand hides what is in it.
 constexpr const char* kWading = R"(
@@ -110,12 +122,32 @@ varying vec2 v_vTexcoord;
 varying vec4 tint;
 uniform vec3 Side;      // how far its back lies beside its front, in pixels of the page, and how dark the side is
 vec4 front = vec4(0.0), side = vec4(0.0);
+float most(vec3 colour) { return max(colour.r, max(colour.g, colour.b)); }
+// Everybody is a little lighter than the room, or its quiet and dark floors would hide him better than the flat ones do. Coloured light is darker
+// than white light, but he is no worse to see in it. And his black lines stay dark in much light: they are what draws him.
+vec3 under_light(vec3 colour, vec3 light) {
+    const float kFound = 1.10, kOnLines = 0.85;
+    light *= kFound * mix(1.0, most(light) / max(dot(light, vec3(0.30, 0.55, 0.15)), 0.01), 0.6);
+    return colour * light * mix(min(1.0, kOnLines / max(most(light), 0.01)), 1.0, smoothstep(0.10, 0.40, most(colour)));
+}
+// White of a figure is lighter than that of the room (`shoulder`), as the game draws it, but not so light that it would glow.
+#ifdef SMALL
+vec3 crest(vec3 colour) { return min(colour, 0.67 + 0.20 * colour); }
+#else
+vec3 crest(vec3 colour) { return min(colour, 0.80) + 0.09 * (1.0 - exp(max(colour - 0.80, 0.0) * -11.1)); }
+#endif
+// Much light makes colours pale, and a figure is known by its own. So this keeps them.
+vec3 kept(vec3 colour) {
+    float high = max(most(colour), 0.01);
+    return mix(crest(colour), colour * (crest(vec3(high)).r / high), 0.7);
+}
 void look(float below) {
     vec2 at = v_vTexcoord / Canvas.xy;
     at.x += Side.y * 0.24 * sin(stands.w * 0.9 + Wading.w * 0.09) * clamp(below, 0.0, 1.0);
     front = texture2D(gm_BaseTexture, sharp(at) * Canvas.xy);
     side = max(texture2D(gm_BaseTexture, sharp(at - Side.xy) * Canvas.xy), texture2D(gm_BaseTexture, sharp(at - Side.xy * 0.5) * Canvas.xy));
-    // Only what stands out behind the front is seen of it.
+    // Only what stands out behind the front is seen of it. The yellow line that a blade draws is light and has no side.
+    side.a *= 1.0 - step(0.35 * side.a, side.r) * step(abs(side.r - side.g), 0.06 * side.r) * step(side.b, 0.42 * side.r);
     side.rgb *= Side.z / max(side.a, 0.004);
     side.a = clamp(side.a - front.a, 0.0, 1.0);
     front.rgb /= max(front.a, 0.004);
@@ -168,10 +200,12 @@ vec4 in_ice(vec4 inside, vec2 on, vec3 light) {
 // With all light for every pixel.
 constexpr const char* kCardFull = R"(
 uniform sampler2D Shapes;  // the page with the slopes
-uniform vec4 Matter;       // gloss, sharpness, metal, and how round its parts are (matter.h). Metal below -2: keeps its colours
+uniform vec4 Matter;       // gloss, sharpness, metal, and how round its parts are (matter.h). Metal below -2: keeps its colours, and then the
+                           // first is how bright
 uniform vec4 Weave;        // its fine structures
 uniform vec3 From;         // the middle of its feet on the page, and how many pixels of that are one of the game
 uniform float Least;       // light that is there even in the dark
+uniform float Limit;       // of light. One for all of him, or beside a lamp his dark side would become as light as the other one
 uniform float Clear;       // how far light goes through
 uniform float Grey;        // how much of its colours is gone
 void main() {
@@ -179,7 +213,7 @@ void main() {
     look(below);
     if (front.a + side.a < 0.004 && Ice.z <= 0.0 && Wading.y <= 0.0) discard;
     if (Matter.z < -2.0) {
-        gl_FragColor = vec4((front.rgb * front.a + side.rgb * side.a) * 0.8, front.a + side.a);
+        gl_FragColor = vec4(min(front.rgb * Matter.x, 1.0) * (0.8 * front.a) + min(side.rgb * Matter.x, 1.0) * (0.8 * side.a), front.a + side.a);
         return;
     }
     vec4 shape = texture2D(Shapes, v_vTexcoord);
@@ -187,37 +221,49 @@ void main() {
     float ahead = sqrt(max(1.0 - dot(slope, slope), 0.04)), edge = smoothstep(0.35, 0.80, length(slope)) * (1.0 - side.a);
     vec3 normal = normalize(vec3(slope.x, Facing.x * slope.y + Facing.y * ahead, Facing.x * ahead - Facing.y * slope.y));
     normal = normalize(mix(normal, vec3(Side.x * 0.4, 0.80, 0.05), side.a));
-    // The sky is above, and what turns away from the eye lies closer to what is beside it.
+    // The sky is above, some of the main light has been thrown about, and what turns away from the eye lies closer to what is beside it.
     float open = (0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w)) * mix(0.58, 1.12, clamp(normal.z, 0.0, 1.0)) * mix((0.80 + 0.20 * ahead) * (0.80 + 0.20 * shape.b), 0.95, side.a);
+    open *= 0.80 + 0.34 * clamp(dot(normal, KeyFrom), -0.3, 1.0);
     vec3 made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), shape.a);
     float key = (1.0 - 0.75 * Shaded.x) * mix(min(open, 1.0), 1.0, 0.5) * moonlight(stands.xy), gloss = made.x * shape.b, sharpness = made.y;
     vec3 colour = mix(front.rgb, vec3(dot(front.rgb, vec3(0.30, 0.55, 0.15))), Grey), at = stands.xyz + vec3(0.0, 0.0, stands.w);
     vec2 on = (v_vTexcoord / Canvas.xy - From.xy) / From.z;
     float grain = dot(grain_at(on / 64.0) - 0.5, Weave);
-    // Whatever gets onto a figure changes these four here. Rain reaches first what looks up.
-    if (Night.z > 0.0) soak(Night.z * 0.6 * smoothstep(0.2, 0.9, normal.z), colour, gloss, sharpness);
+    // Whatever gets onto a figure changes these four here. Rain reaches first what looks up. It shines in a few places there: light all over him
+    // would make his lines grey.
+    float rain = Night.z * smoothstep(0.2, 0.9, normal.z);
+    if (rain > 0.0) {
+        soak(rain * 0.5, colour, gloss, sharpness);
+        sharpness = mix(sharpness, 0.90, rain);
+    }
     float wet = step(-90.0, below) * smoothstep(-4.0, -1.0, below);
     colour *= 1.0 - 0.40 * wet;
     gloss += 0.35 * wet;
-    light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, 0.25 + 0.75 * Clear);
-    // At night the clouds behind draw a thin line of light around whoever is wet: where there is nothing of him beside a place, further out.
+    light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
+    // At night the clouds behind draw a thin line of light on top of whoever is wet: where there is nothing of him beside a place, further out.
     vec3 rim = vec3(0.0);
     if (Night.z > 0.0) {
         float last = 1.0 - texture2D(gm_BaseTexture, v_vTexcoord + slope * (1.6 * From.z / max(length(slope), 0.1)) * Canvas.xy).a;
-        rim = Ambient * (0.60 * Night.z * Night.y * last * (1.0 - side.a) * smoothstep(0.2, 0.9, normal.z));
+        rim = Ambient * (0.34 * Night.z * Night.y * last * (1.0 - side.a) * smoothstep(0.45, 1.0, normal.z));
     }
-    // An edge towards a light catches more of it.
-    dull = (dull + max(dull - Ambient * open, 0.0) * (0.6 * edge)) * (1.0 + grain * 1.5) + Least;
-    // The colour of a lamp must not hide those of who holds it, and least of all a blade's.
-    dull = max(dull, mix(vec3(0.62), vec3(0.84, 0.82, 0.70), made.z) * max(dull.r, max(dull.g, dull.b)));
+    // An edge towards a light catches more of it, and shows best what colour that has.
+    vec3 reached = max(dull - Ambient * open, 0.0) * edge;
+    dull = (dull + reached) * (1.0 + grain * 1.5) + Least;
+    // Where no lamp and no window reaches somebody he has the colour of the shade around him. But lava or a lamp must not hide the colours of who
+    // stands in its light, and least of all a blade's.
+    float shaded = smoothstep(0.55, 0.95, most(Ambient) * open / max(most(dull), 0.01));
+    dull = max(dull, mix(vec3(mix(0.88, 0.50, shaded)), vec3(0.84, 0.82, 0.76), made.z) * most(dull));
     // What is clear glows where it is thin, and there one sees a little of what is behind it.
     float thin = Clear * (1.0 - shape.b);
     colour *= 1.0 + 0.5 * thin;
     front.a *= 1.0 - 0.18 * Clear - 0.35 * thin;
     // Metal shows what is above it bright and the floor around it dark. As if seen from straight ahead, so that it stays the same wherever it goes.
     colour *= mix(1.0, mix(0.60, 1.40, smoothstep(-0.30, 0.60, 2.0 * ahead * normal.z - Facing.x)), made.z);
-    vec3 body = shoulder(colour * limited(dull)), bright = rim + shine * mix(vec3(1.0), colour * 1.8, made.z) * (gloss * (1.0 + grain * 2.0) * Strength.y);
-    vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + shoulder(side.rgb * limited(dull)) * side.a;
+    // Where a lamp is very near two tones of one cloth would become the same white.
+    vec3 light = dull * Limit;
+    light /= 1.0 + 0.6 * max(mix(most(light), dot(light, vec3(0.30, 0.55, 0.15)), 0.7) - 1.1, 0.0);
+    vec3 body = kept(under_light(colour, light)), bright = rim + reached * (0.20 * min(most(colour), 1.0)) + shine * mix(vec3(1.0), colour * 1.8, made.z) * (gloss * (1.0 + grain * 2.0) * Strength.y);
+    vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + kept(side.rgb * light) * side.a;
     gl_FragColor = vec4(lit * 0.8, front.a + side.a);
     if (Wading.y > 0.0) {
         light_up(vec3(stands.xyz), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
@@ -230,7 +276,7 @@ void main() {
 
 // The main light and the strongest lamp come from their sides, everything else from everywhere. In the smallest quality all of it does.
 constexpr const char* kCardPlain = R"(
-uniform vec4 FigureLight;  // and whether it keeps its colours
+uniform vec4 FigureLight;  // and how bright it is if it keeps its colours, or else 0
 uniform vec3 From;         // as above
 uniform float Grey;
 #ifndef SMALL
@@ -253,8 +299,8 @@ void main() {
     open *= mix(0.80 + 0.20 * shape.b, 0.85, side.a);
     vec3 light = FigureLight.rgb * open + FigureKey * max(dot(normal, KeyWay), 0.0) + FigureLamp * (max(dot(normal, LampWay) + 0.25, 0.0) * 0.64 + 0.2);
 #endif
-    light = mix(light, vec3(1.0), FigureLight.a);
-    vec3 lit = shoulder(front.rgb * light) * front.a + shoulder(side.rgb * light) * side.a;
+    light = max(FigureLight.a > 0.0 ? vec3(FigureLight.a) : light, 0.80 * most(light));
+    vec3 lit = kept(under_light(front.rgb, light)) * front.a + kept(side.rgb * light) * side.a;
     gl_FragColor = vec4(lit * (0.8 - 0.8 * Shaded.y), front.a + side.a);
     if (Wading.y > 0.0) gl_FragColor = wade(gl_FragColor, below, light) * through();
     if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, (v_vTexcoord / Canvas.xy - From.xy) / From.z, light) * through();

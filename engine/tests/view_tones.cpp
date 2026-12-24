@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "system_checks.h"
+#include "view/mood.h"
 #include "view/tones.h"
 
 using namespace beyond;
@@ -63,6 +64,34 @@ void test_order() {
     check(calm, "nothing gets lighter than white, nor darker than black");
 }
 
+// What the darkest wood of a shop and the lightest thing of a house are in the game's drawings, beside the boards between them
+void test_house() {
+    const Tone tone = tone_of_a_house();
+    const Colour lacquer = toned(tone, {0.45f, 0.20f, 0.20f}, Matter::kLacquer), boards = toned(tone, {0.55f, 0.36f, 0.17f}, Matter::kVarnish), plaster = toned(tone, {0.84f, 0.81f, 0.71f}, Matter::kPlaster);
+    check(grey_of(lacquer) < 0.7f * grey_of(boards), "lacquer is darker than the floor");
+    check(lacquer.red > 2.2f * std::max(lacquer.green, lacquer.blue), "and of a deep red");
+    check(grey_of(plaster) > 2 * grey_of(boards), "plaster is much lighter than both");
+}
+
+// In the light from everywhere in an area what a player can cut or lift is as brown as it is drawn, and tells itself from the wall behind it.
+void test_for_players() {
+    constexpr Colour kBrown = {0.45f, 0.30f, 0.16f}, kClay = {0.62f, 0.33f, 0.20f}, kWall = {0.36f, 0.38f, 0.42f};
+    bool brown = true, lighter = true;
+    for (int floor = 1; floor < kAreas; floor++) {
+        const Tone tone = tone_of(floor);
+        const Colour light = mood_of(floor).ambient * (1 / grey_of(mood_of(floor).ambient));
+        const auto seen = [&](const Colour& colour, Matter::Kind matter) {
+            const Colour shown = warmed(tone, toned(tone, colour, matter), light, matter);
+            return Colour{shown.red * light.red, shown.green * light.green, shown.blue * light.blue};
+        };
+        const Colour roots = seen(kBrown, Matter::kRoots), clay = seen(kClay, Matter::kClay), wall = seen(kWall, Matter::kWet);
+        for (const Colour& one : {roots, clay}) brown = brown && one.red > 1.15f * one.blue && one.red > 0.98f * one.green;
+        lighter = lighter && apart(roots, wall) > 0.08f && apart(clay, wall) > 0.10f;
+    }
+    check(brown, "roots and clay are brown in the light of every area");
+    check(lighter, "and are told from the wall behind them");
+}
+
 void test_told_apart() {
     bool apart_from = true, quieter = true;
     for_all_tones([&](const Tone& tone) {
@@ -82,6 +111,8 @@ int main() {
     test_plain();
     test_own_colours();
     test_order();
+    test_house();
+    test_for_players();
     test_told_apart();
     return result();
 }

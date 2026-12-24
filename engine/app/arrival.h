@@ -43,6 +43,7 @@ public:
 private:
     std::string find_package() const;
     void begin();
+    void load(uint64_t from);
     bool take();
     void finish();
     void fail(const std::string& error);

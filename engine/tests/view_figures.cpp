@@ -7,6 +7,7 @@
 #include "view/figure_light.h"
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
+#include "view/kept_cells.h"
 
 using namespace beyond;
 
@@ -68,10 +69,10 @@ void test_waking() {
     for (int step = 10; step >= 0; step--) {
         stand.asleep = static_cast<float>(step) / 10;
         const FigureMatter matter = matter_of(stand);
-        grows = grows && (step == 10 ? is_near(matter.metal, stone) && matter.grey > 0.5f : matter.metal > last);
+        grows = grows && (step == 10 ? is_near(matter.metal, stone) && matter.grey > 0.1f && matter.grey < 0.3f : matter.metal > last);
         last = matter.metal;
     }
-    check(grows && is_near(last, iron), "a statue that wakes up is stone at first, and becomes more and more what it is");
+    check(grows && is_near(last, iron), "a statue that wakes up is stone in its own colours at first, and becomes more and more what it is");
     check(matter_of(stand).grey == 0, "with all of its colours in the end");
 }
 
@@ -87,6 +88,25 @@ void test_cells() {
 }
 
 // --- Order -----------------------------------------------------------------------------------------------------------
+
+// Only a cell with another picture is drawn anew, wherever it is in the list.
+void test_kept_cells() {
+    KeptCells cells;
+    const Area one{0, 0, 20, 30}, two{21, 0, 16, 16}, wide{21, 0, 18, 16};
+    cells.begin();
+    check(!cells.keep(one, 7) && !cells.keep(two, 8), "at first there is nothing");
+    cells.begin();
+    check(cells.keep(one, 7) && !cells.keep(two, 9), "what looks the same stays");
+    cells.begin();
+    check(cells.keep(two, 9) && !cells.keep(one, 0), "also in another order. Nobody knows what may change");
+    cells.begin();
+    check(!cells.keep(one, 0) && !cells.keep(wide, 9), "nor does another size stay");
+    cells.begin();
+    check(!cells.keep(two, 9), "and what somebody else has drawn over is gone");
+    cells.forget();
+    cells.begin();
+    check(!cells.keep(two, 9), "like everything on a new canvas");
+}
 
 void test_order() {
     ThingType type, painted;
@@ -134,6 +154,7 @@ int main() {
     test_matter();
     test_waking();
     test_cells();
+    test_kept_cells();
     test_order();
     return result();
 }

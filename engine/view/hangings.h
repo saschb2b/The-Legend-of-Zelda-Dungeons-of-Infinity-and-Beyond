@@ -26,6 +26,7 @@ struct Hanging {
     int wide = 0, tall = 0;   // pixels, as seen from the front
     int first = 0;            // the first column of the carving that it shows, in cells
     Model model = nullptr;    // that takes its place where nothing hides a part of the wall
+    uint8_t window = 0;       // RoomWindow::Style. It is no body but an opening, and windows.h has it
 
     bool is_turned() const { return side == WallFrame::kWest || side == WallFrame::kEast; }
     int columns() const { return (is_turned() ? tall : wide) / kTile; }  // tiles in the flat picture
@@ -38,6 +39,6 @@ std::vector<Hanging> find_hangings(const RoomTiles& tiles);
 // Adds faces on a wall to the scenery of a room. On one at the side those further south come later, unless they are to stay in their order.
 void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order = false);
 // `x` and `y` are the room's corner.
-void add_hangings(PropBuilder& to, const std::vector<Hanging>& hangings, const Relief& relief, double x, double y);
+void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, double x, double y);
 
 }  // namespace beyond

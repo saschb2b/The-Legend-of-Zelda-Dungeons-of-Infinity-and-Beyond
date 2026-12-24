@@ -76,13 +76,13 @@ void Planter::add_tuft(double x, double y, double wide, int count, double high, 
     }
 }
 
-void Planter::add_flower(double x, double y, double high, double kind) {
-    add_blade(x, y, high, 0, 0.5);
+void Planter::add_flower(double x, double y, double high, double kind, double wide) {
+    add_blade(x, y, high, 0, wide / 6);
     MeadowCard card;
     card.kind = MeadowCard::kPetals;
     card.x = x;
     card.y = y + 0.1;
-    card.wide = 3;
+    card.wide = wide;
     card.high = high;
     // The same stem moves in the same way.
     card.number = Own(x, y)(130);
@@ -159,6 +159,21 @@ void Planter::add_fallen(double x, double y) {
     add(card);
 }
 
+void Planter::add_petal(double x, double y, double wide, Petal kind) {
+    constexpr double kHues[] = {0, MeadowCard::kRosyPetal, MeadowCard::kGoldenPetal, 1};
+    const Own own(x, y);
+    MeadowCard card;
+    card.kind = MeadowCard::kLying;
+    card.count = MeadowCard::kPetal;
+    card.x = x;
+    card.y = y;
+    card.wide = wide;
+    card.high = wide * 2;
+    card.number = own(176);
+    card.hue = kHues[kind] + (kHues[kind + 1] - kHues[kind]) * own.between(177, 0.02, 0.98);
+    add(card);
+}
+
 // The shader reads its tone from the colour, and how light it is from what is left of it.
 void Planter::add_pebble(double x, double y, double wide, Tone tone) {
     const Own own(x, y);
@@ -193,13 +208,18 @@ void Planter::add_stump(double x, double y, bool petals) {
     const Own own(x, y);
     for (int i = 0; i < kLying; i++) {
         const double turn = (i + 0.7 * own(190 + i)) * 2 * 3.14159265358979 / kLying, far = own.between(200 + i, 4.6, 7.6);
+        const double leaf_x = x + std::cos(turn) * far, leaf_y = y - 2 + std::sin(turn) * far * 0.85;
+        if (petals) {
+            add_petal(leaf_x, leaf_y, own.between(210 + i, 0.8, 1.1), kViolet);
+            continue;
+        }
         MeadowCard card;
         card.kind = MeadowCard::kLying;
-        card.x = x + std::cos(turn) * far;
-        card.y = y - 2 + std::sin(turn) * far * 0.85;
-        card.count = petals ? MeadowCard::kPetal : MeadowCard::kGreenLeaf;
-        card.wide = petals ? own.between(210 + i, 0.8, 1.1) : own.between(210 + i, 1.1, 1.6);
-        card.high = card.wide * (petals ? 2.0 : 2.7);
+        card.x = leaf_x;
+        card.y = leaf_y;
+        card.count = MeadowCard::kGreenLeaf;
+        card.wide = own.between(210 + i, 1.1, 1.6);
+        card.high = card.wide * 2.7;
         card.number = own(220 + i);
         card.hue = own(230 + i);
         add(card);

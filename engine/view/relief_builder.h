@@ -6,12 +6,20 @@
 #include <vector>
 
 #include "view/relief.h"
+#include "view/wall_courses.h"
 
 namespace beyond {
 
 class ReliefBuilder {
 public:
     ReliefBuilder(const CellGrid& given, std::vector<Stairs> stairs, bool meadow);
+    // Which tiles of a floor are ground that has a skin of its own (ground_painter.h), and how high what lies there is. Sand that `leans` on
+    // a wall is lit like that wall, which only fits to the floor beside it where every pixel has a light of its own.
+    void set_ground(bool upper, std::vector<uint8_t> tiles, GroundForm form, bool leans) {
+        ground_[upper] = std::move(tiles);
+        relief_.forms[upper] = std::move(form);
+        leans_ = leans;
+    }
     bool step();  // false if nothing was left to do
     Relief take() { return std::move(relief_); }
 
@@ -27,6 +35,8 @@ private:
     void add_slopes();
     void add_walls(Relief::Pass pass);
     void add_pass(Relief::Pass pass, const Tiles& only, const Tiles& over);
+    void raise(std::vector<Corner>& level, size_t first, std::vector<Corner>& steep, CellGrid::Storey storey) const;
+    static void add_blades(const Corner& floor, float left, float top, std::vector<Corner>& to);
     void add_quad(const Corner* quad, CellGrid::Storey storey);
     static CellGrid::Storey storey_of(Relief::Pass pass);
     uint8_t matter_at(CellGrid::Storey storey, double x, double y) const;
@@ -44,6 +54,9 @@ private:
     Relief relief_;
     CellGrid given_;
     CellGrid closed_;                 // with the doorways as walls
+    Tiles ground_[2];
+    bool leans_ = false;
+    std::unique_ptr<WallCourses> courses_;
     int band_ = 0;                    // so many tiles from the edge of the model doors are looked for
     bool deep_ = false;               // there is a lower floor
     uint8_t roof_ = 0;                // the matter of the ceiling

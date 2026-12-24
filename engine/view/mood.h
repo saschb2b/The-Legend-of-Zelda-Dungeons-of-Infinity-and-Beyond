@@ -24,7 +24,7 @@ struct Mood {
     float gloss;                 // how much everything shines
     float polish;                // of the floor, which mirrors what stands on it
     float leaves, clouds;        // how much of the main light trees keep that are not in the picture (boughs.h), and clouds
-    float panes;                 // how much of the main light falls in through windows (openings.h),
+    float panes;                 // how much of the main light falls in through windows (windows.h),
     float wind, mist;
     float glow, corners, saturation, halo;
     float night = 0;             // how much of its own colour everything loses that no lamp lights
@@ -33,6 +33,7 @@ struct Mood {
     float corner = 0.5f;         // so much of the light from everywhere gets into a corner
     float thrown = 1;            // how much light comes back from the floors,
     float nets = 0;              // and how much of it has been in water, which draws bright lines on walls and floors
+    Colour sun = {1, 1, 1};      // what the main light is multiplied with where it falls in through a window, beside `panes`
 };
 
 const Mood& mood_of(int floor);   // the game's number, 0 to 13
@@ -42,6 +43,7 @@ const Mood& mood_of_the_rain();   // the night in front of the castle, where the
 const Mood& mood_of_a_stroke();   // and as lightning shows it
 const Mood& mood_of_the_title();  // a clearer night, in which the meadow is still green
 const Mood& mood_of_a_house();
+const Mood& mood_of_the_arcade();  // the hall in the village: dusk, and in it everything that shines
 
 Mood mix(const Mood& a, const Mood& b, float part);
 

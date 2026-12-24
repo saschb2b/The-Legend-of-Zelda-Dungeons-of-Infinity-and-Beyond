@@ -1,5 +1,5 @@
 // What the shaders of everything in the light have in common in the night in front of the castle: the moon through travelling clouds, and
-// what the rain does to a surface.
+// what the rain does to a surface. Between walls the same function says how much light is there that comes from no window.
 #pragma once
 
 namespace beyond {
@@ -7,9 +7,15 @@ namespace beyond {
 constexpr const char* kNight = R"(
 uniform vec4 Night;     // how far the clouds are open, in lightning 4 and its light, how bright they are, how wet everything is, and the time.
                         // All 0 elsewhere
+uniform vec4 Broad;     // between walls: the middle of the room and 1 / the half of its size. 0 elsewhere
+uniform vec2 Pool;      // how much more of the main light there is in the middle, and how much everywhere (sunlight.h)
 // How much of the main light comes through at a place: the moon of night.h, in the same numbers. Behind clouds a little of it is left.
 float moonlight(vec2 at) {
-    if (Night.z <= 0.0) return 1.0;
+    if (Night.z <= 0.0) {
+        vec2 part = (at - Broad.xy) * Broad.zw;
+        float near = max(1.0 - dot(part, part), 0.0);
+        return Pool.y + Pool.x * near * near * (3.0 - 2.0 * near);
+    }
     float turn = Night.w * 0.000062831853;
     float cloud = sin(at.x * 0.0131 + turn * 110.0 + 1.4 * sin(at.y * 0.0087 - turn * 21.0 + 0.7)) +
                   0.70 * sin(at.y * 0.0173 - at.x * 0.0071 - turn * 102.0 + 2.0) + 0.40 * sin(at.x * 0.0290 + at.y * 0.0210 + turn * 192.0);

@@ -10,7 +10,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 | `setup/` | The first page, while the original is loading: `scene.png` lies behind it, the place of the title with the middle of the gate at 77 % of its width, `title.png` is our logo, whose letters are those of the font [Cinzel](setup/LICENSE.txt). `engine/tools/title_pictures.py` makes both. `letters.png` has the characters from space to ~ of the font [Silkscreen](setup/LICENSE.txt), 16 in a row, 8 x 9 pixels each |
 | `buttons/` | Kenney's button glyphs |
 | `pictures/sNovaLogo.png`, `sNovaPlace.png`, `sNovaPlace_Sky.png`, `sNovaLantern.png` | Our logo, and what the title's place is built of, painted by `engine/tools/place_pictures.py` in the colours of the game's tiles, but with three pixels for one of the game's. The lantern is carried by the hero, so it has pixels as large as his |
-| `pictures/sNovaWritten.png`, `sNovaMark.png` | The board of wood, the slab of stone and the parchment from which signs, gravestones and letters are read, and what stands below their last line, painted by `engine/tools/written_pictures.py` |
+| `pictures/sNovaWritten.png`, `sNovaMark.png` | The board of wood and the slab of stone from which signs and gravestones are read, and what stands below the last line on them and on parchment, painted by `engine/tools/written_pictures.py` |
 | Other `pictures/sNova….png` | The letters and hearts of the interface over the HD-2D view, made by `engine/tools/interface.py`. The headings are in the font [Cinzel](setup/LICENSE.txt) |
 
 ## Where it comes from

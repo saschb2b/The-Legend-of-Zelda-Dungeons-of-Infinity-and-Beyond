@@ -13,7 +13,7 @@ namespace {
 
 enum { kGemLight = 92, kWaterLight };  // see Stage::add
 constexpr float kRound = 6.2832f;
-constexpr Colour kWhite{1, 1, 1}, kSun{1.00f, 0.82f, 0.50f}, kWater{0.40f, 0.92f, 0.90f}, kDrops{0.70f, 0.92f, 0.98f};
+constexpr Colour kWhite{1, 1, 1}, kSun{1.00f, 0.82f, 0.50f}, kWater{0.52f, 0.78f, 1.00f}, kDrops{0.70f, 0.92f, 0.98f};
 
 }  // namespace
 
@@ -29,27 +29,45 @@ bool Staging::leads_out(const Door& door) const {
     return there && there->relief.meadow;
 }
 
-// The eyes need a moment: in the open everything is too bright at first, and under a roof too dark.
+// The eyes need a moment: in the open everything is too bright at first, and under a roof too dark. Where the camera goes from one to the
+// other this begins on the way, and in its middle nothing else is to be seen, or one would look behind both, where there is only black.
 void Staging::step_out() {
+    constexpr double kAcross = 256, kDown = 240;  // from one room to the next
     const RoomModel* const room = rooms_.current();
+    const RoomModel* const next = rooms_.next();
     if (!room) return;
+    if (next && next->relief.meadow != room->relief.meadow) {
+        Instance* const camera = find(kCamera);
+        const double x = read(camera, "TransitionEndX") - read(camera, "X"), y = read(camera, "TransitionEndY") - read(camera, "Y");
+        const float way = static_cast<float>(1 - std::clamp(std::max(std::fabs(x) / kAcross, std::fabs(y) / kDown), 0.0, 1.0));
+        const float hides = softly(part_of(way, 0, 0.5f)) * (1 - softly(part_of(way, 0.56f, 1)));
+        next->relief.meadow ? dazzle(way, hides) : darken(way, hides);
+    }
     const int open = room->relief.meadow ? 1 : 0;
     if (under_sky_ >= 0 && open != under_sky_ && floor() == last_floor_) (open ? blinded_ : dims_).part = 1;
     under_sky_ = open;
     last_floor_ = floor();
     blinded_.go(false, 1, 120);
     dims_.go(false, 1, 130);
-    if (blinded_.part > 0) {
-        const float much = blinded_.soft(), most = much * much;
-        stage_.light = both(stage_.light, mix(kWhite, {1.32f, 1.24f, 1.08f}, much));
-        dissolve(0.85f * softly(std::min(blinded_.part * 1.6f, 1.0f)), kSun);
-        stage_.veil = {{1.00f, 0.90f, 0.70f}, 0.38f * most, 0, 620};
-    }
-    if (dims_.part > 0) {
-        const float much = dims_.soft();
-        stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.44f, 0.56f}, much));
-        stage_.lamps *= 1 - 0.30f * much;
-    }
+    if (blinded_.part > 0) dazzle(blinded_.part, 0);
+    if (dims_.part > 0) darken(dims_.part, 0);
+}
+
+// The day: it comes in where he goes out, and mist and petals with it, until they hide all else.
+void Staging::dazzle(float part, float hides) {
+    const float much = softly(part);
+    stage_.light = both(stage_.light, mix(kWhite, {1.32f, 1.24f, 1.08f}, much));
+    dissolve(mix(0.85f * softly(std::min(part * 1.6f, 1.0f)), 0.98f, hides), kSun);
+    stage_.edges.area = floor();
+    stage_.edges.closes = 1.8f * hides;
+    stage_.veil = {{1.00f, 0.90f, 0.70f}, mix(0.38f * much * much, 0.62f, hides), 0, mix(620, 420, hides)};
+}
+
+void Staging::darken(float part, float hides) {
+    const float much = softly(part);
+    stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.44f, 0.56f}, much));
+    stage_.lamps *= 1 - 0.30f * much;
+    stage_.tint = both(stage_.tint, mix(kWhite, {0.05f, 0.04f, 0.08f}, hides));
 }
 
 // When a stair has brought him to another floor, its own air comes in at the edges, and what is in it drifts past.
@@ -80,7 +98,7 @@ void Staging::bargain() {
     }
     if (static_cast<float>(gem_.age) < kGlows) {
         const float age = static_cast<float>(gem_.age++), strong = part_of(age, 0, 6) * (1 - softly(part_of(age, 16, kGlows)));
-        stage_.add(kGemLight, {gem_.at.x, gem_.at.y + 4, gem_.at.z}, 5, 74, gem_.colour * (1.7f * strong), 0.10f, Stage::kShadesOfThings);
+        stage_.add(kGemLight, {gem_.at.x, gem_.at.y + 4, gem_.at.z}, 5, 74, gem_.colour * (1.7f * strong), 0.06f, Stage::kShadesOfThings);
         stage_.glows.push_back({Glow::kPool, gem_.at, mix(7, 34, part_of(age, 0, kGlows)), 1, gem_.colour * (0.85f * strong)});
     }
 
@@ -100,20 +118,20 @@ void Staging::bargain() {
     const float there = rises_.soft(), time = static_cast<float>(time_ % 100000), breath = 1 + 0.08f * std::sin(time * 0.06f);
     const float waits = deep_.is_up ? 0.55f : 1.0f;
     // The hall keeps its own warm light, only less of it, and that of the water is the other one.
-    stage_.light = both(stage_.light, mix(kWhite, {0.56f, 0.55f, 0.60f}, there));
+    stage_.light = both(stage_.light, mix(kWhite, {0.74f, 0.74f, 0.77f}, there));
     stage_.lamps *= 1 - 0.30f * there;
     stage_.near = std::max(stage_.near, 1 + 0.10f * there);
     Spotlight spot;
     spot.at = {at.x, at.y + 6, at.z + 6};
     spot.reach = mix(430, 206, there);
     spot.edge = 0.9f;
-    spot.outside = mix(kWhite, {0.52f, 0.50f, 0.54f}, there);
+    spot.outside = mix(kWhite, {0.62f, 0.61f, 0.64f}, there);
     spot.blur = 0.35f * there;
     stage_.show(spot);
     dissolve(0.65f * there, kWater * 0.7f);
-    stage_.add(kWaterLight, {at.x, at.y + 10, at.z}, deep_.is_up ? 26.0f : 4.0f, 132, mix(kWater, kWhite, 0.25f) * (1.5f * there * breath), 0.10f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kPool, at, mix(16, 66, there), 1, kWater * (0.32f * there * breath * waits)});
-    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.22f * there * breath * waits)});
+    stage_.add(kWaterLight, {at.x, at.y + 10, at.z}, deep_.is_up ? 26.0f : 4.0f, 104, mix(kWater, kWhite, 0.45f) * (1.1f * there * breath), 0.10f, Stage::kShadesOfThings);
+    stage_.glows.push_back({Glow::kPool, at, mix(16, 66, there), 1, kWater * (0.20f * there * breath * waits)});
+    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.16f * there * breath * waits)});
     if (!zora || deep_.is_up) return;
     if (time_ % 16 == 0) add_ripple(at, 0, kDrops, 0.55f);
     if (time_ % 4 == 0) splash({sparks_.around(at.x, 14), sparks_.around(at.y, 8), at.z}, 1, 0.5f + 0.5f * there, kDrops);

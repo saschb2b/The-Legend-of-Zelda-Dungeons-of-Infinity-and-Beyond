@@ -6,7 +6,10 @@
 #include <unordered_map>
 #include <utility>
 
+#include "core/stopwatch.h"
 #include "view/chance.h"
+#include "view/ground_painter.h"
+#include "view/skin_hands.h"
 #include "view/skin_texture.h"
 
 namespace beyond {
@@ -17,14 +20,21 @@ constexpr int kMostCells = 6000;            // in the store
 constexpr int kBlock = 4;                   // pixels across and down that have a number of their own
 constexpr size_t kCover = SkinPages::Covers::kPixels;
 
-// How long things take on a PC, in thousandths of a millisecond. It is counted and not measured, so a scene looks the same whenever it is played.
+// How long things take on a PC, in thousandths of a millisecond (spare_time.h)
 constexpr float kLooks = 0.15f;             // at one tile of a room and all maps, whether anything has changed there,
 constexpr float kFinds = 8, kPaints = 5.5f;   // at the drawing of a cell, and what is painted for every texel in one pixel of it
-constexpr float kNow = 3000;                // for so long it works before a picture as long as somebody sees a room without its skin,
-constexpr float kAhead = 1800, kSlower = 0.35f;  // and otherwise, with this share of it in the lighter qualities, whose devices are slow
+// For so long it works before a picture as long as somebody sees a room without its skin, and otherwise. The devices with the lighter qualities
+// are ten to fifteen times as slow, and have half as much to paint.
+constexpr float kNow = 3000, kAhead = 1800, kLightNow = 1800, kLightAhead = 500;
+constexpr float kMostNow = 8000, kMostAhead = 2500;  // and no longer than this on any device, if the program measures it
 
 Rectangle common(const Rectangle& one, const Rectangle& other) {
     return {std::max(one.left, other.left), std::max(one.top, other.top), std::min(one.right, other.right), std::min(one.bottom, other.bottom)};
+}
+
+Rectangle all_of(const RoomModel& room) {
+    const float left = static_cast<float>(room.left), top = static_cast<float>(room.top);
+    return {left, top, left + static_cast<float>(room.place.columns * kTile), top + static_cast<float>(room.place.rows * kTile)};
 }
 
 float size_of(const Rectangle& part) { return std::max(part.right - part.left, 0.0f) * std::max(part.bottom - part.top, 0.0f); }
@@ -37,8 +47,8 @@ uint64_t mixed(uint64_t sum, uint64_t number) {
 }  // namespace
 
 const Skins::TimedStep Skins::kReads[] = {
-    {kSum, 0.06f}, {RoomPicture::kLay, 0.25f}, {RoomPicture::kLookAt, 0.55f}, {RoomPicture::kFindLines, 0.70f}, {RoomPicture::kTakeLines, 0.45f},
-    {RoomPicture::kFindSeams, 0.50f}, {RoomPicture::kFindTones, 0.40f}, {kCovers, 0.35f}, {kCells, 0.45f},
+    {kSum, 0.05f}, {RoomPicture::kLay, 0.15f}, {RoomPicture::kLookAt, 0.16f}, {RoomPicture::kFindLines, 0.12f}, {RoomPicture::kTakeLines, 0.25f},
+    {RoomPicture::kFindSeams, 0.12f}, {RoomPicture::kFindTones, 0.35f}, {kCovers, 0.25f}, {kCells, 0.35f},
 };
 const int Skins::kSteps = static_cast<int>(std::size(kReads));
 
@@ -50,7 +60,6 @@ void Skins::open(int fine, bool is_small) {
     squares_ = add_skin(graphics_, side, side, {texels, texels + side * side}, is_small);
     changes_ = models_ = 0;
     is_done_ = false;
-    version_++;
 }
 
 void Skins::close() {
@@ -77,11 +86,13 @@ Skins::Skin* Skins::skin_of(const RoomModel& room) const {
     return found == skins_.end() ? nullptr : found->get();
 }
 
-uint64_t Skins::tiles_of(const RoomModel& room) const {
+uint64_t Skins::tiles_of(const RoomModel& room, uint32_t& maps) const {
     uint64_t sum = 1;
+    maps = 0;
     for (int map = 0; map < RoomTiles::kMaps; map++) {
         const TileMap* const tiles = rooms_.tile_map(map);
         if (!tiles) continue;
+        const uint64_t before = sum;
         for (int row = 0; row < room.place.rows; row++) {
             const int line = room.place.row + row, first = std::max(room.place.column, 0), last = std::min(room.place.column + room.place.columns, tiles->columns());
             if (line < 0 || line >= tiles->rows()) continue;
@@ -90,18 +101,24 @@ uint64_t Skins::tiles_of(const RoomModel& room) const {
                 if (from[column]) sum = mixed(sum, static_cast<uint64_t>(from[column]) << 32 | static_cast<uint32_t>(map << 20 | row << 10 | (column - first)));
             }
         }
+        if (sum != before) maps |= 1u << map;
     }
     return sum;
 }
 
-bool Skins::has_all() const {
-    bool found = true, any = false;
-    rooms_.each([&](const RoomModel& room) {
-        const Skin* const skin = skin_of(room);
-        found = found && skin && skin->is_whole;
-        any = true;
-    });
-    return found && any;
+uint32_t Skins::number_of(const RoomModel& room) const {
+    const Skin* const skin = skin_of(room);
+    return skin ? skin->number : 0;
+}
+
+uint32_t Skins::places_of(const RoomModel& room) const {
+    const Skin* const skin = skin_of(room);
+    uint32_t places = 0;
+    for (const Atlas::Place place : {Atlas::kLower, Atlas::kUpper, Atlas::kHigher, Atlas::kRoof, Atlas::kScenery, Atlas::kOverhead}) {
+        const bool has_ground = (place == Atlas::kLower || place == Atlas::kUpper) && room.ground[place == Atlas::kUpper].tiles;
+        if (has_ground || !skin || skin->maps & RoomPicture::maps_of(place) || skin->pages.has(place)) places |= 1u << place;
+    }
+    return places;
 }
 
 // Some have come, some are gone, and in some there are other tiles.
@@ -110,7 +127,6 @@ void Skins::look_at_rooms() {
         if (model_of(*skin)) return false;
         if (work_.skin == skin.get()) take(nullptr);
         skin->pages.remove(graphics_);
-        version_++;
         return true;
     };
     skins_.erase(std::remove_if(skins_.begin(), skins_.end(), is_gone), skins_.end());
@@ -121,7 +137,7 @@ void Skins::look_at_rooms() {
             skin->floor = room.floor;
             skin->index = room.index;
         }
-        const uint64_t tiles = tiles_of(room);
+        const uint64_t tiles = tiles_of(room, skin->maps);
         if (skin->serial == room.serial && skin->tiles == tiles) return;
         skin->serial = room.serial;
         skin->tiles = tiles;
@@ -138,7 +154,7 @@ const RoomModel* Skins::choose_room() const {
     rooms_.each_model([&](const RoomModel& room) {
         const Skin* const skin = skin_of(room);
         if (!skin || skin->stage == Skin::kDone) return;
-        const int rank = (skin->stage == Skin::kAlike ? 8 : 0) + (room.present > 0 ? 0 : 4) + (skin->is_shown ? 2 : 0) + (skin == work_.skin ? 0 : 1);
+        const int rank = (skin->stage == Skin::kAlike ? 8 : 0) + (room.present > 0 ? 0 : 4) + (skin->number ? 2 : 0) + (skin == work_.skin ? 0 : 1);
         if (found && rank >= least) return;
         found = &room;
         least = rank;
@@ -151,8 +167,7 @@ const RoomModel* Skins::choose_room() const {
 bool Skins::needs_part(const RoomModel& room, const Skin& skin, const Rectangle& seen) const {
     constexpr float kLarge = 0.65f, kEnough = 0.5f;  // of the room, and of what one sees
     if (skin.stage != Skin::kUnread || skin.is_whole || room.present <= 0) return false;
-    const float left = static_cast<float>(room.left), top = static_cast<float>(room.top);
-    const Rectangle all{left, top, left + static_cast<float>(room.place.columns * kTile), top + static_cast<float>(room.place.rows * kTile)}, part = common(all, seen);
+    const Rectangle all = all_of(room), part = common(all, seen);
     const Rectangle& there = &skin == work_.skin && work_.is_seen ? work_.seen : skin.shown;
     return size_of(part) > 0 && size_of(part) < size_of(all) * kLarge && size_of(common(part, there)) < size_of(part) * kEnough;
 }
@@ -174,9 +189,8 @@ void Skins::forget() {
 }
 
 void Skins::update(const Rectangle& seen) {
-    if (!store_.painter() || !rooms_.tile_set()) return;
-    if (picture_.read_tiles(graphics_, *rooms_.tile_set())) return;  // that takes some time by itself
-    float late = 0;
+    if (!store_.painter() || rooms_.pictures().empty()) return;
+    float late = rooms_.spent();
     if (rooms_.changes() != changes_ || rooms_.version() != models_) {
         changes_ = rooms_.changes();
         models_ = rooms_.version();
@@ -196,10 +210,15 @@ void Skins::update(const Rectangle& seen) {
         work_.seen = seen;
     }
     // At least one step, and more of them as long as there is time.
-    float time = (room->present > 0 && skin->stage < Skin::kAlike ? kNow : store_.is_small() ? kAhead * kSlower : kAhead) - late;
+    const bool is_missing = room->present > 0 && skin->stage < Skin::kAlike;
+    const float counted = store_.is_small() ? is_missing ? kLightNow : kLightAhead : is_missing ? kNow : kAhead;
+    const float all = spare_.of(counted, is_missing ? kMostNow : kMostAhead) - late;
+    const double begun = spare_.measures() ? Stopwatch::now() : 0;
+    float time = all;
     do {
         time -= go_on(*room, time);
     } while (work_.skin && next_takes(*room) <= time);
+    if (spare_.measures()) spare_.add(all - time, Stopwatch::now() - begun);
 }
 
 float Skins::next_takes(const RoomModel& room) const {
@@ -257,14 +276,13 @@ float Skins::paint(float time) {
 void Skins::finish() {
     Skin& skin = *work_.skin;
     std::swap(skin.pages, work_.pages);
-    skin.is_shown = true;
+    skin.number = ++count_;
     skin.shown = work_.seen;
     if (!work_.is_seen) {
         const bool has_all = std::all_of(work_.cells.begin(), work_.cells.end(), [&](int cell) { return store_.is_painted(cell); });
         skin.stage = has_all ? Skin::kDone : Skin::kAlike;
         skin.is_whole = true;
     }
-    version_++;
     take(nullptr);
 }
 
@@ -307,7 +325,7 @@ bool Skins::read_step(const RoomModel& room, int step, Reading& reading) {
             if (part < Atlas::kPlaces) find_covers(reading);
             return true;
         case kCells:
-            find_cells(side.columns, part == Atlas::kLower || part == Atlas::kUpper ? room.index : -1, reading.cells);
+            find_cells(room, part, reading.cells);
             return true;
         default:
             picture_.go_on(step);
@@ -379,7 +397,7 @@ uint8_t Skins::crack_at(int column, int row, int number) const {
     if (number < 0 || chance(column, row, 510 + number) >= kShare) return 0;
     const size_t first = picture_.corner(column, row), middle = first + (kTile / 2) * (picture_.stride() + 1);
     const uint8_t map = picture_.maps[middle], hand = picture_.hands[middle];
-    if ((map != RoomTiles::kWalls && map != RoomTiles::kWallsLower) || (hand != Matter::kStone && hand != Matter::kRough && hand != Matter::kWet && hand != Matter::kPlaster)) return 0;
+    if ((map != RoomTiles::kWalls && map != RoomTiles::kWallsLower) || (hand != Matter::kStone && hand != Matter::kWet && hand != Matter::kPlaster)) return 0;
     size_t lines = 0;
     for (size_t i = 0; i < kCover; i++) lines += picture_.lines[first + i / kTile * picture_.stride() + i % kTile] != 0;
     return lines > kMostLines ? uint8_t{0} : static_cast<uint8_t>(1 + static_cast<int>(chance(column, row, 710 + number) * SkinPainter::kCracks));
@@ -406,8 +424,45 @@ void Skins::sum_blocks() {
     }
 }
 
-// The number of each in the store, and what is missing there. So many tiles lie in a row of this part.
-void Skins::find_cells(int columns, int number, std::vector<int>& cells) {
+// What a cell shows of the ground goes to `own_`, 0 where that is nothing. False if it is nothing at all.
+bool Skins::take_ground(const RoomModel& room, int part, int column, int row) {
+    const GroundModel& ground = room.ground[part == Atlas::kUpper];
+    const int side = store_.painter()->side(), fine = store_.painter()->fine();
+    if (ground.skin.width != room.place.columns * side) return false;
+    own_.assign(static_cast<size_t>(side * side), 0);
+    const size_t first = picture_.corner(column, row);
+    const bool is_ground = store_.is_small() || ground.is_mostly[static_cast<size_t>(row * room.place.columns + column)] != 0;
+    bool any = false;
+    for (int at = 0; at < side * side; at++) {
+        const int x = at % side, y = at / side;
+        if (picture_.hands[first + static_cast<size_t>(y / fine) * picture_.stride() + static_cast<size_t>(x / fine)] != Hand::kGround) continue;
+        uint32_t& to = own_[static_cast<size_t>(at)];
+        to = ground.skin.texel(column * side + x, row * side + y);
+        if (!is_ground) {
+            // The matter of this tile is another one, which makes less of heights.
+            const int high = std::clamp(static_cast<int>(static_cast<float>(static_cast<int>(to >> 16 & 255) - 128) * GroundPainter::kBump + 128.5f), 0, 255);
+            to = (to & 0xff000000) | static_cast<uint32_t>(high) << 16 | 0x8080u;
+        }
+        any = true;
+    }
+    return any;
+}
+
+// Whether a tile shows nothing else. When a door opens, something may lie there that was not there before.
+bool Skins::shows_ground(int column, int row) const {
+    const auto first = picture_.hands.begin() + static_cast<ptrdiff_t>(picture_.corner(column, row));
+    for (ptrdiff_t y = 0; y < kTile; y++) {
+        const auto line = first + y * static_cast<ptrdiff_t>(picture_.stride());
+        if (std::any_of(line, line + kTile, [](uint8_t hand) { return hand != Hand::kGround; })) return false;
+    }
+    return true;
+}
+
+// The number of each in the store, and what is missing there
+void Skins::find_cells(const RoomModel& room, int which, std::vector<int>& cells) {
+    const int columns = RoomPicture::side_of(room, which).columns;
+    const bool is_floor = which == Atlas::kLower || which == Atlas::kUpper;
+    const std::vector<uint8_t>& whole = room.ground[which == Atlas::kUpper].is_whole;
     constexpr int kSide = SkinPainter::kSide, kAround = SkinPainter::kAround;
     static_assert(kAround == kBlock && kSide % kBlock == 0);
     sum_blocks();
@@ -423,12 +478,16 @@ void Skins::find_cells(int columns, int number, std::vector<int>& cells) {
                 sum = mixed(sum, part);
                 any |= part;
             }
-            if (!any) continue;
+            // Where there is nothing but ground its own skin is enough (draw).
+            if (!any || (is_floor && !whole.empty() && whole[static_cast<size_t>(row * columns + column)] && shows_ground(column, row))) continue;
             if (picture_.moves(column, row)) {
                 cell = SkinStore::kSquares;
                 continue;
             }
-            const uint8_t crack = crack_at(column, row, number);
+            const uint8_t crack = crack_at(column, row, is_floor ? room.index : -1);
+            // The ground looks different in every place.
+            const bool has_ground = is_floor && take_ground(room, which, column, row);
+            if (has_ground) sum = mixed(sum, static_cast<uint64_t>(room.serial) << 32 | static_cast<uint32_t>(which << 28 | row << 14 | column));
             SkinPainter::Patch* patch = nullptr;
             const RoomPicture::Place place = picture_.place_of(column, row);
             cell = store_.find(mixed(sum, crack), place.column, place.row, patch);
@@ -440,6 +499,7 @@ void Skins::find_cells(int columns, int number, std::vector<int>& cells) {
                 std::memcpy(patch->lines + y * kSide, &picture_.lines[line], kSide);
             }
             patch->crack = crack;
+            if (has_ground) store_.lay_over(cell, own_);
         }
     }
 }
@@ -452,9 +512,26 @@ void Skins::draw_over(Atlas::Place place, int map) const {
     });
 }
 
-void Skins::draw(Atlas::Place place) const {
+void Skins::draw(Atlas::Place place, const Rectangle& seen) const {
+    const uint32_t maps = RoomPicture::maps_of(place);
     rooms_.each([&](const RoomModel& room) {
-        if (const Skin* const skin = skin_of(room)) skin->pages.draw(graphics_, place);
+        const Skin* const skin = skin_of(room);
+        const Rectangle part = common(all_of(room), seen);
+        if (size_of(part) <= 0) return;
+        if (!skin) {
+            leave(part);
+        } else if (!skin->is_whole && skin->maps & maps) {
+            // All around what has one
+            const Rectangle has = size_of(common(part, skin->shown)) > 0 ? common(part, skin->shown) : Rectangle{part.left, part.bottom, part.right, part.bottom};
+            for (const Rectangle& side : {Rectangle{part.left, part.top, part.right, has.top}, {part.left, has.bottom, part.right, part.bottom},
+                                          {part.left, has.top, has.left, has.bottom}, {has.right, has.top, part.right, has.bottom}}) leave(side);
+        }
+        // What one walks on has its skin from the first picture on, and lies below all others.
+        if (place == Atlas::kLower || place == Atlas::kUpper) {
+            const GroundModel& ground = room.ground[place == Atlas::kUpper];
+            if (ground.tiles) graphics_.draw_block(ground.tiles, ground.texture);
+        }
+        if (skin) skin->pages.draw(graphics_, place);
     });
 }
 

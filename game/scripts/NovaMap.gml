@@ -87,7 +87,7 @@ function NovaMap_Init(map_owned, compass_owned) {
     HD = NovaHD_On();
     MapOwned = map_owned;
     CompassOwned = compass_owned;
-    Symbols = compass_owned ? NovaMap_Symbols() : [];
+    Symbols = compass_owned && !global.MapHidden ? NovaMap_Symbols() : [];
     Legend = [];
     Plan = -1;
     Sheet = -1;

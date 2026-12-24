@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include "view/arcade_furniture.h"
+#include "view/arcade_machines.h"
 #include "view/flat_kinds.h"
 #include "view/kinds.h"
 #include "view/read.h"
@@ -16,12 +18,13 @@ constexpr int kView = 1;       // the one that shows the room
 constexpr float kOwnScale = 4;  // the game's own surfaces have so many units for one pixel of the room
 constexpr const char* kFloorLayers[] = {"Tiles_Floor_Upper", "Tiles_Higher", "Tiles_Highest", "Tiles_Ceiling"};
 constexpr double kBetweenFloors = 1400;  // the depth between the two
+constexpr const char* kQualityNames[kQualities] = {"Low", "Medium", "High", "Best"};  // in the options
 double mix(double a, double b, double part) { return a + (b - a) * part; }
 }  // namespace
 
 HdView::HdView(World& world, Drawing& drawing, Picture& picture)
     : world_(world), drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(drawing.graphics), rooms_(world, drawing.graphics),
-      things_(world, rooms_), lighting_(world, rooms_), staging_(world, rooms_), stairwell_(drawing.graphics, shaders_, world, rooms_),
+      games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_), stairwell_(drawing.graphics, shaders_, world, rooms_),
       effects_(world, drawing, rooms_, lighting_),
       scene_(drawing.graphics, shaders_, rooms_),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), wanted_(world.memory.names.number("NovaHDView")),
@@ -55,30 +58,55 @@ HdView::~HdView() {
 
 double HdView::global(Name name, double otherwise) const { return read_number(world_.scripts.globals().find(name), otherwise); }
 
+void HdView::rest(bool covers, bool is_used) {
+    constexpr double kBriefly = 0.5;
+    const double now = Stopwatch::now();
+    if (is_used) used_ = now;
+    shaders_.rest(covers && now - used_ > kBriefly ? ShaderTime::kCovered : ShaderTime::kAtRest);
+    is_covered_ = is_covered_ || covers;
+}
+
 // A player's own choice counts at once, and so does another size of the window. That of the program only changes on the way from one
-// room to another.
+// room to another or behind a page.
 HdView::Step HdView::next_step(const Size& shown) {
     const int own = std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities), place = rooms_.place(), window = steps_in(shown);
-    const bool begins = !on_ || tested_ || window != window_scale_, elsewhere = place != place_;
+    const bool begins = !on_ || tested_ || window != window_scale_, is_unseen = place != place_ || is_covered_;
     place_ = place;
-    tested_ = false;
+    tested_ = is_covered_ = false;
     window_scale_ = window;
+    choice.be_careful(shaders_.are_slow());
     choice.begin(window, own);
-    const Quality best = choice.best();
-    const Step next{best, choice.scale()}, present{quality_, scale_};
-    if (begins || (own && best != quality_)) return next;
-    // Its shaders are translated one after the other until then.
-    constexpr int kEvery = 4;
-    if (next != present && pictures_ % kEvery == 0) shaders_.prepare(best);
-    return elsewhere && shaders_.prepared(best) ? next : present;
+    const Quality quality = next_quality(on_ ? quality_ : shaders_.quality(), choice.best(), own > 0);
+    return begins || is_unseen || (own && quality != quality_) ? Step{quality, choice.scale()} : Step{quality_, scale_};
+}
+
+// No picture waits for a shader. So it stays as it is, or begins like the title, until those of the best one are there. Where that is a lesser one
+// because this takes too long, any that is there and still lower is better.
+Quality HdView::next_quality(Quality present, Quality best, bool is_wanted) {
+    const bool is_urgent = best < present, has_begun = (on_ || can_draw(present)) && !is_urgent;
+    shaders_.ask_for(has_begun ? present : best, best, is_urgent || is_wanted || !on_ ? ShaderTime::kAtRest : ShaderTime::kMoving);
+    Quality next = best;
+    while (next != present && next != Quality::kSmallest && !can_draw(next)) next = static_cast<Quality>(static_cast<int>(next) - 1);
+    return can_draw(next) ? next : present;
+}
+
+// A test does not wait for anything.
+bool HdView::can_draw(Quality quality) const { return !choice.on() || shaders_.ready(quality); }
+
+const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<int>(quality)]; }
+
+std::string HdView::looks() const {
+    if (global(wanted_, 0) < 0.5) return "flat view";
+    const int own = std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
+    return own ? kQualityNames[own - 1] : std::string(kQualityNames[static_cast<int>(choice.best())]) + ", automatic";
 }
 
 std::string HdView::report() const {
-    constexpr const char* kNames[kQualities] = {"smallest", "light", "full", "best"};
+    if (fitting_.scene.width == 0) return "the HD-2D view: no picture yet";
     const int own = static_cast<int>(global(wanted_quality_, 0));
     char text[160];
     std::snprintf(text, sizeof text, "the HD-2D view: %s quality, %s, %d x %d pixels shown as %d x %d, measured %.1f milliseconds for a picture",
-                  kNames[static_cast<int>(quality_)], own ? "as the player wants" : choice.on() ? "chosen by itself" : "as in every test",
+                  kQualityNames[static_cast<int>(quality_)], own ? "as the player wants" : choice.on() ? "chosen by itself" : "as in every test",
                   fitting_.scene.width, fitting_.scene.height, fitting_.finished.width, fitting_.finished.height, choice.seconds() * 1000);
     return text;
 }
@@ -108,6 +136,8 @@ void HdView::open(Quality quality) {
     shaders_.choose(quality_);
     rooms_.use_leaves(is_full(quality_));
     scene_.open(quality_);
+    scene_.measure(choice.on());
+    choice.look_again();
     effects_.open(quality_, shaders_.noise());
     lens_.open();
 }
@@ -139,7 +169,6 @@ bool HdView::begin_view() {
         lighting_.clear();
         effects_.clear();
     }
-    effects_.begin(world_.steps_taken);
     scene_.begin(x, y);
     // The view begins at the upper edge of a wall. The more of a room's end is open, the less it is lifted there.
     const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
@@ -149,6 +178,7 @@ bool HdView::begin_view() {
     const Stage& stage = staging_.stage();
     scene_.camera.come_near({}, 1);
     scene_.camera.come_near(scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z), stage.near);
+    effects_.begin(world_.steps_taken, scene_.camera);
     for (int i = 0; i < 4; i++) floors_[i] = world_.layers.find(kFloorLayers[i]);
     if (Instance* const pond = world_.first(pond_)) {
         const double wide = read_number(pond->find(width_), 0), high = read_number(pond->find(height_), 0);
@@ -176,6 +206,7 @@ void HdView::begin_picture() {
     }
     const Size shown = shown_size();
     const Step step = next_step(shown);
+    if (!on_ && !can_draw(step.quality)) return;  // the flat picture stays a little longer
     if (!on_ || step.quality != quality_) open(step.quality);
     scale_ = step.scale;
     fitting_ = fit_to(shown, quality_, scale_);
@@ -215,8 +246,14 @@ bool HdView::take(Layer& layer, const Element& element) {
 // Scenery is missing in the picture of its floor and gets two others. Of water only the shape is taken.
 bool HdView::take_tiles(const Layer& layer, TileMapThing& tiles) {
     const int map = rooms_.number_of(tiles);
-    if (map < 0) return false;
     const float x = layer.x + tiles.x, y = layer.y + tiles.y;
+    if (map < 0) {
+        // The edges of pits, which are in no other map. This view has lava that ends at the walls by itself.
+        if (!rooms_.has_lava()) return false;
+        constexpr TileChoice kNoLava = {nullptr, [](const void*, int, int, uint32_t tile) { return Sheet::is_lava_edge(tile) ? 0u : tile; }, 0};
+        tiles.map.draw(x, y, picture_.time(), kNoLava);
+        return true;
+    }
     const auto draw = [&](Atlas::Place place, RoomModels::Share share) {
         scene_.atlas.use(graphics_, place);
         tiles.map.draw(x, y, picture_.time(), rooms_.share(map, share));
@@ -238,14 +275,17 @@ bool HdView::take_tiles(const Layer& layer, TileMapThing& tiles) {
         // The frame over a door belongs to the picture of the wall too, or the stones that it hides would shine through along its edge.
         if (map == RoomTiles::kHighest) draw(Atlas::kUpper, RoomModels::kRest);
     }
-    const bool has_liquid = map > RoomTiles::kCeiling || map == RoomTiles::kWalls;
+    const bool has_liquid = map > RoomTiles::kCeiling || map == RoomTiles::kWalls || (map == RoomTiles::kFloorLower && rooms_.has_lava());
     if (has_liquid && scene_.water.wants_shapes()) {
         graphics_.begin_recording();
         draw(static_cast<Atlas::Place>(floor_), RoomModels::kLiquid);
         scene_.water.add(map, graphics_.end_recording());
     }
     draw(static_cast<Atlas::Place>(floor_), RoomModels::kRest);
-    if (map == RoomTiles::kFloor || map == RoomTiles::kFloorLower) scene_.lay_wear(map == RoomTiles::kFloor);
+    // Paths lie on a map of their own, right over that of the floor.
+    const bool is_floor = map == RoomTiles::kFloor || map == RoomTiles::kFloorLower, is_over = map == RoomTiles::kWater || map == RoomTiles::kWaterLower;
+    const bool upper = map == RoomTiles::kFloor || map == RoomTiles::kWater;
+    if (is_over || (is_floor && !rooms_.tile_map(upper ? RoomTiles::kWater : RoomTiles::kWaterLower))) scene_.lay_ground(upper);
     return true;
 }
 
@@ -275,9 +315,15 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
     if (!own || !things_.find_stand(instance, *own, stand)) {
         // A floor that moves lies on the stones of the room. They must not show through, or nobody sees that it moves, and where to.
         if (type.kind == ThingType::kPainted && floor_ < Atlas::kPlaces) {
+            const Atlas::Place place = static_cast<Atlas::Place>(floor_);
+            FloorPiece piece;
+            if ((place == Atlas::kLower || place == Atlas::kUpper) && things_.find_piece(instance, piece) && rooms_.is_ground(piece.part, place == Atlas::kLower)) {
+                lay_piece(layer, element, piece);
+                return true;
+            }
             const Things::Size size = things_.size_of(instance);
             const float left = static_cast<float>(instance.x - size.left), top = static_cast<float>(instance.y - size.top);
-            scene_.leave(static_cast<Atlas::Place>(floor_), {left, top, left + static_cast<float>(size.width), top + static_cast<float>(size.height)});
+            scene_.leave(place, {left, top, left + static_cast<float>(size.width), top + static_cast<float>(size.height)});
         }
         return !effects_.see_at_rest(instance);
     }
@@ -304,7 +350,7 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
             whose.drawing = drawn.drawing;
             if (drawn.piece == Things::kItself) things_.add(instance, stand, stands_);
             else if (drawn.piece == Things::kGear) things_.add_gear(stand, stands_);
-            else if (drawn.piece == Things::kLink) things_.add_link(stand, drawn.sprite, drawn.x, drawn.y, stands_);
+            else if (drawn.piece == Things::kLink) things_.add_link(stand, drawn.sprite, drawn.x, drawn.y, drawn.below, stands_);
             else stands_.push_back(guest);
         }
     }
@@ -336,7 +382,7 @@ bool HdView::leave_out(int sprite, double x, double y) {
     }
     if (effects_.hides(sprite)) return true;
     if (!type_) return false;
-    if (type_->strung) turn_to(Things::kLink, sprite, x, y);
+    if (type_->strung || type_->hovers) turn_to(Things::kLink, sprite, x, y);
     else turn_to(guest_ >= 0 && sprite == guest_ ? Things::kGuest : things_.is_gear(*type_, sprite) ? Things::kGear : Things::kItself);
     return false;
 }
@@ -346,7 +392,7 @@ bool HdView::leave_out(int sprite, double x, double y) {
 void HdView::turn_to(Things::Piece piece, int sprite, double x, double y) {
     if (piece == piece_.piece && piece != Things::kLink) return;
     end_piece();
-    piece_ = {{}, piece, sprite, x, y};
+    piece_ = {{}, piece, sprite, x, y, mark_.y};
 }
 
 void HdView::end_piece() {
@@ -370,6 +416,23 @@ Graphics::Recording HdView::record(Layer& layer, const Element& element) {
     if (floor_ == Atlas::kPlaces) graphics_.begin_recording();
     inside_ = false;
     return drawing;
+}
+
+// A piece of the floor is drawn where the game draws its own, in the middle of that. So what darkens the game's in a dark room darkens ours too.
+void HdView::lay_piece(Layer& layer, const Element& element, const FloorPiece& piece) {
+    struct Laid {
+        HdView& view;
+        const FloorPiece& piece;
+    } laid{*this, piece};
+    inside_ = true;
+    drawing_.filter = {[](void* self, int, double, double) {
+        const Laid& one = *static_cast<Laid*>(self);
+        one.view.scene_.lay(static_cast<Atlas::Place>(one.view.floor_), one.piece);
+        return true;
+    }, &laid};
+    picture_.draw_element(layer, element);
+    drawing_.filter = {};
+    inside_ = false;
 }
 
 // The black from which the first picture in the rain appears.
@@ -396,7 +459,7 @@ void HdView::end() {
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) {
         return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order;
     });
-    effects_.end(stands_, lighting_, scene_.camera, pictures_);
+    effects_.end(stands_, pictures_);
     lighting_.guests = effects_.lamps();
     lighting_.update(scene_.camera.x, scene_.camera.y, pictures_, staging_.stage());
     focus();
@@ -416,7 +479,7 @@ void HdView::end() {
         for (double spent = 0; choice.unknown() && spent < kLongest;) spent += draw_timed();
         choice.decide();
         tested_ = true;
-    } else if (choice.wants_time() && quality_ == choice.best() && scale_ == choice.scale() && pictures_ % kEvery == 0) {
+    } else if (choice.wants_time() && scale_ == choice.scale() && pictures_ % kEvery == 0) {
         draw_timed();
     } else {
         draw_picture();
@@ -433,12 +496,28 @@ void HdView::focus() {
     for (const Stand& stand : stands_) {
         if (stand.type->boss) boss = std::min(boss, row_of(stand.middle, stand.spot.y));
     }
-    lens_.focus(row_of(link->x, link->y), boss, jumped_ ? 1 : 0.2);
+    lens_.focus(row_of(link->x, link->y), boss, lighting_.between_walls(), jumped_ ? 1 : 0.2);
+}
+
+// What runs on the machines that are in the picture, and their painted glass
+void HdView::play_games() {
+    uint32_t scenes = 0, looks = 0;
+    for (const Stand& stand : stands_) {
+        if (!stand.form || stand.cell.width == 0) continue;
+        const ThingShape shape = stand.form->shape;
+        ArcadeScenes::lay_front(graphics_, stand.drawing, stand.left, stand.top, shape, is_full(quality_));
+        if (stand.form->frame < 0 || shape == ThingShape::kClawMachine || !(is_arcade_machine(shape) || is_arcade_furniture(shape))) continue;
+        scenes |= 1u << (stand.form->frame & 15);
+        if (has_glass(shape)) looks |= 1u << (stand.form->frame >> 4);
+    }
+    if (looks) games_.lay_glass(drawing_, looks);
+    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(pictures_), things_.beats());
 }
 
 void HdView::draw_picture() {
     const Instance* const link = world_.first(things_.link());
     Scene::Contents contents{stands_, falls_, lighting_, staging_.stage(), effects_, pictures_, sky_, link != nullptr, link ? link->x : 0, link ? link->y : 0};
+    contents.screens = {this, [](void* self) { static_cast<HdView*>(self)->play_games(); }};
     const float left = static_cast<float>(left_), top = static_cast<float>(top_);
     const Rectangle all{left, top, left + Scene::kWidth, top + Scene::kHeight};
     if (shows_kinds_) {
@@ -462,7 +541,11 @@ void HdView::draw_picture() {
     }
     lens_.draw({scene_.draw(contents), scene_.camera, lighting_, stage, pictures_, blur}, all);
     const TiltedCamera::Point spot = scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z);
-    fringe_.draw(stage.edges, static_cast<float>(spot.x) / Scene::kWidth, static_cast<float>(spot.y) / Scene::kHeight, all, static_cast<float>(pictures_ % 100000));
+    constexpr int kBars = 16;  // two that are too thin to be seen (NovaSides_Light)
+    const Size shown = shown_size();
+    const bool beside = picture_.window_width() - shown.width >= kBars, above = picture_.window_height() - shown.height >= kBars;
+    fringe_.draw({stage.edges, scene_.camera, lighting_, static_cast<float>(pictures_ % 100000), beside, above}, static_cast<float>(spot.x) / Scene::kWidth,
+                 static_cast<float>(spot.y) / Scene::kHeight, all);
 }
 
 // In the flat view this one has no part, so there somebody else takes its place.
@@ -548,6 +631,11 @@ TiltedCamera::Point HdView::beside(double x, double y) const {
 double HdView::stair() const {
     const Stage::Stair& stair = staging_.stage().stair;
     return on_ && stair.light > 0 ? static_cast<double>(stair.side) * (1 + static_cast<double>(stair.walked)) : 0;
+}
+
+double HdView::mist() const {
+    const Stage& stage = staging_.stage();
+    return on_ && stage.stair.light <= 0 ? static_cast<double>(stage.edges.much) : 0;
 }
 
 void HdView::cover() {

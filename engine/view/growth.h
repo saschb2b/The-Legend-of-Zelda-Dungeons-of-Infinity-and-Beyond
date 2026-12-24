@@ -13,7 +13,8 @@ class Walls;
 // The upper edge of a wall, on which grass grows. One without a length is the middle of a tile, where some may grow.
 struct GrassEdge {
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 0;
-    double out = 0;  // 1 if the wall falls to the east, and -1 if to the west
+    double out = 0;      // 1 if the wall falls to the east, and -1 if to the west
+    bool north = false;  // it falls to the north, where nobody sees its side
 };
 
 // It leaves out where water runs over the edge.

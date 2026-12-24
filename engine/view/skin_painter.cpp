@@ -20,6 +20,9 @@ constexpr float kHigh = 26, kRange = 66;        // how far bright stands out, an
 constexpr float kGroove = 26;                   // how deep a line is, however dark that is
 constexpr float kThin = 0.52f;                  // what is not seen of a line, so that it is thinner than its pixels
 
+constexpr float kGrain = 0.75f, kGrainFrom = 17, kGrainTo = 26;  // how much lower the grain of wood is than it is drawn, and how high that is
+constexpr int kIronDark = 150;                  // how much darker iron bands are than the wood below, of 255,
+constexpr float kBandHigh = 18;                 // and how much higher
 constexpr float kChipped = 0.50f;               // how much further a line reaches where a piece of stone has broken off beside it,
 constexpr float kWorn = 0.16f, kWornHigh = 3;   // and how much lighter and higher the edges of stones are
 constexpr float kCrackDeep = 13, kCrackDark = 0.28f, kCrackWide = 0.27f;  // how deep and how dark cracks are, and half their width in pixels
@@ -36,7 +39,8 @@ float sum_of(const int16_t* one, const int16_t* other) {
 
 bool is_wood(uint8_t hand) { return hand == Matter::kWood || hand == Matter::kVarnish || hand == Hand::kStaves; }
 bool breaks(uint8_t hand) {
-    return hand == Matter::kStone || hand == Matter::kRough || hand == Matter::kWet || hand == Matter::kPlaster || hand == Matter::kMarble || hand == Matter::kRoof;
+    return hand == Matter::kStone || hand == Matter::kRough || hand == Hand::kRocks || hand == Matter::kWet || hand == Matter::kPlaster || hand == Matter::kMarble ||
+        hand == Matter::kRoof;
 }
 
 float smooth(float from, float to, float at) {
@@ -397,6 +401,14 @@ void SkinPainter::find_wide() {
     }
 }
 
+// Shades of wood that are close to each other are its grain. One sees them and cannot feel them.
+void SkinPainter::smooth_wood(const Patch& patch, float* high) const {
+    const int inside = fine_ * kAround - kMargin;
+    for (int i = 0; i < across_ * across_; i++) {
+        if (is_wood(patch.hands[(i % across_ + inside) / fine_ * kSide + (i / across_ + inside) / fine_])) high[i] *= 1 - kGrain * (1 - smooth(kGrainFrom, kGrainTo, std::fabs(high[i])));
+    }
+}
+
 // What the drawing is too coarse to show
 void SkinPainter::lay_structure(const Patch& patch, int column, int row, float* high, float* tones) const {
     const int inside = fine_ * kAround - kMargin, left = column % kPeriod * side() - kMargin, top = row % kPeriod * side() - kMargin;
@@ -423,15 +435,16 @@ void SkinPainter::wear_edges(const Patch& patch, int column, int row, float* hig
         for (int y = 0; y < across_; y++) {
             const int i = x * across_ + y;
             if (line_[i] < 0.05f) continue;
+            const uint8_t hand = patch.hands[(y + inside) / fine_ * kSide + (x + inside) / fine_];
             float line = smooth(kThin, 1, line_[i]);
-            if (breaks(patch.hands[(y + inside) / fine_ * kSide + (x + inside) / fine_])) {
+            if (breaks(hand)) {
                 line = std::max(line, 0.8f * smooth(kThin, 1, line_[i] + kChipped * chips_[from + static_cast<size_t>(y)]));
                 const float edge = smooth(0.05f, 0.40f, line_[i]) * (1 - line) * worn_[from + static_cast<size_t>(y)];
                 tones[i] *= 1 + kWorn * edge;
                 high[i] += kWornHigh * edge;
             }
             tones[i] *= 1 - line * deep_[i];
-            high[i] -= kGroove * line;
+            high[i] += hand == Hand::kBand ? kBandHigh * line : -kGroove * line;
         }
     }
 }
@@ -484,7 +497,7 @@ void SkinPainter::paint(const Patch& patch, int column, int row, uint32_t* to, i
     const auto has = [&](int hand) { return std::memchr(patch.hands, hand, sizeof patch.hands) != nullptr; };
     const bool is_clear = has(Hand::kClear);
     sort_colours(patch);
-    for (int i = 0; i < kPixels; i++) lines_[i] = patch.lines[i];
+    for (int i = 0; i < kPixels; i++) lines_[i] = patch.hands[i] == Hand::kBand ? kIronDark : patch.lines[i];
     const int side = this->side(), pattern = kPeriod * side + 2 * kMargin, texels = across_ * across_;
     float wobble[kTexels] = {};
     for (int x = 0; x < across_ && !is_clear; x++) {
@@ -502,6 +515,7 @@ void SkinPainter::paint(const Patch& patch, int column, int row, uint32_t* to, i
         const float up = (bright_[i] - wide_[i]) / kHigh;
         high[i] = up / (1 + std::fabs(up) * 0.8f) * (kHigh * 1.25f);
     }
+    if (is_wood_) smooth_wood(patch, high);
     float tones[kTexels];
     std::fill_n(tones, texels, 1.0f);
     if (!is_clear) lay_structure(patch, column, row, high, tones);
@@ -530,20 +544,19 @@ void SkinPainter::paint(const Patch& patch, int column, int row, uint32_t* to, i
     if (!has(Hand::kSquares)) return;
     for (int i = 0; i < side * side; i++) {
         const int x = i % side, y = i / side;
-        if (patch.hands[(y / fine_ + kAround) * kSide + x / fine_ + kAround] == Hand::kSquares) to[y * stride + x] = square(x, y);
+        if (patch.hands[(y / fine_ + kAround) * kSide + x / fine_ + kAround] == Hand::kSquares) to[y * stride + x] = square(x, y, fine_);
     }
 }
 
 void SkinPainter::paint_squares(uint32_t* to, int stride) const {
     for (int y = 0; y < side(); y++) {
-        for (int x = 0; x < side(); x++) to[y * stride + x] = square(x, y);
+        for (int x = 0; x < side(); x++) to[y * stride + x] = square(x, y, fine_);
     }
 }
 
-// The way to the middle of its own pixel
-uint32_t SkinPainter::square(int x, int y) const {
+uint32_t SkinPainter::square(int x, int y, int fine) {
     const auto way = [&](int at) {
-        const double aside = 0.5 - (at % fine_ + 0.5) / fine_;
+        const double aside = 0.5 - (at % fine + 0.5) / fine;
         return static_cast<uint32_t>(std::lround((aside / (2 * kReach) + 0.5) * 255));
     };
     return way(x) | way(y) << 8 | (kLevel & 0xffff0000);

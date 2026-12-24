@@ -65,7 +65,7 @@ private:
     // The parts of the canvas that a liquid reaches. Most rooms have little of it.
     static constexpr int kPart = 32, kColumns = Atlas::kWidth / kPart, kRows = (Atlas::kHeight + kPart - 1) / kPart;
     using Parts = std::bitset<kPlaces * kRows * kColumns>;
-    static Place place_of(int map) { return map == RoomTiles::kLava ? kLava : map == RoomTiles::kWaterLower ? kOnLower : kOnUpper; }
+    static Place place_of(int map) { return map == RoomTiles::kLava || map == RoomTiles::kFloorLower ? kLava : map == RoomTiles::kWaterLower ? kOnLower : kOnUpper; }
     Parts find_parts() const;
     void draw_shapes();
     void draw_parts(const Parts& parts, Canvas from, Canvas to);

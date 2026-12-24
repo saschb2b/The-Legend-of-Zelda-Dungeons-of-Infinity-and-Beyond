@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "view/door.h"
-#include "view/door_carvings.h"
 #include "view/wall_frame.h"
 
 namespace beyond {
@@ -16,6 +15,13 @@ namespace beyond {
 class PropBuilder;
 struct Relief;
 struct RoomTiles;
+
+enum class DoorLook : uint8_t {
+    kFramed,
+    kExit,    // with a sign over the stairs down
+    kBlown,   // a hole in the wall
+    kBreach,  // the one through which the castle is entered
+};
 
 struct Doorway {
     static constexpr int kColumns = Door::kWide / kTile, kRows = Door::kDeep / kTile;  // tiles of its frame, as seen from the front
@@ -29,10 +35,6 @@ struct Doorway {
     bool on_wall = false;       // its wall is there
 
     bool is_turned() const { return door.across != 0; }  // in a wall at a side
-    // Where its parts are. One looks along a wall at a side, so that a beam which stands out would hide half of what is below it: there it
-    // is higher and flatter, and what closes the opening leans towards the room.
-    enum Part : uint8_t { kBeam, kPosts, kLeaf };
-    WallFrame frame_of(Part part) const;
     int columns() const { return is_turned() ? kRows : kColumns; }  // tiles in the flat picture
     int rows() const { return is_turned() ? kColumns : kRows; }
     bool is_beam(int across, int down) const;  // one of them, counted from the first
@@ -44,7 +46,7 @@ struct Doorway {
 std::vector<Doorway> find_doorways(const RoomTiles& tiles);
 // The piece of a wall that a door takes. False if there is no wall.
 bool find_frame(const Door& door, const Relief& relief, WallFrame& frame);
-// Finds out where their walls are, and adds their frames to the room's scenery.
-void add_doorways(PropBuilder& to, std::vector<Doorway>& doorways, const Relief& relief);
+// Finds out where its wall is, and adds its frame to the room's scenery.
+void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief);
 
 }  // namespace beyond

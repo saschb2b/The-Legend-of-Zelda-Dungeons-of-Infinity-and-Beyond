@@ -19,22 +19,103 @@ constexpr int kDeepest = 128;
 bool is_digit(char c) { return c >= '0' && c <= '9'; }
 bool is_in_number(char c) { return is_digit(c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-'; }
 
-// Every text ends with a 0, which belongs to nothing that is read here. So looking at the next character is always safe.
-class JsonReader {
-public:
-    JsonReader(Memory& memory, const Text& text)
-        : memory_(memory), empty_(memory.shapes.empty()), packer_(memory), start_(text.data()), end_(start_ + text.size), at_(start_) {}
-
-    bool read(Value& value) {
-        if (!read_value(0)) return false;
-        skip_space();
-        if (at_ != end_) return fail("the end is expected");
-        value = packer_.open();
-        return true;
+void append_quoted(std::string& json, std::string_view text) {
+    json += '"';
+    for (const char c : text) {
+        static constexpr std::string_view kSpecial = "\"\\\b\f\n\r\t", kLetters = "\"\\bfnrt";
+        const size_t place = kSpecial.find(c);
+        if (place != kSpecial.npos) {
+            json += '\\', json += kLetters[place];
+        } else if (static_cast<uint8_t>(c) < 0x20) {
+            static constexpr char kDigits[] = "0123456789abcdef";
+            json += "\\u00", json += kDigits[c >> 4], json += kDigits[c & 15];
+        } else {
+            json += c;
+        }
     }
-    std::string error() const { return std::string(error_) + " at character " + std::to_string(at_ - start_); }
+    json += '"';
+}
+
+bool append_json(std::string& json, const Value& value, bool pretty, size_t depth) {
+    if (depth == kDeepest && (value.array() || value.structure())) return false;
+    const auto go_to_new_line = [&](size_t new_depth) {
+        if (pretty) json += '\n', json.append(new_depth * 2, ' ');
+    };
+    if (const Array* array = value.array()) {
+        json += '[';
+        for (size_t n = 0; n < array->values.size(); n++) {
+            if (n > 0) json += ',';
+            go_to_new_line(depth + 1);
+            if (!append_json(json, array->values[n], pretty, depth + 1)) return false;
+        }
+        go_to_new_line(depth);
+        json += ']';
+    } else if (const Struct* structure = value.structure()) {
+        json += '{';
+        bool is_first = true;
+        for (size_t n = 0; n < structure->size(); n++) {
+            if (structure->values[n].kind() == Kind::kUnset) continue;
+            if (!is_first) json += ',';
+            is_first = false;
+            go_to_new_line(depth + 1);
+            append_quoted(json, structure->name(n));
+            json += ':';
+            if (!append_json(json, structure->values[n], pretty, depth + 1)) return false;
+        }
+        go_to_new_line(depth);
+        json += '}';
+    } else if (value.is_undefined()) {
+        json += "null";
+    } else if (value.kind() == Kind::kBool) {
+        json += value.real() > 0.5 ? "true" : "false";
+    } else if (value.holds_real()) {
+        json += exact_text(value.real());
+    } else if (value.kind() == Kind::kInt64) {
+        json += std::to_string(value.int64());
+    } else {
+        append_quoted(json, to_text(value));
+    }
+    return true;
+}
+
+}  // namespace
+
+// Every text ends with a 0, which belongs to nothing that is read here. So looking at the next character is always safe.
+class JsonReader::Work {
+public:
+    Work(Memory& memory, std::string_view text)
+        : memory_(memory), empty_(memory.shapes.empty()), packer_(memory, text.size() / 4), start_(text.data()), end_(start_ + text.size()), at_(start_) {}
+    ~Work() {
+        for (int n = 0; n < depth_; n++) {
+            if (open_[n].shape) memory_.shapes.leave(*open_[n].shape);
+        }
+    }
+
+    bool read(size_t characters) {
+        const char* const until = characters < static_cast<size_t>(end_ - at_) ? at_ + characters : end_;
+        while (goes_on_ && at_ <= until) {
+            const Found found = read_value();
+            goes_on_ = found == kWhole ? go_on() : found == kBeginning;
+        }
+        return goes_on_;
+    }
+    bool finish(Value& value, std::string& error) {
+        if (error_) error = std::string(error_) + " at character " + std::to_string(at_ - start_);
+        else value = packer_.open();
+        return !error_;
+    }
 
 private:
+    // An array or a struct whose end has not come yet.
+    struct Open {
+        size_t start = 0;        // in the packer
+        uint32_t count = 0;      // values so far, or names that are usual
+        Shape* shape = nullptr;  // of a struct: with its names so far, or empty while they are the usual ones. An array has none
+        bool is_usual = false;   // its names are those that the last struct at this depth had
+        bool is_again = false;   // the name of the next value has come before
+        size_t before = 0;       // the packer's place before that value
+    };
+
     bool fail(const char* error) {
         error_ = error;
         return false;
@@ -51,24 +132,95 @@ private:
         return true;
     }
 
-    bool read_value(int depth) {
+    enum Found {
+        kWhole,      // a value
+        kBeginning,  // of an array or a struct, up to where its first value comes
+        kMistake
+    };
+    Found read_value() {
         skip_space();
         switch (*at_) {
-            case '{':
-            case '[':
-                if (depth == kDeepest) return fail("too many arrays and structs are inside of each other");
-                return *at_ == '{' ? read_struct(depth) : read_array(depth);
+            case '{': return begin_struct();
+            case '[': return begin_array();
             case '"': {
                 std::string_view text;
-                if (!read_text(text)) return false;
+                if (!read_text(text)) return kMistake;
                 add_text(text);
-                return true;
+                return kWhole;
             }
-            case 't': return read_word("true") && (packer_.add_bool(true), true);
-            case 'f': return read_word("false") && (packer_.add_bool(false), true);
-            case 'n': return read_word("null") && (packer_.add_undefined(), true);
-            default: return read_number();
+            case 't': return read_word("true") ? packer_.add_bool(true), kWhole : kMistake;
+            case 'f': return read_word("false") ? packer_.add_bool(false), kWhole : kMistake;
+            case 'n': return read_word("null") ? packer_.add_undefined(), kWhole : kMistake;
+            default: return read_number() ? kWhole : kMistake;
         }
+    }
+
+    bool begin_container() {
+        if (depth_ == kDeepest) return fail("too many arrays and structs are inside of each other");
+        open_[depth_] = {};
+        open_[depth_++].start = packer_.begin();
+        at_++;
+        return true;
+    }
+    Found begin_array() {
+        if (!begin_container()) return kMistake;
+        if (!take(']')) return kBeginning;
+        packer_.end_array(open_[--depth_].start, 0);
+        return kWhole;
+    }
+    Found begin_struct() {
+        if (!begin_container()) return kMistake;
+        Open& open = open_[depth_ - 1];
+        open.shape = &empty_;
+        open.is_usual = usual_[depth_ - 1] != nullptr;
+        if (!take('}')) return read_name(open) ? kBeginning : kMistake;
+        packer_.end_struct(open_[--depth_].start, empty_);
+        return kWhole;
+    }
+
+    // Behind a value: goes to where the next one begins. If there is none, what this one is in ends here, and that is a value as well.
+    // False at the end of the text, and at a mistake.
+    bool go_on() {
+        for (; depth_ > 0; depth_--) {
+            Open& open = open_[depth_ - 1];
+            if (open.shape) {
+                if (open.is_again) packer_.drop(open.before);
+                if (take(',')) return read_name(open);
+                Shape*& usual = usual_[depth_ - 1];
+                if (open.is_usual) open.shape = &first_names(*usual, open.count);
+                if (!open.shape->is_single()) usual = open.shape;
+                if (!take('}')) return fail("a , or } is expected");
+                packer_.end_struct(open.start, *open.shape);
+            } else {
+                open.count++;
+                if (take(',')) return true;
+                if (!take(']')) return fail("a , or ] is expected");
+                packer_.end_array(open.start, open.count);
+            }
+        }
+        skip_space();
+        return at_ == end_ ? false : fail("the end is expected");
+    }
+
+    // The next name of a struct, and the : behind it. Most structs have the same names as the last one at this depth.
+    bool read_name(Open& open) {
+        Shape* const usual = usual_[depth_ - 1];
+        skip_space();
+        if (*at_ != '"') return fail("a name is expected");
+        open.before = packer_.place();
+        open.is_again = false;
+        if (open.is_usual && open.count < usual->size() && take_name(usual->name(open.count))) {
+            open.count++;
+        } else {
+            if (open.is_usual) open.shape = &first_names(*usual, open.count);
+            open.is_usual = false;
+            std::string_view text;
+            if (!read_text(text)) return false;
+            const Name name = memory_.names.number(text);
+            open.is_again = open.shape->find(name) >= 0;
+            if (!open.is_again) open.shape = &memory_.shapes.add(*open.shape, name);
+        }
+        return take(':') || fail("a : is expected");
     }
 
     bool read_word(std::string_view word) {
@@ -162,33 +314,6 @@ private:
         packer_.add_text(text);
     }
 
-    bool read_array(int depth) {
-        const size_t start = packer_.begin();
-        uint32_t count = 0;
-        at_++;
-        if (!take(']')) {
-            do {
-                if (!read_value(depth + 1)) return false;
-                count++;
-            } while (take(','));
-            if (!take(']')) return fail("a , or ] is expected");
-        }
-        packer_.end_array(start, count);
-        return true;
-    }
-
-    bool read_struct(int depth) {
-        const size_t start = packer_.begin();
-        Shape* shape = &empty_;
-        at_++;
-        if (!take('}') && !read_variables(depth, shape)) {
-            memory_.shapes.leave(*shape);
-            return false;
-        }
-        packer_.end_struct(start, *shape);
-        return true;
-    }
-
     // Whether this name comes next, without anything special in it. Then `at_` is behind it.
     bool take_name(Name name) {
         const std::string_view text = memory_.names.text(name);
@@ -199,36 +324,6 @@ private:
         }
         at_ += text.size() + 2;
         return true;
-    }
-
-    bool read_variables(int depth, Shape*& shape) {
-        // Most structs have the same names as the last one at this depth.
-        Shape*& usual = usual_[depth];
-        bool is_usual = usual != nullptr;
-        size_t count = 0;  // of the names so far
-        do {
-            skip_space();
-            if (*at_ != '"') return fail("a name is expected");
-            const size_t before = packer_.place();
-            bool is_new = true;
-            if (is_usual && count < usual->size() && take_name(usual->name(count))) {
-                count++;
-            } else {
-                if (is_usual) shape = &first_names(*usual, count);
-                is_usual = false;
-                std::string_view name;
-                if (!read_text(name)) return false;
-                const Name number = memory_.names.number(name);
-                is_new = shape->find(number) < 0;
-                if (is_new) shape = &memory_.shapes.add(*shape, number);
-            }
-            if (!take(':')) return fail("a : is expected");
-            if (!read_value(depth + 1)) return false;
-            if (!is_new) packer_.drop(before);
-        } while (take(','));
-        if (is_usual) shape = &first_names(*usual, count);
-        if (!shape->is_single()) usual = shape;
-        return take('}') || fail("a , or } is expected");
     }
 
     // The shape with the first names of another one.
@@ -245,77 +340,23 @@ private:
     const char* const start_;
     const char* const end_;
     const char* at_;
-    std::string unescaped_;
+    Open open_[kDeepest];
+    int depth_ = 0;                // so many of them
     Shape* usual_[kDeepest] = {};  // that the last struct at each depth had
-    const char* error_ = "";
+    std::string unescaped_;
+    bool goes_on_ = true;
+    const char* error_ = nullptr;
 };
 
-void append_quoted(std::string& json, std::string_view text) {
-    json += '"';
-    for (const char c : text) {
-        static constexpr std::string_view kSpecial = "\"\\\b\f\n\r\t", kLetters = "\"\\bfnrt";
-        const size_t place = kSpecial.find(c);
-        if (place != kSpecial.npos) {
-            json += '\\', json += kLetters[place];
-        } else if (static_cast<uint8_t>(c) < 0x20) {
-            static constexpr char kDigits[] = "0123456789abcdef";
-            json += "\\u00", json += kDigits[c >> 4], json += kDigits[c & 15];
-        } else {
-            json += c;
-        }
-    }
-    json += '"';
-}
-
-bool append_json(std::string& json, const Value& value, bool pretty, size_t depth) {
-    if (depth == kDeepest && (value.array() || value.structure())) return false;
-    const auto go_to_new_line = [&](size_t new_depth) {
-        if (pretty) json += '\n', json.append(new_depth * 2, ' ');
-    };
-    if (const Array* array = value.array()) {
-        json += '[';
-        for (size_t n = 0; n < array->values.size(); n++) {
-            if (n > 0) json += ',';
-            go_to_new_line(depth + 1);
-            if (!append_json(json, array->values[n], pretty, depth + 1)) return false;
-        }
-        go_to_new_line(depth);
-        json += ']';
-    } else if (const Struct* structure = value.structure()) {
-        json += '{';
-        bool is_first = true;
-        for (size_t n = 0; n < structure->size(); n++) {
-            if (structure->values[n].kind() == Kind::kUnset) continue;
-            if (!is_first) json += ',';
-            is_first = false;
-            go_to_new_line(depth + 1);
-            append_quoted(json, structure->name(n));
-            json += ':';
-            if (!append_json(json, structure->values[n], pretty, depth + 1)) return false;
-        }
-        go_to_new_line(depth);
-        json += '}';
-    } else if (value.is_undefined()) {
-        json += "null";
-    } else if (value.kind() == Kind::kBool) {
-        json += value.real() > 0.5 ? "true" : "false";
-    } else if (value.holds_real()) {
-        json += exact_text(value.real());
-    } else if (value.kind() == Kind::kInt64) {
-        json += std::to_string(value.int64());
-    } else {
-        append_quoted(json, to_text(value));
-    }
-    return true;
-}
-
-}  // namespace
+JsonReader::JsonReader(Memory& memory, std::string_view text) : work_(std::make_unique<Work>(memory, text)) {}
+JsonReader::~JsonReader() = default;
+bool JsonReader::read(size_t characters) { return work_->read(characters); }
+bool JsonReader::finish(Value& value, std::string& error) { return work_->finish(value, error); }
 
 bool read_json(Memory& memory, const Text& text, Value& value, std::string& error) {
     JsonReader reader(memory, text);
-    if (reader.read(value)) return true;
-    error = reader.error();
-    return false;
+    while (reader.read(text.size)) {}
+    return reader.finish(value, error);
 }
 
 bool write_json(const Value& value, bool pretty, std::string& json) { return append_json(json, value, pretty, 0); }

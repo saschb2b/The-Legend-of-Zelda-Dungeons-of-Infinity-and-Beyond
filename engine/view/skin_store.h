@@ -29,6 +29,8 @@ public:
     int find(uint64_t drawing, int column, int row, SkinPainter::Patch*& patch);
     // The same for one that somebody else has painted. `texels` are to be filled in then.
     int find_painted(uint64_t drawing, uint32_t*& texels);
+    // These lie over it as soon as it is painted, where they are not 0.
+    void lay_over(int cell, const std::vector<uint32_t>& texels) { cells_[static_cast<size_t>(cell)].over = texels; }
 
     void paint(int cell);
     bool is_painted(int cell) const { return cells_[static_cast<size_t>(cell)].texels != nullptr; }
@@ -42,6 +44,7 @@ private:
     struct Cell {
         std::unique_ptr<uint32_t[]> texels;         // none before it is painted,
         std::unique_ptr<SkinPainter::Patch> patch;  // and no patch after that
+        std::vector<uint32_t> over;                 // what lies over it
         int column = 0, row = 0;                    // in the pattern
         int drawing = 0;                            // the number of that
     };

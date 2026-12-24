@@ -56,7 +56,10 @@ public:
     void arrange(Window& window);
 
 private:
+    static constexpr int kNobody = -2, kKeys = -1;  // or the slot of a controller
+
     bool take_finger(const SDL_Event& event, const Window& window);
+    void follow_hand();
 
     std::vector<ScriptedFinger> script_;
     bool devices_ = false;
@@ -65,6 +68,8 @@ private:
     bool paused_ = false, focused_ = true;
     bool mouse_in_use_ = false;
     bool finger_came_ = false, tapped_ = false;  // since the last step, and before the present one
+    bool goes_back_ = false;                     // since the last step
+    int hand_ = kNobody;                         // where the player has pressed something last
 };
 
 // Gives everything that has happened to the window and the input. To be called at least once in each turn of the program's loop

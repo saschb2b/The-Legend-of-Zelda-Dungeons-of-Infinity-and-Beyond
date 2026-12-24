@@ -8,7 +8,7 @@ namespace beyond {
 namespace {
 
 constexpr double kPauses[] = {1, 2, 4};  // seconds. After these tries the page says what is wrong
-constexpr double kLater = 10;            // from then on it tries by itself so often, for networks that come and clocks that are set
+constexpr double kLater = 10;            // from then on it tries by itself so often, for networks that come
 constexpr uint64_t kFair = 1024 * 1024;  // bytes. A connection that brought as many was a good one
 constexpr double kNever = 1e300;
 
@@ -48,10 +48,15 @@ void FirstStart::arrived(uint64_t count, uint64_t of) {
     if (count_ >= first_ + kFair) tries_ = 0;
 }
 
-void FirstStart::broke_off(Download::Problem problem, const std::string& date, double now) {
+void FirstStart::broke_off(Download::Problem problem, double now) {
     using Problem = Download::Problem;
     loads_ = false;
     next_ = count_ > 0 ? kContinue : kBegin;
+    if (problem == Problem::kCertificate && needs_certificate_) {  // the page says nothing of it
+        needs_certificate_ = false;
+        next_at_ = now;
+        return;
+    }
     if (problem_.empty() && problem != Problem::kNoWay && tries_ < static_cast<int>(std::size(kPauses))) {
         next_at_ = now + kPauses[tries_++];
         pause_ = problem == Problem::kNoNetwork ? "Waiting for the network" : "Waiting for the server";
@@ -61,8 +66,6 @@ void FirstStart::broke_off(Download::Problem problem, const std::string& date, d
     switch (problem) {
         case Problem::kNoNetwork: return stand("There is no network.", "Connect this device. " + any_button("tries again."));
         case Problem::kNotThere: return stand("The server does not have the game at the moment.", any_button("tries again."));
-        case Problem::kCertificate:
-            return stand("The date of this device seems to be wrong.", "It says " + date + ". Set its clock. " + any_button("tries again."));
         case Problem::kBrokenOff:
             return stand("The connection broke off.", any_button(count_ > kFair ? "goes on from " + megabytes(count_) + " MB." : "tries again."));
         case Problem::kNoWay:

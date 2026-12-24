@@ -22,13 +22,19 @@ class WallFaceMap {
 public:
     explicit WallFaceMap(const Relief& relief) {
         for (const Relief::Part& part : relief.parts) {
-            if (part.layer != Relief::kSteep || part.pass == Relief::kRoof) continue;
-            for (uint32_t i = part.first; i < part.first + part.count; i++) add(&relief.corners[i * 4]);
+            if (part.layer != Relief::kSteep) continue;
+            // Of the tops only those of low walls: what hangs there lies on them, too.
+            const float highest = part.pass == Relief::kRoof ? static_cast<float>(Walls::kLowRise) + 2 : 1000;
+            for (uint32_t i = part.first; i < part.first + part.count; i++) {
+                const Corner* const at = &relief.corners[i * 4];
+                if (std::max({at[0].z, at[1].z, at[2].z, at[3].z}) < highest) add(at);
+            }
         }
     }
-    // Whether a wall is straight behind a place, near enough, and none before it.
+    // Whether a wall is straight behind a place, near enough, and none before it. Its stones stand out from its plane, and what hangs there
+    // is drawn over them.
     bool has(const Place& place) const {
-        constexpr double kBehind = 2.2, kBefore = 9, kBeside = 3;
+        constexpr double kBehind = 6.5, kBefore = 12.5, kBeside = 4;  // the bowls of a light stand out furthest
         const auto found = near_.find(tile_of(place.x, place.y));
         if (found == near_.end()) return false;
         bool has = false;

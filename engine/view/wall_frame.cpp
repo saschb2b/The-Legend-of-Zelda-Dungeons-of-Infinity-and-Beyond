@@ -1,5 +1,6 @@
 #include "view/wall_frame.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace beyond {
@@ -112,6 +113,30 @@ WallFrame::End WallFrame::find_end(const Walls& walls, double along, double line
 
 bool WallFrame::is_wall(double along, double down) const { return along > first(down) && along < last(down); }
 
+void WallFrame::cut(std::vector<Corner>& corners) const {
+    if (stands_) return;
+    size_t kept = 0;
+    for (size_t at = 0; at + 4 <= corners.size(); at += 4) {
+        Corner* const face = &corners[at];
+        int before = 0, after = 0;
+        for (int i = 0; i < 4; i++) {
+            Corner& corner = face[i];
+            // The other wall leans, too.
+            const double high = up((static_cast<double>(corner.z) - corner_.z) / down_.z);
+            const double along = (static_cast<double>(corner.x) - corner_.x) * along_.x + (static_cast<double>(corner.y) - corner_.y) * along_.y;
+            const double least = first_.at(high), most = std::max(last_.at(high), least), moved = std::clamp(along, least, most) - along;
+            before += moved > 0;
+            after += moved < 0;
+            corner.x += static_cast<float>(along_.x * moved);
+            corner.y += static_cast<float>(along_.y * moved);
+        }
+        if (before == 4 || after == 4) continue;
+        if (kept < at) std::copy(face, face + 4, &corners[kept]);
+        kept += 4;
+    }
+    corners.resize(kept);
+}
+
 Walls::Place WallFrame::place_of(const Walls& walls, const Walls::Place& foot, double rows, int height) const {
     const double far = rows / kTile;
     return walls.on_wall(foot, side_ == kWest ? -far : side_ == kEast ? far : 0, side_ == kNorth ? -far : side_ == kSouth ? far : 0, height);
@@ -150,16 +175,6 @@ WallFrame WallFrame::moved(double x, double y) const {
     other.top_ += y;
     other.corner_.x += x;
     other.corner_.y += y;
-    return other;
-}
-
-WallFrame WallFrame::leaning(const Row& upper, const Row& lower) const {
-    const Place top = at(0, upper.down, upper.out), foot = at(0, lower.down, lower.out);
-    const double rows = lower.drawn - upper.drawn;
-    WallFrame other = *this;
-    other.down_ = {(foot.x - top.x) / rows, (foot.y - top.y) / rows, (foot.z - top.z) / rows};
-    other.corner_ = {top.x - other.down_.x * upper.drawn, top.y - other.down_.y * upper.drawn, top.z - other.down_.z * upper.drawn};
-    other.find_out();
     return other;
 }
 

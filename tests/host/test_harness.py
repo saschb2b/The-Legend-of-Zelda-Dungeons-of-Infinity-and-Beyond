@@ -140,7 +140,7 @@ class GuideTests(unittest.TestCase):
 
     def test_the_whole_world_is_measured_as_it_is_written(self):
         known = guide.keys()
-        for key, column in (('world', r'\| (\d+) (.+?) \|'), ('floors', r'\| (\d+) \| (.+?) \|')):
+        for key, column in (('world', r'\| (\d+) (.+?) \|'), ('floors', r'\| (\d+) (.+?) \|')):
             with self.subTest(key=key):
                 self.assertEqual(re.findall('^' + column, known[key][2], re.M), [(str(floor), name) for floor, name in enumerate(world.NAMES)])
         rule = known['world'][2]
@@ -162,6 +162,13 @@ class GuideTests(unittest.TestCase):
         self.assertAlmostEqual(lamps['two'], 1)
         self.assertEqual([(way, round(share, 2)) for way, share in lamps['hues']], [(50, 0.75), (250, 0.25)])
         self.assertAlmostEqual(lean(0, 90, 180, 270)['two'], math.sqrt(0.5))
+
+    def test_the_game_s_own_hues_stay(self):
+        self.assertEqual(len(world.GAME), len(world.NAMES) - 1)
+        self.assertEqual(world.lost({'hues': [(130, 0.6), (290, 0.4)]}, 8), {})
+        self.assertEqual(world.lost({'hues': [(76, 0.65), (112, 0.35)]}, 8), {286: 125})  # the ruins had lost their violet
+        self.assertEqual(world.lost({'hues': [(281, 0.76), (58, 0.24)]}, 1), {78: 132})   # and what is too little does not count
+        self.assertEqual(world.lost({'hues': [(281, 0.76), (58, 0.24)]}, 0), {})
 
     @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
     def test_colours_of_an_area(self):

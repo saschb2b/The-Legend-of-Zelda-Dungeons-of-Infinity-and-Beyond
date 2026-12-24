@@ -27,6 +27,7 @@ constexpr Layer kLayers[] = {
     {Atlas::kUpper, RoomTiles::kHighest, RoomModels::kRest}, {Atlas::kHigher, RoomTiles::kHigher, RoomModels::kRest},
     {Atlas::kRoof, RoomTiles::kHighest, RoomModels::kRest},
 };
+constexpr uint32_t kFloors = 1u << RoomTiles::kFloorLower | 1u << RoomTiles::kFloor | 1u << RoomTiles::kWaterLower | 1u << RoomTiles::kWater;
 constexpr RoomTiles::Map kScenery[] = {RoomTiles::kFloorLower, RoomTiles::kWallsLower, RoomTiles::kDecorLower, RoomTiles::kFloor, RoomTiles::kStairs,
                                        RoomTiles::kStairsDecor, RoomTiles::kWalls, RoomTiles::kDecor, RoomTiles::kHigher, RoomTiles::kHighest,
                                        RoomTiles::kWaterLower, RoomTiles::kWater};
@@ -86,13 +87,15 @@ uint64_t RoomPicture::sum_of(const RoomModels& rooms, const RoomModel& room, int
         sum = (sum ^ (static_cast<uint64_t>(tile) << 32 | static_cast<uint32_t>(map << 24 | (row + 1) << 12 | (column + 1)))) * 0x9E3779B97F4A7C15u;
         sum ^= sum >> 29;
     });
+    if (part == Atlas::kLower || part == Atlas::kUpper) sum ^= room.ground[part == Atlas::kUpper].sum;
     return sum;
 }
 
-bool RoomPicture::read_tiles(Graphics& graphics, const TileSet& set) {
-    if (!pictures_.empty()) return false;
-    pictures_.read(graphics, set);
-    return true;
+uint32_t RoomPicture::maps_of(Atlas::Place place) {
+    static_assert(RoomTiles::kMaps <= 32);
+    uint32_t maps = 0;
+    each_layer(place, [&](RoomTiles::Map map, RoomModels::Share) { maps |= 1u << map; });
+    return maps;
 }
 
 bool RoomPicture::lay(const RoomModels& rooms, const RoomModel& room, int part, const Side& side) {
@@ -110,16 +113,23 @@ bool RoomPicture::lay(const RoomModels& rooms, const RoomModel& room, int part, 
     if (!find_tiles(rooms, room)) return false;
     begin();
     if (has_things()) things_.clear(side_.columns + 2, side_.rows + 2);
+    const TilePictures& pictures = rooms.pictures();
     for (const Tile& one : tiles_) {
         const int across = one.column - side_.column, down = one.row - side_.row;
         if (across < -1 || down < -1 || across > side_.columns || down > side_.rows) continue;
         const size_t at = corner(one.column, one.row);
-        pictures_.lay(one.tile, hand_of(rooms.sheet(), one.tile), static_cast<uint8_t>(one.map), &colours[at], &hands[at], &maps[at], stride_);
+        pictures.lay(one.tile, hand_of(rooms.sheet(), one.tile), static_cast<uint8_t>(one.map), &colours[at], &hands[at], &maps[at], stride_);
         if (has_things()) things_.put(across + 1, down + 1, one.tile);
+        if (const uint64_t bands = bands_of(one.tile)) {
+            for (size_t i = 0; i < kTile * kTile; i++) {
+                if (bands >> i & 1) hands[at + i / kTile * stride_ + i % kTile] = Hand::kBand;
+            }
+        }
         const bool is_inside = across >= 0 && down >= 0 && across < side_.columns && down < side_.rows;
-        if (is_inside && pictures_.moves(one.tile)) moving_[static_cast<size_t>(down * side_.columns + across)] = true;
+        if (is_inside && pictures.moves(one.tile)) moving_[static_cast<size_t>(down * side_.columns + across)] = true;
     }
     if (has_things()) things_.find();
+    lay_ground(room);
     return true;
 }
 
@@ -172,12 +182,27 @@ void RoomPicture::go_on(int step) {
 }
 
 void RoomPicture::find_tones() {
-    // The stones of floors have their tones from who lays those (wear.h).
-    constexpr uint32_t kGround = 1u << RoomTiles::kFloorLower | 1u << RoomTiles::kFloor | 1u << RoomTiles::kWaterLower | 1u << RoomTiles::kWater;
+    // The stones of floors have their tones from who lays those (ground_painter.h).
     if (part_ == Atlas::kLower || part_ == Atlas::kUpper) {
-        for (size_t i = 0; i < seams_.size(); i++) seams_[i] = kGround >> maps[i] & 1 ? uint8_t{Outlines::kDarkSeam} : seams_[i];
+        for (size_t i = 0; i < seams_.size(); i++) seams_[i] = kFloors >> maps[i] & 1 ? uint8_t{Outlines::kDarkSeam} : seams_[i];
     }
     own_.find(seams_, hands, static_cast<int>(stride_), {room_, side_.column * kTile, side_.row * kTile, has_things() ? &things_ : nullptr}, tones);
+}
+
+// Its pictures lie over those of the game's floors, as Scene::lay_ground() lays them. What the other maps have there hides them.
+void RoomPicture::lay_ground(const RoomModel& room) {
+    if (part_ != Atlas::kLower && part_ != Atlas::kUpper) return;
+    const Pixels& picture = room.ground[part_ == Atlas::kUpper].picture;
+    if (picture.width != room.place.columns * kTile) return;
+    const int left = side_.column * kTile, top = side_.row * kTile, width = side_.columns * kTile;
+    for (int at = 0; at < width * side_.rows * kTile; at++) {
+        const int x = at % width, y = at / width;
+        const uint8_t* const from = &picture.rgba[static_cast<size_t>((top + y) * picture.width + left + x) * 4];
+        const size_t to = corner(side_.column, side_.row) + static_cast<size_t>(y) * stride_ + static_cast<size_t>(x);
+        if (from[3] != 1 || !(kFloors >> maps[to] & 1)) continue;
+        colours[to] = static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16) | 0xff000000;
+        hands[to] = Hand::kGround;
+    }
 }
 
 // Past its edges it goes on with its last pixels.

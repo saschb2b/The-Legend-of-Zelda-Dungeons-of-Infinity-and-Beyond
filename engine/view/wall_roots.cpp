@@ -151,7 +151,7 @@ void RootFaces::add() const {
                 const double side = kAcross[at], up = kRound[at], light = kKnots[(i + corner / 2) % 8];
                 const Bend there{place.at.along + place.across * side * place.wide, place.at.down + place.down * side * place.wide,
                                  place.at.out + up * place.wide * 0.9 - (1 - up) * 0.6};
-                put(there, frame_.way(place.across * side * 1.2, place.down * side * 1.2, 0.35 + up * 0.65), light * (0.72 + 0.28 * up), Matter::kWood, kColours[at]);
+                put(there, frame_.way(place.across * side * 1.2, place.down * side * 1.2, 0.35 + up * 0.65), light * (0.72 + 0.28 * up), Matter::kRoots, kColours[at]);
             }
         }
     }

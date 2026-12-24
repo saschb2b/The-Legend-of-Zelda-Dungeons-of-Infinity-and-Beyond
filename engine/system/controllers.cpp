@@ -26,6 +26,8 @@ constexpr SDL_GameControllerButton kOrder[] = {
 
 double now() { return static_cast<double>(SDL_GetTicks()) / 1000; }
 
+constexpr double kPushed = 0.3;  // so far from the middle the game's input library begins to believe in a stick
+
 double from_axis(Sint16 value) { return std::max(-1.0, value / 32767.0); }
 
 // SDL knows the order of buttons for most controllers. For others this takes the usual one, so that they can be played with.
@@ -58,6 +60,12 @@ bool Controllers::start(bool devices) {
 #if defined(_WIN32)
     // In Wine a thread of this library goes on for a moment after SDL has unloaded it, and crashes. So it stays loaded.
     SDL_LoadObject("XInput1_4.dll");
+#elif defined(__linux__) && !defined(__ANDROID__)
+    // Without libudev an SDL before 2.26 finds no controller and crashes at the end, unless it is told to look for them by itself.
+    void* udev = SDL_LoadObject("libudev.so.1");
+    if (!udev) udev = SDL_LoadObject("libudev.so.0");
+    if (udev) SDL_UnloadObject(udev);
+    else SDL_setenv("SDL_JOYSTICK_DISABLE_UDEV", "1", 0);
 #endif
     devices_ = SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;  // SDL then reports those that are connected already
     return devices_;
@@ -210,13 +218,13 @@ const Press* Controllers::press(int slot, int button) const {
     return nullptr;
 }
 
-bool Controllers::anything_pressed() const {
+bool Controllers::any_button(const Slot& slot) {
     const auto pressed = [](const Press& button) { return button.pressed(); };
-    return std::any_of(std::begin(slots_), std::end(slots_), [&](const Slot& slot) {
-        return std::any_of(std::begin(slot.buttons), std::end(slot.buttons), pressed) ||
-               std::any_of(slot.own_buttons.begin(), slot.own_buttons.end(), pressed);
-    });
+    return std::any_of(std::begin(slot.buttons), std::end(slot.buttons), pressed) ||
+           std::any_of(slot.own_buttons.begin(), slot.own_buttons.end(), pressed);
 }
+
+bool Controllers::anything_pressed() const { return std::any_of(std::begin(slots_), std::end(slots_), any_button); }
 
 bool Controllers::back_pressed() const {
     return std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) { return !slot.touched && slot.buttons[0].pressed(); });
@@ -367,16 +375,33 @@ void Controllers::begin_step(int64_t step, bool focused) {
             slot.triggers[0] = held[kLeftTrigger - kFirstButton];
             slot.triggers[1] = held[kRightTrigger - kFirstButton];
         }
+        slot.stick.set(std::any_of(std::begin(slot.axes), std::end(slot.axes), [](double axis) { return std::fabs(axis) > kPushed; }));
+        slot.stick.begin_step();
         for (Press& button : slot.buttons) button.begin_step();
         for (Press& button : slot.own_buttons) button.begin_step();
     }
 }
 
+void Controllers::tap(int slot, int button) {
+    if (connected(slot)) slots_[slot].buttons[button - kFirstButton].tap();
+}
+
+bool Controllers::begun(int slot) const {
+    const Slot* one = get(slot);
+    return one && (one->stick.pressed() || any_button(*one));
+}
+
+void Controllers::hold_on(int slot) {
+    if (!connected(slot) || slots_[slot].scripted) return;  // a test presses for exactly as long as it says
+    for (Press& button : slots_[slot].buttons) button.hold_on();
+    for (Press& button : slots_[slot].own_buttons) button.hold_on();
+}
+
 void Controllers::release_all() {
     stop_pulse();
     for (Slot& slot : slots_) {
-        for (Press& button : slot.buttons) button.set(false);
-        for (Press& button : slot.own_buttons) button.set(false);
+        for (Press& button : slot.buttons) button.let_go();
+        for (Press& button : slot.own_buttons) button.let_go();
     }
 }
 

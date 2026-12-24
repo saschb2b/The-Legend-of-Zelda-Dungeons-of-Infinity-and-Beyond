@@ -75,7 +75,7 @@ void Answer::read_range(std::string_view range) {
 Download::Download() = default;
 Download::~Download() = default;
 
-void Download::start(const std::string& address, uint64_t from) {
+void Download::start(const std::string& address, uint64_t from, Proof proof) {
     stop();
     from_ = from;
     at_ = size_ = 0;
@@ -88,7 +88,8 @@ void Download::start(const std::string& address, uint64_t from) {
     }
     running_ = true;
     connection_ = std::make_unique<Connection>();
-    connection_->start(address, from);
+    connection_->proven = proof == Proof::kCertificate;
+    connection_->start(address, from, connection_->proven);
 }
 
 void Download::stop() {

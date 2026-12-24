@@ -1,12 +1,9 @@
 // The pieces that many shaders of the view have in common, in the GLSL ES 1.00 that every platform's graphics accept. shader_set.cpp puts
-// the shaders together. In those of the best quality FULL is defined, and in those of the smallest one SMALL.
+// the shaders together. FULL is defined in those of the two best qualities, BEST in those of the best one and SMALL in those of the smallest one,
+// if they ask for it. One that asks for none of them is the same in several qualities, and is translated only once.
 #pragma once
 
 namespace beyond {
-
-constexpr const char* kFull = "#define FULL\n";
-constexpr const char* kBest = "#define FULL\n#define BEST\n";
-constexpr const char* kSmall = "#define SMALL\n";
 
 constexpr const char* kPrecision = R"(
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -16,7 +13,8 @@ precision mediump float;
 #endif
 )";
 
-// A weak graphics processor does a straight step in a quarter of the time that a soft one takes. For the pixels of the smallest quality.
+// A weak graphics processor does a straight step in a quarter of the time that a soft one takes. For the pixels of the smallest quality, in every
+// shader with a smoothstep.
 constexpr const char* kStraight = R"(
 #ifdef SMALL
 float straight_step(float from, float to, float at) { return clamp((at - from) / (to - from), 0.0, 1.0); }
@@ -99,40 +97,59 @@ uniform vec3 EyeAt;
 uniform vec3 Strength;       // of all light, of what shines, and of the surroundings in that: there are none in the dark
 // Much light at one place must not turn everything white.
 vec3 limited(vec3 light) { return light * (Strength.x / (1.0 + 0.72 * max(max(light.r, max(light.g, light.b)) - 1.0, 0.0))); }
+// The flat picture of a dark room already is as bright as the game's own white lamps make it. Where they reach, ours take the place of the light
+// from everywhere: so a flame is warm on stone of any colour, and further out everything has the colour of the area. `all` is what the lamps give
+// where nothing is in their way. in_the_dark (dark_rooms.h) works out the same.
+vec3 with_lamps(vec3 air, vec3 lamps, vec3 all) {
+    float dark = 1.0 - Strength.z, much = dot(all, vec3(0.30, 0.59, 0.11)), near = smoothstep(0.0, 0.36, much);
+    return air * (1.0 - 0.72 * dark * near) + lamps * mix(1.0, (0.70 + 0.50 * much) * near / max(much, 0.02), dark);
+}
 )";
 // The light that comes back from something dull. `wrap` is how far it reaches around an edge.
 constexpr const char* kDull = R"(
+vec4 kept_first = vec4(0.0), kept_second = vec4(0.0);  // how much walls keep of each lamp's light, for who has asked (kKeptAtCorners)
+vec3 by_lamps = vec3(0.0), all_lamps = vec3(0.0);      // as below
+void add_dull(vec4 lamp, vec4 colour, float arrives, vec3 at, vec3 normal, float wrap) {
+    if (colour.a <= 0.0) return;
+    vec3 way = lamp.xyz - at;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
+    vec3 light = colour.rgb * (part * part);
+    all_lamps += light;
+    by_lamps += light * (arrives * (max((dot(normal, way) / far + wrap) / (1.0 + wrap), 0.0) * 0.8 + 0.2));
+}
 vec3 dull_light(vec3 at, vec3 normal, float open, float key, float wrap) {
-    vec3 sum = Ambient * open + Key * (max(dot(normal, KeyFrom), 0.0) * key);
-    for (int i = 0; i < 8; i++) {
-        if (LampColour[i].a <= 0.0) continue;
-        vec3 way = LampAt[i].xyz - at;
-        float far = max(length(way), 1.0), near = far * LampAt[i].w, part = max(1.0 - near * near, 0.0);
-        sum += LampColour[i].rgb * (part * part * (max((dot(normal, way) / far + wrap) / (1.0 + wrap), 0.0) * 0.8 + 0.2));
-    }
-    return sum;
+    by_lamps = all_lamps = vec3(0.0);
+    for (int i = 0; i < 4; i++) add_dull(LampAt[i], LampColour[i], 1.0 - kept_first[i], at, normal, wrap);
+    for (int i = 0; i < 4; i++) add_dull(LampAt[i + 4], LampColour[i + 4], 1.0 - kept_second[i], at, normal, wrap);
+    return with_lamps(Ambient * open + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
 }
 )";
 // The same and what a surface throws towards the eye, for every pixel.
 constexpr const char* kShining = R"(
 vec3 dull = vec3(0.0), shine = vec3(0.0);
+vec3 by_lamps = vec3(0.0), all_lamps = vec3(0.0);  // so much of the first is from them, and would be without any shadow
+uniform vec3 SunWay;        // the way to the sun behind the windows of a room (window_shaders.h),
+vec3 sunny = vec3(0.0);     // and its light at this place,
+vec3 sunlit = vec3(0.0);    // as this surface has it
 // Between walls (floor_light_shaders.h): how much they keep of each lamp's light, what the floor throws back, and in alpha how much light comes from everywhere
 vec4 kept_first = vec4(0.0), kept_second = vec4(0.0), thrown = vec4(0.0, 0.0, 0.0, 1.0);
 float narrow(float turned, float power) { turned = clamp(turned, 0.0, 1.0); return turned / (power - power * turned + turned); }
 void add_lamp(vec4 lamp, vec3 colour, float arrives, vec3 at, vec3 normal, vec3 back, vec3 how) {
     vec3 way = lamp.xyz - at;
     float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
-    part *= part * arrives;
+    colour *= part * part;
     way /= far;
-    dull += colour * (part * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2));
-    shine += colour * (part * how.y * narrow(dot(back, way), how.x));
+    all_lamps += colour;
+    by_lamps += colour * (arrives * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2));
+    shine += colour * (arrives * how.y * narrow(dot(back, way), how.x));
 }
 void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sharp, float wrap) {
     vec3 back = reflect(normalize(at - EyeAt), normal);
     float power = 3.0 + 110.0 * sharp * sharp * sharp;
     vec3 how = vec3(power, smoothstep(0.25, 0.55, open), wrap);
-    dull = Ambient * (open * thrown.a) + thrown.rgb + Key * (max(dot(normal, KeyFrom), 0.0) * key);
-    shine = Key * (narrow(dot(back, KeyShine), power) * key) + Ambient * (0.16 * Strength.z * open * thrown.a * smoothstep(0.2, 1.0, back.z));
+    by_lamps = all_lamps = vec3(0.0);
+    // What is as smooth as a mirror shows lamps, and no haze of all that is around it.
+    shine = (Key * (narrow(dot(back, KeyShine), power) * key) + Ambient * (0.16 * Strength.z * open * thrown.a * smoothstep(0.2, 1.0, back.z))) * min(8.0 - 8.0 * sharp, 1.0);
     for (int i = 0; i < 4; i++) {
         // Two lamps share a channel of the shadows.
         float dark = i == 0 || i == 2 ? shadow.x : shadow.y;
@@ -142,10 +159,20 @@ void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sh
         if (LampColour[i + 4].a <= 0.0) break;
         add_lamp(LampAt[i + 4], LampColour[i + 4].rgb, 1.0 - kept_second[i], at, normal, back, how);
     }
+    dull = with_lamps(Ambient * (open * thrown.a) + thrown.rgb + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
+    if (sunny.r + sunny.g > 0.0) {
+        // It is given for what is level. What faces it has more.
+        // What stands upright would be the brightest thing of the room, in slivers between its edges.
+        sunlit = sunny * min(max(dot(normal, SunWay), 0.0) / SunWay.z, mix(0.55, 1.7, smoothstep(0.30, 0.75, normal.z)));
+        dull += sunlit;
+        shine += sunny * (0.5 * narrow(dot(back, SunWay), power));
+    }
 }
+// Where the sun lies on something it is dazzling: limited() would leave little of that.
+vec3 seen_light() { return limited(dull) + 0.36 * sunlit; }
 // Metal has bands of light and dark, and its shine has its own colour.
 vec3 finished(vec3 colour, vec3 normal, float gloss, float metal) {
-    vec3 body = colour * limited(dull);
+    vec3 body = colour * seen_light();
     if (metal > 0.0) {
         float turn = normal.x * 0.9 + normal.y * 0.5 - normal.z * 0.7;
         float band = smoothstep(-0.55, -0.25, turn) * (1.0 - smoothstep(-0.15, 0.10, turn)) + 0.55 * smoothstep(0.30, 0.55, turn);

@@ -208,6 +208,30 @@ void test_one_place() {
     check(same, "raised faces, flat pictures and what stands meet where the camera says that a point is");
 }
 
+// Light at the tip of a sword has to be where the picture shows that tip.
+void test_above() {
+    TiltedCamera camera;
+    camera.x = 40;
+    camera.y = 900;
+    camera.aim(1);
+    bool same = true;
+    for (const double height : {-22.0, 0.0}) {
+        for (const double x : {50.0, 168.0, 280.0}) {
+            for (const double y : {930.0, 1010.0, 1120.0}) {
+                Spot spot;
+                spot.y = spot.foot = y;
+                spot.z = height;
+                for (const double up : {-3.0, 12.0, 40.0}) {
+                    const TiltedCamera::Above above = camera.above(x, y, height, up);
+                    const TiltedCamera::Point found = camera.project(above.x, y, above.z), pixel = through(camera.standing(spot), camera.projection(), x, y - up, 0);
+                    same = same && is_near(found.x, pixel.x, 0.01) && is_near(found.y, pixel.y, 0.01);
+                }
+            }
+        }
+    }
+    check(same, "over a foot in the room there is a point for each pixel of an upright picture");
+}
+
 void test_passage() {
     constexpr int kSteps = 64;
     double last = 0, furthest = 0;
@@ -315,6 +339,7 @@ int main() {
     test_no_lamps();
     test_floor();
     test_one_place();
+    test_above();
     test_passage();
     test_what_stands();
     test_behind_the_eye();

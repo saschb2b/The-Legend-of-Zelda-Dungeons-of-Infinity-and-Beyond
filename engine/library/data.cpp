@@ -24,6 +24,12 @@ void Map::set(const Value& key, Value value) {
 }
 
 void Grid::resize(int new_width, int new_height) {
+    if (new_width == width && new_height > 0) {
+        // Rows are added one at a time to list what has to be drawn. They lie behind each other.
+        height = new_height;
+        cells.resize(static_cast<size_t>(width) * static_cast<size_t>(height), Value(0));
+        return;
+    }
     Grid grid;
     grid.width = std::max(new_width, 0), grid.height = std::max(new_height, 0);
     grid.cells.assign(static_cast<size_t>(grid.width) * static_cast<size_t>(grid.height), Value(0));

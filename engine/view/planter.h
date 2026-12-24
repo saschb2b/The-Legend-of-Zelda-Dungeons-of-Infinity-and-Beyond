@@ -22,12 +22,14 @@ public:
     void add_blades(double x, double y, double high, double light = 1);
     void add_blade(double x, double y, double high, double lean, double wide, Grass grass = kGreen);
     void add_tuft(double x, double y, double wide, int count, double high, Grass grass = kGreen);  // from one root, the longest in the middle
-    void add_flower(double x, double y, double high, double kind);           // white, pink or blue, from 0 to 1
+    void add_flower(double x, double y, double high, double kind, double wide = 3);           // white, pink or blue, from 0 to 1
     void add_clover(double x, double y);
     void add_fern(double x, double y, double size);
     void add_mushroom(double x, double y);
     void add_mushroom(double x, double y, double wide, double high, MeadowCard::Cap cap, double light = 1);
     void add_fallen(double x, double y);  // a leaf or a twig
+    enum Petal { kViolet, kRosy, kGolden };
+    void add_petal(double x, double y, double wide, Petal kind);
     // A stone that lies there, half so wide. The brown ones are of the ground, the grey ones of the cliffs, the others of what people have built.
     enum Tone { kOchre, kGrey, kMint, kSlate };
     static constexpr int kTones = 4;

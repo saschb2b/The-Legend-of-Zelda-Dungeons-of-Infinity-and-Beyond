@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/door_leaves.h"
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
@@ -25,6 +26,7 @@ public:
     // The game's own shader darkens them like all others, where a room is dark.
     void lay(const Atlas& atlas, Structure& structure, bool upper);
     void draw_ways(const Frame& frame, bool upper);
+    void draw_openings(const Frame& frame);  // nothing but these, with the shader that is set
     bool has_leaves(bool upper) const;
     void draw_leaves(const Frame& frame, bool upper);  // with the shader of scenery
 
@@ -41,6 +43,9 @@ private:
     const Leaf* leaf_of(const Doorway& doorway) const;  // nullptr if nothing is in the opening
     void move(const Door& door);
     void draw_way(const Frame& frame, const Doorway& doorway);
+    void draw_opening(const Frame& frame, const Doorway& doorway);
+    // The model of a leaf without what is over a line.
+    const WallMeshes::Mesh& mesh_of(const Doorway& doorway, DoorLeaf::Part part, int line = 0);
     void draw_shutter(const Frame& frame, const Doorway& doorway, const Leaf& leaf);
     void draw_halves(const Frame& frame, const Doorway& doorway, const Leaf& leaf);
 
@@ -48,6 +53,7 @@ private:
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
     WallMeshes meshes_;
+    int floor_ = 0;  // for which they are
     std::vector<Leaf> leaves_;
 };
 

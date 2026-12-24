@@ -11,6 +11,7 @@ if(NOT EXISTS ${game}/names.json)
 endif()
 set(BEYOND_SCRIPTS "${game}" CACHE PATH "A folder with the scripts of the game, which become part of the program. If it is empty, those in the game file are interpreted")
 set(BEYOND_COMPILE_OPTIONS "" CACHE STRING "More options for compiler/compile.py, with ; in between")
+set(BEYOND_SCRIPT_OPTIONS "" CACHE STRING "More options of the C++ compiler for the scripts only, with ; in between")
 
 if(BEYOND_SCRIPTS)
   if(EXISTS ${BEYOND_SCRIPTS}/tables.cpp)  # somebody has run the compiler already
@@ -27,7 +28,7 @@ if(BEYOND_SCRIPTS)
   endforeach()
 
   add_library(scripts STATIC ${sources})
-  target_compile_options(scripts PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+  target_compile_options(scripts PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror ${BEYOND_SCRIPT_OPTIONS})
   target_link_libraries(scripts PUBLIC direct)
 
   if(NOT made STREQUAL BEYOND_SCRIPTS)

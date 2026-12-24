@@ -15,7 +15,7 @@ enum Doing { kWakes = 1, kWalks = 3, kShoots = 7, kSleeps = 8, kKnockedBack = 10
 enum Weapon { kHookshot = 4, kSwordBeam = 8 };
 
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kBlow{1.25f, 1.08f, 0.76f}, kStroke{0.66f, 0.70f, 1.20f}, kCloud{0.88f, 0.82f, 1.02f}, kDarkCloud{0.62f, 0.50f, 0.90f}, kSoul{0.82f, 0.66f, 1.25f};
+constexpr Colour kBlow{1.25f, 1.08f, 0.76f}, kStroke{0.52f, 0.68f, 1.25f};
 
 }  // namespace
 
@@ -30,10 +30,11 @@ bool Effects::watch_enemy(Sight& sight) {
         if (struck > 0) show_blow(sight, struck);
         // It slides over the floor.
         const float far = static_cast<float>(std::hypot(sight.x - sight.last_x, sight.y - sight.last_y));
-        if (doing == kKnockedBack && high < 1 && far > 1.5f && now(sight, 3)) add_dust(foot, 1, 5, 1.6f, dust_of(foot), 0.30f);
+        if (doing == kKnockedBack && high < 1 && far > 1.5f && now(sight, 3)) stir_up(foot, 1, 5, 1.6f, 0.30f);
         constexpr float kJump = 7;  // what hops all the time makes no dust
-        if (high <= 0 && was_high > 0 && highest > kJump) add_dust(foot, 4 + static_cast<int>(size * 2), 7 + 4 * size, 1.4f + 0.5f * size, dust_of(foot), 0.34f);
+        if (high <= 0 && was_high > 0 && highest > kJump) stir_up(foot, 4 + static_cast<int>(size * 2), 7 + 4 * size, 1.4f + 0.5f * size, 0.34f);
     }
+    wade(sight);
     if (doing == kIsFrozen) chill(sight, static_cast<int>(before) != kIsFrozen);
     highest = high > 0 ? std::max(highest, high) : 0;
     was_high = high;
@@ -66,6 +67,7 @@ bool Effects::strike(const Sight& sight) {
     place.x -= across * 3;
     place.depth.row = 8;
     add_flash(place, 13, 8, {1.2f, 0.92f, 0.60f}, 0.55f);
+    if (sight.armed) add_cold_sparks(place, 6, 3.2f);
     const float way = std::atan2(down, across);
     for (int i = many(10); i > 0; i--) {
         Particle spark = place;
@@ -112,10 +114,10 @@ bool Effects::watch_defeat(Sight& sight) {
     }
     const bool bursts = sight.picture >= kBursts && (sight.age == 0 || sight.last_picture < kBursts);
     if (!bursts) return false;
-    add_flash(middle, 21 * size, 12, kSoul, 0.42f);
-    add_cloud(middle, 13 * size, 10, kCloud, kDarkCloud, 0.85f);
-    add_motes(middle, static_cast<int>(8 * size), 10 * size, kSoul);
-    add_lamp(middle, 54 * size, {0.34f, 0.26f, 0.52f}, 20, 0);
+    add_flash(middle, 21 * size, 12, kStroke, 0.34f);
+    part_cloud(middle, 1.15f * size);
+    add_motes(middle, static_cast<int>(4 * size), 10 * size, kStroke);
+    add_lamp(middle, 54 * size, {0.24f, 0.32f, 0.56f}, 20, 0);
     return false;
 }
 
@@ -125,13 +127,13 @@ bool Effects::watch_defeat(Sight& sight) {
 bool Effects::watch_digger(Sight& sight) {
     const int doing = read_whole(sight.instance->find(known_.state), 0);
     const Particle foot = at(sight, sight.instance->x + around(0, 5), sight.instance->y + between(-1, 3));
-    const Colour sand = dust_of(foot);
+    const Colour crumbs = crumbs_of(foot);
     if (doing == kWakes || doing == kSleeps) {
-        if (now(sight, 3)) add_chips(foot, 1, 0.55f, 1.7f, 0.9f, sand);
-        if (now(sight, 4)) add_dust(foot, 2, 8, 2.0f, sand, 0.42f);
+        if (now(sight, 3)) add_chips(foot, 1, 0.55f, 1.7f, 0.9f, crumbs);
+        if (now(sight, 4)) stir_up(foot, 2, 8, 2.0f, 0.42f);
     } else if (doing == kWalks && now(sight, 6)) {
-        add_dust(foot, 1, 6, 1.9f, sand, 0.40f);
-        add_chips(foot, 1, 0.45f, 1.1f, 0.7f, sand);
+        stir_up(foot, 1, 6, 1.9f, 0.40f);
+        add_chips(foot, 1, 0.45f, 1.1f, 0.7f, crumbs);
     }
     return watch_enemy(sight);
 }
@@ -142,7 +144,7 @@ bool Effects::watch_slime(Sight& sight) {
     const int doing = read_whole(sight.instance->find(known_.state), 0);
     if (doing == kWakes && now(sight, 8)) {
         Particle foot = at(sight, sight.instance->x + around(0, 4), sight.instance->y + between(-2, 2));
-        add_dust(foot, 1, 5, 1.3f, dust_of(foot), 0.34f);
+        stir_up(foot, 1, 5, 1.3f, 0.34f);
         add_chips(foot, 1, 0.4f, 1.2f, 0.7f, kSlime);
     }
     return watch_enemy(sight);

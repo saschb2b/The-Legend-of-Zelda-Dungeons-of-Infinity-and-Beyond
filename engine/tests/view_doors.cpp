@@ -1,0 +1,196 @@
+// The doors of a dungeon as bodies, and what is made like them: frames and leaves, posts, rails, low walls, cells, the borders of platforms and the rims of
+// holes. Every kind of dungeon has all of them, and they leave free where one walks.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "view/borders.h"
+#include "view/carvings.h"
+#include "view/door_frames.h"
+#include "view/door_leaves.h"
+#include "view/jails.h"
+#include "view/parapets.h"
+#include "view/posts.h"
+#include "view/rails.h"
+#include "view/rims.h"
+#include "view_bodies.h"
+
+using namespace beyond;
+
+namespace {
+
+constexpr WallFrame::Side kSides[] = {WallFrame::kNorth, WallFrame::kSouth, WallFrame::kWest, WallFrame::kEast};
+
+void test_frames() {
+    constexpr DoorLook kLooks[] = {DoorLook::kFramed, DoorLook::kExit, DoorLook::kBlown, DoorLook::kBreach};
+    constexpr Bounds kHigh{{-5.5, -5, -2}, {37.5, 7, 36}}, kLow{{-5.5, -25, -0.1}, {37.5, 1.5, 16}};
+    constexpr Bounds kOpening{{9.5, -30, 1}, {22.5, 30, 21}}, kOverFloor{{9.5, -14, 0.5}, {22.5, 30, 40}};
+    Verdict piers, lintels;
+    for (int at = 0; at < kFloorKinds * 4 * 2 * 4; at++) {
+        const DoorFrame frame{at / 32, kLooks[at / 8 % 4], at / 4 % 2 != 0, kSides[at % 4]};
+        const bool south = frame.side == WallFrame::kSouth;
+        const auto add_piers = [&](Modeller& to) { build_door_piers(to, frame); };
+        const auto add_lintel = [&](Modeller& to) { build_door_lintel(to, frame); };
+        const Corners fine = build(true, add_piers), over = build(true, add_lintel);
+        piers.add(fine, build(false, add_piers), south ? kLow : kHigh);
+        lintels.add(over, build(false, add_lintel), south ? kLow : kHigh);
+        piers.free = piers.free && kOpening.are_free(fine);
+        // The lintel of a low wall lies at its outer edge, so that whoever goes through is seen up to there.
+        lintels.free = lintels.free && (south ? kOverFloor : kOpening).are_free(over);
+    }
+    piers.tell("piers beside its doors", 1200);
+    lintels.tell("lintels over them", 1200);
+    check(piers.free && lintels.free, "and between them the way is free");
+}
+
+void test_leaves() {
+    constexpr double kMiddle = 16;
+    Verdict all;
+    bool halves = true, cut = true;
+    for (int at = 0; at < kFloorKinds * DoorLeaf::kParts * 4; at++) {
+        const DoorLeaf leaf{at / 4 / DoorLeaf::kParts, static_cast<DoorLeaf::Part>(at / 4 % DoorLeaf::kParts), kSides[at % 4]};
+        const auto add = [&](Modeller& to) { build_door_leaf(to, leaf); };
+        Corners fine = build(true, add);
+        // Here y is down and z out of the wall. A leaf fills the opening between the piers, and no more than its lock stands out.
+        all.add(fine, build(false, add), {{6.5, -0.7, -3}, {25.5, DoorLeaf::kHigh + 0.01, 4.2}});
+        if (leaf.part == DoorLeaf::kLeftHalf || leaf.part == DoorLeaf::kRightHalf) {
+            const bool left = leaf.part == DoorLeaf::kLeftHalf;
+            for (const Corner& corner : fine) halves = halves && (left ? static_cast<double>(corner.x) <= kMiddle : static_cast<double>(corner.x) >= kMiddle);
+        }
+        for (const double line : {0.0, 7.3, 22.0}) {
+            cut_leaf(fine, space_on_floor(0, 0, 0, 0, 0), line);
+            cut = cut && fine.size() % 4 == 0 && !fine.empty();
+            for (const Corner& corner : fine) cut = cut && static_cast<double>(corner.y) >= line - 0.01;
+        }
+    }
+    all.tell("leaves that close its doors", 800);
+    check(halves, "a locked door opens in the middle");
+    check(cut, "and of a shutter that goes up only the part below its lintel is left");
+}
+
+void test_posts() {
+    const Modeller::Paint paint{1, 1, Matter::kStone, 1, 0, 0};
+    Verdict all;
+    for (int kind = 0; kind < kFloorKinds; kind++) {
+        const auto add = [&](Modeller& to) { add_post(to, post_form(kind), {}, {paint, paint, paint}, kind); };
+        all.add(build(true, add), build(false, add), {{-4.6, -4.6, -0.1}, {4.6, 4.6, 14}});
+    }
+    all.tell("posts", 240);
+}
+
+void test_rails() {
+    Verdict all;
+    bool goes_on = true;
+    for (int at = 0; at < kFloorKinds * 3; at++) {
+        const RailTile tile{at / 3, static_cast<RailTile::Form>(RailTile::kPost + at % 3), 0, kTile, at};
+        const auto add = [&](Modeller& to) { build_rail(to, tile); };
+        const Corners fine = build(true, add);
+        // The post is in the space around its foot (prop_shapes.cpp).
+        all.add(fine, build(false, add), tile.form == RailTile::kPost ? Bounds{{-4.6, -4.6, -0.1}, {4.6, 4.6, 14}} : Bounds{{-2.5, -2.5, -0.1}, {10.5, 10.5, 9}});
+        if (tile.form == RailTile::kPost) continue;
+        const float Corner::*const way = tile.form == RailTile::kAcross ? &Corner::x : &Corner::y;
+        const auto [least, most] = std::minmax_element(fine.begin(), fine.end(), [&](const Corner& a, const Corner& b) { return a.*way < b.*way; });
+        goes_on = goes_on && (*least).*way < 0.6f && (*most).*way > kTile - 0.6f;
+    }
+    all.tell("rails around its upper floors", 300);
+    check(goes_on, "which go on from tile to tile");
+}
+
+void test_borders() {
+    Verdict all;
+    for (int at = 0; at < kFloorKinds * BorderTile::kColumns * BorderTile::kRows * 16; at++) {
+        const int beside = at % 16;
+        const BorderTile tile{at / 16 / 12, at / 16 % 12, (beside & 1) != 0, (beside & 2) != 0, (beside & 4) != 0, (beside & 8) != 0, false};
+        const auto add = [&](Modeller& to) { build_border(to, tile); };
+        all.add(build(true, add), build(false, add), {{-0.8, -0.8, -0.1}, {8.8, 10, 9.5}});
+    }
+    all.tell("borders around its platforms", 200);
+}
+
+// Whoever stands on them stands on their floor, so they are low.
+void test_platform_steps() {
+    Verdict all;
+    for (int at = 0; at < kFloorKinds * 8; at++) {
+        const PlatformSteps steps{at / 8, 1 + at % 8, 1 + at % 2, at};
+        const auto add = [&](Modeller& to) { build_platform_steps(to, steps); };
+        all.add(build(true, add), build(false, add), {{0, -0.4, -0.1}, {steps.columns * 8.0, steps.rows * 8 + 0.1, 2.2}});
+    }
+    all.tell("the steps before them", 700);
+}
+
+void test_parapets() {
+    Verdict all;
+    bool goes_on = true;
+    for (int at = 0; at < kFloorKinds * 6; at++) {
+        const Parapet parapet{at / 6, static_cast<Parapet::Form>(Parapet::kAcross + at % 3), at % 6 < 3 ? 1 : 9, at};
+        const auto add = [&](Modeller& to) { build_parapet(to, parapet); };
+        const Corners fine = build(true, add);
+        const ParapetFoot foot = parapet_foot(parapet);
+        all.add(fine, build(false, add), {{foot.left - 0.4, foot.top - 0.4, -0.1}, {foot.right + 0.4, foot.bottom + 0.4, foot.high + 0.6}});
+        if (parapet.form == Parapet::kPillar) continue;
+        const bool across = parapet.form == Parapet::kAcross;
+        const float Corner::*const way = across ? &Corner::x : &Corner::y;
+        const auto [least, most] = std::minmax_element(fine.begin(), fine.end(), [&](const Corner& a, const Corner& b) { return a.*way < b.*way; });
+        const double from = across ? foot.left : foot.top;
+        goes_on = goes_on && std::abs(static_cast<double>((*least).*way) - from) < 0.5 && std::abs(static_cast<double>((*most).*way) - from - parapet.tiles * kTile) < 0.5;
+    }
+    all.tell("low walls that divide its rooms", 2400);
+    check(goes_on, "as long as their tiles");
+}
+
+// The front of a cell. Whoever goes through its way passes below the beam.
+void test_jails() {
+    constexpr double kPlayer = 26;  // as high as he is
+    Verdict all;
+    bool open = true, whole = true;
+    for (int tiles = 8; tiles < 26; tiles++) {
+        for (const bool is_open : {false, true}) {
+            if (is_open && tiles < 12) continue;
+            const Jail jail{tiles, is_open};
+            const auto add = [&](Modeller& to) { build_jail(to, jail); };
+            const Corners fine = build(true, add);
+            all.add(fine, build(false, add), {{-0.1, 31.5, -0.1}, {tiles * kTile + 0.1, 40.1, 33.6}});
+            const double middle = jail.half() * kTile;
+            const Bounds way{{middle - kTile, 0, 0.5}, {middle + kTile, 60, kPlayer}};
+            (is_open ? open : whole) = (is_open ? open : whole) && way.are_free(fine) == is_open;
+        }
+    }
+    all.tell("the fronts of cells", 6000);
+    check(open, "through which one can go where they are open");
+    check(whole, "and not where they are closed");
+}
+
+// The floor within a ring is the game's drawing, so none of its stones may stand there.
+void test_rims() {
+    Verdict all;
+    bool same = true, open = true;
+    for (int number = 0; number < RimTile::kRows * RimTile::kColumns; number++) {
+        const RimTile tile = RimTile::of_number(number);
+        same = same && tile.number() == number;
+        const bool between = tile.column == RimTile::kBetween;
+        if (between && tile.row == RimTile::kSide) continue;  // no tile shows that
+        const auto add = [&](Modeller& to) { build_rim(to, tile, number); };
+        const Corners fine = build(true, add);
+        all.add(fine, build(false, add), {{-0.4, -4, -12.3}, {8.4, 13, 8}});
+        if (!between) open = open && Bounds{{tile.column == RimTile::kLeft ? 8.4 : -20, -20, -20}, {tile.column == RimTile::kLeft ? 20 : -0.4, 20, 20}}.are_free(fine);
+    }
+    all.tell("rims around its holes", 400);
+    check(same, "each of their tiles has a number");
+    check(open, "and the floor within them stays free");
+}
+
+}  // namespace
+
+int main() {
+    test_frames();
+    test_leaves();
+    test_posts();
+    test_rails();
+    test_parapets();
+    test_jails();
+    test_borders();
+    test_platform_steps();
+    test_rims();
+    return result();
+}

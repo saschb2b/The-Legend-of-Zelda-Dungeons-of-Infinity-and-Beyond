@@ -52,6 +52,21 @@ void TilePictures::read(Graphics& graphics, const TileSet& set) {
     }
 }
 
+void TilePictures::read(const Pixels& sheet, int columns) {
+    const int count = columns * (sheet.height / kTile);
+    moving_.assign(static_cast<size_t>(count), false);
+    order_.clear();
+    pixels_.clear();
+    for (int tile = 0; tile < count; tile++) {
+        order_.push_back(static_cast<uint32_t>(tile));
+        for (int at = 0; at < kPixels; at++) {
+            const int x = tile % columns * kTile + at % kTile, y = tile / columns * kTile + at / kTile;
+            const uint8_t* const from = &sheet.rgba[static_cast<size_t>((y * sheet.width + x) * 4)];
+            pixels_.push_back(from[3] < 128 ? 0 : static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16 | from[3] << 24));
+        }
+    }
+}
+
 void TilePictures::lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, uint8_t* hands, uint8_t* maps, size_t stride) const {
     const uint32_t number = tile & kTileNumber;
     if (number == 0 || number >= order_.size()) return;

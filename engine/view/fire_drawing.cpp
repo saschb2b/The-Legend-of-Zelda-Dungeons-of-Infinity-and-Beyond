@@ -1,0 +1,68 @@
+#include "view/fire_drawing.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include "view/shader_tools.h"
+#include "view/stage.h"
+
+namespace beyond {
+
+void FireDrawing::close() {
+    if (plane_) graphics_.remove_block(plane_);
+    plane_ = 0;
+}
+
+void FireDrawing::begin(const Frame& frame, bool lower, RoomModels::Which which) {
+    constexpr double kBeside = 24;
+    shown_.clear();
+    rooms_.each([&](const RoomModel& room) {
+        // What the game hides in the dark does not burn.
+        const float strength = frame.lighting.room(room.index).open * room.present;
+        if (strength <= 0 || !RoomModels::counts(room, lower ? Props::kOnLower : Props::kOnUpper, which)) return;
+        for (const RoomFire& fire : room.fires) {
+            const bool is_here = fire.y > frame.camera.north() - kBeside && fire.y < frame.camera.south() + 2 * kBeside;
+            const float burns = strength * frame.stage.fire_at(fire.x, fire.y);
+            if (fire.lower == lower && is_here && burns > 0 && fire.shape().half > 0) shown_.push_back({&fire, burns});
+        }
+    });
+    std::stable_sort(shown_.begin(), shown_.end(), [](const Shown& a, const Shown& b) { return a.fire->order > b.fire->order; });
+}
+
+double FireDrawing::next() const {
+    constexpr double kAfter = 0.5;  // its piece
+    return shown_.empty() ? std::numeric_limits<double>::infinity() : shown_.back().fire->order + kAfter;
+}
+
+void FireDrawing::draw(const Frame& frame) {
+    if (!plane_) {
+        const Corner corners[4] = {{-1, -1, 0, 0xffffffff, 0, 0}, {1, -1, 0, 0xffffffff, 0, 0}, {1, 1, 0, 0xffffffff, 0, 0}, {-1, 1, 0, 0xffffffff, 0, 0}};
+        plane_ = graphics_.add_mesh(corners, 1);
+    }
+    const RoomFire& fire = *shown_.back().fire;
+    const RoomFire::Shape& shape = fire.shape();
+    const TiltedCamera::Way lean = frame.camera.lean();
+    graphics_.set_matrix(Graphics::kView, frame.camera.ground());
+    graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
+    graphics_.set_matrix(Graphics::kWorld, {});
+    graphics_.set_blend_factors(2, 6, 1, 2);  // alpha keeps the rows of the picture
+    graphics_.set_shader(shaders_[ShaderSet::kEmber]);
+    // What stands is given by its foot.
+    const float up = shape.lies == RoomFire::Shape::kUpright ? shape.tall : 0;
+    put(graphics_, "Middle", {static_cast<float>(fire.x) + lean.x * up, static_cast<float>(fire.y) + lean.y * up, static_cast<float>(fire.z) + lean.z * up});
+    put(graphics_, "Along", {1, 0, 0});
+    switch (shape.lies) {
+        case RoomFire::Shape::kInFront: put(graphics_, "Down", {0, 0, -static_cast<float>(kSolidRise)}); break;
+        case RoomFire::Shape::kLevel: put(graphics_, "Down", {0, 1, 0}); break;
+        case RoomFire::Shape::kUpright: put(graphics_, "Down", {-lean.x, -lean.y, -lean.z}); break;
+    }
+    put(graphics_, "Reach", {shape.half, shape.tall});
+    put(graphics_, "Edge", {shape.half, shape.tall});
+    put(graphics_, "How", {frame.time, static_cast<float>(std::fmod(fire.x * 0.37 + fire.y * 0.11, 40)), 0.94f * shown_.back().strength, static_cast<float>(fire.kind)});
+    graphics_.draw_mesh(plane_, 0, 1, graphics_.plain().texture);
+    graphics_.set_shader(-1);
+    shown_.pop_back();
+}
+
+}  // namespace beyond

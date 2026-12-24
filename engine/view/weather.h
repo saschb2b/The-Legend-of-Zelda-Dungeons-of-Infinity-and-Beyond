@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "view/camera.h"
+#include "view/lamps.h"
 #include "view/particles.h"
 #include "view/quality.h"
 #include "view/rain.h"
@@ -27,6 +28,7 @@ public:
         double wind = 1;                 // of the mood
         bool still = false;              // the moment of a flash of lightning, in which the drops seem to stand still
         double hero_x = 0, hero_y = 0;   // where his feet are
+        const Lamps* lamps = nullptr;    // embers rise from their flames
     };
     void step(const Now& now);
 

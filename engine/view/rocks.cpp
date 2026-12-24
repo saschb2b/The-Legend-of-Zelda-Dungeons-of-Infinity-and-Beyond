@@ -1,0 +1,94 @@
+#include "view/rocks.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "view/chance.h"
+#include "view/solids.h"
+
+namespace beyond {
+
+namespace {
+
+constexpr double kFarthest = 1.06;  // that a rock reaches, in halves of its width
+
+double along(const Vector& a, const Vector& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// What lies before this plane is broken off.
+struct Cut {
+    Vector way;
+    double far;
+};
+
+// The part of a face that lies behind another cut
+std::vector<Vector> cut_off(const std::vector<Vector>& face, const Cut& cut) {
+    std::vector<Vector> left;
+    for (size_t i = 0; i < face.size(); i++) {
+        const Vector &here = face[i], &next = face[(i + 1) % face.size()];
+        const double from = along(here, cut.way) - cut.far, to = along(next, cut.way) - cut.far;
+        if (from <= 0) left.push_back(here);
+        if ((from < 0 && to > 0) || (from > 0 && to < 0)) left.push_back(here + (next - here) * (from / (from - to)));
+    }
+    return left;
+}
+
+// No two of its faces are as large, and none faces exactly to a side.
+std::vector<Cut> cuts_of(int count, int seed) {
+    std::vector<Cut> cuts;
+    for (int i = 0; i < count; i++) {
+        const double up = 1 - (i + 0.5) / count * 1.12, angle = i * 2.4 + 0.9 * chance(seed, i, 256) + 6 * chance(seed, 0, 257), flat = std::sqrt(std::max(1 - up * up, 0.0));
+        cuts.push_back({{std::cos(angle) * flat, std::sin(angle) * flat, up}, 0.76 + 0.24 * chance(seed, i, 258)});
+    }
+    cuts.push_back({{0, 0, -1}, 0});
+    return cuts;
+}
+
+}  // namespace
+
+void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed, bool is_small, const Fireside* fire) {
+    const std::vector<Cut> cuts = cuts_of(is_small ? 8 : to.is_fine() ? 17 : 9, seed);
+    for (size_t i = 0; i + 1 < cuts.size(); i++) {
+        const Vector& way = cuts[i].way;
+        const Vector faces = unit(Vector{way.x / half.x, way.y / half.y, way.z / half.z});
+        if (faces.y * kTowardsY + faces.z * kTowardsZ < 0.02) continue;
+        constexpr double kWide = 3;  // of the plane, more than the rock has
+        const Vector right = unit(cross(way, std::fabs(way.z) < 0.9 ? Vector{0, 0, 1} : Vector{0, 1, 0})), down = cross(way, right), middle = way * cuts[i].far;
+        std::vector<Vector> face{middle - right * kWide - down * kWide, middle + right * kWide - down * kWide, middle + right * kWide + down * kWide, middle - right * kWide + down * kWide};
+        for (size_t k = 0; k < cuts.size() && face.size() > 2; k++) {
+            if (k != i) face = cut_off(face, cuts[k]);
+        }
+        if (face.size() < 3) continue;
+        Vector centre{0, 0, 0};
+        for (const Vector& corner : face) centre = centre + corner * (1.0 / static_cast<double>(face.size()));
+        // Where two cuts meet at a sharp angle their corner would stick out far beyond the rock.
+        const auto place = [&](const Vector& at) {
+            return Vector{foot.x + std::clamp(at.x, -kFarthest, kFarthest) * half.x, foot.y + std::clamp(at.y, -kFarthest, kFarthest) * half.y, foot.z + std::min(at.z, 1.0) * half.z};
+        };
+        // Its foot is in the shade of the ground.
+        Modeller::Paint own = fire && along(faces, unit(fire->middle - place(centre))) > 0.3 ? fire->paint : paint;
+        const double high = std::clamp(centre.z * 1.4, 0.0, 1.0);
+        own.light = std::min(own.light * (own.foot + (1 - own.foot) * high) * (0.84 + 0.30 * chance(seed, static_cast<int>(i), 259)), 1.0);
+        own.foot = 1;
+        const Vector first = place(face[0]);
+        for (size_t k = 1; k + 1 < face.size(); k += 2) {
+            // Two corners more at a time. The last one may be alone. Then its side is not quite nothing, or it would face nowhere there.
+            const Vector here = place(face[k]), next = place(face[k + 1]), last = k + 2 < face.size() ? place(face[k + 2]) : first + (next - here) * 0.002;
+            to.surface(1, 1, own, [&](double across, double below) { return below < 0.5 ? (across < 0.5 ? first : last) : (across < 0.5 ? here : next); });
+        }
+        if (!to.is_fine() || is_small) continue;
+        // Worn light along the edges that lie above
+        own.light = std::min(own.light * 1.2, 1.0);
+        for (size_t k = 0; k < face.size(); k++) {
+            const Vector &a = face[k], &b = face[(k + 1) % face.size()];
+            const Vector out = unit(place((a + b) * 0.5) - place(centre));
+            if (out.z < 0.25 || length(place(a) - place(b)) < 1.2) continue;
+            const double wide = std::min(0.34 / std::max(length(place((a + b) * 0.5) - place(centre)), 0.4), 0.3);
+            const auto inwards = [&](const Vector& at) { return place(at + (centre - at) * wide); };
+            const Vector outer[] = {place(a), place(b)}, inner[] = {inwards(a), inwards(b)};
+            to.surface(1, 1, own, [&](double across, double below) { return (below < 0.5 ? inner : outer)[across < 0.5 ? 0 : 1]; });
+        }
+    }
+}
+
+}  // namespace beyond

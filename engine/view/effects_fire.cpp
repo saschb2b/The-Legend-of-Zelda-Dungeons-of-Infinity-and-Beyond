@@ -7,7 +7,7 @@
 namespace beyond {
 
 namespace {
-constexpr Colour kFire{1.00f, 0.50f, 0.12f}, kOld{0.55f, 0.10f, 0.03f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f};
+constexpr Colour kFire{1.20f, 0.52f, 0.12f}, kOld{0.55f, 0.10f, 0.03f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f}, kGold{1.25f, 1.02f, 0.30f};
 }  // namespace
 
 // How far a thing is with the pictures of its sprite, from 0 to 1.
@@ -38,7 +38,7 @@ void Effects::add_ember(const Particle& from, const Colour& colour, float up) {
     ember.drag = 0.01f;
     ember.wind = 0.6f;
     ember.sways = 0.12f;
-    ember.size = between(0.32f, 0.6f);
+    ember.size = 0.25f + 0.5f * chance() * chance();  // few are large
     ember.life = static_cast<int>(between(28, 62));
     ember.fades = 0.5f;
     ember.blinks = 0.3f;
@@ -60,7 +60,7 @@ void Effects::add_smoke(const Particle& from, float size, const Colour& colour, 
     smoke.opens = 8;
     smoke.fades = 0.8f;
     smoke.strength = strength;
-    smoke.colour = smoke.last = colour;
+    smoke.colour = smoke.last = cloud_there(from, colour, Matter::kStone);
     add(smoke, 0.7f);
 }
 
@@ -151,14 +151,15 @@ bool Effects::watch_mine_fire(Sight& sight) {
     return true;
 }
 
-// A column shoots out of the floor, tears off below, and only sparks are left. Many of them can stand at the same time.
+// A column shoots out of the floor, tears off below, and leaves golden stars in the air. Many of them can stand at the same time.
 bool Effects::watch_fire_tower(Sight& sight) {
-    constexpr float kTall = 46, kRises = 4.5f, kBreaks = 6, kGone = 10;  // pixels, and pictures of the game's sprite
+    constexpr float kTall = 46, kRises = 4.5f, kBreaks = 6, kGone = 10, kStars = 13;  // pixels, and pictures of the game's sprite
+    constexpr int kStep = 3;                                                          // steps for each of them
     const Particle foot = at(sight, sight.instance->x, sight.instance->y);
     if (sight.age == 0) {
         add_flash(foot, 17, 10, kFire, 0.6f);
         add_ring(foot, 13, 12, {1.1f, 0.62f, 0.25f}, 0.5f);
-        add_soot(foot, 7, 240);
+        add_soot(foot, between(6.5f, 9.5f), 220, between(0.24f, 0.40f));
     }
     const float picture = sight.picture, high = kTall * std::min((picture + 0.6f) / kRises, 1.0f);
     const float torn = std::max((picture - kBreaks) / (kGone - kBreaks), 0.0f);
@@ -179,6 +180,14 @@ bool Effects::watch_fire_tower(Sight& sight) {
             top.x += around(0, 6);
             top.z += high * between(0.3f, 1.1f);
             add_ember(top, kFire, 0.8f);
+        }
+        if (picture > kBreaks - 1 && picture < kGone && chance() < 0.55f) {
+            Particle star = foot;
+            star.x += around(0, 8);
+            star.z += kTall * between(0.05f, 0.35f + 0.65f * torn);
+            star.depth.row = 3;
+            star.up = 0.12f;
+            add_star(star, between(2.6f, 3.8f), static_cast<int>((kStars - picture) * kStep + between(0, 6)), kGold);
         }
     }
     return false;

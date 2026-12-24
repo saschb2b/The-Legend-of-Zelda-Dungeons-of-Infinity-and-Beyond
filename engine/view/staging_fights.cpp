@@ -15,7 +15,8 @@ enum { kHands = 80, kWellLight, kWormLight };                                   
 // What an enemy does, by the game's numbers. For the wizard, falling asleep is going away and waking is coming back.
 enum { kIdle = 0, kWaking = 1, kCharging = 6, kShooting = 7, kAsleep = 8, kKilled = 19 };
 constexpr float kRound = 6.2832f, kDegree = kRound / 360;
-constexpr Colour kWhite{1, 1, 1}, kViolet{0.72f, 0.50f, 1.00f}, kWell{0.52f, 0.62f, 1.00f};
+constexpr Colour kWhite{1, 1, 1}, kWell{0.52f, 0.62f, 1.00f};
+constexpr Colour kHis{0.62f, 0.74f, 1.00f};  // the wizard's: that of the balls he throws
 
 }  // namespace
 
@@ -221,17 +222,18 @@ void Staging::face_big_worm() {
     const float opens = boss_.phase == kWaits ? 0 : boss_.phase == kWakes ? softly(part_of(static_cast<float>(boss_.age), 0, 30)) : 1;
     const float flares = 1 + 0.9f * (boss_.phase == kWakes ? 1 - part_of(static_cast<float>(boss_.age), 24, 56) : 0) + 0.07f * std::sin(time * 0.13f);
     const float looks = static_cast<float>(read(worm, "Dir", 270)), x = static_cast<float>(worm->x), y = static_cast<float>(worm->y);
-    constexpr float kApart = 20, kFar = 16;  // degrees to both sides, and pixels from its middle
+    // Degrees to both sides, pixels from its middle, and so little light that one still sees how the eyes are drawn
+    constexpr float kApart = 20, kFar = 16, kGlow = 0.42f;
     if (opens > 0) {
         for (const float side : {-kApart, kApart}) {
             const float turn = (looks + side) * kDegree;
-            add_eye(*worm, x + std::cos(turn) * kFar, y - std::sin(turn) * kFar, 15, mix(tones.eyes, tones.fury, rages) * (0.95f * opens * flares));
+            add_eye(*worm, x + std::cos(turn) * kFar, y - std::sin(turn) * kFar, 13, mix(tones.eyes, tones.fury, rages) * (kGlow * opens * flares));
         }
     }
     const Place at = place_of(*worm);
     // The light from above only draws its outline. A little of it comes back from the floor before it, and that stays with it in the fight, or
     // nobody would see it in the corners.
-    stage_.add(kWormLight, {at.x, at.y + 34, at.z}, 40, 118, mix(tones.first, tones.fury, 0.45f * rages) * mix(0.55f, 1.35f, boss_.awake.soft()));
+    stage_.add(kWormLight, {at.x, at.y + 34, at.z}, 40, 118, mix(tones.first, tones.fury, 0.15f * rages) * mix(0.30f, 1.35f, boss_.awake.soft()));
     if (boss_.phase == kWaits) {
         constexpr int kBreath = 116;
         if (time_ % kBreath < 26 && time_ % 6 == 0) add_dust_of({at.x, at.y + 15, at.z}, 0.22f);
@@ -266,7 +268,7 @@ Staging::Phase Staging::look_at_wizard(Instance& wizard) {
     return read(&wizard, "GravityBall") > 0.5 ? kRages : kFights;
 }
 
-// He waits in violet light. He takes everything from the hero, and all light goes to his hands. In the fight he comes and goes, and what he
+// He waits in a light of his own. He takes everything from the hero, and all light goes to his hands. In the fight he comes and goes, and what he
 // is about to do draws the light out of the room. The most of it takes the ball that wants to swallow the hero.
 void Staging::face_wizard() {
     Instance* const wizard = find(kWizard);
@@ -277,19 +279,21 @@ void Staging::face_wizard() {
     const float time = static_cast<float>(time_ % 100000), x = static_cast<float>(wizard->x), y = static_cast<float>(wizard->y);
     // He is gone, or back: rings run together or apart where he stands.
     const bool is_away = now >= kFights && (does == kAsleep || does == kIdle);
-    if (now >= kFights && is_away != boss_.is_away) add_rings(at, is_away, kViolet);
+    if (now >= kFights && is_away != boss_.is_away) add_rings(at, is_away, kHis);
     boss_.is_away = is_away;
     boss_.gathers.go(now == kWakes || (now >= kFights && does == kCharging) || now == kRages, 26, 16);
     boss_.shows.go(!is_away && now != kBreaks, 20, 12);
     const float gathers = boss_.gathers.soft(), shows = boss_.shows.soft();
-    stage_.light = both(stage_.light, mix(kWhite, {0.70f, 0.66f, 0.84f}, gathers));
+    stage_.light = both(stage_.light, mix(kWhite, {0.80f, 0.81f, 0.88f}, gathers));
     stage_.lamps *= 1 - 0.25f * gathers;
-    if (shows > 0) stage_.add(kHands, {at.x, at.y + 6, at.z}, 24, 108, kViolet * ((0.55f + 1.15f * gathers) * shows), 0.10f, Stage::kShadesOfThings);
+    // It comes from before him, or he would be the darkest in his own hall, and is pale enough to leave his cloak green.
+    const Colour of_hands = mix(kWhite, kHis, 0.15f) * ((0.85f + 0.45f * gathers) * shows);
+    if (shows > 0) stage_.add(kHands, {at.x, at.y + 24, at.z}, 44, 84, of_hands, 0.06f, Stage::kShadesOfThings);
     if (now == kWakes) {
-        dissolve(0.8f * gathers, kViolet);
+        dissolve(0.8f * gathers, kHis);
         stage_.edges.whirls = 0.5f * gathers;
         if (time_ % 2 == 0) draw_in({x, at.y, at.z}, 20, 120);
-        for (const float aside : {-12.0f, 12.0f}) add_eye(*wizard, x + aside, y - 24, 15, kViolet * (gathers * (0.8f + 0.2f * std::sin(time * 0.5f + aside))));
+        for (const float aside : {-12.0f, 12.0f}) add_eye(*wizard, x + aside, y - 24, 15, kHis * (gathers * (0.8f + 0.2f * std::sin(time * 0.5f + aside))));
     }
     if (now == kRages) {
         // The ball hangs over the hall behind him, and everything that lies loose flies to it.
@@ -297,9 +301,9 @@ void Staging::face_wizard() {
         dissolve(0.85f * gathers, kWell);
         stage_.edges.whirls = 0.9f * gathers;
         draw_in(well, 14, 170);
-        stage_.add(kWellLight, {well.x, well.y + 10, well.z}, 20, 150, kWell * (1.5f * gathers), 0.16f, Stage::kShadesOfThings);
+        stage_.add(kWellLight, {well.x, well.y + 10, well.z}, 20, 110, kWell * (1.1f * gathers), 0.16f, Stage::kShadesOfThings);
     }
-    if (now == kBreaks && time_ % 5 == 0) add_mote(sparks_.around(at.x, 20), sparks_.around(at.y, 12), at.z + sparks_.between(4, 40), kViolet);
+    if (now == kBreaks && time_ % 5 == 0) add_mote(sparks_.around(at.x, 20), sparks_.around(at.y, 12), at.z + sparks_.between(4, 40), kHis);
 }
 
 // Light that is drawn to a place from all around it.
@@ -323,7 +327,7 @@ void Staging::draw_in(const Place& to, float over, float far) {
     mote.opens = 10;
     mote.fades = 0.15f;
     mote.strength = 0.8f;
-    mote.colour = mix(kViolet, kWhite, 0.3f);
+    mote.colour = mix(kHis, kWhite, 0.3f);
     mote.last = kWhite;
     sparks_.add(mote, 0.6f);
 }

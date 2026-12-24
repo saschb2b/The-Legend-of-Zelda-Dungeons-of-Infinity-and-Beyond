@@ -1,0 +1,40 @@
+// Draws belts, buttons and warps (ground_pieces.h) where the game has them: a picture among those of the floors, and a skin on the canvas with
+// theirs (structure.h).
+//
+// In the best qualities a belt has its pattern in the skin alone, and the shader of the floor moves that, as smoothly as the screen can show
+// it. In the lighter ones the picture has it and moves by whole pixels, like the game's own.
+#pragma once
+
+#include <cstdint>
+
+#include "draw/graphics.h"
+#include "view/ground_styles.h"
+
+namespace beyond {
+
+struct FloorPiece {
+    uint8_t kind = GroundStyle::kNothing;  // one of those from GroundStyle::kPieces on
+    float phase = 0;                       // how far a belt has gone, in pixels, or the light of a warp on its way to the next ring, from 0 to 1
+    Rectangle part;                        // of the engine's room
+};
+
+class FloorPieces {
+public:
+    explicit FloorPieces(Graphics& graphics) : graphics_(graphics) {}
+    void open(bool is_full);
+    void close();
+
+    // On a flat picture, whose view shows the coordinates of the room.
+    void lay(const FloorPiece& piece) const;
+    // The same place on the canvas with the skins. False if there is none, and the picture has everything.
+    bool draw_skin(int kind, const Rectangle& part) const;
+
+private:
+    // Draws every square of the part with this one of a texture that has so many side by side and below each other.
+    void fill(int texture, const Rectangle& part, int column, int row, int columns, int rows, float gone, bool is_across) const;
+
+    Graphics& graphics_;
+    int pictures_ = 0, skins_ = 0;         // textures
+};
+
+}  // namespace beyond

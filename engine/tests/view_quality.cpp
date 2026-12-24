@@ -178,6 +178,51 @@ void test_own_choice() {
     check(choice.best() < Quality::kFull, "and chooses");
 }
 
+// Where every shader means a long wait.
+void test_careful() {
+    QualityChoice choice;
+    Found found;
+    choice.be_careful(true);
+    choice.switch_on({});
+    choice.begin(2);
+    check(choice.unknown() && choice.best() == Quality::kSmallest, "a computer that nobody knows begins with the smallest");
+    choice.add(Quality::kSmallest, 0.002);
+    choice.decide();
+    check(!choice.unknown() && choice.best() == Quality::kFull, "how long it translates says nothing about how fast it draws");
+    check(choice.take_news(found) && found.scale == 2 && found.quality == Quality::kFull, "and what suits it is kept for the next start");
+    choice.begin(4);
+    check(choice.unknown() && choice.best() == Quality::kFull, "another window changes nothing before a picture is measured");
+    choice.begin(2, 4);
+    check(choice.best() == Quality::kBest, "what the player wants counts all the same");
+}
+
+// Until the shaders of the better quality are there the pictures are drawn with the present one, and go on to be measured.
+void test_upgrade() {
+    const auto draw = [](QualityChoice& choice, Quality quality, double seconds) {
+        int measured = 0;
+        for (int picture = 1; picture <= 2000; picture++) {
+            choice.pass(std::max(seconds, 1.0 / 60));
+            if (picture % 15 != 0 || !choice.wants_time()) continue;
+            choice.add(quality, seconds);
+            measured++;
+        }
+        return measured;
+    };
+    QualityChoice choice;
+    choice.be_careful(true);
+    choice.switch_on({});
+    choice.begin(2);
+    choice.add(Quality::kSmallest, 0.002);
+    choice.decide();
+    check(choice.best() == Quality::kFull, "the title takes little time");
+    check(draw(choice, Quality::kSmallest, 0.005) > 0 && choice.best() == Quality::kLight, "the rooms of the game take more, which is seen before the change");
+    check(draw(choice, Quality::kSmallest, 0.005) == 0, "that is not asked for ever");
+    choice.look_again();
+    check(draw(choice, Quality::kLight, 0.024) > 0 && choice.best() == Quality::kSmallest, "and the better one is measured when it is there");
+    draw(choice, Quality::kSmallest, 0.005);
+    check(choice.best() == Quality::kSmallest, "what was too slow does not come back");
+}
+
 void test_sizes() {
     const auto fits = [](Size shown, Quality quality, Size scene, Size finished) {
         const Fitting fitting = fit_to(shown, quality, steps_in(shown));
@@ -206,6 +251,8 @@ int main() {
     test_large_window();
     test_weak_computer();
     test_own_choice();
+    test_careful();
+    test_upgrade();
     test_sizes();
     return result();
 }

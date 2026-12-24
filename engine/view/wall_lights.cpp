@@ -1,0 +1,126 @@
+#include "view/wall_lights.h"
+
+#include "view/pilasters.h"
+
+namespace beyond {
+
+namespace {
+
+using Paint = Modeller::Paint;
+
+constexpr double kWide = 32, kMiddle = 16, kFromMiddle = 4.9;  // of the bowls
+constexpr double kPier = 12;                                  // from the middle to that of a pier
+constexpr int kSkipped = 8;                                   // rows of the wall over the game's drawing
+constexpr double kQuiet = 0.50;                               // of the light on its pale stones, as in carvings.h. The flames are what shines here
+
+// Pixels that stay the same in all pictures of the drawing. The flames are so near that all these stones have the darker ones, and darker ones
+// still while they burn: next to them the wall is as bright.
+struct Tones {
+    explicit Tones(bool lit)
+        : light(lit ? of(12, 0) : of(3, 0)), mid(lit ? of(12, 0) : of(10, 7)), dark(lit ? of(0, 0) : of(2, 15)), back(lit ? of(12, 0, Matter::kPlaster) : of(10, 7, Matter::kPlaster)),
+          iron(of(2, 15, Matter::kIron, 1)) {}
+    const Paint light, mid, dark, back, iron;
+
+private:
+    static Paint of(int along, int row, Matter::Kind matter = Matter::kStone, double light = kQuiet) { return {static_cast<double>(along), static_cast<double>(kSkipped + row), matter, light}; }
+};
+
+bool is_aside(const WallFrame& frame) { return frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast; }
+
+// Where a bowl stands: how far out, and how high its foot is.
+struct Stand {
+    double out, foot;
+};
+Stand stand_of(const WallFrame& frame) {
+    if (frame.is_standing()) return {0, 0};
+    if (frame.side() == WallFrame::kSouth) return {-4.6, 6};
+    return {is_aside(frame) ? 3.6 : 4.8, 4.4};
+}
+constexpr double kBowlHigh = 5.6;
+
+void add_bowl(Modeller& to, const Tones& tones, double x, const Stand& stand, bool lit) {
+    const double y = stand.out, z = stand.foot;
+    to.turned(x, y, {{1.9, z}, {1.7, z + 0.7}, {0.9, z + 1.3}, {1, z + 2}, {2.8, z + 3}, {3.9, z + 4.5}, {4.2, z + kBowlHigh}, {3.4, z + kBowlHigh + 0.1}, {3.2, z + kBowlHigh - 0.7}}, tones.iron);
+    to.turned(x, y, {{4.3, z + kBowlHigh - 0.9}, {4.5, z + kBowlHigh - 0.3}, {4.3, z + kBowlHigh + 0.2}, {3.5, z + kBowlHigh + 0.2}}, tones.iron);
+    Paint inside = lit ? Paint{x, kSkipped + 9.5, Matter::kFire} : tones.dark;
+    inside.foot = 1;
+    if (!lit) inside.matter = Matter::kEarth;
+    to.turned(x, y, {{3.3, z + kBowlHigh - 0.6}, {0.1, z + kBowlHigh - 0.3}}, inside);
+}
+
+// Three stones and a wider one below them
+void add_pier(Modeller& to, const Tones& tones, double middle) {
+    const auto stone = [&](double half, double out, double low, double high, const Paint& paint) { to.block({middle - half, -3, low}, {middle + half, out, high}, 0.9, paint); };
+    stone(4.2, 4.4, 0, 3.6, tones.mid);
+    stone(3.4, 3.3, 3.4, 9.4, tones.mid);
+    stone(3.8, 3.7, 9.2, 15, tones.light);
+    stone(3.4, 3.3, 14.8, 20.6, tones.mid);
+}
+
+// Two long stones, and the one that holds them between
+void add_lintel(Modeller& to, const Tones& tones) {
+    to.block({-0.2, -3, 20.4}, {kWide + 0.2, 4.2, 22.4}, 0.6, tones.mid);
+    to.block({-1, -3, 22}, {kMiddle - 3.2, 4.8, 24.6}, 0.9, tones.mid);
+    to.block({kMiddle + 3.2, -3, 22}, {kWide + 1, 4.8, 24.6}, 0.9, tones.mid);
+    to.block({kMiddle - 3.4, -3, 21.2}, {kMiddle + 3.4, 5.8, 25.4}, 1, tones.light);
+}
+
+}  // namespace
+
+ModelSpace light_space(const WallFrame& frame) {
+    if (!frame.is_standing()) return space_before_wall(frame);
+    // Without a wall behind them they stand upright.
+    constexpr double kFoot = 23.6;  // the row of the drawing with their foot
+    const auto vector = [](const WallFrame::Place& place) { return Vector{place.x, place.y, place.z}; };
+    ModelSpace space;
+    space.corner = vector(frame.at(0, kFoot, 0));
+    space.right = vector(frame.at(1, kFoot, 0)) - space.corner;
+    space.out = {0, 0, 1};
+    space.down = cross(space.out, space.right);
+    const WallFrame::Shown corner = frame.shown(0, 0), right = frame.shown(1, 0), down = frame.shown(0, 1);
+    space.u = corner.u;
+    space.v = corner.v;
+    space.right_u = right.u - corner.u;
+    space.right_v = right.v - corner.v;
+    space.down_u = down.u - corner.u;
+    space.down_v = down.v - corner.v;
+    return space;
+}
+
+void build_wall_light(Modeller& to, const WallFrame& frame, bool lit) {
+    const Tones tones(lit);
+    const Stand stand = stand_of(frame);
+    // From the north to the south
+    const double first = frame.side() == WallFrame::kWest ? 1 : -1;
+    if (frame.is_standing()) {
+        for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
+        return;
+    }
+    if (frame.side() == WallFrame::kSouth) {
+        to.block({7.4, -9, 0}, {kWide - 7.4, -1, stand.foot}, 0.8, tones.dark);
+        for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
+        for (const double side : {first, -first}) {
+            const double middle = kMiddle + side * kPier;
+            to.block({middle - 4, -9.8, 0}, {middle + 4, -0.2, 7.4}, 0.9, tones.mid);
+            to.block({middle - 3.3, -8.6, 7.2}, {middle + 3.3, -1.4, 10.4}, 1.2, tones.light);
+        }
+        return;
+    }
+    // One looks along a wall at a side. What stands out far there would hide the niche.
+    Modeller flat = to.laid({0, 0, 0}, {0, is_aside(frame) ? 0.6 : 1, 0}, {0, 0, 1});
+    Modeller front = flat.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
+    flat.block({7.6, -1, 0}, {kWide - 7.6, 0.6, 21}, 0.3, tones.dark);
+    front.plate(rounded(8.4, -20.4, kWide - 8.4, -5, 2.4), {kMiddle, -12}, 0, 0.5, 0.3, tones.back);
+    add_pier(flat, tones, kMiddle + first * kPier);
+    flat.block({7.8, -1, 1.4}, {kWide - 7.8, 7, stand.foot}, 0.8, tones.mid);
+    for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
+    add_pier(flat, tones, kMiddle - first * kPier);
+    add_lintel(flat, tones);
+}
+
+Vector place_of_flame(const WallFrame& frame, int number) {
+    const Stand stand = stand_of(frame);
+    return light_space(frame).place({kMiddle + (number ? kFromMiddle : -kFromMiddle), stand.out, stand.foot + kBowlHigh - 0.4});
+}
+
+}  // namespace beyond

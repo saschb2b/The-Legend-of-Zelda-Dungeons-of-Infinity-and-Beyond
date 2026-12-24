@@ -144,6 +144,7 @@ void MeadowBuilder::grow_tile(int column, int row) {
     }
     if (!beside) grow_small(column, row);
     if (!has_lawn_) {
+        if (!beside) drop_petals(column, row);
         grow_wayside(column, row);
         return;
     }
@@ -252,17 +253,33 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
             planter_.add_blades(edge.x0 + (i % 2 - 0.5 + (place(i) - 0.5) * 0.9) * 4, edge.y0 + (i / 2 - 0.5 + (place(i + 4) - 0.5) * 0.9) * 4, place.between(i + 12, 3.2, 5.2));
         }
         if (place(30) < 0.030) planter_.add_tuft(edge.x0, edge.y0, 4.2, 7, 9);
-        else if (place(30) < 0.050) planter_.add_flower(edge.x0, edge.y0, 8, place(31));
+        if (place(30) < 0.030 || place(30) > 0.043) return;
+        // Flowers of one kind stand together, and no two are as large.
+        const int count = 2 + static_cast<int>(place(32) * 3);
+        for (int i = 0; i < count; i++) {
+            const double turn = 2.4 * i + 6 * place(33), far = 1.4 + 1.5 * i;
+            planter_.add_flower(edge.x0 + std::cos(turn) * far, edge.y0 + std::sin(turn) * far * 0.7, place.between(34 + i, 3.4, 6.4), place(31), place.between(40 + i, 1.4, 2.2));
+        }
         return;
     }
-    // It hangs over here and there, and in other places the turf just ends.
-    const int count = static_cast<int>(length / 1.15);
+    // It hangs over here and there, and in other places the turf just ends. In the north nobody sees more than that end, so there blades hide it.
+    const int count = static_cast<int>(length / (edge.north ? 0.8 : 1.15));
     for (int i = 0; i < count; i++) {
         const double along = (i + place(40 + i)) / count, x = edge.x0 + way_x * along, y = edge.y0 + way_y * along;
         const double thick = smooth(0.34, 0.66, patches_.at(std::fmod(std::fabs(x) * 1.7, 256), std::fmod(std::fabs(y) * 1.7, 256)));
-        if (place(140 + i) > 0.35 + 0.65 * thick) continue;
-        const double high = place.between(80 + i, 2.2, 5.0) * (0.75 + 0.5 * thick), aside = (place(60 + i) - 0.35) * 1.8;
+        if (place(140 + i) > (edge.north ? 0.7 : 0.35) + 0.65 * thick) continue;
+        const double high = place.between(80 + i, 2.2, 5.0) * (0.75 + 0.5 * thick), aside = edge.north ? 0.2 + 2 * place(60 + i) : (place(60 + i) - 0.35) * 1.8;
         planter_.add_blade(x - edge.out * 1.2 * place(160 + i), y + aside, high, edge.out * place.between(180 + i, 0.4, 3.2) + (place(100 + i) - 0.5) * 3.4, place.between(120 + i, 0.7, 1.0));
+    }
+    if (edge.out != 0 || edge.north) return;
+    // From the south one would see the turf end in a line. What grows out of the rock right below breaks it, here more and there less.
+    for (int i = 0; i < count; i++) {
+        const double x = edge.x0 + way_x * (i + place(200 + i)) / count;
+        const double thick = smooth(0.30, 0.62, patches_.at(std::fmod(std::fabs(x) * 1.3 + 40, 256), std::fmod(std::fabs(edge.y0) * 1.7, 256)));
+        if (place(220 + i) > 0.25 + 0.70 * thick) continue;
+        const double below = place.between(240 + i, 0.5, 1.4 + 2.2 * thick);
+        planter_.go_to(Meadow::kOnWalls, edge.z - below);
+        planter_.add_blade(x, edge.y0 + 0.4 + 0.24 * below, below + place.between(260 + i, 1.0, 2.6), (place(280 + i) - 0.5) * 4, place.between(300 + i, 0.7, 1.0));
     }
 }
 

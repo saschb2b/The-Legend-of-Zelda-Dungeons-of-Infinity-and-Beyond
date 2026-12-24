@@ -157,7 +157,7 @@ uniform sampler2D Softer;
 void main() {
     vec2 at = place;
 #ifdef STAGED
-    at = turned(at);
+    at = seen_from(at);
 #endif
     vec4 scene = texture2D(gm_BaseTexture, at), air = texture2D(Air, at);
 #ifdef SMALL
@@ -167,7 +167,7 @@ void main() {
 #endif
     vec3 soft = texture2D(Soft, at).rgb, colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
 #ifdef STAGED
-    float much = Beside.x * away * 2.0;
+    float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
     colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
 #endif
     // The cold air of an area does not lie before the warm one around a flame.
@@ -176,7 +176,8 @@ void main() {
     colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a);
 #endif
     colour = min(colour, 1.0);
-    colour += air.rgb * (1.0 - colour);
+    // Before something bright its glow does not lie like a veil over what is dark, and least of all over the lines of a figure.
+    colour += air.rgb * (1.0 - colour) * (1.0 - 0.7 * smoothstep(0.05, 0.40, dot(soft - colour, vec3(0.4))));
     colour = graded(colour, 0.05, 0.6);
 #ifdef STAGED
     colour = staged(colour);

@@ -21,7 +21,7 @@ struct Download::Connection::System {
     System(const System&) = delete;
     System& operator=(const System&) = delete;
 
-    bool start(const std::string& address, uint64_t from);
+    bool start(const std::string& address, uint64_t from, bool checked);
     std::string text(const char* name) const;
 
     JNIEnv* java = nullptr;
@@ -30,13 +30,13 @@ struct Download::Connection::System {
     jmethodID take = nullptr, ended = nullptr;
 };
 
-bool Download::Connection::System::start(const std::string& address, uint64_t from) {
+bool Download::Connection::System::start(const std::string& address, uint64_t from, bool checked) {
     const Activity activity;
     java = activity.java;
-    const jmethodID load = activity.find("load", "(Ljava/lang/String;J)Lio/github/saschb2b/beyond/Download;");
+    const jmethodID load = activity.find("load", "(Ljava/lang/String;JZ)Lio/github/saschb2b/beyond/Download;");
     if (!load) return false;
     const jstring text = java->NewStringUTF(address.c_str());
-    const jobject made = java->CallObjectMethod(activity.self, load, text, static_cast<jlong>(from));
+    const jobject made = java->CallObjectMethod(activity.self, load, text, static_cast<jlong>(from), static_cast<jboolean>(checked));
     const jbyteArray bytes = java->NewByteArray(kPiece);
     if (made && bytes) {
         const jclass type = java->GetObjectClass(made);
@@ -80,8 +80,8 @@ std::string Download::Connection::System::text(const char* name) const {
 Download::Connection::Connection() : system(std::make_shared<System>()) {}
 Download::Connection::~Connection() = default;
 
-void Download::Connection::start(const std::string& address, uint64_t from) {
-    if (system->start(address, from)) return;
+void Download::Connection::start(const std::string& address, uint64_t from, bool checked) {
+    if (system->start(address, from, checked)) return;
     ended = true;
     problem = Problem::kNoWay;
 }

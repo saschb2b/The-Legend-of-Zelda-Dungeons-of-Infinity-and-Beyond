@@ -1,0 +1,63 @@
+// How each kind of dungeon builds its walls (wall_courses.h).
+#pragma once
+
+#include <cstdint>
+
+namespace beyond {
+
+// The drawings of walls have five tones, from the dark of their joints to the light of their upper edges.
+constexpr int kTones = 5;
+
+// How the stones of a course are cut.
+struct StoneCut {
+    enum Shape : uint8_t {
+        kHewn,
+        kSplit,     // rock: flat faces that meet in sharp edges
+        kHanging,   // ends in the air, round at its lower end, before what was added earlier
+    };
+    Shape shape = kHewn;
+    double round = 1.2;     // of their edges, in pixels
+    double corner = 0;      // and of their corners as one looks at their front
+    double joint = 1;       // so deep are the gaps between them
+    double bulge = 0;       // so far the middle of a front stands out
+    double uneven = 0;      // so much one differs from the others in every way
+    double broken = 0;      // so many of their corners have broken off
+    double varied = 0;      // so much of their length may one be longer or shorter than the others,
+    double stands = 0;      // and so many pixels does one of them stand out, or has sunk back
+};
+
+struct WallCourse {
+    double low = 0, high = 1;       // where it lies on its piece of wall: 0 is the foot, 1 the top
+    double length = 16;             // of a stone along the wall, in pixels
+    StoneCut cut;
+    uint8_t front = 2, top = 3;     // tones
+    double out = 0;                 // so many pixels it stands out
+    double ledge = 0.7;             // a wall leans back. So much of that is level, on top of a course, and the rest is its front
+    bool shifted = false;           // its stones lie over the joints of the course below
+    double hangs = 0;               // so much they differ in length, if they hang
+};
+
+struct WallStyle {
+    const WallCourse* courses = nullptr;
+    int count = 0;
+};
+
+// Bricks around a lower floor, walls that rise from a floor, and those south of one, which end at one's knees. Without courses a kind keeps
+// the game's drawing. The last course of an upper and of a low wall also lies on its top.
+enum class WallPart : uint8_t { kLower, kUpper, kLow };
+WallStyle wall_style(int kind, WallPart part);
+
+// Where the drawing of a wall that is seen from the front has a tone: pixels along it, up to 15, and from its outer edge, up to 23. From
+// its other end it is the same.
+struct TonePlace {
+    uint8_t along, down;
+};
+TonePlace tone_place(int kind, bool lower, int tone);
+
+// What grows or lies on the stones: its colour against their own grey, and how much there is of it. Below 0 it runs through their cracks.
+struct WallGrowth {
+    float red = 1, green = 1, blue = 1, much = 0;
+};
+WallGrowth wall_growth(int kind);
+
+}  // namespace beyond

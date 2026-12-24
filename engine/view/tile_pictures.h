@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/png.h"
 #include "draw/graphics.h"
 #include "draw/tiles.h"
 #include "view/cells.h"
@@ -15,6 +16,7 @@ namespace beyond {
 class TilePictures {
 public:
     void read(Graphics& graphics, const TileSet& set);  // waits for the graphics processor
+    void read(const Pixels& sheet, int columns);        // from a picture of all tiles in their order, for tests
     bool empty() const { return pixels_.empty(); }
 
     // Lays a tile over a picture with a row of pixels every `stride`. Red is in the lowest byte. A pixel that is not there hides nothing. `hands`

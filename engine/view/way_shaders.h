@@ -9,7 +9,7 @@ attribute vec3 in_Position;
 uniform mat4 gm_Matrices[5];
 uniform vec3 Stands;    // the corner of the door's drawing. The opening is given from there
 uniform vec4 Side;      // where the two sides of the way are, where it starts on the way out, and the height of its floor
-uniform vec4 Out;       // the way out; whether the next room is lit; whether stairs go down there
+uniform vec4 Out;       // the way out; 1 if the next room is lit, 2 if its light falls through into this one; whether stairs go down there
 varying vec3 from, way; // the place in the opening, and the ray to there
 varying vec3 light;     // where the way starts
 void main() {
@@ -54,7 +54,9 @@ void main() {
     // Little light gets where floor and sides meet, and the less the deeper.
     float corner = lies ? min(across - Side.x, Side.y - across) : max(high, 0.0);
     float open = 0.45 + 0.55 * smoothstep(0.0, 5.0, corner), fade = 0.70 * exp2(deep * -0.26), far = deep / 26.0;
-    vec3 lit = (light * fade + Next * (Out.z * min(far * far * 0.7, 0.5))) * (lies ? 1.0 : 0.80);
+    // Where light falls through, it is seen at the far end, and the near one stays dark: so it is a way, and no door of the floor's colour.
+    float through = max(Out.z - 1.0, 0.0);
+    vec3 lit = (light * fade * (1.0 - 0.75 * through) + Next * (min(Out.z, 1.0) * min(far * far * (0.7 + 0.6 * through), 0.5 + 0.4 * through))) * (lies ? 1.0 : 0.80);
     if (Out.w > 0.5) {
         float down = deep / kStep, stair = floor(down), part = down - stair;
         lit *= exp2(stair * -0.35) * 1.5 * (part > 0.78 ? 1.45 : 0.80 + 0.20 * part);

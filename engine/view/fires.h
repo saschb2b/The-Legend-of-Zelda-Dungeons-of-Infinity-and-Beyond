@@ -1,0 +1,43 @@
+// Fires in the houses. The game has drawn some without lighting them: the hearth with its kettle, the stove, the hot plate of a kitchen, a forge and
+// the candle on a table. In this view they burn. And on the counter where somebody sells something stands an oil lamp. They light the room, for
+// light has an origin that one sees (sunlight.h). So do iron that is still hot, and lava.
+//
+// Plain data in and out, so it can be tested by itself.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "view/lamps.h"
+#include "view/props.h"
+#include "view/room_cells.h"
+
+namespace beyond {
+
+struct RoomFire {
+    // The numbers that the shader knows them by (ember_shaders.h). The last two have no drawing.
+    enum Kind : uint8_t { kHearth, kStove, kPlate, kForge, kCandle, kLamp, kIron, kLava, kKinds };
+    // Of its drawing: half as wide and half as high as it is, in pixels of the game, and how it lies.
+    struct Shape {
+        enum Lies : uint8_t { kInFront, kLevel, kUpright };  // in the front of its piece, on its top, or facing the camera there
+        float half, tall;
+        Lies lies;
+    };
+
+    Kind kind = kHearth;
+    bool lower = false;          // on the lower floor
+    double x = 0, y = 0, z = 0;  // the middle of its drawing in the room, and of the foot of what stands
+    double order = 0;            // the row of its piece of furniture, which is drawn before it
+
+    const Shape& shape() const;
+    // What it throws into the room, with the time as the shaders count it, and how much that counts among other lamps.
+    Lamp lamp(float time) const;
+    float weight() const { return kind == kLava ? 2 : 4; }
+};
+
+// `props` has to be built already, and `tiles` are what it was built from.
+std::vector<RoomFire> find_fires(const RoomTiles& tiles, const Props& props);
+// Lava lights the rock around it, from a few places that stay where they are.
+void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires);
+
+}  // namespace beyond

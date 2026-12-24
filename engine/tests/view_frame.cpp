@@ -7,7 +7,8 @@
 // REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through ten rooms of a floor by
 // itself, once for the time and once with shaders that count what they read. This needs a normal OpenGL and not one for handhelds.
 // With PACK it is the game that players have: ORIGINAL is the folder with the original, PACK has the additions of a staged copy of game/
-// (tools/stage.py), and the program is built with its scripts. Then it goes through every room of the floor.
+// (tools/stage.py), and the program is built with its scripts. Then it goes through every room of the floor, and with FLOOR:ROOM to nine places
+// of that room.
 // With `shaders` every target and every shader has a line of its own, and one says how often each function of OpenGL is called. The times
 // are those of this computer's graphics processor, and with `software` those of Mesa's own renderer.
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program.
@@ -35,6 +36,7 @@ namespace {
 
 constexpr int64_t kFirst = 400;                // the step in which the game begins to go from room to room
 constexpr int64_t kEach = 20;                  // steps of a room. The tour of the reference takes 40
+constexpr int kPlaces = 9;                     // of a single room, in three rows
 
 // --- What a shader reads ---------------------------------------------------------------------------------------------
 
@@ -218,7 +220,7 @@ struct Times {
 };
 
 struct Given {
-    std::string game, folder, floor = "1", pack;
+    std::string game, folder, floor = "1", room, pack;  // `room`: only this one of it
     int width = 640, height = 480;
 };
 
@@ -257,7 +259,13 @@ bool Tour::open_game(const Given& given) {
         return printf("this program has no scripts\n"), false;
 #endif
         commands = title ? "1 seed 7\n" : "2 play 0\n" + (night ? gate : "16 floor " + given.floor + "\n");
-        for (int room = 0; room < 50 && !title && !night; room++) commands += std::to_string(kFirst + room * kEach) + " room " + std::to_string(room) + "\n";
+        if (!given.room.empty()) commands += std::to_string(kFirst) + " room " + given.room + "\n";
+        for (int i = 0; i < kPlaces && !given.room.empty(); i++) {
+            commands += std::to_string(kFirst + i * kEach + 1) + " place " + std::to_string(128 + i % 3 * 128) + " " + std::to_string(128 + i / 3 * 128) + "\n";
+        }
+        for (int room = 0; room < 50 && !title && !night && given.room.empty(); room++) {
+            commands += std::to_string(kFirst + room * kEach) + " room " + std::to_string(room) + "\n";
+        }
     }
     std::string error;
     return files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(commands.data()), commands.size()}, error) || (printf("%s\n", error.c_str()), false);
@@ -277,7 +285,7 @@ bool Tour::start(const Given& given) {
         if (step(number)) draw();
     }
     every_room = !given.pack.empty() && given.floor != "0" && !title;
-    if (every_room) last = kFirst + count_rooms() * kEach;
+    if (every_room) last = kFirst + (given.room.empty() ? count_rooms() : kPlaces) * kEach;
     return true;
 }
 
@@ -459,6 +467,7 @@ int main(int count, char** arguments) {
     Given given;
     given.game = arguments[1], given.folder = arguments[2];
     if (count > 3) given.floor = arguments[3];
+    if (const size_t end = given.floor.find(':'); end != std::string::npos) given.room = given.floor.substr(end + 1), given.floor.resize(end);
     if (count > 5) given.width = atoi(arguments[4]), given.height = atoi(arguments[5]);
     bool shaders = false, software = false;
     for (int i = 6; i < count; i++) {

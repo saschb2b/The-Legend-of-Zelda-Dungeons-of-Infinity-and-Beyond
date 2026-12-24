@@ -28,6 +28,7 @@ enum BodyFlag : uint8_t {
     kGrownUp = 128,   // of wood in one colour: its grain runs up and down, or from north to south
     kShingled = 128,  // of a roof: it has shingles of wood instead of tiles
     kMossy = 128,     // of stone in one colour: it is old, and moss grows on it
+    kGleams = 128,    // of a shade: it is soft light instead, in the colour of its pixel
 };
 
 struct Solid {
@@ -59,6 +60,7 @@ struct SolidPlace {
     // The columns of its picture where another one like it touches its left and its right end: nobody sees its sides there, and the one
     // that is drawn later would show them over the other.
     int joined[2] = {-1, -1};
+    int scene = -1;              // the game on its screen (arcade_scenes.h). -1: that shows its picture, like everything else
 };
 
 struct SolidFaces {

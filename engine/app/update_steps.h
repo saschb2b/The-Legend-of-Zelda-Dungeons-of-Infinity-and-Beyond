@@ -22,6 +22,7 @@ public:
         kReplaces,   // the program puts the new one in its own place and starts it
         kOpensPage,  // the player loads it from the page of the release
         kReloads,    // a website has the new version as soon as it is loaded again
+        kLauncher,   // RecompLauncher has started the program and replaces it by itself
     };
     struct Platform {
         Way way;

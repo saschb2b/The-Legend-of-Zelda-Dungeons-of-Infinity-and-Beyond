@@ -20,6 +20,8 @@ function NovaUI_Check() {
     NovaUI_CheckOffers();
     NovaUI_CheckRoom();
     NovaUI_CheckHearts();
+    NovaUI_CheckHeartRows();
+    NovaUI_CheckBehind();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
@@ -171,4 +173,45 @@ function NovaUI_CheckRoom() {
 function NovaUI_CheckHearts() {
     var parts = [[1.5, 1], [1, 1], [0.99, 0.75], [0.5, 0.5], [0.3, 0.25], [0.01, 0.25], [0, 0], [-2, 0]];
     for (var i = 0; i < array_length(parts); i++) NovaUI_CheckThat(string(parts[i][0]) + " of a heart", NovaUI_Quarters(parts[i][0]), parts[i][1]);
+}
+
+// They have their usual size and stand ten in a row, unless the eye wants them larger. Then a row never needs more room than there is, and
+// they lose at most a tenth of their size to it, as long as five of them fit
+function NovaUI_CheckHeartRows() {
+    var usual = 9.8;
+    for (var width = 60; width <= 200; width += 7) {
+        for (var seen = 5; seen <= 20; seen += 1.5) {
+            var rows = NovaStatus_HeartRows(width, usual, seen);
+            var what = "hearts of " + string(seen) + " in " + string(width);
+            if (seen <= usual) NovaUI_CheckThat(what, string(rows.columns) + " of " + string(rows.step), "10 of " + string(usual));
+            else {
+                NovaUI_CheckThat(what + " fit", rows.columns * rows.step <= width + 0.01, true);
+                NovaUI_CheckThat(what + " are as large as they can be", rows.step >= min(seen * 0.9, width / 5) - 0.01, true);
+                NovaUI_CheckThat(what + " in a row", rows.columns >= 5 && rows.columns <= 10 && rows.columns != 9, true);
+            }
+        }
+    }
+}
+
+// Hearts, and the word in the lower corner, turn clear for Link and for an enemy that can hurt him when they lie over him, and not when they
+// lie elsewhere
+function NovaUI_CheckBehind() {
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height());
+    var scale = NovaStatus_Scale(layout);
+    var across = layout.world_x / scale;
+    var down = layout.world_y / scale;
+    with (oLink) NovaUI_CheckBehindOne("Link", layout, scale, NovaStatus_Body(across, down), true);
+    with (oEnemy) if (CanHurtLink) NovaUI_CheckBehindOne(object_get_name(object_index), layout, scale, NovaStatus_Body(across, down), true);
+    NovaUI_CheckBehindOne("nobody", layout, scale, [-4000, 0, 50, 40], false);
+}
+
+function NovaUI_CheckBehindOne(who, layout, scale, body, wanted) {
+    var feet = body[1] + body[3];
+    if (feet < 20) return; // in the room above
+    var status = NovaStatus_New();
+    status.places[2] = [body[0], 0, body[2], feet];
+    status.places[3] = [body[0], feet - 12, body[2], 16];
+    NovaStatus_LookBehind(status, layout, scale);
+    NovaUI_CheckThat("hearts in front of " + who + " turn clear", status.halves[1].waits > 0, wanted);
+    NovaUI_CheckThat("the word in front of " + who + " turns clear", status.corner.waits > 0, wanted);
 }

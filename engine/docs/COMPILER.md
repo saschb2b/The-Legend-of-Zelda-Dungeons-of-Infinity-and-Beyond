@@ -10,6 +10,7 @@ GameMaker's bytecode and the interpreter are still needed for what `game/` does 
 | --- | --- |
 | `-DBEYOND_SCRIPTS=DIR` | The folder with the scripts, `names.json` and perhaps `additions.txt`. If left out, it is `game/` beside the engine. Or a folder with C++ files that the compiler has made before (it has a `tables.cpp`), for a machine without Python. If it is empty, `-DBEYOND_SCRIPTS=`, the program has no scripts and interprets those of the game file. The [comparison with GameMaker](TESTS.md) needs that, because the scripts in `game/` are newer than the recordings |
 | `-DBEYOND_COMPILE_OPTIONS=…` | More options for the compiler, with `;` in between |
+| `-DBEYOND_SCRIPT_OPTIONS=…` | More options of the C++ compiler for the scripts only, with `;` in between. `-Os` halves them in the package for handhelds, which old versions accept up to 8 MiB, and they are not measurably slower |
 
 The compiler needs nothing but Python 3.9. It runs again when a script, `names.json`, `additions.txt` or the compiler itself has changed. It writes 24 files of about the same size and `tables.cpp`, and leaves those alone that stay the same. `numbers.json` beside them remembers which script went to which file and which number stands for which name, so a change in one script compiles one or two files again.
 
@@ -105,11 +106,11 @@ Value run_Light_At(Call& call) { return Light_At(call.real(0), call.real(1), cal
 - `add`, `less`, `equal` … stand where the kinds are open. Two numbers are added with `+`. Comparing always asks a function, because numbers that are nearly equal count as equal (`less(a, b)`).
 - `real`, `yes`, `text` … turn a `Value` into the type that is needed, as the scripts' rules want it.
 - Functions inside of others are called `OUTER_name`, a function without a name gets one from what it is stored in.
-- Scripts may use every name. One that already means something, in C++, in our headers (`Place`, `Call`) or in what the compiler writes itself (`less`, `value_1`), gets a `_` behind it, and one that begins with `__` a `u` in front. `cpp.py` reads the headers for this each time, so a new name in them needs no entry anywhere. Macros of the system can come from anywhere, so a file takes back those that it needs as names, with `#undef` at its beginning.
+- Scripts may use every name but those of GameMaker's constants and owners (`all`, `noone`, `self`, `other`, `global`), which nothing of ours may be called: in one build folder it can be right, in the next one wrong (`tests/native_together.py`). One that already means something, in C++, in our headers (`Place`, `Call`) or in what the compiler writes itself (`less`, `value_1`), gets a `_` behind it, and one that begins with `__` a `u` in front. `cpp.py` reads the headers for this each time, so a new name in them needs no entry anywhere. Macros of the system can come from anywhere, so a file takes back those that it needs as names, with `#undef` at its beginning.
 - `Lent` arguments are those of library functions: the value stays with the caller, nothing is counted. `Given` are the arguments of a function that uses `argument[n]`.
 - `value_1`, `value_2` … are parts that had to be worked out first.
 
-**Order.** GameMaker works out the arguments of a call from the last to the first ([LANGUAGE.md](LANGUAGE.md#order)). C++ does not promise any order. So if one part changes what another one reads, the compiler puts those that come first into `value_1` … before the statement. `conflict` in `effects.py` decides that.
+**Order.** GameMaker works out the arguments of a call from the last to the first ([LANGUAGE.md](LANGUAGE.md#values), Order). C++ does not promise any order. So if one part changes what another one reads, the compiler puts those that come first into `value_1` … before the statement. `conflict` in `effects.py` decides that.
 
 **Errors** set a flag, `failed()`. After that nothing has an effect any more: functions of the library do nothing, variables keep their value. So the code only has to look after each statement that can fail, before a decision and in loops. `CHECK(line)` notes the place for the report and leaves the function. A function that is called with a failed argument leaves at once. Functions that cannot fail are called without `CHECK`.
 

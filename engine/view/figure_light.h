@@ -16,6 +16,7 @@ struct FigureLight {
     Colour around;     // from everywhere,
     Colour key, lamp;  // from the main light and from the strongest lamp
     Way lamp_way;      // towards that
+    float limit = 1;   // what that has to be multiplied with where every pixel works out its own light, so that much of it is not too much
 
     // What reaches something without a side, like smoke.
     Colour on_all_sides() const { return around + (key + lamp) * 0.6f; }

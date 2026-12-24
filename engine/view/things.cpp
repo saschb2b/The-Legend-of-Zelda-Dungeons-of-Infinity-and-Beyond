@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "view/arcade_machines.h"
 #include "view/read.h"
 #include "view/solid_things.h"
 #include "world/world.h"
@@ -28,6 +29,27 @@ void Things::begin() {
 }
 
 double Things::read(Instance& instance, Name name, double otherwise) const { return read_number(instance.find(name), otherwise); }
+
+// What runs on a machine of the arcade and how that is painted, or what lies in it (SolidPlace::scene). -1 for anything else
+int Things::inside_of(Instance& instance, ThingShape shape) const {
+    const auto number = [&](Name name, int otherwise) { return static_cast<int>(read(instance, name, otherwise)); };
+    switch (shape) {
+        case ThingShape::kClawMachine: return std::clamp(number(known_.prizes, 0), 0, kMostPrizes);
+        case ThingShape::kDanceStage: return ArcadeScenes::kDance;
+        case ThingShape::kRacer: return ArcadeScenes::kRace + std::clamp(static_cast<int>(instance.image_index), 0, ArcadeScenes::kRaces - 1);
+        case ThingShape::kRoundTable:
+        case ThingShape::kSmallTable: return ArcadeScenes::kEggs;
+        case ThingShape::kCabinet:
+        case ThingShape::kPokerCabinet:
+        case ThingShape::kTelevision: {
+            const int scene = games_.of(number(known_.screen, -1));
+            // The two that one plays are painted like the turquoise one and the green one.
+            const int look = number(known_.front, scene == ArcadeScenes::kRobots ? 0 : 3);
+            return scene == ArcadeScenes::kNone ? -1 : scene | std::clamp(look, 0, ArcadeScenes::kLooks - 1) << 4;
+        }
+        default: return -1;
+    }
+}
 
 // Which layer of objects a thing belongs to, -1 for none. Effects that are placed by their depth alone join the layer beside them,
 // still in front of or behind everything there.
@@ -208,6 +230,7 @@ void Things::place(const ThingType& type, double foot, double end, Stand& stand)
     constexpr double kThick = 3 * kTile;
     const bool climbs = flies && height > floor && rooms_.height_at(stand.middle, foot - kThick, stand.low) >= height;
     stand.spot.z = climbs && !rooms_.is_on_stairs(stand.middle, foot) ? floor : height;
+    if (!flies) stand.spot.z += rooms_.ground_at(stand.middle, foot, stand.low);
 }
 
 int Things::find_guest(Instance& instance, const Stand& host, Stand& guest) const {
@@ -322,6 +345,13 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         pieces_.push_back(form_of_cart(instance.sprite == across_[0] || instance.sprite == across_[1], frame == 1 || frame == 2));
         stand.form = &pieces_.back();
     }
+    const int inside = stand.form ? inside_of(instance, stand.form->shape) : -1;
+    if (inside >= 0) {
+        pieces_.push_back(*stand.form);
+        pieces_.back().frame = static_cast<int8_t>(inside);
+        stand.form = &pieces_.back();
+        if (inside == ArcadeScenes::kDance) beats_ = read(instance, known_.timer);
+    }
     const int* const chest = std::find(chests_, chests_ + kChestKinds, instance.sprite);
     if (stand.form && chest != chests_ + kChestKinds) {
         stand.chest = static_cast<int>(chest - chests_);
@@ -346,11 +376,11 @@ void Things::add_gear(const Stand& bearer, std::vector<Stand>& to) const {
     to.back().wading = {};
 }
 
-// It hangs as high as a hand holds it.
-void Things::add_link(const Stand& chain, int sprite, double x, double y, std::vector<Stand>& to) const {
+// It hangs as high as a hand holds it, unless its shadow says how high that is.
+void Things::add_link(const Stand& chain, int sprite, double x, double y, double below, std::vector<Stand>& to) const {
     constexpr double kHand = 8;
     const SpriteFacts* const facts = world_.sprites.find(sprite);
-    const double wide = facts ? facts->width : 0, tall = facts ? facts->height : 0, foot = y + kHand;
+    const double wide = facts ? facts->width : 0, end = facts ? y - facts->origin_y + facts->height : y, foot = chain.type->hovers ? below : y + kHand;
     Stand link = chain;
     link.level = chain.low ? kLevelLower : kLevelUpper;
     link.middle = x;
@@ -358,7 +388,7 @@ void Things::add_link(const Stand& chain, int sprite, double x, double y, std::v
     link.raised = false;
     link.gate = rooms_.find_way(x, foot, link.inside);
     if (!link.gate) place(*chain.type, foot, foot, link);
-    link.touch = {x, foot, std::clamp(wide / 2, 3.0, 8.0), std::max(kHand - tall / 2, 0.0)};
+    link.touch = {x, foot, std::clamp(wide / 2, 3.0, 8.0), std::max(foot - end, 0.0)};
     link.casts = rooms_.has_floor(x, foot);
     to.push_back(link);
 }

@@ -13,7 +13,7 @@ namespace beyond {
 namespace {
 
 enum { kTalkLight = 94, kKingLight = 96, kSoulLight, kBedLight };  // see Stage::add
-constexpr Colour kWhite{1, 1, 1}, kGhost{0.62f, 0.86f, 1.00f}, kMemory{1.00f, 0.72f, 0.42f}, kMoon{0.50f, 0.62f, 0.96f};
+constexpr Colour kWhite{1, 1, 1}, kGhost{0.72f, 0.88f, 1.00f}, kMemory{1.00f, 0.82f, 0.60f}, kMoon{0.72f, 0.79f, 0.96f};
 
 // A small light that goes up slowly and swings.
 Particle rising_light(Particles& sparks, const Place& at, const Colour& colour, float strong) {
@@ -47,11 +47,11 @@ void Staging::listen() {
         float blur, grey, near;
     };
     constexpr Manner kManners[] = {
-        {kZelda, {0.66f, 0.60f, 0.76f}, {1.00f, 0.72f, 0.66f}, 0.45f, 0, 0.08f},
-        {kKing, {0.60f, 0.64f, 0.80f}, {0.62f, 0.86f, 1.00f}, 0.45f, 0.15f, 0.07f},
-        {kOldLady, {0.58f, 0.52f, 0.76f}, {0.74f, 0.54f, 1.00f}, 0.50f, 0, 0.07f},
-        {kPrisoner, {0.60f, 0.66f, 0.82f}, {0.70f, 0.82f, 1.00f}, 0.40f, 0.10f, 0.06f},
-        {kDeadMan, {0.46f, 0.54f, 0.68f}, {0.58f, 0.72f, 0.92f}, 0.55f, 0.65f, 0.09f},
+        {kZelda, {0.68f, 0.66f, 0.72f}, {1.00f, 0.84f, 0.78f}, 0.45f, 0, 0.08f},
+        {kKing, {0.64f, 0.66f, 0.74f}, {0.72f, 0.88f, 1.00f}, 0.45f, 0, 0.07f},
+        {kOldLady, {0.64f, 0.62f, 0.68f}, {1.00f, 0.90f, 0.80f}, 0.50f, 0, 0.07f},
+        {kPrisoner, {0.64f, 0.67f, 0.75f}, {0.84f, 0.91f, 1.00f}, 0.40f, 0, 0.06f},
+        {kDeadMan, {0.52f, 0.56f, 0.64f}, {0.76f, 0.84f, 0.96f}, 0.55f, 0.35f, 0.09f},
         {kStranger, {0.68f, 0.68f, 0.80f}, {1.00f, 0.86f, 0.66f}, 0.40f, 0, 0.06f},
         {kHungryMan, {0.68f, 0.68f, 0.80f}, {1.00f, 0.86f, 0.66f}, 0.40f, 0, 0.06f},
         {kVillager, {0.74f, 0.72f, 0.82f}, {1.00f, 0.88f, 0.70f}, 0.35f, 0, 0.05f},
@@ -100,20 +100,19 @@ void Staging::haunt() {
     const float there = softly(is_there) * (1 - softly(part_of(std::hypot(at.x - hero_.x, at.y - hero_.y), 110, 210)));
     if (there <= 0) return;
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.07f * std::sin(time * 0.05f);
-    stage_.light = both(stage_.light, mix(kWhite, {0.30f, 0.38f, 0.66f}, there));
+    stage_.light = both(stage_.light, mix(kWhite, {0.60f, 0.64f, 0.72f}, there));
     stage_.lamps *= 1 - 0.35f * there;
     Spotlight spot;
     spot.at = {(hero_.x + at.x) / 2, (hero_.y + at.y) / 2 - 4, at.z + 8};
     spot.reach = mix(430, 164, there);
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.40f, 0.46f, 0.68f}, there);
+    spot.outside = mix(kWhite, {0.52f, 0.55f, 0.66f}, there);
     spot.blur = 0.5f * there;
-    spot.grey = 0.25f * there;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.09f * there);
-    dissolve(0.8f * there, kGhost * 0.55f, {0.34f, 0.50f, 0.86f});
-    stage_.add(kKingLight, at, 20, 150, kGhost * (1.45f * there * breath), 0.16f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kPool, at, 46, 1, kGhost * (0.24f * there * breath)});
+    dissolve(0.8f * there, kGhost * 0.55f, {0.44f, 0.54f, 0.74f});
+    stage_.add(kKingLight, at, 20, 124, mix(kGhost, kWhite, 0.4f) * (1.1f * there * breath), 0.07f, Stage::kShadesOfThings);
+    stage_.glows.push_back({Glow::kPool, at, 46, 1, kGhost * (0.14f * there * breath)});
     stage_.glows.push_back({Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, kGhost * (0.20f * there)});
     if (time_ % 5 == 0) sparks_.add(rising_light(sparks_, {sparks_.around(at.x, 24), sparks_.around(at.y + 2, 9), at.z + 1}, kGhost, 0.8f * there));
 }
@@ -134,19 +133,19 @@ void Staging::mourn() {
     if (!is_here || (warm <= 0 && gone <= 0)) return;
 
     const Place corner = place_of(*woman), at{corner.x + 8, corner.y + 16, corner.z};
-    stage_.light = both(stage_.light, mix(mix(kWhite, {0.52f, 0.46f, 0.56f}, warm), {0.50f, 0.56f, 0.80f}, cold));
+    stage_.light = both(stage_.light, mix(mix(kWhite, {0.68f, 0.65f, 0.67f}, warm), {0.64f, 0.67f, 0.76f}, cold));
     stage_.lamps *= 1 - 0.55f * cold;
     Spotlight spot;
     spot.at = {mix((hero_.x + at.x) / 2, at.x, cold), mix((hero_.y + at.y) / 2, at.y, cold), at.z + 6};
     spot.reach = mix(430, 140 + 40 * cold, std::max(warm, cold));
     spot.edge = 0.85f;
-    spot.outside = mix(mix(kWhite, {0.56f, 0.42f, 0.44f}, warm), {0.56f, 0.62f, 0.80f}, cold);
+    spot.outside = mix(mix(kWhite, {0.64f, 0.58f, 0.57f}, warm), {0.62f, 0.65f, 0.73f}, cold);
     spot.blur = std::max(0.6f * warm, 0.35f * cold);
     spot.grey = 0.45f * cold;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.10f * warm);
-    dissolve(0.80f * dreams_.soft(), {1.00f, 0.74f, 0.58f}, {1.06f, 0.94f, 0.92f});
-    stage_.add(kBedLight, {at.x, at.y + 8, at.z}, 40, 92, mix(kMemory * (1.5f * warm), kMoon * 0.75f, cold), 0, Stage::kAllShades);
+    dissolve(0.80f * dreams_.soft(), {1.00f, 0.80f, 0.64f}, {1.03f, 0.96f, 0.94f});
+    stage_.add(kBedLight, {at.x, at.y + 8, at.z}, 40, 92, mix(kMemory * (1.1f * warm), kMoon * 0.6f, cold), 0, Stage::kAllShades);
     if (warm > 0 && time_ % 9 == 0) sparks_.add(rising_light(sparks_, {sparks_.around(at.x, 40), sparks_.around(at.y + 10, 20), at.z + 2}, kMemory, 0.6f * warm));
     // Its way is told by the game's own number, so it waits when the game does, and is gone when he comes back.
     const float way = part_of(gone, 0.03f, 0.72f), high = 14 + 128 * way * way;

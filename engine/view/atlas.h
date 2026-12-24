@@ -29,9 +29,11 @@ struct Atlas {
     static constexpr int kRampart = kColumns * kWidth - RampartStones::kWidth;
     // And below these the pictures of all things that are solid (solid_things.h).
     static constexpr int kCells = kRoofsTop + WallStones::kHeight, kCellsHeight = 120;
-    // At last the colours of what is built for the village (paint_box.h).
+    // Then the colours of what is built for the village (paint_box.h).
     static constexpr int kPaints = kCells + kCellsHeight, kPaintsHeight = 8;
-    static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kPaints + kPaintsHeight;
+    // And what the screens and the painted glass of the machines in the arcade show, side by side (arcade_scenes.h).
+    static constexpr int kScreens = kPaints + kPaintsHeight, kScreensHeight = 176;
+    static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kScreens + kScreensHeight;
 
     float x = 0, y = 0;  // the upper left corner of that part of the room
     // What the pictures of light and shadow on the floors show, as seen from straight above. In the game that is the same part. A place

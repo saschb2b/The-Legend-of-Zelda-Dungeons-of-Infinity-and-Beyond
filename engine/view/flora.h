@@ -27,6 +27,7 @@ struct Flora {
         double hue = 0.5;     // of green grass, from a cool to a warm one
         bool cracks = false;  // grass grows between the slabs of a floor as well
         bool stones = false;
+        bool leaves = false;  // here and there one that the wind has brought
     };
     Tree bush, flowers;
     Tint tints[kTints];

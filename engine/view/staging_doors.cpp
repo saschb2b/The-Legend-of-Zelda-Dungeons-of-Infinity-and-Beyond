@@ -48,8 +48,8 @@ void Staging::watch_doors() {
         if (way.shines.part <= 0 || lights++ >= kMost) continue;
         const float time = static_cast<float>(time_ % 100000), flicker = door.lit ? 1 + 0.04f * std::sin(time * 0.11f) + 0.03f * std::sin(time * 0.23f + 2) : 1;
         // The day comes in further than a fire.
-        if (is_day) shine_through(door, frame, kDay * (1.25f * way.shines.soft()), 104);
-        else shine_through(door, frame, (door.lit ? kFire : kGrey) * (flicker * way.shines.soft()), 72);
+        if (is_day) shine_through(door, frame, kDay * (0.70f * way.shines.soft()), 104);
+        else shine_through(door, frame, (door.lit ? kFire * 0.70f : kGrey) * (flicker * way.shines.soft()), 72);
     }
     ways_.erase(std::remove_if(ways_.begin(), ways_.end(), [](const Way& way) { return !way.seen; }), ways_.end());
     hold_breath();
@@ -287,9 +287,9 @@ void Staging::show_hidden() {
         return;
     }
     const Place& at = shown_.at;
-    stage_.add(kAppears, {at.x, at.y + 5, at.z}, 22, 88, kGold * (1.9f * strong), 0.16f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 3, at.z}, shown_.wide * 2.2f, 74, kGold * (0.80f * strong)});
-    stage_.glows.push_back({Glow::kPool, {at.x, at.y - 5, at.z}, shown_.wide * 2.6f, 1, kGold * (0.40f * strong)});
+    stage_.add(kAppears, {at.x, at.y + 5, at.z}, 22, 88, kGold * (1.2f * strong), 0.16f, Stage::kShadesOfThings);
+    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 3, at.z}, shown_.wide * 2.2f, 74, kGold * (0.45f * strong)});
+    stage_.glows.push_back({Glow::kPool, {at.x, at.y - 5, at.z}, shown_.wide * 2.6f, 1, kGold * (0.25f * strong)});
     if (age > 56) return;
     Particle mote;
     mote.shape = shown_.age % 9 == 0 ? Particle::kGlint : Particle::kSoftLight;

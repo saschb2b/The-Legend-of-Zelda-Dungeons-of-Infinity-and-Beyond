@@ -69,6 +69,7 @@ function NovaPassing_Heard(passing, person) {
 
 // No fight, no name of a place or other short words, no game at the claw machine, nothing to do with a thing before him
 function NovaPassing_IsCalm() {
+    if (NovaPicture_RoomGoes()) return false;
     if (oHUD.ShowLevelName || instance_exists(oInventoryFull) || instance_exists(oPendantAlert) || Claw.motion.part > 0) return false;
     if (NovaContext.label != "" && NovaContext.label != "TALK") return false;
     with (oEnemy) if (object_index != oEnemy_Chicken && point_distance(x, y, oLink.x, oLink.y) < 128) return false;

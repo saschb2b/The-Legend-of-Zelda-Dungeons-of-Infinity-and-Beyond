@@ -12,6 +12,7 @@
 #include "script/names.h"
 #include "view/bands.h"
 #include "view/camera.h"
+#include "view/life.h"
 #include "view/lighting.h"
 #include "view/particle_drawing.h"
 #include "view/particles.h"
@@ -33,7 +34,7 @@ public:
     void clear();                // the next picture has nothing in common with this one
 
     // Before the game draws, after so many steps of it. `floor` and `room` say where the player is.
-    void begin(int64_t steps);
+    void begin(int64_t steps, const TiltedCamera& camera);
     // One of its things, that is drawn now. False if this view has something better than its picture.
     bool see(Instance& instance, const Stand& stand);
     // The same for what has come to rest and is a part of the floor's picture now.
@@ -41,7 +42,7 @@ public:
     // Whether this view has something better than a picture that is only a part of what a thing draws.
     bool hides(int sprite) const { return sprite >= 0 && sprite == ray_sprite_; }
     // When all are known: everything moves on, in the light of the last picture. `time` counts the pictures.
-    void end(const std::vector<Stand>& stands, const Lighting& lighting, const TiltedCamera& camera, int64_t time);
+    void end(const std::vector<Stand>& stands, int64_t time);
 
     const std::vector<Particle>& particles() const { return particles_.all(); }
     const std::vector<Particle>& shown() const { return shown_; }  // only in this picture
@@ -57,17 +58,22 @@ private:
         bool seen = false;       // in this picture,
         bool wanted = true;      // and whether the game's own picture of it is, too
         bool rests = false;      // that picture is a part of the floor's
+        bool wades = false;      // it is in water
+        bool armed = false;      // and wears metal
         Instance* instance = nullptr;    // only while it is looked at
         double x = 0, y = 0;     // of its middle on the floor or on a wall
         double z = 0;
         double foot = 0;         // the row of the flat picture that is on the floor
         double row = 0;          // and of the room, where it stands
+        double order = 0;        // the row by which it is drawn. What is held over a table is in front of that
         double aside = 0;        // the way from its place in the flat picture to that in the room
         Particle::Depth depth;
         double last_x = 0, last_y = 0;  // where it was in the picture before
         float picture = 0;       // the one of its sprite that is shown, and the one before
         float last_picture = 0;
         float held[4] = {};      // for whoever watches it
+        Particle middle;         // what somebody remembers of it for the time when it is gone, and its colour. Black: nothing
+        Colour colour{0, 0, 0};
     };
     using Watch = bool (Effects::*)(Sight& sight);
     using Leave = void (Effects::*)(Sight& sight);
@@ -78,6 +84,7 @@ private:
         Leave leave = nullptr;   // when it has gone
     };
     static const Kind kKinds[];
+    static const char* const kSecret[];
     int number_of(const Sight& sight) const { return kKinds[kinds_[static_cast<size_t>(sight.object)]].number; }
 
     struct Glow {                // a lamp for a moment
@@ -85,7 +92,10 @@ private:
         int name = 0;
         int age = 0, life = 10;  // in steps
         float weight = 1;
+        float opens = 0;         // so many steps until all of it is there
     };
+
+    static constexpr float kBehind = -8;  // rows: whatever stands there is in front of it
 
     // --- For all kinds -----------------------------------------------------------------------------------------------
     Sight& find_sight(Instance& instance);
@@ -93,6 +103,7 @@ private:
     bool is_still() const;       // the game waits, and so does everything here
     bool shows_something() const;
     static float ground(const void* self, float x, float y, bool& low);
+    static bool water(const void* self, float x, float y, Colour& ring);
     double read(const Sight& sight, Name name, double otherwise = 0) const;
     int many(float count) const;         // so many particles in this quality
     bool now(const Sight& sight, int every, int from = 0) const;  // whether a step in this picture is one of every so many
@@ -102,21 +113,27 @@ private:
 
     // One that starts at a point of the flat picture, so high over the floor there.
     Particle at(const Sight& sight, double x, double y, double up = 0) const;
-    // The same for a point of its own upright picture.
-    Particle on(const Sight& sight, double x, double y) const;
+    // Over such a point, where the picture shows a pixel so far up in something upright that stands there.
+    Particle over(const Sight& sight, double x, double y, double pixels) const;
+    // On something solid that one sees from the front, like a wall.
+    Particle on_front(const Sight& sight, double x, double y) const { return at(sight, x, sight.foot, (sight.foot - y) * kSolidRise); }
+    // At a point of its own upright picture.
+    Particle on(const Sight& sight, double x, double y) const { return over(sight, x, sight.foot, sight.foot - y); }
     void add(Particle particle, float matters = 1);
     // Only in this picture, for what always goes with its thing. It does not move by itself.
     void show(Particle particle);
 
     // --- Pieces of effects (effects_pieces.cpp) ----------------------------------------------------------------------
     void add_sparks(const Particle& from, int count, float speed, const Colour& colour);
+    void add_cold_sparks(const Particle& from, int count, float speed);  // of hard things on stone
     void add_flash(const Particle& from, float size, int life, const Colour& colour, float strength = 1);
     void add_dust(const Particle& from, int count, float far, float size, const Colour& colour, float strength);
+    void roll_dust(const Particle& from, float way, float far, float size, const Colour& colour, float strength);
     void add_glint(const Particle& from, float size, int life, const Colour& colour);
     void add_ring(const Particle& from, float size, int life, const Colour& colour, float strength);
     // On the floor below it, in rays: what fire and ice leave there.
     void add_stain(const Particle& from, float size, int life, const Colour& colour, float strength, float matters = 1);
-    void add_soot(const Particle& from, float size, int life) { add_stain(from, size, life, {0.075f, 0.055f, 0.06f}, 0.62f); }
+    void add_soot(const Particle& from, float size, int life, float strength = 0.62f) { add_stain(from, size, life, {0.075f, 0.055f, 0.06f}, strength); }
     // Bits of something hard that jump about and lie there for a moment.
     void add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour);
     void add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig = false);
@@ -128,13 +145,47 @@ private:
     void add_splinters(const Particle& middle, int count, float half, const Colour& colour, float shades = 0.30f);
     Particle piece_of(const Particle& middle, float way, float half);
     void add_lamp(const Particle& from, float reach, const Colour& colour, int life, float up = 10);
+    void cast_light(const Particle& from, const Colour& colour);  // over the whole room, for a moment
     double wall_behind(double x, double y, bool low, double most) const;  // how far the next one is to the north, or `most`
     void show_light(const Particle& at, float size, const Colour& colour, float strength);  // soft, around a point,
     void show_pool(const Particle& at, float size, const Colour& colour, float strength);   // and on the floor below it
     Band& find_band(const Sight& sight) { return bands_.find(sight.id, sight.depth); }  // its own
     void show_stroke(const Particle& from, const Particle& to, float wide, const Colour& colour, float strength);  // of a blade of light
     void add_mote(Particle mote, const Colour& colour);  // that goes where it wants to
+
+    // --- Signs (effects_signs.cpp) -----------------------------------------------------------------------------------
+    // What the game draws where magic works or something hits, in its form, size and colours. `later`: so many steps from now.
+    Particle sign_of(Particle::Shape shape, const Particle& from, float size, int life, const Colour& colour, int later = 0);
+    void add_star(const Particle& from, float size, int life, const Colour& colour, float plump = 0, int later = 0);
+    void add_cross(const Particle& from, float size, int life, const Colour& colour, int later = 0);  // the same, slanted
+    void add_orb(const Particle& from, float size, int life, const Colour& colour, float clear = 0, int later = 0);
+    void add_burst(const Particle& from, float size, int life, const Colour& colour, float flares = 0, int later = 0);
+    void add_hoop(const Particle& from, float size, int life, const Colour& colour, int dots = 0, int later = 0);
+    // Four of them fly from a place to the corners of the picture, so far.
+    void add_bolts(const Particle& from, float begins, float far, float size, int life, const Colour& colour, int later = 0);
+    void add_pool(const Particle& from, float size, int life, const Colour& colour, float strength);  // light on the floor below it
+    void add_puff(const Particle& from, float size, int life, const Colour& colour, int later = 0);   // of fire, or of something magical
+    void part_cloud(const Particle& from, float size, int later = 0);  // white and blue. Four puffs fly out of it to the corners
+
+    // --- What lies on the floor (effects_dust.cpp) -------------------------------------------------------------------
+    void stir_up(const Particle& from, int count, float far, float size, float strength);
+    // The same from under the edge of something that sinks or stops there and is so large to each side.
+    void blow_out(const Particle& middle, float wide, float deep, int count, float far, float size, float strength);
+    bool is_wet(const Particle& place) const;  // what is stirred up there are drops
     Colour dust_of(const Particle& place) const;
+    Colour crumbs_of(const Particle& place) const;
+    Colour colour_of_walls(const Particle& place) const;  // in this area
+    // A colour of the game's drawings as things of that matter have it there (tones.h), and as it leans to that where it hangs in the light.
+    Colour as_there(const Particle& place, const Colour& drawn, Matter::Kind matter) const;
+    Colour cloud_there(const Particle& place, const Colour& drawn, Matter::Kind matter) const;
+
+    // --- Places ------------------------------------------------------------------------------------------------------
+    struct Pixel {
+        double x, y;
+    };
+    // A place of its picture, from -1 at its left or upper end to 1: in the flat picture, and in the room.
+    Pixel pixel_of(const Instance& self, double across, double down) const;
+    Particle part_of(const Sight& sight, float across, float down) const;
     Particle middle_of(const Sight& sight) const;
     // Behind a small thing that flies: a band as wide as this across its way.
     void draw_trail(const Sight& sight, const Particle& middle, float wide, float life, const Colour& colour, float strength);
@@ -159,7 +210,10 @@ private:
     bool watch_pot(Sight& sight);
     bool watch_bush(Sight& sight);
     bool watch_broken_rock(Sight& sight);
+    void burst_open(const Particle& middle, float size);
     void explode(const Sight& sight, double y, float size);
+    void smoke_over(const Particle& middle, float size);
+    void trickle_from_walls(const Particle& floor);
     void open_walls();           // where a bomb has found a hidden door
     void crumble(const Door& door);
 
@@ -194,8 +248,10 @@ private:
     bool watch_bubble(Sight& sight);
     bool watch_falling_bomb(Sight& sight);
     bool watch_statue(Sight& sight);
+    static void reach(Band& band, const Particle& place);
     bool watch_ray_hit(Sight& sight);
     void add_flame_behind(const Sight& sight, const Particle& from, float size, const Colour& colour);
+    void leave_muzzle(const Sight& sight, const Particle& from, const Colour& colour);
 
     // --- Dust (effects_steps.cpp) ------------------------------------------------------------------------------------
     bool watch_player(Sight& sight);
@@ -213,14 +269,13 @@ private:
     bool watch_warp(Sight& sight);
     bool watch_switch(Sight& sight);
     bool watch_great_fairy(Sight& sight);
-    void remember(Sight& sight, const Particle& middle, const Colour& colour) const;
-    Particle part_of(const Sight& sight, float across, float down) const;
 
     // --- Magic (effects_magic.cpp) -----------------------------------------------------------------------------------
     enum Rod { kStoneRod, kIceRod, kFireRod };  // those without a cane
     bool watch_rod_beam(Sight& sight);
     void leave_rod_beam(Sight& sight);
     bool watch_rod_fire(Sight& sight);
+    void fly_orbs(const Sight& sight, const Particle& middle, const Colour& colour, float size, float clear);
     void fly_fire(const Sight& sight, const Particle& middle);
     void fly_stones(const Sight& sight, const Particle& middle);
     bool watch_cane_beam(Sight& sight);
@@ -230,8 +285,10 @@ private:
     bool watch_boomerang(Sight& sight);
     bool watch_hookshot(Sight& sight);
     bool watch_rod_charger(Sight& sight);
+    bool watch_orb(Sight& sight);
+    void leave_orb(Sight& sight);
     void follow_cape(const Instance& link);
-    void follow_medallion(const TiltedCamera& camera);
+    void follow_medallion();
 
     // --- Ice (effects_ice.cpp) ---------------------------------------------------------------------------------------
     void fly_ice(const Sight& sight, const Particle& middle);
@@ -262,16 +319,60 @@ private:
     bool watch_shocker(Sight& sight);
     void shock_player(const Sight& sight);
 
+    // --- Water (effects_water.cpp) -----------------------------------------------------------------------------------
+    bool watch_water_splash(Sight& sight);
+    bool watch_zora(Sight& sight);
+    bool watch_zora_splash(Sight& sight);
+    bool watch_great_splash(Sight& sight);
+    bool watch_water_source(Sight& sight);
+    bool watch_water_ball(Sight& sight);
+    bool watch_water_burst(Sight& sight);
+    void wade(Sight& sight);
+    void follow_waterfalls();
+    void boil(const Particle& foot, float often);
+    bool is_water(double x, double y) const;
+    Colour water_of(const Particle& place) const;
+    float shown_there(const Particle& place) const;  // how much of a light that shines by itself: less in a dark room
+    void add_drops(const Particle& from, int count, float far, float high, const Colour& colour);
+    float open_water(const Particle& place, float most) const;
+    void add_wave(const Particle& from, float size, int life, const Colour& colour, float strength, int later);
+    void add_foam(const Particle& from, int count, float far, float size, float strength);
+    void splash(const Particle& place, float size);
+    Particle middle_of_water(const Sight& sight) const;
+    void show_whirl(const Particle& middle, float half, float turn, const Colour& colour);
+
+    // --- The great enemies (effects_bosses.cpp) ----------------------------------------------------------------------
+    bool watch_great_statue(Sight& sight);
+    bool watch_heaving_sand(Sight& sight);
+    void show_heap(const Particle& middle, float half, float wild, float time, const Colour& colour);
+    bool watch_sand_fountain(Sight& sight);
+    bool watch_rolling_rock(Sight& sight);
+    void leave_rolling_rock(Sight& sight);
+    bool watch_tower_worm(Sight& sight);
+    const Colour& magic_of_boss() const;
+    bool watch_energy_ball(Sight& sight);
+    bool watch_gravity_ball(Sight& sight);
+    bool watch_dark_ball(Sight& sight);
+    bool watch_revival(Sight& sight);
+    bool watch_last_crystals(Sight& sight);
+
     // --- Walls (effects_walls.cpp) -----------------------------------------------------------------------------------
     bool watch_wall_door(Sight& sight);
+    bool watch_curtain(Sight& sight);
+    bool watch_key_block(Sight& sight);
+    void leave_key_block(Sight& sight);
+    bool watch_floor_switch(Sight& sight);
     void blow_in_rain(const Sight& sight);  // with a leaf that comes in behind the player
     void trickle(const Sight& sight, double x, double y, int count, float far);
 
     // --- The storm (effects_storm.cpp) -------------------------------------------------------------------------------
     bool watch_leaf(Sight& sight);
-    void blow_leaves(const TiltedCamera& camera, float time);
-    void tear_off_leaf(const TiltedCamera& camera, float time);
+    void blow_leaves(float time);
+    void tear_off_leaf(float time);
     void dry(const Instance* link, const std::vector<Stand>& stands, int facing);
+
+    // What goes on by itself in the room (life.h).
+    void live(const std::vector<Stand>& stands, const Instance* link, float time);
 
     World& world_;
     Drawing& drawing_;
@@ -279,15 +380,23 @@ private:
     const Lighting& lighting_;  // of the last picture
     struct Known {
         explicit Known(Names& names);
-        Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns;
+        Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns,
+            in_water, energy_palette, crystal_x, crystal_y, crystal_z, crystal_visible, crystals_begin, meets_across, meets_down, revealed, unlocked, beam_colour,
+            beam_x, beam_y, beam_turn, beam_way;
     };
     const Known known_;
+    TiltedCamera camera_;         // of this picture
     std::vector<uint8_t> kinds_;  // of every object: its number in kKinds, or kNone
+    std::vector<bool> secret_;    // and whether the dark hides it (kSecret)
     static constexpr uint8_t kNone = 255;
-    int link_ = -1, medallion_ = -1, queen_ = -1, cape_ = -1, campfire_ = -1;
+    int link_ = -1, ray_hit_ = -1, medallion_ = -1, cape_ = -1, waterfall_ = -1, pond_ = -1, magician_ = -1, campfire_ = -1, message_ = -1;
     Sight player_;                // as he was seen last,
     int player_does_ = 0;         // and his state
-    int flowers_sprite_ = -1, ray_sprite_ = -1, no_sprite_ = -1, shock_sprite_ = -1, campfire_sprite_ = -1;
+    std::vector<Rectangle> ponds_;  // water that is no part of a room
+    int flowers_sprite_ = -1, ray_sprite_ = -1, no_sprite_ = -1, shock_sprite_ = -1, splash_sprite_ = -1, campfire_sprite_ = -1;
+    int wakings_[2] = {};         // of the water before Zora comes
+    static constexpr int kShows = 4;
+    int shows_[kShows] = {};      // while one of these is there, the game stops to show something
     static constexpr int kSwords = 6;
     int swords_[kSwords] = {};    // sprites
 
@@ -295,7 +404,9 @@ private:
     int64_t steps_ = 0;           // of the game
     int passed_ = 0;              // since the last picture, or none if the game waits
     int elapsed_ = 0;             // the same if it does not matter whether it waits
+    int flown_ = 0;               // for what is loose in the air: it goes on while somebody talks
     bool is_still_ = false;
+    float shown_part_ = 1;        // how much of what shines by itself may be seen now
     int place_ = -1;              // the room
     std::vector<Sight> sights_;
     Particles particles_;
@@ -312,6 +423,7 @@ private:
     std::vector<Lighting::Guest> lamps_;
     int next_lamp_ = 0;
     Storm storm_;
+    Life life_;
     struct Wet {                  // the player, who has been in the storm
         float drips = 0;          // how wet he and
         float soles = 0;          // his boots are, from 1 to 0

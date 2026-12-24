@@ -13,7 +13,7 @@ function NovaMessage_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, box: noone, speaker: noone, script: -1, uncovered: 0,
         rows: [], per_page: 3, most_rows: 1, names: [], name: "", on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
         choices: [], answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor(), choice: 0,
-        line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false,
+        line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false, sheet: 0,
         above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0};
 }
 
@@ -124,7 +124,8 @@ function NovaMessage_DrawGround(message, on, name, top, width, alpha) {
         return;
     }
     var head = name == "" ? 0 : NovaMessageName;
-    NovaWritten_Draw(on, message.light, x, top - head, width, message.height + head, alpha);
+    // What has a name is a letter, and that was folded
+    NovaWritten_Draw(on, message.light, x, top - head, width, message.height + head, alpha, 40 + message.sheet, name == "" ? 0 : 2);
     if (name != "") NovaWritten_DrawHeading(on, -message.wide / 2, top - 7.8, message.wide, name, alpha);
 }
 
@@ -213,7 +214,11 @@ function NovaMessage_Open(message, box, height) {
     }
     message.answers = NovaUI_NewMotion();
     message.cursor = NovaUI_NewCursor();
-    if (fresh) message.speaker = NovaMessage_SpeakerOf(box);
+    if (fresh) {
+        message.speaker = NovaMessage_SpeakerOf(box);
+        message.lit = false;
+        message.sheet = (message.sheet + 1) mod 8;
+    }
     message.find = NovaFind_Of(box, message.speaker, message.find);
     message.line = NovaMessageLine;
     if (!NovaFind_ReadOffer(message, box)) NovaMessage_ReadRows(message, box);
@@ -225,8 +230,9 @@ function NovaMessage_Open(message, box, height) {
 function NovaMessage_TurnTo(message, page) {
     var asks = page == array_length(message.names) - 1 && array_length(message.choices) > 0;
     message.page = page;
-    message.on = NovaWritten_On(message, message.names[page]);
-    message.lit = false;
+    var on = NovaWritten_On(message, message.names[page]);
+    if (on != message.on) message.lit = false;
+    message.on = on;
     message.page_rows = asks ? NovaMessage_RowsOf(message, page).count : message.most_rows;
 }
 

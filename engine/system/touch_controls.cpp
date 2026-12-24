@@ -114,9 +114,10 @@ void TouchControls::arrange(float size) {
     // The size of a key, on which most others depend, and the room for all controls.
     float key = 0, left = 0, top = 0, right = 0, bottom = 0;
     if (upright_) {
-        const float picture = std::min(56.25f * across, 48 * down), deck = std::min(52 * down, 430.0f);
+        // The game's own picture has 4:3, so nothing beside it stays empty here.
+        const float deck = std::min(52 * down, 430.0f), picture = std::min(75 * across, height - deck);
         const float above = std::max(units(screen_.top), (height - picture - deck) / 2);
-        game_.width = std::min(screen_.width, pixels(picture * 16 / 9));
+        game_.width = std::min(screen_.width, pixels(picture * 4 / 3));
         game_.height = std::min(screen_.height, pixels(picture));
         game_.x = (screen_.width - game_.width) / 2;
         game_.y = pixels(above);

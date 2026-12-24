@@ -51,12 +51,14 @@ public:
     // The same for a thing. The game's own pictures are dark where it is dark, but a chest is painted by this view, so it has to be told.
     float hidden(const Stand& stand) const;
     void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
-    void put_tone(const Tone& tone) const;                        // the colours of its area. put_room does that, too
+    void put_tone(const Tone& tone) const;                        // the colours of its area, and how much of them each matter takes on. put_room does that, too,
+    void put_sunlight(const Lighting::Room& room) const;          // and how light falls in there
+    void put_back() const;                                        // what is behind all rooms
     void put_ways(const RoomModel& room) const;                   // what moves through the main light there
     void put_wind() const;                                        // and the night, if there is one
     void put_night() const;
     void put_steps() const;                                       // where grass lies that the player has walked on
-    void put_matter() const;                                      // of all kinds, for the corners that carry their number, and how much of a tone each takes on
+    void put_matter() const;                                      // of all kinds, for the corners that carry their number
     void put_plants() const;                                      // their colours, and where their pictures lie
     int picture(Props::Kind kind) const;                          // what scenery of this kind is drawn with
     void put_patterns() const;

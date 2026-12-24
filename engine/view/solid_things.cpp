@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/arcade_furniture.h"
+#include "view/arcade_machines.h"
 #include "view/chest.h"
 #include "view/flora.h"
 #include "view/shader_tools.h"
@@ -89,14 +91,19 @@ SolidThings::Model SolidThings::make_model(const Form& form) const {
     add_solids(form.parts, form.count_parts(), place, faces);
     SolidPlace inside = place;
     inside.x = inside.u = form.aside;
+    const bool is_of_arcade = is_arcade_machine(form.shape) || is_arcade_furniture(form.shape);
+    if (is_of_arcade) inside.scene = form.frame;
     const int detail = full_ ? kFineShapes : kCoarseShapes;
     if (form.shape == ThingShape::kRoller) add_roller(form.width, form.height, static_cast<double>(form.turned) / Form::kTurns, form.frame, inside, detail, shape);
     else if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor) add_village_thing(form.shape, form.frame, full_, shape);
-    else add_shape(form.shape, inside, detail, shape);
+    else add_shape(form.shape, inside, detail, shape, form.frame);
     Model model;
     model.form = form;
     model.feet = std::move(faces.feet);
-    add_faces(faces.corners, shape, model);
+    // Many buttons, bulbs and prizes are on those, and nobody finds one of them in a shadow. Up to four lamps ask for that.
+    ShapeFaces shade;
+    if (full_ && (is_of_arcade || form.shape == ThingShape::kFairyPost)) add_shape(form.shape, inside, kCoarseShapes, shade, form.frame);
+    add_faces(faces.corners, shape, shade.seen.empty() ? nullptr : &shade, model);
     return model;
 }
 
@@ -108,20 +115,22 @@ SolidThings::Model SolidThings::make_chest(const Stand& stand, int lid) const {
     model.chest = stand.chest;
     model.lid = lid;
     std::vector<Corner> corners;
-    add_faces(corners, shape, model);
+    add_faces(corners, shape, nullptr, model);
     return model;
 }
 
 // What is there already is seen from everywhere.
-void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, Model& model) const {
+void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, const ShapeFaces* shade, Model& model) const {
     const auto add = [&](const std::vector<Corner>& more) {
         corners.insert(corners.end(), more.begin(), more.end());
         return static_cast<uint32_t>(corners.size() / 4);
     };
     model.seen = add(shape.seen);
-    model.solid = add(shape.behind);
-    model.mirrored_from = shape.mirrored.empty() ? 0 : model.solid;
-    const uint32_t quads = add(shape.mirrored);
+    if (shade) model.solid_from = model.seen, add(shade->seen);
+    uint32_t quads = add(shade ? shade->behind : shape.behind);
+    model.solid = quads - model.solid_from;
+    model.mirrored_from = shape.mirrored.empty() ? 0 : quads;
+    quads = add(shape.mirrored);
     model.mirrored = quads - model.mirrored_from;
     model.feet.insert(model.feet.end(), shape.feet.begin(), shape.feet.end());
     // A quad's corners go around it.
@@ -134,7 +143,7 @@ void SolidThings::enter(int floor) {
     floor_ = floor;
 }
 
-void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, int above) {
+void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, KeptCells& kept) {
     // Rings of blocks have many forms. Those of rooms that are far behind are not needed any more.
     constexpr size_t kMostModels = 200;
     if (models_.size() > kMostModels) close();
@@ -152,9 +161,11 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, in
         high = std::max(high, cell.height);
     };
     const auto look_at = [&](double left, double top, const Area& cell) {
-        graphics_.set_view(static_cast<float>(left), static_cast<float>(top), static_cast<float>(cell.width), static_cast<float>(cell.height),
-                           {cell.x, cell.y - above, cell.width, cell.height});
+        const Area on{cell.x, cell.y - Atlas::kCells, cell.width, cell.height};
+        empty_cell(graphics_, on, kGap);
+        graphics_.set_view(static_cast<float>(left), static_cast<float>(top), static_cast<float>(cell.width), static_cast<float>(cell.height), on);
     };
+    kept.begin();
     Area paint;  // that all chests share
     for (Stand& stand : stands) {
         stand.cell = {};
@@ -172,10 +183,12 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, in
         if (is_chest) {
             if (!paint_) paint_ = graphics_.add_texture(paint_chests());
             paint = stand.cell;
+            if (kept.keep(paint, 1)) continue;
             look_at(0, 0, paint);
             put_picture(graphics_, paint_, {0, 0, static_cast<float>(width), static_cast<float>(height)});
             continue;
         }
+        if (kept.keep(stand.cell, graphics_.picture_of(stand.drawing, stand.left, stand.top))) continue;
         look_at(stand.left, stand.top, stand.cell);
         graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
     }
@@ -189,8 +202,9 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     put(graphics_, "Stands", {static_cast<float>(stand.left + stand.spot.aside), static_cast<float>(stand.spot.y - back),
                               static_cast<float>(stand.spot.z + high)});
     put(graphics_, "Flat", {0, 0, static_cast<float>(stand.cell.x), static_cast<float>(stand.cell.y)});
-    if (how == kMirrored) graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
-    else graphics_.draw_mesh(model.mesh, 0, how == kSeen ? model.seen : model.solid, flat);
+    if (how == kSeen) graphics_.draw_mesh(model.mesh, 0, model.seen, flat);
+    else if (how == kShaded) graphics_.draw_mesh(model.mesh, model.solid_from, model.solid, flat);
+    else graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
 }
 
 }  // namespace beyond

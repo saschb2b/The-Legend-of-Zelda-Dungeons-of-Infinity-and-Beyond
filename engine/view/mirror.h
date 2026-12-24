@@ -1,5 +1,6 @@
 // What stands on a floor, upside down below its feet, for floors that mirror: water, puddles and polished stone. The shader of the
-// relief mixes it into them. There is one picture for each of the two floors, side by side on one canvas.
+// relief mixes it into them. There is one picture for each of the two floors, side by side on one canvas. Indoors it fades with the height of a
+// thing over the floor: polished stone is no mirror, and shows best what is close to it.
 //
 // In the two lighter qualities nothing mirrors but the puddles of the forest, and all they show is the castle far behind it.
 #pragma once
@@ -26,6 +27,7 @@ public:
 
 private:
     void draw_floor(const Frame& frame, bool upper);
+    bool is_seen(const Frame& frame, const Stand& stand) const;
     void draw_scenery(const Frame& frame, bool upper, double from, double to);
     void draw_body(const Frame& frame, bool upper, const Stand& stand);
     void draw_figure(const Frame& frame, const Stand& stand);
@@ -40,6 +42,7 @@ private:
     const RoomModels& rooms_;
     FarCastle castle_;
     bool has_floors_ = false;     // and not only the castle
+    float fades_ = 0;             // for every pixel of height
     int width_ = 0, height_ = 0;  // of the picture of one floor on the canvas
     int canvas_ = 0;
 };

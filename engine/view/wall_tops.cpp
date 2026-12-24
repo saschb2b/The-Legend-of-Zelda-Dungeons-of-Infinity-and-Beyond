@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/chance.h"
 #include "view/wall_faces.h"
 
 namespace beyond {
@@ -31,6 +32,16 @@ double WallFaces::leans_over(int column, int row, int side) const {
     return walls_.lies(next + side, row) || walls_.lies(next + side, row + 1) ? std::max(walls_.lean_aside() - 1, 0.0) : 0;
 }
 
+// Whether a ledge is wider than one tile, seen from where it ends.
+bool WallFaces::is_wide_ledge(int column, int row) const {
+    constexpr int kAround[][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+    for (const auto& [across, down] : kAround) {
+        if (!ends_top(column, row, column + across, row + down)) continue;
+        return (across && is_ledge(column - across, row)) || (down && is_ledge(column, row - down));
+    }
+    return true;
+}
+
 // Tops lose themselves in the dark, away from the floor. Those between two floors do not.
 double WallFaces::light_on_top(double column, double row) const {
     const int left = static_cast<int>(std::clamp<double>(std::floor(column), 0, walls_.width() - 1));
@@ -52,10 +63,70 @@ void WallFaces::add_top_piece(const Top& top, double left, double right, double 
     Corner quad[4];
     for (int i = 0; i < 4; i++) {
         const double column = i % 2 ? right : left, row = i / 2 ? lower : upper, along = (column - top.column) * kTile, over = (row - top.row) * kTile;
-        quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), 1,
-                         top.stones.x + (top.turned ? over : along) + kRoof, top.stones.y + (top.turned ? along : over));
+        const double at = top.turned ? over : along, beside = top.turned ? along : over;
+        if (top.brick.lit > 0) {
+            const Brick::Place on = top.brick.at(at / kTile, beside / kTile);
+            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), top.brick.lit,
+                             top.stones.x + on.u + kRoof + WallCourses::kPlain, top.stones.y + on.v);
+        } else {
+            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), 1, top.stones.x + at + kRoof, top.stones.y + beside);
+        }
     }
     add(steep_, quad);
+}
+
+WallFaces::Brick::Place WallFaces::Brick::at(double along, double beside) const {
+    constexpr double kFirst = 0.04, kAll = 0.92, kNoJoint = 0.16;
+    if (edge > 0) beside *= 1 - kNoJoint;
+    if (edge < 0) beside = kNoJoint + beside * (1 - kNoJoint);
+    return {kFirst + kAll * std::clamp(from + along * much, 0.0, 1.0), kFirst + kAll * std::clamp(beside, 0.0, 1.0)};
+}
+
+// The bricks of every other course lie half a brick further.
+WallFaces::Brick WallFaces::half_a_brick(int along, int course, int seed) {
+    constexpr double kLeast = 0.55, kMost = 0.69;
+    const int half = along + (course & 1);
+    Brick brick;
+    brick.from = 0.5 * (half & 1);
+    brick.lit = kLeast + (kMost - kLeast) * chance(half >> 1, course, seed);
+    return brick;
+}
+
+// The wall around a lower floor is as thick as the game draws it, and its bricks lie around that floor like those of the drawing. Where two of
+// its sides meet, a whole one covers a tile.
+WallFaces::Brick WallFaces::find_brick(int column, int row, bool& turned) const {
+    constexpr int kFar = 4, kSeed = 59;
+    int far = kFar + 1, aside = 0, down = 0;
+    for (int y = -kFar; y <= kFar; y++) {
+        for (int x = -kFar; x <= kFar; x++) {
+            const int here = std::max(std::abs(x), std::abs(y));
+            // Straight on is nearer than over a corner.
+            if (here > far || (here == far && std::abs(x) + std::abs(y) >= std::abs(aside) + std::abs(down)) || !walls_.has(column + x, row + y) || !drops(column + x, row + y)) continue;
+            far = here;
+            aside = x;
+            down = y;
+        }
+    }
+    if (far > kFar) far = 1, down = 1;  // it has no lower floor beside it
+    turned = std::abs(aside) > std::abs(down);
+    const int way = turned ? aside : down;
+    Brick brick = half_a_brick(turned ? row : column, far, kSeed + (turned ? column : row) + (way > 0 ? kFar : -kFar));
+    if (std::abs(aside) == std::abs(down)) brick.from = 0, brick.much = 1;
+    if (far == 1) brick.edge = way > 0 ? 1 : -1;
+    return brick;
+}
+
+// Between the large stones along both sides of a thick wall lie smaller ones, along the side that is nearest.
+WallFaces::Brick WallFaces::find_fill(int column, int row, bool& turned) const {
+    constexpr int kFar = 6, kSeed = 83;
+    const auto far = [&](int across, int down) {
+        for (int i = 1; i < kFar; i++) {
+            if (walls_.lies(column + across * i, row + down * i)) return i;
+        }
+        return kFar;
+    };
+    turned = std::min(far(-1, 0), far(1, 0)) < std::min(far(0, -1), far(0, 1));
+    return half_a_brick(turned ? row : column, turned ? column : row, kSeed);
 }
 
 // The level top of a wall. Its outer edges are cut back and broken.
@@ -69,13 +140,15 @@ void WallFaces::add_top(int column, int row) {
     const bool north = !open && missing(0, -1), south = missing(0, 1), west = missing(-1, 0), east = missing(1, 0);
     const double beside_west = low ? leaning(column - 1, row, Walls::kLowRise) / kTile : 0,
         beside_east = low ? leaning(column + 1, row, Walls::kLowRise) / kTile : 0;
-    // The slabs of a ledge lie along its edge.
-    const bool turned = open && (west || east) && !south;
+    // The slabs of a ledge lie along its edge. A wide one is laid like all other tops.
+    const bool is_brick = open ? has_bricks() : courses_ && courses_->has(CellGrid::kUpper), slabs = open && !is_brick && !is_wide_ledge(column, row);
+    bool turned = slabs && (west || east) && !south;
+    const Brick brick = !is_brick ? Brick{} : open ? find_brick(column, row, turned) : find_fill(column, row, turned);
     const Top top{column + (west ? cut : leans_over(column, row, -1) - beside_west),
                   column + 1 - (east ? cut : leans_over(column, row, 1) - beside_east), row + (north ? cut : 0),
                   row + 1 - (south ? cut : 0),
                   walls_.base() + (open ? 0 : rise_of(column, row)), column, row,
-                  open ? WallStones::ledge(turned ? row : column) : WallStones::top(column, row), turned};
+                  is_brick ? WallStones::colour(open ? WallStones::kOfSides : WallStones::kOfTops) : slabs ? WallStones::ledge(turned ? row : column) : WallStones::top(kind_, column, row), turned, brick};
     const double left = top.left + (west ? kEdge : 0), right = top.right - (east ? kEdge : 0);
     const double upper = top.top + (north ? kEdge : 0), lower = top.bottom - (south ? kEdge : 0);
     // Where only the next tile over the corner is missing, a corner of this one is.

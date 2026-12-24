@@ -53,8 +53,8 @@ class Loader:
                              WGETRC=str(settings))
         self.command = [str(self.build / 'test_system_download')]
 
-    def load(self, address, first=0, seconds=0, **settings):
-        command = [*self.command, address, str(first), str(seconds)]
+    def load(self, address, first=0, seconds=0, proof='', **settings):
+        command = [*self.command, address, str(first), str(seconds), *proof.split()]
         run = subprocess.run(command, env=dict(self.settings, **settings), capture_output=True, timeout=120, text=True, errors='replace')
         if run.returncode != 0:
             return {'problem': f'ended with {run.returncode}: {run.stderr}', 'count': 0, 'size': 0, 'checksum': ''}
@@ -101,11 +101,14 @@ def try_loader(loader, server, contents):
     expect('500', f'{https}/error=500/file', 'not there', size=0, count=0)
     expect('broken off', f'{https}/cut=500000/file', 'broken off', count=500_000)
     expect('broken off after the middle', f'{https}/cut=5/file', 'broken off', first=0 if small else 1_000_000, count=5)
-    proven = loader.load(f'{https}/file')['proven']
-    check(proven != small, f'{loader.name}: whether it proves who answers: {proven}')
-    if small:  # some look at the certificate and some do not
-        result = loader.load(f'{tomorrow}/file')
-        check(result['problem'] in ('none', 'no answer') and not result['proven'], f'{loader.name}, a certificate of tomorrow: {result}')
+    for proof, proven in (('', not small), ('any', False)):
+        result = loader.load(f'{https}/file', proof=proof)
+        check(result['problem'] == 'none' and result['proven'] == proven, f'{loader.name}: whether it proves who answers: {result}')
+    expect('a certificate of tomorrow that need not be right', f'{tomorrow}/file', 'none', proof='any')
+    expect('the same from the middle, led to another address', f'{tomorrow}/away/file', 'none', first=2_000_000, proof='any')
+    expect('led away from https without a proof', f'{tomorrow}/plain/file', 'not there', size=0, count=0, proof='any')
+    if small:  # it takes any certificate and says that nothing is proven
+        expect('a certificate of tomorrow', f'{tomorrow}/file', 'none')
         expect('a server that says nothing', f'{https}/silent/file', 'no answer', size=0, count=0)
     else:
         expect('a certificate of tomorrow', f'{tomorrow}/file', 'certificate', size=0, count=0)

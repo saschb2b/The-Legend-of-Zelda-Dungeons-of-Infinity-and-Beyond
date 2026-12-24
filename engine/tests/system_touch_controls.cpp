@@ -64,9 +64,10 @@ void check_places(const TouchScreen& screen) {
     check(touch.upright() == (screen.width <= screen.height), name + ": upright or not");
     check(game.x >= 0 && game.y >= 0 && game.x + game.width <= screen.width && game.y + game.height <= screen.height,
           name + ": the game's part lies in the window");
-    check(std::abs(game.width * 9 - game.height * 16) <= 16, name + ": the game has 16:9");
+    const int across = touch.upright() ? 4 : 16, down = touch.upright() ? 3 : 9;
+    check(std::abs(game.width * down - game.height * across) <= across, name + ": the game has " + std::to_string(across) + ":" + std::to_string(down));
     check(std::abs(screen.width - game.width - 2 * game.x) <= 1, name + ": the game is in the middle");
-    if (touch.upright()) return;
+    if (touch.upright() && screen.height < 1.6f * static_cast<float>(screen.width)) return;  // there the buttons need the room
     check(game.width == screen.width || game.height == screen.height, name + ": the game is as large as possible");
 }
 
@@ -94,7 +95,8 @@ void check_all_places() {
     }
 }
 
-// Where Chrome 159 put the website's buttons.
+// Where Chrome 159 put the website's buttons. There the game had 16:9 also in an upright window. It is higher here, and half of what it
+// grew by moves them down.
 void check_places_of_website() {
     struct Case {
         TouchScreen screen;
@@ -128,7 +130,8 @@ void check_places_of_website() {
         touch.set_screen(one.screen);
         const auto compare = [&](Controls::Control control, const float (&expected)[4]) {
             const Controls::Shape& shape = touch.shape(control);
-            const float is[] = {shape.x, shape.y, shape.width, shape.height};
+            const float lower = touch.upright() ? (3 / 4.0f - 9 / 16.0f) / 2 * static_cast<float>(one.screen.width) : 0;
+            const float is[] = {shape.x, shape.y - lower, shape.width, shape.height};
             for (int i = 0; i < 4; i++) {
                 if (std::fabs(is[i] - expected[i]) <= 0.4f * one.screen.density) continue;
                 check(false, name_of(one.screen) + ": " + kNames[control] + ", number " + std::to_string(i) + ": " +

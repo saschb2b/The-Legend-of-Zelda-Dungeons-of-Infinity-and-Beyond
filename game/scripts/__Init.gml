@@ -35,7 +35,7 @@ function Data_InitGlobals(){
 	global.RoomSizeIndex[2][2] = RoomSize._2x2;
 
 	//Lighting map for village level.
-	global.VillageLightingMap[0] = [1, 1, 1, 1, 0, 0, 0, 0];
+	global.VillageLightingMap[0] = [1, 1, 1, 1, 1, 0, 0, 0]; //the arcade's hall is the fifth
 	global.VillageLightingMap[1] = [1, 1, 1, 1, 0, 0, 1, 1];
 	global.VillageLightingMap[2] = [1, 0, 0, 0, 0, 0, 0, 1];
 	global.VillageLightingMap[3] = [1, 0, 0, 0, 0, 0, 0, 1];

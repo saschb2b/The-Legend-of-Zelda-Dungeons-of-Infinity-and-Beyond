@@ -60,7 +60,6 @@ const Effects::Kind Effects::kKinds[] = {
     {"oEnemy_Fireball", &Effects::watch_fire_ball},
     {"oEnemy_Fireball2", &Effects::watch_fire_dart},
     {"oRedBall", &Effects::watch_red_ball},
-    {"oRedBallTail", nullptr},
     {"oBeam", &Effects::watch_half_moon},
     {"oArrow", &Effects::watch_arrow},
     {"oEnemy_Zirro_Bomb", &Effects::watch_falling_bomb},
@@ -96,16 +95,44 @@ const Effects::Kind Effects::kKinds[] = {
     {"oBoomerang", &Effects::watch_boomerang},
     {"oHookshot", &Effects::watch_hookshot},
     {"oRodCharger", &Effects::watch_rod_charger},
+    {"oOrb", &Effects::watch_orb, 0, &Effects::leave_orb},
     {"oIceTower", &Effects::watch_ice_tower},
     {"oIceShard", &Effects::watch_ice_shard, 0, &Effects::leave_ice_shard},
     {"oEnemy_BuzzBlob", &Effects::watch_shocker},
     {"oEnemy_Bari", &Effects::watch_shocker, 1},
+    {"oWaterSplash", &Effects::watch_water_splash},
+    {"oZora", &Effects::watch_zora},
+    {"oZoraSplash", &Effects::watch_zora_splash},
+    {"oZora_SplashLarge", &Effects::watch_great_splash},
+    {"oEnemy_Kyameron_Emitter", &Effects::watch_water_source},
+    {"oEnemy_Kyameron_Moving", &Effects::watch_water_ball},
+    {"oEnemy_Kyameron_Exploding", &Effects::watch_water_burst},
+    {"oBoss_Armos", &Effects::watch_great_statue},
+    {"oBoss_Lanmola_Dirt1", &Effects::watch_heaving_sand},
+    {"oBoss_Lanmola_Dirt2", &Effects::watch_heaving_sand, 1},
+    {"oBoss_Lanmola_DirtSplash", &Effects::watch_sand_fountain},
+    {"oBoss_Lanmola_Rock", &Effects::watch_rolling_rock, 0, &Effects::leave_rolling_rock},
+    {"oBoss_Moldorm", &Effects::watch_tower_worm},
+    {"oAghanim_EnergyBall", &Effects::watch_energy_ball},
+    {"oAghanim_NewBlueBall", &Effects::watch_energy_ball, 1},
+    {"oAghanim_GravityBall", &Effects::watch_gravity_ball},
+    {"oAghanim_MorphBall", &Effects::watch_dark_ball},
+    {"oLinkRevive", &Effects::watch_revival},
+    {"oCrystalEnd", &Effects::watch_last_crystals},
     {"oCastleWallDoor", &Effects::watch_wall_door},
+    {"oCurtain", &Effects::watch_curtain},
+    {"oKeyBlock", &Effects::watch_key_block, 0, &Effects::leave_key_block},
+    {"oFloorSwitch", &Effects::watch_floor_switch},
     {"oRainDrop", nullptr},
     {"oRainSplash", nullptr},
     {"oLeaf_Outside", nullptr},
     {"oLeaf_Inside", &Effects::watch_leaf},
 };
+
+// What the game hides in the dark must not give itself away by a light of ours: whoever hurts, and whatever can be found. With all their
+// descendants.
+const char* const Effects::kSecret[] = {"oEnemy", "oEnemy_Fireball", "oEnemy_Fireball2", "oRedBall", "oBeam", "oEnemy_Zirro_Bomb", "oItem", "oSwitch",
+                                        "oWarp", "oFairy_Health", "oFairy_Queen", "oRodCharger"};
 
 Effects::Known::Known(Names& names)
     : paused(names.number("Paused")), foot(names.number("y_base")), height(names.number("z")), index(names.number("Index")),
@@ -113,19 +140,40 @@ Effects::Known::Known(Names& names)
       high(names.number("H")), size(names.number("Size")), type(names.number("Type")), weapon(names.number("Hit_LinkWeaponClass")),
       hit_across(names.number("Hit_DirX")), hit_down(names.number("Hit_DirY")), shooting(names.number("Shooting")),
       ray_x(names.number("LaserPointsX")), ray_y(names.number("LaserPointsY")), visible(names.number("Visible")), spawning(names.number("Spawning")),
-      spawn_type(names.number("SpawnType")), burns(names.number("FireLit")) {}
+      spawn_type(names.number("SpawnType")), burns(names.number("FireLit")), in_water(names.number("InWater")),
+      energy_palette(names.number("EnergyBall_PalIndex")), crystal_x(names.number("Cx")), crystal_y(names.number("Cy")),
+      crystal_z(names.number("Cz")), crystal_visible(names.number("CVisible")), crystals_begin(names.number("Start")),
+      meets_across(names.number("WallCollide_X")), meets_down(names.number("WallCollide_Y")), revealed(names.number("Revealed")),
+      unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
+      beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")) {}
 
 Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting)
-    : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone), storm_(rooms) {
+    : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone),
+      secret_(world.game.objects.size(), false), storm_(rooms), life_(rooms) {
     for (size_t kind = 0; kind < std::size(kKinds); kind++) {
         const int ancestor = find_object(world.game, kKinds[kind].object);
         for (size_t object = 0; ancestor >= 0 && object < kinds_.size(); object++) {
             if (world.lists.is_a(static_cast<int>(object), ancestor)) kinds_[object] = static_cast<uint8_t>(kind);
         }
     }
+    for (const char* const name : kSecret) {
+        const int ancestor = find_object(world.game, name);
+        for (size_t object = 0; ancestor >= 0 && object < secret_.size(); object++) {
+            if (world.lists.is_a(static_cast<int>(object), ancestor)) secret_[object] = true;
+        }
+    }
     link_ = find_object(world.game, "oLink");
+    ray_hit_ = find_object(world.game, "oBeamosHit");
     medallion_ = find_object(world.game, "oMedallion");
-    queen_ = find_object(world.game, "oFairy_Queen");
+    message_ = find_object(world.game, "oDialogueBox");
+    constexpr const char* kShowing[kShows] = {"oMedallion", "oFairy_Queen", "oZora", "oLinkDeath"};
+    for (int i = 0; i < kShows; i++) shows_[i] = find_object(world.game, kShowing[i]);
+    waterfall_ = find_object(world.game, "oWaterfall");
+    pond_ = find_object(world.game, "oGemPondWater");
+    magician_ = find_object(world.game, "oBoss_Aghanim");
+    splash_sprite_ = find_sprite(world.game, "sZora_Splash2");
+    wakings_[0] = find_sprite(world.game, "sZora_Waking1");
+    wakings_[1] = find_sprite(world.game, "sZora_Waking2");
     cape_ = find_object(world.game, "oCape");
     campfire_ = find_object(world.game, "oSaveTentFire");
     for (int sword = 0; sword < kSwords; sword++) swords_[sword] = find_sprite(world.game, "sSword" + std::to_string(sword));
@@ -139,6 +187,7 @@ Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const 
 void Effects::open(Quality quality, const Pixels& noise) {
     quality_ = quality;
     storm_.open(quality, noise);
+    life_.open(quality);
     particles_.allow(kMost[static_cast<int>(quality)]);
     leaves_.allow(many(60));
 }
@@ -155,6 +204,7 @@ void Effects::clear() {
     glows_.clear();
     lamps_.clear();
     storm_.clear();
+    life_.clear();
     player_ = {};
     player_does_ = 0;
 }
@@ -164,10 +214,10 @@ bool Effects::is_still() const {
     return read_number(world_.scripts.globals().find(known_.paused), 0) > 0.5 && !shows_something();
 }
 
-// A medallion, the queen of the fairies, the fire before his tent, or what he finds in a chest and holds up.
+// A medallion, the queen of the fairies, Zora, how he dies and comes back, the fire before his tent, or what he finds in a chest and holds up.
 bool Effects::shows_something() const {
     constexpr int kOpensChest = 8, kHoldsUp = 9;  // LinkState
-    if ((medallion_ >= 0 && world_.first(medallion_)) || (queen_ >= 0 && world_.first(queen_))) return true;
+    if (std::any_of(shows_, shows_ + kShows, [&](int object) { return object >= 0 && world_.first(object); })) return true;
     Instance* const campfire = campfire_ >= 0 ? world_.first(campfire_) : nullptr;
     if (campfire && read_number(campfire->find(known_.burns), 0) > 0.5) return true;
     Instance* const link = world_.first(link_);
@@ -175,11 +225,14 @@ bool Effects::shows_something() const {
     return state == kOpensChest || state == kHoldsUp;
 }
 
-void Effects::begin(int64_t steps) {
+void Effects::begin(int64_t steps, const TiltedCamera& camera) {
     constexpr int64_t kMostSteps = 8;  // after a long wait nothing has to catch up
+    camera_ = camera;
     is_still_ = is_still();
     elapsed_ = steps_ == 0 ? 0 : static_cast<int>(std::clamp<int64_t>(steps - steps_, 0, kMostSteps));
     passed_ = is_still_ ? 0 : elapsed_;
+    // Or else whoever talks after a blow stands in smoke that does not move
+    flown_ = message_ >= 0 && world_.first(message_) ? elapsed_ : passed_;
     steps_ = steps;
     if (rooms_.place() != place_) {
         particles_.fade(kAfterRoom);
@@ -190,6 +243,12 @@ void Effects::begin(int64_t steps) {
     pieces_.clear();
     shown_.clear();
     for (Sight& sight : sights_) sight.seen = false;
+    ponds_.clear();
+    if (pond_ < 0) return;
+    world_.lists.each(pond_, [&](Instance& pond) {
+        const double wide = read_number(pond.find(known_.wide), 0), high = read_number(pond.find(known_.high), 0);
+        ponds_.push_back({static_cast<float>(pond.x), static_cast<float>(pond.y), static_cast<float>(pond.x + wide), static_cast<float>(pond.y + high)});
+    });
 }
 
 Effects::Sight& Effects::find_sight(Instance& instance) {
@@ -212,11 +271,13 @@ void Effects::describe(Instance& instance, const Stand& stand, Sight& sight) con
     sight.aside = stand.spot.aside;
     sight.foot = stand.spot.foot;
     sight.row = stand.spot.y;
+    sight.order = stand.spot.order;
     // What stands is as far from the row of its foot on the floor as in the flat picture.
     sight.x = instance.x + stand.spot.aside;
     sight.y = stand.spot.y + instance.y - stand.spot.foot;
     sight.z = stand.spot.z;
     sight.rests = !stand.type;
+    sight.armed = stand.type && stand.type->armed;
     sight.depth.low = stand.low;
     sight.depth.tall = stand.tall;
     sight.depth.level = static_cast<uint8_t>(stand.level == kLevelHighest ? kLevelHighest : stand.low ? kLevelLower : kLevelUpper);
@@ -235,14 +296,15 @@ bool Effects::see(Instance& instance, const Stand& stand) {
     describe(instance, stand, sight);
     sight.seen = true;
     sight.instance = &instance;
+    if (secret_[static_cast<size_t>(instance.object)]) shown_part_ = shown_there(at(sight, instance.x, instance.y));
     sight.wanted = (this->*kKinds[kind].watch)(sight);
+    shown_part_ = 1;
     sight.instance = nullptr;
     return sight.wanted;
 }
 
 bool Effects::see_at_rest(Instance& instance) {
-    const uint8_t kind = kinds_[static_cast<size_t>(instance.object)];
-    if (kind == kNone || (kKinds[kind].watch != &Effects::watch_leaf && kKinds[kind].watch != &Effects::watch_sparkle)) return true;
+    if (kinds_[static_cast<size_t>(instance.object)] == kNone) return true;
     Stand stand;
     stand.low = rooms_.is_low(instance.x, instance.y);
     stand.level = stand.low ? kLevelLower : kLevelUpper;
@@ -251,7 +313,7 @@ bool Effects::see_at_rest(Instance& instance) {
     return see(instance, stand);
 }
 
-void Effects::end(const std::vector<Stand>& stands, const Lighting& lighting, const TiltedCamera& camera, int64_t time) {
+void Effects::end(const std::vector<Stand>& stands, int64_t time) {
     const float pictures = static_cast<float>(time % 100000);
     for (size_t i = 0; i < sights_.size(); i++) {
         const Leave leave = kKinds[kinds_[static_cast<size_t>(sights_[i].object)]].leave;
@@ -259,28 +321,43 @@ void Effects::end(const std::vector<Stand>& stands, const Lighting& lighting, co
     }
     sights_.erase(std::remove_if(sights_.begin(), sights_.end(), [](const Sight& sight) { return !sight.seen; }), sights_.end());
     open_walls();
+    follow_waterfalls();
     Instance* const link = world_.first(link_);
     follow_player(link);
     if (link && cape_ >= 0 && world_.first(cape_)) follow_cape(*link);
-    if (medallion_ >= 0 && world_.first(medallion_)) follow_medallion(camera);
+    if (medallion_ >= 0 && world_.first(medallion_)) follow_medallion();
     else storm_of_fire_ = 0;
-    for (int i = 0; i < elapsed_; i++) particles_.step({&ground, this}, {lighting.mood().wind, pictures}, is_still_);
-    for (Glow& glow : glows_) glow.age += passed_;
-    bands_.step(passed_, pieces_);
+    for (int i = 0; i < elapsed_; i++) particles_.step({&ground, this, &water}, {lighting_.mood().wind, pictures}, flown_ == 0);
+    for (Glow& glow : glows_) glow.age += flown_;
+    bands_.step(flown_, pieces_);
     move_bolts();
     const int facing = link ? read_whole(link->find(known_.facing), 0) : 0;
-    storm_.step({camera, pictures, passed_, lighting, stands, link, facing});
-    if (storm_.falls()) blow_leaves(camera, pictures);
+    storm_.step({camera_, pictures, passed_, lighting_, stands, link, facing});
+    if (storm_.falls()) blow_leaves(pictures);
     dry(link, stands, facing);
+    live(stands, link, pictures);
     glows_.erase(std::remove_if(glows_.begin(), glows_.end(), [](const Glow& glow) { return glow.age >= glow.life; }), glows_.end());
     lamps_.clear();
     for (const Glow& glow : glows_) {
         const float rest = 1 - static_cast<float>(glow.age) / static_cast<float>(glow.life);
         Lamp lamp = glow.lamp;
-        lamp.colour = lamp.colour * (rest * (2 - rest));
+        const float opened = glow.opens > 0 ? std::min(static_cast<float>(glow.age) / glow.opens, 1.0f) : 1;
+        lamp.colour = lamp.colour * (rest * (2 - rest) * opened);
         lamp.halo *= rest;
         lamps_.push_back({glow.name, lamp, glow.weight * rest});
     }
+}
+
+void Effects::live(const std::vector<Stand>& stands, const Instance* link, float time) {
+    Life::Now now{camera_, lighting_, stands, time, flown_};
+    now.has_link = link != nullptr;
+    now.link_x = link ? static_cast<float>(link->x) : 0;
+    now.link_y = link ? static_cast<float>(link->y) : 0;
+    now.ground = {&ground, this, &water};
+    life_.step(now);
+    shown_.insert(shown_.end(), life_.particles().begin(), life_.particles().end());
+    shown_.insert(shown_.end(), life_.shown().begin(), life_.shown().end());
+    pieces_.insert(pieces_.end(), life_.pieces().begin(), life_.pieces().end());
 }
 
 // The floor for what falls: over a hole there is none.
@@ -289,13 +366,24 @@ float Effects::ground(const void* self, float x, float y, bool& low) {
     const RoomModels& rooms = static_cast<const Effects*>(self)->rooms_;
     low = low || rooms.is_low(x, y);
     const float high = static_cast<float>(rooms.height_at(x, y, low)), floor = low ? kLowerFloor : 0;
-    return high <= floor + 0.5f && !rooms.has_floor(x, y) ? kNothing : high;
+    return high <= floor + 0.5f && !rooms.has_floor(x, y) && !rooms.has_liquid(x, y) ? kNothing : high + static_cast<float>(rooms.ground_at(x, y, low));
+}
+
+bool Effects::water(const void* self, float x, float y, Colour& ring) {
+    const Effects& effects = *static_cast<const Effects*>(self);
+    if (!effects.is_water(x, y)) return false;
+    Particle place;
+    place.x = x;
+    place.y = y;
+    ring = effects.water_of(place) * effects.shown_there(place);
+    return true;
 }
 
 double Effects::read(const Sight& sight, Name name, double otherwise) const { return read_number(sight.instance->find(name), otherwise); }
 
 void Effects::add(Particle particle, float matters) {
     particle.waits = !is_still_;  // what appears while the game waits does not wait with it
+    if (particle.light != Particle::kLit) particle.strength *= shown_part_;
     particles_.add(particle, matters);
 }
 
@@ -316,9 +404,11 @@ Particle Effects::at(const Sight& sight, double x, double y, double up) const {
     return particle;
 }
 
-Particle Effects::on(const Sight& sight, double x, double y) const {
-    Particle particle = at(sight, x, sight.foot);
-    particle.z += static_cast<float>(sight.foot - y) * static_cast<float>(kSolidRise);
+Particle Effects::over(const Sight& sight, double x, double y, double pixels) const {
+    Particle particle = at(sight, x, y);
+    const TiltedCamera::Above place = camera_.above(particle.x, particle.y, particle.z, pixels);
+    particle.x = static_cast<float>(place.x);
+    particle.z = static_cast<float>(place.z);
     return particle;
 }
 

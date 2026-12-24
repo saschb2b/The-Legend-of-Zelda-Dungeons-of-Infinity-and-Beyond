@@ -13,6 +13,7 @@ function NovaPicture_Init() {
     Status = NovaStatus_New();
     Sides = NovaSides_New();
     PlaceAbove = undefined;
+    PlaceFloor = -1;
     Over = undefined;
     Prices = {motion: NovaUI_NewMotion(), time: current_time};
     Alerts = NovaAlert_New();
@@ -36,6 +37,11 @@ function NovaPicture_Free() {
     NovaStatus_Free();
     if (surface_exists(Message.light)) surface_free(Message.light);
     display_set_gui_maximise(-1, -1);
+}
+
+// Whether the room goes away: a circle closes around him, he goes down the stairs, or he dies. What is written beside things goes with them
+function NovaPicture_RoomGoes() {
+    return global.FadeOut || global.RoomFadeBlackOut || instance_exists(oLinkDeath) || (instance_exists(oLink) && oLink.DescendingPhase > 0);
 }
 
 function NovaPicture_Draw() {
@@ -114,7 +120,8 @@ function NovaPicture_Draw() {
     // Over the HD-2D picture everything is made of NovaUI's glass and letters
     var ends = NovaEnd_Comes();
     if (NovaHD_On()) {
-        NovaPrices_Draw(layout, !global.ArcadeVP_Show && !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap));
+        var things = !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap) && !NovaPicture_RoomGoes();
+        NovaPrices_Draw(layout, !global.ArcadeVP_Show && things);
         NovaPassing_Draw(layout, strip && !ends && !travel && !modal && !NovaStatusCovers());
         NovaSides_Draw(layout, status && !ends, !modal && !global.ArcadeVP_Show);
         NovaStatus_Draw(layout, strip && !ends);
@@ -148,6 +155,7 @@ function NovaPicture_Draw() {
     if (NovaHD_On()) with (oSaveTent) if (alarm[0] > 0) NovaSaved_DrawSaving(layout, alarm[0]);
     with (oSave) NovaSaved_DrawOver();
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
+    if (!instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap)) NovaDevice_ShowPlace();
 
 }
 

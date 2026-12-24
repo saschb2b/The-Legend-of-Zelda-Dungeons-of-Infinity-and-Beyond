@@ -37,7 +37,7 @@ Vector way_at_end(const Part* parts, int pieces, int at, bool at_last, const Alo
 
 void ShapeMaker::add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer) {
     if (length(cross(d.at - a.at, c.at - b.at)) < 0.003) return;
-    Face face{{a, b, c, d}, matter, layer, -1, -1, 0, 0};
+    Face face{{a, b, c, d}, matter, layer, layer_, -1, -1, 0, 0};
     for (const Point& point : face.corners) {
         face.facing = std::max(face.facing, dot(point.normal, kEye));
         face.below = std::max(face.below, dot(point.normal, kEyeBelow));
@@ -220,13 +220,18 @@ void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
     constexpr int kAround = 6;
     const Vector way = unit(spike.tip - spike.foot), aside = unit(cross(way, {0, 0, 1})), up = cross(aside, way);
     const double slope = (spike.radius - spike.end) / length(spike.tip - spike.foot);
-    const auto point = [&](int number, bool at_tip) {
+    const double below = matter == Matter::kBlade ? 0.08 : 0.25;  // so much light is missing at its sides. Polished steel is hardly darker there
+    const auto out_at = [&](double number) {
         const double angle = kQuarter * 4 * number / kAround;
-        const Vector out = aside * std::cos(angle) + up * std::sin(angle);
-        const Spot& shows = at_tip ? spike.to : spike.from;
-        return Point{at_tip ? spike.tip + out * spike.end : spike.foot + out * spike.radius, unit(out + way * slope), 0.75 + 0.25 * out.z, shows.column, shows.row};
+        return aside * std::cos(angle) + up * std::sin(angle);
     };
-    for (int i = 0; i < kAround; i++) add(point(i, true), point(i + 1, true), point(i, false), point(i + 1, false), matter, layer);
+    const auto point = [&](int side, int number, bool at_tip) {
+        const Vector out = out_at(number), faces = spike.cut ? out_at(side + 0.5) : out;
+        const Spot& shows = at_tip ? spike.to : spike.from;
+        return Point{at_tip ? spike.tip + out * spike.end : spike.foot + out * spike.radius, unit(faces + way * slope),
+                     spike.cut ? 0.80 - 0.20 * faces.x : 1 - below + below * out.z, shows.column, shows.row};
+    };
+    for (int i = 0; i < kAround; i++) add(point(i, i, true), point(i, i + 1, true), point(i, i, false), point(i, i + 1, false), matter, layer);
 }
 
 // --- All together ----------------------------------------------------------------------------------------------------
@@ -263,16 +268,18 @@ void ShapeMaker::put(const Face& face, std::vector<Corner>& to) const {
 
 void ShapeMaker::finish() {
     constexpr double kAway = -0.05;  // of something round one sees a little of the pieces that already turn away
-    const auto sort = [&](double towards_z) {
+    // Who looks up from below sees what stands on something behind it.
+    const auto sort = [&](int way, double towards_z) {
         std::stable_sort(faces_.begin(), faces_.end(), [=](const Face& a, const Face& b) {
+            if (a.stands != b.stands) return way * a.stands < way * b.stands;
             return a.layer != b.layer ? a.layer < b.layer : a.y * kTowardsY + a.z * towards_z < b.y * kTowardsY + b.z * towards_z;
         });
     };
-    sort(-kTowardsZ);
+    sort(-1, -kTowardsZ);
     for (const Face& face : faces_) {
         if (face.below > kAway) put(face, to_.mirrored);
     }
-    sort(kTowardsZ);
+    sort(1, kTowardsZ);
     for (const Face& face : faces_) put(face, face.facing > kAway ? to_.seen : to_.behind);
 }
 

@@ -38,6 +38,11 @@ public:
     double rest() const { return rest_; }
     // Whether the picture that belongs to these steps may have to be shown again.
     bool repeats() const { return !called_ && (trying_ || steps_per_refresh() < 0.99); }
+    // The display's refreshes per second, for messages: as the system reports them. A browser does not, so there it is the highest rate at
+    // which it has called us regularly, because a slow device misses some of them. 0 if nobody knows.
+    double refresh_rate() const { return called_ ? called_at_best_ : reported_ > 0 ? 1 / reported_ : 0; }
+    // A picture that comes so many seconds after the one before is late: more than half a refresh later than such a display wants it.
+    double late_after() const;
 
     // --- The time that the game sees -----------------------------------------------------------------------------------------
     // From now on the game's time is the number of its steps, so that a test always gives the same result.
@@ -65,6 +70,7 @@ private:
     double base_ = 1.0 / 60;    // the same if the report was wrong
     double period_ = 1.0 / 60;  // the same exactly, always close to base_
     bool called_ = false;       // by the display
+    double called_at_best_ = 0;  // so many times a second
 
     // When the display does not set the pace, or not yet, steps are due by the time. From time to time the clock then tries
     // whether it does after all.

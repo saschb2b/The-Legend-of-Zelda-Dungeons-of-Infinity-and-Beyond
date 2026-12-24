@@ -8,7 +8,7 @@ struct Engine;
 
 // At the start: begins to measure, and with what suited the last time.
 void recall_quality(Engine& engine);
-// After every picture. Writes only if there is something new.
+// After every picture. Writes only if there is something new, and tells the log what is drawn now.
 void keep_quality(Engine& engine);
 
 }  // namespace beyond

@@ -13,6 +13,8 @@
 
 namespace beyond {
 
+using GlText = const uint8_t*;  // the lists below need one word for it
+
 // clang-format off
 #define BEYOND_GL_FUNCTIONS(X) \
     X(void, ActiveTexture, (uint32_t unit)) \
@@ -54,6 +56,7 @@ namespace beyond {
     X(void, GetProgramiv, (uint32_t program, uint32_t what, int* value)) \
     X(void, GetShaderInfoLog, (uint32_t shader, int room, int* length, char* text)) \
     X(void, GetShaderiv, (uint32_t shader, uint32_t what, int* value)) \
+    X(beyond::GlText, GetString, (uint32_t what)) \
     X(int, GetUniformLocation, (uint32_t program, const char* name)) \
     X(void, LinkProgram, (uint32_t program)) \
     X(void, PixelStorei, (uint32_t what, int value)) \
@@ -62,6 +65,7 @@ namespace beyond {
     X(void, ShaderSource, (uint32_t shader, int count, const char* const* texts, const int* lengths)) \
     X(void, TexImage2D, (uint32_t target, int level, int form, int width, int height, int border, uint32_t format, uint32_t type, const void* pixels)) \
     X(void, TexParameteri, (uint32_t target, uint32_t what, int value)) \
+    X(void, TexSubImage2D, (uint32_t target, int level, int x, int y, int width, int height, uint32_t format, uint32_t type, const void* pixels)) \
     X(void, Uniform1fv, (int place, int count, const float* values)) \
     X(void, Uniform2fv, (int place, int count, const float* values)) \
     X(void, Uniform3fv, (int place, int count, const float* values)) \
@@ -87,6 +91,13 @@ struct OpenGL {
     // Fills all pointers. Gives nullptr, or the name of a function that is missing.
     const char* load(Find find);
 
+    // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
+    bool on_the_side = false;
+
+    // Take a translated program out and put it in again (OES_get_program_binary). Not every system has them.
+    void(BEYOND_GL_CALL* GetProgramBinary)(uint32_t program, int room, int* length, uint32_t* format, void* code) = nullptr;
+    void(BEYOND_GL_CALL* ProgramBinary)(uint32_t program, uint32_t format, const void* code, int length) = nullptr;
+
     // Whether shaders get the colours of textures in 32 bits a number. Else the driver may choose 16, which is faster and changes a
     // colour by one step now and then. Only pictures that are compared with GameMaker's need it.
     bool fine_colours = false;
@@ -109,8 +120,10 @@ constexpr uint32_t kArrayBuffer = 0x8892, kIndexBuffer = 0x8893, kStreamDraw = 0
 constexpr uint32_t kFramebuffer = 0x8D40, kColourAttachment = 0x8CE0, kFramebufferComplete = 0x8CD5, kFramebufferBinding = 0x8CA6;
 constexpr uint32_t kColourBuffer = 0x4000;
 constexpr uint32_t kFragmentShader = 0x8B30, kVertexShader = 0x8B31, kCompileStatus = 0x8B81, kLinkStatus = 0x8B82,
-                   kActiveUniforms = 0x8B86;
-constexpr uint32_t kUnpackAlignment = 0x0CF5, kPackAlignment = 0x0D05, kMaxTextureSize = 0x0D33;
+                   kActiveUniforms = 0x8B86, kIsTranslated = 0x91B1,  // the last one only with a system that translates on the side,
+                   kProgramLength = 0x8741, kProgramFormats = 0x87FE;                           // and these with one that gives programs out
+constexpr uint32_t kVendor = 0x1F00, kRenderer = 0x1F01, kVersion = 0x1F02, kExtensions = 0x1F03;
+constexpr uint32_t kUnpackAlignment = 0x0CF5, kPackAlignment = 0x0D05, kMaxTextureSize = 0x0D33, kMaxCornerTextures = 0x8B4C, kMaxTextures = 0x8B4D;
 constexpr uint32_t kFloat2 = 0x8B50, kFloat3 = 0x8B51, kFloat4 = 0x8B52, kInt1 = 0x1404, kInt2 = 0x8B53, kInt3 = 0x8B54,
                    kInt4 = 0x8B55, kBool = 0x8B56, kBool2 = 0x8B57, kBool3 = 0x8B58, kBool4 = 0x8B59, kSampler2D = 0x8B5E;
 }  // namespace gl

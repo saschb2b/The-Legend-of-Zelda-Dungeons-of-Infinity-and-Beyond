@@ -179,6 +179,15 @@ const TouchScreen& Window::touch_screen() {
     return touch_screen_;
 }
 
+void Window::turn_phone() {
+    int across = 0, down = 0;
+    SDL_GetWindowSize(window_, &across, &down);
+    SDL_SetWindowSize(window_, down, across);
+    std::swap(settings_.touch.left, settings_.touch.top);
+    std::swap(settings_.touch.right, settings_.touch.bottom);
+    measure();
+}
+
 // Pixels for one of the units that phones and web pages count in. Android and Windows give all sizes in pixels and say the display's
 // density extra, on other systems SDL's units are those.
 float Window::density() const {

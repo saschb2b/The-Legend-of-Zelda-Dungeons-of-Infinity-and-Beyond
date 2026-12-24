@@ -12,7 +12,8 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).absolute().parents[1] / 'compiler'))
+# First, because a tool beside this one is called kinds.py, too
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / 'compiler'))
 
 import asset_names  # noqa: E402
 import compile as compiler

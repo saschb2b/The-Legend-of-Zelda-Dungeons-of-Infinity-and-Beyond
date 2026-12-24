@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "view/wall_styles.h"
+
 namespace beyond {
 
 namespace {
@@ -118,11 +120,19 @@ void Walls::mark_blocks(const CellGrid& grid, uint16_t mask, uint16_t value, Mar
     }
 }
 
+template <typename Each>
+void Walls::each_beside(size_t tile, Each&& each) const {
+    const size_t line = static_cast<size_t>(width_), column = tile % line;
+    if (column > 0) each(tile - 1);
+    if (column + 1 < line) each(tile + 1);
+    if (tile >= line) each(tile - line);
+    if (tile + line < tiles_.size()) each(tile + line);
+}
+
 // The game paints the sides of a pit around it, like walls that lie flat. Upright they stand below the edge of the floor or the wall behind
 // them, and all that they have covered is open.
 void Walls::open_shafts(CellGrid& solid) {
     const auto is_wall = [&](size_t tile) { return (solid.cells[tile] & kCellWall) != 0; };
-    const size_t line = static_cast<size_t>(width_);
     std::vector<size_t> found;
     std::vector<uint8_t> seen(tiles_.size());
     for (size_t i = 0; i < tiles_.size(); i++) {
@@ -131,17 +141,12 @@ void Walls::open_shafts(CellGrid& solid) {
         seen[i] = 1;
         bool only_pit = true;
         for (size_t at = 0; at < found.size(); at++) {
-            const size_t here = found[at], column = here % line;
-            only_pit = only_pit && tiles_[here].pit;
-            const auto look = [&](bool there, size_t tile) {
-                if (!there || seen[tile] || is_wall(tile)) return;
+            only_pit = only_pit && tiles_[found[at]].pit;
+            each_beside(found[at], [&](size_t tile) {
+                if (seen[tile] || is_wall(tile)) return;
                 seen[tile] = 1;
                 found.push_back(tile);
-            };
-            look(column > 0, here - 1);
-            look(column + 1 < line, here + 1);
-            look(here >= line, here - line);
-            look(here + line < tiles_.size(), here + line);
+            });
         }
         for (const size_t tile : found) tiles_[tile].shaft = only_pit;
     }
@@ -162,6 +167,18 @@ void Walls::open_shafts(CellGrid& solid) {
         tiles_[i].ledge = tiles_[i].painted = false;
         tiles_[i].pit = tiles_[i].shaft = true;
         solid.cells[i] = 0;
+    }
+    // A floor has a ragged edge where it is broken.
+    found.clear();
+    for (size_t i = 0; i < tiles_.size(); i++) {
+        if (tiles_[i].shaft && tiles_[i].ragged) tiles_[i].hole = true, found.push_back(i);
+    }
+    for (size_t at = 0; at < found.size(); at++) {
+        each_beside(found[at], [&](size_t tile) {
+            if (!tiles_[tile].shaft || tiles_[tile].hole) return;
+            tiles_[tile].hole = true;
+            found.push_back(tile);
+        });
     }
 }
 
@@ -217,6 +234,7 @@ void Walls::find_empty(const CellGrid& given, const CellGrid& closed, bool solid
     if (!solid) empty_masses();
     open_ways(given, closed);
     close_gaps();
+    if (wall_style(given.wall_kind, storey_ ? WallPart::kLower : WallPart::kUpper).count > 0) raise_masses();
     for (Tile& tile : tiles_) {
         if (tile.way == kWayEnds) tile.kind = kBeyond;
     }
@@ -242,13 +260,34 @@ void Walls::empty_masses() {
     }
 }
 
+// What stands between floors is as high from its northern edge on, where a low wall would show nothing but its level row. A wall that only
+// turns there ends beside it and stays as it is.
+void Walls::raise_masses() {
+    const auto ends_beside = [&](int column, int row) { return kind(column, row) == kHigh && kind(column, row + 1) != kHigh; };
+    for (int row = 0; row + 1 < height_; row++) {
+        for (int column = 0; column < width_; column++) {
+            int last = column;
+            while (kind(last, row) == kLow && tile(last, row).depth == kLowRows) last++;
+            bool stands = last > column && !ends_beside(column - 1, row) && !ends_beside(last, row);
+            for (int x = column; x < last; x++) stands = stands && kind(x, row + 1) == kHigh;
+            for (int x = column; x < last && stands; x++) {
+                Tile& here = tile_of(x, row);
+                here.kind = kHigh;
+                here.depth = 0;
+            }
+            column = std::max(column, last);
+        }
+    }
+}
+
 // The way out of a room leads through its wall to the next room.
 void Walls::open_ways(const CellGrid& given, const CellGrid& closed) {
     for (int row = 0; row < height_; row++) {
         for (int column = 0; column < width_; column++) {
             if ((given.cell(column, row) & (kCellWall | kCellWay)) == kCellWall || !(closed.cell(column, row) & kCellWall)) continue;
-            tile_of(column, row).door = true;
             const bool sunk = below_ && (given.cell(column, row) & kCellWall);
+            tile_of(column, row).door = true;
+            tile_of(column, row).deep_door = sunk;
             const int across = column < band_ ? -1 : column >= width_ - band_ ? 1 : 0,
                 down = row < band_ ? -1 : row >= height_ - band_ ? 1 : 0;
             if ((across != 0) == (down != 0)) continue;

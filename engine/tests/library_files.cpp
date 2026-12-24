@@ -5,6 +5,7 @@
 #include <ctime>
 
 #include "script/convert.h"
+#include "script/packed.h"
 #include "tests/archives.h"
 #include "tests/library_engine.h"
 
@@ -554,69 +555,98 @@ std::string in_english(const std::tm& time) {
     return start + std::string(time.tm_mday < 10 ? " " : "") + std::to_string(time.tm_mday) + end;
 }
 
-// What was made of a large file, kept for the next start. Whatever happens to that, the scripts get it right or not at all.
-void try_kept(Tests& test, const std::string& folder) {
-    std::string json = "[";
-    for (int n = 0; n < 300; n++) json += "{\"name\":\"room " + std::to_string(n % 7) + "\",\"place\":[" + std::to_string(n) + ",-0.5,true,null]},";
-    json += "\"\"]";
-    const auto offer = [&](const std::string& text) {
+// Large JSON files, read ahead or at once, and what is kept of them for the next start. Whatever happens to that, the scripts get it right.
+void try_json_files(Tests& test, const std::string& folder) {
+    const auto rooms = [](const std::string& last) {
+        std::string json = "[";
+        for (int n = 0; n < 9000; n++) json += "{\"name\":\"room " + std::to_string(n % 7) + "\",\"place\":[" + std::to_string(n) + ",-0.5,true,null]},";
+        return json + "\"" + last + "\"]";
+    };
+    const auto offer = [&](const std::string& text, bool packed = false) {
         static std::vector<uint8_t> pack;
         std::string error;
-        pack = make_archive({{"additions.txt", {}}, {"data/rooms", bytes_of(text)}});
+        pack = make_archive({{"additions.txt", {}}, {"data/rooms", bytes_of(text), packed}});
         check(test.files.set_added({pack.data(), pack.size()}, {"data/rooms"}, error), "a file for the rooms: " + error);
     };
     const char* const name = "data\\rooms";
-    const std::string path = folder + "/rooms.cache";
-    const auto keep = [&] { test.call("beyond_keep", {name, test.call("json_parse", {json})}); };
-    // What the scripts get, as JSON, or nothing.
-    const auto kept = [&] {
-        const Value value = test.call("beyond_kept", {name});
-        return value.is_undefined() ? std::string() : to_text(test.call("json_stringify", {value}));
+    const std::string path = folder + "/rooms.cache", json = rooms("first");
+    const auto as_json = [&](const Value& value) { return to_text(test.call("json_stringify", {value})); };
+    const auto read = [&] { return as_json(test.call("beyond_read_json", {name})); };
+    const auto file = [&] {
+        std::vector<uint8_t> bytes;
+        read_file(path, bytes);
+        return bytes;
     };
-    const std::string right = to_text(test.call("json_stringify", {test.call("json_parse", {json})}));
+    const std::string right = as_json(test.call("json_parse", {json})), other = as_json(test.call("json_parse", {rooms("other")}));
 
+    offer(json, true);
+    check_same(read(), right, "a file that has to be unpacked");
     offer(json);
-    keep();
-    check_same(kept(), std::string(), "without a folder nothing is kept");
+    check_same(read(), right, "one that does not");
+    check(file_size(path) == 0, "without a folder nothing is kept");
+
     test.options.keep = folder;
-    check_same(kept(), std::string(), "nothing is there yet");
-    keep();
-    check_same(kept(), right, "what was kept");
-    check(file_size(path) > 0 && file_size(path) < json.size() / 4, "it takes " + std::to_string(file_size(path)) + " bytes");
+    check_same(read(), right, "while it is kept");
+    const std::vector<uint8_t> whole = file();
+    check(whole.size() > 1000 && whole.size() < json.size() / 10, "it takes " + std::to_string(whole.size()) + " bytes");
+    remove_file(path);
+    test.call("beyond_expect_json", {name});
+    int parts = 0;
+    while (test.engine->json_files.work(0)) parts++;
+    check(parts > 10, "it was read in " + std::to_string(parts) + " parts");
+    check(file() == whole, "the file is the same if it is read ahead");
+    check_same(read(), right, "what was read ahead");
+    for (int some = 1; some < parts; some += parts / 5) {
+        remove_file(path);
+        test.call("beyond_expect_json", {name});
+        for (int part = 0; part < some; part++) test.engine->json_files.work(0);
+        check_same(read(), right, "what was read ahead in part");
+        check(file() == whole, "it is kept then, too");
+    }
 
-    test.engine->about.version = "9.9.9";
-    check_same(kept(), std::string(), "another version kept it");
-    test.engine->about.version = AboutProgram().version;
-    offer(json + " ");
-    check_same(kept(), std::string(), "the file is another one");
-    offer(json);
-
-    std::vector<uint8_t> whole;
-    check(read_file(path, whole), "the file is not there");
+    // A file that has something else in it, but says that it was made of the same: it is taken, so nobody has read the JSON again.
+    offer(rooms("other"));
+    check_same(read(), other, "the file is another one");
+    const std::vector<uint8_t> changed = file();
+    std::vector<uint8_t> wrong(whole.begin(), std::find(whole.begin(), whole.end(), '\n'));
+    wrong.insert(wrong.end(), std::find(changed.begin(), changed.end(), '\n'), changed.end());
     std::string error;
+    write_quickly(path, {wrong.data(), wrong.size()}, error);
+    offer(json);
+    check_same(read(), other, "what was kept is taken");
+    const auto digit = std::find(wrong.begin(), wrong.end(), static_cast<uint8_t>('0' + kPackedForm));
+    *digit = '1';
+    write_quickly(path, {wrong.data(), wrong.size()}, error);
+    check_same(read(), right, "it has another form");
+    check(file() == whole, "it was kept again");
+
     TestDice dice;
-    for (int n = 0; n < 400; n++) {
+    for (int n = 0; n < 100; n++) {
         std::vector<uint8_t> damaged = whole;
         damaged[dice.below(whole.size())] ^= static_cast<uint8_t>(1 + dice.below(255));
         if (n % 4 == 0) damaged.resize(dice.below(whole.size()));
         write_quickly(path, {damaged.data(), damaged.size()}, error);
-        const std::string found = kept();
-        check(found.empty() || found == right, "a damaged file gives something else");
+        check(read() == right && file() == whole, "a damaged file");
     }
-    keep();
-    check_same(kept(), right, "it was kept again");
-
     remove_file(path);
-    const Value value = test.call("json_parse", {json});
-    test.call("array_length", {value});
-    test.call("beyond_keep", {name, value});
-    test.call("beyond_keep", {name, test.call("json_parse", {"[1,2]"})});
-    test.call("beyond_keep", {name, 5});
-    test.call("beyond_keep", {"data/nothing", test.call("json_parse", {json})});
-    check(file_size(path) == 0, "something small or changed was kept");
+    offer("[1,2]");
+    check_same(read(), std::string("[1.0,2.0]"), "a small one");
+    check(file_size(path) == 0, "something small was kept");
+
+    // The text ends with the first 0, as for buffer_string.
+    offer(json + std::string(1, '\0') + "}");
+    check_same(read(), right, "a text with a 0 behind it");
+    offer("[1,2");
+    test.expect_error("beyond_read_json", {name});
+    test.call("beyond_expect_json", {"data/nothing"});
+    check(!test.engine->json_files.work(1), "there is nothing to do for a file that is not there");
+    test.expect_error("beyond_read_json", {"data/nothing"});
+    test.write("rooms.json", json);
+    check_same(as_json(test.call("beyond_read_json", {"rooms.json"})), right, "one that the game has written");
+    offer(json);
+    remove_file(path);
     test.options.keep = folder + "/no/such/folder";
-    keep();
-    check_same(kept(), std::string(), "a folder that is not there");
+    check_same(read(), right, "a folder that is not there");
     test.options.keep.clear();
     test.files.set_added({}, {}, error);
 }
@@ -673,7 +703,7 @@ int main(int count, char** arguments) {
     try_ini(test);
     try_saves(test);
     try_added(test);
-    try_kept(test, arguments[2]);
+    try_json_files(test, arguments[2]);
     try_dates(test);
     return result();
 }

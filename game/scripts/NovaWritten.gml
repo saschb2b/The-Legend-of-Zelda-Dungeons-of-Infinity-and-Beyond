@@ -1,7 +1,8 @@
 // What somebody has written is read from what it is written on: a sign from wood, a gravestone from stone, a book or a letter from
-// parchment. Glass is for what is said. All of them have the place, the size, the corners and the rhythm of a message (NovaMessage.gml).
-// engine/tools/written_pictures.py paints them, shd_NovaWritten lays them into a box of any height.
-// They lie in the light of the place: in dark rooms they are less bright, and stone has the tone of the stone that is read. When a page
+// parchment. Glass is for what is said. All of them have the place, the size and the rhythm of a message (NovaMessage.gml).
+// engine/tools/written_pictures.py paints wood and stone, shd_NovaWritten lays them into a box of any height with the corners of the glass.
+// The parchment and its ink are those of the whole game (NovaParchment.gml).
+// They lie in the light of the place: in dark rooms they are less bright, and stone has the tone of the stone that is read. When a message
 // opens, shd_NovaWrittenLight works that out from the picture behind it, as the only pixel of a surface.
 
 enum NovaWritten { Not, Wood, Stone, Paper }
@@ -20,13 +21,13 @@ function NovaWritten_On(message, name) {
     return string_pos("Book of", speaker.Dialogue) > 0 || string_pos("Codex", speaker.Dialogue) > 0 ? NovaWritten.Paper : NovaWritten.Stone;
 }
 
-// line: colour and opacity. light: how much it has of the tone of what is read and of the room, how bright it is in the dark and in the sun.
-// ink: the letters, a heading, words that stand out, and how much light lies on the lower edge of what is carved
+// line: colour and opacity, parchment has none. light: how much it has of the tone of what is read and of the room, how bright it is in the
+// dark and in the sun. ink: the letters, a heading, words that stand out, and how much light lies on the lower edge of what is carved
 function NovaWritten_Looks() {
     static looks = [undefined,
         {line: [0.36, 0.20, 0.08, 0.55], light: [0, 0.25, 0.77, 0.98], ink: {colour: #200E04, title: #661804, key: #6A1A02, edge: 0.45}},
         {line: [0.16, 0.15, 0.14, 0.50], light: [0.75, 0, 0.74, 0.88], ink: {colour: #15110D, title: #15110D, key: #641C06, edge: 0.45}},
-        {line: [0.45, 0.27, 0.10, 0.60], light: [0, 0.15, 0.78, 0.96], ink: {colour: #2B190E, title: #7A2206, key: #7E2406, edge: 0}}];
+        {light: [0, 0.15, 0.96, 1.12], ink: NovaParchment_Ink()}];
     return looks;
 }
 
@@ -58,7 +59,13 @@ function NovaWritten_TakeLight(surface, on, thing) {
 
 // ---- Drawing
 
-function NovaWritten_Draw(on, light, x, y, width, height, alpha) {
+// `sheet` says which one of all parchments it is, `folds` how often it was folded. Their edges are worn off, so they are a little larger than
+// a board
+function NovaWritten_Draw(on, light, x, y, width, height, alpha, sheet, folds) {
+    if (on == NovaWritten.Paper) {
+        NovaParchment_DrawKept(x - 3, y - 2, width + 6, height + 4.5, sheet, {worn: 0.6, folds_x: folds, shade: 5}, alpha, light);
+        return;
+    }
     static u = {box: shader_get_uniform(shd_NovaWritten, "u_Box"), scale: shader_get_uniform(shd_NovaWritten, "u_Scale"),
         look: shader_get_uniform(shd_NovaWritten, "u_Look"), line: shader_get_uniform(shd_NovaWritten, "u_Line"),
         shape: shader_get_uniform(shd_NovaWritten, "u_Shape"), shade: shader_get_uniform(shd_NovaWritten, "u_Shade"),
@@ -70,7 +77,7 @@ function NovaWritten_Draw(on, light, x, y, width, height, alpha) {
     texture_set_stage(u.picture, sprite_get_texture(sNovaWritten, on - 1));
     shader_set_uniform_f(u.box, x, y, x + width, y + height);
     shader_set_uniform_f(u.scale, ui.pixels);
-    shader_set_uniform_f(u.look, ui.pixels, alpha * ui.alpha, (on - 1) / 3, 1 / 3);
+    shader_set_uniform_f(u.look, ui.pixels, alpha * ui.alpha, (on - 1) / 2, 1 / 2);
     shader_set_uniform_f_array(u.line, NovaWritten_Looks()[on].line);
     shader_set_uniform_f(u.shape, 3.6, 1.9, 0.45, 5);
     shader_set_uniform_f(u.shade, 0.6, 1.5, NovaWrittenHeight);

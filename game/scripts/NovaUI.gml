@@ -52,7 +52,7 @@ global.NovaUI = undefined;
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1};
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1, backdrop_ends: false};
     ui.letters = font_add_sprite_ext(sNovaLetters, NovaUI_Characters(), true, -5);
     ui.serif = font_add_sprite_ext(sNovaSerif, NovaSerifCharacters, true, -20);
     ui.kerning = NovaUI_Kerning();
@@ -428,6 +428,7 @@ function NovaUI_MakeBackdrop(source, dark = 0.5, tint = #141022) {
     surface_free(half);
     surface_free(other);
     ui.backdrop = quarter;
+    ui.backdrop_ends = false;
     gpu_set_texfilter(filter);
 }
 

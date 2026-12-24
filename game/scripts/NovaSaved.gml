@@ -23,7 +23,7 @@ function NovaSaved_Draw() {
     var flash = 1 - NovaUI_Move(Taken, Alpha > 0.5, 22);
     if (flash > 0) {
         gpu_set_blendmode(bm_add);
-        NovaUI_Fill(67, 61, 107, 80, #FFE8B8, 0.9 * flash);
+        NovaUI_Fill(67, 61, 107, 80, #FFE8B8, 0.5 * flash);
         gpu_set_blendmode(bm_normal);
     }
     var left = 187;
@@ -59,7 +59,7 @@ function NovaSaved_DrawSaving(layout, left) {
     var right = layout.world_width / scale - 14;
     var y = layout.world_height / scale - 15;
     if (layout.touch) {
-        right = min(right, (NovaTouch_Place(NovaTouch.X)[0] - layout.world_left) / scale - 4);
+        right = min(right, (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4);
         y -= layout.covered_bottom / scale;
     }
     var passed = 25 - left;

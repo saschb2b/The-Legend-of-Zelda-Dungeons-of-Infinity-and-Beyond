@@ -3,42 +3,43 @@
 // below. On an upright phone and wherever there are no such buttons a page stays as it is.
 
 #macro NovaMenuBoxes [[30, 14, 370, 214]]
+#macro NovaMenuVerbs ["menu_input", NovaVerb_Confirm, NovaVerb_Back, "menu_access", "inventory", "item", "nova_bag_previous", "nova_bag_next"]
 
 global.NovaMenuFit = {key: "", scale: 1, shift: 0, drop: 0};
 
 // How a page of 400x300 units fits, whose `boxes` have to be free: [[left, top, right, bottom], …]. `scale` counts from the middle of its
-// upper edge, `shift` goes to the right, `drop` down. Asks global.NovaUI where the page is
-function NovaMenu_FindFit(boxes) {
+// upper edge, `shift` goes to the right, `drop` down. `lower` says whether SELECT and START are there. Asks global.NovaUI where the page is
+function NovaMenu_FindFit(boxes, lower = true) {
     if (!NovaTouch_There()) return {key: "", scale: 1, shift: 0, drop: 0};
     var ui = global.NovaUI;
-    var key = string(boxes) + string(NovaTouch_Place(NovaTouch.Pad)) + string(NovaTouch_Place(NovaTouch.Y)) + string(ui.x) + "," + string(ui.pixels);
+    var key = string(boxes) + string(lower) + string(NovaTouch_Place(NovaTouch.Pad)) + string(NovaTouch_Place(NovaTouch.Y)) + string(ui.x) + "," + string(ui.pixels);
     if (global.NovaMenuFit.key == key) return global.NovaMenuFit;
     // Where other pages get smaller, all do, so that there is room above START for the hints and below STATUS for tabs
-    var usual = NovaMenu_ShiftRoom(NovaMenuBoxes, 1, 0);
-    var small = usual[0] > usual[1];
+    var usual = NovaMenu_ShiftRoom(NovaMenuBoxes, 1, 0, lower);
+    var small = lower && usual[0] > usual[1];
     var status = NovaTouch_Place(NovaTouch.Status);
-    var upper = (status[1] + status[3] - ui.y) / ui.pixels + 38;
-    var lower = (NovaTouch_Place(NovaTouch.Start)[1] - ui.y) / ui.pixels + 38;
+    var first = (status[1] + status[3] - ui.y) / ui.pixels + 38;
+    var last = (NovaTouch_Place(NovaTouch.Start)[1] - ui.y) / ui.pixels + 38;
     var scale = 1;
     var drop = 0;
-    var room = NovaMenu_ShiftRoom(boxes, scale, drop);
+    var room = NovaMenu_ShiftRoom(boxes, scale, drop, lower);
     var fits = !small && room[0] <= room[1];
     while (!fits && scale > 0.79) {
         scale -= 0.02;
-        if (small) drop = max(0, upper - 42 * scale);
-        room = NovaMenu_ShiftRoom(boxes, scale, drop);
-        fits = room[0] <= room[1] && (!small || 300 * scale + drop <= lower);
+        if (small) drop = max(0, first - 42 * scale);
+        room = NovaMenu_ShiftRoom(boxes, scale, drop, lower);
+        fits = room[0] <= room[1] && (!small || 300 * scale + drop <= last);
     }
     global.NovaMenuFit = {key: key, scale: scale, shift: room[0] > room[1] ? (room[0] + room[1]) / 2 : clamp(0, room[0], room[1]), drop: drop};
     return global.NovaMenuFit;
 }
 
 // How far at least and at most a page has to move, so that the buttons at its left and at its right leave the boxes free
-function NovaMenu_ShiftRoom(boxes, scale, drop) {
+function NovaMenu_ShiftRoom(boxes, scale, drop, lower) {
     var ui = global.NovaUI;
     var room = [-200, 200];
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
-        if (button == NovaTouch.Status) continue;
+        if (button == NovaTouch.Status || (!lower && (button == NovaTouch.Select || button == NovaTouch.Start))) continue;
         var place = NovaTouch_Place(button);
         var half = place[2] / 2 / ui.pixels;
         var tall = place[3] / 2 / ui.pixels;
@@ -61,8 +62,10 @@ function NovaMenu_ShiftRoom(boxes, scale, drop) {
 }
 
 // What follows until the End of the page is drawn that way. Most pages have to be free between their heading and their hints
-function NovaMenu_Fit(boxes = NovaMenuBoxes) {
-    var fit = NovaMenu_FindFit(boxes);
+function NovaMenu_Fit(boxes = NovaMenuBoxes, lower = true) {
+    // No page reads STATUS. But while somebody chooses a new button for an action, it may be that one
+    if (!global.NovaRemapping) NovaTouch_Need(NovaMenuVerbs);
+    var fit = NovaMenu_FindFit(boxes, lower);
     if (fit.scale == 1 && fit.shift == 0) return;
     var ui = global.NovaUI;
     var x = 200 * (1 - fit.scale) + fit.shift;

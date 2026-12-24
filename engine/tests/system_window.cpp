@@ -143,6 +143,23 @@ void check_part(int degrees) {
     SDL_setenv("BEYOND_TURN", "", 1);
 }
 
+// A test can turn the phone that it pretends to have.
+void check_turned_phone() {
+    Window window;
+    WindowSettings settings = settings_for(640, 360);
+    settings.pretends = settings.turns = true;
+    settings.touch = {0, 0, 2, 10, 20, 30, 40};
+    if (!open(window, settings, "a phone")) return;
+    check(window.takes_copies(), "its picture is drawn somewhere else first");
+    window.turn_phone();
+    const TouchScreen& screen = window.touch_screen();
+    check(window.width() == 360 && window.height() == 640 && screen.width == 360 && screen.height == 640, "now it is upright");
+    check(screen.left == 20 && screen.top == 10 && screen.right == 40 && screen.bottom == 30, "its edges went with it");
+    window.turn_phone();
+    check(window.width() == 640 && window.touch_screen().left == 10, "and back again");
+    window.close();
+}
+
 void check_events() {
     Window window;
     WindowSettings settings = settings_for(800, 600);
@@ -271,6 +288,7 @@ int main(int, char**) {
     check_turn(180, false, {{1, 1}, {0, 1}, {1, 0}, {0, 0}});
     check_turn(270, true, {{1, 0}, {1, 1}, {0, 0}, {0, 1}});
     for (const int degrees : {0, 90, 180, 270}) check_part(degrees);
+    check_turned_phone();
     check_events();
     check_fixed();
     check_switch();

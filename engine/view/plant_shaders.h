@@ -148,6 +148,9 @@ void main() {
         lamps += there;
         from.xyz += way / far * dot(there, vec3(0.35, 0.5, 0.15));
     }
+    vec3 sunny = sun_on(at) * (1.0 - Shaded.x);
+    lamps += sunny;
+    from.xyz += SunWay * dot(sunny, vec3(0.35, 0.5, 0.15));
 #else
     // In a dark room there is only the light of lamps, as in the game's own pictures.
     shed = limited(dull_light(at, normal, open * Strength.z, mix(open, 1.0, 0.3) * (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * (1.0 - Shaded.y);
@@ -272,26 +275,27 @@ void main() {
 }
 )";
 
-// For their pictures (plant_page.h)
-// The pictures of plants have the colours of their area already (tone_shaders.h), so that the scene need not find them for every pixel.
-constexpr const char* kInItsArea = R"(
-vec4 in_its_area(vec4 pixel) { return vec4(toned(pixel.rgb, vec3(0.65, 1.15, 1.0)), pixel.a); }
-)";
+// For their pictures (plant_page.h). They have the colours of their area already, so that the scene need not find them for every pixel.
 constexpr const char* kPlantPlain = R"(
 varying vec3 heart;
 varying vec3 shed;
 uniform vec3 Wet;        // how wet they are, and from where one sees them: the cosine and the sine of the angle
 void main() {
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
-    vec3 lit = mix(tint.rgb, heart, spot) * shed * shade * shade;
+    // By day the light gets between the leaves.
+    vec3 lit = toned(mix(tint.rgb, heart, spot) * shed * (shade * (Wet.x > 0.0 || on.z > 5.5 ? shade : 1.0)), vec3(0.65, 1.15, 1.0));
+    vec3 normal = normalize(facing.xyz), eye = vec3(0.0, Wet.zy), back = reflect(-eye, normal);
+    float open = facing.w * shade, sun = dot(back, KeyShine), bright = narrow(sun, 26.0);
     if (Wet.x > 0.0 && on.z < 1.5) {
         // They show the sky, most of it where one looks along a leaf, and the moon.
-        vec3 normal = normalize(facing.xyz), eye = vec3(0.0, Wet.zy), back = reflect(-eye, normal);
-        float open = facing.w * shade, along = 1.0 - max(dot(eye, normal), 0.0), moon = dot(back, KeyShine);
-        float seen = Ambient.r * 0.7 * (0.08 + 1.1 * along * along) + Key.r * (narrow(moon, 26.0) + 2.5 * narrow(moon, 240.0));
+        float along = 1.0 - max(dot(eye, normal), 0.0);
+        float seen = Ambient.r * 0.7 * (0.08 + 1.1 * along * along) + Key.r * (bright + 2.5 * narrow(sun, 240.0));
         lit = lit * (1.0 - 0.22 * Wet.x * open) + seen * 0.6 * open * open * Wet.x * Strength.x;
     }
-    gl_FragColor = in_its_area(shown(shoulder(lit), there));
+    // The same gloss as in kPlantFull
+    float gloss = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
+    lit += (1.0 - 0.5 * lit) * ((1.0 - exp(-bright * gloss * open * mix(open, 1.0, 0.2) * Strength.y)) * Strength.x);
+    gl_FragColor = shown(shoulder(lit), there);
 }
 )";
 

@@ -18,15 +18,23 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The contents of a file. All ways to read it have to agree.
 std::string text(const Files& files, const std::string& name) {
     std::vector<uint8_t> contents, same;
     size_t size = 0;
     const bool there = files.read(name, contents), there_too = files.find_size(name, size);
     same.resize(size + 1);
-    if (there != (there_too && files.read(name, same.data(), size)) || files.read(name, same.data(), size + 1)) return "<both ways differ>";
+    if (there != (there_too && files.read(name, same.data(), size)) || files.read(name, same.data(), size + 1)) return "<two ways differ>";
     same.resize(size);
     if (!there) return "<nothing>";
-    return contents == same ? std::string(contents.begin(), contents.end()) : "<both ways differ>";
+    if (const Archive::Read read = files.find_parts(name)) {
+        std::vector<uint8_t> parts(size);
+        for (size_t at = 0; at < size; at += 2) {
+            if (!read(at, parts.data() + at, std::min<size_t>(2, size - at))) return "<a part is missing>";
+        }
+        if (parts != contents) return "<the parts differ>";
+    }
+    return contents == same ? std::string(contents.begin(), contents.end()) : "<two ways differ>";
 }
 
 std::string list(const std::vector<std::string>& names) {
@@ -71,6 +79,7 @@ void check_places(const fs::path& root) {
     check(!files.folder_exists("data/data_d") && !files.folder_exists("dat") && !files.folder_exists("lib"), "what is no folder");
     check(list(files.find("data/characters/3/*.png", false)) == "A.PNG B b [1].png c.png ", "find in all three places: " + list(files.find("data/characters/3/*.png", false)));
     check(list(files.find("DATA\\*", true)) == "Characters Data_D nothing " && list(files.find("data\\*", false)) == "Data_D ", "find folders");
+    check(files.find_parts("data/data_d") && files.find_parts("copy") && !files.find_parts("data") && !files.find_parts("nothing"), "what can be read in parts");
     check(list(files.find("*.droid", true)) == "game.droid " && files.find("nothing/*", true).empty() && files.find("data/nothing/*", true).empty(), "find at the top and nowhere");
 }
 
@@ -87,6 +96,7 @@ void check_added(const fs::path& root) {
     check(files.set_added(view(pack), {"buttons/a.png", "buttons/b.png", "data/data_d"}, error), "set_added: " + error);
     check(text(files, "Buttons\\A.png") == "a button" && text(files, "buttons/b.png") == "another button", "the pack goes before the folder");
     check(text(files, "buttons/c.png") == "only in the folder" && text(files, "Data/Data_D") == "ours", "and before the package");
+    check(files.find_parts("buttons/b.png") && !files.find_parts("buttons/a.png"), "in parts only what does not have to be unpacked");
     check(!files.exists("additions.txt") && !files.exists("pictures/x.png"), "what the game reads out of the pack itself is no file");
     check(list(files.find("buttons/*.png", false)) == "a.png b.png c.png " && list(files.find("*", true)) == "buttons data game.droid options.ini zeldadoi.port ",
           "find in all places: " + list(files.find("*", true)));

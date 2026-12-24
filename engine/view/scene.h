@@ -37,10 +37,12 @@
 #include "view/standing.h"
 #include "view/structure.h"
 #include "view/sunbeams.h"
+#include "view/distant_view.h"
 #include "view/things.h"
 #include "view/trail.h"
 #include "view/wall_things.h"
 #include "view/water.h"
+#include "view/window_drawing.h"
 
 namespace beyond {
 
@@ -56,6 +58,8 @@ public:
     // That of the finished scene, after the camera has been told how much it shows. At any time, everything else stays as it is.
     void set_size(const Size& size);
     const Size& size() const { return size_; }
+    // Whether a slow device does less at once for rooms that come near (spare_time.h). In every test all do the same.
+    void measure(bool on) { structure_.measure(on); }
     // Gives the flat pictures more pixels, for drawings that have as many (Atlas::fine). That empties them.
     void refine(float fine);
     // For pictures of plants that are not for the game's camera, right after open().
@@ -73,12 +77,14 @@ public:
     void end_flat() { graphics_.reset_target(); }
     // Makes one of them empty again.
     void clear_flat(Atlas::Place place);
-    // What we have painted over the floors of dungeons (wear.h), right after the game has drawn them there.
-    void lay_wear(bool upper);
+    // What we have painted over what one walks on (ground_painter.h), right after the game has drawn everything that belongs to it.
+    void lay_ground(bool upper);
     // Takes the black lines out of what one of its maps has just drawn on one of them (skins.h).
     void take_lines(Atlas::Place place, int map) const { structure_.take_lines(place, map); }
     // This part of a floor stays as the game draws it, and the skin of what lies below does not show through (structure.h).
     void leave(Atlas::Place place, const Rectangle& part) { structure_.leave(place, part); }
+    // A piece of it that we have painted (floor_pieces.h), in place of what the game draws there.
+    void lay(Atlas::Place place, const FloorPiece& piece) { structure_.lay(place, piece); }
     // The leaves of doors that move, right after the game has drawn its own pictures of them.
     void lay_doors(bool upper);
 
@@ -103,6 +109,7 @@ public:
         const Rain* rain = nullptr;  // and what flies through the air, instead of that of the effects
         const std::vector<Particle>* flying = nullptr;
         const Kinds* kinds = nullptr;  // for a picture that says what everything is, between its begin() and end()
+        Guest screens = {};          // what the screens of the arcade show, on their places of the canvas with the flat pictures
     };
     // Draws all of it. Gives the canvas with the scene.
     int draw(const Contents& contents);
@@ -113,6 +120,7 @@ private:
     bool has_mirrors(const Lighting& lighting) const;
     void finish_flat(const Contents& contents);
     void draw_back(const Frame& frame, bool sky);
+    void mark_rooms(const Frame& frame);
     void draw_floors(const Frame& frame, const Contents& contents);
     void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);
     void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
@@ -137,6 +145,8 @@ private:
     ParticleDrawing air_;
     Glows glows_;
     Sunbeams sunbeams_;
+    WindowDrawing windows_;
+    DistantView distant_view_;
     RainDrawing rain_;
     DoorDrawing doors_;
     WallThings hung_;

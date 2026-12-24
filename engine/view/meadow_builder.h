@@ -49,6 +49,7 @@ private:
     // In rooms without a lawn (wayside.cpp)
     double wild_at(double x, double y) const;
     void grow_wayside(int column, int row);
+    void drop_petals(int column, int row);
     void grow_something(double x, double y, bool soft, bool sheltered, double which);
     void grow_fringe(const GrowthLine& line, double left, double top, double wild);
 

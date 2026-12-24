@@ -6,10 +6,12 @@
 #include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
+#include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
 #include "library/view.h"
 #include "script/native_code.h"
+#include "system/platform.h"
 
 namespace beyond {
 
@@ -47,6 +49,7 @@ bool Play::start(const Program& program, std::string& error) {
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.
     const bool compared = options.counted() && !options.time;
     if (!drawing_.start(engine.game, Window::find_function, error, !compared)) return false;
+    if (!options.counted()) recall_shaders();
     engine.picture.start(program.window.width(), program.window.height());
 
     engine.sound_files.load(0, engine.game, engine.files, mixer_);
@@ -99,7 +102,60 @@ void Play::stop() {
 
 AboutProgram& Play::about() { return engine_->about; }
 
+void Play::log_report(const char* when) const {
+    log_line("%s:", when);
+    for (const std::string& line : report_of(*engine_).lines()) log_line("  %s", line.c_str());
+}
+
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }
+
+bool Play::prepare() {
+    // Seconds of each picture's time. Those of the shaders are measured, so they get no slower company. Later 30 pictures a second are enough
+    // for a page on which so little moves.
+    constexpr double kWithShaders = 0.012, kAlone = 0.022;
+    const double begin = Clock::now();
+    drawing_.graphics.resume();
+    const bool shaders = work_on_shaders();
+    drawing_.graphics.suspend();
+    const double left = (shaders ? kWithShaders : kAlone) - (Clock::now() - begin);
+    return left <= 0 || engine_->json_files.work(left) || shaders;
+}
+
+namespace {
+// Beside the saves. Half of it does no harm, so nobody waits until it is on the disk.
+std::string shader_file(const Files& files) { return files.save_folder() + "/shaders.bin"; }
+}  // namespace
+
+// Those that the last start has translated (Graphics::keep_programs). The file is gone as soon as it is read, and comes back when all that the
+// title needs are in use: a driver that falls over its own programs does so only once. BEYOND_KEEP_SHADERS=0 switches all that off, 1 does it
+// with every driver that gives programs out.
+void Play::recall_shaders() {
+    const std::string wish = environment("BEYOND_KEEP_SHADERS"), path = shader_file(program_->files);
+    if (wish == "0" || program_->files.save_folder().empty()) return;
+    std::vector<uint8_t> file;
+    if (read_file(path, file)) remove_file(path);
+    keeping_ = drawing_.graphics.keep_programs(std::move(file), version(), wish == "1");
+}
+
+// A part of them. False if there is nothing left to do now. They are written when all are there that the game is drawn with, and once more when those
+// of a better quality are.
+bool Play::work_on_shaders() {
+    ShaderSet& shaders = engine_->hd_view.shaders();
+    const bool goes_on = shaders.work();
+    if (!shaders.are_enough() || (goes_on && has_shaders_)) return goes_on;
+    if (!has_shaders_) tell_shaders();
+    has_shaders_ = true;
+    const std::vector<uint8_t>* const programs = drawing_.graphics.programs_to_keep();
+    std::string error;
+    if (programs && !write_quickly(shader_file(program_->files), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
+    return goes_on;
+}
+
+void Play::tell_shaders() const {
+    const Graphics::Prepared count = drawing_.graphics.count_prepared();
+    const char* const who = keeping_ == Graphics::Keeping::kHere ? "" : keeping_ == Graphics::Keeping::kBySystem ? " (the system keeps them itself)" : " (nobody keeps any here)";
+    log_line("Shaders: %d of %d were kept from the last start%s, %.1f seconds of waiting", count.kept, count.all, who, engine_->hd_view.shaders().waited());
+}
 
 void Play::step(int64_t number) {
     Engine& engine = *engine_;
@@ -123,6 +179,7 @@ bool Play::draw() {
     engine_->picture.draw(program_->clock.microseconds());
     keep_quality(*engine_);
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
+    if (!program_->options.counted()) work_on_shaders();
     drawing_.graphics.suspend();
     return true;
 }

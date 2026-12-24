@@ -42,16 +42,22 @@ public:
 
     bool ready() const { return things_.complete(); }  // whether this game can be shown like that
     bool on() const { return on_; }                    // whether the present picture is
+    bool shines() const { return on_ && is_full(quality_); }  // and whether what lies on a floor can have light of its own there
 
     ShaderSet& shaders() { return shaders_; }          // for another view that draws in the same way
 
     // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 4 best, 0 to leave it to this.
     QualityChoice choice;
-    std::string report() const;  // what the last pictures were drawn with, for --time
+    static const char* name_of(Quality quality);  // "High", in the words of the options
+    std::string looks() const;   // "High, automatic"
+    std::string report() const;  // what the last pictures were drawn with, for --time and the log
     // From the next picture on only what everything in it is (kinds.h), also in the flat view. For tools.
     void show_kinds(bool on);
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
+    // For this picture: a page lies still, so a part of the work may take longer, above all if nobody has pressed anything for a while. If it
+    // covers the rooms, what draws them can change unseen.
+    void rest(bool covers, bool is_used);
     // Where the picture shows a point of the floor.
     TiltedCamera::Point point(double x, double y) const;
     // How a flat picture beside a point of the room has to be scaled and then moved to appear where this view shows that point.
@@ -65,6 +71,8 @@ public:
     void uncover();
     // How far the player has walked on the stair between two floors (stairwell.h), below 0 if that leads down to the left. 0: he is not there.
     double stair() const;
+    // How much of the edges of the picture lies in mist (fringe.h), from 0 to 1.
+    double mist() const;
 
 private:
     Picture::Other own_part();
@@ -78,6 +86,7 @@ private:
     bool take_tiles(const Layer& layer, TileMapThing& tiles);
     bool take_instance(Layer& layer, const Element& element);
     bool leave_out(int sprite, double x, double y);
+    void lay_piece(Layer& layer, const Element& element, const FloorPiece& piece);
     void turn_to(Things::Piece piece, int sprite = -1, double x = 0, double y = 0);
     void end_piece();
     void join(Stand& stand) const;
@@ -87,13 +96,15 @@ private:
     void end();
     void focus();
     void draw_picture();
+    void play_games();
     double draw_timed();
     struct Step {
         Quality quality = Quality::kSmallest;
         int scale = 0;                  // pixels for one of the game that there is time for
-        bool operator!=(const Step& other) const { return quality != other.quality || scale != other.scale; }
     };
     Step next_step(const Size& shown);
+    Quality next_quality(Quality present, Quality best, bool is_wanted);
+    bool can_draw(Quality quality) const;
     Size shown_size() const;
     void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
@@ -107,6 +118,7 @@ private:
     Picture& picture_;
     ShaderSet shaders_;
     RoomModels rooms_;
+    ArcadeScenes games_;
     Things things_;
     Lighting lighting_;
     Staging staging_;
@@ -127,6 +139,8 @@ private:
     int64_t pictures_ = 0;
     int place_ = -1;                    // the room of the last picture, on whatever floor
     bool tested_ = false;               // the last picture was drawn a few times to see how long that takes
+    bool is_covered_ = false;           // and a page lay over it,
+    double used_ = 0;                   // on which somebody pressed something last at this time
     Stopwatch watch_;
     double last_picture_ = 0;           // when it was drawn, in seconds
     // While the layers are drawn:
@@ -142,7 +156,7 @@ private:
         Graphics::Recording drawing;
         Things::Piece piece = Things::kItself;
         int sprite = -1;                // of a link,
-        double x = 0, y = 0;            // and its place
+        double x = 0, y = 0, below = 0;  // its place and the row of its shadow
     };
     int guest_ = -1;                    // The sprite of somebody else whom it shows, or -1,
     const ThingType* type_ = nullptr;   // what the thing is,

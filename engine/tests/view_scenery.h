@@ -1,0 +1,103 @@
+// Rooms filled with tiles of the sheet, as the game's level has them, and what one sees of the scenery that is built from them (view_houses.cpp,
+// view_mines.cpp).
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "draw/tiles.h"
+#include "view/atlas.h"
+#include "view/modeller.h"
+#include "view/paint_box.h"
+#include "view/props.h"
+#include "view/sheet.h"
+
+namespace beyond {
+
+constexpr int kColumns = 32, kRows = 32;     // of the room, in tiles
+constexpr double kLeft = 512, kTop = 256;    // of the room
+
+inline bool is_near(double a, double b, double far = 0.02) { return std::fabs(a - b) < far; }
+
+// A room of the village that is filled with tiles of the sheet, as the game's level has them.
+class Room {
+public:
+    explicit Room(bool upper = false) : cells_(static_cast<size_t>(Props::kPlanes * kColumns * kRows)) {
+        for (PropCell& cell : cells_) cell.cover = upper;
+    }
+    PropCell& at(int plane, int column, int row) { return cells_[static_cast<size_t>((plane * kRows + row) * kColumns + column)]; }
+    void put(int plane, int column, int row, int from_column, int from_row, bool mirrored = false) {
+        const uint32_t tile = static_cast<uint32_t>(from_row * Sheet::kColumns + from_column);
+        PropCell& cell = at(plane, column, row);
+        cell.prop = sheet_.prop(tile | (mirrored ? kTileMirrored : 0), plane == Props::kOver ? Sheet::kOverhead : Sheet::kWall);
+        cell.tile = static_cast<uint16_t>(tile);
+        cell.matter = sheet_.matter(tile);
+    }
+    void put_all(int plane, int column, int row, int width, int height, int from_column, int from_row) {
+        for (int i = 0; i < width * height; i++) put(plane, column + i % width, row + i / width, from_column + i % width, from_row + i / width);
+    }
+    // One with a red roof, a wall of plaster, a door in its middle and a window on both sides.
+    void house(int column, int row, int width, int height, int plane = Props::kLower) {
+        for (int i = 0; i < width * height; i++) put(Props::kOver, column + i % width, row + i / width, 7 + std::min(i % width, 6), 76 + std::min(i / width, 5));
+        for (int i = 0; i < width * 2; i++) put(plane, column + i % width, row + height + i / width, std::min(i % width, 6), 82 + i / width);
+        const auto decor = [&](int across, int from_column, int from_row) { at(plane, column + across, row + height).decor = static_cast<uint16_t>(from_row * Sheet::kColumns + from_column); };
+        decor(width / 2 - 2, 14, 78);
+        decor(1, 8, 82);
+        decor(width - 4, 8, 82);
+    }
+    Props build(bool fine = true) const { return build_props(cells_, kColumns, kRows, kLeft, kTop, fine); }
+    // Only the cells, as whoever looks for houses gets them
+    Props look() const {
+        Props props;
+        props.width = kColumns;
+        props.height = kRows;
+        props.x = kLeft;
+        props.y = kTop;
+        props.cells = cells_;
+        return props;
+    }
+
+private:
+    const Sheet sheet_;
+    std::vector<PropCell> cells_;
+};
+
+inline std::vector<Corner> bodies(const Props& props, Props::Group group, double from = -1e6, double to = 1e6) {
+    const Props::Range range = props.between(group, kTop + from, kTop + to);
+    return {props.corners.begin() + range.first * 4, props.corners.begin() + (range.first + range.count) * 4};
+}
+
+inline bool is_shade(const Corner& corner) { return (corner.colour >> 24 & 31) == Matter::kShade; }
+// Whether it shows one of the colours of the paint box.
+inline bool is_painted(const Corner& corner) {
+    const double u = corner.u - Props::kOnCanvas, v = corner.v - Modeller::kPlain;
+    return u > 0 && u < PaintBox::kColours * PaintBox::kField && v > Atlas::kPaints && v < Atlas::kPaints + PaintBox::kField;
+}
+
+struct Extent {
+    double left = 1e6, right = -1e6, back = 1e6, front = -1e6, low = 1e6, high = -1e6;
+};
+inline Extent extent_of(const std::vector<Corner>& corners) {
+    Extent all;
+    for (const Corner& corner : corners) {
+        if (is_shade(corner)) continue;
+        all.left = std::min<double>(all.left, corner.x);
+        all.right = std::max<double>(all.right, corner.x);
+        all.back = std::min<double>(all.back, corner.y);
+        all.front = std::max<double>(all.front, corner.y);
+        all.low = std::min<double>(all.low, corner.z);
+        all.high = std::max<double>(all.high, corner.z);
+    }
+    return all;
+}
+// Where something is, for the one who has to find out what is wrong
+inline std::string told(const Extent& size) {
+    std::string text = ":";
+    for (const double number : {size.left, size.right, size.back, size.front, size.low, size.high}) text += " " + std::to_string(number);
+    return text;
+}
+
+}  // namespace beyond

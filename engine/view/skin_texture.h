@@ -18,6 +18,8 @@ inline uint16_t small_texel(uint32_t texel) {
     const uint32_t tone = static_cast<uint32_t>(std::clamp((static_cast<int>(texel >> 24) * 3 + 4) / 8 - 16, 0, 63));
     return static_cast<uint16_t>(way(texel & 255) << 11 | tone << 5 | way(texel >> 8 & 255));
 }
+// One that becomes this one again, with nothing but its brightness.
+inline uint32_t wide_texel(uint16_t small) { return (SkinPainter::kLevel & 0xffffff) | ((small >> 5 & 63u) + 16) * 8 / 3 << 24; }
 constexpr uint32_t kSmallLevel = 0xff848284;  // the same in the bytes of a colour
 
 inline int add_skin(Graphics& graphics, int width, int height, const std::vector<uint32_t>& texels, bool is_small) {
@@ -26,9 +28,9 @@ inline int add_skin(Graphics& graphics, int width, int height, const std::vector
         std::transform(texels.begin(), texels.end(), small.begin(), small_texel);
         return graphics.add_small_texture(width, height, small.data());
     }
-    Pixels page{width, height, std::vector<uint8_t>(texels.size() * sizeof texels[0])};
-    std::memcpy(page.rgba.data(), texels.data(), page.rgba.size());
-    return graphics.add_texture(page);
+    Pixels skin{width, height, std::vector<uint8_t>(texels.size() * sizeof texels[0])};
+    std::memcpy(skin.rgba.data(), texels.data(), skin.rgba.size());
+    return graphics.add_texture(skin);
 }
 
 }  // namespace beyond

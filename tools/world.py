@@ -17,6 +17,9 @@ NAMES = ('The night before the castle', 'Hyrule Castle', 'Castle Basement', 'Cas
 WANTED = {'full': (30, 55), 'quiet': (0, 20), 'two': (0.85, 1)}  # by docs/DIRECTION.md, from here to there
 WARM, WARM_QUIET = (7, 10), (0, 35)  # floors of sand and fire
 STEP = {'full': 12, 'quiet': 7, 'two': 0.07}  # so much of a difference is one step away, as in engine/tools/kinds.py
+# The hues that have a quarter of all colour in the flat view, for the floors 1 to 13. The game's drawings have them, so they stay.
+GAME = ((78,), (290,), (99, 287), (61, 142), (289,), (77,), (83,), (132, 286), (289,), (54,), (50, 286), (31,), (39, 295))
+MUCH_OF_IT, NEAR = 0.25, 25  # a quarter of the colour here too, and no more degrees away
 FURTHER, NEW = '  <- further from where it belongs than before', '  <- not among the worst before'
 FINE = ('one', 'two')  # numbers from 0 to 1
 WORST = 10  # areas that stick out, and as many rooms
@@ -26,6 +29,7 @@ HELP = """  full   how full the strongest twentieth of its colours is (chroma). 
   one    how much all of its colour leans to one hue, from 0 to 1. A place with one light, like a desert, has more than 0.9
   two    how much it leans to two, that of the lamps and that of the area. Below 0.85 nothing holds it together. Mixed evenly it would be 0.64
   hues   which two these are, in degrees, and how much belongs to each: 0 is crimson, 50 orange, 90 yellow, 140 green, 200 turquoise, 250 blue, 300 violet
+         Behind them those that have a quarter of all colour in the flat view. Each has a quarter here too, at most 25 degrees away
   light  how light its lit parts are, from 0 to 100
   fine   how much of the detail is finer than a pixel of the game, in percent. Low means squares, blur or plain surfaces
   steps  how far walls, ground, things and so on are from where they belong, 0 is best. The village has two, outdoors and inside of its houses
@@ -138,6 +142,13 @@ def away(area, floor, name):
     return max(least - area[name], area[name] - most, 0)
 
 
+def lost(area, floor):
+    """How many degrees each of the game's own hues is further away than it may be, for those that are"""
+    ours = [way for way, share in area['hues'] if share >= MUCH_OF_IT]
+    far = {own: min((abs((own - way + 180) % 360 - 180) for way in ours), default=180) - NEAR for own in (GAME[int(floor) - 1] if int(floor) else ())}
+    return {own: way for own, way in far.items() if way > 0}
+
+
 def numbers(area, floor):
     told = []
     for name in ('full', 'quiet', 'one', 'two', 'light', 'fine'):
@@ -153,13 +164,15 @@ def steps_of(known, floor):
 
 def all_numbers(known, floor):
     area, steps = known['areas'][str(floor)], '/'.join(f'{far:.2f}' for far in steps_of(known, floor))
-    hues = ', '.join(f'{way} {100 * share:.0f} %' for way, share in area['hues'])
-    return f'{numbers(area, floor):58}  hues {hues:17}' + (f'  steps {steps}' if steps else '')
+    hues, gone = ', '.join(f'{way} {100 * share:.0f} %' for way, share in area['hues']), lost(area, floor)
+    game = ', '.join(f'{own}' + '!' * (own in gone) for own in (GAME[int(floor) - 1] if int(floor) else ()))
+    return f'{numbers(area, floor):58}  hues {hues:17}' + (f'  in the game {game:9}' if game else '') + (f'  steps {steps}' if steps else '')
 
 
 def further(known, was, floor):
     """Whether an area has moved away from where it belongs, by more than the random dust of a picture."""
-    now, before = (sum(away(one['areas'][str(floor)], floor, name) / STEP[name] for name in WANTED) for one in (known, was))
+    now, before = (sum(away(area, floor, name) / STEP[name] for name in WANTED) + sum(lost(area, floor).values()) / NEAR
+                   for area in (one['areas'][str(floor)] for one in (known, was)))
     return now > before + 0.1 or any(far > old * 1.05 + 0.02 for far, old in zip(steps_of(known, floor), steps_of(was, floor)))
 
 

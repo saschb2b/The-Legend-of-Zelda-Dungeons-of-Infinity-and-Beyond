@@ -135,6 +135,14 @@ void add_arcade(Modeller& to) {
     to.ball({11.8, 13, 6.4}, {1, 1, 1}, paint(Box::kRed));
     for (int i = 0; i < 4; i++) to.ball({17.4 + i % 2 * 2.8, 14.1 + i / 2 * 1.9, 5.3}, {0.7, 0.7, 0.4}, paint(i % 3 ? Box::kGold : Box::kRed));
     to.block({9.4, 18.6, 3.6}, {22.6, 20.8, 4.6}, 0.4, paint(Box::kDarkRed));
+    // It is the only one that shines: tubes of glass on its boards and around the machine
+    const Paint pink = painted(Box::kNeonPink, Matter::kFire, 1, 1), teal = painted(Box::kNeonTeal, Matter::kFire, 1, 1);
+    for (const double y : {8.8, 12.9, 16.8}) {
+        const double in = y < 10 || y > 16 ? 4.4 : 3.2;
+        to.rod({{{in, y, 2.5}, 0.5}, {{8, y, 2.5}, 0.5}}, pink);
+        to.rod({{{24, y, 2.5}, 0.5}, {{32 - in, y, 2.5}, 0.5}}, teal);
+    }
+    to.cord(rounded(8, 0.2, 24, 22.2, 1.2), 3.4, 0.5, pink);
 }
 
 void add_book(Modeller& to) {

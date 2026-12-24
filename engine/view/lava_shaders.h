@@ -3,7 +3,7 @@
 
 namespace beyond {
 
-// Lava below the lower floor: veins of light between darker plates, and rafts of crust that drift on it. `place` is that in the room.
+// Lava below the lower floor: heavy plates of dark crust that drift slowly, and what glows in the cracks between them. `place` is that in the room.
 constexpr const char* kLavaFragment = R"(
 varying vec2 place;
 uniform sampler2D gm_BaseTexture;  // the flat pictures
@@ -31,37 +31,34 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec4 wide = noise(place / 118.0 + vec2(Time * 0.0007, Time * -0.0004));
-    vec2 flow = wide.rg - 0.5, drift = place + flow * 9.0 + vec2(Time * 0.030, Time * 0.014);
-#ifdef SMALL
-    vec4 fine = noise(drift / 120.0);
-    float web = fine.b, broad = wide.g, rough = fine.r;
-#else
-    float web = noise(drift / 112.0).b, broad = noise(place / 190.0 - vec2(Time * 0.0004, Time * 0.0002)).g, rough = noise(drift / 128.0 + 0.37).r;
+    vec4 wide = noise(place / 118.0 + vec2(Time * 0.0003, Time * -0.0002));
+    vec2 flow = wide.rg - 0.5, drift = place + flow * 16.0 + vec2(Time * 0.016, Time * 0.008);
+    vec4 plates = noise(drift / 150.0);
+#ifndef SMALL
+    wide = noise(place / 210.0 - vec2(Time * 0.0003, Time * 0.0002));
 #endif
-    float heat = 0.38 + 0.50 * (broad - 0.5) + 0.50 * smoothstep(0.46, 0.82, web) + 0.05 * sin(Time * 0.013 + broad * 9.0);
-    vec3 colour = mix(vec3(0.52, 0.045, 0.02), vec3(0.93, 0.20, 0.025), smoothstep(0.22, 0.44, heat));
-    colour = mix(colour, vec3(1.0, 0.48, 0.05), smoothstep(0.46, 0.62, heat));
-    colour = mix(colour, vec3(1.0, 0.86, 0.40), smoothstep(0.70, 0.92, heat));
-    // The crust is dark, with a glowing line around it.
-    float cool = 0.16 * (0.5 - broad), crust = rough + cool, turned = 0.0;
+    // How hot it is: in the cracks between the plates, and everywhere where it wells up.
+    float heat = plates.b * 0.95 + (wide.g - 0.5) * 0.95 + (plates.r - 0.5) * 0.35 - 0.10, turned = 0.0;
+    // It cools where it meets the rock, and breaks right beside it.
+    float far = shore.g + (flow.x - flow.y) * 0.05;
+    heat += 0.40 * (1.0 - smoothstep(0.51, 0.555, far)) - 0.26 * smoothstep(0.52, 0.56, far) * (1.0 - smoothstep(0.60, 0.76, far));
 #ifdef FULL
     vec3 blown = bubble(place + flow * 5.0);
-    colour = mix(colour, vec3(1.0, 0.50, 0.07), blown.x * 0.85);
-    colour = mix(colour, vec3(1.0, 0.93, 0.62), max(blown.y, blown.z * 0.8));
-    // It is lighter where it turns to the light.
-    turned = clamp((crust - cool - noise((drift - vec2(1.2, 1.7)) / 128.0 + 0.37).r) * 26.0, -0.55, 1.3);
+    heat = mix(heat, 0.74 + 0.4 * blown.y, blown.x * 0.8) + blown.z * 0.25;
+    // The crust is lighter where it turns to the light.
+    turned = clamp((plates.r - noise((drift - vec2(1.4, 2.0)) / 150.0).r) * 20.0, -0.5, 1.1);
 #endif
-    colour = mix(colour, vec3(1.0, 0.72, 0.22), smoothstep(0.575, 0.592, crust) * 0.7);
-    vec3 stone = vec3(0.23, 0.075, 0.065) * (1.0 + turned) + vec3(0.42, 0.07, 0.01) * (1.0 - smoothstep(0.60, 0.68, crust));
-    colour = mix(colour, mix(stone, vec3(1.0, 0.36, 0.05), smoothstep(0.62, 0.90, web) * 0.75), smoothstep(0.598, 0.618, crust));
-    // Where it meets the shore it is hottest. What lies over it keeps off some of its light.
-    colour = mix(colour, vec3(1.0, 0.84, 0.38), (1.0 - smoothstep(0.56, 0.66, shore.g + (flow.x + flow.y) * 0.10)) * 0.85);
-    float under = above(vec2(-1.5, -2.6));
+    float under = smoothstep(0.16, 0.66, heat);
+    vec3 colour = vec3(0.115, 0.052, 0.050) * (1.0 + turned) + vec3(0.50, 0.055, 0.012) * (under * under);
+    colour = mix(colour, vec3(0.90, 0.20, 0.025), smoothstep(0.56, 0.72, heat));
+    colour = mix(colour, vec3(1.0, 0.50, 0.07), smoothstep(0.70, 0.86, heat));
+    colour = mix(colour, vec3(1.0, 0.80, 0.36), smoothstep(0.88, 1.10, heat));
+    // What lies over it keeps off some of its light.
+    float covered = above(vec2(-1.5, -2.6));
 #ifndef SMALL
-    under = max(under, 0.7 * above(vec2(-0.8, 1.2)));
+    covered = max(covered, 0.7 * above(vec2(-0.8, 1.2)));
 #endif
-    colour *= mix(vec3(1.0), vec3(0.62, 0.16, 0.20), under);
+    colour *= mix(vec3(1.0), vec3(0.62, 0.16, 0.20), covered);
     gl_FragColor = shown(colour * Present, shore.r);
 }
 )";

@@ -1,7 +1,11 @@
 #include "view/sheet.h"
 
 #include "draw/tiles.h"
+#include "view/cells.h"
+#include "view/parapets.h"
 #include "view/pieces.h"
+#include "view/rails.h"
+#include "view/rims.h"
 
 namespace beyond {
 
@@ -152,14 +156,23 @@ constexpr Patch kPatches[] = {
     {34, 84, 3, 1, Matter::kSand},
     {35, 76, 5, 5, Matter::kEarth}, {88, 76, 5, 5, Matter::kEarth},  // paths
     {50, 76, 16, 4, Matter::kVarnish}, {66, 76, 6, 4, Matter::kVarnish}, {72, 76, 8, 4, Matter::kStone},
-    {80, 76, 6, 3, Matter::kSteel}, {80, 80, 6, 3, Matter::kVarnish},
+    {80, 76, 6, 3, Matter::kSteel}, {80, 80, 6, 3, Matter::kLacquer},
     {50, 80, 8, 6, Matter::kCloth}, {58, 80, 22, 13, Matter::kVarnish}, {50, 86, 8, 7, Matter::kVarnish},
     {81, 86, 4, 4, Matter::kIron}, {80, 90, 6, 3, Matter::kWood}, {85, 81, 2, 2, Matter::kCloth},
     {101, 76, 55, 18, Matter::kPlaster},
     {119, 80, 18, 4, Matter::kCrystal},
     {126, 94, 8, 4, Matter::kFire},
+    // What stands in the rooms of the dungeons, four things for each kind of floor, and what lies on them. The others are of stone
+    {116, 4, 8, 4, Matter::kGold}, {117, 5, 2, 2, Matter::kCloth}, {121, 5, 2, 2, Matter::kCloth}, {124, 4, 4, 4, Matter::kVarnish},
+    {124, 8, 4, 2, Matter::kGlaze}, {116, 10, 12, 4, Matter::kWood}, {116, 14, 8, 2, Matter::kGlaze},
+    {116, 16, 8, 4, Matter::kWood}, {124, 16, 4, 4, Matter::kIron}, {116, 20, 4, 2, Matter::kIron}, {116, 28, 8, 4, Matter::kIron},
+    {120, 34, 4, 4, Matter::kRough}, {120, 40, 4, 4, Matter::kGold}, {116, 52, 12, 4, Matter::kGlaze},
+    {116, 58, 8, 4, Matter::kIron}, {124, 58, 4, 4, Matter::kRough}, {116, 62, 4, 2, Matter::kLamp}, {124, 64, 4, 4, Matter::kRough},
+    {116, 70, 12, 4, Matter::kIron},
     // The stones below hedges, and roofs of leaves
     {40, 81, 5, 1, Matter::kStone}, {42, 78, 1, 1, Matter::kStone}, {7, 84, 4, 4, Matter::kLeaves},
+    // Ours (additions.txt): the carpet of the arcade, its hem, the polished stones around it, and what lies below the plates of its stage
+    {24, 95, 16, 1, Matter::kCloth}, {44, 94, 2, 2, Matter::kMarble}, {24, 96, 60, 3, Matter::kCloth}, {0, 99, 76, 1, Matter::kCloth}, {46, 94, 1, 1, Matter::kGlass},
 };
 
 struct Place {
@@ -180,6 +193,7 @@ void fill(std::vector<Prop>& props, const Block& block) {
         prop.rows = tall ? static_cast<uint8_t>(block.height - row) : block.rows;
         prop.gap = stands ? block.rows : static_cast<uint8_t>(0);
         for (int column = 0; column < block.width; column++) {
+            if (block.shape == Prop::kBars) prop.at = static_cast<uint8_t>(row * block.width + column);
             if (block.crown) prop.across = static_cast<uint8_t>(block.crown + column % block.crown_width);
             for (const Sheet::Use use : {Sheet::kFloor, Sheet::kWall, Sheet::kOverhead}) {
                 if (block.where & 1 << use) props[index_of(use, tile_at(block.left + column, block.top + row))] = prop;
@@ -189,50 +203,79 @@ void fill(std::vector<Prop>& props, const Block& block) {
 }
 
 // Rails, and the borders of platforms.
-void fill_rails(std::vector<Prop>& props, int top) {
+void fill_rails(std::vector<Prop>& props, int kind, int top) {
     constexpr int kColumn = 113, kFront = 3;
     for (int row = 0; row < 4; row++) {
         for (int column = kColumn - 3; column <= kColumn; column++) {
             const bool is_rail = column == kColumn, is_inside = column == kColumn - 2;
-            // Not the steps, the floor inside the border and what follows the rails.
+            // Not the floor inside the border and what follows the rails.
             if (is_inside ? row % 2 == 0 : is_rail && row == 3) continue;
             const bool has_front = is_rail ? row != 1 : is_inside || row == 3;
             Prop prop;
             prop.shape = Prop::kLow;
             prop.rows = 1;
-            prop.across = is_rail && row == 0;
+            prop.across = static_cast<uint8_t>(is_rail ? RailTile::kPost + row : Prop::kBorder + row * 3 + column - (kColumn - 3));
+            prop.kind = static_cast<uint8_t>(kind);
             prop.gap = has_front ? kFront : 0;
             props[index_of(Sheet::kWall, tile_at(column, top + row))] = prop;
         }
     }
+    Prop step;
+    step.shape = Prop::kStep;
+    step.kind = static_cast<uint8_t>(kind);
+    props[index_of(Sheet::kFloor, tile_at(kColumn - 2, top))] = step;
+}
+
+// The low walls that divide rooms: one column of what runs from west to east and two of a pillar, and above that what runs from north to south.
+void fill_parapets(std::vector<Prop>& props, int kind, int top) {
+    constexpr int kLeft = 113, kHigh = 3;
+    const auto fill_one = [&](int column, int row, Parapet::Form form) {
+        Prop prop;
+        prop.shape = Prop::kLow;
+        prop.rows = static_cast<uint8_t>(kHigh - row);
+        prop.kind = static_cast<uint8_t>(kind);
+        prop.across = static_cast<uint8_t>(Prop::kParapet + form);
+        props[index_of(Sheet::kWall, tile_at(column, top + row))] = prop;
+    };
+    for (int at = 0; at < 3 * kHigh; at++) {
+        const int column = at % 3;
+        fill_one(kLeft + column, at / 3, at == 0 ? Parapet::kAcross : at == 1 ? Parapet::kPillar : Parapet::kRest);
+    }
+    fill_one(kLeft + 1, -1, Parapet::kAlong);
+    fill_one(kLeft + 2, -1, Parapet::kRest);
 }
 
 // Two columns with their sides and two with their steps, for those that rise to the north and for those that rise to the south.
-void fill_stairs(std::vector<Prop>& props, int top, bool rocky) {
+void fill_stairs(std::vector<Prop>& props, int top, int kind) {
     constexpr int kLeft = 50, kWidth = 8;
     for (int at = 0; at < 4 * kWidth; at++) {
         Prop prop;
         prop.shape = Prop::kStairs;
-        prop.rows = rocky ? 2 : 1;
+        prop.rows = 1;
+        prop.kind = static_cast<uint8_t>(kind);
         prop.across = static_cast<uint8_t>(at % kWidth);
         prop.gap = static_cast<uint8_t>(at / kWidth);
         props[index_of(Sheet::kWall, tile_at(kLeft + at % kWidth, top + at / kWidth))] = prop;
     }
 }
 
-// The rim of the forge, and that of the hole in the sewers.
+// The rocks around the coals of a forge (coal_pits.h), and the rim of the hole in the sewers.
 void fill_rims(std::vector<Prop>& props) {
+    constexpr int kForgeLeft = 118, kForgeTop = 76, kHoleLeft = 124, kHoleTop = kFloorsTop + kSewers * kKindRows;
     for (int at = 0; at < 16; at++) {
         const int column = at % 4, row = at / 4;
         const bool is_middle = column == 1 || column == 2;
         Prop prop;
+        prop.shape = Prop::kBuilt;
+        if (!(row == 1 && is_middle)) props[index_of(Sheet::kWall, tile_at(kForgeLeft + column, kForgeTop + row))] = prop;
+        // What is within the hole stays as it is drawn.
+        if ((row == 1 || row == 2) && is_middle) continue;
+        const RimTile rim{column == 0 ? RimTile::kLeft : is_middle ? RimTile::kBetween : RimTile::kRight, row == 0 ? RimTile::kTop : row == 3 ? RimTile::kBottom : RimTile::kSide};
         prop.shape = Prop::kLow;
         prop.rows = 1;
-        prop.gap = row < 3 ? 0 : 8;
-        if (!(row == 1 && is_middle)) props[index_of(Sheet::kWall, tile_at(118 + column, 76 + row))] = prop;
-        prop.gap = row == 3 || (row == 0 && is_middle) ? 3 : 0;
-        if (!((row == 1 || row == 2) &&
-              is_middle)) props[index_of(Sheet::kWall, tile_at(124 + column, kFloorsTop + kSewers * kKindRows + row))] = prop;
+        prop.gap = row == 3 ? 3 : 0;
+        prop.across = static_cast<uint8_t>(Prop::kRim + rim.number());
+        props[index_of(Sheet::kWall, tile_at(kHoleLeft + column, kHoleTop + row))] = prop;
     }
 }
 
@@ -259,7 +302,7 @@ Matter::Kind matter_of_kind(int kind, int column, int row) {
 
 Sheet::Sheet() : props_(kUses * kTiles), matters_(kTiles), upons_(kTiles) {
     for (const Block& block : kBlocks) fill(props_, block);
-    for (int number = 0; number < kPieces; number++) {
+    for (int number = 0; number < kPieceCount; number++) {
         const Piece& piece = kPieceTable[number];
         for (int at = 0; at < piece.width * piece.height; at++) {
             const size_t tile = static_cast<size_t>(piece.tile(at));
@@ -279,18 +322,10 @@ Sheet::Sheet() : props_(kUses * kTiles), matters_(kTiles), upons_(kTiles) {
         }
     }
     for (int kind = 0; kind < kFloorKinds; kind++) {
-        constexpr int kRocky = 1 << 3 | 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10;
         const int first = kFloorsTop + kind * kKindRows;
-        const uint8_t top = static_cast<uint8_t>(first + 4);
-        // Pillars are a top, their front and another top. Later kinds have a second front for that one, or something else.
-        fill(props_, {136, top, 2, 2, Prop::kTop, 2, kAbove});
-        fill(props_, {138, top, 2, 2, Prop::kFront, 2, kOnFloor});
-        if (kind > 2 && !props_[index_of(kOverhead, tile_at(140, top))].piece) {
-            fill(props_, {140, top, 2, 2, Prop::kTop, 2, kAbove});
-            fill(props_, {146, top, 2, 2, Prop::kFront, 2, kOnFloor});
-        }
-        fill_rails(props_, first);
-        fill_stairs(props_, first + 2, kRocky >> kind & 1);
+        fill_rails(props_, kind, first);
+        fill_stairs(props_, first + 2, kind);
+        fill_parapets(props_, kind, first + 3);
         for (int at = 0; at < kKindRows * kColumns;
              at++) matters_[tile_at(at % kColumns, first + at / kColumns)] = matter_of_kind(kind, at % kColumns, at / kColumns);
     }
@@ -322,7 +357,18 @@ Prop Sheet::prop(uint32_t tile, Use use) const {
         prop.gap = static_cast<uint8_t>(at.row - Small::kTop + (tile & kTileMirrored ? Small::kHeight : 0));
         return prop;
     }
-    return props_[index_of(use, number)];
+    Prop prop = props_[index_of(use, number)];
+    if (prop.shape == Prop::kLow && prop.across >= Prop::kRim && tile & kTileMirrored) {
+        RimTile rim = RimTile::of_number(prop.across - Prop::kRim);
+        rim.column = static_cast<RimTile::Column>(RimTile::kRight - rim.column);
+        prop.across = static_cast<uint8_t>(Prop::kRim + rim.number());
+    }
+    if (prop.piece && tile & kTileMirrored) {
+        const int width = kPieceTable[prop.piece - 1].width, across = prop.at % width;
+        prop.at = static_cast<uint8_t>(prop.at - across + width - 1 - across);
+        prop.mirrored = true;
+    }
+    return prop;
 }
 
 Matter::Kind Sheet::matter(uint32_t tile) const {
@@ -332,7 +378,7 @@ Matter::Kind Sheet::matter(uint32_t tile) const {
 
 bool Sheet::shows_upon(uint32_t tile) const {
     const uint32_t number = tile & kTileNumber;
-    return number < static_cast<uint32_t>(kTiles) && !(tile & (kTileMirrored | kTileFlipped | kTileTurned)) && upons_[number];
+    return number < static_cast<uint32_t>(kTiles) && !(tile & (kTileFlipped | kTileTurned)) && upons_[number];
 }
 
 bool Sheet::is_wall(uint32_t tile) {
@@ -349,6 +395,26 @@ bool Sheet::is_lower_wall(uint32_t tile) {
     return at.row >= kFloorsTop && at.row < kFloorsBottom && at.column >= 17 && at.column < 34;
 }
 
+uint8_t Sheet::wall_mark(uint32_t tile) {
+    const Place at = place_of(tile);
+    if (!tile || at.row < kFloorsTop || at.row >= kFloorsBottom || at.column >= 34) return WallMark::kNone;
+    if (tile & (kTileMirrored | kTileFlipped | kTileTurned)) return WallMark::kWall;
+    // Where the sheet has the straight pieces of upper walls and those of lower ones: for each side the first tile, as one looks at it, and
+    // which way its rows and columns go.
+    struct Straight { int side, column, line, columns, lines; };
+    constexpr Straight kStraight[] = {{WallMark::kNorth, 6, 0, 2, 3}, {WallMark::kSouth, 9, 2, 2, 3}, {WallMark::kWest, 6, 3, 3, 2}, {WallMark::kEast, 8, 0, 3, 2},
+                                 {WallMark::kNorth, 23, 0, 2, 3}, {WallMark::kSouth, 26, 2, 2, 3}, {WallMark::kWest, 23, 3, 3, 2}, {WallMark::kEast, 25, 0, 3, 2}};
+    const int line = (at.row - kFloorsTop) % kKindRows;
+    for (const Straight& piece : kStraight) {
+        const int across = at.column - piece.column, down = line - piece.line;
+        if (across < 0 || down < 0 || across >= piece.columns || down >= piece.lines) continue;
+        const bool upright = piece.side == WallMark::kNorth || piece.side == WallMark::kSouth;
+        const int along = upright ? across : down, deep = piece.side == WallMark::kNorth ? down : piece.side == WallMark::kSouth ? 2 - down : piece.side == WallMark::kWest ? across : 2 - across;
+        return static_cast<uint8_t>(WallMark::kStraight + piece.side * 6 + deep * 2 + along);
+    }
+    return WallMark::kWall;
+}
+
 bool Sheet::is_doorway(uint32_t tile) {
     const Place at = place_of(tile);
     if (at.row < kFloorsTop) return at.column >= 70 && at.column < 74;
@@ -358,6 +424,20 @@ bool Sheet::is_doorway(uint32_t tile) {
 bool Sheet::is_broken(uint32_t tile) {
     const Place at = place_of(tile);
     return at.row >= kFloorsTop && at.row < kFloorsBottom && at.column >= 102 && at.column < 108 && (at.row - kFloorsTop) % kKindRows >= 4;
+}
+
+uint32_t Sheet::cooled(uint32_t tile) {
+    constexpr int kLeft = 101, kTop = 94, kRight = 112, kBottom = 100, kToLeft = 84, kToTop = 36;  // where it is, and how far away the brown one
+    const Place at = place_of(tile);
+    if (at.column < kLeft || at.column >= kRight || at.row < kTop || at.row >= kBottom) return tile;
+    return tile - static_cast<uint32_t>(kToTop * kColumns + kToLeft);
+}
+
+bool Sheet::is_gate_shadow(uint32_t tile) { return (tile & kTileNumber) == 81 * kColumns + 36; }
+
+bool Sheet::is_lava_edge(uint32_t tile) {
+    const Place at = place_of(tile);
+    return at.row >= 94 && at.row < 100 && at.column >= 118 && at.column < 126;
 }
 
 Liquid Sheet::liquid(uint32_t tile) {

@@ -8,6 +8,10 @@
 
 namespace beyond {
 
+namespace {
+constexpr float kLeast = 0.2f;  // of what has faded (body_shaders.h knows it, too)
+}  // namespace
+
 void Mirror::open(Quality quality, const TiltedCamera& camera, int height) {
     close();
     constexpr int kFinest = 2;  // what is seen in water is never sharp
@@ -31,6 +35,8 @@ void Mirror::look_at(const TiltedCamera& camera, const Matrix& view) {
 }
 
 void Mirror::draw(const Frame& frame) {
+    constexpr float kHigh = 34;
+    fades_ = frame.lighting.wet() > 0 ? 0 : 1 / kHigh;
     graphics_.set_target(canvas_);
     graphics_.clear(0);
     for (const bool upper : {false, true}) {
@@ -48,7 +54,7 @@ void Mirror::draw_floor(const Frame& frame, bool upper) {
     each_from_the_back(frame.stands, upper ? kLevelUpper : kLevelLower, RoomModels::kEvery,
                        [&](double from, double to) { draw_scenery(frame, upper, from, to); },
                        [&](const Stand& stand) {
-                           if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding) return;
+                           if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding || !is_seen(frame, stand)) return;
                            if (stand.form) {
                                draw_body(frame, upper, stand);
                                return;
@@ -64,6 +70,20 @@ void Mirror::draw_floor(const Frame& frame, bool upper) {
                        });
 }
 
+// Nearly everything in the hall of the arcade stands on its carpet. Only the stones around the stage show something.
+bool Mirror::is_seen(const Frame& frame, const Stand& stand) const {
+    constexpr double kFarthest = 40, kFigure = 8;  // from its foot to the end of its picture there, and half as wide as a figure is
+    if (!frame.lighting.room_at(stand.middle, stand.spot.y).is_arcade) return true;
+    const double half = stand.form ? stand.form->width / 2.0 : kFigure;
+    for (double down = kTile / 2.0; down < kFarthest; down += kTile) {
+        for (const double across : {-half, 0.0, half}) {
+            const Matter::Kind below = rooms_.matter_at(stand.middle + across, stand.spot.foot + down, stand.low);
+            if (below == Matter::kMarble || below == Matter::kGlass) return true;
+        }
+    }
+    return false;
+}
+
 // Of who stands in water it is what looks out of it.
 void Mirror::draw_figure(const Frame& frame, const Stand& stand) {
     Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
@@ -72,7 +92,15 @@ void Mirror::draw_figure(const Frame& frame, const Stand& stand) {
         part.bottom -= (part.bottom - part.top) * (place.bottom - surface) / (place.bottom - place.top);
         place.bottom = surface;
     }
-    put_part(graphics_, frame.figures.colours(), place, part);
+    const auto much = [&](float y) {
+        const float high = std::max(static_cast<float>(stand.spot.foot) - y, 0.0f);
+        return 0x01010101u * static_cast<uint32_t>(std::lround(255 * std::max(1 - high * fades_, kLeast)));
+    };
+    Vertex* const corner = graphics_.quads(1, frame.figures.colours());
+    corner[0] = {place.left, place.top, much(place.top), part.left, part.top};
+    corner[1] = {place.right, place.top, much(place.top), part.right, part.top};
+    corner[2] = {place.right, place.bottom, much(place.bottom), part.right, part.bottom};
+    corner[3] = {place.left, place.bottom, much(place.bottom), part.left, part.bottom};
 }
 
 void Mirror::draw_scenery(const Frame& frame, bool upper, double from, double to) {
@@ -125,6 +153,7 @@ void Mirror::use(const Frame& frame, bool upper, ShaderSet::Kind shader) {
     look.put_steps();
     look.put_lean();
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
+    put(graphics_, "Fades", fades_);
 }
 
 void Mirror::end() {

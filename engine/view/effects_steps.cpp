@@ -29,13 +29,13 @@ bool Effects::watch_player(Sight& sight) {
         heel.x -= across * 2 + around(0, 2);
         heel.y -= down * 2;
         const bool in_sand = is_soft(rooms_.matter_at(heel.x, heel.y, heel.depth.low)), runs = fast >= kRuns;
-        const Colour colour = dust_of(heel);
-        if (!rooms_.has_liquid(sight.instance->x, sight.foot)) {
-            if (now(sight, runs ? 7 : 11) && (runs || in_sand)) add_dust(heel, runs ? 2 : 1, 5, in_sand ? 2.0f : 1.7f, colour, in_sand ? 0.50f : 0.28f);
-            if (in_sand && now(sight, runs ? 5 : 9)) add_chips(heel, 1, 0.45f, 0.9f, 0.6f, colour);
+        if (!is_water(sight.instance->x, sight.foot)) {
+            if (now(sight, runs ? 7 : 11) && (runs || in_sand)) stir_up(heel, runs ? 2 : 1, 5, in_sand ? 2.0f : 1.7f, in_sand ? 0.50f : 0.28f);
+            if (in_sand && now(sight, runs ? 5 : 9)) add_chips(heel, 1, 0.45f, 0.9f, 0.6f, crumbs_of(heel));
         }
     }
     if (doing == kIsShocked) shock_player(sight);
+    wade(sight);
     player_ = sight;
     return true;
 }
@@ -49,35 +49,36 @@ void Effects::follow_player(Instance* link) {
     const Particle foot = at(player_, link->x, player_.foot);
     if (doing == kIsHurt) {
         constexpr Colour kPain{1.25f, 0.46f, 0.36f};
-        Particle middle = foot;
-        middle.z += 14;
+        Particle middle = over(player_, link->x, player_.foot, 9);
         middle.depth.row = 6;
         add_flash(middle, 15, 9, kPain, 0.55f);
         add_sparks(middle, 9, 1.8f, {1.25f, 0.80f, 0.52f});
     } else if (before == kJumpsDown) {
-        add_dust(foot, 9, 13, 2.1f, dust_of(foot), 0.45f);
-        add_chips(foot, 4, 0.9f, 1.3f, 0.8f, dust_of(foot));
+        stir_up(foot, 9, 13, 2.1f, 0.45f);
+        add_chips(foot, 4, 0.9f, 1.3f, 0.8f, crumbs_of(foot));
     } else if (doing == kFalls) {
-        add_dust(foot, 5, 9, 1.6f, dust_of(foot), 0.36f);
+        stir_up(foot, 5, 9, 1.6f, 0.36f);
     }
     player_.instance = nullptr;
 }
 
-// A heavy block grinds over the floor.
+// A heavy block grinds over the floor and pushes the dust before it.
 bool Effects::watch_push_block(Sight& sight) {
-    constexpr float kWide = 16;
-    const float across = static_cast<float>(sight.x - sight.last_x), down = static_cast<float>(sight.y - sight.last_y);
+    constexpr float kHalf = 8;
+    const float across = static_cast<float>(sight.x - sight.last_x), down = static_cast<float>(sight.y - sight.last_y), far = std::hypot(across, down);
     float& moved = sight.held[0];
-    const bool moves = std::fabs(across) + std::fabs(down) > 0.05f;
-    if (moves || moved > 0) {
-        Particle edge = at(sight, sight.instance->x + between(0, kWide), sight.instance->y + kWide);
-        const Colour colour = dust_of(edge);
-        if (moves && now(sight, 3)) add_dust(edge, 1, 5, 1.7f, colour, 0.40f);
-        if (moves && now(sight, 5)) add_chips(edge, 1, 0.5f, 0.8f, 0.7f, colour * 0.8f);
-        if (!moves) {
-            edge.x = static_cast<float>(sight.x) + kWide / 2;
-            add_dust(edge, 5, 12, 2.0f, colour, 0.45f);
-        }
+    const bool moves = far > 0.05f;
+    const Particle middle = at(sight, sight.instance->x + kHalf, sight.instance->y + kHalf);
+    if (moves) {
+        const float ahead_x = across / far, ahead_y = down / far, aside = between(-kHalf, kHalf);
+        Particle edge = middle;
+        edge.x += ahead_x * kHalf + ahead_y * aside;
+        edge.y += ahead_y * kHalf + ahead_x * aside;
+        edge.depth.row = edge.y - middle.y;
+        if (now(sight, 2)) stir_up(edge, 1, 7, 2.1f, 0.50f);
+        if (now(sight, 5)) add_chips(edge, 1, 0.5f, 0.8f, 0.7f, colour_of_walls(edge));
+    } else if (moved > 0) {
+        blow_out(middle, kHalf, kHalf, 15, 10, 2.4f, 0.52f);
     }
     moved = moves ? 1.0f : 0.0f;
     return true;
@@ -92,7 +93,7 @@ bool Effects::watch_roller(Sight& sight) {
         const double behind_x = across > 0 ? 0 : wide, behind_y = down > 0 ? 0 : high;
         const double x = lies ? wide * static_cast<double>(chance()) : behind_x, y = lies ? behind_y : high * static_cast<double>(chance());
         const Particle place = at(sight, sight.instance->x + x, sight.instance->y + y);
-        add_dust(place, 1, 5, 1.6f, dust_of(place), 0.30f);
+        stir_up(place, 1, 5, 1.6f, 0.30f);
     }
     return watch_enemy(sight);
 }
@@ -111,12 +112,16 @@ bool Effects::watch_cart(Sight& sight) {
 // Whatever turns into something else, or into nothing.
 bool Effects::watch_poof(Sight& sight) {
     if (sight.age > 0) return false;
-    constexpr Colour kLight{0.98f, 0.98f, 1.08f}, kDark{0.70f, 0.74f, 0.98f}, kGlow{0.80f, 0.90f, 1.25f};
+    constexpr Colour kOrange{1.25f, 0.52f, 0.10f}, kGold{1.25f, 0.90f, 0.26f}, kBlue{0.42f, 0.70f, 1.25f};
+    constexpr int kPicture = 5;  // steps
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 6;
-    add_flash(middle, 14, 9, kGlow, 0.30f);
-    add_cloud(middle, 9.5f, 8, kLight, kDark, 0.85f);
-    add_motes(middle, 6, 8, kGlow);
+    add_cross(middle, 6.5f, kPicture + 1, kOrange);
+    add_orb(middle, 5, kPicture + 2, kBlue, 0, kPicture);
+    add_hoop(middle, 8.5f, kPicture + 3, kGold, 0, kPicture);
+    part_cloud(middle, 1, 2 * kPicture);
+    add_flash(middle, 15, 3 * kPicture, kBlue, 0.26f);
+    add_pool(middle, 22, 3 * kPicture, kBlue, 0.20f);
     return false;
 }
 

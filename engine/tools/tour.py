@@ -84,6 +84,11 @@ WALKS = {
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
     'title': ('book', ('1 state', 100), '''
         =Room A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =Room +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again'''),
+    # From the title into a new adventure, through its pages and back. For a film: tour.py way --film
+    'way': (None, ('1 state', 100), '''
+        < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
+        up~40 +30 START +8 =inventory_page_1_cell_0 +50 @items B +24 Y +10 =map +60 @map B +24 SELECT +8 =pause_row_0 +50 @pause down +14 A =pause_options_Game +30 R =options_Display +50 @options B +20
+        down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =Room +540 >'''),
     # Deletes one, renames one
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
@@ -109,6 +114,9 @@ WALKS = {
         down A =options_Controls_buttons @buttons B =pause_row_2 B +10 =playing @playing'''),
     # The two ways out of a game that end it
     'leave': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 down*3 A down =asks_row_1 A +200 =playing @again SELECT +8 up up =row_4 A down A +80 =Room @title'''),
+    # How fast the game was, for somebody who plays and then goes to the options of the first menu
+    'device': (None, play(1, 6), '''[room 3] [clear] +620 SELECT +8 up up =row_4 A down A +80 =Room A =menu_home up up A =options_Game L =options_About_row_0 =60_a_second
+        @device X =says_Copied @device-copied B =menu_home'''),
     # A file with the players that nobody can read
     'broken': ('damaged', MENU, '''@told A +30 =menu_home @home'''),
     'cursed': (None, play(0, 2), '''[set global Cursed 1] [set global CurseEffectStr Slippery_ice] [set global CurseTaskStr Defeat_enemies] [set global CurseTaskCount 12] SELECT +8 @pause B +10
@@ -134,10 +142,13 @@ WALKS = {
         [set global Inventory.Bags.5.Slots.16.ItemClass 36] [set global Inventory.Bags.5.Slots.16.ItemIndex 1] [set global Inventory.Bags.5.Slots.16.Amount 1]
         [set global Inventory.Bags.5.Slots.17.ItemClass 37] [set global Inventory.Bags.5.Slots.17.ItemIndex 0] [set global Inventory.Bags.5.Slots.17.Amount 1] [room 3] [clear] +20
         START +8 =page_1 L =page_0 L =page_6_cell_0 @overflow right =cell_1 A @overflow-actions right A +8 @overflow-used R R =page_1 B +10 =playing'''),
+    # The wizard has taken everything, the bag too
+    'items-taken': (None, play(0, 6), '''[give Bow 1] [give Potion 2] [give GemBag] [room 3] [clear] +20 [call Inventory_ClearAll] +10 START +8 =inventory_page_0_cell_0 @gear right A R =page_2 @bags A
+        right right R =page_0 L =page_2 B +10 =playing'''),
     'items-empty': (None, play(3, 1), '''START +8 =inventory_page_1 @items A L @gear L @bags right right A B +10 =playing'''),
     'items-drop': (None, play(0, 6), '''[give Bombs 0 5] [give Potion 1] [give Cape] [room 3] [clear] +20 START +8 A right right =action_2 A =cell_0 @dropped right A right A +12 @used START +8 B +10 @after'''),
     'map': (None, play(0, 7), '''[room 3] [clear] Y +10 =map @nothing B +10 [give Map] Y +10 @map B +10 [give Compass] Y +10 @compass B +10 [room boss] [clear] Y +10 @boss B +10
-        [set global MapHidden 1] Y +10 @hidden B +10 =playing'''),
+        [set global Challenges.0 1] +2 Y +10 =map @hidden B +10 =playing'''),
     'map-large': (None, play(4, 9), '''[give Map] [give Compass] [room 12] [clear] +20 Y +10 =map @map B +10 =playing'''),
     'map-village': (None, play(0, 6), '''[give Map] [give Compass] Y +10 =map @map B +10 =playing'''),
     # Somebody has seen a part of the floor. The small map stands beside the picture on a wide screen, otherwise STATUS brings it
@@ -146,6 +157,9 @@ WALKS = {
     # On the first floor, that has no number, and in the mines, that are half above the ground
     'map-forest': (None, ('2 play 6', 420), '''Y +10 =map @map B +10 =playing'''),
     'map-mines': (None, play(2, 10), '''[give Map] [give Compass] Y +10 =map @map B +10 =playing'''),
+    # Glass, that turns into a letter on the parchment of the map, and a notice
+    'letter': (None, play(0, 1), '''[room 3] [clear] +40 [call NovaUI_Say letter] +70 @asks A +70 @letter A +100 @goes-on'''),
+    'notice': (None, play(0, 6), '''[room 2] [clear] +40 [call NovaUI_Say notice] +50 @notice A +20 =playing'''),
     # Nobody in the game offers this any more
     'chess': (None, play(0, 6), '''[room 3] [clear] +20 [spawn oChessBoard] +20 @board A +8 @chosen up up A +8 @moved X +30 @resign'''),
     'saved': (None, ('2 play 2\n16 save 4', 320), THINGS + '''@tent [spawn oSave] +10 =saved_row_0 @saved down =row_1 @saved-desktop up A +60 =Room'''),
@@ -265,11 +279,16 @@ def play_and_listen(call, data):
 
 
 def fingers(given, folder):
-    """Where the buttons lie on this touch screen, in pixels of the window. The game's part of it has 16:9 and lies in its middle."""
+    """Where the buttons lie on this touch screen, in pixels of the window. The game's part of it has 16:9 and lies in its middle. An
+    upright window gives it 4:3, the buttons are below it, and both together lie there."""
     _, told = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
     places = {name: (float(x), float(y), float(width)) for name, x, y, width in re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+)', re.search(r'\[stage\] 30 (.*)', told)[1])}
     width, height = map(int, given.size.split('x'))
     left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
+    if height >= width:
+        buttons = min(height * 0.52, float(given.touch) * 430)
+        high = min(width * 3 / 4, height - buttons)
+        left, top = (width - high * 4 / 3) / 2, (height - high - buttons) / 2
     x, y, wide = places.pop('pad')
     places |= {'up': (x, y - wide * 0.3), 'down': (x, y + wide * 0.3), 'left': (x - wide * 0.3, y), 'right': (x + wide * 0.3, y)}
     return {name: (round(left + place[0]), round(top + place[1])) for name, place in places.items()}
@@ -338,6 +357,8 @@ def main():
         return 0
     if not given.data:
         parser.error('--data or BEYOND_ORIGINAL has to name the folder with the original game')
+    # Options > About says what this runs on. A picture of it is about no computer of ours
+    os.environ.update(CFW_NAME='ROCKNIX', CFW_VERSION='20250517', DEVICE_NAME='Retroid Pocket Flip 2')
     given.build = given.build.resolve()
     given.size = given.size or ('2400x1080' if given.touch else '640x480')
     given.program = given.program or given.build / 'beyond'

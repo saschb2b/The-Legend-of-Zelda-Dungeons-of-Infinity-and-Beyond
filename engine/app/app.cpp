@@ -1,11 +1,16 @@
 #include "app/app.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string_view>
+#include <utility>
 
 #include "app/setup.h"
 #include "app/version.h"
 #include "core/log.h"
 #include "core/png.h"
+#include "library/device_report.h"
 #include "system/app_folder.h"
 #include "system/own_program.h"
 #include "system/platform.h"
@@ -17,6 +22,7 @@ namespace beyond {
 static constexpr const char* kName = "Dungeons of Infinity and Beyond";
 
 int App::start(int count, char** arguments) {
+    start_ = Clock::now();
     find_console();
     std::string error;
     if (!read_options(count, arguments, options_, error)) {
@@ -46,6 +52,7 @@ int App::start(int count, char** arguments) {
         if (by_player && !options_.hidden) show_box(kName, "The game cannot begin. " + error);
         return kCannotStart;
     }
+    if (options_.reports()) tell_graphics();
     if (options_.time) timings_.switch_on();
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
@@ -78,6 +85,7 @@ WindowSettings App::window_settings() const {
     window.fixed = options_.width > 0;
     window.pretends = options_.touched;
     window.touch = options_.touch;
+    window.turns = !options_.turns.empty();
     return window;
 }
 
@@ -99,6 +107,7 @@ void App::start_updates(bool by_player) {
     const std::string address = environment("BEYOND_RELEASES");
     if (!address.empty()) request.address = can_be_loaded(address) ? address : std::string();
     else if (!by_player && !kCalledByDisplay) request.address.clear();
+    if (!environment("RECOMPLAUNCHER").empty()) request.platform.way = UpdateSteps::Way::kLauncher;
     updates_.start(request);
 }
 
@@ -106,6 +115,7 @@ void App::start_updates(bool by_player) {
 bool App::begin() {
     std::string error;
     const double before = Clock::now();
+    if (game_there_ == 0) game_there_ = before;
     clock_.start(before);
     take_events(window_, input_);  // the first room already asks how much of the window the game has
     if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, error)) {
@@ -113,7 +123,11 @@ bool App::begin() {
         first_ = steps_;
         exit_code_ = kDone;
         opening_.end();
-        timings_.set_start(Clock::now() - before);
+        game_read_ = Clock::now();
+        timings_.set_start(game_read_ - before);
+        play_.about().device = this_device();
+        play_.about().chip = screen_.chip();
+        prepares_ = !options_.counted();
         return true;
     }
     log_line("beyond: %s", error.c_str());
@@ -132,6 +146,7 @@ bool App::frame() {
     const int steps = steps_due();
     const auto goes_on = [this] { return (!begun_ || !play_.ended()) && steps_ != options_.steps; };
     if (!begun_) return steps == 0 || (show_page() && goes_on());
+    if (steps > 0 && prepares_) return prepare(), goes_on();
     for (int i = 0; i < steps && goes_on(); i++) {
         if (i > 0) take_events(window_, input_);
         step();
@@ -144,6 +159,9 @@ bool App::frame() {
 // How many steps have to be taken now. After 0 it has waited a moment.
 int App::steps_due() {
     if (!window_.visible()) {
+        if (begun_) play_.about().pace.interrupt();
+        timings_.interrupt();
+        standstill_.interrupt();
         Clock::sleep(0.05);
         return 0;
     }
@@ -167,10 +185,24 @@ bool App::show_page() {
     opening_.draw(window_, seconds());
     save_picture(steps_ - 1);
     screen_.show(clock_.repeats() && !options_.fast);
+    if (page_shown_ == 0) page_shown_ = Clock::now();
     return !opening_.ready() || begin();
 }
 
+// Before its first step the game needs some shaders and its large files. The first page goes on until they are there.
+void App::prepare() {
+    screen_.begin();
+    if (opening_.covers()) opening_.cover(window_, seconds(), 0);
+    screen_.show(clock_.repeats() && !options_.fast);
+    prepares_ = play_.prepare();
+    first_ = ++steps_;
+}
+
 void App::step() {
+    if (std::find(options_.turns.begin(), options_.turns.end(), steps_) != options_.turns.end()) {
+        window_.turn_phone();
+        take_events(window_, input_);
+    }
     input_.begin_step(steps_);
     timings_.begin_step();
     const double begin = Clock::now();
@@ -192,11 +224,17 @@ void App::show() {
     }
     timings_.add(Timings::kDrawing, Clock::now() - begin);
     save_picture(steps_ - 1);
-    if (drawn) screen_.show(clock_.repeats() && !options_.fast);
+    if (drawn) {
+        screen_.show(clock_.repeats() && !options_.fast);
+        keep_pace();
+        standstill_.shown(Clock::now());
+        if (standstill_.is_over()) tell_standstill();
+    }
     constexpr int kBlack = 6;  // The title begins black, and one of its first steps takes long. Until then the browser's page may stay.
     if (drawn && !told_ && steps_ - first_ >= kBlack) {
         told_ = true;
         tell_opened();
+        tell_start();
     }
     if (timings_.on() && options_.fast) {
         // The program would get far ahead of the graphics chip, and the next step that reads pixels back would wait for all of it.
@@ -204,6 +242,59 @@ void App::show() {
         screen_.wait();
         timings_.add(Timings::kGraphicsChip, Clock::now() - shown);
     }
+}
+
+// "It is slow" can only be judged with this, and most devices are not here.
+void App::tell_graphics() {
+    log_line("Graphics: %s, %s, %s, window of %d x %d pixels, density %.3g, display with %.0f Hz", screen_.maker().c_str(), screen_.chip().c_str(),
+             screen_.driver().c_str(), window_.whole_width(), window_.whole_height(), static_cast<double>(window_.touch_screen().density),
+             window_.refresh_rate());
+}
+
+// The game shows itself. How long that took, for the log and for what a player sends us.
+void App::tell_start() {
+    std::string text;
+    const auto add = [&](const char* what, double moment) {
+        char part[80];
+        std::snprintf(part, sizeof part, "%s%s after %.1f s", text.empty() ? "The start: " : ", ", what, moment - start_);
+        if (moment > 0) text += part;
+    };
+    add("first page", page_shown_);
+    add("original there", game_there_);
+    add("game read", game_read_);
+    add("its first picture", Clock::now());
+    play_.about().start = text;
+    if (!options_.log.empty()) log_line("%s", text.c_str());
+}
+
+// For how long the picture stood still, and which shaders it had to wait for because nobody had asked for them before.
+void App::tell_standstill() {
+    if (std::exchange(told_standstill_, true) || (options_.log.empty() && !options_.time)) return;
+    std::string text = "The longest standstills in the first " + std::to_string(std::lround(Standstill::kFirst)) + " seconds: ";
+    for (const Standstill::Still& still : standstill_.longest()) {
+        char part[60];
+        std::snprintf(part, sizeof part, "%s%.0f ms after %.1f s", &still == standstill_.longest() ? "" : ", ", still.length * 1000, still.at);
+        text += part;
+    }
+    const char* between = ". Pictures waited for these shaders: ";
+    for (const std::string_view name : play_.late_shaders()) (text += std::exchange(between, ", ")) += name;
+    log_line("%s", text.c_str());
+}
+
+// The picture that is on the display now counts for the place that it shows. The log hears of every place that was left, because many
+// handhelds end a program without telling it.
+void App::keep_pace() {
+    Pace& pace = play_.about().pace;
+    const double now = options_.counted() ? seconds() : Clock::now();
+    pace.shown(now);
+    if (!options_.counted()) timings_.shown(now);
+    if (options_.log.empty()) return;
+    if (const Pace::Place* const left = pace.take_left(); left && left->seconds >= 1) log_line("%s", describe(*left).c_str());
+    constexpr double kWhile = 60;
+    if (told_pace_ || pace.played() < kWhile) return;
+    told_pace_ = true;
+    play_.log_report("After a minute of play");
+    timings_.print(clock_.late_after());
 }
 
 // The buttons on a touch screen, and what is around the game's picture then.
@@ -240,7 +331,9 @@ void App::save_picture(int64_t step) {
 }
 
 int App::stop() {
-    timings_.print();
+    if (begun_) tell_standstill();
+    if (begun_ && !options_.log.empty()) play_.log_report("At the end");
+    timings_.print(clock_.late_after());
     film_.stop();
     play_.stop();
     if (exit_code_ == kDone) exit_code_ = play_.exit_code();

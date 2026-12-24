@@ -12,12 +12,12 @@ namespace {
 
 // The game draws these itself, in the order of their position.
 constexpr const char* kSorted[] = {"oLink", "oEnemy", "oSword", "oItem", "oBomb", "oShopKeeper", "oHeartGuy", "oArcades", "oNPC", "oEffects",
-                                   "oZora"};
+                                   "oZora", "oNovaArcade"};
 // These throw a shadow on the floor. Lights, projectiles and effects do not.
 constexpr const char* kBodies[] = {"oLink", "oEnemy", "oNPC", "oShopKeeper", "oHeartGuy", "oDeadHungryGuy", "oPickupObj", "oItem", "oArcades",
                                    "oSign", "oTorch", "oGemRock", "oPrisoner", "oFairy_Queen", "oTreasureLarge", "oSaveTent", "oPopMachine",
                                    "oClawMachine", "oPoolTable", "oMineCart", "oPushBlock", "oItem_TreasureBlock", "oSpikeBlock", "oSwitchBlock",
-                                   "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath"};
+                                   "oKeyBlock", "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath", "oNovaArcade"};
 constexpr const char* kShading[] = {"oSword"};  // and is nothing solid
 constexpr const char* kStaying[] = {"oEnemy"};  // though some fly over walls
 constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Armos"};
@@ -26,8 +26,9 @@ constexpr const char* kHeroes[] = {"oLink"};
 constexpr const char* kLifted[] = {"oPickupObj"};
 constexpr const char* kHeld[] = {"oSword", "oLinkDeath", "oLinkRevive"};
 constexpr const char* kChains[] = {"oHookshot", "oEnemy_Pikit_Tongue", "oSoldierWeapon_Mace"};
-// These draw the hero while he dies and comes back, above everything else.
-constexpr const char* kLast[] = {"oLinkDeath", "oLinkRevive"};
+constexpr const char* kHovering[] = {"oCrystalEnd"};
+// These draw the hero while he dies and comes back, and the crystals before the last gate, above everything else.
+constexpr const char* kLast[] = {"oLinkDeath", "oLinkRevive", "oCrystalEnd"};
 // Shots, what they leave behind them, and where they hit.
 constexpr const char* kFlying[] = {"oProjectile", "oWallHit", "oSwordBeam_Effect", "oSwordBeamHit", "oCaneBeamTail", "oCaneBeamHit", "oRodBeamTail",
                                    "oRodFireEffect", "oFireEffect", "oBeamosHit", "oRock_Explosion", "oPotExplosion", "oRedBallTail",
@@ -53,11 +54,11 @@ constexpr struct {
     ThingType::Kind kind;
 } kKinds[] = {
     {"oStarfield", ThingType::kSky}, {"oRainDrop", ThingType::kFloor}, {"oRainSplash", ThingType::kFloor}, {"oLeaf_Outside", ThingType::kFloor},
-    {"oCrystalEnd", ThingType::kFloor},
     {"oWallLight", ThingType::kPainted}, {"oMovingFloor", ThingType::kPainted}, {"oWarp", ThingType::kPainted},
-    {"oFloorSwitch", ThingType::kPainted}, {"oStoreSign", ThingType::kPainted}, {"oCurtain", ThingType::kPainted},
+    {"oFloorSwitch", ThingType::kPainted}, {"oStoreSign", ThingType::kPainted}, {"oCurtain", ThingType::kPainted}, {"oNovaArcadeNeon", ThingType::kPainted},
     {"oBoss_Lanmola_Dirt1", ThingType::kPainted}, {"oBoss_Lanmola_Dirt2", ThingType::kPainted}, {"oDelavantDirt", ThingType::kPainted},
     {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden}, {"oBoss_Armos_Explosion", ThingType::kHidden},
+    {"oNovaArcadeFront", ThingType::kHidden},  // the sign and the porch of its house have tubes of their own
     {"oChessBoard", ThingType::kCover},
     {"oDepthDrawObjs", ThingType::kSorter},
 };
@@ -84,8 +85,9 @@ constexpr struct {
     {"oSoldierWeapon", Matter::kSteel}, {"oSoldierWeapon_Mace", Matter::kIron}, {"oBoomerang", Matter::kVarnish}, {"oArrow", Matter::kVarnish},
     {"oBone", Matter::kBone}, {"oRock", Matter::kStone}, {"oIceShard", Matter::kCrystal}, {"oMineCart", Matter::kIron}, {"oSaveTent", Matter::kCloth},
     {"oPushBlock", Matter::kStone}, {"oItem_TreasureBlock", Matter::kStone}, {"oSpikeBlock", Matter::kIron}, {"oSwitchBlock", Matter::kStone},
-    {"oTorch", Matter::kLamp}, {"oCrystalSwitch", Matter::kCrystal}, {"oRodCharger", Matter::kCrystal}, {"oArcades", Matter::kGlaze},
-    {"oPopMachine", Matter::kGlaze}, {"oClawMachine", Matter::kGlaze},
+    {"oKeyBlock", Matter::kSteel},
+    {"oTorch", Matter::kLamp}, {"oFloorSwitch", Matter::kGold}, {"oCrystalSwitch", Matter::kCrystal}, {"oRodCharger", Matter::kCrystal}, {"oArcades", Matter::kGlaze},
+    {"oPopMachine", Matter::kGlaze}, {"oClawMachine", Matter::kGlaze}, {"oNovaArcade", Matter::kGlaze}, {"oNovaArcadePerson", Matter::kFigure},
     // Creatures
     {"oEnemy_FootSoldier", Matter::kArmour}, {"oEnemy_Soldier_Advanced", Matter::kArmour}, {"oEnemy_Soldier_Mace", Matter::kArmour},
     {"oEnemy_Soldier_Simple", Matter::kArmour}, {"oEnemy_Soldier_Slasher", Matter::kArmour}, {"oEnemy_Armos", Matter::kArmour},
@@ -107,11 +109,11 @@ constexpr struct {
     {"oFairy_Queen", Matter::kFire}, {"oItem_Fairy", Matter::kFire}, {"oItem_Magic", Matter::kFire}, {"oItem_Magic_Large", Matter::kFire},
     {"oItem_Star", Matter::kFire}, {"oBossHeartCrystal", Matter::kFire}, {"oCrystalEnd", Matter::kFire}, {"oEnemy_Fireball", Matter::kFire},
     {"oEnemy_Fireball2", Matter::kFire}, {"oEnemy_Fire", Matter::kFire}, {"oEnemy_Bubble", Matter::kFire}, {"oEnemy_Spark", Matter::kFire},
-    {"oEnemy_Guru", Matter::kFire}, {"oEnemy_Guru_Bar", Matter::kFire}, {"oBeam", Matter::kFire}, {"oBeamosHit", Matter::kFire},
+    {"oEnemy_Guru", Matter::kFire}, {"oEnemy_Guru_Bar", Matter::kStone}, {"oBeam", Matter::kFire}, {"oBeamosHit", Matter::kFire},
     {"oCaneBeam", Matter::kFire}, {"oCaneBeamTail", Matter::kFire}, {"oCaneBeamHit", Matter::kFire}, {"oRodBeam", Matter::kFire},
     {"oRodBeamTail", Matter::kFire}, {"oSwordBeam", Matter::kFire}, {"oSwordBeam_Effect", Matter::kFire}, {"oSwordBeamHit", Matter::kFire},
     {"oSwordSpinSpark", Matter::kFire}, {"oSparkle", Matter::kFire}, {"oSparkle2", Matter::kFire}, {"oRedBall", Matter::kFire},
-    {"oRedBallTail", Matter::kFire}, {"oWarp", Matter::kFire}, {"oWallLight", Matter::kFire}, {"oStarfield", Matter::kFire},
+    {"oRedBallTail", Matter::kFire}, {"oWarp", Matter::kFire}, {"oWallLight", Matter::kFire}, {"oStarfield", Matter::kFire}, {"oNovaArcadeNeon", Matter::kFire},
     {"oAghanim_EnergyBall", Matter::kFire}, {"oAghanim_EnergyBall_Trail", Matter::kFire}, {"oAghanim_NewBlueBall", Matter::kFire},
     {"oAghanim_GravityBall", Matter::kFire}, {"oAghanim_MorphBall", Matter::kFire},
 };
@@ -130,13 +132,15 @@ constexpr struct {
     {"oEnemy_Kyameron_Moving", 0.60f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
 };
 
-// These are known by their colours, so they keep so much of them in every area (tones.h).
+// These are known by their colours, or somebody wants them to be seen, so they keep so much of them in every area (tones.h).
 constexpr struct {
     const char* object;
     float own;
 } kKeeping[] = {
-    {"oSwitchBlock", 1}, {"oBomb", 1}, {"oItem", 1}, {"oItem_Treasure", 0.6f}, {"oTreasureLarge", 0.6f}, {"oItem_TreasureBlock", 0}, {"oBook", 0.5f},
-    {"oSaveTent", 0.5f}, {"oArcades", 0.6f}, {"oPopMachine", 0.6f}, {"oClawMachine", 0.6f}, {"oPoolTable", 0.4f},
+    {"oSwitchBlock", 1}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 0.75f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
+    {"oItem_Treasure", 0.9f}, {"oTreasureLarge", 0.9f}, {"oBook", 0.8f}, {"oSign", 1}, {"oSaveTent", 0.9f}, {"oSaveTentFire", 0.8f},
+    {"oArcades", 0.8f}, {"oPopMachine", 0.8f}, {"oClawMachine", 0.8f}, {"oPoolTable", 0.6f}, {"oSpikeBlock", 0.8f},
+    {"oNovaArcade", 0.8f}, {"oNovaArcadePerson", 0},
 };
 
 // The game's own shadows, and half their width.
@@ -150,6 +154,13 @@ constexpr struct {
     const char* sprite;
     Liquid liquid;
 } kRippleSprites[] = {{"sInWater", Liquid::kBlue}, {"sInMineWater", Liquid::kGreen}, {"sInBlood", Liquid::kRed}, {"sInSand", Liquid::kNone}};
+
+// Pieces of the floor, and which one is the first of each (ground_pieces.h)
+constexpr struct {
+    const char* sprite;
+    GroundStyle::Kind kind;
+} kFloorSprites[] = {{"sMovingFloorUp", GroundStyle::kUpward}, {"sMovingFloorDown", GroundStyle::kDownward}, {"sMovingFloorLeft", GroundStyle::kLeftward},
+                     {"sMovingFloorRight", GroundStyle::kRightward}, {"sFloorSwitch", GroundStyle::kSwitch}, {"sWarp", GroundStyle::kWarp}};
 
 int find_sprite(const Game& game, std::string_view name) {
     for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
@@ -166,12 +177,14 @@ Things::Known::Known(Names& names)
       picture(names.number("ImgIndex")), which(names.number("Index")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
       player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")),
       ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
+      screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
       corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
       segments{names.number("Segment_L"), names.number("Segment_R"), names.number("Segment_T"), names.number("Segment_B")},
       starts{names.number("Segment_L_Y"), names.number("Segment_R_Y"), names.number("Segment_T_X"), names.number("Segment_B_X")},
       lengths{names.number("Segment_L_H"), names.number("Segment_R_H"), names.number("Segment_T_W"), names.number("Segment_B_W")} {}
 
-Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(rooms), known_(world.memory.names), types_(world.game.objects.size()) {
+Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
+    : world_(world), rooms_(rooms), known_(world.memory.names), games_(games), types_(world.game.objects.size()) {
     const Game& game = world.game;
     link_ = find_object(game, "oLink");
     camera_ = find_object(game, "oCamera");
@@ -197,6 +210,7 @@ Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(ro
     mark(kLifted, &ThingType::lifted);
     mark(kHeld, &ThingType::held);
     mark(kChains, &ThingType::strung);
+    mark(kHovering, &ThingType::hovers);
     mark(kLast, &ThingType::last);
     mark(kFlying, &ThingType::flies);
     mark(kBosses, &ThingType::boss);
@@ -234,6 +248,8 @@ Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(ro
     for (int i = 0; i < kRipples; i++) ripples_[i] = find_sprite(game, kRippleSprites[i].sprite);
     for (int i = 0; i < kWallPictures; i++) hung_[i] = find_sprite(game, kWallPictureTable[i].sprite);
     for (int i = 0; i < kChestKinds; i++) chests_[i] = find_sprite(game, kChestTable[i].sprite);
+    static_assert(std::size(kFloorSprites) == kPieces);
+    for (int i = 0; i < kPieces; i++) floor_[i] = find_sprite(game, kFloorSprites[i].sprite);
     static_assert(std::size(kPushers) == kWays);
     for (int i = 0; i < kWays; i++) pushers_[i] = {find_sprite(game, kPushers[i].sprite), kPushers[i].middle, kPushers[i].foot};
 }
@@ -260,6 +276,20 @@ bool Things::is_shadow(int sprite, double& half) const {
         return true;
     }
     return false;
+}
+
+bool Things::find_piece(const Instance& instance, FloorPiece& piece) const {
+    constexpr float kLights = 3;  // pictures of a warp until its light is where it began
+    const int* const found = std::find(std::begin(floor_), std::end(floor_), instance.sprite);
+    if (found == std::end(floor_) || instance.sprite < 0) return false;
+    piece.kind = kFloorSprites[found - floor_].kind;
+    const float picture = std::max(instance.image_index, 0.0f);
+    if (piece.kind == GroundStyle::kSwitch && picture >= 1) piece.kind = GroundStyle::kSwitchDown;
+    piece.phase = piece.kind == GroundStyle::kWarp ? std::fmod(picture / kLights, 1.0f) : std::fmod(picture, 8.0f);
+    const Size size = size_of(instance);
+    const float left = static_cast<float>(instance.x - size.left), top = static_cast<float>(instance.y - size.top);
+    piece.part = {left, top, left + static_cast<float>(size.width), top + static_cast<float>(size.height)};
+    return true;
 }
 
 bool Things::is_ripple(int sprite) const { return std::find(std::begin(ripples_), std::end(ripples_), sprite) != std::end(ripples_); }

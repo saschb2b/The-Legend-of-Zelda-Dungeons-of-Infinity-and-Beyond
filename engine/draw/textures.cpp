@@ -54,6 +54,17 @@ int Graphics::add_texture(const Pixels& picture) {
 
 int Graphics::add_small_texture(int width, int height, const uint16_t* pixels) { return number_of(static_cast<int>(new_texture(width, height, pixels, true))); }
 
+int Graphics::add_empty_texture(int width, int height, bool small) { return number_of(static_cast<int>(new_texture(width, height, nullptr, small))); }
+
+void Graphics::fill_texture(int texture, int first, int rows, const void* pixels) {
+    const size_t slot = slot_of(texture);
+    if (slot == 0) return;
+    const Texture& one = textures_[slot];
+    if (first < 0 || rows <= 0 || first + rows > one.height) return;
+    bind_texture(0, one.name);
+    gl_.TexSubImage2D(gl::kTexture2D, 0, 0, first, one.width, rows, one.small ? gl::kRgb : gl::kRgba, one.small ? gl::kShort565 : gl::kByte, pixels);
+}
+
 void Graphics::set_white(int texture, int x, int y) {
     const size_t slot = slot_of(texture);
     if (slot == 0) return;

@@ -1,6 +1,7 @@
 #include "view/plant_page.h"
 
 #include <cmath>
+#include <iterator>
 
 #include "view/hedges.h"
 #include "view/plants.h"
@@ -12,6 +13,12 @@ namespace {
 // The light in the pictures: that of a clear day, and only so much of it that nothing gets too bright for its canvas.
 constexpr float kAround = 0.62f, kMain = 0.55f, kExposure = 0.70f;
 constexpr float kStored = kExposure * 0.8f;  // the shader keeps some room above white (shaders.h)
+constexpr float kThroughDry = 1.4f;          // so much more light comes through leaves that are not wet
+
+// The green of the grass in the pictures of the meadow, and what makes the coldest and the warmest blades of it, fresh and dry ones
+// (kMeadowShape has their colours).
+constexpr Colour kGrass{0.40f, 0.70f, 0.32f};
+constexpr Colour kHues[] = {{0.55f, 0.83f, 1.06f}, {1.45f, 1.17f, 0.94f}, {1.75f, 0.87f, 0.98f}, {1.72f, 1.02f, 1.10f}};
 
 int pixels(int side, float density) { return static_cast<int>(std::lround(static_cast<float>(side) * density)); }
 }  // namespace
@@ -40,11 +47,14 @@ void PlantPage::draw(const Frame& frame) {
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Night", {0, 0, 0, 0});
     put(graphics_, "KeyFrom", Lighting::kDay.from);
-    put(graphics_, "KeyShine", frame.lighting.sun().shine);
+    put(graphics_, "KeyShine", Lighting::sun_on(floor_, wet > 0).shine);
     put(graphics_, "Wet", {wet_, static_cast<float>(sight_.cosine), static_cast<float>(sight_.sine)});
     put(graphics_, "Ambient", {kAround, kAround, kAround});
     put(graphics_, "Key", {kMain, kMain, kMain});
-    put(graphics_, "Strength", {kExposure, 0, 1});
+    // What is wet shines in another way.
+    const Mood mood = mood_of(floor_);
+    const float sun = 0.30f * mood.key.red + 0.59f * mood.key.green + 0.11f * mood.key.blue;
+    put(graphics_, "Strength", {wet > 0 ? kExposure : kExposure * kThroughDry, sun * (0.35f + mood.gloss) * (1 - wet), 1});
     bool drawn[kPlantPictures] = {};
     for (const Tree& tree : all_trees(floor_)) {
         // Some of them have the same tub.
@@ -121,6 +131,17 @@ void PlantPage::put_cells() const {
     const float (&from)[3] = Lighting::kDay.from;
     constexpr float kKnown = kMain * kStored;
     put(graphics_, "Drawn", {from[0] * kKnown, from[1] * kKnown, from[2] * kKnown, kAround * kStored});
+    // The pictures have the colours of their area, and so has every blade.
+    const Tone tone = tone_of(floor_);
+    const Colour green = toned(tone, kGrass);
+    float hues[3 * std::size(kHues)], *hue = hues;
+    for (const Colour& other : kHues) {
+        const Colour blade = toned(tone, {kGrass.red * other.red, kGrass.green * other.green, kGrass.blue * other.blue});
+        *hue++ = blade.red / green.red;
+        *hue++ = blade.green / green.green;
+        *hue++ = blade.blue / green.blue;
+    }
+    put(graphics_, "Hues", hues);
 }
 
 }  // namespace beyond

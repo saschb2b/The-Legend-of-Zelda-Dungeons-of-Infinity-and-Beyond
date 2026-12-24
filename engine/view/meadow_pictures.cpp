@@ -16,8 +16,8 @@ enum First {
     kFern = kTuft + (kMost - kLeast + 1) * kForms,
     kClover = kFern + kFronds,  // two, and one that blooms
     kMushroom = kClover + 3,    // a dark brown one and a light one, and those of the mines
-    kFallen = kMushroom + 6,    // leaves in three colours, a twig, a leaf of a bush and a petal
-    kPebble = kFallen + 6,      // stones in every tone
+    kFallen = kMushroom + 6,    // leaves in three colours, a twig, a leaf of a bush, a violet petal and a rosy one
+    kPebble = kFallen + 7,      // stones in every tone
     kMoss = kPebble + Planter::kTones,  // and moss as well
     kStump = kMoss + MeadowCard::kMossTones,
     kFlower = kStump + 1,
@@ -47,7 +47,8 @@ int MeadowPictures::find(const MeadowCard& card) {
         case MeadowCard::kLying:
             if (card.count == MeadowCard::kMoss) return kMoss + tone_of(card.hue, MeadowCard::kMossTones);
             if (card.count == MeadowCard::kPebble) return kPebble + tone_of(card.hue, Planter::kTones);
-            return kFallen + (card.count > MeadowCard::kLeaf ? card.count + 1 : choose(card.hue, kYellowLeaf, kGreenLeaf));
+            if (card.count == MeadowCard::kLeaf) return kFallen + choose(card.hue, kYellowLeaf, kGreenLeaf);
+            return kFallen + card.count + 1 + (card.count == MeadowCard::kPetal && card.hue >= MeadowCard::kRosyPetal ? 1 : 0);
         case MeadowCard::kStump: return kStump;
     }
     return 0;
@@ -97,10 +98,10 @@ MeadowCard MeadowPictures::card(int number) {
         const int which = number - kFallen;
         const bool twig = which == 3;
         card.kind = MeadowCard::kLying;
-        card.count = which < 3 ? int{MeadowCard::kLeaf} : which - 1;
+        card.count = which < 3 ? int{MeadowCard::kLeaf} : std::min(which - 1, int{MeadowCard::kPetal});
         card.wide = twig ? 2.3 : 1.15;
         card.high = twig ? 6 : 3;
-        card.hue = which < 4 ? which * 0.3 + 0.2 : 0.5;
+        card.hue = which < 4 ? which * 0.3 + 0.2 : which < 6 ? 0.4 : 0.7;
         card.number = 0.6;
     } else if (number == kStump) {
         card.kind = MeadowCard::kStump;

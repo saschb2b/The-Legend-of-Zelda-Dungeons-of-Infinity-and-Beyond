@@ -12,6 +12,7 @@
 #include "draw/drawing.h"
 #include "library/assets.h"
 #include "library/data.h"
+#include "library/json_files.h"
 #include "library/options.h"
 #include "library/program.h"
 #include "library/sound_files.h"
@@ -36,6 +37,7 @@ struct Engine {
           assets(game),
           scripts(memory, *this),
           random(the_options.seeded ? the_options.seed : 0),
+          json_files(memory, the_files, the_options),
           world(game, memory, scripts, the_drawing),
           drawing(the_drawing),
           picture(world, scripts, drawing),
@@ -56,6 +58,7 @@ struct Engine {
     Scripts scripts;
     Random random;           // begins with the seed of --seed or 0, like GameMaker without randomize()
     Data data;               // ds_ lists and the like, buffers, open files
+    JsonFiles json_files;    // the large ones, which are read ahead
     World world;             // rooms, instances, events, collisions
     Drawing& drawing;
     Picture picture;         // how a whole frame is drawn

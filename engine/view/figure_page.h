@@ -9,8 +9,10 @@
 
 #include "draw/graphics.h"
 #include "view/camera.h"
+#include "view/mood.h"
 #include "view/quality.h"
 #include "view/shader_set.h"
+#include "view/kept_cells.h"
 #include "view/things.h"
 
 namespace beyond {
@@ -23,8 +25,9 @@ public:
 
     void open(Quality quality);
     void close();
-    // Gives those that can be seen a cell and draws their pictures there. Whoever finds none is drawn by its own Draw event.
-    void draw(std::vector<Stand>& stands, const TiltedCamera& camera);
+    // Gives those that can be seen a cell and draws their pictures there. Whoever finds none is drawn by its own Draw event. The light from
+    // everywhere gives their black lines its colour.
+    void draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light);
 
     // The player with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
     // shine through his sword.
@@ -41,15 +44,21 @@ private:
     void lay(std::vector<Stand>& stands, const TiltedCamera& camera);
     void lay_bearer(const std::vector<Stand>& stands);
     bool find_cell(Stand& stand, const Graphics::Extent& extent);
-    void use_cell(const Stand& stand);
-    void add_corners(const Stand& stand);
-    void work_out(Canvas to, ShaderSet::Kind shader, Canvas from);
+    // Whether something has to be drawn there, or else its picture is there already.
+    bool use_cell(const Stand& stand, uint64_t picture);
+    uint64_t picture_of(const Stand& stand, const Stand& whose) const;
+    void draw_on_page(const Graphics::Recording& drawing);
+    void add_corners(const Stand& stand, std::vector<Vertex>& to) const;
+    void work_out(Canvas to, ShaderSet::Kind shader, Canvas from, const std::vector<Vertex>& corners, const Colour& shade = {});
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     int canvases_[kCanvases] = {};
     int x_ = 0, y_ = 0, high_ = 0;  // where the next cell goes, and how high this row of them is
-    std::vector<Vertex> corners_;   // of all cells, on the page
+    KeptCells kept_;                // what lies in them
+    bool is_clean_ = false;         // whether the canvases have been cleared once
+    std::vector<Vertex> corners_, changed_;  // of all cells, on the page, and of those with another picture than before
+    Colour shade_{-1, -1, -1};      // of the lines, as they are there
     Stand bearer_;
     Graphics::Extent borne_;        // the size of that picture
     int bearers_ = 0;               // how many drawings it has

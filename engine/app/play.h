@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "app/pack.h"
@@ -47,6 +48,9 @@ public:
     // The end of the game, also when it could not begin.
     void stop();
 
+    // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
+    // its large files.
+    bool prepare();
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     void step(int64_t number);
@@ -59,6 +63,10 @@ public:
 
     // For the scripts, as long as the game runs.
     AboutProgram& about();
+    // The names of the shaders that a picture had to wait for (Graphics::late_shaders).
+    const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
+    // Writes into the log what library/device_report.h knows, under a line that says when.
+    void log_report(const char* when) const;
 
     // Whether the game ended itself, and the program's exit code for that: 3 after a script error with --strict, otherwise 0.
     bool ended() const;
@@ -66,6 +74,9 @@ public:
 
 private:
     static bool add_pack(const Program& program, Game& game, std::string& error);
+    void recall_shaders();
+    bool work_on_shaders();
+    void tell_shaders() const;
     void change_variables(int64_t step);
     void tidy_memory();
 
@@ -76,6 +87,8 @@ private:
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
     int room_ = -1;       // that was open at the last step
+    Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
+    bool has_shaders_ = false;                                 // and whether all were there once that the game is drawn with
     int exit_code_ = 0;
 };
 

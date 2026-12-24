@@ -9,6 +9,7 @@ import hashlib
 import io
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -118,6 +119,15 @@ def try_servers(player, server, package):
         check(asked == ['', f'bytes={size // 2}-', f'bytes={size // 2}-'], f'it did not ask for the rest: {asked}')
     yield begins_at_0
 
+    def of_tomorrow():
+        """The page says nothing of it, only the log does."""
+        one = player('a certificate of tomorrow')
+        one.start(f'{tomorrow}/zip')
+        one.says('The certificate of the server is not valid on this device, which says that it is ' + time.strftime('%-d %B %Y'))
+        pages = re.findall(r'^ *[0-9.]+ [0-9.]+ (.*) \| ', one.pages, re.MULTILINE)
+        check(set(pages) == {'Loading the original game'}, f'a certificate of tomorrow: the page says it:\n{one.pages}')
+    yield of_tomorrow
+
     def wrong(name, address, *says, seconds=10):
         def case():
             one = player(name)
@@ -134,7 +144,7 @@ def try_servers(player, server, package):
     yield wrong('500', f'{https}/error=500/zip', not_there)
     yield wrong('led in a circle', f'{https}/circle/zip', not_there)
     yield wrong('led away from https', f'{https}/plain/zip', not_there)
-    yield wrong('a certificate of tomorrow', f'{tomorrow}/zip', 'The date of this device seems to be wrong. | It says ' + time.strftime('%-d %B %Y'))
+    yield wrong('a certificate of tomorrow and another file', f'{tomorrow}/changed={size // 2}/zip', not_right)
     yield wrong('nobody is there', 'https://localhost:1/zip', 'The server does not answer. | Any button tries again.')
     yield wrong('no such name', 'https://nowhere.invalid/zip', 'There is no network. | Connect this device. Any button tries again.')
 

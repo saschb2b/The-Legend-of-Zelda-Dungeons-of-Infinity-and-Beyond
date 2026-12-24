@@ -1,5 +1,5 @@
 // "call NovaUI_Say WHO": the messages that a scene hardly ever comes to, said by whoever says them in the game.
-// WHO: heart, magic, hungry, dead, curse, queen, resign
+// WHO: heart, magic, hungry, dead, curse, queen, resign, letter (the old lady has Link read it out), notice
 function NovaUI_Say(who) {
     var x = oLink.x;
     var y = oLink.y - 24;
@@ -11,6 +11,11 @@ function NovaUI_Say(who) {
         case "hungry": made = instance_create_layer(x, y, layer_name, oHungryGuy); break;
         case "dead": made = instance_create_layer(x, y, layer_name, oDeadGuy); break;
         case "curse": instance_create_layer(x, y - 6, "ObjsHighest", oCursed); return;
+        case "notice": MsgBox("\\Out of Order",,,,, true); return;
+        case "letter":
+            made = instance_create_layer(x, y, layer_name, oNPC_OldLady);
+            made.State = 3;
+            break;
         case "resign": instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg: "Resign?"}); return;
         case "queen":
             instance_create_layer(x, y - 30, "System", oFairy_Queen, {RoomIndex: oLink.RoomIndex});

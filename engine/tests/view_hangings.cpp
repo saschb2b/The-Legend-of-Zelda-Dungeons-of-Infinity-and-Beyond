@@ -15,9 +15,13 @@
 
 #include "system_checks.h"
 #include "view_wall_faces.h"
+#include "view/answers.h"
+#include "view/arcade_neon.h"
 #include "view/carving_faces.h"
 #include "view/carvings.h"
 #include "view/hangings.h"
+#include "view/modeller.h"
+#include "view/props.h"
 #include "view/relief.h"
 #include "view/room_cells.h"
 #include "view/wall_pictures.h"
@@ -88,7 +92,9 @@ const std::array<const char*, 4> kSides{"northern", "southern", "western", "east
 
 std::vector<Kind> all_kinds() {
     std::vector<Kind> kinds;
-    for (const WallPicture& picture : kWallPictureTable) kinds.push_back({&picture, nullptr, picture.sprite});
+    for (const WallPicture& picture : kWallPictureTable) {
+        if (picture.kind != WallPicture::kNeon) kinds.push_back({&picture, nullptr, picture.sprite});  // those hang in one hall only
+    }
     for (int i = 0; i < kFloorKinds * kMuralStyles; i++) {
         const Carving* const mural = find_mural(i / kMuralStyles, i % kMuralStyles);
         if (mural) kinds.push_back({nullptr, mural, "decoration " + std::to_string(i / kMuralStyles) + "." + std::to_string(i % kMuralStyles)});
@@ -109,7 +115,7 @@ bool hang(const Kind& kind, WallFrame::Side side, const Relief& relief, int colu
         const double x = left + (light ? side == WallFrame::kWest : side == WallFrame::kEast ? -1 : 0) * kTile;
         const double y = top + (light ? side == WallFrame::kNorth : side == WallFrame::kSouth ? -1 : 0) * kTile;
         if (!kind.picture->find_frame(walls, x, y, frame)) return false;
-        kind.picture->add_faces(frame, (column + row) & 1, corners);
+        kind.picture->add_faces(frame, (column + row) & 1, false, corners);
         return true;
     }
     frame = WallFrame(side, left, top, kLong * kTile, Walls::kDeep * kTile);
@@ -249,10 +255,78 @@ int test_files(const char* folder) {
     return result();
 }
 
+// The signs of glass tubes hang in one large hall. A tube has the colour of a pixel of its picture, and only a part of that is drawn for the view:
+// without that pixel one would see its ends and no glass.
+void test_signs() {
+    constexpr int kWall = 6, kInside = 56;  // tiles
+    Rows rows;
+    const std::string solid(kInside + 2 * kWall, '#'), side(kWall, '#');
+    add(rows, kWall, solid);
+    add(rows, kInside, side + std::string(kInside, '.') + side);
+    add(rows, kWall, solid);
+    const Relief relief = build_relief(read(rows), {}, false);
+    constexpr double kFirst = (kRim + kWall) * kTile, kLast = kFirst + kInside * kTile, kDrawn = Walls::kDeep * kTile;
+    int hung = 0, signs = 0, without = 0;
+    for (const WallPicture& picture : kWallPictureTable) {
+        if (picture.kind != WallPicture::kNeon) continue;
+        signs++;
+        const double before = size_of_neon(picture.sprite).on_floor;
+        const double left = picture.side == WallFrame::kWest ? kFirst - kDrawn : picture.side == WallFrame::kEast ? kLast - before : kFirst;
+        const double top = picture.side == WallFrame::kNorth ? kFirst - kDrawn : picture.side == WallFrame::kSouth ? kLast - before : kFirst;
+        WallFrame frame;
+        if (!picture.find_frame(*relief.walls_of(false), static_cast<double>(relief.x) + left, static_cast<double>(relief.y) + top, frame)) continue;
+        hung++;
+        const Rectangle drawn = picture.coloured(frame);
+        std::vector<Corner> corners;
+        picture.add_faces(frame, 0, true, corners);
+        int seen = 0, lost = 0;
+        for (const Corner& corner : corners) {
+            if (corner.u >= Props::kOnCanvas * 0.75f) continue;  // its ends have a colour of the view's own
+            seen++;
+            const float down = corner.v - static_cast<float>(Modeller::kPlain);
+            lost += corner.u < drawn.left || corner.u > drawn.right || down < drawn.top || down > drawn.bottom;
+        }
+        without += seen == 0 || lost > 0;
+    }
+    check(signs > 0 && hung == signs, "every sign of glass tubes hangs on its wall");
+    check(without == 0, "and all of its tubes have a colour");
+}
+
+// What hangs somewhere asks for its wall once and not in every picture (view/answers.h).
+void test_answers() {
+    struct Question {
+        double x, y;
+        uint32_t number() const { return number_of_place(x, y); }
+        bool operator==(const Question& other) const { return x == other.x && y == other.y; }
+    };
+    Answers<Question, double, 8> answers;
+    int asked = 0;
+    const auto ask = [&](uint32_t version, double x, double y) {
+        return answers.get(version, {x, y}, [&]() { asked++; return x * 1000 + y + version * 0.25; });
+    };
+    bool right = true;
+    for (int picture = 0; picture < 10; picture++) right = right && ask(1, 40, 12.5) == 40012.75 && ask(1, 41, 12.5) == 41012.75;
+    check(right && asked == 2, "who hangs still asks once");
+    check(ask(2, 40, 12.5) == 40013 && asked == 3, "and again when the walls are others");
+    // Most things stand on whole tiles. A hall full of them still asks once for each.
+    Answers<Question, double, 256> hall;
+    asked = 0;
+    for (int picture = 0; picture < 3; picture++) {
+        for (int i = 0; i < 80; i++) hall.get(1, {i % 10 * 48.0, i / 10 * 16.0}, [&]() { return static_cast<double>(++asked); });
+    }
+    check(asked == 80, "nor do those that stand in rows");
+    // More places than it keeps, from both sides of the corner of a floor.
+    right = true;
+    for (int x = -300; x < 300; x += 7) right = right && ask(2, x, -x) == x * 1000 - x + 0.5;
+    check(right, "nobody gets the answer of another one");
+}
+
 }  // namespace
 
 int main() {
     if (const char* const folder = std::getenv("ROOMS")) return test_files(folder);
+    test_answers();
+    test_signs();
     test_room("a hall", hall('.'));
     test_room("a hall that has only the lower floor", hall('_'));
     test_room("a room with angles", angles('.'));

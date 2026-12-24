@@ -107,6 +107,7 @@ struct Tester {
     void variants();
     void shapes();
     void extents();
+    void pictures();
     void meshes();
     void marks();
     void clipped();
@@ -304,6 +305,35 @@ void Tester::extents() {
     graphics.release_recordings();
 }
 
+void Tester::pictures() {
+    const int tinted = graphics.add_shader("tint of a picture", kVertex, kTinted), page = graphics.add_surface(4, 4);
+    const auto picture = [&](float left, uint32_t colour, float red, int texture) {
+        const Graphics::Recording recording = record([&] {
+            const float tint[4] = {red, 1, 1, 1};
+            graphics.set_shader(tinted);
+            graphics.set_uniform(graphics.find_uniform(tinted, "Tint"), tint, 4);
+            box(left, 2, left + 4, 6, colour);
+            graphics.set_shader(-1);
+            if (texture) std::fill_n(graphics.quads(1, texture), 4, Vertex{left, 2, kWhite, 0, 0});
+        });
+        return graphics.picture_of(recording, left, 2);
+    };
+    graphics.set_target(canvas);
+    const uint64_t first = picture(1, kRed, 0.5f, 0);
+    failures.check(first != 0 && picture(7, kRed, 0.5f, 0) == first, "the same thing at another place is the same picture");
+    failures.check(picture(1, kBlue, 0.5f, 0) != first && picture(1, kRed, 0.4f, 0) != first, "in another colour, or with other values of its shader, it is not");
+    failures.check(picture(1, kRed, 0.5f, page) == 0, "nobody knows what comes from a surface");
+    const Graphics::Recording other = record([&] {
+        graphics.set_target(page);
+        everywhere(kRed);
+        graphics.reset_target();
+    });
+    failures.check(graphics.picture_of(other, 0, 0) == 0, "and what goes to one has to be drawn");
+    graphics.reset_target();
+    graphics.release_recordings();
+    graphics.remove_texture(page);
+}
+
 void Tester::meshes() {
     const size_t blocks = graphics.count_blocks();
     std::vector<Corner> corners;
@@ -399,6 +429,7 @@ int main() {
     tester.variants();
     tester.shapes();
     tester.extents();
+    tester.pictures();
     tester.meshes();
     tester.marks();
     tester.clipped();

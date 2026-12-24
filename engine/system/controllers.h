@@ -28,7 +28,7 @@ class Controllers {
 public:
     static constexpr int kSlots = 8;
     // GameMaker's numbers.
-    static constexpr int kFirstButton = 32769, kLeftTrigger = 32775, kRightTrigger = 32776, kLastButton = 32784;
+    static constexpr int kFirstButton = 32769, kLeftTrigger = 32775, kRightTrigger = 32776, kSelect = 32777, kLastButton = 32784;
     static constexpr int kFirstAxis = 32785, kLastAxis = 32788;  // left x, left y, right x, right y
     static constexpr int kGuide = 32799, kLastExtra = 32808;
 
@@ -73,7 +73,11 @@ public:
     // Before each step: those buttons, a controller called "Touch" in the first slot as long as they are `there`.
     void set_touch(bool there, const TouchControls::Held& held);
     void handle(const SDL_Event& event, bool focused);
+    void tap(int slot, int button);  // is pressed and let go again
     void begin_step(int64_t step, bool focused);
+    // Whether the player has begun to press a button there in this step, or to push a stick.
+    bool begun(int slot) const;
+    void hold_on(int slot);          // to the buttons that were pressed in this step, for another one
     void release_all();
 
 private:
@@ -88,6 +92,7 @@ private:
         std::string name, guid, mapping;
         Press buttons[kButtons + kExtras];
         double axes[kLastAxis - kFirstAxis + 1] = {};
+        Press stick;                // either of them, pushed away from the middle
         double triggers[2] = {};
         std::vector<Press> own_buttons;
         std::vector<double> own_axes;
@@ -100,6 +105,7 @@ private:
 
     const Slot* get(int slot) const;
     static void make(Slot& slot, const char* name);
+    static bool any_button(const Slot& slot);
     void stop_pulse();
     Slot* find(int32_t instance);
     const Press* press(int slot, int button) const;

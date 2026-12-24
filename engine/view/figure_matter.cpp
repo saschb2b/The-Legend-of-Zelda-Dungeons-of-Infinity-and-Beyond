@@ -16,7 +16,7 @@ FigureMatter matter_of(const Stand& stand) {
     FigureMatter matter{mixed(own.gloss, rock.gloss), mixed(own.sharp, rock.sharp), mixed(own.metal, rock.metal)};
     for (size_t i = 0; i < std::size(matter.grain); i++) matter.grain[i] = mixed(own.grain[i], rock.grain[i]);
     if (is_petrified) return matter;  // the game itself has taken its colours
-    matter.grey = 0.55f * stand.asleep;
+    matter.grey = 0.15f * stand.asleep;  // most of its colours are what one knows it by
     matter.clear = type.clear;
     matter.glow = type.glow;
     if (stand.condition == Stand::kFrozen) matter.in_ice = true;

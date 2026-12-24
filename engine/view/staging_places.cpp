@@ -2,6 +2,7 @@
 // machines with a game, and warps.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "script/instance.h"
 #include "view/staging.h"
@@ -14,8 +15,8 @@ namespace {
 
 enum { kCampfire = 70, kTentLight = 72, kQueenLight, kStoneLight, kGifts, kWarpLight = 78, kShockLight, kScreenLight = 99 };  // see Stage::add. There are two gifts
 constexpr float kRound = 6.2832f;
-constexpr Colour kWhite{1, 1, 1}, kFire{1.00f, 0.55f, 0.22f}, kMoon{0.42f, 0.56f, 0.96f}, kStoneGold{1.00f, 0.82f, 0.36f}, kHers{1.00f, 0.80f, 0.86f};
-constexpr Colour kOfWarps{1.00f, 0.70f, 0.60f}, kElectric{0.62f, 0.80f, 1.35f};
+constexpr Colour kWhite{1, 1, 1}, kFire{1.00f, 0.55f, 0.22f}, kMoon{0.62f, 0.72f, 0.96f}, kStoneGold{1.00f, 0.82f, 0.36f}, kBasin{0.46f, 0.96f, 0.72f}, kHers{1.00f, 0.80f, 0.86f};
+constexpr Colour kOfWarps{1.00f, 0.70f, 0.60f}, kElectric{0.80f, 0.92f, 1.15f};
 
 }  // namespace
 
@@ -38,13 +39,13 @@ void Staging::rest() {
     const float flicker = 1 + 0.05f * std::sin(time * 0.11f) + 0.04f * std::sin(time * 0.23f + 1);
     // Both hang from their upper left corners in the flat picture.
     const Place corner = place_of(*fire), camp{corner.x + 8, corner.y + 7, corner.z}, door{static_cast<float>(tent->x) + 16, static_cast<float>(tent->y) + 31, corner.z};
-    stage_.light = both(stage_.light, mix(kWhite, {0.32f, 0.42f, 0.74f}, late));
+    stage_.light = both(stage_.light, mix(kWhite, {0.42f, 0.49f, 0.70f}, late));
     stage_.corners += 0.35f * late;
     Spotlight spot;
     spot.at = {mix(hero_.x, camp.x, night), mix(hero_.y, camp.y - 10, night), camp.z + 6};
     spot.reach = mix(430, 176, late);
     spot.edge = 0.9f;
-    spot.outside = mix(kWhite, {0.46f, 0.54f, 0.80f}, late);
+    spot.outside = mix(kWhite, {0.50f, 0.55f, 0.72f}, late);
     spot.blur = 0.55f * late;
     stage_.show(spot);
     stage_.fires = mix(430, 22, late);  // only his own
@@ -79,7 +80,7 @@ void Staging::wish() {
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.06f * std::sin(time * 0.045f);
 
     stage_.step_back(0.6f * there);
-    stage_.light = both(stage_.light, mix(kWhite, {0.58f, 0.62f, 0.86f}, there));
+    stage_.light = both(stage_.light, mix(kWhite, {0.80f, 0.81f, 0.86f}, there));
     stage_.lamps *= 1 - 0.35f * there;
     // The light goes from her to what she has left.
     const float gives = gives_.soft();
@@ -87,21 +88,22 @@ void Staging::wish() {
     spot.at = {mix(pond_.x, gifts_.x, gives), mix(pond_.y - 4 - 14 * shows, gifts_.y - 6, gives), mix(pond_.z, gifts_.z, gives) + 8};
     spot.reach = mix(430, 172, there);
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.38f, 0.36f, 0.54f}, there);
+    spot.outside = mix(kWhite, {0.56f, 0.55f, 0.60f}, there);
     spot.blur = 0.6f * there;
     stage_.show(spot);
     dissolve(0.9f * there, mix(kStoneGold, kHers, shows) * 0.7f);
 
     const Colour light = mix(kStoneGold, kHers, shows);
-    stage_.add(kStoneLight, {pond_.x, pond_.y + 2, pond_.z}, 5, 112, kStoneGold * (1.5f * there * breath * (1 - 0.5f * shows)), 0.10f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kPool, {pond_.x, pond_.y, pond_.z}, mix(12, 62, there), 1, kStoneGold * (0.42f * there * breath)});
-    stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 5, pond_.z}, mix(16, 40, there), mix(30, 96, there), light * (0.36f * there * breath)});
+    stage_.add(kStoneLight, {pond_.x, pond_.y + 2, pond_.z}, 5, 100, mix(kBasin, kWhite, 0.35f) * (1.1f * there * breath * (1 - 0.5f * shows)), 0.10f, Stage::kShadesOfThings);
+    stage_.glows.push_back({Glow::kPool, {pond_.x, pond_.y, pond_.z}, mix(12, 62, there), 1, kBasin * (0.20f * there * breath)});
+    stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 5, pond_.z}, mix(16, 40, there), mix(30, 96, there), light * (0.24f * there * breath)});
     if (queen && shows > 0) {
-        stage_.add(kQueenLight, {pond_.x, pond_.y + 8, pond_.z}, 40, 150, mix(kHers, kWhite, 0.3f) * (1.6f * shows), 0.14f, Stage::kAllShades);
-        stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 6, pond_.z}, 58, 128, mix(kHers, kWhite, 0.4f) * (0.30f * shows)});
+        stage_.add(kQueenLight, {pond_.x, pond_.y + 8, pond_.z}, 40, 124, mix(kHers, kWhite, 0.5f) * (1.2f * shows), 0.05f, Stage::kAllShades);
+        stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 6, pond_.z}, 58, 128, mix(kHers, kWhite, 0.4f) * (0.20f * shows)});
         Glow rays{Glow::kRays, pond_, 92, 1, kHers * (0.34f * shows)};
         rays.over = 14;
         rays.on = queen->id;
+        rays.behind = true;
         stage_.glows.push_back(rays);
     }
     if (queen && time_ % (shows > 0 ? 3 : 5) == 0) {
@@ -129,41 +131,49 @@ void Staging::wish() {
         number++;
         if (!gift) continue;
         const Place at = place_of(*gift);
-        stage_.add(kGifts + number, {at.x, at.y + 5, at.z}, 26, 84, mix(kStoneGold, kWhite, 0.4f) * (1.7f * there), 0.10f, Stage::kShadesOfThings);
+        stage_.add(kGifts + number, {at.x, at.y + 5, at.z}, 26, 84, mix(kStoneGold, kWhite, 0.4f) * (1.7f * there), 0.04f, Stage::kShadesOfThings);
         stage_.glows.push_back({Glow::kRise, {at.x, at.y + 4, at.z}, 20, 58, kStoneGold * (0.52f * there)});
         if (time_ % 6 == 0) add_mote(sparks_.around(at.x, 12), sparks_.around(at.y, 6), at.z + sparks_.between(2, 40), kStoneGold);
     }
 }
 
-// A warp takes him. The room turns around him and dissolves in mist while he stands in a column of light, and then the mist covers even him.
-// When it goes away, he is somewhere else. How far this is tells the size of the squares that the flat picture has instead.
+// The game's picture of a warp and of a shock: the room falls into squares that grow, and he alone stays whole.
 void Staging::vanish() {
-    constexpr float kMost = 8;  // the last of those sizes
-    constexpr int kIsWarp = 0, kIsShock = 1;
+    // How wide they are in pixels of the game, by its number of their size. Here they grow evenly from one to the next.
+    constexpr float kSizes[] = {1.6f, 1.9f, 2.4f, 3.3f, 4.8f, 6.6f, 7.2f, 8.0f, 10.3f};
+    constexpr int kLast = static_cast<int>(std::size(kSizes)) - 1, kIsWarp = 0, kIsShock = 1;
     if (global("MosaicDo") < 0.5) return;
     Instance* const screen = find(kScreen);
-    const float part = std::clamp(static_cast<float>(read(screen, "Mosaic_SizeIndex")) / kMost, 0.0f, 1.0f);
-    const int kind = static_cast<int>(read(screen, "Mosaic_Type"));
+    const float number = std::max(static_cast<float>(read(screen, "Mosaic_SizeIndex")), 0.0f), part = std::min(number / kLast, 1.0f);
+    const int kind = static_cast<int>(read(screen, "Mosaic_Type")), size = std::min(static_cast<int>(number), kLast - 1);
+    stage_.squares.much = softly(part_of(number, 0, 1));
+    stage_.squares.wide = mix(kSizes[size], kSizes[size + 1], std::min(number - static_cast<float>(size), 1.0f));
+    stage_.edges.much *= 1 - stage_.squares.much;  // no mist is in them
     if (kind == kIsShock) shock(part);
     if (kind != kIsWarp) return;
 
-    const float there = softly(part_of(part, 0, 0.5f)), time = static_cast<float>(time_ % 100000);
+    // In the flat picture one room is there at once instead of the other. Here the squares go out just before that, from the edges on, until there is
+    // nothing but him in a column of light, and in the other place they light up again around him. The largest ones stay for a while when he leaves.
     const bool leaves = read(screen, "Mosaic_SizeDir", 1) > 0;
-    stage_.light = both(stage_.light, mix(kWhite, {0.66f, 0.58f, 0.80f}, there));
+    const float there = softly(part_of(part, 0, 0.5f)), time = static_cast<float>(time_ % 100000);
+    stage_.squares.gone = leaves ? part_of(number, 7.2f, 8.8f) : part_of(number, 6.2f, 7.8f);
+    const float dark = softly(part_of(stage_.squares.gone, 0.5f, 1));
+    stage_.light = stage_.light * (1 - dark);
+    stage_.lamps *= 1 - dark;
     stage_.near = std::max(stage_.near, 1 + 0.12f * there);
     stage_.spot.at = {hero_.x, hero_.y - 4, hero_.z + 6};
-    stage_.turn = (leaves ? 0.85f : -0.85f) * there * there;
-    dissolve(there, kOfWarps);
-    stage_.edges.closes = softly(part_of(part, 0.12f, 0.72f)) + softly(part_of(part, 0.70f, 0.96f));
-    stage_.edges.whirls = stage_.turn * 3.2f;
+    if (Instance* const link = find(kLink)) {
+        stage_.found = link->id;
+        stage_.brought_out = there;
+    }
 
-    stage_.add(kWarpLight, {hero_.x, hero_.y + 3, hero_.z}, 12, 104, kOfWarps * (1.9f * there), 0.20f, Stage::kAllShades);
-    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 15, 40 + 70 * there, kOfWarps * (0.62f * there)});
+    stage_.add(kWarpLight, {hero_.x, hero_.y + 3, hero_.z}, 12, 84, kOfWarps * (0.7f * there * (1 - dark)), 0.12f, Stage::kAllShades);
+    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 15, 40 + 70 * there, kOfWarps * (0.40f * there)});
     // Rings run together under him, and drops of light go around him, up and away.
     constexpr int kRings = 3;
     for (int i = 0; i < kRings; i++) {
         const float at = std::fmod(time * 0.022f + static_cast<float>(i) / kRings, 1.0f), runs = leaves ? 1 - at : at;
-        stage_.glows.push_back({Glow::kRing, {hero_.x, hero_.y + 1, hero_.z}, 9 + 50 * runs, 0.78f, kOfWarps * (0.55f * there * 4 * at * (1 - at))});
+        stage_.glows.push_back({Glow::kRing, {hero_.x, hero_.y + 1, hero_.z}, 9 + 50 * runs, 0.78f, kOfWarps * (0.20f * there * (1 - dark) * 4 * at * (1 - at))});
     }
     for (int i = 0; i < 2; i++) {
         const float turn = time * 0.21f + kRound * 0.5f * static_cast<float>(i);
@@ -188,20 +198,20 @@ void Staging::vanish() {
     }
 }
 
-// He has touched somebody who is under current: the room goes dark, and he is the light in it.
+// He has touched somebody who is under current: the same squares, and he is the light in them.
 void Staging::shock(float part) {
     const float there = softly(part_of(part, 0, 0.4f)), time = static_cast<float>(time_ % 100000);
-    stage_.light = both(stage_.light, mix(kWhite, {0.34f, 0.40f, 0.70f}, there));
-    stage_.lamps *= 1 - 0.5f * there;
+    stage_.light = both(stage_.light, mix(kWhite, {0.86f, 0.87f, 0.92f}, there));
+    stage_.lamps *= 1 - 0.3f * there;
     Spotlight spot;
     spot.at = {hero_.x, hero_.y - 5, hero_.z + 7};
     spot.reach = mix(420, 200, there);
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.50f, 0.54f, 0.78f}, there);
-    spot.blur = 0.35f * there;
+    spot.outside = mix(kWhite, {0.86f, 0.86f, 0.89f}, there);
+    spot.blur = 0.2f * there;
     stage_.show(spot);
     const float strong = there * (0.86f + 0.14f * std::sin(time * 0.9f));
-    stage_.add(kShockLight, {hero_.x, hero_.y + 4, hero_.z}, 15, 132, kElectric * (1.7f * strong), 0.16f, Stage::kAllShades);
+    stage_.add(kShockLight, {hero_.x, hero_.y + 4, hero_.z}, 15, 84, kElectric * (1.1f * strong), 0.08f, Stage::kAllShades);
 }
 
 // He stands at a machine with a game, whose screen hangs large over the room (NovaArcade.gml). What is seen around it has gone soft and lies

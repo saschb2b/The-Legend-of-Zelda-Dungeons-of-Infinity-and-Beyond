@@ -76,6 +76,7 @@ struct Glow {
                                  // the south. Below 0: to the north
     Colour colour;
     int on = 0;                  // the thing right over whose picture it is drawn, by the game's number. 0: over everything
+    bool behind = false;         // right before that thing instead, which covers it and keeps its colours
     int light = -1;              // the lamp that is the same light, by its name: whoever stands in it throws his shadow over a carpet, too
     float over = 0;              // so many rows of the flat picture its middle is over its place
     bool aside = false;          // a carpet that reaches to the east instead, and below 0 to the west
@@ -102,7 +103,8 @@ struct Stage {
     std::vector<Way> ways;
     std::vector<Glow> glows;
     float castle = 0;            // how large the castle behind the forest is, which water on the ground shows (far_castle.h). 0: it is not there
-    int found = 0;               // the thing that is held up, by the game's number. It keeps its own colours
+    int found = 0;               // the thing that is held up, by the game's number. It keeps its own colours,
+    float brought_out = 0;       // and has them even where the game draws it in the dark, if this is 1. What a boss leaves lies where he fell
     std::vector<Particle> sparks;  // that belong to this moment alone
     // Between two floors one sees the hero on a stair instead (stairwell.h).
     struct Stair {
@@ -118,12 +120,17 @@ struct Stage {
     float saturation = 1;        // its colours are so strong,
     float corners = 0;           // and its corners so much darker
     Spotlight spot;
-    float turn = 0;              // how far it is twisted around the place of the spotlight
     Veil veil;                   // around the same place
+    // It falls into squares around the place of the spotlight, as the flat one does in a warp or under a shock. What is at that place stays whole.
+    struct Squares {
+        float much = 0;          // from 0 to 1
+        float wide = 1;          // in pixels of the game. While they get twice as wide, four of them become one
+        float gone = 0;          // how many of them have gone out, the furthest first
+    } squares;
     // Its edges dissolve in mist, and what is in the air there drifts past (fringe.h).
     struct Edges {
         float much = 0;
-        int area = 0;            // the game's number of the floor, and one more than the last for a room between two of them
+        int area = 0;            // the game's number of the floor, one more than the last for a room between two of them, two for a house
         Colour shine;            // of what happens, which the mist has some of
         Colour light{1, 1, 1};   // that it lies in
         float closes = 0;        // how far the mist comes in: at 1 only the place of the spotlight is free of it, at 2 nothing is
@@ -137,7 +144,7 @@ struct Stage {
     float fire_at(double x, double y) const;  // how strongly one burns at this place, from 0 to 1
     // Of several the one that takes more light away counts.
     void show(const Spotlight& spotlight);
-    // Nothing comes of a light that is too weak to be seen.
+    // Nothing comes of a light that is too weak to be seen. The halo is over whoever stands there and makes him pale, so there is little of it.
     void add(int name, const Place& at, float over, float reach, const Colour& colour, float halo = 0, Shades shades = kNoShades);
     // Whether the lens has more to do than in every other picture.
     bool is_plain() const;

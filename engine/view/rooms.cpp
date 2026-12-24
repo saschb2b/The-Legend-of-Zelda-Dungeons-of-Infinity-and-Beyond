@@ -5,6 +5,7 @@
 #include <iterator>
 #include <utility>
 
+#include "view/ground_reader.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -28,6 +29,7 @@ void RoomModels::update(double x, double y) {
         maps_[map] = level_.find_map(map);
         if (maps_[map]) changes += maps_[map]->map.changes();
     }
+    if (pictures_.empty() && tile_set()) pictures_.read(graphics_, *tile_set());
     std::vector<Door> doors = level_.doors();
     const bool changed = changes != changes_ || !(doors == doors_);
     changes_ = changes;
@@ -49,35 +51,44 @@ void RoomModels::update(double x, double y) {
         Level::Room place;
         const bool same = model.floor == floor && level_.find_room(model.index, place) && is_same(model, place, changed);
         const bool needed = is_shown(model) || model.present > 0 || is_near(model.left, model.top, model.right, model.bottom, 2 * kAhead);
-        if (!same && model.floor == floor) known.push_back({model.index, model.present});
+        if (!same && model.floor == floor) {
+            known.push_back({model.index, model.present});
+            painted_.push_back({model.index, floor, model.floors, {std::exchange(model.ground[0], {}), std::exchange(model.ground[1], {})}});
+        }
         if (!same || !needed) drop(i);
     }
-    if (builder_) {
-        RoomModel& model = builder_->model();
+    const auto is_old = [&](const std::unique_ptr<RoomBuilder>& builder) {
+        RoomModel& model = builder->model();
         Level::Room place;
-        if (model.floor != floor || !level_.find_room(model.index, place) ||
-            (builder_->has_cells() && !is_same(model, place, changed))) builder_.reset();
-    }
+        return model.floor != floor || !level_.find_room(model.index, place) || (builder->has_cells() && !is_same(model, place, changed)) ||
+            !is_near(model.left, model.top, model.right, model.bottom, 2 * kAhead);
+    };
+    builders_.erase(std::remove_if(builders_.begin(), builders_.end(), is_old), builders_.end());
 
     const bool is_first = models_.empty();
     want(here);
     want(next);
+    // Of those that are only near, the one that the player comes to first gets a step. What is begun of others stays.
+    double at_x = x + kPictureWidth / 2, at_y = y + kPictureHeight / 2, shortest = 0;
+    level_.find_player(at_x, at_y);
     int soon = -1;
+    Level::Room place_soon;
     for (int index = 0; index < level_.rooms(); index++) {
         Level::Room place;
         if (find(index) || !level_.find_room(index, place)) continue;
         if (is_near(place.x, place.y, place.right(), place.bottom(), 0)) want(index);
-        else if (is_near(place.x, place.y, place.right(), place.bottom(), kAhead)) soon = index;
+        else if (is_near(place.x, place.y, place.right(), place.bottom(), kAhead)) {
+            const double way = std::hypot(std::max({place.x - at_x, at_x - place.right(), 0.0}), std::max({place.y - at_y, at_y - place.bottom(), 0.0}));
+            if (soon < 0 || way < shortest) soon = index, place_soon = place, shortest = way;
+        }
     }
-    if (!builder_ && soon >= 0) {
-        Level::Room place;
-        level_.find_room(soon, place);
-        builder_ = std::make_unique<RoomBuilder>(sheet_, level_, graphics_, soon, place, leaves_);
+    // Most of the steps are of its ground (GroundPainter::step).
+    spent_ = soon < 0 ? 0.0f : leaves_ ? 1500.0f : 400.0f;
+    if (soon >= 0 && !builder_of(soon, place_soon).step()) finish(soon);
+    for (const PaintedGround& one : painted_) {
+        for (const GroundModel& ground : one.ground) ground.remove(graphics_);
     }
-    if (builder_ && !builder_->step()) {
-        add(builder_->take());
-        builder_.reset();
-    }
+    painted_.clear();
 
     constexpr float kComes = 0.1f, kGoes = 0.07f;
     for (const std::unique_ptr<RoomModel>& model : models_) {
@@ -114,23 +125,37 @@ bool RoomModels::is_same(RoomModel& model, const Level::Room& place, bool change
     const bool same_doors = std::equal(cells.doorways.begin(), cells.doorways.end(), model.doorways.begin(), model.doorways.end(),
                                        [](const Doorway& one, const Doorway& other) { return one.is_like(other); });
     if (!same_doors || cells.grid.cells != model.grid.cells || cells.grid.matters != model.grid.matters || cells.props != model.props.cells ||
-        !std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids))) return false;
+        !std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids)) || mark_of_ground(tiles) != model.floors) return false;
     model.mark = mark;
     return true;
+}
+
+RoomBuilder& RoomModels::builder_of(int index, const Level::Room& place) {
+    for (const std::unique_ptr<RoomBuilder>& builder : builders_) {
+        if (builder->model().index == index) return *builder;
+    }
+    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_));
+    const auto old = std::find_if(painted_.begin(), painted_.end(), [&](const PaintedGround& one) { return one.index == index && one.floor == level_.floor(); });
+    if (old != painted_.end()) {
+        builders_.back()->keep(std::move(*old));
+        painted_.erase(old);
+    }
+    return *builders_.back();
 }
 
 // A room that is needed at once.
 void RoomModels::want(int index) {
     Level::Room place;
     if (index < 0 || find(index) || !level_.find_room(index, place)) return;
-    if (!builder_ || builder_->model().index != index) {
-        // What was begun for another room has to wait.
-        builder_.reset();
-        builder_ = std::make_unique<RoomBuilder>(sheet_, level_, graphics_, index, place, leaves_);
-    }
-    while (builder_->step()) {}
-    add(builder_->take());
-    builder_.reset();
+    RoomBuilder& builder = builder_of(index, place);
+    while (builder.step()) {}
+    finish(index);
+}
+
+void RoomModels::finish(int index) {
+    const auto at = std::find_if(builders_.begin(), builders_.end(), [&](const std::unique_ptr<RoomBuilder>& builder) { return builder->model().index == index; });
+    add((*at)->take());
+    builders_.erase(at);
 }
 
 void RoomModels::show(std::unique_ptr<RoomModel> model) {
@@ -152,7 +177,7 @@ void RoomModels::drop(size_t place) {
 }
 
 void RoomModels::clear() {
-    builder_.reset();
+    builders_.clear();
     while (!models_.empty()) drop(models_.size() - 1);
 }
 
@@ -193,6 +218,26 @@ double RoomModels::height_at(double x, double y, bool lower) const {
     return room ? room->relief.height_at(x, y, lower) : lower ? kLowerFloor : 0;
 }
 
+double RoomModels::ground_at(double x, double y, bool lower) const {
+    const RoomModel* const room = room_at(x, y);
+    return room ? room->relief.ground_at(x, y, lower) : 0;
+}
+
+bool RoomModels::is_ground(const Rectangle& part, bool lower) const {
+    const RoomModel* const room = room_at((part.left + part.right) / 2, (part.top + part.bottom) / 2);
+    const std::vector<uint8_t>* const mostly = room ? &room->ground[!lower].is_mostly : nullptr;
+    if (!mostly || mostly->empty()) return false;
+    const auto tile_of = [](float at, int from) { return static_cast<int>(std::floor(at)) / kTile - from; };
+    const int left = tile_of(part.left, room->place.column), top = tile_of(part.top, room->place.row), right = tile_of(part.right - 1, room->place.column), bottom = tile_of(part.bottom - 1, room->place.row);
+    if (left < 0 || top < 0 || right >= room->place.columns || bottom >= room->place.rows) return false;
+    for (int row = top; row <= bottom; row++) {
+        for (int column = left; column <= right; column++) {
+            if (!(*mostly)[static_cast<size_t>(row * room->place.columns + column)]) return false;
+        }
+    }
+    return true;
+}
+
 bool RoomModels::find_place(double x, double y, bool lower, Walls::Place& place) const {
     const RoomModel* const room = room_at(x, y);
     return room && room->relief.find_place(x, y, lower, place);
@@ -210,8 +255,12 @@ bool RoomModels::is_on_stairs(double x, double y) const {
                                [&](const Stairs& stairs) { return stairs.has(x - room->left, y - room->top); });
 }
 
-// A few rays from its height on lead towards that light.
 double RoomModels::shade_at(double x, double y, bool lower, double across, double down) const {
+    return shades_.get(version_, {x, y, across, down, lower}, [&]() { return find_shade(x, y, lower, across, down); });
+}
+
+// A few rays from its height on lead towards that light.
+double RoomModels::find_shade(double x, double y, bool lower, double across, double down) const {
     const RoomModel* const room = room_at(x, y);
     if (!room) return 0;
     int dark = 0, count = 0;
@@ -261,9 +310,15 @@ bool RoomModels::find_frame(const Door& door, WallFrame& frame) const {
 }
 
 const RoomModel* RoomModels::find_hung(const WallPicture& picture, double left, double top, WallFrame& frame) const {
-    const RoomModel* const room = room_at(left + kTile, top + kTile);
-    const Walls* const walls = room ? room->relief.walls_of(false) : nullptr;
-    return walls && picture.find_frame(*walls, left, top, frame) ? room : nullptr;
+    const Hung& hung = hung_.get(version_, {&picture, left, top}, [&]() {
+        const RoomModel* const room = room_at(left + kTile, top + kTile);
+        const Walls* const walls = room ? room->relief.walls_of(false) : nullptr;
+        WallFrame there;
+        const bool found = walls && picture.find_frame(*walls, left, top, there);
+        return Hung{found ? room : nullptr, there};
+    });
+    frame = hung.frame;
+    return hung.room;
 }
 
 double RoomModels::closed(const RoomModel& room, double x) {
@@ -296,11 +351,12 @@ bool RoomModels::has_floor(double x, double y) const { return tile_at(RoomTiles:
 bool RoomModels::is_low(double x, double y) const { return tile_at(RoomTiles::kFloor, x, y) == 0 &&
                                                    tile_at(RoomTiles::kFloorLower, x, y) != 0; }
 
-bool RoomModels::has_liquid(double x, double y) const {
+Liquid RoomModels::liquid_at(double x, double y) const {
     for (const int map : {RoomTiles::kWalls, RoomTiles::kWaterLower, RoomTiles::kWater}) {
-        if (Sheet::liquid(tile_at(map, x, y)) != Liquid::kNone) return true;
+        const Liquid liquid = Sheet::liquid(tile_at(map, x, y));
+        if (liquid != Liquid::kNone) return liquid;
     }
-    return false;
+    return Liquid::kNone;
 }
 
 bool RoomModels::is_covered(double x, double y, bool lower) const {
@@ -317,6 +373,14 @@ Matter::Kind RoomModels::matter_at(double x, double y, bool lower) const {
     const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
     if (!grid.has(column, row)) return Matter::kStone;
     return static_cast<Matter::Kind>(grid.matters[grid.cells.size() * (lower ? CellGrid::kLower : CellGrid::kUpper) + grid.at(column, row)]);
+}
+
+bool RoomModels::is_wall(double x, double y) const {
+    const RoomModel* const room = room_at(x, y);
+    if (!room || room->grid.cells.empty()) return false;
+    const CellGrid& grid = room->grid;
+    const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
+    return grid.has(column, row) && (grid.cell(column, row) & (kCellWall | kCellUnder | kCellRoof)) != 0;
 }
 
 // --- The tiles of scenery --------------------------------------------------------------------------------------------
@@ -360,32 +424,35 @@ uint32_t RoomModels::choose_second(const void* map, int column, int row, uint32_
 
 uint32_t RoomModels::choose_rest(const void* map, int column, int row, uint32_t tile) {
     const auto& [models, number] = *static_cast<const SharedMap*>(map);
-    if (choose_liquid(map, column, row, tile)) return 0;
-    if (number >= RoomTiles::kPropMaps) return models->scenery_of(number, column, row) ? 0 : ground_below(tile);
+    if (choose_liquid(map, column, row, tile) || Sheet::is_gate_shadow(tile)) return 0;
     const PropCell* const cell = models->cell_of(number, column, row);
     if (cell && cell->shows_hung(number)) return 0;
-    if (!cell || !(cell->shows_upon(number) || cell->shows_prop(number))) return tile;
+    if (number >= RoomTiles::kPropMaps) return models->scenery_of(number, column, row) ? 0 : ground_below(tile);
+    // Whoever paints the ground has laid it there.
+    if (is_part_of_ground(tile)) return 0;
+    if (!cell || !(cell->shows_upon(number) || cell->shows_prop(number))) return number == RoomTiles::kWallsLower ? Sheet::cooled(tile) : tile;
     return RoomTiles::use_of(number) == Sheet::kFloor ? models->bare_tile(number, column, row) : 0;
 }
 
 // Besides the maps for it, the walls have some: the moat of the castle.
-uint32_t RoomModels::choose_liquid(const void* map, int, int, uint32_t tile) {
-    const int number = static_cast<const SharedMap*>(map)->number;
+uint32_t RoomModels::choose_liquid(const void* map, int column, int row, uint32_t tile) {
+    const auto& [models, number] = *static_cast<const SharedMap*>(map);
     if (number == RoomTiles::kLava) return tile;
+    if (number == RoomTiles::kFloorLower) return models->is_over_lava(column, row, tile) ? Sheet::kFullTile : 0;
     return (number == RoomTiles::kWalls || number >= RoomTiles::kWaterLower) && Sheet::liquid(tile) != Liquid::kNone ? tile : 0;
 }
 
-// The floor beside scenery goes on below it. Two tiles at a time keep to its pattern, and the nearer side comes first.
 uint32_t RoomModels::bare_tile(int map, int column, int row) const {
-    const auto is_prop = [&](uint32_t other) { return sheet_.prop(other, Sheet::kFloor).shape != Prop::kFlat; };
-    const int near = is_prop(tile(map, column - 1, row)) ? 1 : -1;
-    for (int far = 2; far <= 8; far += 2) {
-        for (const int side : {near, -near}) {
-            const uint32_t beside = tile(map, column + side * far, row);
-            if (beside && !is_prop(beside)) return beside;
-        }
+    return find_bare_floor(sheet_, [&](int far) { return tile(map, column + far, row); });
+}
+
+// The broken edge of the lower floor around lava. In the flat picture most of it lies below the walls, whose slopes take more room there.
+bool RoomModels::is_over_lava(int column, int row, uint32_t tile) const {
+    if (!Sheet::is_broken(tile)) return false;
+    for (int i = 0; i < 9; i++) {
+        if (this->tile(RoomTiles::kLava, column + i % 3 - 1, row + i / 3 - 1)) return true;
     }
-    return 0;
+    return false;
 }
 
 }  // namespace beyond

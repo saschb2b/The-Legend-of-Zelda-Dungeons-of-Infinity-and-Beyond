@@ -17,7 +17,7 @@ constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro"
                                     "oBoss_Lanmola_C", "oBoss_Lanmola", "oBoss_Lanmola_Dirt1", "oBoss_Lanmola_Dirt2", "oBoss_Lanmola_DirtSplash",
                                     "oBoss_Moldorm", "oBoss_Aghanim", "oAghanim_End", "oCrystalEnd", "oFinalBossGate", "oGem", "oWaterSplash", "oZora",
                                     "oVillager_Zelda", "oVillager_King", "oNPC_OldLady", "oPrisoner", "oDeadGuy", "oHeartGuy", "oHungryGuy", "oNPC",
-                                    "oArcade_Pitfall", "oArcade_Zerberk", "oArcade_ShredderTV", "oArcade_Poker", "oArcade_Mothula"};
+                                    "oArcade_Pitfall", "oArcade_Zerberk", "oArcade_ShredderTV", "oArcade_Poker", "oArcade_Mothula", "oCamera"};
 
 // The light that comes up or down a stair from each floor, by the game's number. The last one is that of the rooms between two floors.
 constexpr Colour kLightOfFloor[] = {
@@ -96,7 +96,6 @@ void Staging::update(bool jumped) {
     wish();
     play();
     bargain();
-    vanish();
     go_down();
     step_out();
     greet();
@@ -106,6 +105,7 @@ void Staging::update(bool jumped) {
     close_circle();
     shine();
     fall();
+    vanish();
     die();
     sparks_.step({&ground, this}, {});
     stage_.sparks = sparks_.all();
@@ -126,7 +126,10 @@ int Staging::floor() const {
 }
 
 void Staging::dissolve(float much, const Colour& shine, const Colour& light) {
-    if (much > stage_.edges.much) stage_.edges = {much, saves() ? kFloors : std::clamp(floor(), 0, kFloors - 1), shine, light};
+    constexpr int kVillage = 6;
+    if (much <= stage_.edges.much) return;
+    const int here = std::clamp(floor(), 0, kFloors - 1);
+    stage_.edges = {much, saves() ? kFloors : here == kVillage && under_sky_ == 0 ? kFloors + 1 : here, shine, light};
 }
 
 Place Staging::place_of(Instance& thing) const {
@@ -199,7 +202,7 @@ void Staging::close_circle() {
     spot.edge = 0.80f;
     spot.outside = Colour{1, 1, 1} * (black ? 0 : 1 - part_of(-radius, -440, -260));
     spot.inside = part_of(radius, -4, 26);  // the last of it goes out with the hero
-    spot.warm = 1;
+    spot.warm = 0.35f;  // the roof before him keeps its colour
     stage_.show(spot);
     stage_.edges.much *= part_of(radius, 0, 160);
     stage_.near = std::max(stage_.near, 1 + 0.10f * softly(1 - part_of(radius, 0, 300)));

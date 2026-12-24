@@ -72,10 +72,13 @@ function NovaMenu_DrawLast(x, y, width, height) {
 // Over the whole window, in pixels. The picture is made once, by the first page that asks, and lasts until NovaUI_FreeBackdrop
 function NovaMenu_Backdrop(source, alpha, dark = 0.55) {
     NovaUI_Init();
-    if (!surface_exists(global.NovaUI.backdrop)) {
+    var pad = NovaTouch_Place(NovaTouch.Pad);
+    var ends = pad != undefined && pad[0] < 0;
+    if (!surface_exists(global.NovaUI.backdrop) || (ends && !global.NovaUI.backdrop_ends)) {
         var world = matrix_get(matrix_world);
         matrix_set(matrix_world, matrix_build_identity());
-        NovaUI_MakeBackdrop(source, dark);
+        if (!surface_exists(global.NovaUI.backdrop)) NovaUI_MakeBackdrop(source, dark);
+        if (ends) NovaMenu_FadeSides();
         matrix_set(matrix_world, world);
     }
     if (!surface_exists(global.NovaUI.backdrop)) return;
@@ -89,6 +92,23 @@ function NovaMenu_Backdrop(source, alpha, dark = 0.55) {
     gpu_set_texfilter(true);
     draw_surface_part_ext(global.NovaUI.backdrop, (160 - part_w) / 2, (120 - part_h) / 2, part_w, part_h, 0, 0, scale, scale, c_white, alpha);
     gpu_set_texfilter(filter);
+    if (alpha >= 1) NovaHD_Rest(true);
+}
+
+// On a long phone there is black beside the picture, with buttons on it. The place behind a page goes over into that softly, once, also
+// when the phone is turned while the page is open
+function NovaMenu_FadeSides() {
+    if (!surface_exists(global.NovaUI.backdrop)) return;
+    global.NovaUI.backdrop_ends = true;
+    var alpha = global.NovaUI.alpha;
+    global.NovaUI.alpha = 1;
+    surface_set_target(global.NovaUI.backdrop);
+    gpu_set_colorwriteenable(true, true, true, false); // it stays opaque
+    NovaSoft_Draw(NovaSoft.Ramp, 0, 0, 16, 120, c_black, 1);
+    NovaSoft_Draw(NovaSoft.Ramp, 160, 0, -16, 120, c_black, 1);
+    gpu_set_colorwriteenable(true, true, true, true);
+    surface_reset_target();
+    global.NovaUI.alpha = alpha;
 }
 
 // The way out of the game or back to the title: everything goes dark until the next room begins, in the pixels of the window
@@ -149,19 +169,19 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
     for (var i = 0; i < array_length(names); i++) px += NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
 }
 
-// The lower panel of a page: a name and what it does. Two lines of `size` fit into a height of 42
+// The lower panel of a page: a name and what it does, in up to two lines
 function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88) {
     var layout = NovaMenu_Layout();
     NovaUI_Panel(layout.left, py, layout.width, height);
-    NovaMenu_Help(name, text, layout.left + 14, py + 5, layout.width - 28, size);
+    NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, size);
 }
 
 function NovaMenu_Help(name, text, px, py, width, size = 0.88) {
     if (name != "") {
         NovaUI_Text(px, py, name, 1, NovaGold);
-        py += 15;
+        py += 14.5;
     }
-    NovaUI_Paragraph(px, py, text, width, size, NovaCream, 0, 1, 14);
+    NovaUI_Paragraph(px, py, text, width, size, NovaCream, 0, 1, 13);
 }
 
 // Small arrows beside a value that left and right change

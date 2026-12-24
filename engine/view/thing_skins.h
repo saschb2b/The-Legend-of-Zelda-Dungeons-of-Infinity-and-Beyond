@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/kept_cells.h"
 #include "view/outlines.h"
 #include "view/shader_set.h"
 #include "view/skin_painter.h"
@@ -63,7 +64,8 @@ private:
     std::vector<Look> looks_;
     std::vector<Place> places_, shown_;  // in this picture, and on the canvas of skins
     std::vector<Unknown> new_, last_;    // in this picture, and in the one before
-    bool is_small_ = false, is_new_ = true;
+    KeptCells kept_;                     // what lies on the first canvas
+    bool is_small_ = false, is_new_ = true, is_clean_ = false;
 };
 
 }  // namespace beyond

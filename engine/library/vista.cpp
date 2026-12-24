@@ -13,13 +13,12 @@ namespace {
 Vista& place(Call& call) { return call.engine().vista; }
 
 // As large as the window, in the quality that the player has chosen for the view of the rooms, or else in the one that suits the computer.
-// The argument says whether nobody sees the place now.
+// The argument says whether nobody sees the place now. Gives whether there is something to see.
 Value open(Call& call) {
     Engine& engine = call.engine();
     const auto global = [&](std::string_view name) { return read_number(engine.world.scripts.globals().find(engine.memory.names.number(name)), 0); };
     const Size window{std::max(engine.picture.window_width(), 1), std::max(engine.picture.window_height(), 1)};
-    place(call).open(window, std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities), call.yes(0));
-    return {};
+    return place(call).open(window, std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities), call.yes(0));
 }
 
 Value close(Call& call) {

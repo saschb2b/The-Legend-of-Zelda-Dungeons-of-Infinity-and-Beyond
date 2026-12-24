@@ -3,15 +3,19 @@
 #include <algorithm>
 
 #include "view/shader_tools.h"
-#include "view/sparks.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
+
+namespace {
+constexpr double kAbove = 40, kBelow = 40;  // so far beyond the picture a room can still be seen in it
+}
 
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
     : roofs(graphics, rooms), water(graphics, shaders, rooms), graphics_(graphics), shaders_(shaders), rooms_(rooms), bodies_(graphics),
       paints_(graphics), figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
       shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms), air_(graphics, shaders),
-      glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
+      glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
       standing_(graphics, shaders, rooms, air_, doors_, hung_, glows_) {}
 
 void Scene::open(Quality quality) {
@@ -56,6 +60,9 @@ void Scene::close() {
     structure_.close();
     falls_.close();
     rills_.close();
+    windows_.close();
+    distant_view_.close();
+    standing_.close();
     shadows_.close();
     light_map_.close();
     mirror_.close();
@@ -104,19 +111,21 @@ int Scene::draw(const Contents& contents) {
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blending(true);
     if (!contents.same_flat) finish_flat(contents);
-    figures_.draw(contents.stands, camera);
+    figures_.draw(contents.stands, camera, contents.lighting.mood().ambient);
     const Density density{static_cast<float>(size_.width / camera.width()), static_cast<float>(size_.height / camera.height())};
     if (contents.has_link) trail_.follow(contents.link_x, contents.link_y, contents.time);
     else trail_.clear();
-    if (contents.has_link && contents.lighting.rain()) prints_.follow(contents.link_x, contents.link_y, contents.time);
+    const RoomModel* const his = contents.has_link ? rooms_.room_at(contents.link_x, contents.link_y) : nullptr;
+    if (contents.has_link && (contents.lighting.rain() || (his && his->keeps() > 0))) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
                       static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor()};
     if (!is_full(quality_)) plants_.draw(frame);
     falls_.update(contents.falls);
     if (!contents.same_flat) {
+        constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
         structure_.draw(frame, roofs);
-        structure_.press(atlas, prints_);
+        structure_.press(atlas, prints_, contents.lighting.rain() ? 1 : kDry);
     }
     water.draw();
     shadows_.draw(frame);
@@ -135,7 +144,6 @@ int Scene::draw(const Contents& contents) {
     standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas()});
     draw_floors(frame, contents);
     rain_.draw(frame, contents.rain ? *contents.rain : contents.effects.storm().rain());
-    if (!contents.kinds) draw_sparks(graphics_, camera, contents.lighting, contents.time);
     graphics_.reset_target();
     graphics_.set_settings(before);
     return canvas_;
@@ -146,7 +154,7 @@ int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
     const TiltedCamera& seen = stairwell.camera();
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blending(true);
-    figures_.draw(stairwell.stands(), seen);
+    figures_.draw(stairwell.stands(), seen, stairwell.lighting().mood().ambient);
     trail_.clear();
     prints_.clear();
     const Density density{static_cast<float>(size_.width / seen.width()), static_cast<float>(size_.height / seen.height())};
@@ -188,18 +196,18 @@ void Scene::finish_flat(const Contents& contents) {
             hung_.lay(contents.stands, atlas, structure_);
             roofs.lay();
             paints_.lay();
+            if (contents.screens.draw) contents.screens.draw(contents.screens.self);
         }
         end_flat();
     }
 }
 
 // Of what lies below as much stays as alpha says. The game's own shader darkens this like the floor, where a room is dark.
-void Scene::lay_wear(bool upper) {
+void Scene::lay_ground(bool upper) {
     graphics_.set_blend_factors(2, 5, 1, 2);
     rooms_.each([&](const RoomModel& room) {
-        if (!room.wear[upper]) return;
-        put_picture(graphics_, room.wear[upper], {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right),
-                                                  static_cast<float>(room.bottom)});
+        const int paint = room.ground[upper].paint;
+        if (paint) put_picture(graphics_, paint, {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
     });
     graphics_.set_blend_factors(5, 6, 2, 6);
 }
@@ -211,11 +219,11 @@ void Scene::draw_back(const Frame& frame, bool sky) {
     look_at_all();
     graphics_.set_blending(false);
     graphics_.set_shader(shaders_[ShaderSet::kBack]);
-    const Mood& mood = frame.lighting.mood();
-    put(graphics_, "Back", mood.back);
-    put(graphics_, "Far", {mood.haze.red, mood.haze.green, mood.haze.blue, frame.lighting.between_walls() * std::min(mood.haze_strength * 2.5f, 1.0f)});
+    Look(graphics_, shaders_, frame).put_back();
     put_picture(graphics_, graphics_.plain().texture, {0, 0, kWidth, kHeight}, 16);
     graphics_.set_blending(true);
+    if (!sky && distant_view_.draw(frame) && shaders_.has(ShaderSet::kRooms)) mark_rooms(frame);
+    look_at_all();
     constexpr float kPace = 0.05f;
     stars_ = std::clamp(sky ? 1.0f : 0.0f, stars_ - kPace, stars_ + kPace);
     if (stars_ > 0 && shaders_.has(ShaderSet::kStars)) {
@@ -226,6 +234,25 @@ void Scene::draw_back(const Frame& frame, bool sky) {
         put_picture(graphics_, graphics_.plain().texture, {0, 0, kWidth, kHeight});
     }
     graphics_.set_shader(-1);
+}
+
+// What lies around them is blurred by the lens, as far as no room is before it.
+void Scene::mark_rooms(const Frame& frame) {
+    look_at_room();
+    graphics_.set_blending(false);
+    graphics_.set_colour_writes(false, false, false, true);
+    graphics_.set_shader(shaders_[ShaderSet::kRooms]);
+    put(graphics_, "Stands", {0, 0, 0});
+    for (int pass = Relief::kLowerRim; pass <= Relief::kWays; pass++) {
+        rooms_.each_part(static_cast<Relief::Pass>(pass), camera.north() - kAbove, camera.south() + kBelow, [&](const RoomModel& room, const Relief::Part& part) {
+            graphics_.draw_mesh(room.relief_mesh, part.first, part.count, graphics_.plain().texture);
+        });
+    }
+    doors_.draw_openings(frame);
+    graphics_.set_shader(-1);
+    graphics_.set_filter(false);
+    graphics_.set_colour_writes(true, true, true, true);
+    graphics_.set_blending(true);
 }
 
 // From the lower floor to the ceiling.
@@ -244,6 +271,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     look_at_room();
     rills_.draw(frame);
     standing_.draw_on_faces(frame, true);
+    windows_.draw(frame);
     glows_.draw(frame, Glows::kOnUpperFloor);
     draw_mist(frame);
     draw_falls(frame, Falls::kAtUpper);
@@ -273,7 +301,6 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
 
 // Lays the flat pictures over the rooms, from one pass to another.
 void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
-    constexpr double kAbove = 40, kBelow = 40;
     const double top = camera.north() - kAbove, bottom = camera.south() + kBelow;
     const Look look(graphics_, shaders_, frame);
     bool begun = false;
@@ -305,6 +332,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
         put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
         put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), upper ? 1.0f : 0.0f, upper ? 0 : kLowerFloor});
         put(graphics_, "Castle", frame.stage.castle > 0 ? 1.0f : 0.0f);
+        put(graphics_, "Floor", upper ? 0 : kLowerFloor);
+        if (!is_full(quality_)) light_map_.put_walls(shadows_, upper);
         const RoomModel* before = nullptr;
         rooms_.each_part(pass, top, bottom, [&](const RoomModel& room, const Relief::Part& part) {
             if (&room != before) drape_room(frame, room, pass);
@@ -328,6 +357,8 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     look.put_room(light, room.present);
     look.put_ways(room);
     put(graphics_, "Roof", {roof.x, roof.y});
+    const WallGrowth growth = wall_growth(room.relief.wall_kind);
+    put(graphics_, "Growth", {growth.red, growth.green, growth.blue, growth.much});
     put(graphics_, "Wet", {liquid.on, light.mood.polish, frame.time, light.open});
     put(graphics_, "Deep", liquid.deep);
     put(graphics_, "Shallow", liquid.shallow);

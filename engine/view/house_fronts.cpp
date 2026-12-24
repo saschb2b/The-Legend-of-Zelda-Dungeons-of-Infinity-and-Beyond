@@ -2,6 +2,8 @@
 // put there.
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include "view/chance.h"
 #include "view/houses.h"
@@ -53,6 +55,8 @@ private:
     void add_round(double x);
     void add_jar(double x);
     void add_lantern(double x, double out);
+    void add_washing();
+    void add_cloth(double middle, double high, double half, double length, const Paint& paint, bool is_shirt);
     void add_eaves_shade();
 
     Modeller& to_;
@@ -230,10 +234,9 @@ void FrontMaker::add_window(double x) {
     const double low = 10, high = 21, half = 4.5;
     const Paint frame = wood(Box::kBrown), lead = painted(Box::kSoot, Matter::kIron, 0.9);
     put(x - half, low, x + half, high, 0.1, painted(Box::kGold, Matter::kFire), 0.05);
-    if (to_.is_fine()) {
-        for (const double at : {-1.5, 1.5}) put(x + at - 0.16, low, x + at + 0.16, high, 0.4, lead, 0.1);
-        for (const double at : {low + 3.6, low + 7.3}) put(x - half, at - 0.16, x + half, at + 0.16, 0.4, lead, 0.1);
-    }
+    const double thin = to_.is_fine() ? 0.16 : 0.26;  // few pixels show the lighter qualities
+    for (const double at : {-1.5, 1.5}) put(x + at - thin, low, x + at + thin, high, 0.4, lead, 0.1);
+    for (const double at : {low + 3.6, low + 7.3}) put(x - half, at - thin, x + half, at + thin, 0.4, lead, 0.1);
     put(x - half - 0.9, high - 0.5, x + half + 0.9, high + 1.1, 1.3, frame);
     for (const double at : {-half - 0.3, half + 0.3}) put(x + at - 0.6, low - 0.4, x + at + 0.6, high, 1, frame);
     put(x - half - 1.4, low - 1.3, x + half + 1.4, low + 0.2, 2.1, frame, 0.5);
@@ -314,6 +317,53 @@ void FrontMaker::add_lantern(double x, double out) {
     to_.turned(x, y, {{1.9, low + 4.6}, {1.7, low + 5.2}, {0.7, low + 6.6}, {0.3, low + 7.8}}, iron);
 }
 
+// It hangs out to dry below the eaves, where the wall has room for that between its windows and the door.
+void FrontMaker::add_washing() {
+    constexpr double kLeast = 11, kMost = 42, kFrom = 17.6;
+    std::vector<std::pair<double, double>> taken{{wide_ - kIn - 3, wide_}};
+    for (const int x : house_.windows) taken.push_back({x - 10.5, x + 10.5});
+    for (const int x : house_.jars) taken.push_back({x - 4.0, x + 4.0});
+    if (house_.door >= 0) taken.push_back({house_.door - 8.0, house_.door + kDoorWide + 8});
+    std::sort(taken.begin(), taken.end());
+    double from = kIn + 3, best = 0, begin = 0;
+    for (const auto& [left, right] : taken) {
+        if (left - from > best) best = left - from, begin = from;
+        from = std::max(from, right);
+    }
+    if (best < kLeast) return;
+    const double wide = std::min(best - 1, kMost), left = begin + (best - wide) / 2, sags = wide / 20;
+    const auto height = [&](double part) { return kFrom - sags * 4 * part * (1 - part); };
+    std::vector<Modeller::Knot> cord;
+    for (int i = 0; i <= 8; i++) cord.push_back({{left + wide * i / 8, line_ + (i % 8 ? 2.8 : 0.4), height(i / 8.0)}, 0.2});
+    to_.rod(cord, wood(Box::kStraw));
+    constexpr PaintBox::Colour kColours[] = {Box::kCream, Box::kSlate, Box::kPaleStone, Box::kDarkRed, Box::kCream};
+    const int count = std::max(static_cast<int>(wide / 8), 2);
+    for (int i = 0; i < count; i++) {
+        const double part = (i + 0.5) / count;
+        add_cloth(left + wide * part, height(part) + 0.15, std::min(2.2 + 0.9 * roll(i, 241), wide / count * 0.42), 5.5 + 3 * roll(i, 242), painted(kColours[(i + static_cast<int>(roll(0, 243) * 5)) % 5], Matter::kCloth, 0.92, 1), i % 3 == 0);
+    }
+}
+
+// It falls in soft folds, which get wider further down.
+void FrontMaker::add_cloth(double middle, double high, double half, double length, const Paint& paint, bool is_shirt) {
+    const double own = middle * 1.7;
+    const int fine = to_.is_fine() ? 6 : 2;
+    to_.surface(fine, fine, paint, [&](double across, double below) {
+        const double side = across * 2 - 1;
+        return Vector{middle + side * half * (1 + 0.05 * below), line_ + 2.9 + (0.25 + 0.45 * below) * std::sin(side * 3.4 + own), high - length * below - 0.25 * std::sin(across * kPi) * (1 - below)};
+    });
+    if (is_shirt) {
+        for (const double side : {-1.0, 1.0}) {
+            to_.surface(2, 2, paint, [&](double across, double below) {
+                const double out = side < 0 ? 1 - across : across;
+                return Vector{middle + side * (half * 0.85 + 1.9 * out + 0.8 * below), line_ + 2.9 + 0.2 * std::sin(out * 4), high - 0.2 - 1.3 * out - (2.0 + 0.7 * out) * below};
+            });
+        }
+    }
+    if (!to_.is_fine()) return;
+    for (const double side : {-0.7, 0.7}) to_.block({middle + side * half - 0.25, line_ + 2.9, high - 0.9}, {middle + side * half + 0.25, line_ + 3.5, high + 0.7}, 0.1, wood(Box::kTan));
+}
+
 // The roof keeps the light from the upper part of the wall.
 void FrontMaker::add_eaves_shade() {
     const float left = static_cast<float>(house_.x + kIn - 1), right = static_cast<float>(house_.x + wide_ - kIn + 1), y = static_cast<float>(house_.y + line_ + 2.4);
@@ -359,6 +409,7 @@ void FrontMaker::make() {
         const bool west = roll(0, 212) < 0.5;
         add_lantern(west ? house_.door - 4.8 : house_.door + kDoorWide + 4.8, 3.4);
     }
+    if (house_.front == House::Front::kPlaster && roll(1, 240) < 0.75) add_washing();
 }
 
 }  // namespace

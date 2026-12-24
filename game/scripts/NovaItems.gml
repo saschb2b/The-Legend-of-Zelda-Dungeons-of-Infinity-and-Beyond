@@ -231,7 +231,7 @@ function NovaItems_DrawChosen() {
         return;
     }
     NovaUI_Text(39, 163, Item_Name(item.ItemClass, item.ItemIndex, item.Amount), 1.1, NovaGold);
-    NovaUI_Paragraph(39, 183, Item_Info(item.ItemClass, item.ItemIndex), 322, 0.92, NovaCream, 0, 1, 14.5);
+    NovaUI_Paragraph(39, 184.5, Item_Info(item.ItemClass, item.ItemIndex), 322, 0.92, NovaCream, 0, 1, 14);
 
     var part = NovaUI_Move(Buttons, MenuEnable, 5);
     if (part > 0) {

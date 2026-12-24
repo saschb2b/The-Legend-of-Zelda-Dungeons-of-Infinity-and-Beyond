@@ -40,24 +40,28 @@ struct PropCell {
     bool inside = false;  // of a wall, where nobody sees it
     uint8_t grows = 0;    // what grows here (growth.h)
     uint8_t layer = 0;    // the tile layer that shows something small here,
-    uint16_t upon = 0;    // and that tile of the sheet. 0: none
+    uint16_t upon = 0;    // and that tile of the sheet, with kMirrored if the level has it turned. 0: none
     uint8_t hung = 0;     // the tile layer that shows something here that hangs on the wall (hangings.h), counted from 1. 0: none
     uint16_t tile = 0;     // the tile of the sheet that gives it its shape,
     uint16_t decor = 0;    // and the uppermost one that lies on that. 0: none
+    uint8_t over = 0;      // the tile layer of that, counted from 1
     bool rampart = false;  // of the castle's outer wall
-    bool whole = false;    // build_props says it: this is a part of a whole piece,
+    bool whole = false;    // build_props says it: this is a part of a whole piece
     bool house = false;    // or of a house (houses.h)
+    uint8_t taken = 0;     // the tile layer whose picture is left out, because a piece with a body stands before this. Counted from 1
 
+    static constexpr uint16_t kMirrored = 0x8000;
     // Whether its picture lies with those of the floors below the player even if the tile is over the player.
     bool is_one_body() const { return whole || rampart; }
     // Whether this tile layer has a part of it here, or something small that stands on it.
     bool shows_prop(int map) const { return prop.shape != Prop::kFlat && map >= first; }
     bool shows_upon(int map) const { return upon && map == layer; }
-    bool shows_hung(int map) const { return hung == map + 1; }
+    bool shows_hung(int map) const { return hung == map + 1 || taken == map + 1; }
 
     bool operator==(const PropCell& other) const {
         return prop == other.prop && first == other.first && cover == other.cover && matter == other.matter && inside == other.inside &&
-               grows == other.grows && layer == other.layer && upon == other.upon && hung == other.hung && tile == other.tile && decor == other.decor;
+               grows == other.grows && layer == other.layer && upon == other.upon && hung == other.hung && tile == other.tile && decor == other.decor &&
+               over == other.over;
     }
 };
 
@@ -100,6 +104,13 @@ struct Props {
         bool lower = false;
     };
     std::vector<Trunk> trunks;
+    // What burns in a stove or on a candle, or is hot (RoomFire::Kind): the middle of its drawing, and the row of the piece that is drawn before it.
+    struct Fire {
+        double x = 0, y = 0, z = 0, order = 0;
+        bool lower = false;
+        uint8_t kind = 0;
+    };
+    std::vector<Fire> fires;
     // What rises over the castle's outer wall: its middle on the ground, half of its size, and how high its top lies.
     struct Raised {
         double x = 0, y = 0, wide = 0, deep = 0, high = 0;
@@ -115,6 +126,12 @@ struct Props {
         double rise(double at_x, double at_y) const;  // below 0 beside it
     };
     std::vector<Roof> roofs;
+    // Where its smoke comes out, and the foot of its house
+    struct Chimney {
+        double x = 0, y = 0, z = 0, foot = 0;
+        bool lower = false;
+    };
+    std::vector<Chimney> chimneys;
 
     const PropCell& cell(int plane, int column, int row) const;  // an empty one outside of the room
 
@@ -150,7 +167,7 @@ struct Props {
 private:
     int tiles_to_edge(int column, int row, int across, int down) const;
     double height_of_top(const PropCell& cell, double at_x, double at_y) const;
-    const Piece* piece_at(int plane, int column, int row, int& left, int& top) const;
+    const Piece* piece_at(int plane, int column, int row, int& left, int& top, bool& mirrored) const;
 };
 
 // `cells` holds the three planes, width * height tiles each. `leaves` is for the PropBuilder.

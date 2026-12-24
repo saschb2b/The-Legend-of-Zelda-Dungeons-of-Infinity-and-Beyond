@@ -1,15 +1,26 @@
 // PortMaster offers version 1.1.6 of the game. In 1.2.1 the author corrected some of his rooms and one plan of a dungeon.
 // These are his corrections of the files data_r and data_d, as far as they make a difference.
 
-// What json_parse makes of a file. That takes a moment for these two, so the program keeps it for the next time.
-function NovaData_Read(file) {
-    var data = beyond_kept(file);
-    if (!is_undefined(data)) return data;
-    var buffer = buffer_load(file);
-    data = json_parse(buffer_read(buffer, buffer_string));
-    buffer_delete(buffer);
-    beyond_keep(file, data);
-    return data;
+// They take a while to read. So the program begins with them as soon as it is there, and keeps what comes of them for the next time.
+beyond_expect_json(GAMEFILE_DUNGEONTEMPLATES);
+beyond_expect_json(GAMEFILE_ROOMTEMPLATES);
+
+// The rooms that are not the author's any more, on purpose. engine/tests/own_rooms.py plays the game with them and without, and finds every
+// other room as it was (engine/docs/ADDITIONS.md).
+function NovaData_OwnRooms() {
+    return [
+        {level: DungeonLevel.Village, room: 7, name: "Arcade"},
+    ];
+}
+
+// Whether the game has this one of them. Only that test leaves them out
+function NovaData_IsOwn(name) {
+    if (variable_global_exists("NovaAuthorsRooms")) return false;
+    var rooms = NovaData_OwnRooms();
+    for (var i = 0; i < array_length(rooms); i++) {
+        if (rooms[i].name == name) return true;
+    }
+    return false;
 }
 
 // Called when the templates of the rooms are loaded
@@ -94,6 +105,7 @@ function NovaData_Rooms() {
     machine.x = 91;
     machine.y = 21;
     houses[0].Objs[6].x = 117;
+    if (NovaData_IsOwn("Arcade")) NovaArcade_HallTemplate(houses[0]);
     var machines = [1, 3, 4, 6];
     for (var i = 0; i < array_length(machines); i++) houses[3].Objs[machines[i]].type = "Mothula";
 
@@ -105,6 +117,7 @@ function NovaData_Rooms() {
 
 // Called with the plans of the dungeons before they are turned and mirrored
 function NovaData_Plans(plans) {
+    if (NovaData_IsOwn("Arcade")) NovaArcade_HallPlan(plans[DungeonClass.Special][2]);
     plans[DungeonClass.Castle][13].Rooms[6].Doors[0].Status = DoorStatus.Closed;
     plans[DungeonClass.CastleBasement][14].Rooms[8].SpecialObj = 1;
     plans[DungeonClass.CastleBasement][14].Rooms[9].SpecialObj = 0;

@@ -53,6 +53,9 @@ public:
     bool read(std::string_view name, uint8_t* to, size_t size) const;
     // The crc32 of a file if that is known without reading it. So it is for those in the package.
     bool find_checksum(std::string_view name, uint32_t& checksum) const;
+    // For a file that takes too long at once: gives any part of it, for as long as this object is open and the file is there. Nobody compares
+    // the checksum then. Empty if there is no such file, or if it is one that has to be unpacked.
+    Archive::Read find_parts(std::string_view name) const;
 
     // These change the save folder. False with a reason if it did not work, then everything is as it was before.
     // Writing makes the folders that a name leads through. Files that exist are replaced.

@@ -25,23 +25,59 @@ std::string adapted(std::string_view original, bool fine_colours) {
     return text;
 }
 
-uint32_t compile(const OpenGL& open_gl, uint32_t kind, std::string_view name, std::string_view original) {
-    // Without a version an OpenGL that is not an ES would read the text as its own, older language. The name is for the tools that show
-    // what a graphics processor does, and for tests.
+// Without a version an OpenGL that is not an ES would read the text as its own, older language. The name is for the tools that show what a
+// graphics processor does, and for tests.
+std::string complete(const OpenGL& open_gl, std::string_view name, std::string_view original) {
     std::string text = "#version 100\n// ";
-    text.append(name).append("\n").append(adapted(original, open_gl.fine_colours));
+    return text.append(name).append("\n").append(adapted(original, open_gl.fine_colours));
+}
+
+// Asking a system for the result makes it wait for that, so nobody asks here.
+uint32_t send(const OpenGL& open_gl, uint32_t kind, const std::string& text) {
     const char* texts[] = {text.c_str()};
     const uint32_t shader = open_gl.CreateShader(kind);
     open_gl.ShaderSource(shader, 1, texts, nullptr);
     open_gl.CompileShader(shader);
+    return shader;
+}
+
+uint32_t join(const OpenGL& open_gl, const uint32_t (&halves)[2]) {
+    const uint32_t program = open_gl.CreateProgram();
+    for (const uint32_t half : halves) open_gl.AttachShader(program, half);
+    open_gl.BindAttribLocation(program, 0, "in_Position");
+    open_gl.BindAttribLocation(program, 1, "in_Colour");
+    open_gl.BindAttribLocation(program, 2, "in_TextureCoord");
+    open_gl.LinkProgram(program);
+    return program;
+}
+
+// Whether the program works. If it does not, it is gone, and the log says why.
+bool check(const OpenGL& open_gl, std::string_view name, uint32_t& program, uint32_t (&halves)[2]) {
     int good = 0;
-    open_gl.GetShaderiv(shader, gl::kCompileStatus, &good);
-    if (good) return shader;
-    char reasons[1000] = "";
-    open_gl.GetShaderInfoLog(shader, sizeof reasons, nullptr, reasons);
-    log_line("shader %.*s: %s", static_cast<int>(name.size()), name.data(), reasons);
-    open_gl.DeleteShader(shader);
-    return 0;
+    open_gl.GetProgramiv(program, gl::kLinkStatus, &good);
+    if (!good) {
+        const auto tell = [&](const char* reasons) { log_line("shader %.*s: %s", static_cast<int>(name.size()), name.data(), reasons); };
+        bool told = false;
+        for (const uint32_t half : halves) {
+            int is_right = 0;
+            open_gl.GetShaderiv(half, gl::kCompileStatus, &is_right);
+            char reasons[1000] = "";
+            if (!is_right) open_gl.GetShaderInfoLog(half, sizeof reasons, nullptr, reasons);
+            if (!is_right && !told) tell(reasons);
+            told = told || !is_right;
+        }
+        char reasons[1000] = "";
+        if (!told) open_gl.GetProgramInfoLog(program, sizeof reasons, nullptr, reasons);
+        if (!told) tell(reasons);
+        open_gl.DeleteProgram(program);
+        program = 0;
+    }
+    // The program keeps what it needs of them.
+    for (uint32_t& half : halves) {
+        open_gl.DeleteShader(half);
+        half = 0;
+    }
+    return good != 0;
 }
 
 // Numbers in one element of a uniform of this type, 0 for types that no shader of the game uses.
@@ -62,37 +98,68 @@ bool holds_floats(uint32_t type) {
 }  // namespace
 
 uint32_t make_program(const OpenGL& open_gl, std::string_view name, std::string_view vertex, std::string_view fragment) {
-    const uint32_t first = compile(open_gl, gl::kVertexShader, name, vertex);
-    const uint32_t second = first ? compile(open_gl, gl::kFragmentShader, name, fragment) : 0;
-    uint32_t program = 0;
-    if (second) {
-        program = open_gl.CreateProgram();
-        open_gl.AttachShader(program, first);
-        open_gl.AttachShader(program, second);
-        open_gl.BindAttribLocation(program, 0, "in_Position");
-        open_gl.BindAttribLocation(program, 1, "in_Colour");
-        open_gl.BindAttribLocation(program, 2, "in_TextureCoord");
-        open_gl.LinkProgram(program);
-        int good = 0;
-        open_gl.GetProgramiv(program, gl::kLinkStatus, &good);
-        if (!good) {
-            char reasons[1000] = "";
-            open_gl.GetProgramInfoLog(program, sizeof reasons, nullptr, reasons);
-            log_line("shader %.*s: %s", static_cast<int>(name.size()), name.data(), reasons);
-            open_gl.DeleteProgram(program);
-            program = 0;
-        }
-    }
-    // The program keeps what it needs of them.
-    if (first) open_gl.DeleteShader(first);
-    if (second) open_gl.DeleteShader(second);
+    uint32_t halves[2] = {send(open_gl, gl::kVertexShader, complete(open_gl, name, vertex)), send(open_gl, gl::kFragmentShader, complete(open_gl, name, fragment))};
+    uint32_t program = join(open_gl, halves);
+    check(open_gl, name, program, halves);
     return program;
 }
 
-void Shader::prepare(const OpenGL& open_gl) {
-    program = make_program(open_gl, name, vertex, fragment);
-    condition = program ? kReady : kBroken;
-    if (!program) return;
+bool Shader::prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits) {
+    if (condition == kNew) {
+        const std::string texts[2] = {complete(open_gl, name, vertex), complete(open_gl, name, fragment)};
+        if (kept.is_open()) key = KeptPrograms::key_of(texts[0], texts[1]);
+        if (recall(open_gl, kept)) {
+            condition = kReady;
+            was_kept = true;
+            return list_uniforms(open_gl), true;
+        }
+        halves[0] = send(open_gl, gl::kVertexShader, texts[0]);
+        halves[1] = send(open_gl, gl::kFragmentShader, texts[1]);
+        condition = kSent;
+    } else if (condition == kSent) {
+        program = join(open_gl, halves);
+        condition = kJoined;
+    } else if (condition == kJoined) {
+        constexpr int kOften = 1000;  // A system that never says yes has not understood the question.
+        int is_translated = 1;
+        if (!waits && open_gl.on_the_side && asked++ < kOften) open_gl.GetProgramiv(program, gl::kIsTranslated, &is_translated);
+        if (!is_translated) return false;
+        condition = check(open_gl, name, program, halves) && list_uniforms(open_gl) ? kReady : kBroken;
+        if (condition == kReady) keep(open_gl, kept);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// As the driver translated it for an earlier start. False if it has to do that again.
+bool Shader::recall(const OpenGL& open_gl, KeptPrograms& kept) {
+    const KeptPrograms::Program before = kept.find(key);
+    if (before.code.size == 0) return false;
+    program = open_gl.CreateProgram();
+    open_gl.ProgramBinary(program, before.format, before.code.data, static_cast<int>(before.code.size));
+    int good = 0;
+    open_gl.GetProgramiv(program, gl::kLinkStatus, &good);
+    if (good) return true;
+    open_gl.DeleteProgram(program);
+    program = 0;
+    kept.forget();
+    return false;
+}
+
+void Shader::keep(const OpenGL& open_gl, KeptPrograms& kept) const {
+    if (!kept.is_open()) return;
+    int length = 0;
+    open_gl.GetProgramiv(program, gl::kProgramLength, &length);
+    std::vector<uint8_t> code(static_cast<size_t>(std::max(length, 0)));
+    uint32_t format = 0;
+    int given = 0;
+    if (length > 0) open_gl.GetProgramBinary(program, length, &given, &format, code.data());
+    if (given > 0 && given <= length) kept.add(key, format, {code.data(), static_cast<size_t>(given)});
+}
+
+bool Shader::list_uniforms(const OpenGL& open_gl) {
+    const int most = vertex.find("sampler2D") == vertex.npos ? kStages - 1 : kStages;
     open_gl.UseProgram(program);
     samplers.assign(1, "gm_BaseTexture");
     int count = 0;
@@ -112,7 +179,12 @@ void Shader::prepare(const OpenGL& open_gl) {
             int stage = 0;
             if (uniform.name != samplers[0]) {
                 stage = static_cast<int>(samplers.size());
-                if (stage == kStages) continue;
+                if (stage == most) {
+                    log_line("shader %.*s: more than %d textures", static_cast<int>(name.size()), name.data(), most);
+                    open_gl.DeleteProgram(program);
+                    program = 0;
+                    return false;
+                }
                 samplers.push_back(uniform.name);
             }
             open_gl.Uniform1iv(uniform.place, 1, &stage);
@@ -127,6 +199,7 @@ void Shader::prepare(const OpenGL& open_gl) {
     wanted.assign(numbers, 0);  // OpenGL also begins with zeros
     sent = wanted;
     touched.reserve(uniforms.size());
+    return true;
 }
 
 void Shader::share_with(const Shader& from) {
@@ -160,6 +233,14 @@ uint32_t* Shader::touch(int uniform, size_t& count) {
     one.touched = true;
     count = std::min(count, one.count());
     return wanted.data() + one.first;
+}
+
+void Shader::clear() {
+    for (size_t i = 0; i < uniforms.size(); i++) {
+        size_t count = uniforms[i].count();
+        uint32_t* const to = touch(static_cast<int>(i), count);
+        std::fill(to, to + count, 0u);
+    }
 }
 
 void Shader::set(int uniform, const float* values, size_t count) {

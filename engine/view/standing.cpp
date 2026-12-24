@@ -40,10 +40,13 @@ void Standing::draw(const Frame& frame, int level, RoomModels::Which which, Grou
     const Torches& torches = frame.lighting.torches();
     double fire = is_outside ? torches.row() : kInfinity;
     if (is_outside) fog_.begin(frame);
+    const bool is_floor = is_outside || level == kLevelLower;
+    if (is_floor) fires_.begin(frame, !is_outside, which);
     each_from_the_back(frame.stands, level, which, [&](double from, double to) {
         // What flies is in front of all whose foot is not further south, as things are.
         for (;;) {
-            const double air = air_.next() + kBefore, fog = is_outside ? fog_.next() : kInfinity, next = std::min({air, fog, fire});
+            const double air = air_.next() + kBefore, fog = is_outside ? fog_.next() : kInfinity, burning = is_floor ? fires_.next() : kInfinity;
+            const double next = std::min({air, fog, fire, burning});
             if (next >= to) break;
             const double until = std::max(from, next);
             draw_scenery(frame, which, groups, from, until);
@@ -51,10 +54,12 @@ void Standing::draw(const Frame& frame, int level, RoomModels::Which which, Grou
             if (next == fire) {
                 torches.draw(graphics_, shaders_, frame.camera, frame.time);
                 fire = kInfinity;
+            } else if (next == burning) {
+                fires_.draw(frame);
             } else if (next == fog) {
                 fog_.draw(frame);
             } else {
-                air_.draw(frame, std::min({to, fog, fire}) - kBefore);
+                air_.draw(frame, std::min({to, fog, fire, burning}) - kBefore);
             }
             from = until;
         }
@@ -251,6 +256,7 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
         look.put_room(frame.lighting.room(room.index), room.present);
         // For what lies on that floor, and for the blades among the plants (plant_page_shaders.h)
         put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, group != Props::kOnLower).numbers);
+        put(graphics_, "Floor", group != Props::kOnLower ? 0 : kLowerFloor);
         if (kind == Props::kPlants) put(graphics_, "Level", group == Props::kOnWalls ? 0.0f : 1.0f);
         graphics_.draw_mesh(room.props_mesh, range.first, range.count, look.picture(kind));
     }, kind);
@@ -266,13 +272,17 @@ float Standing::mark_of(const Frame& frame, const Stand& stand) const {
 }
 
 void Standing::draw_thing(const Frame& frame, const Stand& stand) {
+    if (Glows::has(frame, stand, Glows::kBehind)) {
+        use(frame, kNothing);
+        glows_.draw_at(frame, stand, Glows::kBehind);
+    }
     if (stand.form) {
         if (stand.cell.width <= 0) return;
         draw_body(frame, stand);
         if (stand.burns) draw_flame(frame, stand);
-        if (!Glows::has(frame, stand)) return;
+        if (!Glows::has(frame, stand, Glows::kOver)) return;
         use(frame, kNothing);
-        glows_.draw_over(frame, stand);
+        glows_.draw_at(frame, stand, Glows::kOver);
         return;
     }
     if (stand.burns) {
@@ -281,7 +291,7 @@ void Standing::draw_thing(const Frame& frame, const Stand& stand) {
     }
     use(frame, kNothing);
     figures_.draw(frame, stand, mark_of(frame, stand));
-    glows_.draw_over(frame, stand);
+    glows_.draw_at(frame, stand, Glows::kOver);
 }
 
 void Standing::draw_body(const Frame& frame, const Stand& stand) {
@@ -292,6 +302,8 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     const Look look(graphics_, shaders_, frame);
     look.put_room(frame.lighting.room_at(stand.middle, stand.spot.y), 1);
     put(graphics_, "Shaded", {shade, look.hidden(stand)});
+    put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, !stand.low).numbers);
+    put(graphics_, "Floor", stand.low ? kLowerFloor : 0);
     put(graphics_, "Own", stand.type->own);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));

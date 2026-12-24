@@ -4,7 +4,9 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "draw/graphics.h"
 #include "view/walls.h"
@@ -31,12 +33,11 @@ public:
     void gather();
     // The same on another piece of such a wall.
     WallFrame moved(double x, double y) const;
-    // The same drawing leaning in another way: two of its rows, and how far down the wall and out of it they are now.
-    struct Row { double drawn, down, out; };
-    WallFrame leaning(const Row& upper, const Row& lower) const;
     bool is_like(const WallFrame& other) const;  // but for less than what one could see
     // Whether the wall is there. In a corner another one stands before it, and the flat picture has more of both than the room.
     bool is_wall(double along, double down) const;
+    // Takes away what would be in that one of a body on this wall. It has four corners for each face.
+    void cut(std::vector<Corner>& corners) const;
     double first(double down) const { return first_.at(up(down)); }  // where it begins there,
     double last(double down) const { return last_.at(up(down)); }    // and where it ends
 

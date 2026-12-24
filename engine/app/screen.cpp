@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "system/platform.h"
+
 namespace beyond {
 
 namespace {
@@ -69,7 +71,7 @@ bool Screen::start(Window& window, std::string& error) {
     gl_.BindBuffer(gl::kArrayBuffer, 0);
 
     gl_.GenTextures(1, &texture_);
-    if (window.turn() != 0) {
+    if (window.takes_copies()) {
         turned_ = true;
         gl_.GenFramebuffers(1, &framebuffer_);
         begin();
@@ -89,6 +91,16 @@ void Screen::stop() {
     gl_.DeleteBuffers(1, &corners_);
     gl_.DeleteProgram(program_);
     *this = {};
+}
+
+std::string Screen::text(uint32_t what) const {
+    const GlText letters = gl_.GetString(what);
+    return letters ? reinterpret_cast<const char*>(letters) : "";
+}
+
+std::string Screen::chip() const {
+    const std::string hidden = hidden_chip_name();
+    return hidden.empty() ? text(gl::kRenderer) : hidden;
 }
 
 // Gives the texture the size of the picture.

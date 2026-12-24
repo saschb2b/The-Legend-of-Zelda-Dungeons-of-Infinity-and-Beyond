@@ -24,11 +24,12 @@ public:
     void close();
     void draw(const Frame& frame, const Shadows& shadows);
     int canvas() const { return canvas_; }  // 0 if there is none
+    // For a shader that asks what walls keep from the lamps (kBetweenWalls and kKeptAtCorners in floor_light_shaders.h).
+    void put_walls(const Shadows& shadows, bool upper);
 
 private:
     void draw_floor(const Frame& frame, bool upper, const Shadows& shadows);
     void draw_coarse(const Frame& frame, bool upper, const Shadows& shadows);
-    void put_walls(const Shadows& shadows, bool upper);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

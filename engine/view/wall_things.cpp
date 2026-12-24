@@ -16,8 +16,14 @@ void WallThings::lay(const std::vector<Stand>& stands, const Atlas& atlas, Struc
         hung.room = rooms_.find_hung(*stand.hung, stand.left, stand.top, hung.frame);
         if (!hung.room || hung.room->present <= 0) continue;
         if (hung_.empty()) atlas.use(graphics_, Atlas::kScenery);
+        // What stands before the wall has its own picture where the rest of this one would lie.
+        const Rectangle part = hung.picture->coloured(hung.frame);
+        const Area canvas = Atlas::area(Atlas::kScenery);
+        const auto on_canvas = [](float from, float at) { return static_cast<int>(std::lround(at - from)); };
+        graphics_.set_clip({canvas.x + on_canvas(atlas.x, part.left), canvas.y + on_canvas(atlas.y, part.top), on_canvas(part.left, part.right), on_canvas(part.top, part.bottom)});
         graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
-        structure.leave(Atlas::kScenery, graphics_.extent_of(stand.drawing).part);
+        graphics_.set_clip({});
+        structure.leave(Atlas::kScenery, part);
         hung_.push_back(hung);
     }
     std::stable_sort(hung_.begin(), hung_.end(), [](const Hung& a, const Hung& b) { return a.frame.top() < b.frame.top(); });
@@ -29,6 +35,7 @@ bool WallThings::has(bool on_top) const {
 
 void WallThings::draw(const Frame& frame, bool on_top) {
     const Look look(graphics_, shaders_, frame);
+    const bool fine = is_full(shaders_.quality());
     for (const Hung& hung : hung_) {
         if (hung.frame.is_standing() != on_top) continue;
         look.put_room(frame.lighting.room(hung.room->index), hung.room->present);
@@ -37,8 +44,8 @@ void WallThings::draw(const Frame& frame, bool on_top) {
         const WallFrame::Place middle = hung.frame.at(16, 16, 0);
         const WallPicture* const picture = frame.stage.fire_at(middle.x, middle.y) < 0.3f ? &hung.picture->put_out() : hung.picture;
         const int shape = picture->shape_of(hung.frame);
-        const auto add = [&](const WallFrame& own, std::vector<Corner>& to) { picture->add_faces(own, shape, to); };
-        const WallMeshes::Mesh& mesh = meshes_.model(picture, shape, hung.frame, add);
+        const auto add = [&](const WallFrame& own, std::vector<Corner>& to) { picture->add_faces(own, shape, fine, to); };
+        const WallMeshes::Mesh& mesh = meshes_.model(picture, shape * 2 + fine, hung.frame, add);
         graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
     }
     look.put_scenery();
@@ -58,7 +65,7 @@ void WallThings::draw_flames(const Frame& frame, bool on_top) const {
         begun = true;
         for (int i = 0; i < WallPicture::kFlames; i++) {
             if (!WallPicture::has_flame(hung.frame, i)) continue;
-            const WallFrame::Place at = WallPicture::flame(hung.frame, i);
+            const Vector at = WallPicture::flame(hung.frame, i);
             const float strong = frame.stage.fire_at(at.x, at.y);
             if (strong < 0.02f) continue;
             graphics_.set_matrix(Graphics::kView, frame.camera.standing({at.y, at.z, at.y}));

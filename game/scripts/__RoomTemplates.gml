@@ -358,7 +358,7 @@ function RoomTemplates_Load(){
 
 	global.MainSectionIndexes = [1, 2, 9, 17, 21, 25, 27];
 
-	global.Templates_Room = NovaData_Read(GAMEFILE_ROOMTEMPLATES);
+	global.Templates_Room = beyond_read_json(GAMEFILE_ROOMTEMPLATES);
 	NovaData_Rooms();
 
 	for(var _ClassIndex = 0; _ClassIndex < RoomTemplateClasses; _ClassIndex++){

@@ -17,6 +17,7 @@ namespace beyond {
 struct MeadowCard {
     enum Kind : uint8_t { kBlades, kPetals, kClover, kFrond, kMushroom, kLying, kStump, kStraw };  // the last has the shape of the first
     enum Fallen { kLeaf = 1, kTwig, kGreenLeaf, kPetal, kPebble, kMoss };  // what lies there, as the count of the card
+    static constexpr double kRosyPetal = 0.5, kGoldenPetal = 0.8;  // from this hue on. The others are violet
     enum Moss : uint8_t { kFresh, kDeep, kSlime, kDry, kSea, kPale };  // the hue of moss is one of them (Planter::add_moss)
     static constexpr int kMossTones = 6;
     enum Cap { kBrown = 1, kRosy, kOrange, kYellow, kTeal };  // the same of a mushroom. All but the brown ones of the forest shine a little

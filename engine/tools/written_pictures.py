@@ -3,12 +3,13 @@
 
   engine/tools/written_pictures.py
 
-game/pictures/sNovaWritten.png: three pictures below each other, a board of wood, a slab of stone and parchment. Each is as wide as a message
-and as high as the highest one, in units of the interface with FINE pixels each. game/shaders/shd_NovaWritten.fsh lays its upper part from above
-and its lower part from below into a box of any height, cuts the corners and draws the line, so none of that is in here. Where the letters stand
-all three are light and calm. The stone is grey, because the shader gives it the tone of the stone that is read.
+game/pictures/sNovaWritten.png: two pictures below each other, a board of wood and a slab of stone. Each is as wide as a message and as high as
+the highest one, in units of the interface with FINE pixels each. game/shaders/shd_NovaWritten.fsh lays its upper part from above and its lower
+part from below into a box of any height, cuts the corners and draws the line, so none of that is in here. Where the letters stand both are light
+and calm. The stone is grey, because the shader gives it the tone of the stone that is read. Parchment needs no picture, it is computed
+(game/scripts/NovaParchment.gml).
 
-game/pictures/sNovaMark.png: what stands below the last line on each of them, first where the text goes on, then at its end.
+game/pictures/sNovaMark.png: what stands below the last line on wood, on stone and on parchment, first where the text goes on, then at its end.
 """
 import math
 from pathlib import Path
@@ -21,7 +22,6 @@ CUT = 3.6  # of the corners
 
 WOOD = colours('4f341d', '7b5530', 'a87c47', 'd0a56a', 'e6c794', 'f2dcb0', 'faecd0')
 STONE = colours('3f4041', '6a6b6b', '939492', 'b7b7b4', 'cecdc9', 'e5e4df', 'f4f3ee')
-PAPER = colours('7d5226', 'b28449', 'd8b67c', 'ebd6a8', 'f4e6c3', 'fbf2da')
 IRON, MOSS = colours('241f1e', '4a4240', '8c827c'), colours('4d7034', '6f9444', '98b85e')
 BRASS = colours('3d280c', '7c561b', 'b58a35', 'dcb65a', 'f7e3a0')
 INK, MARK, MARK_FINE = colour('2b190e'), 8, 8  # a mark is so many units wide and high, with so many pixels each
@@ -110,22 +110,6 @@ def stone(x, y):
     return blend(result, tone_of(MOSS, 0.3 + 1.3 * noise(x / 2.4, y / 1.8, 67) + 0.5 * lit(x, y)), 0.66 * grown)
 
 
-def paper(x, y):
-    away = edge(x, y)
-    tone = 4.1 + (layers(x / 46, y / 30, 71, 3) - 0.5) * 0.9
-    # Browned from the edges on
-    brown = 1 - smooth(0, 11 + 13 * (layers(x / 15, y / 11, 73, 2) - 0.5), away)
-    tone -= 1.9 * brown * brown + 0.6 * (1 - smooth(0, 1.1, away))
-    # Folded twice
-    for fold in (WIDTH / 3, WIDTH * 2 / 3):
-        beside = x - fold - 0.5 * (noise(y / 12, fold, 79) - 0.5)
-        tone += 0.22 * math.exp(-((beside + 0.8) / 0.9) ** 2) - 0.38 * math.exp(-((beside - 0.5) / 0.8) ** 2) - 0.12 * math.exp(-abs(beside) / 6)
-    # Where something wet stood
-    ring = math.hypot(x - 173, (y - 15) * 1.06) - 8.2 - 0.8 * (noise(x / 6, y / 6, 83) - 0.5)
-    tone -= 0.36 * (1 - smooth(0.1, 0.9, abs(ring))) + 0.10 * (1 - smooth(-1, 0.4, ring))
-    return tone_of(PAPER, tone)
-
-
 def triangle(x, y):
     """How deep a place lies in an arrow that points down, around the middle of its picture. Less than 0 beside it."""
     return min(y + 1.75, (1.95 - y - abs(x) * 1.28) * 0.616)
@@ -182,8 +166,8 @@ def marks():
 
 def main():
     marks()
-    sheet = Sheet(WIDTH, 3 * HEIGHT, FINE)
-    for number, paint in enumerate((wood, stone, paper)):
+    sheet = Sheet(WIDTH, 2 * HEIGHT, FINE)
+    for number, paint in enumerate((wood, stone)):
         part = sheet.part(paint.__name__, 0, number * HEIGHT, WIDTH, HEIGHT)
         for row in range(part.rows):
             for column in range(part.columns):

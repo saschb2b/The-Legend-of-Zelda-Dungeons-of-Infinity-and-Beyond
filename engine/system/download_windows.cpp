@@ -29,6 +29,7 @@ struct Download::Connection::System {
 
     std::wstring address;
     uint64_t from = 0;
+    bool checked = true;
 
     SDL_mutex* const lock;  // for everything that follows
     SDL_cond* const taken;  // somebody has taken bytes or has gone
@@ -112,7 +113,10 @@ bool open_request(const System& system, Handle& session, Handle& server, Handle&
     if (!server.it) return false;
     request.it = WinHttpOpenRequest(server.it, L"GET", parts.lpszUrlPath, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                     parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
-    return request.it != nullptr;
+    if (!request.it) return false;
+    DWORD ignored = SECURITY_FLAG_IGNORE_UNKNOWN_CA | SECURITY_FLAG_IGNORE_CERT_DATE_INVALID | SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
+                    SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
+    return system.checked || WinHttpSetOption(request.it, WINHTTP_OPTION_SECURITY_FLAGS, &ignored, sizeof ignored);
 }
 
 // Everything that waits. Gives the error, 0 for none. Redirects are followed by themselves, but never from https to http.
@@ -160,9 +164,10 @@ Download::Connection::~Connection() {
     SDL_CondSignal(system->taken);
 }
 
-void Download::Connection::start(const std::string& address, uint64_t from) {
+void Download::Connection::start(const std::string& address, uint64_t from, bool checked) {
     system->address = std::filesystem::u8path(address).wstring();
     system->from = from;
+    system->checked = checked;
     auto* const shared = new std::shared_ptr<System>(system);
     SDL_Thread* const thread = SDL_CreateThread(run, "download", shared);
     if (thread) return SDL_DetachThread(thread);

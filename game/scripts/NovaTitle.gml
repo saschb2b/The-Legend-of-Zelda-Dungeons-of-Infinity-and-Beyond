@@ -1,7 +1,8 @@
 // The title. These are functions of oTitle, which only counts its steps: everything that is seen and heard follows from `Time`, because
 // the music has fixed places.
 //
-//    45  the light that waited in the dark becomes a spark and draws the ring of our logo until 170
+//    44  the light in the dark waits until the place is there. On a slow computer that takes some seconds, and it breathes
+//    45  it becomes a spark and draws the ring of our logo until 170
 //   165  keys grow out of both of its sides until 230
 //   195  the introduction begins. The storm above the castle comes out of the dark, and the camera sinks through it down to the clearing
 //   409  its loudest beat: lightning strikes behind the castle, the first moment one sees where one is
@@ -40,6 +41,8 @@ function NovaTitle_Flash(from, length, at) { return at < from ? 0 : max(0, 1 - (
 
 function NovaTitle_Init() {
     Time = 0;
+    Waits = 0;
+    PlaceIsThere = false;
     Music = noone;
     application_surface_draw_enable(true);
     audio_group_set_gain(audiogroup_Music, global.MusicVol, 0);
@@ -51,8 +54,12 @@ function NovaTitle_Init() {
 }
 
 function NovaTitle_Step() {
-    Time++;
     AltTabCheck();
+    if (Time == NovaTitle_Spark - 1 && !PlaceIsThere) {
+        Waits++;
+        return;
+    }
+    Time++;
     if (Time == NovaTitle_Spark) audio_play_sound(Sound_RupeeGet, 1, false);
     if (Time == NovaTitle_Intro) Music = audio_play_sound(Music_Title_Intro, 1, false);
     if (Time == NovaTitle_Theme) Music = audio_play_sound(Music_Title_Main, 1, false);
@@ -103,11 +110,13 @@ function NovaTitle_StrikeBefore(time) {
 function NovaTitle_Dark(time) { return 1 - NovaTitle_Smooth(NovaTitle_Intro, 320, time); }
 
 function NovaTitle_DrawPlace() {
-    // Once at the very beginning, so everything is made while nothing is seen yet
-    if (Time > 3 && Time < NovaTitle_Intro - 2) return;
-    NovaVista_Open(Time < NovaTitle_Intro);
+    PlaceIsThere = NovaVista_Open(Time < NovaTitle_Spark);
+    if (Time > NovaTitle_Chime + 72) NovaHD_Rest(false);
+    // Before the spark nothing is seen of it yet, but the first pictures make much that stays
+    if (!PlaceIsThere || (Time >= NovaTitle_Spark && Time < NovaTitle_Intro - 2)) return;
     NovaVista_DrawHero(352, 166);
     NovaVista_Draw(NovaTitle_View(Time));
+    beyond_place("Title", false);
 }
 
 function NovaTitle_Cover(colour, alpha) {
@@ -222,10 +231,12 @@ function NovaTitle_Draw() {
     if (dark < 1) NovaVista_Show(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
     NovaTitle_Cover(c_black, dark);
     if (Time < NovaTitle_Spark + 11) {
-        // The light that was there while the game was loading
+        // The light that was there while the game was loading, and what it said if it goes on for long
         NovaUI_BeginMenu();
         gpu_set_colorwriteenable(true, true, true, false); // the picture stays opaque
-        NovaLoading_DrawLight((seen.left + seen.right) / 2, (seen.top + seen.bottom) / 2, 1 - NovaTitle_Smooth(NovaTitle_Spark + 5, NovaTitle_Spark + 11, Time));
+        var x = (seen.left + seen.right) / 2, y = (seen.top + seen.bottom) / 2, breath = 0.75 + 0.25 * cos(Waits * 2 * pi / 170);
+        NovaLoading_DrawLight(x, y, breath * (1 - NovaTitle_Smooth(NovaTitle_Spark + 5, NovaTitle_Spark + 11, Time)));
+        NovaLoading_DrawWord(x, y, NovaTitle_Smooth(60, 120, Waits) * (1 - NovaTitle_Smooth(NovaTitle_Spark - 1, NovaTitle_Spark + 9, Time)));
         gpu_set_colorwriteenable(true, true, true, true);
         NovaUI_End();
     }

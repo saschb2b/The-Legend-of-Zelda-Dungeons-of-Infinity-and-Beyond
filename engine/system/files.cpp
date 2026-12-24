@@ -375,6 +375,15 @@ bool Files::find_checksum(std::string_view name, uint32_t& checksum) const {
     return place.entry;
 }
 
+Archive::Read Files::find_parts(std::string_view name) const {
+    const Place place = stand_in(name) ? Place() : find_file(name);
+    std::string error;
+    if (place.entry) return place.archive->find_parts(*place.entry, error);
+    const auto file = std::make_shared<FileReader>();
+    if (!place.found() || !file->open(place.path)) return {};
+    return [file](uint64_t at, uint8_t* to, size_t count) { return file->read(at, to, count); };
+}
+
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
     const std::string path = save_path(name, error);
     if (path.empty()) return false;

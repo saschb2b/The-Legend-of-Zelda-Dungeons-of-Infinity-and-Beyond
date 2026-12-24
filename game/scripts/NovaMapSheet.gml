@@ -91,21 +91,22 @@ function NovaMap_DrawArrow(x, y, away, size, colour, rim) {
 
 // ---- The page
 
-function NovaMap_Layout() {
+// `buttons` are those of SELECT, START and STATUS that lie over the sheet
+function NovaMap_Layout(buttons) {
     var view = {sheet_x: 41, sheet_y: -34, sheet_w: 354, sheet_h: 292, x: 49, y: -30, w: 274, h: 284, tabs_x: 6, tabs_y: -27.5, side_x: 328, side_w: 58};
     // As large as it fits, but small places don't become giants
-    var free = NovaMap_FreeRows(view);
+    var free = NovaMap_FreeRows(view, buttons);
     view.zoom = min((view.w - 10) / (Area.w + 2), (free[1] - free[0] - 12) / (Area.h + 5), 1.5);
     view.left = view.x + (view.w - Area.w * view.zoom) / 2;
     view.top = (free[0] + free[1] - Area.h * view.zoom) / 2;
     return view;
 }
 
-// The buttons of a phone may lie on the parchment, but not on the rooms
-function NovaMap_FreeRows(view) {
-    if (!NovaTouch_There()) return [view.y, view.y + view.h];
+// They may lie on the parchment, but not on the rooms
+function NovaMap_FreeRows(view, buttons) {
+    if (array_length(buttons) == 0) return [view.y, view.y + view.h];
     var ui = global.NovaUI;
-    var free = NovaTouch_Free([NovaTouch.Status, NovaTouch.Select, NovaTouch.Start], window_get_height());
+    var free = NovaTouch_Free(buttons, window_get_height());
     return [max(view.y, (free[0] - ui.y) / ui.pixels - 3), min(view.y + view.h, (free[1] - ui.y) / ui.pixels + 3)];
 }
 
@@ -122,7 +123,7 @@ function NovaMap_PaintSheet(view) {
     NovaParchment_Draw(view.sheet_x, view.sheet_y, view.sheet_w, view.sheet_h, global.Level.Index + 1, {folds_x: 3, folds_y: 1, shade: 9});
     if (global.Level.Index > 0) NovaMap_PaintTab(view, global.Level.Index);
     if (!global.MapHidden) NovaMap_PaintRooms(view);
-    else NovaUI_Text(view.x + view.w / 2, view.y + view.h / 2 - 8, "The map is hidden.", 1.1, NovaSepiaPale, 0.5);
+    else NovaUI_Text(view.x + view.w / 2, view.y + view.h * 0.36, "The map is hidden.", 1.2, NovaSepia, 0.5);
     NovaMap_PaintSide(view);
     NovaParchment_EndInk();
     NovaUI_EndSurface();
@@ -192,7 +193,7 @@ function NovaMap_PaintSide(view) {
     // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
     var binding = NovaBinding(NovaVerb_Back);
     var width = NovaUI_TextWidth("Close", 0.95) + 3 + NovaUI_GlyphWidth(binding, 15);
-    var right = NovaTouch_There() ? px + width / 2 : view.side_x + view.side_w;
+    var right = view.side_x + (NovaTouch_There() ? width : view.side_w);
     var middle = NovaTouch_There() ? py + 8 : 244;
     NovaUI_Text(right - width, middle - 7, "Close", 0.95, NovaSepia);
     NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, 15), middle, 15);
@@ -213,8 +214,10 @@ function NovaMap_DrawOver() {
     var lift = 16 * (1 - part);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
-    NovaMenu_Fit([[1, -28, 42, 250], [49, 10, 321, 200], [328, -26, 394, 100]]);
-    var view = NovaMap_Layout();
+    // SELECT closes the map too, but there it would lie on the rooms, and B does the same
+    var buttons = NovaTouch_Need([NovaVerb_Back, "map"]);
+    NovaMenu_Fit([[1, -28, 42, 250], [49, -28, 323, 252], [328, -26, 394, 100]], array_length(buttons) > 0);
+    var view = NovaMap_Layout(buttons);
     NovaMap_PaintSheet(view);
     NovaUI_DrawSurface(Sheet, -NovaMapSheetMargin, -38 + lift, part);
     global.NovaUI.alpha = part;

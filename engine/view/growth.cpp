@@ -63,12 +63,12 @@ std::vector<GrassEdge> find_grass(const Walls& walls, const std::vector<Rectangl
                 return middle_x > fall.left && middle_x < fall.right && middle_y > fall.top - kStream && middle_y < fall.top + kFace;
             });
             if (wet) continue;
-            if (south || north) edges.push_back({left, top, right, top, z});
+            if (south || north) edges.push_back({left, top, right, top, z, 0, north});
             // A wall that looks aside leans back further than a tile, so its edge is above the next one.
             const double over = south ? 0 : std::max(walls.lean_aside() - 1, 0.0) * kTile;
             if (east) edges.push_back({left - over, top, left - over, bottom, z, 1});
             if (west) edges.push_back({right + over, top, right + over, bottom, z, -1});
-            if (!face && !north) edges.push_back({middle_x, middle_y, middle_x, middle_y, z});
+            if (!face) edges.push_back({middle_x, middle_y, middle_x, middle_y, z});
         }
     }
     return edges;

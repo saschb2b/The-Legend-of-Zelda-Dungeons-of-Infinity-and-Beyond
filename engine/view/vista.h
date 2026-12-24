@@ -53,8 +53,10 @@ public:
     };
 
     // Before every picture, with the size of the window and the player's own choice of a quality, 0 for none. The first time it makes
-    // everything, and again in another window. What the program finds out about the computer counts at once only while `unseen`.
-    void open(const Size& window, int own, bool unseen);
+    // everything, and again in another window. What the program finds out about the computer counts only while `unseen`. False if there is nothing
+    // to see yet: the shaders are translated between the pictures until then, and a computer that nobody knows is measured. Nobody waits long for a
+    // better quality. It comes later, behind a page of the menu.
+    bool open(const Size& window, int own, bool unseen);
     void close();
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` as in fitting.h), fewer in the lighter
     // qualities, more in the best one.
@@ -72,7 +74,9 @@ public:
     void show(const Rectangle& to);
 
 private:
-    void fit(const Size& window);
+    void ask_for_shaders(Quality best, bool is_wanted);
+    std::vector<int> own_shaders(Quality quality);
+    void fit(const Size& window, Quality quality);
     void measure();
     void wait();
     void draw_scene();
@@ -102,10 +106,13 @@ private:
     const int ground_sprite_, sky_sprite_;
     int gleam_ = -1;
     bool is_open_ = false, has_board_ = false;
+    bool waits_ = false;                // the title does not go on until this is there
+    bool is_unsettled_ = false;         // nobody knows yet which quality suits this computer, or that one is not open yet
     Quality quality_ = Quality::kSmallest;
     int own_ = 0;                       // the player's choice
     Size window_, size_;                // and that of the canvas
     double begun_ = 0, last_ = 0;       // when a picture began whose time is taken, and when the last one was shown
+    double measured_ = 0;               // seconds, before anything was known about the computer
     int pictures_ = 0;
     View view_;
     TiltedCamera home_;

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/clearing.h"
+#include "view/embers.h"
 #include "view/wind.h"
 
 namespace beyond {
@@ -89,6 +90,7 @@ void Weather::rain_once(const Now& now, double time) {
     if (rings_.ready() && storm > 0) send_to_rings(sky, now);
     if (dice_.roll() < storm) drip(now);
     blow(now, time);
+    if (now.lamps) rise_embers(*now.lamps, 1, dice_, leaves_);
 }
 
 // A drop for every ring that the shader of the ground opens on puddles and on the moat.

@@ -1,0 +1,25 @@
+// The light in rooms that the game keeps dark. Its flat pictures are as bright there as its own white lamps make them. What this view does with
+// them may give all that a colour, but no more darkness: whatever a player finds in the flat view has to be found here.
+//
+// Plain numbers in and out, so it can be tested by itself.
+#pragma once
+
+#include "view/mood.h"
+
+namespace beyond {
+
+// What the flat picture of a dark room is multiplied with where no lamp reaches: so much that it is as bright as in the flat view, and the hue of
+// the area. `ambient` is the light from everywhere as the mood has it for lit rooms.
+Colour in_a_dark_room(const Colour& ambient);
+
+// In a room that is so `open` (Lighting::Room): what stays of the light from everywhere, and what that of the lamps is multiplied with, where
+// they are so bright. The shaders work out the same (with_lamps in shaders.h).
+struct InTheDark {
+    float air, lamps;
+};
+InTheDark in_the_dark(float open, float bright);
+
+// How bright things get in such a light: more than enough of it no longer counts in full. As limited() in shaders.h.
+Colour limited(const Colour& light, float exposure);
+
+}  // namespace beyond

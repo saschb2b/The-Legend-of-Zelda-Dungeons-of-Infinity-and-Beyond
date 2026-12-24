@@ -1,0 +1,257 @@
+// The shaders of windows (windows.h): what gets through their bars and panes, where that falls in a room (sunlight.h), and the windows themselves.
+//
+// The light and the glass ask the same function, so the pattern on the floor is that of the window that one sees.
+#pragma once
+
+namespace beyond {
+
+// Places are pixels from the middle of an opening: across it, and down it.
+constexpr const char* kPanes = R"(
+uniform vec4 Pane;      // which kind it is (RoomWindow::Style), half its width and half its height, and how many of them the sun stands behind
+uniform float Stir;     // how far the leaves have swayed that hang into a broken roof
+float box_of(vec2 at, float corner) {
+    vec2 over = abs(at) - Pane.yz;
+    return max(max(over.x, over.y), (over.x + over.y + corner) * 0.7071);
+}
+// It is `wide` to both sides up to where its arch begins. That is round, or with a second number it has a point.
+float arch_of(vec2 at, vec2 wide, float begins, float foot) {
+    float aside = abs(at.x);
+    return max(at.y < begins ? length(vec2(aside + wide.y, at.y - begins)) - wide.x - wide.y : aside - wide.x, at.y - foot);
+}
+// How far outside of the opening a place is. Below 0: inside
+float outside_of(vec2 at) {
+    if (Pane.x < 1.5) return box_of(at, 3.4);
+    if (Pane.x < 2.5) return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
+    if (Pane.x < 3.5) return box_of(at, 2.4);
+    if (Pane.x < 4.5) return box_of(at, 5.0);
+    if (Pane.x < 5.5) return arch_of(at, Pane.yy, Pane.y * 1.732 - Pane.z, Pane.z);
+    if (Pane.x < 6.5) return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
+    return length(at) - Pane.y;
+}
+// Between leaves the sun falls in round spots, because it is round. In the middle of a hole they run together, further out there are single ones.
+float between_leaves(vec2 at, float soft) {
+    vec2 here = floor(at / 7.5);
+    float all = 0.0;
+    for (int i = 0; i < 9; i++) {
+        float row = floor((float(i) + 0.5) / 3.0);
+        vec2 cell = here + vec2(float(i) - row * 3.0 - 1.0, row - 1.0);
+        vec4 dice = fract(sin(vec4(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)), dot(cell, vec2(73.1, 52.2)), dot(cell, vec2(27.1, 61.7))) + 1.0) * 437.5);
+        vec2 middle = (cell + 0.2 + 0.6 * dice.xy) * 7.5;
+        float far = length(middle / Pane.yz), large = mix(6.4, 2.4, min(far, 1.0)) * (0.65 + 0.70 * dice.z);
+        middle += sin(vec2(1.0, 0.83) * Stir + dice.zw * 6.28);
+        all += step(far, 0.25 + 1.05 * dice.w) * (0.45 + 0.75 * fract(dice.x * 7.3)) * smoothstep(-soft, soft, large - length(at - middle));
+    }
+    return 1.0 - exp(-all);
+}
+// How much gets past an edge and past a bar, `wide` to both sides, if everything is drawn out by `soft` to both sides
+float past_edge(float outside, float soft) { return clamp(0.5 - outside / (2.0 * soft), 0.0, 1.0); }
+float past_bar(float away, float wide, float soft) { return 1.0 - clamp(wide + soft - abs(away), 0.0, 2.0 * min(wide, soft)) / (2.0 * soft); }
+float past_bars(float at, float apart, float wide, float soft) { return past_bar((fract(at / apart + 0.5) - 0.5) * apart, wide, soft); }
+float passes(vec2 at, float soft) {
+    if (Pane.x > 7.5) return between_leaves(at, max(soft, 2.2));
+    if (Pane.x > 1.5 && Pane.x < 2.5) {
+        // Two lights below a round one
+        float lights = min(arch_of(vec2(abs(at.x) - 3.5, at.y), vec2(2.8, 0.0), -2.2, Pane.z - 0.9), length(at + vec2(0.0, 7.6)) - 2.9);
+        return past_edge(lights, soft) * past_bars(at.y - 1.4, 4.6, 0.28, soft);
+    }
+    float much = past_edge(outside_of(at), soft);
+    if (Pane.x < 1.5) {
+        // Small panes in lead, and a cross of wood. In the light on a floor both are a little wider, or nobody would see them there.
+        float wide = 1.0 + 0.6 * min(soft * 2.0, 1.0);
+        much *= past_bars(at.x + at.y * 0.771, 5.4, 0.37 * wide, soft * 1.26) * past_bars(at.x - at.y * 0.771, 5.4, 0.37 * wide, soft * 1.26);
+        return much * past_bar(at.x, 0.78 * wide, soft) * past_bar(at.y, 0.62 * wide, soft);
+    }
+    if (Pane.x < 3.5) return much * past_bars(at.x, 4.2, 0.75, soft) * past_bar(at.y, 0.65, soft);
+    if (Pane.x < 4.5) {
+        float far = length(at), turn = atan(at.y, at.x + 0.0001);
+        much *= past_bar(far - 2.6, 0.30, soft) * past_bar(far - 6.9, 0.35, soft);
+        return much * mix(1.0, past_bar(sin(turn * 4.0) * far * 0.25, 0.25, soft), clamp((far - 2.6) / soft, 0.0, 1.0));
+    }
+    if (Pane.x < 5.5) return much * past_bar(at.x, 0.36, soft) * past_bars(at.y - 1.0, 5.2, 0.32, soft);
+    if (Pane.x < 6.5) return much * past_bar(at.y - 1.0, 0.5, soft);
+    return much * past_bars(at.x, 5.6, 0.95, soft) * past_bars(at.y - 5.6, 11.2, 0.80, soft);
+}
+// What stained glass makes of white light: the game's drawing of it, an orange blossom with red and green leaves on violet.
+vec3 stained(vec2 at) {
+    if (Pane.x < 3.5 || Pane.x > 4.5) return vec3(1.0);
+    float far = length(at), leaf = smoothstep(-0.30, 0.30, cos(atan(at.y, at.x + 0.0001) * 4.0));
+    vec3 colour = mix(vec3(0.26, 0.92, 0.66), vec3(1.15, 0.52, 0.40), leaf);
+    colour = mix(vec3(1.15, 0.78, 0.34), colour, smoothstep(2.0, 3.0, far));
+    return mix(colour, vec3(0.34, 0.62, 1.15), smoothstep(6.4, 7.4, far));
+}
+)";
+
+// Its light in the room: from a place the line back to the sun goes through a window or it does not.
+constexpr const char* kSunlight = R"(
+uniform vec4 PaneAt[6];     // of every window: where the light of its middle meets the level of the upper floor, how high it is, and what a pixel down it adds to that
+uniform vec4 PaneTurn[6];   // from a way over that level to one across it, and to one down it
+uniform vec4 SunFall;       // so far the light falls to the right and down for every pixel of height. How much of all other light a thing keeps in its shadow
+uniform vec3 Sun;           // how bright it is where it falls on something level
+// On what stands upright a pattern would be nothing but splinters.
+float sharp_on(vec3 normal) { return mix(3.4, 0.25, smoothstep(0.30, 0.75, normal.z)); }
+// The further it falls the softer it gets. It is never sharper than `least`.
+vec3 sun_at(vec3 at, float least) {
+    vec3 all = vec3(0.0);
+    vec2 on = at.xy + SunFall.xy * at.z;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= Pane.w) break;
+        vec2 way = on - PaneAt[i].xy, place = vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw));
+        float fallen = PaneAt[i].z + place.y * PaneAt[i].w - at.z, soft = least + 0.013 * fallen;
+        vec2 over = abs(place) - Pane.yz * (Pane.x > 7.5 ? 1.35 : 1.0);
+        if (fallen > 0.5 && max(over.x, over.y) < soft) all += stained(place) * passes(place, soft);
+    }
+    return all * Sun;
+}
+)";
+
+// The same without its pattern, for corners.
+constexpr const char* kSunlightAtCorners = R"(
+uniform vec4 Pane, PaneAt[6], PaneTurn[6], SunFall;
+uniform vec3 Sun, SunWay;
+vec3 sun_on(vec3 at) {
+    float all = 0.0;
+    vec2 on = at.xy + SunFall.xy * at.z;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= Pane.w) break;
+        vec2 way = on - PaneAt[i].xy, place = abs(vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw)));
+        vec2 inside = clamp((Pane.yz - place) * 0.25 + 0.5, 0.0, 1.0);
+        all += 0.8 * (Pane.x > 6.5 ? clamp((1.0 - length(place / Pane.yz)) * 4.0 + 0.5, 0.0, 1.0) : inside.x * inside.y);
+    }
+    return Sun * all;
+}
+)";
+
+// The lighter qualities have it on the canvas of the shadows, in green, and in blue how much of its red a pane has kept.
+constexpr const char* kSunlightOnCanvas = R"(
+uniform vec4 Pane, SunFall;
+uniform vec3 Sun;
+vec3 sun_of(vec4 dark) {
+    vec3 much = Sun * (dark.g * (1.0 - 0.92 * dark.a));
+    return Pane.x > 3.5 && Pane.x < 4.5 ? much * mix(vec3(1.35, 0.62, 0.35), vec3(0.42, 0.85, 1.20), dark.b) : much;
+}
+)";
+constexpr const char* kSunlightFragment = R"(
+varying vec2 place;
+varying vec4 tint;      // alpha: how soft it is, in quarters of a pixel
+void main() {
+    vec3 colour = stained(place);
+    gl_FragColor = vec4(0.0, passes(place, tint.a * 64.0), colour.b / (colour.r + colour.b), 0.0);
+}
+)";
+
+// A sheet of light below a window (sunbeams.h), which gets softer and weaker on its way down.
+constexpr const char* kSunbeamFragment = R"(
+varying vec2 place;     // across the window, and from its glass on from 0 to 1, with the number of the sheet before the point
+varying vec4 tint;      // and in alpha how strong it is
+uniform vec2 Sheets;    // where the first of them begins down the window, and how far the next one is from there
+void main() {
+    float along = fract(place.y);
+    vec2 at = vec2(place.x, Sheets.x + Sheets.y * floor(place.y));
+    float much = passes(at, 0.8 + 2.2 * along) * (0.28 + 0.72 * (1.0 - along) * (1.0 - along)) * smoothstep(0.0, 0.05, along) * (1.0 - smoothstep(0.90, 0.99, along));
+    gl_FragColor = vec4(tint.rgb * stained(at) * (tint.a * much), 1.0);
+}
+)";
+
+// --- The window ------------------------------------------------------------------------------------------------------
+
+// A plane lies on the wall, and for each of its pixels this follows the eye's ray into the recess.
+constexpr const char* kWindowVertex = R"(
+attribute vec3 in_Position;
+uniform mat4 gm_Matrices[5];
+uniform vec3 Middle, Along, Down, Out;  // of the opening, and the ways of one pixel from there
+uniform vec2 Reach;     // half the size of the plane
+varying vec2 on;        // the place in the window
+varying vec3 way;       // the ray to there: across, down and into the wall
+varying vec3 world;
+varying vec3 found;     // how much of the wall the game shows there: a dark room hides our windows as well
+#ifndef FULL
+varying vec3 light;
+#endif
+void main() {
+    on = in_Position.xy * Reach;
+    world = Middle + Along * on.x + Down * on.y;
+    found = shown_there(world.xy + Out.xy * 6.0, Out);
+    gl_Position = gm_Matrices[4] * vec4(world, 1.0);
+    vec3 ray = world - EyeAt;
+    way = vec3(dot(ray, Along), dot(ray, Down), -dot(ray, Out));
+#ifndef FULL
+    light = limited(dull_light(world + Out * 3.0, Out, 0.8, 0.5 * moonlight(world.xy + Out.xy * 12.0), 0.35));
+#endif
+}
+)";
+constexpr const char* kWindowFragment = R"(
+varying vec2 on;
+varying vec3 way;
+varying vec3 world;
+varying vec3 found;
+uniform vec3 Along, Down, Out;
+uniform vec4 Body;      // how wide the frame is, how deep the glass lies, half a pixel of the target, and a number of its own
+uniform vec3 Frame;     // what it is made of
+uniform vec3 Low, High; // the sky behind it, at its foot and at its top
+#ifdef FULL
+#define STEPS 6
+#else
+varying vec3 light;
+#define STEPS 3
+#endif
+vec3 lit_there(vec3 colour, vec2 slope, float open) {
+#ifdef FULL
+    vec3 normal = normalize(Out + Along * slope.x + Down * slope.y);
+    light_up(world + Out * 2.0, normal, open, 0.5 * moonlight(world.xy + Out.xy * 12.0), vec2(0.0), 0.35, 0.35);
+    return finished(warmed(toned(colour, vec3(0.8, 1.0, 1.0)), vec4(0.8, 1.0, 1.0, 0.0), dull), normal, 0.25, 0.0);
+#else
+    return shoulder(warmed(toned(colour, vec3(0.8, 1.0, 1.0)), vec4(0.8, 1.0, 1.0, 0.0), light) * light * (open * (1.0 - 0.35 * dot(slope, vec2(0.45, 0.80)))));
+#endif
+}
+float random(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233)) + Body.w) * 437.5453); }
+// Every small pane has its own angle and thickness, so the sky is another one in each.
+vec3 sky_in(vec2 at) {
+    float up = clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0);
+    vec2 cell = Pane.x < 1.5 ? floor(vec2(at.x + at.y * 0.771, at.x - at.y * 0.771) / 5.4 + 0.0) : floor(vec2(at.x / 7.0, (at.y - 1.0) / 5.2) + 0.5);
+    float own = random(cell);
+    vec3 sky = mix(Low, High, clamp(up + 0.35 * (own - 0.5), 0.0, 1.0));
+    return sky * stained(at) * (0.86 + 0.28 * fract(own * 7.3) + 0.10 * sin(at.x * 0.9 + at.y * 1.7 + own * 9.0));
+}
+void main() {
+    float edge = outside_of(on), soft = Body.z;
+    if (edge > Body.x) {
+        // The wall around it lies in its shade.
+        float shade = 0.42 * (1.0 - smoothstep(0.0, 1.8, edge - Body.x)) * smoothstep(-Pane.z, Pane.z, on.y + 3.0);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, shade);
+        return;
+    }
+    vec2 rises = vec2(outside_of(on + vec2(0.3, 0.0)) - outside_of(on - vec2(0.3, 0.0)), outside_of(on + vec2(0.0, 0.3)) - outside_of(on - vec2(0.0, 0.3))) / 0.6;
+    if (edge > 0.0) {
+        // Its edges are round, and there is a groove along it.
+        float part = edge / Body.x, turned = smoothstep(0.62, 1.0, part) - 1.0 + smoothstep(0.0, 0.38, part);
+        float groove = 1.0 - smoothstep(0.0, 0.10, abs(part - 0.42));
+        gl_FragColor = shown(lit_there(Frame * (1.0 - 0.35 * groove), rises * (turned * 0.9), 1.0 - 0.25 * groove) * found, 1.0);
+        return;
+    }
+    vec2 goes = way.xy / max(way.z, 0.15);
+    float side = Body.y, deep = Body.y;
+    for (int i = 1; i <= STEPS; i++) {
+        float here = Body.y * float(i) / float(STEPS), out_there = outside_of(on + goes * here);
+        if (out_there > 0.0) {
+            // A little back to where the ray has met it
+            side = here - Body.y / float(STEPS) * clamp(out_there / max(dot(abs(goes), vec2(1.0)) * Body.y / float(STEPS), 0.05), 0.0, 1.0);
+            deep = -1.0;
+            break;
+        }
+    }
+    vec2 at = on + goes * side;
+    vec3 sky = mix(Low, High, 0.4);
+    if (deep < 0.0) {
+        // Its sides have the light of the glass, and the more of it the further in they are.
+        vec2 inward = -vec2(outside_of(at + vec2(0.3, 0.0)) - outside_of(at - vec2(0.3, 0.0)), outside_of(at + vec2(0.0, 0.3)) - outside_of(at - vec2(0.0, 0.3))) / 0.6;
+        vec3 there = lit_there(Frame * 0.92, inward, 0.55);
+        gl_FragColor = shown((there + toned(Frame, vec3(0.8, 1.0, 1.0)) * sky * (0.30 + 0.55 * side / max(Body.y, 0.1))) * found, 1.0);
+        return;
+    }
+    float glass = passes(at, soft);
+    vec3 bars = lit_there(vec3(0.16, 0.14, 0.14), vec2(0.0), 0.6) + sky * 0.05;
+    gl_FragColor = shown(mix(bars * found, sky_in(at) * (0.25 + 0.75 * found), glass), 1.0);
+}
+)";
+
+}  // namespace beyond

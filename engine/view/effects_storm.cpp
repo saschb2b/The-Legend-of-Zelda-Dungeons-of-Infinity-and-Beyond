@@ -4,30 +4,31 @@
 
 #include "view/cover.h"
 #include "view/effects.h"
+#include "view/stage.h"
 #include "view/wind.h"
 
 namespace beyond {
 
 namespace {
 constexpr Colour kGreen{0.20f, 0.50f, 0.31f}, kOld{0.46f, 0.44f, 0.20f};
-constexpr float kRound = 6.2832f;
+constexpr float kRound = 6.2832f, kToned = 0.6f;
 }  // namespace
 
 // Leaves and twigs fly with the gusts, near and far, and tumble. Where they land they stay for a while. Like the rain they do not stop when
 // somebody talks.
-void Effects::blow_leaves(const TiltedCamera& camera, float time) {
+void Effects::blow_leaves(float time) {
     for (int i = std::max(passed_, 1); i > 0; i--) {
-        tear_off_leaf(camera, time);
+        tear_off_leaf(time);
         leaves_.step({&ground, this}, {storm_.wind(), time});
     }
     shown_.insert(shown_.end(), leaves_.all().begin(), leaves_.all().end());
 }
 
 // Some come with the wind from beyond the picture, others from the crowns in it.
-void Effects::tear_off_leaf(const TiltedCamera& camera, float time) {
+void Effects::tear_off_leaf(float time) {
     constexpr float kOften = 0.18f, kSeldom = 0.02f, kBeside = 12;
-    const float x = static_cast<float>(camera.x), y = static_cast<float>(camera.north());
-    const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.south() - camera.north());
+    const float x = static_cast<float>(camera_.x), y = static_cast<float>(camera_.north());
+    const float wide = static_cast<float>(camera_.width()), high = static_cast<float>(camera_.south() - camera_.north());
     const bool from_crown = chance() < 0.45f;
     Particle leaf;
     leaf.shape = Particle::kLeaf;
@@ -37,7 +38,7 @@ void Effects::tear_off_leaf(const TiltedCamera& camera, float time) {
     if (chance() * 10 > (kSeldom + kOften * blow * blow) * static_cast<float>(many(10))) return;
     leaf.z = between(20, 120);
     if (from_crown) {
-        const Cover crown = cover_at(rooms_, leaf.x, leaf.y, camera.eye());
+        const Cover crown = cover_at(rooms_, leaf.x, leaf.y, camera_.eye());
         if (crown.on != Cover::kLeaves) return;
         leaf.y = crown.y + 4;
         leaf.z = crown.z;
@@ -85,19 +86,23 @@ bool Effects::watch_leaf(Sight& sight) {
     shade.strength = 0.34f;
     shade.colour = shade.last = {};
     show(shade);
-    leaf.colour = leaf.last = (leaf.seed % 8 ? kGreen : kOld) * 0.9f;
+    const Colour drawn = leaf.seed % 8 ? kGreen : kOld;
+    leaf.colour = leaf.last = mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned) * 0.7f;  // wet and dead, or one takes it for something to pick up
     show(leaf);
     return false;
 }
 
-// In the first rooms of the castle the player is still wet: he drips for a while, and his first steps leave the prints of his boots, which
-// dry up.
+// After the storm, or when he has waded, the player is still wet: he drips for a while, and his first steps leave the prints of his boots,
+// which dry up.
 void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int facing) {
-    constexpr int kCastle = 1;
     constexpr float kDrips = 700, kPrints = 20;           // steps of the game until he has stopped, and so many of his own
     constexpr double kStride = 8, kFar = 30;
-    if (storm_.falls()) wet_ = {1, 1};
-    else if (rooms_.floor() != kCastle) wet_ = {};
+    if (storm_.falls()) {
+        wet_ = {1, 1};
+    } else if (player_.wades) {
+        wet_.drips = std::max(wet_.drips, 0.35f);
+        wet_.soles = 1;
+    }
     if (storm_.falls() || wet_.drips <= 0 || passed_ == 0 || !link) return;
     const auto stand = std::find_if(stands.begin(), stands.end(), [&](const Stand& one) { return one.object == link->object; });
     if (stand == stands.end() || stand->touch.air > 0) return;
@@ -112,6 +117,7 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
         spot.x = static_cast<float>(x);
         spot.y = static_cast<float>(y);
         spot.shape = Particle::kPool;
+        spot.seed = static_cast<uint8_t>(between(1, 63));
         spot.colour = spot.last = {};
         spot.strength = 0.01f;
         spot.size = size;
@@ -131,8 +137,8 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
         constexpr int kDries = 540;
         const double ahead = across / far, along = down / far, foot = wet_.is_right ? -kBeside : kBeside;
         const double middle_x = x - across / 2 - along * foot, middle_y = y - down / 2 + ahead * foot;
-        add_spot(middle_x + ahead * kBall, middle_y + along * kBall, 1.6f, 0.28f * wet_.soles, kDries, 0);
-        add_spot(middle_x - ahead * kHeel, middle_y - along * kHeel, 1.1f, 0.25f * wet_.soles, kDries - 60, 0);
+        add_spot(middle_x + ahead * kBall, middle_y + along * kBall, 2.5f, 0.30f * wet_.soles, kDries, 0);
+        add_spot(middle_x - ahead * kHeel, middle_y - along * kHeel, 1.8f, 0.26f * wet_.soles, kDries - 60, 0);
         wet_ = {wet_.drips, std::max(wet_.soles - 1 / kPrints, 0.0f), x, y, !wet_.is_right};
     }
     wet_.drips -= static_cast<float>(passed_) / kDrips;
@@ -140,12 +146,13 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
     constexpr float kWeight = 0.10f;
     const float which = chance();
     const Storm::Tip tip = Storm::find_tip(facing, which, chance());
-    const float high = tip.up * static_cast<float>(kSolidRise);
+    const TiltedCamera::Above place = camera_.above(x + static_cast<double>(tip.aside), y + 1, stand->spot.z, static_cast<double>(tip.up));
+    const float high = static_cast<float>(place.z - stand->spot.z);
     Particle drop = from;
     drop.shape = Particle::kStreak;
-    drop.x = static_cast<float>(x) + tip.aside;
+    drop.x = static_cast<float>(place.x);
     drop.y = static_cast<float>(y) + 1;
-    drop.z += high;
+    drop.z = static_cast<float>(place.z);
     drop.weight = kWeight;
     drop.size = 0.4f;
     drop.life = static_cast<int>(std::sqrt(2 * high / kWeight));
@@ -153,7 +160,8 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
     drop.strength = 0.8f;
     drop.colour = drop.last = {0.80f, 0.94f, 1.16f};
     add(drop, 0.4f);
-    add_spot(drop.x, drop.y, between(0.6f, 1.0f), 0.24f, 260, drop.life);
+    // They all fall from three places on him, so where he stands still they must not make black dots.
+    add_spot(around(drop.x, 2.2f), around(drop.y, 1.2f), between(0.7f, 1.2f), 0.12f, 260, drop.life);
 }
 
 }  // namespace beyond

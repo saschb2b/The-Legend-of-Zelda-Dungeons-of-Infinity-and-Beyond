@@ -11,6 +11,7 @@
 #include "system_checks.h"
 #include "view/relief.h"
 #include "view/wall_faces.h"
+#include "view/wall_stones.h"
 
 using namespace beyond;
 
@@ -20,7 +21,8 @@ using Rows = std::vector<std::string>;
 using Tile = std::pair<int, int>;  // column and row in the room, without the rim
 
 // '#' is a wall with a ceiling behind its picture, which is three tiles high, '^' one without a ceiling, '.' the upper floor, '_' the lower
-// one and '%' a wall around that. The rim goes on with what the room has at its edge.
+// one and '%' a wall around that. '~' is a ragged edge of the upper floor, and beside it there is a pit where nothing is. The rim goes on with
+// what the room has at its edge.
 CellGrid read(const Rows& rows) {
     CellGrid grid;
     const int columns = static_cast<int>(rows[0].size()), lines = static_cast<int>(rows.size());
@@ -41,6 +43,7 @@ CellGrid read(const Rows& rows) {
             if (kind == '#' || kind == '^') cell |= kCellWall | kCellCover | kCellUnder;
             if (kind == '#' && !is_picture(across, down)) cell |= kCellRoof | kCellAbove;
             if (kind == '.') cell |= kCellCover;
+            if (kind == '~') cell |= kCellRagged;
             if (kind == '_' || kind == '%') cell |= kCellBed;
             if (kind == '%') cell |= kCellUnder;
             grid.cells.push_back(static_cast<uint16_t>(cell));
@@ -283,6 +286,68 @@ void test_stairs() {
     }
 }
 
+// Quads of a pass that show the top of something at a height, and how many of them show the slabs of a narrow ledge.
+std::pair<int, int> count_tops(const Relief& relief, Relief::Pass pass, Relief::Layer layer, double z) {
+    std::pair<int, int> found;
+    for (const Quad& quad : quads(relief, pass, layer)) {
+        if (across(quad) != 0 || down(quad) != 0 || !shows_ceiling(quad) || !is_near(quad[0].z, z)) continue;
+        found.first++;
+        found.second += ends(quad, &Corner::v).first >= WallStones::kLedge;
+    }
+    return found;
+}
+
+// The tops of the low walls around the lower floor lie below the upper one. What stands up there hides them, so they are drawn before it.
+void test_lower_tops() {
+    Rows rows = two_floors();
+    for (size_t row = 22; row < 28; row++) rows[row] = "######%%%%%%%%%%%%%%%%%%%%######";
+    const Relief relief = build(rows);
+    constexpr double kTop = kLowerFloor + Walls::kLowRise;
+    check(count_tops(relief, Relief::kUpper, Relief::kUnder, kTop).first == 20, "the low wall south of the lower floor has a top as long as it");
+    check(count_tops(relief, Relief::kRoof, Relief::kSteep, kTop).first == 0, "which comes before what stands on the upper floor");
+}
+
+// Where a wall between two floors ends level with the upper one
+void test_ledges() {
+    Rows rows = two_floors();
+    const std::pair<int, int> wide = count_tops(build(rows), Relief::kUpper, Relief::kSteep, 0);
+    check(wide.first == 3 * 20 && wide.second == 0, "a ledge as deep as the picture of its wall is laid like the tops of others");
+    for (size_t row = 10; row < 14; row++) rows[row] = kSolid;
+    const std::pair<int, int> narrow = count_tops(build(rows), Relief::kUpper, Relief::kSteep, 0);
+    check(narrow.first == 20 && narrow.second == 20, "and one before a wall has slabs along its edge");
+}
+
+void test_pits() {
+    // Ten tiles across and eight down, with the edge
+    const auto with = [](char edge, char inside) {
+        Rows rows = hall();
+        for (size_t row = 9; row < 17; row++) {
+            for (size_t column = 10; column < 20; column++) rows[row][column] = row > 9 && row < 16 && column > 10 && column < 19 ? inside : edge;
+        }
+        return build(rows);
+    };
+    const Relief relief = with('~', ' ');
+    check(relief.below && relief.below->tile(kRim + 15, kRim + 12).hole && relief.below->tile(kRim + 10, kRim + 9).hole, "a hole in the floor with its edge");
+    check(tiles(relief, Relief::kLower) == once(10, 9, 20, 17), "one looks down there everywhere");
+    bool deep = true;
+    for (const Quad& quad : quads(relief, Relief::kLower, Relief::kLevel)) deep = deep && quad[0].z == static_cast<float>(-Walls::kShaft) && quad[0].u >= WallFaces::kPit;
+    check(deep, "and sees nothing in the dark");
+    double back = 0, sides = 0;
+    bool reach = true;
+    for (const Quad& quad : quads(relief, Relief::kLower, Relief::kSteep)) {
+        const auto [low, high] = ends(quad, &Corner::z);
+        reach = reach && is_near(high, 0) && is_near(low, -Walls::kShaft) && quad[0].u >= WallFaces::kPit;
+        if (down(quad) > 0.9 && is_near(quad[0].y, pixels(9))) back += ends(quad, &Corner::x).second - ends(quad, &Corner::x).first;
+        if (is_near(std::fabs(across(quad)), 1)) sides += ends(quad, &Corner::y).second - ends(quad, &Corner::y).first;
+    }
+    check(reach && is_near(back, 10 * kTile) && is_near(sides, 2 * 8 * kTile), "its sides go down from the floor until there is no light, without a gap");
+    // A corner of the room is missing.
+    Rows corner = hall();
+    for (size_t row = 0; row < 12; row++) corner[row].replace(20, 12, 12, ' ');
+    const Relief other = build(corner);
+    check(!other.below || (quads(other, Relief::kLower, Relief::kLevel).empty() && !other.below->tile(kRim + 28, kRim + 4).hole), "where the room ends there is no pit");
+}
+
 // Where a room has only the lower floor, its walls rise from there.
 void test_tall_room() {
     Rows rows;
@@ -387,6 +452,9 @@ int main() {
     test_doors();
     test_two_floors();
     test_stairs();
+    test_lower_tops();
+    test_ledges();
+    test_pits();
     test_tall_room();
     test_slopes();
     test_sky();

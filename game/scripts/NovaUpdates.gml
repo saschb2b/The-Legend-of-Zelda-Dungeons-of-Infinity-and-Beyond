@@ -93,11 +93,13 @@ function NovaUpdate_ReadNotes(notes) {
             continue;
         }
         if (NovaUpdate_StandsApart(lines, kind)) array_push(lines, {text: "", kind: NovaNote.Text});
-        var rows = NovaUI_Lines(text, NovaUpdate_Width - (kind == NovaNote.Point ? 11 : 0), 0.95);
+        var rows = NovaUI_Lines(text, NovaUpdate_Width - (kind == NovaNote.Point ? 11 : 0), NovaUpdate_SizeOf(kind));
         for (var row = 0; row < array_length(rows); row++) array_push(lines, {text: rows[row], kind: kind == NovaNote.Point && row > 0 ? NovaNote.More : kind});
     }
     return lines;
 }
+
+function NovaUpdate_SizeOf(kind) { return kind == NovaNote.Version || kind == NovaNote.Heading ? 1.05 : 0.92; }
 
 // Versions and headings have an empty line above them, only the first heading stands right below its version
 function NovaUpdate_StandsApart(lines, kind) {
@@ -159,7 +161,7 @@ function NovaUpdate_Draw() {
 
     var prompts = [];
     if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open page" : "Install"));
-    else if (state != "checking" && state != "downloading" && state != "ready") array_push(prompts, NovaHint_Select("Check again"));
+    else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select("Check again"));
     NovaMenu_Hints(prompts);
 }
 
@@ -182,7 +184,8 @@ function NovaUpdate_DrawNotes(left, right, py) {
         var indent = line.kind == NovaNote.Point || line.kind == NovaNote.More ? 11 : 0;
         if (line.kind == NovaNote.Point) NovaUI_Fill(left + 1.5, line_y + 5, 4.5, 4.5, NovaGold, 0.9, 2.25);
         var color = line.kind == NovaNote.Version ? NovaGold : (line.kind == NovaNote.Heading ? c_white : NovaCream);
-        NovaUI_Text(left + indent, line_y, line.text, 0.95, color);
+        var size = NovaUpdate_SizeOf(line.kind);
+        NovaUI_Text(left + indent, line_y + (1 - size) * 7.5, line.text, size, color);
     }
 }
 

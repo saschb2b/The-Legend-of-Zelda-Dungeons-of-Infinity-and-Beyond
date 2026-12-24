@@ -8,8 +8,8 @@
 namespace beyond {
 
 namespace {
-constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kIce{0.70f, 0.90f, 1.18f}, kBlue{0.36f, 0.60f, 1.12f}, kDeep{0.42f, 0.64f, 1.05f}, kRime{0.88f, 1.02f, 1.04f};
+constexpr float kUpright = static_cast<float>(kSolidRise);
+constexpr Colour kIce{0.70f, 0.90f, 1.18f}, kBlue{0.36f, 0.60f, 1.12f}, kDeep{0.42f, 0.64f, 1.05f}, kRime{0.88f, 1.02f, 1.04f}, kCold{0.42f, 0.60f, 1.25f};
 constexpr Colour kShards[3] = {{0.72f, 0.90f, 1.12f}, {0.52f, 0.74f, 1.05f}, {0.86f, 0.97f, 1.12f}};
 }  // namespace
 
@@ -60,36 +60,19 @@ void Effects::burst_ice(const Particle& middle, float half) {
         star.x += around(0, half);
         star.z += around(0, half) * kUpright;
         star.up = -0.06f;
-        add_glint(star, between(2.0f, 3.4f), static_cast<int>(between(12, 26)), kIce);
+        add_star(star, between(1.8f, 3.0f), static_cast<int>(between(12, 24)), kCold);
     }
 }
 
-// The shot of the rod: splinters that whirl around their middle, with cold air behind them.
+// The shot of the rod has the form of all of them, with cold air behind it, out of which splinters fall.
 void Effects::fly_ice(const Sight& sight, const Particle& middle) {
-    constexpr int kArms = 3;
-    constexpr float kFast = 0.44f;
-    for (int i = 0; i < kArms; i++) {
-        Particle arm = middle;
-        arm.shape = Particle::kShard;
-        arm.light = Particle::kBurns;
-        arm.seed = static_cast<uint8_t>(44 + i * 6);
-        arm.size = 6.4f;
-        arm.turn = static_cast<float>(sight.age) * kFast + kRound * static_cast<float>(i) / (2 * kArms);
-        arm.flips = -static_cast<float>(arm.seed);
-        arm.colour = arm.last = kShards[i];
-        show(arm);
-    }
-    Particle core = middle;
-    core.depth.row += 1;
-    show_light(core, 4.6f, {1.0f, 1.1f, 1.25f}, 0.8f);
-    show_light(middle, 17, kBlue, 0.46f);
-    if (sight.age == 0) add_flash(middle, 13, 9, kBlue, 0.6f);
-    draw_trail(sight, middle, 3.0f, 13, {0.52f, 0.78f, 1.20f}, 0.50f);
+    fly_orbs(sight, middle, kCold, 1, 1);
     if (now(sight, 2)) {
         Particle behind = middle;
-        behind.depth.row = -3;
-        add_mist(behind, 2.6f, 0.34f);
+        behind.depth.row = kBehind;
+        add_mist(behind, 2.4f, 0.30f);
     }
+    if (now(sight, 6)) add_splinters(middle, 1, 3, kIce, 0.18f);
     for (int i = passed_; i > 0; i--) {
         Particle mote = middle;
         mote.x += around(0, 3);
@@ -112,28 +95,20 @@ void Effects::show_ice(const Particle& foot, float size, float grown, int own) {
     show(ice);
 }
 
-// Where the shot of the rod has hit a wall, ice grows for a moment. Then it bursts.
+// Where the shot of the rod has hit a wall a cold flame burns for a moment. It leaves rime.
 bool Effects::watch_cold_fire(Sight& sight) {
-    constexpr float kFoot = 3, kSize = 9, kStands = 0.62f;
+    constexpr float kFoot = 3, kSize = 10;
     const Particle foot = at(sight, sight.instance->x, sight.instance->y + kFoot);
-    const float part = progress(sight);
-    float& broken = sight.held[0];
     if (sight.age == 0) {
         Particle middle = foot;
         middle.z += 7;
-        add_flash(middle, 15, 9, kBlue, 0.6f);
+        add_flash(middle, 15, 9, kBlue, 0.45f);
         add_splinters(middle, 5, 5, kIce);
         add_stain(foot, 9, 220, kRime, 0.34f);
     }
-    if (part < kStands) {
-        show_ice(foot, kSize, std::min(0.45f + static_cast<float>(sight.age) * 0.11f, 1.0f), sight.id);
-        if (now(sight, 6)) add_mist(foot, 2.6f, 0.36f);
-    } else if (broken == 0) {
-        broken = 1;
-        Particle middle = foot;
-        middle.z += kSize * 0.8f * kUpright;
-        burst_ice(middle, 6);
-    }
+    show_flames(foot, kSize, kCold, std::min(0.4f + static_cast<float>(sight.age) * 0.12f, 1.0f) * std::min((1 - progress(sight)) * 5, 1.0f), sight.id);
+    if (now(sight, 5)) add_mist(foot, 2.6f, 0.36f);
+    if (now(sight, 3)) add_frost(over(sight, sight.instance->x + around(0, 5), sight.instance->y + kFoot, between(4, 16)));
     return false;
 }
 
@@ -146,7 +121,7 @@ bool Effects::watch_ice_tower(Sight& sight) {
         add_flash(foot, 18, 10, kBlue, 0.55f);
         add_ring(foot, 14, 13, kIce, 0.45f);
         add_stain(foot, 9, 200, kRime, 0.34f);
-        add_chips(foot, 3, 0.8f, 1.8f, 1.1f, dust_of(foot));
+        add_chips(foot, 3, 0.8f, 1.8f, 1.1f, crumbs_of(foot));
     }
     if (sight.picture < kBreaks) {
         show_ice(foot, kSize, std::min((sight.picture + 0.7f) / kRises, 1.0f), sight.id);
@@ -178,17 +153,14 @@ bool Effects::watch_ice_shard(Sight& sight) {
     piece.under = static_cast<float>(sight.z);
     piece.colour = piece.last = kShards[sight.id % 3];
     show(piece);
-    remember(sight, foot_of(sight), kIce);
+    sight.middle = foot_of(sight);
     return false;
 }
 
 // It falls apart on the floor.
 void Effects::leave_ice_shard(Sight& sight) {
-    Particle place;
-    place.depth = sight.depth;
-    place.x = static_cast<float>(sight.x);
-    place.y = static_cast<float>(sight.row);
-    place.z = sight.held[3] + 1;
+    Particle place = sight.middle;
+    place.z += 1;
     add_splinters(place, 2, 3.2f, kIce * 1.2f, 0.08f);
     add_mist(place, 1.9f, 0.32f);
 }
@@ -203,7 +175,7 @@ void Effects::chill(const Sight& sight, bool begins) {
             Particle star = middle;
             star.x += around(0, 9);
             star.z += around(0, 9) * kUpright;
-            add_glint(star, between(2.2f, 4), static_cast<int>(between(12, 28)), kIce);
+            add_star(star, between(1.8f, 3.2f), static_cast<int>(between(12, 28)), kCold);
         }
         add_dust(at(sight, sight.instance->x, sight.foot), 8, 13, 2.8f, {0.80f, 0.92f, 1.12f}, 0.42f);
         add_stain(at(sight, sight.instance->x, sight.foot), 14, 420, kRime, 0.38f);

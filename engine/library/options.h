@@ -30,7 +30,8 @@ struct Options {
     std::string additions;             // the pack with what our version adds. Empty to look for beyond.pack
     std::string install;               // only make zeldadoi.port in the folder out of this file, and end
     std::string saves;                 // empty for the platform's own place
-    std::string keep;                  // the folder for what makes the next start quicker (library/kept.cpp). Empty to keep nothing
+    std::string keep;                  // the folder for what makes the next start quicker (library/json_files.h). Empty to keep nothing
+    std::string log;                   // the file with what the program says. Empty without one
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
     bool seeded = false;
@@ -41,6 +42,7 @@ struct Options {
     bool touched = false;              // whether there is --touch
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
+    std::vector<int64_t> turns;        // the phone of --touch is turned before each of these steps
     std::vector<int64_t> shots;
     std::string shots_to = ".";
     bool kinds = false;                // of every one of these another picture, which says what everything on it is
@@ -52,6 +54,8 @@ struct Options {
 
     // Whether every run has to give the same result: then the time is the number of steps, and every step draws its picture.
     bool counted() const { return fast || steps >= 0; }
+    // Whether to say at once what draws here, and each time the HD-2D view finds that another quality suits it.
+    bool reports() const { return time || !log.empty(); }
     // Whether no sound device is used. The voices' time runs with the steps then.
     bool silent() const { return mute || hidden || counted(); }
 };

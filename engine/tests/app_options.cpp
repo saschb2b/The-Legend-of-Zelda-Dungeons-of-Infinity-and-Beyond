@@ -54,7 +54,8 @@ void check_right() {
     check(options.film.file == "-" && options.folder == "game", "on the standard output");
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
     check(!options.touched && options.fingers.empty(), "no touch screen");
-    check(read({"--touch", "2.625:90:0:80:63", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
+    check(read({"--touch", "2.625:90:0:80:63", "--turn", "30,90", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
+    check(options.turns == std::vector<int64_t>{30, 90}, "when it is turned");
     const TouchScreen& touch = options.touch;
     check(touch.density == 2.625f && touch.left == 90 && touch.top == 0 && touch.right == 80 && touch.bottom == 63, "its density and its edges");
     check(options.fingers.size() == 2, "two fingers");
