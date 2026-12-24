@@ -60,6 +60,8 @@ function Run(words) {
         case "beside": return Beside(words[2], Number(words, 3, 0), Number(words, 4, 24));
         case "find": return Find(words[2]);
         case "here": return Here();
+        case "seen": return Seen();
+        case "walls": return Walls();
         case "rooms": return Rooms(array_length(words) > 2 ? words[2] : "");
         case "face": return Face(words[2]);
         case "give": return Give(words[2], Number(words, 3, 0), Number(words, 4, 1));
@@ -180,6 +182,38 @@ function Here() {
         if (px >= 0 && py >= 0 && px < room_here.width && py < room_here.height) text += " " + object_get_name(object_index) + " " + string(px) + "," + string(py) + ";";
     }
     return text;
+}
+// The box of Link around where he is, and those of all that one bumps into in his room, in pixels: left, top, width, height
+function Walls() {
+    var text = $"walls {oLink.bbox_left - oLink.x},{oLink.bbox_top - oLink.y},{oLink.bbox_right - oLink.bbox_left},{oLink.bbox_bottom - oLink.bbox_top}:";
+    var room_here = global.Level.Rooms[global.CurrentRoomIndex];
+    with (oWall) {
+        var px = bbox_left - room_here.x, py = bbox_top - room_here.y;
+        if (FloorLevel != oLink.FloorLevel || px >= room_here.width || py >= room_here.height || bbox_right < room_here.x || bbox_bottom < room_here.y) continue;
+        text += $" {px},{py},{bbox_right - bbox_left},{bbox_bottom - bbox_top}";
+    }
+    return text;
+}
+// What the flat picture shows (tools/tell.py): where in his room it begins, the box of everything in it, in its own pixels, and the maps
+// below it from the tile on in which it begins. The game draws most things itself, in the order of their depth, so they do not count as visible.
+function Seen() {
+    var left = round(camera_get_view_x(view_camera[1])), top = round(camera_get_view_y(view_camera[1]));
+    var text = "seen from " + string(left - global.CurrentRoomX) + "," + string(top - global.CurrentRoomY) + ":";
+    with (all) {
+        if (image_alpha <= 0) continue;
+        var x1 = bbox_left, y1 = bbox_top, x2 = bbox_right, y2 = bbox_bottom;
+        if (sprite_index >= 0) {
+            var middle_x = sprite_get_xoffset(sprite_index), middle_y = sprite_get_yoffset(sprite_index);
+            x1 = x + (sprite_get_bbox_left(sprite_index) - middle_x) * image_xscale;
+            y1 = y + (sprite_get_bbox_top(sprite_index) - middle_y) * image_yscale;
+            x2 = x + (sprite_get_bbox_right(sprite_index) + 1 - middle_x) * image_xscale;
+            y2 = y + (sprite_get_bbox_bottom(sprite_index) + 1 - middle_y) * image_yscale;
+        }
+        if (max(x1, x2) <= left || min(x1, x2) >= left + 256 || max(y1, y2) <= top || min(y1, y2) >= top + 224) continue;
+        text += " " + object_get_name(object_index) + " " + string(round(min(x1, x2) - left)) + "," + string(round(min(y1, y2) - top))
+            + "," + string(round(max(x1, x2) - left)) + "," + string(round(max(y1, y2) - top)) + ";";
+    }
+    return text + "\n" + Tiles(floor((left - global.CurrentRoomX) / 8), floor((top - global.CurrentRoomY) / 8), 33, 29);
 }
 // What the rooms of this floor are, or which of them hold a kind of thing. The second question wakes up these things in every room and
 // needs to be asked twice: they are awake one step later. Only for looking around, never before a picture.
@@ -479,8 +513,9 @@ function Set(owner, path, text) {
     if (is_array(place)) place[@ real(last)] = value; else variable_struct_set(place, last, value);
     return path + " is " + string(value);
 }
-// "get oEnemy Energy": this value of all of this kind.
+// "get oEnemy Energy": this value of all of this kind, or "get global Paused".
 function Get(owner, name) {
+    if (owner == "global") return owner + " " + name + " " + string(variable_instance_get(global, name));
     var told = "";
     with (asset_get_index(owner)) told += " " + string(variable_instance_get(id, name));
     return owner + " " + name + told;
@@ -538,5 +573,6 @@ function PauseState() {
 function OptionsState(options) {
     var tab = "options " + options.tabs[options.tab];
     if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : "");
-    return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "");
+    var device = options.tabs[options.tab] == "About" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + options.notice : "";
+    return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
 }
