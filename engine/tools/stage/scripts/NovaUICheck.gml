@@ -18,6 +18,7 @@ function NovaUI_Check() {
     NovaUI_CheckPeople();
     NovaUI_CheckItems();
     NovaUI_CheckOffers();
+    NovaUI_CheckRoom();
     NovaUI_CheckHearts();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
@@ -74,6 +75,26 @@ function NovaUI_CheckPeople() {
     var lines = NovaUI_AllLines();
     for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + string(lines[i]) + "\" is readable", NovaUI_TextWidth(lines[i]) * 0.8 <= NovaMessageLine, true);
     with (oNPC) if (object_index != oVillager_Treeman) NovaUI_CheckThat("name of " + object_get_name(object_index), NovaMessage_NameOf(id, "") != "", true);
+    with (oNPC) {
+        var before = DialogueIndex;
+        for (DialogueIndex = 0; DialogueIndex < array_length(Dialogue); DialogueIndex++) NovaUI_CheckPassing(NovaPassing_WordsOf(id), NovaPassing_Plain(Dialogue[DialogueIndex]));
+        DialogueIndex = before;
+    }
+}
+
+// What somebody says to whoever passes is the beginning of his text, fits above his head and ends with a sentence or a thought
+function NovaUI_CheckPassing(lines, text) {
+    if (array_length(lines) == 0) return;
+    var words = lines[0];
+    if (array_length(lines) > 1) words += " " + lines[1];
+    var last = lines[array_length(lines) - 1];
+    NovaUI_CheckThat("\"" + words + "\" fits above a head", array_length(lines) < 3 && NovaPassing_Fits(lines[0]) && NovaPassing_Fits(last), true);
+    var count = string_length(words);
+    var falters = string_copy(text, 1, count) == words;
+    if (!falters) count -= 3; // "..." stands for a comma
+    NovaUI_CheckThat("\"" + words + "\" is said later too", string_copy(words, 1, count) == string_copy(text, 1, count), true);
+    var after = string_char_at(text, falters ? count : count + 1);
+    NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?" : ",") > 0, true);
 }
 
 // Whatever can be found has a picture that fits beside the words
@@ -94,25 +115,56 @@ function NovaUI_CheckItems() {
             var lines = SplitSentenceToArray(info, global.Font_Blue, DialogueBoxW - 14);
             array_push(lines, "You got a " + name + "!");
             for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.8, true);
+            NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(name + ": 20 rupees", info).rows) <= 3, true);
         }
     }
 }
 
-// "Carrot: 20 rupees" gets a name, a price and what it does
-function NovaUI_CheckOffers() {
+function NovaUI_Offer(text, info, code = DBScriptCode.Dialogue_Buy) {
     var script = ds_grid_create(5, 2);
     script[# 4, 0] = 1;
-    script[# 1, 1] = "Replenishes 2 hearts.";
+    script[# 1, 1] = info;
     var message = NovaMessage_New();
-    var box = {ScriptCode: DBScriptCode.Dialogue_Buy, Script: script, ScriptPos: 0, DialogueArray: ["Carrot: 120 rupees"]};
-    NovaUI_CheckThat("an offer", NovaFind_ReadOffer(message, box), true);
+    NovaFind_ReadOffer(message, {ScriptCode: code, Script: script, ScriptPos: 0, DialogueArray: [text]});
+    ds_grid_destroy(script);
+    return message;
+}
+
+// "Carrot: 20 rupees" gets a name, a price and what it does
+function NovaUI_CheckOffers() {
+    var message = NovaUI_Offer("Carrot: 120 rupees", "Replenishes 2 hearts.");
     NovaUI_CheckThat("lines of an offer", array_length(message.rows), 2);
     NovaUI_CheckThat("name of what is offered", message.rows[0].runs[0].text, "Carrot");
     NovaUI_CheckThat("its price", message.rows[0].price.number, "120");
     NovaUI_CheckThat("what it does", message.rows[1].runs[0].text, "Replenishes 2 hearts.");
-    box.ScriptCode = DBScriptCode.Dialogue_YesNo;
-    NovaUI_CheckThat("a question that offers nothing", NovaFind_ReadOffer(message, box), false);
-    ds_grid_destroy(script);
+    NovaUI_CheckThat("a price that a curse has raised", NovaPrices_Of({Price: 35, Price_Modified: 50}).change, 1);
+    NovaUI_CheckThat("a price with a coupon", NovaPrices_Of({Price: 35, Price_Modified: 18}).change, -1);
+    NovaUI_CheckThat("the usual price", NovaPrices_Of({Price: 35, Price_Modified: 35}).change, 0);
+    NovaUI_CheckThat("a question that offers nothing", array_length(NovaUI_Offer("Carrot: 120 rupees", "", DBScriptCode.Dialogue_YesNo).rows), 0);
+}
+
+// Wherever Link stands, there is a place for every kind of message that doesn't hide him: on 4:3, a phone, a tablet and with square pixels
+function NovaUI_CheckRoom() {
+    var message = NovaMessage_New();
+    message.box = {CenterText: false};
+    var screens = [[320, 240], [324, 243.2], [307.2, 230.4], [274.3, 240]];
+    // The last three have a heading over the whole sheet
+    for (var kind = 0; kind < 27; kind++) {
+        var asks = (kind div 3) mod 2 == 1;
+        var finds = kind >= 12 && kind < 24;
+        message.find = finds ? {} : undefined;
+        message.line = finds && asks ? 215 : NovaMessageLine;
+        message.names = [kind >= 24 ? "Pezo's letter" : ((kind div 6) mod 2 == 1 ? "Shopkeeper" : "")];
+        var tall = max(NovaMessage_Tall(1 + kind mod 3, asks), finds ? NovaFindTall : 0);
+        for (var i = 0; i < array_length(screens); i++) {
+            message.across = screens[i][0];
+            var hidden = 0;
+            for (var x = 8; x <= 248; x += 24) for (var y = 24; y <= 220; y++) {
+                hidden = max(hidden, min(NovaMessage_Hides(message, false, tall, screens[i][1], [x, y]), NovaMessage_Hides(message, true, tall, screens[i][1], [x, y])));
+            }
+            NovaUI_CheckThat("what a message of kind " + string(kind) + " hides of Link on screen " + string(i), hidden, 0);
+        }
+    }
 }
 
 // Quarters of a heart, never empty as long as anything is left

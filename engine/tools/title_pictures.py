@@ -5,6 +5,8 @@
   engine/tools/title_pictures.py wide FOLDER       the place in 2560 x 1440, with our logo and without it, for the home page and stores
 
 They are what the best quality of the view shows, see tools/stage/scripts/NovaStill.gml. After the place has changed they have to be taken again.
+The page lets the torches of scene.png burn and keeps the gate in sight, so look up where they are in a new one: kTorches in app/first_page.cpp
+and kGate in app/page_layout.cpp.
 """
 import random
 import subprocess

@@ -40,16 +40,17 @@ function NovaUI_Sample() {
     NovaUI_Hearts(190, 60, 5.25, 14, 11, 10, 14);
     NovaUI_Bar(190, 78, 100, 7, 0.62, #58D868);
     NovaUI_Bar(190, 90, 100, 7, 0.3);
-    NovaUI_Sprite(sItem_Rupee, 2, 304, 88, 1);
-    NovaUI_Text(312, 80, "1240", 1);
-    NovaUI_Sprite(sItem_Key, 0, 344, 78, 1);
-    NovaUI_Text(362, 80, "3", 1);
+    NovaUI_Icon(sItem_Rupee, 2, 302, 80, 14);
+    NovaUI_Text(316, 79.5, "1240", 1);
+    NovaUI_Icon(sItem_Key, 0, 344, 80, 14);
+    NovaUI_Text(359, 79.5, "3", 1);
     NovaUI_Paragraph(190, 100, "Quiet text says what does not matter so much.", 180, 0.8, NovaQuiet);
 
     // Text
     NovaUI_Panel(20, 140, 230, 60);
-    NovaUI_Text(30, 134, "Old man", 1, NovaGold);
-    NovaUI_Paragraph(32, 151, "The door is locked. You need a {key} from this floor. Press {@action} to {lift} the pot.", 206, 1.0);
+    NovaUI_Glass(NovaGlass.Name, 28, 131, NovaUI_TextWidth("Old man") + 14, 17);
+    NovaUI_Text(35, 132, "Old man", 1, NovaGold);
+    NovaUI_Paragraph(32, 153, "The door is locked. You need a {key} from this floor. Press {@action} to {lift} the pot.", 206, 1.0);
     NovaUI_Button(262, 142, 118, 24, "Try again", true);
     NovaUI_Button(262, 174, 118, 24, "Quit to title", false);
     NovaUI_Paragraph(20, 210, "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,:;!?'\"()+-*/%&", 360, 0.8);

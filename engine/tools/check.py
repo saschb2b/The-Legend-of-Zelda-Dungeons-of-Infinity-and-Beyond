@@ -182,9 +182,11 @@ def main():
     folder = options.reference / 'cases'
     every = sorted(str(p.parent.relative_to(folder)) for p in folder.rglob('case.json'))
     names = [n for n in every if not options.names or any(n.startswith(w) for w in options.names)]
-    if options.list or not names:
-        print('\n'.join(names or every))
+    if options.list:
+        print('\n'.join(names))
         return
+    if not names:
+        sys.exit(f'No case in {folder} begins so, --list has all names' if every else f'There are no recordings in {folder}, so nothing was compared')
     if not options.program.exists():
         sys.exit(f'{options.program} is not built yet, see engine/docs/TESTS.md')
     counts = dict.fromkeys(('ok', 'near', 'BAD'), 0)

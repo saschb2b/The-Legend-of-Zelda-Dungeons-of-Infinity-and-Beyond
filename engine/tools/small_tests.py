@@ -14,11 +14,12 @@ from pathlib import Path
 ENGINE = Path(__file__).resolve().parents[1]
 # Tests that can be given words, but do without them.
 OTHERS = """
-app_screen app_setup app_touch core_archive core_png core_zip draw_random sound_files sound_threads system_app_folder system_clock
-system_controllers system_download system_files system_input system_package system_sound_device system_window view_shaders world_bodies world_tree
+app_first_page app_releases app_screen app_setup app_touch core_archive core_png core_zip draw_random sound_files sound_threads system_app_folder system_clock
+system_controllers system_download system_files system_input system_package system_sound_device system_window view_shaders world_bodies
+world_tree
 """.split()
-SCRIPTS = ['native_library', 'native_mistakes', 'native_names']
-WITH_BUILD = ['network', 'first_start']  # these get the folder as an argument
+SCRIPTS = ['native_library', 'native_mistakes', 'native_names', 'native_shaders', 'native_together']
+WITH_BUILD = ['network', 'first_start', 'updates']  # these get the folder as an argument
 
 
 def programs():
