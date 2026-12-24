@@ -1,3 +1,0 @@
-- **Text boxes stand beside whoever speaks,** with a name, and never on top of what they are about.
-- **The screen stays clear.** A counter for rupees, keys, arrows or bombs appears with the first one you find.
-- **What a curse wants of you** stands in the status, and a map that a curse hides does not tell its signs either.

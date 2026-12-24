@@ -1,1 +1,0 @@
-- **On 25 December** the pots are snow globes, the chests are parcels and Link has a red cap. That day is part of version 1.2.1.

@@ -1,1 +1,0 @@
-- **On a phone the hearts stand in one row,** eight or ten of them, also beside the notch of its camera.

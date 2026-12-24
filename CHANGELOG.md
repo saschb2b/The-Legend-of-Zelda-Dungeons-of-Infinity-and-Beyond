@@ -6,6 +6,113 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.1 (2026-12-25)
+
+The HD-2D view is here: every room has depth, light and weather, and the pixel figures of the game walk through it. The game is version 1.2.1 of the original now and runs on an engine of our own, the same on handhelds, PCs, phones and in the browser. This is a pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.1.md) has pictures and says what is not in it yet, and [Playing a pre-release](docs/releases/pre-releases.md) what to open and what happens to your saves.
+
+### Highlights
+
+- **The HD-2D view.** Every room is a small lit model that you see from a slant, and Link, his enemies, the people and the items walk through
+  it as the pixel drawings of the game. It is there from the first start. The flat picture of the original is one switch away, under
+  **Options > Display**.
+- **The title is the place where the adventure begins.** The camera comes from the endless castle down to the forest where Link stands with
+  his lamp. **New adventure** flies down to him, and you walk on without a cut.
+- **The night before the castle is a storm.** Rain falls, splashes and runs, puddles mirror the castle when lightning strikes, trees and
+  bushes move leaf by leaf in the wind, and grass gives way where Link walks.
+- **Every area is a place of its own:** the castle in a stormy night, the violet basement, the green catacombs, sewers with blue water,
+  the village in a late sun, sand in the worms' lair, a temple under water, mines with bright lava, a fortress in wine red.
+- **The arcade is a hall.** Behind its small door stand about 30 machines on a glowing carpet, a dance stage, a counter with prizes and
+  guests who play. Pitfall and Zerberk can be played beside the claw.
+- **The game is version 1.2.1 of the original.** Until now it was 1.1.6 with much of 1.2.1 built in. The rest has come with it, among it
+  the new prisoner, video poker, Pitfall and Zerberk, and what the game wears on 25 December.
+- **All menus are new,** in one look and in the right shape on every screen. The first page shows where your adventure stands, with a
+  picture of its last place, and every player has one, too.
+- **A saved adventure stays.** It is there until the next Save Tent, a new adventure, your death or your victory. Before, **Continue** used
+  it up, and whoever closed the game afterwards had lost everything.
+- **One file for each system, and nothing to prepare.** The first start gets the original game from PortMaster by itself, goes on where a
+  download broke off, and then begins. After that nothing needs the network.
+- **Phones can be held upright.** The picture then fills the width, and you can turn the phone in the middle of the game.
+
+### The adventure
+
+- **On 25 December** the pots are snow globes, the chests are parcels and Link has a red cap. That day is part of version 1.2.1.
+- **Sword, shield, gloves and tunic can no longer be dropped,** as in version 1.2.1. On the first floor the sword still can.
+- **Bombs lie in the bomb bag** as soon as you have one, and you equip them from there.
+- **After saving you can keep playing.** A Save Tent also asks whether you go back to the title or close the game.
+- **Death is final at once.** The adventure is gone as soon as the game is over, not when you leave that page.
+
+### Rebel Village and its arcade
+
+- **Villagers begin to talk as you pass.** The first words of what they have to say stand above them, and A brings the rest.
+- **At the slot machine you can walk away** while nothing spins.
+- **Houses have a front, a roof with slates and lit windows,** and inside them beds, stoves, shelves and tables that stand in the room. The
+  sun is low over the village, and it comes into the houses through their windows.
+- **Signs are read from wood and graves from stone.**
+
+### Looks and sound
+
+- **What hurts is seen first.** All spikes, also those of rollers and blocks, are white steel that stands out from every floor, pits go down,
+  and floors that move show where they go.
+- **It fits itself to the device.** Four qualities from Low to Best show the same shapes with more or less light, and the game chooses the
+  one that runs smoothly. You can also choose it yourself, and how far the near and far ends of a room blur.
+- **Light comes from somewhere.** It falls through windows and grates, from torches, lamps, fires, lava and spells, and Link's lamp shows
+  what is near him in dark rooms.
+- **Everything has a body and a material.** Pots, chests, statues, furniture, doors and walls are solid. Metal shines, stone is rough, cloth
+  is soft, water has a bed and small waves.
+- **Great moments have a stage:** the bosses, the stairs between two floors, warps, spells, explosions and the end of the game.
+
+### Title, menus, map and status
+
+- **Items, bags and gear lie on one page** around your hero, and the text below says what a thing does before you choose it.
+- **The map is ink on parchment.** Beside it stands what each of its signs means, and all floors with their bosses and Save Tents lie along
+  its edge.
+- **Text boxes stand beside whoever speaks,** with a name, and never on top of what they are about.
+- **The screen stays clear.** A counter for rupees, keys, arrows or bombs appears with the first one you find.
+- **What a curse wants of you** stands in the status, and a map that a curse hides does not tell its signs either.
+- **One page for a new adventure:** hero, starting gear and the three quests, with all twelve challenges behind **Customize**.
+- **Every price can be read.** A price tag moves aside when Link stands before it, and it goes away only while the hint says the same price.
+- **"Quit game" says the same in every menu.** Some called it "Quit to desktop", but a handheld and a phone have none.
+- **The map can be read on the smallest displays, too.** Its walls are thinner there, so the colour of a room shows where you have been.
+- **A new logo.**
+
+### Controls, touch and vibration
+
+- **Hints offer only what helps.** Arcade machines name the cross, which chooses cards and leaves, and what Link has in his hand already is
+  no longer offered with **Equip**.
+- **Buttons are changed on a picture of the controller or the keyboard.** A button that is already in use swaps its place, and Ctrl and Alt
+  can be chosen as well.
+- **Hints show the buttons that you use at the moment,** those of the keyboard, the controller or the touch screen.
+- **The third button of a page works with every choice of buttons.** If you have put Item on the button that confirms or goes back, the page
+  takes another one, and the hint shows it.
+- **A tap anywhere on the title begins.** On every page after it, the buttons on the glass do what the hints at its lower edge say.
+
+### Handhelds, PCs, phones and the browser
+
+- **Programs for Windows, Linux and macOS.** Unpack one file and open it. Before, a PC played in the browser, or somebody had to build a
+  player.
+- **An engine of our own runs the game,** written for it from the first line. It is the same on every system, so the game is, too: the same
+  rooms, rules and pictures on a handheld, a PC, a phone and in the browser.
+- **No waiting at doors.** The next rooms are made ready while you walk, so weak devices keep going at a door as well.
+- **On a phone the hearts stand in one row,** eight or ten of them, also beside the notch of its camera.
+- **When a phone or browser takes the graphics away,** for example during a call, everything comes back, and the game waits until then.
+
+### Installing and updates
+
+- **The code is free software** under the GNU General Public License, version 3.
+- **Something wrong?** **Options > About > Copy** takes along what a report needs: version, device, speed and what went wrong before.
+- **Players, adventures, records, options and changed buttons of version 2.2.4 stay.** Handhelds and Android go on with them. Windows, Linux,
+  macOS and the browser begin with a copy.
+- **New versions come from the game itself.** **Updates** in the first menu says what is new. Handhelds, Windows and Linux install it from
+  there, Android and macOS open its page, and the browser has it with the next visit.
+
+### Fixes
+
+- **The letter Z is there in the names of items,** as in Pizza, Quartz and Topaz
+  ([#18](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/18)).
+- **Menus have the right shape on 16:9 screens.** They were a third too wide
+  ([#17](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/17)).
+- **Mothula's Money has its apostrophe.** The screen of the slot machine showed a quotation mark instead.
+
 ## [2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
 
 [Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).

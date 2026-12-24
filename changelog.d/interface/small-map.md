@@ -1,1 +1,0 @@
-- **The map can be read on the smallest displays, too.** Its walls are thinner there, so the colour of a room shows where you have been.

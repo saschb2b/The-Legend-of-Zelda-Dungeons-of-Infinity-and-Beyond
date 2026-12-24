@@ -1,1 +1,0 @@
-- **The code is free software** under the GNU General Public License, version 3.
