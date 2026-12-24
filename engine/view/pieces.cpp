@@ -24,7 +24,7 @@ const Piece kPieceTable[kPieceCount] = {
     {50, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 1, 1, 26, 32, 0}}},
     {54, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 0, 0, 24, 32, 0}}},
     {58, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 0, 0, 24, 32, 0}}},
-    {62, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 3, 3, 23, 32, 0}}},
+    {62, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 3, 3, 23, 32, 0, 11}}},
     {66, 76, 3, 4, {{Solid::kRound, Matter::kVarnish, 1, 23, 4, 4, 22, 30, 0}}},
     {69, 76, 3, 4, {{Solid::kRound, Matter::kVarnish, 1, 23, 4, 4, 22, 30, 0}}},
     {72, 76, 4, 4, {{Solid::kBox, Matter::kStone, 0, 32, 0, 0, 5, 30, 0}}},
@@ -72,7 +72,7 @@ const Piece kPieceTable[kPieceCount] = {
     // Four to a floor's own tiles. The castle: a throne, a table and a basin
     {116, 4, 4, 4, {{Solid::kBox, Matter::kGold, 0, 32, 0, 15, 26, 32, 0, 11}}},
     {120, 4, 4, 4, {{Solid::kBox, Matter::kGold, 0, 32, 0, 15, 26, 32, 0, 11}}},
-    {124, 4, 4, 4, {{Solid::kBox, Matter::kCloth, 0, 32, 0, 0, 26, 32, 0}}},
+    {124, 4, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 0, 0, 26, 32, 0}}},
     {128, 4, 4, 4, {{Solid::kBox, Matter::kStone, 1, 31, 0, 0, 30, 32, 0}, {Solid::kRound, Matter::kMarble, 4, 28, 1, 1, 20, 29, 1, 5}}},
     // The basement: tables, barrels and a pedestal
     {116, 10, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 20, 0, 0, 26, 32, 0, 11}, {Solid::kBox, Matter::kVarnish, 20, 32, 8, 8, 22, 26, 0}}},
@@ -81,7 +81,7 @@ const Piece kPieceTable[kPieceCount] = {
                      {Solid::kRound, Matter::kWood, 0, 16, 13, 13, 24, 32, 0, 12}, {Solid::kRound, Matter::kWood, 16, 32, 13, 13, 24, 32, 0, 12}}},
     {128, 10, 4, 4, {{Solid::kBox, Matter::kMarble, 0, 32, 0, 0, 24, 32, 0, 11}}},
     // The prison
-    {116, 16, 4, 4, {{Solid::kBox, Matter::kWood, 0, 32, 3, 3, 22, 32, 0, 7}}},
+    {116, 16, 4, 4, {{Solid::kBox, Matter::kWood, 0, 32, 3, 3, 22, 32, 0, 11}}},
     {120, 16, 4, 4, {{Solid::kBox, Matter::kWood, 0, 32, 0, 0, 27, 32, 0, 11}}},
     {124, 16, 4, 4, {{Solid::kBox, Matter::kIron, 0, 32, 0, 0, 27, 32, 0, 10}}},
     {128, 16, 4, 4, {{Solid::kBox, Matter::kMarble, 0, 32, 0, 0, 24, 32, 0, 11}}},
@@ -134,7 +134,8 @@ const Piece kPieceTable[kPieceCount] = {
     pillar(6, 136, 138), pillar(7, 136, 138), pillar(8, 136, 138), pillar(9, 136, 138), pillar(10, 136, 138), pillar(11, 136, 138),
     pillar(0, 140, 146), pillar(1, 140, 146), pillar(2, 140, 146), pillar(3, 140, 146), pillar(4, 140, 146), pillar(5, 140, 146),
     pillar(6, 140, 146), pillar(7, 140, 146), pillar(8, 140, 146), pillar(9, 140, 146), pillar(10, 140, 146), pillar(11, 140, 146),
-    // The pedestals of a Kinstone and of the machine that charges rods, with steps at their back
+    // The basin of the fairies with its figure, and the pedestals of a Kinstone and of the machine that charges rods, with steps at their back
+    {28, 0, 4, 4, {{Solid::kBox, Matter::kClay, 0, 32, 9, 9, 26, 32, 0}, {Solid::kBall, Matter::kClay, 0, 32, 0, 0, 7, 19, 1}}},
     {32, 0, 4, 4, {{Solid::kBox, Matter::kStone, 0, 32, 0, 0, 24, 32, 0}}, 0, true},
     {36, 0, 4, 4, {{Solid::kBox, Matter::kStone, 0, 32, 0, 0, 24, 32, 0}}, 0, true},
     // The village under the open sky, which has bodies of its own (village_models.h): a bench, a fence, a trough, a tub, the gate of stone,

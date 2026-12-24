@@ -112,28 +112,28 @@ bool Effects::watch_cold_fire(Sight& sight) {
     return false;
 }
 
-// A column of ice shoots up. Many of them can stand at the same time.
+// In the game it is the column of fire, but blue. The floor around it freezes, and crystals grow at its foot until it is gone.
 bool Effects::watch_ice_tower(Sight& sight) {
-    constexpr float kSize = 21, kRises = 2.6f, kBreaks = 10;  // pixels, and pictures of the game's sprite. After the last one it hurts nobody
+    constexpr float kCrystals = 7.5f, kGrows = 5, kBreaks = 10;  // pixels, and pictures of the game's sprite. After the last one it hurts nobody
+    constexpr Colour kColumn{0.26f, 0.42f, 1.25f}, kStars{0.56f, 0.76f, 1.25f};
     const Particle foot = at(sight, sight.instance->x, sight.instance->y);
     float& broken = sight.held[0];
     if (sight.age == 0) {
-        add_flash(foot, 18, 10, kBlue, 0.55f);
+        add_flash(foot, 18, 10, kBlue, 0.40f);
         add_ring(foot, 14, 13, kIce, 0.45f);
         add_stain(foot, 9, 200, kRime, 0.34f);
-        add_chips(foot, 3, 0.8f, 1.8f, 1.1f, crumbs_of(foot));
     }
+    raise_column(sight, foot, kColumn, kStars);
     if (sight.picture < kBreaks) {
-        show_ice(foot, kSize, std::min((sight.picture + 0.7f) / kRises, 1.0f), sight.id);
+        Particle before = foot;
+        before.depth.row = 2;
+        show_ice(before, kCrystals, std::min((sight.picture + 0.7f) / kGrows, 1.0f), sight.id);
         if (now(sight, 9, 4)) add_mist(foot, 3.0f, 0.34f);
     } else if (broken == 0) {
         broken = 1;
         Particle middle = foot;
-        for (const float high : {0.5f, 1.1f}) {
-            middle.z = foot.z + kSize * high * kUpright;
-            add_splinters(middle, 5, 6, kIce, 0.18f);
-        }
-        burst_ice(middle, 6);
+        middle.z += kCrystals * kUpright * 0.6f;
+        burst_ice(middle, 4);
     }
     return false;
 }

@@ -1,25 +1,16 @@
 #include "view/room_builder.h"
 
 #include <algorithm>
-#include <cstring>
 #include <iterator>
 #include <utility>
 
 #include "view/flora.h"
 #include "view/kept_floor.h"
 #include "view/rampart.h"
-#include "view/skin_texture.h"
 #include "view/surroundings.h"
 #include "view/valley.h"
 
 namespace beyond {
-
-void GroundModel::remove(Graphics& graphics) const {
-    for (const int one : {paint, texture}) {
-        if (one) graphics.remove_texture(one);
-    }
-    if (tiles) graphics.remove_block(tiles);
-}
 
 void RoomModel::remove(Graphics& graphics) const {
     for (const int mesh : {relief_mesh, props_mesh, meadow_mesh}) {
@@ -29,6 +20,13 @@ void RoomModel::remove(Graphics& graphics) const {
         if (texture) graphics.remove_texture(texture);
     }
     for (const GroundModel& one : ground) one.remove(graphics);
+}
+
+// The picture and the skin of a floor are here and there.
+size_t RoomModel::bytes() const {
+    size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size();
+    for (const GroundModel& one : ground) bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t));
+    return bytes;
 }
 
 RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves,
@@ -46,10 +44,9 @@ RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const
 RoomBuilder::~RoomBuilder() {
     // It was given up on the way.
     if (model_) model_->remove(graphics_);
-    for (const GroundModel& one : painted_.ground) one.remove(graphics_);
 }
 
-bool RoomBuilder::step() {
+bool RoomBuilder::step(const RoomModel* old) {
     RoomModel& model = *model_;
     switch (stage_) {
         case kRead:
@@ -57,17 +54,20 @@ bool RoomBuilder::step() {
             stage_ = kLowerGround;
             return true;
         case kLowerGround:
-            find_ground(false);
-            stage_ = kUpperGround;
-            return true;
         case kUpperGround:
-            find_ground(true);
-            cells_ = {};
-            stage_ = kGround;
+            if (read_floor(stage_ == kUpperGround, old)) return true;
+            stage_ = stage_ == kUpperGround ? kUpperForm : kLowerForm;
             return true;
-        case kGround:
-            if (!paint_ground()) stage_ = kStones;
+        case kLowerForm:
+        case kUpperForm: {
+            const bool upper = stage_ == kUpperForm;
+            GroundModel& ground = model.ground[upper];
+            if (model.work && model.work->find_form(upper, ground)) return true;
+            if (!ground.is_mostly.empty()) relief_->set_ground(upper, ground.is_mostly, ground.form, leaves_);
+            if (upper) cells_ = {};
+            stage_ = upper ? kStones : kUpperGround;
             return true;
+        }
         case kStones:
             paint_stones();
             stage_ = kRelief;
@@ -98,6 +98,7 @@ bool RoomBuilder::step() {
             }
             model.fires = find_fires(tiles_of(level_, model.index, model.place), model.props);
             light_by_lava(model.lava, model.fires);
+            light_by_windows(model.props, model.fires);
             lay_ponds();
             meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside,
                                                       level_.is_kept() ? Valley::kWoods - KeptFloor::kBottom : 0);
@@ -118,23 +119,43 @@ bool RoomBuilder::step() {
             stage_ = kReliefMesh;
             return true;
         case kReliefMesh:
-            model.relief_mesh = graphics_.add_mesh(model.relief.corners.data(), model.relief.corners.size() / 4);
-            model.relief.corners = {};
+            model.shown = {model.place.columns, model.place.rows, model.left, model.top};
+            model.shown.add(model.relief);
+            model.relief_mesh = send(model.relief.corners);
             stage_ = kSceneryMesh;
             return true;
         case kSceneryMesh:
-            model.props_mesh = graphics_.add_mesh(model.props.corners.data(), model.props.corners.size() / 4);
-            model.props.corners = {};
+            model.shown.add(model.props);
+            model.props_mesh = send(model.props.corners);
             stage_ = kMeadowMesh;
             return true;
         case kMeadowMesh:
-            if (!model.meadow.corners.empty()) model.meadow_mesh = graphics_.add_mesh(model.meadow.corners.data(), model.meadow.corners.size() / 4);
-            model.meadow.corners = {};
+            if (!model.meadow.corners.empty()) model.meadow_mesh = send(model.meadow.corners);
+            stage_ = kFloors;
+            return true;
+        case kFloors:
+            if (model.work && model.work->step(model.ground)) return true;
+            model.work.reset();
             stage_ = kDone;
             return true;
         case kDone: break;
     }
     return false;
+}
+
+// For a room with this many tiles, which is as large as a picture. Longer ones take longer.
+float RoomBuilder::takes() const {
+    constexpr float kTiles = 1024;
+    constexpr float kStages[] = {300, 60, 120, 60, 120, 300, 80, 80, 80, 50, 80, 80, 80, 20, 400, 0};
+    return kStages[stage_] * static_cast<float>(model_->place.columns * model_->place.rows) / kTiles;
+}
+
+// The graphics processor has them from now on.
+int RoomBuilder::send(std::vector<Corner>& corners) {
+    const int mesh = graphics_.add_mesh(corners.data(), corners.size() / 4);
+    model_->corners += corners.size();
+    std::vector<Corner>().swap(corners);
+    return mesh;
 }
 
 // What hangs on walls, what grows out of them, then the pillars before them and the frames of doors, one after the other. False if nothing was
@@ -210,28 +231,53 @@ void RoomBuilder::read_tiles() {
     relief_ = std::make_unique<ReliefBuilder>(model_->grid, level_.stairs_of(model_->index), model_->place.is_outdoors);
 }
 
-void RoomBuilder::find_ground(bool upper) {
-    GroundPlan ground = read_ground(sheet_, pictures_, tiles_of(level_, model_->index, model_->place), cells_, upper, model_->floor * 64 + model_->index);
-    if (ground.empty()) return;
-    GroundModel &model = model_->ground[upper], &old = painted_.ground[upper];
-    const bool stays = painted_.floors == model_->floors && old.picture.width == ground.width() && old.picture.height == ground.height();
-    if (stays) model = std::exchange(old, {});
+// A part of one of the floors. False when all of it is read.
+bool RoomBuilder::read_floor(bool upper, const RoomModel* old) {
+    if (!reader_) reader_ = std::make_unique<GroundReader>(sheet_, pictures_, cells_, upper, model_->floor * 64 + model_->index);
+    if (reader_->step(tiles_of(level_, model_->index, model_->place))) return true;
+    GroundPlan ground = reader_->take();
+    reader_.reset();
+    if (!ground.empty()) find_ground(upper, std::move(ground), old);
+    return false;
+}
+
+void RoomBuilder::find_ground(bool upper, GroundPlan ground, const RoomModel* old) {
+    GroundModel& model = model_->ground[upper];
     model.is_whole = ground.bare;
     model.is_mostly = ground.most;
     model.keeps = ground.keeps;
     lay_tiles(model);
-    if (stays) relief_->set_ground(upper, model.is_mostly, find_form(ground, GroundUse(ground)), leaves_);
-    else ground_[upper] = std::make_unique<GroundPainter>(std::move(ground), grit_, leaves_ ? SkinPainter::kBestFine : SkinPainter::kLightFine, !leaves_);
+    // This is the one place that decides whether what was painted before, or is being painted, is still right. Where a wall has been opened one sees more
+    // than before.
+    const GroundModel* const before = old && old->floors == model_->floors ? &old->ground[upper] : nullptr;
+    if (before && (before->paint || (old->work && old->work->plan(upper))) && ground.hides(before->hidden)) {
+        model.hidden = before->hidden;
+        model.form = before->form;
+        return;
+    }
+    model.hidden = ground.hidden;
+    if (!model_->work) model_->work = std::make_unique<GroundWork>(graphics_, grit_, leaves_);
+    model_->work->add(upper, std::move(ground));
 }
 
-static uint64_t sum_of(const Pixels& picture) {
-    uint64_t sum = 1, eight;
-    for (size_t at = 0; at + sizeof eight <= picture.rgba.size(); at += sizeof eight) {
-        std::memcpy(&eight, &picture.rgba[at], sizeof eight);
-        sum = (sum ^ eight) * 0x9E3779B97F4A7C15u;
-        sum ^= sum >> 29;
+std::unique_ptr<RoomModel> RoomBuilder::take(RoomModel* old) {
+    for (const bool upper : {false, true}) {
+        GroundModel& ground = model_->ground[upper];
+        if (!old || ground.is_mostly.empty() || ground.paint) continue;
+        const GroundPlan* const plan = model_->work ? model_->work->plan(upper) : nullptr;
+        if (!plan && old->work && old->work->plan(upper)) {
+            // It goes on with what is being painted.
+            if (!model_->work) model_->work = std::make_unique<GroundWork>(graphics_, grit_, leaves_);
+            model_->work->take(upper, *old->work);
+        }
+        const Pixels& before = old->ground[upper].picture;
+        const bool is_begun = model_->work && model_->work->shows_part(upper), is_done = before.width == model_->place.columns * kTile && before.height == model_->place.rows * kTile;
+        if (!is_begun && !is_done) continue;
+        ground.take(old->ground[upper]);
+        // Where it is not right any more, it is good enough until there is something new.
+        if (plan) ground.leave_out(graphics_, *plan);
     }
-    return sum;
+    return std::move(model_);
 }
 
 // The tiles that show nothing else as one block, a long quad for all that lie side by side.
@@ -257,42 +303,6 @@ void RoomBuilder::lay_tiles(GroundModel& model) {
         model.tiles = graphics_.add_block();
         graphics_.fill_block(model.tiles, corners.data(), static_cast<int>(corners.size() / 4));
     }
-}
-
-// False if nothing was left to do.
-bool RoomBuilder::paint_ground() {
-    for (const bool upper : {false, true}) {
-        if (!ground_[upper]) continue;
-        GroundModel& model = model_->ground[upper];
-        if (ground_[upper]->step()) {
-            send_ground(*ground_[upper], model);
-            return true;
-        }
-        model.picture = ground_[upper]->take_picture();
-        model.skin = ground_[upper]->take_skin();
-        model.sum = sum_of(model.picture);
-        relief_->set_ground(upper, model.is_mostly, ground_[upper]->form(), leaves_);
-        ground_[upper].reset();
-        sent_ = 0;
-        return true;
-    }
-    return false;
-}
-
-// The graphics processor gets each strip as soon as it is painted. A whole one of ten million bytes would hold up a picture.
-void RoomBuilder::send_ground(const GroundPainter& painter, GroundModel& model) {
-    const int last = painter.finished(), first = std::exchange(sent_, last);
-    if (last <= first) return;
-    const GroundSkin& skin = painter.skin();
-    const Pixels& picture = painter.picture();
-    if (!model.paint) {
-        model.paint = graphics_.add_empty_texture(picture.width, picture.height, false);
-        model.texture = graphics_.add_empty_texture(skin.width, skin.height, !leaves_);
-    }
-    graphics_.fill_texture(model.texture, first, last - first, skin.row(first));
-    // The first of the rows of texels on a line makes that line.
-    const int fine = skin.width / picture.width, line = (first + fine - 1) / fine, lines = (last + fine - 1) / fine - line;
-    if (lines > 0) graphics_.fill_texture(model.paint, line, lines, &picture.rgba[static_cast<size_t>(line * picture.width * 4)]);
 }
 
 // The first gap in the walls near the southern edge. A wide one is no door.

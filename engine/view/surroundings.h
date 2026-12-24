@@ -3,6 +3,7 @@
 // (grove.h). It becomes a part of the model, so the scene lights and draws it like the rest.
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "view/grove_looks.h"
@@ -31,6 +32,7 @@ private:
 
     const PlantSight sight_;
     int step_ = 0;
+    std::unique_ptr<WoodsBuilder> woods_;                // while the trees grow
     std::vector<GroveTree> trees_;                       // all of them
     std::vector<const GroveTree*> models_;               // and those that have every leaf
     std::vector<Corner> leaves_[3][kLobeVariants], stem_;  // of which they are made

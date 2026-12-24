@@ -34,64 +34,67 @@ Distance DistantView::place_around() const {
     return place;
 }
 
+const DistantView::Cell* DistantView::find(int column, int row) const {
+    const auto found = std::find_if(cells_.begin(), cells_.end(), [&](const Cell& cell) { return cell.column == column && cell.row == row; });
+    return found == cells_.end() ? nullptr : &*found;
+}
+
+const DistantView::Cell& DistantView::cell_at(int column, int row) {
+    if (const Cell* const known = find(column, row)) return *known;
+    Cell& cell = cells_.emplace_back(Cell{column, row, {}});
+    add_distant(cell.patches, place_, column, row);
+    return cell;
+}
+
 void DistantView::build(const Part& part) {
-    std::vector<Cell> cells;
-    std::vector<Corner> corners, glowing;
+    const Part around = {part.left - 1, part.right + 1, part.top - 1, part.bottom + 1};
+    cells_.erase(std::remove_if(cells_.begin(), cells_.end(), [&](const Cell& cell) { return !around.has(cell.column, cell.row); }), cells_.end());
+    std::vector<Corner> corners;
     for (int row = part.top; row <= part.bottom; row++) {
         // From both ends to the middle
         for (int i = 0; i <= part.right - part.left; i++) {
-            const int column = i % 2 ? part.right - i / 2 : part.left + i / 2;
-            const auto known = std::find_if(cells_.begin(), cells_.end(), [&](const Cell& cell) { return cell.column == column && cell.row == row; });
-            Cell cell{column, row, {}};
-            if (known != cells_.end()) cell = std::move(*known);
-            else add_distant(cell.mesh, place_, column, row, fine_);
-            corners.insert(corners.end(), cell.mesh.solid.begin(), cell.mesh.solid.end());
-            glowing.insert(glowing.end(), cell.mesh.glow.begin(), cell.mesh.glow.end());
-            cells.push_back(std::move(cell));
+            const std::vector<Corner>& patches = cell_at(i % 2 ? part.right - i / 2 : part.left + i / 2, row).patches;
+            corners.insert(corners.end(), patches.begin(), patches.end());
         }
     }
     if (mesh_) graphics_.remove_block(mesh_);
-    solid_ = static_cast<uint32_t>(corners.size() / 4);
-    glowing_ = static_cast<uint32_t>(glowing.size() / 4);
-    corners.insert(corners.end(), glowing.begin(), glowing.end());
-    mesh_ = corners.empty() ? 0 : graphics_.add_mesh(corners.data(), corners.size() / 4);
-    cells_ = std::move(cells);
+    patches_ = static_cast<uint32_t>(corners.size() / 4);
+    mesh_ = corners.empty() ? 0 : graphics_.add_mesh(corners.data(), patches_);
     part_ = part;
+}
+
+// Each cell takes half a millisecond on a PC, so those that come next are made before, one with a picture.
+void DistantView::look_ahead() {
+    for (int row = part_.top - 1; row <= part_.bottom + 1; row++) {
+        for (int column = part_.left - 1; column <= part_.right + 1; column++) {
+            if (!find(column, row)) return static_cast<void>(cell_at(column, row));
+        }
+    }
 }
 
 bool DistantView::draw(const Frame& frame) {
     const float walls = frame.lighting.between_walls();
     const Distance place = place_around();
     if (walls <= 0 || place == Distance::kNone || !shaders_.has(ShaderSet::kDistant)) return false;
-    if (place != place_ || fine_ != shaders_.have_all()) close();
+    if (place != place_) close();
     place_ = place;
-    fine_ = shaders_.have_all();
     const Part part = part_of(frame.camera);
-    if (!(part == part_)) build(part);
+    if (part == part_) look_ahead();
+    else build(part);
     if (!mesh_) return false;
 
     constexpr float kDeep = 110, kLeast = 0.22f;  // so far down two thirds of it are lost in the air, and what is left around a dark room
     const float open = kLeast + (1 - kLeast) * frame.lighting.open(), flash = place == Distance::kCastle ? 1 + 1.5f * Night::far(frame.time) : 1;
-    const DistantLight& light = light_of(place);
     graphics_.set_matrix(Graphics::kView, frame.camera.ground());
     graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
     graphics_.set_matrix(Graphics::kWorld, {});
     graphics_.set_shader(shaders_[ShaderSet::kDistant]);
-    const TiltedCamera::Way eye = frame.camera.eye();
     Look(graphics_, shaders_, frame).put_back();
-    put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
-    put(graphics_, "Above", light.sky * flash);
-    put(graphics_, "Aside", light.sun * flash);
-    put(graphics_, "Moves", {frame.time, place == Distance::kClouds ? 16.0f : 0.0f});
-    put(graphics_, "Seen", {1 / kDeep, walls * open, 0});
-    graphics_.set_blending(false);
-    graphics_.draw_mesh(mesh_, 0, solid_, graphics_.plain().texture);
-    graphics_.set_blending(true);
-    if (glowing_ && !frame.kinds) {
-        graphics_.set_blend_factors(2, 2, 1, 2);
-        put(graphics_, "Seen", {1 / kDeep, walls * open, 1});
-        graphics_.draw_mesh(mesh_, solid_, glowing_, graphics_.plain().texture);
-    }
+    put(graphics_, "Moves", {frame.time, place == Distance::kClouds ? 16.0f : 0.0f, flash});
+    put(graphics_, "Seen", {1 / kDeep, walls * open});
+    graphics_.set_blend_factors(2, 6, 1, 6);
+    graphics_.draw_mesh(mesh_, 0, patches_, graphics_.plain().texture);
+    graphics_.set_blend_factors(5, 6, 2, 6);
     graphics_.set_shader(-1);
     return true;
 }

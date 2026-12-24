@@ -3,6 +3,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/sculpted.h"
 
 namespace beyond {
 
@@ -10,102 +11,118 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-// A small house for the dead: two pillars before a dark chamber, a roof with a shield on it, and three steps
+// A small house for the dead. Two pillars stand beside its dark door, a slab with a round sign lies over it, and steps lead up to it.
 void add_vault(Modeller& to) {
-    const Paint light{1, 13, Matter::kStone, 0.7}, mid{2, 2, Matter::kStone, 0.84}, roof{2, 2, Matter::kStone, 0.94}, shade{2, 18, Matter::kStone}, dark{12, 14, Matter::kStone, 0.7};
-    to.block({0.8, 2.6, 0}, {31.2, 22.6, 4.8}, 0.6, shade);
-    to.block({2.6, 27, 0}, {29.4, 32, 1.8}, 0.7, shade);
-    to.block({4, 24, 0}, {28, 29, 3.3}, 0.7, mid);
-    to.block({5.4, 21, 0}, {26.6, 25.8, 4.8}, 0.7, shade);
-    for (const double x : {1.4, 25.6}) to.block({x, 3.4, 4.6}, {x + 5, 18.6, 16.4}, 0.6, shade);
-    to.block({6, 3.4, 4.6}, {26, 6, 16.4}, 0.5, dark);
-    to.block({6.2, 6, 4.7}, {25.8, 21, 5}, 0.2, dark);
-    // Two doors of stone stand open in it.
-    for (const double side : {-1.0, 1.0}) {
-        to.block({side < 0 ? 6.6 : 23.4, 12, 5}, {side < 0 ? 8.6 : 25.4, 19, 15.8}, 0.4, mid);
-        to.turned(16 + side * 12.2, 19.6, {{3.2, 4.4}, {3.2, 5.6}, {2.4, 6.4}, {2.6, 10}, {2.3, 14.4}, {3, 15.2}, {3, 16.2}, {0.1, 16.3}}, mid);
+    const Paint light{2, 0, Matter::kStone, 0.86}, mid{9, 0, Matter::kStone, 0.94}, shade{1, 0, Matter::kStone}, lintel{8, 10, Matter::kStone}, dark{8, 13, Matter::kStone, 0.8}, black{8, 24, Matter::kStone, 0.6};
+    constexpr double kRoof = 20, kFloor = 5;
+    // Steps, from the lowest up
+    to.block({3, 24, 0}, {29, 31, 1.7}, 0.6, shade);
+    to.rod({{{3.6, 30.4, 1.5}, 0.45}, {{28.4, 30.4, 1.5}, 0.45}}, mid);
+    to.block({7.2, 8, 0}, {24.8, 26.4, kFloor}, 0.6, shade);
+    to.rod({{{7.8, 25.9, kFloor - 0.3}, 0.5}, {{24.2, 25.9, kFloor - 0.3}, 0.5}}, mid);
+    to.block({7.8, 8, kFloor - 1}, {24.2, 25, kFloor + 0.1}, 0.2, black);
+    to.block({7.4, 7.6, 4}, {24.6, 9.6, 18}, 0.4, dark);
+    for (const double x : {4.0, 28.0}) {
+        const auto add_block = [&](double wide, double north, double south, double low, double high, const Paint& paint) { to.block({x - wide, north, low}, {x + wide, south, high}, 0.7, paint); };
+        add_block(3, 9, 26.2, 0, 4.4, shade);
+        to.rod({{{x - 2.5, 25.7, 4.1}, 0.5}, {{x + 2.5, 25.7, 4.1}, 0.5}}, mid);
+        add_block(2.8, 9, 22.6, 4, 7.6, shade);
+        to.rod({{{x - 2.3, 22.1, 7.3}, 0.5}, {{x + 2.3, 22.1, 7.3}, 0.5}}, mid);
+        // The pillar: its foot is darker than the rest, and both have a panel in a pale frame.
+        add_block(3.4, 7.6, 19.4, 4, 20.8, mid);
+        Modeller front = to.upright({x, 19.4, 20.8});
+        front.block({-3.3, 10.4, -0.6}, {3.3, 17.4, 0.5}, 0.5, shade);
+        front.cord(rounded(-2.5, 11.4, 2.5, 16.4, 0.5), 0.5, 0.3, mid);
+        front.cord(rounded(-2.6, 1, 2.6, 9.6, 0.8), 0.1, 0.42, light);
+        const Outline top = softened({{x - 2.7, 17.2}, {x - 2.7, 8.6}, {x + 2.7, 8.6}, {x + 2.7, 17.2}, {x, 18.6}});
+        to.cord(top, 20.8, 0.5, light);
     }
-    to.block({0, 1.6, 16}, {32, 21.6, 18.4}, 0.8, roof);
-    to.tapered({1.6, 3, 30.4, 20.2, 18.2}, {4.4, 5.2, 27.6, 18, 20.6}, 0.7, mid);
-    const Outline shield = oval({16, 11.6}, 7.8, 4.7, 18);
-    to.plate(shield, {16, 11.6}, 20.4, 21.3, 0.5, shade);
-    to.cord(shield, 21, 0.6, light);
-    for (const double side : {-1.0, 1.0}) to.rod({{{16 + side * 3.4, 8.8, 21.4}, 0.5}, {{16, 11.7, 21.6}, 0.6}, {{16 - side * 3.4, 14.6, 21.4}, 0.5}}, mid);
+    // The slab: its corners are pale around the sign.
+    to.block({7.3, 7.8, 15.8}, {24.7, 19.6, kRoof - 0.8}, 0.5, lintel);
+    to.block({7.3, 7.8, 17.6}, {24.7, 19.2, kRoof}, 0.6, light);
+    const Dot middle{16, drawn_line(5.4, kRoof)};
+    to.plate(oval(middle, 8, 5.2, 24), middle, kRoof - 0.2, kRoof + 0.7, 0.5, mid);
+    to.plate(oval(middle, 6.4, 3.9, 22), middle, kRoof + 0.6, kRoof + 0.8, 0.1, shade);
+    to.plate(oval(middle, 5.8, 3.4, 22), middle, kRoof + 0.6, kRoof + 1.3, 0.5, mid, 0.5);
 }
 
-// A coffin of stone with an arched lid. In its field lies what else belongs to the grave.
-void add_coffin(Modeller& to) {
-    const Paint light{1, 3, Matter::kStone, 0.6}, stone{6, 6, Matter::kStone, 0.76}, lid{6, 6, Matter::kStone, 0.84}, inner{10, 14, Matter::kStone, 1, 1}, dark{3, 10, Matter::kStone, 0.8};
-    to.block({0.8, 2.8, 0}, {31.2, 32, 2.2}, 0.8, stone);
-    to.block({2.6, 4.8, 2}, {29.4, 27.4, 8.4}, 0.8, inner);
-    // Four pillars at its corners
-    for (const double y : {6.4, 26.2}) {
-        for (const double x : {4.4, 27.6}) to.turned(x, y, {{2.2, 2}, {2.2, 3}, {1.5, 3.6}, {1.5, 7}, {2, 7.6}, {2, 8.4}, {0.1, 8.5}}, stone);
+// A tomb. A frame of stone goes around it, and an arch lies on it around the field for what the dead shall have.
+void add_tomb(Modeller& to) {
+    const Paint white{1, 3, Matter::kStone}, stone{11, 2, Matter::kStone, 0.9}, field{11, 1, Matter::kStone, 0.72, 0.95}, dark{11, 0, Matter::kStone, 0.8};
+    constexpr double kTop = 10.6;
+    const auto at = [](double x, double row) { return Dot{x, drawn_line(row, kTop + 0.6)}; };
+    to.block({0.5, 4, 0}, {31.5, 31, 9}, 0.8, stone);
+    to.block({4, 3, 7}, {28, 28.4, 9.6}, 0.4, dark);
+    // Its frame: a rail on each side, and one before it
+    for (const double x : {0.6, 27.8}) {
+        to.block({x, 5, 8.4}, {x + 3.6, 30.8, kTop + 0.3}, 0.8, stone);
+        to.block({x + 0.7, 5.6, kTop}, {x + 2.9, 8, kTop + 0.6}, 0.4, white);
     }
-    const Outline arch = softened({{2.4, 28.2}, {2.4, 11}, {4.6, 6.6}, {9.4, 3.8}, {16, 3}, {22.6, 3.8}, {27.4, 6.6}, {29.6, 11}, {29.6, 28.2}}, 2);
-    to.plate(arch, {16, 16}, 8.4, 11.2, 0.9, lid);
-    const Outline field = softened({{6.4, 25.2}, {6.4, 13.4}, {9, 9.6}, {16, 7.8}, {23, 9.6}, {25.6, 13.4}, {25.6, 25.2}}, 2);
-    to.plate(field, {16, 17}, 11, 11.3, 0.1, inner);
-    to.cord(field, 11.4, 0.6, light);
-    // The step before it has the sign of the house.
-    to.block({8.4, 27.6, 0}, {23.6, 32, 5}, 0.8, stone);
-    Modeller front = to.upright({0, 32, 5});
-    front.plate(rounded(10.6, 1, 21.4, 4.6, 0.8), {16, 2.8}, -0.2, 0.3, 0.1, dark);
-    front.plate({{16, 1.2}, {18.4, 2.8}, {16, 4.4}, {13.6, 2.8}}, {16, 2.8}, 0.2, 0.9, 0.3, light);
+    to.block({0.6, at(16, 23.8).y, 8.4}, {31.4, 31, kTop + 0.3}, 0.8, stone);
+    // The lid, round at its head
+    std::vector<Dot> left;
+    for (const Dot& dot : {Dot{5.4, 22.7}, {5.4, 5.6}, {7.4, 2.8}, {11, 1.1}}) left.push_back(at(dot.x, dot.y));
+    to.plate(softened(mirrored(left, 16)), at(16, 12), 8.6, kTop + 0.6, 0.6, stone);
+    left.clear();
+    for (const Dot& dot : {Dot{6.9, 22.8}, {6.9, 14}, {8.4, 12.2}, {11.4, 10.4}}) left.push_back(at(dot.x, dot.y));
+    to.plate(softened(mirrored(left, 16)), at(16, 16), kTop, kTop + 0.65, 0.1, field);
+    // The arch is thick over the middle, and ends at both sides in a point.
+    const auto knot = [&](double x, double row, double thick) { return Modeller::Knot{{x, at(x, row).y, kTop + 0.7}, thick}; };
+    to.rod({knot(6, 14.8, 0.3), knot(6.3, 12.6, 0.7), knot(8, 10.6, 0.95), knot(11.4, 8.9, 1.1), knot(16, 8.3, 1.2), knot(20.6, 8.9, 1.1), knot(24, 10.6, 0.95), knot(25.7, 12.6, 0.7), knot(26, 14.8, 0.3)}, white);
+    for (const double x : {8.8, 23.2}) to.ball({x, at(x, 5.4).y, kTop + 0.5}, {0.5, 0.6, 0.3}, dark);
+    // The step before it, with a pale line that goes up and over it
+    Modeller front = to.upright({0, 31, kTop});
+    front.block({8.8, 1, -1}, {23.2, 10.4, 0.9}, 0.6, stone);
+    front.block({10, 4.2, 0.7}, {22, 7.6, 1}, 0.2, dark);
+    front.block({11.8, 6, 0.8}, {20.2, 8.6, 1.5}, 0.4, field);
+    front.rod({{{1, 7.8, 0.2}, 0.55}, {{7.6, 7.8, 0.4}, 0.6}, {{8.5, 6, 0.9}, 0.6}, {{8.6, 2.6, 1}, 0.6}, {{9.8, 1.2, 1.1}, 0.6}, {{22.2, 1.2, 1.1}, 0.6}, {{23.4, 2.6, 1}, 0.6}, {{23.5, 6, 0.9}, 0.6}, {{24.4, 7.8, 0.4}, 0.6}, {{31, 7.8, 0.2}, 0.55}}, white);
 }
 
-// He still hangs in his chains.
+// One who was forgotten: he hangs by his arms, in front of a hollow in the wall.
 void add_prisoner(Modeller& to) {
-    const Paint bone{13, 6, Matter::kBone, 0.86}, shade{9, 13, Matter::kBone}, dark{3, 1, Matter::kStone, 0.55}, iron{3, 2, Matter::kIron}, rim{3, 2, Matter::kStone};
-    // A hollow in the wall, with a worn edge
-    const Outline hollow = softened({{8.2, 22}, {7.4, 14}, {8, 6.6}, {11.4, 3.6}, {20.6, 3.6}, {24, 6.6}, {24.6, 14}, {23.8, 22}}, 2);
+    const Paint bone{15, 6, Matter::kBone, 0.94}, shade{11, 17, Matter::kBone}, dark{7, 22, Matter::kStone, 0.12}, iron{3, 2, Matter::kIron}, rim{3, 2, Matter::kStone};
+    const Outline hollow = softened({{8.4, 22}, {8, 14}, {8.4, 6.6}, {11.4, 2.8}, {20.6, 2.8}, {23.6, 6.6}, {24, 14}, {23.6, 22}}, 2);
     to.plate(hollow, {16, 13}, 0, 0.3, 0.1, dark);
     to.cord(hollow, 0.3, 0.8, rim);
     for (const double side : {-1.0, 1.0}) {
         const auto x = [&](double far) { return 16 + side * far; };
-        for (int i = 0; i < 3; i++) to.cord(oval({x(12.6 + (i % 2) * 0.5), 3.6 + i * 1.7}, i % 2 ? 0.6 : 1, 1.2, 8), 1.2, 0.3, iron);
-        to.cord(oval({x(12.6), 8.6}, 1.7, 1.2, 10), 1.5, 0.55, iron);
-        add_bone(to, {x(6), 13.6, 1.2}, {x(10.6), 17.6, 1.4}, 0.8, bone);
-        add_bone(to, {x(10.8), 17, 1.5}, {x(12.6), 9.4, 1.6}, 0.7, bone);
-        for (int i = 0; i < 3; i++) to.rod({{{x(12.2 + i * 0.6), 7.6, 1.6}, 0.35}, {{x(11.6 + i * 1.1), 5.6, 2}, 0.26}}, bone);
+        // His arm hangs from a ring, and his hand below it.
+        to.cord(oval({x(8.6), 2.6}, 1.5, 1.4, 10), 1.3, 0.4, iron);
+        add_bone(to, {x(9.2), 4, 1.3}, {x(13.8), 9.4, 1.5}, 0.9, bone);
+        to.rod({{{x(14.6), 11.4, 1.2}, 0.7}, {{x(12.4), 11.6, 2.2}, 0.75}, {{x(10.2), 12.8, 1.4}, 0.4}}, bone);
+        to.rod({{{x(14.6), 13, 1.2}, 0.6}, {{x(12.6), 15, 2.2}, 0.75}, {{x(9.4), 16.4, 1.4}, 0.4}}, bone);
+        to.rod({{{x(14.9), 15.6, 1.2}, 0.6}, {{x(13.6), 17.6, 2}, 0.7}, {{x(11.2), 18.6, 1.4}, 0.4}}, bone);
+        to.ball({x(6.4), 9.6, 1.4}, {1.1, 1.6, 1}, bone);
     }
-    for (int i = 0; i < 5; i++) to.ball({16, 14 + i * 1.8, 1.4}, {0.9, 0.8, 0.8}, shade);
-    for (int i = 0; i < 4; i++) {
-        const double y = 14.4 + i * 1.8, far = 5.6 - i * 0.7;
-        for (const double side : {-1.0, 1.0}) {
-            to.rod({{{16 + side * 0.8, y, 2.2}, 0.5}, {{16 + side * far * 0.7, y - 0.2, 2.8}, 0.6}, {{16 + side * far, y + 1, 1.4}, 0.4}}, bone);
-        }
+    for (int i = 0; i < 4; i++) to.ball({16, 14.6 + i * 1.9, 1.4}, {0.9, 0.8, 0.8}, shade);
+    for (int i = 0; i < 3; i++) {
+        const double y = 14.8 + i * 2.2, far = 5.8 - i * 0.6;
+        for (const double side : {-1.0, 1.0}) to.rod({{{16 + side * 0.8, y + 0.4, 2.2}, 0.6}, {{16 + side * far * 0.7, y, 2.8}, 0.75}, {{16 + side * far, y - (i ? 0.4 : 1.4), 1.4}, 0.5}}, bone);
     }
-    add_skull(looking_up(to, {16, 8.6, 1.4}), {0, 0, 0}, 4.2, {bone, shade, dark});
+    add_skull(looking_up(to, {16, 8, 1.4}), {0, 0, 0}, 4.6, {bone, shade, dark, true});
 }
 
-// A niche with an arch over it. A skull looks out.
+// A smooth arch with a pale line along its inner edge. Webs hang in the hollow below it, and a skull lies on its ledge.
 void add_niche(Modeller& to) {
-    const Paint stone{8, 2, Matter::kStone, 0.9}, light{12, 4, Matter::kStone, 0.76}, shade{2, 12, Matter::kStone}, dark{12, 8, Matter::kStone, 0.6}, bone{14, 17, Matter::kBone, 0.76};
-    to.plate(softened({{7, 21.4}, {7, 10}, {10, 7}, {22, 7}, {25, 10}, {25, 21.4}}, 1), {16, 14}, 0, 0.3, 0.1, dark);
-    add_skull(looking_up(to, {16, 15, 1.2}), {0, 0, 0}, 4.4, {bone, stone, dark});
+    const Paint stone{12, 2, Matter::kStone, 0.94}, light{12, 4, Matter::kStone}, shade{3, 11, Matter::kStone}, dark{7, 12, Matter::kStone, 0.3}, web{11, 10, Matter::kCloth}, bone{15, 18, Matter::kBone};
+    to.plate(softened({{6.4, 22}, {6.4, 9}, {10, 5.6}, {22, 5.6}, {25.6, 9}, {25.6, 22}}, 1), {16, 14}, 0, 0.3, 0.1, dark);
     for (const double side : {-1.0, 1.0}) {
-        const auto stone_from = [&](double near, double far, double top, double bottom, double out, const Paint& paint) {
-            to.block({16 + std::fmin(side * near, side * far), top, -1}, {16 + std::fmax(side * near, side * far), bottom, out}, 0.7, paint);
-        };
-        stone_from(8.8, 14.4, 16.6, 21.6, 2.4, shade);
-        stone_from(9, 13.8, 12, 16.8, 2.1, stone);
-        stone_from(8.8, 14.4, 8.4, 12.2, 2.4, shade);
-        // A bone leans in each of its corners.
-        add_bone(to, {16 + side * 7.2, 12.4, 1}, {16 + side * 6.2, 20, 1.6}, 0.6, stone);
+        const auto x = [&](double far) { return 16 + side * far; };
+        to.rod({{{x(4), 7, 0.6}, 0.3}, {{x(5), 9.4, 1.2}, 0.7}, {{x(4.4), 11.6, 0.8}, 0.15}}, web);
+        to.rod({{{x(1), 7, 0.6}, 0.2}, {{x(2.4), 8.8, 1}, 0.35}, {{x(5), 9, 1}, 0.3}, {{x(7.6), 11.4, 0.6}, 0.2}}, web);
     }
-    // The stones of its arch, each wider at its top
-    for (const int i : {-2, 2, -1, 1, 0}) {
-        const auto at = [&](double turn, double far) { return Dot{16 + std::sin(turn) * far * 1.12, 13 - std::cos(turn) * far}; };
-        const double middle = i * 0.6, half = 0.28;
-        const Outline around = {at(middle - half, 6.6), at(middle - half, 10.4), at(middle, i ? 10.8 : 11.6), at(middle + half, 10.4), at(middle + half, 6.6)};
-        to.plate(around, at(middle, 8.6), -0.5, i ? 2.6 : 3.4, 0.6, i % 2 ? stone : i ? shade : light);
-    }
-    to.block({1, 20.6, -1}, {31, 23.2, 4.4}, 0.8, stone);
+    // It has a joint on each side where it begins to go down.
+    Arch arch(to, {{3.8, 21}, {3.8, 13.8}, {4.2, 8.6}, {8.6, 4.4}, {16, 4}, {23.4, 4.4}, {27.8, 8.6}, {28.2, 13.8}, {28.2, 21}}, false, 0, 3.5);
+    arch.body(stone);
+    arch.line(1.9, 6.1, -0.15, 0.6, light);
+    for (const double where : {3.0, 5.0}) arch.joint(where, dark);
+    // Its ledge is made of five stones.
+    for (const auto& [from, until] : {Dot{0.6, 5.9}, {6, 11.9}, {12, 20}, {20.1, 26}, {26.1, 31.4}}) to.block({from, 20.8, -1}, {until, 23.6, from < 1 || until > 31 ? 4 : 3.6}, 0.35, until > 12 && from < 20 ? stone : shade);
+    add_skull(looking_up(to, {16, 16.4, 2}), {0, 0, 0}, 3.9, {bone, stone, dark, true});
 }
 
 }  // namespace
 
-const FloorModels kCatacombsModels{{add_skull_slab, add_vault, add_coffin, add_pedestal}, {add_prisoner, add_niche}};
+const FloorModels kCatacombsModels{{add_skull_slab, add_vault, add_tomb, add_pedestal}, {add_prisoner, add_niche}};
 
 }  // namespace beyond

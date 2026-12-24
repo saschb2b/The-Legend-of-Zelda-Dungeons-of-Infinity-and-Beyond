@@ -102,7 +102,7 @@ bool Effects::watch_shocker(Sight& sight) {
     middle.depth.row = 4;
     if (shocks) {
         const Colour& colour = is_jelly ? kElectric : kYellow;
-        show_light(middle, 19, colour, 0.22f);
+        show_light(middle, 17, colour, 0.10f);
         if (now(sight, 5)) crackle(middle, 9, 9, colour);
     }
     return watch_enemy(sight);
@@ -112,7 +112,7 @@ bool Effects::watch_shocker(Sight& sight) {
 void Effects::shock_player(const Sight& sight) {
     Particle middle = over(sight, sight.instance->x, sight.foot, 11);
     middle.depth.row = 6;
-    show_light(middle, 24, kElectric, 0.30f);
+    show_light(middle, 22, kElectric, 0.14f);
     if (now(sight, 3)) crackle(middle, 9, 12, chance() < 0.6f ? kElectric : kYellow);
 }
 

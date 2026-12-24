@@ -27,7 +27,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture)
     : world_(world), drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(drawing.graphics), rooms_(world, drawing.graphics),
       games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_), stairwell_(drawing.graphics, shaders_, world, rooms_),
       effects_(world, drawing, rooms_, lighting_),
-      scene_(drawing.graphics, shaders_, rooms_),
+      scene_(drawing.graphics, shaders_, rooms_), workshop_(rooms_, scene_.plants(), scene_.skins()),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), wanted_(world.memory.names.number("NovaHDView")),
       wanted_quality_(world.memory.names.number("NovaHDQuality")), blur_(world.memory.names.number("NovaHDBlur")),
       room_(world.memory.names.number("CurrentRoomIndex")), camera_x_(world.memory.names.number("X")),
@@ -67,26 +67,29 @@ void HdView::rest(bool covers, bool is_used) {
     is_covered_ = is_covered_ || covers;
 }
 
-// A player's own choice counts at once, and so does another size of the window. That of the program only changes on the way from one
-// room to another or behind a page.
+// A player's own choice counts at once. That of the program only changes on the way from one room to another or behind a page: another one needs all
+// canvases and many models anew. So whoever turns his phone only gets other pixels.
 HdView::Step HdView::next_step(const Size& shown) {
     const int own = std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities), place = rooms_.place(), window = steps_in(shown);
-    const bool begins = !on_ || tested_ || window != window_scale_, is_unseen = place != place_ || is_covered_;
+    const bool begins = !on_ || tested_, is_turned = window != window_scale_, is_unseen = place != place_ || is_covered_;
     place_ = place;
+    sees_page_ = is_covered_;
     tested_ = is_covered_ = false;
     window_scale_ = window;
     choice.be_careful(shaders_.are_slow());
     choice.begin(window, own);
     const Quality quality = next_quality(on_ ? quality_ : shaders_.quality(), choice.best(), own > 0);
     if (is_expecting_) return {quality_, choice.scale()};  // as the title has made it
-    return begins || is_unseen || (own && quality != quality_) ? Step{quality, choice.scale()} : Step{quality_, scale_};
+    if (begins || is_unseen || (own && quality != quality_)) return {quality, choice.scale()};
+    return {quality_, is_turned ? choice.scale() : scale_};
 }
 
 // No picture waits for a shader. So it stays as it is, or begins like the title, until those of the best one are there. Where that is a lesser one
 // because this takes too long, any that is there and still lower is better.
 Quality HdView::next_quality(Quality present, Quality best, bool is_wanted) {
     const bool is_urgent = best < present, has_begun = (on_ || can_draw(present)) && !is_urgent;
-    shaders_.ask_for(has_begun ? present : best, best, is_urgent || is_wanted || !on_ ? ShaderTime::kAtRest : ShaderTime::kMoving);
+    // The flat view in its place is worse than a picture that comes late.
+    shaders_.ask_for(has_begun ? present : best, best, !on_ ? ShaderTime::kCovered : is_urgent || is_wanted ? ShaderTime::kAtRest : ShaderTime::kMoving);
     Quality next = best;
     while (next != present && next != Quality::kSmallest && !can_draw(next)) next = static_cast<Quality>(static_cast<int>(next) - 1);
     return can_draw(next) ? next : present;
@@ -110,7 +113,7 @@ std::string HdView::report() const {
     std::snprintf(text, sizeof text, "the HD-2D view: %s quality, %s, %d x %d pixels shown as %d x %d, measured %.1f milliseconds for a picture",
                   kQualityNames[static_cast<int>(quality_)], own ? "as the player wants" : choice.on() ? "chosen by itself" : "as in every test",
                   fitting_.scene.width, fitting_.scene.height, fitting_.finished.width, fitting_.finished.height, choice.seconds() * 1000);
-    return text;
+    return text + std::string(". ") + workshop_.report();
 }
 
 // How large the game shows the room. It says so from its second picture on.
@@ -125,10 +128,13 @@ Size HdView::shown_size() const {
 
 // The game brings the finished picture to the window through two surfaces of a fixed size, which get as many pixels as that has.
 void HdView::set_detail(Graphics::Detail detail) {
-    graphics_.set_detail(picture_.application_surface(), detail);
+    detail_ = detail;
+    fit(picture_.application_surface());
     Instance* const renderer = world_.first(things_.renderer());
-    graphics_.set_detail(read_whole(renderer ? renderer->find(frame_) : nullptr, 0), detail);
+    fit(read_whole(renderer ? renderer->find(frame_) : nullptr, 0));
 }
+
+void HdView::fit(int surface) { graphics_.set_detail(surface, detail_); }
 
 // The canvases for this, in place of others.
 void HdView::open(Quality quality) {
@@ -139,7 +145,8 @@ void HdView::open(Quality quality) {
     shaders_.choose(quality_);
     rooms_.use_leaves(is_full(quality_));
     scene_.open(quality_);
-    scene_.measure(choice.on());
+    workshop_.clear();
+    workshop_.measure(choice.on());
     choice.look_again();
     effects_.open(quality_, shaders_.noise());
     lens_.open();
@@ -148,6 +155,7 @@ void HdView::open(Quality quality) {
 void HdView::close() {
     is_expecting_ = false;
     rooms_.clear();
+    workshop_.clear();
     lighting_.clear();
     staging_.clear();
     effects_.clear();
@@ -162,11 +170,16 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
     const bool is_wanted = global(wanted_, 0) > 0.5;
     if (is_expecting_ && (!is_wanted || quality_ != quality)) close();
     if (!is_wanted) return false;
+    // Each of these is enough for one picture on a slow device.
     if (!is_expecting_) {
         open(quality);
-        rooms_.learn(rooms);
-        scene_.learn(scene);
         is_expecting_ = true;
+        learnt_ = 0;
+        return true;
+    }
+    if (learnt_ < 2) {
+        if (learnt_++ == 0) rooms_.learn(rooms);
+        else scene_.learn(scene);
         return true;
     }
     expected_ = shown;
@@ -199,6 +212,10 @@ bool HdView::begin_view() {
     scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : 0.15));
     staging_.update(jumped_);
     const Stage& stage = staging_.stage();
+    const Atlas& atlas = scene_.atlas;
+    scene_.draw_plants_for(lighting_.rains());
+    workshop_.work({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + Atlas::kHeight},
+                   stage.hides_rooms() ? Workshop::Sight::kNothing : sees_page_ ? Workshop::Sight::kPage : Workshop::Sight::kRooms);
     scene_.camera.come_near({}, 1);
     scene_.camera.come_near(scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z), stage.near);
     effects_.begin(world_.steps_taken, scene_.camera);
@@ -231,6 +248,7 @@ void HdView::begin_picture() {
     const Step step = next_step(shown);
     if (!on_ && !can_draw(step.quality)) return;  // the flat picture stays a little longer
     if ((!on_ && !is_expecting_) || step.quality != quality_) open(step.quality);
+    is_hidden_ = is_expecting_;
     is_expecting_ = false;
     scale_ = step.scale;
     fitting_ = fit_to(shown, quality_, scale_);
@@ -241,7 +259,7 @@ void HdView::begin_picture() {
     things_.begin();
     const Camera* const camera = world_.cameras.find(world_.room.views[kView].camera);
     const TiltedCamera::Point more = ahead();
-    if (camera) rooms_.update(camera->x + more.x, camera->y + more.y);
+    if (camera) workshop_.begin(camera->x + more.x, camera->y + more.y, staging_.stage().hides_rooms());  // as in the last one
 }
 
 void HdView::before(const Layer& layer) {
@@ -453,6 +471,7 @@ void HdView::end() {
     effects_.end(stands_, pictures_);
     lighting_.guests = effects_.lamps();
     lighting_.update(scene_.camera.x, scene_.camera.y, pictures_, staging_.stage());
+    lighting_.screens.update(stands_, static_cast<double>(pictures_), lighting_.open());
     focus();
     jumped_ = false;
 
@@ -462,7 +481,7 @@ void HdView::end() {
     constexpr int kEvery = 15;  // waiting for the graphics processor costs time by itself
     if (shows_kinds_) {
         draw_picture();
-    } else if (staging_.stage().is_black()) {
+    } else if (staging_.stage().is_black() || is_hidden_) {
         draw_picture();  // it takes no time, and would say nothing about the others
     } else if (choice.unknown()) {
         // The game's first picture is black, so nobody sees that it stays a little longer.
@@ -519,7 +538,7 @@ void HdView::draw_picture() {
         return;
     }
     const Stage& stage = staging_.stage();
-    if (stage.is_black()) {  // the end of the adventure, and the moment between two circles
+    if (stage.is_black() || is_hidden_) {  // the end of the adventure, and the moment between two circles
         darken(1);
         return;
     }
@@ -624,9 +643,13 @@ double HdView::stair() const {
     return on_ && stair.light > 0 ? static_cast<double>(stair.side) * (1 + static_cast<double>(stair.walked)) : 0;
 }
 
-double HdView::mist() const {
+double HdView::light_beside(bool is_beside) const {
+    if (!on_) return 1;
     const Stage& stage = staging_.stage();
-    return on_ && stage.stair.light <= 0 ? static_cast<double>(stage.edges.much) : 0;
+    const Spotlight& spot = stage.spot;
+    const TiltedCamera::Point at = scene_.camera.project(spot.at.x, spot.at.y, spot.at.z);
+    const double way = is_beside ? std::min(at.x, Scene::kWidth - at.x) : std::min(at.y, Scene::kHeight - at.y) / static_cast<double>(spot.high);
+    return static_cast<double>(stage.beside(static_cast<float>(way / std::max(static_cast<double>(spot.reach) * at.size, 1.0))));
 }
 
 void HdView::cover() {

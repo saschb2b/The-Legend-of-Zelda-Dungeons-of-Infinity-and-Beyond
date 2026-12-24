@@ -219,9 +219,24 @@ void Rills::close() {
     models_.clear();
 }
 
-const Rills::Model& Rills::model_of(const RoomModel& room) {
+const Rills::Model* Rills::find(const RoomModel& room) const {
     const auto known = std::find_if(models_.begin(), models_.end(), [&](const Model& model) { return model.serial == room.serial; });
-    if (known != models_.end()) return *known;
+    return known == models_.end() ? nullptr : &*known;
+}
+
+bool Rills::prepare() {
+    if (shaders_.noise().rgba.empty()) return false;
+    bool has_found = false;
+    rooms_.each([&](const RoomModel& room) {
+        if (has_found || room.props.cells.empty() || find(room)) return;
+        model_of(room);
+        has_found = true;
+    });
+    return has_found;
+}
+
+const Rills::Model& Rills::model_of(const RoomModel& room) {
+    if (const Model* const known = find(room)) return *known;
     constexpr size_t kMost = 4;  // rooms
     if (models_.size() == kMost) close();
     Rings rings;

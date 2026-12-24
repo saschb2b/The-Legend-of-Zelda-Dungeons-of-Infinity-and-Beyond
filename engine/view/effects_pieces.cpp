@@ -11,6 +11,13 @@ constexpr float kRound = 6.2832f;
 constexpr float kUpright = static_cast<float>(kSolidRise);  // height of a point for every pixel that an upright picture has it over its foot
 constexpr int kFirstLamp = -1000, kLampNames = 200;         // names of the lamps for a moment (Lamps::add)
 constexpr int kPlates = 40;                                 // shards with a seed from here on are splinters (particle_shaders.h)
+
+// Sparks that all begin in one point are a white fist in their first pictures.
+void go_ahead(Particle& spark, float steps) {
+    spark.x += spark.across * steps;
+    spark.y += spark.down * steps;
+    spark.z += spark.up * steps;
+}
 }  // namespace
 
 void Effects::add_sparks(const Particle& from, int count, float speed, const Colour& colour) {
@@ -22,6 +29,7 @@ void Effects::add_sparks(const Particle& from, int count, float speed, const Col
         spark.across = std::cos(way) * fast;
         spark.down = std::sin(way) * fast * 0.7f;
         spark.up = speed * between(0.3f, 1.35f);
+        go_ahead(spark, between(0, 4));
         spark.weight = 0.16f;
         spark.drag = 0.03f;
         spark.bounce = 0.4f;
@@ -45,6 +53,7 @@ void Effects::add_cold_sparks(const Particle& from, int count, float speed) {
         spark.across = std::cos(way) * fast;
         spark.down = std::sin(way) * fast * 0.7f;
         spark.up = speed * between(-0.1f, 0.9f);
+        go_ahead(spark, between(0, 2));
         spark.weight = 0.08f;
         spark.drag = 0.06f;
         spark.bounce = 0.35f;
@@ -58,8 +67,8 @@ void Effects::add_cold_sparks(const Particle& from, int count, float speed) {
 }
 
 void Effects::add_flash(const Particle& from, float size, int life, const Colour& colour, float strength) {
-    constexpr float kFaint = 0.7f;  // it must not hide who stands in it
-    Particle flash = from;
+    constexpr float kFaint = 0.7f;
+    Particle flash = behind(from, size);
     flash.shape = Particle::kSoftLight;
     flash.light = Particle::kShines;
     flash.size = size;
@@ -67,8 +76,14 @@ void Effects::add_flash(const Particle& from, float size, int life, const Colour
     flash.fades = 1;
     flash.colour = flash.last = colour;
     flash.strength = strength * kFaint;
-    flash.depth.row += 6;
     add(flash);
+}
+
+// Light in the air stands behind whoever is beside it. In front of him it would take his black lines and his colours, by which one knows him.
+Particle Effects::behind(const Particle& from, float size) {
+    Particle light = from;
+    light.depth.row = std::min(light.depth.row, 0.0f) - size;
+    return light;
 }
 
 // One cloud of dust that rolls so far that way.
@@ -302,7 +317,7 @@ void Effects::add_shards(const Particle& middle, int count, float half, const Co
     for (int i = 0; i < most; i++) {
         Particle shard = piece_of(middle, begin + kRound * (static_cast<float>(i) + between(-0.3f, 0.3f)) / static_cast<float>(most), half);
         shard.seed = static_cast<uint8_t>(between(0, kPlates - 1));
-        shard.size = half * (i % kSmall ? between(0.16f, 0.30f) : between(0.34f, 0.46f));
+        shard.size = half * (i % kSmall ? between(0.16f, 0.30f) : between(0.42f, 0.56f));
         shard.shades = shades;
         shard.colour = shard.last = colours[i % 3] * between(0.85f, 1.15f);
         add(shard);
@@ -329,7 +344,7 @@ void Effects::show(Particle particle) {
 }
 
 void Effects::show_light(const Particle& at, float size, const Colour& colour, float strength) {
-    Particle light = at;
+    Particle light = behind(at, size);
     light.shape = Particle::kSoftLight;
     light.light = Particle::kShines;
     light.size = size;
@@ -372,10 +387,10 @@ void Effects::show_stroke(const Particle& from, const Particle& to, float wide, 
             piece.covers = covers;
         }
     };
-    // Light around a thin line that is too bright for a colour. Its edges run out, or it would look like something cut out of paper.
+    // Light around a blade of it in its colour, and in that a line that is too bright for one.
     add_lens(wide * 1.5f, colour * 0.45f, 0, 0);
-    add_lens(wide * 0.75f, colour, 0, 0.7f);
-    add_lens(wide * 0.28f, colour * 0.25f + Colour{0.9f, 0.9f, 0.9f}, 0.25f, 0.8f);
+    add_lens(wide * 0.75f, colour, 0.7f, 0.9f);
+    add_lens(wide * 0.24f, colour * 0.25f + Colour{0.9f, 0.9f, 0.9f}, 0.25f, 0.8f);
 }
 
 // --- Bands -----------------------------------------------------------------------------------------------------------

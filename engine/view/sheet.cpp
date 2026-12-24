@@ -6,6 +6,7 @@
 #include "view/pieces.h"
 #include "view/rails.h"
 #include "view/rims.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
 
@@ -182,6 +183,9 @@ Place place_of(uint32_t tile) {
     const int number = static_cast<int>(tile & kTileNumber);
     return {number % Sheet::kColumns, number / Sheet::kColumns};
 }
+// The walls of the last floor lie apart from the others, in the same order as each of those.
+constexpr int kLastTop = 88, kLastLeft = 118, kLastColumns = 17;
+bool is_last_wall(int column, int row) { return row >= kLastTop && row < kLastTop + kKindRows && column >= kLastLeft && column < kLastLeft + kLastColumns; }
 size_t tile_at(int column, int row) { return static_cast<size_t>(row * Sheet::kColumns + column); }
 size_t index_of(Sheet::Use use, size_t tile) { return static_cast<size_t>(use * kTiles) + tile; }
 
@@ -292,6 +296,7 @@ Matter::Kind matter_of_kind(int kind, int column, int row) {
         return own[column < 46 ? 2 : 3];
     }
     if (column < 70) return Matter::kStone;
+    if (column >= 102 && column < 108 && row >= 4) return own[2] == Matter::kCloth ? Matter::kStone : own[2];  // the ragged edge of a floor over a pit
     if (column < 110) return Matter::kWood;
     if (column == 113 && row < 3) return kind == 2 ? Matter::kIron : kind == kCaves || kind == 9 ? Matter::kWood : Matter::kStone;
     if (column < 113 && row < 4) return Matter::kMarble;
@@ -395,8 +400,14 @@ bool Sheet::is_lower_wall(uint32_t tile) {
     return at.row >= kFloorsTop && at.row < kFloorsBottom && at.column >= 17 && at.column < 34;
 }
 
-uint8_t Sheet::wall_mark(uint32_t tile) {
+int Sheet::wall_kind(uint32_t tile) {
     const Place at = place_of(tile);
+    return is_last_wall(at.column, at.row) ? kLastWalls : (at.row - kFloorsTop) / kKindRows;
+}
+
+uint8_t Sheet::wall_mark(uint32_t tile) {
+    Place at = place_of(tile);
+    if (is_last_wall(at.column, at.row)) at = {at.column - kLastLeft, at.row - kLastTop + kFloorsTop};
     if (!tile || at.row < kFloorsTop || at.row >= kFloorsBottom || at.column >= 34) return WallMark::kNone;
     if (tile & (kTileMirrored | kTileFlipped | kTileTurned)) return WallMark::kWall;
     // Where the sheet has the straight pieces of upper walls and those of lower ones: for each side the first tile, as one looks at it, and

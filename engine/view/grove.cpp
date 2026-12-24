@@ -54,6 +54,7 @@ void Grove::close() {
         }
     }
     page_ = trees_mesh_ = ground_mesh_ = stem_mesh_ = stage_ = step_ = 0;
+    woods_.reset();
     trees_.clear();
     for (std::vector<Corner>* const corners : {&corners_, &rim_corners_, &last_row_[0], &last_row_[1]}) corners->clear();
     crowns_.clear();
@@ -67,6 +68,7 @@ void Grove::close() {
 
 bool Grove::prepare(const Props& room) {
     enum { kShaders, kWoods, kPage, kLeaves, kStem, kPictures, kSmallerOnes, kTrees, kTreesMesh, kGround, kGroundMesh, kDone };
+    if (page_ && graphics_.is_blank(page_)) close();  // lost with the context
     const auto next = [&] {
         stage_++;
         step_ = 0;
@@ -75,7 +77,10 @@ bool Grove::prepare(const Props& room) {
     switch (stage_) {
         case kShaders: add_shaders(); return next();
         case kWoods: {
-            trees_ = Woods::grow(room.trunks);
+            if (!woods_) woods_ = std::make_unique<WoodsBuilder>(room.trunks);
+            if (woods_->step()) return true;
+            trees_ = woods_->take();
+            woods_.reset();
             const std::vector<GroveTree> own = Woods::of_rooms(room.trunks);
             trees_.insert(trees_.end(), own.begin(), own.end());
             std::stable_sort(trees_.begin(), trees_.end(), [](const GroveTree& a, const GroveTree& b) { return a.y < b.y; });
@@ -317,7 +322,7 @@ void Grove::add_tree(const GroveTree& tree) {
     // In the best qualities those in the rooms and beside the way are models.
     if ((tree.of_room || tree.beside) && is_full(quality_)) return;
     const int x = static_cast<int>(tree.x), y = static_cast<int>(tree.y);
-    const double mist = Valley::mist(tree.x, tree.y), own = 0.498 * chance(x, y, 262) + (tree.of_room ? 0.502 : 0), tone = 0.5 + 0.5 * tree.tone;
+    const double mist = Valley::haze(tree.x, tree.y), own = 0.498 * chance(x, y, 262) + (tree.of_room ? 0.502 : 0), tone = 0.5 + 0.5 * tree.tone;
     for (const Knot& at : nets_[tree.look]) {
         const double z = static_cast<double>(at.z) * tree.size;
         corners_.push_back({number(tree.x + static_cast<double>(at.x) * tree.size + tree.leans * z), number(tree.y - tree.stands + static_cast<double>(at.y) * tree.size), number(tree.z + z),
@@ -339,7 +344,7 @@ void Grove::add_ground_row(double y) {
         }
         const double patch = 0.5 + 0.5 * std::sin(x * 0.017 + 1.7 * std::sin(at_y * 0.011)) * std::sin(at_y * 0.023 + 1.1 * std::sin(x * 0.013));
         const double there = x < kFadesFrom || x > kFadesTo ? 1 : 0;
-        return Corner{number(x), number(at_y), number(Valley::ground(x, at_y)), packed(open, Valley::mist(x, at_y), patch, there), number(-rise_x / length), number(-rise_y / length)};
+        return Corner{number(x), number(at_y), number(Valley::ground(x, at_y)), packed(open, Valley::haze(x, at_y), patch, there), number(-rise_x / length), number(-rise_y / length)};
     };
     const auto add = [&](std::vector<Corner>& upper, double from, double to) {
         if (y + kCell <= Valley::wall_line(from) - kCell) return;  // behind the wall

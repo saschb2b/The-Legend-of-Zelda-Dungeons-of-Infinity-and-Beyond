@@ -13,6 +13,7 @@
 #include "draw/drawing.h"
 #include "view/atlas.h"
 #include "view/modeller.h"
+#include "view/mood.h"
 #include "view/thing_shapes.h"
 
 namespace beyond {
@@ -30,12 +31,15 @@ public:
     // read softly, and nobody would know the claw in the machine, or its cans in the other one. The lighter qualities read the stage's name there
     enum Front : int8_t { kClaw, kCans, kTitle, kFronts };
     static constexpr int kFine = 4;
+    // The light that falls out of a machine: that of a scene, and after those of what else runs, one for every look of a pinball machine and of the
+    // one where balls fall, and that of a small screen of the author's that has no scene
+    static constexpr int kPinball = kScenes, kRain = kPinball + 6, kPicture = kRain + 3, kLights = kPicture + 1;
     static constexpr int kBeat = 24;  // steps. The stage keeps time with its music: NovaArcadeEighth in NovaArcadeDance.gml is half of it
 
     // Who plays: sprites of the game, or parts of them
     enum Actor : int8_t {
         kBox = -1, kLinkAside, kLinkAhead, kHeart, kRupee, kPoe, kCucco, kBush, kOctorok, kArrow, kFairy, kKeese,  //
-        kForest, kRunner, kJumper, kScorpion, kGold, kShooter, kRobot, kBroken, kBeam, kCard, kCardBack, kLetter,  //
+        kRunner, kJumper, kScorpion, kGold, kShooter, kRobot, kBroken, kBeam, kCard, kCardBack, kLetter,  //
         kCart, kDwarf, kPrint, kActors
     };
     // One of them with its middle there, or a box of one colour with its middle there
@@ -50,6 +54,9 @@ public:
     // shows that.
     static void play(Scene scene, double time, std::vector<Piece>& to);
     static bool shows_name(Scene scene, double time);
+    // The colour of its light then, and how bright a piece of it is on the canvas
+    static Colour light(int number, double time);
+    static double shade_of(Scene scene, Actor who);
     static Area place(Scene scene);  // on the canvas
 
     explicit ArcadeScenes(const Game& game);
@@ -70,8 +77,8 @@ public:
     static const Area& all_of(Front front);  // all that there is of it
 
 private:
-    void draw(Drawing& drawing, const Area& place);
-    void draw(Drawing& drawing, const Piece& piece) const;
+    void draw(Drawing& drawing, Scene scene);
+    void draw(Drawing& drawing, const Piece& piece, double shade) const;
 
     std::array<int, kActors> actors_ = {};  // their sprites
     std::array<int, kNamed> screens_ = {};

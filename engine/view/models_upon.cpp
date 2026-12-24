@@ -1,6 +1,6 @@
-// The small things on the furniture of the lower floors: bottles and a plate, tools, a sword that was used, and what is left of the dead.
+// The small things on the furniture of the lower floors: tools, a sword that was used, and what is left of the dead. What one eats and drinks from is in
+// furniture_things.cpp.
 #include <cmath>
-#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -12,46 +12,6 @@ namespace beyond {
 namespace {
 
 using Paint = Modeller::Paint;
-
-void add_potion(Modeller& to) {
-    const Paint glass{3, 12, Matter::kGlass}, green{3, 13, Matter::kGlass}, light{3, 11, Matter::kGlass}, neck{3, 6, Matter::kGlass}, cork{2, 2, Matter::kBone};
-    to.turned(4, 12, {{1.8, 0}, {3.2, 0.8}, {3.8, 2.8}, {3.2, 5}, {1.6, 6.4}, {1.2, 7.4}, {1.3, 9.4}, {1.9, 9.8}}, glass);
-    to.turned(4, 12, {{3.7, 1.8}, {3.95, 2.8}, {3.7, 3.7}}, green);
-    to.ball({3, 13.6, 4.4}, {0.8, 0.6, 0.9}, light);
-    to.turned(4, 12, {{1.3, 7.8}, {1.45, 8.6}, {1.3, 9.4}}, neck);
-    to.turned(4, 12, {{1.9, 9.6}, {2, 10.6}, {1.5, 11.6}, {0.1, 11.8}}, cork);
-}
-
-void add_shaker(Modeller& to) {
-    const Paint steel{2, 3, Matter::kSteel}, light{2, 5, Matter::kSteel, 0.9}, dark{1, 3, Matter::kIron};
-    to.turned(3, 9, {{2, 0}, {2.2, 0.8}, {1.7, 2}, {1.8, 4.6}, {2.2, 5.4}}, steel);
-    to.turned(3, 9, {{2.2, 5.2}, {2.3, 6.2}, {1.6, 7.4}, {0.1, 7.8}}, light);
-    for (const double turn : {0.0, 2.1, 4.2}) to.ball({3 + std::sin(turn) * 0.8, 9 + std::cos(turn) * 0.8, 7.6}, {0.3, 0.3, 0.3}, dark);
-}
-
-// A bottle on its foot, with a label
-void add_bottle_at(Modeller& to, double x, double y, double column) {
-    const Paint glass{column + 2, 8, Matter::kGlass}, light{column, 5, Matter::kGlass}, label{column, 7, Matter::kCloth, 0.8}, cork{column, 1, Matter::kWood};
-    to.turned(x, y, {{2.1, 0}, {2.5, 0.6}, {2.5, 5}, {1.9, 6.4}, {1, 7.4}, {0.9, 9.8}, {1.2, 10}}, glass);
-    to.turned(x, y, {{2.52, 1.8}, {2.62, 2.2}, {2.62, 4}, {2.52, 4.3}}, label);
-    to.rod({{{x - 1.4, y + 1.6, 5}, 0.3}, {{x - 0.7, y + 1, 7}, 0.25}, {{x - 0.5, y + 0.7, 9}, 0.2}}, light);
-    to.turned(x, y, {{0.9, 9.8}, {0.9, 11}, {0.1, 11.1}}, cork);
-}
-void add_bottle(Modeller& to) { add_bottle_at(to, 5, 10, 4); }
-// The picture of the first one goes on from the plate beside it.
-void add_bottles(Modeller& to) { add_bottle_at(to, 7.6, 10.6, 8); }
-
-// A wooden plate with greens and nuts
-void add_plate(Modeller& to) {
-    const Paint wood{5, 3, Matter::kVarnish}, shade{4, 4, Matter::kVarnish}, light{10, 14, Matter::kVarnish, 0.9}, dark{7, 5, Matter::kVarnish, 0.8}, green{10, 7, Matter::kLeaves}, nut{8, 9, Matter::kWood};
-    to.turned(11, 8.4, {{5, 0}, {6.4, 0.6}, {7.8, 1.9}, {7.4, 2.3}, {6.2, 1.5}, {5, 1.1}}, wood);
-    to.turned(11, 8.4, {{5.2, 1.1}, {0.01, 1}}, dark);
-    to.cord(oval({11, 8.4}, 7.6, 7.6, 20), 2.1, 0.35, light);
-    to.cord(oval({11, 8.4}, 5.4, 5.4, 16), 1.3, 0.25, shade);
-    for (const auto& [x, y] : {std::pair{9.2, 5.2}, {13.4, 5.8}, {8.4, 9.4}, {13.8, 9.8}, {11, 12}}) to.ball({x, y, 1.6}, {0.9, 0.9, 0.7}, nut);
-    for (const auto& [x, y] : {std::pair{7.4, 6.8}, {14.6, 7.8}, {9.4, 11.4}, {12.8, 11.6}}) to.ball({x, y, 1.6}, {0.8, 0.8, 0.6}, green);
-    to.ball({11, 8.2, 2}, {1.6, 2, 1.4}, green);
-}
 
 void add_tools(Modeller& to) {
     const Paint iron{7, 4, Matter::kIron}, edge{7, 4, Matter::kSteel, 0.8}, wood{8, 7, Matter::kVarnish}, end{8, 9, Matter::kVarnish}, light{19, 4, Matter::kSteel, 0.8};
@@ -107,7 +67,7 @@ void add_sign(Modeller& to) {
 
 // A shroud of wide bands
 void add_shroud(Modeller& to) {
-    const Paint light{5, 6, Matter::kCloth, 0.66}, dark{5, 7, Matter::kCloth};
+    const Paint light{6, 6, Matter::kCloth, 0.9}, dark{6, 7, Matter::kCloth, 0.9};
     const int pieces = to.is_fine() ? 12 : 6;
     const auto add_band = [&](bool across, int number, const Paint& paint) {
         std::vector<Modeller::Knot> knots;
@@ -134,7 +94,7 @@ void add_left_remains(Modeller& to) { add_remains(to, -1, {2, 4, Matter::kBone, 
 
 struct Small { int column, row; Model model; };
 constexpr Small kSmalls[] = {
-    {125, 8, add_potion}, {126, 8, add_shaker}, {117, 14, add_bottle}, {120, 14, add_plate}, {122, 14, add_bottles}, {116, 20, add_tools}, {128, 20, add_used_sword},
+    {116, 20, add_tools}, {128, 20, add_used_sword},
     {118, 26, add_dweller}, {124, 26, add_sign}, {126, 26, add_shroud}, {128, 26, add_right_remains}, {130, 26, add_left_remains},
 };
 

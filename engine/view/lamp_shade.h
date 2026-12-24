@@ -72,7 +72,6 @@ private:
     int canvas_ = 0;
     int coarse_ = 2;  // so many pixels of the room are one of it
     Known known_;
-    bool is_new_ = true;
 };
 
 }  // namespace beyond

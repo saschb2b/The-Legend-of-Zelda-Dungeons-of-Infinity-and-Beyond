@@ -15,7 +15,7 @@ enum Doing { kWakes = 1, kWalks = 3, kShoots = 7, kSleeps = 8, kKnockedBack = 10
 enum Weapon { kHookshot = 4, kSwordBeam = 8 };
 
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kBlow{1.25f, 1.08f, 0.76f}, kStroke{0.52f, 0.68f, 1.25f};
+constexpr Colour kBlow{1.25f, 1.08f, 0.76f}, kStroke{0.36f, 0.64f, 1.20f};
 
 }  // namespace
 
@@ -90,10 +90,13 @@ bool Effects::strike(const Sight& sight) {
     return true;
 }
 
-// Two strokes of light cross it, and it goes up in a cloud, out of which comes what it has left behind.
+// Two strokes of light cross it, and it goes up in a cloud that is a skull on crossed bones for a moment. Out of that comes what it has left
+// behind.
 bool Effects::watch_defeat(Sight& sight) {
     constexpr float kSizes[] = {0.68f, 0.82f, 1.0f, 1.35f}, kFar = 14, kTakes = 9;
     constexpr float kCrosses = 2, kBursts = 4, kSteps = 3.75f;  // pictures of the game's sprite, and how long each of them is
+    constexpr int kStares = 8;                                   // steps
+    constexpr Colour kSkull{0.58f, 0.70f, 1.25f};
     const float size = kSizes[std::clamp(static_cast<int>(read(sight, known_.size, 2)), 0, 3)], far = kFar * size;
     const Instance& self = *sight.instance;
     Particle middle = on(sight, self.x, self.y);
@@ -109,15 +112,19 @@ bool Effects::watch_defeat(Sight& sight) {
             place.z -= (part * 2 - 1) * far * kUpright;
             return place;
         };
-        show_stroke(point(tail), point(tip), 2.3f * size, kStroke, 1 - age * age * age);
+        show_stroke(point(tail), point(tip), 3.0f * size, kStroke, 1 - age * age * age);
         if (sight.age == 0 || (stroke == 1 && sight.last_picture < kCrosses)) add_sparks(middle, 4, 1.5f * size, kBlow);
     }
     const bool bursts = sight.picture >= kBursts && (sight.age == 0 || sight.last_picture < kBursts);
     if (!bursts) return false;
-    add_flash(middle, 21 * size, 12, kStroke, 0.34f);
-    part_cloud(middle, 1.15f * size);
+    add_flash(middle, 21 * size, 12, kStroke, 0.18f);
+    Particle skull = sign_of(Particle::kSkull, middle, 7.4f * size, kStares + 2, kSkull);
+    skull.grows = 0.08f * size;
+    skull.fades = 0.2f;
+    add(skull);
+    part_cloud(middle, 1.15f * size, kStares);
     add_motes(middle, static_cast<int>(4 * size), 10 * size, kStroke);
-    add_lamp(middle, 54 * size, {0.24f, 0.32f, 0.56f}, 20, 0);
+    add_lamp(middle, 54 * size, {0.13f, 0.18f, 0.34f}, 20, 0);
     return false;
 }
 

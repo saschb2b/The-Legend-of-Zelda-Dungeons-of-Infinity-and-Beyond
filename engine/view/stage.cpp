@@ -44,6 +44,12 @@ float Stage::fire_at(double x, double y) const {
     return softly(part_of(fires - far, 0, kSoft));
 }
 
+Stage::Squares::Count Stage::Squares::in(float width, float height) const {
+    constexpr float kFinest = 0.644f;
+    const float twice = std::max(std::log2(wide / kFinest), 0.0f), times = std::floor(twice), across = width / (kFinest * std::exp2(times));
+    return {across, across * height / width, softly(twice - times)};
+}
+
 void Stage::show(const Spotlight& spotlight) {
     const auto takes = [](const Spotlight& one) { return 2 - light_of(one.outside) - one.inside + one.blur + one.grey; };
     if (takes(spotlight) > takes(spot)) spot = spotlight;
@@ -69,5 +75,12 @@ bool Stage::is_plain() const {
 }
 
 bool Stage::is_black() const { return spot.inside <= 0 && light_of(spot.outside) <= 0 && edges.much <= 0 && veil.much <= 0 && stair.light <= 0; }
+
+float Stage::beside(float edge) const {
+    constexpr float kMist = 0.3f, kDark = 0.12f, kGone = 0.5f;
+    if (stair.light > 0) return softly(stair.light);
+    const float left = mix(spot.inside, light_of(spot.outside), softly(part_of(edge, 1 - spot.edge, 1))) * light_of(tint);
+    return part_of(left * (1 - part_of(squares.gone, 0, kGone)), 0, kDark) * (1 - softly(part_of(edges.much, 0, kMist)));
+}
 
 }  // namespace beyond

@@ -37,7 +37,6 @@ void Structure::open(bool full, const Atlas& atlas) {
     things_ = add(Atlas::kCellsHeight);
     if (full) prints_ = graphics_.add_surface(Atlas::kWidth * kPrintFine, Atlas::kHeight * kPrintFine);  // Nobody walks on a tall floor.
     square_ = add_square(graphics_, is_small_);
-    is_new_ = is_pressed_ = true;
 }
 
 Area Structure::area_of(const Atlas& atlas, Atlas::Place place) {
@@ -58,14 +57,9 @@ void Structure::close() {
 }
 
 bool Structure::prepare(const Atlas& atlas) {
-    if (!canvas_ || !rooms_.tile_set() || skins_.is_done()) return false;
-    begin(atlas);
-    return true;
-}
-
-void Structure::begin(const Atlas& atlas) {
-    left_.clear();
-    skins_.update({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + static_cast<float>(atlas.high)});
+    if (!canvas_ || !rooms_.tile_set()) return false;
+    if (!atlas.is_tall() && pieces_.prepare()) return true;  // The title's floor has none of them.
+    return skins_.prepare({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + static_cast<float>(atlas.high)});
 }
 
 void Structure::leave(Atlas::Place place, const Rectangle& part) {
@@ -93,7 +87,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
     const bool is_low = frame.camera.is_low();
     const Slack aside = is_low ? kSlackLow : kSlackAcross, down = is_low ? kSlackLow : kSlackDown;
     const auto is_past = [](float begins, float now, Slack slack) { return begins < now - slack.before || begins > now + slack.after; };
-    const bool is_far = is_new_ || is_past(known_.x, atlas.x, aside) || is_past(known_.y, atlas.y, down);
+    const bool is_far = is_fine_ || graphics_.is_blank(canvas_) || is_past(known_.x, atlas.x, aside) || is_past(known_.y, atlas.y, down);
     const float left = is_far ? begin_at(atlas.x, x_, aside) : known_.x, top = is_far ? begin_at(atlas.y, y_, down) : known_.y;
     const float right = left + Atlas::kWidth, bottom = top + static_cast<float>(atlas.high);
     x_ = atlas.x;
@@ -106,9 +100,12 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
     is_bare_ = true;
     rooms_.each([&](const RoomModel& room) {
         if (is_beside(room)) return;
-        shown_.push_back({room.floor, room.index, skins_.number_of(room), skins_.places_of(room), room.serial, roofs.place_of(room).x, room.rampart != 0});
+        const bool has_lower = room.ground[0].has_skin(), has_upper = room.ground[1].has_skin();
+        // The tiles that show nothing else belong to the model.
+        const uint64_t floors = static_cast<uint64_t>(room.serial) + (has_lower ? room.ground[0].sum : 0) + (has_upper ? room.ground[1].sum * 3 : 0);
+        shown_.push_back({room.floor, room.index, skins_.number_of(room), skins_.places_of(room), floors, roofs.place_of(room).x, room.rampart != 0});
         // A light quality waits for the skin: a canvas full of squares would be too much for the few pictures until then.
-        if (shown_.back().skin || (!is_small_ && (room.ground[0].tiles || room.ground[1].tiles))) is_bare_ = false;
+        if (shown_.back().skin || (!is_small_ && (has_lower || has_upper))) is_bare_ = false;
     });
     left_.erase(std::remove_if(left_.begin(), left_.end(), [&](const Left& one) { return is_beside(one.part); }), left_.end());
     if (is_bare_) return;
@@ -124,7 +121,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
     const bool is_other = is_far || moved.size() > kMostParts;
     const auto is_known = [&](const Shown& room) { return !is_other && has(before.skins, room); };
     if (!is_other && moved.empty() && std::all_of(shown_.begin(), shown_.end(), is_known)) return;
-    is_new_ = false;
+    is_fine_ = false;
 
     graphics_.set_target(canvas_);
     graphics_.set_blending(false);
@@ -178,7 +175,7 @@ void Structure::paint(const Atlas& atlas, uint32_t places, const Rectangle& part
 }
 
 void Structure::draw_fine(const Frame& frame) {
-    is_new_ = true;  // for what comes after it
+    is_fine_ = true;
     is_bare_ = false;
     known_.x = frame.atlas.x;
     known_.y = frame.atlas.y;
@@ -225,7 +222,7 @@ void Structure::put_things() const {
 
 void Structure::press(const Atlas& atlas, const Prints& prints, double size) {
     constexpr double kAcross = 4, kAlong = 6;  // half of what a print needs
-    if (!prints_ || (prints.count() == 0 && !is_pressed_)) return;
+    if (!prints_ || (prints.count() == 0 && !is_pressed_ && !graphics_.is_blank(prints_))) return;
     is_pressed_ = prints.count() > 0;
     graphics_.set_target(prints_);
     graphics_.clear(0xff008080);

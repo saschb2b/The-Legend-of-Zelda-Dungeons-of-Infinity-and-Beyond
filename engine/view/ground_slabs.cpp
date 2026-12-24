@@ -117,10 +117,8 @@ SlabLayer::SlabLayer(const GroundPlan& ground) : ground_(ground), columns_(groun
       patches_(ground.width() / kPatch + 5, ground.height() / kPatch + 5, 47 + ground.number * 64) {
     cells_.resize(static_cast<size_t>(columns_ * (ground.height() / kCell + 5)));
     for (const Stone& stone : ground.stones) add(stone);
-    bool is_there[GroundStyle::kKinds] = {};
-    for (const uint8_t kind : ground.grounds) is_there[kind] = true;
     for (int kind = 0; kind < GroundStyle::kKinds; kind++) {
-        if (!is_there[kind]) continue;
+        if (!ground.kinds[static_cast<size_t>(kind)].is_there) continue;
         const GroundStyle::Way way = style_of(kind).laying.way;
         if (way == GroundStyle::kCourses) lay_courses(static_cast<uint8_t>(kind));
         if (way == GroundStyle::kScaly) lay_scales(static_cast<uint8_t>(kind));
@@ -181,7 +179,7 @@ bool SlabLayer::shows(uint8_t kind, float left, float top, float right, float bo
 void SlabLayer::lay_courses(uint8_t kind) {
     const GroundStyle::Laying& laying = style_of(kind).laying;
     const bool is_whole = laying.high > kTile;  // it goes with the drawing, which may have moved by a tile
-    const float shift_x = is_whole && ground_.phases[kind] & 1 ? kTile : 0, shift_y = is_whole && ground_.phases[kind] & 2 ? kTile : 0;
+    const float shift_x = is_whole && ground_.kinds[kind].phase & 1 ? kTile : 0, shift_y = is_whole && ground_.kinds[kind].phase & 2 ? kTile : 0;
     const float mean = (laying.least + laying.most) / 2, spread = (laying.most - laying.least) / 2, width = static_cast<float>(ground_.width());
     const auto put = [&](float left, float right, float top) {
         const float bottom = top + laying.high;
@@ -205,7 +203,7 @@ void SlabLayer::lay_courses(uint8_t kind) {
 // Two arms that meet at the lower end of each, and a small square between them and the next ones
 void SlabLayer::lay_scales(uint8_t kind) {
     constexpr float kHalf = kTile / 2;
-    const float shift_x = ground_.phases[kind] & 1 ? kTile : 0;
+    const float shift_x = ground_.kinds[kind].phase & 1 ? kTile : 0;
     for (float y = -kTile; y < static_cast<float>(ground_.height()); y += kTile) {
         for (float x = shift_x - kPattern; x < static_cast<float>(ground_.width() + kTile); x += kPattern) {
             if (shows(kind, x - kTile, y - kHalf, x + kTile, y + kTile)) {
@@ -273,6 +271,8 @@ Slab SlabLayer::make(Stone stone) {
     laying.way == GroundStyle::kShared ? share(stone, laying, gap) : keep(stone, gap);
     shape(stone, sides_, laying, slab);
     if (is_arm) slab.x = middle;
+    slab.broad = std::min(std::min(slab.wide, slab.tall) / 5, 1.0f);
+    slab.falls_across = 1 / (slab.wide * slab.wide), slab.falls_down = 1 / (slab.tall * slab.tall);
     slab.round = std::min(laying.round * (1 + 0.4f * around(1)), std::min(slab.wide, slab.tall) * 0.84f);
     slab.lift = laying.lift * around(3) - 0.40f * loose;
     slab.tilt_across = laying.tilt * around(4) + 0.05f * loose * around(24);
@@ -281,9 +281,8 @@ Slab SlabLayer::make(Stone stone) {
     const Paint own = weathered(drawn_at(stone), tint);
     const float tone = 1 + tint.tones * around(6), hue = tint.hues * around(7);
     slab.colour = {own.red * tone * (1 + hue), own.green * tone, own.blue * tone * (1 - hue)};
-    slab.worn = 0.35f + 0.65f * roll(15);
-    slab.grit_x = static_cast<int>(roll(8) * 256);
-    slab.grit_y = static_cast<int>(roll(9) * 256);
+    slab.worn = laying.seamless ? 0.9f : 0.35f + 0.65f * roll(15);
+    if (!laying.seamless) slab.grit_x = static_cast<int>(roll(8) * 256), slab.grit_y = static_cast<int>(roll(9) * 256);
     if (style.shape.fold > 0) {
         const float way = roll(16) * 6.2832f;
         slab.ridge = side_through(slab.x + 1.2f * around(17), slab.y + 1.2f * around(18), std::cos(way), std::sin(way));
@@ -291,7 +290,7 @@ Slab SlabLayer::make(Stone stone) {
     if (roll(10) < style.shape.cracked) {
         const float way = roll(11) * 6.2832f;
         slab.crack = side_through(slab.x + 1.6f * around(12), slab.y + 1.6f * around(13), std::cos(way), std::sin(way));
-        slab.is_broken = roll(14) < 0.5f;
+        slab.is_broken = roll(14) < 0.5f && !laying.seamless;
     }
     return slab;
 }

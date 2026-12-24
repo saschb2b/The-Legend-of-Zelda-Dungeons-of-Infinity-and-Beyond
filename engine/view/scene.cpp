@@ -1,6 +1,7 @@
 #include "view/scene.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "view/shader_tools.h"
 #include "view/valley.h"
@@ -35,8 +36,26 @@ void Scene::open(Quality quality) {
 
 bool Scene::prepare(const Size& size) {
     if (structure_.prepare(atlas)) return true;
-    const float wet = rooms_.floor() == 0 ? 1.0f : 0.0f;  // It only rains in front of the castle.
-    return !is_full(quality_) && plants_.prepare({density_of(camera, size), size.height, wet, rooms_.floor()});
+    const bool is_wet = rooms_.floor() == 0;  // It only rains in front of the castle.
+    if (is_wet && rills_.prepare()) return true;
+    if (is_full(quality_)) return false;
+    plants_.begin();
+    plants_.draw_for({density_of(camera, size), size.height, is_wet ? 1.0f : 0.0f, rooms_.floor()});
+    return plants_.prepare(kAllPlants);
+}
+
+void Scene::draw_plants_for(bool rain) {
+    if (!is_full(quality_)) plants_.draw_for({density_of(camera, size_), size_.height, rain ? 1.0f : 0.0f, rooms_.floor()});
+}
+
+// Which pictures of them it shows. The forest around the title has all of them.
+PlantSet Scene::plants_in(const Contents& contents) const {
+    PlantSet all = contents.grove ? kAllPlants : kNoPlants;
+    rooms_.each([&](const RoomModel& room) { all |= room.props.plants; });
+    for (const Stand& stand : contents.stands) {
+        if (stand.cell.width > 0) all |= bodies_.plants_of(stand);
+    }
+    return all;
 }
 
 void Scene::refine(float fine) {
@@ -80,7 +99,8 @@ void Scene::begin(double x, double y) {
     camera.y = y;
     atlas.look_at(x, y);
     water.begin(atlas, rooms_.version());
-    structure_.begin(atlas);
+    structure_.begin();
+    plants_.begin();
     doors_.update();
     graphics_.set_target(flat_);
     graphics_.clear(0);
@@ -129,7 +149,10 @@ int Scene::draw(const Contents& contents) {
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
                       static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor()};
     // A picture that stays does not keep the light of lightning.
-    if (!is_full(quality_)) plants_.draw({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor()});
+    if (!is_full(quality_)) {
+        plants_.draw_for({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor()});
+        plants_.draw(plants_in(contents));
+    }
     falls_.update(contents.falls);
     if (!contents.same_flat) {
         constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
@@ -142,6 +165,7 @@ int Scene::draw(const Contents& contents) {
     if (light_map_.canvas()) light_map_.draw(frame, shadows_);
     // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
     if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5) mirror_.draw(frame);
+    else mirror_.leave();
 
     if (contents.grove) contents.grove->begin(frame, contents.air);
     graphics_.set_target(canvas_);
@@ -213,12 +237,20 @@ void Scene::finish_flat(const Contents& contents) {
     }
 }
 
-// Of what lies below as much stays as alpha says. The game's own shader darkens this like the floor, where a room is dark.
+// It covers as much of what lies below as its alpha says. The game's own shader darkens this like the floor, where a room is dark.
 void Scene::lay_ground(bool upper) {
-    graphics_.set_blend_factors(2, 5, 1, 2);
+    graphics_.set_blend_factors(2, 6, 1, 2);
     rooms_.each([&](const RoomModel& room) {
-        const int paint = room.ground[upper].paint;
-        if (paint) put_picture(graphics_, paint, {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
+        const GroundModel& ground = room.ground[upper];
+        if (!ground.paint || ground.shown <= 0) return;
+        const uint32_t much = 0x01010101u * static_cast<uint32_t>(std::lround(ground.shown * 255));
+        const float left = static_cast<float>(room.left), right = static_cast<float>(room.right), high = static_cast<float>(room.bottom - room.top);
+        const float from = static_cast<float>(ground.rows.top), to = static_cast<float>(ground.rows.bottom), top = static_cast<float>(room.top) + from, bottom = static_cast<float>(room.top) + to;
+        Vertex* const corner = graphics_.quads(1, ground.paint);
+        corner[0] = {left, top, much, 0, from / high};
+        corner[1] = {right, top, much, 1, from / high};
+        corner[2] = {right, bottom, much, 1, to / high};
+        corner[3] = {left, bottom, much, 0, to / high};
     });
     graphics_.set_blend_factors(5, 6, 2, 6);
 }
@@ -289,6 +321,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     if (contents.on_lower.draw) contents.on_lower.draw(contents.on_lower.self);
     standing_.draw_on_faces(frame, false);
     glows_.draw(frame, Glows::kOnLowerFloor);
+    frame.lighting.screens.draw(graphics_, shaders_, camera, kLowerFloor);
     draw_falls(frame, Falls::kAtLower);
     standing_.draw(frame, kLevelLower, RoomModels::kPlain, {Props::kOnLower, Props::kOnLower});
     standing_.draw(frame, kLevelAboveLower, RoomModels::kPlain, kNothing);
@@ -300,6 +333,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     windows_.draw(frame);
     standing_.draw_on_faces(frame, true);
     glows_.draw(frame, Glows::kOnUpperFloor);
+    frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
     draw_mist(frame);
     draw_falls(frame, Falls::kAtUpper);
     bool has_tall = false;
@@ -350,8 +384,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             put(graphics_, "Fall", {frame.lighting.sun().across, frame.lighting.sun().down});
         }
         begun = true;
-        const Atlas::Place place = pass <= Relief::kLower ? Atlas::kLower : pass <= Relief::kBetween ? Atlas::kUpper
-            : pass == Relief::kHigher ? Atlas::kHigher : Atlas::kRoof;
+        const Atlas::Place place = place_of(pass);
         const bool upper = place != Atlas::kLower;
         look.put_flat(place, frame.density);
         structure_.put(atlas, place);
@@ -386,6 +419,7 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     put(graphics_, "Roof", {roof.x, roof.y});
     const WallGrowth growth = wall_growth(room.relief.wall_kind);
     put(graphics_, "Growth", {growth.red, growth.green, growth.blue, growth.much});
+    put(graphics_, "Low", growth.low);
     put(graphics_, "Rough", wall_roughness(room.relief.wall_kind));
     put(graphics_, "Wet", {liquid.on, light.mood.polish, frame.time, light.open});
     put(graphics_, "Deep", liquid.deep);

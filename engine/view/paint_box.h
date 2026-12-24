@@ -28,13 +28,17 @@ public:
         kSteel, kPaleSteel, kDullSteel, kBlack, kSandStone, kCreamStone, kOldStone, kEmber, kFlame, kMeat,
         kRuby, kGarnet, kAmethyst, kPaleAmethyst, kTopaz, kJade, kEmerald, kQuartz, kSapphire, kOre, kPaleOre,  // what grows in the mines
         kGreyWood, kDarkGreyWood, kStrawInside,                     // crates that have stood outside
-        kGlow, kHotGlow, kHottestGlow, kAsh,                        // what glows. The light of Matter::kFire makes these brighter
-        kCoal, kSootyStone,                                         // and what lies in the strong light of a fire
+        kDullGlow, kGlow, kHotGlow, kHottestGlow, kAsh,             // what glows. The light of Matter::kFire makes these brighter
+        kCoal, kSootyStone, kMossyStone,                            // and what lies in the strong light of a fire, which makes green olive
         kNeonPink, kNeonTeal,                                       // glass tubes with light in them
+        kWarmCream, kDimGlow,                                       // the light parts of the fronts of houses, and what glows softly behind a window
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
         kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
         kColours = kWalls + WallStones::kKinds * kTones
     };
+    // The slates of the houses and the ropes of wood around them have the colours of their tiles.
+    static constexpr Colour kSteelBlue = kSlate, kDarkSteelBlue = kDarkSlate, kWineRed = kRed, kDarkWineRed = kDarkRed, kLeafGreen = kGreen, kDarkLeafGreen = kDarkGreen,
+                            kRope = kTan, kDarkRope = kBrown;
     static Colour of_wall(int kind, int tone) { return static_cast<Colour>(kWalls + kind * kTones + tone); }
     static constexpr int kField = 4;  // pixels of each, across and down
 

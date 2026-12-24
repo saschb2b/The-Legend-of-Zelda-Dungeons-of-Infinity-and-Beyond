@@ -17,7 +17,7 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-enum class Sort : uint8_t { kVases, kBars, kBones, kPipe, kLog, kPillows, kBeads, kRings, kBeam, kRocks };
+enum class Sort : uint8_t { kVases, kStubs, kPipe, kLog, kLoaves, kBeads, kTimber, kStuds };
 struct Kind {
     Sort sort;
     Matter::Kind matter;
@@ -25,9 +25,9 @@ struct Kind {
 };
 // Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
 constexpr Kind kRailKinds[kFloorKinds] = {
-    {Sort::kVases, Matter::kStone, false}, {Sort::kBars, Matter::kIron, false}, {Sort::kBars, Matter::kIron, false}, {Sort::kBones, Matter::kBone, true},
-    {Sort::kPipe, Matter::kIron, false}, {Sort::kLog, Matter::kWood, true}, {Sort::kPillows, Matter::kStone, false}, {Sort::kBeads, Matter::kStone, true},
-    {Sort::kRings, Matter::kGlaze, true}, {Sort::kBeam, Matter::kWood, false}, {Sort::kRocks, Matter::kRough, true}, {Sort::kVases, Matter::kMarble, true},
+    {Sort::kVases, Matter::kStone, false}, {Sort::kStubs, Matter::kStone, false}, {Sort::kStubs, Matter::kStone, false}, {Sort::kStuds, Matter::kRough, true},
+    {Sort::kPipe, Matter::kIron, false}, {Sort::kLog, Matter::kWood, true}, {Sort::kLoaves, Matter::kStone, false}, {Sort::kBeads, Matter::kStone, true},
+    {Sort::kStuds, Matter::kGlaze, true}, {Sort::kTimber, Matter::kWood, false}, {Sort::kStuds, Matter::kRough, true}, {Sort::kStuds, Matter::kMarble, true},
 };
 
 struct Tones {
@@ -45,46 +45,23 @@ Tones tones_of(RailTile::Form form, const Kind& kind, double quiet) {
 
 constexpr double kJoint = 0.12;
 
-// Little vases between a kerb and a coping. Those of a piece that runs away from us are hidden.
-void add_vases(Along& piece, const Tones& tones) {
+// Little vases or square stubs between a kerb and a smooth coping. Those of a piece that runs away from us are hidden.
+void add_coping(Along& piece, const Tones& tones, bool on_vases) {
     const double long_ = piece.length();
     piece.block(0, long_, 2.4, 0, 1.4, 0.5, tones.shade);
     if (piece.is_across()) {
         piece.block(0, long_, 0.4, 1, 5.6, 0.2, tones.dark);
-        const int count = piece.to().is_fine() ? 2 : 1;
+        const int count = piece.to().is_fine() || !on_vases ? 2 : 1;
         for (int i = 0; i < count; i++) {
-            const Vector foot = piece.at(long_ * (i + 0.5) / count, 0, 1.2);
-            piece.to().turned(foot.x, foot.y, {{1.3, 1.2}, {1.85, 2.6}, {0.9, 4.3}, {1.5, 5.6}}, tones.mid);
+            const double along = long_ * (i + 0.5) / count;
+            const Vector foot = piece.at(along, 0, 1.2);
+            if (on_vases) piece.to().turned(foot.x, foot.y, {{1.3, 1.2}, {1.85, 2.6}, {0.9, 4.3}, {1.5, 5.6}}, tones.mid);
+            else piece.block(along - 1, along + 1, 1.8, 1.2, 5.6, 0.4, tones.mid);
         }
     } else {
         piece.block(0, long_, 1.5, 1, 5.6, 0.3, tones.dark);
     }
     piece.block(kJoint, long_ - kJoint, piece.is_across() ? 2 : 2.4, 5.4, kRailHigh + 0.4, 0.8, tones.light, 0.2);
-}
-
-// Iron bars with round heads through a flat rail, on a kerb of stone
-void add_bars(Along& piece, const Tones& tones) {
-    const double long_ = piece.length();
-    Paint stone = tones.shade;
-    stone.matter = Matter::kStone;
-    piece.block(kJoint, long_ - kJoint, 2.4, 0, 1.8, 0.7, stone);
-    constexpr int kBars = 2;
-    for (int i = 0; i < kBars && piece.is_across(); i++) {
-        const double along = long_ * (i + 0.5) / kBars;
-        piece.to().rod({{piece.at(along, 0, 1.4), 0.7}, {piece.at(along, 0, 6.4), 0.7}}, tones.mid);
-    }
-    piece.block(0, long_, 1.3, 5, 6.5, 0.6, tones.mid);
-    for (int i = 0; i < kBars; i++) piece.to().ball(piece.at(long_ * (i + 0.5) / kBars, 0, 6.9), {1.25, 1.25, 1.3}, tones.light);
-}
-
-// A long bone for every piece
-void add_bones(Along& piece, const Tones& tones) {
-    const double long_ = piece.length();
-    piece.block(kJoint, long_ - kJoint, 2.2, 0, 2.6, 0.8, tones.shade);
-    piece.to().rod({{piece.at(1.2, 0, 4.4), 1.5}, {piece.at(long_ / 2, 0, 4.3), 1.15}, {piece.at(long_ - 1.2, 0, 4.4), 1.5}}, tones.light);
-    for (const double end : {1.1, long_ - 1.1}) {
-        for (const double aside : {-1.1, 1.1}) piece.to().ball(piece.at(end, aside, 4.6), {1.4, 1.4, 1.4}, tones.light);
-    }
 }
 
 // A pipe with a collar where two of its pieces meet
@@ -95,15 +72,6 @@ void add_pipe(Along& piece, const Tones& tones) {
     piece.block(0, 1.7, 2.7, 1.5, 6.9, 1.1, tones.light);
 }
 
-// Glazed rings, one wide and one narrow, on a tube
-void add_rings(Along& piece, const Tones& tones) {
-    const double long_ = piece.length();
-    piece.block(0, long_, 2.4, 0, 2, 0.6, tones.shade);
-    piece.rod(0, long_, 4, 1.9, tones.mid);
-    piece.to().ball(piece.at(long_ * 0.3, 0, 4.2), {piece.is_across() ? 2.3 : 2.6, piece.is_across() ? 2.6 : 2.3, 2.7}, tones.light);
-    piece.block(long_ * 0.72, long_ * 0.88, 2.5, 1.6, 6.4, 1, tones.mid);
-}
-
 // A log on two short stakes, with a rope around it
 void add_log(Along& piece, const Tones& tones) {
     const double long_ = piece.length(), middle = long_ / 2;
@@ -112,11 +80,11 @@ void add_log(Along& piece, const Tones& tones) {
     for (const double along : {middle - 1, middle + 0.2}) piece.block(along, along + 0.8, 2.5, 1.7, 6.8, 1.2, tones.light);
 }
 
-// Two soft stones on a kerb
-void add_pillows(Along& piece, const Tones& tones) {
+// A long soft stone on a dark kerb
+void add_loaf(Along& piece, const Tones& tones) {
     const double long_ = piece.length();
-    piece.block(0, long_, 2.6, 0, 1.8, 0.6, tones.dark);
-    for (int i = 0; i < 2; i++) piece.block(long_ * i / 2 + kJoint, long_ * (i + 1) / 2 - kJoint, 2.5, 1.4, kRailHigh - 0.4 * i, 1.3, i ? tones.mid : tones.light, 0.4);
+    piece.block(0, long_, 2.6, 0, 2.2, 0.6, tones.dark);
+    piece.block(kJoint, long_ - kJoint, 2.5, 1.8, kRailHigh, 1.6, tones.light, 0.4);
 }
 
 // A low wall with a row of beads on it
@@ -126,24 +94,24 @@ void add_beads(Along& piece, const Tones& tones) {
     for (int i = 0; i < 2; i++) piece.to().ball(piece.at(long_ * (i + 0.5) / 2, 0, 4.7), {1.75, 1.75, 1.7}, tones.light);
 }
 
-// A squared beam that is held by iron
-void add_beam(Along& piece, const Tones& tones) {
+// A round log that is let into the next one
+void add_timber(Along& piece, const Tones& tones) {
     const double long_ = piece.length(), middle = long_ / 2;
     piece.block(middle - 1.3, middle + 1.3, 1.5, 0, 3.4, 0.4, tones.dark);
-    piece.block(0, long_, 2, 2.8, 6.2, 0.6, tones.mid);
-    Paint iron = tones.dark;
-    iron.matter = Matter::kIron;
-    piece.block(middle - 1.1, middle + 1.1, 2.3, 2.6, 6.6, 0.4, iron);
+    piece.rod(0, long_, 4.3, 1.6, tones.dark);
+    piece.rod(0.5, long_ - 0.5, 4.3, 2.3, tones.mid);
 }
 
-// Rocks beside each other
-void add_rocks(Along& piece, const Tones& tones, int seed) {
+// Studs on a low wall: square stones with worn edges, side by side. In rough stone no two are alike.
+void add_studs(Along& piece, const Tones& tones, bool is_rough, int seed) {
     const double long_ = piece.length();
-    const auto by = [&](int which) { return chance(seed, which, 9); };
-    const Vector a = piece.at(-0.5, -2.6, 0), b = piece.at(long_ + 0.5, 2.6, 0);
-    const double cut = 1.2 + by(1), wide = b.x - a.x, deep = b.y - a.y;
-    piece.to().rock({{a.x + cut, a.y + by(2) * 0.6}, {b.x - 0.8 - by(3), a.y + 0.2}, {b.x, a.y + deep * 0.4}, {b.x - 0.4, b.y - 1}, {b.x - wide * 0.4, b.y}, {a.x + 0.8, b.y - by(4) * 0.8}, {a.x, a.y + deep * 0.5}},
-                    {a.x + wide * (0.35 + 0.3 * by(5)), a.y + deep * (0.4 + 0.2 * by(6)), 5.6 + by(7) * 1.8}, 0, 3.4 + by(8), seed % 2 ? tones.mid : tones.light);
+    piece.block(0, long_, 2.6, 0, 3.4, 0.6, tones.dark);
+    constexpr int kStuds = 2;
+    for (int i = 0; i < kStuds; i++) {
+        const auto worn = [&](int which) { return is_rough ? chance(seed, i * 4 + which, 9) : 0.4; };
+        const double from = long_ * i / kStuds + kJoint * 2, until = long_ * (i + 1) / kStuds - kJoint * 2, half = 2.6 - 0.4 * worn(0), high = kRailHigh + 0.4 - worn(2);
+        piece.block(from, until, half, 1.6 + 0.5 * worn(3), high, 1.1 + 0.3 * worn(1), worn(1) < 0.3 ? tones.mid : tones.light, 0.35);
+    }
 }
 
 }  // namespace
@@ -156,7 +124,7 @@ void build_rail(Modeller& to, const RailTile& tile) {
     if (tile.form == RailTile::kPost) {
         Tones own = tones;
         if (kind.matter == Matter::kIron) own.shade.matter = own.mid.matter = own.light.matter = Matter::kStone;
-        add_post(to, post_form(tile.kind), {0, 0, 0}, {own.shade, own.mid, own.light}, tile.seed);
+        add_post(to, rail_post(tile.kind), {0, 0, 0}, {own.shade, own.mid, own.light}, tile.seed);
         return;
     }
     // The drawing shows it from above, so it stands a little further south.
@@ -164,16 +132,14 @@ void build_rail(Modeller& to, const RailTile& tile) {
     Along piece(to, across ? Vector{tile.from, 5.6, 0} : Vector{4, tile.from, 0}, across, tile.to - tile.from);
     if (piece.length() < 1) return;
     switch (kind.sort) {
-        case Sort::kVases: add_vases(piece, tones); break;
-        case Sort::kBars: add_bars(piece, tones); break;
-        case Sort::kBones: add_bones(piece, tones); break;
+        case Sort::kVases:
+        case Sort::kStubs: add_coping(piece, tones, kind.sort == Sort::kVases); break;
         case Sort::kPipe: add_pipe(piece, tones); break;
         case Sort::kLog: add_log(piece, tones); break;
-        case Sort::kPillows: add_pillows(piece, tones); break;
+        case Sort::kLoaves: add_loaf(piece, tones); break;
         case Sort::kBeads: add_beads(piece, tones); break;
-        case Sort::kRings: add_rings(piece, tones); break;
-        case Sort::kBeam: add_beam(piece, tones); break;
-        case Sort::kRocks: add_rocks(piece, tones, tile.seed); break;
+        case Sort::kTimber: add_timber(piece, tones); break;
+        case Sort::kStuds: add_studs(piece, tones, kind.matter == Matter::kRough, tile.seed); break;
     }
 }
 

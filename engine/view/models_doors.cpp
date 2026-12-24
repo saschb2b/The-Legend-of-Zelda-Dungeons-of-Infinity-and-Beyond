@@ -19,8 +19,8 @@ struct Tones {
     Paint edge = {};  // between the last two of the stones
 };
 
-enum class Over : uint8_t { kJewels, kGrille, kArches, kWaves, kEyes, kLog, kClaws, kLeaves, kTimbers, kRocks, kPegs, kSign, kBroken };
-enum class Beside : uint8_t { kPile, kQuoins, kBones, kStakes, kSquared, kBoulders, kRagged };
+enum class Over : uint8_t { kJewels, kGrille, kLobes, kWaves, kEyes, kLog, kClaws, kLeaves, kTimbers, kPeaks, kRocks, kPegs, kSign, kBroken };
+enum class Beside : uint8_t { kPile, kQuoins, kStakes, kSquared, kRubble, kRagged };
 
 constexpr double kWide = 32, kMiddle = 16;
 constexpr double kFromMiddle = 12;  // to the middle of a pier
@@ -73,22 +73,19 @@ void add_grille(Modeller& to, const Tones& tones) {
     add_ledge(to, tones.mid);
 }
 
-// A row of arches on knobs
-void add_arches(Modeller& to, const Tones& tones) {
-    add_stone(to, tones.shade);
-    constexpr double kArch = 8, kFoot = 9;
-    for (double x = kArch / 2; x < kWide; x += kArch) {
-        Outline hollow{{x - 3, kFoot}};
-        for (int i = 0; i <= 8; i++) {
-            const double angle = i / 8.0 * 3.14159265;
-            hollow.push_back({x - std::cos(angle) * 3, 6.2 - std::sin(angle) * 3});
-        }
-        hollow.push_back({x + 3, kFoot});
-        to.plate(hollow, {x, 6.4}, 2.8, 3.05, 0.3, tones.dark);
-        to.rod({{{x - 3.3, kFoot, 3.3}, 0.9}, {{x - 2.9, 5.2, 3.5}, 0.9}, {{x, 3, 3.6}, 1}, {{x + 2.9, 5.2, 3.5}, 0.9}, {{x + 3.3, kFoot, 3.3}, 0.9}}, tones.light);
+// Swollen stones hang down beside each other, and between them one sees the tips of others.
+void add_lobes(Modeller& to, const Tones& tones) {
+    constexpr double kLobe = 8;
+    to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown - 1.4, 0.8}, 0.8, tones.dark);
+    for (double x = 0; x <= kWide; x += kLobe) {
+        const double at = std::clamp(x, 1.2, kWide - 1.2);
+        to.rock({{at - 1.6, 5.4}, {at + 1.6, 5.4}, {at + 2.2, 9.4}, {at + 0.8, 10.2}, {at - 1, 10.2}, {at - 2.2, 9.2}}, {at - 0.3, 7.6, 2.4}, 0, 1.3, tones.mid);
     }
-    for (double x = 0; x <= kWide; x += kArch) to.ball({std::clamp(x, 0.8, kWide - 0.8), 8.6, 3.4}, {1.5, 1.5, 1.4}, tones.light);
-    add_ledge(to, tones.mid);
+    for (double x = kLobe / 2; x < kWide; x += kLobe) {
+        to.ball({x, 4, 0.2}, {4.3, 4.6, 2.2}, tones.shade);
+        to.ball({x, 2.6, 0.8}, {4.3, 3.6, 3.6}, tones.light);
+    }
+    to.block({-0.8, -0.6, -kOut}, {kWide + 0.8, 0.9, kOut}, 0.8, tones.light);
 }
 
 // The wavy crown of the temple's walls goes on over a door (wall_fringes.cpp).
@@ -157,17 +154,44 @@ void add_leaves(Modeller& to, const Tones& tones) {
     to.block({-1.4, -0.5, -kOut}, {kWide + 1.4, 3.4, kOut + 1.4}, 1, tones.light);
 }
 
-// Two boards one above the other, held by iron
-void add_timbers(Modeller& to, const Tones& tones, bool has_iron) {
-    Paint iron = tones.gem, bolt = tones.shine;
-    iron.matter = bolt.matter = Matter::kIron;
-    to.block({-0.2, 5.2, -kOut}, {kWide + 0.2, kDown + 0.2, 2.8}, 0.8, tones.mid);
-    to.block({-1.2, -0.2, -kOut}, {kWide + 1.2, 5.4, 3.6}, 0.9, tones.mid);
-    for (const double y : {1.6, 3.4, 7.8}) to.block({1.2, y, y < 5 ? 3.5 : 2.7}, {kWide - 1.2, y + 0.45, y < 5 ? 3.7 : 2.9}, 0.2, tones.shade);
-    if (!has_iron) iron = bolt = tones.shade;
-    for (const double x : {5.6, 23.6}) {
-        to.block({x, -0.5, 2.6}, {x + 2.8, kDown + 0.4, 4.2}, 0.5, iron);
-        for (const double y : {2.4, 7.6}) to.ball({x + 1.4, y, 4.3}, {0.8, 0.8, 0.6}, bolt);
+// A frame of timber whose corners are cut. A worn light edge runs along it.
+void add_timbers(Modeller& to, const Tones& tones) {
+    constexpr double kThick = 3.4;
+    to.block({2, 4, -kOut}, {kWide - 2, kDown - 0.6, 0.6}, 0.6, tones.dark);
+    for (const double side : {-1.0, 1.0}) {
+        const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
+        Outline outline{at(7.4, -0.5), at(10.4, -0.5), at(16.6, 6.4), at(16.6, 10.6), at(10.6, 10.6), at(7.4, 7.6)};
+        if (side < 0) std::reverse(outline.begin(), outline.end());
+        to.plate(outline, at(11.6, 4.8), -kOut, kThick, 0.8, tones.mid);
+        to.rod({{{kMiddle + side * 13.6, 9.8, kThick + 0.1}, 0.5}, {{kMiddle + side * 8, 5, kThick + 0.3}, 0.6}}, tones.light);
+    }
+    to.block({8, 4, -kOut}, {kWide - 8, 8.6, kThick}, 0.8, tones.shade);
+    to.block({8, -0.5, -kOut}, {kWide - 8, 5.4, kThick + 0.5}, 0.8, tones.mid);
+    to.rod({{{8.4, 5.1, kThick + 0.5}, 0.65}, {{kWide - 8.4, 5.1, kThick + 0.5}, 0.65}}, tones.light);
+}
+
+// The pointed rocks of the wall go on over a door (wall_friezes.cpp). In its middle they give way to a gable.
+void add_peaks(Modeller& to, const Tones& tones) {
+    struct Rock { double far, near, tip, foot, out; };  // from the middle
+    constexpr Rock kRocks[] = {{4.6, -0.6, 2.2, 4.6, 3}, {9.8, 3.4, 6.9, 7.4, 4}, {16.8, 8.4, 12.5, 10.8, 5}};
+    to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown - 3, 0.8}, 0.8, tones.dark);
+    int number = 0;
+    for (const Rock& rock : kRocks) {
+        for (const double side : {-1.0, 1.0}) {
+            const auto by = [&](int which) { return chance(number, which, 3) - 0.5; };
+            const double tip = rock.tip + by(1) * 1.6, foot = rock.foot + by(2) * 1.4;
+            const auto cut = [&](double less) {
+                const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
+                Outline outline{at(rock.near + less, -0.4), at(rock.far - less, -0.4), at(rock.far + by(3) * 0.8 - less * 1.2, 2.2 + by(4)), at((rock.far + tip) / 2 + by(5) - less * 0.8, foot * 0.62),
+                                at(tip + 0.6, foot - less * 1.9), at(tip - 0.7, foot - 0.5 - less * 1.7), at((rock.near + tip) / 2 + by(6) + less * 0.8, foot * 0.58), at(rock.near + by(7) * 0.8 + less * 1.2, 1.8 + by(8))};
+                if (side < 0) std::reverse(outline.begin(), outline.end());
+                return outline;
+            };
+            const double middle = kMiddle + side * tip;
+            to.plate(cut(0), {middle, foot * 0.4}, -kOut, rock.out, 0.8, tones.light);
+            to.rock(cut(1), {middle + by(9) * 2, foot * (0.3 + by(10) * 0.2), rock.out + 1.2}, rock.out - 0.5, rock.out + 0.2, tones.mid);
+            number++;
+        }
     }
 }
 
@@ -201,7 +225,7 @@ void add_sign(Modeller& to, const Tones& tones) {
     const auto half = [](double less) {
         return Outline{{0.6 + less, 9.4 - less}, {0.6 + less, 4.2 + less * 0.4}, {4 + less * 0.6, 0.8 + less}, {kMiddle, 0.8 + less}};
     };
-    to.plate(mirrored(half(0), kMiddle), {kMiddle, 5.4}, 2.6, 4, 0.8, tones.mid);
+    to.plate(mirrored(half(0), kMiddle), {kMiddle, 5.4}, 2.6, 4, 0.8, tones.edge);
     to.plate(mirrored(half(1), kMiddle), {kMiddle, 5.4}, 3.8, 4.1, 0.2, tones.dark);
     for (const double side : {-1.0, 1.0}) {
         const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
@@ -253,18 +277,6 @@ void add_pile(Modeller& to, const Tones& tones, double middle) {
     }
 }
 
-// Two long bones beside each other
-void add_bones(Modeller& to, const Tones& tones, double middle) {
-    to.block({middle - 4.2, kBehind, 0}, {middle + 4.2, 4.2, 2.6}, 0.9, tones.shade);
-    for (const double side : {-1.0, 1.0}) {
-        const double x = middle + side * 1.95;
-        to.rod({{{x + side * 0.3, 1.2, 4.6}, 1.7}, {{x - side * 0.1, 1.4, 9}, 1.25}, {{x, 1.4, 14}, 1.2}, {{x + side * 0.3, 1.3, 19}, 1.7}}, tones.light);
-        for (const double z : {4.0, 20.2}) {
-            for (const double beside : {-0.95, 0.95}) to.ball({x + side * 0.2 + beside, 1.8, z}, {1.35, 1.7, 1.6}, tones.light);
-        }
-    }
-}
-
 // Stones that reach into the wall by turns, each with a worn light edge
 void add_quoins(Modeller& to, const Tones& tones, double middle) {
     constexpr double kToWay = 3.9;
@@ -282,15 +294,22 @@ void add_quoins(Modeller& to, const Tones& tones, double middle) {
     }
 }
 
-// Rocks on each other. In a low wall there are only the first ones.
-void add_boulders(Modeller& to, const Tones& tones, double middle, int seed, int count = 4) {
-    constexpr double kEnds[] = {0, 6.6, 12.4, 18, 23.4};
-    for (int i = 0; i < count; i++) {
+// Rough stones on each other, two beside each other, before the dark side of the way
+void add_rubble(Modeller& to, const Tones& tones, double middle, int seed) {
+    constexpr int kRows = 4;
+    constexpr double kEnds[kRows + 1] = {0, 5.6, 11.6, 17.4, 23.2}, kHalf = 4.3;
+    const double way = middle < kMiddle ? 1 : -1;
+    to.block({middle - kHalf + 0.6, kBehind, 0}, {middle + kHalf - 0.6, 1.4, kEnds[kRows]}, 0.6, tones.shade);
+    for (int i = 0; i < kRows * 2; i++) {
         const auto by = [&](int which) { return chance(seed, i, which) - 0.5; };
-        const double x = middle + by(1) * 1.4, half = 4.3 - i * 0.1 + by(2) * 0.8, out = 3.8 + by(3), high = kEnds[i + 1] - kEnds[i];
-        Modeller front = to.upright({x, 0, kEnds[i + 1] + 0.4});
-        front.rock({{-half + 1.6, 0}, {half - 1.2 + by(4), 0.3}, {half, high * 0.4}, {half - 0.3 + by(5), high}, {-half + 0.4, high + 0.4}, {-half - 0.2 + by(6), high * 0.5}},
-                   {by(7) * 4, high * (0.45 + by(8) * 0.3), out + 0.8}, kBehind, out - 1.8, i % 2 ? tones.light : tones.mid);
+        const int row = i / 2;
+        const bool inner = (i % 2 == 0);
+        const double joint = middle + way * (row % 2 ? 1.1 : -0.7) + by(1) * 0.6, end = inner ? middle + way * kHalf : middle - way * kHalf;
+        const double left = std::min(joint, end) + 0.15, right = std::max(joint, end) - 0.15, wide = right - left;
+        const double low = kEnds[row] + (inner ? 0 : 0.9 + by(2)), high = kEnds[row + 1] - 0.3 + (inner ? 0 : 0.7 + by(3) * 0.6), tall = high - low, out = (inner ? 3 : 3.8) + by(4) * 0.8;
+        Modeller front = to.upright({0, 0, high});
+        front.rock({{left + 0.5, 0}, {right - 0.6 + by(5) * 0.5, 0.2}, {right, tall * 0.25}, {right, tall - 0.8}, {right - 0.5, tall}, {left + 0.5, tall}, {left, tall - 0.9}, {left, tall * 0.35}},
+                   {left + wide * (0.45 + by(6) * 0.3), tall * (0.36 + by(7) * 0.2), out + 0.7}, kBehind, out - 0.5, inner ? tones.mid : i % 4 == 1 ? tones.light : tones.edge);
     }
 }
 
@@ -303,13 +322,13 @@ void add_stakes(Modeller& to, const Tones& tones, double middle) {
     for (const double z : {5.0, 6.3}) to.rod({{{middle - 4.2, 1.2, z}, 0.6}, {{middle - 2, 3.2, z - 0.3}, 0.6}, {{middle, 2.6, z}, 0.6}, {{middle + 2, 3.2, z + 0.3}, 0.6}, {{middle + 4.2, 1.2, z}, 0.6}}, tones.light);
 }
 
-// A squared post with a band of iron
-void add_squared(Modeller& to, const Tones& tones, double middle, bool has_iron) {
-    Paint iron = has_iron ? tones.gem : tones.shade;
-    if (has_iron) iron.matter = Matter::kIron;
-    to.block({middle - 3.6, kBehind, 0}, {middle + 3.6, 3.4, 22.8}, 0.8, tones.mid);
-    for (const double beside : {-1.3, 1.1}) to.block({middle + beside, 3, 1}, {middle + beside + 0.4, 3.55, 22}, 0.2, tones.shade);
-    for (const double z : {3.4, 17.0}) to.block({middle - 4, kBehind, z}, {middle + 4, 4, z + 2.4}, 0.6, iron);
+// A squared post with the cracks of old wood
+void add_squared(Modeller& to, const Tones& tones, double middle) {
+    to.block({middle - 4, kBehind, 0}, {middle + 4, 3.2, 23}, 1, tones.mid);
+    struct Crack { double at, low, high; };
+    for (const Crack& crack : {Crack{-2.1, 1.5, 9}, Crack{-1.9, 11.5, 20.5}, Crack{0.2, 5.5, 15.5}, Crack{1.9, 0.8, 7.5}, Crack{1.8, 13, 22}}) {
+        to.block({middle + crack.at, 2.8, crack.low}, {middle + crack.at + 0.45, 3.35, crack.high}, 0.2, tones.shade);
+    }
 }
 
 // Stones of the wall that have stayed beside a hole, and what has fallen out of it
@@ -369,14 +388,14 @@ constexpr Look kLooks[kFloorKinds] = {
     {Over::kJewels, Beside::kQuoins, Matter::kStone, &kGemDyes, &kPegDyes, &kOpenGemDyes, &kBrickDyes},
     {Over::kGrille, Beside::kPile, Matter::kStone, &kGrilleDyes, &kPegDyes, &kOpenGrilleDyes, &kBrickDyes},
     {Over::kGrille, Beside::kPile, Matter::kStone, &kGrilleDyes, &kPegDyes, &kOpenGrilleDyes, &kBrickDyes},
-    {Over::kArches, Beside::kBones, Matter::kBone, &kArchDyes, &kRubbleDyes, &kOpenArchDyes, &kRubbleDyes, Over::kRocks},
+    {Over::kLobes, Beside::kRubble, Matter::kStone, &kArchDyes, &kRubbleDyes, &kOpenArchDyes, &kRubbleDyes, Over::kRocks},
     {Over::kEyes, Beside::kPile, Matter::kWet, &kRingDyes, &kPegDyes, &kOpenRingDyes, &kBrickDyes},
     {Over::kLog, Beside::kStakes, Matter::kWood, &kLogDyes, &kRubbleDyes, &kOpenLogDyes, &kRubbleDyes, Over::kLog},
     {Over::kClaws, Beside::kPile, Matter::kStone, &kClawDyes, &kPegDyes, &kOpenClawDyes, &kBrickDyes},
     {Over::kLeaves, Beside::kPile, Matter::kStone, &kBeadDyes, &kPegDyes, &kOpenBeadDyes, &kBrickDyes},
     {Over::kWaves, Beside::kQuoins, Matter::kStone, &kArchDyes, &kPegDyes, &kOpenArchDyes, &kBrickDyes},
     {Over::kTimbers, Beside::kSquared, Matter::kWood, &kBoardDyes, &kLowBoardDyes, &kOpenBoardDyes, &kRubbleDyes, Over::kTimbers},
-    {Over::kRocks, Beside::kBoulders, Matter::kRough, &kRockDyes, &kRubbleDyes, &kRockDyes, &kRubbleDyes, Over::kRocks},
+    {Over::kPeaks, Beside::kRubble, Matter::kRough, &kRockDyes, &kRubbleDyes, &kRockDyes, &kRubbleDyes, Over::kRocks},
     {Over::kClaws, Beside::kQuoins, Matter::kStone, &kClawDyes, &kPegDyes, &kOpenClawDyes, &kBrickDyes},
 };
 
@@ -391,7 +410,7 @@ Tones tones_of(const DoorFrame& frame) {
     const double quiet = kQuiet[kind];
     const auto paint = [&](const Dye& dye, double light) { return Paint{static_cast<double>(dye.along), static_cast<double>(dye.down), look.matter, light}; };
     Tones tones{paint(dyes.dark, quiet), paint(dyes.shade, quiet), paint(dyes.mid, quiet), paint(dyes.light, quiet), paint(dyes.gem, 1), paint(dyes.shine, 1), paint(dyes.light, quiet)};
-    if (kOfTheWall[kind] && frame.look == DoorLook::kFramed) {
+    if (kOfTheWall[kind] && !is_hole(frame)) {
         // They are cut from the stone of the wall.
         tones.dark = wall_paint(kind, 0, 0.7);
         tones.shade = wall_paint(kind, 1, 0.9);
@@ -423,10 +442,9 @@ void build_door_piers(Modeller& to, const DoorFrame& frame) {
         switch (form) {
             case Beside::kPile: add_pile(flat, tones, middle); break;
             case Beside::kQuoins: add_quoins(flat, tones, middle); break;
-            case Beside::kBones: add_bones(flat, tones, middle); break;
             case Beside::kStakes: add_stakes(flat, tones, middle); break;
-            case Beside::kSquared: add_squared(flat, tones, middle, !frame.lower && frame.look == DoorLook::kFramed); break;
-            case Beside::kBoulders: add_boulders(flat, tones, middle, seed); break;
+            case Beside::kSquared: add_squared(flat, tones, middle); break;
+            case Beside::kRubble: add_rubble(flat, tones, middle, seed); break;
             case Beside::kRagged: add_ragged(flat, tones, middle, seed); break;
         }
     }
@@ -444,13 +462,14 @@ void build_door_lintel(Modeller& to, const DoorFrame& frame) {
     switch (is_hole(frame) ? Over::kBroken : frame.look == DoorLook::kExit ? Over::kSign : frame.lower ? look.over_lower : look.over) {
         case Over::kJewels: add_jewels(face, tones); break;
         case Over::kGrille: add_grille(face, tones); break;
-        case Over::kArches: add_arches(face, tones); break;
+        case Over::kLobes: add_lobes(face, tones); break;
         case Over::kWaves: add_waves(face, tones); break;
         case Over::kEyes: add_eyes(face, tones); break;
         case Over::kLog: add_log(face, tones); break;
         case Over::kClaws: add_claws(face, tones); break;
         case Over::kLeaves: add_leaves(face, tones); break;
-        case Over::kTimbers: add_timbers(face, tones, !frame.lower); break;
+        case Over::kTimbers: add_timbers(face, tones); break;
+        case Over::kPeaks: add_peaks(face, tones); break;
         case Over::kRocks: add_rocks(face, tones, frame.kind); break;
         case Over::kPegs: add_pegs(face, tones); break;
         case Over::kSign: add_sign(face, tones); break;

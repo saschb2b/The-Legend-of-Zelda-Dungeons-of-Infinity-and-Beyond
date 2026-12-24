@@ -3,8 +3,8 @@
 // lighter ones two, which only have two bytes (skin_texture.h).
 //
 // It shows more of the room than the picture, so it stays as it is until the camera has gone some way, and only what has changed is drawn again
-// before that. The first pictures of a room that is suddenly there show it as it is drawn, but in the best qualities the ground has its skin at
-// once. For all others no canvas is needed until then.
+// before that. The first pictures of a room that is suddenly there show it as it is drawn, but in the best qualities the ground has its skin as
+// soon as it is painted. For all others no canvas is needed until then.
 #pragma once
 
 #include <vector>
@@ -23,17 +23,16 @@ namespace beyond {
 
 class Structure {
 public:
-    Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics) {}
+    Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics, rooms.grit()) {}
 
     void open(bool full, const Atlas& atlas);
     void close();
-    void measure(bool on) { skins_.measure(on); }  // for a slow device
+    Skins& skins() { return skins_; }              // which the workshop paints (workshop.h)
     void learn(const Structure& other) { skins_.learn(other.skins_); }  // what that has painted, right after open()
 
     // Before there is a picture: paints a portion of the skins. False if all rooms have theirs.
     bool prepare(const Atlas& atlas);
-    // At the beginning of a picture, with the rooms of it and the part of them that the flat pictures show.
-    void begin(const Atlas& atlas);
+    void begin() { left_.clear(); }                // a picture
     // Takes the black lines out of what one of the game's maps has just drawn on one of the flat pictures (skins.h).
     void take_lines(Atlas::Place place, int map) const { skins_.draw_over(place, map); }
     // What the game draws over the floors and walls in this picture stays as it is drawn there: this part of the room, on one of the flat
@@ -82,17 +81,17 @@ private:
     struct Shown {                                // of a room
         int floor = 0, index = 0;                 // which one it is,
         uint32_t skin = 0, places = 0;            // the number of its skin, on which of the flat pictures it has anything,
-        int serial = 0;                           // and of its model, to which the ground belongs,
+        uint64_t floors = 0;                      // what is painted on both of its floors,
         float roof = 0;                           // where the stones of its walls lie,
         bool has_rampart = false;                 // and whether those of the castle's outer wall are there
         bool operator==(const Shown& other) const {
-            return is_of(other) && skin == other.skin && places == other.places && serial == other.serial && roof == other.roof && has_rampart == other.has_rampart;
+            return is_of(other) && skin == other.skin && places == other.places && floors == other.floors && roof == other.roof && has_rampart == other.has_rampart;
         }
         bool is_of(const Shown& other) const { return floor == other.floor && index == other.index; }  // the same room
         // On which of the flat pictures it looks different now, a bit for each of them
         uint32_t changed_since(const Shown& before) const {
             constexpr uint32_t kFloors = 1u << Atlas::kLower | 1u << Atlas::kUpper;
-            return skin != before.skin ? places | before.places : (serial != before.serial ? kFloors : 0) | (places ^ before.places);
+            return skin != before.skin ? places | before.places : (floors != before.floors ? kFloors : 0) | (places ^ before.places);
         }
     };
     struct Known {                                // what is on the canvas
@@ -114,8 +113,8 @@ private:
     int height_ = 0;                              // of what is not things, in pixels of the game
     int square_ = 0;                              // a texture as large as a pixel of the game, which stays a square
     bool is_bare_ = false;                        // no room in the picture has a skin yet
-    bool is_new_ = true;
-    bool is_pressed_ = true;                      // something may be on the canvas of prints
+    bool is_fine_ = false;                        // draw_fine() was the last one, and nothing on the canvas is as draw() needs it
+    bool is_pressed_ = false;                     // something is on the canvas of prints
     float x_ = 0, y_ = 0;                         // where the flat pictures began last time
     Known known_;
     std::vector<Shown> shown_;

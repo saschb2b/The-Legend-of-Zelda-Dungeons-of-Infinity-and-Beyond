@@ -268,13 +268,14 @@ void Standing::draw_group(const Frame& frame, RoomModels::Which which, Props::Gr
         run.to = row_to;
     };
     const bool grows = (group == Props::kOnLower || group >= Props::kOnUpper) && has_meadow(frame, which, to - Meadow::kInFront);
-    const double step = grows || (plants && bodies) ? kTile : to - from;
+    const bool has_rows = grows || (plants && bodies);
     for (double row_from = from, row_to = from; row_from < to; row_from = row_to) {
-        row_to = std::min((std::floor(row_from / step) + 1) * step, to);
+        const double tile = std::floor(row_from / kTile);
+        row_to = has_rows ? std::min((tile + 1) * kTile, to) : to;
         const bool has_plants = plants && rooms_.has_props(group, which, row_from, row_to, Props::kPlants), has_bodies = bodies && rooms_.has_props(group, which, row_from, row_to);
         if (grows && (has_plants || has_bodies) && has_meadow(frame, which, row_from - Meadow::kInFront)) go_on(kMeadow, row_from, row_from - Meadow::kInFront);
         // Every second row begins with the other kind, so that half as many pieces are enough.
-        const bool bodies_first = std::fmod(std::floor(row_from / step), 2) > 0;
+        const bool bodies_first = std::fmod(tile, 2) > 0;
         if (has_bodies && bodies_first) go_on(kScenery, row_from, row_to);
         if (has_plants) go_on(kPlants, row_from, row_to);
         if (has_bodies && !bodies_first) go_on(kScenery, row_from, row_to);
@@ -349,6 +350,7 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
 // Whoever moves far away or close by is much sharper than the floor there: one has to tell who it is.
 float Standing::mark_of(const Frame& frame, const Stand& stand) const {
     if (stand.type->kind == ThingType::kSky) return 0.5f;
+    if (stand.instance && stand.instance == frame.stage.found && !frame.stage.is_plain()) return 1;  // the lens knows by that what is held up
     const float row = row_of(frame, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z);
     return 0.25f * row + 0.75f * std::clamp(row, 0.27f, 0.80f);
 }
@@ -379,7 +381,8 @@ void Standing::draw_thing(const Frame& frame, const Stand& stand) {
 void Standing::draw_body(const Frame& frame, const Stand& stand) {
     const bool grows = frame.bodies.grows(stand);
     use(frame, grows ? kGrownThings : kBodies);
-    const float shade = shaders_.has(ShaderSet::kWallShade) && !stand.raised && !stand.twin && stand.level < kLevelAboveUpper
+    const bool in_frame = stand.form && stand.form->shape == ThingShape::kHouseDoor;  // it has the light of the wall around it
+    const float shade = shaders_.has(ShaderSet::kWallShade) && !in_frame && !stand.raised && !stand.twin && stand.level < kLevelAboveUpper
         ? frame.lighting.shade_at(stand.middle, stand.spot.y - 1, stand.low) : 0;
     const Look look(graphics_, shaders_, frame);
     look.put_room(frame.lighting.room_at(stand.middle, stand.spot.y), 1);
@@ -387,6 +390,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, !stand.low).numbers);
     put(graphics_, "Floor", stand.low ? kLowerFloor : 0);
     put(graphics_, "Own", stand.type->own);
+    frame.lighting.screens.put(graphics_, stand);
     put_veil(stand.spot.y);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));

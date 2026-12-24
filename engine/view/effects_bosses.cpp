@@ -13,6 +13,7 @@ namespace {
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
 constexpr Colour kStone{0.62f, 0.60f, 0.68f}, kSpirit{0.58f, 0.50f, 1.25f}, kSpark{1.25f, 0.92f, 0.42f};
 constexpr Colour kWarm{1.25f, 0.70f, 0.26f}, kCold{0.42f, 0.86f, 1.25f}, kDark{0.10f, 0.05f, 0.16f};
+constexpr Colour kDeepEarth{0.34f, 0.28f, 0.13f};  // which one sees at once on light sand
 
 }  // namespace
 
@@ -24,7 +25,7 @@ bool Effects::watch_great_statue(Sight& sight) {
     const bool lands = sight.age > 0 && sight.held[1] > 0 && read(sight, known_.height) <= 0;  // watch_enemy()
     if (lands) {
         const Particle foot = foot_of(sight);
-        stir_up(foot, 15, 30, 4.6f, 0.40f);
+        stir_up(foot, 10, 30, 4.4f, 0.32f);  // six of them land at once
         add_chips(foot, 4, 1.4f, 1.6f, 1.1f, colour_of_walls(foot));
     }
     if (read_whole(sight.instance->find(known_.state), 0) == kShakes) {
@@ -36,6 +37,43 @@ bool Effects::watch_great_statue(Sight& sight) {
         if (now(sight, 8, sight.id % 8)) stir_up(foot_of(sight), 1, 14, 2.2f, 0.34f);
     }
     return watch_enemy(sight);
+}
+
+// It falls into four parts that drift away from each other and dissolve. In the game all of them blink from blue to red, to gold and to white.
+// Here each piece has one of these colours, so that nothing flickers.
+bool Effects::watch_broken_statue(Sight& sight) {
+    if (sight.age > 0) return false;
+    constexpr int kParts = 4;
+    constexpr float kFrom = 7.5f, kHalf = 7, kFast = 1.0f / 3, kTakes = 32;
+    constexpr Colour kBlue{0.34f, 0.36f, 1.20f}, kViolet{0.62f, 0.52f, 1.25f};
+    constexpr Colour kOthers[] = {{1.20f, 0.22f, 0.20f}, {0.80f, 0.70f, 0.20f}, {1.1f, 1.1f, 1.25f}};
+    Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    middle.depth.row = 14;
+    add_flash(middle, 30, 14, kViolet, 0.16f);
+    for (int part = 0; part < kParts; part++) {
+        const float across = part % 2 ? 1.0f : -1.0f, up = part < 2 ? 1.0f : -1.0f;
+        for (int i = many(24); i > 0; i--) {
+            // What is near its edge goes first.
+            const float way = between(0, kRound), far = std::sqrt(chance());
+            Particle piece = middle;
+            piece.shape = i % 2 ? Particle::kShard : Particle::kStone;
+            piece.light = Particle::kBurns;
+            piece.seed = static_cast<uint8_t>(between(0, 39));
+            piece.x += across * kFrom + std::cos(way) * far * kHalf;
+            piece.z += (up * kFrom + std::sin(way) * far * kHalf) * kUpright;
+            piece.across = across * kFast + around(0, 0.05f);
+            piece.up = (up * kFast + around(0, 0.05f)) * kUpright;
+            piece.size = between(1.4f, 2.7f) * (1.2f - 0.4f * far);
+            piece.turn = between(0, kRound);
+            piece.spin = around(0, 0.09f);
+            piece.life = static_cast<int>(kTakes * (1.05f - 0.55f * far * far) * between(0.75f, 1));
+            piece.grows = -0.75f * piece.size / static_cast<float>(piece.life);
+            piece.fades = 0.25f;
+            piece.colour = piece.last = i % 8 == 7 ? kOthers[i / 8 % 3] : i % 3 == 2 ? kViolet : kBlue;
+            add(piece);
+        }
+    }
+    return false;
 }
 
 // --- The worm --------------------------------------------------------------------------------------------------------
@@ -74,14 +112,14 @@ bool Effects::watch_heaving_sand(Sight& sight) {
     const bool is_close = number_of(sight) > 0;
     const Drawing::Sprite* const sprite = drawing_.find_sprite(sight.instance->sprite);
     const Particle middle = at(sight, sight.instance->x, sight.instance->y);
-    const Colour sand = dust_of(middle);
+    const Colour sand = dust_of(middle), earth = as_there(middle, kDeepEarth, Matter::kEarth);
     const float half = sprite ? static_cast<float>(sprite->width) * 0.42f : 9, grown = is_close ? 1 : std::min(0.4f + static_cast<float>(sight.age) / kGrows, 1.0f);
-    show_heap(middle, half * grown, is_close ? 3.0f : 1.6f, static_cast<float>(sight.age), sand);
+    show_heap(middle, half * grown, is_close ? 3.0f : 1.6f, static_cast<float>(sight.age), earth);
     Particle place = middle;
     place.x += around(0, half * 0.7f);
     place.y += around(0, half * 0.4f);
     place.z += 3;
-    if (now(sight, is_close ? 2 : 5)) add_chips(place, 1, 0.7f, is_close ? 2.6f : 1.5f, 1.2f, crumbs_of(place));
+    if (now(sight, is_close ? 2 : 5)) add_chips(place, 1, 0.7f, is_close ? 2.6f : 1.5f, 1.2f, earth);
     if (now(sight, is_close ? 5 : 9)) add_dust(place, 3, is_close ? 20 : 12, 3.6f, sand, 0.36f);
     return false;
 }
@@ -91,6 +129,12 @@ bool Effects::watch_sand_fountain(Sight& sight) {
     Particle middle = at(sight, sight.instance->x, sight.instance->y);
     const Colour sand = dust_of(middle), crumbs = crumbs_of(middle);
     if (sight.age == 0) {
+        Particle lump = middle;
+        lump.shape = Particle::kStone;
+        lump.size = 3.4f;
+        lump.shades = 0.35f;
+        lump.colour = lump.last = as_there(middle, kDeepEarth, Matter::kEarth) * 0.8f;
+        fan_out(middle, lump, 30, 1);
         add_dust(middle, 16, 34, 3.6f, sand, 0.55f);
         for (int i = many(30); i > 0; i--) {
             Particle grain = middle;
@@ -181,8 +225,8 @@ bool Effects::watch_energy_ball(Sight& sight) {
     const Colour colour = number_of(sight) > 0 ? kCold : magic_of_boss();
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = kBehind;
-    show_light(middle, 23, colour, 0.42f);
-    show_pool(middle, 34, colour, 0.12f);
+    show_light(middle, 20, colour, 0.24f);
+    show_pool(middle, 32, colour, 0.08f);
     draw_trail(sight, middle, 7, 15, colour, 0.50f);
     if (now(sight, 2)) {
         Particle star = middle;
@@ -201,8 +245,8 @@ bool Effects::watch_gravity_ball(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 4;
     if (sight.picture < 1) return true;
-    show_light(middle, 34, colour, 0.40f);
-    show_pool(middle, 62, colour, 0.16f);
+    show_light(middle, 30, colour, 0.20f);
+    show_pool(middle, 56, colour, 0.10f);
     if (sight.picture < kOpen) return true;
     if (now(sight, 5)) crackle(middle, 17, 17, colour);
     if (now(sight, 13)) {
@@ -302,9 +346,9 @@ bool Effects::watch_last_crystals(Sight& sight) {
             Particle halo = middle;  // around it, not over it
             halo.depth.level = halo.depth.low ? kLevelLower : kLevelUpper;
             halo.depth.row = -2;
-            show_light(halo, 17, kBlue, 0.40f);
-            show_pool(at(sight, x, y), 24, kBlue, 0.16f);
-            if (now(sight, 3, i)) {
+            show_light(halo, 15, kBlue, 0.12f);
+            show_pool(at(sight, x, y), 20, kBlue, 0.08f);
+            if (now(sight, 9, i)) {
                 Particle mote = middle;
                 mote.x += around(0, 4);
                 mote.z += around(0, 6);
@@ -312,7 +356,7 @@ bool Effects::watch_last_crystals(Sight& sight) {
                 add_mote(mote, kBlue);
             }
         } else if (was > 0) {
-            add_flash(middle, 60, 26, kBlue, 0.8f);
+            add_flash(middle, 44, 26, kBlue, 0.5f);
             add_shards(middle, 8, 7, kPieces);
             add_splinters(middle, 12, 7, {0.85f, 0.92f, 1.15f});
             add_sparks(middle, 16, 2.8f, kSpark);

@@ -100,6 +100,7 @@ vec3 unfold(vec3 up) {
 constexpr const char* kMeadowVertex = R"(
 uniform vec3 Lean;       // what a pixel of height adds to the place of what stands like a card
 uniform vec4 OnFloor;    // a place in the room times the last two plus the first two is its place on a canvas of both floors, from 0 to 1
+uniform float Low;       // whether one looks along the ground
 varying vec4 on;         // those two of kMeadowCorner,
 varying vec4 card;
 varying vec4 ground;     // its root on that canvas, and how much of the lamps' light is that of the ones in each channel of the shadows,
@@ -107,6 +108,9 @@ varying vec4 shed;       // the light of the lamps, and how much of the main lig
 varying vec4 air;        // and light from above, how much it shows its back, and its place in the room
 void main() {
     vec3 at = unfold(Lean);
+    // Whoever looks along the ground from low down sees the tufts behind the player around his head, dark before the light path. They are short then.
+    float behind = 1.0 - smoothstep(20.0, 36.0, length((in_Position.xy - Walker.xy) * vec2(1.0, 0.7) + vec2(0.0, 42.0)));
+    at = mix(at, in_Position, vec3(0.25, 0.62, 0.62) * (behind * Low * Walker.z * (1.0 - smoothstep(130.0, 230.0, EyeAt.z))));
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     on = spread;
     card = sizes;
@@ -141,6 +145,7 @@ uniform vec4 Canvas;     // the last two: how many pixels of the target show one
 uniform float Rain;
 float glint = 0.0;       // where a wet blade shows the sky
 float glows = 0.0;       // light of its own
+float keeps = 0.0;       // how much of its colour it keeps in any light
 float random(float which) { return fract(sin(which * 12.9898 + on.w * 78.233) * 437.5453); }
 // One of the blades of a card. `seen` says where on it that is: along it, across it from -1 to 1, and its own number.
 float blade(float which, float count, out vec3 seen) {
@@ -215,7 +220,7 @@ vec4 frond() {
     colour *= (0.72 + 0.36 * tooth) * (1.0 + 0.35 * (1.0 - smoothstep(0.1, 0.35, abs(aside))));
     return vec4(colour, clamp((max(wide * (0.30 + 0.75 * tooth), 0.22 * (1.0 - up)) - abs(aside)) * Canvas.z + 0.5, 0.0, 1.0));
 }
-// A cap on its stem. Those of the mines have pale spots and shine a little by themselves.
+// A cap on its stem. Those of the mines keep their colours in any light and shine a little by themselves, as the only cool things on brown rock.
 vec4 mushroom() {
     float size = card.x * Canvas.z, which = card.w - 32.0;
     if (which < 0.5) {
@@ -227,21 +232,29 @@ vec4 mushroom() {
         vec3 stem = vec3(0.78, 0.72, 0.60) * (0.62 + 0.38 * smoothstep(0.55, 0.0, on.y)) * (1.0 - 0.35 * smoothstep(-0.2, 0.3, on.x));
         return vec4(mix(stem, colour, there), max(there, stalk));
     }
-    vec3 dark = which < 1.5 ? vec3(0.52, 0.22, 0.24) : which < 2.5 ? vec3(0.54, 0.20, 0.12) : which < 3.5 ? vec3(0.38, 0.38, 0.12) : vec3(0.01, 0.40, 0.42);
-    vec3 light = which < 1.5 ? vec3(0.92, 0.62, 0.45) : which < 2.5 ? vec3(1.00, 0.70, 0.28) : which < 3.5 ? vec3(0.88, 0.92, 0.30) : vec3(0.50, 0.98, 0.88);
-    // Its rim hangs a little lower than its widest place.
-    vec2 cap = vec2(on.x, (on.y - 0.58) / (on.y > 0.58 ? 0.42 : 0.22));
-    float far = length(cap), there = clamp((1.0 - far) * size * 0.8 + 0.5, 0.0, 1.0);
-    vec3 colour = mix(light, dark, smoothstep(0.10, 1.45, length(cap - vec2(-0.34, 0.52)))) * (1.0 - 0.30 * smoothstep(0.72, 1.0, far) * step(on.y, 0.62));
-    for (int i = 0; i < 4; i++) {
-        float turn = float(i) * 1.7 + on.w * 6.0, away = 0.30 + 0.38 * fract(on.w * 7.0 + float(i) * 0.37);
-        vec2 spot = (vec2(on.x, (on.y - 0.62) / 0.36) - vec2(cos(turn), sin(turn) * 0.8) * away) / vec2(1.0 - 0.5 * away * abs(cos(turn)), 0.8);
-        colour = mix(colour, mix(colour, vec3(1.0, 0.97, 0.88), 0.62), smoothstep(0.17, 0.10, length(spot)));
-    }
-    glows = there * 0.32;
-    float stalk = clamp((0.36 - 0.14 * on.y - abs(on.x)) * size + 0.5, 0.0, 1.0) * clamp((on.y - 0.02 - 0.05 * on.x * on.x) * card.y * Canvas.z + 0.5, 0.0, 1.0);
-    vec3 stem = mix(vec3(0.66, 0.50, 0.48), light, 0.12) * (0.44 + 0.60 * smoothstep(0.42, 0.05, on.y)) * (1.0 - 0.40 * smoothstep(-0.25, 0.35, on.x));
-    return vec4(mix(stem, colour, there), max(there, stalk));
+    vec3 below = which < 1.5 ? vec3(0.34, 0.16, 0.25) : which < 2.5 ? vec3(0.48, 0.19, 0.27) : which < 3.5 ? vec3(0.30, 0.24, 0.14) : vec3(0.04, 0.37, 0.40);
+    vec3 dark = which < 1.5 ? vec3(0.55, 0.28, 0.33) : which < 2.5 ? vec3(0.64, 0.28, 0.22) : which < 3.5 ? vec3(0.42, 0.42, 0.18) : vec3(0.04, 0.54, 0.56);
+    vec3 body = which < 1.5 ? vec3(0.79, 0.46, 0.38) : which < 2.5 ? vec3(0.86, 0.47, 0.26) : which < 3.5 ? vec3(0.78, 0.81, 0.29) : vec3(0.15, 0.84, 0.70);
+    vec3 light = which < 1.5 ? vec3(0.89, 0.64, 0.46) : which < 2.5 ? vec3(0.98, 0.73, 0.33) : which < 3.5 ? vec3(0.98, 1.00, 0.53) : vec3(0.56, 0.97, 0.89);
+    // Low and stout: a dome on a broad brim that hangs down in the middle, its dark underside, and a stem nearly as wide.
+    float round = sqrt(max(1.0 - on.x * on.x, 0.0)), up = max(on.y - 0.50, 0.0) * 2.0, tall = card.y * Canvas.z;
+    float dome = 1.0 - length(vec2(on.x / 0.78, up)), brim = 1.0 - length(vec2(on.x, (up - 0.20) / 0.36));
+    float there = clamp(min(max(dome * 0.78, brim * 0.36) * size, (on.y - 0.50 + 0.08 * round) * tall) + 0.5, 0.0, 1.0);
+    float away = length(vec2(on.x + 0.16, (up - 0.56) * 0.94));
+    vec3 colour = mix(mix(light, body, smoothstep(0.16, 0.50, away)), dark, max(smoothstep(0.50, 0.98, away), 0.62 * smoothstep(0.03, -0.05, dome)));
+    // The brim has light on its edge.
+    colour += (body - dark) * 0.42 * smoothstep(0.12, 0.0, abs(up - 0.34 * round - 0.08)) * smoothstep(0.0, -0.08, dome);
+    colour *= 1.0 - 0.26 * smoothstep(0.11, 0.0, on.y - 0.50 + 0.08 * round);
+    float under = clamp((1.0 - length(vec2(on.x / 0.84, (on.y - 0.46) / 0.15))) * 0.15 * tall + 0.5, 0.0, 1.0);
+    vec2 aside = max(vec2(abs(on.x) * card.x - 0.68 * card.x + 1.5, 1.5 - on.y * card.y), 0.0);
+    float stalk = clamp((1.5 - length(aside)) * Canvas.z + 0.5, 0.0, 1.0) * step(on.y, 0.55);
+    vec3 stem = vec3(0.62, 0.47, 0.53) * (1.12 - 0.42 * smoothstep(-0.55, 0.60, on.x)) * (0.74 + 0.26 * smoothstep(0.34, 0.12, on.y));
+    // The cap's light runs down its middle.
+    stem = mix(stem, mix(below, body, smoothstep(0.26, 0.10, abs(on.x))), 0.75 * smoothstep(0.16, 0.30, on.y) * smoothstep(0.52, 0.30, abs(on.x)));
+    stem = mix(stem, below * (0.86 + 0.22 * sin(on.x * 24.0)), under);
+    glows = 0.17 * there;
+    keeps = max(there, 0.8);
+    return vec4(mix(stem, colour, there), max(there, max(under, stalk)));
 }
 // A stone, lit from the upper left like all drawings, and its shade on the ground
 vec4 pebble() {
@@ -309,6 +322,7 @@ vec4 drawn() {
     float kind = floor(card.w / 8.0 + 0.01), count = card.w - kind * 8.0 + 1.0;
     glint = 0.0;
     glows = 0.0;
+    keeps = 0.0;
     if (kind < 0.5) return blades(floor(count + 0.5));
     if (kind < 1.5) return petals();
     if (kind < 2.5) return clover();
@@ -338,11 +352,12 @@ void main() {
         return;
     }
     float up = clamp(on.y, 0.0, 1.0);
-    vec3 colour = toned(seen.rgb, vec3(1.0)) * (1.0 + 0.20 * air.y * up);
+    vec3 colour = toned(seen.rgb, vec3(1.0 - 0.75 * keeps, 1.0, 1.0)) * (1.0 + 0.20 * air.y * up);
     vec4 dark = texture2D(Shadow, ground.xy) * Level;
     float key = let_through(shed.a * (1.0 - SunFall.w * dark.a), air.zw, Time) * moonlight(air.zw);
     vec3 much = Ambient * (air.x * (1.0 - 0.30 * dark.a)) + Key * key + shed.rgb * (1.0 - dot(ground.zw, dark.gb));
     much = limited(much) * (1.0 - 0.45 * dark.r);
+    much = mix(much, vec3(dot(much, vec3(0.30, 0.59, 0.11))), 0.8 * keeps);
     // Wet blades show the sky, most of all while they lean.
     colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * Rain * min(0.35 + 0.5 * air.y, 1.0));
     gl_FragColor = shown(shoulder(colour * (much + glows)), seen.a);

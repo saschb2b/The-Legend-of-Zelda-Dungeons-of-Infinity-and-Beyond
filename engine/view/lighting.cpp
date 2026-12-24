@@ -183,6 +183,8 @@ void Lighting::update_night(int64_t time) {
     clouds_ = brightness_of(Night::brightness(sky), night_.glow());
 }
 
+bool Lighting::rains() const { return rooms_.level().first(intro_) != nullptr; }
+
 float Lighting::moonlight(double x, double y) const {
     if (!rain_) return 1;
     return kBehindClouds + (1 - kBehindClouds) * Night::moon(static_cast<float>(x), static_cast<float>(y), time_, sky_);
@@ -339,7 +341,7 @@ void Lighting::add(int name, Lamp lamp, float weight, float present) {
     // Of one that is further away nothing arrives in the picture. A kept floor is shown as a whole.
     constexpr double kCorner = 200;
     if (!rooms_.level().is_kept() && std::hypot(lamp.x - x_ - TiltedCamera::kWidth / 2, lamp.y - y_ - TiltedCamera::kHeight / 2) > kCorner + lamp.reach) return;
-    lamp.casts = lamp.sum() >= 0.8f;
+    lamp.casts = lamp.sum() >= 0.8f && weight > 1;
     lamp.colour = lamp.colour * (dimmed_ * present);
     lamp.halo *= present;
     lamps_.add(name, lamp, weight);
@@ -408,19 +410,22 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
             lamp.colour = lamp.colour * burns;
             lamp.halo *= burns;
         } else {
-            // In the dark the flat pictures have this colour already. Twice would be too much of it.
+            // In the dark the flat pictures have this colour already. Twice would be too much of it, but bodies of this view only have it from here.
             // In a lit one it is light from outside, which is no paint.
-            const float much = room.is_arcade ? 0.7f : 0.2f + 0.4f * room.open, grey = (1 - much) * top;
+            const float much = room.is_arcade ? 0.7f : 0.5f + 0.1f * room.open, grey = (1 - much) * top;
             lamp.colour = (given * much + Colour{grey, grey, grey}) * 1.5f;
             // What the game paints red glows as any other fire does: the coals and the lava of the mines.
-            if (given.green > 0 && given.red > 2.2f * std::max(given.green, given.blue)) {
+            if (given.green > 0 && given.green >= given.blue && given.red > 2.2f * std::max(given.green, given.blue)) {
                 const float fire = 1.9f * top * room.open;
                 lamp.colour = lamp.colour * (1 - room.open) + Colour{fire, 0.50f * fire, 0.19f * fire};
             }
             lamp.halo = white ? 0.10f : 0.30f;
+            // What flies and is white would be as bright as the floor below it.
+            if (white && radius <= 0.6 && !own && !room.is_arcade) lamp.colour = lamp.colour * (1 - 0.55f * room.open);
         }
-        // Link shall not stand in a mist of light.
+        // Link shall not stand in a mist of light, and neither shall what a moment shows: the heart from a chest below a lamp was pink in it.
         if (link) lamp.halo *= static_cast<float>(std::clamp<double>(std::hypot(lamp.x - link->x, lamp.y - link->y) / 48, 0.25, 1));
+        lamp.halo *= 1 - stage.back;
         lamp.flame = lamp.reach >= 70 && lamp.colour.red >= lamp.colour.blue * 2;
         lamp.fixed = true;
         add(room.index * kNamesOfRoom + i, lamp, static_cast<float>(top * radius / (1 + far / 9000)), model.present);

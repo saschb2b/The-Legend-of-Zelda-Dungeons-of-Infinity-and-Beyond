@@ -126,6 +126,7 @@ private:
     // --- Pieces of effects (effects_pieces.cpp) ----------------------------------------------------------------------
     void add_sparks(const Particle& from, int count, float speed, const Colour& colour);
     void add_cold_sparks(const Particle& from, int count, float speed);  // of hard things on stone
+    static Particle behind(const Particle& from, float size);
     void add_flash(const Particle& from, float size, int life, const Colour& colour, float strength = 1);
     void add_dust(const Particle& from, int count, float far, float size, const Colour& colour, float strength);
     void roll_dust(const Particle& from, float way, float far, float size, const Colour& colour, float strength);
@@ -157,15 +158,16 @@ private:
     // What the game draws where magic works or something hits, in its form, size and colours. `later`: so many steps from now.
     Particle sign_of(Particle::Shape shape, const Particle& from, float size, int life, const Colour& colour, int later = 0);
     void add_star(const Particle& from, float size, int life, const Colour& colour, float plump = 0, int later = 0);
-    void add_cross(const Particle& from, float size, int life, const Colour& colour, int later = 0);  // the same, slanted
+    void add_cross(const Particle& from, float size, int life, int later = 0);  // slanted and red-hot: something met something hard
     void add_orb(const Particle& from, float size, int life, const Colour& colour, float clear = 0, int later = 0);
     void add_burst(const Particle& from, float size, int life, const Colour& colour, float flares = 0, int later = 0);
     void add_hoop(const Particle& from, float size, int life, const Colour& colour, int dots = 0, int later = 0);
     // Four of them fly from a place to the corners of the picture, so far.
     void add_bolts(const Particle& from, float begins, float far, float size, int life, const Colour& colour, int later = 0);
     void add_pool(const Particle& from, float size, int life, const Colour& colour, float strength);  // light on the floor below it
-    void add_puff(const Particle& from, float size, int life, const Colour& colour, int later = 0);   // of fire, or of something magical
-    void part_cloud(const Particle& from, float size, int later = 0);  // white and blue. Four puffs fly out of it to the corners
+    void add_puff(const Particle& from, float size, int life, const Colour& colour, int later = 0, float breaks = 1);  // and how far it falls apart. Above 1 it already has
+    void fan_out(const Particle& foot, const Particle& lump, int count, float size);
+    void part_cloud(const Particle& from, float size, int later = 0);  // white and blue. Four puffs fly out of its middle to the corners
 
     // --- What lies on the floor (effects_dust.cpp) -------------------------------------------------------------------
     void stir_up(const Particle& from, int count, float far, float size, float strength);
@@ -210,8 +212,8 @@ private:
     bool watch_pot(Sight& sight);
     bool watch_bush(Sight& sight);
     bool watch_broken_rock(Sight& sight);
-    void burst_open(const Particle& middle, float size);
-    void explode(const Sight& sight, double y, float size);
+    void burst_open(const Particle& middle);
+    void explode(const Sight& sight, double y);
     void smoke_over(const Particle& middle, float size);
     void trickle_from_walls(const Particle& floor);
     void open_walls();           // where a bomb has found a hidden door
@@ -222,6 +224,7 @@ private:
     bool watch_lamp_flame(Sight& sight);
     bool watch_coal(Sight& sight);
     bool watch_mine_fire(Sight& sight);
+    float raise_column(const Sight& sight, const Particle& foot, const Colour& colour, const Colour& stars);
     bool watch_fire_tower(Sight& sight);
     float progress(const Sight& sight) const;
     void burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much);
@@ -332,17 +335,20 @@ private:
     void boil(const Particle& foot, float often);
     bool is_water(double x, double y) const;
     Colour water_of(const Particle& place) const;
+    Colour foam_of(const Particle& place) const;
     float shown_there(const Particle& place) const;  // how much of a light that shines by itself: less in a dark room
     void add_drops(const Particle& from, int count, float far, float high, const Colour& colour);
     float open_water(const Particle& place, float most) const;
     void add_wave(const Particle& from, float size, int life, const Colour& colour, float strength, int later);
     void add_foam(const Particle& from, int count, float far, float size, float strength);
     void splash(const Particle& place, float size);
+    void ring_foam(const Particle& middle, float size, int life);
     Particle middle_of_water(const Sight& sight) const;
     void show_whirl(const Particle& middle, float half, float turn, const Colour& colour);
 
     // --- The great enemies (effects_bosses.cpp) ----------------------------------------------------------------------
     bool watch_great_statue(Sight& sight);
+    bool watch_broken_statue(Sight& sight);
     bool watch_heaving_sand(Sight& sight);
     void show_heap(const Particle& middle, float half, float wild, float time, const Colour& colour);
     bool watch_sand_fountain(Sight& sight);
@@ -382,7 +388,7 @@ private:
         explicit Known(Names& names);
         Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns,
             in_water, energy_palette, crystal_x, crystal_y, crystal_z, crystal_visible, crystals_begin, meets_across, meets_down, revealed, unlocked, beam_colour,
-            beam_x, beam_y, beam_turn, beam_way;
+            beam_x, beam_y, beam_turn, beam_way, started;
     };
     const Known known_;
     TiltedCamera camera_;         // of this picture
@@ -417,6 +423,8 @@ private:
     int storm_of_fire_ = 0;       // how long a medallion has been at work
     std::vector<ParticleDrawing::Piece> pieces_;
     std::vector<int> hidden_;     // doors that nobody has found, by their number
+    Particle thrown_;             // where the hookshot or the boomerang was seen last,
+    int64_t thrown_at_ = -1;      // and in which step
     int64_t blast_ = 0;           // the step of the last explosion,
     Particle::Depth blast_depth_;  // and where it was
     std::vector<Glow> glows_;

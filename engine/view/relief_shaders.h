@@ -309,7 +309,8 @@ void main() {
     gloss *= 1.0 - 0.70 * grass * Night.z;
 
     float water = 0.0, pool = 0.0, damp = 0.0, seen = 1.0, glow = 0.0, grazing = 0.0, shows = 0.0, strikes = 0.0, flash = clamp(Night.x - 4.0, 0.0, 1.0);
-    vec4 shore = Wet.x > 0.0 ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
+    // The steps of a wall stand in the water and are none.
+    vec4 shore = Wet.x > 0.0 && !plain ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
     if (shore.r * level > 0.01) {
         water = shore.r * level;
         vec3 sea = pour(shore, colour);
@@ -420,7 +421,7 @@ void main() {
     dull = mix(dull, vec3(dot(dull, vec3(0.30, 0.59, 0.11))), max(0.65 * water, 0.70 * moves));
     // Below somebody it is as dark under the strongest lamp, so this comes after all light has been limited. The place keeps the colour of the shade.
     vec3 below = 1.0 - (0.90 - 0.20 * Ambient / max(max(Ambient.r, max(Ambient.g, Ambient.b)), 0.01)) * (dark.r * (1.0 - Deep.a * water));
-    vec3 lit = finished(warmed(colour, family * (1.0 - water), dull), normal, gloss, metal) * below * mix(shade.y, 1.0, 0.25 * there);
+    vec3 lit = finished(warmed(colour, underfoot(family, colour, dull, level * ground) * (1.0 - water), dull), normal, gloss, metal) * below * mix(shade.y, 1.0, 0.25 * there);
     // What glints on water has the colour of its light.
     vec3 from = by_lamps + Key * 1.5;
     vec3 glints = mix(Web.rgb, vec3(1.0), 0.75) * mix(vec3(1.0), from / max(max(from.r, max(from.g, from.b)), 0.001), 0.6);
@@ -474,7 +475,7 @@ void main() {
         }
     }
     float dry = 1.0;
-    if (Wet.x > 0.0 && face.z > 0.93) {
+    if (Wet.x > 0.0 && face.z > 0.93 && !plain) {
         vec4 shore = texture2D(Water, OnWater.xy + world.xy * OnWater.zw);
         if (shore.r > 0.01) {
             vec3 sea = pour(shore, pixel.rgb);
@@ -495,7 +496,7 @@ void main() {
     }
     // Water stays blue beside a flame, and steel grey.
     much.rgb = mix(much.rgb, vec3(dot(much.rgb, vec3(0.30, 0.59, 0.11))), max(0.65 * (1.0 - dry), 0.70 * skin_own));
-    colour = shoulder(warmed(colour, family * dry, much.rgb) * much.rgb);
+    colour = shoulder(warmed(colour, underfoot(family, colour, much.rgb, step(0.93, face.z)) * dry, much.rgb) * much.rgb);
     // What shines has most of the colour of its light.
     vec3 tint = 0.3 + 0.7 * much.rgb / max(max(much.r, much.g), max(much.b, 0.01));
     gl_FragColor = shown((colour + (1.0 - colour * 0.5) * much.a * tint) * out_of_pit(), there);

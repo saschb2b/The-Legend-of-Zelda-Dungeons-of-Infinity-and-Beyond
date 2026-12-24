@@ -24,6 +24,7 @@
 #include "view/staging.h"
 #include "view/stairwell.h"
 #include "view/things.h"
+#include "view/workshop.h"
 #include "world/picture.h"
 
 namespace beyond {
@@ -58,6 +59,8 @@ public:
     bool expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown);
     // From the next picture on only what everything in it is (kinds.h), also in the flat view. For tools.
     void show_kinds(bool on);
+    // Where rooms get ready ahead. It wants to know how long the program is busy with each picture.
+    Workshop& workshop() { return workshop_; }
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
     // For this picture: a page lies still, so a part of the work may take longer, above all if nobody has pressed anything for a while. If it
@@ -71,13 +74,15 @@ public:
     Matrix shift(double x, double y) const;
     // Where the player's picture, moved like that, shows a point of the room.
     TiltedCamera::Point beside(double x, double y) const;
+    // Gives a new surface for the finished picture as many pixels as that has in the window. It would get them anyway before the next picture.
+    void fit(int surface);
     // Around something that covers the whole picture. It lies over the finished one, so that it keeps the colour the game gave it.
     void cover();
     void uncover();
     // How far the player has walked on the stair between two floors (stairwell.h), below 0 if that leads down to the left. 0: he is not there.
     double stair() const;
-    // How much of the edges of the picture lies in mist (fringe.h), from 0 to 1.
-    double mist() const;
+    // How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1.
+    double light_beside(bool is_beside) const;
 
 private:
     Picture::Other own_part();
@@ -130,23 +135,28 @@ private:
     Stairwell stairwell_;
     Effects effects_;
     Scene scene_;
+    Workshop workshop_;
     Lens lens_;
     Fringe fringe_;
     const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool is_expecting_ = false;         // Everything is open for a game that has not begun yet,
-    Size expected_;                     // which will be shown that large
+    Size expected_;                     // which will be shown that large,
+    int learnt_ = 0;                    // and so many of two parts are taken over from the scene that has painted them.
+    bool is_hidden_ = false;            // Its first picture lies below one of ours (NovaFlight.gml), so its layers are laid and the rest is left out
     double left_ = 0, top_ = 0;         // the corner of what the game's camera shows, where the finished picture has its place
     bool jumped_ = true;                // the game's camera is somewhere else than in the last picture, so nothing eases over
     Quality quality_ = Quality::kSmallest;
     int scale_ = 0;                     // pixels for one of the game that there is time for,
     int window_scale_ = 0;              // and as many as the window could show
     Fitting fitting_;                   // what comes of that
+    Graphics::Detail detail_;           // of the game's surfaces for the finished picture
     int64_t pictures_ = 0;
     int place_ = -1;                    // the room of the last picture, on whatever floor
     bool tested_ = false;               // the last picture was drawn a few times to see how long that takes
-    bool is_covered_ = false;           // and a page lay over it,
+    bool is_covered_ = false;           // a page lies over the next one,
+    bool sees_page_ = false;            // and over this one,
     double used_ = 0;                   // on which somebody pressed something last at this time
     Stopwatch watch_;
     double last_picture_ = 0;           // when it was drawn, in seconds

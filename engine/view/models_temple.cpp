@@ -1,8 +1,10 @@
-// The temple below the water: two spirits of blue glaze that hold grey pearls, a throne with horns, a basin, and a merman between folds.
+// The temple below the water: two idols and an altar of blue glaze, a basin, and a merman between folds.
+#include <algorithm>
 #include <cmath>
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/sculpted.h"
 
 namespace beyond {
 
@@ -10,115 +12,184 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-// A skull with long horns, seen from the front
-void add_horned_skull(Modeller& to, const Vector& at, double size, const SkullTones& tones, const Paint& horn, const Paint& eye) {
-    for (const double side : {-1.0, 1.0}) {
-        const auto place = [&](double x, double y, double z) { return at + Vector{side * x, y, z} * size; };
-        to.rod({{place(0.6, -0.3, 0.4), 0.34 * size}, {place(1.24, -0.5, 0.5), 0.3 * size}, {place(1.66, -1, 0.56), 0.2 * size}, {place(1.6, -1.6, 0.6), 0.05 * size}}, horn);
-    }
-    add_skull(to, at, size, tones);
-    for (const double side : {-1.0, 1.0}) to.ball(at + Vector{side * 0.4, 0.34, 1.02} * size, Vector{0.2, 0.17, 0.12} * size, eye);
-}
-
-// A spirit with pointed ears and a third eye on its brow. It has closed the other two.
-void add_ghost(Modeller& to) {
-    const Paint light{15, 3, Matter::kGlaze, 0.86}, mid{10, 3, Matter::kGlaze}, shade{8, 3, Matter::kGlaze}, dark{2, 3, Matter::kGlaze}, plum{11, 15, Matter::kCrystal},
-        pearl{14, 24, Matter::kMarble}, stone{0, 0, Matter::kStone}, edge{13, 24, Matter::kStone, 0.8};
+// An idol with pointed ears and a stone on its brow. Its long fingers hold a pearl.
+void add_idol(Modeller& to) {
+    const Paint pale{14, 2, Matter::kGlaze, 0.9}, light{11, 2, Matter::kGlaze, 0.94}, blue{11, 1, Matter::kGlaze}, night{11, 0, Matter::kGlaze, 0.8}, shine{15, 8, Matter::kCrystal}, violet{15, 7, Matter::kCrystal}, plum{15, 6, Matter::kCrystal},
+        pearl{14, 24, Matter::kMarble}, white{15, 25, Matter::kMarble, 0.9}, stone{1, 1, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, stone, edge);
-    for (const double side : {-1.0, 1.0}) to.rod({{{16 + side * 6.4, 14, 15}, 3.4}, {{16 + side * 10, 11.6, 18.6}, 2.6}, {{16 + side * 13, 9, 22.6}, 1.2}, {{16 + side * 14, 7.6, 25}, 0.3}}, shade);
-    to.turned(16, 16.4, {{11, kPlinthHigh}, {12.4, 4.4}, {12.6, 8}, {11.8, 12}, {10, 16}, {7.4, 19.4}, {4.4, 21.6}, {1.8, 22.6}, {0.1, 22.8}}, mid);
-    // Folds around its foot
-    for (const double turn : {-1.1, -0.66, 0.66, 1.1}) {
-        const auto at = [&](double far, double z) { return Vector{16 + std::sin(turn) * far, 16.4 + std::cos(turn) * far, z}; };
-        to.rod({{at(11.6, 11.4), 0.5}, {at(12.5, 7.4), 0.9}, {at(12.2, 3.6), 1.1}}, shade);
-    }
-    for (const double side : {-1.0, 1.0}) {
-        // Lids that hang over its eyes, and brows
-        to.ball({16 + side * 4.4, 26, 12.4}, {3.1, 1.8, 2}, dark);
-        to.ball({16 + side * 4.4, 26.8, 11.8}, {2.3, 1.4, 1.3}, plum);
-        to.rod({{{16 + side * 8, 23.6, 13.6}, 0.6}, {{16 + side * 4.6, 25.7, 14.6}, 1.2}, {{16 + side * 1.2, 26.6, 13.2}, 0.7}}, light);
-    }
-    to.ball({16, 23.4, 17.4}, {2.7, 2, 2.4}, dark);
-    to.ball({16, 24, 17.9}, {1.9, 1.6, 1.7}, plum);
-    to.ball({15.5, 24.8, 19}, {0.6, 0.5, 0.5}, light);
-    for (const double side : {-1.0, 1.0}) to.rod({{{16 + side * 11.6, 19, 10}, 1.8}, {{16 + side * 11.4, 26, 7}, 2.1}, {{16 + side * 7, 29.8, 5.8}, 2}, {{16 + side * 3.6, 30.6, 5.8}, 1.5}}, shade);
-    to.ball({16, 30, 6.6}, {3.2, 2.6, 3.1}, pearl);
-    for (const double side : {-1.0, 1.0}) {
-        for (int i = 0; i < 3; i++) to.rod({{{16 + side * 4.6, 30.6, 4.6 + i * 1.5}, 0.8}, {{16 + side * 2.4, 32, 4.8 + i * 1.5}, 0.5}}, light);
-    }
+    to.tapered({3, 6.4, 29, 29.6, 2.6}, {5, 6.4, 27, 20, 12}, 2.4, night);
+    Modeller on = as_drawn(to);
+    on.plate(softened({{10, 28}, {4.4, 26}, {2.4, 21}, {3, 15}, {6, 12}, {26, 12}, {29, 15}, {29.6, 21}, {27.6, 26}, {22, 28}}), {16, 20}, -2.4, 1.4, 1.2, night);
+    // Ears, light on their inner side
+    add_two_plates(on, softened({{4.8, 14}, {2.6, 12.4}, {1.8, 7}, {2.8, 1.4}, {5, 4.4}, {8, 6.6}, {8, 13}}), {4.8, 8.6}, -1, 2, 0.9, blue);
+    add_two_rods(on, {{{3.2, 3.4, 2}, 0.35}, {{3.7, 6.6, 2.4}, 1}, {{4.6, 10.4, 2.4}, 0.5}}, pale);
+    // The head, its brow lit from above
+    on.plate(softened(mirrored({{11.6, 22}, {7.4, 20.4}, {5.6, 15}, {5.2, 9.4}, {7.2, 4.6}, {11, 1.4}}, 16), 2), {16, 11}, -4, 2.4, 2, light, 3.4);
+    for (const double far : {8.6, 6.2}) add_two_rods(on, {{{16 - far, 11.6 - far * 0.1, 4.6 - far * 0.2}, 0.5}, {{16 - far * 0.86, 7 - far * 0.3, 5.4 - far * 0.24}, 0.8}, {{16 - far * 0.42, 4.6 - far * 0.32, 5.4 - far * 0.24}, 0.5}}, far > 7 ? light : pale);
+    on.plate(softened({{12.2, 8.6}, {14.2, 5.6}, {17.8, 5.6}, {19.8, 8.6}, {17.8, 11.8}, {14.2, 11.8}}), {16, 8.7}, 4.6, 6.6, 0.4, night);
+    on.ball({16, 8.7, 6.4}, {2.7, 2.5, 1.5}, violet);
+    on.ball({15.5, 7.9, 7.5}, {1, 0.8, 0.5}, shine);
+    // Half open eyes below heavy lids
+    add_two_plates(on, softened({{8.4, 17.4}, {8.8, 14.6}, {11, 13.4}, {14, 14.4}, {14.8, 17}, {13, 18.8}, {10, 18.8}}), {11.6, 16.4}, 3, 5.4, 0.4, night);
+    add_two_balls(on, {11.8, 16.6, 5}, {2.3, 1.7, 1.1}, plum);
+    add_two_balls(on, {11.6, 15.7, 5.9}, {1, 0.6, 0.4}, shine);
+    add_two_rods(on, {{{7.8, 16, 4}, 0.6}, {{9.6, 13.6, 5.8}, 1.1}, {{12.6, 13.4, 6.4}, 1.1}, {{14.8, 15.2, 6.2}, 0.7}}, pale);
+    on.rod({{{16, 12.8, 5.8}, 0.6}, {{16, 15.6, 6.8}, 1}, {{16, 18.2, 6.6}, 1.2}}, pale);
+    on.block({14.2, 18.8, 4}, {17.8, 20, 6}, 0.4, night);
+    add_two_rods(on, {{{8, 18.4, 3.8}, 0.5}, {{10.4, 19.6, 5}, 0.9}, {{13.4, 19.5, 5.4}, 0.6}}, light);
+    on.rod({{{11.6, 20.6, 4}, 0.5}, {{16, 21, 5}, 0.9}, {{20.4, 20.6, 4}, 0.5}}, pale);
+    // The pearl, and three fingers from each side below it
+    on.ball({16, 24.6, 3.6}, {4.1, 3.6, 3.4}, pearl);
+    on.ball({14.6, 23.2, 6.2}, {0.9, 0.7, 0.5}, white);
+    add_two_rods(on, {{{4.8, 15.2, 1.8}, 1}, {{3.4, 19, 2.4}, 1.25}, {{4.4, 24, 2.8}, 1.2}, {{8.4, 27.4, 3}, 0.8}}, blue);
+    add_two_rods(on, {{{6.8, 16.8, 2.4}, 1}, {{6, 20.6, 3.2}, 1.3}, {{7.4, 24.6, 3.6}, 1.25}, {{11.2, 27.4, 4}, 0.8}}, light);
+    add_two_rods(on, {{{9, 19.4, 3}, 0.9}, {{8.9, 22.2, 3.8}, 1.2}, {{10.2, 24.8, 4.4}, 1.1}, {{13, 27, 5}, 0.75}}, light);
+    add_two_rods(on, {{{5.8, 18.6, 4.2}, 0.3}, {{6, 21.4, 4.6}, 0.5}, {{7.6, 24.6, 4.9}, 0.3}}, pale);
+    add_two_rods(on, {{{8.9, 21, 4.7}, 0.3}, {{9.4, 23.4, 5.2}, 0.5}, {{11, 25.4, 5.5}, 0.3}}, pale);
 }
 
-// The other one is round, and has a single eye that looks at whoever comes.
-void add_eye(Modeller& to) {
-    const Paint light{7, 3, Matter::kGlaze, 0.9}, mid{14, 2, Matter::kGlaze}, shade{5, 2, Matter::kGlaze}, dark{4, 2, Matter::kGlaze}, white{12, 12, Matter::kMarble, 0.8}, grey{15, 12, Matter::kMarble},
-        plum{15, 14, Matter::kCrystal}, black{14, 15, Matter::kCrystal}, shine{14, 14, Matter::kCrystal}, stone{1, 2, Matter::kStone, 0.8}, edge{2, 4, Matter::kStone, 0.86};
+// The other one crouches on its feet, with round ears and a single eye that looks at whoever comes.
+void add_one_eyed(Modeller& to) {
+    const Paint pale{8, 2, Matter::kGlaze, 0.9}, light{7, 2, Matter::kGlaze, 0.94}, blue{6, 1, Matter::kGlaze}, night{6, 0, Matter::kGlaze, 0.8}, white{14, 11, Matter::kMarble, 0.84}, grey{1, 2, Matter::kMarble, 0.9},
+        violet{15, 14, Matter::kCrystal}, plum{14, 14, Matter::kCrystal}, black{14, 15, Matter::kCrystal}, stone{2, 4, Matter::kStone}, edge{1, 29, Matter::kStone, 0.9};
     add_plinth(to, stone, edge);
-    for (const double side : {-1.0, 1.0}) to.ball({16 + side * 8.4, 8.6, 11}, {4.6, 4.2, 4.6}, shade);
-    to.ball({16, 16.6, 10}, {11.6, 10.8, 9.4}, mid);
-    for (const double side : {-1.0, 1.0}) {
-        to.rod({{{16 + side * 10, 14, 10}, 2.4}, {{16 + side * 13, 18.4, 8}, 2.6}, {{16 + side * 12.2, 22.6, 6}, 2}}, shade);
-        to.ball({16 + side * 11.6, 23.8, 7}, {2.4, 2.2, 2.4}, grey);
-        to.ball({16 + side * 7.4, 27.2, 5.6}, {4, 3.6, 3.6}, shade);
-        for (int i = -1; i < 2; i++) to.ball({16 + side * 7.4 + i * 2.1, 30 - std::abs(i) * 0.5, 5.2}, {1.3, 1.5, 1.4}, light);
-    }
-    // Its eye, turned up to the viewer, between two lids
-    Modeller face = to.laid({16, 21.4, 16.4}, {0, 0.78, -0.62}, {0, 0.62, 0.78});
-    face.plate(oval({0, -0.4}, 7, 5, 18), {0, -0.4}, -2, 0.6, 0.6, dark, 0.6);
-    face.ball({0, 0, 0.4}, {5.7, 4.7, 3}, white);
-    face.ball({0, 0.5, 2.3}, {2.7, 2.6, 1.3}, plum);
-    face.ball({0, 0.7, 3.1}, {1.5, 1.6, 0.7}, black);
-    face.ball({-1, -0.7, 3.5}, {0.8, 0.7, 0.4}, shine);
-    face.rod({{{-7.2, 0.6, 1}, 0.9}, {{-4.8, -3.8, 2}, 1.5}, {{0, -5.4, 2.4}, 1.8}, {{4.8, -3.8, 2}, 1.5}, {{7.2, 0.6, 1}, 0.9}}, light);
-    face.rod({{{-7, 1.4, 0.6}, 0.7}, {{-4.4, 4.1, 1.2}, 0.9}, {{0, 5.1, 1.3}, 0.9}, {{4.4, 4.1, 1.2}, 0.9}, {{7, 1.4, 0.6}, 0.7}}, shade);
+    to.tapered({2.6, 6.4, 29.4, 29.4, 2.6}, {4.6, 6.4, 27.4, 20, 12}, 2.4, night);
+    Modeller on = as_drawn(to);
+    on.plate(softened({{9, 28}, {3, 25}, {1, 20}, {0.6, 14}, {3, 9}, {4, 3}, {8, 0.4}, {24, 0.4}, {28, 3}, {29, 9}, {31.4, 14}, {31, 20}, {29, 25}, {23, 28}}), {16, 15}, -2.4, 1, 1.2, night);
+    add_two_balls(on, {7.4, 4.6, 0.6}, {4.3, 4.7, 2.2}, blue);
+    add_two_plates(on, oval({7.8, 5}, 2.6, 2.9, 14), {7.8, 5}, 1.6, 2.8, 0.2, night);
+    add_two_rods(on, {{{4.6, 7, 1.8}, 0.4}, {{4.4, 3.8, 2.5}, 0.8}, {{6.6, 1.5, 2.8}, 0.95}, {{9.4, 1.6, 2.8}, 0.8}, {{11, 3.6, 2.2}, 0.4}}, pale);
+    on.plate(softened(mirrored({{11.6, 12}, {11.2, 6}, {12.4, 2}, {14, 0.6}}, 16)), {16, 6}, 0, 3.2, 1.6, light, 1.4);
+    on.rod({{{13, 3.6, 3.6}, 0.5}, {{16, 2.2, 4.4}, 0.95}, {{19, 3.6, 3.6}, 0.5}}, pale);
+    for (const double row : {6.4, 9.0}) on.rod({{{12, row + 0.4, 3}, 0.3}, {{16, row, 4.8}, 0.42}, {{20, row + 0.4, 3}, 0.3}}, night);
+    // Its shoulders go down beside the eye.
+    add_two_rods(on, {{{9.4, 7.4, 1.6}, 1.2}, {{8.4, 11, 2.2}, 1.6}, {{8.8, 15.6, 2.2}, 1.5}, {{10.4, 19.8, 2.6}, 1.5}, {{11.6, 22.4, 2.6}, 0.9}}, blue);
+    on.plate(oval({16, 14.2}, 5.8, 4.9, 20), {16, 14.2}, 1, 4.4, 0.6, night);
+    on.ball({16, 14, 3.8}, {4.6, 3.8, 2.9}, white);
+    on.ball({16, 15.2, 5.8}, {2.3, 1.9, 1.1}, violet);
+    on.ball({16, 15.5, 6.5}, {1.5, 1.3, 0.7}, plum);
+    on.ball({16, 15.8, 6.9}, {0.8, 0.8, 0.5}, black);
+    on.ball({15.2, 14.5, 7}, {0.5, 0.5, 0.4}, white);
+    on.rod({{{10.4, 14.4, 3.8}, 0.6}, {{12, 10.8, 5.2}, 0.95}, {{16, 9.7, 6}, 1.1}, {{20, 10.8, 5.2}, 0.95}, {{21.6, 14.4, 3.8}, 0.6}}, light);
+    on.rod({{{10.6, 15.4, 3.8}, 0.5}, {{12.4, 17.9, 4.8}, 0.7}, {{16, 18.8, 5.2}, 0.8}, {{19.6, 17.9, 4.8}, 0.7}, {{21.4, 15.4, 3.8}, 0.5}}, blue);
+    on.ball({16, 20.6, 3}, {4.2, 1.7, 2}, light);
+    on.rod({{{13.6, 20.4, 4.4}, 0.35}, {{16, 20, 5}, 0.55}, {{18.4, 20.4, 4.4}, 0.35}}, pale);
+    on.rod({{{12.4, 23, 2.4}, 0.8}, {{16, 23.4, 3}, 1}, {{19.6, 23, 2.4}, 0.8}}, blue);
+    // Arms with a ring of grey stone around each wrist, and large hands
+    add_two_rods(on, {{{5.6, 9.8, 1.6}, 1.4}, {{3.6, 12.4, 2.2}, 2}, {{3.4, 15.6, 2.2}, 1.9}}, blue);
+    add_two_rods(on, {{{5.2, 9.6, 3}, 0.35}, {{3.6, 11.4, 4}, 0.65}, {{2.9, 14, 4}, 0.35}}, pale);
+    add_two_balls(on, {3.8, 21.2, 2.4}, {2.9, 2.7, 2.2}, blue);
+    for (const double x : {2.0, 3.9, 5.7}) add_two_rods(on, {{{x, 21.4, 3.6}, 0.8}, {{x + 0.5, 23.6, 3.8}, 0.95}, {{x + 1.1, 25.2, 3}, 0.6}}, light);
+    add_two_plates(on, softened({{2.2, 18.6}, {2.6, 15.8}, {6.4, 15.4}, {7.2, 18.4}, {5, 19.4}}), {4.6, 17.4}, 1.4, 4.4, 1, grey);
+    // Feet with three toes
+    add_two_balls(on, {9.6, 25, 2}, {3, 2.6, 2.4}, light);
+    for (const double x : {7.6, 9.6, 11.6}) add_two_balls(on, {x, 27.1, 2.6}, {1.05, 1.1, 1.1}, x > 9 && x < 10 ? pale : light);
 }
 
+// A niche with a horned skull over the bowls of an altar, all of blue glaze
 void add_skull_back(Modeller& back, const ThroneTones& tones) {
-    const Paint bone{14, 8, Matter::kBone, 0.8}, shade{14, 5, Matter::kBone}, black{15, 15, Matter::kStone, 0.8}, eye{13, 11, Matter::kCrystal};
-    back.plate(softened(mirrored({{16, 20.6}, {7.4, 19}, {5.4, 9.6}, {7.4, 3.4}, {16, 1}}, 16), 1), {16, 10}, 2.2, 2.9, 0.4, tones.back, 0.6);
+    const Paint bone{14, 7, Matter::kBone, 0.86}, shade{14, 5, Matter::kBone}, night{14, 4, Matter::kGlaze, 0.8}, red{15, 14, Matter::kCloth}, eye{13, 11, Matter::kCrystal}, deep{13, 4, Matter::kGlaze};
+    back.plate(softened({{4, 19.4}, {1.6, 10}, {1, 4}, {4, 0.4}, {28, 0.4}, {31, 4}, {30.4, 10}, {28, 19.4}}), {16, 9}, -7, 0.6, 1, tones.dark);
+    // The rim above it, with a block in its middle
+    back.rod({{{1.6, 5.6, 1}, 0.9}, {{4.2, 2.1, 1.6}, 1.3}, {{12, 2, 1.8}, 1.35}}, tones.gold);
+    back.rod({{{30.4, 5.6, 1}, 0.9}, {{27.8, 2.1, 1.6}, 1.3}, {{20, 2, 1.8}, 1.35}}, tones.gold);
+    back.block({13.4, 0.2, 0.4}, {18.6, 4.4, 3.8}, 0.9, tones.gold);
+    back.block({14.4, 0.8, 3.4}, {17.6, 2.8, 4.2}, 0.4, tones.pale);
+    back.plate(softened(mirrored({{11, 18.4}, {8, 16.4}, {6.8, 12}, {7.8, 7}, {11.6, 5}}, 16)), {16, 11}, 0.4, 1.2, 0.3, night);
+    // Horns go out from its jaws, up at both sides, and their ends are light.
+    add_two_rods(back, {{{11.8, 14.2, 2}, 0.8}, {{9.6, 12.4, 2.8}, 1.15}, {{8.4, 10, 2.8}, 1}, {{8.5, 7.2, 2}, 0.35}}, shade);
+    add_two_rods(back, {{{9.7, 12, 3.8}, 0.4}, {{8.7, 10, 3.8}, 0.5}, {{8.5, 8, 2.8}, 0.3}}, bone);
+    // The skull itself: its brow, eyes that glow, and a red mouth between two long teeth
+    back.plate(softened(mirrored({{13.6, 17.4}, {11.2, 16.6}, {11.6, 13.6}, {12.6, 11}, {12, 8}, {13.4, 4.8}}, 16)), {16, 10.4}, 0.4, 2.2, 1, shade, 0.8);
+    back.plate(softened(mirrored({{14.6, 10}, {13.4, 8}, {14.2, 5.4}}, 16)), {16, 7.6}, 2.4, 4, 0.8, bone, 0.5);
+    add_two_plates(back, softened({{12.2, 12.4}, {12.6, 10.4}, {15, 11.4}, {15.2, 13}, {13.4, 13.6}}), {13.8, 12.2}, 2, 3.4, 0.2, night);
+    add_two_balls(back, {13.8, 12.1, 3.2}, {1.1, 0.8, 0.7}, eye);
+    back.rod({{{16, 9.6, 3.8}, 0.7}, {{16, 13, 4}, 0.6}}, bone);
+    back.plate(softened({{13.8, 16.4}, {14.2, 13.8}, {17.8, 13.8}, {18.2, 16.4}}), {16, 15.2}, 2.2, 3.2, 0.2, red);
+    add_two_rods(back, {{{10.8, 14.4, 2}, 0.7}, {{12, 15.4, 2.8}, 0.65}, {{13, 16.6, 2.8}, 0.4}}, bone);
+    back.rod({{{11.8, 17, 1.6}, 0.45}, {{16, 17.2, 2.8}, 0.65}, {{20.2, 17, 1.6}, 0.45}}, bone);
+    back.rod({{{6, 18.8, 1.2}, 0.5}, {{26, 18.8, 1.2}, 0.5}}, deep);
+}
+
+void add_altar(Modeller& to) {
+    const Paint pale{4, 1, Matter::kGlaze, 0.92}, light{17, 1, Matter::kGlaze, 0.94}, blue{14, 1, Matter::kGlaze}, night{4, 0, Matter::kGlaze}, water{6, 9, Matter::kCrystal}, shine{8, 15, Matter::kCrystal}, grey{13, 26, Matter::kMarble}, dull{14, 27, Matter::kMarble};
+    constexpr double kBowl = 9.6;
+    to.block({1, 9, 0}, {31, 32, 3}, 1.2, night);
+    Modeller back = as_drawn(to);
+    add_skull_back(back, {pale, light, blue, night, water, shine, night});
+    to.block({4, drawn_line(18.2, kBowl), 2.6}, {28, 30, kBowl}, 0.8, night);
+    // Two bowls full of bright water, and what lies between them
     for (const double side : {-1.0, 1.0}) {
-        for (int i = 0; i < 3; i++) back.rod({{{16 + side * 3, 13.4 + i * 1.6, 3}, 0.5}, {{16 + side * (7.4 - i), 11.6 + i * 2.4, 3.8}, 0.7}, {{16 + side * (8.6 - i), 9 + i * 2.4, 3.2}, 0.3}}, tones.seam);
+        const auto at = [&](double x, double row) { return Dot{x, drawn_line(row, kBowl)}; };
+        const Outline bowl = softened({at(5.6, 21.2), at(6, 19), at(9.6, 18.8), at(13.2, 21.4), at(13, 23), at(8, 23)});
+        const Outline here = side < 0 ? bowl : flipped(bowl, 16);
+        const Dot middle{16 + side * 7, at(9, 21.2).y};
+        to.plate(here, middle, kBowl - 0.4, kBowl + 0.5, 0.3, water, 0.3);
+        to.cord(here, kBowl + 0.4, 0.42, blue);
+        to.ball({16 + side * 8, middle.y - 0.8, kBowl + 0.7}, {1.6, 0.6, 0.25}, shine);
     }
-    Modeller face = looking_up(back, {16, 5.4, 3.4});
-    add_horned_skull(face, {0, 0, 0}, 4.4, {bone, shade, black}, tones.edge, eye);
+    to.block({13.4, drawn_line(18.4, 10.8), 8.6}, {18.6, drawn_line(22.4, 10.8), 10.8}, 0.9, light);
+    // Its arms, and the rim that goes from one of them to the other before the bowls
+    for (const double x : {3.0, 29.0}) {
+        to.block({x - 2.2, 10.8, 2}, {x + 2.2, 31.6, 9.6}, 0.8, blue);
+        to.block({x - 2.5, 10.4, 9}, {x + 2.5, 31.8, 12}, 1, light);
+        to.block({x - 1.1, 11.6, 11.7}, {x + 1.1, 30.6, 12.5}, 0.5, pale);
+    }
+    to.block({4.6, 29.8, 7}, {27.4, 32, 10.8}, 0.9, light);
+    to.rod({{{5, 30.8, 10.8}, 0.45}, {{27, 30.8, 10.8}, 0.45}}, pale);
+    // The sign on its foot
+    Modeller front = to.upright({0, 32, 7});
+    front.block({4.6, 0, -1}, {27.4, 6.8, 0.2}, 0.5, night);
+    front.plate({{10.8, 0.8}, {21.2, 0.8}, {16, 6}}, {16, 2.4}, 0, 0.8, 0.3, grey);
+    front.plate({{13, 1.4}, {19, 1.4}, {16, 4.4}}, {16, 2.3}, 0.7, 1.2, 0.3, dull);
+    for (const double x : {2.6, 29.4}) front.rod({{{x, 0, 0.4}, 0.6}, {{x + (x < 16 ? 0.4 : -0.4), 6.2, 0.4}, 0.6}}, blue);
 }
-
-void add_horned_throne(Modeller& to) {
-    const Paint glaze{4, 2, Matter::kGlaze}, edge{4, 1, Matter::kGlaze, 0.86}, dark{2, 25, Matter::kGlaze}, night{0, 6, Matter::kCloth}, cushion{8, 20, Matter::kCloth, 0.76}, gem{14, 27, Matter::kCrystal};
-    add_throne(to, {glaze, edge, dark, night, cushion, edge, gem}, add_skull_back);
-}
-
-void add_marble_basin(Modeller& to) { add_basin(to, Matter::kMarble); }
 
 // Curtains of stone hang at both sides of him, and he holds them apart.
 void add_merman(Modeller& to) {
-    const Paint bone{13, 11, Matter::kBone, 0.92}, shade{12, 11, Matter::kBone}, black{15, 18, Matter::kStone, 0.8}, eye{13, 15, Matter::kCrystal}, light{3, 1, Matter::kGlaze, 0.84}, mid{1, 8, Matter::kGlaze},
-        blue{5, 8, Matter::kGlaze}, thread{4, 9, Matter::kGlaze}, dark{0, 8, Matter::kGlaze};
+    const Paint bone{15, 10, Matter::kBone}, black{6, 7, Matter::kStone, 0.3}, eye{13, 15, Matter::kCrystal}, mouth{13, 16, Matter::kStone, 0.4}, pale{3, 3, Matter::kGlaze}, light{15, 1, Matter::kGlaze},
+        mid{5, 22, Matter::kGlaze}, blue{10, 9, Matter::kGlaze}, thread{6, 17, Matter::kGlaze}, dark{6, 7, Matter::kGlaze, 0.5};
     to.plate(rounded(4, 5, 28, 23, 2), {16, 14}, -0.4, 0.4, 0.2, dark);
     for (const double side : {-1.0, 1.0}) {
-        for (int i = 4; i >= 0; i--) {
-            const double x = 16 + side * (6.8 + i * 1.9), end = 22.4 - i * 0.5;
-            to.rod({{{x, 5, 1}, 1.2}, {{x + side * 0.5, 13, 1.6}, 1.4}, {{x - side * 0.2, end, 1.2 + (i % 2) * 0.4}, 1.3}}, i % 2 ? mid : blue);
+        for (int i = 3; i >= 0; i--) {
+            const double x = 16 + side * (6.9 + i * 2.4), end = 22.4 - i * 0.6;
+            to.rod({{{x, 5, 1}, 1.4}, {{x + side * 0.5, 13, 1.4}, 1.6}, {{x - side * 0.2, end, 1 + (i % 2) * 0.4}, 1.5}}, i % 2 ? mid : blue);
         }
+    }
+    for (const double side : {-1.0, 1.0}) {
+        if (!to.is_fine()) break;
+        for (const double far : {9.6, 11.6}) to.rod({{{16 + side * far, 8.6, 2.7}, 0.3}, {{16 + side * (far + 0.3), 18, 3.1}, 0.3}}, thread);
     }
     // The cloth above, in bows
     for (const int i : {-2, 2, -1, 1, 0}) {
-        const double x = 16 + i * 5.6;
-        to.rod({{{x - 3, 4.4, 1}, 1}, {{x, 6.4, 2.2}, 2}, {{x + 3, 4.4, 1}, 1}}, i % 2 ? mid : light);
+        const double x = 16 + i * 5.4;
+        to.rod({{{x - 3, 4, 1}, 1.2}, {{x - 1.6, 5.6, 1.8}, 1.7}, {{x + 1.6, 5.6, 1.8}, 1.7}, {{x + 3, 4, 1}, 1.2}}, i % 2 ? light : pale);
     }
-    Modeller face = looking_up(to, {16, 12.8, 2});
+    to.block({1.6, 1.8, -1}, {30.4, 4.8, 2.9}, 1, pale);
+    Modeller face = looking_up(to, {16, 13.6, 1.7});
+    // His arms are laid around him like a ring, and his hands end beside his head.
     for (const double side : {-1.0, 1.0}) {
-        // His arms, and three fingers around the folds
-        face.rod({{{side * 3, 7, -0.6}, 1.2}, {{side * 8, 6.4, 0.6}, 1.3}, {{side * 11, 1.6, 1}, 1}}, shade);
-        for (int i = 0; i < 3; i++) face.rod({{{side * 11, 1.6 - i * 0.7, 1}, 0.55}, {{side * (12.6 - i * 0.7), -1 - i * 0.3, 2}, 0.35}}, bone);
+        face.rod({{{side * 7.2, -2.6, 1.2}, 0.4}, {{side * 8.8, -2.2, 1.4}, 1}, {{side * 9.4, 0, 1.4}, 1.1}, {{side * 7.4, 2, 1.4}, 1.2}, {{side * 5.6, 4.2, 1.2}, 1.1}, {{side * 5, 6.4, 1.4}, 1.3}, {{side * 2.6, 8.4, 1.8}, 1.4}, {{0, 9, 2}, 1.4}}, bone);
+        face.rod({{{side * 8.8, 0, 1.6}, 0.8}, {{side * 7, 0.2, 2.2}, 0.6}, {{side * 6.2, -0.6, 1.8}, 0.25}}, bone);
     }
-    // A long jaw, and a beard of threads
-    for (int i = -2; i < 3; i++) face.rod({{{i * 0.9, 5, 0.8}, 0.6}, {{i * 1.7, 9.6 - std::abs(i) * 1.2, 0.8}, 0.4}}, thread);
-    add_horned_skull(face, {0, 0, 0}, 5, {bone, shade, black}, light, eye);
+    // A round brow, and a narrow face below it with a small mouth
+    constexpr double kHalf = 4.6;
+    Sculpted head(face, [&](double x, double y) {
+        const double far = std::min(std::fabs(x) / (kHalf + 0.2), 1.0), aside = std::fabs(x);
+        return 0.6 + 3 * std::sqrt(1 - far * far) + 1.7 * swell(x, y + 2, 4, 3) - 1.1 * swell(aside - 2.3, y - 2, 1.3, 1) + 0.7 * std::exp(-x * x) * std::clamp((y + 1) / 3, 0.0, 1.0);
+    });
+    head.body(kHalf, [](double x) { return -5.4 + 3.6 * std::pow(std::fabs(x) / kHalf, 3); }, [](double x) {
+        const double aside = std::fabs(x);
+        return aside < 1.8 ? 6.6 - 0.3 * aside * aside : aside < 3 ? 5.6 - (aside - 1.8) * 2.2 : 3 - (aside - 3) * 2.4;
+    }, bone);
+    head.two_patches({-2.4, 2}, 1.5, 1, black, 0.16, 0.5);
+    head.patch({0, 5}, 1.1, 0.9, mouth, 0.16);
+    for (const double side : {-1.0, 1.0}) face.ball({side * 2.3, 2, head.high(2.3, 2) + 0.2}, {1, 0.7, 0.5}, eye);
 }
 
 }  // namespace
 
 // The first of its two decorations is a window (windows.h).
-const FloorModels kTempleModels{{add_ghost, add_eye, add_horned_throne, add_marble_basin}, {nullptr, add_merman}};
+const FloorModels kTempleModels{{add_idol, add_one_eyed, add_altar, add_basin}, {nullptr, add_merman}};
 
 }  // namespace beyond

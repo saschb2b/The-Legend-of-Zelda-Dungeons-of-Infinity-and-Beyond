@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "view/ground.h"
 #include "view/room_cells.h"
@@ -23,7 +24,30 @@ GroundTile ground_tile(uint32_t tile);
 // bones in the desert.
 bool is_part_of_ground(uint32_t tile);
 
-// That of the upper floor or of the lower one. Without any it is empty(). `number` tells rooms apart.
+// Reads that of the upper floor or of the lower one in steps, for a large room takes more than a millisecond. `number` tells rooms apart. All the rest
+// has to stay until the last step. Only the tiles belong to the game, so each step wants them as they are then.
+class GroundReader {
+public:
+    GroundReader(const Sheet& sheet, const TilePictures& pictures, const RoomCells& cells, bool upper, int number);
+    ~GroundReader();
+    GroundReader(const GroundReader&) = delete;
+    GroundReader& operator=(const GroundReader&) = delete;
+    bool step(const RoomTiles& tiles);  // false if nothing was left to do
+    GroundPlan take();                  // after the last step. Without any ground it is empty().
+
+private:
+    class Maps;
+    enum Stage { kStart, kMaps, kBare, kStones, kAround, kDone, kNothing };
+    void sort_stones();
+    void find_around(const RoomTiles& tiles);
+
+    const RoomCells& cells_;
+    const bool upper_;
+    int stage_ = kStart;
+    GroundPlan ground_;
+    std::unique_ptr<Maps> maps_;
+};
+// All of it at once
 GroundPlan read_ground(const Sheet& sheet, const TilePictures& pictures, const RoomTiles& tiles, const RoomCells& cells, bool upper, int number);
 // Another number for another ground on one of its floors. That is found out much sooner.
 uint64_t mark_of_ground(const RoomTiles& tiles);

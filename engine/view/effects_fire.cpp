@@ -7,7 +7,7 @@
 namespace beyond {
 
 namespace {
-constexpr Colour kFire{1.20f, 0.52f, 0.12f}, kOld{0.55f, 0.10f, 0.03f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f}, kGold{1.25f, 1.02f, 0.30f};
+constexpr Colour kFire{1.20f, 0.52f, 0.12f}, kOld{0.55f, 0.10f, 0.03f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f};
 }  // namespace
 
 // How far a thing is with the pictures of its sprite, from 0 to 1.
@@ -151,17 +151,12 @@ bool Effects::watch_mine_fire(Sight& sight) {
     return true;
 }
 
-// A column shoots out of the floor, tears off below, and leaves golden stars in the air. Many of them can stand at the same time.
-bool Effects::watch_fire_tower(Sight& sight) {
-    constexpr float kTall = 46, kRises = 4.5f, kBreaks = 6, kGone = 10, kStars = 13;  // pixels, and pictures of the game's sprite
-    constexpr int kStep = 3;                                                          // steps for each of them
-    const Particle foot = at(sight, sight.instance->x, sight.instance->y);
-    if (sight.age == 0) {
-        add_flash(foot, 17, 10, kFire, 0.6f);
-        add_ring(foot, 13, 12, {1.1f, 0.62f, 0.25f}, 0.5f);
-        add_soot(foot, between(6.5f, 9.5f), 220, between(0.24f, 0.40f));
-    }
-    const float picture = sight.picture, high = kTall * std::min((picture + 0.6f) / kRises, 1.0f);
+// A column shoots out of the floor, tears off below, and leaves stars in the air. Gives how high it reaches.
+float Effects::raise_column(const Sight& sight, const Particle& foot, const Colour& colour, const Colour& stars) {
+    constexpr float kLow = 15, kTall = 46, kRises = 8, kBreaks = 6, kGone = 10;  // pixels, and pictures of the game's sprite
+    constexpr float kFirst = 6;                                                  // by so much it is lower in the first of them
+    constexpr Colour kPale{1.25f, 1.22f, 1.10f};
+    const float picture = sight.picture, high = kLow + (kTall - kLow) * std::min(picture / kRises, 1.0f) - kFirst * std::max(1 - picture, 0.0f);
     const float torn = std::max((picture - kBreaks) / (kGone - kBreaks), 0.0f);
     if (torn < 1) {
         Particle column = foot;
@@ -171,24 +166,38 @@ bool Effects::watch_fire_tower(Sight& sight) {
         column.size = high * 0.5f + 2;
         column.z += (column.size - 1) * static_cast<float>(kSolidRise);
         column.torn = 0.01f + 0.99f * torn;
-        column.colour = column.last = kFire;
+        column.colour = column.last = colour;
         show(column);
     }
+    for (int i = torn > 0 && torn < 1 ? passed_ : 0; i > 0; i--) {
+        // Where it has just been.
+        Particle star = foot;
+        star.x += around(0, 8);
+        star.z += kTall * std::max(torn - between(-0.1f, 0.3f), 0.03f);
+        star.depth.row = 3;
+        star.up = 0.12f;
+        const bool is_large = i % 3 == 0;
+        add_star(star, is_large ? 3.6f : between(2.0f, 2.8f), static_cast<int>(between(10, 18)), is_large ? kPale : stars);
+    }
+    return high;
+}
+
+// Many of them can stand at the same time.
+bool Effects::watch_fire_tower(Sight& sight) {
+    const Particle foot = at(sight, sight.instance->x, sight.instance->y);
+    if (sight.age == 0) {
+        add_flash(foot, 17, 10, kFire, 0.6f);
+        add_ring(foot, 13, 12, {1.1f, 0.62f, 0.25f}, 0.5f);
+        add_soot(foot, between(6.5f, 9.5f), 220, between(0.24f, 0.40f));
+    }
+    constexpr Colour kEdge{1.25f, 0.30f, 0.0f}, kYellow{1.25f, 1.12f, 0.20f};
+    const float high = raise_column(sight, foot, kEdge, kYellow);
     for (int i = passed_; i > 0; i--) {
-        if (chance() < 0.35f) {
-            Particle top = foot;
-            top.x += around(0, 6);
-            top.z += high * between(0.3f, 1.1f);
-            add_ember(top, kFire, 0.8f);
-        }
-        if (picture > kBreaks - 1 && picture < kGone && chance() < 0.55f) {
-            Particle star = foot;
-            star.x += around(0, 8);
-            star.z += kTall * between(0.05f, 0.35f + 0.65f * torn);
-            star.depth.row = 3;
-            star.up = 0.12f;
-            add_star(star, between(2.6f, 3.8f), static_cast<int>((kStars - picture) * kStep + between(0, 6)), kGold);
-        }
+        if (chance() >= 0.35f) continue;
+        Particle top = foot;
+        top.x += around(0, 6);
+        top.z += high * between(0.3f, 1.1f);
+        add_ember(top, kFire, 0.8f);
     }
     return false;
 }

@@ -85,6 +85,8 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     graphics_.set_shader(shaders_[ShaderSet::kCard]);
     put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight, dense.across, dense.down});
     put(graphics_, "Side", {static_cast<float>(aside * fine), static_cast<float>(kThick * fine), 0.42f});
+    const Area& cell = figure.cell;
+    put(graphics_, "Cell", {static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.x + cell.width), static_cast<float>(cell.y + cell.height)});
     put_place(frame, stand, shade, seen, true);
     const Rectangle place = FigurePage::place_of(stand);
     put(graphics_, "From", {static_cast<float>(figure.cell.x) + (static_cast<float>(stand.middle) - place.left) * static_cast<float>(fine),
@@ -185,12 +187,14 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 }
 
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
-    const bool plain = keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
-    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) : 1;
     const FigureMatter matter = matter_of(stand);
+    const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
+    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) : 1;
     if (card) {
+        constexpr float kEdge = 0.62f;
         put(graphics_, "Grey", plain ? 0 : matter.grey);
         put_ice(stand, matter.in_ice);
+        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(stand.middle + stand.spot.aside, stand.spot.y) * kEdge);
     }
     if (card && is_full()) {
         constexpr float kPlain = -3;

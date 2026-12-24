@@ -32,6 +32,7 @@ struct Particle {
         kBurst,   // a ball with teeth, or with four long flares
         kBolt,    // a small one that flies with its tip first
         kHoop,    // it opens, and gets thinner
+        kSkull,   // on crossed bones: the end of an enemy
         kRing,    // opens on the floor
         kPool,    // soft light on the floor
         kSoot,    // of a fire that was there
@@ -76,7 +77,8 @@ struct Particle {
     float fades = 0.4f;        // the part of its life in which it goes away again
     float blinks = 0;          // how much of it comes and goes
     float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column. For ice: how much of it has grown.
-                               // Of a star how plump it begins, of an orb how clear it is, of a burst how long its flares are
+                               // Of a star how plump it is, of an orb how clear, of a burst how long its flares are. Of a burning puff how far
+                               // it falls apart in its life, with more than 1 so much of it at once, and below 0 it stays as far as it is
     Colour colour, last;       // at the beginning and at the end
     float cools = 1;           // the part of its life after which it has the last one
     float strength = 1;        // how much of what is behind it is covered, or how bright it is

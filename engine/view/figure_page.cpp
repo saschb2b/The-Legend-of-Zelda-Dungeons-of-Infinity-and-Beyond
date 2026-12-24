@@ -34,9 +34,6 @@ Graphics::Extent together(const Graphics::Extent& one, const Graphics::Extent& o
 
 void FigurePage::open(Quality quality) {
     for (int i = 0; i < (quality == Quality::kSmallest ? kHeights : kCanvases); i++) canvases_[i] = graphics_.add_surface(kWidth, kHeight);
-    is_clean_ = false;
-    kept_.forget();
-    shade_ = {-1, -1, -1};
 }
 
 void FigurePage::close() {
@@ -61,12 +58,13 @@ Rectangle FigurePage::place_of(const Stand& stand) {
 
 void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light) {
     for (const int canvas : canvases_) {
-        if (!canvas || is_clean_) continue;
+        if (!canvas || !graphics_.is_blank(canvas)) continue;
         graphics_.set_target(canvas);
         graphics_.clear(0);
         graphics_.reset_target();
+        kept_.forget();
+        shade_ = {-1, -1, -1};
     }
-    is_clean_ = true;
     graphics_.set_target(canvases_[kDrawn]);
     graphics_.set_blend_factors(5, 6, 2, 6);
     lay(stands, camera);
@@ -96,13 +94,13 @@ void FigurePage::work_out(Canvas to, ShaderSet::Kind shader, Canvas from, const 
     graphics_.reset_target();
 }
 
-// Its corners tell the shaders how fine a cell is and whether something in it may be metal. The gap beside it belongs to it, too, because
+// Its corners tell the shaders how fine a cell is and whether something in it may be metal. The gaps around it belong to it, too, because
 // another picture may have been there.
 void FigurePage::add_corners(const Stand& stand, std::vector<Vertex>& to) const {
     const Area& cell = stand.figure.cell;
     const uint32_t how = 0xff000000 | static_cast<uint32_t>(stand.figure.fine) | (stand.type->armed ? 0xff00u : 0u);
-    const float left = static_cast<float>(cell.x), top = static_cast<float>(cell.y);
-    const float right = left + static_cast<float>(cell.width + kGap), bottom = top + static_cast<float>(cell.height + kGap);
+    const float left = static_cast<float>(std::max(cell.x - kGap, 0)), top = static_cast<float>(std::max(cell.y - kGap, 0));
+    const float right = static_cast<float>(cell.x + cell.width + kGap), bottom = static_cast<float>(cell.y + cell.height + kGap);
     const Rectangle part{left / kWidth, top / kHeight, right / kWidth, bottom / kHeight};
     to.insert(to.end(), {{left, top, how, part.left, part.top}, {right, top, how, part.right, part.top},
                                      {right, bottom, how, part.right, part.bottom}, {left, bottom, how, part.left, part.bottom}});

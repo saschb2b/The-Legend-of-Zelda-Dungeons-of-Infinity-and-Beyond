@@ -59,8 +59,9 @@ public:
     // That of the finished scene, after the camera has been told how much it shows. At any time, everything else stays as it is.
     void set_size(const Size& size);
     const Size& size() const { return size_; }
-    // Whether a slow device does less at once for rooms that come near (spare_time.h). In every test all do the same.
-    void measure(bool on) { structure_.measure(on); }
+    Skins& skins() { return structure_.skins(); }  // for the workshop, and so are
+    PlantPage& plants() { return plants_; }        // the pictures of plants, which only the lighter qualities have
+    void draw_plants_for(bool rain);               // This night or day is what those are for, on the present floor.
     // Gives the flat pictures more pixels, for drawings that have as many (Atlas::fine). That empties them.
     void refine(float fine);
     // For pictures of plants that are not for the game's camera, right after open().
@@ -127,6 +128,7 @@ public:
 
 private:
     static Density density_of(const TiltedCamera& camera, const Size& size) { return {static_cast<float>(size.width / camera.width()), static_cast<float>(size.height / camera.height())}; }
+    PlantSet plants_in(const Contents& contents) const;
     bool has_mirrors(const Lighting& lighting) const;
     void finish_flat(const Contents& contents);
     void draw_back(const Frame& frame, bool sky);

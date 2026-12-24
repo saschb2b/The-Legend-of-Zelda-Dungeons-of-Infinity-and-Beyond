@@ -24,6 +24,7 @@ enum BodyFlag : uint8_t {
     kSways = 64,     // a card in the wind
     kLies = 64,      // everything else: so low that it lies in the shadows on its floor and throws none
     kFlames = 128,    // of a lamp: they shine
+    kRuns = 128,      // of what shines everywhere: it is a screen that runs, the brightest of all
     kIsLarge = 128,   // of leaves: a crown of a whole tree
     kGrownUp = 128,   // of wood in one colour: its grain runs up and down, or from north to south
     kShingled = 128,  // of a roof: it has shingles of wood instead of tiles

@@ -37,12 +37,16 @@ public:
         float wet = 0;
         int floor = 0;
     };
-    // Draws all of them, unless they are there already.
-    void draw(const Kind& kind) {
-        while (prepare(kind)) {}
+    void begin();  // a picture: lets go of what only the last one needed
+    // From now on they are for this. Those for something else go.
+    void draw_for(const Kind& kind);
+    // Draws some of them, unless they are there already.
+    void draw(PlantSet wanted) {
+        while (prepare(wanted)) {}
     }
-    // The same before there is a picture, one plant each time. False if nothing was left to do.
-    bool prepare(const Kind& kind);
+    // The same before anybody sees them, one plant each time. False if nothing was left to do.
+    bool prepare(PlantSet wanted);
+    bool lacks(PlantSet wanted) const;  // whether one of these is missing
     int canvas() const { return canvas_; }
     // Tells the present shader, which is that of nets or of their shadows, where they lie.
     void put_cells() const;
@@ -52,10 +56,10 @@ private:
         Tree tree;                                  // whose picture is the hedge's if it is one of these
         int variant = 0;
         bool has_foot = false, has_crown = false;   // Some trees have the same tub.
+        PlantSet pictures() const { return (has_foot ? only(tree.foot) : kNoPlants) | (has_crown ? only(tree.picture) : kNoPlants); }
     };
     // The title has other trees (grove.h). It shows these only at the end of its way into the game, from where that sees them.
     PlantSight sight_of(const Tree& tree) const { return tree.trunk > 0 ? PlantSight() : sight_; }
-    void forget_drawn();
     void list_parts();
     void draw_part(const Part& part);
     void draw_plant(const std::vector<Corner>& corners, PlantPicture picture, int variant, const Tree& tree);
@@ -70,7 +74,7 @@ private:
     PlantSight sight_;
     std::vector<Part> parts_;  // that are still missing, the first one last. The meadow comes after them
     bool has_meadow_ = false;
-    std::vector<int> drawn_;   // models of the last part. Until the picture is sent the graphics still need them
+    std::vector<int> drawn_;   // models. Until the picture is sent the graphics still need them
 };
 
 }  // namespace beyond

@@ -9,8 +9,14 @@ namespace beyond {
 
 PostForm post_form(int kind) {
     // Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
-    constexpr PostForm kForms[kFloorKinds] = {PostForm::kSocket, PostForm::kSocket, PostForm::kSocket, PostForm::kBones, PostForm::kPile, PostForm::kStakes,
+    constexpr PostForm kForms[kFloorKinds] = {PostForm::kSocket, PostForm::kSocket, PostForm::kSocket, PostForm::kBoulder, PostForm::kPile, PostForm::kStakes,
                                               PostForm::kPile, PostForm::kPile, PostForm::kPile, PostForm::kSquared, PostForm::kBoulder, PostForm::kPile};
+    return kForms[std::clamp(kind, 0, kFloorKinds - 1)];
+}
+
+PostForm rail_post(int kind) {
+    constexpr PostForm kForms[kFloorKinds] = {PostForm::kSocket, PostForm::kSocket, PostForm::kSocket, PostForm::kPile, PostForm::kSocket, PostForm::kStakes,
+                                              PostForm::kSocket, PostForm::kPile, PostForm::kPile, PostForm::kSocket, PostForm::kPile, PostForm::kPile};
     return kForms[std::clamp(kind, 0, kFloorKinds - 1)];
 }
 
@@ -33,12 +39,6 @@ void add_post(Modeller& to, PostForm form, const Vector& foot, const PostTones& 
             block(3.9, 0, 9.4, tones.mid);
             block(4.3, 9.2, 10.8, tones.light);
             to.tapered({x - 3.2, y - 3.2, x + 3.2, y + 3.2, z + 10.7}, {x - 0.8, y - 0.8, x + 0.8, y + 0.8, z + 12.8}, 0.5, tones.light);
-            break;
-        case PostForm::kBones:
-            block(4, 0, 8.8, tones.shade);
-            for (const double down : {-1.1, 1.1}) {
-                for (const double along : {-2.0, 2.0}) to.ball({x + along, y + down, z + 10.2}, {1.8, 1.6, 2}, tones.light);
-            }
             break;
         case PostForm::kStakes:
             for (const double along : {-1.95, 1.95}) {

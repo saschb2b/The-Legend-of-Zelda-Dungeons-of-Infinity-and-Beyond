@@ -18,6 +18,7 @@ using Picture = Joinery::Picture;
 constexpr Matter::Kind kGlaze = Matter::kGlaze, kFire = Matter::kFire, kSteel = Matter::kSteel, kGold = Matter::kGold, kWood = Matter::kVarnish, kLeather = Matter::kGlaze;
 
 Paint pixel(double column, double row, Matter::Kind matter = kGlaze, double light = 1, double foot = 0.75) { return {column, row, matter, light, foot, 0}; }
+Paint running(const Picture& picture) { return {picture.left, picture.top, kFire, 1, 0.75, kRuns}; }
 Paint brass() { return painted(PaintBox::kGold, kGold); }
 Paint steel(double light = 1) { return painted(PaintBox::kPaleIron, kSteel, light); }
 Paint black() { return painted(PaintBox::kSoot, kGlaze, 0.5); }
@@ -89,7 +90,7 @@ void add_dance_stage(Joinery& make) {
         });
     }
     const Picture picture = make.scene() < 0 ? Picture{18, 13, 62, 41} : ArcadeScenes::picture(ArcadeScenes::kDance);
-    Joinery::show(screen, picture, {2.4, 1.6, kWide - 2.4, tall - 1}, 0.2, 1.8, pixel(picture.left, picture.top, kFire));
+    Joinery::show(screen, picture, {2.4, 1.6, kWide - 2.4, tall - 1}, 0.2, 1.8, running(picture));
 
     // The sign: letters of tubes before painted wood, and lamps that light up one after the other
     const Dot top{-25.4, 54}, foot{-19.6, 42};
@@ -139,7 +140,7 @@ void add_table(Joinery& make, const Table& table) {
     const Picture glass{table.column - table.glass_wide, table.row - table.glass_deep, table.column + table.glass_wide, table.row + table.glass_deep};
     const Picture picture = make.scene() < 0 ? glass : ArcadeScenes::picture(ArcadeScenes::kEggs);
     top.show(picture, glass);
-    top.plate(oval(middle, table.glass_wide, table.glass_deep, dots), middle, 0.4, 0.6, 0.1, pixel(picture.left, picture.top, kFire), 0.8);
+    top.plate(oval(middle, table.glass_wide, table.glass_deep, dots), middle, 0.4, 0.6, 0.1, running(picture), 0.8);
     make.foot(table.column, table.y, wide * 0.9, table.deep * 0.9, true);
     make.back(table.column - wide * 0.8, table.column + wide * 0.8, table.y - table.deep * 0.6, high - 0.4);
 }

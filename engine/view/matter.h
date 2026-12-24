@@ -21,7 +21,7 @@ struct Matter {
         kSand,
         kGrass,
         kLeaves,
-        kRoof,     // rows of tiles
+        kRoof,     // large slates in rows
         kIron,
         kSteel,
         kGold,
@@ -67,7 +67,7 @@ constexpr Surface kSurfaces[Matter::kKinds] = {
     {0.05f, 0.14f, 0, 0.90f, {0.18f, 0, 0.12f, 0}},      // sand
     {0.06f, 0.24f, 0, 0.90f, {0, 0, 0.08f, 0}},          // grass
     {0.24f, 0.38f, 0, 0.80f, {0, 0, 0, 0}},              // leaves
-    {0.16f, 0.40f, 0, 0.60f, {0.22f, 0, 0, 0}},          // roofs
+    {0.16f, 0.40f, 0, 0.60f, {0.14f, 0, 0, 0}},          // roofs
     {0.62f, 0.52f, 0.55f, 0.95f, {0.16f, 0, 0, 0}},      // iron
     {1.00f, 0.72f, 0.80f, 0.75f, {0.03f, 0, 0, 0}},      // steel
     {1.10f, 0.66f, 1.00f, 0.80f, {0.02f, 0, 0, 0}},      // gold

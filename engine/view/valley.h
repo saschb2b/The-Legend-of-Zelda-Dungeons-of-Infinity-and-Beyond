@@ -31,6 +31,9 @@ struct Valley {
     static double tree_size(double x, double y);
     // How much mist lies there, from 0 to 1: most of it far away, and none beside the torches, which dry the air.
     static double mist(double x, double y);
+    // How much of it lies on the ground there and before the feet of the trees. At the wall it hangs in the air, and one sees the grass: a smooth
+    // plane would show where the wall cuts it off.
+    static double haze(double x, double y);
     // The same for sheets between what stands in the rooms (fog.h): so far to both sides of their middle there are some.
     static constexpr double kFoggy = 290;
     static double fog(double x, double y);

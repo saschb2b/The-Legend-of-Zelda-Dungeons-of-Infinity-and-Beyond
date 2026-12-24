@@ -23,6 +23,7 @@ public:
     void open(Quality quality, const TiltedCamera& camera, int height);
     void close();
     void draw(const Frame& frame);
+    void leave();  // for a picture in which nothing mirrors
     int canvas() const { return canvas_; }
 
 private:

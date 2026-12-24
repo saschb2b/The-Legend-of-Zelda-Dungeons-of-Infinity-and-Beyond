@@ -27,8 +27,9 @@ struct WallStones {
     static Spot top(int kind, int column, int row);
     static Spot side(int along) { return {along % kTiles * kTile, kSides}; }
     static Spot ledge(int along) { return {along % kTiles * kTile, kLedge}; }
-    // Single pixels of one colour, in the lowest margin: that of the tops, that of the sides, and that of the pale edge around all of them.
-    enum Colour { kOfTops, kOfSides, kOfEdges, kColours };
+    // Single pixels of one colour, in the lowest margin: that of the tops, that of the sides, that of the pale edge around all of them, and that of
+    // rocks which stand on them.
+    enum Colour { kOfTops, kOfSides, kOfEdges, kOfCrests, kColours };
     static Spot colour(Colour which) { return {which, kLedge + kTile + kMargin - 1}; }
     static constexpr int kKinds = 12;  // of dungeon
     static uint32_t colour_of_tops(int kind);

@@ -65,7 +65,7 @@ private:
     std::vector<Place> places_, shown_;  // in this picture, and on the canvas of skins
     std::vector<Unknown> new_, last_;    // in this picture, and in the one before
     KeptCells kept_;                     // what lies on the first canvas
-    bool is_small_ = false, is_new_ = true, is_clean_ = false;
+    bool is_small_ = false, is_new_ = true;
 };
 
 }  // namespace beyond

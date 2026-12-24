@@ -7,6 +7,7 @@
 
 #include "view/relief.h"
 #include "view/wall_courses.h"
+#include "view/wall_faces.h"
 
 namespace beyond {
 
@@ -25,6 +26,16 @@ public:
 
 private:
     using Tiles = std::vector<uint8_t>;
+    // The walls of a pass (Relief::Pass), some rows of tiles after the other
+    struct Rows {
+        Relief::Pass pass;
+        Tiles only, over;  // these tiles, and those with a wall that stands over the player
+        std::vector<Corner> under, level, steep;
+        std::unique_ptr<WallFaces> own, lower;  // write into them
+        struct End { size_t under, level, steep; };
+        std::vector<End> ends;                  // of the parts
+        int row = 0;                            // the next one
+    };
 
     void look_around();
     bool is_only_lower() const;
@@ -34,7 +45,9 @@ private:
     void open_ways();
     void add_slopes();
     void add_walls(Relief::Pass pass);
-    void add_pass(Relief::Pass pass, const Tiles& only, const Tiles& over);
+    void begin_pass(Relief::Pass pass, Tiles only, Tiles over);
+    bool add_rows();
+    void end_pass();
     void raise(std::vector<Corner>& level, size_t first, std::vector<Corner>& steep, CellGrid::Storey storey) const;
     static void add_blades(const Corner& floor, float left, float top, std::vector<Corner>& to);
     void add_quad(const Corner* quad, CellGrid::Storey storey);
@@ -57,6 +70,7 @@ private:
     Tiles ground_[2];
     bool leans_ = false;
     std::unique_ptr<WallCourses> courses_;
+    std::unique_ptr<Rows> rows_;      // of the pass in hand
     int band_ = 0;                    // so many tiles from the edge of the model doors are looked for
     bool deep_ = false;               // there is a lower floor
     uint8_t roof_ = 0;                // the matter of the ceiling

@@ -47,7 +47,6 @@ bool LampShade::Known::operator==(const Known& other) const {
 void LampShade::open(Quality quality) {
     coarse_ = is_full(quality) ? 2 : 4;
     canvas_ = graphics_.add_surface(kPictures * kWidth / coarse_, kHeight / coarse_);
-    is_new_ = true;
 }
 
 void LampShade::close() {
@@ -83,9 +82,8 @@ LampShade::Known LampShade::look_around(const Frame& frame) const {
 
 void LampShade::draw(const Frame& frame, const WallMaps& maps) {
     const Known now = look_around(frame);
-    if (!is_new_ && now == known_) return;
+    if (now == known_ && !graphics_.is_blank(canvas_)) return;
     known_ = now;
-    is_new_ = false;
     graphics_.set_target(canvas_);
     graphics_.clear(0);
     graphics_.set_blending(false);

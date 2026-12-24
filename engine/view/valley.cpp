@@ -38,6 +38,12 @@ double Valley::mist(double x, double y) {
     return (0.10 + 0.90 * far * far) * (0.12 + 0.88 * dry) * (1 - smooth(1460, 1680, y));
 }
 
+double Valley::haze(double x, double y) {
+    constexpr double kAtWall = 0.22, kSpreads = 280;
+    const double from_wall = std::clamp((y - wall_line(x)) / kSpreads, 0.0, 1.0);
+    return mist(x, y) * (kAtWall + (1 - kAtWall) * from_wall * from_wall);
+}
+
 double Valley::fog(double x, double y) {
     // Nothing of it hangs before the cracked place, which is what one has to see from far away.
     const double before = (1 - smooth(16, 84, std::fabs(x - KeptFloor::kWallX))) * (1 - smooth(860, 1000, y));

@@ -53,7 +53,7 @@ private:
     };
 
     int height(int column, int row) const;
-    bool belongs(int column, int row, bool only_other) const { return height(column, row) >= 0 && (!only_other || carving_.is_other(column, std::max(row, int{carving_.cap}))); }
+    bool belongs(int column, int row, bool only_other) const { return height(column, row) >= 0 && (!only_other || carving_.is_other(column, std::max(row, 0))); }
     double cover_at(double along, double down, bool only_other) const;
     double high_at(double along, double down) const;
     double light_at(double along, double down, double high) const;
@@ -68,7 +68,6 @@ private:
     double line_of(const Point& at, const Shape& shape) const;
     void add_cell(const Shape& shape, int& column, int row);
     void add_side(const Point& from, const Point& to, const Shape& shape);
-    void add_cap(const Shape& shape);
 
     const Carving& carving_;
     const WallFrame& frame_;
@@ -87,14 +86,14 @@ bool is_aside(const WallFrame& frame) { return frame.side() == WallFrame::kWest 
 CarvingFaces::CarvingFaces(const Carving& carving, const WallFrame& frame, const CarvingSpot& spot, double more_u, std::vector<Corner>& to)
     : carving_(carving), frame_(frame), spot_(spot), step_(Carving::kStep * spot.stretch), more_u_(more_u), turned_(is_aside(frame)),
       fine_down_(turned_ ? 2 : 1), columns_(carving.columns * Carving::kCell + 1),
-      rows_(static_cast<int>((carving.rows - carving.cap) * kCell / fine_down_) + 1), to_(to) {
+      rows_(static_cast<int>(carving.rows * kCell / fine_down_) + 1), to_(to) {
     blur();
 }
 
 // What is above the edge of the wall goes on like the first row below it.
 int CarvingFaces::height(int column, int row) const {
     if (column < spot_.first || column > spot_.last) return Carving::kNothing;
-    return carving_.height(column, std::max(row, int{carving_.cap}));
+    return carving_.height(column, std::max(row, 0));
 }
 
 double CarvingFaces::cover_at(double along, double down, bool only_other) const {
@@ -173,7 +172,7 @@ CarvingFaces::Shape CarvingFaces::shape_of(bool only_other) const {
         for (int column = 0; column <= columns_; column++) {
             Point& point = at(column, row);
             point.along = column - 0.5;
-            point.down = (row - 0.5) * fine_down_ + carving_.cap * kCell;
+            point.down = (row - 0.5) * fine_down_;
             point.cover = cover_at(point.along, point.down, only_other);
             point.high = high_at(point.along, point.down);
         }
@@ -235,7 +234,7 @@ Corner CarvingFaces::corner(const Point& point, double out, const WallFrame::Pla
     }
     const bool plain = carving_.plain_down > 0 && (matter & 31) == carving_.own;
     const double picture_along = plain ? carving_.plain_along : along - point.aside * inside, picture_down = plain ? carving_.plain_down : down - point.under * inside;
-    down += spot_.down - carving_.cap * kCell;
+    down += spot_.down;
     // In a corner of the room it ends where the other wall begins.
     along = std::clamp(along + spot_.along, frame_.first(down), std::max(frame_.last(down), frame_.first(down)));
     const WallFrame::Place at = frame_.at(along, down, out + spot_.out);
@@ -310,23 +309,6 @@ void CarvingFaces::add_cell(const Shape& shape, int& column, int row) {
     }
 }
 
-// Its level top, from the edge of the wall to its own front.
-void CarvingFaces::add_cap(const Shape& shape) {
-    const WallFrame::Place up = frame_.way(0, -1, 0.15), edge = frame_.way(0, -0.8, 0.8);
-    const double most = carving_.cap * kCell;
-    for (int column = 0; column < columns_; column++) {
-        Point ends[2] = {point(shape, column, 0), point(shape, column + 1, 0)};
-        if (!ends[0].is_in() || !ends[1].is_in()) continue;
-        for (const bool front : {false, true}) {
-            for (Point& at : ends) {
-                at.down = most;
-                at.under = front ? 0.5 / most : 1;  // its picture is above the first row
-                to_.push_back(corner(at, front ? at.out : -kBehind, front ? edge : up, 1, carving_.own, most - 0.5));
-            }
-        }
-    }
-}
-
 std::vector<uint32_t> CarvingFaces::add() {
     std::vector<uint32_t> ends;
     const size_t before = to_.size();
@@ -346,7 +328,6 @@ std::vector<uint32_t> CarvingFaces::add() {
                 for (int column = 0; column < columns_; column++) add_cell(*shape, column, row);
             }
         }
-        if (row == 0 && carving_.cap > 0) add_cap(own);
         if (row % lines == 0 && row < rows_ - 1) ends.push_back(static_cast<uint32_t>((to_.size() - before) / 4));
     }
     return ends;

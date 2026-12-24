@@ -8,6 +8,9 @@ namespace beyond {
 // The drawings of walls have five tones, from the dark of their joints to the light of their upper edges.
 constexpr int kTones = 5;
 
+// Every kind of dungeon has walls of its own, and so has the way to the last enemy.
+constexpr int kLastWalls = 12, kWallKinds = kLastWalls + 1;
+
 // How the stones of a course are cut.
 struct StoneCut {
     enum Shape : uint8_t {
@@ -15,6 +18,7 @@ struct StoneCut {
         kSplit,   // rock: flat faces that meet in sharp edges
         kBrick,   // so small that its front is one face
         kEyed,    // with an eye between two raised edges (wall_friezes.cpp)
+        kPeaked,  // a rock that gets narrow towards its lower end, and its light face, too
         // What hangs from the top of a wall and ends in the air, before what was added earlier (wall_fringes.cpp)
         kScale,   // round at its lower end
         kFold,    // of a curtain: it stands out in its middle, and there it has a point
@@ -31,6 +35,8 @@ struct StoneCut {
     double stands = 0;      // and so many pixels does one of them stand out, or has sunk back
     double mottled = 0.26;  // and so much darker than the others is one of them at most
     bool seamless = false;  // one does not see where one of them ends and the next begins
+    double full = 0.45;     // so much of its bulge has a front near its ends: with 1 it is a cushion, with 0 half a ball
+    bool loose = false;     // a pebble: its upper corners are as round as its lower ones, and beside it one sees the dark behind it
 };
 constexpr bool hangs(StoneCut::Shape shape) { return shape >= StoneCut::kScale; }
 
@@ -69,6 +75,7 @@ uint32_t wall_colour(int kind, int tone);
 // What grows or lies on the stones: its colour against their own grey, and how much there is of it. Below 0 it runs through their cracks.
 struct WallGrowth {
     float red = 1, green = 1, blue = 1, much = 0;
+    bool low = false;  // it is no growth, but the shade that the drawing has at the foot of every stone
 };
 WallGrowth wall_growth(int kind);
 

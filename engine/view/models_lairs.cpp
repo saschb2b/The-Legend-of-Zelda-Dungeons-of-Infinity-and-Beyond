@@ -1,9 +1,9 @@
 // The lairs of Lanmola and Moldorm: beasts in shells, a skull, split rock, a face with green eyes and gems below arches.
 #include <cmath>
 
-#include "view/chance.h"
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/sculpted.h"
 
 namespace beyond {
 
@@ -11,94 +11,86 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-// A plate of its shell where the dome looks this way, seen from the middle
-void add_scute(Modeller& to, const Vector& middle, const Vector& size, const Vector& way, double wide, const Paint& fill, const Paint& edge) {
-    const Vector out = unit({way.x / size.x, way.y / size.y, way.z / size.z}), south{0, 1, 0};
-    const Vector down = unit(south + out * -dot(south, out));
-    Modeller on = to.laid(middle + Vector{way.x * size.x, way.y * size.y, way.z * size.z}, down, out);
-    const Outline outline = {{-wide * 0.55, -wide * 0.9}, {wide * 0.55, -wide * 0.9}, {wide, 0}, {wide * 0.55, wide * 0.9}, {-wide * 0.55, wide * 0.9}, {-wide, 0}};
-    on.plate(softened(outline), {0, 0}, -1.4, 0.5, 0.5, fill, 0.7);
-    on.cord(outline, 0.1, 0.5, edge);
-}
-
-// It lies on its plinth and shows its teeth.
+// It lies on its plinth and shows its teeth. Its shell has seven large plates.
 void add_beast(Modeller& to) {
-    const Paint scute{8, 3, Matter::kStone, 0.94}, edge{6, 3, Matter::kStone, 0.62}, body{5, 3, Matter::kStone}, shade{4, 3, Matter::kStone}, dark{3, 3, Matter::kStone, 0.6},
-        white{10, 19, Matter::kBone, 0.78}, nose{16, 18, Matter::kStone, 0.9};
-    add_plinth(to, {1, 10, Matter::kStone, 0.9}, {1, 10, Matter::kStone, 0.8});
-    const Vector middle{16, 13.6, 5.5}, size{12, 9.8, 10.9};
-    to.ball({16, 14, 4.8}, {13.6, 11.4, 3}, shade);
-    to.ball(middle, size, body);
-    constexpr double kSixth = 1.0471976;
-    for (const int i : {3, 2, 4, 1, 5, 0}) {
-        const double turn = i * kSixth, lean = i == 3 ? 0.66 : 0.84;
-        add_scute(to, middle, size, {std::sin(turn) * std::sin(lean), std::cos(turn) * std::sin(lean), std::cos(lean)}, 4.6, scute, edge);
-    }
-    add_scute(to, middle, size, {0, 0.1, 0.995}, 4.6, scute, edge);
-    for (const double side : {-1.0, 1.0}) {
-        const double x = 16 + side * 11.4;
-        to.ball({x, 26.2, 4.2}, {3.2, 3.8, 2.4}, shade);
-        for (int i = -1; i < 2; i++) to.rod({{{x + i * 1.7, 28.6, 4.2}, 0.7}, {{x + i * 2, 30.4, 3.3}, 0.25}}, white);
-    }
-    // Its lower jaw, the dark between, and its head over that
-    to.block({9, 21, 3}, {23, 31, 4.8}, 1, shade);
-    to.block({9.6, 21, 4.4}, {22.4, 30, 7}, 0.6, dark);
-    to.block({8, 19.6, 6.8}, {24, 30.2, 11.8}, 2.4, body, 0.6);
-    for (const double side : {-1.0, 1.0}) {
-        for (const double far : {1.8, 5.4}) to.tapered({16 + side * far - 0.2, 29.6, 16 + side * far + 0.2, 30, 3.8}, {16 + side * far - 0.9, 28.8, 16 + side * far + 0.9, 30.2, 7}, 0.3, white);
-        to.ball({16 + side * 4.7, 29.4, 9.4}, {2.3, 1.2, 1.2}, white);
-        to.rod({{{16 + side * 8.2, 27.4, 12}, 1}, {{16 + side * 5, 29.6, 11.4}, 1.3}, {{16 + side * 1.6, 30.6, 9.6}, 1.1}}, body);
-    }
-    to.rod({{{16, 28.4, 10}, 2}, {{16, 30.2, 11.6}, 1.4}, {{16, 30.6, 14.4}, 0.4}}, nose);
+    const Paint light{8, 1, Matter::kStone, 0.9}, fill{8, 2, Matter::kStone}, seam{7, 1, Matter::kStone}, skin{6, 1, Matter::kStone}, black{6, 0, Matter::kStone, 0.8}, white{9, 19, Matter::kBone, 0.86}, grey{2, 1, Matter::kStone, 0.86},
+        edge{2, 30, Matter::kStone, 0.9};
+    add_plinth(to, grey, edge);
+    to.tapered({3.6, 6, 28.4, 31, 2}, {6, 7, 26, 20, 13}, 2, skin);
+    Modeller on = as_drawn(to);
+    on.plate(softened({{4.4, 17}, {3.8, 9}, {4.8, 2.6}, {8, 0}, {24, 0}, {27.2, 2.6}, {28.2, 9}, {27.6, 17}}), {16, 8.6}, -7, 1.2, 2.4, seam, 3.4);
+    // They stand on a dome.
+    const auto add_scute = [&](const Outline& outline, const Dot& middle, double high) {
+        const auto inner = [&](double part) {
+            Outline smaller;
+            for (const Dot& dot : outline) smaller.push_back({middle.x + (dot.x - middle.x) * part, middle.y + (dot.y - middle.y) * part});
+            return smaller;
+        };
+        on.plate(softened(inner(1.07)), middle, high - 2, high, 0.7, light);
+        on.plate(softened(inner(0.78)), middle, high - 0.4, high + 0.3, 0.3, fill, 0.4);
+    };
+    const Outline upper = {{5.9, 7}, {5.7, 3.2}, {8, 0.8}, {11.8, 0.8}, {11.9, 4.6}, {10.8, 7}}, lower = {{7.4, 14.9}, {5.8, 12.6}, {5.8, 8}, {10.8, 8}, {11.9, 10}, {11.6, 13}, {10.6, 14.9}};
+    add_scute(upper, {8.8, 4}, 3);
+    add_scute(flipped(upper, 16), {23.2, 4}, 3);
+    add_scute({{12.9, 3.8}, {12.9, 0.4}, {19.1, 0.4}, {19.1, 3.8}}, {16, 2.1}, 3.6);
+    add_scute(lower, {8.7, 11.4}, 3.4);
+    add_scute(flipped(lower, 16), {23.3, 11.4}, 3.4);
+    add_scute({{12.6, 15.4}, {12.2, 13}, {13.2, 10.9}, {18.8, 10.9}, {19.8, 13}, {19.4, 15.4}}, {16, 13.1}, 4.4);
+    add_scute({{13.6, 10}, {11.9, 7.4}, {13.2, 4.7}, {18.8, 4.7}, {20.1, 7.4}, {18.4, 10}}, {16, 7.4}, 5);
+    // The head below it: jaw, the dark between the teeth, cheeks, and a ridge that runs down to its nose
+    on.plate(softened({{4, 29.6}, {3.4, 20}, {5.4, 16}, {26.6, 16}, {28.6, 20}, {28, 29.6}}), {16, 23}, -1.5, 3, 1.8, skin, 0.6);
+    on.plate(softened({{7.4, 28}, {5.8, 25.4}, {6.6, 23}, {25.4, 23}, {26.2, 25.4}, {24.6, 28}}), {16, 25.6}, 2.6, 4, 0.4, black);
+    on.plate(softened({{6.4, 24}, {5, 20}, {7, 16.4}, {13, 15.4}, {19, 15.4}, {25, 16.4}, {27, 20}, {25.6, 24}, {16, 24.8}}), {16, 20}, 2, 5, 1.4, seam, 0.6);
+    add_two_plates(on, softened({{7.2, 18.2}, {11.8, 18}, {13.8, 21}, {13.2, 22.8}, {8.8, 22.8}, {7.2, 20.8}}), {10.4, 20.6}, 4.6, 5.8, 0.3, black);
+    add_two_plates(on, softened({{8, 19}, {11.6, 19}, {13, 21.2}, {12.4, 22}, {9.4, 22}, {8, 20.6}}), {10.4, 20.6}, 5.6, 6.2, 0.3, white);
+    add_two_rods(on, {{{5.4, 18.4, 4.6}, 0.8}, {{8.4, 17, 6}, 1.1}, {{11.8, 17.6, 6.6}, 1.2}, {{14, 20, 6.6}, 0.9}}, seam);
+    on.plate(softened({{13, 23.8}, {13.6, 19}, {13.2, 16.4}, {18.8, 16.4}, {18.4, 19}, {19, 23.8}}), {16, 20.4}, 5, 7, 0.9, fill, 0.6);
+    on.plate(softened({{14, 21.4}, {14.2, 18.8}, {17.8, 18.8}, {18, 21.4}}), {16, 20}, 7, 7.8, 0.5, light);
+    add_two_rods(on, {{{5.4, 19.4, 4.4}, 0.5}, {{6.2, 22, 5}, 0.7}, {{7.6, 24, 4.6}, 0.5}}, light);
+    // Four long teeth, and the lip that they stand over
+    for (const double x : {8.2, 13.3, 18.7, 23.8}) on.plate({{x - 1.7, 24.5}, {x + 1.7, 24.5}, {x + 0.5, 28}, {x - 0.5, 28}}, {x, 25.6}, 3.6, 5.2, 0.5, white);
+    add_two_rods(on, {{{6.8, 23.6, 4.4}, 0.4}, {{7.2, 24.6, 4.8}, 0.55}}, white);
+    on.rod({{{7, 28.6, 3}, 0.8}, {{16, 29.1, 3.8}, 0.9}, {{25, 28.6, 3}, 0.8}}, skin);
 }
 
-// Split rock: sharp pieces that lean on each other, the highest in the middle
-void add_rocks(Modeller& to) {
-    const Paint light{6, 4, Matter::kRough, 0.9}, mid{6, 3, Matter::kRough}, shade{6, 3, Matter::kRough, 0.78}, dark{4, 3, Matter::kRough};
-    struct Piece {
-        double x, y, wide, high;
-        int tone;
-    };
-    // From the north to the south
-    constexpr Piece kRocks[] = {{9.4, 7.4, 6.4, 9, 2}, {22.8, 7.2, 6.6, 10.5, 2}, {16.2, 6.8, 5.4, 13, 1}, {5.6, 14.4, 5.2, 7, 3},  {26.6, 14.8, 5, 8, 2},
-                                {16, 14, 7.4, 17, 0},    {9, 19.6, 6, 9.5, 1},    {23.4, 20, 6.2, 8.5, 1},   {16, 22.8, 5.8, 9, 2}, {11.4, 26.6, 4.2, 5, 3}, {21.4, 26.8, 4.4, 4.4, 3}};
-    const Paint* const tones[] = {&light, &mid, &shade, &dark};
-    to.rock({{8, 3}, {24, 3}, {31, 10}, {31, 22}, {24, 30.4}, {9, 30.4}, {1, 23}, {1, 9}}, {16, 15, 5}, 0, 2, dark);
-    int number = 0;
-    for (const Piece& piece : kRocks) {
-        Outline outline;
-        constexpr int kCorners = 6;
-        for (int i = 0; i < kCorners; i++) {
-            const double turn = (i + 0.7 * chance(number, i, 1)) * 6.2831853 / kCorners, far = piece.wide * (0.84 + 0.3 * chance(number, i, 2));
-            outline.push_back({piece.x + std::sin(turn) * far, piece.y - std::cos(turn) * far * 0.84});
-        }
-        const Vector peak{piece.x + (chance(number, 7, 3) - 0.5) * piece.wide * 0.7, piece.y - piece.wide * (0.1 + 0.3 * chance(number, 8, 3)), piece.high};
-        to.rock(outline, peak, 0, piece.high * 0.42, *tones[piece.tone]);
-        number++;
-    }
-}
+void add_grey_boulder(Modeller& to) { add_boulder(to, {{8, 6, Matter::kSand, 0.84, 0.5}, {7, 6, Matter::kSand, 0.8, 0.5}, {3, 6, Matter::kSand, 0.8, 0.5}, {2, 13, Matter::kSand, 0.6}}); }
 
 // It looks out of the wall below heavy brows.
 void add_face(Modeller& to) {
-    const Paint light{0, 0, Matter::kStone, 0.8}, mid{1, 2, Matter::kStone, 0.92}, shade{4, 1, Matter::kStone}, plum{8, 15, Matter::kStone}, black{5, 9, Matter::kStone, 0.8},
-        eye{7, 9, Matter::kCrystal}, shine{6, 6, Matter::kCrystal};
-    Modeller face = looking_up(to, {16, 12, 1.4});
-    // Everything here is seen from its middle: the skull, and the jaw below it
-    face.plate(softened({{-13.4, -5.6}, {-7, -9}, {7, -9}, {13.4, -5.6}, {13, 2.4}, {9.4, 9.4}, {-9.4, 9.4}, {-13, 2.4}}, 2), {0, 0}, -5, 1.4, 1.4, shade, 0.4);
-    face.plate(softened({{-8.6, 9.4}, {-6.6, 4.6}, {0, 2.8}, {6.6, 4.6}, {8.6, 9.4}, {4, 7.6}, {-4, 7.6}}, 1), {0, 5.6}, 1.2, 1.9, 0.2, black);
-    face.rod({{{-8.4, 9.2, 1.8}, 1}, {{-4.4, 8.8, 2.6}, 1.3}, {{4.4, 8.8, 2.6}, 1.3}, {{8.4, 9.2, 1.8}, 1}}, plum);
+    const Paint cream{15, 9, Matter::kStone}, tan{8, 3, Matter::kStone, 0.8}, brown{3, 12, Matter::kStone}, plum{10, 17, Matter::kStone}, black{10, 16, Matter::kStone, 0.34}, eye{6, 9, Matter::kCrystal}, shine{6, 7, Matter::kCrystal};
+    Modeller face = looking_up(to, {16, 12, 0.95});
+    // Its throat lies in the dark. The jaw goes around that, and folds of skin hang down beside it.
+    face.plate(softened({{-14, -4}, {14, -4}, {14.4, 4}, {9.6, 10.6}, {-9.6, 10.6}, {-14.4, 4}}), {0, 2}, -0.6, 0.6, 0.8, black);
+    face.rod({{{-8.6, 3.6, 1}, 1.5}, {{-7.4, 7.4, 1.4}, 1.8}, {{-3.6, 9.6, 1.4}, 1.9}, {{3.6, 9.6, 1.4}, 1.9}, {{7.4, 7.4, 1.4}, 1.8}, {{8.6, 3.6, 1}, 1.5}}, plum);
+    face.rod({{{-7.6, 6.2, 2.2}, 0.6}, {{-3.6, 8.6, 2.7}, 1}, {{3.6, 8.6, 2.7}, 1}, {{7.6, 6.2, 2.2}, 0.6}}, brown);
+    face.rod({{{-4.6, 5.6, 1}, 0.9}, {{-2.4, 6.7, 1.4}, 1}, {{2.4, 6.7, 1.4}, 1}, {{4.6, 5.6, 1}, 0.9}}, plum);
+    for (const double side : {-1.0, 1.0}) face.rod({{{side * 13.6, 0.4, 1}, 1.2}, {{side * 14, 3.6, 1.4}, 1.5}, {{side * 13, 7, 1.4}, 1.4}, {{side * 10.4, 10, 1}, 1}}, tan);
+    // A broad flat head with a calm mouth from one side to the other. Ridges come down from the top of the wall to its nose.
+    constexpr double kHalf = 15.2;
+    const auto ridge = [](double y) { return 4.2 - (y + 11) * -0.14; };
+    Sculpted head(face, [&](double x, double y) {
+        const double aside = std::fabs(x), far = std::min(aside / (kHalf + 0.4), 1.0), above = std::clamp((-2 - y) / 5, 0.0, 1.0);
+        double high = 1 + 2.4 * std::sqrt(1 - far * far * far * far);
+        high += (1.1 * std::exp(-x * x / 1.7) + 0.9 * std::exp(-(aside - ridge(y)) * (aside - ridge(y)) / 1.4)) * above;
+        high += 2.2 * swell(x, y + 1.4, 3.4, 2.7) + 0.9 * swell(aside, y - 3.4, 9, 1.2) - 1.3 * swell(aside - 9, y + 4.4, 2.8, 3.6) - 0.8 * swell(aside - 3.7, y - 0.9, 0.9, 0.8);
+        return high;
+    });
+    const auto lip = [](double x) { return std::fabs(x) < 13 ? 4.7 - 3.3 * std::pow(std::fabs(x) / 13, 1.4) : 1.4 - (std::fabs(x) - 13) * 1.7; };
+    head.body(kHalf, [&](double x) { return -11.4 + 2.8 * std::pow(std::fabs(x) / kHalf, 4); }, lip, tan);
+    head.two_lines({{-12.6, lip(-12.6) - 0.6, 0.3}, {-9, lip(-9) - 0.7, 0.7}, {-5, lip(-5) - 0.8, 0.8}, {0, lip(0) - 0.7, 0.6}}, brown);
+    head.two_worn_lines({{-6.4, -11, 0.7}, {-5.6, -8, 0.8}, {-5, -5, 0.7}, {-4.4, -2.6, 0.3}}, cream);
+    head.two_lines({{-3.4, -11.2, 0.7}, {-2.6, -8.8, 0.7}, {-2.2, -6.4, 0.3}}, brown);
+    head.worn_line({{0, -11.4, 1.1}, {0, -7, 0.9}, {0, -4, 1.2}, {0, -2.4, 2.4}, {0, -1, 2.2}, {0, 0.8, 1.1}, {0, 3.6, 0.7}}, cream);
+    head.two_patches({-3.7, 0.9}, 0.8, 0.7, plum);
+    // Its eyes stand steep, their outer ends up.
+    head.two_patches({-9, -4.4}, 2.9, 4.3, black, 0.2, -0.42);
     for (const double side : {-1.0, 1.0}) {
-        face.rod({{{side * 12.4, -1, 1}, 1.4}, {{side * 11, 4.6, 1.8}, 1.7}, {{side * 9, 9, 1.4}, 1}}, mid);
-        const Outline hollow = {{4.2, 0.4}, {7.6, -3.6}, {10, -3}, {9.4, 0.6}, {6.8, 1.9}};
-        face.plate(softened(side > 0 ? hollow : flipped(hollow, 0)), {side * 7.4, -0.8}, 1, 1.8, 0.2, black);
-        face.ball({side * 7.4, -0.9, 1.9}, {1.7, 1.6, 1.1}, eye);
-        face.ball({side * 7, -1.5, 2.8}, {0.6, 0.6, 0.4}, shine);
-        // Brows that come together over its nose
-        face.rod({{{side * 13.4, -7, 1.6}, 1.2}, {{side * 8.6, -5.2, 3}, 1.9}, {{side * 3.6, -1.6, 3.8}, 1.8}, {{side * 1.6, 1.4, 3.6}, 1.2}}, mid);
-        face.rod({{{side * 6.4, -9, 1.6}, 0.9}, {{side * 3.8, -5.6, 2.8}, 1.2}, {{side * 1.8, -2, 3.8}, 0.9}}, light);
-        face.tapered({side * 5.6 - 0.2, 5, side * 5.6 + 0.2, 7.6, 2.6}, {side * 5.6 - 0.8, 4.4, side * 5.6 + 0.8, 5.4, 2.7}, 0.2, light);
+        const Outline steep{{-1.6, 1.4}, {-1.9, -1.2}, {-0.6, -3}, {1.2, -2.6}, {1.9, 0.6}, {1.2, 2.8}, {-0.4, 2.8}};
+        Outline around;
+        for (const Dot& dot : steep) around.push_back({dot.x * std::cos(0.42) - dot.y * std::sin(0.42) + 9, dot.x * std::sin(0.42) + dot.y * std::cos(0.42) - 4.4});
+        face.plate(softened(side > 0 ? around : flipped(around, 0)), {side * 9, -4.4}, 1.6, 3.8, 1.2, eye, 0.6);
+        face.ball({side * 8.8, -5, 4.2}, {0.6, 1.1, 0.5}, shine);
     }
-    face.rod({{{0, -6, 2.6}, 1.4}, {{0, -1, 4}, 1.7}, {{0, 2.6, 4.2}, 2.2}}, light);
 }
 
 // Wedges of stone around a gem
@@ -120,11 +112,9 @@ void add_gem_arch(Modeller& to) {
     to.ball({middle.x - 2, middle.y - 1.9, 3.6}, {1.8, 0.9, 0.6}, shine);
 }
 
-void add_lair_basin(Modeller& to) { add_basin(to, Matter::kStone); }
-
 }  // namespace
 
-const FloorModels kLanmolaModels{{add_beast, add_beast, add_lair_basin, add_lair_basin}, {add_face, add_gem_arch}};
-const FloorModels kMoldormModels{{add_beast, add_skull_slab, add_rocks, add_pedestal}, {add_gem_arch, add_drops}};
+const FloorModels kLanmolaModels{{add_beast, add_beast, add_basin, add_basin}, {add_face, add_gem_arch}};
+const FloorModels kMoldormModels{{add_beast, add_skull_slab, add_grey_boulder, add_pedestal}, {add_gem_arch, add_drops}};
 
 }  // namespace beyond

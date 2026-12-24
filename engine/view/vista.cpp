@@ -36,7 +36,9 @@ Size Vista::canvas_for(const Size& window, Quality quality, int steps, int most)
 }
 
 bool Vista::open(const Size& window, const Size& rooms, int own, bool unseen) {
-    const bool may_change = unseen || is_unsettled_ || !is_open_ || window != window_ || own != own_, are_slow = shaders_.are_slow(), was_open = is_open_;
+    const bool is_lost = canvas_ && !has_picture();  // with the context. Nobody sees anything until all of it is back
+    if (is_lost) is_ready_ = false;
+    const bool may_change = unseen || is_lost || is_unsettled_ || !is_open_ || window != window_ || own != own_, are_slow = shaders_.are_slow(), was_open = is_open_;
     waits_ = waits_ || !was_open;
     most_ = steps_in(rooms);
     choice_.be_careful(are_slow);
@@ -54,7 +56,7 @@ bool Vista::open(const Size& window, const Size& rooms, int own, bool unseen) {
     // As much as fits into the time between two pictures
     constexpr double kLongest = 0.005;
     const double begun = Stopwatch::now();
-    while (!is_ready_ && (!choice_.on() || Stopwatch::now() - begun < kLongest)) prepare();
+    while (!is_ready_ && (!choice_.on() || is_lost || Stopwatch::now() - begun < kLongest)) prepare();
     if (is_ready_ && choice_.unknown()) measure();
     else if (is_ready_ && was_open && unseen && !canvas_) draw_scene();  // The first picture makes much that stays.
     is_unsettled_ = !is_ready_ || choice_.unknown() || choice_.best() < quality_ || (choice_.best() > quality_ && waits_ && !are_slow);
@@ -301,9 +303,9 @@ void Vista::draw_scene() {
     const bool same_flat = has_board_;
     if (!has_board_) lay_board();
     look(view_);
-    // While everything flies by a weak chip has as many pixels as in the game's own rooms.
+    // While everything flies by, or stands behind the menu, a weak chip has as many pixels as in the game's own rooms.
     constexpr double kSwift = 0.875;
-    const double part = view_.swift > 0 && quality_ == Quality::kSmallest ? kSwift : 1;
+    const double part = view_.swift > 0 && !is_full(quality_) ? kSwift : 1;
     scene_.set_size({static_cast<int>(std::lround(size_.width * part)), static_cast<int>(std::lround(size_.height * part))});
     if (same_flat) scene_.water.begin(scene_.atlas, rooms_.version());
     set_things();

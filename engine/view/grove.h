@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "draw/graphics.h"
@@ -102,6 +103,7 @@ private:
     int leaf_meshes_[3][kLobeVariants] = {}, stem_mesh_ = 0;
     Silhouette outline_;
     int page_shader_ = -1, tree_shader_ = -1, ground_shader_ = -1;
+    std::unique_ptr<WoodsBuilder> woods_;   // while they grow
     std::vector<GroveTree> trees_;          // with those of the rooms
     std::vector<uint32_t> firsts_;          // the first quad of each of them, and at last the end. Models have none
     std::vector<uint8_t> is_seen_;          // and whether one sees it,

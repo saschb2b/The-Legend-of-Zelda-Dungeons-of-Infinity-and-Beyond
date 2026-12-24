@@ -65,14 +65,16 @@ GroundTexel shade_switch(const GroundPlace& here, float x, float y, bool is_down
     return texel;
 }
 
-// Rings of gold in dark stone, one in the other, along which light runs outwards.
+// Rings of gold in a plate of rose, one in the other, with a dark one between each two, and light that runs outwards along them.
 GroundTexel shade_warp(const GroundPlace& here, float x, float y) {
-    const float edge = edge_at(x, y), far = GroundPieces::far(x, y), ring = far / GroundPieces::kRing;
-    GroundTexel texel = shade_plate(here, edge, 0x5b4244);
-    const float off = std::fabs(ring - std::floor(ring) - 0.5f) * GroundPieces::kRing * 0.7071f, inside = soft_step(1.7f, 2.3f, edge);
-    const float line = (1 - soft_step(0.50f, 0.85f, off)) * inside, beside = bell(off / 2.2f) * inside;
-    texel.high += 0.20f * line - 0.16f * bell((off - 1.0f) / 0.4f) * inside;
-    texel.cover(0xc08a3e, line);
+    const float edge = edge_at(x, y), inside = soft_step(1.3f, 1.9f, edge), ring = GroundPieces::far(x, y) / GroundPieces::kRing;
+    // How far it is from the middle of the next gold ring and of the next dark one
+    const float dark = std::fabs(ring - std::round(ring)) * GroundPieces::kRing * 0.7071f, gold = 0.5f * GroundPieces::kRing * 0.7071f - dark;
+    const float line = (1 - soft_step(0.30f, 0.62f, gold)) * inside, beside = bell(gold / 2.2f) * inside;
+    GroundTexel texel = shade_plate(here, edge, mixed(0x37302f, 0x94605e, inside));
+    texel.cover(0x5a2a2c, (1 - soft_step(0.18f, 0.48f, dark)) * inside);
+    texel.high += 0.20f * line - 0.16f * bell((gold - 0.85f) / 0.35f) * inside;
+    texel.cover(0xd8a01c, line);
     texel.gloss += (0.6f - texel.gloss) * line;
     texel.glow = std::max(line, 0.30f * beside);
     return texel;
@@ -89,6 +91,7 @@ GroundPlan GroundPieces::plan() {
     plan.drawn.assign(static_cast<size_t>(plan.width() * plan.height()), 0xff000000);
     plan.grounds.resize(plan.drawn.size());
     for (size_t at = 0; at < plan.grounds.size(); at++) plan.grounds[at] = static_cast<uint8_t>(Style::kPieces + at % static_cast<size_t>(plan.width()) / kSide);
+    for (int kind = Style::kPieces; kind < Style::kPieces + kCount; kind++) plan.kinds[static_cast<size_t>(kind)].is_there = true;
     plan.bare.assign(static_cast<size_t>(plan.columns * plan.rows), 1);
     plan.most = plan.bare;
     plan.walls.assign(static_cast<size_t>((plan.columns + 2) * (plan.rows + 2)), 0);

@@ -1,6 +1,6 @@
 // Fires in the houses. The game has drawn some without lighting them: the hearth with its kettle, the stove, the hot plate of a kitchen, a forge and
 // the candle on a table. In this view they burn. And on the counter where somebody sells something stands an oil lamp. They light the room, for
-// light has an origin that one sees (sunlight.h). So do iron that is still hot, and lava.
+// light has an origin that one sees (sunlight.h). So do iron that is still hot, and lava. In the village somebody is at home behind every window.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -15,8 +15,8 @@
 namespace beyond {
 
 struct RoomFire {
-    // The numbers that the shader knows them by (ember_shaders.h). The last two have no drawing.
-    enum Kind : uint8_t { kHearth, kStove, kPlate, kForge, kCandle, kLamp, kIron, kLava, kKinds };
+    // The numbers that the shader knows them by (ember_shaders.h). The last three have no drawing.
+    enum Kind : uint8_t { kHearth, kStove, kPlate, kForge, kCandle, kLamp, kIron, kLava, kPane, kKinds };
     // Of its drawing: half as wide and half as high as it is, in pixels of the game, and how it lies.
     struct Shape {
         enum Lies : uint8_t { kInFront, kLevel, kUpright };  // in the front of its piece, on its top, or facing the camera there
@@ -32,12 +32,14 @@ struct RoomFire {
     const Shape& shape() const;
     // What it throws into the room, with the time as the shaders count it, and how much that counts among other lamps.
     Lamp lamp(float time) const;
-    float weight() const { return kind == kLava ? 2 : 4; }
+    float weight() const { return kind == kPane ? 1 : kind == kLava ? 2 : 4; }
 };
 
 // `props` has to be built already, and `tiles` are what it was built from.
 std::vector<RoomFire> find_fires(const RoomTiles& tiles, const Props& props);
 // Lava lights the rock around it, from a few places that stay where they are.
 void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires);
+// In the evening the windows of the houses light what grows and lies before them.
+void light_by_windows(const Props& props, std::vector<RoomFire>& fires);
 
 }  // namespace beyond

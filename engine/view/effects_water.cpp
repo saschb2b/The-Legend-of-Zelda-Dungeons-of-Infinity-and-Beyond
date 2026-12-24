@@ -11,7 +11,7 @@ namespace beyond {
 
 namespace {
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kFoam{0.92f, 0.98f, 1.05f};
+constexpr Colour kFoam{0.92f, 0.98f, 1.05f}, kGreenFoam{0.42f, 0.90f, 0.58f}, kBubble{0.56f, 0.72f, 1.25f};  // what flies in balls, blue at its rim
 }  // namespace
 
 float Effects::shown_there(const Particle& place) const {
@@ -25,14 +25,16 @@ bool Effects::is_water(double x, double y) const {
     return rooms_.has_liquid(x, y) || std::any_of(ponds_.begin(), ponds_.end(), lies_in);
 }
 
-// Of its drops: a thin layer of water has hardly any colour of its own.
+// Of its drops: a thin layer of water has hardly any colour of its own. Only the old water of the mines is green even there.
 Colour Effects::water_of(const Particle& place) const {
     const RoomModel* const room = rooms_.room_at(place.x, place.y);
     const Liquid liquid = rooms_.liquid_at(place.x, place.y);
     const LiquidLook& look = look_of(liquid == Liquid::kNone ? Liquid::kBlue : liquid, rooms_.floor(), room && room->place.is_outdoors);
-    constexpr Colour kClear{0.46f, 0.51f, 0.54f};
-    return Colour{look.web[0], look.web[1], look.web[2]} * 0.34f + Colour{look.shallow[0], look.shallow[1], look.shallow[2]} * 0.20f + kClear;
+    const Colour clear = liquid == Liquid::kGreen ? Colour{0.20f, 0.36f, 0.27f} : Colour{0.46f, 0.51f, 0.54f};
+    return Colour{look.web[0], look.web[1], look.web[2]} * 0.34f + Colour{look.shallow[0], look.shallow[1], look.shallow[2]} * 0.20f + clear;
 }
+
+Colour Effects::foam_of(const Particle& place) const { return rooms_.liquid_at(place.x, place.y) == Liquid::kGreen ? kGreenFoam : kFoam; }
 
 // They jump up, fall back and are gone. `far` and `high` are pixels of the flat picture.
 void Effects::add_drops(const Particle& from, int count, float far, float high, const Colour& colour) {
@@ -111,7 +113,7 @@ void Effects::add_foam(const Particle& from, int count, float far, float size, f
         foam.opens = 3;
         foam.fades = 0.85f;
         foam.strength = strength;
-        foam.colour = foam.last = kFoam;
+        foam.colour = foam.last = foam_of(foam);
         add(foam, 0.5f);
     }
 }
@@ -162,6 +164,7 @@ bool Effects::watch_zora(Sight& sight) {
     const bool wakes = sprite && std::find(wakings_, wakings_ + 2, sight.instance->sprite) != wakings_ + 2;
     Particle middle = at(sight, sight.instance->x, sight.instance->y);
     const Colour colour = water_of(middle);
+    if (read(sight, known_.started, 1) < 0.5) return true;  // the game draws nothing yet
     if (!wakes) {
         if (now(sight, 34)) add_wave(middle, 24, 56, colour, 0.26f, 0);
         return true;
@@ -228,23 +231,25 @@ bool Effects::watch_zora_splash(Sight& sight) {
     Particle blob = on(sight, sight.instance->x, sight.instance->y);
     const Colour colour = water_of(foot_of(sight));
     if (!landed) {
+        // Balls that hang together, large and small ones, and it loses some of them on its way.
+        constexpr float kSizes[] = {3.1f, 2.3f, 1.8f, 1.4f, 1.2f};
         const float steps = static_cast<float>(std::max(passed_, 1)), high = blob.z;
+        float far = 1, way = static_cast<float>(sight.id % 7) + static_cast<float>(sight.age) * 0.10f;
+        for (const float size : kSizes) {
+            Particle ball = blob;
+            ball.x += std::cos(way) * far;
+            ball.z += std::sin(way) * far * kUpright;
+            show(sign_of(Particle::kOrb, ball, size, 1, kBubble));
+            far = far * 0.7f + 3.1f;
+            way += 2.4f;
+        }
         blob.shape = Particle::kStreak;
         blob.across = static_cast<float>(sight.x - sight.last_x) / steps;
         blob.up = sight.age > 0 ? (high - was_high) / steps : 0;
         blob.strength = 0.8f;
         blob.colour = blob.last = colour * 1.1f;
         was_high = high;
-        for (int i = 0; i < 3; i++) {
-            Particle drop = blob;
-            const float way = static_cast<float>(i) * 2.1f + static_cast<float>(sight.id % 7);
-            drop.x += std::cos(way) * 1.6f;
-            drop.z += std::sin(way) * 1.6f * kUpright;
-            drop.size = 1.15f - 0.3f * static_cast<float>(i);
-            show(drop);
-        }
         if (now(sight, 2)) {
-            // It loses some of it on its way.
             Particle drop = blob;
             drop.x += around(0, 1.4f);
             drop.across = blob.across * 0.8f + around(0, 0.15f);
@@ -258,8 +263,27 @@ bool Effects::watch_zora_splash(Sight& sight) {
     } else if (before == 0) {
         before = 1;
         splash(foot_of(sight), 5);
+        ring_foam(foot_of(sight), 6.2f, 30);
     }
     return false;
+}
+
+// Where it lands a ring of foam opens, falls apart into its lumps and is gone.
+void Effects::ring_foam(const Particle& middle, float size, int life) {
+    constexpr Colour kPale{0.62f, 0.80f, 1.22f};  // or one would count its lumps
+    const int lumps = std::max(many(9), 6);
+    const float begin = between(0, kRound), steps = static_cast<float>(life);
+    for (int i = 0; i < lumps; i++) {
+        const float way = begin + kRound * (static_cast<float>(i) + around(0, 0.25f)) / static_cast<float>(lumps), far = size * between(0.50f, 0.64f);
+        Particle lump = middle;
+        lump.x += std::cos(way) * far;
+        lump.y += std::sin(way) * far * 0.8f;
+        lump.z += 0.8f;
+        lump.across = std::cos(way) * size * 0.5f / steps;
+        lump.down = std::sin(way) * size * 0.4f / steps;
+        lump.grows = -0.02f * size;
+        add_puff(lump, size * between(0.38f, 0.62f), life - i % 6, kPale);
+    }
 }
 
 bool Effects::watch_great_splash(Sight& sight) {
@@ -267,6 +291,7 @@ bool Effects::watch_great_splash(Sight& sight) {
     const Particle place = at(sight, sight.instance->x, sight.instance->y);
     splash(place, 17);
     add_foam(place, 8, 15, 5, 0.55f);
+    fan_out(place, sign_of(Particle::kOrb, place, 3.0f, 1, kBubble), 26, 1);
     return false;
 }
 
@@ -337,8 +362,25 @@ bool Effects::watch_water_burst(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 5;
     const Colour colour = water_of(middle);
-    add_flash(middle, 15, 9, {0.45f, 0.70f, 1.15f}, 0.35f);
-    for (int i = many(18); i > 0; i--) {
+    add_flash(middle, 15, 9, {0.45f, 0.70f, 1.15f}, 0.28f);
+    // Four balls of it fly to the corners of the picture, and end there as stars.
+    constexpr int kBalls = 4, kTakes = 9;
+    constexpr float kFrom = 7.5f, kFar = 18;
+    for (int i = 0; i < kBalls; i++) {
+        const float way = kRound * (static_cast<float>(i) + 0.5f) / kBalls, fast = (kFar - kFrom) / kTakes;
+        const auto out = [&](float far) {
+            Particle one = middle;
+            one.x += std::cos(way) * far;
+            one.z += std::sin(way) * far * kUpright;
+            return one;
+        };
+        Particle ball = out(kFrom);
+        ball.across = std::cos(way) * fast;
+        ball.up = std::sin(way) * fast * kUpright;
+        add_orb(ball, 3.7f, kTakes + 1, kBubble);
+        add_star(out(kFar), 3.2f, 9, kBubble, 0, kTakes);
+    }
+    for (int i = many(11); i > 0; i--) {
         const float way = between(0, kRound), fast = between(0.7f, 2.0f);
         Particle drop = middle;
         drop.shape = Particle::kStreak;
@@ -387,7 +429,7 @@ void Effects::follow_waterfalls() {
 void Effects::boil(const Particle& foot, float often) {
     Particle place = foot;
     place.y += between(2, 9);
-    const Colour colour = water_of(place) * 0.4f + kFoam * 0.45f;  // it is full of air
+    const Colour colour = water_of(place) * 0.4f + foam_of(place) * 0.45f;  // it is full of air
     if (chance() < 0.45f * often) add_drops(place, 3, 8, between(3, 12), colour * 1.5f);
     if (chance() < 0.24f * often) {
         Particle foam = foot;

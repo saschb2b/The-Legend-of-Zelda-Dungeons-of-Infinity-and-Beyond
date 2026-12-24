@@ -35,6 +35,8 @@ void Effects::add_flame_behind(const Sight& sight, const Particle& from, float s
     add(flame, 0.9f);
 }
 
+// A shot has to be seen before its light is. So that is weak: a floor as light as the shot would hide it.
+
 // A breath of light where a shot begins, so one sees who has fired it.
 void Effects::leave_muzzle(const Sight& sight, const Particle& from, const Colour& colour) {
     if (sight.age > 0) return;
@@ -48,7 +50,7 @@ bool Effects::watch_fire_ball(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kFire);
-    show_light(middle, 15, kFire, 0.45f);
+    show_light(middle, 15, kFire, 0.28f);
     if (now(sight, 2)) add_flame_behind(sight, middle, 4.4f, kFire);
     if (now(sight, 5)) add_ember(middle, kFire, 0.5f);
     return true;
@@ -59,7 +61,7 @@ bool Effects::watch_fire_dart(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kFire);
-    show_light(middle, 14, kFire, 0.40f);
+    show_light(middle, 14, kFire, 0.26f);
     draw_trail(sight, middle, 2.6f, 13, {1.2f, 0.62f, 0.18f}, 0.75f);
     if (now(sight, 3)) add_flame_behind(sight, middle, 2.6f, kFire);
     if (now(sight, 2)) add_sparks(middle, 1, 0.7f, kSpark);
@@ -71,7 +73,7 @@ bool Effects::watch_red_ball(Sight& sight) {
     Particle middle = on(sight, sight.instance->x + 0.5, sight.instance->y - 0.5);
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kRed);
-    show_light(middle, 11, kRed, 0.36f);
+    show_light(middle, 11, kRed, 0.24f);
     draw_trail(sight, middle, 3.0f, 16, kRed, 0.70f);
     if (now(sight, 5)) {
         Particle mote = middle;
@@ -95,8 +97,8 @@ bool Effects::watch_half_moon(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, colour);
-    show_light(middle, 17, colour, 0.40f);
-    draw_trail(sight, middle, 7, 12, colour, 0.50f);
+    show_light(middle, 17, colour, 0.15f);
+    draw_trail(sight, middle, 7, 12, colour, 0.40f);
     if (now(sight, 3)) {
         Particle star = middle;
         const bool aside = std::fabs(sight.x - sight.last_x) > std::fabs(sight.y - sight.last_y);
@@ -262,7 +264,7 @@ bool Effects::watch_ray_hit(Sight& sight) {
     constexpr Colour kCrimson{1.25f, 0.30f, 0.38f};
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 7;
-    add_burst(middle, 8, 9, kCrimson);
+    add_burst(middle, 9.4f, 9, kCrimson);
     add_flash(middle, 15, 11, kCrimson, 0.24f);
     add_pool(middle, 24, 13, kCrimson, 0.12f);
     add_sparks(middle, 9, 1.9f, {1.25f, 0.62f, 0.50f});

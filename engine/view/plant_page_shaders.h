@@ -46,6 +46,8 @@ void show_card() {
     if (ground.z > 0.5) return;
 #endif
     shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root));
+    // The mushrooms of the mines keep their colour, and shine a little (kMeadowShape).
+    if (kind > 3.5 && kind < 4.5 && count > 1.5) shed = mix(shed, vec3(dot(shed, vec3(0.30, 0.59, 0.11))), 0.8) + 0.20;
 }
 void main() {
     if (in_TextureCoord.y < 0.0) {
@@ -129,7 +131,7 @@ void main() {
 constexpr const char* kMeadowPictureFragment = R"(
 void main() {
     vec4 seen = drawn();
-    gl_FragColor = shown(toned(seen.rgb, vec3(1.0)), seen.a);
+    gl_FragColor = shown(toned(seen.rgb, vec3(1.0 - 0.75 * keeps, 1.0, 1.0)), seen.a);
 }
 )";
 

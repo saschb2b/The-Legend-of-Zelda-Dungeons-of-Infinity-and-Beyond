@@ -23,7 +23,7 @@ constexpr Colour kWhite{1, 1, 1}, kOfCrystals{0.52f, 0.72f, 1.00f}, kOfGate{1.00
 // picture from the gate on, as long as the flat picture is white.
 void Staging::open_gate() {
     Instance* const crystals = find(kCrystals);
-    const bool gather = crystals && read(crystals, "Setup") > 0.5;
+    const bool gather = crystals && read(crystals, "Setup") > 0.5 && hero_.y > static_cast<float>(read(crystals, "GateY"));  // before he has gone through it
     if (gather) {
         gate_at_ = {static_cast<float>(read(crystals, "GateX")), static_cast<float>(read(crystals, "GateY")) + 14, 0};
     }
