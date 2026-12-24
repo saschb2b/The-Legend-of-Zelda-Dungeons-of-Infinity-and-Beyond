@@ -9,7 +9,7 @@
         android:appCategory="game" android:allowBackup="false" android:usesCleartextTraffic="false">
         <!-- The game has a use for "back". Since Android 16 that would close it, unless the app asks for the way of before. -->
         <activity android:name="io.github.saschb2b.beyond.GameActivity" android:exported="true" android:launchMode="singleTask"
-            android:screenOrientation="fullUser" android:enableOnBackInvokedCallback="false"
+            android:screenOrientation="fullSensor" android:enableOnBackInvokedCallback="false"
             android:configChanges="assetsPaths|layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|fontScale|fontWeightAdjustment|grammaticalGender|colorMode|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc" />
         <!-- Versions up to 2.2.4 started with this name, and so do the icons that players have on their home screens. -->
         <activity-alias android:name="io.github.saschb2b.beyond.Installer" android:targetActivity="io.github.saschb2b.beyond.GameActivity"
