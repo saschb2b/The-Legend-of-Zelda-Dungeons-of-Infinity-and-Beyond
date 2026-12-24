@@ -1,0 +1,300 @@
+"""beyond.py check: looks at what has changed in this checkout, runs what that needs, and says what is right, wrong or was left out.
+
+What a change needs stands in one table, the section `checks` of docs/GUIDE.md."""
+import fnmatch
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import clang
+import guide
+import rooms
+import small_tests as small
+from shared import BUILD, ROOT, Problem, build, fingerprint, git, heavy, lock, original, shared, slot
+
+OUT = BUILD / 'check'
+GAME = ('engine', 'game', ':!*.md')  # what the program is made of
+WITH_GAME = ('library_files', 'library_system')  # tests that need the original game and no recordings
+
+
+class LeftOut(Exception):
+    """A check that cannot run here, with the reason."""
+
+
+def base(given=None):
+    """The commit with which the work of this checkout began: where it left origin/main, or the common branch of several agents, which
+    `git config beyond.common NAME` names. Who has changed nothing since then stands on the common branch itself, and means all of its work."""
+    names = [given] if given else ['origin/main', 'main', git('config', 'beyond.common')]
+    found = [commit for name in names if name and (commit := git('merge-base', 'HEAD', name))]
+    if not found:
+        raise Problem(f'git knows no {given or "origin/main"} to compare with. Fetch it, or name another commit with --base.')
+    found.sort(key=lambda commit: int(git('rev-list', '--count', commit)), reverse=True)
+    return next((commit for commit in found if changed(commit)), found[0])
+
+
+def behind(since):
+    """What to say if origin/main has gone on since the commit with which something here is compared."""
+    main, gone = git('rev-parse', '--verify', '--quiet', 'origin/main'), '0' * 40
+    if main in ('', since) or git('merge-base', since, main) != since:
+        return ''
+
+    def states(*words):
+        """(what is in a file, its name) of each line that git gives."""
+        lines = (line.partition('\t') for line in git(*words, '--raw', '--no-abbrev', '--no-renames').splitlines())
+        return [(state.split()[3], name) for state, _, name in lines]
+
+    here, before = {*states('log', '--format=', '-m', 'HEAD')}, {*git('ls-tree', '-r', '--name-only', since).splitlines()}
+    new = [name for state, name in states('diff', 'HEAD', main) if (name in before if state == gone else (state, name) not in here)]
+    return (f'origin/main has gone on since then, to {git("log", "-1", "--format=%h %s", main)[:80]}. '
+            + (f'New of it here: {", ".join(new[:3])}{f" and {len(new) - 3} more" if len(new) > 3 else ""}.' if new else
+               'All of it has been here before. `git merge -s ours origin/main` tells git so, changes no file, and makes this comparison right.'))
+
+
+def changed(since):
+    """Every file that is not as it was in that commit, committed or not."""
+    return sorted({*git('diff', '--name-only', since).splitlines(), *git('ls-files', '--others', '--exclude-standard').splitlines()})
+
+
+def last(text, count=12):
+    return [line.rstrip() for line in text.splitlines() if line.strip()][-count:]
+
+
+# Every check gives back whether it is right, a line or more to show, and the text for its log.
+
+def check_diff(since):
+    done = subprocess.run(['git', '-C', str(ROOT), 'diff', '--check', since], capture_output=True, text=True)
+    return done.returncode == 0, last(done.stdout), done.stdout
+
+
+def check_clang(since):
+    if not shutil.which('clang++'):
+        raise LeftOut('there is no Clang on this PC (apt install clang). GitHub builds with it, and it refuses trifles that GCC lets pass. `strict` has it in Docker')
+    count, wrong = clang.read(changed(git('merge-base', 'HEAD', 'origin/main') or since))
+    own = changed(since or base())
+    wrong = [line if any(name in own for name in re.findall(r'engine/[\w/]+\.\w+', line)) else f'{line} (nothing that this checkout has changed)' for line in wrong]
+    return not wrong, wrong or [f'Clang takes what differs from origin/main, {count} files read now' if count else 'Clang has read what differs from origin/main, and took it'], '\n'.join(wrong)
+
+
+def check_python(since):
+    whole = (ROOT / 'platforms').is_dir()  # who writes the engine may have a checkout without them (skill parts)
+    done = subprocess.run([sys.executable, '-m', 'unittest', 'discover' if whole else 'tests.host.test_harness'], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines = last(done.stdout, 25) if done.returncode else last(done.stdout, 2)[:1]
+    return done.returncode == 0, lines + ([] if whole else ['only those of the documents and tools, because this checkout has no platforms/']), done.stdout
+
+
+def check_shell(since):
+    scripts = [name for name in git('ls-files', '*.sh', '*.command').splitlines() if (ROOT / name).is_file()]
+    wrong = [line for name in scripts for line in subprocess.run(['bash', '-n', name], cwd=ROOT, capture_output=True, text=True).stderr.splitlines()]
+    return not wrong, wrong[:20] or [f'{len(scripts)} scripts'], '\n'.join(wrong)
+
+
+def check_build(since):
+    build()
+    return True, [], (BUILD / 'build.txt').read_text(errors='replace')
+
+
+def tests_there(names=()):
+    """The tests whose names begin so: those that need nothing, those that need the original game, and the others, which need the recordings,
+    the network or a floor to be named."""
+    alone, every = [*small.programs(), *small.SCRIPTS, *small.WITH_BUILD], [path.stem for path in (ROOT / 'engine/tests').glob('*.cpp')]
+    begins = lambda name: not names or any(name.startswith(word) for word in names)
+    return [sorted(filter(begins, group)) for group in (alone, WITH_GAME, {*every} - {*alone, *WITH_GAME})]
+
+
+def small_tests(names=()):
+    """The small tests of the engine, and those that need only the original game. Gives back whether all are right, and what they said."""
+    alone, chosen, _ = tests_there(names)
+    done = heavy([sys.executable, ROOT / 'engine/tools/small_tests.py', BUILD, *(alone if names else [])], limit=1800, capture=True) if alone else None
+    right, text = done is None or done.returncode == 0, done.stdout if done else ''
+    reference = BUILD / 'tests/reference'  # they expect the game in the folder of the recordings
+    for name in chosen:
+        folder = BUILD / 'tests' / name
+        shutil.rmtree(BUILD / 'tests', ignore_errors=True)
+        folder.mkdir(parents=True)
+        reference.mkdir()
+        (reference / 'game').symlink_to(original())
+        done = heavy([BUILD / f'test_{name}', reference, folder], capture=True, environment={'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'})
+        right &= done.returncode == 0
+        text += f'{"BAD" if done.returncode else "ok":4}{name:24}{last(done.stdout, 1)[0]}\n' + ('  ' + '\n  '.join(last(done.stdout, 40)) + '\n' if done.returncode else '')
+    return right, text
+
+
+def check_tests(since):
+    build(['all'])
+    right, text = small_tests()
+    return right, ['all small tests are right'] if right else last(text, 40), text
+
+
+def check_names(since):
+    done = heavy([sys.executable, '-B', ROOT / 'engine/tests/native_together.py'], capture=True)
+    return done.returncode == 0, last(done.stdout, 12) if done.returncode else ['no name in a script is in the way of another'], done.stdout
+
+
+def check_strict(since, targets=(), tests=True):
+    if not shutil.which('docker') or subprocess.run(['docker', 'info'], capture_output=True).returncode:
+        raise LeftOut('no Docker here. GitHub builds with Clang 18, which refuses things that other compilers take')
+    file = ROOT / 'tools/strict.Dockerfile'
+    made = subprocess.run(['docker', 'build', '--quiet', '-t', 'doi-strict', '-'], stdin=file.open(), capture_output=True, text=True)
+    if made.returncode:
+        raise LeftOut('the image of tools/strict.Dockerfile cannot be made: ' + ' '.join(last(made.stderr, 2)))
+    out, cache = BUILD / 'strict', shared() / 'strict-cache'
+    for folder in (out, cache):
+        folder.mkdir(parents=True, exist_ok=True)
+    # When this process ends, whatever ends it, the pipe does too. Then everything in the container is killed, or it would go on by itself.
+    script = ('exec 3<&0; (cat <&3 > /dev/null; kill -9 -1) & cmake -S engine -B /work -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_COMPILER_LAUNCHER=ccache '
+              f'-DCMAKE_C_COMPILER_LAUNCHER=ccache && ninja -C /work -j4 -k 0 {" ".join(targets)}'
+              + (' && python3 -B engine/tools/small_tests.py /work' if tests else ''))
+    ours, here = os.pipe()
+    with lock('folder', folder=out), slot('build'), open(here, 'w'), open(ours) as pipe:
+        done = subprocess.run(['timeout', '3600', 'docker', 'run', '--rm', '--interactive', '--cpus', '4', '--memory', '5g', '--user', f'{os.getuid()}:{os.getgid()}',
+                               '-e', 'HOME=/tmp', '-e', 'CCACHE_DIR=/cache', '-e', 'CCACHE_MAXSIZE=3G', '-e', 'CCACHE_NOHASHDIR=1',
+                               '-v', f'{ROOT}:/src:ro', '-v', f'{out}:/work', '-v', f'{cache}:/cache', '-w', '/src', 'doi-strict', 'bash', '-c', script],
+                              stdin=pipe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    wrong = sorted({line.replace('/src/', '') for line in done.stdout.splitlines() if re.search(r'\berror: |^BAD', line)})
+    return done.returncode == 0, (wrong[:30] or last(done.stdout)) if done.returncode else ['the Clang of GitHub takes everything'], done.stdout
+
+
+def check_same(since):
+    count, wrong = rooms.same(())
+    return not wrong, wrong[:6] or [f'{count} games, also with fingers on a phone, and the view changes none of them'], '\n'.join(wrong)
+
+
+def check_twice(since):
+    count, wrong = rooms.twice()
+    return not wrong, wrong[:6] or [f'{count} pictures, each of them the same when it is taken again'], '\n'.join(wrong)
+
+
+def check_cost(since):
+    from before import program
+    told, above, more = rooms.cost((), older=program(since))
+    return not above, above or [f'below {", ".join(map(str, rooms.LIMITS.values()))} reads in the title and on the floors 0, 1, 6 and 10', *more], '\n'.join(told)
+
+
+def check_tour(since):
+    done = heavy([sys.executable, ROOT / 'engine/tools/tour.py'], limit=1800, capture=True)
+    return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
+
+
+def check_rules(since):
+    count, wrong = rooms.rules()
+    return not wrong, wrong[:20] or [f'{count} rules of the interface, 0 wrong'], '\n'.join(wrong)
+
+
+def check_gallery(since):
+    import tell
+    import world
+    from before import program
+    told, older = rooms.gallery((), kinds=True), program(since)
+    wrong = rooms.unfinished(told)
+    if wrong:
+        return False, wrong, '\n'.join(told)
+    areas, pictures, wrong = world.make(older, BUILD / 'gallery')
+    seen, places = tell.make(BUILD / 'world/rooms', older / 'build/world/rooms')
+    look = ['look at', *map(str, pictures), *(line for line in areas if line.endswith((world.FURTHER, world.NEW)) or 'changed' in line), *seen, *map(str, places)]
+    return not wrong, wrong or look, '\n'.join(told + areas + seen)
+
+
+def check_cases(since):
+    places = [Path(place) for place in (os.environ.get('BEYOND_REFERENCE'), ROOT / '.build/reference', shared().parent / 'own-reference') if place]
+    place = next((place for place in places if (place / 'cases').is_dir()), None)
+    if not place:
+        raise LeftOut('the recordings of GameMaker\'s player are not here (engine/docs/TESTS.md)')
+    command = [sys.executable, ROOT / 'engine/tools/check.py', '--reference', place, '--program', BUILD / 'beyond', '--with=--interpret', '--keep', OUT / 'cases',
+               '--jobs', '4', 'language', 'lists', 'probe', 'trace', 'tour', 'walk']
+    done = heavy(command, limit=3600, capture=True, environment={'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'})
+    return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
+
+
+def check_patch(since):
+    for command in (['build.py', '--runtime-tests'], ['tools/patch/doi.py', 'test']):
+        done = heavy([sys.executable, *command], limit=3600, capture=True, cwd=ROOT)
+        if done.returncode:
+            break
+    return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
+
+
+# In the order in which they are told, with the folders that they depend on. Those that build and those that play run beside each other.
+CHECKS = {
+    'diff': (check_diff, ('.',)), 'clang': (check_clang, ('engine',)), 'python': (check_python, ('.',)), 'shell': (check_shell, ('installer', 'platforms')), 'build': (check_build, GAME),
+    'names': (check_names, GAME), 'tests': (check_tests, GAME), 'strict': (check_strict, GAME), 'same': (check_same, GAME), 'twice': (check_twice, GAME), 'cost': (check_cost, GAME), 'tour': (check_tour, GAME),
+    'rules': (check_rules, GAME), 'gallery': (check_gallery, GAME), 'cases': (check_cases, GAME), 'patch': (check_patch, ('src', 'assets', 'installer', 'tests/build', 'tests/device', 'tools/patch', 'build.py')),
+}
+FIRST, BUILDING = ('diff', 'clang', 'python', 'shell', 'build'), ('tests', 'strict')
+
+
+def needed(files):
+    """What the table of the guide says about these files: names of checks, and what somebody has to look at."""
+    names, looks = {'diff', 'python'} if files else set(), []
+    for patterns, wanted, look in guide.checks():
+        if any(fnmatch.fnmatch(name, pattern) for name in files for pattern in patterns):
+            names.update(wanted)
+            if look and look not in looks:
+                looks.append(look)
+    return [name for name in CHECKS if name in names], looks
+
+
+def run(names, since, again):
+    """Runs these checks. True if none is wrong. What was right and has not changed since then is not done once more."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    notes, done, speak = OUT / 'done.json', {}, threading.Lock()
+
+    def noted():
+        return json.loads(notes.read_text()) if notes.exists() else {}
+
+    def tell(name, verdict, seconds, lines):
+        with speak:
+            print(f'{verdict:9} {name:8} {seconds:5.0f} s  ' + '\n             '.join(lines), flush=True)
+
+    def one(name):
+        check, folders = CHECKS[name]
+        now, start = fingerprint(folders), time.monotonic()
+        if not again and noted().get(name) == now:
+            done[name] = 'right'
+            return tell(name, 'right', 0, ['nothing has changed since it was right'])
+        try:
+            if done.get('build', 'right') != 'right' and folders == GAME:
+                raise LeftOut('the build failed')
+            right, lines, log = check(since)
+        except (LeftOut, Problem) as reason:
+            right, lines, log = None if isinstance(reason, LeftOut) else False, str(reason).splitlines(), str(reason)
+        (OUT / f'{name}.txt').write_text(log)
+        done[name] = 'left out' if right is None else 'right' if right else 'wrong'
+        same = right and fingerprint(folders) == now
+        with speak:  # read again, because another `check` may run beside this one
+            notes.write_text(json.dumps({**noted(), name: now if same else ''}))
+        tell(name, done[name], time.monotonic() - start, lines)
+
+    for name in FIRST:
+        if name in names:
+            one(name)
+    lanes = [[name for name in names if name not in FIRST and (name in BUILDING) == builds] for builds in (True, False)]
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda lane: [one(name) for name in lane], lanes))
+    return done
+
+
+def main(names, since=None, again=False, everything=False):
+    since = base(since)
+    files = changed(since)
+    wanted, looks = needed(files)
+    if names or everything:
+        wanted, looks = [name for name in CHECKS if name in names or everything and name != 'patch'], []
+    print(f'{len(files)} files changed since {git("log", "-1", "--format=%h %s", since)[:80]}', *filter(None, [behind(since)]), sep='\n')
+    if not wanted:
+        print('That needs no check.' if files else 'If the work has been merged already, name the commit before it with --base.')
+        return 0
+    print('runs', *wanted, flush=True)
+    done = run(wanted, since, again)
+    wrong, left = [[name for name in wanted if done.get(name) == verdict] for verdict in ('wrong', 'left out')]
+    print(f'{len(wanted) - len(wrong) - len(left)} right' + (f', wrong: {", ".join(wrong)}' if wrong else '') + (f', left out: {", ".join(left)}' if left else '')
+          + '. Logs in build/check')
+    if looks:
+        print('No program sees this, look yourself:', *looks, sep='\n  ')
+    return 1 if wrong else 0

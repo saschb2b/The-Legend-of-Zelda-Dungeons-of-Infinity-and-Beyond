@@ -1,116 +1,32 @@
 # AGENTS.md
 
-## Project and scope
+Dungeons of Infinity and Beyond is a dungeon game with a new dungeon in every run, for handhelds first, then PCs, phones and the browser. It runs on an engine of our own in C++17 (`engine/`) with the source of the game (`game/`). Its face and its main work is the **HD-2D view**: every room as a small lit model with the game's pixel figures in it. Players see it unless they choose the flat view.
 
-Dungeons of Infinity and Beyond (the 4:3 edition before 2.0.0) is a patch for ROCKNIX handhelds with 4:3, 16:9 and other screens. The reference devices are the Retroid Nova (1280×960) and Retroid Pocket Flip 2 (1920×1080). The base is PortMaster's **1.1.6 GameMaker VM** build, with selected 1.2.x backports. Patch release numbers are independent of the original game's versions.
+Where it goes is written in [docs/DIRECTION.md](docs/DIRECTION.md): what the owner loves, what they refused and when something is finished. Decide by it, and by its examples when it is silent. What comes first: all areas are one world, each is a place of its own, and nothing in it looks as if it does not belong.
 
-Use Linux x86-64 and Python 3.11 or newer for builds. `build.py` downloads and verifies the pinned upstream package and UndertaleModTool CLI. The installer uses Python's standard library. Release packaging also needs `requirements-build.txt`.
+Until the first release with this engine, releases and the website come from the patch in `src/`. Whoever works on `src/`, `installer/` or `assets/`, on a device or on a release reads [docs/PATCH.md](docs/PATCH.md).
 
-Work through to the merge without asking. Every finished change ends as an [armed pull request](#pull-requests-and-merging).
+## How to work
 
-Work from this repository's root. Check `git status` before editing and preserve unrelated changes. Keep generated games, native executables, decompilation dumps, saves, credentials and device logs out of commits and releases.
+1. Work from this repository's root. Check `git status` before editing and preserve unrelated changes.
+2. `python3 tools/guide.py start` leads from a wish to the few sections, files and tools that it needs. Read these and the code, not everything. If a document disagrees with the code, find out why before you repeat either.
+3. `python3 tools/beyond.py` is the one door to all tools. In a fresh clone `python3 tools/beyond.py shot village --at 6:2` fetches, builds and takes a picture. This PC is shared: heavy work goes through it only. Clean up without being asked, but only what a command makes again and nobody else uses: builds, scenes, caches, checkouts that are merged and clean. `clean` lists it. Recordings, saves, notes and whatever you cannot explain stay, also in `.build/`. Name those to the owner instead.
+4. Whoever changes what one sees takes stock first, judges pictures at full size and films as a strict art director, and goes on after the first version that works. The skill `look` leads through it.
+5. `python3 tools/beyond.py check` runs what the change needs. A number or a picture proves something, a feeling does not. Say what could not be tried.
+6. Work through to the merge without asking. Every finished change ends as an [armed pull request](#pull-requests-and-merging).
 
-## Read before changing
+Correct a document in the change that makes it wrong. What the owner loves, refuses or settles is written down in the change that follows from it: the look in DIRECTION.md, controls and pages in the key `decisions`. Write plain English in short sentences, and write everything in one place only.
 
-| Task | Source of truth |
-| --- | --- |
-| Player experience, controls and installation | [README.md](README.md) |
-| Builds, running the game on this PC, device tests, captures and releases | [docs/TESTING.md](docs/TESTING.md) |
-| Backport coverage, recovered behavior and deliberate adaptations | [docs/BACKPORTS.md](docs/BACKPORTS.md) |
-| Shipped changes and release notes | [CHANGELOG.md](CHANGELOG.md) |
-| The new engine and the game's source | [engine/README.md](engine/README.md), [game/README.md](game/README.md) |
-| CRT provenance and tuning | [src/shaders/README.md](src/shaders/README.md) |
+## What always holds
 
-Read the relevant implementation too. If documentation disagrees with code, investigate the difference before repeating either claim.
-
-## Repository layout
-
-| Path | Contents |
-| --- | --- |
-| `build.py`, `package_release.py` | Build, verification and release packaging entry points |
-| `engine/` | Our own engine in C++17, see [The new engine](#the-new-engine) |
-| `game/` | The game's source as GML with our changes, and what we add in pictures, sounds and rooms |
-| `src/apply.csx` | Compiler entry script; loads `content.csx`, `context.csx` and `arcade.csx` beside it |
-| `src/data/` | Guarded upstream edits and recovered data: `backports.json`, `dungeon_fixes.json`, `content_1_2_1.json` |
-| `src/gml/render/` | World composition, HUD and CRT: `composite.gml`, `hud.gml`, `crt.gml` |
-| `src/gml/input/` | Bindings, glyphs and contextual hints: `controls.gml` |
-| `src/gml/menus/` | Title-to-game flow, Options, updates and challenges: `adventure.gml`, `profiles.gml`, `options.gml`, `pause_cancel.gml`, `updates.gml`, `challenge_menu.gml` |
-| `src/gml/inventory/` | Inventory behavior and presentation |
-| `src/gml/gameplay/` | Combat and challenges: `sword.gml`, `gems.gml`, `challenges.gml`, `wallmaster_*.gml` |
-| `src/gml/arcade/` | Village minigames, imported by `src/arcade.csx` |
-| `src/shaders/` | CRT-Lottes port and its provenance |
-| `assets/` | Imported art: controller glyphs, arcade resources, recovered content art |
-| `installer/` | Everything the patch installer ships beside the player README and the `LICENSE`: `install.py`, `updater.py`, `controller.py`, launchers, `gameinfo.xml`, `manifest.json`, `patches/game.droid.bsdiff` |
-| `platforms/` | `build.py` with `docker/` and `handheld/` packs the new engine for handhelds, Windows and Linux. Releases do not use it yet. The other folders build today's versions with gmRunner |
-| `tests/` | `host/` and `platforms/` Python tests, `build/verify.csx` compiled-game checks, `device/` runner, harness, feature suites and screenshot modes; see [docs/TESTING.md](docs/TESTING.md) |
-| `docs/` | Testing and release guide, backport audit, README screenshots |
-| `tools/` | `doi.py` runs the game on this PC, also as the MCP tools `shot`, `play` and `test`; `stage.gml` holds its staging commands. `repack.py` makes a local patched port |
-
-`src/apply.csx` imports patch fragments into named GameMaker events. Treat `.gml` files as injected code: understand their event, instance scope and execution order before editing. Paths in the `.csx` scripts are relative to the repository root, where `build.py` runs the compiler.
-
-## The new engine
-
-`engine/` runs the game without GameMaker and `game/` holds its scripts. They will replace the patch in `src/`, the PC player gmRunner and the platform builds on it. Until then releases and the website still come from those, so a change for players belongs in `src/`, and in `game/` as well.
-
-- The engine is our own from the first line. Whoever works on `engine/` does not read the source of other players or editors for GameMaker games. That includes gmRunner, which the scripts in `platforms/` download. The rules of GameMaker stand in `engine/docs/`, or can be measured with test scripts.
-- Do not add dependencies. SDL2 and `third_party/stb_vorbis.c` are the only ones.
-- `game/` keeps the author's names and his style in his files. Functions of our own begin with `Nova` and lie in files of their own.
-- The recordings of GameMaker's player contain parts of the game. Keep them out of commits.
-
-## Patch implementation rules
-
-- Make durable changes in tracked patch sources. Rebuild from the pinned original. Editing `.build/patched.droid` alone is not a reproducible fix.
-- Keep replacement anchors exact and unique. A missing or repeated anchor must fail the build. Do not bypass hash or structural checks to make an edit compile.
-- Preserve the GameMaker serialization version and FUNC locals-table handling unless deliberately changing the supported runtime.
-- Use `build.py` for compilation. The CLI can exit successfully after a script error. Require completion markers and output verification.
-- Inspect every caller before changing a shared GML function. Check object inheritance, constructor fields, instance lifetime and cleanup paths.
-- Do not assume every caller has an item `Class` field. `Item_SetIndex` also serves Kinstone pedestals. Keep candle-specific behavior scoped to candles.
-- Put behavior changes in Step events or shared state functions. Draw calls and contextual-hint queries must not advance gameplay or consume input.
-- Restore shader, texture-filtering, blend, alpha and alignment state after drawing when the code changes them.
-- Preserve saved item identities, inventory quantities and overflow access. Format changes need migration, save/load tests and installer backup coverage.
-
-## Controls and presentation
-
-Preserve these decisions unless the requested change explicitly revises them:
-
-- Nintendo button layout: **A interacts and confirms. B swings the sword and closes menus.** Shop entry uses A. B must close without submitting or buying.
-- Menu Confirm, Back and Pause use the fixed verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping gameplay actions must never move them. The remapper changes one action at a time, swaps on conflict and marks bindings that differ from `__input_config_verbs()`.
-- Resolve prompts from the current action binding, including remapped controls and keyboard input. Keep physical controller translation separate from logical game actions.
-- Use the checked-in **Kenney Nintendo Switch 2/Double** glyphs. Retain their filenames, checksums and license. Do not redraw or invent replacements.
-- Place action hints at the bottom right, label before glyph. A precedes B Close. Keep L/R beside page headings and reserve space for the longest label.
-- Size gameplay, inventory, map and arcade prompts from `NovaHUDLayout`. Anchor footer rows to its `right`, `footer_y` and `footer_width`. Keep page glyphs beside their headings on whole screen pixels. Title and adventure menus use their own scale. Place new gameplay overlays from the layout's `world_left`, `world_top`, `world_width` and `world_height`, never from the full screen.
-- Keep one Options screen, `src/gml/menus/options.gml`, for the adventure and pause menus. Settings apply immediately and explain themselves below the list. Defaults restores one tab after confirmation. Nested pages keep the tab strip, name their parents in the header breadcrumb and label B as **Back**. Confirmations open as a dialog over the page they affect. Pause draws the screen after the CRT pass.
-- Use **Status** for the collapsible HUD panels and **Close** for dismissal. Actions, Equip and Use have distinct meanings documented in the README.
-- New adventure (`src/gml/menus/setup.gml`) keeps Begin one press away and explains the highlighted choice. Challenge presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is stored as plain numbers under `[Setup]` in `nova-menu.ini`, because ini values cannot hold JSON. Last-played dates share that file under `[LastPlayed]`. Player cards and Details live in `src/gml/menus/players.gml`; Delete stays on Details and always opens a Cancel-first dialog.
-- The pause menu (`src/gml/menus/pause.gml`, input in `pause_cancel.gml`) draws after the CRT pass on an offscreen canvas with separate alpha blending. The game saves only at Save Tents; quit options must say so. Gameplay cannot use `global.CharacterSprites`, which the title menu frees; use `global.NovaCharacterDraw`.
-- Keep the centered title logo, then transition to the adventure menu. Continue resumes the selected player's save. Keep setup within one active frame.
-- Match the game's existing fonts, sprites and window frames. Use original artwork for backports and record its provenance. Distinguish recovered behavior from patch adaptations.
-- Preserve the complete 256×224 playfield and its 4:3 pixel-aspect correction on every screen shape; `NovaWorldRect` centers it with black borders. Square pixels (8:7) and integer scaling are device options. Never widen the camera: rooms are exactly one screen. Render the HUD separately at an integer scale with square pixels, 3× on the Nova and 4× at 1080p.
-- Where the side borders fit the original 72-pixel Status panels at 2× or more (`layout.docked`), dock the panels there at a whole-number scale and default Status to open. Otherwise they open over the playfield. Status hides the interaction hint only when it covers the playfield (`NovaStatusCovers`).
-- Start screens follow the display between 4:3 and 16:9. The title view widens from 300×225 to the original 400×225; menus keep their 400-unit column and `global.NovaMenuInset` extends the landscape and footer to the edges.
-- Keep four-digit rupees and full heart rows visible. Keep the HUD visible through room travel. Suppress contextual actions when the player cannot use them.
-- Render HUD and gameplay hints after the world CRT pass. Arcade machines retain their own effect. The gameplay shader is CRT-Lottes.
-
-SNES alignment is selective. Preserve DOI's combat balance, spin duration, hitboxes and protection after damage unless the user requests changes. Consult the backport audit before extending alignment to another system.
-
-## Verification
-
-Run checks appropriate to the files and behavior changed:
-
-| Change | Required checks |
-| --- | --- |
-| Documentation only | Check referenced paths, commands, claims and `git diff --check` |
-| Python, installer, updater or controller adapter | `python3 -m unittest discover -v` |
-| Shell launchers | `bash -n installer/*.sh`, plus affected installation or device behavior |
-| GML, shader, resource import or patch data | Unit suite, `python3 tools/doi.py test`, a look at each changed screen with `tools/doi.py shot` at 1280x960 and 1920x1080, then affected device cases |
-| `engine/`, `game/` | A build without warnings, `engine/tools/small_tests.py BUILD` and the [recorded cases](engine/docs/TESTS.md) that the change can affect |
-| Release package | Full suite on devices and `python3 build.py --check-release --runtime-tests` after packaging |
-
-`--check-release` compares the checked-in release delta with a clean source build. During development, use `--runtime-tests`, which `tools/doi.py` runs whenever a source changed. Repackage before checking a changed release delta.
-
-For regressions, add a device test (a `Test` in the feature's suite under `tests/device/suites/`) that fails through the affected game event, then verify the fix and neighboring behavior. A floor-generation fix needs actual generation and transition coverage. Test cancellation, remapping, save/load or vanished instances when the change affects those paths.
-
-GitHub CI runs the host tests, then the device suite in gmRunner, the PC player that `tools/doi.py` uses. A change of `engine/` or `game/` is also built with GCC and Clang and runs the engine's small tests. CI **does not execute the handheld's runtime** and cannot prove its GPU shader support, physical button mapping or visual quality. Report those limits if device validation is unavailable.
+- **The view never changes the game**: no rule, number, timing, control or chance. The combat balance, the duration of the spin, the hitboxes and the protection after damage stay unless the user requests changes. What is settled about controls and pages is in the key `decisions`.
+- **Clean room.** The engine is our own from the first line. Whoever works on `engine/` does not read the source of other players or editors for GameMaker games, not here, not on the web and not from memory. That includes gmRunner, which the scripts in `platforms/` download. The rules of GameMaker stand in `engine/docs/` and in its public manual, or can be measured with test scripts.
+- **No new dependencies.** SDL2 and `engine/third_party/stb_vorbis.c` are the only ones.
+- **`game/` keeps the author's names** and his style in his files. Functions of our own begin with `Nova` and lie in files of their own.
+- **A change of the game for players** belongs in `src/`, and in `game/` as well, until the first release with the new engine. The HD-2D view, its interface and the new menus exist only in the new engine.
+- **Pictures and sounds** are the game's or our own. Nothing generated, nothing of others.
+- **Never in a commit or a release:** generated games, native executables, decompilation dumps, saves, credentials, device logs, files of the original game, the recordings of GameMaker's player. This repository is public: private device history and other installed games stay out of it, too.
+- **Devices and saves of players.** Device addresses and credentials stay in the local session. Confirm that a device is idle before testing or replacing files, and do not end a player's run for a test. Preserve `savedata/` and `save-backups/`. [PATCH.md](docs/PATCH.md#device-work-and-crash-investigation) has the rest.
 
 ## Pull requests and merging
 
@@ -126,49 +42,12 @@ GitHub then merges it into `main` as soon as `CI gate` passes, and deletes the b
 - Branch from `origin/main`. Open the pull request as a draft while work remains, because an armed one merges on its first green run.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Keep the description short: what changes, **See it** for anything visible, **Checked** with what actually ran, and what remains open. Close issues with `Fixes #17`.
-- See it shows whole frames from `tools/doi.py shot`, before and after, at both screen sizes where they differ. Take the before pictures first. Put them on the orphan branch `pr-media` under `prs/BRANCH/`, from a detached worktree in `.build/`, and link them by commit.
+- See it shows whole frames, before and after, at both screen sizes where they differ. Put them on the orphan branch `pr-media` under `prs/BRANCH/`, from a detached worktree in `.build/`, and link them by commit. The key `pull` shows how.
 - A later push keeps the pull request armed and waits for its new checks. Fix a failed check on the branch.
 - Merge `origin/main` into the branch only for a conflict or for something it needs. Never rebase or force-push.
 - The Website build is not part of the gate. Look at it yourself when a change touches the site.
 - Watch the pull request until it merges, then delete the local branch. If the merge breaks `main`, fix it forward at once.
 
-## Device work and crash investigation
-
-Use an authenticated SSH key or existing control socket. Keep device addresses and credentials in local session context, not this file.
-
-```sh
-python3 build.py --runtime-tests
-python3 tests/device/run_device.py root@your-device.local \
-  --control-path /path/to/socket \
-  --report-dir .build/device-results
-```
-
-Confirm the device is idle before testing or replacing files. Do not terminate a player's active run to make room for tests. The runner checks EmulationStation's `runningGame` endpoint and creates a disposable installation with fresh saves.
-
-- Production lives in `/storage/roms/ports/zeldadoi-beyond` (`zeldadoi-43` before 2.0.0; the installer migrates it). Game code is `assets/game.droid` inside `zeldadoi.port`.
-- Preserve `savedata/` and `save-backups/`. Verify save hashes around deployment. Install only the verified production build, never an instrumented test or village-preview build.
-- After a crash, preserve `log.txt` and the relevant saves locally before relaunching. Read the first error and call chain before attributing it to the latest visible change.
-- Reproduce with isolated fixtures or a private copy of the affected save. Keep the regression report and crash log under ignored `.build/`.
-- Before a test fixture generates another floor, activate all instances so `Dungeon_Clear` can remove dormant enemies. Follow normal floor travel's cleanup sequence.
-- Use `--capture`, `--capture-context`, `--capture-arcade`, `--capture-profiles` or `--capture-updates` for the relevant screen. Inspect captures for clipping, spacing and incomplete frames.
-- Remote screenshots can omit parts of a frame. Recheck on the physical screen before treating that artifact as a rendering defect.
-
-Use the cleanup and playable-village instructions in [docs/TESTING.md](docs/TESTING.md) for interrupted runs or manual minigame testing. Keep user playtesting separate from production saves.
-
-## Releases and documentation
-
-Group development changes under **Unreleased**. Use patch versions for fixes and refinements, and minor versions for substantial gameplay additions. Avoid a release for every individual adjustment.
-
-When the user requests or has already authorized publication, follow [the release procedure](docs/TESTING.md#release-procedure). Finish the build, device checks and package verification before tagging.
-
-- Generate `installer/manifest.json` and the binary delta with `package_release.py`. Do not hand-edit their hashes. Use an unused output filename.
-- Publish only the patch installer ZIP and its SHA-256 checksum. Preserve the package allowlist and upstream hash checks. Never attach full games, runtimes or instrumented builds.
-- Keep published tags and downloads immutable unless the user explicitly requests replacement. Normally, ship corrections as the next patch version.
-- Commit source, tests, delta, manifest and release notes together. Require GitHub checks to pass before tagging. Tag CI also verifies the release delta.
-- Derive release notes from the matching changelog entry. Describe changes since the previous release and any save implications. Do not claim complete 1.2.1 parity.
-- Use authentic device captures for screenshots, with comparable states for before/after images. Pin release-note image links to the release tag.
-- After publication, verify the download checksum, screenshot links and updater selection from the preceding version.
-
-Keep the README focused on the player: presentation, installation and controls before technical detail. Update the backport audit when coverage or provenance changes. Keep private device history and other installed games out of public documentation.
+An agent that works on a part of something larger brings it into the common branch that its brief names, and opens no pull request of its own (skill `parts`).
 
 When handing off, link the pull request and state what changed, which checks ran and what remains unverified. State whether you deployed or published the change.

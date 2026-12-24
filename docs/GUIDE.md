@@ -1,0 +1,268 @@
+# The guide
+
+What a task needs, by key. `python3 tools/guide.py` lists the keys, `python3 tools/guide.py stage cost` shows these sections, `python3 tools/guide.py find pot shadow` searches all documents. How the game should look is in [DIRECTION.md](DIRECTION.md), whose keys the same tool knows.
+
+Times and costs were measured on 23 December 2026, on a PC with 16 cores.
+
+## Start: from nothing to a picture, and from a wish to what one reads
+
+`python3 tools/beyond.py shot village --at 6:2` is all that a fresh clone needs. It fetches the original game from PortMaster once (46 MB, checked), builds the engine (some minutes the first time, then seconds) and leaves `build/scenes/village/sheet.png`. If a program is missing on this PC, it says which.
+
+`tools/beyond.py` is the one door to all tools of the game. Without a word it lists its commands, `COMMAND --help` explains one. As the MCP server `beyond` it has `shot`, `gallery` and `world`, which answer with the picture.
+
+A wish can need several rows of this table. The three skills, `look`, `engine` and `parts`, are files in `.claude/skills/`, for agents that do not load them by themselves.
+
+| The wish is about | Keys | Then |
+| --- | --- | --- |
+| Whatever one sees | Always `picture` `world` `judge` `stage`, and its topic: `materials` `light` `water` `plants` `weather` `figures` `effects` `dungeons` `ground` `floors` `village` `moments` | The section of that topic in [VIEW.md](../engine/docs/VIEW.md) |
+| - hearts, messages, hints, menus, map | the same with `interface` `decisions` | [INTERFACE.md](../engine/docs/INTERFACE.md), [MENUS.md](../engine/docs/MENUS.md) |
+| - the title, the logo | the same with `title` | |
+| Rules, items, enemies, shops, saves, texts | `scripts` `decisions` | Rules, balance and controls: ask first |
+| A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
+| A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
+| Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
+| A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
+| What players have installed today | | [PATCH.md](PATCH.md) |
+| Bringing finished work to `main` | `checks` `pull` | |
+| Several agents at once, and the next pull request from what they have finished | `checks` `pull` | The skill `parts` |
+| A release | `release` | |
+
+**Checkouts.** Several agents work in checkouts of their own (`git worktree add`). All of a clone share `.build/shared` of the main one: the original game, the compiler's cache, older programs to compare with, and the places for heavy work. Three builds, one emulator of a phone and games for three eighths of the processors run at the same time on one PC, everybody else waits for their turn. A long check takes two thirds of the places for games at most, one game after the other in each. The tools do that by themselves. So start nothing heavy beside them: `tools/beyond.py run COMMAND …` is for what has no command of its own, `run --build` for a long build, `run --phone` for the emulator. Nothing that holds a place waits for new work. `FIRST=1` before a command finds two places more for games. It is only for what everybody waits for. Everything that a checkout makes is in its `build/`, which git ignores. `clean` says what of older work can go.
+
+## Stage: any moment of the game as a picture or a film
+
+A scene begins with a new adventure and presses buttons by itself, without a window. On a floor everything stands from step 200 on, so commands and buttons come after it, and the first picture at 260. The forest before the castle is there at once: leave `--at` out. 60 steps are a second.
+
+```sh
+python3 tools/beyond.py shot room --at 5:3                             # floor 5, room 3
+python3 tools/beyond.py shot room --at 5:3 --quality 0                 # the flat view. 1 smallest, 2 light, 3 full, 4 best
+python3 tools/beyond.py shot room --at 5:3 --before                    # beside the program before the changes of this checkout. --base COMMIT: beside that one
+python3 tools/beyond.py shot boss --at 7:boss --do "1 safe" --shots 300,420
+python3 tools/beyond.py shot walls --at 1:4 --do "204 clear" --do "205 dress a b light"
+python3 tools/beyond.py shot doors --at 1:4 --do "204 clear" --do "205 doors 2"
+python3 tools/beyond.py shot item --at 1:4 --do "205 give Hookshot" --do "206 equip Hookshot" --input 230:2:236 --shots 240,250
+python3 tools/beyond.py shot hearts --at 1:4 --do "205 give HeartPiece 0 12" --do "206 call HealthAdd 9.5 0" --do "206 give Rupee 0 9999"
+python3 tools/beyond.py shot message --at 1:0 --do "215 call MsgBox Hello_there"    # with a 1 behind it: a question
+python3 tools/beyond.py shot title --raw --shots 100,400,700,1000
+python3 tools/beyond.py shot menu --raw --do "2 menu" --shots 60
+python3 tools/beyond.py shot phone --at 1:4 --size 2400x1080 -- --touch 3
+python3 tools/beyond.py film storm 150:450
+python3 tools/beyond.py film sword 225:285 --at 1:4 --do "204 clear" --input 230:0:234,255:0:259
+python3 tools/beyond.py film bomb 205:420 --at 1:4 --do "204 clear" --do "206 spawn oBomb 40 0"
+python3 tools/beyond.py film death 205:505:2 --at 1:4 --do "205 call HealthAdd -20 0"
+python3 tools/beyond.py film pots 230:330 --at 1:6 --do "204 clear" --do "205 beside oPot -20 2" --do "210 face right" --input 235:1:241,270:1:276
+python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece of the film that is there, in 24 moments
+```
+
+- `shot --help` lists all commands for `--do` and all buttons for `--input` (`DOWN:BUTTON:UP`). A step may have several of them.
+- On a phone fingers press: `-- --touch 3 --fingers DOWN:X:Y:UP,…` with pixels of the window. `--input` is a controller, and that makes the buttons on the glass go away.
+- `call`, `let`, `set` and `get` reach every function and variable of the scripts, `set oBoss_Lanmola:ID=2 vx 0` one of several. What the stage lacks is added in `engine/tools/stage/Create_0.gml`, which is never part of a release.
+- A player has at most 16 hearts and 9999 rupees. `give` goes on beyond that without a word.
+- `find oPot 1 2` says in which rooms something stands (`game/names.json` has the names of all objects), `find dark 7` which rooms are of a kind: dark, shop, treasure, hidden.
+- Everything is in `build/scenes/NAME`: `sheet.png`, `shot_STEP.png` at full size, `log.txt` with the answers of the commands, `film.mp4`, `strip.png`. What `--before` compares is `build/pairs/NAME.png` or `.mp4` and stays when the scene is played again. *Open the pictures at full size.* A sheet hides what is wrong.
+- `gallery 5 8` makes every room of two floors, `--before` with the old one beside each. `world` makes one room of each area on one sheet, `--before` with the old sheet above it, and lists what sticks out of all rooms, the worst first.
+- `tell 11` measures everything in the rooms of a floor here and in the flat view, and shows what is harder to see here, or easier. `--before` tells only what has become worse.
+- `--kinds` of `shot` and `gallery` lays beside a picture what everything on it is, each kind of thing in one plain colour ([VIEW.md](../engine/docs/VIEW.md#what-belongs-together)).
+- `play 9:15` opens the game for a person.
+
+## Places: which floor and room has what
+
+`--at FLOOR:ROOM` counts the rooms of the dungeon with `--seed 6`, which all tools take if nothing else is said. Other seeds have other rooms, only the village is always the same. The names and characters of the floors are in the key `floors`.
+
+| What | Where |
+| --- | --- |
+| Start, boss, stairs down | `--at N:start`, `--at N:exit`, and `--at N:boss` on the floors 3, 7, 11 and 13 |
+| Rooms to save in | Before the floors 4, 6, 8, 10 and 12: `--at s4` |
+| Village outdoors | 6:0 to 6:4, large and scrolling. 6:5 a sandy corner |
+| Shops, houses, pub, arcade | 6:11 to 6:14, 6:8, 6:9 and 6:16 to 6:18, 6:19, 6:7. The library is 6:15 |
+| Caves of the village | 6:6 dark, 6:10 with torches, 6:28 with the gem pond, 6:22 and 6:23 dark |
+| Mines with lava, rails, green water | 10:0 forge, 10:1 bridge of logs, 10:3 |
+| Two floors in one room | 4:3, 4:7, 5:3, 5:6, 7:5, 8:5, 8:18, 9:5, 9:12, 11:5, 12:15, 12:42 |
+| Blocks that rise and sink | 4:12, 5:12, 12:12 |
+| Rolling spikes | 7:6, 8:16, 9:11, 11:16, 12:26 |
+| Dark rooms | `find dark 7` lists those of floor 7 |
+| Nothing but a pit, into which he falls at once | 3:0, 3:2, 7:25, 7:27, 8:24, 8:25, 9:24, 9:25, 9:27, 11:25, 11:27. Black in the flat view, too |
+
+One picture shows 256x224 pixels of the game. Most rooms have 256x256, some are longer.
+
+## Data: what the layers, tiles and numbers of the game mean
+
+**Layers** of a room with their depths, from the front to the back: ObjsHighest 100, Tiles_Ceiling 200, Tiles_Highest 300, ObjsHigher_Upper 400, Tiles_Higher 500, Objs_Upper 600, ObjsDoors_Upper 700, ObjsFloor_Upper 800, Tiles_Decor_Upper 900, Tiles_Walls_Upper 1000, Tiles_StairMonumentsDecor 1100, Tiles_StairMonuments 1200, Tiles_Water_Upper 1300, Tiles_Floor_Upper 1400, then the same for the lower floor from ObjsHigher_Lower 1500 to Tiles_Floor_Lower 2200, Tiles_Pit 2300, Tiles_Lava 2400, Starfield 2500, Background 2600.
+
+**The tile sheet** is 156 tiles wide and 100 high, a tile has 8 pixels. `python3 engine/tools/sheet.py .build/shared/original/game.droid OUT.png LEFT TOP RIGHT BOTTOM` shows a part of it with the numbers of its columns and rows (from another checkout with the path of the main one). `--do "205 tiles LEFT TOP COLUMNS ROWS"` says which tiles lie at a place.
+
+**Doors** (`oDoor`): `Status` 0 open, 1 closed, 2 locked, 3 entrance, 4 exit, 5 main entrance, 6 and 7 closed and locked half, 8 and 9 secret closed and open, 10 curtain.
+
+**The hero** (`oLink`): x and y are at his feet, `Facing` is up 1, down 2, left 3, right 4, `FloorLevel` upper 1, lower 0. His states are the enum `LinkState`. His picture is put together at runtime from tunic, hat, shield and more. There are nine heroes, `--character 0` to `8`.
+
+**Light** in the data: every room has up to 48 lamps, `Rooms[i].Lighting` says that it is dark in the flat view and shows only what these reach.
+
+**All pictures** of the original and ours share one texture of 2048 rows, of which 1864 are used.
+
+## Scripts: changing what the game does or draws
+
+`game/` has the game's source, [its README](../game/README.md) says what lies where. It becomes C++ when the program is built. A mistake is named with file and line in `build/build.txt`. No argument or variable is called like a constant of GameMaker (`all`, `noone`): that can be right in one build folder and wrong in the next one.
+
+- Files of the author keep his names and his style, with tabs and `_Local`. Change little in them. Functions of ours begin with `Nova` and lie in files of their own, with four spaces and `snake_case`.
+- Rules, numbers, timing and chance stay as they are unless that is the task, and then it is a question for the owner first. A Draw event never changes the game. Never ask the game's random numbers for something that is only seen.
+- What differs in the HD-2D view asks `NovaHD_On()`. The flat view keeps the drawing of the author.
+- Before changing a function that many call look at all callers, at objects that inherit, at what happens when an instance is gone.
+- Saved games keep their format. Numbers of items, floors and characters stand in them, so nothing is renumbered.
+- `draw_set_color` colours text and shapes, never sprites. Pictures are filtered only after `gpu_set_texfilter(true)`. Whoever changes a shader, a blend mode, alpha or alignment puts it back.
+- A new picture, sound or shader needs a line in `game/additions.txt` ([format](../engine/docs/ADDITIONS.md)).
+- Which functions of GameMaker there are says `engine/compiler/library.txt`. For others see `functions`.
+- Until the first release with the new engine, players get the game from the patch. A change that they should have now has to be made in `src/` as well ([PATCH.md](PATCH.md)). The HD-2D view, the new menus and the interface exist only here.
+
+`same` proves that a change of the drawing leaves the game alone, `tour` goes through all pages.
+
+## Engine: how it is changed
+
+The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. In this repository they mean: do not open `platforms/gmrunner.py`, `build_runner.py`, `switch.py`, `android/player.py`, `android/draw.inc`, `android/layout.inc` and `web/Startup.h`, which hold pieces of gmRunner, nor what a build of the patch leaves in `.build/`.
+
+| Read | Before changing |
+| --- | --- |
+| [ARCHITECTURE.md](../engine/docs/ARCHITECTURE.md) | Anything: folders, decisions, style |
+| [LANGUAGE.md](../engine/docs/LANGUAGE.md), [COMPILER.md](../engine/docs/COMPILER.md) | Values, how scripts run and become C++ |
+| [WORLD.md](../engine/docs/WORLD.md), [PICTURE.md](../engine/docs/PICTURE.md) | Steps, events, collisions, drawing |
+| [SYSTEM.md](../engine/docs/SYSTEM.md) | Command line, input, sound, files |
+| [VIEW.md](../engine/docs/VIEW.md) | The HD-2D view |
+| [TESTS.md](../engine/docs/TESTS.md) | What the recordings are and which test covers what |
+
+- **What is right** says the recording of GameMaker's own player, then GameMaker's manual. What is only believed is marked *assumed* in the documents.
+- **The recordings** hold parts of the game, so they are never in the repository. `python3 tools/beyond.py check cases` finds them, or says that they are not here (`BEYOND_REFERENCE` names a place). Then say in the pull request that the cases were not run.
+- **Compilers.** GCC 15 takes things that Clang 18 on GitHub refuses, mostly names that hide others. `build` finds nearly all of that within seconds, `strict` builds with that very compiler in some minutes. Handhelds are built with GCC 10, 32 bits, Windows and the browser count as well.
+- **Memory.** After changes in `script/`, `world/` or the building of models build once with `-DBEYOND_CHECKS=ON` in a folder of its own and run the scene or `engine/tools/random_play.py` with it. Then delete the folder.
+- **Weak handhelds** decide how much something may cost. A Cortex-A35 takes about 15 times as long as this PC.
+- Tell in the document of the folder what the next one has to know. Correct what is wrong there in the same commit.
+
+## Functions: one of GameMaker's is missing or wrong
+
+1. **Is it there?** `python3 tools/guide.py find NAME` says so, from `engine/compiler/library.txt`, which has every function with its numbers of arguments. If it is, the mistake is elsewhere, or there is none: the answer, the kinds of its arguments, a call with too many.
+   - *Try it* before you write anything. Put `function NovaTry() { show_debug_message(NAME(…)); }` into a new file in `game/scripts/`, play `shot try --at 6:2 --do "205 call NovaTry"`, read `build/scenes/try/log.txt`, and remove the file again.
+   - `python3 tools/beyond.py check cases` compares with GameMaker's own player within a minute, if its recordings are here.
+   - *If it is there and right, there is no pull request.* Tell the owner what it answers and what could look like a mistake, and ask where they saw one.
+2. **What has to come out** says GameMaker's manual, and [LIBRARY.md](../engine/docs/LIBRARY.md) what recordings showed beyond it. Never look at how another player does it. What the manual leaves open goes into LIBRARY.md as *assumed*.
+3. **Only what a script calls** is written, or what a recorded case asks for. A function that nobody needs is not.
+4. **Write it** in the file of its subject in `engine/library/`, with a row in the table at its end, and its name in the right group of `engine/compiler/library.txt` ([how](../engine/docs/COMPILER.md#changing-it)).
+5. **Test it** in `engine/tests/library_files.cpp`: `test.expect("NAME", {arguments}, answer);`, also with empty texts, places outside, wrong kinds. `python3 tools/beyond.py tests library_files native_library` runs that in seconds and compares the tables. Then `check cases` once more.
+
+## Mistakes: finding what is wrong
+
+1. **Repeat it.** The same seed, the same commands and the same buttons give the same game, also with `--quality` 0. So a report becomes one line of `shot`. Keep that line for the pull request.
+2. **Look for the first wrong step**, not for the last: `--do "STEP state"` says what the game thinks, `log.txt` has the script errors with their chain of calls.
+3. **Whose is it?** With `--quality 0` it is not the view. With `--before` it is not this change. With `--with=--interpret` in `engine/tools/check.py` it is not the compiler.
+4. **What only happens in motion**, a jump, a flicker, something that comes too late, is found by `film`, which names the steps.
+5. **Crashes at random** are memory: a build with `-DBEYOND_CHECKS=ON` (key `engine`) names the line.
+6. **Specks that differ from run to run**, on one kind of graphics chip only and none with `LIBGL_ALWAYS_SOFTWARE=1`, are a value that nobody sets, or a division by nothing. `twice` finds them and marks the pixels. Colour those whose value is not a number (`!(x >= 0.0)`), then look for a variable outside of `main` that is only set in one branch. Every such variable gets a value where it is declared.
+7. **Then a test** that fails without the correction, where a program can tell (key `tests`).
+
+## Tests: where a new one belongs
+
+| It is about | Place | Runs with |
+| --- | --- | --- |
+| Tools, installer, documents of the harness | `tests/host/test_*.py`, no downloads, no libraries | `python3 -m unittest discover` |
+| Plain data and rules of the engine | `engine/tests/FOLDER_NAME.cpp`, a program that returns 0. If its `int main()` takes no words it runs everywhere, also on GitHub | `tools/beyond.py tests NAME` |
+| Functions that scripts call | `engine/tests/library_files.cpp` | `tools/beyond.py tests library` |
+| Pages and buttons | A walk in `engine/tools/tour.py`, with a word for a new page in `State` of `engine/tools/stage/Create_0.gml` | `tools/beyond.py tour NAME` |
+| Texts, prices and names over the picture | `engine/tools/stage/scripts/NovaUICheck.gml` | `shot … --do "215 call NovaUI_Check"` |
+| The patch in `src/` | `tests/device/suites/` | [PATCH.md](PATCH.md) |
+
+How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it into the pull request.
+
+## Cost: what a picture may ask of a handheld
+
+Reads of textures for each pixel of 640x480, on the mean of every room of a floor, are the measure: **17 in the smallest quality, 26 in the light one, 85 in the full one.** `cost 1 6` prints them, `--before` says how much of it is new, `--shaders` shows every canvas and shader. Outdoors (0, 6) is the most expensive, 10 has the most liquids.
+
+- One change should add at most 0.5 reads in the smallest quality, 1.5 in the light and 6 in the full one. Whoever needs more saves it elsewhere first. For a portion with the work of many only the limits count.
+- Corners are cheaper than pixels, a canvas with one point for each pixel of the game is cheaper than the scene. What the smallest qualities cannot have in this way they get as a simpler shape, or not at all.
+- Corners count as well on weak chips: a forest was drawn with 70,000 of them and is now made of pictures on nets in the two lighter qualities.
+- A picture takes at most 0.3 ms more of the processor because of one topic (`shot … -- --time`). Building a room's model must not get slower: `cost 7 --before` says how many milliseconds a new room takes. A handheld needs 15 times as long, and that is a jerk in a door.
+- OpenGL ES 2: at most 8 textures and 8 varyings, no depth buffer, every canvas entered once in a picture. [VIEW.md](../engine/docs/VIEW.md) says why.
+
+## Checks: what a change has to pass
+
+`python3 tools/beyond.py check` looks at what has changed, runs what this table asks for and says in a few lines what is right, wrong or was left out. The logs are in `build/check/`. What was right and has not changed is not run again. After a small repair name the checks that it can reach, `check tests cost`, and say in the pull request which commit the others ran on. Put it into the background: all of the view takes 10 to 20 minutes on a busy PC. Change no files while it runs. Whoever wants to go on commits first and does so in a second checkout (`git worktree add DIR HEAD`). If there is time for one check only, it is `same`.
+
+The last column is for you. No program sees that something is ugly.
+
+| Files | Checks | What only somebody who looks can say |
+| --- | --- | --- |
+| `engine/view/*` `engine/draw/*` | `clang` `build` `tests` `strict` `same` `twice` `cost` `gallery` | Every place where the change shows, in motion and at three sizes (key `judge`). `build/pairs/world.png`: is it still one world (key `world`)? If it is about floor 7, `cost 7 --before` |
+| `engine/app/*` `engine/system/*` `engine/main.cpp` `engine/CMakeLists.txt` `engine/third_party/*` | `clang` `build` `tests` `strict` `same` | The package of a platform that the change is for (key `platforms`) |
+| `engine/core/*` `engine/data/*` `engine/script/*` `engine/world/*` `engine/library/*` `engine/sound/*` `engine/compiler/*` | `clang` `build` `tests` `strict` `same` `cases` | |
+| `engine/tests/*` `engine/tools/*` | `clang` `build` `tests` `strict` | |
+| `engine/tools/stage/*` `engine/tools/tour.py` | `build` `names` `tour` | |
+| `game/*` | `build` `names` `same` `tour` `rules` | Every page and message that the change touches, with and without the view |
+| `src/*` `assets/*` `installer/*` `build.py` `tests/build/*` `tests/device/*` `tools/patch/*` | `patch` | What docs/PATCH.md asks for on a device |
+| `*.sh` | `shell` | |
+| `web/*` `platforms/*` | | The package that it is for (key `platforms`), or the site. GitHub's Website build is not part of `CI gate` |
+
+`diff` and `python` always run. `same` says whether the view leaves the game alone, also with fingers on a phone: 0 wrong is the only good answer. `twice` takes the same pictures two times, and one pixel that differs is a mistake (key `mistakes`). `gallery` takes every room of the game, lays today's areas below those from before the change, names an area whose colours have moved away from what the direction wants, and with `tell` the things that are now harder to see than in the flat view, or easier. `cases` compares with the recordings and is left out where these are missing.
+
+GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It sees no picture, runs no `same`, `twice`, `cost`, `tour` or `cases`, and no handheld. So these are run before the pull request, and whatever could not be run is named in it.
+
+## Pull: the request that brings work to main
+
+When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.md#pull-requests-and-merging). This is how it is made.
+
+1. **One topic, finished.** A stranger understands it in two minutes. Large work goes in portions that each leave the game better and whole, in the order in which a player meets them.
+2. **Title and description:** what a player notices, in a few words like the titles of `git log --first-parent origin/main`, then in two or three sentences. **See it** for everything visible. **Checked** with what really ran and its result. **Open** with what is left or could not be tried. `Fixes #17` closes an issue. No list of files.
+3. **See it** shows whole frames, before and after, taken with `shot --before` or `film --before`: at 1280x960 and 1920x1080 where they differ, at 640x480 where it is about reading. Two or three pictures that say it, and the command that makes them. What is seen in more than one area shows the sheet of `world --before` as well.
+4. **Pictures** lie on the orphan branch `pr-media` and are linked by commit, so that they never change:
+
+   ```sh
+   git fetch origin pr-media && git worktree add --detach .build/pr-media FETCH_HEAD
+   mkdir -p .build/pr-media/prs/BRANCH && ffmpeg -v error -i build/pairs/pots.png -q:v 3 .build/pr-media/prs/BRANCH/pots.jpg   # a tenth of the size
+   git -C .build/pr-media add prs && git -C .build/pr-media commit -m "Pictures for BRANCH" && git -C .build/pr-media push origin HEAD:pr-media
+   git -C .build/pr-media rev-parse HEAD   # for ![What one sees](https://raw.githubusercontent.com/OWNER/REPOSITORY/COMMIT/prs/BRANCH/pots.jpg)
+   git worktree remove .build/pr-media
+   ```
+
+   A film goes there as a GIF of at most 5 MB or as its strip. Never a picture of somebody else's game, a map of the tile sheet or a file of the original.
+5. **Commit messages** are one line of plain English that says what is better now, and below it, if needed, why.
+
+## Decisions: what the owner has settled about controls and pages
+
+Preserve these decisions unless the requested change explicitly revises them. Look and size of pages are in the key `interface`.
+
+- **Nintendo's layout:** A interacts and confirms. B swings the sword and closes. Shop entry uses A. B closes without submitting or buying.
+- **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The remapper changes one action at a time, swaps on conflict and marks what differs from `__input_config_verbs()`.
+- **Hints** show the button that is bound now, also a remapped one and the keyboard. What a controller calls its buttons stays apart from what they do in the game. The word stands before the button, A comes before B. In the HD-2D view the hint for a thing stands at that thing and all others at the lower right. L and R stand beside the heading of a page. The longest word has room.
+- **Glyphs** are Kenney's Nintendo Switch 2 set, Double. Their names, checksums and licence stay. They are never redrawn or replaced by inventions.
+- **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
+- **One Options screen** for the main menu and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
+- **A new adventure** begins with one press, and the page explains the choice that is marked. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
+- **Players:** Delete stands only on the page of the player, and asks with Cancel first. Continue goes on with the save of the chosen player.
+- **Saving** happens only at Save Tents. Whatever quits the game says so.
+- **The picture:** the whole 256x224 playfield with its 4:3 shape on every screen. The camera is never widened, because rooms are exactly one screen. Square pixels and whole steps are options.
+- **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
+- **Side panels** stand beside the picture where they fit and open there by themselves. Elsewhere the status button lets them come in over it, and they start closed.
+- **Arcade machines** have a screen effect of their own. The CRT effect is CRT-Lottes and belongs to the flat view.
+- **Balance** is the game's own. The likeness to the SNES game is chosen case by case: preserve the combat balance, the duration of the spin, the hitboxes and the protection after damage unless the user requests changes. Consult the [backport audit](BACKPORTS.md) before extending it to another system.
+
+## Platforms: handhelds, PCs, phones and the browser
+
+Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip 2 with 1920x1080 are the devices for reference, weaker ones with 640x480 the measure for cost.
+
+- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py handheld|linux|windows` makes these packages in Docker. No release uses them yet.
+- [docs/PLATFORMS.md](PLATFORMS.md) describes what players have today: the patch with another player for it.
+- **Screens to look at** when something is about sizes and edges:
+
+  | Screen | `--size` |
+  | --- | --- |
+  | Handhelds: the smallest, and those for reference | `640x480`, `1280x960`, `1920x1080` |
+  | A square one, a PC, a very wide window | `720x720`, `2880x1920`, `2560x1080` |
+  | A phone held across and upright | `2400x1080`, `1080x2400`, each with `-- --touch 3` |
+  | One with a notch | `2532x1170` with `-- --touch 3:141:0:141:63` |
+  | A tablet | `2048x1536` with `-- --touch 2` |
+
+- **As large for the eye.** 640 pixels of the smallest handheld are nine centimetres. The number behind `--touch` says how many pixels are a 160th of an inch. So what has 14 pixels at 640x480 needs 14 x 0.89 x 3 = 37 on a phone with `--touch 3`.
+- Nothing here can say how fast a real device is, whether its driver takes a shader, or which button lies where. Say so.
+
+## Release: what players get
+
+A release is made only when the owner has approved it. That includes the pull request that carries it: the browser player uses a new patch as soon as it is on `main`.
+
+Today releases come from the patch, step by step in [TESTING.md](TESTING.md#release-procedure), with the rules in [PATCH.md](PATCH.md#releases-and-documentation). The first release with the new engine takes its place. What that needs is not decided here: ask the owner, do not prepare it on your own.
+
+Whoever changes something that players will notice writes it under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md), in their words. What only the new engine has is not in any release yet, so it does not belong there before one comes from it.

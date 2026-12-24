@@ -44,7 +44,7 @@ jobs:
           python -m platforms.build_runner
           python -m tests.portable.check
       - name: Run the device suite in the PC player
-        run: python tools/doi.py test
+        run: python tools/patch/doi.py test
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: build-report

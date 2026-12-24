@@ -1,5 +1,7 @@
 # Testing and releases
 
+This is about the patch in `src/`, which players have installed today. The tests of the engine are in [engine/docs/TESTS.md](../engine/docs/TESTS.md), and `python3 tools/beyond.py check` runs what a change needs.
+
 Testing has three layers. Each catches a different failure:
 
 | Layer | Location | Runs on | Checks |
@@ -27,7 +29,7 @@ From the repository root:
 ```sh
 python3 -m unittest discover -v
 python3 build.py --runtime-tests
-python3 tools/doi.py test
+python3 tools/patch/doi.py test
 bash -n installer/*.sh
 ```
 
@@ -41,13 +43,13 @@ The compiler can exit successfully after a script exception. The build requires 
 
 ## Running the game on this PC
 
-`tools/doi.py` runs the patched game in gmRunner without a window or a handheld. It first rebuilds whatever changed. Agents get the same commands as MCP tools through `.mcp.json`. Building the player once needs CMake and SDL2 development files. Pictures need Pillow.
+`tools/patch/doi.py` runs the patched game in gmRunner without a window or a handheld. It first rebuilds whatever changed. Agents get the same commands as MCP tools through `.mcp.json`. Building the player once needs CMake and SDL2 development files. Pictures need Pillow.
 
 ```sh
-python3 tools/doi.py test --suite pause
-python3 tools/doi.py shot options/display --screen 1920x1080
-python3 tools/doi.py shot floor/3 --do "room boss; hold DOWN 40" --every 10
-python3 tools/doi.py play kai --start castle --do "hold UP 60"
+python3 tools/patch/doi.py test --suite pause
+python3 tools/patch/doi.py shot options/display --screen 1920x1080
+python3 tools/patch/doi.py shot floor/3 --do "room boss; hold DOWN 40" --every 10
+python3 tools/patch/doi.py play kai --start castle --do "hold UP 60"
 ```
 
 - `test` runs the [device suite](#device-suite) at 1280×960 and 1920×1080. It prints the totals and every failed check, and writes the reports to `.build/device-results/player-WIDTHxHEIGHT/`.
@@ -67,7 +69,7 @@ python3 tools/doi.py play kai --start castle --do "hold UP 60"
 | `floor 3`, `room boss` | Take the stairs to a floor. Put Link in the boss room, the `start` room or a room number |
 | `give hookshot`, `spawn oEnemy_Keese 48 0` | Give an item. Create an object at that distance from Link |
 
-The same script and seed always play the same game, so `play` stores only the script. The last two rows are commands of `oNovaStage` in `tools/stage.gml`. Only `stage.droid` contains this object, and packaging rejects it.
+The same script and seed always play the same game, so `play` stores only the script. The last two rows are commands of `oNovaStage` in `tools/patch/stage.gml`. Only `stage.droid` contains this object, and packaging rejects it.
 
 ## Portable checks
 
@@ -127,7 +129,7 @@ After signature verification, the `android-installer-vX.Y.Z` Actions artifact ho
 
 ### Running it on a device
 
-[On this PC](#running-the-game-on-this-pc), `tools/doi.py test` runs the same suite. For a device, close any running game first. It needs this patch installed (or a 4:3-edition installation, which the runner reads from) and SSH access with a key or an existing control socket. The runner contains no credentials.
+[On this PC](#running-the-game-on-this-pc), `tools/patch/doi.py test` runs the same suite. For a device, close any running game first. It needs this patch installed (or a 4:3-edition installation, which the runner reads from) and SSH access with a key or an existing control socket. The runner contains no credentials.
 
 ```sh
 python3 build.py --runtime-tests
@@ -274,7 +276,7 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
 
 ## Release procedure
 
-1. Review the Unreleased changes, choose the increment using the policy above, and run unit tests, `python3 build.py --runtime-tests` and `python3 tools/doi.py test`.
+1. Review the Unreleased changes, choose the increment using the policy above, and run unit tests, `python3 build.py --runtime-tests` and `python3 tools/patch/doi.py test`.
 2. Run the device suite on a 4:3 device (Nova) and a 16:9 device (Flip 2) and inspect any failures. Complete the physical-control and visual checks above.
 3. Create the delta and patch-only installer with an unused version and output filename:
 

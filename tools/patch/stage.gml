@@ -1,4 +1,4 @@
-// Staging commands for tools/doi.py (oNovaStage, Create event). Only stage.droid contains this object.
+// Staging commands for tools/patch/doi.py (oNovaStage, Create event). Only stage.droid contains this object.
 // nova-stage.txt in the save folder holds one command a line: "FRAME COMMAND ARGUMENTS".
 // Each runs in the End Step of its frame, where the game itself builds floors, and logs "[stage] FRAME REPLY".
 // Begin Step counts the frames, because a frame that changes rooms has no End Step.

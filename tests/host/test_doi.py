@@ -3,6 +3,7 @@ import json
 import struct
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -137,17 +138,17 @@ class ServerTests(unittest.TestCase):
     def test_handshake_lists_tools_whose_arguments_exist(self):
         self.assertEqual(self.ask('initialize', protocolVersion='2025-06-18')['result']['protocolVersion'], '2025-06-18')
         self.assertEqual([tool['name'] for tool in self.ask('tools/list')['result']['tools']], ['shot', 'play', 'test'])
-        for name, (function, _, _, properties) in doi_mcp.TOOLS.items():
+        for name, tool in doi_mcp.TOOLS.items():
             with self.subTest(tool=name):
-                accepted = {*inspect.signature(function).parameters, *inspect.signature(doi.look).parameters}
-                self.assertLessEqual({*properties}, accepted)
+                accepted = {*inspect.signature(tool.run).parameters, *inspect.signature(doi.look).parameters}
+                self.assertLessEqual({*tool.properties}, accepted)
 
     def test_a_picture_comes_back_inline(self):
         with tempfile.NamedTemporaryFile() as file:
             file.write(b'pixels')
             file.flush()
             shot = lambda start: doi.Reply('menu home', Path(file.name))
-            with patch.dict(doi_mcp.TOOLS, shot=(shot, *doi_mcp.TOOLS['shot'][1:])):
+            with patch.dict(doi_mcp.TOOLS, shot=replace(doi_mcp.TOOLS['shot'], run=shot)):
                 result = self.call('shot', start='menu')
         self.assertEqual(result, {'isError': False, 'content': [
             {'type': 'text', 'text': 'menu home'}, {'type': 'image', 'data': 'cGl4ZWxz', 'mimeType': 'image/png'}]})
