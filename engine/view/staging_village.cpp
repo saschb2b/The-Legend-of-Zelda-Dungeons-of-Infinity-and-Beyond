@@ -133,7 +133,6 @@ void Staging::bargain() {
     stage_.glows.push_back({Glow::kPool, at, mix(16, 66, there), 1, kWater * (0.12f * there * breath * waits)});
     shine_behind(zora, {Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.10f * there * breath * waits)});
     if (!zora || deep_.is_up) return;
-    if (time_ % 16 == 0) add_ripple(at, 0, kDrops, 0.55f);
     if (time_ % 4 == 0) splash({sparks_.around(at.x, 14), sparks_.around(at.y, 8), at.z}, 1, 0.5f + 0.5f * there, kDrops);
 }
 
@@ -142,8 +141,7 @@ void Staging::splash(const Place& at, int count, float much, const Colour& colou
     for (int i = 0; i < count; i++) {
         const float turn = sparks_.between(0, kRound), far = std::sqrt(sparks_.chance());
         Particle drop;
-        drop.shape = Particle::kGrain;
-        drop.light = Particle::kShines;
+        drop.shape = Particle::kGrain;  // it is water, and no light
         drop.seed = static_cast<uint8_t>(sparks_.chance() * 63);
         drop.x = at.x + std::cos(turn) * 9 * far * much;
         drop.y = at.y + std::sin(turn) * 5 * far * much;

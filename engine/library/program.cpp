@@ -34,6 +34,7 @@ Value beyond_update_state(Call& call) {
     state->set("percent", about.update.percent);
     state->set("installed", about.version);
     state->set("available", about.update.available);
+    state->set("preview", about.update.preview);
     state->set("notes", about.update.notes);
     return state;
 }

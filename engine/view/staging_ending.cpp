@@ -12,7 +12,7 @@ namespace beyond {
 
 namespace {
 
-enum { kCrystalLight = 85, kGateLight = 88, kPeaceLight, kDawnLight };  // see Stage::add. There are three crystals
+enum { kCrystalLight = 85, kGateLight = 88, kPeaceLight, kDawnLight, kFallenLight };  // see Stage::add. There are three crystals
 constexpr float kRound = 6.2832f;
 constexpr float kRowRises = 1.6f;  // so high in the room is a row of an upright picture, about
 constexpr Colour kWhite{1, 1, 1}, kOfCrystals{0.52f, 0.72f, 1.00f}, kOfGate{1.00f, 0.80f, 0.34f}, kMorning{1.00f, 0.86f, 0.62f};
@@ -82,12 +82,12 @@ void Staging::open_gate() {
             mote.across = sparks_.between(-0.12f, 0.12f);
             mote.up = flies ? 0 : sparks_.between(-0.30f, -0.12f);
             mote.life = static_cast<int>(sparks_.between(26, 60));
-            mote.size = flies ? sparks_.between(1.6f, 3.4f) : sparks_.between(0.7f, 1.3f);
+            mote.size = flies ? sparks_.between(1.0f, 2.2f) : sparks_.between(0.7f, 1.3f);
             mote.grows = flies ? -0.04f : 0;
             mote.opens = 2;
             mote.fades = 0.8f;
             mote.blinks = 0.4f;
-            mote.colour = mix(kOfCrystals, kWhite, 0.6f);
+            mote.colour = mix(kOfCrystals, kWhite, flies ? 0.2f : 0.6f);
             mote.last = kOfCrystals;
             sparks_.add(mote);
         }
@@ -168,6 +168,11 @@ void Staging::find_peace() {
     dissolve(0.9f * late * (1 - softly(part_of(dark, 0, 0.5f))), kMorning);
     stage_.add(kPeaceLight, {hero_.x, hero_.y + 8, hero_.z}, 60, 190, mix(kMorning, kWhite, 0.45f) * (1.0f * there), 0, Stage::kAllShades);
     stage_.add(kDawnLight, {hero_.x, hero_.y - 120, hero_.z}, 60, 300, mix(kMorning, kWhite, 0.45f) * (0.8f * late), 0, Stage::kNoShades);
+    // He who had to be beaten lies somewhere at the edge, and is not to be a dark heap there.
+    if (Instance* const wizard = find(kWizard)) {
+        const Place at = place_of(*wizard);
+        stage_.add(kFallenLight, {at.x, at.y + 22, at.z}, 40, 78, mix(kMorning, kWhite, 0.7f) * (0.8f * there), 0, Stage::kNoShades);
+    }
     shine_behind(find(kLink), {Glow::kRise, {hero_.x, hero_.y + 6, hero_.z}, mix(16, 70, there), 150, kMorning * (0.26f * there)});
     stage_.glows.push_back({Glow::kPool, {hero_.x, hero_.y + 2, hero_.z}, mix(20, 92, there), 1, kMorning * (0.16f * there)});
     const int every = late > 0.6f ? 2 : 4;

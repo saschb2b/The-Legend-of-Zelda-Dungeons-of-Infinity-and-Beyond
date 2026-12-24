@@ -2,6 +2,7 @@
 // stands inside of them (view/furniture.h). view_mines.cpp has the mines.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
@@ -138,6 +139,63 @@ void test_roofs() {
     check(boards.rise(1, 1) > boards.rise(1, 40) && boards.rise(-1, 24) < 0 && boards.rise(house.wide() / 2, 24) == boards.rise(1, 24), "one of boards has a single slope to the front");
 }
 
+// Whether something stands in the way through a door: between its posts, before the wall, and lower than somebody's head
+bool is_in_way(const std::vector<Corner>& corners, double left, double right, double line) {
+    return std::any_of(corners.begin(), corners.end(), [&](const Corner& corner) {
+        return !is_shade(corner) && corner.x > left && corner.x < right && corner.y > line && corner.z > kLowerFloor + 4 && corner.z < kLowerFloor + 17;
+    });
+}
+
+// The jeweller has a frame like that of a stage on the roof, and horns beside the way in.
+void test_shop() {
+    Room room;
+    room.shop(6, 4, 12, 6);
+    const std::vector<House> houses = find_houses(room.look());
+    check(houses.size() == 1 && houses[0].cover == House::Cover::kGolden && houses[0].front == House::Front::kWoven && houses[0].door == 40, "the shop of the jeweller is found");
+    if (houses.size() != 1) return;
+    for (const bool fine : {true, false}) {
+        const std::string way = fine ? "" : ", also with fewer faces";
+        const std::vector<Corner> all = bodies(room.build(fine), Props::kOnLower);
+        const Extent size = extent_of(all);
+        const double left = kLeft + 48, foot = kTop + 96;
+        check(size.left > left - 3 && size.right < left + 96 + 3 && size.front < foot + 7.5 && size.back > kTop + 46, "it is no larger than its picture" + way + told(size));
+        const double field = kLowerFloor + House::kWall + Props::Roof::kHigh;
+        check(size.high > field + 2 && size.high < field + 5, "its frame lies on its field" + way + told(size));
+        check(!is_in_way(all, left + 41, left + 55, foot - 1), "nobody bumps into its horns" + way);
+    }
+}
+
+// A mat on four pillars, the middle of which reaches further to the front
+void test_hut() {
+    Room room;
+    room.hut(6, 4);
+    const std::vector<Hut> huts = find_huts(room.look());
+    check_same(static_cast<int>(huts.size()), 1, "huts that are found");
+    if (huts.size() != 1) return;
+    const Hut& hut = huts[0];
+    check(hut.left == 6 && hut.top == 4 && hut.columns == 10 && hut.rows == 4 && hut.in == 2 && hut.out == 3 && hut.lower, "it has the form of its tiles");
+    check(find_houses(room.look()).empty(), "and is no house");
+    const double left = kLeft + 48, behind = kTop + 12 * kTile, before = kTop + 14 * kTile;  // where its pillars stand
+    for (const bool fine : {true, false}) {
+        const std::string way = fine ? "" : ", also with fewer faces";
+        const Props props = room.build(fine);
+        const std::vector<Corner> all = bodies(props, Props::kOnLower);
+        const Extent size = extent_of(all);
+        check(!all.empty() && size.left > left - 2 && size.right < left + 82 && size.back > kTop + 7 * kTile - 1 && size.front < before + 3, "it is no larger than its picture" + way + told(size));
+        check(is_near(size.low, kLowerFloor, 0.1) && size.high > kLowerFloor + Hut::kHigh + 2 && size.high < kLowerFloor + Hut::kHigh + 7, "and as high as that" + way + told(size));
+        check(extent_of(bodies(props, Props::kOnLower, -1e6, 12 * kTile + 1)).front < behind + 3, "who stands between its pillars comes before those behind, and after those in the front" + way);
+        check(!is_in_way(all, left + 33, left + 47, before - 8), "one can go in" + way);
+        const Extent mat = extent_of([&] {
+            std::vector<Corner> high;
+            std::copy_if(all.begin(), all.end(), std::back_inserter(high), [&](const Corner& corner) { return corner.z > kLowerFloor + Hut::kHigh + 1; });
+            return high;
+        }());
+        check(mat.left > left - 1 && mat.right < left + 81, "its mat ends with it" + way + told(mat));
+    }
+    const Props props = room.look();
+    check(props.is_dark(left + 40, kTop + 11 * kTile + 1) && !props.is_dark(left + 8, kTop + 10 * kTile) && !props.is_dark(-1e5, 0), "where its way in is dark there is no door");
+}
+
 void test_bodies() {
     int found = 0;
     for (const Piece& piece : kPieceTable) {
@@ -233,12 +291,10 @@ void test_mirrored_pieces() {
     for (const PropCell& cell : props.cells) whole += cell.whole, turned += cell.whole && cell.prop.mirrored;
     check(whole == 32 && turned == 16, "one that is mirrored is as whole");
     const std::vector<Corner> all = bodies(props, Props::kOnUpper);
-    double sum = 0, extent[2] = {0, 0};
+    double extent[2] = {0, 0};
     for (const Corner& corner : all) {
         const bool other = corner.x > kLeft + 15 * kTile;
-        const double from_axis = corner.x - kLeft - 15 * kTile;
-        sum += from_axis;
-        extent[other] = std::max(extent[other], std::fabs(from_axis));
+        extent[other] = std::max(extent[other], std::fabs(corner.x - kLeft - 15 * kTile));
     }
     check(!all.empty() && is_near(extent[0], extent[1], 0.01), "and has the same form the other way round");
     Spot left, right;
@@ -326,6 +382,32 @@ void test_fires() {
         check(fire.x > left && fire.x < left + piece.width * kTile && fire.y > top && fire.y < foot + 4 && fire.z > 0 && fire.order == foot && fire.kind < RoomFire::kKinds, "and it burns there");
     }
     check_same(found, 5, "kinds of furniture with a fire");
+}
+
+// A merchant's rug is light up to its corners, from something that nobody takes for a lamp.
+void test_stalls() {
+    CellGrid grid;
+    grid.width = grid.height = 40;
+    grid.cells.assign(static_cast<size_t>(grid.width * grid.height), 0);
+    for (int at = 0; at < grid.width * grid.height / 2; at++) grid.cells[static_cast<size_t>(at)] = kCellCover;
+    const std::vector<Rectangle> rugs = {{40, 48, 104, 112}, {64, 200, 224, 264}, {400, 48, 464, 112}};
+    std::vector<RoomFire> lights;
+    light_stalls(rugs, grid, lights);
+    check(lights.size() == 3 && !lights[0].lower && lights[1].lower && lights[2].lower && lights[1].z == kLowerFloor, "a rug has one light on its own floor, a wide one two, and one in another room none");
+    for (size_t i = 0; i < 2 && lights.size() == 3; i++) {
+        const Rectangle& rug = rugs[i];
+        for (const float x : {rug.left, (rug.left + rug.right) / 2, rug.right}) {
+            for (const float y : {rug.top, rug.bottom}) {
+                float much = 0;
+                for (const RoomFire& light : lights) {
+                    const Lamp lamp = light.lamp(0);
+                    if (light.lower == lights[i].lower) much += lamp.arrive(x, y, static_cast<float>(light.z)).part * lamp.colour.green;
+                }
+                check(much > 0.10f && much < 0.40f, "it reaches the edge of the rug, and is weaker than any lamp: " + std::to_string(much));
+            }
+        }
+        check(lights[i].shape().half == 0 && lights[i].lamp(0).halo == 0, "and there is nothing to see of it");
+    }
 }
 
 // They have the size of the game's pictures.
@@ -430,7 +512,7 @@ void test_paints() {
     std::set<uint32_t> colours;
     for (int i = 0; i < PaintBox::kTops; i++) {
         const uint8_t* const at = &picture.rgba[static_cast<size_t>((i * PaintBox::kField + 2) * 4)];
-        colours.insert(at[0] << 16 | at[1] << 8 | at[2]);
+        colours.insert(static_cast<uint32_t>(at[0] << 16 | at[1] << 8 | at[2]));
     }
     check(static_cast<int>(colours.size()) == PaintBox::kTops && picture.width == PaintBox::kColours * PaintBox::kField, "every paint is there once, and then those of the tops of walls");
     check(picture.width <= Atlas::kCanvasWidth && picture.height <= Atlas::kPaintsHeight, "and all of them fit on the canvas");
@@ -442,6 +524,8 @@ int main() {
     test_finding();
     test_building();
     test_roofs();
+    test_shop();
+    test_hut();
     test_fallen();
     test_bodies();
     test_tables();
@@ -450,6 +534,7 @@ int main() {
     test_mirrored_things();
     test_crowded_rooms();
     test_fires();
+    test_stalls();
     test_things();
     test_fences();
     test_bridges();

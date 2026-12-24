@@ -74,10 +74,11 @@ void main() {
     float wall = clamp(outer / pixel + 0.5, 0.0, 1.0) * clamp(0.5 - inner / pixel, 0.0, 1.0);
     // Of a room that one only knows the walls inside are drawn too, but only what stands in its middle is as clear as its outline
     float within = mix(0.30, 0.75, smoothstep(0.84, 0.99, near / 8.0)) * u_Plan.z;
-    float line = mix(max(Line(outer - thin * 0.5, thin, pixel) * mix(0.55, 0.86, u_Plan.z), Line(inner, thin * 0.85, pixel) * within),
-        max(Line(outer - strong * 0.5, strong, pixel) * mix(0.75, 1.0, u_Plan.z), Line(inner, thin, pixel) * 0.9 * u_Plan.z), been);
+    // Away does not reach further than a pixel. Where the pen is as wide as that, the outline would cover the room
+    float edge = 1.0 - smoothstep(0.86, 0.99, inside) * mix(1.0, smoothstep(0.42, 0.62, pixel), u_Plan.z);
+    float line = mix(max(Line(outer - thin * 0.5, thin, pixel) * mix(0.55, 0.86, u_Plan.z) * edge, Line(inner, thin * 0.85, pixel) * within),
+        max(Line(outer - strong * 0.5, strong, pixel) * mix(0.75, 1.0, u_Plan.z) * edge, Line(inner, thin, pixel) * 0.9 * u_Plan.z), been);
     line = clamp(line * (0.80 + 0.28 * Noise(v_At * 0.5 + seed)), 0.0, 1.0);
-    line *= mix(1.0 - smoothstep(0.86, 0.99, inside), 1.0, u_Plan.z);  // Away does not reach further
 
     // Paint gathers at its edge, lies unevenly and does not reach every corner
     float lack = 0.9 * max(0.0, Noise(v_At * 0.16 - seed) - 0.55) * u_Plan.z;

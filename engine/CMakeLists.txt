@@ -95,11 +95,14 @@ folder(app library view world script sound draw system data core)
 
 # What a release has inside: the packed additions and its number (docs/PLATFORMS.md).
 set(BEYOND_PACK "" CACHE FILEPATH "The file with the packed additions, to put it into the program")
-set(BEYOND_VERSION "" CACHE STRING "The number of the release, for example 2.3.0")
+set(BEYOND_VERSION "" CACHE STRING "The number of the release, for example 3.0.0, 3.0.0-beta.2 or 3.0.0-rc.1")
 if(BEYOND_PACK)
   set_source_files_properties(app/own_pack.cpp PROPERTIES COMPILE_DEFINITIONS "BEYOND_PACK=\"${BEYOND_PACK}\"" OBJECT_DEPENDS "${BEYOND_PACK}")
 endif()
 if(BEYOND_VERSION)
+  if(NOT BEYOND_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-(beta|rc)[.][0-9]+)?$")  # it would never hear of a newer version
+    message(FATAL_ERROR "BEYOND_VERSION is ${BEYOND_VERSION}, but the program only knows numbers like 3.0.0, 3.0.0-beta.2 and 3.0.0-rc.1")
+  endif()
   set_source_files_properties(app/version.cpp PROPERTIES COMPILE_DEFINITIONS "BEYOND_VERSION=\"${BEYOND_VERSION}\"")
 endif()
 

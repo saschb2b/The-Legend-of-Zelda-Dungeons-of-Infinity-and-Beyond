@@ -86,7 +86,11 @@ private:
     static bool is_smooth() { const char* const which = std::getenv("ROOF"); return which && std::strcmp(which, "A") == 0; }
     static Paint smooth(PaintBox::Colour colour, double light = 1, double foot = 1) { return painted(colour, Matter::kRoof, light, foot, kShingled); }
     static Paint roof(PaintBox::Colour colour, double light = 1, double foot = 1) { return is_smooth() ? smooth(colour, light, foot) : painted(colour, Matter::kRoof, light, foot); }
-    Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.8) const { return painted(colour, house_.cover == House::Cover::kGolden ? Matter::kGold : Matter::kWood, light, foot); }
+    // The gold of the frame is old, or it would be the lightest thing of the village.
+    Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.8) const {
+        const bool golden = house_.cover == House::Cover::kGolden;
+        return painted(colour, golden ? Matter::kGold : Matter::kWood, golden ? light * 0.80 : light, foot);
+    }
     Vector on(double x, double y, double over) const;
     // One of the corners after a part of the way up the slopes
     Vector corner(bool right, bool front, double part) const {
@@ -110,6 +114,7 @@ private:
     void add_wood(const Around& way, std::initializer_list<Around::Stretch> stretches);
     void add_teeth(const Around& way, const Around::Stretch& stretch);
     void add_boards();
+    void add_grain(int board, double left, double back, double right, double front, double high);
     void add_shade_below_rim();
 
     Modeller& to_;
@@ -260,13 +265,18 @@ void RoofMaker::add_wood(const Around& way, std::initializer_list<Around::Stretc
 
 // Small and square, on the inner side of the rim. They lie on the roof.
 void RoofMaker::add_teeth(const Around& way, const Around::Stretch& stretch) {
-    constexpr double kEach = 8, kHalf = 3.0, kEdge = 0.5, kReach = 1.75, kThick = 1.3;
+    constexpr double kEach = 8, kHalf = 2.6, kEdge = 0.5, kReach = 2.1, kThick = 1.3, kBefore = 0.6;
     const int count = std::max(static_cast<int>(std::lround((stretch.to - stretch.from) / kEach)), 1);
     Paint paint = wood(covering_.rim, 0.97, 0.9);
     if (stretch.upright) paint.flags |= kGrownUp;
     for (int i = 0; i < count; i++) {
         const Around::Spot spot = way.at(mix(stretch.from, stretch.to, (i + 0.5) / count));
-        const double root = -2.2 * spot.size, end = -2.4 * spot.size - kReach;
+        const double root = -2.2 * spot.size, end = -2.4 * spot.size - kReach, half = (stretch.to - stretch.from) / count / 2;
+        // It is dark between them and right before them, so that one can count them from afar.
+        to_.surface(1, 1, painted(Box::kHollow, Matter::kCloth, 1, 1), [&](double across, double below) {
+            const double along = (across * 2 - 1) * half, out = below < 0.5 ? end - kBefore : root;
+            return on(spot.x + spot.out_x * out + spot.out_y * along, spot.y + spot.out_y * out - spot.out_x * along, -0.05);
+        });
         to_.surface(3, 2, paint, [&](double across, double below) {
             constexpr double kAlong[] = {-kHalf, -kHalf + kEdge, kHalf - kEdge, kHalf};
             const int column = static_cast<int>(across * 3 + 0.5), row = static_cast<int>(below * 2 + 0.5);
@@ -288,15 +298,56 @@ void RoofMaker::add_shade_below_rim() {
     }
 }
 
-// Few long ones, each from one end to the other. The lower edge of each lies over the next one.
+// Few long ones, each from one end to the other, and a thicker one at the lower end. The edge of each is worn light and lies over the next one, on
+// which there is a dark line right below it.
 void RoofMaker::add_boards() {
+    constexpr double kLight = 0.79;
     const double deep = whole_.front - whole_.back;
-    const int count = std::max(static_cast<int>(std::lround(deep / 8)), 2);
+    const int count = std::max(static_cast<int>(std::lround(deep / kTile)), 2);
     for (int i = 0; i < count; i++) {
-        const double back = mix(whole_.back, whole_.front, static_cast<double>(i) / count), front = mix(whole_.back, whole_.front, (i + 1.0) / count) + 1.2;
-        const double high = kEaves + whole_.rise(whole_.left + 1, (back + front) / 2) - 0.6, left = whole_.left + 0.8 * roll(20 + i), right = whole_.right - 0.8 * roll(40 + i);
-        to_.tapered({left, back, right, front, high}, {left, back, right, front - 0.2, high + 1.9}, 0.6, wood(i % 2 ? Box::kBrown : Box::kDark, 0.95 + 0.1 * roll(60 + i)));
-        to_.rod({{{left + 0.3, front - 0.3, high + 1.5}, 0.55}, {{right - 0.3, front - 0.3, high + 1.5}, 0.55}}, wood(Box::kTan));
+        const bool last = i + 1 == count;
+        const double back = mix(whole_.back, whole_.front, static_cast<double>(i) / count), front = mix(whole_.back, whole_.front, (i + 1.0) / count) + 1.0;
+        const double top = kEaves + whole_.rise(whole_.left + 1, (back + front) / 2) + 1.3, left = whole_.left + 0.9 * roll(20 + i), right = whole_.right - 0.9 * roll(40 + i);
+        const double light = kLight * (0.94 + 0.06 * roll(60 + i));
+        to_.tapered({left, back, right, front, top - (last ? 4.4 : 2.0)}, {left, back, right, front - 0.2, top}, 0.6, wood(Box::kDark, 0.80, 0.9));
+        to_.surface(1, 1, wood(Box::kDarkRope, light, 1), [&](double across, double below) { return Vector{mix(left + 0.2, right - 0.2, across), mix(back, front - 0.9, below), top + 0.05}; });
+        add_grain(i, left + 0.6, back + 1.2, right - 0.6, front - 1.6, top + 0.1);
+        if (i > 0) {
+            to_.surface(1, 1, wood(Box::kHollow, 0.9, 1), [&](double across, double below) { return Vector{mix(left + 0.1, right - 0.1, across), back + 0.3 + 1.15 * below, top + 0.12}; });
+        }
+        to_.rod({{{left + 0.3, front - 0.55, top - 0.1}, 0.62}, {{right - 0.3, front - 0.55, top - 0.1}, 0.62}}, wood(Box::kRope, last ? 0.96 : kLight, 0.9));
+    }
+}
+
+// As large as the game draws it: long lines that go around the eyes of the wood like water around stones
+void RoofMaker::add_grain(int board, double left, double back, double right, double front, double high) {
+    struct Eye { double x, y, half; };
+    std::vector<Eye> eyes;
+    for (double x = left + 6 + 14 * roll(100 + board); x < right - 5; x += 23 + 10 * roll(120 + board * 16 + static_cast<int>(eyes.size()))) {
+        eyes.push_back({x, mix(back, front, 0.34 + 0.32 * roll(300 + board * 16 + static_cast<int>(eyes.size()))), 5.0 + 2.6 * roll(500 + board * 16 + static_cast<int>(eyes.size()))});
+    }
+    const bool fine = to_.is_fine();
+    const Paint dark = wood(Box::kDark, 0.66, 1);
+    const int columns = std::max(static_cast<int>((right - left) / (fine ? 4.5 : 10)), 4);
+    // So far across the board, from its middle to its edges, before it meets an eye
+    for (const double part : {-0.74, -0.30, 0.30, 0.74}) {
+        to_.surface(columns, 1, dark, [&](double across, double below) {
+            const double x = mix(left, right, across), own = part * 6 + board;
+            double y = mix(back, front, 0.5 + 0.5 * part) + 0.28 * std::sin(x * 0.21 + own * 1.7), thick = 0.27 + 0.12 * std::sin(x * 0.13 + own);
+            for (const Eye& eye : eyes) {
+                const double near = std::exp(-std::pow((x - eye.x) / (eye.half * 0.9), 2.0)), away = y - eye.y, side = part < 0 ? -1 : 1;
+                y += near * (side * (0.9 + 0.7 * std::fabs(part)) - 0.25 * away);
+                thick += 0.10 * near;
+            }
+            const double end = std::min({1.0, across * 12, (1 - across) * 12});
+            return Vector{x, std::clamp(y, back, front) + (below * 2 - 1) * thick * end, high};
+        });
+    }
+    for (const Eye& eye : eyes) {
+        to_.surface(fine ? 6 : 3, 1, dark, [&](double across, double below) {
+            const double t = across * 2 - 1;
+            return Vector{eye.x + t * eye.half * 0.62, eye.y + (below * 2 - 1) * 0.72 * (1 - t * t), high};
+        });
     }
 }
 
@@ -306,6 +357,10 @@ void RoofMaker::make() {
     add_gutter();
     add_slopes();
     add_shade_below_rim();
+    if (house_.cover == House::Cover::kGolden) {
+        add_rim();
+        return add_stage(to_, house_, whole_);
+    }
     add_field();
     add_fallen();
     add_rim();
@@ -313,11 +368,12 @@ void RoofMaker::make() {
 
 }  // namespace
 
-std::vector<Props::Roof> roofs_of(const House& house) { return {{0, 0, house.wide(), house.deep() + kOver, house.cover == House::Cover::kPlanks}}; }
-
-Vector add_roof(Modeller& to, const House& house, std::vector<Corner>& shades) {
-    RoofMaker(to, house, shades).make();
-    return {0, 0, -1};
+std::vector<Props::Roof> roofs_of(const House& house) {
+    Roof roof{0, 0, house.wide(), house.deep() + kOver, house.cover == House::Cover::kPlanks};
+    if (house.cover == House::Cover::kGolden) roof.slope_aside = 17, roof.slope_front = 21.2;
+    return {roof};
 }
+
+void add_roof(Modeller& to, const House& house, std::vector<Corner>& shades) { RoofMaker(to, house, shades).make(); }
 
 }  // namespace beyond

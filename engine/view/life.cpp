@@ -165,7 +165,6 @@ void Life::step(const Now& now) {
         if (now_and_then(static_cast<float>(habits.bubbles))) bubble(now);
         if (now_and_then(static_cast<float>(habits.leaves))) lose_leaf(now);
         if (now_and_then(static_cast<float>(habits.petals))) carry_petal(now);
-        if (habits.glimmers && now_and_then(80)) spit_ember(now);
         if (habits.village) village_.step(in_the_village(now), particles_);
         particles_.step(now.ground, {now.lighting.mood().wind, now.time});
     }
@@ -310,7 +309,7 @@ void Life::drip(const Now& now) {
     }
 }
 
-// Sand or dust runs off a wall for a while, or steam hisses out of a crack at its foot.
+// Sand or dust runs off a wall for a while, or steam hisses out of the ground before one.
 void Life::run(const Habits& habits, const Now& now) {
     for (const bool is_steam : {false, true}) {
         if (!now_and_then(static_cast<float>(is_steam ? habits.steam : habits.trickles))) continue;
@@ -421,27 +420,6 @@ void Life::bubble(const Now& now) {
 
 Glimmers::Now Life::in_the_dark(const Now& now) const {
     return {now.camera, now.lighting, 1 - now.lighting.room(rooms_.current()->index).open, static_cast<float>(clock_ % 100000), now.has_link, now.link_x, now.link_y};
-}
-
-// Out of a crack behind which it burns.
-void Life::spit_ember(const Now& now) {
-    Particle ember;
-    if (!glimmers_.find_fire(in_the_dark(now), dice_, ember)) return;
-    ember.light = Particle::kShines;
-    ember.seed = static_cast<uint8_t>(dice_.between(0, 63));
-    ember.across = dice_.around(0, 0.08f);
-    ember.down = dice_.between(0.02f, 0.10f);
-    ember.up = dice_.between(0.18f, 0.40f);
-    ember.sways = 0.10f;
-    ember.size = dice_.between(0.24f, 0.40f);
-    ember.life = static_cast<int>(dice_.between(70, 150));
-    ember.opens = 8;
-    ember.fades = 0.6f;
-    ember.blinks = 0.4f;
-    ember.strength = 0.8f;
-    ember.colour = {1.20f, 0.62f, 0.22f};
-    ember.last = {0.60f, 0.12f, 0.04f};
-    particles_.add(ember);
 }
 
 // Without a storm they take their time.

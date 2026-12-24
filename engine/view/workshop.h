@@ -34,7 +34,8 @@ public:
     void clear();                               // with the rooms
 
     // The rooms for a picture that begins with this corner of the engine's room. While something hides all of them none has to be there.
-    void begin(double x, double y, bool are_hidden);
+    // So many steps have passed since the last one.
+    void begin(double x, double y, bool are_hidden, int passed = 1);
     // What the player sees of them: everything, or nothing because a page lies over them, or nothing at all for a moment
     enum class Sight { kRooms, kPage, kNothing };
     // Then a portion of the work. The picture shows no more than this part of the engine's room.

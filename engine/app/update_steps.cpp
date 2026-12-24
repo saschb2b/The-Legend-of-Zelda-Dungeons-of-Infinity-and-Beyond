@@ -56,8 +56,10 @@ void UpdateSteps::listed(std::string_view json) {
     if (state_.state != "checking") return;
     std::vector<Release> releases;
     if (!read_releases(json, releases)) return failed("The server does not say which versions there are. Please try again later.");
+    const Version* const installed = has_version_ ? &version_ : nullptr;
     for (const Release& release : releases) {
-        if (has_version_ && release.version <= version_) break;
+        if (installed && release.version <= *installed) break;
+        if (!release.is_for(installed)) continue;
         const std::string number = text_of(release.version);
         std::string name = platform_.file;
         if (const size_t star = name.find('*'); star != name.npos) name.replace(star, 1, number);
@@ -66,7 +68,8 @@ void UpdateSteps::listed(std::string_view json) {
         if (file) file_ = *file;
         page_ = release.page;
         state_.available = number;
-        state_.notes = notes_between(releases, has_version_ ? &version_ : nullptr, release.version);
+        state_.preview = release.preview;
+        state_.notes = notes_between(releases, installed, release.version);
         switch (platform_.way) {
             case Way::kReplaces: return change("available");
             case Way::kOpensPage: return change("available", "Its page opens in your browser.");

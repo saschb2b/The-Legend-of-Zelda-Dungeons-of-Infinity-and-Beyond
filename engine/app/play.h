@@ -46,8 +46,8 @@ public:
     ~Play();
 
     // Reads the game file, runs its start codes and opens the first room. False with a reason if the game cannot begin. The window
-    // with its OpenGL context is there, the framebuffer that stands for it is bound, and the clock has begun.
-    bool start(const Program& program, std::string& error);
+    // with its OpenGL context is there, the framebuffer that stands for it is bound, and the clock has begun. `chip` is the name of what draws.
+    bool start(const Program& program, const std::string& chip, std::string& error);
     // The end of the game, also when it could not begin.
     void stop();
     // For Program::meanwhile, which may use OpenGL only between these two.

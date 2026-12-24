@@ -15,6 +15,7 @@ struct GrassEdge {
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 0;
     double out = 0;      // 1 if the wall falls to the east, and -1 if to the west
     bool north = false;  // it falls to the north, where nobody sees its side
+    bool rocky = false;  // boulders lie along it (crests.h)
 };
 
 // It leaves out where water runs over the edge.

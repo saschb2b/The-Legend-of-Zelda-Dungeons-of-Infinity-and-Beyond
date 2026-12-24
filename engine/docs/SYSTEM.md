@@ -35,6 +35,7 @@ Without `FOLDER` the program is [the app that a player opens](#the-app): it has 
 | `--window` | Begin in a window, whatever the options say. The keys and the option for the full screen still change it |
 | `--seed N` | The random numbers begin with this seed, and `randomize()` uses it again |
 | `--steps N` | End after N steps, with the clock running on steps |
+| `--every N` | With `--steps` or `--fast`: draw only after every N steps, as a slow device does. `--shots` and `--film` only see the steps that are drawn |
 | `--input DOWN:BUTTON:UP,…` | Controller buttons held in the steps `DOWN <= n < UP`. A controller called "Script" is connected from the start |
 | `--touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]` | As on a phone, with the [buttons on the screen](#touch-screens): pixels for each unit of a web page (3 on many phones), and pixels at the edges that a notch covers |
 | `--turn N,N,…` | Turn that phone before these steps: the width and the height of the window change places, and its edges go with them |

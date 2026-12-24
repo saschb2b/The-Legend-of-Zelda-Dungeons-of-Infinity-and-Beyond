@@ -10,7 +10,7 @@ enum NovaPauseRow {
     QuitTitle,
     QuitDesktop
 }
-global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title", "Quit to desktop"];
+global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title", "Quit game"];
 
 function NovaPause_Init() {
     Focus = NovaPauseRow.Resume;
@@ -37,7 +37,7 @@ function NovaPause_Shown() { return OptionsOpen ? NovaOptions_Shown(Options) : "
 
 function NovaPause_Step() {
     var close = NovaBackPressed();
-    var turns = close || NovaConfirmPressed() || input_check_pressed("nova_bag_next") || input_check_pressed("nova_bag_previous") || input_check_pressed("item");
+    var turns = close || NovaConfirmPressed() || NovaPage_Pressed("nova_bag_next") || NovaPage_Pressed("nova_bag_previous") || NovaPage_Pressed("item");
     if (turns) NovaPause_KeepPicture();
     var before = NovaPause_Shown();
     NovaPause_Play(close);
@@ -128,14 +128,21 @@ function NovaPause_Help() {
         case NovaPauseRow.Options: return "Game, display, audio and control settings.";
         case NovaPauseRow.Controls: return "Check or change your " + (input_profile_get() == "keyboard" ? "keys." : "buttons.");
         case NovaPauseRow.StartOver: return "Begin again on floor 1 with the same character, bonus and challenges. This run ends.";
-        case NovaPauseRow.QuitTitle: return "Progress since your last Save Tent is lost. Continue resumes from that tent.";
-        case NovaPauseRow.QuitDesktop: return "Close the game. Progress since your last Save Tent is lost.";
+        case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost();
+        case NovaPauseRow.QuitDesktop: return "Close the game. " + NovaPause_WhatIsLost();
     }
 }
 
+// A run stays saved from one Save Tent to the next. The first tent stands before floor 4
+function NovaPause_IsSaved() { return is_struct(global.Users[global.UserIndex].SaveData); }
+
+function NovaPause_WhatIsLost() {
+    return NovaPause_IsSaved() ? "You can continue from your last Save Tent. What came after it is lost." : "You have not reached a Save Tent yet, so this run is lost.";
+}
+
 function NovaPause_DrawQuestion() {
-    if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog("Start over?", "This run ends. You begin again on floor 1.", DialogFocus, "Start over");
-    else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? "Quit to title?" : "Quit to desktop?", "Progress since your last Save Tent is lost.", DialogFocus, "Quit");
+    if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog("Start over?", (NovaPause_IsSaved() ? "This run ends, also what you have saved of it." : "This run ends.") + " You begin again on floor 1.", DialogFocus, "Start over");
+    else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? "Quit to title?" : "Quit game?", NovaPause_WhatIsLost(), DialogFocus, "Quit");
 }
 
 // A bonus or challenge with its picture. Answers how high it is

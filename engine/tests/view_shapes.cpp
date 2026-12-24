@@ -13,6 +13,7 @@
 #include "view/forms.h"
 #include "view/paint_box.h"
 #include "view/props.h"
+#include "view/snow_globes.h"
 #include "view/thing_shapes.h"
 
 using namespace beyond;
@@ -27,7 +28,7 @@ const char* name_of(ThingShape shape) {
         "a cart that rolls away", "the same, shaken", "a cart that rolls to the side", "the same, shaken", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
         "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
-        "a television", "an eye",
+        "a television", "an eye", "a globe with a snowman", "a globe with a tree", "the stand of a globe",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -332,6 +333,44 @@ void test_place() {
     check(nothing.seen.empty() && nothing.feet.empty(), "what has no shape has no body");
 }
 
+// The glass of a globe is nothing but light and shade. In it is snow, and a few flakes sink down to that.
+void test_globes() {
+    const auto kind = [](const Corner& corner) { return static_cast<int>(corner.colour >> 24 & 31); };
+    for (const Form& form : kFormTable) {
+        if (!is_snow_globe(form.shape)) continue;
+        const std::string who = std::string(name_of(form.shape)) + ": ";
+        check(std::string(form.object) == "oPot" && form.numbered, who + "it stands in the place of a pot");
+        for (const int detail : {kCoarseShapes, kFineShapes}) {
+            const ShapeFaces faces = make(form, detail);
+            size_t clear = 0, solid = 0;
+            bool is_last = true, in_mirror = true;
+            for (size_t i = 0; i < faces.seen.size(); i += 4) (kind(faces.seen[i]) == Matter::kShade ? clear : solid)++;
+            for (size_t i = faces.seen.size() - 4 * 40; i < faces.seen.size(); i += 4) is_last = is_last && kind(faces.seen[i]) == Matter::kShade;
+            for (const Corner& corner : faces.mirrored) in_mirror = in_mirror && kind(corner) != Matter::kShade;
+            check(clear > 80 && solid > 150 && is_last, who + "one sees what is in it through the glass");
+            check(in_mirror, who + "a mirror below it has no light and shade");
+            check(clear + solid < 1000, who + "it has " + std::to_string(clear + solid) + " faces");
+
+            constexpr size_t kStep = 4 * kFlakes;
+            check(faces.flakes.size() == kStep * kFlakeSteps, who + "snow sinks in it in every step");
+            const auto row_of = [&](size_t step, size_t flake) { return faces.flakes[step * kStep + 4 * flake].y * kTowardsZ - faces.flakes[step * kStep + 4 * flake].z * kTowardsY; };
+            const auto light_of = [&](size_t step, size_t flake) { return faces.flakes[step * kStep + 4 * flake].colour >> 16 & 255; };
+            bool sinks = true, fades = true;
+            int begins = 0;
+            for (size_t step = 0; step < kFlakeSteps; step++) {
+                for (size_t flake = 0; flake < kFlakes; flake++) {
+                    const size_t next = (step + 1) % kFlakeSteps;
+                    const double way = row_of(next, flake) - row_of(step, flake);
+                    if (way < -1) begins++, fades = fades && light_of(step, flake) < 60 && light_of(next, flake) < 60;
+                    else sinks = sinks && way > 0 && way < 0.4;
+                }
+            }
+            check(sinks && begins == kFlakes, who + "each flake sinks slowly, and once in a round it begins anew");
+            check(fades, who + "which nobody sees");
+        }
+    }
+}
+
 // It rolls as far as it goes.
 void test_rollers() {
     for (const double rolled : {0.0, 3.0, 100.4}) {
@@ -357,6 +396,7 @@ int main() {
     test_mirrored();
     test_carts();
     test_rollers();
+    test_globes();
     test_place();
     return result();
 }

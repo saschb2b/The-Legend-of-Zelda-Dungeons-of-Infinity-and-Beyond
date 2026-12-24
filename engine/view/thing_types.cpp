@@ -24,7 +24,7 @@ constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Arm
 constexpr const char* kFalling[] = {"oRainDrop", "oRainSplash", "oLeaf_Outside"};
 constexpr const char* kHeroes[] = {"oLink"};
 constexpr const char* kLifted[] = {"oPickupObj"};
-constexpr const char* kHeld[] = {"oSword", "oLinkDeath", "oLinkRevive"};
+constexpr const char* kHeld[] = {"oSword", "oRod_Cane", "oLinkDeath", "oLinkRevive"};
 constexpr const char* kChains[] = {"oHookshot", "oEnemy_Pikit_Tongue", "oSoldierWeapon_Mace"};
 constexpr const char* kHovering[] = {"oCrystalEnd"};
 // These draw the hero while he dies and comes back, and the crystals before the last gate, above everything else.
@@ -100,7 +100,7 @@ constexpr struct {
     {"oEnemy_Kodongo", Matter::kBone}, {"oEnemy_SnapDragon", Matter::kBone}, {"oFrog", Matter::kVarnish}, {"oZora", Matter::kVarnish},
     {"oEnemy_MovingSpikeBlock", Matter::kSteel}, {"oEnemy_RollingSpike", Matter::kSteel}, {"oEnemy_Medusa", Matter::kStone},
     {"oEnemy_Eyegore", Matter::kStone}, {"oEnemy_Bari", Matter::kSlime}, {"oEnemy_BuzzBlob", Matter::kSlime}, {"oEnemy_Zol", Matter::kSlime},
-    {"oEnemy_Popo", Matter::kSlime}, {"oEnemy_Skeleton", Matter::kBone}, {"oEnemy_Gibdo", Matter::kCloth}, {"oEnemy_Kyameron_Moving", Matter::kGlass},
+    {"oEnemy_Popo", Matter::kSlime}, {"oEnemy_Skeleton", Matter::kBone}, {"oEnemy_Gibdo", Matter::kCloth},
     {"oWaterfall", Matter::kGlass}, {"oWaterSplash", Matter::kGlass}, {"oZoraSplash", Matter::kGlass},
     // These shine by themselves.
     {"oLampFlame", Matter::kFire}, {"oMineFire", Matter::kFire}, {"oSaveTentFire", Matter::kFire}, {"oFireEffect", Matter::kFire},
@@ -133,7 +133,7 @@ constexpr struct {
     float clear, glow;
 } kClear[] = {
     {"oEnemy_Bari", 0.55f, 0.05f}, {"oEnemy_BuzzBlob", 0.45f, 0}, {"oEnemy_Zol", 0.55f, 0}, {"oEnemy_Popo", 0.35f, 0},
-    {"oEnemy_Kyameron_Moving", 0.60f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
+    {"oEnemy_Kyameron_Moving", 0.35f, 0}, {"oEnemy_Kyameron_Emitter", 0.35f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
 };
 
 // These are known by their colours, or somebody wants them to be seen, so they keep so much of them in every area (tones.h). A sign is lighter than
@@ -189,10 +189,12 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     renderer_ = find_object(game, "oRender");
     intro_ = find_object(game, "oIntro");
     fairy_queen_ = find_object(game, "oFairy_Queen");
+    death_ = find_object(game, "oLinkDeath");
     ring_ = find_object(game, "oSwitchBlock");
     roller_ = find_object(game, "oEnemy_RollingSpike");
     torch_ = find_object(game, "oTorch");
     cart_ = find_object(game, "oMineCart");
+    house_door_ = find_object(game, "oHouseDoor");
     across_[0] = find_sprite(game, "sMineCart_Left");
     across_[1] = find_sprite(game, "sMineCart_Right");
     mark(kSorted, &ThingType::sorted);

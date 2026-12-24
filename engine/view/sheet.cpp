@@ -89,7 +89,7 @@ constexpr Block kBlocks[] = {
     {50, 88, 2, 2, Prop::kStand, 0, kOnFloor},
     // A block like those that can be pushed, a plate under a pot, prison bars, a fountain and two pedestals
     {1, 0, 2, 2, Prop::kStand, 0, kOnWall},
-    {1, 2, 2, 2, Prop::kStand, 0, kOnFloor},
+    {1, 2, 2, 2, Prop::kStand, 0, kOnFloor}, {9, 2, 2, 2, Prop::kStand, 0, kOnWall},
     {56, 0, 6, 4, Prop::kBars, 0, kAnywhere},
     {28, 0, 12, 4, Prop::kStand, 0, kAnywhere},
     // Statues, tables, rocks and cauldrons, four for the floors of a kind. One of them is a hole
@@ -142,6 +142,7 @@ struct Patch {
 constexpr Patch kPatches[] = {
     {0, 0, 156, 4, Matter::kStone},
     {15, 0, 3, 3, Matter::kCloth},  // rugs
+    {9, 2, 2, 2, Matter::kVarnish},  // the stand of a globe with snow
     {56, 0, 6, 4, Matter::kIron},   // prison bars
     {70, 0, 16, 4, Matter::kWood},
     {86, 0, 34, 4, Matter::kNone},  // water, blood, bones and grass on the floor

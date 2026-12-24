@@ -4,6 +4,7 @@
 #include <iterator>
 #include <utility>
 
+#include "view/crests.h"
 #include "view/flora.h"
 #include "view/kept_floor.h"
 #include "view/rampart.h"
@@ -80,6 +81,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.is_house = model.place.is_house && model.relief.indoors;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
+            if (!grass_.empty() && is_crag(model.relief.wall_kind)) Crest(grass_).add_to(model.relief);
             props_ = std::make_unique<PropBuilder>(model.props, leaves_, sight_);
             stage_ = kAtWalls;
             return true;
@@ -96,11 +98,12 @@ bool RoomBuilder::step(const RoomModel* old) {
                 if (!around_) around_ = std::make_unique<Surroundings>(sight_);
                 if (around_->step(*props_, model.props)) return true;
             }
-            model.fires = find_fires(tiles_of(level_, model.index, model.place), model.props);
+            model.fires = find_fires(model.props);
             light_by_lava(model.lava, model.fires);
             light_by_windows(model.props, model.fires);
+            light_stalls(level_.stalls(), model.grid, model.fires);
             lay_ponds();
-            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside,
+            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside, level_.hung(),
                                                       level_.is_kept() ? Valley::kWoods - KeptFloor::kBottom : 0);
             stage_ = kMeadow;
             return true;
@@ -198,6 +201,7 @@ RoomTiles RoomBuilder::tiles_of(const Level& level, int index, const Level::Room
     tiles.is_outdoors = place.is_outdoors;
     tiles.doors = level.all_doors();
     tiles.falls = level.falls();
+    tiles.curtains = level.curtains();
     tiles.hung = level.hung();
     for (int other = 0; place.is_outdoors && other < level.rooms(); other++) {
         Level::Room room;

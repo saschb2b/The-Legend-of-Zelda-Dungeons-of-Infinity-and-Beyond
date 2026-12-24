@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/passed.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -56,9 +57,11 @@ void Storm::step(const Now& now) {
         return;
     }
     lighting_ = &now.lighting;
+    const int steps = std::clamp(now.steps, 1, 4);
     if (falls_) {
-        ahead_x_ += (static_cast<float>(now.camera.x - x_) - ahead_x_) * 0.2f;
-        ahead_y_ += (static_cast<float>(now.camera.y - y_) - ahead_y_) * 0.2f;
+        const float part = eased(0.2f, steps), each = static_cast<float>(steps);
+        ahead_x_ += (static_cast<float>(now.camera.x - x_) / each - ahead_x_) * part;
+        ahead_y_ += (static_cast<float>(now.camera.y - y_) / each - ahead_y_) * part;
     } else {
         ahead_x_ = ahead_y_ = 0;
     }
@@ -84,14 +87,14 @@ void Storm::step(const Now& now) {
     falls_ = true;
     // In a flash of lightning the drops seem to stand still.
     if (!now.lighting.flash()) {
-        // The rings go on with the pictures. Where nobody draws them, slow computers need not show slow rain.
-        const int steps = draws_rings_ ? 1 : std::clamp(now.steps, 1, 3);
-        for (int i = 0; i < steps; i++) {
+        // Slow computers need not show slow rain. A ring opens in one certain step, so the drops for it have to know which one this is.
+        for (int left = steps - 1; left >= 0; left--) {
+            sky.time = now.time - static_cast<float>(left);
             rain_.step(sky);
             drip_from_crowns(sky);
             wet_bodies(now);
+            if (draws_rings_) send_to_rings(sky);
         }
-        if (draws_rings_) send_to_rings(sky);
     }
     lighting_ = nullptr;
 }

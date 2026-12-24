@@ -20,7 +20,7 @@ inline float part_of(float value, float from, float to) { return std::clamp((val
 // Goes evenly from 0 to 1 and back, and begins and ends softly.
 struct Ease {
     float part = 0;
-    void go(bool there, float in, float out) { part = std::clamp(part + (there ? 1 / in : -1 / out), 0.0f, 1.0f); }  // in so many pictures
+    void go(bool there, float in, float out) { part = std::clamp(part + (there ? 1 / in : -1 / out), 0.0f, 1.0f); }  // in so many steps
     float soft() const { return softly(part); }
 };
 
@@ -142,7 +142,8 @@ struct Stage {
         float whirls = 0;        // and how much it turns around that place
     } edges;
     // --- The camera --------------------------------------------------------------------------------------------------
-    float near = 1;              // everything is so much larger around that place, 1 and more
+    float near = 1;              // everything is so much larger around that place, 1 and more,
+    float low = 0;               // or around one below it, at 1 on the lower edge of the picture. Then all rises, and a message has room below him
 
     void clear();
     void step_back(float part) { back = std::max(back, part); }

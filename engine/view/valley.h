@@ -18,6 +18,7 @@ struct Valley {
     static constexpr double kWoods = 1760;     // So far south something grows. Behind that only upright screens show anything, near the path,
     static constexpr double kLastTree = 1990;  // but some old trees stand there, where the flight to the hero begins,
     static constexpr double kSlopes = 1952;    // and there the ground beside the path is seen a little further.
+    static constexpr double kFromAbove = 1200;  // At the end of that flight one looks down on the trees so far south.
     // North of a row there is more and more air before everything: two thirds after so many. That is the first one where the camera rests, and
     // it is as far away from the eye everywhere.
     static constexpr double kClear = 1400, kHazy = 860, kEye = 2212;

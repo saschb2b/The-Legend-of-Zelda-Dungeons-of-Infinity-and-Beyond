@@ -18,7 +18,7 @@ namespace beyond {
 Play::Play() = default;
 Play::~Play() = default;
 
-bool Play::start(const Program& program, std::string& error) {
+bool Play::start(const Program& program, const std::string& chip, std::string& error) {
     program_ = &program;
     const Options& options = program.options;
     // The library of the game that reads controllers knows the button numbers of many devices as Windows counts them. SDL counts
@@ -46,6 +46,7 @@ bool Play::start(const Program& program, std::string& error) {
     engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, options);
     Engine& engine = *engine_;
     engine.about.version = version();
+    engine.about.chip = chip;
     program.meanwhile();
 
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.

@@ -53,6 +53,8 @@ struct RoomWindow {
     }
 };
 const RoomWindow::Shape& shape_of(RoomWindow::Style style);
+// The same as one sees it. The window of the Water Temple is that of the game, half round and wider than its light (jewel_shaders.h).
+const RoomWindow::Shape& body_of(RoomWindow::Style style);
 
 // What the rooms of a floor have. `floor` is the game's number, 0 to 13.
 RoomWindow::Style windows_on(int floor, bool is_house);

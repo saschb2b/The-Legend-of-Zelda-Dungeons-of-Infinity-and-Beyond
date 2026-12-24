@@ -4,6 +4,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 
 namespace beyond {
 
@@ -114,8 +115,10 @@ void add_boar(Modeller& to) {
 // A pale slab with a square inlay in each corner, and the mask of a devil that lies in a dark hollow of it: a high dome, two horns, eyes that glow
 // under pale brows, and a chin with two points.
 void add_mask_block(Modeller& to) {
-    const Paint pale{3, 21, Matter::kStone, 1.3}, stone{5, 8, Matter::kStone, 1.1}, shade{5, 16, Matter::kStone}, dark{1, 18, Matter::kStone, 0.9}, black{0, 12, Matter::kStone, 0.9}, red{12, 11, Matter::kGlaze, 1.3},
-        deep{12, 11, Matter::kGlaze, 0.6}, rose{14, 9, Matter::kGlaze, 1.25}, pink{16, 10.5, Matter::kGlaze, 1.2}, eye{11, 17, Matter::kCrystal, 1.5};
+    const Paint pale{4, 27, Matter::kStone, 1.3}, stone{9, 24, Matter::kStone, 1.1}, shade{5, 16, Matter::kStone}, dark{1, 18, Matter::kStone, 0.9}, black{0, 12, Matter::kStone, 0.9},
+        red = painted(PaintBox::kCarmine, Matter::kGlaze, 1.2), deep = painted(PaintBox::kCarmine, Matter::kGlaze, 0.55), rose = painted(PaintBox::kCoral, Matter::kGlaze, 1.2),
+        pink = painted(PaintBox::kBlush, Matter::kGlaze, 1.2),
+        eye{11, 17, Matter::kCrystal, 1.5};
     constexpr double kAxis = 16;
     const auto both = [](const auto& add) {
         for (const double side : {-1.0, 1.0}) add([side](double from_axis) { return kAxis + side * from_axis; }, side);

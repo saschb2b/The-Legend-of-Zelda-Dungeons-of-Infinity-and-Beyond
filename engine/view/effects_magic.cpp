@@ -11,7 +11,7 @@ namespace beyond {
 namespace {
 
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kFire{1.25f, 0.42f, 0.07f}, kSpark{1.25f, 0.92f, 0.42f}, kStone{0.64f, 0.62f, 0.60f}, kStoneGlow{1.00f, 0.80f, 0.70f};
+constexpr Colour kFire{1.25f, 0.42f, 0.07f}, kSpark{1.25f, 0.92f, 0.42f}, kStone{0.64f, 0.62f, 0.60f}, kStoneGlow{1.00f, 0.80f, 0.70f}, kPearl{0.58f, 0.51f, 0.49f};
 constexpr Colour kCanes[] = {{0.36f, 0.58f, 1.25f}, {1.25f, 0.28f, 0.34f}, {0.44f, 1.15f, 0.28f}};  // for bombs, hearts and rupees
 constexpr Colour kPowder[] = {{1.25f, 0.28f, 0.34f}, {0.36f, 0.58f, 1.25f}, {0.36f, 1.10f, 0.30f}, {1.20f, 1.20f, 1.20f}};
 
@@ -35,7 +35,7 @@ bool Effects::watch_rod_beam(Sight& sight) {
 // What flies out of a rod in the game: two balls of its light and a small star that circle around each other, and leave smaller ones behind.
 void Effects::fly_orbs(const Sight& sight, const Particle& middle, const Colour& colour, float size, float clear) {
     constexpr float kFast = 0.42f, kFar = 3.6f;
-    const float sizes[] = {4.2f * size, 2.9f * size};
+    const float sizes[] = {3.8f * size, 2.4f * size};
     const auto place = [&](int number) {
         const float turn = static_cast<float>(sight.age) * kFast + kRound * static_cast<float>(number) / 3;
         Particle one = middle;
@@ -43,18 +43,19 @@ void Effects::fly_orbs(const Sight& sight, const Particle& middle, const Colour&
         one.z += std::sin(turn) * kFar * kUpright;
         return one;
     };
-    const bool leaves = now(sight, 5);
+    const bool leaves = sight.age > 0 && now(sight, 4);  // as often as the game, whose first are far from his head, too
     for (int i = 0; i < 2; i++) {
         Particle orb = sign_of(Particle::kOrb, place(i), sizes[i], 1, colour);
         orb.torn = clear;
         show(orb);
         if (leaves) add_orb(place(i), sizes[i] * 0.9f, 15, colour, clear);
     }
-    show(sign_of(Particle::kStar, place(2), 2.8f * size, 1, colour));
-    if (leaves) add_star(place(2), 2.6f * size, 15, colour);
-    show_light(middle, 15, colour, 0.18f);
-    show_pool(middle, 27, colour, 0.16f);
-    if (sight.age == 0) add_flash(middle, 13, 9, colour, 0.30f);
+    show(sign_of(Particle::kStar, place(2), 2.4f * size, 1, colour));
+    if (leaves) add_star(place(2), 2.2f * size, 15, colour);
+    // The game has a lamp of its own on the floor below them.
+    show_light(middle, 15, colour, 0.12f);
+    show_pool(middle, 27, colour, 0.05f);
+    if (sight.age == 0) add_flash(middle, 13, 9, colour, 0.12f);
 }
 
 void Effects::fly_fire(const Sight& sight, const Particle& middle) {
@@ -64,7 +65,7 @@ void Effects::fly_fire(const Sight& sight, const Particle& middle) {
 
 // Its light tears small stones out of the floor.
 void Effects::fly_stones(const Sight& sight, const Particle& middle) {
-    fly_orbs(sight, middle, kStoneGlow, 0.62f, 0);
+    fly_orbs(sight, middle, kPearl, 0.90f, 0);
     if (now(sight, 2)) {
         Particle puff = middle;
         puff.shape = Particle::kPuff;
@@ -136,7 +137,7 @@ bool Effects::watch_cane_beam(Sight& sight) {
         star.z += std::sin(turn) * kFar * kUpright;
         return star;
     };
-    const bool leaves = now(sight, 5);  // all of them where it was
+    const bool leaves = sight.age > 0 && now(sight, 4);  // all of them where it was
     for (int i = 0; i < kStars; i++) {
         Particle star = star_at(i);
         star.turn = i % 2 ? kRound / 8 : 0;

@@ -43,8 +43,8 @@ public:
 
     Lighting(World& world, const RoomModels& rooms);
 
-    // Before a picture with its upper left corner here. `time` counts the pictures.
-    void update(double x, double y, int64_t time, const Stage& stage);
+    // Before a picture with its upper left corner here. `time` counts the steps, and so many have passed since the last picture.
+    void update(double x, double y, int64_t time, const Stage& stage, int passed = 1);
     void clear();  // the next picture has nothing in common with this one
     // Before that for a camera that sees the sky (TiltedCamera::low). There the moon and lightning stand behind the castle.
     void see_from(double low) { low_ = static_cast<float>(low); }
@@ -113,9 +113,9 @@ public:
 
 private:
     const Value* global(Name name) const;
-    void update_night(int64_t time);
+    void update_night(int64_t time, int passed);
     Mood kind_of_mood(int room, int floor) const;
-    void update_room(const RoomModel& model, int floor, const Stage& stage);
+    void update_room(const RoomModel& model, int floor, const Stage& stage, int passed);
     void mix_moods(double x, double y);
     Sun sun_of(const RoomModel& model) const;
     void add_lamps(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage);

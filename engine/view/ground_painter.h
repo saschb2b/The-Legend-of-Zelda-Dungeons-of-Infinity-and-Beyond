@@ -79,7 +79,6 @@ private:
 
     bool prepare();
     void find_seen();
-    std::vector<Slab> mended(std::vector<Slab> slabs) const;
     bool make_room();
     void begin_part();
     int cost_of(int line) const;

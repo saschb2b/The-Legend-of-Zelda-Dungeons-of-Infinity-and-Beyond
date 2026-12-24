@@ -55,12 +55,14 @@ void GroundRemains::lay(const GroundPlace& here, GroundTexel& texel) const {
         const float stain = blood / (blood + dry) + 0.06f * here.rough + 0.04f * here.wide, much = soft_step(0.30f, 0.43f, stain), inside = soft_step(0.5f, 0.95f, stain);
         const float stone = std::clamp(0.70f + 0.6f * bright_of(texel), 0.75f, 1.1f);
         // It has dried from its edges, which are nearly black. On a red floor one sees it by them.
-        const Paint colour = mixed(mixed(0x4a0305, 0x860709, soft_step(0.33f, 0.50f, fresh / blood)), 0x2a0103, 0.75f * (1 - soft_step(0.46f, 0.74f, stain)));
+        const Paint colour = mixed(mixed(0x540305, 0x980709, soft_step(0.33f, 0.50f, fresh / blood)), 0x2a0103, 0.75f * (1 - soft_step(0.46f, 0.74f, stain)));
         texel.cover({colour.red * stone, colour.green * stone, colour.blue * stone}, 0.97f * much);
         texel.high += (std::max(texel.high, -0.15f) - texel.high) * 0.6f * much;
-        const float gloss = here.cloth > 0 ? 0.12f : 0.34f + 0.30f * inside;
+        const float gloss = here.cloth > 0 ? 0.08f : 0.12f + 0.30f * inside;
         texel.gloss += (gloss - texel.gloss) * much;
         texel.metal *= 1 - much;
+        // A little light of its own keeps it red where the air and the lamps would turn it brown.
+        texel.glow += (0.16f - texel.glow) * much;
     }
     if (bone + line <= 0) return;
     // The black line around it stands for its shade, and inside of it for what is hollow.

@@ -66,7 +66,8 @@ void check_right() {
     }
     check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
-    check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent(), "no steps");
+    check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
+    check(read({"--every", "3", "--fast", "game"}, options, error) && options.every == 3, "a slow device: " + error);
     check(read({"--fast", "game"}, options, error) && options.counted(), "fast");
     check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted(), "mute");
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
@@ -81,7 +82,7 @@ void check_wrong() {
         {{"--data", "d", "game"}, "game"}, {{"--from", "http://example.org/a", "game"}, "https"}, {{"--data", ""}, "--data"}, {{"one", "two"}, "two"}, {{"--nonsense", "game"}, "--nonsense"}, {{"-h", "game"}, "-h"}, {{"game", "--saves"}, "--saves"},
         {{"--saves", "", "game"}, "--saves"}, {{"--screen", "1280", "game"}, "1280x960"}, {{"--screen", "0x5", "game"}, "0x5"},
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
-        {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"},
+        {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"}, {{"--every", "0", "game"}, "--every"},
         {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},

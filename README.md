@@ -21,6 +21,9 @@ Free, and it stays free. If you like it, a ★ on this repository helps other pl
 
 ## Start playing
 
+**Version 3.0 is on its way.** [Its pre-releases](docs/releases/pre-releases.md) have an HD-2D view and run on an engine of our own,
+with one file for each system. What follows here is version 2.2.4.
+
 - **Browser:** [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/). The first
   launch downloads about 100 MiB. Phones get touch controls. Saves stay in that browser.
 - **Android 7 or newer:** Install [doi-beyond-installer.apk](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest/download/doi-beyond-installer.apk)

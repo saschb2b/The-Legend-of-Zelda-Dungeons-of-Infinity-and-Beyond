@@ -75,6 +75,8 @@ constexpr Form in_hall(int width, int height, ThingShape shape) { return with_he
 const Form kFormTable[kForms] = {
     pot(0, ThingShape::kPot),
     pot(1, ThingShape::kSkull),
+    pot(2, ThingShape::kSnowmanGlobe),
+    pot(3, ThingShape::kTreeGlobe),
     plant(kFlowersFrame),
     plant(-1),
     with_height(shaped("oOrb", 14, ThingShape::kOrb, 13), 13),

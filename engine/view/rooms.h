@@ -36,7 +36,7 @@ public:
     // then: all in the picture, complete; or only the one that the player is in, perhaps an old one (RoomModel::is_old); or none, as long as nobody sees
     // them. The workshop builds all others and paints the floors.
     enum class Sure { kComplete, kPresent, kNoRoom };
-    void update(double x, double y, Sure sure = Sure::kComplete);
+    void update(double x, double y, Sure sure = Sure::kComplete, int passed = 1);  // steps since the last picture
     // Instead of that for a kept floor, which is shown as a whole: builds a portion of it. False if nothing was left to do.
     bool prepare();
     // The same for the first room of an adventure, before there is a game that has it: that is the one in the south of this floor. The first update()
@@ -143,6 +143,7 @@ public:
     bool find_foot(double x, double y, bool lower, Walls::Place& foot) const;  // the point of the floor beside such a wall
     bool find_spot(double x, double y, bool lower, Spot& spot) const;
     bool find_roof(double x, double y, Spot& spot) const;
+    bool is_dark(double x, double y) const;
     bool has_shape(ThingShape shape, double left, double foot, bool lower) const;  // whether a piece of scenery with it stands exactly there
     bool is_on_stairs(double x, double y) const;
     // How much of the main light walls and scenery keep from something that stands there, from 0 to 1. Its shadows fall so far across and

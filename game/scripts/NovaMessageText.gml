@@ -121,6 +121,38 @@ function NovaMessage_ReadRows(message, box) {
     if (box.CenterText || (name == "" && (pages == 1 || message.most_rows == 1) && !box.NovaTitle)) for (var i = 0; i < count; i++) message.rows[i].middle = true;
 }
 
+// The rows of its script that the game can still come to, and first the one where it is. oDialogueBox/Step_2 says where each of them leads
+function NovaMessage_RowsAhead(box) {
+    var script = box.Script, ahead = [box.ScriptPos];
+    for (var i = 0; i < array_length(ahead); i++) {
+        var row = ahead[i], first = 2, last = 2;
+        switch (script[# 0, row]) {
+            case DBScriptCode.End: last = 0; break;
+            case DBScriptCode.Error: first = 1; last = 1; break;
+            case DBScriptCode.IfGoto:
+            case DBScriptCode.Dialogue_YesNo: last = 3; break;
+            case DBScriptCode.Dialogue_Buy:
+            case DBScriptCode.Dialogue_ChessEnd: last = 4; break;
+        }
+        for (var column = first; column <= last; column++) {
+            var next = script[# column, row];
+            if (!array_contains(ahead, next)) array_push(ahead, next);
+        }
+    }
+    return ahead;
+}
+
+// So many lines the fullest page of a text will have that has not been said yet, broken as the game does it. What a script only makes up when
+// it comes to it may need all three
+function NovaMessage_LinesOf(text, box) {
+    if (!is_string(text)) return 3;
+    if (string_pos("\\", text) > 0) return min(3, string_count("\\", text) + 1);
+    var title = string_pos("^", text), font = draw_get_font();
+    var lines = array_length(SplitSentenceToArray(string_delete(text, 1, title), global.Font_Blue, box.SurfaceW)) + (title > 0 ? 1 : 0);
+    draw_set_font(font);
+    return min(3, lines);
+}
+
 // From the first line of a page to its last one, without the empty ones around them
 function NovaMessage_RowsOf(text, page) {
     var first = -1;

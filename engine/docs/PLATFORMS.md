@@ -61,9 +61,9 @@ The browser is different: the page there has to have a button, because only a ta
 
 | Function | |
 | --- | --- |
-| `beyond_version()` | `"2.3.0"`, or `"dev"` for a build that has no number |
+| `beyond_version()` | `"3.0.0"`, `"3.0.0-beta.2"` or `"3.0.0-rc.1"`, or `"dev"` for a build that has no number |
 | `beyond_update(action)` | `"check"`, `"install"`, `"restart"`, `"cancel"`. Returns at once |
-| `beyond_update_state()` | A struct: `state`, `message` a sentence for the player or `""`, `percent`, `installed`, `available` a version or `""`, `notes` what has changed since the installed version, newest first |
+| `beyond_update_state()` | A struct: `state`, `message` a sentence for the player or `""`, `percent`, `installed`, `available` a version or `""`, `preview` whether that one is a pre-release, `notes` what has changed since the installed version, newest first |
 
 | State | Meaning | What the player can do |
 | --- | --- | --- |
@@ -76,7 +76,9 @@ The browser is different: the page there has to have a button, because only a ta
 | `error` | The message says why, and whether trying again helps | `"check"` |
 | `elsewhere` | The message says who brings new versions instead | Nothing |
 
-- The list of releases: `https://api.github.com/repositories/1377115680/releases?per_page=100`. Drafts, previews and tags that are not `vX.Y.Z` do not count, and neither does a release without the file for this device: one that came out for other devices only is no news here. A program without a number is older than all of them.
+- A version is `X.Y.Z`. On the way to it there may be stages, `X.Y.Z-beta.N` and then `X.Y.Z-rc.N`, and nothing else. They are older than the version itself: 2.2.4 < 3.0.0-beta.2 < 3.0.0-beta.10 < 3.0.0-rc.1 < 3.0.0 < 3.0.1-beta.1. The tag of a release is its version with a `v` before it.
+- A release is a pre-release if its version has a stage or if GitHub calls it one (`prerelease`). Only a program whose own version has a stage hears of them. It gets every newer version, so from beta to beta, and in the end the release itself. All others, also a program without a number, hear only of the rest, and read nothing of the others in the notes. That is the same on every system. A player comes to the pre-releases by installing one by hand, and leaves them with the release that follows.
+- The list of releases: `https://api.github.com/repositories/1377115680/releases?per_page=100`. Drafts and other tags do not count, and neither does a release without the file for this device: one that came out for other devices only is no news here. A program without a number is older than all of them.
 - `notes` is text with characters from space to `~`, at most 60,000 of them. Of Markdown it keeps two signs, so that the page can show what they mean: a heading begins with `## `, a point of a list with `- `. Links are their text, pictures are gone. Each release begins with its number, `# 2.4.0`. One that says nothing is left out.
 - Handhelds, Windows and Linux: the package of this platform is loaded, its length and SHA-256 are compared with what GitHub's list says (`digest`), and the program inside is written beside the running one as `PROGRAM.update`. Then it has to prove that it starts here at all: it is run once, unseen, with `--version`. After `"restart"` and the end of the game it takes the place of the old one in one step, and starts with the same command line. If anything fails before that, nothing has changed. The original does not have to be loaded again. On Windows the old one is called `PROGRAM.old` until the next start.
 - A connection that breaks is taken up again three times where it stopped, like that of the original.
@@ -146,7 +148,7 @@ The names of the files, and those of the programs inside, are part of the progra
 
 | Platform | File of a release | Inside |
 | --- | --- | --- |
-| Handhelds with PortMaster | `Dungeons-of-Infinity-and-Beyond-vX.Y.Z-Patch-Installer.zip` | `zeldadoi-beyond-installer/beyond.aarch64`, start script, what versions up to 2.2.4 need to update to it |
+| Handhelds with PortMaster | `Dungeons-of-Infinity-and-Beyond-vX.Y.Z-Patch-Installer.zip`, with the stage behind the number if there is one | `zeldadoi-beyond-installer/beyond.aarch64`, start script, what versions up to 2.2.4 need to update to it |
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | `Dungeons of Infinity and Beyond.exe` |
 | Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.zip` | `Dungeons of Infinity and Beyond` |
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | One app |
@@ -161,4 +163,4 @@ What differs in the build:
 - Windows: the program has no console. If it is started from one, what it has to say goes there, otherwise only into `log.txt`.
 - Android: 64-bit ARM and x86-64, Android 7 or newer, pages of 16 KiB. CMake makes `libmain.so` with the NDK's toolchain file and an SDL2 that was built the same way, but with `-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL"`, because SDL asks for no such pages itself, and because it would offer its copy of the C++ library to ours. Both are stripped for the app (118 MB with everything for a debugger, 13 MB without). It has these two libraries, SDL's Java classes, those of `engine/android/`, whose `GameActivity` is the only activity, the permissions `INTERNET` and `VIBRATE`, and the file `beyond.pack` in its assets. An app for Android 16 or newer (target 36) only hears the key for going back with `android:enableOnBackInvokedCallback="false"`. A trial can start the program with options: it gets the words of `<meta-data android:name="arguments" android:value="--time"/>` in the manifest's `<application>`.
 - The app on Android goes along with the hand, also when the player has locked the rotation: `android:screenOrientation="fullSensor"`. Many keep that lock on, and with it a phone that is held across would show the small picture of an upright one. SDL asks for `fullUser` when it opens the window, so `GameActivity` answers for it (`setOrientationBis`). `android:configChanges` has to name all that can change while the game runs, `assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode`: what is missing there ends the app. `density` changes when a phone is unfolded, `assetsPaths` when a new wallpaper brings other colours.
-- `-DBEYOND_PACK=FILE` puts the packed additions into the program, `-DBEYOND_VERSION=X.Y.Z` its number. Without them it looks for `beyond.pack` and calls itself `dev`. The pack is made before (`tools/additions.py`), and the scripts in the program and the additions in the pack have to come from the same `game/`.
+- `-DBEYOND_PACK=FILE` puts the packed additions into the program, `-DBEYOND_VERSION=X.Y.Z` its number, with its stage if it has one. CMake stops at a number that the program could not read. Without them it looks for `beyond.pack` and calls itself `dev`. The pack is made before (`tools/additions.py`), and the scripts in the program and the additions in the pack have to come from the same `game/`.

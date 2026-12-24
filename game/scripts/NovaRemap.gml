@@ -71,8 +71,14 @@ function NovaRemap_Custom(device) {
     return false;
 }
 
-// A button that another action already uses swaps the two, so no action is left without one. Answers what is said about it.
 function NovaRemap_Assign(verb, binding, device) {
+    var moved = NovaRemap_Swap(verb, binding, device);
+    User_SaveControls();
+    return moved;
+}
+
+// A button that another action already uses swaps the two, so no action is left without one. Answers what is said about it.
+function NovaRemap_Swap(verb, binding, device) {
     var profile = NovaRemap_Profile(device);
     var previous = input_binding_get(verb, 0, 0, profile);
     var moved = "";
@@ -83,12 +89,13 @@ function NovaRemap_Assign(verb, binding, device) {
         moved = " " + items[i].label + " took its old " + NovaRemap_Noun(device) + ".";
     }
     input_binding_set(verb, binding, 0, 0, profile);
-    User_SaveControls();
+    NovaPage_Forget();
     return moved;
 }
 
 function NovaRemap_Reset(device) {
     input_profile_reset_bindings(NovaRemap_Profile(device));
+    NovaPage_Forget();
     User_SaveControls();
 }
 
@@ -97,16 +104,20 @@ function NovaRemap_Notice(state, text) {
     state.notice_time = current_time;
 }
 
+// The buttons, or the keys, that an action can be put on
+function NovaRemap_Choices(device) {
+    if (device == Input_Index.Gamepad) return [gp_face1, gp_face2, gp_face3, gp_face4, gp_start, gp_shoulderl, gp_shoulderr, gp_shoulderlb, gp_shoulderrb, gp_stickl, gp_stickr];
+    return [vk_left, vk_right, vk_up, vk_down, vk_control, vk_alt, vk_shift, vk_space, vk_enter, vk_home, vk_end, vk_pageup, vk_pagedown, vk_insert, vk_delete,
+        188, 190, 220, 222, 189, 187, 186, // , . \ ' - = ;
+        vk_f1, vk_f2, vk_f3, vk_f4, vk_f5, vk_f6, vk_f7, vk_f8, vk_f9, vk_f10, vk_f12, // F11 is for the full screen
+        vk_numpad0, vk_numpad1, vk_numpad2, vk_numpad3, vk_numpad4, vk_numpad5, vk_numpad6, vk_numpad7, vk_numpad8, vk_numpad9, vk_decimal, vk_divide, vk_multiply, vk_subtract, vk_add,
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+}
+
 // Waits for a button
 function NovaRemap_Begin(state) {
-    if (state.device == Input_Index.Gamepad) input_binding_scan_params_set([gp_axislh, gp_axislv, gp_axisrh, gp_axisrv, gp_padl, gp_padr, gp_padu, gp_padd],
-        [gp_face1, gp_face2, gp_face3, gp_face4, gp_start, gp_shoulderl, gp_shoulderr, gp_shoulderlb, gp_shoulderrb, gp_stickl, gp_stickr]);
-    else input_binding_scan_params_set([],
-        [vk_left, vk_right, vk_up, vk_down, vk_lcontrol, vk_rcontrol, vk_lalt, vk_ralt, vk_space, vk_shift, vk_enter, vk_home, vk_end, vk_pageup, vk_pagedown, vk_insert, vk_delete,
-         188, 190, 220, 222, 189, 187, 186, // , . \ ' - = ;
-         vk_f1, vk_f2, vk_f3, vk_f4, vk_f5, vk_f6, vk_f7, vk_f8, vk_f9, vk_f10, vk_f12, // F11 is for the full screen
-         vk_numpad0, vk_numpad1, vk_numpad2, vk_numpad3, vk_numpad4, vk_numpad5, vk_numpad6, vk_numpad7, vk_numpad8, vk_numpad9, vk_decimal, vk_divide, vk_multiply, vk_subtract, vk_add,
-         "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
+    var ignored = state.device == Input_Index.Gamepad ? [gp_axislh, gp_axislv, gp_axisrh, gp_axisrv, gp_padl, gp_padr, gp_padu, gp_padd] : [];
+    input_binding_scan_params_set(ignored, NovaRemap_Choices(state.device));
     state.capture = true;
     state.notice = "";
     global.NovaRemapState = state;
@@ -128,6 +139,7 @@ function NovaRemap_Success(binding) {
     var item = NovaRemap_Items(state.device)[state.bind_focus];
     var moved = NovaRemap_Assign(item.verb, binding, state.device);
     NovaRemap_End(state);
+    state.chosen = true;
     NovaRemap_Notice(state, item.label + " changed." + moved);
     audio_play_sound(Sound_TextDone, 1, false);
 }
@@ -169,6 +181,11 @@ function NovaRemap_Step(state, close, confirm, vertical, reset) {
             NovaRemap_Notice(state, "Cancelled.");
             audio_play_sound(Sound_Throw, 1, false);
         }
+        return false;
+    }
+    if (state.chosen) { // by a button that means nothing else in this step, and an ALT nothing when it is let go
+        state.chosen = false;
+        global.NovaAltTime = -10000;
         return false;
     }
     var item = NovaRemap_Items(state.device)[state.bind_focus];

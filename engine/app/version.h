@@ -3,7 +3,7 @@
 
 namespace beyond {
 
-// "2.3.0", or "dev" for a build without a number (-DBEYOND_VERSION=X.Y.Z).
+// "3.0.0", "3.0.0-beta.2" or "3.0.0-rc.1", or "dev" for a build without a number (-DBEYOND_VERSION=…).
 const char* version();
 
 }  // namespace beyond

@@ -4,15 +4,17 @@
 #include <cmath>
 #include <limits>
 
+#include "view/falls.h"
 #include "view/figure_page.h"
 #include "view/kinds.h"
+#include "view/rows.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
 
 namespace {
-constexpr double kPiece = 32;     // rows of scenery that are blurred alike
-constexpr double kFarPiece = 64;  // and of the forest around the title's rooms, where nobody looks for a row (ShaderSet::has_rows)
+constexpr int kPiece = 32;     // rows of scenery that are blurred alike
+constexpr int kFarPiece = 64;  // and of the forest around the title's rooms, where nobody looks for a row (ShaderSet::has_rows)
 }  // namespace
 
 void Standing::begin(const Frame& frame, const Canvases& canvases) {
@@ -43,11 +45,13 @@ void Standing::draw(const Frame& frame, int level, RoomModels::Which which, Grou
     if (is_outside) fog_.begin(frame);
     const bool is_floor = is_outside || level == kLevelLower;
     if (is_floor) fires_.begin(frame, !is_outside, which);
+    const Falls* const falls = level == kLevelLower ? frame.falls : nullptr;
+    double landed = -kInfinity, landing = falls ? falls->next(which, landed) : kInfinity;
     each_from_the_back(frame.stands, level, which, [&](double from, double to) {
         // What flies is in front of all whose foot is not further south, as things are.
         for (;;) {
             const double air = air_.next() + kBefore, fog = is_outside ? fog_.next() : kInfinity, burning = is_floor ? fires_.next() : kInfinity;
-            const double next = std::min({air, fog, fire, burning});
+            const double next = std::min({air, fog, fire, burning, landing});
             if (next >= to) break;
             const double until = std::max(from, next);
             draw_scenery(frame, which, groups, from, until);
@@ -55,12 +59,20 @@ void Standing::draw(const Frame& frame, int level, RoomModels::Which which, Grou
             if (next == fire) {
                 torches.draw(graphics_, shaders_, frame.camera, frame.time);
                 fire = kInfinity;
+            } else if (next == landing) {
+                look_at(frame, frame.camera.ground());
+                graphics_.set_filter(true);
+                graphics_.set_blend_factors(2, 6, 1, 2);
+                falls->draw_next(frame, which, landed);
+                graphics_.set_filter(false);
+                landed = landing;
+                landing = falls->next(which, landed);
             } else if (next == burning) {
                 fires_.draw(frame);
             } else if (next == fog) {
                 fog_.draw(frame);
             } else {
-                air_.draw(frame, std::min({to, fog, fire, burning}) - kBefore);
+                air_.draw(frame, std::min({to, fog, fire, burning, landing}) - kBefore);
             }
             from = until;
         }
@@ -167,20 +179,17 @@ void Standing::draw_scenery(const Frame& frame, RoomModels::Which which, Groups 
     from = std::max(from, first - Props::kDeepest);
     to = std::min(to, frame.camera.south() + 96);
     const bool among_trees = canvases_.grove && which == RoomModels::kPlain && groups.last == Props::kOnUpper;
-    const double piece = shaders_.has_rows() ? kPiece : among_trees ? kFarPiece : 0;
-    while (from < to) {
-        const double until = piece > 0 ? std::min((std::floor(std::max(from, first) / piece) + 1) * piece, to) : to;
-        if (among_trees) draw_among_trees(frame, which, groups, from, until);
-        else draw_groups(frame, which, groups, from, until);
-        from = until;
-    }
+    each_row(from, to, shaders_.has_rows() ? kPiece : among_trees ? kFarPiece : 0, first, [&](double row_from, double row_to) {
+        if (among_trees) draw_among_trees(frame, which, groups, row_from, row_to);
+        else draw_groups(frame, which, groups, row_from, row_to);
+    });
 }
 
 // Row by row, as they stand behind each other. What follows on its own kind goes together with it.
 void Standing::draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to) {
     Grove& grove = *canvases_.grove;
     const float mark = row_of(frame, frame.camera.x + frame.camera.width() / 2, (from + to) / 2, 0);
-    enum What { kNone, kOthers, kTrees };
+    enum What { kNone, kOthers, kTrees, kNearTrees };
     struct Run {
         What what = kNone;
         double from = 0, to = 0;
@@ -189,17 +198,15 @@ void Standing::draw_among_trees(const Frame& frame, RoomModels::Which which, Gro
         if (run.what == kNone) return;
         // Blades that stand further back come before them.
         draw_meadow(frame, which, run.from - Meadow::kInFront);
-        if (run.what == kOthers) {
-            draw_groups(frame, which, groups, run.from, run.to);
-            return;
-        }
+        if (run.what == kOthers) draw_groups(frame, which, groups, run.from, run.to);
+        if (run.what == kNearTrees) draw_near_trees(frame, which, run.from, run.to, mark);
+        if (run.what != kTrees) return;
         use(frame, kNothing);
         grove.draw(frame, run.from, run.to, mark);
-        draw_near_trees(frame, which, run.from, run.to, mark);
     };
     const auto go_on = [&](What what, double row_from, double row_to) {
         // Models of trees come one row after the other as well.
-        const bool has_models = what == kTrees ? grove.near_trees() > 0 : rooms_.has_props(Props::kReachingUp, which, row_from, row_to, Props::kPlants);
+        const bool has_models = what == kOthers && rooms_.has_props(Props::kReachingUp, which, row_from, row_to, Props::kPlants);
         if (what != run.what || has_models) {
             draw_run();
             run = {what, row_from, row_to};
@@ -214,21 +221,19 @@ void Standing::draw_among_trees(const Frame& frame, RoomModels::Which which, Gro
         }
         return false;
     };
-    for (double row = from, next = from; row < to; row = next) {
-        next = std::min((std::floor(row / kTile) + 1) * kTile, to);
-        if (has_others(row, next)) go_on(kOthers, row, next);
-        if (grove.has(row, next)) go_on(kTrees, row, next);
-    }
+    each_row(from, to, kTile, [&](double row_from, double row_to) {
+        if (has_others(row_from, row_to)) go_on(kOthers, row_from, row_to);
+        if (grove.has(row_from, row_to)) go_on(kTrees, row_from, row_to);
+        if (grove.near_trees() > 0 && rooms_.has_props(Props::kNearTrees, which, row_from, row_to, Props::kPlants)) go_on(kNearTrees, row_from, row_to);
+    });
     draw_run();
 }
 
 // The game's own, which take the place of others (grove.h).
 void Standing::draw_near_trees(const Frame& frame, RoomModels::Which which, double from, double to, float mark) {
-    const float there = canvases_.grove->near_trees();
-    if (there <= 0 || !rooms_.has_props(Props::kNearTrees, which, from, to, Props::kPlants)) return;
     use(frame, kPlants);
     graphics_.set_alpha_mark(mark);
-    put(graphics_, "There", there);
+    put(graphics_, "There", canvases_.grove->near_trees());
     draw_kind(frame, which, Props::kNearTrees, Props::kPlants, from, to);
     put(graphics_, "There", 1.0f);
     graphics_.set_blend_factors(2, 6, 1, 2);
@@ -268,18 +273,15 @@ void Standing::draw_group(const Frame& frame, RoomModels::Which which, Props::Gr
         run.to = row_to;
     };
     const bool grows = (group == Props::kOnLower || group >= Props::kOnUpper) && has_meadow(frame, which, to - Meadow::kInFront);
-    const bool has_rows = grows || (plants && bodies);
-    for (double row_from = from, row_to = from; row_from < to; row_from = row_to) {
-        const double tile = std::floor(row_from / kTile);
-        row_to = has_rows ? std::min((tile + 1) * kTile, to) : to;
+    each_row(from, to, grows || (plants && bodies) ? kTile : 0, [&](double row_from, double row_to) {
         const bool has_plants = plants && rooms_.has_props(group, which, row_from, row_to, Props::kPlants), has_bodies = bodies && rooms_.has_props(group, which, row_from, row_to);
         if (grows && (has_plants || has_bodies) && has_meadow(frame, which, row_from - Meadow::kInFront)) go_on(kMeadow, row_from, row_from - Meadow::kInFront);
         // Every second row begins with the other kind, so that half as many pieces are enough.
-        const bool bodies_first = std::fmod(tile, 2) > 0;
+        const bool bodies_first = std::fmod(std::floor(row_from / kTile), 2) > 0;
         if (has_bodies && bodies_first) go_on(kScenery, row_from, row_to);
         if (has_plants) go_on(kPlants, row_from, row_to);
         if (has_bodies && !bodies_first) go_on(kScenery, row_from, row_to);
-    }
+    });
     draw_run();
     if (!marks || !bodies) return;
     use(frame, kScenery);
@@ -339,9 +341,13 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
         put(graphics_, "Floor", group != Props::kOnLower ? 0 : kLowerFloor);
         if (kind == Props::kPlants) put(graphics_, "Level", group == Props::kOnWalls ? 0.0f : 1.0f);
         put_veil((from + to) / 2);
-        const auto draw = [&](const Props::Range& part) { graphics_.draw_mesh(room.props_mesh, part.first, part.count, look.picture(kind)); };
+        const auto draw = [&](const Props::Range& part, float there) {
+            if (there < 1) put(graphics_, "There", there);
+            graphics_.draw_mesh(room.props_mesh, part.first, part.count, look.picture(kind));
+            if (there < 1) put(graphics_, "There", 1.0f);
+        };
         if (canvases_.grove && kind == Props::kPlants) canvases_.grove->each_seen(range, draw);
-        else draw(range);
+        else draw(range, 1);
     }, kind);
 }
 

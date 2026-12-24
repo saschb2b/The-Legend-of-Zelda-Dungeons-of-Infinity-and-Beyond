@@ -7,24 +7,11 @@
 
 enum NovaNote { Text, Version, Heading, Point, More } // a line of the notes: More is the rest of a point
 
-// "v2.3.0". A build that is no release has no number and is called "dev".
+// "v3.0.0", or "v3.0.0-beta.2" on the way there. A build that is no release has no number and is called "dev".
 global.NovaVersion = beyond_version();
 if (global.NovaVersion != "dev") global.NovaVersion = "v" + global.NovaVersion;
 
-// Small beside the hints of the title and of the main menu
-function NovaVersion_Draw(px, py, alpha, color) {
-    draw_set_alpha(alpha);
-    draw_set_font(global.MenuFont_Innactive);
-    draw_set_halign(fa_left);
-    draw_set_valign(fa_middle);
-    draw_set_color(color);
-    draw_text_transformed(px, py, global.NovaVersion, 0.75, 0.75, 0);
-    draw_set_valign(fa_top);
-    draw_set_color(c_white);
-    draw_set_alpha(1);
-}
-
-// `now` is what the program says: state, message, percent, installed, available, notes
+// `now` is what the program says: state, message, percent, installed, available, preview, notes
 function NovaUpdate_State() { return {open: false, page: 0, notes: "", pages: [[]], now: beyond_update_state()}; }
 
 function NovaUpdate_Open() {
@@ -52,7 +39,7 @@ function NovaUpdate_Step(close) {
     }
     if (state == "available") {
         NovaUpdate_WrapNotes();
-        var turn = (input_check_pressed("nova_bag_next") || input_check_pressed("right")) - (input_check_pressed("nova_bag_previous") || input_check_pressed("left"));
+        var turn = (NovaPage_Pressed("nova_bag_next") || input_check_pressed("right")) - (NovaPage_Pressed("nova_bag_previous") || input_check_pressed("left"));
         Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);
     }
     if (!input_check_pressed("menu_input")) return;
@@ -138,12 +125,8 @@ function NovaUpdate_Draw() {
     NovaUI_Panel(menu.left, menu.top, menu.width, 40);
     var available = Update.now.available;
     var py = menu.top + (available == "" ? 13 : 6);
-    NovaUI_Text(left, py, "Installed", 0.9, NovaQuiet);
-    NovaUI_Text(left + 56, py - 1, Update.now.installed, 1, c_white);
-    if (available != "") {
-        NovaUI_Text(left, py + 15, "Available", 0.9, NovaQuiet);
-        NovaUI_Text(left + 56, py + 14, available, 1, NovaGold);
-    }
+    NovaUpdate_DrawVersion(left, py, "Installed", Update.now.installed, string_pos("-", Update.now.installed) > 0, c_white);
+    if (available != "") NovaUpdate_DrawVersion(left, py + 15, "Available", available, Update.now.preview, NovaGold);
     // The program says something here where it cannot install a version by itself
     var opens_page = state == "available" && Update.now.message != "";
     if (opens_page) {
@@ -165,16 +148,23 @@ function NovaUpdate_Draw() {
     NovaMenu_Hints(prompts);
 }
 
+// One on the way to a release says so behind its number
+function NovaUpdate_DrawVersion(px, py, name, number, preview, color) {
+    NovaUI_Text(px, py, name, 0.9, NovaQuiet);
+    NovaUI_Text(px + 56, py - 1, number, 1, color);
+    if (preview) NovaUI_Text(px + 56 + NovaUI_TextWidth(number) + 8, py, "Pre-release", 0.9, NovaQuiet);
+}
+
 function NovaUpdate_DrawNotes(left, right, py) {
     NovaUpdate_WrapNotes();
     NovaUI_Text(left, py, "What's new", 1.1, NovaGold);
     var pages = NovaUpdate_Pages();
     if (pages > 1) {
-        var next = NovaBinding("nova_bag_next");
+        var next = NovaPage_Binding("nova_bag_next");
         var px = right - NovaUI_GlyphWidth(next, 15);
         NovaUI_Glyph(next, px, py + 8, 15);
         NovaUI_Text(px - 22, py + 1, string(Update.page + 1) + " / " + string(pages), 0.9, NovaCream, 0.5);
-        var previous = NovaBinding("nova_bag_previous");
+        var previous = NovaPage_Binding("nova_bag_previous");
         NovaUI_Glyph(previous, px - 44 - NovaUI_GlyphWidth(previous, 15), py + 8, 15);
     }
     var lines = Update.pages[Update.page];

@@ -32,6 +32,18 @@ float brightness_of(const Frame& frame, const Stand& stand) {
     return 1 + frame.stage.brought_out * (1 / std::max(frame.lighting.shown_at(stand.middle, stand.spot.y), kDarkest) - 1);
 }
 
+// The flat picture lies over black, and where something in it is only half there, that shines through. So a ghost is darker there than what is
+// behind him, and that is how one knows him. How much denser and how much darker he has to be here for that.
+struct Ghost {
+    float denser = 1, darker = 1;
+};
+Ghost ghost_of(const Frame& frame, const Stand& stand) {
+    const float cover = stand.figure.seen;
+    if (stand.instance == 0 || stand.instance != frame.stage.found || cover <= 0.02f || cover >= 1) return {};
+    const float kept = cover * cover + 1 - cover, covers = 1 - kept * (1 - cover);
+    return {covers / cover, kept * cover / covers};
+}
+
 // Nobody gets lost in the haze at the far end.
 float clearness(const Frame& frame, const Stand& stand) {
     const double row = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z).y / frame.camera.height();
@@ -78,6 +90,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     const double fine = figure.fine, half = frame.camera.width() / 2, aside = std::clamp((half - foot.x) / half, -1.0, 1.0) * kPull;
     const Density dense{static_cast<float>(foot.size / fine) * frame.density.across, static_cast<float>(foot.size / fine) * frame.density.down};
     const float shade = shade_at(frame, stand);
+    seen *= ghost_of(frame, stand).denser;
     look_at(graphics_, frame.camera, frame.camera.standing(stand.spot));
     graphics_.set_filter(true);
     graphics_.set_blend_factors(2, 6, 1, 2);
@@ -189,7 +202,7 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     const FigureMatter matter = matter_of(stand);
     const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
-    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) : 1;
+    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(frame, stand).darker : 1;
     if (card) {
         constexpr float kEdge = 0.62f;
         put(graphics_, "Grey", plain ? 0 : matter.grey);

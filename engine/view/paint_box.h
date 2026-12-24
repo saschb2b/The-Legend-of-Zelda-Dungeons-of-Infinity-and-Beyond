@@ -32,6 +32,8 @@ public:
         kCoal, kSootyStone, kMossyStone,                            // and what lies in the strong light of a fire, which makes green olive
         kNeonPink, kNeonTeal,                                       // glass tubes with light in them
         kWarmCream, kDimGlow,                                       // the light parts of the fronts of houses, and what glows softly behind a window
+        kReed, kDarkReed, kPaleReed, kMossStone, kPaleMossStone,    // the hut in the south
+        kCarmine, kCoral, kBlush,                                   // the masks beside the last way, lighter than drawn: little light gets there
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
         kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
         kColours = kWalls + WallStones::kKinds * kTones

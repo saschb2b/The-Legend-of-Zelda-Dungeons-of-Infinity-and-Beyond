@@ -18,7 +18,7 @@ public:
 
     void open(bool full) { full_ = full; }  // or coarser, and plants without every leaf, but nets that show pictures of them (plants.h)
     void close();
-    void enter(int floor);  // Each has plants of its own.
+    void enter(int floor, int64_t pictures);  // Each has plants of its own. So many pictures there were up to now.
     // Gives all that can be seen a place on that canvas and draws their pictures on the target, a canvas of their own that has none of the rows
     // above those places. What has the same picture as before stays there. What finds no place any more stands like a card.
     void lay(std::vector<Stand>& stands, const TiltedCamera& camera, KeptCells& kept);
@@ -45,6 +45,7 @@ private:
         uint32_t seen = 0;                      // so many of its first faces the camera sees
         uint32_t solid = 0, solid_from = 0;     // those that throw a shadow
         uint32_t mirrored = 0, mirrored_from = 0;  // and those that a floor below it shows
+        uint32_t flakes_from = 0;                  // of a globe with snow: what sinks in it (snow_globes.h). 0: none
         std::vector<SolidFaces::Foot> feet;
     };
     int model_of(const Stand& stand);
@@ -58,6 +59,7 @@ private:
 
     bool full_ = true;
     int floor_ = -1;             // whose plants the models are (flora.h)
+    int64_t pictures_ = 0;
     std::vector<Model> models_;  // of all forms that have been seen
     int height_ = 0;
     int paint_ = 0;              // the picture of what chests are painted with

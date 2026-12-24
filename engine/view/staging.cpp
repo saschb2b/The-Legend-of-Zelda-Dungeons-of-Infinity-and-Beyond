@@ -15,7 +15,7 @@ namespace {
 constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro", "oFrog", "oDialogueBox", "oCastleWallDoor",
                                     "oItem_Treasure", "oTreasureLarge", "oItem", "oEnemyTrap", "oCrystalSwitch", "oWarp", "oCursed",
                                     "oFairy_Health", "oTorch", "oBoss_Armos_C", "oBoss_Armos", "oBoss_Armos_Explosion", "oBossHeartCrystal",
-                                    "oItem_HeartPiece", "oItem_Crystal", "oSaveTent", "oSaveTentFire", "oFairy_Queen", "oRender",
+                                    "oItem_HeartPiece", "oItem_Crystal", "oSaveTent", "oSaveTentFire", "oSave", "oFairy_Queen", "oRender",
                                     "oBoss_Lanmola_C", "oBoss_Lanmola", "oBoss_Lanmola_Dirt1", "oBoss_Lanmola_Dirt2", "oBoss_Lanmola_DirtSplash",
                                     "oBoss_Moldorm", "oBoss_Aghanim", "oAghanim_End", "oCrystalEnd", "oFinalBossGate", "oGem", "oWaterSplash", "oZora",
                                     "oVillager_Zelda", "oVillager_King", "oNPC_OldLady", "oPrisoner", "oDeadGuy", "oHeartGuy", "oHungryGuy", "oNPC",
@@ -42,6 +42,7 @@ Staging::Staging(World& world, const RoomModels& rooms) : world_(world), rooms_(
 
 void Staging::clear() {
     stage_.clear();
+    steps_ = -1;
     arrives_ = hurt_ = lives_ = near_frog_ = talks_ = shines_ = storm_ = strikes_ = {};
     walked_ = 0;
     near_ = held_ = relief_ = {};
@@ -63,7 +64,7 @@ void Staging::clear() {
     gate_ = peace_ = {};
     gate_hits_ = 0;
     struck_ = 1000;
-    dusk_ = night_ = wishes_ = gives_ = {};
+    dusk_ = night_ = camp_ = wishes_ = gives_ = {};
     under_sky_ = last_floor_ = -1;
     blinded_ = dims_ = greets_ = rises_ = listens_ = remembers_ = dreams_ = plays_ = {};
     star_ = {};
@@ -73,6 +74,13 @@ void Staging::clear() {
 }
 
 void Staging::update(bool jumped) {
+    constexpr int64_t kMostSteps = 8;  // after a long wait nothing has to catch up
+    const int64_t passed = steps_ < 0 || jumped ? 1 : std::clamp<int64_t>(world_.steps_taken - steps_, 0, kMostSteps);
+    steps_ = world_.steps_taken;
+    for (int64_t i = 0; i < passed; i++) go_on(jumped);
+}
+
+void Staging::go_on(bool jumped) {
     time_++;
     if (jumped && !find(kDeath)) hurt_ = {};
     stage_.clear();

@@ -18,69 +18,87 @@ Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.75) { retu
 // Its grain runs from below to above.
 Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 0.75, kGrownUp); }
 
-// Water that has stood in wood for long: dark, and it shines where the light falls on its small waves.
-void add_still_water(Modeller& to, double left, double top, double right, double bottom, double z) {
-    to.surface(to.is_fine() ? 16 : 8, to.is_fine() ? 12 : 6, painted(Box::kDarkSlate, Matter::kGlass, 0.5, 1), [&](double across, double below) {
-        const double x = left + (right - left) * across, y = top + (bottom - top) * below;
-        return Vector{x, y, z + 0.10 * std::sin(y * 2.1 + std::sin(x * 0.5) * 1.6) + 0.05 * std::sin(x * 0.9 + y * 0.7)};
+// Water in a frame of wood: as blue as nothing else in the village, and darker where its frame throws a shade on it. It glows a little like a
+// crystal, for the warm light of the evening would take its blue away.
+void add_still_water(Modeller& to, const Dot& from, const Dot& till, double z) {
+    to.surface(1, 1, painted(Box::kDeepWater, Matter::kCrystal, 0.48, 1), [&](double across, double below) { return Vector{from.x + (till.x - from.x) * across, from.y + (till.y - from.y) * below, z - 0.2}; });
+    to.surface(to.is_fine() ? 16 : 8, to.is_fine() ? 10 : 5, painted(Box::kDeepWater, Matter::kCrystal, 0.84, 1), [&](double across, double below) {
+        const double x = from.x + 1.4 + (till.x - from.x - 2.8) * across, y = from.y + 2.2 + (till.y - from.y - 2.2) * below;
+        return Vector{x, y, z + 0.09 * std::sin(y * 2.1 + std::sin(x * 0.5) * 1.6) + 0.05 * std::sin(x * 0.9 + y * 0.7)};
     });
 }
 
-// Boards around a long trough on four feet
-void add_trough(Modeller& to, int seed) {
-    const Paint light = wood(Box::kStraw), board = wood(Box::kBrown), dark = wood(Box::kBark), deep = wood(Box::kHollow, 1, 0.8);
-    for (const double y : {10.0, 20.4}) {
-        for (const double x : {4.4, 24.8}) to.tapered({x - 0.4, y - 0.4, x + 3.2, y + 2.4, 0}, {x, y, x + 2.8, y + 2, 5}, 0.6, dark);
+// A broad frame around a trough with a keel, on two feet
+void add_trough(Modeller& to, int) {
+    const Paint light = wood(Box::kTan, 0.96), inside = wood(Box::kDark, 0.95), edge = wood(Box::kBlack, 1.1), keel = wood(Box::kOlive, 0.92), dark = wood(Box::kBark, 0.9), foot = upright(Box::kStraw, 1.02);
+    constexpr double kHigh = 11.8, kFront = 22.8;
+    for (const double x : {3.6, 23.8}) to.block({x, 8.6, 0}, {x + 4.6, 11, 5}, 0.6, dark);
+    to.tapered({4, 10.6, 28, 21, 2.4}, {1.8, 9, 30.2, 22.2, 8.8}, 1, dark);
+    Modeller front = to.upright({0, kFront - 0.8, 0});
+    front.plate({{1.8, -9.8}, {30.2, -9.8}, {30, -7}, {27.6, -4.4}, {4.4, -4.4}, {2, -7}}, {16, -7}, -0.8, 0.2, 0.4, keel);
+    for (const double x : {3.8, 24.0}) {
+        front.block({x - 0.5, -8, -1.4}, {x + 4.7, 0, 0.5}, 0.6, dark);
+        front.block({x + 0.3, -7.4, 0}, {x + 3.9, -0.6, 1}, 0.5, foot);
     }
-    to.tapered({3, 9.6, 29, 21.6, 3.6}, {1.6, 8.6, 30.4, 22.4, 9.6}, 0.8, dark);
-    // Two boards on its long side, held by straps
-    Modeller front = to.upright({0, 22.4, 0});
-    front.block({1.8, -9.6, -0.6}, {30.2, -7, 0.5}, 0.5, board);
-    front.block({2.4, -6.8, -1.2}, {29.6, -4.2, 0.1}, 0.5, wood(Box::kBark, 1.1));
-    for (const double x : {5.6 + chance(seed, 0, 41), 24.4 - chance(seed, 0, 42)}) front.block({x, -10, -0.6}, {x + 2, -3.8, 1}, 0.4, light);
-    to.block({4, 11, 9}, {28, 20, 9.7}, 0.2, deep);
-    to.block({0.8, 7.8, 9.2}, {31.2, 10.8, 12}, 0.8, light);
-    add_still_water(to, 3.4, 10.6, 28.6, 20.6, 10.2);
-    to.block({0.9, 9.6, 9.2}, {3.7, 21.6, 11.9}, 0.8, board);
-    to.block({28.3, 9.6, 9.2}, {31.1, 21.6, 11.9}, 0.8, board);
-    to.block({0.6, 20.2, 9.2}, {31.4, 23, 12.1}, 0.8, light);
+    to.block({2.8, 9.4, 8.6}, {29.2, 21.2, 9.1}, 0.1, edge);
+    add_still_water(to, {4.2, 10}, {27.8, 20.8}, 9.5);
+    // What one sees of its back wall, below the beam
+    to.block({3, 8.6, 9}, {29, 10.2, kHigh - 0.8}, 0.2, inside);
+    to.block({0.6, 6.6, 9}, {31.4, 9.4, kHigh + 0.2}, 0.7, light);
+    for (const double x : {0.6, 28.2}) to.block({x, 8, 9}, {x + 3.2, 22, kHigh}, 0.7, light);
+    to.block({0.6, 20.4, 9}, {31.4, kFront + 0.2, kHigh + 0.2}, 0.7, light);
 }
 
-// A square tub of staves
+// The smith's tub: a broad frame around water that is as blue as nothing else in the village
 void add_square_tub(Modeller& to, int) {
-    const Paint light = wood(Box::kTan, 0.9), stave = upright(Box::kBrown), dark = upright(Box::kDark), hoop = painted(Box::kIron, Matter::kIron, 0.8), deep = wood(Box::kHollow, 1, 0.8);
-    to.tapered({2.6, 8.6, 21.4, 23, 0}, {1.8, 7.8, 22.2, 23.6, 9.4}, 1, dark);
-    Modeller front = to.upright({0, 23.4, 0});
-    for (int i = 0; i < 5; i++) front.block({2.4 + i * 3.9, -9.6, -0.5}, {6 + i * 3.9, -0.4, 0.5 - 0.2 * (i % 2)}, 0.6, i % 2 ? stave : dark);
-    front.block({1.8, -7.6, 0.3}, {22.2, -6.2, 1}, 0.4, hoop);
-    front.block({2, -2.8, 0.3}, {22, -1.5, 1}, 0.4, hoop);
-    to.block({4, 10, 9}, {20, 21, 9.4}, 0.2, deep);
-    to.block({0.8, 6.8, 9}, {23.2, 9.8, 12}, 0.9, light);
-    add_still_water(to, 3.4, 9.6, 20.6, 21.6, 9.9);
-    to.block({0.9, 8.6, 9}, {3.9, 22.6, 11.9}, 0.9, stave);
-    to.block({20.1, 8.6, 9}, {23.1, 22.6, 11.9}, 0.9, stave);
-    to.block({0.7, 21.4, 9}, {23.3, 24.2, 12.1}, 0.9, light);
+    const Paint frame = wood(Box::kSpice, 1), light = wood(Box::kCopper, 0.84), apron = upright(Box::kDark, 1), foot = upright(Box::kHollow, 1.3), edge = wood(Box::kBlack, 1.1);
+    constexpr double kHigh = 11.6, kFront = 23.8;
+    to.block({2.2, 8.6, 0}, {21.8, kFront - 1.4, 6}, 0.6, foot);
+    for (const double x : {1.4, 20.2}) to.block({x, kFront - 3, 0}, {x + 2.4, kFront - 0.4, 6}, 0.5, light);
+    to.block({1.6, 8, 4.6}, {22.4, kFront - 0.8, 9.6}, 0.8, apron);
+    // The board in front, cut in three bows
+    Modeller front = to.upright({0, kFront - 0.6, 0});
+    Outline board{{1.4, -10}, {22.6, -10}};
+    for (int i = 0; i <= 12; i++) board.push_back({22.6 - 21.2 * i / 12, -5.4 + 1.5 * std::fabs(std::sin(3.14159 * i / 4))});
+    front.plate(board, {12, -8}, -0.6, 0.4, 0.3, apron);
+    to.block({3.6, 9, 8.6}, {20.4, 21.4, 9.2}, 0.1, edge);
+    add_still_water(to, {4.2, 9.2}, {19.8, 21}, 9.7);
+    // Its frame, with a lighter bead around the water
+    to.block({0.6, 6.4, 8.8}, {23.4, 9.8, kHigh}, 0.9, frame);
+    for (const double x : {0.6, 19.8}) to.block({x, 8, 8.8}, {x + 3.6, 22.6, kHigh}, 0.9, frame);
+    to.block({0.6, 20.8, 8.8}, {23.4, kFront + 0.2, kHigh}, 0.9, frame);
+    for (const double y : {8.6, 20.6}) to.block({3.4, y, kHigh - 1}, {20.6, y + 1.2, kHigh + 0.5}, 0.3, light);
+    for (const double x : {3.2, 19.6}) to.block({x, 8.8, kHigh - 1}, {x + 1.2, 21.6, kHigh + 0.5}, 0.3, light);
 }
 
-// Half a trunk on two feet. Many have sat there.
-void add_bench(Modeller& to, int seed) {
-    const Paint light = wood(Box::kStraw), bark = wood(Box::kBark), dark = wood(Box::kOlive, 0.8);
-    for (const double x : {4.0, 22.0}) to.tapered({x, 6, x + 6, 14.6, 0}, {x + 0.6, 6.4, x + 5.4, 14, 5}, 1, bark);
-    to.rod({{{1.6, 10.2, 5.4}, 3.4}, {{16, 10.2, 5.4}, 3.6}, {{30.4, 10.2, 5.4}, 3.4}}, bark);
-    to.block({0.6, 4.8, 5.8}, {31.4, 15.4, 8.2}, 1, light);
+// A thick slab on a row of logs. Its edge has two bays on each side, and its grain runs around three knots.
+void add_bench(Modeller& to, int) {
+    const Paint top = wood(Box::kStraw, 1), grain = wood(Box::kOlive, 1.05), side = wood(Box::kBark, 1.05), log = upright(Box::kBark, 1), dark = upright(Box::kHollow, 1.2);
+    constexpr double kHigh = 7.6;
+    const Dot middle{16, 9.6};
+    to.block({2, 6.4, 0}, {30, 13.6, 4.4}, 0.4, dark);
+    for (const double x : {2.0, 6.2, 13.2, 22.2, 26.2}) to.block({x, 5.6, 0}, {x + (x > 10 && x < 20 ? 5.6 : 3.8), 14.9, 5}, 0.9, log);
+    for (const double x : {10.4, 19.2}) to.block({x, 5.8, 1.6}, {x + 2.4, 14.2, 5}, 0.6, log);
+    const auto shape = [&](double less) {
+        const double left = 1 + less, right = 31 - less, back = 3.6 + less, near = 15.6 - less, bay = 1.3;
+        return Outline{{left, back + 1.6}, {left + 1.6, back}, {9.4, back}, {10.8, back + bay}, {12.8, back + bay}, {14, back}, {18, back}, {19.2, back + bay}, {21.2, back + bay}, {22.6, back}, {right - 1.6, back}, {right, back + 1.6},
+                       {right, near - 1.6}, {right - 1.6, near}, {22.6, near}, {21.2, near - bay}, {19.2, near - bay}, {18, near}, {14, near}, {12.8, near - bay}, {10.8, near - bay}, {9.4, near}, {left + 1.6, near}, {left, near - 1.6}};
+    };
+    to.plate(shape(0.2), middle, 4, 6.2, 0.4, side);
+    to.plate(shape(0), middle, 5.4, kHigh, 0.7, top);
     if (!to.is_fine()) return;
-    // The rings of its years run along it, around a knot.
-    const double knot = 9 + 14 * chance(seed, 0, 43);
-    for (int i = 0; i < 4; i++) {
-        const double y = 6.6 + i * 2.3, away = i < 2 ? -1 : 1;
-        std::vector<Knot> line;
-        for (int step = 0; step <= 8; step++) {
-            const double x = 2.2 + step * 3.45, near = std::exp(-(x - knot) * (x - knot) / 9);
-            line.push_back({{x, y + away * near * (i == 1 || i == 2 ? 1.2 : 0.6), 8.15}, 0.16});
+    to.cord(shape(1.5), kHigh + 0.06, 0.2, grain);
+    for (const double x : {6.4, 16.0, 25.6}) {
+        for (const double size : {1.0, 2.6, 4.2}) {
+            if (size > 4 && x != 16) continue;
+            const Dot corners[] = {{-1.1, 0}, {0, -0.86}, {1.1, 0}, {0, 0.86}, {-1.1, 0}};
+            to.surface(4, 1, grain, [&](double across, double below) {
+                const Dot& corner = corners[std::lround(across * 4)];
+                const double far = size - 0.5 * below;
+                return Vector{x + corner.x * far, middle.y + corner.y * far, kHigh + 0.08};
+            });
         }
-        to.rod(line, dark);
     }
-    to.cord(oval({knot, 10.1}, 1.3, 0.8, 10), 8.15, 0.2, dark);
 }
 
 // This one ends a fence, or stands in one from west to east.

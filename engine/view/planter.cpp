@@ -44,7 +44,7 @@ void Planter::add_blades(double x, double y, double high, double light) {
     add(card);
 }
 
-void Planter::add_blade(double x, double y, double high, double lean, double wide, Grass grass) {
+void Planter::add_blade(double x, double y, double high, double lean, double wide, Grass grass, double light) {
     const Own own(x, y);
     MeadowCard card;
     card.kind = grass == kStraw ? MeadowCard::kStraw : MeadowCard::kBlades;
@@ -55,6 +55,7 @@ void Planter::add_blade(double x, double y, double high, double lean, double wid
     card.lean = lean;
     card.number = own(130);
     card.hue = hue_at(x, y) + (own(131) - 0.3) * 0.5;
+    card.light = light;
     add(card);
 }
 

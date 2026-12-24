@@ -69,17 +69,17 @@ void DoorDrawing::each(bool upper, Visit&& visit) const {
 
 // --- How far they are open -------------------------------------------------------------------------------------------
 
-void DoorDrawing::update() {
+void DoorDrawing::update(int passed) {
     if (floor_ != rooms_.floor()) meshes_.close();
     floor_ = rooms_.floor();
     leaves_.erase(std::remove_if(leaves_.begin(), leaves_.end(), [](const Leaf& leaf) { return !leaf.seen; }), leaves_.end());
     for (Leaf& leaf : leaves_) leaf.seen = false;
     for (const bool upper : {false, true}) {
-        each(upper, [&](const RoomModel&, const Doorway& doorway) { move(doorway.door); });
+        each(upper, [&](const RoomModel&, const Doorway& doorway) { move(doorway.door, kPace * static_cast<float>(passed)); });
     }
 }
 
-void DoorDrawing::move(const Door& door) {
+void DoorDrawing::move(const Door& door, float by) {
     const bool locked = door.status == Door::kLocked || door.status == Door::kHalfLocked, half = door.status == Door::kHalfClosed ||
         door.status == Door::kHalfLocked, shut = door.status == Door::kClosed || door.status == Door::kLocked;
     const float wanted = shut ? 0 : half ? kHalfWay : 1;
@@ -90,7 +90,7 @@ void DoorDrawing::move(const Door& door) {
     }
     found->seen = true;
     if (shut || half) found->locked = locked;
-    found->open = std::clamp(wanted, found->open - kPace, found->open + kPace);
+    found->open = std::clamp(wanted, found->open - by, found->open + by);
 }
 
 const DoorDrawing::Leaf* DoorDrawing::leaf_of(const Doorway& doorway) const {

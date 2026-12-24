@@ -229,26 +229,41 @@ vec3 sky_in(vec2 at) {
     vec3 sky = mix(Low, High, clamp(up + 0.35 * (own - 0.5), 0.0, 1.0));
     return sky * stained(at) * (0.86 + 0.28 * fract(own * 7.3) + 0.10 * sin(at.x * 0.9 + at.y * 1.7 + own * 9.0));
 }
+// Stones with round edges in dark metal. Light comes through them, and some falls on them.
+vec3 jewels_in(vec2 at) {
+    vec4 stone = jewel_at(at);
+    vec2 slope = vec2(0.0);
+#ifdef FULL
+    float rim = 1.0 - clamp(stone.w / -0.9, 0.0, 1.0);
+    slope = (vec2(jewel_at(at + vec2(0.2, 0.0)).w, jewel_at(at + vec2(0.0, 0.2)).w) - stone.w) * (4.0 * rim);
+#endif
+    vec3 sky = mix(Low, High, clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0));
+    vec3 through = sky * (0.25 + 0.75 * found) * (0.80 - 0.35 * dot(slope, vec2(0.45, 0.80)));
+    vec3 metal = lit_there(vec3(0.11, 0.13, 0.37), vec2(0.0), 0.7) * found;
+    return mix(metal, stone.rgb * through + lit_there(stone.rgb * 0.5, slope, 0.9) * found, past_edge(stone.w, 1.6 * Body.z));
+}
 void main() {
-    float edge = outside_of(on), soft = Body.z;
+    float edge = edge_of(on), soft = Body.z;
     if (edge > Body.x) {
         // The wall around it lies in its shade.
         float shade = 0.42 * (1.0 - smoothstep(0.0, 1.8, edge - Body.x)) * smoothstep(-Pane.z, Pane.z, on.y + 3.0);
         gl_FragColor = vec4(0.0, 0.0, 0.0, shade);
         return;
     }
-    vec2 rises = vec2(outside_of(on + vec2(0.3, 0.0)) - outside_of(on - vec2(0.3, 0.0)), outside_of(on + vec2(0.0, 0.3)) - outside_of(on - vec2(0.0, 0.3))) / 0.6;
+    vec2 rises = vec2(edge_of(on + vec2(0.3, 0.0)) - edge_of(on - vec2(0.3, 0.0)), edge_of(on + vec2(0.0, 0.3)) - edge_of(on - vec2(0.0, 0.3))) / 0.6;
     if (edge > 0.0) {
         // Its edges are round, and there is a groove along it.
         float part = edge / Body.x, turned = smoothstep(0.62, 1.0, part) - 1.0 + smoothstep(0.0, 0.38, part);
         float groove = 1.0 - smoothstep(0.0, 0.10, abs(part - 0.42));
-        gl_FragColor = shown(lit_there(Frame * (1.0 - 0.35 * groove), rises * (turned * 0.9), 1.0 - 0.25 * groove) * found, 1.0);
+        // That of the temple has a golden sill.
+        bool sill = has_jewels() && edge < 0.95 && on.y > Pane.z && abs(on.x) < Pane.y - 5.0;
+        gl_FragColor = shown(lit_there((sill ? vec3(0.80, 0.54, 0.14) : Frame) * (1.0 - 0.35 * groove), rises * (turned * 0.9), 1.0 - 0.25 * groove) * found, 1.0);
         return;
     }
     vec2 goes = way.xy / max(way.z, 0.15);
     float side = Body.y, deep = Body.y;
     for (int i = 1; i <= STEPS; i++) {
-        float here = Body.y * float(i) / float(STEPS), out_there = outside_of(on + goes * here);
+        float here = Body.y * float(i) / float(STEPS), out_there = edge_of(on + goes * here);
         if (out_there > 0.0) {
             // A little back to where the ray has met it
             side = here - Body.y / float(STEPS) * clamp(out_there / max(dot(abs(goes), vec2(1.0)) * Body.y / float(STEPS), 0.05), 0.0, 1.0);
@@ -260,9 +275,13 @@ void main() {
     vec3 sky = mix(Low, High, 0.4);
     if (deep < 0.0) {
         // Its sides have the light of the glass, and the more of it the further in they are.
-        vec2 inward = -vec2(outside_of(at + vec2(0.3, 0.0)) - outside_of(at - vec2(0.3, 0.0)), outside_of(at + vec2(0.0, 0.3)) - outside_of(at - vec2(0.0, 0.3))) / 0.6;
+        vec2 inward = -vec2(edge_of(at + vec2(0.3, 0.0)) - edge_of(at - vec2(0.3, 0.0)), edge_of(at + vec2(0.0, 0.3)) - edge_of(at - vec2(0.0, 0.3))) / 0.6;
         vec3 there = lit_there(Frame * 0.92, inward, 0.55);
         gl_FragColor = shown((there + toned(Frame, vec3(0.8, 1.0, 1.0)) * sky * (0.30 + 0.55 * side / max(Body.y, 0.1))) * found, 1.0);
+        return;
+    }
+    if (has_jewels()) {
+        gl_FragColor = shown(jewels_in(at), 1.0);
         return;
     }
     float glass = passes(at, soft);

@@ -159,6 +159,7 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
     const WallStyle style = wall_style(grid_.wall_kind, run.part);
     if (number >= style.count || (on_top && run.far <= 0)) return;
     const WallCourse& course = style.courses[number];
+    if (course.cut.shape == StoneCut::kCrag) return add_crag(run, course, on_top, from, to, corners);
     // What looks to the north is never seen, only the edge of what lies on it.
     if (run.way == kNorth && !on_top && run.far > 0 && number + 1 == style.count) return;
     const Joints joints = joints_of(run, course, number);

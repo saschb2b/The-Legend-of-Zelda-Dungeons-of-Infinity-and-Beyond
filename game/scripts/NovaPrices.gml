@@ -1,6 +1,6 @@
 // What the things in a shop cost, over the HD-2D picture: a small tag with a rupee before each of them, and how many it is at its side.
-// Link hides the tag of the thing that he stands at, and there the prompt says its name and its price. The flat picture has the numbers
-// of the game (oItem/Draw_0).
+// A tag goes away while the prompt says the name and the price of its thing. The others move out of Link's way and stay. The flat picture
+// has the numbers of the game (oItem/Draw_0).
 
 #macro NovaTagHeight 12
 
@@ -37,11 +37,16 @@ function NovaPrices_Draw(layout, there) {
     var wide = layout.world_x / scale;
     var high = layout.world_y / scale;
     var link = NovaHD_Point(oLink.x, oLink.y);
+    // "Carrot|20|0" is a price
+    var named = string_pos("|", NovaContext.label) > 0 ? NovaPrices_At() : noone;
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     global.NovaUI.alpha = shown;
     with (oItem) {
         if (!ShowPrice || Price <= 1 || RoomIndex != global.CurrentRoomIndex) continue;
-        if (!variable_instance_exists(id, "NovaTag")) NovaTag = 1;
+        if (!variable_instance_exists(id, "NovaTag")) {
+            NovaTag = 1;
+            NovaTagAside = [0, 0];
+        }
         if (NovaPrices_HasNumber()) {
             var side = NovaHD_Point(x + AmountOffsetX, y - 3);
             NovaUI_Text(side[0] * wide + 1, side[1] * high - 6, string(Amount), 0.7);
@@ -49,15 +54,25 @@ function NovaPrices_Draw(layout, there) {
         var place = NovaHD_Point(x, y + 9);
         var price = NovaPrices_Of(id);
         var width = NovaPrices_Width(price, 0.7) + 6;
-        var hidden = oLink.y > y && abs(link[0] - place[0]) < 8 + width / wide / 2 && abs(link[1] - 13 - place[1]) < 17;
-        NovaTag = clamp(NovaTag + (hidden ? -passed : passed) / 6, 0, 1);
+        var aside = oLink.y > y ? NovaPrices_Aside(place[0] - link[0], place[1] - link[1] + 13, width / wide) : [0, 0];
+        for (var i = 0; i < 2; i++) NovaTagAside[i] = lerp(aside[i], NovaTagAside[i], power(0.85, passed));
+        NovaTag = clamp(NovaTag + (id == named ? -passed : passed) / 6, 0, 1);
         if (NovaTag <= 0) continue;
-        var left = place[0] * wide - width / 2;
-        var top = place[1] * high - NovaTagHeight / 2;
+        var left = (place[0] + NovaTagAside[0]) * wide - width / 2;
+        var top = (place[1] + NovaTagAside[1]) * high - NovaTagHeight / 2;
         NovaUI_Glass(NovaGlass.Tag, left, top, width, NovaTagHeight, NovaUI_Ease(NovaTag));
         NovaPrices_DrawPrice(left + 3, top + NovaTagHeight / 2, price, 0.7, NovaUI_Ease(NovaTag));
     }
     NovaUI_End();
+}
+
+// How far a tag moves aside so that it does not lie on Link's figure, in pixels of the game. It goes around him as around an egg, to the
+// side on which its thing is, and over his head while he passes. `across` and `down` lead from the middle of his figure to the tag
+function NovaPrices_Aside(across, down, width) {
+    var wide = 9 + width / 2;
+    var high = 17;
+    var inside = max(0.05, sqrt(sqr(across / wide) + sqr(down / high)));
+    return inside < 1 ? [across / inside - across, down / inside - down] : [0, 0];
 }
 
 // A price is {number, change}. A curse makes it dearer (1) and a coupon cheaper (-1), as the game has it in red and in green. An arrow
@@ -74,16 +89,24 @@ function NovaPrices_DrawPrice(x, y, price, size, alpha = 1) {
     if (price.change != 0) NovaUI_Arrow(x + 4 * size, y, 6 * size, price.change > 0 ? 2 : 1, alpha, colour);
 }
 
-// The word of the prompt for what Link stands at: name, price and its change between bars, or `word` if there is nothing to pay for
-function NovaPrices_Before(word) {
+// The thing in a shop that Link stands at, or noone
+function NovaPrices_At() {
     var x = oLink.x;
     var y = oLink.y;
     with (oItem) {
-        if (ShopItem && FromAnyStore(From) && collision_rectangle(x - 4, y - 30, x + 4, y - 16, id, false, false) != noone) {
-            var price = NovaPrices_Of(id);
-            return Item_Name(Class, Index, Amount) + "|" + price.number + "|" + string(price.change);
-        }
+        if (ShopItem && FromAnyStore(From) && collision_rectangle(x - 4, y - 30, x + 4, y - 16, id, false, false) != noone) return id;
     }
+    return noone;
+}
+
+// The word of the prompt for what Link stands at: name, price and its change between bars, or `word` if there is nothing to pay for
+function NovaPrices_Before(word) {
+    var item = NovaPrices_At();
+    if (item != noone) {
+        var price = NovaPrices_Of(item);
+        return Item_Name(item.Class, item.Index, item.Amount) + "|" + price.number + "|" + string(price.change);
+    }
+    var x = oLink.x;
     if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return "Pop|" + string(PopMachineCost) + "|0";
     if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "1 Play|" + string(ClawMachineCost) + "|0";
     return word;

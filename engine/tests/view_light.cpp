@@ -2,6 +2,7 @@
 // (view/camera.h), and the moods (view/mood.h).
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 
 #include "system_checks.h"
@@ -30,8 +31,8 @@ struct Given {
     bool casts = false;
 };
 // The x of each lamp is its name, so that it can be found again.
-void show(Lamps& lamps, const std::vector<Given>& all, bool jumped = false) {
-    lamps.begin(jumped);
+void show(Lamps& lamps, const std::vector<Given>& all, bool jumped = false, int passed = 1) {
+    lamps.begin(jumped, passed);
     for (const Given& one : all) lamps.add(one.name, lamp_at(static_cast<float>(one.name), one.casts), one.weight);
     lamps.choose();
 }
@@ -88,6 +89,23 @@ void test_strongest() {
         check(light_of(lamps, 4) - before < 0.11f, "which fades in");
     }
     check(steps >= 8 && steps < 50, "over some pictures");
+}
+
+// Until a lamp that has become stronger has taken the place of another, on a computer that draws one picture for so many steps.
+int steps_to_change(int passed) {
+    Lamps lamps;
+    std::vector<Given> all;
+    for (int i = 1; i <= 9; i++) all.push_back({i, static_cast<float>(i)});
+    show(lamps, all, true);
+    all[0].weight = 20;
+    int steps = 0;
+    for (; light_of(lamps, 1) < 1 && steps < 100; steps += passed) show(lamps, all, false, passed);
+    return steps;
+}
+
+void test_slow_pictures() {
+    const int all = steps_to_change(1);
+    check(all > 15 && all < 25 && std::abs(steps_to_change(2) - all) <= 2 && std::abs(steps_to_change(4) - all) <= 4, "with fewer pictures lamps change as fast");
 }
 
 void test_sudden() {
@@ -333,6 +351,7 @@ void test_moods() {
 int main() {
     test_reach();
     test_strongest();
+    test_slow_pictures();
     test_sudden();
     test_shadows();
     test_colours_of_shadows();

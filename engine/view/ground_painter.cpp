@@ -67,7 +67,7 @@ bool GroundPainter::prepare() {
                 if (layer_->step(is_lit_ ? 400 : 1200)) prepared_--;
                 return true;
             case 6:
-                edges_ = std::make_unique<GroundEdges>(ground_, grit_, fine_, mended(layer_->take()));
+                edges_ = std::make_unique<GroundEdges>(ground_, grit_, fine_, layer_->take());
                 layer_.reset();
                 return true;
             case 7:
@@ -91,17 +91,6 @@ void GroundPainter::find_seen() {
         while (first < last && ground_.is_hidden(first, row)) first++;
         while (last > first && ground_.is_hidden(last - 1, row)) last--;
     }
-}
-
-// Stones break where a wall presses on them. A crack where one walks would look like a floor that gives way.
-std::vector<Slab> GroundPainter::mended(std::vector<Slab> slabs) const {
-    constexpr float kReach = 18;
-    const GroundUse& use = fields_.use();
-    for (Slab& slab : slabs) {
-        const size_t node = use.node(slab.x, slab.y);
-        if (use.near()[node] > kReach || use.walked()[node] > 0.25f) slab.crack = Slab().crack, slab.is_broken = false;
-    }
-    return slabs;
 }
 
 // The results of a large room have some ten million bytes, and the first touch of each takes its time. False if nothing was left to do.

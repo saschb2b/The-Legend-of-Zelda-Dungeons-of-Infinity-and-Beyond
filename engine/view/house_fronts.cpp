@@ -193,11 +193,12 @@ void FrontMaker::add_reed() {
             add_stone(left - 0.2, low, right + 0.2, low + 3.6, before ? 1.1 : 0.3, painted(before ? Box::kGold : Box::kDullGold, Matter::kWood, before ? 0.86 : 0.72, 0.85));
         }
     }
-    const Paint gold = painted(Box::kDullGold, Matter::kGold), iron = painted(Box::kIron, Matter::kIron);
-    for (const double x : {kIn + 1.4, wide_ - kIn - 1.4}) {
-        to_.turned(x, line_ + 0.4, {{2.6, 0}, {2.8, 2}, {1.9, 3.4}, {1.7, 12}, {2.0, 20}, {2.8, 23}, {2.8, 25}}, iron);
-        to_.turned(x, line_ + 0.4, {{2.9, 2.4}, {2.9, 3.8}}, gold);
-        to_.turned(x, line_ + 0.4, {{2.4, 19}, {2.6, 20.4}, {2.2, 21.2}}, gold);
+    // At both corners a bent post of gold in a shoe of iron
+    const Paint gold = painted(Box::kGold, Matter::kGold), iron = painted(Box::kIron, Matter::kIron);
+    for (const double way : {1.0, -1.0}) {
+        const double at = way > 0 ? kIn : wide_ - kIn;
+        to_.rod({{{at + way * 0.4, line_ + 1.0, 28}, 1.9}, {{at + way * 2.2, line_ + 1.4, 22}, 2.0}, {{at + way * 4.2, line_ + 1.8, 16}, 2.0}, {{at + way * 4.6, line_ + 2.0, 11}, 1.9}, {{at + way * 2.4, line_ + 2.2, 6}, 1.8}, {{at - way * 0.2, line_ + 2.4, 3}, 1.7}}, gold);
+        to_.rod({{{at + way * 0.8, line_ + 2.4, 4.2}, 2.0}, {{at - way * 1.2, line_ + 2.8, 1.8}, 1.9}, {{at + way * 1.6, line_ + 3.2, 0.9}, 1.2}}, iron);
     }
     if (house_.door < 0) return;
     put(kIn, 0, house_.door - 2, 3.6, 1.4, iron);
@@ -294,17 +295,13 @@ void FrontMaker::add_barred(double x) {
     put(x - half - 2, low - 1.9, x + half + 2, low + 0.1, 2.2, pale, 0.7);
 }
 
-// The round ones of the jeweller, with a ring of iron and one of gold
+// The round ones of the jeweller: a thick ring of iron, and a golden bowl behind the glass
 void FrontMaker::add_round(double x) {
-    const double z = -13.4;
-    wall_.plate(oval({x, z}, 6.6, 7.4, 20), {x, z}, -0.4, 1, 0.5, painted(Box::kIron, Matter::kIron));
-    wall_.plate(oval({x, z}, 4.6, 5.2, 18), {x, z}, 0, 1.3, 0.1, painted(Box::kGold, Matter::kFire));
-    wall_.cord(oval({x, z}, 5, 5.7, 20), 1.2, 0.7, painted(Box::kGold, Matter::kGold));
-    for (const double turn : {0.0, 1.0, 2.0}) {
-        const double across = std::cos(turn * kPi / 3) * 4.6, up = std::sin(turn * kPi / 3) * 5.2;
-        wall_.rod({{{x - across, z - up, 1.5}, 0.35}, {{x + across, z + up, 1.5}, 0.35}}, painted(Box::kDarkIron, Matter::kIron));
-    }
-    wall_.ball({x, z, 1.6}, {1.2, 1.3, 0.8}, painted(Box::kRed, Matter::kGlass));
+    const double z = -13.6;
+    wall_.plate(oval({x, z}, 7.0, 9.4, 20), {x, z}, -0.4, 1.0, 0.5, painted(Box::kDarkIron, Matter::kIron));
+    wall_.cord(oval({x, z}, 5.8, 7.8, 20), 1.3, 1.5, painted(Box::kPaleIron, Matter::kIron));
+    wall_.plate(oval({x, z}, 4.4, 6.0, 18), {x, z}, 0.6, 1.25, 0.1, painted(Box::kNight, Matter::kGlass, 0.9));
+    wall_.rod({{{x - 2.6, z + 1.2, 1.7}, 0.7}, {{x - 1.6, z + 3.4, 1.8}, 0.9}, {{x, z + 4.1, 1.9}, 1.0}, {{x + 1.6, z + 3.4, 1.8}, 0.9}, {{x + 2.6, z + 1.2, 1.7}, 0.7}}, painted(Box::kGold, Matter::kGold));
 }
 
 // Bottles of clay hang there to dry.
@@ -358,6 +355,7 @@ void FrontMaker::make() {
     for (const int x : house_.jars) add_jar(x);
     if (house_.front == House::Front::kRubble) put(kIn - 0.5, 22.6, wide_ - kIn + 0.5, 25, 1.2, wood(Box::kDark));
     if (house_.front == House::Front::kPlaster) add_posts();
+    else if (house_.front == House::Front::kWoven) add_horns(to_, house_);
     else add_door();
     add_eaves_shade();
 }

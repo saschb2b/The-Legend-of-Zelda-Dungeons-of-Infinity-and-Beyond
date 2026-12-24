@@ -222,6 +222,11 @@ function NovaItems_DrawCarried(passed) {
 
 function NovaItems_Button(index) { return {x: 193 + index * 57, y: 163, width: 53, height: 18}; }
 
+function NovaItems_InHand() {
+    var equiped = global.Inventory.SlotEquiped;
+    return Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1];
+}
+
 function NovaItems_DrawChosen() {
     NovaUI_Panel(25, 158, 350, 60);
     var item = NovaInventory_Selected();
@@ -245,9 +250,8 @@ function NovaItems_DrawChosen() {
             NovaUI_Cursor(ButtonLight, chosen.x, chosen.y, chosen.width, chosen.height, part);
         }
     }
-    var equiped = global.Inventory.SlotEquiped;
     if (part >= 1) return;
-    if (Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1]) {
+    if (NovaItems_InHand()) {
         var binding = NovaBinding("item");
         var left = NovaUI_TextWidth("In hand", 0.95);
         NovaUI_Text(361, 164, "In hand", 0.95, NovaGold, 1, 1 - part);
@@ -264,7 +268,7 @@ function NovaItems_DrawHeading() {
     }
     // The buttons stay where they are on every page, so the longest name counts
     var wide = NovaUI_HeadingWidth("Pendants", 18) / 2 + 12;
-    var bindings = [NovaBinding("nova_bag_previous"), NovaBinding("nova_bag_next")];
+    var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
     NovaUI_Glyph(bindings[0], 200 - wide - NovaUI_GlyphWidth(bindings[0], 17), -13, 17);
     NovaUI_Glyph(bindings[1], 200 + wide, -13, 17);
     NovaUI_Heading(200, -21, name, 18, 0.5);
@@ -281,7 +285,7 @@ function NovaItems_DrawHints() {
     var prompts = [];
     if (MenuEnable) array_push(prompts, NovaHint_Select(["Equip", "Use", "Drop"][MenuSelectionIndex], "Equip"));
     else {
-        if (item_class != -1 && global.ItemData[item_class].CanEquip) array_push(prompts, NovaHint_Item("Equip"));
+        if (item_class != -1 && global.ItemData[item_class].CanEquip && !NovaItems_InHand()) array_push(prompts, NovaHint_Item("Equip"));
         if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select("Open", "Actions"));
         else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select("Actions"));
     }

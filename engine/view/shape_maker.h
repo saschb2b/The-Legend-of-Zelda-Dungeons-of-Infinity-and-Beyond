@@ -13,6 +13,7 @@ struct ShapeFaces {
     std::vector<Corner> seen;      // by the camera
     std::vector<Corner> behind;    // the others, which only throw a shadow
     std::vector<Corner> mirrored;  // what a floor below it shows
+    std::vector<Corner> flakes;    // of the snow in a globe, for each of its steps (snow_globes.h)
     std::vector<SolidFaces::Foot> feet;
 };
 

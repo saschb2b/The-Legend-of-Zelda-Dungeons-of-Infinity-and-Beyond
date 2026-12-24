@@ -10,7 +10,6 @@ namespace {
 constexpr float kRound = 6.2832f;
 constexpr float kUpright = static_cast<float>(kSolidRise);  // height of a point for every pixel that an upright picture has it over its foot
 constexpr int kFirstLamp = -1000, kLampNames = 200;         // names of the lamps for a moment (Lamps::add)
-constexpr int kPlates = 40;                                 // shards with a seed from here on are splinters (particle_shaders.h)
 
 // Sparks that all begin in one point are a white fist in their first pictures.
 void go_ahead(Particle& spark, float steps) {
@@ -316,7 +315,7 @@ void Effects::add_shards(const Particle& middle, int count, float half, const Co
     const float begin = between(0, kRound);
     for (int i = 0; i < most; i++) {
         Particle shard = piece_of(middle, begin + kRound * (static_cast<float>(i) + between(-0.3f, 0.3f)) / static_cast<float>(most), half);
-        shard.seed = static_cast<uint8_t>(between(0, kPlates - 1));
+        shard.seed = static_cast<uint8_t>(between(0, Particle::kGlazed - 1));
         shard.size = half * (i % kSmall ? between(0.16f, 0.30f) : between(0.42f, 0.56f));
         shard.shades = shades;
         shard.colour = shard.last = colours[i % 3] * between(0.85f, 1.15f);
@@ -327,7 +326,7 @@ void Effects::add_shards(const Particle& middle, int count, float half, const Co
 void Effects::add_splinters(const Particle& middle, int count, float half, const Colour& colour, float shades) {
     for (int i = many(static_cast<float>(count)); i > 0; i--) {
         Particle splinter = piece_of(middle, between(0, kRound), half);
-        splinter.seed = static_cast<uint8_t>(between(kPlates, 63));
+        splinter.seed = static_cast<uint8_t>(between(Particle::kSplinter, 63));
         splinter.size = half * between(0.22f, 0.45f);
         splinter.shades = shades;
         splinter.colour = splinter.last = colour * between(0.85f, 1.15f);

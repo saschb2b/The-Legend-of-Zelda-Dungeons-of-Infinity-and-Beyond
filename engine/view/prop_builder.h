@@ -82,6 +82,7 @@ private:
     void find_trees();
     void add_next_tree();
     void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
+    void plant_tree(const Tree& tree, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z);
     bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
     bool find_whole(int plane, int column, int row, int number) const;
     bool is_mirrored(int plane, int column, int row, int number) const;
@@ -89,6 +90,7 @@ private:
     void add_jails();
     void add_jail(int column, int row, int tiles);
     void add_upons();
+    void add_counters();
     void add_rampart();
     void add_upon(int plane, int column, int row);
     void add_table_thing(const VillageBody& body, const Order& order, const Vector& at, double wide, bool mirrored, bool raised);
@@ -143,6 +145,7 @@ private:
         const Tree* tree;
         int variant;
         double size;
+        bool is_low;  // for whom it is seen
         Plant look;
     };
     std::vector<Grown> trees_;  // that stand here, each kind once

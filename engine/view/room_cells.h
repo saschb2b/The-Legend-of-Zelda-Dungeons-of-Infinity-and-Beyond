@@ -45,7 +45,8 @@ struct RoomTiles {
     bool is_outdoors = false;
     // And what else is there, in the engine's room.
     std::vector<Door> doors;
-    std::vector<Rectangle> falls;  // waterfalls
+    std::vector<Rectangle> falls;  // waterfalls: the ceiling above them,
+    std::vector<Rectangle> curtains;  // and all that is behind their water, down to the end of the foam at their foot
     std::vector<Rectangle> hung;   // lights and curtains on its walls, and never less than what their pictures cover
     std::vector<Rectangle> rooms;  // others that have a ceiling
 
@@ -57,6 +58,9 @@ struct RoomTiles {
         return from.tiles[static_cast<size_t>(y_there) * static_cast<size_t>(from.columns) + static_cast<size_t>(x_there)];
     }
 };
+
+// So many rows below a waterfall the game draws the foam at its foot.
+constexpr double kFallFoam = 12;
 
 struct RoomCells {
     CellGrid grid;

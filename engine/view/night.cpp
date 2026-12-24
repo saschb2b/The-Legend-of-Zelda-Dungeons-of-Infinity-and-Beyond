@@ -32,9 +32,9 @@ float flicker(int wait) {
     return light;
 }
 
-constexpr float kFades = 22;  // pictures until nothing is left of a stroke
+constexpr float kFades = 22;  // steps until nothing is left of a stroke
 
-// So bright it still is after some pictures. Halfway it flares up once more, much weaker.
+// So bright it still is after some steps. Halfway it flares up once more, much weaker.
 float fading(float since) {
     constexpr float kAgain = 9;
     const float again = since < kAgain ? 0 : 0.17f * std::exp((since - kAgain) / -4);
@@ -43,7 +43,7 @@ float fading(float since) {
 
 }  // namespace
 
-void Night::update(int wait, bool strikes) {
+void Night::update(int wait, bool strikes, int passed) {
     if (strikes) {
         if (since_ != 0) strokes_++;
         since_ = 0;
@@ -55,7 +55,7 @@ void Night::update(int wait, bool strikes) {
         glow_ = flicker(wait);
         return;
     }
-    since_ = std::min(since_ + 1, 1000);
+    since_ = std::min(since_ + passed, 1000);
     const float since = static_cast<float>(since_);
     flash_ = fading(since);
     glow_ = std::max({0.85f * std::exp(since / -20) * (0.85f + 0.15f * std::cos(since * 0.7f)), 0.8f * flash_, flicker(wait)});

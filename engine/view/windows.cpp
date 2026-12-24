@@ -23,6 +23,9 @@ constexpr RoomWindow::Shape kShapes[] = {
     {17, 14, 0, 0, 0, 5},                      // rift
 };
 
+// That of the Water Temple as one sees it (body_of)
+constexpr RoomWindow::Shape kTempleBody{12.6f, 9.4f, 15.2f, 2.2f, 2.0f, 4};
+
 // How the light falls, the best way first, and how broad it has to lie on a floor for that (see broad).
 struct Slant {
     float across, down;
@@ -149,8 +152,8 @@ void Mason::find_pieces(bool west) {
 // In the middle of a frame, or as near to it as the wall is there.
 std::optional<RoomWindow> window_in(const Walls& walls, RoomWindow::Style style, WallFrame frame, bool lower, bool drawn) {
     if (!frame.hang(walls)) return std::nullopt;
-    const RoomWindow::Shape& shape = shape_of(style);
-    const double upper = shape.below - shape.tall - shape.frame, foot = shape.below + shape.tall + shape.frame, half = shape.half + shape.frame;
+    const RoomWindow::Shape &shape = shape_of(style), &body = body_of(style);
+    const double upper = body.below - body.tall - body.frame, foot = body.below + body.tall + body.frame, half = body.half + body.frame;
     constexpr double kAside = kTile;  // so far it may move
     const double first = std::max({frame.first(upper), frame.first(foot), -kAside}) + half;
     const double last = std::min({frame.last(upper), frame.last(foot), frame.wide() + kAside}) - half;
@@ -346,6 +349,7 @@ RoomWindow::Style roof_of(uint32_t dice) { return dice & 1 ? RoomWindow::kNone :
 }  // namespace
 
 const RoomWindow::Shape& shape_of(RoomWindow::Style style) { return kShapes[style]; }
+const RoomWindow::Shape& body_of(RoomWindow::Style style) { return style == RoomWindow::kStained ? kTempleBody : kShapes[style]; }
 
 RoomWindow::Style windows_on(int floor, bool is_house) {
     if (is_house) return floor == kVillage ? RoomWindow::kLattice : RoomWindow::kNone;

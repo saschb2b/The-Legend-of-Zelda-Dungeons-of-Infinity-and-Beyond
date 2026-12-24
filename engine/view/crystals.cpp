@@ -84,7 +84,7 @@ void add_small_crystal(Modeller& to, const Small& small, int seed) {
 
 void add_grown_crystals(Modeller& to, const Small& small, const Vector& along, const Vector& facing, int seed) {
     const auto own = [&](int which) { return chance(seed, which, 233); };
-    const double wide = small.right - small.left, high = 5.2 + 1.75 * (small.bottom - small.top), radius = std::min(1.05 + 0.15 * wide, 2.1);
+    const double wide = small.right - small.left, high = 3.8 + 1.30 * (small.bottom - small.top), radius = std::min(1.2 + 0.18 * wide, 2.4);
     const PaintBox::Colour colour = colour_of(small);
     // Seen from above, one that came towards the viewer would show nothing but its point, so all of them go up more than out.
     const auto grow = [&](double aside, double out, double size, double thick, double lean) {
@@ -97,14 +97,12 @@ void add_grown_crystals(Modeller& to, const Small& small, const Vector& along, c
         add_rock(to, {middle.x, middle.y, middle.z - down}, {size * (0.5 + 0.7 * std::fabs(along.x)), size * (0.5 + 0.7 * std::fabs(along.y)), size * 1.3},
                  painted(Box::kUmber, Matter::kRough, 0.95, 0.6), seed + which);
     };
-    // One is by far the tallest. The others lean away from it, and no two groups are alike.
+    // One is by far the tallest. A few small ones lean away from it, so that the game's three stones are still three.
     const double hand = own(5) < 0.5 ? -1 : 1;
     if (to.is_fine()) bump(-1.5 * radius, 0.4, 2.0, radius * 0.9, 0);
-    if (to.is_fine() && own(1) < 0.75) grow(-1.9 * hand, 0.5, 0.30 + 0.20 * own(1), 0.58, -hand * (0.32 + 0.22 * own(6)));
-    grow(1.25 * hand, 0.4, 0.52 + 0.18 * own(8), 0.78, hand * (0.16 + 0.20 * own(4)));
-    grow(-0.15 * hand, 0.7, 1, 1, hand * (0.10 - 0.22 * own(3)));
-    if (to.is_fine()) grow(-1.1 * hand, 1.0, 0.42 + 0.20 * own(9), 0.66, -hand * (0.14 + 0.22 * own(7)));
-    if (to.is_fine() && own(2) < 0.6) grow(0.75 * hand, 1.5, 0.26 + 0.12 * own(2), 0.56, hand * (0.05 + 0.3 * own(10)));
+    grow(1.05 * hand, 0.4, 0.46 + 0.16 * own(8), 0.68, hand * (0.16 + 0.20 * own(4)));
+    grow(-0.10 * hand, 0.7, 1, 1, hand * (0.10 - 0.22 * own(3)));
+    if (to.is_fine() && own(1) < 0.7) grow(-1.0 * hand, 1.0, 0.36 + 0.16 * own(9), 0.56, -hand * (0.14 + 0.22 * own(7)));
     bump(-radius * 0.95, 1.5, 2.2, radius * 0.86, 1);
     bump(radius * 0.85, 1.7, 2.4, radius * 0.95, 2);
 }

@@ -57,10 +57,19 @@ void check_versions() {
     Version version = {};
     check(read_version("2.3.0", version) && version == Version{2, 3, 0}, "2.3.0");
     check(read_version("10.0.123", version) && version == Version{10, 0, 123} && text_of(version) == "10.0.123", "10.0.123");
-    for (const char* text : {"", "dev", "2", "2.3", "2.3.", "2.3.0.1", "2.3.0-beta", " 2.3.0", "2.3.0 ", "v2.3.0", "2..0", "02.3.0", "2.3.00", "2.3.9999999999", "-1.2.3"}) {
+    for (const char* text : {"", "dev", "2", "2.3", "2.3.", "2.3.0.1", "2.3.0-beta", " 2.3.0", "2.3.0 ", "v2.3.0", "2..0", "02.3.0", "2.3.00", "2.3.9999999999", "-1.2.3", "2.3.0-",
+                             "2.3.0-beta.", "2.3.0-beta.x", "2.3.0-beta.1.2", "2.3.0-beta.1 ", "2.3.0-beta.01", "2.3.0-beta.-1", "2.3.0-beta1", "2.3.0beta.1", "2.3.0-beta.1-rc.1",
+                             "2.3.0-Beta.1", "2.3.0-alpha.1", "2.3.0-rc", "2.3.0-rc1", "2.3.0-rc.1+5", "2.3-rc.1", "beta.1"}) {
         check(!read_version(text, version), std::string("no version: ") + text);
     }
-    check(Version{2, 10, 0} > Version{2, 9, 9} && Version{3, 0, 0} > Version{2, 99, 99}, "newer ones are larger");
+    const char* const by_age[] = {"2.2.4", "2.9.9", "2.10.0", "2.99.99", "3.0.0-beta.1", "3.0.0-beta.2", "3.0.0-beta.10", "3.0.0-rc.1", "3.0.0-rc.2", "3.0.0", "3.0.1-beta.1", "3.0.1", "3.1.0-rc.1"};
+    Version before = {};
+    for (const std::string text : by_age) {
+        check(read_version(text, version) && version > before, text + " is newer than " + text_of(before));
+        check_same(text_of(version), text, "the same text again");
+        check(is_preview(version) == (text.find('-') != text.npos), text + ": whether it has a stage");
+        before = version;
+    }
 }
 
 const std::string kSum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -80,7 +89,7 @@ void check_lists() {
                              release("v2.10.0", R"("## Ten\n\n- A \"quote\" \u2013 and a dash")", file("one.zip")) + "," +
                              release("v2.5.0", "null", file("old.zip", {}, "null") + "," + file("md5.zip", {}, "\"md5:12\"")) + "," +
                              release("v3.0.0-beta", "\"No\"", file("one.zip")) + "," + release("nightly", "\"No\"", file("one.zip")) + "," + release("4.0.0", "\"No\"", "") +
-                             R"(, {"tag_name":"v9.0.0","draft":true}, {"tag_name":"v8.0.0","prerelease":true,"draft":false}, 5, null, [], {}, {"tag_name":7}, {"tag_name":"v2.3.0","assets":7,"body":[]}])";
+                             R"(, {"tag_name":"v9.0.0","draft":true}, 5, null, [], {}, {"tag_name":7}, {"tag_name":"v2.3.0","assets":7,"body":[]}])";
     check(read_releases(list, releases), "a list with odd entries");
     check_same<size_t>(releases.size(), 4, "releases that count");
     if (releases.size() != 4) return;
@@ -109,6 +118,32 @@ void check_lists() {
     check(read_releases("[]", releases) && releases.empty(), "an empty list");
 }
 
+// Betas, a release that only GitHub calls a pre-release, and the others. They come in the order of their days.
+void check_previews() {
+    std::vector<Release> releases;
+    const std::string called = R"(,"prerelease":true})";
+    const std::string list = "[" + release("v2.2.5", "\"A repair\"", "") + "," + release("v3.0.0", "\"All\"", "") + "," + release("v3.0.0-rc.1", "\"One\"", "") + "," +
+                             release("v3.0.0-beta.10", "\"Ten\"", "") + "," + release("v3.0.0-beta.9", "\"Nine\"", "") + "," +
+                             R"({"tag_name":"v2.9.0","body":"Called so")" + called + "," + release("v2.2.4", "\"Old\"", "") + "]";
+    check(read_releases(list, releases) && releases.size() == 7, "all of them");
+    if (releases.size() != 7) return;
+    std::string order;
+    for (const Release& one : releases) order += text_of(one.version) + (one.preview ? "* " : " ");
+    check_same(order, "3.0.0 3.0.0-rc.1* 3.0.0-beta.10* 3.0.0-beta.9* 2.9.0* 2.2.5 2.2.4 ", "which are previews");
+
+    const auto notes = [&releases](const char* installed, const char* available) {
+        Version from = {}, to = {};
+        const bool known = read_version(installed, from);
+        read_version(available, to);
+        return notes_between(releases, known ? &from : nullptr, to);
+    };
+    check_same(notes("2.2.4", "3.0.0"), "# 3.0.0\nAll\n\n# 2.2.5\nA repair", "who plays no preview reads nothing of them");
+    check_same(notes("dev", "3.0.0"), "# 3.0.0\nAll", "without a number");
+    check_same(notes("3.0.0-beta.9", "3.0.0"), "# 3.0.0\nAll\n\n# 3.0.0-rc.1\nOne\n\n# 3.0.0-beta.10\nTen", "from a beta to the release");
+    check_same(notes("3.0.0-beta.9", "3.0.0-beta.10"), "# 3.0.0-beta.10\nTen", "from a beta to the next");
+    check_same(notes("2.2.5-beta.1", "2.9.0"), "# 2.9.0\nCalled so\n\n# 2.2.5\nA repair", "what only GitHub calls so");
+}
+
 int show(const std::string& path, const std::string& installed) {
     std::vector<Release> releases;
     Version version = {};
@@ -126,5 +161,6 @@ int main(int count, char** arguments) {
     check_texts();
     check_versions();
     check_lists();
+    check_previews();
     return result();
 }

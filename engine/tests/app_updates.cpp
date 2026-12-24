@@ -4,7 +4,8 @@
 //
 // looks for a new version in the list at that address, loads FILE of the release, takes PROGRAM out of it, and starts again. It prints
 // every new state, and ends when there is nothing more to do, or after so many seconds. After CANCEL seconds the player closes the page,
-// -1 for never. With the mark NEW! at its end it only writes the arguments it was started with into the file `started` beside itself.
+// -1 for never. It is version 2.3.0, or what INSTALLED in the environment says.
+// With the mark NEW! at its end it only writes the arguments it was started with into the file `started` beside itself.
 // With the mark BAD! it does not start.
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
@@ -43,7 +44,8 @@ int main(int count, char** arguments) {
     if (count < 6) return printf("test_app_updates LIST FILE PROGRAM CANCEL SECONDS [MORE …]\n"), 2;
 
     Updates updates;
-    updates.start({"2.3.0", arguments[1], program, {UpdateSteps::Way::kReplaces, arguments[2], arguments[3]}});
+    const char* const installed = std::getenv("INSTALLED");
+    updates.start({installed ? installed : "2.3.0", arguments[1], program, {UpdateSteps::Way::kReplaces, arguments[2], arguments[3]}});
     AboutProgram about;
     about.asked = {"check"};
     const double begin = Clock::now(), cancel = std::strtod(arguments[4], nullptr), end = begin + std::strtod(arguments[5], nullptr);

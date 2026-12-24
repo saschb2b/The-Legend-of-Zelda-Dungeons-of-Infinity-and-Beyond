@@ -20,6 +20,8 @@ const Piece kPieceTable[kPieceCount] = {
     {1, 0, 2, 2, {{Solid::kBox, Matter::kClay, 1, 15, 3, 3, 13, 16, 0, 9}}, 0, false, ThingShape::kBlock},
     // The plate under a pot
     {1, 2, 2, 2, {{Solid::kBox, Matter::kStone, 1, 15, 1, 1, 14, 15, 0}}, 0, true, ThingShape::kPlate},
+    // And the stand under a globe with snow
+    {9, 2, 2, 2, {{Solid::kBox, Matter::kVarnish, 1, 15, 1, 1, 14, 15, 0, 2}}, 0, true, ThingShape::kGlobeStand},
     // Tables, ovens and stoves
     {50, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 1, 1, 26, 32, 0}}},
     {54, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 0, 0, 24, 32, 0}}},

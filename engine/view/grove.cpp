@@ -289,12 +289,12 @@ std::vector<Grove::Knot> Grove::weave(int number_of_look) const {
 void Grove::add_models(const Props& room) {
     models_.clear();
     is_seen_.clear();
+    const auto stands = [](const auto& tree, const Props::Grown& one) { return std::fabs(tree.x - one.x) <= 1 && std::fabs(tree.y - one.y) <= 1; };
     for (const Props::Grown& one : room.grown) {
-        for (size_t i = find(one.y - 1); i < find(one.y + 1); i++) {
-            if (std::fabs(trees_[i].x - one.x) > 1) continue;
-            models_.push_back({one.first, one.count, i});
-            break;
-        }
+        const auto tree = std::find_if(trees_.begin(), trees_.end(), [&](const GroveTree& at) { return stands(at, one); });
+        const bool is_pair = std::any_of(room.grown.begin(), room.grown.end(), [&](const Props::Grown& at) { return at.later != one.later && stands(at, one); });
+        const int x = static_cast<int>(one.x), y = static_cast<int>(one.y);
+        models_.push_back({one.first, one.count, static_cast<size_t>(tree - trees_.begin()), one.later, is_pair, number(chance(x, y, 264))});
     }
     std::sort(models_.begin(), models_.end(), [](const Model& a, const Model& b) { return a.first < b.first; });
 }
@@ -401,6 +401,17 @@ void Grove::look_for_trees(const TiltedCamera& camera) {
     for (const GroveTree& tree : trees_) is_seen_.push_back(Woods::is_seen(tree, camera));
 }
 
+// In the better qualities each of the game's trees takes the place of another one at a moment of its own, or all of their leaves would be there
+// twice for a while.
+void Grove::change_trees(double passed) {
+    constexpr double kEach = 0.25;
+    for (Model& model : models_) {
+        const bool is_seen = model.tree >= trees_.size() || is_seen_[model.tree];
+        const double part = std::clamp((passed - static_cast<double>(model.moment) * (1 - kEach)) / kEach, 0.0, 1.0);
+        model.there = !is_seen ? 0 : !model.is_pair ? 1 : model.later ? number(part) : part < 1 ? 1 : 0;
+    }
+}
+
 void Grove::begin(const Frame& frame, const Colour& air) {
     if (!trees_mesh_) return;
     look_for_trees(frame.camera);
@@ -409,11 +420,10 @@ void Grove::begin(const Frame& frame, const Colour& air) {
     low_ = quality_ == Quality::kSmallest ? frame.camera.low() : 0;
     // First the game's trees appear before the others, and then these go.
     constexpr double kAppear = 0.80, kThere = 0.62, kGone = 0.44;
-    const auto passed = [&](double from, double to) {
-        const double part = std::clamp((from - frame.camera.low()) / (from - to), 0.0, 1.0);
-        return number(part * part * (3 - 2 * part));
-    };
-    near_ = is_full(quality_) ? 0 : passed(kAppear, kThere);
+    const auto passed = [&](double from, double to) { return std::clamp((from - frame.camera.low()) / (from - to), 0.0, 1.0); };
+    const auto softly = [](double part) { return number(part * part * (3 - 2 * part)); };
+    near_ = softly(is_full(quality_) ? std::ceil(passed(kAppear, kGone)) : passed(kAppear, kThere));
+    change_trees(passed(kAppear, kGone));
     const Look look(graphics_, shaders_, frame);
     const Lighting& lighting = frame.lighting;
     const Mood& mood = lighting.mood();
@@ -432,7 +442,7 @@ void Grove::begin(const Frame& frame, const Colour& air) {
         look.put_lamps();
         put(graphics_, "Night", {lighting.sky(), lighting.clouds(), lighting.wet(), frame.time});
         put(graphics_, "Wind", {frame.time, mood.wind});
-        put(graphics_, "OfRooms", 1 - passed(kThere, kGone));
+        put(graphics_, "OfRooms", 1 - softly(passed(kThere, kGone)));
         put(graphics_, "KeyFrom", lighting.sun().from);
     }
     graphics_.set_shader(-1);

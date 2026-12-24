@@ -40,6 +40,31 @@ public:
         for (int i = 0; i < width * height; i++) put(plane, column + i % width, row + i / width, from_column + i % width, from_row + i / width);
     }
     // One with a red roof, a wall of plaster, a door in its middle and a window on both sides.
+    // That of the jeweller
+    void shop(int column, int row, int width, int height) {
+        for (int i = 0; i < width * height; i++) put(Props::kOver, column + i % width, row + i / width, std::min(i % width, 6), 84 + std::min(i / width, 5));
+        for (int i = 0; i < width * 2; i++) put(Props::kLower, column + i % width, row + height + i / width, std::min(i % width, 6), 90 + i / width);
+        at(Props::kLower, column + width / 2 - 2, row + height).decor = 86 * Sheet::kColumns + 14;
+        for (const int across : {1, width - 4}) at(Props::kLower, column + across, row + height).decor = 90 * Sheet::kColumns + 8;
+    }
+    // The one of reed, as the level has it
+    void hut(int column, int row) {
+        const auto mat = [&](int plane, int across, int down, int from_column, int from_row) { put(plane, column + across, row + down, from_column, from_row); };
+        for (int i = 0; i < 40; i++) mat(Props::kOver, i % 10, i / 10, i % 10 == 0 ? 18 : i % 10 == 9 ? 20 : 19, i < 10 ? 89 : 90);
+        for (int i = 0; i < 12; i++) mat(Props::kOver, 3 + i % 4, 4 + i / 4, 19, i < 8 ? 90 : 91);
+        for (const int across : {0, 1, 8, 9}) mat(Props::kLower, across, 4, across == 0 ? 18 : across == 9 ? 20 : 19, 91);
+        mat(Props::kLower, 2, 4, 17, 90);
+        mat(Props::kLower, 7, 4, 17, 89);
+        for (const int across : {2, 7}) {
+            mat(Props::kLower, across, 5, across == 2 ? 18 : 20, 90);
+            mat(Props::kLower, across, 6, across == 2 ? 18 : 20, 91);
+        }
+        for (int i = 0; i < 6; i++) {
+            for (const int across : {0, 8}) mat(Props::kLower, across + i % 2, 5 + i / 2, 15 + i % 2, 89 + i / 2);
+            for (const int across : {2, 6}) mat(Props::kLower, across + i % 2, 7 + i / 2, 15 + i % 2, 89 + i / 2);
+        }
+        for (const int across : {4, 5}) mat(Props::kLower, across, 7, 11 + across, 86), mat(Props::kLower, across, 8, 17, 91);
+    }
     void house(int column, int row, int width, int height, int plane = Props::kLower) {
         for (int i = 0; i < width * height; i++) put(Props::kOver, column + i % width, row + i / width, 7 + std::min(i % width, 6), 76 + std::min(i / width, 5));
         for (int i = 0; i < width * 2; i++) put(plane, column + i % width, row + height + i / width, std::min(i % width, 6), 82 + i / width);

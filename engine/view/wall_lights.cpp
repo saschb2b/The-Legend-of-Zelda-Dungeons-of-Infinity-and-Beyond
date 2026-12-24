@@ -16,7 +16,7 @@ constexpr int kSkipped = 8;                                   // rows of the wal
 constexpr double kDim = 0.50;                                 // of the light on its pale stones, as kQuiet in carvings.h. The flames are what shines here
 
 struct Tones {
-    Paint light, mid, dark, back, iron;
+    Paint light, mid, dark, back, iron, front;  // the last one is that of stones past which the light of the flames only grazes
 };
 Paint pixel(int along, int row, Matter::Kind matter, double light) { return {static_cast<double>(along), static_cast<double>(kSkipped + row), matter, light}; }
 
@@ -25,14 +25,17 @@ Paint pixel(int along, int row, Matter::Kind matter, double light) { return {sta
 Tones tones_of(bool lit) {
     const double dim = lit ? 0.38 : kDim;
     const Paint pale = pixel(3, 2, Matter::kStone, dim);
-    return {pale, pale, pixel(15, 9, Matter::kStone, dim), pixel(15, 9, Matter::kPlaster, dim), pixel(9, 9, Matter::kIron, lit ? 0.55 : 1)};
+    return {pale, pale, pixel(15, 9, Matter::kStone, dim), pixel(15, 9, Matter::kPlaster, dim), pixel(9, 9, Matter::kIron, lit ? 0.55 : 1), pale};
 }
-constexpr int kCaves = 5, kMines = 9;
+constexpr int kCatacombs = 3, kCaves = 5, kMines = 9, kMoldorm = 10;
 // In a dungeon its stones are those of the wall, and behind the flames is a cream plate. In the mines the lightest tone is that of another stone.
 Tones tones_of_wall(int kind, bool lit) {
     const double dim = lit ? 0.44 : kDim;
     const int light = kind == kMines ? 3 : 4;
-    return {wall_paint(kind, light, dim), wall_paint(kind, light - 1, dim), wall_paint(kind, 1, dim), lit ? pixel(16, 4, Matter::kPlaster, dim) : wall_paint(kind, 2, dim), pixel(12, 11, Matter::kSteel, lit ? 0.7 : 0.9)};
+    // On these floors no other light shows them.
+    const bool is_dark = kind == kCatacombs || kind == kMines || kind == kMoldorm;
+    return {wall_paint(kind, light, dim), wall_paint(kind, light - 1, dim), wall_paint(kind, 1, dim), lit ? pixel(16, 4, Matter::kPlaster, dim) : wall_paint(kind, 2, dim), pixel(12, 11, Matter::kSteel, lit ? 0.7 : 0.9),
+            is_dark ? wall_paint(kind, light, 0.8) : wall_paint(kind, light - 1, dim * 1.3)};
 }
 
 bool is_aside(const WallFrame& frame) { return frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast; }
@@ -72,7 +75,7 @@ void add_plate(Modeller& flat, Modeller& front, const Tones& tones, double first
     const auto beside = [&](double side) {
         const double middle = kMiddle + side * 10.6;
         const auto stone = [&](double half, double out, double low, double high) {
-            flat.block({middle - half, -3, low}, {middle + half, out, high}, 0.8, tones.mid);
+            flat.block({middle - half, -3, low}, {middle + half, out, high}, 0.8, tones.front);
             flat.block({middle - half + 0.3, -3, high - 1.2}, {middle + half - 0.3, out + 0.5, high + 0.1}, 0.5, tones.light);
         };
         stone(3, 2.4, 0, 4.4);

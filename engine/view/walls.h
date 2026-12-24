@@ -100,6 +100,7 @@ public:
     int depth() const { return depth_; }   // tiles in the picture of a wall
     bool is_lower() const { return base_ < 0; }  // they stand on the lower floor,
     bool is_storey() const { return storey_; }   // and there is an upper one
+    bool is_cliff() const { return cliff_; }     // it goes on as far as the room does, under the open sky
     const Walls* below() const { return below_; }
 
 private:
@@ -131,7 +132,7 @@ private:
     double x_, y_;
     double base_ = 0, high_ = kWallHeight, lean_ = 1;
     int depth_ = kDeep, band_ = 0;  // so many tiles from the model's edge a way out leads through a wall
-    bool storey_ = false;
+    bool storey_ = false, cliff_ = false;
     const Walls* below_ = nullptr;
     std::vector<Tile> tiles_;
     std::vector<Point> points_;

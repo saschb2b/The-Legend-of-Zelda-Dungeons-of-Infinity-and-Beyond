@@ -75,8 +75,8 @@ function NovaChess_DrawOver() {
     if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
     else {
         var over = Status == ChessStatus.GameOver;
-        var prompts = [NovaHint_Item(over ? "New game" : "Resign")];
-        if (!over) array_push(prompts, NovaHint_Select(array_length(piece_selected) > 0 ? "Move" : "Select", "Select"));
+        var prompts = [{binding: NovaBinding("item"), label: over ? "New game" : "Resign"}];
+        if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? "Move" : "Select", reserve: "Select"});
         NovaMenu_Hints(prompts, "");
     }
     NovaUI_End();

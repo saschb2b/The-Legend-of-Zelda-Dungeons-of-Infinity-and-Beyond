@@ -1,5 +1,5 @@
-// Clipped hedges and roofs that a vine has overgrown, tile by tile. A hedge has small round leaves and is cut flat, with a light edge. A vine has
-// large leaves with three points, which lie over each other the way that water runs and hang over every edge.
+// Clipped hedges and roofs that a vine has overgrown, tile by tile. A hedge has small round leaves and is cut flat, light on its top and with a darker edge. A vine has
+// large leaves with three points. As thick as the game draws it, it lies on a roof in round lobes, which also end it on every side.
 #pragma once
 
 #include "view/plants.h"

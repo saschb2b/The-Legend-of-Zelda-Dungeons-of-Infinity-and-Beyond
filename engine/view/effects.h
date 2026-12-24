@@ -41,7 +41,7 @@ public:
     bool see_at_rest(Instance& instance);
     // Whether this view has something better than a picture that is only a part of what a thing draws.
     bool hides(int sprite) const { return sprite >= 0 && sprite == ray_sprite_; }
-    // When all are known: everything moves on, in the light of the last picture. `time` counts the pictures.
+    // When all are known: everything moves on, in the light of the last picture. `time` counts the steps.
     void end(const std::vector<Stand>& stands, int64_t time);
 
     const std::vector<Particle>& particles() const { return particles_.all(); }
@@ -102,6 +102,7 @@ private:
     void describe(Instance& instance, const Stand& stand, Sight& sight) const;
     bool is_still() const;       // the game waits, and so does everything here
     bool shows_something() const;
+    bool is_christmas() const;   // on the 25th of December the game puts other things in place of the pots and the chests
     static float ground(const void* self, float x, float y, bool& low);
     static bool water(const void* self, float x, float y, Colour& ring);
     double read(const Sight& sight, Name name, double otherwise = 0) const;
@@ -156,7 +157,7 @@ private:
 
     // --- Signs (effects_signs.cpp) -----------------------------------------------------------------------------------
     // What the game draws where magic works or something hits, in its form, size and colours. `later`: so many steps from now.
-    Particle sign_of(Particle::Shape shape, const Particle& from, float size, int life, const Colour& colour, int later = 0);
+    static Particle sign_of(Particle::Shape shape, const Particle& from, float size, int life, const Colour& colour, int later = 0);
     void add_star(const Particle& from, float size, int life, const Colour& colour, float plump = 0, int later = 0);
     void add_cross(const Particle& from, float size, int life, int later = 0);  // slanted and red-hot: something met something hard
     void add_orb(const Particle& from, float size, int life, const Colour& colour, float clear = 0, int later = 0);
@@ -210,6 +211,7 @@ private:
     bool watch_large_explosion(Sight& sight);
     bool watch_small_explosion(Sight& sight);
     bool watch_pot(Sight& sight);
+    void let_snow(const Particle& middle, const Particle& foot);
     bool watch_bush(Sight& sight);
     bool watch_broken_rock(Sight& sight);
     void burst_open(const Particle& middle);
@@ -342,9 +344,12 @@ private:
     void add_wave(const Particle& from, float size, int life, const Colour& colour, float strength, int later);
     void add_foam(const Particle& from, int count, float far, float size, float strength);
     void splash(const Particle& place, float size);
-    void ring_foam(const Particle& middle, float size, int life);
+    void show_crown(const Particle& middle, float size, float part, const Colour& colour);
+    void show_fans(const Particle& middle, float part);
     Particle middle_of_water(const Sight& sight) const;
-    void show_whirl(const Particle& middle, float half, float turn, const Colour& colour);
+    void show_blue(const Particle& middle, float size);
+    void show_whirl(const Particle& middle, float half, float turn, const Colour& colour, bool dense);
+    static Particle ball_of_water(const Particle& from, float size);
 
     // --- The great enemies (effects_bosses.cpp) ----------------------------------------------------------------------
     bool watch_great_statue(Sight& sight);
@@ -359,7 +364,6 @@ private:
     bool watch_energy_ball(Sight& sight);
     bool watch_gravity_ball(Sight& sight);
     bool watch_dark_ball(Sight& sight);
-    bool watch_revival(Sight& sight);
     bool watch_last_crystals(Sight& sight);
 
     // --- Walls (effects_walls.cpp) -----------------------------------------------------------------------------------
@@ -388,7 +392,7 @@ private:
         explicit Known(Names& names);
         Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns,
             in_water, energy_palette, crystal_x, crystal_y, crystal_z, crystal_visible, crystals_begin, meets_across, meets_down, revealed, unlocked, beam_colour,
-            beam_x, beam_y, beam_turn, beam_way, started;
+            beam_x, beam_y, beam_turn, beam_way, started, christmas;
     };
     const Known known_;
     TiltedCamera camera_;         // of this picture

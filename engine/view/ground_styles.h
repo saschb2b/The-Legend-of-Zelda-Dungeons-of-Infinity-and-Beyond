@@ -52,7 +52,9 @@ struct GroundStyle {
         float lift = 0.1f, tilt = 0.012f;  // how much higher or lower it may lie, and how much it may lean on each pixel
         float slant = 0;               // so much all of them lean to the north, where each lies under the next one,
         float loose = 0;               // and so loose are those beside nothing
+        float inlaid = 0;              // so much smaller are those that are drawn light, and the dark ones around them larger
         bool whole = false;            // no neighbour lies over what the drawing has of them, nor they over a neighbour
+        bool traced = false;           // where the drawing is dark there is no stone, so its outline may go inwards
         bool seamless = false;         // all of them are one piece without a joint, over which the drawing runs on
         float high = 8, least = 14, most = 18;  // of kCourses: a row, and how long its stones are
     } laying;
@@ -64,11 +66,12 @@ struct GroundStyle {
         float rough = 0.05f;           // how uneven the top is,
         float wobble = 0.10f;          // and its outline
         float fold = 0;                // how much both of its halves fall off from a line through it
-        float cracked = 0;             // so many are
         float carved = 0;              // how high the lines of the drawing stand on it
-        float frame = 0;               // so far from its edge a line runs around it,
-        float disc = 0;                // so large is a round part in its middle, which stands out a little,
-        float eight = 0;               // and so far from its middle others run across its corners
+        float frame = 0;               // so wide is the frame around it,
+        bool notched = false;          // which has a small square in each corner and in the middle of each side,
+        bool cornered = false;         // and lines that cut off its corners
+        float ring = 0;                // so far from the edge a line runs around those that are drawn dark
+        float disc = 0;                // so large is a round part in its middle, which stands out a little
     } shape;
 
     struct Tint {
@@ -78,9 +81,9 @@ struct GroundStyle {
         float tones = 0.05f, hues = 0; // how different stones are
         float rim = 0.05f;             // how much lighter an edge is worn,
         float shade = 0.12f;           // and how much darker it is where two meet
-        float band = 0;                // how much lighter it is outside of its frame,
+        float band = 0;                // how much lighter its frame and its lines are,
         float line = 0;                // and where the lines of its drawing are
-        float veins = 0;               // of marble
+        float clouds = 0;              // of marble
     } tint;
     float gloss = 0.5f, polish = 0.3f; // how much it shines, and how much more where one walks
 
@@ -92,7 +95,6 @@ struct GroundStyle {
         float gap = 0.26f;             // half of it, where two stones would touch
         bool full = true;              // of dust where one walks
         float metal = 0;
-        float ember = 0;               // how much fire shines through where it is wide
     } joint;
 
     // What creeps out of joints over the stones, in patches: moss, slime, dust.
@@ -133,6 +135,7 @@ struct GroundStyle {
     float damp = 0;                    // how much water comes through the floor,
     float pools = 0;                   // how much of it stands in hollows,
     float trickle = 0;                 // and how much runs along the walls
+    float verge = 0;                   // so wide is a row of light stones where the floor ends over nothing
     bool outdoors = false;             // the stones lie in earth
     bool sandy = false;                // sand has been blown over it
     float keeps = 0;                   // how deep a foot sinks into what lies on it, from 0 to 1. Its print stays there

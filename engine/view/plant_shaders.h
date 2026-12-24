@@ -196,12 +196,6 @@ float inside_other(vec2 at) {
 #endif
         return max(max(low, next), end) * 0.40;
     }
-    if (on.z < 0.25) {
-        // Needles stand to both sides, and are too fine to be seen in a small picture.
-        float fine = clamp(Canvas.z * 0.5 - 0.6, 0.0, 1.0), between = abs(fract(at.y * 6.0 - at.x * 1.4) - 0.5) * 2.0 * fine;
-        shade = (0.62 + 0.42 * (1.0 - between)) * (0.74 + 0.36 * smoothstep(0.15, 0.95, at.y));
-        return min(at.y * 3.2, 1.0) * (1.0 - 0.92 * smoothstep(0.30, 1.03, at.y)) * (1.0 - 0.62 * between) - at.x;
-    }
     // Three points, each with a vein
     float beyond = (at.y - 0.42 - (at.x - 0.50) * 0.30) / 0.17, away = (at.x - 0.46) / 0.54, up = (at.y - 0.58) / 0.46;
     float tip = 1.0 - up * up - at.x / 0.46, side = 1.0 - away * away - abs(beyond), body = leaflet(at, vec2(0.0, 0.34), vec2(0.44, 0.22), 0.0);
@@ -212,7 +206,7 @@ float inside_other(vec2 at) {
 float inside() {
     shade = 1.0;
     spot = 0.0;
-    if (on.z > 0.05 && on.z < 0.35) return inside_other(vec2(abs(on.x), on.y));
+    if (on.z > 0.05 && on.z < 0.25) return inside_other(vec2(abs(on.x), on.y));
     if (on.z < 0.5) {
         // Broad above its middle, pointed at its tip, and dark where others hang over it
         float after = clamp((on.y - 0.40) / 0.60, 0.0, 1.0), aside = abs(on.x);
@@ -263,6 +257,7 @@ varying vec4 from;
 varying vec3 toward;
 uniform float Least;
 uniform vec2 Shaded;
+uniform float There;     // less than 1 while one tree takes the place of another (grove.h)
 void main() {
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
     if (there < 0.004) {
@@ -288,7 +283,7 @@ void main() {
     }
     shine *= 0.3 + 0.7 * apart;
     vec3 lit = finished(colour, normal, wet * open, 0.0);
-    gl_FragColor = shown(lit * (1.0 - Shaded.y), there);
+    gl_FragColor = shown(lit * (1.0 - Shaded.y), there * There);
 }
 )";
 

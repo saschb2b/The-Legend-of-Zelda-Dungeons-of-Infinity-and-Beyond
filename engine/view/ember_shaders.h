@@ -82,39 +82,12 @@ void burn_on_candle() {
     lay(burning(heat, kFire), smoothstep(0.02, 0.22, heat));
     glow(vec2(0.0, 1.8), vec3(0.34, 0.17, 0.06), 0.24);
 }
-// Brass, round and polished: `turned` runs from -1 at its left edge to 1.
-vec3 brass(float turned, float up) {
-    float side = clamp(turned, -1.0, 1.0), facing = sqrt(1.0 - side * side * 0.96);
-    float bright = 0.30 + 0.50 * facing + 0.75 * exp(-14.0 * (side + 0.42) * (side + 0.42)) - 0.25 * smoothstep(0.2, 0.7, side);
-    return vec3(0.66, 0.43, 0.16) * bright + vec3(0.40, 0.22, 0.07) * up;
-}
-void burn_in_lamp() {
-    // Its shade on the counter, a foot, the bowl with the oil, a collar with a ring to carry it by, and the flame in its glass
-    float below = length((on - vec2(0.5, 7.5)) / vec2(4.6, 1.5));
-    made = vec4(0.0, 0.0, 0.0, 0.42 * (1.0 - smoothstep(0.55, 1.0, below)));
-    float ring = abs(length((on - vec2(3.4, 3.4)) / vec2(1.6, 1.9)) - 1.0) * 1.6;
-    lay(brass(0.4, 0.1), 1.0 - smoothstep(0.28, 0.50, ring));
-    float foot = max(length((on - vec2(0.0, 7.0)) / vec2(3.1, 1.25)) - 1.0, -10.0) * 1.6;
-    lay(brass(on.x / 3.1, 0.0) * (0.75 + 0.35 * (1.0 - smoothstep(6.2, 7.4, on.y))), 1.0 - smoothstep(-0.15, 0.15, foot));
-    lay(brass(on.x / 0.9, 0.0), (1.0 - smoothstep(0.75, 0.95, abs(on.x))) * step(4.8, on.y) * step(on.y, 6.8));
-    vec2 bowl = (on - vec2(0.0, 3.6)) / vec2(2.9, 1.75);
-    lay(brass(bowl.x, 0.35 * (1.0 - smoothstep(-0.9, 0.4, bowl.y))), 1.0 - smoothstep(0.92, 1.06, length(bowl)));
-    lay(brass(on.x / 1.7, 0.6), (1.0 - smoothstep(1.6, 1.8, abs(on.x))) * step(1.2, on.y) * step(on.y, 2.4));
-    float wide = 1.55 + 0.75 * (1.0 - smoothstep(-0.6, 1.4, on.y)) - 1.05 * (1.0 - smoothstep(-4.4, -0.9, on.y)), glass = abs(on.x) / wide;
-    float inside = (1.0 - smoothstep(0.94, 1.06, glass)) * step(on.y, 1.4) * smoothstep(-7.4, -5.6, on.y);
-    lay(vec3(0.95, 0.62, 0.28), inside * (0.16 + 0.26 * smoothstep(0.55, 1.0, glass)));
-    float heat = flame(vec2(0.0, 1.0), 5.6, 0.0);
-    lay(burning(heat, kFire), inside * smoothstep(0.02, 0.22, heat));
-    made.rgb += vec3(0.60, 0.52, 0.42) * inside * exp(-30.0 * (on.x / wide + 0.58) * (on.x / wide + 0.58)) * smoothstep(-6.8, -4.0, on.y);
-    glow(vec2(0.0, -1.2), vec3(0.42, 0.23, 0.08), 0.10);
-}
 void main() {
     if (How.w < 0.5) burn_in_hearth();
     else if (How.w < 1.5) burn_in_stove();
     else if (How.w < 2.5) burn_on_plate();
     else if (How.w < 3.5) burn_in_forge();
-    else if (How.w < 4.5) burn_on_candle();
-    else burn_in_lamp();
+    else burn_on_candle();
     gl_FragColor = vec4(made.rgb * How.z, made.a);
 }
 )";

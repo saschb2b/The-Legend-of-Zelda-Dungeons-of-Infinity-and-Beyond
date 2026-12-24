@@ -18,8 +18,10 @@ Lamp::Arrival Lamp::arrive(float at_x, float at_y, float at_z) const {
     return {part <= 0 ? 0 : part * part, across, down};
 }
 
-void Lamps::begin(bool jumped) {
+void Lamps::begin(bool jumped, int passed) {
     jumped_ = jumped;
+    passed_ = passed;
+    fade_ = kFade * static_cast<float>(passed);
     known_.clear();
     for (const Candidate& candidate : candidates_) known_.push_back(candidate.name);
     candidates_.clear();
@@ -42,7 +44,7 @@ void Lamps::hold() {
         const auto held = find(candidate.name);
         if (held == held_.end()) continue;
         const bool moves = held->lamp.x != candidate.lamp.x || held->lamp.y != candidate.lamp.y || held->lamp.z != candidate.lamp.z;
-        held->still = moves ? kStill : std::max(held->still - 1, 0);
+        held->still = moves ? kStill : std::max(held->still - passed_, 0);
         held->lamp = candidate.lamp;
         held->weight = candidate.weight;
         candidate.weight *= kStays;
@@ -56,7 +58,7 @@ void Lamps::hold() {
     // One that the game has put out is gone at once, one that only lost its place fades.
     for (size_t i = held_.size(); i-- > 0;) {
         Held& held = held_[i];
-        held.strength = std::clamp(held.strength + (held.wanted ? kFade : -kFade), 0.0f, 1.0f);
+        held.strength = std::clamp(held.strength + (held.wanted ? fade_ : -fade_), 0.0f, 1.0f);
         const bool exists = std::any_of(candidates_.begin(), candidates_.end(), [&](const Candidate& one) { return one.name == held.name; });
         if (!exists || held.strength <= 0) held_.erase(held_.begin() + static_cast<ptrdiff_t>(i));
     }
@@ -70,7 +72,7 @@ void Lamps::hold() {
             if (!sudden || weakest == held_.end()) continue;
             held_.erase(weakest);
         }
-        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : kFade, -1, 0, true, sudden, 0});
+        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : fade_, -1, 0, true, sudden, 0});
     }
 }
 
@@ -87,7 +89,7 @@ void Lamps::give_channels() {
     for (Held& held : held_) {
         if (held.channel < 0) continue;
         const bool stays = std::find(casting.begin(), casting.end(), &held) != casting.end();
-        held.shadow = std::min(held.shadow + (stays ? kFade : -kFade), 1.0f);
+        held.shadow = std::min(held.shadow + (stays ? fade_ : -fade_), 1.0f);
         if (held.shadow <= 0) held.channel = -1;
         else taken[held.channel] = true;
     }
@@ -102,7 +104,7 @@ void Lamps::give_channels() {
         const int free = find_free();
         if (held->channel >= 0 || free == kShadows) continue;
         held->channel = free;
-        held->shadow = held->sudden ? 1 : kFade;
+        held->shadow = held->sudden ? 1 : std::min(fade_, 1.0f);
         taken[held->channel] = true;
     }
 }

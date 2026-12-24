@@ -6,12 +6,13 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | --- | --- |
 | `NovaMenuUI` | What all pages share: places, headings, help, hints, questions, the light around what is chosen, one page fading into the next |
 | `NovaMenuTouch` | Fits a page between the buttons of a touch screen |
+| `NovaPageButton` | Which buttons a page has besides Confirm and Back, whatever the player has changed |
 | `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure |
 | `NovaMenuLeave` | The way from the main menu into the game |
 | `NovaOptions`, `NovaOptionPictures`, `NovaRemap`, `NovaPad` | The options, the pictures beside them, changing buttons, the drawing of the pad and the keyboard |
 | `NovaPause`, `NovaUpdates`, `NovaCredits` | As their names say |
 | `NovaDevice` | The quiet lines at the foot of `Options > About`: [what this runs on and how fast](PLATFORMS.md#what-a-device-says) |
-| `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`) |
+| `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`), and on a display so small that the pen is wider than a wall the page draws its rooms like that one (`NovaMapLeastPixels`) |
 | `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
 | `NovaItems`, `NovaInventory` | The page of the items, and what it does: cells, bags, what can be done with a thing |
 | `NovaSaved`, `NovaChess` | "Game saved" at the tent, the board of the game of chess, which `shd_NovaBoard` makes out of his picture |
@@ -24,6 +25,7 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 - **Units:** a page has 400 x 300, x from 0 to 400 and y from -38 to 262, whatever the window. `global.NovaScreen` says what can be seen beside it, there may only be the place behind. Nothing is written smaller than size 0.8 of `NovaUI_Text`: its capitals are 14 pixels high at 640 x 480.
 - **Order:** the heading at the upper left, panels between y 12 and 218, the help in the lowest panel, the hints at the lower right. A confirms and B goes back on every page, L and R turn pages.
+- **The other buttons of a page**, the one for what is special there and the two that turn it, are those of the actions *Item*, *Previous bag* and *Next bag*. If the player has put one of these on a button that every page needs for something else, the first free one stands in for it: X, or L and R, or their keys. So a page asks `NovaPage_Pressed("item")` and never the action itself, and its hint is `NovaHint_Item` or `NovaPage_Binding`. Nothing of it is saved.
 - **Speed:** a page takes buttons from its first step on. The old picture fades over it for 7 steps (`NovaMenu_KeepLast`), so nothing has to wait for a movement.
 - **What is behind:** the picture of the place, or of the game, is blurred once when a page opens (`NovaUI_MakeBackdrop`). While an option is chosen that changes the picture, the game itself can be seen.
 - **Pictures:** heroes, things, rooms and floors are the game's own sprites, colours and layouts, drawn with shaders of ours. Only `place-PLAYER-FLOOR.png` is kept beside the saves, 320 x 240, made when somebody saves and removed together with the run. Without it a small room in the colours of the floor stands there.

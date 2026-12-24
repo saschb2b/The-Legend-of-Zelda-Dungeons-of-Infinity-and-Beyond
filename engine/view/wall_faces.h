@@ -55,13 +55,13 @@ private:
     // which side it has an edge instead. The shader knows bricks by their light (kOnStone in stone_shaders.h).
     struct Brick {
         double lit = 0, from = 0, much = 0.5;
-        int edge = 0;
+        int edge = 0, row = 0;  // the latter counted from the lower floor on
         struct Place { double u, v; };
         Place at(double along, double beside) const;  // from 0 to 1 on its tile, for WallCourses::kPlain
     };
     static Brick half_a_brick(int along, int course, int seed);
     // In tiles. `turned`: its stones lie along the other way.
-    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_edge = false; };
+    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_rock = false, is_edge = false; };
 
     static Corner corner(double x, double y, double z, double across, double down, double open, double lit, double u, double v);
     static void add(std::vector<Corner>& to, const Corner (&quad)[4]);
@@ -121,7 +121,7 @@ private:
     // Tops and outer sides
     void add_top(int column, int row);
     void add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down, const Four& fall);
-    bool has_bricks() const { return courses_ && courses_->count(WallPart::kLower); }
+    bool has_bricks() const { return courses_ && courses_->count(WallPart::kLower) && !courses_->is_rock(WallPart::kLower); }
     Brick find_brick(int column, int row, bool& turned) const;
     Brick find_fill(int column, int row, bool& turned) const;
     void add_whole_edges(int column, int row, const Top& top, double lower);

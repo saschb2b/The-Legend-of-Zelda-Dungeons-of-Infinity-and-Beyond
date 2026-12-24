@@ -74,7 +74,7 @@ void find_fallen(const Props& props, House& house) {
         for (int i = 0; i < kOfEach && count[east] < kOfSide; i++, count[east]++) {
             const auto roll = [&](int which) { return chance(house.seed + at % 997, i, 240 + which); };
             const double in = Props::Roof::kFoot + 1.6 + 5 * roll(0) * roll(0);
-            const bool petal = tree->bloom > 0 && roll(1) < 0.75;
+            const bool petal = tree->blooms && roll(1) < 0.75;
             const uint8_t from = !petal ? 0 : tree->blossoms == kRedColours ? 2 : tree->blossoms == kYellowColours ? 3 : 1;
             house.fallen.push_back({east ? house.wide() - in : in, std::clamp(y + (roll(2) - 0.5) * 22, kEnd, house.deep() - kEnd), from});
         }
@@ -143,8 +143,7 @@ void build_houses(PropBuilder& builder, Props& props, bool fine) {
         Modeller walls(ground, fine, wall), top(space, fine, roof);
         add_front(walls, house, wall);
         builder.add_body({group, house.top + House::kFrontRows, PropBuilder::kFrontTurn, line, house.x, foot}, wall);
-        const Vector smoke = add_roof(top, house, roof);
-        if (smoke.z > 0) props.chimneys.push_back({house.x + smoke.x, house.y + smoke.y, house.z + smoke.z, line, house.lower});
+        add_roof(top, house, roof);
         builder.add_body({group, foot, PropBuilder::kRoofTurn, line, house.x}, roof);
         constexpr double kEach = 16;
         for (double x = kEach / 2; x < house.wide(); x += kEach) builder.add_foot(foot, house.x + x, line - 1.5, house.z, kEach * 0.62, 5, 190, false);

@@ -63,15 +63,15 @@ class Player:
         self.settings = dict(test.settings)
         self.said = ''
 
-    def open(self, wrong='', new=None, cancel=-1, seconds=30, wrong_list='', size=0, checksum='', server='https', address=None, by=()):
-        """`new` is the file of the release, `wrong` what the server does with it, `wrong_list` what it does with the list, `by` starts it."""
+    def open(self, wrong='', new=None, cancel=-1, seconds=30, wrong_list='', size=0, checksum='', server='https', address=None, by=(), tag='v2.4.0'):
+        """`new` is the file of the release `tag`, `wrong` what the server does with it, `wrong_list` what it does with the list, `by` starts it."""
         new = self.test.good if new is None else new
         name = self.folder.name
         (self.test.files / f'{name}.zip').write_bytes(new)
         base = self.test.server.addresses[server]
-        file = {'name': 'Game-v2.4.0.zip', 'state': 'uploaded', 'size': len(new) + size, 'digest': 'sha256:' + (checksum or hashlib.sha256(new).hexdigest()),
+        file = {'name': f'Game-{tag}.zip', 'state': 'uploaded', 'size': len(new) + size, 'digest': 'sha256:' + (checksum or hashlib.sha256(new).hexdigest()),
                 'browser_download_url': f'{self.test.server.addresses["https"]}/{wrong}{name}.zip'}
-        releases = [{'tag_name': 'v2.5.0', 'draft': True, 'assets': [file]}, {'tag_name': 'v2.4.0', 'body': '- News', 'assets': [file]}, {'tag_name': 'v2.3.0', 'assets': []}]
+        releases = [{'tag_name': 'v2.5.0', 'draft': True, 'assets': [file]}, {'tag_name': tag, 'prerelease': '-' in tag, 'body': '- News', 'assets': [file]}, {'tag_name': 'v2.3.0', 'assets': []}]
         (self.test.files / f'{name}.json').write_text(json.dumps(releases))
         address = f'{base}/{wrong_list}{name}.json' if address is None else address
         command = [*self.test.command, *by, str(self.program), address, FILE, INSIDE, str(cancel), str(seconds), 'a b', '"q"', '', 'ä\\']
@@ -135,8 +135,15 @@ class Test:
         yield case('a certificate of tomorrow', 'error | The date of this device seems to be wrong. Set its clock and try again.', server='tomorrow')
         yield case('nobody is there', 'error | The server does not answer. Please try again later.', address='https://localhost:1/list')
         yield case('no address', 'error | This copy of the game does not look for new versions.', address='')
+        yield case('a beta for somebody without one', 'current | You have the newest version. | ', tag='v3.0.0-beta.10')
+        yield self.from_beta_to_beta
         yield self.left
         yield self.killed
+
+    def from_beta_to_beta(self):
+        one = Player(self, 'from beta to beta')
+        one.settings['INSTALLED'] = '3.0.0-beta.9'
+        one.update(['available |  | 3.0.0-beta.10', 'ready | The game starts again with the new version. | 3.0.0-beta.10'], tag='v3.0.0-beta.10', updated=True)
 
     def left(self):
         one = Player(self, 'something was left by a program that was ended')

@@ -1,5 +1,6 @@
 audio_stop_all();
 
+if(QuitTo == 0) User_DelSaveData(); //another run begins
 User_SaveStats();
 
 Inventory_ClearAll();

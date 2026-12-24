@@ -60,6 +60,7 @@ void test_stage() {
     stage.glows.push_back({});
     stage.castle = 1;
     stage.near = 1.2f;
+    stage.low = 1;
     stage.found = 7;
     stage.brought_out = 1;
     stage.ways.push_back({3, {1, 1, 1}});
@@ -70,7 +71,7 @@ void test_stage() {
     stage.edges = {0.5f, 4, {1, 1, 1}};
     stage.stair.light = 1;
     stage.clear();
-    check(stage.is_plain() && stage.lights.empty() && stage.glows.empty() && stage.castle == 0 && stage.near == 1 && stage.back == 0,
+    check(stage.is_plain() && stage.lights.empty() && stage.glows.empty() && stage.castle == 0 && stage.near == 1 && stage.low == 0 && stage.back == 0,
           "for the next picture everything is as before");
     check(stage.found == 0 && stage.brought_out == 0 && stage.ways.empty() && stage.sparks.empty() && stage.lamps == 1 && stage.light.red == 1,
           "nothing is held up, no light comes through a door, and nothing flies");
@@ -140,6 +141,10 @@ void test_coming_near() {
     check(back.x == other.x && back.y == other.y && back.size == other.size, "it comes back exactly");
     camera.come_near(place, 0.5);
     check(camera.project(180, 170, 0).x == other.x, "and never goes further away than it was");
+    // As Stage::low wants it
+    camera.come_near({place.x, camera.height(), 1}, 1.25);
+    const TiltedCamera::Point higher = camera.project(100, 60, 5), risen = camera.project(180, 170, 0);
+    check(higher.y < place.y && risen.y < other.y && place.y - higher.y > other.y - risen.y, "around the lower edge everything rises, the more the higher it is");
 }
 
 // The castle's outer wall ends at its foot. A hole there is as deep as a door, only without a frame.

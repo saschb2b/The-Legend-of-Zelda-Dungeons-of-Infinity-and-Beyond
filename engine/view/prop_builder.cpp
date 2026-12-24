@@ -10,6 +10,7 @@
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/coal_pits.h"
+#include "view/counters.h"
 #include "view/furniture.h"
 #include "view/houses.h"
 #include "view/jails.h"
@@ -42,8 +43,8 @@ int find_piece_before(int tile) {
 
 bool PropBuilder::step() {
     // Each of them looks for its own kind of scenery in the whole room.
-    constexpr void (*kBuilders[])(PropBuilder&, Props&, bool) = {build_houses, build_palisades, build_bridges, build_tracks, build_coal_pits};
-    constexpr void (PropBuilder::*kParts[])() = {&PropBuilder::find_trees, &PropBuilder::add_pieces, &PropBuilder::add_jails, &PropBuilder::add_upons, &PropBuilder::add_rampart};
+    constexpr void (*kBuilders[])(PropBuilder&, Props&, bool) = {build_houses, build_huts, build_palisades, build_bridges, build_tracks, build_coal_pits};
+    constexpr void (PropBuilder::*kParts[])() = {&PropBuilder::find_trees, &PropBuilder::add_pieces, &PropBuilder::add_jails, &PropBuilder::add_upons, &PropBuilder::add_counters, &PropBuilder::add_rampart};
     constexpr int kFirst = static_cast<int>(std::size(kBuilders)), kAll = kFirst + static_cast<int>(std::size(kParts));
     if (next_tree_ < standing_.size()) {
         add_next_tree();
@@ -55,6 +56,9 @@ bool PropBuilder::step() {
     else if (stage < kAll + Props::kPlanes) add_plane(stage - kAll);
     return stage < kAll + Props::kPlanes;
 }
+
+// After all pieces: those that stand before a counter look for its tiles.
+void PropBuilder::add_counters() { build_counters(*this, props_, leaves_); }
 
 void PropBuilder::add_rampart() {
     if (Rampart::is_there(props_)) Rampart(*this, props_, leaves_).build();
@@ -410,17 +414,23 @@ void PropBuilder::add_next_tree() {
     if (has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
 }
 
+// Those of the title have leaves where its low camera sees them. On the way into the game each of them gives way to the one that the game has
+// there (grove.h). In the lighter qualities only that is made here: the others are painted together with the forest around them.
 void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z) {
+    const bool gives_way = is_low() && tree.trunk > 0;
+    if (leaves_ || !gives_way) plant_tree(tree, sight_, is_low() ? Valley::tree_size(x + tree.middle, y) : 1, has_foot, column, order, x, y, z);
+    if (!gives_way || (leaves_ && y < Valley::kFromAbove)) return;
+    order.group = Props::kNearTrees;
+    plant_tree(tree, {}, 1, has_foot, column, order, x, y, z);
+}
+
+void PropBuilder::plant_tree(const Tree& tree, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z) {
     const int at_x = static_cast<int>(std::floor(x)), at_y = static_cast<int>(std::floor(y)), variant = static_cast<int>(chance(at_x, at_y, 141) * kTreeVariants);
-    // In the lighter qualities the title paints its trees together with those around them (grove.h). These are the game's, which take their place at last.
-    const bool is_near = is_low() && !leaves_ && tree.trunk > 0;
-    if (is_near) order.group = Props::kNearTrees;
-    const double size = is_low() && !is_near ? Valley::tree_size(x + tree.middle, y) : 1;
-    auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant && one.size == size; });
+    auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant && one.size == size && one.is_low == sight.is_low(); });
     if (grown == trees_.end()) {
         Tree own = tree;
         for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
-        grown = trees_.insert(grown, {&tree, variant, size, leaves_ ? grow_tree(own, variant, sight_) : grow_net(own, variant, is_near ? PlantSight() : sight_, size)});
+        grown = trees_.insert(grown, {&tree, variant, size, sight.is_low(), leaves_ ? grow_tree(own, variant, sight) : grow_net(own, variant, sight, size)});
     }
     if (!leaves_) props_.plants |= has_foot ? tree.pictures() : only(tree.picture);
     // The light in the pictures comes from one side.
@@ -433,7 +443,7 @@ void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order or
         plant_there(grown->look.crown, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         if (is_low()) order.trunk = left + tree.middle;
         add_plant(order, corners);
-        if (!has_foot) return;
+        if (!has_foot || (leaves_ && order.group == Props::kNearTrees)) return;  // one shade is enough for both
         // What it stands on, or its crown if that lies on the ground
         const double foot = tree.trunk > 0 ? tree.trunk * 2.5 : (tree.tub > 0 ? tree.tub : tree.radius) * 1.45;
         add_foot(order.row, left + tree.middle, y - (tree.stands > 0 ? tree.stands - 2 : tree.radius * 0.7), z, foot, foot * 0.62, 200, true);
@@ -553,7 +563,7 @@ void PropBuilder::put_face(const Face& face) {
         }
         walls.back().count += face.count / 4;
     }
-    if (at.trunk > 0) props_.grown.push_back({at.trunk, at.y, count_quads(), face.count / 4});
+    if (at.trunk > 0) props_.grown.push_back({at.trunk, at.y, count_quads(), face.count / 4, at.group == Props::kNearTrees});
     props_.corners.insert(props_.corners.end(), &corners_[face.first], &corners_[face.first] + face.count);
 }
 

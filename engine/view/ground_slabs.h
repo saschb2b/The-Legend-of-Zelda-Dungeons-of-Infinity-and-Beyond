@@ -34,8 +34,7 @@ struct Slab {
     float worn = 0;                  // how much is left of what was carved into it, from 0 to 1
     int grit_x = 0, grit_y = 0;      // where its own uneven numbers begin
     Side ridge{0, 0, 0};             // a line from which it falls off to both sides
-    Side crack{0, 0, 1000};          // another one through it. Far away: none
-    bool is_broken = false;          // what lies beyond that line has moved
+    bool is_dark = false;            // whether it is one of the darker ones of its kind
     int piece = 0;                   // slabs with the same number are one stone
 };
 
@@ -56,6 +55,7 @@ private:
     uint32_t drawn_at(const Stone& stone) const;
     float open_at(float x, float y) const;
     Slab make(Stone stone);
+    bool is_dark(const Stone& stone) const;
     void share(const Stone& stone, const GroundStyle::Laying& laying, float gap);
     void keep(const Stone& stone, float gap);
 

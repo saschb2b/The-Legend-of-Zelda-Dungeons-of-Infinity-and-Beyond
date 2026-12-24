@@ -1526,7 +1526,7 @@ function Interact(_Look = false){
 			var SaveTentInst = instance_position(bbox_right, y, oSaveTent);
 			if(SaveTentInst != noone){
 				if(_Look) return "SAVE";
-				MsgBox("Take a break? Save and quit?", true);
+				MsgBox("Take a break and save?", true);
 				SaveTentInst.DB_Started = true;
 			}
 		}

@@ -8,6 +8,7 @@
 #include "view/arcade_machines.h"
 #include "view/arcade_shapes.h"
 #include "view/built_shapes.h"
+#include "view/snow_globes.h"
 
 namespace beyond {
 
@@ -528,6 +529,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
     if (is_arcade_machine(shape)) return add_arcade_machine(shape, place, is_fine, to);
     if (is_arcade_furniture(shape)) return add_arcade_furniture(shape, place, is_fine, to);
     if (shape == ThingShape::kArcadePorch) return add_arcade_porch(place, is_fine, to);
+    if (is_snow_globe(shape)) return add_snow_globe(shape, place, is_fine, to);
     ShapeMaker make(place, detail, to);
     switch (shape) {
         default:

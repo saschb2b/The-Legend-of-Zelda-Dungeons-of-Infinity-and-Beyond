@@ -75,6 +75,12 @@ function NovaArcadeFront_Draw(layout) {
     return true;
 }
 
+// Where its panel ends on the right, in pixels, for the hints that stand on it. Without a machine that is the edge of the picture
+function NovaArcadeFront_RightEnd(layout) {
+    if (NovaArcadeFront_Look() == undefined) return layout.world_left + layout.world_width;
+    return layout.world_left + (0.5 + global.ArcadeVP_RenderW / 2048) * layout.world_width + 19 * layout.world_height / NovaFrontHigh;
+}
+
 // The lamps behind the glass are old. Now and then one of them goes out for a moment
 function NovaArcadeFront_Flicker() {
     var time = current_time mod 9100;
@@ -207,8 +213,8 @@ function NovaArcadeFront_DrawPanel(front) {
             }
             break;
         case "lever":
-            var less = NovaArcadeFront_Follow("less", input_check("nova_bag_previous"), 0.7);
-            var more = NovaArcadeFront_Follow("more", input_check("nova_bag_next"), 0.7);
+            var less = NovaArcadeFront_Follow("less", NovaPage_Down("nova_bag_previous"), 0.7);
+            var more = NovaArcadeFront_Follow("more", NovaPage_Down("nova_bag_next"), 0.7);
             var spins = machine.State == ArcadeState.GameStarted && machine.GameState == SlotState.Spin;
             if (spins && !(Tube[$ "spins"] ?? false)) Tube.pulled = current_time;
             Tube.spins = spins;

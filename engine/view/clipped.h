@@ -1,4 +1,7 @@
-// Trees that somebody keeps in shape: a ball of fine twigs with needles.
+// Bushes that somebody keeps in shape: calm domes, light on their tops and dark at their feet, so that one tells each from the next at once.
+//
+// Those in tubs have a ring cut into them, from whose middle a knob looks out. The green one is of small leaves. The others are all blossoms: the
+// pink one with a star around its ring, the red one of two domes in a row, and the small yellow one, whose tip is nearly white.
 #pragma once
 
 #include "view/plants.h"

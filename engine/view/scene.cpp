@@ -11,6 +11,7 @@ namespace beyond {
 
 namespace {
 constexpr double kAbove = 40, kBelow = 40;  // so far beyond the picture a room can still be seen in it
+constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the open sky as if the sun lay on them.
 }
 
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
@@ -94,14 +95,15 @@ void Scene::close() {
     mirror_.close();
 }
 
-void Scene::begin(double x, double y) {
+void Scene::begin(double x, double y, int passed) {
+    passed_ = passed;
     camera.x = x;
     camera.y = y;
     atlas.look_at(x, y);
     water.begin(atlas, rooms_.version());
     structure_.begin();
     plants_.begin();
-    doors_.update();
+    doors_.update(passed);
     graphics_.set_target(flat_);
     graphics_.clear(0);
     graphics_.reset_target();
@@ -147,7 +149,7 @@ int Scene::draw(const Contents& contents) {
     if (contents.has_link && (contents.lighting.rain() || (his && his->keeps() > 0))) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
-                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor()};
+                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_};
     // A picture that stays does not keep the light of lightning.
     if (!is_full(quality_)) {
         plants_.draw_for({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor()});
@@ -226,7 +228,7 @@ void Scene::finish_flat(const Contents& contents) {
             structure_.leave(upper ? Atlas::kUpper : Atlas::kLower, graphics_.extent_of(stand.drawing).part);
         }
         if (upper) {
-            bodies_.enter(rooms_.floor());
+            bodies_.enter(rooms_.floor(), contents.time);
             structure_.lay(contents.stands, bodies_, camera);
             hung_.lay(contents.stands, atlas, structure_);
             roofs.lay();
@@ -267,8 +269,8 @@ void Scene::draw_back(const Frame& frame, bool sky) {
     graphics_.set_blending(true);
     if (!sky && distant_view_.draw(frame) && shaders_.has(ShaderSet::kRooms)) mark_rooms(frame);
     look_at_all();
-    constexpr float kPace = 0.05f;
-    stars_ = std::clamp(sky ? 1.0f : 0.0f, stars_ - kPace, stars_ + kPace);
+    const float pace = 0.05f * static_cast<float>(passed_);
+    stars_ = std::clamp(sky ? 1.0f : 0.0f, stars_ - pace, stars_ + pace);
     if (stars_ > 0 && shaders_.has(ShaderSet::kStars)) {
         graphics_.set_blend_factors(2, 2, 1, 2);
         graphics_.set_shader(shaders_[ShaderSet::kStars]);
@@ -322,7 +324,6 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     standing_.draw_on_faces(frame, false);
     glows_.draw(frame, Glows::kOnLowerFloor);
     frame.lighting.screens.draw(graphics_, shaders_, camera, kLowerFloor);
-    draw_falls(frame, Falls::kAtLower);
     standing_.draw(frame, kLevelLower, RoomModels::kPlain, {Props::kOnLower, Props::kOnLower});
     standing_.draw(frame, kLevelAboveLower, RoomModels::kPlain, kNothing);
 
@@ -412,21 +413,25 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     const Look look(graphics_, shaders_, frame);
     const Lighting::Room& light = frame.lighting.room(room.index);
     const bool is_floor = pass <= Relief::kUpper;  // where water can be
-    const LiquidLook& liquid = look_of(is_floor ? water.liquid_of(room, pass > Relief::kLower) : Liquid::kNone, room.floor, room.place.is_outdoors);
+    const LiquidLook& liquid = is_floor ? water.look_in(room, pass > Relief::kLower) : look_of(Liquid::kNone, room.floor, room.place.is_outdoors);
     const Roofs::Place roof = roofs.place_of(room);
     look.put_room(light, room.present);
     look.put_ways(room);
     put(graphics_, "Roof", {roof.x, roof.y});
     const WallGrowth growth = wall_growth(room.relief.wall_kind);
     put(graphics_, "Growth", {growth.red, growth.green, growth.blue, growth.much});
-    put(graphics_, "Low", growth.low);
+    put(graphics_, "Laid", {growth.low ? 1.0f : 0.0f, has_pebbles(room.relief.wall_kind) ? 1.0f : 0.0f});
     put(graphics_, "Rough", wall_roughness(room.relief.wall_kind));
+    put(graphics_, "Crag", is_crag(room.relief.wall_kind) ? (room.place.is_outdoors ? kSunnyRock : 1.0f) : 0.0f);
     put(graphics_, "Wet", {liquid.on, light.mood.polish, frame.time, light.open});
     put(graphics_, "Deep", liquid.deep);
     put(graphics_, "Shallow", liquid.shallow);
     put(graphics_, "Web", liquid.web);
     put(graphics_, "Stream", liquid.stream);
     put(graphics_, "Bed", liquid.bed);
+    const bool has_lava = room.lava.right > room.lava.left;
+    const Water::Place floor = place_of(pass) == Atlas::kLower ? Water::kOnLower : Water::kOnUpper;
+    put(graphics_, "Lava", has_lava ? water.mapping(Water::kLava).numbers[0] - water.mapping(floor).numbers[0] : 0.0f);
 }
 
 void Scene::draw_falls(const Frame& frame, Falls::Part part) {

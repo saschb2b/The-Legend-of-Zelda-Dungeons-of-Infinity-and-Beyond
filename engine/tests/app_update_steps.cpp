@@ -84,6 +84,40 @@ void check_choice() {
     check_state(checked("2.3.0", kPc, "<html>Welcome</html>"), "error", "The server does not say which versions there are. Please try again later.", "no list");
 }
 
+// Two betas of 3.0.0, the second one not for every device, and a version that only GitHub calls a pre-release.
+void check_previews() {
+    const std::string more = R"(,"prerelease":true)";
+    const std::string beta = release("v3.0.0-beta.2", {"PC.zip", "For-v3.0.0-beta.2-Installer.zip", "game.apk"}, more);
+    const std::string called = release("v2.9.0", {"PC.zip", "game.apk"}, more), old = release("v2.4.0", {"PC.zip", "For-v2.4.0-Installer.zip", "game.apk"});
+    const std::string betas = "[" + release("v3.0.0-beta.10", {"PC.zip"}) + "," + beta + "," + called + "," + old + "]";
+    const std::string all = "[" + release("v3.0.0", {"PC.zip", "For-v3.0.0-Installer.zip"}) + "," + betas.substr(1);
+
+    for (const char* installed : {"2.3.0", "dev"}) {
+        const UpdateSteps steps = checked(installed, kPc, betas);
+        check_same(steps.state().available, "2.4.0", std::string("a preview is not for ") + installed);
+        check(!steps.state().preview && steps.state().notes == "# 2.4.0\n- What is new in v2.4.0", "nor what it says");
+        check_same(checked(installed, kPc, all).state().available, "3.0.0", std::string("the release is for ") + installed);
+    }
+    for (const char* installed : {"2.4.0", "3.0.0"}) check_state(checked(installed, kPc, betas), "current", "You have the newest version.", installed);
+
+    const UpdateSteps next = checked("3.0.0-beta.2", kPc, betas);
+    check_state(next, "available", "", "a beta gets the next one");
+    check_same(next.state().available, "3.0.0-beta.10", "a beta gets the next one");
+    check(next.state().preview && next.file().address == "https://a.b/v3.0.0-beta.10/PC.zip", "and the page can say what it is");
+    check_same(next.state().notes, "# 3.0.0-beta.10\n- What is new in v3.0.0-beta.10", "what is new in the next one");
+    const UpdateSteps last = checked("3.0.0-beta.2", kPc, all);
+    check(last.state().available == "3.0.0" && !last.state().preview, "a beta gets the release");
+    check_same(last.state().notes, "# 3.0.0\n- What is new in v3.0.0\n\n# 3.0.0-beta.10\n- What is new in v3.0.0-beta.10", "and reads all that it has missed");
+    check_state(checked("3.0.0-rc.1", kPc, betas), "current", "You have the newest version.", "older ones are not for it");
+
+    const UpdateSteps handheld = checked("3.0.0-beta.1", kHandheld, betas);
+    check_same(handheld.file().name, "For-v3.0.0-beta.2-Installer.zip", "a file with the whole number in its name");
+    check_same(checked("3.0.0-beta.2", kHandheld, betas).state().state, "current", "the tenth has no file for it");
+    check_same(checked("2.9.0-rc.1", kPhone, "[" + called + "]").state().available, "2.9.0", "a phone, and what only GitHub calls so");
+    check_state(checked("3.0.0-beta.2", kWebsite, betas), "current", "Version 3.0.0-beta.10 is there. Reload this page to play it.", "a website with a beta");
+    check_state(checked("2.4.0", kWebsite, betas), "current", "You have the newest version.", "a website without one");
+}
+
 void check_good_way() {
     UpdateSteps steps = checked("2.3.0", kPc);
     steps.ask("install");
@@ -205,6 +239,7 @@ void check_problems() {
 
 int main() {
     check_choice();
+    check_previews();
     check_good_way();
     check_other_ways();
     check_problems();

@@ -7,6 +7,7 @@
 #include "view/boughs.h"
 #include "view/camera.h"
 #include "view/dark_rooms.h"
+#include "view/passed.h"
 #include "view/read.h"
 #include "view/rooms.h"
 #include "view/stage.h"
@@ -91,10 +92,10 @@ void Lighting::clear() {
     fresh_ = true;
 }
 
-void Lighting::update(double x, double y, int64_t time, const Stage& stage) {
+void Lighting::update(double x, double y, int64_t time, const Stage& stage, int passed) {
     x_ = x;
     y_ = y;
-    update_night(time);
+    update_night(time, passed);
     dimmed_ = (1 - 0.45f * stage.back) * stage.lamps;
     const auto gone = [&](const Room& room) {
         bool there = false;
@@ -105,14 +106,14 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage) {
     const int floor = read_whole(read_member(global(level_), floor_), 1);
     if (floor != on_floor_) clear();  // the stairs lead to other rooms with the same numbers
     on_floor_ = floor;
-    rooms_.each([&](const RoomModel& model) { update_room(model, floor, stage); });
+    rooms_.each([&](const RoomModel& model) { update_room(model, floor, stage, passed); });
     mix_moods(x, y);
     mood_.darker = both(mood_.darker, stage.tint);
     mood_.brighter = both(mood_.brighter, stage.tint);
     mood_.saturation *= stage.saturation;
     mood_.corners += stage.corners;
 
-    lamps_.begin(fresh_);
+    lamps_.begin(fresh_, passed);
     patches_.clear();
     everywhere_ = {};
     double dark = 0;  // how much of the picture is in dark rooms
@@ -135,7 +136,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage) {
     for (const Stage::Light& light : stage.lights) lamps_.add(kStageLights - light.name, light.lamp, 180);
     lamps_.choose();
     constexpr float kEyes = 0.03f;
-    used_to_ = fresh_ ? open_ : used_to_ + (open_ - used_to_) * kEyes;
+    used_to_ = fresh_ ? open_ : used_to_ + (open_ - used_to_) * eased(kEyes, passed);
     fresh_ = false;
 }
 
@@ -159,7 +160,7 @@ void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, 
 }
 
 // The rain falls as long as the game shows the night in front of the castle. In a stroke of lightning it switches its own light off.
-void Lighting::update_night(int64_t time) {
+void Lighting::update_night(int64_t time, int passed) {
     constexpr int kNextStroke = 1;  // the alarm of the game that counts down to it
     const Instance* const night = rooms_.level().first(intro_);
     rain_ = night != nullptr;
@@ -173,7 +174,7 @@ void Lighting::update_night(int64_t time) {
     }
     // While the hero dies the game counts down again and again, and no stroke comes.
     const bool dies = read_number(global(dies_), 0) > 0.5;
-    night_.update(dies ? -1 : night->alarm[kNextStroke], !dies && read_number(global(game_light_), 1) < 0.5);
+    night_.update(dies ? -1 : night->alarm[kNextStroke], !dies && read_number(global(game_light_), 1) < 0.5, passed);
     // As long as anything is left of a stroke the shadows are those of its light, and the moon comes back after that.
     const bool strikes = night_.flash() > 0;
     const float sky = Night::sky(time_);
@@ -222,7 +223,7 @@ Mood Lighting::kind_of_mood(int room, int floor) const {
     return boss ? mood_of_a_boss(floor) : mood_of(floor);
 }
 
-void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage) {
+void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage, int passed) {
     const Value* const data = read_item(read_member(global(level_), rooms_name_), model.index);
     const float open = read_number(read_member(data, dark_), 0) > 0.5 ? 0.0f : 1.0f;
     auto found = std::find_if(shown_.begin(), shown_.end(), [&](const Room& room) { return room.index == model.index; });
@@ -231,8 +232,8 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
         found = shown_.end() - 1;
     }
     Room& room = *found;
-    constexpr float kPace = 0.05f;
-    room.open = std::clamp(open, room.open - kPace, room.open + kPace);
+    const float pace = 0.05f * static_cast<float>(passed);
+    room.open = std::clamp(open, room.open - pace, room.open + pace);
     room.rain = rain_ && !model.relief.indoors;
     Mood& mood = room.mood;
     room.is_arcade = read_number(read_member(data, arcade_), 0) > 0.5;
@@ -412,16 +413,19 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
         } else {
             // In the dark the flat pictures have this colour already. Twice would be too much of it, but bodies of this view only have it from here.
             // In a lit one it is light from outside, which is no paint.
-            const float much = room.is_arcade ? 0.7f : 0.5f + 0.1f * room.open, grey = (1 - much) * top;
+            // What the game paints red glows as any other fire does: the coals and the lava of the mines. In the dark all rock around them is as red as there.
+            const bool glows = given.green > 0 && given.green >= given.blue && given.red > 2.2f * std::max(given.green, given.blue);
+            const float much = glows ? 1.0f : room.is_arcade ? 0.7f : 0.5f + 0.1f * room.open, grey = (1 - much) * top;
             lamp.colour = (given * much + Colour{grey, grey, grey}) * 1.5f;
-            // What the game paints red glows as any other fire does: the coals and the lava of the mines.
-            if (given.green > 0 && given.green >= given.blue && given.red > 2.2f * std::max(given.green, given.blue)) {
+            if (glows) {
                 const float fire = 1.9f * top * room.open;
                 lamp.colour = lamp.colour * (1 - room.open) + Colour{fire, 0.50f * fire, 0.19f * fire};
             }
             lamp.halo = white ? 0.10f : 0.30f;
             // What flies and is white would be as bright as the floor below it.
             if (white && radius <= 0.6 && !own && !room.is_arcade) lamp.colour = lamp.colour * (1 - 0.55f * room.open);
+            // The light of a warp begins small and with more than full strength, and would bleach its plate.
+            if (!white && top > 1 && radius < 0.9 && !own) lamp.colour = lamp.colour * (1 - room.open * (1 - 1 / (top * top)));
         }
         // Link shall not stand in a mist of light, and neither shall what a moment shows: the heart from a chest below a lamp was pink in it.
         if (link) lamp.halo *= static_cast<float>(std::clamp<double>(std::hypot(lamp.x - link->x, lamp.y - link->y) / 48, 0.25, 1));

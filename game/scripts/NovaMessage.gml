@@ -14,7 +14,7 @@ function NovaMessage_New() {
         rows: [], per_page: 3, most_rows: 1, names: [], name: "", on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
         choices: [], answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor(), choice: 0,
         line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false, sheet: 0,
-        above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0};
+        above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0, lower: 0};
 }
 
 // Whether the box of the game leaves its drawing to this
@@ -240,21 +240,20 @@ function NovaMessage_TurnTo(message, page) {
 
 function NovaMessage_Tall(rows, asks) { return 16 + max(rows, 1.5) * 15 + (asks ? 23 : 0); }
 
-// As high as it gets until it closes: this text, and three lines for whatever the game may say after it
+// As high as it gets until it closes: this text, and all that the game can come to from here
 function NovaMessage_Tallest(message, box) {
     var last = NovaMessage_RowsOf(message, array_length(message.names) - 1).count;
     var tall = max(NovaMessage_Tall(message.most_rows, false), NovaMessage_Tall(last, array_length(message.choices) > 0));
     if (message.find != undefined) tall = max(tall, NovaFindTall);
-    var script = box.Script;
-    for (var i = 0; i < ds_grid_height(script); i++) {
-        var text = script[# 1, i];
-        if (i == box.ScriptPos || !(is_string(text) || is_method(text))) continue;
-        switch (script[# 0, i]) {
+    var script = box.Script, ahead = NovaMessage_RowsAhead(box);
+    for (var i = 1; i < array_length(ahead); i++) {
+        var text = script[# 1, ahead[i]];
+        switch (script[# 0, ahead[i]]) {
             case DBScriptCode.Dialogue:
-            case DBScriptCode.Dialogue_NoSound: tall = max(tall, NovaMessage_Tall(3, false)); break;
+            case DBScriptCode.Dialogue_NoSound: tall = max(tall, NovaMessage_Tall(NovaMessage_LinesOf(text, box), false)); break;
             case DBScriptCode.Dialogue_YesNo:
             case DBScriptCode.Dialogue_Buy:
-            case DBScriptCode.Dialogue_ChessEnd: tall = max(tall, NovaMessage_Tall(3, true)); break;
+            case DBScriptCode.Dialogue_ChessEnd: tall = max(tall, NovaMessage_Tall(NovaMessage_LinesOf(text, box), true)); break;
         }
     }
     return tall;
@@ -264,23 +263,43 @@ function NovaMessage_Tallest(message, box) {
 // needed now may lie on its rim, not on its words. Above, it leaves the face of a tall speaker free
 function NovaMessage_Top(message, above, tall, height) {
     if (above) return max(24 - max(message.higher, clamp(tall - 61, 0, 8)), message.covered_top - 5);
-    return min(height * 0.907 + clamp(tall - 61, 0, height * 0.06), height - message.covered_bottom + 5) - tall;
+    return min(height * 0.907 + clamp(max(message.lower, tall - 61), 0, height * 0.06), height - message.covered_bottom + 5) - tall;
 }
 
-// Below, where the game has it, unless that hides Link. If he is free in both places, it is decided by who speaks or what is for sale
+// Below, where the game has it, unless that hides Link. If he is free in both places, it is decided by who speaks or what is for sale. But if it
+// would hide who speaks above, like the king over his grave, and Link can be freed down to his shoes, it goes down as far as that takes
 function NovaMessage_IsAbove(message, tall, height) {
     var figures = [oLink, message.speaker];
     if (instance_exists(message.speaker) && message.speaker.object_index == oShop) figures[1] = oLink.ShopItemLook;
     // Most are as tall as Link. The queen of the fairies is not
     message.higher = instance_exists(figures[1]) && sprite_exists(figures[1].sprite_index) && sprite_get_yoffset(figures[1].sprite_index) > 32 ? 12 : 0;
+    var frees = 0;
     for (var i = 0; i < 2; i++) {
         if (!instance_exists(figures[i])) continue;
-        var place = NovaHD_Point(figures[i].x, figures[i].y);
+        // The picture of the king hangs from its corner
+        var hangs = figures[i].object_index == oVillager_King;
+        var place = NovaHD_Point(figures[i].x + (hangs ? 16 : 0), figures[i].y + (hangs ? 30 : 0));
+        message.lower = 0;
         var below = NovaMessage_Hides(message, false, tall, height, place);
         var above = NovaMessage_Hides(message, true, tall, height, place);
-        if (below != above) return below > above;
+        if (frees > 0) {
+            if (above <= below) return true;
+            message.lower = frees;
+            return false;
+        }
+        if (below == above) continue;
+        if (i == 0 && above == 0) {
+            message.lower = height;
+            if (NovaMessage_Hides(message, false, tall, height, place) <= height * 0.03) {
+                frees = below + max(0, tall - 61);
+                continue;
+            }
+            message.lower = 0;
+        }
+        return below > above;
     }
-    return false;
+    message.lower = 0;
+    return frees > 0;
 }
 
 // How much of somebody who stands at this place of the picture lies behind the glass or the name on it

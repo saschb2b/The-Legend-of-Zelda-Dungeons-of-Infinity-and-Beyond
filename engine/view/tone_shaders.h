@@ -31,12 +31,15 @@ vec3 warmed(vec3 colour, vec4 family, vec3 light) {
     return colour * mix(vec3(1.0), dot(light, kGrey) / max(light, 0.02), max(family.w * (1.0 - warm), -family.w) * Tones[7].y);
 }
 // The family of a floor beside a flame. The drawings do not say which one is dyed or glazed: the bluer it is, the more of its colour it keeps there,
-// those of the temple all of it. Green ones keep most, olive sand and cobbles more than half, or they would be orange around every lamp.
+// those of the temple all of it. Green ones keep most, olive sand and cobbles more than half, or they would be orange around every lamp. Grey stone
+// is only warm where a flame is close.
 vec4 underfoot(vec4 family, vec3 colour, vec3 light, float level) {
     vec4 above = (colour.bggg - colour.grbr) / max(colour.bggr, 0.01);
     vec4 part = clamp((above - vec4(0.10, 0.08, 0.12, -0.20)) * vec4(6.2, 6.2, 4.3, 10.0), 0.0, 1.0);
-    float flame = clamp((light.r - light.b) / max(light.r, 0.01) * 4.0, 0.0, 1.0);
-    return vec4(family.xyz, mix(family.w, -1.0, level * flame * max(part.x, max(0.8 * part.y, 0.6 * part.z * part.w))));
+    float warm = light.r - light.b, flame = clamp(warm / max(light.r, 0.01) * 4.0, 0.0, 1.0);
+    float most = max(colour.r, max(colour.g, colour.b)), least = min(colour.r, min(colour.g, colour.b));
+    float grey = clamp(2.0 - (most - least) / max(most, 0.01) * 8.0, 0.0, 1.0) * clamp(1.6 - 1.2 * warm, 0.35, 1.0);
+    return vec4(family.xyz, mix(family.w, -1.0, level * flame * max(max(part.x, grey), max(0.8 * part.y, 0.6 * part.z * part.w))));
 }
 )";
 

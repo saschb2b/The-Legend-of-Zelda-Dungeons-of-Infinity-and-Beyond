@@ -15,7 +15,9 @@ using Paint = Modeller::Paint;
 using Box = PaintBox;
 constexpr double kPi = 3.14159265358979323846;
 
-Paint stone(PaintBox::Colour colour, double light = 1, double foot = 0.75) { return painted(colour, Matter::kStone, light, foot, kMossy); }
+// Green as in the game's drawings, like copper on an old roof. Moss grows only where it is damp.
+Paint stone(PaintBox::Colour colour, double light = 1, double foot = 0.75) { return painted(colour, Matter::kStone, light, foot); }
+Paint damp(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kStone, light, 0.75, kMossy); }
 
 // Blocks around an upright line, as masons lay them. Each is worn in its own way, and those behind come first.
 struct StoneRing {
@@ -45,105 +47,136 @@ void lay_ring(Modeller& to, const StoneRing& ring, const Paint& paint, int seed)
     }
 }
 
-// A stout figure with a mask, two horns and a round stone on its belly
-void add_guardian(Modeller& to, int seed) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kLightStone), hollow = stone(Box::kHollow, 1, 0.9);
-    lay_ring(to, {16, 34, 0.76, 15.6, 5, 0, 4.2, 12, 0.13}, body, seed);
-    to.turned(16, 34, {{12.6, 3.2}, {12.4, 4.4}, {0.01, 4.5}}, hollow, 0.76);
-    lay_ring(to, {16, 34, 0.76, 13.2, 5, 4.2, 8.6, 10, 0.4}, dark, seed + 1);
-    to.turned(16, 34, {{10.2, 8}, {11.4, 11}, {12, 16}, {11.4, 22}, {9, 27.5}, {6.8, 30}, {0.01, 30.4}}, dark, 0.72);
-    for (const double side : {-1.0, 1.0}) {
-        to.ball({16 + side * 10.4, 33.6, 25}, {3.8, 3.6, 4.2}, body);
-        to.rod({{{16 + side * 11.6, 34.8, 23.6}, 2.7}, {{16 + side * 13, 38.6, 18}, 2.5}, {{16 + side * 10.2, 42, 14}, 2.4}, {{16 + side * 6.6, 43.2, 14.6}, 2}}, body);
-        to.cord(oval({16 + side * 12.6, 38}, 0.4, 0.4, 6), 20, 2.5, dark);
+// An idol that sits in a basin of two courses, whose upper rim is light. Its helmet is a broad ring with a pointed ear at both corners, out of which
+// a face looks with square eyes and a row of teeth. Its shoulders fall away to the sides, and it holds its fists to its belly, where a stone shines.
+void add_idol(Modeller& to, int seed) {
+    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), light = stone(Box::kLightStone), pale = stone(Box::kPaleStone), hollow = stone(Box::kHollow, 1, 0.9);
+    constexpr double kFlat = 0.74, kSide[] = {-1, 1};
+    lay_ring(to, {16, 34, kFlat, 15.9, 5, 0, 6, 10, 0.4 * kPi}, damp(Box::kStone), seed);
+    lay_ring(to, {16, 34, kFlat, 15.4, 4.4, 5.4, 12.8, 10, 0.4 * kPi}, light, seed + 1);
+    std::vector<Modeller::Knot> rim;
+    for (int i = 0; i <= 14; i++) {
+        const double angle = kPi * (1.06 - 1.12 * i / 14);
+        rim.push_back({{16 + std::cos(angle) * 14.2, 34 + std::sin(angle) * 14.2 * kFlat, 12.7}, 1.25});
     }
-    Modeller belly = to.leaning({16, 41.8, 19.4}, 0.42);
-    belly.plate(oval({0, 0}, 5.4, 5.2, 18), {0, 0}, -2, 1, 0.7, dark);
-    belly.cord(oval({0, 0}, 5, 4.8, 18), 0.9, 0.8, body);
-    belly.ball({0, 0, 1}, {3, 2.9, 1.7}, pale);
-    for (const double side : {-1.0, 1.0}) to.ball({16 + side * 5.6, 43.4, 14.8}, {2.3, 1.9, 2}, body);
-    to.turned(16, 33.6, {{8.4, 29}, {9.4, 30.4}, {9.2, 32}, {7.4, 33}, {0.01, 33}}, body, 0.76);
-    // Its head
-    for (const double side : {-1.0, 1.0}) {
-        to.rod({{{16 + side * 7.4, 30.6, 45}, 3.3}, {{16 + side * 11.4, 30, 48.6}, 2.7}, {{16 + side * 14, 29.6, 53.4}, 0.8}}, body);
+    to.turned(16, 34, {{12.4, 9.4}, {12.2, 10}, {0.01, 10.1}}, hollow, kFlat);
+    to.rod(rim, pale);
+    to.turned(16, 32.6, {{10.6, 9.6}, {10.8, 16}, {10.2, 23}, {8.4, 28}}, dark, kFlat);
+    for (const double side : kSide) {
+        // Its arm goes straight down beside it and comes forward over the rim.
+        to.rod({{{16 + side * 12.6, 33.6, 25.4}, 2.9}, {{16 + side * 13.2, 35, 19}, 2.7}, {{16 + side * 12.4, 37.4, 16}, 2.6}, {{16 + side * 10.2, 39.4, 16.4}, 2.3}}, light);
+        to.rod({{{16 + side * 8, 33.4, 31.6}, 3.2}, {{16 + side * 12.4, 34.6, 28.4}, 3.3}, {{16 + side * 14.6, 35.4, 24}, 1.3}}, body);
     }
-    to.ball({16, 31.6, 41}, {10.6, 8.8, 9.6}, dark);
-    Modeller face = to.leaning({16, 38.4, 44.4}, 0.5);
-    face.plate(oval({0, 0}, 8.4, 7.8, 22), {0, 0}, -2.5, 1, 0.6, dark);
-    face.cord(oval({0, 0}, 8.6, 8, 22), 0.8, 1.75, body);
-    face.plate(oval({0, 0}, 6.6, 6, 18), {0, 0}, 0.6, 1.1, 0.3, hollow);
-    face.block({-1, -2.6, 0.8}, {1, 1.2, 2.4}, 0.7, body);
-    for (const double side : {-1.0, 1.0}) {
-        face.block({side * 3.4 - 1.9, -3.9, 0.8}, {side * 3.4 + 1.9, -0.5, 2.3}, 0.8, pale);
-        face.block({side * 3.3 - 0.8, -2.9, 2.1}, {side * 3.3 + 0.8, -1.4, 2.5}, 0.3, hollow);
-        face.rod({{{side * 0.8, -4.2, 1.6}, 0.6}, {{side * 3.6, -5.2, 1.6}, 0.8}, {{side * 6, -4, 1.4}, 0.5}}, body);
+    // Between its fists there is a dark panel with a star, and below that a row of small teeth.
+    Modeller belly = to.upright({16, 40.4, 19});
+    belly.plate(rounded(-5.6, -6, 5.6, 5.6, 1.4), {0, 0}, -3, 0.4, 0.6, body);
+    belly.plate(rounded(-4.2, -4.8, 4.2, 3.2, 1), {0, -0.8}, 0.2, 0.7, 0.1, dark);
+    belly.rock({{0, -4.6}, {1.2, -2}, {3.8, -0.8}, {1.2, 0.4}, {0, 3}, {-1.2, 0.4}, {-3.8, -0.8}, {-1.2, -2}}, {0, -0.8, 2.4}, 0.5, 0.9, pale);
+    for (int i = 0; i < 5; i++) belly.block({-4.9 + i * 2, 3.6, 0}, {-3.4 + i * 2, 5.4, 1.3}, 0.3, i % 2 ? body : light);
+    for (const double side : kSide) {
+        to.block({16 + side * 8.8 - 2.8, 37.6, 14}, {16 + side * 8.8 + 2.8, 42.4, 23}, 1.7, body);
+        Modeller fist = to.upright({16 + side * 8.8, 42.4, 18.6});
+        fist.plate(rounded(-1.5, -2.8, 1.5, -0.2, 0.6), {0, -1.5}, -0.3, 0.25, 0.05, hollow);
+        fist.rod({{{-2.2, 0.6, 0}, 0.8}, {{-1.2, 1.9, 0.3}, 1}, {{1.2, 1.9, 0.3}, 1}, {{2.2, 0.6, 0}, 0.8}}, light);
     }
-    for (int i = 0; i < 5; i++) {
-        const double x = -4.6 + i * 1.95, high = i == seed % 5 ? 1.3 : 2;
-        face.block({x, 2.2, 0.8}, {x + 1.5, 2.2 + high, 2}, 0.5, pale);
+    to.turned(16, 33.4, {{6, 25}, {8, 29}, {10.4, 34}}, dark, 0.8);
+    Modeller head = to.leaning({16, 37.8, 41.6}, 0.36);
+    const Outline helmet = softened(mirrored({{-6.4, 10.2}, {-10.6, 5}, {-11.6, -3}, {-9.6, -8.6}, {-5.4, -11}}, 0));
+    for (const double side : kSide) {
+        const Outline ear = side < 0 ? Outline{{-14.6, -13.6}, {-6.2, -11.2}, {-9.8, -2.6}, {-12.8, 1.6}} : Outline{{12.8, 1.6}, {9.8, -2.6}, {6.2, -11.2}, {14.6, -13.6}};
+        head.plate(ear, {side * 10.8, -6.8}, -7, -2.6, 1, light);
+        const Outline inner = side < 0 ? Outline{{-13, -10.6}, {-9.6, -8.8}, {-11, -3.6}, {-12.4, -1.4}} : Outline{{12.4, -1.4}, {11, -3.6}, {9.6, -8.8}, {13, -10.6}};
+        head.plate(inner, {side * 11.4, -6.4}, -3, -2.3, 0.1, dark);
+    }
+    head.plate(helmet, {0, -0.6}, -7.6, -0.8, 1.8, body);
+    head.plate(oval({0, 0}, 9.2, 9, 22), {0, 0}, -3.4, 0.6, 0.8, light);
+    head.cord(oval({0, 0}, 8.7, 8.5, 22), 0.5, 1.7, pale);
+    head.plate(oval({0, 0}, 7, 6.8, 18), {0, 0}, 0, 0.8, 0.1, hollow);
+    head.plate(oval({0, 0.1}, 6.2, 6, 18), {0, 0}, 0.4, 1.1, 0.4, dark);
+    for (const double side : kSide) {
+        head.block({side * 3 - 1.9, -4, 0.8}, {side * 3 + 1.9, -0.4, 2.1}, 0.5, pale);
+        head.block({side * 2.9 - 0.85, -3, 1.6}, {side * 2.9 + 0.85, -1.3, 2.35}, 0.2, hollow);
+    }
+    for (int i = 0; i < 4; i++) {
+        const double x = -4.6 + i * 2.4, high = i == seed % 4 ? 1.8 : 2.6;  // one of them is broken
+        head.block({x, 1.5, 1}, {x + 1.9, 1.5 + high, 2.1}, 0.4, pale);
     }
 }
 
-// An old slab. Of its words nobody can read more than a few letters.
+// An old slab in a broad frame, on a foot with an opening. Of its words nobody can read more than a few letters.
 void add_grave(Modeller& to, int seed) {
-    const Paint body = stone(Box::kStone, 0.92 + 0.08 * chance(seed, 0, 31)), dark = stone(Box::kDarkStone), pale = stone(Box::kLightStone), hollow = stone(Box::kHollow, 1, 0.9);
-    const Paint written = painted(Box::kSoot, Matter::kRough, 0.45, 1);  // no moss grows over that
-    to.tapered({0.6, 20.4, 31.4, 32, 0}, {1.4, 21, 30.6, 31, 3.8}, 1.1, dark);
-    to.block({2.8, 21.6, 3.8}, {29.2, 29.4, 6.2}, 1, body);
-    Modeller slab = to.leaning({16, 27.6, 5.6}, 0.18 + 0.16 * chance(seed, 0, 32));
-    const Outline kinds[] = {
-        mirrored({{-11.6, 0.4}, {-11.8, -12}, {-11.6, -23.2}, {-9.8, -24}, {-8.8, -28}, {-4.8, -30.8}, {0, -31.6}}, 0),
-        mirrored({{-11.4, 0.4}, {-11.6, -12}, {-11.6, -21}, {-10.4, -26.4}, {-6.4, -30.2}, {0, -31.4}}, 0),
-        {{-11.6, 0.4}, {-11.8, -12}, {-11.6, -23.2}, {-9.8, -24}, {-8.8, -28}, {-4.8, -30.8}, {1.4, -31.2}, {4.4, -26.6}, {8.4, -25}, {11.4, -20.4}, {11.8, -12}, {11.6, 0.4}},  // broken
-    };
-    slab.plate(softened(kinds[seed % 3], 1), {0, -13}, -5, 0, 1.3, body);
-    const Outline arch = mirrored({{-7.8, -4}, {-7.8, -15.4}, {-6.6, -19.6}, {-3.8, -22.4}, {0, -23.4}}, 0);
-    slab.plate(arch, {0, -12}, -0.6, 0.16, 0.12, dark);
-    slab.cord(arch, 0.1, 0.85, pale);
-    if (seed % 3 != 2) slab.ball({0, -27.2, 0}, {1.7, 1.5, 0.9}, pale);
-    for (int line = 0; line < 4; line++) {
-        for (double x = -5.8 + line % 2; x < 4.6;) {
-            const double wide = 1.2 + 3.4 * chance(seed, line * 16 + static_cast<int>(x + 8), 33), to_x = std::min(x + wide, 5.8);
-            if (chance(seed, line * 16 + static_cast<int>(x + 8), 34) < 0.78) slab.block({x, -18.6 + line * 3, 0.1}, {to_x, -17.1 + line * 3, 0.34}, 0.12, written);
-            x = to_x + 0.9;
+    const double own = 0.94 + 0.06 * chance(seed, 0, 31);
+    const Paint body = stone(Box::kStone, own), dark = stone(Box::kDarkStone, own), light = stone(Box::kLightStone, own), pale = stone(Box::kPaleStone, own), hollow = stone(Box::kHollow, 1, 0.9);
+    const Paint written = painted(Box::kHollow, Matter::kRough, 0.7, 1);
+    to.tapered({0.4, 19.6, 31.6, 32, 0}, {0.9, 20, 31.1, 31.4, 3.4}, 0.9, damp(Box::kStone, own));
+    to.block({1.2, 20.4, 3.2}, {30.8, 30.4, 5.4}, 0.8, light);
+    // The frame behind the slab, whose shoulders one sees on both sides
+    const double leans = 0.13 + 0.05 * chance(seed, 0, 32);
+    Modeller back = to.leaning({16, 26.4, 4.6}, leans);
+    back.plate(softened({{-14.9, 0}, {-15, -13}, {-14.9, -25.4}, {-13.4, -27}, {13.4, -27}, {14.9, -25.4}, {15, -13}, {14.9, 0}}, 1), {0, -13}, -4.6, 0, 1, body);
+    for (const double side : {-1.0, 1.0}) back.rod({{{side * 13.6, -1.4, 0.2}, 0.8}, {{side * 13.7, -24.6, 0.2}, 0.8}}, light);
+    Modeller slab = to.leaning({16, 28.4, 4.8}, leans);
+    const Outline whole = mirrored({{-12.3, 0.2}, {-12.3, -12}, {-12.2, -22.4}, {-10.6, -26.4}, {-6.4, -29.4}, {0, -30.4}}, 0);
+    const Outline broken = {{-12.3, 0.2}, {-12.3, -12}, {-12.2, -22.4}, {-10.6, -26.4}, {-6.4, -29.4}, {1.6, -30}, {4.6, -26.6}, {8.8, -25.6}, {11.6, -21.6}, {12.3, -12}, {12.3, 0.2}};
+    slab.plate(softened(seed % 3 == 2 ? broken : whole, 1), {0, -13}, -3, 0, 1.2, body);
+    // An arch of light stone around the field with the words
+    const Outline arch = mirrored({{-9.4, -2.4}, {-9.4, -13}, {-8.4, -17.4}, {-5, -20.6}, {0, -21.8}}, 0);
+    slab.plate(arch, {0, -11}, -0.6, 0.2, 0.1, dark);
+    slab.cord(arch, 0.2, 1.05, pale);
+    if (seed % 3 != 2) {
+        for (const double x : {-7.6, 0.0, 7.6}) slab.ball({x, x == 0 ? -26.4 : -23.6, 0}, {1.3, 1.2, 0.8}, x == 0 ? pale : light);
+    }
+    for (int line = 0; line < 5; line++) {
+        for (double x = -6.8 + line % 2; x < 6;) {
+            const double wide = 0.9 + 2.2 * chance(seed, line * 16 + static_cast<int>(x + 8), 33), to_x = std::min(x + wide, 6.8);
+            if (chance(seed, line * 16 + static_cast<int>(x + 8), 34) < 0.84) slab.block({x, -17.4 + line * 2.7, 0.1}, {to_x, -16 + line * 2.7, 0.42}, 0.12, written);
+            x = to_x + 0.8;
         }
     }
     // A crack from one side
     const double side = seed % 2 ? -1 : 1, high = -8 - 8 * chance(seed, 0, 35);
-    slab.rod({{{side * 11.4, high, 0}, 0.42}, {{side * 9.2, high + 1.4, 0.1}, 0.34}, {{side * 8.8, high + 4, 0.1}, 0.25}}, hollow);
-    to.block({9.4, 28.6, 0}, {22.6, 32, 2.6}, 0.9, body);
+    slab.rod({{{side * 12, high, 0}, 0.36}, {{side * 10.6, high + 1.4, 0.1}, 0.3}, {{side * 10.4, high + 3.4, 0.1}, 0.2}}, hollow);
+    // The step before it, with the opening
+    to.block({7.2, 27.4, 0}, {24.8, 32.4, 7.4}, 1, light);
+    Modeller front = to.upright({16, 32.4, 0});
+    front.plate(softened({{-6.2, 0}, {-6.2, -3.6}, {-5, -5.4}, {5, -5.4}, {6.2, -3.6}, {6.2, 0}}, 1), {0, -2.4}, -0.4, 0.25, 0.05, hollow);
+    front.plate(rounded(-4.6, -3.6, 4.6, 0, 0.8), {0, -1.8}, 0, 0.5, 0.1, dark);
 }
 
-// One of a row of stones, with a small arch for the rain
+// One of a row of stones, with a light edge and a small arch for the rain
 void add_kerbstone(Modeller& to, int seed) {
-    const double own = 0.86 + 0.14 * chance(seed, 0, 36), low = 0.9 * chance(seed, 0, 37);
-    const Paint body = stone(Box::kStone, own), dark = stone(Box::kDarkStone, own), hollow = stone(Box::kHollow, 1, 0.9);
-    to.block({0.8, 7.4, 0}, {15.2, 15.8, 3}, 1, dark);
-    to.tapered({1.4, 8, 14.6, 15.2, 2.6}, {1.8, 8.2, 14.2, 14.8, 9}, 1, dark);
-    to.block({0.7, 7.2, 8.6}, {15.3, 15.6, 12 - low}, 1.7, body, 0.5);
-    Modeller front = to.upright({8, 15.4, 0});
+    const double own = 0.92 + 0.08 * chance(seed, 0, 36), low = 0.9 * chance(seed, 0, 37);
+    const Paint body = stone(Box::kStone, own), dark = stone(Box::kDarkStone, own), light = stone(Box::kLightStone, own), hollow = stone(Box::kHollow, 1, 0.9);
+    to.block({0.6, 7.4, 0}, {15.4, 15.9, 2.6}, 0.9, damp(Box::kDarkStone, own));
+    to.tapered({1.2, 8, 14.8, 15.3, 2.2}, {1.4, 8.1, 14.6, 15, 9}, 0.9, dark);
+    to.block({0.5, 7, 8.4}, {15.5, 15.7, 12 - low}, 1.5, body, 0.4);
+    to.rod({{{1.6, 15, 11 - low}, 1.15}, {{14.4, 15, 11 - low}, 1.15}}, light);
+    Modeller front = to.upright({8, 15.5, 0});
     const Outline arch = mirrored({{-3.4, 0}, {-3.4, -3.4}, {-2.4, -5.6}, {0, -6.4}}, 0);
-    front.plate(arch, {0, -2.8}, -0.6, 0.5, 0.05, hollow);
-    front.rod({{{-3.9, 0, 0.5}, 0.8}, {{-3.7, -3.8, 0.5}, 0.8}, {{0, -7, 0.5}, 0.9}, {{3.7, -3.8, 0.5}, 0.8}, {{3.9, 0, 0.5}, 0.8}}, body);
+    front.plate(arch, {0, -2.8}, -0.6, 0.4, 0.05, hollow);
+    front.rod({{{-3.9, 0, 0.4}, 0.8}, {{-3.7, -3.8, 0.4}, 0.8}, {{0, -7, 0.4}, 0.9}, {{3.7, -3.8, 0.4}, 0.8}, {{3.9, 0, 0.4}, 0.8}}, body);
 }
 
-// A post with a ball on it
+// A post that holds a ball between two cheeks
 void add_ball_post(Modeller& to, int) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kLightStone);
-    to.tapered({0.4, 16.4, 15.6, 32, 0}, {1.2, 17, 14.8, 31, 4}, 1, dark);
-    to.tapered({2, 17.8, 14, 30.4, 4}, {2.4, 18.2, 13.6, 30, 19.6}, 1.1, dark);
-    Modeller front = to.upright({8, 30.1, 0});
-    front.plate(softened({{-3.8, -17.4}, {3.8, -17.4}, {3.8, -10}, {0, -5.6}, {-3.8, -10}}, 1), {0, -12.4}, -0.3, 0.9, 0.6, body);
-    front.ball({0, -13, 0.8}, {2, 2.3, 1.1}, pale);
-    to.block({0.6, 16.6, 19.4}, {15.4, 31.2, 23.2}, 1.4, body);
-    to.turned(8, 24, {{5, 23}, {5.4, 24.2}, {3.8, 25.4}, {3.8, 26.2}}, dark);
-    to.ball({8, 24, 31}, {5.8, 5.8, 5.8}, body);
+    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), light = stone(Box::kLightStone), pale = stone(Box::kPaleStone), hollow = stone(Box::kHollow, 1, 0.9);
+    to.tapered({0.4, 16.4, 15.6, 32, 0}, {1.2, 17, 14.8, 31, 3.4}, 0.9, damp(Box::kStone));
+    to.tapered({1.8, 17.6, 14.2, 30.6, 3.2}, {2.2, 18, 13.8, 30.2, 13}, 1, dark);
+    Modeller front = to.upright({8, 30.4, 0});
+    front.ball({0, -7.6, 0}, {2.7, 2.7, 1.5}, light);
+    for (const double x : {-4.4, 4.4}) front.ball({x, -9.4, 0}, {1.2, 1.3, 0.9}, body);
+    to.block({0.5, 16.4, 12.6}, {15.5, 31.4, 17}, 1.2, body);
+    to.rod({{{1.8, 30.6, 16.2}, 1}, {{14.2, 30.6, 16.2}, 1}}, light);
+    to.block({3.4, 18.4, 16.6}, {12.6, 29, 17.4}, 0.3, hollow);
+    for (const double x : {0.8, 12.2}) to.block({x, 17.6, 16}, {x + 3, 29.6, 25.4}, 1.1, body);
+    to.ball({8, 23.8, 24.4}, {5.9, 5.9, 6.2}, light);
+    to.ball({7.2, 23.2, 28.6}, {2.3, 2.2, 1.6}, pale);
 }
 
 // Two of these carry the lintel over the way to the square.
 void add_gate_post(Modeller& to, int seed) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kLightStone, 0.9), hollow = stone(Box::kDarkStone, 0.6, 0.9);
-    lay_ring(to, {16, 18, 0.80, 15.8, 6, 0, 5, 12, 0.2}, body, seed);
+    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kPaleStone), hollow = stone(Box::kDarkStone, 0.6, 0.9);
+    lay_ring(to, {16, 18, 0.80, 15.8, 6, 0, 5, 12, 0.2}, damp(Box::kStone), seed);
     to.turned(16, 18, {{13.6, 3.6}, {14, 5.4}, {13.2, 7.4}, {11, 8.4}, {9.4, 9.4}}, dark, 0.80);
     // Its shaft with flutes
     to.turned(16, 18, {{8.6, 9}, {8.8, 18}, {9.4, 27}}, hollow, 0.80);
@@ -161,19 +194,21 @@ void add_gate_post(Modeller& to, int seed) {
 
 // The lintel, of three old blocks. Its picture is the left half of it, and the room has the mirrored one beside that.
 void add_lintel(Modeller& to, int) {
-    const Paint body = stone(Box::kStone, 0.84), pale = stone(Box::kLightStone, 0.9), dark = stone(Box::kDarkStone), hollow = stone(Box::kHollow, 1, 0.9);
+    // Many hands have made it smooth, so it is the lightest stone of the village, and no vein runs over its fields.
+    const auto smooth = [](PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kBone, light); };
+    const Paint body = stone(Box::kStone), light = smooth(Box::kLightStone, 0.86), pale = smooth(Box::kPaleStone), dark = stone(Box::kDarkStone), hollow = stone(Box::kHollow, 1, 0.9);
     constexpr double kFoot = 56, kLow = 44.6;  // the foot of the columns, and how high they are
     to.tapered({1.6, kFoot - 26, 94.4, kFoot - 3, kLow}, {2.6, kFoot - 25, 93.4, kFoot - 4, kLow + 4.4}, 1, dark);
     const auto block = [&](double left, double right, double back, double front, double high) {
-        to.block({left, kFoot + back, kLow + 4}, {right, kFoot + front, kLow + high}, 2.4, body, 1);
-        // Two slabs lie on it, and one of them has sunk.
-        for (int i = 0; i < 2; i++) {
-            const double wide = (right - left - 5) / 2, x = left + 2.5 + i * wide, own = chance(static_cast<int>(left) + i, 0, 38), low = kLow + high + 0.3;
-            Paint one = body;
-            one.light *= 0.92 + 0.10 * own;
-            to.block({x + 0.25, kFoot + back + 3 + own, low - 0.6}, {x + wide - 0.25, kFoot + front - 2.8 - own, low + 0.3 + 0.6 * own}, 0.7, one, 0.5);
-        }
+        to.block({left, kFoot + back, kLow + 4}, {right, kFoot + front, kLow + high}, 2.4, pale);
+        // A field on it that is worn hollow in a broad light edge
+        to.block({left + 4, kFoot + back + 4, kLow + high - 0.4}, {right - 4, kFoot + front - 3.6, kLow + high + 0.4}, 0.4, light);
     };
+    // Each of the outer ones has a crest of three lobes behind.
+    for (const double middle : {17.0, 79.0}) {
+        for (const double side : {-1.0, 1.0, 0.0}) to.ball({middle + side * 6.4, kFoot - 25.4, kLow + 15}, {4.4, 1.9, side == 0 ? 4.4 : 3.2}, pale);
+        to.rod({{{middle - 3.4, kFoot - 23.4, kLow + 16.4}, 0.5}, {{middle + 3.4, kFoot - 23.4, kLow + 16.4}, 0.5}}, body);
+    }
     block(0.4, 33.4, -26, -2, 15.4);
     block(62.8, 95.6, -26, -2, 14.8);
     block(32, 64.2, -28, -1, 17.6);
@@ -190,7 +225,7 @@ void add_lintel(Modeller& to, int) {
 
 // A cock of old copper that turns over its pedestal
 void add_weathercock(Modeller& to, int) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kLightStone);
+    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kPaleStone), light = stone(Box::kLightStone);
     const Paint red = painted(Box::kRust, Matter::kIron), rust = painted(Box::kRust, Matter::kIron, 0.8), copper = painted(Box::kCopper, Matter::kIron);
     const Paint rose = painted(Box::kRose, Matter::kIron), iron = painted(Box::kSoot, Matter::kIron, 1, 0.9);
     to.tapered({0.6, 33.4, 31.4, 55.6, 0}, {1.8, 34.4, 30.2, 54.4, 3.6}, 1.1, dark);
@@ -199,8 +234,9 @@ void add_weathercock(Modeller& to, int) {
     for (int i = 0; i < 5; i++) front.block({6.5 + i * 4, -11.8, -0.3}, {9.5 + i * 4, -9.4, 0.9}, 0.6, body);
     front.block({6, -7.6, -0.4}, {26, -6.2, 0.6}, 0.5, body);
     for (const double x : {4.4, 27.6}) to.turned(x, 52, {{2.8, 3.2}, {2.2, 5.4}, {1.8, 9}, {2.4, 12.6}, {2.8, 13.8}}, body);
-    to.block({1.6, 34, 13.4}, {30.4, 54.8, 17}, 1.5, body);
+    to.block({1.6, 34, 13.4}, {30.4, 54.8, 17}, 1.5, light);
     to.block({5, 36.8, 16.8}, {27, 52, 18}, 1.1, pale);
+    to.turned(16, 44.4, {{9.4, 17.8}, {9.2, 18.2}, {0.01, 18.3}}, body, 0.72);
     to.turned(16, 44, {{7.6, 17.6}, {7.8, 19.2}, {6.4, 20.4}, {5, 20.6}, {4.4, 23}, {2.4, 24.4}, {1.4, 24.6}}, dark, 0.8);
     to.rod({{{16, 44, 23}, 1.15}, {{16, 44, 40}, 0.9}}, iron);
     for (const double side : {-1.0, 1.0}) {
@@ -230,7 +266,7 @@ void add_weathercock(Modeller& to, int) {
     bird.rod({{{-1, -3.4, 0}, 0.9}, {{0, 0.4, 0}, 0.9}}, copper);
 }
 
-constexpr VillageBody kBodies[] = {{36, 87, add_guardian, 16, 36, 19, 13, true}, {46, 85, add_grave, 16, 27, 17, 8, false}, {48, 89, add_kerbstone, 8, 12.5, 9, 5.5, false},
+constexpr VillageBody kBodies[] = {{36, 87, add_idol, 16, 36, 19, 13, true}, {46, 85, add_grave, 16, 27, 17, 8, false}, {48, 89, add_kerbstone, 8, 12.5, 9, 5.5, false},
                                    {34, 89, add_ball_post, 8, 25, 10, 9.5, false}, {30, 89, add_gate_post, 16, 20, 19, 14, true}, {30, 86, add_lintel, 0, 0, 0, 0, false},
                                    {40, 86, add_weathercock, 16, 46, 18, 13, false}};
 

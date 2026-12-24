@@ -138,7 +138,9 @@ std::vector<WallCourses::Knot> WallCourses::outline(const Run& run) const {
     };
     for (int number = 0; number < style.count; number++) {
         const WallCourse& course = style.courses[number];
-        if (hangs(course.cut.shape) || course.high <= course.low) continue;
+        // Of two that begin at the same height the second one stands before the first.
+        const bool covered = number + 1 < style.count && style.courses[number + 1].low == course.low;
+        if (hangs(course.cut.shape) || covered || course.high <= course.low) continue;
         const double lower = run.risen(course.low), upper = run.risen(course.high);
         const double edge = run.lean * (upper - course.ledge * (upper - lower)) - course.out;
         if (!steps) add_knot(run.lean * lower - course.out, lower);

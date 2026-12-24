@@ -34,7 +34,10 @@ function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false) {
             right = min(right, (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4);
             y -= layout.covered_bottom / scale;
         }
-    } else NovaUI_Shade(right - 136, y - 7, 170, 40, 20, 0.45 * alpha);
+    } else {
+        if (above) right = min(right, (NovaArcadeFront_RightEnd(layout) - layout.world_left) / scale - 5);
+        NovaUI_Shade(right - 136, y - 7, above ? 130 : 170, 40, 20, 0.45 * alpha);
+    }
     global.NovaUI.alpha = alpha;
     for (var i = 0; i < array_length(prompts); i++) prompts[i].label = NovaPrompt_Word(prompts[i].label);
     NovaUI_Hints(prompts, right, y, 0.8, right - left);
@@ -104,9 +107,12 @@ function NovaPrompt_Place(label, layout, scale) {
     var place = NovaHD_Point(x, y);
     // Nor hearts and counters, nor the name of the place while that stands there
     var named = oHUD.ShowLevelName && oHUD.ShowLevelName_Alpha > -0.9 && PlaceAbove && abs(place[1] - above - 67) < 24;
-    // And in some shops somebody sits behind the things
+    // And somebody sits behind the things in some shops, or behind the bars of a cell
     var keeper = false;
-    with (oShopKeeper) keeper = keeper || (abs(x - oLink.x) < 44 && oLink.y - y > 0 && oLink.y - y < 70);
+    var sitting = [oShopKeeper, oPrisoner];
+    for (var i = 0; i < array_length(sitting); i++) {
+        with (sitting[i]) keeper = keeper || (abs(x - oLink.x) < 44 && oLink.y - y > 0 && oLink.y - y < 70);
+    }
     // The hearts of a phone reach further down
     var hearts = Status.places[2];
     var by_hearts = (place[0] + 45) * layout.world_x > hearts[0] * scale && (place[1] - above - 8) * layout.world_y < hearts[3] * scale;

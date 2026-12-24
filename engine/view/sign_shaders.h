@@ -13,7 +13,7 @@ attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 varying vec2 on;        // from its middle, in pixels of the game, as it is turned
 varying vec4 tint;
-varying vec4 how;       // which one, its state, half its size, and its number of dots
+varying vec4 how;       // which one, its state, half its size, and its number of dots, or whether a ball is of water
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
     vec2 number = floor(in_TextureCoord * 0.5);
@@ -31,13 +31,14 @@ varying vec4 tint;
 varying vec4 how;
 uniform float Fine;     // a pixel of the canvas, in pixels of the game
 // From its rim to its core, which is too bright for a colour. What is golden or red gets redder where it is less hot, and yellow where it is
-// hotter. Cold light gets deeper, and paler.
-vec3 shining(float heat) {
-    vec3 rim = tint.rgb * mix(vec3(0.40, 0.50, 0.88), vec3(0.92, 0.42, 0.28), step(tint.b, tint.r));
+// hotter. Cold light gets deeper, and paler. What has no colour is grey there.
+vec3 shining(float heat, float wet) {
+    vec3 hue = mix(vec3(0.40, 0.50, 0.88), vec3(0.92, 0.42, 0.28), step(tint.b, tint.r));
+    vec3 rim = tint.rgb * mix(vec3(0.58, 0.52, 0.52), hue, smoothstep(0.06, 0.24, abs(tint.r - tint.b)));
     vec3 pale = mix(mix(tint.rgb, vec3(1.0), 0.50), min(tint.rgb * vec3(1.1, 1.7, 1.3), 1.0), smoothstep(0.05, 0.25, tint.g - tint.b) * step(tint.g, tint.r));
     vec3 seen = mix(rim, tint.rgb, smoothstep(0.08, 0.34, heat));
     seen = mix(seen, pale, smoothstep(0.42, 0.66, heat));
-    return mix(seen, vec3(1.0), smoothstep(0.74, 0.98, heat));
+    return mix(seen, mix(vec3(1.0), vec3(max(tint.r, max(tint.g, tint.b))), wet), smoothstep(0.74, 0.98, heat));
 }
 // Four points, thin like those of a cross, whose tips are the least hot. Or as plump as the leaves of a clover, bent like those of a pinwheel,
 // and white in a rim of its colour. How far outside of it this is, and how hot.
@@ -95,11 +96,11 @@ vec2 skull(float size) {
     return vec2(min(head, bones) * size / 8.0, heat);
 }
 void main() {
-    float which = how.x, size = how.z;
+    float which = how.x, size = how.z, wet = step(0.5, how.w) * step(abs(which - 1.0), 0.5);
     vec2 seen = which < 0.5 ? star(size, how.y) : which < 1.5 ? orb(size, how.y) : which < 2.5 ? burst(size, how.y) : which < 3.5 ? bolt(size) : which < 4.5 ? hoop(size, how.y, how.w) : skull(size);
     float soft = 0.25 + 0.5 * Fine, inside = 1.0 - smoothstep(-soft, soft, seen.x), air = max(1.0 - max(seen.x, 0.0) * 0.5, 0.0);
-    air *= air * (1.0 - smoothstep(size, size + 2.0, max(abs(on.x), abs(on.y)) * 0.8));
-    gl_FragColor = (vec4(shining(seen.y), 0.94) * inside + vec4(tint.rgb * (0.34 * air * (1.0 - inside)), 0.0)) * tint.a;
+    air *= air * (1.0 - smoothstep(size, size + 2.0, max(abs(on.x), abs(on.y)) * 0.8)) * (1.0 - wet);
+    gl_FragColor = (vec4(shining(seen.y, wet), 0.94) * inside + vec4(tint.rgb * (0.34 * air * (1.0 - inside)), 0.0)) * tint.a;
 }
 )";
 

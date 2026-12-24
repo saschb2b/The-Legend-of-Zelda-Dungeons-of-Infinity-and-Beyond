@@ -1,105 +1,19 @@
-// What one walks on: which tiles are ground (view/ground_reader.h), how stones lie there (view/ground_slabs.h), what they look like
-// (view/ground_styles.h, view/ground_painter.h), what lies about on them (view/ground_litter.h), and what rises from it (view/ground_form.h,
-// view/relief_builder.h). Without a window.
+// What one walks on: which tiles are ground (view/ground_reader.h), how stones lie there (view/ground_slabs.h), what lies about on them
+// (view/ground_litter.h), what rises from it (view/ground_form.h, view/relief_builder.h), and in which steps all of that comes. What it looks like:
+// view_floors.cpp. Without a window.
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
+#include "ground_room.h"
 #include "system_checks.h"
-#include "view/ground_cloth.h"
-#include "view/ground_painter.h"
-#include "view/ground_pieces.h"
-#include "view/ground_reader.h"
-#include "view/paint_box.h"
-#include "view/plants.h"
 #include "view/relief_builder.h"
-#include "view/room_cells.h"
-#include "view/tones.h"
 
 using namespace beyond;
 
 namespace {
-
-using Style = GroundStyle;
-using Map = RoomTiles::Map;
-constexpr int square_of(int side) { return side * side; }
-constexpr int kPattern = 2 * kTile;  // so many pixels wide and tall is that of a floor
-constexpr uint32_t tile(int column, int row) { return static_cast<uint32_t>(row * Sheet::kColumns + column); }
-
-// Where the paving of the village begins in the sheet, four tiles wide and tall
-constexpr int kMintLeft = 30, kMintTop = 80;
-
-// And the floor of the sewers, which is one piece
-constexpr int kClayLeft = 42, kClayTop = 28;
-
-// A sheet on which every floor has brown stones of 16 x 16 pixels with a dark joint on two of their sides, but that of the village mint green ones, and
-// that of the sewers no joint at all
-const TilePictures& pictures() {
-    static const TilePictures all = [] {
-        constexpr int kWidth = Sheet::kColumns * kTile, kHeight = Sheet::kRows * kTile;
-        Pixels sheet{kWidth, kHeight, std::vector<uint8_t>(static_cast<size_t>(kWidth * kHeight * 4), 255)};
-        for (int at = 0; at < kWidth * kHeight; at++) {
-            const int x = at % kWidth % 16, y = at / kWidth % 16;
-            const int column = at % kWidth / kTile, row = at / kWidth / kTile;
-            const bool is_mint = column >= kMintLeft && column < kMintLeft + 4 && row >= kMintTop && row < kMintTop + 4;
-            const bool is_joint = (x == 0 || y == 0) && !(column >= kClayLeft && column < kClayLeft + 8 && row >= kClayTop && row < kClayTop + 2);
-            constexpr uint8_t kBrown[3] = {120, 90, 60}, kMint[3] = {140, 204, 156};
-            for (int part = 0; part < 3; part++) sheet.rgba[static_cast<size_t>(at * 4 + part)] = is_joint ? uint8_t{30} : is_mint ? kMint[part] : kBrown[part];
-        }
-        TilePictures read;
-        read.read(sheet, Sheet::kColumns);
-        return read;
-    }();
-    return all;
-}
-
-// A room with a wall of one tile all around, and a door in the west and in the east
-struct Room {
-    int columns, rows;
-    std::vector<uint32_t> maps[RoomTiles::kMaps];
-    RoomCells cells;
-
-    Room(int wide, int tall) : columns(wide), rows(tall) {
-        for (std::vector<uint32_t>& map : maps) map.assign(static_cast<size_t>(columns * rows), 0);
-        cells.grid.width = columns + 2 * kRim;
-        cells.grid.height = rows + 2 * kRim;
-        cells.grid.cells.assign(static_cast<size_t>(cells.grid.width * cells.grid.height), kCellWall | kCellCover);
-        for (int row = 1; row + 1 < rows; row++) {
-            for (int column = 1; column + 1 < columns; column++) cells.grid.cell(column + kRim, row + kRim) = kCellCover | kCellInner;
-        }
-        for (const int column : {0, columns - 1}) {
-            for (int i = 0; i < 4; i++) cells.grid.cell(column + kRim, rows / 2 - 2 + i + kRim) = kCellCover | kCellInner;
-        }
-    }
-    uint32_t& at(Map map, int column, int row) { return maps[map][static_cast<size_t>(row * columns + column)]; }
-    // Lays a pattern of the sheet all over a rectangle.
-    void lay(Map map, int left, int top, int wide, int tall, int column, int row, int across = 2, int down = 2) {
-        for (int i = 0; i < wide * tall; i++) at(map, left + i % wide, top + i / wide) = tile(column + (left + i % wide) % across, row + (top + i / wide) % down);
-    }
-    RoomTiles tiles(bool outdoors = false) const {
-        RoomTiles tiles;
-        for (int map = 0; map < RoomTiles::kMaps; map++) tiles.maps[map] = {maps[map].data(), columns, rows};
-        tiles.columns = columns;
-        tiles.rows = rows;
-        tiles.is_outdoors = outdoors;
-        return tiles;
-    }
-    GroundPlan read(bool outdoors = false, bool upper = true) const { return read_ground(Sheet(), pictures(), tiles(outdoors), cells, upper, 7); }
-};
-
-struct Painted {
-    GroundPlan plan;
-    Pixels picture;
-    GroundSkin skin;
-};
-Painted paint(const GroundPlan& plan, int fine = 3, bool is_lit = false) {
-    static const Grit grit;
-    GroundPainter painter(plan, grit, fine, is_lit);
-    while (painter.step()) {}
-    return {painter.ground(), painter.take_picture(), painter.take_skin()};
-}
 
 void test_tiles() {
     const auto is = [](int column, int row, Style::Kind kind) { return ground_tile(tile(column, row)).ground == kind; };
@@ -112,111 +26,6 @@ void test_tiles() {
     check(ground_tile(tile(42, 4) | kTileMirrored).ground == Style::kNothing && is(3, 78, Style::kNothing), "but no roof, nor anything that is turned around");
     check(is_part_of_ground(tile(32, 80)) && is_part_of_ground(tile(34, 81)) && !is_part_of_ground(tile(35, 81)) && !is_part_of_ground(0), "stones that lie alone are known");
     check(is_part_of_ground(tile(42, 82)) && is_part_of_ground(tile(45, 85)) && !is_part_of_ground(tile(104, 0)), "and the bones in the desert, which are no wall");
-}
-
-void test_styles() {
-    bool all_known = true, all_flat = true, all_seen = true;
-    for (int kind = 1; kind < Style::kKinds; kind++) {
-        const Style& style = style_of(kind);
-        all_known = all_known && style.sort != Style::kNone;
-        if (style.sort != Style::kStones && style.sort != Style::kWood) continue;
-        const Paint& paint = style.tint.colour;
-        const float bright = 0.30f * paint.red + 0.59f * paint.green + 0.11f * paint.blue;
-        all_seen = all_seen && std::max({paint.red, paint.green, paint.blue}) > 0.2f && bright < 0.67f;
-        all_flat = all_flat && std::fabs(style.shape.dome) + style.laying.lift + 12 * style.laying.tilt < 1.35f;
-    }
-    check(all_known, "there is a style for every kind of ground");
-    check(all_seen, "stones are neither black nor white");
-    check(all_flat, "feet stand on all of them");
-}
-
-// The design is the game's: stones have the hue that is drawn there, a little weathered.
-void test_hues() {
-    for (int area = 0; area < 12; area++) {
-        for (const int column : {42, 46}) {
-            Room room(16, 16);
-            room.lay(Map::kFloor, 1, 1, 14, 14, column, 4 + 6 * area);
-            const Painted painted = paint(room.read());
-            if (painted.plan.sort(60, 60) != Style::kStones) continue;
-            double across = 0, down = 0, all = 0;
-            for (size_t at = 0; at < painted.picture.rgba.size(); at += 4) {
-                const uint8_t* const pixel = &painted.picture.rgba[at];
-                if (!pixel[3]) continue;
-                across += pixel[0] - 0.5 * (pixel[1] + pixel[2]), down += std::sqrt(0.75) * (pixel[1] - pixel[2]), all += std::max({pixel[0], pixel[1], pixel[2]});
-            }
-            const double hue = std::atan2(down, across) * 180 / std::acos(-1), full = std::hypot(across, down) / all;
-            const std::string who = "the floor of area " + std::to_string(area + 1) + (column > 42 ? ", the second one: " : ": ");
-            check(std::fabs(hue - 30) < 25, who + "its hue is that of the drawing, 30 degrees, and not " + std::to_string(hue));
-            check(full > 0.15 && full < 0.43, who + "it is not as full as there, 0.43, but has a colour: " + std::to_string(full));
-        }
-    }
-}
-
-// Where the drawing runs on from tile to tile, nothing may show where one of them ends.
-void test_one_piece() {
-    Room room(16, 16);
-    room.lay(Map::kFloor, 1, 1, 14, 14, kClayLeft, kClayTop);
-    const Painted painted = paint(room.read());
-    const int fine = painted.skin.width / painted.plan.width(), side = 16 * fine;
-    const auto step_at = [&](bool at_edge) {
-        double sum = 0;
-        int count = 0;
-        for (int y = 0; y < painted.skin.height; y++) {
-            for (int x = 1; x < painted.skin.width; x++) {
-                if (painted.plan.ground((x - 1) / fine, y / fine) != Style::kSewers || painted.plan.ground(x / fine, y / fine) != Style::kSewers) continue;
-                if ((x % side == 0) != at_edge) continue;
-                const auto high = [&](int at) { return static_cast<int>(painted.skin.texel(at, y) >> 16 & 255); };
-                sum += std::abs(high(x) - high(x - 1));
-                count++;
-            }
-        }
-        return sum / count;
-    };
-    const double there = step_at(true), elsewhere = step_at(false);
-    check(there < 1.3 * elsewhere, "the clay of the sewers has no joints around its tiles: " + std::to_string(there) + " is as uneven as " + std::to_string(elsewhere));
-}
-
-// One knows the basement by its red brown border and the prison by its green one, on both floors of a room, and the walls throw their shade on it.
-void test_borders() {
-    constexpr float kPiece[kKerbPieces] = {0, 0, 1};
-    const auto is_light = [](const GroundTexel& texel, Style::Kind floor) {
-        const auto bright = [](const auto& colour) { return 0.30f * colour.red + 0.59f * colour.green + 0.11f * colour.blue; };
-        return bright(texel) > 0.80f * bright(style_of(floor).tint.colour);
-    };
-    for (const bool lower : {false, true}) {
-        const GroundTexel red = shade_kerb(GroundPlace(), 1, lower, kPiece), green = shade_kerb(GroundPlace(), 2, lower, kPiece);
-        check(red.red > 1.6f * red.green && red.green > red.blue && is_light(red, Style::kCellar), "the border of the basement is red brown and about as light as the floor");
-        check(green.green > 1.8f * std::max(green.red, green.blue) && is_light(green, Style::kPrison), "that of the prison is green and about as light as the floor");
-    }
-}
-
-float fullness(const Colour& colour) {
-    const auto [least, most] = std::minmax({colour.red, colour.green, colour.blue});
-    return (most - least) / most;
-}
-
-// In the light of the village it is like old copper: clearly green, and calmer than what grows beside it and than the roof of a green house.
-void test_paving() {
-    constexpr int kVillage = 6;
-    const Tone tone = tone_of(kVillage);
-    const float* const leaf = kPlantPalette[kHedgeColours * kColoursOfPlant + 1];
-    const Pixels paints = PaintBox::picture();
-    const uint8_t* const slate = &paints.rgba[static_cast<size_t>(PaintBox::kGreen * PaintBox::kField * 4)];
-    const float hedge = fullness(toned(tone, {leaf[0], leaf[1], leaf[2]}, Matter::kLeaves));
-    const float roof = fullness(toned(tone, {slate[0] / 255.0f, slate[1] / 255.0f, slate[2] / 255.0f}, Matter::kRoof));
-    Room room(16, 16);
-    room.lay(Map::kFloorLower, 1, 1, 14, 14, kMintLeft, kMintTop);
-    const Painted painted = paint(room.read(true, false));
-    Colour sum;
-    for (size_t at = 0; at < painted.picture.rgba.size(); at += 4) {
-        const uint8_t* const pixel = &painted.picture.rgba[at];
-        // Only the stones: moss lies in the joints.
-        if (pixel[3] && pixel[1] > 110) sum = sum + Colour{pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f};
-    }
-    const Colour seen = toned(tone, sum * (0.6f / std::max({sum.red, sum.green, sum.blue, 1.0f})), Matter::kStone);
-    const float hue = 60 * (2 + (seen.blue - seen.red) / (seen.green - std::min(seen.red, seen.blue)));
-    check(sum.green > 1000 && seen.green > std::max(seen.red, seen.blue) && hue > 100 && hue < 170, "the paving of the village is mint green: " + std::to_string(hue));
-    check(fullness(seen) < 0.85f * std::min(hedge, roof), "and calmer than hedges and roofs: " + std::to_string(fullness(seen)));
 }
 
 void test_reading() {
@@ -242,26 +51,10 @@ void test_reading() {
     plan = village.read(true);
     check(plan.stones.size() == 1 && plan.stones[0].ground == Style::kSteps && std::fabs(plan.stones[0].x - 56) < 1 && std::fabs(plan.stones[0].y - 40) < 1 && plan.bare[4 * 16 + 6],
           "with one stone that lies alone there, and nothing else on it");
-}
-
-// The mines: one large stone in each pattern, where it is drawn, small ones around it, and between them trodden earth
-void test_sunken() {
-    constexpr int kPatterns = 64;
-    Room room(18, 18);
-    room.lay(Map::kFloor, 1, 1, 16, 16, 42, 58);
-    const GroundPlan plan = room.read();
-    int large = 0, all = 0;
-    float covered = 0;
-    for (const Slab& slab : lay_slabs(plan)) {
-        if (slab.count == 0) continue;
-        const float wide = slab.right - slab.left, tall = slab.bottom - slab.top;
-        all++;
-        large += wide > 8.4f && tall > 6;
-        covered += 0.8f * wide * tall / static_cast<float>(square_of(kPattern));
-    }
-    check(plan.ground(20, 20) == Style::kGravel && large > 0.8f * kPatterns && large < 1.3f * kPatterns && all > 3 * kPatterns,
-          "in the mines one stone of each pattern is large: " + std::to_string(large) + " of " + std::to_string(all));
-    check(covered > 0.35f * kPatterns && covered < 0.80f * kPatterns, "and there is earth between them: " + std::to_string(covered / kPatterns));
+    village.lay(Map::kDecor, 6, 4, 2, 2, 30, 82);
+    village.lay(Map::kDecor, 10, 4, 2, 1, 30, 83);
+    plan = village.read(true);
+    check(plan.stones.size() == 2 && plan.stones[0].corner_y[4] - plan.stones[0].corner_y[0] > 12 && plan.stones[1].corner_y[4] - plan.stones[1].corner_y[0] < 7, "the two halves of a slab are one stone, a half alone is a small one");
 }
 
 // The one through the mines, which lies over rock
@@ -280,41 +73,6 @@ void test_path() {
     check(std::count_if(slabs.begin(), slabs.end(), [](const Slab& slab) { return slab.count > 0; }) > 20 &&
               std::all_of(slabs.begin(), slabs.end(), [](const Slab& slab) { return slab.count == 0 || slab.right < 11 * kTile || slab.left > 13 * kTile; }),
           "and nothing of the rock below it shows");
-}
-
-void test_painting() {
-    // Every kind that has a pattern of its own, all over a room
-    const std::pair<int, int> patterns[] = {{42, 4}, {46, 4}, {42, 10}, {42, 16}, {46, 16}, {42, 22}, {42, 28}, {46, 28}, {42, 34}, {44, 34}, {42, 40}, {46, 40}, {42, 46}, {42, 52},
-                                            {44, 52}, {42, 58}, {44, 58}, {42, 64}, {46, 64}, {42, 70}, {46, 70}, {52, 2}, {30, 80}, {135, 88}, {20, 0}};
-    bool all_there = true, all_same = true, all_low = true, all_even = true;
-    for (const auto& [column, row] : patterns) {
-        Room room(14, 10);
-        room.lay(Map::kFloor, 1, 1, 12, 8, column, row);
-        room.at(Map::kFloor, 6, 5) = 0;
-        const GroundPlan plan = room.read();
-        const Painted one = paint(plan), again = paint(plan), light = paint(plan, 2, true);
-        all_same = all_same && one.picture.rgba == again.picture.rgba && one.skin.rgba == again.skin.rgba;
-        double sum = 0, light_sum = 0;
-        int count = 0, dazzling = 0;
-        for (int at = 0; at < plan.width() * plan.height(); at++) {
-            const int x = at % plan.width(), y = at / plan.width();
-            const bool is_ground = plan.ground(x, y) != Style::kNothing;
-            all_there = all_there && one.picture.rgba[static_cast<size_t>(at) * 4 + 3] == (is_ground ? 1 : 255);
-            if (!is_ground) continue;
-            count++;
-            for (int part = 0; part < 3; part++) sum += one.picture.rgba[static_cast<size_t>(at * 4 + part)], light_sum += light.picture.rgba[static_cast<size_t>(at * 4 + part)];
-            const uint8_t* const texel = &one.skin.rgba[static_cast<size_t>((y * 3 + 1) * one.skin.width + x * 3 + 1) * 4];
-            const float high = (static_cast<float>(texel[2]) / 255 - 0.5f) * 2.2f * GroundPainter::kBump / 3;
-            all_low = all_low && high > -1.3f && high < 1.0f;
-            dazzling += texel[3] == 255;
-        }
-        all_even = all_even && std::fabs(sum - light_sum) < 0.03 * sum && dazzling < count / 50;
-        check(light.skin.width == plan.width() * 2 && one.skin.width == plan.width() * 3, "a skin has so many texels for each pixel");
-    }
-    check(all_there, "every pixel of the ground is painted, and no other one");
-    check(all_same, "always in the same way");
-    check(all_low, "nothing lies so high or so deep that a foot would hang in the air");
-    check(all_even, "and the lighter qualities have the same colours");
 }
 
 // Floors go on below walls, and a whole one lies below the upper floor. Nobody sees them there, so they need no paint.
@@ -350,29 +108,6 @@ void test_hidden() {
     check(all_same, "with the same stones as if all of it were");
 }
 
-// Water in the dark shows what little light there is. A black puddle would be a hole in the floor.
-void test_puddles() {
-    bool all_seen = true;
-    for (const auto& [column, row] : {std::pair(42, 10), {42, 28}}) {
-        Room room(50, 40);
-        room.lay(Map::kFloor, 1, 1, 48, 38, column, row);
-        const GroundPlan plan = room.read();
-        const Painted floor = paint(plan);
-        double bright[2] = {};
-        int count[2] = {};
-        for (int at = 0; at < plan.width() * plan.height(); at++) {
-            const int x = at % plan.width(), y = at / plan.width();
-            if (plan.ground(x, y) == Style::kNothing) continue;
-            const uint8_t *const texel = &floor.skin.rgba[static_cast<size_t>((y * 3 + 1) * floor.skin.width + x * 3 + 1) * 4], *const colour = &floor.picture.rgba[static_cast<size_t>(at) * 4];
-            const bool is_wet = texel[0] > 240;
-            bright[is_wet] += (colour[0] + colour[1] + colour[2]) * texel[3];
-            count[is_wet]++;
-        }
-        all_seen = all_seen && count[1] > 500 && count[0] > 4 * count[1] && bright[1] / count[1] > 0.7 * bright[0] / count[0];
-    }
-    check(all_seen, "there are puddles, and none is much darker than the floor around it");
-}
-
 // A floor from which a tile is missing, because it broke away or a hole is there, is the same floor everywhere else.
 void test_missing_tile() {
     bool all_stay = true;
@@ -389,55 +124,6 @@ void test_missing_tile() {
         }
     }
     check(all_stay, "stones far from a missing tile stay as they lie");
-}
-
-// A plate is cut into the floor: all of it is there, and around it the stones lie as they would without it.
-void test_plates() {
-    constexpr int kLeft = 8, kTop = 6, kFine = 3, kSide = 2 * kTile * kFine;
-    bool all_stay = true, all_whole = true;
-    std::vector<uint8_t> first;
-    for (const auto& [column, row] : {std::pair(42, 4), {42, 10}, {42, 16}, {42, 22}, {42, 70}}) {
-        Room room(20, 16);
-        room.lay(Map::kFloor, 1, 1, 18, 14, column, row);
-        const std::vector<Slab> before = lay_slabs(room.read());
-        room.lay(Map::kWater, kLeft, kTop, 2, 2, 52, 2);
-        const GroundPlan plan = room.read();
-        for (const Slab& slab : lay_slabs(plan)) {
-            const auto same = [&](const Slab& other) { return other.x == slab.x && other.y == slab.y && other.wide == slab.wide && other.tall == slab.tall; };
-            all_stay = all_stay && (slab.ground == Style::kPlates || std::any_of(before.begin(), before.end(), same));
-        }
-        const GroundSkin skin = paint(plan, kFine).skin;
-        std::vector<uint8_t> plate;
-        for (int at = 0; at < square_of(kSide); at++) plate.push_back(skin.rgba[static_cast<size_t>(((kTop * kTile * kFine + at / kSide) * skin.width + kLeft * kTile * kFine + at % kSide) * 4 + 2)]);
-        if (first.empty()) first = plate;
-        all_whole = all_whole && plate == first;
-    }
-    check(all_stay, "stones around a plate lie as without it");
-    check(all_whole, "and it is whole on every floor");
-}
-
-// Sand is blown over all that lies in it, but whoever has laid stones there keeps most of each free.
-void test_sand() {
-    constexpr int kStones = 28, kInner = 10;
-    const auto place = [](int stone, int at) { return ((4 + stone / 7 * 4) * kTile + 3 + at / kInner) * 34 * kTile + (4 + stone % 7 * 4) * kTile + 3 + at % kInner; };
-    Room room(34, 22);
-    room.lay(Map::kFloor, 1, 1, 32, 20, 42, 4 + 6 * 6);
-    const Pixels sand = paint(room.read(true)).picture;
-    for (int stone = 0; stone < kStones; stone++) room.lay(Map::kWater, 4 + stone % 7 * 4, 4 + stone / 7 * 4, 2, 2, 33, 80);
-    const Pixels stones = paint(room.read(true)).picture;
-    int seen = 0, free = 0;
-    for (int stone = 0; stone < kStones; stone++) {
-        int own = 0;
-        for (int at = 0; at < square_of(kInner); at++) {
-            const size_t pixel = static_cast<size_t>(place(stone, at)) * 4;
-            int differs = 0;
-            for (size_t part = 0; part < 3; part++) differs += std::abs(sand.rgba[pixel + part] - stones.rgba[pixel + part]);
-            own += differs > 30;
-        }
-        seen += own > square_of(kInner) / 5;
-        free += own;
-    }
-    check(seen > kStones * 9 / 10 && free > kStones * square_of(kInner) * 2 / 3, "stones that are laid in sand look out of it");
 }
 
 // Blood and bones lie on the floor, and as often as not they are the mirrored picture of others.
@@ -727,82 +413,19 @@ void test_steps() {
     }
 }
 
-void test_pieces() {
-    const Grit grit;
-    GroundPainter painter(GroundPieces::plan(), grit, 3, false);
-    while (painter.step()) {}
-    const Pixels picture = painter.take_picture();
-    const GroundSkin skin = painter.take_skin();
-    const auto of_pixel = [&](int x, int y) { return &picture.rgba[static_cast<size_t>((y * picture.width + x) * 4)]; };
-    const auto of_texel = [&](int x, int y) { return &skin.rgba[static_cast<size_t>((y * skin.width + x) * 4)]; };
-    constexpr int kSide = GroundPieces::kSide, kFine = 3;
-    check(picture.width == GroundPieces::kCount * kSide && picture.height == kSide && skin.width == picture.width * kFine, "all pieces lie side by side");
-    for (int kind = 0; kind < GroundPieces::kCount; kind++) {
-        const int moves = style_of(Style::kPieces + kind).moves;
-        int even = 0, marked = 0, glowing = 0, same = 0;
-        for (int y = 0; y < kSide; y++) {
-            for (int x = 0; x < kSide; x++) {
-                const bool is_across = moves > 2;
-                const uint8_t *const here = of_pixel(kind * kSide + x, y), *const next = of_pixel(kind * kSide + (is_across ? (x + 1) % kSide : x), is_across ? y : (y + 1) % kSide);
-                even += std::equal(here, here + 3, next);
-            }
-        }
-        for (int at = 0; at < square_of(kSide * kFine); at++) {
-            constexpr int kAll = kSide * kFine, kStep = 8 * kFine;
-            const int x = at % kAll, y = at / kAll;
-            const uint8_t* const here = of_texel(kind * kAll + x, y);
-            marked += here[0] * 10 / 255 == moves - 1;
-            glowing += here[1] < 120;
-            const uint8_t* const later = moves > 2 ? of_texel(kind * kAll + (x + kStep) % kAll, y) : of_texel(kind * kAll + x, (y + kStep) % kAll);
-            // Numbers with a point are not the same after some steps to the last place.
-            same += std::equal(here, here + 4, later, [](int one, int other) { return std::abs(one - other) <= 1; });
-        }
-        const std::string name = "piece " + std::to_string(kind) + ": ";
-        if (moves) {
-            check(even == square_of(kSide), name + "its picture has no pattern along its way");
-            check(marked == square_of(kSide * kFine), name + "its skin says everywhere where it goes");
-            check(same == square_of(kSide * kFine), name + "its skin begins again after a step");
-            // Whoever plays has to see from afar that this floor moves, and which way.
-            const bool is_across = moves > 2;
-            const int rail = of_pixel(kind * kSide + (is_across ? 8 : 0), is_across ? 0 : 8)[1], plate = of_pixel(kind * kSide + 8, 8)[1];
-            check(rail < 30 && plate > 70, name + "it lies between black rails, " + std::to_string(rail) + " and " + std::to_string(plate));
-            int darkest = 255, lightest = 0;
-            for (int at = 0; at < 8 * kFine; at++) {
-                const int bright = of_texel(kind * kSide * kFine + (is_across ? at : 6 * kFine), is_across ? 6 * kFine : at)[3];
-                darkest = std::min(darkest, bright), lightest = std::max(lightest, bright);
-            }
-            check(darkest < 60 && lightest > 190, name + "black and light lines run across it");
-        } else {
-            check(of_texel(kind * kSide * kFine + 20, 20)[0] >= 150, name + "it does not move");
-        }
-        check((glowing > 200) == (Style::kPieces + kind == Style::kWarp), name + "only a warp has light of its own");
-    }
-}
-
 }  // namespace
 
 int main() {
     test_tiles();
-    test_styles();
-    test_hues();
-    test_paving();
-    test_one_piece();
-    test_borders();
     test_reading();
     test_path();
-    test_sunken();
-    test_painting();
     test_hidden();
-    test_puddles();
     test_missing_tile();
-    test_plates();
-    test_sand();
     test_remains();
     test_litter();
     test_form();
     test_heaps();
     test_spikes();
-    test_pieces();
     test_lava();
     test_rails();
     test_distances();

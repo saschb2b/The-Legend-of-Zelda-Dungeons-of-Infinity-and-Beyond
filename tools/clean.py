@@ -11,7 +11,7 @@ from pathlib import Path
 from before import KEPT
 from shared import ROOT, git, shared
 
-PLAYED = ('scenes', 'pairs', 'gallery*', 'world', 'tell', 'find', 'same', 'twice', 'rules', 'cost', 'tour', 'tests', 'check', 'strict')  # what the tools put into build/,
+PLAYED = ('scenes', 'pairs', 'gallery*', 'world', 'tell', 'find', 'same', 'twice', 'rules', 'cost', 'tour', 'tests', 'check', 'strict*')  # what the tools put into build/,
 COMPILED = ('CMake*', 'cmake_install.cmake', 'compile_commands.json', '*.ninja', '.ninja*', '*.a', 'beyond*', 'test_*', 'scripts', 'stage', 'before.txt',
             'build.txt', 'built.json', 'folder*')  # and what the builds do
 

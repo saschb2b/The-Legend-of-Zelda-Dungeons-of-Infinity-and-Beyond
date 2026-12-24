@@ -15,11 +15,11 @@ namespace beyond {
 namespace {
 
 constexpr uint32_t kColoursThere[] = {
-    0xD0F0D0, 0xB0E8B8, 0x78B890, 0x508070, 0x283028,
+    0xC4EEC2, 0xB2E8B0, 0x7ABA8A, 0x528068, 0x283028,
     0xB8B088, 0xB89868, 0x987850, 0x705840, 0x605030, 0xA89060, 0x887040,
     0x406888, 0x284860, 0x905050, 0x683838, 0x489848, 0x307030,
     0xD8B868, 0xB89060, 0x906848, 0x808090, 0x605870, 0x405050,
-    0x4030C8, 0x66CC99, 0x99FFCC, 0xCC9966, 0x996666, 0xCC9999, 0x663333, 0x333333,
+    0x3C3CFF, 0x66CC99, 0x99FFCC, 0xCC9966, 0x996666, 0xCC9999, 0x663333, 0x333333,
     0xF0D0AE, 0xE0B070, 0x51402F, 0x996633,
     0xF1F1F1, 0xC0C0C0, 0x73A5C6, 0x31739C, 0xCEB5AD, 0xBD9C94,
     0x807880, 0xC0B0B0, 0x2449B4, 0x6989E3, 0x102150,
@@ -30,7 +30,9 @@ constexpr uint32_t kColoursThere[] = {
     0x4A0C0A, 0x7C1C08, 0x94460E, 0xA87420, 0x8A8078,
     0x161110, 0x2C2420, 0x3F5532,
     0xFF78DC, 0x70FCF0,
-    0xD0C8A0, 0xA8682C,
+    0xD0C8A0, 0xA87438,
+    0x989030, 0x888040, 0xB8AC50, 0x6C8054, 0xB0BC84,
+    0xC81E2C, 0xFF6270, 0xFF9CA8,
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
 constexpr int kWidth = PaintBox::kColours * PaintBox::kField, kHeight = PaintBox::kField;
@@ -40,7 +42,7 @@ constexpr double kOfTops = 0.48;
 uint32_t top_of(int kind) {
     const WallGrowth growth = wall_growth(kind);
     const uint32_t bare = WallStones::colour_of_tops(kind);
-    const double much = growth.low ? 0 : std::max(static_cast<double>(growth.much), 0.0) * 0.3;
+    const double much = growth.low ? 0 : static_cast<double>(growth.much) * 0.3;
     uint32_t colour = 0;
     for (const auto& [shift, grown] : {std::pair{16, growth.red}, {8, growth.green}, {0, growth.blue}}) {
         colour |= static_cast<uint32_t>(std::clamp((bare >> shift & 255) * (1 + (static_cast<double>(grown) - 1) * much) * kOfTops, 0.0, 255.0)) << shift;

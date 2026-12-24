@@ -45,31 +45,37 @@ void add_salt(Modeller& to, int) {
     on.turned(0, 0, {{1.8, 4}, {2.4, 4.8}, {2.5, 7}, {2, 8.2}, {0.1, 8.5}}, light);
     if (to.is_fine()) on.ball({0, 2.2, 6.2}, {0.8, 0.6, 0.8}, iron(Box::kBlack));
 }
-// Beer, or something stronger, with a label that somebody has written
-void add_beer(Modeller& to, double x) {
-    add_half(to, {x, -2.4, 0}, {{2.2, 0}, {2.4, 1}, {2.4, 6}, {1.0, 8.4}, {0.9, 11.6}, {1.2, 12}}, glass(Box::kSpice));
-    if (to.is_fine()) add_half(to, {x, -2.26, 0}, {{2.42, 2.6}, {2.42, 5}}, painted(Box::kPaper, Matter::kCloth, 0.95));
-    add_half(to, {x, -2.4, 11.6}, {{1.2, 0}, {1.1, 1.4}, {0.01, 1.6}}, painted(Box::kSteel, Matter::kSteel, 0.9));
-}
-void add_first_beer(Modeller& to, int) { add_beer(to, 5); }
-void add_far_beer(Modeller& to, int) { add_beer(to, 8); }
-void add_near_beer(Modeller& to, int) { add_beer(to, 4); }
-
-// A stew for everybody, with herbs on it
-void add_stew(Modeller& to, double x, double size, PaintBox::Colour rim, int seed) {
-    const double y = -size * 0.95;
-    to.turned(x, y, {{size * 0.62, 0}, {size * 0.92, 1.6}, {size, 3.6}, {size * 0.96, 4}, {size * 0.84, 3.6}, {size * 0.80, 2.8}, {0.01, 2.8}}, wood(rim, 0.95), 0.86);
-    to.plate(oval({x, y}, size * 0.82, size * 0.70, to.is_fine() ? 18 : 10), {x, y}, 2.4, 3.1, 0.1, painted(Box::kUmber, Matter::kGlaze, 0.8));
-    const int pieces = to.is_fine() ? 11 : 5;
-    for (int i = 0; i < pieces; i++) {
-        const double angle = i * 2.4 + 6 * chance(seed, 0, 232), far = size * 0.66 * std::sqrt((i + 0.4) / pieces);
-        const Vector at{x + std::cos(angle) * far, y + std::sin(angle) * far * 0.8, 3.1};
-        if (i % 3 == 1) to.ball(at, {1.1, 0.9, 0.5}, painted(i % 2 ? Box::kTan : Box::kMeat, Matter::kGlaze));
-        else to.ball(at, {0.9, 0.7, 0.4}, painted(i % 2 ? Box::kLeaf : Box::kForest, Matter::kLeaves));
+// Beer, or something stronger. The glass is brown, the neck is wrapped in silver, and somebody has written its label.
+void add_beer(Modeller& to, const Vector& foot, double size) {
+    add_half(to, foot, {{2.1 * size, 0}, {2.4 * size, 0.8 * size}, {2.4 * size, 6 * size}, {1.4 * size, 8 * size}}, glass(Box::kSpice, 1.1));
+    if (to.is_fine()) {
+        const Vector near{foot.x, foot.y + 0.14 * size, foot.z};
+        add_half(to, near, {{2.42 * size, 2.6 * size}, {2.42 * size, 4.8 * size}}, painted(Box::kPaper, Matter::kCloth, 1));
+        to.rod({{{foot.x - 1.6 * size, foot.y + 1.7 * size, foot.z + 5.2 * size}, 0.4 * size}, {{foot.x - 1.5 * size, foot.y + 1.6 * size, foot.z + 7 * size}, 0.35 * size}}, painted(Box::kAmber, Matter::kGlass));
     }
+    add_half(to, {foot.x, foot.y, foot.z + 7.6 * size}, {{1.5 * size, 0}, {1.1 * size, 1.6 * size}, {1.1 * size, 3.8 * size}, {1.4 * size, 4 * size}, {1.3 * size, 5 * size}, {0.01, 5.2 * size}}, painted(Box::kPaleSteel, Matter::kSteel, 0.85));
 }
-void add_large_stew(Modeller& to, int seed) { add_stew(to, 11, 8, Box::kHoney, seed); }
-void add_small_stew(Modeller& to, int seed) { add_stew(to, 8, 7.6, Box::kCopper, seed); }
+
+// Everybody in the village eats this, and nobody says what it is.
+void add_green_dish(Modeller& to, const Vector& foot, double size, const Paint& rim) {
+    const Paint black = painted(Box::kBlack, Matter::kGlaze, 1.1), green = painted(Box::kLeaf, Matter::kGlaze, 1.1), brown = painted(Box::kSpice, Matter::kGlaze, 1);
+    const auto ring = [&](double part) { return oval({foot.x, foot.y}, size * part, size * part * 0.88, to.is_fine() ? 22 : 10); };
+    to.turned(foot.x, foot.y, {{size * 0.60, foot.z}, {size * 0.94, foot.z + 1.2}, {size, foot.z + 2.2}, {size * 0.95, foot.z + 2.6}, {size * 0.78, foot.z + 2}, {0.01, foot.z + 1.6}}, rim, 0.88);
+    to.plate(ring(0.76), {foot.x, foot.y}, foot.z + 1.4, foot.z + 2.2, 0.1, black);
+    to.turned(foot.x, foot.y, {{size * 0.26, foot.z + 2.1}, {size * 0.24, foot.z + 3.2}, {size * 0.12, foot.z + 3.8}, {0.01, foot.z + 3.9}}, green, 1);
+    for (int i = 0; i < 8; i++) {
+        const double angle = kPi * (i / 4.0 + 0.125), x = foot.x + std::cos(angle) * size * 0.53, y = foot.y + std::sin(angle) * size * 0.47;
+        to.ball({x, y, foot.z + 2.2}, {size * 0.09, size * 0.08, 0.4}, i % 2 ? green : brown);
+    }
+    if (to.is_fine()) to.cord(ring(0.80), foot.z + 2.3, 0.22, painted(Box::kTan, Matter::kGlaze, 0.8));
+}
+
+void add_first_beer(Modeller& to, int) { add_beer(to, {5, -2.4, 0}, 1); }
+void add_far_beer(Modeller& to, int) { add_beer(to, {8, -2.4, 0}, 1); }
+void add_near_beer(Modeller& to, int) { add_beer(to, {4, -2.4, 0}, 1); }
+
+void add_large_dish(Modeller& to, int) { add_green_dish(to, {11, -7.4, 0}, 8, wood(Box::kHoney, 0.9)); }
+void add_small_dish(Modeller& to, int) { add_green_dish(to, {8, -7, 0}, 7.6, wood(Box::kCopper, 0.86)); }
 
 // An iron bowl with a red cloth in it, on which lie the stones that are for sale
 void add_basket(Modeller& to, double x, PaintBox::Colour colour, PaintBox::Colour second, int seed) {
@@ -110,22 +116,29 @@ void add_loose_emeralds(Modeller& to, int seed) {
 void add_loose_ores(Modeller& to, int seed) { add_loose(to, {{6, -10.4}, {9, -7.6}, {11.4, -6}, {6, -3}}, Box::kPaleOre, seed); }
 void add_loose_violets(Modeller& to, int seed) { add_loose(to, {{9.4, -9.6}, {5, -4.4}}, Box::kAmethyst, seed); }
 
-// It counts what guests have to pay. The keys rise towards its back.
+// It counts what guests have to pay. The keys rise towards its back, and the lowest of them shine green.
 void add_till(Modeller& to, int) {
-    const Paint body = painted(Box::kGreyLinen, Matter::kSteel, 0.62), key = painted(Box::kLinen, Matter::kGlaze, 0.95), dark = iron(Box::kSoot, 1.2);
-    to.block({2, -9.4, 0}, {14, -0.6, 3}, 0.6, dark);
-    to.block({2.6, -9, 2.6}, {13.4, -5.4, 10.6}, 0.8, body);
-    to.surface(1, 1, body, [&](double across, double below) { return Vector{2.8 + 10.4 * across, -5.6 + 4.6 * below, 6.4 - 3 * below}; });
-    if (to.is_fine()) {
-        for (int i = 0; i < 9; i++) {
-            const double x = 4.4 + (i % 3) * 2.4, y = -5 + (i / 3) * 1.4, z = 6.1 - (i / 3) * 0.9;
-            to.block({x, y, z}, {x + 1.6, y + 0.9, z + 0.6}, 0.2, key);
-        }
-        to.rod({{{13.6, -4, 4}, 0.4}, {{15, -3.4, 7}, 0.4}, {{15, -3.2, 8}, 0.9}}, dark);
+    const Paint body = painted(Box::kPaleMauve, Matter::kSteel, 0.80), edge = painted(Box::kPaleMauve, Matter::kSteel, 1.05), low = painted(Box::kMauve, Matter::kSteel, 0.62), dark = iron(Box::kSoot, 1.1);
+    to.block({1.8, -9.8, 0}, {14.2, -0.4, 1.2}, 0.4, dark);
+    to.block({2, -9.4, 0.8}, {14, -0.6, 4}, 0.5, low);
+    if (to.is_fine()) to.block({6.6, -0.9, 1.8}, {9.4, -0.2, 2.6}, 0.2, edge);
+    // Its two sides, which rise to the back, and between them the slope with the keys
+    constexpr double kFront = -1.2, kBack = -9.2, kLow = 5, kHigh = 11.4;
+    for (const double x : {2.0, 12.6}) {
+        to.surface(1, 1, edge, [&](double across, double below) { return Vector{x + 1.4 * across, kBack + (kFront - kBack) * below, kHigh + (kLow - kHigh) * below + 0.5}; });
+        to.surface(1, 1, body, [&](double across, double below) { return Vector{x + 1.4 * across, kFront, (kLow + 0.5) + (3.6 - kLow - 0.5) * below}; });
     }
-    Modeller front = to.upright({0, -5.4, 0});
-    front.block({4.2, -9.8, 0}, {11.8, -7.6, 0.3}, 0.2, painted(Box::kNight, Matter::kGlass));
-    front.block({5, -9.2, 0.3}, {8.4, -8.2, 0.4}, 0.05, painted(Box::kLeaf, Matter::kGlaze));
+    to.surface(1, 1, dark, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kBack + (kFront - kBack) * below, kHigh + (kLow - kHigh) * below}; });
+    to.surface(1, 1, body, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kFront, kLow + (3.6 - kLow) * below}; });
+    const auto slope = [&](double down) { return Vector{0, kBack + (kFront - kBack) * down, kHigh + (kLow - kHigh) * down}; };
+    const int rows = to.is_fine() ? 4 : 2, columns = to.is_fine() ? 4 : 2;
+    for (int i = 0; i < rows * columns; i++) {
+        const int row = i / columns, column = i % columns;
+        const Vector at = slope((row + 0.5) / rows * 0.92 + 0.04);
+        const double wide = 8.8 / columns, x = 3.7 + (column + 0.5) * wide;
+        const bool is_green = row == rows - 1 && column < columns / 2;
+        to.block({x - wide * 0.38, at.y - 0.7, at.z - 0.3}, {x + wide * 0.38, at.y + 0.7, at.z + 0.7}, 0.2, is_green ? painted(Box::kLeaf, Matter::kGlaze, 0.9) : painted(Box::kLinen, Matter::kGlaze, (row + column) % 2 ? 0.9 : 0.66));
+    }
 }
 void add_brown_jug(Modeller& to, int) { add_jug(to, {4.6, -2.8, 0}, 9.6, Box::kSpice, false); }
 void add_mug(Modeller& to, double x, double y, PaintBox::Colour colour) {
@@ -205,10 +218,10 @@ void add_hot_iron(Modeller& to, int) {
 }
 
 constexpr VillageBody kThings[] = {
-    {125, 8, add_potion, 4.4, -2.6, 5.4, 4, true}, {126, 8, add_salt, 3.6, -1.8, 3.6, 2.8, true}, {117, 14, add_first_beer, 5, -2, 4.2, 3.2, true}, {120, 14, add_large_stew, 11, -7, 10, 8.4, true},
+    {125, 8, add_potion, 4.4, -2.6, 5.4, 4, true}, {126, 8, add_salt, 3.6, -1.8, 3.6, 2.8, true}, {117, 14, add_first_beer, 5, -2, 4.2, 3.2, true}, {120, 14, add_large_dish, 11, -7, 10, 8.4, true},
     {122, 14, add_far_beer, 8, -2, 4.2, 3.2, true}, {120, 62, add_emeralds, 10, -5, 8.4, 6.6, true}, {122, 62, add_loose_emeralds, 8, -6, 7, 6, true}, {124, 62, add_ores, 11, -5, 8.4, 6.6, true},
     {126, 62, add_loose_ores, 8.6, -6, 6, 5.6, true}, {128, 62, add_loose_violets, 7, -6, 6, 5, true}, {129, 62, add_violets, 11, -5, 10.4, 6.6, true}, {52, 86, add_till, 8, -4.4, 8.4, 6.6, false},
-    {52, 88, add_near_beer, 4, -2, 4.2, 3.2, true}, {53, 88, add_brown_jug, 4.6, -2.4, 5, 3.8, true}, {50, 90, add_small_stew, 8, -6.6, 9.6, 8, true}, {52, 90, add_tins, 7.2, -5.6, 7, 6, true},
+    {52, 88, add_near_beer, 4, -2, 4.2, 3.2, true}, {53, 88, add_brown_jug, 4.6, -2.4, 5, 3.8, true}, {50, 90, add_small_dish, 8, -6.6, 9.6, 8, true}, {52, 90, add_tins, 7.2, -5.6, 7, 6, true},
     {51, 92, add_cup, 4.8, -2.8, 4, 3.2, true}, {52, 92, add_leftovers, 7.4, -3.6, 8.4, 5.6, true},
     {9, 93, add_knife, 16, -3.6, 14, 3.2, false}, {116, 62, add_hot_iron, 16, -2.6, 13.6, 4.4, false}};
 

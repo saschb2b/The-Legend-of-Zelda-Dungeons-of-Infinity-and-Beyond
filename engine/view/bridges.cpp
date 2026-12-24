@@ -168,7 +168,7 @@ void BridgeMaker::make(const Bridge& bridge) {
 void BridgeMaker::add_stake(double x, double y, double thick, double high) {
     const int seed_x = static_cast<int>(x), seed_y = static_cast<int>(y);
     const double own = chance(seed_x, seed_y, 173), lean = 1.1 * chance(seed_x, seed_y, 174) - 0.55, top = high + 2.4 * chance(seed_x, seed_y, 175) - 1.2;
-    const double light = 0.66 + 0.26 * own;
+    const double light = 0.60 + 0.24 * own;
     put(x, y, y, 0.70, [&](Modeller& to) {
         const int columns = fine_ ? 6 : 3;
         const auto around = [&](double across, double radius, double z) {
@@ -179,7 +179,7 @@ void BridgeMaker::add_stake(double x, double y, double thick, double high) {
             return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - 1.1 : -5);
         });
         // Its end has weathered, and is no longer level.
-        to.surface(columns, 2, painted(own < 0.3 ? Box::kStraw : Box::kTan, Matter::kWood, 0.72 + 0.24 * chance(seed_x, seed_y, 176), 1), [&](double across, double below) {
+        to.surface(columns, 2, painted(own < 0.3 ? Box::kStraw : Box::kCream, Matter::kWood, 0.74 + 0.22 * chance(seed_x, seed_y, 176), 1), [&](double across, double below) {
             const double angle = kPi * (1.06 - 1.12 * across), side = std::cos(angle), deep = std::sin(angle) * (2 * below - 1);
             return Vector{side * thick * 0.88 + lean, deep * thick * 0.84, top + 0.35 * side * (own - 0.5) + (std::fabs(below - 0.5) < 0.1 ? 0.35 : 0)};
         });
@@ -232,7 +232,7 @@ void build_bridges(PropBuilder& builder, Props& props, bool fine) {
         for (int row = 0; row < props.height; row++) {
             for (int column = 0; column < props.width; column++) {
                 PropCell& cell = cell_of(props, plane, column, row);
-                if (cell.prop.shape != Prop::kBuilt || cell.whole || !is_stake(cell.tile)) continue;
+                if (cell.prop.shape != Prop::kBuilt || cell.whole || cell.inside || !is_stake(cell.tile)) continue;
                 cell.whole = true;
                 maker.add_stakes(column, row, cell.tile);
             }

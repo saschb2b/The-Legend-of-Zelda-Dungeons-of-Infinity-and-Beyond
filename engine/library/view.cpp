@@ -138,6 +138,7 @@ void recall_quality(Engine& engine) {
     } else {
         found = {};
     }
+    if (!has_graphics_chip(engine.about.chip)) engine.hd_view.choice.do_without_chip();
     engine.hd_view.choice.switch_on(found);
     engine.hd_view.workshop().keep(memory_for_rooms(engine.drawing.graphics.keeps_copies()));
 }
