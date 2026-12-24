@@ -1,10 +1,10 @@
 # Changelog
 
-These versions identify the patch, independently of the original game's version. Versions before 2.0.0 were released as the 4:3 edition. Each entry describes changes since the preceding release.
+The versions of Dungeons of Infinity and Beyond, independent of those of the original game. Up to 2.2.4 it was a patch for the original, from 3.0 on it runs on an engine of our own. Versions before 2.0.0 were released as the 4:3 edition.
+
+Each section says what is new since the version before. From 3.0.0-beta.1 on each version also has a page with pictures in [docs/releases/](docs/releases/overview.md). What the next one brings waits in [changelog.d/](changelog.d/README.md), one file for each change.
 
 ## Unreleased
-
-- The code of this project is now free software under the GNU General Public License, version 3. The installer ZIP includes the license.
 
 ## [2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
 

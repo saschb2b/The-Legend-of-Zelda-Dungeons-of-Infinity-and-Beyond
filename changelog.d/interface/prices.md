@@ -1,0 +1,1 @@
+- **Every price can be read.** A price tag moves aside when Link stands before it, and it goes away only while the hint says the same price.

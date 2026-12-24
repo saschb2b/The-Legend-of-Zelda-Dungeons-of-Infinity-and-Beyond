@@ -1,0 +1,1 @@
+- **"Quit game" says the same in every menu.** Some called it "Quit to desktop", but a handheld and a phone have none.

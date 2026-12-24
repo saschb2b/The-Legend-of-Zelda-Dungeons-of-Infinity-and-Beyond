@@ -1,0 +1,2 @@
+- **Sword, shield, gloves and tunic can no longer be dropped,** as in version 1.2.1. On the first floor the sword still can.
+- **Bombs lie in the bomb bag** as soon as you have one, and you equip them from there.

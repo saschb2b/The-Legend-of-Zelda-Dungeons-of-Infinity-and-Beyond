@@ -1,0 +1,1 @@
+- **Mothula's Money has its apostrophe.** The screen of the slot machine showed a quotation mark instead.

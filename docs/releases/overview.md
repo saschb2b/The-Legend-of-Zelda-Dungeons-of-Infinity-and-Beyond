@@ -1,0 +1,20 @@
+# Release notes
+
+Each release has a page here, `docs/releases/TAG.md`. It is the text of the release on GitHub, and the game shows it under **Updates**. `python3 tools/release_notes.py TAG` prints it as GitHub needs it, with pictures and links at the tag. A version without a page shows its section of `CHANGELOG.md`.
+
+## How a page is written
+
+`python3 tools/changelog.py release VERSION` moves the entries into `CHANGELOG.md`. Write one paragraph with the news below the new heading, move the 5 to 12 entries that a player would try first under `### Highlights`, the first heading of the version, and make one entry of several about the same thing. `python3 tools/changelog.py notes VERSION` then drafts the page, with a TODO for whatever it cannot know. Its parts:
+
+- **One picture of the game**, a title in one line (`<h2 align="center">`) and one paragraph: what is new for the player, nothing else. Below it one line on where bugs go.
+- **`## ✨ Highlights`:** each a `###` with its sentence, a picture and its text.
+- **`## 🧭 Everything else`:** a folded block for each area with the number of its entries, each entry in one line.
+- **`## 🔧 Fixes`:** plain lines, not folded.
+- **A pre-release** begins with one sentence that says so, and links to [First start, saves and reports](pre-releases.md) instead of repeating it. Its page says what is new since the one before. The page of the release itself tells everything since the last release, because its players have seen nothing of what lies between.
+
+Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/` with a relative path. Look at each one at full size. The text beside it says what is really in it. Read the page once in the game as well: there it has no pictures, and the words have to do without them.
+
+## The releases
+
+- [Playing a pre-release](pre-releases.md): first start, saves, reports.
+- Up to 2.2.4 the text is in [CHANGELOG.md](../../CHANGELOG.md).

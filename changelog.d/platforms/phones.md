@@ -1,0 +1,2 @@
+- **Phones can be held upright.** The picture then fills the width, and you can turn the phone in the middle of the game.
+- **When a phone or browser takes the graphics away,** for example during a call, everything comes back, and the game waits until then.

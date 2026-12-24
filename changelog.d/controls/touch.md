@@ -1,0 +1,1 @@
+- **A tap anywhere on the title begins.** On every page after it, the buttons on the glass do what the hints at its lower edge say.

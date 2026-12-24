@@ -1,0 +1,1 @@
+- **Items, bags and gear lie on one page** around your hero, and the text below says what a thing does before you choose it.

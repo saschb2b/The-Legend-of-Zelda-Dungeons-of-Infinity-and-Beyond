@@ -247,15 +247,13 @@ Use [SemVer-style](https://semver.org/spec/v2.0.0.html) version numbers for our 
 | Minor (`x.Y.0`) | A planned batch of new gameplay features, modes, or substantial backports |
 | Major (`X.0.0`) | Changes that break the documented installation or save compatibility contract |
 
-Batch related work under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md). A completed task, commit, or test run does not require a release. Publish routine fixes together after the batch passes verification. Publish a separate hotfix when an existing release has a serious crash, save, or installation problem.
+Whatever a player notices waits for the next release as an entry in [changelog.d/](../changelog.d/README.md). A completed task, commit, or test run does not require a release. Publish routine fixes together after the batch passes verification. Publish a separate hotfix when an existing release has a serious crash, save, or installation problem.
 
 Keep work-in-progress builds local. Documentation, release-note corrections, tests, and CI maintenance alone do not need a release or a version bump.
 
 Published tags, version numbers, archives, and checksums stay unchanged. Correct release titles or notes when needed, without replacing their downloads. The next version describes the actual shipped changes, not the amount of development activity.
 
-Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for release notes. `CHANGELOG.md` is the source for GitHub release bodies. Each entry lists only changes since the preceding release, grouped under Added, Changed, or Fixed when useful. Omit empty groups and cumulative feature lists. Include save-migration details, known limitations introduced by the release, and a comparison link. Link to the installation guide instead of repeating it in every entry.
-
-Use the title `vX.Y.Z: Short description` and copy that version's changelog section into the GitHub release body. Do not generate player-facing notes from raw commit subjects. Check the wording against the actual tag diff before publishing.
+The changelog has the form of [Open Work Work](https://github.com/saschb2b/open-work-work), as the owner wishes: an entry for each change, `CHANGELOG.md` with all of them by area, and a page for players with highlights and pictures, [docs/releases/TAG.md](releases/overview.md). That page is the text of the release on GitHub and what the game shows under Updates. It names what is new since the release before, what the update means for saves and what is known not to work. It is not made from the titles of commits. Check its wording against the actual tag diff before publishing.
 
 ### Pre-releases
 
@@ -264,15 +262,15 @@ They lead to a version step by step: `v3.0.0-beta.N` as long as something of it 
 - On 24 December 2026 the owner has authorized the pre-releases of 3.0. They come regularly, each from a state of `main` that has passed all checks, and nobody has to ask again. `v3.0.0` itself waits for the owner's word.
 - They are whole releases with a file for every system, and marked as pre-release on GitHub. Each one brings the one before up to date, with all saves, and so does the release in the end.
 - Players of the last release are not told about them. Up to version 2.2.4 the game asks GitHub for the latest release, and that is never a pre-release.
-- The entry of a pre-release in the changelog says what is new since the one before. That of the release tells everything since the last release, because its players have seen nothing of what lies between.
+- What their pages say, and how they get along with the page of the release itself, is in [the overview](releases/overview.md).
 
 ## Release procedure
 
 A pre-release goes the same way as a release. `python3 platforms/build.py TARGET --version X.Y.Z` makes the file for one platform in `dist/`, on a Mac also `macos`, for a pre-release with `X.Y.Z-beta.N`. The same source gives the same file. The names stay as they are, because older versions and links look for them. Its own checks refuse a package for handhelds with more than 8 MiB, or 32 MiB unpacked: versions up to 2.2.4 would not install it.
 
-1. Review the Unreleased changes and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
-2. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link, in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
+1. Read what `python3 tools/changelog.py` prints and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
+2. `python3 tools/changelog.py release X.Y.Z` moves the entries into `CHANGELOG.md`. Write the [page](releases/overview.md) with its pictures, both in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
 3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, lets the version before bring itself up to date on Linux and on a handheld's processor, signs the app and leaves everything as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
 4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
 5. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online, a pre-release [in `beta/`](#github-pages). This comes first, because as soon as GitHub lists a version, the game in the browser asks its player to reload the page for it.
-6. Publish the GitHub release by hand with the matching changelog section and all files of the artifact, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
+6. Publish the GitHub release by hand with all files of the artifact, the title `TAG: a few words` and the text that `python3 tools/release_notes.py TAG` prints, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.

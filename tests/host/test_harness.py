@@ -464,6 +464,7 @@ class CheckTests(unittest.TestCase):
         installed = next(line for line in re.findall(r'apt-get install -y --no-install-recommends (.*)', theirs) if 'libsdl2-dev' in line).split()
         self.assertLessEqual({*installed}, {*ours.split()})
         self.assertIn('FROM ubuntu:' + re.search(r'engine:\n    runs-on: ubuntu-([\d.]+)', theirs)[1], ours)
+        self.assertEqual(sorted(compiler for _, compiler, _ in changes.GITHUB), sorted(re.search(r'compiler: \[(.*)\]', theirs)[1].split(', ')))
 
     def test_tests_that_need_more_are_named(self):
         alone, with_game, others = changes.tests_there(['library', 'native_n'])

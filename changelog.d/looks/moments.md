@@ -1,0 +1,1 @@
+- **Great moments have a stage:** the bosses, the stairs between two floors, warps, spells, explosions and the end of the game.

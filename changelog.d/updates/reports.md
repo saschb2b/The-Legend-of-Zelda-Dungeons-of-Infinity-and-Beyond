@@ -1,0 +1,1 @@
+- **Something wrong?** **Options > About > Copy** takes along what a report needs: version, device, speed and what went wrong before.

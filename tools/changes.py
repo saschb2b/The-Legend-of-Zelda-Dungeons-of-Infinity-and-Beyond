@@ -22,6 +22,7 @@ from shared import BUILD, ROOT, Problem, build, fingerprint, git, heavy, lock, o
 OUT = BUILD / 'check'
 GAME = ('engine', 'game', ':!*.md')  # what the program is made of
 WITH_GAME = ('library_files', 'library_system')  # tests that need the original game and no recordings
+GITHUB = (('Clang 18', 'clang++', 'strict'), ('GCC 13', 'g++', 'strict-gcc'))  # the compilers of .github/workflows/ci.yml, each with its folder in build/
 
 
 class LeftOut(Exception):
@@ -139,26 +140,31 @@ def check_names(since):
 
 def check_strict(since, targets=(), tests=True):
     if not shutil.which('docker') or subprocess.run(['docker', 'info'], capture_output=True).returncode:
-        raise LeftOut('no Docker here. GitHub builds with Clang 18, which refuses things that other compilers take')
+        raise LeftOut('no Docker here. GitHub builds with Clang 18 and GCC 13, which refuse things that other compilers take')
     file = ROOT / 'tools/strict.Dockerfile'
     made = subprocess.run(['docker', 'build', '--quiet', '-t', 'doi-strict', '-'], stdin=file.open(), capture_output=True, text=True)
     if made.returncode:
         raise LeftOut('the image of tools/strict.Dockerfile cannot be made: ' + ' '.join(last(made.stderr, 2)))
-    out, cache = BUILD / 'strict', shared() / 'strict-cache'
-    for folder in (out, cache):
-        folder.mkdir(parents=True, exist_ok=True)
-    # When this process ends, whatever ends it, the pipe does too. Then everything in the container is killed, or it would go on by itself.
-    script = ('exec 3<&0; (cat <&3 > /dev/null; kill -9 -1) & cmake -S engine -B /work -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_COMPILER_LAUNCHER=ccache '
-              f'-DCMAKE_C_COMPILER_LAUNCHER=ccache && ninja -C /work -j4 -k 0 {" ".join(targets)}'
-              + (' && python3 -B engine/tools/small_tests.py /work' if tests else ''))
-    ours, here = os.pipe()
-    with lock('folder', folder=out), slot('build'), open(here, 'w'), open(ours) as pipe:
-        done = subprocess.run(['timeout', '3600', 'docker', 'run', '--rm', '--interactive', '--cpus', '4', '--memory', '5g', '--user', f'{os.getuid()}:{os.getgid()}',
-                               '-e', 'HOME=/tmp', '-e', 'CCACHE_DIR=/cache', '-e', 'CCACHE_MAXSIZE=3G', '-e', 'CCACHE_NOHASHDIR=1',
-                               '-v', f'{ROOT}:/src:ro', '-v', f'{out}:/work', '-v', f'{cache}:/cache', '-w', '/src', 'doi-strict', 'bash', '-c', script],
-                              stdin=pipe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    wrong = sorted({line.replace('/src/', '') for line in done.stdout.splitlines() if re.search(r'\berror: |^BAD', line)})
-    return done.returncode == 0, (wrong[:30] or last(done.stdout)) if done.returncode else ['the Clang of GitHub takes everything'], done.stdout
+    cache, wrong, said = shared() / 'strict-cache', [], ''
+    for name, compiler, folder in GITHUB:
+        out = BUILD / folder
+        for place in (out, cache):
+            place.mkdir(parents=True, exist_ok=True)
+        # When this process ends, whatever ends it, the pipe does too. Then everything in the container is killed, or it would go on by itself.
+        script = (f'exec 3<&0; (cat <&3 > /dev/null; kill -9 -1) & cmake -S engine -B /work -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER={compiler} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache '
+                  f'-DCMAKE_C_COMPILER_LAUNCHER=ccache && ninja -C /work -j4 -k 0 {" ".join(targets)}'
+                  + (' && python3 -B engine/tools/small_tests.py /work' if tests else ''))
+        ours, here = os.pipe()
+        with lock('folder', folder=out), slot('build'), open(here, 'w'), open(ours) as pipe:
+            done = subprocess.run(['timeout', '3600', 'docker', 'run', '--rm', '--interactive', '--cpus', '4', '--memory', '5g', '--user', f'{os.getuid()}:{os.getgid()}',
+                                   '-e', 'HOME=/tmp', '-e', 'CCACHE_DIR=/cache', '-e', 'CCACHE_MAXSIZE=5G', '-e', 'CCACHE_NOHASHDIR=1',
+                                   '-v', f'{ROOT}:/src:ro', '-v', f'{out}:/work', '-v', f'{cache}:/cache', '-w', '/src', 'doi-strict', 'bash', '-c', script],
+                                  stdin=pipe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        said += f'{name}\n{done.stdout}\n'
+        if done.returncode:
+            lines = sorted({line.replace('/src/', '') for line in done.stdout.splitlines() if re.search(r'\berror: |^BAD', line)})
+            wrong += [f'{name}: {line}' for line in lines[:20] or last(done.stdout)]
+    return not wrong, wrong or ['both compilers of GitHub take everything'], said
 
 
 def check_same(since):

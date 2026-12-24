@@ -20,7 +20,7 @@ Check a change
   same                                 does the view leave the game alone?
   twice                                is a picture the same when it is taken again?
   cost 1 6                             what a picture asks of a weak graphics chip, beside the limits
-  strict                               the compiler of GitHub, Clang 18 in Docker
+  strict                               the compilers of GitHub, Clang 18 and GCC 13 in Docker
 
 Other work
   build                                build/beyond, or the targets that are named
@@ -373,7 +373,7 @@ def parser():
         quality={'type': int, 'default': 3})
     add('cost', cost, 'What a picture asks of a graphics chip at 640x480, on the mean of every room of a floor, and whether that is below the limits.', ('floors', {'nargs': '*', 'help': 'title, 0, 1, 6 and 10 if left out'}),
         shaders={**yes, 'help': 'a line for every canvas and shader'}, before={**yes, 'help': 'and how much of it the changes of this checkout have added'}, base=since)
-    add('strict', strict, 'Builds everything with Clang 18 in Docker and runs the small tests there, as GitHub does it. The first time takes some ten minutes.', ('targets', {'nargs': '*', 'help': 'only these, without the tests'}))
+    add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, without the tests'}))
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
     add('clean', clean, 'What earlier work has left that a command makes again: old scenes, programs before a change, checkouts whose work is in origin/main and in which nothing else lies.\n'
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})

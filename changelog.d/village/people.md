@@ -1,0 +1,2 @@
+- **Villagers begin to talk as you pass.** The first words of what they have to say stand above them, and A brings the rest.
+- **At the slot machine you can walk away** while nothing spins.

@@ -11,7 +11,7 @@ Use Linux x86-64 and Python 3.11 or newer for builds. `build.py` downloads and v
 | Player experience, controls and installation | [README.md](../README.md) |
 | Builds, running the game on this PC, device tests, captures and releases | [TESTING.md](TESTING.md) |
 | Backport coverage, recovered behavior and deliberate adaptations | [BACKPORTS.md](BACKPORTS.md) |
-| Shipped changes and release notes | [CHANGELOG.md](../CHANGELOG.md) |
+| Shipped changes and release notes | [CHANGELOG.md](../CHANGELOG.md), [docs/releases/](releases/overview.md) |
 | CRT provenance and tuning | [src/shaders/README.md](../src/shaders/README.md) |
 
 ## Layout
@@ -104,7 +104,7 @@ Use the cleanup and playable-village instructions in [TESTING.md](TESTING.md) fo
 
 ## Releases and documentation
 
-Group development changes under **Unreleased**. Use patch versions for fixes and refinements, and minor versions for substantial gameplay additions. Avoid a release for every individual adjustment.
+Each change has its entry in [changelog.d/](../changelog.d/README.md). Use patch versions for fixes and refinements, and minor versions for substantial gameplay additions. Avoid a release for every individual adjustment.
 
 When the user requests or has already authorized publication, follow [the release procedure](TESTING.md#release-procedure). Finish the build, device checks and package verification before tagging.
 
@@ -112,7 +112,7 @@ When the user requests or has already authorized publication, follow [the releas
 - Publish only the patch installer ZIP and its SHA-256 checksum. Preserve the package allowlist and upstream hash checks. Never attach full games, runtimes or instrumented builds.
 - Keep published tags and downloads immutable unless the user explicitly requests replacement. Normally, ship corrections as the next patch version.
 - Commit source, tests, delta, manifest and release notes together. Require GitHub checks to pass before tagging.
-- Derive release notes from the matching changelog entry. Describe changes since the previous release and any save implications. Do not claim complete 1.2.1 parity.
+- Write the [page of the release](releases/overview.md) from its entries, with any save implications. Do not claim complete 1.2.1 parity.
 - Use authentic device captures for screenshots, with comparable states for before/after images. Pin release-note image links to the release tag.
 - After publication, verify the download checksum, screenshot links and updater selection from the preceding version.
 

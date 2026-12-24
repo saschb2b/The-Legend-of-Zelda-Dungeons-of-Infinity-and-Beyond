@@ -131,8 +131,9 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. In 
 
 - **What is right** says the recording of GameMaker's own player, then GameMaker's manual. What is only believed is marked *assumed* in the documents.
 - **The recordings** hold parts of the game, so they are never in the repository. `python3 tools/beyond.py check cases` finds them, or says that they are not here (`BEYOND_REFERENCE` names a place). Then say in the pull request that the cases were not run.
-- **Compilers.** GCC 15 takes things that Clang 18 on GitHub refuses, mostly names that hide others. `build` finds nearly all of that within seconds, `strict` builds with that very compiler in some minutes. Handhelds are built with GCC 10, 32 bits, Windows and the browser count as well.
+- **Compilers.** GCC 15 takes things that GitHub's Clang 18 and GCC 13 refuse: names that hide others, a list without a name that is gone before the loop over it begins. `build` finds most of that within seconds, `strict` builds with these very compilers in some minutes. Handhelds are built with GCC 10, 32 bits, Windows and the browser count as well.
 - **Memory.** After changes in `script/`, `world/` or the building of models build once with `-DBEYOND_CHECKS=ON` in a folder of its own and run the scene or `engine/tools/random_play.py` with it. Then delete the folder.
+- **Time.** After changes in `view/`, `library/` or what is done between two pictures let the game play itself: `python3 -B engine/tools/soak.py`. It is the only test with a real, uneven clock, and says where a program hangs.
 - **Weak handhelds** decide how much something may cost. A Cortex-A35 takes about 15 times as long as this PC.
 - Tell in the document of the folder what the next one has to know. Correct what is wrong there in the same commit.
 
@@ -227,14 +228,14 @@ When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.m
 Preserve these decisions unless the requested change explicitly revises them. Look and size of pages are in the key `interface`.
 
 - **Nintendo's layout:** A interacts and confirms. B swings the sword and closes. Shop entry uses A. B closes without submitting or buying.
-- **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The remapper changes one action at a time, swaps on conflict and marks what differs from `__input_config_verbs()`.
+- **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The other buttons of a page follow the player, unless that is one of these three: then X, or L and R, stand in (`NovaPageButton.gml`). The remapper changes one action at a time, swaps on conflict and marks what differs from `__input_config_verbs()`.
 - **Hints** show the button that is bound now, also a remapped one and the keyboard. What a controller calls its buttons stays apart from what they do in the game. The word stands before the button, A comes before B. In the HD-2D view the hint for a thing stands at that thing and all others at the lower right. L and R stand beside the heading of a page. The longest word has room.
 - **Glyphs** are Kenney's Nintendo Switch 2 set, Double. Their names, checksums and licence stay. They are never redrawn or replaced by inventions.
 - **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
 - **One Options screen** for the main menu and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
 - **A new adventure** begins with one press, and the page explains the choice that is marked. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
 - **Players:** Delete stands only on the page of the player, and asks with Cancel first. Continue goes on with the save of the chosen player.
-- **Saving** happens only at Save Tents. Whatever quits the game says so.
+- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game then brings nobody back. After saving one can keep playing, because quitting and continuing would give the same. Whatever quits the game says what is lost.
 - **The picture:** the whole 256x224 playfield with its 4:3 shape on every screen. The camera is never widened, because rooms are exactly one screen. Square pixels and whole steps are options.
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside the picture where they fit and open there by themselves. Elsewhere the status button lets them come in over it, and they start closed.
@@ -268,4 +269,4 @@ A release is made only when the owner has approved it. Its tag starts it, step b
 
 **On the way to 3.0** there are regular [pre-releases](TESTING.md#pre-releases), `v3.0.0-beta.1` and so on. The owner has approved all of them. `v3.0.0` itself waits for their word.
 
-Whoever changes something that players will notice writes it under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md), in their words.
+Whoever changes something that players will notice writes an entry for it in the same pull request, `changelog.d/AREA/TOPIC.md`, in their words ([how](../changelog.d/README.md)). `python3 tools/changelog.py` prints what the next release holds, and [docs/releases/overview.md](releases/overview.md) says how its page is written from that.
