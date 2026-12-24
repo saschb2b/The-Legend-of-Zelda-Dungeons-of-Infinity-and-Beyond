@@ -23,8 +23,10 @@ function NovaMenuPlace_Init() {
 
 function NovaMenuPlace_Step() {
     PlaceTime++;
-    if (PlaceIsThere) PlaceSeen++;
-    else if (PlaceSeen > 0) {
+    if (PlaceIsThere) {
+        PlaceSeen++;
+        if (PlaceSeen == 1) NovaTitleRain_Begin(60);
+    } else if (PlaceSeen > 0) {
         PlaceSeen = 0;
         PlaceDark = 1;
     }
@@ -77,6 +79,7 @@ function NovaMenuPlace_Draw() {
         view = NovaVista_Between(NovaTitle_View(time), view, NovaTitle_Swing(PlaceTime / NovaMenuPlace_Swing));
         view.time = time;
     }
+    view.swift = true;
     NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY);
     NovaVista_Draw(view);
     PlaceIsDrawn = true;

@@ -6,14 +6,17 @@
 //   165  keys grow out of both of its sides until 230
 //   195  the introduction begins. The highest towers of the castle come out of the dark, and the camera sinks through the clouds down to its
 //        wall, before which it rains. From there it goes back over the forest
+//   285  the rain sets in, and is heard from now on until the game has its own (NovaTitleRain.gml)
 //   409  its loudest beat: lightning strikes behind the castle, the first moment one sees where one is
 //   330  the letters appear, DUNGEONS OF until 430, INFINITY until 560
 //   565  the main theme. The camera rests far behind the hero, who stands in the light of his lamp where every adventure begins
-//   639  from here on a button leads into the menu, and from the beginning on unless the options say that the title is not to be skipped
+//   639  from here on a button leads into the menu, on a touch screen a tap anywhere, and from the beginning on unless the options say that
+//        the title is not to be skipped
 //   662  AND BEYOND, whole at the strong beat of 704. A gleam runs over the name at the chime of 673, and again every 520 steps
 
 #macro NovaTitle_Spark 45
 #macro NovaTitle_Intro 195
+#macro NovaTitle_Rain 285
 #macro NovaTitle_Bolt 409
 #macro NovaTitle_Theme 565
 #macro NovaTitle_Start 639
@@ -64,10 +67,11 @@ function NovaTitle_Step() {
     Time++;
     if (Time == NovaTitle_Spark) audio_play_sound(Sound_RupeeGet, 1, false);
     if (Time == NovaTitle_Intro) Music = audio_play_sound(Music_Title_Intro, 1, false);
+    if (Time == NovaTitle_Rain) NovaTitleRain_Begin(105);
     if (Time == NovaTitle_Theme) Music = audio_play_sound(Music_Title_Main, 1, false);
     if (Time == NovaTitle_Chime) audio_play_sound(Sound_KinstoneConnect, 1, false);
 
-    if ((Time >= NovaTitle_Start || DEBUG || global.CanSkipTitle) && NovaConfirmPressed()) {
+    if ((Time >= NovaTitle_Start || DEBUG || global.CanSkipTitle) && (NovaConfirmPressed() || NovaTouch_Tapped())) {
         // The menu goes on from here (NovaMenuPlace.gml)
         global.NovaTitle_Left = Time;
         if (audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
@@ -93,7 +97,7 @@ function NovaTitle_View(time) {
     view.time = time;
     view.clouds = 1 - NovaTitle_Smooth(250, 380, time);
     view.veil = 0.94 * exp(-sqr((time - 282) / 26));
-    view.storm = NovaTitle_Smooth(285, 390, time);
+    view.storm = NovaTitle_Smooth(NovaTitle_Rain, 390, time);
     var strike = NovaTitle_StrikeAfter(time);
     view.wait = strike > time ? strike - time : -1;
     view.strikes = time >= strike && time < strike + 3 ? 1 : 0;
@@ -260,8 +264,9 @@ function NovaTitle_Draw() {
     NovaMenu_DrawLast(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
 }
 
-// What to press, breathing slowly, and in a corner the version. It stands beside the way, on ground of its own, so that nothing of the place gets in its
-// way: not the hero nor what the puddles show of him, and not the bright earth when lightning strikes
+// What to press, breathing slowly, and in a corner the version: on a touch screen in the left one, because the button lies in the right one of a tablet.
+// "Begin" stands beside the way, on ground of its own, so that nothing of the place gets in its way: not the hero nor what the puddles show of him, and
+// not the bright earth when lightning strikes
 function NovaTitle_DrawPrompt(time, alpha) {
     var seen = global.NovaScreen;
     alpha *= NovaTitle_Smooth(NovaTitle_Start, NovaTitle_Start + 40, time);
@@ -272,6 +277,7 @@ function NovaTitle_DrawPrompt(time, alpha) {
     var x = lerp(seen.left, seen.right, 0.66), y = seen.bottom - 21;
     NovaSoft_Draw(NovaSoft.Pool, x - width * 1.1, y - 26, width * 2.2, 52, #04090E, 0.62 * alpha);
     NovaUI_Hint(x - width / 2, y, prompt, size, alpha * breath);
-    NovaUI_Text(seen.right - 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, 1, 0.55 * alpha);
+    var touch = NovaTouch_There();
+    NovaUI_Text(touch ? seen.left + 7 : seen.right - 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, touch ? 0 : 1, 0.55 * alpha);
     NovaUI_End();
 }

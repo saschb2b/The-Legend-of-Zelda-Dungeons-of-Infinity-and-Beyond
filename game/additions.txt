@@ -828,7 +828,7 @@ sprite sNovaArcade_Front
 
 sprite sNovaArcade_Porch
   size 28 22
-  origin 14 28
+  origin 14 22
   box 0 0 27 21
   picture 0 pictures/sNovaArcade_Porch.png
 

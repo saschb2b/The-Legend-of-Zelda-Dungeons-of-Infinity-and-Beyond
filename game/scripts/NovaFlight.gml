@@ -52,6 +52,7 @@ function NovaFlight_End() {
     if (surface_exists(flight.last)) surface_free(flight.last);
     if (surface_exists(flight.picture)) surface_free(flight.picture);
     global.NovaFlight = undefined;
+    NovaTitleRain_End();
     NovaVista_Close();
     NovaLogo_Free();
     NovaPassage_End();
@@ -72,6 +73,8 @@ function NovaFlight_Step() {
     if (flight.steps == NovaFlight_First) {
         flight.waits = true;
         Time_PauseStart();
+        // The rain of its first room is there
+        NovaTitleRain_Fade(12);
     }
     if (flight.steps > 10 && flight.left > NovaFlight_Short && NovaFlight_Pressed()) {
         flight.hurries = true;
@@ -171,7 +174,8 @@ function NovaFlight_DrawPlace() {
     NovaVista_DrawHero(is_new ? NovaVista_HeroX : oLink.x, y, walks ? flight.walked : -1, flight.who);
     NovaVista_Draw(view);
     if (flight.left > flight.fades + 1) {
-        flight.misses = NovaVista_Prepare();
+        // The game has just made its first floor, and that alone takes a slow device a while
+        if (!is_new) flight.misses = NovaVista_Prepare();
         return;
     }
     // It lets the game's picture through, so it is made on a surface
@@ -187,7 +191,7 @@ function NovaFlight_Show() {
     draw_set_color(c_white);
     if (flight.steps > 0) {
         if (flight.left > flight.fades) NovaVista_Show(0, 0, width, height);
-        else if (surface_exists(flight.picture)) draw_surface_ext(flight.picture, 0, 0, 1, 1, 0, c_white, global.NovaHDView ? sqr(flight.left / (flight.fades + 1)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
+        else if (surface_exists(flight.picture)) draw_surface_ext(flight.picture, 0, 0, 1, 1, 0, c_white, global.NovaHDView ? sqr(min(1, flight.left / flight.fades)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
     }
     var glass = 1 - NovaTitle_Smooth(0, 26, flight.steps);
     if (glass > 0 && surface_exists(flight.last)) draw_surface_stretched_ext(flight.last, 0, 0, width, height, c_white, glass);

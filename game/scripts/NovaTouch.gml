@@ -1,7 +1,8 @@
 // The buttons on a touch screen lie over the picture when a phone is held across, and beside it on a tablet. Whatever has to be read
 // makes room for them. The program knows where they are: NovaTouch_Place(button) gives [x, y, width, height] in pixels of the screen,
 // or undefined while there are none (library/pointer.cpp). NovaTouch_SetAside(button) says that the game has no use for one in this
-// picture: it fades away, and comes back by itself when a picture is drawn without that.
+// picture: it fades away, and comes back by itself when a picture is drawn without that. NovaTouch_Tapped() says whether a finger has just
+// come that lies on none of them.
 
 enum NovaTouch {
     A, B, X, Y, L, R, Select, Start, Status, Pad
