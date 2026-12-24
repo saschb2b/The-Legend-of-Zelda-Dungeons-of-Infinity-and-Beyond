@@ -1,4 +1,5 @@
-if(global.MosaicDo){
+//The HD-2D view changes the light around him instead
+if(global.MosaicDo && !NovaHD_On()){
 
 	if(!surface_exists(Mosaic_ScreenBuffer)) Mosaic_ScreenBuffer = surface_create(1024, 896);
 

@@ -76,7 +76,8 @@ function NovaPlayers_Draw() {
     var layout = NovaPlayers_Layout();
     var rows = NovaPlayers_Rows();
     var scroll = NovaPlayers_Scroll();
-    NovaUI_Heading(200, -23, "Who is playing?", 17, 0.5);
+    if (NovaMenu_Layout().centred) NovaUI_Heading(200, -23, "Who is playing?", 17, 0.5);
+    else NovaMenu_Heading("Who is playing?");
     for (var i = 0; i < array_length(rows); i++) {
         var py = layout.y + i * layout.step - scroll;
         // Cards that leave the page at its upper or lower end fade away

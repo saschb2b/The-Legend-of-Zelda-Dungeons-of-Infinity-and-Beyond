@@ -15,7 +15,8 @@ global.NovaLogo = undefined;
 
 function NovaLogo_Init() {
     if (global.NovaLogo != undefined) return;
-    var logo = {half: -1, quarter: -1, pieces: [], shine: shader_get_uniform(shd_NovaLogo, "u_Shine"), go: shader_get_uniform(shd_NovaLogoKey, "u_Go")};
+    var logo = {half: -1, quarter: -1, pieces: [], shine: shader_get_uniform(shd_NovaLogo, "u_Shine"), go: shader_get_uniform(shd_NovaLogoKey, "u_Go"),
+        alone: shader_get_uniform(shd_NovaLogo, "u_Alone"), key_alone: shader_get_uniform(shd_NovaLogoKey, "u_Alone")};
     // Between which columns the letters of a line stand. The pieces lie edge to edge, so the soft shade has no gaps
     NovaLogo_AddLine(logo.pieces, 0, 0, 166, [300, 427, 530, 638, 742, 822, 930, 1040, 1125, 1214, 1300]);
     NovaLogo_AddLine(logo.pieces, 1, 166, 262, [0, 186, 437, 605, 718, 966, 1072, 1275, 1600]);
@@ -103,6 +104,7 @@ function NovaLogo_Draw(x, y, width, alpha = 1, gleam = -1) {
     var smaller = NovaLogo_Choose(width * global.NovaScreen.scale);
     NovaLogo_Begin(shd_NovaLogo);
     shader_set_uniform_f(global.NovaLogo.shine, gleam, gleam > -1 ? 1 : 0, 0, 0);
+    shader_set_uniform_f(global.NovaLogo.alone, 0, 0);
     NovaLogo_Piece(smaller, 0, 0, NovaLogo_Wide, NovaLogo_High, x, y, width / NovaLogo_Wide, NovaLogo_Colour(1, 0, NovaLogo_Wide), alpha);
     NovaLogo_End();
 }
@@ -117,9 +119,12 @@ function NovaLogo_DrawParts(x, y, width, parts) {
     var scale = width / NovaLogo_Wide;
     var smaller = NovaLogo_Choose(width * global.NovaScreen.scale);
     var drawing = parts.key < 1 || parts.flare > 0;
+    // How much of the letters above and below the keys is missing, by the middle ones
+    var above = 1 - clamp(parts.letters[1] - 4 * parts.steps[1], 0, 1), below = 1 - clamp(parts.letters[2] - 4 * parts.steps[2], 0, 1);
     if (drawing && parts.ring > 0) {
         NovaLogo_Begin(shd_NovaLogoKey);
         shader_set_uniform_f(logo.go, parts.ring, parts.key, parts.flare, 1);
+        shader_set_uniform_f(logo.key_alone, above, below);
         NovaLogo_Piece(smaller, 240, 346, 1120, 304, x, y, scale, c_white, 1);
         NovaLogo_End();
     }
@@ -127,9 +132,11 @@ function NovaLogo_DrawParts(x, y, width, parts) {
     shader_set_uniform_f(logo.shine, parts.gleam, parts.gleam > -1 ? 1 : 0, parts.glow, 0);
     var whole = !drawing;
     for (var i = 0; i < 3; i++) whole = whole && parts.letters[i] - 9 * parts.steps[i] >= 1;
+    shader_set_uniform_f(logo.alone, whole ? 0 : above, whole ? 0 : below);
     if (whole) NovaLogo_Piece(smaller, 0, 0, NovaLogo_Wide, NovaLogo_High, x, y, scale, NovaLogo_Colour(1, 0, NovaLogo_Wide), 1);
     else {
         if (!drawing) NovaLogo_Piece(smaller, 186, 428, 1089, 148, x, y, scale, NovaLogo_Colour(1, 186, 1089), 1);
+        shader_set_uniform_f(logo.alone, 0, 0);
         for (var i = 0; i < array_length(logo.pieces); i++) {
             var piece = logo.pieces[i];
             var go = min(1, parts.letters[piece.line] - piece.number * parts.steps[piece.line]);

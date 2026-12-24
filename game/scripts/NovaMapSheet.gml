@@ -1,0 +1,223 @@
+// The map page of the HD-2D view: a sheet of parchment that lies on the blurred place, with the plan of the floor in ink. Rooms where one
+// has been are washed in the colour of their area, of others there are only thin lines. The floors of the dungeon are tabs at its left
+// edge, its name and what the signs mean stand at the right. What is known and where it lies comes from NovaMap.gml.
+// Nothing on it moves, so it is drawn once, into a surface. Functions of oMap, which has besides those of NovaMap.gml:
+//   Plan         the game's map with its colours sorted (shd_NovaPlan), 256x256
+//   Sheet        the finished sheet, a surface. SheetPixels is how many pixels of the screen one of its units has
+
+#macro NovaMapMargin 4        // pixels of the map around the rooms, for hands that shake
+#macro NovaMapSheetMargin 8   // units around the page, for shades
+#macro NovaMapTabStep 21.8    // from one floor to the next
+
+// Paint of the ground and of the walls on each floor: the large colour of the area and its shade
+global.NovaMapPaints = [
+    [#5C9450, #1C3B38], [#5F83A8, #1B2340], [#62649E, #1C1D3E], [#8A8752, #1A2230], [#84705A, #2A2026], [#368A7E, #10232B], [#6A964C, #3C3050],
+    [#CB9040, #4A2438], [#86749E, #1E302C], [#3A88AE, #0C2C44], [#A85C38, #2A1512], [#82808C, #1C1F2C], [#9C4658, #231A40], [#7C689A, #20143A]
+];
+
+function NovaMap_Paints(floor_index) { return global.NovaMapPaints[clamp(floor_index, 0, array_length(global.NovaMapPaints) - 1)]; }
+
+function NovaMap_FreeSheet() {
+    if (surface_exists(Plan)) surface_free(Plan);
+    if (surface_exists(Sheet)) surface_free(Sheet);
+}
+
+// ---- The plan in ink, also for the small map (NovaSides.gml)
+
+// Sorts what is in global.MapSurface into a surface of the same size. Answers it
+function NovaMap_SortPlan(plan) {
+    if (!surface_exists(plan)) plan = surface_create(256, 256);
+    var world = matrix_get(matrix_world);
+    var filter = gpu_get_texfilter();
+    matrix_set(matrix_world, matrix_build_identity());
+    gpu_set_texfilter(false);
+    gpu_set_blendenable(false);
+    surface_set_target(plan);
+    shader_set(shd_NovaPlan);
+    draw_surface(global.MapSurface, 0, 0);
+    shader_reset();
+    surface_reset_target();
+    gpu_set_blendenable(true);
+    gpu_set_texfilter(filter);
+    matrix_set(matrix_world, world);
+    return plan;
+}
+
+// The same plan in half the size, for a small map: there a line of the pen is wider than one of its pixels otherwise
+function NovaMap_HalvePlan(plan) {
+    var world = matrix_get(matrix_world);
+    var filter = gpu_get_texfilter();
+    var half = surface_create(128, 128);
+    matrix_set(matrix_world, matrix_build_identity());
+    gpu_set_texfilter(true);
+    gpu_set_blendenable(false);
+    surface_set_target(half);
+    draw_surface_ext(plan, 0, 0, 0.5, 0.5, 0, c_white, 1);
+    surface_reset_target();
+    gpu_set_blendenable(true);
+    gpu_set_texfilter(filter);
+    matrix_set(matrix_world, world);
+    return half;
+}
+
+// Draws a part of a sorted plan with its corner at (x, y). `zoom` is how large one of its pixels gets
+function NovaMap_DrawInk(plan, part, x, y, zoom, floor_index, large = true) {
+    var paints = NovaMap_Paints(floor_index);
+    shader_set(shd_NovaInk);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaInk, "u_Size"), surface_get_width(plan));
+    shader_set_uniform_f(shader_get_uniform(shd_NovaInk, "u_Plan"), surface_get_width(plan), zoom * global.NovaUI.pixels, large ? 1 : 0, floor_index + 1);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaInk, "u_Ground"), color_get_red(paints[0]) / 255, color_get_green(paints[0]) / 255, color_get_blue(paints[0]) / 255, 0.76);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaInk, "u_Wall"), color_get_red(paints[1]) / 255, color_get_green(paints[1]) / 255, color_get_blue(paints[1]) / 255, 0.9);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaInk, "u_Line"), color_get_red(NovaSepia) / 255, color_get_green(NovaSepia) / 255, color_get_blue(NovaSepia) / 255);
+    draw_surface_part_ext(plan, part.x, part.y, part.w, part.h, x, y, zoom, zoom, c_white, 1);
+    shader_reset();
+}
+
+// An arrow from (x, y) in the direction in which he looks, its middle so far away. The rim keeps it clear on everything
+function NovaMap_DrawArrow(x, y, away, size, colour, rim) {
+    var to_x = (oLink.Facing == RIGHT) - (oLink.Facing == LEFT);
+    var to_y = (oLink.Facing == DOWN) - (oLink.Facing == UP);
+    var direction = to_x != 0 ? (to_x > 0 ? 3 : 4) : (to_y > 0 ? 1 : 2);
+    for (var i = 1; i >= 0; i--) {
+        // The rim is 0.9 units wide on all three sides
+        var long = size * 0.75 + i * 2.5;
+        var wide = long / 0.75;
+        var width = to_x != 0 ? long : wide;
+        var height = to_x != 0 ? wide : long;
+        var middle = away + i * 0.36;
+        NovaUI_DrawLight(x + to_x * middle - width / 2, y + to_y * middle - height / 2, width, height, -1, direction, i ? rim : colour, c_white, 0, 1);
+    }
+}
+
+// ---- The page
+
+function NovaMap_Layout() {
+    var view = {sheet_x: 41, sheet_y: -34, sheet_w: 354, sheet_h: 292, x: 49, y: -30, w: 274, h: 284, tabs_x: 6, tabs_y: -27.5, side_x: 328, side_w: 58};
+    // As large as it fits, but small places don't become giants
+    var free = NovaMap_FreeRows(view);
+    view.zoom = min((view.w - 10) / (Area.w + 2), (free[1] - free[0] - 12) / (Area.h + 5), 1.5);
+    view.left = view.x + (view.w - Area.w * view.zoom) / 2;
+    view.top = (free[0] + free[1] - Area.h * view.zoom) / 2;
+    return view;
+}
+
+// The buttons of a phone may lie on the parchment, but not on the rooms
+function NovaMap_FreeRows(view) {
+    if (!NovaTouch_There()) return [view.y, view.y + view.h];
+    var ui = global.NovaUI;
+    var free = NovaTouch_Free([NovaTouch.Status, NovaTouch.Select, NovaTouch.Start], window_get_height());
+    return [max(view.y, (free[0] - ui.y) / ui.pixels - 3), min(view.y + view.h, (free[1] - ui.y) / ui.pixels + 3)];
+}
+
+function NovaMap_PaintSheet(view) {
+    var scale = global.NovaUI.pixels;
+    if (surface_exists(Sheet) && SheetPixels == scale) return;
+    SheetPixels = scale;
+    NovaMap_DrawRooms();
+    Plan = NovaMap_SortPlan(Plan);
+    var margin = NovaMapSheetMargin;
+    Sheet = NovaUI_BeginSurface(Sheet, ceil((400 + 2 * margin) * scale), ceil(300 * scale), margin * scale, 38 * scale, scale);
+    NovaParchment_BeginInk();
+    for (var i = 1; i < DungeonLevels; i++) if (i != global.Level.Index) NovaMap_PaintTab(view, i);
+    NovaParchment_Draw(view.sheet_x, view.sheet_y, view.sheet_w, view.sheet_h, global.Level.Index + 1, {folds_x: 3, folds_y: 1, shade: 9});
+    if (global.Level.Index > 0) NovaMap_PaintTab(view, global.Level.Index);
+    if (!global.MapHidden) NovaMap_PaintRooms(view);
+    else NovaUI_Text(view.x + view.w / 2, view.y + view.h / 2 - 8, "The map is hidden.", 1.1, NovaSepiaPale, 0.5);
+    NovaMap_PaintSide(view);
+    NovaParchment_EndInk();
+    NovaUI_EndSurface();
+}
+
+function NovaMap_PaintRooms(view) {
+    var margin = NovaMapMargin;
+    NovaMap_DrawInk(Plan, {x: Area.x - margin, y: Area.y - margin, w: Area.w + 2 * margin, h: Area.h + 2 * margin},
+        view.left - margin * view.zoom, view.top - margin * view.zoom, view.zoom, global.Level.Index);
+    for (var i = 0; i < array_length(Symbols); i++) {
+        var sign = Symbols[i];
+        NovaUI_Sprite(sign.sprite, sign.frame, view.left + (sign.x - Area.x) * view.zoom, view.top + (sign.y - Area.y) * view.zoom, max(1.25, view.zoom), 1, c_white, 0.9);
+    }
+}
+
+// One floor of the dungeon as a tab that looks out from under the sheet, the first one above, washed in its colour as far as one has come.
+// The present one lies on the sheet and reaches further out
+function NovaMap_PaintTab(view, floor_index) {
+    var here = floor_index == global.Level.Index;
+    var known = floor_index <= global.Level.Index;
+    var px = view.tabs_x;
+    var number = px + 19.5;
+    var py = view.tabs_y + (floor_index - 1) * NovaMapTabStep;
+    var paint = NovaMap_Paints(floor_index)[0];
+    if (here) {
+        NovaParchment_Draw(px - 5, py - 1.5, 51, 20.5, 20 + floor_index, {worn: 0.25, shade: 4, paint: paint, painted: 1});
+        NovaParchment_EndInk();
+        NovaUI_Text(number, py - 1.6, string(floor_index), 1.25, NovaWhite, 0.5);
+        NovaParchment_BeginInk();
+    } else {
+        NovaParchment_Draw(px, py, 41, 17.5, 20 + floor_index, {worn: 0.3, shade: 3, paint: merge_color(paint, #E6D2A6, 0.25), painted: known ? 0.85 : 0});
+        NovaUI_Text(number, py + 1, string(floor_index), 0.95, known ? NovaSepia : NovaSepiaPale, 0.5);
+    }
+    // What the status panel shows of the floors: left of the number a boss, the village or the mines, right of it the tent before the next one
+    var past = floor_index < global.Level.Index;
+    var bosses = [3, 7, 11, 13];
+    for (var i = 0; i < 4; i++) if (bosses[i] == floor_index) NovaMap_PaintSign(0, px + 1.5, py + 3.7, here, i < oHUD.BossesDefeated);
+    if (floor_index == DungeonLevel.Village) NovaMap_PaintSign(1, px + 1.5, py + 3.7, here, past);
+    if (floor_index == DungeonLevel.Mines) NovaMap_PaintSign(2, px + 1.5, py + 3.7, here, past);
+    if (floor_index mod 2 == 1 && floor_index > 1 && floor_index < 13) NovaMap_PaintSign(3, px + 25.5, py + 6, here, past);
+}
+
+// Flat, as if it was painted there, and pale when it is past
+function NovaMap_PaintSign(frame, x, y, here, past) {
+    NovaUI_Sprite(sHUD_DungeonIcons, frame, x, y, 1.25, past ? 0.4 : 1, here ? c_white : #FFF1D8, here ? 0.5 : 0, 0);
+}
+
+function NovaMap_PaintSide(view) {
+    var px = view.side_x + view.side_w / 2;
+    var words = string_split(NovaFloor_Name(global.Level.Index), " ", true);
+    var size = 13;
+    for (var i = 0; i < array_length(words); i++) size = min(size, view.side_w / NovaUI_HeadingWidth(words[i], 1));
+    var py = -23;
+    for (var i = 0; i < array_length(words); i++) {
+        NovaUI_Heading(px, py, words[i], size, 0.5, 1, NovaSepiaRed);
+        py += size;
+    }
+    NovaUI_Line(view.side_x + 2, py + 3, view.side_w - 4, 0.8, NovaSepia);
+    if (global.Level.Index > 0) NovaUI_Text(px, py + 9, "Floor " + string(global.Level.Index), 0.95, NovaSepia, 0.5);
+    py += 34;
+    for (var i = 0; i < array_length(Legend); i++) {
+        var sign = Legend[i];
+        NovaUI_Icon(sign.sprite, sign.frame, view.side_x - 3, py - 1, 15);
+        NovaUI_Text(view.side_x + 15, py, sign.label, 0.9, NovaSepia);
+        py += 18;
+    }
+    // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
+    var binding = NovaBinding(NovaVerb_Back);
+    var width = NovaUI_TextWidth("Close", 0.95) + 3 + NovaUI_GlyphWidth(binding, 15);
+    var right = NovaTouch_There() ? px + width / 2 : view.side_x + view.side_w;
+    var middle = NovaTouch_There() ? py + 8 : 244;
+    NovaUI_Text(right - width, middle - 7, "Close", 0.95, NovaSepia);
+    NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, 15), middle, 15);
+}
+
+function NovaMap_DrawLink(view, lift) {
+    var link = NovaMap_Link();
+    var x = view.left + (link.x - Area.x) * view.zoom;
+    var y = view.top + (link.y - Area.y + 10) * view.zoom + lift;
+    var size = max(1.25, view.zoom);
+    if (!oLink.House_Inside) NovaMap_DrawArrow(x, y - 11.5 * size, 11 * size, 5 * size, NovaSepia, #FFF4D8);
+    NovaUI_Sprite(global.LinkSpr_MapIcon, 0, x, y, size, 1, c_white, 0.9);
+}
+
+// Over the finished picture, in pixels of the window. The sheet is held up from below
+function NovaMap_DrawOver() {
+    var part = NovaUI_Ease(Alpha);
+    var lift = 16 * (1 - part);
+    NovaMenu_Backdrop(oRender.NovaFrame, part);
+    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaMenu_Fit([[1, -28, 42, 250], [49, 10, 321, 200], [328, -26, 394, 100]]);
+    var view = NovaMap_Layout();
+    NovaMap_PaintSheet(view);
+    NovaUI_DrawSurface(Sheet, -NovaMapSheetMargin, -38 + lift, part);
+    global.NovaUI.alpha = part;
+    if (!global.MapHidden) NovaMap_DrawLink(view, lift);
+    NovaUI_End();
+}

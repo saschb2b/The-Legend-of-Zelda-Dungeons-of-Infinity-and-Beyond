@@ -1,6 +1,17 @@
 // PortMaster offers version 1.1.6 of the game. In 1.2.1 the author corrected some of his rooms and one plan of a dungeon.
 // These are his corrections of the files data_r and data_d, as far as they make a difference.
 
+// What json_parse makes of a file. That takes a moment for these two, so the program keeps it for the next time.
+function NovaData_Read(file) {
+    var data = beyond_kept(file);
+    if (!is_undefined(data)) return data;
+    var buffer = buffer_load(file);
+    data = json_parse(buffer_read(buffer, buffer_string));
+    buffer_delete(buffer);
+    beyond_keep(file, data);
+    return data;
+}
+
 // Called when the templates of the rooms are loaded
 function NovaData_Rooms() {
     var templates = global.Templates_Room;

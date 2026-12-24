@@ -17,6 +17,54 @@ function NovaHD_Unshift(){}
 //Where such a picture beside Link shows a point
 function NovaHD_Beside(X, Y){ return [X, Y]; }
 
+//How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
+function NovaHD_Stair(){ return 0; }
+
+//Link on that stair, instead of what he does in his room
+function NovaHD_DrawOnStair(){
+	var Walked = NovaHD_Stair();
+	if(Walked == 0) return false;
+	Link_PixelRender();
+	draw_sprite(Walked > 0 ? global.LinkSpr_Walk_Right : global.LinkSpr_Walk_Left, abs(Walked) / 3.6, x, y);
+	shader_reset();
+	return true;
+}
+
+//In a warp or under a shock the flat picture turns into large squares, and Link is drawn over them. Here he stays in his room, whose light changes instead
+function NovaHD_DrawInMosaic(){
+	if(!global.MosaicDo || !NovaHD_On()) return false;
+	draw_sprite(sShadow_Large, 0, x, y);
+	if(Cape) return true;
+
+	var IsShock = oRender.Mosaic_Type == MosaicType.Shock;
+	var Image = floor(image_index);
+	var ShieldIndex = global.Inventory.ItemData[ItemClass.Shield].Index;
+	var HasShield = !IsShock && ShieldIndex >= 0 && ItemHolding == noone;
+	var HasSword = IsShock && ShockDrawSword;
+	if(HasShield){
+		ShieldDir = Facing;
+		var ShieldX = x + ShieldOffsetX[LinkState.Standing][Facing][0];
+		var ShieldY = y + ShieldOffsetY[LinkState.Standing][Facing][0];
+	}
+	if(HasSword) var Sword = asset_get_index("sSword" + string(global.Inventory.ItemData[ItemClass.Sword].Index) + "_Shock");
+
+	if(HasSword && Facing == UP) draw_sprite(Sword, Image, x, y - 16);
+	if(HasShield && Facing == UP) draw_sprite(ShieldSprite[ShieldIndex][UP], 0, ShieldX, ShieldY);
+	if(IsShock) PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0), image_index > 1, KB_In);
+	else Link_PixelRender();
+	draw_sprite(sprite_index, image_index, x, y);
+	shader_reset();
+	if(HasShield && Facing != UP) draw_sprite(ShieldSprite[ShieldIndex][Facing], 0, ShieldX, ShieldY);
+	if(HasSword){
+		switch(Facing){
+			case LEFT: draw_sprite_ext(Sword, Image, x - 8, y - 5, 1, 1, 90, c_white, 1); break;
+			case RIGHT: draw_sprite_ext(Sword, Image, x + 8, y - 5, 1, -1, 90, c_white, 1); break;
+			case DOWN: draw_sprite_ext(Sword, Image, x, y + 2, 1, -1, 0, c_white, 1); break;
+		}
+	}
+	return true;
+}
+
 //Around something that covers the whole picture
 function NovaHD_Cover(){}
 function NovaHD_Uncover(){}

@@ -4,6 +4,7 @@
 // and may have to wait for another one. So Item_GetDialogue notes here which item a text is about. NovaMessage.gml draws the rest.
 
 #macro NovaFindSide 48   // so much wider is a message with a picture
+#macro NovaFindTall 52   // and at least so high
 
 global.NovaFinds = {};
 
@@ -60,18 +61,25 @@ function NovaFind_ReadOffer(message, box) {
     for (var i = 0; i < array_length(box.DialogueArray); i++) text += (i > 0 ? " " : "") + box.DialogueArray[i];
     var cut = string_pos(": ", text);
     if (cut == 0) return false;
-    var price = {number: string_digits(string_delete(text, 1, cut)), colour: c_white};
-    if (instance_exists(message.speaker) && message.speaker.object_index == oShop && instance_exists(oLink.ShopItemLook)) price.colour = oLink.ShopItemLook.Price_Color;
+    var price = {number: string_digits(string_delete(text, 1, cut)), change: 0};
+    if (instance_exists(message.speaker) && message.speaker.object_index == oShop && instance_exists(oLink.ShopItemLook)) price.change = NovaPrices_Of(oLink.ShopItemLook).change;
     var info = box.Script[# 1, box.Script[# 4, box.ScriptPos]];
     if (is_method(info)) info = info();
 
+    // In two lines at most: if the glass were higher, Link could stand where it hides him above and below. So it gets wider, and where
+    // it cannot, the letters get smaller
+    var letters = 0.86;
+    var lines = NovaUI_Lines(info, message.line, letters);
+    while (array_length(lines) > 2 && letters > 0.65) {
+        if (message.line + 5 <= message.longest) message.line += 5;
+        else letters -= 0.03;
+        lines = NovaUI_Lines(info, message.line, letters);
+    }
     var name = string_copy(text, 1, cut - 1);
-    var width = NovaUI_TextWidth(name);
-    var size = min(1, (NovaMessageLine - NovaPrices_Width(price, 1) - 8) / width);
-    message.rows = [{runs: NovaUI_SplitRuns(name), width: NovaMessageLine, size: size, colour: NovaGold, middle: false, line: 0, price: price, shown: 0}];
-    var lines = NovaUI_Lines(info, NovaMessageLine, 0.86);
+    var size = min(1, (message.line - NovaPrices_Width(price, 1) - 8) / NovaUI_TextWidth(name));
+    message.rows = [{runs: NovaUI_SplitRuns(name), width: message.line, size: size, colour: NovaGold, middle: false, line: 0, price: price, shown: 0}];
     for (var i = 0; i < array_length(lines); i++) {
-        array_push(message.rows, {runs: NovaUI_SplitRuns(lines[i]), width: NovaMessageLine, size: 0.86, colour: NovaQuiet, middle: false, line: min(i + 1, 2), price: undefined, shown: 0});
+        array_push(message.rows, {runs: NovaUI_SplitRuns(lines[i]), width: message.line, size: letters, colour: NovaQuiet, middle: false, line: min(i + 1, 2), price: undefined, shown: 0});
     }
     message.most_rows = array_length(message.rows);
     message.per_page = message.most_rows;

@@ -44,8 +44,31 @@ function NovaSaved_DrawOver() {
     var part = NovaUI_Ease(Alpha);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaMenu_Fit();
     global.NovaUI.alpha = part;
     NovaSaved_Draw();
     NovaUI_End();
     if (QuitTo > 0) NovaMenu_DrawLeaving(1 - alarm[0] / 15);
+}
+
+// While the hero goes into the tent, in the corner where hints stand otherwise: no box, and three marks that light up one after the other.
+// `left` is how many of the 25 steps are left. Functions of oSaveTent
+function NovaSaved_DrawSaving(layout, left) {
+    var scale = NovaStatus_Scale(layout);
+    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    var right = layout.world_width / scale - 14;
+    var y = layout.world_height / scale - 15;
+    if (layout.touch) {
+        right = min(right, (NovaTouch_Place(NovaTouch.X)[0] - layout.world_left) / scale - 4);
+        y -= layout.covered_bottom / scale;
+    }
+    var passed = 25 - left;
+    global.NovaUI.alpha = NovaUI_Ease(passed / 6);
+    NovaUI_Shade(right - 56, y - 5, 80, 30, 18, 0.45);
+    for (var i = 0; i < 3; i++) {
+        var lit = clamp((passed - 5 - i * 6) / 5, 0, 1);
+        NovaUI_Fill(right - 17 + i * 6.5, y - 1.7, 4, 4, merge_color(#5A5264, NovaGold, lit), 0.6 + 0.4 * lit, 2);
+    }
+    NovaUI_Text(right - 21, y - 6, "Saving", 0.8, NovaCream, 1);
+    NovaUI_End();
 }

@@ -21,12 +21,16 @@ function NovaHUDLayout(width, height, tilted = NovaHD_On()) {
     var top = world.y + floor((world.h - rows * scale) / 2);
     // Side gutters wide enough for the original 72-pixel Status panels dock them there.
     var panel_scale = floor(min((world.x - 8) / 72, world.h / 224));
-    // Those of the HD-2D picture are smaller, but not in every size
-    var docked = tilted ? NovaSides_Fit(world) : panel_scale >= 2;
+    // Those of the HD-2D picture are smaller, but not in every size. And nothing of its own lies under the buttons of a phone
+    var sides = tilted ? NovaSides_Fit(world, height) : 0;
+    var docked = tilted ? sides == NovaSidesHeight : panel_scale >= 2;
+    var touch = tilted && NovaTouch_There();
+    var free = touch ? NovaTouch_Free([NovaTouch.Status, NovaTouch.Select, NovaTouch.Start], height) : [0, height];
     return {scale: scale, width: columns, height: rows, x: left, y: top,
         world_left: world.x, world_top: world.y, world_width: world.w, world_height: world.h,
         screen_width: width, screen_height: height, panel_scale: panel_scale, docked: docked,
         world_x: world.w / 256, world_y: world.h / 224,
+        sides: sides, touch: touch, covered_top: max(0, free[0] - world.y), covered_bottom: max(0, world.y + world.h - free[1]),
         right: left + (columns - 16) * scale, footer_y: top + (rows - 15) * scale,
         footer_left: left + 16 * scale, footer_width: (columns - 32) * scale};
 }

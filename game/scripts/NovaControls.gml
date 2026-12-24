@@ -3,7 +3,11 @@
 #macro NovaVerb_Confirm "nova_confirm"
 #macro NovaVerb_Back "nova_back"
 
-function NovaBinding(verb, profile = undefined) {
+// Whose buttons the hints show: those of the device in use. The input library begins with the keyboard, also on a phone, whose buttons
+// are a gamepad for it
+function NovaProfile() { return NovaTouch_There() ? "gamepad" : undefined; }
+
+function NovaBinding(verb, profile = NovaProfile()) {
     var binding = input_binding_get(verb, 0, 0, profile);
     if (binding.__type == undefined) binding = input_binding_get(verb, 0, 1, profile);
     return binding;
@@ -148,14 +152,14 @@ function NovaHintDraw(prompt) {
 
 // Menus show the D-pad for left and right, because the pictures of stick directions are hard to tell apart
 function NovaDirectionBinding(verb) {
-    var alternate = input_binding_get(verb, 0, 1);
+    var alternate = input_binding_get(verb, 0, 1, NovaProfile());
     if (alternate.__type == "gamepad button" && alternate.__value >= gp_padu && alternate.__value <= gp_padr) return alternate;
     return NovaBinding(verb);
 }
 
 // START and A both confirm, hints show A
 function NovaConfirmBinding() {
-    var binding = input_binding_get("menu_input", 0, 1);
+    var binding = input_binding_get("menu_input", 0, 1, NovaProfile());
     return binding.__type == undefined ? NovaBinding("menu_input") : binding;
 }
 

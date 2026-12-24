@@ -1,6 +1,6 @@
 sprite_delete(MapSprite);
 sprite_delete(LinkSprite);
-NovaMap_Free();
+NovaMap_FreeSheet();
 NovaUI_FreeBackdrop();
 global.MapInst = noone;
 global.Paused = false;

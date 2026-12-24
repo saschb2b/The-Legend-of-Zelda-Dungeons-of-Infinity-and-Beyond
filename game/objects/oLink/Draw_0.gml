@@ -1,6 +1,7 @@
 //DrawMask();
 //exit;
 
+if(NovaHD_DrawInMosaic()) exit;
 if(global.MosaicDo) exit;
 
 if(HitFlashingStatus) exit;
@@ -9,6 +10,10 @@ if(HitFlashingStatus) exit;
 if(NovaHD_On() && instance_exists(oLinkDeath)){
 	if(!oLinkDeath.StartFade && oLinkDeath.alarm[0] < 0 && !oLinkDeath.FadeToGame) exit;
 }
+
+
+//Between two floors the HD-2D view shows him on a stair
+if(NovaHD_DrawOnStair()) exit;
 
 
 //Use surface if descending so we can dim the sprite, something we can't do because of the shader

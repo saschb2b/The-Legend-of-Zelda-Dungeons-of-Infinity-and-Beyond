@@ -591,6 +591,21 @@ sprite sNovaSerif
   apart
   pictures 78 pictures/sNovaSerif.png
 
+# What is written stands on one of these: tools/written_pictures.py paints them, scripts/NovaWritten.gml draws with them
+sprite sNovaWritten
+  size 776 264
+  origin 0 0
+  box 0 0 775 263
+  apart
+  pictures 3 pictures/sNovaWritten.png
+
+sprite sNovaMark
+  size 64 64
+  origin 0 0
+  box 0 0 63 63
+  apart
+  pictures 6 pictures/sNovaMark.png
+
 sprite sNovaHeart
   size 48 48
   origin 0 0
@@ -600,16 +615,16 @@ sprite sNovaHeart
 
 # The place behind the title and the menu: tools/place_pictures.py paints it
 sprite sNovaPlace
-  size 704 304
+  size 2112 912
   origin 0 0
-  box 0 0 703 303
+  box 0 0 2111 911
   picture 0 pictures/sNovaPlace.png
   apart
 
 sprite sNovaPlace_Sky
-  size 512 512
+  size 1536 1536
   origin 0 0
-  box 0 0 511 511
+  box 0 0 1535 1535
   picture 0 pictures/sNovaPlace_Sky.png
   apart
 
@@ -620,6 +635,13 @@ sprite sNovaLogo
   box 0 0 1599 727
   picture 0 pictures/sNovaLogo.png
   apart
+
+# What the hero carries there
+sprite sNovaLantern
+  size 9 14
+  origin 0 0
+  box 0 0 8 13
+  picture 0 pictures/sNovaLantern.png
 
 shader shd_CRT
   vertex shaders/shd_CRT.vsh
@@ -648,6 +670,14 @@ shader shd_NovaSerif
 shader shd_NovaPanel
   vertex shaders/shd_NovaPanel.vsh
   fragment shaders/shd_NovaPanel.fsh
+
+shader shd_NovaWritten
+  vertex shaders/shd_NovaWritten.vsh
+  fragment shaders/shd_NovaWritten.fsh
+
+shader shd_NovaWrittenLight
+  vertex shaders/shd_NovaWrittenLight.vsh
+  fragment shaders/shd_NovaWrittenLight.fsh
 
 shader shd_NovaShade
   vertex shaders/shd_NovaShade.vsh
@@ -681,6 +711,14 @@ shader shd_NovaSoft
   vertex shaders/shd_NovaSoft.vsh
   fragment shaders/shd_NovaSoft.fsh
 
+shader shd_NovaDawn
+  vertex shaders/shd_NovaDawn.vsh
+  fragment shaders/shd_NovaDawn.fsh
+
+shader shd_NovaBoard
+  vertex shaders/shd_NovaBoard.vsh
+  fragment shaders/shd_NovaBoard.fsh
+
 shader shd_NovaStage
   vertex shaders/shd_NovaStage.vsh
   fragment shaders/shd_NovaStage.fsh
@@ -700,6 +738,18 @@ shader shd_NovaLogoKey
 shader shd_NovaSpark
   vertex shaders/shd_NovaSpark.vsh
   fragment shaders/shd_NovaSpark.fsh
+
+shader shd_NovaParchment
+  vertex shaders/shd_NovaParchment.vsh
+  fragment shaders/shd_NovaParchment.fsh
+
+shader shd_NovaPlan
+  vertex shaders/shd_NovaPlan.vsh
+  fragment shaders/shd_NovaPlan.fsh
+
+shader shd_NovaInk
+  vertex shaders/shd_NovaInk.vsh
+  fragment shaders/shd_NovaInk.fsh
 
 object oNovaScreen
 

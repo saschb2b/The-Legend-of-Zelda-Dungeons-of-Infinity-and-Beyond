@@ -137,7 +137,9 @@ function NovaInventory_Refresh() {
     var bags = global.Inventory.Bags;
     var overflow_pages = ceil(array_length(NovaInventory_OverflowCells()) / NovaOverflowCells);
 
-    Pages = [NovaInventoryPage.Gear, NovaInventoryPage.Items, NovaInventoryPage.Bags];
+    // The wizard takes the bag with all its slots, and then there is no page for them
+    var carries = array_length(NovaInventory_CellsOf(NovaInventoryPage.Items)) > 0;
+    Pages = carries ? [NovaInventoryPage.Gear, NovaInventoryPage.Items, NovaInventoryPage.Bags] : [NovaInventoryPage.Gear, NovaInventoryPage.Bags];
     if (bags[InventoryBag.Gems].Owns) array_push(Pages, NovaInventoryPage.Treasure);
     if (bags[InventoryBag.Food].Owns) array_push(Pages, NovaInventoryPage.Food);
     if (bags[InventoryBag.Pendants].Owns) array_push(Pages, NovaInventoryPage.Pendants);
@@ -145,7 +147,8 @@ function NovaInventory_Refresh() {
 
     var exists = false;
     for (var i = 0; i < array_length(Pages); i++) if (Pages[i] == Page) exists = true;
-    if (!exists) Page = overflow_pages > 0 && Page >= NovaInventoryPage.Overflow ? NovaInventoryPage.Overflow : NovaInventoryPage.Items;
+    if (!exists) Page = overflow_pages > 0 && Page >= NovaInventoryPage.Overflow ? NovaInventoryPage.Overflow
+        : carries ? NovaInventoryPage.Items : NovaInventoryPage.Gear;
 
     Cells = NovaInventory_CellsOf(Page);
     Columns = NovaInventory_ColumnsOf(Page);

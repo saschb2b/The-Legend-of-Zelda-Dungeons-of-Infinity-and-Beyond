@@ -47,7 +47,7 @@ function NovaPrices_Draw(layout, there) {
             NovaUI_Text(side[0] * wide + 1, side[1] * high - 6, string(Amount), 0.7);
         }
         var place = NovaHD_Point(x, y + 9);
-        var price = {number: string(Price_Modified), colour: Price_Color};
+        var price = NovaPrices_Of(id);
         var width = NovaPrices_Width(price, 0.7) + 6;
         var hidden = oLink.y > y && abs(link[0] - place[0]) < 8 + width / wide / 2 && abs(link[1] - 13 - place[1]) < 17;
         NovaTag = clamp(NovaTag + (hidden ? -passed : passed) / 6, 0, 1);
@@ -60,28 +60,31 @@ function NovaPrices_Draw(layout, there) {
     NovaUI_End();
 }
 
-// A price is {number, colour}: red when a curse has made it dearer and green with a coupon, as in the game. An arrow says it as well
-function NovaPrices_Width(price, size) { return NovaUI_TextWidth(price.number, size) + 10 * size + (price.colour == c_white ? 0 : 8 * size); }
+// A price is {number, change}. A curse makes it dearer (1) and a coupon cheaper (-1), as the game has it in red and in green. An arrow
+// says it as well. The game goes by the coupon alone and has some dearer ones in green, so the two prices are compared here
+function NovaPrices_Of(item) { return {number: string(item.Price_Modified), change: sign(item.Price_Modified - item.Price)}; }
+function NovaPrices_Width(price, size) { return NovaUI_TextWidth(price.number, size) + 10 * size + (price.change == 0 ? 0 : 8 * size); }
 
 // From x on, y is the middle
 function NovaPrices_DrawPrice(x, y, price, size, alpha = 1) {
-    var colour = price.colour == c_red ? #FF7A66 : (price.colour == c_green ? #86E07E : NovaCream);
+    var colour = price.change > 0 ? #FF7A66 : (price.change < 0 ? #86E07E : NovaCream);
     var rupee = 0.9 * size;
     NovaUI_Sprite(sItem_Rupee, 2, x + 4 * rupee, y + 7 * rupee, rupee, alpha);
     x = NovaUI_Text(x + 10 * size, y - 7.5 * size, price.number, size, colour, 0, alpha);
-    if (price.colour != c_white) NovaUI_Arrow(x + 4 * size, y, 6 * size, price.colour == c_red ? 2 : 1, alpha, colour);
+    if (price.change != 0) NovaUI_Arrow(x + 4 * size, y, 6 * size, price.change > 0 ? 2 : 1, alpha, colour);
 }
 
-// The word of the prompt for what Link stands at: name, price and its colour between bars, or `word` if there is nothing to pay for
+// The word of the prompt for what Link stands at: name, price and its change between bars, or `word` if there is nothing to pay for
 function NovaPrices_Before(word) {
     var x = oLink.x;
     var y = oLink.y;
     with (oItem) {
         if (ShopItem && FromAnyStore(From) && collision_rectangle(x - 4, y - 30, x + 4, y - 16, id, false, false) != noone) {
-            return Item_Name(Class, Index, Amount) + "|" + string(Price_Modified) + "|" + string(Price_Color);
+            var price = NovaPrices_Of(id);
+            return Item_Name(Class, Index, Amount) + "|" + price.number + "|" + string(price.change);
         }
     }
-    if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return "Pop|" + string(PopMachineCost) + "|" + string(c_white);
-    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "1 Play|" + string(ClawMachineCost) + "|" + string(c_white);
+    if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return "Pop|" + string(PopMachineCost) + "|0";
+    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "1 Play|" + string(ClawMachineCost) + "|0";
     return word;
 }

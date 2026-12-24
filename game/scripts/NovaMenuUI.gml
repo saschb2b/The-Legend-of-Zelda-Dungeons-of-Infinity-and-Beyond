@@ -19,7 +19,9 @@ global.NovaMenuMotion = undefined;
 global.NovaMenuLight = undefined;
 
 function NovaMenu_Layout() {
-    return {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, hints_right: 380, hints_y: 247};
+    var layout = {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, heading_w: 340, hints_right: 380, hints_y: 247, hints_w: 360, centred: true, crowded: false};
+    if (NovaTouch_There()) NovaMenu_MakeRoom(layout);
+    return layout;
 }
 
 function NovaMenu_Appear(name, alpha = 1) {
@@ -116,6 +118,9 @@ function NovaMenu_Dim(alpha) {
 function NovaMenu_Heading(trail) {
     var layout = NovaMenu_Layout();
     if (!is_array(trail)) trail = [trail];
+    var wide = (array_length(trail) - 1) * 15;
+    for (var i = 0; i < array_length(trail); i++) wide += NovaUI_HeadingWidth(trail[i], 18);
+    if (wide > layout.heading_w) trail = [trail[array_length(trail) - 1]];
     var px = layout.heading_x;
     for (var i = 0; i < array_length(trail); i++) {
         var last = i == array_length(trail) - 1;
@@ -183,7 +188,7 @@ function NovaHint_Item(label) { return {binding: NovaBinding("item"), label: lab
 function NovaMenu_Hints(prompts, close = "Back") {
     var layout = NovaMenu_Layout();
     if (close != "") array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
-    NovaUI_Hints(prompts, layout.hints_right, layout.hints_y, 0.95, layout.hints_right - 20);
+    NovaUI_Hints(prompts, layout.hints_right, layout.hints_y, 0.95, layout.hints_w);
 }
 
 // ---- Questions

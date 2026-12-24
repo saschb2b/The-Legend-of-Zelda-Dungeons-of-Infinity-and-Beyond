@@ -10,10 +10,19 @@ function NovaChess_DrawSquare(view, square, colour, alpha) {
     NovaUI_Fill(place.x, place.y, place.size, place.size, colour, alpha);
 }
 
+// His picture of the board as inlaid work
+function NovaChess_DrawWood(view) {
+    shader_set(shd_NovaBoard);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaBoard, "u_Place"), view.x, view.y, view.scale);
+    shader_set_uniform_f(shader_get_uniform(shd_NovaBoard, "u_Pixels"), view.scale * global.NovaUI.pixels);
+    draw_sprite_ext(sprite_index, 0, view.x + sprite_get_xoffset(sprite_index) * view.scale, view.y + sprite_get_yoffset(sprite_index) * view.scale, view.scale, view.scale, 0, c_white, global.NovaUI.alpha);
+    shader_reset();
+}
+
 function NovaChess_DrawBoard(view) {
     var size = NovaChessBoard * view.scale;
     NovaUI_Panel(view.x - 4, view.y - 4, size + 8, size + 8);
-    NovaUI_Sprite(sprite_index, 0, view.x + sprite_get_xoffset(sprite_index) * view.scale, view.y + sprite_get_yoffset(sprite_index) * view.scale, view.scale, 1, c_white, 0, 0);
+    NovaChess_DrawWood(view);
     if (FromSquare[0] >= 0) NovaChess_DrawSquare(view, FromSquare, NovaGold, 0.28);
     if (ToSquare[0] >= 0) NovaChess_DrawSquare(view, ToSquare, NovaGold, 0.42);
     var plays = Status == ChessStatus.Playing && global.Chess_Player == Player.Human;
@@ -45,6 +54,7 @@ function NovaChess_DrawOver() {
     var height = display_get_gui_height();
     NovaMenu_Backdrop(oRender.NovaFrame, 1);
     NovaUI_BeginPage(0, 0, width, height);
+    NovaMenu_Fit();
     NovaMenu_Appear("chess");
     // Whole pixels of the screen for one of the board
     var pixels = global.NovaUI.pixels;

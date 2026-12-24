@@ -1074,11 +1074,7 @@ function Dungeon_InitSaveLevel(_LevelIndex){
 
 function Dungeon_LoadTemplates(){
 
-	var _TemplateBuffer = buffer_load(GAMEFILE_DUNGEONTEMPLATES);
-
-	global.Templates_Dungeon = json_parse(buffer_read(_TemplateBuffer, buffer_string));
-	buffer_delete(_TemplateBuffer);
-	_TemplateBuffer = -1;
+	global.Templates_Dungeon = NovaData_Read(GAMEFILE_DUNGEONTEMPLATES);
 	NovaData_Plans(global.Templates_Dungeon);
 
 	gc_collect();

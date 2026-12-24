@@ -1,65 +1,101 @@
-// The people behind the game, from the author's own list. The menu shows them in pages.
+// The people behind the game, from the author's own list. The menu shows them like an open book with a page at each side, turned with
+// L and R. The last one has all nine heroes.
 
-#macro NovaCredits_Rows 10
+enum NovaCreditSide { Left, Right, Both }
 
+// What lies open at once: groups with their side, a heading and names. A group for both sides has two columns
 global.NovaCredits = [
-    ["Original Game:", "The Legend of Zelda: A Link to the Past", "Created by Nintendo 1991", "Hiroshi Yamauchi, Shigeru Miyamoto,",
-        "Takashi Tezuka, Koji Kondo, and more..."],
-    ["The Legend of Zelda: Dungeons of Infinity", "Design, Programming, Dialogue:", "Justin Bohemier"],
-    ["Original Art and Sounds:", "Nintendo"],
-    ["Manual by:", "Calico Stonewolf"],
-    ["Additional Assets:", "ALTTP Randomizer Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy", "Glasus", "Castle", "Void42",
-        "DJvenom", "ChaosMiles07", "IvyIvee", "Jamie Brownhill", "MalibuDarby", "Sascha Naderer", "Valenberg", "Havi Averilla Xavier",
-        "Cheyenne Lysohirka", "Kyrise", "Deon", "Derekfcc"],
-    ["Created Using:", "Gamemaker Studio 2", "Tiled Editor by Thorbjorn Lindeijer"],
-    ["Additional Libraries:", "Input by Juju Adams & Alynne Keith", "Xzip by XGASoft"],
-    ["Special Thanks to:", "Discord Staff & Community", "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors", "Void42",
-        "Charade", "Murder Who", "Xeonon", "Kim09", "TacoPete", "MATrethewey", "Mothula", "Lostflake", "ToDeleteAGeek", "Haru Zulux",
-        "Brody Nekwinda", "Cheyenne Lysohirka", "Stephane Normandeau", "Dan Joseph"],
-    ["This has been an incredible journey,", "thank you very much for playing!"],
-    ["Justin Bohemier 2024", "discord.gg/doi"]
+    [{side: NovaCreditSide.Left, heading: ["Original Game"], names: ["The Legend of Zelda:", "A Link to the Past", "Created by Nintendo 1991", "Hiroshi Yamauchi,",
+        "Shigeru Miyamoto,", "Takashi Tezuka, Koji Kondo,", "and more..."]},
+        {side: NovaCreditSide.Right, heading: ["The Legend of Zelda:", "Dungeons of Infinity"], names: ["Design, Programming, Dialogue:", "Justin Bohemier"]}],
+    [{side: NovaCreditSide.Left, heading: ["Original Art and Sounds"], names: ["Nintendo"]},
+        {side: NovaCreditSide.Left, heading: ["Manual by"], names: ["Calico Stonewolf"]},
+        {side: NovaCreditSide.Right, heading: ["Created Using"], names: ["Gamemaker Studio 2", "Tiled Editor", "by Thorbjorn Lindeijer"]},
+        {side: NovaCreditSide.Right, heading: ["Additional Libraries"], names: ["Input by Juju Adams", "& Alynne Keith", "Xzip by XGASoft"]}],
+    [{side: NovaCreditSide.Both, heading: ["Additional Assets"], names: ["ALTTP Randomizer Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy",
+        "Glasus", "Castle", "Void42", "DJvenom", "ChaosMiles07", "IvyIvee", "Jamie Brownhill", "MalibuDarby", "Sascha Naderer", "Valenberg", "Havi Averilla Xavier",
+        "Cheyenne Lysohirka", "Kyrise", "Deon", "Derekfcc"]}],
+    [{side: NovaCreditSide.Both, heading: ["Special Thanks to"], names: ["Discord Staff & Community", "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors",
+        "Void42", "Charade", "Murder Who", "Xeonon", "Kim09", "TacoPete", "MATrethewey", "Mothula", "Lostflake", "ToDeleteAGeek", "Haru Zulux", "Brody Nekwinda",
+        "Cheyenne Lysohirka", "Stephane Normandeau", "Dan Joseph"]}],
+    [{side: NovaCreditSide.Both, heading: ["This has been an incredible journey,", "thank you very much for playing!"], names: ["Justin Bohemier 2024", "discord.gg/doi"]}]
 ];
 
-global.NovaCreditPages = NovaCredits_Arrange(global.NovaCredits);
-
-// A group that does not fit on the rest of a page begins on the next one
-function NovaCredits_Arrange(groups) {
-    var page = [];
-    var pages = [page];
-    for (var g = 0; g < array_length(groups); g++) {
-        var group = groups[g];
-        if (array_length(page) > 0) {
-            if (array_length(page) + 1 + array_length(group) > NovaCredits_Rows) {
-                page = [];
-                array_push(pages, page);
-            } else array_push(page, "");
-        }
-        for (var i = 0; i < array_length(group); i++) {
-            if (array_length(page) == NovaCredits_Rows) {
-                page = [];
-                array_push(pages, page);
-            }
-            array_push(page, group[i]);
-        }
-    }
-    return pages;
-}
-
-function NovaCredits_Pages() { return array_length(global.NovaCreditPages); }
+function NovaCredits_Pages() { return array_length(global.NovaCredits); }
 
 function NovaCredits_Draw() {
     var menu = NovaMenu_Layout();
     NovaMenu_Heading(["Options", "Credits"]);
     NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
-    var lines = global.NovaCreditPages[CreditPage];
-    for (var i = 0; i < array_length(lines); i++) {
-        var heading = i == 0 || lines[i - 1] == "";
-        NovaUI_Text(200, menu.top + 10 + i * 17, lines[i], heading ? 1.05 : 0.95, heading ? NovaGold : NovaCream, 0.5);
+    var groups = global.NovaCredits[CreditPage];
+    if (CreditPage == NovaCredits_Pages() - 1) NovaCredits_DrawFarewell(groups[0]);
+    else if (groups[0].side == NovaCreditSide.Both) NovaCredits_DrawList(groups[0]);
+    else {
+        NovaUI_Fill(200, menu.top + 14, 0.6, menu.height - 50, NovaGold, 0.25);
+        var py = [menu.top + 14, menu.top + 14];
+        for (var i = 0; i < array_length(groups); i++) {
+            var side = groups[i].side;
+            py[side] = NovaCredits_DrawGroup(groups[i], side == NovaCreditSide.Left ? 114 : 286, py[side]) + 14;
+        }
+        // The author's own hero below his name
+        if (CreditPage == 0) {
+            NovaStage_Draw(286, 166, 84, 25, 4, 0, 0, 42);
+            NovaStage_Beam(286, 104, 166, 62, 0.8, 5);
+            NovaOptions_DrawHero(LinkCharacter.Link, NovaPose.Down, 286, 168, 1.5);
+        }
     }
-    var py = menu.bottom - 11;
+
+    var middle = menu.bottom - 11;
     var previous = NovaBinding("nova_bag_previous");
-    NovaUI_Glyph(previous, 200 - 24 - NovaUI_GlyphWidth(previous, 15), py, 15, CreditPage > 0 ? 1 : 0.35);
-    NovaUI_Text(200, py - 7, string(CreditPage + 1) + " / " + string(NovaCredits_Pages()), 0.9, NovaQuiet, 0.5);
-    NovaUI_Glyph(NovaBinding("nova_bag_next"), 224, py, 15, CreditPage < NovaCredits_Pages() - 1 ? 1 : 0.35);
+    NovaUI_Glyph(previous, 200 - 24 - NovaUI_GlyphWidth(previous, 15), middle, 15, CreditPage > 0 ? 1 : 0.35);
+    NovaUI_Text(200, middle - 7, string(CreditPage + 1) + " / " + string(NovaCredits_Pages()), 0.9, NovaQuiet, 0.5);
+    NovaUI_Glyph(NovaBinding("nova_bag_next"), 224, middle, 15, CreditPage < NovaCredits_Pages() - 1 ? 1 : 0.35);
     NovaMenu_Hints([]);
+}
+
+function NovaCredits_DrawHeading(lines, px, py) {
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, py + i * 15, lines[i], 1.05, NovaGold, 0.5);
+    py += array_length(lines) * 15;
+    NovaUI_Line(px - 55, py + 3, 110, 0.6, NovaGold);
+    return py + 9;
+}
+
+// Answers where it ends
+function NovaCredits_DrawGroup(group, px, py) {
+    py = NovaCredits_DrawHeading(group.heading, px, py);
+    for (var i = 0; i < array_length(group.names); i++) NovaUI_Text(px, py + i * 15.5, group.names[i], 0.95, NovaCream, 0.5);
+    return py + array_length(group.names) * 15.5;
+}
+
+function NovaCredits_DrawList(group) {
+    var top = NovaCredits_DrawHeading(group.heading, 200, NovaMenu_Layout().top + 8);
+    var count = array_length(group.names);
+    var rows = ceil(count / 2);
+    var step = min(15, 156 / rows);
+    for (var i = 0; i < count; i++) NovaUI_Text(i < rows ? 114 : 286, top + 1 + (i mod rows) * step, group.names[i], 0.95, NovaCream, 0.5);
+}
+
+// All of them take their leave. One after the other turns around once
+function NovaCredits_DrawFarewell(group) {
+    var top = NovaMenu_Layout().top;
+    NovaUI_Text(200, top + 14, group.heading[0], 1.15, NovaGold, 0.5);
+    NovaUI_Text(200, top + 32, group.heading[1], 1.15, NovaGold, 0.5);
+    NovaStage_Draw(200, 124, 318, 44, 4, 0, 4, 160);
+    NovaStage_Beam(200, top + 48, 126, 250, 0.9, 11);
+    var turning = (current_time / 420) mod 60;
+    // From the back to the front, so that nobody in front is covered
+    for (var away = 4; away >= 0; away--) {
+        for (var side = -1; side <= 1; side += 2) {
+            if (away == 0 && side > 0) break;
+            var character = away == 0 ? 0 : away * 2 - (side < 0 ? 1 : 0);
+            var turn = floor(turning - character * 5);
+            var px = 200 + side * away * 33.5;
+            var ground = 133 - away * away * 0.75;
+            var pose = turn >= 0 && turn < 4 ? turn : NovaPose.Down;
+            NovaFigure_Ground(px, ground - 1, 19);
+            NovaFigure_Draw(character, pose, px, ground, 1.32);
+        }
+    }
+    NovaUI_Text(200, 162, group.names[0], 1, NovaCream, 0.5);
+    NovaUI_Text(200, 178, group.names[1], 0.95, NovaQuiet, 0.5);
 }
