@@ -112,7 +112,7 @@ class AndroidTests(Case):
     def test_only_what_no_version_needs_any_more_is_cleared_away(self):
         pattern = json.loads(re.search(r'matches\((".*")\)', (build.HERE / 'apk/App.java').read_text())[1])
         gone = ['game-2.2.4-0123456789abcdef', 'game-1.10.0-fedcba9876543210', 'preparing', 'port.part']
-        stay = ['Saves', 'savedata', 'port.zip', 'zeldadoi.port', 'zeldadoi.port.new', 'log.txt', 'data_r.cache', 'game']
+        stay = ['Saves', 'savedata', 'port.zip', 'zeldadoi.port', 'zeldadoi.port.new', 'log.txt', 'log-before.txt', 'data_r.cache', 'game']
         self.assertEqual([name for name in gone + stay if re.fullmatch(pattern, name)], gone)
 
     def test_recompa_and_obtainium_find_the_app(self):

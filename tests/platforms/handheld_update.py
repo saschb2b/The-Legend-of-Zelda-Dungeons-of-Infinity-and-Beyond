@@ -204,7 +204,8 @@ def main():
         check(f'{what}: the saves are the same', handheld.saves() == before)
         left = sorted(p.name for p in handheld.game.iterdir())
         check(f'{what}: nothing else is left ({", ".join(left)})', set(left) <= {
-            'beyond.aarch64', 'cover.png', 'gameinfo.xml', 'README.md', 'LICENSE', 'savedata', 'save-backups', 'save-schema.txt', 'zeldadoi.port', 'log.txt'})
+            'beyond.aarch64', 'cover.png', 'gameinfo.xml', 'README.md', 'LICENSE', 'savedata', 'save-backups', 'save-schema.txt', 'zeldadoi.port', 'log.txt',
+            'log-before.txt'})
         left = {p.name for p in handheld.ports.iterdir()} - {'PortMaster', 'zeldadoi-beyond', LAUNCHER, 'Install ' + LAUNCHER, 'zeldadoi-beyond-installer'}
         check(f'{what}: nothing is left beside it {left or ""}', not left)
 

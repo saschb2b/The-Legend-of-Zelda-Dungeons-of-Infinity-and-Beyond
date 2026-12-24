@@ -1,6 +1,7 @@
 #!/bin/bash
 # Plays the trial for Android in an emulator without a window, by touch: first start, first field, away and back, the phone turned and
-# held upright, out through the menu, and a second start without a network. Leaves pictures, a film and log.txt in OUT.
+# held upright, out through the menu, a second start without a network, and one after the app was ended from outside. Leaves pictures, a
+# film and log.txt in OUT.
 #
 #   ANDROID_HOME=SDK ANDROID_AVD_HOME=FOLDER AVD=NAME tests/platforms/android.sh APK ORIGINAL OUT
 #
@@ -38,9 +39,9 @@ adb pull /sdcard/film.mp4 "$out" > /dev/null
 s input keyevent KEYCODE_HOME; sleep 5; shot 4-away
 until s am send-trim-memory $app COMPLETE 2> /dev/null; do sleep 2; done  # not at once, Android says
 start; sleep 8; shot 5-back; goes_on 'it was away'
-s cmd window user-rotation lock 3; sleep 3; shot 6-turned
-s cmd window user-rotation lock 0; sleep 3; shot 7-upright
-s cmd window user-rotation lock 1; sleep 3; goes_on 'the phone was turned'
+hold turned; sleep 3; shot 6-turned
+hold upright; sleep 3; shot 7-upright
+hold across; sleep 3; goes_on 'the phone was turned'
 s settings put secure theme_customization_overlay_packages "'{\"android.theme.customization.system_palette\":\"B1611C\"}'"; sleep 10
 goes_on 'a new wallpaper has brought other colours'
 press B; sleep 1; press select; sleep 2; shot 8-pause
@@ -48,4 +49,5 @@ press up; sleep 1; press A; sleep 2; press up; sleep 1; press A; sleep 4; shot 9
 in_app cat files/log.txt | tee "$out/log.txt"
 start Log; sleep 8; shot 10-log
 s input keyevent KEYCODE_HOME; s cmd connectivity airplane-mode enable; start; sleep 3; said 'now drawn'; sleep 3; shot 11-second-start
+s am force-stop $app; start; said 'log-before.txt'; start Log; sleep 8; shot 12-both-logs
 adb logcat -d -s AndroidRuntime DEBUG | tail -n +2 > "$out/crashes.txt"

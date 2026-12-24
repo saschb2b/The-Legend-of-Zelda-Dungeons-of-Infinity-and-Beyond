@@ -52,7 +52,7 @@ sleep 15; shot 4-new-title
 for i in 1 2 3; do press A; sleep 4; done
 sleep 6; shot 5-new-adventure
 s "ls -A $files" | tee "$out/files-new.txt"
-check 'nothing is left of the old copy of the game' [ "$(grep -cvE '^(Saves|zeldadoi\.port|data_[dr]\.cache|log\.txt)$' "$out/files-new.txt")" = 0 ]
+check 'nothing is left of the old copy of the game' [ "$(grep -cvE '^(Saves|zeldadoi\.port|data_[dr]\.cache|log(-before)?\.txt)$' "$out/files-new.txt")" = 0 ]
 check 'all saves are still there' [ -z "$(grep -vxFf <(hashes | awk '{ print $2 }') <(awk '{ print $2 }' "$out/saves-old.txt"))" ]
 adb pull $files/Saves/NovaAdventureStep "$out/saves-new" > /dev/null
 check 'everything that the players had is there' python3 "$(dirname "$0")/saves.py" "$out/saves-old" "$out/saves-new"

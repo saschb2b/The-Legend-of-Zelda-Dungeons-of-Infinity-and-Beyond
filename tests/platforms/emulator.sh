@@ -7,6 +7,12 @@ export ANDROID_ADB_SERVER_PORT=5047 ANDROID_HOME ANDROID_AVD_HOME
 adb() { "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 "$@"; }
 s() { adb shell "$@"; }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
+# How the phone is held. Its player has locked the rotation upright, and the game goes along with the hand all the same.
+hold() {
+  local down
+  case $1 in across) down=9.8:0:0 ;; turned) down=-9.8:0:0 ;; upright) down=0:9.8:0 ;; esac
+  adb emu sensor set acceleration $down > /dev/null
+}
 # The places of the buttons on a screen of 1600x720 with 280 dots in an inch
 press() { # BUTTON [MILLISECONDS]
   local at
@@ -24,4 +30,5 @@ done
 # The emulator frees the rotation and changes the time until the screen goes off, a moment after it says so.
 until grep -q 'screen off timeout' "$out/emulator.txt"; do sleep 1; done
 sleep 5
-s 'wm size 720x1600; wm density 280; cmd window user-rotation lock 1; settings put system screen_off_timeout 1800000'
+s 'wm size 720x1600; wm density 280; cmd window user-rotation lock 0; settings put system screen_off_timeout 1800000'
+hold across

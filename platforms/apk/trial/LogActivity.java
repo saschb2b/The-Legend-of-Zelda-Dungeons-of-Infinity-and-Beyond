@@ -19,13 +19,19 @@ public final class LogActivity extends Activity {
         display.getRealSize(size);
         String chip = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
         String text = Build.MANUFACTURER + " " + Build.MODEL + ", " + chip + ", Android " + Build.VERSION.RELEASE + ", " + size.x + "x" + size.y
-            + ", " + Math.round(display.getRefreshRate()) + " Hz\n" + log();
+            + ", " + Math.round(display.getRefreshRate()) + " Hz\n" + logs();
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
         finish();
     }
 
-    private String log() {
-        try (Scanner file = new Scanner(new File(getFilesDir(), "log.txt"), "UTF-8")) {
+    /** The program names the other file in its log if the start before did not end by itself. */
+    private String logs() {
+        String log = read("log.txt"), before = "log-before.txt";
+        return log.contains(before) ? log + "\n" + before + "\n" + read(before) : log;
+    }
+
+    private String read(String name) {
+        try (Scanner file = new Scanner(new File(getFilesDir(), name), "UTF-8")) {
             return file.useDelimiter("\\A").next();
         } catch (FileNotFoundException error) {
             return "The game has not been started yet.";

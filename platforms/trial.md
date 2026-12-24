@@ -35,7 +35,7 @@ The browser has no such way.
 
 1. Bring `Beyond-Trial.apk` to the phone and open it there, or `adb install -r Beyond-Trial.apk`. Android asks whether this app may install others. Play Protect does not know the trial: *More details > Install anyway*.
 2. Open **Beyond Trial**, the red sign. It loads, then the title begins.
-3. Play, across and upright. If the picture does not turn with the phone, the phone is set to keep its rotation. Leave the game through its menu.
+3. Play, across and upright. The picture goes along with your hand, also if the phone is set to keep its rotation. Leave the game through its menu.
 4. Open **Beyond Trial log**, the second new sign, and send the text to yourself with an app of your choice.
 
 ## Handheld with PortMaster: Retroid Nova, Retroid Pocket Flip 2
@@ -44,7 +44,7 @@ The browser has no such way.
    `scp Beyond-Trial-Handheld.zip root@DEVICE:/storage/roms/ports/`, then `ssh root@DEVICE "cd /storage/roms/ports && unzip -o Beyond-Trial-Handheld.zip && rm Beyond-Trial-Handheld.zip"`
 2. Refresh the game list and start **Beyond Trial** from Ports.
 3. Play, and leave the game through its menu.
-4. Fetch `ports/beyond-trial/log.txt`. If the trial does not start, it says why there.
+4. Fetch `ports/beyond-trial/log.txt`, and `log-before.txt`, the log of the start before. If the trial does not start, it says why there.
 
 To go on with an adventure of the installed game, copy what is in `zeldadoi-beyond/savedata/` into `beyond-trial/savedata/` before you start. The trial only changes this copy.
 
@@ -86,3 +86,5 @@ Without a network between the two, an Android phone at a USB cable works too: `a
 ## What to send back
 
 The text of the log, and a sentence for each point above that is not as it should be, best with a picture or a short film. The log has the version, the device with its graphics chip and display, how fast each place was, which quality the view had and when it changed. If there is no log, take a photo of `Options > About`.
+
+If the trial has ended by itself and you have started it again since, the log says so, and what the start before had to say is in `log-before.txt` beside it. On a phone **Beyond Trial log** brings both, and so does `Copy` in `Options > About`.
