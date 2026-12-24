@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.saschb2b.beyond">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application android:name="io.github.saschb2b.beyond.App" android:label="@string/name" android:icon="@drawable/icon" android:theme="@style/Game"
+        android:appCategory="game" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <!-- The game has a use for "back". Since Android 16 that would close it, unless the app asks for the way of before. -->
+        <activity android:name="io.github.saschb2b.beyond.GameActivity" android:exported="true" android:launchMode="singleTask"
+            android:screenOrientation="fullUser" android:enableOnBackInvokedCallback="false"
+            android:configChanges="assetsPaths|layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|fontScale|fontWeightAdjustment|grammaticalGender|colorMode|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc" />
+        <!-- Versions up to 2.2.4 started with this name, and so do the icons that players have on their home screens. -->
+        <activity-alias android:name="io.github.saschb2b.beyond.Installer" android:targetActivity="io.github.saschb2b.beyond.GameActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

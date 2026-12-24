@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign in one colour, for the icons that Android 13 and later draws in those of the wallpaper -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24.56" android:translateY="22.17" android:scaleX="0.92" android:scaleY="0.92">
+        <path android:pathData="M28.5 24h7v18H46v6.5H35.5V52H43v6h-7.5v2.5L32 63.5l-3.5-3z" android:fillColor="#ffffff" />
+        <path android:pathData="M57.0 20.0C57.0 23.8 54.9 27.3 52.1 28.9 49.4 30.6 46.4 30.5 43.8 29.7 41.2 28.8 39.1 27.3 37.2 25.5 35.3 23.8 33.6 21.9 32.0 20.0 30.4 18.1 28.7 16.2 26.8 14.5 24.9 12.7 22.8 11.2 20.2 10.3 17.6 9.5 14.6 9.4 11.9 11.1 9.1 12.7 7.0 16.2 7.0 20.0 7.0 23.8 9.1 27.3 11.9 28.9 14.6 30.6 17.6 30.5 20.2 29.7 22.8 28.8 24.9 27.3 26.8 25.5 28.7 23.8 30.4 21.9 32.0 20.0 33.6 18.1 35.3 16.2 37.2 14.5 39.1 12.7 41.2 11.2 43.8 10.3 46.4 9.5 49.4 9.4 52.1 11.1 54.9 12.7 57.0 16.2 57.0 20.0z" android:strokeWidth="7" android:strokeLineJoin="round" android:strokeColor="#ffffff" />
+    </group>
+</vector>

@@ -1,0 +1,30 @@
+// What Windows shows of the program and how it treats it. platforms/build.py gives VERSION as 2.3.0 and NUMBERS as 2,3,0,0.
+#include <winver.h>
+#define QUOTED(text) #text
+#define TEXT_OF(number) QUOTED(number)
+
+1 ICON "beyond.ico"
+1 24 "beyond.manifest"
+
+1 VERSIONINFO
+FILEVERSION NUMBERS
+PRODUCTVERSION NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+  BLOCK "StringFileInfo"
+  {
+    BLOCK "040904B0"
+    {
+      VALUE "ProductName", "Dungeons of Infinity and Beyond"
+      VALUE "FileDescription", "Dungeons of Infinity and Beyond"
+      VALUE "FileVersion", TEXT_OF(VERSION)
+      VALUE "ProductVersion", TEXT_OF(VERSION)
+      VALUE "LegalCopyright", "GNU General Public License, version 3. The game belongs to Justin Bohemier."
+    }
+  }
+  BLOCK "VarFileInfo"
+  {
+    VALUE "Translation", 0x409, 1200
+  }
+}

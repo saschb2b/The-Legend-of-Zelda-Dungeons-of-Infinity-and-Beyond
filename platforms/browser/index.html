@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-build="@@HASH@@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07131c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>@@NAME@@</title>
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="page.css?@@HASH@@">
+  <script defer src="original.js?@@HASH@@"></script>
+  <script defer src="page.js?@@HASH@@"></script>
+</head>
+<body>
+<main>
+  <h1><img src="title.png?@@HASH@@" alt="@@NAME@@" width="1200" height="546"></h1>
+  <div id="go">
+    <output id="status" role="status">&nbsp;</output>
+    <div id="bar" hidden><i></i></div>
+    <button id="start" type="button" hidden>Start game</button>
+    <pre id="said" hidden></pre>
+    <p id="keys">Arrow keys move, Enter confirms, Ctrl swings the sword. Controllers work too.</p>
+    <p id="home" hidden>For the whole screen tap Share, then “Add to Home Screen”. The game there has its own saves.</p>
+    <noscript>Please allow JavaScript, then reload the page.</noscript>
+  </div>
+  <footer><a href="@@HOME@@">About the game</a><a href="licenses.txt">Licenses</a><span>@@VERSION@@</span></footer>
+</main>
+<canvas id="canvas" tabindex="0" aria-label="@@NAME@@"></canvas>
+<button id="screen" type="button" hidden></button>
+</body>
+</html>
