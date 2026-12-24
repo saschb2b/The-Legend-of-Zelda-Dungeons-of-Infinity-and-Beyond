@@ -167,6 +167,12 @@ class BrowserTests(Case):
             self.assertTrue((page / icon['src']).is_file())
         self.assertEqual((page / 'licenses.txt').read_text(), build.licenses('web'))
 
+    def test_a_beta_is_another_app(self):
+        self.page('dist')
+        page = build.web_beta('3.0.0-beta.1', self.folder / 'beyond.js', self.folder / 'dist')
+        self.assertEqual((page.name, json.loads((page / 'app.webmanifest').read_text())['short_name']), ('web-beta', 'Beyond Beta'))
+        self.assertIn('data-saves="/doi-beyond-beta-saves"', (page / 'index.html').read_text())
+
     def test_everything_that_the_page_asks_for_is_kept_for_the_time_without_a_network(self):
         page = self.page('dist')
         kept = {name.split('?')[0] for name in json.loads(re.search('const files = (.+);', (page / 'offline.js').read_text())[1])}

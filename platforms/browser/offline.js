@@ -29,10 +29,11 @@ async function clearAway() {
   for (const name of await caches.keys()) if (name.startsWith(prefix) && name !== current) await caches.delete(name);
 }
 
-// The page itself comes from the network if there is one. So a new version is there with the next visit.
+// The page itself comes from the network if there is one, although the browser may keep it for ten minutes. So a new version is there with
+// the next visit, and when the program asks its player to reload the page.
 async function page(request) {
   try {
-    return await Promise.race([fetch(request), new Promise((_, reject) => setTimeout(reject, 4000))]);
+    return await Promise.race([fetch(request.url, {cache: 'no-cache'}), new Promise((_, reject) => setTimeout(reject, 4000))]);
   } catch {
     return await (await caches.open(current)).match('./') || fetch(request);
   }

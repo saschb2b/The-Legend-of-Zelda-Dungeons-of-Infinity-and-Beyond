@@ -45,7 +45,7 @@ GitHub then merges it into `main` as soon as `CI gate` passes, and deletes the b
 - See it shows whole frames, before and after, at both screen sizes where they differ. Put them on the orphan branch `pr-media` under `prs/BRANCH/`, from a detached worktree in `.build/`, and link them by commit. The key `pull` shows how.
 - A later push keeps the pull request armed and waits for its new checks. Fix a failed check on the branch.
 - Merge `origin/main` into the branch only for a conflict or for something it needs. Never rebase or force-push.
-- Merging puts nothing on the website. That is done by hand after a release.
+- Merging puts nothing on the website. That is done by hand with a release.
 - Watch the pull request until it merges, then delete the local branch. If the merge breaks `main`, fix it forward at once.
 
 An agent that works on a part of something larger brings it into the common branch that its brief names, and opens no pull request of its own (skill `parts`).

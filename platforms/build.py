@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|linux|macos|web|windows [--trial] [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
+  python3 platforms/build.py android|handheld|linux|macos|web|web-beta|windows [--trial] [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
 
 A trial is for a device of one's own: it has another name, another folder and other saves than the game itself, and lies in dist/trial/.
+web-beta is the page that lies beside the game on the website for whoever wants to play the next version early (site.py).
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the app for
 macOS is made by the Mac on which this runs. Nobody has signed the app for Android yet, see platforms/apk/sign.sh.
 """
@@ -28,6 +29,7 @@ DIST = ROOT / 'dist'
 NAME = 'Dungeons-of-Infinity-and-Beyond'
 TITLE = 'Dungeons of Infinity and Beyond'
 TRIAL = 'Beyond Trial'
+BETA = 'Beyond Beta'
 PACKAGE = 'io.github.saschb2b.beyond'
 PACK_INSIDE = '-DBEYOND_PACK=/out/beyond.pack'
 
@@ -330,16 +332,19 @@ HOME = 'https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-
 
 
 def web(version, program=None, out=DIST, trial=False):
-    """`program` is beyond.js, with beyond.wasm and beyond.pack beside it."""
-    if not program:
-        program = compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
-                          "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'",
-                          result='beyond.js')
     return finished(play_page(out / 'web', TRIAL if trial else TITLE, version, program))
 
 
-def play_page(page, name, version, program):
-    """The page with the game (platforms/browser). It needs nothing from outside its folder but the original game."""
+def web_beta(version, program=None, out=DIST, trial=False):
+    """The same with another name and other saves. It begins with a copy of those that the game itself has (browser/page.js)."""
+    return finished(play_page(out / 'web-beta', BETA, version, program, '/doi-beyond-beta-saves'))
+
+
+def play_page(page, name, version, program, saves='/doi-beyond-saves'):
+    """The page with the game (platforms/browser). It needs nothing from outside its folder but the original game. `program` is beyond.js,
+    with beyond.wasm and beyond.pack beside it."""
+    program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
+                                 "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'", result='beyond.js')
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
     ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']
@@ -352,7 +357,7 @@ def play_page(page, name, version, program):
     for file in sorted(page.iterdir()):
         digest.update(file.read_bytes())
     build = digest.hexdigest()[:16]
-    places = {'HASH': build, 'NAME': name, 'VERSION': version, 'HOME': HOME,
+    places = {'HASH': build, 'NAME': name, 'VERSION': version, 'SAVES': saves, 'HOME': HOME,
               'FILES': json.dumps(['./', *(f'{part}?{build}' for part in ours), *others])}
     for file in ('index.html', 'page.css', 'offline.js', 'app.webmanifest'):
         text = (page / file).read_text()
@@ -360,7 +365,7 @@ def play_page(page, name, version, program):
     return page
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'web': web, 'windows': windows}
+TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'web': web, 'web-beta': web_beta, 'windows': windows}
 
 
 def version(text):

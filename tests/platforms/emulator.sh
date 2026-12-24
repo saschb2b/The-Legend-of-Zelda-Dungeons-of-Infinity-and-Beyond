@@ -30,5 +30,15 @@ done
 # The emulator frees the rotation and changes the time until the screen goes off, a moment after it says so.
 until grep -q 'screen off timeout' "$out/emulator.txt"; do sleep 1; done
 sleep 5
-s 'wm size 720x1600; wm density 280; cmd window user-rotation lock 0; settings put system screen_off_timeout 1800000'
+# In its first moments the connection can break off.
+until s 'wm size 720x1600; wm density 280; cmd window user-rotation lock 0; settings put system screen_off_timeout 1800000'; do sleep 5; done
 hold across
+as_root() { # `adb root` ends the connection as well
+  for i in 1 2 3 4 5 6; do
+    adb root || true
+    sleep 5
+    [ "$(timeout 30 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell id -u)" != 0 ] || return 0
+    adb reconnect offline || true
+  done
+  echo 'The phone does not let us in as root.'; exit 1
+}

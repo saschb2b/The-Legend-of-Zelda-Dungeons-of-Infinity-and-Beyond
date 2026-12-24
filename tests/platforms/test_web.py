@@ -79,9 +79,9 @@ def old_page(folder):
 
 
 class Server(http.server.ThreadingHTTPServer):
-    def __init__(self, site, old):
+    def __init__(self, site, beta, old):
         super().__init__(('127.0.0.1', 0), Request)
-        self.site, self.old, self.fault, self.requests, self.broken = site, old, 'none', [], set()
+        self.site, self.beta, self.old, self.fault, self.requests, self.broken = site, beta, old, 'none', [], set()
         self.data, self.files = small_original()
         self.results, self.done, self.buttons = None, threading.Event(), []
 
@@ -93,9 +93,9 @@ class Request(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def answer(self, status, data, **headers):
+    def answer(self, status, data, keep='no-store', **headers):
         self.send_response(status)
-        for name, value in {'Content-Length': len(data), 'Cache-Control': 'no-store', **headers}.items():
+        for name, value in {'Content-Length': len(data), 'Cache-Control': keep, **headers}.items():
             self.send_header(name.replace('_', '-'), str(value))
         self.end_headers()
         if self.command != 'HEAD':
@@ -121,14 +121,18 @@ class Request(http.server.SimpleHTTPRequestHandler):
             self.close_connection = True
             self.connection.close()
         else:
-            site = self.server.old if self.server.fault == 'old' else self.server.site
-            file = site / (path.removeprefix('/page/') or 'index.html')
+            _, place, name = path.split('/', 2)
+            site = self.server.beta if place == 'beta' else self.server.old if self.server.fault == 'old' else self.server.site
+            file = site / (name or 'index.html')
             if not file.is_file():
                 return self.answer(404, b'')
             data = file.read_bytes()
             if file.name == 'page.css':
                 data = data.replace(b'(any-pointer:coarse)', b' all')  # as on a touch screen
-            self.answer(200, data, Content_Type=self.guess_type(str(file)))
+            if self.server.fault == 'newer' and file.name == 'index.html':
+                data = data.replace(b'0.1.0', b'0.2.0')
+            # GitHub's server lets a browser keep everything for ten minutes
+            self.answer(200, data, 'max-age=600' if self.server.fault == 'keep' else 'no-store', Content_Type=self.guess_type(str(file)))
 
     def control(self, what):
         if what.startswith('fault/'):
@@ -169,11 +173,12 @@ class PageTests(unittest.TestCase):
             for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'beyond.pack': 'a pack'}.items():
                 (folder / name).write_text(text)
             with patch('builtins.print'):
-                site = build.web('0.1.0', folder / 'beyond.js', folder / 'out', trial=True)
-            server = Server(site, old_page(folder / 'old'))
+                site, beta = (make('0.1.0', folder / 'beyond.js', folder / 'out') for make in (build.web, build.web_beta))
+            server = Server(site, beta, old_page(folder / 'old'))
             server.buttons = buttons(folder)
             table = {'address': '/original/', 'half': HALF, 'size': len(server.data), 'files': server.files}
-            (site / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
+            for page in (site, beta):
+                (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
             (site / 'switch.html').write_text('<!doctype html><output id="status">For the Switch</output>')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()

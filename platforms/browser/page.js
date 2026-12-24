@@ -6,6 +6,8 @@
 const $ = id => document.getElementById(id);
 const ours = name => name + '?' + document.documentElement.dataset.build;
 const asked = new URLSearchParams(location.search);
+// A beta lies beside the game itself in the same browser, and only reads what the game keeps there.
+const GAME_SAVES = '/doi-beyond-saves', saves = document.documentElement.dataset.saves, beta = saves !== GAME_SAVES;
 const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => start + size));
 
@@ -21,14 +23,19 @@ function show(text, part = null) {
   $('bar').style.setProperty('--part', part);
 }
 
-// The game's files stay in the browser's database, so that it is loaded once and then works without a network.
-async function store(action) {
-  const database = await new Promise((resolve, reject) => {
-    const request = indexedDB.open('doi-beyond-zip', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('games');
+/** `fill` gets a database that is not there yet. */
+function openDatabase(name, version, fill) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, version);
+    request.onupgradeneeded = () => fill(request);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+// The game's files stay in the browser's database, so that it is loaded once and then works without a network.
+async function store(action) {
+  const database = await openDatabase('doi-beyond-zip', 1, ({result}) => result.createObjectStore('games'));
   try {
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction('games', 'readwrite');
@@ -110,6 +117,28 @@ async function download() {
   return files;
 }
 
+/** The first start of a beta takes a copy of the saves that the game itself has. Emscripten's IDBFS keeps each file under its path. */
+async function copySaves() {
+  const game = await openDatabase(GAME_SAVES, undefined, ({transaction}) => transaction.abort()).catch(error => {
+    if (error.name !== 'AbortError') throw error;  // that one only says that nobody has played it here
+  });
+  if (!game) return;
+  const files = [];
+  await new Promise((resolve, reject) => {
+    const transaction = game.transaction('FILE_DATA');
+    transaction.objectStore('FILE_DATA').openCursor().onsuccess = ({target: {result: file}}) => {
+      if (file) files.push([file.value, file.key.replace(GAME_SAVES, saves)]), file.continue();
+    };
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error);
+  }).finally(() => game.close());
+  (await openDatabase(saves, 21, ({result}) => {
+    const own = result.createObjectStore('FILE_DATA');
+    own.createIndex('timestamp', 'timestamp');
+    for (const file of files) own.put(...file);
+  })).close();
+}
+
 // The program is loaded while the player still reads the page.
 const MISSING = 'The program could not be loaded. Check your network and reload the page.';
 const lines = [];
@@ -160,10 +189,11 @@ async function play() {
     let files = await kept.catch(() => null);
     if (!files) {
       files = await download();
-      store(games => games.put(files, 'files')).then(() => store(games => games.delete('original'))).catch(() => {});
+      store(games => games.put(files, 'files')).then(() => beta || store(games => games.delete('original'))).catch(() => {});
     }
     show('Opening the dungeon…');
     const {FS, callMain} = await program;
+    if (beta) await copySaves();
     for (const [name, file] of Object.entries(files)) {
       const path = '/game/' + name;
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
@@ -175,14 +205,14 @@ async function play() {
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-    callMain([...asked.getAll('option'), '--saves', '/doi-beyond-saves', '/game']);
+    callMain([...asked.getAll('option'), '--saves', saves, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
     if (error.name === 'NotReadableError' || error.name === 'NotFoundError') {
       // The browser has lost what it kept.
       kept = Promise.resolve(null);
-      store(games => games.clear()).catch(() => {});
+      store(games => beta ? games.delete('files') : games.clear()).catch(() => {});
     }
     show(error instanceof Problem ? error.message : 'That did not work: ' + error.message);
     $('start').textContent = 'Try again';
@@ -207,6 +237,7 @@ function screenChanged() {
 }
 const wholeScreen = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 $('screen').hidden = installed || !wholeScreen;
+$('beta').hidden = !beta;
 $('home').hidden = navigator.standalone !== false || wholeScreen;  // an iPhone gives the whole screen only to apps
 $('screen').onclick = () => { fullScreen(!whole()); $('canvas').focus(); };
 document.addEventListener('fullscreenchange', screenChanged);

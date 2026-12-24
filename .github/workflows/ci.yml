@@ -97,8 +97,9 @@ jobs:
         run: |
           if [ "$RELEASE" = true ]; then
             git merge-base --is-ancestor HEAD origin/main || { echo '::error::A release has to be on main'; exit 1; }
-            grep -qF "## [${GITHUB_REF_NAME#v}]" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
-            echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            version=${GITHUB_REF_NAME#v}
+            grep -qF -e "## $version (" -e "## [$version](" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
+            echo "number=$version" >> "$GITHUB_OUTPUT"
           elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/workflows/ci.yml; then
             echo number=0.0.0 >> "$GITHUB_OUTPUT"
           fi
@@ -172,6 +173,18 @@ jobs:
         env:
           PLAY: ${{ matrix.play }}
           VERSION: ${{ needs.version.outputs.number }}
+      - name: Let the version before find this one, as its players do
+        if: matrix.play && github.ref_type == 'tag'
+        run: |
+          # Only a pre-release hears of the next one
+          before=$(gh release list --exclude-drafts --json tagName,isPrerelease --jq '
+            map(select(.tagName != env.GITHUB_REF_NAME and (.isPrerelease or (env.GITHUB_REF_NAME | contains("-") | not))))[0].tagName')
+          [ "$before" ] || exit 0
+          gh release download "$before" --dir before --pattern "$(basename dist/*.zip | sed 's/-v.*-Patch-/-*-Patch-/')"
+          python tests/platforms/start.py before/*.zip from-before --update dist/*.zip
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
       - name: Start it in Chrome
         if: matrix.target == 'web'
         run: node tests/platforms/browser.mjs dist/web - start 960x540@1 1 0
