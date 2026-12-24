@@ -27,12 +27,12 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
   background:linear-gradient(#ffe39a,#f3b548);box-shadow:0 2px 14px #000a
 }
 #start:hover{filter:brightness(1.07)}
-#keys,#home{font-size:.88em}
+#keys,#beta,#home{font-size:.88em;text-wrap:balance}
 #said{
   max-width:92vw;max-height:78dvh;overflow:auto;padding:.8em 1em;text-align:left;font:12px/1.45 ui-monospace,monospace;color:#f4eee0;background:#07060ee6;
   -webkit-user-select:text;user-select:text;white-space:pre-wrap
 }
-main:has(#said:not([hidden])) :is(h1,footer,#keys,#home){display:none}
+main:has(#said:not([hidden])) :is(h1,footer,#keys,#beta,#home){display:none}
 main:has(#said:not([hidden])) #go{inset:max(4dvh,var(--top)) 4vw auto;width:auto;transform:none}
 footer{
   position:absolute;left:calc(29% - 25%);width:50%;bottom:max(2.4dvh,var(--bottom));display:flex;justify-content:center;gap:1.4em;font-size:.82em
@@ -53,10 +53,11 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
   h1{top:calc(8dvh + var(--top))}
 }
 @media(pointer:coarse),(max-height:430px){#keys{display:none}}
-/* An iPhone on its side has little room, and one more thing to say. */
+/* A phone on its side has little room for one more thing to say, and none for two of them. */
 @media(min-aspect-ratio:145/100) and (max-height:430px){
-  main:has(#home:not([hidden])) h1{top:32%}
-  main:has(#home:not([hidden])) #go{top:55%;gap:.55em}
+  main:has(:is(#beta,#home):not([hidden])) h1{top:32%}
+  main:has(:is(#beta,#home):not([hidden])) #go{top:55%;gap:.55em}
+  main:has(#beta:not([hidden])) #home{display:none}
 }
 
 /* The game, and the page over it until its first picture is there. That one is black, and the page goes dark with it. */
@@ -64,7 +65,7 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
 .playing #canvas{display:block}
 .playing main{z-index:1;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .playing.opening main{opacity:1;visibility:visible;transition:none}
-.opening footer,.opening :is(#keys,#home){visibility:hidden}
+.opening footer,.opening :is(#keys,#beta,#home){visibility:hidden}
 
 /* For the full screen. The program's own buttons leave this place free: below R, or in the middle of the lower edge if the screen is
    upright (system/touch_controls.cpp). */

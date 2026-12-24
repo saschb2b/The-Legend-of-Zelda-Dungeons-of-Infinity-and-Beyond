@@ -88,9 +88,13 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 ### GitHub Pages
 
-The Website workflow puts the home page of `main` and the browser version of the newest release together ([platforms/site.py](../platforms/site.py)) and publishes both through the `github-pages` environment. It is only started by hand, after a release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
+The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, after a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
-The new engine does not run on a Switch yet, so its players keep version 2.2.4. The workflow builds the website of that version from its tag and takes over the page that makes the download for the Switch: `play/?download=switch` leads to `play/switch.html`. Before anything is published, `tests/platforms/switch.mjs` lets that page make the download in Chrome.
+- **`play/`** has the newest release, and the home page of `main` leads there. Until a release has the new engine, the workflow builds the website of version 2.2.4 from its tag, and players have it as it was.
+- **`beta/`** has the newest version of all, for whoever wants to play a pre-release. No other page leads there. It is an app of its own with the name "Beyond Beta" and with its own saves: the first start takes a copy of those in `play/`, and nothing goes back, because version 2.2.4 cannot go on with an adventure that the new engine has saved. After a release `beta/` has that one until the next pre-release comes, so nobody loses what they have played there.
+- **For the Switch** version 2.2.4 goes on, because the new engine does not run there yet. When the new engine is in `play/`, `play/?download=switch` leads to the old page that makes the download, `play/switch.html`.
+
+Before anything is published, Chrome starts the beta and lets the page for the Switch make its download (`tests/platforms/switch.mjs`).
 
 ### Android app
 
@@ -271,4 +275,4 @@ A pre-release goes the same way as a release. `python3 platforms/build.py TARGET
 3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
 4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
 5. Publish the GitHub release by hand with the matching changelog section and all files of the artifact, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
-6. After a release run the Website workflow by hand on `main`. It builds the browser version of it and puts it online. A pre-release is not there yet.
+6. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online, a pre-release [in `beta/`](#github-pages).

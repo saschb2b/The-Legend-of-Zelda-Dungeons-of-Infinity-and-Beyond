@@ -16,12 +16,12 @@ async function until(condition, what) {
 const server = async (path) => (await fetch('/control/' + path)).json();
 
 class Visit {
-  static async open(fault = 'none', search = '') {
+  static async open(fault = 'none', search = '', place = 'page') {
     await server('fault/' + fault);
     const visit = new Visit;
     visit.frame = document.createElement('iframe');
     visit.frame.style = 'width:900px;height:600px';
-    visit.frame.src = '/page/' + search;
+    visit.frame.src = `/${place}/${search}`;
     document.body.append(visit.frame);
     await until(() => visit.window?.document?.querySelector('#status')?.textContent.trim(), 'the page');
     return visit;
@@ -43,6 +43,18 @@ async function database(action) {
   await new Promise(resolve => { transaction.oncomplete = resolve; });
   open.result.close();
   return answer.result;
+}
+/** What Emscripten's IDBFS has kept of a folder, in a database with its name. `files` are put there first. */
+async function saves(folder, files = {}) {
+  const open = indexedDB.open(folder, 21);
+  open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp');
+  await new Promise(resolve => { open.onsuccess = resolve; });
+  const transaction = open.result.transaction('FILE_DATA', 'readwrite'), store = transaction.objectStore('FILE_DATA');
+  for (const name in files) store.put({timestamp: new Date, mode: 0o100666, contents: new TextEncoder().encode(files[name])}, `${folder}/${name}`);
+  const [names, entries] = [store.index('timestamp').getAllKeys(), store.index('timestamp').getAll()];
+  await new Promise(resolve => { transaction.oncomplete = resolve; });
+  open.result.close();
+  return Object.fromEntries(names.result.map((name, i) => [name, new TextDecoder().decode(entries.result[i].contents)]).sort());
 }
 async function isKept() {
   for (let i = 0; i < 100; ++i, await wait(25)) if (await database(games => games.get('files'))) return;
@@ -238,6 +250,33 @@ const tests = {
     await wait(200);
     equal((await caches.keys()).length, 1, 'stores of the page');
     third.close();
+  },
+  async 'a beta begins without saves where nobody has played the game'() {
+    const visit = await Visit.open('none', '', 'beta');
+    equal([visit.window.document.title, visit.shows('beta')], ['Beyond Beta', true], 'name and note');
+    await visit.start();
+    equal((await indexedDB.databases()).map(({name}) => name), ['doi-beyond-zip'], 'the databases');
+    visit.close();
+  },
+  async 'the first start of a beta takes a copy of the saves, and the game keeps what it has'() {
+    await saves('/doi-beyond-saves', {Users: 'Link', 'options.ini': '[Display]'});
+    await database(games => { games.clear(); return games.put(new Blob(['another original']), 'original'); });
+    const first = await Visit.open('none', '', 'beta');
+    await first.start();
+    equal(first.window.started.args, ['--saves', '/doi-beyond-beta-saves', '/game'], 'the command line');
+    equal(await saves('/doi-beyond-beta-saves'), {'/doi-beyond-beta-saves/Users': 'Link', '/doi-beyond-beta-saves/options.ini': '[Display]'}, 'the copy');
+    await isKept();
+    await first.window.navigator.serviceWorker.ready;
+    first.close();
+
+    await saves('/doi-beyond-beta-saves', {Users: 'Link and Zelda'});
+    await saves('/doi-beyond-saves', {Users: 'Link and Marin'});
+    const second = await Visit.open('gone', '', 'beta');
+    await second.start();
+    equal((await saves('/doi-beyond-beta-saves'))['/doi-beyond-beta-saves/Users'], 'Link and Zelda', 'the saves of the beta');
+    equal(await saves('/doi-beyond-saves'), {'/doi-beyond-saves/Users': 'Link and Marin', '/doi-beyond-saves/options.ini': '[Display]'}, 'those of the game');
+    equal([(await database(games => games.get('original')))?.size, (await caches.keys()).length], [16, 2], 'the original of the game, and the stores of both pages');
+    second.close();
   }
 };
 

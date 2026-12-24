@@ -1,11 +1,11 @@
-# The home page with the game of the newest release, and the page of version 2.2.4 that makes the download for the Switch. It goes online
-# only when it is started by hand on main, after a release: nothing reaches players before one. Anywhere else it takes the game as it is
+# The home page, the game of the newest release in play/ and the newest version of all in beta/ (platforms/site.py). It goes online only when it
+# is started by hand on main, after a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is
 # there and publishes nothing.
 name: Website
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/pages.yml, platforms/site.py]
+    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**]
 permissions:
   contents: read
 
@@ -18,27 +18,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Find the newest release
-        id: release
+      - name: Build the newest version, and the newest release if it has the new engine
+        id: new
         run: |
-          tag=HEAD version=0.0.0
+          tags=HEAD
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')
-            version=${tag#v}
+            # v3.0.0 comes before v3.0.0-rc.1, and that one before v3.0.0-beta.2
+            tags=$(git -c versionsort.suffix=- tag --list 'v[0-9]*' --merged HEAD --sort=-version:refname)
           fi
-          git worktree add --detach .build/release "$tag"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse "$tag^{commit}")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: kept
-        with:
-          path: .build/release/dist/web
-          key: web-${{ steps.release.outputs.commit }}
-      - name: Build it for the browser
-        if: steps.kept.outputs.cache-hit != 'true'
-        run: python3 .build/release/platforms/build.py web --version "$VERSION"
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
+          beta=$(head -n 1 <<< "$tags")
+          release=$(grep -v -e - <<< "$tags" | head -n 1)
+          git worktree add --detach .build/beta "$beta"
+          version=${beta/HEAD/v0.0.0}
+          python3 .build/beta/platforms/build.py web-beta --version "${version#v}"
+          if git cat-file -e "$release:platforms/build.py"; then
+            git worktree add --detach .build/release "$release"
+            version=${release/HEAD/v0.0.0}
+            python3 .build/release/platforms/build.py web --version "${version#v}"
+            echo "release=${version#v} .build/release/dist/web" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: old
         with:
@@ -55,11 +53,11 @@ jobs:
             python3 -m platforms.web.build .build/pages-player
           python3 -m platforms.switch
           python3 -m platforms.web.site
-      - run: python3 platforms/site.py "$VERSION" .build/release/dist/web .build/v2.2.4/.build/pages
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-      - name: Let it make the download for the Switch
-        run: node tests/platforms/switch.mjs .build/site - .build/switch
+      - run: python3 platforms/site.py .build/v2.2.4/.build/pages .build/beta/dist/web-beta ${{ steps.new.outputs.release }}
+      - name: Start the beta, and let the site make the download for the Switch
+        run: |
+          node tests/platforms/browser.mjs .build/site/beta - .build/start 960x540@1 1 0
+          node tests/platforms/switch.mjs .build/site - .build/switch
         env:
           ANGLE: swiftshader
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -79,9 +79,9 @@ def old_page(folder):
 
 
 class Server(http.server.ThreadingHTTPServer):
-    def __init__(self, site, old):
+    def __init__(self, site, beta, old):
         super().__init__(('127.0.0.1', 0), Request)
-        self.site, self.old, self.fault, self.requests, self.broken = site, old, 'none', [], set()
+        self.site, self.beta, self.old, self.fault, self.requests, self.broken = site, beta, old, 'none', [], set()
         self.data, self.files = small_original()
         self.results, self.done, self.buttons = None, threading.Event(), []
 
@@ -121,8 +121,9 @@ class Request(http.server.SimpleHTTPRequestHandler):
             self.close_connection = True
             self.connection.close()
         else:
-            site = self.server.old if self.server.fault == 'old' else self.server.site
-            file = site / (path.removeprefix('/page/') or 'index.html')
+            _, place, name = path.split('/', 2)
+            site = self.server.beta if place == 'beta' else self.server.old if self.server.fault == 'old' else self.server.site
+            file = site / (name or 'index.html')
             if not file.is_file():
                 return self.answer(404, b'')
             data = file.read_bytes()
@@ -169,11 +170,12 @@ class PageTests(unittest.TestCase):
             for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'beyond.pack': 'a pack'}.items():
                 (folder / name).write_text(text)
             with patch('builtins.print'):
-                site = build.web('0.1.0', folder / 'beyond.js', folder / 'out', trial=True)
-            server = Server(site, old_page(folder / 'old'))
+                site, beta = (make('0.1.0', folder / 'beyond.js', folder / 'out') for make in (build.web, build.web_beta))
+            server = Server(site, beta, old_page(folder / 'old'))
             server.buttons = buttons(folder)
             table = {'address': '/original/', 'half': HALF, 'size': len(server.data), 'files': server.files}
-            (site / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
+            for page in (site, beta):
+                (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
             (site / 'switch.html').write_text('<!doctype html><output id="status">For the Switch</output>')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()

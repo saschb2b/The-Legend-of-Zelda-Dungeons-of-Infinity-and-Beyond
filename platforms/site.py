@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Puts the website together in .build/site: the home page from web/, and the game for the browser in play/.
+"""Puts the website together in .build/site: the home page, the game for the browser in play/, and its next version in beta/.
 
-  python3 platforms/site.py VERSION PAGE OLD
+  python3 platforms/site.py OLD BETA [VERSION PAGE]
 
-VERSION is the newest release, which the home page names. PAGE is what platforms/build.py web has made of it, dist/web. OLD is the website
-that version 2.2.4 had. Its page for the Switch goes on, because the new engine does not run there yet.
+OLD is the website that version 2.2.4 had, BETA what platforms/build.py web-beta has made of the newest version of all. Until a release has
+the new engine, that is all, and nothing changes for players. After that VERSION is the newest release, which the home page names, and PAGE
+what platforms/build.py web has made of it. Of the old website only the page for the Switch goes on then, because the new engine does not
+run there yet.
 """
 import shutil
 import sys
@@ -13,13 +15,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def stage(site, version, page, old):
+def stage(site, old, beta, version=None, page=None):
     shutil.rmtree(site, ignore_errors=True)
-    shutil.copytree(ROOT / 'web', site, ignore=shutil.ignore_patterns('play'))
-    keep_switch(site / 'play', old)
-    shutil.copytree(page, site / 'play', dirs_exist_ok=True)
-    home = site / 'index.html'
-    home.write_text(home.read_text().replace('@@VERSION@@', version))
+    if page:
+        shutil.copytree(ROOT / 'web', site, ignore=shutil.ignore_patterns('play'))
+        keep_switch(site / 'play', old)
+        shutil.copytree(page, site / 'play', dirs_exist_ok=True)
+        home = site / 'index.html'
+        home.write_text(home.read_text().replace('@@VERSION@@', version))
+    else:
+        shutil.copytree(old, site)
+    shutil.copytree(beta, site / 'beta')
 
 
 def keep_switch(play, old):
@@ -35,6 +41,7 @@ def keep_switch(play, old):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (3, 5):
         raise SystemExit(__doc__)
-    stage(ROOT / '.build/site', sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+    old, beta, *release = sys.argv[1:]
+    stage(ROOT / '.build/site', Path(old), Path(beta), *release)
