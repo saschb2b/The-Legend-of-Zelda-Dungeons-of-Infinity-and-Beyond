@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view_wall_faces.h"
 #include "view/carving_faces.h"
 #include "view/carvings.h"
 #include "view/hangings.h"
@@ -75,84 +76,6 @@ bool read_file(const std::string& name, CellGrid& grid) {
     add_rim(grid, columns, rows, cells);
     return true;
 }
-
-// --- The faces of the walls ------------------------------------------------------------------------------------------
-
-using Place = WallFrame::Place;
-Place from_to(const Place& a, const Place& b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
-double dot(const Place& a, const Place& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-Place cross(const Place& a, const Place& b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-
-class Faces {
-public:
-    explicit Faces(const Relief& relief) {
-        for (const Relief::Part& part : relief.parts) {
-            if (part.layer != Relief::kSteep || part.pass == Relief::kRoof) continue;
-            for (uint32_t i = part.first; i < part.first + part.count; i++) add(&relief.corners[i * 4]);
-        }
-    }
-    // Whether a wall is straight behind a place, near enough, and none before it.
-    bool has(const Place& place) const {
-        constexpr double kBehind = 2.2, kBefore = 9, kBeside = 3;
-        const auto found = near_.find(tile_of(place.x, place.y));
-        if (found == near_.end()) return false;
-        bool has = false;
-        for (const size_t number : found->second) {
-            const Face& face = faces_[number];
-            const double out = dot(from_to(face.corners[0], place), face.out);
-            const double beside = beside_of(face, place);
-            has = has || (out > -kBehind && out < kBefore && beside < kBeside);
-            if (out < -kBehind && out > -kBefore && beside < -kBeside) return false;
-        }
-        return has;
-    }
-
-private:
-    struct Face {
-        std::array<Place, 4> corners;  // around it
-        Place out;
-    };
-    static std::pair<int, int> tile_of(double x, double y) { return {static_cast<int>(std::floor(x / kTile)), static_cast<int>(std::floor(y / kTile))}; }
-
-    void add(const Corner* at) {
-        Face face;
-        for (size_t i = 0; i < 4; i++) face.corners[i] = {static_cast<double>(at[i].x), static_cast<double>(at[i].y), static_cast<double>(at[i].z)};
-        face.out = cross(from_to(face.corners[0], face.corners[2]), from_to(face.corners[1], face.corners[3]));
-        const double size = std::sqrt(dot(face.out, face.out));
-        if (size < 0.01) return;
-        // It looks up a little.
-        const double turn = (face.out.z < 0 ? -1 : 1) / size;
-        face.out = {face.out.x * turn, face.out.y * turn, face.out.z * turn};
-        if (face.out.z < 0.05) return;  // where a wall is cut
-        constexpr double kNear = 10;
-        const auto [west, east] = std::minmax({face.corners[0].x, face.corners[1].x, face.corners[2].x, face.corners[3].x});
-        const auto [north, south] = std::minmax({face.corners[0].y, face.corners[1].y, face.corners[2].y, face.corners[3].y});
-        const auto first = tile_of(west - kNear, north - kNear), last = tile_of(east + kNear, south + kNear);
-        for (int row = first.second; row <= last.second; row++) {
-            for (int column = first.first; column <= last.first; column++) near_[{column, row}].push_back(faces_.size());
-        }
-        faces_.push_back(face);
-    }
-
-    // How far a place is outside of the edges of a face, or inside if that is less than 0.
-    static double beside_of(const Face& face, const Place& place) {
-        double most = -1e6;
-        Place middle{};
-        for (const Place& corner : face.corners) middle = {middle.x + corner.x / 4, middle.y + corner.y / 4, middle.z + corner.z / 4};
-        for (size_t i = 0; i < 4; i++) {
-            const Place &corner = face.corners[i], along = from_to(corner, face.corners[(i + 1) % 4]);
-            Place away = cross(along, face.out);
-            const double size = std::sqrt(dot(away, away));
-            if (size < 0.01) continue;
-            const double turn = dot(from_to(corner, middle), away) > 0 ? -1 : 1;
-            most = std::max(most, dot(from_to(corner, place), away) * turn / size);
-        }
-        return most;
-    }
-
-    std::vector<Face> faces_;
-    std::map<std::pair<int, int>, std::vector<size_t>> near_;
-};
 
 // --- What hangs there ------------------------------------------------------------------------------------------------
 
@@ -235,7 +158,7 @@ Result hang_everywhere(const std::string& room, const CellGrid& grid, bool all) 
     const Relief relief = build_relief(grid, {}, false);
     Result result;
     if (!relief.indoors || !relief.walls) return result;
-    const Faces faces(relief);
+    const WallFaceMap faces(relief);
     size_t next = 0;
     for (const Wall& wall : find_walls(grid)) {
         for (size_t i = 0; i < kinds.size(); i++) {

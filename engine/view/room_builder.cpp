@@ -4,6 +4,7 @@
 #include <iterator>
 #include <utility>
 
+#include "view/flora.h"
 #include "view/rampart.h"
 
 namespace beyond {
@@ -61,7 +62,8 @@ bool RoomBuilder::step() {
             return true;
         case kScenery:
             if (props_->step()) return true;
-            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_);
+            lay_ponds();
+            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside);
             stage_ = kMeadow;
             return true;
         case kMeadow:
@@ -124,6 +126,7 @@ void RoomBuilder::read_tiles() {
     const RoomTiles tiles = tiles_of(level_, model_->index, model_->place);
     RoomCells cells = read_cells(sheet_, tiles);
     for (const bool upper : {false, true}) wear_[upper] = std::make_unique<WearPainter>(tiles, cells, upper, model_->floor * 64 + model_->index);
+    model_->mark = mark_of(tiles);
     model_->grid = std::move(cells.grid);
     find_roof(tiles);
     hangings_ = std::move(cells.hangings);
@@ -187,9 +190,22 @@ void RoomBuilder::find_roof(const RoomTiles& tiles) {
     }
 }
 
+// Nothing grows in them. The relief needs no shore there, so it was built without them.
+void RoomBuilder::lay_ponds() {
+    CellGrid& grid = model_->grid;
+    for (const Rectangle& pond : level_.ponds()) {
+        for (int row = kRim; row < grid.height - kRim; row++) {
+            for (int column = kRim; column < grid.width - kRim; column++) {
+                const double x = grid.x + (column + 0.5) * kTile, y = grid.y + (row + 0.5) * kTile;
+                if (x > pond.left && x < pond.right && y > pond.top && y < pond.bottom) grid.cell(column, row) |= kCellWater;
+            }
+        }
+    }
+}
+
 void RoomBuilder::paint_stones() {
-    const Pixels stones = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
-    if (stones.width > 0) model_->stones = graphics_.add_texture(stones);
+    model_->stone_picture = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
+    if (model_->stone_picture.width > 0) model_->stones = graphics_.add_texture(model_->stone_picture);
     if (Rampart::is_there(model_->props)) model_->rampart = graphics_.add_texture(paint_rampart());
 }
 

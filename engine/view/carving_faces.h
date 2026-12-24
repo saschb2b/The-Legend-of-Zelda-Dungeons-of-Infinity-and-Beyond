@@ -18,7 +18,7 @@ namespace beyond {
 struct CarvingSpot {
     double along = 0, down = 0, out = 0, stretch = 1;
     int first = 0, last = 255;  // only these columns
-    double shaded = 0;          // so many pixels below its upper edge lie in the shade of what stands out above
+    double shaded = 0;          // so many pixels below its upper edge lie in the shade of what stands out above, and some beside it
 };
 
 // Adds four corners for each face, in the order of solids.h, and the faces in that in which they have to be drawn: from the foot of the wall

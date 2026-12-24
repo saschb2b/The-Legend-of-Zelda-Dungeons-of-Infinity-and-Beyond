@@ -18,6 +18,7 @@ public:
     static constexpr double kLean = 4;       // so many pixels a wall leans back that ends below an upper floor
     static constexpr double kAside = 12;     // and one at the side, so that more of it is seen. All others lean back one tile
     static constexpr double kFall = -14;     // so far below the floor the outer sides of the model end
+    static constexpr double kShaft = 61;     // and so far below the upper one the sides of a pit
     static constexpr double kCut = 5;        // pixels less at the outer edge of a top (wall_tops.cpp has the rest of it)
 
     enum Kind : uint8_t {
@@ -39,10 +40,12 @@ public:
         bool firm = false;     // part of a wall that rises
         bool inner = false;    // inside the room
         bool door = false;
+        bool ragged = false;   // a floor's edge with holes in it
         // Only of the walls around a lower floor:
         bool ledge = false;    // solid, and nothing stands on it
         bool above = false;    // here a wall does
-        bool pit = false;      // no floor
+        bool pit = false;      // no floor,
+        bool shaft = false;    // and none anywhere around it before the next wall
         bool painted = false;  // its wall has a picture here
         bool steps = false;    // of stairs
         Beneath beneath = kNotBeneath;
@@ -105,6 +108,7 @@ private:
     template <typename Mark>
     static void mark_blocks(const CellGrid& grid, uint16_t mask, uint16_t value, Mark&& mark);
 
+    void open_shafts(CellGrid& solid);
     void find_low();
     void find_empty(const CellGrid& given, const CellGrid& closed, bool solid);
     void empty_masses();

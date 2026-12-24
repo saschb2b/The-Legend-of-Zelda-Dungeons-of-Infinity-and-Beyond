@@ -34,7 +34,13 @@ private:
     // Tiles of the room in the grid, which has a rim.
     size_t at(int column, int row) const { return cells_.grid.at(column + kRim, row + kRim); }
 
+    // The game closes a wall over a door of the lower floor with bricks on both maps. They are no part of the upper walls.
+    uint32_t upper_wall(int column, int row) const {
+        const uint32_t tile = tiles_.at(Map::kWalls, column, row);
+        return Sheet::is_lower_wall(tile) && !tiles_.at(Map::kFloor, column, row) ? 0 : tile;
+    }
     void read_scenery();
+    void read_plates();
     void read_hangings();
     bool hang(int map, int column, int row, int columns, int rows);
     void read_doorways();
@@ -55,6 +61,7 @@ private:
 
 RoomCells Reader::read() {
     read_scenery();
+    read_plates();
     read_hangings();
     read_doorways();
     read_grid();
@@ -73,8 +80,7 @@ void Reader::read_scenery() {
     cells_.props.assign(static_cast<size_t>(tiles_.columns * tiles_.rows * Props::kPlanes), {});
     for (int row = 0; row < tiles_.rows; row++) {
         for (int column = 0; column < tiles_.columns; column++) {
-            const bool cover = tiles_.at(Map::kFloor, column, row) || tiles_.at(Map::kWalls, column, row) ||
-                tiles_.at(Map::kCeiling, column, row);
+            const bool cover = tiles_.at(Map::kFloor, column, row) || upper_wall(column, row) || tiles_.at(Map::kCeiling, column, row);
             for (int plane = 0; plane < Props::kPlanes; plane++) prop(plane, column, row).cover = cover;
             const uint32_t wall = tiles_.at(Map::kWalls, column, row);
             if (!cover) {
@@ -91,17 +97,44 @@ void Reader::read_scenery() {
                     cell.upon = static_cast<uint16_t>(tile & kTileNumber);
                     cell.layer = static_cast<uint8_t>(map);
                 }
-                if (cell.prop.shape != Prop::kFlat) continue;
+                if (cell.prop.shape != Prop::kFlat) {
+                    if (tile) cell.decor = static_cast<uint16_t>(tile & kTileNumber);
+                    continue;
+                }
                 const Prop found = sheet_.prop(tile, use);
                 if (found.shape == Prop::kFlat) continue;
                 // Crystals in a wall stay part of it.
                 if (found.shape == Prop::kSmall &&
                     Sheet::is_wall(tiles_.at(plane == Props::kLower ? Map::kWallsLower : Map::kWalls, column, row))) continue;
                 cell.prop = found;
+                cell.tile = static_cast<uint16_t>(tile & kTileNumber);
                 cell.rampart = Sheet::is_rampart(tile);
                 cell.first = static_cast<uint8_t>(map);
                 const Matter::Kind matter = sheet_.matter(tile);
                 cell.matter = matter == Matter::kNone ? Matter::kStone : matter;
+            }
+        }
+    }
+}
+
+// Those under pots lie on the maps of water and paths. One that is cut off stays a picture.
+void Reader::read_plates() {
+    constexpr int kSide = 2;
+    for (const Map map : {Map::kWaterLower, Map::kWater}) {
+        const int plane = kKinds[map].plane;
+        for (int row = 0; row + kSide <= tiles_.rows; row++) {
+            for (int column = 0; column + kSide <= tiles_.columns; column++) {
+                const auto find = [&](int at) { return sheet_.prop(tiles_.at(map, column + at % kSide, row + at / kSide), Sheet::kFloor); };
+                const auto cell = [&](int at) -> PropCell& { return prop(plane, column + at % kSide, row + at / kSide); };
+                const auto is_part = [&](int at) {
+                    const Prop found = find(at);
+                    return found.shape == Prop::kStand && found.at == at && cell(at).prop.shape == Prop::kFlat && cell(at).cover == (map == Map::kWater);
+                };
+                if (!is_part(0) || !is_part(1) || !is_part(2) || !is_part(3)) continue;
+                for (int at = 0; at < kSide * kSide; at++) {
+                    cell(at).prop = find(at);
+                    cell(at).first = static_cast<uint8_t>(map);
+                }
             }
         }
     }
@@ -155,14 +188,16 @@ void Reader::read_grid() {
                 return x >= fall.left && x < fall.right && y >= fall.top && y < fall.bottom;
             });
             const bool hidden = Sheet::is_rampart(tile(Map::kHigher));
-            const bool roof = tile(Map::kCeiling) != 0, wall = roof || falls || (!hidden && Sheet::is_wall(tile(Map::kWalls)));
+            const bool roof = tile(Map::kCeiling) != 0, wall = roof || falls || (!hidden && Sheet::is_wall(upper_wall(across, down)));
             const bool flat = over.prop.shape == Prop::kFlat && !over.hung;
             unsigned cell = 0;
             if (roof) cell |= kCellRoof;
             if (wall) cell |= kCellWall;
             if (roof || (flat && (tile(Map::kHighest) || tile(Map::kHigher)))) cell |= kCellAbove;
             if (flat && tile(Map::kHigher)) cell |= kCellHigher;
-            if (over.cover && (wall || !Sheet::is_broken(tile(Map::kFloor)))) cell |= kCellCover;
+            const bool ragged = !wall && Sheet::is_broken(tile(Map::kFloor));
+            if (ragged) cell |= kCellRagged;
+            if (over.cover && !ragged) cell |= kCellCover;
             if (wall || Sheet::is_wall(tile(Map::kWallsLower)) || Sheet::is_doorway(tile(Map::kDecorLower))) cell |= kCellUnder;
             if (across == column && down == row) cell |= kCellInner;
             for (const Map map : {Map::kFloorLower, Map::kWallsLower, Map::kDecorLower, Map::kWaterLower, Map::kLava}) {
@@ -329,5 +364,27 @@ Props::Plane RoomTiles::plane_of(int map) { return kKinds[map].plane; }
 Sheet::Use RoomTiles::use_of(int map) { return kKinds[map].use; }
 
 RoomCells read_cells(const Sheet& sheet, const RoomTiles& tiles) { return Reader(sheet, tiles).read(); }
+
+uint64_t mark_of(const RoomTiles& tiles) {
+    constexpr int kAround = 8;  // tiles past the room. The reader does not look further
+    constexpr uint64_t kFactor = 0x100000001b3;
+    const auto join = [](uint64_t mark, int64_t value) { return (mark ^ static_cast<uint64_t>(value)) * kFactor; };
+    uint64_t mark = 0;
+    for (const RoomTiles::Source& map : tiles.maps) {
+        const int left = std::max(tiles.column - kAround, 0), right = std::min(tiles.column + tiles.columns + kAround, map.columns);
+        const int bottom = std::min(tiles.row + tiles.rows + kAround, map.rows);
+        for (int row = std::max(tiles.row - kAround, 0); row < bottom; row++) {
+            const uint32_t* const at = map.tiles + static_cast<size_t>(row) * static_cast<size_t>(map.columns);
+            for (int column = left; column < right; column++) mark = join(mark, at[column]);
+        }
+    }
+    // Their order is that in which the game has woken their rooms, so it does not count.
+    for (const Door& door : tiles.doors) {
+        uint64_t own = join(join(1, static_cast<int64_t>(door.x)), static_cast<int64_t>(door.y));
+        own = join(join(own, door.across * 4 + door.down), door.lower * 2 + door.secret);
+        mark += own * kFactor;
+    }
+    return mark;
+}
 
 }  // namespace beyond

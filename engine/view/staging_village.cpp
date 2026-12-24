@@ -1,0 +1,165 @@
+// From under a roof into the open and back, the greeting of every floor, and the pond into which he throws gems.
+#include <algorithm>
+#include <cmath>
+
+#include "script/instance.h"
+#include "view/staging.h"
+#include "view/things.h"
+#include "world/world.h"
+
+namespace beyond {
+
+namespace {
+
+enum { kGemLight = 92, kWaterLight };  // see Stage::add
+constexpr float kRound = 6.2832f;
+constexpr Colour kWhite{1, 1, 1}, kSun{1.00f, 0.82f, 0.50f}, kWater{0.40f, 0.92f, 0.90f}, kDrops{0.70f, 0.92f, 0.98f};
+
+}  // namespace
+
+// Whether the day is behind a door of the room in which he is.
+bool Staging::leads_out(const Door& door) const {
+    constexpr double kBeyond = 120;  // pixels from its middle, and that is in the next room
+    const RoomModel* const here = rooms_.current();
+    if (!here || here->relief.meadow || door.secret) return false;
+    const double x = door.x + 16, y = door.y + 12;
+    if (here != rooms_.room_at(x - door.across * 24, y - door.down * 24)) return false;
+    if (read(find(kLink), "House_Inside") > 0.5) return true;
+    const RoomModel* const there = rooms_.room_at(x + door.across * kBeyond, y + door.down * kBeyond);
+    return there && there->relief.meadow;
+}
+
+// The eyes need a moment: in the open everything is too bright at first, and under a roof too dark.
+void Staging::step_out() {
+    const RoomModel* const room = rooms_.current();
+    if (!room) return;
+    const int open = room->relief.meadow ? 1 : 0;
+    if (under_sky_ >= 0 && open != under_sky_ && floor() == last_floor_) (open ? blinded_ : dims_).part = 1;
+    under_sky_ = open;
+    last_floor_ = floor();
+    blinded_.go(false, 1, 120);
+    dims_.go(false, 1, 130);
+    if (blinded_.part > 0) {
+        const float much = blinded_.soft(), most = much * much;
+        stage_.light = both(stage_.light, mix(kWhite, {1.32f, 1.24f, 1.08f}, much));
+        dissolve(0.85f * softly(std::min(blinded_.part * 1.6f, 1.0f)), kSun);
+        stage_.veil = {{1.00f, 0.90f, 0.70f}, 0.38f * most, 0, 620};
+    }
+    if (dims_.part > 0) {
+        const float much = dims_.soft();
+        stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.44f, 0.56f}, much));
+        stage_.lamps *= 1 - 0.30f * much;
+    }
+}
+
+// When a stair has brought him to another floor, its own air comes in at the edges, and what is in it drifts past.
+void Staging::greet() {
+    constexpr float kStays = 300;
+    if (arrives_.part > 0 && arrives_.part < 0.75f && !saves()) greets_.part = 1;
+    else greets_.go(false, 1, kStays);
+    if (greets_.part <= 0 || arrives_.part > 0.75f) return;
+    // Nothing shines on it, so it stays dark, or it would look like smoke in front of the black around a room.
+    dissolve(0.50f * softly(std::min(greets_.part * 1.8f, 1.0f)) * (1 - softly(part_of(arrives_.part, 0.30f, 0.75f))), {});
+}
+
+// A gem sinks, and the water has its light for a moment. After the second one somebody comes for them: the hall goes dark, the water begins
+// to shine from below, rings run over it, and up he comes.
+void Staging::bargain() {
+    constexpr int kGems = 14;       // the game's number of their kind
+    constexpr float kGlows = 90;    // pictures that one can still be seen
+    if (Instance* const gem = find(kGem)) {
+        const Place at = place_of(*gem);
+        gem_ = {{at.x, static_cast<float>(read(gem, "y_base", gem->y)), at.z}, light_of_find(kGems, static_cast<int>(read(gem, "Index"))), true, 1000};
+    } else if (gem_.flies) {
+        gem_.flies = false;
+        if (find(kWaterSplash)) {
+            gem_.age = 0;
+            splash(gem_.at, 14, 0.8f, mix(kDrops, gem_.colour, 0.35f));
+            for (int i = 0; i < 3; i++) add_ripple(gem_.at, -11 * i, mix(kDrops, gem_.colour, 0.5f), 0.7f);
+        }
+    }
+    if (static_cast<float>(gem_.age) < kGlows) {
+        const float age = static_cast<float>(gem_.age++), strong = part_of(age, 0, 6) * (1 - softly(part_of(age, 16, kGlows)));
+        stage_.add(kGemLight, {gem_.at.x, gem_.at.y + 4, gem_.at.z}, 5, 74, gem_.colour * (1.7f * strong), 0.10f, Stage::kShadesOfThings);
+        stage_.glows.push_back({Glow::kPool, gem_.at, mix(7, 34, part_of(age, 0, kGlows)), 1, gem_.colour * (0.85f * strong)});
+    }
+
+    Instance* const zora = find(kZora);
+    rises_.go(zora, 70, 80);
+    if (!zora && deep_.is_up) splash(deep_.at, 26, 1.1f, kDrops);
+    if (!zora) deep_.is_up = false;
+    if (rises_.part <= 0) return;
+    if (zora) deep_.at = place_of(*zora);
+    const Place& at = deep_.at;
+    const bool is_up = zora && read(zora, "Emerged") > 0.5;
+    if (is_up && !deep_.is_up) {
+        splash(at, 54, 1.7f, kDrops);
+        for (int i = 0; i < 4; i++) add_ripple(at, -7 * i, kDrops, 1.0f);
+        deep_.is_up = true;
+    }
+    const float there = rises_.soft(), time = static_cast<float>(time_ % 100000), breath = 1 + 0.08f * std::sin(time * 0.06f);
+    const float waits = deep_.is_up ? 0.55f : 1.0f;
+    // The hall keeps its own warm light, only less of it, and that of the water is the other one.
+    stage_.light = both(stage_.light, mix(kWhite, {0.56f, 0.55f, 0.60f}, there));
+    stage_.lamps *= 1 - 0.30f * there;
+    stage_.near = std::max(stage_.near, 1 + 0.10f * there);
+    Spotlight spot;
+    spot.at = {at.x, at.y + 6, at.z + 6};
+    spot.reach = mix(430, 206, there);
+    spot.edge = 0.9f;
+    spot.outside = mix(kWhite, {0.52f, 0.50f, 0.54f}, there);
+    spot.blur = 0.35f * there;
+    stage_.show(spot);
+    dissolve(0.65f * there, kWater * 0.7f);
+    stage_.add(kWaterLight, {at.x, at.y + 10, at.z}, deep_.is_up ? 26.0f : 4.0f, 132, mix(kWater, kWhite, 0.25f) * (1.5f * there * breath), 0.10f, Stage::kShadesOfThings);
+    stage_.glows.push_back({Glow::kPool, at, mix(16, 66, there), 1, kWater * (0.32f * there * breath * waits)});
+    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.22f * there * breath * waits)});
+    if (!zora || deep_.is_up) return;
+    if (time_ % 16 == 0) add_ripple(at, 0, kDrops, 0.55f);
+    if (time_ % 4 == 0) splash({sparks_.around(at.x, 14), sparks_.around(at.y, 8), at.z}, 1, 0.5f + 0.5f * there, kDrops);
+}
+
+// Drops fly up from the water and fall back.
+void Staging::splash(const Place& at, int count, float much, const Colour& colour) {
+    for (int i = 0; i < count; i++) {
+        const float turn = sparks_.between(0, kRound), far = std::sqrt(sparks_.chance());
+        Particle drop;
+        drop.shape = Particle::kGrain;
+        drop.light = Particle::kShines;
+        drop.seed = static_cast<uint8_t>(sparks_.chance() * 63);
+        drop.x = at.x + std::cos(turn) * 9 * far * much;
+        drop.y = at.y + std::sin(turn) * 5 * far * much;
+        drop.z = at.z + 1;
+        drop.across = std::cos(turn) * far * sparks_.between(0.2f, 0.9f) * much;
+        drop.down = std::sin(turn) * far * sparks_.between(0.1f, 0.5f) * much;
+        drop.up = sparks_.between(0.9f, 2.3f) * much;
+        drop.weight = 0.075f;
+        drop.life = static_cast<int>(2 * drop.up / drop.weight) + 1;
+        drop.size = sparks_.between(0.35f, 1.0f);
+        drop.fades = 0.12f;
+        drop.strength = 0.75f;
+        drop.colour = drop.last = colour * sparks_.between(0.6f, 1.0f);
+        sparks_.add(drop, 0.7f);
+    }
+}
+
+// A ring that runs over the water.
+void Staging::add_ripple(const Place& at, int age, const Colour& colour, float strong) {
+    Particle ring;
+    ring.shape = Particle::kRing;
+    ring.light = Particle::kShines;
+    ring.x = at.x;
+    ring.y = at.y;
+    ring.z = at.z + 0.5f;
+    ring.age = age;
+    ring.size = 3;
+    ring.grows = 0.62f;
+    ring.life = 62;
+    ring.opens = 3;
+    ring.fades = 0.95f;
+    ring.strength = 0.5f * strong;
+    ring.colour = ring.last = colour;
+    sparks_.add(ring);
+}
+
+}  // namespace beyond

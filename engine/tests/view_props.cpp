@@ -2,17 +2,22 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
+#include <string>
 #include <tuple>
 #include <vector>
 
 #include "draw/tiles.h"
 #include "system_checks.h"
 #include "view/cells.h"
+#include "view/forms.h"
+#include "view/modeller.h"
 #include "view/pieces.h"
 #include "view/prop_builder.h"
 #include "view/props.h"
+#include "view/village_models.h"
 
 using namespace beyond;
 
@@ -158,6 +163,7 @@ void test_sheet() {
     expect(136, 20, Sheet::kOverhead, Prop::kTop, 2, "a pillar");
     expect(138, 20, Sheet::kFloor, Prop::kFront, 2, "its front");
     expect(126, 29, Sheet::kWall, Prop::kFlat, 0, "a hole between things that stand");
+    expect(1, 0, Sheet::kWall, Prop::kStand, 2, "a block");
     expect(57, 0, Sheet::kWall, Prop::kBars, 4, "the bars of a prison");
     expect(10, 40, Sheet::kWall, Prop::kFlat, 0, "a wall");
     expect(42, 78, Sheet::kWall, Prop::kFront, 1, "the front of a hedge that stands around something");
@@ -189,7 +195,8 @@ void test_pieces() {
     bool inside = true, whole = true, feet = true, spots = true;
     int found = 0, steps = 0;
     for (const Piece& piece : kPieceTable) {
-        if (piece.below || !piece.width) continue;
+        // Those of the village have a test of their own (view_houses.cpp).
+        if (piece.below || !piece.width || find_village_body(piece.left, piece.top)) continue;
         constexpr int kColumn = 8, kRow = 6;
         Room room;
         for (int at = 0; at < piece.width * piece.height; at++) {
@@ -211,19 +218,56 @@ void test_pieces() {
         whole = whole && props.cell(Props::kUpper, kColumn, kRow).whole;
         for (const Quad& quad : shown) {
             for (const Corner& corner : quad) {
-                inside = inside && corner.u >= left && corner.u <= left + piece.width * kTile && corner.v >= top && corner.v <= foot && corner.z >= 0;
+                const double down = corner.v - (corner.v >= Modeller::kPlain ? Modeller::kPlain : 0);
+                inside = inside && corner.u >= left && corner.u <= left + piece.width * kTile && down >= top && down <= foot && corner.z >= 0;
             }
         }
         feet = feet && !quads(props, Props::kFeetUpper).empty();
         Spot spot;
         const Solid& body = piece.parts[0];
         if (grows || !props.find_spot(left + (body.left + body.right) / 2.0, top + (body.top + body.front) / 2.0, false, spot)) continue;
-        spots = spots && spot.step == piece.step && (body.is_card() ? spot.z == 0 : spot.z > 3) && spot.order >= spot.foot;
+        const double least = piece.shape == ThingShape::kPlate ? 1.5 : 3;
+        spots = spots && spot.step == piece.step && (body.is_card() ? spot.z == 0 : spot.z > least) && spot.order >= spot.foot;
     }
     check(whole && found > 80, "whole pieces of furniture are built at once");
     check(inside, "each of them shows only its own picture");
     check(feet, "and touches the floor");
-    check(spots && steps == 2, "what lies on one is as high as its top, and two of them can be climbed");
+    check(spots && steps == 3, "what lies on one is as high as its top, and one walks over plates and two of the others");
+}
+
+// Blocks are tiles, but one of them can be pushed and is a thing. Nobody shall see which.
+void test_blocks() {
+    const Sheet sheet;
+    const Piece& block = kPieceTable[sheet.prop(tile(1, 0), Sheet::kWall).piece - 1];
+    const Form* const pushed = std::find_if(std::begin(kFormTable), std::end(kFormTable), [](const Form& form) { return std::string(form.object) == "oPushBlock"; });
+    check(pushed != std::end(kFormTable) && pushed->shape == block.shape && block.shape != ThingShape::kNone, "a block looks like one that can be pushed");
+    check(pushed->width == block.width * kTile && pushed->rows() == block.height * kTile, "and stands at the same place of its picture");
+
+    constexpr int kColumn = 4, kRow = 6;
+    Room room(20);
+    for (int at = 0; at < 4; at++) room.at(Props::kUpper, kColumn + at % 2, kRow + at / 2).prop = sheet.prop(tile(1 + at % 2, at / 2), Sheet::kWall);
+    const Props props = room.build();
+    const auto stands_at = [&](double left, double foot) { return props.has_shape(block.shape, kLeft + left * kTile, kTop + foot * kTile, false); };
+    check(stands_at(kColumn, kRow + 2) && !stands_at(kColumn + 1, kRow + 2) && !stands_at(kColumn, kRow + 1) && !stands_at(kColumn + 0.1, kRow + 2),
+          "it is found where it stands, and nowhere else");
+}
+
+// Three dressers side by side and one alone.
+void test_rows_of_pieces() {
+    const Sheet sheet;
+    constexpr int kRow = 6, kColumns[] = {4, 6, 8, 14}, kLeftmost = 66, kTopmost = 90;
+    Room room(20);
+    for (const int column : kColumns) {
+        for (int at = 0; at < 6; at++) {
+            room.at(Props::kUpper, column + at % 2, kRow + at / 2).prop = sheet.prop(tile(kLeftmost + at % 2, kTopmost + at / 2), Sheet::kWall);
+        }
+    }
+    const Props props = room.build();
+    int sides = 0;
+    for (const Quad& quad : quads(props, Props::kOnUpper)) {
+        if (std::all_of(quad.begin(), quad.end(), [&](const Corner& corner) { return corner.x == quad[0].x; })) sides++;
+    }
+    check(sides == 4, "pieces that touch show no sides between them, but " + std::to_string(sides) + " in all");
 }
 
 // --- Single tiles ----------------------------------------------------------------------------------------------------
@@ -483,6 +527,8 @@ void test_rows() {
 int main() {
     test_sheet();
     test_pieces();
+    test_blocks();
+    test_rows_of_pieces();
     test_every_tile();
     test_pictures_end();
     test_edges_of_the_room();

@@ -15,7 +15,7 @@ attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 uniform vec2 Wind;       // time and strength
 uniform float Rain;      // 1 while it rains
-float high;
+float high = 0.0;
 float take(inout float from, float most) {
     float rest = floor(from / most), part = from - rest * most;
     from = rest;
@@ -25,9 +25,9 @@ float take(inout float from, float most) {
 
 constexpr const char* kPlantCorner = R"(
 uniform vec3 Stands;     // where a thing stands whose corners start at 0. 0 for scenery
-vec3 normal;
-float light, shape, colours, across, along, own, flex, bough, beside, sway;
-float blow, turned;      // how hard the wind blows there, and how far it turns a leaf over
+vec3 normal = vec3(0.0, 0.0, 1.0);
+float light = 0.0, shape = 0.0, colours = 0.0, across = 0.0, along = 0.0, own = 0.0, flex = 0.0, bough = 0.0, beside = 0.0, sway = 0.0, form = 0.0;
+float blow = 0.0, turned = 0.0;  // how hard the wind blows there, and how far it turns a leaf over
 // From -1 to 1 and back, softly
 float wave(float turn) {
     turn = abs(fract(turn) * 2.0 - 1.0);
@@ -55,7 +55,8 @@ vec3 place() {
     flex = take(numbers, 32.0) / 31.0;
     bough = take(numbers, 64.0) / 64.0;
     beside = take(numbers, 8.0) / 3.0 - 1.0;
-    sway = numbers / 15.0;
+    sway = take(numbers, 16.0) / 15.0;
+    form = numbers;
 
     vec3 at = in_Position + Stands;
     float time = Wind.x, passed = gust_passed(at.xy, time - bough * 13.0);
@@ -92,9 +93,10 @@ constexpr const char* kPlantVertex = R"(
 uniform vec3 Lean;       // what a pixel of height adds to the place of what stands like a card
 uniform float Least;     // light that is there even in the dark
 uniform vec2 Shaded;     // how much of the main light walls keep from a thing, and how dark the way is that it stands in
-uniform vec4 Colours[32]; // and in the first of a plant half the width of a leaf
+uniform vec4 Colours[60]; // and in the first of a plant half the width of a leaf
 varying vec4 on;         // across and along a shape, which one it is, and its own number
 varying vec4 tint;       // its colour, and half its width in pixels of the game
+varying vec3 heart;      // the colour of the middle of a blossom, or of spines
 varying vec4 facing;     // its normal, and light from above
 #ifdef FULL
 varying vec3 lamps;      // the light of all lamps,
@@ -106,10 +108,11 @@ varying vec3 shed;       // the light on it
 void main() {
     vec3 at = place() + Lean * high;
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
-    on = vec4(across, along, shape, own);
+    on = vec4(across, along, shape + form * 0.1, own);
     int first = int(colours + 0.5) * 4;
     float bright = clamp(own * 0.92 + 0.20 * light, 0.0, 1.0);
     tint = Colours[first];
+    heart = Colours[first + 3].rgb;
     if (shape < 0.5) {
         on.xy *= vec2(1.25, 1.06);
         // Its underside is pale.
@@ -121,8 +124,16 @@ void main() {
         tint.rgb = mix(tint.rgb, Colours[first + 3].rgb, smoothstep(0.45, 0.85, normal.z) * smoothstep(0.15, 0.40, along) * (1.0 - smoothstep(0.55, 0.95, along)) * (0.3 + 0.6 * own));
     } else {
         on.y = along * 2.0 - 1.0;
-        tint = vec4(tint.rgb * 0.45, tint.a * 8.0);
+        if (shape < 2.5) tint = vec4(tint.rgb * 0.45, tint.a * 8.0);
+        else if (shape < 6.5) tint.rgb = mix(mix(tint.rgb, Colours[first + 1].rgb, min(bright * 2.0, 1.0)), Colours[first + 2].rgb, max(bright * 2.0 - 1.0, 0.0));
+        else tint.rgb = mix(tint.rgb, Colours[first + 1].rgb, own);
     }
+#ifdef FULL
+    // Blossoms keep more of their own colours.
+    vec3 family = vec3(shape > 2.5 && shape < 5.5 ? 0.5 : 0.65, 1.15, 1.0);
+    tint.rgb = toned(tint.rgb, family);
+    heart = toned(heart, family);
+#endif
     normal = normalize(normal + vec3(kDownwind, 0.0) * (turned * 0.35));
     float open = mix(light, 1.0, 0.24 * Night.z);  // boughs and trunks are told apart in the dark, too
     facing = vec4(normal, open);
@@ -138,7 +149,8 @@ void main() {
         from.xyz += way / far * dot(there, vec3(0.35, 0.5, 0.15));
     }
 #else
-    shed = limited(dull_light(at, normal, open, mix(open, 1.0, 0.3) * (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * (1.0 - Shaded.y);
+    // In a dark room there is only the light of lamps, as in the game's own pictures.
+    shed = limited(dull_light(at, normal, open * Strength.z, mix(open, 1.0, 0.3) * (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * (1.0 - Shaded.y);
 #endif
 }
 )";
@@ -149,9 +161,43 @@ varying vec4 on;
 varying vec4 tint;
 varying vec4 facing;
 uniform vec4 Canvas;     // the last two: how many pixels of the target show one of the game
-float shade;
+float shade = 1.0;
+float spot = 0.0;        // how much of the colour of its heart is there
+// A round leaf around `middle`, whose outer end is higher: 1 in its middle and 0 at its edge
+float leaflet(vec2 at, vec2 middle, vec2 size, float rises) {
+    at -= middle;
+    at.y -= at.x * rises;
+    return 1.0 - length(at / size);
+}
+// Leaves that are not simply pointed (LeafForm), seen from their middle to one side
+float inside_other(vec2 at) {
+    if (on.z < 0.15) {
+        // Two pairs along a twig and one at its end. Each is round, and dark where the next one covers it.
+        float low = leaflet(at, vec2(0.52, 0.34), vec2(0.46, 0.18), 0.15), next = leaflet(at, vec2(0.36, 0.59), vec2(0.34, 0.17), 0.30);
+        float end = leaflet(at, vec2(0.0, 0.80), vec2(0.30, 0.20), 0.0), seen = end > 0.0 ? end : next > 0.0 ? next : low;
+        shade = (0.50 + 0.56 * smoothstep(0.0, 0.50, seen)) * (0.80 + 0.26 * at.y);
+#ifndef FULL
+        shade = 0.3 + 0.7 * shade;  // less of it is left in a small picture
+#endif
+        return max(max(low, next), end) * 0.40;
+    }
+    if (on.z < 0.25) {
+        // Needles stand to both sides, and are too fine to be seen in a small picture.
+        float fine = clamp(Canvas.z * 0.5 - 0.6, 0.0, 1.0), between = abs(fract(at.y * 6.0 - at.x * 1.4) - 0.5) * 2.0 * fine;
+        shade = (0.62 + 0.42 * (1.0 - between)) * (0.74 + 0.36 * smoothstep(0.15, 0.95, at.y));
+        return min(at.y * 3.2, 1.0) * (1.0 - 0.92 * smoothstep(0.30, 1.03, at.y)) * (1.0 - 0.62 * between) - at.x;
+    }
+    // Three points, each with a vein
+    float beyond = (at.y - 0.42 - (at.x - 0.50) * 0.30) / 0.17, away = (at.x - 0.46) / 0.54, up = (at.y - 0.58) / 0.46;
+    float tip = 1.0 - up * up - at.x / 0.46, side = 1.0 - away * away - abs(beyond), body = leaflet(at, vec2(0.0, 0.34), vec2(0.44, 0.22), 0.0);
+    float vein = min(at.x * 1.6, abs(beyond) * 0.35 + step(0.95, at.x));
+    shade = (0.66 + 0.36 * smoothstep(0.10, 0.80, at.y)) * (1.0 + 0.26 * (1.0 - smoothstep(0.03, 0.12, vein)));
+    return max(max(tip * 0.44, side * 0.34), body * 0.44);
+}
 float inside() {
     shade = 1.0;
+    spot = 0.0;
+    if (on.z > 0.05 && on.z < 0.35) return inside_other(vec2(abs(on.x), on.y));
     if (on.z < 0.5) {
         // Broad above its middle, pointed at its tip, and dark where others hang over it
         float after = clamp((on.y - 0.40) / 0.60, 0.0, 1.0), aside = abs(on.x);
@@ -171,11 +217,32 @@ float inside() {
         shade = 0.70 + 0.38 * smoothstep(-0.8, 0.5, furrow);
         return 1.0 - on.y - 0.03 * sin(on.x * 13.0 + on.w * 40.0) - 0.03;
     }
-    return 1.0 - length(on.xy);
+    float far = length(on.xy);
+    if (on.z < 2.5) return 1.0 - far;
+    if (on.z < 5.5) {
+        // Petals are darker towards the heart, and where one of them meets the next.
+        float five = step(on.z, 4.5), petal = abs(cos(atan(on.y, on.x + 0.0001) * mix(4.0, 2.5, five) + on.w * 9.0));
+        spot = 1.0 - smoothstep(0.20, 0.32, far);
+        shade = mix((0.60 + 0.46 * smoothstep(0.20, 0.85, far)) * (0.66 + 0.34 * smoothstep(0.0, 0.55, petal)), 1.0, spot);
+        return mix(0.42, 0.66, five) + mix(0.58, 0.34, five) * sqrt(petal) - far;
+    }
+    if (on.z < 6.5) {
+        // Spines stand in stars on its crest.
+        vec2 star = vec2(on.x * 1.9, (fract(on.y * 2.7 + on.w) - 0.5) * 4.6);
+        float rays = abs(cos(atan(star.y, star.x + 0.0001) * 2.5 + 0.8));
+        spot = smoothstep(0.0, 0.45, 0.35 + 1.25 * rays * rays * rays * rays - length(star));
+        shade = mix(1.0 - 0.62 * on.x * on.x, 1.0, spot);
+        return 1.0;
+    }
+    // A stave is round, with fibres along it.
+    float fibre = sin(on.x * 6.0 + sin(on.y * 2.5 + on.w * 30.0) * 1.1 + on.w * 19.0);
+    shade = (1.06 - 0.34 * on.x * on.x) * (0.88 + 0.16 * fibre);
+    return 1.0 - abs(on.x);
 }
 )";
 
 constexpr const char* kPlantFull = R"(
+varying vec3 heart;
 varying vec3 lamps;
 varying vec4 from;
 varying vec3 toward;
@@ -187,9 +254,10 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec3 normal = normalize(facing.xyz), way = normalize(from.xyz), back = reflect(-normalize(toward), normal), colour = tint.rgb * shade;
-    float open = facing.w * shade, key = mix(open, 1.0, 0.2) * (1.0 - 0.75 * Shaded.x) * from.w, wet = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : 0.0;
-    dull = Ambient * open + Key * (max(dot(normal, KeyFrom), 0.0) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
+    vec3 normal = normalize(facing.xyz), way = normalize(from.xyz), back = reflect(-normalize(toward), normal), colour = mix(tint.rgb, heart, spot) * shade;
+    float open = facing.w * shade, key = mix(open, 1.0, 0.2) * (1.0 - 0.75 * Shaded.x) * from.w;
+    float wet = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
+    dull = Ambient * (open * Strength.z) + Key * (max(dot(normal, KeyFrom), 0.0) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
     shine = Key * (narrow(dot(back, KeyShine), 26.0) * key) + lamps * narrow(dot(back, way), 16.0);
     if (Night.z > 0.0 && on.z < 1.5) {
         // Water stands on it: a second, small and hard light in the first one.
@@ -205,12 +273,17 @@ void main() {
 )";
 
 // For their pictures (plant_page.h)
+// The pictures of plants have the colours of their area already (tone_shaders.h), so that the scene need not find them for every pixel.
+constexpr const char* kInItsArea = R"(
+vec4 in_its_area(vec4 pixel) { return vec4(toned(pixel.rgb, vec3(0.65, 1.15, 1.0)), pixel.a); }
+)";
 constexpr const char* kPlantPlain = R"(
+varying vec3 heart;
 varying vec3 shed;
 uniform vec3 Wet;        // how wet they are, and from where one sees them: the cosine and the sine of the angle
 void main() {
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
-    vec3 lit = tint.rgb * shed * shade * shade;
+    vec3 lit = mix(tint.rgb, heart, spot) * shed * shade * shade;
     if (Wet.x > 0.0 && on.z < 1.5) {
         // They show the sky, most of it where one looks along a leaf, and the moon.
         vec3 normal = normalize(facing.xyz), eye = vec3(0.0, Wet.zy), back = reflect(-eye, normal);
@@ -218,7 +291,7 @@ void main() {
         float seen = Ambient.r * 0.7 * (0.08 + 1.1 * along * along) + Key.r * (narrow(moon, 26.0) + 2.5 * narrow(moon, 240.0));
         lit = lit * (1.0 - 0.22 * Wet.x * open) + seen * 0.6 * open * open * Wet.x * Strength.x;
     }
-    gl_FragColor = shown(shoulder(lit), there);
+    gl_FragColor = in_its_area(shown(shoulder(lit), there));
 }
 )";
 
@@ -234,7 +307,7 @@ varying vec4 dark;
 void main() {
     vec3 at = place();
     float tall = at.z - Floor + high * 1.15;
-    on = vec4(across, along, shape, own);
+    on = vec4(across, along, shape + form * 0.1, own);
     if (shape < 0.5) on.xy *= vec2(1.25, 1.06);
     if (shape > 1.5) on.y = along * 2.0 - 1.0;
     tint = vec4(shape > 1.5 ? 20.0 : 3.0);
@@ -260,7 +333,7 @@ void main() { gl_FragColor = dark * clamp(inside() * tint.a + 0.5, 0.0, 1.0); }
 constexpr const char* kPlantMirroredVertex = R"(
 uniform vec3 Lean;
 uniform float Floor;
-uniform vec4 Colours[32];
+uniform vec4 Colours[60];
 varying vec4 on;
 varying vec4 tint;
 varying vec4 facing;
@@ -268,11 +341,12 @@ void main() {
     vec3 at = place();
     at.z = Floor * 2.0 - at.z;
     at -= Lean * high;
-    on = vec4(across, along, shape, own);
+    on = vec4(across, along, shape + form * 0.1, own);
     if (shape < 0.5) on.xy *= vec2(1.25, 1.06);
     if (shape > 1.5) on.y = along * 2.0 - 1.0;
     int first = int(colours + 0.5) * 4;
-    tint = vec4(mix(Colours[first].rgb, Colours[first + 1].rgb, own) * (shape > 1.5 ? 0.5 : 1.0), Colours[first].a * (shape > 1.5 ? 8.0 : 1.0));
+    bool hollow = shape > 1.5 && shape < 2.5;
+    tint = vec4(mix(Colours[first].rgb, Colours[first + 1].rgb, own) * (hollow ? 0.5 : 1.0), Colours[first].a * (hollow ? 8.0 : 1.0));
     facing = vec4(normal, light);
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
 }

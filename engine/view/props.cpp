@@ -60,8 +60,17 @@ int Props::tiles_to_edge(int column, int row, int across, int down) const {
     }
 }
 
-// Roofs climb from all sides, slowest from the front where their pictures show the slope.
+double Props::Roof::rise(double at_x, double at_y) const {
+    const double in = std::min(at_y - back, front - at_y);
+    return (gable ? (at_x < left || at_x > right ? -1.0 : in) : std::min({in, at_x - left, right - at_x})) * kRoofPitch;
+}
+
+// Those of houses are known. All others climb from all sides, slowest from the front where their pictures show the slope.
 double Props::rise_of_roof(int column, int row) const {
+    constexpr int kFront = 2;  // rows of tiles, by which its picture is higher up
+    double high = -1;
+    for (const Roof& roof : roofs) high = std::max(high, roof.rise(x + column * kTile, y + (row + kFront) * kTile));
+    if (high >= 0) return high;
     const double left = tiles_to_edge(column, row, -1, 0) / 2.0, right = tiles_to_edge(column, row, 1, 0) / 2.0;
     const double back = tiles_to_edge(column, row, 0, -1), front = tiles_to_edge(column, row, 0, 1) / 3.0;
     return std::min({left, right, back, front, 1.0}) * kRoofRise;
@@ -71,7 +80,7 @@ double Props::rise_of_roof(int column, int row) const {
 // hidden, as in the flat picture.
 const Piece* Props::piece_at(int plane, int column, int row, int& left, int& top) const {
     const PropCell& here = cell(plane, column, row);
-    if (!here.whole) return nullptr;
+    if (!here.whole || !here.prop.piece) return nullptr;  // stakes and bridges are built in another way
     const Piece& piece = kPieceTable[here.prop.piece - 1];
     left = column - here.prop.at % piece.width;
     top = row - here.prop.at / piece.width;
@@ -120,6 +129,15 @@ bool Props::find_spot(double at_x, double at_y, bool lower, Spot& spot) const {
     const double end = y + foot_of(plane, column, row) * kTile - prop.gap;
     spot = {end, base, end, end, 0, false, prop.shape == Prop::kFront};
     return true;
+}
+
+bool Props::has_shape(ThingShape shape, double left, double foot, bool lower) const {
+    const double across = (left - x) / kTile, down = (foot - y) / kTile;
+    const int column = static_cast<int>(across), row = static_cast<int>(down) - 1;
+    if (shape == ThingShape::kNone || across != column || down != row + 1) return false;
+    int first = 0, top = 0;
+    const Piece* const piece = piece_at(lower ? kLower : kUpper, column, row, first, top);
+    return piece && piece->shape == shape && first == column && top + piece->height == row + 1;
 }
 
 bool Props::find_roof(double at_x, double at_y, Spot& spot) const {

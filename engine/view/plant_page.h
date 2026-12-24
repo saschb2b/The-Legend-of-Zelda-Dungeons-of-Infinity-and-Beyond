@@ -3,8 +3,9 @@
 //
 // Each kind of plant is drawn here once with all of its leaves (plants.h), as the camera sees it. The scene shows that on a net of a few
 // quads. The wind moves the corners of the net as it moves the boughs, and the light on them is worked out for the crown as a whole. What
-// makes each leaf lighter or darker than the crown lies in the picture. Below them lie the pictures of the meadow (meadow_pictures.h). So all
-// that grows is drawn with one shader and one canvas, and a whole forest with its grass goes to the graphics processor at once.
+// makes each leaf lighter or darker than the crown lies in the picture, and so do the colours of the area. Below them lie the pictures of the
+// meadow (meadow_pictures.h). So all that grows is drawn with one shader and one canvas, and a whole forest with its grass goes to the
+// graphics processor at once.
 #pragma once
 
 #include <vector>
@@ -34,7 +35,7 @@ public:
     void put_cells() const;
 
 private:
-    void draw_plant(const std::vector<Corner>& corners, PlantColours kind, int variant, const Tree& tree);
+    void draw_plant(const std::vector<Corner>& corners, PlantPicture picture, int variant, const Tree& tree);
     void draw_meadow();
 
     Graphics& graphics_;
@@ -42,6 +43,7 @@ private:
     int canvas_ = 0;
     Density density_;
     float wet_ = 0;
+    int floor_ = -1;
     PlantSight sight_;
 };
 

@@ -153,6 +153,11 @@ bool Effects::watch_sparkle(Sight& sight) {
     if (sight.age > 0) return false;
     Particle star = on(sight, sight.instance->x, sight.instance->y);
     star.depth.row = 4;
+    if (sight.rests) {
+        // What is left of a piece of ice. There are many of them.
+        for (int i = many(2); i > 0; i--) add_frost(star);
+        return false;
+    }
     star.up = 0.05f;
     add_glint(star, between(2.6f, 4.8f), static_cast<int>(between(14, 24)), kStarBlue);
     add_flash(star, 5, 14, kStarBlue, 0.16f);
@@ -210,7 +215,7 @@ bool Effects::watch_sword_beam(Sight& sight) {
     star.depth.row = 3;
     show(star);
     if (now(sight, 2)) {
-        star.shape = Particle::kSquare;
+        star.shape = Particle::kGrain;
         star.size = between(0.35f, 0.6f);
         star.across = around(0, 0.25f);
         star.up = around(0, 0.25f);

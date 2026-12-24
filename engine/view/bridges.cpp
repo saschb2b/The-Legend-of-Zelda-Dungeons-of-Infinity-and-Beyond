@@ -1,0 +1,242 @@
+#include "view/bridges.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/cells.h"
+#include "view/chance.h"
+#include "view/models.h"
+#include "view/paint_box.h"
+#include "view/solids.h"
+#include "view/village_models.h"
+
+namespace beyond {
+
+namespace {
+
+using Paint = Modeller::Paint;
+using Knot = Modeller::Knot;
+using Box = PaintBox;
+constexpr double kPi = 3.14159265358979323846;
+
+constexpr int tile_number(int column, int row) { return row * Sheet::kColumns + column; }
+// Where the sheet has the stakes of a bank: one at a corner, two one behind the other, and two side by side.
+constexpr int kCorner = tile_number(113, 34), kBehind = tile_number(113, 35), kBeside = tile_number(113, 36);
+// The parts of a bridge from west to east, and then those of one from north to south
+constexpr int kAcross = 26, kAlong = 30, kTop = 76;
+constexpr int kLastColumn = 29, kLastRow = 79;
+
+constexpr double kBoardHigh = 1.1, kBoardThick = 4.6;  // of the boards over the ground, and how thick their ends look over the water
+constexpr double kRailHigh = 8.6, kPostHigh = 12.4;
+
+Paint wood(PaintBox::Colour colour, double light = 1, uint8_t flags = 0) { return painted(colour, Matter::kWood, light, 0.75, flags); }
+
+PropCell& cell_of(Props& props, int plane, int column, int row) {
+    return props.cells[static_cast<size_t>((plane * props.height + row) * props.width + column)];
+}
+bool is_stake(int tile) { return tile == kCorner || tile == kBehind || tile == kBeside; }
+// The tile of a bridge that lies there, or 0. Where a bank ends, its last stake lies below that.
+int bridge_tile(const PropCell& cell) {
+    if (cell.prop.shape != Prop::kBuilt) return 0;
+    return is_stake(cell.tile) ? is_stake(cell.decor) ? 0 : cell.decor : cell.tile;
+}
+
+// What one bridge or one piece of a bank is made with.
+class BridgeMaker {
+public:
+    BridgeMaker(PropBuilder& builder, const Props& props, int plane, bool fine)
+        : builder_(builder), props_(props), fine_(fine), low_(plane == Props::kLower), group_(low_ ? Props::kOnLower : Props::kOnUpper) {}
+    void make(const Bridge& bridge);
+    void add_stakes(int column, int row, int tile);
+
+private:
+    double floor() const { return low_ ? kLowerFloor : 0; }
+    template <typename Model>
+    void put(double x, double y, double order, double light, Model&& model);
+    void add_boards(const Bridge& bridge);
+    void add_rail(const Bridge& bridge, double from, double to, double beside, int which);
+    void add_stake(double x, double y, double thick, double high);
+
+    PropBuilder& builder_;
+    const Props& props_;
+    const bool fine_, low_;
+    const int group_;
+};
+
+// Builds something whose own room begins there. `order` is where it comes among what stands.
+template <typename Model>
+void BridgeMaker::put(double x, double y, double order, double light, Model&& model) {
+    std::vector<Corner> corners;
+    ModelSpace space = space_on_floor(x, y, floor(), 0, 0);
+    space.light = light;
+    Modeller to(space, fine_, corners);
+    model(to);
+    builder_.add_body({group_, builder_.row_of(order), PropBuilder::kBodyTurn, order, x}, corners);
+}
+
+// No two of them are as wide or as long, and some have been replaced. All lie on the ground, so that whoever walks there throws his shadow on them.
+void BridgeMaker::add_boards(const Bridge& bridge) {
+    const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile, wide = bridge.columns * kTile, deep = bridge.rows * kTile;
+    const int seed = static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 161) * 4096);
+    put(x, y, y + 1, 0.94, [&](Modeller& to) {
+        const double from = bridge.along ? 7 : 8.4, till = bridge.along ? wide - 7 : deep - 2.6;  // across the way
+        const double length = bridge.along ? deep - 1.4 : wide;
+        const Paint dark = wood(Box::kHollow, 1, kLies);
+        if (bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
+        else to.block({0.6, from + 1.4, 0}, {length - 0.6, till - 1.4, 0.5}, 0.1, dark);
+        double at = 0.2;
+        for (int i = 0; at < length - 1; i++) {
+            const double rest = length - at, size = rest < 7.6 ? rest : 4.7 + 1.7 * chance(seed, i, 162), own = chance(seed, i, 163);
+            const double back = from - 1.1 * chance(seed, i, 164), front = till + (bridge.along ? 1.1 : 0.7) * chance(seed, i, 165), high = kBoardHigh - 0.45 * chance(seed, i, 166);
+            const PaintBox::Colour colour = own < 0.14 ? Box::kStraw : own < 0.5 ? Box::kTan : Box::kBrown;
+            const double light = (own < 0.14 ? 0.80 : own < 0.5 ? 0.80 : 0.92) + 0.14 * chance(seed, i, 167);
+            if (bridge.along) {
+                to.block({back, at + 0.2, 0.2}, {front, at + size - 0.2, high}, 0.45, wood(colour, light, kLies));
+            } else {
+                // One sees their ends over the water.
+                to.block({at + 0.2, back, high - kBoardThick}, {at + size - 0.2, front, high}, 0.5, wood(colour, light, kLies | kGrownUp));
+            }
+            at += size;
+        }
+    });
+}
+
+// Posts with a log between each two of them. `beside` is its line, from the west or the north.
+void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, double beside, int which) {
+    const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
+    const int count = std::max(static_cast<int>(std::lround((to_end - from) / 17)), 1), seed = static_cast<int>(chance(static_cast<int>(x) + which, static_cast<int>(y), 169) * 4096);
+    const auto at = [&](double part) { return from + (to_end - from) * part / count; };
+    const Paint log = wood(Box::kStraw, 0.92, bridge.along ? kGrownUp : 0), crack = wood(Box::kBark);
+    const auto post = [&](Modeller& to, double post_x, double post_y, int i) {
+        const bool last = (i == 0 && bridge.begins) || (i == count && bridge.ends);
+        add_post(to, post_x, post_y, kPostHigh + (last ? 2.2 : 0) - 0.9 * chance(seed, i, 170));
+    };
+    for (int i = 0; i <= count; i++) {
+        const double here = at(i), sag = 0.7 * chance(seed, i, 171), aside = chance(seed, i, 172) - 0.5;
+        // Of one that goes south, each piece has its own place among those who pass.
+        const double order = bridge.along ? y + here + 1 : y + beside + 1;
+        put(x, y, order, 0.72, [&](Modeller& to) {
+            const auto rail = [&](double begin, double end) {
+                std::vector<Knot> knots;
+                for (int k = 0; k <= 4; k++) {
+                    const double part = k / 4.0, bent = std::sin(kPi * part), way = begin + (end - begin) * part;
+                    const double thick = 1.55 + 0.25 * bent, high = kRailHigh - sag * bent;
+                    knots.push_back({bridge.along ? Vector{beside + aside * bent, way, high} : Vector{way, beside + aside * bent * 0.5, high}, thick});
+                }
+                to.rod(knots, log);
+                if (fine_ && !bridge.along) to.rod({{{begin + 4, beside + 1.4, kRailHigh + 0.5}, 0.14}, {{begin + 8, beside + 1.6, kRailHigh - sag}, 0.26}, {{begin + 12, beside + 1.4, kRailHigh + 0.2}, 0.14}}, crack);
+            };
+            // Beyond the edge of the room the next one goes on.
+            if (bridge.along) {
+                if (i > 0) rail(at(i - 1) + 3, here - 1);
+                else if (!bridge.begins) rail(here - 8, here - 1);
+                post(to, beside, here, i);
+                if (i == count && !bridge.ends) rail(here + 3, here + 8);
+            } else {
+                if (i == 0 && !bridge.begins) rail(here - 8, here);
+                if (i < count) rail(here, at(i + 1));
+                else if (!bridge.ends) rail(here, here + 8);
+                post(to, here, beside + 0.8, i);
+            }
+        });
+        const double foot_x = bridge.along ? x + beside : x + here, foot_y = bridge.along ? y + here : y + beside;
+        builder_.add_foot(builder_.row_of(foot_y + 1), foot_x, foot_y + 0.6, floor(), 5.4, 3.8, 170, true);
+    }
+}
+
+void BridgeMaker::make(const Bridge& bridge) {
+    const double wide = bridge.columns * kTile, deep = bridge.rows * kTile, x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
+    add_boards(bridge);
+    if (bridge.along) {
+        const double from = bridge.begins ? 9 : 4, to = bridge.ends ? deep - 4 : deep - 4;
+        add_rail(bridge, from, to, 6, 0);
+        add_rail(bridge, from, to, wide - 6, 1);
+        // The water is dark below it.
+        for (double at = 4; at < deep; at += 8) {
+            for (const double side : {2.0, wide - 2}) builder_.add_foot(builder_.row_of(y + 1), x + side, y + at, floor(), 8, 7, 200, false);
+        }
+    } else {
+        const double from = bridge.begins ? 5 : 3, to = bridge.ends ? wide - 5 : wide - 3;
+        add_rail(bridge, from, to, 11.4, 0);
+        add_rail(bridge, from, to, deep - 5.6, 1);
+        for (double at = 4; at < wide; at += 8) builder_.add_foot(builder_.row_of(y + 1), x + at, y + deep + 2, floor(), 7, 6, 230, false);
+    }
+}
+
+// The front half of a round stake and its cut end. Nobody sees more of it.
+void BridgeMaker::add_stake(double x, double y, double thick, double high) {
+    const int seed_x = static_cast<int>(x), seed_y = static_cast<int>(y);
+    const double own = chance(seed_x, seed_y, 173), lean = 1.1 * chance(seed_x, seed_y, 174) - 0.55, top = high + 2.4 * chance(seed_x, seed_y, 175) - 1.2;
+    const double light = 0.66 + 0.26 * own;
+    put(x, y, y, 0.70, [&](Modeller& to) {
+        const int columns = fine_ ? 6 : 3;
+        const auto around = [&](double across, double radius, double z) {
+            const double angle = kPi * (1.06 - 1.12 * across);
+            return Vector{std::cos(angle) * radius + lean * z / top, std::sin(angle) * radius * 0.95, z};
+        };
+        to.surface(columns, 2, painted(own < 0.6 ? Box::kOlive : Box::kBrown, Matter::kWood, light, 0.35, kGrownUp), [&](double across, double below) {
+            return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - 1.1 : -5);
+        });
+        // Its end has weathered, and is no longer level.
+        to.surface(columns, 2, painted(own < 0.3 ? Box::kStraw : Box::kTan, Matter::kWood, 0.72 + 0.24 * chance(seed_x, seed_y, 176), 1), [&](double across, double below) {
+            const double angle = kPi * (1.06 - 1.12 * across), side = std::cos(angle), deep = std::sin(angle) * (2 * below - 1);
+            return Vector{side * thick * 0.88 + lean, deep * thick * 0.84, top + 0.35 * side * (own - 0.5) + (std::fabs(below - 0.5) < 0.1 ? 0.35 : 0)};
+        });
+    });
+}
+
+void BridgeMaker::add_stakes(int column, int row, int tile) {
+    const double x = props_.x + column * kTile, y = props_.y + row * kTile;
+    if (tile == kBeside) {
+        for (const double aside : {2.0, 6.0}) add_stake(x + aside, y + 5.4, 2.15, 4.2);
+    } else if (tile == kBehind) {
+        for (const double down : {3.4, 7.4}) add_stake(x + 4, y + down, 2.4, 4.0);
+    } else {
+        add_stake(x + 4, y + 5.6, 3.2, 6.4);
+    }
+    builder_.add_foot(builder_.row_of(y + 6), x + 4, y + 5.4, floor(), 6, 4.4, 150, false);
+}
+
+}  // namespace
+
+std::vector<Bridge> find_bridges(const Props& props, int plane) {
+    std::vector<Bridge> bridges;
+    const auto tile_at = [&](int column, int row) { return bridge_tile(props.cell(plane, column, row)); };
+    const auto is_there = [&](int column, int row) { return tile_at(column, row) != 0; };
+    for (int row = 0; row < props.height; row++) {
+        for (int column = 0; column < props.width; column++) {
+            if (!is_there(column, row) || is_there(column - 1, row) || is_there(column, row - 1)) continue;
+            Bridge bridge;
+            bridge.left = column;
+            bridge.top = row;
+            while (is_there(column + bridge.columns, row)) bridge.columns++;
+            while (is_there(column, row + bridge.rows)) bridge.rows++;
+            const int first = tile_at(column, row), last = tile_at(column + bridge.columns - 1, row + bridge.rows - 1);
+            bridge.along = first % Sheet::kColumns >= kAlong;
+            bridge.begins = bridge.along ? first / Sheet::kColumns == kTop : first % Sheet::kColumns == kAcross;
+            bridge.ends = bridge.along ? last / Sheet::kColumns == kLastRow : last % Sheet::kColumns == kLastColumn;
+            if (bridge.columns >= 4 && bridge.rows >= 4) bridges.push_back(bridge);
+        }
+    }
+    return bridges;
+}
+
+void build_bridges(PropBuilder& builder, Props& props, bool fine) {
+    for (const int plane : {Props::kLower, Props::kUpper}) {
+        BridgeMaker maker(builder, props, plane, fine);
+        for (const Bridge& bridge : find_bridges(props, plane)) {
+            maker.make(bridge);
+            for (int at = 0; at < bridge.columns * bridge.rows; at++) cell_of(props, plane, bridge.left + at % bridge.columns, bridge.top + at / bridge.columns).whole = true;
+        }
+        for (int row = 0; row < props.height; row++) {
+            for (int column = 0; column < props.width; column++) {
+                PropCell& cell = cell_of(props, plane, column, row);
+                if (cell.prop.shape != Prop::kBuilt || cell.whole || !is_stake(cell.tile)) continue;
+                cell.whole = true;
+                maker.add_stakes(column, row, cell.tile);
+            }
+        }
+    }
+}
+
+}  // namespace beyond

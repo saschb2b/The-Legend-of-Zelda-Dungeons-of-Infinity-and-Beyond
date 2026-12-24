@@ -42,23 +42,26 @@ public:
     std::vector<Door> all_doors() const;  // the game sends the things in a room to sleep when the player leaves it
     std::vector<Door> holes() const;      // that somebody has blown into the castle's wall. No room is built after them
     std::vector<Rectangle> falls() const;
+    std::vector<Rectangle> ponds() const;  // water that is a thing and no tile
     const TileMapThing* find_map(int map) const;  // RoomTiles::Map. nullptr if the game has not made it yet
 
 private:
     // The game's own names for what this reads.
     struct Known {
         explicit Known(Names& names);
-        Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width;
+        Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width, high;
         Name kind, sort, passage, status, floor, opened, light;
         Name maps[RoomTiles::kMaps];
     };
+    template <typename Take>
+    void each_of(int object, Take&& take) const;  // also those that sleep
     const Value* global(Name name) const;
     const Value* room_data(int index) const;
     bool read_door(Instance& instance, Door& door) const;
 
     World& world_;
     const Known known_;
-    const int waterfall_, door_, wall_door_;  // objects, or -1
+    const int waterfall_, pond_, door_, wall_door_;  // objects, or -1
 };
 
 }  // namespace beyond

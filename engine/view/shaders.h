@@ -32,6 +32,7 @@ constexpr const char* kDerivatives = "#ifdef GL_OES_standard_derivatives\n#exten
 // pixel of the target. `at` counts the pixels of the canvas, and so does the result.
 constexpr const char* kSharp = R"(
 uniform vec4 Canvas;    // 1 / its size, and how many pixels of the target show one of it
+uniform float Fine;     // 1 if it is finer than the pixels that `at` counts, so that nobody sees them
 vec2 sharp_at(vec2 at, vec2 many) {
     vec2 seam = floor(at + 0.5);
     return seam + clamp((at - seam) * many, -0.5, 0.5);
@@ -45,7 +46,7 @@ vec2 shown_by(vec2 at) {
 #endif
     return Canvas.zw;
 }
-vec2 sharp(vec2 at) { return sharp_at(at, shown_by(at)); }
+vec2 sharp(vec2 at) { return mix(sharp_at(at, shown_by(at)), at, Fine); }
 )";
 
 // Pictures of made_pictures.h. All of them go on past their edges. The fine structures, grass, pebbles and what lies on the ground are
@@ -114,27 +115,32 @@ vec3 dull_light(vec3 at, vec3 normal, float open, float key, float wrap) {
 )";
 // The same and what a surface throws towards the eye, for every pixel.
 constexpr const char* kShining = R"(
-vec3 dull, shine;
+vec3 dull = vec3(0.0), shine = vec3(0.0);
+// Between walls (floor_light_shaders.h): how much they keep of each lamp's light, what the floor throws back, and in alpha how much light comes from everywhere
+vec4 kept_first = vec4(0.0), kept_second = vec4(0.0), thrown = vec4(0.0, 0.0, 0.0, 1.0);
 float narrow(float turned, float power) { turned = clamp(turned, 0.0, 1.0); return turned / (power - power * turned + turned); }
+void add_lamp(vec4 lamp, vec3 colour, float arrives, vec3 at, vec3 normal, vec3 back, vec3 how) {
+    vec3 way = lamp.xyz - at;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
+    part *= part * arrives;
+    way /= far;
+    dull += colour * (part * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2));
+    shine += colour * (part * how.y * narrow(dot(back, way), how.x));
+}
 void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sharp, float wrap) {
     vec3 back = reflect(normalize(at - EyeAt), normal);
-    float power = 3.0 + 110.0 * sharp * sharp * sharp, seen = smoothstep(0.25, 0.55, open);
-    dull = Ambient * open + Key * (max(dot(normal, KeyFrom), 0.0) * key);
-    shine = Key * (narrow(dot(back, KeyShine), power) * key) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
-    for (int i = 0; i < 8; i++) {
-        if (LampColour[i].a <= 0.0) {
-            if (i > 3) break;
-            continue;
-        }
-        vec3 way = LampAt[i].xyz - at;
-        float far = max(length(way), 1.0), near = far * LampAt[i].w, part = max(1.0 - near * near, 0.0);
-        part *= part;
+    float power = 3.0 + 110.0 * sharp * sharp * sharp;
+    vec3 how = vec3(power, smoothstep(0.25, 0.55, open), wrap);
+    dull = Ambient * (open * thrown.a) + thrown.rgb + Key * (max(dot(normal, KeyFrom), 0.0) * key);
+    shine = Key * (narrow(dot(back, KeyShine), power) * key) + Ambient * (0.16 * Strength.z * open * thrown.a * smoothstep(0.2, 1.0, back.z));
+    for (int i = 0; i < 4; i++) {
         // Two lamps share a channel of the shadows.
-        if (i == 0 || i == 2) part *= 1.0 - shadow.x;
-        else if (i < 4) part *= 1.0 - shadow.y;
-        way /= far;
-        dull += LampColour[i].rgb * (part * (max((dot(normal, way) + wrap) / (1.0 + wrap), 0.0) * 0.8 + 0.2));
-        shine += LampColour[i].rgb * (part * seen * narrow(dot(back, way), power));
+        float dark = i == 0 || i == 2 ? shadow.x : shadow.y;
+        if (LampColour[i].a > 0.0) add_lamp(LampAt[i], LampColour[i].rgb, (1.0 - dark) * (1.0 - kept_first[i]), at, normal, back, how);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (LampColour[i + 4].a <= 0.0) break;
+        add_lamp(LampAt[i + 4], LampColour[i + 4].rgb, 1.0 - kept_second[i], at, normal, back, how);
     }
 }
 // Metal has bands of light and dark, and its shine has its own colour.

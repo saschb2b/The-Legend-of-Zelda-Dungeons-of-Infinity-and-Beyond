@@ -15,45 +15,59 @@ void Glows::draw(const Frame& frame, Where where) {
     for (const Glow& glow : frame.stage.glows) {
         const Place& at = glow.at;
         const Where place = !lies(glow) ? kInAir : at.z < kLowerFloor / 2 ? kOnLowerFloor : kOnUpperFloor;
-        if (glow.on < 0 && place == where) draw(frame, glow, lies(glow) ? frame.camera.ground(at.z) : frame.camera.standing({at.y, at.z, at.y, at.y}));
+        if (!glow.on && place == where) draw(frame, glow, lies(glow) ? frame.camera.ground(at.z) : frame.camera.standing({at.y, at.z, at.y, at.y}));
     }
 }
 
 void Glows::draw_over(const Frame& frame, const Stand& stand) {
-    constexpr double kNear = 48;  // there may be more than one of its kind
     for (const Glow& glow : frame.stage.glows) {
-        if (glow.on < 0 || glow.on != stand.object || std::hypot(glow.at.x - stand.x, glow.at.y - stand.y) > kNear) continue;
-        draw(frame, glow, frame.camera.standing(stand.spot));
+        const Place& at = glow.at;
+        if (glow.on && glow.on == stand.instance) draw(frame, glow, frame.camera.standing(stand.form ? Spot{at.y, at.z, at.y, at.y} : stand.spot));
     }
 }
 
+bool Glows::has(const Frame& frame, const Stand& stand) {
+    const std::vector<Glow>& glows = frame.stage.glows;
+    return stand.instance && std::any_of(glows.begin(), glows.end(), [&](const Glow& glow) { return glow.on == stand.instance; });
+}
+
 void Glows::draw(const Frame& frame, const Glow& glow, const Matrix& view) {
-    const Place& at = glow.at;
-    const bool is_carpet = glow.shape == Glow::kCarpet;
+    Place at = glow.at;
+    at.y -= glow.over;
+    const bool is_carpet = glow.shape == Glow::kCarpet, shows_floor = is_carpet || glow.shape == Glow::kHole;
     graphics_.set_shader(shaders_[ShaderSet::kGlow]);
     graphics_.set_matrix(Graphics::kView, view);
     graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
     graphics_.set_matrix(Graphics::kWorld, {});
     // Light on a floor makes that brighter, and shows what lies there. A canvas can only double it at a time.
-    graphics_.set_blend_factors(is_carpet ? 9 : 2, is_carpet ? 2 : 4, 1, 2);
-    const int times = is_carpet ? std::max(static_cast<int>(std::ceil(std::max({glow.colour.red, glow.colour.green, glow.colour.blue}))), 1) : 1;
-    put(graphics_, "Kind", {static_cast<float>(glow.shape), frame.time, glow.high, 0});
+    graphics_.set_blend_factors(shows_floor ? 9 : 2, shows_floor ? 2 : 4, 1, 2);
+    const int times = shows_floor ? std::max(static_cast<int>(std::ceil(std::max({glow.colour.red, glow.colour.green, glow.colour.blue}))), 1) : 1;
+    const bool is_column = glow.shape == Glow::kShaft || glow.shape == Glow::kRise;
+    put(graphics_, "Kind", {static_cast<float>(glow.shape), frame.time, glow.high, is_column ? glow.wide / glow.high : glow.aside ? 1.0f : 0.0f});
     put(graphics_, "Shine", glow.colour * (1 / static_cast<float>(times)));
-    const bool is_round = glow.shape == Glow::kPool || glow.shape == Glow::kRing || glow.shape == Glow::kRays || glow.shape == Glow::kSpark;
+    const bool is_round = !is_column && !is_carpet && glow.shape != Glow::kInside;
     const float left = at.x - glow.wide, right = at.x + glow.wide;
-    if (is_carpet) put_shadows(frame, glow, {left, at.y, right, at.y + glow.high});
+    if (is_carpet) put_shadows(frame, glow);
     const int texture = graphics_.plain().texture;
     for (int i = 0; i < times; i++) {
-        if (is_round) put_picture(graphics_, texture, {left, at.y - glow.wide, right, at.y + glow.wide});
-        else if (!is_carpet) put_picture(graphics_, texture, {left, at.y - glow.high, right, at.y});
-        else if (glow.high > 0) put_picture(graphics_, texture, {left, at.y, right, at.y + glow.high});
-        else put_part(graphics_, texture, {left, at.y + glow.high, right, at.y}, {0, 1, 1, 0});
+        if (is_carpet) lay_carpet(glow);
+        else put_picture(graphics_, texture, {left, at.y - (is_round ? glow.wide : glow.high), right, at.y + (is_round ? glow.wide : 0)});
     }
     graphics_.set_shader(-1);
 }
 
-// The shadows of the lamp that is the same light. `around` is where the glow lies, from its foot on.
-void Glows::put_shadows(const Frame& frame, const Glow& glow, const Rectangle& around) {
+// Its picture begins at the opening, whichever way that leads.
+void Glows::lay_carpet(const Glow& glow) {
+    constexpr float kCorners[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
+    for (int i = 0; i < 4; i++) {
+        const float across = (kCorners[i][0] * 2 - 1) * glow.wide, away = kCorners[i][1] * glow.high;
+        corner[i] = {glow.at.x + (glow.aside ? away : across), glow.at.y + (glow.aside ? across : away), 0xffffffff, kCorners[i][0], kCorners[i][1]};
+    }
+}
+
+// The shadows of the lamp that is the same light.
+void Glows::put_shadows(const Frame& frame, const Glow& glow) {
     float channels[2] = {};
     const auto light = std::find_if(frame.stage.lights.begin(), frame.stage.lights.end(), [&](const Stage::Light& one) { return one.name == glow.light; });
     for (int i = 0; shadows_ && light != frame.stage.lights.end() && i < Lamps::kShadows; i++) {
@@ -62,12 +76,14 @@ void Glows::put_shadows(const Frame& frame, const Glow& glow, const Rectangle& a
         const Lamps& lamps = frame.lighting.lamps();
         if (lamp.x == light->lamp.x && lamp.y == light->lamp.y) channels[i % 2] = lamps.shadow(i) * (1 - lamps.shadow((i + 2) % Lamps::kShadows));
     }
-    const FloorPair::Mapping on = FloorPair::mapping(frame.atlas, glow.at.z > kLowerFloor / 2);
-    const float across = on.numbers[2], down = on.numbers[3];
+    const bool upper = glow.at.z > kLowerFloor / 2;
+    const FloorPair::Mapping on = shadows_ ? shadows_->mapping(frame.atlas, upper) : FloorPair::mapping(frame.atlas, upper);
+    const float across = on.numbers[2], down = on.numbers[3], wide = 2 * glow.wide;
+    const float left = glow.at.x - (glow.aside ? 0 : glow.wide), top = glow.at.y - (glow.aside ? glow.wide : 0);
     put(graphics_, "Cast", channels);
-    put(graphics_, "OnFloor", {on.numbers[0] + around.left * across, on.numbers[1] + around.top * down, (around.right - around.left) * across,
-                               (around.bottom - around.top) * down});
-    if (shadows_) put_texture(graphics_, "Shadow", shadows_, Graphics::kFiltered);
+    put(graphics_, "OnFloor", {on.numbers[0] + left * across, on.numbers[1] + top * down, (glow.aside ? glow.high : wide) * across,
+                               (glow.aside ? wide : glow.high) * down});
+    if (shadows_) put_texture(graphics_, "Shadow", shadows_->canvas(), Graphics::kFiltered);
 }
 
 }  // namespace beyond

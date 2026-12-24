@@ -21,6 +21,8 @@ public:
         double dark = 0;       // how much of the light from above is missing
         bool shines = false;   // whether what is drawn as a flame does
         bool faces_away = false;  // turned to the north, like the inner side of battlements in the south
+        int kinds = 1;         // so many pictures lie side by side in it, and every stone of the battlements has another one
+        int again = 0;         // after so many pixels it begins anew, for cone()
     };
 
     // Everything lies in a row of a group, like the pieces of the game's scenery.

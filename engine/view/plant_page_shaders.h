@@ -6,7 +6,7 @@ namespace beyond {
 
 // Where a corner of a net lies in the picture of its plant.
 constexpr const char* kPlantNet = R"(
-uniform vec4 Cells[3];   // of every kind: the first variant and the size of one on the canvas, from 0 to 1
+uniform vec4 Cells[11];  // of every kind: the first variant and the size of one on the canvas, from 0 to 1
 vec2 seen_at() {
     vec4 cell = Cells[int(colours + 0.5)];
     return cell.xy + vec2(floor(own * 64.0 + 0.5) + across * 0.5 + 0.5, along) * cell.zw;
@@ -30,17 +30,19 @@ varying vec3 ground;     // of a blade: its root on that canvas, and 1
 void show_card() {
     vec3 at = unfold(Lean), root = in_Position + vec3(at.x - in_Position.x, 0.0, 2.0), tint = vec3(1.0 + 0.20 * sheen * corner.y);
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
-    float which = floor((-1.0 - in_TextureCoord.y) * 0.5), open = in_Colour.g;
+    float which = floor((-1.0 - in_TextureCoord.y) * 0.5), open = in_Colour.g * Strength.z;
     // In the rain flowers are half closed.
     if (kind > 0.5 && kind < 1.5 && Rain > 0.5) which += Cards[1].w;
     float row = floor((which + 0.5) / Cards[1].z);
     on = Cards[0].xy + vec2(which - row * Cards[1].z, row) * Cards[0].zw + vec2(corner.x * 0.5 + 0.5, 1.0 - corner.y) * Cards[1].xy;
-    // All pictures of grass have the same green.
-    if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) tint *= mix(vec3(0.55, 0.83, 1.06), vec3(1.45, 1.17, 0.94), in_Colour.r);
+    // All pictures of grass have the same green, also those of dry grass.
+    if (spread.z > 1.5) tint *= mix(vec3(1.75, 0.87, 0.98), vec3(1.72, 1.02, 1.10), in_Colour.r);
+    else if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) tint *= mix(vec3(0.55, 0.83, 1.06), vec3(1.45, 1.17, 0.94), in_Colour.r);
 #ifndef SMALL
-    ground = vec3(OnFloor.xy + root.xy * OnFloor.zw, Level);
+    // Where a room is dark, only the picture of a floor knows how far its light reaches. There a card finds that of the lamps itself.
+    ground = vec3(OnFloor.xy + root.xy * OnFloor.zw, Level * step(0.5, Strength.z));
     shed = tint * (2.5 * open);
-    if (Level > 0.5) return;
+    if (ground.z > 0.5) return;
 #endif
     shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35));
 }
@@ -55,7 +57,7 @@ void main() {
     // The picture has its own light already, which is that of a day. Too little of it is left between its leaves at night. A gust that turns
     // them over makes them pale.
     float known = (Drawn.w + max(dot(normal, Drawn.xyz), 0.0)) * (1.0 - 0.22 * Night.z);
-    shed = limited(dull_light(at, normal, 1.0, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
+    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
 #ifndef SMALL
     ground = vec3(0.0);
 #endif
@@ -119,7 +121,7 @@ void main() {
 constexpr const char* kMeadowPictureFragment = R"(
 void main() {
     vec4 seen = drawn();
-    gl_FragColor = shown(seen.rgb, seen.a);
+    gl_FragColor = in_its_area(shown(seen.rgb, seen.a));
 }
 )";
 

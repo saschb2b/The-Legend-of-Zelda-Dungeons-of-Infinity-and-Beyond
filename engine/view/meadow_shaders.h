@@ -15,10 +15,10 @@ uniform vec3 Walker;     // where the player walks
 #ifdef FULL
 uniform vec3 Steps[12];  // where he has walked, the last place first, and how much the grass still lies there (trail.h)
 #endif
-vec4 spread;             // across a card and up, both in its own measure, and its colour from 0 to 1 and number
-vec4 sizes;              // half its width and its length in pixels, how far its tip is aside, and its kind with its count of blades
-float kind, count, number, sheen;
-vec2 corner;             // from -1 to 1 across, and from 0 to 1 up
+vec4 spread = vec4(0.0); // across a card and up, both in its own measure, and its colour from 0 to 1 and number
+vec4 sizes = vec4(0.0);  // half its width and its length in pixels, how far its tip is aside, and its kind with its count of blades
+float kind = 0.0, count = 0.0, number = 0.0, sheen = 0.0;
+vec2 corner = vec2(0.0); // from -1 to 1 across, and from 0 to 1 up
 // How far its tip is from the place above its root
 vec2 bent(float lean) {
     vec2 root = in_Position.xy, way = root - Walker.xy;
@@ -59,19 +59,26 @@ vec3 unfold(vec3 up) {
     number = size / 63.0;
     corner = vec2(turn > 0.5 && turn < 2.5 ? 1.0 : -1.0, turn > 1.5 ? 1.0 : 0.0);
     spread = vec4(corner, in_Colour.r, number);
+    // Dry grass has the shape of fresh grass, and colours of its own.
+    if (kind > 6.5) {
+        kind = 0.0;
+        spread.z += 2.0;
+    }
     sizes = vec4(wide, high, 0.0, kind * 8.0 + shape);
     vec3 at = in_Position;
-    if (kind > 4.5) {
+    if (kind > 4.5 && kind < 5.5) {
         // It lies on the ground.
         sheen = 0.0;
         spread.y = corner.y * 2.0 - 1.0;
-        float way = number * 6.28;
+        // Stones and moss keep their light side where it is.
+        float way = shape > 3.5 ? 0.0 : number * 6.28;
         vec2 there = vec2(spread.x * wide, spread.y * high * 0.5);
         return at + vec3(there.x * cos(way) - there.y * sin(way), there.x * sin(way) + there.y * cos(way), 0.2);
     }
     if (kind > 3.5) {
         sheen = 0.0;
-        return at + vec3(corner.x * wide, 0.0, 0.0) + up * (corner.y * high);
+        // Whoever steps on a stump comes after it.
+        return at + vec3(corner.x * wide, kind > 5.5 ? 7.0 : 0.0, 0.0) + up * (corner.y * high);
     }
     float lean = (floor(in_Colour.b * 255.0 + 0.5) - 128.0) / 16.0;
     vec2 to = bent(lean);
@@ -105,7 +112,7 @@ void main() {
     card = sizes;
     vec3 root = in_Position + vec3(at.x - in_Position.x, 0.0, 2.0);
     float open = in_Colour.g;
-    air = vec4(open, sheen, root.xy);
+    air = vec4(open * Strength.z, sheen, root.xy);  // in a dark room there is only the light of lamps
     ground = vec4(OnFloor.xy + root.xy * OnFloor.zw, 0.0, 0.0);
     vec3 normal = vec3(0.0, 0.30, 0.954), sum = vec3(0.0);
     vec2 share = vec2(0.0);
@@ -131,7 +138,8 @@ varying vec4 on;
 varying vec4 card;
 uniform vec4 Canvas;     // the last two: how many pixels of the target show one of the game
 uniform float Rain;
-float glint;             // where a wet blade shows the sky
+float glint = 0.0;       // where a wet blade shows the sky
+float glows = 0.0;       // light of its own
 float random(float which) { return fract(sin(which * 12.9898 + on.w * 78.233) * 437.5453); }
 // One of the blades of a card. `seen` says where on it that is: along it, across it from -1 to 1, and its own number.
 float blade(float which, float count, out vec3 seen) {
@@ -147,12 +155,16 @@ float blade(float which, float count, out vec3 seen) {
 }
 vec3 colour_of(vec3 seen, float hue) {
     vec3 root = mix(vec3(0.05, 0.24, 0.15), vec3(0.12, 0.33, 0.11), hue), tip = mix(vec3(0.24, 0.63, 0.36), vec3(0.67, 0.90, 0.36), hue);
+    if (hue > 1.5) {
+        root = mix(vec3(0.24, 0.19, 0.09), vec3(0.30, 0.27, 0.11), hue - 2.0);
+        tip = mix(vec3(0.80, 0.66, 0.36), vec3(0.78, 0.78, 0.40), hue - 2.0);
+    }
     float up = seen.x;
     // It is folded along its middle, and one half lies in the light.
     return mix(root, tip, up * (0.45 + 0.55 * up)) * ((0.86 + 0.26 * seen.z) * (1.0 + 0.13 * clamp(seen.y * -4.0, -1.0, 1.0)));
 }
 vec4 blades(float count) {
-    float up = on.y, hue = clamp(on.z, 0.0, 1.0);
+    float up = on.y, hue = on.z > 1.5 ? on.z : clamp(on.z, 0.0, 1.0);
     vec3 first, second;
     float place = ((on.x - card.z * (up * up - up)) / (card.x * (1.0 + 0.28 * up * up)) * 0.5 + 0.5) * count, number = clamp(floor(place), 0.0, count - 1.0);
     float there = blade(number, count, first);
@@ -199,17 +211,74 @@ vec4 frond() {
     colour *= (0.72 + 0.36 * tooth) * (1.0 + 0.35 * (1.0 - smoothstep(0.1, 0.35, abs(aside))));
     return vec4(colour, clamp((max(wide * (0.30 + 0.75 * tooth), 0.22 * (1.0 - up)) - abs(aside)) * Canvas.z + 0.5, 0.0, 1.0));
 }
+// A cap on its stem. Those of the mines have pale spots and shine a little by themselves.
 vec4 mushroom() {
-    vec2 cap = vec2(on.x, (on.y - 0.52) / 0.48);
-    float size = card.x * Canvas.z, there = clamp(min(1.0 - length(cap), cap.y + 0.16) * size + 0.5, 0.0, 1.0);
-    vec3 top = mix(vec3(0.44, 0.27, 0.17), vec3(0.74, 0.58, 0.40), on.z);
-    vec3 colour = top * (0.70 + 0.45 * smoothstep(1.2, 0.0, length(cap - vec2(-0.30, 0.65))));
-    float stalk = clamp((0.30 - 0.06 * on.y - abs(on.x)) * size + 0.5, 0.0, 1.0);
-    vec3 stem = vec3(0.78, 0.72, 0.60) * (0.62 + 0.38 * smoothstep(0.55, 0.0, on.y)) * (1.0 - 0.35 * smoothstep(-0.2, 0.3, on.x));
+    float size = card.x * Canvas.z, which = card.w - 32.0;
+    if (which < 0.5) {
+        vec2 cap = vec2(on.x, (on.y - 0.52) / 0.48);
+        float there = clamp(min(1.0 - length(cap), cap.y + 0.16) * size + 0.5, 0.0, 1.0);
+        vec3 top = mix(vec3(0.44, 0.27, 0.17), vec3(0.74, 0.58, 0.40), on.z);
+        vec3 colour = top * (0.70 + 0.45 * smoothstep(1.2, 0.0, length(cap - vec2(-0.30, 0.65))));
+        float stalk = clamp((0.30 - 0.06 * on.y - abs(on.x)) * size + 0.5, 0.0, 1.0);
+        vec3 stem = vec3(0.78, 0.72, 0.60) * (0.62 + 0.38 * smoothstep(0.55, 0.0, on.y)) * (1.0 - 0.35 * smoothstep(-0.2, 0.3, on.x));
+        return vec4(mix(stem, colour, there), max(there, stalk));
+    }
+    vec3 dark = which < 1.5 ? vec3(0.52, 0.22, 0.24) : which < 2.5 ? vec3(0.54, 0.20, 0.12) : which < 3.5 ? vec3(0.38, 0.38, 0.12) : vec3(0.01, 0.40, 0.42);
+    vec3 light = which < 1.5 ? vec3(0.92, 0.62, 0.45) : which < 2.5 ? vec3(1.00, 0.70, 0.28) : which < 3.5 ? vec3(0.88, 0.92, 0.30) : vec3(0.50, 0.98, 0.88);
+    // Its rim hangs a little lower than its widest place.
+    vec2 cap = vec2(on.x, (on.y - 0.58) / (on.y > 0.58 ? 0.42 : 0.22));
+    float far = length(cap), there = clamp((1.0 - far) * size * 0.8 + 0.5, 0.0, 1.0);
+    vec3 colour = mix(light, dark, smoothstep(0.10, 1.45, length(cap - vec2(-0.34, 0.52)))) * (1.0 - 0.30 * smoothstep(0.72, 1.0, far) * step(on.y, 0.62));
+    for (int i = 0; i < 4; i++) {
+        float turn = float(i) * 1.7 + on.w * 6.0, away = 0.30 + 0.38 * fract(on.w * 7.0 + float(i) * 0.37);
+        vec2 spot = (vec2(on.x, (on.y - 0.62) / 0.36) - vec2(cos(turn), sin(turn) * 0.8) * away) / vec2(1.0 - 0.5 * away * abs(cos(turn)), 0.8);
+        colour = mix(colour, mix(colour, vec3(1.0, 0.97, 0.88), 0.62), smoothstep(0.17, 0.10, length(spot)));
+    }
+    glows = there * 0.32;
+    float stalk = clamp((0.36 - 0.14 * on.y - abs(on.x)) * size + 0.5, 0.0, 1.0) * clamp((on.y - 0.02 - 0.05 * on.x * on.x) * card.y * Canvas.z + 0.5, 0.0, 1.0);
+    vec3 stem = mix(vec3(0.66, 0.50, 0.48), light, 0.12) * (0.44 + 0.60 * smoothstep(0.42, 0.05, on.y)) * (1.0 - 0.40 * smoothstep(-0.25, 0.35, on.x));
     return vec4(mix(stem, colour, there), max(there, stalk));
+}
+// A stone, lit from the upper left like all drawings, and its shade on the ground
+vec4 pebble() {
+    float size = card.x * Canvas.z, turn = atan(on.y, on.x + 0.0001), tone = on.z * 4.0, light = fract(tone);
+    float edge = 0.74 * (1.0 + 0.07 * sin(turn * 2.0 + on.w * 23.0) + 0.05 * sin(turn * 3.0 + on.w * 41.0) + 0.03 * sin(turn * 5.0 + on.w * 67.0));
+    vec2 at = on.xy / edge;
+    float far = length(at), there = clamp((1.0 - far) * edge * size + 0.5, 0.0, 1.0);
+    // Large ones have a few faces.
+    float faces = smoothstep(2.5, 5.0, card.x) * (0.5 - abs(fract(on.x * 0.9 + on.y * 1.3 + 0.35 * sin(on.y * 4.0 + on.w * 30.0)) - 0.5)), round = sqrt(max(1.0 - far * far, 0.0));
+    float lit = clamp(0.34 + 0.34 * round - dot(at, vec2(0.30, 0.44)) + 0.5 * faces - 0.12 * smoothstep(0.2, 0.9, at.y), 0.0, 1.0);
+    vec3 dark = tone < 1.0 ? vec3(0.27, 0.18, 0.09) : tone < 2.0 ? vec3(0.21, 0.18, 0.17) : tone < 3.0 ? vec3(0.13, 0.27, 0.25) : vec3(0.15, 0.16, 0.24);
+    vec3 bright = tone < 1.0 ? vec3(0.76, 0.60, 0.36) : tone < 2.0 ? vec3(0.66, 0.60, 0.52) : tone < 3.0 ? vec3(0.62, 0.82, 0.68) : vec3(0.58, 0.60, 0.72);
+    vec3 colour = mix(dark, bright, lit) * (0.86 + 0.24 * light);
+    float shade = 0.55 * (1.0 - smoothstep(0.55, 1.0, length(on.xy - vec2(0.16, 0.20))));
+    return vec4(mix(vec3(0.05, 0.03, 0.05), colour, there), max(there, shade));
+}
+// A cushion of moss: fresh, deep green, slimy, dry, from the sea or pale (MeadowCard::Moss)
+vec4 moss() {
+    float size = card.x * Canvas.z, turn = atan(on.y, on.x + 0.0001), far = length(on.xy), tone = on.z * 6.0, light = fract(tone), slimy = step(2.0, tone) * step(tone, 3.0);
+    float edge = 0.76 + 0.11 * sin(turn * 3.0 + on.w * 31.0) + 0.07 * sin(turn * 5.0 + on.w * 17.0) + 0.05 * sin(turn * 9.0 + on.w * 53.0);
+    vec2 at = on.xy * card.x;
+    float tufts = sin(at.x * 5.3 + 1.7 * sin(at.y * 2.9 + on.w * 11.0)) * sin(at.y * 6.1 + 1.9 * sin(at.x * 2.3 + on.w * 29.0));
+    tufts *= 1.0 - 0.8 * slimy;
+    float lit = clamp(0.46 + 0.26 * tufts - 0.55 * dot(on.xy, vec2(0.45, 0.60)), 0.0, 1.0);
+    vec3 dark = tone < 1.0 ? vec3(0.09, 0.17, 0.07) : tone < 2.0 ? vec3(0.06, 0.11, 0.06) : tone < 3.0 ? vec3(0.06, 0.17, 0.08) : tone < 4.0 ? vec3(0.21, 0.17, 0.08) : tone < 5.0 ? vec3(0.02, 0.16, 0.16) : vec3(0.22, 0.20, 0.15);
+    vec3 cool = tone < 1.0 ? vec3(0.32, 0.50, 0.18) : tone < 2.0 ? vec3(0.21, 0.33, 0.15) : tone < 3.0 ? vec3(0.17, 0.32, 0.15) : tone < 4.0 ? vec3(0.48, 0.42, 0.20) : tone < 5.0 ? vec3(0.13, 0.46, 0.42) : vec3(0.50, 0.48, 0.37);
+    vec3 warm = tone < 1.0 ? vec3(0.55, 0.58, 0.22) : tone < 2.0 ? vec3(0.33, 0.42, 0.20) : tone < 3.0 ? vec3(0.31, 0.46, 0.20) : tone < 4.0 ? vec3(0.65, 0.56, 0.28) : tone < 5.0 ? vec3(0.34, 0.62, 0.50) : vec3(0.66, 0.63, 0.50);
+    vec3 colour = mix(dark, mix(cool, warm, light * light), lit);
+    colour += vec3(0.22, 0.28, 0.20) * (slimy * smoothstep(0.24, 0.10, length((on.xy - vec2(-0.24, -0.30)) * vec2(0.8, 1.6))));
+    return vec4(colour, clamp((edge - far + 0.10 * tufts) * size + 0.5, 0.0, 1.0));
 }
 vec4 lying() {
     float size = card.x * Canvas.z, along = on.y;
+    if (card.w > 44.5) return moss();
+    if (card.w > 43.5) return pebble();
+    if (card.w > 41.5) {
+        // A leaf of a bush, or a petal
+        float green = step(card.w, 42.5), beside = mix(sqrt(max(1.0 - along * along, 0.0)) * (0.80 - 0.20 * along), (1.0 - along * along) * (0.92 - 0.25 * along), green);
+        vec3 tint = mix(mix(vec3(0.54, 0.41, 0.70), vec3(0.74, 0.72, 0.95), on.z), mix(vec3(0.10, 0.38, 0.13), vec3(0.34, 0.66, 0.26), on.z), green);
+        return vec4(tint * (0.80 + 0.26 * smoothstep(0.02, 0.16, abs(on.x)) + 0.14 * along), clamp((beside - abs(on.x)) * size + 0.5, 0.0, 1.0));
+    }
     if (card.w > 40.5) {
         // A twig with a fork
         float aside = min(abs(on.x - 0.25 * sin(along * 3.0)), max(abs(on.x - 0.1 - 0.9 * along), -along * 4.0));
@@ -219,15 +288,29 @@ vec4 lying() {
     vec3 colour = on.z < 0.4 ? vec3(0.48, 0.30, 0.14) : on.z < 0.7 ? vec3(0.66, 0.47, 0.18) : vec3(0.40, 0.45, 0.16);
     return vec4(colour * (0.82 + 0.24 * smoothstep(0.02, 0.14, abs(on.x)) + 0.12 * along), clamp(edge * size + 0.5, 0.0, 1.0));
 }
+// What is left of a bush: a cut with rings, and bark below it
+vec4 stump() {
+    float size = card.x * Canvas.z, aside = on.x / 0.94;
+    vec2 cut = vec2(aside, (on.y - 0.62) / 0.36);
+    float far = length(cut), there = clamp((1.0 - far) * 0.60 * size + 0.5, 0.0, 1.0), wobble = 0.05 * sin(atan(cut.y, cut.x + 0.0001) * 3.0 + on.w * 6.0);
+    vec3 wood = mix(vec3(0.52, 0.40, 0.24), vec3(0.72, 0.60, 0.40), smoothstep(-0.5, 0.5, sin((far + wobble) * 17.0)));
+    wood = mix(wood, vec3(0.34, 0.25, 0.14), smoothstep(0.76, 0.88, far));
+    vec3 bark = vec3(0.36, 0.26, 0.15) * (0.55 + 0.35 * sin(aside * 11.0 + on.w * 9.0) * sin(aside * 5.0)) * (1.05 - 0.45 * aside);
+    float round = sqrt(max(1.0 - aside * aside, 0.0)), side = min(on.y - (0.26 - 0.24 * round), 0.62 - on.y);
+    side = clamp(min(side * card.y, (1.0 - abs(aside)) * card.x) * Canvas.z + 0.5, 0.0, 1.0);
+    return vec4(mix(bark, wood, there), max(there, side));
+}
 vec4 drawn() {
     float kind = floor(card.w / 8.0 + 0.01), count = card.w - kind * 8.0 + 1.0;
     glint = 0.0;
+    glows = 0.0;
     if (kind < 0.5) return blades(floor(count + 0.5));
     if (kind < 1.5) return petals();
     if (kind < 2.5) return clover();
     if (kind < 3.5) return frond();
     if (kind < 4.5) return mushroom();
-    return lying();
+    if (kind < 5.5) return lying();
+    return stump();
 }
 )";
 
@@ -249,14 +332,14 @@ void main() {
         return;
     }
     float up = clamp(on.y, 0.0, 1.0);
-    vec3 colour = seen.rgb * (1.0 + 0.20 * air.y * up);
+    vec3 colour = toned(seen.rgb, vec3(1.0)) * (1.0 + 0.20 * air.y * up);
     vec4 dark = texture2D(Shadow, ground.xy) * Level;
-    float key = let_through(shed.a * (1.0 - 0.94 * dark.a), air.zw, 1.0, Time) * moonlight(air.zw);
+    float key = let_through(shed.a * (1.0 - 0.94 * dark.a), air.zw, Time) * moonlight(air.zw);
     vec3 much = Ambient * (air.x * (1.0 - 0.30 * dark.a)) + Key * key + shed.rgb * (1.0 - dot(ground.zw, dark.gb));
     much = limited(much * (1.0 - 0.45 * dark.r));
     // Wet blades show the sky, most of all while they lean.
     colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * Rain * min(0.35 + 0.5 * air.y, 1.0));
-    gl_FragColor = shown(shoulder(colour * much), seen.a);
+    gl_FragColor = shown(shoulder(colour * (much + glows)), seen.a);
 }
 )";
 

@@ -1,6 +1,6 @@
 // Water, blood and lava. This view takes the shape of the game's own tiles of them and finds how far every place in it is from the shore.
 // Water lies on a floor, whose relief paints its surface and the bed below it (water_shaders.h). Lava is drawn before the lower floor and
-// shines through where that is open. Only the smallest quality shows the tiles themselves.
+// shines through where that is open. The tiles themselves are never seen.
 //
 // The canvas shows more of the room than the picture, so it stays as it is until the camera has gone some way.
 #pragma once
@@ -23,14 +23,12 @@ struct LiquidLook {
     float shallow[4];  // that near the shore, and how clear it is
     float web[4];      // the light on its bed, and how much there is of it
     float stream[4];   // so far it runs in a step to the east and to the south, how rough it is, and how much foam it has
-    float bed[4];      // whether stones and plants lie on it, and whether its edge is of hewn stone
+    float bed[4];      // whether stones and plants lie on it, whether its edge is of hewn stone, and how soon one loses sight of it
     float on;          // how much brighter it is than the floor around it where the room is dark
 };
 // Every place has a water of its own, also that of the title, which is on no floor of the game.
 constexpr int kTitlePlace = -1;
 const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors);
-// What the game's own tiles are multiplied with to have those colours. For the smallest quality, which shows them.
-Colour tint_of(Liquid tiles, const LiquidLook& look);
 
 class Water {
 public:

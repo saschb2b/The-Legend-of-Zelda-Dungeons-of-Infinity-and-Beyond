@@ -17,7 +17,9 @@ struct Atlas {
     // over the player.
     enum Place { kLower, kUpper, kHigher, kRoof, kScenery, kOverhead, kPlaces };
 
-    // One pixel of the canvas is one of the game.
+    // They are measured in pixels of the game, and so many of the canvas are one of these across and down. In a room that is 1. What is drawn
+    // for more of them is read without sharp edges between them (view/shaders.h).
+    float fine = 1;
     static constexpr int kWidth = 352, kHeight = 304;  // of each picture
     static constexpr int kLeft = 48, kTop = 56;        // margins
     static constexpr int kColumns = 3, kRows = 2;
@@ -27,7 +29,9 @@ struct Atlas {
     static constexpr int kRampart = kColumns * kWidth - RampartStones::kWidth;
     // And below these the pictures of all things that are solid (solid_things.h).
     static constexpr int kCells = kRoofsTop + WallStones::kHeight, kCellsHeight = 120;
-    static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kCells + kCellsHeight;
+    // At last the colours of what is built for the village (paint_box.h).
+    static constexpr int kPaints = kCells + kCellsHeight, kPaintsHeight = 8;
+    static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kPaints + kPaintsHeight;
 
     float x = 0, y = 0;  // the upper left corner of that part of the room
     // What the pictures of light and shadow on the floors show, as seen from straight above. In the game that is the same part. A place

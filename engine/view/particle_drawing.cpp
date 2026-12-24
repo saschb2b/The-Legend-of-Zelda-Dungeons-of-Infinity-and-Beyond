@@ -6,6 +6,7 @@
 
 #include "view/figure_light.h"
 #include "view/shader_tools.h"
+#include "view/stage.h"
 
 namespace beyond {
 
@@ -13,7 +14,8 @@ namespace {
 
 constexpr float kAside = 40;      // so far beside the picture nothing is drawn any more
 constexpr double kTogether = 6;   // rows. What is no further apart is drawn at once
-constexpr float kShapes = 16;     // that the shader can tell apart
+constexpr float kShapes = 16;     // that the shader can tell apart,
+constexpr int kStreak = 13;       // and one of them
 constexpr float kBright = 0.8f;   // what the scene keeps of a colour, see shown() in shaders.h
 
 // Light goes through smoke, so it takes less of its colour.
@@ -36,6 +38,7 @@ uint32_t ParticleDrawing::colour_of(const Particle& particle) const {
         constexpr float kShade = 0.25f;
         Colour light = light_on(frame_->lighting, frame_->camera, particle.x, particle.y, particle.z, kShade).on_all_sides();
         if (particle.shape == Particle::kPuff) light = calmed(light);
+        light = light * frame_->lighting.shown_at(particle.x, particle.y);
         colour = {colour.red * light.red, colour.green * light.green, colour.blue * light.blue};
     }
     return packed(colour * kBright, particle.there() * particle.strength);
@@ -54,6 +57,7 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
         if (particle.age > 0) add(particle);
     }
     for (const Particle& particle : shown) add(particle);
+    for (const Particle& particle : frame.stage.sparks) add(particle);
     for (const Piece& piece : pieces) add_piece(piece);
     order_.resize(quads_.size());
     for (size_t i = 0; i < order_.size(); i++) order_[i] = static_cast<int>(i);
@@ -67,12 +71,15 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
 
 // What one is, for the shader (particle_shaders.h).
 void ParticleDrawing::add_soft(const Particle& particle, float x, float y, float size, uint32_t colour) {
-    constexpr int kCode[Particle::kShapes] = {0, 0, 8, 0, 1, 2, 9, 3, 4, 0, 6, 5, 3};
+    constexpr int kCode[Particle::kShapes] = {11, 10, 8, 0, 1, 2, 9, 15, 3, 4, kStreak, 6, 5, 3, 12};
+    constexpr int kMote = 14;
     const bool on_floor = particle.shape >= Particle::kRing;
+    const int code = particle.shape == Particle::kGrain && particle.light == Particle::kShines ? kMote : kCode[particle.shape];
     const float turns = particle.turn / 6.2832f;
-    const float part = particle.shape == Particle::kStone ? turns - std::floor(turns) : std::clamp(particle.shape == Particle::kBlaze ? particle.torn : particle.part(), 0.0f, 1.0f);
-    const float eighths = std::round(std::clamp(particle.size, 0.5f, 120.0f) * 8), age = std::round(part * 255);
-    const float u = 2 * (static_cast<float>(kCode[particle.shape]) + kShapes * age), v = 2 * (static_cast<float>(particle.seed % 64) + 64 * eighths);
+    const bool has_state = particle.shape == Particle::kBlaze || particle.shape == Particle::kIce;
+    const float part = particle.shape == Particle::kStone ? turns - std::floor(turns) : std::clamp(has_state ? particle.torn : particle.part(), 0.0f, 1.0f);
+    const float eighths = std::round(std::clamp(particle.size, 0.125f, 120.0f) * 8), age = std::round(part * 255);
+    const float u = 2 * (static_cast<float>(code) + kShapes * age), v = 2 * (static_cast<float>(particle.seed % 64) + 64 * eighths);
     const Vertex corners[4] = {{x - size, y - size, colour, u, v}, {x + size, y - size, colour, u + 1, v},
                                {x + size, y + size, colour, u + 1, v + 1}, {x - size, y + size, colour, u, v + 1}};
     if (on_floor) {
@@ -82,21 +89,25 @@ void ParticleDrawing::add_soft(const Particle& particle, float x, float y, float
         std::copy(corners, corners + 4, quad.corners);
         return;
     }
+    std::copy(corners, corners + 4, add_quad(particle, particle.shape <= Particle::kStone ? kHard : kSoft).corners);
+}
+
+ParticleDrawing::Quad& ParticleDrawing::add_quad(const Particle& particle, Kind kind) {
     Quad& quad = quads_.emplace_back();
     quad.part = part_of(particle.depth.level, particle.depth.tall);
     quad.row = particle.y + particle.depth.row;
-    quad.kind = kSoft;
-    quad.texture = plain_;
-    std::copy(corners, corners + 4, quad.corners);
+    quad.kind = kind;
+    return quad;
 }
 
 // Its shadow, which is wider and fainter the higher it flies.
 void ParticleDrawing::add_shade(const Particle& particle) {
-    constexpr float kShade = 7, kSlant = 0.22f, kFar = 50;
+    constexpr float kShade = 7, kSlant = 0.22f, kFar = 34;
     const float high = particle.z - particle.under;
     if (high < -1 || high > kFar) return;
-    const float size = particle.size * 1.15f + 0.4f + high * 0.035f, x = particle.x + high * kSlant, y = particle.y + particle.size * 0.35f;
-    const uint32_t colour = packed({}, particle.there() * particle.shades * (1 - high / kFar));
+    const float size = particle.size * 1.05f + 0.3f + high * 0.03f, x = particle.x + high * kSlant, y = particle.y + particle.size * 0.35f;
+    const float near = 1 - high / kFar;
+    const uint32_t colour = packed({}, particle.there() * particle.shades * near * near);
     const float u = 2 * kShade, v = 2 * 64 * std::round(size * 8);
     FloorQuad& quad = floor_.emplace_back();
     quad.part = part_of(particle.depth.level, particle.depth.tall);
@@ -106,27 +117,44 @@ void ParticleDrawing::add_shade(const Particle& particle) {
     std::copy(corners, corners + 4, quad.corners);
 }
 
-// It turns with its tip, and over its length. Then its pale lower side is seen. What passes close to the eye is not sharp.
-void ParticleDrawing::add_leaf(const Particle& particle, float x, float y, float near, uint32_t colour) {
-    constexpr float kSharp = 1.12f, kBlurs = 1.1f, kNarrowest = 0.3f, kLying = 0.92f;
+// What turns with its tip, and over its length. Then the other side of it is seen: a leaf is pale there, and a shard dark. A leaf that
+// passes close to the eye is not sharp.
+void ParticleDrawing::add_turning(const Particle& particle, float x, float y, float near, uint32_t colour) {
+    constexpr float kSharp = 1.12f, kBlurs = 1.1f, kNarrowest = 0.3f, kLying = 0.92f, kHalf = 128;
+    const bool is_leaf = particle.shape == Particle::kLeaf;
     const float turned = std::cos(particle.flips * static_cast<float>(particle.age) + static_cast<float>(particle.seed));
     const float over = particle.rests ? std::copysign(kLying, turned) : turned;
     const float half = particle.size * near, size = half + near, narrow = std::max(std::fabs(over), kNarrowest);
-    const float cosine = std::cos(particle.turn) * size, sine = std::sin(particle.turn) * size;
-    const float blur = std::round(std::clamp((near - kSharp) * kBlurs, 0.0f, 1.0f) * 127) + (over < 0 ? 128 : 0);
-    const float eighths = std::round(std::clamp(particle.size, 0.5f, 120.0f) * 8);
-    const float u = 2 * (6 + kShapes * blur), v = 2 * (static_cast<float>(particle.seed % 64) + 64 * eighths);
-    Quad& quad = quads_.emplace_back();
-    quad.part = part_of(particle.depth.level, particle.depth.tall);
-    quad.row = particle.y + particle.depth.row;
-    quad.kind = kSoft;
-    quad.texture = plain_;
+    const float cosine = std::cos(particle.turn) * size, sine = std::sin(particle.turn) * size, turns = particle.turn / 6.2832f;
+    const float blur = std::round(std::clamp((near - kSharp) * kBlurs, 0.0f, 1.0f) * (kHalf - 1));
+    const float state = (is_leaf ? blur : std::floor((turns - std::floor(turns)) * kHalf)) + (over < 0 ? kHalf : 0);
+    const float eighths = std::round(std::clamp(particle.size, 0.125f, 120.0f) * 8);
+    const float u = 2 * ((is_leaf ? 6.0f : 10.0f) + kShapes * state), v = 2 * (static_cast<float>(particle.seed % 64) + 64 * eighths);
+    Quad& quad = add_quad(particle, is_leaf ? kSoft : kHard);
     constexpr float kAround[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
     for (int i = 0; i < 4; i++) {
         const float across = kAround[i][0], down = kAround[i][1] * narrow;
         quad.corners[i] = {x + across * cosine - down * sine, y + across * sine + down * cosine, colour,
                            u + (kAround[i][0] + 1) / 2, v + (kAround[i][1] + 1) / 2};
     }
+}
+
+// Its tail is where it was some steps ago, and there it ends in nothing. One that hardly moves is round.
+void ParticleDrawing::add_streak(const Particle& particle, float x, float y, float half, uint32_t colour) {
+    constexpr float kSteps = 2.4f, kSoftEdge = 0.6f, kCovers = 255;
+    const TiltedCamera::Point from = frame_->camera.project(particle.x - particle.across * kSteps, particle.y - particle.down * kSteps, particle.z - particle.up * kSteps);
+    const float wide = half + kSoftEdge, behind_x = x - static_cast<float>(from.x), behind_y = y - static_cast<float>(from.y), length = std::hypot(behind_x, behind_y);
+    const float across = length > 0.01f ? behind_x / length : 1, down = length > 0.01f ? behind_y / length : 0;
+    const float tail = std::max(length, wide), far = std::min((tail + wide) / wide, 15.0f);
+    const float u = 2 * (kStreak + (particle.light == Particle::kShines ? 0 : kShapes * kCovers)), v = 2 * (std::round(far * 4) + 64 * 8);
+    const auto corner = [&](float along, float side, float right, float below) {
+        return Vertex{x + across * along - down * side, y + down * along + across * side, colour, u + right, v + below};
+    };
+    Quad& quad = add_quad(particle, kHard);
+    quad.corners[0] = corner(-tail, -wide, 0, 0);
+    quad.corners[1] = corner(wide, -wide, 1, 0);
+    quad.corners[2] = corner(wide, wide, 1, 1);
+    quad.corners[3] = corner(-tail, wide, 0, 1);
 }
 
 void ParticleDrawing::add(const Particle& particle) {
@@ -142,63 +170,15 @@ void ParticleDrawing::add(const Particle& particle) {
         add_soft(particle, particle.x, particle.y, particle.size + 1, colour);
         return;
     }
-    if (particle.shape == Particle::kLeaf) return add_leaf(particle, x, y, near, colour);
-    if (particle.shape != Particle::kSquare && particle.shape != Particle::kPiece && particle.shape != Particle::kStreak) {
-        add_soft(particle, x, y, half + near, colour);
-        return;
-    }
-
-    Quad quad;
-    quad.part = part_of(particle.depth.level, particle.depth.tall);
-    quad.row = particle.y + particle.depth.row;
-    quad.texture = plain_;
-    // Without a shader every colour is multiplied with its alpha here. What shines has none then.
-    const float much = static_cast<float>(colour >> 24) / 255;
-    const auto times = [&](float by, float alpha) {
-        const auto part = [&](int shift) { return static_cast<uint32_t>(std::lround(static_cast<float>(colour >> shift & 255) * much * by)) << shift; };
-        return part(0) | part(8) | part(16) | (particle.light == Particle::kShines ? 0 : static_cast<uint32_t>(std::lround(much * alpha * 255)) << 24);
-    };
-    if (particle.shape == Particle::kStreak) {
-        // Its tail is where it was some steps ago, and there it ends in nothing.
-        constexpr float kSteps = 2.4f;
-        const TiltedCamera::Point tail = camera.project(particle.x - particle.across * kSteps, particle.y - particle.down * kSteps, particle.z - particle.up * kSteps);
-        float across = x - static_cast<float>(tail.x), down = y - static_cast<float>(tail.y);
-        const float length = std::max(std::hypot(across, down), 0.01f);
-        across *= half / length;
-        down *= half / length;
-        const float from_x = static_cast<float>(tail.x), from_y = static_cast<float>(tail.y);
-        quad.corners[0] = {from_x + down, from_y - across, times(0, 0), u_, v_};
-        quad.corners[1] = {x + down, y - across, times(1, 1), u_, v_};
-        quad.corners[2] = {x - down, y + across, times(1, 1), u_, v_};
-        quad.corners[3] = {from_x - down, from_y + across, times(0, 0), u_, v_};
-        quads_.push_back(quad);
-        return;
-    }
-    const bool cut = particle.shape == Particle::kPiece;
-    const float cosine = std::cos(particle.turn) * half, sine = std::sin(particle.turn) * half, tall = cut ? particle.cut.tall : 1;
-    // It shows its edge now and then, but never becomes a line.
-    const float side = std::cos(particle.flips * static_cast<float>(particle.age)), over = std::copysign(0.35f + 0.65f * std::fabs(side), side);
-    const float u = cut ? particle.cut.u : u_, v = cut ? particle.cut.v : v_;
-    const float wide = cut ? particle.cut.wide : 0, high = cut ? particle.cut.high : 0;
-    if (cut) quad.texture = particle.cut.texture;
-    const auto put = [&](float below, uint32_t tone) {
-        constexpr float kAround[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
-        for (int i = 0; i < 4; i++) {
-            const float across = kAround[i][0] * over, down = kAround[i][1] * tall;
-            quad.corners[i] = {x + across * cosine - down * sine, y + across * sine + down * cosine + below, tone,
-                               u + wide * (kAround[i][0] + 1) / 2, v + high * (kAround[i][1] + 1) / 2};
-        }
-        quads_.push_back(quad);
-    };
-    if (cut ? particle.cut.thick : particle.light == Particle::kLit && particle.size > 0.9f) put(near * (cut ? 0.9f : 0.6f), times(0.5f, 1));
-    put(0, times(1, 1));
+    if (particle.shape == Particle::kLeaf || particle.shape == Particle::kShard) return add_turning(particle, x, y, near, colour);
+    if (particle.shape == Particle::kStreak) return add_streak(particle, x, y, half, colour);
+    add_soft(particle, x, y, half + near, colour);
 }
 
 void ParticleDrawing::add_piece(const Piece& piece) {
     Quad quad;
     quad.part = part_of(piece.depth.level, piece.depth.tall);
     quad.row = piece.points[0].y + piece.depth.row;
-    quad.texture = plain_;
     for (int i = 0; i < 4; i++) {
         const Piece::Point& point = piece.points[i];
         const TiltedCamera::Point at = frame_->camera.project(point.x, point.y, point.z);
@@ -257,16 +237,16 @@ void ParticleDrawing::draw(const Frame& frame, double until) {
     graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()), port);
     graphics_.set_blend_factors(2, 6, 1, 2);
     // Smoke and light first, and sparks and splinters before them.
-    for (const Kind kind : {kSoft, kPlain}) {
+    for (const Kind kind : {kSoft, kHard, kPlain}) {
         bool begun = false;
         for (size_t i = at_; i < last; i++) {
             const Quad& quad = quads_[static_cast<size_t>(order_[i])];
-            if (quad.kind != kind) continue;
-            if (!begun && kind == kSoft) use_shader(frame);
+            if (quad.kind != kind || (kind == kPlain && frame.kinds)) continue;
+            if (!begun && kind != kPlain) use_shader(frame);
             begun = true;
-            std::copy(quad.corners, quad.corners + 4, graphics_.quads(1, quad.texture));
+            std::copy(quad.corners, quad.corners + 4, graphics_.quads(1, plain_));
         }
-        if (begun && kind == kSoft) graphics_.set_shader(-1);
+        if (begun && kind != kPlain) graphics_.set_shader(-1);
     }
     at_ = last;
 }

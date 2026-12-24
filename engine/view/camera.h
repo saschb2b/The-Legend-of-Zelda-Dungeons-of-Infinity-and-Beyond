@@ -61,6 +61,10 @@ public:
     Way lean() const;
     Way eye() const;  // where it is in the room
 
+    // The game's camera runs from one room to the next at one speed. How far this one is when that has gone `part` of the way: it sets off
+    // at half that speed, so that who walks out of the picture stays in it, and arrives softly, but at the same time.
+    static double passage(double part) { return part * (0.5 + part * (2 - 1.5 * part)); }
+
     // Where the picture shows a point of the room. For a camera at another place.
     Point project(double camera_x, double camera_y, double at_x, double at_y, double height) const;
     Point project(double at_x, double at_y, double height) const { return project(x, y, at_x, at_y, height); }

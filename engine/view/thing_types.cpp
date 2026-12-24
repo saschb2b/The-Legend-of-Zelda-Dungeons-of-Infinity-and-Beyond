@@ -36,7 +36,7 @@ constexpr const char* kFlying[] = {"oProjectile", "oWallHit", "oSwordBeam_Effect
 constexpr struct {
     const char* object;
     float height;
-} kInFlight[] = {{"oArrow", 8}, {"oBoomerang", 8}, {"oBoss_Lanmola_Rock", 6}};
+} kInFlight[] = {{"oArrow", 8}, {"oBoomerang", 8}, {"oBone", 8}, {"oRock", 8}, {"oBoss_Lanmola_Rock", 6}};
 constexpr const char* kBosses[] = {"oBoss_Aghanim", "oBoss_Armos", "oBoss_Lanmola", "oBoss_Moldorm"};
 constexpr const char* kPlaced[] = {"oItem", "oGemRock", "oBook", "oNovaFoodBag", "oStoreSign", "oNPC_OldLady", "oVillager_SleepingMan",
                                    "oCastleWallDoor"};
@@ -57,7 +57,8 @@ constexpr struct {
     {"oWallLight", ThingType::kPainted}, {"oMovingFloor", ThingType::kPainted}, {"oWarp", ThingType::kPainted},
     {"oFloorSwitch", ThingType::kPainted}, {"oStoreSign", ThingType::kPainted}, {"oCurtain", ThingType::kPainted},
     {"oBoss_Lanmola_Dirt1", ThingType::kPainted}, {"oBoss_Lanmola_Dirt2", ThingType::kPainted}, {"oDelavantDirt", ThingType::kPainted},
-    {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden}, {"oChessBoard", ThingType::kCover},
+    {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden}, {"oBoss_Armos_Explosion", ThingType::kHidden},
+    {"oChessBoard", ThingType::kCover},
     {"oDepthDrawObjs", ThingType::kSorter},
 };
 
@@ -129,6 +130,15 @@ constexpr struct {
     {"oEnemy_Kyameron_Moving", 0.60f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
 };
 
+// These are known by their colours, so they keep so much of them in every area (tones.h).
+constexpr struct {
+    const char* object;
+    float own;
+} kKeeping[] = {
+    {"oSwitchBlock", 1}, {"oBomb", 1}, {"oItem", 1}, {"oItem_Treasure", 0.6f}, {"oTreasureLarge", 0.6f}, {"oItem_TreasureBlock", 0}, {"oBook", 0.5f},
+    {"oSaveTent", 0.5f}, {"oArcades", 0.6f}, {"oPopMachine", 0.6f}, {"oClawMachine", 0.6f}, {"oPoolTable", 0.4f},
+};
+
 // The game's own shadows, and half their width.
 constexpr struct {
     const char* sprite;
@@ -153,7 +163,7 @@ int find_sprite(const Game& game, std::string_view name) {
 Things::Known::Known(Names& names)
     : foot(names.number("y_base")), width(names.number("W")), height(names.number("H")), floor(names.number("FloorLevel")),
       state(names.number("State")), colour(names.number("Color")), lit(names.number("Lit")), lighting(names.number("Lighting")),
-      picture(names.number("ImgIndex")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
+      picture(names.number("ImgIndex")), which(names.number("Index")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
       player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")),
       ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
       corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
@@ -172,6 +182,8 @@ Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(ro
     roller_ = find_object(game, "oEnemy_RollingSpike");
     torch_ = find_object(game, "oTorch");
     cart_ = find_object(game, "oMineCart");
+    across_[0] = find_sprite(game, "sMineCart_Left");
+    across_[1] = find_sprite(game, "sMineCart_Right");
     mark(kSorted, &ThingType::sorted);
     mark(kBodies, &ThingType::casts);
     mark(kBodies, &ThingType::solid);
@@ -203,6 +215,9 @@ Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(ro
     for (const auto& [name, clear, glow] : kClear) {
         each_kind_of(find_object(game, name), [through = clear, own = glow](ThingType& type) { type.clear = through, type.glow = own; });
     }
+    for (const auto& [name, own] : kKeeping) {
+        each_kind_of(find_object(game, name), [kept = own](ThingType& type) { type.own = kept; });
+    }
     for (const auto& [name, height] : kInFlight) {
         each_kind_of(find_object(game, name), [high = height](ThingType& type) { type.flight = high; });
     }
@@ -218,6 +233,7 @@ Things::Things(World& world, const RoomModels& rooms) : world_(world), rooms_(ro
     static_assert(std::size(kRippleSprites) == kRipples);
     for (int i = 0; i < kRipples; i++) ripples_[i] = find_sprite(game, kRippleSprites[i].sprite);
     for (int i = 0; i < kWallPictures; i++) hung_[i] = find_sprite(game, kWallPictureTable[i].sprite);
+    for (int i = 0; i < kChestKinds; i++) chests_[i] = find_sprite(game, kChestTable[i].sprite);
     static_assert(std::size(kPushers) == kWays);
     for (int i = 0; i < kWays; i++) pushers_[i] = {find_sprite(game, kPushers[i].sprite), kPushers[i].middle, kPushers[i].foot};
 }

@@ -5,6 +5,9 @@
 
 #include <cstdint>
 
+#include "view/camera.h"
+#include "view/props.h"
+
 namespace beyond {
 
 class RoomModels;
@@ -14,8 +17,12 @@ struct Cover {
     On on = kNothing;
     float x = 0, y = 0, z = 0;
     float space = 4.2f, sky = 0.5f;  // of water: how far a small ring can open, and how much of the sky is seen in it, from 0 to 1
+    bool level = true;               // water stands on it. If not, it is upright or too small for that, and water runs down
 };
-// kPuddle and kFigure are for others to find out.
-Cover cover_at(const RoomModels& rooms, double x, double y);
+// kPuddle and kFigure are for others to find out. `eye` is where the camera is.
+Cover cover_at(const RoomModels& rooms, double x, double y, const TiltedCamera::Way& eye);
+// The castle's outer wall rises higher than in the flat picture. What a tower or a battlement hides there meets its side instead, or its
+// top.
+void meet(const Props::Raised& body, const TiltedCamera::Way& eye, Cover& cover);
 
 }  // namespace beyond

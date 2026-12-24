@@ -18,15 +18,14 @@
 namespace beyond {
 
 class FigurePage;
+class Kinds;
 class PlantPage;
-class Moment;
 struct Stage;
 
 struct Frame {
     const TiltedCamera& camera;
     const Atlas& atlas;
     const Lighting& lighting;
-    const Moment& moment;
     const Stage& stage;
     const std::vector<Stand>& stands;  // in order
     const SolidThings& bodies;              // of those that are solid
@@ -38,6 +37,8 @@ struct Frame {
     double link_x = 0, link_y = 0;     // where the player walks
     bool has_link = false;
     const Trail& trail;                // where he has walked
+    const Kinds* kinds = nullptr;      // there if this picture only says what everything is
+    int floor = 0;                     // of the game, whose plants have a green of their own
 };
 
 // Sets these values of the present shader, as far as it has them.
@@ -46,12 +47,16 @@ public:
     Look(Graphics& graphics, const ShaderSet& shaders, const Frame& frame) : graphics_(graphics), shaders_(shaders), frame_(frame) {}
 
     void put_lamps() const;                                       // and the eye
+    void put_patches() const;                                     // how much the game shows of its dark rooms, for what this view has painted. put_lamps does that, too
+    // The same for a thing. The game's own pictures are dark where it is dark, but a chest is painted by this view, so it has to be told.
+    float hidden(const Stand& stand) const;
     void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
+    void put_tone(const Tone& tone) const;                        // the colours of its area. put_room does that, too
     void put_ways(const RoomModel& room) const;                   // what moves through the main light there
     void put_wind() const;                                        // and the night, if there is one
     void put_night() const;
     void put_steps() const;                                       // where grass lies that the player has walked on
-    void put_matter() const;                                      // of all kinds, for the corners that carry their number
+    void put_matter() const;                                      // of all kinds, for the corners that carry their number, and how much of a tone each takes on
     void put_plants() const;                                      // their colours, and where their pictures lie
     int picture(Props::Kind kind) const;                          // what scenery of this kind is drawn with
     void put_patterns() const;

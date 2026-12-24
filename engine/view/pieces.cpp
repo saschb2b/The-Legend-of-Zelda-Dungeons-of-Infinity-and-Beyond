@@ -5,6 +5,10 @@
 namespace beyond {
 
 const Piece kPieceTable[kPieces] = {
+    // A block. Those that can be pushed are things (forms.cpp), and nobody shall see which they are
+    {1, 0, 2, 2, {{Solid::kBox, Matter::kStone, 1, 15, 3, 3, 13, 16, 0, 9}}, 0, false, ThingShape::kBlock},
+    // The plate under a pot
+    {1, 2, 2, 2, {{Solid::kBox, Matter::kStone, 1, 15, 1, 1, 14, 15, 0}}, 0, true, ThingShape::kPlate},
     // Tables, ovens and stoves
     {50, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 1, 1, 26, 32, 0}}},
     {54, 76, 4, 4, {{Solid::kBox, Matter::kVarnish, 0, 32, 0, 0, 24, 32, 0}}},
@@ -120,6 +124,20 @@ const Piece kPieceTable[kPieces] = {
     // The pedestals of a Kinstone and of the machine that charges rods, with steps at their back
     {32, 0, 4, 4, {{Solid::kBox, Matter::kStone, 0, 32, 0, 0, 24, 32, 0}}, 0, true},
     {36, 0, 4, 4, {{Solid::kBox, Matter::kStone, 0, 32, 0, 0, 24, 32, 0}}, 0, true},
+    // The village under the open sky, which has bodies of its own (village_models.h): a bench, a fence, a trough, a tub, the gate of stone,
+    // posts, a kerb, and the board over the gate of a palisade
+    {26, 82, 4, 2, {{Solid::kBox, Matter::kWood, 0, 32, 4, 4, 11, 16, 0}}},
+    {26, 84, 1, 2, {{Solid::kBall, Matter::kWood, 0, 8, 0, 0, 5, 16, 0}}},
+    {29, 84, 1, 2, {{Solid::kBall, Matter::kWood, 0, 8, 0, 0, 5, 16, 0}}},
+    {27, 84, 1, 1, {{Solid::kBall, Matter::kWood, 0, 8, 0, 0, 3, 8, 0}}, 0, false, ThingShape::kNone, 1},
+    {28, 84, 1, 1, {{Solid::kBall, Matter::kWood, 0, 8, 0, 0, 3, 8, 0}}, 0, false, ThingShape::kNone, 1},
+    {26, 86, 4, 3, {{Solid::kBox, Matter::kWood, 0, 32, 3, 3, 15, 22, 0}}},
+    {27, 89, 3, 3, {{Solid::kBox, Matter::kWood, 0, 24, 2, 2, 17, 24, 0}}},
+    {30, 86, 6, 3, {{Solid::kBox, Matter::kStone, 0, 48, 0, 0, 12, 24, 0}}, 0, false, ThingShape::kNone, 4, true},
+    {30, 89, 4, 4, {{Solid::kBall, Matter::kStone, 0, 32, 0, 0, 8, 32, 0}}},
+    {34, 89, 2, 4, {{Solid::kBall, Matter::kStone, 0, 16, 0, 0, 5, 32, 0}}},
+    {48, 89, 2, 2, {{Solid::kBall, Matter::kStone, 0, 16, 0, 0, 4, 16, 0}}},
+    {19, 76, 6, 3, {{Solid::kCard, Matter::kWood, 0, 48, 0, 0, 0, 24, 0}}, 0, false, ThingShape::kNone, 2},
 };
 
 const Upon kUponTable[kUpons] = {

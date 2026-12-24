@@ -1,37 +1,7 @@
-// The shaders that prepare the floors: the slopes in the game's drawings, and shadows.
+// The shaders that prepare the floors: the shadows on them.
 #pragma once
 
 namespace beyond {
-
-// Bright pixels of a drawing stand out, dark ones lie deeper. This finds the slope between them at each pixel of the game: across and
-// down it in red and green, and in blue how deep it lies. What stands also gets round towards its edges, and there alpha tells how far
-// from the edge a pixel is.
-constexpr const char* kStructureFragment = R"(
-varying vec2 place;
-uniform sampler2D gm_BaseTexture;
-uniform vec4 Part;      // the first and the last place of this picture on the canvas
-uniform vec2 Canvas;    // 1 / its size
-vec4 at(vec2 aside) { return texture2D(gm_BaseTexture, clamp(place + aside * Canvas, Part.xy, Part.zw)); }
-float height(vec4 pixel, float here) { return pixel.a < 0.02 ? here : mix(here, dot(pixel.rgb, vec3(0.3, 0.6, 0.1)) / pixel.a, pixel.a); }
-void main() {
-    float here = height(at(vec2(0.0)), 0.0);
-    vec4 w = at(vec2(-1.0, 0.0)), e = at(vec2(1.0, 0.0)), n = at(vec2(0.0, -1.0)), s = at(vec2(0.0, 1.0));
-    vec4 ww = at(vec2(-2.0, 0.0)), ee = at(vec2(2.0, 0.0)), nn = at(vec2(0.0, -2.0)), ss = at(vec2(0.0, 2.0));
-    vec4 near = vec4(height(w, here), height(e, here), height(n, here), height(s, here));
-    vec4 far = vec4(height(ww, here), height(ee, here), height(nn, here), height(ss, here));
-    float mean = (here * 2.0 + dot(near, vec4(1.0)) + dot(far, vec4(0.5))) / 8.0, deep = clamp((mean - here) / (mean + 0.10) * 1.5, 0.0, 1.0), inner = 1.0;
-    vec2 slope = (vec2(near.x - near.y, near.z - near.w) * 0.60 + vec2(far.x - far.y, far.z - far.w) * 0.34) / (mean + 0.14);
-#ifdef STANDS
-    vec4 wide = vec4(at(vec2(-4.0, 0.0)).a, at(vec2(4.0, 0.0)).a, at(vec2(0.0, -4.0)).a, at(vec2(0.0, 4.0)).a);
-    vec4 most = vec4(at(vec2(-6.5, 0.0)).a, at(vec2(6.5, 0.0)).a, at(vec2(0.0, -6.5)).a, at(vec2(0.0, 6.5)).a);
-    vec2 round = vec2(w.a - e.a, n.a - s.a) * 0.16 + vec2(ww.a - ee.a, nn.a - ss.a) * 0.22 + vec2(wide.x - wide.y, wide.z - wide.w) * 0.24 +
-                 vec2(most.x - most.y, most.z - most.w) * 0.20;
-    inner = (w.a + e.a + n.a + s.a + ww.a + ee.a + nn.a + ss.a + dot(wide, vec4(1.0))) / 12.0;
-    slope = slope * 0.55 - round;
-#endif
-    gl_FragColor = vec4(clamp(slope, -1.0, 1.0) * 0.5 + 0.5, deep, inner);
-}
-)";
 
 // Dark where something touches a floor. The corners are those of feet (props.h).
 constexpr const char* kTouchVertex = R"(

@@ -25,6 +25,7 @@ constexpr uint16_t kCellBed =
     128;    // there is something to see on the lower floor. Under the open sky: past the cliffs, where another room begins
 constexpr uint16_t kCellHigher = 256; // has a tile that is over the player and below other things there
 constexpr uint16_t kCellWater = 512;  // a liquid lies there on one of the floors
+constexpr uint16_t kCellRagged = 1024; // the upper floor ends here, with a ragged edge over what is below it
 
 // All tiles of a room with the rim around it, row by row.
 struct CellGrid {

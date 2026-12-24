@@ -18,8 +18,9 @@ constexpr int kBeamRows = 4, kPostRows = 8;  // cells
 
 const Carving& door_beam(int kind, DoorLook look);
 const Carving& door_posts(int kind, DoorLook look);
-const Carving& door_shutter(int kind);
-const Carving& door_lock(int kind);  // both halves of a locked door
+const Carving& door_shutter(int kind, bool aside);  // that of a wall at a side has no gaps
+const Carving& door_lock(int kind, bool north);     // both halves of a locked door. In caves the northern one is crossed out with beams
+const Carving& door_planks(int kind, bool north);   // the same without the lock
 // What stands beside the door to a boss, the two of them beside each other: a pillar with an eye, or half of a head whose mouth is the door.
 // It is one tile deeper than the wall.
 const Carving& gate_guard(bool is_head);

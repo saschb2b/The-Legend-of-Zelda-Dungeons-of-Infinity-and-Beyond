@@ -11,15 +11,16 @@ namespace {
 
 // deep, shallow, web, stream, bed, on
 constexpr LiquidLook kNothing = {{}, {}, {}, {}, {}, 0};
-constexpr LiquidLook kRiver = {{0.02f, 0.21f, 0.48f, 0.10f}, {0.13f, 0.60f, 0.70f, 0.85f}, {0.55f, 0.93f, 0.96f, 0.40f}, {0.006f, 0.05f, 1, 0.85f}, {1, 0.8f, 0, 0}, 0.60f};
-constexpr LiquidLook kPool = {{0.04f, 0.26f, 0.50f, 0.10f}, {0.16f, 0.58f, 0.70f, 0.85f}, {0.55f, 0.92f, 0.96f, 0.40f}, {0, 0, 0.45f, 0.5f}, {0.7f, 0.3f, 0, 0}, 0.60f};
+constexpr LiquidLook kRiver = {{0.03f, 0.17f, 0.27f, 0.06f}, {0.14f, 0.48f, 0.47f, 0.85f}, {0.62f, 0.86f, 0.76f, 0.34f}, {0.006f, 0.05f, 0.9f, 0.70f}, {1, 0.8f, 0, 0.9f}, 0.60f};
+constexpr LiquidLook kPool = {{0.03f, 0.20f, 0.34f, 0.08f}, {0.15f, 0.50f, 0.56f, 0.85f}, {0.55f, 0.88f, 0.90f, 0.34f}, {0, 0, 0.45f, 0.4f}, {0.7f, 0.3f, 0, 0.6f}, 0.60f};
 constexpr LiquidLook kMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.06f}, {0, 0, 0.25f, 0.12f}, {0.4f, 0, 0, 0}, 0.60f};
 constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.20f}, {0, 0, 0.20f, 0.6f}, {0.4f, 0, 0, 0}, 0.60f};
 constexpr LiquidLook kPrison = {{0.04f, 0.18f, 0.32f, 0.10f}, {0.16f, 0.44f, 0.54f, 0.55f}, {0.46f, 0.76f, 0.84f, 0.34f}, {0.03f, 0, 0.5f, 0.45f}, {0, 0, 0.6f, 0}, 0.60f};
 constexpr LiquidLook kSewer = {{0.03f, 0.22f, 0.28f, 0.10f}, {0.16f, 0.50f, 0.50f, 0.60f}, {0.60f, 0.92f, 0.82f, 0.32f}, {0.02f, 0, 0.4f, 0.6f}, {0, 0.5f, 0, 0}, 0.60f};
 constexpr LiquidLook kTemple = {{0.03f, 0.32f, 0.68f, 0.12f}, {0.24f, 0.76f, 0.92f, 0.90f}, {0.72f, 0.98f, 1.0f, 0.50f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
 constexpr LiquidLook kLair = {{0.02f, 0.12f, 0.28f, 0.10f}, {0.12f, 0.42f, 0.58f, 0.75f}, {0.55f, 0.85f, 0.95f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 0.60f};
-constexpr LiquidLook kMine = {{0.03f, 0.44f, 0.30f, 0.24f}, {0.20f, 0.72f, 0.44f, 0.75f}, {0.66f, 1.0f, 0.62f, 0.42f}, {0, 0.01f, 0.6f, 0.6f}, {0.7f, 0.4f, 0, 0}, 1.30f};  // the floor there is dark itself
+// Old water in the rock. It has hardly any light of its own: a lamp or a crystal shows how green it is.
+constexpr LiquidLook kMine = {{0.015f, 0.15f, 0.12f, 0.035f}, {0.10f, 0.33f, 0.23f, 0.70f}, {0.46f, 0.74f, 0.52f, 0.20f}, {0, 0.01f, 0.5f, 0.35f}, {0.7f, 0.4f, 0, 0}, 0.95f};
 constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0.45f}, {1.0f, 0.50f, 0.38f, 0.30f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
 
 }  // namespace
@@ -41,14 +42,6 @@ const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors) {
         case 11: return kLair;
         default: return kPool;
     }
-}
-
-Colour tint_of(Liquid tiles, const LiquidLook& look) {
-    // The game has one blue for all water in tiles. What it draws green or red, and ponds, are close enough.
-    constexpr Colour kDrawn{0.31f, 0.365f, 0.73f};
-    if (tiles != Liquid::kBlue) return {1, 1, 1};
-    const auto mean = [&](int i) { return 0.45f * (look.deep[i] + look.shallow[i]) + 0.06f * look.web[i]; };
-    return {mean(0) / kDrawn.red, mean(1) / kDrawn.green, mean(2) / kDrawn.blue};
 }
 
 void Water::open() {
@@ -96,7 +89,6 @@ void Water::draw() {
                                          {ShaderSet::kShore, kShapes, false}};
     for (int i = clear_ ? kShores : kWideAcross; i <= kShores; i++) {
         const Pass& pass = kPasses[i];
-        if (!shaders_.has(pass.shader)) continue;  // the smallest quality needs no more than the shore
         const float step = i <= kWide ? static_cast<float>(kCoarse[kWide]) : 1;
         graphics_.set_target(canvases_[i]);
         graphics_.clear(0);
@@ -182,7 +174,7 @@ void Water::draw_lava(const Frame& frame) const {
         const float left = frame.atlas.x, top = static_cast<float>(frame.camera.north()) - kAbove, bottom = static_cast<float>(frame.camera.south()) + kBelow;
         const Rectangle seen{std::max(room.lava.left, left), std::max(room.lava.top, top), std::min(room.lava.right, left + Atlas::kWidth),
                              std::min(room.lava.bottom, bottom)};
-        if (seen.right <= seen.left || seen.bottom <= seen.top || shaders_[ShaderSet::kLava] < 0) return;
+        if (seen.right <= seen.left || seen.bottom <= seen.top) return;
         if (!begun) {
             graphics_.set_matrix(Graphics::kView, frame.camera.ground(kLowerFloor));
             graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());

@@ -22,11 +22,11 @@ struct Cut {
     float much = 0, wide = 1, hot = 0;
 };
 
-// The band of a blade begins as a point, and it ends as one as soon as the blade does not go on.
+// A trail runs into a point. The band of a blade begins as one, and it ends as one as soon as the blade does not go on.
 Cut cut_at(const Band& band, const Band::Node& node, const Band::Node& last) {
     constexpr float kNarrow = 0.75f, kBegins = 12, kEnds = 7, kSoon = 4;  // pixels, and steps
     const float part = std::min(node.age / band.life, 1.0f);
-    Cut cut{&node, std::pow(1 - part, 1.5f), 1, std::max(1 - 2.2f * part, 0.0f)};
+    Cut cut{&node, std::pow(1 - part, 1.5f), 1 - part, std::max(1 - 2.2f * part, 0.0f)};
     if (band.kind != Band::kBlade) return cut;
     const float over = std::min(last.age / kSoon, 1.0f), end = std::min((last.way - node.way) / kEnds, 1.0f);
     const float there = std::min(node.way / kBegins, 1.0f) * (1 - over * (1 - end));
@@ -37,7 +37,7 @@ Cut cut_at(const Band& band, const Band::Node& node, const Band::Node& last) {
 
 Point point_of(const Band& band, const Cut& cut, const Line& line) {
     const Band::Node& node = *cut.node;
-    const float at = 1 - (1 - line.at) * cut.wide;
+    const float to = band.kind == Band::kBlade ? 1.0f : 0.5f, at = to - (to - line.at) * cut.wide;  // what it narrows to
     Point point;
     point.x = node.x[0] + (node.x[1] - node.x[0]) * at;
     point.y = node.y[0] + (node.y[1] - node.y[0]) * at;

@@ -10,6 +10,7 @@ namespace {
 constexpr float kRound = 6.2832f;
 constexpr float kUpright = static_cast<float>(kSolidRise);  // height of a point for every pixel that an upright picture has it over its foot
 constexpr int kFirstLamp = -1000, kLampNames = 200;         // names of the lamps for a moment (Lamps::add)
+constexpr int kPlates = 40;                                 // shards with a seed from here on are splinters (particle_shaders.h)
 }  // namespace
 
 void Effects::add_sparks(const Particle& from, int count, float speed, const Colour& colour) {
@@ -35,7 +36,7 @@ void Effects::add_sparks(const Particle& from, int count, float speed, const Col
 
 void Effects::add_flash(const Particle& from, float size, int life, const Colour& colour, float strength) {
     Particle flash = from;
-    flash.shape = Particle::kLight;
+    flash.shape = Particle::kSoftLight;
     flash.light = Particle::kShines;
     flash.size = size;
     flash.life = life;
@@ -99,6 +100,28 @@ void Effects::add_ring(const Particle& from, float size, int life, const Colour&
     add(ring);
 }
 
+// No larger than the floor there is.
+void Effects::add_stain(const Particle& from, float size, int life, const Colour& colour, float strength, float matters) {
+    constexpr float kAround[4][2] = {{-0.7f, 0}, {0.7f, 0}, {0, -0.7f}, {0, 0.7f}}, kSmallest = 3;
+    const auto fits = [&](const float (&way)[2]) {
+        const double x = from.x + way[0] * size, y = from.y + way[1] * size;
+        return rooms_.has_floor(x, y) && !rooms_.has_liquid(x, y);
+    };
+    while (size > kSmallest && !std::all_of(std::begin(kAround), std::end(kAround), fits)) size *= 0.8f;
+    if (size <= kSmallest) return;
+    Particle stain = from;
+    stain.shape = Particle::kSoot;
+    stain.seed = static_cast<uint8_t>(between(0, 63));
+    stain.z += 0.3f;
+    stain.size = size;
+    stain.life = life;
+    stain.opens = 3;
+    stain.fades = 0.6f;
+    stain.strength = strength;
+    stain.colour = stain.last = colour;
+    add(stain, matters);
+}
+
 void Effects::add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour) {
     for (int i = many(static_cast<float>(count)); i > 0; i--) {
         Particle chip = from;
@@ -109,7 +132,7 @@ void Effects::add_chips(const Particle& from, int count, float speed, float rise
         chip.weight = 0.19f;
         chip.bounce = 0.42f;
         chip.size = size * between(0.4f, 1);
-        chip.shape = chip.size > 1.2f ? Particle::kStone : Particle::kSquare;
+        chip.shape = chip.size > 0.6f ? Particle::kStone : Particle::kGrain;
         chip.seed = static_cast<uint8_t>(between(0, 63));
         chip.turn = between(0, kRound);
         chip.spin = around(0, 0.35f);
@@ -118,6 +141,59 @@ void Effects::add_chips(const Particle& from, int count, float speed, float rise
         chip.shades = chip.size > 0.8f ? 0.42f : 0;
         chip.colour = chip.last = colour * between(0.65f, 1.2f);
         add(chip);
+    }
+}
+
+// A round cloud that bursts out of a point and dissolves.
+void Effects::add_cloud(const Particle& from, float size, int count, const Colour& light, const Colour& dark, float strength) {
+    const int most = many(static_cast<float>(count));
+    const float begin = between(0, kRound);
+    for (int i = 0; i < most; i++) {
+        Particle puff = from;
+        puff.shape = Particle::kPuff;
+        puff.seed = static_cast<uint8_t>(between(0, 63));
+        const float way = begin + kRound * (static_cast<float>(i) + between(-0.25f, 0.25f)) / static_cast<float>(most);
+        constexpr float kDrag = 0.13f;
+        const float far = size * (i % 3 == 0 ? between(0.15f, 0.4f) : between(0.7f, 1.0f)) * kDrag;
+        puff.across = std::cos(way) * far;
+        puff.down = around(0, 0.2f) * far;
+        puff.up = (std::sin(way) * far + 0.10f) * kUpright;
+        puff.drag = kDrag;
+        puff.wind = 0.4f;
+        puff.size = size * between(0.34f, 0.52f);
+        puff.grows = size * 0.006f;
+        puff.life = static_cast<int>(between(20, 36));
+        puff.opens = 2;
+        puff.fades = 0.75f;
+        puff.strength = strength;
+        puff.colour = i % 2 ? light : dark;
+        puff.last = dark * 0.9f;
+        add(puff);
+    }
+}
+
+// Small lights that float up and go out.
+void Effects::add_motes(const Particle& from, int count, float far, const Colour& colour) {
+    for (int i = many(static_cast<float>(count)); i > 0; i--) {
+        Particle mote = from;
+        mote.light = Particle::kShines;
+        mote.seed = static_cast<uint8_t>(between(0, 63));
+        const float way = between(0, kRound), out = between(0.2f, 1) * far;
+        mote.x += std::cos(way) * out;
+        mote.z += std::sin(way) * out * kUpright;
+        mote.across = std::cos(way) * 0.12f;
+        mote.up = between(0.15f, 0.5f);
+        mote.drag = 0.02f;
+        mote.sways = 0.10f;
+        mote.wind = 0.4f;
+        mote.size = between(0.35f, 0.6f);
+        mote.life = static_cast<int>(between(26, 58));
+        mote.opens = 4;
+        mote.fades = 0.7f;
+        mote.blinks = 0.35f;
+        mote.colour = colour;
+        mote.last = colour * 0.6f;
+        add(mote, 0.8f);
     }
 }
 
@@ -158,48 +234,49 @@ void Effects::add_lamp(const Particle& from, float reach, const Colour& colour, 
     glows_.push_back(glow);
 }
 
-bool Effects::cut(Particle& piece, int sprite, double picture, float left, float top, float wide, float high) const {
-    const Drawing::Sprite* const found = drawing_.find_sprite(sprite);
-    if (!found || found->pictures.empty()) return false;
-    const Drawing::Picture& whole = Drawing::picture_of(*found, picture);
-    const float across = (whole.u2 - whole.u1) / std::max(whole.width, 1.0f), down = (whole.v2 - whole.v1) / std::max(whole.height, 1.0f);
-    piece.shape = Particle::kPiece;
-    piece.cut.texture = whole.texture;
-    piece.cut.u = whole.u1 + (left - whole.left) * across;
-    piece.cut.v = whole.v1 + (top - whole.top) * down;
-    piece.cut.wide = wide * across;
-    piece.cut.high = high * down;
-    piece.cut.tall = high / wide;
-    piece.size = wide / 2;
-    piece.colour = piece.last = {1, 1, 1};
-    return true;
+// Bits of something thin and hard that was round, and so wide to each side. They fly away from its middle.
+Particle Effects::piece_of(const Particle& middle, float way, float half) {
+    const float fast = between(0.5f, 1.2f);
+    Particle piece = middle;
+    piece.shape = Particle::kShard;
+    piece.x += std::cos(way) * half * 0.6f;
+    piece.y += std::sin(way) * half * 0.4f;
+    piece.z += around(0, 0.7f) * half * kUpright;
+    piece.across = std::cos(way) * fast;
+    piece.down = std::sin(way) * fast * 0.7f;
+    piece.up = between(0.7f, 2.3f);
+    piece.weight = 0.2f;
+    piece.bounce = 0.35f;
+    piece.turn = between(0, kRound);
+    piece.spin = around(0, 0.25f);
+    piece.flips = around(0, 0.22f);
+    piece.life = static_cast<int>(between(52, 88));
+    piece.fades = 0.25f;
+    return piece;
 }
 
-void Effects::break_up(const Sight& sight, int sprite, double picture, double x, double y, const Breaking& how) {
-    const Drawing::Sprite* const found = drawing_.find_sprite(sprite);
-    if (!found || found->pictures.empty()) return;
-    const Drawing::Picture& whole = Drawing::picture_of(*found, picture);
-    const float cell = static_cast<float>(how.cell), half_wide = whole.width / 2;
-    const int columns = static_cast<int>(whole.width / cell), rows = static_cast<int>(whole.height / cell);
-    const float every = static_cast<float>(many(12)) / 12;  // with fewer particles some pieces are missing
-    for (int row = 0; row < rows; row++) {
-        for (int column = 0; column < columns; column++) {
-            if (chance() > every) continue;
-            const float left = static_cast<float>(column) * cell, top = static_cast<float>(row) * cell;
-            const float from_middle = (left + cell / 2 - half_wide) / half_wide, from_top = (top + cell / 2) / whole.height;
-            Particle piece = on(sight, x - found->origin_x + whole.left + left + cell / 2, y - found->origin_y + whole.top + top + cell / 2);
-            cut(piece, sprite, picture, whole.left + left, whole.top + top, cell, cell);
-            piece.across = from_middle * how.speed * between(0.5f, 1.2f) + around(0, 0.25f * how.speed);
-            piece.down = around(0.15f, 0.7f) * how.speed;
-            piece.up = how.rise * between(0.55f, 1.25f) + (0.5f - from_top);
-            piece.weight = how.weight;
-            piece.bounce = how.bounce;
-            piece.spin = around(0, how.spin);
-            piece.life = static_cast<int>(static_cast<float>(how.life) * between(0.75f, 1.25f));
-            piece.fades = 0.25f;
-            piece.shades = 0.42f;
-            add(piece);
-        }
+void Effects::add_shards(const Particle& middle, int count, float half, const Colour (&colours)[3], float shades) {
+    constexpr int kSmall = 3;  // one of so many is large
+    const int most = many(static_cast<float>(count));
+    const float begin = between(0, kRound);
+    for (int i = 0; i < most; i++) {
+        Particle shard = piece_of(middle, begin + kRound * (static_cast<float>(i) + between(-0.3f, 0.3f)) / static_cast<float>(most), half);
+        shard.seed = static_cast<uint8_t>(between(0, kPlates - 1));
+        shard.size = half * (i % kSmall ? between(0.16f, 0.30f) : between(0.34f, 0.46f));
+        shard.shades = shades;
+        shard.colour = shard.last = colours[i % 3] * between(0.85f, 1.15f);
+        add(shard);
+    }
+}
+
+void Effects::add_splinters(const Particle& middle, int count, float half, const Colour& colour, float shades) {
+    for (int i = many(static_cast<float>(count)); i > 0; i--) {
+        Particle splinter = piece_of(middle, between(0, kRound), half);
+        splinter.seed = static_cast<uint8_t>(between(kPlates, 63));
+        splinter.size = half * between(0.22f, 0.45f);
+        splinter.shades = shades;
+        splinter.colour = splinter.last = colour * between(0.85f, 1.15f);
+        add(splinter);
     }
 }
 
@@ -212,7 +289,7 @@ void Effects::show(Particle particle) {
 
 void Effects::show_light(const Particle& at, float size, const Colour& colour, float strength) {
     Particle light = at;
-    light.shape = Particle::kLight;
+    light.shape = Particle::kSoftLight;
     light.light = Particle::kShines;
     light.size = size;
     light.colour = light.last = colour;
@@ -236,6 +313,28 @@ void Effects::show_pool(const Particle& at, float size, const Colour& colour, fl
     show(pool);
 }
 
+// Pointed at both ends, and brightest along its middle.
+void Effects::show_stroke(const Particle& from, const Particle& to, float wide, const Colour& colour, float strength) {
+    using Point = ParticleDrawing::Piece::Point;
+    const float across = to.x - from.x, high = (to.z - from.z) / kUpright, far = std::max(std::hypot(across, high), 0.01f);
+    const auto point = [&](float along, float aside, const Colour& tone, float much) {
+        return Point{from.x + across * along - high / far * aside, from.y + (to.y - from.y) * along,
+                     from.z + (to.z - from.z) * along + across / far * aside * kUpright, tone, much * strength};
+    };
+    const auto add_lens = [&](float half, const Colour& tone, float edge, float covers) {
+        for (int i = 0; i < 4; i++) {
+            ParticleDrawing::Piece& piece = pieces_.emplace_back();
+            piece.points[0] = point(i < 2 ? 0.0f : 1.0f, 0, tone, 0.7f);
+            piece.points[1] = point(0.5f, i % 2 ? half : -half, tone, edge);
+            piece.points[2] = piece.points[3] = point(0.5f, 0, tone, 1);
+            piece.depth = from.depth;
+            piece.covers = covers;
+        }
+    };
+    add_lens(wide, colour, 0, 0.3f);
+    add_lens(wide * 0.45f, colour * 0.25f + Colour{0.9f, 0.9f, 0.9f}, 0.6f, 0.8f);
+}
+
 // --- Bands -----------------------------------------------------------------------------------------------------------
 
 void Effects::draw_trail(const Sight& sight, const Particle& middle, float wide, float life, const Colour& colour, float strength) {
@@ -256,6 +355,27 @@ void Effects::draw_trail(const Sight& sight, const Particle& middle, float wide,
     other.z += high * kUpright;
     if (sight.age == 0) band.begin(one, other);
     else band.go_on(one, other, far);
+}
+
+// What rises from the floor there when something comes down on it.
+Colour Effects::dust_of(const Particle& place) const {
+    switch (rooms_.matter_at(place.x, place.y, place.depth.low)) {
+        case Matter::kSand: return {1.18f, 1.02f, 0.72f};
+        case Matter::kGrass:
+        case Matter::kLeaves: return {0.55f, 0.58f, 0.38f};
+        case Matter::kEarth: return {0.64f, 0.52f, 0.38f};
+        case Matter::kWood:
+        case Matter::kVarnish: return {0.72f, 0.62f, 0.50f};
+        default: return {0.70f, 0.67f, 0.64f};
+    }
+}
+
+// The middle of its picture.
+Particle Effects::middle_of(const Sight& sight) const {
+    const Instance& self = *sight.instance;
+    const Drawing::Sprite* const sprite = drawing_.find_sprite(self.sprite);
+    if (!sprite) return on(sight, self.x, self.y);
+    return on(sight, self.x + sprite->width / 2.0 - sprite->origin_x, self.y + sprite->height / 2.0 - sprite->origin_y);
 }
 
 double Effects::wall_behind(double x, double y, bool low, double most) const {

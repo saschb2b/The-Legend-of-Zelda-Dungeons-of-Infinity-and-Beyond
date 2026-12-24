@@ -6,8 +6,11 @@
 #include "view/body_shaders.h"
 #include "view/figure_page_shaders.h"
 #include "view/figure_shaders.h"
+#include "view/fire_shaders.h"
+#include "view/floor_light_shaders.h"
 #include "view/floor_shaders.h"
 #include "view/fog_shaders.h"
+#include "view/fringe_shaders.h"
 #include "view/lava_shaders.h"
 #include "view/lens_shaders.h"
 #include "view/made_pictures.h"
@@ -20,7 +23,10 @@
 #include "view/rain_shaders.h"
 #include "view/relief_shaders.h"
 #include "view/shaders.h"
+#include "view/skin_shaders.h"
 #include "view/stage_shaders.h"
+#include "view/stairwell_shaders.h"
+#include "view/tone_shaders.h"
 #include "view/torch_shaders.h"
 #include "view/water_shaders.h"
 #include "view/way_shaders.h"
@@ -47,47 +53,55 @@ void ShaderSet::add_all(int quality) {
 
     // --- The scene ---------------------------------------------------------------------------------------------------
     if (has_all) {
-        add(kRelief, "relief", {kReliefCorner, kReliefVertex}, {kSharp, kPatternReads, kGusts, kNight, kWetness, kShoulder, kLight, kLightLines, kShining, kDrawn, kLedge, kWater, kPour, kRings, kMud, kWays, kReliefFull});
-        add(kBody, "body", {kGusts, kBodyCorner, kBodyVertex}, {kSharp, kPatternReads, kNight, kWetness, kShoulder, kLight, kShining, kSoftShade, kRows, kBodyFull});
-        add(kPlant, "plant", {kLight, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {kNight, kShoulder, kLight, kShining, kPlantShape, kPlantFull});
-        add(kMeadow, "meadow", {kLight, kGusts, kGrowing, kMeadowCorner, kMeadowVertex}, {kNight, kShoulder, kLight, kMeadowShape, kMeadowFragment, kWays, kMeadowMain});
+        add(kRelief, "relief", {kReliefCorner, kFamily, kReliefVertex}, {kToned, kSharp, kSkin, kPatternReads, kGusts, kNight, kWetness, kShoulder, kLight, kLightLines, kShining, kDrawn, kLedge, kWater, kStrokes, kPour, kRings, kMud, kWays, "uniform sampler2D Shadow;\n", kBetweenWalls, kReliefFull});
+        add(kBody, "body", {kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkin, kPatternReads, kNight, kWetness, kShoulder, kLight, kGameLight, kShining, kSoftShade, kRows, kOnItsFloor, kBodyFull});
+        add(kPlant, "plant", {kLight, kNight, kGusts, kGrowing, kToned, kPlantCorner, kPlantVertex}, {kNight, kShoulder, kLight, kShining, kPlantShape, kPlantFull});
+        add(kMeadow, "meadow", {kLight, kGusts, kGrowing, kMeadowCorner, kMeadowVertex}, {kToned, kNight, kShoulder, kLight, kMeadowShape, kMeadowFragment, kWays, kMeadowMain});
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kLight, kShining, kGate, kWading, kCardReads, kIce, kCardFull});
     } else {
-        add(kRelief, "relief", {kLight, kDull, kNight, kReliefCorner, kLedge, kReliefVertex}, {kSharp, kPatternReads, kGusts, kNight, kShoulder, kDrawn, kWater, is_lit ? kPour : "", kRings, kPuddles, kReliefPlain});
-        add(kBody, "body", {kLight, kDull, kNight, kGusts, kBodyCorner, kBodyVertex}, {kSharp, kShoulder, kSoftShade, kRows, kBodyPlain});
-        add(kSingleLeaves, "leaves", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {"#undef smoothstep\n", kShoulder, kLight, kShining, kPlantShape, kPlantPlain});
-        add(kSingleBlades, "blades", {kGusts, kGrowing, kMeadowCorner, kMeadowPictureVertex}, {"#undef smoothstep\n", kShoulder, kMeadowShape, kMeadowPictureFragment});
+        add(kRelief, "relief", {kLight, kDull, kNight, kReliefCorner, kFamily, kLedge, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kDrawn, kWater, kStrokes, kPour, kRings, kPuddles, kReliefPlain});
+        add(kBody, "body", {kLight, kGameLight, kDull, kNight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kShoulder, kSoftShade, kRows, kOnItsFloor, kBodyPlain});
+        add(kSingleLeaves, "leaves", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {"#undef smoothstep\n", kToned, kInItsArea, kShoulder, kLight, kShining, kPlantShape, kPlantPlain});
+        add(kSingleBlades, "blades", {kGusts, kGrowing, kMeadowCorner, kMeadowPictureVertex}, {"#undef smoothstep\n", kToned, kInItsArea, kShoulder, kMeadowShape, kMeadowPictureFragment});
         add(kPlant, "plant", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantNet, kMeadowCorner, kPlantNetVertex}, {kShoulder, kPlantNetFragment});
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {kSharp, kShoulder, kGate, kWading, kCardReads, kIcePlain, kCardPlain});
     }
     add(kFigure, "figure", {kFigureVertex, kFigureVertexMain}, {kFigureFragment, kShoulder, kGate, kFigurePlain, kFigureMain});
     numbers[kGameFigure] = add_game_figure(define, {kShoulder, kGate, kFigurePlain, kFigureMain});
-    add(kFall, "fall", {kLight, kDull, kFallVertex}, {kShoulder, kFallFragment});
+    add(kFall, "fall", {kLight, kDull, kFallVertex}, {kShoulder, kStrokes, kFallFragment});
     add(kBack, "back", {kBackVertex}, {kBackFragment});
     add(kRill, "threads of water", {kLight, kDull, kNight, kRillVertex}, {kShoulder, kRillFragment});
-    add_flat(kShaft, "shaft", {kShaftFragment});
-    add_flat(kRays, "rays", {kRaysFragment});
-    if (is_lit) add_flat(kLava, "lava", {kPatternReads, kSharp, kShoulder, kLavaFragment});
-    add(kWay, "way", {kLight, kDull, kWayVertex}, {kSharp, kShoulder, kWayFragment});
-    add_flat(kFlame, "flame", {kFlameFragment});
-    add_flat(kTorch, "torch", {kTorchFragment});
+    if (is_lit) add_flat(kSunbeam, "light below a window", {kSunbeamFragment});
+    add_flat(kLava, "lava", {kPatternReads, kSharp, kShoulder, kLavaFragment});
+    add(kWay, "way", {kLight, kDull, kWayVertex}, {kToned, kSharp, kShoulder, kWayFragment});
+    add_flat(kFlame, "flame", {kBurning, kTongue, kFlameFragment});
+    add_flat(kTorch, "torch", {kBurning, kTongue, kTorchFragment});
     add_flat(kGlow, "glow of a moment", {kGlowFragment});
-    add(kParticle, "particles", {kParticleVertex}, {kParticleFragment});
+    add_flat(kFringe, "mist at the edges", {kFringeFragment});
+    add(kFringeThing, "what drifts in it", {kFringeThingVertex}, {kFringeThingFragment});
+    add(kStairwell, "stairwell", {kStairwellVertex}, {kShoulder, kStairwellFragment});
+    add(kParticle, "particles", {kParticleVertex}, {kBurning, kTongue, kParticleFragment});
     add(kRain, "rain", {kRainVertex}, {kRainFragment});
     if (is_lit) add(kFog, "fog", {kLight, kNight, kFogVertex}, {kPatternReads, kShoulder, kFogFragment});
 
     // --- What they are drawn with --------------------------------------------------------------------------------------
-    if (is_lit) add_flat(kShoreWide, "wide shore", {kShoreWideFragment});
+    add_flat(kShoreWide, "wide shore", {kShoreWideFragment});
     add_flat(kShoreAcross, "shore across", {"#define FIRST\n", kShoreSoftFragment});
     add_flat(kShoreDown, "shore down", {kShoreSoftFragment});
     add_flat(kShore, "shore", {kShoreFragment});
     add(kTouch, "touch", {kTouchVertex}, {kTouchFragment});
+    add(kOpening, "openings", {kOpeningVertex}, {kOpeningFragment});
+    add(kBough, "shade of boughs", {kTouchVertex}, {kBoughFragment});
+    add_flat(kLampShade, "shade of walls from lamps", {kLampShadeFragment});
+    add_flat(kThrown, "light from the floors", {kLight, kToned, kThrownFragment});
+    add_flat(kSpread, "spread light", {kReadPlain, kWideBlur, kBlurMain});
     if (is_lit) {
         add(kMist, "mist", {kLight, kDull, kGusts, kShoulder, kMistVertex}, {kMistFragment});
         add_flat(kFigureHeight, "heights of figures", {kPageReads, kHeightFragment});
         add_flat(kFigureSlope, "slopes of figures", {kPageReads, kSlopeFragment});
     }
     add_flat(kFigurePaint, "colours of figures", {kPageReads, kPaintFragment});
+    add_flat(kWithoutLines, "things without lines", {kWithoutLinesFragment});
     if (is_lit) {
         add(kWallShade, "shade of walls", {kWallShadeVertex}, {kWallShadeFragment});
         add(kBodyShade, "shade of bodies", {kGusts, kBodyCorner, kBodyShadeVertex}, {kBodyShadeFragment});
@@ -97,19 +111,18 @@ void ShaderSet::add_all(int quality) {
         add_flat(kStars, "stars", {kStarsFragment});
     }
     if (has_all) {
-        add_flat(kStructure, "structure", {kStructureFragment});
         add(kPrint, "prints of feet", {kPrintVertex}, {kPrintFragment});
-        add_flat(kBodyStructure, "structure of bodies", {"#define STANDS\n", kStructureFragment});
+        add_flat(kFineSkin, "skin of finer drawings", {kFineSkinFragment});
         add_flat(kShadeAcross, "soft shades across", {kReadPlain, kBlur, kBlurMain});
         add_flat(kShadeDown, "soft shades down", {kReadPlain, kBlur, kBlurMain});
-        add(kBodyMirrored, "mirrored bodies", {kGusts, kBodyCorner, kBodyMirroredVertex}, {kBodyMirroredFragment});
+        add(kBodyMirrored, "mirrored bodies", {kLight, kGameLight, kGusts, kBodyCorner, kBodyMirroredVertex}, {kBodyMirroredFragment});
         add(kPlantMirrored, "mirrored plants", {kGusts, kGrowing, kPlantCorner, kPlantMirroredVertex}, {kPlantShape, kPlantMirroredFragment});
         add(kMeadowMirrored, "mirrored meadow", {kGusts, kGrowing, kMeadowCorner, kMeadowMirroredVertex}, {kMeadowShape, kMeadowMirroredFragment});
     } else if (is_lit) {
         add(kReliefLight, "light of the relief", {kReliefCorner, kReliefLightVertex},
-            {kSharp, kNight, kWetness, kShoulder, kLight, kShining, kDrawn, kReliefLightHead, kWays, kReliefLightMain});
+            {kSharp, kNight, kWetness, kShoulder, kLight, kShining, kBetweenWalls, kDrawn, kReliefLightHead, kWays, kReliefLightMain});
     } else {
-        add(kFloorLight, "light of a floor", {kFloorLightVertex}, {kShoulder, kLight, kNight, kShining, kFloorLightFragment});
+        add(kFloorLight, "light of a floor", {kFloorLightVertex}, {kShoulder, kLight, kNight, kShining, kBetweenWalls, kFloorLightFragment});
     }
 
     // --- The lens ------------------------------------------------------------------------------------------------------

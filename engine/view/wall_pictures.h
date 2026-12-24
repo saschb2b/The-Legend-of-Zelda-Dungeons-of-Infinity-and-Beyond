@@ -20,6 +20,8 @@ struct WallPicture {
     WallFrame::Side side;
 
     bool is_light() const { return kind <= kDark; }
+    // The same light without its fire.
+    const WallPicture& put_out() const;
     // Where it hangs, if this is the upper left corner of its sprite. False if there is no wall.
     bool find_frame(const Walls& walls, double left, double top, WallFrame& frame) const;
     // Which of its two shapes it has there. Two curtains beside each other should not be the same.

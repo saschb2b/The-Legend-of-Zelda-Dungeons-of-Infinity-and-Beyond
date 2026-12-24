@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "view/cells.h"
+#include "view/flora.h"
 #include "view/growth.h"
 #include "view/planter.h"
 #include "view/props.h"
@@ -15,7 +16,7 @@ namespace beyond {
 class MeadowBuilder {
 public:
     // All of these have to stay until it is done. The edges are those of cliffs.
-    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges);
+    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {});
     bool step();  // one of a few of about the same length. False if nothing was left to do
     Meadow take() { return planter_.take(); }
 
@@ -26,6 +27,10 @@ private:
         bool lower = false;  // it lies on the lower floor
         bool shut = false;   // nobody walks there
         uint8_t grows = 0;   // growth.h
+        uint8_t matter = 0;  // matter.h
+    };
+    struct Placing {
+        double x, y;
     };
     void read_ground();
     Ground read_tile(int column, int row) const;
@@ -36,16 +41,25 @@ private:
     bool is_in_trunk(double x, double y, bool lower) const;
 
     void grow_tile(int column, int row);
+    void grow_small(int column, int row);
     void grow_edge(const GrowthLine& line, double left, double top);
     void grow_trunk(const Props::Trunk& trunk);
     void grow_cliff(const GrassEdge& edge);
 
+    // In rooms without a lawn (wayside.cpp)
+    double wild_at(double x, double y) const;
+    void grow_wayside(int column, int row);
+    void grow_something(double x, double y, bool soft, bool sheltered, double which);
+    void grow_fringe(const GrowthLine& line, double left, double top, double wild);
+
     const CellGrid& grid_;
     const Props& props_;
     const std::vector<GrassEdge>& edges_;
+    const Flora::Wayside wayside_;
     const SoftNoise patches_;
     Planter planter_;
     std::vector<Ground> grounds_;
+    bool has_lawn_ = false;
     std::vector<float> to_shut_, to_path_;  // how far it is from the middle of every tile, in pixels
     int stage_ = 0;
 };

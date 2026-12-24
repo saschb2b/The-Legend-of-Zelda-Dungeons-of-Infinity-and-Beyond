@@ -1,6 +1,7 @@
 // What the tiles of a room mean for the HD-2D view (view/room_cells.h).
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "draw/tiles.h"
@@ -155,6 +156,22 @@ void test_scenery() {
     check(matter(cells, CellGrid::kUpper, 8, 8) == Matter::kMarble, "and the floor below a bush is still a floor");
 }
 
+// One that is cut off and one under the floor stay pictures.
+void test_plates() {
+    constexpr uint32_t kPlate = tile(1, 2);
+    Level level;
+    level.build_room();
+    level.show(Map::kWater, 8, 8, 2, 2, kPlate);
+    level.show(Map::kWater, 12, 8, 2, 1, kPlate);
+    level.show(Map::kWaterLower, 16, 8, 2, 2, kPlate);
+    const RoomCells cells = level.read();
+    const PropCell& last = prop(cells, Props::kUpper, 9, 9);
+    check(last.prop.stands() && last.prop.piece && last.prop.at == 3 && last.first == Map::kWater, "a plate under a pot is a body");
+    check(prop(cells, Props::kUpper, 12, 8).prop.shape == Prop::kFlat, "but not a part of one");
+    check(prop(cells, Props::kLower, 16, 8).prop.shape == Prop::kFlat && prop(cells, Props::kUpper, 16, 8).prop.shape == Prop::kFlat, "and none that the floor covers");
+    check(matter(cells, CellGrid::kUpper, 8, 8) == level.sheet.matter(kPlate), "and what one walks on is made of it there");
+}
+
 void test_counter() {
     Level level;
     level.build_room();
@@ -239,6 +256,23 @@ void test_small_things() {
     check(bottle && there.upon == bottle && there.shows_upon(Map::kDecor) && !there.shows_upon(Map::kWalls), "what is small keeps its tile");
 }
 
+// Most changes of tiles are far away or change no shape, so whether anything has changed at all is found out first.
+void test_marks() {
+    Level level;
+    level.build_room();
+    level.tiles.doors = {{kX, kY + 8 * kTile, -1, 0, false, false}, {kX + 10 * kTile, kY, 0, -1, false, true}};
+    const uint64_t before = mark_of(level.tiles);
+    level.at(Map::kFloor, kColumns + 9, 5) = kCarpet;
+    std::swap(level.tiles.doors[0], level.tiles.doors[1]);
+    level.tiles.doors[0].status = Door::kClosed;
+    check(mark_of(level.tiles) == before, "a tile far away, the order of the doors and a closed one change nothing");
+    level.at(Map::kDecor, 9, 9) = kCarpet;
+    const uint64_t after = mark_of(level.tiles);
+    check(after != before, "a tile of the room does");
+    level.tiles.doors[0].secret = false;
+    check(mark_of(level.tiles) != after, "and so does a secret door that is found");
+}
+
 }  // namespace
 
 int main() {
@@ -246,10 +280,12 @@ int main() {
     test_two_floors();
     test_borders();
     test_scenery();
+    test_plates();
     test_counter();
     test_bars();
     test_doors();
     test_liquids();
     test_small_things();
+    test_marks();
     return result();
 }

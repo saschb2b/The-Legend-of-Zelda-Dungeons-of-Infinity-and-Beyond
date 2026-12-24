@@ -70,22 +70,25 @@ void Effects::burn(const Sight& sight, const Particle& foot, float size, const C
     Particle top = foot;
     top.x += around(0, size * 0.5f);
     top.z += size * 1.8f * much;
+    top.depth.row -= 2;  // before the flames they would be dark
     if (now(sight, 6)) add_ember(top, colour, 0.7f);
     if (now(sight, 9, 6)) add_smoke(top, size * 0.34f, kSmoke, 0.26f);
 }
 
-// An enemy that burns, or the place where a fire ball has ended.
+// An enemy that burns, or the place where a fire ball has ended. That before the tent is larger and lies on its wood, and it never ends.
 bool Effects::watch_fire(Sight& sight) {
-    constexpr float kFoot = 3, kSize = 10;
-    const Particle foot = at(sight, sight.instance->x, sight.instance->y + kFoot);
+    constexpr float kFoot = 3, kSize = 10, kLarge = 1.1f;
+    const bool stays = sight.instance->sprite == campfire_sprite_;
+    Particle foot = at(sight, sight.instance->x, sight.instance->y + (stays ? kFoot * 2 : kFoot));
+    if (stays) foot.depth.row += 9;
     if (sight.age == 0) {
         Particle middle = foot;
         middle.z += 6;
         add_flash(middle, 12, 8, kFire, 0.5f);
         add_sparks(middle, 5, 1.4f, kSpark);
     }
-    const float begins = std::min(0.4f + static_cast<float>(sight.age) * 0.12f, 1.0f), ends = std::min((1 - progress(sight)) * 6, 1.0f);
-    burn(sight, foot, kSize, kFire, begins * ends);
+    const float begins = std::min(0.4f + static_cast<float>(sight.age) * 0.12f, 1.0f), ends = stays ? 1 : std::min((1 - progress(sight)) * 6, 1.0f);
+    burn(sight, foot, stays ? kSize * kLarge : kSize, kFire, begins * ends);
     return false;
 }
 
@@ -155,7 +158,7 @@ bool Effects::watch_fire_tower(Sight& sight) {
     if (sight.age == 0) {
         add_flash(foot, 17, 10, kFire, 0.6f);
         add_ring(foot, 13, 12, {1.1f, 0.62f, 0.25f}, 0.5f);
-        marks_.burn(foot.x, foot.y, foot.depth.low, 7, 240);
+        add_soot(foot, 7, 240);
     }
     const float picture = sight.picture, high = kTall * std::min((picture + 0.6f) / kRises, 1.0f);
     const float torn = std::max((picture - kBreaks) / (kGone - kBreaks), 0.0f);

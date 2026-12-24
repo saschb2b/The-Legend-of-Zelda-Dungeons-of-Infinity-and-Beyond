@@ -1,6 +1,7 @@
 #include "view/forms.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace beyond {
 
@@ -34,38 +35,67 @@ constexpr Solid lower(Solid part, int top) {
     return part;
 }
 
-constexpr Solid from(int left, Solid part) {
-    part.left = static_cast<uint8_t>(left);
-    return part;
+constexpr Form shaped(const char* object, int size, ThingShape shape, int foot = 16, int frame = -1, uint8_t flags = 0) {
+    Form form;
+    form.object = object;
+    form.width = form.height = static_cast<uint8_t>(size);
+    form.flags = flags;
+    form.shape = shape;
+    form.foot = static_cast<uint8_t>(foot);
+    form.frame = static_cast<int8_t>(frame);
+    return form;
 }
+constexpr Form pot(int frame, ThingShape shape) {
+    Form form = shaped("oPot", 16, shape, 13, frame);
+    form.numbered = true;
+    return form;
+}
+// A bush, or flowers, which are the other frame of the same sprite (plants.h)
+constexpr Form plant(int frame) {
+    Form form;
+    form.object = "oBush";
+    form.width = form.height = 16;
+    form.parts[0] = ball(Matter::kLeaves, 0, 16, 0, 7, 15);
+    form.frame = static_cast<int8_t>(frame);
+    return form;
+}
+constexpr Form with_height(Form form, int height) {
+    form.height = static_cast<uint8_t>(height);
+    return form;
+}
+// Each has a body of its own (village_signs.h).
+constexpr Form sign(int frame) { return with_height(shaped("oStoreSign", 32, ThingShape::kStoreSign, 24, frame), 24); }
+constexpr Form door(int frame) { return shaped("oHouseDoor", 16, ThingShape::kHouseDoor, 16, frame); }
 
 }  // namespace
 
 const Form kFormTable[kForms] = {
-    {"oPot", 16, 16, 0, {ball(Matter::kClay, 2, 14, 0, 6, 13)}},
-    {"oBush", 16, 16, 0, {ball(Matter::kLeaves, 0, 16, 0, 7, 15)}},
+    pot(0, ThingShape::kPot),
+    pot(1, ThingShape::kSkull),
+    plant(kFlowersFrame),
+    plant(-1),
     {"oBomb", 13, 14, 0, {ball(Matter::kIron, 0, 13, 0, 5, 14)}},
-    {"oOrb", 14, 13, 0, {ball(Matter::kGlass, 0, 14, 0, 6, 13)}},
+    with_height(shaped("oOrb", 14, ThingShape::kOrb, 13), 13),
     {"oGemRock", 16, 16, 0, {ball(Matter::kCrystal, 1, 15, 2, 5, 15)}},
-    {"oCrystalSwitch", 16, 16, 0, {ball(Matter::kCrystal, 0, 16, 0, 6, 16)}},
-    {"oItem_Treasure", 16, 16, 0, {box(Matter::kGold, 16, 10, 16, 11)}},
-    {"oItem_Treasure", 32, 24, 0, {box(Matter::kGold, 32, 14, 24, 17)}},
-    {"oItem_TreasureBlock", 16, 16, 0, {box(Matter::kStone, 16, 11, 16, 12)}},
-    {"oPushBlock", 16, 16, 0, {box(Matter::kStone, 16, 11, 16, 12)}},
-    {"oSpikeBlock", 16, 16, 0, {box(Matter::kIron, 16, 12, 16, 8)}},
-    {"oEnemy_MovingSpikeBlock", 16, 16, 0, {box(Matter::kSteel, 16, 12, 16, 8)}},
-    {"oEnemy_Guru_Bar", 16, 16, 0, {box(Matter::kStone, 16, 11, 16, 12)}},
-    // Its feet are a little wider than its bowl
-    {"oTorch", 16, 16, kFlames, {from(1, box(Matter::kIron, 15, 11, 16, 10)), lower(box(Matter::kIron, 16, 14, 16, 4), 13)}},
-    {"oMineCart", 16, 20, 0, {lower(box(Matter::kIron, 16, 10, 20, 14), 1)}},
+    shaped("oCrystalSwitch", 16, ThingShape::kSwitch),
+    with_height(shaped("oItem_Treasure", 16, ThingShape::kNone, 16), 16),  // their bodies are in chest.h
+    with_height(shaped("oTreasureLarge", 32, ThingShape::kNone, 24), 24),
+    shaped("oItem_TreasureBlock", 16, ThingShape::kBlock),
+    shaped("oPushBlock", 16, ThingShape::kBlock),
+    shaped("oSpikeBlock", 16, ThingShape::kSpikes),
+    shaped("oEnemy_MovingSpikeBlock", 16, ThingShape::kSpikes),
+    shaped("oEnemy_Guru_Bar", 16, ThingShape::kBlock),
+    shaped("oTorch", 16, ThingShape::kTorch, 16, -1, kFlames),
     {"oBook", 14, 16, 0, {box(Matter::kVarnish, 14, 13, 16)}},
-    {"oSaveTent", 32, 32, 0, {ball(Matter::kCloth, 0, 32, 0, 10, 32)}},
-    {"oPopMachine", 24, 40, 0, {box(Matter::kGlaze, 24, 6, 40, 36)}},
-    {"oClawMachine", 24, 43, 0, {box(Matter::kGlaze, 24, 6, 43, 36)}},
-    {"oPoolTable", 30, 43, 0, {box(Matter::kCloth, 28, 38, 43, 11)}},
-    {"oArcades", 24, 40, 0, {box(Matter::kGlaze, 24, 5, 40, 34)}},
-    // With a stool in front of it
-    {"oArcades", 23, 47, 0, {box(Matter::kGlaze, 23, 4, 31, 34), ball(Matter::kCloth, 0, 23, 31, 4, 47)}},
+    shaped("oSaveTent", 32, ThingShape::kTent, 31),
+    shaped("oSaveTentFire", 16, ThingShape::kFirewood),
+    with_height(shaped("oPopMachine", 24, ThingShape::kPopMachine, 40), 40),
+    with_height(shaped("oClawMachine", 24, ThingShape::kClawMachine, 43), 43),
+    with_height(shaped("oPoolTable", 30, ThingShape::kPoolTable, 43), 43),
+    with_height(shaped("oArcades", 24, ThingShape::kCabinet, 40), 40),
+    with_height(shaped("oArcades", 23, ThingShape::kPokerCabinet, 47), 47),
+    sign(0), sign(1), sign(2), sign(3), sign(4), sign(5), sign(6), sign(7), sign(8), sign(9),
+    door(0), door(1), door(2),
 };
 
 int Form::count_parts() const {
@@ -75,7 +105,7 @@ int Form::count_parts() const {
 }
 
 int Form::rows() const {
-    int lowest = 0;
+    int lowest = foot;
     for (int i = 0; i < count_parts(); i++) {
         if (!parts[i].on) lowest = std::max<int>(lowest, parts[i].foot);
     }
@@ -89,6 +119,7 @@ Form form_with_price(const Form& form) {
         wide.parts[i].left = static_cast<uint8_t>(form.parts[i].left + Form::kAside);
         wide.parts[i].right = static_cast<uint8_t>(form.parts[i].right + Form::kAside);
     }
+    wide.aside = Form::kAside;
     wide.width = static_cast<uint8_t>(form.width + 2 * Form::kAside);
     wide.height = static_cast<uint8_t>(form.rows() + kBelow);
     wide.below = kBelow;
@@ -113,12 +144,22 @@ Form form_of_ring(int wide, int deep, bool first, bool last, int raised) {
     return form;
 }
 
-Form form_of_roller(int wide, int deep) {
+Form form_of_cart(bool across, bool shaken) {
+    const ThingShape shape = across ? shaken ? ThingShape::kCartAcrossShaken : ThingShape::kCartAcross
+                                    : shaken ? ThingShape::kCartAlongShaken : ThingShape::kCartAlong;
+    return with_height(shaped("", 16, shape, 20), 20);
+}
+
+Form form_of_roller(int wide, int deep, double rolled, int frame) {
+    constexpr double kQuarter = 5.3 * 1.5708;  // of the way around it
     Form form;
     form.width = static_cast<uint8_t>(wide);
-    form.height = static_cast<uint8_t>(deep);
-    form.parts[0] = box(Matter::kSteel, wide, deep, deep);
-    form.parts[0].body = Solid::kRoll;
+    form.height = form.foot = static_cast<uint8_t>(deep);
+    form.shape = ThingShape::kRoller;
+    form.frame = static_cast<int8_t>(frame);
+    // Its spikes are counted from the front over the top, or from the top to the right.
+    const double turned = rolled / kQuarter * (wide >= deep ? -1 : 1);
+    form.turned = static_cast<uint8_t>((turned - std::floor(turned)) * Form::kTurns) % Form::kTurns;
     return form;
 }
 

@@ -28,6 +28,17 @@ Stuff lit(const Area& part) {
     return made;
 }
 
+Stuff merlons() {
+    Stuff made = stuff(parts::kMerlon);
+    made.kinds = 4;
+    return made;
+}
+Stuff slates() {
+    Stuff made = stuff(parts::kSlates, Matter::kWet);
+    made.again = parts::kSlatesAgain;
+    return made;
+}
+
 struct Tower {
     double x, y, radius, high;
     double roof;    // how high that is
@@ -53,11 +64,11 @@ constexpr Tower kNear[] = {
 constexpr double kGateAside = 30, kGateRadius = 17, kGateHigh = 48, kGateRow = 51;  // the two towers at the gate
 
 void add_tower(Masonry& masonry, const Tower& tower) {
-    const Stuff slates = stuff(parts::kSlates, Matter::kWet), front = stuff(parts::kMerlon), top = stuff(parts::kTop), tip = stuff(parts::kLead, Matter::kIron);
+    const Stuff roof = slates(), front = merlons(), top = stuff(parts::kTop), tip = stuff(parts::kLead, Matter::kIron);
     const double wide = tower.radius + 3.5;
     masonry.tower(tower.x, tower.y, tower.radius, kFoot, tower.high, lit(tower.part));
     if (!tower.gallery) {
-        masonry.cone(tower.x, tower.y, wide, tower.high - 1, tower.high + tower.roof, slates);
+        masonry.cone(tower.x, tower.y, wide, tower.high - 1, tower.high + tower.roof, roof);
         masonry.tower(tower.x, tower.y, 1, tower.high + tower.roof - 3, tower.high + tower.roof + 5, tip);
         return;
     }
@@ -69,7 +80,7 @@ void add_tower(Masonry& masonry, const Tower& tower) {
     Stuff drum = lit(tower.part);
     drum.row = 6;
     masonry.tower(tower.x, tower.y, inner, floor, floor + kDrum, drum);
-    masonry.cone(tower.x, tower.y, inner + 4, floor + kDrum - 1, floor + kDrum + tower.roof, slates);
+    masonry.cone(tower.x, tower.y, inner + 4, floor + kDrum - 1, floor + kDrum + tower.roof, roof);
     masonry.tower(tower.x, tower.y, 1.2, floor + kDrum + tower.roof - 3, floor + kDrum + tower.roof + 6, tip);
     masonry.tower(tower.x, tower.y, wide, floor - kRing, floor, stuff(parts::kRing));
     masonry.crown(tower.x, tower.y, wide, floor, false, front, top);
@@ -78,7 +89,7 @@ void add_tower(Masonry& masonry, const Tower& tower) {
 void add_wall(Masonry& masonry, double x0, double x1) {
     constexpr double kHigh = 36;
     masonry.level(x0, x1, Castle::kBack, Castle::kFront, kHigh, stuff(parts::kTop));
-    masonry.battlements(x0, x1, Castle::kFront, kHigh, stuff(parts::kMerlon), stuff(parts::kTop));
+    masonry.battlements(x0, x1, Castle::kFront, kHigh, merlons(), stuff(parts::kTop));
     masonry.wall(x0, x1, Castle::kFront, kFoot, kHigh, stuff(parts::kWall));
 }
 
@@ -86,15 +97,15 @@ void add_gate(Masonry& masonry) {
     constexpr double kHigh = 40, kTall = kGateHigh, kRadius = kGateRadius, kSouth = kGateRow;
     const double half = parts::kGate.width / 2.0;
     masonry.level(kM - half, kM + half, Castle::kBack, Castle::kGateDoor, kHigh, stuff(parts::kTop));
-    masonry.battlements(kM - half + 3, kM + half - 3, Castle::kGateDoor, kHigh, stuff(parts::kMerlon), stuff(parts::kTop));
+    masonry.battlements(kM - half + 3, kM + half - 3, Castle::kGateDoor, kHigh, merlons(), stuff(parts::kTop));
     masonry.wall(kM - half, kM + half, Castle::kGateDoor, kFoot, kHigh, stuff(parts::kGate));
     for (const int side : {-1, 1}) {
         const double x = kM + side * kGateAside;
         masonry.tower(x, kSouth, kRadius, kFoot, kTall, lit(parts::kGateTower));
         masonry.disc(x, kSouth, 0, kRadius + 3, kTall + 2, stuff(parts::kRound));
-        masonry.crown(x, kSouth, kRadius + 3, kTall + 2, true, stuff(parts::kMerlon), stuff(parts::kTop));
+        masonry.crown(x, kSouth, kRadius + 3, kTall + 2, true, merlons(), stuff(parts::kTop));
         masonry.tower(x, kSouth, kRadius + 3, kTall - 9, kTall + 2, stuff(parts::kRing));
-        masonry.crown(x, kSouth, kRadius + 3, kTall + 2, false, stuff(parts::kMerlon), stuff(parts::kTop));
+        masonry.crown(x, kSouth, kRadius + 3, kTall + 2, false, merlons(), stuff(parts::kTop));
     }
 }
 

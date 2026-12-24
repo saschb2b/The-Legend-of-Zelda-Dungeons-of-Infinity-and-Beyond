@@ -10,7 +10,14 @@ namespace beyond {
 
 namespace {
 
-constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro", "oFrog", "oDialogueBox", "oCastleWallDoor"};
+constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro", "oFrog", "oDialogueBox", "oCastleWallDoor",
+                                    "oItem_Treasure", "oTreasureLarge", "oItem", "oEnemyTrap", "oCrystalSwitch", "oWarp", "oCursed",
+                                    "oFairy_Health", "oTorch", "oBoss_Armos_C", "oBoss_Armos", "oBoss_Armos_Explosion", "oBossHeartCrystal",
+                                    "oItem_HeartPiece", "oItem_Crystal", "oSaveTent", "oSaveTentFire", "oFairy_Queen", "oRender",
+                                    "oBoss_Lanmola_C", "oBoss_Lanmola", "oBoss_Lanmola_Dirt1", "oBoss_Lanmola_Dirt2", "oBoss_Lanmola_DirtSplash",
+                                    "oBoss_Moldorm", "oBoss_Aghanim", "oAghanim_End", "oCrystalEnd", "oFinalBossGate", "oGem", "oWaterSplash", "oZora",
+                                    "oVillager_Zelda", "oVillager_King", "oNPC_OldLady", "oPrisoner", "oDeadGuy", "oHeartGuy", "oHungryGuy", "oNPC",
+                                    "oArcade_Pitfall", "oArcade_Zerberk", "oArcade_ShredderTV", "oArcade_Poker", "oArcade_Mothula"};
 
 // The light that comes up or down a stair from each floor, by the game's number. The last one is that of the rooms between two floors.
 constexpr Colour kLightOfFloor[] = {
@@ -34,8 +41,33 @@ Staging::Staging(World& world, const RoomModels& rooms) : world_(world), rooms_(
 void Staging::clear() {
     stage_.clear();
     arrives_ = hurt_ = lives_ = near_frog_ = talks_ = shines_ = storm_ = strikes_ = {};
+    walked_ = 0;
+    near_ = held_ = relief_ = {};
+    ways_.clear();
+    hidden_[0].clear();
+    shown_ = {};
+    landed_ = 1000;
     opens_.part = 1;
     dying_ = {};
+    goes_dark_ = heals_ = warms_ = {};
+    cursed_ = {};
+    laughs_ = {};
+    freed_ = kFreed;
+    find_ = {};
+    chest_ = {};
+    boss_ = {};
+    bursts_.clear();
+    holes_.clear();
+    gate_ = peace_ = {};
+    gate_hits_ = 0;
+    struck_ = 1000;
+    dusk_ = night_ = wishes_ = gives_ = {};
+    under_sky_ = last_floor_ = -1;
+    blinded_ = dims_ = greets_ = rises_ = listens_ = remembers_ = dreams_ = plays_ = {};
+    star_ = {};
+    gem_ = {};
+    deep_ = {};
+    sparks_.clear();
 }
 
 void Staging::update(bool jumped) {
@@ -52,9 +84,31 @@ void Staging::update(bool jumped) {
     talk();
     open_wall();
     arrive();
+    watch_doors();
+    watch_hidden();
+    fight();
+    open_gate();
+    find_peace();
+    find_something();
+    heal();
+    curse();
+    rest();
+    wish();
+    play();
+    bargain();
+    vanish();
     go_down();
+    step_out();
+    greet();
+    listen();
+    haunt();
+    mourn();
     close_circle();
+    shine();
+    fall();
     die();
+    sparks_.step({&ground, this}, {});
+    stage_.sparks = sparks_.all();
 }
 
 // --- What the game says ----------------------------------------------------------------------------------------------
@@ -71,6 +125,10 @@ int Staging::floor() const {
     return read_whole(read_member(world_.scripts.globals().find(world_.memory.names.number("Level")), world_.memory.names.number("Index")), 1);
 }
 
+void Staging::dissolve(float much, const Colour& shine, const Colour& light) {
+    if (much > stage_.edges.much) stage_.edges = {much, saves() ? kFloors : std::clamp(floor(), 0, kFloors - 1), shine, light};
+}
+
 Place Staging::place_of(Instance& thing) const {
     const double x = thing.x, y = thing.y;
     const bool low = read(&thing, "FloorLevel", 1) < 0.5;
@@ -82,37 +140,51 @@ Place Staging::place_of(Instance& thing) const {
 
 // --- From floor to floor ---------------------------------------------------------------------------------------------
 
-// On the stairs between two floors. The light of the next one comes up to him while his own room goes dark, and in the new room it goes on
-// from there: the game changes the floors from one picture to the next.
+// On the stairs between two floors. The light of the next one comes up to him while his own room goes dark. As soon as he is out of sight
+// there, one sees him on the way (stairwell.h), and then the next room opens around the door through which he comes. The game changes the
+// floors from one picture to the next.
 void Staging::go_down() {
-    constexpr int kDescending = 24, kWalksByItself = 5;
+    constexpr int kDescending = 24, kWalksByItself = 5, kLeaves = 1, kNorth = 1;
     constexpr float kComesOut = 70;  // pictures from the change until the hero can be moved again, a little less
+    // In pictures of his own on the way down: when the room gets dark, when it is, and when all of the stair is there. And in those that
+    // follow the change: when that goes, when it is gone, and when the next room is there.
+    constexpr float kDims = 5, kDark = 12.5f, kThere = 14.5f, kGoes = 9, kGone = 17, kBright = 58, kPace = 1.2f;
     Instance* const link = find(kLink);
     const int phase = state() == kDescending ? static_cast<int>(read(link, "DescendingPhase")) : 0;
-    const SpriteFacts* const sprite = world_.sprites.find(link->sprite);
-    const float last = sprite ? std::max(static_cast<float>(sprite->pictures) - 1, 1.0f) : 1.0f, done = std::min(link->image_index / last, 1.0f);
-    if (phase == 1) arrives_.part = 1;
+    const bool leaves = phase == kLeaves;
+    if (leaves) arrives_.part = 1;
     else arrives_.go(false, 1, kComesOut);
     if (phase == 0 && state() != kWalksByItself) arrives_.part = 0;
-    if (phase == 0 && arrives_.part <= 0) return;
+    if (!leaves && arrives_.part <= 0) return;
 
-    const bool leaves = phase == 1;
-    const float dark = leaves ? softly(part_of(done, 0.10f, 0.86f)) : softly(part_of(arrives_.part, 0.05f, 0.90f));
+    const float image = link->image_index, since = (1 - arrives_.part) * kComesOut;
+    const float dark = leaves ? softly(part_of(image, kDims, kDark)) : 1 - softly(part_of(since, kGone, kBright));
     const bool camp = saves();
     const int here = floor();
-    const Colour light = leaves ? light_of_floor(here + 1, !camp && has_camp(here + 1)) : light_of_floor(camp ? here : here - 1, !camp && has_camp(here));
+    Stage::Stair& stair = stage_.stair;
+    stair.light = leaves ? part_of(image, kDark, kThere) : 1 - part_of(since, kGoes, kGone);
+    stair.from = leaves || camp ? here : here - 1;
+    stair.to = stair.from + 1;
+    stair.above = leaves ? light_of_floor(here, camp) : light_of_floor(stair.from, !camp && has_camp(here));
+    stair.below = leaves ? light_of_floor(here + 1, !camp && has_camp(here + 1)) : light_of_floor(here, camp);
+    stair.side = static_cast<int>(read(link, "DescendingLocation")) == kNorth ? -1.0f : 1.0f;
+    walked_ = stair.light > 0 ? walked_ + kPace : 0;
+    stair.walked = walked_;
+    stair.next = leaves ? 0.5f * part_of(image, kDark, 21) : 0.5f + 0.5f * part_of(since, 0, kGone);
+
     Spotlight spot;
     spot.at = {hero_.x, hero_.y - 6, hero_.z + 6};
     spot.reach = mix(330, 34, dark);
     spot.edge = 0.85f;
     spot.outside = Colour{1, 1, 1} * (1 - part_of(dark, 0, 0.8f));
+    spot.inside = 1 - part_of(dark, 0.9f, 1);
     spot.blur = 0.8f * dark;
     spot.warm = 0.35f;
     stage_.show(spot);
     stage_.near = 1 + 0.20f * dark;
     stage_.step_back(0.7f * dark);
-    const float strong = leaves ? softly(part_of(done, 0, 0.55f)) : softly(part_of(arrives_.part, 0, 0.7f));
-    stage_.add(0, {hero_.x, hero_.y - 4, hero_.z}, 6, 74, light * (2.6f * strong), 0.5f);
+    const float strong = leaves ? softly(part_of(image, 0, 11)) : softly(part_of(arrives_.part, 0, 0.7f));
+    stage_.add(0, {hero_.x, hero_.y - 4, hero_.z}, 6, 74, (leaves ? stair.below : stair.above) * (2.6f * strong), 0.5f);
 }
 
 // The circle that closes around the hero at the door of a house or in the castle's wall. Its size is the game's, and so is its pace.
@@ -129,6 +201,7 @@ void Staging::close_circle() {
     spot.inside = part_of(radius, -4, 26);  // the last of it goes out with the hero
     spot.warm = 1;
     stage_.show(spot);
+    stage_.edges.much *= part_of(radius, 0, 160);
     stage_.near = std::max(stage_.near, 1 + 0.10f * softly(1 - part_of(radius, 0, 300)));
 }
 

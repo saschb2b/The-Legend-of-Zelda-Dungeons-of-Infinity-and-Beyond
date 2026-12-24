@@ -63,5 +63,7 @@ struct RoomCells {
     Rectangle lava;               // around all of it, in the engine's room. Empty for none
 };
 RoomCells read_cells(const Sheet& sheet, const RoomTiles& tiles);
+// Another number as soon as a tile has changed that read_cells() looks at, or a door. That is found out much sooner than the cells.
+uint64_t mark_of(const RoomTiles& tiles);
 
 }  // namespace beyond

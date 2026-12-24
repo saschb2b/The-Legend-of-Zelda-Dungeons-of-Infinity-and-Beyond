@@ -37,10 +37,17 @@ Matrix lay_down(const Stand& stand, float across_x, float across_y, float fall_x
 
 void Shadows::open(Quality quality) {
     quality_ = quality;
-    for (int i = 0; i < (is_full(quality) ? kCanvases : 1); i++) canvases_[i] = graphics_.add_surface(FloorPair::kWidth, FloorPair::kHeight);
+    for (int i = 0; i < (is_full(quality) ? kCanvases : 1); i++) canvases_[i] = graphics_.add_surface(FloorPair::kWidth, i == kSoft ? kAll : FloorPair::kHeight);
+    boughs_.open();
+    lamps_.open(quality);
+    thrown_.open(quality);
 }
 
 void Shadows::close() {
+    maps_.close();
+    boughs_.close();
+    lamps_.close();
+    thrown_.close();
     for (int& canvas : canvases_) {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
@@ -53,7 +60,9 @@ void Shadows::draw(const Frame& frame) {
     graphics_.set_filter(true);
     for (const bool upper : {false, true}) {
         FloorPair::use(graphics_, frame.atlas, upper);
+        draw_openings(frame, upper);
         graphics_.set_blend_factors(2, 4, 2, 6);  // shadows over each other are not darker than one
+        boughs_.draw(frame);
         if (quality_ != Quality::kSmallest && frame.lighting.open() > 0) {
             draw_walls(frame, upper);
             draw_scenery(frame, upper, {frame.lighting.sun().across, frame.lighting.sun().down, 0, 0}, {0, 0, 0, 1});
@@ -64,8 +73,57 @@ void Shadows::draw(const Frame& frame) {
     }
     graphics_.set_shader(-1);
     graphics_.reset_target();
-    if (is_full(quality_)) soften(1 - 0.75f * frame.lighting.night().flash());  // lightning is hard
+    has_walls_ = false;
+    rooms_.each([&](const RoomModel& room) { has_walls_ = has_walls_ || room.relief.walls; });
+    if (has_walls_) {
+        maps_.update();
+        lamps_.draw(frame, maps_);
+        thrown_.draw(frame, maps_, lamps_, canvases_[kHard]);
+    }
+    if (is_full(quality_)) soften(frame, 1 - 0.75f * frame.lighting.night().flash());  // lightning is hard
     graphics_.set_filter(false);
+}
+
+FloorPair::Mapping Shadows::mapping(const Atlas& atlas, bool upper) const {
+    FloorPair::Mapping on = FloorPair::mapping(atlas, upper);
+    constexpr float kPart = static_cast<float>(FloorPair::kHeight) / static_cast<float>(kAll);
+    if (is_full(quality_)) on.numbers[1] *= kPart, on.numbers[3] *= kPart;
+    return on;
+}
+
+// Between walls it is as dark as in a shadow wherever no light falls in.
+void Shadows::draw_openings(const Frame& frame, bool upper) {
+    const Lighting::Sun& sun = frame.lighting.sun();
+    const auto lay = [&](const Opening& one, float first, float fallen) {
+        const uint32_t colour = channel_of(3, one.strength) | static_cast<uint32_t>(one.kind);
+        const float x = one.x + sun.across * fallen, y = one.y + sun.down * fallen, shift = one.slant * one.length;
+        const float top = one.kind == Opening::kPool ? y - one.length : y, bottom = y + one.length;
+        Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
+        corner[0] = {x - one.half, top, colour, -1, first};
+        corner[1] = {x + one.half, top, colour, 1, first};
+        corner[2] = {x + one.half + shift, bottom, colour, 1, 1};
+        corner[3] = {x - one.half + shift, bottom, colour, -1, 1};
+    };
+    graphics_.set_shader(-1);
+    rooms_.each([&](const RoomModel& room) {
+        const Lighting::Room& light = frame.lighting.room(room.index);
+        if (!light.walls || light.open <= 0 || (!upper && !room.relief.tall && !room.relief.below)) return;
+        // The openings are where the light meets the floor that most of the room has. Above and below that it is elsewhere.
+        const float fallen = room.relief.tall == upper ? (upper ? kLowerFloor : -kLowerFloor) : 0;
+        graphics_.set_blend_factors(1, 2, 2, 1);
+        Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
+        const Graphics::Plain plain = graphics_.plain();
+        const float left = static_cast<float>(room.left), top = static_cast<float>(room.top), right = static_cast<float>(room.right), bottom = static_cast<float>(room.bottom);
+        corner[0] = {left, top, 0xff000000, plain.u, plain.v};
+        corner[1] = {right, top, 0xff000000, plain.u, plain.v};
+        corner[2] = {right, bottom, 0xff000000, plain.u, plain.v};
+        corner[3] = {left, bottom, 0xff000000, plain.u, plain.v};
+        graphics_.set_blend_factors(1, 2, 1, 6);  // so much of the dark goes away
+        graphics_.set_shader(shaders_[ShaderSet::kOpening]);
+        put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
+        for (const Opening& one : light.openings) lay(one, one.kind == Opening::kPool ? -1.0f : 0.0f, fallen);
+        graphics_.set_shader(-1);
+    });
 }
 
 // Walls between the main light and the floor. The upper floor darkens the lower one, too.
@@ -189,7 +247,7 @@ void Shadows::draw_touches(const Frame& frame, bool upper) {
     };
     constexpr float kStrength = 0.90f;
     for (const Stand& stand : frame.stands) {
-        if (!throws_shadow(stand, upper) || (stand.form && stand.cell.width == 0) || stand.touch.half <= 0) continue;
+        if (!throws_shadow(stand, upper) || (stand.form && stand.cell.width == 0) || stand.touch.half <= 0 || stand.twin) continue;
         const double air = stand.touch.air, half = stand.touch.half;
         if (stand.form && air < 2) {
             for (const SolidFaces::Foot& foot : frame.bodies.feet(stand)) {
@@ -205,7 +263,8 @@ void Shadows::draw_touches(const Frame& frame, bool upper) {
     }
 }
 
-void Shadows::soften(float much) {
+void Shadows::soften(const Frame& frame, float much) {
+    graphics_.set_filter(true);
     graphics_.set_blending(false);
     for (int i = kAcross; i <= kSoft; i++) {
         const bool across = i == kAcross;
@@ -213,10 +272,34 @@ void Shadows::soften(float much) {
         graphics_.set_shader(shaders_[across ? ShaderSet::kShadeAcross : ShaderSet::kShadeDown]);
         put(graphics_, "Step", {across ? 0.8f * much / FloorPair::kWidth : 0, across ? 0 : 0.8f * much / FloorPair::kHeight});
         put_picture(graphics_, canvases_[i - 1], {0, 0, FloorPair::kWidth, FloorPair::kHeight});
+        graphics_.set_shader(-1);
+        if (!across) add_walls(frame);
         graphics_.reset_target();
     }
-    graphics_.set_shader(-1);
     graphics_.set_blending(true);
+}
+
+// Below the shadows: four pictures of what walls keep from the lamps, side by side, and two of what the floors throw back.
+void Shadows::add_walls(const Frame& frame) {
+    constexpr float kWidth = Atlas::kWidth, kTop = FloorPair::kHeight, kMiddle = kTop + kKept;
+    if (!has_walls_) {
+        Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
+        const float u = graphics_.plain().u, v = graphics_.plain().v;
+        constexpr uint32_t kNothing = 0xff000000;
+        corner[0] = {0, kMiddle, kNothing, u, v};
+        corner[1] = {kWidth / 2, kMiddle, kNothing, u, v};
+        corner[2] = {kWidth / 2, kAll, kNothing, u, v};
+        corner[3] = {0, kAll, kNothing, u, v};
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        const float left = static_cast<float>(i) * kWidth / 2;
+        lamps_.show(i % 2 != 0, i > 1, frame.atlas.above, {left, kTop, left + kWidth / 2, kMiddle});
+    }
+    for (const bool upper : {false, true}) {
+        const float left = upper ? kWidth / 4 : 0;
+        thrown_.show(upper, frame.atlas.above, {left, kMiddle, left + kWidth / 4, kAll});
+    }
 }
 
 }  // namespace beyond

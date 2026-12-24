@@ -9,9 +9,9 @@ namespace beyond {
 
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
     : roofs(graphics, rooms), water(graphics, shaders, rooms), graphics_(graphics), shaders_(shaders), rooms_(rooms), bodies_(graphics),
-      figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
+      paints_(graphics), figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
       shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms), air_(graphics, shaders),
-      glows_(graphics, shaders), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
+      glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
       standing_(graphics, shaders, rooms, air_, doors_, hung_, glows_) {}
 
 void Scene::open(Quality quality) {
@@ -19,12 +19,18 @@ void Scene::open(Quality quality) {
     stars_ = 0;
     flat_ = graphics_.add_surface(Atlas::kCanvasWidth, Atlas::kCanvasHeight);
     roofs.open();
+    paints_.open();
     water.open();
     bodies_.open(is_full(quality));
     figures_.open(quality);
     shadows_.open(quality);
     light_map_.open(quality);
-    if (is_full(quality)) structure_.open();
+    structure_.open(is_full(quality));
+}
+
+void Scene::refine(float fine) {
+    atlas.fine = fine;
+    graphics_.set_detail(flat_, {fine, fine});
 }
 
 void Scene::set_size(const Size& size) {
@@ -40,6 +46,7 @@ void Scene::close() {
     if (canvas_) graphics_.remove_texture(canvas_);
     flat_ = canvas_ = 0;
     roofs.close();
+    paints_.close();
     water.close();
     bodies_.close();
     doors_.close();
@@ -59,6 +66,8 @@ void Scene::begin(double x, double y) {
     camera.y = y;
     atlas.look_at(x, y);
     water.begin(atlas, rooms_.version());
+    structure_.begin(atlas);
+    doors_.update();
     graphics_.set_target(flat_);
     graphics_.clear(0);
     graphics_.reset_target();
@@ -94,7 +103,6 @@ int Scene::draw(const Contents& contents) {
     const Graphics::Settings before = graphics_.settings();
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blending(true);
-    doors_.update();
     if (!contents.same_flat) finish_flat(contents);
     figures_.draw(contents.stands, camera);
     const Density density{static_cast<float>(size_.width / camera.width()), static_cast<float>(size_.height / camera.height())};
@@ -102,18 +110,18 @@ int Scene::draw(const Contents& contents) {
     else trail_.clear();
     if (contents.has_link && contents.lighting.rain()) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
-    const Frame frame{camera, atlas, contents.lighting, contents.moment, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
-                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_};
+    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
+                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor()};
     if (!is_full(quality_)) plants_.draw(frame);
     falls_.update(contents.falls);
-    if (structure_.canvas() && !contents.same_flat) {
+    if (!contents.same_flat) {
         structure_.draw(frame, roofs);
         structure_.press(atlas, prints_);
     }
     water.draw();
     shadows_.draw(frame);
-    glows_.begin(is_full(quality_) ? shadows_.canvas() : 0);
-    if (light_map_.canvas()) light_map_.draw(frame, shadows_.canvas());
+    glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
+    if (light_map_.canvas()) light_map_.draw(frame, shadows_);
     if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0) mirror_.draw(frame);
 
     graphics_.set_target(canvas_);
@@ -124,10 +132,32 @@ int Scene::draw(const Contents& contents) {
         draw_back(frame, contents.sky);
     }
     air_.begin(frame, contents.flying ? *contents.flying : contents.effects.particles(), contents.effects.shown(), contents.effects.pieces());
-    standing_.begin(frame, {structure_.canvas(), shadows_.canvas(), light_map_.canvas()});
+    standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas()});
     draw_floors(frame, contents);
     rain_.draw(frame, contents.rain ? *contents.rain : contents.effects.storm().rain());
-    draw_sparks(graphics_, camera, contents.lighting, contents.moment, contents.time);
+    if (!contents.kinds) draw_sparks(graphics_, camera, contents.lighting, contents.time);
+    graphics_.reset_target();
+    graphics_.set_settings(before);
+    return canvas_;
+}
+
+int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
+    const Graphics::Settings before = graphics_.settings();
+    const TiltedCamera& seen = stairwell.camera();
+    graphics_.set_colour_writes(true, true, true, true);
+    graphics_.set_blending(true);
+    figures_.draw(stairwell.stands(), seen);
+    trail_.clear();
+    prints_.clear();
+    const Density density{static_cast<float>(size_.width / seen.width()), static_cast<float>(size_.height / seen.height())};
+    const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, flat_, density,
+                      static_cast<float>(time % 100000), 0, 0, false, trail_};
+    graphics_.set_target(canvas_);
+    stairwell.draw(frame);
+    air_.begin(frame, {}, {}, {});
+    standing_.begin(frame, {});
+    standing_.draw(frame, kLevelUpper, RoomModels::kPlain, {});
+    glows_.draw(frame, Glows::kInAir);
     graphics_.reset_target();
     graphics_.set_settings(before);
     return canvas_;
@@ -150,13 +180,14 @@ void Scene::finish_flat(const Contents& contents) {
         for (const Stand& stand : contents.stands) {
             if (!stand.is_painted() || stand.hung || (stand.level == kLevelUpper) != upper) continue;
             graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
+            structure_.leave(upper ? Atlas::kUpper : Atlas::kLower, graphics_.extent_of(stand.drawing).part);
         }
-        contents.effects.marks().draw(graphics_, !upper);
         if (upper) {
-            bodies_.lay(contents.stands, camera);
-            doors_.lay(atlas);
-            hung_.lay(contents.stands, atlas);
+            bodies_.enter(rooms_.floor());
+            structure_.lay(contents.stands, bodies_, camera);
+            hung_.lay(contents.stands, atlas, structure_);
             roofs.lay();
+            paints_.lay();
         }
         end_flat();
     }
@@ -173,12 +204,16 @@ void Scene::lay_wear(bool upper) {
     graphics_.set_blend_factors(5, 6, 2, 6);
 }
 
+void Scene::lay_doors(bool upper) { doors_.lay(atlas, structure_, upper); }
+
 // What is seen where there is no room: a soft glow, or the night sky.
 void Scene::draw_back(const Frame& frame, bool sky) {
     look_at_all();
     graphics_.set_blending(false);
     graphics_.set_shader(shaders_[ShaderSet::kBack]);
-    put(graphics_, "Back", frame.lighting.mood().back);
+    const Mood& mood = frame.lighting.mood();
+    put(graphics_, "Back", mood.back);
+    put(graphics_, "Far", {mood.haze.red, mood.haze.green, mood.haze.blue, frame.lighting.between_walls() * std::min(mood.haze_strength * 2.5f, 1.0f)});
     put_picture(graphics_, graphics_.plain().texture, {0, 0, kWidth, kHeight}, 16);
     graphics_.set_blending(true);
     constexpr float kPace = 0.05f;
@@ -229,7 +264,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     drape(frame, Relief::kRoof, rooms_.count() == 1 ? Relief::kWays : Relief::kRoof);
     draw_falls(frame, Falls::kOverEdge);
     standing_.draw_on_walls(frame);
-    if (frame.moment.strength() > 0) draw_shaft(frame.moment);
+    sunbeams_.draw(frame);
     glows_.draw(frame, Glows::kInAir);
     standing_.draw(frame, kLevelHighest, RoomModels::kEvery, kNothing);
 }
@@ -253,7 +288,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             look.put_matter();
             look.put_wind();
             look.put_patterns();
-            put_texture(graphics_, "Structure", structure_.canvas(), Graphics::kFiltered);
+            structure_.put(atlas, false);
+            put_texture(graphics_, "Prints", structure_.prints(), Graphics::kFiltered);
             put_texture(graphics_, "Shadow", shadows_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Light", light_map_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Mirror", mirror_.canvas(), Graphics::kFiltered);
@@ -265,7 +301,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             : pass == Relief::kHigher ? Atlas::kHigher : Atlas::kRoof;
         const bool upper = place != Atlas::kLower;
         look.put_flat(place, frame.density);
-        put(graphics_, "OnFloor", FloorPair::mapping(atlas, upper).numbers);
+        put(graphics_, "OnFloor", shadows_.mapping(atlas, upper).numbers);
         put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
         put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), upper ? 1.0f : 0.0f, upper ? 0 : kLowerFloor});
         put(graphics_, "Castle", frame.stage.castle > 0 ? 1.0f : 0.0f);
@@ -298,8 +334,6 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     put(graphics_, "Web", liquid.web);
     put(graphics_, "Stream", liquid.stream);
     put(graphics_, "Bed", liquid.bed);
-    const bool has_tiles = !room.grid.cells.empty();
-    put(graphics_, "Tint", tint_of(has_tiles ? room.liquids[pass > Relief::kLower ? 1 : 0] : Liquid::kNone, liquid));
 }
 
 void Scene::draw_falls(const Frame& frame, Falls::Part part) {
@@ -325,20 +359,6 @@ void Scene::draw_mist(const Frame& frame) {
                                 static_cast<float>(std::min(room.right, camera.x + camera.width() + kAround)),
                                 static_cast<float>(std::min(room.bottom, camera.south() + kAround))}, static_cast<float>(land > room.top + 1 ? land : kEverywhere));
     });
-}
-
-// The light on Link who has found something. What he holds up is drawn over it and keeps its colours.
-void Scene::draw_shaft(const Moment& moment) {
-    constexpr double kWide = 17, kBelow = 8;
-    const TiltedCamera::Point foot = camera.project(moment.x(), moment.y(), moment.z());
-    const float bottom = static_cast<float>(foot.y + kBelow), wide = static_cast<float>(foot.size * kWide), middle = static_cast<float>(foot.x);
-    if (bottom <= 0) return;
-    look_at_all();
-    graphics_.set_blend_factors(2, 4, 1, 2);
-    graphics_.set_shader(shaders_[ShaderSet::kShaft]);
-    put(graphics_, "Shaft", {bottom / kHeight, static_cast<float>(kBelow / kHeight), moment.strength()});
-    put_picture(graphics_, graphics_.plain().texture, {middle - wide, 0, middle + wide, bottom});
-    graphics_.set_shader(-1);
 }
 
 }  // namespace beyond

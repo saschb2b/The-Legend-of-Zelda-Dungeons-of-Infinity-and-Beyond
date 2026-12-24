@@ -18,6 +18,7 @@ struct Lamp {
     bool flame = false;         // has embers
     bool casts = false;         // shadows
     bool on_scenery = false;    // stands on a table or the like, which must not throw a shadow then
+    bool fixed = false;         // stands still, so that walls can keep its light away (lamp_shade.h)
 
     // How much of its light arrives at a point, from 0 to 1, and the way to it over the floor.
     struct Arrival {
@@ -53,6 +54,7 @@ private:
         float shadow = 0;     // and how strong they are
         bool wanted = true;
         bool sudden = true;   // was lit in this picture, so nothing of it fades in
+        int still = 0;        // so many pictures it must not move until it counts as fixed
     };
     struct Candidate {
         int name;

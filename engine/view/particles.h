@@ -14,19 +14,21 @@ namespace beyond {
 
 struct Particle {
     enum Shape : uint8_t {
-        kSquare,  // of one colour
-        kPiece,   // cut out of a picture
+        kGrain,   // small and round, or a small light if it shines
+        kShard,   // of a pot, or a long splinter, which both turn over
         kStone,   // with edges
-        kPuff,    // smoke or dust: a few balls, in the game's pixels
+        kPuff,    // smoke or dust: a few balls
         kFire,    // the same, burning
         kFlame,   // a tongue of fire that stands on its place
         kBlaze,   // a whole fire, or a column of it
-        kLight,   // soft
+        kIce,     // crystals that stand on their place
+        kSoftLight,
         kGlint,   // a star with four points
         kStreak,  // from where it was to where it is
         kLeaf,    // or a twig, which both turn over in the wind
         kRing,    // opens on the floor
         kPool,    // soft light on the floor
+        kSoot,    // of a fire that was there
         kShapes,
     };
     // In which part of the picture it is drawn. What is in front of what is decided by `row`, or else by its place.
@@ -37,7 +39,7 @@ struct Particle {
         float row = 0;         // more than its own: it is in front of what stands there
     };
 
-    Shape shape = kSquare;
+    Shape shape = kGrain;
     Depth depth;
     enum Light : uint8_t {
         kLit,     // takes the light of the room
@@ -63,19 +65,14 @@ struct Particle {
     float opens = 0;           // so many steps until all of it is there
     float fades = 0.4f;        // the part of its life in which it goes away again
     float blinks = 0;          // how much of it comes and goes
-    float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column
+    float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column. For ice: how much of it has grown
     Colour colour, last;       // at the beginning and at the end
     float cools = 1;           // the part of its life after which it has the last one
     float strength = 1;        // how much of what is behind it is covered, or how bright it is
     float shades = 0;          // how dark its shadow is on the floor below
     float under = 0;           // the height of that floor
     bool rests = false;        // it lies there now
-    struct Cut {               // for kPiece: where it is in the texture, and how much higher than wide
-        int texture = 0;
-        float u = 0, v = 0, wide = 0, high = 0;
-        float tall = 1;
-        bool thick = true;     // a splinter, and not a leaf
-    } cut;
+    bool waits = true;         // when the game does
 
     float part() const { return static_cast<float>(age) / static_cast<float>(life); }  // of its life
     float there() const;       // how much of it is there now, from 0 to 1
@@ -102,7 +99,7 @@ public:
     struct Air {
         float wind = 0, time = 0;
     };
-    void step(const Ground& ground, const Air& air);
+    void step(const Ground& ground, const Air& air, bool game_waits = false);
 
     const std::vector<Particle>& all() const { return all_; }
 

@@ -16,10 +16,25 @@ enum class PlantShape : uint8_t {
     kBark,    // of a trunk or a root, along it
     kHollow,  // the dark inside of a crown
     kPicture, // a part of the picture of a whole plant, which says all by itself
+    kBlossom, // five broad petals around a yellow heart, from -1 to 1 in both directions
+    kDaisy,   // the same with eight narrow ones
+    kRib,     // of a cactus, across it and along it, with spines on its crest
+    kStave,   // of a tub, across it and along it
 };
 
-// Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up.
-enum PlantColours : uint8_t { kTreeColours, kBarkColours, kBushColours, kPlantColours };
+// Every kind of plant has leaves of its own.
+enum class LeafForm : uint8_t {
+    kPointed,  // of forest trees and bushes
+    kSprig,    // small round ones in pairs along a twig: of a clipped hedge
+    kNeedles,  // on both sides of a twig
+    kLobed,    // with three points, like ivy
+};
+
+// Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up. Blossoms have
+// that of their hearts at last, and staves only the first two.
+enum PlantColours : uint8_t { kTreeColours, kBarkColours, kBushColours, kPinkColours, kRedColours, kYellowColours, kVioletColours, kCactusColours, kTubColours, kWhiteColours,
+                              kHedgeColours, kNeedleColours, kVineColours, kBronzeColours, kSilverColours, kPlantColours };
+constexpr PlantColours kTurnedColours = kVineColours;  // where no vines grow
 constexpr int kColoursOfPlant = 4;
 extern const float kPlantPalette[kPlantColours * kColoursOfPlant][3];
 extern const float kPlantWidths[kPlantColours];  // half of that of a leaf, in pixels of the game
@@ -32,7 +47,8 @@ struct PlantCorner {
     double turned_x = 0, turned_y = 0;     // the way in which the surface faces there
     double light = 1;                      // from above
     PlantShape shape = PlantShape::kLeaf;
-    PlantColours colours = kTreeColours;
+    LeafForm form = LeafForm::kPointed;
+    PlantColours colours = kTreeColours;   // of a picture its number
     double across = 0, along = 0;          // where in the shape: from -1 to 1 in thirds, and from 0 to 1
     double own = 0;                        // a number from 0 to 1 that all corners of a leaf share: the higher, the lighter
     double flex = 0;                       // how far the wind bends its bough there, from 0 to 1
@@ -45,8 +61,14 @@ struct PlantCorner {
 };
 int bough_of(const Corner& corner);
 
-// A tree or a bush.
+// Whatever grows in one place. The lighter qualities show pictures of all of them (plant_page.h).
+enum PlantPicture : uint8_t {
+    kForestCrown, kForestTrunk, kBushPicture, kFlowersPicture, kYellowPicture, kCactusPicture, kGreenCrown, kPinkCrown, kTubPicture, kPinkBush,
+    kHedgePicture,  // hedges.h
+    kPlantPictures
+};
 struct Tree {
+    enum Kind : uint8_t { kCrown, kClipped, kCactus, kFlowers, kReeds, kRosette };
     // The boughs of its crown (crowns.h): around its widest place, above them, and on its top
     static constexpr int kRings = 3;
     uint8_t left = 0, top = 0;     // the piece of the sheet that it stands for (pieces.h)
@@ -55,15 +77,25 @@ struct Tree {
     double soft = 1;               // how far the wind bends its boughs
     PlantColours colours = kTreeColours;
     double radius = 0, rise = 0;   // of the crown at its widest, and how much higher its top is than that place
-    double bulge = 0;              // the radius of a bough
+    double bulge = 0;              // the radius of a bough. Without any: how wide a leaf is, of its length
     int boughs[kRings] = {};
     double trunk = 0;              // its radius. 0: none is seen
-    double stands = 0;             // so far north of the foot the middle of the trunk is
+    double stands = 0;             // so far north of the foot the middle of the trunk is, or that of what has no crown
     int roots = 0;
+    PlantPicture picture = kBushPicture, foot = kTubPicture;  // the second one is that of its trunk or tub
+    double tub = 0;                // the radius of the one that it stands in. 0: none
+    double bloom = 0;              // so much of its crown are blossoms
+    PlantColours blossoms = kPinkColours;
+    double behind = 0;             // so far north of it stands another one, a little smaller. 0: none
+    Kind kind = kCrown;
+    LeafForm form = LeafForm::kPointed;
+    double turned = 0;             // so many of its leaves have the colours of kTurnedColours
+    bool has_crown() const { return kind == kCrown || kind == kClipped; }
+    int above(PlantPicture shown) const;  // so much of this picture of it (kPlantCells) lies above the middle of its crown, or above its foot
 };
 const Tree* find_tree(int left, int top);
+std::vector<Tree> all_trees(int floor);  // and whatever else grows there. What Link can cut and carry is in flora.h
 const Tree& large_tree();
-const Tree& bush();  // that Link can cut and carry
 
 // The corners of one, four for each quad, where the lower left corner of its picture is at 0. Every variant is another one of its kind.
 struct Plant {
@@ -78,14 +110,18 @@ struct PlantSight {
 };
 Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight = {});
 
-// Where the pictures of all of them lie on their canvas (plant_page.h), in pixels of the game: the crowns of trees, what these stand on, and
-// bushes. All variants of a kind are side by side.
+// Where the pictures of all of them lie on their canvas (plant_page.h), in pixels of the game. All variants of a kind are side by side.
 struct PlantCell {
-    int top = 0, width = 0, height = 0;
-    int above = 0;  // so much of it lies above the middle of the crown, or above the foot
+    int left = 0, top = 0, width = 0, height = 0;
+    int above = 0;  // Tree::above
+    int variants = kTreeVariants;
 };
-constexpr PlantCell kPlantCells[kPlantColours] = {{0, 72, 68, 35}, {68, 56, 40, 37}, {108, 24, 25, 12}};
-constexpr int kPlantCanvasWidth = kTreeVariants * 72, kPlantCanvasBottom = 133;  // of these. More follows below them
+constexpr PlantCell kPlantCells[kPlantPictures] = {
+    {0, 0, 72, 68, 35}, {0, 68, 56, 40, 37}, {0, 108, 24, 27, 13}, {144, 108, 22, 27, 21, 4}, {232, 108, 26, 27, 15, 4}, {336, 108, 24, 27, 25, 4},
+    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 23, 22, 1}, {0, 176, 34, 46, 28, 4},
+    {136, 177, 18, 18, 9, 16},
+};
+constexpr int kPlantCanvasWidth = kTreeVariants * 72, kPlantCanvasBottom = 223;  // of these. More follows below them
 // The same plant as a net of a few quads that show its picture, `size` times as large as that. `own` says which variant it is.
 Plant grow_net(const Tree& tree, int variant, const PlantSight& sight = {}, double size = 1);
 

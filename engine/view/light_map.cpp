@@ -15,13 +15,13 @@ void LightMap::close() {
     canvas_ = 0;
 }
 
-void LightMap::draw(const Frame& frame, int shadows) {
+void LightMap::draw(const Frame& frame, const Shadows& shadows) {
     graphics_.set_target(canvas_);
     graphics_.clear(0x00606060);
     graphics_.set_blending(false);
     for (const bool upper : {false, true}) {
         FloorPair::use(graphics_, frame.atlas, upper, coarse_);
-        if (coarse_ > 1) draw_coarse(frame, upper);
+        if (coarse_ > 1) draw_coarse(frame, upper, shadows);
         else draw_floor(frame, upper, shadows);
     }
     graphics_.set_shader(-1);
@@ -29,7 +29,16 @@ void LightMap::draw(const Frame& frame, int shadows) {
     graphics_.reset_target();
 }
 
-void LightMap::draw_floor(const Frame& frame, bool upper, int shadows) {
+// What these keep from the lamps, and what the floors throw back.
+void LightMap::put_walls(const Shadows& shadows, bool upper) {
+    if (!shadows.has_walls()) return;
+    put_texture(graphics_, "Kept", shadows.lamp_shade().canvas(), Graphics::kFiltered);
+    put_texture(graphics_, "Thrown", shadows.thrown().canvas(), Graphics::kFiltered);
+    put(graphics_, "OnKept", shadows.lamp_shade().mapping(upper).numbers);
+    put(graphics_, "OnThrown", shadows.thrown().mapping(upper).numbers);
+}
+
+void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows) {
     const Look look(graphics_, shaders_, frame);
     graphics_.set_shader(shaders_[ShaderSet::kReliefLight]);
     look.put_lamps();
@@ -38,7 +47,8 @@ void LightMap::draw_floor(const Frame& frame, bool upper, int shadows) {
     look.put_patterns();
     look.put_flat(upper ? Atlas::kUpper : Atlas::kLower, {});
     put(graphics_, "OnFloor", FloorPair::mapping(frame.atlas, upper).numbers);
-    put_texture(graphics_, "Shadow", shadows, Graphics::kFiltered);
+    put_texture(graphics_, "Shadow", shadows.canvas(), Graphics::kFiltered);
+    put_walls(shadows, upper);
     // The rims come first, as in the scene.
     for (int pass = upper ? Relief::kUpperRim : Relief::kLowerRim; pass <= (upper ? Relief::kUpper : Relief::kLower); pass++) {
         rooms_.each_part(static_cast<Relief::Pass>(pass), frame.atlas.above.top, frame.atlas.above.bottom,
@@ -52,13 +62,14 @@ void LightMap::draw_floor(const Frame& frame, bool upper, int shadows) {
 }
 
 // All of a room, whatever is there: between its points nothing must be missing.
-void LightMap::draw_coarse(const Frame& frame, bool upper) {
+void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadows) {
     const Look look(graphics_, shaders_, frame);
     const Rectangle& seen = frame.atlas.above;
     if (!upper && !rooms_.has_part(Relief::kLowerRim, seen.top, seen.bottom) && !rooms_.has_part(Relief::kLower, seen.top, seen.bottom)) return;
     graphics_.set_shader(shaders_[ShaderSet::kFloorLight]);
     look.put_lamps();
     look.put_night();
+    put_walls(shadows, upper);
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
     rooms_.each([&](const RoomModel& room) {
         look.put_room(frame.lighting.room(room.index), room.present);

@@ -8,14 +8,15 @@
 // itself, once for the time and once with shaders that count what they read. This needs a normal OpenGL and not one for handhelds.
 // With PACK it is the game that players have: ORIGINAL is the folder with the original, PACK has the additions of a staged copy of game/
 // (tools/stage.py), and the program is built with its scripts. Then it goes through every room of the floor.
-// With `shaders` every target and every shader has a line of its own. The times are those of this computer's graphics processor, and
-// with `software` those of Mesa's own renderer.
+// With `shaders` every target and every shader has a line of its own, and one says how often each function of OpenGL is called. The times
+// are those of this computer's graphics processor, and with `software` those of Mesa's own renderer.
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program.
 //
 // It fails if a view asks for more than docs/VIEW.md allows, enters a target twice in a picture or leaves something behind.
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <string>
 #include <type_traits>
@@ -211,6 +212,11 @@ struct Cost {
     double targets = 0, entered_again = 0, reads = 0;
 };
 
+// In milliseconds: the graphics processor's for a picture, and the other one's for the first pictures in a room that it did not see coming.
+struct Times {
+    double picture = 0, room = 0, longest = 0;
+};
+
 struct Given {
     std::string game, folder, floor = "1", pack;
     int width = 640, height = 480;
@@ -218,6 +224,7 @@ struct Given {
 
 struct Tour : TestEngine {
     int64_t last = kFirst + 400;
+    bool every_room = false;  // it goes through all of them, one every kEach steps
 
     bool start(const Given& given);
     bool open_game(const Given& given);
@@ -226,8 +233,8 @@ struct Tour : TestEngine {
     void draw() { engine->picture.draw(clock.microseconds()); }
     void set_view(int view);
     uint64_t time_picture();
-    double measure_time(int view);
-    Cost measure_work(int view, double screen, double milliseconds, bool each_shader);
+    Times measure_time(int view);
+    Cost measure_work(int view, double screen, const Times& times, bool each_shader);
     void finish(int view);
 };
 
@@ -269,7 +276,8 @@ bool Tour::start(const Given& given) {
         test::draw_nothing = number < kFirst - 5 && !title;  // its place is made while nobody sees anything yet
         if (step(number)) draw();
     }
-    if (!given.pack.empty() && given.floor != "0" && !title) last = kFirst + count_rooms() * kEach;
+    every_room = !given.pack.empty() && given.floor != "0" && !title;
+    if (every_room) last = kFirst + count_rooms() * kEach;
     return true;
 }
 
@@ -309,23 +317,33 @@ uint64_t Tour::time_picture() {
     return times[kPictures / 3];
 }
 
-// In milliseconds.
-double Tour::measure_time(int view) {
+// The first pictures in every room are not drawn, so their time is that of its model and of what is worked out for each picture.
+Times Tour::measure_time(int view) {
     set_view(view);
     uint64_t nanoseconds = 0;
     int pictures = 0;
+    std::vector<double> rooms;
     for (int64_t number = kFirst; number < last; number++) {
         if (!step(number)) continue;
-        test::draw_nothing = number % 20 < 4;
-        if (number % 20 == 9) nanoseconds += time_picture(), pictures++;
+        const int64_t after = number % kEach;
+        test::draw_nothing = after < 4;
+        if (after == 9) nanoseconds += time_picture(), pictures++;
+        const std::clock_t before = std::clock();  // only what this program works, however busy the computer is
         draw();
+        const double took = static_cast<double>(std::clock() - before) * 1000 / CLOCKS_PER_SEC;
+        if (every_room && after == 0 && number > kFirst) rooms.push_back(took);  // the very first picture makes much more ready
+        else if (!rooms.empty() && after < 4) rooms.back() = std::max(rooms.back(), took);
     }
-    return static_cast<double>(nanoseconds) / std::max(pictures, 1) / 1e6;
+    Times times;
+    times.picture = static_cast<double>(nanoseconds) / std::max(pictures, 1) / 1e6;
+    for (const double took : rooms) times.room += took / static_cast<double>(rooms.size()), times.longest = std::max(times.longest, took);
+    return times;
 }
 
-Cost Tour::measure_work(int view, double screen, double milliseconds, bool each_shader) {
+Cost Tour::measure_work(int view, double screen, const Times& times, bool each_shader) {
     set_view(view);
     std::map<uint32_t, Counter::Work> all;
+    std::map<std::string, int> functions;
     int pictures = 0, calls = 0;
     uint64_t most = 0;
     for (int64_t number = kFirst; number < last; number++) {
@@ -342,6 +360,7 @@ Cost Tour::measure_work(int view, double screen, double milliseconds, bool each_
         if (!counts) continue;
         counter.counting = false;
         calls += test::total_calls();
+        for (const auto& [name, called] : test::calls) functions[name] += called;
         pictures++;
         uint32_t reads[kMostDraws];
         memory_barrier(0x200);  // GL_BUFFER_UPDATE_BARRIER_BIT
@@ -367,11 +386,18 @@ Cost Tour::measure_work(int view, double screen, double milliseconds, bool each_
         }
     }
     const double each = 1.0 / std::max(pictures, 1);
+    if (each_shader) {
+        printf("  calls of the %s view:", kViews[view]);
+        for (const auto& [name, called] : functions) {
+            if (called >= pictures) printf(" %s %.0f", name.c_str(), called * each);
+        }
+        printf("\n");
+    }
     Counter::Work sum;
     double filled = 0, read = 0, corners = 0;
     for (const auto& [framebuffer, work] : all) {
         if (each_shader) {
-            printf("  target %u of the %s view: entered %.1f, again %.1f, %.1f draws, %.1f clears\n", framebuffer, kViews[view], work.entered * each,
+            printf("  target %u of the %s view: entered %.1f, again %.3f, %.1f draws, %.1f clears\n", framebuffer, kViews[view], work.entered * each,
                    work.entered_again * each, work.draws * each, work.clears * each);
         }
         for (const auto& [program, pixels] : work.pixels) {
@@ -387,8 +413,10 @@ Cost Tour::measure_work(int view, double screen, double milliseconds, bool each_
         }
         sum.draws += work.draws, sum.entered += work.entered, sum.entered_again += work.entered_again;
     }
-    printf("%-9s %4.0f calls, %4.1f targets, %3.1f again, %5.1f draws, %5.0f corners, %5.2f screens filled, %5.1f reads for a pixel of the screen, never more than %5.1f, %.3f ms\n",
-           kViews[view], calls * each, sum.entered * each, sum.entered_again * each, sum.draws * each, corners, filled, read, static_cast<double>(most) / screen, milliseconds);
+    printf("%-9s %4.0f calls, %4.1f targets, %5.3f again, %5.1f draws, %5.0f corners, %5.2f screens filled, %5.1f reads for a pixel of the screen, never more than %5.1f, %.3f ms",
+           kViews[view], calls * each, sum.entered * each, sum.entered_again * each, sum.draws * each, corners, filled, read, static_cast<double>(most) / screen, times.picture);
+    if (every_room) printf(". A new room: %.1f ms, at most %.1f", times.room, times.longest);
+    printf("\n");
     return {sum.entered * each, sum.entered_again * each, read};
 }
 
@@ -444,20 +472,20 @@ int main(int count, char** arguments) {
     Cost flat;
     for (int view = 0; view <= kQualities; view++) {
         const std::string name = std::string("the ") + kViews[view] + " view ";
-        double milliseconds = 0;
+        Times times;
         for (const bool counts : {false, true}) {
             counts_reads = counts;
             Tour tour;
             if (!tour.start(given)) return 1;
             if (counts) {
-                const Cost cost = tour.measure_work(view, screen, milliseconds, shaders);
+                const Cost cost = tour.measure_work(view, screen, times, shaders);
                 if (view == 0) flat = cost;  // some rooms of the game itself do that
                 constexpr double kFewest = 8;
                 check(view == 0 || cost.targets > kFewest, name + "is not there");
                 check(cost.entered_again <= flat.entered_again + 0.01, name + "enters a target twice in a picture");
                 check(kMostReads[view] == 0 || cost.reads <= kMostReads[view] || screen < kLimitWidth * kLimitHeight, name + "reads more than it may");
             } else {
-                milliseconds = tour.measure_time(view);
+                times = tour.measure_time(view);
             }
             tour.finish(view);
         }

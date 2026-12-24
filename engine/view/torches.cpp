@@ -65,7 +65,7 @@ std::array<Lamp, 2> Torches::Torch::lamps() const {
     return {wide, close};
 }
 
-// Each is one upright picture, in the pixels of the game.
+// Each is one upright picture.
 void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, float time) const {
     if (torches_.empty()) return;
     constexpr double kHalf = 12, kAbove = 24, kBelow = 10;

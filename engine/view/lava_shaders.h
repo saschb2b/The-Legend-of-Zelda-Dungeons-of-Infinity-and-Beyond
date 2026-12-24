@@ -31,15 +31,20 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec2 flow = noise(place / 118.0 + vec2(Time * 0.0007, Time * -0.0004)).rg - 0.5;
-    vec2 drift = place + flow * 9.0 + vec2(Time * 0.030, Time * 0.014);
-    float web = noise(drift / 112.0).b, broad = noise(place / 190.0 - vec2(Time * 0.0004, Time * 0.0002)).g;
+    vec4 wide = noise(place / 118.0 + vec2(Time * 0.0007, Time * -0.0004));
+    vec2 flow = wide.rg - 0.5, drift = place + flow * 9.0 + vec2(Time * 0.030, Time * 0.014);
+#ifdef SMALL
+    vec4 fine = noise(drift / 120.0);
+    float web = fine.b, broad = wide.g, rough = fine.r;
+#else
+    float web = noise(drift / 112.0).b, broad = noise(place / 190.0 - vec2(Time * 0.0004, Time * 0.0002)).g, rough = noise(drift / 128.0 + 0.37).r;
+#endif
     float heat = 0.38 + 0.50 * (broad - 0.5) + 0.50 * smoothstep(0.46, 0.82, web) + 0.05 * sin(Time * 0.013 + broad * 9.0);
     vec3 colour = mix(vec3(0.52, 0.045, 0.02), vec3(0.93, 0.20, 0.025), smoothstep(0.22, 0.44, heat));
     colour = mix(colour, vec3(1.0, 0.48, 0.05), smoothstep(0.46, 0.62, heat));
     colour = mix(colour, vec3(1.0, 0.86, 0.40), smoothstep(0.70, 0.92, heat));
     // The crust is dark, with a glowing line around it.
-    float cool = 0.16 * (0.5 - broad), crust = noise(drift / 128.0 + 0.37).r + cool, turned = 0.0;
+    float cool = 0.16 * (0.5 - broad), crust = rough + cool, turned = 0.0;
 #ifdef FULL
     vec3 blown = bubble(place + flow * 5.0);
     colour = mix(colour, vec3(1.0, 0.50, 0.07), blown.x * 0.85);
@@ -52,7 +57,11 @@ void main() {
     colour = mix(colour, mix(stone, vec3(1.0, 0.36, 0.05), smoothstep(0.62, 0.90, web) * 0.75), smoothstep(0.598, 0.618, crust));
     // Where it meets the shore it is hottest. What lies over it keeps off some of its light.
     colour = mix(colour, vec3(1.0, 0.84, 0.38), (1.0 - smoothstep(0.56, 0.66, shore.g + (flow.x + flow.y) * 0.10)) * 0.85);
-    colour *= mix(vec3(1.0), vec3(0.62, 0.16, 0.20), max(above(vec2(-1.5, -2.6)), 0.7 * above(vec2(-0.8, 1.2))));
+    float under = above(vec2(-1.5, -2.6));
+#ifndef SMALL
+    under = max(under, 0.7 * above(vec2(-0.8, 1.2)));
+#endif
+    colour *= mix(vec3(1.0), vec3(0.62, 0.16, 0.20), under);
     gl_FragColor = shown(colour * Present, shore.r);
 }
 )";

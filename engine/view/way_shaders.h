@@ -50,7 +50,7 @@ void main() {
         spot = aside * (Post.x + (turn < 0.0 ? stone : 32.0 - stone)) + Out.xy * (Side.z + high * Post.y) - Flat.xy + Frames;
     }
     vec4 pixel = texture2D(gm_BaseTexture, sharp_at(spot, Canvas.zw) * Canvas.xy);
-    vec3 colour = mix(vec3(0.20, 0.18, 0.20), pixel.rgb / max(pixel.a, 0.004), step(0.5, pixel.a));
+    vec3 colour = toned(mix(vec3(0.20, 0.18, 0.20), pixel.rgb / max(pixel.a, 0.004), step(0.5, pixel.a)), vec3(1.0));
     // Little light gets where floor and sides meet, and the less the deeper.
     float corner = lies ? min(across - Side.x, Side.y - across) : max(high, 0.0);
     float open = 0.45 + 0.55 * smoothstep(0.0, 5.0, corner), fade = 0.70 * exp2(deep * -0.26), far = deep / 26.0;

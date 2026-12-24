@@ -25,6 +25,7 @@ struct Found {
     int first = 0;  // the number of its upper left tile in the sheet
     int columns = 0, rows = 0;
     int from = 0;   // the first column of the carving, in cells
+    Model model = nullptr;
 };
 
 Found find_guard(int number) {
@@ -34,7 +35,7 @@ Found find_guard(int number) {
     const int columns = carving.columns * Carving::kCell / kTile / 2, at = (number - (is_head ? kHeads : kPillars)) / columns;
     if ((number - (is_head ? kHeads : kPillars)) % columns) return {};
     const bool south = is_head && at / 2, right = (at % 2 == 1) != south;
-    return {&carving, south ? WallFrame::kSouth : WallFrame::kNorth, number, columns, kGuardRows, right ? carving.columns / 2 : 0};
+    return {&carving, south ? WallFrame::kSouth : WallFrame::kNorth, number, columns, kGuardRows, right ? carving.columns / 2 : 0, nullptr};
 }
 
 // Which decoration begins with a tile.
@@ -44,11 +45,12 @@ Found find_first(uint32_t tile) {
     if (row < 0 || row >= kFloorKinds * kKindRows || column < kMurals || column >= kMurals + kMuralStyles * kStyleColumns) return {};
     const int kind = row / kKindRows, line = row % kKindRows, style = (column - kMurals) / kStyleColumns, at = (column - kMurals) % kStyleColumns;
     const Carving* const carving = find_mural(kind, style);
+    const Model model = find_mural_model(kind, style);
     if (!carving) return {};
-    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep};
-    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep};
-    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong};
-    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong};
+    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep, 0, model};
+    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep, 0, model};
+    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong, 0, model};
+    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong, 0, model};
     return {};
 }
 
@@ -70,6 +72,12 @@ WallShade shade_of(const Carving& carving, const CarvingSpot& spot) {
             bottom * kCell - over + (over > 0 ? 0 : kBelow), kDark};
 }
 
+// Whether no other wall stands before a part of it. A model cannot be cut.
+bool is_open(const WallFrame& frame) {
+    constexpr double kLittle = 1;
+    return std::max(frame.first(0), frame.first(frame.tall())) < kLittle && std::min(frame.last(0), frame.last(frame.tall())) > frame.wide() - kLittle;
+}
+
 }  // namespace
 
 std::vector<Hanging> find_hangings(const RoomTiles& tiles) {
@@ -87,15 +95,15 @@ std::vector<Hanging> find_hangings(const RoomTiles& tiles) {
             if (!whole) continue;
             const bool turned = found.side == WallFrame::kWest || found.side == WallFrame::kEast;
             hangings.push_back({found.carving, found.side, false, kMap, column, row, (turned ? found.rows : found.columns) * kTile,
-                                (turned ? found.columns : found.rows) * kTile, found.from});
+                                (turned ? found.columns : found.rows) * kTile, found.from, found.model});
         }
     }
     return hangings;
 }
 
-void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners) {
-    const bool turned = frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast;
-    const int first = to.row_of(frame.top()), last = to.row_of(frame.top() + (turned ? frame.wide() : frame.tall()));
+void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order) {
+    const bool at_side = frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast, turned = at_side && !in_order;
+    const int first = to.row_of(frame.top()), last = to.row_of(frame.top() + (at_side ? frame.wide() : frame.tall()));
     for (size_t face = 0; face < corners.size(); face += 4) {
         const Corner* const at = &corners[face];
         const int row = turned ? std::clamp(to.row_of((at[0].y + at[1].y + at[2].y + at[3].y) / 4.0), first, last) : last;
@@ -118,8 +126,16 @@ void add_hangings(PropBuilder& to, const std::vector<Hanging>& hangings, const R
         if (corners.empty()) continue;
         to.add({group, hanging.row, PropBuilder::kBodyTurn, 0, 0}, {corners[0], corners[1], corners[2], corners[3]});
         corners.clear();
-        add_carving(*hanging.carving, frame, spot, static_cast<double>(Props::kOverhead), corners);
-        add_to_wall(to, group, frame, corners);
+        const bool has_model = hanging.model && is_open(frame);
+        if (has_model) {
+            ModelSpace space = space_on_wall(frame);
+            space.u += static_cast<double>(Props::kOverhead);
+            Modeller model(space, to.is_fine(), corners);
+            hanging.model(model);
+        } else {
+            add_carving(*hanging.carving, frame, spot, static_cast<double>(Props::kOverhead), corners);
+        }
+        add_to_wall(to, group, frame, corners, has_model);
     }
 }
 

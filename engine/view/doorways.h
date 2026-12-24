@@ -28,7 +28,11 @@ struct Doorway {
     uint8_t beam = 0, map = 0;  // and the maps with the tiles of its beam and with the others (RoomTiles::Map)
     bool on_wall = false;       // its wall is there
 
-    bool is_turned() const { return door.across != 0; }
+    bool is_turned() const { return door.across != 0; }  // in a wall at a side
+    // Where its parts are. One looks along a wall at a side, so that a beam which stands out would hide half of what is below it: there it
+    // is higher and flatter, and what closes the opening leans towards the room.
+    enum Part : uint8_t { kBeam, kPosts, kLeaf };
+    WallFrame frame_of(Part part) const;
     int columns() const { return is_turned() ? kRows : kColumns; }  // tiles in the flat picture
     int rows() const { return is_turned() ? kColumns : kRows; }
     bool is_beam(int across, int down) const;  // one of them, counted from the first

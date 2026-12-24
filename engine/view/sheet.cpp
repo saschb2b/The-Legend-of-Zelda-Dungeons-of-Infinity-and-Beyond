@@ -82,7 +82,9 @@ constexpr Block kBlocks[] = {
     {58, 90, 28, 3, Prop::kStand, 0, kAnywhere},
     {50, 86, 2, 2, Prop::kStand, 0, kOnFloor},
     {50, 88, 2, 2, Prop::kStand, 0, kOnFloor},
-    // Prison bars, a fountain and two pedestals
+    // A block like those that can be pushed, a plate under a pot, prison bars, a fountain and two pedestals
+    {1, 0, 2, 2, Prop::kStand, 0, kOnWall},
+    {1, 2, 2, 2, Prop::kStand, 0, kOnFloor},
     {56, 0, 6, 4, Prop::kBars, 0, kAnywhere},
     {28, 0, 12, 4, Prop::kStand, 0, kAnywhere},
     // Statues, tables, rocks and cauldrons, four for the floors of a kind. One of them is a hole
@@ -100,6 +102,9 @@ constexpr Block kBlocks[] = {
     {116, 64, 16, 4, Prop::kStand, 0, kAnywhere},
     {116, 70, 16, 4, Prop::kStand, 0, kAnywhere},
     {134, 84, 4, 4, Prop::kStand, 0, kAnywhere},  // a block with a mask on it
+    // The bridges of the village
+    {26, 76, 4, 5, Prop::kBuilt, 0, kAnywhere},
+    {30, 76, 5, 4, Prop::kBuilt, 0, kAnywhere},
 };
 
 // Between row 4 and row 76 lie the tiles of twelve kinds of floor, six rows for each, with everything at the same place.
@@ -118,7 +123,7 @@ constexpr Matter::Kind kMadeOf[kFloorKinds][4] = {
     {Matter::kRough, Matter::kRough, Matter::kVarnish, Matter::kVarnish},  // caves of the village
     {Matter::kRough, Matter::kRough, Matter::kSand, Matter::kStone},
     {Matter::kStone, Matter::kStone, Matter::kStone, Matter::kStone},
-    {Matter::kGlaze, Matter::kGlaze, Matter::kGlaze, Matter::kGlaze},  // the temple under water
+    {Matter::kWet, Matter::kWet, Matter::kGlaze, Matter::kGlaze},  // the temple under water
     {Matter::kRough, Matter::kRough, Matter::kRough, Matter::kRough},
     {Matter::kRough, Matter::kCrystal, Matter::kCrystal, Matter::kCrystal},
     {Matter::kStone, Matter::kStone, Matter::kCloth, Matter::kCloth},  // the fortress
@@ -140,7 +145,7 @@ constexpr Patch kPatches[] = {
     {0, 76, 14, 6, Matter::kRoof}, {18, 79, 7, 6, Matter::kRoof}, {0, 84, 11, 6, Matter::kRoof},
     {0, 82, 7, 2, Matter::kPlaster}, {0, 90, 7, 2, Matter::kPlaster}, {7, 88, 4, 2, Matter::kPlaster},
     {40, 76, 5, 6, Matter::kLeaves}, {34, 82, 8, 4, Matter::kLeaves}, {93, 76, 8, 10, Matter::kLeaves},
-    {45, 76, 5, 6, Matter::kLeaves}, {18, 76, 7, 3, Matter::kLeaves}, {48, 89, 2, 4, Matter::kLeaves},
+    {45, 76, 5, 6, Matter::kLeaves}, {18, 76, 7, 3, Matter::kLeaves}, {48, 91, 2, 2, Matter::kVarnish},
     {26, 82, 4, 9, Matter::kWood},
     {84, 86, 17, 8, Matter::kGrass},
     {88, 81, 5, 13, Matter::kWet},  // the castle's outer wall, which always stands in the rain
@@ -153,6 +158,8 @@ constexpr Patch kPatches[] = {
     {101, 76, 55, 18, Matter::kPlaster},
     {119, 80, 18, 4, Matter::kCrystal},
     {126, 94, 8, 4, Matter::kFire},
+    // The stones below hedges, and roofs of leaves
+    {40, 81, 5, 1, Matter::kStone}, {42, 78, 1, 1, Matter::kStone}, {7, 84, 4, 4, Matter::kLeaves},
 };
 
 struct Place {
@@ -288,6 +295,7 @@ Sheet::Sheet() : props_(kUses * kTiles), matters_(kTiles), upons_(kTiles) {
              at++) matters_[tile_at(at % kColumns, first + at / kColumns)] = matter_of_kind(kind, at % kColumns, at / kColumns);
     }
     fill_rims(props_);
+    fill(props_, {113, 34, 1, 3, Prop::kBuilt, 0, kAnywhere});  // the stakes along the river of the village, which are no rail
     for (const Patch& patch : kPatches) {
         for (int at = 0; at < patch.width * patch.height;
              at++) matters_[tile_at(patch.left + at % patch.width, patch.top + at / patch.width)] = patch.matter;
@@ -334,6 +342,11 @@ bool Sheet::is_wall(uint32_t tile) {
     if (at.row < 80 && at.column >= 118 && at.column < 122) return false;                  // the forge
     if (at.row >= 84 && at.row < 88 && at.column >= 134 && at.column < 138) return false;  // blocks with a mask on them
     return at.column >= 101 || (at.row >= 94 && at.column >= 84);
+}
+
+bool Sheet::is_lower_wall(uint32_t tile) {
+    const Place at = place_of(tile);
+    return at.row >= kFloorsTop && at.row < kFloorsBottom && at.column >= 17 && at.column < 34;
 }
 
 bool Sheet::is_doorway(uint32_t tile) {

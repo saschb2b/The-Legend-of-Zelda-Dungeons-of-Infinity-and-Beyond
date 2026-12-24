@@ -16,7 +16,7 @@ constexpr int kKinds = 12, kEdge = 5, kCourse = 7;  // how high the edge of a si
 
 struct Style {
     enum Shape : uint8_t { kTile, kBlocks, kPlates, kBoulders } shape = kTile;  // the first is the game's own
-    uint32_t colour = 0;
+    uint32_t top = 0, side = 0;  // colours
     float tones = 0;        // how much brighter or darker a stone is
     float bevel = 0;        // and its edges
     float chipped = 0;      // so many corners are broken off
@@ -25,18 +25,18 @@ struct Style {
     enum Extra : uint8_t { kNothing, kClamps, kTufts, kEmbers, kInlay } extra = kNothing;
 };
 constexpr Style kStyles[kKinds] = {
-    {Style::kBlocks, 0xad9c6b, 0.09f, 0.20f, 0.12f, 0, 0, Style::kNothing},           // the castle
-    {Style::kBlocks, 0x706890, 0.12f, 0.20f, 0.25f, 0x4c6a58, 0.10f, Style::kNothing},
-    {Style::kBlocks, 0x787888, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps},
-    {Style::kBoulders, 0x909090, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing},
-    {Style::kBlocks, 0x706890, 0.11f, 0.20f, 0.18f, 0x4c8a58, 0.20f, Style::kNothing},
+    {Style::kBlocks, 0xad9c6b, 0x988038, 0.09f, 0.20f, 0.12f, 0, 0, Style::kNothing},           // the castle
+    {Style::kBlocks, 0x706890, 0x62549c, 0.12f, 0.20f, 0.25f, 0x4c6a58, 0.10f, Style::kNothing},
+    {Style::kBlocks, 0x787888, 0x66687c, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps},
+    {Style::kBoulders, 0x909090, 0x7c7a74, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing},
+    {Style::kBlocks, 0x706890, 0x584c90, 0.11f, 0.20f, 0.18f, 0x4c8a58, 0.20f, Style::kNothing},
     {},
-    {Style::kBlocks, 0xa58c6b, 0.10f, 0.18f, 0.26f, 0xd0b070, 0.27f, Style::kNothing},
-    {Style::kBlocks, 0x80a870, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
-    {Style::kPlates, 0x6f79db, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
+    {Style::kBlocks, 0xa58c6b, 0x94565c, 0.10f, 0.18f, 0.26f, 0xd0b070, 0.27f, Style::kNothing},
+    {Style::kBlocks, 0x80a870, 0x55904c, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
+    {Style::kPlates, 0x6f79db, 0x5460d8, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
     {},
-    {Style::kBoulders, 0x636163, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
-    {Style::kPlates, 0x636163, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
+    {Style::kBoulders, 0x636163, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
+    {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
 };
 
 uint32_t shaded(uint32_t colour, double by) {
@@ -106,7 +106,7 @@ private:
 class Mason {
 public:
     Mason(const Style& style, int number) : style_(style), number_(number), rough_(number * 64 + 60), growth_(number * 64 + 61),
-          tops_(kSide, kSide, style.colour), sides_(kSide, WallStones::kDeep, style.colour), ledge_(kSide, kTile, style.colour) {}
+          tops_(kSide, kSide, style.top), sides_(kSide, WallStones::kDeep, style.side), ledge_(kSide, kTile, style.top) {}
     Pixels work();
 
 private:

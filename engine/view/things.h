@@ -9,6 +9,7 @@
 
 #include "draw/graphics.h"
 #include "script/names.h"
+#include "view/chest.h"
 #include "view/forms.h"
 #include "view/matter.h"
 #include "view/rooms.h"
@@ -36,6 +37,7 @@ struct ThingType {
     Matter::Kind matter = Matter::kFigure;
     float clear = 0;      // how far light goes through it
     float glow = 0;       // light of its own, for what does not shine like a flame
+    float own = 0;        // how much it keeps its own colours in every area (tones.h)
     bool armed = false;   // what is grey or golden of it is metal
     bool sorted = false;  // drawn by the game in the order of their position, not by their layer
     bool casts = false;   // a shadow
@@ -93,6 +95,9 @@ struct Stand {
     float asleep = 0;          // how much of a statue is still stone. It loses that when it wakes up
     // Something solid. Its picture is drawn into a place of its own on the canvas of the flat pictures.
     const Form* form = nullptr;
+    int chest = -1;            // which of the kinds of chests it is (chest.h),
+    float open = 0;            // and how far its lid is on its way
+    bool twin = false;         // a piece of the room that looks the same is at the same place, and it has a shadow already
     double left = 0, top = 0;  // the upper left corner of its picture, in the room
     bool burns = false;        // a flame stands on it
     const WallPicture* hung = nullptr;  // has a body on a wall (wall_things.h)
@@ -185,11 +190,11 @@ private:
     Instance* holder_of(Instance& instance) const;
     Rectangle drawn_part(const Instance& instance) const;
     int floor_of(Instance& instance, int level) const;
-    enum Slow { kHeight, kStone };
+    enum Slow { kHeight, kStone, kLid };
     double glide(const Instance& instance, Slow what, double to);
     double order_over(const Instance& instance, bool lower) const;
     void place(const ThingType& type, double foot, double end, Stand& stand) const;
-    const Form* form_of(const Instance& instance, const Size& size) const;
+    const Form* form_of(Instance& instance, const Size& size) const;
     const WallPicture* hung_as(const Instance& instance) const;
     void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);
     void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
@@ -201,18 +206,20 @@ private:
     const RoomModels& rooms_;
     struct Known {  // the game's own variables
         explicit Known(Names& names);
-        Name foot, width, height, floor, state, colour, lit, lighting, picture, shows_price, price, player, player_foot, pusher, leaves, ring, x1, y1,
+        Name foot, width, height, floor, state, colour, lit, lighting, picture, which, shows_price, price, player, player_foot, pusher, leaves, ring, x1, y1,
             x2, y2;
         Name corners[4], segments[4], starts[4], lengths[4];
     };
     const Known known_;
     int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1;
+    int across_[2] = {};                  // the sprites of a cart that rolls to the left and to the right
     std::vector<ThingType> types_;        // of every object
     int form_objects_[kForms] = {};
     static constexpr int kShadows = 6, kRipples = 4;
     int shadows_[kShadows] = {};          // sprites
     int ripples_[kRipples] = {};
     int hung_[kWallPictures] = {};        // and those of what hangs on walls
+    int chests_[kChestKinds] = {};
     static constexpr int kWays = 4;
     struct Pusher {
         int sprite = -1;
@@ -225,7 +232,7 @@ private:
     const Layer* levels_[kLevels] = {};
     const Layer* floors_[2] = {};         // of what lies on the lower and the upper floor,
     const Layer* doors_[2] = {};          // and of what is in its doors
-    // What does not jump: the height of what moves over both floors, and the stone of statues.
+    // What does not jump: the height of what moves over both floors, the stone of statues, and the lids of chests.
     struct Gliding {
         int instance;
         Slow what;

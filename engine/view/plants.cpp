@@ -2,21 +2,21 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/chance.h"
+#include "view/clipped.h"
 #include "view/crowns.h"
-#include "view/vector.h"
+#include "view/flora.h"
+#include "view/garden.h"
+#include "view/leaves.h"
+#include "view/wild.h"
 
 namespace beyond {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979;
-
-double smooth(double from, double to, double x) {
-    const double part = std::clamp((x - from) / (to - from), 0.0, 1.0);
-    return part * part * (3 - 2 * part);
-}
 
 uint32_t whole(double part, int most) { return static_cast<uint32_t>(std::lround(std::clamp(part, 0.0, 1.0) * most)); }
 
@@ -29,8 +29,26 @@ const float kPlantPalette[kPlantColours * kColoursOfPlant][3] = {
     {0.240f, 0.160f, 0.100f}, {0.500f, 0.360f, 0.210f}, {0.690f, 0.540f, 0.340f}, {0.200f, 0.440f, 0.170f},
     // Bushes
     {0.080f, 0.330f, 0.100f}, {0.180f, 0.560f, 0.180f}, {0.480f, 0.800f, 0.310f}, {0.640f, 0.840f, 0.500f},
+    // Blossoms: of the pink trees and the red bushes, yellow ones, and the violet ones of a flower bed
+    {0.460f, 0.160f, 0.270f}, {0.800f, 0.410f, 0.530f}, {0.960f, 0.700f, 0.760f}, {0.900f, 0.620f, 0.420f},
+    {0.500f, 0.110f, 0.150f}, {0.840f, 0.310f, 0.350f}, {0.970f, 0.600f, 0.580f}, {0.930f, 0.680f, 0.340f},
+    {0.620f, 0.300f, 0.050f}, {0.930f, 0.580f, 0.120f}, {1.000f, 0.820f, 0.360f}, {0.620f, 0.300f, 0.060f},
+    {0.300f, 0.200f, 0.440f}, {0.540f, 0.410f, 0.700f}, {0.700f, 0.680f, 0.930f}, {0.850f, 0.690f, 0.110f},
+    // Cactuses and their spines
+    {0.050f, 0.250f, 0.120f}, {0.130f, 0.430f, 0.190f}, {0.420f, 0.630f, 0.300f}, {0.930f, 0.860f, 0.620f},
+    // Tubs
+    {0.300f, 0.180f, 0.090f}, {0.560f, 0.370f, 0.190f}, {0, 0, 0}, {0, 0, 0},
+    // White blossoms on hedges and roofs of leaves
+    {0.560f, 0.690f, 0.560f}, {0.800f, 0.880f, 0.760f}, {0.960f, 0.980f, 0.900f}, {0.950f, 0.760f, 0.260f},
+    // No two greens beside each other are the same: hedges are fresh and light, the needles of clipped trees dark and cool, the vine on roofs
+    // is olive, the leaves between pink blossoms are bronze, and those below violet ones silvery.
+    {0.130f, 0.350f, 0.090f}, {0.330f, 0.630f, 0.200f}, {0.690f, 0.870f, 0.380f}, {0.740f, 0.880f, 0.520f},
+    {0.050f, 0.220f, 0.150f}, {0.140f, 0.430f, 0.290f}, {0.400f, 0.680f, 0.470f}, {0.480f, 0.720f, 0.580f},
+    {0.130f, 0.250f, 0.070f}, {0.300f, 0.490f, 0.130f}, {0.620f, 0.730f, 0.260f}, {0.690f, 0.790f, 0.480f},
+    {0.200f, 0.180f, 0.090f}, {0.420f, 0.370f, 0.170f}, {0.680f, 0.520f, 0.280f}, {0.620f, 0.640f, 0.400f},
+    {0.130f, 0.270f, 0.210f}, {0.340f, 0.510f, 0.400f}, {0.620f, 0.760f, 0.620f}, {0.720f, 0.820f, 0.700f},
 };
-const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f};
+const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f, 2.1f, 2.1f, 1.8f, 2.6f, 2.0f, 1.9f, 1.6f, 1.9f, 1.5f, 2.4f, 1.7f, 1.2f};
 
 // --- Corners ---------------------------------------------------------------------------------------------------------
 
@@ -38,7 +56,8 @@ const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f};
 Corner PlantCorner::packed() const {
     const uint32_t first = whole((across + 1) / 2, 6) | whole(along, 15) << 3 | whole(own, 63) << 7 |
         static_cast<uint32_t>(std::clamp(high, 0, 127)) << 13;
-    const uint32_t second = whole(flex, 31) | static_cast<uint32_t>(bough % kBoughs) << 5 | whole((beside + 1) / 2, 6) << 11 | whole(sway, 15) << 14;
+    const uint32_t second = whole(flex, 31) | static_cast<uint32_t>(bough % kBoughs) << 5 | whole((beside + 1) / 2, 6) << 11 | whole(sway, 15) << 14 |
+        static_cast<uint32_t>(form) << 18;
     const uint32_t colour = whole((turned_x * 127 + 128) / 255, 255) | whole((turned_y * 127 + 128) / 255, 255) << 8 | whole(light, 255) << 16 |
         (static_cast<uint32_t>(shape) | static_cast<uint32_t>(colours) << 3) << 24;
     return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z), colour, static_cast<float>(first), static_cast<float>(second)};
@@ -51,10 +70,17 @@ int bough_of(const Corner& corner) { return static_cast<int>(corner.v) >> 5 & (P
 namespace {
 
 constexpr Tree kTrees[] = {
-    // The large one of the forest and the village
-    {93, 76, 32, 51, 6.8, 1, kTreeColours, 27, 19, 11.5, {7, 4, 1}, 11, 17, 6},
+    // The large one of the forest
+    {93, 76, 32, 51, 6.8, 1, kTreeColours, 27, 19, 11.5, {7, 4, 1}, 11, 17, 6, kForestCrown, kForestTrunk},
+    // The village: round trees in tubs, green ones and pink ones
+    {34, 82, 16, 21.4, 3.5, 0.3, kNeedleColours, 13.4, 12.0, 0, {7}, 0, 9.6, 0, kGreenCrown, kTubPicture, 10, 0, kPinkColours, 0, Tree::kClipped},
+    {116, 34, 16, 21.4, 3.5, 0.3, kNeedleColours, 13.4, 12.0, 0, {7}, 0, 9.6, 0, kGreenCrown, kTubPicture, 10, 0, kPinkColours, 0, Tree::kClipped},
+    {38, 82, 16, 22.4, 4.4, 0.8, kBronzeColours, 12.3, 10.0, 5.9, {7, 3, 1}, 0, 9.6, 0, kPinkCrown, kTubPicture, 10, 0.80, kPinkColours},
+    // Bushes in blossom: two red ones, one behind the other, and a small yellow one
+    {47, 76, 12, 11, 4.2, 0.6, kNeedleColours, 11.3, 8.5, 6.0, {6, 2, 1}, 0, 0, 0, kPinkBush, kTubPicture, 0, 0.66, kRedColours, 13},
+    {45, 76, 8, 9, 3.3, 0.5, kVineColours, 7.8, 8.0, 5.0, {5, 1, 1}, 0, 0, 0, kYellowPicture, kTubPicture, 0, 0.60, kYellowColours},
+    {45, 79, 8, 0, 4, 0, kCactusColours, 6.0, 21, 0, {}, 0, 7, 0, kCactusPicture, kTubPicture, 0, 0, kYellowColours, 0, Tree::kCactus},
 };
-constexpr Tree kBush = {0, 0, 8, 7, 4.2, 0.5, kBushColours, 7.0, 5.4, 4.6, {5, 0, 1}};
 
 class Grower {
 public:
@@ -153,7 +179,7 @@ std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
                 corner.turned_y = normal.y;
                 // It is dark below the crown and between two roots.
                 const double out = std::hypot(at.x * 0.70, at.y);
-                corner.light = (least + (1 - least) * smooth(tree_.trunk * 0.62, tree_.trunk * 1.45, out)) * (0.50 + 0.50 * rays[side].crest);
+                corner.light = (least + (1 - least) * softly(tree_.trunk * 0.62, tree_.trunk * 1.45, out)) * (0.50 + 0.50 * rays[side].crest);
                 corner.across = across(side);
                 corner.along = down / static_cast<double>(kPieces);
                 corner.own = own(60 + static_cast<int>(ray) / 4);
@@ -173,14 +199,42 @@ const Tree* find_tree(int left, int top) {
     return nullptr;
 }
 
+std::vector<Tree> all_trees(int floor) {
+    std::vector<Tree> all(std::begin(kTrees), std::end(kTrees));
+    all.push_back(flora_of(floor).bush);
+    all.push_back(flora_of(floor).flowers);
+    return all;
+}
+
 const Tree& large_tree() { return kTrees[0]; }
-const Tree& bush() { return kBush; }
+
+int Tree::above(PlantPicture shown) const {
+    // Some areas have a bush without a crown.
+    constexpr int kFromFoot = 21;
+    return shown == kBushPicture && !has_crown() ? kFromFoot : kPlantCells[shown].above;
+}
 
 Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight) {
     const int seed = variant * 7919 + tree.left * 131 + tree.top;
+    if (tree.kind == Tree::kCactus) return {{}, grow_cactus(tree, seed)};
+    if (tree.kind == Tree::kFlowers) return {{}, grow_flowers(tree, seed)};
+    if (tree.kind == Tree::kReeds) return {{}, grow_reeds(tree, seed)};
+    if (tree.kind == Tree::kRosette) return {{}, grow_rosette(tree, seed)};
     Plant plant;
     if (tree.trunk > 0) plant.foot = Grower(tree, seed).grow_trunk(sight.is_low());
-    plant.crown = grow_crown(tree, seed);
+    if (tree.tub > 0) plant.foot = grow_tub(tree, seed);
+    if (tree.kind == Tree::kClipped) {
+        plant.crown = grow_clipped(tree, seed);
+        return plant;
+    }
+    if (tree.behind > 0) {
+        constexpr double kSmaller = 0.90;
+        Tree second = tree;
+        for (double* const size : {&second.radius, &second.rise, &second.bulge}) *size *= kSmaller;
+        plant_there(grow_crown(second, seed + 1), 0, -tree.behind, 0, false, 31, plant.crown);
+    }
+    const std::vector<Corner> crown = grow_crown(tree, seed);
+    plant.crown.insert(plant.crown.end(), crown.begin(), crown.end());
     return plant;
 }
 
@@ -200,7 +254,7 @@ public:
 
 private:
     template <typename Place>
-    void add(std::vector<Corner>& to, Knot first, Knot last, PlantColours kind, Place&& place) const;
+    void add(std::vector<Corner>& to, Knot first, Knot last, PlantPicture picture, Place&& place) const;
     void place_foot(double across, double up, PlantCorner& corner) const;
     void place_crown(double across, double up, PlantCorner& corner) const;
 
@@ -212,17 +266,17 @@ private:
 
 // One quad between two knots.
 template <typename Place>
-void NetMaker::add(std::vector<Corner>& to, Knot first, Knot last, PlantColours kind, Place&& place) const {
-    const PlantCell& cell = kPlantCells[kind];
+void NetMaker::add(std::vector<Corner>& to, Knot first, Knot last, PlantPicture picture, Place&& place) const {
+    const PlantCell& cell = kPlantCells[picture];
     for (int k = 0; k < 4; k++) {
         const Knot at{k == 1 || k == 2 ? last.across : first.across, k >= 2 ? last.along : first.along};
         PlantCorner corner;
         corner.shape = PlantShape::kPicture;
-        corner.colours = kind;
+        corner.colours = static_cast<PlantColours>(picture);
         corner.across = at.across / 3.0;
         corner.along = at.along / 15.0;
-        corner.own = variant_ / 63.0;
-        place(corner.across * cell.width / 2 * size_, (cell.above - corner.along * cell.height) * size_, corner);
+        corner.own = variant_ % cell.variants / 63.0;
+        place(corner.across * cell.width / 2 * size_, (tree_.above(picture) - corner.along * cell.height) * size_, corner);
         corner.x += tree_.middle;
         to.push_back(corner.packed());
     }
@@ -239,18 +293,20 @@ void NetMaker::place_foot(double across, double up, PlantCorner& corner) const {
 
 // A crown is half of a ball around its lowest boughs. They move the more, the closer to its edge one is.
 void NetMaker::place_crown(double across, double up, PlantCorner& corner) const {
+    const double second = tree_.behind * sight_.cosine, behind = second > 0 && up > second / 2 ? tree_.behind : 0;
+    if (behind > 0) up -= second;
     const int boughs = tree_.boughs[0];
     const double radius = tree_.radius + tree_.leaf * 0.45, out = std::hypot(across, up) / radius;
     const double near = 0.9 * radius * std::sqrt(std::max(1 - out * out, 0.0));
     const Vector way{across, near * sight_.sine - up * sight_.cosine, near * sight_.cosine + up * sight_.sine}, normal = unit(way);
     const double turn = std::atan2(way.y, way.x) / (2 * kPi) * boughs + boughs, bough = std::floor(turn);
     corner.x = way.x;
-    corner.y = way.y;
+    corner.y = way.y - behind;
     corner.z = way.z;
     corner.high = static_cast<int>(tree_.high);
     corner.turned_x = normal.x;
     corner.turned_y = normal.y;
-    corner.flex = tree_.soft * smooth(0.30, 1.0, out) * 0.9;
+    corner.flex = tree_.soft * softly(0.30, 1.0, out) * 0.9;
     corner.bough = static_cast<int>(bough) % boughs * 5;
     corner.beside = (turn - bough) * 2 - 1;
     corner.sway = 0.80 + 0.20 * std::min(near / radius, 1.0);
@@ -258,16 +314,24 @@ void NetMaker::place_crown(double across, double up, PlantCorner& corner) const 
 
 Plant NetMaker::make() {
     Plant plant;
-    if (tree_.trunk > 0) {
-        const auto place = [&](double across, double up, PlantCorner& corner) { place_foot(across, up, corner); };
-        // The trunk, and its roots, which reach further
-        add(plant.foot, {-1, 0}, {1, 6}, kBarkColours, place);
-        add(plant.foot, {-3, 6}, {3, 15}, kBarkColours, place);
+    const auto place = [&](double across, double up, PlantCorner& corner) { place_foot(across, up, corner); };
+    if (!tree_.has_crown()) {
+        add(plant.crown, {-3, 0}, {3, 15}, tree_.picture, [&](double across, double up, PlantCorner& corner) {
+            place_foot(across, up, corner);
+            corner.sway = tree_.soft * std::clamp(up / 14, 0.0, 1.0);
+        });
+        return plant;
     }
+    if (tree_.trunk > 0) {
+        // The trunk, and its roots, which reach further
+        add(plant.foot, {-1, 0}, {1, 6}, tree_.foot, place);
+        add(plant.foot, {-3, 6}, {3, 15}, tree_.foot, place);
+    }
+    if (tree_.tub > 0) add(plant.foot, {-3, 0}, {3, 15}, tree_.foot, place);
     const int wide = tree_.trunk > 0 ? 1 : 2, tall = tree_.trunk > 0 ? 3 : 5;
     for (int along = 0; along < 15; along += tall) {
         for (int across = -3; across < 3; across += wide) {
-            add(plant.crown, {across, along}, {across + wide, along + tall}, tree_.colours,
+            add(plant.crown, {across, along}, {across + wide, along + tall}, tree_.picture,
                 [&](double aside, double up, PlantCorner& corner) { place_crown(aside, up, corner); });
         }
     }

@@ -9,6 +9,7 @@ namespace beyond {
 namespace {
 constexpr float kFade = 0.1f;       // of a lamp that comes or goes, for every picture
 constexpr float kStays = 1.3f;      // what is there already is only replaced by something clearly stronger
+constexpr int kStill = 30;          // pictures in which a lamp has not moved, after it did
 }  // namespace
 
 Lamp::Arrival Lamp::arrive(float at_x, float at_y, float at_z) const {
@@ -40,6 +41,8 @@ void Lamps::hold() {
     for (Candidate& candidate : candidates_) {
         const auto held = find(candidate.name);
         if (held == held_.end()) continue;
+        const bool moves = held->lamp.x != candidate.lamp.x || held->lamp.y != candidate.lamp.y || held->lamp.z != candidate.lamp.z;
+        held->still = moves ? kStill : std::max(held->still - 1, 0);
         held->lamp = candidate.lamp;
         held->weight = candidate.weight;
         candidate.weight *= kStays;
@@ -67,7 +70,7 @@ void Lamps::hold() {
             if (!sudden || weakest == held_.end()) continue;
             held_.erase(weakest);
         }
-        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : kFade, -1, 0, true, sudden});
+        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : kFade, -1, 0, true, sudden, 0});
     }
 }
 
@@ -123,6 +126,7 @@ void Lamps::place() {
         const float strength = places[i]->strength;
         colour = {colour.red * strength, colour.green * strength, colour.blue * strength};
         shown_[i].halo *= strength;
+        shown_[i].fixed = shown_[i].fixed && places[i]->still == 0;
     }
     for (int i = 0; i < kShadows; i++) shadows_[i] = places[i] && places[i]->channel == i ? places[i]->shadow : 0;
 }

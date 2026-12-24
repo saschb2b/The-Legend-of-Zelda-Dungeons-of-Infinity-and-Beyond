@@ -45,7 +45,7 @@ void RoomModels::update(double x, double y) {
     const int here = level_.here(), next = level_.next(), floor = level_.floor();
     std::vector<std::pair<int, float>> known;  // so that a room that is built anew does not light up again
     for (size_t i = models_.size(); i-- > 0;) {
-        const RoomModel& model = *models_[i];
+        RoomModel& model = *models_[i];
         Level::Room place;
         const bool same = model.floor == floor && level_.find_room(model.index, place) && is_same(model, place, changed);
         const bool needed = is_shown(model) || model.present > 0 || is_near(model.left, model.top, model.right, model.bottom, 2 * kAhead);
@@ -53,7 +53,7 @@ void RoomModels::update(double x, double y) {
         if (!same || !needed) drop(i);
     }
     if (builder_) {
-        const RoomModel& model = builder_->model();
+        RoomModel& model = builder_->model();
         Level::Room place;
         if (model.floor != floor || !level_.find_room(model.index, place) ||
             (builder_->has_cells() && !is_same(model, place, changed))) builder_.reset();
@@ -104,14 +104,19 @@ bool RoomModels::is_shown(const RoomModel& model) const {
 }
 
 // Most changes of tiles do not change the shape of a room.
-bool RoomModels::is_same(const RoomModel& model, const Level::Room& place, bool changed) const {
+bool RoomModels::is_same(RoomModel& model, const Level::Room& place, bool changed) const {
     if (!(place == model.place)) return false;
     if (!changed) return true;
-    const RoomCells cells = read_cells(sheet_, RoomBuilder::tiles_of(level_, model.index, place));
+    const RoomTiles tiles = RoomBuilder::tiles_of(level_, model.index, place);
+    const uint64_t mark = mark_of(tiles);
+    if (mark == model.mark) return true;
+    const RoomCells cells = read_cells(sheet_, tiles);
     const bool same_doors = std::equal(cells.doorways.begin(), cells.doorways.end(), model.doorways.begin(), model.doorways.end(),
                                        [](const Doorway& one, const Doorway& other) { return one.is_like(other); });
-    return same_doors && cells.grid.cells == model.grid.cells && cells.grid.matters == model.grid.matters && cells.props == model.props.cells &&
-        std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids));
+    if (!same_doors || cells.grid.cells != model.grid.cells || cells.grid.matters != model.grid.matters || cells.props != model.props.cells ||
+        !std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids))) return false;
+    model.mark = mark;
+    return true;
 }
 
 // A room that is needed at once.
@@ -234,6 +239,11 @@ bool RoomModels::find_roof(double x, double y, Spot& spot) const {
     return room && room->props.find_roof(x, y, spot);
 }
 
+bool RoomModels::has_shape(ThingShape shape, double left, double foot, bool lower) const {
+    const RoomModel* const room = room_at(left, foot - 1);
+    return room && room->props.has_shape(shape, left, foot, lower);
+}
+
 const Door* RoomModels::find_way(double x, double y, double& deep) const {
     for (const std::vector<Door>* const ways : {&doors_, &holes_}) {
         for (const Door& door : *ways) {
@@ -326,9 +336,15 @@ const PropCell* RoomModels::cell_of(int map, int column, int row) const {
     return nullptr;
 }
 
+// Of the maps with water and paths only plates belong to scenery.
+const PropCell* RoomModels::scenery_of(int map, int column, int row) const {
+    const PropCell* const cell = cell_of(map, column, row);
+    return cell && (map < RoomTiles::kPropMaps || cell->first == map) ? cell : nullptr;
+}
+
 uint32_t RoomModels::choose_first(const void* map, int column, int row, uint32_t tile) {
     const auto& [models, number] = *static_cast<const SharedMap*>(map);
-    const PropCell* const cell = number < RoomTiles::kPropMaps ? models->cell_of(number, column, row) : nullptr;
+    const PropCell* const cell = models->scenery_of(number, column, row);
     if (!cell || cell->shows_upon(number) || cell->shows_hung(number) || !cell->shows_prop(number)) return 0;
     return number < RoomTiles::kFirstOverhead || cell->is_one_body() ? tile : 0;
 }
@@ -345,10 +361,7 @@ uint32_t RoomModels::choose_second(const void* map, int column, int row, uint32_
 uint32_t RoomModels::choose_rest(const void* map, int column, int row, uint32_t tile) {
     const auto& [models, number] = *static_cast<const SharedMap*>(map);
     if (choose_liquid(map, column, row, tile)) return 0;
-    if (number >= RoomTiles::kPropMaps) {
-        const uint8_t grows = growth_of(tile);
-        return grows != kGrowsNothing && grows < kGrowsEdge ? 0 : tile;
-    }
+    if (number >= RoomTiles::kPropMaps) return models->scenery_of(number, column, row) ? 0 : ground_below(tile);
     const PropCell* const cell = models->cell_of(number, column, row);
     if (cell && cell->shows_hung(number)) return 0;
     if (!cell || !(cell->shows_upon(number) || cell->shows_prop(number))) return tile;

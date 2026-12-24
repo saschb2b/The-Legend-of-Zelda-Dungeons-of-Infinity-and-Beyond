@@ -44,7 +44,7 @@ bool Effects::watch_wall_door(Sight& sight) {
         stone.y += 1.5f;
         const bool is_large = chance() < 0.4f;
         stone.size = is_large ? between(1.6f, 3.4f) : between(0.4f, 1.3f);
-        stone.shape = is_large ? Particle::kStone : Particle::kSquare;
+        stone.shape = stone.size > 0.6f ? Particle::kStone : Particle::kGrain;
         stone.seed = static_cast<uint8_t>(between(0, 63));
         stone.shades = is_large ? 0.4f : 0;
         stone.colour = stone.last = Colour{0.66f, 0.60f, 0.54f} * between(0.6f, 1.15f);
