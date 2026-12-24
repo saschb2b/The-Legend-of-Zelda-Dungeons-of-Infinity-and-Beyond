@@ -24,7 +24,7 @@ public:
     static constexpr float kPlain = 131072, kRoof = 32768;
     // All of the light that the pale edge around the walls has. The shader knows it by that. Of the light from above it has less in the south, where
     // one sees all of it.
-    static constexpr double kOnEdge = 0.46, kToUs = 0.62;
+    static constexpr double kOnEdge = 0.46, kToUs = 0.62, kPaleEdge = 1.7;  // the last: so many pixels wide it is
 
     enum Way : uint8_t { kSouth, kEast, kWest, kNorth };  // that a wall faces
     // Where a wall ends: before something upright, in a corner of the room, or at a corner that stands out.
@@ -65,6 +65,8 @@ public:
     // top. The corners of a quad go around it.
     void add(const Run& run, int number, double from, double to, std::vector<Corner>& corners) const { build(run, number, false, from, to, corners); }
     void add_top(const Run& run, double from, double to, std::vector<Corner>& corners) const { build(run, count(run.part) - 1, true, from, to, corners); }
+    // And what stands on it, over the peaks of the course below (wall_friezes.cpp)
+    void add_crests(const Run& run, double from, double to, std::vector<Corner>& corners) const;
 
     // Or those that end in one of so many equal parts of its height, which has the number `part` from the foot.
     void add_part(const Run& run, int part, int parts, double from, double to, std::vector<Corner>& corners) const;
@@ -100,6 +102,7 @@ private:
         double lit = 1;
         struct Colour { double u, v; } front, top, below, edge;  // the last ones are that of the joint at its foot and of the outer edge of the wall
         double from = 0, to = 0;            // the ends of all of it
+        bool loose = false;                 // see StoneCut
     };
     // One of them in its course
     struct Place {
@@ -131,7 +134,11 @@ private:
     void add_ends(const Run& run, const WallCourse& course, double from, double to, std::vector<Corner>& corners) const;
     static Stone shape(const Run& run, const WallCourse& course, const Place& place, bool on_top);
     static Stone hang(const Run& run, const WallCourse& course, const Place& place);  // wall_fringes.cpp
-    void add_eyed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;  // wall_friezes.cpp
+    static void add_shade(const Run& run, const WallCourse& course, const Place& place, const Stone::Colour& colour, double from, double to, std::vector<Corner>& corners);
+    class Carver;  // wall_friezes.cpp
+    struct Prow;
+    void add_eyed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;
+    void add_peaked(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;
     static void settle(Stone& stone);
     static void bend(Stone& stone, const Run& run, const Place& place);
     void put(const Run& run, const Stone& stone, bool split, double from, double to, bool plain, std::vector<Corner>& corners) const;

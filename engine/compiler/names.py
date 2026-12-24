@@ -132,7 +132,7 @@ for line in '''
     R percent
     T available installed message notes state
     A lines
-    B copies
+    B copies log_before
     ? Inventory_ItemData Inventory_SlotIndexEquiped gamepad keyboard
     '''.split('\n'):
     words = line.split()

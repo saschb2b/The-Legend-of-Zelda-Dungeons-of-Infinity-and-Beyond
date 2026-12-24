@@ -9,6 +9,7 @@
 #include "view/cells.h"
 #include "view/door.h"
 #include "view/room_cells.h"
+#include "view/ways.h"
 #include "world/layers.h"
 
 namespace beyond {
@@ -44,6 +45,8 @@ public:
     std::vector<Door> doors() const;      // of the rooms that are awake
     std::vector<Door> all_doors() const;  // the game sends the things in a room to sleep when the player leaves it
     std::vector<Door> holes() const;      // that somebody has blown into the castle's wall. No room is built after them
+    // From all rooms to all others of the floor: through doors, over the edge between two under the open sky, into houses and by warps
+    std::vector<Way> ways() const;
     std::vector<Rectangle> falls() const;
     std::vector<Rectangle> hung() const;  // where lights and curtains may be on a wall
     std::vector<Rectangle> ponds() const;  // water that is a thing and no tile
@@ -57,7 +60,7 @@ private:
     struct Known {
         explicit Known(Names& names);
         Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width, high;
-        Name kind, sort, passage, status, floor, opened, light;
+        Name kind, sort, passage, status, floor, opened, light, house, warp;
         Name maps[RoomTiles::kMaps];
     };
     template <typename Take>
@@ -69,7 +72,7 @@ private:
     const KeptFloor* const kept_;
     const bool in_rooms_;
     const Known known_;
-    const int player_, waterfall_, pond_, door_, wall_door_, wall_light_, curtain_;  // objects, or -1
+    const int player_, waterfall_, pond_, door_, wall_door_, wall_light_, curtain_, house_door_;  // objects, or -1
 };
 
 }  // namespace beyond

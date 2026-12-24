@@ -23,6 +23,8 @@ class Rills {
 public:
     Rills(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
+    // Finds those of one room before it rains there, because that takes a while. False if there is nothing left to find.
+    bool prepare();
     void close();
     void draw(const Frame& frame);  // those on the upper floor
 
@@ -31,6 +33,7 @@ private:
         int serial = 0, mesh = 0;   // of the room, and 0 if it has none
         uint32_t quads = 0;
     };
+    const Model* find(const RoomModel& room) const;
     const Model& model_of(const RoomModel& room);
 
     Graphics& graphics_;

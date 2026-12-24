@@ -67,7 +67,7 @@ bool is_of(float matter) { return abs(made.x - matter) < 0.5; }
 vec4 what_is_it() {
     if (form.z > 5.5) return vec4(0.0);  // the shade of something, or water that runs down
     vec4 pixel = texture2D(gm_BaseTexture, at * Canvas.xy);
-    if (special > 0.5 && form.z < 0.5 && pixel.r > 0.87 && pixel.r - pixel.b > 0.42) return vec4(FLAME, 1.0);
+    if (special > 0.5 && special < 3.5 && form.z < 0.5 && pixel.r > 0.87 && pixel.r - pixel.b > 0.42) return vec4(FLAME, 1.0);
     if (Belongs.a >= 0.0) return Belongs;
     if (is_of(GRASS) || is_of(LEAVES)) return vec4(PLANT, 1.0);
     if (is_of(ROOF)) return vec4(TOP, 1.0);
@@ -97,7 +97,7 @@ constexpr struct {
     {ShaderSet::kCard, kIsAsTold}, {ShaderSet::kFigure, kIsAsTold}, {ShaderSet::kGameFigure, kIsAsTold}, {ShaderSet::kFall, kIsLiquid},
     {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kEmber, kIsFlame}, {ShaderSet::kWay, kIsDoor},
     {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing},
-    {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kRill, kNothing},
+    {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kScreenLight, kNothing}, {ShaderSet::kRill, kNothing},
     {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kWindow, kIsWall},
 };
 

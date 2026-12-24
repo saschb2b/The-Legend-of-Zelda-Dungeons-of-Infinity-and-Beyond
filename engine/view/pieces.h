@@ -29,7 +29,7 @@ struct Piece {
     // The tile of the sheet that shows one of its own, counted row by row.
     int tile(int at) const;
 };
-constexpr int kPieceCount = 134;
+constexpr int kPieceCount = 135;
 extern const Piece kPieceTable[kPieceCount];
 
 // What stands on furniture and on the floor, by the upper left tile of its picture. All of it has bodies of its own (furniture.h). The part says

@@ -96,10 +96,11 @@ struct Stand {
         Liquid liquid = Liquid::kNone;     // none: sand
     } wading;
     // What the moment makes of a creature.
-    enum Condition : uint8_t { kUsual, kFrozen, kBurning, kShocked, kPetrified } condition = kUsual;
+    enum Condition : uint8_t { kUsual, kStruck, kFrozen, kBurning, kShocked, kPetrified } condition = kUsual;
     float asleep = 0;          // how much of a statue is still stone. It loses that when it wakes up
     // Something solid. Its picture is drawn into a place of its own on the canvas of the flat pictures.
     const Form* form = nullptr;
+    int screen = -1;           // of a machine in the arcade: what falls out of it (ArcadeScenes::light)
     int chest = -1;            // which of the kinds of chests it is (chest.h),
     float open = 0;            // and how far its lid is on its way
     bool twin = false;         // a piece of the room that looks the same is at the same place, and it has a shadow already
@@ -209,6 +210,7 @@ private:
     Stand::Condition condition_of(Instance& instance) const;
     bool is_asleep(Instance& instance) const;
     int inside_of(Instance& instance, ThingShape shape) const;
+    static int screen_of(const Instance& instance, ThingShape shape, int inside);
     double read(Instance& instance, Name name, double otherwise = 0) const;
 
     World& world_;

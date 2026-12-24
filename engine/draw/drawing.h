@@ -32,6 +32,8 @@ public:
     // The pages take a while, so `meanwhile` is called after each of them.
     bool start(const Game& game, OpenGL::Find find, std::string& error, bool together = true, const std::function<void()>& meanwhile = {});
     void stop();
+    // With a new context in place of one that was lost (see Graphics)
+    bool renew(OpenGL::Find find, std::string& error);
 
     void clear(int colour, double alpha = 1) { graphics.clear(blend(colour, alpha)); }
 
@@ -192,7 +194,8 @@ private:
         float width = 0;
     };
 
-    bool add_pages(const Game& game, bool together, const std::function<void()>& meanwhile);  // false if one is damaged
+    void add_pages(const Game& game, bool together);
+    bool send_pages(const std::function<void()>& meanwhile);  // false if one is damaged
     void add_file_sprites(const Game& game);
     void add_file_fonts(const Game& game);
     void add_file_tile_sets(const Game& game);
@@ -201,6 +204,7 @@ private:
     static Picture part_of(const Picture& picture, float x, float y, float width, float height);
     static Picture without_empty(const Picture& picture);
     Picture whole_texture(int texture) const;
+    int add_canvas(int width, int height);  // for sprites
     Picture copy_part(int texture, const Area& part);
     void remove_copy(int texture);
     Area area_of(const Picture& picture) const;  // in its texture
@@ -237,9 +241,11 @@ private:
     int horizontal_ = 0, vertical_ = 0;
     struct Page {
         int texture = 0;
-        int x = 0, y = 0;  // where it lies in there
+        int x = 0, y = 0;   // where it lies in there
+        bool with_others = false;
     };
     std::vector<Page> pages_;
+    Page white_;            // a place with one white pixel, beside pages that lie together
     // A texture that small pictures share which were made while the game runs. They come in rows.
     struct MadePage {
         int texture = 0;

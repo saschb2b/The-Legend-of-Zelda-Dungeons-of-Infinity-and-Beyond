@@ -72,14 +72,14 @@ constexpr Style scales(uint32_t colour) {
     return to;
 }
 
-// Broken out of black or brown rock, with sharp edges
+// Broken out of black, brown or red rock, with sharp edges, each with the faces of its drawing
 constexpr Style rocks(uint32_t colour) {
     Style to = stones(colour);
     Style::Laying& laying = to.laying;
-    laying.gap = 0.32f, laying.uneven = 0.70f, laying.far = 13, laying.aside = 1.5f, laying.fewer = 0.35f, laying.round = 0.30f, laying.lift = 0.36f, laying.tilt = 0.050f;
+    laying.way = Style::kDrawn, laying.gap = -0.10f, laying.uneven = 0.60f, laying.far = 20, laying.aside = 0.45f, laying.sizes = 0.05f, laying.round = 0.30f, laying.lift = 0.36f, laying.tilt = 0.050f;
     Style::Shape& shape = to.shape;
-    shape.bevel = 0.8f, shape.deep = 0.64f, shape.dome = 0, shape.rough = 0.12f, shape.wobble = 0.18f, shape.fold = 0.080f, shape.cracked = 0.07f;
-    to.tint.rim = 0.11f, to.tint.shade = 0.24f;
+    shape.bevel = 0.8f, shape.deep = 0.64f, shape.dome = 0, shape.rough = 0.12f, shape.wobble = 0.18f, shape.fold = 0.050f, shape.cracked = 0.03f, shape.carved = 0.70f;
+    to.tint.tones = 0.13f, to.tint.rim = 0.11f, to.tint.shade = 0.24f, to.tint.line = 0.55f;
     to.gloss = 0.40f, to.polish = 0.15f;
     to.joint = {0x1f1e24, 0x36343d, -0.80f, 0.14f, 0.30f, false, 0};
     return to;
@@ -162,25 +162,27 @@ constexpr Style make(int kind) {
             to.cover = kCellMoss, to.damp = 0.8f, to.pools = 0.30f;
             to.litter[0] = {Style::kStraw, 0.5f, 5}, to.litter[1] = {};
             return to;
-        // Old slabs with a pattern like wickerwork
+        // Old stone, carved all over with a pattern like wickerwork
         case Style::kWoven:
             to = stones(0x5f6c5f);
-            to.laying.way = Style::kCourses, to.laying.gap = 0.24f, to.laying.uneven = 0.60f, to.laying.round = 0.8f, to.laying.lift = 0.16f, to.laying.tilt = 0.014f;
+            to.laying.way = Style::kCourses, to.laying.seamless = true, to.laying.gap = 0, to.laying.uneven = 0, to.laying.round = 0, to.laying.lift = 0, to.laying.tilt = 0;
             to.laying.high = 16, to.laying.least = 16, to.laying.most = 32;
-            to.shape.bevel = 1.0f, to.shape.deep = 0.36f, to.shape.dome = 0, to.shape.rough = 0.10f, to.shape.wobble = 0.14f, to.shape.cracked = 0.16f, to.shape.carved = 0.50f;
-            to.tint.tones = 0.08f, to.tint.rim = 0.06f, to.tint.shade = 0.16f, to.tint.line = 0.34f;
+            to.shape.deep = 0, to.shape.dome = 0, to.shape.rough = 0.10f, to.shape.wobble = 0, to.shape.cracked = 0.16f, to.shape.carved = 0.56f;
+            to.tint.tones = 0, to.tint.hues = 0, to.tint.line = 0.35f;
             to.gloss = 0.12f, to.polish = 0.22f;
             to.joint = {0x2b332b, 0x4d5749, -0.50f, 0.12f, 0.24f, true, 0};
             to.cover = kDust, to.cover.often = -0.75f;
             to.litter[0] = {Style::kBone, 0.35f, 2}, to.litter[1] = {Style::kChip, 0.4f, 3};
             to.keeps = 0.5f;
+            to.tint.full = 0.95f;  // so little green would be lost beside a flame
             return to;
-        // Snakes in clay that water has worn
+        // Snakes in clay that water has worn. They run on over all of the floor.
         case Style::kSewers: case Style::kDrains:
             to = make(Style::kWoven);
             to.tint.colour = kind == Style::kSewers ? 0x43606f : 0x64503b;
-            to.shape.carved = 0.62f, to.shape.cracked = 0.10f, to.shape.bevel = 1.2f, to.tint.line = 0.36f;
+            to.shape.carved = 0.74f, to.shape.cracked = 0.10f, to.tint.line = 0.36f;
             to.gloss = 0.40f, to.polish = 0.10f, to.keeps = 0;
+            to.tint.full = 0.80f;
             to.joint = {0x1b262c, 0x34424a, -0.55f, 0.12f, 0.24f, false, 0};
             if (kind == Style::kDrains) to.joint.dark = 0x281f17, to.joint.light = 0x4a3b2b;
             to.cover = kSlime, to.damp = 0.9f, to.pools = 0.45f;
@@ -210,6 +212,7 @@ constexpr Style make(int kind) {
         // Ribbons
         case Style::kChevrons:
             to = scales(0x4c5f97);
+            to.tint.full = kPale;
             to.joint.dark = 0x1f2a4c, to.joint.light = 0x3a4a72;
             return to;
         // Shells with flutes, sage above and blue below
@@ -222,26 +225,24 @@ constexpr Style make(int kind) {
             return to;
         case Style::kRock:
             to = rocks(0x64503e);
-            to.laying.round = 0.9f, to.laying.lift = 0.40f;
-            to.shape.bevel = 1.2f, to.shape.rough = 0.30f, to.shape.wobble = 0.42f, to.shape.fold = 0.055f, to.shape.dome = 0.05f;
-            to.tint.rim = 0.06f, to.tint.shade = 0.24f;
+            to.laying.round = 0.6f;
+            to.shape.bevel = 1.0f, to.shape.rough = 0.22f, to.shape.wobble = 0.30f;
+            to.tint.rim = 0.08f, to.tint.hues = 0.03f, to.tint.line = 0.50f;
             to.gloss = 0.10f, to.polish = 0.26f;
             to.joint = {0x2a1e15, 0x4c3b2b, -0.80f, 0.30f, 0.45f, false, 0};
-            to.cover = kSoot;
+            to.cover = kSoot, to.cover.often = -0.85f;
             to.litter[0] = {Style::kOre, 0.35f, 3}, to.litter[1] = {Style::kChip, 0.6f, 4};
             return to;
         case Style::kBasalt:
             to = rocks(0x4a4c5c);
             to.tint.full = kPale;
-            to.laying.far = 11, to.laying.fewer = 0.12f, to.laying.aside = 0.8f;
-            to.shape.fold = 0.11f;
-            to.joint.ember = 0.5f;
+            to.joint.dark = 0x17171d, to.joint.light = 0x282830, to.joint.ember = 0.5f;
             return to;
         // Red rock in lumps like clouds
         case Style::kVeined:
             to = rocks(0x743b3b);
-            to.laying.way = Style::kDrawn, to.laying.gap = -0.9f, to.laying.fewer = 0, to.laying.far = 20, to.laying.aside = 0.5f, to.laying.round = 2.2f;
-            to.shape.carved = 0.45f, to.tint.line = 0.22f;
+            to.laying.gap = -0.9f, to.laying.round = 2.2f;
+            to.shape.fold = 0.08f, to.shape.carved = 0.45f, to.tint.line = 0.22f;
             to.joint = {0x2c1213, 0x4a2322, -0.80f, 0.14f, 0.30f, false, 0, 0.5f};
             return to;
         // Wine red tiles with a light frame, and others whose corners are cut off by a line
@@ -273,8 +274,8 @@ constexpr Style make(int kind) {
             return to;
         // The plaza of the village, of a mint green stone. Moss and sand fill its joints.
         case Style::kPavement:
-            to = stones(0x4ec8a5);  // mint green in the game, and the evening sun takes most of it
-            to.tint.full = 0;
+            to = stones(0x93ad98);
+            to.tint.full = 0.72f;
             to.laying.gap = 0.34f, to.laying.uneven = 0.40f, to.laying.far = 8.5f, to.laying.aside = 1.1f, to.laying.fewer = 0.10f, to.laying.round = 2.0f, to.laying.lift = 0.17f, to.laying.tilt = 0.030f;
             to.shape.bevel = 1.3f, to.shape.deep = 0.46f, to.shape.dome = 0.10f, to.shape.rough = 0.13f, to.shape.wobble = 0.42f, to.shape.cracked = 0.03f;
             to.tint.hues = 0.05f, to.tint.rim = 0.07f, to.tint.shade = 0.24f;
@@ -284,8 +285,8 @@ constexpr Style make(int kind) {
             to.outdoors = true;
             return to;
         case Style::kCobbled:
-            to = cobbles(0x3ea084);
-            to.tint.full = 0;
+            to = cobbles(0x8ca892);
+            to.tint.full = 0.72f;
             to.laying.fewer = 0, to.laying.aside = 0.9f;
             to.joint = {0x47573f, 0x6c8163, -0.5f, 0.12f, 0.30f, false, 0};
             to.cover = kFreshMoss;
@@ -294,7 +295,7 @@ constexpr Style make(int kind) {
         case Style::kSteps:
             // They lie alone in the earth.
             to = make(Style::kPavement);
-            to.tint.colour = 0x8c9484, to.tint.full = 1, to.tint.shade = 0.36f, to.tint.rim = 0.10f;
+            to.tint.colour = 0x8c9484, to.tint.shade = 0.36f, to.tint.rim = 0.10f;
             to.laying.way = Style::kDrawn, to.laying.gap = -0.45f, to.laying.aside = 0.7f, to.laying.sizes = 0.10f, to.laying.fewer = 0, to.laying.round = 2.6f;
             to.shape.wobble = 0.50f;
             to.cover.often = -0.45f;
@@ -339,9 +340,16 @@ constexpr Style make(int kind) {
             to.outdoors = true;
             return to;
         case Style::kClay: return earth(Style::kPath, {0x54382f, 0x7b564a, 0.004f, 0, 0.8f});
+        // Large flat stones and round ones, sunk into trodden earth
         case Style::kGravel:
-            to = earth(Style::kPath, {0x3f2f22, 0x68513c, 0, 0, 1.6f, 1});
-            to.cover = kSoot;
+            to = cobbles(0x6e5843);
+            to.sort = Style::kPath;
+            to.earth = {0x3f2f22, 0x68513c, 0, 0, 1.6f, 0.55f};
+            to.laying.gap = -0.75f, to.laying.fewer = 0.03f, to.laying.aside = 0.8f, to.laying.sizes = 0.13f, to.laying.lift = 0.10f;
+            to.shape.bevel = 1.7f, to.shape.deep = 0.50f, to.shape.dome = 0.26f;
+            to.tint.hues = 0.03f, to.tint.rim = 0.12f, to.tint.shade = 0.42f;
+            to.gloss = 0.10f, to.polish = 0.16f;
+            to.cover = {0x46362a, 0x624d3a, -0.60f, 0.55f, 0.55f, 0.10f, 0, 0.45f, 0.6f};
             return to;
         case Style::kSpikes: return soft(Style::kTeeth);
         case Style::kUpward: case Style::kDownward: case Style::kLeftward: case Style::kRightward:

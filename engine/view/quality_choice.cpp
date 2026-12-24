@@ -12,6 +12,8 @@ void QualityChoice::switch_on(const Found& found) {
     count_ = pictures_ = late_ = 0;
     slow_ = kQualities;
     too_fine_ = 0;
+    seconds_ = 0;
+    before_ = {};
 }
 
 int QualityChoice::scale() const {
@@ -29,16 +31,40 @@ void QualityChoice::begin(int scale, int own) {
         found_ = {scale, own ? chosen : Quality::kFull};
         return;
     }
-    if (is_other_window) {
-        // Until a picture has been measured this is a guess, rather too low than too high.
-        const Quality guess = !is_careful_ ? Quality::kLight : known_ ? found_.quality : Quality::kSmallest;
-        switch_on({});
-        found_ = {scale, guess};
+    if (is_other_window && known_ && seconds_ > 0) {
+        turn(scale);
+    } else {
+        if (is_other_window) {
+            // Until a picture has been measured this is a guess, rather too low than too high.
+            const Quality guess = !is_careful_ ? Quality::kLight : known_ ? found_.quality : Quality::kSmallest;
+            switch_on({});
+            found_ = {scale, guess};
+        }
+        looks_ = kLooks;
     }
-    looks_ = kLooks;
     if (!own) return;
     known_ = true;
     if (found_.quality != chosen) change(chosen);
+}
+
+void QualityChoice::turn(int scale) {
+    const Window present{found_, slow_, too_fine_, looks_};
+    const int drawn = this->scale();
+    count_ = pictures_ = late_ = 0;
+    if (before_.found.scale == scale) {
+        found_ = before_.found;
+        slow_ = before_.slow;
+        too_fine_ = before_.too_fine;
+        looks_ = before_.looks;
+    } else {
+        found_ = {scale, found_.quality};
+        slow_ = kQualities;
+        too_fine_ = 0;
+        looks_ = kLooks;
+        found_.quality = static_cast<Quality>(find_quality(seconds_, drawn, false));
+    }
+    before_ = present;
+    news_ = true;
 }
 
 void QualityChoice::change(Quality quality) {
@@ -71,6 +97,23 @@ void QualityChoice::pass(double seconds) {
     pictures_ = late_ = 0;
 }
 
+// Something better than what was measured is only taken if it fits easily, because its time is an estimate.
+static bool fits(double seconds, bool better, bool in_time) {
+    return better ? seconds <= 0.8 * QualityChoice::kMost : seconds <= QualityChoice::kMost || in_time;
+}
+
+// The best one that there is time for, if a picture took that long with so many pixels in a row for one of the game.
+int QualityChoice::find_quality(double seconds, int drawn, bool in_time) const {
+    if (own_) return own_ - 1;
+    const int measured = static_cast<int>(measured_), plain = std::min(found_.scale, kPlainScale);
+    const double coarse = seconds * plain * plain / (drawn * drawn);
+    int best = 0;
+    for (int quality = 1; quality < std::min(slow_, kQualities); quality++) {
+        if (fits(coarse * kCosts[quality] / kCosts[measured], quality > measured, in_time)) best = quality;
+    }
+    return best;
+}
+
 void QualityChoice::decide() {
     if (count_ == 0) return;
     // Anything else on this computer can only make a picture slower, so one of the faster ones counts.
@@ -80,8 +123,6 @@ void QualityChoice::decide() {
     count_ = pictures_ = late_ = 0;
     looks_ = std::max(looks_ - 1, 0);
     const int measured = static_cast<int>(measured_), drawn = scale(), plain = std::min(found_.scale, kPlainScale);
-    // Something better than this is only taken if it fits easily, because its time is an estimate.
-    const auto fits = [&](double estimate, bool better) { return better ? estimate <= 0.8 * kMost : estimate <= kMost || in_time; };
     const int least = measured == 0 ? kLeastSteps : plain, most = is_full(measured_) ? found_.scale : plain;
     if (seconds_ > kMost && !in_time) {
         if (drawn > least) too_fine_ = drawn;
@@ -93,15 +134,11 @@ void QualityChoice::decide() {
     const auto finest = [&](double seconds, int fewest) {
         int fine = fewest;
         for (int scale = fewest + 1; scale <= most && (!too_fine_ || scale < too_fine_); scale++) {
-            if (fits(seconds * scale * scale / (drawn * drawn), scale > drawn)) fine = scale;
+            if (fits(seconds * scale * scale / (drawn * drawn), scale > drawn, in_time)) fine = scale;
         }
         return fine;
     };
-    const double coarse = seconds_ * plain * plain / (drawn * drawn);
-    int best = own_ ? own_ - 1 : 0;
-    for (int quality = 1; !own_ && quality < kQualities; quality++) {
-        if (quality < slow_ && fits(coarse * kCosts[quality] / kCosts[measured], quality > measured)) best = quality;
-    }
+    const int best = find_quality(seconds_, drawn, in_time);
     if (static_cast<Quality>(best) != found_.quality) {
         news_ = true;
         change(static_cast<Quality>(best));

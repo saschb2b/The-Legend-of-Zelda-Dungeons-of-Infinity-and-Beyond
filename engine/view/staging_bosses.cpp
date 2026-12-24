@@ -121,8 +121,8 @@ void Staging::shine_down() {
     boss_.falls += (wanted - boss_.falls) * (wanted > boss_.falls ? 0.05f : 0.025f);
     const float wide = are_knights ? 22.0f : boss_.kind == kSandWorms ? 62.0f : 82.0f;  // the large worm lies in it and hides the most of it
     // Sand is bright by itself, and if there were more light on it, it would shine and take the colour of the heart that lies there. The floor of the
-    // large worm is nearly black, and it sleeps there where one does not see it at once.
-    constexpr float kOnFloor[] = {1.4f, 0.26f, 0.5f, 0}, kInAir[] = {0.22f, 0.08f, 0.18f, 0};
+    // large worm is nearly black, and it sleeps there where one does not see it at once. The knights keep their blue in it, and their floor its green.
+    constexpr float kOnFloor[] = {0.7f, 0.26f, 0.5f, 0}, kInAir[] = {0.12f, 0.08f, 0.18f, 0};
     const Colour& colour = kTones[boss_.kind].first;
     for (const Place& at : boss_.lit) {
         stage_.glows.push_back({Glow::kHole, at, wide, are_knights ? 1.0f : 0.0f, colour * (kOnFloor[boss_.kind] * boss_.falls)});
@@ -238,7 +238,7 @@ void Staging::stomp(const Place& at, float much) {
 // It breaks along its joints. The first light is cold and thin, and the pieces stay for a while.
 void Staging::burst(int instance, const Place& at, float much) {
     bursts_.push_back({instance, at, 0, much});
-    const int stones = static_cast<int>(17 * much), sparks = static_cast<int>(9 * much), puffs = static_cast<int>(6 * much);
+    const int stones = static_cast<int>(5 * much), sparks = static_cast<int>(6 * much), puffs = static_cast<int>(6 * much);
     const auto& armour = much > 1 ? kHotArmour : kArmour;
     for (int i = 0; i < stones; i++) {
         const float turn = sparks_.between(0, kRound), fast = sparks_.between(0.5f, 1.7f);
@@ -249,7 +249,7 @@ void Staging::burst(int instance, const Place& at, float much) {
         stone.y = at.y + std::sin(turn) * 4;
         stone.z = at.z + sparks_.between(4, 22);
         // A few large ones that fall down where it stood, and many small ones that fly.
-        const float size = i % 4 == 0 ? sparks_.between(3.2f, 4.8f) : sparks_.between(1.0f, 2.8f), light = i % 4 == 0 ? 0.5f : 1.0f;
+        const float size = i % 4 == 0 ? sparks_.between(2.0f, 2.8f) : sparks_.between(0.8f, 1.8f), light = i % 4 == 0 ? 0.5f : 1.0f;
         stone.across = std::cos(turn) * fast * light;
         stone.down = std::sin(turn) * fast * light * 0.7f;
         stone.up = sparks_.between(0.8f, 2.6f) * (0.6f + 0.4f * light);
@@ -259,7 +259,7 @@ void Staging::burst(int instance, const Place& at, float much) {
         stone.size = size;
         stone.turn = sparks_.between(0, 6);
         stone.spin = sparks_.between(-0.22f, 0.22f);
-        stone.life = static_cast<int>(sparks_.between(110, 210));
+        stone.life = static_cast<int>(sparks_.between(80, 140));
         stone.fades = 0.22f;
         stone.shades = 0.5f;
         stone.colour = stone.last = armour[i % 7 == 6 ? 3 : i % 3 == 2 ? 2 : i % 2] * sparks_.between(0.8f, 1.2f);
@@ -324,8 +324,8 @@ void Staging::show_bursts() {
         Burst& one = bursts_[i];
         const float age = static_cast<float>(one.age++), strong = part_of(age, -1, 2) * (1 - softly(part_of(age, 2, 16 + 14 * one.much)));
         if (strong <= 0) continue;
-        stage_.add(kBursts + static_cast<int>(i % kMost), one.at, 16, 84 + 44 * one.much, mix(kPale, kWhite, 0.4f) * (2.2f * strong), 0.16f, Stage::kShadesOfThings);
-        Glow flash{Glow::kSpark, one.at, 34 + 24 * one.much, 1, mix(kPale, kWhite, 0.5f) * (0.8f * strong)};
+        stage_.add(kBursts + static_cast<int>(i % kMost), one.at, 16, 84 + 44 * one.much, mix(kPale, kWhite, 0.4f) * (0.5f * strong), 0.16f, Stage::kShadesOfThings);
+        Glow flash{Glow::kSpark, one.at, 34 + 24 * one.much, 1, mix(kPale, kWhite, 0.5f) * (0.12f * strong)};
         flash.over = 12;
         stage_.glows.push_back(flash);
     }

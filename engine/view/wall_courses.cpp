@@ -14,7 +14,7 @@ using End = WallCourses::End;
 
 constexpr double kGap = 1;      // pixels that the joint between two courses lies behind the wall
 constexpr double kRaised = 1;   // so much thicker is what lies on the top of a wall than that top
-constexpr double kPale = 1.7;   // so wide is the pale edge around that
+constexpr double kSmall = 9;    // a shorter stone has a simpler net
 // Pixels of a stone's front, of its ledge and of a top that the shader spreads over them (kOnStone). What is narrow shows less of a stone.
 constexpr double kLeastFront = 6, kLedgeShown = 4, kTopShown = 19;
 constexpr int kSearch = 7;      // tiles to one that shows a tone
@@ -173,8 +173,10 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
         const Place place{stone, joints.seed, joints.at(stone), joints.at(stone + 1), stone == 0, stone + 1 == joints.count, below, above};
         if (!place.last && place.to <= from) continue;
         const double middle = (place.from + place.to) / 2, mottled = 0.985 - course.cut.mottled * chance(stone, joints.seed, 53);
-        if (course.cut.shape == StoneCut::kEyed && is_plain(run, whole((middle - grid_from) / kTile))) {
-            if (middle >= from && middle < to) add_eyed(run, course, place, mottled, corners);
+        if ((course.cut.shape == StoneCut::kEyed || course.cut.shape == StoneCut::kPeaked) && is_plain(run, whole((middle - grid_from) / kTile))) {
+            if (middle < from || middle >= to) continue;
+            if (course.cut.shape == StoneCut::kEyed) add_eyed(run, course, place, mottled, corners);
+            else add_peaked(run, course, place, mottled, corners);
             continue;
         }
         Stone made = hangs(course.cut.shape) ? hang(run, course, place) : shape(run, course, place, on_top);
@@ -195,6 +197,7 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
         const int first_tile = whole((start - grid_from) / kTile), last_tile = whole((stop - 1e-3 - grid_from) / kTile);
         bool plain = true;
         for (int tile = first_tile; tile <= last_tile && !on_top; tile++) plain = plain && is_plain(run, tile);
+        if (made.loose) add_shade(run, course, place, made.below, from, to, corners);
         if (plain) {
             put(run, made, split, start, stop, true, corners);
             continue;
@@ -204,6 +207,17 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
             put(run, made, split, std::max(begins, start), std::min(begins + kTile, stop), is_plain(run, tile), corners);
         }
     }
+}
+
+// What one sees between pebbles, which do not fill their course.
+void WallCourses::add_shade(const Run& run, const WallCourse& course, const Place& place, const Stone::Colour& colour, double from, double to, std::vector<Corner>& corners) {
+    constexpr double kBehind = 0.3, kOpen = 0.25, kMore = 0.03;  // the last: of the wall's height that it goes on behind the next course
+    const auto node = [&](bool right, bool above) {
+        const double part = run.risen(above ? std::min(course.high + kMore, 1.0) : course.low), z = run.high * part, back = part > 0 ? kBehind : -kBehind, behind = run.other * part + back;
+        const double along = right ? (place.last ? run.ends(behind, z) : place.to) : place.first ? run.begins(behind, z) : place.from;
+        return Node{std::clamp(along, from, to), run.lean * part + back, z, {0, run.high, run.lean}, kOpen, 0.5, 0.25};
+    };
+    for (const Node& at : {node(false, false), node(true, false), node(true, true), node(false, true)}) corners.push_back(corner(run, colour, 1, at, true));
 }
 
 // Beside the way through a low wall one sees the ends of its steps. Their stones come after these, which lie below them otherwise.
@@ -227,7 +241,7 @@ void WallCourses::add_ends(const Run& run, const WallCourse& course, double from
 void WallCourses::add_profile(const Run& run, double low, std::vector<Corner>& corners) const {
     constexpr int kStones = 2;
     constexpr double kOut = 2.8, kFirst = 0.15, kLit = 1;
-    const double top = run.high + kRaised * 1.5, slope = std::hypot(run.lean, run.high), ahead = run.high / slope, up = run.lean / slope, on_it = 0.5 * kPale / kTopShown;
+    const double top = run.high + kRaised * 1.5, slope = std::hypot(run.lean, run.high), ahead = run.high / slope, up = run.lean / slope, on_it = 0.5 * kPaleEdge / kTopShown;
     const Vector front{0, ahead, up}, south{0.96, 0, 0.28};
     const Stone::Colour colour = on_top_of(WallStones::kOfEdges);
     for (int stone = 0; stone < kStones; stone++) {
@@ -235,7 +249,7 @@ void WallCourses::add_profile(const Run& run, double low, std::vector<Corner>& c
             const double z = low + (top - low) * (stone + end) / kStones;
             return Node{along, run.lean * z / run.high - out * ahead, z + out * up, normal, open, static_cast<double>(end), 0.5 + kFirst + beside};
         };
-        for (const Node& at : {node(0, run.to - kPale, kOut, front, kLit, 0), node(0, run.to, kOut, front, kLit, on_it), node(1, run.to, kOut, front, kLit, on_it), node(1, run.to - kPale, kOut, front, kLit, 0),
+        for (const Node& at : {node(0, run.to - kPaleEdge, kOut, front, kLit, 0), node(0, run.to, kOut, front, kLit, on_it), node(1, run.to, kOut, front, kLit, on_it), node(1, run.to - kPaleEdge, kOut, front, kLit, 0),
                                node(0, run.to, kOut, south, kToUs, on_it), node(0, run.to, 0, south, kToUs, on_it * 2), node(1, run.to, 0, south, kToUs, on_it * 2), node(1, run.to, kOut, south, kToUs, on_it)}) {
             corners.push_back(corner(run, colour, kOnEdge, at, true));
         }
@@ -250,17 +264,19 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
     const bool meets_first = place.first && run.first.kind != End::kUpright, meets_last = place.last && run.last.kind != End::kUpright;
     const auto any = [&](int which) { return chance(place.number, place.seed, which) * 2 - 1; };  // from -1 to 1
     const double wide = place.to - place.from, lower = run.risen(course.low), upper = run.risen(course.high);
+    const bool small = wide < kSmall;
     // Of what looks to the north one sees nothing but its ledge, and the dark below that where a corner has broken off.
     const bool has_front = course.high > course.low && run.way != kNorth, begins = lower <= 0;
     Stone stone;
-    stone.rows[kGroove] = !on_top && has_front && !brick;
+    stone.loose = cut.loose && has_front && !crowns;
+    stone.rows[kGroove] = !on_top && has_front && !brick && !stone.loose;
     stone.rows[kFoot] = !on_top || (run.way == kNorth && course.high > course.low);
-    stone.rows[kMiddle] = !on_top && has_front && (split || cut.bulge > 0);
+    stone.rows[kMiddle] = !on_top && has_front && !small && (split || cut.bulge > 0);
     stone.rows[kEdge] = true;
     stone.rows[kLedge] = !brick;
     stone.rows[kBack] = on_top || !crowns;
     stone.rows[kFar] = on_top;
-    for (int column = 0; column < kColumns; column++) stone.columns[column] = column == 0 || column + 1 == kColumns || (!brick && (column != 2 || split || cut.bulge > 0));
+    for (int column = 0; column < kColumns; column++) stone.columns[column] = column == 0 || column + 1 == kColumns || (!brick && (column != 2 || split || (cut.bulge > 0 && !small)));
     // So much of each corner is gone: at the left and at the right end, below and above. The joint beside it belongs to both stones.
     double broken[2][2] = {}, beside[2][2] = {};
     const auto gone_of = [&](int number, int right, int above) {
@@ -281,11 +297,11 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
         const double along = places[column];
         const bool ends = column == 0 || column + 1 == kColumns, right = column > 2;
         const bool folds = (column == 0 && place.first && run.first.kind == End::kOuter) || (ends && right && place.last && run.last.kind == End::kOuter);
-        const bool sunk = ends && !folds;
+        const bool sunk = ends && !folds, rounds = sunk && stone.loose;
         // Most of them lie about where they should, and a few do not.
         const double stands = differs > 0 ? any(54) * std::fabs(any(54)) * cut.stands : 0;
         const double out = course.out + (ends ? 0 : stands), raised = crowns ? kRaised + (ends ? 0 : any(60) * std::min(differs, 1.0) * 0.5) : 0;
-        const double bulge = cut.bulge * (column == 2 ? 1 : ends ? 0 : 0.45), joint = sunk ? cut.joint : 0;
+        const double bulge = cut.bulge * (column == 2 ? 1 : ends ? 0 : cut.full), joint = sunk ? cut.joint : 0;
         const double foot = border(run, course.low, place.below, along), head = border(run, course.high, place.above, along);
         // One would not see the outer edge of a wall before us if it fell away as much as those that we look down on. In a corner both meet.
         const double falls = run.way == kSouth || (column == 0 && meets_first) || (column + 1 == kColumns && meets_last) ? 0.6 : 1.6;
@@ -297,6 +313,7 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
             const double rough = split && inner ? cut.uneven * (chance(place.number * 8 + column, place.seed * 8 + row, 57) * 2 - 1) * 0.6 : 0;
             // On a wall that leans back so far
             const auto behind = [&](double lean) {
+                if (rounds) return lean * (lower + upper) / 2;
                 const double level = course.ledge * (upper - lower) * lean, front = lean * upper - level - out + joint - rough + (has_front || !sunk ? 0 : gone);
                 switch (row) {
                     case kGroove: return lean * lower + (begins ? -0.3 : kGap - 0.4);
@@ -305,14 +322,14 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
                     case kEdge: return front - bulge * 0.4;
                     // Below what lies on the wall's top it reaches further, because that may end a little behind it.
                     case kLedge: return crowns ? (on_top ? front - bulge * 0.4 + round * 0.9 : std::max(front - bulge * 0.4 + 3, lean * upper + 1.6)) : std::min(front - bulge * 0.4 + round * 0.9, lean * upper);
-                    case kBack: return crowns ? run.far - kPale : lean * upper + kGap;
+                    case kBack: return crowns ? run.far - kPaleEdge : lean * upper + kGap;
                     default: return run.far + 0.3 + (ends ? 0 : (any(61) + 1) * std::min(differs, 1.0) * 0.3);
                 }
             };
-            const double top = head + raised, sinks = sunk && crowns ? cut.joint * 0.8 : 0, most = has_front ? (top - foot) * 0.45 : 9;
+            const double top = head + raised, most = has_front ? (top - foot) * 0.45 : 9, sinks = sunk && crowns ? cut.joint * 0.8 : rounds ? std::min(inset, most) * 0.8 : 0;
             // Where two courses rise and fall between other places, the upper one goes on a little below the lower one's ledge.
             const double heights[kRows] = {begins ? foot : foot - cut.uneven * 0.6, foot + (has_front ? std::min(round * 0.8 + inset, most) : 0), (foot + top) / 2 + rough * 0.7, top - std::min(round + inset, most),
-                                           top - sinks - inset * 0.5, top - sinks, top - sinks - falls};
+                                           top - sinks - (rounds ? 0.1 : inset * 0.5), top - sinks, top - sinks - falls};
             const double open[kRows] = {0.30, has_front ? 0.78 : 0.35, 0.94, 1, crowns && !on_top ? 0.4 : 1, crowns ? 1 : 0.58, 1};
             Node& node = stone.nodes[column][row];
             node.back = behind(run.lean);
@@ -332,7 +349,7 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
         for (const int row : {kLedge, kBack}) {
             stone.nodes[column][row].up += 0.5 * std::clamp((stone.nodes[column][row].back - stone.nodes[column][kEdge].back) / (on_top ? kTopShown : kLedgeShown), 0.0, on_top ? 0.92 : 1.0);
         }
-        stone.nodes[column][kFar].up = stone.nodes[column][kBack].up - 0.5 * (kPale + falls * 0.5) / kTopShown;
+        stone.nodes[column][kFar].up = stone.nodes[column][kBack].up - 0.5 * (kPaleEdge + falls * 0.5) / kTopShown;
     }
     return stone;
 }

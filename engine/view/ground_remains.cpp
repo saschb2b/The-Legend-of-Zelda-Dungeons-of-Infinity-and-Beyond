@@ -9,7 +9,7 @@ namespace beyond {
 
 static float bright_of(const GroundTexel& texel) { return 0.30f * texel.red + 0.59f * texel.green + 0.11f * texel.blue; }
 
-GroundRemains::GroundRemains(const GroundPlan& ground, int fine) : ground_(ground), fine_(fine), close_(), broad_() {
+GroundRemains::GroundRemains(const GroundPlan& ground, int fine) : ground_(ground), close_(), broad_() {
     // Of a bell around the texel, the share that lies in each of these pixels
     const auto fill = [&](float (&to)[4][kRow], float wide) {
         for (int i = 0; i < std::min(fine, 4); i++) {
@@ -38,9 +38,8 @@ GroundRemains::GroundRemains(const GroundPlan& ground, int fine) : ground_(groun
 }
 
 void GroundRemains::lay(const GroundPlace& here, GroundTexel& texel) const {
-    const int column = here.x / fine_, row = here.y / fine_;
-    if (tiles_.empty() || !tiles_[static_cast<size_t>(row / kTile * ground_.columns + column / kTile)]) return;
-    const float *const across = close_[here.x % fine_], *const down = close_[here.y % fine_], *const broad_across = broad_[here.x % fine_], *const broad_down = broad_[here.y % fine_];
+    const int column = here.column, row = here.row;
+    const float *const across = close_[here.right], *const down = close_[here.below], *const broad_across = broad_[here.right], *const broad_down = broad_[here.below];
     float bone = 0, light = 0, line = 0, blood = 0, fresh = 0, dry = 0;
     for (int i = 0; i < kRow * kRow; i++) {
         const uint32_t pixel = ground_.lies_at(column + i % kRow - kReach, row + i / kRow - kReach);

@@ -31,28 +31,30 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec4 wide = noise(place / 118.0 + vec2(Time * 0.0003, Time * -0.0002));
-    vec2 flow = wide.rg - 0.5, drift = place + flow * 16.0 + vec2(Time * 0.016, Time * 0.008);
-    vec4 plates = noise(drift / 150.0);
+    // Islands of what has just come up lie in a net of what is about to sink. Two layers of them move over each other, so none stays as it is.
+    vec4 wide = noise(place / 150.0 + vec2(Time * 0.0003, Time * -0.0002));
+    vec2 flow = wide.rg - 0.5, drift = place + flow * 22.0 + vec2(Time * 0.016, Time * 0.008);
+    vec4 plates = noise(drift / 92.0);
+    float net = plates.b, other = wide.b;
 #ifndef SMALL
-    wide = noise(place / 210.0 - vec2(Time * 0.0003, Time * 0.0002));
+    other = noise((place - flow * 16.0) / 80.0 - vec2(Time * 0.00022, Time * 0.00013) + 0.37).b;
 #endif
-    // How hot it is: in the cracks between the plates, and everywhere where it wells up.
-    float heat = plates.b * 0.95 + (wide.g - 0.5) * 0.95 + (plates.r - 0.5) * 0.35 - 0.10, turned = 0.0;
+    float both = max(net, other * 0.92) + (plates.r - 0.5) * 0.35 + (wide.g - 0.5) * 0.30;
     // It cools where it meets the rock, and breaks right beside it.
     float far = shore.g + (flow.x - flow.y) * 0.05;
-    heat += 0.40 * (1.0 - smoothstep(0.51, 0.555, far)) - 0.26 * smoothstep(0.52, 0.56, far) * (1.0 - smoothstep(0.60, 0.76, far));
+    both = max(both, 1.25 - 1.0 * smoothstep(0.52, 0.76, far + (net - 0.5) * 0.12));
+    float cool = smoothstep(0.52, 0.80, both);
+    vec3 colour = mix(mix(vec3(1.06, 0.58, 0.07), vec3(1.05, 0.38, 0.006), smoothstep(0.10, 0.34, both)), vec3(1.02, 0.030, 0.004), cool);
+    colour = mix(colour, vec3(0.84, 0.012, 0.006), smoothstep(0.86, 1.06, both));
+    // A little crust drifts on it, thin and never large.
+    float crust = smoothstep(0.87, 0.97, net) * smoothstep(0.54, 0.64, plates.g + (wide.b - 0.5) * 0.3);
+    colour = mix(colour, vec3(0.34, 0.040, 0.026), 0.85 * crust);
 #ifdef FULL
     vec3 blown = bubble(place + flow * 5.0);
-    heat = mix(heat, 0.74 + 0.4 * blown.y, blown.x * 0.8) + blown.z * 0.25;
-    // The crust is lighter where it turns to the light.
-    turned = clamp((plates.r - noise((drift - vec2(1.4, 2.0)) / 150.0).r) * 20.0, -0.5, 1.1);
+    colour = mix(colour, vec3(1.02, 0.34 + 0.45 * blown.y, 0.02 + 0.25 * blown.y), blown.x * 0.85);
+    colour = mix(colour, vec3(1.05, 0.62, 0.12), blown.z * 0.55);
 #endif
-    float under = smoothstep(0.16, 0.66, heat);
-    vec3 colour = vec3(0.115, 0.052, 0.050) * (1.0 + turned) + vec3(0.50, 0.055, 0.012) * (under * under);
-    colour = mix(colour, vec3(0.90, 0.20, 0.025), smoothstep(0.56, 0.72, heat));
-    colour = mix(colour, vec3(1.0, 0.50, 0.07), smoothstep(0.70, 0.86, heat));
-    colour = mix(colour, vec3(1.0, 0.80, 0.36), smoothstep(0.88, 1.10, heat));
+    colour = mix(colour, vec3(1.05, 0.60, 0.12), (1.0 - smoothstep(0.515, 0.555, far)) * 0.75);
     // What lies over it keeps off some of its light.
     float covered = above(vec2(-1.5, -2.6));
 #ifndef SMALL

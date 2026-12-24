@@ -79,10 +79,15 @@ uniform vec3 Lean;      // what a pixel of height adds to the place of what stan
 uniform float Least;    // light that is there even in the dark
 uniform vec2 Shaded;    // how much of the main light walls keep from a thing, and how dark the way is that it stands in
 uniform float Own;      // how much a thing keeps its own colours in every area. Above 1 it is lighter than what is around it, too
+uniform vec3 ScreenAt, ScreenHalf, ScreenHue;  // the screen that runs on this machine: its middle, half its size and its light (screen_light.h). 0: none
+#ifndef FULL
+uniform vec3 FromGround; // what comes back from there by day
+#endif
 varying vec4 form;      // place on a ball; 1 leaves on a ball, 2 other leaves, 3 tiles of a roof; how much the wind blows.
                         // 4 for what has only one colour, 5 for tiles in one colour, 6 for a shade, 7 for water that runs down a wall, 8 for soft light, a quarter
                         // for what lies on a floor
-varying float special;  // its flames shine, or it is a large crown, or has shingles or an upright grain. 2: old stone with moss on it. 3: it glows everywhere
+varying float special;  // its flames shine, or it is a large crown, or has shingles or an upright grain. 2: old stone with moss on it. 3: it glows everywhere,
+                        // and 4 is a screen that runs
 varying vec4 world;     // and light from above
 varying vec3 facing;
 #ifdef FULL
@@ -90,11 +95,19 @@ uniform vec4 Surfaces[2 * MATTERS];
 varying vec4 matter;
 varying vec4 weave;
 varying float own;      // `painted`
+varying float screen;   // how much of its light gets here
 #else
 uniform vec2 Shining[MATTERS];  // of every matter: how much it shines, and how narrowly
 varying vec3 light;
 varying vec3 gleam;        // what it shows of the main light on top of that
 #endif
+// All of the screen's light is at its edge, and none a hand further. It counts three times on what has that colour, and a third of it shines back from
+// whatever this is made of: here in the lighter qualities, and in kBodyFull.
+float from_screen(vec3 normal) {
+    vec3 way = ScreenAt - in_Position;
+    float left = max(1.0 - length(max(abs(way) - ScreenHalf, 0.0)) / 9.0, 0.0);
+    return left * left * clamp(0.45 + 0.75 * dot(normal, way) / max(length(way), 0.1), 0.0, 1.0);
+}
 void main() {
     vec3 stands = place();
     gl_Position = gm_Matrices[4] * vec4(stands + Lean * rise, 1.0);
@@ -104,18 +117,19 @@ void main() {
     vec3 normal = card > 0.5 ? vec3(aside.x, 0.829 * aside.y + 0.559 * up, 0.829 * up - 0.559 * aside.y) : vec3(aside, up);
     foot.z += rise;
     form = vec4(aside, kind == 12.0 ? 2.0 - card : kind == 13.0 ? 3.0 + 2.0 * plain : kind == 26.0 ? 6.0 + 2.0 * step(128.0, flags) : kind == 4.0 && flags > 127.5 ? 7.0 : 0.25 * lies, blow);
-    special = step(128.0, flags) * (plain > 0.5 && kind < 0.5 ? 2.0 : 1.0);
+    special = step(128.0, flags) * (kind == 24.0 ? 4.0 : plain > 0.5 && kind < 0.5 ? 2.0 : 1.0);
     world = vec4(foot, open * (1.0 - 0.25 * Shaded.x) * max(Own, 1.0));
     facing = normal;
     find_family(kind);
     family.x -= max(family.x, 0.0) * min(Own, 1.0);
-    family.w = max(family.w, min(Own, 1.0));
+    if (Own > abs(family.w)) family.w = min(Own, 1.0);
     if (plain > 0.5 && form.z < 4.5) form.z = 4.0 + 0.25 * lies;
 #ifdef FULL
     int first = int(kind + 0.5) * 2;
     matter = Surfaces[first];
     weave = Surfaces[first + 1];
     own = painted;
+    screen = from_screen(normal);
 #else
     // The gloss of the better qualities, but without that of lamps
     float key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * moonlight(foot.xy), much = kind == 12.0 ? 0.3 : 1.0, wet = Night.z * open * (0.45 + 0.55 * up) * much;
@@ -125,9 +139,12 @@ void main() {
     float sun = max(dot(back, KeyShine), 0.0);
     gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
     gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
-    light = limited(dull_light(foot, normal, world.w, key, 0.35) + Least) * ((1.0 - Shaded.y) * (1.0 - 0.38 * wet) * there);
+    light = limited(dull_light(foot, normal, world.w, key, 0.35) + FromGround * (world.w * max(0.55 - 0.55 * normal.z, 0.0)) + Least) * ((1.0 - Shaded.y) * (1.0 - 0.38 * wet) * there);
+    vec3 screen = ScreenHue * from_screen(normal);
+    light += screen * 3.0;
+    gleam += screen * 0.30;
     if (special > 1.5 && room_is_lit() < 0.5) special = 0.0;
-    if (kind == 24.0) special = 3.0, light = vec3(1.0);  // what burns or glows does so in the dark, too
+    if (kind == 24.0) special = 3.0 + step(128.0, flags), light = vec3(1.0);  // what burns or glows does so in the dark, too
     if (form.z > 5.5) light = in_Colour.bbb * (form.z > 7.5 ? shown_there(foot.xy, vec3(0.0, 0.0, 1.0)) : vec3(1.0));
 #endif
 }
@@ -162,36 +179,29 @@ vec4 leaf = vec4(0.0);
 float under = 1.0;  // the light that is left below what hangs over it
 float leafy = 0.0;  // whether this is a leaf. There is wood between them, too
 float random(vec2 cell) { return fract(sin(dot(mod(cell, 64.0), vec2(12.9898, 78.233))) * 437.5453); }
-// The rows of a roof lie one below the other, and in each row the tiles lie half a tile further than in the one above. Their lower ends are
-// round, or ragged if they are shingles, and below them begins the next row. house_roofs.cpp has the first row and the ridges.
+// A roof is laid with large flat slates of one colour. Each has a thickness: its lower edge is worn light and throws a soft shadow on the next row,
+// and it is a little darker or smoother than those beside it. `special` ones are of smooth painted wood, rubbed light where the wind has been.
+// What is level is the field on top of the slopes. That is arched, and has more of the light on the side of the sun.
+float smoother = 1.0;
 void lay_tiles(inout vec3 colour) {
-    // Every slope runs along one side of its house. It may hang through a little, but its rows are straight.
-    vec2 down = abs(face.x) > abs(face.y) ? vec2(sign(face.x), 0.0) : vec2(0.0, sign(face.y)), along_row = vec2(-down.y, down.x);
-    float much = smoothstep(0.10, 0.25, length(face.xy)), way = dot(world.xy, along_row) / mix(5.2, 3.3, special);
-    float row = 64.0 - world.z / 2.2, number = floor(row), part = row - number;
-    float along = way + 0.5 * mod(number + 1.0, 2.0), side = fract(along) - 0.5, own = random(vec2(floor(along), number));
-    float till = 1.0 - mix(1.2 * side * side, 0.26 * own, special);
-    if (part > till) {
-        number += 1.0;
-        part -= 1.0;
-        along = way + 0.5 * mod(number + 1.0, 2.0);
-        side = fract(along) - 0.5;
-        own = random(vec2(floor(along), number));
-        till = 1.0;
+    bool level = length(face.xy) < 0.5;
+    if (level) face = normalize(vec3(face.xy * 1.4, face.z));
+    vec2 down = level ? vec2(0.0, 1.0) : abs(face.x) > abs(face.y) ? vec2(sign(face.x), 0.0) : vec2(0.0, sign(face.y)), along_row = vec2(-down.y, down.x);
+    float way = dot(world.xy, along_row);
+    if (special > 0.5) {
+        float rubbed = 0.5 + 0.5 * sin(way * 0.13 + 1.6 * sin(way * 0.061 + 2.0)) * sin(world.y * 0.11 + world.z * 0.17 + 1.2 * sin(way * 0.047));
+        colour *= 0.97 + 0.07 * rubbed;
+        return;
     }
-    // How far this is below the end of the one above it
-    float beside = 0.5 - abs(side), below = part + mix(1.2 * beside * beside, 0.12, special);
-    face = normalize(face + (vec3(along_row * side * mix(1.0, 0.12, special), 0.0) + vec3(down * (part - 0.5) * 0.45, 0.0) + (own - 0.5) * 0.16) * much);
-    under = mix(1.0, (1.0 - 0.46 * (1.0 - smoothstep(0.02, 0.34, below))) * (1.0 - 0.24 * smoothstep(0.38, 0.5, abs(side))) * 1.08, much);
-    // Each was burnt in its own way, some are newer than others, their ends are worn, and where the rain runs down they are dark.
-    float grey = dot(colour, vec3(0.3, 0.5, 0.2)), wet = 0.5 + 0.5 * sin(way * 0.9 + 1.7 * sin(way * 0.31));
-    colour = mix(colour, vec3(grey), mix(0.32 * step(0.90, own), 0.30 + 0.35 * own, special));
-    colour *= mix(1.0, (0.74 + 0.46 * own) * (1.0 - 0.20 * wet) * (1.0 + 0.24 * smoothstep(till - 0.26, till - 0.06, part)), much);
-    // Moss likes the lowest rows. It begins in the gaps between them, and grows over whole tiles where it is damp.
-    float high = mod(world.z - 4.4, 22.0), damp = sin(world.x * 0.11 + 1.7 * sin(world.y * 0.19)) * sin(world.y * 0.13 + 1.3 * sin(world.x * 0.07));
-    float gap = max(smoothstep(0.55, 0.0, below), 0.8 * smoothstep(0.30, 0.50, abs(side)));
-    float moss = smoothstep(0.40, 1.15, damp + 0.30 * own + 0.85 * gap - 0.06 * high) * much;
-    colour = mix(colour, vec3(0.25, 0.32, 0.15) * (0.80 + 0.45 * own), moss * 0.80);
+    float row = level ? 16.0 + world.y / 7.2 : 64.0 - world.z / 3.3, number = floor(row), part = row - number;
+    float across = way / 11.0 + 0.5 * mod(number, 2.0) + 0.11 * random(vec2(number, 3.0)), fits = fract(across) - 0.5, side = abs(fits), own = random(vec2(floor(across), number));
+    // Their lower corners are round, and none is quite as long as the next.
+    float bend = max(side - 0.32, 0.0) / 0.18, till = 0.96 + 0.04 * own - 0.18 * bend * bend, below = part > till ? part - till : part + 0.03;
+    float edge = smoothstep(till - 0.22, till - 0.08, part) * (1.0 - smoothstep(till - 0.02, till + 0.01, part)), joint = smoothstep(0.462, 0.492, side) * step(part, till);
+    under = (1.0 - (level ? 0.22 : 0.34) * (1.0 - smoothstep(0.0, 0.32, below))) * (1.0 - 0.20 * joint);
+    colour *= (level ? 0.975 + 0.05 * own : 0.955 + 0.09 * own) * (1.0 + (level ? 0.13 : 0.24) * edge);
+    smoother = 0.75 + 0.5 * own;
+    face = normalize(face + vec3(down * (0.28 * edge + 0.05 * (part - 0.5)) + along_row * (0.24 * sign(fits) * smoothstep(0.42, 0.48, side)), 0.0) + vec3((own - 0.5) * (level ? 0.02 : 0.05)));
 }
 // Old stone has moss where the rain stays, thick on what lies level, and pale spots of lichen everywhere else. In dark caves nothing grows.
 void grow_moss(inout vec3 colour, vec4 fine, float lit) {
@@ -246,9 +256,11 @@ vec4 its_steel() {
 }
 )";
 
-// Much light bleaches nothing that keeps its colours. And what lies on a floor is dark where that is.
+// What shines by itself is brighter than its picture, and most of all a screen that runs. Much light bleaches nothing that keeps its colours. And
+// what lies on a floor is dark where that is.
 constexpr const char* kOnItsFloor = R"(
-float spare(vec3 light, float own) { return 1.0 / (1.0 + 0.6 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0)); }
+float shining(float special) { return special > 3.5 ? 1.6 : 1.18; }
+float spare(vec3 light, float own) { return 1.0 / (1.0 + 0.85 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0)); }
 uniform sampler2D Shadow;
 uniform vec4 OnFloor;   // a place in the room times the last two plus the first two is its place on that canvas
 vec4 dark_there() { return abs(fract(form.z) - 0.25) < 0.1 ? texture2D(Shadow, OnFloor.xy + world.xy * OnFloor.zw) : vec4(0.0); }
@@ -258,10 +270,13 @@ constexpr const char* kBodyFull = R"(
 varying vec4 matter;
 varying vec4 weave;
 varying float own;
+varying float screen;
 varying vec4 family;
+uniform vec3 ScreenHue;
 uniform float Least;
 uniform vec2 Shaded;
 uniform float Rain;
+uniform vec3 FromGround;  // what comes back from there by day. What looks up has none of it
 // A thread of water: a film that is hardly seen but for the stone that it makes dark and for its glints, and drops that hurry down in it, each
 // with a tail. `at` says how far from its middle this is, and how long the way was up to here.
 vec4 running_water() {
@@ -327,14 +342,18 @@ void main() {
         // It is as uneven as that is light and dark. A skin has a structure of its own.
         fine = grain_at(on / 64.0) - 0.5;
         grain = dot(fine, weave) * (plain ? 1.0 : 0.35);
+        if (tiled && special > 0.5) grain = 0.14 * fine.y;
         if (plain) slope = vec2(-grain * matter.w);
     }
     float gloss = matter.x, sharpness = matter.y, sheen = 0.0;
     // Crystals glow a little, each of their sides as much as light goes through it.
     float fire = matter.z < -1.5 ? 1.0 : max(special * step(form.z, 0.5) * burns(colour), -1.6 * matter.z * step(-0.5, matter.z) * world.w);
     face = normalize(facing);
-    if (tiled) lay_tiles(colour);
-    if (special > 1.5) grow_moss(colour, fine, room_is_lit());
+    if (tiled) {
+        lay_tiles(colour);
+        gloss *= smoother;
+    }
+    if (abs(special - 2.0) < 0.5) grow_moss(colour, fine, room_is_lit());
     if (form.z > 0.5 && form.z < 2.5) {
         hang_leaves(colour);
         gloss *= leafy * leaf.b;
@@ -356,14 +375,16 @@ void main() {
     float open = world.w * under * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * (1.0 - SunFall.w * dark.a) * moonlight(world.xy);
     if (Night.z > 0.0) soak(Night.z * open * (0.45 + 0.55 * max(face.z, 0.0)) * (1.0 - 0.70 * leafy), colour, gloss, sharpness);
     sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * dark.a) * (1.0 - Shaded.x) * mix(open, 1.0, 0.6));
+    thrown.rgb += FromGround * (open * max(0.55 - 0.55 * normal.z, 0.0));
     light_up(world.xyz, normal, open * (1.0 - 0.30 * dark.a) * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
-    dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least;
+    dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least + ScreenHue * (screen * 3.0);
     float spared = spare(dull, family.w);
     dull = mix(dull * spared, vec3(1.75), fire);
     shine *= spared;
     if (sharpness > 0.95 && Pane.w > 0.0) shine += windows_in_lacquer(reflect(normalize(world.xyz - EyeAt), normal)) * 1.1;
     vec3 lit = finished(warmed(colour, family * (1.0 - fire), dull), normal, gloss * (1.0 - sunk) * (1.0 + grain * 2.0) * (1.0 - fire), max(matter.z, 0.0));
-    lit = mix(lit, max(lit, colour * 1.18), fire) + Key * (sheen * 0.20);
+    lit += ScreenHue * (screen * 0.30 * (1.0 - fire));
+    lit = mix(lit, max(lit, colour * shining(special)), fire) + Key * (sheen * 0.20);
     gl_FragColor = shown(lit * (1.0 - Shaded.y), pixel.a);
 }
 )";
@@ -425,7 +446,7 @@ void main() {
     lit *= spared;
     lit = shoulder(warmed(toned(colour, family.xyz), family, lit) * lit);
     lit += (1.0 - 0.5 * lit) * gleam * (spared * tone * (1.0 - 0.9 * SunFall.w * dark.a));
-    gl_FragColor = shown(mix(lit, colour * 1.18, fire), pixel.a);
+    gl_FragColor = shown(mix(lit, colour * shining(special), fire), pixel.a);
 #ifdef SMALL
     gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
 #endif

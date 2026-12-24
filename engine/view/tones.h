@@ -20,7 +20,7 @@ struct Tone {
 };
 // How much of an area's tone a matter takes on, and how full and how light it is after that, everywhere in the same way. Below 0 it takes on none,
 // and coloured light is white on it (blade_shaders.h). And how far it keeps its colour in light that has one: what a player can cut, lift, light or
-// open shall not be as blue or green as the wall behind it.
+// open shall not be as blue or green as the wall behind it. Below 0 that holds for the light of a flame, too.
 struct Family {
     float much, full, light, own = 0;
 };

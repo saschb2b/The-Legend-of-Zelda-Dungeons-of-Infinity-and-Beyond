@@ -53,7 +53,7 @@ struct FloorPattern {
     bool is_lower_half = false;      // of the pattern
     bool is_kerb = false;            // the border along a wall, which goes with both floors of a kind
 };
-// Counted in tiles of the sheet. False for any other tile, and for caves and mines.
+// Counted in tiles of the sheet. False for any other tile, and for caves.
 bool find_floor(int column, int row, FloorPattern& pattern);
 
 }  // namespace beyond

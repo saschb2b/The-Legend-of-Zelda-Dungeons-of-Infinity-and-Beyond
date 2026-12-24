@@ -99,7 +99,13 @@ bool Surroundings::step(PropBuilder& builder, Props& props) {
     }
     step -= kAnnexes;
     if (step == 0) {
-        trees_ = Woods::grow(props.trunks);
+        if (!woods_) woods_ = std::make_unique<WoodsBuilder>(props.trunks);
+        if (woods_->step()) {
+            step_--;
+            return true;
+        }
+        trees_ = woods_->take();
+        woods_.reset();
         if (!builder.is_fine()) return false;
         for (const GroveTree& tree : trees_) {
             if (tree.beside) models_.push_back(&tree);
@@ -177,8 +183,12 @@ void Surroundings::add_meadow(Planter& planter, bool is_fine) const {
         if (!is_south && x > KeptFloor::kLeft - kBeside && x < KeptFloor::kRight + kBeside) continue;
         const double from_path = is_south ? std::fabs(x - kPath) - 26 : 1000;
         if (from_path < 0) continue;
-        double nearest = 1000;
-        for (const GroveTree& tree : trees_) nearest = std::min(nearest, std::hypot(tree.x - x, (tree.y - y) * 1.3));
+        double nearest = 1e6;
+        for (const GroveTree& tree : trees_) {
+            const double across = tree.x - x, down = (tree.y - y) * 1.3;
+            nearest = std::min(nearest, across * across + down * down);
+        }
+        nearest = std::sqrt(nearest);
         if (nearest < 11) continue;
         const double patch = 0.5 + 0.5 * std::sin(x * 0.037 + 2.1 * std::sin(y * 0.021)) * std::sin(y * 0.043 + 1.3 * std::sin(x * 0.019));
         const double wild = std::max({1 - smooth(20, 46, nearest), 0.9 * smooth(0.55, 0.85, patch), 0.8 * (1 - smooth(2, 16, from_path))});

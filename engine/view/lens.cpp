@@ -123,10 +123,10 @@ void Lens::put_stage(const Sources& from, int softer) {
     put(graphics_, "Veil", {stage.veil.colour.red, stage.veil.colour.green, stage.veil.colour.blue, stage.veil.much});
     put(graphics_, "VeilEdge", {stage.veil.from * veil, stage.veil.to * veil, spot.inside});
     // The larger they are, the more one sees of their edges, and the less of what lies in them.
-    constexpr float kFinest = 0.644f, kDeep = 0.30f;
+    constexpr float kDeep = 0.30f;
     const Stage::Squares& squares = stage.squares;
-    const float twice = std::max(std::log2(squares.wide / kFinest), 0.0f), times = std::floor(twice), across = kAll / (kFinest * std::exp2(times));
-    put(graphics_, "Squares", {across, across * kHigh / kAll, softly(twice - times), squares.much});
+    const Stage::Squares::Count count = squares.in(kBroad, kHigh);
+    put(graphics_, "Squares", {count.across, count.down, count.halfway, squares.much});
     put(graphics_, "Gone", {squares.gone, kDeep * part_of(squares.wide, 1.2f, 4), part_of(squares.wide, 1.6f, 6)});
     put_texture(graphics_, "Softer", softer, Graphics::kFiltered);
 }

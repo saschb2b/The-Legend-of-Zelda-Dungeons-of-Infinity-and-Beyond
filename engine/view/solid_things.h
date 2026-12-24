@@ -25,6 +25,7 @@ public:
     int height() const { return height_; }  // rows of pixels that are in use there
     // Whether it is a plant (plants.h), which has shaders of its own and needs no picture.
     bool grows(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].variant >= 0; }
+    PlantSet plants_of(const Stand& stand) const;  // the pictures that it shows then
 
     static constexpr int kLidSteps = 16;  // the pictures in which the lid of a chest opens
 
@@ -53,6 +54,8 @@ private:
     void add_faces(std::vector<Corner>& corners, const ShapeFaces& shape, const ShapeFaces* shade, Model& model) const;
 
     Graphics& graphics_;
+    const Tree& plant_of(int variant) const;
+
     bool full_ = true;
     int floor_ = -1;             // whose plants the models are (flora.h)
     std::vector<Model> models_;  // of all forms that have been seen

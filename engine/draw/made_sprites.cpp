@@ -26,15 +26,22 @@ Drawing::Picture Drawing::whole_texture(int texture) const {
     return {texture, 0, 0, 1, 1, 0, 0, static_cast<float>(graphics.width(texture)), static_cast<float>(graphics.height(texture))};
 }
 
+// Nobody makes a sprite once more when the context is lost.
+int Drawing::add_canvas(int width, int height) {
+    const int canvas = graphics.add_surface(width, height);
+    graphics.set_fate(canvas, Graphics::Fate::kSaved);
+    return canvas;
+}
+
 // The graphics processor copies the part, so nothing has to wait for it. It cannot copy from a texture to the same one.
 Drawing::Picture Drawing::copy_part(int texture, const Area& part) {
     const bool is_page = std::any_of(made_pages_.begin(), made_pages_.end(), [&](const MadePage& page) { return page.texture == texture; });
     if (!shares_pages_ || is_page || part.width > kSmall || part.height > kSmall) {
-        const int copy = graphics.add_surface(part.width, part.height);
+        const int copy = add_canvas(part.width, part.height);
         graphics.copy(copy, 0, 0, texture, part);
         return whole_texture(copy);
     }
-    if (made_pages_.empty() || !made_pages_.back().has_place(part.width, part.height)) made_pages_.push_back({graphics.add_surface(kPage, kPage)});
+    if (made_pages_.empty() || !made_pages_.back().has_place(part.width, part.height)) made_pages_.push_back({add_canvas(kPage, kPage)});
     MadePage& page = made_pages_.back();
     graphics.copy(page.texture, page.x, page.y, texture, part);
     const auto share = [](int pixels) { return static_cast<float>(pixels) / kPage; };

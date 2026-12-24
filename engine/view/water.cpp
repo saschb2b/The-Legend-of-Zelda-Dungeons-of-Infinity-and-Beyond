@@ -11,16 +11,17 @@ namespace {
 
 // deep, shallow, web, stream, bed, on
 constexpr LiquidLook kNothing = {{}, {}, {}, {}, {}, 0};
-constexpr LiquidLook kRiver = {{0.03f, 0.17f, 0.27f, 0.06f}, {0.14f, 0.48f, 0.47f, 0.85f}, {0.62f, 0.86f, 0.76f, 0.34f}, {0.006f, 0.05f, 0.9f, 0.70f}, {1, 0.8f, 0, 0.9f}, 0.60f};
-constexpr LiquidLook kPool = {{0.03f, 0.20f, 0.34f, 0.08f}, {0.15f, 0.50f, 0.56f, 0.85f}, {0.55f, 0.88f, 0.90f, 0.34f}, {0, 0, 0.45f, 0.4f}, {0.7f, 0.3f, 0, 0.6f}, 0.60f};
+constexpr LiquidLook kRiver = {{0.08f, 0.18f, 0.50f, 0.06f}, {0.24f, 0.42f, 0.76f, 0.85f}, {0.94f, 0.86f, 0.72f, 0.34f}, {0.006f, 0.05f, 0.9f, 0.70f}, {1, 0.8f, 0, 0.9f}, 0.60f};
+constexpr LiquidLook kPool = {{0.08f, 0.24f, 0.56f, 0.08f}, {0.20f, 0.46f, 0.80f, 0.85f}, {0.55f, 0.78f, 0.98f, 0.34f}, {0, 0, 0.45f, 0.4f}, {0.7f, 0.3f, 0, 0.6f}, 1.0f};
 constexpr LiquidLook kMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.06f}, {0, 0, 0.25f, 0.12f}, {0.4f, 0, 0, 0}, 0.60f};
 constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.20f}, {0, 0, 0.20f, 0.6f}, {0.4f, 0, 0, 0}, 0.60f};
-constexpr LiquidLook kPrison = {{0.04f, 0.18f, 0.32f, 0.10f}, {0.16f, 0.44f, 0.54f, 0.55f}, {0.46f, 0.76f, 0.84f, 0.34f}, {0.03f, 0, 0.5f, 0.45f}, {0, 0, 0.6f, 0}, 0.60f};
-constexpr LiquidLook kSewer = {{0.04f, 0.12f, 0.38f, 0.10f}, {0.18f, 0.35f, 0.66f, 0.60f}, {0.60f, 0.78f, 0.96f, 0.32f}, {0.02f, 0, 0.4f, 0.6f}, {0, 0.5f, 0, 0}, 0.60f};
+// It stands on a whole floor, and all of that is blue also in the dark.
+constexpr LiquidLook kPrison = {{0.12f, 0.21f, 0.62f, 0.10f}, {0.22f, 0.36f, 0.76f, 0.55f}, {0.52f, 0.70f, 0.94f, 0.34f}, {0.03f, 0, 0.5f, 0.45f}, {0, 0, 0.6f, 0}, 2.0f};
+constexpr LiquidLook kSewer = {{0.11f, 0.22f, 0.60f, 0.10f}, {0.25f, 0.43f, 0.82f, 0.60f}, {0.60f, 0.78f, 0.96f, 0.32f}, {0.02f, 0, 0.4f, 0.6f}, {0, 0.5f, 0, 0}, 0.90f};
 constexpr LiquidLook kTemple = {{0.05f, 0.24f, 0.70f, 0.12f}, {0.25f, 0.57f, 0.94f, 0.90f}, {0.74f, 0.90f, 1.0f, 0.50f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
-constexpr LiquidLook kLair = {{0.02f, 0.12f, 0.28f, 0.10f}, {0.12f, 0.42f, 0.58f, 0.75f}, {0.55f, 0.85f, 0.95f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 0.60f};
-// Old water in the rock. It has hardly any light of its own: a lamp or a crystal shows how green it is.
-constexpr LiquidLook kMine = {{0.015f, 0.15f, 0.12f, 0.035f}, {0.10f, 0.33f, 0.23f, 0.70f}, {0.46f, 0.74f, 0.52f, 0.20f}, {0, 0.01f, 0.5f, 0.35f}, {0.7f, 0.4f, 0, 0}, 0.95f};
+constexpr LiquidLook kLair = {{0.10f, 0.21f, 0.56f, 0.10f}, {0.22f, 0.43f, 0.80f, 0.75f}, {0.57f, 0.78f, 0.98f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 1.0f};
+// Old water in the rock, of the green by which one knows the mines. It has hardly any light of its own: a lamp or a crystal shows it.
+constexpr LiquidLook kMine = {{0.03f, 0.31f, 0.16f, 0.035f}, {0.13f, 0.50f, 0.27f, 0.62f}, {0.34f, 0.88f, 0.50f, 0.30f}, {0, 0.01f, 0.5f, 0.35f}, {0.7f, 0.4f, 0, 0}, 0.95f};
 constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0.45f}, {1.0f, 0.50f, 0.38f, 0.30f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
 
 }  // namespace
@@ -46,8 +47,6 @@ const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors) {
 
 void Water::open() {
     for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(kWidth / kCoarse[i], kHeight / kCoarse[i]);
-    stale_ = true;
-    clear_ = false;
 }
 
 void Water::close() {
@@ -60,6 +59,7 @@ void Water::close() {
 void Water::begin(const Atlas& atlas, uint32_t version) {
     constexpr float kFar = 16;  // that the picture may move within the canvas
     if (std::fabs(atlas.above.left - atlas_.above.left) > kFar || std::fabs(atlas.above.top - atlas_.above.top) > kFar || version != version_) stale_ = true;
+    if (graphics_.is_blank(canvases_[kShores])) stale_ = true, clear_ = false;
     if (stale_) atlas_ = atlas;
     version_ = version;
     shapes_.clear();

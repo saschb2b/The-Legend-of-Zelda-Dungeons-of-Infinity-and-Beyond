@@ -41,22 +41,23 @@ int find_piece_before(int tile) {
 }  // namespace
 
 bool PropBuilder::step() {
-    const int stage = stage_++;
-    if (stage == 0) {
-        build_houses(*this, props_, leaves_);
-        build_palisades(*this, props_, leaves_);
-        build_bridges(*this, props_, leaves_);
-        build_tracks(*this, props_, leaves_);
-        build_coal_pits(*this, props_, leaves_);
-        add_trees();
-        add_pieces();
-        add_jails();
-        add_upons();
-        if (Rampart::is_there(props_)) Rampart(*this, props_, leaves_).build();
-    } else if (stage <= Props::kPlanes) {
-        add_plane(stage - 1);
+    // Each of them looks for its own kind of scenery in the whole room.
+    constexpr void (*kBuilders[])(PropBuilder&, Props&, bool) = {build_houses, build_palisades, build_bridges, build_tracks, build_coal_pits};
+    constexpr void (PropBuilder::*kParts[])() = {&PropBuilder::find_trees, &PropBuilder::add_pieces, &PropBuilder::add_jails, &PropBuilder::add_upons, &PropBuilder::add_rampart};
+    constexpr int kFirst = static_cast<int>(std::size(kBuilders)), kAll = kFirst + static_cast<int>(std::size(kParts));
+    if (next_tree_ < standing_.size()) {
+        add_next_tree();
+        return true;
     }
-    return stage <= Props::kPlanes;
+    const int stage = stage_++;
+    if (stage < kFirst) kBuilders[stage](*this, props_, leaves_);
+    else if (stage < kAll) (this->*kParts[stage - kFirst])();
+    else if (stage < kAll + Props::kPlanes) add_plane(stage - kAll);
+    return stage < kAll + Props::kPlanes;
+}
+
+void PropBuilder::add_rampart() {
+    if (Rampart::is_there(props_)) Rampart(*this, props_, leaves_).build();
 }
 
 void PropBuilder::add_plane(int plane) {
@@ -376,15 +377,8 @@ void PropBuilder::add_jail(int column, int row, int tiles) {
 
 // Trees stand so close that one hides a part of the next, and the room's edges cut them off. A few of its tiles are enough to know where one
 // is.
-void PropBuilder::add_trees() {
-    struct Found {
-        const Tree* tree;
-        const Piece* piece;
-        int column, row;  // of its upper left tile, which may lie outside of the room
-        int plane;        // the lowest one that has a part of it
-        bool has_foot = false;
-    };
-    std::vector<Found> all;
+void PropBuilder::find_trees() {
+    std::vector<Standing>& all = standing_;
     for (int plane = 0; plane < Props::kPlanes; plane++) {
         for (int row = 0; row < props_.height; row++) {
             for (int column = 0; column < props_.width; column++) {
@@ -394,23 +388,26 @@ void PropBuilder::add_trees() {
                 const Tree* const tree = find_tree(piece.left, piece.top);
                 if (!tree) continue;
                 const int left = column - cell.prop.at % piece.width, top = row - cell.prop.at / piece.width;
-                auto one = std::find_if(all.begin(), all.end(), [&](const Found& found) { return found.tree == tree && found.column == left && found.row == top; });
+                auto one = std::find_if(all.begin(), all.end(), [&](const Standing& found) { return found.tree == tree && found.column == left && found.row == top; });
                 if (one == all.end()) one = all.insert(one, {tree, &piece, left, top, plane});
                 one->has_foot = one->has_foot || cell.prop.at / piece.width >= std::min(piece.height * 0.7, piece.height - 1.0);
                 cell.whole = true;
             }
         }
     }
-    for (const Found& one : all) {
-        const int foot = one.row + one.piece->height, middle = std::clamp(one.column + one.piece->width / 2, 0, props_.width - 1);
-        const bool low = props_.is_on_lower(one.plane, middle, std::clamp(foot, 1, props_.height));
-        const bool cover = props_.cell(Props::kLower, middle, std::clamp(foot, 1, props_.height) - 1).cover;
-        const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, props_.y + foot * kTile, 0};
-        const double x = props_.x + one.column * kTile, y = props_.y + foot * kTile;
-        const bool has_foot = one.has_foot || is_low();  // for the title the land goes on behind the room
-        add_tree(*one.tree, has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
-        if (has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
-    }
+}
+
+// Each in a step of its own, for one with all its leaves takes long to grow.
+void PropBuilder::add_next_tree() {
+    const Standing& one = standing_[next_tree_++];
+    const int foot = one.row + one.piece->height, middle = std::clamp(one.column + one.piece->width / 2, 0, props_.width - 1);
+    const bool low = props_.is_on_lower(one.plane, middle, std::clamp(foot, 1, props_.height));
+    const bool cover = props_.cell(Props::kLower, middle, std::clamp(foot, 1, props_.height) - 1).cover;
+    const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, props_.y + foot * kTile, 0};
+    const double x = props_.x + one.column * kTile, y = props_.y + foot * kTile;
+    const bool has_foot = one.has_foot || is_low();  // for the title the land goes on behind the room
+    add_tree(*one.tree, has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
+    if (has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
 }
 
 void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z) {
@@ -425,6 +422,7 @@ void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order or
         for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
         grown = trees_.insert(grown, {&tree, variant, size, leaves_ ? grow_tree(own, variant, sight_) : grow_net(own, variant, is_near ? PlantSight() : sight_, size)});
     }
+    if (!leaves_) props_.plants |= has_foot ? tree.pictures() : only(tree.picture);
     // The light in the pictures comes from one side.
     const bool turned = leaves_ && chance(at_x, at_y, 142) < 0.5;
     const int number = static_cast<int>(chance(at_x, at_y, 143) * PlantCorner::kBoughs);
@@ -564,6 +562,7 @@ void PropBuilder::put_meadow(const Meadow& meadow, int group, int row) {
     const Meadow::Layer layer = group == Props::kOnLower ? Meadow::kOnLower : group == Props::kOnUpper ? Meadow::kOnUpper : group == Props::kOnWalls ? Meadow::kOnWalls : Meadow::kLayers;
     if (layer == Meadow::kLayers) return;
     const Props::Range range = meadow.in_row(layer, row - kLater);
+    if (range.count > 0) props_.plants |= kMeadowPlants;
     const Corner* const first = meadow.corners.data() + range.first * 4;
     props_.corners.insert(props_.corners.end(), first, first + range.count * 4);
 }

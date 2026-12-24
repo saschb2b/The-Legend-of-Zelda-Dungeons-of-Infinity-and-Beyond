@@ -136,7 +136,9 @@ void WallFaces::add_crowns(int column, int row) {
         while (!south && last < run.last && !has_beam(column, last + 1)) last++;
         if (!south && first > run.first) wall.from = place(first), wall.first = {};
         if (!south && last < run.last) wall.to = place(last + 1), wall.last = {};
-        courses_->add_top(wall, place(stretch.first) - (stretch.first == run.first ? kPast : 0), place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0), steep_);
+        const double from = place(stretch.first) - (stretch.first == run.first ? kPast : 0), to = place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0);
+        courses_->add_top(wall, from, to, steep_);
+        courses_->add_crests(run.wall, from, to, steep_);
     }
 }
 

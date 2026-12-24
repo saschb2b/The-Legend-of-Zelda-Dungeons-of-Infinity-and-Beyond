@@ -1,5 +1,6 @@
 package io.github.saschb2b.beyond;
 
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +22,14 @@ public final class GameActivity extends SDLActivity {
             if (data != null) words = data.getString("arguments");
         } catch (PackageManager.NameNotFoundException impossible) { } // it is this app
         return words == null || words.trim().isEmpty() ? new String[0] : words.trim().split("\\s+");
+    }
+
+    /**
+     * The picture goes along with the hand, also if the player has locked the rotation. Otherwise a phone that is held across would keep the
+     * small picture of an upright one. SDL calls this whenever it opens a window, and would ask for FULL_USER, for which the lock counts.
+     */
+    @Override public void setOrientationBis(int width, int height, boolean resizable, String hint) {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
     }
 
     /** How many pixels of each edge a notch or round corners cover: left, top, right, bottom. */

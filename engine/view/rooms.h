@@ -2,6 +2,9 @@
 //
 // Mostly there are one or two: the one that the player is in, and during a change the next one. But sometimes the camera flies over a
 // whole floor, and then every room that it sees needs a model. All of them lie in the same room of the engine.
+//
+// Besides these it has rooms that are ready and wait: those that the player can come to next, and those that he has left. What builds them long
+// before he comes is workshop.h.
 #pragma once
 
 #include <algorithm>
@@ -29,8 +32,11 @@ public:
     // `kept` is for the Level.
     RoomModels(World& world, Graphics& graphics, const KeptFloor* kept = nullptr);
 
-    // Before a picture with its upper left corner here: the rooms that are needed, built anew if their tiles have changed.
-    void update(double x, double y);
+    // Before a picture with its upper left corner here: the rooms that are needed, built anew if their tiles have changed. These are sure to be there
+    // then: all in the picture, complete; or only the one that the player is in, perhaps an old one (RoomModel::is_old); or none, as long as nobody sees
+    // them. The workshop builds all others and paints the floors.
+    enum class Sure { kComplete, kPresent, kNoRoom };
+    void update(double x, double y, Sure sure = Sure::kComplete);
     // Instead of that for a kept floor, which is shown as a whole: builds a portion of it. False if nothing was left to do.
     bool prepare();
     // The same for the first room of an adventure, before there is a game that has it: that is the one in the south of this floor. The first update()
@@ -42,6 +48,7 @@ public:
     void clear();
     // Whether plants have every leaf, or are nets that show pictures of them (plants.h). A change takes all models away.
     void use_leaves(bool leaves);
+    bool has_leaves() const { return leaves_; }
     void see_plants_from(const PlantSight& sight) { sight_ = sight; }  // before the first model
     // A model that belongs to no room of the game, which stays until clear().
     void show(std::unique_ptr<RoomModel> model);
@@ -65,6 +72,7 @@ public:
     int place() const { return level_.floor() * 1000 + level_.here(); }  // another number for every room of the game
     int floor() const { return is_expected_ ? models_.front()->floor : level_.floor(); }
     const Level& level() const { return level_; }
+    const Grit& grit() const { return grit_; }  // the noise of all floors
 
     // Calls `draw(room, part)` for every room in the picture and all parts of its relief in one pass that reach between two rows.
     template <typename Draw>
@@ -194,9 +202,21 @@ public:
     }
     const TileMap* tile_map(int map) const { return maps_[map] ? &maps_[map]->map : nullptr; }
     uint32_t changes() const { return changes_; }  // another number whenever one of their tiles is another one
-    // How long it has worked before this picture for a room that will be needed soon, in thousandths of a millisecond on a PC (spare_time.h)
-    float spent() const { return spent_; }
     const Sheet& sheet() const { return sheet_; }
+
+    // --- Rooms that get ready, by the game's numbers for them on this floor -------------------------------------------
+    bool is_in_picture(int index) const;
+    const RoomModel* find_ready(int index) const { return ready(index); }  // one with its shape, wherever it is. nullptr if there is none
+    uint32_t olds() const { return olds_; }          // another number whenever one of them is old from now on, or no longer
+    float building_takes(int index);                 // the next step of one without, or of a new one in its place, in thousandths of a millisecond on
+    void build(int index);                           //   a PC (spare_time.h), and this does it
+    void begin_with(int index, const Rectangle& seen);  // what lies there of its floors is painted first (GroundWork::begin_with),
+    int paint(int index, int texels, bool softly);      // a portion of them (GroundWork::step)
+    // Those that wait, the one that was left first of all at the beginning
+    const std::vector<std::unique_ptr<RoomModel>>& waiting() const { return waiting_; }
+    void let_go(const RoomModel& room);              // one of these
+    void give_up(const std::vector<int>& but);       // what was begun for all others
+    bool has(int floor, int index) const;            // whether there is one, on any floor
 
 private:
     struct SharedMap {
@@ -205,17 +225,23 @@ private:
     };
 
     const RoomModel* find(int index) const;
+    RoomModel* ready(int index) const;
     double find_shade(double x, double y, bool lower, double across, double down) const;
-    bool is_same(RoomModel& model, const Level::Room& place, bool changed) const;
+    bool is_still(RoomModel& model, const Level::Room& place, bool changed);
     bool is_near(double left, double top, double right, double bottom, double margin) const;
     bool is_shown(const RoomModel& model) const;
     RoomBuilder& builder_of(int index, const Level::Room& place);
-    void want(int index);
+    void want(int index, const Level::Room& place, bool whole);
+    void fetch(int index, const Level::Room& place);
+    void look_after_one();
     std::unique_ptr<RoomModel> finish(int index);
+    void put(std::unique_ptr<RoomModel> model);
     bool read_pictures();
     bool build_early(const Level& level, int index);
+    static bool paint_early(RoomModel& model);
+    static int paint(RoomModel& model, int texels, bool softly);
     void add(std::unique_ptr<RoomModel> model);
-    void drop(size_t place);
+    std::unique_ptr<RoomModel> take_out(size_t place);
 
     uint32_t tile(int map, int column, int row) const;
     uint32_t tile_at(int map, double x, double y) const;  // in the room
@@ -231,12 +257,12 @@ private:
     Graphics& graphics_;
     const Sheet sheet_;
     TilePictures pictures_;
-    std::vector<PaintedGround> painted_;          // of rooms whose tiles have just changed
     const Grit grit_;
     const Level level_;
     const TileMapThing* maps_[RoomTiles::kMaps] = {};
     SharedMap shares_[RoomTiles::kMaps];
     std::vector<std::unique_ptr<RoomModel>> models_;  // from north to south
+    std::vector<std::unique_ptr<RoomModel>> waiting_;  // of any floor. Nobody sees them, and only some tiles of theirs may be others now
     std::vector<std::unique_ptr<RoomBuilder>> builders_;  // of those that will be needed soon
     std::unique_ptr<Level> expected_;                 // with a room that the game does not have yet,
     std::unique_ptr<RoomBuilder> early_;              // which is built here before the first update(),
@@ -244,7 +270,8 @@ private:
     std::vector<Door> doors_, holes_;           // the ways out of them
     double x_ = 0, y_ = 0;                      // the upper left corner of the picture
     uint32_t changes_ = 0;                      // of all maps when the models were last compared with them
-    uint32_t version_ = 0;                      // of the models
+    uint32_t version_ = 0;                      // of the models,
+    uint32_t olds_ = 0;                         // and of which of them are old
     // What things that stay where they are have asked for before.
     struct HungAt {
         const WallPicture* picture;
@@ -267,7 +294,6 @@ private:
     mutable Answers<HungAt, Hung, 64> hung_;
     mutable Answers<ShadeAt, double, 1024> shades_;
     int serial_ = 0;
-    float spent_ = 0;
     bool leaves_ = true;
     PlantSight sight_;
 };

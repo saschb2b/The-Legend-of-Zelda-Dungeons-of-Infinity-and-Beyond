@@ -13,7 +13,7 @@
 //                                 and is play_wide and play_high times smaller than the screen. storm how hard it rains, wait the steps
 //                                 until lightning strikes and strikes whether it does now, clouds how many hang between the towers of the
 //                                 castle and veil how much of them is before the camera, first and last (the sharp rows), blur, swift
-//                                 whether everything flies by, time
+//                                 whether everything flies by or the menu lies over it, time
 //   NovaVista_Show(x, y, w, h)    in a Draw event
 //   NovaVista_Expect(w, h, long)  a new adventure begins at this place. Makes a part of what the game's first picture there needs, which it shows so
 //                                 large, for about so many milliseconds. Gives whether something is missing

@@ -229,7 +229,7 @@ void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
         return aside * std::cos(angle) + up * std::sin(angle);
     };
     const auto light_at = [&](const Vector& faces) {
-        if (is_edge) return dot(faces, lit) > 0 ? 1.0 : 0.15;
+        if (is_edge) return dot(faces, lit) > 0 ? 1.0 : 0.38;
         return spike.cut ? 0.80 - 0.20 * faces.x : 1 - below + below * faces.z;
     };
     const auto point = [&](int side, int number, bool at_tip) {

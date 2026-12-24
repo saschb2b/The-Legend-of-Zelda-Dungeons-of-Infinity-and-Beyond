@@ -106,11 +106,42 @@ void test_other_window() {
     QualityChoice choice;
     choice.switch_on({2, Quality::kFull});
     choice.begin(4);
-    check(choice.unknown() && choice.best() == Quality::kLight, "a larger window begins anew");
+    check(choice.unknown() && choice.best() == Quality::kLight, "if the last time was in a smaller window it begins anew");
     choice.add(Quality::kLight, 0.009);
     choice.decide();
     Found found;
     check(choice.take_news(found) && found.scale == 4 && found.quality == Quality::kLight, "and is what is kept then");
+}
+
+// A phone is turned while somebody plays.
+void test_turning() {
+    QualityChoice choice;
+    Found found;
+    choice.switch_on({});
+    choice.begin(4);
+    choice.add(Quality::kLight, 0.008);
+    choice.decide();
+    while (choice.wants_time()) show(choice, 0.008);
+    check(choice.best() == Quality::kLight && choice.take_news(found), "a phone that lies on its side has the light quality");
+    choice.begin(2);
+    check(!choice.unknown() && choice.best() == Quality::kFull && choice.take_news(found) && found.scale == 2, "upright the picture is small, and there is time for more, as far as one knows");
+    check(choice.wants_time(), "which is measured beside the game");
+    while (choice.wants_time()) choice.best() == Quality::kFull ? show(choice, 0.013, 0.030) : show(choice, 0.004);
+    check(choice.best() == Quality::kLight, "and corrected");
+    choice.begin(4);
+    check(!choice.unknown() && !choice.wants_time() && choice.best() == Quality::kLight, "turned back it is as it was, and nothing is asked again");
+    choice.begin(2);
+    check(!choice.unknown() && !choice.wants_time() && choice.best() == Quality::kLight, "and so on, as often as one likes");
+    choice.begin(8);
+    check(!choice.unknown() && choice.best() <= Quality::kLight, "a third size is as new as the second one was");
+    choice.begin(2);
+    check(!choice.wants_time(), "and the one before it is not forgotten");
+
+    choice.switch_on({});
+    choice.begin(2, 3);
+    show(choice, 0.004);
+    choice.begin(4, 3);
+    check(choice.best() == Quality::kFull, "what the player wants stays, however the phone lies");
 }
 
 void test_large_window() {
@@ -191,7 +222,7 @@ void test_careful() {
     check(!choice.unknown() && choice.best() == Quality::kFull, "how long it translates says nothing about how fast it draws");
     check(choice.take_news(found) && found.scale == 2 && found.quality == Quality::kFull, "and what suits it is kept for the next start");
     choice.begin(4);
-    check(choice.unknown() && choice.best() == Quality::kFull, "another window changes nothing before a picture is measured");
+    check(!choice.unknown() && choice.best() == Quality::kSmallest, "in a window with four times the pixels it goes on with what is sure to be fast enough");
     choice.begin(2, 4);
     check(choice.best() == Quality::kBest, "what the player wants counts all the same");
 }
@@ -248,6 +279,7 @@ int main() {
     test_later();
     test_best();
     test_other_window();
+    test_turning();
     test_large_window();
     test_weak_computer();
     test_own_choice();

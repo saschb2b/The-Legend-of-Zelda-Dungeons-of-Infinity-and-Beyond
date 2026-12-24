@@ -63,7 +63,8 @@ struct Piece {
     Paint colour;
     float high, gloss, metal;
 };
-// What they are set in, the frames and the pieces: their colours on the game's sheet for the upper floor and for the lower one, and what they are here
+// What they are set in, the frames and the pieces: their colours on the game's sheet for the upper floor and for the lower one, and what they are here.
+// One knows some floors by their border. Here it lies in the shade of the walls, which the game does not have, so its paint is lighter than there.
 struct Kerb {
     uint32_t bright[kKerbPieces], dark[kKerbPieces];
     Piece pieces[kKerbPieces];
@@ -72,9 +73,9 @@ constexpr Kerb kAreaKerbs[GroundStyle::kAreas] = {
     // Red bricks in old brass
     {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x2c2a1a, -0.34f, 0.04f, 0}, {0x978238, 0.16f, 0.60f, 0.6f}, {0x81403c, 0.06f, 0.40f, 0}}},
     // Rust brown ones in slate
-    {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1c1c28, -0.42f, 0.10f, 0}, {0x5b5480, 0.14f, 0.26f, 0}, {0x80523d, 0.06f, 0.20f, 0}}},
+    {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1c1c28, -0.42f, 0.10f, 0}, {0x635a8a, 0.14f, 0.26f, 0}, {0x9c5a3c, 0.06f, 0.20f, 0}}},
     // Dark green ones in iron
-    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x212224, -0.34f, 0.06f, 0}, {0x5e6070, 0.12f, 0.46f, 0.5f}, {0x376a3c, 0.05f, 0.34f, 0}}},
+    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x212224, -0.34f, 0.06f, 0}, {0x62657a, 0.12f, 0.46f, 0.3f}, {0x3c8046, 0.05f, 0.34f, 0}}},
     // A chain of bones
     {{0x181818, 0x686868, 0x4c5a4c}, {0x181818, 0x404040, 0x313f31}, {{0x1e1f1c, -0.34f, 0.04f, 0}, {0x89867a, 0.14f, 0.20f, 0}, {0x566454, 0.02f, 0.12f, 0}}},
     // A cord on brown stone
@@ -120,7 +121,7 @@ GroundTexel shade_kerb(const GroundPlace& here, int area, bool lower, const floa
     texel.high = piece.high - (best == 0 ? 0.0f : 0.20f * square(1 - in)) + 0.04f * here.rough;
     texel.gloss = piece.gloss * (1 - 0.35f * dust);
     texel.metal = piece.metal;
-    texel.paint(piece.colour, (lower ? 0.74f : 1.0f) * (0.66f + 0.34f * std::min(in * 2.2f, 1.0f)) * (1 + 0.05f * here.rough + 0.04f * here.fine + 0.06f * here.wide) * (1 - 0.12f * dust));
+    texel.paint(piece.colour, (lower ? 0.88f : 1.0f) * (0.66f + 0.34f * std::min(in * 2.2f, 1.0f)) * (1 + 0.05f * here.rough + 0.04f * here.fine + 0.06f * here.wide) * (1 - 0.12f * dust));
     return texel;
 }
 

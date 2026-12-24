@@ -9,6 +9,7 @@
 //       if (opening.ready()) …           the game is opened, which takes a while. Only draw() goes on, where that is possible. Then
 //                                        opening.end(), or opening.failed(reason) if the game cannot be used
 //   if (opening.covers()) opening.cover(window, now, step);      over every picture of the game
+//   opening.renew(error);            whenever there is a new OpenGL context in place of one that was lost
 #pragma once
 
 #include <optional>
@@ -25,8 +26,9 @@ class Opening {
 public:
     // Needs the window's OpenGL context and the bytes of our additions, which have to stay. A page that cannot be drawn is only missing,
     // and the log says why.
-    void start(Bytes pack, const Arrival::Request& request);
+    void start(Bytes pack, const Arrival::Request& request, bool can_lose_context);
     void stop();
+    bool renew(std::string& error) { return page_.renew(error); }
     bool goes_on() const { return goes_on_; }
 
     // Brings the original for so many seconds, if it is not there.

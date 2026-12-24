@@ -56,7 +56,6 @@ private:
     int canvases_[kCanvases] = {};
     int x_ = 0, y_ = 0, high_ = 0;  // where the next cell goes, and how high this row of them is
     KeptCells kept_;                // what lies in them
-    bool is_clean_ = false;         // whether the canvases have been cleared once
     std::vector<Vertex> corners_, changed_;  // of all cells, on the page, and of those with another picture than before
     Colour shade_{-1, -1, -1};      // of the lines, as they are there
     Stand bearer_;

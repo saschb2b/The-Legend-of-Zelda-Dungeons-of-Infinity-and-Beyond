@@ -26,9 +26,12 @@ class FirstPage {
 public:
     // Needs the window's OpenGL context, and the framebuffer that stands for the window has to be bound. The bytes of the pack have to
     // stay until stop(). False with a reason if something is wrong with them or with OpenGL.
-    bool start(Bytes pack, std::string& error);
+    // `can_lose_context`: renew() may follow.
+    bool start(Bytes pack, std::string& error, bool can_lose_context = false);
     void stop();
     bool started() const { return started_; }
+    // With a new context in place of one that was lost
+    bool renew(std::string& error);
 
     void show(const FirstStart::Page& text);
     void finish() { finishes_ = true; }

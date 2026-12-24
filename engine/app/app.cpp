@@ -48,9 +48,10 @@ int App::start(int count, char** arguments) {
     if (!error.empty() || !film_.start(error) || (!by_player && !files_.open(options_.folder, options_.saves, error)) ||
         !window_.open(window_settings(), error) || !screen_.start(window_, error)) {
         log_line("beyond: %s", error.c_str());
+        exit_code_ = kCannotStart;
         stop();
         if (by_player && !options_.hidden) show_box(kName, "The game cannot begin. " + error);
-        return kCannotStart;
+        return exit_code_;
     }
     if (options_.reports()) tell_graphics();
     if (options_.time) timings_.switch_on();
@@ -75,7 +76,7 @@ int App::start(int count, char** arguments) {
     return kGoesOn;
 }
 
-WindowSettings App::window_settings() const {
+WindowSettings App::window_settings() {
     WindowSettings window;
     window.title = kName;
     window.hidden = options_.hidden;
@@ -86,6 +87,8 @@ WindowSettings App::window_settings() const {
     window.pretends = options_.touched;
     window.touch = options_.touch;
     window.turns = !options_.turns.empty();
+    window.loses = !options_.losses.empty();
+    window.leaves = [this] { play_.save_pictures(); };
     return window;
 }
 
@@ -96,7 +99,7 @@ void App::open_page() {
     request.beside_program = program_folder();
     if (!options_.from.empty()) request.address = options_.from;
     request.fingers = input_.touch.shown();
-    opening_.start(pack_.bytes(), request);
+    opening_.start(pack_.bytes(), request, window_.can_lose_context());
 }
 
 // With FOLDER nothing comes from the network, except in the browser, where there is always one. A test can name a server.
@@ -145,7 +148,7 @@ void App::go_on() {
     const double passed = Clock::now() - went_on_;
     if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < kBetween) return;
     take_events(window_, input_);
-    if (!window_.visible()) return standstill_.interrupt();
+    if (!window_.visible() || waits_for_context()) return play_.resume(), standstill_.interrupt();
     went_on_ += passed;
     steps_ += std::lround(passed * 60);
     play_.suspend();
@@ -156,10 +159,47 @@ void App::go_on() {
     standstill_.shown(Clock::now());
 }
 
+// Phones and browsers may take the OpenGL context away. Until there is a new one, and in it everything again that the last picture was drawn with, the
+// game stands still, and so does its sound.
+bool App::waits_for_context() {
+    constexpr double kPart = 0.012;  // of a picture's time
+    const bool is_there = window_.has_context(), is_new = window_.context() != context_;
+    if (is_there && !is_new && renewed_ == 0) return false;
+    sound_.pause(true);
+    interrupt();
+    if (!is_there) return true;
+    const double begin = Clock::now();
+    if (is_new) {
+        context_ = window_.context();
+        renewed_ = begin;
+        is_whole_ = renew();
+    }
+    if (!is_whole_) return Clock::sleep(0.05), true;  // Another one may come and be better.
+    while (play_.prepare_again()) {
+        if (!options_.counted() && Clock::now() - begin > kPart) return true;
+    }
+    return false;
+}
+
+// Makes everything again.
+bool App::renew() {
+    std::string error;
+    touch_picture_.forget();
+    if (screen_.renew(error) && opening_.renew(error) && play_.renew(error)) return true;
+    log_line("beyond: the new OpenGL context cannot be used: %s", error.c_str());
+    return false;
+}
+
 bool App::frame() {
     if (!begun_ && !opening_.goes_on()) return !files_.ready() || begin();
     take_events(window_, input_);
     if (window_.closing()) return false;
+    const auto is_due = [this](int64_t step) { return step <= steps_; };
+    if (const auto loss = std::find_if(options_.losses.begin(), options_.losses.end(), is_due); loss != options_.losses.end()) {
+        options_.losses.erase(loss);
+        window_.lose_context();
+    }
+    if (waits_for_context()) return true;
     constexpr double kPart = 0.006;  // of a picture's time, for what is loading
     if (!begun_) opening_.work(kPart);
     const int steps = steps_due();
@@ -178,9 +218,7 @@ bool App::frame() {
 // How many steps have to be taken now. After 0 it has waited a moment.
 int App::steps_due() {
     if (!window_.visible()) {
-        if (begun_) play_.about().pace.interrupt();
-        timings_.interrupt();
-        standstill_.interrupt();
+        interrupt();
         Clock::sleep(0.05);
         return 0;
     }
@@ -196,6 +234,14 @@ int App::steps_due() {
     return options_.counted() || !options_.shots.empty() || !options_.film.file.empty() ? 1 : steps;
 }
 
+// Nobody counts the time from the last picture to the next one.
+void App::interrupt() {
+    clock_.interrupt();
+    if (begun_) play_.about().pace.interrupt();
+    timings_.interrupt();
+    standstill_.interrupt();
+}
+
 // A picture of the first page. It goes by the clock, so that its light is no slower on a slow device. False if the program has to end.
 bool App::show_page(int steps) {
     steps_ += steps;
@@ -204,7 +250,7 @@ bool App::show_page(int steps) {
     screen_.begin();
     opening_.draw(window_, seconds());
     save_picture(steps_ - 1);
-    screen_.show(clock_.repeats() && !options_.fast);
+    show_screen();
     if (page_shown_ == 0) page_shown_ = Clock::now();
     return !opening_.ready() || begin();
 }
@@ -213,7 +259,7 @@ bool App::show_page(int steps) {
 void App::prepare(int steps) {
     screen_.begin();
     if (opening_.covers()) opening_.cover(window_, seconds(), 0);
-    screen_.show(clock_.repeats() && !options_.fast);
+    show_screen();
     standstill_.shown(Clock::now());
     prepares_ = play_.prepare();
     first_ = steps_ += steps;
@@ -246,7 +292,7 @@ void App::show() {
     timings_.add(Timings::kDrawing, Clock::now() - begin);
     save_picture(steps_ - 1);
     if (drawn) {
-        screen_.show(clock_.repeats() && !options_.fast);
+        show_screen();
         keep_pace();
         standstill_.shown(Clock::now());
         if (standstill_.is_over()) tell_standstill();
@@ -263,6 +309,14 @@ void App::show() {
         screen_.wait();
         timings_.add(Timings::kGraphicsChip, Clock::now() - shown);
     }
+}
+
+void App::show_screen() {
+    screen_.show(clock_.repeats() && !options_.fast);
+    if (renewed_ == 0) return;
+    log_line("There is a new OpenGL context. The first picture in it came after %.0f ms", (Clock::now() - renewed_) * 1000);
+    renewed_ = 0;
+    sound_.pause(false);
 }
 
 // "It is slow" can only be judged with this, and most devices are not here.
@@ -352,6 +406,8 @@ void App::save_picture(int64_t step) {
 }
 
 int App::stop() {
+    // First of all, because Android ends an app that the player has wiped away in the middle of the rest.
+    if (exit_code_ == kDone && !options_.log.empty()) log_line("%s", kProgramEnds);
     if (begun_) tell_standstill();
     if (begun_ && !options_.log.empty()) play_.log_report("At the end");
     timings_.print(clock_.late_after());
@@ -365,7 +421,9 @@ int App::stop() {
     input_.stop();
     window_.close();
     updates_.stop();
-    if (updates_.restarts()) updates_.take_place(arguments_);
+    if (updates_.restarts()) updates_.take_place();
+    home_.close();  // before the new version begins, which gives this log its other name
+    if (updates_.restarts()) updates_.restart(arguments_);
     return exit_code_;
 }
 

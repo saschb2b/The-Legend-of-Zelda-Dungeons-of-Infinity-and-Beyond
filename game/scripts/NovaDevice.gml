@@ -41,11 +41,13 @@ function NovaDevice_Draw(lines, px, width, bottom) {
     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, py + i * NovaDevice_Step, lines[i], NovaDevice_Size, NovaQuiet);
 }
 
-// The same and the log, for a message. `state` is that of the options, which has a place for such notices
+// The same and the log, for a message. If the start before did not end by itself, its log goes with it. `state` is that of the options, which
+// has a place for such notices
 function NovaDevice_Copy(state) {
-    if (!beyond_device().copies) return;
+    var device = beyond_device();
+    if (!device.copies) return;
     var copied = beyond_copy_device();
-    NovaRemap_Notice(state, copied ? "Copied" : "Not possible");
+    NovaRemap_Notice(state, !copied ? "Not possible" : device.log_before ? "Copied both logs" : "Copied");
     audio_play_sound(copied ? Sound_TextDone : Sound_Error, 1, false);
 }
 

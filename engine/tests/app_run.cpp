@@ -59,6 +59,11 @@ void check_film(const Pixels& ninth) {
     check(read_file(to, film) && film.size() == 4 * size, "pictures after steps 3, 6, 9 and 12");
     check(film.size() == 4 * size && std::equal(ninth.rgba.begin(), ninth.rgba.end(), film.begin() + static_cast<std::ptrdiff_t>(2 * size)),
           "the third is that of step 9");
+    const std::string heard = saves + "/film.pcm";
+    std::vector<uint8_t> sound;
+    check_same<int>(run({"--game", "oracle.droid", "--film-sound", saves + "/no-such-folder/film"}).code, App::kCannotStart, "its sound in a folder that is not there");
+    check_same<int>(run({"--game", "oracle.droid", "--steps", "30", "--film-sound", heard}).code, App::kDone, "the sound of a film");
+    check(read_file(heard, sound) && sound.size() == 30 * 800 * 4, "half a second of it for thirty steps");
     check(freopen(out.c_str(), "wb", stdout) != nullptr, "a file as standard output");
     check_same<int>(run({"--game", "oracle.droid", "--steps", "10", "--film", "9:20", "-"}).code, App::kDone, "a film on the standard output");
     print_line("This is not part of the film.");

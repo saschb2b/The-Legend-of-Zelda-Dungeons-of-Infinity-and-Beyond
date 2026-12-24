@@ -26,7 +26,8 @@ Level::Known::Known(Names& names)
       row(names.number("TileY")), columns(names.number("TileW")), rows(names.number("TileH")), layout(names.number("Template")),
       stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")), high(names.number("H")),
       kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
-      status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")) {
+      status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")),
+      house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
@@ -34,7 +35,7 @@ Level::Level(World& world, const KeptFloor* kept, bool in_rooms)
     : world_(world), kept_(kept), in_rooms_(in_rooms), known_(world.memory.names), player_(find_object(world.game, "oLink")),
       waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
       door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")),
-      wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")) {}
+      wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")), house_door_(find_object(world.game, "oHouseDoor")) {}
 
 const Value* Level::global(Name name) const { return kept_ ? kept_->global(name) : world_.scripts.globals().find(name); }
 Instance* Level::first(int object) const { return object < 0 ? nullptr : kept_ ? kept_->first(object) : world_.first(object); }
@@ -150,6 +151,62 @@ void Level::each_of(int object, Take&& take) const {
     world_.lists.each_asleep([&](Instance& instance) {
         if (instance.object == object) take(instance);
     });
+}
+
+std::vector<Way> Level::ways() const {
+    std::vector<Room> places(static_cast<size_t>(rooms()));
+    for (size_t i = 0; i < places.size(); i++) {
+        if (!find_room(static_cast<int>(i), places[i])) places[i] = {};
+    }
+    const auto room_at = [&](double x, double y) {
+        for (size_t i = 0; i < places.size(); i++) {
+            if (x >= places[i].x && y >= places[i].y && x < places[i].right() && y < places[i].bottom()) return static_cast<int>(i);
+        }
+        return -1;
+    };
+    std::vector<Way> ways;
+    const auto add = [&](const Way& way) {
+        if (way.from >= 0 && way.to >= 0 && way.to < static_cast<int>(places.size()) && way.from != way.to) ways.push_back(way);
+    };
+    const auto add_both = [&](const Way& way) {
+        add(way);
+        add({way.to, way.from, way.end_x, way.end_y, way.x, way.y, way.detour});
+    };
+    for (const Door& door : all_doors()) {
+        // The next room is the first one behind the frame.
+        constexpr double kStep = 16, kLongest = 256, kSecret = 2000, kLocked = 300;
+        const double x = door.x + (door.across ? Door::kDeep : Door::kWide) / 2.0, y = door.y + (door.across ? Door::kWide : Door::kDeep) / 2.0;
+        Way way{room_at(x, y), -1, x, y, x, y, door.secret ? kSecret : door.status == Door::kLocked ? kLocked : 0};
+        for (double far = kStep; far <= kLongest && (way.to < 0 || way.to == way.from); far += kStep) {
+            way.end_x = x + door.across * far;
+            way.end_y = y + door.down * far;
+            way.to = room_at(way.end_x, way.end_y);
+        }
+        add(way);
+    }
+    each_of(house_door_, [&](Instance& door) {
+        const int house = read_whole(door.find(known_.house), -1);
+        if (house < 0 || house >= static_cast<int>(places.size())) return;
+        const Room& inside = places[static_cast<size_t>(house)];
+        add_both({room_at(door.x, door.y), house, door.x, door.y, (inside.x + inside.right()) / 2, inside.bottom(), 0});
+    });
+    for (size_t i = 0; i < places.size(); i++) {
+        const Room& one = places[i];
+        const auto middle = [](double a, double b) { return (a + b) / 2; };
+        const int warp = read_whole(read_member(room_data(static_cast<int>(i)), known_.warp), -1);
+        if (warp >= 0 && warp < static_cast<int>(places.size())) {
+            const Room& there = places[static_cast<size_t>(warp)];
+            add_both({static_cast<int>(i), warp, middle(one.x, one.right()), middle(one.y, one.bottom()), middle(there.x, there.right()), middle(there.y, there.bottom()), 0});
+        }
+        for (size_t j = i + 1; one.is_outdoors && j < places.size(); j++) {
+            const Room& other = places[j];
+            if (!other.is_outdoors) continue;
+            const double left = std::max(one.x, other.x), right = std::min(one.right(), other.right()), top = std::max(one.y, other.y), bottom = std::min(one.bottom(), other.bottom());
+            if (left > right || top > bottom || (left == right && top == bottom)) continue;  // they don't touch, or only at a corner
+            add_both({static_cast<int>(i), static_cast<int>(j), middle(left, right), middle(top, bottom), middle(left, right), middle(top, bottom), 0});
+        }
+    }
+    return ways;
 }
 
 // The game cuts two rows out of the ceiling above each. That is the part that is asked for here.

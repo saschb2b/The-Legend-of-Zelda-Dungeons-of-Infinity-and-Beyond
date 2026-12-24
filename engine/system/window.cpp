@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #endif
 
@@ -52,6 +53,15 @@ int find_turn(bool portrait) {
     return quarters == 2 ? 180 : 0;
 }
 
+#if defined(__EMSCRIPTEN__)
+// The browser says both with the events of a real loss.
+EM_JS(void, lose_for_a_moment, (), {
+    const context = Module.canvas.getContext("webgl").getExtension("WEBGL_lose_context");
+    context.loseContext();
+    setTimeout(() => context.restoreContext(), 100);
+});
+#endif
+
 }  // namespace
 
 bool Window::open(const WindowSettings& settings, std::string& error) {
@@ -86,6 +96,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
         return false;
     }
     set_waiting(true);
+    watch_context(true);
     measure();
     if (settings.width > 0 && !settings_.full_screen && (whole_width() != settings.width || whole_height() != settings.height)) {
         // The system counts in larger units than pixels.
@@ -129,6 +140,7 @@ bool Window::open_with(int kind, unsigned flags) {
 }
 
 void Window::close() {
+    if (window_) watch_context(false);
     if (context_) SDL_GL_DeleteContext(context_);
     if (window_) SDL_DestroyWindow(window_);
     if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -137,7 +149,8 @@ void Window::close() {
 
 void* Window::find_function(const char* name) { return SDL_GL_GetProcAddress(name); }
 
-void Window::set_waiting([[maybe_unused]] bool waits) {
+void Window::set_waiting(bool waits) {
+    waits_ = waits;
 #if !defined(__EMSCRIPTEN__)  // the browser always sets the pace
     SDL_GL_SetSwapInterval(waits ? 1 : 0);
 #endif
@@ -145,6 +158,68 @@ void Window::set_waiting([[maybe_unused]] bool waits) {
 }
 
 void Window::swap() { SDL_GL_SwapWindow(window_); }
+
+// --- A lost context --------------------------------------------------------------------------------------------------
+
+bool Window::can_lose_context() const {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+    return true;
+#else
+    return settings_.loses;
+#endif
+}
+
+void Window::lose_context() {
+    if (settings_.leaves) settings_.leaves();  // It mostly happens after that.
+#if defined(__EMSCRIPTEN__)
+    has_context_ = false;
+    lose_for_a_moment();
+#else
+    SDL_GL_DeleteContext(context_);
+    context_ = SDL_GL_CreateContext(window_);
+    take_context();
+#endif
+}
+
+// There is a new one.
+void Window::take_context() {
+    has_context_ = true;
+    contexts_++;
+    set_waiting(waits_);
+}
+
+void Window::watch_context(bool on) {
+    if (on) SDL_AddEventWatch(watch, this);
+    else SDL_DelEventWatch(watch, this);
+#if defined(__EMSCRIPTEN__)
+    constexpr const char* kCanvas = "#canvas";
+    // The browser only gives a new one if we say here that we wait for it.
+    const em_webgl_context_callback lost = [](int, const void*, void* self) -> EM_BOOL {
+        static_cast<Window*>(self)->has_context_ = false;
+        return EM_TRUE;
+    };
+    const em_webgl_context_callback restored = [](int, const void*, void* self) -> EM_BOOL {
+        // For the first one SDL has done that.
+        for (const char* const name : {"OES_standard_derivatives", "KHR_parallel_shader_compile"}) {
+            emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), name);
+        }
+        static_cast<Window*>(self)->take_context();
+        return EM_TRUE;
+    };
+    emscripten_set_webglcontextlost_callback(kCanvas, this, EM_FALSE, on ? lost : nullptr);
+    emscripten_set_webglcontextrestored_callback(kCanvas, this, EM_FALSE, on ? restored : nullptr);
+#endif
+}
+
+// SDL calls this right when something happens. In the browser and on phones the program does not run any more once it has left the display.
+int Window::watch(void* self, SDL_Event* event) {
+    const Window& window = *static_cast<Window*>(self);
+    const bool leaves = event->type == SDL_APP_WILLENTERBACKGROUND || (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_HIDDEN);
+    if (!leaves || !window.has_context_ || !window.settings_.leaves) return 0;
+    // Another thread may say it, and that has no context.
+    if (SDL_GL_GetCurrentContext() == window.context_) window.settings_.leaves();
+    return 0;
+}
 
 // Looks how large the window is now.
 void Window::measure() {
@@ -328,10 +403,16 @@ void Window::handle(const SDL_Event& event) {
             break;
         case SDL_APP_WILLENTERBACKGROUND:
             visible_ = false;
+            log_line("%s", kAppRests);
             break;
         case SDL_APP_DIDENTERFOREGROUND:
             visible_ = true;
             changed_ = true;
+            if (!closing_) log_line("The app is back.");  // otherwise it only wakes up to end
+            break;
+        case SDL_RENDER_DEVICE_RESET:  // Android's old context did not outlive the pause, and SDL has made a new one
+            context_ = SDL_GL_GetCurrentContext();
+            take_context();
             break;
         case SDL_WINDOWEVENT:
             switch (event.window.event) {

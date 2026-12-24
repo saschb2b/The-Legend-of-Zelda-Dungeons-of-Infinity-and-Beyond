@@ -4,6 +4,8 @@
 #include <iterator>
 
 #include "view/chance.h"
+#include "view/pieces.h"
+#include "view/plants.h"
 #include "view/sheet.h"
 
 namespace beyond {
@@ -53,6 +55,32 @@ void read_front(const Props& props, House& house) {
     }
 }
 
+// A few leaves and petals from what grows close beside a roof lie there behind its rim.
+void find_fallen(const Props& props, House& house) {
+    constexpr double kNear = 11, kEnd = 9;  // from the edge of a crown to that of the roof, and from its corners
+    constexpr int kOfEach = 3, kOfSide = 5;
+    int count[2] = {};
+    for (int at = 0; at < static_cast<int>(props.cells.size()); at++) {
+        const Prop& prop = props.cells[static_cast<size_t>(at)].prop;
+        if (prop.shape != Prop::kStand || !prop.piece || prop.at) continue;
+        const Piece& piece = kPieceTable[prop.piece - 1];
+        const Tree* const tree = find_tree(piece.left, piece.top);
+        if (!tree || tree->kind == Tree::kCactus) continue;
+        const int column = at % props.width, row = at / props.width % props.height;
+        const double x = props.x + column * kTile + tree->middle - house.x, y = props.y + (row + piece.height) * kTile - tree->stands - house.y;
+        const bool east = x > house.wide() / 2;
+        const double away = (east ? x - house.wide() : -x) - tree->radius;
+        if (away > kNear || away < -tree->radius || y < kEnd || y > house.deep() - kEnd) continue;
+        for (int i = 0; i < kOfEach && count[east] < kOfSide; i++, count[east]++) {
+            const auto roll = [&](int which) { return chance(house.seed + at % 997, i, 240 + which); };
+            const double in = Props::Roof::kFoot + 1.6 + 5 * roll(0) * roll(0);
+            const bool petal = tree->bloom > 0 && roll(1) < 0.75;
+            const uint8_t from = !petal ? 0 : tree->blossoms == kRedColours ? 2 : tree->blossoms == kYellowColours ? 3 : 1;
+            house.fallen.push_back({east ? house.wide() - in : in, std::clamp(y + (roll(2) - 0.5) * 22, kEnd, house.deep() - kEnd), from});
+        }
+    }
+}
+
 }  // namespace
 
 std::vector<House> find_houses(const Props& props) {
@@ -79,6 +107,7 @@ std::vector<House> find_houses(const Props& props) {
             house.z = house.lower ? kLowerFloor : 0;
             house.seed = static_cast<int>(chance(column, row, props.width) * 4096);
             read_front(props, house);
+            find_fallen(props, house);
             houses.push_back(std::move(house));
         }
     }
@@ -106,15 +135,15 @@ void build_houses(PropBuilder& builder, Props& props, bool fine) {
         space.out = {0, 0, 1};
         const int foot = house.top + house.rows + House::kFrontRows, group = house.lower ? Props::kOnLower : Props::kOnUpper;
         const double line = props.y + foot * kTile;
-        // Close to the ground there is less light. Someone in the doorway stands before the wall and under the roof.
+        // Someone in the doorway stands before the wall and under the roof.
         std::vector<Corner> wall, roof;
         ModelSpace ground = space;
-        ground.light = 0.70;
-        ground.light_out = 0.03;
+        ground.light = 0.90;
+        ground.light_out = 0.01;
         Modeller walls(ground, fine, wall), top(space, fine, roof);
         add_front(walls, house, wall);
         builder.add_body({group, house.top + House::kFrontRows, PropBuilder::kFrontTurn, line, house.x, foot}, wall);
-        const Vector smoke = add_roof(top, house);
+        const Vector smoke = add_roof(top, house, roof);
         if (smoke.z > 0) props.chimneys.push_back({house.x + smoke.x, house.y + smoke.y, house.z + smoke.z, line, house.lower});
         builder.add_body({group, foot, PropBuilder::kRoofTurn, line, house.x}, roof);
         constexpr double kEach = 16;

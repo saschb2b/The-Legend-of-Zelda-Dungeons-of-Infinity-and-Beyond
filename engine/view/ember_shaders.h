@@ -63,10 +63,10 @@ void burn_in_stove() {
     lay(vec3(0.09, 0.06, 0.06), inside * (1.0 - smoothstep(0.22, 0.36, bar)));
 }
 void burn_on_plate() {
-    float far = length(on), breath = 0.90 + 0.10 * sin(How.x * 0.021 + How.y);
-    float rings = max(1.0 - smoothstep(0.35, 0.70, abs(far - 5.1)), 0.85 * (1.0 - smoothstep(0.35, 0.70, abs(far - 2.9))));
-    made = vec4(vec3(1.0, 0.24, 0.06) * rings * breath, rings * 0.8);
-    made.rgb += vec3(0.42, 0.10, 0.03) * (1.0 - smoothstep(3.0, 7.4, far)) * breath;
+    // The game's plate is black. It is just hot enough to glow within its ring, dull and red.
+    float far = length(on), breath = 0.90 + 0.10 * sin(How.x * 0.021 + How.y), ring = 1.0 - smoothstep(0.25, 0.85, abs(far - 2.6));
+    made = vec4(vec3(0.40, 0.06, 0.02) * ring * breath, ring * 0.5);
+    made.rgb += vec3(0.16, 0.028, 0.008) * (1.0 - smoothstep(0.5, 4.2, far)) * breath;
 }
 // Its coals are bodies as well. The heat in them wanders.
 void burn_in_forge() {

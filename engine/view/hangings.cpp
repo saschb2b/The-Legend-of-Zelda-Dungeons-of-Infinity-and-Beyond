@@ -18,7 +18,7 @@ namespace {
 // Where the sheet has the decoration of walls: for every kind of floor six rows, and in them for each of two styles the four walls.
 constexpr int kKindsTop = 4, kKindRows = 6, kMurals = 132, kStyleColumns = 10, kAlong = 4, kDeep = 3;
 // And in its first row for the doors to a boss: three pairs of pillars, and a head on a northern wall and on a southern one.
-constexpr int kPillars = 40, kPillarsEnd = 52, kHeads = 74, kHeadsEnd = 86, kGuardRows = 4;
+constexpr int kPillars = 40, kPillarsEnd = 52, kPillarColumns = 2, kHeads = 74, kHeadsEnd = 86, kHeadColumns = 3, kGuardRows = 4;
 // The two large ones of the fortress lie below all kinds of floors.
 constexpr int kGreatRow = 84, kGreat = 118, kGreatColumns = 8;
 
@@ -27,7 +27,6 @@ struct Found {
     WallFrame::Side side = WallFrame::kNorth;
     int first = 0;  // the number of its upper left tile in the sheet
     int columns = 0, rows = 0;
-    int from = 0;   // the first column of the carving, in cells
     Model model = nullptr;
     RoomWindow::Style window = RoomWindow::kNone;
 };
@@ -43,11 +42,10 @@ RoomWindow::Style window_of(int kind, int style) {
 Found find_guard(int number) {
     const bool is_head = number >= kHeads && number < kHeadsEnd;
     if (!is_head && (number < kPillars || number >= kPillarsEnd)) return {};
-    const Carving& carving = gate_guard(is_head);
-    const int columns = carving.columns * Carving::kCell / kTile / 2, at = (number - (is_head ? kHeads : kPillars)) / columns;
-    if ((number - (is_head ? kHeads : kPillars)) % columns) return {};
+    const int columns = is_head ? kHeadColumns : kPillarColumns, from = number - (is_head ? kHeads : kPillars), at = from / columns;
+    if (from % columns) return {};
     const bool south = is_head && at / 2, right = (at % 2 == 1) != south;
-    return {&carving, south ? WallFrame::kSouth : WallFrame::kNorth, number, columns, kGuardRows, right ? carving.columns / 2 : 0, nullptr};
+    return {nullptr, south ? WallFrame::kSouth : WallFrame::kNorth, number, columns, kGuardRows, find_guard_model(is_head ? GuardLook::kHead : static_cast<GuardLook>(at / 2), right)};
 }
 
 // Which decoration begins with a tile.
@@ -56,7 +54,7 @@ Found find_first(uint32_t tile) {
     if (number < Sheet::kColumns) return find_guard(number);
     if (row == kGreatRow - kKindsTop && (column - kGreat) % kGreatColumns == 0) {
         const Model great = find_great_mural_model((column - kGreat) / kGreatColumns);
-        return great ? Found{nullptr, WallFrame::kNorth, number, kGreatColumns, kDeep, 0, great} : Found{};
+        return great ? Found{nullptr, WallFrame::kNorth, number, kGreatColumns, kDeep, great} : Found{};
     }
     if (row < 0 || row >= kFloorKinds * kKindRows || column < kMurals || column >= kMurals + kMuralStyles * kStyleColumns) return {};
     const int kind = row / kKindRows, line = row % kKindRows, style = (column - kMurals) / kStyleColumns, at = (column - kMurals) % kStyleColumns;
@@ -64,10 +62,10 @@ Found find_first(uint32_t tile) {
     const Carving* const carving = window ? nullptr : find_mural(kind, style);  // a window has a body of its own (window_drawing.h)
     const Model model = window ? nullptr : find_mural_model(kind, style);
     if (!carving && !window) return {};
-    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep, 0, model, window};
-    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep, 0, model, window};
-    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong, 0, model, window};
-    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong, 0, model, window};
+    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep, model, window};
+    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep, model, window};
+    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong, model, window};
+    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong, model, window};
     return {};
 }
 
@@ -76,8 +74,8 @@ constexpr double kDark = 0.55;  // the shade behind it
 // Its own part of the wall, without the cells that show nothing.
 WallShade shade_of(const Carving& carving, const CarvingSpot& spot) {
     int left = carving.columns, right = 0, top = carving.rows, bottom = 0;
-    for (int row = carving.cap; row < carving.rows; row++) {
-        for (int column = spot.first; column <= std::min(spot.last, carving.columns - 1); column++) {
+    for (int row = 0; row < carving.rows; row++) {
+        for (int column = 0; column < carving.columns; column++) {
             if (carving.height(column, row) < 0) continue;
             left = std::min(left, column);
             right = std::max(right, column + 1);
@@ -86,9 +84,7 @@ WallShade shade_of(const Carving& carving, const CarvingSpot& spot) {
         }
     }
     constexpr double kCell = Carving::kCell, kAside = 5, kBelow = 6;
-    const double over = carving.cap * kCell;
-    return {left * kCell + spot.along - kAside + 2, top * kCell - over - kAside + 2, right * kCell + spot.along + kAside,
-            bottom * kCell - over + (over > 0 ? 0 : kBelow), kDark};
+    return {left * kCell + spot.along - kAside + 2, top * kCell - kAside + 2, right * kCell + spot.along + kAside, bottom * kCell + kBelow, kDark};
 }
 
 }  // namespace
@@ -108,7 +104,7 @@ std::vector<Hanging> find_hangings(const RoomTiles& tiles) {
             if (!whole) continue;
             const bool turned = found.side == WallFrame::kWest || found.side == WallFrame::kEast;
             hangings.push_back({found.carving, found.side, false, kMap, column, row, (turned ? found.rows : found.columns) * kTile,
-                                (turned ? found.columns : found.rows) * kTile, found.from, found.model, found.window});
+                                (turned ? found.columns : found.rows) * kTile, found.model, found.window});
         }
     }
     return hangings;
@@ -134,10 +130,9 @@ void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, 
     WallFrame frame(hanging.side, x + hanging.column * kTile, y + hanging.row * kTile, hanging.wide, hanging.tall);
     if (!walls || !frame.hang(*walls, hanging.wide / 2.0, kDeep * kTile)) return;
     const int group = hanging.lower ? Props::kHungLower : Props::kHungUpper;
-    const int last = hanging.first + hanging.wide / Carving::kCell - 1;
     // One looks along a wall at a side: what stands out far there would hide the rest.
     constexpr double kFlat = 0.4;
-    const CarvingSpot spot{static_cast<double>(-hanging.first * Carving::kCell), 0, 0, hanging.is_turned() ? kFlat : 1, hanging.first, last};
+    const CarvingSpot spot{0, 0, 0, hanging.is_turned() ? kFlat : 1};
     std::vector<Corner> corners;
     add_wall_shade(hanging.carving ? shade_of(*hanging.carving, spot) : WallShade{-3, -3, hanging.wide + 5.0, hanging.tall + 6.0, kDark}, frame, corners);
     if (corners.empty()) return;

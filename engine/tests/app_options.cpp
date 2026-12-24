@@ -47,11 +47,12 @@ void check_right() {
     check(options.additions == "our.pack" && options.install == "zeldadoi.zip", "additions and package");
     check(options.fast && options.hidden && options.mute && options.strict && options.time && options.count, "switches");
 
-    check(options.film.file.empty(), "no film");
+    check(options.film.file.empty() && options.film.sound.empty(), "no film");
     check(read({"--film", "3:3", "one.rgba", "game"}, options, error) && options.film.first == 3 && options.film.last == 3, "a film: " + error);
     check(options.film.every == 1 && options.film.file == "one.rgba" && options.folder == "game", "of one picture");
     check(read({"--film", "10:600:4", "-", "game"}, options, error) && options.film.last == 600 && options.film.every == 4, "with gaps: " + error);
     check(options.film.file == "-" && options.folder == "game", "on the standard output");
+    check(read({"--film-sound", "one.pcm", "game"}, options, error) && options.film.sound == "one.pcm", "its sound: " + error);
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
     check(!options.touched && options.fingers.empty(), "no touch screen");
     check(read({"--touch", "2.625:90:0:80:63", "--turn", "30,90", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
@@ -63,6 +64,7 @@ void check_right() {
         const ScriptedFinger& first = options.fingers[0];
         check(first.begin == 5 && first.x == 10 && first.y == 20 && first.end == 6 && options.fingers[1].x == -3, "where and when they are");
     }
+    check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent(), "no steps");
     check(read({"--fast", "game"}, options, error) && options.counted(), "fast");

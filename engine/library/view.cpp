@@ -2,12 +2,14 @@
 // These functions take their places.
 #include "library/view.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "core/log.h"
 #include "library/draw.h"
 #include "library/ini.h"
 #include "library/library.h"
+#include "system/device.h"
 
 namespace beyond {
 
@@ -58,13 +60,19 @@ Value beside(Call& call) {
 
 // How far the player has walked on the stair between two floors.
 Value stair(Call& call) { return view(call).stair(); }
-// How much of the edges of the picture lies in mist.
-Value mist(Call& call) { return view(call).mist(); }
+// How much of the light at the edges of the picture goes on beside it, or above and below it.
+Value light_beside(Call& call) { return view(call).light_beside(call.yes(0)); }
 
 // In this picture a page lies still, and whether it covers the rooms.
 Value rest(Call& call) {
     Engine& engine = call.engine();
     engine.hd_view.rest(call.yes(0), engine.input.anything_pressed());
+    return {};
+}
+
+// A surface for the finished picture gets the pixels that this has in the window.
+Value fit(Call& call) {
+    call.engine().hd_view.fit(call.whole(0));
     return {};
 }
 
@@ -88,8 +96,9 @@ const Function view_functions[] = {
     {"NovaHD_Unshift", 0, 0, unshift},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
-    {"NovaHD_Mist", 0, 0, mist},
+    {"NovaHD_LightBeside", 1, 1, light_beside},
     {"NovaHD_Rest", 1, 1, rest},
+    {"NovaHD_Fit", 1, 1, fit},
     {"NovaHD_Cover", 0, 0, cover},
     {"NovaHD_Uncover", 0, 0, uncover},
 };
@@ -109,6 +118,14 @@ Ini read_settings(const Engine& engine) {
     if (engine.files.read(kSettings, file)) settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
     return settings;
 }
+
+// For the rooms that nobody sees, in bytes. On most devices the pictures of the graphics chip lie in the same memory as all else, and where there is a
+// copy of everything, only half as much fits in.
+size_t memory_for_rooms(bool keeps_copies) {
+    constexpr int kPart = 32, kLeast = 16, kMost = 128, kUnknown = 32;  // one of so many, and megabytes
+    const int all = memory_of_device();
+    return static_cast<size_t>(all > 0 ? std::clamp(all / kPart, kLeast, kMost) : kUnknown) << (keeps_copies ? 19 : 20);
+}
 }  // namespace
 
 void recall_quality(Engine& engine) {
@@ -122,6 +139,7 @@ void recall_quality(Engine& engine) {
         found = {};
     }
     engine.hd_view.choice.switch_on(found);
+    engine.hd_view.workshop().keep(memory_for_rooms(engine.drawing.graphics.keeps_copies()));
 }
 
 void keep_quality(Engine& engine) {
@@ -129,6 +147,9 @@ void keep_quality(Engine& engine) {
     HdView& view = engine.hd_view;
     const long long step = engine.world.steps_taken;
     if (view.shaders().take_change() && engine.options.reports()) log_line("Step %lld, now drawn in quality %s", step, HdView::name_of(view.shaders().quality()));
+    for (const std::string& line : view.workshop().take_news()) {
+        if (engine.options.reports()) log_line("Step %lld, %s", step, line.c_str());
+    }
     if (!view.choice.take_news(found)) return;
     if (engine.options.reports()) {
         log_line("Step %lld, %s. Chosen: %s, at most %d pixels for one of the game", step, view.report().c_str(), view.looks().c_str(), view.choice.scale());

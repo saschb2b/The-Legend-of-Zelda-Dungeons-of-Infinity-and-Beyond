@@ -10,6 +10,8 @@ namespace beyond {
 
 namespace {
 
+constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
+
 enum Doing { kWalks = 2, kIsHurt = 3, kIsShocked = 20, kFalls = 22, kJumpsDown = 23 };  // of the player, as the game counts it
 
 bool is_soft(Matter::Kind matter) { return matter == Matter::kSand || matter == Matter::kEarth; }
@@ -112,15 +114,30 @@ bool Effects::watch_cart(Sight& sight) {
 // Whatever turns into something else, or into nothing.
 bool Effects::watch_poof(Sight& sight) {
     if (sight.age > 0) return false;
-    constexpr Colour kOrange{1.25f, 0.52f, 0.10f}, kGold{1.25f, 0.90f, 0.26f}, kBlue{0.42f, 0.70f, 1.25f};
-    constexpr int kPicture = 5;  // steps
+    constexpr Colour kGold{1.25f, 0.90f, 0.26f}, kBlue{0.42f, 0.70f, 1.25f}, kCloud{0.36f, 0.50f, 1.25f}, kLast{0.34f, 0.44f, 1.25f};
+    constexpr int kPicture = 5, kParts = 4;  // steps
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
-    middle.depth.row = 6;
-    add_cross(middle, 6.5f, kPicture + 1, kOrange);
+    middle.depth.row = 24;  // also in front of whoever stands just before it
+    add_cross(middle, 5, kPicture + 1);
     add_orb(middle, 5, kPicture + 2, kBlue, 0, kPicture);
-    add_hoop(middle, 8.5f, kPicture + 3, kGold, 0, kPicture);
-    part_cloud(middle, 1, 2 * kPicture);
-    add_flash(middle, 15, 3 * kPicture, kBlue, 0.26f);
+    add_hoop(middle, 8, kPicture + 2, kGold, 0, kPicture);
+    add_puff(middle, 10, kPicture + 2, kCloud, 2 * kPicture, 0.3f);
+    for (int i = 0; i < kParts; i++) {
+        const float way = kRound * (static_cast<float>(i) + 0.5f) / kParts;
+        const auto part_at = [&](float far, float fast) {
+            Particle part = middle;
+            part.x += std::cos(way) * far;
+            part.z -= std::sin(way) * far * kUpright;
+            part.across = std::cos(way) * fast;
+            part.up = -std::sin(way) * fast * kUpright;
+            return part;
+        };
+        Particle puff = part_at(5.4f, 0.22f);
+        puff.grows = -0.16f;
+        add_puff(puff, 4.2f, kPicture + 3, kCloud, 3 * kPicture - 1);
+        add_star(part_at(7.6f, 0.12f), 3.4f, 2 * kPicture, kLast, 0, 4 * kPicture);
+    }
+    add_flash(middle, 15, 3 * kPicture, kBlue, 0.14f);
     add_pool(middle, 22, 3 * kPicture, kBlue, 0.20f);
     return false;
 }

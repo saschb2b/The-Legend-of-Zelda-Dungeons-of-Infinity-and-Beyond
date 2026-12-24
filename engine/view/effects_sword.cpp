@@ -17,8 +17,9 @@ constexpr int kStarTurns = 21;
 // The light of each sword's blade.
 constexpr Colour kBlades[] = {{1.05f, 1.00f, 0.72f}, {0.82f, 0.94f, 1.12f}, {0.46f, 0.74f, 1.25f},
                               {0.48f, 1.20f, 0.78f}, {1.25f, 0.56f, 0.20f}, {1.25f, 1.00f, 0.42f}};
-constexpr Colour kSpark{1.25f, 0.95f, 0.45f}, kStarBlue{0.42f, 0.82f, 1.25f}, kStarGold{1.25f, 0.90f, 0.26f}, kOrange{1.25f, 0.52f, 0.10f};
-constexpr Colour kGrass{0.34f, 0.66f, 0.27f};
+constexpr Colour kSpark{1.25f, 0.95f, 0.45f}, kStarBlue{0.42f, 0.82f, 1.25f}, kSparkle{0.52f, 0.86f, 1.25f}, kStarGold{1.25f, 0.77f, 0.14f};
+constexpr Colour kGrass{0.34f, 0.66f, 0.27f}, kGlowing{1.25f, 0.46f, 0.08f};
+constexpr float kBlossom = 4.7f, kTilted = 1.4f;  // a plump star stands a little askew
 
 // Where the tip is in the four pictures of a short and of a long sword, from the origin of the sprite.
 constexpr float kShortTips[][2] = {{0, -13.5f}, {3.5f, -13.5f}, {6.5f, -10.5f}, {6.5f, -7.5f}};
@@ -113,7 +114,7 @@ bool Effects::meet_wall(Particle tip, float x, float y) {
     tip.z = std::min(tip.z, floor + kHighest);
     const float inward = high(x - 4) < high(x + 4) ? -1.0f : high(x - 4) > high(x + 4) ? 1.0f : 0;
     for (float at_x = x; inward != 0 && high(at_x) > kMiddle; at_x += inward) tip.x += inward;
-    add_cross(tip, 4.5f, 6, kOrange);
+    add_cross(tip, 4.8f, 6);
     add_cold_sparks(tip, 6, 3.2f);
     add_sparks(tip, 4, 1.5f, kSpark);
     add_flash(tip, 8, 7, kStarGold, 0.4f);
@@ -148,9 +149,9 @@ bool Effects::watch_spin_spark(Sight& sight) {
     constexpr int kPicture = 3;  // steps
     Particle tip = on(sight, sight.instance->x, sight.instance->y);
     tip.depth.row = 5;
-    add_cross(tip, 6.5f, kPicture + 1, kOrange);
-    add_burst(tip, 6.5f, kPicture + 1, kStarGold, 0, kPicture);
-    add_burst(tip, 8, kPicture + 2, kStarBlue, 0, 2 * kPicture);
+    add_cross(tip, 6, kPicture + 1);
+    add(sign_of(Particle::kOrb, tip, 7.4f, kPicture + 1, kGlowing, kPicture));
+    add_burst(tip, 9.4f, kPicture + 2, kStarBlue, 0, 2 * kPicture);
     add_hoop(tip, 9, 3 * kPicture, kStarGold, 12, 3 * kPicture);
     add_flash(tip, 15, 5 * kPicture, kStarGold, 0.40f);
     add_pool(tip, 22, 5 * kPicture, kStarGold, 0.22f);
@@ -161,26 +162,33 @@ bool Effects::watch_spin_spark(Sight& sight) {
 bool Effects::watch_sparkle(Sight& sight) {
     if (sight.age > 0) return false;
     Particle star = on(sight, sight.instance->x, sight.instance->y);
-    star.depth.row = 4;
+    star.depth.row = 14;  // in front of whom it belongs to
     if (sight.rests) {
         // What is left of a piece of ice. There are many of them.
         for (int i = many(2); i > 0; i--) add_frost(star);
         return false;
     }
     star.up = 0.04f;
-    add_star(star, 4.2f, 26, kStarBlue);
+    add_star(star, 4.4f, 26, kSparkle);
     add_flash(star, 7, 16, kStarBlue, 0.16f);
     return false;
 }
 
-// The golden ones that a spin leaves along its way.
+// The ones that a spin leaves along its way: first a white blossom with a golden rim, and soon only a thin cross.
 bool Effects::watch_charge_spark(Sight& sight) {
     if (sight.age > 0) return false;
+    constexpr int kPicture = 5;  // steps
     Particle star = on(sight, sight.instance->x, sight.instance->y);
     star.depth.row = 5;
-    add_star(star, 5, 22, kStarGold, 1);
-    add_flash(star, 9, 15, kStarGold, 0.13f);
-    add_pool(star, 14, 18, kStarGold, 0.18f);
+    Particle blossom = sign_of(Particle::kStar, star, kBlossom, kPicture + 1, kStarGold);
+    blossom.torn = 1;
+    blossom.turn = kTilted;
+    blossom.fades = 0;
+    add(blossom);
+    add_star(star, 4.2f, 3 * kPicture, kStarGold, 0, kPicture);
+    // There are many of them at once, and too much light would hide what they are.
+    add_flash(star, 8, 12, kStarGold, 0.04f);
+    add_pool(star, 14, 18, kStarGold, 0.07f);
     if (chance() < 0.5f) {
         star.light = Particle::kShines;
         star.up = -0.1f;
@@ -193,9 +201,9 @@ bool Effects::watch_charge_spark(Sight& sight) {
 
 // Four stars that fly around a middle, each smaller than the one before it, now golden and now blue. The game says where each of them is.
 bool Effects::watch_sword_beam(Sight& sight) {
-    constexpr Colour kBlue{0.34f, 0.62f, 1.25f};
+    constexpr Colour kBlue{0.50f, 0.82f, 1.25f};
     constexpr float kDegree = 0.0174533f, kFar = 16, kInside = 0.66f, kLong = 1.9f, kOld = 10;  // radians, and pixels
-    constexpr float kSizes[] = {5.2f, 4.2f, 3.0f, 1.8f};
+    constexpr float kSizes[] = {kBlossom, 4.0f, 2.9f, 1.5f};
     constexpr int kParts = 10;
     Instance& beam = *sight.instance;
     const Value *const across = beam.find(known_.beam_x), *const down = beam.find(known_.beam_y);
@@ -224,37 +232,45 @@ bool Effects::watch_sword_beam(Sight& sight) {
     }
     for (int i = 0; i < static_cast<int>(std::size(kSizes)); i++) {
         Particle star = sign_of(Particle::kStar, star_at(i), kSizes[i], 1, colour);
-        star.torn = i == 0 ? 1.0f : 0.15f;
+        star.torn = i == 0 ? 1.0f : 0.0f;
+        star.turn = i == 0 ? kTilted : 0.0f;
         show(star);
     }
     if (now(sight, 3)) add_star(star_at(0), 2.2f, 12, colour);
-    show_light(star_at(0), 10, colour, 0.22f);
-    show_pool(on(sight, beam.x, beam.y), 26, colour, 0.14f);
+    // The game has a lamp of its own on the floor below them.
+    show_light(star_at(0), 10, colour, 0.15f);
     return false;
 }
 
 // Where it ends, and where a magician's ball does: a ball with teeth, out of which four bolts fly.
 bool Effects::watch_beam_hit(Sight& sight) {
     if (sight.age > 0) return false;
+    constexpr Colour kBall{1.25f, 0.66f, 0.10f}, kBolt{1.25f, 0.78f, 0.17f};
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 6;
-    add_burst(middle, 9, 5, kStarGold);
-    add_bolts(middle, 6, 19, 4.4f, 13, kStarGold, 2);
-    add_flash(middle, 18, 10, kStarGold, 0.26f);
-    add_pool(middle, 32, 13, kStarGold, 0.18f);
+    add_burst(middle, 9.0f, 4, kBall);
+    add_bolts(middle, 6, 19, 5.4f, 9, kBolt, 3);
+    add_flash(middle, 18, 10, kStarGold, 0.10f);
+    add_pool(middle, 32, 13, kStarGold, 0.08f);
     add_sparks(middle, 7, 2.2f, kSpark);
     return false;
 }
 
-// Metal on something hard.
+// Metal on something hard: a cross that grows, and a ring that breaks.
 bool Effects::watch_wall_hit(Sight& sight) {
     if (sight.age > 0) return false;
+    constexpr float kNear = 6;       // pixels
+    constexpr int64_t kJustNow = 2;  // steps
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    // The game names the ground below whatever was thrown.
+    if (thrown_at_ >= 0 && steps_ - thrown_at_ <= kJustNow && std::fabs(thrown_.x - middle.x) < kNear) middle = thrown_;
     middle.depth.row = 6;
-    add_cross(middle, 7.5f, 7, kOrange);
-    add_hoop(middle, 8, 7, kStarGold, 0, 6);
-    add_hoop(middle, 9, 7, kStarGold, 12, 10);
-    add_flash(middle, 11, 9, kStarGold, 0.40f);
+    add_star(middle, 3, 3, kStarGold);
+    add_cross(middle, 4.8f, 4, 2);
+    add_cross(middle, 7.8f, 4, 5);
+    add_hoop(middle, 8, 4, kStarGold, 0, 8);
+    add_hoop(middle, 9, 4, kStarGold, 12, 11);
+    add_flash(middle, 11, 9, kStarGold, 0.25f);
     add_cold_sparks(middle, 5, 3.4f);
     add_sparks(middle, 4, 1.7f, kSpark);
     return false;

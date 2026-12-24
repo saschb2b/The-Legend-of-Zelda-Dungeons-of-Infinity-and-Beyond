@@ -7,6 +7,7 @@
 #include "view/door.h"
 #include "view/far_castle.h"
 #include "view/stage.h"
+#include "view/stairwell.h"
 
 using namespace beyond;
 
@@ -87,6 +88,12 @@ void test_stage() {
     stage.clear();
     stage.squares.much = 0.3f;
     check(!stage.is_plain(), "so are squares");
+    stage.squares.wide = 4;
+    const Stage::Squares::Count count = stage.squares.in(256, 224);
+    check(count.across > 256 / 8.0f && count.across < 256 / 2.0f && is_near(count.across * 224, count.down * 256) && count.halfway >= 0 && count.halfway <= 1,
+          "that are as wide as they are high, and about four pixels of the game");
+    stage.squares.wide = 8;
+    check(is_near(stage.squares.in(256, 224).across, count.across / 2), "twice as wide there are half as many");
 
     stage.clear();
     stage.spot.outside = {0, 0, 0};
@@ -95,6 +102,22 @@ void test_stage() {
     check(stage.is_black(), "without it it is");
     stage.stair.light = 0.5f;
     check(!stage.is_black(), "but not while one sees him on the stair");
+}
+
+void test_beside() {
+    Stage stage;
+    check(stage.beside(0.3f) == 1 && stage.beside(3) == 1, "beside a picture as ever its light goes on");
+    stage.spot = dark(0);
+    check(stage.beside(1.2f) == 0 && stage.beside(0.1f) == 1, "beside the dark there is none, but where the light around him reaches the edge");
+    stage.spot.inside = 0;
+    check(stage.beside(0.1f) == 0, "and beside a black picture there is none at all");
+    stage.stair.light = 1;
+    const float bright = stage.beside(0.1f);
+    stage.stair.light = 0.1f;
+    check(bright == 1 && stage.beside(0.1f) < 0.1f, "that of the stair goes out with him");
+    stage.clear();
+    stage.edges.much = 0.5f;
+    check(stage.beside(1) == 0, "and mist runs out into black");
 }
 
 void test_between() {
@@ -153,12 +176,40 @@ void test_castle() {
 
 }  // namespace
 
+// The game makes the next floor right after the last picture of the hero going down. That takes up to 0.7 s on a small handheld, which leaves out up
+// to three of four pictures, and all that time the one before it stays.
+void test_way_down() {
+    constexpr int kLeftOut = 4;
+    constexpr float kEven = 0.21f;  // the most that may change from one picture to the next
+    bool is_black = true, is_seen = false, is_even = true;
+    for (int i = 0; i <= kLeftOut; i++) {
+        const Stairwell::Passage way = Stairwell::leaving(Stairwell::kLastPicture - static_cast<float>(i) * Stairwell::kPicturesInStep);
+        is_black = is_black && way.dark == 1 && way.light == 0;
+    }
+    check(is_black, "when the game makes the next floor, nothing has been seen for some pictures");
+    Stairwell::Passage last;
+    for (float picture = 0; picture < Stairwell::kLastPicture; picture += Stairwell::kPicturesInStep) {
+        const Stairwell::Passage way = Stairwell::leaving(picture);
+        is_even = is_even && std::fabs(way.dark - last.dark) < kEven && std::fabs(way.light - last.light) < kEven && way.next >= last.next;
+        is_seen = is_seen || way.light == 1;
+        check(way.light == 0 || way.dark == 1, "the stair is only seen when his room is dark");
+        last = way;
+    }
+    check(is_seen && is_even, "before that he is seen on the stair, and its light comes and goes softly");
+    constexpr float kMoves = 70;  // steps after the change he can be moved again
+    const Stairwell::Passage first = Stairwell::arriving(0), then = Stairwell::arriving(kMoves);
+    check(first.dark == 1 && first.light == 0 && Stairwell::arriving(kLeftOut).dark == 1, "the first pictures of the next floor are black, too");
+    check(then.dark == 0 && Stairwell::arriving(kMoves / 2).dark < 0.5f, "and its room is there before he can be moved");
+}
+
 int main() {
     test_going();
     test_stage();
+    test_beside();
     test_between();
     test_coming_near();
     test_hole();
     test_castle();
+    test_way_down();
     return result();
 }

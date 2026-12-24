@@ -5,6 +5,7 @@
 
 #include "view/shader_tools.h"
 #include "view/stage.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
 
@@ -167,6 +168,8 @@ void DoorDrawing::draw_way(const Frame& frame, const Doorway& doorway) {
     put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), comes, doorway.look == DoorLook::kExit ? 1.0f : 0.0f});
     put(graphics_, "Post", {static_cast<float>(start), static_cast<float>(Door::kDeep / (top.z - foot.z))});
     put(graphics_, "Next", next);
+    const uint32_t stone = wall_colour(doorway.kind, 2);
+    put(graphics_, "Stair", {static_cast<float>(stone >> 16) / 255, static_cast<float>(stone >> 8 & 255) / 255, static_cast<float>(stone & 255) / 255});
     draw_opening(frame, doorway);
 }
 

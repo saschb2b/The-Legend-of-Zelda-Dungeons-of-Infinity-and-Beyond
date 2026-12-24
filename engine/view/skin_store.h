@@ -24,6 +24,8 @@ public:
     bool is_small() const { return is_small_; }                   // whether they become small texels (skin_texture.h)
     int count() const { return static_cast<int>(cells_.size()); }
     void forget();  // all but the squares
+    // All but these, which must be as many as there are cells. Gives the number that each of them has from now on, 0 for one that is gone.
+    std::vector<int> keep(const std::vector<bool>& cells);
     // Takes over what another one of the same kind has, as long as this one has nothing.
     void learn(const SkinStore& other);
 

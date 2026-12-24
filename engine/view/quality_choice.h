@@ -13,6 +13,9 @@
 // On a large screen the two upper qualities can be drawn with more pixels: as many as the window shows, if there is time for them
 // (fitting.h). Where even the smallest one takes too long it has fewer than the window could show.
 //
+// A phone is turned while somebody plays. What was found for the window before is kept, so turning it back asks for nothing, and a new size begins with
+// what the last pictures tell about it: nobody stands still for that.
+//
 // Plain numbers in and out, so it can be tested by itself.
 #pragma once
 
@@ -41,8 +44,8 @@ public:
     void switch_on(const Found& found);
     bool on() const { return on_; }
 
-    // Before every picture, with the player's own choice: 0 for none, 1 for the first quality. In a window that shows another scale
-    // everything begins anew.
+    // Before every picture, with the player's own choice: 0 for none, 1 for the first quality. A window that shows another scale has a result of its
+    // own.
     void begin(int scale, int own = 0);
     Quality best() const { return found_.quality; }
     int scale() const;  // to draw it with
@@ -61,7 +64,13 @@ public:
 
 private:
     static constexpr int kLooks = 3;
+    struct Window {
+        Found found;
+        int slow = kQualities, too_fine = 0, looks = 0;
+    };
 
+    void turn(int scale);
+    int find_quality(double seconds, int drawn, bool in_time) const;
     void change(Quality quality);
     bool is_late() const { return late_ * 5 > pictures_; }
 
@@ -76,6 +85,7 @@ private:
     double times_[kSamples] = {};
     int pictures_ = 0, late_ = 0;        // since the last verdict
     double seconds_ = 0;
+    Window before_;                      // the one before this, with a scale of 0 if there was none
 };
 
 }  // namespace beyond

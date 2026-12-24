@@ -106,6 +106,7 @@ private:
     std::vector<RoomWindow> fill(const Piece& piece) const;
     bool passes_things(const Piece& piece, const RoomWindow& window, const Slant& slant) const;
     bool is_floor(double x, double y) const;
+    float veils(double x, double y) const;
 
     const RoomTiles& tiles_;
     const Walls& walls_;
@@ -266,6 +267,18 @@ bool Mason::is_floor(double x, double y) const {
     return tile.kind == Walls::kOpen && tile.inner;
 }
 
+// How much of the beam that falls there hangs before curtains and lights. From the south one sees them through it.
+float Mason::veils(double x, double y) const {
+    constexpr double kBehind = 96;  // so far behind it a wall is seen through its upper end
+    const double half = shape_of(style_).half;
+    double covered = 0;
+    for (const Rectangle& thing : tiles_.hung) {
+        if (thing.bottom > y + kTile || thing.bottom < y - kBehind) continue;
+        covered += std::max(std::min<double>(thing.right, x + half) - std::max<double>(thing.left, x - half), 0.0);
+    }
+    return static_cast<float>(std::min(covered / (2 * half), 1.0));
+}
+
 // Where holes are wanted, in parts of a room without its walls. A sewer has a grate wherever a street is above it. A roof has one large hole off its middle,
 // or two small ones.
 struct Wish {
@@ -287,9 +300,9 @@ std::vector<Wish> wishes_of(RoomWindow::Style style, double wide, double tall, u
     return {{at_right ? 0.76 : 0.24, 0.28, turned}, {at_right ? 0.30 : 0.70, 0.72, kPi - turned}};
 }
 
-// Holes above the floor. One that would lie over a wall moves to the next place where it does not.
+// Holes above the floor. One that would lie over a wall moves to the next place where it does not, and one before a curtain does if it can.
 std::vector<RoomWindow> Mason::break_ceiling(uint32_t dice) const {
-    constexpr double kCeiling = 118, kWalls = 5 * kTile, kFarthest = 40;
+    constexpr double kCeiling = 118, kWalls = 5 * kTile, kFarthest = 40, kLeast = 0.80, kVeiled = 0.15;
     const RoomWindow::Shape& shape = shape_of(style_);
     const double wide = tiles_.columns * kTile - 2 * kWalls, tall = tiles_.rows * kTile - 2 * kWalls;
     const auto open = [&](double x, double y) {
@@ -302,11 +315,12 @@ std::vector<RoomWindow> Mason::break_ceiling(uint32_t dice) const {
     std::vector<RoomWindow> holes;
     for (const Wish& wish : wishes_of(style_, wide, tall, dice)) {
         const double x = tiles_.x + kWalls + wish.across * wide, y = tiles_.y + kWalls + wish.down * tall;
-        double best_x = 0, best_y = 0, best = 0.80;
+        double best_x = 0, best_y = 0, best = 0;
         for (double far = 0; far <= kFarthest && best < 1; far += kTile) {
             for (int turn = 0; turn < 8; turn++) {
                 const double there_x = x + far * std::cos(turn * 0.7854), there_y = y + far * std::sin(turn * 0.7854), much = open(there_x, there_y);
-                if (much > best + 0.001) best = much, best_x = there_x, best_y = there_y;
+                const double value = much - kVeiled * veils(there_x, there_y);
+                if (much > kLeast && value > best + 0.001) best = value, best_x = there_x, best_y = there_y;
             }
         }
         if (best_x == 0 && best_y == 0) continue;
@@ -315,6 +329,7 @@ std::vector<RoomWindow> Mason::break_ceiling(uint32_t dice) const {
         RoomWindow hole;
         hole.style = style_;
         hole.sunny = true;
+        hole.veils = veils(best_x, best_y);
         hole.middle = {best_x, best_y, kCeiling};
         hole.fallen = kCeiling - walls_.base();
         hole.along = {std::cos(wish.turned), std::sin(wish.turned), 0};

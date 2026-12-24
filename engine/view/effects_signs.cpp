@@ -32,11 +32,13 @@ void Effects::add_star(const Particle& from, float size, int life, const Colour&
     add(star);
 }
 
-void Effects::add_cross(const Particle& from, float size, int life, const Colour& colour, int later) {
-    Particle cross = sign_of(Particle::kStar, from, size * 0.45f, life, colour, later);
+void Effects::add_cross(const Particle& from, float size, int life, int later) {
+    constexpr Colour kRedHot{1.25f, 0.38f, 0.08f};
+    constexpr float kBegins = 0.7f;
+    Particle cross = sign_of(Particle::kStar, from, size * kBegins, life, kRedHot, later);
     cross.turn = kSlanted;
-    cross.torn = 0.30f;
-    cross.grows = size * 0.55f / static_cast<float>(life);
+    cross.torn = 0.5f;
+    cross.grows = size * (1 - kBegins) / static_cast<float>(life);
     add(cross);
 }
 
@@ -49,7 +51,7 @@ void Effects::add_orb(const Particle& from, float size, int life, const Colour& 
 }
 
 void Effects::add_burst(const Particle& from, float size, int life, const Colour& colour, float flares, int later) {
-    constexpr float kBegins = 0.7f;
+    constexpr float kBegins = 0.88f;
     Particle burst = sign_of(Particle::kBurst, from, size * kBegins, life, colour, later);
     burst.torn = flares;
     burst.turn = flares > 0 ? kSlanted : 0;
@@ -87,7 +89,7 @@ void Effects::add_bolts(const Particle& from, float begins, float far, float siz
 }
 
 // It falls apart into smaller ones by itself (particle_shaders.h).
-void Effects::add_puff(const Particle& from, float size, int life, const Colour& colour, int later) {
+void Effects::add_puff(const Particle& from, float size, int life, const Colour& colour, int later, float breaks) {
     Particle puff = from;
     puff.shape = Particle::kFire;
     puff.light = Particle::kBurns;
@@ -95,6 +97,7 @@ void Effects::add_puff(const Particle& from, float size, int life, const Colour&
     puff.age = -later;
     puff.life = life;
     puff.size = size;
+    puff.torn = breaks;
     puff.fades = 0.25f;
     puff.colour = puff.last = colour;
     add(puff);
@@ -102,9 +105,8 @@ void Effects::add_puff(const Particle& from, float size, int life, const Colour&
 
 void Effects::part_cloud(const Particle& from, float size, int later) {
     constexpr Colour kCloud{0.44f, 0.58f, 1.25f};
-    constexpr int kPuffs = 4, kTakes = 24;
-    constexpr float kBegins = 3.4f, kFast = 0.36f;
-    add_puff(from, 8.5f * size, 11, kCloud, later);
+    constexpr int kPuffs = 4, kWhole = 9, kTakes = 13;  // steps, first as a ball and then as what is left of that
+    constexpr float kBegins = 7, kFast = 0.42f, kBall = -0.16f, kApart = 1.50f;
     for (int i = 0; i < kPuffs; i++) {
         const float way = kSlanted + kRound * static_cast<float>(i) / kPuffs;
         Particle puff = from;
@@ -112,8 +114,35 @@ void Effects::part_cloud(const Particle& from, float size, int later) {
         puff.z -= std::sin(way) * kBegins * size * kUpright;
         puff.across = std::cos(way) * kFast * size;
         puff.up = -std::sin(way) * kFast * size * kUpright;
-        puff.grows = -0.05f * size;
-        add_puff(puff, 5.4f * size, kTakes, kCloud, later);
+        add_puff(puff, 4.7f * size, kWhole + 2, kCloud, later, kBall);
+        puff.x += puff.across * kWhole;
+        puff.z += puff.up * kWhole;
+        puff.grows = -0.14f * size;
+        add_puff(puff, 4.4f * size, kTakes, kCloud, later + kWhole - 1, kApart);
+    }
+}
+
+// Lumps shoot to both sides, as the game draws what comes out of the water or the sand.
+void Effects::fan_out(const Particle& foot, const Particle& lump, int count, float size) {
+    constexpr float kWeight = 0.13f;
+    for (int i = many(static_cast<float>(count)); i > 0; i--) {
+        const float side = i % 2 ? 1.0f : -1.0f, far = chance();
+        Particle one = lump;
+        one.depth = foot.depth;
+        one.depth.row = 4;
+        one.seed = static_cast<uint8_t>(between(0, 63));
+        one.x = foot.x + side * between(2, 9) * size;
+        one.y = foot.y + around(0, 2);
+        one.z = foot.z + between(1, 5) * size;
+        one.across = side * (0.35f + 0.95f * far) * size;
+        one.down = around(0, 0.12f);
+        one.up = between(1.0f, 2.3f) * std::sqrt(size) * (1.15f - 0.4f * far);
+        one.weight = kWeight;
+        one.size = lump.size * (i % 3 ? between(0.4f, 0.75f) : between(0.8f, 1.15f)) * size;
+        one.turn = between(0, kRound);
+        one.life = static_cast<int>(between(20, 34));
+        one.fades = 0.25f;
+        add(one);
     }
 }
 

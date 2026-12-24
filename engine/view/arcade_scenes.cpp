@@ -17,8 +17,8 @@ struct Part {
 constexpr Part kCast[] = {
     {"sLinkCharacter_Link", 40, 106, 16, 22}, {"sLinkCharacter_Link", 56, 106, 16, 22}, {"sItem_Heart", 0, 0, 0, 0}, {"sItem_Rupee", 0, 0, 0, 0},
     {"sEnemy_Poe", 0, 0, 0, 0}, {"sEnemy_Chicken", 0, 0, 0, 0}, {"sBush", 0, 0, 0, 0}, {"sEnemy_Octorok_Down", 0, 0, 0, 0}, {"sArrow", 0, 0, 0, 0},
-    {"sItem_Fairy", 0, 0, 0, 0}, {"sEnemy_Keese_Flying", 0, 0, 0, 0}, {"sPitfall_BG", 0, 0, 244, 140}, {"sPitfall_Harry_Running", 0, 0, 0, 0},
-    {"sPitfall_Harry_Jumping", 0, 0, 0, 0}, {"sPitfall_Scorpion", 0, 0, 0, 0}, {"sPitfall_Gold", 0, 0, 0, 0}, {"sZerberk_Hero_Shooting", 0, 0, 0, 0},
+    {"sItem_Fairy", 0, 0, 0, 0}, {"sEnemy_Keese_Flying", 0, 0, 0, 0}, {"sPitfall_Harry_Running", 0, 0, 0, 0}, {"sPitfall_Harry_Jumping", 0, 0, 0, 0},
+    {"sPitfall_Scorpion", 0, 0, 0, 0}, {"sPitfall_Gold", 0, 0, 0, 0}, {"sZerberk_Hero_Shooting", 0, 0, 0, 0},
     {"sZerberk_Robot_Walking_Left", 0, 0, 0, 0}, {"sZerberk_Robot_Destroyed", 0, 0, 0, 0}, {"sZerberk_Laser", 0, 0, 0, 0},
     {"sPoker_Cards", 0, 0, 0, 0}, {"sPoker_CardBack", 0, 0, 0, 0}, {"sVideoGame_Font2", 0, 0, 0, 0},
     {"sMineCart_Up", 0, 0, 0, 0}, {"sMineCart_Dwarf_Up", 0, 0, 0, 0}, {"sNovaArcade_Print", 0, 0, 0, 0},
@@ -90,7 +90,7 @@ void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double be
         const Scene scene = static_cast<Scene>(number);
         pieces_.clear();
         play(scene, scene == kDance ? beats : time, pieces_);
-        draw(drawing, place(scene));
+        draw(drawing, scene);
     }
     drawing.set_colour(colour);
     drawing.set_alpha(alpha);
@@ -124,15 +124,14 @@ Modeller::Picture ArcadeScenes::front(Front front, const Modeller::Picture& part
     return {left + part.left * kFine + kInside, top + part.top * kFine + kInside, left + part.right * kFine - kInside, top + part.bottom * kFine - kInside};
 }
 
-void ArcadeScenes::draw(Drawing& drawing, const Area& place) {
-    drawing.graphics.set_view(0, 0, static_cast<float>(place.width), static_cast<float>(place.height), place);
-    for (const Piece& piece : pieces_) draw(drawing, piece);
+void ArcadeScenes::draw(Drawing& drawing, Scene scene) {
+    const Area on = place(scene);
+    drawing.graphics.set_view(0, 0, static_cast<float>(on.width), static_cast<float>(on.height), on);
+    for (const Piece& piece : pieces_) draw(drawing, piece, shade_of(scene, piece.who));
 }
 
-// A screen shines (Matter::kFire), so its picture is darker here than it is to look.
-void ArcadeScenes::draw(Drawing& drawing, const Piece& piece) const {
-    constexpr double kShown = 0.84;
-    const auto part = [&](int shift) { return static_cast<int>((piece.colour >> shift & 255) * kShown); };
+void ArcadeScenes::draw(Drawing& drawing, const Piece& piece, double shade) const {
+    const auto part = [&](int shift) { return static_cast<int>((piece.colour >> shift & 255) * shade); };
     const int colour = part(0) << 16 | part(8) << 8 | part(16);
     if (piece.who == kBox) {
         drawing.set_colour(colour);

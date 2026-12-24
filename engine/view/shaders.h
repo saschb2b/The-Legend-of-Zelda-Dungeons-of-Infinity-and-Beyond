@@ -97,7 +97,8 @@ uniform vec3 EyeAt;
 uniform vec3 Strength;       // of all light, of what shines, and of the surroundings in that: there are none in the dark
 uniform vec3 Dusk;
 // The light from everywhere. Where only some of it gets, in corners and below edges, it has the colour of the shade.
-vec3 around(float open) { return Ambient * (open * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open))); }
+float raised = 1.0;  // how much more of it is on a wall (see_walls)
+vec3 around(float open) { return Ambient * (open * raised * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open))); }
 // Much light at one place must not turn everything white.
 vec3 limited(vec3 light) { return light * (Strength.x / (1.0 + 0.72 * max(max(light.r, max(light.g, light.b)) - 1.0, 0.0))); }
 // The flat picture of a dark room already is as bright as the game's own white lamps make it. Where they reach, ours take the place of the light

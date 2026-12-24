@@ -6,6 +6,7 @@
 
 #include "view/arcade_machines.h"
 #include "view/read.h"
+#include "view/screen_light.h"
 #include "view/solid_things.h"
 #include "world/world.h"
 
@@ -48,6 +49,16 @@ int Things::inside_of(Instance& instance, ThingShape shape) const {
             return scene == ArcadeScenes::kNone ? -1 : scene | std::clamp(look, 0, ArcadeScenes::kLooks - 1) << 4;
         }
         default: return -1;
+    }
+}
+
+// What falls out of such a machine
+int Things::screen_of(const Instance& instance, ThingShape shape, int inside) {
+    const auto look = [&](int first, int end) { return std::clamp(first + static_cast<int>(instance.image_index), first, end - 1); };
+    switch (shape) {
+        case ThingShape::kPinball: return look(ArcadeScenes::kPinball, ArcadeScenes::kRain);
+        case ThingShape::kBallRain: return look(ArcadeScenes::kRain, ArcadeScenes::kPicture);
+        default: return !ScreenLight::glass_of(shape) ? -1 : inside < 0 ? static_cast<int>(ArcadeScenes::kPicture) : inside & 15;
     }
 }
 
@@ -287,8 +298,11 @@ Stand::Condition Things::condition_of(Instance& instance) const {
         return state == kShocked || state == kStar ? Stand::kShocked : Stand::kUsual;
     }
     if (!type_of(instance).stays) return Stand::kUsual;
-    enum { kShock = 14, kIce = 15, kFire = 16, kRock = 17 };
+    enum { kBlow = 10, kBlowOnWorm = 12, kShock = 14, kIce = 15, kFire = 16, kRock = 17, kBossEnds = 19 };
     switch (read_whole(instance.find(known_.state), -1)) {
+        case kBlow:
+        case kBlowOnWorm:
+        case kBossEnds: return Stand::kStruck;
         case kShock: return Stand::kShocked;
         case kIce: return Stand::kFrozen;
         case kFire: return Stand::kBurning;
@@ -351,6 +365,7 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         stand.form = &pieces_.back();
     }
     const int inside = stand.form ? inside_of(instance, stand.form->shape) : -1;
+    stand.screen = stand.form ? screen_of(instance, stand.form->shape, inside) : -1;
     if (inside >= 0) {
         pieces_.push_back(*stand.form);
         pieces_.back().frame = static_cast<int8_t>(inside);

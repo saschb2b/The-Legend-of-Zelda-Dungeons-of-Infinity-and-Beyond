@@ -32,6 +32,7 @@ vec2 its_pixel() { return floor(drawn.xy) + 0.5 + at.xy - drawn.xy; }
 // The joints are deep and not straight, edges have chipped, and here and there something grows or lies.
 constexpr const char* kStoneOfWall = R"(
 uniform vec4 Growth;  // its colour against that of the stones, and how much there is. Below 0 it is in their cracks
+uniform float Low;    // 1: it is at the foot of every stone, not on its ledge
 uniform float Rough;  // 1 as from the quarry, 0 smooth
 // How the stone falls to the right and down
 vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, inout float open) {
@@ -44,7 +45,7 @@ vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, 
     float rough = min(uneven, 1.2) * Rough;
     colour *= (1.0 + 1.35 * rough * worked.z) * (1.0 - 0.68 * deep) * (1.0 + 0.24 * worn + 0.12 * bite);
     float grey = dot(colour, vec3(0.3, 0.6, 0.1)), damp = sin(world.x * 0.13 + 1.7 * sin(world.y * 0.11 + world.z * 0.09)) * sin(world.y * 0.17 - world.z * 0.12 + 1.3 * sin(world.x * 0.08));
-    float level = smoothstep(-1.0, 1.0, on.y), grown = Growth.a > 0.0 ? smoothstep(0.30, 0.65, 0.45 * damp + 0.40 * level + 0.45 * (1.0 - smoothstep(0.0, 2.6, gap)) + 0.35 * worked.w) : smoothstep(0.10, 0.26, -worked.z);
+    float level = mix(smoothstep(-1.0, 1.0, on.y), 1.0 - smoothstep(-9.0, -3.0, on.y), Low), grown = Growth.a > 0.0 ? smoothstep(0.30, 0.65, 0.45 * damp + 0.40 * level + 0.45 * (1.0 - smoothstep(0.0, 2.6, gap)) + 0.35 * worked.w) : smoothstep(0.10, 0.26, -worked.z);
     grown *= abs(Growth.a) * (1.0 - 0.6 * deep);
     colour = mix(colour, Growth.rgb * (grey * (1.0 + 0.8 * worked.z)), grown);
     open *= 1.0 - 0.4 * deep;

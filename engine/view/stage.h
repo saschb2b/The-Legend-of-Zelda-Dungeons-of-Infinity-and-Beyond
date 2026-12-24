@@ -108,10 +108,10 @@ struct Stage {
     std::vector<Particle> sparks;  // that belong to this moment alone
     // Between two floors one sees the hero on a stair instead (stairwell.h).
     struct Stair {
-        float light = 0;         // how much of it is to be seen. 0: the rooms are
+        float light = 0;         // how much of its light is there. 0: the rooms are to be seen
         float walked = 0;        // how far he has come on it, in pixels of the game
         float side = 1;          // 1 if it leads down to the right, -1 to the left
-        float next = 0;          // how far he has left the last floor behind him, from 0 to 1
+        float next = 0;          // how far he has come, from 0 to 1
         int from = 1, to = 2;    // the game's numbers of both
         Colour above, below;     // and the light that comes from there
     } stair;
@@ -126,6 +126,11 @@ struct Stage {
         float much = 0;          // from 0 to 1
         float wide = 1;          // in pixels of the game. While they get twice as wide, four of them become one
         float gone = 0;          // how many of them have gone out, the furthest first
+        // So many of them lie beside and above each other in a picture of this size, and so far four of them are one already.
+        struct Count {
+            float across, down, halfway;
+        };
+        Count in(float width, float height) const;
     } squares;
     // Its edges dissolve in mist, and what is in the air there drifts past (fringe.h).
     struct Edges {
@@ -148,8 +153,12 @@ struct Stage {
     void add(int name, const Place& at, float over, float reach, const Colour& colour, float halo = 0, Shades shades = kNoShades);
     // Whether the lens has more to do than in every other picture.
     bool is_plain() const;
-    // Whether nothing at all is to be seen of the rooms.
+    // Whether nothing at all is to be seen of the rooms, because it is dark or because one sees the stair instead
+    bool hides_rooms() const { return is_black() || stair.light > 0; }
     bool is_black() const;
+    // How much of its light goes on beside the picture, on black bars, if its edge is so far from the place of the spotlight, in lengths of
+    // its reach. Nothing beside mist, and nothing beside the dark, or a light would stay there after its picture has gone.
+    float beside(float edge) const;
 };
 
 }  // namespace beyond

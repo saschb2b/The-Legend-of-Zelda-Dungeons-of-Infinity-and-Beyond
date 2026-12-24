@@ -1,5 +1,5 @@
-// The rails around upper floors as bodies: a post, and pieces that run between posts. Every kind of dungeon has its own: vases of stone below a
-// coping, iron bars, bones, pipes, logs, beads, rocks.
+// The rails around upper floors as bodies: a post, and pieces that run between posts. The game has two of them, a smooth round bar and a row of
+// studs, and every kind of dungeon makes them of what it has: a coping on vases, a pipe, loaves of sandstone, logs, studs of rough or glazed stone.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once

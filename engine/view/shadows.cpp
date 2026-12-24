@@ -63,9 +63,11 @@ void Shadows::draw(const Frame& frame) {
     // Whoever sees the whole forest at once does not see its shadows move.
     const bool is_still = is_full(quality_) && frame.camera.low() >= 1;
     if (is_still) {
+        Frame still = frame;
+        still.time = 0;  // One wind for all of its portions, whenever they are painted
         still_.paint(frame.atlas.land, size_.width, frame.lighting, [&](const Lighting::Sun& sun, double from, double to) {
             graphics_.set_blend_factors(2, 4, 2, 6);
-            draw_scenery(frame, true, {sun.across, sun.down, 0, 0}, {0, 0, 0, 1}, from, to, kForest);
+            draw_scenery(still, true, {sun.across, sun.down, 0, 0}, {0, 0, 0, 1}, from, to, kForest);
         });
     }
     graphics_.set_target(canvases_[kHard]);

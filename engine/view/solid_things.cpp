@@ -62,7 +62,7 @@ int SolidThings::model_of(const Stand& stand) {
     } else if (variant < 0) {
         models_.push_back(make_model(form));
     } else {
-        const Tree& kind = blooms ? flora_of(floor_).flowers : flora_of(floor_).bush;
+        const Tree& kind = plant_of(variant);
         const std::vector<Corner> plant = (full_ ? grow_tree(kind, variant % kTreeVariants) : grow_net(kind, variant % kTreeVariants)).crown;
         SolidFaces faces;
         add_solids(form.parts, form.count_parts(), place_of(form), faces);
@@ -76,6 +76,10 @@ int SolidThings::model_of(const Stand& stand) {
     }
     return static_cast<int>(models_.size()) - 1;
 }
+
+const Tree& SolidThings::plant_of(int variant) const { return variant < kTreeVariants ? flora_of(floor_).bush : flora_of(floor_).flowers; }
+
+PlantSet SolidThings::plants_of(const Stand& stand) const { return grows(stand) ? only(plant_of(models_[static_cast<size_t>(stand.model)].variant).picture) : kNoPlants; }
 
 SolidThings::Model SolidThings::make_model(const Form& form) const {
     const SolidPlace place = place_of(form);

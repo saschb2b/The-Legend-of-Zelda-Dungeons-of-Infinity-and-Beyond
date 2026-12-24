@@ -27,9 +27,10 @@ constexpr uint32_t kColoursThere[] = {
     0xA5A5A5, 0xE7E7E7, 0x5A5A5A, 0x2A2424, 0xAD9C6B, 0xEFD6A5, 0x847329, 0xC87848, 0xD8B028, 0x9C524A,
     0xE8406C, 0xD03830, 0xA884F3, 0xEAADED, 0xF79617, 0x0EAF9B, 0x1EBC73, 0xC7DCD0, 0x4D9BE6, 0x3E3546, 0x7F708A,
     0x988A74, 0x645A4C, 0xC8A860,
-    0x7C1C08, 0x94460E, 0xA87420, 0x8A8078,
-    0x161110, 0x2C2420,
+    0x4A0C0A, 0x7C1C08, 0x94460E, 0xA87420, 0x8A8078,
+    0x161110, 0x2C2420, 0x3F5532,
     0xFF78DC, 0x70FCF0,
+    0xD0C8A0, 0xA8682C,
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
 constexpr int kWidth = PaintBox::kColours * PaintBox::kField, kHeight = PaintBox::kField;
@@ -39,7 +40,7 @@ constexpr double kOfTops = 0.48;
 uint32_t top_of(int kind) {
     const WallGrowth growth = wall_growth(kind);
     const uint32_t bare = WallStones::colour_of_tops(kind);
-    const double much = std::max(static_cast<double>(growth.much), 0.0) * 0.3;
+    const double much = growth.low ? 0 : std::max(static_cast<double>(growth.much), 0.0) * 0.3;
     uint32_t colour = 0;
     for (const auto& [shift, grown] : {std::pair{16, growth.red}, {8, growth.green}, {0, growth.blue}}) {
         colour |= static_cast<uint32_t>(std::clamp((bare >> shift & 255) * (1 + (static_cast<double>(grown) - 1) * much) * kOfTops, 0.0, 255.0)) << shift;

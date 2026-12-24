@@ -20,7 +20,7 @@ public:
         kRelief, kBody, kPlant, kMeadow, kCard,  // the scene: floors and walls, scenery, figures,
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
-        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kFringe, kFringeThing, kStairwell,
+        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kScreenLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape,  // shadows
         kWindow, kSunPatch, kLampShade, kThrown, kSpread,              // light between walls,

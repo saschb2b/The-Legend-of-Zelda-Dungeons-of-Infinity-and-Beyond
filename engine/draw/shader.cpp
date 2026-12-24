@@ -173,13 +173,13 @@ void Shader::keep(const OpenGL& open_gl, KeptPrograms& kept) const {
     if (given > 0 && given <= length) kept.add(key, format, {code.data(), static_cast<size_t>(given)});
 }
 
+// One that is translated again after lose() has the same ones, and only OpenGL's places may be others.
 bool Shader::list_uniforms(const OpenGL& open_gl) {
     const int most = vertex.find("sampler2D") == vertex.npos ? kStages - 1 : kStages;
     open_gl.UseProgram(program);
-    samplers.assign(1, "gm_BaseTexture");
+    if (samplers.empty()) samplers.push_back("gm_BaseTexture");
     int count = 0;
     open_gl.GetProgramiv(program, gl::kActiveUniforms, &count);
-    size_t numbers = 0;
     for (int i = 0; i < count; i++) {
         char text[256] = "";
         Uniform uniform;
@@ -191,8 +191,8 @@ bool Shader::list_uniforms(const OpenGL& open_gl) {
         if (uniform.name == "gm_Matrices") {
             matrices = uniform.place;
         } else if (type == gl::kSampler2D) {
-            int stage = 0;
-            if (uniform.name != samplers[0]) {
+            int stage = find_sampler(uniform.name);
+            if (stage < 0) {
                 stage = static_cast<int>(samplers.size());
                 if (stage == most) {
                     log_line("shader %.*s: more than %d textures", static_cast<int>(name.size()), name.data(), most);
@@ -203,23 +203,32 @@ bool Shader::list_uniforms(const OpenGL& open_gl) {
                 samplers.push_back(uniform.name);
             }
             open_gl.Uniform1iv(uniform.place, 1, &stage);
+        } else if (const int number = find_uniform(uniform.name); number >= 0) {
+            uniforms[static_cast<size_t>(number)].place = uniform.place;
         } else if (parts_of(type) > 0) {
             uniform.parts = parts_of(type);
             uniform.whole = !holds_floats(type);
-            uniform.first = numbers;
-            numbers += uniform.count();
+            uniform.first = wanted.size();
+            wanted.resize(wanted.size() + uniform.count());
             uniforms.push_back(std::move(uniform));
         }
     }
-    wanted.assign(numbers, 0);  // OpenGL also begins with zeros
-    sent = wanted;
+    sent.assign(wanted.size(), 0);  // OpenGL also begins with zeros
     touched.reserve(uniforms.size());
     constexpr size_t kAnswers = 127;
     answers.assign(kAnswers, {});
     return true;
 }
 
+void Shader::lose() {
+    condition = kNew;
+    program = halves[0] = halves[1] = 0;
+    asked = 0;
+    sent_in = matrices_sent = 0;
+}
+
 void Shader::share_with(const Shader& from) {
+    shared.clear();
     for (const Uniform& uniform : uniforms) {
         const int number = from.find_uniform(uniform.name);
         const bool same = number >= 0 && from.uniforms[static_cast<size_t>(number)].count() == uniform.count();

@@ -99,6 +99,7 @@ void SkinPages::add_page(Graphics& graphics, const RoomModel& room, const Readin
     std::vector<uint32_t> texels(static_cast<size_t>(kAcross * side * rows * side), SkinPainter::kLevel);
     for (int at = 0; at < count; at++) put_cell(texels.data(), store.texels(used_[static_cast<size_t>(first + at)]), side, at, kAcross);
     page.texture = add_skin(graphics, kAcross * side, rows * side, texels, store.is_small());
+    bytes_ += texels.size() * (store.is_small() ? sizeof(uint16_t) : sizeof(uint32_t));
 
     std::vector<Vertex> corners;
     for (int part = 0; part < kParts; part++) {
@@ -145,6 +146,7 @@ void SkinPages::fill(Graphics& graphics, const RoomModel& room, const Reading (&
     Pixels page{kCoversAcross * kTile, rows * kTile, std::vector<uint8_t>(pixels.size() * sizeof pixels[0])};
     std::memcpy(page.rgba.data(), pixels.data(), page.rgba.size());
     to.texture = graphics.add_texture(page);
+    bytes_ += page.rgba.size();
 }
 
 // --- Drawing ---------------------------------------------------------------------------------------------------------

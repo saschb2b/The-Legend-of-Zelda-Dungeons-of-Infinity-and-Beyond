@@ -12,10 +12,13 @@
 // A way that shows both in one shot keeps `go`, calls NovaMenu_Dissolve in NovaMenu_Leave, and `go` when nobody can see the change of rooms.
 
 function NovaMenu_Leave(go, begins = false) {
-    if (begins && NovaFlight_Can()) NovaFlight_Begin();
-    else if (!begins && NovaReturn_Can()) NovaReturn_Begin();
-    else NovaMenu_KeepLast(application_surface, true);
+    var flies = begins ? NovaFlight_Can() : NovaReturn_Can();
+    if (!flies) NovaMenu_KeepLast(application_surface, true);
+    else if (begins) NovaFlight_Begin();
+    else NovaReturn_Begin();
     go();
+    // The game stops every sound there, but the camera is still out in the rain
+    if (flies) NovaTitleRain_Begin(0);
 }
 
 function NovaMenu_Dissolve(steps = 24) {

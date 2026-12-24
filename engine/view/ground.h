@@ -33,13 +33,19 @@ struct GroundPlan {
     std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
     std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn. Empty: there are none
     std::vector<Stone> stones;
-    // Whether the pattern of a kind of ground, which has two times two tiles, begins in an odd column (1) and in an odd row (2)
-    std::array<uint8_t, GroundStyle::kKinds> phases{};
+    // Of every kind of ground:
+    struct Kind {
+        bool is_there = false;           // whether there is any,
+        uint8_t phase = 0;               // whether its pattern of two times two tiles begins in an odd column (1) and in an odd row (2),
+        int darkest = 1 << 20, brightest = 0;  // and between which two numbers of bright_of() it is drawn
+    };
+    std::array<Kind, GroundStyle::kKinds> kinds{};
     // Of every tile:
     std::vector<uint8_t> bare;           // whether one sees nothing there but ground,
     std::vector<uint8_t> most;           // or at least more of it than of anything else,
     std::vector<uint8_t> fire;           // whether it is lava,
-    std::vector<uint8_t> rails;          // and whether carts roll there. Empty: there is none of it
+    std::vector<uint8_t> rails;          // whether carts roll there,
+    std::vector<uint8_t> hidden;         // and whether nobody sees it, below walls or another floor: nothing of it is read. Empty: there is none of it
     // Of every tile and of those around the room, `columns` + 2 in a row:
     std::vector<uint8_t> walls;          // whether a wall stands there. Doors are none
     std::vector<uint8_t> ways;           // whether one comes in there
@@ -50,6 +56,15 @@ struct GroundPlan {
     uint8_t ground(int x, int y) const {
         return x < 0 || y < 0 || x >= width() || y >= height() ? uint8_t{GroundStyle::kNothing} : grounds[static_cast<size_t>(y * width() + x)];
     }
+    bool is_hidden(int column, int row) const { return !hidden.empty() && hidden[static_cast<size_t>(row * columns + column)]; }
+    // Whether nobody sees any of these tiles
+    bool hides(const std::vector<uint8_t>& tiles) const {
+        for (size_t at = 0; at < tiles.size(); at++) {
+            if (tiles[at] && (hidden.empty() || !hidden[at])) return false;
+        }
+        return true;
+    }
+    static int bright_of(uint32_t drawn) { return static_cast<int>((drawn & 255) * 3 + (drawn >> 8 & 255) * 6 + (drawn >> 16 & 255)); }
     GroundStyle::Sort sort(int x, int y) const { return style_of(ground(x, y)).sort; }
     uint32_t lies_at(int x, int y) const { return x < 0 || y < 0 || x >= width() || y >= height() ? 0 : upon[static_cast<size_t>(y * width() + x)]; }
     size_t around(int column, int row) const { return static_cast<size_t>((row + 1) * (columns + 2) + column + 1); }

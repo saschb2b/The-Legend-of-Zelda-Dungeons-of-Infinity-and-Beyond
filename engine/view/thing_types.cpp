@@ -58,7 +58,7 @@ constexpr struct {
     {"oWallLight", ThingType::kPainted}, {"oMovingFloor", ThingType::kPainted}, {"oWarp", ThingType::kPainted},
     {"oFloorSwitch", ThingType::kPainted}, {"oStoreSign", ThingType::kPainted}, {"oCurtain", ThingType::kPainted}, {"oNovaArcadeNeon", ThingType::kPainted},
     {"oBoss_Lanmola_Dirt1", ThingType::kPainted}, {"oBoss_Lanmola_Dirt2", ThingType::kPainted}, {"oDelavantDirt", ThingType::kPainted},
-    {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden}, {"oBoss_Armos_Explosion", ThingType::kHidden},
+    {"oCoal", ThingType::kPainted}, {"oWaterfall", ThingType::kFall}, {"oWaterfall_Base", ThingType::kHidden},
     {"oNovaArcadeFront", ThingType::kHidden},  // the sign and the porch of its house have tubes of their own
     {"oChessBoard", ThingType::kCover},
     {"oDepthDrawObjs", ThingType::kSorter},
@@ -137,13 +137,13 @@ constexpr struct {
 };
 
 // These are known by their colours, or somebody wants them to be seen, so they keep so much of them in every area (tones.h). A sign is lighter than
-// the room, too, as in the game: it wants to be read.
+// the room, too, as in the game: it wants to be read. So is a lamp, because one has to see in the dark where there could be light.
 constexpr struct {
     const char* object;
     float own;
 } kKeeping[] = {
     {"oSwitchBlock", 1.3f}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 1.2f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
-    {"oItem_Treasure", 1.1f}, {"oTreasureLarge", 1.1f}, {"oBook", 0.8f}, {"oSign", 1.5f}, {"oSaveTent", 0.9f}, {"oSaveTentFire", 0.8f},
+    {"oItem_Treasure", 1.1f}, {"oTreasureLarge", 1.1f}, {"oBook", 0.8f}, {"oSign", 1.3f}, {"oTorch", 1.5f}, {"oSaveTent", 1.5f}, {"oSaveTentFire", 0.8f},
     {"oArcades", 0.8f}, {"oPopMachine", 0.8f}, {"oClawMachine", 0.8f}, {"oPoolTable", 0.6f}, {"oSpikeBlock", 0.8f},
     {"oNovaArcade", 0.8f}, {"oNovaArcadePerson", 0},
 };

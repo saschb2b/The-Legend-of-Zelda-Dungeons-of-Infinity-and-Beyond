@@ -121,7 +121,14 @@ uniform sampler2D gm_BaseTexture;  // the page with the colours
 varying vec2 v_vTexcoord;
 varying vec4 tint;
 uniform vec3 Side;      // how far its back lies beside its front, in pixels of the page, and how dark the side is
+uniform vec4 Cell;      // its own part of the page, from the upper left to the lower right. Beside that is somebody else
+uniform vec3 Edge;      // the light of a screen behind him (screen_light.h). 0: there is none
 vec4 front = vec4(0.0), side = vec4(0.0);
+float brow = 0.0;       // how much of that falls here: on the upper edges of head and shoulders
+vec4 behind(vec2 at) {
+    vec2 there = step(Cell.xy, at) * step(at, Cell.zw);
+    return texture2D(gm_BaseTexture, sharp(at) * Canvas.xy) * (there.x * there.y);
+}
 float most(vec3 colour) { return max(colour.r, max(colour.g, colour.b)); }
 // Everybody is a little lighter than the room, or its quiet and dark floors would hide him better than the flat ones do. Coloured light is darker
 // than white light, but he is no worse to see in it. Much light makes what is pale of him hardly lighter than it is drawn, or grey stone would
@@ -142,13 +149,15 @@ vec3 crest(vec3 colour) { return min(colour, 0.80) + 0.09 * (1.0 - exp(max(colou
 // Much light makes colours pale, and a figure is known by its own. So this keeps them.
 vec3 kept(vec3 colour) {
     float high = max(most(colour), 0.01);
-    return mix(crest(colour), colour * (crest(vec3(high)).r / high), 0.7);
+    return mix(crest(colour), colour * (crest(vec3(high)).r / high), 0.8);
 }
 void look(float below) {
     vec2 at = v_vTexcoord / Canvas.xy;
     at.x += Side.y * 0.24 * sin(stands.w * 0.9 + Wading.w * 0.09) * clamp(below, 0.0, 1.0);
     front = texture2D(gm_BaseTexture, sharp(at) * Canvas.xy);
-    side = max(texture2D(gm_BaseTexture, sharp(at - Side.xy) * Canvas.xy), texture2D(gm_BaseTexture, sharp(at - Side.xy * 0.5) * Canvas.xy));
+    vec4 above = behind(at - Side.xy), close = behind(at - Side.xy * 0.5);
+    side = max(above, close);
+    brow = front.a * (1.0 - 0.5 * (above.a + close.a)) * smoothstep(5.0, 13.0, stands.w);
     // Only what stands out behind the front is seen of it. The yellow line that a blade draws is light and has no side.
     side.a *= 1.0 - step(0.35 * side.a, side.r) * step(abs(side.r - side.g), 0.06 * side.r) * step(side.b, 0.42 * side.r);
     side.rgb *= Side.z / max(side.a, 0.004);
@@ -157,7 +166,9 @@ void look(float below) {
     float there = through();
     front.a *= there;
     side.a *= there;
+    brow *= there;
 }
+vec3 edged(vec3 lit) { return lit + (1.0 - 0.6 * lit) * Edge * brow; }
 )";
 
 // A block around it: a face towards the eye, one above it, and light that breaks at the edges.
@@ -180,7 +191,7 @@ vec4 in_ice(vec4 inside, vec2 on, vec3 at, float key) {
     light_up(at, normal, 1.0, key, vec2(0.0), 0.86, 0.6);
     vec3 colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.7 + vein * 0.5 + glint * 0.5, 0.0, 1.0));
     vec3 lit = shoulder(colour * limited(dull)) + (1.0 - exp(-shine * Strength.y));
-    float much = there * clamp(0.24 + 0.55 * frost + 0.26 * top + 0.40 * ridge + 0.25 * vein + 0.22 * glint, 0.0, 0.94);
+    float much = there * clamp(0.13 + 0.55 * frost + 0.26 * top + 0.40 * ridge + 0.25 * vein + 0.22 * glint, 0.0, 0.94);
     return vec4(mix(inside.rgb, lit * 0.8, much), 1.0 - (1.0 - inside.a) * (1.0 - much));
 }
 )";
@@ -195,7 +206,7 @@ vec4 in_ice(vec4 inside, vec2 on, vec3 light) {
     float far = length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - kEdge, down = on.y + Ice.w - kTop;
     float frost = clamp(1.0 + far * 0.2, 0.0, 1.0), top = clamp(0.5 - down * 2.5, 0.0, 1.0), ridge = clamp(1.2 - abs(down) * 1.7, 0.0, 1.0);
     vec3 colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.70, 0.0, 1.0));
-    float much = clamp(0.5 - far * 4.0, 0.0, 1.0) * clamp(0.24 + 0.55 * frost + 0.26 * top + 0.40 * ridge, 0.0, 0.94);
+    float much = clamp(0.5 - far * 4.0, 0.0, 1.0) * clamp(0.13 + 0.55 * frost + 0.26 * top + 0.40 * ridge, 0.0, 0.94);
     return vec4(mix(inside.rgb, shoulder(colour * light) * 0.8, much), 1.0 - (1.0 - inside.a) * (1.0 - much));
 }
 )";
@@ -254,9 +265,10 @@ void main() {
     vec3 reached = max(dull - around(open), 0.0) * edge;
     dull = (dull + reached) * (1.0 + grain * 1.5) + Least;
     // Where no lamp and no window reaches somebody he has the colour of the shade around him. But lava or a lamp must not hide the colours of who
-    // stands in its light, and least of all a blade's.
+    // stands in its light, and least of all a blade's. It tints what is white or grey of him: blue armour would be pink beside a torch.
     float shaded = smoothstep(0.55, 0.95, most(around(open)) / max(most(dull), 0.01));
-    dull = max(dull, mix(vec3(mix(0.88, 0.50, shaded)), vec3(0.84, 0.82, 0.76), made.z) * most(dull));
+    float known = smoothstep(0.1, 0.6, 1.0 - min(colour.r, min(colour.g, colour.b)) / max(most(colour), 0.01));
+    dull = max(dull, mix(vec3(mix(mix(0.88, 0.97, known), 0.50, shaded)), mix(vec3(0.84, 0.82, 0.76), vec3(0.95), known), made.z) * most(dull));
     // What is clear glows where it is thin, and there one sees a little of what is behind it.
     float thin = Clear * (1.0 - shape.b);
     colour *= 1.0 + 0.5 * thin;
@@ -266,9 +278,11 @@ void main() {
     // Where a lamp is very near two tones of one cloth would become the same white.
     vec3 light = dull * Limit;
     light /= 1.0 + 0.6 * max(mix(most(light), dot(light, vec3(0.30, 0.55, 0.15)), 0.7) - 1.1, 0.0);
-    vec3 body = kept(under_light(colour, light)), bright = rim + reached * (0.20 * min(most(colour), 1.0)) + shine * mix(vec3(1.0), colour * 1.8, made.z) * (gloss * (1.0 + grain * 2.0) * Strength.y);
+    // A gleam has half of the colour that it lies on. White ones as wide as a shell or a dome would take that away.
+    vec3 gleam = mix(mix(vec3(1.0), colour / max(most(colour), 0.06), 0.6), colour * 1.8, made.z);
+    vec3 body = kept(under_light(colour, light)), bright = rim + reached * (0.20 * min(most(colour), 1.0)) + shine * gleam * (gloss * (1.0 + grain * 2.0) * Strength.y);
     vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + kept(side.rgb * light) * side.a;
-    gl_FragColor = vec4(lit * 0.8, front.a + side.a);
+    gl_FragColor = vec4(edged(lit) * 0.8, front.a + side.a);
     if (Wading.y > 0.0) {
         light_up(vec3(stands.xyz), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
         gl_FragColor = wade(gl_FragColor, below, limited(dull)) * through();
@@ -305,7 +319,7 @@ void main() {
 #endif
     light = max(FigureLight.a > 0.0 ? vec3(FigureLight.a) : light, 0.80 * most(light));
     vec3 lit = kept(under_light(front.rgb, light)) * front.a + kept(side.rgb * light) * side.a;
-    gl_FragColor = vec4(lit * (0.8 - 0.8 * Shaded.y), front.a + side.a);
+    gl_FragColor = vec4(edged(lit) * (0.8 - 0.8 * Shaded.y), front.a + side.a);
     if (Wading.y > 0.0) gl_FragColor = wade(gl_FragColor, below, light) * through();
     if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, (v_vTexcoord / Canvas.xy - From.xy) / From.z, light) * through();
 }

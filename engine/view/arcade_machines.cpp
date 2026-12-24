@@ -20,6 +20,7 @@ int look_of(const Joinery& make) { return make.scene() < 0 ? 0 : make.scene() >>
 
 // The colour of one pixel of the flat picture
 Paint pixel(double column, double row, Matter::Kind matter = kGlaze, double light = 1, double foot = 0.75) { return {column, row, matter, light, foot, 0}; }
+Paint running(const Picture& picture) { return {picture.left, picture.top, kFire, 1, 0.75, kRuns}; }
 Paint brass() { return painted(PaintBox::kGold, kGold); }
 Paint steel(double light = 1) { return painted(PaintBox::kPaleIron, kSteel, light); }
 Paint black() { return painted(PaintBox::kSoot, kGlaze, 0.5); }
@@ -72,7 +73,7 @@ Modeller add_screen(Joinery& make, const Case& around, const Dot& over, const Do
             });
         }
     }
-    Joinery::show(screen, picture, {aside, above, wide - aside, high - above}, 0.2, bulge, pixel(picture.left, picture.top, kFire));
+    Joinery::show(screen, picture, {aside, above, wide - aside, high - above}, 0.2, bulge, make.scene() < 0 ? pixel(picture.left, picture.top, kFire) : running(picture));
     return screen;
 }
 

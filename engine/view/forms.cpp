@@ -78,6 +78,7 @@ const Form kFormTable[kForms] = {
     plant(kFlowersFrame),
     plant(-1),
     with_height(shaped("oOrb", 14, ThingShape::kOrb, 13), 13),
+    shaped("oRodCharger", 10, ThingShape::kEye, 10),
     rock(0), rock(1), rock(2), rock(3), rock(4), rock(5), rock(6), rock(7), rock(8), rock(9),
     shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 0),
     shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 1),

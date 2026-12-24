@@ -36,6 +36,8 @@ public:
     // Any key, button, click or tap in the present step, wherever it is. And what players press to go back: Escape, or B on a controller.
     bool anything_pressed() const;
     bool back_pressed() const;
+    // Whether a finger has come in the present step that lies on none of the buttons of the touch screen.
+    bool tapped_beside_buttons() const { return tapped_beside_; }
 
     // Whether the player's hand is at the mouse. The pointer is only in the way otherwise.
     bool mouse_in_use() const { return mouse_in_use_; }
@@ -68,6 +70,7 @@ private:
     bool paused_ = false, focused_ = true;
     bool mouse_in_use_ = false;
     bool finger_came_ = false, tapped_ = false;  // since the last step, and before the present one
+    bool tapped_beside_ = false;                 // the same, if it was none of the buttons
     bool goes_back_ = false;                     // since the last step
     int hand_ = kNobody;                         // where the player has pressed something last
 };

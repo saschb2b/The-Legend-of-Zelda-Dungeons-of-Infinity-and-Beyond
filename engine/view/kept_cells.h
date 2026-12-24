@@ -45,10 +45,12 @@ private:
     std::vector<Cell> cells_, last_;
 };
 
-// Empties the place of a cell for another picture, and the gap to the next ones. The view is another one afterwards.
+// Empties the place of a cell for another picture, and the gaps on all of its sides: below a shorter neighbour lies what was there before. The view is
+// another one afterwards.
 inline void empty_cell(Graphics& graphics, const Area& cell, int gap) {
-    const float width = static_cast<float>(cell.width + gap), height = static_cast<float>(cell.height + gap);
-    graphics.set_view(0, 0, width, height, {cell.x, cell.y, cell.width + gap, cell.height + gap});
+    const int left = std::max(cell.x - gap, 0), top = std::max(cell.y - gap, 0);
+    const int width = cell.x + cell.width + gap - left, height = cell.y + cell.height + gap - top;
+    graphics.set_view(0, 0, static_cast<float>(width), static_cast<float>(height), {left, top, width, height});
     graphics.clear(0);
 }
 

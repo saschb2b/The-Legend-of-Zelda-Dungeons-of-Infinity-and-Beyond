@@ -32,8 +32,8 @@ struct Board {
             box(x - half, y + high * (2.0 * row / rows - 1), x + half, y + high * (2.0 * (row + 1) / rows - 1), colour);
         }
     }
-    void show(Actor who, double x, double y, double picture = 0, bool mirrored = false, double size = 1) const {
-        to.push_back({who, mirrored, 0xFFFFFF, x, y, size, size, picture});
+    void show(Actor who, double x, double y, double picture = 0, bool mirrored = false, double size = 1, int colour = 0xFFFFFF) const {
+        to.push_back({who, mirrored, colour, x, y, size, size, picture});
     }
     void lives(int count) const {
         for (int i = 0; i < count; i++) show(ArcadeScenes::kHeart, 7 + i * 9, 7);
@@ -87,16 +87,16 @@ void show_title(const Title& title, double time, const Board& on) {
 
 // The first four are what the author's small screens show, twelve by eight pixels of each, with his colours (sArcadeScreen0 to 3).
 
-// A maze of cells in light walls, orange above and yellow below. The way through all of them comes back to its beginning, and on it Link eats
+// A maze of cells on a light ground, orange above and yellow below. The way through all of them comes back to its beginning, and on it Link eats
 // hearts. A Poe is always behind him.
 void play_maze(double time, const Board& on) {
     constexpr int kAcross = 6, kCells = 24;
     constexpr double kCell = kWide / kAcross, kPace = 0.5, kRound = kCells * kCell / kPace;
     constexpr uint8_t kWay[kCells] = {0, 1, 2, 3, 4, 5, 11, 10, 9, 15, 16, 17, 23, 22, 21, 20, 14, 8, 7, 13, 19, 18, 12, 6};
-    constexpr double kHalf = 2.4;  // of a wall
-    constexpr int kWalls[] = {0xEC5F30, 0xECA435, 0xF0E878, 0xF1EFB0, 0xF1E060};
-    on.box(0, 0, kWide, kTall, 0x3A2C30);
-    const auto wall = [&](double left, double top, double right, double bottom) { on.box(left, top, right, bottom, kWalls[std::clamp(static_cast<int>((top + bottom) / 2 / kCell + 0.5), 0, 4)]); };
+    constexpr double kHalf = 1.5;  // of a wall
+    constexpr int kGround[] = {0xB47C40, 0xB4A450, 0xB2B084, 0xB0A840}, kWalls = 0x6C2C44;
+    for (int row = 0; row < 4; row++) on.box(0, row * kCell, kWide, (row + 1) * kCell, kGround[row]);
+    const auto wall = [&](double left, double top, double right, double bottom) { on.box(left, top, right, bottom, kWalls); };
     wall(0, 0, kWide, kHalf);
     for (int row = 0; row < 4; row++) {
         for (const double x : {0.0, kWide - kHalf}) wall(x, row * kCell, x + kHalf, (row + 1) * kCell);
@@ -155,15 +155,19 @@ void play_run(double time, const Board& on) {
     on.lives(3);
 }
 
-// Two rows of Octoroks come nearer step by step, Link shoots one after the other, and at the end he jumps for joy.
+// Two rows of Octoroks come nearer step by step over the evening sky, Link shoots one after the other, and at the end he jumps for joy.
 void play_swarm(double time, const Board& on) {
     constexpr int kColumns = 5, kShots = 2 * kColumns;
     constexpr double kTurn = 58, kRound = kTurn * (kShots + 1.5), kFlight = 18;
     constexpr uint8_t kOrder[kShots] = {2, 3, 1, 4, 0, 1, 0, 2, 4, 3};
     const double now = part_of(time, kRound) * kRound;
-    on.box(0, 0, kWide, kTall, 0x4A3A3C);
-    for (int i = 0; i < 12; i++) on.box(i * 37 % 95, i * 23 % 50, i * 37 % 95 + 1, i * 23 % 50 + 1, i % 3 ? 0x90787A : 0xF1EFCE);
-    for (int i = 0; i < 6; i++) on.box(i * 16 + 1, 59, i * 16 + 15, kTall, i % 3 ? 0x84EFE3 : 0x5CD8A3);
+    on.box(0, 0, kWide, 18, 0x5C3C46);
+    on.box(0, 18, kWide, 36, 0x6A4848);
+    on.box(0, 36, kWide, 52, 0x80584C);
+    for (int i = 0; i < 12; i++) on.box(i * 37 % 95, i * 23 % 48, i * 37 % 95 + 1, i * 23 % 48 + 1, i % 3 ? 0x90787A : 0xF1EFCE);
+    on.box(0, 52, kWide, kTall, 0x54A890);
+    on.box(0, 52, kWide, 54, 0x84EFE3);
+    for (int i = 0; i < 7; i++) on.box(i * 16 - 5, 57, i * 16 + 5, 59, 0x3C8C7C);
     const double step = std::floor(now / 20), aside = std::fabs(std::fmod(step, 8) - 4) * 2 - 4, down = std::min(std::floor(now / 160), 3.0) * 2;
     const auto column = [&](int number) { return 16.0 + number * 16; };
     const auto hit = [](int shot) { return (shot + 0.6) * kTurn + kFlight; };
@@ -182,18 +186,19 @@ void play_swarm(double time, const Board& on) {
     on.show(ArcadeScenes::kLinkAhead, x, 50 - joy);
 }
 
-// A fairy flies through a cave with narrow places, and Keese come towards her.
+// A fairy flies through a cave with narrow places, and Keese come towards her. In the middle of the way it is lighter.
 void play_tunnel(double time, const Board& on) {
     constexpr double kPace = 0.8, kColumn = 6, kFairy = 26;
     const double way = time * kPace;
-    const auto middle = [](double at) { return 32 + 9 * std::sin(at * 0.031) + 4 * std::sin(at * 0.083); };
-    const auto open = [](double at) { return 21 + 4 * std::sin(at * 0.047 + 1); };
-    on.box(0, 0, kWide, kTall, 0x46302E);
+    const auto middle = [](double at) { return 30 + 7 * std::sin(at * 0.031) + 3 * std::sin(at * 0.083); };
+    const auto open = [](double at) { return 18 + 3 * std::sin(at * 0.047 + 1); };
+    on.box(0, 0, kWide, kTall, 0x7C563C);
     const double first = std::floor(way / kColumn);
     for (int i = 0; i <= static_cast<int>(kWide / kColumn); i++) {
         const double at = (first + i) * kColumn, x = at - way, top = std::round(middle(at) - open(at)), foot = std::round(middle(at) + open(at));
         const bool odd = std::fmod(first + i, 2) > 0;
-        on.box(x, 0, x + kColumn, top, odd ? 0xEC692D : 0xE05A20);
+        on.box(x, std::round(middle(at) - 9), x + kColumn, std::round(middle(at) + 10), 0x9A7450);
+        on.box(x, 0, x + kColumn, top, odd ? 0xF07C30 : 0xE46C24);
         on.box(x, top - 2, x + kColumn, top, 0xECB044);
         on.box(x, foot, x + kColumn, kTall, odd ? 0xEED243 : 0xE4C232);
         on.box(x, foot, x + kColumn, foot + 2, 0xF1EF8E);
@@ -204,19 +209,34 @@ void play_tunnel(double time, const Board& on) {
     }
     constexpr double kRound = 170;
     const double x = kWide + 10 - part_of(time * 1.3, kRound) * kRound;
-    on.show(ArcadeScenes::kKeese, x, middle(way + x) + 11 * std::sin(time * 0.06), time / 6);
+    on.show(ArcadeScenes::kKeese, x, middle(way + x) + 8 * std::sin(time * 0.06), time / 6);
     on.show(ArcadeScenes::kFairy, kFairy, middle(way + kFairy) + 3 * std::sin(time * 0.09), time / 5);
 }
 
-// The game of that machine: somebody runs through a forest, and jumps over a scorpion for a bar of gold.
+// The game of that machine: somebody runs through a forest, and jumps over a scorpion for a bar of gold. Its colours are those of the author's
+// small screen, which are clearer than the picture of the game itself.
 void play_jungle(double time, const Board& on) {
-    constexpr double kRound = 260, kFoot = 51, kSting = 52, kReach = 20;
-    on.to.push_back({ArcadeScenes::kForest, false, 0xFFFFFF, kWide / 2, kTall / 2, kWide / 244, kTall / 140, 0});
+    constexpr double kRound = 260, kFoot = 51, kSting = 52, kReach = 20, kEdge = 47;
+    constexpr int kLeaves = 0x2EB040, kDark = 0x188432, kTrunk = 0x3A3830, kHim = 0x808080;  // dark before the light leaves
+    on.box(0, 0, kWide, kTall, kLeaves);
+    for (int i = 0; i < 9; i++) on.box(i * 11 - 2, 24 + i * 5 % 9, i * 11 + 4, 26 + i * 5 % 9, 0x48C85A);
+    for (const double x : {13.0, 34.0, 61.0, 84.0}) {
+        on.box(x - 2.5, 8, x + 2.5, kEdge, kTrunk);
+        on.box(x - 6, 15, x - 2, 18, kTrunk);
+        on.box(x + 2, 18, x + 7, 21, kTrunk);
+    }
+    // The crowns hang down in rags.
+    on.box(0, 0, kWide, 12, kDark);
+    for (int i = 0; i < 16; i++) on.box(i * 6, 12, i * 6 + 6, 13 + i * 7 % 5 * 1.5, kDark);
+    on.box(0, kEdge, kWide, 56, 0xABA000);
+    on.box(0, kEdge, kWide, kEdge + 1.5, 0xD8CC30);
+    on.box(0, 56, kWide, kTall, 0xA3620A);
+    for (int i = 0; i < 6; i++) on.box(i * 17 + 3, 58 + i % 2 * 3, i * 17 + 11, 59 + i % 2 * 3, 0x7C4606);
     const double x = part_of(time, kRound) * (kWide + 28) - 14, scorpion = kSting + 6 * std::sin(time * 0.05), near = std::fabs(x - kSting) / kReach;
     if (x < 82) on.show(ArcadeScenes::kGold, 86, kFoot - 7, time / 10);
     on.show(ArcadeScenes::kScorpion, scorpion, kFoot - 4, time / 10, std::cos(time * 0.05) > 0);
-    if (near < 1) on.show(ArcadeScenes::kJumper, x, kFoot - 10 - 17 * std::cos(near * kPi / 2));
-    else on.show(ArcadeScenes::kRunner, x, kFoot - 10, time / 5);
+    if (near < 1) on.show(ArcadeScenes::kJumper, x, kFoot - 10 - 17 * std::cos(near * kPi / 2), 0, false, 1, kHim);
+    else on.show(ArcadeScenes::kRunner, x, kFoot - 10, time / 5, false, 1, kHim);
 }
 
 // And that of the other: robots come through a door, and one after the other is hit.
@@ -427,6 +447,34 @@ void play_dance(double time, const Board& on) {
 bool ArcadeScenes::shows_name(Scene scene, double time) {
     constexpr double kRound = 1500, kShown = 0.14;
     return scene < kNamed && part_of(time + static_cast<int>(scene) * 397, kRound) < kShown;
+}
+
+// A screen that runs is brighter than its picture (`shining` in body_shaders.h), as the game's own small ones are, which it draws one and a half times.
+// In front of that light everybody keeps about the colours that he has in the game, or white and green would become the same.
+double ArcadeScenes::shade_of(Scene scene, Actor who) {
+    constexpr double kDarkGame = 0.65, kLively = 0.75, kFigures = 0.70;
+    if (scene == kRobots || scene == kEggs) return kDarkGame;
+    const bool is_light = who == kBox || who == kLetter || who == kPrint;
+    return !is_light ? kFigures : scene < kNamed ? 1 : kLively;
+}
+
+// What one would see on a white wall before it. Its brightest part is 1, but where hardly anything on the screen shines.
+Colour ArcadeScenes::light(int number, double time) {
+    constexpr Colour kOf[] = {
+        {1.00f, 0.84f, 0.56f}, {1.00f, 0.56f, 0.46f}, {1.00f, 0.62f, 0.46f}, {1.00f, 0.80f, 0.42f}, {0.40f, 1.00f, 0.36f}, {0.24f, 0.32f, 0.80f}, {0.40f, 0.95f, 0.66f},
+        {1.00f, 0.34f, 0.86f},
+        {1.00f, 0.54f, 0.52f}, {0.46f, 1.00f, 0.52f}, {0.38f, 0.66f, 1.00f}, {0.62f, 0.42f, 1.00f},
+        {0.28f, 0.70f, 1.00f},
+        {0.34f, 0.95f, 0.95f}, {1.00f, 0.44f, 0.72f}, {1.00f, 0.60f, 0.34f}, {0.54f, 1.00f, 0.48f}, {0.80f, 0.44f, 1.00f}, {0.40f, 0.62f, 1.00f},
+        {0.36f, 0.90f, 1.00f}, {0.40f, 0.60f, 1.00f}, {0.72f, 0.46f, 1.00f},
+        {0.66f, 0.78f, 0.88f},
+    };
+    static_assert(std::size(kOf) == kLights);
+    if (number < 0 || number >= kLights) return {};
+    if (number >= kNamed || !shows_name(static_cast<Scene>(number), time)) return kOf[number];
+    const int light = kTitles[number].light, most = std::max({light >> 16 & 255, light >> 8 & 255, light & 255});
+    const auto part = [&](int shift) { return static_cast<float>(light >> shift & 255) / static_cast<float>(most); };
+    return {part(16), part(8), part(0)};
 }
 
 void ArcadeScenes::play(Scene scene, double time, std::vector<Piece>& to) {

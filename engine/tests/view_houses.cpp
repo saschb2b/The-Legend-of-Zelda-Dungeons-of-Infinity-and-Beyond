@@ -10,6 +10,7 @@
 #include "system_checks.h"
 #include "view/atlas.h"
 #include "view/bridges.h"
+#include "view/fires.h"
 #include "view/furniture.h"
 #include "view/houses.h"
 #include "view/models.h"
@@ -37,6 +38,10 @@ void test_finding() {
     check(first.door == 40 && first.windows == std::vector<int>{20, 76}, "and where its door and its windows are");
     check(is_near(first.x, kLeft + 48) && is_near(first.y, kTop + 48) && first.z == kLowerFloor, "it stands on the ground below its picture");
     check(first.seed != houses[1].seed, "one differs from the next");
+    std::vector<RoomFire> panes;
+    light_by_windows(room.look(), panes);
+    check(panes.size() == first.windows.size() + houses[1].windows.size() && is_near(panes[1].x, first.x + 76) && is_near(panes[1].y, first.y + first.deep()) && panes[1].z > first.z,
+          "and in the evening every window throws its light before it");
 
     Room upper(true);
     upper.house(6, 4, 12, 6, Props::kUpper);
@@ -61,14 +66,15 @@ void test_building() {
         const double left = kLeft + 48, right = left + 96, foot = kTop + 96;
         check(size.left > left - 3 && size.right < right + 3 && size.front < foot + 4 && size.back > kTop + 46, "it is no larger than its picture" + way + told(size));
         check(is_near(size.low, kLowerFloor), "and stands on the ground" + way);
-        check(size.high > kLowerFloor + House::kWall + 24 * Props::kRoofPitch, "with a chimney over its ridge" + way);
+        const double top = kLowerFloor + House::kWall + Props::Roof::kHigh + roofs_of(find_houses(room.look()).front()).front().arch();
+        check(size.high > top && size.high < top + 1.5, "with an arched field on top of its slopes, and nothing on that" + way);
 
         // Somebody in its doorway
         const double behind = 6 * kTile - 1, inside = 11 * kTile, before = 12 * kTile + 1;
         check(bodies(props, Props::kOnLower, -1e6, behind).empty(), "who is behind it is drawn before it" + way);
         const std::vector<Corner> wall = bodies(props, Props::kOnLower, behind, inside), roof = bodies(props, Props::kOnLower, inside, before);
         check(!wall.empty() && !roof.empty() && wall.size() + roof.size() == all.size(), "who is in the doorway comes between its wall and its roof" + way);
-        check(extent_of(wall).high < kLowerFloor + House::kWall + 0.5 && extent_of(roof).low > kLowerFloor + House::kWall - 4, "and the roof lies on the wall" + way);
+        check(extent_of(roof).low > kLowerFloor + House::kWall - 4, "and the roof lies on the wall" + way);
         check(props.walls.size() == 1 && props.walls[0].foot == foot && props.walls[0].count * 4 == wall.size(), "it is known where the wall really stands" + way);
     }
     const Props props = room.build();
@@ -77,24 +83,59 @@ void test_building() {
     check_same(marked, 12 * 8, "tiles that are part of it");
     Spot spot;
     const double eaves = kLowerFloor + House::kWall;
-    check(props.find_roof(kLeft + 96, kTop + 7 * kTile, spot) && is_near(spot.z, eaves + 24 * Props::kRoofPitch, 0.1), "what the game shows on its ridge is as high as that");
-    check(props.find_roof(kLeft + 96, kTop + 10 * kTile - 0.01, spot) && is_near(spot.z, eaves, 0.1), "and at its eaves it is as low as these");
+    const Props::Roof& roof = props.roofs.front();
+    check(props.find_roof(kLeft + 96, kTop + 5.5 * kTile, spot) && spot.z > eaves + Props::Roof::kHigh && spot.z < eaves + Props::Roof::kHigh + roof.arch() + 0.1, "what the game shows on its field is as high as that");
+    check(props.find_roof(kLeft + 96, kTop + 10 * kTile - 0.01, spot) && is_near(spot.z, eaves + Props::Roof::kLow, 0.1), "and at its eaves it is as low as these");
 }
 
-// Deep ones have more than one roof, and all of these are lower than one alone would be.
+// What has fallen from a tree in blossom lies on the side where that stands.
+void test_fallen() {
+    Room room;
+    room.house(6, 4, 12, 8);
+    check(find_houses(room.look()).front().fallen.empty(), "nothing lies on a roof where nothing grows");
+    room.put_all(Props::kLower, 18, 6, 4, 4, 38, 82);
+    const std::vector<House> houses = find_houses(room.look());
+    const std::vector<House::Fallen>& fallen = houses.front().fallen;
+    check(!fallen.empty() && fallen.size() < 6, "a few petals lie on one beside a tree in blossom");
+    check(std::all_of(fallen.begin(), fallen.end(), [&](const House::Fallen& one) { return one.x > 96 - 14 && one.x < 96 - Props::Roof::kFoot && one.y > 0 && one.y < 64 && one.from < 2; }), "all of them behind the rim on that side");
+}
+
+// Slopes on all sides, those in the front the longest, and what is arched on top of them
 void test_roofs() {
+    using Roof = Props::Roof;
     House house;
-    house.columns = 14;
-    house.rows = 18;
-    const std::vector<Props::Roof> roofs = roofs_of(house);
-    check(roofs.size() == 2 && roofs[0].back == 0 && is_near(roofs[1].front, house.deep()), "a deep house has one roof behind the other");
-    check(roofs[0].front > roofs[1].back, "without a gap between them");
-    for (const Props::Roof& roof : roofs) check(roof.front - roof.back < house.wide(), "each with its ridge from west to east");
-    house.rows = 6;
-    check_same(static_cast<int>(roofs_of(house).size()), 1, "roofs of a small one");
+    for (const int columns : {8, 12, 16}) {
+        for (const int rows : {4, 6, 14}) {
+            house.columns = columns;
+            house.rows = rows;
+            const std::vector<Roof> roofs = roofs_of(house);
+            const std::string name = "a house of " + std::to_string(columns) + " by " + std::to_string(rows);
+            check(roofs.size() == 1 && roofs[0].left == 0 && roofs[0].back == 0 && roofs[0].right == house.wide() && roofs[0].front >= house.deep(), name + " has one roof, as large as it is");
+            const Roof& roof = roofs[0];
+            const Roof::Place first = roof.corner(false, false, 1), last = roof.corner(true, true, 1);
+            const double middle_x = (first.x + last.x) / 2, middle_y = (first.y + last.y) / 2;
+            check(last.x - first.x > 10 && last.y - first.y > 5 && is_near(roof.rise(middle_x, middle_y), Roof::kHigh + roof.arch()) && is_near(roof.rise(middle_x, last.y - 0.01), Roof::kHigh, 0.1),
+                  name + " has a field on it, which is highest in its middle");
+            check(roof.rise(-1, middle_y) < 0 && roof.rise(middle_x, roof.front + 1) < 0, name + " has nothing beside it");
+            bool climbs = true;
+            for (double part = 0; part < 1; part += 0.05) {
+                for (int i = 0; i < 4; i++) {
+                    const Roof::Place low = roof.corner(i % 2, i / 2, part), high = roof.corner(i % 2, i / 2, part + 0.05);
+                    climbs = climbs && high.z > low.z - 0.05 && is_near(roof.rise(low.x, low.y), low.z, 0.01);
+                }
+            }
+            check(climbs, name + " has slopes that climb from its edges");
+            bool found = true;
+            for (double y = 1; y < roof.front - 1; y += 3) {
+                const double high = roof.rise(middle_x, y), there = roof.find_row(middle_x, y - high * 0.559 / 0.829);
+                found = found && there >= 0 && std::fabs(roof.rise(middle_x, there) * 0.559 - there * 0.829 - (high * 0.559 - y * 0.829)) < 0.1;
+            }
+            check(found, name + ": what the picture shows there is found");
+        }
+    }
     house.cover = House::Cover::kPlanks;
-    const Props::Roof gable = roofs_of(house)[0];
-    check(is_near(gable.rise(1, 24), 24 * Props::kRoofPitch) && gable.rise(-1, 24) < 0 && gable.rise(20, 0) == 0, "one of planks is a gable");
+    const Roof boards = roofs_of(house)[0];
+    check(boards.rise(1, 1) > boards.rise(1, 40) && boards.rise(-1, 24) < 0 && boards.rise(house.wide() / 2, 24) == boards.rise(1, 24), "one of boards has a single slope to the front");
 }
 
 void test_bodies() {
@@ -149,7 +190,7 @@ void test_tables() {
         int column, row;
         double x, y;  // a place on it where nothing stands
     };
-    for (const Table& table : {Table{54, 76, 16, 12}, Table{58, 76, 22, 8}, Table{62, 76, 4, 16}, Table{66, 76, 12, 14}, Table{50, 86, 8, 8}, Table{120, 58, 16, 14}}) {
+    for (const Table& table : {Table{54, 76, 16, 12}, Table{58, 76, 22, 8}, Table{62, 76, 16, 16}, Table{66, 76, 12, 14}, Table{50, 86, 8, 8}, Table{120, 58, 16, 14}}) {
         const Piece* const piece = std::find_if(std::begin(kPieceTable), std::end(kPieceTable), [&](const Piece& one) { return one.left == table.column && one.top == table.row; });
         const VillageBody* const body = find_village_body(table.column, table.row);
         const std::string name = "the table at " + std::to_string(table.column) + ", " + std::to_string(table.row);
@@ -298,13 +339,13 @@ void test_things() {
             check(std::all_of(sign.seen.begin(), sign.seen.end(), [](const Corner& corner) { return is_painted(corner) || is_shade(corner); }), name + " has colours of its own");
             check(size.left > -1 && size.right < 33 && size.right - size.left > 27, name + " is as wide as its picture");
             // The slope of the roof below it, whose foot is at 0
-            check(size.front < 3 && size.back > -26 && size.high < 24 * Props::kRoofPitch + 12, name + " lies on the slope of a roof");
+            check(size.front < 3 && size.back > -26 && size.high < 32, name + " leans on the slope of a roof");
         }
         for (int frame = 0; frame < kHouseDoors; frame++) {
             ShapeFaces door;
             add_village_thing(ThingShape::kHouseDoor, frame, fine, door);
             const Extent size = extent_of(door.seen);
-            check(size.left > -0.1 && size.right < 16.1 && size.low > -0.1 && size.high < 21 && size.front < -0.5 && size.back > -6, "a door fits into its opening" + told(size));
+            check(size.left > -0.1 && size.right < 16.1 && size.low > -0.1 && size.high < 22.5 && size.front < 0 && size.back > -6, "a door fits into its opening" + told(size));
         }
     }
 }
@@ -401,6 +442,7 @@ int main() {
     test_finding();
     test_building();
     test_roofs();
+    test_fallen();
     test_bodies();
     test_tables();
     test_things_on_tables();

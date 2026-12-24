@@ -7,6 +7,7 @@
 #macro NovaReturn_Long 84    // steps until the camera is in the hole,
 #macro NovaReturn_Short 22   // or it would take so many from the beginning when a button is pressed
 #macro NovaReturn_Black 3    // and so many it stays dark at least
+#macro NovaReturn_Dark 0.86  // the part of the way after which it gets dark
 
 global.NovaReturn = undefined;
 
@@ -35,12 +36,15 @@ function NovaReturn_Step() {
     way.steps++;
     if (way.steps > 10 && NovaFlight_Pressed()) way.hurries = true;
     if (way.hurries) way.pace = min(way.pace + 0.004, 1 / NovaReturn_Short);
-    way.part = min(1, way.part + way.pace);
+    var before = way.part;
+    way.part = min(1, before + way.pace);
+    if (before < NovaReturn_Dark && way.part >= NovaReturn_Dark) NovaTitleRain_Fade((1 - way.part) / way.pace + NovaReturn_Black);
     if (way.part < 1) return NovaPassage_Stands;
     way.black++;
     if (way.black <= NovaReturn_Black || (way.misses && way.black < NovaFlight_Most)) return NovaPassage_Stands;
     if (surface_exists(way.last)) surface_free(way.last);
     global.NovaReturn = undefined;
+    NovaTitleRain_End();
     NovaVista_Close();
     NovaLogo_Free();
     NovaPassage_End();
@@ -48,12 +52,14 @@ function NovaReturn_Step() {
     return NovaPassage_GoesOn;
 }
 
-// It sinks over the hero and the bend of the path, below the crowns, and looks into the hole all the time. It gets faster until the end
+// It sinks over the hero and the bend of the path, below the crowns, and looks into the hole all the time. It gets faster until the end. Two trees
+// stand in the middle of the way, and it goes around them as the path does
 function NovaReturn_View(way) {
     var from = way.from, part = power(way.part, 1.7);
     var x = NovaFlight_Bend(from.x, 862, 934, NovaVista_HoleX, part);
     var y = NovaFlight_Bend(from.eye_y, 1760, 1180, NovaVista_HoleY + 6, part);
     var z = NovaFlight_Bend(from.eye_z, 130, 40, 13, part);
+    x += 31 * exp(-sqr((y - 1031) / 140));
     // The hole itself is too close at the end to say where it looks, so that is a place further behind it
     var deep = NovaVista_HoleY - 250, off = from.tilt - darctan2(from.eye_y - deep, from.eye_z - 13);
     var view = NovaVista_Look(x, y, z, darctan2(y - deep, z - 13) + off * (1 - NovaTitle_Smooth(0, 0.8, part)), lerp(from.lens, 1.5, part), way.seen);
@@ -76,7 +82,8 @@ function NovaReturn_DrawPlace() {
         NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY - walked, walked > 0 ? walked * 0.2 : -1, way.who);
         NovaVista_Draw(NovaReturn_View(way));
     }
-    way.misses = NovaVista_Prepare(way.part >= 1);
+    // The game has just loaded the run, and that alone takes a slow device a while
+    if (way.steps > 2) way.misses = NovaVista_Prepare(way.part >= 1);
 }
 
 function NovaReturn_Show() {
@@ -84,7 +91,7 @@ function NovaReturn_Show() {
     draw_set_alpha(1);
     draw_set_color(c_white);
     if (way.steps > 0 && way.part < 1) NovaVista_Show(0, 0, width, height);
-    var dark = way.steps == 0 ? 0 : NovaTitle_Smooth(0.86, 0.985, way.part), glass = 1 - NovaTitle_Smooth(0, 26, way.steps);
+    var dark = way.steps == 0 ? 0 : NovaTitle_Smooth(NovaReturn_Dark, 0.985, way.part), glass = 1 - NovaTitle_Smooth(0, 26, way.steps);
     if (dark > 0) {
         draw_set_color(c_black);
         draw_set_alpha(dark);

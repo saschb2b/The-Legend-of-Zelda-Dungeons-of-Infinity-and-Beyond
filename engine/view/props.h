@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/plants.h"
 #include "view/sheet.h"
 #include "view/solids.h"
 #include "view/thing_shapes.h"
@@ -89,6 +90,7 @@ struct Props {
     static constexpr double kRow = 2;
     int rows = 0;
     std::vector<uint32_t> starts;  // the first quad of every row of one group after the other, bodies after plants, and at last the end
+    PlantSet plants = kNoPlants;   // the pictures that it shows of those (plant_page.h). None where they have every leaf
 
     // The walls of a house, which are drawn with what stands at its back: someone in the doorway comes after them, but still under the
     // roof. This says where they really stand.
@@ -126,12 +128,22 @@ struct Props {
     std::vector<Raised> raised;
     Raised hull;  // around all of them
 
-    // What lies on the walls of a house: where it is on the ground, and how high it rises there. A gable has no slopes to the west and the east.
-    static constexpr double kRoofPitch = 0.62;
+    // What lies on the walls of a house: where it is on the ground, and how high it rises there. All count from the edge inwards: where its slopes
+    // begin behind the rim, and where they end at a field that is level. One of boards has a single slope, down to the front.
     struct Roof {
+        // So far inside of its edges its slopes begin behind the rim, and end at the field on top of them. Those in the front are the longest. The field is arched.
+        static constexpr double kFoot = 5.4, kAside = 15.2, kBack = 15.6, kFront = 18.6, kLow = 0.8, kHigh = 13.5, kBoardsHigh = 9;
         double left = 0, back = 0, right = 0, front = 0;
-        bool gable = false;
+        bool boards = false;
         double rise(double at_x, double at_y) const;  // below 0 beside it
+        // The place of a corner after a part of the way up the slopes, and how high they are there
+        struct Place { double x, y, z; };
+        Place corner(bool is_right, bool is_front, double part) const;
+        static double rise_after(double part);
+        double size() const;  // of its slopes: less than 1 on a small one
+        double arch() const;  // so much higher than its edges is the middle of the field
+        // The place on the ground below what the game's flat picture shows there.
+        double find_row(double at_x, double drawn_y) const;
     };
     std::vector<Roof> roofs;
     // Where its smoke comes out, and the foot of its house

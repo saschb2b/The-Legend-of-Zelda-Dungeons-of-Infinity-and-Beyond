@@ -5,6 +5,7 @@
 
 #include "draw/tiles.h"
 #include "view/cells.h"
+#include "view/houses.h"
 #include "view/sheet.h"
 
 namespace beyond {
@@ -13,8 +14,8 @@ namespace {
 
 using Shape = RoomFire::Shape;
 constexpr Shape kShapes[RoomFire::kKinds] = {
-    {9.5f, 10.5f, Shape::kInFront}, {8, 4, Shape::kInFront}, {7.5f, 7.5f, Shape::kLevel}, {13.5f, 4, Shape::kLevel}, {4, 5, Shape::kUpright}, {5.5f, 8.5f, Shape::kUpright},
-    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
+    {9.5f, 10.5f, Shape::kInFront}, {5.5f, 3.6f, Shape::kInFront}, {4.5f, 4.5f, Shape::kLevel}, {12.5f, 3.8f, Shape::kLevel}, {4, 5, Shape::kUpright}, {5.5f, 8.5f, Shape::kUpright},
+    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
 };
 
 // How it lights the room: from so far before it and above it, and how much it moves.
@@ -25,12 +26,13 @@ struct Shine {
 constexpr Shine kShines[RoomFire::kKinds] = {
     {{1.80f, 1.10f, 0.50f}, 100, 0.30f, 12, -4, 1.0f},
     {{1.20f, 0.56f, 0.21f}, 58, 0.18f, 9, 0, 0.5f},
-    {{0.66f, 0.24f, 0.09f}, 40, 0.08f, 0, 9, 0.2f},
+    {{0.40f, 0.12f, 0.05f}, 34, 0.05f, 0, 9, 0.2f},
     {{1.60f, 0.86f, 0.36f}, 78, 0.22f, 4, 12, 0.3f},
     {{1.26f, 0.78f, 0.36f}, 62, 0.28f, 3, 9, 0.6f},
     {{1.50f, 0.96f, 0.46f}, 76, 0.30f, 3, 13, 0.3f},
     {{0.96f, 0.44f, 0.15f}, 62, 0.16f, 0, 6, 0},
     {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, 0.6f},
+    {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, 0},
 };
 
 // The counter of a shop goes around a corner. There is room for a lamp, two tiles wide and deep, or if something else stands there, at the end of
@@ -111,6 +113,13 @@ void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires) {
     const int columns = static_cast<int>(std::ceil(wide / kApart)), rows = static_cast<int>(std::ceil(deep / kApart));
     for (int at = 0; at < columns * rows; at++) {
         fires.push_back({RoomFire::kLava, true, lava.left + (at % columns + 0.5) * wide / columns, lava.top + (at / columns + 0.5) * deep / rows, kLowerFloor + kOver, 0});
+    }
+}
+
+void light_by_windows(const Props& props, std::vector<RoomFire>& fires) {
+    constexpr double kMiddle = 13;  // of the pane over the ground
+    for (const House& house : find_houses(props)) {
+        for (const int across : house.windows) fires.push_back({RoomFire::kPane, house.lower, house.x + across, house.y + house.deep(), house.z + kMiddle, 0});
     }
 }
 

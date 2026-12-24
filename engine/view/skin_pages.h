@@ -38,6 +38,7 @@ public:
     bool make(Graphics& graphics, const RoomModel& room, const Reading (&readings)[kParts], const SkinStore& store);
     float takes(const RoomModel& room, const SkinStore& store) const;
     void remove(Graphics& graphics);
+    size_t bytes() const { return bytes_; }       // of its textures
 
     bool has(int part) const;
     void draw(Graphics& graphics, int part) const;
@@ -54,11 +55,12 @@ private:
     };
     void sort_cells(const Reading (&readings)[kParts], const SkinStore& store);
     void add_page(Graphics& graphics, const RoomModel& room, const Reading (&readings)[kParts], const SkinStore& store);
-    static void fill(Graphics& graphics, const RoomModel& room, const Reading (&readings)[kParts], Covers Reading::*which, Overlay& to);
+    void fill(Graphics& graphics, const RoomModel& room, const Reading (&readings)[kParts], Covers Reading::*which, Overlay& to);
     static void remove(Graphics& graphics, Overlay& overlay);
 
     std::vector<Page> pages_;
     Overlay colours_, tones_;
+    size_t bytes_ = 0;
     // While it is made
     enum Step { kSort, kPages, kColours, kOwnTones, kSteps };
     int step_ = kSort;

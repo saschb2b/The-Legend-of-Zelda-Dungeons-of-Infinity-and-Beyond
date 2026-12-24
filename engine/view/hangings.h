@@ -24,7 +24,6 @@ struct Hanging {
     uint8_t map = 0;          // RoomTiles::Map, that has its tiles
     int column = 0, row = 0;  // the upper left one, from the room's corner
     int wide = 0, tall = 0;   // pixels, as seen from the front
-    int first = 0;            // the first column of the carving that it shows, in cells
     Model model = nullptr;    // that takes its place where nothing hides a part of the wall
     uint8_t window = 0;       // RoomWindow::Style. It is no body but an opening, and windows.h has it
 

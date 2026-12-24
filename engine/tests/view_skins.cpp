@@ -17,7 +17,6 @@
 #include "view/skin_painter.h"
 #include "view/skin_store.h"
 #include "view/skin_texture.h"
-#include "view/spare_time.h"
 #include "view/thing_tiles.h"
 
 using namespace beyond;
@@ -412,27 +411,22 @@ void test_store() {
     uint32_t* texels = nullptr;
     const int ready = store.find_painted(77, texels);
     check(texels && store.is_painted(ready) && store.find_painted(77, texels) == ready && !texels, "it takes cells that somebody else has painted");
+
+    // Without two of them
+    const std::vector<uint32_t> was(store.texels(one), store.texels(one) + area);
+    const int waits = ask(kBoards, 1, 0), last = ask(kStones, 2, 0);
+    std::vector<bool> stays(static_cast<size_t>(store.count()), true);
+    stays[static_cast<size_t>(other)] = stays[static_cast<size_t>(boards)] = false;
+    const std::vector<int> now = store.keep(stays);
+    const auto number = [&](int cell) { return now[static_cast<size_t>(cell)]; };
+    check(store.count() == 5 && number(other) == SkinStore::kSquares && number(boards) == SkinStore::kSquares, "some of them can go");
+    check(ask(kStones, 0, 0) == number(one) && !patch && std::equal(was.begin(), was.end(), store.texels(number(one))), "the others are still there");
+    check(ask(kBoards, 1, 0) == number(waits) && !patch && !store.has_drawing(number(waits)) && store.shown(number(waits)) == SkinStore::kSquares, "also those that wait");
+    check(store.shown(number(last)) == number(one) && store.find_painted(77, texels) == number(ready) && !texels, "and stand in for each other");
+    store.paint(number(waits));
+    check(ask(kBoards, 0, 0) == store.count() - 1 && patch && store.shown(store.count() - 1) == number(waits), "one that is gone comes back when somebody asks for it");
     store.forget();
     check(store.count() == 1 && store.is_painted(SkinStore::kSquares), "when it forgets them the squares are still there");
-}
-
-void test_spare_time() {
-    constexpr float kWork = 1800, kMost = 8000;
-    SpareTime spare;
-    spare.add(kWork, 0.03);
-    check(spare.of(kWork, kMost) == kWork, "in a test every computer does the same before a picture");
-    spare.measure(true);
-    check(spare.of(kWork, kMost) == kWork, "and so does one that has measured nothing yet");
-    spare.add(kWork, kWork * 1.2e-6);
-    check(spare.of(kWork, kMost) == kWork, "a fast one does all of it");
-    const float once = spare.of(kWork, kMost);
-    spare.add(kWork, 2);
-    for (int i = 0; i < 25; i++) spare.add(kWork, kWork * 1.2e-6);
-    check(spare.of(kWork, kMost) == once, "one long wait is soon forgotten");
-    for (int i = 0; i < 25; i++) spare.add(kWork, kWork * 15e-6);
-    const float slow = spare.of(kWork, kMost);
-    check(slow > kMost / 16 && slow < kMost / 13, "and one that is slower does so much less");
-    check(spare.of(kWork, 100) == kWork / 6, "but always some of it");
 }
 
 }  // namespace
@@ -446,6 +440,5 @@ int main() {
     test_light();
     test_grain();
     test_store();
-    test_spare_time();
     return result();
 }

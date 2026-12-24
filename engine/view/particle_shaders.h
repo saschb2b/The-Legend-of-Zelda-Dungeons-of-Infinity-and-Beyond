@@ -24,7 +24,8 @@ void main() {
     on = ((in_TextureCoord - number * 2.0) * 2.0 - 1.0) * (how.z + 1.0);
     tint = in_Colour;
     float turn = how.w * 2.4, far = 0.36 + 0.26 * how.y;
-    if (how.x > 0.5) far = (0.41 + 0.36 * how.y) * smoothstep(1.5, 6.0, how.z);  // what bursts falls further apart, but a small puff of it is one
+    // What bursts falls further apart, but a small puff of it is one, and begins as a ball.
+    if (how.x > 0.5) far = mix(0.22 + 0.60 * how.y, 0.41 + 0.36 * how.y, smoothstep(5.0, 8.0, how.z)) * smoothstep(1.5, 6.0, how.z);
     balls = vec4(way(turn, far), way(turn + 1.9, far * 0.92));
     others = vec4(way(turn + 3.3, far * 1.08), way(turn + 4.8, far * 0.96));
 }
@@ -141,15 +142,24 @@ float blaze(vec2 at) {
     vec2 loose = (at - vec2(0.36 * sin(time * 0.37 + 2.0), 0.95 + 0.80 * turn)) * 7.0;
     return max(heat, (0.60 - 0.34 * turn) - dot(loose, loose * vec2(0.55, 0.26)));
 }
-// A column of fire turns around itself like a rope, in bright and dark strands. What rises through it tears its upper end, and as much of it
-// as `torn` says is no more on the floor.
-float column(vec2 at, float size, float torn) {
-    float time = mod(Time * 0.0625, 240.0), high = (size - at.y) / (size * 2.0), way = high * 12.5 - time * 5.2 + how.w, off = at.x / size - 0.09 * sin(way) * smoothstep(0.0, 0.25, high);
-    float licks = noise(vec2(at.x * 0.24, at.y * 0.17 + time * 1.7)) * 0.60 + noise(vec2(at.x * 0.47 + 7.0, at.y * 0.33 + time * 2.9)) * 0.40 - 0.5;
-    off /= 0.30 * smoothstep(-0.10, 0.12, high);
-    float strands = 0.5 + 0.5 * sin(way + 1.9 * off + 1.2), heat = 0.50 + 0.62 * strands * strands - 0.72 * off * off - 1.7 * smoothstep(0.70, 1.0, high) + licks * (0.5 + 1.0 * high);
-    heat -= 1.2 * (1.0 - smoothstep(0.0, 0.07, high - 0.05 * off * off));  // its foot is as round as what it stands on
-    return heat * 1.02 - 1.6 * (1.0 - smoothstep(torn - 0.25, torn + 0.02, high));
+// A column of fire: a white rope winds up through it, and between its turns it is yellow with streaks of orange. What rises through it tears
+// its edge. As much of it as `torn` says is no more on the floor, and then only the rope is left, a thin spring with a lump at each turn. How
+// much of it is there, and how hot. All of it is in pixels: also while it is low it is as wide as that.
+vec2 column(vec2 at, float size, float torn) {
+    float time = mod(Time * 0.0625, 240.0), up = size - at.y, high = up / (size * 2.0), winds = smoothstep(0.0, 0.28, torn);
+    float licks = noise(vec2(at.x * 0.30, at.y * 0.22 + time * 1.7)) * 0.5 + noise(vec2(at.x * 0.85 + 7.0, at.y * 0.70 + time * 2.9)) * 0.5 - 0.5;
+    float way = up * 0.24 - time * 5.2 + how.w, lean = 0.84 * cos(way);
+    float strand = abs(at.x - 3.5 * sin(way) * smoothstep(0.0, 9.0, up)) / sqrt(1.0 + lean * lean);
+    float off = at.x / (7.4 * smoothstep(-0.12, 0.10, high) * (1.0 - 0.20 * smoothstep(20.0, 46.0, up)));
+    // Its foot is as round as what it stands on.
+    float ends = 1.4 * smoothstep(0.82, 1.0, high) + 1.2 * (1.0 - smoothstep(-0.02, 0.10, high - 0.05 * off * off));
+    float body = max(1.0 - off * off, 1.25 - strand / 4.2) + 1.1 * licks - ends;
+    float heat = max(1.06 - 0.26 * strand, min(0.12 * strand - 0.06, 0.47)) + 0.8 * licks;
+    float turn = up * 0.42 - time * 6.0 + how.w, side = cos(turn), lump = 1.0 - side * side;
+    float alone = 1.0 - abs(at.x - 4.6 * sin(turn)) / (sqrt(1.0 + 3.73 * side * side) * max(1.7 + 2.2 * lump * lump + 3.0 * licks, 0.3));
+    body = mix(body, alone - 0.5 * ends, winds) - 1.6 * (1.0 - smoothstep(torn - 0.25, torn + 0.02, high));
+    heat = mix(heat, (0.30 + 0.40 * lump) * max(alone, 0.0) + 0.6 * licks + 0.08, winds);
+    return vec2(body, min(heat, 0.03 + 0.90 * max(body, 0.0) * max(body, 0.0)));
 }
 // Crystals of ice that have grown out of the floor so far. Each has a lighter and a darker side, a tip with the same, and a bright ridge, and
 // the one in the middle stands in front.
@@ -186,15 +196,18 @@ void main() {
         // older, the smaller they are and the further apart, and the less hot.
         float large = smoothstep(1.5, 6.0, size), wide = mix(0.92 - 0.45 * age, 0.60 - 0.34 * age, large);
         vec2 at = on / (size * mix(0.55, 0.94, smoothstep(0.0, 0.16, age)));
-        at += 0.035 * sin(at.yx * 6.0 + how.w) + 0.018 * sin(at.yx * 15.0 - how.w);
+        float rough = noise(on * 0.8 + how.w) - 0.5;  // no crease is straight
+        at += 0.045 * sin(at.yx * 6.0 + how.w) + 0.022 * sin(at.yx * 15.0 - how.w) + vec2(0.17, -0.14) * rough;
         heap = vec4(0.0, 0.0, -1.0, -1.0);
-        puff(at, wide * (1.0 - 0.45 * age * large));
+        // A small one falls into three unequal parts: five alike would be the leaves of a flower.
+        float few = (1.0 - smoothstep(4.5, 7.0, size)) * smoothstep(0.16, 0.50, age);
+        puff(at, wide * (1.0 - 0.45 * age * large - 0.35 * few * age));
         puff(at - balls.xy, wide);
-        puff(at - balls.zw, wide * 0.90);
-        puff(at - others.xy, wide * 0.96);
-        puff(at - others.zw, wide * 0.84);
-        float apart = smoothstep(0.0, 0.75, heap.z - max(heap.w, 0.0)), heat = heap.z * mix(1.0, mix(0.58, 1.0, apart), large) - 0.13 * dot(heap.xy, vec2(0.42, 0.66));
-        heat += 0.14 * (1.0 - dot(at, at)) + 0.26 * (noise(on * 0.8 + how.w) - 0.5) - 0.30 * age;
+        puff(at - balls.zw, wide * (0.90 - 0.40 * few));
+        puff(at - others.xy, wide * (0.96 + 0.14 * few));
+        puff(at - others.zw, wide * (0.84 - 0.60 * few));
+        float apart = smoothstep(0.0, 0.75, heap.z - max(heap.w, 0.0)), heat = heap.z * mix(1.0, mix(0.78, 1.16, apart), large) - 0.13 * dot(heap.xy, vec2(0.42, 0.66));
+        heat += 0.14 * (1.0 - dot(at, at)) + 0.26 * rough - 0.30 * age;
         gl_FragColor = vec4(glowing(heat), 0.96) * (tint.a * smoothstep(0.0, mix(0.50, 0.24, large), heap.z));
     } else if (shape < 2.5) {
         float heat = tongue(vec2(on.x, size - on.y) / (size * 1.45 * (1.0 - age) + 0.1), Time * 0.11 + how.w * 3.7, 0.0);
@@ -221,8 +234,14 @@ void main() {
     } else if (shape < 8.5) {
         gl_FragColor = stone(on / size, size, age * 6.2832) * tint.a;
     } else if (shape < 9.5) {
-        float heat = age < 0.002 ? blaze(vec2(on.x, size - on.y) / size) : column(on, size, age);
-        gl_FragColor = vec4(glowing(heat * heat * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, heat) * step(on.y, size));
+        bool winds = age > 0.002;
+        vec2 seen = winds ? column(on, size, age) : vec2(blaze(vec2(on.x, size - on.y) / size));
+        // A column has its edge in its own colour and a band between that and its inside, which is yellow, or pale if it is cold. Its strand is
+        // white.
+        vec3 inside = mix(vec3(0.50, 0.69, 1.0), vec3(1.0, 0.86, 0.06), step(tint.b, tint.r)), band = mix(tint.rgb, inside, 0.40);
+        vec3 rope = mix(mix(tint.rgb, band, smoothstep(0.15, 0.25, seen.y)), inside, smoothstep(0.38, 0.52, seen.y));
+        rope = mix(rope, vec3(1.0), smoothstep(0.68, 0.88, seen.y));
+        gl_FragColor = vec4(winds ? rope : glowing(seen.y * seen.y * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, seen.x) * step(on.y, size));
     } else if (shape < 10.5) {
         gl_FragColor = shard(on / size, size, age * 255.0) * tint.a;
     } else if (shape < 11.5) {

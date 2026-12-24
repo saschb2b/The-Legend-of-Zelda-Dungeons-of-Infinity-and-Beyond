@@ -32,6 +32,7 @@ uniform vec3 LightOf[3];
 uniform vec3 Ambient;
 uniform vec4 Hero;         // where he stands, and how tall he is
 uniform vec4 Below;        // the light in the depth, and how far down nothing else is to be seen
+uniform vec3 StoneAbove, StoneBelow;  // the hue of the walls on the floor he leaves, and on the next one
 uniform sampler2D Noise;
 const float kRise = 6.0, kAround = 36.0, kTurn = 0.17453293, kThick = 11.0, kWide = 58.0, kHole = 54.0;
 float chance(vec2 of) { return fract(sin(dot(of, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -110,8 +111,9 @@ void main() {
     }
     vec2 hewn_by = (rough.rg - 0.5) * 0.36 + (fine.rg - 0.5) * 0.24;
     normal = normalize(normal + across * (slope.x + hewn_by.x) + down * (slope.y + hewn_by.y));
-    // Soft spots, and in a few stones a crack.
-    vec3 stone = mix(vec3(0.50, 0.47, 0.44), vec3(0.42, 0.45, 0.47), own) * (0.80 + 0.32 * own) * (0.92 + 0.34 * (rough.g - 0.5) + 0.22 * (fine.r - 0.5)) * bright;
+    // Further down the stones are those of the next floor, one more and one less. They have soft spots, and a few of them a crack.
+    vec3 hue = mix(StoneBelow, StoneAbove, smoothstep(-0.2, 0.2, (at.z + 62.0) / 110.0 + 0.6 * (own - 0.5)));
+    vec3 stone = mix(vec3(0.50, 0.47, 0.44), vec3(0.42, 0.45, 0.47), own) * hue * (0.80 + 0.32 * own) * (0.92 + 0.34 * (rough.g - 0.5) + 0.22 * (fine.r - 0.5)) * bright;
     stone *= 1.0 - 0.40 * smoothstep(0.92, 0.99, rough.b) * step(0.72, own);
     stone *= 1.0 - 0.62 * joint;
 
@@ -130,7 +132,9 @@ void main() {
     // The deeper, the more of the light in the air one sees instead.
     float deep = clamp((Hero.z - at.z) / Below.w, 0.0, 1.0);
     seen = mix(seen, Below.rgb, 1.0 - exp(-deep * 2.6));
-    gl_FragColor = vec4(shoulder(seen) * 0.8, 0.5 + 0.5 * smoothstep(0.08, 0.5, deep));
+    // At both sides it is dark. On a wide screen the picture ends there.
+    seen *= 1.0 - 0.95 * smoothstep(62.0, 112.0, abs(at.x - Side * 4.0));
+    gl_FragColor = vec4(shoulder(seen) * 0.8, 0.5 + 0.49 * smoothstep(0.08, 0.5, deep));
 }
 )";
 

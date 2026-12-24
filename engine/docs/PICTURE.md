@@ -82,6 +82,23 @@ All shaders are written in GLSL ES 1.00, those of the game, of the additions and
 
 No shader says how fine the colours are that it gets from a texture, so the driver may choose 16 bits a number. Mesa does that on a PC, and in dark rooms, where the lighting shader multiplies them, one pixel in fifty is darker by one step. In the recordings they have 32 bits. Pictures that are compared with them therefore ask for 32 (`OpenGL::fine_colours`). For players the choice stays with the driver, because it is faster and nobody sees it.
 
+## A lost context
+
+Phones and browsers may take the OpenGL context away with everything that is in it, mostly while the game lies in the background, and give a new one later. Android's SDL says so with `SDL_RENDER_DEVICE_RESET`, a browser with `webglcontextlost` and `webglcontextrestored`. All three end up in `Window::context()`, and `App::waits_for_context` does the rest: from the loss to the first picture in the new context no step of the game runs and its sound is silent.
+
+Nobody keeps a list of what has to be made again. `Graphics` makes everything that lies on the graphics chip, so it brings everything back, and **all numbers stay as they are**. (`Screen` and `TouchPicture` have a few things of their own and simply begin anew.) Where a context can be lost, `Graphics` keeps a copy of every pixel and every corner that it is given (`keep_copies`). A texture, a mesh or a program is made again when somebody draws with it: so a room that nobody sees costs nothing then, and the first picture has only what it needs. On other systems there are no copies.
+
+What was *painted* on the graphics chip has no such copy:
+
+- **Canvases** of the engine are there again with nothing on them. Who keeps something there for more than one picture asks `is_blank` before he uses it. That is the question that he asks at the beginning anyway, so there is nothing else to think of. If somebody forgets it, `log.txt` says "something is drawn with a surface of 512 x 512 that has lost its picture with the context".
+- **Surfaces of scripts** are gone, and `surface_exists` says so, as in GameMaker. A script that keeps one asks that every time.
+- **Sprites that scripts have made of surfaces** come back as they were, because nobody makes them twice (`Fate::kSaved`). Their pictures are read when the program leaves the display, and one of them every half second if there is a new one, for a loss that nobody has announced.
+- **The pages of the game file** are read from the file again. A copy of them would be 20 MB.
+
+The shaders of the last pictures are translated before the game goes on, all others on the side as at the start. Rooms that wait may take half of the memory that they have elsewhere, because there are two of everything.
+
+`--lose N` does all of this on a PC, `tools/lost.py` compares the pictures after it with those of a game that has lost nothing, and `test_draw_lost` tries each kind of thing by itself.
+
 ## Speed
 
 The game was slow on handhelds. The lighting shader (`shd_PixelRender`) adds up the lights in use, up to 48, for every pixel of every layer, and the script calls set about 20 uniforms for each. So:

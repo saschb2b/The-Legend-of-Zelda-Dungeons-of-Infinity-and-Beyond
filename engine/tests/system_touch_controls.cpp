@@ -205,6 +205,31 @@ void check_first_touch() {
     check(!touch.shown(), "if they were there before");
 }
 
+// Where the game waits for nothing but a tap, that may be anywhere.
+void check_beside() {
+    Rig rig;
+    Controls fresh;
+    fresh.set_screen(kPhone);
+    const Place a = middle_of(fresh, Controls::kA);
+    fresh.down(1, a.x, a.y);
+    check(fresh.take().beside, "the finger that brings the buttons up lies on none");
+    check(!fresh.take().beside, "it came only once");
+    fresh.down(1, a.x, a.y);
+    check(!fresh.take().beside, "the next one lies on A");
+    check(!fresh.down(2, 1170, 540) && !fresh.move(2, a.x, a.y), "one in the middle of the picture");
+    const Controls::Held held = fresh.take();
+    check(held.beside && held.now == kBits[Controls::kA] && held.begun == 0, "it does not matter where it goes, nor what the others hold");
+    check(!fresh.move(2, 1170, 540) && !fresh.up(2) && !fresh.take().beside, "nor that it leaves");
+
+    rig.touch.set_aside(Controls::kStart);
+    rig.touch.pieces(0);
+    check(!rig.down(1, Controls::kStart) && rig.touch.take().beside, "where a button was set aside there is none");
+    rig.touch.set_controller(true);
+    check(!rig.down(2, Controls::kA), "with a controller there are none at all");
+    rig.touch.set_controller(true);
+    check(rig.touch.take().beside, "also if somebody says again that it is there");
+}
+
 void check_buttons() {
     Rig rig;
     for (int control = 0; control < Controls::kPad; control++) {
@@ -677,6 +702,7 @@ int main() {
     check_all_places();
     check_places_of_website();
     check_first_touch();
+    check_beside();
     check_buttons();
     check_pad();
     check_lost_releases();

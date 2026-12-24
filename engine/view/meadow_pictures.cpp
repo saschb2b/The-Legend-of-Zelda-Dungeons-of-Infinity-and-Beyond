@@ -83,8 +83,8 @@ MeadowCard MeadowPictures::card(int number) {
         const int which = number - kMushroom;
         card.kind = MeadowCard::kMushroom;
         card.count = std::max(which, 1);
-        card.wide = which < 2 ? 1.7 : 3.2;
-        card.high = which < 2 ? 3.3 : 6.5;
+        card.wide = which < 2 ? 1.7 : 3.6;
+        card.high = which < 2 ? 3.3 : 8.2;
         card.hue = which == 0 ? 0.2 : 0.8;
     } else if (number >= kPebble && number < kStump) {
         const bool moss = number >= kMoss;

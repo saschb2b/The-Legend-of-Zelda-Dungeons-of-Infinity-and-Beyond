@@ -207,15 +207,14 @@ bool TouchControls::down(int64_t finger, float x, float y) {
     up(finger);  // if the end of its last touch got lost
     const bool seen = shown();
     show();
-    if (!shown()) return false;
-    if (!seen) return true;
-    for (int control = 0; control < kControls; control++) {
+    for (int control = 0; seen && control < kControls; control++) {
         if (is_aside(control) || !shapes_[control].contains(x, y)) continue;
         fingers_.push_back({finger, control == kPad, 0});
         point(fingers_.back(), x, y);
         return true;
     }
-    return false;
+    beside_ = true;
+    return shown() && !seen;
 }
 
 bool TouchControls::move(int64_t finger, float x, float y) {
@@ -287,8 +286,9 @@ void TouchControls::take_aside() {
 }
 
 TouchControls::Held TouchControls::take() {
-    const Held held{held_, begun_};
+    const Held held{held_, begun_, beside_};
     begun_ = 0;
+    beside_ = false;
     return held;
 }
 

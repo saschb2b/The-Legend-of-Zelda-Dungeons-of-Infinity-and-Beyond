@@ -145,8 +145,8 @@ bool Effects::watch_great_fairy(Sight& sight) {
     const Colour& colour = is_queen ? kGreen : kPale;
     Particle middle = part_of(sight, 0, -0.2f);
     middle.depth.row = kBehind;
-    show_light(middle, is_queen ? 40 : 28, colour, 0.22f * there);
-    show_pool(middle, is_queen ? 46 : 34, colour, 0.14f * there);
+    show_light(middle, is_queen ? 38 : 26, colour, 0.08f * there);
+    if (is_queen) show_pool(middle, 44, colour, 0.08f * there);  // the other one hovers over water, which mirrors her light by itself
     if (chance() > there || !now(sight, is_queen ? 3 : 4)) return true;
     Particle mote = part_of(sight, around(0, 1.3f), around(-0.3f, 0.8f));
     mote.up = is_queen ? between(0.05f, 0.35f) : -between(0.08f, 0.22f);

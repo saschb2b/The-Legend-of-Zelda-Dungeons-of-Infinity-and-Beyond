@@ -51,7 +51,7 @@ public:
         double veil = 0;                       // and how much of them is before the camera
         double first = 0.2, last = 1;          // the rows that are sharp
         double blur = 0.5;                     // how much the others are not
-        double swift = 0;                      // whether everything flies by
+        double swift = 0;                      // whether nobody looks closely, because everything flies by or the menu lies over it
         double time = 0;                       // in steps
     };
 
@@ -68,7 +68,7 @@ public:
     static double unit_of(const Size& window) { return std::min(window.width / 400.0, window.height / 300.0); }  // its pixels for one of the game's menus
     bool is_open() const { return is_open_; }
     bool is_ready() const { return is_ready_; }  // whether nothing is missing any more
-    bool has_picture() const { return canvas_ != 0; }  // the last one stays while something is made anew
+    bool has_picture() const { return canvas_ && !graphics_.is_blank(canvas_); }  // the last one stays while something is made anew
     const KeptFloor& kept() const { return kept_; }
     const RoomModels& rooms() const { return rooms_; }
     const Scene& scene() const { return scene_; }

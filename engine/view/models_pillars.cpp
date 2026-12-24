@@ -149,41 +149,44 @@ void add_pearl(Modeller& to) {
     to.rod(edge, mid);
 }
 
-// Six even sides, from its left over its front to its right
-Vector on_six(double across, double radius, double y, double z) {
-    const double at = across * 3;
-    const int side = at >= 3 ? 2 : static_cast<int>(at);
-    const double part = at - side, from = kPi * (1 - side / 3.0), until = from - kPi / 3;
-    return {kMiddle + radius * (std::cos(from) * (1 - part) + std::cos(until) * part), y + radius * (std::sin(from) * (1 - part) + std::sin(until) * part), z};
-}
-
-// A pale crystal that grows out of polished black stone
+// A block of pale crystal that stands with one edge to the front. A collar with four tongues holds it on ribs of black stone.
 void add_crystal(Modeller& to) {
-    const Paint black{0, 16, Matter::kMarble}, shade{1, 23, Matter::kMarble}, claw{2, 24, Matter::kMarble}, body{3, 13, Matter::kCrystal, 0.62}, light{3, 13, Matter::kCrystal, 0.8};
-    constexpr double kDown = 24;
-    add_footing(to, 1, black);
-    const auto sides = [&](std::initializer_list<Modeller::Ring> rings, const Paint& paint) {
-        const std::vector<Modeller::Ring> all(rings);
-        const int rows = static_cast<int>(all.size()) - 1;
-        to.mantle(3, rows, paint, [&](double across, double above) {
-            const Modeller::Ring& ring = all[static_cast<size_t>(std::lround(above * rows))];
-            return on_six(across, ring.radius, kDown, ring.z);
-        });
+    const Paint black{7, 29, Matter::kStone, 0.4}, grey{2, 27}, olive{1, 16, Matter::kStone, 0.92}, tan{3, 12, Matter::kCrystal, 0.94, 0.7}, pale{7, 4, Matter::kCrystal, 0.98}, edge{3, 12, Matter::kStone, 0.98};
+    constexpr double kDown = 24, kDeep = 0.9, kHigh = 30, kCollar = 20.4;
+    // On one of the two sides that one sees: from the edge in front to the one beside, so far out and so high
+    const auto on_side = [&](double side, double part, double radius, double z) { return Vector{kMiddle + side * radius * part, kDown + radius * kDeep * (1 - part), z}; };
+    const auto add_layer = [&](double radius, double from, double until, double round, const Paint& paint) {
+        to.plate({{kMiddle, kDown - radius * kDeep}, {kMiddle + radius, kDown}, {kMiddle, kDown + radius * kDeep}, {kMiddle - radius, kDown}}, {kMiddle, kDown}, from, until, round, paint);
     };
-    sides({{7.6, 0.6}, {7.8, 1.6}, {6.6, 2.4}, {5.6, 5}, {6.4, 7.6}, {7, 8.6}, {4, 9.2}}, shade);
-    sides({{3.4, 7}, {5.8, 13}, {6.2, 17}, {0.05, 27.6}}, body);
-    for (int side = 1; side < 3; side++) {
-        const double across = side / 3.0;
-        to.rod({{on_six(across, 3.5, kDown, 7.4), 0.12}, {on_six(across, 5.8, kDown, 13), 0.2}, {on_six(across, 6.2, kDown, 17), 0.22}, {on_six(across, 0.1, kDown, 27.4), 0.12}}, light);
+    add_footing(to, 1, black);
+    for (int i = 0; i < 3; i++) {
+        const double low = 0.8 + i * 3;
+        add_layer(7.2, low, low + 1.2, 0.1, black);
+        add_layer(8 - i * 0.15, low + 1, low + 3, 0.8, grey);
     }
-    to.rod({{on_six(0.05, 6.2, kDown, 17), 0.05}, {on_six(1 / 3.0, 6.2, kDown, 17), 0.22}, {on_six(2 / 3.0, 6.2, kDown, 17), 0.22}, {on_six(0.95, 6.2, kDown, 17), 0.05}}, light);
-    // Pointed leaves of stone hold it.
-    for (const double across : {0.02, 0.98, 0.5 / 3, 2.5 / 3, 0.5}) {
-        const Vector low = on_six(across, 6.2, kDown, 7.6), high = on_six(across, 7, kDown, 14.4);
-        const double x = low.x - kMiddle, y = low.y - kDown, far = std::hypot(x, y);
-        const Vector aside{-y / far, x / far, 0};
-        to.rod({{low, 1.9}, {low * 0.6 + high * 0.4, 1.5}, {high, 0.2}}, black);
-        to.rod({{low + aside * 0.2 + Vector{0, 0.9, 0.6}, 0.5}, {high + Vector{0, 0.3, 0}, 0.2}}, claw);
+    add_layer(6.9, 9.6, kCollar - 2.6, 0.1, black);
+    for (const double side : {-1.0, 1.0}) {
+        struct Tongue {
+            double from, until, low;
+        };
+        for (const Tongue& tongue : {Tongue{0.7, 0.98, 11.4}, Tongue{0.08, 0.5, 10.2}}) {
+            const auto place = [&](double across, double above) {
+                const double narrow = 0.16 * (1 - above) * (1 - above), part = tongue.from + (tongue.until - tongue.from) * (narrow + across * (1 - 2 * narrow));
+                return on_side(side, side < 0 ? tongue.until + tongue.from - part : part, 7.7 - 0.5 * (1 - above), tongue.low + (kCollar - 2.8 - tongue.low) * above);
+            };
+            to.mantle(2, 3, olive, place);
+            to.rod({{place(side < 0 ? 0.9 : 0.1, 0.12) + Vector{0, 0.4, 0}, 0.2}, {place(side < 0 ? 0.94 : 0.06, 0.6) + Vector{0, 0.4, 0}, 0.36}, {place(side < 0 ? 0.94 : 0.06, 0.98) + Vector{0, 0.4, 0}, 0.36}}, edge);
+        }
+    }
+    add_layer(8.1, kCollar - 3.2, kCollar, 0.8, olive);
+    for (const double side : {-1.0, 1.0}) to.rod({{on_side(side, 0.99, 7.9, kCollar - 0.2), 0.36}, {on_side(side, 0.01, 7.9, kCollar - 0.2), 0.36}}, edge);
+    add_layer(7.3, kCollar - 0.4, kCollar + 0.1, 0.1, black);
+    // Its sides are dull but for a band below its top, and that shines within dull edges.
+    add_layer(6.8, kCollar - 0.2, kHigh, 0.5, tan);
+    add_layer(6.4, kHigh - 0.3, kHigh + 0.2, 0.2, pale);
+    for (const double side : {-1.0, 1.0}) {
+        to.rod({{on_side(side, 0.97, 6.8, kHigh - 1.7), 0.3}, {on_side(side, 0.6, 6.8, kHigh - 1.8), 0.5}, {on_side(side, 0.05, 6.8, kHigh - 1.7), 0.3}}, pale);
+        to.rod({{on_side(side, 0.99, 6.8, kHigh), 0.32}, {on_side(side, 0.01, 6.8, kHigh), 0.32}}, olive);
     }
 }
 

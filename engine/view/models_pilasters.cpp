@@ -89,7 +89,8 @@ struct Builder {
         }
     }
     // What it carries: a slab before the wall's rim, with a panel that lies in a border, or a stone that goes on from that rim.
-    void head(double low, double wide, double deep) const {
+    // `out`: how far a free one stands out before the pillar's middle
+    void head(double low, double wide, double deep, double out = 6) const {
         const Paint &border = tones.edge, &panel = tones.panel;
         if (!whole) {
             to.pillar(kMiddle, kBehind, edged, {{low - 1.2, wide - 1.4, deep - 1.4}, {low, wide - 0.2, deep - 0.2}, {low + 0.5, wide, deep}, {kTop - 1, wide, deep}}, border);
@@ -99,14 +100,15 @@ struct Builder {
             return;
         }
         // Its capital has the stone of the shaft. Behind that lies a stone of the crown, which is higher, or the pale edge of that goes on.
-        constexpr double kHalf = 5.6, kCrown = 5;
+        constexpr double kCrown = 5;
+        const double half = out < 6 ? 4.8 : 5.6;
         const auto back = [&](double z) { return -place.lean * z / kRim; };
-        const double left = kMiddle - kHalf, right = kMiddle + kHalf;
+        const double left = kMiddle - half, right = kMiddle + half;
         if (!pale) to.block({left - 1, back(kRim) - 1, kTop - 1}, {right + 1, back(kRim) + kCrown, kRim}, 1.2, tones.rim);
         if (smooth || pale) {
             // It is round before the wall, and has a light edge.
             const auto slab = [&](double from, double till, double less, double soft, const Paint& paint) {
-                const double front = before + 6 - less, cut = 3.4;
+                const double front = before + out - less, cut = std::min(3.4, out);
                 const Outline outline{{right - less, back(kTop)}, {right - less, front - cut}, {right - less - cut, front}, {left + less + cut, front}, {left + less, front - cut}, {left + less, back(kTop)}};
                 to.plate(to.is_fine() ? softened(outline, 1) : outline, {kMiddle, front - 7}, from, till, soft, paint);
             };
@@ -158,16 +160,16 @@ void add_beast(const Builder& with) {
     with.ring(2.8, 4.4, 6.2, tones.shade);
     with.body(with.edged, {{4.2, 4.4, 3.6}, {13, 5, 4}, {24, 7, 5}}, tones.shade);
     // From its snout to its forehead
-    to.pillar(kMiddle, with.before, front, {{6.4, 0.9, 5.2}, {7.4, 1.9, 6.2}, {11, 2.6, 6.8}, {14.4, 3.4, 7.2}, {17.2, 5.2, 7}, {20.4, 6, 6.6}, {23.4, 5.6, 6}, {25, 4.4, 5}}, tones.light);
+    to.pillar(kMiddle, with.before + 2.6, front, {{6.4, 0.9, 2.6}, {7.4, 1.9, 3.6}, {11, 2.6, 4.2}, {14.4, 3.4, 4.6}, {17.2, 5.2, 4.4}, {20.4, 6, 4}, {23.4, 5.6, 3.4}, {25, 4.4, 2.4}}, tones.light);
     for (const double side : {-1.0, 1.0}) {
-        to.ball({kMiddle + side * 3.1, with.before + 6, 17.8}, {1.7, 1.2, 1.5}, tones.dark);
-        to.ball({kMiddle + side * 0.8, with.before + 6.9, 9}, {0.45, 0.5, 1.1}, tones.dark);
-        to.rod({{{kMiddle + side * 2.2, with.before + 6.6, 20}, 0.5}, {{kMiddle + side * 4.8, with.before + 5.8, 21.2}, 0.8}, {{kMiddle + side * 6.2, with.before + 4.6, 20.6}, 0.4}}, tones.light);
+        to.ball({kMiddle + side * 3.2, with.before + 5, 17.4}, {1.8, 1.2, 1.7}, tones.dark);
+        to.ball({kMiddle + side * 0.8, with.before + 6.4, 9}, {0.45, 0.5, 1.1}, tones.dark);
+        to.rod({{{kMiddle + side * 1.4, with.before + 6.8, 18.6}, 0.6}, {{kMiddle + side * 3.6, with.before + 6.2, 20}, 1}, {{kMiddle + side * 5.8, with.before + 4.6, 20.2}, 0.6}}, tones.light);
     }
-    with.head(25.6, 7.2, 5.2);
+    with.head(25.6, 7.2, 5.2, 2.4);  // it hides nothing of the skull
     for (const double side : {-1.0, 1.0}) {
-        to.rod({{{kMiddle + side * 4.4, with.before + 4.6, 22.8}, 1.7}, {{kMiddle + side * 7.4, with.before + 5.2, 23.4}, 1.4}, {{kMiddle + side * 9, with.before + 6.4, 26.4}, 0.9},
-                {{kMiddle + side * 8.4, with.before + 7.4, 29.6}, 0.35}}, tones.bright);
+        to.rod({{{kMiddle + side * 4, with.before + 4.4, 22.8}, 2}, {{kMiddle + side * 7.2, with.before + 5, 23}, 1.7}, {{kMiddle + side * 9.2, with.before + 6.2, 25.6}, 1.1},
+                {{kMiddle + side * 8.8, with.before + 7.2, 28.8}, 0.35}}, tones.bright);
     }
 }
 

@@ -27,11 +27,13 @@ constexpr int kSize = 32, kRoof = 2, kDeep = 3;  // tiles: a room, the ceiling a
 constexpr int kMiddle = 14;                      // where something is on every wall
 
 uint32_t tile(int column, int row, uint32_t turned = 0) { return static_cast<uint32_t>(row * Sheet::kColumns + column) | turned; }
-int top_of(int kind) { return 4 + 6 * kind; }
+// Where the sheet has the walls of a kind. Those of the last floor lie apart from the others.
+int top_of(int kind) { return kind == kLastWalls ? 88 : 4 + 6 * kind; }
+int left_of(int kind) { return kind == kLastWalls ? 118 : 0; }
 
 // The straight pieces of the walls of a kind, as the sheet has them, `deep` tiles from their outer edge
 uint32_t wall_tile(int kind, bool lower, int column, int row, int deep) {
-    const int top = top_of(kind), left = lower ? 17 : 0, last = kSize - 1;
+    const int top = top_of(kind), left = left_of(kind) + (lower ? 17 : 0), last = kSize - 1;
     const int beside = std::min(column, last - column), above = std::min(row, last - row);
     if (above <= beside && row < kSize / 2) return tile(6 + left + column % 2, top + deep);
     if (above <= beside) return tile(9 + left + column % 2, top + 4 - deep);
@@ -46,9 +48,9 @@ Room make_room(int kind, bool two) {
     for (int row = 0; row < kSize; row++) {
         for (int column = 0; column < kSize; column++) {
             const int deep = std::min({column, row, kSize - 1 - column, kSize - 1 - row});
-            const uint32_t floor = tile(44, top_of(kind));
+            const uint32_t floor = tile(44, top_of(std::min(kind, kFloorKinds - 1)));
             if (deep < kRoof) {
-                room.at(Map::kCeiling, column, row) = tile(8, top_of(kind) + 2);
+                room.at(Map::kCeiling, column, row) = tile(left_of(kind) + 8, top_of(kind) + 2);
             } else if (deep < kRoof + kDeep) {
                 room.at(Map::kWalls, column, row) = wall_tile(kind, false, column, row, deep - kRoof);
             }
@@ -117,9 +119,10 @@ double find_reach(const Relief& relief, double floor, int deep) {
 void test_walls() {
     constexpr double kMostReach = 3.5;
     constexpr size_t kMostQuads = 9000;
-    for (int kind = 0; kind < kFloorKinds; kind++) {
+    for (int kind = 0; kind < kWallKinds; kind++) {
         if (!wall_style(kind, WallPart::kUpper).count) continue;
         for (const bool two : {false, true}) {
+            if (two && kind == kLastWalls) continue;  // it has no lower ones
             const std::string name = "kind " + std::to_string(kind) + (two ? " with two floors" : "");
             const Room room = make_room(kind, two);
             const Built built(room), again(room);
@@ -267,7 +270,8 @@ void test_places_on_stones() {
         const bool smooth = wall_roughness(kind) < 1;
         const Built built(make_room(kind, false));
         bool good = true;
-        std::map<int, std::set<int>> joints;  // tenths of pixels along the northern wall, by the height of their row
+        const WallStyle style = wall_style(kind, WallPart::kUpper);
+        std::map<int, std::set<int>> joints;  // tenths of pixels along the northern wall, by the number of their course
         for (const Relief::Part& part : built.relief.parts) {
             if (part.layer != Relief::kSteep || part.pass != Relief::kUpper) continue;
             for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
@@ -276,13 +280,15 @@ void test_places_on_stones() {
                 const float across = corner.u - std::floor(corner.u), up = corner.v - std::floor(corner.v);
                 good = good && across > 0.01f && across < 0.99f && up > 0.01f && up < 0.99f;
                 const bool looks_south = (corner.colour >> 8 & 0xff) > 0xc0;
-                if (looks_south && corner.y < static_cast<float>((kRoof + kDeep + 1) * kTile) && across < 0.06f && up < 0.06f) {
-                    joints[static_cast<int>(std::lround(corner.z))].insert(static_cast<int>(std::lround(corner.x * 10)));
-                }
+                if (!looks_south || corner.y > static_cast<float>((kRoof + kDeep + 1) * kTile) || across > 0.06f || up > 0.45f) continue;
+                constexpr double kBit = 1.5;  // a stone may begin a little below its course
+                int course = 0;
+                while (course + 1 < style.count && style.courses[course].high * kWallHeight < static_cast<double>(corner.z) + kBit) course++;
+                joints[course].insert(static_cast<int>(std::lround(corner.x * 10)));
             }
         }
         int least = 100000, most = 0;
-        for (const auto& [height, row] : joints) {
+        for (const auto& [course, row] : joints) {
             for (auto at = row.begin(); at != row.end() && std::next(at) != row.end(); ++at) {
                 const int length = *std::next(at) - *at;
                 if (length > 40) least = std::min(least, length), most = std::max(most, length);
@@ -325,9 +331,9 @@ void test_what_hangs() {
 
 // Corners of the northern wall between two heights that are on stones of the wall
 template <typename Take>
-void each_of_north(const Relief& relief, double low, double high, const Take& take) {
+void each_of_north(const Relief& relief, double low, double high, const Take& take, Relief::Pass pass = Relief::kUpper) {
     for (const Relief::Part& part : relief.parts) {
-        if (part.layer != Relief::kSteep || part.pass != Relief::kUpper) continue;
+        if (part.layer != Relief::kSteep || part.pass != pass) continue;
         for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
             const Corner& corner = relief.corners[i];
             if (corner.u >= WallCourses::kPlain && corner.y < (kRoof + kDeep + 1) * kTile && corner.z >= static_cast<float>(low) && corner.z <= static_cast<float>(high)) take(corner);
@@ -375,10 +381,73 @@ void test_eyes() {
     }
 }
 
+// In the crown of Moldorm's walls one rock follows the other. The light face of each lies on the wall's top, and its point hangs over the room.
+void test_peaks() {
+    constexpr int kKind = 10;
+    constexpr double kRock = 16, kHigh = kWallHeight, kFrom = (kRoof + kDeep + 1) * kTile, kTo = kSize * kTile - kFrom;  // those beside a corner are cut
+    constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5);
+    const Built built(make_room(kKind, false));
+    const float pale = static_cast<float>(kRoof * kTile + tone_place(kKind, false, 4).down);
+    std::vector<double> points, faces;
+    each_of_north(built.relief, kHigh, kHigh + 3, [&](const Corner& corner) {
+        const double x = static_cast<double>(corner.x);
+        if (x > kFrom && x < kTo && std::fmod(std::floor(corner.v), Relief::kMatter) == pale) points.push_back(x);
+    });
+    each_of_north(built.relief, kHigh + 1.5, kHigh + 3, [&](const Corner& corner) {
+        if (static_cast<int>(corner.colour >> 24) == kLit && corner.u - std::floor(corner.u) > 0.05f) faces.push_back(static_cast<double>(corner.x));
+    }, Relief::kRoof);
+    std::sort(points.begin(), points.end());
+    const auto is_beside = [&](double point, double side) { return std::any_of(faces.begin(), faces.end(), [&](double end) { return (end - point) * side > 3 && (end - point) * side < kRock * 0.7; }); };
+    int rocks = 0, whole = 0;
+    double before = -kRock;
+    for (const double point : points) {
+        if (point - before > kRock / 4) rocks++, whole += is_beside(point, -1) && is_beside(point, 1);
+        before = point;
+    }
+    check(rocks > (kTo - kFrom) / kRock - 1 && whole == rocks, "the crown of Moldorm has " + std::to_string(rocks) + " rocks with a point, " + std::to_string(whole) + " have a light face on the wall's top");
+}
+
+// Pebbles are as round above as below, so their upper faces fall away towards their ends.
+void test_pebbles() {
+    for (const int kind : {3, 9, 10}) {
+        const Built built(make_room(kind, true));
+        double middle = 0, ends = 0;
+        int middles = 0, last = 0;
+        for (const Relief::Part& part : built.relief.parts) {
+            if (part.layer != Relief::kSteep || part.pass != Relief::kLower) continue;
+            for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
+                const Corner& corner = built.relief.corners[i];
+                const float across = corner.u - std::floor(corner.u), up = corner.v - std::floor(corner.v);
+                if (corner.u < WallCourses::kPlain || up < 0.49f) continue;
+                if (across < 0.05f) ends += static_cast<double>(corner.z), last++;
+                else if (across < 0.95f) middle += static_cast<double>(corner.z), middles++;
+            }
+        }
+        const double falls = middles && last ? middle / middles - ends / last : 0;
+        check(falls > 0.8, "the upper face of a pebble of kind " + std::to_string(kind) + " falls by " + std::to_string(falls));
+    }
+}
+
+// The large stones of the catacombs and of Lanmola's walls are round.
+void test_boulders() {
+    for (const int kind : {3, 6}) {
+        const Built built(make_room(kind, false));
+        double middle = 0, ends = 0;
+        int middles = 0, last = 0;
+        each_of_north(built.relief, 0.5 * kWallHeight, 0.72 * kWallHeight, [&](const Corner& corner) {
+            const float across = corner.u - std::floor(corner.u);
+            if (across > 0.35f && across < 0.65f) middle += static_cast<double>(corner.y), middles++;
+            if (across < 0.05f) ends += static_cast<double>(corner.y), last++;
+        });
+        const double round = middles && last ? middle / middles - ends / last : 0;
+        check(round > 1.5, "the middle of a stone of kind " + std::to_string(kind) + " stands out by " + std::to_string(round));
+    }
+}
+
 // A thin pale line runs around the whole room, along the outer edge of its walls (WallCourses::kOnEdge).
 void test_outline() {
     constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kFrom = (kRoof + 1) * kTile, kTo = kSize * kTile - kFrom;  // within its corners
-    for (int kind = 0; kind < kFloorKinds; kind++) {
+    for (int kind = 0; kind < kWallKinds; kind++) {
         if (!wall_style(kind, WallPart::kUpper).count) continue;
         const Built built(make_room(kind, false));
         std::vector<uint8_t> found[4];
@@ -431,6 +500,9 @@ int main() {
     test_places_on_stones();
     test_what_hangs();
     test_eyes();
+    test_peaks();
+    test_boulders();
+    test_pebbles();
     test_outline();
     test_worked_stone();
     return result();

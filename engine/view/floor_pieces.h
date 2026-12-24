@@ -6,8 +6,10 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "draw/graphics.h"
+#include "view/grit.h"
 #include "view/ground_styles.h"
 
 namespace beyond {
@@ -18,22 +20,31 @@ struct FloorPiece {
     Rectangle part;                        // of the engine's room
 };
 
+class GroundPainter;
+
 class FloorPieces {
 public:
-    explicit FloorPieces(Graphics& graphics) : graphics_(graphics) {}
+    // The noise of the floors around them
+    FloorPieces(Graphics& graphics, const Grit& grit);
+    ~FloorPieces();
     void open(bool is_full);
+    // Paints a portion of them. False if they are all there. The first floors have none, so there is time for it.
+    bool prepare();
     void close();
 
     // On a flat picture, whose view shows the coordinates of the room.
-    void lay(const FloorPiece& piece) const;
+    void lay(const FloorPiece& piece);
     // The same place on the canvas with the skins. False if there are none.
     bool draw_skin(int kind, const Rectangle& part) const;
 
 private:
+    void take_pictures();
     // Draws every square of the part with this one of a texture that has so many side by side and below each other.
     void fill(int texture, const Rectangle& part, int column, int row, int columns, int rows, float gone, bool is_across) const;
 
     Graphics& graphics_;
+    const Grit& grit_;
+    std::unique_ptr<GroundPainter> painter_;  // as long as it is not through
     int pictures_ = 0, skins_ = 0;         // textures
     bool is_full_ = false;
 };

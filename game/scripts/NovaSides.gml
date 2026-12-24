@@ -64,7 +64,8 @@ function NovaSides_TakeLight(upright) {
 }
 
 // The picture throws its light on the black beside it, or above and below it. It begins as bright as the picture and gets dark from there,
-// black at the edge of the window. Mist at the edges has run out into black before, and then there is no light either
+// black at the edge of the window. Mist at the edges has run out into black before, and then there is no light either, nor beside a picture that
+// has gone dark: what follows slowly would stay there without it
 function NovaSides_Light(layout) {
     var beside = layout.world_left;
     var above = layout.world_top;
@@ -78,7 +79,7 @@ function NovaSides_Light(layout) {
     var bottom = layout.world_top + layout.world_height;
     var full_w = layout.screen_width;
     var full_h = layout.screen_height;
-    var clear = merge_color(c_white, c_black, NovaUI_Ease(NovaHD_Mist() / 0.3));
+    var clear = merge_color(c_black, c_white, NovaHD_LightBeside(upright));
     if (upright) {
         draw_surface_part_ext(light, 0.5, 0.5, 1, 13, 0, 0, beside, full_h / 13, clear, 1);
         draw_surface_part_ext(light, 2.5, 0.5, 1, 13, right, 0, full_w - right, full_h / 13, clear, 1);

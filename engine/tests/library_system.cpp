@@ -146,6 +146,13 @@ void try_keys_and_pointer(TestEngine& test) {
     test.call("NovaTouch_SetAside", {static_cast<int>(TouchControls::kStart)});
     test.call("NovaTouch_SetAside", {10});
     check(!shows_start(0) && !shows_start(1) && shows_start(2), "NovaTouch_SetAside hides a button, and it comes back by itself");
+    check_value(test.call("NovaTouch_Tapped"), false, "nobody has tapped");
+    test.input.add_fingers({{1, 1170, 540, 2}});
+    test.input.begin_step(1);
+    check_value(test.call("NovaTouch_Tapped"), true, "a finger beside the buttons");
+    test.input.add_fingers({});
+    test.input.begin_step(2);
+    check_value(test.call("NovaTouch_Tapped"), false, "it comes in one step only");
     test.input.touch.hide();
 }
 
@@ -239,6 +246,22 @@ void try_device(TestEngine& test, const std::string& folder) {
     check(copied.find("The forest: 50 pictures a second, the slowest took 20 ms") != copied.npos, "it has the places");
     check(copied.size() < 51000 && copied.find("log.txt:\n") != copied.npos, "only the end of a long log: " + std::to_string(copied.size()));
     if (!name.empty()) check(copied.find("in /media/~/stick\n??\n") != copied.npos, "nobody's name is in it: " + copied.substr(copied.size() - 60));
+
+    // The start before did not end by itself
+    const auto log_before = [&] {
+        const Value now = test.call("beyond_device");
+        const Value* const there = now.structure() ? now.structure()->find("log_before") : nullptr;
+        return there ? *there : Value();
+    };
+    check_value(log_before(), false, "there is one log");
+    const std::string before = folder + "/log-before.txt", last = "Floor 9";
+    check(write_quickly(before, {reinterpret_cast<const uint8_t*>(last.data()), last.size()}, error), "another log: " + error);
+    test.options.log_before = before;
+    check_value(log_before(), true, "there are two");
+    check_value(test.call("beyond_copy_device"), true, "both are copied");
+    const std::string both = clipboard(), title = "\nThe start before did not end by itself. Its log, log-before.txt:\n";
+    check(both == copied + title + last, "the newer one first: " + both.substr(copied.size()));
+    test.options.log_before.clear();
     SDL_VideoQuit();
 }
 
