@@ -5,6 +5,7 @@
 //   Draft         the new adventure that is being set up
 
 function NovaMenu_Init() {
+    global.NovaFlown = false;
     NovaFigures_Dress(-1, 0);
     Page = "home";
     Focus = 0;
@@ -184,8 +185,8 @@ function NovaMenu_Shown() {
 function NovaMenu_Step(close) {
     if (Transition < 36) Transition++;
     NovaMenuPlace_Step();
-    // As long as the camera is on its way from the title, so is the place out of focus behind a page
-    if (PlaceFrom != undefined && PlaceTime <= NovaMenuPlace_Swing) NovaUI_FreeBackdrop();
+    // As long as the place comes out of the dark, so does what is seen of it behind a page
+    if (PlaceDark > 0 && PlaceSeen <= 50) NovaUI_FreeBackdrop();
     if (Dissolving != undefined) return;
     var before = NovaMenu_Shown();
     NovaMenu_Play(close);

@@ -24,7 +24,7 @@ void add_fringe(const GroundPlace& here, const GroundStyle& style, GroundTexel& 
 constexpr int kKerbPieces = 3;
 // Which of them the game's drawing shows with this colour, red in the lowest byte
 uint8_t kerb_piece(int area, uint32_t drawn);
-// `votes` is how much of each lies around that place.
-GroundTexel shade_kerb(const GroundPlace& here, int area, const float (&votes)[kKerbPieces]);
+// `votes` is how much of each lies around that place. On the lower floor it is darker, as in the game.
+GroundTexel shade_kerb(const GroundPlace& here, int area, bool lower, const float (&votes)[kKerbPieces]);
 
 }  // namespace beyond

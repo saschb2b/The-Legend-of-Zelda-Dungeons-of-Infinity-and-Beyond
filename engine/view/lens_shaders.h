@@ -114,6 +114,7 @@ attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 uniform vec4 Look;
 uniform vec4 Haze;
+uniform float Frame;    // Whoever looks along a way through trees sees the nearest ones as a dark frame at both sides of it.
 varying vec2 place;
 varying vec3 slow;      // how much haze lies there, how much light the corners keep, and how blurred a row of the picture is
 void main() {
@@ -121,6 +122,7 @@ void main() {
     place = in_TextureCoord;
     vec2 edge = place - 0.5;
     slow = vec3((1.0 - smoothstep(0.0, 0.45, place.y)) * Haze.a, 1.0 - Look.y * smoothstep(0.12, 0.52, dot(edge, edge) * 1.15), blurred(place.y));
+    slow.y *= 1.0 - Frame * smoothstep(0.42, 1.0, place.y) * smoothstep(0.20, 0.62, abs(edge.x));
 }
 )";
 
@@ -154,6 +156,12 @@ uniform vec4 Haze;                 // its colour at the far end
 #ifdef STAGED
 uniform sampler2D Softer;
 #endif
+#ifdef FAR
+uniform vec4 Rows;                 // TiltedCamera::Rows
+uniform vec4 Before;               // the light of the air before what is far away, and how much of it there is
+uniform vec4 Clear;                // up to which row of the land there is none, and 1 / so many rows. Then the row of the picture behind which
+                                   // lies what has air of its own, and 1 / so many
+#endif
 void main() {
     vec2 at = place;
 #ifdef STAGED
@@ -165,20 +173,48 @@ void main() {
 #else
     float blur = blurred(scene.a);
 #endif
-    vec3 soft = texture2D(Soft, at).rgb, colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
+#ifdef STAGED
+    vec3 soft = texture2D(Soft, at).rgb;
+#else
+    // Where nothing is blurred and nothing glows it makes no difference.
+    vec3 soft = scene.rgb;
+    if (max(max(blur, air.a), max(air.r, max(air.g, air.b))) > 0.008) soft = texture2D(Soft, at).rgb;
+#endif
+    vec3 colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
 #ifdef STAGED
     float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
     colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
 #endif
     // The cold air of an area does not lie before the warm one around a flame.
-    colour = mix(colour, Haze.rgb, slow.x * (1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85)));
+    float cold = 1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85);
+    colour = mix(colour, Haze.rgb, slow.x * cold);
+#ifdef FAR
+    // The row in which something stands says how far away that is.
+    float land = (Rows.y - scene.a * Rows.w) / min(scene.a * Rows.z - Rows.x, -0.01), behind = (scene.a - Clear.z) * Clear.w;
+    float far = (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp(behind, 0.0, 1.0);
+    colour = mix(colour, Before.rgb, Before.a * far * cold);
+    // Crowns before the light at the far end are dark shapes.
+    float shape = smoothstep(1.1, 1.9, behind) * (1.0 - smoothstep(1.8, 5.0, (place.y - Clear.z) * Clear.w));
+    air.rgb *= 1.0 - Before.a * 0.60 * max(shape, smoothstep(0.05, 0.14, scene.a - place.y));
+#endif
 #ifdef FULL
     colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a);
 #endif
     colour = min(colour, 1.0);
     // Before something bright its glow does not lie like a veil over what is dark, and least of all over the lines of a figure.
-    colour += air.rgb * (1.0 - colour) * (1.0 - 0.7 * smoothstep(0.05, 0.40, dot(soft - colour, vec3(0.4))));
+#ifdef FAR
+    // Far away these are small, like the crack in the castle's wall between two torches.
+    vec3 clear = mix(vec3(0.05, 0.40, 0.70), vec3(0.01, 0.12, 0.88), Before.a);
+#else
+    const vec3 clear = vec3(0.05, 0.40, 0.70);
+#endif
+    colour += air.rgb * (1.0 - colour) * (1.0 - clear.z * smoothstep(clear.x, clear.y, dot(soft - colour, vec3(0.4))));
     colour = graded(colour, 0.05, 0.6);
+#ifdef FAR
+    // Most of this picture is a forest at night, so its darkest places get a little lighter still.
+    float known = dot(colour, vec3(2.4, 4.7, 0.9));
+    colour *= 1.0 + 0.16 * Before.a / (1.0 + known * known);
+#endif
 #ifdef STAGED
     colour = staged(colour);
 #endif

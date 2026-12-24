@@ -137,7 +137,7 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     mood.key = {};
     mood.haze_strength = mood.beam_strength = 0;
     mood.leaves = mood.clouds = mood.panes = 0;
-    mood.mist = 0.14f;
+    mood.mist = 0;  // the stones here have none, and he would be pale before them
     mood.corners = 0.55f;
     mood.night = 0;
     const auto lamp = [](const Place& at, float reach, const Colour& colour, float halo) {
@@ -154,9 +154,9 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     const Colour above = brightest(stair_.above, 2.4f * (1 - 0.55f * next)), below = brightest(stair_.below, 2.0f * (0.35f + 0.65f * next));
     Place from = on_stair(-7.5f, 84, 108);
     from.x *= -stair_.side;
-    const std::vector<Lamp> lamps = {lamp(from, 250, above, 0.10f),
-                                     lamp({hero_.x + stair_.side * 4, hero_.y + 6, hero_.z + 14}, 104, Colour{1.55f, 1.02f, 0.56f} * flicker, 0.10f),
-                                     lamp({0, -20, hero_.z - 210}, 330, below, 0.12f)};
+    const std::vector<Lamp> lamps = {lamp(from, 250, above, 0),
+                                     lamp({hero_.x + stair_.side * 4, hero_.y + 6, hero_.z + 14}, 104, Colour{1.55f, 1.02f, 0.56f} * flicker, 0),
+                                     lamp({0, -20, hero_.z - 210}, 330, below, 0)};
     lighting_.set(mood, 0, lamps, time);
 
     stage_.clear();

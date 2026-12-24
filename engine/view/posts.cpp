@@ -9,8 +9,8 @@ namespace beyond {
 
 PostForm post_form(int kind) {
     // Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
-    constexpr PostForm kForms[kFloorKinds] = {PostForm::kPile, PostForm::kPile, PostForm::kPile, PostForm::kBones, PostForm::kPile, PostForm::kStakes,
-                                              PostForm::kPile, PostForm::kPile, PostForm::kDrums, PostForm::kSquared, PostForm::kBoulder, PostForm::kPile};
+    constexpr PostForm kForms[kFloorKinds] = {PostForm::kSocket, PostForm::kSocket, PostForm::kSocket, PostForm::kBones, PostForm::kPile, PostForm::kStakes,
+                                              PostForm::kPile, PostForm::kPile, PostForm::kPile, PostForm::kSquared, PostForm::kBoulder, PostForm::kPile};
     return kForms[std::clamp(kind, 0, kFloorKinds - 1)];
 }
 
@@ -20,6 +20,15 @@ void add_post(Modeller& to, PostForm form, const Vector& foot, const PostTones& 
         to.block({x - half, y - half, z + low}, {x + half, y + half, z + high}, 0.8, paint);
     };
     switch (form) {
+        case PostForm::kSocket: {
+            Modeller::Paint hollow = tones.shade;
+            hollow.light *= 0.35;
+            block(3.7, 0, 9.2, tones.mid);
+            block(4.2, 8.4, 11.2, tones.light);
+            to.block({x - 2.7, y - 2.7, z + 11}, {x + 2.7, y + 2.7, z + 11.3}, 0.1, hollow);
+            to.block({x - 1.7, y - 1.7, z + 11.1}, {x + 1.7, y + 1.7, z + 12.6}, 0.8, tones.light);
+            break;
+        }
         case PostForm::kPile:
             block(3.9, 0, 9.4, tones.mid);
             block(4.3, 9.2, 10.8, tones.light);
@@ -30,11 +39,6 @@ void add_post(Modeller& to, PostForm form, const Vector& foot, const PostTones& 
             for (const double down : {-1.1, 1.1}) {
                 for (const double along : {-2.0, 2.0}) to.ball({x + along, y + down, z + 10.2}, {1.8, 1.6, 2}, tones.light);
             }
-            break;
-        case PostForm::kDrums:
-            to.turned(x, y, {{3.8, z}, {4.1, z + 1.5}, {4.1, z + 6.4}, {3.6, z + 7.8}}, tones.mid);
-            to.turned(x, y, {{3.6, z + 7}, {4.4, z + 7.8}, {4.4, z + 8.8}, {3.4, z + 9.6}, {0.5, z + 9.7}}, tones.light);
-            to.ball({x, y, z + 11}, {2.8, 2.8, 2.6}, tones.light);
             break;
         case PostForm::kStakes:
             for (const double along : {-1.95, 1.95}) {

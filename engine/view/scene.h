@@ -17,6 +17,7 @@
 #include "view/figure_page.h"
 #include "view/fitting.h"
 #include "view/glows.h"
+#include "view/grove.h"
 #include "view/light_map.h"
 #include "view/lighting.h"
 #include "view/effects.h"
@@ -70,6 +71,11 @@ public:
     Roofs roofs;  // these two want to see some of the game's tile maps
     Water water;
 
+    // Before there is a picture of rooms that stay: a portion of what they need besides their models, for a canvas of that size, and the night in the
+    // rain. False if nothing was left to do.
+    bool prepare(const Size& size);
+    // Right after open(): what another scene in the same quality has painted for the same pictures does not have to be painted again.
+    void learn(const Scene& other) { structure_.learn(other.structure_); }
     // At the beginning of a picture: what the game's camera sees, with this place in its upper left corner.
     void begin(double x, double y);
     // The flat pictures are drawn between these two, which set the canvas for them and take it back.
@@ -106,9 +112,12 @@ public:
         Guest behind = {};           // what lies behind all rooms, over the whole view, which has the size of the camera's picture
         Guest on_lower = {};         // and what is seen on the lower floor, below everything that stands there
         bool same_flat = false;      // the flat pictures are those of the picture before, with nothing new on them
+        int rows = 0;                // the pictures of plants are painted for a canvas with so many. 0: for this one
         const Rain* rain = nullptr;  // and what flies through the air, instead of that of the effects
         const std::vector<Particle>* flying = nullptr;
         const Kinds* kinds = nullptr;  // for a picture that says what everything is, between its begin() and end()
+        Grove* grove = nullptr;      // the forest around the rooms of the title,
+        Colour air = {};             // and the light of the air that lies before all that is far away there
         Guest screens = {};          // what the screens of the arcade show, on their places of the canvas with the flat pictures
     };
     // Draws all of it. Gives the canvas with the scene.
@@ -117,9 +126,11 @@ public:
     int draw_stair(Stairwell& stairwell, int64_t time);
 
 private:
+    static Density density_of(const TiltedCamera& camera, const Size& size) { return {static_cast<float>(size.width / camera.width()), static_cast<float>(size.height / camera.height())}; }
     bool has_mirrors(const Lighting& lighting) const;
     void finish_flat(const Contents& contents);
     void draw_back(const Frame& frame, bool sky);
+    void draw_rows(const Frame& frame);
     void mark_rooms(const Frame& frame);
     void draw_floors(const Frame& frame, const Contents& contents);
     void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);

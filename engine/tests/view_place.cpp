@@ -1,46 +1,87 @@
-// The place of the title: what stands where (view/clearing.h, view/castle.h), how it rains there (view/weather.h) and what lies behind it
-// (view/backdrop.h). Without a window.
+// The place of the title (view/vista.h): the land around the first two rooms of the game (view/valley.h), the forest on it (view/woods.h), what one
+// sees between the trees, and how it rains there (view/weather.h). Without a window.
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "system_checks.h"
-#include "view/backdrop.h"
-#include "view/castle.h"
-#include "view/clearing.h"
+#include "view/grove_looks.h"
+#include "view/kept_floor.h"
 #include "view/made_pictures.h"
+#include "view/prop_builder.h"
+#include "view/room_cells.h"
+#include "view/sheet.h"
+#include "view/valley.h"
 #include "view/vista.h"
 #include "view/weather.h"
+#include "view/woods.h"
 
 using namespace beyond;
 
 namespace {
 
+constexpr double kMiddle = (KeptFloor::kLeft + KeptFloor::kRight) / 2;
+
 bool is_near(double a, double b, double far) { return std::fabs(a - b) <= far; }
 
-// The camera at the end of the title, on a screen of 4:3 or a wider one.
-TiltedCamera camera_of(double width, double height, double aside = 0) {
+// The camera while the title waits. A wider screen shows more at both sides, an upright one more above and below.
+TiltedCamera camera_for(const Size& screen) {
     const Vista::View view;
+    const double unit = Vista::unit_of(screen);
     TiltedCamera::Shot shot;
-    shot.x = view.x + aside;
+    shot.x = view.x;
     shot.y = view.y;
     shot.z = view.z;
     shot.tilt = view.tilt;
     shot.away = view.away;
-    shot.width = width;
-    shot.height = height;
-    shot.south = Clearing::kSouth;
+    shot.width = view.width * screen.width / unit / 400;
+    shot.height = view.height * screen.height / unit / 300;
+    shot.north = Valley::kNorth;
+    shot.south = Valley::kWoods;
     TiltedCamera camera;
     camera.take(shot);
     return camera;
 }
 
+struct Rooms {
+    std::vector<uint32_t> maps[RoomTiles::kMaps];
+    Props props;
+    std::vector<GroveTree> rooms, woods;
+};
+
+// Both rooms as one, with all that grows in them
+Rooms make_rooms() {
+    Rooms place;
+    RoomTiles tiles;
+    for (int map = 0; map < RoomTiles::kMaps; map++) {
+        place.maps[map] = KeptFloor::tiles(map);
+        if (!place.maps[map].empty()) tiles.maps[map] = {place.maps[map].data(), KeptFloor::kColumns, KeptFloor::kRows};
+    }
+    tiles.columns = KeptFloor::kColumns;
+    tiles.rows = KeptFloor::kRows;
+    tiles.x = KeptFloor::kLeft;
+    tiles.y = KeptFloor::kTop;
+    const RoomCells cells = read_cells(Sheet(), tiles);
+    place.props.width = tiles.columns;
+    place.props.height = tiles.rows;
+    place.props.x = tiles.x;
+    place.props.y = tiles.y;
+    place.props.cells = cells.props;
+    PropBuilder builder(place.props, false);
+    while (builder.step()) {}
+    place.rooms = Woods::of_rooms(place.props.trunks);
+    place.woods = Woods::grow(place.props.trunks);
+    return place;
+}
+
 void test_canvas() {
     const Size screens[] = {{320, 240}, {640, 480}, {720, 720}, {1280, 960}, {1080, 2400}, {2560, 1080}, {2880, 1920}, {3840, 2160}};
+    constexpr int kMost = 1000;  // steps, more than any window has
     for (const Size& screen : screens) {
         const std::string name = std::to_string(screen.width) + "x" + std::to_string(screen.height);
-        check(Vista::canvas_for(screen, Quality::kFull, 1000) == screen, name + ": in full quality a pixel of the canvas is one of the screen");
-        const Size best = Vista::canvas_for(screen, Quality::kBest, 1000), least = Vista::canvas_for(screen, Quality::kSmallest, 1);
+        check(Vista::canvas_for(screen, Quality::kFull, kMost, kMost) == screen, name + ": in full quality a pixel of the canvas is one of the screen");
+        const Size best = Vista::canvas_for(screen, Quality::kBest, kMost, kMost), least = Vista::canvas_for(screen, Quality::kSmallest, 1, kMost);
         check(best.height >= screen.height && best.height <= std::max(screen.height, 2160), name + ": the best one has more, but not too many");
         check(least.width <= screen.width && least.height <= screen.height && least.width > 0, name + ": and a slow computer gets fewer");
         const double shape = static_cast<double>(screen.width) / screen.height;
@@ -49,81 +90,112 @@ void test_canvas() {
 }
 
 void test_ground() {
-    double steepest = 0, on_the_road = 0;
-    for (double y = Clearing::kBank; y < Clearing::kSouth; y += 2) {
-        double half;
-        const double middle = Clearing::road(y, half);
-        for (double aside = -half; aside <= half; aside += 2) on_the_road = std::max(on_the_road, Clearing::ground(middle + aside, y));
-        for (double x = Clearing::kWest; x + 2 < Clearing::kEast; x += 2) steepest = std::max(steepest, std::fabs(Clearing::ground(x + 2, y) - Clearing::ground(x, y)) / 2);
-    }
-    check(on_the_road < 0.01, "the road is level");
-    check(steepest < 0.5, "and no hill beside it is steep");
-    double half;
-    const double middle = Clearing::road(Clearing::kHeroY, half);
-    check(is_near(middle, Clearing::kHeroX, half), "the hero stands on the road");
-}
-
-void test_castle() {
-    const std::vector<CastleTower> towers = castle_towers();
-    // Whether something hangs in front of a stone and not in it or in the air
-    const auto hangs = [&](double x, double y) {
-        for (const CastleTower& tower : towers) {
-            const double aside = std::fabs(x - tower.x);
-            if (aside < tower.radius) return y >= tower.y && std::hypot(x - tower.x, y - tower.y) >= tower.radius - 0.5 && std::hypot(x - tower.x, y - tower.y) < tower.radius + 8;
+    double steepest = 0, in_the_rooms = 0;
+    for (double y = Valley::kNorth; y < Valley::kSouth; y += 8) {
+        for (double x = Valley::kWest; x + 4 < Valley::kEast; x += 4) {
+            const double here = Valley::ground(x, y);
+            steepest = std::max({steepest, std::fabs(Valley::ground(x + 4, y) - here) / 4, std::fabs(Valley::ground(x, y + 4) - here) / 4});
+            if (x >= KeptFloor::kLeft && x <= KeptFloor::kRight) in_the_rooms = std::max(in_the_rooms, std::fabs(here));
         }
-        return y >= Castle::kFront - 0.5 && y < Castle::kFront + 8;
-    };
-    for (const Torch& torch : castle_torches()) check(hangs(torch.x, torch.y), "the torch at " + std::to_string(torch.x) + " hangs on a wall");
-    for (const LitWindow& window : castle_windows()) check(hangs(window.x, window.y), "the window at " + std::to_string(window.x) + " is in a wall");
-    double east = 0, west = 0;
-    for (const CastleTower& tower : towers) (tower.x > Castle::kMiddle ? east : west)++;
-    check(east == west && east >= 3, "there are as many towers on both sides");
+    }
+    check_same(in_the_rooms, 0.0, "the highest place in the rooms of the game");
+    check(steepest < 0.8, "and no slope beside them is a cliff: " + std::to_string(steepest));
+    check(Valley::ground(Valley::kWest, 900) > 120 && Valley::ground(Valley::kEast, 900) > 120, "but it is a valley");
 }
 
-void test_sight() {
-    const TiltedCamera camera = camera_of(1067, 300);
-    const auto seen_at = [&](double x, double y, double z) {
-        const TiltedCamera::Point at = camera.project(x, y, z);
-        return Clearing::seen(camera, at.x, at.y);
-    };
-    const auto on = [&](double x, double y, double z, Cover::On wanted, const std::string& name) {
-        const Cover cover = seen_at(x, y, z);
-        check(cover.on == wanted, name + " is what it is: " + std::to_string(cover.on));
-        check(cover.on == Cover::kNothing || is_near(cover.x, x, 1), name + " is where it is");
-    };
-    on(Clearing::kHeroX, Clearing::kHeroY, 0, Cover::kEarth, "the road");
-    on(Castle::kMiddle + 60, 170, Clearing::ground(Castle::kMiddle + 60, 170), Cover::kGrass, "the grass");
-    on(Castle::kMiddle + 70, 74, kLowerFloor, Cover::kWater, "the moat");
-    on(Castle::kMiddle + 70, Clearing::kBank + 4, 1.5, Cover::kStone, "its edge");
-    on(Castle::kMiddle, 90, 2, Cover::kWood, "the bridge");
-    on(Castle::kMiddle + 80, 41, 36, Cover::kStone, "the top of the wall");
-    const TiltedCamera::Point sky = camera.project(Castle::kMiddle, -4000, 0);
-    check(Clearing::seen(camera, sky.x, 4).on == Cover::kNothing, "it lands on nothing in the sky");
-    int leaves = 0;
-    for (int i = 0; i < 100; i++) {
-        const Cover rim = Clearing::rim(i / 100.0, i * 0.37 - std::floor(i * 0.37));
-        leaves += rim.on == Cover::kLeaves && rim.z > Clearing::ground(rim.x, rim.y) + 5;
+void test_forest(const Rooms& place) {
+    check(place.props.trunks.size() > 60, "trees in the rooms: " + std::to_string(place.props.trunks.size()));
+    check(place.woods.size() > 400, "trees around them: " + std::to_string(place.woods.size()));
+    int twins = 0, in_the_way = 0, too_close = 0;
+    for (size_t i = 0; i < place.woods.size(); i++) {
+        const GroveTree& tree = place.woods[i];
+        if (tree.y < KeptFloor::kBottom && tree.x > KeptFloor::kLeft && tree.x < KeptFloor::kRight) in_the_way++;
+        double nearest = 1e9, second = 1e9;
+        const GroveTree* beside = nullptr;
+        for (size_t other = 0; other < place.woods.size(); other++) {
+            const double away = std::hypot(place.woods[other].x - tree.x, place.woods[other].y - tree.y);
+            if (other == i || away >= second) continue;
+            second = away;
+            if (away >= nearest) continue;
+            nearest = away;
+            beside = &place.woods[other];
+        }
+        too_close += nearest < 14;
+        twins += beside && beside->look == tree.look && is_near(beside->size, tree.size, 0.02);
     }
-    check_same(leaves, 100, "so many of 100 leaves hang in the air");
-    // On the widest screens it goes on to both edges.
-    for (const double across : {2.0, 1065.0}) {
-        const Cover cover = Clearing::seen(camera, across, 250);
-        check(cover.on != Cover::kNothing && cover.x > Clearing::kWest && cover.x < Clearing::kEast, "there is something at the edge of a very wide picture");
+    check_same(in_the_way, 0, "of ours in the rooms");
+    check_same(too_close, 0, "that stand in each other");
+    check(twins * 40 < static_cast<int>(place.woods.size()), "hardly any has its twin beside it: " + std::to_string(twins));
+    // At both edges of every screen there are crowns from the front to the wall. In front of the first ones there is only ground.
+    const Size screens[] = {{640, 480}, {720, 720}, {720, 480}, {1280, 720}, {1200, 2000}, {2560, 1080}};
+    for (const Size& screen : screens) {
+        const TiltedCamera camera = camera_for(screen);
+        const std::string name = std::to_string(screen.width) + "x" + std::to_string(screen.height);
+        for (const bool east : {false, true}) {
+            int empty = 0;
+            for (double y = 700; y < 1500; y += 100) {
+                const auto is_at_edge = [&](const GroveTree& tree) {
+                    if (std::fabs(tree.y - y) > 100) return false;
+                    const TiltedCamera::Point at = camera.project(tree.x, tree.y, tree.z + 40);
+                    const double reach = 45 * at.size;
+                    return east ? at.x + reach > camera.width() : at.x - reach < 0;
+                };
+                empty += std::none_of(place.woods.begin(), place.woods.end(), is_at_edge);
+            }
+            check(empty <= 1, name + ": the forest goes on past the " + (east ? "eastern" : "western") + " edge, " + std::to_string(empty) + " rows do not");
+        }
+    }
+}
+
+// Whether something round hides a place from the eye
+bool is_hidden(const Rooms& place, const TiltedCamera& camera, const Vector& at) {
+    const TiltedCamera::Way eye = camera.eye();
+    const Vector from{eye.x, eye.y, eye.z}, way = at - from;
+    const double all = dot(way, way);
+    for (const std::vector<GroveTree>* const trees : {&place.rooms, &place.woods}) {
+        for (const GroveTree& tree : *trees) {
+            const GroveLook& look = kGroveLook[tree.look];
+            for (int i = 0; i < look.count(); i++) {
+                const Lobe& lobe = look.lobes[i];
+                const double high = static_cast<double>(lobe.up) * tree.size;
+                const Vector middle{tree.x + static_cast<double>(lobe.across) * tree.size + tree.leans * high, tree.y + static_cast<double>(lobe.toward) * tree.size, tree.z + high};
+                const double part = dot(middle - from, way) / all;
+                if (part > 0 && part < 0.995 && length(from + way * part - middle) < static_cast<double>(lobe.radius) * tree.size * 0.95) return true;
+            }
+        }
+    }
+    return false;
+}
+
+void test_sight(const Rooms& place) {
+    constexpr double kFire = 44, kTorches[] = {911, 961};
+    const TiltedCamera camera = camera_for({640, 480});
+    for (const double x : kTorches) check(!is_hidden(place, camera, {x, KeptFloor::kWallY + 2, kFire}), "one sees the torch at " + std::to_string(x));
+    check(!is_hidden(place, camera, {KeptFloor::kWallX, KeptFloor::kWallY, 26}), "and the cracked place between them");
+    check(!is_hidden(place, camera, {KeptFloor::kHeroX, 1552, 10}), "and the hero");
+    for (const Size& screen : {Size{640, 480}, Size{720, 720}, Size{1200, 2000}, Size{2560, 1080}}) {
+        const TiltedCamera one = camera_for(screen);
+        const TiltedCamera::Point hero = one.project(KeptFloor::kHeroX, 1552, 0), wall = one.project(KeptFloor::kWallX, KeptFloor::kWallY, 0);
+        const std::string name = std::to_string(screen.width) + "x" + std::to_string(screen.height);
+        check(hero.y < one.height() * 0.97 && hero.x > 0 && hero.x < one.width(), name + " shows the hero");
+        check(wall.y > one.height() * 0.2 && wall.y < hero.y, name + " shows the wall above him");
     }
 }
 
 size_t rain_in(Weather& weather, const TiltedCamera& camera, double storm) {
+    const std::vector<Valley::Crown> crowns{{820, 1500, 50, 27}};
     size_t drops = 0;
     for (int step = 0; step < 200; step++) {
-        weather.step({camera, static_cast<double>(step), storm, 1, false, Clearing::kHeroX, Clearing::kHeroY});
+        weather.step({camera, crowns, static_cast<double>(step), storm, 1, false, KeptFloor::kHeroX, 1552, nullptr});
         if (step >= 100) drops += weather.rain().drops().size();
     }
     return drops / 100;
 }
 
 void test_weather() {
-    const TiltedCamera camera = camera_of(400, 300), wide = camera_of(700, 300);
+    const TiltedCamera camera = camera_for({640, 480}), wide = camera_for({1120, 480});
     const Pixels noise = make_noise();
+    const std::vector<Valley::Crown> none_there;
     Weather weather;
     for (int i = 0; i < kQualities; i++) {
         const std::string name = "quality " + std::to_string(i + 1);
@@ -131,40 +203,63 @@ void test_weather() {
         const size_t none = rain_in(weather, camera, 0), few = rain_in(weather, camera, 0.25), many = rain_in(weather, camera, 1), more = rain_in(weather, wide, 1);
         check_same(none, size_t{0}, name + ", drops without a storm");
         check(few > 0 && many > few * 3, name + ": it pours in a storm, " + std::to_string(many) + " drops against " + std::to_string(few));
-        check(more > many * 5 / 4, name + ": a wider picture has more");
-        check(more < 3000, name + ": but not too many, " + std::to_string(more));
+        check(more > many * 5 / 4, name + ": a wider picture has more, " + std::to_string(more) + " and not " + std::to_string(many));
+        check(more < 6000, name + ": but not too many, " + std::to_string(more));
     }
     // Lightning holds them for a moment, and a pause does not fill the air with what would have fallen meanwhile.
-    weather.step({camera, 500, 1, 1, false, Clearing::kHeroX, Clearing::kHeroY});
+    const auto step = [&](double time, bool still) { weather.step({camera, none_there, time, 1, 1, still, KeptFloor::kHeroX, 1552, nullptr}); };
+    step(500, false);
     const size_t before = weather.rain().drops().size();
     const float left = weather.rain().drops().front().left;
-    weather.step({camera, 501, 1, 1, true, Clearing::kHeroX, Clearing::kHeroY});
+    step(501, true);
     check(weather.rain().drops().size() == before && weather.rain().drops().front().left == left, "drops stand still in the light of a stroke");
-    weather.step({camera, 90000, 1, 1, false, Clearing::kHeroX, Clearing::kHeroY});
+    step(90000, false);
     check(weather.rain().drops().size() < before * 2, "after a pause there are as many as before");
 }
 
-// What is far away stays where it is when the camera moves, what is nearer moves more.
-void test_distance() {
-    const TiltedCamera home = camera_of(400, 300), aside = camera_of(400, 300, 40);
-    const TiltedCamera::Point there = Backdrop::find(home, home, 3000, -120, -90);
-    check(is_near(there.x, 80, 0.01) && is_near(there.y, 60, 0.01), "from its home the camera sees everything where it was put");
-    double last = 1e9;
-    for (const double distance : {1300.0, 2000.0, 5200.0}) {
-        const double moved = Backdrop::find(home, home, distance, 0, 0).x - Backdrop::find(aside, home, distance, 0, 0).x;
-        check(moved > 0 && moved < last && is_near(moved, 40 * 1000 / distance, 0.5), "and moves less what is further away");
-        last = moved;
+// What this camera shows is what is there: rain lands on it.
+void test_cover() {
+    const TiltedCamera camera = camera_for({640, 480});
+    const std::vector<Valley::Crown> crowns{{820, 1300, 50, 27}};
+    const auto seen_at = [&](double x, double y, double z) {
+        const TiltedCamera::Point at = camera.project(x, y, z);
+        return Valley::seen(crowns, camera, at.x, at.y);
+    };
+    const auto on = [&](double x, double y, double z, Cover::On wanted, const std::string& name) {
+        const Cover cover = seen_at(x, y, z);
+        check(cover.on == wanted, name + " is what it is: " + std::to_string(cover.on));
+        check(cover.on == Cover::kNothing || is_near(static_cast<double>(cover.x), x, 8), name + " is where it is");
+    };
+    on(888, 1552, 0, Cover::kEarth, "the path");
+    on(990, 1500, 0, Cover::kGrass, "the grass");
+    on(820, 1300, 60, Cover::kLeaves, "a crown");
+    on(600, 1300, Valley::ground(600, 1300), Cover::kGrass, "a slope");
+    const TiltedCamera::Point sky = camera.project(kMiddle, 584, 400);
+    check(Valley::seen(crowns, camera, sky.x, sky.y).on == Cover::kNothing, "it lands on nothing over the wall");
+
+    // The one around all crowns of a tree is there for whoever searches, and nothing lands on it.
+    const std::vector<Valley::Crown> tree{{820, 1300, 60, 45, 2}, {800, 1300, 50, 20}, {842, 1300, 70, 18}}, crowns_only(tree.begin() + 1, tree.end());
+    int leaves = 0;
+    bool same = true;
+    for (double y = 0; y < camera.height(); y += 3) {
+        for (double x = 0; x < camera.width(); x += 3) {
+            const Cover one = Valley::seen(tree, camera, x, y), other = Valley::seen(crowns_only, camera, x, y);
+            leaves += one.on == Cover::kLeaves;
+            same = same && one.on == other.on && one.x == other.x && one.y == other.y && one.z == other.z;
+        }
     }
+    check(same && leaves > 20, "a tree of several crowns is found as fast as one: " + std::to_string(leaves) + " places");
 }
 
 }  // namespace
 
 int main() {
+    const Rooms place = make_rooms();
     test_canvas();
     test_ground();
-    test_castle();
-    test_sight();
+    test_forest(place);
+    test_sight(place);
+    test_cover();
     test_weather();
-    test_distance();
     return result();
 }

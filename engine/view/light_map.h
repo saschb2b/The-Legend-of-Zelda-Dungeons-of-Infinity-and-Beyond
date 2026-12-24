@@ -20,7 +20,7 @@ class LightMap {
 public:
     LightMap(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
-    void open(Quality quality);
+    void open(Quality quality, const Size& size);  // that of FloorPair
     void close();
     void draw(const Frame& frame, const Shadows& shadows);
     int canvas() const { return canvas_; }  // 0 if there is none

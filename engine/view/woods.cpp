@@ -1,0 +1,179 @@
+#include "view/woods.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+
+#include "view/chance.h"
+#include "view/grove_looks.h"
+#include "view/kept_floor.h"
+#include "view/valley.h"
+
+namespace beyond {
+
+namespace {
+
+constexpr double kMiddle = (KeptFloor::kLeft + KeptFloor::kRight) / 2, kTwoPi = 6.283185307;
+constexpr double kFirst = 648;       // nothing stands closer to the wall,
+constexpr double kFar = 1010;        // and north of this there are groups instead of single trees
+
+// Finds the nearest of many trees without asking all of them.
+class Taken {
+public:
+    static constexpr double kReach = 96;  // further away it finds none
+
+    void add(double x, double y, double wide) { cells_[at(x, y)].push_back({x, y, wide}); }
+    // How much room is left to the nearest one for somebody who is so wide. To the north and south more counts.
+    double room(double x, double y, double wide) const {
+        constexpr double kDown = 1.15;
+        double least = 1000;
+        for (int row = -1; row < 2; row++) {
+            for (int column = -1; column < 2; column++) {
+                for (const One& one : cells_[at(x + column * kReach, y + row * kReach)]) least = std::min(least, std::hypot(one.x - x, (one.y - y) * kDown) - one.wide - wide);
+            }
+        }
+        return least;
+    }
+
+private:
+    struct One {
+        double x, y, wide;
+    };
+    static constexpr int kColumns = 30, kRows = 20;
+    static size_t at(double x, double y) {
+        const auto part = [](double from, double to, int most) { return std::clamp(static_cast<int>(std::floor((to - from) / kReach)) + 1, 0, most - 1); };
+        return static_cast<size_t>(part(Valley::kNorth, y, kRows) * kColumns + part(Valley::kWest, x, kColumns));
+    }
+    std::vector<One> cells_[kColumns * kRows];
+};
+
+// Those that make the picture: high ones at both sides, each before a lighter ground, and dark ones in the lower corners.
+constexpr GroveTree kChosen[] = {
+    {622, 1236, 0, 1.12, -0.10, 0.02, kHighTree},  {1206, 1108, 0, 1.18, -0.06, -0.03, kHighTree}, {446, 1010, 0, 1.25, 0, 0.02, kTallTree},
+    {1392, 1002, 0, 1.22, -0.08, 0, kHighTree},    {300, 1180, 0, 1.30, -0.12, 0.03, kHighTree},   {1616, 1196, 0, 1.28, -0.05, -0.02, kTallTree},
+    {1238, 1402, 0, 1.10, -0.14, -0.04, kTallTree}, {556, 1452, 0, 1.20, -0.16, 0.03, kOak},
+    {664, 1716, 0, 1.24, -0.30, 0.04, kOak},       {1204, 1728, 0, 1.26, -0.30, -0.05, kArmedTree}, {588, 1690, 0, 1.15, -0.34, 0, kFlatTree},
+    {1296, 1700, 0, 1.18, -0.34, 0.02, kStoreyTree}, {500, 1716, 0, 1.25, -0.36, 0, kOak},         {1392, 1722, 0, 1.25, -0.36, 0, kOak},
+    // Old ones beside the path, whose crowns the camera passes on its way from the menu to the hero. While it waits they are below its picture.
+    {768, 1990, 0, 1.9, -0.2, 0, kOwnTree},        {930, 1984, 0, 1.9, -0.2, 0, kOwnTree},         {780, 1935, 0, 1.7, -0.2, 0, kOwnTree},
+    {934, 1929, 0, 1.7, -0.2, 0, kOwnTree},        {800, 1880, 0, 1.5, -0.2, 0, kOwnTree},         {938, 1875, 0, 1.5, -0.2, 0, kOwnTree},
+    {812, 1830, 0, 1.3, -0.2, 0, kOwnTree},        {950, 1825, 0, 1.3, -0.2, 0, kOwnTree},
+};
+
+// Whether the ground is free: the foot of the wall, the rooms with what one sees of them beside their edges, and the path to the south.
+bool is_free(double x, double y, double wide) {
+    constexpr double kBeforeWall = 44, kBeside = 26, kPath = 884;
+    if (y < Valley::wall_line(x) + kBeforeWall) return false;
+    const double aside = std::fabs(x - kMiddle);
+    if (y < KeptFloor::kBottom + 24 && aside < (KeptFloor::kRight - KeptFloor::kLeft) / 2 + kBeside) return false;
+    return y < KeptFloor::kBottom + 24 || std::fabs(x - kPath) > 96 + wide * 0.4 + 0.42 * (y - KeptFloor::kBottom);
+}
+
+// Old and large in the middle of a group, young or slim at its edge.
+int look_of(double old, double own, bool is_far) {
+    constexpr int kOld[] = {kOak, kStoreyTree, kArmedTree, kOwnTree, kTallTree, kFlatTree}, kYoung[] = {kYoungTree, kSlimTree, kRaggedTree, kLeaningTree, kThicket, kOwnTree};
+    constexpr int kOldFar[] = {kFarThree, kFarBroad, kFarTwo, kFarPair, kFarBroad}, kYoungFar[] = {kFarRound, kFarSlim, kFarThicket, kFarTwo, kFarHigh};
+    const auto choose = [&](const auto& all) { return all[static_cast<size_t>(own * static_cast<double>(std::size(all)))]; };
+    if (is_far) return old > 0.5 ? choose(kOldFar) : choose(kYoungFar);
+    return old > 0.5 ? choose(kOld) : choose(kYoung);
+}
+
+}  // namespace
+
+double Woods::band(double x, double y) {
+    // They are further apart where one sees them from the side.
+    constexpr double kNear = 132, kApart = 176, kPhase = 0.30;
+    const double aside = x - kMiddle, bend = 40 * std::sin(aside * 0.0061 + 0.9) + 20 * std::sin(aside * 0.0153 + 2.3) - 0.15 * std::fabs(aside);
+    const double at = y + bend, south = Valley::kWoods - at;
+    // So many bands from the south to there, if their distance grows evenly.
+    const double grows = (kApart - kNear) / (Valley::kWoods - kFirst), count = std::log(1 + grows * std::max(south, -200.0) / kNear) / grows;
+    return 0.5 + 0.5 * std::cos((count + kPhase) * kTwoPi);
+}
+
+std::vector<GroveTree> Woods::grow(const std::vector<Props::Trunk>& rooms) {
+    constexpr int kThrows = 9000;
+    constexpr double kOwnWide = 19, kNorthOfFoot = 17, kEdge = 90, kBesideWay = 330, kBesideFrom = 1330;
+    std::vector<GroveTree> all;
+    Taken taken;
+    for (const Props::Trunk& trunk : rooms) {
+        // Near the edges of a room each has a twin beyond it.
+        for (const double x : {trunk.x, 2 * KeptFloor::kLeft - trunk.x, 2 * KeptFloor::kRight - trunk.x}) taken.add(x, trunk.y + kNorthOfFoot, kOwnWide);
+    }
+    const auto add = [&](GroveTree tree) {
+        tree.z = Valley::ground(tree.x, tree.y);
+        tree.beside = tree.y > kBesideFrom && std::fabs(tree.x - kMiddle) < kBesideWay;
+        taken.add(tree.x, tree.y, kGroveLook[tree.look].wide() * tree.size * 0.62);
+        all.push_back(tree);
+    };
+    for (const GroveTree& tree : kChosen) add(tree);
+    for (int i = 0; i < kThrows; i++) {
+        const auto own = [&](int which) { return chance(i, which, 231); };
+        const double x = Valley::kWest + kEdge + own(1) * (Valley::kEast - Valley::kWest - 2 * kEdge), y = kFirst + own(2) * (Valley::kWoods - kFirst);
+        const double there = band(x, y), gap = 0.5 + 0.5 * std::sin(x * 0.0230 + y * 0.011 + 1.9 * std::sin(y * 0.013)) * std::sin(x * 0.0091 - y * 0.017 + 2.0);
+        if (there < 0.34 || gap > 0.93) continue;
+        const bool is_far = y < kFar;
+        const double old = there * 0.55 + (1 - gap) * 0.45 + (own(3) - 0.5) * 0.5;
+        GroveTree tree;
+        tree.look = look_of(old, own(4), is_far);
+        tree.size = 0.86 + 0.30 * own(5) + 0.10 * (old - 0.5);
+        const double wide = kGroveLook[tree.look].wide() * tree.size * 0.62;
+        if (!is_free(x, y, wide) || taken.room(x, y, wide) < 9 * gap - 3) continue;
+        tree.x = x;
+        tree.y = y;
+        // The nearest ones stand like a dark frame around the way.
+        tree.tone = (own(6) - 0.5) * 0.44 + 0.10 * (0.5 - old) - 0.30 * std::clamp((y - 1440) / 240, 0.0, 1.0);
+        tree.leans = (own(7) - 0.5) * 0.16;
+        add(tree);
+    }
+    std::stable_sort(all.begin(), all.end(), [](const GroveTree& a, const GroveTree& b) { return a.y < b.y; });
+    return all;
+}
+
+std::vector<GroveTree> Woods::of_rooms(const std::vector<Props::Trunk>& rooms) {
+    constexpr double kStands = 17, kTwins = 56;  // of a tree so close to an edge
+    std::vector<GroveTree> all;
+    for (const Props::Trunk& trunk : rooms) {
+        GroveTree tree;
+        tree.x = trunk.x;
+        tree.y = trunk.y + kStands;
+        tree.stands = kStands;
+        tree.of_room = true;
+        tree.size = Valley::tree_size(trunk.x, tree.y);
+        const auto own = [&](int which) { return chance(static_cast<int>(tree.x), static_cast<int>(tree.y), which); };
+        tree.tone = (own(271) - 0.5) * 0.24;
+        tree.leans = (own(272) - 0.5) * 0.06;
+        all.push_back(tree);
+        for (const double edge : {KeptFloor::kLeft, KeptFloor::kRight}) {
+            if (std::fabs(trunk.x - edge) >= kTwins) continue;
+            tree.x = 2 * edge - trunk.x;
+            all.push_back(tree);
+        }
+    }
+    return all;
+}
+
+bool Woods::is_seen(const GroveTree& tree, const TiltedCamera& camera) {
+    // So far the leaves of a crown reach, times its radius, how far the wind bends it, and a round for its roots
+    constexpr double kReach = 1.26, kSways = 5, kRoots = 34;
+    const GroveLook& look = kGroveLook[tree.look];
+    const TiltedCamera::Way eye = camera.eye();
+    const auto is_in = [&](double across, double toward, double up, double reach) {
+        const double z = tree.z + up, x = tree.x + across + tree.leans * up, y = tree.y - tree.stands + toward;
+        const double far = (static_cast<double>(eye.y) - y) * camera.sine() + (static_cast<double>(eye.z) - z) * camera.cosine();
+        if (far < reach * 1.5) return far > -reach;  // around the eye, or behind it
+        const TiltedCamera::Point at = camera.project(x, y, z);
+        const double wide = reach * at.size;
+        return at.x > -wide && at.x < camera.width() + wide && at.y > -wide && at.y < camera.height() + wide;
+    };
+    for (int i = 0; i < look.count(); i++) {
+        const Lobe& lobe = look.lobes[i];
+        const double across = static_cast<double>(lobe.across) * tree.size, toward = static_cast<double>(lobe.toward) * tree.size;
+        // A model beside the way of the camera is turned (surroundings.cpp).
+        const double turned = tree.beside ? 0.77 * std::hypot(across, toward) : 0;
+        const double reach = static_cast<double>(lobe.radius * std::max(lobe.stretch, 1.0f)) * tree.size * kReach + kSways + turned;
+        if (is_in(across, toward, static_cast<double>(lobe.up) * tree.size, reach)) return true;
+    }
+    return look.stem > 0 && is_in(0, 0, kRoots * 0.4, kRoots * tree.size);
+}
+
+}  // namespace beyond

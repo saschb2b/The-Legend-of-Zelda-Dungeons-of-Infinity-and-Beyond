@@ -618,21 +618,6 @@ sprite sNovaHeart
   apart
   pictures 1 pictures/sNovaHeart.png
 
-# The place behind the title and the menu: tools/place_pictures.py paints it
-sprite sNovaPlace
-  size 2112 912
-  origin 0 0
-  box 0 0 2111 911
-  picture 0 pictures/sNovaPlace.png
-  apart
-
-sprite sNovaPlace_Sky
-  size 1536 1536
-  origin 0 0
-  box 0 0 1535 1535
-  picture 0 pictures/sNovaPlace_Sky.png
-  apart
-
 # Made by engine/tools/logo_picture.py
 sprite sNovaLogo
   size 1600 728
@@ -641,12 +626,13 @@ sprite sNovaLogo
   picture 0 pictures/sNovaLogo.png
   apart
 
-# What the hero carries there
-sprite sNovaLantern
-  size 9 14
+# The castle without an end behind the title: engine/tools/place_far.py paints it
+sprite sNovaPlace_Far
+  size 1024 512
   origin 0 0
-  box 0 0 8 13
-  picture 0 pictures/sNovaLantern.png
+  box 0 0 1023 511
+  picture 0 pictures/sNovaPlace_Far.png
+  apart
 
 # The painted glass of the author's five machines, for the HD-2D view (tools/arcade_marquees.py)
 sprite sNovaArcade_Marquee

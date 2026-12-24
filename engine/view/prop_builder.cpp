@@ -18,6 +18,7 @@
 #include "view/pieces.h"
 #include "view/rampart.h"
 #include "view/tracks.h"
+#include "view/valley.h"
 #include "view/village_models.h"
 
 namespace beyond {
@@ -25,6 +26,8 @@ namespace beyond {
 namespace {
 constexpr int kEdge = 3;      // tiles that are shown once more, mirrored, past both sides of the room
 constexpr int kTallest = 16;  // tiles
+static_assert(Meadow::kRow == Props::kRow);
+constexpr int kLater = static_cast<int>(Meadow::kInFront / Meadow::kRow);  // so many rows after other scenery comes what grows
 
 // The piece that the uppermost tile of a cell begins, counted from 1, if that has a body of its own. 0: none
 int find_piece_before(int tile) {
@@ -404,15 +407,24 @@ void PropBuilder::add_trees() {
         const bool cover = props_.cell(Props::kLower, middle, std::clamp(foot, 1, props_.height) - 1).cover;
         const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, props_.y + foot * kTile, 0};
         const double x = props_.x + one.column * kTile, y = props_.y + foot * kTile;
-        add_tree(*one.tree, one.has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
-        if (one.has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
+        const bool has_foot = one.has_foot || is_low();  // for the title the land goes on behind the room
+        add_tree(*one.tree, has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
+        if (has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
     }
 }
 
-void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, const Order& order, double x, double y, double z) {
+void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z) {
     const int at_x = static_cast<int>(std::floor(x)), at_y = static_cast<int>(std::floor(y)), variant = static_cast<int>(chance(at_x, at_y, 141) * kTreeVariants);
-    auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant; });
-    if (grown == trees_.end()) grown = trees_.insert(grown, {&tree, variant, leaves_ ? grow_tree(tree, variant) : grow_net(tree, variant)});
+    // In the lighter qualities the title paints its trees together with those around them (grove.h). These are the game's, which take their place at last.
+    const bool is_near = is_low() && !leaves_ && tree.trunk > 0;
+    if (is_near) order.group = Props::kNearTrees;
+    const double size = is_low() && !is_near ? Valley::tree_size(x + tree.middle, y) : 1;
+    auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant && one.size == size; });
+    if (grown == trees_.end()) {
+        Tree own = tree;
+        for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
+        grown = trees_.insert(grown, {&tree, variant, size, leaves_ ? grow_tree(own, variant, sight_) : grow_net(own, variant, is_near ? PlantSight() : sight_, size)});
+    }
     // The light in the pictures comes from one side.
     const bool turned = leaves_ && chance(at_x, at_y, 142) < 0.5;
     const int number = static_cast<int>(chance(at_x, at_y, 143) * PlantCorner::kBoughs);
@@ -421,6 +433,7 @@ void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, const Or
         std::vector<Corner> corners;
         if (has_foot) plant_there(grown->look.foot, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         plant_there(grown->look.crown, mirrored ? left + wide : left, y, z, mirrored, number, corners);
+        if (is_low()) order.trunk = left + tree.middle;
         add_plant(order, corners);
         if (!has_foot) return;
         // What it stands on, or its crown if that lies on the ground
@@ -510,7 +523,10 @@ void PropBuilder::finish(const Meadow& meadow) {
         return key(a) < key(b);
     });
     constexpr int kRows = static_cast<int>(kTile / Props::kRow);  // of one tile
-    const int tiles = props_.height + kTallest;
+    int tiles = props_.height + kTallest;
+    // Only around the floor of the title (valley.h) there is more.
+    for (const Face& face : faces_) tiles = std::max(tiles, face.order.row + 1);
+    if (!meadow.starts.empty()) tiles = std::max(tiles, (meadow.rows + kLater + kRows - 1) / kRows);
     props_.rows = tiles * kRows;
     props_.corners.reserve(corners_.size() + meadow.corners.size());
     props_.starts.reserve(static_cast<size_t>(int{Props::kKinds} * Props::kGroups * props_.rows + 1));
@@ -539,13 +555,12 @@ void PropBuilder::put_face(const Face& face) {
         }
         walls.back().count += face.count / 4;
     }
+    if (at.trunk > 0) props_.grown.push_back({at.trunk, at.y, count_quads(), face.count / 4});
     props_.corners.insert(props_.corners.end(), &corners_[face.first], &corners_[face.first] + face.count);
 }
 
 // The rows of a meadow are as wide. Those that stand before somebody come later than other scenery would.
 void PropBuilder::put_meadow(const Meadow& meadow, int group, int row) {
-    static_assert(Meadow::kRow == Props::kRow);
-    constexpr int kLater = static_cast<int>(Meadow::kInFront / Meadow::kRow);
     const Meadow::Layer layer = group == Props::kOnLower ? Meadow::kOnLower : group == Props::kOnUpper ? Meadow::kOnUpper : group == Props::kOnWalls ? Meadow::kOnWalls : Meadow::kLayers;
     if (layer == Meadow::kLayers) return;
     const Props::Range range = meadow.in_row(layer, row - kLater);

@@ -139,36 +139,58 @@ void add_skull_slab(Modeller& to) {
     add_skull(to, {16, 14, 4.4}, 8.6, {bone, mid, dark});
 }
 
-void add_banner(Modeller& to) {
-    const Paint stone{8, 0, Matter::kStone, 0.45}, blue{2, 11, Matter::kCloth}, red{11, 11, Matter::kCloth}, thread{4, 1, Matter::kCloth, 0.8}, gold{4, 5, Matter::kGold};
-    const auto fold = [](double x, double y) { return 1.5 + 0.95 * std::sin(x * 0.785 + 0.4) * std::min((y - 6) / 7, 1.0) + (y - 6) * 0.04; };
-    // Three points, the one in the middle as long as the others
-    const auto end = [](double x) {
-        const double from = std::fabs(x - 16), part = std::fabs(from - 8) / 4;
-        return from < 4 ? 23.4 - from * 0.85 : from < 12 ? 23.4 - part * 3.4 : 20 - (from - 12) * 1.6;
+// A place on the way of a band, and half its width there
+struct Stitch { double x, y, half; };
+
+// The way goes smoothly through all of them. `at` is from 0 to 1.
+Stitch on_way(const std::vector<Stitch>& way, double at) {
+    const int last = static_cast<int>(way.size()) - 1, from = std::min(static_cast<int>(at * last), last - 1);
+    const double part = at * last - from;
+    const auto of = [&](int which) -> const Stitch& { return way[static_cast<size_t>(std::clamp(which, 0, last))]; };
+    const auto curve = [&](double Stitch::*value) {
+        const double before = of(from - 1).*value, here = of(from).*value, next = of(from + 1).*value, after = of(from + 2).*value;
+        return here + 0.5 * part * (next - before + part * (2 * before - 5 * here + 4 * next - after + part * (3 * (here - next) + after - before)));
     };
-    const auto cloth = [&](double left, double right, double top, const Paint& paint, double over, int pieces) {
-        to.surface(to.is_fine() ? pieces : pieces / 2, to.is_fine() ? 6 : 3, paint, [&](double across, double below) {
-            const double x = left + (right - left) * across, y = top + (end(x) - over - top) * below;
-            return Vector{x, y, fold(x, y) + (over > 0 ? 0.25 : 0)};
+    return {curve(&Stitch::x), curve(&Stitch::y), curve(&Stitch::half)};
+}
+
+void add_banner(Modeller& to) {
+    const Paint pale{4, 1, Matter::kStone, 0.8}, stone{15, 6, Matter::kStone, 0.72}, blue{2, 12, Matter::kCloth}, red{12, 11, Matter::kCloth}, seam{12, 11, Matter::kCloth, 0.45}, thread{4, 1, Matter::kCloth, 0.95};
+    constexpr double kTop = 7, kPoint = 8;  // it ends in a point every eight pixels, and its folds are as wide
+    const auto fold = [](double x, double y) { return 1.4 + 0.8 * std::cos(x * 0.785398) * std::min((y - kTop) / 9, 1.0) + (y - kTop) * 0.04; };
+    const auto end = [](double x) {
+        const double from = std::fabs(x - 16), beside = std::fabs(std::fmod(from + kPoint / 2, kPoint) - kPoint / 2);
+        return from < kPoint ? 23.6 - beside * 0.86 : 23.6 - (from - kPoint) * 0.94;
+    };
+    const auto cloth = [&](double left, double right, const Paint& paint, double less, double over) {
+        const int columns = static_cast<int>(right - left + 0.5);
+        to.surface(to.is_fine() ? columns : columns / 2, to.is_fine() ? 5 : 3, paint, [&](double across, double below) {
+            const double x = left + (right - left) * across, y = kTop + (end(x) - less - kTop) * below;
+            return Vector{x, y, fold(x, y) + over};
         });
     };
-    cloth(1.4, 30.6, 5.4, blue, 0, 32);
-    cloth(4, 28, 5.4, red, 2, 28);
-    std::vector<Modeller::Knot> wave;
-    for (const Dot& at : {Dot{6.4, 10}, {7.2, 13.4}, {9.6, 15.6}, {12.4, 14.4}, {16, 11.4}, {19.6, 14.4}, {22.4, 15.6}, {24.8, 13.4}, {25.6, 10}}) wave.push_back({{at.x, at.y, fold(at.x, at.y) + 0.3}, 0.62});
-    to.rod(wave, thread);
-    for (const Dot& at : {Dot{8.4, 18.8}, {16, 17}, {23.6, 18.8}}) to.ball({at.x, at.y, fold(at.x, at.y) + 0.3}, {1.3, 1.3, 0.6}, thread);
-    for (const double x : {5.0, 27.0}) {
-        to.tapered({x - 1.6, 1.2, x + 1.6, 7, 0}, {x - 1.3, 1.8, x + 1.3, 5.6, 1.8}, 0.8, stone);
-        to.block({x - 0.8, 3, 1}, {x + 0.8, 5.4, 3.6}, 0.6, stone);
+    cloth(0.8, 31.2, blue, 0, 0);
+    cloth(4.2, 27.8, seam, 2.6, 0.15);
+    cloth(4.9, 27.1, red, 3.4, 0.3);
+    // A broad band winds over it, with a bow in its middle and a crossbar at both ends.
+    std::vector<Stitch> way{{8, 11.6, 1.05}, {7.9, 13.2, 1.1}, {8.8, 15.2, 1.25}, {11, 16.1, 1.3}, {12.8, 14.9, 1.3}, {14, 13.3, 1.3}, {16, 12.6, 1.3}};
+    for (size_t i = way.size() - 1; i-- > 0;) way.push_back({32 - way[i].x, way[i].y, way[i].half});
+    to.surface(to.is_fine() ? 36 : 14, to.is_fine() ? 4 : 2, thread, [&](double across, double below) {
+        constexpr double kStep = 0.01, kThick = 0.75;
+        const Stitch at = on_way(way, across), before = on_way(way, std::max(across - kStep, 0.0)), after = on_way(way, std::min(across + kStep, 1.0));
+        const double along_x = after.x - before.x, along_y = after.y - before.y, aside = (below * 2 - 1) * at.half / std::hypot(along_x, along_y);
+        const double x = at.x - along_y * aside, y = at.y + along_x * aside;
+        return Vector{x, y, fold(at.x, at.y) + 0.35 + kThick * (1 - (below * 2 - 1) * (below * 2 - 1))};
+    });
+    for (const double x : {8.0, 24.0}) to.ball({x, 11.4, fold(x, 11.4) + 0.5}, {1.9, 0.8, 0.7}, thread);
+    for (const double x : {8.0, 16.0, 24.0}) {
+        constexpr double kY = 18.6;
+        to.plate({{x - 1.5, kY}, {x, kY - 1.7}, {x + 1.5, kY}, {x, kY + 1.7}}, {x, kY}, fold(x, kY), fold(x, kY) + 0.8, 0.5, thread, 0.3);
     }
-    to.rod({{{0.6, 5, 2.6}, 0.95}, {{31.4, 5, 2.6}, 0.95}}, gold);
-    for (const double x : {0.2, 31.8}) {
-        to.ball({x, 5, 2.6}, {1.7, 1.7, 1.7}, gold);
-        to.ball({x + (x < 16 ? -1.5 : 1.5), 5, 2.6}, {0.8, 0.8, 0.8}, thread);
-    }
-    for (int i = 0; i < 9; i++) to.block({2.4 + i * 3.4 - 0.7, 3.9, 2.2}, {2.4 + i * 3.4 + 0.7, 7.4, 3.7}, 0.6, i % 2 ? red : blue);
+    // The rail that holds it hangs with two broad hooks from the crown of the wall.
+    for (const double x : {8.2, 23.8}) to.tapered({x - 3.7, 1.2, x + 3.7, 6.4, 0}, {x - 2.8, 1.8, x + 2.8, 6, 2.5}, 0.9, pale);
+    to.block({0.5, 4.6, 0}, {31.5, 8.2, 3}, 1, stone);
+    to.block({0.8, 6.2, 2.4}, {31.2, 8, 3.7}, 0.7, pale);
 }
 
 void add_drops(Modeller& to) {

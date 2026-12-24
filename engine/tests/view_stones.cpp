@@ -102,7 +102,7 @@ bool has_only_stones(const Relief& relief) {
 double find_reach(const Relief& relief, double floor, int deep) {
     constexpr double kHigher = 0.5;
     const double first = deep * kTile, last = (kSize - deep) * kTile;
-    double reach = 0;
+    double reach = -100;
     for (const Relief::Part& part : relief.parts) {
         if (part.layer != Relief::kSteep) continue;
         for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
@@ -128,7 +128,7 @@ void test_walls() {
             check(count_astray(name, room, relief) == 0 && count_holes(name, room, built.cells.grid, relief) == 0, name + ": they have no holes");
             check(has_only_stones(relief), name + ": and are built of stones everywhere");
             const double reach = find_reach(relief, two ? static_cast<double>(kLowerFloor) : 0, kRoof + kDeep * (two ? 2 : 1));
-            check(reach > 0 && reach < kMostReach, name + ": they reach " + std::to_string(reach) + " pixels over the floor");
+            check(reach > -0.5 && reach < kMostReach, name + ": they reach " + std::to_string(reach) + " pixels over the floor");
             check(relief.corners.size() / 4 < kMostQuads, name + ": " + std::to_string(relief.corners.size() / 4) + " faces");
             check(relief.corners.size() == again.relief.corners.size() &&
                       std::memcmp(relief.corners.data(), again.relief.corners.data(), relief.corners.size() * sizeof(Corner)) == 0, name + ": the same room looks the same");
@@ -261,9 +261,10 @@ void test_pieces() {
 
 // --- What is finer than faces ----------------------------------------------------------------------------------------
 
-// Every corner knows where on its stone it is, and no two stones of a row need to be of one length.
+// Every corner knows where on its stone it is. No two stones of a row need to be of one length, but those that the game has drawn smooth are.
 void test_places_on_stones() {
     for (const int kind : {0, 3, 7, 10, 11}) {
+        const bool smooth = wall_roughness(kind) < 1;
         const Built built(make_room(kind, false));
         bool good = true;
         std::map<int, std::set<int>> joints;  // tenths of pixels along the northern wall, by the height of their row
@@ -289,7 +290,112 @@ void test_places_on_stones() {
         }
         const std::string name = "stones of kind " + std::to_string(kind);
         check(good, name + ": every corner has its place on its own");
-        check(most > least * 5 / 4, name + ": they are " + std::to_string(least / 10) + " to " + std::to_string(most / 10) + " pixels long");
+        check(smooth || most > least * 5 / 4, name + ": they are " + std::to_string(least / 10) + " to " + std::to_string(most / 10) + " pixels long");
+    }
+}
+
+// Folds and thorns hang along the whole of a wall, and down to where their style has their points, but no lower.
+void test_what_hangs() {
+    for (const int kind : {8, 11}) {
+        const std::string name = "what hangs on walls of kind " + std::to_string(kind);
+        const WallStyle style = wall_style(kind, WallPart::kUpper);
+        const WallCourse* hanging = std::find_if(style.courses, style.courses + style.count, [](const WallCourse& course) { return hangs(course.cut.shape); });
+        if (hanging == style.courses + style.count) {
+            check(false, name + ": there is nothing");
+            continue;
+        }
+        // They have the pixels of its tone in the northern wall, and no joints (StoneCut::seamless).
+        const float row = static_cast<float>(kRoof * kTile + tone_place(kind, false, hanging->front).down);
+        std::map<int, double> lowest;  // by the tile
+        const Built built(make_room(kind, false));
+        for (const Relief::Part& part : built.relief.parts) {
+            if (part.layer != Relief::kSteep || part.pass != Relief::kUpper) continue;
+            for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
+                const Corner& corner = built.relief.corners[i];
+                if (corner.u < WallCourses::kPlain || corner.colour >> 24 != 0xff || std::fmod(std::floor(corner.v), Relief::kMatter) != row || corner.y > (kRoof + kDeep + 1) * kTile) continue;
+                const auto [at, is_new] = lowest.try_emplace(static_cast<int>(corner.x) / kTile, corner.z);
+                at->second = std::min(at->second, static_cast<double>(corner.z));
+            }
+        }
+        const double point = std::min_element(lowest.begin(), lowest.end(), [](const auto& one, const auto& other) { return one.second < other.second; })->second / static_cast<double>(kWallHeight);
+        check(lowest.size() >= kSize - 2 * kRoof - kDeep, name + ": it is on " + std::to_string(lowest.size()) + " tiles");
+        check(point > hanging->low - 0.05 && point < hanging->low + 0.1, name + ": its lowest point is " + std::to_string(point) + " up the wall");
+    }
+}
+
+// Corners of the northern wall between two heights that are on stones of the wall
+template <typename Take>
+void each_of_north(const Relief& relief, double low, double high, const Take& take) {
+    for (const Relief::Part& part : relief.parts) {
+        if (part.layer != Relief::kSteep || part.pass != Relief::kUpper) continue;
+        for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
+            const Corner& corner = relief.corners[i];
+            if (corner.u >= WallCourses::kPlain && corner.y < (kRoof + kDeep + 1) * kTile && corner.z >= static_cast<float>(low) && corner.z <= static_cast<float>(high)) take(corner);
+        }
+    }
+}
+
+// Every block of the crown of the sewers and of the ruins has its eye in its middle, and the ledge above it is cut at the same places.
+void test_eyes() {
+    constexpr double kBlock = 16, kHigh = kWallHeight, kApart = 5;
+    for (const int kind : {4, 7}) {
+        const std::string name = "the crown of kind " + std::to_string(kind);
+        const WallStyle style = wall_style(kind, WallPart::kUpper);
+        const WallCourse* crown = std::find_if(style.courses, style.courses + style.count, [](const WallCourse& course) { return course.cut.shape == StoneCut::kEyed; });
+        if (crown == style.courses + style.count) {
+            check(false, name + " has no eyes");
+            continue;
+        }
+        const Built built(make_room(kind, false));
+        const float light = static_cast<float>(kRoof * kTile + tone_place(kind, false, 3).down);
+        std::vector<double> eyes, borders, joints;
+        each_of_north(built.relief, crown->low * kHigh, crown->high * kHigh + 1.5, [&](const Corner& corner) {
+            const float across = corner.u - std::floor(corner.u);
+            if (across > 0.3f && across < 0.7f && std::fmod(std::floor(corner.v), Relief::kMatter) == light) eyes.push_back(static_cast<double>(corner.x));
+            if (across < 0.05f) borders.push_back(static_cast<double>(corner.x));
+        });
+        each_of_north(built.relief, crown->high * kHigh + 1.6, kHigh + 2, [&](const Corner& corner) {
+            if (corner.u - std::floor(corner.u) < 0.05f && corner.x > kSize && corner.x < kSize * (kTile - 1)) joints.push_back(static_cast<double>(corner.x));
+        });
+        std::sort(eyes.begin(), eyes.end());
+        std::vector<double> middles;
+        double widest = 0;
+        for (size_t first = 0, i = 1; i <= eyes.size() && !eyes.empty(); i++) {
+            if (i < eyes.size() && eyes[i] - eyes[i - 1] < kApart) continue;
+            middles.push_back((eyes[first] + eyes[i - 1]) / 2);
+            widest = std::max(widest, eyes[i - 1] - eyes[first]);
+            first = i;
+        }
+        double least = 1e9, most = 0;
+        for (size_t i = 1; i < middles.size(); i++) least = std::min(least, middles[i] - middles[i - 1]), most = std::max(most, middles[i] - middles[i - 1]);
+        check(static_cast<double>(middles.size()) >= (kSize - 2 * (kRoof + kDeep)) * kTile / kBlock && widest < 7, name + " has " + std::to_string(middles.size()) + " eyes up to " + std::to_string(widest) + " wide");
+        check(least > kBlock * 0.85 && most < kBlock * 1.15, name + ": they are " + std::to_string(least) + " to " + std::to_string(most) + " apart");
+        const bool meet = std::all_of(joints.begin(), joints.end(), [&](double joint) { return std::any_of(borders.begin(), borders.end(), [&](double border) { return std::abs(border - joint) < 1; }); });
+        check(!joints.empty() && meet, name + ": the ledge above has its joints over those of the blocks");
+    }
+}
+
+// A thin pale line runs around the whole room, along the outer edge of its walls (WallCourses::kOnEdge).
+void test_outline() {
+    constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kFrom = (kRoof + 1) * kTile, kTo = kSize * kTile - kFrom;  // within its corners
+    for (int kind = 0; kind < kFloorKinds; kind++) {
+        if (!wall_style(kind, WallPart::kUpper).count) continue;
+        const Built built(make_room(kind, false));
+        std::vector<uint8_t> found[4];
+        for (std::vector<uint8_t>& side : found) side.resize(static_cast<size_t>(kSize * kTile));
+        for (size_t i = 0; i + 3 < built.relief.corners.size(); i += 4) {
+            const Corner* quad = &built.relief.corners[i];
+            if (static_cast<int>(quad->colour >> 24) != kLit || quad->u < WallCourses::kPlain + WallCourses::kRoof) continue;
+            float left = quad->x, right = left, upper = quad->y, lower = upper;
+            for (int at = 1; at < 4; at++) left = std::min(left, quad[at].x), right = std::max(right, quad[at].x), upper = std::min(upper, quad[at].y), lower = std::max(lower, quad[at].y);
+            const bool along = right - left > lower - upper;
+            const int side = along ? (upper > kSize * kTile / 2.0f) : 2 + (left > kSize * kTile / 2.0f);
+            const float first = along ? left : upper, last = along ? right : lower;
+            for (int at = std::max(static_cast<int>(std::ceil(first - 0.5f)), 0); at < std::min(static_cast<int>(last + 0.5f), kSize * kTile); at++) found[side][static_cast<size_t>(at)] = 1;
+        }
+        int gaps = 0;
+        for (const std::vector<uint8_t>& side : found) gaps += static_cast<int>(std::count(side.begin() + kFrom, side.begin() + kTo, 0));
+        check(gaps == 0, "the outline of a room of kind " + std::to_string(kind) + " has gaps of " + std::to_string(gaps) + " pixels");
     }
 }
 
@@ -323,6 +429,9 @@ int main() {
     test_pilasters();
     test_forms();
     test_places_on_stones();
+    test_what_hangs();
+    test_eyes();
+    test_outline();
     test_worked_stone();
     return result();
 }

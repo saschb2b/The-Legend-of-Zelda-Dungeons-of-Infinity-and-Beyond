@@ -4,11 +4,13 @@
 
 #include <vector>
 
+#include "view/leaves.h"
 #include "view/plants.h"
 
 namespace beyond {
 
-// Four corners for each leaf, from the back to the front. `seed` makes one crown differ from the next.
-std::vector<Corner> grow_crown(const Tree& tree, int seed);
+// Four corners for each leaf, from the back to the front. `seed` makes one crown differ from the next. Leaves only grow where one sees them who
+// looks from that way.
+std::vector<Corner> grow_crown(const Tree& tree, int seed, const Vector& eye = kPlantEye);
 
 }  // namespace beyond

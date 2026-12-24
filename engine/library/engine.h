@@ -25,6 +25,7 @@
 #include "system/window.h"
 #include "view/hd_view.h"
 #include "view/vista.h"
+#include "world/passage.h"
 #include "world/picture.h"
 #include "world/world.h"
 
@@ -43,6 +44,7 @@ struct Engine {
           picture(world, scripts, drawing),
           hd_view(world, drawing, picture),
           vista(world, drawing, picture, hd_view.shaders(), hd_view.choice),
+          passage(world, scripts, drawing),
           mixer(the_mixer),
           files(the_files),
           input(the_input),
@@ -64,6 +66,7 @@ struct Engine {
     Picture picture;         // how a whole frame is drawn
     HdView hd_view;          // the other way to show a room, which the player can choose
     Vista vista;             // the place of the title and the main menu
+    Passage passage;         // a film of our own between two rooms
     Mixer& mixer;
     SoundFiles sound_files;  // that the mixer plays
     Files& files;

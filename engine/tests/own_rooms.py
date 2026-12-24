@@ -3,7 +3,8 @@
 
 NovaData_OwnRooms (game/scripts/NovaData.gml) lists the rooms that we have built anew. This plays floors twice with the same dice, once with them
 and once with the author's, and goes through all the others: what is awake in each, its tiles, its doors, and what the game answers there have to
-be the same. Things of ours (oNova…) may stand in the author's rooms, as the sign of the arcade does before its house: they are counted and named.
+be the same. Things of ours (oNova…) may stand in one of the author's rooms only, the one that has the door to ours, as the sign of the arcade does
+before its house. There they have to stand, with all dice.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. Without floors it takes those that have a room of
 ours, the ones around them, and the first.
 """
@@ -19,13 +20,25 @@ MOST = 40  # rooms of a floor. Beyond the last one the game only says that there
 
 
 def own_rooms():
+    """The number of the floor and of each room of ours: its name, and the room that has the door to it."""
     levels = re.search(r'enum DungeonLevel\{(.*?)\}', (GAME / 'scripts/__Dungeon.gml').read_text(encoding='utf-8'), re.S).group(1)
     names = [name.strip() for name in levels.split(',')]
-    found = re.findall(r'\{level: DungeonLevel\.(\w+), room: (\d+), name: "(\w+)"\}', (GAME / 'scripts/NovaData.gml').read_text(encoding='utf-8'))
-    return {(names.index(level), int(room)): name for level, room, name in found}
+    found = re.findall(r'\{level: DungeonLevel\.(\w+), room: (\d+), door: (\d+), name: "(\w+)"\}', (GAME / 'scripts/NovaData.gml').read_text(encoding='utf-8'))
+    return {(names.index(level), int(room)): (name, int(door)) for level, room, door, name in found}
 
 
 OURS = re.compile(r' (oNova\w+) -?\d+,-?\d+;')
+
+
+def rooms_with_ours(answers):
+    """Which things of ours stand in which rooms."""
+    room, found = None, {}
+    for answer in answers:
+        entered = re.match(r'\[stage\] \d+ room (\d+)', answer)
+        room = int(entered.group(1)) if entered else room
+        for name in OURS.findall(answer):
+            found.setdefault(room, set()).add(name)
+    return found
 
 
 def play(program, pack, original, floor, seed, skipped, authors, folder):
@@ -67,20 +80,22 @@ def main():
         base = Path(given.keep or passing)
         for floor in floors:
             skipped = {room for of, room in own if of == floor}
+            doors = {door for (of, _), (_, door) in own.items() if of == floor}
             for seed in given.seeds:
                 sides = [play(given.program, given.pack, given.original, floor, seed, skipped, authors, base / f'{floor}_{seed}_{"authors" if authors else "ours"}') for authors in (False, True)]
                 (code, ours), (other_code, authors) = sides
-                added = sorted({name for answer in ours for name in OURS.findall(answer)} - {name for answer in authors for name in OURS.findall(answer)})
+                known = {name for names in rooms_with_ours(authors).values() for name in names}  # those stand there with the author's rooms, too
+                added = {room: sorted(names - known) for room, names in rooms_with_ours(ours).items() if names - known}
                 ours, authors = ([OURS.sub('', answer) for answer in answers] for answers in (ours, authors))
                 differ = [(one, other) for one, other in zip(ours, authors) if one != other]
                 rooms = sum(' room ' in answer.split('\n')[0] and 'error' not in answer.split('\n')[0] for answer in ours)
-                bad = len(differ) + abs(len(ours) - len(authors)) + bool(code) + bool(other_code) + (rooms < 5)
+                bad = len(differ) + abs(len(ours) - len(authors)) + bool(code) + bool(other_code) + (rooms < 5) + (set(added) != doors)
                 wrong += bad
-                print(f'floor {floor}, seed {seed}: {len(ours)} answers about {rooms} visits, {len(differ)} differ' + (f', with {", ".join(added)} in them' if added else '') + (f', the games ended with {code} and {other_code}' if code or other_code else ''), flush=True)
+                print(f'floor {floor}, seed {seed}: {len(ours)} answers about {rooms} visits, {len(differ)} differ' + ''.join(f', with {", ".join(names)} in room {room}' for room, names in added.items()) + ''.join(f', NOTHING of ours in room {room}' for room in doors - set(added)) + (f', the games ended with {code} and {other_code}' if code or other_code else ''), flush=True)
                 for one, other in differ[:3]:
                     at = next((i for i, (a, b) in enumerate(zip(one, other)) if a != b), min(len(one), len(other)))
                     print(f'  {one[:40]!r}: ours has {one[max(at - 40, 0):at + 80]!r}\n  the author\'s {other[max(at - 40, 0):at + 80]!r}')
-    print(f'{wrong} wrong. Rooms of ours: ' + ', '.join(f'{name} ({floor}:{room})' for (floor, room), name in own.items()))
+    print(f'{wrong} wrong. Rooms of ours: ' + ', '.join(f'{name} ({floor}:{room})' for (floor, room), (name, _) in own.items()))
     return wrong > 0
 
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "view/kept_floor.h"
 #include "view/read.h"
 #include "world/world.h"
 
@@ -29,20 +30,31 @@ Level::Known::Known(Names& names)
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
-Level::Level(World& world)
-    : world_(world), known_(world.memory.names), player_(find_object(world.game, "oLink")), waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
+Level::Level(World& world, const KeptFloor* kept, bool in_rooms)
+    : world_(world), kept_(kept), in_rooms_(in_rooms), known_(world.memory.names), player_(find_object(world.game, "oLink")),
+      waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")),
       door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")),
       wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")) {}
 
-const Value* Level::global(Name name) const { return world_.scripts.globals().find(name); }
-int Level::here() const { return read_whole(global(known_.current_room), -1); }
-int Level::next() const { return read_whole(global(known_.next_room), -1); }
-int Level::floor() const { return read_whole(read_member(global(known_.level), known_.index), -1); }
-int Level::rooms() const { return read_length(read_member(global(known_.level), known_.rooms)); }
+const Value* Level::global(Name name) const { return kept_ ? kept_->global(name) : world_.scripts.globals().find(name); }
+Instance* Level::first(int object) const { return object < 0 ? nullptr : kept_ ? kept_->first(object) : world_.first(object); }
+int Level::here() const { return kept_ ? 0 : read_whole(global(known_.current_room), -1); }
+int Level::next() const { return kept_ ? -1 : read_whole(global(known_.next_room), -1); }
+int Level::floor() const { return kept_ ? 0 : read_whole(read_member(global(known_.level), known_.index), -1); }
+int Level::rooms() const { return kept_ ? in_rooms_ ? KeptFloor::kRooms : 1 : read_length(read_member(global(known_.level), known_.rooms)); }
 const Value* Level::room_data(int index) const { return read_item(read_member(global(known_.level), known_.rooms), index); }
-const TileMapThing* Level::find_map(int map) const { return world_.layers.find_tile_map(read_whole(global(known_.maps[map]), -1)); }
+const TileMapThing* Level::find_map(int map) const {
+    if (in_rooms_ && map == RoomTiles::kFloorLower) map = RoomTiles::kFloor;  // the same lies there, where nobody sees it
+    return kept_ ? kept_->find_map(map) : world_.layers.find_tile_map(read_whole(global(known_.maps[map]), -1));
+}
 
 bool Level::find_room(int index, Room& room) const {
+    if (kept_) {
+        // The first one is that in the south, where the hero comes from.
+        const int rows = KeptFloor::kRows / rooms(), row = KeptFloor::kRows - (index + 1) * rows;
+        room = {KeptFloor::kLeft, KeptFloor::kTop + row * kTile, 0, row, KeptFloor::kColumns, rows, false, false};
+        return index >= 0 && index < rooms();
+    }
     const Value* const data = room_data(index);
     const auto whole = [&](Name name) { return read_whole(read_member(data, name), 0); };
     room.x = read_number(read_member(data, known_.x), 0);
@@ -101,6 +113,7 @@ bool Level::read_door(Instance& instance, Door& door) const {
 
 std::vector<Door> Level::doors() const {
     std::vector<Door> doors;
+    if (kept_) return doors;
     world_.lists.each(door_, [&](Instance& instance) {
         Door door;
         if (read_door(instance, door)) doors.push_back(door);
@@ -110,6 +123,7 @@ std::vector<Door> Level::doors() const {
 
 std::vector<Door> Level::all_doors() const {
     std::vector<Door> doors = this->doors();
+    if (kept_) return doors;
     world_.lists.each_asleep([&](Instance& instance) {
         Door door;
         if (instance.object == door_ && read_door(instance, door)) doors.push_back(door);
@@ -118,6 +132,7 @@ std::vector<Door> Level::all_doors() const {
 }
 
 std::vector<Door> Level::holes() const {
+    if (kept_) return kept_->holes();
     std::vector<Door> holes;
     world_.lists.each(wall_door_, [&](Instance& instance) {
         Door door;
@@ -130,6 +145,7 @@ std::vector<Door> Level::holes() const {
 
 template <typename Take>
 void Level::each_of(int object, Take&& take) const {
+    if (kept_) return;
     world_.lists.each(object, take);
     world_.lists.each_asleep([&](Instance& instance) {
         if (instance.object == object) take(instance);

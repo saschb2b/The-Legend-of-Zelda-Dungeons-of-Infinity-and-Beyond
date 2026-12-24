@@ -12,8 +12,13 @@ constexpr int kTones = 5;
 struct StoneCut {
     enum Shape : uint8_t {
         kHewn,
-        kSplit,     // rock: flat faces that meet in sharp edges
-        kHanging,   // ends in the air, round at its lower end, before what was added earlier
+        kSplit,   // rock: flat faces that meet in sharp edges
+        kBrick,   // so small that its front is one face
+        kEyed,    // with an eye between two raised edges (wall_friezes.cpp)
+        // What hangs from the top of a wall and ends in the air, before what was added earlier (wall_fringes.cpp)
+        kScale,   // round at its lower end
+        kFold,    // of a curtain: it stands out in its middle, and there it has a point
+        kThorn,   // thin and pointed. The wider one is, the longer
     };
     Shape shape = kHewn;
     double round = 1.2;     // of their edges, in pixels
@@ -24,7 +29,10 @@ struct StoneCut {
     double broken = 0;      // so many of their corners have broken off
     double varied = 0;      // so much of their length may one be longer or shorter than the others,
     double stands = 0;      // and so many pixels does one of them stand out, or has sunk back
+    double mottled = 0.26;  // and so much darker than the others is one of them at most
+    bool seamless = false;  // one does not see where one of them ends and the next begins
 };
+constexpr bool hangs(StoneCut::Shape shape) { return shape >= StoneCut::kScale; }
 
 struct WallCourse {
     double low = 0, high = 1;       // where it lies on its piece of wall: 0 is the foot, 1 the top
@@ -34,7 +42,8 @@ struct WallCourse {
     double out = 0;                 // so many pixels it stands out
     double ledge = 0.7;             // a wall leans back. So much of that is level, on top of a course, and the rest is its front
     bool shifted = false;           // its stones lie over the joints of the course below
-    double hangs = 0;               // so much they differ in length, if they hang
+    double rises = 0;               // so much higher than its point is the lower edge of what hangs at its ends, or where a thorn gets thin
+    double joined = -1;             // its joints lie over those that a course has in the middle at this height. Below 0: they are its own
 };
 
 struct WallStyle {
@@ -54,10 +63,16 @@ struct TonePlace {
 };
 TonePlace tone_place(int kind, bool lower, int tone);
 
+// And the colour that it has there
+uint32_t wall_colour(int kind, int tone);
+
 // What grows or lies on the stones: its colour against their own grey, and how much there is of it. Below 0 it runs through their cracks.
 struct WallGrowth {
     float red = 1, green = 1, blue = 1, much = 0;
 };
 WallGrowth wall_growth(int kind);
+
+// How rough the stones are: 1 as they came from the quarry, 0 without a trace of the chisel.
+float wall_roughness(int kind);
 
 }  // namespace beyond

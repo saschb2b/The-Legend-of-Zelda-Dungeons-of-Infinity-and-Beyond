@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "draw/shader.h"
 #include "system/platform.h"
 
 namespace beyond {
@@ -11,18 +12,16 @@ namespace {
 
 // A square over the whole window. The place in the picture is turned around its middle.
 constexpr const char* kVertexShader = R"(
-attribute vec2 corner;
+attribute vec2 in_Position;
 uniform mat4 turn;
 varying vec2 place;
 void main() {
-    gl_Position = vec4(corner, 0.0, 1.0);
-    place = (turn * vec4(corner, 0.0, 1.0)).xy * 0.5 + 0.5;
+    gl_Position = vec4(in_Position, 0.0, 1.0);
+    place = (turn * vec4(in_Position, 0.0, 1.0)).xy * 0.5 + 0.5;
 }
 )";
 constexpr const char* kFragmentShader = R"(
-#ifdef GL_ES
 precision mediump float;
-#endif
 varying vec2 place;
 uniform sampler2D picture;
 void main() {
@@ -34,33 +33,21 @@ void main() {
 
 bool Screen::start(Window& window, std::string& error) {
     window_ = &window;
-    if (const char* missing = gl_.load(Window::find_function)) {
+    const char* missing = gl_.load(Window::find_function);
+    copy_ = reinterpret_cast<decltype(copy_)>(Window::find_function("glCopyTexSubImage2D"));
+    if (!missing && !copy_) missing = "glCopyTexSubImage2D";
+    if (missing) {
         error = std::string("OpenGL has no ") + missing;
         return false;
     }
-    void* copy = Window::find_function("glCopyTexSubImage2D");
-    copy_ = reinterpret_cast<decltype(copy_)>(copy);
     finish_ = reinterpret_cast<decltype(finish_)>(Window::find_function("glFinish"));
     int framebuffer = 0;
     gl_.GetIntegerv(gl::kFramebufferBinding, &framebuffer);
     window_framebuffer_ = static_cast<uint32_t>(framebuffer);
 
-    program_ = gl_.CreateProgram();
-    for (const bool vertex : {true, false}) {
-        const uint32_t shader = gl_.CreateShader(vertex ? gl::kVertexShader : gl::kFragmentShader);
-        gl_.ShaderSource(shader, 1, vertex ? &kVertexShader : &kFragmentShader, nullptr);
-        gl_.CompileShader(shader);
-        gl_.AttachShader(program_, shader);
-        gl_.DeleteShader(shader);
-    }
-    gl_.BindAttribLocation(program_, 0, "corner");
-    gl_.LinkProgram(program_);
-    int linked = 0;
-    gl_.GetProgramiv(program_, gl::kLinkStatus, &linked);
-    if (!linked || !copy_) {
-        char text[500] = "";
-        gl_.GetProgramInfoLog(program_, sizeof text, nullptr, text);
-        error = std::string("OpenGL cannot translate a shader: ") + text;
+    program_ = make_program(gl_, "of the display", kVertexShader, kFragmentShader);
+    if (!program_) {
+        error = "OpenGL cannot translate the shader that shows a picture";
         return false;
     }
     turn_place_ = gl_.GetUniformLocation(program_, "turn");

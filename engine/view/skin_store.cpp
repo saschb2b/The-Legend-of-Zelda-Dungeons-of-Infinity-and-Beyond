@@ -1,5 +1,7 @@
 #include "view/skin_store.h"
 
+#include <algorithm>
+
 namespace beyond {
 
 void SkinStore::open(int fine, bool is_small) {
@@ -24,6 +26,25 @@ void SkinStore::forget() {
     Cell& squares = cells_.emplace_back();
     squares.texels = std::make_unique<uint32_t[]>(area());
     painter_->paint_squares(squares.texels.get(), painter_->side());
+}
+
+void SkinStore::learn(const SkinStore& other) {
+    if (count() != 1 || !painter_ || !other.painter_ || is_small_ != other.is_small_ || painter_->fine() != other.painter_->fine()) return;
+    known_ = other.known_;
+    drawings_ = other.drawings_;
+    painted_ = other.painted_;
+    for (size_t i = 1; i < other.cells_.size(); i++) {
+        const Cell& from = other.cells_[i];
+        Cell& cell = cells_.emplace_back();
+        if (from.texels) {
+            cell.texels = std::make_unique<uint32_t[]>(area());
+            std::copy_n(from.texels.get(), area(), cell.texels.get());
+        }
+        if (from.patch) cell.patch = std::make_unique<SkinPainter::Patch>(*from.patch);
+        cell.column = from.column;
+        cell.row = from.row;
+        cell.drawing = from.drawing;
+    }
 }
 
 // Another cell with this drawing

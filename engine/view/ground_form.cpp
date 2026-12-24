@@ -94,9 +94,12 @@ GroundForm find_form(const GroundPlan& ground, const GroundUse& use) {
             const size_t node = static_cast<size_t>(row * (kTile / GroundUse::kStep) * use.across() + column * (kTile / GroundUse::kStep));
             // Beside a wall nobody walks.
             const float loose = 1 - use.walked()[node] * soft_step(3, 22, use.near()[node]), bend = static_cast<float>(bends.at(x / kBroad, y / kBroad)), much = static_cast<float>(heaps.at(x / 30, y / 30));
+            // The border along the walls stays free: whoever has laid it sweeps it.
+            bool is_swept = false;
+            for (int i = 0; i < 4; i++) is_swept = is_swept || ground.sort(column * kTile - (i % 2 ? 1 : -1), row * kTile - (i / 2 ? 1 : -1)) == GroundStyle::kKerb;
             const float wave = 0.5f + 0.5f * std::sin(static_cast<float>((x * 0.35 + y * 0.94) / kLong * 6.2832) + 5 * bend);
             form.heights[static_cast<size_t>(row * (ground.columns + 1) + column)] =
-                kWave * wave * (0.35f + 0.65f * loose) + kHeap * soft_step(0.20f, 0.92f, use.shut()[node]) * (0.45f + 0.9f * much) * loose;
+                (is_swept ? 0.3f : 1.0f) * (kWave * wave * (0.35f + 0.65f * loose) + kHeap * soft_step(0.20f, 0.92f, use.shut()[node]) * (0.45f + 0.9f * much) * loose);
         }
     }
     // In a wall the slope before it goes on, so that it does not seem to turn round there.

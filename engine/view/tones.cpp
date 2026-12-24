@@ -9,21 +9,34 @@ namespace {
 
 constexpr Tone kPlain = {{1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {0, 1, 1}, {1, 0, 1}, 0, 0};
 
+// An area keeps the hues of its drawings, by which one knows it, and loses some of their fullness, as whatever is old and has been rained on.
+// What is loud loses more than what is quiet already, like slate or earth.
+struct Fullness {
+    float red, green, blue, yellow, cyan, magenta;
+};
+constexpr Tone weathered(const Fullness& full, float light, float pale, float plaster = 1) {
+    const auto aged = [light](float red, float green, float blue, float much) {
+        const float grey = 0.30f * red + 0.59f * green + 0.11f * blue;
+        return Colour{(grey + (red - grey) * much) * light, (grey + (green - grey) * much) * light, (grey + (blue - grey) * much) * light};
+    };
+    return {aged(1, 1, 1, 1), aged(1, 0, 0, full.red), aged(0, 1, 0, full.green), aged(0, 0, 1, full.blue), aged(1, 1, 0, full.yellow), aged(0, 1, 1, full.cyan), aged(1, 0, 1, full.magenta), pale, 1, plaster};
+}
+
 // White, red, green, blue, yellow, cyan and magenta. They follow from what the drawings of an area have and what its colours shall be.
 constexpr Tone kTones[] = {
     kPlain,  // 0: the forest by day
-    {{0.83f, 0.84f, 0.87f}, {0.82f, 0.00f, 0.00f}, {0.26f, 0.66f, 0.24f}, {0.16f, 0.10f, 0.59f}, {0.84f, 0.95f, 0.54f}, {0.60f, 0.95f, 0.86f}, {0.65f, 0.14f, 0.65f}},  // 1: the castle
+    weathered({0.70f, 0.80f, 0.95f, 1.00f, 0.95f, 0.80f}, 0.95f, 0.16f),  // 1: the castle, golden sandstone, slate, and tiles like roses
     {{0.77f, 0.81f, 0.86f}, {0.66f, 0.19f, 0.11f}, {0.17f, 0.61f, 0.12f}, {0.31f, 0.32f, 0.72f}, {0.70f, 0.69f, 0.46f}, {0.63f, 1.05f, 1.11f}, {0.64f, 0.15f, 0.63f}},  // 2: its basement
     {{0.91f, 0.95f, 0.98f}, {0.93f, 0.15f, 0.16f}, {0.66f, 0.90f, 0.58f}, {0.06f, 0.06f, 0.57f}, {0.79f, 0.88f, 0.38f}, {0.39f, 0.84f, 0.87f}, {0.65f, 0.14f, 0.65f}},  // 3: the prison
-    {{0.95f, 0.86f, 0.79f}, {0.49f, 0.10f, 0.03f}, {0.57f, 0.97f, 0.45f}, {0.04f, 0.04f, 0.58f}, {0.54f, 0.57f, 0.32f}, {0.25f, 0.79f, 0.79f}, {0.69f, 0.15f, 0.69f}},  // 4: the catacombs
-    {{0.80f, 0.87f, 0.89f}, {0.60f, 0.10f, 0.10f}, {0.35f, 0.86f, 0.19f}, {0.35f, 0.43f, 0.87f}, {0.73f, 0.78f, 0.46f}, {0.44f, 0.96f, 0.91f}, {0.69f, 0.20f, 0.71f}},  // 5: the sewers
+    weathered({0.80f, 1.10f, 1.00f, 0.85f, 1.10f, 1.00f}, 0.95f, 0.16f),  // 4: the catacombs, grey rubble on green slabs
+    weathered({0.85f, 0.70f, 0.95f, 1.00f, 1.00f, 1.00f}, 1.00f, 0.16f),  // 5: the sewers, violet stone and brown earth
     {{1.05f, 0.95f, 0.87f}, {0.96f, 0.22f, 0.11f}, {0.28f, 0.78f, 0.25f}, {0.00f, 0.09f, 0.86f}, {1.06f, 1.21f, 0.63f}, {0.66f, 0.70f, 0.86f}, {0.77f, 0.07f, 0.88f}},  // 6: the village
     {{0.87f, 0.91f, 0.85f}, {0.93f, 0.09f, 0.00f}, {0.18f, 0.86f, 0.20f}, {0.03f, 0.03f, 0.70f}, {1.52f, 1.24f, 0.60f}, {0.37f, 1.41f, 1.43f}, {0.83f, 0.10f, 0.79f}},  // 7: Lanmola's lair
-    {{0.96f, 0.91f, 0.86f}, {0.59f, 0.10f, 0.11f}, {0.51f, 0.89f, 0.21f}, {0.28f, 0.16f, 0.91f}, {0.82f, 0.85f, 0.42f}, {0.35f, 0.85f, 0.82f}, {0.69f, 0.15f, 0.69f}},  // 8: the ruins
-    {{0.90f, 1.03f, 1.03f}, {0.88f, 0.18f, 0.00f}, {0.75f, 1.46f, 0.93f}, {0.20f, 0.26f, 0.36f}, {0.78f, 0.79f, 0.48f}, {0.40f, 0.79f, 0.80f}, {0.60f, 0.17f, 0.60f}},  // 9: the Water Temple
+    weathered({0.80f, 0.95f, 0.95f, 0.85f, 0.95f, 1.00f}, 0.95f, 0.16f),  // 8: the ruins, green as leaves on violet cobbles
+    weathered({0.80f, 1.10f, 0.80f, 1.00f, 0.90f, 0.80f}, 0.95f, 0.20f),  // 9: the Water Temple, royal blue glaze and sage
     {{0.95f, 0.89f, 0.80f}, {1.02f, 0.15f, 0.09f}, {0.39f, 0.86f, 0.30f}, {0.03f, 0.03f, 0.65f}, {0.80f, 0.70f, 0.35f}, {0.26f, 0.83f, 0.85f}, {0.72f, 0.11f, 0.72f}, 0.32f, 1, 1.40f},  // 10: the town of the dwarves
     {{0.99f, 0.99f, 1.05f}, {1.01f, 0.08f, 0.03f}, {0.17f, 0.81f, 0.17f}, {0.03f, 0.03f, 0.71f}, {0.43f, 0.60f, 0.32f}, {0.19f, 0.84f, 0.84f}, {0.76f, 0.11f, 0.76f}},  // 11: Moldorm's tower
-    {{0.91f, 0.91f, 1.06f}, {0.95f, 0.00f, 0.07f}, {0.19f, 0.77f, 0.19f}, {0.03f, 0.03f, 0.62f}, {0.33f, 0.53f, 0.33f}, {0.22f, 0.81f, 0.81f}, {0.90f, 0.30f, 0.81f}},  // 12: the fortress
+    weathered({0.80f, 0.90f, 1.00f, 0.85f, 0.90f, 0.80f}, 0.95f, 0.16f),  // 12: the fortress, iron grey, wine red and slate
     {{0.93f, 0.90f, 1.03f}, {0.90f, 0.02f, 0.03f}, {0.18f, 0.83f, 0.18f}, {0.03f, 0.03f, 0.67f}, {0.40f, 0.63f, 0.40f}, {0.19f, 0.84f, 0.84f}, {0.78f, 0.16f, 0.52f}},  // 13: the last fight
 };
 constexpr int kFloors = static_cast<int>(std::size(kTones)), kUnknownFloor = 2;
@@ -50,7 +63,7 @@ constexpr Family kFamilies[Matter::kKinds] = {
     {1, 1, 1},              // iron
     {0.7f, 1, 1},           // steel
     {0.5f, 1, 1},           // gold
-    {0.45f, 1, 1, 0.7f},    // clay
+    {0.45f, 1, 1.3f, 0.7f},  // clay, also pale blocks, which one has to see
     {0, 1, 1},              // glass
     {0, 1, 1},              // crystal
     {0.6f, 1, 1},           // bone
@@ -97,7 +110,7 @@ Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) {
 Colour warmed(const Tone& tone, const Colour& colour, const Colour& light, Matter::Kind matter) {
     const Family& family = kFamilies[std::min<int>(matter, Matter::kKinds - 1)];
     const auto grey_of = [](const Colour& one) { return 0.30f * one.red + 0.59f * one.green + 0.11f * one.blue; };
-    const float warm = std::clamp((light.red - light.blue) / std::max(light.red, 0.01f) * 2.2f - 0.35f, 0.0f, 0.88f), much = warm * std::max(family.much, 0.0f) * tone.much;
+    const float warm = std::clamp((light.red - light.blue) / std::max(light.red, 0.01f) * 2.2f - 0.35f, 0.0f, 1.0f), much = 0.18f * warm * std::max(family.much, 0.0f) * tone.much;
     const float most = std::max(colour.green, colour.blue), cool = std::clamp((most - colour.red) / std::max(most, 0.01f) * 1.6f, 0.0f, 1.0f);
     const Colour all = colour * (1 - much * cool) + Colour{1.10f, 1.00f, 0.84f} * (grey_of(colour) * much * cool);
     const float own = family.own * (1 - warm) * tone.much, grey = grey_of(light);

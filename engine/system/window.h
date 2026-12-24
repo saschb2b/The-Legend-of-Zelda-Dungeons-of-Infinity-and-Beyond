@@ -36,7 +36,7 @@ class Window {
 public:
     // Starts SDL's video part, opens the window and makes its OpenGL context current: OpenGL ES 2 if there is one, otherwise a
     // normal OpenGL that has the same functions. False with a reason if that is not possible. With the environment variable
-    // BEYOND_OPENGL=normal it does not even try the first, for drivers that have errors there.
+    // BEYOND_OPENGL=normal, or =old (draw/gl.h), it does not even try the first, for drivers that have errors there.
     bool open(const WindowSettings& settings, std::string& error);
     // Has to be called at the end, nothing else does it. Afterwards open() may be called again.
     void close();
@@ -73,8 +73,9 @@ public:
 
     // Whether the player wants to end the program.
     bool closing() const { return closing_; }
-    // Whether keys and buttons are meant for this window.
-    bool focused() const { return focused_; }
+    // Whether keys and buttons are meant for this window. While a phone turns its picture they are meant for nobody, for a tenth of a second.
+    // So there the window loses the focus only when the app leaves the display, or after half a second.
+    bool focused() const;
     // False while the window is minimised or the app is in the background. Then nothing should run or draw.
     bool visible() const { return visible_; }
     // Whether the size, the display or its rate may have changed since the last call.
@@ -142,6 +143,7 @@ private:
     uint32_t next_look_ = 0;           // at the edges, in SDL's milliseconds
     bool full_screen_ = false;
     bool closing_ = false, focused_ = true, visible_ = true, changed_ = true;
+    uint32_t lost_ = 0;                // when the focus went, in SDL's milliseconds
     int pointer_shown_ = -1;
 };
 

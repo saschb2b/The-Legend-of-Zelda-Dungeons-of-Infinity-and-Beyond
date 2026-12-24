@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "view/shader_tools.h"
+#include "view/valley.h"
 #include "view/wall_styles.h"
 
 namespace beyond {
@@ -21,15 +22,21 @@ Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& roo
 void Scene::open(Quality quality) {
     quality_ = quality;
     stars_ = 0;
-    flat_ = graphics_.add_surface(Atlas::kCanvasWidth, Atlas::kCanvasHeight);
+    flat_ = graphics_.add_surface(Atlas::kCanvasWidth, atlas.canvas_height());
     roofs.open();
     paints_.open();
     water.open();
     bodies_.open(is_full(quality));
     figures_.open(quality);
-    shadows_.open(quality);
-    light_map_.open(quality);
-    structure_.open(is_full(quality));
+    shadows_.open(quality, FloorPair::size(atlas));
+    light_map_.open(quality, FloorPair::size(atlas));
+    structure_.open(is_full(quality), atlas);
+}
+
+bool Scene::prepare(const Size& size) {
+    if (structure_.prepare(atlas)) return true;
+    const float wet = rooms_.floor() == 0 ? 1.0f : 0.0f;  // It only rains in front of the castle.
+    return !is_full(quality_) && plants_.prepare({density_of(camera, size), size.height, wet, rooms_.floor()});
 }
 
 void Scene::refine(float fine) {
@@ -89,7 +96,8 @@ void Scene::begin_flat(Atlas::Place place) {
 void Scene::clear_flat(Atlas::Place place) {
     atlas.use(graphics_, place);
     graphics_.set_blend_factors(1, 1, 1, 1);
-    put_picture(graphics_, graphics_.plain().texture, {atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + Atlas::kHeight});
+    const Area area = atlas.area(place);
+    put_picture(graphics_, graphics_.plain().texture, {atlas.x, atlas.y, atlas.x + static_cast<float>(area.width), atlas.y + static_cast<float>(area.height)});
     graphics_.set_blend_factors(5, 6, 2, 6);
 }
 
@@ -112,7 +120,7 @@ int Scene::draw(const Contents& contents) {
     graphics_.set_blending(true);
     if (!contents.same_flat) finish_flat(contents);
     figures_.draw(contents.stands, camera, contents.lighting.mood().ambient);
-    const Density density{static_cast<float>(size_.width / camera.width()), static_cast<float>(size_.height / camera.height())};
+    const Density density = density_of(camera, size_);
     if (contents.has_link) trail_.follow(contents.link_x, contents.link_y, contents.time);
     else trail_.clear();
     const RoomModel* const his = contents.has_link ? rooms_.room_at(contents.link_x, contents.link_y) : nullptr;
@@ -120,7 +128,8 @@ int Scene::draw(const Contents& contents) {
     else prints_.clear();
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
                       static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor()};
-    if (!is_full(quality_)) plants_.draw(frame);
+    // A picture that stays does not keep the light of lightning.
+    if (!is_full(quality_)) plants_.draw({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor()});
     falls_.update(contents.falls);
     if (!contents.same_flat) {
         constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
@@ -131,17 +140,19 @@ int Scene::draw(const Contents& contents) {
     shadows_.draw(frame);
     glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
     if (light_map_.canvas()) light_map_.draw(frame, shadows_);
-    if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0) mirror_.draw(frame);
+    // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
+    if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5) mirror_.draw(frame);
 
+    if (contents.grove) contents.grove->begin(frame, contents.air);
     graphics_.set_target(canvas_);
     if (contents.behind.draw) {
-        look_at_all();
+        draw_rows(frame);
         contents.behind.draw(contents.behind.self);
     } else {
         draw_back(frame, contents.sky);
     }
     air_.begin(frame, contents.flying ? *contents.flying : contents.effects.particles(), contents.effects.shown(), contents.effects.pieces());
-    standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas()});
+    standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas(), contents.grove});
     draw_floors(frame, contents);
     rain_.draw(frame, contents.rain ? *contents.rain : contents.effects.storm().rain());
     graphics_.reset_target();
@@ -157,7 +168,7 @@ int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
     figures_.draw(stairwell.stands(), seen, stairwell.lighting().mood().ambient);
     trail_.clear();
     prints_.clear();
-    const Density density{static_cast<float>(size_.width / seen.width()), static_cast<float>(size_.height / seen.height())};
+    const Density density = density_of(seen, size_);
     const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, flat_, density,
                       static_cast<float>(time % 100000), 0, 0, false, trail_};
     graphics_.set_target(canvas_);
@@ -236,6 +247,21 @@ void Scene::draw_back(const Frame& frame, bool sky) {
     graphics_.set_shader(-1);
 }
 
+// Where somebody else draws what lies behind the floor: the rows of the picture for the lens, as far as there is a floor. It leaves the view that
+// covers the picture.
+void Scene::draw_rows(const Frame& frame) {
+    look_at_all();
+    const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height());
+    const float top = std::clamp(static_cast<float>(camera.project(camera.x + camera.width() / 2, camera.north(), 0).y) / high, 0.0f, 1.0f);
+    graphics_.set_blending(false);
+    graphics_.set_shader(shaders_[ShaderSet::kBack]);
+    put(graphics_, "Back", frame.lighting.mood().back);
+    put(graphics_, "Far", {0, 0, 0, 0});
+    put_part(graphics_, graphics_.plain().texture, {0, top * high, wide, high}, {0, top, 1, 1});
+    graphics_.set_blending(true);
+    graphics_.set_shader(-1);
+}
+
 // What lies around them is blurred by the lens, as far as no room is before it.
 void Scene::mark_rooms(const Frame& frame) {
     look_at_room();
@@ -268,10 +294,11 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     standing_.draw(frame, kLevelAboveLower, RoomModels::kPlain, kNothing);
 
     drape(frame, Relief::kUpperRim, Relief::kUpper);
+    if (contents.grove) contents.grove->draw_ground(frame);
     look_at_room();
     rills_.draw(frame);
-    standing_.draw_on_faces(frame, true);
     windows_.draw(frame);
+    standing_.draw_on_faces(frame, true);
     glows_.draw(frame, Glows::kOnUpperFloor);
     draw_mist(frame);
     draw_falls(frame, Falls::kAtUpper);
@@ -315,7 +342,6 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             look.put_matter();
             look.put_wind();
             look.put_patterns();
-            structure_.put(atlas, false);
             put_texture(graphics_, "Prints", structure_.prints(), Graphics::kFiltered);
             put_texture(graphics_, "Shadow", shadows_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Light", light_map_.canvas(), Graphics::kFiltered);
@@ -328,10 +354,11 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             : pass == Relief::kHigher ? Atlas::kHigher : Atlas::kRoof;
         const bool upper = place != Atlas::kLower;
         look.put_flat(place, frame.density);
+        structure_.put(atlas, place);
         put(graphics_, "OnFloor", shadows_.mapping(atlas, upper).numbers);
         put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
         put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), upper ? 1.0f : 0.0f, upper ? 0 : kLowerFloor});
-        put(graphics_, "Castle", frame.stage.castle > 0 ? 1.0f : 0.0f);
+        put(graphics_, "Castle", frame.stage.castle > 0 ? static_cast<float>(std::max(1 - 2 * camera.low(), 0.0)) : 0.0f);
         put(graphics_, "Floor", upper ? 0 : kLowerFloor);
         if (!is_full(quality_)) light_map_.put_walls(shadows_, upper);
         const RoomModel* before = nullptr;
@@ -359,6 +386,7 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     put(graphics_, "Roof", {roof.x, roof.y});
     const WallGrowth growth = wall_growth(room.relief.wall_kind);
     put(graphics_, "Growth", {growth.red, growth.green, growth.blue, growth.much});
+    put(graphics_, "Rough", wall_roughness(room.relief.wall_kind));
     put(graphics_, "Wet", {liquid.on, light.mood.polish, frame.time, light.open});
     put(graphics_, "Deep", liquid.deep);
     put(graphics_, "Shallow", liquid.shallow);
@@ -378,17 +406,22 @@ void Scene::draw_falls(const Frame& frame, Falls::Part part) {
 // Where rain falls on the ground.
 void Scene::draw_mist(const Frame& frame) {
     if (!frame.lighting.rain()) return;
-    constexpr double kAround = 24, kEverywhere = -10000;
+    constexpr double kAround = 24, kEverywhere = -10000, kDeep = 512;
     rooms_.each([&](const RoomModel& room) {
         if (!frame.lighting.room(room.index).rain) return;
         double land = room.bottom;
         for (const Relief::Part& part : room.relief.parts) {
             if (part.pass == Relief::kUpper) land = std::min(land, static_cast<double>(part.top));
         }
-        const double north = std::max(land, static_cast<double>(room.top));
-        rain_.draw_mist(frame, {static_cast<float>(std::max(room.left, camera.x - kAround)), static_cast<float>(std::max(north, camera.north() - kAround)),
-                                static_cast<float>(std::min(room.right, camera.x + camera.width() + kAround)),
-                                static_cast<float>(std::min(room.bottom, camera.south() + kAround))}, static_cast<float>(land > room.top + 1 ? land : kEverywhere));
+        const double north = std::max({land, static_cast<double>(room.top), camera.north() - kAround}), from = land > room.top + 1 ? land : kEverywhere;
+        // Around the floor of the title the land goes on (valley.h).
+        const double beyond = camera.is_low() ? kRim * kTile : 0, south = std::min(camera.is_low() ? Valley::kSouth : room.bottom, camera.south() + kAround);
+        const double left = std::max(room.left - beyond, camera.x - kAround), right = std::min(room.right + beyond, camera.x + camera.width() + kAround);
+        // In parts, because the light of lamps is worked out for so many places in each of them.
+        for (double top = north; top < south; top += kDeep) {
+            rain_.draw_mist(frame, {static_cast<float>(left), static_cast<float>(top), static_cast<float>(right), static_cast<float>(std::min(top + kDeep, south))},
+                            static_cast<float>(from));
+        }
     });
 }
 

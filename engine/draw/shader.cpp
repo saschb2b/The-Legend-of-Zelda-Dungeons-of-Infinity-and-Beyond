@@ -25,11 +25,26 @@ std::string adapted(std::string_view original, bool fine_colours) {
     return text;
 }
 
-// Without a version an OpenGL that is not an ES would read the text as its own, older language. The name is for the tools that show what a
-// graphics processor does, and for tests.
+void replace(std::string& text, std::string_view old, std::string_view with) {
+    for (size_t at = text.find(old); at != text.npos; at = text.find(old, at + with.size())) text.replace(at, old.size(), with);
+}
+
+// The same in GLSL 1.20 (OpenGL::takes_es_shaders). There all numbers are fine, nobody says how fine, and the derivatives always exist.
+std::string in_old_language(std::string text) {
+    for (const char* const fine : {"lowp", "mediump", "highp"}) {
+        for (const char* const type : {"float", "int", "sampler2D"}) replace(text, std::string("precision ") + fine + " " + type + ";", "");
+    }
+    replace(text, "#extension GL_OES_standard_derivatives : enable", "");
+    replace(text, "GL_OES_standard_derivatives", "DERIVATIVES");
+    return "#define lowp\n#define mediump\n#define highp\n#define DERIVATIVES\n" + text;
+}
+
+// What the system gets, for every shader of the program. Without a version a normal OpenGL would read it as its own, oldest language. The name is
+// for the tools that show what a graphics processor does, and for tests.
 std::string complete(const OpenGL& open_gl, std::string_view name, std::string_view original) {
-    std::string text = "#version 100\n// ";
-    return text.append(name).append("\n").append(adapted(original, open_gl.fine_colours));
+    std::string text = open_gl.takes_es_shaders ? "#version 100\n// " : "#version 120\n// ";
+    const std::string rest = adapted(original, open_gl.fine_colours);
+    return text.append(name).append("\n").append(open_gl.takes_es_shaders ? rest : in_old_language(rest));
 }
 
 // Asking a system for the result makes it wait for that, so nobody asks here.
@@ -199,6 +214,8 @@ bool Shader::list_uniforms(const OpenGL& open_gl) {
     wanted.assign(numbers, 0);  // OpenGL also begins with zeros
     sent = wanted;
     touched.reserve(uniforms.size());
+    constexpr size_t kAnswers = 127;
+    answers.assign(kAnswers, {});
     return true;
 }
 
@@ -212,10 +229,14 @@ void Shader::share_with(const Shader& from) {
 }
 
 int Shader::find_uniform(std::string_view uniform) const {
-    for (size_t i = 0; i < uniforms.size(); i++) {
-        if (uniforms[i].name == uniform) return static_cast<int>(i);
+    if (answers.empty()) return -1;
+    Answer& answer = answers[reinterpret_cast<uintptr_t>(uniform.data()) % answers.size()];
+    if (answer.name == uniform) return answer.number;
+    answer = {std::string(uniform), -1};
+    for (size_t i = 0; i < uniforms.size() && answer.number < 0; i++) {
+        if (uniforms[i].name == uniform) answer.number = static_cast<int>(i);
     }
-    return -1;
+    return answer.number;
 }
 
 int Shader::find_sampler(std::string_view sampler) const {

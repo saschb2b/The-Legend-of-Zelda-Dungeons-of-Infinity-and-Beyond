@@ -4,10 +4,11 @@
 //    44  the light in the dark waits until the place is there. On a slow computer that takes some seconds, and it breathes
 //    45  it becomes a spark and draws the ring of our logo until 170
 //   165  keys grow out of both of its sides until 230
-//   195  the introduction begins. The storm above the castle comes out of the dark, and the camera sinks through it down to the clearing
+//   195  the introduction begins. The highest towers of the castle come out of the dark, and the camera sinks through the clouds down to its
+//        wall, before which it rains. From there it goes back over the forest
 //   409  its loudest beat: lightning strikes behind the castle, the first moment one sees where one is
 //   330  the letters appear, DUNGEONS OF until 430, INFINITY until 560
-//   565  the main theme. The clouds open, the rain gets thinner, the moon shines on the castle
+//   565  the main theme. The camera rests far behind the hero, who stands in the light of his lamp where every adventure begins
 //   639  from here on a button leads into the menu, and from the beginning on unless the options say that the title is not to be skipped
 //   662  AND BEYOND, whole at the strong beat of 704. A gleam runs over the name at the chime of 673, and again every 520 steps
 
@@ -43,6 +44,7 @@ function NovaTitle_Init() {
     Time = 0;
     Waits = 0;
     PlaceIsThere = false;
+    NovaVista_Remember();
     Music = noone;
     application_surface_draw_enable(true);
     audio_group_set_gain(audiogroup_Music, global.MusicVol, 0);
@@ -78,44 +80,52 @@ function NovaTitle_Step() {
 
 // ---- The place
 
-// As the camera sees it at a step of the title
+// As the camera sees it at a step of the title. It begins in the clouds around the highest towers of the castle and sinks past them, down to
+// the wall with its torches. From there it goes back over the crowns until it sees the whole way and the hero
 function NovaTitle_View(time) {
-    var seen = global.NovaScreen;
-    var down = NovaTitle_Smooth(200, 575, time);
-    var open = NovaTitle_Swing((time - NovaTitle_Theme + 4) / 175);
-    // Lightning far away at the low beats of the introduction, and near at the loudest one
-    var far = 0.30 * NovaTitle_Flash(302, 14, time) + 0.22 * NovaTitle_Flash(311, 9, time) + 0.35 * NovaTitle_Flash(351, 16, time) + 0.25 * NovaTitle_Flash(373, 12, time);
-    var near = max(NovaTitle_Flash(NovaTitle_Bolt, 5, time), 0.8 * NovaTitle_Flash(NovaTitle_Bolt + 5, 34, time));
-    // Later the storm is far away behind the mountains
-    var strike = NovaTitle_StrikeBefore(time);
-    far = max(far, 0.34 * NovaTitle_Flash(strike, 7, time), 0.26 * NovaTitle_Flash(strike + 11, 30, time));
-    // The camera never stands quite still
+    var sink = NovaTitle_Smooth(NovaTitle_Intro - 45, 395, time), back = NovaTitle_Smooth(335, NovaTitle_Theme + 14, time);
+    // Later it never stands quite still
     var drift = NovaTitle_Smooth(500, 1000, time), turn = (time - 500) / 60;
-    return {x: 352 + 6 * drift * sin(turn / 8.3), y: lerp(20, 50, down) + 3 * drift * sin(turn / 13.7), z: lerp(210, 38, down) + 2.5 * drift * sin(turn / 11.1),
-        tilt: lerp(74, 61, down), away: lerp(1150, 1000, down) - 14 * drift * (1 - cos(turn / 17.9)),
-        width: seen.right - seen.left, height: seen.bottom - seen.top, storm: 1 - 0.75 * open, open: open,
-        flash: max(far, near), bolt: max(NovaTitle_Flash(NovaTitle_Bolt, 9, time), 0.6 * NovaTitle_Flash(NovaTitle_Bolt + 7, 12, time)), bolt_at: 0, strike: 0,
-        lamps: NovaTitle_Smooth(300, 420, time), first: 0.30, last: 0.95, blur: global.NovaHDBlur / 10, time: time};
+    var x = lerp(lerp(790, 936, sink), 940, back) + 5 * drift * sin(turn / 8.3);
+    var y = lerp(lerp(700, 850, sink), 2212, back) + 4 * drift * sin(turn / 13.7);
+    var z = lerp(lerp(600, 96, sink), 385, back) + 3 * drift * sin(turn / 11.1);
+    var view = NovaVista_Look(x, y, z, lerp(lerp(88, 83, sink), 73.33 + NovaVista_Raised(), back), lerp(1.6, 1.69, back));
+    view.time = time;
+    view.clouds = 1 - NovaTitle_Smooth(250, 380, time);
+    view.veil = 0.94 * exp(-sqr((time - 282) / 26));
+    view.storm = NovaTitle_Smooth(285, 390, time);
+    var strike = NovaTitle_StrikeAfter(time);
+    view.wait = strike > time ? strike - time : -1;
+    view.strikes = time >= strike && time < strike + 3 ? 1 : 0;
+    // Two of the low beats before the loudest one flicker in the clouds
+    if (time >= 302 && time < 322) view.wait = 319 - time;
+    else if (time >= 351 && time < 371) view.wait = 368 - time;
+    return view;
 }
 
-// When it last struck far away. That happens after 12 to 21 seconds again
-function NovaTitle_StrikeBefore(time) {
-    var number = floor((time - 1010) / 990);
-    if (number < 0) return time + 1;
-    var at = 1010 + 990 * number + 270 * frac(sin(number * 12.9898) * 43758.5453);
-    return at;
+// When lightning strikes the next time, or since it did, for as long as it does. After the loudest beat it comes again every 7 to 12 seconds
+function NovaTitle_StrikeAfter(time) {
+    if (time < NovaTitle_Bolt + 3) return NovaTitle_Bolt;
+    var number = max(0, floor((time - NovaTitle_Bolt) / 570) - 1);
+    for (;;) {
+        var at = NovaTitle_Bolt + 570 * (number + 1) + 260 * frac(sin(number * 12.9898 + 1) * 43758.5453);
+        if (time < at + 3) return at;
+        number++;
+    }
 }
 
 // How much of the dark at the beginning is left
-function NovaTitle_Dark(time) { return 1 - NovaTitle_Smooth(NovaTitle_Intro, 320, time); }
+function NovaTitle_Dark(time) { return 1 - NovaTitle_Smooth(NovaTitle_Intro, 285, time); }
 
 function NovaTitle_DrawPlace() {
     PlaceIsThere = NovaVista_Open(Time < NovaTitle_Spark);
     if (Time > NovaTitle_Chime + 72) NovaHD_Rest(false);
     // Before the spark nothing is seen of it yet, but the first pictures make much that stays
     if (!PlaceIsThere || (Time >= NovaTitle_Spark && Time < NovaTitle_Intro - 2)) return;
-    NovaVista_DrawHero(352, 166);
+    // Lightning makes him look up, for a second
+    NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY, -1, global.NovaVista_Who, NovaTitle_StrikeAfter(Time - 66) <= Time - 6);
     NovaVista_Draw(NovaTitle_View(Time));
+    if (Time > NovaTitle_Theme + 20) NovaVista_Prepare();
     beyond_place("Title", false);
 }
 
@@ -135,11 +145,9 @@ function NovaTitle_Cover(colour, alpha) {
 function NovaTitle_LogoPlace() {
     var seen = global.NovaScreen;
     var wide = seen.right - seen.left, high = seen.bottom - seen.top;
-    var width = min(high * 0.847, wide * 0.90);
+    var width = min(high * 0.66, wide * 0.90);
     // On an upright screen there is more room above it
-    var top = seen.top + high * lerp(0.022, 0.085, clamp((high / wide - 0.8) / 0.8, 0, 1));
-    // Its large line reaches over the roofs of both towers, or it fits between them
-    if (top + 0.27 * width > -30) width = min(width, 290);
+    var top = seen.top + high * lerp(0.016, 0.085, clamp((high / wide - 0.8) / 0.8, 0, 1));
     return {x: (seen.left + seen.right) / 2, y: top + NovaLogo_RingY * width / NovaLogo_Wide, width: width};
 }
 
@@ -245,20 +253,25 @@ function NovaTitle_Draw() {
         NovaTitle_DrawLogo(logo);
         if (Time < 262) NovaTitle_DrawSparks(logo);
     }
+    // Only the button beside "Begin" does something here, and the others would lie over it and over the logo
+    NovaTouch_Only(NovaConfirmBinding());
     NovaTitle_DrawPrompt(Time, 1);
     // Who comes back from the menu sees it fade
     NovaMenu_DrawLast(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
 }
 
-// What to press, breathing slowly, and in a corner the version
+// What to press, breathing slowly, and in a corner the version. It stands beside the way, on ground of its own, so that nothing of the place gets in its
+// way: not the hero nor what the puddles show of him, and not the bright earth when lightning strikes
 function NovaTitle_DrawPrompt(time, alpha) {
     var seen = global.NovaScreen;
     alpha *= NovaTitle_Smooth(NovaTitle_Start, NovaTitle_Start + 40, time);
     if (alpha <= 0) return;
     NovaUI_BeginMenu();
-    var prompt = {binding: NovaConfirmBinding(), label: "Begin"}, size = 1.25;
+    var prompt = {binding: NovaConfirmBinding(), label: "Begin"}, size = 1.25, width = NovaUI_HintWidth(prompt, "Begin", size);
     var breath = 0.84 + 0.16 * cos((time - NovaTitle_Start - 40) * 2 * pi / 170);
-    NovaUI_Hint(200 - NovaUI_HintWidth(prompt, "Begin", size) / 2, seen.bottom - 25, prompt, size, alpha * breath);
+    var x = lerp(seen.left, seen.right, 0.66), y = seen.bottom - 21;
+    NovaSoft_Draw(NovaSoft.Pool, x - width * 1.1, y - 26, width * 2.2, 52, #04090E, 0.62 * alpha);
+    NovaUI_Hint(x - width / 2, y, prompt, size, alpha * breath);
     NovaUI_Text(seen.right - 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, 1, 0.55 * alpha);
     NovaUI_End();
 }

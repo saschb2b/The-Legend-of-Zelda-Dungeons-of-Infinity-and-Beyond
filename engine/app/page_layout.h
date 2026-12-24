@@ -12,7 +12,6 @@ struct Size {
 struct PageLayout {
     float scene_scale = 1;           // pixels for each one of the picture behind everything
     float scene_x = 0, scene_y = 0;  // its upper left corner. It covers the whole window and more
-    bool beside = false;             // the name and the text are at the left of the gate, otherwise above and below it
     Area title;
     // The column with the text: its middle, and how wide a line may be. The line stands above the bar and what is below it below.
     int middle = 0, column = 0;

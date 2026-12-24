@@ -29,7 +29,7 @@ float damp_at(const GroundPlace& here, const Style& style) {
 // Where there is much of it, it fills the joints first, then what lies low, and in a few places it stands over the stones: a puddle, with a thin
 // light line where it bends up to them. What is wet is darker, but water shows what little light there is: a black one would be a hole in the floor.
 void flood(const GroundPlace& here, const Style& style, GroundTexel& texel) {
-    constexpr Paint kDeep = 0x2c3a48, kRim = 0x9fb0b8;
+    constexpr Paint kDeep = 0x344452, kRim = 0x9fb0b8;
     if (style.pools <= 0) return;
     // What runs along a wall stays between the stones.
     const float runs = style.trickle * bell((here.near - 7 - 2.5f * here.warp) / 3.5f) * soft_step(-0.35f, 0.15f, here.blotch);
@@ -62,7 +62,7 @@ float vein_at(const Slab& slab, float across, float down, float wide, float roug
 // How near the fire below comes to the surface: beside lava, and in some places where nobody walks. From 0 to 1.
 static float heat_at(const GroundPlace& here, const Style& style) {
     const float beside = soft_step(-21, -8, here.fire + 4 * here.warp);
-    return style.joint.ember > 0 ? std::max(style.joint.ember * soft_step(0.10f, 0.75f, here.warp + 0.35f * here.blotch) * (1 - 0.8f * here.walked), beside) : beside;
+    return style.joint.ember > 0 ? std::max(style.joint.ember * soft_step(0.45f, 1.0f, here.warp + 0.35f * here.blotch) * (1 - 0.8f * here.walked), beside) : beside;
 }
 
 GroundLooks::GroundLooks(const GroundPlan& ground, const Grit& grit, int fine) : ground_(ground), grit_(grit), fine_(fine), beside_(nullptr), weights_() {
@@ -109,14 +109,15 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
         case Style::kKerb: {
             float votes[kKerbPieces] = {};
             weigh(here, votes);
-            texel = shade_kerb(here, ground - Style::kKerbs, votes);
+            texel = shade_kerb(here, ground - Style::kKerbs, ground_.lower, votes);
             break;
         }
         case Style::kTeeth: return shade_teeth(here);
         case Style::kPiece: return shade_piece(here, ground);
         default: return texel;
     }
-    if (style.sandy) blow_sand(here, texel);
+    // Of a border three quarters stay free, and of tiles half.
+    if (style.sandy) blow_sand(here, texel, style.sort == Style::kKerb ? 0.75f : 0.25f);
     flood(here, style, texel);
     // It is darker right beside a carpet.
     if (here.cloth > -1.5f) texel.darken(1 - 0.36f * soft_step(-1.5f, 0, here.cloth));
@@ -163,9 +164,10 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
         }
     }
     if (shape.frame > 0) {
-        const float line = bell((edge - shape.frame) / 0.45f);
-        bright *= (1 + (edge < shape.frame ? tint.band : 0.0f)) * (1 - 0.18f * line);
-        texel.high -= 0.12f * line;
+        // It stands out a little, and a groove runs along it.
+        const float out = 1 - soft_step(shape.frame - 0.25f, shape.frame + 0.25f, edge), groove = bell((edge - shape.frame - 0.35f) / 0.5f);
+        bright *= (1 + tint.band * out) * (1 - 0.14f * groove);
+        texel.high += 0.10f * out - 0.08f * groove;
     }
     if (shape.disc > 0) {
         const float off = std::sqrt(square(across) + square(down)) + 0.5f * wide - shape.disc;
@@ -173,15 +175,14 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
         bright *= 1 - 0.12f * bell((off - 0.5f) / 0.55f);
     }
     if (shape.eight > 0) {
-        const float off = (std::fabs(across) + std::fabs(down) - shape.eight) * 0.7071f, much = 1 - soft_step(0.30f, 0.62f, std::fabs(off));
-        if (off > 0) colour = tint.small;
-        colour = mixed(colour, style.joint.light, much);
-        texel.metal = style.joint.metal * much;
+        const float off = std::fabs(std::fabs(across) + std::fabs(down) - shape.eight) * 0.7071f, much = 1 - soft_step(0.32f, 0.74f, off);
+        bright *= 1 + tint.band * much * soft_step(shape.frame - 0.25f, shape.frame + 0.25f, edge);
+        texel.high += 0.10f * much;
     }
     if (tint.veins > 0) colour = mixed(colour, mixed(colour, 0xa9a4ac, 0.6f), tint.veins * vein_at(slab, across, down, wide, rough));
     if (shape.carved != 0) {
         // Feet and time take it away.
-        const float much = (mark_at(here) * 2 - 1) * slab.worn * (1 - 0.7f * here.walked);
+        const float much = (mark_at(here) * 2 - 1) * (0.5f + 0.5f * slab.worn) * (1 - 0.45f * here.walked);
         texel.high += shape.carved * much;
         bright *= 1 + tint.line * much;
     }

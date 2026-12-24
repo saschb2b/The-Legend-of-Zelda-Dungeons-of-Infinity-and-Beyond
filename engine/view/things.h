@@ -40,6 +40,7 @@ struct ThingType {
     float clear = 0;      // how far light goes through it
     float glow = 0;       // light of its own, for what does not shine like a flame
     float own = 0;        // how much it keeps its own colours in every area (tones.h)
+    float round = 1;      // how much of a form the light finds in its parts. A ball that is drawn with rings of its own needs none
     bool armed = false;   // what is grey or golden of it is metal
     bool sorted = false;  // drawn by the game in the order of their position, not by their layer
     bool casts = false;   // a shadow
@@ -58,6 +59,7 @@ struct ThingType {
     float flight = 0;     // lying in the air, so high above the floor
     bool boss = false;
     bool hosts = false;   // its picture may show somebody else beside it
+    bool built = false;   // the castle's wall shows it (rampart.h)
     bool shines() const { return matter == Matter::kFire; }
 };
 

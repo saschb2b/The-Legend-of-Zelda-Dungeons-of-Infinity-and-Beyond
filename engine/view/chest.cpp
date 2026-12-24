@@ -70,6 +70,7 @@ private:
     Spot on_lid(double x, double part, double out, double tone) const;
     // How white the light on its round is there, as it is drawn.
     static double gleam(double part);
+    void add_ground(double left, double right);
     void add_panel(double left, double right);
     void add_band(double left, double right);
     void add_stud(double x, double part);
@@ -195,14 +196,24 @@ Maker::Spot Maker::on_lid(double x, double part, double out, double tone) const 
 
 double Maker::gleam(double part) { return std::clamp((part - 0.16) / 0.09, 0.0, 1.0) * std::clamp((0.58 - part) / 0.09, 0.0, 1.0); }
 
-// Staves side by side, each a little round.
+// The dark wood that everything on the lid lies on
+void Maker::add_ground(double left, double right) {
+    constexpr int kPieces = 8;
+    for (int piece = 0; piece < kPieces; piece++) {
+        const double first = piece / static_cast<double>(kPieces), last = (piece + 1) / static_cast<double>(kPieces);
+        const Spot spots[4] = {on_lid(left, last, 0, 0.45), on_lid(right, last, 0, 0.45), on_lid(left, first, 0, 0.60), on_lid(right, first, 0, 0.60)};
+        add(kLid, ChestKind::kIron, spots, -2.5);
+    }
+}
+
+// Staves side by side, each a little round, between two dark lines.
 void Maker::add_panel(double left, double right) {
     const int staves = is_large_ ? 6 : 5;
-    constexpr double kRound = 0.34, kGap = 0.72, kBack = 0.34, kLit = 0.26;
+    constexpr double kRound = 0.34, kGap = 0.72, kBack = 0.34, kLit = 0.26, kOut = 0.25;
     for (int half = 0; half < 2 * staves; half++) {
         const double first = half / (2.0 * staves), last = (half + 1) / (2.0 * staves);
         const double far = kBack - kLit * gleam(last), near = kBack - kLit * gleam(first);
-        Spot spots[4] = {on_lid(left, last, 0, far), on_lid(right, last, 0, far), on_lid(left, first, 0, near), on_lid(right, first, 0, near)};
+        Spot spots[4] = {on_lid(left, last, kOut, far), on_lid(right, last, kOut, far), on_lid(left, first, kOut, near), on_lid(right, first, kOut, near)};
         const bool is_front = half % 2 == 0;  // the half of a stave that faces the front
         for (int i = is_front ? 2 : 0; i < (is_front ? 4 : 2); i++) {
             const Way along{0, spots[i].faces.z, -spots[i].faces.y};  // towards the front
@@ -247,7 +258,7 @@ void Maker::add_stud(double x, double part) {
 }
 
 void Maker::add_lid() {
-    constexpr double kPieces = 6;
+    constexpr double kPieces = 6, kLine = 0.8;
     const double band = is_large_ ? 2.4 : 2.0;
     // Its ends
     for (int piece = 0; piece < static_cast<int>(kPieces); piece++) {
@@ -262,7 +273,8 @@ void Maker::add_lid() {
     bands.push_back(wide_ - band);
     for (size_t i = 0; i + 1 < bands.size(); i++) {
         const double wider = i > 0 && !is_large_ ? 0.4 : 0, left = bands[i] + band + wider, right = bands[i + 1], middle = (left + right) / 2;
-        add_panel(left, right);
+        add_ground(left, right);
+        add_panel(left + kLine, right - kLine);
         add_stud(middle, 0.30);
         add_stud(middle, 0.62);
     }

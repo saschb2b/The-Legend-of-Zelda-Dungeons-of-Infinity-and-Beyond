@@ -169,15 +169,22 @@ function NovaArcade_Add(_RoomIndex, floor, name, look, x, y, flickers) {
     WallObj_Create("Objs_Upper", Room.x + x - kind.wide / 2, foot - kind.deep, kind.wide / 8, kind.deep / 8);
 }
 
-// The arcade from outside: tubes on the front of its house, what they throw on its door, and what falls onto the way before that. The HD-2D view
-// builds its own tubes there (oNovaArcadePorch, and the sign on the roof). The porch stands before the house, whose roof ends at y + 152
+// The arcade from outside, in the one room of the village where its door is: tubes on the front of its house, what they throw on that door, and what
+// falls onto the way before it. The HD-2D view builds its own tubes there (oNovaArcadePorch, and the sign on the roof)
 function NovaArcade_HangSign(_RoomIndex) {
-    var middle = Room.x + 400;
+    // The rooms of a floor are made one after another, so what is behind the door has no name yet. But its number is known
+    var hall = NovaData_OwnRoom("Arcade");
+    if (_RoomIndex != hall.door) return;
+    var door = noone;
+    with (oHouseDoor) if (House_RoomIndex == hall.room) door = id;
+    if (door == noone) return;
+    var middle = door.x + 8;
+    var foot = door.y + 24; // where its steps begin
     var way = instance_create_layer(Room.x, Room.y, "ObjsFloor_Upper", oNovaArcadeFloor, {RoomIndex: _RoomIndex, InHall: false});
-    instance_create_layer(middle - 40, Room.y + 94, "ObjsHigher_Upper", oNovaArcadeFront, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Front, Pace: 26});
-    instance_create_layer(middle, Room.y + 160, "ObjsDoors_Upper", oNovaArcadePorch, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Porch, Pace: 60});
-    way.Glows = [[sNovaArcade_Pool, middle - 10, Room.y + 160, 1, #E058A8], [sNovaArcade_Pool, middle + 10, Room.y + 160, 1, #38B8B0]];
-    Room.NovaArcadeLamps = [middle - 10, Room.y + 158, 0.45, 1, 0.30, 0.75, middle + 10, Room.y + 158, 0.45, 0.20, 0.85, 0.85];
+    instance_create_layer(middle - 40, foot - 66, "ObjsHigher_Upper", oNovaArcadeFront, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Front, Pace: 26});
+    instance_create_layer(middle, foot, "ObjsDoors_Upper", oNovaArcadePorch, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Porch, Pace: 60});
+    way.Glows = [[sNovaArcade_Pool, middle - 10, foot, 1, #E058A8], [sNovaArcade_Pool, middle + 10, foot, 1, #38B8B0]];
+    Room.NovaArcadeLamps = [middle - 10, foot - 2, 0.45, 1, 0.30, 0.75, middle + 10, foot - 2, 0.45, 0.20, 0.85, 0.85];
 }
 
 // Called when the author's things of the room stand

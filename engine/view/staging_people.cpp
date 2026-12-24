@@ -100,20 +100,20 @@ void Staging::haunt() {
     const float there = softly(is_there) * (1 - softly(part_of(std::hypot(at.x - hero_.x, at.y - hero_.y), 110, 210)));
     if (there <= 0) return;
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.07f * std::sin(time * 0.05f);
-    stage_.light = both(stage_.light, mix(kWhite, {0.60f, 0.64f, 0.72f}, there));
+    stage_.light = both(stage_.light, mix(kWhite, {0.72f, 0.75f, 0.81f}, there));
     stage_.lamps *= 1 - 0.35f * there;
     Spotlight spot;
     spot.at = {(hero_.x + at.x) / 2, (hero_.y + at.y) / 2 - 4, at.z + 8};
     spot.reach = mix(430, 164, there);
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.52f, 0.55f, 0.66f}, there);
+    spot.outside = mix(kWhite, {0.66f, 0.68f, 0.75f}, there);
     spot.blur = 0.5f * there;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.09f * there);
     dissolve(0.8f * there, kGhost * 0.55f, {0.44f, 0.54f, 0.74f});
     stage_.add(kKingLight, at, 20, 124, mix(kGhost, kWhite, 0.4f) * (1.1f * there * breath), 0.07f, Stage::kShadesOfThings);
     stage_.glows.push_back({Glow::kPool, at, 46, 1, kGhost * (0.14f * there * breath)});
-    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, kGhost * (0.20f * there)});
+    shine_behind(king, {Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, kGhost * (0.20f * there)});
     if (time_ % 5 == 0) sparks_.add(rising_light(sparks_, {sparks_.around(at.x, 24), sparks_.around(at.y + 2, 9), at.z + 1}, kGhost, 0.8f * there));
 }
 

@@ -65,6 +65,35 @@ Corner PlantCorner::packed() const {
 
 int bough_of(const Corner& corner) { return static_cast<int>(corner.v) >> 5 & (PlantCorner::kBoughs - 1); }
 
+void tint_leaves(std::vector<Corner>& plant, double tone) {
+    constexpr uint32_t kFirst = 7, kMost = 63;
+    for (Corner& corner : plant) {
+        const uint32_t numbers = static_cast<uint32_t>(corner.u);
+        corner.u = static_cast<float>((numbers & ~(kMost << kFirst)) | whole((numbers >> kFirst & kMost) / static_cast<double>(kMost) + tone, kMost) << kFirst);
+    }
+}
+
+void lean_plant(std::vector<Corner>& plant, double to_east) {
+    for (Corner& corner : plant) corner.x += static_cast<float>(to_east * (static_cast<double>(corner.z) + (static_cast<uint32_t>(corner.u) >> 13)));
+}
+
+void turn_plant(std::vector<Corner>& plant, double middle, double to_west) {
+    const double sine = std::sin(to_west * kPi / 180), cosine = std::cos(to_west * kPi / 180);
+    const auto turn = [&](double& x, double& y) {
+        const double before = x;
+        x = before * cosine - y * sine;
+        y = before * sine + y * cosine;
+    };
+    for (Corner& corner : plant) {
+        double x = corner.x - middle, y = corner.y, across = (corner.colour & 0xff) - 128.0, down = (corner.colour >> 8 & 0xff) - 128.0;
+        turn(x, y);
+        turn(across, down);
+        corner.x = static_cast<float>(x + middle);
+        corner.y = static_cast<float>(y);
+        corner.colour = (corner.colour & 0xffff0000u) | whole((across + 128) / 255, 255) | whole((down + 128) / 255, 255) << 8;
+    }
+}
+
 // --- Trees -----------------------------------------------------------------------------------------------------------
 
 namespace {
@@ -93,6 +122,8 @@ private:
     const Tree& tree_;
     const int seed_;
 };
+
+constexpr double kInCrown = 0.6;  // so much of a crown's height below its widest place the trunk ends, where one sees it from the side
 
 // The crown hides the trunk from its middle on. Below, it runs out into roots like the ridges of a tent: their crests reach far, and between
 // them it falls steeply to the ground.
@@ -123,6 +154,10 @@ std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
         return Vector{std::cos(at.turn) * far, std::sin(at.turn) * far * 0.84, (kValley[i] + (kCrest[i] - kValley[i]) * at.crest) * tree_.trunk / 11};
     };
     const auto across = [&](size_t ray) { return rays[ray].crest > 0.9 ? 1.0 / 3 : rays[ray].crest > 0 ? -1.0 / 3 : -1; };
+    const auto normal_at = [&](size_t ray, int piece) {
+        const Vector along = place(ray, piece + 1) - place(ray, piece - 1), aside = place(ray + 1, piece) - place(ray ? ray - 1 : 0, piece), normal = unit(cross(aside, along));
+        return normal.z < 0 ? normal * -1 : normal;
+    };
     const double top = kCrest[0] * tree_.trunk / 11, least = is_seen_low ? 0.22 : 0.05;  // the light there
     if (is_seen_low) {
         for (size_t ray = 0; ray + 1 < rays.size(); ray++) {
@@ -134,9 +169,10 @@ std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
                 corner.colours = kBarkColours;
                 corner.x = tree_.middle + at.x;
                 corner.y = -tree_.stands + at.y;
-                corner.z = k < 2 ? top * 2.2 : top;
-                corner.turned_x = std::cos(rays[side].turn);
-                corner.turned_y = std::sin(rays[side].turn);
+                corner.z = k < 2 ? std::max(top * 2.2, tree_.high - tree_.rise * kInCrown) : top;
+                const Vector normal = k < 2 ? Vector{std::cos(rays[side].turn), std::sin(rays[side].turn), 0} : normal_at(side, 0);
+                corner.turned_x = normal.x;
+                corner.turned_y = normal.y;
                 corner.light = k < 2 ? 0.02 : least * (0.50 + 0.50 * rays[side].crest);
                 corner.across = across(side);
                 corner.own = own(60 + static_cast<int>(ray) / 4);
@@ -166,9 +202,7 @@ std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
             for (int k = 0; k < 4; k++) {
                 const size_t side = ray + (k == 1 || k == 2 ? 1 : 0);
                 const int down = piece + (k >= 2 ? 1 : 0);
-                const Vector at = place(side, down), along = place(side, down + 1) - place(side, down - 1), aside = place(side + 1, down) - place(side ? side - 1 : 0, down);
-                Vector normal = unit(cross(aside, along));
-                if (normal.z < 0) normal = normal * -1;
+                const Vector at = place(side, down), normal = normal_at(side, down);
                 PlantCorner& corner = corners[k];
                 corner.shape = PlantShape::kBark;
                 corner.colours = kBarkColours;
@@ -233,7 +267,7 @@ Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight) {
         for (double* const size : {&second.radius, &second.rise, &second.bulge}) *size *= kSmaller;
         plant_there(grow_crown(second, seed + 1), 0, -tree.behind, 0, false, 31, plant.crown);
     }
-    const std::vector<Corner> crown = grow_crown(tree, seed);
+    const std::vector<Corner> crown = grow_crown(tree, seed, {0, sight.sine, sight.cosine});
     plant.crown.insert(plant.crown.end(), crown.begin(), crown.end());
     return plant;
 }
@@ -276,7 +310,7 @@ void NetMaker::add(std::vector<Corner>& to, Knot first, Knot last, PlantPicture 
         corner.across = at.across / 3.0;
         corner.along = at.along / 15.0;
         corner.own = variant_ % cell.variants / 63.0;
-        place(corner.across * cell.width / 2 * size_, (tree_.above(picture) - corner.along * cell.height) * size_, corner);
+        place(corner.across * cell.width / 2 * size_, (above_middle(tree_, picture, sight_) - corner.along * cell.height) * size_, corner);
         corner.x += tree_.middle;
         to.push_back(corner.packed());
     }
@@ -323,8 +357,11 @@ Plant NetMaker::make() {
         return plant;
     }
     if (tree_.trunk > 0) {
-        // The trunk, and its roots, which reach further
-        add(plant.foot, {-1, 0}, {1, 6}, tree_.foot, place);
+        // The trunk, which goes up into the crown however high that is, and its roots, which reach further
+        add(plant.foot, {-1, 0}, {1, 6}, tree_.foot, [&](double across, double up, PlantCorner& corner) {
+            place_foot(across, up, corner);
+            if (sight_.is_low() && corner.along == 0) corner.z = std::max(corner.z, tree_.high - tree_.rise * kInCrown);
+        });
         add(plant.foot, {-3, 6}, {3, 15}, tree_.foot, place);
     }
     if (tree_.tub > 0) add(plant.foot, {-3, 0}, {3, 15}, tree_.foot, place);

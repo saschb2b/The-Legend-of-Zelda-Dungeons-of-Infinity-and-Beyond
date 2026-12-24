@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/carvings.h"
+#include "view/paint_box.h"
 #include "view/pilasters.h"
 
 namespace beyond {
@@ -47,23 +48,25 @@ void add_demon(Modeller& to) {
     }
 }
 
-// The skull of a beast
-void add_skull(Modeller& to) {
-    const Paint dark = colour_of(9, 7, Matter::kIron), shade = colour_of(11, 13, Matter::kIron), main = colour_of(15, 7, Matter::kIron), bright = colour_of(15, 0, Matter::kIron),
-        light = colour_of(14, 2, Matter::kIron);
-    to.block({kLeft, -0.6, -2.6}, {kRight, kHigh, -0.5}, 0.6, shade);
-    to.plate(rounded(8.6, 13, 23.4, 22.2, 1.4), {kMiddle, 17.6}, -0.6, -0.3, 0.1, dark);
-    for (int i = 0; i < 5; i++) {
-        const double x = 10.4 + i * 2.8, foot = i % 2 ? 20.4 : 21.8;
-        to.tapered({x - 1.15, 15, x + 1.15, foot, -0.5}, {x - 0.8, 15, x + 0.8, foot - 0.8, 1.3}, 0.5, main);
-    }
-    to.plate(mirrored({{11.6, 18}, {9.6, 14.4}, {8.2, 11}, {8, 6.4}, {9.8, 3}, {13, 1.2}, {kMiddle, 1}}, kMiddle), {kMiddle, 9}, -0.6, 1.8, 1.6, main, 0.9);
-    to.rod({{{8.8, 8.4, 1.4}, 0.8}, {{11, 5.4, 2.2}, 1.3}, {{13.6, 4.4, 2.6}, 1.4}, {{kMiddle, 5.4, 2.8}, 1.3}, {{18.4, 4.4, 2.6}, 1.4}, {{21, 5.4, 2.2}, 1.3}, {{23.2, 8.4, 1.4}, 0.8}}, light);
+// The skull of a beast fills the opening: a pale band over its brow, two slanted holes below it, and three teeth on the floor.
+void add_skull(Modeller& to, int kind) {
+    const Paint black = wall_paint(kind, 0, 0.4), shade = wall_paint(kind, 2, 1), main = wall_paint(kind, 3, 0.95), light = wall_paint(kind, 4, 1.1);
+    to.block({kLeft, -0.6, -2.6}, {kRight, kHigh, -1}, 0.4, black);
+    // Its jaw: the outer teeth are the longest.
     for (const double side : {-1.0, 1.0}) {
-        to.plate(on_side(side, {{9.8, 8.4}, {12, 7.8}, {15, 10.8}, {14.8, 13}, {12.4, 13}, {10.4, 11}}), {kMiddle + side * 3.6, 10.4}, 1, 2.75, 0.15, dark);
-        to.ball({kMiddle + side * 5, 14.6, 1.2}, {1.5, 1, 1}, bright);
+        const double x = kMiddle + side * 6.2;
+        to.tapered({x - 1.7, 12, x + 1.7, 22.6, -1.4}, {x - 1.1, 12, x + 1.1, 21.4, 1.2}, 0.8, shade, 0.4);
     }
-    to.plate({{15.2, 15.6}, {kMiddle, 13.8}, {16.8, 15.6}}, {kMiddle, 15}, 1, 2.75, 0.1, dark);
+    to.tapered({kMiddle - 2.8, 10, kMiddle + 2.8, 22, -1.4}, {kMiddle - 2, 10, kMiddle + 2, 20.8, 1.7}, 0.9, shade, 0.5);
+    to.plate(mirrored({{14.4, 19}, {12.6, 17.6}, {11, 19.4}, {8.4, 18.4}, {7.2, 13.4}, {6.8, 7}, {7.6, 1.6}, {9.4, -0.6}, {kMiddle, -0.6}}, kMiddle), {kMiddle, 9}, -1.2, 1.7, 1.5, main, 0.8);
+    for (const double side : {-1.0, 1.0}) to.plate(on_side(side, {{8.9, 8.6}, {12.4, 8.4}, {14, 11}, {14.2, 14}, {12.6, 14.5}, {10.4, 12.4}}), {kMiddle + side * 4.1, 11}, 1, 2.45, 0.1, black);
+    to.tapered({kMiddle - 2.4, 7, kMiddle + 2.4, 18.6, 1.4}, {kMiddle - 1.3, 7, kMiddle + 1.3, 17.6, 3}, 0.9, main, 0.3);
+    for (const double side : {-1.0, 1.0}) {
+        const auto at = [side](double x, double y, double z) { return Vector{kMiddle + side * x, y, z}; };
+        to.rod({{at(5.4, 5, 2.4), 1.3}, {at(7.2, 6, 2.2), 1.3}, {at(7.8, 9, 1.7), 0.8}}, light);
+        to.rod({{at(6.2, 15.2, 1.8), 0.45}, {at(4.4, 16.8, 2.1), 0.7}, {at(2.4, 16.2, 2.4), 0.45}}, main);
+    }
+    to.plate({{10.8, 1.9}, {21.2, 1.9}, {22.2, 4}, {21.4, 6.9}, {10.6, 6.9}, {9.8, 4}}, {kMiddle, 4.4}, 1.4, 3.5, 0.9, light, 0.5);
 }
 
 // --- Locked doors ------------------------------------------------------------------------------------------------------------------------
@@ -142,17 +145,17 @@ ModelSpace leaf_space(const WallFrame& frame) {
         default: space = wall.laid({0, -3.4, kHigh}, {0, 4 / kHigh, -1}, {0, 0.55, 0.1}); break;
     }
     // The lintel keeps the light from its upper end.
-    space.light = 0.42;
-    space.light_down = 0.025;
-    space.light_out = 0.03;
-    space.least = 0.35;
+    space.light = 0.60;
+    space.light_down = 0.018;
+    space.light_out = 0.05;
+    space.least = 0.45;
     return space;
 }
 
 void build_door_leaf(Modeller& to, const DoorLeaf& leaf) {
     const int kind = std::clamp(leaf.kind, 0, kFloorKinds - 1);
     if (leaf.part == DoorLeaf::kShutter) {
-        if (kHasSkull[kind]) add_skull(to);
+        if (kHasSkull[kind]) add_skull(to, kind);
         else add_demon(to);
         return;
     }

@@ -382,7 +382,7 @@ void add_rocks(Plot& plot, const Rock& kind) {
 
 void add_crowns(Plot& plot) {
     constexpr float kGround = -190;
-    constexpr Colour kLeaf{0.34f, 0.46f, 0.22f}, kStone{0.52f, 0.52f, 0.44f};
+    constexpr Colour kLeaf{0.27f, 0.47f, 0.26f}, kStone{0.44f, 0.54f, 0.46f};
     const auto tree = [&](float x, float y, float radius, float top) { plot.heap.puff(x, y, top - radius * 1.5f, radius, radius * 1.5f, plot.vary(kLeaf, 0.28f), plot.dice.next(), 1); };
     if (plot.dice.falls(0.20f)) {
         // What is left of a stair to the gods
@@ -437,10 +437,10 @@ const DistantLight& light_of(Distance place) {
         {{0.22f, 0.24f, 0.42f}, {0.20f, 0.26f, 0.44f}},  // halls below it
         {{0.30f, 0.35f, 0.40f}, {0.44f, 0.52f, 0.58f}},  // the prison before the morning
         {{0.26f, 0.21f, 0.24f}, {0.24f, 0.19f, 0.18f}},  // crypts
-        {{0.18f, 0.32f, 0.34f}, {0.16f, 0.34f, 0.34f}},  // sewers
+        {{0.21f, 0.28f, 0.40f}, {0.20f, 0.30f, 0.40f}},  // sewers
         {{0.36f, 0.32f, 0.52f}, {0.98f, 0.62f, 0.38f}},  // the village at dusk
         {{0.42f, 0.30f, 0.34f}, {0.66f, 0.48f, 0.32f}},  // the desert under the ground
-        {{0.26f, 0.34f, 0.28f}, {0.78f, 0.72f, 0.42f}},  // the crowns around the ruins
+        {{0.22f, 0.36f, 0.30f}, {0.60f, 0.74f, 0.46f}},  // the crowns around the ruins
         {{0.16f, 0.36f, 0.44f}, {0.26f, 0.58f, 0.66f}},  // under water
         {{0.28f, 0.19f, 0.18f}, {0.32f, 0.18f, 0.12f}},  // caverns
         {{0.36f, 0.42f, 0.56f}, {0.62f, 0.72f, 0.90f}},  // above the clouds

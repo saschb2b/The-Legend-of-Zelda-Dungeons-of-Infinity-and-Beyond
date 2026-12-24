@@ -530,6 +530,50 @@ void check_focus(Program& program) {
 
 #endif
 
+// The same on a phone, which takes the focus away for a moment whenever it is turned.
+void check_phone() {
+    Window window;
+    Input input;
+    WindowSettings settings;
+    settings.title = "test";
+    settings.width = 640;
+    settings.height = 360;
+    settings.hidden = settings.pretends = true;
+    std::string error;
+    if (!window.open(settings, error)) return check(false, "a window: " + error);
+    const auto happens = [&](Uint32 type, SDL_WindowEventID what = SDL_WINDOWEVENT_NONE) {
+        SDL_Event event{};
+        event.type = type;
+        event.window.event = static_cast<Uint8>(what);
+        SDL_PushEvent(&event);
+    };
+    const auto step = [&] {
+        take_events(window, input);
+        input.begin_step(0);
+        return input.focused() && !input.paused();
+    };
+    check(step(), "a phone");
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_LOST);
+    check(step(), "that is turned, which takes a moment");
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_GAINED);
+    check(step(), "goes on");
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_LOST);
+    step();
+    SDL_Delay(520);
+    check(!step() && input.paused(), "what lies over the game for longer takes the focus away");
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_GAINED);
+    for (int i = 0; i < 2; i++) step();
+    check(step(), "and gives it back");
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_LOST);
+    happens(SDL_APP_WILLENTERBACKGROUND);
+    check(!step() && input.paused(), "an app that leaves the display loses it at once");
+    happens(SDL_APP_DIDENTERFOREGROUND);
+    happens(SDL_WINDOWEVENT, SDL_WINDOWEVENT_FOCUS_GAINED);
+    for (int i = 0; i < 2; i++) step();
+    check(step(), "until it is back");
+    window.close();
+}
+
 }  // namespace
 
 int main(int, char**) {
@@ -546,6 +590,7 @@ int main(int, char**) {
         check_focus(program);
 #endif
     }
+    check_phone();
     SDL_Quit();
     return result();
 }

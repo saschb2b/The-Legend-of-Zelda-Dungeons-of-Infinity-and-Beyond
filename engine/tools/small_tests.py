@@ -35,6 +35,7 @@ def main():
     # No window, no sound device, and Mesa's software renderer where there is no graphics chip.
     settings = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1')
     tests = [(name, [str(build / f'test_{name}')]) for name in programs()]
+    tests += [('view_shaders old', [str(build / 'test_view_shaders'), 'old'])]  # in the language of macOS
     tests += [(name, [sys.executable, str(ENGINE / 'tests' / f'{name}.py')]) for name in SCRIPTS]
     tests += [(name, [sys.executable, '-B', str(ENGINE / 'tests' / f'{name}.py'), str(build)]) for name in WITH_BUILD]
     failed = []

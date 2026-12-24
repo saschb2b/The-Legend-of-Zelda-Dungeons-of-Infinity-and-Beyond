@@ -19,10 +19,11 @@ public:
             numbers_[kind].resize(static_cast<size_t>(2 * kSide * kSide));
             // Two sizes of cells over each other
             const int cells = kind == kFine ? 256 : kind == kRough ? 64 : 16;
+            const Cells large(cells, kind * 2), small(cells / 2, kind * 2 + 1);
             float sum = 0;
             for (int y = 0; y < kSide; y++) {
                 for (int x = 0; x < kSide; x++) {
-                    const float own = 0.65f * between(x, y, cells, kind * 2) + 0.35f * between(x, y, cells / 2, kind * 2 + 1);
+                    const float own = 0.65f * large.at(x, y) + 0.35f * small.at(x, y);
                     numbers_[kind][place(x, y)] = own;
                     sum += own * own;
                 }
@@ -39,15 +40,37 @@ public:
 
 private:
     static size_t place(int x, int y) { return static_cast<size_t>(y * 2 * kSide + x); }
-    static float between(int x, int y, int cells, int which) {
-        const float step = static_cast<float>(cells) / kSide, across = (static_cast<float>(x) + 0.5f) * step, down = (static_cast<float>(y) + 0.5f) * step;
-        const int column = static_cast<int>(across), row = static_cast<int>(down);
-        const auto number = [&](int right, int below) { return static_cast<float>(chance((column + right) % cells, (row + below) % cells, 700 + which)) - 0.5f; };
-        const auto ease = [](float part) { return part * part * (3 - 2 * part); };
-        const float right = ease(across - static_cast<float>(column)), below = ease(down - static_cast<float>(row));
-        const float upper = number(0, 0) + (number(1, 0) - number(0, 0)) * right, lower = number(0, 1) + (number(1, 1) - number(0, 1)) * right;
-        return upper + (lower - upper) * below;
-    }
+
+    // So many numbers side by side and below each other, a power of two, and what lies between them
+    class Cells {
+    public:
+        Cells(int cells, int which) : cells_(cells) {
+            for (int row = 0; row < cells; row++) {
+                for (int column = 0; column < cells; column++) numbers_.push_back(static_cast<float>(chance(column, row, 700 + which)) - 0.5f);
+            }
+            const float step = static_cast<float>(cells) / kSide;
+            for (int i = 0; i < kSide; i++) {
+                const float way = (static_cast<float>(i) + 0.5f) * step, part = way - static_cast<float>(static_cast<int>(way));
+                places_[i] = {static_cast<int>(way), (static_cast<int>(way) + 1) % cells, part * part * (3 - 2 * part)};
+            }
+        }
+        float at(int x, int y) const {
+            const Place &across = places_[x], &down = places_[y];
+            const float *const above = &numbers_[static_cast<size_t>(down.first * cells_)], *const below = &numbers_[static_cast<size_t>(down.next * cells_)];
+            const float upper = above[across.first] + (above[across.next] - above[across.first]) * across.part;
+            const float lower = below[across.first] + (below[across.next] - below[across.first]) * across.part;
+            return upper + (lower - upper) * down.part;
+        }
+
+    private:
+        struct Place {
+            int first, next;
+            float part;  // of the way from one to the other
+        };
+        int cells_;
+        std::vector<float> numbers_;
+        Place places_[kSide];
+    };
 
     std::vector<float> numbers_[kKinds];
 };

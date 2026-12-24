@@ -21,7 +21,7 @@ void Leaves::add(double depth, const PlantCorner (&corners)[4]) {
 
 void Leaves::add(const Leaf& leaf) {
     const Vector way = leaf.down * leaf.long_by + leaf.normal * (0.4 * leaf.thick);
-    add(leaf, dot(leaf.root, kPlantEye) + 0.35 * dot(way, kPlantEye));
+    add(leaf, dot(leaf.root, eye_) + 0.35 * dot(way, eye_));
 }
 
 void Leaves::add(const Leaf& leaf, double depth) {
@@ -54,7 +54,7 @@ void Leaves::add_blossom(PlantCorner like, const Vector& middle, const Vector& n
         corner.across = aside;
         corner.along = k < 2 ? 0 : 1;
     }
-    add(dot(middle, kPlantEye) + 0.3 * half + nearer, corners);
+    add(dot(middle, eye_) + 0.3 * half + nearer, corners);
 }
 
 void Leaves::add_dark(PlantCorner like, const Vector& middle, double wide, double nearer) {
@@ -64,11 +64,11 @@ void Leaves::add_dark(PlantCorner like, const Vector& middle, double wide, doubl
     for (int k = 0; k < 4; k++) {
         const double aside = k == 1 || k == 2 ? 1 : -1, above = k < 2 ? 1 : -1;
         PlantCorner& corner = corners[k] = like;
-        put(middle + Vector{aside * wide, -above * wide * kPlantEye.z, above * wide * kPlantEye.y}, {0, 0.3, 0.954}, corner);
+        put(middle + Vector{aside * wide, -above * wide * eye_.z, above * wide * eye_.y}, {0, 0.3, 0.954}, corner);
         corner.across = aside;
         corner.along = k < 2 ? 0 : 1;
     }
-    add(dot(middle, kPlantEye) + nearer, corners);
+    add(dot(middle, eye_) + nearer, corners);
 }
 
 std::vector<Corner> Leaves::take() {

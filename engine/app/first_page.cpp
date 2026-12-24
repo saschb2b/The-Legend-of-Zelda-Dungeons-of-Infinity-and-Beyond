@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "app/scene_fires.h"
 #include "app/shrink.h"
 #include "core/log.h"
 #include "system/window.h"
@@ -23,10 +24,6 @@ constexpr Glass kTrack = {{0.045f, 0.035f, 0.065f, 0.78f}, {0.85f, 0.78f, 0.90f,
 constexpr Glass kGold = {{0.973f, 0.816f, 0.376f, 1}, {0, 0, 0, 0}, {0.6f, -9, 0, 0}, {0, 0, 0, 0}, 0.3f};
 constexpr uint32_t kCream = 0xe0eef4, kQuiet = 0xcec6ce;  // NovaCream and NovaQuiet. The lowest byte is red
 constexpr uint32_t kFire = 0x50a0ff, kSparkColour = 0x60c0ff, kNight = 0x120a06, kRain = 0xffd8c0;
-
-// The torches in the scene, in parts of its width and height. When the picture is made anew (tools/title_pictures.py) they have to be
-// looked up there.
-constexpr float kTorches[][2] = {{0.6209f, 0.569f}, {0.7445f, 0.581f}, {0.8015f, 0.581f}, {0.9162f, 0.569f}};
 
 // The ring in the name: its middle in parts of the picture, and the size of its way in parts of its width (NovaTitle_RingAt).
 constexpr float kRingX = 0.5f, kRingY = 0.684f, kRingWide = 118.0f / 1600, kRingHigh = 128.0f / 1600;
@@ -173,7 +170,7 @@ void FirstPage::draw(Size window, const Area& safe, double now, float darkness) 
     graphics_.set_filter(true);
     draw_scene(now);
     draw_drops(now, window);
-    draw_shades(window);
+    draw_shade(0, static_cast<float>(window.height) * 0.40f, 0.30f, 0);  // the name can be read better
     constexpr int kOne = 2, kInverseAlpha = 6;
     graphics_.set_blend_factors(kOne, kInverseAlpha, kOne, kInverseAlpha);  // its colours are multiplied with its opacity already
     const Area& title = layout_.title;
@@ -212,11 +209,11 @@ void FirstPage::draw_scene(double now) {
     graphics_.set_blending(true);
     graphics_.set_blend_mode(1);
     int number = 0;
-    for (const auto& [across, down] : kTorches) {
+    for (const auto& [across, down] : kSceneFires) {
         const float x = layout_.scene_x + across * wide, y = layout_.scene_y + down * high;
         const double begin = 1.7 * number++;
         const float flicker = 0.5f + 0.22f * wave(now, 5.3, begin) + 0.16f * wave(now, 8.9, 2 * begin) + 0.12f * wave(now, 14.3, 3 * begin);
-        for (const auto& [reach, strength] : {std::pair{0.30f, 0.16f}, std::pair{0.055f, 0.42f}}) {
+        for (const auto& [reach, strength] : {std::pair{0.12f, 0.20f}, std::pair{0.020f, 0.42f}}) {
             const float size = reach * high * (0.94f + 0.12f * flicker);
             draw_quad(light_, x - size, y - size, x + size, y + size, dimmed(kFire, strength * flicker));
         }
@@ -224,14 +221,14 @@ void FirstPage::draw_scene(double now) {
     graphics_.set_blend_mode(0);
 }
 
-// The rain is nearly over, as on the title: now and then a drop, slanted by the wind.
+// It rains as on the title, slanted by the wind.
 void FirstPage::draw_drops(double now, Size window) {
-    constexpr int kDrops = 18;
+    constexpr int kDrops = 90;
     constexpr double kFall = 0.75;  // seconds from the top to the bottom
     const float wide = static_cast<float>(window.width), high = static_cast<float>(window.height);
     graphics_.set_blend_mode(1);
     for (int i = 0; i < kDrops; i++) {
-        const double pause = 1.1 + 1.6 * chance(i, 1), time = now / pause + chance(i, 2);
+        const double pause = 0.8 + 0.6 * chance(i, 1), time = now / pause + chance(i, 2);
         const int fall = static_cast<int>(std::floor(time));
         const float part = static_cast<float>((time - std::floor(time)) * pause / kFall);
         if (part > 1) continue;
@@ -247,26 +244,15 @@ void FirstPage::draw_drops(double now, Size window) {
     graphics_.set_blend_mode(0);
 }
 
-// It is darker where the name and the text are.
-void FirstPage::draw_shades(Size window) {
-    const float wide = static_cast<float>(window.width), high = static_cast<float>(window.height);
-    const auto shade = [this](float x1, float y1, float x2, float y2, float upper_left, float upper_right, float lower_left, float lower_right) {
-        const Graphics::Plain plain = graphics_.plain();
-        Vertex* const corners = graphics_.quads(1, plain.texture);
-        corners[0] = {x1, y1, with_opacity(kNight, upper_left), plain.u, plain.v};
-        corners[1] = {x2, y1, with_opacity(kNight, upper_right), plain.u, plain.v};
-        corners[2] = {x2, y2, with_opacity(kNight, lower_right), plain.u, plain.v};
-        corners[3] = {x1, y2, with_opacity(kNight, lower_left), plain.u, plain.v};
-    };
-    if (layout_.beside) {
-        shade(0, 0, wide * 0.30f, high, 0.62f, 0.50f, 0.62f, 0.50f);
-        shade(wide * 0.30f, 0, wide * 0.68f, high, 0.50f, 0, 0.50f, 0);
-        shade(0, high * 0.75f, wide, high, 0, 0, 0.45f, 0.45f);
-    } else {
-        shade(0, 0, wide, high * 0.45f, 0.45f, 0.45f, 0, 0);
-        shade(0, high * 0.74f, wide, high * 0.90f, 0, 0, 0.45f, 0.40f);
-        shade(0, high * 0.90f, wide, high, 0.45f, 0.40f, 0.70f, 0.70f);
-    }
+// The picture gets darker, or less dark, from one row of the window to another.
+void FirstPage::draw_shade(float top, float bottom, float upper, float lower) {
+    const Graphics::Plain plain = graphics_.plain();
+    const float wide = static_cast<float>(window_.width);
+    Vertex* const corners = graphics_.quads(1, plain.texture);
+    corners[0] = {0, top, with_opacity(kNight, upper), plain.u, plain.v};
+    corners[1] = {wide, top, with_opacity(kNight, upper), plain.u, plain.v};
+    corners[2] = {wide, bottom, with_opacity(kNight, lower), plain.u, plain.v};
+    corners[3] = {0, bottom, with_opacity(kNight, lower), plain.u, plain.v};
 }
 
 void FirstPage::draw_glass(const Area& box, const Glass& glass, float opacity) {
@@ -303,13 +289,17 @@ void FirstPage::draw_text() {
     Area bar = layout_.bar;
     const int below = bar.y + bar.height + layout_.gap + height(details.size(), detail_scale);
     bar.y -= std::max(0, below - layout_.bottom);
+    const int above = bar.y - layout_.gap - height(lines.size(), line_scale);
+    const float high = static_cast<float>(window_.height), begins = static_cast<float>(above) - 0.05f * high, there = begins + 0.09f * high;
+    draw_shade(begins, there, 0, 0.55f * opacity);
+    draw_shade(there, high, 0.55f * opacity, 0.75f * opacity);
     const auto write = [&](const std::vector<std::string>& texts, int y, int scale, uint32_t colour) {
         for (const std::string& text : texts) {
             letters_.write(graphics_, layout_.middle - letters_.width(text) * scale / 2, y, text, scale, colour, opacity);
             y += PageLetters::kLineHeight * scale;
         }
     };
-    write(lines, bar.y - layout_.gap - height(lines.size(), line_scale), line_scale, kCream);
+    write(lines, above, line_scale, kCream);
     write(details, bar.y + bar.height + layout_.gap, detail_scale, kQuiet);
     if (text_.progress < 0) return;
 

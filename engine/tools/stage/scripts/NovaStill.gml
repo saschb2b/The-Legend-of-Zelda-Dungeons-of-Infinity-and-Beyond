@@ -1,15 +1,20 @@
 // The place of the title alone, for pictures of it outside of the game: "page NovaStill_Place", or with our logo "page NovaStill_Title".
-// "set global NovaStill.x 330" and the like move the camera. tools/title_pictures.py makes the pictures.
-global.NovaStill = {x: 352, y: 50, z: 38, tilt: 61, away: 1000, width: 400, height: 300, storm: 0.25, open: 1, moon: 0, flash: 0, bolt: 0, bolt_at: 0, strike: 0,
-    lamps: 1, first: 0.30, last: 0.95, blur: 0.5, time: 900};
+// "set global NovaStill.x 900" and the like move the camera: its eye, how far off the way straight down it looks, and its lens
+// (NovaVista_Look). tools/title_pictures.py makes the pictures.
+global.NovaStill = {x: 940, y: 2212, z: 385, tilt: 73.33, lens: 1.69, storm: 1, strikes: 0, first: 0.12, last: 1, blur: 0.5, time: 900};
 
 function NovaStill_Place() {
-    var width = display_get_gui_width(), height = display_get_gui_height();
-    var view = global.NovaStill;
+    var width = display_get_gui_width(), height = display_get_gui_height(), still = global.NovaStill;
+    var view = NovaVista_Look(still.x, still.y, still.z, still.tilt, still.lens, {left: 0, top: 0, right: 300 * width / height, bottom: 300});
+    view.storm = still.storm;
+    view.strikes = still.strikes;
+    view.first = still.first;
+    view.last = still.last;
+    view.blur = still.blur;
+    view.time = still.time;
     with (oTitle) visible = false;
     NovaVista_Open(false);
-    view.width = view.height * width / height;
-    NovaVista_DrawHero(352, 166);
+    NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY);
     NovaVista_Draw(view);
     NovaVista_Show(0, 0, width, height);
 }

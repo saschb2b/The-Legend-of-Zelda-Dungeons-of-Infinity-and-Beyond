@@ -246,14 +246,15 @@ def compare_game(build, reference):
 
 # --- Our additions -------------------------------------------------------------------------------------------------------
 def pictures_of(path, width, height, count):
-    """The pictures in a sheet as RGBA, row by row, with nothing where nobody can see something."""
+    """The pictures in a sheet, row by row: where each one lies in it, and the picture."""
     sheet = Image.open(path).convert('RGBA')
     for number in range(count):
         x, y = number % (sheet.width // width) * width, number // (sheet.width // width) * height
-        yield blank(sheet.crop((x, y, x + width, y + height)))
+        yield (x, y), sheet.crop((x, y, x + width, y + height))
 
 
 def blank(picture):
+    """The bytes of a picture with nothing where nobody can see something."""
     return Image.composite(picture, Image.new('RGBA', picture.size), picture.getchannel('A').point(lambda alpha: 255 * (alpha > 0))).tobytes()
 
 
@@ -275,17 +276,18 @@ def compare_additions(build, reference):
     data = (folder / 'new.pack').read_bytes()
     looked_at = set()
 
-    def picture(number, wanted, what):
-        """Looks at one of our new pictures: that it is alone on its page, its pixels, and what text measures of it."""
-        item = ours['texture_items'][number]
-        page, width, height = item['page'], item['bound_width'], item['bound_height']
-        check(page >= before['textures'] and page not in looked_at, f'{what}: page {page} is not its own')
+    def picture(number, wanted, what, place=(0, 0), sheet=None):
+        """Looks at one of our new pictures: its page, which is its own or that of its whole sheet, its pixels, and what text measures of it."""
+        item, (width, height) = ours['texture_items'][number], wanted.size
+        page, (x, y) = item['page'], place
+        right_page = page not in looked_at if sheet is None or place == (0, 0) else page == max(looked_at)
+        check(page >= before['textures'] and right_page, f'{what}: page {page} is not its own')
         looked_at.add(page)
-        all_of_it = {'source_x': 0, 'source_y': 0, 'source_width': width, 'source_height': height,
-                     'target_x': 0, 'target_y': 0, 'target_width': width, 'target_height': height}
-        check(pages[page].size == (width, height) and all_of_it.items() <= item.items(), f'{what}: is {item}')
-        check(blank(pages[page]) == wanted, f'{what}: pixels')
-        seen = Image.frombytes('RGBA', (width, height), wanted).getchannel('A').getbbox() or (0, 0, 1, 1)
+        all_of_it = {'source_x': x, 'source_y': y, 'source_width': width, 'source_height': height, 'target_x': 0, 'target_y': 0,
+                     'target_width': width, 'target_height': height, 'bound_width': width, 'bound_height': height}
+        check(pages[page].size == (sheet or wanted.size) and all_of_it.items() <= item.items(), f'{what}: is {item}')
+        check(blank(pages[page].crop((x, y, x + width, y + height))) == blank(wanted), f'{what}: pixels')
+        seen = Image.frombytes('RGBA', wanted.size, blank(wanted)).getchannel('A').getbbox() or (0, 0, 1, 1)
         measured = (item['empty_left'], item['empty_top'], width - item['empty_right'], height - item['empty_bottom'])
         check(measured == seen, f'{what}: text measures {measured} instead of {seen}')
 
@@ -333,14 +335,17 @@ def compare_additions(build, reference):
         if kind == 'sprite':
             if any(words[0] in ('size', 'box') for _, words in settings): entry |= dict(separate_masks=0, masks=0, masks_at=0, masks_size=0)
             items = ours['sprites'][find('sprites', name)]['pictures']
+            apart = any(words[0] == 'apart' for _, words in settings)
             for _, (setting, *values) in settings:
                 if setting == 'picture':
-                    place = int(values[0])
-                    picture(items[place], *pictures_of(source / values[1], entry['width'], entry['height'], 1), f'{name} {place}')
-                    entry['pictures'][place:place + 1] = [items[place]]
+                    index = int(values[0])
+                    for _, wanted in pictures_of(source / values[1], entry['width'], entry['height'], 1): picture(items[index], wanted, f'{name} {index}')
+                    entry['pictures'][index:index + 1] = [items[index]]
                 elif setting == 'pictures':
-                    for place, wanted in enumerate(pictures_of(source / values[1], entry['width'], entry['height'], int(values[0]))):
-                        picture(items[place], wanted, f'{name} {place}')
+                    sheet = Image.open(source / values[1]).size
+                    for index, (place, wanted) in enumerate(pictures_of(source / values[1], entry['width'], entry['height'], int(values[0]))):
+                        if apart: picture(items[index], wanted, f'{name} {index}', place, sheet)
+                        else: picture(items[index], wanted, f'{name} {index}')
                     entry['pictures'] = items[:int(values[0])]
         if kind == 'tileset':
             item = theirs['texture_items'][entry['picture']]
@@ -371,7 +376,7 @@ def compare_additions(build, reference):
         (folder / 'page.png').write_bytes(game.data[start:end])
         check(number == changed or Image.open(folder / 'page.png').convert('RGBA').tobytes() == pages[number].tobytes(), f'pixels of page {number}')
     check(len(looked_at) == len(pages) - before['textures'], 'a new page without a picture')
-    print(f'additions: {numbers(theirs)} values, {len(looked_at)} new pictures')
+    print(f'additions: {numbers(theirs)} values, {len(looked_at)} new pages')
 
 
 def main():

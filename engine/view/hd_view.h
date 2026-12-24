@@ -51,6 +51,11 @@ public:
     static const char* name_of(Quality quality);  // "High", in the words of the options
     std::string looks() const;   // "High, automatic"
     std::string report() const;  // what the last pictures were drawn with, for --time and the log
+    void go_on_at(int64_t time) { pictures_ = time; }  // where another view has got to with its wind and its rain
+    // The first room of an adventure is the one that the title shows. So before there is a game this makes what its first picture there needs, a
+    // portion each time. `known` is a scene that has painted a part of it already, and so large the game will show its room. A saved run goes on
+    // somewhere else: for that it does the same as soon as the game has made its floor. False if there was nothing to do.
+    bool expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown);
     // From the next picture on only what everything in it is (kinds.h), also in the flat view. For tools.
     void show_kinds(bool on);
 
@@ -130,6 +135,8 @@ private:
     const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
+    bool is_expecting_ = false;         // Everything is open for a game that has not begun yet,
+    Size expected_;                     // which will be shown that large
     double left_ = 0, top_ = 0;         // the corner of what the game's camera shows, where the finished picture has its place
     bool jumped_ = true;                // the game's camera is somewhere else than in the last picture, so nothing eases over
     Quality quality_ = Quality::kSmallest;

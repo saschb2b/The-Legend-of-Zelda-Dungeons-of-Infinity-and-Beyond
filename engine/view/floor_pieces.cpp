@@ -10,6 +10,7 @@
 #include "view/ground_pieces.h"
 #include "view/shader_tools.h"
 #include "view/skin_painter.h"
+#include "view/skin_texture.h"
 
 namespace beyond {
 
@@ -31,6 +32,7 @@ float light_at(float far, float phase) {
 
 void FloorPieces::open(bool is_full) {
     close();
+    is_full_ = is_full;
     const int fine = is_full ? SkinPainter::kBestFine : SkinPainter::kLightFine;
     const Grit grit;
     GroundPainter painter(GroundPieces::plan(), grit, fine, !is_full);
@@ -56,7 +58,13 @@ void FloorPieces::open(bool is_full) {
         for (int part = 0; part < 3; part++) pictures.rgba[static_cast<size_t>(at * 4 + part)] = byte_of(static_cast<float>(from[part]) * bright);
     }
     pictures_ = graphics_.add_texture(pictures);
-    if (is_full) skins_ = graphics_.add_texture({skin.width, skin.height, std::move(skin.rgba)});
+    if (is_full) {
+        skins_ = graphics_.add_texture({skin.width, skin.height, std::move(skin.rgba)});
+        return;
+    }
+    std::vector<uint16_t> small(kCount);
+    for (int i = 0; i < kCount; i++) small[static_cast<size_t>(i)] = style_of(GroundStyle::kPieces + i).moves ? kSmallOwnColours : kSmallLevelTexel;
+    skins_ = graphics_.add_small_texture(kCount, 1, small.data());
 }
 
 void FloorPieces::close() {
@@ -71,7 +79,7 @@ void FloorPieces::lay(const FloorPiece& piece) const {
     const int column = piece.kind - GroundStyle::kPieces, moves = style_of(piece.kind).moves;
     if (piece.kind == GroundStyle::kWarp) return fill(pictures_, piece.part, static_cast<int>(piece.phase * kLights) % kLights, 1, kAcross, 2, 0, false);
     // To the right and down the pattern comes from the other side.
-    const float gone = skins_ || !moves ? 0 : std::floor(moves % 2 ? piece.phase : GroundPieces::kStep - piece.phase);
+    const float gone = is_full_ || !moves ? 0 : std::floor(moves % 2 ? piece.phase : GroundPieces::kStep - piece.phase);
     fill(pictures_, piece.part, column, 0, kAcross, 2, gone, moves > 2);
 }
 

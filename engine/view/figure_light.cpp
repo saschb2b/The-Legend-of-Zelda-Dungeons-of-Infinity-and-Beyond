@@ -52,8 +52,8 @@ FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, doubl
         best = sum(arrives);
     }
     const InTheDark dark = in_the_dark(room.open, grey_of(all));
-    light.lamp = light.lamp * dark.lamps;
-    light.around = light.around * dark.lamps + mood.ambient * ((1 - 0.25f * shade) * dark.air) + Colour{least, least, least};
+    light.lamp = dark.of_lamps(light.lamp);
+    light.around = dark.of_lamps(light.around) + mood.ambient * ((1 - 0.25f * shade) * dark.air) + Colour{least, least, least};
     light.around = soften(light.around, 0.85f);
     // Too much light at one place would only turn everything white. But who turns his dark side to the eye, or stands in a dim place, is as light
     // as in the flat view all the same.

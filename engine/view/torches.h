@@ -36,7 +36,6 @@ public:
     void draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, float time) const;
 
 private:
-    World& world_;
     const RoomModels& rooms_;
     const int gate_;  // the cracked place in the wall, or -1
     std::vector<Torch> torches_;

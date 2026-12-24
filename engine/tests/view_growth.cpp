@@ -175,7 +175,9 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
         set_view(stay.view >= 0 ? stay.view : static_cast<int>(number / 60 % 5));
         input.begin_step(begin + number);
         clock.begin_step(0);
-        if (!engine->world.step()) continue;
+        const bool shown = engine->world.step();
+        mixer.advance(1 / clock.speed());  // as the program does without a device, otherwise no sound ever ends
+        if (!shown) continue;
         sent = 0;
         engine->picture.draw(clock.microseconds());
         // As if each of them took long, so that the title has to wait, and what it does not show comes later. After the title all of them are there.

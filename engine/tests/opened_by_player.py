@@ -36,9 +36,9 @@ class Player:
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
         self.port = folder / 'zeldadoi.port'
 
-    def open(self, what, address, steps, *presses, code=0):
+    def open(self, what, address, steps, *presses, code=0, alone=True):
         """Gives what the program said. Its steps take a sixtieth of a second each, the first ones belong to the first page. A press is a
-        button and the step at which it goes down."""
+        button and the step at which it goes down. It is not alone if another program begins while it ends, which writes into log.txt, too."""
         by = self.by
         if by:  # the environment of this computer does not reach another one
             by = [*by[:-1], 'env', *(f'{name}={value}' for name, value in self.settings.items() if os.environ.get(name) != value), by[-1]]
@@ -51,7 +51,8 @@ class Player:
         check(run.returncode == code, f'{what}: it ended with {run.returncode}. It said:\n{run.stdout}')
         said = (self.folder / 'log.txt').read_text() if (self.folder / 'log.txt').exists() else ''
         check(not said or said.startswith('Dungeons of Infinity and Beyond '), f'{what}: log.txt begins with "{said[:60]}"')
-        check(all(line in run.stdout for line in said.splitlines()), f'{what}: log.txt has lines that the error output has not')
+        more = [line for line in said.splitlines() if line not in run.stdout]
+        check(not alone or not more, f'{what}: log.txt has lines that the error output has not: {more}')
         return run.stdout
 
     def saves_there(self):
@@ -83,7 +84,7 @@ def updates_itself(one, server):
             time.sleep(0.05)
         versions.unlink()
     threading.Thread(target=forget, daemon=True).start()
-    said = one.open(what, 'https://localhost:1/zip', 900, (A, 300), (X, 420), (A, 600))
+    said = one.open(what, 'https://localhost:1/zip', 900, (A, 300), (X, 420), (A, 600), alone=not windows)
     if windows:  # there the old program ends while the new one begins, which plays the same steps once more
         time.sleep(60)
         said += (one.folder / 'log.txt').read_text()

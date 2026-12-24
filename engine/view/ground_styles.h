@@ -1,8 +1,8 @@
 // What the ground of every area is like: how its stones lie and how they are cut, how they are worn, what has come between them and what
 // grows there. Everything else about the ground reads this table (ground_slabs.h, ground_looks.h).
 //
-// Colours are nearly without any paint: a room gets its own from its light and its tone (tones.h). What tells one ground from the other is
-// its form. To give an area another ground, change its lines in ground_styles.cpp. Which tiles show it says ground_reader.cpp.
+// The design is the game's: size, pattern and hue of the stones are those of its drawing, weathered (Tint::full). What is ours is their body.
+// To give an area another ground, change its lines in ground_styles.cpp. Which tiles show it says ground_reader.cpp.
 #pragma once
 
 #include <cstdint>
@@ -67,19 +67,18 @@ struct GroundStyle {
         float carved = 0;              // how high the lines of the drawing stand on it
         float frame = 0;               // so far from its edge a line runs around it,
         float disc = 0;                // so large is a round part in its middle, which stands out a little,
-        float eight = 0;               // and so far from its middle others run across its corners, of silver
+        float eight = 0;               // and so far from its middle others run across its corners
     } shape;
 
     struct Tint {
-        Paint colour = 0x6b7277;
-        float own = 0;                 // how much the drawing's has to say
+        Paint colour = 0x6b7277;       // of stones that have no drawing. For the others it says how bright they are,
+        float own = 0.5f;              // and the drawing has so much to say about that,
+        float full = 0.80f;            // but its hue is theirs, and so full. 0: all of it is this colour
         float tones = 0.05f, hues = 0; // how different stones are
         float rim = 0.05f;             // how much lighter an edge is worn,
         float shade = 0.12f;           // and how much darker it is where two meet
         float band = 0;                // how much lighter it is outside of its frame,
         float line = 0;                // and where the lines of its drawing are
-        Paint small = 0x6b7277;        // the colour of the smallest stones,
-        bool has_small = false;        // if they have another one
         float veins = 0;               // of marble
     } tint;
     float gloss = 0.5f, polish = 0.3f; // how much it shines, and how much more where one walks

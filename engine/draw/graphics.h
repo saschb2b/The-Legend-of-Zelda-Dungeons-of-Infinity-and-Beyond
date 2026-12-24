@@ -80,6 +80,9 @@ public:
     void fill_texture(int texture, int first, int rows, const void* pixels);
     // This texture has a white pixel at this place. Plain colours use that, and so they need no change of the texture.
     void set_white(int texture, int x, int y);
+    // From now on there are copies of it in half its size, in half of that and so on, so nothing shimmers where it is shown small and filtered.
+    // Its sides must be powers of two. Those of a surface show what lies on it now.
+    void add_smaller(int texture);
     void remove_texture(int texture);  // also a surface, unless it is set as target. What was drawn with it before stays
     int width(int texture) const { return textures_[slot_of(texture)].width; }  // 0 if it does not exist
     int height(int texture) const { return textures_[slot_of(texture)].height; }
@@ -290,10 +293,12 @@ private:
         Detail detail;
         Area port;                   // the last one that was a part of it
         uint32_t sampling = 0;       // as OpenGL knows it
+        bool has_smaller = false;
         int uses = 0;
         float white_u = -1, white_v = -1;
     };
     static constexpr int kPlaces = 65536;
+    static constexpr uint32_t kUnknown = 4;  // for `sampling`
 
     struct Block {
         uint32_t buffer = 0;         // 0 for a free number

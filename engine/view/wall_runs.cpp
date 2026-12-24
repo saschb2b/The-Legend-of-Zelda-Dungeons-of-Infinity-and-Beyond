@@ -66,6 +66,7 @@ const WallFaces::Run& WallFaces::run_of(int column, int row, const Face& face, R
     wall.to = place(run.last, last.foot - (cut_last ? kPart : 0));
     wall.first = end_of(first);
     wall.last = end_of(last);
+    wall.last.cut = cut_last;
     wall.base = walls_.base();
     wall.high = high;
     const bool leans = south || !meets_stairs(column + (face.way == kEast ? 1 : -1), row) || !walls_.is_storey();
@@ -110,6 +111,9 @@ void WallFaces::add_stones(int column, int row, const Face& face, Rows rows) {
     const double from = place(stretch.first) - (stretch.first == run.first ? kPast : 0), to = place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0);
     for (int course = 0; course < courses_->count(wall.part); course++) courses_->add(wall, course, from, to, steep_);
     courses_->add_cracks(wall, place(stretch.first), place(stretch.last + 1), steep_);
+    // A low wall covers the lower part of its end.
+    const bool covered = walls_.kind(column + (face.way == kEast ? 1 : -1), run.last) == Walls::kLow;
+    if (!south && stretch.last == run.last && wall.last.cut) courses_->add_profile(wall, covered ? Walls::kLowRise - 2.4 : 0, steep_);
 }
 
 // Whether the beam of a door lies there instead of the stones on the wall's top.
@@ -232,8 +236,8 @@ void WallFaces::add_bed(int row, double from, double to) {
     add(steep_, quad);
 }
 
-// What a tile of a low wall adds of its stones: the first one of a row adds a course, or later what lies on the wall's top. False if that
-// has none.
+// What a tile of a low wall adds of its stones: the first one of a row adds the courses there, or later what lies on the wall's top. False if
+// that has none.
 bool WallFaces::add_steps(int column, int row, bool top) {
     if (!has_stones_) return false;
     if (!knows_steps_) find_steps();
@@ -249,7 +253,7 @@ bool WallFaces::add_steps(int column, int row, bool top) {
     if (!top && row == steps.row) add_bed(row, std::max(room_x(column), steps.wall.from), std::min(room_x(last + 1), steps.wall.to));
     const auto add_run = [&](const WallCourses::Run& run, double from, double to) {
         if (top) courses_->add_top(run, from, to, steep_);
-        else if (row - steps.row < kRising) courses_->add(run, row - steps.row, from, to, steep_);
+        else if (row - steps.row < kRising) courses_->add_part(run, row - steps.row, kRising, from, to, steep_);
         if (!top && row - steps.row == kRising - 1) courses_->add_cracks(run, from, to, steep_);
     };
     add_run(steps.wall, column == steps.first ? steps.wall.from - kPast : room_x(column), last == steps.last ? steps.wall.to + kPast : room_x(last + 1));

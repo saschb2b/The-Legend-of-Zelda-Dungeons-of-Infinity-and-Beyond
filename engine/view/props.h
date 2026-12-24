@@ -69,8 +69,9 @@ struct Props {
     // The tiles of a room lie on three planes: on the lower floor, on the upper one and over the player.
     enum Plane { kLower, kUpper, kOver, kPlanes };
     // They are drawn in groups: on the lower floor, there too but with upper parts that reach in front of the upper floor, on the upper
-    // floor, and on top of its walls. At last where all of them touch the two floors, and what hangs on the walls of both.
-    enum Group { kOnLower, kReachingUp, kOnUpper, kOnWalls, kFeetLower, kFeetUpper, kHungLower, kHungUpper, kGroups };
+    // floor, and on top of its walls. At last where all of them touch the two floors, what hangs on the walls of both, the trees that the title
+    // only shows on its way into the game (grove.h), and what is seen of the castle's wall where somebody has blown it open (rampart.h).
+    enum Group { kOnLower, kReachingUp, kOnUpper, kOnWalls, kFeetLower, kFeetUpper, kHungLower, kHungUpper, kNearTrees, kBreach, kGroups };
     // In each of them what grows has shaders of its own (plants.h). It comes first in every row: most of it stands further north there.
     enum Kind { kPlants, kBodies, kKinds };
 
@@ -104,6 +105,12 @@ struct Props {
         bool lower = false;
     };
     std::vector<Trunk> trunks;
+    // The quads of every tree of the title's place, where many stand beside the picture (Grove::each_seen): its middle and the row of its foot.
+    struct Grown {
+        double x = 0, y = 0;
+        uint32_t first = 0, count = 0;
+    };
+    std::vector<Grown> grown;
     // What burns in a stove or on a candle, or is hot (RoomFire::Kind): the middle of its drawing, and the row of the piece that is drawn before it.
     struct Fire {
         double x = 0, y = 0, z = 0, order = 0;
@@ -117,6 +124,7 @@ struct Props {
         bool round = false;
     };
     std::vector<Raised> raised;
+    Raised hull;  // around all of them
 
     // What lies on the walls of a house: where it is on the ground, and how high it rises there. A gable has no slopes to the west and the east.
     static constexpr double kRoofPitch = 0.62;
@@ -163,6 +171,7 @@ struct Props {
     int foot_of(int plane, int column, int row) const;          // the row below everything that carries this tile
     bool is_on_lower(int plane, int column, int foot) const;    // whether what has its foot there stands on the lower floor
     double rise_of_roof(int column, int row) const;             // of the upper left corner of that tile, over the roof's edge
+    void raise(const Raised& body);
 
 private:
     int tiles_to_edge(int column, int row, int across, int down) const;

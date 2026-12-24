@@ -8,6 +8,7 @@
 #include "draw/graphics.h"
 #include "view/modeller.h"
 #include "view/wall_stones.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
 
@@ -31,8 +32,10 @@ public:
         kCoal, kSootyStone,                                         // and what lies in the strong light of a fire
         kNeonPink, kNeonTeal,                                       // glass tubes with light in them
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
-        kColours = kTops + WallStones::kKinds
+        kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
+        kColours = kWalls + WallStones::kKinds * kTones
     };
+    static Colour of_wall(int kind, int tone) { return static_cast<Colour>(kWalls + kind * kTones + tone); }
     static constexpr int kField = 4;  // pixels of each, across and down
 
     explicit PaintBox(Graphics& graphics) : graphics_(graphics) {}
@@ -46,7 +49,8 @@ private:
     int texture_ = 0;
 };
 
-// For a model whose own picture begins at 0 (ModelSpace::u).
 Modeller::Paint painted(PaintBox::Colour colour, Matter::Kind matter, double light = 1, double foot = 0.75, uint8_t flags = 0);
+// Stone in a tone of a wall, and as smooth as that is (wall_roughness). The shader knows it by the quarter of a pixel that it shows (body_shaders.h).
+Modeller::Paint wall_paint(int kind, int tone, double light = 1);
 
 }  // namespace beyond

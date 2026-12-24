@@ -25,10 +25,13 @@ class Structure {
 public:
     Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics) {}
 
-    void open(bool full);
+    void open(bool full, const Atlas& atlas);
     void close();
     void measure(bool on) { skins_.measure(on); }  // for a slow device
+    void learn(const Structure& other) { skins_.learn(other.skins_); }  // what that has painted, right after open()
 
+    // Before there is a picture: paints a portion of the skins. False if all rooms have theirs.
+    bool prepare(const Atlas& atlas);
     // At the beginning of a picture, with the rooms of it and the part of them that the flat pictures show.
     void begin(const Atlas& atlas);
     // Takes the black lines out of what one of the game's maps has just drawn on one of the flat pictures (skins.h).
@@ -44,17 +47,21 @@ public:
     // On a canvas of their own, for the upper floor, where each foot is so much of what it is in mud. Only the best qualities have it.
     void press(const Atlas& atlas, const Prints& prints, double size);
 
-    // For the present shader (skin_shaders.h). Things have their pictures below the others (solid_things.h).
-    void put(const Atlas& atlas, bool things) const;
+    // For the present shader (skin_shaders.h): the skins of one of the flat pictures, or those of things, which have their pictures below the others
+    // (solid_things.h).
+    void put(const Atlas& atlas, Atlas::Place place) const;
+    void put_things() const;
     int prints() const { return prints_; }
 
 private:
     void draw_fine(const Frame& frame);  // of drawings that are finer than those of the game
-    void paint(Atlas::Place place, const Rectangle& there);  // a part of the room
-    void paint(uint32_t places, const Rectangle& part);      // on some of the flat pictures, a bit for each of them
+    // Where the skins of a flat picture are. A tall one (Atlas::high) lies in the place of two that such a floor does not need.
+    static bool leaves_out(const Atlas& atlas, Atlas::Place place) { return atlas.is_tall() && (place == Atlas::kLower || place == Atlas::kRoof); }
+    static Area area_of(const Atlas& atlas, Atlas::Place place);
+    void paint(const Atlas& atlas, Atlas::Place place, const Rectangle& there);  // a part of the room
+    void paint(const Atlas& atlas, uint32_t places, const Rectangle& part);      // on some of the flat pictures, a bit for each of them
 
-    static constexpr int kHeight = Atlas::kCells;  // of what is not things, in those
-    static constexpr int kPrintFine = 2;           // texels side by side in one of them
+    static constexpr int kPrintFine = 2;          // texels side by side in a pixel of the game, on the canvas of prints
     // How far it may begin before or after the flat pictures, left and right and up and down, until it is drawn anew: the camera never shows so
     // much of their edges. Another view than the game's shows more of them.
     struct Slack {
@@ -104,6 +111,7 @@ private:
     int fine_ = 0;                                // texels side by side in a pixel of the game
     bool is_small_ = false;
     int canvas_ = 0, things_ = 0, prints_ = 0;
+    int height_ = 0;                              // of what is not things, in pixels of the game
     int square_ = 0;                              // a texture as large as a pixel of the game, which stays a square
     bool is_bare_ = false;                        // no room in the picture has a skin yet
     bool is_new_ = true;

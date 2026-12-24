@@ -61,6 +61,7 @@ struct SolidPlace {
     // that is drawn later would show them over the other.
     int joined[2] = {-1, -1};
     int scene = -1;              // the game on its screen (arcade_scenes.h). -1: that shows its picture, like everything else
+    int mirrored = 0;            // how wide its picture is, if that and the body are the other way round (shape_maker.h)
 };
 
 struct SolidFaces {

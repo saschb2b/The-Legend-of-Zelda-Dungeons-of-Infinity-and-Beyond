@@ -52,6 +52,18 @@ int Graphics::add_texture(const Pixels& picture) {
     return number_of(static_cast<int>(new_texture(picture.width, picture.height, picture.rgba.data())));
 }
 
+void Graphics::add_smaller(int texture) {
+    const size_t slot = slot_of(texture);
+    const auto is_power = [](int side) { return (side & (side - 1)) == 0; };
+    Texture& one = textures_[slot];
+    if (slot == 0 || !is_power(one.width) || !is_power(one.height) || one.detail != Detail{}) return;
+    submit();
+    bind_texture(0, one.name);
+    gl_.GenerateMipmap(gl::kTexture2D);
+    one.has_smaller = true;
+    one.sampling = kUnknown;
+}
+
 int Graphics::add_small_texture(int width, int height, const uint16_t* pixels) { return number_of(static_cast<int>(new_texture(width, height, pixels, true))); }
 
 int Graphics::add_empty_texture(int width, int height, bool small) { return number_of(static_cast<int>(new_texture(width, height, nullptr, small))); }
@@ -176,7 +188,9 @@ Rectangle Graphics::share(int texture, const Rectangle& part) const {
 }
 
 void Graphics::give_pixels(size_t slot) {
-    const Texture& texture = textures_[slot];
+    Texture& texture = textures_[slot];
+    if (texture.has_smaller) texture.sampling = kUnknown;
+    texture.has_smaller = false;
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     bind_texture(0, texture.name);
     set_pixels(texture, std::max(all.width, 1), std::max(all.height, 1), nullptr);

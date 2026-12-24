@@ -45,14 +45,16 @@ constexpr Known kRails[] = {{122, 76, 6, 4, Style::kNothing}};
 // Blood and bones, and those in the desert, which lie on the map of the walls
 constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
 
-// Stones that lie alone: their tiles, and in pixels from there the middle of each and half its size.
+// Stones that lie alone: their tiles, in pixels from there the middle of each and half its size, and its colour in the drawing.
 struct Single {
     uint8_t left, top, width, height, ground;
     float x, y, wide, tall;
+    uint32_t colour;
 };
 constexpr Single kSingles[] = {
-    {32, 80, 1, 1, Style::kSteps, 4.5f, 3.5f, 3.4f, 3.4f}, {32, 82, 1, 1, Style::kSteps, 4, 4, 3.7f, 3.7f}, {33, 80, 2, 2, Style::kSteps, 8, 8, 7.4f, 7.2f},
-    {30, 82, 2, 1, Style::kSteps, 8, 5, 7.2f, 2.9f}, {30, 83, 2, 1, Style::kSteps, 8, 3.1f, 7.2f, 2.9f}, {15, 80, 2, 1, Style::kDoorstep, 8, 3.7f, 7.4f, 3.4f},
+    {32, 80, 1, 1, Style::kSteps, 4.5f, 3.5f, 3.4f, 3.4f, 0x5d967a}, {32, 82, 1, 1, Style::kSteps, 4, 4, 3.7f, 3.7f, 0x659f80},
+    {33, 80, 2, 2, Style::kSteps, 8, 8, 7.4f, 7.2f, 0xacb67e},       {30, 82, 2, 1, Style::kSteps, 8, 5, 7.2f, 2.9f, 0x9c9965},
+    {30, 83, 2, 1, Style::kSteps, 8, 3.1f, 7.2f, 2.9f, 0x9c9965},    {15, 80, 2, 1, Style::kDoorstep, 8, 3.7f, 7.4f, 3.4f, 0x649c80},
 };
 template <typename Rectangles>
 auto find_in(const Rectangles& all, int column, int row) {
@@ -269,6 +271,7 @@ private:
             if (single.left != left || single.top != top) continue;
             GroundPlan::Stone stone;
             stone.ground = single.ground;
+            stone.colour = single.colour >> 16 | (single.colour & 0xff00) | (single.colour & 255) << 16;
             stone.x = static_cast<float>(column * kTile) + single.x;
             stone.y = static_cast<float>(row * kTile) + single.y;
             // Eight corners, between a box and an oval
@@ -342,7 +345,7 @@ uint64_t mark_of_ground(const RoomTiles& tiles) {
         const bool is_decor = map == Map::kDecorLower || map == Map::kDecor;
         for (int at = 0; at < tiles.columns * tiles.rows; at++) {
             // Whatever is no ground hides it, one like the other.
-            const uint32_t tile = tiles.at(map, at % tiles.columns, at / tiles.columns);
+            const uint32_t there = tiles.at(map, at % tiles.columns, at / tiles.columns), tile = map >= RoomTiles::kPropMaps ? ground_below(there) : there;
             const uint32_t what = !tile ? 0 : is_decor ? is_single_stone(tile) : is_remains(tile) ? Style::kKinds + tile : 1 + ground_tile(tile).ground;
             mark = (mark ^ what) * 0x100000001b3;
         }

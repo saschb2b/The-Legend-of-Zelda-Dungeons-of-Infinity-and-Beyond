@@ -4,10 +4,10 @@
 
 namespace beyond {
 
-void LightMap::open(Quality quality) {
+void LightMap::open(Quality quality, const Size& size) {
     if (is_full(quality)) return;
     coarse_ = quality == Quality::kSmallest ? 4 : 1;
-    canvas_ = graphics_.add_surface(FloorPair::kWidth / coarse_, FloorPair::kHeight / coarse_);
+    canvas_ = graphics_.add_surface(size.width / coarse_, size.height / coarse_);
 }
 
 void LightMap::close() {
@@ -19,11 +19,11 @@ void LightMap::draw(const Frame& frame, const Shadows& shadows) {
     graphics_.set_target(canvas_);
     graphics_.clear(0x00606060);
     graphics_.set_blending(false);
-    for (const bool upper : {false, true}) {
+    FloorPair::each(frame.atlas, [&](bool upper) {
         FloorPair::use(graphics_, frame.atlas, upper, coarse_);
         if (coarse_ > 1) draw_coarse(frame, upper, shadows);
         else draw_floor(frame, upper, shadows);
-    }
+    });
     graphics_.set_shader(-1);
     graphics_.set_blending(true);
     graphics_.reset_target();
@@ -47,11 +47,14 @@ void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows
     look.put_patterns();
     look.put_flat(upper ? Atlas::kUpper : Atlas::kLower, {});
     put(graphics_, "OnFloor", FloorPair::mapping(frame.atlas, upper).numbers);
+    put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     put_texture(graphics_, "Shadow", shadows.canvas(), Graphics::kFiltered);
     put_walls(shadows, upper);
-    // The rims come first, as in the scene.
+    // What stands beyond the last row of the floor hardly has its light. The rims come first, as in the scene.
+    constexpr double kBeyond = 96;
+    const double last = std::min<double>(frame.atlas.above.bottom, frame.camera.floor() + kBeyond);
     for (int pass = upper ? Relief::kUpperRim : Relief::kLowerRim; pass <= (upper ? Relief::kUpper : Relief::kLower); pass++) {
-        rooms_.each_part(static_cast<Relief::Pass>(pass), frame.atlas.above.top, frame.atlas.above.bottom,
+        rooms_.each_part(static_cast<Relief::Pass>(pass), frame.atlas.above.top, last,
                          [&](const RoomModel& room, const Relief::Part& part) {
                              if (part.layer != Relief::kLevel) return;
                              look.put_room(frame.lighting.room(room.index), room.present);
@@ -71,10 +74,12 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
     look.put_night();
     put_walls(shadows, upper);
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
+    put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     rooms_.each([&](const RoomModel& room) {
         look.put_room(frame.lighting.room(room.index), room.present);
-        put_picture(graphics_, graphics_.plain().texture, {static_cast<float>(room.left), static_cast<float>(room.top),
-                                                           static_cast<float>(room.right), static_cast<float>(room.bottom)});
+        // Around the floor of the title the land goes on (valley.h).
+        put_picture(graphics_, graphics_.plain().texture, frame.camera.is_low() ? seen : Rectangle{static_cast<float>(room.left), static_cast<float>(room.top),
+                                                                                                    static_cast<float>(room.right), static_cast<float>(room.bottom)});
     });
 }
 

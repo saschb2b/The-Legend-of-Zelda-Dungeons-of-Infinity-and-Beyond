@@ -23,7 +23,7 @@ GroundRemains::GroundRemains(const GroundPlan& ground, int fine) : ground_(groun
         }
     };
     fill(close_, 0.72f);
-    fill(broad_, 1.05f);
+    fill(broad_, 0.85f);
     if (ground.upon.empty()) return;
     tiles_.resize(static_cast<size_t>(ground.columns * ground.rows));
     for (int at = 0; at < ground.width() * ground.height(); at++) {
@@ -53,10 +53,11 @@ void GroundRemains::lay(const GroundPlace& here, GroundTexel& texel) const {
     }
     if (blood > 0) {
         // What a bone hides of it goes on below.
-        const float stain = blood / (blood + dry), much = soft_step(0.36f, 0.54f, stain + 0.07f * here.rough + 0.05f * here.wide), inside = soft_step(0.5f, 0.95f, stain);
-        const float stone = std::clamp(0.55f + bright_of(texel), 0.6f, 1.1f);
-        const Paint colour = mixed(0x4d1012, 0x8a1517, soft_step(0.33f, 0.50f, fresh / blood));
-        texel.cover({colour.red * stone, colour.green * stone, colour.blue * stone}, 0.92f * much);
+        const float stain = blood / (blood + dry) + 0.06f * here.rough + 0.04f * here.wide, much = soft_step(0.30f, 0.43f, stain), inside = soft_step(0.5f, 0.95f, stain);
+        const float stone = std::clamp(0.70f + 0.6f * bright_of(texel), 0.75f, 1.1f);
+        // It has dried from its edges, which are nearly black. On a red floor one sees it by them.
+        const Paint colour = mixed(mixed(0x4a0305, 0x860709, soft_step(0.33f, 0.50f, fresh / blood)), 0x2a0103, 0.75f * (1 - soft_step(0.46f, 0.74f, stain)));
+        texel.cover({colour.red * stone, colour.green * stone, colour.blue * stone}, 0.97f * much);
         texel.high += (std::max(texel.high, -0.15f) - texel.high) * 0.6f * much;
         const float gloss = here.cloth > 0 ? 0.12f : 0.34f + 0.30f * inside;
         texel.gloss += (gloss - texel.gloss) * much;
@@ -66,13 +67,15 @@ void GroundRemains::lay(const GroundPlace& here, GroundTexel& texel) const {
     // The black line around it stands for its shade, and inside of it for what is hollow.
     const float open = 1 - bone - line, hollow = soft_step(0.30f, 0.55f, line) * (1 - soft_step(0.02f, 0.12f, open)), much = soft_step(0.30f, 0.48f, bone);
     const float below = bright_of(texel);
-    texel.darken(1 - 0.62f * soft_step(0, 0.75f, bone + line));
+    texel.darken(1 - 0.80f * soft_step(0, 0.70f, bone + line));
     const float round = soft_step(0.30f, 1, bone + 0.5f * line), pale = bone > 0 ? soft_step(0.60f, 0.88f, light / bone) : 0.0f;
     GroundTexel own;
-    // On light ground, like sand, the sun has bleached them.
-    own.paint(mixed(mixed(0x7d7363, 0xdacdb2, pale), 0x2c2722, hollow), (0.74f + 0.26f * round + 0.05f * here.rough) * std::max(2.2f * below, 1.0f));
+    // They are the lightest thing on a floor, as in the game. On light ground, like sand, the sun has bleached them.
+    own.paint(mixed(mixed(0xa8a297, 0xf4f0e4, pale), 0x15120f, hollow), (0.84f + 0.16f * round + 0.04f * here.rough) * std::clamp(2.2f * below, 1.0f, 1.2f));
     own.high = 0.10f + 0.42f * round + 0.22f * pale - 0.45f * hollow;
     own.gloss = 0.20f * (1 - hollow);
+    // They show what light there is, also beside a wall or in a coloured one.
+    own.glow = 0.36f * (1 - hollow);
     texel.mix(own, std::max(much, hollow));
 }
 

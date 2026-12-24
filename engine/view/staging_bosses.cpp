@@ -27,16 +27,16 @@ constexpr Colour kHotArmour[] = {{0.46f, 0.18f, 0.18f}, {0.27f, 0.12f, 0.15f}, {
 // all of these are nearly white, only what is left of the light when one gets furious is a little warmer.
 const Staging::Tones Staging::kTones[] = {
     // The knights of stone on the green floor of the prison: day through a shaft
-    {{0.46f, 0.48f, 0.54f}, {0.86f, 0.93f, 1.00f}, {0.90f, 0.91f, 0.95f}, {1.00f, 0.46f, 0.12f}, {0.98f, 0.86f, 0.82f}, {1.00f, 0.24f, 0.10f}, {1.26f, 1.18f, 1.02f},
+    {{0.46f, 0.48f, 0.54f}, {0.86f, 0.93f, 1.00f}, {0.90f, 0.91f, 0.95f}, {1.00f, 0.46f, 0.12f}, {0.98f, 0.86f, 0.82f}, {1.00f, 0.24f, 0.10f}, {1.16f, 1.12f, 1.04f},
      {0.50f, 0.54f, 0.66f}, {0.70f, 0.70f, 0.68f}},
     // The worms under the desert: the sun on olive sand
     {{0.54f, 0.51f, 0.50f}, {1.00f, 0.92f, 0.74f}, {0.97f, 0.95f, 0.91f}, {1.00f, 0.76f, 0.22f}, {0.98f, 0.88f, 0.82f}, {1.00f, 0.42f, 0.14f}, {1.02f, 0.99f, 0.93f},
      {0.74f, 0.64f, 0.38f}, {0.82f, 0.74f, 0.54f}},
     // The large worm in its hole: grey as steel, and only its eyes are red
-    {{0.40f, 0.42f, 0.50f}, {0.86f, 0.92f, 1.00f}, {0.90f, 0.91f, 0.96f}, {1.00f, 0.42f, 0.16f}, {0.98f, 0.86f, 0.83f}, {1.00f, 0.24f, 0.12f}, {1.24f, 1.18f, 1.06f},
+    {{0.40f, 0.42f, 0.50f}, {0.86f, 0.92f, 1.00f}, {0.90f, 0.91f, 0.96f}, {1.00f, 0.42f, 0.16f}, {0.98f, 0.86f, 0.83f}, {1.00f, 0.24f, 0.12f}, {1.06f, 1.08f, 1.10f},
      {0.46f, 0.46f, 0.52f}, {0.66f, 0.66f, 0.70f}},
     // The wizard on grey slate: light from the stars, and blue as his balls in his hands
-    {{0.62f, 0.63f, 0.68f}, {0.92f, 0.95f, 1.00f}, {0.97f, 0.97f, 1.00f}, {0.62f, 0.74f, 1.00f}, {0.86f, 0.87f, 0.94f}, {0.46f, 0.58f, 1.00f}, {1.18f, 1.14f, 1.04f},
+    {{0.86f, 0.87f, 0.90f}, {0.92f, 0.95f, 1.00f}, {1.00f, 1.00f, 1.02f}, {0.62f, 0.74f, 1.00f}, {0.86f, 0.87f, 0.94f}, {0.46f, 0.58f, 1.00f}, {1.12f, 1.10f, 1.04f},
      {0.44f, 0.45f, 0.50f}, {0.64f, 0.64f, 0.67f}},
 };
 
@@ -76,15 +76,15 @@ void Staging::fight() {
     tint(tones.fights, awake);
     tint(tones.rages, rages);
     tint(tones.over, over);
-    stage_.lamps *= (1 - 0.55f * waits) * (1 - 0.18f * awake) * (1 + 0.16f * over);
-    stage_.corners += 0.16f * waits + 0.04f * awake;  // spikes and pits are there, too
+    stage_.lamps *= (1 - 0.55f * waits) * (1 - 0.18f * awake) * (1 + 0.08f * over);
+    if (boss_.kind != kLastWizard) stage_.corners += 0.16f * waits + 0.04f * awake;  // in his corners are spikes
     if (waits > 0) {
         const Place& at = boss_.first;
         const bool is_shell = boss_.kind == kBigWormAlone, is_wizard = boss_.kind == kLastWizard;  // a shell would gleam like a window if the light came from this side of it
         constexpr float kFirst[] = {1.5f, 1.0f, 0.7f, 0.6f};  // the large worm can hardly be seen before it wakes
         stage_.add(kFirstLook, {at.x, at.y + (is_shell ? -16.0f : 12.0f), at.z}, 126, 220, tones.first * (kFirst[boss_.kind] * waits), 0, Stage::kAllShades);
         // Nothing is above him, and a little light comes from himself. More of it on the slate would be a haze before his cloak.
-        if (is_wizard) stage_.glows.push_back({Glow::kRise, {at.x, at.y + 6, at.z}, 26, 84, tones.first * (0.10f * waits)});
+        if (is_wizard) shine_behind(find(kWizard), {Glow::kRise, {at.x, at.y + 6, at.z}, 26, 84, tones.first * (0.10f * waits)});
     }
     // Its fury is a light around it, and not the colour of the room.
     if (rages > 0) stage_.add(kFury, {boss_.at.x, boss_.at.y + 8, boss_.at.z}, 20, 74, tones.fury * (1.2f * rages), 0.12f, Stage::kAllShades);
@@ -344,13 +344,13 @@ void Staging::show_reward() {
         const Colour light = kind == kHeartPiece ? Colour{1.00f, 0.72f, 0.58f} : Colour{0.56f, 0.72f, 1.00f};
         const float much = boss_.kind == kSandWorms ? 0.4f * there : there;  // more light on sand would wash its colours out
         stage_.add(kReward, {at.x, at.y + 5, at.z}, high + 12, 112, light * (1.1f * much), 0.08f, Stage::kAllShades);
-        stage_.glows.push_back({Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, light * (0.15f * much)});
+        shine_behind(item, {Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, light * (0.15f * much)});
         stage_.glows.push_back({Glow::kPool, {at.x, at.y + 2, at.z}, 34, 1, light * (0.30f * much)});
         stage_.found = item->id;
         stage_.brought_out = there;
         Glow rays{Glow::kRays, at, 54, 2, light * (0.46f * there)};
         rays.over = high;
-        stage_.glows.push_back(rays);
+        shine_behind(item, rays);
         if (time_ % 7 == 0) add_mote(sparks_.around(at.x, 18), sparks_.around(at.y, 9), at.z + sparks_.between(2, 60), light);
     }
 }

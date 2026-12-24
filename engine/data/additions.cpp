@@ -51,7 +51,7 @@ class Adder {
 public:
     Adder(Game& game, Bytes pack) : game_(game), pack_(pack) {}
 
-    bool run(std::string& error);
+    bool run(std::string& error, const std::function<void()>& meanwhile);
 
 private:
     std::vector<Addition> read_list(std::vector<uint8_t>& text);
@@ -156,7 +156,7 @@ std::vector<Addition> Adder::read_list(std::vector<uint8_t>& text) {
     return additions;
 }
 
-bool Adder::run(std::string& error) {
+bool Adder::run(std::string& error, const std::function<void()>& meanwhile) {
     struct Kind {
         std::string_view name;
         void (Adder::*add)(const Addition& addition);
@@ -182,6 +182,7 @@ bool Adder::run(std::string& error) {
         const Kind* const kind = std::find_if(std::begin(kKinds), std::end(kKinds), is_it);
         if (kind == std::end(kKinds)) wrong(head, "there is no kind of entry " + quoted(head.words[0]));
         else if (good()) (this->*kind->add)(additions[i]);
+        if (meanwhile) meanwhile();
     }
     if (!good()) error = problem_;
     return good();
@@ -501,7 +502,7 @@ void Adder::loose_file(const Addition& addition) {
 
 }  // namespace
 
-bool add_additions(Bytes pack, Game& game, std::string& error) { return Adder(game, pack).run(error); }
+bool add_additions(Bytes pack, Game& game, std::string& error, const std::function<void()>& meanwhile) { return Adder(game, pack).run(error, meanwhile); }
 
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error) {
     game.pack = std::move(pack);

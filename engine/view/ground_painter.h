@@ -45,6 +45,7 @@ public:
     // So many texels lie side by side in a pixel, up to 4. The lighter qualities don't ask how high they are, nor how much they shine: with `is_lit`
     // there is light from the top left on what stands out (SkinPainter).
     GroundPainter(GroundPlan ground, const Grit& grit, int fine, bool is_lit);
+    ~GroundPainter();
     GroundPainter(const GroundPainter&) = delete;
     GroundPainter& operator=(const GroundPainter&) = delete;
     bool step();                          // false if nothing was left to do
@@ -85,7 +86,7 @@ private:
     const Grit& grit_;
     const int fine_;
     const bool is_lit_;
-    const bool has_mats_;                       // it is the hall of the arcade
+    std::unique_ptr<ArcadeCarpet> carpet_;      // if it is the hall of the arcade
     int prepared_ = 0;                          // what of prepare() is done
     std::unique_ptr<const GroundUse> use_;
     GroundForm form_;

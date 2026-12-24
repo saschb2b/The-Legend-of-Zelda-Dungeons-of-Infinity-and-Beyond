@@ -16,8 +16,10 @@ namespace beyond {
 class MeadowBuilder {
 public:
     // All of these have to stay until it is done. The edges are those of cliffs.
-    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {});
+    // In the title somebody else plants so many pixels further south, too.
+    MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {}, double further = 0);
     bool step();  // one of a few of about the same length. False if nothing was left to do
+    Planter& planter() { return planter_; }
     Meadow take() { return planter_.take(); }
 
 private:
@@ -57,6 +59,7 @@ private:
     const Props& props_;
     const std::vector<GrassEdge>& edges_;
     const Flora::Wayside wayside_;
+    const bool is_low_;  // the title's camera sees it from the side (vista.h)
     const SoftNoise patches_;
     Planter planter_;
     std::vector<Ground> grounds_;

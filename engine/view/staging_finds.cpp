@@ -174,8 +174,8 @@ void Staging::show_chest(bool is_full) {
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.05f * std::sin(time * 0.083f) + 0.03f * std::sin(time * 0.137f + 1);
     const float strong = shines.soft() * breath * mix(0.62f, 1, find_.much);
     const Colour light = mix(kGold, find_.colour, 0.45f);
-    stage_.add(kChestLight, chest_.at, 7, mix(46, 70, find_.much), light * (2.0f * strong), 0.05f, Stage::kShadesOfThings);
-    Glow rise{Glow::kRise, chest_.at, chest_.wide * 2.1f, mix(26, 48, find_.much), light * (0.85f * strong)};
+    stage_.add(kChestLight, chest_.at, 7, mix(46, 70, find_.much), light * (1.5f * strong), 0, Stage::kShadesOfThings);
+    Glow rise{Glow::kRise, chest_.at, chest_.wide * 2.1f, mix(26, 48, find_.much), light * (0.50f * strong)};
     rise.on = chest_.instance;
     stage_.glows.push_back(rise);
     // Dust of gold goes up in it.
@@ -210,14 +210,14 @@ void Staging::show_find(bool is_there, bool waits) {
         beat = 0.86f + 0.26f * (std::exp(-0.020f * at * at) + 0.7f * std::exp(-0.020f * (at - 17) * (at - 17)));
     }
     const Colour light = mix(kGold, find_.colour, 0.55f);
-    stage_.step_back(there * mix(0.45f, 1, much) * (waits ? 1 : 0.7f));
+    stage_.step_back(there * mix(0.30f, 0.65f, much) * (waits ? 1 : 0.7f));
     stage_.add(kFindLight, {hero_.x, hero_.y - 6, hero_.z}, 58, 96, mix(Colour{1.0f, 0.90f, 0.72f}, light, 0.4f) * (1.25f * there * mix(0.6f, 1, much)));
 
     Spotlight spot;
     spot.at = {hero_.x, hero_.y - 6, hero_.z + 8};
     spot.reach = mix(430, mix(230, 158, much), there);
     spot.edge = 0.85f;
-    spot.outside = mix(Colour{1, 1, 1}, waits ? mix(Colour{0.74f, 0.76f, 0.84f}, {0.42f, 0.44f, 0.52f}, much) : Colour{0.74f, 0.77f, 0.86f}, there);
+    spot.outside = mix(Colour{1, 1, 1}, waits ? mix(Colour{0.80f, 0.81f, 0.86f}, {0.58f, 0.59f, 0.65f}, much) : Colour{0.80f, 0.82f, 0.88f}, there);
     spot.blur = there * (waits ? mix(0.35f, 0.8f, much) : 0.2f);
     spot.warm = 0.25f * there;
     stage_.show(spot);
@@ -230,7 +230,7 @@ void Staging::show_find(bool is_there, bool waits) {
     const float rays = find_.shines.soft() * beat;
     if (rays <= 0) return;
     // In a shop others stand behind him, and what else there is to buy.
-    const float strong = mix(0.30f, 0.62f, much) * (waits ? 1 : 0.55f);
+    const float strong = mix(0.30f, 0.50f, much) * (waits ? 1 : 0.65f);  // more of it, and its glow would lie over what he has
     Glow behind{Glow::kRays, find_.at, mix(46, 86, much) * (0.7f + 0.3f * rays), 1, light * (strong * rays)};
     behind.over = find_.over;
     behind.on = find_.instance;

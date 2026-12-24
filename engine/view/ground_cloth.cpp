@@ -41,7 +41,7 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
     cord((here.cloth - 1.05f) / 0.62f);
     texel.paint(colour, bright);
     if (weave.shines && is_hem) sew_beads(here, texel);
-    if (weave.shines && !is_hem) weave_pattern(here, texel), sew_threads(here, texel);
+    if (weave.shines && !is_hem && here.carpet) here.carpet->sew(here, texel);
     return texel;
 }
 
@@ -69,30 +69,30 @@ struct Kerb {
     Piece pieces[kKerbPieces];
 };
 constexpr Kerb kAreaKerbs[GroundStyle::kAreas] = {
-    // Red stones in brass
-    {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x3a3630, -0.34f, 0.04f, 0}, {0xa28651, 0.16f, 0.72f, 0.9f}, {0x6b353a, 0.06f, 0.56f, 0}}},
-    // Brown stones in slate
-    {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1d1d20, -0.42f, 0.10f, 0}, {0x57565f, 0.14f, 0.26f, 0}, {0x5a4c43, 0.06f, 0.20f, 0}}},
-    // Slate in iron
-    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x24262a, -0.34f, 0.06f, 0}, {0x5b5f66, 0.12f, 0.46f, 0.8f}, {0x4c564f, 0.05f, 0.28f, 0}}},
-    // Bone in dark earth
-    {{0x181818, 0x686868, 0x4c5a4c}, {0x181818, 0x404040, 0x313f31}, {{0x2a2622, -0.30f, 0.04f, 0}, {0x857a64, 0.10f, 0.18f, 0}, {0x575143, 0.04f, 0.12f, 0}}},
-    // Bricks in lead
-    {{0x181828, 0x504878, 0x403020}, {0x181828, 0x383058, 0x312519}, {{0x22262b, -0.36f, 0.30f, 0}, {0x5c6168, 0.12f, 0.45f, 0.5f}, {0x5a4537, 0.06f, 0.30f, 0}}},
+    // Red bricks in old brass
+    {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x2c2a1a, -0.34f, 0.04f, 0}, {0x978238, 0.16f, 0.60f, 0.6f}, {0x81403c, 0.06f, 0.40f, 0}}},
+    // Rust brown ones in slate
+    {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1c1c28, -0.42f, 0.10f, 0}, {0x5b5480, 0.14f, 0.26f, 0}, {0x80523d, 0.06f, 0.20f, 0}}},
+    // Dark green ones in iron
+    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x212224, -0.34f, 0.06f, 0}, {0x5e6070, 0.12f, 0.46f, 0.5f}, {0x376a3c, 0.05f, 0.34f, 0}}},
+    // A chain of bones
+    {{0x181818, 0x686868, 0x4c5a4c}, {0x181818, 0x404040, 0x313f31}, {{0x1e1f1c, -0.34f, 0.04f, 0}, {0x89867a, 0.14f, 0.20f, 0}, {0x566454, 0.02f, 0.12f, 0}}},
+    // A cord on brown stone
+    {{0x181828, 0x504878, 0x403020}, {0x181828, 0x383058, 0x312519}, {{0x1a1b26, -0.36f, 0.30f, 0}, {0x5e5688, 0.14f, 0.45f, 0}, {0x5a4430, 0.04f, 0.30f, 0}}},
     // Wood
-    {{0x212121, 0x6b4a31, 0x5a3931}, {0x212121, 0x4a3121, 0x4a3129}, {{0x241c15, -0.30f, 0.04f, 0}, {0x7a5f45, 0.10f, 0.26f, 0}, {0x5e4838, 0.05f, 0.20f, 0}}},
-    // Turquoise tiles
-    {{0x181818, 0x7b5a52, 0x396363}, {0x181818, 0x5a314a, 0x294a4a}, {{0x2c2825, -0.30f, 0.03f, 0}, {0x7d6352, 0.06f, 0.20f, 0}, {0x476e69, 0.10f, 0.58f, 0}}},
-    // Violet stones with moss around them
-    {{0x181818, 0x42734a, 0x525273}, {0x181818, 0x315231, 0x39395a}, {{0x2b2a26, -0.30f, 0.03f, 0}, {0x535f42, 0.04f, 0, 0}, {0x5c5668, 0.06f, 0.14f, 0}}},
-    // Glaze with lines of blue glass
-    {{0x1c2260, 0x4850d0, 0x6c826c}, {0x1c2260, 0x2f37a5, 0x3f533f}, {{0x24343f, -0.25f, 0.30f, 0}, {0x3f6f9e, 0.10f, 0.95f, 0}, {0x7b958d, 0.06f, 0.84f, 0}}},
-    // Green copper
-    {{0x312018, 0x524131, 0x478566}, {0x312018, 0x423021, 0x3c7056}, {{0x2c221b, -0.34f, 0.04f, 0}, {0x6b4c36, 0.10f, 0.40f, 0.6f}, {0x4c7a62, 0.05f, 0.30f, 0.2f}}},
-    // Red stone in iron
-    {{0x171717, 0x525152, 0x683030}, {0x171717, 0x292829, 0x460e0e}, {{0x19191d, -0.34f, 0.10f, 0}, {0x55555b, 0.10f, 0.50f, 0.8f}, {0x5a2a2c, 0.05f, 0.40f, 0}}},
-    // Wine red marble in silver
-    {{0x171717, 0x525152, 0x683030}, {0x171717, 0x292829, 0x460e0e}, {{0x1c1820, -0.22f, 0.50f, 0}, {0x9a9aa8, 0.10f, 0.80f, 0.9f}, {0x5a2830, 0.04f, 0.90f, 0}}},
+    {{0x212121, 0x6b4a31, 0x5a3931}, {0x212121, 0x4a3121, 0x4a3129}, {{0x221a15, -0.30f, 0.04f, 0}, {0x805a39, 0.10f, 0.26f, 0}, {0x6d4539, 0.05f, 0.20f, 0}}},
+    // A zigzag of clay on petrol tiles
+    {{0x181818, 0x7b5a52, 0x396363}, {0x181818, 0x5a314a, 0x294a4a}, {{0x1f1e1d, -0.30f, 0.03f, 0}, {0x9a6d60, 0.14f, 0.24f, 0}, {0x3e7270, 0.06f, 0.58f, 0}}},
+    // A green key on violet stone
+    {{0x181818, 0x42734a, 0x525273}, {0x181818, 0x315231, 0x39395a}, {{0x1d1e1e, -0.32f, 0.03f, 0}, {0x4d8155, 0.12f, 0.24f, 0}, {0x5e5e84, 0.02f, 0.18f, 0}}},
+    // Sage glaze with a line of blue glass
+    {{0x1c2260, 0x4850d0, 0x6c826c}, {0x1c2260, 0x2f37a5, 0x3f533f}, {{0x222a58, -0.25f, 0.30f, 0}, {0x4f5cc8, 0.10f, 0.95f, 0}, {0x7d957d, 0.06f, 0.84f, 0}}},
+    // A chain on jade
+    {{0x312018, 0x524131, 0x478566}, {0x312018, 0x423021, 0x3c7056}, {{0x2a1d16, -0.34f, 0.04f, 0}, {0x6e543c, 0.12f, 0.40f, 0.3f}, {0x4b8c69, 0.05f, 0.50f, 0}}},
+    // An iron chain on dark red stone
+    {{0x171717, 0x525152, 0x683030}, {0x171717, 0x292829, 0x460e0e}, {{0x18181a, -0.34f, 0.10f, 0}, {0x666468, 0.12f, 0.50f, 0.6f}, {0x783838, 0.04f, 0.36f, 0}}},
+    // A line of silver on red marble
+    {{0x171717, 0x525152, 0x683030}, {0x171717, 0x292829, 0x460e0e}, {{0x19181b, -0.26f, 0.40f, 0}, {0x86848c, 0.10f, 0.80f, 0.8f}, {0x7d3a3b, 0.04f, 0.85f, 0}}},
 };
 
 }  // namespace
@@ -111,7 +111,7 @@ uint8_t kerb_piece(int area, uint32_t drawn) {
     return found;
 }
 
-GroundTexel shade_kerb(const GroundPlace& here, int area, const float (&votes)[kKerbPieces]) {
+GroundTexel shade_kerb(const GroundPlace& here, int area, bool lower, const float (&votes)[kKerbPieces]) {
     const int best = votes[0] >= votes[1] && votes[0] >= votes[2] ? 0 : votes[1] >= votes[2] ? 1 : 2;
     const float second = std::max(votes[(best + 1) % 3], votes[(best + 2) % 3]), in = std::min((votes[best] - second) / 0.55f, 1.0f);  // 0 at its edge
     const Piece& piece = kAreaKerbs[area].pieces[best];
@@ -120,7 +120,7 @@ GroundTexel shade_kerb(const GroundPlace& here, int area, const float (&votes)[k
     texel.high = piece.high - (best == 0 ? 0.0f : 0.20f * square(1 - in)) + 0.04f * here.rough;
     texel.gloss = piece.gloss * (1 - 0.35f * dust);
     texel.metal = piece.metal;
-    texel.paint(piece.colour, (0.66f + 0.34f * std::min(in * 2.2f, 1.0f)) * (1 + 0.05f * here.rough + 0.04f * here.fine + 0.06f * here.wide) * (1 - 0.12f * dust));
+    texel.paint(piece.colour, (lower ? 0.74f : 1.0f) * (0.66f + 0.34f * std::min(in * 2.2f, 1.0f)) * (1 + 0.05f * here.rough + 0.04f * here.fine + 0.06f * here.wide) * (1 - 0.12f * dust));
     return texel;
 }
 

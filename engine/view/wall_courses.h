@@ -11,6 +11,7 @@
 #include "draw/graphics.h"
 #include "view/cells.h"
 #include "view/vector.h"
+#include "view/wall_stones.h"
 #include "view/wall_styles.h"
 
 namespace beyond {
@@ -21,6 +22,9 @@ public:
     // are tells the shader where on its stone a corner is: from its left to its right end, and from its foot over its front, which ends in the
     // middle, to the back of its ledge.
     static constexpr float kPlain = 131072, kRoof = 32768;
+    // All of the light that the pale edge around the walls has. The shader knows it by that. Of the light from above it has less in the south, where
+    // one sees all of it.
+    static constexpr double kOnEdge = 0.46, kToUs = 0.62;
 
     enum Way : uint8_t { kSouth, kEast, kWest, kNorth };  // that a wall faces
     // Where a wall ends: before something upright, in a corner of the room, or at a corner that stands out.
@@ -28,6 +32,7 @@ public:
         enum Kind : uint8_t { kUpright, kInner, kOuter } kind = kUpright;
         double slant = 0;                 // what it ends before leans away so much for every pixel of height
         bool goes_on = false;             // it is another low wall, less deep or deeper than this one
+        bool cut = false;                 // the room ends there, and one sees the profile of the wall
     };
     // A straight piece of a wall, or one half of it where two pictures share it.
     struct Run {
@@ -43,6 +48,12 @@ public:
         int deep = 0;                     // tiles from its foot to the picture of this half
         CellGrid::Storey storey = CellGrid::kUpper;
         float more = 0;                   // is added to u as well
+
+        // How far up on the wall a part of this half is, from 0 to 1.
+        double risen(double part_of_it) const { return lower + (upper - lower) * part_of_it; }
+        // Where it begins and ends at a height, and at a place that lies so far behind the foot of the wall which it meets there.
+        double begins(double behind, double z) const { return from + (first.kind == End::kInner ? -behind : first.kind == End::kOuter ? behind : -first.slant * z); }
+        double ends(double behind, double z) const { return to + (last.kind == End::kInner ? behind : last.kind == End::kOuter ? -behind : last.slant * z); }
     };
 
     explicit WallCourses(const CellGrid& grid);
@@ -55,6 +66,11 @@ public:
     void add(const Run& run, int number, double from, double to, std::vector<Corner>& corners) const { build(run, number, false, from, to, corners); }
     void add_top(const Run& run, double from, double to, std::vector<Corner>& corners) const { build(run, count(run.part) - 1, true, from, to, corners); }
 
+    // Or those that end in one of so many equal parts of its height, which has the number `part` from the foot.
+    void add_part(const Run& run, int part, int parts, double from, double to, std::vector<Corner>& corners) const;
+
+    // Where a wall at a side is cut, the pale edge of its top goes on down its profile, to so far above its foot.
+    void add_profile(const Run& run, double low, std::vector<Corner>& corners) const;
     // And the cracks between two places, over all of its courses (wall_cracks.cpp).
     void add_cracks(const Run& run, double from, double to, std::vector<Corner>& corners) const;
 
@@ -71,6 +87,7 @@ private:
         kRows
     };
     static constexpr int kColumns = 5;
+    static constexpr double kInside = 0.09;  // of a stone's length: so far from its ends the shader draws no joint
     struct Node {
         double along = 0, back = 0, z = 0;  // behind the foot of the wall, and over it
         Vector normal;                      // along the wall, out of it, and up
@@ -81,7 +98,7 @@ private:
         bool rows[kRows] = {}, columns[kColumns] = {};  // those that it needs
         Node nodes[kColumns][kRows];
         double lit = 1;
-        struct Colour { double u, v; } front, top;
+        struct Colour { double u, v; } front, top, below, edge;  // the last ones are that of the joint at its foot and of the outer edge of the wall
         double from = 0, to = 0;            // the ends of all of it
     };
     // One of them in its course
@@ -113,9 +130,13 @@ private:
     void build(const Run& run, int number, bool on_top, double from, double to, std::vector<Corner>& corners) const;
     void add_ends(const Run& run, const WallCourse& course, double from, double to, std::vector<Corner>& corners) const;
     static Stone shape(const Run& run, const WallCourse& course, const Place& place, bool on_top);
+    static Stone hang(const Run& run, const WallCourse& course, const Place& place);  // wall_fringes.cpp
+    void add_eyed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;  // wall_friezes.cpp
+    static void settle(Stone& stone);
     static void bend(Stone& stone, const Run& run, const Place& place);
     void put(const Run& run, const Stone& stone, bool split, double from, double to, bool plain, std::vector<Corner>& corners) const;
-    static Corner corner(const Run& run, const Stone& stone, const Node& node, bool top, bool plain);
+    static Stone::Colour on_top_of(WallStones::Colour which);
+    static Corner corner(const Run& run, const Stone::Colour& colour, double lit, const Node& node, bool plain);
     std::vector<Knot> outline(const Run& run) const;
     static Patch cut(const Patch& patch, double Mark::*at, double limit, double side);
     void add_patch(const Run& run, const std::vector<Knot>& knots, const Patch& patch, const Stone& stone, double open, std::vector<Corner>& corners) const;

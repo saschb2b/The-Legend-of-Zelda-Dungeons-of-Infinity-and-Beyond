@@ -14,26 +14,19 @@ using Style = GroundStyle;
 // From a place in a piece to its nearest edge
 float edge_at(float x, float y) { return std::min(std::min(x, GroundPieces::kSide - x), std::min(y, GroundPieces::kSide - y)); }
 
-// Slats of dark iron between two rails. Each has the form of two arrows, and lies over the next one like a scale, so their edges point where it
-// goes. All is even across the way, or the pattern would not fit after a step.
+// Plates of cool steel between black rails, and zigzags across them: a black gap between two edges that are worn light. So one sees at once that this is
+// no ordinary floor, and the points of its lines say where it goes. All is even across the way, or the pattern would not fit after a step.
 GroundTexel shade_belt(float along, float aside) {
-    constexpr float kRail = 1.0f, kSlot = 1.5f, kTooth = 7, kSharp = 2.7f, kGroove = 1.25f;
-    const float edge = std::min(aside, GroundPieces::kSide - aside);
+    constexpr float kRail = 1, kTooth = 8, kSharp = 3, kFirst = 5.5f, kSteep = 0.8f;  // as they are drawn
+    const float edge = std::min(aside, GroundPieces::kSide - aside), on = soft_step(kRail - 0.15f, kRail + 0.35f, edge);
+    const float tooth = std::fabs(aside / kTooth - std::floor(aside / kTooth) - 0.5f) * 2, steps = (along + kSharp * tooth - kFirst) / GroundPieces::kStep;
+    const float off = std::fabs(steps - std::round(steps)) * GroundPieces::kStep * kSteep;  // from the middle of a gap
+    const float gap = 1 - soft_step(0.35f, 0.70f, off), worn = bell((off - 1.0f) / 0.85f);
     GroundTexel texel;
-    if (edge < kSlot) {
-        const float rail = 1 - soft_step(kRail - 0.3f, kRail, edge);
-        texel.metal = 0.5f * rail;
-        texel.high = -0.55f + rail * (0.80f + 0.18f * (1 - square(edge / kRail)));
-        texel.paint(mixed(0x17161c, 0x75737f, rail), 1);
-        return texel;
-    }
-    const float across = (aside - 1) / kTooth, tooth = std::fabs(across - std::floor(across) - 0.5f) * 2;
-    const float steps = (along + kSharp * tooth) / GroundPieces::kStep, behind = (1 - steps + std::floor(steps)) * GroundPieces::kStep;
-    const float slat = 1 - soft_step(GroundPieces::kStep - kGroove, GroundPieces::kStep - kGroove + 0.5f, behind);
-    texel.high = -0.62f + slat * (1.05f - 0.055f * behind - 0.20f * square(std::max(1 - behind / 0.7f, 0.0f)));
-    texel.metal = 0.45f * slat;
-    const float rim = bell((behind - 0.55f) / 0.75f);
-    texel.paint(mixed(mixed(0x131218, 0x4f4d5c, slat), 0x8e8b9c, 0.65f * rim * slat), 1 - 0.18f * soft_step(3.5f, 7, behind) * slat);
+    texel.paint(mixed(mixed(0x565a70, 0xb2b7cc, worn), 0x07080a, std::max(gap, 1 - on)), 1 + 0.10f * bell((edge - kRail - 0.5f) / 0.6f));
+    // Each lies like a flat cushion between its gaps.
+    texel.high = 0.42f - 0.95f * gap - 0.55f * (1 - on) - 0.22f * bell(off / 1.8f) - 0.12f * bell((edge - kRail) / 1.2f);
+    texel.metal = 0.40f * on * (1 - gap);
     return texel;
 }
 

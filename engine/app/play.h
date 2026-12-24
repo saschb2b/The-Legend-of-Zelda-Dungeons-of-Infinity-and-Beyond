@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -37,6 +38,7 @@ public:
         Timings& timings;
         const Pack& pack;
         const NativeCode* scripts;  // the game's scripts as C++ code, nullptr to interpret those in the game file
+        std::function<void()> meanwhile;  // called as often as possible while start() runs, so that something can go on
     };
 
     Play();
@@ -47,6 +49,9 @@ public:
     bool start(const Program& program, std::string& error);
     // The end of the game, also when it could not begin.
     void stop();
+    // For Program::meanwhile, which may use OpenGL only between these two.
+    void suspend();
+    void resume();
 
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.

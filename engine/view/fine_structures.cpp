@@ -106,21 +106,20 @@ FineStructures::Kind FineStructures::of(uint8_t hand) {
     }
 }
 
-template <typename Make>
-void FineStructures::fill(Kind kind, Make&& make) {
-    if (!only_.empty() && std::find(only_.begin(), only_.end(), kind) == only_.end()) return;
-    std::vector<Texel>& to = texels_[kind];
-    to.reserve(static_cast<size_t>(stride() * stride()));
-    for (int column = -margin_; column < side_ + margin_; column++) {
-        for (int row = -margin_; row < side_ + margin_; row++) {
-            double high = 0, tone = 0;
-            make(((column + side_) % side_ + 0.5) / side_, ((row + side_) % side_ + 0.5) / side_, high, tone);
-            to.push_back({static_cast<float>(high), static_cast<float>(1 + tone)});
+// All of them are made of the same noise, so they stand here side by side, and only the one that is wanted is worked out.
+void FineStructures::make(Kind wanted) const {
+    const auto fill = [&](Kind kind, auto&& look) {
+        if (kind != wanted) return;
+        std::vector<Texel>& to = texels_[kind];
+        to.reserve(static_cast<size_t>(stride() * stride()));
+        for (int column = -margin_; column < side_ + margin_; column++) {
+            for (int row = -margin_; row < side_ + margin_; row++) {
+                double high = 0, tone = 0;
+                look(((column + side_) % side_ + 0.5) / side_, ((row + side_) % side_ + 0.5) / side_, high, tone);
+                to.push_back({static_cast<float>(high), static_cast<float>(1 + tone)});
+            }
         }
-    }
-}
-
-FineStructures::FineStructures(int side, int margin, std::initializer_list<Kind> only) : side_(side), margin_(margin), only_(only) {
+    };
     const Soft wide(46, 46, 305), middle(93, 93, 306), narrow(128, 128, 307), other(88, 88, 308), patches(9, 9, 331), soft(17, 17, 332);
     const auto uneven = [&](double x, double y) { return 3.5 * wide.at(x, y) + 2.1 * middle.at(x, y) + 1.4 * narrow.at(x, y) + 2.2 * other.at(x, y); };
     fill(kUneven, [&](double x, double y, double& high, double&) { high = uneven(x, y); });

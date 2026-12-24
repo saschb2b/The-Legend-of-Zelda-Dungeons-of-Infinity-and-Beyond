@@ -25,8 +25,8 @@ double smooth(double from, double to, double x) {
 
 // --- The ground ------------------------------------------------------------------------------------------------------
 
-MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside)
-    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), patches_(18), planter_(props.y, props.height * kTile) {
+MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, double further)
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further) {
     planter_.set_hue(wayside.hue);
 }
 
@@ -140,7 +140,7 @@ void MeadowBuilder::grow_tile(int column, int row) {
     const bool beside = column < 0 || column >= props_.width;
     if ((here.grows == kGrowsStump || here.grows == kGrowsPetalStump) && !beside) {
         planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0);
-        planter_.add_stump(left + kTile, top + kTile + 3, here.grows == kGrowsPetalStump);
+        planter_.add_stump(left + kTile, top + kTile + 3, here.grows == kGrowsPetalStump, !is_low_);
     }
     if (!beside) grow_small(column, row);
     if (!has_lawn_) {

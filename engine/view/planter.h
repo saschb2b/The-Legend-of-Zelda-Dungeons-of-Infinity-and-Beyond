@@ -35,7 +35,8 @@ public:
     static constexpr int kTones = 4;
     void add_pebble(double x, double y, double wide, Tone tone);
     void add_moss(double x, double y, double wide, MeadowCard::Moss tone);  // a cushion
-    void add_stump(double x, double y, bool petals);  // of a bush. Around it lie its leaves, or petals
+    // Of a bush: the leaves that lie around it, or petals, and unless a low camera would see it as a post, the stump itself.
+    void add_stump(double x, double y, bool petals, bool has_wood);
     void add(MeadowCard card);
 
     Meadow take();

@@ -56,7 +56,7 @@ const WallMeshes::Mesh& WallMeshes::opening(const WallFrame& frame, const Rectan
 
 void WallMeshes::put_place(const WallFrame& frame, const Atlas& atlas) const {
     const float left = static_cast<float>(frame.left()), top = static_cast<float>(frame.top());
-    const Area area = Atlas::area(Atlas::kScenery);
+    const Area area = atlas.area(Atlas::kScenery);
     put(graphics_, "Stands", {left, top, 0});
     put(graphics_, "Flat", {atlas.x - left, atlas.y - top, static_cast<float>(area.x), static_cast<float>(area.y)});
 }

@@ -45,7 +45,9 @@ public:
     // Before a picture with its upper left corner here. `time` counts the pictures.
     void update(double x, double y, int64_t time, const Stage& stage);
     void clear();  // the next picture has nothing in common with this one
-    // Instead of that for a place that is no room of the game: everything is as it is given here, and the first lamps are the strongest.
+    // Before that for a camera that sees the sky (TiltedCamera::low). There the moon and lightning stand behind the castle.
+    void see_from(double low) { low_ = static_cast<float>(low); }
+    // Instead of an update for a place that is no room of the game: everything is as it is given here, and the first lamps are the strongest.
     // It is so `wet`, from 0 to 1, and while it is a few clouds travel over it.
     void set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time);
     // Lamps that are not the game's, like the flash of an explosion. Set them before every update, with names below -100.
@@ -77,6 +79,8 @@ public:
     bool flash() const { return night_.strikes(); }  // of lightning
     const Lamps& lamps() const { return lamps_; }
     const Sun& sun() const { return sun_; }
+    static Sun moon(bool is_behind);  // the one of the night in the rain, or as who sees the sky sees it, behind the castle
+    Sun next_stroke() const;          // and the light of the lightning that comes next there
     // The clouds and the lightning while it rains, how wet everything is, and how much of the main light comes through at a place.
     const Night& night() const { return night_; }
     float wet() const { return wet_; }
@@ -120,7 +124,6 @@ private:
     float floor_at(double x, double y) const;
     void add(int name, Lamp lamp, float weight, float present = 1);
 
-    World& world_;
     const RoomModels& rooms_;
     const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_;
     const int link_, intro_;
@@ -140,6 +143,7 @@ private:
     float clouds_ = 0;    // and how bright
     float wet_ = 0;
     float time_ = 0;      // as the shaders count it
+    float low_ = 0;       // see_from()
     bool rain_ = false, fresh_ = true;
     int on_floor_ = -1;
     double x_ = 0, y_ = 0;

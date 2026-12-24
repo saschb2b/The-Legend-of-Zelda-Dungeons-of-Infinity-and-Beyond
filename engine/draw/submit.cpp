@@ -62,7 +62,6 @@ void Graphics::suspend() {
 
 void Graphics::resume() {
     sent_ = {};
-    constexpr uint32_t kUnknown = 4;
     for (Texture& texture : textures_) texture.sampling = kUnknown;
     changed_ = true;
 }
@@ -259,10 +258,17 @@ void Graphics::send_shader(const State& state) {
         }
     }
     if (!shader) return;
-    const uint32_t* places = uniform_places_.data() + state.uniforms;
-    for (const Shader::Uniform& uniform : shader->uniforms) {
-        const uint32_t* values = uniform_values_.data() + *places++;
-        uint32_t* sent = shader->sent.data() + uniform.first;
+    // What stays as it was between two drawings of the same submit has the same place in both lists.
+    const uint32_t* const places = uniform_places_.data() + state.uniforms;
+    const uint32_t* const before = shader->sent_in == submits_ ? uniform_places_.data() + shader->sent_last : nullptr;
+    shader->sent_in = submits_;
+    shader->sent_last = state.uniforms;
+    if (places == before) return;
+    for (size_t i = 0; i < shader->uniforms.size(); i++) {
+        if (before && places[i] == before[i]) continue;
+        const Shader::Uniform& uniform = shader->uniforms[i];
+        const uint32_t* const values = uniform_values_.data() + places[i];
+        uint32_t* const sent = shader->sent.data() + uniform.first;
         if (std::memcmp(sent, values, uniform.count() * sizeof *sent) == 0) continue;
         std::copy_n(values, uniform.count(), sent);
         send_uniform(uniform, values);
@@ -305,7 +311,7 @@ void Graphics::send_textures(const State& state) {
         texture.sampling = sampling;
         const int filter = sampling & kFiltered ? gl::kLinear : gl::kNearest;
         const int wrap = sampling & kRepeated ? gl::kRepeat : gl::kClampToEdge;
-        gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, filter);
+        gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, texture.has_smaller && filter == gl::kLinear ? gl::kLinearMipmapLinear : filter);
         gl_.TexParameteri(gl::kTexture2D, gl::kMagFilter, filter);
         gl_.TexParameteri(gl::kTexture2D, gl::kWrapS, wrap);
         gl_.TexParameteri(gl::kTexture2D, gl::kWrapT, wrap);

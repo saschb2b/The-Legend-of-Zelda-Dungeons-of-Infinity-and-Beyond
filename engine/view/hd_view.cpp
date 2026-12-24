@@ -8,6 +8,7 @@
 #include "view/arcade_machines.h"
 #include "view/flat_kinds.h"
 #include "view/kinds.h"
+#include "view/laying.h"
 #include "view/read.h"
 #include "world/world.h"
 
@@ -77,6 +78,7 @@ HdView::Step HdView::next_step(const Size& shown) {
     choice.be_careful(shaders_.are_slow());
     choice.begin(window, own);
     const Quality quality = next_quality(on_ ? quality_ : shaders_.quality(), choice.best(), own > 0);
+    if (is_expecting_) return {quality_, choice.scale()};  // as the title has made it
     return begins || is_unseen || (own && quality != quality_) ? Step{quality, choice.scale()} : Step{quality_, scale_};
 }
 
@@ -116,6 +118,7 @@ Size HdView::shown_size() const {
     Instance* const renderer = world_.first(things_.renderer());
     const auto told = [&](Name name) { return read_whole(renderer ? renderer->find(name) : nullptr, 0); };
     if (told(shown_width_) > 0 && told(shown_height_) > 0) return {told(shown_width_), told(shown_height_)};
+    if (expected_.height > 0) return expected_;
     const int height = std::min(picture_.window_height(), picture_.window_width() * 3 / 4);
     return {static_cast<int>(std::lround(height * 4 / 3.0)), height};
 }
@@ -143,6 +146,7 @@ void HdView::open(Quality quality) {
 }
 
 void HdView::close() {
+    is_expecting_ = false;
     rooms_.clear();
     lighting_.clear();
     staging_.clear();
@@ -150,6 +154,25 @@ void HdView::close() {
     stairwell_.close();
     scene_.close();
     lens_.close();
+}
+
+bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown) {
+    const Quality quality = shaders_.quality();  // that of the title, which has the same shaders
+    if (on_ || !ready() || !can_draw(quality)) return false;
+    const bool is_wanted = global(wanted_, 0) > 0.5;
+    if (is_expecting_ && (!is_wanted || quality_ != quality)) close();
+    if (!is_wanted) return false;
+    if (!is_expecting_) {
+        open(quality);
+        rooms_.learn(rooms);
+        scene_.learn(scene);
+        is_expecting_ = true;
+        return true;
+    }
+    expected_ = shown;
+    scene_.set_size(fit_to(shown, quality_, choice.scale()).scene);
+    const bool goes_on = world_.first(things_.camera()) && read_whole(rooms_.level().global(room_), -1) >= 0 && rooms_.level().floor() > 0;
+    return (goes_on ? rooms_.expect_here() : rooms_.expect(world_, kept)) || scene_.prepare(scene_.size());
 }
 
 // --- While the game draws its layers ---------------------------------------------------------------------------------
@@ -207,7 +230,8 @@ void HdView::begin_picture() {
     const Size shown = shown_size();
     const Step step = next_step(shown);
     if (!on_ && !can_draw(step.quality)) return;  // the flat picture stays a little longer
-    if (!on_ || step.quality != quality_) open(step.quality);
+    if ((!on_ && !is_expecting_) || step.quality != quality_) open(step.quality);
+    is_expecting_ = false;
     scale_ = step.scale;
     fitting_ = fit_to(shown, quality_, scale_);
     scene_.set_size(fitting_.scene);
@@ -243,7 +267,6 @@ bool HdView::take(Layer& layer, const Element& element) {
     return element.kind == Element::kInstance && take_instance(layer, element);
 }
 
-// Scenery is missing in the picture of its floor and gets two others. Of water only the shape is taken.
 bool HdView::take_tiles(const Layer& layer, TileMapThing& tiles) {
     const int map = rooms_.number_of(tiles);
     const float x = layer.x + tiles.x, y = layer.y + tiles.y;
@@ -254,39 +277,7 @@ bool HdView::take_tiles(const Layer& layer, TileMapThing& tiles) {
         tiles.map.draw(x, y, picture_.time(), kNoLava);
         return true;
     }
-    const auto draw = [&](Atlas::Place place, RoomModels::Share share) {
-        scene_.atlas.use(graphics_, place);
-        tiles.map.draw(x, y, picture_.time(), rooms_.share(map, share));
-        if (share != RoomModels::kLiquid) scene_.take_lines(place, map);
-    };
-    if (map == RoomTiles::kCeiling) {
-        scene_.roofs.take(tiles.map, x, y, picture_.time());
-        return false;
-    }
-    if (map == RoomTiles::kLava) {
-        // The lower floor stays open where it is.
-        if (!rooms_.has_lava()) return false;
-        scene_.clear_flat(Atlas::kLower);
-    }
-    if (map != RoomTiles::kLava) draw(Atlas::kScenery, RoomModels::kFirst);
-    if (map < RoomTiles::kCeiling) {
-        draw(Atlas::kOverhead, RoomModels::kSecond);
-        if (map == RoomTiles::kDecor || map == RoomTiles::kDecorLower) scene_.lay_doors(map == RoomTiles::kDecor);
-        // The frame over a door belongs to the picture of the wall too, or the stones that it hides would shine through along its edge.
-        if (map == RoomTiles::kHighest) draw(Atlas::kUpper, RoomModels::kRest);
-    }
-    const bool has_liquid = map > RoomTiles::kCeiling || map == RoomTiles::kWalls || (map == RoomTiles::kFloorLower && rooms_.has_lava());
-    if (has_liquid && scene_.water.wants_shapes()) {
-        graphics_.begin_recording();
-        draw(static_cast<Atlas::Place>(floor_), RoomModels::kLiquid);
-        scene_.water.add(map, graphics_.end_recording());
-    }
-    draw(static_cast<Atlas::Place>(floor_), RoomModels::kRest);
-    // Paths lie on a map of their own, right over that of the floor.
-    const bool is_floor = map == RoomTiles::kFloor || map == RoomTiles::kFloorLower, is_over = map == RoomTiles::kWater || map == RoomTiles::kWaterLower;
-    const bool upper = map == RoomTiles::kFloor || map == RoomTiles::kWater;
-    if (is_over || (is_floor && !rooms_.tile_map(upper ? RoomTiles::kWater : RoomTiles::kWaterLower))) scene_.lay_ground(upper);
-    return true;
+    return Laying{graphics_, scene_, rooms_, picture_.time()}.lay(map, tiles.map, x, y, static_cast<Atlas::Place>(floor_));
 }
 
 // What a thing draws is kept until everything in the picture is known.

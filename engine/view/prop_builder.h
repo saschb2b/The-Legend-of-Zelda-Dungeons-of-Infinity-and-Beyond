@@ -25,6 +25,7 @@ public:
         double y = 0, x = 0;
         int foot = -1;  // the row where it really stands, if that is another one
         Props::Kind kind = Props::kBodies;
+        double trunk = 0;  // the middle of a tree, for Props::grown
     };
     // How a face looks: its normal, its light from above, what it is made of and which half of the canvas has its picture.
     struct Look {
@@ -35,8 +36,9 @@ public:
     static constexpr double kInset = 0.13;  // keeps the pixels beside a picture out of it, which the shader blends that far
     static Corner corner(double x, double y, double z, const Look& look, double light, double u, double v);
 
-    // It has to stay until it is done. `leaves` says whether every leaf is there, or only nets that show pictures of plants (plants.h).
-    explicit PropBuilder(Props& props, bool leaves = true) : props_(props), leaves_(leaves) {}
+    // It has to stay until it is done. `leaves` says whether every leaf is there, or only nets that show pictures of plants (plants.h), and
+    // `sight` from where.
+    explicit PropBuilder(Props& props, bool leaves = true, const PlantSight& sight = {}) : props_(props), leaves_(leaves), sight_(sight) {}
     // One of a few steps of about the same length. False if nothing was left to do.
     bool step();
     // After that: brings everything in order. The meadow comes among the trees, if that is how it is drawn (meadow_pictures.h).
@@ -52,6 +54,7 @@ public:
     void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
     int row_of(double y) const;  // that something with its foot there belongs to
     bool is_fine() const { return leaves_; }
+    bool is_low() const { return sight_.is_low(); }
 
 private:
     // A tile that is to be shown, and what it stands on.
@@ -77,7 +80,7 @@ private:
     void mark_piece(int plane, int column, int row, int number);
     void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored);
     void add_trees();
-    void add_tree(const Tree& tree, bool has_foot, int column, const Order& order, double x, double y, double z);
+    void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
     bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
     bool find_whole(int plane, int column, int row, int number) const;
     bool is_mirrored(int plane, int column, int row, int number) const;
@@ -121,12 +124,14 @@ private:
     uint32_t count_quads() const { return static_cast<uint32_t>(props_.corners.size() / 4); }
     Props& props_;
     const bool leaves_;
+    const PlantSight sight_;
     int stage_ = 0;
     std::vector<Face> faces_;
     std::vector<Corner> corners_;
     struct Grown {
         const Tree* tree;
         int variant;
+        double size;
         Plant look;
     };
     std::vector<Grown> trees_;  // that stand here, each kind once

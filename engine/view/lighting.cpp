@@ -35,6 +35,12 @@ Lighting::Sun sun_from(const float (&from)[3]) {
     const float x = from[0] * 0.30f, y = -0.52f;
     return {{from[0], from[1], from[2]}, {x, y, std::sqrt(1 - x * x - y * y)}, -from[0] / from[2], -from[1] / from[2]};
 }
+// Who sees the sky sees where they are: low over the towers in the north. What is wet shines all the way from there to the eye.
+Lighting::Sun sun_behind(float aside) {
+    const float x = 0.30f * aside, y = -0.82f, z = std::sqrt(1 - x * x - y * y), shine_x = 0.15f * aside, shine_y = -0.93f;
+    return {{x, y, z}, {shine_x, shine_y, std::sqrt(1 - shine_x * shine_x - shine_y * shine_y)}, -x / z, -y / z};
+}
+constexpr float kMoonAside = -0.6f;
 Lighting::Sun mix(const Lighting::Sun& a, const Lighting::Sun& b, float part) {
     if (part >= 1) return b;
     Lighting::Sun mixed{{}, {}, a.across + (b.across - a.across) * part, a.down + (b.down - a.down) * part};
@@ -64,10 +70,12 @@ double seen(const RoomModel& model, double x, double y) {
 
 }  // namespace
 
+Lighting::Sun Lighting::moon(bool is_behind) { return is_behind ? sun_behind(kMoonAside) : sun_from(kMoon); }
+Lighting::Sun Lighting::next_stroke() const { return sun_behind(night_.next_aside()); }
 Lighting::Sun Lighting::sun_on(int floor, bool night) { return night ? sun_from(kMoon) : floor == kVillage ? kEvening : floor < kCastle ? kDay : kInside; }
 
 Lighting::Lighting(World& world, const RoomModels& rooms)
-    : world_(world), rooms_(rooms), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
+    : rooms_(rooms), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
       floor_(world.memory.names.number("Index")), dark_(world.memory.names.number("Lighting")),
       places_(world.memory.names.number("Lights_Pos")), colours_(world.memory.names.number("Lights_RGB")),
       last_(world.memory.names.number("Lights_LastIndex")), link_place_(world.memory.names.number("LinkLight_Pos")),
@@ -76,7 +84,7 @@ Lighting::Lighting(World& world, const RoomModels& rooms)
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
       link_(find_object(world.game, "oLink")), intro_(find_object(world.game, "oIntro")), mood_(mood_of(1)), torches_(world, rooms) {}
 
-const Value* Lighting::global(Name name) const { return world_.scripts.globals().find(name); }
+const Value* Lighting::global(Name name) const { return rooms_.level().global(name); }
 
 void Lighting::clear() {
     shown_.clear();
@@ -153,7 +161,7 @@ void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, 
 // The rain falls as long as the game shows the night in front of the castle. In a stroke of lightning it switches its own light off.
 void Lighting::update_night(int64_t time) {
     constexpr int kNextStroke = 1;  // the alarm of the game that counts down to it
-    const Instance* const night = intro_ >= 0 ? world_.first(intro_) : nullptr;
+    const Instance* const night = rooms_.level().first(intro_);
     rain_ = night != nullptr;
     wet_ = rain_ ? 1.0f : 0.0f;
     time_ = static_cast<float>(time % kTimeAround);
@@ -171,6 +179,7 @@ void Lighting::update_night(int64_t time) {
     const float sky = Night::sky(time_);
     sky_ = strikes ? kLightning + night_.flash() : sky;
     sun_ = sun_from(strikes ? kStrokes[static_cast<size_t>(night_.strokes()) % std::size(kStrokes)] : kMoon);
+    if (low_ > 0) sun_ = mix(sun_, sun_behind(strikes ? night_.aside() : kMoonAside), low_);
     clouds_ = brightness_of(Night::brightness(sky), night_.glow());
 }
 
@@ -233,9 +242,11 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
         mood.panes = 0;
     }
     if (room.rain) {
-        const Mood& stroke = mood_of_a_stroke();
+        const Mood stroke = low_ > 0 ? mix(mood_of_a_stroke(), mood_of_a_far_stroke(), low_) : mood_of_a_stroke();
         const float flash = night_.flash(), far = std::max(flash, 0.75f * night_.glow());
-        mood.key = mood.key * night_.calm();
+        // On the way from the title into the game the moon goes to its other place while a cloud hides it.
+        const float turns = 4 * low_ * (1 - low_);
+        mood.key = mood.key * (night_.calm() * (1 - 0.85f * turns * turns));
         const Mood dark = mood;
         mood = mix(dark, stroke, flash);
         mood.ambient = mood.ambient + Colour{0.10f, 0.13f, 0.20f} * (night_.glow() * (1 - flash));
@@ -325,9 +336,9 @@ const Lighting::Room& Lighting::room_at(double x, double y) const {
 
 // `present` is how much of its room is there.
 void Lighting::add(int name, Lamp lamp, float weight, float present) {
-    // Of one that is further away nothing arrives in the picture.
+    // Of one that is further away nothing arrives in the picture. A kept floor is shown as a whole.
     constexpr double kCorner = 200;
-    if (std::hypot(lamp.x - x_ - TiltedCamera::kWidth / 2, lamp.y - y_ - TiltedCamera::kHeight / 2) > kCorner + lamp.reach) return;
+    if (!rooms_.level().is_kept() && std::hypot(lamp.x - x_ - TiltedCamera::kWidth / 2, lamp.y - y_ - TiltedCamera::kHeight / 2) > kCorner + lamp.reach) return;
     lamp.casts = lamp.sum() >= 0.8f;
     lamp.colour = lamp.colour * (dimmed_ * present);
     lamp.halo *= present;
@@ -362,7 +373,7 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
     const int last = read_whole(read_member(data, last_), -1);
     // The light of the hall is painted, so there are lamps that the game does not know (NovaArcade_Lamps): six numbers for each.
     const Value* const hung = read_member(data, hung_);
-    const Instance* const link = world_.first(link_);
+    const Instance* const link = rooms_.level().first(link_);
     const float part = room.open < 1 ? static_cast<float>(seen(model, x, y)) : 0;
     for (int i = 0;; i++) {
         const bool own = i > last;
@@ -471,7 +482,7 @@ void Lighting::add_fires(const Room& room, const RoomModel& model, const Stage& 
 
 // In the dark Link has the lamp that the game gives him, and in the rain a little light that only this view knows.
 void Lighting::add_player_light(int64_t time) {
-    Instance* const link = world_.first(link_);
+    Instance* const link = rooms_.level().first(link_);
     if (!link) return;
     const Room& here = room_at(link->x, link->y);
     Lamp lamp;

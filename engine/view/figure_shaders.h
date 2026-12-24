@@ -124,10 +124,13 @@ uniform vec3 Side;      // how far its back lies beside its front, in pixels of 
 vec4 front = vec4(0.0), side = vec4(0.0);
 float most(vec3 colour) { return max(colour.r, max(colour.g, colour.b)); }
 // Everybody is a little lighter than the room, or its quiet and dark floors would hide him better than the flat ones do. Coloured light is darker
-// than white light, but he is no worse to see in it. And his black lines stay dark in much light: they are what draws him.
+// than white light, but he is no worse to see in it. Much light makes what is pale of him hardly lighter than it is drawn, or grey stone would
+// turn white and one would no longer know a face. And his black lines stay dark in it: they are what draws him.
 vec3 under_light(vec3 colour, vec3 light) {
     const float kFound = 1.10, kOnLines = 0.85;
-    light *= kFound * mix(1.0, most(light) / max(dot(light, vec3(0.30, 0.55, 0.15)), 0.01), 0.6);
+    float grey = max(dot(light, vec3(0.30, 0.55, 0.15)), 0.01), found = kFound * mix(1.0, most(light) / grey, 0.6);
+    float pale = min(colour.r, min(colour.g, colour.b)) / max(most(colour), 0.01);
+    light *= found / (1.0 + (0.65 + 0.20 * pale) * max(grey * found - 1.0, 0.0));
     return colour * light * mix(min(1.0, kOnLines / max(most(light), 0.01)), 1.0, smoothstep(0.10, 0.40, most(colour)));
 }
 // White of a figure is lighter than that of the room (`shoulder`), as the game draws it, but not so light that it would glow.
@@ -217,6 +220,7 @@ void main() {
         return;
     }
     vec4 shape = texture2D(Shapes, v_vTexcoord);
+    shape.b = mix(1.0, shape.b, Matter.w);
     vec2 slope = (shape.rg * 2.0 - 1.0) * Matter.w;
     float ahead = sqrt(max(1.0 - dot(slope, slope), 0.04)), edge = smoothstep(0.35, 0.80, length(slope)) * (1.0 - side.a);
     vec3 normal = normalize(vec3(slope.x, Facing.x * slope.y + Facing.y * ahead, Facing.x * ahead - Facing.y * slope.y));
@@ -247,11 +251,11 @@ void main() {
         rim = Ambient * (0.34 * Night.z * Night.y * last * (1.0 - side.a) * smoothstep(0.45, 1.0, normal.z));
     }
     // An edge towards a light catches more of it, and shows best what colour that has.
-    vec3 reached = max(dull - Ambient * open, 0.0) * edge;
+    vec3 reached = max(dull - around(open), 0.0) * edge;
     dull = (dull + reached) * (1.0 + grain * 1.5) + Least;
     // Where no lamp and no window reaches somebody he has the colour of the shade around him. But lava or a lamp must not hide the colours of who
     // stands in its light, and least of all a blade's.
-    float shaded = smoothstep(0.55, 0.95, most(Ambient) * open / max(most(dull), 0.01));
+    float shaded = smoothstep(0.55, 0.95, most(around(open)) / max(most(dull), 0.01));
     dull = max(dull, mix(vec3(mix(0.88, 0.50, shaded)), vec3(0.84, 0.82, 0.76), made.z) * most(dull));
     // What is clear glows where it is thin, and there one sees a little of what is behind it.
     float thin = Clear * (1.0 - shape.b);

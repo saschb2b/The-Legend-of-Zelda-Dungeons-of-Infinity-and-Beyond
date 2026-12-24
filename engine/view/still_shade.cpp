@@ -1,0 +1,52 @@
+#include "view/still_shade.h"
+
+#include <cmath>
+
+#include "view/shader_tools.h"
+
+namespace beyond {
+
+namespace {
+constexpr double kBefore = 32 + Props::kDeepest, kBehind = 32;  // so far beyond the land something still throws a shadow on it
+}
+
+void StillShade::close() {
+    for (Shade& one : shades_) {
+        if (one.canvas) graphics_.remove_texture(one.canvas);
+        one = {};
+    }
+}
+
+void StillShade::paint(const Rectangle& land, int width, const Lighting& lighting, const Cast& cast) {
+    land_ = land;
+    const Lighting::Sun suns[kShades] = {Lighting::moon(true), lighting.next_stroke()};
+    for (int i = 0; i < kShades; i++) {
+        Shade& one = shades_[i];
+        // It stays as long as anything is left of the stroke.
+        if (i == kStroke && one.canvas && lighting.night().flash() > 0) continue;
+        const int height = static_cast<int>(std::lround(land.bottom - land.top));
+        const bool is_new = !one.canvas || one.across != suns[i].across || one.down != suns[i].down;
+        if (is_new) one = {one.canvas ? one.canvas : graphics_.add_surface(width, height), suns[i].across, suns[i].down, land.top - kBefore};
+        if (one.next >= land.bottom + kBehind) continue;
+        graphics_.set_target(one.canvas);
+        if (is_new) graphics_.clear(0);
+        graphics_.set_view(land.left, land.top, land.right - land.left, land.bottom - land.top, {0, 0, width, height});
+        cast(suns[i], one.next, one.next + kPortion);
+        graphics_.set_shader(-1);
+        graphics_.reset_target();
+        one.next += kPortion;
+        return;
+    }
+}
+
+bool StillShade::draw(const Lighting::Sun& sun) {
+    for (const Shade& one : shades_) {
+        if (!one.canvas || one.across != sun.across || one.down != sun.down || one.next < land_.bottom + kBehind) continue;
+        graphics_.set_shader(-1);
+        put_picture(graphics_, one.canvas, land_);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace beyond

@@ -47,6 +47,8 @@ inline Lump find_lump(float x, float y, float size, float often, int which) {
     return {1 - std::sqrt(right * right * (0.85f + longer) + below * below * (1.2f - longer) + 2 * lean * right * below) / radius, own / often};
 }
 
+class ArcadeCarpet;
+
 // What is known of a texel before anything lies there.
 struct GroundPlace {
     int x = 0, y = 0;                    // of the texel,
@@ -58,6 +60,7 @@ struct GroundPlace {
     // Pixels to the edge of a carpet, to its hem, to the edges of a path and of a pavement outdoors, of a bed of spikes and of lava: below 0 outside
     float cloth = 0, inner = 0, path = 0, paved = 0, teeth = 0, fire = 0;
     float wide = 0, rough = 0, fine = 0; // grit.h
+    const ArcadeCarpet* carpet = nullptr;  // in the hall of the arcade, and it has begun this row
 
     // Where nobody walks, near a wall, dust and dirt stay. From 0 to 1
     float dirt() const { return std::clamp(1 - near / 20, 0.0f, 1.0f) * (1 - walked); }

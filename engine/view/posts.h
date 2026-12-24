@@ -8,7 +8,7 @@
 
 namespace beyond {
 
-enum class PostForm : uint8_t { kPile, kBones, kDrums, kStakes, kSquared, kBoulder, kStub };
+enum class PostForm : uint8_t { kSocket, kPile, kBones, kStakes, kSquared, kBoulder, kStub };
 
 struct PostTones {
     Modeller::Paint shade, mid, light;

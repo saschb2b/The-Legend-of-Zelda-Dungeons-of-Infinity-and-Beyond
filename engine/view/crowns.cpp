@@ -13,7 +13,7 @@ constexpr double kFar = 1000;                      // behind everything
 
 class Crown {
 public:
-    Crown(const Tree& tree, int seed) : tree_(tree), seed_(seed), thick_(tree.leaf / 9.5) {}
+    Crown(const Tree& tree, int seed, const Vector& eye) : tree_(tree), seed_(seed), thick_(tree.leaf / 9.5), eye_(eye), leaves_(eye) {}
     std::vector<Corner> grow();
 
 private:
@@ -36,6 +36,7 @@ private:
     const Tree& tree_;
     const int seed_;
     const double thick_;  // how far everything stands out, measured by an old leaf
+    const Vector eye_;
     std::vector<Bough> boughs_;
     Leaves leaves_;
 };
@@ -95,8 +96,8 @@ void Crown::fill(int number) {
     for (int i = 0; i < count; i++) {
         const int which = number * 1000 + i;
         const double up = 1 - 2 * (i + chance(seed_, which, 213)) / count, turn = i * kTurn + 0.7 * chance(seed_, which, 214) + number, flat = std::sqrt(std::max(1 - up * up, 0.0));
-        const Vector aside{1, 0, 0}, above = cross(kPlantEye, aside);
-        const Vector way = kPlantEye * up + aside * (std::cos(turn) * flat) + above * (std::sin(turn) * flat);
+        const Vector aside{1, 0, 0}, above = cross(eye_, aside);
+        const Vector way = eye_ * up + aside * (std::cos(turn) * flat) + above * (std::sin(turn) * flat);
         if (up > -0.12) add_leaf(number, which, way);
     }
 }
@@ -111,7 +112,7 @@ double Crown::open_at(int number, const Vector& at) const {
         const double away = length(way) - other.radius;
         if (away < -2.2 * thick_) return 0;
         // Behind another one
-        const double before = dot(way, kPlantEye), beside = length(way - kPlantEye * before);
+        const double before = dot(way, eye_), beside = length(way - eye_ * before);
         if (before < 0 && beside < other.radius * 0.86) return 0;
         // What lies above takes more away.
         open *= 1 - (0.72 - 0.26 * std::clamp(way.z / other.radius, -1.0, 1.0)) * (1 - softly(-2.0 * thick_, 6.5 * thick_, away));
@@ -128,7 +129,7 @@ void Crown::add_leaf(int number, int which, const Vector& way) {
     if (open <= 0.02) return;
 
     // Most hang down and away from the tree. At the outline of the bough their tips reach over it.
-    const Vector outline = way - kPlantEye * dot(way, kPlantEye);
+    const Vector outline = way - eye_ * dot(way, eye_);
     const double edge = softly(0.55, 1.0, length(outline)), top = bough.ring == Tree::kRings - 1 ? 1 : 0;
     Vector down = bough.hangs * (1 - 0.55 * edge) + outline * (0.35 + 0.75 * edge);
     down = unit(down - way * (dot(down, way) * 0.9));
@@ -139,14 +140,14 @@ void Crown::add_leaf(int number, int which, const Vector& way) {
     // Each is tilted to one side.
     const double tilt = (chances(3) - 0.5) * 0.9;
     normal = unit(normal * std::cos(tilt) + unit(cross(normal, down)) * std::sin(tilt));
-    if (dot(normal, kPlantEye) < 0) normal = normal * -1;
+    if (dot(normal, eye_) < 0) normal = normal * -1;
 
     PlantCorner like = start(number);
     // It is darker on the lower side of a bough, and in the gaps.
     const double low = 0.26 + 0.74 * softly(-0.35, 0.72, dot(way, kPlantLight));
     like.light = open * low;
     like.flex = tree_.soft;
-    like.beside = std::clamp(dot(root - bough.middle, unit(cross(bough.hangs, kPlantEye))) / bough.radius, -1.0, 1.0);
+    like.beside = std::clamp(dot(root - bough.middle, unit(cross(bough.hangs, eye_))) / bough.radius, -1.0, 1.0);
     if (chances(8) < tree_.bloom) {
         like.shape = PlantShape::kBlossom;
         like.colours = tree_.blossoms;
@@ -166,6 +167,6 @@ void Crown::add_leaf(int number, int which, const Vector& way) {
 
 }  // namespace
 
-std::vector<Corner> grow_crown(const Tree& tree, int seed) { return Crown(tree, seed).grow(); }
+std::vector<Corner> grow_crown(const Tree& tree, int seed, const Vector& eye) { return Crown(tree, seed, eye).grow(); }
 
 }  // namespace beyond

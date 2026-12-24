@@ -58,8 +58,8 @@ void Opening::draw(Window& window, double now) {
     if (page_.started()) page_.draw(size, safe_part(window), now);
 }
 
-// The first picture may still be on its way to the display when the program stands still, so there are a few of them. Some systems give
-// a window its real size only after a moment, too.
+// In the browser the page stands while the game is opened, and its first picture may still be on the way to the display then. So there are a
+// few of them first. Some systems give a window its real size only after a moment, too.
 bool Opening::ready() const {
     constexpr int kSame = 3;
     return !arrival_ && !failed_ && (!page_.started() || (page_.settled() && pictures_ >= kSame));

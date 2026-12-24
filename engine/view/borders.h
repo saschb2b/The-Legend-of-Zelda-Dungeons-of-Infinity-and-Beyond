@@ -1,5 +1,5 @@
-// The raised edge around a platform as a body: a kerb of stone with a band of ornament on it, and a block with a rosette at each corner. And the
-// steps that lead there.
+// The raised edge around a platform as a body: a kerb of stone with a band of ornament on it that turns with its corners. And the steps that
+// lead there.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -13,7 +13,6 @@ struct BorderTile {
     int kind = 0;               // of dungeon
     int place = 0;              // which of the 3 x 4 tiles of its drawing it is, row by row
     bool north = false, south = false, west = false, east = false;  // where it goes on
-    bool after_corner = false;  // which is the tile north of it
 };
 
 // In the space of its tile on the floor (models.h), whose drawing has its colours.

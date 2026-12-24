@@ -21,6 +21,8 @@ inline uint16_t small_texel(uint32_t texel) {
 // One that becomes this one again, with nothing but its brightness.
 inline uint32_t wide_texel(uint16_t small) { return (SkinPainter::kLevel & 0xffffff) | ((small >> 5 & 63u) + 16) * 8 / 3 << 24; }
 constexpr uint32_t kSmallLevel = 0xff848284;  // the same in the bytes of a colour
+// No skin has 0 for its red. It says that the picture keeps its colours in every area.
+constexpr uint16_t kSmallLevelTexel = 16 << 11 | 32 << 5 | 16, kSmallOwnColours = 32 << 5 | 16;
 
 inline int add_skin(Graphics& graphics, int width, int height, const std::vector<uint32_t>& texels, bool is_small) {
     if (is_small) {

@@ -49,5 +49,6 @@ void add_layer_effect_functions(Scripts& scripts);  // fx_*, layer_set_fx, layer
 void add_screen_functions(Scripts& scripts);        // application_*, display_*_gui*, view_current
 void add_view_functions(Scripts& scripts);          // the game's own NovaHD_*, for the HD-2D view
 void add_vista_functions(Scripts& scripts);         // NovaVista_*, for the title
+void add_passage_functions(Scripts& scripts);       // NovaPassage_*, for the way from there into the game
 
 }  // namespace beyond

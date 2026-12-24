@@ -95,13 +95,19 @@ uniform vec4 LampColour[8];  // and 1 if there is one
 uniform vec3 Ambient, Key, KeyFrom, KeyShine;  // the way to the main light, and to where one sees it in what shines
 uniform vec3 EyeAt;
 uniform vec3 Strength;       // of all light, of what shines, and of the surroundings in that: there are none in the dark
+uniform vec3 Dusk;
+// The light from everywhere. Where only some of it gets, in corners and below edges, it has the colour of the shade.
+vec3 around(float open) { return Ambient * (open * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open))); }
 // Much light at one place must not turn everything white.
 vec3 limited(vec3 light) { return light * (Strength.x / (1.0 + 0.72 * max(max(light.r, max(light.g, light.b)) - 1.0, 0.0))); }
 // The flat picture of a dark room already is as bright as the game's own white lamps make it. Where they reach, ours take the place of the light
 // from everywhere: so a flame is warm on stone of any colour, and further out everything has the colour of the area. `all` is what the lamps give
 // where nothing is in their way. in_the_dark (dark_rooms.h) works out the same.
+// Beside a flame all is golden. Further out its light has met walls and floors and is nearly white, so there everything shows its own colour.
 vec3 with_lamps(vec3 air, vec3 lamps, vec3 all) {
-    float dark = 1.0 - Strength.z, much = dot(all, vec3(0.30, 0.59, 0.11)), near = smoothstep(0.0, 0.36, much);
+    const vec3 kGrey = vec3(0.30, 0.59, 0.11);
+    float dark = 1.0 - Strength.z, much = dot(all, kGrey), near = smoothstep(0.0, 0.36, much);
+    lamps = mix(lamps, vec3(dot(lamps, kGrey)), (0.58 + 0.32 * dark) * (1.0 - smoothstep(0.6, 2.7, much * (2.0 - dark))));
     return air * (1.0 - 0.72 * dark * near) + lamps * mix(1.0, (0.70 + 0.50 * much) * near / max(much, 0.02), dark);
 }
 )";
@@ -121,7 +127,7 @@ vec3 dull_light(vec3 at, vec3 normal, float open, float key, float wrap) {
     by_lamps = all_lamps = vec3(0.0);
     for (int i = 0; i < 4; i++) add_dull(LampAt[i], LampColour[i], 1.0 - kept_first[i], at, normal, wrap);
     for (int i = 0; i < 4; i++) add_dull(LampAt[i + 4], LampColour[i + 4], 1.0 - kept_second[i], at, normal, wrap);
-    return with_lamps(Ambient * open + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
+    return with_lamps(around(open) + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
 }
 )";
 // The same and what a surface throws towards the eye, for every pixel.
@@ -159,7 +165,7 @@ void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sh
         if (LampColour[i + 4].a <= 0.0) break;
         add_lamp(LampAt[i + 4], LampColour[i + 4].rgb, 1.0 - kept_second[i], at, normal, back, how);
     }
-    dull = with_lamps(Ambient * (open * thrown.a) + thrown.rgb + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
+    dull = with_lamps(around(open * thrown.a) + thrown.rgb + Key * (max(dot(normal, KeyFrom), 0.0) * key), by_lamps, all_lamps);
     if (sunny.r + sunny.g > 0.0) {
         // It is given for what is level. What faces it has more.
         // What stands upright would be the brightest thing of the room, in slivers between its edges.

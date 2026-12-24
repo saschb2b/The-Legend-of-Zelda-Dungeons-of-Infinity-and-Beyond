@@ -57,7 +57,7 @@ Held across, a phone has its buttons over the picture and beside it. `NovaHUDLay
 
 Held upright, it has the picture above, with 4:3, and the buttons below. Then everything stands as on any other screen of that form, and no thumb has to be left out.
 
-While a message is open, the game only reads A, B, left and right. So SELECT, START and STATUS fade away until it closes (`NovaTouch_Need`, in the flat picture too), and the box stands where it stands on every other screen. If a player has put the sword or the action on START, that button stays and the box makes room for it.
+While a message is open, the game only reads A, B, left and right. So SELECT, START and STATUS fade away until it closes (`NovaTouch_Need`, in the flat picture too), and the box stands where it stands on every other screen. If a player has put the sword or the action on START, that button stays and the box makes room for it. While the title waits, A alone is there (`NovaTouch_Only`): the others would do nothing and lie over the logo and over "Begin".
 
 The panels at the sides have a short form that fits between L and the D-pad: what Link wears, the crystals, the map and the floors around him. STATUS lets the whole ones come in over the picture, between the buttons. On a tablet the buttons lie outside of the picture, only its lower right corner has to make room. To look at it: `beyond --touch 3 --screen 2340x1080 …`, without `--input`, whose controller makes the buttons go away. `--turn 300` turns the phone at that step.
 

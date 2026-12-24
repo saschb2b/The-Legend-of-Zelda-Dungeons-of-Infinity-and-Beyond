@@ -26,13 +26,23 @@ class World;
 
 class RoomModels {
 public:
-    RoomModels(World& world, Graphics& graphics);
+    // `kept` is for the Level.
+    RoomModels(World& world, Graphics& graphics, const KeptFloor* kept = nullptr);
 
     // Before a picture with its upper left corner here: the rooms that are needed, built anew if their tiles have changed.
     void update(double x, double y);
+    // Instead of that for a kept floor, which is shown as a whole: builds a portion of it. False if nothing was left to do.
+    bool prepare();
+    // The same for the first room of an adventure, before there is a game that has it: that is the one in the south of this floor. The first update()
+    // finds it there, or takes it away.
+    bool expect(World& world, const KeptFloor& kept);
+    // And for the player's room in a game that has made its floor, but has not been drawn yet.
+    bool expect_here();
+    void learn(const RoomModels& other) { pictures_ = other.pictures_; }  // that has read them already
     void clear();
     // Whether plants have every leaf, or are nets that show pictures of them (plants.h). A change takes all models away.
     void use_leaves(bool leaves);
+    void see_plants_from(const PlantSight& sight) { sight_ = sight; }  // before the first model
     // A model that belongs to no room of the game, which stays until clear().
     void show(std::unique_ptr<RoomModel> model);
     // Calls `visit(room)` for all rooms in the picture. Of two rooms the one further north comes first: the walls of the other hide the
@@ -53,7 +63,8 @@ public:
     const RoomModel* current() const { return find(level_.here()); }  // or nullptr
     const RoomModel* next() const { return find(level_.next()); }     // to which the camera is on its way, or nullptr
     int place() const { return level_.floor() * 1000 + level_.here(); }  // another number for every room of the game
-    int floor() const { return level_.floor(); }
+    int floor() const { return is_expected_ ? models_.front()->floor : level_.floor(); }
+    const Level& level() const { return level_; }
 
     // Calls `draw(room, part)` for every room in the picture and all parts of its relief in one pass that reach between two rows.
     template <typename Draw>
@@ -107,6 +118,7 @@ public:
     }
 
     // --- Questions about places --------------------------------------------------------------------------------------
+    bool has_hole() const { return !holes_.empty(); }  // whether somebody has blown the castle's wall open
     const RoomModel* room_at(double x, double y) const;  // or nullptr
     double height_at(double x, double y, bool lower) const;
     double ground_at(double x, double y, bool lower) const;  // how high sand or a carpet lies over that
@@ -138,7 +150,10 @@ public:
     static double closed(const RoomModel& room, double x);
 
     // --- The tile maps -----------------------------------------------------------------------------------------------
-    const TileSet* tile_set() const { return maps_[RoomTiles::kDecor] ? &maps_[RoomTiles::kDecor]->map.set() : nullptr; }
+    const TileSet* tile_set() const {
+        const TileMapThing* const any = maps_[RoomTiles::kDecor] ? maps_[RoomTiles::kDecor] : maps_[RoomTiles::kFloor];
+        return any ? &any->map.set() : nullptr;
+    }
     const TilePictures& pictures() const { return pictures_; }  // of it, once there is one
     // Calls `visit(map, place)` for every tile of a liquid in a part of the rooms.
     template <typename Visit>
@@ -196,7 +211,9 @@ private:
     bool is_shown(const RoomModel& model) const;
     RoomBuilder& builder_of(int index, const Level::Room& place);
     void want(int index);
-    void finish(int index);
+    std::unique_ptr<RoomModel> finish(int index);
+    bool read_pictures();
+    bool build_early(const Level& level, int index);
     void add(std::unique_ptr<RoomModel> model);
     void drop(size_t place);
 
@@ -221,6 +238,9 @@ private:
     SharedMap shares_[RoomTiles::kMaps];
     std::vector<std::unique_ptr<RoomModel>> models_;  // from north to south
     std::vector<std::unique_ptr<RoomBuilder>> builders_;  // of those that will be needed soon
+    std::unique_ptr<Level> expected_;                 // with a room that the game does not have yet,
+    std::unique_ptr<RoomBuilder> early_;              // which is built here before the first update(),
+    bool is_expected_ = false;                        // and whether it is among the models
     std::vector<Door> doors_, holes_;           // the ways out of them
     double x_ = 0, y_ = 0;                      // the upper left corner of the picture
     uint32_t changes_ = 0;                      // of all maps when the models were last compared with them
@@ -249,6 +269,7 @@ private:
     int serial_ = 0;
     float spent_ = 0;
     bool leaves_ = true;
+    PlantSight sight_;
 };
 
 }  // namespace beyond

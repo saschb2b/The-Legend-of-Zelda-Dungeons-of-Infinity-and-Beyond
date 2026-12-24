@@ -28,7 +28,7 @@ public:
     enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3 };
 
     // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
-    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, pack_, scripts} {}
+    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, pack_, scripts, [this] { go_on(); }} {}
 
     // Reads the command line and starts everything. Gives kGoesOn if frame() is to be called now, otherwise the exit code.
     int start(int count, char** arguments);
@@ -41,10 +41,11 @@ private:
     WindowSettings window_settings() const;
     void open_page();
     void start_updates(bool by_player);
-    bool show_page();
+    bool show_page(int steps);
     bool begin();
+    void go_on();
     int steps_due();
-    void prepare();
+    void prepare(int steps);
     void step();
     void show();
     // For the first page and everything else that has to go on when the game begins.
@@ -81,6 +82,7 @@ private:
     Standstill standstill_;
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
+    double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened
     int64_t steps_ = 0;     // taken so far, also by the first page
     int64_t first_ = 0;     // step of the game
     int exit_code_ = kDone;

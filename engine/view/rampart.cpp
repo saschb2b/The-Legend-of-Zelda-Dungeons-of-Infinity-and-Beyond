@@ -6,6 +6,7 @@
 #include "view/atlas.h"
 #include "view/cells.h"
 #include "view/chance.h"
+#include "view/valley.h"
 
 namespace beyond {
 
@@ -30,7 +31,7 @@ int pieces_of(double length) { return std::max(static_cast<int>(std::ceil(length
 }  // namespace
 
 Rampart::Rampart(PropBuilder& builder, Props& props, bool runs)
-    : builder_(builder), props_(props), runs_(runs), solid_(static_cast<size_t>(props.width * props.height)) {
+    : builder_(builder), props_(props), runs_(runs), solid_(static_cast<size_t>(props.width * props.height)), eye_(props.x + props.width * kTile / 2.0) {
     // A top lies further north in the game's picture than in the room. The upper rows of a side show the front beside it.
     const auto fill = [&](int column, int row) {
         if (row < props_.height) solid_[static_cast<size_t>(row * props_.width + column)] = 1;
@@ -46,10 +47,48 @@ Rampart::Rampart(PropBuilder& builder, Props& props, bool runs)
             }
         }
     }
+    find_runs();
+}
+
+Rampart::Rampart(PropBuilder& builder, Props& frame, const Annex& annex, int top, double eye)
+    : builder_(builder), props_(frame), runs_(false), solid_(static_cast<size_t>(frame.width * frame.height)), z_(annex.z), mirror_(annex.mirror), is_annex_(true), has_tower_(annex.has_tower), eye_(eye) {
+    const int line = static_cast<int>((annex.line - frame.y) / kTile);
+    for (int row = top; row < line; row++) std::fill_n(solid_.begin() + row * frame.width + annex.first, annex.end - annex.first, 1);
+    find_runs();
+}
+
+void Rampart::find_runs() {
     souths_ = runs_of(false);
     easts_ = runs_of(true);
-    row_ = props.height;
+    row_ = props_.height;
     for (const Run& run : souths_) row_ = std::min(row_, run.line - 1);
+}
+
+// It belongs to a row of the room, so it counts them as the room does.
+void Rampart::add_annex(PropBuilder& builder, Props& props, const Annex& annex) {
+    Props frame;
+    frame.x = annex.left;
+    frame.y = props.y;
+    frame.width = annex.columns;
+    frame.height = static_cast<int>((annex.line - props.y) / kTile) + 1;
+    const double middle = props.x + props.width * kTile / 2.0;
+    const Rampart own(builder, props, false);  // it is as deep as that
+    const int top = static_cast<int>(std::find(own.solid_.begin(), own.solid_.end(), 1) - own.solid_.begin()) / props.width;
+    Rampart(builder, frame, annex, top, annex.mirror != 0 ? 2 * annex.mirror - middle : middle).build();
+    for (Props::Raised raised : frame.raised) {
+        if (annex.mirror != 0) raised.x = 2 * annex.mirror - raised.x;
+        raised.high += annex.z;
+        props.raise(raised);
+    }
+}
+
+Corner Rampart::placed(Corner corner) const {
+    corner.z += static_cast<float>(z_);
+    if (mirror_ == 0) return corner;
+    corner.x = static_cast<float>(mirror_ * 2) - corner.x;
+    const uint32_t across = corner.colour & 0xff;
+    corner.colour = (corner.colour & ~0xffu) | (across ? 256 - across : 255);
+    return corner;
 }
 
 bool Rampart::is_there(const Props& props) {
@@ -109,10 +148,23 @@ void Rampart::add(const Area& part, const Point (&at)[4], double across, double 
     const double u = static_cast<double>(Props::kOnCanvas) + Atlas::kRampart + part.x, v = Atlas::kRoofsTop + part.y;
     Corner corners[4];
     for (int i = 0; i < 4; i++) {
-        const Point& point = at[i];
-        corners[i] = PropBuilder::corner(point.x, point.y, point.z, look, point.light, u + point.column, v + point.row);
+        const Point point = is_annex_ && i >= 2 ? above_ground(at[i - 2], at[i]) : at[i];
+        corners[i] = placed(PropBuilder::corner(point.x, point.y, point.z, look, point.light, u + point.column, v + point.row));
     }
-    builder_.add({Props::kOnUpper, row_, PropBuilder::kBodyTurn, static_cast<double>(count_++), 0, foot_}, corners);
+    builder_.add({group(), row_, PropBuilder::kBodyTurn, static_cast<double>(count_++), 0, foot_}, corners);
+}
+
+double Rampart::ground_at(double x, double y) const { return is_annex_ ? Valley::ground(mirror_ == 0 ? x : 2 * mirror_ - x, y) - z_ : -kPast; }
+
+Rampart::Point Rampart::above_ground(const Point& from, const Point& to) const {
+    const double ground = ground_at(to.x, to.y);
+    Point end = to;
+    if (to.z >= from.z) return end;
+    if (to.z <= 0) end.z = std::min(to.z, ground);  // where the ground is lower the foot goes on down to it
+    const double part = std::clamp((from.z - ground) / (from.z - end.z), 0.0, 1.0);
+    const auto on = [&](double Point::*of) { end.*of = from.*of + (end.*of - from.*of) * part; };
+    for (double Point::*const of : {&Point::x, &Point::y, &Point::z, &Point::column, &Point::row, &Point::light}) on(of);
+    return end;
 }
 
 // `find(i, out)` says where the wall is after so many pieces.
@@ -134,10 +186,11 @@ void Rampart::add_strips(const Area& part, const std::vector<Strip>& strips, int
     }
 }
 
-// Whether a side is turned to the eye, which looks down from the south above the middle of the room.
+// Whether a side is turned to the eye, which looks down from the south above the middle of the room. A low camera is further away.
 bool Rampart::is_seen(double x, double across, double down, double up) const {
-    constexpr double kAside = 0.0032, kSouth = 0.67;
-    return across * (props_.x + props_.width * kTile / 2.0 - x) * kAside + down * kSouth + up > 0.02;
+    constexpr double kAside = 0.0032, kFar = 0.0006, kSouth = 0.67;
+    const double aside = across * (eye_ - x);
+    return aside * kAside + down * kSouth + up > 0.02 || (builder_.is_low() && aside * kFar + down + up > 0.02);
 }
 
 // The soft shade beside something that stands out from a wall.
@@ -145,9 +198,10 @@ void Rampart::add_dark(double x0, double x1, double y, double low, double high, 
     Corner corners[4];
     for (int i = 0; i < 4; i++) {
         const PropBuilder::Look look{i % 2 ? 1.0 : -1.0, i / 2 ? 1.0 : -1.0, 1, Matter::kShade};
-        corners[i] = PropBuilder::corner(i % 2 ? x1 : x0, y, i / 2 ? low : high, look, dark, 0, 0);
+        const double x = i % 2 ? x1 : x0;
+        corners[i] = placed(PropBuilder::corner(x, y, i / 2 ? std::clamp(ground_at(x, y), low, high) : high, look, dark, 0, 0));
     }
-    builder_.add({Props::kOnUpper, row_, PropBuilder::kBodyTurn, static_cast<double>(count_++), 0, foot_}, corners);
+    builder_.add({group(), row_, PropBuilder::kBodyTurn, static_cast<double>(count_++), 0, foot_}, corners);
 }
 
 // --- Walls -----------------------------------------------------------------------------------------------------------
@@ -162,26 +216,34 @@ double Rampart::along(const Run& run, double at, double out) {
 void Rampart::add_wall(const Run& run, bool east) {
     const double line = run.line * kTile;
     const int pieces = pieces_of((run.end - run.first) * kTile);
+    // Only the wall of the room itself has the cracked place, so beyond that the picture goes back before it.
+    const auto column = [&](double at) {
+        constexpr double kBeforeCrack = 176;
+        const double part = std::fmod(at + kPast, 2 * kBeforeCrack);
+        return !is_annex_ ? at + kPast : part < kBeforeCrack ? part : 2 * kBeforeCrack - part;
+    };
     add_strips(east ? Stones::kSide : Stones::kFront, strips_of(Stones::kWall), pieces, [&](int i, double out) {
         const double at = along(run, run.first + static_cast<double>(i) * (run.end - run.first) / pieces, out);
         if (east) return Place{props_.x + line + out, props_.y + at, 1, 0, at - run.first * kTile + Stones::kMargin};
-        return Place{props_.x + at, props_.y + line + out, 0, 1, at + kPast};
+        return Place{props_.x + at, props_.y + line + out, 0, 1, column(at)};
     });
 }
 
 // Where the guards walk.
 void Rampart::add_way() {
-    const double z = height_of(Stones::kWall);
+    const double z = height_of(Stones::kWall), again = Stones::kWalk.width;
     for (int row = 0; row < props_.height; row++) {
         for (int column = 0; column < props_.width; column++) {
             if (!is_wall(column, row)) continue;
             const int first = column;
             while (is_wall(column + 1, row) && (column + 1) % 2) column++;
-            const double left = first ? first * kTile : -kPast, right = column + 1 < props_.width ? (column + 1) * kTile : column * kTile + kPast;
-            const double u = std::fmod(first * kTile, Stones::kWalk.width), v = std::fmod(row * kTile, Stones::kWalk.height), wide = right - left;
-            const double x = props_.x + left, y = props_.y + row * kTile;
-            add(Stones::kWalk, {{x, y, z, u, v, 1}, {x + wide, y, z, u + std::min(wide, 16.0), v, 1}, {x, y + kTile, z, u, v + kTile, 1},
-                                {x + wide, y + kTile, z, u + std::min(wide, 16.0), v + kTile, 1}}, 0, 0, 1);
+            const double left = first ? first * kTile : -kPast, right = (column + 1) * kTile + (column + 1 < props_.width ? 0 : kPast);
+            const double y = props_.y + row * kTile, v = std::fmod(row * kTile, Stones::kWalk.height);
+            for (double from = left; from < right; from += kPiece) {
+                const double wide = std::min(kPiece, right - from), x = props_.x + from, u = std::fmod(from + again, again);
+                add(Stones::kWalk, {{x, y, z, u, v, 1}, {x + wide, y, z, u + wide, v, 1}, {x, y + kTile, z, u, v + kTile, 1},
+                                    {x + wide, y + kTile, z, u + wide, v + kTile, 1}}, 0, 0, 1);
+            }
         }
     }
 }
@@ -214,18 +276,24 @@ void Rampart::add_merlons(const Run& run) {
     }
 }
 
-// The middle of its outer edge, and the way that looks.
 void Rampart::add_merlon(double x, double y, double z, double across, double down, double wide, double deep) {
+    const double high = Stones::kMerlon.height * kPropRise;
+    if (down == 1) props_.raise({x, y - deep / 2, wide / 2, deep / 2, z + high, false});
+    add_block({x, y, z, across, down, wide, deep, high});
+}
+
+// All of them show the same stones, and a lower one only the upper part.
+void Rampart::add_block(const Block& block) {
+    const double x = block.x, y = block.y, z = block.z, across = block.across, down = block.down, wide = block.wide, deep = block.deep;
     const int kind = static_cast<int>(chance(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 151) * Stones::kMerlons);
     Area front = Stones::kMerlon, top = Stones::kMerlonTop;
     front.x += kind * Stones::kNextMerlon;
     top.x += kind * Stones::kNextMerlon;
-    const double high = z + front.height * kPropRise, right_x = down, right_y = -across;
+    const double high = z + block.high, right_x = down, right_y = -across;
     const auto point = [&](double aside, double in, double height, double column, double row, double light) {
         return Point{x + right_x * aside - across * in, y + right_y * aside - down * in, height, column, row, light};
     };
-    const double half = wide / 2, rows = front.height;
-    if (down == 1) props_.raised.push_back({x, y - deep / 2, half, deep / 2, high, false});
+    const double half = wide / 2, rows = block.high / kPropRise;
     const double from = (front.width - wide) / 2, to = from + wide;
     const auto face = [&](double aside0, double in0, double aside1, double in1, double u0, double u1, double way_x, double way_y) {
         if (!is_seen(x, way_x, way_y)) return;
@@ -238,6 +306,38 @@ void Rampart::add_merlon(double x, double y, double z, double across, double dow
     face(-half, 0, half, 0, from, to, across, down);
     add(top, {point(-half, deep, high, from, 0, 1), point(half, deep, high, to, 0, 1), point(-half, 0, high, from, top.height, 1),
               point(half, 0, high, to, top.height, 1)}, 0, 0, 1);
+}
+
+// The place that gives way once more, as it is when somebody has blown it open. It lies over the wall, which is always built as if it were whole, and
+// is only drawn when there is a hole (standing.h). Beside that lie some of the stones.
+void Rampart::add_breach(const Run& run) {
+    const double first = Stones::kBreachFrom - kPast, line = run.line * kTile;
+    if (is_annex_ || first < run.first * kTile || first + Stones::kBreach.width > run.end * kTile) return;
+    is_breach_ = true;
+    std::vector<Strip> strips = strips_of(Stones::kWall);
+    strips.erase(strips.begin() + 4, strips.end());  // the coping stays
+    for (Strip& strip : strips) strip.from.row -= kFaceTop, strip.to.row -= kFaceTop;
+    const int pieces = pieces_of(Stones::kBreach.width);
+    add_strips(Stones::kBreach, strips, pieces, [&](int i, double out) {
+        const double at = static_cast<double>(i) * Stones::kBreach.width / pieces;
+        return Place{props_.x + first + at, props_.y + line + out, 0, 1, at};
+    });
+    struct Stone {
+        double x, y, turn, wide, deep, high;  // from the foot of the hole's middle, and the turn in degrees
+    };
+    constexpr Stone kStones[] = {{20, 4.5, -18, 5.5, 4, 3.4}, {-16, 5.5, 12, 7, 5, 4.6}, {14.5, 7, 16, 6.5, 4.5, 4.2}, {-22, 8, -28, 5, 4, 2.8}, {-13, 10, 34, 4, 3, 2}, {18, 11, -38, 4, 3, 1.8}};
+    const double middle = props_.x + first + Stones::kBreach.width / 2.0;
+    for (const Stone& stone : kStones) {
+        const double x = middle + stone.x, y = props_.y + line + stone.y, turn = stone.turn * kPi / 180, wide = stone.wide * 0.85, deep = stone.deep * 0.95;
+        Corner corners[4];
+        for (int i = 0; i < 4; i++) {
+            const double aside = i % 2 ? 1 : -1, down = i / 2 ? 1 : -1;
+            corners[i] = PropBuilder::corner(x + aside * wide, y - stone.deep / 2 + down * deep, 0.1, {aside, down, 1, Matter::kShade}, 0.8, 0, 0);
+        }
+        builder_.add({group(), row_, PropBuilder::kBodyTurn, static_cast<double>(count_++), 0, foot_}, corners);
+        add_block({x, y, 0, std::sin(turn), std::cos(turn), stone.wide, stone.deep, stone.high});
+    }
+    is_breach_ = false;
 }
 
 // --- The tower -------------------------------------------------------------------------------------------------------
@@ -272,8 +372,8 @@ void Rampart::add_tower(double x, double y) {
         const Place place = around(turn, kEdge - 0.6, 0);
         add_merlon(place.x, place.y, z, place.across, place.down, kWideMerlon, kDeep);
     }
-    builder_.add_foot(row_, x + 1, y + 2, 0, kTowerWide + 6, kTowerWide + 5, 210, true);
-    props_.raised.push_back({x, y, kTowerWide, kTowerWide, z, true});
+    add_foot(x + 1, y + 2, kTowerWide + 6, kTowerWide + 5, 210, true);
+    props_.raise({x, y, kTowerWide, kTowerWide, z, true});
 }
 
 // --- What water does -------------------------------------------------------------------------------------------------
@@ -371,9 +471,13 @@ void Rampart::add_shade(const Run& run, bool east) {
     const double first = run.open_first ? -kPast : run.first * kTile, end = run.open_end ? props_.width * kTile + kPast : run.end * kTile;
     for (double at = first + kEvery / 2; at < end; at += kEvery) {
         const double line = run.line * kTile + 1;
-        if (east) builder_.add_foot(row_, props_.x + line, props_.y + at, 0, kDeep, kHalf, 190, false);
-        else builder_.add_foot(row_, props_.x + at, props_.y + line, 0, kHalf, kDeep, 190, false);
+        if (east) add_foot(props_.x + line, props_.y + at, kDeep, kHalf, 190, false);
+        else add_foot(props_.x + at, props_.y + line, kHalf, kDeep, 190, false);
     }
+}
+
+void Rampart::add_foot(double x, double y, double wide, double deep, int dark, bool round) {
+    builder_.add_foot(row_, mirror_ == 0 ? x : 2 * mirror_ - x, y, z_, wide, deep, dark, round);
 }
 
 // --- All of it -------------------------------------------------------------------------------------------------------
@@ -394,7 +498,8 @@ void Rampart::build() {
         if (runs_) add_threads(run);
         add_merlons(run);
         add_shade(run, false);
-        if (!run.open_end && !run.closed_end) add_tower(props_.x + run.end * kTile - kTowerIn, props_.y + run.line * kTile - kTowerIn);
+        add_breach(run);
+        if (has_tower_ && !run.open_end && !run.closed_end) add_tower(props_.x + run.end * kTile - kTowerIn, props_.y + run.line * kTile - kTowerIn);
     }
 }
 

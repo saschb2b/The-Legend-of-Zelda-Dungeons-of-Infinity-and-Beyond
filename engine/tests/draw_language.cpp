@@ -1,0 +1,80 @@
+// In which language shaders go to the system (OpenGL::takes_es_shaders): what the drivers of different systems say about themselves, and what
+// their shaders then begin with.
+#include <cstdlib>
+#include <string>
+
+#include "blind_gl.h"
+#include "draw/shader.h"
+#include "system_checks.h"
+
+using namespace beyond;
+
+namespace {
+
+const char *version = nullptr, *extensions = nullptr;
+std::string sent;
+
+GlText BEYOND_GL_CALL tell(uint32_t what) { return reinterpret_cast<GlText>(what == gl::kVersion ? version : what == gl::kExtensions ? extensions : nullptr); }
+void BEYOND_GL_CALL take(uint32_t, int count, const char* const* texts, const int*) {
+    for (int i = 0; i < count; i++) sent += texts[i];
+}
+
+void* find(const char* name) {
+    if (std::string_view(name) == "glGetString") return reinterpret_cast<void*>(tell);
+    if (std::string_view(name) == "glShaderSource") return reinterpret_cast<void*>(take);
+    return blind::find(name);
+}
+
+// What a driver like this gets for a shader in which all is that the two languages say differently.
+std::string sent_to(const char* its_version, const char* its_extensions, bool fine_colours = false) {
+    version = its_version;
+    extensions = its_extensions;
+    OpenGL open_gl;
+    if (open_gl.load(find)) return "nothing";
+    open_gl.fine_colours = fine_colours;
+    sent.clear();
+    make_program(open_gl, "for a test", "attribute highp vec2 in_Position;\nvoid main() {}\n", R"(#ifdef GL_OES_standard_derivatives
+#extension GL_OES_standard_derivatives : enable
+#endif
+precision mediump float; precision lowp int;
+uniform highp float Precision;
+#ifdef GL_OES_standard_derivatives
+float wide(float at) { return fwidth(at); }
+#endif
+)");
+    return sent;
+}
+
+bool has(const std::string& text, const char* part) { return text.find(part) != text.npos; }
+
+void check_embedded(const char* its_version, const char* its_extensions) {
+    const std::string text = sent_to(its_version, its_extensions), name = its_version ? its_version : "an OpenGL without a version";
+    check(text.rfind("#version 100\n// for a test\nattribute highp vec2 in_Position;", 0) == 0, name + " gets GLSL ES 1.00");
+    check(has(text, "#version 100\n// for a test\n#ifdef GL_OES_standard_derivatives\n#extension GL_OES_standard_derivatives : enable\n") && has(text, "\nprecision highp float;\n") &&
+          has(text, "precision lowp int;\nuniform highp float Precision;\n#ifdef GL_OES_standard_derivatives\n") && !has(text, "define"), name + ": the text stays as it is");
+}
+
+void check_old(const char* its_version, const char* its_extensions) {
+    const std::string text = sent_to(its_version, its_extensions, true), name = its_version;
+    check(text.rfind("#version 120\n// for a test\n#define lowp\n#define mediump\n#define highp\n", 0) == 0, name + " gets GLSL 1.20");
+    check(!has(text, "precision ") && !has(text, "#extension") && !has(text, "GL_OES"), name + ": without what it does not know");
+    check(has(text, "#define DERIVATIVES\n") && has(text, "#ifdef DERIVATIVES\nfloat wide(") && has(text, "uniform highp float Precision;"), name + ": all else is there");
+}
+
+}  // namespace
+
+int main() {
+    unsetenv("BEYOND_OPENGL");
+    check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
+    check_embedded("OpenGL ES 3.2 v1.r38p1-01eac0.1a2b", nullptr);
+    check_embedded("OpenGL ES 2.0 (WebGL 1.0 (OpenGL ES 2.0 Chromium))", "GL_OES_standard_derivatives GL_KHR_parallel_shader_compile");
+    check_embedded("4.6 (Compatibility Profile) Mesa 25.0.7", "GL_ARB_multitexture GL_ARB_ES2_compatibility GL_ARB_ES3_compatibility");
+    check_embedded(nullptr, nullptr);
+    check_old("2.1 Metal - 88", "GL_ARB_color_buffer_float GL_ARB_framebuffer_object GL_EXT_framebuffer_object");
+    check_old("2.1 INTEL-18.8.6", "GL_ARB_framebuffer_object");
+    check_old("3.1.0 - Build 9.17.10.4459", nullptr);
+    setenv("BEYOND_OPENGL", "old", 1);
+    check_old("4.6 (Compatibility Profile) Mesa 25.0.7", "GL_ARB_multitexture GL_ARB_ES2_compatibility GL_ARB_ES3_compatibility");
+    check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
+    return result();
+}

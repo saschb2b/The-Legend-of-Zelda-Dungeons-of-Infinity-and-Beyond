@@ -1,5 +1,5 @@
-// Dark rooms (view/dark_rooms.h): what one finds there in the flat view is found in this one, too, whatever colour the area gives it, and the
-// light of a lamp is warm everywhere.
+// Dark rooms (view/dark_rooms.h): what one finds there in the flat view is found in this one, too, whatever colour the area gives it. The light
+// beside a lamp is warm everywhere, and further out stones have the hues of the game in it.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -24,7 +24,7 @@ Colour seen(int floor, const Colour& drawn, float bright) {
     const Mood& mood = mood_of(floor);
     const Tone tone = tone_of(floor);
     const InTheDark dark = in_the_dark(0, bright);
-    const Colour light = in_a_dark_room(mood.ambient) * dark.air + kFlame * (bright / grey_of(kFlame) * dark.lamps);
+    const Colour light = in_a_dark_room(mood.ambient) * dark.air + dark.of_lamps(kFlame * (bright / grey_of(kFlame)));
     const Colour much = limited(light, mood.exposure), colour = warmed(tone, toned(tone, drawn), much);
     return {colour.red * much.red, colour.green * much.green, colour.blue * much.blue};
 }
@@ -65,12 +65,12 @@ void test_warm() {
     constexpr Colour kStone{0.5f, 0.5f, 0.5f};
     bool warm = true, own = true;
     for (int floor = 1; floor < kAreas; floor++) {
-        const Colour near = seen(floor, kStone, 0.8f), far = seen(floor, kStone, 0), stone = toned(tone_of(floor), kStone), air = mood_of(floor).ambient;
+        const Colour near = seen(floor, kStone, 2), far = seen(floor, kStone, 0), stone = toned(tone_of(floor), kStone), air = mood_of(floor).ambient;
         warm = warm && near.red > near.green * 1.1f && near.green > near.blue * 1.1f;
         const float hue = stone.red * air.red / (stone.blue * air.blue), here = far.red / far.blue;
         own = own && (hue > 1 ? here > 0.95f && here < hue * 1.05f : here < 1.05f && here > hue * 0.95f);
     }
-    check(warm, "grey stone near a lamp is warm on every floor");
+    check(warm, "grey stone beside a lamp is warm on every floor");
     check(own, "and has the hue of the area further out");
 }
 

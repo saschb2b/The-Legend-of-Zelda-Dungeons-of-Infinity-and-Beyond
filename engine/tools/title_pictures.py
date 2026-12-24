@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Takes the pictures of the title's place that are needed outside of the game, with the program of build/ (tools/scene.py --build).
 
-  engine/tools/title_pictures.py setup             game/setup/scene.png and title.png, for the page while the original is loading
+  engine/tools/title_pictures.py setup             game/setup/scene.png and title.png, for the page while the original is loading, and
+                                                   engine/app/scene_fires.h, which says where the torches burn in the first of them
   engine/tools/title_pictures.py wide FOLDER       the place in 2560 x 1440, with our logo and without it, for the home page and stores
 
 They are what the best quality of the view shows, see tools/stage/scripts/NovaStill.gml. After the place has changed they have to be taken again.
-The page lets the torches of scene.png burn and keeps the gate in sight, so look up where they are in a new one: kTorches in app/first_page.cpp
-and kGate in app/page_layout.cpp.
 """
+import math
 import random
 import subprocess
 import sys
@@ -16,6 +16,12 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# The camera of scene.png is nearly the one of the title, but it sees a little more, so that the hero stands above the text of the page. The rain
+# is drawn by that. The words are members of global.NovaStill.
+CAMERA = {'x': 930, 'y': 2212, 'z': 370, 'tilt': 72.4, 'lens': 1.80, 'storm': 0}
+# Where the two flames beside the cracked place in the castle's wall are, in the room of the game (view/torches.cpp)
+FIRES = ((911, 585, 47), (961, 585, 47))
 
 
 def still(name, page, size, **camera):
@@ -26,24 +32,34 @@ def still(name, page, size, **camera):
     return Image.open(ROOT / f'build/scenes/{name}/shot_700.png').convert('RGB')
 
 
+def seen(place, camera, form):
+    """Where such a picture shows a place of the room, in parts of its width and height (TiltedCamera). `form` is its width by its height."""
+    away, high = 792, 300 * camera['lens']  # as in NovaVista_Look
+    south, up = math.sin(math.radians(camera['tilt'])), math.cos(math.radians(camera['tilt']))
+    # From the point in the middle of the picture
+    x, y, z = place[0] - camera['x'], place[1] - camera['y'] + away * south, place[2] - camera['z'] + away * up
+    size = away / (away - y * south - z * up)
+    return 0.5 + size * x / (high * form), 0.5 + size * (y * up - z * south) / high
+
+
 def in_steps(picture):
     """Colours in steps of four, which nobody sees and which take half of the room."""
     return picture.point(lambda part: part & 252)
 
 
 def with_palette(picture):
-    """256 colours are half as much to read as all of them, which counts at the start. Most of the picture is dark, so the moon and the light at the
-    gate are shown to the choice of the colours once more, and a little noise hides the steps between them."""
+    """256 colours are half as much to read as all of them, which counts at the start. Most of the picture is the forest in the night, so the
+    light at the wall and the one around the hero are shown to the choice of the colours many times, and a little noise hides the steps between them."""
     width, height = picture.size
-    moon = picture.crop((round(width * 0.82), 0, width, round(height * 0.285)))
-    gate = picture.crop((round(width * 0.556), round(height * 0.41), width, round(height * 0.94)))
-    shown = Image.new('RGB', (width, height + 6 * moon.height + gate.height))
+    lights = [picture.crop(tuple(round(part * size) for part, size in zip(box, picture.size * 2))) for box in ((0.44, 0.30, 0.54, 0.38), (0.40, 0.72, 0.53, 1.0))]
+    rows = 4
+    shown = Image.new('RGB', (width, height + rows * sum(light.height for light in lights)))
     shown.paste(picture, (0, 0))
-    for row in range(6):
-        for left in range(0, width, moon.width):
-            shown.paste(moon, (left, height + row * moon.height))
-    for left in range(0, width, gate.width):
-        shown.paste(gate, (left, height + 6 * moon.height))
+    top = height
+    for light in lights * rows:
+        for left in range(0, width, light.width):
+            shown.paste(light, (left, top))
+        top += light.height
     dice, most = random.Random(5), 2
     noise = Image.frombytes('L', picture.size, bytes(dice.randrange(0, 2 * most + 1) for _ in range(width * height)))
     noisy = ImageChops.subtract(ImageChops.add(picture, Image.merge('RGB', (noise,) * 3)), Image.new('RGB', picture.size, (most,) * 3))
@@ -51,10 +67,21 @@ def with_palette(picture):
 
 
 def setup():
-    """The page covers every window with scene.png, keeps its lower edge and has the gate in sight. On wide windows the title is at the left."""
-    folder = ROOT / 'game/setup'
-    whole = still('setup_scene', 'Place', '1942x808', x=170, y=50, z=44, tilt=62, height=278, moon=399, storm=0)
-    with_palette(whole.resize((1456, 606), Image.LANCZOS)).save(folder / 'scene.png', optimize=True)
+    """The page covers every window with scene.png and has its middle there."""
+    folder, fires = ROOT / 'game/setup', ROOT / 'engine/app/scene_fires.h'
+    width, height = 1440, 654
+    whole = still('setup_scene', 'Place', f'{width * 4 // 3}x{height * 4 // 3}', **CAMERA)
+    with_palette(whole.resize((width, height), Image.LANCZOS)).save(folder / 'scene.png', optimize=True)
+    places = ', '.join('{%.4ff, %.4ff}' % seen(fire, CAMERA, width / height) for fire in FIRES)
+    fires.write_text(f'''// Where torches burn in game/setup/scene.png, in parts of its width and height. Written by tools/title_pictures.py together with it.
+#pragma once
+
+namespace beyond {{
+
+constexpr float kSceneFires[][2] = {{{places}}};
+
+}}  // namespace beyond
+''')
     logo = Image.open(ROOT / 'game/pictures/sNovaLogo.png')
     wide = 1200
     # Weighted with its opacity, so its edges get no dark or bright lines

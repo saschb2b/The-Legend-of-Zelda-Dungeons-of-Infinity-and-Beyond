@@ -1,6 +1,7 @@
 // The place of the title behind the main menu. These are functions of oMenu, which has:
 //   PlaceTime     steps since the menu began
 //   PlaceFrom     the step at which the title was left, undefined without a title before it
+//   PlaceSeen     steps since the place is there. The program needs a while for it, and the menu does not wait: then it comes out of the dark
 //
 // The menu goes on from the last picture of the title, whatever that was. The camera moves on to the gate in one swing, the hero goes there,
 // too, and the logo flies to its corner. What it still lacks comes on the way.
@@ -9,13 +10,26 @@
 
 function NovaMenuPlace_Init() {
     PlaceTime = 0;
+    PlaceSeen = 0;
+    PlaceIsThere = false;
+    PlaceIsDrawn = false;
     PlaceFrom = global.NovaTitle_Left;
+    // How dark it was before
+    PlaceDark = PlaceFrom == undefined ? 1 : NovaTitle_Dark(PlaceFrom);
     global.NovaTitle_Left = undefined;
     // The next room takes the place over if it is the title
     PlaceStays = false;
 }
 
-function NovaMenuPlace_Step() { PlaceTime++; }
+function NovaMenuPlace_Step() {
+    PlaceTime++;
+    if (PlaceIsThere) PlaceSeen++;
+    else if (PlaceSeen > 0) {
+        PlaceSeen = 0;
+        PlaceDark = 1;
+    }
+    global.NovaVista_Who = NovaMenu_Hero();
+}
 
 function NovaMenuPlace_Leave() {
     if (!PlaceStays) {
@@ -24,32 +38,48 @@ function NovaMenuPlace_Leave() {
     }
 }
 
+// Who has a saved run has been through the castle's wall. A new adventure finds it as it was
+function NovaMenuPlace_IsWallOpen() { return Page != "setup" && Page != "challenges" && Page != "replace" && NovaVista_HasBeenIn(global.UserIndex); }
+
 // Whether another page hides it. Then its picture is not made
 function NovaMenuPlace_IsHidden() { return BehindMotion.part >= 1 && surface_exists(global.NovaUI.backdrop); }
 
-// The gate at the right, near and a bit darker. The rows of the menu stand at the left
+// While a page comes the place stands still. Nobody sees that behind its glass, and both together are a lot for a small device
+function NovaMenuPlace_Rests() { return PlaceIsDrawn && (Page != "home" || Update.open || instance_exists(ErrorMsgInst)); }
+
+// Closer to the hero, lower and a bit darker. He stands above the saved run, on the way to the wall. What is before and behind him is out of focus,
+// and the rows of the menu have the left for themselves
 function NovaMenuPlace_View() {
-    var seen = global.NovaScreen, time = PlaceTime + 700, near = 1.42;
-    var width = (seen.right - seen.left) / near, height = (seen.bottom - seen.top) / near;
-    return {x: 352 - 88 / near + 2.5 * sin(time / 410), y: 100, z: 21 + 1.2 * sin(time / 530), tilt: 61, away: 1000, width: width, height: height, storm: 0.25, open: 1,
-        flash: 0, bolt: 0, bolt_at: 0, strike: 0, lamps: 1, first: 0.30, last: 0.62, blur: min(1, global.NovaHDBlur * 0.16), time: time};
+    var time = PlaceTime + 700, view = NovaVista_Look(787 + 2.5 * sin(time / 410), 2052, 260 + 1.2 * sin(time / 530), 69.8, 1.9);
+    view.first = 0.6;
+    view.last = 0.78;
+    view.blur = min(1, global.NovaHDBlur * 0.16);
+    view.time = time;
+    return view;
 }
 
 function NovaMenuPlace_Draw() {
-    // Behind a page it may change to what suits the computer
+    // Behind a page it may change to what suits the computer. That takes a while
     var hidden = NovaMenuPlace_IsHidden();
-    if (!NovaVista_Open(hidden) || hidden) return;
+    PlaceIsThere = NovaVista_Open(hidden);
+    if (!PlaceIsThere) {
+        PlaceIsThere = PlaceSeen > 0 && NovaVista_HasPicture();
+        PlaceIsDrawn = false;
+        return;
+    }
     if (PlaceTime > NovaMenuPlace_Swing) NovaHD_Rest(false);
-    var view = NovaMenuPlace_View(), y = 90;
+    if (PlaceFrom == undefined || PlaceTime > NovaMenuPlace_Swing || NovaMenuPlace_Rests()) NovaVista_Prepare();
+    if (hidden || PlaceSeen == 0) NovaVista_OpenWall(NovaMenuPlace_IsWallOpen());
+    if (hidden || NovaMenuPlace_Rests()) return;
+    var view = NovaMenuPlace_View();
     if (PlaceFrom != undefined) {
         var time = PlaceFrom + PlaceTime;
         view = NovaVista_Between(NovaTitle_View(time), view, NovaTitle_Swing(PlaceTime / NovaMenuPlace_Swing));
         view.time = time;
-        // He sets off a little later and stops before the gate
-        y = max(90, 166 - 0.55 * max(0, PlaceTime - 22));
     }
-    NovaVista_DrawHero(352, y, y > 90 && y < 166 ? PlaceTime * 0.27 : -1);
+    NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY);
     NovaVista_Draw(view);
+    PlaceIsDrawn = true;
     beyond_place("Title", false);
 }
 
@@ -57,9 +87,8 @@ function NovaMenuPlace_Show() {
     var seen = global.NovaScreen;
     if (NovaMenuPlace_IsHidden()) return;
     NovaVista_Show(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
-    if (PlaceFrom == undefined) return;
-    NovaTitle_Cover(c_black, NovaTitle_Dark(PlaceFrom) * (1 - NovaTitle_Smooth(0, 50, PlaceTime)));
-    if (PlaceTime < 10) NovaTitle_DrawPrompt(PlaceFrom + PlaceTime, 1 - PlaceTime / 10);
+    NovaTitle_Cover(c_black, PlaceDark * (1 - NovaTitle_Smooth(0, 50, PlaceSeen)));
+    if (PlaceFrom != undefined && PlaceTime < 10) NovaTitle_DrawPrompt(PlaceFrom + PlaceTime, 1 - PlaceTime / 10);
 }
 
 // The logo in its corner over the rows, or on its way there

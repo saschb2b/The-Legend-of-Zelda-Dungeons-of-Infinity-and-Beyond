@@ -116,7 +116,7 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 **Finished when** the floor is recognised by its light alone, one can point at the source of every bright place, and all figures read as well as in the flat view.
 
-**In the code.** `engine/view/mood.cpp` (the script of colours, one line for each floor), `engine/view/lighting.h`, `engine/view/lamps.h`, `engine/view/shadows.h`, `engine/view/lens.h`, `engine/view/backdrop.h`.
+**In the code.** `engine/view/mood.cpp` (the script of colours, one line for each floor), `engine/view/lighting.h`, `engine/view/lamps.h`, `engine/view/shadows.h`, `engine/view/lens.h`, `engine/view/fog.h`.
 
 **To add.** After a change of a mood look at that floor whole (`gallery`), after one of the main light at all floors. A light for a moment is a lamp of an effect or of a stage, never a brighter picture.
 
@@ -343,4 +343,4 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **Finished when** the name is whole and readable on every screen, also upright, and one would like to go on looking.
 
-**In the code.** `game/scripts/NovaTitle.gml` (its course follows the fixed places of the music), `game/scripts/NovaLogo.gml`, `engine/view/vista.h`, `engine/view/clearing.h`, `engine/view/castle.h`. `game/setup/scene.png` is the same place for the page that loads the game.
+**In the code.** `game/scripts/NovaTitle.gml` (its course follows the fixed places of the music), `game/scripts/NovaLogo.gml`, `game/scripts/NovaFlight.gml` and `NovaReturn.gml` (the way into the game), `engine/view/vista.h`, `engine/view/valley.h`, `engine/view/woods.h`, `engine/view/heights.h`. `game/setup/scene.png` is the same place for the page that loads the game.

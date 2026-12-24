@@ -8,7 +8,7 @@ namespace beyond {
 // Its surface in ripples, whose crests run as the game has drawn them, and lie flat where one walks.
 GroundTexel shade_sand(const GroundPlace& here) {
     constexpr float kAcross = 0.4472f, kDown = 0.8944f, kLong = 7.6f;
-    constexpr Paint kDark = 0x977d57, kLight = 0xb59b6b;
+    const GroundStyle::Earth& sand = style_of(GroundStyle::kDunes).earth;
     const float along = here.at_x * kAcross + here.at_y * kDown + 5.0f * here.warp + 0.7f * here.wide;
     const float turn = along / kLong + 8, part = turn - static_cast<float>(static_cast<int>(turn));
     const float wave = part < 0.70f ? soft_step(0, 0.70f, part) : 1 - soft_step(0.70f, 1.0f, part);
@@ -19,7 +19,7 @@ GroundTexel shade_sand(const GroundPlace& here) {
     texel.gloss = here.fine > 1.05f ? 0.35f : 0.05f;
     // In a room full of fires light comes from everywhere. The far side of a ripple and of a heap is a little darker by itself.
     const float far_side = bell((part - 0.86f) / 0.20f), lean = std::clamp(here.lean, -0.7f, 0.7f);
-    texel.paint(mixed(kDark, kLight, 0.45f + 0.35f * here.blotch + 0.3f * (wave - 0.5f) + 0.5f * heaped + 0.5f * lean),
+    texel.paint(mixed(sand.dark, sand.light, 0.45f + 0.35f * here.blotch + 0.3f * (wave - 0.5f) + 0.5f * heaped + 0.5f * lean),
                 1 + (0.10f * (wave - 0.5f) - 0.15f * far_side) * much + 0.045f * here.fine + 0.03f * here.rough + 0.04f * here.blotch + 0.30f * lean);
     return texel;
 }
@@ -30,7 +30,8 @@ void blow_sand(const GroundPlace& here, GroundTexel& texel, float less) {
     const float over = drift_at(here) - less - texel.high;
     const GroundTexel sand = shade_sand(here);
     const float much = soft_step(-0.14f, 0.10f, over);
-    texel.cover({sand.red, sand.green, sand.blue}, much);
+    // So thin it has less colour than a dune.
+    texel.cover(mixed({sand.red, sand.green, sand.blue}, 0x8d877a, 0.35f), much);
     texel.gloss += (sand.gloss - texel.gloss) * much;
     texel.metal *= 1 - much;
     texel.high += -0.35f + (sand.high - texel.high + 0.35f) * much;

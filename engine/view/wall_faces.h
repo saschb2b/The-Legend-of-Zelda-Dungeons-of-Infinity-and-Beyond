@@ -61,7 +61,7 @@ private:
     };
     static Brick half_a_brick(int along, int course, int seed);
     // In tiles. `turned`: its stones lie along the other way.
-    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; };
+    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_edge = false; };
 
     static Corner corner(double x, double y, double z, double across, double down, double open, double lit, double u, double v);
     static void add(std::vector<Corner>& to, const Corner (&quad)[4]);

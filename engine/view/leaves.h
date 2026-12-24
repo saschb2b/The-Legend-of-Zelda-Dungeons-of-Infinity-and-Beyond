@@ -21,6 +21,7 @@ inline double softly(double from, double to, double x) {
 class Leaves {
 public:
     static constexpr double kWide = 0.74;  // a leaf, of its length
+    explicit Leaves(const Vector& eye = kPlantEye) : eye_(eye) {}
 
     // `like` has what all of its corners share. `down` is the way from its root to its tip, and `normal` the one in which it faces.
     struct Leaf {
@@ -43,6 +44,7 @@ public:
     std::vector<Corner> take();
 
 private:
+    const Vector eye_;
     struct Quad {
         double depth;  // how close to the eye
         PlantCorner corners[4];

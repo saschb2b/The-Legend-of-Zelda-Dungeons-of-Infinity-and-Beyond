@@ -42,6 +42,7 @@ void add_library(Scripts& scripts) {
     add_screen_functions(scripts);
     add_view_functions(scripts);
     add_vista_functions(scripts);
+    add_passage_functions(scripts);
 }
 
 }  // namespace beyond

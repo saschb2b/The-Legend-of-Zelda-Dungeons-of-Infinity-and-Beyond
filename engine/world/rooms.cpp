@@ -7,7 +7,7 @@ namespace beyond {
 
 // --- The game --------------------------------------------------------------------------------------------------------
 
-void World::start() {
+void World::start(const std::function<void()>& meanwhile) {
     next_id_ = std::max(next_id_, game.general.last_instance + 1);
     for (const Game::Room& from : game.rooms) {
         for (const Game::Instance& instance : from.instances) next_id_ = std::max(next_id_, instance.id + 1);
@@ -15,6 +15,7 @@ void World::start() {
     for (const int code : game.start_codes) {
         scripts.run(code);
         report_error();
+        if (meanwhile) meanwhile();
     }
     go_to_room(game.general.room_order.front());
     change_room();

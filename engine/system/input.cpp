@@ -157,6 +157,7 @@ void take_events(Window& window, Input& input) {
         input.arrange(window);
         input.handle(event, window);
     }
+    if (!window.focused()) input.set_focus(false);  // on a phone it only counts after a while
     input.arrange(window);
     window.show_pointer(input.mouse_in_use());
 }
