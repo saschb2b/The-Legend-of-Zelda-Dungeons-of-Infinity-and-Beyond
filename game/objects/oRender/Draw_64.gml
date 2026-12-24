@@ -1,4 +1,4 @@
-//The HD-2D view changes the light around him instead
+//The HD-2D view makes squares of its own (Staging::vanish)
 if(global.MosaicDo && !NovaHD_On()){
 
 	if(!surface_exists(Mosaic_ScreenBuffer)) Mosaic_ScreenBuffer = surface_create(1024, 896);
@@ -171,7 +171,8 @@ if((global.RoomFadeBlackOut || global.FadeIn || global.FadeOut) && !NovaHD_On())
 
 }
 
-if(oCamera.ShakeAmount != 0){
+//The HD-2D view shakes with the camera and leaves no gap at its edges, so there this would only be a black frame
+if(oCamera.ShakeAmount != 0 && !NovaHD_On()){
 	//hide the 1 pixel border showing from the other rooms surrounding while the camera is shaking
 	surface_set_target(application_surface);
 		draw_set_color(#000000);

@@ -90,6 +90,10 @@ function Dungeon_Clear(){
 	with(oPoolTable) instance_destroy(id);
 	with(oPopMachine) instance_destroy(id);
 	with(oClawMachine) instance_destroy(id);
+	with(oNovaArcade) instance_destroy(id);
+	with(oNovaArcadeFloor) instance_destroy(id);
+	with(oNovaArcadeNeon) instance_destroy(id);
+	with(oNovaArcadeWalls) instance_destroy(id);
 	with(oBoss_Armos_C) instance_destroy(id);
 	with(oBoss_Lanmola_C) instance_destroy(id);
 	with(oBoss_Lanmola_Dirt1) instance_destroy(id);
@@ -1074,7 +1078,7 @@ function Dungeon_InitSaveLevel(_LevelIndex){
 
 function Dungeon_LoadTemplates(){
 
-	global.Templates_Dungeon = NovaData_Read(GAMEFILE_DUNGEONTEMPLATES);
+	global.Templates_Dungeon = beyond_read_json(GAMEFILE_DUNGEONTEMPLATES);
 	NovaData_Plans(global.Templates_Dungeon);
 
 	gc_collect();

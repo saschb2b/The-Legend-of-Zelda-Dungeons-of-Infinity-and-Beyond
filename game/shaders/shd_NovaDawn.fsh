@@ -87,5 +87,5 @@ void main() {
     // Darker towards the corners. Noise of one step of the screen's colours, so that the sky shows no bands
     vec2 out_of = vec2(x / u_Place.w * 2.0, (y - 120.0) / 120.0);
     float noise = fract(dot(mod(gl_FragCoord.xy, 8.0), vec2(0.7548, 0.5698))) - 0.5;
-    gl_FragColor = vec4(colour * (1.0 - 0.16 * dot(out_of, out_of)) + noise / 255.0, 1.0);
+    gl_FragColor = vec4(colour * (1.0 - 0.16 * min(dot(out_of, out_of), 2.4)) + noise / 255.0, 1.0);
 }

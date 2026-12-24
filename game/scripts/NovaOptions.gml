@@ -286,8 +286,9 @@ function NovaOptions_Step(state, close) {
         // With the new volume, so the player hears it
         audio_play_sound(Sound_Text, 1, false);
     }
-    if (defaults && state.tabs[state.tab] != "About") {
-        NovaOptions_Ask(state, "tab");
+    if (defaults) {
+        if (state.tabs[state.tab] == "About") NovaDevice_Copy(state);
+        else NovaOptions_Ask(state, "tab");
         return "";
     }
     if (!confirm) return "";
@@ -322,6 +323,7 @@ function NovaOptions_DrawHints(state) {
         var info = NovaOption_Info(NovaOption_Rows(tab)[state.focus]);
         if (info.kind != "link") array_push(prompts, NovaHint_Change());
         if (tab != "About") array_push(prompts, NovaHint_Item("Defaults"));
+        else if (beyond_device().copies) array_push(prompts, NovaDevice_Hint(state));
         if (info.kind == "link") array_push(prompts, NovaHint_Select());
         NovaMenu_Hints(prompts, state.context == "title" ? "Close" : "Back");
         return;
@@ -388,18 +390,25 @@ function NovaOptions_DrawList(state) {
     var rows = NovaOption_Rows(state.tabs[state.tab]);
     var height = NovaOptions_RowHeight(array_length(rows));
     var top = layout.list_y + 4;
-    NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
+    // The last tab has something to say about the device below its help
+    var about = state.tabs[state.tab] == "About";
+    var help = {left: layout.list_x + 14, width: 350 - 28, higher: 0};
+    var device = about ? NovaDevice_Lines(help.width) : [];
+    if (about) help.higher = NovaDevice_Height(device);
+    var list_h = layout.list_h - help.higher;
+    NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, list_h);
     for (var i = 0; i < array_length(rows); i++) {
         var info = NovaOption_Info(rows[i]);
         NovaUI_Row(layout.row_x + 7, top + i * height, 100, height, info.label, i == state.focus, "", 1.05);
         NovaOptions_DrawValue(rows[i], info, top + (i + 0.5) * height, i == state.focus);
     }
-    if (state.tabs[state.tab] == "About") NovaUI_Paragraph(layout.row_x + 7, top + array_length(rows) * height + 14, "Based on Dungeons of Infinity " + VERSION + " by Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
+    if (about) NovaUI_Paragraph(layout.row_x + 7, min(top + array_length(rows) * height + 14, layout.list_y + list_h - 31), "Based on Dungeons of Infinity " + VERSION + " by Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
     NovaMenu_Cursor(layout.row_x, top + state.focus * height + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
     var row = rows[state.focus];
-    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.list_h);
-    NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.list_h - 10);
-    NovaMenu_HelpPanel(NovaOption_Info(row).label, NovaOption_Info(row).help);
+    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, list_h);
+    NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, list_h - 10);
+    NovaMenu_HelpPanel(NovaOption_Info(row).label, NovaOption_Info(row).help, 170 - help.higher, 48 + help.higher);
+    if (about) NovaDevice_Draw(device, help.left, help.width, 218);
 }
 
 function NovaOptions_DrawQuestion(state) {

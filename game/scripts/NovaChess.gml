@@ -54,6 +54,7 @@ function NovaChess_DrawOver() {
     var height = display_get_gui_height();
     NovaMenu_Backdrop(oRender.NovaFrame, 1);
     NovaUI_BeginPage(0, 0, width, height);
+    NovaTouch_Need(["action", "sword", "item"]);
     NovaMenu_Fit();
     NovaMenu_Appear("chess");
     // Whole pixels of the screen for one of the board
@@ -63,12 +64,14 @@ function NovaChess_DrawOver() {
     view.y += (258 - size) / 2;
     view.x += (258 - size) / 2;
     NovaChess_DrawBoard(view);
-    NovaUI_Panel(288, view.y - 4, 98, 118);
-    NovaStage_Shade(337, view.y + 52, 46, 0.7, 0.3);
-    NovaUI_Icon(sChess_AI_Icon, 0, 337 - 24, view.y + 6, 48);
+    // On a long phone the hints stand above him
+    var top = NovaMenu_Layout().crowded ? max(view.y, 1) : view.y;
+    NovaUI_Panel(288, top - 4, 98, 118);
+    NovaStage_Shade(337, top + 52, 46, 0.7, 0.3);
+    NovaUI_Icon(sChess_AI_Icon, 0, 337 - 24, top + 6, 48);
     // One sentence below the other
     var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|");
-    for (var i = 0; i < array_length(sentences); i++) NovaUI_Paragraph(296, view.y + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+    for (var i = 0; i < array_length(sentences); i++) NovaUI_Paragraph(296, top + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
     if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
     else {
         var over = Status == ChessStatus.GameOver;

@@ -4,6 +4,9 @@
 function NovaHD_Native(){ return false; }
 function NovaHD_On(){ return false; }
 
+//Whether the view gives threads in a carpet light of their own
+function NovaHD_Shines(){ return false; }
+
 //Where the picture shows a point of the room, in pixels of the game
 function NovaHD_Point(X, Y){ return [X - oCamera.X, Y - oCamera.Y]; }
 
@@ -20,6 +23,13 @@ function NovaHD_Beside(X, Y){ return [X, Y]; }
 //How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
 function NovaHD_Stair(){ return 0; }
 
+//How much of the edges of the picture lies in mist, from 0 to 1. Only the view has that
+function NovaHD_Mist(){ return 0; }
+
+//In every picture in which a page lies still. There nobody feels it if one comes late, so the program does what takes long, like translating the
+//shaders of a better quality. If the page covers the room or the place of the title, these can change behind it
+function NovaHD_Rest(IsCovered){}
+
 //Link on that stair, instead of what he does in his room
 function NovaHD_DrawOnStair(){
 	var Walked = NovaHD_Stair();
@@ -30,7 +40,7 @@ function NovaHD_DrawOnStair(){
 	return true;
 }
 
-//In a warp or under a shock the flat picture turns into large squares, and Link is drawn over them. Here he stays in his room, whose light changes instead
+//In a warp or under a shock the picture falls into large squares, and Link is drawn over them. In this view the lens does that, and he stays in his room
 function NovaHD_DrawInMosaic(){
 	if(!global.MosaicDo || !NovaHD_On()) return false;
 	draw_sprite(sShadow_Large, 0, x, y);

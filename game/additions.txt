@@ -146,6 +146,11 @@ sprite sTreasureLarge
 
 tileset Tileset
   tiles 321 322 477 478 pictures/Tileset_Pot_Xmas.png
+  # Nothing but the arcade has these. There a carpet lies on them
+  tiles 12721 12722 12877 12878 pictures/arcade_carpet.png
+  # The carpet of its hall and the polished stones around it, where nothing was: tools/arcade_carpet.py
+  tiles 15000 15001 15002 15003 15004 15005 15006 15007 15008 15009 15010 15011 15012 15013 15014 15015 15016 15017 15018 15019 15020 15021 15022 15023 15024 15025 15026 15027 15028 15029 15030 15031 15032 15033 15034 15035 15036 15037 15038 15039 15040 15041 15042 15043 15044 15045 15046 15047 15048 15049 15050 15051 15052 15053 15054 15055 15056 15057 15058 15059 15156 15157 15158 15159 15160 15161 15162 15163 15164 15165 15166 15167 15168 15169 15170 15171 15172 15173 15174 15175 15176 15177 15178 15179 15180 15181 15182 15183 15184 15185 15186 15187 15188 15189 15190 15191 15192 15193 15194 15195 15196 15197 15198 15199 15200 15201 15202 15203 15204 15205 15206 15207 15208 15209 15210 15211 15212 15213 15214 15215 15312 15313 15314 15315 15316 15317 15318 15319 15320 15321 15322 15323 15324 15325 15326 15327 15328 15329 15330 15331 15332 15333 15334 15335 15336 15337 15338 15339 15340 15341 15342 15343 15344 15345 15346 15347 15348 15349 15350 15351 15352 15353 15354 15355 15356 15357 15358 15359 15360 15361 15362 15363 15364 15365 15366 15367 15368 15369 15370 15371 15444 15445 15446 15447 15448 15449 15450 15451 15452 15453 15454 15455 15456 15457 15458 15459 15460 15461 15462 15463 15464 15465 15466 15467 15468 15469 15470 15471 15472 15473 15474 15475 15476 15477 15478 15479 15480 15481 15482 15483 15484 15485 15486 15487 15488 15489 15490 15491 15492 15493 15494 15495 15496 15497 15498 15499 15500 15501 15502 15503 15504 15505 15506 15507 15508 15509 15510 15511 15512 15513 15514 15515 15516 15517 15518 15519 pictures/Tiles_NovaArcade_Carpet.png
+  tiles 14844 14845 14846 14847 14848 14849 14850 14851 14852 14853 14854 14855 14856 14857 14858 14859 14708 14709 14864 14865 14710 pictures/Tiles_NovaArcade_Edges.png
 
 sound Music_Dungeon1_Intro
   volume 0.75
@@ -591,13 +596,13 @@ sprite sNovaSerif
   apart
   pictures 78 pictures/sNovaSerif.png
 
-# What is written stands on one of these: tools/written_pictures.py paints them, scripts/NovaWritten.gml draws with them
+# Signs and gravestones are read from one of these: tools/written_pictures.py paints them, scripts/NovaWritten.gml draws with them
 sprite sNovaWritten
   size 776 264
   origin 0 0
   box 0 0 775 263
   apart
-  pictures 3 pictures/sNovaWritten.png
+  pictures 2 pictures/sNovaWritten.png
 
 sprite sNovaMark
   size 64 64
@@ -643,6 +648,322 @@ sprite sNovaLantern
   box 0 0 8 13
   picture 0 pictures/sNovaLantern.png
 
+# The painted glass of the author's five machines, for the HD-2D view (tools/arcade_marquees.py)
+sprite sNovaArcade_Marquee
+  size 96 24
+  origin 0 0
+  box 0 0 95 23
+  pictures 5 pictures/sNovaArcade_Marquee.png
+
+sprite sNovaArcade_Strip
+  size 96 18
+  origin 0 0
+  box 0 0 95 17
+  pictures 5 pictures/sNovaArcade_Strip.png
+
+# What stands in the hall of the arcade: tools/arcade_pictures.py and tools/arcade_house.py paint it, scripts/NovaArcadeHall.gml says where
+sprite sNovaArcade_Pinball
+  size 24 56
+  origin 12 56
+  box 0 0 23 55
+  pictures 6 pictures/sNovaArcade_Pinball.png
+
+sprite sNovaArcade_Pinball_Light
+  size 24 56
+  origin 12 56
+  box 0 0 23 55
+  pictures 18 pictures/sNovaArcade_Pinball_Light.png
+
+sprite sNovaArcade_Racer
+  size 32 48
+  origin 16 48
+  box 0 0 31 47
+  pictures 4 pictures/sNovaArcade_Racer.png
+
+sprite sNovaArcade_Racer_Light
+  size 32 48
+  origin 16 48
+  box 0 0 31 47
+  pictures 16 pictures/sNovaArcade_Racer_Light.png
+
+sprite sNovaArcade_Seat
+  size 20 22
+  origin 10 22
+  box 0 0 19 21
+  pictures 4 pictures/sNovaArcade_Seat.png
+
+sprite sNovaArcade_Stage
+  size 80 54
+  origin 40 54
+  box 0 0 79 53
+  pictures 1 pictures/sNovaArcade_Stage.png
+
+sprite sNovaArcade_Stage_Light
+  size 80 54
+  origin 40 54
+  box 0 0 79 53
+  pictures 4 pictures/sNovaArcade_Stage_Light.png
+
+sprite sNovaArcade_Print
+  size 11 11
+  origin 5 5
+  box 0 0 10 10
+  pictures 4 pictures/sNovaArcade_Print.png
+
+sprite sNovaArcade_Plates
+  size 80 44
+  origin 40 44
+  box 0 0 79 43
+  pictures 1 pictures/sNovaArcade_Plates.png
+
+sprite sNovaArcade_Plates_Light
+  size 80 44
+  origin 40 44
+  box 0 0 79 43
+  pictures 4 pictures/sNovaArcade_Plates_Light.png
+
+sprite sNovaArcade_Plate
+  size 15 15
+  origin 7 7
+  box 0 0 14 14
+  pictures 3 pictures/sNovaArcade_Plate.png
+
+sprite sNovaArcade_Rain
+  size 16 44
+  origin 8 44
+  box 0 0 15 43
+  pictures 3 pictures/sNovaArcade_Rain.png
+
+sprite sNovaArcade_Rain_Light
+  size 16 44
+  origin 8 44
+  box 0 0 15 43
+  pictures 12 pictures/sNovaArcade_Rain_Light.png
+
+sprite sNovaArcade_Table
+  size 44 38
+  origin 22 38
+  box 0 0 43 37
+  pictures 1 pictures/sNovaArcade_Table.png
+
+sprite sNovaArcade_Table_Light
+  size 44 38
+  origin 22 38
+  box 0 0 43 37
+  pictures 4 pictures/sNovaArcade_Table_Light.png
+
+sprite sNovaArcade_SmallTable
+  size 26 26
+  origin 13 26
+  box 0 0 25 25
+  pictures 1 pictures/sNovaArcade_SmallTable.png
+
+sprite sNovaArcade_SmallTable_Light
+  size 26 26
+  origin 13 26
+  box 0 0 25 25
+  pictures 2 pictures/sNovaArcade_SmallTable_Light.png
+
+sprite sNovaArcade_Stool
+  size 12 14
+  origin 6 14
+  box 0 0 11 13
+  pictures 2 pictures/sNovaArcade_Stool.png
+
+sprite sNovaArcade_Prizes
+  size 104 46
+  origin 52 46
+  box 0 0 103 45
+  pictures 1 pictures/sNovaArcade_Prizes.png
+
+sprite sNovaArcade_Prizes_Light
+  size 104 46
+  origin 52 46
+  box 0 0 103 45
+  pictures 2 pictures/sNovaArcade_Prizes_Light.png
+
+sprite sNovaArcade_Post
+  size 14 28
+  origin 7 28
+  box 0 0 13 27
+  pictures 1 pictures/sNovaArcade_Post.png
+
+sprite sNovaArcade_Post_Light
+  size 14 28
+  origin 7 28
+  box 0 0 13 27
+  pictures 8 pictures/sNovaArcade_Post_Light.png
+
+# The clothes of the guests, as palettes: tools/arcade_people.py
+sprite sNovaArcade_Dress
+  size 16 32
+  origin 0 0
+  box 0 0 15 31
+  picture 0 pictures/sNovaArcade_Dress.png
+
+sprite sNovaArcade_Dress_Players
+  size 5 17
+  origin 0 0
+  box 0 0 4 16
+  picture 0 pictures/sNovaArcade_Dress_Players.png
+
+sprite sNovaArcade_Pizza
+  size 13 9
+  origin 6 8
+  box 0 0 12 8
+  picture 0 pictures/sNovaArcade_Pizza.png
+
+# The light that a machine throws on the carpet
+sprite sNovaArcade_Pool
+  size 48 32
+  origin 24 16
+  box 0 0 47 31
+  pictures 1 pictures/sNovaArcade_Pool.png
+
+# And one of the prizes in the claw, when it catches some of it
+sprite sNovaArcade_Glint
+  size 5 5
+  origin 2 2
+  box 0 0 4 4
+  speed 0
+  pictures 3 pictures/sNovaArcade_Glint.png
+
+sprite sNovaArcade_Way
+  size 16 14
+  origin 0 0
+  box 0 0 15 13
+  picture 0 pictures/sNovaArcade_Way.png
+
+sprite sNovaArcade_Front
+  size 80 60
+  origin 0 0
+  box 0 0 79 59
+  pictures 4 pictures/sNovaArcade_Front.png
+
+sprite sNovaArcade_Porch
+  size 28 22
+  origin 14 28
+  box 0 0 27 21
+  picture 0 pictures/sNovaArcade_Porch.png
+
+sprite sNovaArcade_Evening
+  size 88 116
+  origin 44 116
+  box 0 0 87 115
+  picture 0 pictures/sNovaArcade_Evening.png
+
+sprite sNovaArcade_Line_Side
+  size 12 432
+  origin 0 0
+  box 0 0 11 431
+  pictures 1 pictures/sNovaArcade_Line_Side.png
+
+sprite sNovaArcade_Line_End
+  size 432 12
+  origin 0 0
+  box 0 0 431 11
+  pictures 1 pictures/sNovaArcade_Line_End.png
+
+# Nobody sees it. It reaches over the bar
+sprite sNovaArcade_Reach
+  size 48 52
+  origin 24 20
+  box 0 0 47 51
+  pictures 1 pictures/sNovaArcade_Reach.png
+
+sprite sNovaArcade_Mat
+  size 48 18
+  origin 24 18
+  box 0 0 47 17
+  pictures 1 pictures/sNovaArcade_Mat.png
+
+sprite sNovaArcade_Ground
+  size 32 50
+  origin 16 50
+  box 0 0 31 49
+  pictures 4 pictures/sNovaArcade_Ground.png
+
+# The threads of its carpet that shine
+sprite sNovaArcade_Carpet_Light
+  size 128 128
+  origin 0 0
+  box 0 0 127 127
+  pictures 1 pictures/sNovaArcade_Carpet_Light.png
+
+# All light in the hall that stands still: tools/arcade_light.py
+sprite sNovaArcade_Light
+  size 128 128
+  origin 0 0
+  box 0 0 127 127
+  pictures 1 pictures/sNovaArcade_Light.png
+
+# The signs of glass tubes on its walls: tools/arcade_neon.py. At the sides they lie as the game draws everything there
+sprite sNovaArcade_Neon_Keys
+  size 112 24
+  origin 56 0
+  box 0 0 111 23
+  pictures 8 pictures/sNovaArcade_Neon_Keys.png
+
+sprite sNovaArcade_Neon_Cucco
+  size 44 24
+  origin 22 0
+  box 0 0 43 23
+  pictures 4 pictures/sNovaArcade_Neon_Cucco.png
+
+sprite sNovaArcade_Neon_Sword
+  size 84 24
+  origin 42 0
+  box 0 0 83 23
+  pictures 4 pictures/sNovaArcade_Neon_Sword.png
+
+sprite sNovaArcade_Neon_Heart
+  size 24 32
+  origin 0 16
+  box 0 0 23 31
+  pictures 4 pictures/sNovaArcade_Neon_Heart.png
+
+sprite sNovaArcade_Neon_Rupee
+  size 24 22
+  origin 0 11
+  box 0 0 23 21
+  pictures 4 pictures/sNovaArcade_Neon_Rupee.png
+
+sprite sNovaArcade_Neon_Boomerang
+  size 24 46
+  origin 24 23
+  box 0 0 23 45
+  pictures 4 pictures/sNovaArcade_Neon_Boomerang.png
+
+sprite sNovaArcade_Neon_Arrow
+  size 24 62
+  origin 24 31
+  box 0 0 23 61
+  pictures 4 pictures/sNovaArcade_Neon_Arrow.png
+
+sprite sNovaArcade_Neon_LineWest
+  size 32 432
+  origin 0 216
+  box 0 0 31 431
+  picture 0 pictures/sNovaArcade_Neon_LineWest.png
+
+sprite sNovaArcade_Neon_LineEast
+  size 32 432
+  origin 32 216
+  box 0 0 31 431
+  picture 0 pictures/sNovaArcade_Neon_LineEast.png
+
+sprite sNovaArcade_Neon_LineLeft
+  size 190 32
+  origin 95 32
+  box 0 0 189 31
+  picture 0 pictures/sNovaArcade_Neon_LineLeft.png
+
+sprite sNovaArcade_Neon_LineRight
+  size 190 32
+  origin 95 32
+  box 0 0 189 31
+  picture 0 pictures/sNovaArcade_Neon_LineRight.png
+
 shader shd_CRT
   vertex shaders/shd_CRT.vsh
   fragment shaders/shd_CRT.fsh
@@ -678,6 +999,14 @@ shader shd_NovaWritten
 shader shd_NovaWrittenLight
   vertex shaders/shd_NovaWrittenLight.vsh
   fragment shaders/shd_NovaWrittenLight.fsh
+
+shader shd_NovaCabinet
+  vertex shaders/shd_NovaCabinet.vsh
+  fragment shaders/shd_NovaCabinet.fsh
+
+shader shd_NovaKnob
+  vertex shaders/shd_NovaKnob.vsh
+  fragment shaders/shd_NovaKnob.fsh
 
 shader shd_NovaShade
   vertex shaders/shd_NovaShade.vsh
@@ -752,6 +1081,25 @@ shader shd_NovaInk
   fragment shaders/shd_NovaInk.fsh
 
 object oNovaScreen
+
+object oNovaArcade
+  sprite sNovaArcade_Stage
+
+object oNovaArcadePerson
+  sprite sVillager_Woman_Down
+  parent oNovaArcade
+
+object oNovaArcadeFloor
+
+object oNovaArcadeWalls
+
+object oNovaArcadeNeon
+
+object oNovaArcadeFront
+  parent oNovaArcadeNeon
+
+object oNovaArcadePorch
+  parent oNovaArcadeNeon
 
 room Room_Title
   height 300

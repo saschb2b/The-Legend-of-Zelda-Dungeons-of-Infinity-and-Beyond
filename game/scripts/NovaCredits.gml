@@ -3,7 +3,8 @@
 
 enum NovaCreditSide { Left, Right, Both }
 
-// What lies open at once: groups with their side, a heading and names. A group for both sides has two columns
+// What lies open at once: groups with their side, a heading and names. A group for both sides has three
+// columns, and a name there that begins with a space goes on with the one above it
 global.NovaCredits = [
     [{side: NovaCreditSide.Left, heading: ["Original Game"], names: ["The Legend of Zelda:", "A Link to the Past", "Created by Nintendo 1991", "Hiroshi Yamauchi,",
         "Shigeru Miyamoto,", "Takashi Tezuka, Koji Kondo,", "and more..."]},
@@ -12,10 +13,10 @@ global.NovaCredits = [
         {side: NovaCreditSide.Left, heading: ["Manual by"], names: ["Calico Stonewolf"]},
         {side: NovaCreditSide.Right, heading: ["Created Using"], names: ["Gamemaker Studio 2", "Tiled Editor", "by Thorbjorn Lindeijer"]},
         {side: NovaCreditSide.Right, heading: ["Additional Libraries"], names: ["Input by Juju Adams", "& Alynne Keith", "Xzip by XGASoft"]}],
-    [{side: NovaCreditSide.Both, heading: ["Additional Assets"], names: ["ALTTP Randomizer Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy",
+    [{side: NovaCreditSide.Both, heading: ["Additional Assets"], names: ["ALTTP Randomizer", " Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy",
         "Glasus", "Castle", "Void42", "DJvenom", "ChaosMiles07", "IvyIvee", "Jamie Brownhill", "MalibuDarby", "Sascha Naderer", "Valenberg", "Havi Averilla Xavier",
         "Cheyenne Lysohirka", "Kyrise", "Deon", "Derekfcc"]}],
-    [{side: NovaCreditSide.Both, heading: ["Special Thanks to"], names: ["Discord Staff & Community", "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors",
+    [{side: NovaCreditSide.Both, heading: ["Special Thanks to"], names: ["Discord Staff", " & Community", "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors",
         "Void42", "Charade", "Murder Who", "Xeonon", "Kim09", "TacoPete", "MATrethewey", "Mothula", "Lostflake", "ToDeleteAGeek", "Haru Zulux", "Brody Nekwinda",
         "Cheyenne Lysohirka", "Stephane Normandeau", "Dan Joseph"]}],
     [{side: NovaCreditSide.Both, heading: ["This has been an incredible journey,", "thank you very much for playing!"], names: ["Justin Bohemier 2024", "discord.gg/doi"]}]
@@ -70,10 +71,15 @@ function NovaCredits_DrawGroup(group, px, py) {
 function NovaCredits_DrawList(group) {
     var top = NovaCredits_DrawHeading(group.heading, 200, NovaMenu_Layout().top + 8);
     var count = array_length(group.names);
-    var rows = ceil(count / 2);
-    var step = min(15, 156 / rows);
-    for (var i = 0; i < count; i++) NovaUI_Text(i < rows ? 114 : 286, top + 1 + (i mod rows) * step, group.names[i], 0.95, NovaCream, 0.5);
+    var rows = ceil(count / 3);
+    var step = min(19, 142 / rows);
+    for (var i = 0; i < count; i++) {
+        var nearer = NovaCredits_GoesOn(group.names, i + 1) * 3 - NovaCredits_GoesOn(group.names, i) * 3;
+        NovaUI_Text(91 + (i div rows) * 109, top + 3 + (i mod rows) * step + nearer, string_trim(group.names[i]), 0.95, NovaCream, 0.5);
+    }
 }
+
+function NovaCredits_GoesOn(names, at) { return at < array_length(names) && string_char_at(names[at], 1) == " "; }
 
 // All of them take their leave. One after the other turns around once
 function NovaCredits_DrawFarewell(group) {

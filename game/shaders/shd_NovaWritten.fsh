@@ -1,6 +1,6 @@
-// A board, a stone or parchment with the corners, the line and the shade of the glass (shd_NovaPanel). The upper half of its picture lies
-// at the upper edge, the lower half at the lower one, and in between one goes over into the other. So nothing is stretched. The base texture
-// is the one pixel that says how the place colours it (shd_NovaWrittenLight).
+// A board or a stone with the corners, the line and the shade of the glass (shd_NovaPanel). The upper half of its picture lies at the upper
+// edge, the lower half at the lower one, and in between one goes over into the other. So nothing is stretched. The base texture is the one
+// pixel that says how the place colours it (shd_NovaWrittenLight).
 varying vec4 v_Edge;
 
 uniform sampler2D u_Picture;

@@ -3,12 +3,13 @@
 //
 // Between its first and its last picture:
 //   NovaVista_Open(unseen)        in a Pre-Draw event, before every picture: it gets the size of the window. Only while nobody sees it may
-//                                 it change to what suits the computer
+//                                 it change to what suits the computer. Gives whether it is there: the program needs a while to make it,
+//                                 and does that between the pictures
 //   NovaVista_Begin, _Hero        around the hero's picture, then where his feet are and how far beside and above them his lamp is
 //   NovaVista_Draw(view)          a struct: x, y, z the point in the middle, tilt and away of the camera, width and height that are
 //                                 seen, storm, open (the clouds before the moon), flash, lamps, first and last (the sharp rows), blur, time
 //   NovaVista_Show(x, y, w, h)    in a Draw event
-function NovaVista_Open(unseen){}
+function NovaVista_Open(unseen){ return true; }
 function NovaVista_Close(){}
 function NovaVista_Begin(){}
 function NovaVista_Hero(X, Y, aside, high){}

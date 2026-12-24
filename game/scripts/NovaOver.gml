@@ -3,7 +3,7 @@
 // oLinkDeath decides when they come and which answer is chosen. The functions belong to oRender, which keeps `Over`.
 
 function NovaOver_New() {
-    return {time: current_time, step: 0, words: 0, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
+    return {time: current_time, step: 0, words: 0, screen: 0, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
 }
 
 function NovaOver_Draw(layout) {
@@ -11,11 +11,9 @@ function NovaOver_Draw(layout) {
         Over = undefined;
         return;
     }
-    if (Over == undefined) {
-        Over = NovaOver_New();
-        NovaOver_Place(Over, layout);
-    }
+    if (Over == undefined) Over = NovaOver_New();
     var over = Over;
+    if (over.screen != layout.screen_width) NovaOver_Place(over, layout); // the first time, and when a phone is turned
     var passed = clamp((current_time - over.time) * 0.06, 0, 6);
     over.time = current_time;
     over.step += passed;
@@ -65,6 +63,7 @@ function NovaOver_Place(over, layout) {
     var phone = layout.covered_bottom > 0;
     var top = max(12, layout.covered_top * 240 / layout.world_height + 2);
     var lowest = min(172, 176 - layout.covered_bottom * 240 / layout.world_height);
+    over.screen = layout.screen_width;
     if (feet < 70) {
         over.words = feet + 26;
         over.first = min(feet + 68, lowest);

@@ -1969,4 +1969,7 @@ function Dungeon_Draw_SpecialObjs_Forced(_RoomIndex){
 
 	}
 
+	if(Room.TemplateName == "Arcade" && NovaData_IsOwn("Arcade")) NovaArcade_Furnish(_RoomIndex);
+	if(Room.TemplateClass == RoomTemplateClass.Village && Room.TemplateSubClass == RoomTemplateClass_Village.Main && NovaData_IsOwn("Arcade")) NovaArcade_HangSign(_RoomIndex);
+
 }

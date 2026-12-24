@@ -34,6 +34,13 @@ function NovaTouch_FreeWidth(width, y) {
     return 2 * min(width / 2 - pad[0] - pad[2], NovaTouch_Place(NovaTouch.X)[0] - width / 2);
 }
 
+// Where the lower edge of the picture ends at the right: in its corner, or at the round buttons if they reach up into it
+function NovaTouch_RightEnd(layout) {
+    var corner = layout.world_left + layout.world_width;
+    var place = NovaTouch_Place(NovaTouch.X);
+    return place == undefined || place[1] >= layout.world_top + layout.world_height ? corner : min(corner, place[0]);
+}
+
 // From where to where a screen of this height is free between those of them that lie in its upper half and those in its lower half
 function NovaTouch_Free(buttons, height) {
     var free = [0, height];

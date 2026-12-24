@@ -301,7 +301,7 @@ function NovaRemap_DrawHelp(state, item) {
     else if (item.kind == "reset") text = custom ? "Return every action on this page to its default." : "Every action already uses its default.";
     else if (NovaRemap_Changed(item.verb, state.device)) {
         NovaMenu_HelpPanel(name, "Changed. Its default is");
-        NovaRemap_DrawBinding(NovaRemap_Default(item.verb, state.device), 39 + NovaUI_TextWidth("Changed. Its default is", 0.88) + 22, 170 + 5 + 15 + 6.5);
+        NovaRemap_DrawBinding(NovaRemap_Default(item.verb, state.device), 39 + NovaUI_TextWidth("Changed. Its default is", 0.88) + 22, 170 + 18.5 + 6.5);
         return;
     }
     NovaMenu_HelpPanel(name, text);

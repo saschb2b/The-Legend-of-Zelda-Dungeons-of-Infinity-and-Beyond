@@ -37,8 +37,8 @@ function NovaParchment_Light() {
     return global.NovaParchmentLights[clamp(global.Level.Index, 0, array_length(global.NovaParchmentLights) - 1)];
 }
 
-// How worn its edge is, how many folds it has beside and below each other, how far its shade reaches, the light that falls on it from the
-// upper left, and what it is painted with
+// How worn its edge is and how far it is brown from there, how many folds it has beside and below each other, how far its shade reaches,
+// the light that falls on it from the upper left, and what it is painted with
 function NovaParchment_Look() { return {worn: 1, folds_x: 0, folds_y: 0, shade: 6, light: NovaParchment_Light(), paint: c_white, painted: 0}; }
 
 function NovaParchment_Draw(x, y, width, height, sheet = 1, look = {}, alpha = 1) {

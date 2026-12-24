@@ -12,7 +12,7 @@
 #macro NovaSidesMapSize 48
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, look: 0};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1};
 }
 
 function NovaSides_Free() {
@@ -20,61 +20,81 @@ function NovaSides_Free() {
     if (surface_exists(Sides.right)) surface_free(Sides.right);
     if (surface_exists(Sides.map)) surface_free(Sides.map);
     if (surface_exists(Sides.light)) surface_free(Sides.light);
+    if (surface_exists(Sides.now)) surface_free(Sides.now);
 }
 
-// The picture throws a little light on the black beside it, or above and below it. What it throws follows slowly, so that rain and
-// sparks at the edge don't flicker there
+// Takes what the edges of the picture show into a tiny surface, those at the left and right or those above and below. It follows slowly,
+// so that rain and sparks at the edge don't flicker there
+function NovaSides_TakeLight(upright) {
+    var sides = Sides;
+    var width = upright ? 4 : 16;
+    var height = upright ? 14 : 4;
+    if (surface_exists(sides.light) && surface_get_width(sides.light) != width) surface_free(sides.light);
+    var is_new = !surface_exists(sides.light);
+    if (is_new) {
+        if (surface_exists(sides.now)) surface_free(sides.now);
+        sides.light = surface_create(width, height);
+    }
+    if (!surface_exists(sides.now)) sides.now = surface_create(width, height);
+    // Eight places around each dot, the same ones for every picture, or else it would flicker. The outermost ones come next to the picture,
+    // as in a mirror, so that mist and light go on there
+    surface_set_target(sides.now);
+    draw_clear_alpha(c_black, 1);
+    gpu_set_colorwriteenable(true, true, true, false); // it stays opaque
+    for (var i = 0; i < 8; i++) {
+        var part = 1 / (i + 1); // so that it becomes the mean of them
+        var along = i * 8 - 28;
+        var across = (i * 3 mod 8) * 4;
+        if (upright) {
+            draw_surface_part_ext(NovaFrame, across, 0, 32, 896, 2, along / 64, -2 / 32, 14 / 896, c_white, part);
+            draw_surface_part_ext(NovaFrame, 992 - across, 0, 32, 896, 4, along / 64, -2 / 32, 14 / 896, c_white, part);
+        } else {
+            draw_surface_part_ext(NovaFrame, 0, across, 1024, 32, along / 64, 2, 16 / 1024, -2 / 32, c_white, part);
+            draw_surface_part_ext(NovaFrame, 0, 864 - across, 1024, 32, along / 64, 4, 16 / 1024, -2 / 32, c_white, part);
+        }
+    }
+    gpu_set_colorwriteenable(true, true, true, true);
+    surface_reset_target();
+    surface_set_target(sides.light);
+    if (is_new) draw_clear_alpha(c_black, 1);
+    gpu_set_colorwriteenable(true, true, true, false);
+    draw_surface_ext(sides.now, 0, 0, 1, 1, 0, c_white, is_new ? 1 : 0.1);
+    gpu_set_colorwriteenable(true, true, true, true);
+    surface_reset_target();
+}
+
+// The picture throws its light on the black beside it, or above and below it. It begins as bright as the picture and gets dark from there,
+// black at the edge of the window. Mist at the edges has run out into black before, and then there is no light either
 function NovaSides_Light(layout) {
     var beside = layout.world_left;
     var above = layout.world_top;
     var upright = beside >= above;
     if (max(beside, above) < 8) return;
-    var sides = Sides;
-    var width = upright ? 4 : 16;
-    var height = upright ? 14 : 4;
-    if (surface_exists(sides.light) && surface_get_width(sides.light) != width) surface_free(sides.light);
-    var part = surface_exists(sides.light) ? 0.1 : 1;
-    if (!surface_exists(sides.light)) sides.light = surface_create(width, height);
     var filter = gpu_get_texfilter();
     gpu_set_texfilter(true);
-    surface_set_target(sides.light);
-    if (part == 1) draw_clear_alpha(c_black, 1);
-    gpu_set_colorwriteenable(true, true, true, false); // it stays opaque
-    // Every picture looks at other places, so that all of them count in the end
-    sides.look = (sides.look + 5) mod 8;
-    var along = sides.look * 8 - 28;
-    var across = (sides.look * 3 mod 8) * 8;
-    if (upright) {
-        draw_surface_part_ext(NovaFrame, across, 0, 64, 896, 0, along / 64, 2 / 64, 14 / 896, c_white, part);
-        draw_surface_part_ext(NovaFrame, 960 - across, 0, 64, 896, 2, along / 64, 2 / 64, 14 / 896, c_white, part);
-    } else {
-        draw_surface_part_ext(NovaFrame, 0, across, 1024, 64, along / 64, 0, 16 / 1024, 2 / 64, c_white, part);
-        draw_surface_part_ext(NovaFrame, 0, 832 - across, 1024, 64, along / 64, 2, 16 / 1024, 2 / 64, c_white, part);
-    }
-    gpu_set_colorwriteenable(true, true, true, true);
-    surface_reset_target();
-
+    NovaSides_TakeLight(upright);
+    var light = Sides.light;
     var right = layout.world_left + layout.world_width;
     var bottom = layout.world_top + layout.world_height;
     var full_w = layout.screen_width;
     var full_h = layout.screen_height;
-    var grey = #7C7C7C;
+    var clear = merge_color(c_white, c_black, NovaUI_Ease(NovaHD_Mist() / 0.3));
     if (upright) {
-        draw_surface_part_ext(sides.light, 0.5, 0.5, 1, 13, 0, 0, beside, full_h / 13, grey, 1);
-        draw_surface_part_ext(sides.light, 2.5, 0.5, 1, 13, right, 0, full_w - right, full_h / 13, grey, 1);
+        draw_surface_part_ext(light, 0.5, 0.5, 1, 13, 0, 0, beside, full_h / 13, clear, 1);
+        draw_surface_part_ext(light, 2.5, 0.5, 1, 13, right, 0, full_w - right, full_h / 13, clear, 1);
     } else {
-        draw_surface_part_ext(sides.light, 0.5, 0.5, 15, 1, 0, 0, full_w / 15, above, grey, 1);
-        draw_surface_part_ext(sides.light, 0.5, 2.5, 15, 1, 0, bottom, full_w / 15, full_h - bottom, grey, 1);
+        draw_surface_part_ext(light, 0.5, 0.5, 15, 1, 0, 0, full_w / 15, above, clear, 1);
+        draw_surface_part_ext(light, 0.5, 2.5, 15, 1, 0, bottom, full_w / 15, full_h - bottom, clear, 1);
     }
-    // Away from the picture it gets dark
     NovaUI_Begin(0, 0, 1);
-    var reach = max(beside, above) * 1.25;
+    var reach = max(beside, above) * 0.7;
+    var deep = max(beside, above) * 0.3;
     if (upright) {
-        NovaUI_Shade(-reach, -reach, reach, full_h + 2 * reach, reach, 1, c_black);
-        NovaUI_Shade(full_w, -reach, reach, full_h + 2 * reach, reach, 1, c_black);
+        NovaUI_Shade(-reach, -reach, reach + deep, full_h + 2 * reach, reach, 1, c_black);
+        NovaUI_Shade(full_w - deep, -reach, reach + deep, full_h + 2 * reach, reach, 1, c_black);
     } else {
-        NovaUI_Shade(-reach, -reach, full_w + 2 * reach, reach, reach, 1, c_black);
-        NovaUI_Shade(-reach, full_h, full_w + 2 * reach, reach, reach, 1, c_black);
+        NovaUI_Shade(-reach, -reach, full_w + 2 * reach, reach + deep, reach, 1, c_black);
+        NovaUI_Shade(-reach, full_h - deep, full_w + 2 * reach, reach + deep, reach, 1, c_black);
     }
     NovaUI_End();
     gpu_set_texfilter(filter);
@@ -125,10 +145,8 @@ function NovaSides_Draw(layout, open, there) {
         width /= fits;
         height /= fits;
         x = max(5, bar / fits - NovaSidesWidth + 34);
-        if (layout.touch) {
-            var pad = NovaTouch_Place(NovaTouch.Pad);
-            x = max(x, 2 + max(pad[0] + pad[2], layout.screen_width - NovaTouch_Place(NovaTouch.X)[0]) / scale);
-        }
+        // Between the buttons that lie over the picture
+        if (layout.touch) x = max(x, 2 + (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height)) / 2 / scale);
         x -= 24 * (1 - part);
         y = max(top / fits, (height - NovaSidesHeight) / 2);
     }
@@ -282,7 +300,9 @@ function NovaSides_MakeMap() {
 }
 
 function NovaSides_PaintMap(x, y) {
-    NovaParchment_Draw(x - 2, y - 1, NovaSidesMapSize + 4, NovaSidesMapSize + 2, global.Level.Index + 1, {worn: 0.5, folds_x: 1, folds_y: 1, shade: 2});
+    // Not as bright as the large one, because it stays beside a dark picture
+    var light = merge_color(NovaParchment_Light(), c_black, 0.22);
+    NovaParchment_Draw(x - 2, y - 1, NovaSidesMapSize + 4, NovaSidesMapSize + 2, global.Level.Index + 1, {worn: 0.5, folds_x: 1, folds_y: 1, shade: 2, light: light});
     if (!surface_exists(Sides.map)) return;
     var size = surface_get_width(Sides.map);
     NovaMap_DrawInk(Sides.map, {x: 0, y: 0, w: size, h: size}, x, y, NovaSidesMapSize / size, global.Level.Index, false);

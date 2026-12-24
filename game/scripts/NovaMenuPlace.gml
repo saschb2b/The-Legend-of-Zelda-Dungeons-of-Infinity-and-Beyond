@@ -36,8 +36,10 @@ function NovaMenuPlace_View() {
 }
 
 function NovaMenuPlace_Draw() {
-    if (NovaMenuPlace_IsHidden()) return;
-    NovaVista_Open(false);
+    // Behind a page it may change to what suits the computer
+    var hidden = NovaMenuPlace_IsHidden();
+    if (!NovaVista_Open(hidden) || hidden) return;
+    if (PlaceTime > NovaMenuPlace_Swing) NovaHD_Rest(false);
     var view = NovaMenuPlace_View(), y = 90;
     if (PlaceFrom != undefined) {
         var time = PlaceFrom + PlaceTime;
@@ -48,6 +50,7 @@ function NovaMenuPlace_Draw() {
     }
     NovaVista_DrawHero(352, y, y > 90 && y < 166 ? PlaceTime * 0.27 : -1);
     NovaVista_Draw(view);
+    beyond_place("Title", false);
 }
 
 function NovaMenuPlace_Show() {

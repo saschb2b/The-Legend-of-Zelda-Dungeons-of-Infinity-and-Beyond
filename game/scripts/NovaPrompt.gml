@@ -8,7 +8,10 @@ function NovaPrompt_Draw(layout) {
     var height = layout.world_height / scale;
     global.NovaUI.alpha = oHUD.MainAlpha;
     // A touch screen has a button with that word
-    if (!layout.touch) NovaUI_Hints([{binding: NovaBinding("hud"), label: "Status"}], width - 14, height - 15, 0.8, width - 28, 9, 0.8);
+    if (!layout.touch) {
+        var left = 9 + NovaUI_Hints([{binding: NovaBinding("hud"), label: "Status"}], width - 14, height - 15, 0.8, width - 28, 9, 0.8 * NovaStatus_Shown(Status.corner));
+        Status.places[3] = [left, height - 23, width - 14 - left, 16];
+    }
     NovaPrompt_DrawAction(layout, width, height, scale);
     NovaUI_End();
 }
@@ -28,7 +31,7 @@ function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false) {
             right = min(right, (NovaTouch_Place(NovaTouch.R)[0] - layout.world_left) / scale - 4);
             y = 22;
         } else {
-            right = min(right, (NovaTouch_Place(NovaTouch.X)[0] - layout.world_left) / scale - 4);
+            right = min(right, (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4);
             y -= layout.covered_bottom / scale;
         }
     } else NovaUI_Shade(right - 136, y - 7, 170, 40, 20, 0.45 * alpha);
@@ -53,7 +56,7 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
     if (Passing.person != noone) PromptBelow = true;
     // In pixels of the game: the middle of the word
     if (motion.label != "" && NovaContextAction() != "") {
-        var there = NovaPrompt_Place(motion.label);
+        var there = NovaPrompt_Place(motion.label, layout, scale);
         if (PromptPlace == undefined) PromptPlace = there;
         else {
             PromptPlace[0] = lerp(PromptPlace[0], there[0], 0.35);
@@ -83,7 +86,7 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
 }
 
 // Above the thing before him, or below it when he looks down, so that neither of them is hidden
-function NovaPrompt_Place(label) {
+function NovaPrompt_Place(label, layout, scale) {
     var x = oLink.x;
     var y = oLink.y;
     var above = 34;
@@ -104,7 +107,10 @@ function NovaPrompt_Place(label) {
     // And in some shops somebody sits behind the things
     var keeper = false;
     with (oShopKeeper) keeper = keeper || (abs(x - oLink.x) < 44 && oLink.y - y > 0 && oLink.y - y < 70);
-    if (place[1] - above < 38 || named || keeper || PromptBelow) {
+    // The hearts of a phone reach further down
+    var hearts = Status.places[2];
+    var by_hearts = (place[0] + 45) * layout.world_x > hearts[0] * scale && (place[1] - above - 8) * layout.world_y < hearts[3] * scale;
+    if (place[1] - above < 38 || by_hearts || named || keeper || PromptBelow) {
         place = NovaHD_Point(oLink.x, oLink.y);
         above = -9;
     }
