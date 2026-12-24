@@ -111,6 +111,20 @@ void test_lightning() {
     check(quiet.glow() == 0 && quiet.flash() == 0, "without a stroke to come nothing flickers");
 }
 
+// A slow computer that draws every third step sees the same light in it.
+void test_slow_pictures() {
+    Night every, third;
+    every.update(-1, true);
+    third.update(-1, true);
+    bool same = true;
+    for (int step = 0; step < 2 * kSecond; step += 3) {
+        for (int i = 0; i < 3; i++) every.update(-1, false);
+        third.update(-1, false, 3);
+        same = same && every.flash() == third.flash() && every.glow() == third.glow() && every.eye() == third.eye() && every.calm() == third.calm();
+    }
+    check(same && third.calm() == 1, "with fewer pictures the light of a stroke is gone as soon");
+}
+
 // What one sees of it through the windows of the castle.
 void test_far_lightning() {
     constexpr int kAll = 100000;  // the shaders count the time up to this
@@ -136,6 +150,7 @@ int main() {
     test_clouds();
     test_moon();
     test_lightning();
+    test_slow_pictures();
     test_far_lightning();
     return result();
 }

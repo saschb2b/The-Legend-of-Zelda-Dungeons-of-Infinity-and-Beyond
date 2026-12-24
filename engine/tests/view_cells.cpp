@@ -167,18 +167,21 @@ void test_scenery() {
 
 // One that is cut off and one under the floor stay pictures.
 void test_plates() {
-    constexpr uint32_t kPlate = tile(1, 2);
+    constexpr uint32_t kPlate = tile(1, 2), kStand = tile(9, 2);
     Level level;
     level.build_room();
     level.show(Map::kWater, 8, 8, 2, 2, kPlate);
     level.show(Map::kWater, 12, 8, 2, 1, kPlate);
     level.show(Map::kWaterLower, 16, 8, 2, 2, kPlate);
+    level.show(Map::kDecor, 12, 12, 2, 2, kStand);  // it lies on another map than a plate
     const RoomCells cells = level.read();
     const PropCell& last = prop(cells, Props::kUpper, 9, 9);
     check(last.prop.stands() && last.prop.piece && last.prop.at == 3 && last.first == Map::kWater, "a plate under a pot is a body");
     check(prop(cells, Props::kUpper, 12, 8).prop.shape == Prop::kFlat, "but not a part of one");
     check(prop(cells, Props::kLower, 16, 8).prop.shape == Prop::kFlat && prop(cells, Props::kUpper, 16, 8).prop.shape == Prop::kFlat, "and none that the floor covers");
     check(matter(cells, CellGrid::kUpper, 8, 8) == level.sheet.matter(kPlate), "and what one walks on is made of it there");
+    const PropCell& stand = prop(cells, Props::kUpper, 13, 13);
+    check(stand.prop.stands() && stand.prop.at == 3 && stand.first == Map::kDecor, "the stand of a globe with snow is one as well");
 }
 
 void test_counter() {
@@ -237,6 +240,17 @@ void test_liquids() {
     const Rectangle& lava = cells.lava;
     check(lava.left == kX + 13 * kTile && lava.right == kX + 18 * kTile && lava.top == kY + 8 * kTile && lava.bottom == kY + 12 * kTile, "and where lava is, also below the edge around it");
     check(has(cells, 9, 7, kCellWall) && !has(cells, 10, 7, kCellWall), "behind a waterfall the wall goes on");
+
+    // Stakes across a river, and a fall that ends in their middle.
+    Level river;
+    river.fill(Map::kFloorLower, 0, 0, kColumns, kRows, kCarpet);
+    river.fill(Map::kWaterLower, 8, 8, 6, 4, kBlueWater);
+    river.fill(Map::kWallsLower, 8, 10, 6, 1, tile(113, 36));
+    river.tiles.curtains.push_back({static_cast<float>(kX + 9 * kTile), static_cast<float>(kY + 6 * kTile), static_cast<float>(kX + 12 * kTile), static_cast<float>(kY + 10 * kTile + 6)});
+    const RoomCells behind = river.read();
+    const auto stake = [&](int column) { return prop(behind, Props::kLower, column, 10); };
+    check(stake(8).prop.shape == Prop::kBuilt && !stake(8).inside && !stake(12).inside && stake(9).inside && stake(11).inside && stake(10).shows_prop(Map::kWallsLower),
+          "nobody sees what the game has hidden behind falling water, not even as a picture on the floor");
 
     Level sewers;
     sewers.fill(Map::kFloorLower, 0, 0, kColumns, kRows, kCarpet);

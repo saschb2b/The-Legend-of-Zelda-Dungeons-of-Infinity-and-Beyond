@@ -44,32 +44,39 @@ TiltedCamera camera_for(const Size& screen) {
     return camera;
 }
 
-struct Rooms {
-    std::vector<uint32_t> maps[RoomTiles::kMaps];
+// All that stands in both rooms, seen from there
+Props make_props(bool leaves, const PlantSight& sight) {
     Props props;
-    std::vector<GroveTree> rooms, woods;
-};
-
-// Both rooms as one, with all that grows in them
-Rooms make_rooms() {
-    Rooms place;
+    std::vector<uint32_t> maps[RoomTiles::kMaps];
     RoomTiles tiles;
     for (int map = 0; map < RoomTiles::kMaps; map++) {
-        place.maps[map] = KeptFloor::tiles(map);
-        if (!place.maps[map].empty()) tiles.maps[map] = {place.maps[map].data(), KeptFloor::kColumns, KeptFloor::kRows};
+        maps[map] = KeptFloor::tiles(map);
+        if (!maps[map].empty()) tiles.maps[map] = {maps[map].data(), KeptFloor::kColumns, KeptFloor::kRows};
     }
     tiles.columns = KeptFloor::kColumns;
     tiles.rows = KeptFloor::kRows;
     tiles.x = KeptFloor::kLeft;
     tiles.y = KeptFloor::kTop;
     const RoomCells cells = read_cells(Sheet(), tiles);
-    place.props.width = tiles.columns;
-    place.props.height = tiles.rows;
-    place.props.x = tiles.x;
-    place.props.y = tiles.y;
-    place.props.cells = cells.props;
-    PropBuilder builder(place.props, false);
+    props.width = tiles.columns;
+    props.height = tiles.rows;
+    props.x = tiles.x;
+    props.y = tiles.y;
+    props.cells = cells.props;
+    PropBuilder builder(props, leaves, sight);
     while (builder.step()) {}
+    builder.finish();
+    return props;
+}
+
+struct Rooms {
+    Props props;
+    std::vector<GroveTree> rooms, woods;
+};
+
+Rooms make_rooms() {
+    Rooms place;
+    place.props = make_props(false, {});
     place.rooms = Woods::of_rooms(place.props.trunks);
     place.woods = Woods::grow(place.props.trunks);
     return place;
@@ -170,6 +177,31 @@ bool is_hidden(const Rooms& place, const TiltedCamera& camera, const Vector& at)
     return false;
 }
 
+// On the way into the game its own trees take the place of those that were made for the low camera (view/grove.h).
+void test_exchange() {
+    const Props title = make_props(true, {0.287, 0.958}), game = make_props(true, {});
+    const auto is_same = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.colour == b.colour && a.u == b.u && a.v == b.v; };
+    const auto feet = [](const Props& props) {
+        const auto of = [&](int group) { return props.starts[static_cast<size_t>(((Props::kBodies * Props::kGroups + group + 1) * props.rows))] - props.starts[static_cast<size_t>((Props::kBodies * Props::kGroups + group) * props.rows)]; };
+        return of(Props::kFeetLower) + of(Props::kFeetUpper);
+    };
+    const auto is_in_game = [&](const Corner* first, const Corner* last) { return std::search(game.corners.begin(), game.corners.end(), first, last, is_same) != game.corners.end(); };
+    int pairs = 0, others = 0, strangers = 0, cut = 0;
+    for (const Props::Grown& one : title.grown) {
+        if (!one.later) continue;
+        const bool has_other = std::any_of(title.grown.begin(), title.grown.end(), [&](const Props::Grown& at) { return !at.later && at.x == one.x && at.y == one.y; });
+        (has_other ? pairs : others)++;
+        const Corner* const first = &title.corners[one.first * 4], * const last = first + one.count * 4;
+        if (is_in_game(first, last)) continue;
+        // The room's edge cuts trunks off in the game. The crown comes last.
+        const bool is_cut = one.y > KeptFloor::kBottom && is_in_game(first + one.count / 2 * 4, last);
+        (is_cut ? cut : strangers)++;
+    }
+    check(pairs > 40 && others == 0, std::to_string(pairs) + " trees give way to others, and " + std::to_string(others) + " stand where there was none");
+    check(strangers == 0, "at last the title shows the same leaves as the game: " + std::to_string(strangers) + " trees do not");
+    check_same(feet(title) - feet(game), static_cast<uint32_t>(cut), "shades more than in the game, one under each trunk that the room's edge cuts off there");
+}
+
 void test_sight(const Rooms& place) {
     constexpr double kFire = 44, kTorches[] = {911, 961};
     const TiltedCamera camera = camera_for({640, 480});
@@ -261,6 +293,7 @@ int main() {
     test_canvas();
     test_ground();
     test_forest(place);
+    test_exchange();
     test_sight(place);
     test_cover();
     test_weather();

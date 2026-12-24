@@ -215,7 +215,8 @@ void test_kinds(Graphics& graphics, Quality quality) {
 }
 
 // In a dark room a body with a colour of this view is as dark as what the game itself has drawn beside it: black where no lamp is, and beside one
-// as bright as the game shows that place.
+// as bright as the game shows that place. So is one that has the colour of a pixel of the game's picture, also if that lies nearer to the lamp or
+// further away.
 void test_painted(Graphics& graphics, Quality quality) {
     constexpr int kSide = 8, kColour = 200;
     constexpr float kX = 100, kY = 50, kAmbient = 0.75f;
@@ -223,13 +224,20 @@ void test_painted(Graphics& graphics, Quality quality) {
     const Lighting::Patch patch{kX + 24, kY + 8, 64, 1.6};
     const float light = static_cast<float>(patch.light(kX, kY));
     check(light > 0.2f && light < 0.8f, "the lamp lights the place a little");
+    // Where the colour of a body is from: a column of the canvas, and how far to the right of the body that place is in the room.
+    struct From {
+        float column, aside;
+    };
+    constexpr From kPainted{2.5f, 0}, kNearer{4.5f, 6}, kFurther{5.5f, -12}, kHere{6.5f, 0};
     ShaderSet shaders(graphics);
     shaders.choose(quality);
-    // The canvas has the colour on its left side, and on the right one how the game shows it there.
+    // The canvas has the colour on its left side, and on the right one how the game shows it at these places.
     Pixels canvas;
     canvas.width = canvas.height = kSide;
     for (int at = 0; at < kSide * kSide; at++) {
-        const uint8_t value = static_cast<uint8_t>(static_cast<float>(kColour) * (at % kSide < kSide / 2 ? 1 : light));
+        const int column = at % kSide;
+        const double shown = column < 4 ? 1 : column == 4 ? patch.light(kX + kNearer.aside, kY) : column == 5 ? patch.light(kX + kFurther.aside, kY) : patch.light(kX, kY);
+        const uint8_t value = static_cast<uint8_t>(kColour * shown);
         canvas.rgba.insert(canvas.rgba.end(), {value, value, value, 255});
     }
     // The skin of a surface that changes nothing.
@@ -237,9 +245,10 @@ void test_painted(Graphics& graphics, Quality quality) {
     skin.width = skin.height = 1;
     skin.rgba = {132, 130, 132, 128};
     const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), structure = graphics.add_texture(skin);
-    const auto draw = [&](bool painted, float open, bool lamp, float everywhere = 0) {
+    const auto draw = [&](const From& from, float open, bool lamp, float everywhere = 0) {
         std::vector<Corner> corners;
-        const float u = painted ? Props::kOnCanvas + 2 : 6, v = 4 + static_cast<float>(Modeller::kPlain);
+        const bool painted = from.column < 4;
+        const float u = painted ? Props::kOnCanvas + from.column : kX + from.aside, v = (painted ? 4.5f : kY) + static_cast<float>(Modeller::kPlain);
         for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) corners.push_back({kX + static_cast<float>(x), kY + static_cast<float>(y), 0, 0x00ff8080, u, v});
         const int mesh = graphics.add_mesh(corners.data(), 1);
         graphics.set_target(target);
@@ -247,6 +256,7 @@ void test_painted(Graphics& graphics, Quality quality) {
         graphics.set_view(kX - 1, kY - 1, 2, 2, {0, 0, kSide, kSide});
         graphics.set_shader(shaders[ShaderSet::kBody]);
         put(graphics, "Canvas", {1.0f / kSide, 1.0f / kSide, 1, 1});
+        put(graphics, "Flat", {kX + from.aside, kY, from.column, 4.5f});
         put(graphics, "Ambient", {kAmbient, kAmbient, kAmbient});
         put(graphics, "KeyFrom", {0, 0, 1});
         put(graphics, "EyeAt", {kX, kY + 100, 200});
@@ -265,13 +275,67 @@ void test_painted(Graphics& graphics, Quality quality) {
         return static_cast<int>(pixel[0]);
     };
     const std::string name = "in quality " + std::to_string(static_cast<int>(quality) + 1) + " ";
-    const int seen = draw(false, 0, true), whole = draw(true, 1, false);
+    const int seen = draw(kHere, 0, true), whole = draw(kPainted, 1, false);
     check(std::abs(whole - static_cast<int>(kColour * kAmbient * 0.8f)) <= 3, name + "one sees all of the colour in a lit room: " + std::to_string(whole));
-    check(draw(true, 0, false) == 0, name + "nothing of it is left in a dark one");
-    const int some = draw(true, 0, false, 0.25f);
-    check(std::abs(some - whole / 4) <= 3 && draw(true, 1, false, 0.25f) == whole, name + "far away from many lamps one still sees some of it: " + std::to_string(some));
-    const int beside = draw(true, 0, true);
-    check(seen > 10 && std::abs(beside - seen) * 8 <= seen, name + "beside a lamp it is as bright as the game's picture, about: " + std::to_string(beside) + " and " + std::to_string(seen));
+    check(draw(kPainted, 0, false) == 0, name + "nothing of it is left in a dark one");
+    const int some = draw(kPainted, 0, false, 0.25f);
+    check(std::abs(some - whole / 4) <= 3 && draw(kPainted, 1, false, 0.25f) == whole, name + "far away from many lamps one still sees some of it: " + std::to_string(some));
+    for (const From& from : {kPainted, kNearer, kFurther}) {
+        const int beside = draw(from, 0, true);
+        check(seen > 10 && std::abs(beside - seen) * 8 <= seen, name + "beside a lamp it is as bright as the game's picture, about: " + std::to_string(beside) + " and " + std::to_string(seen));
+    }
+    for (const int one : {texture, target, structure}) graphics.remove_texture(one);
+}
+
+// The more light falls on something, the brighter it is, whatever part of its colours it keeps (Family::own). And red never turns white in it.
+void test_strong_light(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 4;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas, skin;
+    canvas.width = canvas.height = skin.width = skin.height = 1;
+    canvas.rgba = {110, 40, 40, 255};
+    skin.rgba = {132, 130, 132, 128};
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), structure = graphics.add_texture(skin);
+    std::vector<Corner> corners;
+    for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, 0x00ff8080 | static_cast<uint32_t>(Matter::kCloth) << 24, 0.5f, 0.5f + static_cast<float>(Modeller::kPlain)});
+    }
+    const int mesh = graphics.add_mesh(corners.data(), 1);
+    for (const float own : {-1.0f, -0.6f, 0.0f, 0.4f, 1.0f}) {
+        float families[4 * Matter::kKinds], shining[2 * Matter::kKinds];
+        for (int i = 0; i < 4 * Matter::kKinds; i++) families[i] = i % 4 == 0 ? 0 : i % 4 == 3 ? own : 1;
+        for (int i = 0; i < 2 * Matter::kKinds; i++) shining[i] = static_cast<float>(i % 2);  // it does not shine
+        int last = 0;
+        bool rises = true, is_red = true;
+        std::string seen;
+        for (const float light : {0.4f, 0.8f, 1.2f, 1.6f, 2.0f, 2.4f, 2.8f, 3.2f, 4.0f, 6.0f}) {
+            graphics.set_target(target);
+            graphics.clear(0);
+            graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+            graphics.set_shader(shaders[ShaderSet::kBody]);
+            put(graphics, "Canvas", {1, 1, 1, 1});
+            put(graphics, "KeyFrom", {0, 0, 1});
+            put(graphics, "EyeAt", {0, 100, 200});
+            put(graphics, "Strength", {1, 0, 1});
+            put(graphics, "Key", {light, light, light});
+            put(graphics, "Pool", {0, 1});  // which is everywhere
+            put(graphics, "Families", families);
+            put(graphics, "Shining", shining);
+            put_texture(graphics, "Structure", structure, Graphics::kFiltered);
+            graphics.draw_mesh(mesh, 0, 1, texture);
+            graphics.set_shader(-1);
+            graphics.reset_target();
+            uint8_t pixel[4];
+            graphics.read(target, {kSide / 2, kSide / 2, 1, 1}, pixel);
+            rises = rises && pixel[0] >= last - 1;
+            is_red = is_red && pixel[1] < 0.75 * pixel[0];
+            last = pixel[0];
+            seen += " " + std::to_string(pixel[0]) + "/" + std::to_string(pixel[1]);
+        }
+        check(rises && is_red && last > 60, "in quality " + std::to_string(static_cast<int>(quality) + 1) + " much light does not harm what keeps " + std::to_string(own) + " of its colours:" + seen);
+    }
+    graphics.remove_block(mesh);
     for (const int one : {texture, target, structure}) graphics.remove_texture(one);
 }
 
@@ -309,6 +373,7 @@ int main(int count, char** arguments) {
         for (int quality = 0; quality < kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_strong_light(drawing.graphics, static_cast<Quality>(quality));
         test_place(drawing);
         if (count > 1) drawing.stop();
         else drawing.graphics.stop();

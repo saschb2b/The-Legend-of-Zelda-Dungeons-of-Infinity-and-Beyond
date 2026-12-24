@@ -141,6 +141,22 @@ void test_walls() {
 
 // --- Cracks ----------------------------------------------------------------------------------------------------------
 
+// How many corners look away from the room, as those at the outer edge of its walls do
+size_t count_turned_away(const Relief& relief) {
+    const double middle = kSize * kTile / 2.0;
+    size_t count = 0;
+    for (const Relief::Part& part : relief.parts) {
+        if (part.layer != Relief::kSteep) continue;
+        for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
+            const Corner& corner = relief.corners[i];
+            const double x = static_cast<double>(corner.x) - middle, y = static_cast<double>(corner.y) - middle;
+            const double to_x = (corner.colour & 0xff) / 127.5 - 1, to_y = (corner.colour >> 8 & 0xff) / 127.5 - 1;
+            count += (std::abs(x) > std::abs(y) ? to_x * x : to_y * y) / middle > 0.05;
+        }
+    }
+    return count;
+}
+
 void test_cracks() {
     for (const int kind : {0, 4, 8, 10, 11}) {
         const std::string name = "cracks of kind " + std::to_string(kind);
@@ -159,6 +175,7 @@ void test_cracks() {
         const size_t more = after.relief.corners.size() / 4 - before.relief.corners.size() / 4;
         check(more > 4 * 40 && more < 4 * 200, name + ": " + std::to_string(more) + " faces for four of them");
         check(has_only_stones(after.relief), name + ": in whole stones");
+        check(count_turned_away(after.relief) == count_turned_away(before.relief), name + ": and on their fronts only");
         check(count_holes(name, room, after.cells.grid, after.relief) == 0, name + ": through which one sees nothing");
     }
 }
@@ -468,6 +485,33 @@ void test_outline() {
     }
 }
 
+// But not around the ways to other rooms, where it would look like a frame of wire.
+void test_ways() {
+    constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kWide = 4;
+    for (const int kind : {0, 4, 9}) {
+        Room room = make_room(kind, false);
+        for (int along = kMiddle; along < kMiddle + kWide; along++) {
+            for (int deep = 0; deep < kRoof + kDeep; deep++) {
+                for (const Map map : {Map::kCeiling, Map::kWalls}) room.at(map, along, deep) = room.at(map, deep, along) = 0;
+            }
+        }
+        const Built built(room);
+        const Walls& walls = *built.relief.walls;
+        int ways = 0, pale = 0;
+        for (int row = 0; row < walls.height(); row++) {
+            for (int column = 0; column < walls.width(); column++) ways += walls.tile(column, row).way != Walls::kNoWay;
+        }
+        for (size_t i = 0; i + 3 < built.relief.corners.size(); i += 4) {
+            const Corner* quad = &built.relief.corners[i];
+            if (static_cast<int>(quad->colour >> 24) != kLit || quad->u < WallCourses::kPlain + WallCourses::kRoof) continue;
+            const float x = (quad[0].x + quad[1].x + quad[2].x + quad[3].x) / 4, y = (quad[0].y + quad[1].y + quad[2].y + quad[3].y) / 4;
+            pale += walls.tile(static_cast<int>(std::floor(x / kTile)) + kRim, static_cast<int>(std::floor(y / kTile)) + kRim).way != Walls::kNoWay;
+        }
+        check(ways > 2 * kWide, "a room of kind " + std::to_string(kind) + " has two ways out, on " + std::to_string(ways) + " tiles");
+        check(pale == 0, "and " + std::to_string(pale) + " pale edges along them");
+    }
+}
+
 // The pattern on them goes on at its other side, and makes them neither lighter nor darker on the whole (view/made_pictures.h).
 void test_worked_stone() {
     const Pixels grain = make_grain();
@@ -488,6 +532,50 @@ void test_worked_stone() {
     check(over < inside * 2 + kPatternSide, "its pattern goes on at the other side");
 }
 
+// A crack in a wall says that a bomb opens it. So only the game has any: no dark mark of ours is longer than a hole.
+void test_no_cracks() {
+    constexpr int kDark = 74, kHole = 16;  // as blue, and pixels of the pattern, four for one of the game
+    const Pixels grain = make_grain();
+    const auto is_dark = [&](int column, int row) { return grain.rgba[static_cast<size_t>((row * grain.width + 3 * kPatternSide + column) * 4 + 2)] < kDark; };
+    std::vector<uint8_t> seen(static_cast<size_t>(kPatternSide * kPatternSide));
+    int longest = 0, marks = 0;
+    for (int first = 0; first < kPatternSide * kPatternSide; first++) {
+        int left = kPatternSide, right = 0, top = kPatternSide, bottom = 0;
+        std::vector<int> open{first};
+        while (!open.empty()) {
+            const int at = open.back(), column = at % kPatternSide, row = at / kPatternSide;
+            open.pop_back();
+            if (seen[static_cast<size_t>(at)] || !is_dark(column, row)) continue;
+            seen[static_cast<size_t>(at)] = 1;
+            left = std::min(left, column), right = std::max(right, column), top = std::min(top, row), bottom = std::max(bottom, row);
+            for (int y = std::max(row - 1, 0); y <= std::min(row + 1, kPatternSide - 1); y++) {
+                for (int x = std::max(column - 1, 0); x <= std::min(column + 1, kPatternSide - 1); x++) open.push_back(y * kPatternSide + x);
+            }
+        }
+        if (right < left) continue;
+        marks++;
+        longest = std::max({longest, right - left + 1, bottom - top + 1});
+    }
+    check(marks > 50 && longest <= kHole, "of " + std::to_string(marks) + " dark marks on worked stone the longest has " + std::to_string(longest) + " pixels");
+}
+
+// The shader knows the bricks and pebbles that lie around a lower floor by their light (kOnStone in stone_shaders.h).
+void test_bricks_and_stones() {
+    constexpr float kLeast = 0.53f, kMost = 0.71f;
+    for (int kind = 0; kind < kWallKinds; kind++) {
+        if (!wall_style(kind, WallPart::kUpper).count) continue;
+        const Built built(make_room(kind, true));
+        int stones = 0, wrong = 0, bricks = 0;
+        for (const Corner& corner : built.relief.corners) {
+            if (corner.u < WallCourses::kPlain) continue;
+            const float lit = static_cast<float>(corner.colour >> 24) / 255;
+            const bool is_brick = lit > kLeast && lit < kMost, on_tops = corner.u - WallCourses::kPlain >= WallCourses::kRoof;
+            (is_brick ? on_tops ? bricks : wrong : stones)++;
+        }
+        check(stones > 1000 && bricks > 400 && wrong == 0, "of kind " + std::to_string(kind) + " " + std::to_string(wrong) + " corners look like those of bricks, " + std::to_string(bricks) + " are");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -504,6 +592,9 @@ int main() {
     test_boulders();
     test_pebbles();
     test_outline();
+    test_ways();
     test_worked_stone();
+    test_no_cracks();
+    test_bricks_and_stones();
     return result();
 }

@@ -237,13 +237,13 @@ void test_pieces() {
         Spot spot;
         const Solid& body = piece.parts[0];
         if (grows || !props.find_spot(left + (body.left + body.right) / 2.0, top + (body.top + body.front) / 2.0, false, spot)) continue;
-        const double least = piece.shape == ThingShape::kPlate ? 1.5 : 3;
+        const double least = piece.shape == ThingShape::kPlate || piece.shape == ThingShape::kGlobeStand ? 1.5 : 3;
         spots = spots && spot.step == piece.step && (body.is_card() ? spot.z == 0 : spot.z > least) && spot.order >= spot.foot;
     }
     check(whole && found > 45, "whole pieces of furniture are built at once");
     check(inside, "each of them shows only its own picture");
     check(feet, "and touches the floor");
-    check(spots && steps == 3, "what lies on one is as high as its top, and one walks over plates and two of the others");
+    check(spots && steps == 4, "what lies on one is as high as its top, and one walks over plates, stands and two of the others");
 }
 
 // A room has its furniture either way round. The other one is built as if one saw it in a mirror, with its picture.

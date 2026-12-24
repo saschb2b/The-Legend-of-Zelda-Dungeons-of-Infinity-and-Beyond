@@ -227,6 +227,36 @@ void test_careful() {
     check(choice.best() == Quality::kBest, "what the player wants counts all the same");
 }
 
+// Where the processor draws
+void test_no_chip() {
+    for (const char* name : {"Apple Software Renderer", "llvmpipe (LLVM 21.1.2, 256 bits)", "softpipe", "GDI Generic", "Google SwiftShader",
+                             "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+                             "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)"}) {
+        check(!has_graphics_chip(name), std::string(name) + " is no chip");
+    }
+    for (const char* name : {"", "Mali-G31", "Adreno (TM) 618", "Apple GPU", "AMD Radeon Pro 5300M OpenGL Engine", "Mesa Intel(R) Arc(tm) B390 (PTL)",
+                             "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Direct3D11 vs_5_0 ps_5_0, D3D11)"}) {
+        check(has_graphics_chip(name), std::string(name) + " is a chip, or may be one");
+    }
+    QualityChoice choice;
+    choice.do_without_chip();
+    choice.switch_on({});
+    choice.begin(2);
+    check(choice.best() == Quality::kSmallest, "without a chip it begins with the smallest");
+    show(choice, 0.0001);
+    check(choice.best() == Quality::kLight, "and takes nothing better than the light one by itself, however fast it is");
+    choice.begin(4);
+    check(choice.best() <= Quality::kLight, "also in another window");
+    choice.begin(4, 3);
+    show(choice, 0.0001);
+    check(choice.best() == Quality::kFull, "but what the player wants counts");
+    QualityChoice next;
+    next.do_without_chip();
+    next.switch_on({2, Quality::kFull, 2});
+    next.begin(2);
+    check(next.best() == Quality::kLight, "and what was found when there was a chip does not");
+}
+
 // Until the shaders of the better quality are there the pictures are drawn with the present one, and go on to be measured.
 void test_upgrade() {
     const auto draw = [](QualityChoice& choice, Quality quality, double seconds) {
@@ -284,6 +314,7 @@ int main() {
     test_weak_computer();
     test_own_choice();
     test_careful();
+    test_no_chip();
     test_upgrade();
     test_sizes();
     return result();

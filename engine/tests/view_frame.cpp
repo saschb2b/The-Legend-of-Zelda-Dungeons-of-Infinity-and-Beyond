@@ -290,6 +290,7 @@ bool Tour::open_game(const Given& given) {
         }
     }
     std::string error;
+    for (const char* const left : {"Users", "nova-menu.ini"}) files.remove(left, error);  // by the last tour, or this one would see another floor
     return files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(commands.data()), commands.size()}, error) || (printf("%s\n", error.c_str()), false);
 }
 

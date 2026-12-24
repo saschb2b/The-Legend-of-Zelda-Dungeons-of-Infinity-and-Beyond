@@ -134,9 +134,10 @@ void look_at(const std::string& name, const Room& room, int floor, uint32_t dice
         sums.wrong++;
     }
     std::vector<RoomFire> fires;
-    if (room.house) fires = find_fires(tiles, build_props(std::move(cells.props), tiles.columns, tiles.rows, tiles.x, tiles.y, false));
+    if (room.house) fires = find_fires(build_props(std::move(cells.props), tiles.columns, tiles.rows, tiles.x, tiles.y, false));
     sums.fires += static_cast<int>(fires.size());
-    if (room.house && sunny == 0 && fires.empty()) {
+    constexpr int kMines = 10;  // no window under ground, and the shop there has nothing that burns
+    if (room.house && floor != kMines && sunny == 0 && fires.empty()) {
         printf("%s: neither the sun nor a fire lights this house\n", name.c_str());
         sums.wrong++;
     }
@@ -147,7 +148,7 @@ void look_at(const std::string& name, const Room& room, int floor, uint32_t dice
         printf(" %s%s %.0f,%.0f,%.0f%s", window.is_above() ? "above" : kSides[window.side], window.drawn ? " drawn" : "", window.middle.x, window.middle.y, window.middle.z, window.sunny ? "" : " (sky)");
     }
     for (const RoomFire& fire : fires) {
-        constexpr const char* kNames[] = {"hearth", "stove", "hot plate", "forge", "candle", "lamp", "iron", "lava"};
+        constexpr const char* kNames[] = {"hearth", "stove", "hot plate", "forge", "candle", "iron", "lava"};
         printf(" %s %.0f,%.0f,%.0f", kNames[fire.kind], fire.x, fire.y, fire.z);
     }
     printf("\n");
