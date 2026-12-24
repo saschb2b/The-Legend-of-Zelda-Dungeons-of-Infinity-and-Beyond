@@ -1,9 +1,10 @@
 // Whether OpenGL ES 2 takes every shader of the HD-2D view in every quality, also on a graphics processor that can do no more than
 // it must. What a refused shader should draw is only missing in the picture, with a line in the log.
 //
-//   test_view_shaders [REFERENCE]
+//   test_view_shaders [REFERENCE] [old]
 //
-// REFERENCE is the folder that docs/TESTS.md describes. Without it one shader is left out, which holds one of the game's own.
+// REFERENCE is the folder that docs/TESTS.md describes. Without it one shader is left out, which holds one of the game's own. `old` does the same
+// with a normal OpenGL 2.1 that does not know the language of OpenGL ES, as on macOS (OpenGL::takes_es_shaders). Mesa plays it.
 #include <cstring>
 #include <set>
 #include <string>
@@ -13,7 +14,7 @@
 #include "draw/drawing.h"
 #include "draw_context.h"
 #include "system_checks.h"
-#include "view/backdrop.h"
+#include "view/heights.h"
 #include "view/kinds.h"
 #include "view/lighting.h"
 #include "view/matter.h"
@@ -21,7 +22,6 @@
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
-#include "view/sky_shaders.h"
 
 using namespace beyond;
 
@@ -278,16 +278,25 @@ void test_painted(Graphics& graphics, Quality quality) {
 // Those of the title's place alone, which have the same text in every quality or one of two.
 void test_place(Drawing& drawing) {
     const ShaderSet shaders(drawing.graphics);
-    Backdrop backdrop(drawing, shaders);
-    backdrop.shaders(Quality::kFull);
-    for (const char* const name : {"night", "night, small", "far mist", "far mist, small", "distant", "breaking clouds"}) test_shader(drawing.graphics, drawing.graphics.find_shader(name), name);
-    test_shader(drawing.graphics, drawing.graphics.add_shader("gleam", std::string(kPrecision) + kGleamVertex, std::string(kPrecision) + kGleamFragment), "gleam");
+    Heights heights(drawing, shaders, -1);
+    heights.shaders(Quality::kFull);
+    for (const char* const name : {"far castle", "storm", "storm, small", "bank of clouds", "bank of clouds, small"}) test_shader(drawing.graphics, drawing.graphics.find_shader(name), name);
 }
 
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (!test::open_context(64, 64)) return 1;
+    const bool is_old = count > 1 && std::strcmp(arguments[count - 1], "old") == 0;
+    if (is_old) {
+        count--;
+        setenv("MESA_GL_VERSION_OVERRIDE", "2.1", 1);
+        setenv("MESA_GLSL_VERSION_OVERRIDE", "120", 1);
+        setenv("MESA_EXTENSION_OVERRIDE", "-GL_ARB_ES2_compatibility", 1);
+    }
+    if (!test::open_context(64, 64, is_old)) return 1;
+    OpenGL open_gl;
+    check(!open_gl.load(test::find) && open_gl.takes_es_shaders != is_old, "it takes the language that is meant");
+    printf("OpenGL %s\n", reinterpret_cast<const char*>(open_gl.GetString(gl::kVersion)));
     std::string error;
     {
         Game game;

@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "app/first_page.h"
+#include "app/scene_fires.h"
 #include "app/screen.h"
 #include "app/shrink.h"
 #include "system/real_files.h"
@@ -23,7 +24,7 @@ using namespace beyond;
 
 namespace {
 
-constexpr Size kScene = {1456, 606}, kTitle = {1200, 546};
+constexpr Size kScene = {1440, 654}, kTitle = {1200, 546};
 
 bool holds(const Area& outer, const Area& inner) {
     return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -35,8 +36,11 @@ void check_layout(Size window, const Area& safe) {
     const float right = layout.scene_x + kScene.width * layout.scene_scale, bottom = layout.scene_y + kScene.height * layout.scene_scale;
     check(layout.scene_x <= 0 && layout.scene_y <= 0.01f && right >= static_cast<float>(window.width) - 0.5f && bottom >= static_cast<float>(window.height) - 0.5f,
           where + ": the picture covers the window");
-    const float gate = (layout.scene_x + 0.78f * kScene.width * layout.scene_scale) / static_cast<float>(window.width);
-    check(gate > 0.3f && gate < 0.85f, where + ": the gate is in sight");
+    for (const auto& fire : kSceneFires) {
+        const float x = (layout.scene_x + fire[0] * kScene.width * layout.scene_scale) / static_cast<float>(window.width);
+        const float y = (layout.scene_y + fire[1] * kScene.height * layout.scene_scale) / static_cast<float>(window.height);
+        check(x > 0.4f && x < 0.6f && y > 0.2f && y < 0.4f, where + ": the torches at the end of the way are in sight");
+    }
     check(holds(safe, layout.title), where + ": the name is in the safe part");
     check(holds(safe, layout.bar) && layout.bar.height >= 4, where + ": the bar too");
     const Area column = {layout.middle - layout.column / 2, layout.bar.y, layout.column, layout.bar.height};

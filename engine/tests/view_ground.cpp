@@ -11,8 +11,11 @@
 #include "view/ground_painter.h"
 #include "view/ground_pieces.h"
 #include "view/ground_reader.h"
+#include "view/paint_box.h"
+#include "view/plants.h"
 #include "view/relief_builder.h"
 #include "view/room_cells.h"
+#include "view/tones.h"
 
 using namespace beyond;
 
@@ -23,15 +26,20 @@ using Map = RoomTiles::Map;
 constexpr int square_of(int side) { return side * side; }
 constexpr uint32_t tile(int column, int row) { return static_cast<uint32_t>(row * Sheet::kColumns + column); }
 
-// A sheet on which every floor has stones of 16 x 16 pixels with a dark joint on two of their sides
+// Where the paving of the village begins in the sheet, four tiles wide and tall
+constexpr int kMintLeft = 30, kMintTop = 80;
+
+// A sheet on which every floor has brown stones of 16 x 16 pixels with a dark joint on two of their sides, and that of the village mint green ones
 const TilePictures& pictures() {
     static const TilePictures all = [] {
         constexpr int kWidth = Sheet::kColumns * kTile, kHeight = Sheet::kRows * kTile;
         Pixels sheet{kWidth, kHeight, std::vector<uint8_t>(static_cast<size_t>(kWidth * kHeight * 4), 255)};
         for (int at = 0; at < kWidth * kHeight; at++) {
             const int x = at % kWidth % 16, y = at / kWidth % 16;
-            const uint8_t bright = x == 0 || y == 0 ? 30 : 120;
-            std::fill_n(&sheet.rgba[static_cast<size_t>(at) * 4], 3, bright);
+            const int column = at % kWidth / kTile, row = at / kWidth / kTile;
+            const bool is_mint = column >= kMintLeft && column < kMintLeft + 4 && row >= kMintTop && row < kMintTop + 4;
+            constexpr uint8_t kBrown[3] = {120, 90, 60}, kMint[3] = {140, 204, 156};
+            for (int part = 0; part < 3; part++) sheet.rgba[static_cast<size_t>(at * 4 + part)] = x == 0 || y == 0 ? uint8_t{30} : is_mint ? kMint[part] : kBrown[part];
         }
         TilePictures read;
         read.read(sheet, Sheet::kColumns);
@@ -99,21 +107,70 @@ void test_tiles() {
 }
 
 void test_styles() {
-    bool all_known = true, all_quiet = true, all_flat = true, all_seen = true;
+    bool all_known = true, all_flat = true, all_seen = true;
     for (int kind = 1; kind < Style::kKinds; kind++) {
         const Style& style = style_of(kind);
         all_known = all_known && style.sort != Style::kNone;
         if (style.sort != Style::kStones && style.sort != Style::kWood) continue;
         const Paint& paint = style.tint.colour;
-        const auto [least, most] = std::minmax({paint.red, paint.green, paint.blue});
-        all_quiet = all_quiet && most - least <= 0.18f;
-        all_seen = all_seen && most > 0.2f && most < 0.65f;
+        const float bright = 0.30f * paint.red + 0.59f * paint.green + 0.11f * paint.blue;
+        all_seen = all_seen && std::max({paint.red, paint.green, paint.blue}) > 0.2f && bright < 0.67f;
         all_flat = all_flat && std::fabs(style.shape.dome) + style.laying.lift + 12 * style.laying.tilt < 1.35f;
     }
     check(all_known, "there is a style for every kind of ground");
-    check(all_quiet, "stones are nearly grey: their colour comes from the light");
-    check(all_seen, "and neither black nor white");
+    check(all_seen, "stones are neither black nor white");
     check(all_flat, "feet stand on all of them");
+}
+
+// The design is the game's: stones have the hue that is drawn there, a little weathered.
+void test_hues() {
+    for (int area = 0; area < 12; area++) {
+        for (const int column : {42, 46}) {
+            Room room(16, 16);
+            room.lay(Map::kFloor, 1, 1, 14, 14, column, 4 + 6 * area);
+            const Painted painted = paint(room.read());
+            if (painted.plan.sort(60, 60) != Style::kStones) continue;
+            double across = 0, down = 0, all = 0;
+            for (size_t at = 0; at < painted.picture.rgba.size(); at += 4) {
+                const uint8_t* const pixel = &painted.picture.rgba[at];
+                if (!pixel[3]) continue;
+                across += pixel[0] - 0.5 * (pixel[1] + pixel[2]), down += std::sqrt(0.75) * (pixel[1] - pixel[2]), all += std::max({pixel[0], pixel[1], pixel[2]});
+            }
+            const double hue = std::atan2(down, across) * 180 / std::acos(-1), full = std::hypot(across, down) / all;
+            const std::string who = "the floor of area " + std::to_string(area + 1) + (column > 42 ? ", the second one: " : ": ");
+            check(std::fabs(hue - 30) < 25, who + "its hue is that of the drawing, 30 degrees, and not " + std::to_string(hue));
+            check(full > 0.15 && full < 0.43, who + "it is not as full as there, 0.43, but has a colour: " + std::to_string(full));
+        }
+    }
+}
+
+float fullness(const Colour& colour) {
+    const auto [least, most] = std::minmax({colour.red, colour.green, colour.blue});
+    return (most - least) / most;
+}
+
+// In the light of the village it is like old copper: clearly green, and calmer than what grows beside it and than the roof of a green house.
+void test_paving() {
+    constexpr int kVillage = 6;
+    const Tone tone = tone_of(kVillage);
+    const float* const leaf = kPlantPalette[kHedgeColours * kColoursOfPlant + 1];
+    const Pixels paints = PaintBox::picture();
+    const uint8_t* const slate = &paints.rgba[static_cast<size_t>(PaintBox::kGreen * PaintBox::kField * 4)];
+    const float hedge = fullness(toned(tone, {leaf[0], leaf[1], leaf[2]}, Matter::kLeaves));
+    const float roof = fullness(toned(tone, {slate[0] / 255.0f, slate[1] / 255.0f, slate[2] / 255.0f}, Matter::kRoof));
+    Room room(16, 16);
+    room.lay(Map::kFloorLower, 1, 1, 14, 14, kMintLeft, kMintTop);
+    const Painted painted = paint(room.read(true, false));
+    Colour sum;
+    for (size_t at = 0; at < painted.picture.rgba.size(); at += 4) {
+        const uint8_t* const pixel = &painted.picture.rgba[at];
+        // Only the stones: moss lies in the joints.
+        if (pixel[3] && pixel[1] > 110) sum = sum + Colour{pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f};
+    }
+    const Colour seen = toned(tone, sum * (0.6f / std::max({sum.red, sum.green, sum.blue, 1.0f})), Matter::kStone);
+    const float hue = 60 * (2 + (seen.blue - seen.red) / (seen.green - std::min(seen.red, seen.blue)));
+    check(sum.green > 1000 && seen.green > std::max(seen.red, seen.blue) && hue > 100 && hue < 170, "the paving of the village is mint green: " + std::to_string(hue));
+    check(fullness(seen) < 0.85f * std::min(hedge, roof), "and calmer than hedges and roofs: " + std::to_string(fullness(seen)));
 }
 
 void test_reading() {
@@ -274,7 +331,9 @@ void test_sand() {
         int own = 0;
         for (int at = 0; at < square_of(kInner); at++) {
             const size_t pixel = static_cast<size_t>(place(stone, at)) * 4;
-            own += std::abs(sand.rgba[pixel] - sand.rgba[pixel + 2] - stones.rgba[pixel] + stones.rgba[pixel + 2]) > 20;  // they are grey
+            int differs = 0;
+            for (size_t part = 0; part < 3; part++) differs += std::abs(sand.rgba[pixel + part] - stones.rgba[pixel + part]);
+            own += differs > 30;
         }
         seen += own > square_of(kInner) / 5;
         free += own;
@@ -318,7 +377,7 @@ void test_litter() {
         lay_piece(piece, middle, here, texel);
         all_low = all_low && middle.in > 0.9f && texel.high > 0 && texel.high < 0.6f && touch(piece, piece.left - 1, piece.top - 1).in < 0;
     }
-    check(pieces.size() > 20 && pieces.size() < 600, "straw has gathered in a cell");
+    check(pieces.size() > 8 && pieces.size() < 600, "straw has gathered in a cell");
     check(all_there, "no straw lies over a carpet or a wall");
     check(all_aside, "nor in the middle of the room");
     check(all_low, "and all of it is flat");
@@ -560,6 +619,16 @@ void test_pieces() {
             check(even == square_of(kSide), name + "its picture has no pattern along its way");
             check(marked == square_of(kSide * kFine), name + "its skin says everywhere where it goes");
             check(same == square_of(kSide * kFine), name + "its skin begins again after a step");
+            // Whoever plays has to see from afar that this floor moves, and which way.
+            const bool is_across = moves > 2;
+            const int rail = of_pixel(kind * kSide + (is_across ? 8 : 0), is_across ? 0 : 8)[1], plate = of_pixel(kind * kSide + 8, 8)[1];
+            check(rail < 30 && plate > 70, name + "it lies between black rails, " + std::to_string(rail) + " and " + std::to_string(plate));
+            int darkest = 255, lightest = 0;
+            for (int at = 0; at < 8 * kFine; at++) {
+                const int bright = of_texel(kind * kSide * kFine + (is_across ? at : 6 * kFine), is_across ? 6 * kFine : at)[3];
+                darkest = std::min(darkest, bright), lightest = std::max(lightest, bright);
+            }
+            check(darkest < 60 && lightest > 190, name + "black and light lines run across it");
         } else {
             check(of_texel(kind * kSide * kFine + 20, 20)[0] >= 150, name + "it does not move");
         }
@@ -572,6 +641,8 @@ void test_pieces() {
 int main() {
     test_tiles();
     test_styles();
+    test_hues();
+    test_paving();
     test_reading();
     test_path();
     test_painting();

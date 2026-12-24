@@ -32,10 +32,11 @@ const char* name_of(ThingShape shape) {
     return kNames[static_cast<int>(shape)];
 }
 
-// One can look between their spikes, wheels and legs.
+// One can look between their spikes, gems, wheels and legs.
 bool has_gaps(ThingShape shape) {
     switch (shape) {
         case ThingShape::kSpikes:
+        case ThingShape::kGemRock:
         case ThingShape::kCartAlong:
         case ThingShape::kCartAlongShaken:
         case ThingShape::kCartAcross:
@@ -185,7 +186,8 @@ void test_body(const Form& form, int detail) {
     const Picture picture(faces.seen);
     check(picture.covered() > form.width * form.rows() * 25 * 2 / 5, who + "it fills its picture");
     if (!has_gaps(form.shape)) check_same(picture.holes(), 0, who + "one cannot look through it");
-    check(picture.wrong(0.6) * 100 < picture.covered(), who + "what is behind is drawn before, not in " + std::to_string(picture.wrong(0.6)) + " of " + std::to_string(picture.covered()));
+    const int most = form.shape == ThingShape::kGemRock ? 3 : 1;  // of a hundred. Its stones have grown into each other
+    check(picture.wrong(0.6) * 100 < picture.covered() * most, who + "what is behind is drawn before, not in " + std::to_string(picture.wrong(0.6)) + " of " + std::to_string(picture.covered()));
 }
 
 void test_forms() {
@@ -219,17 +221,48 @@ void test_spike_block() {
     for (const Form& form : kFormTable) {
         if (form.shape != ThingShape::kSpikes) continue;
         const ShapeFaces faces = make(form, kFineShapes);
-        // The box shows another pixel of the picture than the rest.
+        // What is on the box rises above its lid.
         const auto changes = [](const std::vector<Corner>& corners, bool is_box) {
             int count = 0;
             for (size_t i = 0; i < corners.size(); i += 4) {
-                const bool was = std::exchange(is_box, corners[i].u < 5);
+                const bool was = std::exchange(is_box, std::max({corners[i].z, corners[i + 1].z, corners[i + 2].z, corners[i + 3].z}) < 5.3f);
                 count += was != is_box;
             }
             return count;
         };
         check_same(changes(faces.seen, true), 1, "the spikes of a block are drawn after its box");
         check_same(changes(faces.mirrored, false), 1, "and before it in a mirror below");
+        // Its spikes show the white pixel of its frame. They are thin, and each has a side in the light and one that is not.
+        size_t lit = 0, dark = 0, count = 0;
+        for (size_t i = 0; i < faces.seen.size(); i += 4) {
+            const Corner &tip = faces.seen[i], &foot = faces.seen[i + 2], &beside = faces.seen[i + 3];
+            if (std::hypot(tip.x - faces.seen[i + 1].x, tip.y - faces.seen[i + 1].y) > 0.001 || std::hypot(tip.x - foot.x, tip.y - foot.y) < 3) continue;
+            const uint32_t light = foot.colour >> 16 & 255;
+            check(std::hypot(foot.x - beside.x, foot.y - beside.y) < 1.5, "a spike of a block is thin");
+            count++, lit += light > 240, dark += light < 100;
+        }
+        check(count >= 24 && lit >= 12 && dark >= 12 && lit + dark == count, "each has a side in the light and one in the shade, not " + std::to_string(lit) + " and " + std::to_string(dark));
+    }
+}
+
+// The game draws some the other way round.
+void test_mirrored() {
+    for (const Form& form : kFormTable) {
+        if (form.shape != ThingShape::kGemRock && form.shape != ThingShape::kKeyBlock) continue;
+        SolidPlace place;
+        place.rows = form.rows();
+        place.mirrored = form.width;
+        ShapeFaces mirrored;
+        add_shape(form.shape, place, kFineShapes, mirrored, form.frame);
+        const ShapeFaces usual = make(form, kFineShapes);
+        bool is_mirrored = mirrored.seen.size() == usual.seen.size();
+        for (size_t i = 0; is_mirrored && i < usual.seen.size(); i++) {
+            const Corner &one = usual.seen[i], &other = mirrored.seen[i];
+            const auto same = [](double a, double b) { return std::fabs(a - b) < 0.02; };
+            is_mirrored = same(one.x + other.x, form.width) && same(one.u + other.u, form.width) && same(one.y, other.y) && same(one.z, other.z) &&
+                same(way(one.colour, 0), -way(other.colour, 0)) && same(way(one.colour, 1), way(other.colour, 1));
+        }
+        check(is_mirrored, std::string(name_of(form.shape)) + " can be the other way round");
     }
 }
 
@@ -321,6 +354,7 @@ int main() {
     test_forms();
     test_chests();
     test_spike_block();
+    test_mirrored();
     test_carts();
     test_rollers();
     test_place();

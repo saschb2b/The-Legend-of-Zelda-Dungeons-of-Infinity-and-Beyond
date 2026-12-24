@@ -26,7 +26,7 @@ void check(bool right, const std::string& what) {
 using Stones = RampartStones;
 
 std::vector<Area> parts() {
-    std::vector<Area> parts{Stones::kFront, Stones::kSide, Stones::kTower, Stones::kWalk, Stones::kFloor, Stones::kButtress};
+    std::vector<Area> parts{Stones::kFront, Stones::kSide, Stones::kTower, Stones::kWalk, Stones::kFloor, Stones::kButtress, Stones::kBreach};
     for (int kind = 0; kind < Stones::kMerlons; kind++) {
         for (Area area : {Stones::kMerlon, Stones::kMerlonTop}) {
             area.x += kind * Stones::kNextMerlon;
@@ -164,10 +164,35 @@ void test_wall() {
         if (one.round) check(std::fabs(one.x - kLeft - kCorner * kTile) < 24 && std::fabs(one.y - kTop - kSouth * kTile) < 24, "the tower stands at the corner");
     }
     check(towers == 1 && props.raised.size() > 6, "there is one tower, and there are battlements");
+    const Props::Raised& hull = props.hull;
+    const bool holds = std::all_of(props.raised.begin(), props.raised.end(), [&](const Props::Raised& one) {
+        return std::fabs(one.x - hull.x) + one.wide < hull.wide + 0.01 && std::fabs(one.y - hull.y) + one.deep < hull.deep + 0.01 && one.high <= hull.high;
+    });
+    check(holds && hull.deep < (kSouth - kNorth + 8) * kTile, "one hull is around all of them, and not around the whole room");
 
     const Props few = build(false);
     const Props::Range fewer = few.between(Props::kOnUpper, -1e9, 1e9);
     check(fewer.count < range.count && fewer.count > range.count / 2, "without water it has the same shape");
+}
+
+// The place that gives way is there once more with a hole. That is only drawn when somebody has blown it open.
+void test_breach() {
+    const Props props = build();
+    const Props::Range range = props.between(Props::kBreach, -1e9, 1e9);
+    constexpr double kDoor = 168;  // where the middle of the game's door is in its room
+    double west = 1e9, east = -1e9, south = -1e9, highest = 0;
+    for (size_t i = range.first * 4; i < (range.first + range.count) * 4; i++) {
+        const Corner& corner = props.corners[i];
+        west = std::min(west, corner.x - kLeft);
+        east = std::max(east, corner.x - kLeft);
+        south = std::max(south, corner.y - kTop - kNorth * kTile);
+        highest = std::max(highest, static_cast<double>(corner.z));
+    }
+    check(range.count > 20 && range.count < 100, "a hole and some stones, of " + std::to_string(range.count) + " faces");
+    check(west > kDoor - 32 && east < kDoor + 32 && south < 16, "they are only where the wall gives way");
+    check(highest > kRampartHigh / 2 && highest < kRampartHigh, "and its coping stays");
+    const Props::Range whole = props.between(Props::kOnUpper, -1e9, 1e9);
+    check(whole.first + whole.count <= range.first || range.first + range.count <= whole.first, "the whole wall does not have them");
 }
 
 void test_places() {
@@ -184,6 +209,7 @@ int main() {
     test_stones();
     test_threads();
     test_wall();
+    test_breach();
     test_places();
     std::printf("%d checks, %d wrong\n", checks, wrong);
     return wrong ? 1 : 0;

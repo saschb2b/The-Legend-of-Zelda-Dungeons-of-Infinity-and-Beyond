@@ -474,6 +474,10 @@ int main(int count, char** arguments) {
         failures.check(has_additions(ours) && has_additions(theirs) && !has_additions(now), "has_additions");
         failures.check(load(original, new_pack, now, error) && is_complete(now) && has_additions(now), "the additions of today: " + error);
         failures.check(load_game(original, now, error) && !has_additions(now), "the original");
+        const size_t before = now.sprites.size() + now.audio.size() + now.objects.size() + now.shaders.size();
+        size_t calls = 0;
+        failures.check(add_additions({new_pack.data(), new_pack.size()}, now, error, [&] { calls++; }) &&
+                       calls >= now.sprites.size() + now.audio.size() + now.objects.size() + now.shaders.size() - before, "somebody can go on after each addition");
         test_mistakes(original, failures);
         test_every_line(original, new_pack, failures);
         test_random_changes(original, new_pack, 1000, failures);

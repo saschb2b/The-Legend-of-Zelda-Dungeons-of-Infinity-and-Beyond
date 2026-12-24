@@ -6,7 +6,9 @@
 #include <string>
 
 #include "view/carvings.h"
+#include "view/paint_box.h"
 #include "view/pieces.h"
+#include "view/props.h"
 #include "view_bodies.h"
 
 using namespace beyond;
@@ -17,10 +19,14 @@ namespace {
 bool is_of_village(int kind) { return kind == 5 || kind == 9; }
 constexpr int kSewers = 4, kFirstRow = 4, kRowsOfKind = 6, kFirstColumn = 116, kWide = 4;
 
-// Whether all pixels that it shows are of its own drawing, which is so many pixels large.
-bool shows_own(const Corners& corners, float wide, float tall) {
+// Whether all pixels that it shows are of its own drawing, which is so many pixels large, or tones of the walls around it (paint_box.h).
+bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     constexpr float kPlain = static_cast<float>(Modeller::kPlain);
-    return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) { return corner.u >= 0 && corner.u < wide && corner.v >= kPlain && corner.v < kPlain + tall; });
+    const float walls = static_cast<float>(Props::kOnCanvas) + static_cast<float>(PaintBox::of_wall(std::max(kind, 0), 0) * PaintBox::kField);
+    return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) {
+        if (kind >= 0 && corner.u >= walls && corner.u < walls + static_cast<float>(kTones * PaintBox::kField)) return true;
+        return corner.u >= 0 && corner.u < wide && corner.v >= kPlain && corner.v < kPlain + tall;
+    });
 }
 
 // How high a body is at a place: its faces have four corners each, row by row.
@@ -50,7 +56,7 @@ void test_furniture() {
             const Corners fine = build(true, model);
             // It may lean over its tiles by its round edges, and by nothing more.
             all.add(fine, build(false, model), {{-0.9, -0.5, -4}, {32.9, 33.3, 30}});
-            own = own && shows_own(fine, 32, 32);
+            own = own && shows_own(fine, 32, 32, kind);
         }
     }
     all.tell("the furniture of dungeons", 2400);
@@ -72,7 +78,7 @@ void test_pillars() {
             const Corners fine = build(true, model);
             // The horns of knights end a little below the tops of walls.
             all.add(fine, build(false, model), {{-1.2, 15, -0.1}, {17.2, 33, 33}});
-            own = own && shows_own(fine, 16, 32);
+            own = own && shows_own(fine, 16, 32, kind);
             for (const double x : {0.2, 15.8}) {
                 for (const double y : {16.2, 31.8}) covered = covered && height_at(fine, x, y) > 0;
             }
@@ -97,7 +103,7 @@ void test_murals() {
             const Corners fine = build(true, model);
             // Its lower edge ends above the floor, and it stands out no further than a light does.
             all.add(fine, build(false, model), {{-2.2, -0.5, -6}, {34.2, 26, 10.1}});
-            own = own && shows_own(fine, 32, 24);
+            own = own && shows_own(fine, 32, 24, kind);
         }
     }
     all.tell("what hangs on walls", 2000);
@@ -112,7 +118,7 @@ void test_great_things() {
     for (const int style : {0, 1}) {
         const Corners fine = build(true, find_great_mural_model(style));
         murals.add(fine, build(false, find_great_mural_model(style)), {{-0.5, -0.5, -4}, {64.5, 25.5, 12}});
-        own = own && shows_own(fine, 64, 24);
+        own = own && shows_own(fine, 64, 24, 11);
     }
     murals.tell("the large carvings of the fortress", 3600);
     for (const auto& [column, row, high] : {std::array<int, 3>{32, 0, 13}, {36, 0, 13}, {134, 84, 11}}) {
@@ -121,7 +127,7 @@ void test_great_things() {
         if (!model) continue;
         const Corners fine = build(true, model);
         blocks.add(fine, build(false, model), {{-0.5, -0.5, -0.1}, {32.5, 32.5, 17.4}});
-        own = own && shows_own(fine, 32, 32);
+        own = own && shows_own(fine, 32, 32, 11);
         for (const double x : {7.0, 25.0}) flat = flat && std::abs(height_at(fine, x, 24) - high) < 1.2;
     }
     blocks.tell("large blocks", 2400);

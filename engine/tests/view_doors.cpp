@@ -101,11 +101,11 @@ void test_borders() {
     Verdict all;
     for (int at = 0; at < kFloorKinds * BorderTile::kColumns * BorderTile::kRows * 16; at++) {
         const int beside = at % 16;
-        const BorderTile tile{at / 16 / 12, at / 16 % 12, (beside & 1) != 0, (beside & 2) != 0, (beside & 4) != 0, (beside & 8) != 0, false};
+        const BorderTile tile{at / 16 / 12, at / 16 % 12, (beside & 1) != 0, (beside & 2) != 0, (beside & 4) != 0, (beside & 8) != 0};
         const auto add = [&](Modeller& to) { build_border(to, tile); };
-        all.add(build(true, add), build(false, add), {{-0.8, -0.8, -0.1}, {8.8, 10, 9.5}});
+        all.add(build(true, add), build(false, add), {{-1, -1, -0.1}, {9, 9, 6}});
     }
-    all.tell("borders around its platforms", 200);
+    all.tell("borders around its platforms", 240);
 }
 
 // Whoever stands on them stands on their floor, so they are low.

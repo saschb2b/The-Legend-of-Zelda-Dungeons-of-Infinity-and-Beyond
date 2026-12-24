@@ -1,9 +1,11 @@
-// The small games on the screens of the arcade (view/arcade_scenes.h).
+// The small games on the screens of the arcade (view/arcade_scenes.h), and its carpet (view/arcade_carpet.h).
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "system_checks.h"
+#include "view/arcade_carpet.h"
 #include "view/arcade_scenes.h"
 
 using namespace beyond;
@@ -165,6 +167,50 @@ void test_places() {
     check(is_within, "all of them lie on it");
 }
 
+// A row of the carpet, from its left edge on, for wool of one colour
+std::vector<GroundTexel> sewn(ArcadeCarpet& carpet, int fine, int row, int texels) {
+    constexpr int kEdge = 40;  // where its pattern begins in the room
+    std::vector<GroundTexel> all;
+    carpet.begin_row(kEdge * fine + row);
+    for (int x = 0; x < texels; x++) {
+        GroundPlace here;
+        here.x = kEdge * fine + x;
+        GroundTexel texel;
+        texel.paint(0x302858, 1);
+        carpet.sew(here, texel);
+        all.push_back(texel);
+    }
+    return all;
+}
+
+// The hall has many squares of the same pattern, and nobody may see where one ends.
+void test_carpet() {
+    constexpr int kSquare = 128;
+    for (const int fine : {1, 2, 4}) {
+        ArcadeCarpet carpet(fine);
+        const int size = kSquare * fine;
+        std::vector<GroundTexel> above = sewn(carpet, fine, size - 1, 2 * size);
+        const std::vector<GroundTexel> first = sewn(carpet, fine, 0, 2 * size);
+        float aside = 0, across_edge = 0, down_edge = 0, glow = 0;  // the largest steps from one texel to the next
+        bool fits = true;
+        const auto step = [](const GroundTexel& a, const GroundTexel& b) { return std::fabs(a.red - b.red) + std::fabs(a.green - b.green) + std::fabs(a.blue - b.blue); };
+        for (int x = 0; x < 2 * size; x++) down_edge = std::max(down_edge, step(above[static_cast<size_t>(x)], first[static_cast<size_t>(x)]));
+        for (int row = 0; row < size; row++) {
+            const std::vector<GroundTexel> all = sewn(carpet, fine, row, 2 * size), below = sewn(carpet, fine, row + size, 1);
+            fits = fits && step(all[0], all[static_cast<size_t>(size)]) == 0 && step(all[0], below[0]) == 0;
+            for (int x = 1; x < size; x++) {
+                aside = std::max(aside, step(all[static_cast<size_t>(x - 1)], all[static_cast<size_t>(x)]));
+                glow += all[static_cast<size_t>(x)].glow / static_cast<float>(size * size);
+            }
+            across_edge = std::max(across_edge, step(all[static_cast<size_t>(size - 1)], all[static_cast<size_t>(size)]));
+        }
+        const std::string name = "the carpet with " + std::to_string(fine) + " texels in a pixel";
+        check(fits, name + " comes again after " + std::to_string(kSquare) + " pixels");
+        check(across_edge <= aside && down_edge <= aside, name + " has no seam");
+        check(glow > 0.02f && glow < 0.20f, name + " glows in some places: " + std::to_string(glow));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -173,5 +219,6 @@ int main() {
     test_dance();
     test_names();
     test_places();
+    test_carpet();
     return result();
 }
