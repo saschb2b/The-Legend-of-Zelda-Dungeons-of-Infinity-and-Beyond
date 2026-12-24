@@ -39,7 +39,7 @@ The host suite uses temporary synthetic archives and needs no game files or thir
 
 The compiler can exit successfully after a script exception. The build requires completion markers and an output file, then reloads the result for structural checks. The original game's audio alignment warning requires the CLI's verbose flag. The patch pins serialization to the older runner's format and verifies that the FUNC chunk includes a locals-table count. The tool can otherwise misidentify the empty upstream table as newer alignment padding and produce a file that crashes at startup.
 
-`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. Branch and pull-request CI builds source and runs the device suite in gmRunner. Version-tag CI also checks the release delta and installer. Before publishing a tag, run `python3 build.py --check-release --runtime-tests` locally. The build job uploads only `.build/build-report.json`. Stable tags also produce the [signed Android installer](#android-signing-in-github-actions). CI never uploads full games, runtimes, saves, or instrumented builds.
+`--check-release` requires the checked-in delta to reconstruct exactly the bytes from the clean source build. CI builds source and runs the device suite in gmRunner. The build job uploads only `.build/build-report.json`. CI never uploads full games, saves, or instrumented builds. What it does for a tag is part of the [release procedure](#release-procedure).
 
 ## Running the game on this PC
 
@@ -88,26 +88,7 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 ### GitHub Pages
 
-The Website workflow tests changes to the site on pull requests. A push to `main` or a manual run on `main` builds and publishes the site through the `github-pages` environment. No signing secrets or release tag are needed. GitHub Pages must use GitHub Actions as its source.
-
-With Docker, Emscripten 6.0.10, CMake, Python 3.11+, Node 22+ and Chrome available, reproduce the checks in a clean checkout.
-
-```sh
-python3 -m platforms.web.build .build/pages-player
-python3 -m platforms.switch
-python3 -m platforms.web.site
-python3 portable.py web --upstream-zip .build/port.zip --output .build/web-game
-node tests/portable/web.cjs
-google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/portable/touch.html" | grep 'data-result="passed"'
-```
-
-Upload only `.build/pages`. The site builder stages an explicit list of assets, the desktop patch launcher, the WebAssembly player and Switch launcher with corresponding source and notices, and a compressed patch. The original ZIP, extracted game and Python reference export stay outside this directory.
-
-The player downloads two parts from the pinned PortMaster source commit because the release ZIP redirect does not allow cross-origin fetches. Update the source alongside any upstream version change. The check verifies browser access headers, compares both paths against the reference export and tests damaged input. The Chrome check exercises input switching, short taps, diagonals, multiple fingers and interrupted touches.
-
-In a fresh browser profile, record startup in the Performance panel. The page should repaint throughout the download, patch and first room. Test both the JSPI player and the Asyncify fallback in a browser without JSPI. Check a second launch with the original download cached, then launch the installed web app offline. Confirm it opens directly with its saves. Test touch vibration and controller rumble separately. Losing health, a shield block, a filled large chest and a boss crystal should pulse. Walking, ordinary sword swings and empty chests should stay silent. Verify the Audio preview and zero setting.
-
-On a phone, verify fullscreen entry from Start game, exit and re-entry from the corners button, and normal play when fullscreen is unavailable. Try moving and swinging together. Check the translucent controls in landscape, rotate to portrait and verify that the entire game is above the controls. Press a key while moving and check that movement stops. Tap to restore the controls. Connect a controller, press a button so the browser can detect it and check that the controls stay hidden until disconnection.
+The Website workflow puts the home page of `main` and the browser version of the newest release together ([platforms/site.py](../platforms/site.py)) and publishes both through the `github-pages` environment. It is only started by hand, after a release, so nothing that is merged into `main` reaches players before one. On another branch it builds the site and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
 ### Android app
 
@@ -119,11 +100,7 @@ The debug key stays in that folder. For an authorized release build, use `--keys
 
 ### Android signing in GitHub Actions
 
-On a new stable `vX.Y.Z` tag push, **Patch checks** runs `android-release` after the host and build jobs pass. The commit must be on `main` and the tag must match the installer manifest. Pull requests, branch pushes, prerelease tags and manual checks skip signing.
-
-The job prepares an unsigned release build before the signing step receives the two repository secrets. `ANDROID_KEYSTORE_BASE64` holds the base64-encoded PKCS12 keystore with alias `beyond`. `ANDROID_KEYSTORE_PASSWORD` unlocks the keystore and key. Keep a separate backup. A missing or invalid secret fails the job. The temporary keystore is removed on exit.
-
-After signature verification, the `android-installer-vX.Y.Z` Actions artifact holds only `doi-beyond-installer.apk` and `doi-beyond-installer.apk.sha256` for 14 days. The job has read-only repository permissions and leaves GitHub Releases and catalog listings unchanged.
+Phones only take an update that has the signature of the version before. The `release` job of **Patch checks** makes it with two secrets of the repository, which no other step sees. `ANDROID_KEYSTORE_BASE64` holds the base64-encoded PKCS12 keystore with alias `beyond`, `ANDROID_KEYSTORE_PASSWORD` unlocks the keystore and key. Keep a separate backup. [platforms/apk/sign.sh](../platforms/apk/sign.sh) knows the certificate and refuses any other key, so a wrong secret fails the job. Pull requests, pushes to branches, prerelease tags and manual checks never sign.
 
 ## Device suite
 
@@ -276,24 +253,11 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
 
 ## Release procedure
 
-1. Review the Unreleased changes, choose the increment using the policy above, and run unit tests, `python3 build.py --runtime-tests` and `python3 tools/patch/doi.py test`.
-2. Run the device suite on a 4:3 device (Nova) and a 16:9 device (Flip 2) and inspect any failures. Complete the physical-control and visual checks above.
-3. Create the delta and patch-only installer with an unused version and output filename:
+`python3 platforms/build.py TARGET --version X.Y.Z` makes the file for one platform in `dist/`, on a Mac also `macos`. The same source gives the same file. The names stay as they are, because older versions and links look for them. Its own checks refuse a package for handhelds with more than 8 MiB, or 32 MiB unpacked: versions up to 2.2.4 would not install it.
 
-   ```sh
-   read -r -p 'New patch version (without v): ' release_version
-   python3 -m venv .build/patchenv
-   .build/patchenv/bin/pip install -r requirements-build.txt
-   .build/patchenv/bin/python package_release.py \
-     --original-game .build/game.droid \
-     --patched-game .build/patched.droid \
-     --version "$release_version" \
-     --output "dist/Dungeons-of-Infinity-and-Beyond-v${release_version}-Patch-Installer.zip"
-   python3 build.py --check-release --runtime-tests
-   ```
-
-4. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link.
-5. Commit the source, tests, binary delta, manifest, and changelog together in one [pull request](../AGENTS.md#pull-requests-and-merging). Arm it once publication is authorized, because the browser player uses the new patch once it is on `main`. Tag the merge commit after the GitHub checks pass.
-6. Publish the matching changelog section, installer ZIP, and SHA-256 checksum. Never attach `.droid`, `.port`, `.build/`, test reports containing device data, or upstream downloads.
-
-`package_release.py` writes a fixed allowlist of installer files with stable ZIP timestamps. It verifies binary-patch reconstruction and refuses an existing output filename. `installer/manifest.json` records the original game, patched game, delta, and upstream archive hashes.
+1. Review the Unreleased changes and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
+2. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link, in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
+3. Tag the merge commit `vX.Y.Z` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-vX.Y.Z` for 14 days. Nothing is published.
+4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
+5. Publish the GitHub release by hand with the matching changelog section and all files of the artifact. Handhelds and PCs find it from then on.
+6. Run the Website workflow by hand on `main`. It builds the browser version of the new release and puts it online.

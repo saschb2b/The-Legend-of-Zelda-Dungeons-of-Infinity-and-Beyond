@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -v
-      - run: for file in installer/*.sh Beyond.sh Beyond.command; do bash -n "$file" || exit 1; done
+      - run: for file in installer/*.sh Beyond.sh Beyond.command platforms/*/*.sh tests/platforms/*.sh; do bash -n "$file" || exit 1; done
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - run: python build.py --runtime-tests ${{ startsWith(github.ref, 'refs/tags/v') && '--check-release' || '' }}
+      - run: python build.py --runtime-tests
       - name: Check portable patch and opening dungeon
         run: |
           sudo apt-get update
@@ -80,18 +80,129 @@ jobs:
         if: steps.engine.outputs.changed
         run: python3 engine/tools/small_tests.py .build/engine
 
-  # The one check main's ruleset requires, so an armed pull request waits for all of these jobs.
-  # It always runs, because GitHub counts a skipped check as passed.
+  # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag vX.Y.Z, 0.0.0 for any other change of
+  # them, otherwise nothing.
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        run: |
+          if [ "$RELEASE" = true ]; then
+            git merge-base --is-ancestor HEAD origin/main || { echo '::error::A release has to be on main'; exit 1; }
+            grep -qF "## [${GITHUB_REF_NAME#v}]" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
+            echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/workflows/ci.yml; then
+            echo number=0.0.0 >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          RELEASE: ${{ github.event.created && github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+
+  packages:
+    needs: version
+    if: needs.version.outputs.number
+    runs-on: ${{ matrix.target == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android, handheld, linux, macos, web, windows]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python platforms/build.py "$TARGET" --version "$VERSION"
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.version.outputs.number }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.target }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 1 # only for the jobs after this one, nobody should play these
+
+  # Each package starts where its players have it. With an OpenGL it also loads the original from PortMaster, plays into the first field
+  # and brings itself up to date. The machines with Windows have none that is new enough, and on those with macOS it may be missing.
+  start:
+    needs: [version, packages]
+    if: ${{ !cancelled() && needs.version.outputs.number }} # also when the package of another system could not be made
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: handheld, machine: ubuntu-24.04-arm, play: true}
+          - {target: linux, machine: ubuntu-24.04, play: true}
+          - {target: macos, machine: macos-15}
+          - {target: web, machine: ubuntu-24.04}
+          - {target: windows, machine: windows-2025}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: dist
+      - name: Get what draws, and the SDL2 that handhelds have themselves
+        if: matrix.play
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
+      - name: Start it
+        if: matrix.target != 'web'
+        run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" ${PLAY:+--play --update}
+        env:
+          PLAY: ${{ matrix.play }}
+          VERSION: ${{ needs.version.outputs.number }}
+      - name: Play it on the Mac
+        if: matrix.target == 'macos'
+        continue-on-error: true
+        run: python tests/platforms/start.py dist/*.zip play --play
+      - name: Start it in Chrome
+        if: matrix.target == 'web'
+        run: node tests/platforms/browser.mjs dist/web - start 960x540@1 1 0
+        env:
+          ANGLE: swiftshader
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always() && matrix.target != 'windows'
+        with:
+          name: pictures-${{ matrix.target }}
+          path: |
+            start/*.png
+            play/*.png
+            play/**/log.txt
+          retention-days: 7
+
+  # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
+  # a skipped check as passed. Here only jobs are skipped for which there is nothing to do.
   gate:
     name: CI gate
     if: always()
-    needs: [unit, build, engine]
+    needs: [unit, build, engine, version, packages, start]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: test "$RESULTS" = 'success success success'
+      - run: for result in $RESULTS; do [ "$result" = success ] || [ "$result" = skipped ] || exit 1; done
         env:
-          RESULTS: ${{ needs.unit.result }} ${{ needs.build.result }} ${{ needs.engine.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
 
   android-check:
     if: github.event_name == 'push' && github.ref_type == 'branch'
@@ -113,55 +224,33 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  android-release:
-    needs: [unit, build]
-    if: >-
-      github.event_name == 'push' && github.event.created &&
-      startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+  # The files of a release, for the one who makes it by hand (docs/TESTING.md). Only the step that signs the app sees the key.
+  release:
+    needs: [unit, engine, version, packages, start]
+    if: github.event.created && github.ref_type == 'tag' && !contains(github.ref_name, '-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Install the pinned Android NDK
-        run: bash platforms/android/ndk.sh
-      - name: Prepare the tagged Android app
-        run: |
-          git merge-base --is-ancestor HEAD origin/main || {
-            echo "::error::The release commit must be on main"
-            exit 1
-          }
-          python3 -m platforms.android.build --platform android-36.1 --prepare-release "$GITHUB_REF_NAME"
-      - name: Sign the game
-        working-directory: .build/android
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+      - name: Sign the app for Android
+        run: PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" sh platforms/apk/sign.sh packages/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - name: Put the files together and compare them with their checksums
         run: |
-          set -euo pipefail
-          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
-          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
-          umask 077
-          key=$(mktemp "$RUNNER_TEMP/beyond.XXXXXXXX.p12")
-          trap 'rm -f -- "$key"' EXIT
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key"
-          unset ANDROID_KEYSTORE_BASE64
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
-            --ks "$key" --ks-key-alias beyond --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --out doi-beyond-installer.apk doi-beyond-installer-unsigned.apk
-      - name: Verify the signature and generate the checksum
-        working-directory: .build/android
-        run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs doi-beyond-installer.apk
-          sha256sum doi-beyond-installer.apk > doi-beyond-installer.apk.sha256
+          mkdir release
+          mv packages/{android,handheld,linux,macos,windows}/* release
+          cd release
+          sha256sum --check ./*.sha256
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: android-installer-${{ github.ref_name }}
-          path: |
-            .build/android/doi-beyond-installer.apk
-            .build/android/doi-beyond-installer.apk.sha256
-          include-hidden-files: true
+          name: release-${{ github.ref_name }}
+          path: release
           if-no-files-found: error
           retention-days: 14

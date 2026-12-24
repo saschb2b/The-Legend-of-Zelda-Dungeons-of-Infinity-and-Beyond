@@ -195,7 +195,7 @@ The last column is for you. No program sees that something is ugly.
 | `game/*` | `build` `names` `same` `tour` `rules` | Every page and message that the change touches, with and without the view |
 | `src/*` `assets/*` `installer/*` `build.py` `tests/build/*` `tests/device/*` `tools/patch/*` | `patch` | What docs/PATCH.md asks for on a device |
 | `*.sh` | `shell` | |
-| `web/*` `platforms/*` | | The package that it is for (key `platforms`), or the site. GitHub's Website build is not part of `CI gate` |
+| `web/*` `platforms/*` | | The package that it is for (key `platforms`), or the site |
 
 `diff` and `python` always run. `same` says whether the view leaves the game alone, also with fingers on a phone: 0 wrong is the only good answer. `twice` takes the same pictures two times, and one pixel that differs is a mistake (key `mistakes`). `gallery` takes every room of the game, lays today's areas below those from before the change, names an area whose colours have moved away from what the direction wants, and with `tell` the things that are now harder to see than in the flat view, or easier. `cases` compares with the recordings and is left out where these are missing.
 
@@ -244,7 +244,9 @@ Preserve these decisions unless the requested change explicitly revises them. Lo
 
 Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip 2 with 1920x1080 are the devices for reference, weaker ones with 640x480 the measure for cost.
 
-- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py handheld|linux|windows` makes these packages in Docker. No release uses them yet.
+- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py android|handheld|linux|web|windows --version X.Y.Z` makes these packages in Docker, on a Mac also `macos`. CI makes all of them for every change of the engine, the game or the packages, and starts each one on its system. They are what a release has.
+- **Trials for real devices:** with `--trial` it makes them with another name, another folder and other saves than the game that players have, into `dist/trial/` with a README ([platforms/trial.md](../platforms/trial.md)) that says how each one gets to its device and what to look at there. `python3 platforms/serve.py` brings the one for the browser to phones in the same network.
+- `tests/platforms/` tests what decides in the packages. The scripts beside the tests are started by hand and leave pictures to look at. `start.py` plays the package of the system in front of you and lets it bring itself up to date, `android.sh`, `browser.mjs`, `handheld.sh` and `windows.sh` one in an emulator, Chrome, an emulated ARM processor and Wine. `android_update.sh`, `browser_update.mjs` and `handheld_update.py` begin with version 2.2.4 and the saves of a player, bring it up to date as that player does, and look whether the adventure goes on. Run the one for your platform when you change how something is installed, updated or saved.
 - [docs/PLATFORMS.md](PLATFORMS.md) describes what players have today: the patch with another player for it.
 - **Screens to look at** when something is about sizes and edges:
 
@@ -261,8 +263,6 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 ## Release: what players get
 
-A release is made only when the owner has approved it. That includes the pull request that carries it: the browser player uses a new patch as soon as it is on `main`.
+A release is made only when the owner has approved it. Its tag starts it, step by step in [TESTING.md](TESTING.md#release-procedure). What is merged into `main` reaches nobody before that, not even the home page.
 
-Today releases come from the patch, step by step in [TESTING.md](TESTING.md#release-procedure), with the rules in [PATCH.md](PATCH.md#releases-and-documentation). The first release with the new engine takes its place. What that needs is not decided here: ask the owner, do not prepare it on your own.
-
-Whoever changes something that players will notice writes it under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md), in their words. What only the new engine has is not in any release yet, so it does not belong there before one comes from it.
+Whoever changes something that players will notice writes it under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md), in their words.

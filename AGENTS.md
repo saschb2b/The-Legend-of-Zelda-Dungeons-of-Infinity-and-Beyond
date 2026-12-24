@@ -4,7 +4,7 @@ Dungeons of Infinity and Beyond is a dungeon game with a new dungeon in every ru
 
 Where it goes is written in [docs/DIRECTION.md](docs/DIRECTION.md): what the owner loves, what they refused and when something is finished. Decide by it, and by its examples when it is silent. What comes first: all areas are one world, each is a place of its own, and nothing in it looks as if it does not belong.
 
-Until the first release with this engine, releases and the website come from the patch in `src/`. Whoever works on `src/`, `installer/` or `assets/`, on a device or on a release reads [docs/PATCH.md](docs/PATCH.md).
+Up to version 2.2.4 releases came from the patch in `src/`. Whoever works on `src/`, `installer/` or `assets/` or on a device reads [docs/PATCH.md](docs/PATCH.md). A release follows [docs/TESTING.md](docs/TESTING.md#release-procedure).
 
 ## How to work
 
@@ -38,14 +38,14 @@ gh pr merge NUMBER --auto --merge --match-head-commit SHA
 
 GitHub then merges it into `main` as soon as `CI gate` passes, and deletes the branch. The ruleset `main CI gate` requires that check, so no commit reaches `main` without it.
 
-- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one. Arm its pull request only once publication is authorized, because the browser player uses the new patch once it is on `main`.
+- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits until publication is authorized.
 - Branch from `origin/main`. Open the pull request as a draft while work remains, because an armed one merges on its first green run.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Keep the description short: what changes, **See it** for anything visible, **Checked** with what actually ran, and what remains open. Close issues with `Fixes #17`.
 - See it shows whole frames, before and after, at both screen sizes where they differ. Put them on the orphan branch `pr-media` under `prs/BRANCH/`, from a detached worktree in `.build/`, and link them by commit. The key `pull` shows how.
 - A later push keeps the pull request armed and waits for its new checks. Fix a failed check on the branch.
 - Merge `origin/main` into the branch only for a conflict or for something it needs. Never rebase or force-push.
-- The Website build is not part of the gate. Look at it yourself when a change touches the site.
+- Merging puts nothing on the website. That is done by hand after a release.
 - Watch the pull request until it merges, then delete the local branch. If the merge breaks `main`, fix it forward at once.
 
 An agent that works on a part of something larger brings it into the common branch that its brief names, and opens no pull request of its own (skill `parts`).
