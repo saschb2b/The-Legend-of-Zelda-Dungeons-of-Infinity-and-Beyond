@@ -14,6 +14,7 @@ All scripts of both packages run unchanged. GitHub is github.py, there is no net
 programs start here: the new one on an emulated processor, and in the place of the old one a script asks its updater for what a player
 would choose. Needs Docker and half an hour.
 """
+import contextlib
 import hashlib
 import os
 import re
@@ -121,11 +122,13 @@ class Handheld:
         reader = threading.Thread(target=lambda: said.extend(iter(process.stdout.readline, '')))
         reader.start()
         if off:
-            while process.poll() is None and not self.pid():
+            pid = 0
+            while process.poll() is None and not pid:
                 time.sleep(0.05)
-            pid = self.pid()
-            if off(said, process):
-                os.kill(pid, signal.SIGKILL)  # the first process of the container, so all of them end at once
+                pid = self.pid()
+            if off(said, process) and pid:
+                with contextlib.suppress(ProcessLookupError):  # it can end by itself in this very moment
+                    os.kill(pid, signal.SIGKILL)  # the first process of the container, so all of them end at once
         process.wait()
         reader.join()
         with (self.out / 'starts.txt').open('a') as file:
