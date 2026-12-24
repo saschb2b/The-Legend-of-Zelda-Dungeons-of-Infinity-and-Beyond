@@ -96,12 +96,24 @@ Cover find_cover(const RoomModels& rooms, const RoomModel& room, double x, doubl
     return cover;
 }
 
+// Whether the way from there to the eye stays beside a body until it is as high as that. This is seen without any division.
+bool is_beside(const Props::Raised& body, const TiltedCamera::Way& eye, const Cover& cover) {
+    const double up = static_cast<double>(eye.z) - cover.z, high = static_cast<double>(body.high) - cover.z;
+    const auto passes = [&](double from, double way, double size) {
+        return (from > size && (from - size) * up > -way * high) || (from < -size && (-size - from) * up > way * high);
+    };
+    return up > 0 && high > 0 &&
+           (passes(cover.x - body.x, static_cast<double>(eye.x) - cover.x, body.wide) ||
+            passes(cover.y - body.y, static_cast<double>(eye.y) - cover.y, body.round ? body.wide : body.deep));
+}
+
 }  // namespace
 
 Cover cover_at(const RoomModels& rooms, double x, double y, const TiltedCamera::Way& eye) {
     const RoomModel* const room = rooms.room_at(x, y);
     if (!room) return {};
     Cover cover = find_cover(rooms, *room, x, y);
+    if (is_beside(room->props.hull, eye, cover)) return cover;
     for (const Props::Raised& body : room->props.raised) meet(body, eye, cover);
     return cover;
 }
@@ -115,7 +127,9 @@ void meet(const Props::Raised& body, const TiltedCamera::Way& eye, Cover& cover)
         cover.level = cover.level && !(body.round && std::hypot(x, y) < body.wide);
         return;
     }
+    if (is_beside(body, eye, cover)) return;  // as most of a hundred merlons
     const double across = static_cast<double>(eye.x) - cover.x, down = static_cast<double>(eye.y) - cover.y;
+    const double high = static_cast<double>(body.high) - cover.z, up = static_cast<double>(eye.z) - cover.z;
     double enters = 0, leaves = std::numeric_limits<double>::infinity();
     if (body.round) {
         const double far = across * across + down * down, half = (x * across + y * down) / far, rest = half * half - (x * x + y * y - body.wide * body.wide) / far;
@@ -134,7 +148,7 @@ void meet(const Props::Raised& body, const TiltedCamera::Way& eye, Cover& cover)
             leaves = std::min(leaves, std::max(one, other));
         }
     }
-    const double over = (body.high - cover.z) / (static_cast<double>(eye.z) - cover.z);  // there it is as high as that
+    const double over = high / up;  // there it is as high as that
     if (leaves <= 0 || enters >= leaves || enters >= over) return;
     const float part = static_cast<float>(std::min(leaves, over));
     cover = {Cover::kStone, cover.x + (eye.x - cover.x) * part, cover.y + (eye.y - cover.y) * part, cover.z + (eye.z - cover.z) * part};

@@ -22,6 +22,8 @@ public:
     float eye() const { return eye_; }            // how much one sees: 1 when one is used to the dark
     float calm() const { return calm_; }          // how much of the moon is there again. None as long as there is another light in the sky
     int strokes() const { return strokes_; }      // so many there have been. Every one comes from elsewhere
+    float aside() const { return aside_of(strokes_); }  // In the sky over the castle the last one is there, from -1 in the west to 1,
+    float next_aside() const { return aside_of(strokes_ + 1); }  // and there the next one will be
 
     // How far the clouds are open: below -2 nothing of the moon comes through, above 2 all of it. `time` counts the pictures as in the
     // shaders, where it begins anew after 100000.
@@ -35,6 +37,7 @@ public:
     static float moon(float x, float y, float time, float sky);
 
 private:
+    static float aside_of(int stroke);
     float flash_ = 0, glow_ = 0, eye_ = 1, calm_ = 1;
     int strokes_ = 0;
     int since_ = -1;  // pictures since the end of the last stroke, 0 in one, -1 before the first

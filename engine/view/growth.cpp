@@ -24,6 +24,8 @@ constexpr Growing kGrowing[] = {
     {7, 2, kGrowsPetalStump}, {8, 2, kGrowsPart}, {7, 3, kGrowsPart}, {8, 3, kGrowsPart},
     {35, 76, kGrowsStone}, {39, 76, kGrowsStone}, {35, 77, kGrowsPebble}, {39, 77, kGrowsPebble},
 };
+// Tufts and flowers are two by two tiles each. Those without a picture say nothing about the ground.
+constexpr uint32_t kTuftsLeft = 112, kTuftsRight = 120, kTuftsTop = 2, kTuftsBottom = 4;
 // The edges of a path. Its middle is the tile at 90, 78, below the uppermost one. The path of the village lies in the same way around 37, 78.
 constexpr int kPathColumn = 37, kPathRow = 78, kToVillage = 90 - kPathColumn;
 struct Edge {
@@ -91,7 +93,9 @@ uint8_t growth_of(uint32_t tile) {
 uint32_t ground_below(uint32_t tile) {
     const uint8_t grows = growth_of(tile);
     if (grows == kGrowsStone || grows == kGrowsPebble) return kPathRow * Sheet::kColumns + kPathColumn;
-    return grows != kGrowsNothing && grows < kGrowsEdge ? 0 : tile;
+    const uint32_t number = tile & kTileNumber, column = number % Sheet::kColumns, row = number / Sheet::kColumns;
+    const bool is_tuft = column >= kTuftsLeft && column < kTuftsRight && row >= kTuftsTop && row < kTuftsBottom;
+    return is_tuft || (grows != kGrowsNothing && grows < kGrowsEdge) ? 0 : tile;
 }
 
 const GrowthLine* line_of(uint8_t grows) {

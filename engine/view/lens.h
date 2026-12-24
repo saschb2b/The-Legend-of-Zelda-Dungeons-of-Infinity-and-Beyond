@@ -32,6 +32,9 @@ public:
         const Stage& stage;
         int64_t time;
         double blur;  // how strong, from 0 to 1
+        // For a camera that looks far over the land (valley.h): the light of the air before that
+        Colour air = {};
+        float glow = 1, behind = -1;  // how much of the light around lamps can be seen that are further back than this row of the land
     };
     // Draws into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);

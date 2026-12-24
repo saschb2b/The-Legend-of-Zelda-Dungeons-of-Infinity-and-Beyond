@@ -268,7 +268,7 @@ void make_grain(Pixels& picture, int part) {
     if (part == 0) picture = empty_picture(4 * kSide);
     if (part < kMatterParts) {
         const auto [kind, steep, tone] = kMatters[part];
-        add_matter(picture, part, FineStructures(kSquare, 0, {kind}), kind, steep, tone);
+        add_matter(picture, part, FineStructures(kSquare, 0), kind, steep, tone);
     } else if (part < kMatterParts + kTurfParts) {
         add_turf(picture, part - kMatterParts);
     } else if (part < kGrainParts - 1) {

@@ -7,7 +7,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 #include <vector>
 
 namespace beyond {
@@ -32,22 +31,22 @@ public:
     struct Texel {
         float high = 0, tone = 1;
     };
-    // Of so many texels a side. `margin` more lie around it, so that a cell at its edge has them, too. With a list there are only those kinds.
-    FineStructures(int side, int margin, std::initializer_list<Kind> only = {});
-    // The one in this column and row of the square. The next one in the row follows it, that below is `stride` further on.
+    // Of so many texels a side. `margin` more lie around it, so that a cell at its edge has them, too.
+    FineStructures(int side, int margin) : side_(side), margin_(margin) {}
+    // The one in this column and row of the square. The next one in the row follows it, that below is `stride` further on. A kind is worked out
+    // when somebody asks for it for the first time, which takes a while.
     const Texel* at(Kind kind, int column, int row) const {
+        if (texels_[kind].empty()) make(kind);
         return &texels_[kind][static_cast<size_t>((column + margin_) * stride() + row + margin_)];
     }
     int stride() const { return side_ + 2 * margin_; }
     static Kind of(uint8_t hand);  // skin_hands.h
 
 private:
-    template <typename Make>
-    void fill(Kind kind, Make&& make);
+    void make(Kind wanted) const;
 
     const int side_, margin_;
-    const std::vector<Kind> only_;
-    std::vector<Texel> texels_[kKinds];
+    mutable std::vector<Texel> texels_[kKinds];
 };
 
 }  // namespace beyond

@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/kept_floor.h"
 #include "view/shader_tools.h"
+#include "view/valley.h"
 
 namespace beyond {
 
@@ -50,10 +52,23 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     if (is_staged && from.stage.spot.blur > 0) {
         softer = soften(soften(canvases_[kSoft], kSofterAcross, ShaderSet::kSoftDown, 1.4f), kSofter, ShaderSet::kSoftDown, 1.4f);
     }
-    graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : ShaderSet::kLens]);
+    const bool is_far = !is_staged && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
+    graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
     if (is_staged) put_stage(from, softer);
+    if (is_far) {
+        put(graphics_, "Rows", from.camera.rows().at);
+        put(graphics_, "Before", {from.air.red, from.air.green, from.air.blue, static_cast<float>(from.camera.low())});
+        // What stands before the castle's wall is nearer than this row, and what lies behind the land further away (Heights::mark). Between them are
+        // the soft edges of crowns that rise over the wall.
+        const double middle = from.camera.x + from.camera.width() / 2, high = from.camera.height();
+        const double first = from.camera.project(middle, from.camera.north(), 0).y / high - 0.025, wall = from.camera.project(middle, KeptFloor::kEastLine, 0).y / high - 0.005;
+        put(graphics_, "Clear", {static_cast<float>(Valley::clear_to(from.camera)), static_cast<float>(1 / Valley::kHazy), static_cast<float>(first),
+                                 static_cast<float>(1 / std::max(wall - first, 0.01))});
+    }
     put(graphics_, "Focus", {static_cast<float>(first_), static_cast<float>(last_), 0.30f, static_cast<float>(from.blur * 1.15)});
+    constexpr float kFrame = 0.55f;
     put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
+    put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
     put(graphics_, "Darker", mood.darker);
     put(graphics_, "Brighter", mood.brighter + mood.darker * -1);
     // Without fog between the trees a little of it lies over all of them.
@@ -100,9 +115,9 @@ void Lens::put_stage(const Sources& from, int softer) {
     const Stage& stage = from.stage;
     const Spotlight& spot = stage.spot;
     const TiltedCamera::Point at = from.camera.project(spot.at.x, spot.at.y, spot.at.z);
-    constexpr float kAll = static_cast<float>(TiltedCamera::kWidth), kHigh = static_cast<float>(TiltedCamera::kHeight);
+    constexpr float kBroad = static_cast<float>(TiltedCamera::kWidth), kHigh = static_cast<float>(TiltedCamera::kHeight);
     const float reach = std::max(spot.reach * static_cast<float>(at.size), 1.0f), veil = static_cast<float>(at.size) / reach;
-    put(graphics_, "Spot", {static_cast<float>(at.x) / kAll, static_cast<float>(at.y) / kHigh, kAll / reach, kHigh / (reach * spot.high)});
+    put(graphics_, "Spot", {static_cast<float>(at.x) / kBroad, static_cast<float>(at.y) / kHigh, kBroad / reach, kHigh / (reach * spot.high)});
     put(graphics_, "Outside", {spot.outside.red, spot.outside.green, spot.outside.blue, spot.edge});
     put(graphics_, "Beside", {spot.blur, spot.grey, spot.warm});
     put(graphics_, "Veil", {stage.veil.colour.red, stage.veil.colour.green, stage.veil.colour.blue, stage.veil.much});
@@ -123,8 +138,10 @@ void Lens::use_air(const Sources& from) {
     for (int i = 0; i < Lamps::kMost; i++) {
         const Lamp& lamp = from.lighting.lamps().at(i);
         const TiltedCamera::Point at = from.camera.project(lamp.x, lamp.y, lamp.z);
+        // From far away one sees how it lights the mist around it, and close by not so much.
+        const float low = lamp.flame ? static_cast<float>(from.camera.low()) * (1 - 0.7f * part_of(static_cast<float>(at.size), 0.5f, 1.5f)) : 0, size = 0.75f + 0.75f * low;
         const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height,
-                               1 / (lamp.reach * 0.75f * static_cast<float>(at.size) * per_height), lamp.halo * mood.halo};
+                               1 / (lamp.reach * size * static_cast<float>(at.size) * per_height), lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1)};
         const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum()};
         std::copy_n(halo, 4, halos + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);

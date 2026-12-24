@@ -56,7 +56,8 @@ Pixels PaintBox::picture() {
     picture.height = kHeight;
     for (int at = 0; at < kWidth * kHeight; at++) {
         const int which = at % kWidth / kField;
-        const uint32_t colour = which < kTops ? kColoursThere[which] : top_of(which - kTops);
+        const int tone = which - kWalls;
+        const uint32_t colour = tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : kColoursThere[which];
         for (const int shift : {16, 8, 0}) picture.rgba.push_back(static_cast<uint8_t>(colour >> shift & 255));
         picture.rgba.push_back(255);
     }
@@ -76,8 +77,15 @@ void PaintBox::lay() const {
 }
 
 Modeller::Paint painted(PaintBox::Colour colour, Matter::Kind matter, double light, double foot, uint8_t flags) {
-    constexpr double kMiddle = PaintBox::kField / 2;
+    constexpr double kMiddle = PaintBox::kField / 2 + 0.5;
     return {static_cast<double>(Props::kOnCanvas) + colour * PaintBox::kField + kMiddle, Atlas::kPaints + kMiddle, matter, light, foot, flags};
+}
+
+Modeller::Paint wall_paint(int kind, int tone, double light) {
+    constexpr double kSmooth = 0.25;
+    Modeller::Paint paint = painted(PaintBox::of_wall(kind, tone), Matter::kStone, light);
+    if (wall_roughness(kind) < 1) paint.row -= kSmooth;
+    return paint;
 }
 
 }  // namespace beyond

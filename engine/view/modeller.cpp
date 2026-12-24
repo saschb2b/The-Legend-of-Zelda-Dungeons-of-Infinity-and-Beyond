@@ -114,13 +114,13 @@ void Modeller::put(const Edge (&around)[4], const Paint& paint) {
     for (const int i : kOrder) {
         const Edge& edge = around[i];
         const Vector at = space_.place(edge.at);
-        double column = std::floor(paint.column) + 0.5, row = std::floor(paint.row) + 0.5;
+        // A colour of the paint box (paint_box.h) lies where it lies, whatever picture the model has.
+        const bool boxed = paint.column >= static_cast<double>(Props::kOnCanvas);
+        double column = boxed ? paint.column : std::floor(paint.column) + 0.5, row = boxed ? paint.row : std::floor(paint.row) + 0.5;
         if (shows) {
             column = std::clamp(edge.column, picture_.left + kInset, picture_.right - kInset);
             row = std::clamp(edge.row, picture_.top + kInset, picture_.bottom - kInset);
         }
-        // A colour of the paint box (paint_box.h) lies where it lies, whatever picture the model has.
-        const bool boxed = paint.column >= static_cast<double>(Props::kOnCanvas);
         const double u = boxed ? column : space_.u + space_.right_u * column + space_.down_u * row, v = boxed ? row : space_.v + space_.right_v * column + space_.down_v * row;
         to_.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
                        body_colour(edge.facing.x, edge.facing.y, 255 * light_of(edge, paint), paint.matter | paint.flags), static_cast<float>(u),

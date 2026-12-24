@@ -24,6 +24,8 @@ public:
     bool is_small() const { return is_small_; }                   // whether they become small texels (skin_texture.h)
     int count() const { return static_cast<int>(cells_.size()); }
     void forget();  // all but the squares
+    // Takes over what another one of the same kind has, as long as this one has nothing.
+    void learn(const SkinStore& other);
 
     // The number of the one with this drawing in a column and row of the pattern. If nobody has asked for it before, `patch` is to be filled in.
     int find(uint64_t drawing, int column, int row, SkinPainter::Patch*& patch);

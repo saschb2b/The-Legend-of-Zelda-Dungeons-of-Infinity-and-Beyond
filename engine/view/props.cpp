@@ -99,6 +99,19 @@ const Piece* Props::piece_at(int plane, int column, int row, int& left, int& top
     return nullptr;
 }
 
+void Props::raise(const Raised& body) {
+    const Raised before = raised.empty() ? body : hull;
+    const auto join = [](double at, double size, double other_at, double other_size, double& middle, double& half) {
+        const double from = std::min(at - size, other_at - other_size), to = std::max(at + size, other_at + other_size);
+        middle = (from + to) / 2;
+        half = (to - from) / 2;
+    };
+    join(before.x, before.wide, body.x, body.wide, hull.x, hull.wide);
+    join(before.y, before.deep, body.y, body.deep, hull.y, hull.deep);
+    hull.high = std::max(before.high, body.high);
+    raised.push_back(body);
+}
+
 // Of a top over the floor that carries it, at a place on that floor.
 double Props::height_of_top(const PropCell& cell, double at_x, double at_y) const {
     if (!cell.rampart) return cell.prop.rows * kTile * kPropRise;

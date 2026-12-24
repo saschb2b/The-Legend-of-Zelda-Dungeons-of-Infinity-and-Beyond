@@ -25,13 +25,14 @@ float strength_of(float x, float y, float time, float own) {
 
 }  // namespace
 
-Torches::Torches(World& world, const RoomModels& rooms) : world_(world), rooms_(rooms), gate_(find_object(world.game, "oCastleWallDoor")) {}
+Torches::Torches(World& world, const RoomModels& rooms) : rooms_(rooms), gate_(find_object(world.game, "oCastleWallDoor")) {}
 
 void Torches::update(bool there, float time) {
     torches_.clear();
-    const Instance* const gate = there && gate_ >= 0 ? world_.first(gate_) : nullptr;
+    const Instance* const gate = there ? rooms_.level().first(gate_) : nullptr;
     if (!gate) return;
-    constexpr double kMiddle = 16, kApart = 29, kDown = 13;  // from its corner in the flat picture
+    constexpr double kMiddle = 16, kApart = 25, kDown = 13;  // from its corner in the flat picture
+    constexpr double kUp = 25;  // so much higher they hang on the wall, so that one sees them past the trees before it
     for (const double side : {-kApart, kApart}) {
         const double x = gate->x + kMiddle + side, y = gate->y + kDown;
         Spot wall;
@@ -39,7 +40,7 @@ void Torches::update(bool there, float time) {
         Torch torch;
         torch.x = static_cast<float>(x);
         torch.y = static_cast<float>(wall.y) + 1.5f;
-        torch.z = static_cast<float>(wall.z + (wall.foot - y) * kPropRise);
+        torch.z = static_cast<float>(wall.z + (wall.foot - y) * kPropRise + kUp);
         torch.blow = Wind::gust(torch.x, torch.y, time);
         torch.strength = strength_of(torch.x, torch.y, time, static_cast<float>(side) + 40);
         torches_.push_back(torch);

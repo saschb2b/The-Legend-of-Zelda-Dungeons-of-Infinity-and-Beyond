@@ -138,8 +138,8 @@ std::vector<WallCourses::Knot> WallCourses::outline(const Run& run) const {
     };
     for (int number = 0; number < style.count; number++) {
         const WallCourse& course = style.courses[number];
-        if (course.cut.shape == StoneCut::kHanging || course.high <= course.low) continue;
-        const double lower = run.lower + (run.upper - run.lower) * course.low, upper = run.lower + (run.upper - run.lower) * course.high;
+        if (hangs(course.cut.shape) || course.high <= course.low) continue;
+        const double lower = run.risen(course.low), upper = run.risen(course.high);
         const double edge = run.lean * (upper - course.ledge * (upper - lower)) - course.out;
         if (!steps) add_knot(run.lean * lower - course.out, lower);
         else if (!knots.empty()) add_knot(edge, lower);
@@ -161,7 +161,7 @@ void WallCourses::add_patch(const Run& run, const std::vector<Knot>& knots, cons
             const Mark& mark = part[std::min(at, part.size() - 1)];
             const double risen = (mark.way - low.way) / far;
             const Node node{mark.along, low.back + (high.back - low.back) * risen, low.z + (high.z - low.z) * risen, normal, open};
-            corners.push_back(corner(run, stone, node, false, true));
+            corners.push_back(corner(run, stone.front, stone.lit, node, true));
         };
         for (size_t at = 1; at + 1 < part.size(); at += 2) {
             for (const size_t which : {size_t{0}, at, at + 1, at + 2}) add_corner(which);
@@ -203,7 +203,7 @@ void WallCourses::add_cracks(const Run& run, double from, double to, std::vector
             }
         };
         Stone edge, groove;
-        edge.front = colour_of(run, begins + kTile / 2.0, 3);
+        edge.front = colour_of(run, begins + kTile / 2.0, 2);
         groove.front = colour_of(run, begins + kTile / 2.0, 1);
         groove.lit = 0.5;
         add_lines(0.9, 0.4, edge, 0.95);

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "view/chance.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
 
@@ -371,7 +372,7 @@ Pixels Mason::work() {
     for (const Relievo* piece : {&sides_, &ledge_}) {
         for (int y = -kMargin; y < piece->height() + kMargin; y++) add_row(*piece, std::clamp(y, 0, piece->height() - 1));
     }
-    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, style_.grown > 0 ? style_.growth : style_.top};
+    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, wall_colour(number_ % kKinds, kTones - 1)};
     for (int which = 0; which < WallStones::kColours; which++) {
         const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
         for (int i = 0; i < 3; i++) {

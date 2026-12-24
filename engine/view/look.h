@@ -41,6 +41,11 @@ struct Frame {
     int floor = 0;                     // of the game, whose plants have a green of their own
 };
 
+// The same for the shaders of pictures that are drawn before there is any frame: the colours of the plants of a floor of the game, and those of an
+// area, with how much of them each matter takes on.
+void put_plant_colours(Graphics& graphics, int floor);
+void put_tone(Graphics& graphics, const Tone& tone);
+
 // Sets these values of the present shader, as far as it has them.
 class Look {
 public:
@@ -51,7 +56,7 @@ public:
     // The same for a thing. The game's own pictures are dark where it is dark, but a chest is painted by this view, so it has to be told.
     float hidden(const Stand& stand) const;
     void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
-    void put_tone(const Tone& tone) const;                        // the colours of its area, and how much of them each matter takes on. put_room does that, too,
+    void put_tone(const Tone& tone) const { beyond::put_tone(graphics_, tone); }  // the colours of its area. put_room does that, too,
     void put_sunlight(const Lighting::Room& room) const;          // and how light falls in there
     void put_back() const;                                        // what is behind all rooms
     void put_ways(const RoomModel& room) const;                   // what moves through the main light there

@@ -2,7 +2,7 @@
 // theirs (structure.h).
 //
 // In the best qualities a belt has its pattern in the skin alone, and the shader of the floor moves that, as smoothly as the screen can show
-// it. In the lighter ones the picture has it and moves by whole pixels, like the game's own.
+// it. In the lighter ones the picture has it and moves by whole pixels, like the game's own, and the skin only says that it keeps its colours.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ public:
 
     // On a flat picture, whose view shows the coordinates of the room.
     void lay(const FloorPiece& piece) const;
-    // The same place on the canvas with the skins. False if there is none, and the picture has everything.
+    // The same place on the canvas with the skins. False if there are none.
     bool draw_skin(int kind, const Rectangle& part) const;
 
 private:
@@ -35,6 +35,7 @@ private:
 
     Graphics& graphics_;
     int pictures_ = 0, skins_ = 0;         // textures
+    bool is_full_ = false;
 };
 
 }  // namespace beyond

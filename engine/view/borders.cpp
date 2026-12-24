@@ -7,6 +7,7 @@
 #include "view/carvings.h"
 #include "view/cells.h"
 #include "view/chance.h"
+#include "view/paint_box.h"
 #include "view/solids.h"
 
 namespace beyond {
@@ -16,7 +17,7 @@ namespace {
 using Paint = Modeller::Paint;
 
 struct Kind {
-    bool waves;  // or a row of long lozenges between two bars
+    bool waves;  // or a cord that is wound of two strands, between two rims
     Matter::Kind matter, inlay;
     int step = 0;  // the row with the paler stone in the drawing of its steps
 };
@@ -29,6 +30,7 @@ constexpr Kind kBorderKinds[kFloorKinds] = {
 
 struct Tones {
     Paint dark, mid, light, inlay;
+    Paint rim;
 };
 // The drawings of all kinds are two, in other colours. Their right column is the left one mirrored.
 Tones tones_of(const Kind& kind, int place, double quiet) {
@@ -41,49 +43,90 @@ Tones tones_of(const Kind& kind, int place, double quiet) {
     if (kind.waves) {
         const Paint light = between ? paint(2, 1, kind.matter) : paint(2, 3, kind.matter);
         return {dark, between ? paint(0, below ? 2 : 3, kind.matter) : paint(5, below ? 2 : 4, kind.matter), light,
-                between ? paint(0, below ? 2 : 3, kind.inlay) : paint(5, below ? 2 : 4, kind.inlay)};
+                between ? paint(0, below ? 2 : 3, kind.inlay) : paint(5, below ? 2 : 4, kind.inlay), dark};
     }
-    return {dark, paint(2, 2, kind.matter), at_corner ? paint(2, below ? 4 : 0, kind.matter) : paint(2, 2, kind.matter), paint(1, 1, kind.inlay)};
+    const Paint rim = paint(1, 1, kind.inlay);
+    return {dark, paint(2, 2, kind.matter), at_corner ? paint(2, below ? 4 : 0, kind.matter) : paint(2, 2, kind.matter), rim, rim};
 }
 
-constexpr double kJoint = 0.12, kHalf = 2.9;
+constexpr double kJoint = 0.12, kHalf = 2.9, kHigh = 5;
+// Its rims stand out a little on both sides, and are a pixel wide and higher than the rest.
+constexpr double kSide = kHalf + 0.2, kRim = 1, kRimFrom = 3.8, kRimHigh = 5.6;
+constexpr double kLess = 0.2;  // where two of them meet one is so much shorter
+// The drawing shows it from above, so it stands a little further south than there.
+constexpr double kMiddle = kTile / 2.0, kDown = 5.4;
+constexpr double kAside = 1.15, kStrandThick = 0.62;              // of a strand of the cord: so far from the middle, and half as wide as it is
+constexpr double kSwing = 1.1, kWaveHigh = 5, kWaveThick = 0.95;  // and the same of a wave
 
-void add_kerb(Along& piece, const Kind& kind, const Tones& tones) {
-    const double long_ = piece.length(), end = long_ - kJoint;
-    if (kind.waves) {
-        piece.block(kJoint, end, kHalf, 0, 5, 1.5, tones.light);
-        constexpr double kThick = 0.75, kSwing = 1.1, kHigh = 5;
-        const auto knot = [&](double along) {
-            constexpr double kTurn = 6.283185307179586 / kTile;
-            return Modeller::Knot{piece.at(along, kSwing * std::cos(along * kTurn), kHigh), kThick};
-        };
-        if (piece.to().is_fine()) piece.to().rod({knot(0), knot(long_ / 6), knot(long_ / 3), knot(long_ / 2), knot(long_ * 2 / 3), knot(long_ * 5 / 6), knot(long_)}, tones.inlay);
-        else piece.to().rod({knot(0), knot(long_ / 2), knot(long_)}, tones.inlay);
-        return;
-    }
-    piece.block(0, long_, kHalf + 0.2, 0, 1.6, 0.6, tones.inlay);
-    piece.block(kJoint, end, kHalf, 1.2, 5, 0.5, tones.mid);
-    for (const double side : {-1.0, 1.0}) {
-        const double left = side < 0 ? -kHalf - 0.1 : 1.4, right = left + kHalf - 1.3;
-        piece.strip(0, long_, left, right, 4.2, 5.7, 0.6, tones.light);
-    }
-    piece.block(long_ / 2 - 2.7, long_ / 2 + 2.7, 1.1, 4.4, 6.2, 0.7, tones.inlay);
-}
+// Whether it ends there, or goes on with the next tile
+struct Ends { bool first, last; };
 
-void add_corner(Modeller& to, const Kind& kind, const Tones& tones, const Vector& at) {
-    if (kind.waves) {
-        to.turned(at.x, at.y, {{3.6, 0}, {3.9, 1.2}, {3.9, 5.2}, {3.2, 6.6}, {2.4, 7}, {0.2, 7.1}}, tones.light);
-        to.ball({at.x, at.y, 7}, {1.8, 1.8, 1.5}, tones.inlay);
-        return;
-    }
-    const auto block = [&](double half, double low, double high, double round, const Paint& paint) {
-        to.block({at.x - half, at.y - half, low}, {at.x + half, at.y + half, high}, round, paint);
+void add_wave(Along& piece, const Tones& tones) {
+    const double long_ = piece.length();
+    piece.block(kJoint, long_ - kJoint, kHalf, 0, kHigh, 1.5, tones.light);
+    const auto knot = [&](double along) {
+        constexpr double kTurn = 6.283185307179586 / kTile;
+        return Modeller::Knot{piece.at(along, kSwing * std::cos(along * kTurn), kWaveHigh), kWaveThick};
     };
-    block(3.7, 0, 1.8, 0.6, tones.inlay);
-    block(3.4, 1.4, 6.6, 0.7, tones.mid);
-    block(3.8, 6.2, 7.6, 0.7, tones.light);
-    to.turned(at.x, at.y, {{2.2, 7.5}, {2, 8.2}, {0.2, 8.3}}, tones.inlay);
-    to.ball({at.x, at.y, 8.2}, {1.1, 1.1, 0.9}, tones.light);
+    if (piece.to().is_fine()) piece.to().rod({knot(0), knot(long_ / 6), knot(long_ / 3), knot(long_ / 2), knot(long_ * 2 / 3), knot(long_ * 5 / 6), knot(long_)}, tones.inlay);
+    else piece.to().rod({knot(0), knot(long_ / 2), knot(long_)}, tones.inlay);
+}
+
+// Every tile has half a turn of the cord, and one strand comes over the other in its middle.
+void add_cord(Along& piece, const Tones& tones, const Ends& ends) {
+    const double long_ = piece.length();
+    piece.block(kJoint, long_ - kJoint, kHalf, 0, kHigh, 0.5, tones.mid);
+    for (const double side : {-1.0, 1.0}) piece.strip(0, long_, side < 0 ? -kSide : kSide - kRim, side < 0 ? kRim - kSide : kSide, kRimFrom, kRimHigh, 0.4, tones.rim);
+    if (ends.first) piece.strip(0, kRim, kLess - kSide, kSide - kLess, kRimFrom, kRimHigh, 0.4, tones.rim);
+    const auto strand = [&](double from, double until, double side, double high) {
+        constexpr double kTurn = 3.14159265 / kTile;
+        std::vector<Modeller::Knot> knots;
+        const int parts = std::max(static_cast<int>((until - from) / (piece.to().is_fine() ? 1.6 : 4) + 0.5), 1);
+        for (int i = 0; i <= parts; i++) {
+            const double along = from + (until - from) * i / parts;
+            knots.push_back({piece.at(along, side * kAside * std::cos(along * kTurn), high), kStrandThick});
+        }
+        piece.to().rod(knots, tones.inlay);
+    };
+    const double from = ends.first ? 1.6 : 0, until = long_ - (ends.last ? 1.6 : 0);
+    strand(from, std::max(long_ * 0.34, from + 1), 1, kHigh);
+    strand(std::min(long_ * 0.66, until - 1), until, 1, kHigh);
+    strand(from, until, -1, kHigh + 0.1);
+    if (ends.last) piece.strip(long_ - kRim, long_, kLess - kSide, kSide - kLess, kRimFrom, kRimHigh, 0.4, tones.rim);
+}
+
+// Where it turns, all of it goes around the corner.
+void add_corner(Modeller& to, const Kind& kind, const Tones& tones, const BorderTile& tile) {
+    const double left = tile.west ? 0 : kMiddle - kSide, right = tile.east ? kTile : kMiddle + kSide, top = tile.north ? 0 : kDown - kSide, bottom = tile.south ? kTile : kDown + kSide;
+    to.block({left, top, 0}, {right, bottom, kHigh}, kind.waves ? 1.5 : 0.5, kind.waves ? tones.light : tones.mid);
+    // From one of its two ways to the other. `side` is so far on its outer side.
+    const auto around = [&](double side, double at_ends, double z, double thick, const Paint& paint) {
+        const double outer_x = tile.east ? -1 : 1, outer_y = tile.south ? -1 : 1, end_x = tile.east ? kTile : 0, end_y = tile.south ? kTile : 0;
+        const double x = kMiddle + side * outer_x, y = kDown + side * outer_y, soft = 1.2;
+        to.rod({{{kMiddle + at_ends * outer_x, end_y, z}, thick}, {{x, y - outer_y * soft, z}, thick}, {{x - outer_x * soft, y, z}, thick}, {{end_x, kDown + at_ends * outer_y, z}, thick}}, paint);
+    };
+    if (kind.waves) {
+        around(1.7, tile.east && tile.south ? -kSwing : kSwing, kWaveHigh, kWaveThick, tones.inlay);
+        return;
+    }
+    const auto rim = [&](double x0, double y0, double x1, double y1) { to.block({x0, y0, kRimFrom}, {x1, y1, kRimHigh}, 0.4, tones.rim); };
+    if (!tile.north) rim(left + kLess, top, right - kLess, top + kRim);
+    // On the inner side of a turn the rims of both its ways meet.
+    for (int i = 0; i < 4; i++) {
+        const bool east = i % 2, south = i / 2;
+        if (!(east ? tile.east : tile.west) || !(south ? tile.south : tile.north)) continue;
+        const double x = kMiddle + (east ? kSide - kRim : -kSide), y = kDown + (south ? kSide - kRim : -kSide);
+        rim(x, south ? y : 0, x + kRim, south ? kTile : y + kRim);
+        rim(east ? x + kLess : 0, y, east ? kTile : x + kRim - kLess, y + kRim);
+    }
+    if (!tile.west) rim(left, top, left + kRim, bottom);
+    if (!tile.east) rim(right - kRim, top, right, bottom);
+    around(-kAside, -kAside, kHigh, kStrandThick, tones.inlay);
+    around(kAside, kAside, kHigh, kStrandThick, tones.inlay);
+    if (!tile.south) rim(left + kLess, bottom - kRim, right - kLess, bottom);
+    // Its outermost corner is of the palest stone.
+    const double from_x = tile.east ? left - 0.1 : right - 3.4, from_y = tile.south ? top - 0.1 : bottom - 1.2;
+    to.block({from_x, from_y, kRimFrom}, {from_x + 3.5, from_y + 1.3, kRimHigh + 0.2}, 0.5, tones.light);
 }
 
 }  // namespace
@@ -91,31 +134,41 @@ void add_corner(Modeller& to, const Kind& kind, const Tones& tones, const Vector
 void build_border(Modeller& to, const BorderTile& tile) {
     const int number = std::clamp(tile.kind, 0, kFloorKinds - 1);
     const Kind& kind = kBorderKinds[number];
-    const Tones tones = tones_of(kind, tile.place, kQuiet[number]);
-    // The drawing shows it from above, so it stands a little further south. The block at a corner is as large as its tile.
-    constexpr double kMiddle = kTile / 2.0, kDown = 5.4, kPast = 1.2;
+    Tones tones = tones_of(kind, tile.place, kQuiet[number]);
+    if (kOfTheWall[number] && kind.waves) tones = {wall_paint(number, 1, 0.6), wall_paint(number, 3, 0.7), wall_paint(number, 4, 0.66), wall_paint(number, 3, 0.7), wall_paint(number, 3, 0.7)};
+    else if (kOfTheWall[number]) tones = {wall_paint(number, 1, 0.6), wall_paint(number, 3, 0.7), wall_paint(number, 4, 0.76), wall_paint(number, 2, 0.5), wall_paint(number, 2, 0.75)};
     const bool along = tile.north || tile.south, across = tile.west || tile.east;
     if (along && across) {
-        add_corner(to, kind, tones, {kMiddle, kDown, 0});
+        add_corner(to, kind, tones, tile);
         return;
     }
-    const double from = along ? tile.after_corner ? kPast : tile.north ? 0 : 1 : tile.west ? 0 : 1, until = (along ? tile.south : tile.east) ? kTile : kTile - 1;
+    const Ends ends{along ? !tile.north : !tile.west, along ? !tile.south : !tile.east};
+    const double from = ends.first ? 1 : 0, until = ends.last ? kTile - 1 : kTile;
     Along piece(to, along ? Vector{kMiddle, from, 0} : Vector{from, kDown, 0}, !along, until - from);
-    add_kerb(piece, kind, tones);
+    if (kind.waves) add_wave(piece, tones);
+    else add_cord(piece, tones, ends);
 }
 
 void build_platform_steps(Modeller& to, const PlatformSteps& steps) {
     constexpr double kDeep = kTile / 2.0, kThick = 1.1, kUp = 0.2, kLevel = 0.98, kGap = 0.16, kLong = 14, kLeast = 6;
+    constexpr int kBase = 3;
     const int number = std::clamp(steps.kind, 0, kFloorKinds - 1);
-    const auto paint = [&](int row, double light) { return Paint{1, static_cast<double>(row), kBorderKinds[number].matter, light, 0, kLies}; };
+    const bool smooth = kOfTheWall[number];
+    const auto paint = [&](int row, double light) {
+        if (!smooth) return Paint{1, static_cast<double>(row), kBorderKinds[number].matter, light, 0, kLies};
+        Paint stone = wall_paint(number, row == kBase ? 1 : 3, light * 0.75);
+        stone.foot = 0;
+        stone.flags = kLies;
+        return stone;
+    };
     const double wide = steps.columns * kTile;
     for (int step = 0; step < steps.rows * 2; step++) {
         const double back = step * kDeep;
         const auto any = [&](int which) { return chance(steps.seed + step, which, 83); };
-        to.block({kGap, back + 1.6, 0}, {wide - kGap, back + kDeep - 0.1, 0.9}, 0.1, paint(3, 1));
-        // Cut stones, none like the one beside it, and no joint over that of the step before
+        to.block({kGap, back + 1.6, 0}, {wide - kGap, back + kDeep - 0.1, 0.9}, 0.1, paint(kBase, 1));
+        // Cut stones, none like the one beside it, and no joint over that of the step before. Smooth ones are as long as the step.
         Modeller aslant = to.laid({0, back, 0.1}, {0, kLevel, kUp}, {0, -kUp, kLevel});
-        double left = 0, next = kLong * (step % 2 ? 0.55 : 1) * (0.85 + 0.4 * any(0));
+        double left = 0, next = smooth ? wide : kLong * (step % 2 ? 0.55 : 1) * (0.85 + 0.4 * any(0));
         for (int stone = 1; left < wide; stone++) {
             const double right = wide - next < kLeast ? wide : next, sunk = 0.3 * any(stone * 3);
             aslant.block({left + kGap, 0.1 * any(stone * 3 + 1), 0}, {right - kGap, kDeep - 0.45, kThick - sunk}, 0.55, paint(kBorderKinds[number].step, 0.92 - 0.16 * any(stone * 3 + 2)), 0.15);

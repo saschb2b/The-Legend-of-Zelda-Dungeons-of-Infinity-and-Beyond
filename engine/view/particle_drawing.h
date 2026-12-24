@@ -63,13 +63,19 @@ private:
     void add_streak(const Particle& particle, float x, float y, float half, uint32_t colour);
     void add_shade(const Particle& particle);
     Quad& add_quad(const Particle& particle, Kind kind);
-    uint32_t colour_of(const Particle& particle) const;
+    uint32_t colour_of(const Particle& particle, float part) const;
+    void find_player();
+    float lets_him_be_seen(const Particle& particle, float x, float y, float half) const;
     static uint32_t packed(const Colour& colour, float alpha);
     void use_shader(const Frame& frame, Kind kind);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const Frame* frame_ = nullptr;   // while begin() runs
+    struct {
+        float x = 0, y = 0, half = 0;  // the player in the picture. 0: he is not there
+        double row = 0;
+    } player_;
     int plain_ = 0;                  // the texture with a white pixel, and where that is
     float u_ = 0, v_ = 0;
     std::vector<Quad> quads_;

@@ -29,7 +29,10 @@ struct RampartStones {
     static constexpr int kButtressCap = 4;                      // rows of its sloping top
     static constexpr Area kMerlon{244, kLower, 12, 9}, kMerlonTop{244, kLower + 17, 12, kDeep};
     static constexpr int kMerlons = 4, kNextMerlon = 20;        // kinds side by side, and so far from one to the next
-    static constexpr int kWidth = kFront.width + 2 * kMargin, kHeight = kTower.y + kTower.height + kMargin;
+    // The cracked place of the front after somebody has blown it open: so many columns from this one on, without the coping
+    static constexpr int kBreachFrom = 176;
+    static constexpr Area kBreach{244, kMerlonTop.y + kDeep + 2 * kMargin, 48, kWallRows - kDeep - kCoping};
+    static constexpr int kWidth = kFront.width + 2 * kMargin, kHeight = 120;  // whole tiles (room_picture.h)
 
     // A thread of water that runs from the coping to the ground, down the joints between the stones. Every place counts from the corner of
     // the front.

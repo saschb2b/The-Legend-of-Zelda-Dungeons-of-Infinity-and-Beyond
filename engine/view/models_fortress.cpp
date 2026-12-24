@@ -1,9 +1,10 @@
-// The fortress: a wizard, a knight with horns, an ogre, hands that hold an orb, and two faces with red eyes.
+// The fortress: a wizard, a knight with horns, an ogre, hands that hold an orb, and two skulls with red eyes.
 #include <cmath>
 #include <vector>
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 
 namespace beyond {
 
@@ -152,62 +153,93 @@ void add_orb(Modeller& to) {
     }
 }
 
+// Both are of the iron grey stone of the walls, with eyes of red crystal in which something burns.
 struct FaceTones {
-    Paint light, mid, dark, black, eye;
+    Paint light, mid, shade, black, eye, glint;
 };
+FaceTones face_tones(const Paint& eye, const Paint& glint) {
+    constexpr int kKind = 11;
+    return {wall_paint(kKind, 4, 1), wall_paint(kKind, 3, 0.82), wall_paint(kKind, 2, 0.8), wall_paint(kKind, 0, 0.5), eye, glint};
+}
 
-// Two slanted eyes below heavy brows, seen from the front
-void add_glare(Modeller& face, const FaceTones& tones, double apart, double drop) {
+// Two slanted eyes, deep in dark holes. `turn` is how steeply they fall to the nose.
+void add_eyes(Modeller& face, const FaceTones& tones, double apart, double down, double turn) {
     for (const double side : {-1.0, 1.0}) {
-        const Outline around = softened({{side * apart - side * 3.4, 1.4}, {side * apart - side * 2.4, -0.6}, {side * apart + side * 2.6, -2.8}, {side * apart + side * 3.2, -0.4}, {side * apart + side * 0.4, 2.4}}, 1);
-        face.plate(side > 0 ? around : Outline(around.rbegin(), around.rend()), {side * apart, 0}, 1, 2.2, 0.2, tones.black);
-        face.ball({side * apart, 0, 2.2}, {2.5, 1.5, 1.1}, tones.eye);
-        face.rod({{{side * (apart + 5), -5.4, 1.4}, 1}, {{side * (apart + 0.6), -3.2, 3.2}, 1.7}, {{side * 1.6, drop, 3.8}, 1.4}}, tones.light);
+        const auto around = [&](double wide, double tall) {
+            Outline outline = oval({0, 0}, wide, tall, face.is_fine() ? 14 : 8);
+            for (Dot& dot : outline) {
+                const double bent = dot.y + side * dot.x * -turn;
+                dot = {side * apart + dot.x, down + bent};
+            }
+            return outline;
+        };
+        face.plate(around(4.5, 3.1), {side * apart, down}, 0.8, 2.1, 0.2, tones.black);
+        face.plate(around(3.5, 1.9), {side * apart, down}, 1.6, 2.9, 0.9, tones.eye, 0.5);
+        face.plate(around(1.7, 0.6), {side * apart, down}, 2.8, 3.3, 0.3, tones.glint);
     }
 }
 
-// A face with horns that end in the wall
-void add_horned_face(Modeller& to) {
-    const FaceTones tones{{3, 1, Matter::kStone, 0.76}, {6, 5, Matter::kStone}, {1, 5, Matter::kStone}, {3, 5, Matter::kStone, 0.7}, {8, 9, Matter::kCrystal}};
-    const Paint cheek{5, 19, Matter::kCrystal};
-    Modeller face = looking_up(to, {16, 11.4, 1.4});
-    for (const double side : {-1.0, 1.0}) face.rod({{{side * 7, -4, 0}, 2.4}, {{side * 11.4, -6.4, 1.4}, 2.1}, {{side * 14.2, -5, 1.6}, 1.4}, {{side * 14.8, -1.4, 1}, 0.4}}, tones.light);
-    face.plate(softened(mirrored({{0, 10.6}, {-5.4, 9.4}, {-10, 2}, {-9.6, -5}, {-5, -8}, {0, -7}}, 0), 2), {0, 0}, -4, 1.2, 1.2, tones.mid, 0.6);
+// The brows are the lightest of such a face: from both temples over its forehead and down to the nose.
+void add_brows(Modeller& face, const FaceTones& tones, std::initializer_list<Modeller::Knot> left) {
     for (const double side : {-1.0, 1.0}) {
-        face.rod({{{side * 9, 0.6, 0.8}, 1.2}, {{side * 7.4, 6, 1.6}, 1.5}, {{side * 3, 9.6, 1.4}, 1}}, tones.dark);
-        face.ball({side * 9.8, 6.8, 0.6}, {1, 2.2, 0.8}, cheek);
+        std::vector<Modeller::Knot> brow(left);
+        for (Modeller::Knot& knot : brow) knot.at.x *= side;
+        face.rod(brow, tones.light);
     }
-    // Its jaw is shut, and two teeth stand over its lip.
-    face.rod({{{-4.4, 6.6, 2}, 0.5}, {{0, 7.6, 2.8}, 0.6}, {{4.4, 6.6, 2}, 0.5}}, tones.black);
-    for (const double side : {-1.0, 1.0}) face.tapered({side * 3 - 0.8, 6, side * 3 + 0.8, 7.4, 2}, {side * 3 - 0.2, 4.4, side * 3 + 0.2, 5, 3.4}, 0.3, tones.light);
-    add_glare(face, tones, 5.2, 1);
-    face.rod({{{0, -4, 2.6}, 1.2}, {{0, 1.4, 4}, 1.6}, {{0, 4.2, 4}, 2}}, tones.mid);
-    for (const double side : {-1.0, 1.0}) face.ball({side * 1, 4.9, 5}, {0.6, 0.5, 0.6}, tones.black);
 }
 
-// A face of stone with tusks, in folds of heavy skin
-void add_tusked_face(Modeller& to) {
-    const FaceTones tones{{8, 1, Matter::kStone, 0.76}, {3, 0, Matter::kStone, 0.8}, {1, 10, Matter::kStone}, {0, 10, Matter::kStone, 0.8}, {8, 12, Matter::kCrystal}};
-    const Paint shade{9, 10, Matter::kStone}, tusk{9, 19, Matter::kBone, 0.8};
-    Modeller face = looking_up(to, {16, 12, 1.2});
-    for (const double ring : {2.0, 1.0}) {
-        const double far = ring * 2.4;
-        for (const double side : {-1.0, 1.0}) face.rod({{{side * (7 + far), -7 - ring, 0.4}, 1.5}, {{side * (9.2 + far), 0, 1.2}, 1.8}, {{side * (6.6 + far), 8.4 + ring, 0.4}, 1.4}}, ring < 1.5 ? tones.mid : shade);
-    }
-    face.plate(softened(mirrored({{0, 10}, {-6.6, 9.4}, {-9.4, 3}, {-9, -5}, {-5, -8.4}, {0, -7.6}}, 0), 2), {0, 0}, -4, 1.4, 1.2, shade, 0.6);
-    add_glare(face, tones, 5, 0.4);
-    // A broad snout, and the tusks that grow beside it
-    face.block({-4.2, 2.6, 0}, {4.2, 8.6, 4.2}, 1.9, tones.mid, 0.5);
+// The skull of a demon. Its forehead has two round halves, and red claws grow beside its jaw.
+void add_demon_skull(Modeller& to) {
+    const FaceTones tones = face_tones({10, 11, Matter::kCrystal}, {9, 9, Matter::kFire});
+    const Paint claw{10, 11, Matter::kCrystal, 0.9};
+    Modeller face = looking_up(to, {16, 11.6, 1});
+    face.plate(softened(mirrored({{0, 10.4}, {-5.4, 10.4}, {-6.6, 7.4}, {-11.4, 5}, {-13, 0.6}, {-12.8, -5}, {-10.4, -8.6}, {-6.6, -9.6}, {-3, -8.6}, {0, -5.4}}, 0), 1), {0, 0}, -4, 0.8, 1.2, tones.shade, 0.5);
     for (const double side : {-1.0, 1.0}) {
-        face.ball({side * 1.6, 5.6, 4.6}, {0.9, 0.7, 0.6}, tones.black);
-        face.rod({{{side * 4.6, 9, 1.6}, 1.2}, {{side * 6.2, 7.6, 3}, 1}, {{side * 6.4, 4.8, 3.8}, 0.3}}, tusk);
+        face.ball({side * 6.6, -4.6, 0.4}, {6, 4.6, 2.4}, tones.mid);
+        face.ball({side * 9.4, 2.4, 0.5}, {3.4, 3.4, 1.8}, tones.mid);
+        face.rod({{{side * 8.2, 6.4, 1.2}, 1.1}, {{side * 9.6, 8.4, 1.8}, 1.4}, {{side * 10.8, 11, 1.4}, 0.25}}, claw);
     }
-    face.rod({{{-3.6, 8, 3.4}, 0.4}, {{0, 8.8, 3.8}, 0.4}, {{3.6, 8, 3.4}, 0.4}}, tones.black);
-    face.rod({{{0, -5, 2.4}, 1.2}, {{0, 0, 3.6}, 1.5}, {{0, 3.2, 4.2}, 1.7}}, tones.mid);
+    // Its jaw is shut: a long dark line, and a lip below it
+    face.block({-5.6, 3.6, -1}, {5.6, 9, 1.9}, 1.4, tones.mid, 0.4);
+    face.block({-5.2, 8.6, -1}, {5.2, 10.6, 1.6}, 0.7, tones.shade);
+    face.rod({{{-5.4, 8.6, 1.6}, 0.45}, {{0, 8.9, 1.9}, 0.5}, {{5.4, 8.6, 1.6}, 0.45}}, tones.black);
+    add_eyes(face, tones, 6.1, -0.4, 0.34);
+    face.rod({{{0, -4.4, 1.4}, 0.8}, {{0, -1, 3}, 1.7}, {{0, 2.4, 4}, 1.8}}, tones.mid);
+    add_brows(face, tones, {{{-12.2, -3.4, 0.8}, 0.6}, {{-10.8, -7, 1.8}, 1.1}, {{-7.4, -8.6, 2.4}, 1.3}, {{-4.4, -6.6, 3.1}, 1.4}, {{-2.6, -3.2, 3.9}, 1.4}, {{-0.8, 0.8, 4.4}, 1.1}});
+    // Two holes for a nose, with a pale bone between them
+    for (const double side : {-1.0, 1.0}) face.rod({{{side * 2.6, 2.8, 2.6}, 0.9}, {{side * 1.8, 4.9, 2.5}, 0.8}}, tones.black);
+    face.ball({0, 2.6, 4}, {1.9, 1.2, 1.2}, tones.light);
+    face.ball({0, 4.4, 3}, {0.7, 1.4, 0.8}, tones.light);
+}
+
+// The head of a boar in a hood of stone, with tusks beside its snout
+void add_boar_skull(Modeller& to) {
+    const FaceTones tones = face_tones({10, 13, Matter::kCrystal}, {11, 12, Matter::kFire});
+    Modeller face = looking_up(to, {16, 12, 1});
+    for (const double side : {-1.0, 1.0}) {
+        face.rod({{{side * 12.6, -8.4, -0.6}, 1.9}, {{side * 13.6, -2, 0.2}, 2.3}, {{side * 13, 4.4, 0.4}, 2.3}, {{side * 9.4, 9.8, 0.2}, 1.9}}, tones.shade);
+        face.rod({{{side * 11.2, -6.4, 0}, 0.5}, {{side * 11.4, 4.4, 0.6}, 0.6}, {{side * 7.6, 9.6, 0.4}, 0.5}}, tones.black);
+    }
+    face.plate(softened(mirrored({{0, 10}, {-5, 10}, {-8, 8.4}, {-10.6, 5}, {-10.8, -3.4}, {-8.4, -7}, {-5, -7.8}, {-2.4, -5.6}, {0, -4.8}}, 0), 1), {0, 0}, -4, 0.9, 1.2, tones.mid, 0.6);
+    for (const double side : {-1.0, 1.0}) {
+        face.ball({side * 5.6, -3.4, 0.6}, {4.4, 3.8, 1.8}, tones.mid);
+        face.ball({side * 7.6, 4.4, 0.6}, {2.6, 3.6, 1.6}, tones.shade);
+    }
+    add_eyes(face, tones, 5.7, 0.7, 0.58);
+    face.rod({{{0, -1.8, 1.8}, 1}, {{0, 1, 3.2}, 1.8}, {{0, 3.8, 4}, 2.2}}, tones.mid);
+    add_brows(face, tones, {{{-10, -3.6, 0.9}, 0.5}, {{-8.8, -5.8, 1.8}, 1}, {{-6.2, -6.2, 2.6}, 1.3}, {{-3.8, -3.8, 3.4}, 1.4}, {{-1.6, -1, 4.2}, 1.3}, {{-0.6, 0.2, 4.4}, 1}});
+    // A broad snout with a light upper edge
+    face.block({-4.3, 4, 0}, {4.3, 9.8, 4.2}, 1.6, tones.mid, 0.5);
+    face.rod({{{-2.6, 4.6, 4}, 0.9}, {{0, 4.2, 4.8}, 1.1}, {{2.6, 4.6, 4}, 0.9}}, tones.light);
+    face.rod({{{-1.6, 2.6, 4.6}, 0.5}, {{1.6, 2.6, 4.6}, 0.5}}, tones.light);
+    for (const double side : {-1.0, 1.0}) {
+        face.ball({side * 1.6, 7.4, 4.4}, {0.7, 1.2, 0.6}, tones.black);
+        face.rod({{{side * 5, 9.8, 1.8}, 1.1}, {{side * 6.6, 8.6, 3}, 1}, {{side * 6.8, 5.6, 3.6}, 0.25}}, tones.light);
+    }
 }
 
 }  // namespace
 
-const FloorModels kFortressModels{{add_wizard, add_knight, add_ogre, add_orb}, {add_horned_face, add_tusked_face}};
+const FloorModels kFortressModels{{add_wizard, add_knight, add_ogre, add_orb}, {add_demon_skull, add_boar_skull}};
 
 }  // namespace beyond

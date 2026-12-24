@@ -1,4 +1,4 @@
-// The weather over the title's place (clearing.h): rain, what that does where it lands, and leaves that the wind carries away. It only rains
+// The weather over the title's place (valley.h): rain, what that does where it lands, and leaves that the wind carries away. It only rains
 // where the camera looks.
 //
 // Plain data in and out, so it can be tested by itself.
@@ -12,6 +12,7 @@
 #include "view/quality.h"
 #include "view/rain.h"
 #include "view/rings.h"
+#include "view/valley.h"
 
 namespace beyond {
 
@@ -23,6 +24,7 @@ public:
 
     struct Now {
         const TiltedCamera& camera;
+        const std::vector<Valley::Crown>& crowns;  // that keep the rain off
         double time = 0;                 // in steps
         double storm = 0;                // from 0, no rain at all, to 1
         double wind = 1;                 // of the mood
@@ -47,7 +49,7 @@ private:
     Rings rings_;
     Particles leaves_{80};
     Dice dice_;
-    const TiltedCamera* camera_ = nullptr;  // while a step is worked out
+    const Now* now_ = nullptr;              // while a step is worked out
     std::vector<Rain::Body> bodies_;        // the hero
     double last_ = -1;
 };

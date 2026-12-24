@@ -37,9 +37,11 @@ Matrix lay_down(const Stand& stand, float across_x, float across_y, float fall_x
 }
 }  // namespace
 
-void Shadows::open(Quality quality) {
+void Shadows::open(Quality quality, const Size& size) {
     quality_ = quality;
-    for (int i = 0; i < (is_full(quality) ? kCanvases : 1); i++) canvases_[i] = graphics_.add_surface(FloorPair::kWidth, i == kSoft ? kAll : FloorPair::kHeight);
+    size_ = size;
+    below_ = size.height > Atlas::kHeight ? 0 : kKept + kThrown;
+    for (int i = 0; i < (is_full(quality) ? kCanvases : 1); i++) canvases_[i] = graphics_.add_surface(size.width, size.height + (i == kSoft ? below_ : 0));
     boughs_.open();
     lamps_.open(quality);
     thrown_.open(quality);
@@ -50,6 +52,7 @@ void Shadows::close() {
     boughs_.close();
     lamps_.close();
     thrown_.close();
+    still_.close();
     for (int& canvas : canvases_) {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
@@ -57,22 +60,32 @@ void Shadows::close() {
 }
 
 void Shadows::draw(const Frame& frame) {
+    // Whoever sees the whole forest at once does not see its shadows move.
+    const bool is_still = is_full(quality_) && frame.camera.low() >= 1;
+    if (is_still) {
+        still_.paint(frame.atlas.land, size_.width, frame.lighting, [&](const Lighting::Sun& sun, double from, double to) {
+            graphics_.set_blend_factors(2, 4, 2, 6);
+            draw_scenery(frame, true, {sun.across, sun.down, 0, 0}, {0, 0, 0, 1}, from, to, kForest);
+        });
+    }
     graphics_.set_target(canvases_[kHard]);
     graphics_.clear(0);
     graphics_.set_filter(true);
-    for (const bool upper : {false, true}) {
+    FloorPair::each(frame.atlas, [&](bool upper) {
         FloorPair::use(graphics_, frame.atlas, upper);
         if (!is_full(quality_)) draw_sunlight(frame, upper);
         graphics_.set_blend_factors(2, 4, 2, 6);  // shadows over each other are not darker than one
         boughs_.draw(frame);
         if (quality_ != Quality::kSmallest && frame.lighting.open() > 0) {
+            const Rectangle& seen = frame.atlas.above;
+            const Lighting::Sun& sun = frame.lighting.sun();
             draw_walls(frame, upper);
-            draw_scenery(frame, upper, {frame.lighting.sun().across, frame.lighting.sun().down, 0, 0}, {0, 0, 0, 1});
+            draw_scenery(frame, upper, {sun.across, sun.down, 0, 0}, {0, 0, 0, 1}, seen.top - 32 - Props::kDeepest, seen.bottom + 32, is_still && still_.draw(sun) ? kOthers : kEverything);
             draw_things(frame, upper);
         }
         for (int i = 0; i < (is_full(quality_) ? Lamps::kShadows : 0); i++) draw_lamp(frame, upper, i);
         draw_touches(frame, upper);
-    }
+    });
     graphics_.set_shader(-1);
     graphics_.reset_target();
     has_walls_ = false;
@@ -88,8 +101,8 @@ void Shadows::draw(const Frame& frame) {
 
 FloorPair::Mapping Shadows::mapping(const Atlas& atlas, bool upper) const {
     FloorPair::Mapping on = FloorPair::mapping(atlas, upper);
-    constexpr float kPart = static_cast<float>(FloorPair::kHeight) / static_cast<float>(kAll);
-    if (is_full(quality_)) on.numbers[1] *= kPart, on.numbers[3] *= kPart;
+    const float part = static_cast<float>(size_.height) / static_cast<float>(size_.height + below_);
+    if (is_full(quality_)) on.numbers[1] *= part, on.numbers[3] *= part;
     return on;
 }
 
@@ -140,10 +153,10 @@ void Shadows::draw_walls(const Frame& frame, bool upper) {
     }
 }
 
-void Shadows::draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4]) {
+// The shadows of what stands between two rows of a floor
+void Shadows::draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4], double top, double bottom, Scenery which) {
     // Scenery that reaches over the upper floor still throws its shadow on the lower one.
     const int first = upper ? Props::kOnUpper : Props::kOnLower, last = upper ? Props::kOnUpper : Props::kReachingUp;
-    double top = frame.atlas.above.top - 32 - Props::kDeepest, bottom = frame.atlas.above.bottom + 32;
     // What the light of a lamp does not reach throws no shadow either.
     const bool is_lamp = from[2] > 0;
     const double reach = is_lamp ? 1 / static_cast<double>(from[3]) : 0;
@@ -163,11 +176,12 @@ void Shadows::draw_scenery(const Frame& frame, bool upper, const float (&from)[4
         put(graphics_, "From", from);
         put(graphics_, "Floor", upper ? 0 : kLowerFloor);
         put(graphics_, "Shade", shade);
-        for (int group = first; group <= last; group++) {
+        for (int group = first; group <= last && (which != kOthers || kind != Props::kPlants); group++) {
             rooms_.each_props(static_cast<Props::Group>(group), RoomModels::kEvery, top, bottom, [&](const RoomModel& room, const Props::Range& range) {
                 graphics_.draw_mesh(room.props_mesh, range.first, range.count, look.picture(kind));
             }, kind);
         }
+        if (which == kForest) return;
         for (const Stand& stand : frame.stands) {
             if (stand.cell.width == 0 || !throws_shadow(stand, upper) || frame.bodies.grows(stand) != (kind == Props::kPlants) || !is_reached(stand)) continue;
             frame.bodies.draw(stand, frame.camera, look.picture(kind), SolidThings::kShaded);
@@ -223,7 +237,8 @@ void Shadows::draw_lamp(const Frame& frame, bool upper, int number) {
     const int channel = 1 + number % 2;
     if (!lamp.on_scenery) {
         const float height = std::max(lamp.z - (upper ? 0 : kLowerFloor), 8.0f), most = 0.85f * strength;
-        draw_scenery(frame, upper, {lamp.x, lamp.y, height, 1 / lamp.reach}, {0, channel == 1 ? most : 0, channel == 2 ? most : 0, 0});
+        const Rectangle& seen = frame.atlas.above;
+        draw_scenery(frame, upper, {lamp.x, lamp.y, height, 1 / lamp.reach}, {0, channel == 1 ? most : 0, channel == 2 ? most : 0, 0}, seen.top - 32 - Props::kDeepest, seen.bottom + 32);
     }
     use_shapes();
     for (const Stand& stand : frame.stands) {
@@ -277,14 +292,16 @@ void Shadows::draw_touches(const Frame& frame, bool upper) {
 void Shadows::soften(const Frame& frame, float much) {
     graphics_.set_filter(true);
     graphics_.set_blending(false);
+    const float wide = static_cast<float>(size_.width), high = static_cast<float>(size_.height);
     for (int i = kAcross; i <= kSoft; i++) {
         const bool across = i == kAcross;
         graphics_.set_target(canvases_[i]);
         graphics_.set_shader(shaders_[ShaderSet::kSoftDown]);
-        put(graphics_, "Step", {across ? 0.8f * much / FloorPair::kWidth : 0, across ? 0 : 0.8f * much / FloorPair::kHeight});
-        put_picture(graphics_, canvases_[i - 1], {0, 0, FloorPair::kWidth, FloorPair::kHeight});
+        const float rows = frame.atlas.rows_of_light(), columns = (frame.atlas.above.right - frame.atlas.above.left) / static_cast<float>(frame.atlas.light.width);
+        put(graphics_, "Step", {across ? 0.8f * much / (wide * columns) : 0, across ? 0 : 0.8f * much / (high * rows)});
+        put_picture(graphics_, canvases_[i - 1], {0, 0, wide, high});
         graphics_.set_shader(-1);
-        if (!across) add_walls(frame);
+        if (!across && below_) add_walls(frame);
         graphics_.reset_target();
     }
     graphics_.set_blending(true);
@@ -292,7 +309,7 @@ void Shadows::soften(const Frame& frame, float much) {
 
 // Below the shadows: four pictures of what walls keep from the lamps, side by side, and two of what the floors throw back.
 void Shadows::add_walls(const Frame& frame) {
-    constexpr float kWidth = Atlas::kWidth, kTop = FloorPair::kHeight, kMiddle = kTop + kKept;
+    constexpr float kWidth = Atlas::kWidth, kTop = Atlas::kHeight, kMiddle = kTop + kKept;
     if (!has_walls_) {
         Vertex* const corner = graphics_.quads(1, graphics_.plain().texture);
         const float u = graphics_.plain().u, v = graphics_.plain().v;

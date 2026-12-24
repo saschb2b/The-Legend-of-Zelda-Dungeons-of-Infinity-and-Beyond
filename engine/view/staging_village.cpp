@@ -29,7 +29,7 @@ bool Staging::leads_out(const Door& door) const {
     return there && there->relief.meadow;
 }
 
-// The eyes need a moment: in the open everything is too bright at first, and under a roof too dark. Where the camera goes from one to the
+// The eyes need a moment: in the open everything is a little too bright at first, and under a roof too dark. Where the camera goes from one to the
 // other this begins on the way, and in its middle nothing else is to be seen, or one would look behind both, where there is only black.
 void Staging::step_out() {
     constexpr double kAcross = 256, kDown = 240;  // from one room to the next
@@ -56,11 +56,11 @@ void Staging::step_out() {
 // The day: it comes in where he goes out, and mist and petals with it, until they hide all else.
 void Staging::dazzle(float part, float hides) {
     const float much = softly(part);
-    stage_.light = both(stage_.light, mix(kWhite, {1.32f, 1.24f, 1.08f}, much));
+    stage_.light = both(stage_.light, mix(kWhite, {1.12f, 1.09f, 1.02f}, much));
     dissolve(mix(0.85f * softly(std::min(part * 1.6f, 1.0f)), 0.98f, hides), kSun);
     stage_.edges.area = floor();
     stage_.edges.closes = 1.8f * hides;
-    stage_.veil = {{1.00f, 0.90f, 0.70f}, mix(0.38f * much * much, 0.62f, hides), 0, mix(620, 420, hides)};
+    stage_.veil = {{1.00f, 0.90f, 0.70f}, mix(0.24f * much * much, 0.62f, hides), 0, mix(620, 420, hides)};
 }
 
 void Staging::darken(float part, float hides) {
@@ -131,7 +131,7 @@ void Staging::bargain() {
     dissolve(0.65f * there, kWater * 0.7f);
     stage_.add(kWaterLight, {at.x, at.y + 10, at.z}, deep_.is_up ? 26.0f : 4.0f, 104, mix(kWater, kWhite, 0.45f) * (1.1f * there * breath), 0.10f, Stage::kShadesOfThings);
     stage_.glows.push_back({Glow::kPool, at, mix(16, 66, there), 1, kWater * (0.20f * there * breath * waits)});
-    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.16f * there * breath * waits)});
+    shine_behind(zora, {Glow::kRise, {at.x, at.y + 6, at.z}, 34, 70, kWater * (0.16f * there * breath * waits)});
     if (!zora || deep_.is_up) return;
     if (time_ % 16 == 0) add_ripple(at, 0, kDrops, 0.55f);
     if (time_ % 4 == 0) splash({sparks_.around(at.x, 14), sparks_.around(at.y, 8), at.z}, 1, 0.5f + 0.5f * there, kDrops);

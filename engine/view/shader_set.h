@@ -31,7 +31,8 @@ public:
         kWay,                                                          // what one sees through a door
         kReduced,                                                      // a large scene, before the lens blurs it
         kSoftAcross, kSoftDown, kWideAcross, kWideDown, kLens,         // the lens in the order in which it draws
-        kStagedLens,                                                   // the same for a moment that is staged (stage.h)
+        kStagedLens,                                                   // the same for a moment that is staged (stage.h),
+        kFarLens,                                                      // and for a view that reaches to the horizon (valley.h)
         kKinds,
     };
     explicit ShaderSet(Graphics& graphics) : graphics_(graphics) {}

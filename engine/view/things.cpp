@@ -345,6 +345,11 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         pieces_.push_back(form_of_cart(instance.sprite == across_[0] || instance.sprite == across_[1], frame == 1 || frame == 2));
         stand.form = &pieces_.back();
     }
+    if (stand.form && stand.form->shape != ThingShape::kNone && instance.image_xscale < 0) {
+        pieces_.push_back(*stand.form);
+        pieces_.back().mirrored = true;
+        stand.form = &pieces_.back();
+    }
     const int inside = stand.form ? inside_of(instance, stand.form->shape) : -1;
     if (inside >= 0) {
         pieces_.push_back(*stand.form);

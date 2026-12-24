@@ -68,7 +68,10 @@ constexpr const char* kPlantNetFragment = R"(
 varying vec2 on;
 varying vec3 shed;
 uniform sampler2D gm_BaseTexture;
-#ifndef SMALL
+uniform float There;     // how much of it one sees
+#ifdef SMALL
+uniform vec4 Veil;       // the light of the air before it, and how much of it that hides
+#else
 varying vec3 ground;
 uniform sampler2D Light; // on the floors
 #endif
@@ -79,6 +82,10 @@ void main() {
     if (ground.z * seen.a > 0.0) much *= texture2D(Light, ground.xy).rgb;
 #endif
     gl_FragColor = vec4(shoulder(seen.rgb * much) * 0.8, seen.a);
+#ifdef SMALL
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - Veil.a) + Veil.rgb * (Veil.a * seen.a);
+#endif
+    gl_FragColor *= There;
 }
 )";
 

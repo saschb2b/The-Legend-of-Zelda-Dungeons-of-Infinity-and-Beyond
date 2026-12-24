@@ -34,6 +34,7 @@ struct Mood {
     float thrown = 1;            // how much light comes back from the floors,
     float nets = 0;              // and how much of it has been in water, which draws bright lines on walls and floors
     Colour sun = {1, 1, 1};      // what the main light is multiplied with where it falls in through a window, beside `panes`
+    Colour dusk = {1, 1, 1};     // and what the light from everywhere is where hardly any of it gets. In the open it leaves every stone its colour
 };
 
 const Mood& mood_of(int floor);   // the game's number, 0 to 13
@@ -41,7 +42,7 @@ Mood mood_of_a_boss(int floor);
 Mood mood_of_a_camp(int floor);   // the room behind a floor in which the game saves
 const Mood& mood_of_the_rain();   // the night in front of the castle, where the moon breaks through the clouds,
 const Mood& mood_of_a_stroke();   // and as lightning shows it
-const Mood& mood_of_the_title();  // a clearer night, in which the meadow is still green
+const Mood& mood_of_a_far_stroke();  // the same from the title's camera, where it stands behind the castle
 const Mood& mood_of_a_house();
 const Mood& mood_of_the_arcade();  // the hall in the village: dusk, and in it everything that shines
 

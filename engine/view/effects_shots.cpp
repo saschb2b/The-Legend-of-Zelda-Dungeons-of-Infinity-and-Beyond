@@ -20,7 +20,7 @@ void Effects::add_flame_behind(const Sight& sight, const Particle& from, float s
     flame.shape = Particle::kFire;
     flame.light = Particle::kBurns;
     flame.seed = static_cast<uint8_t>(between(0, 63));
-    flame.depth.row = kBehind;
+    flame.depth.row = std::min(flame.depth.row, kBehind);
     flame.x += around(0, 1);
     flame.z += around(0, 1);
     flame.across = static_cast<float>(sight.x - sight.last_x) * 0.25f;
@@ -136,9 +136,11 @@ bool Effects::watch_fire_bar(Sight& sight) {
     const bool moves = std::fabs(sight.x - sight.last_x) + std::fabs(sight.y - sight.last_y) > 0.05;
     if (!moves) return true;
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
-    middle.depth.row = kBehind;
-    show_light(middle, 14, colour, 0.30f);
-    if (now(sight, 4, sight.id % 4)) add_flame_behind(sight, middle, 4.6f, colour);
+    // One knows each ball by its face and its red edge. So its flames are behind the next one, too, and it glows only a little.
+    middle.depth.row = kBehind - 14;
+    middle.z += 2;
+    show_light(middle, 14, colour, 0.12f);
+    if (now(sight, 5, sight.id % 5)) add_flame_behind(sight, middle, 4.0f, colour);
     if (now(sight, 17, sight.id % 17)) add_ember(middle, colour, 0.5f);
     return true;
 }

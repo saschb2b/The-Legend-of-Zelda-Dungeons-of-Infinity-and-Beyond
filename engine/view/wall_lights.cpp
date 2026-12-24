@@ -1,5 +1,7 @@
 #include "view/wall_lights.h"
 
+#include "view/carvings.h"
+#include "view/paint_box.h"
 #include "view/pilasters.h"
 
 namespace beyond {
@@ -11,19 +13,25 @@ using Paint = Modeller::Paint;
 constexpr double kWide = 32, kMiddle = 16, kFromMiddle = 4.9;  // of the bowls
 constexpr double kPier = 12;                                  // from the middle to that of a pier
 constexpr int kSkipped = 8;                                   // rows of the wall over the game's drawing
-constexpr double kQuiet = 0.50;                               // of the light on its pale stones, as in carvings.h. The flames are what shines here
+constexpr double kDim = 0.50;                                 // of the light on its pale stones, as kQuiet in carvings.h. The flames are what shines here
 
-// Pixels that stay the same in all pictures of the drawing. The flames are so near that all these stones have the darker ones, and darker ones
-// still while they burn: next to them the wall is as bright.
 struct Tones {
-    explicit Tones(bool lit)
-        : light(lit ? of(12, 0) : of(3, 0)), mid(lit ? of(12, 0) : of(10, 7)), dark(lit ? of(0, 0) : of(2, 15)), back(lit ? of(12, 0, Matter::kPlaster) : of(10, 7, Matter::kPlaster)),
-          iron(of(2, 15, Matter::kIron, 1)) {}
-    const Paint light, mid, dark, back, iron;
-
-private:
-    static Paint of(int along, int row, Matter::Kind matter = Matter::kStone, double light = kQuiet) { return {static_cast<double>(along), static_cast<double>(kSkipped + row), matter, light}; }
+    Paint light, mid, dark, back, iron;
 };
+Paint pixel(int along, int row, Matter::Kind matter, double light) { return {static_cast<double>(along), static_cast<double>(kSkipped + row), matter, light}; }
+
+// Pixels that stay the same in all pictures of the drawing: pale stones, the niche between them, and the iron of the bowls. The flames are so near
+// that these get less of their light, else they would be as bright.
+Tones tones_of(bool lit) {
+    const double dim = lit ? 0.38 : kDim;
+    const Paint pale = pixel(3, 2, Matter::kStone, dim);
+    return {pale, pale, pixel(15, 9, Matter::kStone, dim), pixel(15, 9, Matter::kPlaster, dim), pixel(9, 9, Matter::kIron, lit ? 0.55 : 1)};
+}
+// Where the walls are smooth its stones are theirs, and behind the flames is a cream plate.
+Tones tones_of_wall(int kind, bool lit) {
+    const double dim = lit ? 0.44 : kDim;
+    return {wall_paint(kind, 4, dim), wall_paint(kind, 3, dim), wall_paint(kind, 1, dim), lit ? pixel(16, 4, Matter::kPlaster, dim) : wall_paint(kind, 2, dim), pixel(12, 11, Matter::kSteel, lit ? 0.7 : 0.9)};
+}
 
 bool is_aside(const WallFrame& frame) { return frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast; }
 
@@ -57,6 +65,27 @@ void add_pier(Modeller& to, const Tones& tones, double middle) {
     stone(3.4, 3.3, 14.8, 20.6, tones.mid);
 }
 
+// In a smooth wall there are two stones with pale edges on either side of the plate, which lies deeper below a narrow ledge.
+void add_plate(Modeller& flat, Modeller& front, const Tones& tones, double first) {
+    const auto beside = [&](double side) {
+        const double middle = kMiddle + side * 10.6;
+        const auto stone = [&](double half, double out, double low, double high) {
+            flat.block({middle - half, -3, low}, {middle + half, out, high}, 0.8, tones.mid);
+            flat.block({middle - half + 0.3, -3, high - 1.2}, {middle + half - 0.3, out + 0.5, high + 0.1}, 0.5, tones.light);
+        };
+        stone(3, 2.4, 0, 4.4);
+        stone(2.6, 1.8, 4.2, 11.6);
+        stone(2.9, 2.2, 11.4, 22.6);
+    };
+    front.plate(rounded(7.6, -22.4, kWide - 7.6, -2, 0.6), {kMiddle, -12}, -0.6, 0.2, 0.2, tones.dark);
+    front.plate(rounded(9.4, -20.2, kWide - 9.4, -7, 0.6), {kMiddle, -14}, 0, 0.6, 0.3, tones.back);
+    beside(first);
+    flat.block({7.4, -3, 21.8}, {kWide - 7.4, 2.6, 23.4}, 0.6, tones.mid);
+    // A bent bar holds both bowls.
+    flat.rod({{{kMiddle - kFromMiddle, 5.4, 4.6}, 0.7}, {{kMiddle - 2.4, 3.2, 2.4}, 0.8}, {{kMiddle, 2.4, 4.2}, 0.9}, {{kMiddle + 2.4, 3.2, 2.4}, 0.8}, {{kMiddle + kFromMiddle, 5.4, 4.6}, 0.7}}, tones.iron);
+    beside(-first);
+}
+
 // Two long stones, and the one that holds them between
 void add_lintel(Modeller& to, const Tones& tones) {
     to.block({-0.2, -3, 20.4}, {kWide + 0.2, 4.2, 22.4}, 0.6, tones.mid);
@@ -87,8 +116,9 @@ ModelSpace light_space(const WallFrame& frame) {
     return space;
 }
 
-void build_wall_light(Modeller& to, const WallFrame& frame, bool lit) {
-    const Tones tones(lit);
+void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) {
+    const bool smooth = kind >= 0 && kOfTheWall[kind];
+    const Tones tones = smooth ? tones_of_wall(kind, lit) : tones_of(lit);
     const Stand stand = stand_of(frame);
     // From the north to the south
     const double first = frame.side() == WallFrame::kWest ? 1 : -1;
@@ -109,6 +139,11 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit) {
     // One looks along a wall at a side. What stands out far there would hide the niche.
     Modeller flat = to.laid({0, 0, 0}, {0, is_aside(frame) ? 0.6 : 1, 0}, {0, 0, 1});
     Modeller front = flat.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
+    if (smooth) {
+        add_plate(flat, front, tones, first);
+        for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
+        return;
+    }
     flat.block({7.6, -1, 0}, {kWide - 7.6, 0.6, 21}, 0.3, tones.dark);
     front.plate(rounded(8.4, -20.4, kWide - 8.4, -5, 2.4), {kMiddle, -12}, 0, 0.5, 0.3, tones.back);
     add_pier(flat, tones, kMiddle + first * kPier);

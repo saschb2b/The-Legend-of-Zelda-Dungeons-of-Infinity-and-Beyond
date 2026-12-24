@@ -23,6 +23,8 @@
 
 namespace beyond {
 
+class Surroundings;
+
 // What one walks on, on one floor of a room, as the graphics processor and the skins of walls want it.
 struct GroundModel {
     Pixels picture;                 // as ground_painter.h makes it. Empty for a room without any that is known
@@ -81,8 +83,9 @@ struct RoomModel {
 
 class RoomBuilder {
 public:
-    // These have to stay until it is done. `leaves` is for the PropBuilder.
-    RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves);
+    // These have to stay until it is done. `leaves` and `sight` are for the PropBuilder.
+    RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves,
+                const PlantSight& sight = {});
     ~RoomBuilder();
     RoomBuilder(const RoomBuilder&) = delete;
     RoomBuilder& operator=(const RoomBuilder&) = delete;
@@ -115,12 +118,14 @@ private:
     const Level& level_;
     Graphics& graphics_;
     const bool leaves_;
+    const PlantSight sight_;
     Stage stage_ = kRead;
     int kind_ = -1;  // of dungeon that the ceiling belongs to
     RoomCells cells_;  // until both floors are read
     std::unique_ptr<RoomModel> model_;
     std::unique_ptr<ReliefBuilder> relief_;
     std::unique_ptr<PropBuilder> props_;
+    std::unique_ptr<Surroundings> around_;  // only that of the title has any
     std::unique_ptr<MeadowBuilder> meadow_;
     std::vector<Hanging> hangings_;
     std::vector<RockCrystal> crystals_;

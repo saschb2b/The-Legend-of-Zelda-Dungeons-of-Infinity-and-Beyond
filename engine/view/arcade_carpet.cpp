@@ -12,71 +12,94 @@ namespace {
 constexpr float kBegins = 40, kSquare = 128;  // where the first square of its pattern begins in the room, in pixels, and how large each is
 constexpr int kTiles = 16;                    // in each of its rows
 
-// The nearest thread to one place
-struct Thread {
-    float off = 9;                            // how far its middle is, where 1 is its edge,
-    float away = 9;                           // and in pixels
-    float side = 0;                           // the same from the left to the right of it, from -1 to 1
-    float along = 0;                          // how much of it comes before, in pixels
-    float strong = 0;                         // how much it shines there
-    int colour = 0;
-};
-Thread find_thread(float x, float y) {
-    const auto next = [](float way) { return way - kSquare * std::round(way / kSquare); };  // to the nearest of the same places
-    const auto cell = [](float at) { return static_cast<int>(std::floor(at / (kSquare / kTiles))) & (kTiles - 1); };
-    const int tile = cell(y) * kTiles + cell(x);
-    Thread best;
-    for (int i = kThreadStarts[tile]; i < kThreadStarts[tile + 1]; i++) {
-        const ThreadPiece& piece = kThreadPieces[kThreadsNear[i]];
-        const float right = next(x - static_cast<float>(piece.x1) / 16), below = next(y - static_cast<float>(piece.y1) / 16);
-        const float across = static_cast<float>(piece.x2 - piece.x1) / 16, down = static_cast<float>(piece.y2 - piece.y1) / 16, size = std::max(std::sqrt(across * across + down * down), 0.01f);  // a dot has none
-        const float on = std::clamp((right * across + below * down) / (size * size), 0.0f, 1.0f), away = std::hypot(right - across * on, below - down * on);
-        const float off = away / (static_cast<float>(piece.thick) / 100);
-        if (off >= best.off) continue;
-        const float strong = static_cast<float>(piece.strong1) + static_cast<float>(piece.strong2 - piece.strong1) * on;
-        best = {off, away, std::clamp((right * down - below * across) / size / (static_cast<float>(piece.thick) / 100), -1.0f, 1.0f), static_cast<float>(piece.begins) / 16 + on * size, strong / 255, piece.colour};
-    }
-    return best;
-}
+float within(float way, float size) { return way - size * std::floor(way / size); }
+// To the nearest of the places that come again after each `size`. `way` is less than one and a half of it.
+float nearest(float way, float size) { return way > size / 2 ? way - size : way < -size / 2 ? way + size : way; }
 
 }  // namespace
 
-void weave_pattern(const GroundPlace& here, GroundTexel& texel) {
-    const auto within = [](float way) { return way - kMotif * std::floor(way / kMotif); };
-    const auto next = [](float way) { return way - kMotif * std::round(way / kMotif); };  // to the nearest of the same places
-    const float x = within(here.at_x - kBegins), y = within(here.at_y - kBegins);
-    // The cord: how far away, and how much of it comes before
-    float away = 9, along = 0, begins = 0;
-    bool is_mended = false;
+ArcadeCarpet::ArcadeCarpet(int fine) : fine_(fine), stitches_(static_cast<size_t>(static_cast<int>(kMotif) * fine)), threads_(static_cast<size_t>(static_cast<int>(kSquare) * fine)) {}
+
+void ArcadeCarpet::begin_row(int y) {
+    const auto middle_of = [&](size_t texel) { return (static_cast<float>(texel) + 0.5f) / static_cast<float>(fine_); };
+    const float at_y = middle_of(static_cast<size_t>(y)) - kBegins;
+    for (size_t x = 0; x < stitches_.size(); x++) stitches_[x] = stitch_at(middle_of(x), within(at_y, kMotif));
+    for (size_t x = 0; x < threads_.size(); x++) threads_[x] = find_thread(middle_of(x), within(at_y, kSquare));
+}
+
+// There are no roots before it is clear which of them is the nearest.
+ArcadeCarpet::Thread ArcadeCarpet::find_thread(float x, float y) {
+    const auto cell = [](float at) { return static_cast<int>(at * (kTiles / kSquare)) & (kTiles - 1); };
+    const int tile = cell(y) * kTiles + cell(x);
+    const ThreadPiece* found = nullptr;
+    float far = square(Thread{}.off), thick = 1, right = 0, below = 0, across = 0, down = 0, on = 0;  // the first two squared
+    for (int i = kThreadStarts[tile]; i < kThreadStarts[tile + 1]; i++) {
+        const ThreadPiece& piece = kThreadPieces[kThreadsNear[i]];
+        const float aside = nearest(x - static_cast<float>(piece.x1) / 16, kSquare), under = nearest(y - static_cast<float>(piece.y1) / 16, kSquare);
+        const float wide = static_cast<float>(piece.x2 - piece.x1) / 16, high = static_cast<float>(piece.y2 - piece.y1) / 16;
+        const float part = std::clamp((aside * wide + under * high) / std::max(wide * wide + high * high, 0.0001f), 0.0f, 1.0f);  // a dot has no size
+        const float its_far = square(aside - wide * part) + square(under - high * part), its_thick = square(static_cast<float>(piece.thick) / 100);
+        if (its_far * thick >= far * its_thick) continue;
+        found = &piece, far = its_far, thick = its_thick, right = aside, below = under, across = wide, down = high, on = part;
+    }
+    if (!found) return {};
+    const float size = std::max(std::sqrt(across * across + down * down), 0.01f), away = std::sqrt(far), half = static_cast<float>(found->thick) / 100;
+    const float strong = static_cast<float>(found->strong1) + static_cast<float>(found->strong2 - found->strong1) * on;
+    return {away / half, away, std::clamp((right * down - below * across) / (size * half), -1.0f, 1.0f), static_cast<float>(found->begins) / 16 + on * size, strong / 255, found->colour};
+}
+
+ArcadeCarpet::Stitch ArcadeCarpet::stitch_at(float x, float y) {
+    GroundTexel texel;    // which is black. So what is there afterwards has been added,
+    float keeps = 1;      // and that much of any other colour would be left
+    const auto darken = [&](float bright) { texel.darken(bright), keeps *= bright; };
+    const auto cover = [&](const Paint& colour, float much) { texel.cover(colour, much), keeps *= 1 - much; };
+    // The cord: which of its pieces is the nearest, how far away it is, and where on it, from one half before its middle to one behind it
+    float far = 81, on = 0;                   // the first squared
+    int nearest_piece = 0;
     for (int i = 0; i + 1 < static_cast<int>(std::size(kCord)); i++) {
-        const float across = kCord[i + 1].x - kCord[i].x, down = kCord[i + 1].y - kCord[i].y, size = std::hypot(across, down);
-        const float middle_x = kCord[i].x + across / 2, middle_y = kCord[i].y + down / 2, right = next(x - middle_x), below = next(y - middle_y);
-        const float on = std::clamp((right * across + below * down) / (size * size), -0.5f, 0.5f), off = std::hypot(right - across * on, below - down * on);
-        if (off < away) away = off, along = begins + (on + 0.5f) * size, is_mended = i >= kMendedFrom && i < kMendedTo;
-        begins += size;
+        const float across = kCord[i + 1].x - kCord[i].x, down = kCord[i + 1].y - kCord[i].y;
+        const float right = nearest(x - kCord[i].x - across / 2, kMotif), below = nearest(y - kCord[i].y - down / 2, kMotif);
+        const float part = std::clamp((right * across + below * down) / (across * across + down * down), -0.5f, 0.5f), its = square(right - across * part) + square(below - down * part);
+        if (its < far) far = its, on = part, nearest_piece = i;
     }
     constexpr float kThick = 0.62f;
-    texel.darken(1 - 0.22f * (1 - soft_step(kThick, 2.1f * kThick, away)));
-    if (const float much = 1 - soft_step(0.8f * kThick, 1.2f * kThick, away); much > 0) {
-        const float twist = std::sin(along * 4.2f), round = std::sqrt(std::max(1 - square(away / kThick), 0.0f));
-        texel.cover(kCordColours[is_mended ? 1 : 0], 0.85f * much);
-        texel.darken(1 + much * (0.10f * twist + 0.10f * round));
-        texel.high += much * (0.14f * round + 0.05f * twist);
+    if (far < square(2.1f * kThick)) {
+        const float away = std::sqrt(far);
+        darken(1 - 0.22f * (1 - soft_step(kThick, 2.1f * kThick, away)));
+        if (const float much = 1 - soft_step(0.8f * kThick, 1.2f * kThick, away); much > 0) {
+            const auto length = [](int i) { return std::hypot(kCord[i + 1].x - kCord[i].x, kCord[i + 1].y - kCord[i].y); };
+            float along = (on + 0.5f) * length(nearest_piece);  // how much of it comes before
+            for (int i = 0; i < nearest_piece; i++) along += length(i);
+            const bool is_mended = nearest_piece >= kMendedFrom && nearest_piece < kMendedTo;
+            const float twist = std::sin(along * 4.2f), round = std::sqrt(std::max(1 - square(away / kThick), 0.0f));
+            cover(kCordColours[is_mended ? 1 : 0], 0.85f * much);
+            darken(1 + much * (0.10f * twist + 0.10f * round));
+            texel.high += much * (0.14f * round + 0.05f * twist);
+        }
     }
     // The chips are stitched, one stitch beside the other
     for (const Chip& chip : kChips) {
-        const float right = next(x - chip.x), below = next(y - chip.y), off = std::hypot(right / chip.wide, below / chip.high);
-        const float much = 1 - soft_step(0.85f, 1.15f, off);
-        if (much <= 0) continue;
-        const float stitch = std::sin((right + 0.35f * below) * 5.2f);
-        texel.cover(chip.colour, 0.85f * much);
-        texel.darken(1 + 0.10f * much * stitch);
+        constexpr float kEdge = 1.15f;
+        const float right = nearest(x - chip.x, kMotif), below = nearest(y - chip.y, kMotif), off = square(right / chip.wide) + square(below / chip.high);
+        if (off >= kEdge * kEdge) continue;
+        const float much = 1 - soft_step(0.85f, kEdge, std::sqrt(off)), stitch = std::sin((right + 0.35f * below) * 5.2f);
+        cover(chip.colour, 0.85f * much);
+        darken(1 + 0.10f * much * stitch);
         texel.high += much * (0.09f + 0.04f * stitch);
     }
+    return {keeps, {texel.red, texel.green, texel.blue}, texel.high};
 }
 
-void sew_threads(const GroundPlace& here, GroundTexel& texel) {
-    const Thread thread = find_thread(here.at_x - kBegins, here.at_y - kBegins);
+void ArcadeCarpet::sew(const GroundPlace& here, GroundTexel& texel) const {
+    const auto of = [&](const auto& row) -> const auto& {
+        const int size = static_cast<int>(row.size()), at = (here.x - static_cast<int>(kBegins) * fine_) % size;
+        return row[static_cast<size_t>(at < 0 ? at + size : at)];
+    };
+    const Stitch& stitch = of(stitches_);
+    texel.darken(stitch.keeps);
+    texel.red += stitch.adds.red, texel.green += stitch.adds.green, texel.blue += stitch.adds.blue;
+    texel.high += stitch.high;
+    const Thread& thread = of(threads_);
     if (thread.away >= 4) return;
     const Paint own = kThreadColours[thread.colour];
     const float strong = thread.strong * (1 - 0.35f * here.walked), much = 1 - soft_step(0.85f, 1.30f, thread.off);

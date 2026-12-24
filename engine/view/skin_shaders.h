@@ -26,10 +26,12 @@ constexpr const char* kSkinPlain = R"(
 uniform sampler2D Structure;  // red and blue: from where the picture is read. Green: how bright it is there
 uniform vec4 OnSkin;
 float skin_tone = 1.0;        // how much brighter than its drawing
+float skin_own = 0.0;         // 1 where it keeps its colours in every area
 vec2 read_skin(vec2 at) {
     vec3 skin = texture2D(Structure, (at + (at.y > 607.9 && at.y < 752.0 ? vec2(0.0) : OnSkin.xy)) * OnSkin.zw).rgb;
     skin_tone = skin.g * 1.3125 + 0.33333;
-    return at + (skin.rb * 31.0 - 16.0) * 0.11667;
+    skin_own = step(skin.r, 0.016);
+    return at + (skin.rb * 31.0 - 16.0) * (0.11667 - 0.11667 * skin_own);
 }
 )";
 

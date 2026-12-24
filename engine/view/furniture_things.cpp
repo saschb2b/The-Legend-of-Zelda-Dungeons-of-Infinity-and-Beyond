@@ -153,9 +153,12 @@ void add_leftovers(Modeller& to, int) {
         there.plate(half, place(0, raised - kSize * 0.4), from, till, round, shell, bulge);
     };
     put_half(1.4, -2.6, -1.9, 0.3, 0);
-    for (int i = 0; i < 6; i++) {
-        const Dot at = place(-3.5 + 1.4 * i, i % 2 ? 0.7 : 0.1);
-        there.ball({at.x, at.y, -1}, {1.4, 1.3, 1.2}, lively(i % 3 == 1 ? Box::kForest : Box::kLeaf));
+    // Leaves lie over each other, and some of them hang out at the front.
+    const int leaves = fine ? 11 : 6;
+    for (int i = 0; i < leaves; i++) {
+        const double up = 0.1 + 0.45 * (i * 5 % 3), out = -1.5 + 0.55 * (i * 3 % 4);
+        const Dot at = place(-3.8 + 7.4 * i / (leaves - 1), up);
+        there.ball({at.x, at.y, out}, {fine ? 0.9 : 1.4, 1.3, 0.7}, lively(i % 3 == 1 ? Box::kForest : Box::kLeaf));
     }
     if (fine) {
         for (const double across : {-2.2, 0.4, 2.4}) {

@@ -27,6 +27,7 @@ void Look::put_lamps() const {
     put(graphics_, "KeyFrom", frame_.lighting.sun().from);
     put(graphics_, "KeyShine", frame_.lighting.sun().shine);
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
+    put(graphics_, "Low", static_cast<float>(frame_.camera.low()));
     put_patches();
 }
 
@@ -54,6 +55,7 @@ void Look::put_night() const {
 void Look::put_room(const Lighting::Room& room, float present) const {
     const Mood& mood = room.mood;
     put(graphics_, "Ambient", mood.ambient);
+    put(graphics_, "Dusk", mood.dusk);
     put(graphics_, "Key", mood.key);
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
     put(graphics_, "Present", present);
@@ -62,23 +64,6 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "Nets", mood.nets);
     // In the dark every corner has to be found that the flat picture shows.
     put(graphics_, "Between", {room.walls ? 1.0f : 0.0f, mood.corner + (0.9f - mood.corner) * (1 - room.open), mood.thrown, 0.6f - 0.45f * room.open});
-}
-
-void Look::put_tone(const Tone& tone) const {
-    // What two or three parts of a colour become together, without what each becomes alone, so that a pixel only adds it all up
-    const Colour yellow = tone.yellow - tone.red - tone.green, cyan = tone.cyan - tone.green - tone.blue, magenta = tone.magenta - tone.blue - tone.red;
-    const Colour white = tone.white - tone.red - tone.green - tone.blue - yellow - cyan - magenta;
-    float colours[3 * 8], *to = colours;
-    for (const Colour& colour : {tone.red, tone.green, tone.blue, yellow, cyan, magenta, white, Colour{tone.pale, tone.much, 0}}) {
-        for (const float value : {colour.red, colour.green, colour.blue}) *to++ = value;
-    }
-    put(graphics_, "Tones", colours);
-    float families[4 * Matter::kKinds], *next = families;
-    for (int matter = 0; matter < Matter::kKinds; matter++) {
-        const Family family = family_of(tone, static_cast<Matter::Kind>(matter));
-        for (const float value : {family.much, family.full, family.light, family.own}) *next++ = value;
-    }
-    put(graphics_, "Families", families);
 }
 
 void Look::put_sunlight(const Lighting::Room& room) const {
@@ -167,23 +152,7 @@ static void calm_down(float* colours, float much) {
 }
 
 void Look::put_plants() const {
-    constexpr int kMost = 60;  // that the shaders have room for
-    static_assert(kPlantColours * kColoursOfPlant <= kMost);
-    float colours[kMost * 4] = {};
-    for (int i = 0; i < kPlantColours * kColoursOfPlant; i++) {
-        std::copy(std::begin(kPlantPalette[i]), std::end(kPlantPalette[i]), colours + i * 4);
-        colours[i * 4 + 3] = kPlantWidths[i / kColoursOfPlant];
-    }
-    const Flora& flora = flora_of(frame_.floor);
-    for (const Flora::Tint& tint : flora.tints) {
-        for (int i = 0; i < kColoursOfPlant && tint.width > 0; i++) {
-            float* const to = colours + (tint.colours * kColoursOfPlant + i) * 4;
-            std::copy(std::begin(tint.shades[i]), std::end(tint.shades[i]), to);
-            to[3] = tint.width;
-        }
-    }
-    for (int plant = 0; plant < kPlantColours && flora.calm > 0; plant++) calm_down(colours + plant * kColoursOfPlant * 4, flora.calm);
-    put(graphics_, "Colours", colours);
+    put_plant_colours(graphics_, frame_.floor);
     if (frame_.plants.canvas()) frame_.plants.put_cells();
 }
 
@@ -197,10 +166,12 @@ void Look::put_patterns() const {
 }
 
 void Look::put_flat(Atlas::Place place, Density density) const {
-    const Area area = Atlas::area(place);
-    put(graphics_, "Flat", {frame_.atlas.x, frame_.atlas.y, static_cast<float>(area.x), static_cast<float>(area.y)});
-    put(graphics_, "Canvas", {1.0f / Atlas::kCanvasWidth, 1.0f / Atlas::kCanvasHeight, density.across, density.down});
-    put(graphics_, "Fine", frame_.atlas.fine > 1 ? 1.0f : 0.0f);
+    const Atlas& atlas = frame_.atlas;
+    const Area area = atlas.area(place);
+    put(graphics_, "Flat", {atlas.x, atlas.y, static_cast<float>(area.x), static_cast<float>(area.y)});
+    put(graphics_, "FlatSize", {static_cast<float>(area.width) - 0.5f, static_cast<float>(area.height) - 0.5f});
+    put(graphics_, "Canvas", {1.0f / Atlas::kCanvasWidth, 1.0f / static_cast<float>(atlas.canvas_height()), density.across, density.down});
+    put(graphics_, "Fine", atlas.fine > 1 ? 1.0f : 0.0f);
 }
 
 void Look::put_scenery() const {
@@ -213,6 +184,43 @@ void Look::put_scenery() const {
 void Look::put_lean() const {
     const TiltedCamera::Way lean = frame_.camera.lean();
     put(graphics_, "Lean", {lean.x, lean.y, lean.z});
+}
+
+void put_plant_colours(Graphics& graphics, int floor) {
+    constexpr int kMost = 60;  // that the shaders have room for
+    static_assert(kPlantColours * kColoursOfPlant <= kMost);
+    float colours[kMost * 4] = {};
+    for (int i = 0; i < kPlantColours * kColoursOfPlant; i++) {
+        std::copy(std::begin(kPlantPalette[i]), std::end(kPlantPalette[i]), colours + i * 4);
+        colours[i * 4 + 3] = kPlantWidths[i / kColoursOfPlant];
+    }
+    const Flora& flora = flora_of(floor);
+    for (const Flora::Tint& tint : flora.tints) {
+        for (int i = 0; i < kColoursOfPlant && tint.width > 0; i++) {
+            float* const to = colours + (tint.colours * kColoursOfPlant + i) * 4;
+            std::copy(std::begin(tint.shades[i]), std::end(tint.shades[i]), to);
+            to[3] = tint.width;
+        }
+    }
+    for (int plant = 0; plant < kPlantColours && flora.calm > 0; plant++) calm_down(colours + plant * kColoursOfPlant * 4, flora.calm);
+    put(graphics, "Colours", colours);
+}
+
+void put_tone(Graphics& graphics, const Tone& tone) {
+    // What two or three parts of a colour become together, without what each becomes alone, so that a pixel only adds it all up
+    const Colour yellow = tone.yellow - tone.red - tone.green, cyan = tone.cyan - tone.green - tone.blue, magenta = tone.magenta - tone.blue - tone.red;
+    const Colour white = tone.white - tone.red - tone.green - tone.blue - yellow - cyan - magenta;
+    float colours[3 * 8], *to = colours;
+    for (const Colour& colour : {tone.red, tone.green, tone.blue, yellow, cyan, magenta, white, Colour{tone.pale, tone.much, 0}}) {
+        for (const float value : {colour.red, colour.green, colour.blue}) *to++ = value;
+    }
+    put(graphics, "Tones", colours);
+    float families[4 * Matter::kKinds], *next = families;
+    for (int matter = 0; matter < Matter::kKinds; matter++) {
+        const Family family = family_of(tone, static_cast<Matter::Kind>(matter));
+        for (const float value : {family.much, family.full, family.light, family.own}) *next++ = value;
+    }
+    put(graphics, "Families", families);
 }
 
 }  // namespace beyond

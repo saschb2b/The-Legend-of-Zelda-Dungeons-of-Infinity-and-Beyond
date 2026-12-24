@@ -192,8 +192,13 @@ Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
         const TiltedCamera::Point at = camera.project(x, y, 0);
         pools.set(static_cast<float>(at.x), static_cast<float>(at.y), shows);
     };
+    // Whoever looks along the ground sees many of its rows in one of the picture.
+    const auto next = [&](double y) {
+        const double high = camera.is_low() ? std::clamp(camera.project(camera.x, y + kStep, 0).y - camera.project(camera.x, y, 0).y, 0.5, kStep) : kStep;
+        return y + kStep * kStep / high;
+    };
     const auto each = [&](double from, auto&& visit) {
-        for (double y = from; y < camera.south(); y += kStep) {
+        for (double y = from; y < camera.south(); y = next(y)) {
             for (double x = camera.x - kBeside; x < camera.x + camera.width() + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y, camera.eye()));
         }
     };

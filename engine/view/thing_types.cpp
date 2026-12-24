@@ -42,6 +42,7 @@ constexpr const char* kBosses[] = {"oBoss_Aghanim", "oBoss_Armos", "oBoss_Lanmol
 constexpr const char* kPlaced[] = {"oItem", "oGemRock", "oBook", "oNovaFoodBag", "oStoreSign", "oNPC_OldLady", "oVillager_SleepingMan",
                                    "oCastleWallDoor"};
 constexpr const char* kHosts[] = {"oArcades", "oMineCart"};
+constexpr const char* kBuilt[] = {"oCastleWallDoor"};
 
 // Whoever pushes a cart, and where he stands from its upper left corner.
 constexpr struct {
@@ -118,6 +119,9 @@ constexpr struct {
     {"oAghanim_GravityBall", Matter::kFire}, {"oAghanim_MorphBall", Matter::kFire},
 };
 
+// Large balls that are drawn round already, with a dark core: the light would find a part in each of their rings.
+constexpr const char* kDrawnRound[] = {"oBoss_Moldorm", "oBoss_Moldorm_BodyL", "oBoss_Moldorm_BodyS", "oBoss_Moldorm_Tail"};
+
 // What is grey or golden of these is metal.
 constexpr const char* kArmed[] = {"oEnemy_FootSoldier", "oEnemy_Soldier_Advanced", "oEnemy_Soldier_Mace", "oEnemy_Soldier_Simple",
                                   "oEnemy_Soldier_Slasher", "oVillager_SwordMan", "oHeartGuy"};
@@ -132,13 +136,14 @@ constexpr struct {
     {"oEnemy_Kyameron_Moving", 0.60f, 0}, {"oEnemy_Poe", 0.60f, 0.22f}, {"oWaterSplash", 0.60f, 0}, {"oZoraSplash", 0.60f, 0},
 };
 
-// These are known by their colours, or somebody wants them to be seen, so they keep so much of them in every area (tones.h).
+// These are known by their colours, or somebody wants them to be seen, so they keep so much of them in every area (tones.h). A sign is lighter than
+// the room, too, as in the game: it wants to be read.
 constexpr struct {
     const char* object;
     float own;
 } kKeeping[] = {
-    {"oSwitchBlock", 1}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 0.75f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
-    {"oItem_Treasure", 0.9f}, {"oTreasureLarge", 0.9f}, {"oBook", 0.8f}, {"oSign", 1}, {"oSaveTent", 0.9f}, {"oSaveTentFire", 0.8f},
+    {"oSwitchBlock", 1.3f}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 1.2f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
+    {"oItem_Treasure", 1.1f}, {"oTreasureLarge", 1.1f}, {"oBook", 0.8f}, {"oSign", 1.5f}, {"oSaveTent", 0.9f}, {"oSaveTentFire", 0.8f},
     {"oArcades", 0.8f}, {"oPopMachine", 0.8f}, {"oClawMachine", 0.8f}, {"oPoolTable", 0.6f}, {"oSpikeBlock", 0.8f},
     {"oNovaArcade", 0.8f}, {"oNovaArcadePerson", 0},
 };
@@ -161,13 +166,6 @@ constexpr struct {
     GroundStyle::Kind kind;
 } kFloorSprites[] = {{"sMovingFloorUp", GroundStyle::kUpward}, {"sMovingFloorDown", GroundStyle::kDownward}, {"sMovingFloorLeft", GroundStyle::kLeftward},
                      {"sMovingFloorRight", GroundStyle::kRightward}, {"sFloorSwitch", GroundStyle::kSwitch}, {"sWarp", GroundStyle::kWarp}};
-
-int find_sprite(const Game& game, std::string_view name) {
-    for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
-        if (game.sprites[sprite].name == name) return static_cast<int>(sprite);
-    }
-    return -1;
-}
 
 }  // namespace
 
@@ -203,6 +201,7 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     mark(kShading, &ThingType::casts);
     mark(kPlaced, &ThingType::placed);
     mark(kHosts, &ThingType::hosts);
+    mark(kBuilt, &ThingType::built);
     mark(kStaying, &ThingType::stays);
     mark(kStatues, &ThingType::statue);
     mark(kFalling, &ThingType::falls);
@@ -229,6 +228,7 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     for (const auto& [name, clear, glow] : kClear) {
         each_kind_of(find_object(game, name), [through = clear, own = glow](ThingType& type) { type.clear = through, type.glow = own; });
     }
+    for (const char* const name : kDrawnRound) each_kind_of(find_object(game, name), [](ThingType& type) { type.round = 0; });
     for (const auto& [name, own] : kKeeping) {
         each_kind_of(find_object(game, name), [kept = own](ThingType& type) { type.own = kept; });
     }

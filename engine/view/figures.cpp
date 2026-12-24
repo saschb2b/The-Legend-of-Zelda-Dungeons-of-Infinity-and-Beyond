@@ -199,7 +199,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         Look(graphics_, shaders_, frame).put_room(room, 1);
         if (room.walls) put(graphics_, "Pool", {0, 1});  // `shade` has it already
         put(graphics_, "Strength", {room.mood.exposure * clear, 0.35f + room.mood.gloss, 0.08f + 0.92f * room.open});
-        put(graphics_, "Matter", {plain ? own : gleams, matter.sharp, plain ? kPlain : matter.metal, 1.0f});
+        put(graphics_, "Matter", {plain ? own : gleams, matter.sharp, plain ? kPlain : matter.metal, stand.type->round});
         put(graphics_, "Clear", matter.clear);
         put(graphics_, "Weave", matter.grain);
         put(graphics_, "Facing", {static_cast<float>(frame.camera.cosine()), static_cast<float>(frame.camera.sine())});
@@ -209,7 +209,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     }
     FigureLight light;
     if (plain) light.around = {own, own, own};
-    else if (shines) light.around = {1.15f, 1.15f, 1.15f};
+    else if (shines) light.around = {1.05f, 1.05f, 1.05f};
     else if (stand.type->falls) light.around = frame.lighting.away_from_lamps(stand.middle, stand.spot.y) * clear;
     else light = light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade);
     if (!plain) light.around = light.around + Colour{matter.glow, matter.glow, matter.glow};
@@ -221,8 +221,9 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     put(graphics_, "FigureLight", {light.around.red, light.around.green, light.around.blue, plain || shines ? own : 0.0f});
     put(graphics_, "FigureKey", light.key * clear);
     put(graphics_, "FigureLamp", light.lamp * clear);
-    put(graphics_, "KeyWay", {key.across, key.down, key.ahead});
-    put(graphics_, "LampWay", {lamp.across, lamp.down, lamp.ahead});
+    const float round = stand.type->round;
+    put(graphics_, "KeyWay", {key.across * round, key.down * round, key.ahead});
+    put(graphics_, "LampWay", {lamp.across * round, lamp.down * round, lamp.ahead});
 }
 
 }  // namespace beyond

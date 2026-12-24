@@ -8,6 +8,7 @@
 #include "view/along.h"
 #include "view/carvings.h"
 #include "view/chance.h"
+#include "view/paint_box.h"
 #include "view/posts.h"
 
 namespace beyond {
@@ -150,7 +151,8 @@ void add_rocks(Along& piece, const Tones& tones, int seed) {
 void build_rail(Modeller& to, const RailTile& tile) {
     const int number = std::clamp(tile.kind, 0, kFloorKinds - 1);
     const Kind& kind = kRailKinds[number];
-    const Tones tones = tones_of(tile.form, kind, kQuiet[number]);
+    Tones tones = tones_of(tile.form, kind, kQuiet[number]);
+    if (kOfTheWall[number]) tones = {wall_paint(number, 0, 0.6), wall_paint(number, 2, 0.6), wall_paint(number, 3, 0.62), wall_paint(number, tile.form == RailTile::kPost ? 4 : 3, 0.74)};
     if (tile.form == RailTile::kPost) {
         Tones own = tones;
         if (kind.matter == Matter::kIron) own.shade.matter = own.mid.matter = own.light.matter = Matter::kStone;

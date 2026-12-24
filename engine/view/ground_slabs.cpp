@@ -43,6 +43,17 @@ bool is_small(const Stone& stone) {
     return most - least < 9;
 }
 
+float brightness(const Paint& paint) { return 0.30f * paint.red + 0.59f * paint.green + 0.11f * paint.blue; }
+
+// What the game gives it, red in the lowest byte: time has taken some of its fullness, and how bright it is its kind of ground says as well. Some have
+// a paint of their own.
+Paint weathered(uint32_t drawn, const GroundStyle::Tint& tint) {
+    if (!drawn || tint.full <= 0) return tint.colour;
+    const Paint game{static_cast<float>(drawn & 255) / 255, static_cast<float>(drawn >> 8 & 255) / 255, static_cast<float>(drawn >> 16 & 255) / 255};
+    const float own = std::max(brightness(game), 0.01f), here = brightness(tint.colour), bright = here + (own - here) * tint.own;
+    return mixed({bright, bright, bright}, {game.red * bright / own, game.green * bright / own, game.blue * bright / own}, tint.full);
+}
+
 // What is left of a stone. Every side takes at most one corner more than it brings.
 struct Outline {
     static constexpr int kCorners = 32;
@@ -207,6 +218,27 @@ void SlabLayer::lay_scales(uint8_t kind) {
     }
 }
 
+// The mean colour that the game draws there, red in the lowest byte. Stones in rows of their own have only what lies below them.
+uint32_t SlabLayer::drawn_at(const Stone& stone) const {
+    if (stone.colour) return stone.colour;
+    constexpr int kPoints = 6;
+    float left = stone.x, top = stone.y, right = stone.x, bottom = stone.y;
+    for (int i = 0; i < stone.corners; i++) {
+        left = std::min(left, stone.corner_x[i]), right = std::max(right, stone.corner_x[i]);
+        top = std::min(top, stone.corner_y[i]), bottom = std::max(bottom, stone.corner_y[i]);
+    }
+    uint32_t sum[3] = {}, count = 0;
+    for (int i = 0; i < kPoints * kPoints; i++) {
+        const auto between = [&](float from, float to, int part) { return static_cast<int>(std::floor(from + (to - from) * (static_cast<float>(part) + 0.5f) / kPoints)); };
+        const int x = between(left, right, i % kPoints), y = between(top, bottom, i / kPoints);
+        if (ground_.ground(x, y) != stone.ground) continue;
+        const uint32_t drawn = ground_.drawn[static_cast<size_t>(y * ground_.width() + x)];
+        for (int part = 0; part < 3; part++) sum[part] += drawn >> (8 * part) & 255;
+        count++;
+    }
+    return count == 0 ? 0 : sum[0] / count | sum[1] / count << 8 | sum[2] / count << 16;
+}
+
 // How much of what lies around a stone is nothing, from 0 to 1.
 float SlabLayer::open_at(float x, float y) const {
     constexpr float kReach = 13;
@@ -246,9 +278,7 @@ Slab SlabLayer::make(Stone stone) {
     slab.tilt_across = laying.tilt * around(4) + 0.05f * loose * around(24);
     slab.tilt_down = laying.tilt * around(5) + laying.slant + 0.04f * loose * around(25);
     const GroundStyle::Tint& tint = style.tint;
-    const Paint area = tint.has_small && is_small(stone) ? tint.small : tint.colour;
-    const Paint drawn{static_cast<float>(stone.colour & 255) / 255, static_cast<float>(stone.colour >> 8 & 255) / 255, static_cast<float>(stone.colour >> 16 & 255) / 255};
-    const Paint own = stone.colour ? mixed(area, drawn, tint.own) : area;
+    const Paint own = weathered(drawn_at(stone), tint);
     const float tone = 1 + tint.tones * around(6), hue = tint.hues * around(7);
     slab.colour = {own.red * tone * (1 + hue), own.green * tone, own.blue * tone * (1 - hue)};
     slab.worn = 0.35f + 0.65f * roll(15);

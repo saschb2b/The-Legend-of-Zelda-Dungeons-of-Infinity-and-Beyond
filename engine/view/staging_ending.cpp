@@ -35,20 +35,20 @@ void Staging::open_gate() {
     }
     const float there = gate_.soft(), time = static_cast<float>(time_ % 100000);
     const float flash = crystals ? std::clamp(static_cast<float>(read(crystals, "AttackScreenFade")), 0.0f, 1.0f) : 0;
-    stage_.light = both(stage_.light, mix(kWhite, {0.68f, 0.69f, 0.76f}, there));
+    stage_.light = both(stage_.light, mix(kWhite, {0.90f, 0.90f, 0.93f}, there));
     stage_.lamps *= 1 - 0.25f * there;
     stage_.near = std::max(stage_.near, 1 + 0.12f * there);
     Spotlight spot;
     spot.at = {gate_at_.x, gate_at_.y + 22, 8};
     spot.reach = mix(430, 214, there);
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.50f, 0.50f, 0.56f}, there);
+    spot.outside = mix(kWhite, {0.68f, 0.68f, 0.73f}, there);
     spot.blur = 0.45f * there;
     stage_.show(spot);
     dissolve(0.8f * there, kOfCrystals * 0.8f);
     if (flash > 0) stage_.veil = {{0.88f, 0.94f, 1.0f}, flash, mix(0, 420, flash * flash), mix(150, 900, flash)};
     const float struck = 1 - part_of(static_cast<float>(struck_), 4, 46);
-    stage_.add(kGateLight, gate_at_, 12, 118 + 40 * struck, mix(kOfGate, kWhite, struck) * ((0.7f + 0.25f * static_cast<float>(gate_hits_) + 2.4f * struck) * there), 0.14f,
+    stage_.add(kGateLight, gate_at_, 12, 118 + 40 * struck, mix(kOfGate, kWhite, struck) * ((0.7f + 0.25f * static_cast<float>(gate_hits_) + 2.4f * struck) * there), 0.06f,
                Stage::kShadesOfThings);
     if (!crystals || read(crystals, "Start") < 0.5) return;
 
@@ -65,7 +65,7 @@ void Staging::open_gate() {
         const float over = static_cast<float>(read_number(read_item(high, i), 0)) + 7;
         const Place at{static_cast<float>(read_number(read_item(across, i), 0)), static_cast<float>(read_number(read_item(down, i), 0)), 0};
         const bool flies = attacks && i == turn;
-        stage_.add(kCrystalLight + i, {at.x, at.y, 0}, over, 56, mix(kOfCrystals, kWhite, 0.4f) * ((flies ? 1.5f : 0.7f) * there * breath), 0.14f, Stage::kShadesOfThings);
+        stage_.add(kCrystalLight + i, {at.x, at.y, 0}, over, 56, mix(kOfCrystals, kWhite, 0.4f) * ((flies ? 1.5f : 0.7f) * there * breath), 0.05f, Stage::kShadesOfThings);
         Glow rays{Glow::kRays, at, flies ? 40.0f : 26.0f, 2, kOfCrystals * (0.36f * there * breath)};
         rays.over = over;
         stage_.glows.push_back(rays);
@@ -154,7 +154,7 @@ void Staging::find_peace() {
     if (peace_.part <= 0) return;
     const float dark = static_cast<float>(read(end, "BlackoutFade")), leaves = 1 - softly(part_of(dark, 0.72f, 1));
     const float there = peace_.soft() * leaves, late = softly(part_of(peace_.part, 0.35f, 1)) * leaves;
-    stage_.light = both(stage_.light, mix(mix(kWhite, {0.66f, 0.67f, 0.76f}, part_of(peace_.part, 0, 0.10f)), {1.22f, 1.15f, 1.00f}, late));
+    stage_.light = both(stage_.light, mix(mix(kWhite, {0.66f, 0.67f, 0.76f}, part_of(peace_.part, 0, 0.10f)), {1.04f, 1.00f, 0.92f}, late));
     stage_.near = std::max(stage_.near, 1 + 0.18f * there);
     Spotlight spot;
     spot.at = {hero_.x, hero_.y - 6, hero_.z + 8};
@@ -166,9 +166,9 @@ void Staging::find_peace() {
     spot.warm = 0.3f;
     stage_.show(spot);
     dissolve(0.9f * late * (1 - softly(part_of(dark, 0, 0.5f))), kMorning);
-    stage_.add(kPeaceLight, {hero_.x, hero_.y + 8, hero_.z}, 60, 190, mix(kMorning, kWhite, 0.45f) * (1.3f * there), 0, Stage::kAllShades);
-    stage_.add(kDawnLight, {hero_.x, hero_.y - 120, hero_.z}, 60, 300, mix(kMorning, kWhite, 0.45f) * (1.2f * late), 0, Stage::kNoShades);
-    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 6, hero_.z}, mix(16, 70, there), 150, kMorning * (0.26f * there)});
+    stage_.add(kPeaceLight, {hero_.x, hero_.y + 8, hero_.z}, 60, 190, mix(kMorning, kWhite, 0.45f) * (1.0f * there), 0, Stage::kAllShades);
+    stage_.add(kDawnLight, {hero_.x, hero_.y - 120, hero_.z}, 60, 300, mix(kMorning, kWhite, 0.45f) * (0.8f * late), 0, Stage::kNoShades);
+    shine_behind(find(kLink), {Glow::kRise, {hero_.x, hero_.y + 6, hero_.z}, mix(16, 70, there), 150, kMorning * (0.26f * there)});
     stage_.glows.push_back({Glow::kPool, {hero_.x, hero_.y + 2, hero_.z}, mix(20, 92, there), 1, kMorning * (0.16f * there)});
     const int every = late > 0.6f ? 2 : 4;
     if (time_ % every == 0 && dark < 0.6f) {

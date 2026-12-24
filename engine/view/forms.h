@@ -24,6 +24,7 @@ struct Form {
     bool numbered = false;            // which frame that is stands in a variable of its own
     uint8_t aside = 0;                // where the picture of the thing itself begins in this one
     uint8_t below = 0;                // rows that lie on the floor in front of it
+    bool mirrored = false;            // the game draws this one the other way round
 
     int count_parts() const;
     int rows() const;                 // of its picture down to where it touches the floor

@@ -71,7 +71,7 @@ public:
         double radius;
         Spot from, to;              // the line in the picture that runs along it
         double end = 0;             // its radius at the tip
-        bool cut = false;           // there are edges between its sides, as on a gem
+        const Spot* cut = nullptr;  // as a gem is: with edges between its sides, and these three colours for them from the left to the right
     };
 
     // `detail` is into how many pieces a quarter of a circle is cut.

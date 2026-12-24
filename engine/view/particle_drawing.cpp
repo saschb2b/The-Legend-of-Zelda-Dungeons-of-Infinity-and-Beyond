@@ -47,10 +47,10 @@ uint32_t ParticleDrawing::packed(const Colour& colour, float alpha) {
     return part(colour.red) | part(colour.green) << 8 | part(colour.blue) << 16 | part(alpha) << 24;
 }
 
-// In the light of the room, as the canvas wants it. How much of it is there comes later.
-uint32_t ParticleDrawing::colour_of(const Particle& particle) const {
+// In the light of the room, as the canvas wants it, and so much of it.
+uint32_t ParticleDrawing::colour_of(const Particle& particle, float part) const {
     Colour colour = particle.tint();
-    float strength = particle.strength;
+    float strength = particle.strength * part;
     if (particle.light == Particle::kLit) {
         constexpr float kShade = 0.25f;
         Colour light = light_on(frame_->lighting, frame_->camera, particle.x, particle.y, particle.z, kShade).on_all_sides();
@@ -72,6 +72,7 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     v_ = plain.v;
     quads_.clear();
     floor_.clear();
+    find_player();
     for (const Particle& particle : particles) {
         if (particle.age > 0) add(particle);
     }
@@ -86,6 +87,25 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     });
     frame_ = nullptr;
     at_ = end_ = 0;
+}
+
+void ParticleDrawing::find_player() {
+    constexpr double kMiddle = 9;  // so high over his feet that is
+    constexpr float kHalf = 11;
+    const std::vector<Stand>& stands = frame_->stands;
+    const auto player = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
+    player_ = {};
+    if (player == stands.end()) return;
+    const TiltedCamera::Point at = frame_->camera.project(player->middle, player->spot.y, player->spot.z + kMiddle);
+    player_ = {static_cast<float>(at.x), static_cast<float>(at.y), kHalf * static_cast<float>(at.size), player->spot.y};
+}
+
+// Smoke and dust hang in the air for longer than the game's own drawings of them. Before the player they are thin, or he would be lost there.
+float ParticleDrawing::lets_him_be_seen(const Particle& particle, float x, float y, float half) const {
+    constexpr float kLeft = 0.3f;
+    if (particle.shape != Particle::kPuff || particle.light != Particle::kLit || player_.half <= 0 || particle.y + particle.depth.row <= player_.row) return 1;
+    const float far = std::hypot(x - player_.x, y - player_.y) / (half + player_.half);
+    return kLeft + (1 - kLeft) * softly(std::clamp((far - 0.45f) / 0.65f, 0.0f, 1.0f));
 }
 
 // What one is, for the shader (particle_shaders.h).
@@ -192,7 +212,7 @@ void ParticleDrawing::add(const Particle& particle) {
     const float x = static_cast<float>(at.x), y = static_cast<float>(at.y), near = static_cast<float>(at.size), half = particle.size * near;
     const float aside = kAside + half;
     if (x < -aside || y < -aside || x > static_cast<float>(camera.width()) + aside || y > static_cast<float>(camera.height()) + aside) return;
-    const uint32_t colour = colour_of(particle);
+    const uint32_t colour = colour_of(particle, lets_him_be_seen(particle, x, y, half));
     if (colour >> 24 == 0) return;
     if (particle.shades > 0) add_shade(particle);
     if (particle.shape >= Particle::kRing) {

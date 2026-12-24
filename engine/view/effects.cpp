@@ -15,13 +15,6 @@ constexpr int kMost[kQualities] = {130, 260, 420, 420};    // particles at a tim
 constexpr float kMany[kQualities] = {0.45f, 0.75f, 1, 1};
 constexpr int kAfterRoom = 14;                             // steps that something may still be seen after its room was left
 
-int find_sprite(const Game& game, std::string_view name) {
-    for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
-        if (game.sprites[sprite].name == name) return static_cast<int>(sprite);
-    }
-    return -1;
-}
-
 }  // namespace
 
 // The later entry wins.

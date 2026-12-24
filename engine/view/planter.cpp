@@ -203,7 +203,7 @@ void Planter::add_moss(double x, double y, double wide, MeadowCard::Moss tone) {
     add(card);
 }
 
-void Planter::add_stump(double x, double y, bool petals) {
+void Planter::add_stump(double x, double y, bool petals, bool has_wood) {
     constexpr int kLying = 9;
     const Own own(x, y);
     for (int i = 0; i < kLying; i++) {
@@ -224,6 +224,7 @@ void Planter::add_stump(double x, double y, bool petals) {
         card.hue = own(230 + i);
         add(card);
     }
+    if (!has_wood) return;
     MeadowCard card;
     card.kind = MeadowCard::kStump;
     card.x = x;

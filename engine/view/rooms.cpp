@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "view/ground_reader.h"
+#include "view/growth.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -13,9 +14,12 @@ namespace beyond {
 namespace {
 constexpr double kPictureWidth = 256, kPictureHeight = 224;
 constexpr double kAhead = 96;  // pixels around the picture in which rooms are built before they can be seen
+
+// What the game throws on its first floor with dice, or nothing.
+bool is_thrown(uint8_t grows) { return grows <= kGrowsFlower || grows == kGrowsStone || grows == kGrowsPebble; }
 }  // namespace
 
-RoomModels::RoomModels(World& world, Graphics& graphics) : graphics_(graphics), level_(world) {
+RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) : graphics_(graphics), level_(world, kept) {
     for (int map = 0; map < RoomTiles::kMaps; map++) shares_[map] = {this, map};
 }
 
@@ -29,7 +33,8 @@ void RoomModels::update(double x, double y) {
         maps_[map] = level_.find_map(map);
         if (maps_[map]) changes += maps_[map]->map.changes();
     }
-    if (pictures_.empty() && tile_set()) pictures_.read(graphics_, *tile_set());
+    read_pictures();
+    early_.reset();
     std::vector<Door> doors = level_.doors();
     const bool changed = changes != changes_ || !(doors == doors_);
     changes_ = changes;
@@ -65,7 +70,8 @@ void RoomModels::update(double x, double y) {
     };
     builders_.erase(std::remove_if(builders_.begin(), builders_.end(), is_old), builders_.end());
 
-    const bool is_first = models_.empty();
+    const bool is_first = models_.empty() || is_expected_;
+    is_expected_ = false;
     want(here);
     want(next);
     // Of those that are only near, the one that the player comes to first gets a step. What is begun of others stays.
@@ -84,7 +90,7 @@ void RoomModels::update(double x, double y) {
     }
     // Most of the steps are of its ground (GroundPainter::step).
     spent_ = soon < 0 ? 0.0f : leaves_ ? 1500.0f : 400.0f;
-    if (soon >= 0 && !builder_of(soon, place_soon).step()) finish(soon);
+    if (soon >= 0 && !builder_of(soon, place_soon).step()) add(finish(soon));
     for (const PaintedGround& one : painted_) {
         for (const GroundModel& ground : one.ground) ground.remove(graphics_);
     }
@@ -98,6 +104,53 @@ void RoomModels::update(double x, double y) {
         if (!is_shown(*model)) model->present = std::max(model->present - kGoes, 0.0f);
         else model->present = is_first ? 1 : std::min(model->present + kComes, 1.0f);
     }
+}
+
+bool RoomModels::prepare() {
+    for (int map = 0; map < RoomTiles::kMaps; map++) maps_[map] = level_.find_map(map);
+    holes_ = level_.holes();
+    for (int index = 0; index < level_.rooms(); index++) {
+        Level::Room place;
+        if (find(index) || !level_.find_room(index, place)) continue;
+        if (!read_pictures() && !builder_of(index, place).step()) show(finish(index));
+        return true;
+    }
+    return false;
+}
+
+// False if there is nothing to read any more, or not yet.
+bool RoomModels::read_pictures() {
+    if (!pictures_.empty() || !tile_set()) return false;
+    pictures_.read(graphics_, *tile_set());
+    return true;
+}
+
+bool RoomModels::expect(World& world, const KeptFloor& kept) {
+    constexpr int kSouth = 0;
+    if (is_expected_) return false;
+    if (!expected_) expected_ = std::make_unique<Level>(world, &kept, true);
+    for (int map = 0; map < RoomTiles::kMaps; map++) maps_[map] = expected_->find_map(map);
+    return build_early(*expected_, kSouth);
+}
+
+bool RoomModels::expect_here() {
+    const int here = level_.here();
+    if (find(here)) return false;
+    if (is_expected_ || (early_ && (early_->model().index != here || early_->model().floor != level_.floor()))) clear();
+    for (int map = 0; map < RoomTiles::kMaps; map++) maps_[map] = level_.find_map(map);
+    return build_early(level_, here);
+}
+
+// A portion of a room for a game that has not been drawn yet
+bool RoomModels::build_early(const Level& level, int index) {
+    Level::Room place;
+    if (!level.find_room(index, place)) return false;
+    if (read_pictures()) return true;
+    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, leaves_, sight_);
+    if (early_->step()) return true;
+    add(std::exchange(early_, nullptr)->take());
+    is_expected_ = true;
+    return true;
 }
 
 // Whether a room lies in the picture or less than `margin` beside it.
@@ -114,14 +167,21 @@ bool RoomModels::is_shown(const RoomModel& model) const {
         model.bottom > y_ - more;
 }
 
-// Most changes of tiles do not change the shape of a room.
+// Most changes of tiles do not change the shape of a room. The game throws tufts and pebbles on its first floor with dice. Where the title has
+// built the room already, its own stay: nobody should see one come or go.
 bool RoomModels::is_same(RoomModel& model, const Level::Room& place, bool changed) const {
+    const Level::Room& old = model.place;
+    const bool is_there = place.x == old.x && place.y == old.y && place.columns == old.columns && place.rows == old.rows;
+    if (is_expected_ && is_there) model.place = place;  // the maps of the title are smaller
     if (!(place == model.place)) return false;
     if (!changed) return true;
     const RoomTiles tiles = RoomBuilder::tiles_of(level_, model.index, place);
     const uint64_t mark = mark_of(tiles);
     if (mark == model.mark) return true;
     const RoomCells cells = read_cells(sheet_, tiles);
+    for (size_t i = 0; is_expected_ && i < std::min(cells.props.size(), model.props.cells.size()); i++) {
+        if (is_thrown(cells.props[i].grows) && is_thrown(model.props.cells[i].grows)) model.props.cells[i].grows = cells.props[i].grows;
+    }
     const bool same_doors = std::equal(cells.doorways.begin(), cells.doorways.end(), model.doorways.begin(), model.doorways.end(),
                                        [](const Doorway& one, const Doorway& other) { return one.is_like(other); });
     if (!same_doors || cells.grid.cells != model.grid.cells || cells.grid.matters != model.grid.matters || cells.props != model.props.cells ||
@@ -134,7 +194,7 @@ RoomBuilder& RoomModels::builder_of(int index, const Level::Room& place) {
     for (const std::unique_ptr<RoomBuilder>& builder : builders_) {
         if (builder->model().index == index) return *builder;
     }
-    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_));
+    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_, sight_));
     const auto old = std::find_if(painted_.begin(), painted_.end(), [&](const PaintedGround& one) { return one.index == index && one.floor == level_.floor(); });
     if (old != painted_.end()) {
         builders_.back()->keep(std::move(*old));
@@ -149,13 +209,14 @@ void RoomModels::want(int index) {
     if (index < 0 || find(index) || !level_.find_room(index, place)) return;
     RoomBuilder& builder = builder_of(index, place);
     while (builder.step()) {}
-    finish(index);
+    add(finish(index));
 }
 
-void RoomModels::finish(int index) {
+std::unique_ptr<RoomModel> RoomModels::finish(int index) {
     const auto at = std::find_if(builders_.begin(), builders_.end(), [&](const std::unique_ptr<RoomBuilder>& builder) { return builder->model().index == index; });
-    add((*at)->take());
+    std::unique_ptr<RoomModel> model = (*at)->take();
     builders_.erase(at);
+    return model;
 }
 
 void RoomModels::show(std::unique_ptr<RoomModel> model) {
@@ -178,6 +239,8 @@ void RoomModels::drop(size_t place) {
 
 void RoomModels::clear() {
     builders_.clear();
+    early_.reset();
+    is_expected_ = false;
     while (!models_.empty()) drop(models_.size() - 1);
 }
 

@@ -1,5 +1,6 @@
 #include "view/plant_page.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 
@@ -21,78 +22,121 @@ constexpr Colour kGrass{0.40f, 0.70f, 0.32f};
 constexpr Colour kHues[] = {{0.55f, 0.83f, 1.06f}, {1.45f, 1.17f, 0.94f}, {1.75f, 0.87f, 0.98f}, {1.72f, 1.02f, 1.10f}};
 
 int pixels(int side, float density) { return static_cast<int>(std::lround(static_cast<float>(side) * density)); }
+
+// Smaller copies need sides that are powers of two.
+Density far_density(int rows) {
+    constexpr int kLarge = 700;
+    const float side = rows > kLarge ? 2048 : 1024;
+    return {side / PlantPage::kWidth, side / PlantPage::kHeight};
+}
 }  // namespace
 
-void PlantPage::close() {
-    if (canvas_) graphics_.remove_texture(canvas_);
-    canvas_ = 0;
+void PlantPage::forget_drawn() {
+    for (const int mesh : drawn_) graphics_.remove_block(mesh);
+    drawn_.clear();
 }
 
-void PlantPage::draw(const Frame& frame) {
-    const float wet = frame.lighting.wet();
-    if (canvas_ && frame.density.across == density_.across && frame.density.down == density_.down && wet == wet_ && frame.floor == floor_) return;
-    close();
-    density_ = frame.density;
-    wet_ = wet;
-    floor_ = frame.floor;
-    canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
+void PlantPage::close() {
+    forget_drawn();
+    if (canvas_) graphics_.remove_texture(canvas_);
+    canvas_ = 0;
+    parts_.clear();
+    has_meadow_ = false;
+}
+
+bool PlantPage::prepare(const Kind& kind) {
+    forget_drawn();
+    const Density density = sight_.is_low() ? far_density(kind.rows) : kind.density;
+    const bool is_same = canvas_ && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_;
+    if (is_same && has_meadow_) return false;
+    const Graphics::Settings before = graphics_.settings();
+    if (!is_same) {
+        close();
+        density_ = density;
+        wet_ = kind.wet;
+        floor_ = kind.floor;
+        canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
+        list_parts();
+    }
     graphics_.set_target(canvas_);
-    graphics_.clear(0);
+    if (!is_same) graphics_.clear(0);
+    graphics_.set_blending(true);
     graphics_.set_blend_factors(2, 6, 2, 6);
-    graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
-    const Look look(graphics_, shaders_, frame);
-    const Tone tone = tone_of(floor_);
-    look.put_plants();
-    look.put_tone(tone);
-    put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
-    put(graphics_, "Night", {0, 0, 0, 0});
-    put(graphics_, "KeyFrom", Lighting::kDay.from);
-    put(graphics_, "KeyShine", Lighting::sun_on(floor_, wet > 0).shine);
-    put(graphics_, "Wet", {wet_, static_cast<float>(sight_.cosine), static_cast<float>(sight_.sine)});
-    put(graphics_, "Ambient", {kAround, kAround, kAround});
-    put(graphics_, "Key", {kMain, kMain, kMain});
-    // What is wet shines in another way.
-    const Mood mood = mood_of(floor_);
-    const float sun = 0.30f * mood.key.red + 0.59f * mood.key.green + 0.11f * mood.key.blue;
-    put(graphics_, "Strength", {wet > 0 ? kExposure : kExposure * kThroughDry, sun * (0.35f + mood.gloss) * (1 - wet), 1});
+    if (parts_.empty()) {
+        draw_meadow();
+        has_meadow_ = true;
+    } else {
+        draw_part(parts_.back());
+        parts_.pop_back();
+    }
+    graphics_.set_shader(-1);
+    graphics_.reset_target();
+    graphics_.set_settings(before);
+    if (has_meadow_ && sight_.is_low()) graphics_.add_smaller(canvas_);
+    return true;
+}
+
+void PlantPage::list_parts() {
     bool drawn[kPlantPictures] = {};
     for (const Tree& tree : all_trees(floor_)) {
-        // Some of them have the same tub.
         const bool foot = !drawn[tree.foot], crown = !drawn[tree.picture];
         for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
-            const Plant plant = grow_tree(tree, variant, sight_);
-            if (foot && variant < kPlantCells[tree.foot].variants) draw_plant(plant.foot, tree.foot, variant, tree);
-            if (crown) draw_plant(plant.crown, tree.picture, variant, tree);
+            const bool has_foot = foot && variant < kPlantCells[tree.foot].variants;
+            if (has_foot || crown) parts_.push_back({tree, variant, has_foot, crown});
         }
         drawn[tree.picture] = true;
         drawn[tree.foot] = drawn[tree.foot] || tree.trunk > 0 || tree.tub > 0;
     }
-    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) draw_plant(grow_hedge_picture(number), kHedgePicture, number, {});
-    graphics_.set_shader(shaders_[ShaderSet::kSingleBlades]);
-    look.put_tone(tone);
-    draw_meadow();
-    graphics_.set_shader(-1);
-    graphics_.reset_target();
+    Tree hedge;
+    hedge.picture = kHedgePicture;
+    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) parts_.push_back({hedge, number, false, true});
+    std::reverse(parts_.begin(), parts_.end());
+}
+
+void PlantPage::draw_part(const Part& part) {
+    const PlantSight sight = sight_of(part.tree);
+    graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
+    put_plant_colours(graphics_, floor_);
+    put_tone(graphics_, tone_of(floor_));
+    put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
+    put(graphics_, "Night", {0, 0, 0, 0});
+    put(graphics_, "KeyFrom", Lighting::kDay.from);
+    put(graphics_, "KeyShine", (sight_.is_low() ? Lighting::moon(true) : Lighting::sun_on(floor_, wet_ > 0)).shine);
+    put(graphics_, "Wet", {wet_, static_cast<float>(sight.cosine), static_cast<float>(sight.sine)});
+    put(graphics_, "Ambient", {kAround, kAround, kAround});
+    put(graphics_, "Dusk", {1, 1, 1});
+    put(graphics_, "Key", {kMain, kMain, kMain});
+    // What is wet shines in another way.
+    const Mood mood = mood_of(floor_);
+    const float sun = 0.30f * mood.key.red + 0.59f * mood.key.green + 0.11f * mood.key.blue;
+    put(graphics_, "Strength", {wet_ > 0 ? kExposure : kExposure * kThroughDry, sun * (0.35f + mood.gloss) * (1 - wet_), 1});
+    if (part.tree.picture == kHedgePicture) return draw_plant(grow_hedge_picture(part.variant), kHedgePicture, part.variant, {});
+    const Plant plant = grow_tree(part.tree, part.variant, sight);
+    if (part.has_foot) draw_plant(plant.foot, part.tree.foot, part.variant, part.tree);
+    if (part.has_crown) draw_plant(plant.crown, part.tree.picture, part.variant, part.tree);
 }
 
 void PlantPage::draw_plant(const std::vector<Corner>& corners, PlantPicture picture, int variant, const Tree& tree) {
     if (corners.empty()) return;
     const PlantCell& cell = kPlantCells[picture];
-    graphics_.set_view(static_cast<float>(tree.middle - cell.width / 2.0), static_cast<float>(-tree.above(picture)), static_cast<float>(cell.width),
+    const PlantSight sight = sight_of(tree);
+    graphics_.set_view(static_cast<float>(tree.middle - cell.width / 2.0), static_cast<float>(-above_middle(tree, picture, sight)), static_cast<float>(cell.width),
                        static_cast<float>(cell.height),
                        {pixels(cell.left + variant * cell.width, density_.across), pixels(cell.top, density_.down), pixels(cell.width, density_.across),
                         pixels(cell.height, density_.down)});
     // As the camera sees it
-    const float cosine = static_cast<float>(sight_.cosine), sine = static_cast<float>(sight_.sine);
+    const float cosine = static_cast<float>(sight.cosine), sine = static_cast<float>(sight.sine);
     graphics_.set_matrix(Graphics::kWorld, {{1, 0, 0, 0, 0, cosine, 0, 0, 0, -sine, 0, 0, 0, 0, 0, 1}});
     const size_t quads = corners.size() / 4;
     const int mesh = graphics_.add_mesh(corners.data(), quads);
     graphics_.draw_mesh(mesh, 0, static_cast<uint32_t>(quads), graphics_.plain().texture);
-    graphics_.remove_block(mesh);
+    drawn_.push_back(mesh);
 }
 
 void PlantPage::draw_meadow() {
     using Pictures = MeadowPictures;
+    graphics_.set_shader(shaders_[ShaderSet::kSingleBlades]);
+    put_tone(graphics_, tone_of(floor_));
     std::vector<Corner> corners;
     for (int number = 0; number < Pictures::kCount; number++) {
         MeadowCard card = Pictures::card(number);
@@ -110,7 +154,7 @@ void PlantPage::draw_meadow() {
     graphics_.draw_mesh(mesh, 0, kDry, graphics_.plain().texture);
     put(graphics_, "Rain", 1.0f);
     graphics_.draw_mesh(mesh, kDry, Pictures::kFlowers, graphics_.plain().texture);
-    graphics_.remove_block(mesh);
+    drawn_.push_back(mesh);
 }
 
 void PlantPage::put_cells() const {

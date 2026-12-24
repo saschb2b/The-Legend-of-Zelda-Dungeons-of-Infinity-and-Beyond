@@ -139,7 +139,7 @@ void DoorDrawing::draw_ways(const Frame& frame, bool upper) {
             graphics_.set_shader(shaders_[ShaderSet::kWay]);
             look.put_lamps();
             look.put_flat(upper ? Atlas::kUpper : Atlas::kLower, frame.density);
-            const Area area = Atlas::area(Atlas::kOverhead);
+            const Area area = frame.atlas.area(Atlas::kOverhead);
             put(graphics_, "Frames", {static_cast<float>(area.x), static_cast<float>(area.y)});
         }
         begun = true;

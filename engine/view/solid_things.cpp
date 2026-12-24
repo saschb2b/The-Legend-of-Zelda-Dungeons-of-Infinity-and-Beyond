@@ -18,13 +18,15 @@ constexpr int kGap = 8;  // between two pictures. The shaders look so far around
 
 bool is_same(const Form& a, const Form& b) {
     return a.width == b.width && a.height == b.height && a.flags == b.flags && a.below == b.below && a.shape == b.shape &&
-        a.foot == b.foot && a.aside == b.aside && a.turned == b.turned && a.frame == b.frame && std::equal(a.parts, a.parts + Form::kParts, b.parts);
+        a.foot == b.foot && a.aside == b.aside && a.turned == b.turned && a.frame == b.frame && a.mirrored == b.mirrored &&
+        std::equal(a.parts, a.parts + Form::kParts, b.parts);
 }
 
 SolidPlace place_of(const Form& form) {
     SolidPlace place;
     place.rows = form.rows();
     place.flags = form.flags;
+    place.mirrored = form.mirrored ? form.width - 2 * form.aside : 0;
     return place;
 }
 

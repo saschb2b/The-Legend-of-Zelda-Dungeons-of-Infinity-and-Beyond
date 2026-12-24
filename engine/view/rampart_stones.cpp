@@ -15,9 +15,9 @@ using Stones = RampartStones;
 
 // From dark to light: the colours that the game's own wall has
 constexpr uint32_t kStone[] = {0x383028, 0x605840, 0x787058, 0xa09878, 0xc0b088, 0xe0d0c0, 0xf8f8f0};
-constexpr uint32_t kMoss[] = {0x344034, 0x396339, 0x586848};
+constexpr uint32_t kMoss[] = {0x344034, 0x396339, 0x586848}, kDark = 0x060405;
 constexpr int kTones = static_cast<int>(std::size(kStone));
-constexpr int kFirstMoss = kTones;  // the same numbers go on with it
+constexpr int kFirstMoss = kTones, kGap = kFirstMoss + static_cast<int>(std::size(kMoss));  // the same numbers go on with it, and then with a deep gap
 
 constexpr int kFaceTop = Stones::kDeep + Stones::kCoping;  // the first row of courses
 
@@ -165,29 +165,124 @@ void darken_threads(Part& front) {
     }
 }
 
-// Where the wall gives way later the stones have already moved. The game draws the lowest part of that crack itself.
-void crack(Part& front) {
-    constexpr int kFoot = Stones::kFront.height;
-    constexpr Stones::Place kWays[][5] = {
-        {{200, kFoot - 11}, {203, kFoot - 15}, {201, kFoot - 19}, {206, kFoot - 24}, {204, kFoot - 28}},
-        {{203, kFoot - 15}, {208, kFoot - 16}, {211, kFoot - 20}, {216, kFoot - 21}, {218, kFoot - 24}},
-        {{201, kFoot - 19}, {196, kFoot - 20}, {193, kFoot - 24}, {188, kFoot - 25}, {187, kFoot - 27}},
-        {{193, kFoot - 5}, {190, kFoot - 9}, {185, kFoot - 10}, {183, kFoot - 14}, {179, kFoot - 15}},
-        {{209, kFoot - 4}, {213, kFoot - 8}, {218, kFoot - 8}, {221, kFoot - 12}, {224, kFoot - 12}},
-    };
-    for (const auto& way : kWays) {
-        for (int i = 0; i < 4; i++) {
-            const int across = way[i + 1].across - way[i].across, down = way[i + 1].row - way[i].row, steps = std::max(std::abs(across), std::abs(down));
-            for (int step = 0; step <= steps; step++) {
-                const int x = way[i].across + across * step / steps, y = way[i].row + down * step / steps;
-                front.put(x, y, 0);
-                // It is wider further down. The stones beside it lean back or stand out.
-                if (y > kFoot - 18 && i < 2) front.put(x + 1, y, 0);
-                else if (step % 2) front.shift(x + 1, y, 1);
-                front.shift(x - 1, y, -1, 1);
+constexpr int kGivesWay = 200;  // the column of the front in the middle of the cracked place
+
+// One crack from place to place, half as wide as that at each of them.
+struct Crack {
+    double across, row, half;
+};
+using Cracks = std::vector<std::vector<Crack>>;
+
+// Broken edges are light where they look up.
+void open_cracks(Part& front, const Cracks& cracks) {
+    constexpr double kHigh = 1.8;  // a row is higher than wide on the wall
+    for (int y = kFaceTop; y < front.height(); y++) {
+        for (int x = Stones::kBreachFrom; x < Stones::kBreachFrom + Stones::kBreach.width; x++) {
+            // How far the edge is, and whether the crack lies above or left of it.
+            double out = 100;
+            bool is_after = false;
+            for (const std::vector<Crack>& crack : cracks) {
+                for (size_t i = 0; i + 1 < crack.size(); i++) {
+                    const Crack &from = crack[i], &to = crack[i + 1];
+                    const double wide = to.across - from.across, high = (to.row - from.row) * kHigh, right = x + 0.5 - from.across, down = (y + 0.5 - from.row) * kHigh;
+                    const double part = std::clamp((right * wide + down * high) / (wide * wide + high * high), 0.0, 1.0);
+                    const double off_right = right - wide * part, off_down = down - high * part, far = std::hypot(off_right, off_down) - (from.half + (to.half - from.half) * part);
+                    if (far >= out) continue;
+                    out = far;
+                    is_after = off_right + off_down > 0;
+                }
             }
+            out += 0.9 * (chance(x, y, kFrontStones + 19) - 0.5);
+            if (out < 0.2) front.put(x, y, kGap);
+            else if (out < 1.2) front.shift(x, y, is_after ? 1 : -1, 1);
         }
     }
+}
+
+// Where the wall gives way later the stones have already moved. The game draws a sign there: a crack comes down from above and runs around a piece of
+// the wall, and from this two short ones go on down to the ground. Ours follow the joints, and they are larger, because this is the goal that one
+// sees from the title on, far away between two torches.
+void crack(Part& front) {
+    const std::vector<Crack> west{{203, 15, 2.0}, {197, 16.4, 1.5}, {195, 20, 1.3}, {193, 22, 1.9}, {187, 22.6, 1.6}, {185, 27, 1.5}, {182, 28.6, 1.9}, {183, 33, 2.1}};
+    const std::vector<Crack> east{{203, 15, 2.0}, {209, 16.4, 1.4}, {211, 20, 1.2}, {212, 22.2, 1.7}, {217, 23, 1.1}, {217, 27.5, 1.2}, {220, 28.8, 1.7}, {217, 33.5, 1.4}};
+    const std::vector<Crack> below{{183, 33, 1.6}, {190, 34.6, 0.9}, {197, 33.4, 1.4}, {205, 34.8, 0.7}, {211, 33.4, 1.1}, {217, 33.5, 1.3}};
+    // The piece has sunk back a little.
+    for (int y = 15; y < 34; y++) {
+        for (int x = 182; x < 220; x++) {
+            const auto end_of = [&](const std::vector<Crack>& crack) {
+                for (size_t i = 0; i + 1 < crack.size(); i++) {
+                    if (y + 0.5 < crack[i + 1].row) return crack[i].across + (crack[i + 1].across - crack[i].across) * (y + 0.5 - crack[i].row) / (crack[i + 1].row - crack[i].row);
+                }
+                return crack.back().across;
+            };
+            if (x + 0.5 <= end_of(west) || x + 0.5 >= end_of(east)) continue;
+            if (front.at(x, y) < kTones) front.shift(x, y, -1, 0);
+            else front.put(x, y, chance(x, y, kFrontStones + 20) < 0.4 ? 1 : kFirstMoss);
+        }
+    }
+    open_cracks(front, {
+        {{200, 10, 0.4}, {202, 12.4, 1.1}, {199, 13.4, 1.0}, {203, 15, 1.9}},
+        west, east, below,
+        {{183, 33, 1.7}, {180, 36, 1.1}, {181, 39, 0.5}},
+        {{217, 33.5, 1.6}, {220, 36, 1.0}, {219, 39, 0.4}},
+        {{209, 16.4, 0.7}, {215, 16.2, 0.3}},
+        {{187, 22.6, 0.7}, {181, 22.2, 0.3}},
+        {{185, 27, 1.0}, {192, 28.4, 0.7}, {195, 31, 0.2}},
+    });
+}
+
+// The same place after a bomb. The stones have fallen out, and the hole has the outline that the game gives it: widest below its lintel and narrow at
+// its foot, where one sees a little of the floor behind it.
+void blow_open(Part& breach, Part front) {
+    struct Row {
+        int left, right;  // from the middle: the first column of the hole, and the one after its last
+    };
+    constexpr int kTop = 17;  // its first row in the front
+    constexpr Row kRows[] = {{-9, 8}, {-10, 11}, {-12, 11}, {-12, 13}, {-13, 13}, {-15, 14}, {-16, 15}, {-15, 16}, {-14, 14}, {-13, 14}, {-12, 12},
+                             {-11, 11}, {-10, 10}, {-10, 10}, {-9, 10}, {-9, 9}, {-10, 9}, {-10, 10}, {-9, 10}, {-9, 10}, {-10, 11}, {-10, 11}};
+    static_assert(kTop + static_cast<int>(std::size(kRows)) == Stones::kFront.height);
+    open_cracks(front, {
+        {{206, 11, 0.6}, {202, 14, 1.0}, {205, 18, 1.6}},
+        {{190, 20, 1.0}, {186, 18, 0.7}, {183, 19, 0.3}},
+        {{186, 25, 1.0}, {182, 28, 0.8}, {184, 32, 0.6}, {181, 35, 0.3}},
+        {{214, 24, 1.1}, {219, 26, 0.7}, {218, 30, 0.5}, {221, 33, 0.3}},
+        {{209, 34, 0.8}, {213, 36, 0.5}, {215, 39, 0.3}},
+    });
+    constexpr int kMiddle = kGivesWay - Stones::kBreachFrom;
+    for (int y = 0; y < breach.height(); y++) {
+        for (int x = 0; x < breach.width(); x++) breach.put(x, y, front.at(Stones::kBreachFrom + x, kFaceTop + y));
+    }
+    // A stone of the lintel hangs lower than the others.
+    const auto is_open = [&](int x, int row) {
+        if (row < kTop || row >= Stones::kFront.height || (row < kTop + 2 && x > -4 && x < 4)) return false;
+        const Row& there = kRows[row - kTop];
+        return x >= there.left && x < there.right;
+    };
+    for (int row = kTop; row < Stones::kFront.height; row++) {
+        const int low = Stones::kFront.height - 1 - row;
+        for (int x = -20; x < 20; x++) {
+            if (!is_open(x, row)) {
+                if (is_open(x - 1, row) || is_open(x + 1, row) || is_open(x, row + 1)) breach.shift(kMiddle + x, row - kFaceTop, -1, 1);
+                continue;
+            }
+            // How thick the wall is: broken stone at both sides, on which the light of the torches falls. The lintel is dark from below.
+            const Row& there = kRows[row - kTop];
+            const int deep = std::min(x - there.left, there.right - 1 - x);
+            int tone = kGap;
+            if (!is_open(x, row - 1)) tone = 0;
+            else if (deep == 0) tone = row % Stones::kCourse == 3 ? 1 : 4;
+            else if (deep == 1) tone = 2;
+            else if (deep == 2 && chance(x, row, kFrontStones + 17) < 0.5) tone = 0;
+            // The floor
+            else if (low < 4 && std::abs(2 * x + 1) < 19 - low * 4) tone = low < 2 ? 2 : low < 3 ? 1 : 0;
+            breach.put(kMiddle + x, row - kFaceTop, tone);
+        }
+    }
+    // What fell down and stayed
+    const int foot = breach.height();
+    lay_stone(breach, kMiddle - 12, foot - 5, 7, 5, 3, 1, kFrontStones + 18);
+    lay_stone(breach, kMiddle - 7, foot - 3, 5, 3, 2, 2, kFrontStones + 18);
+    lay_stone(breach, kMiddle + 7, foot - 4, 6, 4, 3, 3, kFrontStones + 18);
 }
 
 // Large slabs, worn by those who walk there. All around they go on at the other side.
@@ -288,7 +383,7 @@ public:
         for (int y = -Stones::kMargin; y < part.height() + Stones::kMargin; y++) {
             for (int x = -Stones::kMargin; x < part.width() + Stones::kMargin; x++) {
                 const int tone = part.at(place(x, part.width()), place(y, part.height()));
-                const uint32_t colour = tone < kTones ? kStone[tone] : kMoss[tone - kFirstMoss];
+                const uint32_t colour = tone < kTones ? kStone[tone] : tone == kGap ? kDark : kMoss[tone - kFirstMoss];
                 uint8_t* const to = &picture_.rgba[static_cast<size_t>((part.area().y + y) * picture_.width + part.area().x + x) * 4];
                 for (int i = 0; i < 3; i++) to[i] = static_cast<uint8_t>(colour >> (16 - 8 * i));
                 to[3] = 255;
@@ -337,6 +432,9 @@ Pixels paint_rampart() {
     lay_wall(front, Stones::kWall, kFrontStones);
     darken_threads(front);
     weather(front, kFrontStones);
+    Part breach(Stones::kBreach);
+    blow_open(breach, front);
+    painter.show(breach);
     crack(front);
     for (const int x : {16, 50, 119, 154, 244, 279}) cut_slit(front, x, kFaceTop + 5, 9);
     painter.show(front);

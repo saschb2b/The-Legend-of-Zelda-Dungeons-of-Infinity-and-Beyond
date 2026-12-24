@@ -50,6 +50,8 @@ private:
     bool saves() const;                 // whether this is a room between two floors
     // The edges of the picture, in the colours of this area and a little of that light. It can be another time of the day there.
     void dissolve(float much, const Colour& shine, const Colour& light = {1, 1, 1});
+    // Light that goes up behind somebody. Before him it would take his colours away. If he is not there it is before everything.
+    void shine_behind(const Instance* who, Glow glow);
 
     // --- The ways: staging.cpp ---------------------------------------------------------------------------------------
     void go_down();

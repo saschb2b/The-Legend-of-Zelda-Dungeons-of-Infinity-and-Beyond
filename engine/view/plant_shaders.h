@@ -99,6 +99,7 @@ varying vec4 tint;       // its colour, and half its width in pixels of the game
 varying vec3 heart;      // the colour of the middle of a blossom, or of spines
 varying vec4 facing;     // its normal, and light from above
 #ifdef FULL
+uniform float Low;       // whether one looks along the ground
 varying vec3 lamps;      // the light of all lamps,
 varying vec4 from;       // the way to most of it, and how much of the main light comes through clouds,
 varying vec3 toward;     // and that to the eye
@@ -136,6 +137,11 @@ void main() {
 #endif
     normal = normalize(normal + vec3(kDownwind, 0.0) * (turned * 0.35));
     float open = mix(light, 1.0, 0.24 * Night.z);  // boughs and trunks are told apart in the dark, too
+#ifdef FULL
+    // Then crowns are light at their tops and nearly black below, so that each stands before the next one. Bushes are lower.
+    if (shape < 0.5) open *= mix(1.0, mix(0.90, 0.06 + (1.40 - 0.30 * clamp(Night.x - 4.0, 0.0, 1.0)) * smoothstep(42.0, 84.0, at.z), smoothstep(20.0, 30.0, at.z)), Low);
+    else if (shape < 1.5) open *= 1.0 - 0.6 * Low;
+#endif
     facing = vec4(normal, open);
 #ifdef FULL
     toward = EyeAt - at;

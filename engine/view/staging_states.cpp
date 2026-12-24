@@ -15,7 +15,7 @@ namespace beyond {
 void Staging::die() {
     Instance* const death = find(kDeath);
     const auto is = [&](std::string_view name) { return read(death, name) > 0.5; };
-    const bool returns = is("FadeToGame"), rises = is("FadeToWhite");
+    const bool returns = is("FadeToGame"), rises = is("FadeToWhite"), is_new = hurt_.part <= 0;
     hurt_.go(death && !returns, 40, 1);
     lives_.go(find(kRevival) || rises || returns || (death && lives_.part > 0), 90, 1);
     if (!death) {
@@ -27,7 +27,9 @@ void Staging::die() {
     const bool lies = is("FadeToGameOver") || death->alarm[2] >= 0 || !(falls || turns || is_early);
     const float white = static_cast<float>(read(death, "FadeToWhite_Alpha")), out = rises ? white : 0;
 
-    // Nobody has seen it happen if this view was switched on later.
+    // Nobody has seen it happen if this view was switched on later. Then it is dark at once.
+    const bool is_late = is_new && !is_early && !returns;
+    if (is_late) hurt_.part = 1;
     constexpr float kFurthest = 300;
     const float burnt = goes_dark_.part;
     if (lies && burnt <= 0) goes_dark_.part = 1;
@@ -61,7 +63,7 @@ void Staging::die() {
         wanted.blur = 1;
         wanted.grey = 0.65f;
     }
-    dying_ = mix(dying_, wanted, 0.07f);
+    dying_ = mix(dying_, wanted, is_late ? 1 : 0.07f);
     if (returns) dying_ = {};
     dying_.at = {hero_.x, hero_.y - 4, hero_.z + 6 + hangs};
     Spotlight shown = dying_;
@@ -146,23 +148,23 @@ void Staging::heal() {
         healer_ = {at.x, at.y + 16, at.z};
     }
 
-    stage_.step_back(0.62f * there);
+    stage_.step_back(0.50f * there);
     stage_.light = both(stage_.light, mix(Colour{1, 1, 1}, {0.86f, 0.88f, 0.94f}, there));
     Spotlight spot;
     spot.at = {(hero_.x + healer_.x) / 2, (hero_.y + healer_.y) / 2, hero_.z + 6};
     spot.reach = mix(430, 164, there);
     spot.high = 0.86f;
     spot.edge = 0.80f;
-    spot.outside = mix(Colour{1, 1, 1}, {0.50f, 0.52f, 0.58f}, there);
+    spot.outside = mix(Colour{1, 1, 1}, {0.60f, 0.61f, 0.66f}, there);
     spot.blur = 0.75f * there;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.09f * there);
     dissolve(there, kWater * 0.8f);
 
     if (fairy && !ends) {
-        stage_.add(16, {healer_.x, healer_.y, healer_.z}, 26, 96, kHers * (1.2f * there), 0.06f);
-        stage_.glows.push_back({Glow::kRise, {healer_.x, healer_.y + 12, healer_.z}, 44, 96, kWater * (0.16f * there)});
-        stage_.glows.push_back({Glow::kPool, {healer_.x, healer_.y + 10, healer_.z}, 58, 1, kWater * (0.12f * there)});
+        stage_.add(16, {healer_.x, healer_.y, healer_.z}, 26, 96, kHers * (0.8f * there), 0.02f);
+        shine_behind(fairy, {Glow::kRise, {healer_.x, healer_.y + 12, healer_.z}, 44, 96, kWater * (0.16f * there)});
+        stage_.glows.push_back({Glow::kPool, {healer_.x, healer_.y + 10, healer_.z}, 58, 1, kWater * (0.08f * there)});
         if (time_ % 4 == 0) {
             Particle drop;
             drop.shape = Particle::kSoftLight;
@@ -194,7 +196,7 @@ void Staging::heal() {
     }
     if (warm <= 0) return;
     stage_.add(18, {hero_.x, hero_.y + 6, hero_.z}, 34, 76, Colour{1.0f, 0.84f, 0.74f} * (1.0f * warm), 0.06f, Stage::kAllShades);
-    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 2, hero_.z}, 26, 44, Colour{1.0f, 0.70f, 0.60f} * (0.24f * warm)});
+    shine_behind(find(kLink), {Glow::kRise, {hero_.x, hero_.y + 2, hero_.z}, 26, 44, Colour{1.0f, 0.70f, 0.60f} * (0.24f * warm)});
     if (ends || time_ % 3 != 0) return;
     const float turn = sparks_.between(0, 6.2832f);
     Particle mote;
@@ -238,7 +240,7 @@ void Staging::curse() {
     spot.at = {hero_.x, hero_.y - 14, hero_.z + 14};
     spot.reach = mix(420, 180, there);
     spot.edge = 0.76f;
-    spot.outside = mix(Colour{1, 1, 1}, {0.52f, 0.52f, 0.59f}, there);
+    spot.outside = mix(Colour{1, 1, 1}, {0.58f, 0.58f, 0.64f}, there);
     spot.blur = 0.6f * there;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.08f * there);
@@ -298,7 +300,7 @@ void Staging::set_free() {
     const float age = static_cast<float>(++freed_), warm = softly(part_of(age, 0, 26)) * (1 - softly(part_of(age, 60, kFreed)));
     if (freed_ < 40 && freed_ % 3 == 0) add_wisp(hero_, 12, 1.6f);
     stage_.add(15, {hero_.x, hero_.y + 5, hero_.z}, 34, 104, Colour{1.0f, 0.86f, 0.60f} * (1.1f * warm), 0.05f);
-    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 26, 62, Colour{0.52f, 0.44f, 0.28f} * warm});
+    shine_behind(find(kLink), {Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 26, 62, Colour{0.52f, 0.44f, 0.28f} * warm});
 }
 
 // A star keeps him from all harm for a while. The game gives him other colours ten times a second. The light that he throws into the room

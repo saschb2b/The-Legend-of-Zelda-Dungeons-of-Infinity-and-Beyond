@@ -79,7 +79,7 @@ void Staging::wish() {
     const float there = wishes_.soft(), shows = queen ? softly(std::clamp(static_cast<float>(queen->image_alpha), 0.0f, 1.0f)) : 0;
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.06f * std::sin(time * 0.045f);
 
-    stage_.step_back(0.6f * there);
+    stage_.step_back(0.45f * there);
     stage_.light = both(stage_.light, mix(kWhite, {0.80f, 0.81f, 0.86f}, there));
     stage_.lamps *= 1 - 0.35f * there;
     // The light goes from her to what she has left.
@@ -87,8 +87,9 @@ void Staging::wish() {
     Spotlight spot;
     spot.at = {mix(pond_.x, gifts_.x, gives), mix(pond_.y - 4 - 14 * shows, gifts_.y - 6, gives), mix(pond_.z, gifts_.z, gives) + 8};
     spot.reach = mix(430, 172, there);
+    spot.high = 1;  // he stands at the edge of her water
     spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.56f, 0.55f, 0.60f}, there);
+    spot.outside = mix(kWhite, {0.66f, 0.65f, 0.69f}, there);
     spot.blur = 0.6f * there;
     stage_.show(spot);
     dissolve(0.9f * there, mix(kStoneGold, kHers, shows) * 0.7f);
@@ -96,10 +97,10 @@ void Staging::wish() {
     const Colour light = mix(kStoneGold, kHers, shows);
     stage_.add(kStoneLight, {pond_.x, pond_.y + 2, pond_.z}, 5, 100, mix(kBasin, kWhite, 0.35f) * (1.1f * there * breath * (1 - 0.5f * shows)), 0.10f, Stage::kShadesOfThings);
     stage_.glows.push_back({Glow::kPool, {pond_.x, pond_.y, pond_.z}, mix(12, 62, there), 1, kBasin * (0.20f * there * breath)});
-    stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 5, pond_.z}, mix(16, 40, there), mix(30, 96, there), light * (0.24f * there * breath)});
+    shine_behind(shows > 0 ? queen : nullptr, {Glow::kRise, {pond_.x, pond_.y + 5, pond_.z}, mix(16, 40, there), mix(30, 96, there), light * (0.24f * there * breath)});
     if (queen && shows > 0) {
         stage_.add(kQueenLight, {pond_.x, pond_.y + 8, pond_.z}, 40, 124, mix(kHers, kWhite, 0.5f) * (1.2f * shows), 0.05f, Stage::kAllShades);
-        stage_.glows.push_back({Glow::kRise, {pond_.x, pond_.y + 6, pond_.z}, 58, 128, mix(kHers, kWhite, 0.4f) * (0.20f * shows)});
+        shine_behind(queen, {Glow::kRise, {pond_.x, pond_.y + 6, pond_.z}, 58, 128, mix(kHers, kWhite, 0.4f) * (0.20f * shows)});
         Glow rays{Glow::kRays, pond_, 92, 1, kHers * (0.34f * shows)};
         rays.over = 14;
         rays.on = queen->id;
@@ -132,7 +133,7 @@ void Staging::wish() {
         if (!gift) continue;
         const Place at = place_of(*gift);
         stage_.add(kGifts + number, {at.x, at.y + 5, at.z}, 26, 84, mix(kStoneGold, kWhite, 0.4f) * (1.7f * there), 0.04f, Stage::kShadesOfThings);
-        stage_.glows.push_back({Glow::kRise, {at.x, at.y + 4, at.z}, 20, 58, kStoneGold * (0.52f * there)});
+        shine_behind(gift, {Glow::kRise, {at.x, at.y + 4, at.z}, 20, 58, kStoneGold * (0.52f * there)});
         if (time_ % 6 == 0) add_mote(sparks_.around(at.x, 12), sparks_.around(at.y, 6), at.z + sparks_.between(2, 40), kStoneGold);
     }
 }
@@ -168,7 +169,7 @@ void Staging::vanish() {
     }
 
     stage_.add(kWarpLight, {hero_.x, hero_.y + 3, hero_.z}, 12, 84, kOfWarps * (0.7f * there * (1 - dark)), 0.12f, Stage::kAllShades);
-    stage_.glows.push_back({Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 15, 40 + 70 * there, kOfWarps * (0.40f * there)});
+    shine_behind(find(kLink), {Glow::kRise, {hero_.x, hero_.y + 3, hero_.z}, 15, 40 + 70 * there, kOfWarps * (0.40f * there)});
     // Rings run together under him, and drops of light go around him, up and away.
     constexpr int kRings = 3;
     for (int i = 0; i < kRings; i++) {

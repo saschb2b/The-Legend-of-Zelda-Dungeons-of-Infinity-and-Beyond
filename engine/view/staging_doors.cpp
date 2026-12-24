@@ -288,7 +288,7 @@ void Staging::show_hidden() {
     }
     const Place& at = shown_.at;
     stage_.add(kAppears, {at.x, at.y + 5, at.z}, 22, 88, kGold * (1.2f * strong), 0.16f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kRise, {at.x, at.y + 3, at.z}, shown_.wide * 2.2f, 74, kGold * (0.45f * strong)});
+    shine_behind(world_.find(shown_.instance), {Glow::kRise, {at.x, at.y + 3, at.z}, shown_.wide * 2.2f, 74, kGold * (0.45f * strong)});
     stage_.glows.push_back({Glow::kPool, {at.x, at.y - 5, at.z}, shown_.wide * 2.6f, 1, kGold * (0.25f * strong)});
     if (age > 56) return;
     Particle mote;

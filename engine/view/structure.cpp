@@ -25,18 +25,25 @@ bool has(const std::vector<One>& all, const One& one) { return std::find(all.beg
 
 }  // namespace
 
-void Structure::open(bool full) {
+void Structure::open(bool full, const Atlas& atlas) {
+    height_ = std::max(static_cast<int>(Atlas::kCells), atlas.is_tall() ? atlas.high : 0);
     is_small_ = !full;
     fine_ = full ? SkinPainter::kBestFine : SkinPainter::kLightFine;
     skins_.open(fine_, is_small_);
     bodies_.open(fine_, is_small_);
     pieces_.open(full);
     const auto add = [&](int height) { return is_small_ ? graphics_.add_small_surface(Atlas::kCanvasWidth * fine_, height * fine_) : graphics_.add_surface(Atlas::kCanvasWidth * fine_, height * fine_); };
-    canvas_ = add(kHeight);
+    canvas_ = add(height_);
     things_ = add(Atlas::kCellsHeight);
-    if (full) prints_ = graphics_.add_surface(Atlas::kWidth * kPrintFine, Atlas::kHeight * kPrintFine);
+    if (full) prints_ = graphics_.add_surface(Atlas::kWidth * kPrintFine, Atlas::kHeight * kPrintFine);  // Nobody walks on a tall floor.
     square_ = add_square(graphics_, is_small_);
     is_new_ = is_pressed_ = true;
+}
+
+Area Structure::area_of(const Atlas& atlas, Atlas::Place place) {
+    Area area = atlas.area(place);
+    if (area.y >= Atlas::kCanvasHeight) area.y -= Atlas::kCanvasHeight;
+    return area;
 }
 
 void Structure::close() {
@@ -50,9 +57,15 @@ void Structure::close() {
     left_.clear();
 }
 
+bool Structure::prepare(const Atlas& atlas) {
+    if (!canvas_ || !rooms_.tile_set() || skins_.is_done()) return false;
+    begin(atlas);
+    return true;
+}
+
 void Structure::begin(const Atlas& atlas) {
     left_.clear();
-    skins_.update({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + Atlas::kHeight});
+    skins_.update({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + static_cast<float>(atlas.high)});
 }
 
 void Structure::leave(Atlas::Place place, const Rectangle& part) {
@@ -82,7 +95,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
     const auto is_past = [](float begins, float now, Slack slack) { return begins < now - slack.before || begins > now + slack.after; };
     const bool is_far = is_new_ || is_past(known_.x, atlas.x, aside) || is_past(known_.y, atlas.y, down);
     const float left = is_far ? begin_at(atlas.x, x_, aside) : known_.x, top = is_far ? begin_at(atlas.y, y_, down) : known_.y;
-    const float right = left + Atlas::kWidth, bottom = top + Atlas::kHeight;
+    const float right = left + Atlas::kWidth, bottom = top + static_cast<float>(atlas.high);
     x_ = atlas.x;
     y_ = atlas.y;
     // A room that comes into the picture may still lie far away, before the camera jumps there, and one that is gone does not matter any more.
@@ -115,8 +128,8 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
 
     graphics_.set_target(canvas_);
     graphics_.set_blending(false);
-    if (is_other) paint(kEveryPlace, {left, top, right, bottom});
-    else for (const Left* const one : moved) paint(one->place, one->part);
+    if (is_other) paint(atlas, kEveryPlace, {left, top, right, bottom});
+    else for (const Left* const one : moved) paint(atlas, one->place, one->part);
     size_t at = 0;
     rooms_.each([&](const RoomModel& room) {
         if (is_beside(room)) return;
@@ -124,7 +137,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
         if (is_known(now)) return;
         if (!is_other) {
             const auto was = std::find_if(before.skins.begin(), before.skins.end(), [&](const Shown& one) { return one.is_of(now); });
-            paint(was == before.skins.end() ? kEveryPlace : now.changed_since(*was),
+            paint(atlas, was == before.skins.end() ? kEveryPlace : now.changed_since(*was),
                   {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
         }
         const auto draw_part = [&](float x, float y, int width, int height, RoomPicture::Part part) {
@@ -142,11 +155,13 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
 }
 
 // This part of the room anew, on one of the flat pictures or on some of them
-void Structure::paint(Atlas::Place place, const Rectangle& there) {
-    const Rectangle part{std::max(there.left, known_.x), std::max(there.top, known_.y), std::min(there.right, known_.x + Atlas::kWidth), std::min(there.bottom, known_.y + Atlas::kHeight)};
+void Structure::paint(const Atlas& atlas, Atlas::Place place, const Rectangle& there) {
+    if (leaves_out(atlas, place)) return;
+    const Area area = area_of(atlas, place);
+    const Rectangle part{std::max(there.left, known_.x), std::max(there.top, known_.y), std::min(there.right, known_.x + Atlas::kWidth),
+                         std::min(there.bottom, known_.y + static_cast<float>(area.height))};
     const int width = static_cast<int>(part.right - part.left) * fine_, height = static_cast<int>(part.bottom - part.top) * fine_;
     if (width <= 0 || height <= 0) return;
-    const Area area = Atlas::area(place);
     graphics_.set_view(part.left, part.top, part.right - part.left, part.bottom - part.top,
                        {(area.x + static_cast<int>(part.left - known_.x)) * fine_, (area.y + static_cast<int>(part.top - known_.y)) * fine_, width, height});
     graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
@@ -156,9 +171,9 @@ void Structure::paint(Atlas::Place place, const Rectangle& there) {
     }
 }
 
-void Structure::paint(uint32_t places, const Rectangle& part) {
+void Structure::paint(const Atlas& atlas, uint32_t places, const Rectangle& part) {
     for (int place = 0; place < Atlas::kPlaces; place++) {
-        if (places >> place & 1) paint(static_cast<Atlas::Place>(place), part);
+        if (places >> place & 1) paint(atlas, static_cast<Atlas::Place>(place), part);
     }
 }
 
@@ -174,11 +189,11 @@ void Structure::draw_fine(const Frame& frame) {
         return;
     }
     graphics_.set_blending(false);
-    graphics_.set_view(0, 0, Atlas::kCanvasWidth, kHeight, {0, 0, Atlas::kCanvasWidth * fine_, kHeight * fine_});
+    graphics_.set_view(0, 0, Atlas::kCanvasWidth, static_cast<float>(height_), {0, 0, Atlas::kCanvasWidth * fine_, height_ * fine_});
     graphics_.set_shader(shaders_[ShaderSet::kFineSkin]);
-    constexpr float kAcross = 1.0f / Atlas::kCanvasWidth, kDown = 1.0f / Atlas::kCanvasHeight;
+    constexpr float kAcross = 1.0f / Atlas::kCanvasWidth, kDown = 1.0f / Atlas::kCanvasHeight;  // nobody shows a tall floor like that
     for (const Atlas::Place place : {Atlas::kLower, Atlas::kUpper, Atlas::kHigher, Atlas::kRoof, Atlas::kScenery, Atlas::kOverhead}) {
-        const Area area = Atlas::area(place);
+        const Area area = frame.atlas.area(place);
         const Rectangle to{static_cast<float>(area.x), static_cast<float>(area.y), static_cast<float>(area.x + area.width), static_cast<float>(area.y + area.height)};
         const Rectangle from{to.left * kAcross, to.top * kDown, to.right * kAcross, to.bottom * kDown};
         beyond::put(graphics_, "Canvas", {kAcross, kDown});
@@ -190,16 +205,21 @@ void Structure::draw_fine(const Frame& frame) {
     graphics_.reset_target();
 }
 
-void Structure::put(const Atlas& atlas, bool things) const {
-    if (is_bare_ && !things) {
+void Structure::put(const Atlas& atlas, Atlas::Place place) const {
+    if (is_bare_) {
         put_texture(graphics_, "Structure", square_, Graphics::kFiltered | Graphics::kRepeated);
         beyond::put(graphics_, "OnSkin", {0, 0, 1, 1});
         return;
     }
-    put_texture(graphics_, "Structure", things ? things_ : canvas_, Graphics::kFiltered);
-    constexpr float kAcross = 1.0f / Atlas::kCanvasWidth;
-    if (things) beyond::put(graphics_, "OnSkin", {0, -Atlas::kCells, kAcross, 1.0f / Atlas::kCellsHeight});
-    else beyond::put(graphics_, "OnSkin", {atlas.x - known_.x, atlas.y - known_.y, kAcross, 1.0f / kHeight});
+    const Area there = atlas.area(place), here = area_of(atlas, place);
+    put_texture(graphics_, "Structure", canvas_, Graphics::kFiltered);
+    beyond::put(graphics_, "OnSkin", {atlas.x - known_.x, atlas.y - known_.y + static_cast<float>(here.y - there.y), 1.0f / Atlas::kCanvasWidth, 1.0f / static_cast<float>(std::max(height_, 1))});
+    beyond::put(graphics_, "Moved", moved_);
+}
+
+void Structure::put_things() const {
+    put_texture(graphics_, "Structure", things_, Graphics::kFiltered);
+    beyond::put(graphics_, "OnSkin", {0, -Atlas::kCells, 1.0f / Atlas::kCanvasWidth, 1.0f / Atlas::kCellsHeight});
     beyond::put(graphics_, "Moved", moved_);
 }
 

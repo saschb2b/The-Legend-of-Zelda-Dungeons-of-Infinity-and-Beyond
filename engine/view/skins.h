@@ -28,11 +28,14 @@ public:
     // So many texels lie side by side in a pixel of the game. The small ones have only two bytes (skin_texture.h).
     void open(int fine, bool is_small);
     void close();
+    // Takes over all cells that somebody else has painted.
+    void learn(const Skins& other) { store_.learn(other.store_); }
 
     // Whether a slow device paints less at once (spare_time.h). Otherwise every one paints the same before every picture.
     void measure(bool on) { spare_.measure(on); }
     // Before a picture, which shows no more than this part of the engine's room: paints some more.
     void update(const Rectangle& seen);
+    bool is_done() const { return is_done_ && models_ == rooms_.version(); }  // whether every room has the best that it can have
     // Another one whenever a room has a new skin, and 0 if it has none.
     uint32_t number_of(const RoomModel& room) const;
     // On which of the flat pictures it has anything at all, a bit for each of them

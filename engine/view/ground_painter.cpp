@@ -69,7 +69,10 @@ static std::vector<float> spots(const GroundPlan& ground, const GroundUse& use, 
 }
 
 GroundPainter::GroundPainter(GroundPlan ground, const Grit& grit, int fine, bool is_lit)
-    : ground_(std::move(ground)), grit_(grit), fine_(fine), is_lit_(is_lit), has_mats_(std::find(ground_.grounds.begin(), ground_.grounds.end(), GroundStyle::kArcade) != ground_.grounds.end()) {}
+    : ground_(std::move(ground)), grit_(grit), fine_(fine), is_lit_(is_lit) {
+    if (std::find(ground_.grounds.begin(), ground_.grounds.end(), GroundStyle::kArcade) != ground_.grounds.end()) carpet_ = std::make_unique<ArcadeCarpet>(fine);
+}
+GroundPainter::~GroundPainter() = default;
 
 // All that has to be known before the first row is painted, one thing after the other. False if nothing was left to do.
 bool GroundPainter::prepare() {
@@ -391,6 +394,8 @@ void GroundPainter::paint_row(int y) {
     GroundPlace here;
     here.y = y;
     here.at_y = middle_of(y);
+    here.carpet = carpet_.get();
+    if (carpet_) carpet_->begin_row(y);
     for (int x = 0; x < width; x++) {
         const uint8_t ground = ground_.grounds[static_cast<size_t>(line * ground_.width() + x / fine_)];
         if (ground == GroundStyle::kNothing) continue;
@@ -408,7 +413,7 @@ void GroundPainter::paint_row(int y) {
         const size_t place = static_cast<size_t>((y - first_) * width + x);
         const int slab = owners_[place];
         GroundTexel texel = looks_->shade(here, edges_[place], slab < 0 ? nullptr : &slabs_[static_cast<size_t>(slab)], ground);
-        if (has_mats_) lay_mats(here, texel);
+        if (carpet_) lay_mats(here, texel);
         remains_->lay(here, texel);
         if (!touched_.empty() && touched_[at].piece >= 0) lay_piece(pieces_[static_cast<size_t>(touched_[at].piece)], touched_[at].at, here, texel);
         const float red = std::clamp(texel.red, 0.0f, 1.0f), green = std::clamp(texel.green, 0.0f, 1.0f), blue = std::clamp(texel.blue, 0.0f, 1.0f);

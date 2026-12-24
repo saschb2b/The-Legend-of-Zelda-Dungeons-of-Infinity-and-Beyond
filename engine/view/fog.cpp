@@ -5,17 +5,24 @@
 #include <iterator>
 #include <limits>
 
+#include "view/kept_floor.h"
 #include "view/shader_tools.h"
+#include "view/valley.h"
 #include "view/wind.h"
 
 namespace beyond {
 
 namespace {
-constexpr double kApart = 32;               // rows between two sheets
-constexpr double kDeep = 44, kHigh = 40;    // so far one reaches to the north and up
-constexpr double kColumn = 24;              // its light is worked out so often across,
+struct Sheets {
+    double apart;       // rows between two of them
+    double deep, high;  // so far one reaches to the north and up
+    double column;      // its light is worked out so often across,
+    double aside;       // and so far beyond the edges of the picture
+};
 constexpr int kRows = 3;                    // and so often up
-constexpr double kAside = 24;               // beyond the edges of the picture
+// In a room, and in the valley around the first floor (valley.h), whose far end one sees
+constexpr Sheets kRoom{32, 44, 40, 24, 24}, kValley{64, 84, 78, 48, 0};
+const Sheets& sheets_for(const TiltedCamera& camera) { return camera.is_low() ? kValley : kRoom; }
 
 double smooth(double from, double to, double x) {
     const double part = std::clamp((x - from) / (to - from), 0.0, 1.0);
@@ -24,10 +31,10 @@ double smooth(double from, double to, double x) {
 }  // namespace
 
 void Fog::begin(const Frame& frame) {
-    // Where one sees the horizon there is another mist (backdrop.h).
-    const bool there = frame.lighting.rain() && frame.lighting.mood().mist > 0 && !frame.camera.is_low() && shaders_.has(ShaderSet::kFog);
+    const bool there = frame.lighting.rain() && frame.lighting.mood().mist > 0 && shaders_.has(ShaderSet::kFog);
     clear_.clear();
-    next_ = there ? (std::floor((frame.camera.north() - kDeep) / kApart) + 1) * kApart : std::numeric_limits<double>::infinity();
+    const Sheets& sheets = sheets_for(frame.camera);
+    next_ = there ? (std::floor((frame.camera.north() - sheets.deep) / sheets.apart) + 1) * sheets.apart : std::numeric_limits<double>::infinity();
     if (!there) return;
     constexpr std::size_t kMost = 8;
     for (const Stand& stand : frame.stands) {
@@ -40,12 +47,18 @@ void Fog::begin(const Frame& frame) {
     look.put_room(frame.lighting.room_at(frame.camera.x + frame.camera.width() / 2, frame.camera.y + frame.camera.height() / 2), 1);
     look.put_wind();
     put(graphics_, "Fog", frame.lighting.mood().mist);
+    put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     graphics_.set_shader(-1);
 }
 
 // Most of it lies at the far end and under the trees at both sides. The player always stands in a clear place, and little of it is before
 // anybody else.
 double Fog::strength_at(const Frame& frame, double x, double y) const {
+    const double gust = 0.80 + 0.40 * Wind::gust(static_cast<float>(x), static_cast<float>(y), frame.time);
+    // Nobody sees the mist in which he is himself. It would cost the lighter qualities most of all.
+    const double low = frame.camera.low(), clear = shaders_.have_all() ? 420 : 560;
+    const double valley = low > 0 ? Valley::fog(x, y) * smooth(90, clear, frame.camera.eye().y - y) : 0;
+    if (low >= 1) return valley * gust;
     const TiltedCamera::Point at = frame.camera.project(x, y, 0);
     const double far = 1 - smooth(0, 0.75, at.y / frame.camera.height());
     const double aside = smooth(0.18, 0.50, std::fabs(at.x / frame.camera.width() - 0.5));
@@ -54,12 +67,19 @@ double Fog::strength_at(const Frame& frame, double x, double y) const {
     for (const Place& place : clear_) much *= 0.35 + 0.65 * smooth(12, 40, std::hypot(x - place.x, y - place.y));
     // Fire dries the air.
     for (const Torches::Torch& torch : frame.lighting.torches().all()) much *= 0.45 + 0.55 * smooth(24, 80, std::hypot(x - torch.x, y - torch.y));
-    return much * (0.80 + 0.40 * Wind::gust(static_cast<float>(x), static_cast<float>(y), frame.time));
+    return (much + (valley - much) * low) * gust;
 }
 
 void Fog::draw(const Frame& frame) {
-    const double from = std::floor((frame.camera.x - kAside) / kColumn) * kColumn;
-    const int columns = static_cast<int>((frame.camera.width() + 2 * kAside) / kColumn) + 1;
+    const TiltedCamera& camera = frame.camera;
+    const Sheets& sheets = sheets_for(camera);
+    double left = camera.x, wide = camera.width();
+    if (camera.is_low()) {
+        left = (KeptFloor::kLeft + KeptFloor::kRight) / 2 - Valley::kFoggy;
+        wide = 2 * Valley::kFoggy;
+    }
+    const double from = std::floor((left - sheets.aside) / sheets.column) * sheets.column;
+    const int columns = static_cast<int>((wide + 2 * sheets.aside) / sheets.column) + 1;
     graphics_.set_matrix(Graphics::kView, frame.camera.ground());
     graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
     graphics_.set_matrix(Graphics::kWorld, {});
@@ -70,11 +90,12 @@ void Fog::draw(const Frame& frame) {
     const double least = shaders_.have_all() ? 0 : 0.20;
     corners_.clear();
     for (int row = 0; row <= kRows; row++) {
-        const double up = static_cast<double>(row) / kRows, y = next_ - up * kDeep;
+        const double up = static_cast<double>(row) / kRows, y = next_ - up * sheets.deep;
         for (int column = 0; column <= columns; column++) {
-            const double x = from + column * kColumn, much = std::clamp((strength_at(frame, x, y) - least) / (1 - least), 0.0, 1.0);
+            const double x = from + column * sheets.column;
+            const double much = std::clamp((strength_at(frame, x, y) - least) / (1 - least), 0.0, 1.0);
             corners_.push_back({static_cast<float>(x), static_cast<float>(y), static_cast<uint32_t>(std::lround(much * 255)) << 24 | 0xffffff,
-                                static_cast<float>(up * kHigh), static_cast<float>(up)});
+                                static_cast<float>(up * sheets.high), static_cast<float>(up)});
         }
     }
     for (int row = 0; row < kRows; row++) {
@@ -88,8 +109,8 @@ void Fog::draw(const Frame& frame) {
         }
     }
     graphics_.set_shader(-1);
-    next_ += kApart;
-    if (next_ - kDeep > frame.camera.south()) next_ = std::numeric_limits<double>::infinity();
+    next_ += sheets.apart;
+    if (next_ - sheets.deep > camera.south()) next_ = std::numeric_limits<double>::infinity();
 }
 
 }  // namespace beyond

@@ -294,10 +294,9 @@ void PropBuilder::add_low(const Tile& tile) {
         Modeller to(space, leaves_, corners);
         build_rim(to, RimTile::of_number(here.across - Prop::kRim), tile.column * 7 + tile.row * 13);
     } else if (here.across >= Prop::kBorder) {
-        const auto is_corner = [&](int down) { return (goes_on(0, down - 1) || goes_on(0, down + 1)) && (goes_on(-1, down) || goes_on(1, down)); };
         Modeller to(space, leaves_, corners);
-        build_border(to, {here.kind, here.across - Prop::kBorder, goes_on(0, -1), goes_on(0, 1), goes_on(-1, 0), goes_on(1, 0), goes_on(0, -1) && is_corner(-1)});
-        if (is_corner(0)) front++;
+        build_border(to, {here.kind, here.across - Prop::kBorder, goes_on(0, -1), goes_on(0, 1), goes_on(-1, 0), goes_on(1, 0)});
+        if ((goes_on(0, -1) || goes_on(0, 1)) && (goes_on(-1, 0) || goes_on(1, 0))) front++;
     } else {
         RailTile rail{here.kind, static_cast<RailTile::Form>(here.across), 0, kTile, tile.column * 7 + tile.row * 13};
         if (rail.form == RailTile::kPost) {

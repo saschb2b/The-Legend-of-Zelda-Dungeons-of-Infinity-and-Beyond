@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/fitting.h"
 #include "view/look.h"
 #include "view/meadow_pictures.h"
 #include "view/plants.h"
@@ -28,13 +29,35 @@ public:
     void close();
     // Before they are drawn: from where one sees them. The nets have to be made for the same.
     void look_from(const PlantSight& sight) { sight_ = sight; }
-    // Draws all of them, unless they are there already, as fine as the scene is and as wet.
-    void draw(const Frame& frame);
+    // What they are drawn for: as fine as this scene is, which has so many rows, as wet as it is there, and with the green of a floor of the game.
+    // For a camera that looks far over the land, and shows them in all sizes, only the rows count, and there are smaller copies as well.
+    struct Kind {
+        Density density;
+        int rows = 0;
+        float wet = 0;
+        int floor = 0;
+    };
+    // Draws all of them, unless they are there already.
+    void draw(const Kind& kind) {
+        while (prepare(kind)) {}
+    }
+    // The same before there is a picture, one plant each time. False if nothing was left to do.
+    bool prepare(const Kind& kind);
     int canvas() const { return canvas_; }
     // Tells the present shader, which is that of nets or of their shadows, where they lie.
     void put_cells() const;
 
 private:
+    struct Part {
+        Tree tree;                                  // whose picture is the hedge's if it is one of these
+        int variant = 0;
+        bool has_foot = false, has_crown = false;   // Some trees have the same tub.
+    };
+    // The title has other trees (grove.h). It shows these only at the end of its way into the game, from where that sees them.
+    PlantSight sight_of(const Tree& tree) const { return tree.trunk > 0 ? PlantSight() : sight_; }
+    void forget_drawn();
+    void list_parts();
+    void draw_part(const Part& part);
     void draw_plant(const std::vector<Corner>& corners, PlantPicture picture, int variant, const Tree& tree);
     void draw_meadow();
 
@@ -45,6 +68,9 @@ private:
     float wet_ = 0;
     int floor_ = -1;
     PlantSight sight_;
+    std::vector<Part> parts_;  // that are still missing, the first one last. The meadow comes after them
+    bool has_meadow_ = false;
+    std::vector<int> drawn_;   // models of the last part. Until the picture is sent the graphics still need them
 };
 
 }  // namespace beyond

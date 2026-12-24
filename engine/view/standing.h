@@ -9,6 +9,7 @@
 #include "view/fire_drawing.h"
 #include "view/fog.h"
 #include "view/glows.h"
+#include "view/grove.h"
 #include "view/look.h"
 #include "view/particle_drawing.h"
 #include "view/rooms.h"
@@ -30,11 +31,13 @@ public:
 
     void close() { fires_.close(); }
 
-    // Before a picture. What the surfaces look like, or nullptr, the shadows, and the canvas with the light on the floors, or 0.
+    // Before a picture. What the surfaces look like, or nullptr, the shadows, the canvas with the light on the floors, or 0, and the forest
+    // around the rooms of the title, or nullptr.
     struct Canvases {
         const Structure* structure = nullptr;
         const Shadows* shadows = nullptr;
         int light = 0;
+        Grove* grove = nullptr;
     };
     void begin(const Frame& frame, const Canvases& canvases);
     // The things of a level and between them the scenery of some groups: none if the last comes before the first.
@@ -51,7 +54,11 @@ private:
     enum Using { kNothing, kScenery, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
     void use(const Frame& frame, Using what);
     void prepare(const Frame& frame, Using what);
+    void put_veil(double row);
     void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
+    void draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
+    void draw_near_trees(const Frame& frame, RoomModels::Which which, double from, double to, float mark);
+    void draw_groups(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_group(const Frame& frame, RoomModels::Which which, Props::Group group, double from, double to);
     void begin_meadow(Groups groups);
     bool has_meadow(const Frame& frame, RoomModels::Which which, double to) const;  // whether there is some up to a row that is not drawn yet

@@ -13,6 +13,7 @@
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/still_shade.h"
 #include "view/things.h"
 #include "view/thrown_light.h"
 
@@ -21,9 +22,9 @@ namespace beyond {
 class Shadows {
 public:
     Shadows(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
-        : graphics_(graphics), shaders_(shaders), rooms_(rooms), maps_(graphics, rooms), boughs_(graphics, shaders), lamps_(graphics, shaders, rooms), thrown_(graphics, shaders, rooms) {}
+        : graphics_(graphics), shaders_(shaders), rooms_(rooms), maps_(graphics, rooms), boughs_(graphics, shaders), lamps_(graphics, shaders, rooms), thrown_(graphics, shaders, rooms), still_(graphics) {}
 
-    void open(Quality quality);
+    void open(Quality quality, const Size& size);  // that of FloorPair
     void close();
     void draw(const Frame& frame);
     int canvas() const { return canvases_[is_full(quality_) ? kSoft : kHard]; }
@@ -37,11 +38,12 @@ public:
 private:
     enum Canvas { kHard, kAcross, kSoft, kCanvases };
     // What lies on the last one, from the top to the bottom, in its pixels.
-    static constexpr int kKept = FloorPair::kHeight / 2, kThrown = FloorPair::kHeight / 4, kAll = FloorPair::kHeight + kKept + kThrown;
+    static constexpr int kKept = Atlas::kHeight / 2, kThrown = Atlas::kHeight / 4, kAll = Atlas::kHeight + kKept + kThrown;
 
     void draw_sunlight(const Frame& frame, bool upper);
     void draw_walls(const Frame& frame, bool upper);
-    void draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4]);
+    enum Scenery { kEverything, kForest, kOthers };  // all that grows there by itself, and everything else
+    void draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4], double top, double bottom, Scenery which = kEverything);
     void use_shapes();
     void draw_things(const Frame& frame, bool upper);
     void draw_lamp(const Frame& frame, bool upper, int number);
@@ -57,7 +59,10 @@ private:
     Boughs boughs_;
     LampShade lamps_;
     ThrownLight thrown_;
+    StillShade still_;
     Quality quality_ = Quality::kSmallest;
+    Size size_;       // of all floors,
+    int below_ = 0;  // and the rows for what walls do below them. None where all is under the open sky
     int canvases_[kCanvases] = {};
     bool has_walls_ = false;
 };

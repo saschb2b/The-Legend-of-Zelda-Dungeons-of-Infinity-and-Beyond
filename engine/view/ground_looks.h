@@ -1,8 +1,7 @@
 // What the ground looks like at one place: the colour of a stone and how its edge falls, moss in a joint, the fibres of a board. ground_painter.h
 // asks for every texel. ground_soft.h and ground_cloth.h do the same for sand and earth, and for carpets and inlays.
 //
-// Colours are nearly without any paint: a room gets its own from its light. What tells one ground from the other is its form, and
-// ground_styles.h has all numbers of that.
+// Which stones lie there and what hue they have is the game's (ground_slabs.h). Here they get their body, and ground_styles.h has all numbers of that.
 #pragma once
 
 #include <cstdint>

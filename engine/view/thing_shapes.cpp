@@ -77,17 +77,34 @@ void add_skull(ShapeMaker& make) {
     make.add_foot(kX, kY, 6, 5, true);
 }
 
-// A half ball of crystal in a bowl of iron.
+// A ball of crystal on a dark face of iron: white claws hold it at both sides, and below it are two eyes in its colour, a white nose and a pale lip. All
+// but the ball have the colour of one pixel of the picture.
 void add_switch(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.4;
-    constexpr Level kBowl[] = {{7.0, 0, 0.62}, {7.4, 0.9, 0.72, kRounded}, {7.2, 1.6, 0.86}, {6.7, 3.0, 1, kRounded}, {6.1, 3.5, 1}};
-    constexpr Level kSeat[] = {{6.1, 3.5, 1, kSoft, {7.1, 10.1, 8.9, 10.9}}, {5.0, 3.1, 0.4, kSoft, {7.1, 10.1, 8.9, 10.9}}};
-    constexpr Level kBall[] = {{5.2, 3.0, 0.62}, {5.6, 4.8, 0.80}, {5.5, 6.6, 0.92}, {4.8, 8.6, 1}, {3.4, 10.2, 1}, {1.8, 11.0, 1}, {0, 11.3, 1}};
-    constexpr uint8_t kMargins[] = {6, 4, 3, 3, 2, 2, 2, 1, 0, 0, 1, 1, 1, 2, 3, 4};
-    make.turn(kBowl, Matter::kIron, kX, kY, true);
+    constexpr double kX = 8, kY = -7.4, kWide = 7.3, kNarrow = 6, kLipHigh = 1.2, kHigh = 5.6;
+    constexpr Matter::Kind kBone = Matter::kBone;  // iron would mirror the room, and be no longer dark
+    constexpr Window kGrey = {2.2, 10.2, 2.8, 10.8}, kLip = {4.2, 14.2, 4.8, 14.8};
+    constexpr Spot kWhite = {1.5, 8.5}, kNose = {7.5, 11.5}, kEye = {4.5, 12.5};
+    constexpr Level kBall[] = {{4.9, 5.0, 0.62}, {5.4, 6.6, 0.80}, {5.4, 8.2, 0.92}, {4.7, 10.2, 1}, {3.4, 11.7, 1}, {1.8, 12.5, 1}, {0, 12.8, 1}};
+    constexpr uint8_t kMargins[] = {6, 6, 4, 3, 3, 2, 2, 2, 3, 4};  // of the ball in the picture
+    constexpr Level kFace[] = {
+        {6.9, 0, 0.60, kSoft, kLip}, {kWide, 0.7, 0.85, kRounded, kLip}, {kWide - 0.2, kLipHigh, 0.95, kSharp, kLip}, {kWide - 0.2, kLipHigh, 0.18, kSoft, kGrey},
+        {kNarrow, kHigh, 0.32, kRounded, kGrey}, {kNarrow - 0.4, kHigh + 0.3, 0.50, kSharp, kGrey}, {4.7, kHigh - 0.6, 0.15, kSoft, kGrey},
+    };
     make.turn(kBall, Matter::kCrystal, kX, kY);
-    make.fit({0.5, 1, 15.5, 15}, kMargins);
-    make.turn(kSeat, Matter::kIron, kX, kY);
+    make.fit({2, 0.3, 14, 9.4}, kMargins);
+    make.turn(kFace, kBone, kX, kY);
+    // A round spot on the face, so far to the right of its middle
+    const auto spot = [&](double right, double high, double radius, const Spot& shows) {
+        constexpr double kRaised = 0.3;
+        const double out = kWide - 0.2 - (kWide - kNarrow) * (high - kLipHigh) / (kHigh - kLipHigh), down = std::sqrt(1 - right * right);
+        const ShapeMaker::Vector at = {kX + right * out, kY + down * out, high};
+        make.add_spike({at, {at.x + right * kRaised, at.y + down * kRaised, at.z + kRaised * 0.3}, radius, shows, shows}, kBone, 1);
+    };
+    for (const double side : {-1.0, 1.0}) {
+        spot(side * 0.46, 3.0, 1.25, kEye);
+        make.add_spike({{kX + side * 6.9, kY + 1.6, 3.4}, {kX + side * 5.9, kY + 1.2, 8.6}, 1.5, kWhite, kWhite}, kBone, 1);
+    }
+    spot(0, 3.6, 1.2, kNose);
     make.add_foot(kX, kY, 9, 8.4, true);
 }
 
@@ -187,18 +204,18 @@ void add_key_block(ShapeMaker& make, int frame) {
     make.add_foot(kX, kY, kWide + 2, kDeep + 2, false);
 }
 
-// A slab with a low dome, on which a pot stands. The lowest rows of its picture are its front.
+// A pale slab with a dark edge and a low dome, on which a pot stands. The lowest rows of its picture are its front.
 void add_plate(ShapeMaker& make) {
     constexpr double kX = 8, kY = -7.5, kWide = 7.4, kDeep = 7, kHigh = kSolidRise, kBeside = 0.6, kDark = 1.5;
     constexpr Matter::Kind kStone = Matter::kStone;
     constexpr ShapeMaker::Ring kRings[] = {
-        {kWide, kDeep, 1.2, 0, 0.50, kStone, kSoft, {1.05, 1.05, 14.95, 14.95}},
-        {kWide, kDeep, 1.2, kHigh - 0.5, 0.66, kStone, kRounded, {1.05, 1.05, 14.95, 14.2}},
-        {kWide - 0.5, kDeep - 0.5, 1.2, kHigh, 0.72, kStone, kSoft, {1.1, 1.05, 14.9, 13.9}},
-        {4.7, 4.7, kAll, kHigh, 0.68, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
-        {4.3, 4.3, kAll, kHigh + 0.5, 0.72, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
-        {3.2, 3.2, kAll, kHigh + 0.8, 0.72, kStone, kSoft, {4.8, 4.3, 11.2, 10.7}},
-        {0, 0, kAll, kHigh + 0.9, 0.72, kStone, kSoft, {8, 7.5, 8, 7.5}},
+        {kWide, kDeep, 1.2, 0, 0.20, kStone, kSoft, {1.05, 1.05, 14.95, 14.95}},
+        {kWide, kDeep, 1.2, kHigh - 0.6, 0.30, kStone, kSharp, {1.05, 1.05, 14.95, 14.2}},
+        {kWide - 0.8, kDeep - 0.8, 1.0, kHigh, 1, kStone, kSoft, {1.3, 1.3, 14.7, 13.7}},
+        {4.7, 4.7, kAll, kHigh, 0.95, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
+        {4.3, 4.3, kAll, kHigh + 0.5, 1, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
+        {3.2, 3.2, kAll, kHigh + 0.8, 1, kStone, kSoft, {4.8, 4.3, 11.2, 10.7}},
+        {0, 0, kAll, kHigh + 0.9, 1, kStone, kSoft, {8, 7.5, 8, 7.5}},
     };
     make.lie();
     make.turn(kRings, kX, kY);
@@ -209,39 +226,53 @@ void add_plate(ShapeMaker& make) {
     }
 }
 
-// A block of dark steel. As in its picture white blades run from the square on its top to all sides and far over its edges, two to each and one to every
-// corner. Each part has the colour of one of its pixels.
+// A square body of steel with a light plate on its top. As in its picture thin spikes run from this plate to all sides and over the edges of the body,
+// two to each and one to every corner, with a dark groove around their feet. Each part has the colour of one of its pixels.
 void add_spikes(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.6, kHigh = 5.0, kTipHigh = 4.0, kRadius = 1.05;
+    constexpr double kX = 8, kY = -7.6, kTop = 5.2, kPlateTop = kTop + 1.1;
     constexpr Matter::Kind kBlade = Matter::kBlade;
-    constexpr Window kPlain = {4.4, 4.4, 4.6, 4.6}, kWhite = {5.4, 5.4, 5.6, 5.6}, kPale = {7.4, 7.4, 7.6, 7.6};
-    // Its box is as dark as its outline in the picture, so that one sees the points in front of it.
+    constexpr Window kBlack = {0.4, 1.4, 0.6, 1.6}, kGrey = {4.4, 4.4, 4.6, 4.6}, kSilver = {0.4, 0.4, 0.6, 0.6}, kWhite = {5.4, 5.4, 5.6, 5.6}, kFace = {7.4, 7.4, 7.6, 7.6};
     constexpr ShapeMaker::Ring kBox[] = {
-        {5.2, 5.0, 1.4, 0, 0, kBlade, kSoft, kPlain},
-        {5.4, 5.2, 1.4, 3.4, 0.10, kBlade, kRounded, kPlain},
-        {5.0, 4.8, 1.4, 4.0, 0.45, kBlade, kSoft, kPlain},
-        {3.0, 2.5, 0.5, 4.6, 0.25, kBlade, kSharp, kPlain},
+        {5.6, 5.2, 0.9, 0, 0.10, kBlade, kSoft, kBlack},
+        {5.6, 5.2, 0.9, 0.7, 0.30, kBlade, kSharp, kBlack},
+        {5.5, 5.1, 0.8, 0.7, 0.45, kBlade, kSoft, kSilver},
+        {5.5, 5.1, 0.8, kTop - 0.6, 0.80, kBlade, kSharp, kSilver},
     };
-    constexpr ShapeMaker::Ring kSquare[] = {
-        {3.4, 2.9, 0.5, 4.4, 0.85, kBlade, kSoft, kWhite},
-        {3.4, 2.9, 0.5, 6.0, 1, kBlade, kRounded, kWhite},
-        {3.0, 2.5, 0.4, 6.4, 1, kBlade, kSoft, kWhite},
-        {2.1, 1.6, 0.3, 6.4, 1, kBlade, kSharp, kWhite},
-        {2.1, 1.6, 0.3, 6.4, 1, kBlade, kSoft, kPale},
-        {0, 0, 0.3, 6.6, 1, kBlade, kSoft, kPale},
+    constexpr ShapeMaker::Ring kBevel[] = {
+        {5.5, 5.1, 0.8, kTop - 0.6, 0.90, kBlade, kSharp, kWhite},
+        {5.0, 4.6, 0.6, kTop, 1, kBlade, kSharp, kWhite},
+    };
+    // The spikes stand on something darker than they are.
+    constexpr ShapeMaker::Ring kLid[] = {
+        {5.0, 4.6, 0.6, kTop, 1, kBlade, kSharp, kGrey},
+        {3.6, 3.1, 0.4, kTop, 0.60, kBlade, kSharp, kGrey},
+        {3.0, 2.5, 0.4, kTop, 0.10, kBlade, kSharp, kGrey},
+    };
+    constexpr ShapeMaker::Ring kPlate[] = {
+        {3.1, 2.6, 0.4, kTop - 0.2, 0.20, kBlade, kSoft, kFace},
+        {3.1, 2.6, 0.4, kPlateTop - 0.3, 0.80, kBlade, kSharp, kFace},
+        {2.8, 2.3, 0.3, kPlateTop, 1, kBlade, kSharp, kWhite},
+        {1.9, 1.4, 0.2, kPlateTop, 1, kBlade, kSharp, kWhite},
+        {1.9, 1.4, 0.2, kPlateTop - 0.1, 0.80, kBlade, kSoft, kFace},
+        {0, 0, 0.2, kPlateTop - 0.1, 1, kBlade, kSoft, kFace},
     };
     make.turn(kBox, kX, kY);
+    make.turn(kBevel, kX, kY);
+    make.turn(kLid, kX, kY);
     make.begin_layer();
-    make.turn(kSquare, kX, kY);
-    constexpr double kAside = 1.55, kFar = 8.3;
-    const auto add = [&](double x, double y, double to_x, double to_y) {
-        make.add_spike({{kX + x, kY + y, kHigh}, {kX + to_x, kY + to_y, kTipHigh}, kRadius, {5.5, 5.5}, {5.5, 5.5}}, kBlade);
+    make.turn(kPlate, kX, kY);
+    constexpr double kAside = 1.6, kFoot = kTop - 0.2, kRadius = 0.75, kFar = 8.2;
+    constexpr ShapeMaker::Spot kSides[] = {{5.5, 5.5}, {5.5, 5.5}, {5.5, 5.5}};
+    const auto add = [&](double x, double y, double to_x, double to_y, double rises) {
+        make.add_spike({{kX + x, kY + y, kFoot}, {kX + to_x, kY + to_y, kTop + rises}, kRadius, {}, {}, 0, kSides}, kBlade);
     };
     for (const double side : {-1.0, 1.0}) {
+        // Those that point at us rise less, or one would see nothing but their points.
+        const bool is_near = side > 0;
         for (const double other : {-1.0, 1.0}) {
-            add(side * 3.2, other * kAside, side * kFar, other * kAside);
-            add(other * kAside, side * 2.7, other * kAside, side * kFar);
-            add(other * 2.8, side * 2.4, other * 7.6, side * 7.5);
+            add(side * 3.7, other * kAside, side * kFar, other * kAside, 2.4);
+            add(other * kAside, side * 3.2, other * kAside, side * kFar, is_near ? 0.8 : 3.0);
+            add(other * 3.6, side * 3.1, other * 7.5, side * 7.3, is_near ? 1.0 : 2.6);
         }
     }
     make.add_foot(kX, kY, 8, 8, true);
@@ -272,74 +303,101 @@ void add_torch(ShapeMaker& make) {
 
 // --- What miners look for --------------------------------------------------------------------------------------------
 
-// Where a gem grows in the picture of its rock, half as wide as it is, how high, and two pixels of its colour.
+// Where a gem grows in the picture of its rock, half as wide as it is and how high.
 struct Gem {
     double column, row, radius, high;
-    Spot tip, side;
 };
+// The colours of the rock and those of its gems, from the light ones to the dark: pixels of the picture.
 struct GemRock {
-    Spot top;  // the colour of the rock
+    Spot stone[3], tones[6];
     Gem gems[6];
 };
 constexpr GemRock kGemRocks[] = {
-    {{7.5, 7.5}, {{4.5, 4.4, 2.8, 5.2, {4.5, 4.5}, {4.5, 2.5}}, {11.7, 7.5, 3.0, 5.3, {11.5, 7.5}, {13.5, 7.5}},
-     {6.5, 9.7, 2.1, 3.8, {7.5, 9.5}, {6.5, 8.5}}}},
-    {{7.5, 7.5}, {{3.0, 3.0, 2.5, 4.6, {3.5, 2.5}, {3.5, 4.5}}, {5.6, 4.8, 1.8, 3.4, {4.5, 4.5}, {5.5, 3.5}},
-     {11.7, 5.4, 2.8, 5.2, {11.5, 5.5}, {13.5, 5.5}}, {6.2, 10.0, 1.7, 3.2, {6.5, 10.5}, {6.5, 11.5}}}},
-    {{8.5, 7.5}, {{3.6, 4.1, 2.5, 4.6, {3.5, 3.5}, {4.5, 3.5}}, {9.6, 4.1, 2.7, 5.0, {8.5, 3.5}, {9.5, 3.5}},
-     {7.2, 8.2, 1.4, 2.7, {6.5, 7.5}, {7.5, 8.5}}, {4.9, 10.2, 2.1, 3.8, {4.5, 9.5}, {5.5, 10.5}}}},
-    {{7.5, 8.5}, {{4.8, 6.0, 3.1, 5.3, {5.5, 4.5}, {6.5, 5.5}}, {8.6, 4.1, 2.8, 5.0, {8.5, 3.5}, {7.5, 4.5}},
-     {10.6, 7.2, 3.0, 5.3, {10.5, 7.5}, {9.5, 4.5}}}},
-    {{8.5, 7.5}, {{4.4, 3.8, 2.2, 4.0, {5.5, 3.5}, {4.5, 5.5}}, {10.1, 3.7, 2.8, 5.2, {9.5, 2.5}, {9.5, 5.5}},
-     {6.9, 10.1, 3.1, 5.5, {6.5, 9.5}, {7.5, 8.5}}}},
-    {{7.5, 8.5}, {{3.0, 6.9, 1.8, 3.4, {3.5, 6.5}, {2.5, 6.5}}, {9.5, 4.4, 2.5, 7.5, {10.5, 3.5}, {10.5, 5.5}},
-     {5.5, 9.5, 1.5, 2.9, {5.5, 9.5}, {5.5, 8.5}}, {11.5, 11.5, 1.6, 3.1, {11.5, 11.5}, {12.5, 11.5}}}},
-    {{7.5, 7.5}, {{4.5, 4.5, 2.7, 5.0, {3.5, 4.5}, {3.5, 5.5}}, {2.5, 8.4, 1.3, 2.3, {2.5, 8.5}, {1.5, 8.5}},
-     {5.7, 10.7, 2.1, 3.8, {6.5, 10.5}, {5.5, 9.5}}, {11.9, 7.8, 3.1, 5.5, {10.5, 8.5}, {10.5, 9.5}}}},
-    {{7.5, 7.5}, {{10.2, 3.0, 2.8, 5.2, {7.5, 4.5}, {11.5, 2.5}}, {6.2, 5.8, 1.4, 2.5, {7.5, 4.5}, {7.5, 4.5}},
-     {4.7, 7.9, 2.2, 4.0, {4.5, 8.5}, {3.5, 7.5}}, {8.6, 7.9, 1.3, 2.5, {8.5, 7.5}, {8.5, 7.5}}, {11.7, 9.2, 2.4, 4.4, {11.5, 9.5}, {11.5, 10.5}},
-     {5.0, 12.3, 1.9, 3.6, {5.5, 12.5}, {6.5, 12.5}}}},
-    {{7.5, 7.5}, {{5.2, 4.0, 2.4, 4.4, {5.5, 3.5}, {5.5, 4.5}}, {9.6, 4.3, 2.6, 4.8, {9.5, 4.5}, {10.5, 4.5}},
-     {6.0, 9.3, 2.7, 5.0, {6.5, 9.5}, {7.5, 9.5}}, {12.0, 9.5, 2.3, 4.2, {12.5, 8.5}, {11.5, 10.5}}}},
-    {{6.5, 7.5}, {{3.8, 2.8, 2.2, 5.0, {3.5, 2.5}, {2.5, 2.5}}, {10.6, 3.2, 2.2, 5.0, {10.5, 2.5}, {9.5, 2.5}},
-     {12.9, 8.4, 1.6, 3.2, {12.5, 7.5}, {13.5, 7.5}}, {2.8, 8.4, 1.6, 3.2, {2.5, 7.5}, {3.5, 7.5}}, {7.8, 9.8, 1.9, 3.6, {7.5, 8.5}, {6.5, 8.5}}}},
+    {{{2.5, 7.5}, {3.5, 10.5}, {3.5, 12.5}}, {{11.5, 6.5}, {12.5, 6.5}, {4.5, 5.5}, {9.5, 7.5}, {13.5, 6.5}, {13.5, 9.5}},
+     {{4.5, 4.4, 2.8, 5.2}, {11.7, 7.5, 3, 5.3}, {6.5, 9.7, 2.1, 3.8}}},
+    {{{5.5, 8.5}, {10.5, 9.5}, {3.5, 12.5}}, {{11.5, 4.5}, {13.5, 4.5}, {13.5, 4.5}, {3.5, 4.5}, {14.5, 5.5}, {13.5, 7.5}},
+     {{3, 3, 2.5, 4.6}, {5.6, 4.8, 1.8, 3.4}, {11.7, 5.4, 2.8, 5.2}, {6.2, 10, 1.7, 3.2}}},
+    {{{10.5, 7.5}, {2.5, 9.5}, {4.5, 12.5}}, {{8.5, 3.5}, {8.5, 4.5}, {8.5, 4.5}, {7.5, 8.5}, {3.5, 5.5}, {9.5, 6.5}},
+     {{3.6, 4.1, 2.5, 4.6}, {9.6, 4.1, 2.7, 5}, {7.2, 8.2, 1.4, 2.7}, {4.9, 10.2, 2.1, 3.8}}},
+    {{{7.5, 9.5}, {9.5, 10.5}, {13.5, 11.5}}, {{4.5, 4.5}, {4.5, 5.5}, {5.5, 5.5}, {5.5, 6.5}, {2.5, 5.5}, {5.5, 8.5}},
+     {{4.8, 6, 3.1, 5.3}, {8.6, 4.1, 2.8, 5}, {10.6, 7.2, 3, 5.3}}},
+    {{{4.5, 7.5}, {10.5, 7.5}, {2.5, 11.5}}, {{5.5, 9.5}, {5.5, 3.5}, {9.5, 5.5}, {11.5, 5.5}, {7.5, 4.5}, {9.5, 11.5}},
+     {{4.4, 3.8, 2.2, 4}, {10.1, 3.7, 2.8, 5.2}, {6.9, 10.1, 3.1, 5.5}}},
+    {{{11.5, 8.5}, {6.5, 10.5}, {8.5, 12.5}}, {{3.5, 6.5}, {9.5, 4.5}, {2.5, 6.5}, {8.5, 7.5}, {9.5, 5.5}, {11.5, 5.5}},
+     {{3, 6.9, 1.8, 3.4}, {9.5, 4.4, 2.5, 7.5}, {5.5, 9.5, 1.5, 2.9}, {11.5, 11.5, 1.6, 3.1}}},
+    {{{6.5, 8.5}, {5.5, 8.5}, {8.5, 12.5}}, {{11.5, 7.5}, {12.5, 6.5}, {12.5, 7.5}, {2.5, 8.5}, {11.5, 6.5}, {2.5, 9.5}},
+     {{4.5, 4.5, 2.7, 5}, {2.5, 8.4, 1.3, 2.3}, {5.7, 10.7, 2.1, 3.8}, {11.9, 7.8, 3.1, 5.5}}},
+    {{{10.5, 6.5}, {2.5, 10.5}, {2.5, 11.5}}, {{4.5, 7.5}, {4.5, 7.5}, {5.5, 7.5}, {5.5, 7.5}, {11.5, 7.5}, {10.5, 10.5}},
+     {{10.2, 3, 2.8, 5.2}, {6.2, 5.8, 1.4, 2.5}, {4.7, 7.9, 2.2, 4}, {8.6, 7.9, 1.3, 2.5}, {11.7, 9.2, 2.4, 4.4}, {5, 12.3, 1.9, 3.6}}},
+    {{{11.5, 6.5}, {4.5, 10.5}, {4.5, 12.5}}, {{8.5, 3.5}, {9.5, 4.5}, {9.5, 4.5}, {7.5, 9.5}, {6.5, 7.5}, {10.5, 10.5}},
+     {{5.2, 4, 2.4, 4.4}, {9.6, 4.3, 2.6, 4.8}, {6, 9.3, 2.7, 5}, {12, 9.5, 2.3, 4.2}}},
+    {{{7.5, 6.5}, {8.5, 9.5}, {1.5, 9.5}}, {{2.5, 7.5}, {2.5, 7.5}, {13.5, 7.5}, {13.5, 7.5}, {8.5, 9.5}, {1.5, 9.5}},
+     {{3.8, 2.8, 2.2, 5}, {10.6, 3.2, 2.2, 5}, {12.9, 8.4, 1.6, 3.2}, {2.8, 8.4, 1.6, 3.2}, {7.8, 9.8, 1.9, 3.6}}},
 };
 
+// A stone with three rows of sides, each with a colour of its own.
+struct Rough {
+    static constexpr double kFoot = 0.80, kWaist = 0.5, kNeck = 0.82;  // how wide it is at its foot, where it is widest and where its top begins
+    double x, y, foot, radius, high, narrow, lean_x, lean_y;           // `narrow` is how wide it still is there
+    const Spot *low, *middle, *top;                                    // the colours of each row
+    Matter::Kind side, tip;
+};
+void add_rough(ShapeMaker& make, const Rough& stone) {
+    const auto at = [&](double part) {
+        return ShapeMaker::Vector{stone.x + part * stone.lean_x, stone.y + part * stone.lean_y, stone.foot + part * stone.high};
+    };
+    constexpr double kWaist = Rough::kWaist, kNeck = Rough::kNeck;
+    const double neck = stone.radius * stone.narrow;
+    make.add_spike({at(0), at(kWaist), stone.radius * Rough::kFoot, {}, {}, stone.radius, stone.low}, stone.side);
+    make.add_spike({at(kWaist), at(kNeck), stone.radius, {}, {}, neck, stone.middle}, stone.side);
+    make.add_spike({at(kNeck), at(1), neck, {}, {}, 0, stone.top}, stone.tip);
+}
+
+// Lumps of stone around a low hill, and gems that stand on it. Every one of all these leans outwards.
 void add_gem_rock(ShapeMaker& make, int frame) {
-    constexpr double kX = 8, kY = -7.2, kRows = 16, kLean = 0.05, kReach = 5.6, kLonger = 1.19;
-    constexpr Matter::Kind kRough = Matter::kRough, kGlass = Matter::kGlass, kCrystal = Matter::kCrystal;  // their tips glow a little
+    constexpr double kX = 8, kY = -7.2, kRows = 16, kLean = 0.05, kReach = 5.6, kLonger = 1.19, kSunk = 0.3, kBlunt = 0.76;
+    constexpr Matter::Kind kRough = Matter::kRough;
+    constexpr struct {
+        double x, y, radius, high;
+    } kLumps[] = {{5.3, -10.0, 3.0, 4.8}, {10.8, -10.1, 3.1, 5.0}, {3.7, -7.0, 2.8, 4.0}, {12.5, -7.2, 2.7, 3.9},
+                  {5.1, -4.4, 3.1, 3.6},  {11.1, -4.3, 3.0, 3.8}, {8.0, -3.6, 2.8, 3.3}};
     const GemRock& rock = kGemRocks[std::clamp(frame, 0, static_cast<int>(std::size(kGemRocks)) - 1)];
-    const Window top = {rock.top.column - 0.3, rock.top.row - 0.3, rock.top.column + 0.3, rock.top.row + 0.3}, side = {3.2, 10.2, 3.8, 10.8};
+    const auto only = [](const Spot& spot) { return Window{spot.column - 0.3, spot.row - 0.3, spot.column + 0.3, spot.row + 0.3}; };
+    const Spot &brown = rock.stone[0], &grey = rock.stone[1], &dark = rock.stone[2];
+    const Spot feet[] = {grey, dark, dark}, sides[] = {grey, grey, dark}, tops[] = {brown, grey, grey};
+    const Window low = only(dark), top = only(brown);
     const ShapeMaker::Ring rings[] = {
-        {6.0, 5.0, kAll, 0, 0.6, kRough, kSoft, side},    {6.8, 5.8, kAll, 1.1, 0.85, kRough, kSoft, side}, {6.5, 5.5, kAll, 2.6, 1, kRough, kSoft, side},
-        {5.6, 4.7, kAll, 3.8, 1, kRough, kRounded, side}, {5.6, 4.7, kAll, 3.8, 0.9, kRough, kSoft, top},   {3.4, 2.8, kAll, 4.8, 0.95, kRough, kSoft, top},
-        {0, 0, kAll, 5.1, 0.95, kRough, kSoft, top},
+        {5.6, 4.6, kAll, 0, 0.6, kRough, kSoft, low},    {5.9, 4.9, kAll, 1.0, 0.85, kRough, kSoft, low}, {5.6, 4.7, kAll, 2.0, 1, kRough, kSoft, low},
+        {4.9, 4.1, kAll, 2.8, 1, kRough, kRounded, low}, {4.9, 4.1, kAll, 2.8, 0.9, kRough, kSoft, top},  {2.8, 2.4, kAll, 3.4, 0.95, kRough, kSoft, top},
+        {0, 0, kAll, 3.6, 0.95, kRough, kSoft, top},
     };
     make.turn(rings, kX, kY);
+    for (const auto& lump : kLumps) {
+        add_rough(make, {lump.x, lump.y, kSunk, lump.radius, lump.high, kBlunt, kLean * (lump.x - kX), kLean * (lump.y - kY - 0.5), feet, sides, tops, kRough, kRough});
+    }
     const auto height_at = [&](double x, double y) {
         const double away = std::hypot(x - kX, (y - kY) * kLonger);
         size_t inner = 2;
         while (away < rings[inner].wide) inner++;
         const ShapeMaker::Ring &from = rings[inner - 1], &to = rings[inner];
-        return from.z + (to.z - from.z) * std::clamp((from.wide - away) / std::max(from.wide - to.wide, 0.01), 0.0, 1.0);
+        double height = from.z + (to.z - from.z) * std::clamp((from.wide - away) / std::max(from.wide - to.wide, 0.01), 0.0, 1.0);
+        for (const auto& lump : kLumps) {
+            const double out = std::hypot(x - lump.x, y - lump.y) / lump.radius;
+            if (out < kBlunt) height = std::max(height, kSunk + lump.high * (1 - (1 - Rough::kNeck) * out / kBlunt));
+        }
+        return height;
     };
     for (const Gem& gem : rock.gems) {
         if (gem.radius <= 0) break;
         // It stands on the rock, at the row of its picture or as near to that as there is rock.
         const double reach = std::sqrt(std::max(kReach * kReach - (gem.column - kX) * (gem.column - kX), 0.0)) / kLonger;
-        double y = kY, foot = 4;
+        double y = kY, foot = 3;
         for (int i = 0; i < 10; i++) {
             y = std::clamp((gem.row - kRows + (foot + 0.42 * gem.high) * kTowardsY) / kTowardsZ, kY - reach, kY + reach);
             foot = (foot + height_at(gem.column, y + 0.7 * gem.radius)) / 2;
         }
-        // Every one leans outwards.
-        const auto at = [&](double part) {
-            const double lean = kLean * part * gem.high;
-            return ShapeMaker::Vector{gem.column + lean * (gem.column - kX), y + lean * (y - kY - 0.5), foot + part * gem.high};
-        };
-        make.add_spike({at(0), at(0.5), gem.radius * 0.80, gem.side, gem.side, gem.radius, true}, kGlass, 1);
-        make.add_spike({at(0.5), at(0.82), gem.radius, gem.side, gem.side, gem.radius * 0.55, true}, kGlass, 1);
-        make.add_spike({at(0.82), at(1), gem.radius * 0.55, gem.tip, gem.tip, 0, true}, kCrystal, 1);
+        add_rough(make, {gem.column, y, foot - kSunk, gem.radius, gem.high + kSunk, 0.55, kLean * gem.high * (gem.column - kX), kLean * gem.high * (y - kY - 0.5),
+                         &rock.tones[3], &rock.tones[2], &rock.tones[0], Matter::kGlass, Matter::kCrystal});
     }
     make.add_foot(kX, kY, 9, 8, true);
 }
@@ -350,7 +408,9 @@ void add_gem_rock(ShapeMaker& make, int frame) {
 // its wood in the picture, but the dark board. The words on it are as large as they are drawn there.
 void add_sign(ShapeMaker& make) {
     constexpr double kX = 8, kLong = 13.8, kThick = 1, kFrame = 1, kRaised = 0.5;
-    constexpr double kPale = 4.5, kDark = 8.5;  // rows of the picture that have one colour
+    constexpr struct Paint {
+        double row, open;  // a row of the picture that has one colour, and how much light gets there
+    } kPale = {4.5, 0.95}, kDark = {8.5, 0.35};
     constexpr Matter::Kind kWood = Matter::kWood;
     constexpr Window kPlain = {10.2, 4.2, 13.8, 4.8}, kFoot = {7.1, 13.1, 8.9, 14.9};
     constexpr ShapeMaker::Vector kBeamAt = {kX - kLong / 2, -4.7, 15.8}, kPostAt = {kX, -3.8, 0};
@@ -377,10 +437,10 @@ void add_sign(ShapeMaker& make) {
     make.turn(kPost, kPostAt.x, kPostAt.y);
     make.turn(kEnd, kPostAt.x, kPostAt.y);
     // Down the board there are six rows of the picture. `above` is how far something is before its back.
-    const auto lath = [&](double left, double right, double first, double last, double above, double thick, double row, int layer) {
+    const auto lath = [&](double left, double right, double first, double last, double above, double thick, const Paint& paint, int layer) {
         constexpr double kUpper[] = {-4.3, 13.2}, kDown = 1.22, kForward = 0.54, kOut = 0.914, kUp = 0.406;
         const auto step = [&](double at) {
-            return ShapeMaker::Step{kUpper[0] + kForward * at + kOut * above, kUpper[1] - kDown * at + kUp * above, row, 0.95};
+            return ShapeMaker::Step{kUpper[0] + kForward * at + kOut * above, kUpper[1] - kDown * at + kUp * above, paint.row, paint.open};
         };
         make.draw_out({step(first), step(last)}, {left, right, 4.2, 11.8}, kWood, thick, layer);
     };

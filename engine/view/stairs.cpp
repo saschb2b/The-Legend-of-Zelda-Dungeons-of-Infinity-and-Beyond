@@ -1,11 +1,13 @@
 #include "view/stairs.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "view/carvings.h"
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/models.h"
+#include "view/paint_box.h"
 #include "view/prop_builder.h"
 
 namespace beyond {
@@ -18,29 +20,34 @@ constexpr double kWide = 4 * kTile, kLong = kStairRows[kStairSteps], kFloor = kL
 constexpr double kSide = 6.8;     // so wide are the walls beside the steps
 constexpr double kHigher = 4.4;   // and so much higher than those. They stay below the upper floor, which is drawn after them
 constexpr double kEndHigh = 4.8;  // of what stands at its edge
+// A rail begins in that row behind it, so high, and ends on the lower floor.
+constexpr double kRailFrom = 6, kRailHigh = 2.6, kRailFoot = -16.2;
+constexpr double rail_at(double row) { return kRailHigh + (kRailFoot - kRailHigh) * (row - kRailFrom) / (kLong - kRailFrom); }
 
 struct Look {
-    enum Sides : uint8_t { kWalls, kBoulders, kDrums } sides;
+    enum Sides : uint8_t { kRails, kBoulders, kDrums } sides;
     bool rough;  // so are the steps
     Matter::Kind matter;
 };
 // Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
 constexpr Look kLooks[kFloorKinds] = {
-    {Look::kWalls, false, Matter::kStone}, {Look::kWalls, false, Matter::kStone}, {Look::kWalls, false, Matter::kStone}, {Look::kBoulders, true, Matter::kRough},
-    {Look::kWalls, false, Matter::kStone}, {Look::kBoulders, true, Matter::kRough}, {Look::kWalls, false, Matter::kStone}, {Look::kWalls, false, Matter::kStone},
-    {Look::kDrums, false, Matter::kGlaze}, {Look::kBoulders, true, Matter::kRough}, {Look::kBoulders, true, Matter::kRough}, {Look::kWalls, false, Matter::kMarble},
+    {Look::kRails, false, Matter::kStone}, {Look::kRails, false, Matter::kStone}, {Look::kRails, false, Matter::kStone}, {Look::kBoulders, true, Matter::kRough},
+    {Look::kRails, false, Matter::kStone}, {Look::kBoulders, true, Matter::kRough}, {Look::kRails, false, Matter::kStone}, {Look::kRails, false, Matter::kStone},
+    {Look::kDrums, false, Matter::kGlaze}, {Look::kBoulders, true, Matter::kRough}, {Look::kBoulders, true, Matter::kRough}, {Look::kRails, false, Matter::kMarble},
 };
 
 class Mason {
 public:
     Mason(Modeller& to, const Flight& flight) : to_(to), flight_(flight), look_(kLooks[std::clamp(flight.kind, 0, kFloorKinds - 1)]) {
-        // Pixels that have the same tone in the drawings of all kinds
-        const double quiet = kQuiet[std::clamp(flight.kind, 0, kFloorKinds - 1)];
+        // Pixels that have the same tone in the drawings of all kinds, or the tones of the wall
+        const int kind = std::clamp(flight.kind, 0, kFloorKinds - 1);
+        const double quiet = kQuiet[kind];
         const auto paint = [&](double column, double row) { return Paint{column, row, look_.matter, quiet}; };
         const bool north = flight.north;
-        light_ = north ? paint(13, 4) : paint(10, 20);
-        mid_ = north ? paint(15, 15) : paint(15, 16);
-        shade_ = north ? paint(15, 9) : paint(15, 22);
+        light_ = kOfTheWall[kind] ? wall_paint(kind, 3, 0.85) : north ? paint(13, 4) : paint(10, 20);
+        mid_ = kOfTheWall[kind] ? wall_paint(kind, 2, 0.8) : north ? paint(15, 15) : paint(15, 16);
+        shade_ = kOfTheWall[kind] ? wall_paint(kind, 1, 0.8) : north ? paint(15, 9) : paint(15, 22);
+        edge_ = kOfTheWall[kind] ? wall_paint(kind, 4, 0.7) : light_;
     }
 
     // What is further north comes first.
@@ -52,6 +59,9 @@ public:
                 if (step > 0) lay_side(step, right);
             }
         }
+        for (const bool right : {false, true}) {
+            if (look_.sides == Look::kRails) lay_rail(right);
+        }
     }
     void lay_ends() {
         for (const bool right : {false, true}) lay_end(right);
@@ -60,6 +70,13 @@ public:
 private:
     double any(int step, int which) const { return chance(flight_.seed * 8 + step, which, 71); }
     static double high(int step) { return -kStepHigh * step; }
+    // The further down a step of a flight lies whose front one does not see, the darker it is.
+    Paint seen_from_above(const Paint& paint, int step) const {
+        constexpr double kDarker = 0.11;
+        Paint seen = paint;
+        if (!flight_.north) seen.light *= 0.9 - kDarker * step;
+        return seen;
+    }
     // Rows count from the upper end, whether that is in the north or in the south.
     double y(double row) const { return flight_.north ? row : kLong - row; }
     void block(double left, double right, double from, double until, double low, double top, double round, const Paint& paint, double bulge = 0) {
@@ -68,12 +85,13 @@ private:
     void lay_step(int step);
     void lay_stone(int step, double left, double right, int which);
     void lay_side(int step, bool right);
+    void lay_rail(bool right);
     void lay_end(bool right);
 
     Modeller& to_;
     const Flight flight_;
     const Look& look_;
-    Paint light_, mid_, shade_;
+    Paint light_, mid_, shade_, edge_;
 };
 
 // Two stones, or one across all of it. They reach a little over the next step.
@@ -91,7 +109,12 @@ void Mason::lay_stone(int step, double left, double right, int which) {
     // One sees below it only from the south.
     if (flight_.north) block(left, right, from + 1, until - 0.2, high(step + 1) - 0.4, top - kThick + 0.6, 0.4, shade_);
     if (!look_.rough) {
-        block(left, right, from + 0.1, until + (flight_.north ? kOver : 0), top - kThick, top, 1, light_, 0.2);
+        block(left, right, from + 0.1, until + (flight_.north ? kOver : 0), top - kThick, top, 1, seen_from_above(light_, step), 0.2);
+        if (flight_.north) return;
+        // From behind one sees no more of a flight than its upper sides. So each step has a worn light edge and throws a shade on the next one.
+        constexpr double kEdge = 1.5, kShade = 1.7;
+        if (step > 0) block(left, right, from, from + kShade, top - 0.5, top + 0.3, 0.2, seen_from_above(shade_, step));
+        block(left + 0.2, right - 0.2, until - kEdge, until + 0.3, top - 1, top + 0.35, 0.4, seen_from_above(edge_, step));
         return;
     }
     const auto off = [&](int at) { return (any(step, 10 + which * 8 + at) - 0.5) * 1.6; };
@@ -107,9 +130,8 @@ void Mason::lay_side(int step, bool right) {
         block(middle - half, middle + half, from - before, until + after, low, up, round, paint);
     };
     switch (look_.sides) {
-        case Look::kWalls:
-            wall(kSide / 2 - 0.2, 0, 0, kFloor, top - 1.2, 0.5, mid_);
-            wall(kSide / 2, 0.1, 0.4, top - 1.5, top, 0.7, light_);
+        case Look::kRails:
+            wall(kSide / 2 - 0.3, 0, 0, kFloor, rail_at(until) - 0.6, 0.3, mid_);
             break;
         case Look::kDrums: {
             const double at = y((from + until) / 2 + 0.2);
@@ -128,13 +150,25 @@ void Mason::lay_side(int step, bool right) {
     }
 }
 
+// Smooth stone that goes down beside the steps, with a light edge at both sides
+void Mason::lay_rail(bool right) {
+    constexpr double kThick = 5.4, kEdge = 1.4, kHalf = kSide / 2;
+    const double middle = right ? kWide - kHalf : kHalf, run = kLong - kRailFrom, drop = kRailHigh - kRailFoot, all = std::hypot(run, drop), level = run / all, down = drop / all;
+    Modeller slope = flight_.north ? to_.laid({0, y(kRailFrom), kRailHigh}, {0, level, -down}, {0, down, level}) : to_.laid({0, y(kLong), kRailFoot}, {0, level, down}, {0, -down, level});
+    slope.block({middle - kHalf, 0, -kThick}, {middle + kHalf, all, 0}, 0.7, mid_);
+    for (const double side : {-1.0, 1.0}) {
+        const double x = middle + side * (kHalf - kEdge / 2);
+        slope.block({x - kEdge / 2, 0, -1}, {x + kEdge / 2, all, 0.45}, 0.4, light_);
+    }
+}
+
 // At both sides of the upper end, on its floor.
 void Mason::lay_end(bool right) {
     constexpr double kFrom = 0.4, kUntil = 8.4;
     const double middle = right ? kWide - kSide / 2 : kSide / 2, at = y((kFrom + kUntil) / 2);
     const Vector foot{middle, at, -0.6};
     switch (look_.sides) {
-        case Look::kWalls:
+        case Look::kRails:
             block(middle - 3.3, middle + 3.3, kFrom + 0.3, kUntil - 0.3, -0.6, kEndHigh - 1.2, 0.5, mid_);
             block(middle - 3.7, middle + 3.7, kFrom, kUntil, kEndHigh - 1.5, kEndHigh, 0.8, light_);
             break;

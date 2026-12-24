@@ -33,15 +33,17 @@ void soak(float much, inout vec3 colour, inout float gloss, inout float sharpnes
 )";
 
 // Wet ground is too rough for a mirror, but it draws the light of every lamp out into a long soft line towards the eye. That begins where
-// still water would show the lamp, and what is uneven tears it.
+// still water would show the lamp, and what is uneven tears it. For a low eye it is much longer.
 constexpr const char* kLightLines = R"(
 vec3 light_lines(vec3 at, vec2 slope) {
-    vec3 sum = vec3(0.0);
+    vec3 sum = vec3(0.0), up = EyeAt - at;
+    float low = min(1.6 * up.z / length(up), 1.0), ends = 0.020 * low * low;
     for (int i = 0; i < 8; i++) {
+        if (LampColour[i].a <= 0.0) continue;
         vec2 eye = EyeAt.xy - LampAt[i].xy, way = at.xy - LampAt[i].xy, along = normalize(eye);
         float high = max(LampAt[i].z - at.z, 1.0), down = dot(way, along) - length(eye) * high / (high + EyeAt.z - at.z);
         float across = dot(way, vec2(-along.y, along.x)) + slope.x * 9.0, wide = 2.6 + 0.075 * abs(down), near = across / wide;
-        down = (down + slope.y * 16.0) * (down < 0.0 ? 0.060 : 0.020);
+        down = (down + slope.y * 16.0) * (down < 0.0 ? 0.060 : ends);
         sum += LampColour[i].rgb * (exp(-near * near) / (1.0 + down * down * (1.0 + down * down)));
     }
     return sum;

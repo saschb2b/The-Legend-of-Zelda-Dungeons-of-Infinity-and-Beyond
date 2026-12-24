@@ -7,6 +7,7 @@
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/fitting.h"
 #include "view/rampart_stones.h"
 #include "view/wall_stones.h"
 
@@ -35,33 +36,56 @@ struct Atlas {
     static constexpr int kScreens = kPaints + kPaintsHeight, kScreensHeight = 176;
     static constexpr int kCanvasWidth = kColumns * kWidth, kCanvasHeight = kScreens + kScreensHeight;
 
+    // The upper floor may have more rows than the others: a whole floor of the game that is seen at once. Its picture then lies below all others,
+    // and nothing is known of a lower one.
+    int high = kHeight;
+    bool is_tall() const { return high > kHeight; }
+    int floors() const { return is_tall() ? 1 : 2; }
+    int canvas_height() const { return kCanvasHeight + (is_tall() ? high : 0); }
+
     float x = 0, y = 0;  // the upper left corner of that part of the room
-    // What the pictures of light and shadow on the floors show, as seen from straight above. In the game that is the same part. A place
-    // that is no room may show more of itself there, and less finely.
+    // What the pictures of light and shadow on the floors show, as seen from straight above, and how many pixels each of them has. In the game that
+    // is the same part, and as fine. A tall one shows only as much of itself there as the camera can see, and what is far away less finely.
     Rectangle above;
+    Rectangle land;  // for a camera that sees far: all that they ever show
+    Size light{kWidth, kHeight};
+    float rows_of_light() const { return (above.bottom - above.top) / static_cast<float>(light.height); }  // of the room for each of theirs
 
     void look_at(double camera_x, double camera_y);
     // Draw into one of the pictures from now on, in the coordinates of the room. The canvas is set as target.
-    void use(Graphics& graphics, Place place) const { graphics.set_view(x, y, kWidth, kHeight, area(place)); }
-    static Area area(Place place) { return {place % kColumns * kWidth, place / kColumns * kHeight, kWidth, kHeight}; }
+    void use(Graphics& graphics, Place place) const {
+        const Area to = area(place);
+        graphics.set_view(x, y, static_cast<float>(to.width), static_cast<float>(to.height), to);
+    }
+    Area area(Place place) const {
+        if (place == kUpper && is_tall()) return {0, kCanvasHeight, kWidth, high};
+        return {place % kColumns * kWidth, place / kColumns * kHeight, kWidth, kHeight};
+    }
 };
 
-// A canvas that shows the same part of the room twice, side by side: the lower floor and the upper one, as seen from straight above.
+// A canvas that shows the same part of the room twice, side by side: the lower floor and the upper one, as seen from straight above. Of a tall
+// atlas there is only the upper one.
 struct FloorPair {
-    static constexpr int kWidth = 2 * Atlas::kWidth, kHeight = Atlas::kHeight;
+    static Size size(const Atlas& atlas) { return {atlas.floors() * atlas.light.width, atlas.light.height}; }
+    // Calls `draw(upper)` for each floor that the canvas has.
+    template <typename Draw>
+    static void each(const Atlas& atlas, Draw&& draw) {
+        if (atlas.floors() > 1) draw(false);
+        draw(true);
+    }
 
-    // Draw one of them from now on. A coarse canvas has only a part of these sizes.
+    // Draw one of them from now on. A coarse canvas has only a part of that size.
     static void use(Graphics& graphics, const Atlas& atlas, bool upper, int coarse = 1) {
         const Rectangle& seen = atlas.above;
-        const int width = Atlas::kWidth / coarse;
+        const int width = atlas.light.width / coarse;
         graphics.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
-                          {upper ? width : 0, 0, width, Atlas::kHeight / coarse});
+                          {upper ? (atlas.floors() - 1) * width : 0, 0, width, atlas.light.height / coarse});
     }
     // A place in the room times the last two plus the first two is its place on the canvas, from 0 to 1.
     struct Mapping {
         float numbers[4];
     };
-    static Mapping mapping(const Atlas& atlas, bool upper) { return mapping(atlas, upper ? 1 : 0, 2); }
+    static Mapping mapping(const Atlas& atlas, bool upper) { return mapping(atlas, upper ? atlas.floors() - 1 : 0, atlas.floors()); }
     // The same for one of several pictures side by side.
     static Mapping mapping(const Atlas& atlas, int number, int count) {
         const Rectangle& seen = atlas.above;

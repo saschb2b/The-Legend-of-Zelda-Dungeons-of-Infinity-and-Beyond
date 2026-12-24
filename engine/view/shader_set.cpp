@@ -99,7 +99,7 @@ void ShaderSet::add_all(Quality quality) {
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kLight, kShining, kGate, kWading, kCardReads, kIce, kCardFull});
     } else {
         const char* const reads = graphics_.corners_read() ? "#define CORNERS_READ\n" : "";
-        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptAtCorners, kNight, kReliefCorner, kFamily, kTop, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kStrokes, kPour, kRings, kPuddles, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kReliefPlain});
+        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kTop, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kStrokes, kPour, kRings, kPuddles, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kReliefPlain});
         add(kBody, "body", {kLight, kGameLight, kDull, kNight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kShoulder, kSunlightOnCanvas, kSoftShade, kRows, kPolished, kSteelOfBody, kOnItsFloor, kBodyPlain});
         add(kSingleLeaves, "leaves", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {"#undef smoothstep\n", kToned, kShoulder, kLight, kShining, kPlantShape, kPlantPlain});
         add(kSingleBlades, "blades", {kGusts, kGrowing, kMeadowCorner, kMeadowPictureVertex}, {"#undef smoothstep\n", kToned, kShoulder, kMeadowShape, kMeadowPictureFragment});
@@ -166,9 +166,9 @@ void ShaderSet::add_all(Quality quality) {
         add(kMeadowMirrored, "mirrored meadow", {kGusts, kGrowing, kMeadowCorner, kMeadowMirroredVertex}, {kMeadowShape, kMeadowMirroredFragment});
     } else if (is_lit) {
         add(kReliefLight, "light of the relief", {kReliefCorner, kReliefLightVertex},
-            {kSharp, kNight, kWetness, kShoulder, kLight, kShining, kSunlightOnCanvas, kBetweenWalls, kDrawn, kReliefLightHead, kWays, kReliefLightMain});
+            {kSharp, kNight, kWetness, kShoulder, kLight, kLightLines, kShining, kSunlightOnCanvas, kBetweenWalls, kDrawn, kReliefLightHead, kWays, kReliefLightMain});
     } else {
-        add(kFloorLight, "light of a floor", {kFloorLightVertex}, {kShoulder, kLight, kNight, kShining, kBetweenWalls, kFloorLightFragment});
+        add(kFloorLight, "light of a floor", {kFloorLightVertex}, {kShoulder, kLight, kNight, kLightLines, kShining, kBetweenWalls, kFloorLightFragment});
     }
 
     // --- The lens ------------------------------------------------------------------------------------------------------
@@ -179,6 +179,7 @@ void ShaderSet::add_all(Quality quality) {
     add_flat(kWideDown, "air", {kReadPlain, kWideBlur, kAirMain});
     add(kLens, "lens", {kFocus, kLensVertex}, {kFocus, kGrading, kLensMain});
     add(kStagedLens, "staged lens", {kFocus, kLensVertex}, {"#define STAGED\n", kFocus, kGrading, kStaged, kLensMain});
+    if (is_lit) add(kFarLens, "far lens", {kFocus, kLensVertex}, {"#define FAR\n", kFocus, kGrading, kLensMain});
 }
 
 // The game draws many things with a shader of its own, for its palettes and dark rooms. Our light comes on top of what that gives.

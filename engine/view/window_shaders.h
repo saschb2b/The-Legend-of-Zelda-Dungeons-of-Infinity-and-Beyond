@@ -121,6 +121,23 @@ vec3 sun_on(vec3 at) {
 }
 )";
 
+// That canvas of the lighter qualities, which comes next, knows only the floor. So a corner of a wall that stands behind such a light on its way
+// is told from one that is no lower than its window: 1 or 0
+constexpr const char* kBehindWindows = R"(
+uniform vec4 Pane, PaneAt[6], PaneTurn[6], SunFall;
+float behind_windows(vec3 at) {
+    float much = 1.0;
+    vec2 on = at.xy + SunFall.xy * at.z;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= Pane.w) break;
+        vec2 way = on - PaneAt[i].xy, place = vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw)), over = abs(place) - Pane.yz;
+        float fallen = PaneAt[i].z + place.y * PaneAt[i].w - at.z;
+        if (max(over.x, over.y) < 12.0) much = min(much, clamp(fallen * 0.5, 0.0, 1.0));
+    }
+    return much;
+}
+)";
+
 // The lighter qualities have it on the canvas of the shadows, in green, and in blue how much of its red a pane has kept.
 constexpr const char* kSunlightOnCanvas = R"(
 uniform vec4 Pane, SunFall;

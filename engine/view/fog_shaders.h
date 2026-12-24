@@ -8,6 +8,7 @@ attribute vec2 in_Position;
 attribute vec4 in_Colour;
 attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
+uniform float Low;     // whether one sees it from far away. Then lamps light it far around, and what stands before them is dark
 varying vec4 fog;      // its light, and how much there is
 varying vec3 on;        // its place on the ground, and from 0 at its lower end to 1
 void main() {
@@ -17,8 +18,8 @@ void main() {
     vec3 light = Ambient * (0.35 + 1.1 * Night.y) + Key * (0.42 * moonlight(at.xy));
     for (int i = 0; i < 8; i++) {
         vec3 way = LampAt[i].xyz - at;
-        float near = length(way) * LampAt[i].w, part = max(1.0 - near * near, 0.0);
-        light += LampColour[i].rgb * (part * part * 0.42);
+        float near = length(way) * LampAt[i].w * (1.0 - 0.62 * Low), part = max(1.0 - near * near, 0.0);
+        light += LampColour[i].rgb * (part * part * (0.42 + 0.50 * Low));
     }
     // Where there is little of it the meadow shines through.
     fog = vec4(limited(light) * mix(vec3(0.66, 1.0, 0.80), vec3(0.80, 0.90, 1.0), smoothstep(0.10, 0.55, in_Colour.a)), in_Colour.a);

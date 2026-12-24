@@ -65,8 +65,9 @@ void WallFaces::add_top_piece(const Top& top, double left, double right, double 
         const double column = i % 2 ? right : left, row = i / 2 ? lower : upper, along = (column - top.column) * kTile, over = (row - top.row) * kTile;
         const double at = top.turned ? over : along, beside = top.turned ? along : over;
         if (top.brick.lit > 0) {
-            const Brick::Place on = top.brick.at(at / kTile, beside / kTile);
-            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), top.brick.lit,
+            const Brick::Place on = top.brick.at(at / kTile, top.is_edge ? 0.5 : beside / kTile);
+            const double light = !top.is_edge ? light_on_top(column, row) : down > 0 ? WallCourses::kToUs : 1;
+            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light, top.brick.lit,
                              top.stones.x + on.u + kRoof + WallCourses::kPlain, top.stones.y + on.v);
         } else {
             quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), 1, top.stones.x + at + kRoof, top.stones.y + beside);
@@ -149,6 +150,15 @@ void WallFaces::add_top(int column, int row) {
                   row + 1 - (south ? cut : 0),
                   walls_.base() + (open ? 0 : rise_of(column, row)), column, row,
                   is_brick ? WallStones::colour(open ? WallStones::kOfSides : WallStones::kOfTops) : slabs ? WallStones::ledge(turned ? row : column) : WallStones::top(kind_, column, row), turned, brick};
+    // The outer edge is as pale as that of the crown, and goes around the room like that of the drawing. It has no joints, for a little of it may
+    // lie over the stones of the next tile.
+    Top across = top, down = top;
+    if (!open) {
+        across.is_edge = down.is_edge = down.turned = true;
+        across.turned = false;
+        across.stones = down.stones = WallStones::colour(WallStones::kOfEdges);
+        across.brick = down.brick = {WallCourses::kOnEdge, 0.3, 0.4};
+    }
     const double left = top.left + (west ? kEdge : 0), right = top.right - (east ? kEdge : 0);
     const double upper = top.top + (north ? kEdge : 0), lower = top.bottom - (south ? kEdge : 0);
     // Where only the next tile over the corner is missing, a corner of this one is.
@@ -173,22 +183,24 @@ void WallFaces::add_top(int column, int row) {
         const double first_y = is_lower ? lower - inner : upper + cut, last_y = is_lower ? lower - cut : upper + inner;
         Four fall{};
         fall.at[i] = kBevel;
-        add_top_piece(top, first_x, last_x, first_y, last_y, is_right ? 0.5 : -0.5, is_lower ? 0.5 : -0.5, fall);
-        add_top_piece(top, is_right ? last_x : left, is_right ? right : first_x, first_y, last_y, 0, is_lower ? 0.7 : -0.7,
+        add_top_piece(across, first_x, last_x, first_y, last_y, is_right ? 0.5 : -0.5, is_lower ? 0.5 : -0.5, fall);
+        add_top_piece(across, is_right ? last_x : left, is_right ? right : first_x, first_y, last_y, 0, is_lower ? 0.7 : -0.7,
                       is_lower ? kSouthern : kNorth);
-        add_top_piece(top, first_x, last_x, is_lower ? last_y : upper, is_lower ? lower : first_y, is_right ? 0.7 : -0.7, 0,
+        add_top_piece(down, first_x, last_x, is_lower ? last_y : upper, is_lower ? lower : first_y, is_right ? 0.7 : -0.7, 0,
                       is_right ? kEastern : kWestern);
     }
-    if (north) add_top_piece(top, left, right, top.top, upper, 0, -0.7, kNorth);
-    if (west) add_top_piece(top, top.left, left, upper, lower, -0.7, 0, kWestern);
-    if (east) add_top_piece(top, right, top.right, upper, lower, 0.7, 0, kEastern);
+    // One hardly sees the edge that falls away from us, so it goes on a little on the level.
+    if (north) add_top_piece(across, left, right, top.top, upper, 0, -0.7, kNorth);
+    if (north) add_top_piece(across, left, right, upper, upper + kEdge, 0, -0.5, kFlat);
+    if (west) add_top_piece(down, top.left, left, upper, lower, -0.7, 0, kWestern);
+    if (east) add_top_piece(down, right, top.right, upper, lower, 0.7, 0, kEastern);
     if (south) {
         // Beside a face it goes on down to that one.
         const auto slip = [&](int side, bool ends_there) {
             if (ends_there || tile.kind != Walls::kHigh || !has_face(column + side, row)) return 0.0;
             return (leaning(column + side, row, tile.height) - leaning(column + side, row, tile.height - kBevel)) / kTile;
         };
-        add_top_piece(top, left - slip(-1, west), right + slip(1, east), lower, top.bottom, 0, 0.7, kSouthern);
+        add_top_piece(across, left - slip(-1, west), right + slip(1, east), lower, top.bottom, 0, 0.7, kSouthern);
         if (low) add_whole_edges(column, row, top, lower);
     }
     // Two broken edges meet at a corner.
@@ -197,7 +209,7 @@ void WallFaces::add_top(int column, int row) {
         if (!(is_right ? east : west) || !(is_lower ? south : north)) continue;
         Four fall{{kBevel, kBevel, kBevel, kBevel}};
         fall.at[3 - i] = 0;
-        add_top_piece(top, is_right ? right : top.left, is_right ? top.right : left, is_lower ? lower : top.top,
+        add_top_piece(across, is_right ? right : top.left, is_right ? top.right : left, is_lower ? lower : top.top,
                       is_lower ? top.bottom : upper, is_right ? 0.5 : -0.5,
                       is_lower ? 0.5 : -0.5, fall);
     }

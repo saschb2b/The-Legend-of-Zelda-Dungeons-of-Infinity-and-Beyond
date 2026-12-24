@@ -23,7 +23,8 @@ void Staging::begin_adventure() {
     constexpr int kFades = 2;           // the game's number for the pictures in which it comes out of the black
     constexpr float kOpens = 190;
     Instance* const intro = find(kIntro);
-    if (!intro) {
+    // Who has seen the flight from the menu has seen a beginning already.
+    if (!intro || global("NovaFlown", 0) > 0.5) {
         opens_.part = 1;
         return;
     }

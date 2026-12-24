@@ -78,7 +78,7 @@ constexpr const char* kBodyVertex = R"(
 uniform vec3 Lean;      // what a pixel of height adds to the place of what stands like a card
 uniform float Least;    // light that is there even in the dark
 uniform vec2 Shaded;    // how much of the main light walls keep from a thing, and how dark the way is that it stands in
-uniform float Own;      // how much a thing keeps its own colours in every area
+uniform float Own;      // how much a thing keeps its own colours in every area. Above 1 it is lighter than what is around it, too
 varying vec4 form;      // place on a ball; 1 leaves on a ball, 2 other leaves, 3 tiles of a roof; how much the wind blows.
                         // 4 for what has only one colour, 5 for tiles in one colour, 6 for a shade, 7 for water that runs down a wall, 8 for soft light, a quarter
                         // for what lies on a floor
@@ -105,11 +105,11 @@ void main() {
     foot.z += rise;
     form = vec4(aside, kind == 12.0 ? 2.0 - card : kind == 13.0 ? 3.0 + 2.0 * plain : kind == 26.0 ? 6.0 + 2.0 * step(128.0, flags) : kind == 4.0 && flags > 127.5 ? 7.0 : 0.25 * lies, blow);
     special = step(128.0, flags) * (plain > 0.5 && kind < 0.5 ? 2.0 : 1.0);
-    world = vec4(foot, open * (1.0 - 0.25 * Shaded.x));
+    world = vec4(foot, open * (1.0 - 0.25 * Shaded.x) * max(Own, 1.0));
     facing = normal;
     find_family(kind);
-    family.x -= max(family.x, 0.0) * Own;
-    family.w = max(family.w, Own);
+    family.x -= max(family.x, 0.0) * min(Own, 1.0);
+    family.w = max(family.w, min(Own, 1.0));
     if (plain > 0.5 && form.z < 4.5) form.z = 4.0 + 0.25 * lies;
 #ifdef FULL
     int first = int(kind + 0.5) * 2;
@@ -246,8 +246,9 @@ vec4 its_steel() {
 }
 )";
 
-// What lies on a floor is dark where that is.
+// Much light bleaches nothing that keeps its colours. And what lies on a floor is dark where that is.
 constexpr const char* kOnItsFloor = R"(
+float spare(vec3 light, float own) { return 1.0 / (1.0 + 0.6 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0)); }
 uniform sampler2D Shadow;
 uniform vec4 OnFloor;   // a place in the room times the last two plus the first two is its place on that canvas
 vec4 dark_there() { return abs(fract(form.z) - 0.25) < 0.1 ? texture2D(Shadow, OnFloor.xy + world.xy * OnFloor.zw) : vec4(0.0); }
@@ -318,8 +319,8 @@ void main() {
     float grain = 0.0;
     vec2 slope = slope_there * matter.w;
     if (plain && special < 1.5 && max(weave.x - 0.2, weave.z - 0.45) > 0.0) {
-        // Stone looks as if the mason of the walls had made it.
-        vec4 worked = worked_stone(on);
+        // Stone looks as if the mason of the walls had made it, and as smooth as they are where that is asked for (paint_box.h).
+        vec4 worked = worked_stone(on) * (abs(fract(at.y) - 0.25) < 0.1 ? 0.4 : 1.0);
         colour *= 1.0 + 1.1 * worked.z;
         slope = vec2(worked.x, -worked.y) * (0.6 * matter.w);
     } else {
@@ -357,7 +358,9 @@ void main() {
     sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * dark.a) * (1.0 - Shaded.x) * mix(open, 1.0, 0.6));
     light_up(world.xyz, normal, open * (1.0 - 0.30 * dark.a) * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
     dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least;
-    dull = mix(dull, vec3(1.75), fire);
+    float spared = spare(dull, family.w);
+    dull = mix(dull * spared, vec3(1.75), fire);
+    shine *= spared;
     if (sharpness > 0.95 && Pane.w > 0.0) shine += windows_in_lacquer(reflect(normalize(world.xyz - EyeAt), normal)) * 1.1;
     vec3 lit = finished(warmed(colour, family * (1.0 - fire), dull), normal, gloss * (1.0 - sunk) * (1.0 + grain * 2.0) * (1.0 - fire), max(matter.z, 0.0));
     lit = mix(lit, max(lit, colour * 1.18), fire) + Key * (sheen * 0.20);
@@ -371,6 +374,9 @@ varying vec3 gleam;
 varying vec4 family;
 uniform vec3 KeyFrom, SunWay;
 uniform float Floor;    // the height of the one below it
+#ifdef SMALL
+uniform vec4 Veil;      // the light of the air before it, and how much of it that hides
+#endif
 void main() {
     if (form.z > 5.5) {
         gl_FragColor = form.z > 7.5 ? soft_light(light) : vec4(0.0, 0.0, 0.0, soft_shade() * light.b);
@@ -411,9 +417,18 @@ void main() {
     lit *= (1.0 - 0.62 * dark.r) * (1.0 - 0.40 * SunFall.w * dark.a);
     // The light from a window climbs what stands there: this place has as much of it as the one of the floor behind it on its way.
     if (Pane.w > 0.0) lit += 0.6 * sun_of(texture2D(Shadow, OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw)) * max(dot(facing, SunWay) / SunWay.z, 0.0);
+#ifdef SMALL
+    // The light of a torch comes through it.
+    float veil = Veil.a * (1.0 - min(2.4 * max(lit.r - lit.b, 0.0), 0.85));
+#endif
+    float spared = spare(lit, family.w);
+    lit *= spared;
     lit = shoulder(warmed(toned(colour, family.xyz), family, lit) * lit);
-    lit += (1.0 - 0.5 * lit) * gleam * (tone * (1.0 - 0.9 * SunFall.w * dark.a));
+    lit += (1.0 - 0.5 * lit) * gleam * (spared * tone * (1.0 - 0.9 * SunFall.w * dark.a));
     gl_FragColor = shown(mix(lit, colour * 1.18, fire), pixel.a);
+#ifdef SMALL
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
+#endif
 }
 )";
 

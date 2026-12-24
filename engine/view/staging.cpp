@@ -113,16 +113,16 @@ void Staging::update(bool jumped) {
 
 // --- What the game says ----------------------------------------------------------------------------------------------
 
-Instance* Staging::find(Actor actor) const { return objects_[actor] >= 0 ? world_.first(objects_[actor]) : nullptr; }
+Instance* Staging::find(Actor actor) const { return rooms_.level().first(objects_[actor]); }
 double Staging::read(Instance* of, std::string_view name, double otherwise) { return read_number(of ? of->find(name) : nullptr, otherwise); }
 double Staging::global(std::string_view name, double otherwise) const {
-    return read_number(world_.scripts.globals().find(world_.memory.names.number(name)), otherwise);
+    return read_number(rooms_.level().global(world_.memory.names.number(name)), otherwise);
 }
 
 int Staging::state() const { return static_cast<int>(read(find(kLink), "State", -1)); }
 bool Staging::saves() const { return global("SaveLevel") > 0.5; }
 int Staging::floor() const {
-    return read_whole(read_member(world_.scripts.globals().find(world_.memory.names.number("Level")), world_.memory.names.number("Index")), 1);
+    return read_whole(read_member(rooms_.level().global(world_.memory.names.number("Level")), world_.memory.names.number("Index")), 1);
 }
 
 void Staging::dissolve(float much, const Colour& shine, const Colour& light) {
@@ -130,6 +130,12 @@ void Staging::dissolve(float much, const Colour& shine, const Colour& light) {
     if (much <= stage_.edges.much) return;
     const int here = std::clamp(floor(), 0, kFloors - 1);
     stage_.edges = {much, saves() ? kFloors : here == kVillage && under_sky_ == 0 ? kFloors + 1 : here, shine, light};
+}
+
+void Staging::shine_behind(const Instance* who, Glow glow) {
+    glow.on = who ? who->id : 0;
+    glow.behind = who != nullptr;
+    stage_.glows.push_back(glow);
 }
 
 Place Staging::place_of(Instance& thing) const {

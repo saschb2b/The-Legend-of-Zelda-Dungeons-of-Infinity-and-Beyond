@@ -70,15 +70,15 @@ Rectangle WallPicture::coloured(const WallFrame& frame) const {
     return {static_cast<float>(std::min(one.u, other.u)), static_cast<float>(std::min(one.v, other.v)), static_cast<float>(std::max(one.u, other.u)), static_cast<float>(std::max(one.v, other.v))};
 }
 
-int WallPicture::shape_of(const WallFrame& frame) const {
-    return is_light() || kind == kNeon ? 0 : static_cast<int>(std::lround((frame.left() + frame.top()) / frame.wide())) & 1;
+int WallPicture::shape_of(const WallFrame& frame, int wall_kind) const {
+    return is_light() ? wall_kind + 1 : kind == kNeon ? 0 : static_cast<int>(std::lround((frame.left() + frame.top()) / frame.wide())) & 1;
 }
 
 void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to) const {
     constexpr double kBeforePosts = 3;
     if (is_light()) {
         Modeller model(light_space(frame), fine, to);
-        build_wall_light(model, frame, kind == kLit);
+        build_wall_light(model, frame, kind == kLit, shape - 1);
         frame.cut(to);
     } else if (kind == kNeon) {
         add_neon(sprite, frame, fine, to);

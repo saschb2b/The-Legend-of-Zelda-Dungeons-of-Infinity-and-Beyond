@@ -6,8 +6,11 @@
 #include <utility>
 
 #include "view/flora.h"
+#include "view/kept_floor.h"
 #include "view/rampart.h"
 #include "view/skin_texture.h"
+#include "view/surroundings.h"
+#include "view/valley.h"
 
 namespace beyond {
 
@@ -28,8 +31,9 @@ void RoomModel::remove(Graphics& graphics) const {
     for (const GroundModel& one : ground) one.remove(graphics);
 }
 
-RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves)
-    : sheet_(sheet), pictures_(pictures), grit_(grit), level_(level), graphics_(graphics), leaves_(leaves), model_(std::make_unique<RoomModel>()) {
+RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves,
+                         const PlantSight& sight)
+    : sheet_(sheet), pictures_(pictures), grit_(grit), level_(level), graphics_(graphics), leaves_(leaves), sight_(sight), model_(std::make_unique<RoomModel>()) {
     model_->index = index;
     model_->floor = level.floor();
     model_->place = place;
@@ -72,10 +76,11 @@ bool RoomBuilder::step() {
             if (relief_->step()) return true;
             model.relief = relief_->take();
             relief_.reset();
+            if (level_.is_kept()) Surroundings::add_land(model.relief);
             model.is_house = model.place.is_house && model.relief.indoors;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
-            props_ = std::make_unique<PropBuilder>(model.props, leaves_);
+            props_ = std::make_unique<PropBuilder>(model.props, leaves_, sight_);
             stage_ = kAtWalls;
             return true;
         case kAtWalls: {
@@ -87,14 +92,21 @@ bool RoomBuilder::step() {
         }
         case kScenery:
             if (props_->step()) return true;
+            if (level_.is_kept()) {
+                if (!around_) around_ = std::make_unique<Surroundings>(sight_);
+                if (around_->step(*props_, model.props)) return true;
+            }
             model.fires = find_fires(tiles_of(level_, model.index, model.place), model.props);
             light_by_lava(model.lava, model.fires);
             lay_ponds();
-            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside);
+            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside,
+                                                      level_.is_kept() ? Valley::kWoods - KeptFloor::kBottom : 0);
             stage_ = kMeadow;
             return true;
         case kMeadow:
             if (meadow_->step()) return true;
+            if (around_) around_->add_meadow(meadow_->planter(), leaves_);
+            around_.reset();
             model.meadow = meadow_->take();
             meadow_.reset();
             stage_ = kOrder;

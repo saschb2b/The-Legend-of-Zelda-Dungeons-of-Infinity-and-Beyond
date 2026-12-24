@@ -109,6 +109,12 @@ struct PlantSight {
     bool is_low() const { return sine > 0.7; }  // Below the crown one sees where the trunk goes on.
 };
 Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight = {});
+// Leaves that are so much lighter or, below 0, darker, from -1 to 1. Not for a net, whose picture says how light it is.
+void tint_leaves(std::vector<Corner>& plant, double tone);
+// Everything stands so much further east with every pixel of its height.
+void lean_plant(std::vector<Corner>& plant, double to_east);
+// Turns it around the middle of its tree, so many degrees from the south to the west. Leaves only grow where the camera of the game sees them.
+void turn_plant(std::vector<Corner>& plant, double middle, double to_west);
 
 // Where the pictures of all of them lie on their canvas (plant_page.h), in pixels of the game. All variants of a kind are side by side.
 struct PlantCell {
@@ -121,6 +127,8 @@ constexpr PlantCell kPlantCells[kPlantPictures] = {
     {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 23, 22, 1}, {0, 176, 34, 46, 28, 4},
     {136, 177, 18, 18, 9, 16},
 };
+// Seen from the side a crown is higher over its middle than below it.
+inline int above_middle(const Tree& tree, PlantPicture picture, const PlantSight& sight) { return tree.above(picture) + (picture == kForestCrown && sight.is_low() ? 4 : 0); }
 constexpr int kPlantCanvasWidth = kTreeVariants * 72, kPlantCanvasBottom = 223;  // of these. More follows below them
 // The same plant as a net of a few quads that show its picture, `size` times as large as that. `own` says which variant it is.
 Plant grow_net(const Tree& tree, int variant, const PlantSight& sight = {}, double size = 1);

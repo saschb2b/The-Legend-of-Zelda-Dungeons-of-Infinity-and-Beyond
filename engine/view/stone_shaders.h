@@ -32,13 +32,16 @@ vec2 its_pixel() { return floor(drawn.xy) + 0.5 + at.xy - drawn.xy; }
 // The joints are deep and not straight, edges have chipped, and here and there something grows or lies.
 constexpr const char* kStoneOfWall = R"(
 uniform vec4 Growth;  // its colour against that of the stones, and how much there is. Below 0 it is in their cracks
+uniform float Rough;  // 1 as from the quarry, 0 smooth
 // How the stone falls to the right and down
 vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, inout float open) {
     vec4 on = on_stone(crown);
-    vec4 worked = worked_stone(vec2(on.x * 16.0, on.y) + floor(shade.y * 255.0 + 0.5) * vec2(23.7, 38.9));
-    float gap = on.z - worked.w * 1.1, deep = 1.0 - smoothstep(-0.1, 0.9, gap), edge = on.w;
+    // Every stone has marks of its own. Over a course without joints they go on (StoneCut::seamless).
+    vec4 worked = worked_stone(shade.y > 0.998 ? vec2(world.x + world.y, world.z + 0.6 * (world.y - world.x)) : vec2(on.x * 16.0, on.y) + floor(shade.y * 255.0 + 0.5) * vec2(23.7, 38.9));
+    worked.w *= 0.15 + 0.85 * Rough;
+    float gap = on.z - worked.w * 1.1 * Rough, deep = 1.0 - smoothstep(-0.1, 0.5 + 0.4 * Rough, gap), edge = on.w;
     float bite = smoothstep(0.0, 0.45, worked.w * 3.2 - 0.9 - edge) * (1.0 - deep), worn = (1.0 - smoothstep(0.2, 1.6, edge)) * (1.0 - bite);
-    float rough = min(uneven, 1.2);
+    float rough = min(uneven, 1.2) * Rough;
     colour *= (1.0 + 1.35 * rough * worked.z) * (1.0 - 0.68 * deep) * (1.0 + 0.24 * worn + 0.12 * bite);
     float grey = dot(colour, vec3(0.3, 0.6, 0.1)), damp = sin(world.x * 0.13 + 1.7 * sin(world.y * 0.11 + world.z * 0.09)) * sin(world.y * 0.17 - world.z * 0.12 + 1.3 * sin(world.x * 0.08));
     float level = smoothstep(-1.0, 1.0, on.y), grown = Growth.a > 0.0 ? smoothstep(0.30, 0.65, 0.45 * damp + 0.40 * level + 0.45 * (1.0 - smoothstep(0.0, 2.6, gap)) + 0.35 * worked.w) : smoothstep(0.10, 0.26, -worked.z);
@@ -53,11 +56,12 @@ vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, 
 )";
 // Of all that the lighter qualities have the joints and the lighter edges.
 constexpr const char* kStoneOfWallPlain = R"(
+uniform float Rough;
 float worked_stone(bool crown) {
     vec4 on = on_stone(crown);
     // Slow and uneven waves along a joint: what comes back at every pixel would look like the teeth of a saw.
-    float chipped = 0.5 + 0.27 * sin(on.y * 0.9 + 1.6 * sin(on.y * 0.43 + shade.y * 500.0) + shade.y * 900.0) + 0.23 * sin(on.x * 13.0 + 1.6 * sin(on.x * 7.0) + shade.y * 1700.0);
-    return (0.36 + 0.64 * smoothstep(-0.1, 0.9, on.z - 0.8 * chipped)) * (1.0 + 0.22 * (1.0 - smoothstep(0.2, 1.6, on.w)));
+    float chipped = (0.5 + 0.27 * sin(on.y * 0.9 + 1.6 * sin(on.y * 0.43 + shade.y * 500.0) + shade.y * 900.0) + 0.23 * sin(on.x * 13.0 + 1.6 * sin(on.x * 7.0) + shade.y * 1700.0)) * Rough;
+    return (0.36 + 0.64 * smoothstep(-0.1, 0.5 + 0.4 * Rough, on.z - 0.8 * chipped)) * (1.0 + 0.22 * (1.0 - smoothstep(0.2, 1.6, on.w)));
 }
 )";
 

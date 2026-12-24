@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/chance.h"
+
 namespace beyond {
 
 namespace {
@@ -62,6 +64,8 @@ void Night::update(int wait, bool strikes) {
     eye_ = 1 - 0.25f * smooth(3, kDarkest, since) * std::exp(std::max(since - kDarkest, 0.0f) / -20);
     calm_ = smooth(kFades, kFades + 40, since);
 }
+
+float Night::aside_of(int stroke) { return static_cast<float>(2 * chance(stroke, 1, 471) - 1); }
 
 float Night::sky(float time) {
     return -0.70f + 1.30f * (0.62f * std::sin(time * 79 * kRound + 0.6f) + 0.38f * std::sin(time * 133 * kRound + 2.1f));

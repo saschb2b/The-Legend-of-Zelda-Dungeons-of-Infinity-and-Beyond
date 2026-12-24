@@ -51,6 +51,7 @@ private:
     void lay_scales(uint8_t kind);
     bool shows(uint8_t kind, float left, float top, float right, float bottom) const;
     std::vector<int>& cell(float x, float y);
+    uint32_t drawn_at(const Stone& stone) const;
     float open_at(float x, float y) const;
     Slab make(Stone stone);
     void share(const Stone& stone, const GroundStyle::Laying& laying, float gap);
