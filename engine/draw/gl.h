@@ -102,7 +102,7 @@ constexpr uint32_t kAdd = 0x8006, kReverseSubtract = 0x800B;
 constexpr uint32_t kBlend = 0x0BE2, kScissorTest = 0x0C11, kCullFace = 0x0B44, kDepthTest = 0x0B71, kStencilTest = 0x0B90,
                    kDither = 0x0BD0;
 constexpr uint32_t kByte = 0x1401, kShort = 0x1403, kFloat = 0x1406;  // the first two are the unsigned ones
-constexpr uint32_t kTexture2D = 0x0DE1, kTexture0 = 0x84C0, kRgba = 0x1908;
+constexpr uint32_t kTexture2D = 0x0DE1, kTexture0 = 0x84C0, kRgb = 0x1907, kRgba = 0x1908, kShort565 = 0x8363;
 constexpr uint32_t kMagFilter = 0x2800, kMinFilter = 0x2801, kWrapS = 0x2802, kWrapT = 0x2803;
 constexpr int kNearest = 0x2600, kLinear = 0x2601, kRepeat = 0x2901, kClampToEdge = 0x812F;
 constexpr uint32_t kArrayBuffer = 0x8892, kIndexBuffer = 0x8893, kStreamDraw = 0x88E0, kStaticDraw = 0x88E4;

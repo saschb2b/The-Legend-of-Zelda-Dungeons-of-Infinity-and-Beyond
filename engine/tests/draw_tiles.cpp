@@ -89,6 +89,7 @@ struct Tester {
     void sending();
     void large();
     void background();
+    void beside();
     void filter();
 };
 
@@ -241,6 +242,38 @@ void Tester::background() {
     failures.check(pictures[0] == pictures[1], "a background of a repeated sprite");
 }
 
+// Nothing is sent of what lies past an edge of the view, unless it is kept for another view.
+void Tester::beside() {
+    int sprite = 0;
+    while (game.sprites[static_cast<size_t>(sprite)].name != "sMenuBG") sprite++;
+    Graphics& graphics = drawing.graphics;
+    TileMap map(graphics, *drawing.find_tile_set(0), 12, 8, std::vector<uint32_t>(12 * 8, 200));
+    const int surface = graphics.add_surface(kWidth, kHeight);
+    graphics.set_target(surface);
+    const auto count_sent = [&](float x, float y) {
+        test::forget_calls();
+        graphics.set_view(x, y, 96, 64, {0, 0, 96, 64});
+        map.draw(0, 0, 0);
+        drawing.sprite(sprite, 0, 0, 0);
+        graphics.submit();
+        return test::calls["DrawElements"];
+    };
+    failures.check(count_sent(0, 0) == 2 && count_sent(-95, -63) == 2, "a map and a sprite are sent where one pixel of them can be seen");
+    failures.check(count_sent(-96, 0) + count_sent(96, 0) + count_sent(0, -64) + count_sent(0, 64) == 0, "and not where the view only touches them");
+    graphics.set_view(-96, 0, 96, 64, {0, 0, 96, 64});
+    graphics.begin_recording();
+    drawing.sprite(sprite, 0, 0, 0);
+    const Graphics::Recording kept = graphics.end_recording();
+    graphics.set_view(0, 0, 96, 64, {0, 0, 96, 64});
+    graphics.draw_recording(kept, {});
+    graphics.release_recordings();
+    test::forget_calls();
+    graphics.submit();
+    failures.check(test::calls["DrawElements"] == 1, "what is kept for later is whole");
+    graphics.reset_target();
+    graphics.remove_texture(surface);
+}
+
 // The HD-2D view leaves out sprites that it shows itself.
 void Tester::filter() {
     int sprite = 0;
@@ -300,6 +333,7 @@ int main(int count, char** arguments) {
         tester.sending();
         tester.large();
         tester.background();
+        tester.beside();
         tester.filter();
         wrong = tester.failures.count;
         tester.drawing.stop();

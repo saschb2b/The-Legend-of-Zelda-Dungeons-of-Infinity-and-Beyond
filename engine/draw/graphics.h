@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,7 +58,8 @@ public:
     void set_window(int width, int height);  // its size in pixels, whenever it changes
     // Where it begins in the framebuffer, counted from the left and from below, if that has more than this window.
     void set_window_place(int left, int below);
-    void submit();                           // sends everything. At the end of a picture, and by itself where it must be
+    void submit();                           // sends everything. By itself where it must be
+    void end_picture();                      // the same once a picture is complete. Then nothing is left of its recordings either
 
     // Lets other code use OpenGL. suspend() sends everything before and leaves the present target bound with its port, but
     // blending, clipping, buffers and arrays of vertices off. The other code may then change what it likes, except for our textures
@@ -70,6 +72,8 @@ public:
     // --- Textures and surfaces ---------------------------------------------------------------------------------------
     int largest_texture() const { return largest_texture_; }  // side length in pixels
     int add_texture(const Pixels& picture);
+    // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
+    int add_small_texture(int width, int height, const uint16_t* pixels);
     // This texture has a white pixel at this place. Plain colours use that, and so they need no change of the texture.
     void set_white(int texture, int x, int y);
     void remove_texture(int texture);  // also a surface, unless it is set as target. What was drawn with it before stays
@@ -77,6 +81,7 @@ public:
     int height(int texture) const { return textures_[slot_of(texture)].height; }
 
     int add_surface(int width, int height);  // transparent black
+    int add_small_surface(int width, int height);  // black, with as few colours as a small texture
     bool is_surface(int texture) const { return textures_[slot_of(texture)].framebuffer != 0; }
     void resize_surface(int surface, int width, int height);  // empties it
     // How many pixels a surface has in a row and in a column for each one that its size names. Whoever draws on it or with it notices
@@ -95,6 +100,8 @@ public:
     void copy(int surface, int x, int y, int source, const Area& part);
     // Gives the pixels of a part, 4 bytes each, row by row from the top. Waits for the graphics processor, so not in every picture.
     void read(int surface, const Area& part, uint8_t* rgba);
+    // The same as it was after the last submit(). What has been noted down since then waits, so no target has to be entered again.
+    void read_sent(int surface, const Area& part, uint8_t* rgba);
 
     // --- Where the drawing goes --------------------------------------------------------------------------------------
     // Draws on a surface from now on, whose pixels are the coordinates. reset_target() goes back to the one before and its view.
@@ -111,6 +118,9 @@ public:
 
     const Area& port() const { return state_.port; }
     Rectangle visible() const;  // what the port shows of the coordinates. If the matrices turn them, a box around it
+    // Whether nothing can be seen between these corners, because all of them lie past the same edge of the view. Never while something
+    // is being recorded, which another view may show later.
+    bool is_beside(const Vertex* corners, int count);
 
     enum MatrixKind { kView = 0, kProjection = 1, kWorld = 2 };  // GameMaker's numbers
     const Matrix& matrix(MatrixKind kind) const { return matrix_[kind]; }
@@ -196,7 +206,7 @@ public:
     // What is drawn from begin_recording() to end_recording() is kept and not sent. draw_recording() draws it, as often as needed,
     // with the present target, port, view, projection and colour writes. Only a view or a projection that was set after
     // begin_recording() stays, and so does what goes to other surfaces. A recording can lie within another one and belongs to both
-    // then. All of them end with release_recordings(), at the latest at the end of the picture.
+    // then. All of them are gone after end_picture(). Whoever needs his no longer may call release_recordings() before.
     struct Recording {
         uint32_t first = 0, count = 0;  // commands
         uint32_t matrices = 0;          // at the beginning
@@ -231,6 +241,12 @@ public:
         float seen = 0;                  // the most that a quad covers what is behind it, from 0 to 1
     };
     Extent extent_of(const Recording& recording, int shader = -1, int cover = -1) const;
+    // Tells recordings apart by what they show: which parts of which pictures, and where these lie from that place on, in whole pixels.
+    struct Mark {
+        uint64_t sum = 0;
+        bool plain = true;               // all is there, in its own colours
+    };
+    Mark mark_of(const Recording& recording, double left, double top) const;
 
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
@@ -239,6 +255,7 @@ private:
         uint32_t name = 0;
         uint32_t framebuffer = 0;    // only surfaces have one
         int width = 0, height = 0;
+        bool small = false;          // it has 2 bytes for a pixel
         Detail detail;
         Area port;                   // the last one that was a part of it
         uint32_t sampling = 0;       // as OpenGL knows it
@@ -310,7 +327,9 @@ private:
     }
 
     Shader* working_shader(int shader);
-    size_t new_texture(int width, int height, const uint8_t* rgba);
+    size_t new_texture(int width, int height, const void* pixels, bool small = false);
+    int add_surface(int width, int height, bool small);
+    void set_pixels(const Texture& texture, int width, int height, const void* pixels);
     void delete_texture(size_t slot);
     void empty_surface(size_t slot);
     void give_pixels(size_t slot);
@@ -319,6 +338,7 @@ private:
     void draw_part(int block, uint32_t first, uint32_t count, int texture);
     Target present_target() const;
     void use_target(const Target& target);
+    void change_matrices();
 
     std::vector<Command>& noted() { return recordings_.empty() ? commands_ : recorded_; }
     Command& note(Command::Kind kind, int slot);
@@ -364,6 +384,7 @@ private:
     std::vector<Target> targets_;
     bool changed_ = true;           // state_ or a uniform since the last command
     bool matrices_changed_ = true;
+    std::optional<Rectangle> seen_;  // what visible() says, if anybody has asked since the last change of the matrices
 
     // What is noted down until the next submit, or longer as long as there are recordings.
     std::vector<Command> commands_;

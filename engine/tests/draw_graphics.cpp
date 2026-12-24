@@ -112,6 +112,23 @@ void Tester::surfaces() {
     graphics.remove_texture(four);
     graphics.remove_texture(four);
     graphics.submit();
+
+    // Two bytes a pixel are enough for full colours, and nothing shows through.
+    const int small = graphics.add_small_surface(10, 10);
+    const std::vector<uint16_t> green(6, 63 << 5);
+    const int stamp = graphics.add_small_texture(3, 2, green.data());
+    graphics.set_target(small);
+    graphics.clear(kBlue);
+    picture(stamp, 4, 5);
+    graphics.reset_target();
+    expect(small, {4, 5, 3, 2}, kGreen, kBlue, "a small picture on a small surface");
+    graphics.remove_texture(small);
+    graphics.submit();
+    const int large = graphics.add_surface(10, 10);
+    expect(large, {}, 0, 0, "that is not used again for one with all colours");
+    graphics.remove_texture(large);
+    graphics.remove_texture(stamp);
+    graphics.submit();
 }
 
 void Tester::window() {
@@ -205,6 +222,20 @@ void Tester::order() {
     const std::vector<uint32_t> all = pixels(big);
     failures.check(all[0] == kGreen && all[16] == kRed && all[31] == kBlue, "each time with what it had then");
     expect(other, {}, 0, kRed, "the last one");
+
+    // Whoever reads what the last picture has left does not interrupt this one.
+    graphics.set_target(big);
+    graphics.clear(kGreen);
+    uint32_t pixel = 0;
+    graphics.read_sent(small, {0, 0, 1, 1}, reinterpret_cast<uint8_t*>(&pixel));
+    graphics.set_target(small);
+    graphics.clear(kBlue);
+    graphics.reset_target();
+    box(0, 0, 4, 4, kRed);
+    graphics.reset_target();
+    test::forget_calls();
+    graphics.submit();
+    failures.check(pixel == kRed && test::calls["BindFramebuffer"] == 2, "reading what is there from before");
     for (const int surface : {big, small, other}) graphics.remove_texture(surface);
 }
 

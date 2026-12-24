@@ -48,6 +48,28 @@ Value window_mouse_set(Call& call) {
     return {};
 }
 
+// NovaTouch_Place(button), for the game's own scripts: where a button of the touch screen lies in pixels of the game's picture, as an
+// array of x, y, width and height. Nothing while they are away. The numbers are those of TouchControls::Control.
+Value touch_place(Call& call) {
+    const TouchControls& touch = call.engine().input.touch;
+    const int button = call.whole(0);
+    if (!touch.shown() || button < 0 || button >= TouchControls::kControls) return {};
+    const TouchControls::Shape& shape = touch.shape(static_cast<TouchControls::Control>(button));
+    const TouchControls::Part game = touch.game();
+    const double place[] = {static_cast<double>(shape.x) - game.x, static_cast<double>(shape.y) - game.y, shape.width, shape.height};
+    Ref<Array> array = call.memory().make_array();
+    array->values.assign(std::begin(place), std::end(place));
+    return array;
+}
+
+// NovaTouch_SetAside(button): the game has no use for it in this picture, so it fades away and its place is free. It comes back by itself
+// when a picture is drawn without that.
+Value touch_set_aside(Call& call) {
+    const int button = call.whole(0);
+    if (button >= 0 && button < TouchControls::kControls) call.engine().input.touch.set_aside(static_cast<TouchControls::Control>(button));
+    return {};
+}
+
 const Function pointer_functions[] = {
     {"mouse_check_button", 1, 1, mouse_check_button},
     {"mouse_wheel_up", 0, 0, mouse_wheel_up},
@@ -63,6 +85,8 @@ const Function pointer_functions[] = {
     {"display_mouse_get_x", 0, 0, display_mouse_get_x},
     {"display_mouse_get_y", 0, 0, display_mouse_get_y},
     {"window_mouse_set", 2, 2, window_mouse_set},
+    {"NovaTouch_Place", 1, 1, touch_place},
+    {"NovaTouch_SetAside", 1, 1, touch_set_aside},
 };
 
 const Variable pointer_variables[] = {{"mouse_button", read_mouse_button, nullptr}};

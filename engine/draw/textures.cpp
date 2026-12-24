@@ -8,7 +8,7 @@
 
 namespace beyond {
 
-size_t Graphics::new_texture(int width, int height, const uint8_t* rgba) {
+size_t Graphics::new_texture(int width, int height, const void* pixels, bool small) {
     size_t slot = textures_.size();
     if (free_textures_.empty()) {
         textures_.emplace_back();
@@ -19,14 +19,21 @@ size_t Graphics::new_texture(int width, int height, const uint8_t* rgba) {
     Texture& texture = textures_[slot];
     texture.width = std::clamp(width, 1, largest_texture_);
     texture.height = std::clamp(height, 1, largest_texture_);
+    texture.small = small;
     gl_.GenTextures(1, &texture.name);
     bind_texture(0, texture.name);
     gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, gl::kNearest);
     gl_.TexParameteri(gl::kTexture2D, gl::kMagFilter, gl::kNearest);
     gl_.TexParameteri(gl::kTexture2D, gl::kWrapS, gl::kClampToEdge);
     gl_.TexParameteri(gl::kTexture2D, gl::kWrapT, gl::kClampToEdge);
-    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), texture.width, texture.height, 0, gl::kRgba, gl::kByte, rgba);
+    set_pixels(texture, texture.width, texture.height, pixels);
     return slot;
+}
+
+// Of the texture that is bound
+void Graphics::set_pixels(const Texture& texture, int width, int height, const void* pixels) {
+    const uint32_t colours = texture.small ? gl::kRgb : gl::kRgba;
+    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(colours), width, height, 0, colours, texture.small ? gl::kShort565 : gl::kByte, pixels);
 }
 
 void Graphics::delete_texture(size_t slot) {
@@ -44,6 +51,8 @@ void Graphics::delete_texture(size_t slot) {
 int Graphics::add_texture(const Pixels& picture) {
     return number_of(static_cast<int>(new_texture(picture.width, picture.height, picture.rgba.data())));
 }
+
+int Graphics::add_small_texture(int width, int height, const uint16_t* pixels) { return number_of(static_cast<int>(new_texture(width, height, pixels, true))); }
 
 void Graphics::set_white(int texture, int x, int y) {
     const size_t slot = slot_of(texture);
@@ -70,24 +79,32 @@ void Graphics::remove_texture(int texture) {
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------
 
-int Graphics::add_surface(int width, int height) {
+int Graphics::add_surface(int width, int height) { return add_surface(width, height, false); }
+int Graphics::add_small_surface(int width, int height) { return add_surface(width, height, true); }
+
+int Graphics::add_surface(int width, int height, bool small) {
     // Some objects make a surface and remove it again in every picture. Those get the same one each time.
     size_t slot = 0;
     for (size_t i = 0; i < free_spares_; i++) {
         const Texture& spare = textures_[spare_surfaces_[i]];
-        if (spare.width != width || spare.height != height || spare.detail != Detail{}) continue;
+        if (spare.width != width || spare.height != height || spare.small != small || spare.detail != Detail{}) continue;
         slot = spare_surfaces_[i];
         spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
         free_spares_--;
         break;
     }
     if (slot == 0) {
-        slot = new_texture(width, height, nullptr);
+        slot = new_texture(width, height, nullptr, small);
         Texture& texture = textures_[slot];
         gl_.GenFramebuffers(1, &texture.framebuffer);
         gl_.BindFramebuffer(gl::kFramebuffer, texture.framebuffer);
         sent_.state.target = kNoTarget;
         gl_.FramebufferTexture2D(gl::kFramebuffer, gl::kColourAttachment, gl::kTexture2D, texture.name, 0);
+        if (small && gl_.CheckFramebufferStatus(gl::kFramebuffer) != gl::kFramebufferComplete) {
+            // Not every device draws on small ones. Then it gets all colours.
+            texture.small = false;
+            set_pixels(texture, texture.width, texture.height, nullptr);
+        }
         if (gl_.CheckFramebufferStatus(gl::kFramebuffer) != gl::kFramebufferComplete) {
             log_line("cannot draw on a surface of %d x %d", texture.width, texture.height);
         }
@@ -151,7 +168,7 @@ void Graphics::give_pixels(size_t slot) {
     const Texture& texture = textures_[slot];
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     bind_texture(0, texture.name);
-    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), std::max(all.width, 1), std::max(all.height, 1), 0, gl::kRgba, gl::kByte, nullptr);
+    set_pixels(texture, std::max(all.width, 1), std::max(all.height, 1), nullptr);
     sent_.state.port = sent_.state.clip = {};  // the same port is another part of it now
     empty_surface(slot);
 }
@@ -185,11 +202,14 @@ void Graphics::copy(int surface, int x, int y, int source, const Area& part) {
 
 void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
     submit();
+    if (is_surface(surface) && detail(surface) != Detail{}) read_coarse(surface, part, rgba);
+    else read_sent(surface, part, rgba);
+}
+
+void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
     const bool window = surface == 0;
     if (!window && !is_surface(surface)) return;
-    const size_t slot = slot_of(surface);
-    if (!window && textures_[slot].detail != Detail{}) return read_coarse(surface, part, rgba);
-    gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot].framebuffer);
+    gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot_of(surface)].framebuffer);
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
     const int y = window ? window_below_ + window_height_ - part.y - part.height : part.y;

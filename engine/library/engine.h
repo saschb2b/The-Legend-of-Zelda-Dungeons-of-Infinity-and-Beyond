@@ -13,6 +13,7 @@
 #include "library/assets.h"
 #include "library/data.h"
 #include "library/options.h"
+#include "library/program.h"
 #include "library/sound_files.h"
 #include "script/memory.h"
 #include "script/scripts.h"
@@ -67,6 +68,7 @@ struct Engine {
     Window& window;
     Clock& clock;
     const Options& options;
+    AboutProgram about;      // its version, and bringing it up to date
 };
 
 }  // namespace beyond

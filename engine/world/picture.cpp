@@ -56,7 +56,7 @@ void Picture::draw(int64_t time) {
     drawing_.graphics.clear(kBlack);
     draw_frame();
     view_window();
-    drawing_.graphics.submit();
+    drawing_.graphics.end_picture();
 }
 
 void Picture::draw_frame() {

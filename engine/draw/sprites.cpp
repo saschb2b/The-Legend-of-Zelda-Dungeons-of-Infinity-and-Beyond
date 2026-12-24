@@ -61,13 +61,15 @@ const Drawing::Picture& Drawing::picture_of(const Sprite& sprite, double picture
 }
 
 Vertex* Drawing::quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place) {
-    Vertex* corner = graphics.quads(1, texture);
-    corner[0] = {where.left, where.top, place.colour, from.left, from.top};
-    corner[1] = {where.right, where.top, place.colour, from.right, from.top};
-    corner[2] = {where.right, where.bottom, place.colour, from.right, from.bottom};
-    corner[3] = {where.left, where.bottom, place.colour, from.left, from.bottom};
-    turn(corner, 4, place);
-    return corner;
+    Vertex corners[4] = {{where.left, where.top, place.colour, from.left, from.top},
+                         {where.right, where.top, place.colour, from.right, from.top},
+                         {where.right, where.bottom, place.colour, from.right, from.bottom},
+                         {where.left, where.bottom, place.colour, from.left, from.bottom}};
+    turn(corners, 4, place);
+    if (graphics.is_beside(corners, 4)) return nullptr;
+    Vertex* const room = graphics.quads(1, texture);
+    std::copy_n(corners, 4, room);
+    return room;
 }
 
 void Drawing::turn(Vertex* vertices, int count, const Place& place) {
