@@ -21,6 +21,7 @@ from pathlib import Path
 from bad_server import BadServer
 
 B, A, X = 0, 1, 2  # buttons of --input: the first one ends the program on the first page, all others go on
+END, LOST = 'The program ends.\n', 'The start before did not end by itself.'  # docs/PLATFORMS.md, "What a device says"
 mistakes = []
 
 
@@ -34,11 +35,11 @@ class Player:
     def __init__(self, by, program, pack, server, folder):
         self.by, self.program, self.pack, self.folder = by, program, pack, folder
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
-        self.port = folder / 'zeldadoi.port'
+        self.port, self.log, self.log_before = (folder / name for name in ('zeldadoi.port', 'log.txt', 'log-before.txt'))
 
     def open(self, what, address, steps, *presses, code=0, alone=True):
         """Gives what the program said. Its steps take a sixtieth of a second each, the first ones belong to the first page. A press is a
-        button and the step at which it goes down. It is not alone if another program begins while it ends, which writes into log.txt, too."""
+        button and the step at which it goes down. It is not alone if another program begins when it ends, which has a log.txt, too."""
         by = self.by
         if by:  # the environment of this computer does not reach another one
             by = [*by[:-1], 'env', *(f'{name}={value}' for name, value in self.settings.items() if os.environ.get(name) != value), by[-1]]
@@ -47,12 +48,17 @@ class Player:
             command += ['--additions', str(self.pack)]
         if presses:
             command += ['--input', ','.join(f'{step}:{button}:{step + 4}' for button, step in presses)]
+        before = self.log.read_text() if self.log.exists() else ''
         run = subprocess.run(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
         check(run.returncode == code, f'{what}: it ended with {run.returncode}. It said:\n{run.stdout}')
-        said = (self.folder / 'log.txt').read_text() if (self.folder / 'log.txt').exists() else ''
-        check(not said or said.startswith('Dungeons of Infinity and Beyond '), f'{what}: log.txt begins with "{said[:60]}"')
-        more = [line for line in said.splitlines() if line not in run.stdout]
-        check(not alone or not more, f'{what}: log.txt has lines that the error output has not: {more}')
+        said = self.log.read_text()
+        check(said.startswith('Dungeons of Infinity and Beyond '), f'{what}: log.txt begins with "{said[:60]}"')
+        if alone:
+            more = [line for line in said.splitlines() if line not in run.stdout]
+            check(not more, f'{what}: log.txt has lines that the error output has not: {more}')
+            check((END in said) == (code == 0), f'{what}: log.txt ends with "{said[-60:]}"')
+            check(not before or self.log_before.read_text() == before, f'{what}: log-before.txt is not the log of the start before')
+            check((LOST in said) == (END not in before and before != ''), f'{what}: whether the start before ended by itself')
         return run.stdout
 
     def saves_there(self):
@@ -84,15 +90,17 @@ def updates_itself(one, server):
             time.sleep(0.05)
         versions.unlink()
     threading.Thread(target=forget, daemon=True).start()
-    said = one.open(what, 'https://localhost:1/zip', 900, (A, 300), (X, 420), (A, 600), alone=not windows)
+    said = one.open(what, 'https://localhost:1/zip', 900, (A, 300), (X, 420), (A, 600), alone=False)
     if windows:  # there the old program ends while the new one begins, which plays the same steps once more
         time.sleep(60)
-        said += (one.folder / 'log.txt').read_text()
+        said += one.log.read_text()
+    check(END in one.log_before.read_text() and LOST not in said, f'{what}: the old one did not end by itself')
     check(said.count('Dungeons of Infinity and Beyond ') == 2 + windows, f'{what}: it did not start again. It said:\n{said}')
     check(one.program.read_bytes() == new, f'{what}: another program is there')
     check('Vibration="3' in options.read_text(), f'{what}: the options are gone: {options.read_text()}')
     names = sorted(file.name for file in one.folder.iterdir())
-    check(names == sorted([one.program.name, 'data_d.cache', 'data_r.cache', 'log.txt', 'savedata', 'zeldadoi.port']), f'{what}: these are there: {names}')
+    known = [one.program.name, 'data_d.cache', 'data_r.cache', 'log-before.txt', 'log.txt', 'savedata', 'zeldadoi.port']
+    check(names == sorted(known), f'{what}: these are there: {names}')
 
 
 def trusted(certificate, server):
@@ -131,7 +139,7 @@ def main():
             one.open('the first start', f'{https}/zip', 420)
             check(one.port.exists() and one.port.read_bytes() == game, 'the first start: the game is not there')
             check(one.saves_there(), 'the first start: the game did not begin')
-            told = (one.folder / 'log.txt').read_text()
+            told = one.log.read_text()
             for words in ('Graphics: ', 'The start: first page after ', 'At the end:', '  Title: 60 pictures a second'):  # docs/PLATFORMS.md
                 check(words in told, f'the first start: "{words}" is not in the log')
             check(one.by or str(Path.home()) not in told, 'the first start: the log knows the home folder')  # another system has its own
@@ -162,8 +170,9 @@ def main():
             check(two.port.exists() and two.saves_there(), 'a server that comes back: the game did not begin')
 
             three = Player(by, program, root / 'no-such-pack', server, root / 'three')
-            said = three.open('a program without its pack', f'{https}/zip', 60, code=1)
-            check('there is no file' in said and not three.port.exists(), 'a program without its pack: it goes on')
+            for what in ('a program without its pack', 'that once more'):
+                said = three.open(what, f'{https}/zip', 60, code=1)
+                check('there is no file' in said and not three.port.exists(), f'{what}: it goes on')
             updates_itself(one, server)
     print(f'{len(mistakes)} wrong')
     return bool(mistakes)

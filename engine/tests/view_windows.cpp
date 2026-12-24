@@ -26,7 +26,7 @@ using namespace beyond;
 namespace {
 
 struct Sums {
-    int rooms = 0, with_sun = 0, drawn = 0, built = 0, holes = 0, fires = 0, wrong = 0;
+    int rooms = 0, with_sun = 0, drawn = 0, built = 0, holes = 0, veiled = 0, fires = 0, wrong = 0;
 };
 
 // Whether the four corners of its frame lie on a wall that the camera sees.
@@ -114,6 +114,7 @@ void look_at(const std::string& name, const Room& room, int floor, uint32_t dice
     for (const RoomWindow& window : windows.all) {
         sunny += window.sunny;
         (window.is_above() ? sums.holes : window.drawn ? sums.drawn : sums.built)++;
+        sums.veiled += window.veils > 0;
         constexpr double kFromDoors = 28;
         const bool good = window.is_above() || window.side == WallFrame::kSouth || is_on_wall(window, faces), far = window.is_above() || window.drawn || way_to_doors(window, room.doors) > kFromDoors;
         if (!good || !far) {
@@ -168,7 +169,7 @@ void test_files(const char* folder) {
     }
     int wrong = 0;
     for (const auto& [floor, sums] : floors) {
-        printf("floor %2d: %3d rooms between walls, %3d with sun, %3d drawn windows, %3d built, %3d holes, %3d fires\n", floor, sums.rooms, sums.with_sun, sums.drawn, sums.built, sums.holes, sums.fires);
+        printf("floor %2d: %3d rooms between walls, %3d with sun, %3d drawn windows, %3d built, %3d holes (%d before curtains), %3d fires\n", floor, sums.rooms, sums.with_sun, sums.drawn, sums.built, sums.holes, sums.veiled, sums.fires);
         wrong += sums.wrong;
     }
     check(wrong == 0, "every window is on its wall and away from doors, and whatever is lit has its light from one or from a fire");

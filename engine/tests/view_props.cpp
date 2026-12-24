@@ -229,7 +229,8 @@ void test_pieces() {
         for (const Quad& quad : shown) {
             for (const Corner& corner : quad) {
                 const double down = corner.v - (corner.v >= Modeller::kPlain ? Modeller::kPlain : 0);
-                inside = inside && corner.u >= left && corner.u <= left + piece.width * kTile && down >= top && down <= foot && corner.z >= 0;
+                const bool own = corner.u >= Props::kOnCanvas || (corner.u >= left && corner.u <= left + piece.width * kTile && down >= top && down <= foot);
+                inside = inside && own && corner.z >= 0;
             }
         }
         feet = feet && !quads(props, Props::kFeetUpper).empty();

@@ -101,6 +101,9 @@ void test_ground() {
     check_same(in_the_rooms, 0.0, "the highest place in the rooms of the game");
     check(steepest < 0.8, "and no slope beside them is a cliff: " + std::to_string(steepest));
     check(Valley::ground(Valley::kWest, 900) > 120 && Valley::ground(Valley::kEast, 900) > 120, "but it is a valley");
+    const double x = KeptFloor::kRight + 100, wall = Valley::wall_line(x);
+    check(Valley::haze(x, wall) < 0.3 * Valley::mist(x, wall), "where the slope meets the wall one sees the grass, or the mist ends there in a line");
+    check_same(Valley::haze(x, wall + 300), Valley::mist(x, wall + 300), "the mist on the ground a little before it");
 }
 
 void test_forest(const Rooms& place) {

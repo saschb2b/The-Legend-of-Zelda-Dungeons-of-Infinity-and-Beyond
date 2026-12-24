@@ -122,7 +122,7 @@ void test_logs() {
     }
 }
 
-// One ring of rocks, as wide and as deep as the tiles of its edge say.
+// One basin, as wide and as deep as the tiles of its edge say.
 void test_coal_pits() {
     constexpr int kWide = 7, kDeep = 6, kColumn = 8, kRow = 9;
     Room room(true);
@@ -134,7 +134,7 @@ void test_coal_pits() {
         tiles++;
     }
     const std::vector<CoalPit> pits = find_coal_pits(room.look(), Props::kUpper);
-    check(pits.size() == 1 && pits[0].left == kColumn && pits[0].top == kRow && pits[0].columns == kWide && pits[0].rows == kDeep, "a fire in a ring of rocks is found");
+    check(pits.size() == 1 && pits[0].left == kColumn && pits[0].top == kRow && pits[0].columns == kWide && pits[0].rows == kDeep, "a basin with coals is found");
     for (const bool fine : {true, false}) {
         const Props props = room.build(fine);
         const std::vector<Corner> all = bodies(props, Props::kOnUpper);
@@ -142,14 +142,14 @@ void test_coal_pits() {
         const double left = kLeft + kColumn * kTile, top = kTop + kRow * kTile;
         check(!all.empty() && std::all_of(all.begin(), all.end(), is_painted), "it has colours of its own");
         check(size.left > left - 2 && size.right < left + kWide * kTile + 2 && size.back > top - 1 && size.front < top + kDeep * kTile + 2, "it keeps to its tiles" + told(size));
-        check(size.low > -0.1 && size.high > 6 && size.high < 13, "its rim is no wall" + told(size));
+        check(size.low > -0.1 && size.high > 6 && size.high < 9, "its rim is no wall" + told(size));
         double lowest = 1e6, highest = -1e6;
         for (const Corner& corner : all) {
             if ((corner.colour >> 24 & 31) != Matter::kFire) continue;
             lowest = std::min<double>(lowest, corner.z);
             highest = std::max<double>(highest, corner.z);
         }
-        check(lowest > 0 && highest < 7 && highest > lowest, "its coals glow in it, below the rim");
+        check(lowest > 1 && highest > lowest && highest < size.high, "its coals and its edge glow, and it stands on the floor");
         check_same(static_cast<int>(std::count_if(props.cells.begin(), props.cells.end(), [](const PropCell& cell) { return cell.whole; })), tiles, "tiles that are part of it");
     }
 }

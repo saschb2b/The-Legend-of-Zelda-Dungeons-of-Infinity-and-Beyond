@@ -1,5 +1,7 @@
-// The small games on the screens of the arcade (view/arcade_scenes.h), and its carpet (view/arcade_carpet.h).
+// The small games on the screens of the arcade (view/arcade_scenes.h), the light that falls out of them (view/screen_light.h), and its carpet
+// (view/arcade_carpet.h).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -7,6 +9,11 @@
 #include "system_checks.h"
 #include "view/arcade_carpet.h"
 #include "view/arcade_scenes.h"
+#include "view/forms.h"
+#include "view/screen_light.h"
+#include "view/solids.h"
+#include "view/thing_shapes.h"
+#include "view/things.h"
 
 using namespace beyond;
 
@@ -36,17 +43,24 @@ double looks(const Pieces& pieces) {
     return sum;
 }
 
-// Whether what lay there before shines through between the pieces from one side to the other
-bool covers(const Pieces& pieces, double wide, double high) {
+// Calls `see` with the uppermost box at many places, or nullptr
+template <typename See>
+void look_at_boxes(const Pieces& pieces, double wide, double high, See&& see) {
     for (double y = 1; y < high; y += 3) {
         for (double x = 1; x < wide; x += 5) {
-            const bool found = std::any_of(pieces.begin(), pieces.end(), [&](const auto& piece) {
-                return piece.who == ArcadeScenes::kForest || (piece.who == ArcadeScenes::kBox && std::fabs(piece.x - x) <= piece.wide / 2 && std::fabs(piece.y - y) <= piece.high / 2);
+            const auto found = std::find_if(pieces.rbegin(), pieces.rend(), [&](const auto& piece) {
+                return piece.who == ArcadeScenes::kBox && std::fabs(piece.x - x) <= piece.wide / 2 && std::fabs(piece.y - y) <= piece.high / 2;
             });
-            if (!found) return false;
+            see(found == pieces.rend() ? nullptr : &*found);
         }
     }
-    return true;
+}
+
+// Whether what lay there before shines through between the pieces from one side to the other
+bool covers(const Pieces& pieces, double wide, double high) {
+    bool is_full = true;
+    look_at_boxes(pieces, wide, high, [&](const auto* box) { is_full = is_full && box; });
+    return is_full;
 }
 
 // Nothing of what lay there before shines through, and nobody sees a screen on which nothing happens.
@@ -72,6 +86,7 @@ void test_pictures() {
 
 // Each plays by its own rules.
 void test_rules() {
+    constexpr size_t kRows = 4;  // of the ground, which come first
     bool in_ways = true, jumps = true, hits = true;
     size_t many = 0, few = 100;
     for (double time = 0; time < kMinute; time++) {
@@ -79,7 +94,7 @@ void test_rules() {
             const Pieces maze = at(ArcadeScenes::kMaze, time);
             const auto *aside = find(maze, ArcadeScenes::kLinkAside), *ahead = find(maze, ArcadeScenes::kLinkAhead);
             const auto* const link = aside ? aside : ahead;
-            for (size_t i = 1; link && i < maze.size() && maze[i].who == ArcadeScenes::kBox; i++) {
+            for (size_t i = kRows; link && i < maze.size() && maze[i].who == ArcadeScenes::kBox; i++) {
                 in_ways = in_ways && !(std::fabs(link->x - maze[i].x) < maze[i].wide / 2 + 2 && std::fabs(link->y + 1 - maze[i].y) < maze[i].high / 2 + 2);
             }
             in_ways = in_ways && link;
@@ -103,6 +118,83 @@ void test_rules() {
     check(in_ways, "Link never walks through a wall of the maze");
     check(jumps, "the cucco jumps over every bush");
     check(hits && many == 10 && few == 0, "no Octorok is left at the end, and then they come again");
+}
+
+// The light before a machine fits what one sees on it: its strongest colour is not the weakest there, nor the other way round.
+void test_light() {
+    const auto parts = [](const Colour& colour) { return std::array<double, 3>{static_cast<double>(colour.red), static_cast<double>(colour.green), static_cast<double>(colour.blue)}; };
+    const auto strongest = [](const std::array<double, 3>& all) { return std::max_element(all.begin(), all.end()) - all.begin(); };
+    const auto weakest = [](const std::array<double, 3>& all) { return std::min_element(all.begin(), all.end()) - all.begin(); };
+    for (int number = 0; number < ArcadeScenes::kLights; number++) {
+        const auto light = parts(ArcadeScenes::light(number, 0));
+        const double most = light[static_cast<size_t>(strongest(light))];
+        check(most > 0.7 && most <= 1, "light " + std::to_string(number) + " is neither dark nor dazzling");
+        if (number >= ArcadeScenes::kScenes) continue;
+        const Area place = ArcadeScenes::place(static_cast<Scene>(number));
+        bool fits = true;
+        for (double time = 0; time < kMinute; time += 90) {
+            std::array<double, 3> seen = {};
+            look_at_boxes(at(number, time), place.width, place.height, [&](const auto* box) {
+                for (size_t i = 0; box && i < 3; i++) seen[i] += box->colour >> (16 - 8 * i) & 255;
+            });
+            const auto falls = parts(ArcadeScenes::light(number, time));
+            fits = fits && strongest(falls) != weakest(seen) && strongest(seen) != weakest(falls);
+        }
+        check(fits, std::string("the light of ") + kNames[number] + " has the colour of what one sees");
+    }
+}
+
+// It falls on whoever stands before a machine, and not on those beside or behind it.
+void test_who_plays() {
+    Form cabinet;
+    cabinet.shape = ThingShape::kCabinet;
+    Stand machine;
+    machine.form = &cabinet;
+    machine.screen = ArcadeScenes::kJungle;
+    machine.left = 100;
+    machine.spot.y = 200;
+    ScreenLight light;
+    light.update({machine}, 0, 0);
+    const auto on = [&](double x, double y) {
+        const Colour colour = light.on(x, y);
+        return std::max({colour.red, colour.green, colour.blue});
+    };
+    const Colour plays = light.on(112, 206);
+    check(on(112, 206) > 0.9f && plays.green > 2 * plays.red, "who plays stands in the light of the screen");
+    check(on(106, 206) > 0.5f && on(118, 212) > 0.5f, "and a step beside it as well");
+    check(on(112, 190) <= 0 && on(136, 206) <= 0 && on(112, 250) <= 0, "but nobody behind the machine, beside it or far away");
+    light.update({machine}, 0, 1);
+    check(on(112, 206) > 0.2f && on(112, 206) < 0.6f, "in a light room one sees less of it");
+    machine.screen = -1;
+    light.update({machine}, 0, 0);
+    check(light.empty(), "a thing without a screen gives none");
+}
+
+// The shaders are told where a screen is, and that is where the body has it.
+void test_glass() {
+    for (const ThingShape shape : {ThingShape::kCabinet, ThingShape::kPokerCabinet, ThingShape::kRacer, ThingShape::kDanceStage, ThingShape::kTelevision}) {
+        const ScreenLight::Glass* const glass = ScreenLight::glass_of(shape);
+        const std::string name = "the screen of machine " + std::to_string(static_cast<int>(shape));
+        check(glass, name + " is known");
+        if (!glass) continue;
+        for (const int detail : {kCoarseShapes, kFineShapes}) {
+            SolidPlace place;
+            place.rows = 48;
+            place.scene = ArcadeScenes::kMaze;
+            ShapeFaces faces;
+            add_shape(shape, place, detail, faces, place.scene);
+            Vector least{1e9, 1e9, 1e9}, most{-1e9, -1e9, -1e9};
+            for (const Corner& corner : faces.seen) {
+                if ((corner.colour >> 24) != (static_cast<uint32_t>(Matter::kFire) | kRuns)) continue;
+                least = {std::min<double>(least.x, corner.x), std::min<double>(least.y, corner.y), std::min<double>(least.z, corner.z)};
+                most = {std::max<double>(most.x, corner.x), std::max<double>(most.y, corner.y), std::max<double>(most.z, corner.z)};
+            }
+            const Vector low = glass->middle - glass->half, high = glass->middle + glass->half;
+            const double wrong = std::max({std::fabs(low.x - least.x), std::fabs(low.y - least.y), std::fabs(low.z - least.z),  //
+                                           std::fabs(high.x - most.x), std::fabs(high.y - most.y), std::fabs(high.z - most.z)});
+            check(wrong < 1.5, name + " is " + std::to_string(wrong) + " pixels beside its body");
+        }
+    }
 }
 
 // The dance: a print of a foot is at its place above just when she lands on the plate that it stands for.
@@ -216,6 +308,9 @@ void test_carpet() {
 int main() {
     test_pictures();
     test_rules();
+    test_light();
+    test_who_plays();
+    test_glass();
     test_dance();
     test_names();
     test_places();

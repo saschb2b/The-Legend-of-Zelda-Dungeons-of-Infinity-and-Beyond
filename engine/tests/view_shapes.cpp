@@ -27,7 +27,7 @@ const char* name_of(ThingShape shape) {
         "a cart that rolls away", "the same, shaken", "a cart that rolls to the side", "the same, shaken", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
         "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
-        "a television",
+        "a television", "an eye",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -232,11 +232,11 @@ void test_spike_block() {
         };
         check_same(changes(faces.seen, true), 1, "the spikes of a block are drawn after its box");
         check_same(changes(faces.mirrored, false), 1, "and before it in a mirror below");
-        // Its spikes show the white pixel of its frame. They are thin, and each has a side in the light and one that is not.
+        // Its spikes show the white pixel of its frame. They are thin, and each has a side in the light and one that is a third darker.
         size_t lit = 0, dark = 0, count = 0;
         for (size_t i = 0; i < faces.seen.size(); i += 4) {
             const Corner &tip = faces.seen[i], &foot = faces.seen[i + 2], &beside = faces.seen[i + 3];
-            if (std::hypot(tip.x - faces.seen[i + 1].x, tip.y - faces.seen[i + 1].y) > 0.001 || std::hypot(tip.x - foot.x, tip.y - foot.y) < 3) continue;
+            if (std::hypot(tip.x - faces.seen[i + 1].x, tip.y - faces.seen[i + 1].y) > 0.5 || std::hypot(tip.x - foot.x, tip.y - foot.y) < 3) continue;
             const uint32_t light = foot.colour >> 16 & 255;
             check(std::hypot(foot.x - beside.x, foot.y - beside.y) < 1.5, "a spike of a block is thin");
             count++, lit += light > 240, dark += light < 100;
