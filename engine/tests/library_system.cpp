@@ -1,11 +1,16 @@
 // Calls the functions for sound, controllers, keyboard, pointer, window and system like a script does, without a window.
 //
 //     test_library_system REFERENCE FOLDER      the reference folder and a folder to write to
+#define SDL_MAIN_HANDLED  // a plain main(), also on Windows
+#include <SDL.h>
+
 #include <algorithm>
 #include <vector>
 
 #include "script/convert.h"
+#include "system/app_folder.h"
 #include "system/platform.h"
+#include "system/real_files.h"
 #include "tests/library_engine.h"
 
 using namespace beyond;
@@ -151,6 +156,7 @@ void try_window(TestEngine& test) {
     }
     check_value(test.call("window_has_focus"), 1, "window_has_focus");
     check_value(test.call("NovaWindow_Choice"), has_windows(), "NovaWindow_Choice");
+    check(test.call("NovaWindow_Density").real() > 0, "NovaWindow_Density gives pixels for a unit");
     check(test.call("window_get_visible_rects", {0, 0, 100, 100}).array() != nullptr, "window_get_visible_rects gives an array");
 }
 
@@ -199,6 +205,43 @@ void try_system(TestEngine& test) {
     test.call("gamepad_is_connected", {"text"}, true);
 }
 
+// What Options > About says about the device, and what a player can send us.
+void try_device(TestEngine& test, const std::string& folder) {
+    AboutProgram& about = test.engine->about;
+    about.version = "2.4.0";
+    about.device = {"Android 14", "Retroid Pocket Flip 2"};
+    about.chip = "Adreno (TM) 650";
+    for (int picture = 0; picture <= 60; picture++) {
+        test.call("beyond_place", {"The forest", true});
+        about.pace.shown(1 + picture / 50.0);
+    }
+    const Value device = test.call("beyond_device");
+    const Value* const lines = device.structure() ? device.structure()->find("lines") : nullptr;
+    check(lines && lines->array() && lines->array()->values.size() == 2, "beyond_device gives two lines");
+    if (!lines || !lines->array() || lines->array()->values.size() != 2) return;
+    const Array* const first = lines->array()->values[0].array();
+    check(first && first->values.size() == 4, "the first one has four parts");
+    if (first && first->values.size() == 4) check_value(first->values[3], "Adreno 650", "what draws");
+
+    const std::string log = folder + "/log.txt", name = home_folder().substr(home_folder().find_last_of("/\\") + 1);
+    std::string error;
+    FILE* const file = open_to_write(log, error);
+    check(file != nullptr, "a log: " + error);
+    if (!file) return;
+    fprintf(file, "%s\nin /media/%s/stick\n\xC3\xBC\n", std::string(60000, 'x').c_str(), name.c_str());
+    fclose(file);
+    test.options.log = log;
+    check_value(test.call("beyond_copy_device"), false, "nothing is copied where there is no clipboard");
+    if (SDL_VideoInit("dummy") != 0) return;
+    check_value(test.call("beyond_copy_device"), true, "it is copied");
+    const std::string copied = clipboard();
+    check(copied.rfind("2.4.0, Android 14, Retroid Pocket Flip 2, Adreno 650\n", 0) == 0, "it begins with the device: " + copied.substr(0, 100));
+    check(copied.find("The forest: 50 pictures a second, the slowest took 20 ms") != copied.npos, "it has the places");
+    check(copied.size() < 51000 && copied.find("log.txt:\n") != copied.npos, "only the end of a long log: " + std::to_string(copied.size()));
+    if (!name.empty()) check(copied.find("in /media/~/stick\n??\n") != copied.npos, "nobody's name is in it: " + copied.substr(copied.size() - 60));
+    SDL_VideoQuit();
+}
+
 // Everything that the game names is there, except for the functions that are missing in GameMaker's own player, too.
 void try_names(TestEngine& test) {
     const std::string known = " ProcIdExists ProcIdKill ProcessExecuteAsync ExecutedProcessReadFromStandardOutput ExecutedProcessWriteToStandardInput "
@@ -232,6 +275,7 @@ int main(int count, char** arguments) {
     try_controllers(test);
     try_keys_and_pointer(test);
     try_window(test);
+    try_device(test, arguments[2]);
     try_system(test);
     test.input.stop();
     return result();

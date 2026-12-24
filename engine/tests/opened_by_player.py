@@ -130,6 +130,10 @@ def main():
             one.open('the first start', f'{https}/zip', 420)
             check(one.port.exists() and one.port.read_bytes() == game, 'the first start: the game is not there')
             check(one.saves_there(), 'the first start: the game did not begin')
+            told = (one.folder / 'log.txt').read_text()
+            for words in ('Graphics: ', 'The start: first page after ', 'At the end:', '  Title: 60 pictures a second'):  # docs/PLATFORMS.md
+                check(words in told, f'the first start: "{words}" is not in the log')
+            check(one.by or str(Path.home()) not in told, 'the first start: the log knows the home folder')  # another system has its own
             asked = len(server.asked)
 
             rooms = one.folder / 'data_r.cache'

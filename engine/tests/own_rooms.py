@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Every room but ours is the author's: own_rooms.py PROGRAM PACK ORIGINAL [FLOOR …] [--seeds 1 2] [--keep FOLDER]
+
+NovaData_OwnRooms (game/scripts/NovaData.gml) lists the rooms that we have built anew. This plays floors twice with the same dice, once with them
+and once with the author's, and goes through all the others: what is awake in each, its tiles, its doors, and what the game answers there have to
+be the same. Things of ours (oNova…) may stand in the author's rooms, as the sign of the arcade does before its house: they are counted and named.
+PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. Without floors it takes those that have a room of
+ours, the ones around them, and the first.
+"""
+import argparse
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+GAME = Path(__file__).resolve().parents[2] / 'game'
+MOST = 40  # rooms of a floor. Beyond the last one the game only says that there is none
+
+
+def own_rooms():
+    levels = re.search(r'enum DungeonLevel\{(.*?)\}', (GAME / 'scripts/__Dungeon.gml').read_text(encoding='utf-8'), re.S).group(1)
+    names = [name.strip() for name in levels.split(',')]
+    found = re.findall(r'\{level: DungeonLevel\.(\w+), room: (\d+), name: "(\w+)"\}', (GAME / 'scripts/NovaData.gml').read_text(encoding='utf-8'))
+    return {(names.index(level), int(room)): name for level, room, name in found}
+
+
+OURS = re.compile(r' (oNova\w+) -?\d+,-?\d+;')
+
+
+def play(program, pack, original, floor, seed, skipped, authors, folder):
+    """What the log says of each room, and of the floor."""
+    folder.mkdir(parents=True, exist_ok=True)
+    # Both games read the plans once more, so that they have done the same up to here
+    lines = ['1 set global NovaAuthorsRooms 1'] if authors else ['1 state']
+    lines += ['1 call Dungeon_LoadTemplates', '1 call RoomTemplates_Load', '3 play 0', f'16 floor {floor}', '228 safe', '230 rooms', '231 state']
+    at = 240
+    for room in [room for room in range(MOST) if room not in skipped] + [room for room in range(6) if room not in skipped]:
+        lines += [f'{at} room {room}', f'{at + 6} here', f'{at + 7} doors', f'{at + 7} keep', f'{at + 8} state']
+        at += 12
+    (folder / 'nova-stage.txt').write_text('\n'.join(lines) + '\n')
+    (folder / 'options.ini').write_text('[Display]\r\nHD2D="0"\r\n')
+    done = subprocess.run([program, '--additions', pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', str(seed), '--screen', '640x480', '--steps', str(at + 5),
+                           original], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=1800)
+    text = '\n'.join(line for line in done.stdout.splitlines() if not line.startswith('Input:'))
+    (folder / 'log.txt').write_text(text)
+    answers = re.split(r'\n(?=\[(?:stage|state)\] )', text)
+    return done.returncode, [answer for answer in answers if re.match(r'\[(stage|state)\] (?!1 )', answer)]
+
+
+def main():
+    words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    words.add_argument('program')
+    words.add_argument('pack')
+    words.add_argument('original')
+    words.add_argument('floors', nargs='*', type=int)
+    words.add_argument('--seeds', nargs='+', type=int, default=[1, 2])
+    words.add_argument('--keep', help='a folder for the logs')
+    given = words.parse_args()
+    own = own_rooms()
+    if not own:
+        sys.exit('NovaData_OwnRooms lists nothing that this can read')
+    with_own = {floor for floor, _ in own}
+    floors = given.floors or sorted({1} | {floor + aside for floor in with_own for aside in (-1, 0, 1) if 1 <= floor + aside <= 13})
+    wrong = 0
+    with tempfile.TemporaryDirectory() as passing:
+        base = Path(given.keep or passing)
+        for floor in floors:
+            skipped = {room for of, room in own if of == floor}
+            for seed in given.seeds:
+                sides = [play(given.program, given.pack, given.original, floor, seed, skipped, authors, base / f'{floor}_{seed}_{"authors" if authors else "ours"}') for authors in (False, True)]
+                (code, ours), (other_code, authors) = sides
+                added = sorted({name for answer in ours for name in OURS.findall(answer)} - {name for answer in authors for name in OURS.findall(answer)})
+                ours, authors = ([OURS.sub('', answer) for answer in answers] for answers in (ours, authors))
+                differ = [(one, other) for one, other in zip(ours, authors) if one != other]
+                rooms = sum(' room ' in answer.split('\n')[0] and 'error' not in answer.split('\n')[0] for answer in ours)
+                bad = len(differ) + abs(len(ours) - len(authors)) + bool(code) + bool(other_code) + (rooms < 5)
+                wrong += bad
+                print(f'floor {floor}, seed {seed}: {len(ours)} answers about {rooms} visits, {len(differ)} differ' + (f', with {", ".join(added)} in them' if added else '') + (f', the games ended with {code} and {other_code}' if code or other_code else ''), flush=True)
+                for one, other in differ[:3]:
+                    at = next((i for i, (a, b) in enumerate(zip(one, other)) if a != b), min(len(one), len(other)))
+                    print(f'  {one[:40]!r}: ours has {one[max(at - 40, 0):at + 80]!r}\n  the author\'s {other[max(at - 40, 0):at + 80]!r}')
+    print(f'{wrong} wrong. Rooms of ours: ' + ', '.join(f'{name} ({floor}:{room})' for (floor, room), name in own.items()))
+    return wrong > 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

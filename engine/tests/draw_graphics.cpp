@@ -69,6 +69,7 @@ struct Tester {
     void other_code();
     void state();
     void matrices();
+    void translating();
 };
 
 void Tester::surfaces() {
@@ -126,6 +127,25 @@ void Tester::surfaces() {
     graphics.submit();
     const int large = graphics.add_surface(10, 10);
     expect(large, {}, 0, 0, "that is not used again for one with all colours");
+    // A large one comes in strips.
+    const std::vector<uint32_t> blue(6, kBlue);
+    const int strips = graphics.add_empty_texture(3, 4, false), small_strips = graphics.add_empty_texture(3, 2, true);
+    graphics.fill_texture(strips, 0, 2, blue.data());
+    graphics.fill_texture(strips, 2, 2, std::vector<uint32_t>(6, kRed).data());
+    graphics.fill_texture(strips, 3, 2, blue.data());  // more than there is
+    graphics.fill_texture(small_strips, 1, 1, green.data());
+    graphics.fill_texture(small_strips, 0, 1, green.data());
+    graphics.set_target(large);
+    graphics.clear(kRed);
+    picture(strips, 1, 1);
+    graphics.reset_target();
+    expect(large, {1, 1, 3, 2}, kBlue, kRed, "a picture that came in strips");
+    graphics.set_target(large);
+    graphics.clear(kRed);
+    picture(small_strips, 1, 1);
+    graphics.reset_target();
+    expect(large, {1, 1, 3, 2}, kGreen, kRed, "and a small one");
+    for (const int texture : {strips, small_strips}) graphics.remove_texture(texture);
     graphics.remove_texture(large);
     graphics.remove_texture(stamp);
     graphics.submit();
@@ -352,6 +372,100 @@ void Tester::matrices() {
     for (int i = 0; i < 16; i++) failures.check(one.at[i] == built[i] && two.at[i] == multiplied[i], "matrix, place " + std::to_string(i));
 }
 
+// A shader can be prepared between the pictures, in parts. Who uses it earlier is told by its name.
+void Tester::translating() {
+    const char* const corners = "attribute vec3 in_Position; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }";
+    const char* const first = "precision mediump float; uniform vec4 Colour; void main() { gl_FragColor = Colour; }";
+    const int early = graphics.add_shader("early", corners, first), late = graphics.add_shader("late", corners, first);
+    const int broken = graphics.add_shader("broken", corners, "void main() { this is no shader }"), variant = graphics.add_variant(late, "variant", corners, first);
+    const auto prepare = [&](int shader) {
+        int parts = 0;
+        constexpr int kMany = 1000000;  // the system may translate it on the side
+        for (int i = 0; i < kMany && !graphics.is_prepared(shader); i++) parts += graphics.prepare_shader(shader);
+        return parts;
+    };
+    const auto shows = [&](int shader, uint32_t colour, const char* what, bool sets = true) {
+        const int surface = graphics.add_surface(4, 4);
+        graphics.set_target(surface);
+        graphics.set_shader(shader);
+        const float red[4] = {1, 0, 0, 1};
+        if (sets) graphics.set_uniform(graphics.find_uniform(shader, "Colour"), red, 4);
+        box(0, 0, 4, 4, kBlue);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        expect(surface, {0, 0, 4, 4}, colour, 0, what);
+        graphics.remove_texture(surface);
+    };
+    failures.check(!graphics.is_prepared(early) && graphics.is_prepared(-1), "a new shader is not prepared");
+    failures.check(prepare(early) > 1, "it is prepared in more than one part");
+    failures.check(!graphics.prepare_shader(early), "and once is enough");
+    shows(early, kRed, "a shader that was prepared draws");
+    shows(early, kRed, "it keeps the values of its uniforms", false);
+    graphics.clear_uniforms(early);
+    shows(early, 0, "until somebody clears them", false);
+    failures.check(graphics.late_shaders().empty(), "nobody had to wait for it");
+    prepare(broken);
+    failures.check(!graphics.shader_works(broken), "a shader with a mistake does not work");
+    std::string textures = "precision mediump float; ", sum = "vec4(0.0)";
+    for (int i = 0; i < 9; i++) {
+        const std::string name = "Texture" + std::to_string(i);
+        textures += "uniform sampler2D " + name + "; ";
+        sum += " + texture2D(" + name + ", vec2(0.5))";
+    }
+    const std::string many = textures + "void main() { gl_FragColor = " + sum + "; }";
+    const int greedy = graphics.add_shader("greedy", corners, many);
+    prepare(greedy);
+    failures.check(!graphics.shader_works(greedy), "nor does one with more textures than every system has, although this one has them");
+    failures.check(graphics.late_shaders().empty(), "nor for one that does not work");
+    shows(late, kRed, "a shader that nobody has prepared draws, too");
+    failures.check(graphics.late_shaders().size() == 1 && graphics.late_shaders()[0] == "late", "but somebody had to wait for it");
+    failures.check(prepare(variant) > 1 && graphics.shader_works(variant), "a variant of a shader is prepared like that one");
+    failures.check(graphics.find_shaders("la") == std::vector<int>{late}, "shaders are found by how their names begin");
+}
+
+// What one start has translated the next one takes as it is. If the driver does not want it any more, it is translated again.
+void keeping(Failures& failures) {
+    const char* const corners = "attribute vec3 in_Position; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }";
+    const char* const inside = "precision mediump float; uniform vec4 Colour; void main() { gl_FragColor = Colour; }";
+    std::vector<uint8_t> file;
+    int parts[4] = {};
+    for (const int start : {0, 1, 2, 3}) {
+        Tester tester;
+        std::string error;
+        failures.check(tester.graphics.start(test::find, error), "a new start");
+        tester.graphics.set_window(kWindowWidth, kWindowHeight);
+        if (tester.graphics.keep_programs(file, start == 3 ? "another version" : "a version", true) != Graphics::Keeping::kHere) return void(printf("this system gives no programs out\n"));
+        const int shader = tester.graphics.add_shader("kept", corners, inside);
+        test::forget_calls();
+        while (!tester.graphics.is_prepared(shader)) tester.graphics.prepare_shader(shader);
+        parts[start] = test::calls["CompileShader"];
+        tester.graphics.set_shader(shader);
+        const float red[4] = {1, 0, 0, 1};
+        tester.graphics.set_uniform(tester.graphics.find_uniform(shader, "Colour"), red, 4);
+        tester.box(0, 0, kWindowWidth, kWindowHeight, kBlue);
+        tester.expect(0, {0, 0, kWindowWidth, kWindowHeight}, kRed, 0, "a shader that was kept draws");
+        const std::vector<uint8_t>* const news = tester.graphics.programs_to_keep();
+        failures.check(news && (start != 1 || *news == file), "all of it is written again, because the file is gone when it has been read, start " + std::to_string(start));
+        if (news) file = *news;
+        failures.check(!tester.graphics.programs_to_keep(), "but only once");
+        tester.graphics.stop();
+        failures.count += tester.failures.count;
+        if (start == 1) {  // Something else in the place of the program, with the right sum
+            const std::string text(file.begin(), file.end());
+            const size_t first = text.find('\n') + 1, head = text.find('\n', first) + 1;
+            KeptPrograms other;
+            other.open({}, text.substr(first, head - 1 - first));
+            const Bytes entry{file.data() + head, file.size() - head};
+            const std::vector<uint8_t> nonsense(500, 77);
+            other.add(static_cast<uint64_t>(entry.i64(0)), entry.u32(8), {nonsense.data(), nonsense.size()});
+            file = other.take();
+        }
+    }
+    failures.check(parts[0] == 2 && parts[1] == 0, "the second start translates nothing");
+    failures.check(parts[2] == 2, "what the driver refuses is translated again");
+    failures.check(parts[3] == 2, "and so is everything for another version of ours");
+}
+
 }  // namespace
 
 int main() {
@@ -368,7 +482,9 @@ int main() {
     tester.other_code();
     tester.state();
     tester.matrices();
+    tester.translating();
     tester.graphics.stop();
+    keeping(tester.failures);
     test::close_context();
     printf("%s, %d wrong\n", tester.failures.count ? "FAILED" : "good", tester.failures.count);
     return tester.failures.count ? 1 : 0;

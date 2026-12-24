@@ -7,11 +7,14 @@
 #include <vector>
 
 #include "draw/gl.h"
+#include "draw/kept_programs.h"
 
 namespace beyond {
 
 struct Shader {
-    static constexpr int kStages = 8;  // textures that a shader can use at once. Every OpenGL ES 2 has as many
+    // Textures that a shader can use at once: eight in its second half, as every OpenGL ES 2 has, and one more in its first half where the system
+    // allows that (Graphics::corners_read).
+    static constexpr int kStages = 9;
 
     struct Uniform {
         std::string name;
@@ -25,8 +28,11 @@ struct Shader {
     };
 
     std::string_view name, vertex, fragment;
-    enum { kNew, kReady, kBroken } condition = kNew;
+    enum { kNew, kSent, kJoined, kReady, kBroken } condition = kNew;
     uint32_t program = 0;
+    uint32_t halves[2] = {};              // of the program, as long as it is not ready
+    uint64_t key = 0;                     // of it among those that are kept
+    int asked = 0;                        // so many times whether that is so
     int matrices = -1;                    // OpenGL's place of gm_Matrices, or -1
     std::vector<Uniform> uniforms;        // without the matrices and the samplers
     std::vector<std::string> samplers;    // the one at place n reads texture stage n, the first is always gm_BaseTexture
@@ -38,18 +44,27 @@ struct Shader {
     uint32_t matrices_sent = 0;           // the number of those that OpenGL has
     int original = -1;                    // the shader that this one was made from
     std::vector<int> shared;              // for each uniform its number there, or -1
-    int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
+    int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
 
     int find_uniform(std::string_view uniform) const;  // -1 if there is none
     int find_sampler(std::string_view sampler) const;
     void set(int uniform, const float* values, size_t count);
     void set(int uniform, const int* values, size_t count);
+    void clear();                         // sets all of them to 0
 
-    // Translates the texts and lists the uniforms. Leaves its own program in use.
-    void prepare(const OpenGL& open_gl);
+    // Does the next part of what has to be done before the shader can be used: gives both texts to the system, joins them, and lists the
+    // uniforms, which leaves its program in use. False if there is nothing to do, because it is done, or because the system still translates
+    // it on the side and nobody wants to wait for that. One that was kept is there at once.
+    bool prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits);
+    bool is_done() const { return condition >= kReady; }
+    bool is_under_way() const { return condition == kSent || condition == kJoined; }
+    bool was_kept = false;                // it came from the last start of the program
     void share_with(const Shader& from);
 
 private:
+    bool recall(const OpenGL& open_gl, KeptPrograms& kept);
+    void keep(const OpenGL& open_gl, KeptPrograms& kept) const;
+    bool list_uniforms(const OpenGL& open_gl);  // false if there are too many textures
     uint32_t* touch(int uniform, size_t& count);
 };
 

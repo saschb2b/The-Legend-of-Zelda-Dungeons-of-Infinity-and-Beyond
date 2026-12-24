@@ -1,9 +1,17 @@
-// The version of the program, and bringing it up to date.
+// The version of the program, bringing it up to date, and what it says about the device.
 #include "library/program.h"
 
+#include <algorithm>
+#include <cstdint>
+
+#include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
+#include "script/array.h"
 #include "script/struct.h"
+#include "system/app_folder.h"
+#include "system/platform.h"
+#include "system/real_files.h"
 
 namespace beyond {
 
@@ -30,10 +38,51 @@ Value beyond_update_state(Call& call) {
     return state;
 }
 
+// The name of what the picture shows that is being drawn, and whether somebody plays there. A page has none.
+Value beyond_place(Call& call) {
+    call.engine().about.pace.show(std::string(call.text(0)), call.yes(1));
+    return {};
+}
+
+// `lines` for the page, each an array of parts, and whether they can be copied.
+Value beyond_device(Call& call) {
+    Memory& memory = call.memory();
+    const Ref<Array> lines = memory.make_array();
+    for (const std::vector<std::string>& parts : report_of(call.engine()).parts()) {
+        const Ref<Array> line = memory.make_array();
+        for (const std::string& part : parts) line->values.push_back(part);
+        lines->values.push_back(line);
+    }
+    const Ref<Struct> device = memory.make_struct();
+    device->set("lines", lines);
+    device->set("copies", has_clipboard());
+    return device;
+}
+
+// Everything that we know, for a message to us, with the end of the log. Answers whether the system took it.
+Value beyond_copy_device(Call& call) {
+    constexpr size_t kMost = 50000;  // letters of the log
+    std::string text;
+    for (const std::string& line : report_of(call.engine()).lines()) text += line + '\n';
+    std::vector<uint8_t> log;
+    if (!call.engine().options.log.empty() && read_file(call.engine().options.log, log)) {
+        const auto begin = log.size() > kMost ? std::find(log.end() - static_cast<std::ptrdiff_t>(kMost), log.end(), '\n') : log.begin();
+        text += "\nlog.txt:\n" + std::string(begin, log.end());
+    }
+    text = without_home(text, home_folder());
+    for (char& letter : text) {
+        if (letter != '\n' && (letter < ' ' || letter > '~')) letter = '?';  // Java stumbles over what is no right UTF-8
+    }
+    return set_clipboard(text);
+}
+
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
+    {"beyond_place", 2, 2, beyond_place},
+    {"beyond_device", 0, 0, beyond_device},
+    {"beyond_copy_device", 0, 0, beyond_copy_device},
 };
 
 }  // namespace

@@ -1,11 +1,13 @@
 // The values of the scripts and their memory: counting, circles, shapes, instances, texts, comparisons and JSON. Needs no game.
 //
 //   test_script_values
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
 
+#include "core/zip.h"
 #include "script/array.h"
 #include "script/convert.h"
 #include "script/instance.h"
@@ -388,6 +390,28 @@ std::string write(const Value& value, bool pretty = false) {
     std::string json;
     return write_json(value, pretty, json) ? json : "no end";
 }
+// The same in parts of so many characters.
+std::string read_in_parts(Memory& memory, const std::string& json, size_t characters, Value& value) {
+    JsonReader reader(memory, json);
+    while (reader.read(characters)) {}
+    std::string error;
+    value = {};
+    return reader.finish(value, error) ? "" : error;
+}
+// The bytes for a file, none if the value is small or not packed any more.
+std::vector<uint8_t> file_of(const Memory& memory, const Value& value) {
+    const std::shared_ptr<const Packed> packed = memory.find_packed(value);
+    if (!packed) return {};
+    PackedWriter writer(packed);
+    while (writer.work()) {}
+    return writer.finish();
+}
+// Makes the value of such a file, which begins at a place in it.
+bool take_file(Memory& memory, const std::vector<uint8_t>& file, size_t begin, Value& value) {
+    PackedReader reader(memory, file, begin);
+    while (reader.work()) {}
+    return reader.finish(value);
+}
 // What comes out when a text is read and written again.
 std::string again(Memory& memory, std::string_view json) {
     Value value;
@@ -417,6 +441,31 @@ Value make_random(Memory& memory, TestDice& dice, int depth) {
     }
 }
 
+// The file of a value that is large enough for some blocks. `json` is what it was made of.
+void try_file(const Memory& memory, const Value& value, const std::string& json) {
+    const std::vector<uint8_t> file = file_of(memory, value);
+    failures.check(memory.find_packed(value)->size > 2 << 16 && file.size() < json.size() / 20, "it fills three blocks, and little of a file");
+    std::vector<uint8_t> behind(7 + file.size());
+    std::copy(file.begin(), file.end(), behind.begin() + 7);
+    Memory other;
+    Value found;
+    same(take_file(other, behind, 7, found), true, "one that begins later in a file");
+    same(write(found) == write(value), true, "all of its values");
+}
+
+// Such files stay with a player when he gets another version. So their form may only change together with its number: if this fails, raise
+// kPackedForm and put the new checksum here.
+void try_form() {
+    std::string json = R"([null,true,false,0,7,246,247,-1,32767,32768,-32769,2147483647,2147483648,0.5,-0,"a text","a text",{"a":1,"b":[]},{"a":2,"b":{}})";
+    for (int n = 0; n < 200; n++) json += "," + std::to_string(n * n * n);
+    Memory memory;
+    Value value;
+    same(read(memory, json + "]", value), std::string(), "all kinds of values");
+    const std::shared_ptr<const Packed> packed = memory.find_packed(value);
+    same(kPackedForm, 3, "the number of the form");
+    same(packed ? crc32({packed->bytes.get(), packed->size}) : 0, 1783423259u, "the form");
+}
+
 void try_json() {
     Memory memory;
     const char* const cases[][2] = {
@@ -441,8 +490,12 @@ void try_json() {
         {"1.2.3", "this is no number at character 5"},
         {"", "a value is expected at character 0"},
     };
-    for (const auto& [json, expected] : cases) same(again(memory, json), std::string(expected), std::string("reading ") + json);
     Value value;
+    for (const auto& [json, expected] : cases) {
+        same(again(memory, json), std::string(expected), std::string("reading ") + json);
+        const std::string error = read_in_parts(memory, json, 1, value);
+        same(error.empty() ? write(value) : error, std::string(expected), std::string("reading it in parts: ") + json);
+    }
     read(memory, "[\"@@nan$$\",1]", value);
     same(value.array()->values[0].kind() == Kind::kReal && std::isnan(value.array()->values[0].real()), true, "nan is a number");
     same(again(memory, std::string(128, '[') + std::string(128, ']')).size(), size_t{256}, "arrays inside of each other");
@@ -470,13 +523,14 @@ void try_json() {
         same(read(memory, json, value), std::string(), "reading what was written");
         if (round % 5 == 0) memory.collect();
         same(read(memory, json, again_later), std::string(), "reading it for a file");
-        const std::vector<uint8_t> bytes = write_packed(again_later, memory);
-        if (!bytes.empty()) {
+        const std::vector<uint8_t> file = file_of(memory, again_later);
+        if (!file.empty()) {
             kept++;
-            same(read_packed(other_memory, {bytes.data(), bytes.size()}, again_later), true, "making it of the bytes of a file");
+            same(take_file(other_memory, file, 0, again_later), true, "making it of a file");
+            same(file_of(other_memory, again_later) == file, true, "a file of what was in a file");
             same(write(again_later, round % 2 == 0), json, "what was in a file");
-            for (size_t size = 0; size < bytes.size(); size += 1 + size / 3) {
-                same(read_packed(other_memory, {bytes.data(), size}, again_later), false, "making it of some of these bytes");
+            for (size_t size = 0; size < file.size(); size += 1 + size / 3) {
+                same(take_file(other_memory, {file.begin(), file.begin() + static_cast<ptrdiff_t>(size)}, 0, again_later), false, "making it of a part of a file");
             }
         }
         same(write(value, round % 2 == 0), json, "what was read again");
@@ -485,7 +539,9 @@ void try_json() {
             std::string damaged = json;
             damaged[dice.below(damaged.size())] = static_cast<char>(dice.below(256));
             if (n % 3 == 0) damaged.resize(dice.below(damaged.size()));
-            if (read(memory, damaged, value).empty()) write(value);
+            const std::string error = read(memory, damaged, value);
+            const std::string found = error.empty() ? write(value) : error, error_in_parts = read_in_parts(memory, damaged, dice.below(200), value);
+            same(error_in_parts.empty() ? write(value) : error_in_parts, found, "a damaged text in parts");
         }
     }
 
@@ -504,12 +560,13 @@ void try_json() {
     same(read(memory, large, value), std::string(), "a large text");
     const size_t packed = memory.count();
     failures.check(packed < 250, "large structs stay packed until somebody looks into them");
-    same(write_packed(value, memory).empty(), false, "nobody has looked into it");
+    try_file(memory, value, large);
+    read(memory, large, value);
     Array& array = *value.array();
     array.values[5].structure()->set("number", "changed");
     same(array.values[5].structure()->get("number").text()->view(), std::string_view("changed"), "a struct that was packed can be changed");
     same(array.values[7].structure()->get("list").array()->values.size(), size_t{153}, "an array that was packed");
-    same(write_packed(value, memory).empty() && write_packed(array.values[9], memory).empty(), true, "now it cannot be written any more");
+    same(memory.find_packed(value) == nullptr && memory.find_packed(array.values[9]) == nullptr, true, "now it cannot be written any more");
     array.values[8].structure()->set("me", array.values[8]);
     array.values.erase(array.values.begin() + 8, array.values.begin() + 100);
     memory.collect_everything();
@@ -529,6 +586,7 @@ int main() {
     try_texts();
     try_comparisons();
     try_json();
+    try_form();
     printf(failures.count == 0 ? "values, memory, instances, comparisons and JSON are right\n" : "%d mistakes\n", failures.count);
     return failures.count > 0;
 }

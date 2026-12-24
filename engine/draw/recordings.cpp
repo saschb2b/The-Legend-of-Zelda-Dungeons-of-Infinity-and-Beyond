@@ -7,6 +7,15 @@
 
 namespace beyond {
 
+namespace {
+
+void add_to(uint64_t& sum, uint64_t number) {
+    sum = (sum ^ number) * 0x9E3779B97F4A7C15u;
+    sum ^= sum >> 29;
+}
+
+}  // namespace
+
 void Graphics::begin_recording() {
     if (matrices_changed_) note_matrices();
     recordings_.push_back({static_cast<uint32_t>(recorded_.size()), 0, state_.matrices, state_.target});
@@ -173,10 +182,7 @@ Graphics::Extent Graphics::extent_of(const Recording& recording, int shader, int
 
 Graphics::Mark Graphics::mark_of(const Recording& recording, double left, double top) const {
     Mark mark;
-    const auto add = [&](uint64_t number) {
-        mark.sum = (mark.sum ^ number) * 0x9E3779B97F4A7C15u;
-        mark.sum ^= mark.sum >> 29;
-    };
+    const auto add = [&](uint64_t number) { add_to(mark.sum, number); };
     for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
         const Command& kept = recorded_[i];
         if (kept.kind != Command::kQuads || kept.state.target != recording.target) continue;
@@ -192,6 +198,56 @@ Graphics::Mark Graphics::mark_of(const Recording& recording, double left, double
         }
     }
     return mark;
+}
+
+uint64_t Graphics::sum_of_uniform(size_t number, uint32_t place, size_t count) const {
+    Sum& kept = uniform_sums_[number % std::size(uniform_sums_)];
+    if (kept.submit != submits_ || kept.place != place) {
+        kept = {submits_, place, 1};
+        for (size_t part = 0; part < count; part++) add_to(kept.sum, uniform_values_[place + part]);
+    }
+    return kept.sum;
+}
+
+uint64_t Graphics::picture_of(const Recording& recording, double left, double top) const {
+    constexpr size_t kLong = 16;
+    uint64_t sum = 1;
+    const auto add = [&](uint64_t number) { add_to(sum, number); };
+    const auto add_two = [&](uint32_t one, uint32_t other) { add(static_cast<uint64_t>(one) << 32 | other); };
+    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+        const Command& kept = recorded_[i];
+        const State& state = kept.state;
+        if (kept.kind == Command::kDone) continue;
+        if (state.target != recording.target) return 0;
+        if (kept.kind == Command::kClear) continue;  // draw_recording() leaves it out
+        if ((kept.kind != Command::kQuads && kept.kind != Command::kLines) || !have_same_view(state.matrices, recording.matrices)) return 0;
+        const Shader* const shader = state.shader < 0 ? nullptr : &shaders_[index(state.shader)];
+        const size_t stages = shader ? std::max<size_t>(shader->samplers.size(), 1) : 1;
+        for (size_t stage = 0; stage < stages; stage++) {
+            if (textures_[index(state.textures[stage])].framebuffer) return 0;
+            add(static_cast<uint64_t>(number_of(state.textures[stage])));
+        }
+        add_two(static_cast<uint32_t>(state.shader), state.sampling);
+        add_two(static_cast<uint32_t>(kept.kind), state.blending);
+        add_two(state.factors[0], state.factors[1]);
+        for (size_t number = 0; shader && number < shader->uniforms.size(); number++) {
+            const uint32_t place = uniform_places_[state.uniforms + number];
+            const size_t count = shader->uniforms[number].count();
+            if (count >= kLong) add(sum_of_uniform(number, place, count));
+            else for (size_t part = 0; part < count; part++) add(uniform_values_[place + part]);
+        }
+        const float* const world = matrices_[state.matrices].world.at;
+        for (const Vertex *corner = vertices_.data() + kept.first, *const end = corner + kept.count; corner < end; corner++) {
+            const double x = corner->x * world[0] + corner->y * world[4] + world[12] - left, y = corner->x * world[1] + corner->y * world[5] + world[13] - top;
+            constexpr double kFine = 256;  // no smaller part of a pixel can be seen
+            add_two(static_cast<uint32_t>(std::lround(x * kFine)), static_cast<uint32_t>(std::lround(y * kFine)));
+            uint32_t from[2];
+            std::memcpy(from, &corner->u, sizeof from);
+            add_two(from[0], from[1]);
+            add(corner->colour);
+        }
+    }
+    return std::max<uint64_t>(sum, 1);
 }
 
 }  // namespace beyond

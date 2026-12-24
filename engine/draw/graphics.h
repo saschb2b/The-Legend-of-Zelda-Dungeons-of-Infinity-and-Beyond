@@ -71,9 +71,13 @@ public:
 
     // --- Textures and surfaces ---------------------------------------------------------------------------------------
     int largest_texture() const { return largest_texture_; }  // side length in pixels
+    bool corners_read() const { return corners_read_; }       // whether the first half of a shader can have textures, too
     int add_texture(const Pixels& picture);
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
     int add_small_texture(int width, int height, const uint16_t* pixels);
+    // One that is made a strip at a time, because all of it at once would hold up a picture. Nobody may draw with it before the last strip.
+    int add_empty_texture(int width, int height, bool small);
+    void fill_texture(int texture, int first, int rows, const void* pixels);
     // This texture has a white pixel at this place. Plain colours use that, and so they need no change of the texture.
     void set_white(int texture, int x, int y);
     void remove_texture(int texture);  // also a surface, unless it is set as target. What was drawn with it before stays
@@ -153,10 +157,34 @@ public:
     // A shader that was made by adding something to another one. A recording that was drawn with that other one can be drawn with
     // this, and keeps the values of all uniforms and samplers that both have.
     int add_variant(int original, std::string_view name, std::string_view vertex, std::string_view fragment);
+    std::string_view shader_name(int shader) const { return shaders_[index(shader)].name; }
     std::string_view vertex_text(int shader) const { return shaders_[index(shader)].vertex; }
     std::string_view fragment_text(int shader) const { return shaders_[index(shader)].fragment; }
     int find_shader(std::string_view name) const;  // -1 if there is none
+    std::vector<int> find_shaders(std::string_view begin) const;  // all whose names begin like this
     bool shader_works(int shader) { return working_shader(shader) != nullptr; }
+    // For who knows early which shader he will need: does a part of the work, a third of it or so. False if there is none to do now, either
+    // because it is prepared, or because the system still translates it while the program goes on.
+    bool prepare_shader(int shader);
+    bool is_prepared(int shader) const { return shader < 0 || shaders_[index(shader)].is_done(); }
+    // So many the system translates on the side now, as far as it says.
+    int count_under_way() const;
+    // All its uniforms are 0 again, as in the beginning.
+    void clear_uniforms(int shader);
+    // From now on every translated program is noted for the next start of the program, and `file` has those that programs_to_keep() gave to the
+    // last one. `version` is ours: another one begins anew. Only for systems that give programs out and do not keep them by themselves, as
+    // Mesa and Android do, unless `anyway`.
+    enum class Keeping { kHere, kBySystem, kNowhere };
+    Keeping keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway);
+    // So many shaders are prepared, and so many of them came from the last start.
+    struct Prepared {
+        int all = 0, kept = 0;
+    };
+    Prepared count_prepared() const;
+    // For the next start, if there is something new since the last question, and after the first start what `file` had. nullptr if not.
+    const std::vector<uint8_t>* programs_to_keep() { return programs_.has_news() ? &programs_.take() : nullptr; }
+    // The names of all shaders that somebody has used before they were prepared, so that the picture had to wait for them.
+    const std::vector<std::string_view>& late_shaders() const { return late_shaders_; }
     void set_shader(int shader);  // -1 for normal drawing
     int shader() const { return state_.shader; }
     int find_uniform(int shader, std::string_view name);  // -1 if there is none
@@ -247,6 +275,9 @@ public:
         bool plain = true;               // all is there, in its own colours
     };
     Mark mark_of(const Recording& recording, double left, double top) const;
+    // A number for all that decides what a recording shows, seen from that place on: pictures, places, colours, shaders and their values. With the
+    // same number it shows the same. 0 if nobody can say, because it draws from a surface, or something other than quads, or somewhere else.
+    uint64_t picture_of(const Recording& recording, double left, double top) const;
 
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
@@ -327,6 +358,7 @@ private:
     }
 
     Shader* working_shader(int shader);
+    void end_shader(Shader& shader);
     size_t new_texture(int width, int height, const void* pixels, bool small = false);
     int add_surface(int width, int height, bool small);
     void set_pixels(const Texture& texture, int width, int height, const void* pixels);
@@ -347,6 +379,7 @@ private:
     void note_uniforms(Shader& shader);
     void exchange_shader(State& state, int shader);
     bool have_same_view(uint32_t one, uint32_t other) const;  // places in matrices_
+    uint64_t sum_of_uniform(size_t number, uint32_t place, size_t count) const;
     Vertex* collect(Command::Kind kind, int texture, uint32_t count);
 
     void send_vertices();
@@ -363,6 +396,7 @@ private:
 
     OpenGL gl_;
     int largest_texture_ = 0;
+    bool corners_read_ = false;
     int window_width_ = 0, window_height_ = 0;
     int window_left_ = 0, window_below_ = 0;
     uint32_t window_framebuffer_ = 0;
@@ -372,6 +406,8 @@ private:
     std::vector<size_t> spare_surfaces_;    // removed ones that wait for a new surface of their size
     std::vector<Block> blocks_ = std::vector<Block>(1);
     std::vector<Shader> shaders_;
+    std::vector<std::string_view> late_shaders_;
+    KeptPrograms programs_;
     int white_ = 0;                         // in place of a texture that does not exist
     int plain_ = 0;                         // the last one with a white pixel
 
@@ -398,6 +434,11 @@ private:
     uint32_t matrices_number_ = 0;            // counts up with every change of the matrices
     std::vector<uint32_t> uniform_values_;
     std::vector<uint32_t> uniform_places_;    // lists with the place of each of a shader's uniforms in uniform_values_
+    struct Sum {
+        uint32_t submit = 0, place = 0;
+        uint64_t sum = 0;
+    };
+    mutable Sum uniform_sums_[32];            // of the uniforms that are long lists, by their numbers. All things in a room share those of its lamps
     std::vector<Pass> passes_;
     std::vector<int> order_;                  // of the passes
     uint32_t submits_ = 1;
