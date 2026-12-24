@@ -46,7 +46,7 @@ There are two global variables. `now` (`script/now.h`) is what running scripts a
 
 **Floats**: `-ffp-contract=off`, no fast-math. See [LANGUAGE.md](LANGUAGE.md#numbers-that-must-match).
 
-**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC with the scripts of `game/`: 152 MB after 77 floors, or 231 with the files of the program and what it shares with the graphics driver. While the game reads its level data these are 194 for a moment. The start takes 0.08 seconds, the game's own loading right after it 0.14. A Cortex-A35 takes about 15 times as long, so there both together miss the goal by about a second. Half of that time goes into the level data, 47 MB of JSON, but only once: from the second start on the app takes what it has kept.
+**Memory** goal: under 150 MB with everything loaded. **Start**: under two seconds on a handheld. *Measured* on a PC with the scripts of `game/`: 152 MB after 77 floors, or 231 with the files of the program and what it shares with the graphics driver. While the game reads its level data these are 194 for a moment. To open the game takes 0.3 seconds, to read the level data, 47 MB of JSON, 0.24 at the first start and 0.02 at every later one, because the app keeps what comes of it. The game's own `INIT` needs 0.004 after that. A Cortex-A35 takes about 15 times as long, so there it misses the goal. But the first page goes on all the time: whatever takes long calls `meanwhile` after each of its parts, and `App::go_on` draws the page again if the last picture is a while ago.
 
 ## The functions of the library
 

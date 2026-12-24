@@ -78,6 +78,8 @@ Effect shaders take their corners as they are, from -1 to 1. They also use `gm_p
 
 Three of the ten in the original are replaced by [ours](ADDITIONS.md#shaders). The engine changes the others in one place (`draw/shader.cpp`): they ask for `mediump`, which is too coarse for places in a large surface on handhelds that have such numbers. They get `highp` where the hardware has it. The browser's WebGL takes only loops with constant limits. The original's `shd_PixelRender` has one without, so it does not run there, and neither do the recorded test copies.
 
+All shaders are written in GLSL ES 1.00, those of the game, of the additions and of the engine. A normal OpenGL takes that if it has `GL_ARB_ES2_compatibility`. One that has not, as on macOS, gets every text in GLSL 1.20 from the same place: without precisions, and with the derivatives, which always exist there. So a shader may use nothing that only one of the two languages has.
+
 No shader says how fine the colours are that it gets from a texture, so the driver may choose 16 bits a number. Mesa does that on a PC, and in dark rooms, where the lighting shader multiplies them, one pixel in fifty is darker by one step. In the recordings they have 32 bits. Pictures that are compared with them therefore ask for 32 (`OpenGL::fine_colours`). For players the choice stays with the driver, because it is faster and nobody sees it.
 
 ## Speed

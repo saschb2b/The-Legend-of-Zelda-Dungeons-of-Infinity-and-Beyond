@@ -65,7 +65,7 @@ file touch/controls.png         comes along as it is. Scripts read it like a fil
 
 ## Rooms of our own
 
-A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) lists it: floor, number and name. Today that is one, the arcade of the village, 6:7. Its plan is `game/scripts/NovaArcadeHall.gml`. Everything else stays, also the dice: with the same seed every other room has the same tiles, things, doors and answers.
+A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) lists it: floor, number, name, and the room that has the door to it. Today that is one, the arcade of the village, 6:7, with its door in 6:1. Its plan is `game/scripts/NovaArcadeHall.gml`. Everything else stays, also the dice: with the same seed every other room has the same tiles, things, doors and answers. Only the room with the door may have something of ours, before that door: the sign of the arcade.
 
 `tests/own_rooms.py` plays with our rooms and with the author's and compares all others. To build another room anew:
 
