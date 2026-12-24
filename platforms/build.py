@@ -207,7 +207,7 @@ def linux(version, program=None, out=DIST, trial=False):
     if not program:
         program = compile('linux', version, PACK_INSIDE, '-DCMAKE_PREFIX_PATH=/opt/sdl2',
                           "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -no-pie'",  # file managers do not start a PIE
-                          after='strip /out/beyond')
+                          after='strip -g /out/beyond')  # keeps the names of the functions, which say where it hangs or crashes
         check_needs(program, {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'ld-linux-x86-64.so.2'}, 31)
     return for_pc('Linux', program, '', out, trial)
 
@@ -266,7 +266,7 @@ def compile_on_mac(version):
     run('cmake', '-S', ROOT / 'engine', '-B', out, '-DCMAKE_BUILD_TYPE=Release', f'-DBEYOND_VERSION={version}', f'-DBEYOND_PACK={out}/beyond.pack',
         f'-DCMAKE_PREFIX_PATH={out}/sdl2', *both)
     run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
-    run('strip', '-x', out / 'beyond')
+    run('strip', '-S', out / 'beyond')  # keeps the names of the functions, too
     return out / 'beyond'
 
 
