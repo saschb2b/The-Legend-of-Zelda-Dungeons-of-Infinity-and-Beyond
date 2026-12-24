@@ -93,9 +93,9 @@ class Request(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def answer(self, status, data, **headers):
+    def answer(self, status, data, keep='no-store', **headers):
         self.send_response(status)
-        for name, value in {'Content-Length': len(data), 'Cache-Control': 'no-store', **headers}.items():
+        for name, value in {'Content-Length': len(data), 'Cache-Control': keep, **headers}.items():
             self.send_header(name.replace('_', '-'), str(value))
         self.end_headers()
         if self.command != 'HEAD':
@@ -129,7 +129,10 @@ class Request(http.server.SimpleHTTPRequestHandler):
             data = file.read_bytes()
             if file.name == 'page.css':
                 data = data.replace(b'(any-pointer:coarse)', b' all')  # as on a touch screen
-            self.answer(200, data, Content_Type=self.guess_type(str(file)))
+            if self.server.fault == 'newer' and file.name == 'index.html':
+                data = data.replace(b'0.1.0', b'0.2.0')
+            # GitHub's server lets a browser keep everything for ten minutes
+            self.answer(200, data, 'max-age=600' if self.server.fault == 'keep' else 'no-store', Content_Type=self.guess_type(str(file)))
 
     def control(self, what):
         if what.startswith('fault/'):

@@ -1,11 +1,11 @@
 // Brings a browser with the published version 2.2.4 up to date, as its player does, and looks whether the saves and the original stay.
 //
-//   node tests/platforms/browser_update.mjs OLD BETA NEW ORIGINAL SAVES OUT
+//   node tests/platforms/browser_update.mjs OLD NEW ORIGINAL SAVES OUT BETA...
 //
-// OLD is a copy of the website with that version in play/, BETA and NEW are the pages that platforms/build.py web-beta and web make.
+// OLD is a copy of the website with that version in play/, NEW the page that platforms/build.py web makes, and each BETA one of web-beta.
 // ORIGINAL is PortMaster's zeldadoi.port, SAVES a folder with saves of the old version and an adventure to go on with. The old version is
-// played, then a beta beside it, and then the new one lies at the address of the old one. Then there is no network. What a player sees is
-// in the pictures in OUT. chrome.mjs says what it needs.
+// played, then the betas beside it, one after the other, and then the new version lies at the address of the old one. Then there is no
+// network. What a player sees is in the pictures in OUT. chrome.mjs says what it needs.
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -13,9 +13,9 @@ import {createServer} from 'node:http';
 import {dirname, extname, join} from 'node:path';
 import {openChrome, wait} from './chrome.mjs';
 
-const [, , old, beta, now, original, saves, out] = process.argv;
-if (!out) throw new Error('usage: node browser_update.mjs OLD BETA NEW ORIGINAL SAVES OUT');
-const site = join(out, 'site'), sha256 = data => createHash('sha256').update(data).digest('hex');
+const [, , old, now, original, saves, out, ...betas] = process.argv;
+if (!betas.length) throw new Error('usage: node browser_update.mjs OLD NEW ORIGINAL SAVES OUT BETA...');
+const BETA_SAVES = '/doi-beyond-beta-saves', site = join(out, 'site'), sha256 = data => createHash('sha256').update(data).digest('hex');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json'};
 rmSync(out, {recursive: true, force: true});
@@ -119,17 +119,25 @@ const before = await readSaves('saves-old');
 check(`the old version has read and written the saves (${Object.keys(before).join(', ')})`, before.Users && before.Users !== sha256(readFileSync(join(saves, 'Users'))));
 const [kept] = await stores();
 
-cpSync(beta, join(site, 'beta'), {recursive: true});
-await visit('beta');
-await until(`!document.getElementById('start').hidden`);
-await shot('3-beta-page');
-const asked = page.asked;
-check('the original of the old version is enough for the beta', await evaluate(`document.getElementById('status').textContent`) === 'Ready to play.');
-await start();
-await goOn('4-beta');
-await readSaves('saves-beta', '/doi-beyond-beta-saves');
-compare('saves-old', 'saves-beta');
-check('the beta leaves the saves of the old version alone', JSON.stringify(await readSaves()) === JSON.stringify(before));
+const asked = page.asked, build = `document.documentElement.dataset.build`;
+let had;
+for (const [number, beta] of betas.entries()) {
+  const name = `3-beta-${number + 1}`;
+  rmSync(join(site, 'beta'), {recursive: true, force: true});
+  cpSync(beta, join(site, 'beta'), {recursive: true});
+  // The game asks its player to reload the page. Others come back later
+  await (number === 1 ? page.send('Page.reload') : visit('beta'));
+  await until(`!document.getElementById('start').hidden`);
+  await shot(name + '-page');
+  check(`${name}: ${number === 1 ? 'reloading the page' : 'the next visit'} shows it`, readFileSync(join(beta, 'index.html'), 'utf8').includes(await evaluate(build)));
+  check(`${name}: the original that is there is enough`, await evaluate(`document.getElementById('status').textContent`) === 'Ready to play.');
+  if (had) check(`${name}: the saves are those of the beta before`, JSON.stringify(await readSaves('', BETA_SAVES)) === JSON.stringify(had));
+  await start();
+  await goOn(name);
+  had = await readSaves('saves-' + name, BETA_SAVES);
+  compare('saves-old', 'saves-' + name);
+}
+check('the betas leave the saves of the old version alone', JSON.stringify(await readSaves()) === JSON.stringify(before));
 
 rmSync(join(site, 'play'), {recursive: true});
 cpSync(now, join(site, 'play'), {recursive: true});
@@ -141,24 +149,23 @@ await wait(1);
 await until(`!document.getElementById('auto').hidden`);
 await tap('auto');
 await becomes('the old page finds the rest of its files, although the website has them no more', `document.body.classList.contains('running')`);
-await wait(15), await shot('5-old-page-beside-the-new-version');
+await wait(15), await shot('4-old-page-beside-the-new-version');
 
 await visit();
 check('the visit after it shows the new page', await evaluate(`!document.getElementById('auto')`));
 await until(`!document.getElementById('start').hidden`);
-await shot('6-new-page');
+await shot('5-new-page');
 check('the original of the old version is enough', await evaluate(`document.getElementById('status').textContent`) === 'Ready to play.');
 check('the saves are the same', JSON.stringify(await readSaves()) === JSON.stringify(before));
 await start();
-await goOn('7-new');
+await goOn('6-new');
 check('nothing was loaded from PortMaster', page.asked === asked);
 
 network = false;
-await visit();
-await until(`!document.getElementById('start').hidden`);
+for (const place of ['beta', 'play']) await visit(place), await until(`!document.getElementById('start').hidden`);
 check('only what the beta and the new version need is kept', (await stores()).length === 2 && !(await stores()).includes(kept));
 await start();
-await goOn('8-without-network');
+await goOn('7-without-network');
 const after = await readSaves('saves-new');
 check('all saves of the old version are still there', Object.keys(before).every(name => after[name]));
 compare('saves-old', 'saves-new');

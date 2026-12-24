@@ -227,6 +227,15 @@ const tests = {
     await sameGame(second);
     second.close();
   },
+  async 'a new version is there with the next visit, although the browser may keep the page for ten minutes'() {
+    const versions = [];
+    for (const fault of ['keep', 'newer']) {
+      const visit = await Visit.open(fault, '?again');
+      versions.push(visit.window.document.querySelector('footer span').textContent);
+      visit.close();
+    }
+    equal(versions, ['0.1.0', '0.2.0'], 'the versions');
+  },
   async 'who has version 2.2.4 gets this one with the next visit'() {
     for (const worker of await navigator.serviceWorker.getRegistrations()) await worker.unregister();
     for (const name of await caches.keys()) await caches.delete(name);
