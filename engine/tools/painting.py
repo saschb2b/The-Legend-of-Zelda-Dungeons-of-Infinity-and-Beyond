@@ -109,21 +109,6 @@ class Sheet:
                 if not (0 <= column < width and 0 <= row < height):
                     self.pixels[x + column, y + row] = self.pixels[x + column % width, y + row % height]
 
-    def spread(self):
-        """Gives the colour of its neighbour to what is empty beside a picture, so that no dark line comes from there when it is made smaller."""
-        width, height, pixels = self.image.width, self.image.height, self.pixels
-        for _ in range(2):
-            found = []
-            for y in range(height):
-                for x in range(width):
-                    if pixels[x, y][3] == 0 and pixels[x, y][:3] == (0, 0, 0):
-                        for at_x, at_y in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                            if 0 <= at_x < width and 0 <= at_y < height and pixels[at_x, at_y] != (0, 0, 0, 0):
-                                found.append((x, y, pixels[at_x, at_y][:3] + (0,)))
-                                break
-            for x, y, value in found:
-                pixels[x, y] = value
-
 
 class Part:
     """`columns` and `rows` count the pixels of the sheet. at(i) says where the middle of one lies."""
@@ -139,10 +124,6 @@ class Part:
         """Colours are stored as they are."""
         fine = self.sheet.fine
         self.sheet.pixels[self.x * fine + column, self.y * fine + row] = (byte(colour[0]), byte(colour[1]), byte(colour[2]), byte(there))
-
-    def put_multiplied(self, column, row, colour, there):
-        """For shaders that expect them multiplied with alpha already."""
-        self.put(column, row, (colour[0] * there, colour[1] * there, colour[2] * there), there)
 
     def fill(self, look):
         """look(x, y) gives the colour of a place and how much of it is there, or None."""

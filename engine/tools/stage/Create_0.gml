@@ -1,8 +1,10 @@
 // Staging commands: they put the player anywhere in the game at once, for tests and pictures. tools/stage.py adds this object to a
 // copy of game/, never to a release. nova-stage.txt in the folder of the saves holds one command a line, "STEP COMMAND ARGUMENTS".
 // Each runs in the End Step of its step, where the game itself builds floors, and writes "[stage] STEP ANSWER" into the log.
-// Begin Step counts the steps, because a step that changes rooms has no End Step.
+// Begin Step counts the steps, because a step that changes rooms has no End Step. While our camera flies from the menu into the game that stands
+// still, but the buttons and pictures of a test go on, so these steps count as well.
 persistent = true;
+Steps = -1;
 Frame = -1;
 Next = 0;
 Commands = [];

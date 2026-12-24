@@ -6,9 +6,9 @@ import math
 from painting import blend, chance, colour, colours, layers, mix, noise, smooth, tone_of
 
 STONE = colours('383028', '605840', '787058', 'a09878', 'c0b088', 'e0d0c0', 'f8f8f0')  # from dark to light
-IRON = colours('171717', '292829', '525152', '636163', '9c9a9c')
 MOSS = colours('26322a', '344034', '396339', '4c7040')
 FIRE = colours('d8571f', 'f8a828', 'ffd639', 'fbff86')
+NIGHT = colours('141a24', '1e2836', '2e3c50', '46586e')
 BLACK = colour('100e10')
 
 
@@ -156,9 +156,9 @@ class Wall:
                 # One of its sides catches some light.
                 self.others[row][column] = (blend(BLACK, STONE[1], 0.75 * smooth(0.1, -0.9, at_x - middle) * smooth(0, 2, at_y - y)), smooth(-0.2, 0.2, hole))
 
-    def window(self, x, y, wide=7.0, high=12.0):
-        """With a pointed arch, a cross of stone and small panes in lead. Somebody has a light on."""
-        middle, half, spring = x + wide / 2, wide / 2, y + 5.0
+    def window(self, x, y, wide=7.0, high=12.0, arch=5.0):
+        """With a pointed arch, a cross of stone and small panes in lead. The night lies in it."""
+        middle, half, spring = x + wide / 2, wide / 2, y + arch
 
         def inside_of(at_x, at_y, more):
             """How far a place is inside of its arch, made larger by `more`."""
@@ -189,10 +189,10 @@ class Wall:
             if hole > -0.15:
                 deep = (at_y - y) / high
                 shine = 0.75 + 1.75 * math.exp(-((at_x - middle) / 2.6) ** 2 - ((deep - 0.52) / 0.36) ** 2) + 0.7 * (noise(at_x / 1.3, at_y / 1.3, self.salt + 52) - 0.5)
-                pane = tone_of(FIRE, min(shine * smooth(-0.2, 1.1, hole) + 0.1, 2.75))
+                pane = tone_of(NIGHT, min(shine * smooth(-0.2, 1.1, hole) + 0.1, 2.75))
                 # Lead between the panes, and the cross
                 lead = min(abs((at_x - middle + at_y * 0.8) % 2.4 - 1.2), abs((at_x - middle - at_y * 0.8) % 2.4 - 1.2))
-                pane = blend(pane, colour('7a3412'), 0.55 * (1 - smooth(0.05, 0.28, lead)))
+                pane = blend(pane, colour('1c1c22'), 0.55 * (1 - smooth(0.05, 0.28, lead)))
                 bar = min(abs(at_x - middle) - 0.36, abs(at_y - y - 6.3) - 0.36)
                 pane = blend(colour('241a14'), pane, smooth(0, 0.30, bar))
                 self.others[row][column] = (pane, smooth(-0.15, 0.2, hole))
