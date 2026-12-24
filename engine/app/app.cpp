@@ -122,7 +122,7 @@ bool App::begin() {
     if (!options_.counted()) standstill_.shown(before);
     clock_.start(before);
     take_events(window_, input_);  // the first room already asks how much of the window the game has
-    if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, error)) {
+    if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, screen_.chip(), error)) {
         begun_ = true;
         first_ = steps_;
         exit_code_ = kDone;
@@ -130,7 +130,6 @@ bool App::begin() {
         game_read_ = Clock::now();
         timings_.set_start(game_read_ - before);
         play_.about().device = this_device();
-        play_.about().chip = screen_.chip();
         prepares_ = !options_.counted();
         return true;
     }
@@ -230,8 +229,9 @@ int App::steps_due() {
         else if (!screen_.show_again()) Clock::sleep(0.005);
         return 0;
     }
-    // In a test every step has its picture, so that all runs are the same.
-    return options_.counted() || !options_.shots.empty() || !options_.film.file.empty() ? 1 : steps;
+    // In a test the pictures come after the same steps in every run.
+    if (options_.counted()) return options_.every;
+    return !options_.shots.empty() || !options_.film.file.empty() ? 1 : steps;
 }
 
 // Nobody counts the time from the last picture to the next one.

@@ -27,6 +27,7 @@ const char* const kHelp =
     "For tests, steps count from 0 and 60 of them are a second:\n"
     "  --seed N                random numbers begin with N\n"
     "  --steps N               end after N steps\n"
+    "  --every N               with that or --fast: only draw after every N steps, as a slow device does\n"
     "  --input DOWN:BUTTON:UP,...\n"
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
@@ -176,6 +177,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--seed", "a whole number from 0 on",
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
+        {"--every", "a number of steps from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.every) && to.every > 0; }},
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
         {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},

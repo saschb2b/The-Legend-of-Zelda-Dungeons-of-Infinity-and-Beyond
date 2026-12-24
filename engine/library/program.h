@@ -17,11 +17,12 @@ struct UpdateState {
     std::string message;         // a sentence for the player
     int percent = 0;             // while it is downloading
     std::string available;       // the number of the new version, or empty
+    bool preview = false;        // it is a pre-release
     std::string notes;           // what has changed since the installed one, the newest first
 };
 
 struct AboutProgram {
-    std::string version = "dev";  // or "2.3.0"
+    std::string version = "dev";  // or "3.0.0", or "3.0.0-beta.2"
     UpdateState update;
     std::vector<std::string> asked;
     Device device;

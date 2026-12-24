@@ -39,6 +39,7 @@ struct Options {
     bool seeded = false;
     uint32_t seed = 0;                 // only if seeded
     int64_t steps = -1;                // -1 to go on until the player ends the program
+    int every = 1;                     // steps for each picture when they are counted
     bool scripted = false;             // whether there is --input
     std::vector<ScriptedPress> input;
     bool touched = false;              // whether there is --touch
@@ -55,7 +56,7 @@ struct Options {
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
     bool help = false, version = false;  // only wants to know the options, or the number
 
-    // Whether every run has to give the same result: then the time is the number of steps, and every step draws its picture.
+    // Whether every run has to give the same result: then the time is the number of steps, and pictures come after as many as asked for.
     bool counted() const { return fast || steps >= 0; }
     // Whether to say at once what draws here, and each time the HD-2D view finds that another quality suits it.
     bool reports() const { return time || !log.empty(); }
