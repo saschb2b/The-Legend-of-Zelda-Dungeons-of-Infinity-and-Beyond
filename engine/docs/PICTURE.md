@@ -87,13 +87,14 @@ The game was slow on handhelds. The lighting shader (`shd_PixelRender`) adds up 
 - Do not send a uniform, texture, blend mode or matrix again that has not changed. Compare before ending a batch.
 - One vertex buffer for each frame, filled from the start. No allocation while drawing.
 - A tile layer keeps the vertices around each view on the graphics processor. It only builds them again when the view has moved out of them, when a script has changed a tile there or when an animated tile moves on.
+- Sprites, letters and tile layers that lie past an edge of the view are not sent (`Graphics::is_beside`). In view 0 that is nearly everything.
 - Texture pages are small here: all 81 pages have 20 MB as RGBA. At the start the engine puts them together on one sheet of 2048 x 2048, only the tiles and the noise of a filter keep pages of their own. So a dungeon with 14 tile layers and 200 objects that each set the lighting shader takes about 90 calls of OpenGL (`test_draw_speed`).
 
 Look for the weakest target: a handheld with a Mali-G31 and 4 cores of 1.3 GHz (Cortex-A35), 640 x 480.
 
 **What a picture of a dungeon room takes.** `test_library_frame` goes through 10 rooms of a floor and measures 300 pictures. On the 13 floors:
 
-- 120 to 245 calls of OpenGL for a picture on average, 21 to 46 of them draw. The most were 312.
+- 95 to 147 calls of OpenGL for a picture on average, 12 to 25 of them draw. The most were 197.
 - 0.11 to 0.25 ms of processor time on a PC, without the graphics driver's drawing, and 0.08 to 0.16 ms for the step before it. A Cortex-A35 takes about 15 times as long, so 2 to 4 ms and 1 to 2 ms of the 16.7 that there are.
 - About 80 % of the picture's processor time are the game's scripts: the Draw events, and with 30 % the scripts of the layers, which set up the lighting shader anew for each. Collecting and sending everything to OpenGL takes 9 %. Putting instances in order of their depth does not show up at all.
 - The lighting shader runs for 2.2 to 2.6 million pixels: the playfield has 1024 x 896 of them, and each is worked out 2.7 times. Only 1 % are transparent. View 0 hardly adds to that: it only has the panels for status and map beside the playfield. The two copies that the game makes of the finished picture come on top.
@@ -111,5 +112,5 @@ Unless the player chooses the flat picture, the rooms are raised models under a 
 
 - `begin` is asked for every view. With `true` the others are called, too: `before` and `after` around each visible layer, `element` right before every single thing on it (instance, tile map, background, sprite, sequence), when the shader and the layer's scripts are set, `end` after the last layer. With `false`, or without anybody there, a layer costs one comparison.
 - If `element` says `true`, the picture does not draw that thing. An instance's Draw event may change something in the game, so it has to run all the same: `draw_element` does it for the one who has taken it.
-- `Graphics` can *record* what such an event draws, and draw it later, somewhere else and as often as needed (`begin_recording`, `draw_recording`). A recording remembers the commands with all uniforms, textures and matrices. It can be drawn with another shader, with a second version of its own shader (`add_variant`), or as plain shapes for shadows (`draw_shapes`).
+- `Graphics` can *record* what such an event draws, and draw it later, somewhere else and as often as needed (`begin_recording`, `draw_recording`). A recording remembers the commands with all uniforms, textures and matrices. It can be drawn with another shader, with a second version of its own shader (`add_variant`), or as plain shapes for shadows (`draw_shapes`). It is gone with the picture that it was made in: whoever ends a picture calls `end_picture`, and nobody has to remember more. As long as one was kept, every picture would send the vertices of all pictures before it again.
 - A surface can have more or fewer pixels than its size says (`set_detail`). So the game goes on with its 1600 x 900 units while the view fills the window's pixels.
