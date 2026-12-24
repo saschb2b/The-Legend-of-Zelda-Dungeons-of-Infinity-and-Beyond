@@ -25,7 +25,7 @@ Correct a document in the change that makes it wrong. What the owner loves, refu
 - **`game/` keeps the author's names** and his style in his files. Functions of our own begin with `Nova` and lie in files of their own.
 - **A change of the game for players** belongs in `src/`, and in `game/` as well, until the first release with the new engine. The HD-2D view, its interface and the new menus exist only in the new engine.
 - **Pictures and sounds** are the game's or our own. Nothing generated, nothing of others.
-- **Never in a commit or a release:** generated games, native executables, decompilation dumps, saves, credentials, device logs, files of the original game, the recordings of GameMaker's player. This repository is public: private device history and other installed games stay out of it, too.
+- **Never in a commit or a release:** generated games, native executables, decompilation dumps, saves, credentials, device logs, files of the original game, the recordings of GameMaker's player. A release has the packages of `platforms/build.py`, which hold our own program alone. This repository is public: private device history and other installed games stay out of it, too.
 - **Devices and saves of players.** Device addresses and credentials stay in the local session. Confirm that a device is idle before testing or replacing files, and do not end a player's run for a test. Preserve `savedata/` and `save-backups/`. [PATCH.md](docs/PATCH.md#device-work-and-crash-investigation) has the rest.
 
 ## Pull requests and merging
@@ -38,7 +38,7 @@ gh pr merge NUMBER --auto --merge --match-head-commit SHA
 
 GitHub then merges it into `main` as soon as `CI gate` passes, and deletes the branch. The ruleset `main CI gate` requires that check, so no commit reaches `main` without it.
 
-- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits until publication is authorized.
+- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits until publication is authorized. That of the [pre-releases of 3.0](docs/TESTING.md#pre-releases) is.
 - Branch from `origin/main`. Open the pull request as a draft while work remains, because an armed one merges on its first green run.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Keep the description short: what changes, **See it** for anything visible, **Checked** with what actually ran, and what remains open. Close issues with `Fixes #17`.

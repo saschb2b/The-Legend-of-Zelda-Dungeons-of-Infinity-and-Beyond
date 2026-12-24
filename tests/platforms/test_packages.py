@@ -68,6 +68,7 @@ class ComputerTests(Case):
             self.assertIn('How to open it.txt', archive.namelist())
             self.assertEqual(archive.read('LICENSE.txt').decode(), build.licenses())
             self.assertEqual((about['CFBundleShortVersionString'], about['CFBundleIdentifier']), ('2.3.0', 'io.github.saschb2b.beyond'))
+            self.assertEqual(about['CFBundleVersion'], '2030099')
 
     def test_the_launcher_finds_what_each_package_has(self):
         settings = json.loads((build.HERE / 'recomplauncher.json').read_text())
@@ -85,19 +86,21 @@ class AndroidTests(Case):
             (out / 'app.apk').write_text(' '.join(str(word) for word in command))
 
         with patch.object(build, 'in_container', container):
-            return build.android('2.10.3', app, self.folder / 'dist', trial)
+            return build.android('3.0.0-beta.2', app, self.folder / 'dist', trial)
 
     def test_a_release_waits_for_its_signature(self):
         package = self.app()
         self.assertEqual(package.name, 'doi-beyond-installer-unsigned.apk')
-        self.assertEqual(package.read_text(), 'sh /source/platforms/apk/make.sh 2.10.3 21003')
+        self.assertEqual(package.read_text(), 'sh /source/platforms/apk/make.sh 3.0.0-beta.2 3000002')
         self.assertEqual((self.folder / 'app/assets/licenses.txt').read_text(), build.licenses())
 
-    def test_versions_count_as_before(self):
-        self.assertEqual([build.version_code(version) for version in ('0.1.0', '2.2.4', '2.10.0', '3.0.0')], [100, 20204, 21000, 30000])
-        for version in ('2.100.0', '2.2.100'):  # as high as the ones after them
+    def test_every_version_goes_over_the_ones_before(self):
+        versions = ('3.0.0-beta.1', '3.0.0-beta.2', '3.0.0-beta.10', '3.0.0-rc.1', '3.0.0-rc.2', '3.0.0', '3.0.1-beta.1', '3.0.1', '3.1.0', '4.0.0')
+        codes = [20204, *(build.one_number(version) for version in versions)]  # the first is that of 2.2.4
+        self.assertEqual(codes, sorted(set(codes)))
+        for version in ('3.100.0', '3.0.100', '3.0.0-beta.49', '3.0.0-rc.49'):  # as high as the ones after them
             with self.assertRaises(SystemExit):
-                build.version_code(version)
+                build.one_number(version)
 
     def test_the_app_takes_the_place_of_the_old_one(self):
         manifest = ET.parse(build.HERE / 'apk/AndroidManifest.xml').getroot()

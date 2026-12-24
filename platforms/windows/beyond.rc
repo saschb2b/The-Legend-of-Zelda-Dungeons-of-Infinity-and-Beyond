@@ -1,4 +1,4 @@
-// What Windows shows of the program and how it treats it. platforms/build.py gives VERSION as 2.3.0 and NUMBERS as 2,3,0,0.
+// What Windows shows of the program and how it treats it. platforms/build.py gives VERSION as 3.0.0-beta.1 and NUMBERS as 3,0,0,1.
 #include <winver.h>
 #define QUOTED(text) #text
 #define TEXT_OF(number) QUOTED(number)

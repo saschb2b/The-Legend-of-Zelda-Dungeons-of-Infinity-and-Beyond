@@ -266,4 +266,6 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 A release is made only when the owner has approved it. Its tag starts it, step by step in [TESTING.md](TESTING.md#release-procedure). What is merged into `main` reaches nobody before that, not even the home page.
 
+**On the way to 3.0** there are regular [pre-releases](TESTING.md#pre-releases), `v3.0.0-beta.1` and so on. The owner has approved all of them. `v3.0.0` itself waits for their word.
+
 Whoever changes something that players will notice writes it under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md), in their words.

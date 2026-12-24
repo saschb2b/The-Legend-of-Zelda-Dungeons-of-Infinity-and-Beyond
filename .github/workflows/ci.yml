@@ -27,6 +27,7 @@ jobs:
       - run: python -m unittest discover -v
       - run: for file in installer/*.sh Beyond.sh Beyond.command platforms/*/*.sh tests/platforms/*.sh; do bash -n "$file" || exit 1; done
   build:
+    if: github.ref_type != 'tag' # a release has nothing of the patch in it
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -80,8 +81,8 @@ jobs:
         if: steps.engine.outputs.changed
         run: python3 engine/tools/small_tests.py .build/engine
 
-  # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag vX.Y.Z, 0.0.0 for any other change of
-  # them, otherwise nothing.
+  # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag, such as v3.0.0 or v3.0.0-beta.1, 0.0.0
+  # for any other change of them, otherwise nothing.
   version:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -102,7 +103,7 @@ jobs:
             echo number=0.0.0 >> "$GITHUB_OUTPUT"
           fi
         env:
-          RELEASE: ${{ github.event.created && github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+          RELEASE: ${{ github.event.created && github.ref_type == 'tag' }}
 
   packages:
     needs: version
@@ -185,19 +186,13 @@ jobs:
             start/*.txt
           retention-days: 7
 
-  # GitHub has few Macs and sometimes none for hours. So one of them does everything, and no pull request waits for it: it does not belong
-  # to the gate. A release needs it: if there was none, this job can be started again for a week. A Mac with Apple's processor also starts
-  # the half for Intel. A change tries both kinds, to see which one GitHub has. They draw with Apple's software renderer, and with that the
-  # game has not come to its first picture yet. So it plays in several ways, and says how far it comes in each and where it is meanwhile.
+  # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, but a release
+  # needs it. If there was none, it can be started again for a week.
   mac:
     needs: version
     if: needs.version.outputs.number
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        machine: ${{ fromJSON(github.ref_type == 'tag' && '["macos-15"]' || '["macos-15", "macos-15-intel"]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
@@ -208,18 +203,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python platforms/build.py macos --version "$VERSION"
-      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION"
-      - name: Play it
-        continue-on-error: true
-        timeout-minutes: 60
-        run: python tests/platforms/start.py dist/*.zip play --ways
+      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" --play
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: pictures-${{ matrix.machine }}
+          name: pictures-macos
           path: |
-            play/way-*
-            play/*.txt
+            start/*.png
+            start/*.txt
             ~/Library/Logs/DiagnosticReports
           retention-days: 7
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -228,6 +219,38 @@ jobs:
           name: macos
           path: dist
           if-no-files-found: error
+          retention-days: 7
+
+  # The app of a release on a Mac with Apple's processor, which starts both halves of it. GitHub has even fewer of them, so nothing waits
+  # for this one.
+  mac-arm:
+    needs: [version, mac]
+    if: github.ref_type == 'tag'
+    runs-on: macos-15
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos
+          path: dist
+      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" --play
+        env:
+          VERSION: ${{ needs.version.outputs.number }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: pictures-macos-arm
+          path: |
+            start/*.png
+            start/*.txt
+            ~/Library/Logs/DiagnosticReports
           retention-days: 7
 
   # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
@@ -266,7 +289,7 @@ jobs:
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). Only the step that signs the app sees the key.
   release:
     needs: [unit, engine, version, packages, start, mac]
-    if: github.event.created && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    if: github.event.created && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

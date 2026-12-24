@@ -102,7 +102,7 @@ The debug key stays in that folder. For an authorized release build, use `--keys
 
 ### Android signing in GitHub Actions
 
-Phones only take an update that has the signature of the version before. The `release` job of **Patch checks** makes it with two secrets of the repository, which no other step sees. `ANDROID_KEYSTORE_BASE64` holds the base64-encoded PKCS12 keystore with alias `beyond`, `ANDROID_KEYSTORE_PASSWORD` unlocks the keystore and key. Keep a separate backup. [platforms/apk/sign.sh](../platforms/apk/sign.sh) knows the certificate and refuses any other key, so a wrong secret fails the job. Pull requests, pushes to branches, prerelease tags and manual checks never sign.
+Phones only take an update that has the signature of the version before. The `release` job of **Patch checks** makes it with two secrets of the repository, which no other step sees. `ANDROID_KEYSTORE_BASE64` holds the base64-encoded PKCS12 keystore with alias `beyond`, `ANDROID_KEYSTORE_PASSWORD` unlocks the keystore and key. Keep a separate backup. [platforms/apk/sign.sh](../platforms/apk/sign.sh) knows the certificate and refuses any other key, so a wrong secret fails the job. Pull requests, pushes to branches and manual checks never sign.
 
 ## Device suite
 
@@ -235,7 +235,7 @@ Each launch starts a fresh village adventure in an isolated save directory. The 
 
 ## Versioning and release cadence
 
-Use [SemVer-style](https://semver.org/spec/v2.0.0.html) version numbers for the patch, independently of the upstream game. Compatibility means existing installations can update and load saves, including through documented automatic migrations.
+Use [SemVer-style](https://semver.org/spec/v2.0.0.html) version numbers for our game, independently of the upstream one. Compatibility means existing installations can update and load saves, including through documented automatic migrations.
 
 | Increment | Use for |
 | --- | --- |
@@ -245,7 +245,7 @@ Use [SemVer-style](https://semver.org/spec/v2.0.0.html) version numbers for the 
 
 Batch related work under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md). A completed task, commit, or test run does not require a release. Publish routine fixes together after the batch passes verification. Publish a separate hotfix when an existing release has a serious crash, save, or installation problem.
 
-Keep work-in-progress builds local. For shared testing, use a GitHub draft or an `-rc.N` prerelease for the intended version. Promote a tested batch to stable once it is ready. Documentation, release-note corrections, tests, and CI maintenance alone do not need an installer release or a version bump.
+Keep work-in-progress builds local. Documentation, release-note corrections, tests, and CI maintenance alone do not need a release or a version bump.
 
 Published tags, version numbers, archives, and checksums stay unchanged. Correct release titles or notes when needed, without replacing their downloads. The next version describes the actual shipped changes, not the amount of development activity.
 
@@ -253,13 +253,22 @@ Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for release note
 
 Use the title `vX.Y.Z: Short description` and copy that version's changelog section into the GitHub release body. Do not generate player-facing notes from raw commit subjects. Check the wording against the actual tag diff before publishing.
 
+### Pre-releases
+
+They lead to a version step by step: `v3.0.0-beta.N` as long as something of it is missing, `v3.0.0-rc.N` when only mistakes are left. N begins at 1 and ends at 48. For Android each version is one number that has to grow, and `numbers()` in [platforms/build.py](../platforms/build.py) has that much room for a stage.
+
+- On 24 December 2026 the owner has authorized the pre-releases of 3.0. They come regularly, each from a state of `main` that has passed all checks, and nobody has to ask again. `v3.0.0` itself waits for the owner's word.
+- They are whole releases with a file for every system, and marked as pre-release on GitHub. Each one brings the one before up to date, with all saves, and so does the release in the end.
+- Players of the last release are not told about them. Up to version 2.2.4 the game asks GitHub for the latest release, and that is never a pre-release.
+- The entry of a pre-release in the changelog says what is new since the one before. That of the release tells everything since the last release, because its players have seen nothing of what lies between.
+
 ## Release procedure
 
-`python3 platforms/build.py TARGET --version X.Y.Z` makes the file for one platform in `dist/`, on a Mac also `macos`. The same source gives the same file. The names stay as they are, because older versions and links look for them. Its own checks refuse a package for handhelds with more than 8 MiB, or 32 MiB unpacked: versions up to 2.2.4 would not install it.
+A pre-release goes the same way as a release. `python3 platforms/build.py TARGET --version X.Y.Z` makes the file for one platform in `dist/`, on a Mac also `macos`, for a pre-release with `X.Y.Z-beta.N`. The same source gives the same file. The names stay as they are, because older versions and links look for them. Its own checks refuse a package for handhelds with more than 8 MiB, or 32 MiB unpacked: versions up to 2.2.4 would not install it.
 
 1. Review the Unreleased changes and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
 2. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link, in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
-3. Tag the merge commit `vX.Y.Z` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-vX.Y.Z` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nothing is published.
+3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
 4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
-5. Publish the GitHub release by hand with the matching changelog section and all files of the artifact. Handhelds and PCs find it from then on.
-6. Run the Website workflow by hand on `main`. It builds the browser version of the new release and puts it online.
+5. Publish the GitHub release by hand with the matching changelog section and all files of the artifact, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
+6. After a release run the Website workflow by hand on `main`. It builds the browser version of it and puts it online. A pre-release is not there yet.

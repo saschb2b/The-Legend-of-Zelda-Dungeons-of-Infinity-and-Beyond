@@ -2,7 +2,7 @@
 
 What players have installed today, up to version 2.2.x, is a patch for PortMaster's **1.1.6 GameMaker VM** build of the game, with selected 1.2.x backports, for ROCKNIX handhelds with 4:3, 16:9 and other screens. The reference devices are the Retroid Nova (1280×960) and Retroid Pocket Flip 2 (1920×1080). Patch release numbers are independent of the original game's versions. The browser, Android, desktop and Switch versions run the same patched game with the PC player gmRunner.
 
-The new engine takes the place of all of this with its first release. Until then releases and the website come from here, and these rules hold for `src/`, `installer/`, `assets/`, the device tests, the builds with gmRunner, work on devices and releases. [AGENTS.md](../AGENTS.md) holds here, too. Afterwards this document goes.
+The new engine takes the place of all of this with version 3.0.0. Until then the website and what most players have come from here, and these rules hold for `src/`, `installer/`, `assets/`, the device tests, the builds with gmRunner, work on devices and releases. [AGENTS.md](../AGENTS.md) holds here, too. Afterwards this document goes.
 
 Use Linux x86-64 and Python 3.11 or newer for builds. `build.py` downloads and verifies the pinned upstream package and UndertaleModTool CLI. The installer uses Python's standard library. Release packaging also needs `requirements-build.txt`.
 
@@ -111,7 +111,7 @@ When the user requests or has already authorized publication, follow [the releas
 - Generate `installer/manifest.json` and the binary delta with `package_release.py`. Do not hand-edit their hashes. Use an unused output filename.
 - Publish only the patch installer ZIP and its SHA-256 checksum. Preserve the package allowlist and upstream hash checks. Never attach full games, runtimes or instrumented builds.
 - Keep published tags and downloads immutable unless the user explicitly requests replacement. Normally, ship corrections as the next patch version.
-- Commit source, tests, delta, manifest and release notes together. Require GitHub checks to pass before tagging. Tag CI also verifies the release delta.
+- Commit source, tests, delta, manifest and release notes together. Require GitHub checks to pass before tagging.
 - Derive release notes from the matching changelog entry. Describe changes since the previous release and any save implications. Do not claim complete 1.2.1 parity.
 - Use authentic device captures for screenshots, with comparable states for before/after images. Pin release-note image links to the release tag.
 - After publication, verify the download checksum, screenshot links and updater selection from the preceding version.

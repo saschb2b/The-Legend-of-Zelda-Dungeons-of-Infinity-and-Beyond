@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|linux|macos|web|windows [--trial] [--version X.Y.Z] [--program FILE]
+  python3 platforms/build.py android|handheld|linux|macos|web|windows [--trial] [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
 
 A trial is for a device of one's own: it has another name, another folder and other saves than the game itself, and lies in dist/trial/.
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the app for
@@ -111,6 +111,22 @@ def check_needs(program, libraries, glibc):
         raise SystemExit(f'{program.name} asks for glibc 2.{newest}. Some systems have 2.{glibc}.')
 
 
+def numbers(version):
+    """The version for a system that only knows numbers. The last one is N for a beta.N, 50 + N for an rc.N and 99 for the release itself."""
+    first, _, stage = version.partition('-')
+    kind, _, count = stage.partition('.')
+    result = [*map(int, first.split('.')), {'': 99, 'beta': 0, 'rc': 50}[kind] + int(count or 0)]
+    if max(result[1:]) > 99 or kind and int(count) > 48:
+        raise SystemExit(f'{version} does not fit into the number that Android compares. A part of it has two digits there, and a stage ends at 48.')
+    return result
+
+
+def one_number(version):
+    """The same as one number with two digits for each of them. Up to version 2.2.4, which had 20204, they had no last one."""
+    major, minor, patch, last = numbers(version)
+    return ((major * 100 + minor) * 100 + patch) * 100 + last
+
+
 def write_zip(target, files):
     """`files` has a path or a text for each name. A name that ends with a slash is an empty folder. Programs of Linux and macOS and shell
     scripts can be started. The same files always give the same package."""
@@ -214,12 +230,12 @@ def linux(version, program=None, out=DIST, trial=False):
 
 def windows(version, program=None, out=DIST, trial=False):
     if not program:
-        numbers = version.replace('.', ',') + ',0'
         program = compile('windows', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake', '-DCMAKE_PREFIX_PATH=/opt/sdl2',
                           "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o'", result='beyond.exe',
                           # CMake does not know that the program needs the resources, so it always has to be linked anew
                           before='rm -f /out/beyond.exe\nx86_64-w64-mingw32-windres --include-dir /source/platforms/windows '
-                                 f'-DNUMBERS={numbers} -DVERSION={version} /source/platforms/windows/beyond.rc /out/resources.o',
+                                 f'-DNUMBERS={",".join(map(str, numbers(version)))} -DVERSION={version} '
+                                 '/source/platforms/windows/beyond.rc /out/resources.o',
                           after='x86_64-w64-mingw32-strip /out/beyond.exe')
     return for_pc('Windows', program, '.exe', out, trial)
 
@@ -247,7 +263,7 @@ def macos(version, program=None, out=DIST, trial=False):
     shutil.copy(HERE / 'macos/beyond.icns', app / 'Contents/Resources')
     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({
         'CFBundleName': TITLE, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundleIconFile': 'beyond', 'CFBundlePackageType': 'APPL',
-        'CFBundleShortVersionString': version, 'CFBundleVersion': version, 'LSMinimumSystemVersion': OLDEST_MACOS,
+        'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)), 'LSMinimumSystemVersion': OLDEST_MACOS,
         'LSApplicationCategoryType': 'public.app-category.games', 'NSHighResolutionCapable': True}))
     run('codesign', '--force', '--sign', '-', app)  # no Mac with Apple's processor starts a program without a signature. This one names nobody
     files = {f'{app.name}/{file.relative_to(app)}': file for file in sorted(app.rglob('*')) if file.is_file()}
@@ -280,7 +296,7 @@ def android(version, program=None, out=DIST, trial=False):
     """`program` is a folder with lib/ABI/libmain.so, lib/ABI/libSDL2.so and assets/beyond.pack."""
     app = program or compile_app(version)
     (app / 'assets/licenses.txt').write_text(licenses())
-    in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, version_code(version), *['trial'] * trial)
+    in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version), *['trial'] * trial)
     out.mkdir(parents=True, exist_ok=True)
     if not trial:
         return finished((app / 'app.apk').replace(out / 'doi-beyond-installer-unsigned.apk'))
@@ -306,13 +322,6 @@ def compile_app(version):
         (app / 'assets').mkdir(exist_ok=True)
         shutil.copy(built, app / 'assets')
     return app
-
-
-def version_code(version):
-    major, minor, patch = map(int, version.split('.'))
-    if max(minor, patch) > 99:
-        raise SystemExit('Android only takes an update with a higher number, and here each part of the version has two digits of it.')
-    return major * 10000 + minor * 100 + patch
 
 
 # The browser
@@ -355,8 +364,8 @@ TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': ma
 
 
 def version(text):
-    if not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', text):
-        raise argparse.ArgumentTypeError('expected three numbers, such as 2.3.0')
+    if not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)\.[1-9]\d*)?', text):
+        raise argparse.ArgumentTypeError('expected three numbers, such as 3.0.0, and 3.0.0-beta.1 or 3.0.0-rc.1 for a pre-release')
     return text
 
 
