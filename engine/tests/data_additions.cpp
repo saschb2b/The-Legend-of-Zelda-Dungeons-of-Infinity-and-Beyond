@@ -315,6 +315,17 @@ void test_mistakes(const std::string& original, Failures& failures) {
         else failures.check(good && is_complete(game), "refused: " + error + "\n" + list);
     }
 
+    // Both ways to give a sprite its pictures can leave them a texture of their own.
+    for (const std::string way : {"picture 0 tile.png", "pictures 1 tile.png"}) {
+        for (const bool apart : {true, false}) {
+            Game game;
+            std::string error;
+            const std::string list = "sprite sNew\n  size 8 8\n  origin 0 0\n  box 0 0 7 7\n  " + way + (apart ? "\n  apart\n" : "\n");
+            const bool good = load(original, pack(list), game, error);
+            failures.check(good && game.textures.back().apart == apart, way + (apart ? " is not apart" : " is apart"));
+        }
+    }
+
     // What is not a pack.
     for (const std::vector<uint8_t>& nothing : {bytes_of("nothing"), make_archive({}), make_archive({{"a.png", png}})}) {
         Game game;

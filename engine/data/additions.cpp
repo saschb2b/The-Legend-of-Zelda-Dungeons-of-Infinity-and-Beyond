@@ -58,7 +58,7 @@ private:
 
     // Each looks at the settings of an entry, then puts it in.
     void sprite(const Addition& addition);
-    void picture(const Line& line, Game::Sprite& sprite);
+    void picture(const Line& line, Game::Sprite& sprite, bool apart);
     void pictures(const Line& line, Game::Sprite& sprite, bool apart);
     void tileset(const Addition& addition);
     void tiles(const Line& line, const Game::Tileset& tileset);
@@ -310,7 +310,7 @@ void Adder::sprite(const Addition& addition) {
             for (size_t i = 0; i < 5; ++i) slices.modes[i] = whole(line, 5 + i, 0, 4);
             sprite.has_nine_slice = slices.enabled = true;
         } else if (setting == "picture") {
-            picture(line, sprite);
+            picture(line, sprite, apart);
         } else if (setting == "pictures") {
             pictures(line, sprite, apart);
         }
@@ -325,7 +325,7 @@ void Adder::sprite(const Addition& addition) {
     sprite.masks = {};
 }
 
-void Adder::picture(const Line& line, Game::Sprite& sprite) {
+void Adder::picture(const Line& line, Game::Sprite& sprite, bool apart) {
     const size_t count = sprite.pictures.size(), place = static_cast<size_t>(whole(line, 1, 0));
     if (place > count) wrong(line, "the next picture of " + std::string(sprite.name) + " has the number " + std::to_string(count));
     const Pixels& pixels = png(line);
@@ -335,6 +335,7 @@ void Adder::picture(const Line& line, Game::Sprite& sprite) {
     if (!good()) return;
     if (place == count) sprite.pictures.push_back(-1);
     sprite.pictures[place] = add_picture(game_, pixels, 0, 0, sprite.width, sprite.height);
+    game_.textures.back().apart = apart;
 }
 
 void Adder::pictures(const Line& line, Game::Sprite& sprite, bool apart) {

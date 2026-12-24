@@ -164,6 +164,13 @@ bool Archive::find_contents(const ArchiveEntry& entry, uint64_t& at, std::string
     return false;
 }
 
+Archive::Read Archive::find_parts(const ArchiveEntry& entry, std::string& error) const {
+    uint64_t begin = 0;
+    if (entry.packed) error = shown(entry.name) + " is packed";
+    if (entry.packed || !find_contents(entry, begin, error)) return {};
+    return [this, begin](uint64_t at, uint8_t* to, size_t count) { return read_(begin + at, to, count); };
+}
+
 bool Archive::read(const ArchiveEntry& entry, std::vector<uint8_t>& contents, std::string& error) const {
     contents.clear();
     if (!entry.packed) {

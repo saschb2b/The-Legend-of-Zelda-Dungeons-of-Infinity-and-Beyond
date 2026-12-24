@@ -47,6 +47,9 @@ public:
     bool read(const ArchiveEntry& entry, uint8_t* to, std::string& error) const;
     // Where the contents of a file begin, for somebody who has the archive in memory and does not need a copy.
     bool find_contents(const ArchiveEntry& entry, uint64_t& at, std::string& error) const;
+    // For a file that takes too long at once: gives any part of its contents, as long as the archive is open. Nobody compares the checksum then.
+    // Empty with a reason if the file is damaged, or if it has to be unpacked.
+    Read find_parts(const ArchiveEntry& entry, std::string& error) const;
 
 private:
     bool read_end(uint64_t size, std::string& error);

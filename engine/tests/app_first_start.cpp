@@ -50,25 +50,25 @@ void check_breaks() {
     start.arrived(2 * kMega, kAll);
     // Three times by itself
     for (const double pause : {1.0, 2.0, 4.0}) {
-        start.broke_off(Problem::kBrokenOff, "", now);
+        start.broke_off(Problem::kBrokenOff, now);
         check_page(start, "Loading the original game", "Waiting for the server", "after a break");
         check(!start.page().stands && start.next(now + pause - 0.01) == FirstStart::kNothing, "a pause");
         now += pause;
         check(start.next(now) == FirstStart::kContinue, "goes on by itself after a pause");
     }
-    start.broke_off(Problem::kBrokenOff, "", now);
+    start.broke_off(Problem::kBrokenOff, now);
     check_page(start, "The connection broke off.", "Any button goes on from 2 MB.", "after the third");
     check(start.page().stands, "the page stands");
     check(start.next(now + 9) == FirstStart::kNothing && start.next(now + 10) == FirstStart::kContinue, "later it tries again by itself");
     check_page(start, "The connection broke off.", "Any button goes on from 2 MB.", "and says nothing of it");
     start.pressed(now + 10);
     check_page(start, "The connection broke off.", "Any button goes on from 2 MB.", "a button during that changes nothing");
-    start.broke_off(Problem::kNoNetwork, "", now + 11);
+    start.broke_off(Problem::kNoNetwork, now + 11);
     check_page(start, "There is no network.", "Connect this device. Any button tries again.", "the reason changes");
     start.pressed(now + 12);
     check_page(start, "Loading the original game", "Trying again", "after a button");
     check(start.next(now + 12.5) == FirstStart::kNothing && start.next(now + 12.6) == FirstStart::kContinue, "it goes on at once");
-    start.broke_off(Problem::kNoNetwork, "", now + 12.7);
+    start.broke_off(Problem::kNoNetwork, now + 12.7);
     check(start.page().stands, "and says at once if that did not help");
     start.pressed(now + 13);
     start.next(now + 14);
@@ -82,19 +82,19 @@ void check_breaks() {
     start.arrived(count, kAll);
     for (int i = 0; i < 30; i++) {
         now += 100;
-        start.broke_off(Problem::kBrokenOff, "", now);
+        start.broke_off(Problem::kBrokenOff, now);
         check(!start.page().stands && start.next(now + 1) == FirstStart::kContinue, "a poor connection");
         start.arrived(count += kMega, kAll);
     }
     // One that brings nothing does
     for (int i = 0; i < 4; i++) {
         now += 100;
-        start.broke_off(Problem::kNoAnswer, "", now);
+        start.broke_off(Problem::kNoAnswer, now);
         start.next(now + 50);
         start.arrived(count += 10, kAll);
         check(!start.page().stands, "something has come, but it is little");
     }
-    start.broke_off(Problem::kNoAnswer, "", now);
+    start.broke_off(Problem::kNoAnswer, now);
     check_page(start, "The server does not answer.", "Any button tries again.", "a very poor connection");
 }
 
@@ -109,7 +109,7 @@ void check_problems() {
     const auto broken = [&](Problem problem, FirstStart::Words words = {"/data", false}) {
         return after([&](FirstStart& start) {
             for (double now = 0; !start.page().stands; now += 100) {
-                start.broke_off(problem, "3 January 2021", now);
+                start.broke_off(problem, now);
                 if (!start.page().stands) check(start.next(now + 50) == FirstStart::kBegin, "begins anew if nothing has come");
             }
         }, words);
@@ -117,8 +117,6 @@ void check_problems() {
     check_page(broken(Problem::kNoNetwork), "There is no network.", "Connect this device. Any button tries again.", "no network");
     check_page(broken(Problem::kNoAnswer), "The server does not answer.", "Any button tries again.", "no answer");
     check_page(broken(Problem::kNotThere), "The server does not have the game at the moment.", "Any button tries again.", "404");
-    check_page(broken(Problem::kCertificate), "The date of this device seems to be wrong.", "It says 3 January 2021. Set its clock. Any button tries again.",
-               "a wrong date");
     check_page(broken(Problem::kNoNetwork, {"/data", true}), "There is no network.", "Connect this device. A tap tries again.", "on a phone");
     check_page(broken(Problem::kBrokenOff), "The connection broke off.", "Any button tries again.", "broken off before anything came");
     FirstStart no_way = broken(Problem::kNoWay);
@@ -146,6 +144,31 @@ void check_problems() {
     check(start.next(10.5) == FirstStart::kNothing && start.next(11) == FirstStart::kBegin, "it looks again every second");
 }
 
+// The checksum of the game is known, so a certificate that is not valid is no reason to stop.
+void check_certificate() {
+    FirstStart start({"/data", false});
+    check(start.needs_certificate() && start.next(0) == FirstStart::kBegin, "first the server has to prove who it is");
+    start.broke_off(Problem::kCertificate, 1);
+    check(!start.needs_certificate() && start.next(1) == FirstStart::kBegin, "then it need not, at once");
+    check_page(start, "Loading the original game", "", "and the page says nothing");
+    start.arrived(2 * kMega, kAll);
+    start.broke_off(Problem::kBrokenOff, 2);
+    check(start.next(3) == FirstStart::kContinue && !start.needs_certificate(), "also later");
+
+    FirstStart other({"/data", false});
+    other.next(0);
+    other.arrived(2 * kMega, kAll);
+    other.broke_off(Problem::kBrokenOff, 1);
+    other.next(2);
+    other.broke_off(Problem::kCertificate, 3);
+    check(other.next(3) == FirstStart::kContinue, "from where it was");
+    for (double now = 4; !other.page().stands; now += 100) {
+        other.broke_off(Problem::kCertificate, now);
+        if (!other.page().stands) other.next(now + 50);
+    }
+    check_page(other, "The server does not answer.", "Any button tries again.", "a loader that refuses it all the same");
+}
+
 void check_file() {
     FirstStart start({"/data", false});
     check(start.next(0) == FirstStart::kBegin, "a file that lies there already");
@@ -166,6 +189,7 @@ int main() {
     check_good_way();
     check_breaks();
     check_problems();
+    check_certificate();
     check_file();
     return result();
 }

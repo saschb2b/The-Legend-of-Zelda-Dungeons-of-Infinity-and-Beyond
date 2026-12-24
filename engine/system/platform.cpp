@@ -48,6 +48,31 @@ EM_JS(double, covered_edge, (const char* side), {
     return parseFloat(getComputedStyle(probe).getPropertyValue("padding-" + UTF8ToString(side))) || 0;
 });
 
+// By an element that nobody sees, because the newer way answers only later. It must not open the keyboard of a phone.
+EM_JS(int, copy_in_page, (const char* text), {
+    const before = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = UTF8ToString(text);
+    field.readOnly = true;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.append(field);
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    const done = document.execCommand("copy");
+    field.remove();
+    if (before) before.focus();
+    return done;
+});
+
+EM_JS(int, ask_for_chip, (uint8_t* to, int most), {
+    const more = GLctx.getExtension("WEBGL_debug_renderer_info");
+    const name = more && GLctx.getParameter(more.UNMASKED_RENDERER_WEBGL);
+    const text = new TextEncoder().encode(name || "").subarray(0, most);
+    HEAPU8.set(text, to);
+    return text.length;
+});
+
 // As long as GameActivity.java does it.
 EM_JS(void, vibrate, (double strength), {
     if (navigator.vibrate) navigator.vibrate(strength > 0 ? 20 + Math.round(110 * strength) : 0);
@@ -59,8 +84,6 @@ EM_JS(void, vibrate, (double strength), {
 
 std::string system_language() { return first_locale(false); }
 std::string system_region() { return first_locale(true); }
-
-std::string system_name() { return SDL_GetPlatform(); }
 
 void show_box(const std::string& title, const std::string& text) {
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), nullptr);
@@ -82,7 +105,32 @@ std::string clipboard() {
     return result;
 }
 
-void set_clipboard(const std::string& text) { SDL_SetClipboardText(text.c_str()); }
+bool set_clipboard(const std::string& text) {
+    const bool kept = SDL_SetClipboardText(text.c_str()) == 0;
+#if defined(__EMSCRIPTEN__)
+    return kept && copy_in_page(text.c_str()) != 0;  // SDL only keeps it for the program itself there
+#else
+    return kept;
+#endif
+}
+
+bool has_clipboard() {
+#if defined(__ANDROID__) || defined(__IPHONEOS__) || defined(__EMSCRIPTEN__)
+    return true;
+#else
+    return has_windows();
+#endif
+}
+
+std::string hidden_chip_name() {
+#if defined(__EMSCRIPTEN__)
+    uint8_t text[200];
+    const int count = ask_for_chip(text, sizeof text);
+    return std::string(text, text + count);
+#else
+    return {};
+#endif
+}
 
 bool made_for_fingers() {
 #if defined(__ANDROID__) || defined(__IPHONEOS__)

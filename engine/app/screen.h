@@ -24,6 +24,11 @@ public:
     bool start(Window& window, std::string& error);
     void stop();
 
+    // Who made the driver, what draws, and the version of OpenGL with that of the driver, in the driver's words.
+    std::string maker() const { return text(gl::kVendor); }
+    std::string chip() const;
+    std::string driver() const { return text(gl::kVersion); }
+
     // Before the game draws a picture: follows the window's size and binds the framebuffer to draw into.
     void begin();
     // What was drawn into the whole window since begin().
@@ -36,6 +41,7 @@ public:
     void wait();
 
 private:
+    std::string text(uint32_t what) const;
     void resize();
     void paint();
 

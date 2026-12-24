@@ -11,6 +11,7 @@
 #include "app/pack.h"
 #include "app/play.h"
 #include "app/screen.h"
+#include "app/standstill.h"
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
@@ -43,12 +44,17 @@ private:
     bool show_page();
     bool begin();
     int steps_due();
+    void prepare();
     void step();
     void show();
     // For the first page and everything else that has to go on when the game begins.
     double seconds() const { return static_cast<double>(steps_) / 60; }
     void draw_touch();
     void save_picture(int64_t step);
+    void tell_graphics();
+    void tell_start();
+    void tell_standstill();
+    void keep_pace();
 
     Options options_;
     Home home_;
@@ -68,7 +74,13 @@ private:
     Play::Program program_;
 
     bool begun_ = false;    // the game runs
+    bool prepares_ = false;  // but its first step has to wait
     bool told_ = false;     // the page in the browser knows that it does
+    bool told_pace_ = false;  // the log knows how fast the game was in its first minute
+    bool told_standstill_ = false;
+    Standstill standstill_;
+    // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
+    double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
     int64_t steps_ = 0;     // taken so far, also by the first page
     int64_t first_ = 0;     // step of the game
     int exit_code_ = kDone;

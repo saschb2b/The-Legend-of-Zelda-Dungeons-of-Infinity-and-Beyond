@@ -72,7 +72,7 @@ public:
         int x = 0, y = 0, width = 0, height = 0;
     };
     Part game() const { return shown() ? game_ : Part{0, 0, screen_.width, screen_.height}; }
-    // Held upright, the game is above and the buttons are below it. Otherwise they lie over it and beside it.
+    // Held upright, the game is above, with 4:3, and the buttons are below it. Otherwise it has 16:9, and they lie over it and beside it.
     bool upright() const { return upright_; }
 
     // What to draw, one after the other: a place of touch/controls.png, or a part of it, and where it goes. That picture has eight

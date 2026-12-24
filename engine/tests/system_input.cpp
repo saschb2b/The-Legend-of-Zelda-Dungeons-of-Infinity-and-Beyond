@@ -16,6 +16,9 @@ void send_text(const char* text) {
 
 void check_keyboard(Program& program) {
     Keyboard& keys = program.input.keyboard;
+    send_key(SDL_SCANCODE_F9, true);  // the first press of all lasts longer, see check_other_device()
+    send_key(SDL_SCANCODE_F9, false);
+    for (int i = 0; i < 3; i++) program.step();
     constexpr std::pair<SDL_Scancode, int> kNumbers[] = {
         {SDL_SCANCODE_A, 65}, {SDL_SCANCODE_Z, 90}, {SDL_SCANCODE_0, 48}, {SDL_SCANCODE_9, 57}, {SDL_SCANCODE_RETURN, 13},
         {SDL_SCANCODE_ESCAPE, 27}, {SDL_SCANCODE_SPACE, 32}, {SDL_SCANCODE_LEFT, 37}, {SDL_SCANCODE_UP, 38}, {SDL_SCANCODE_RIGHT, 39},
@@ -190,15 +193,20 @@ void check_pointers(Program& program) {
     }
 }
 
+// A finger on one of the buttons, `across` and `down` from its middle.
+void send_finger(const Program& program, Uint32 type, SDL_FingerID number, TouchControls::Control control, float across = 0, float down = 0) {
+    const TouchControls::Shape& shape = program.input.touch.shape(control);
+    const float x = shape.x + shape.width * (0.5f + across), y = shape.y + shape.height * (0.5f + down);
+    const float width = static_cast<float>(program.window.whole_width()), height = static_cast<float>(program.window.whole_height());
+    send_finger(type, number, x / width, y / height);
+}
+
 // The buttons on the touch screen, which the game sees as a controller.
 void check_touch_controls(Program& program) {
     Input& input = program.input;
     const Controllers& controllers = input.controllers;
     const auto finger = [&](Uint32 type, SDL_FingerID number, TouchControls::Control control, float across = 0, float down = 0) {
-        const TouchControls::Shape& shape = input.touch.shape(control);
-        const float x = shape.x + shape.width * (0.5f + across), y = shape.y + shape.height * (0.5f + down);
-        const float width = static_cast<float>(program.window.whole_width()), height = static_cast<float>(program.window.whole_height());
-        send_finger(type, number, x / width, y / height);
+        send_finger(program, type, number, control, across, down);
     };
     input.touch.hide();
     program.step();
@@ -280,7 +288,135 @@ void check_touch_controls(Program& program) {
     input.add_fingers({});
 }
 
+// For so many steps something is down. The first of them is the present one.
+template <typename Asks>
+int steps_of(Program& program, Asks is_down) {
+    int steps = 0;
+    for (; is_down() && steps < 10; steps++) program.step();
+    return steps;
+}
+
+// The game's input library changes over to another device with the first press there, and reads its buttons from the next step on. So that
+// press has to last, however quick the tap was. All others last as long as they do.
+void check_other_device(Program& program) {
+    Input& input = program.input;
+    const Controllers& controllers = input.controllers;
+    constexpr int kEscape = 27, kA = 32770, kSelect = 32777;
+    const auto tap_key = [&] {
+        send_key(SDL_SCANCODE_Q, true);
+        send_key(SDL_SCANCODE_Q, false);
+        program.step();
+        check(input.keyboard.pressed('Q'), "a quick tap on a key");
+        return steps_of(program, [&] { return input.keyboard.down('Q'); });
+    };
+    const auto tap_button = [&] {
+        send_finger(program, SDL_FINGERDOWN, 1, TouchControls::kA);
+        send_finger(program, SDL_FINGERUP, 1, TouchControls::kA);
+        program.step();
+        check(controllers.pressed(0, kA), "a quick tap on a button of the screen");
+        return steps_of(program, [&] { return controllers.down(0, kA); });
+    };
+    const auto bring_buttons = [&] {
+        send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
+        send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
+        program.step();
+        check(input.touch.shown() && controllers.connected(0), "the buttons are there");
+    };
+    tap_key();
+    check_same(tap_key(), 1, "the player is at the keyboard");
+    bring_buttons();
+    check_same(tap_button(), 2, "the first tap on the screen");
+    check_same(tap_button(), 1, "the second one");
+    check_same(tap_key(), 2, "the first key after that");
+    check_same(tap_key(), 1, "the second one");
+    program.step();
+    check(!input.keyboard.released('Q'), "it was let go only once");
+
+    // The key of a phone that goes back is Escape and SELECT at once, for one step, however long it is held.
+    bring_buttons();
+    tap_button();
+    send_key(SDL_SCANCODE_AC_BACK, true);
+    program.step();
+    check(input.keyboard.pressed(kEscape) && input.keyboard.key() == kEscape && input.back_pressed(), "the phone goes back");
+    check(controllers.pressed(0, kSelect) && input.touch.shown(), "and the buttons stay in hand");
+    program.step();
+    check(!input.keyboard.down(kEscape) && input.keyboard.released(kEscape) && !controllers.down(0, kSelect), "only once");
+    SDL_Event again{};
+    again.type = SDL_KEYDOWN;
+    again.key.keysym.scancode = SDL_SCANCODE_AC_BACK;
+    again.key.repeat = 1;
+    SDL_PushEvent(&again);
+    send_key(SDL_SCANCODE_AC_BACK, false);
+    program.step();
+    check(!input.keyboard.down(kEscape) && !input.keyboard.released(kEscape), "not as long as it is held");
+    check_same(tap_button(), 1, "the next tap on the screen is not the first one there");
+    tap_key();
+    bring_buttons();
+    send_key(SDL_SCANCODE_AC_BACK, true);
+    send_key(SDL_SCANCODE_AC_BACK, false);
+    program.step();
+    check(input.keyboard.pressed(kEscape) && !controllers.down(0, kSelect), "after a key it is only Escape, because the game still looks there");
+    check_same(tap_button(), 2, "then the screen is something else");
+
+    // What a script clears or the system takes away does not last.
+    tap_key();
+    bring_buttons();
+    send_finger(program, SDL_FINGERDOWN, 1, TouchControls::kA);
+    send_finger(program, SDL_FINGERUP, 1, TouchControls::kA);
+    program.step();
+    input.set_focus(false);
+    program.step();
+    check(!controllers.down(0, kA) && controllers.released(0, kA), "another app comes to the front");
+    input.set_focus(true);
+    for (int i = 0; i < 3; i++) program.step();
+    send_key(SDL_SCANCODE_Q, true);
+    send_key(SDL_SCANCODE_Q, false);
+    program.step();
+    input.clear();
+    program.step();
+    check(!input.keyboard.down('Q') && !input.keyboard.released('Q'), "io_clear()");
+}
+
 #if SDL_VERSION_ATLEAST(2, 24, 0)
+
+// The same with a controller.
+void check_other_controller(Program& program) {
+    Input& input = program.input;
+    const Controllers& controllers = input.controllers;
+    const auto device = make_controller(3, "Third");
+    program.step();
+    const int slot = program.find("Third");
+    if (slot < 0) return check(false, "no controller to change over to");
+    const auto tap = [&](int button) {
+        device->button(button, true);
+        device->button(button, false);
+        program.step();
+        return steps_of(program, [&] { return controllers.down(slot, 32769 + button); });
+    };
+    const auto tap_key = [&] {
+        send_key(SDL_SCANCODE_Q, true);
+        send_key(SDL_SCANCODE_Q, false);
+        program.step();
+        return steps_of(program, [&] { return input.keyboard.down('Q'); });
+    };
+    tap_key();
+    check_same(tap(0), 2, "the first button of a controller");
+    check_same(tap(1), 1, "another one of the same");
+    check_same(tap_key(), 2, "a key after it");
+    device->axis(0, 32767);
+    program.step();
+    check_same(tap_key(), 2, "a key after a stick, which is still held");
+    check_same(tap_key(), 1, "the second one");
+    device->axis(0, 0);
+    program.step();
+    tap(0);
+    send_key(SDL_SCANCODE_AC_BACK, true);
+    send_key(SDL_SCANCODE_AC_BACK, false);
+    program.step();
+    check(input.keyboard.pressed(27) && controllers.pressed(slot, 32777), "a phone goes back with a controller in hand");
+    program.step();
+    check_same(tap(0), 1, "which stays in hand");
+}
 
 // They leave when a controller comes, and come back when it leaves.
 void check_controller_and_touch(Program& program) {
@@ -403,7 +539,9 @@ int main(int, char**) {
         check_keyboard(program);
         check_pointers(program);
         check_touch_controls(program);
+        check_other_device(program);
 #if SDL_VERSION_ATLEAST(2, 24, 0)
+        check_other_controller(program);
         check_controller_and_touch(program);
         check_focus(program);
 #endif

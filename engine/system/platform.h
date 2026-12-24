@@ -11,11 +11,13 @@ namespace beyond {
 std::string system_language();
 std::string system_region();
 
-// What the program runs on, for messages: "Linux", "Windows", "Android".
-std::string system_name();
 // A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. Nothing happens
 // where there are no such boxes, as on handhelds.
 void show_box(const std::string& title, const std::string& text);
+
+// What draws the picture, where OpenGL is not told: a browser gives an own name for it and says the right one when it is asked twice.
+// Empty everywhere else.
+std::string hidden_chip_name();
 
 // Shows a page in the player's browser.
 void open_page(const std::string& address);
@@ -24,7 +26,10 @@ void open_page(const std::string& address);
 std::string environment(const std::string& name);
 
 std::string clipboard();
-void set_clipboard(const std::string& text);
+// False if the system did not take it. The browser only does right after a tap or a key.
+bool set_clipboard(const std::string& text);
+// Whether the player can paste it somewhere: not on a handheld, where nothing else runs beside the game.
+bool has_clipboard();
 
 // Whether the player probably has nothing but fingers: a phone, a tablet, or the browser on one.
 bool made_for_fingers();

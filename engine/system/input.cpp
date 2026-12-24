@@ -2,12 +2,15 @@
 
 #include <SDL.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "system/platform.h"
 #include "system/window.h"
 
 namespace beyond {
+
+static constexpr int kEscape = 27;
 
 bool Input::start(bool devices) {
     devices_ = devices;
@@ -38,6 +41,9 @@ void Input::begin_step(int64_t step) {
     focused_ = window_focused_ && !paused_ && !was_paused;
     tapped_ = finger_came_;
     finger_came_ = false;
+    // A phone's key for going back is Escape, which every menu knows. The controller in use presses SELECT with it, which means the same,
+    // so that the game's library for input stays with that one and does not change over to a keyboard that nobody has.
+    if (goes_back_) keyboard.tap(kEscape);
     keyboard.begin_step();
     pointers.begin_step();
     for (size_t i = 0; i < script_.size(); i++) {
@@ -50,7 +56,25 @@ void Input::begin_step(int64_t step) {
         if (finger.end == step) touch.up(number);
     }
     controllers.set_touch(touch.shown(), touch.take());
+    if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
+    goes_back_ = false;
     controllers.begin_step(step, window_focused_);
+    follow_hand();
+}
+
+// The game's library for input reads one device. When something is pressed on another one it changes over, but asks for the buttons there only
+// from the next step on. A quick tap would be over by then. So the first press on another device lasts through two steps.
+void Input::follow_hand() {
+    const auto begun = [this](int hand) { return hand == kKeys ? keyboard.pressed(Keyboard::kAnyKey) : controllers.begun(hand); };
+    if (hand_ >= 0 && !controllers.connected(hand_)) hand_ = kNobody;
+    if (hand_ != kNobody && begun(hand_)) return;
+    for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
+        if (!begun(hand)) continue;
+        hand_ = hand;
+        if (hand == kKeys) keyboard.hold_on();
+        else controllers.hold_on(hand);
+        return;
+    }
 }
 
 bool Input::anything_pressed() const {
@@ -58,7 +82,6 @@ bool Input::anything_pressed() const {
 }
 
 bool Input::back_pressed() const {
-    constexpr int kEscape = 27;
     return keyboard.pressed(kEscape) || controllers.back_pressed();
 }
 
@@ -83,11 +106,10 @@ bool Input::take_finger(const SDL_Event& event, const Window& window) {
     return event.type == SDL_FINGERUP ? touch.up(finger) : touch.move(finger, x, y);
 }
 
-// Whether the player's hands are at a keyboard. Phones send keys too, for their volume and for going back.
+// Whether the player's hands are at a keyboard. Phones send keys too, for their volume.
 static bool is_typed(SDL_Scancode key) {
     switch (key) {
         case SDL_SCANCODE_UNKNOWN:
-        case SDL_SCANCODE_AC_BACK:
         case SDL_SCANCODE_VOLUMEUP:
         case SDL_SCANCODE_VOLUMEDOWN:
         case SDL_SCANCODE_MUTE:
@@ -117,6 +139,10 @@ void Input::handle(const SDL_Event& event, const Window& window) {
     controllers.handle(event, window_focused_);
     if (!window_focused_) return;
     if (take_finger(event, window)) return;
+    if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.scancode == SDL_SCANCODE_AC_BACK) {
+        goes_back_ |= event.type == SDL_KEYDOWN && !event.key.repeat;
+        return;
+    }
     if (event.type == SDL_MOUSEBUTTONDOWN || (event.type == SDL_KEYDOWN && is_typed(event.key.keysym.scancode))) touch.hide();
     keyboard.handle(event);
     pointers.handle(event, window);

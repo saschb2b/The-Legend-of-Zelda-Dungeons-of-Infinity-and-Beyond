@@ -68,6 +68,12 @@ double Clock::steps_per_refresh() const {
     return ratio * fast_forward_;
 }
 
+// With 60 steps a second a display with 144 Hz has two or three refreshes for each picture, and one with 50 Hz always one.
+double Clock::late_after() const {
+    const double rate = refresh_rate() > 0 ? refresh_rate() : speed_;
+    return (std::max(std::ceil(rate / speed_ - 0.05), 1.0) + 0.5) / rate;
+}
+
 void Clock::count_refreshes(double period) {
     base_ = period_ = period;
     by_time_ = trying_ = false;
@@ -96,6 +102,7 @@ void Clock::measure(double passed) {
     const bool regular = intervals_[kIntervals * 3 / 4] - intervals_[kIntervals / 4] < 0.1 * middle;
     const double refreshes = middle / base_;
     const bool known = !by_time_ && refreshes > 0.5 && std::fabs(refreshes - std::round(refreshes)) < 0.1;
+    if (regular && known && 1 / period_ > 0.95 * called_at_best_) called_at_best_ = 1 / period_;
     // Faster than the system reports are only pictures that nothing waits for.
     const double fastest = called_ || reported_ <= 0 ? 1 / kFastestDisplay : reported_;
     if (regular && !known && middle > 0.9 * fastest) {

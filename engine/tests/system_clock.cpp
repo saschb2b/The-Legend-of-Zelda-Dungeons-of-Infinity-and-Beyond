@@ -219,6 +219,27 @@ void check_changes(const std::string& name, const std::vector<Phase>& phases, co
     }
 }
 
+// What it tells about the display.
+void check_rate(const std::string& name, const std::vector<Phase>& phases, double wanted) {
+    Clock clock;
+    play(phases, clock);
+    const double told = clock.refresh_rate();
+    const bool good = std::fabs(told - wanted) <= 0.01 * wanted;
+    cases++;
+    failures += !good;
+    if (!good || print_all) printf("%s %-46s told as %s\n", good ? "ok   " : "WRONG", name.c_str(), rate_text(told).c_str());
+}
+
+void check_late(const char* name, double rate, double wanted) {
+    Clock clock;
+    clock.set_display(rate);
+    const double is = clock.late_after();
+    const bool good = std::fabs(is - wanted) < 1e-9;
+    cases++;
+    failures += !good;
+    if (!good || print_all) printf("%s %-46s after %.1f ms\n", good ? "ok   " : "WRONG", name, is * 1000);
+}
+
 void title(const char* text) {
     if (print_all) puts(text);
 }
@@ -330,6 +351,25 @@ int main(int count, char** arguments) {
             }
         }
     }
+
+    title("What it tells about the display");
+    for (const double rate : {50.0, 60.0, 90.0, 120.0}) {
+        const Phase quick{10, {rate, 0, Display::kBrowser}, light}, slow{30, {16, 0, Display::kBrowser}, light};
+        check_rate(rate_text(rate) + " in a browser that soon is slow", {quick, slow}, rate);
+        check_rate(rate_text(rate) + " in a browser that was slow", {slow, quick}, rate);
+        check_rate(rate_text(rate) + " reported, slow", {{30, {rate, rate}, {0.03, 0.09, 0}}}, rate);
+    }
+    check_rate("60 Hz, and nobody knows it", {{10, {60, 0}, light}}, 0);
+
+    title("When a picture is late");
+    check_late("60 Hz", 60, 1.5 / 60);
+    check_late("59.94 Hz", 59.94, 1.5 / 59.94);
+    check_late("50 Hz, which shows some steps together", 50, 1.5 / 50);
+    check_late("30 Hz", 30, 1.5 / 30);
+    check_late("75 Hz, which shows one in four pictures twice", 75, 2.5 / 75);
+    check_late("120 Hz", 120, 2.5 / 120);
+    check_late("144 Hz", 144, 3.5 / 144);
+    check_late("nobody knows", 0, 1.5 / 60);
 
     printf("%d cases, %d wrong\n", cases, failures);
     return failures != 0;

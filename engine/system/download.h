@@ -31,12 +31,18 @@ public:
         kNoWay,        // nothing on this device can load an address
     };
 
+    // What shows that the right thing comes.
+    enum class Proof {
+        kCertificate,  // the server proves who it is
+        kChecksum,     // nobody has to, because whoever wants the file knows its checksum. The browser asks for a certificate all the same
+    };
+
     Download();
     ~Download();
 
     // Loads this address from now on and nothing else. It has to begin with https://, or lie on this computer. What comes before the
     // byte `from` is known already and is left out, also if the server begins at 0 all the same.
-    void start(const std::string& address, uint64_t from = 0);
+    void start(const std::string& address, uint64_t from = 0, Proof proof = Proof::kCertificate);
     void stop();
 
     // The next of what has arrived, at most so many bytes. Empty if nothing is there at the moment. They stay until the next call.
@@ -48,7 +54,7 @@ public:
 
     // How much the whole is, from its byte 0 on. 0 as long as the server has not said it.
     uint64_t size() const { return size_; }
-    // Whether the server had to prove who it is. The smallest loaders cannot check that. Then only a known checksum is a proof.
+    // Whether the server has proved who it is. It need not with kChecksum, and the smallest loaders cannot check it.
     bool proven() const;
 
     struct Connection;  // connection.h

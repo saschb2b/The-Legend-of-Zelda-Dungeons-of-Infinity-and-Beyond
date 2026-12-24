@@ -1,10 +1,12 @@
 #include "script/packed.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <iterator>
 #include <utility>
 
+#include "core/zip.h"
 #include "script/array.h"
 #include "script/struct.h"
 
@@ -26,7 +28,7 @@ constexpr uint32_t kSmallContainer = 200;
 // Reads values from a place on.
 class Opener {
 public:
-    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), at_(packed->bytes.data() + place) {}
+    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), at_(packed->bytes.get() + place) {}
 
     void fill(Container& container) {
         const uint8_t code = *at_++;
@@ -58,7 +60,7 @@ public:
         const uint32_t size = take_size();
         if (size > kSmallContainer) {
             at_ += size;
-            return packed_->memory.make_packed(code == kArray ? Kind::kArray : Kind::kStruct, packed_, static_cast<size_t>(start - packed_->bytes.data()));
+            return packed_->memory.make_packed(code == kArray ? Kind::kArray : Kind::kStruct, packed_, static_cast<size_t>(start - packed_->bytes.get()));
         }
         at_ = start;
         if (code == kArray) return make(packed_->memory.make_array());
@@ -114,6 +116,8 @@ uint8_t* write_size(uint8_t* at, uint32_t number) {
     return at;
 }
 
+Bytes bytes_of(const std::vector<uint8_t>& bytes) { return {bytes.data(), bytes.size()}; }
+
 }  // namespace
 
 Packed::~Packed() {
@@ -122,11 +126,11 @@ Packed::~Packed() {
 
 void fill(Container& container, const std::shared_ptr<const Packed>& packed, size_t place) { Opener(packed, place).fill(container); }
 
-void Packer::make_room(size_t size) {
-    room_ = (size_ + size) * 2 + 1000;
-    std::unique_ptr<uint8_t[]> larger(new uint8_t[room_]);
+void Packer::make_room(size_t room) {
+    std::unique_ptr<uint8_t[]> larger(new uint8_t[room]);
     if (size_ > 0) memcpy(larger.get(), bytes_.get(), size_);
     bytes_ = std::move(larger);
+    room_ = room;
 }
 
 void Packer::add_undefined() { *more(1) = kUndefined; }
@@ -192,67 +196,124 @@ void Packer::end(size_t start, uint8_t code, uint32_t count) {
     write_size(write_size(at + 1, count), static_cast<uint32_t>(size));
 }
 
-// First the texts, then for each shape its names, then how many bytes the values have, and these as they are.
-std::vector<uint8_t> write_packed(const Value& value, const Memory& memory) {
-    std::vector<uint8_t> bytes;
-    const std::shared_ptr<const Packed> packed = memory.find_packed(value);
-    if (!packed) return bytes;
+Value Packer::open() {
+    packed_->bytes = std::move(bytes_);
+    packed_->size = std::exchange(size_, 0);
+    room_ = 0;
+    return Opener(packed_, 0).take_value();
+}
+
+// --- In a file -------------------------------------------------------------------------------------------------------------------------
+//
+// The checksum of everything behind it, the size of the zipped head, the head, the zipped blocks. In the head are the texts, for each shape
+// its names, how many bytes the values have, and the zipped size of each block.
+
+// So many bytes of the values are zipped together. A slow handheld needs a few milliseconds for them.
+constexpr size_t kBlock = 1 << 16;
+
+bool PackedWriter::work() {
+    const size_t begin = sizes_.size() * kBlock;
+    if (begin >= packed_->size) return false;
+    const std::vector<uint8_t> block = zip({packed_->bytes.get() + begin, std::min(kBlock, packed_->size - begin)}, Packing::kQuick);
+    blocks_.insert(blocks_.end(), block.begin(), block.end());
+    sizes_.push_back(block.size());
+    return true;
+}
+
+std::vector<uint8_t> PackedWriter::finish() const {
+    std::vector<uint8_t> head;
     const auto add_size = [&](size_t size) {
         uint8_t written[5];
-        bytes.insert(bytes.end(), written, write_size(written, static_cast<uint32_t>(size)));
+        head.insert(head.end(), written, write_size(written, static_cast<uint32_t>(size)));
     };
     const auto add_text = [&](std::string_view text) {
         add_size(text.size());
-        bytes.insert(bytes.end(), text.begin(), text.end());
+        head.insert(head.end(), text.begin(), text.end());
     };
-    add_size(packed->texts.size());
-    for (const Ref<Text>& text : packed->texts) add_text(*text);
-    add_size(packed->shapes.size());
-    for (const Shape* shape : packed->shapes) {
+    add_size(packed_->texts.size());
+    for (const Ref<Text>& text : packed_->texts) add_text(*text);
+    add_size(packed_->shapes.size());
+    for (const Shape* shape : packed_->shapes) {
         add_size(shape->size());
-        for (size_t place = 0; place < shape->size(); place++) add_text(memory.names.text(shape->name(place)));
+        for (size_t place = 0; place < shape->size(); place++) add_text(packed_->memory.names.text(shape->name(place)));
     }
-    add_size(packed->bytes.size());
-    bytes.insert(bytes.end(), packed->bytes.begin(), packed->bytes.end());
-    return bytes;
+    add_size(packed_->size);
+    for (const size_t size : sizes_) add_size(size);
+
+    head = zip(bytes_of(head), Packing::kQuick);
+    std::vector<uint8_t> file(4 + 5);
+    file.resize(static_cast<size_t>(write_size(file.data() + 4, static_cast<uint32_t>(head.size())) - file.data()));
+    file.insert(file.end(), head.begin(), head.end());
+    file.insert(file.end(), blocks_.begin(), blocks_.end());
+    const uint32_t checksum = crc32(bytes_of(file).part(4, file.size()));
+    memcpy(file.data(), &checksum, sizeof checksum);
+    return file;
 }
 
-bool read_packed(Memory& memory, Bytes bytes, Value& value) {
+namespace {
+
+// Reads the head of a file. What is behind its end counts as 0.
+struct HeadReader {
+    Bytes in;
     size_t at = 0;
-    const auto take_size = [&] {
+
+    uint32_t take_size() {
         uint32_t size = 0;
         for (int shift = 0; shift < 32; shift += 7) {
-            const uint32_t byte = bytes.u8(at++);  // 0 behind the end
+            const uint32_t byte = in.u8(at++);
             size |= (byte & 0x7F) << shift;
             if (byte < 0x80) break;
         }
         return size;
-    };
-    const auto take_text = [&]() -> std::string_view {
-        const size_t size = take_size();
-        const Bytes text = bytes.part(at, size);
-        at += size;
-        return {reinterpret_cast<const char*>(text.data), text.size};
-    };
-    const auto packed = std::make_shared<Packed>(memory);
-    for (uint32_t left = take_size(); left > 0 && at < bytes.size; left--) packed->texts.push_back(make_text(take_text()));
-    for (uint32_t left = take_size(); left > 0 && at < bytes.size; left--) {
-        Shape* shape = &memory.shapes.empty();
-        for (uint32_t names = take_size(); names > 0 && at < bytes.size; names--) shape = &memory.shapes.add(*shape, memory.names.number(take_text()));
-        packed->shapes.push_back(shape);
     }
-    const uint32_t size = take_size();
-    if (size == 0 || at > bytes.size || size != bytes.size - at) return false;
-    packed->bytes.assign(bytes.data + at, bytes.data + bytes.size);
-    value = Opener(packed, 0).take_value();
-    return true;
+    Bytes take_bytes(size_t size) {
+        const Bytes bytes = in.part(at, size);
+        at += size;
+        return bytes;
+    }
+    std::string_view take_text() {
+        const Bytes text = take_bytes(take_size());
+        return {reinterpret_cast<const char*>(text.data), text.size};
+    }
+    bool more() const { return at < in.size; }
+};
+
+}  // namespace
+
+PackedReader::PackedReader(Memory& memory, std::vector<uint8_t> file, size_t begin)
+    : file_(std::move(file)), packed_(std::make_shared<Packed>(memory)), good_(read_head(bytes_of(file_).part(begin, file_.size()))) {}
+
+bool PackedReader::read_head(Bytes all) {
+    if (all.size < 4 || crc32(all.part(4, all.size)) != all.u32(0)) return false;
+    HeadReader rest{all, 4};
+    std::vector<uint8_t> head;
+    if (!unzip(rest.take_bytes(rest.take_size()), head)) return false;
+    HeadReader in{bytes_of(head)};
+    Memory& memory = packed_->memory;
+    for (uint32_t left = in.take_size(); left > 0 && in.more(); left--) packed_->texts.push_back(make_text(in.take_text()));
+    for (uint32_t left = in.take_size(); left > 0 && in.more(); left--) {
+        Shape* shape = &memory.shapes.empty();
+        for (uint32_t names = in.take_size(); names > 0 && in.more(); names--) shape = &memory.shapes.add(*shape, memory.names.number(in.take_text()));
+        packed_->shapes.push_back(shape);
+    }
+    packed_->size = in.take_size();
+    packed_->bytes.reset(new uint8_t[packed_->size]);
+    while (in.more()) blocks_.push_back(rest.take_bytes(in.take_size()));
+    return packed_->size > 0 && blocks_.size() == (packed_->size - 1) / kBlock + 1 && rest.at == all.size;
 }
 
-Value Packer::open() {
-    packed_->bytes.assign(bytes_.get(), bytes_.get() + size_);
-    bytes_.reset();
-    size_ = room_ = 0;
-    return Opener(packed_, 0).take_value();
+bool PackedReader::work() {
+    if (!good_ || next_ == blocks_.size()) return false;
+    const size_t begin = next_ * kBlock, size = std::min(kBlock, packed_->size - begin);
+    std::vector<uint8_t> values;
+    good_ = unzip(blocks_[next_++], values, size);
+    if (good_) memcpy(packed_->bytes.get() + begin, values.data(), size);
+    return good_;
+}
+
+bool PackedReader::finish(Value& value) {
+    if (good_) value = Opener(packed_, 0).take_value();
+    return good_;
 }
 
 }  // namespace beyond

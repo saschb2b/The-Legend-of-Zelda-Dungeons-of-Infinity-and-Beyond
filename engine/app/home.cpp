@@ -1,14 +1,16 @@
 #include "app/home.h"
 
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "app/version.h"
 #include "core/log.h"
+#include "library/device_report.h"
 #include "library/ini.h"
 #include "system/app_folder.h"
-#include "system/platform.h"
+#include "system/device.h"
 #include "system/real_files.h"
 
 namespace beyond {
@@ -27,9 +29,13 @@ void Home::open(Options& options) {
     AppFolder folder = find_app_folder(options.data);
     std::string error;
     if (!make_folder(folder.path, error)) log_line("the folder %s cannot be made: %s", folder.path.c_str(), error.c_str());
-    log_ = open_to_write(folder.path + "/log.txt", error);
+    const std::string log = folder.path + "/log.txt";
+    log_ = open_to_write(log, error);
     log_file() = log_;
-    log_line("Dungeons of Infinity and Beyond %s, %s, in %s", version(), system_name().c_str(), folder.path.c_str());
+    if (log_) options.log = log;
+    const Device device = this_device();
+    log_line("Dungeons of Infinity and Beyond %s, %s%s%s, in %s", version(), device.system.c_str(), device.name.empty() ? "" : ", ", device.name.c_str(),
+             without_home(folder.path, home_folder()).c_str());
     if (options.saves.empty()) {
         bring_old_saves(folder, home_folder());
         options.saves = folder.saves;

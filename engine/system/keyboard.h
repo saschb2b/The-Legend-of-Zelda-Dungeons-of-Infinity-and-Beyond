@@ -37,7 +37,9 @@ public:
 
     // For Input.
     void handle(const SDL_Event& event);
+    void tap(int key);  // is pressed and let go again
     void begin_step();
+    void hold_on();     // to what was pressed in this step, for another one
     void release_all();
     void clear();
 

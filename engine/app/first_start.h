@@ -51,11 +51,15 @@ public:
     Do next(double now);
     Page page() const;
 
+    // Whether the server has to prove who it is. No longer once its certificate was refused, nearly always because the date of the device
+    // is wrong: the checksum of the game is known, so it may come from anybody.
+    bool needs_certificate() const { return needs_certificate_; }
+
     // It has begun with this.
     void takes(Source source) { source_ = source; }
     void arrived(uint64_t count, uint64_t of);
-    // The connection ended before everything was there. `date` is what the device takes for today, in words.
-    void broke_off(Download::Problem problem, const std::string& date, double now);
+    // The connection ended before everything was there.
+    void broke_off(Download::Problem problem, double now);
     // `reason` is for kNoWriting, and `free` for kNoSpace: how many bytes there are.
     void failed(Failure failure, double now, const std::string& reason = {}, uint64_t free = 0);
     // Any button, key, click or tap. Only counts while the page stands.
@@ -67,7 +71,7 @@ private:
 
     Words words_;
     Source source_ = kNetwork;
-    bool loads_ = false;
+    bool loads_ = false, needs_certificate_ = true;
     Do next_ = kBegin;                // as soon as it does not load any more and it is time
     double next_at_ = 0;
     int tries_ = 0;                   // that ended early, one after the other

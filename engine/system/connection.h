@@ -29,14 +29,15 @@ struct Download::Connection {
     Connection();
     ~Connection();  // ends at once, whatever it is doing
 
-    void start(const std::string& address, uint64_t from);
+    // Without `checked` the server's certificate does not matter.
+    void start(const std::string& address, uint64_t from, bool checked);
     // Copies at most so many of the bytes that have arrived. 0 if there are none at the moment. `answer` is complete before the first.
     size_t read(uint8_t* to, size_t most);
 
     Answer answer;
     bool ended = false;  // nothing comes any more, and read() has given everything
     Problem problem = Problem::kNone;  // when it has ended
-    bool proven = true;
+    bool proven = true;  // whether the certificate was looked at
 
     struct System;
     std::shared_ptr<System> system;

@@ -15,6 +15,7 @@
 #include <memory>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "core/bytes.h"
@@ -31,14 +32,16 @@ struct Packed {
     Packed& operator=(const Packed&) = delete;
 
     Memory& memory;
-    std::vector<uint8_t> bytes;    // the values one after the other, see packed.cpp
-    std::vector<Ref<Text>> texts;  // each different one once
-    std::vector<Shape*> shapes;    // of the structs
+    std::unique_ptr<uint8_t[]> bytes;  // `size` of them: the values one after the other, see packed.cpp
+    size_t size = 0;
+    std::vector<Ref<Text>> texts;      // each different one once
+    std::vector<Shape*> shapes;        // of the structs
 };
 
 class Packer {
 public:
-    explicit Packer(Memory& memory) : packed_(std::make_shared<Packed>(memory)) {}
+    // If there is room for all of the values from the start, nothing has to be moved while they come.
+    explicit Packer(Memory& memory, size_t room = 0) : packed_(std::make_shared<Packed>(memory)) { make_room(room); }
 
     void add_undefined();
     void add_bool(bool truth);
@@ -60,7 +63,7 @@ public:
 private:
     // Room for some bytes behind all others, which the caller fills.
     uint8_t* more(size_t size) {
-        if (size_ + size > room_) make_room(size);
+        if (size_ + size > room_) make_room((size_ + size) * 2 + 1000);
         uint8_t* const at = bytes_.get() + size_;
         size_ += size;
         return at;
@@ -68,7 +71,7 @@ private:
     template <typename T>
     void add_plain(uint8_t code, T number);
     void end(size_t start, uint8_t code, uint32_t count);
-    void make_room(size_t size);
+    void make_room(size_t room);
 
     std::unique_ptr<uint8_t[]> bytes_;  // `size_` of `room_` are in use
     size_t size_ = 0, room_ = 0;
@@ -88,12 +91,44 @@ private:
 // Gives a container its content, which begins at a place in the bytes.
 void fill(Container& container, const std::shared_ptr<const Packed>& packed, size_t place);
 
-// A packed value as bytes for a file, to have it again without what it was made of. There are none if it is small or if somebody has
-// looked into it already.
-std::vector<uint8_t> write_packed(const Value& value, const Memory& memory);
-// Makes the value of these bytes. They have to be exactly those that were written, so a checksum has to go with them, and the number of
-// their form too: it rises whenever they mean something else than before. False if some are missing.
-constexpr int kPackedForm = 2;
-bool read_packed(Memory& memory, Bytes bytes, Value& value);
+// Brings a packed value into a form for a file, so that nobody needs again what it was made of. That takes a while, so it goes step by step:
+//
+//     PackedWriter writer(memory.find_packed(value));
+//     while (writer.work()) {}
+//     std::vector<uint8_t> file = writer.finish();
+class PackedWriter {
+public:
+    // Not for nullptr, which find_packed gives if a value is small or if somebody has looked into it already.
+    explicit PackedWriter(std::shared_ptr<const Packed> packed) : packed_(std::move(packed)) {}
+    // Zips one block more. False if all are done.
+    bool work();
+    std::vector<uint8_t> finish() const;
+
+private:
+    std::shared_ptr<const Packed> packed_;
+    std::vector<uint8_t> blocks_;  // zipped, one behind the other
+    std::vector<size_t> sizes_;    // of each of them
+};
+
+// Makes the value of such a file, which begins at a place in these bytes. That goes step by step as well.
+class PackedReader {
+public:
+    PackedReader(Memory& memory, std::vector<uint8_t> file, size_t begin);
+    // Unzips one block more. False if all are done, or if anything is wrong with the file.
+    bool work();
+    // To be asked when that is so. False if something was wrong.
+    bool finish(Value& value);
+
+private:
+    bool read_head(Bytes all);
+    std::vector<uint8_t> file_;
+    std::vector<Bytes> blocks_;  // zipped, in the file
+    size_t next_ = 0;            // of the blocks
+    std::shared_ptr<Packed> packed_;
+    bool good_;
+};
+
+// The number of the form in which values are packed and written. It rises whenever a file means something else than before.
+constexpr int kPackedForm = 3;
 
 }  // namespace beyond

@@ -1,6 +1,8 @@
 package io.github.saschb2b.beyond;
 
+import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.DisplayCutout;
@@ -10,6 +12,16 @@ import org.libsdl.app.SDLActivity;
 /** The only activity of the app: SDL's, with what the program asks the phone for. Everything that is public here is called from C++. */
 public final class GameActivity extends SDLActivity {
     @Override protected String[] getLibraries() { return new String[]{"SDL2", "main"}; }
+
+    /** What the program is started with: the words of <meta-data android:name="arguments" android:value="…"/> in the manifest's application. */
+    @Override protected String[] getArguments() {
+        String words = null;
+        try {
+            Bundle data = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
+            if (data != null) words = data.getString("arguments");
+        } catch (PackageManager.NameNotFoundException impossible) { } // it is this app
+        return words == null || words.trim().isEmpty() ? new String[0] : words.trim().split("\\s+");
+    }
 
     /** How many pixels of each edge a notch or round corners cover: left, top, right, bottom. */
     public int[] safeInsets() {
@@ -34,8 +46,8 @@ public final class GameActivity extends SDLActivity {
         } else motor.vibrate(duration);
     }
 
-    /** Begins to load an address, from this byte on. */
-    public Download load(String address, long from) { return new Download(address, from); }
+    /** Begins to load an address, from this byte on. Without `checked` the server need not prove who it is. */
+    public Download load(String address, long from, boolean checked) { return new Download(address, from, checked); }
 
     @Override protected void onPause() {
         pulse(0);

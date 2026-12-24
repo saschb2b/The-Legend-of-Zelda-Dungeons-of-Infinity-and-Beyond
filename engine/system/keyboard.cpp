@@ -17,7 +17,7 @@ struct Place {
 constexpr Place kPlaces[] = {
     {SDL_SCANCODE_BACKSPACE, 8}, {SDL_SCANCODE_TAB, 9}, {SDL_SCANCODE_CLEAR, 12}, {SDL_SCANCODE_RETURN, 13},
     {SDL_SCANCODE_KP_ENTER, 13}, {SDL_SCANCODE_RETURN2, 13}, {SDL_SCANCODE_PAUSE, 19}, {SDL_SCANCODE_CAPSLOCK, 20},
-    {SDL_SCANCODE_ESCAPE, 27}, {SDL_SCANCODE_AC_BACK, 27}, {SDL_SCANCODE_SPACE, 32}, {SDL_SCANCODE_PAGEUP, 33},
+    {SDL_SCANCODE_ESCAPE, 27}, {SDL_SCANCODE_SPACE, 32}, {SDL_SCANCODE_PAGEUP, 33},
     {SDL_SCANCODE_PAGEDOWN, 34}, {SDL_SCANCODE_END, 35}, {SDL_SCANCODE_HOME, 36}, {SDL_SCANCODE_LEFT, 37},
     {SDL_SCANCODE_UP, 38}, {SDL_SCANCODE_RIGHT, 39}, {SDL_SCANCODE_DOWN, 40}, {SDL_SCANCODE_PRINTSCREEN, 44},
     {SDL_SCANCODE_INSERT, 45}, {SDL_SCANCODE_DELETE, 46}, {SDL_SCANCODE_HELP, 47}, {SDL_SCANCODE_LGUI, 91},
@@ -106,6 +106,11 @@ void Keyboard::handle(const SDL_Event& event) {
     }
 }
 
+void Keyboard::tap(int key) {
+    keys_[key].tap();
+    last_key_ = key;
+}
+
 void Keyboard::type(const std::string& text) {
     if (text.empty()) return;
     coming_ += text;
@@ -120,8 +125,12 @@ void Keyboard::begin_step() {
     coming_.clear();
 }
 
+void Keyboard::hold_on() {
+    for (Press& key : keys_) key.hold_on();
+}
+
 void Keyboard::release_all() {
-    for (Press& key : keys_) key.set(false);
+    for (Press& key : keys_) key.let_go();
 }
 
 void Keyboard::clear() {

@@ -48,10 +48,7 @@ bool Arrival::work(double seconds) {
     const double end = Clock::now() + seconds;
     switch (start_.next(Clock::now())) {
         case FirstStart::kBegin: begin(); break;
-        case FirstStart::kContinue:
-            download_.start(request_.address, setup_->received());
-            loads_ = true;
-            break;
+        case FirstStart::kContinue: load(setup_->received()); break;
         case FirstStart::kNothing: break;
     }
     while (loads_ && Clock::now() < end && take()) {
@@ -88,8 +85,13 @@ void Arrival::begin() {
     start_.takes(package_.empty() ? FirstStart::kNetwork : FirstStart::kFile);
     setup_.emplace(request_.original);
     if (!setup_->start(request_.folder, error)) return fail(error);
-    if (package_.empty()) download_.start(request_.address);
-    else if (!file_.open(package_)) return fail(package_ + " cannot be read");
+    if (package_.empty()) return load(0);
+    if (!file_.open(package_)) return fail(package_ + " cannot be read");
+    loads_ = true;
+}
+
+void Arrival::load(uint64_t from) {
+    download_.start(request_.address, from, start_.needs_certificate() ? Download::Proof::kCertificate : Download::Proof::kChecksum);
     loads_ = true;
 }
 
@@ -117,7 +119,10 @@ bool Arrival::take() {
         finish();
     } else if (ended) {
         loads_ = false;
-        start_.broke_off(problem, today(), Clock::now());
+        if (problem == Download::Problem::kCertificate) {
+            log_line("The certificate of the server is not valid on this device, which says that it is %s. The checksum of the file is enough.", today().c_str());
+        }
+        start_.broke_off(problem, Clock::now());
     }
     return loads_ && bytes.size > 0;
 }

@@ -30,25 +30,31 @@ namespace {
 
 using Problem = Download::Problem;
 
-// The programs in the order in which they are tried. The two called wget understand different things.
-enum Loader { kCurl, kWget, kBusyBoxWget, kLoaders };
+// The programs in the order in which they are tried. Those called wget understand different things.
+enum Loader { kCurl, kWget, kBusyBoxWget, kOldBusyBoxWget, kLoaders };
+constexpr bool is_small(Loader loader) { return loader >= kBusyBoxWget; }
 
 constexpr double kPatience = 30;  // seconds without a byte until nobody answers any more
 constexpr int kNotStarted = 127;  // what a child ends with that could not become the other program, or that lacks a library
 
-std::vector<std::string> command_of(Loader loader, const std::string& address, uint64_t from) {
+std::vector<std::string> command_of(Loader loader, const std::string& address, uint64_t from, bool checked) {
     const std::string place = std::to_string(from), patience = std::to_string(static_cast<int>(kPatience));
     if (loader == kCurl) {  // writes what the server says in front of the bytes
         std::vector<std::string> command = {"curl", "--disable", "--silent", "--show-error", "--globoff", "--include", "--location",
                                             "--suppress-connect-headers", "--max-redirs", "8", "--proto-redir", "=https",
                                             "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", patience, "--url", address};
         if (from > 0) command.insert(command.end(), {"--range", place + "-"});
+        if (!checked) command.push_back("--insecure");
         return command;
     }
-    // Both write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash.
-    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", address};
-    return {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8", "--timeout=" + patience,
-            "--start-pos=" + place, address};
+    // The others write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash. Many of
+    // them take any certificate, and not all of them say so. So none ever counts as a proof, and those that look at it need not.
+    if (loader == kOldBusyBoxWget) return {"wget", "-S", "-O", "-", address};
+    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", "--no-check-certificate", address};
+    std::vector<std::string> command = {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8",
+                                        "--timeout=" + patience, "--start-pos=" + place, address};
+    if (!checked) command.push_back("--no-check-certificate");
+    return command;
 }
 
 bool say(const std::string& messages, const char* text) { return messages.find(text) != std::string::npos; }
@@ -111,6 +117,7 @@ struct Download::Connection::System {
 
     std::string address;
     uint64_t from = 0;
+    bool checked = true;
     int attempt = -1;  // two for each loader: without and with the environment's libraries
     pid_t child = 0;
     int code = 0;                   // of its end
@@ -145,7 +152,7 @@ bool Download::Connection::System::try_next(Answer& said) {
     attempt += has_libraries || attempt % 2 != 0 ? 1 : 2;
     if (attempt >= kLoaders * 2) return false;
     reads_head = loader() == kCurl;
-    return run(command_of(loader(), address, from), attempt % 2 == 1);
+    return run(command_of(loader(), address, from, checked), attempt % 2 == 1);
 }
 
 bool Download::Connection::System::run(std::vector<std::string> command, bool with_libraries) {
@@ -200,7 +207,7 @@ void Download::Connection::System::look_after_child() {
 // The others have their own patience.
 void Download::Connection::System::end_silence(size_t count) {
     if (count > 0) silent_since = Clock::now();
-    if (loader() != kBusyBoxWget || child <= 0 || Clock::now() - silent_since < kPatience) return;
+    if (!is_small(loader()) || child <= 0 || Clock::now() - silent_since < kPatience) return;
     end_child();
     code = 1;
 }
@@ -252,9 +259,10 @@ void Download::Connection::System::read_messages(Answer& said) {
 Download::Connection::Connection() : system(std::make_shared<System>()) {}
 Download::Connection::~Connection() = default;
 
-void Download::Connection::start(const std::string& address, uint64_t from) {
+void Download::Connection::start(const std::string& address, uint64_t from, bool checked) {
     system->address = address;
     system->from = from;
+    system->checked = checked;
     if (system->try_next(answer)) return;
     ended = true;
     problem = Problem::kNoWay;
@@ -269,7 +277,7 @@ size_t Download::Connection::read(uint8_t* to, size_t most) {
     own.read_messages(answer);  // last, because everything that was said before the bytes is there now
     // This one leaves out what comes before `from` by itself if the server does not.
     if (own.loader() == kWget && answer.status == 200) answer.first = own.from;
-    proven = own.loader() != kBusyBoxWget;  // many of these take any certificate, and not all of them say so
+    if (is_small(own.loader())) proven = false;
     own.end_silence(count);
     if (count > 0 || own.child > 0) return count;
 

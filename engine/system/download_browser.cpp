@@ -68,7 +68,10 @@ Download::Connection::~Connection() {
     if (system->number >= 0) leave_download(system->number);
 }
 
-void Download::Connection::start(const std::string& address, uint64_t from) { system->number = begin_download(address.c_str(), static_cast<double>(from)); }
+// The browser always looks at the certificate.
+void Download::Connection::start(const std::string& address, uint64_t from, bool) {
+    system->number = begin_download(address.c_str(), static_cast<double>(from));
+}
 
 size_t Download::Connection::read(uint8_t* to, size_t most) {
     if (ended) return 0;

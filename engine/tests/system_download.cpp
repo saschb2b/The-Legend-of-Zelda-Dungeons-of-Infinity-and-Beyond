@@ -1,6 +1,6 @@
 // Tries what is known of a server's answer without a network. With an address it loads that and says how it went, for tests/network.py.
 //
-//   test_system_download ADDRESS [FROM [SECONDS]]     SECONDS to wait before the first byte is taken
+//   test_system_download ADDRESS [FROM [SECONDS [any]]]     SECONDS to wait before the first byte is taken. `any` takes any certificate
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
@@ -67,9 +67,9 @@ double now() { return static_cast<double>(SDL_GetPerformanceCounter()) / static_
 
 // Loads an address as a game would: a look at it in every frame.
 struct Loading {
-    Loading(const char* address, uint64_t from, double wait) {
+    Loading(const char* address, uint64_t from, double wait, Download::Proof proof) {
         const double before = now();
-        download.start(address, from);
+        download.start(address, from, proof);
         starting = now() - before;
         first = now() + wait;
     }
@@ -106,7 +106,8 @@ struct Loading {
 
 int main(int count, char** arguments) {
     if (count > 1) {
-        static Loading loading(arguments[1], count > 2 ? strtoull(arguments[2], nullptr, 10) : 0, count > 3 ? atof(arguments[3]) : 0);
+        static Loading loading(arguments[1], count > 2 ? strtoull(arguments[2], nullptr, 10) : 0, count > 3 ? atof(arguments[3]) : 0,
+                               count > 4 ? Download::Proof::kChecksum : Download::Proof::kCertificate);
         return run(loading);
     }
     check_addresses();

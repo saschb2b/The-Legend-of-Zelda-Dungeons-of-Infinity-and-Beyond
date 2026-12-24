@@ -184,6 +184,10 @@ void check_unknown_joysticks(Program& program) {
     Device& device = const_cast<Device&>(joystick);
     constexpr std::pair<int, int> kButtons[] = {{0, 32769}, {1, 32770}, {4, 32773}, {6, 32775},
                                                 {7, 32776}, {8, 32777}, {9, 32778}, {11, 32780}};
+    device.button(0, true);  // the first press on another device lasts for two steps, see system_input.cpp
+    for (int i = 0; i < 2; i++) program.step();
+    device.button(0, false);
+    program.step();
     for (const auto [button, number] : kButtons) {
         device.button(button, true);
         program.step();

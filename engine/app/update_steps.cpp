@@ -22,7 +22,9 @@ void UpdateSteps::change(const char* state, std::string message) {
 
 void UpdateSteps::ask(std::string_view action) {
     const std::string& now = state_.state;
-    if (action == "check" && now != "checking" && now != "downloading" && now != "ready") {
+    if (action == "check" && platform_.way == Way::kLauncher) {
+        change("elsewhere", "RecompLauncher keeps this game up to date.");
+    } else if (action == "check" && now != "checking" && now != "downloading" && now != "ready") {
         state_ = {};
         change("checking", "Looking for a new version...");
         next_ = kLoadList;
@@ -69,6 +71,7 @@ void UpdateSteps::listed(std::string_view json) {
             case Way::kReplaces: return change("available");
             case Way::kOpensPage: return change("available", "Its page opens in your browser.");
             case Way::kReloads: return change("current", "Version " + number + " is there. Reload this page to play it.");
+            case Way::kLauncher: return;
         }
     }
     change("current", "You have the newest version.");

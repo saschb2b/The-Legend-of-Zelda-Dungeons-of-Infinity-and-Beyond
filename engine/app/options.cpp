@@ -34,6 +34,7 @@ const char* const kHelp =
     "  --touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]\n"
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
+    "  --turn N,N,...          turn that phone before these steps\n"
     "  --fingers DOWN:X:Y:UP,...\n"
     "                          a finger lies on this pixel from step DOWN until before step UP\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
@@ -119,11 +120,11 @@ bool read_presses(std::string_view text, Options& options) {
     return true;
 }
 
-bool read_shots(std::string_view text, Options& options) {
+bool read_steps(std::string_view text, std::vector<int64_t>& steps) {
     while (!text.empty()) {
         int64_t step = 0;
         if (!read_whole(cut(text, ','), step) || step < 0) return false;
-        options.shots.push_back(step);
+        steps.push_back(step);
     }
     return true;
 }
@@ -175,7 +176,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
         {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
-        {"--shots", "numbers of steps with commas in between", read_shots},
+        {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
+        {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
         {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
         {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},
