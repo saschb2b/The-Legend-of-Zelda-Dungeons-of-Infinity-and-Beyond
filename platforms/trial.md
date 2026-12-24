@@ -44,20 +44,20 @@ The browser has no such way.
    `scp Beyond-Trial-Handheld.zip root@DEVICE:/storage/roms/ports/`, then `ssh root@DEVICE "cd /storage/roms/ports && unzip -o Beyond-Trial-Handheld.zip && rm Beyond-Trial-Handheld.zip"`
 2. Refresh the game list and start **Beyond Trial** from Ports.
 3. Play, and leave the game through its menu.
-4. Fetch `ports/beyond-trial/log.txt`, and `log-before.txt`, the log of the start before. If the trial does not start, it says why there.
+4. Fetch `log.txt` and `log-before.txt` from `ports/beyond-trial/`. If the trial does not start, it says why there.
 
 To go on with an adventure of the installed game, copy what is in `zeldadoi-beyond/savedata/` into `beyond-trial/savedata/` before you start. The trial only changes this copy.
 
 ## Windows
 
 1. Unpack `Beyond-Trial-Windows.zip` anywhere and open `Beyond Trial\Beyond Trial.exe`. Windows does not know the trial: *More info > Run anyway*.
-2. Play. Everything stays in this folder, `log.txt` too.
+2. Play. Everything stays in this folder, `log.txt` and `log-before.txt` too.
 3. For the times of each part, start it from a command prompt in this folder: `"Beyond Trial.exe" --time`
 
 ## Linux and Steam Deck
 
 1. Unpack `Beyond-Trial-Linux.zip` anywhere and open `Beyond Trial/Beyond Trial`.
-2. Play. Everything stays in this folder, `log.txt` too.
+2. Play. Everything stays in this folder, `log.txt` and `log-before.txt` too.
 3. For the times of each part, start it from a terminal in this folder: `./"Beyond Trial" --time`
 
 ## Browser
@@ -85,6 +85,6 @@ Without a network between the two, an Android phone at a USB cable works too: `a
 
 ## What to send back
 
-The text of the log, and a sentence for each point above that is not as it should be, best with a picture or a short film. The log has the version, the device with its graphics chip and display, how fast each place was, which quality the view had and when it changed. If there is no log, take a photo of `Options > About`.
+`log.txt`, and `log-before.txt`, which is the log of the start before. On a phone **Beyond Trial log** hands over what is needed of both, and `Copy` in `Options > About` does so everywhere but on handhelds. They have the version, the device with its graphics chip and display, how fast each place was, which quality the view had and when it changed. If there is no log, take a photo of `Options > About`.
 
-If the trial has ended by itself and you have started it again since, the log says so, and what the start before had to say is in `log-before.txt` beside it. On a phone **Beyond Trial log** brings both, and so does `Copy` in `Options > About`.
+A sentence for each point above that is not as it should be, best with a picture or a short film. If the trial ended in the middle of the game, say whether it did so by itself or you ended it from outside, with two buttons of the handheld for example. The logs do not tell one from the other.
