@@ -102,7 +102,8 @@ uniform vec4 OnKept, OnThrown;
 vec4 kept_on(vec2 at, float second) { return texture2D(Kept, OnKept.xy + vec2(second * 0.5, 0.0) + at * OnKept.zw); }
 vec4 thrown_on(vec2 at) { return texture2D(Thrown, OnThrown.xy + at * OnThrown.zw); }
 #endif
-uniform vec4 Between;       // 1 between walls, how much light gets into a corner, how much is thrown back, and how much a lamp's shadow takes of that from above
+uniform vec4 Between;       // 0 without walls, or how much more light from everywhere they have than floors, how much gets into a corner, how much is
+                            // thrown back, and how much a lamp's shadow takes of that from above
 void see_walls(vec2 on, float high) {
     if (Between.x <= 0.0) return;
     kept_first = kept_on(on, 0.0);
@@ -111,24 +112,29 @@ void see_walls(vec2 on, float high) {
     // Close to the floor there is more of what comes back from it, and further up more of all other light.
     thrown.rgb *= Between.z * exp2(high * -0.06);
     thrown.a = mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, smoothstep(0.30, 0.92, thrown.a));
+    raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
 }
 )";
 
 // The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all
 // light through. Of what lies in the corners of a room only the mean is known.
 constexpr const char* kKeptAtCorners = R"(
+uniform vec4 Between;       // as above
 #ifdef CORNERS_READ
 uniform sampler2D Kept;
 uniform vec4 OnKept;
-uniform vec4 Between;       // as above
 float see_walls(vec2 at, float high) {
     if (Between.x <= 0.0) return 1.0;
     kept_first = texture2DLod(Kept, OnKept.xy + at * OnKept.zw, 0.0);
     kept_second = texture2DLod(Kept, OnKept.xy + vec2(0.5, 0.0) + at * OnKept.zw, 0.0);
+    raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
     return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, 0.35);
 }
 #else
-float see_walls(vec2 at, float high) { return 1.0; }
+float see_walls(vec2 at, float high) {
+    if (Between.x > 0.0) raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
+    return 1.0;
+}
 #endif
 )";
 

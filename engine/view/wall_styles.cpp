@@ -11,22 +11,22 @@ namespace {
 using Course = WallCourse;
 
 // Shape, edges, corners, joints, bulge, uneven, broken, varied, stands
-constexpr StoneCut kFlat{StoneCut::kHewn, 1.8, 0.8, 1.2, 0.3, 0.8, 0.08, 0.5, 0.8}, kRound{StoneCut::kHewn, 2.6, 2.0, 1.9, 1.0, 1.2, 0, 0.55, 1.8},
-    kRough{StoneCut::kSplit, 2.0, 1.5, 2.0, 1.3, 1.9, 0, 0.55, 1.6},
-    kSmall{StoneCut::kHewn, 1.2, 0.5, 0.9, 0, 0.6, 0.12, 0.5, 1.2};
+constexpr StoneCut kWorn{StoneCut::kHewn, 1.6, 0.8, 1.1, 0.4, 0.5, 0.08, 0.06, 0.4, 0.14}, kSwollen{StoneCut::kHewn, 3.0, 1.2, 1.3, 1.9, 0.8, 0, 0.14, 0.7, 0.16, false, 0.85},
+    kLump{StoneCut::kHewn, 2.8, 2.0, 1.6, 1.8, 1.5, 0, 0.42, 1.2, 0.32, false, 0.45, true}, kCrag{StoneCut::kHewn, 2.2, 1.8, 1.2, 0.9, 1.5, 0.12, 0.48, 1.0, 0.26};
 // Those that the game has drawn smooth, and what hangs
 constexpr StoneCut kSleek{StoneCut::kHewn, 0.8, 0, 0.12, 0, 0.04, 0, 0.02, 0, 0.08}, kBand{StoneCut::kHewn, 0.7, 0, 0, 0, 0, 0, 0, 0, 0, true}, kRow{StoneCut::kBrick, 0, 0, 0, 0, 0, 0, 0.05, 0.3, 0.22}, kWave{StoneCut::kScale, 0, 0, 0, 1.4, 0, 0, 0, 0, 0, true},
     kCracked{StoneCut::kHewn, 1.2, 0.5, 0.9, 0, 0.35, 0.18, 0.10, 0.6}, kNotched{StoneCut::kHewn, 0.8, 0.5, 0.8, 0, 0.16, 0.08, 0, 0.2, 0.12}, kEye{StoneCut::kEyed, 0, 0, 0, 0, 0, 0.10, 0, 0, 0.12},
-    kDrape{StoneCut::kFold, 0, 0, 0, 2.2, 0, 0, 0.10, 0, 0, true}, kSpine{StoneCut::kThorn, 0, 0, 0, 2.2, 0, 0, 0.55, 0, 0, true};
+    kDrape{StoneCut::kFold, 0, 0, 0, 2.2, 0, 0, 0.10, 0, 0, true}, kSpine{StoneCut::kThorn, 0, 0, 0, 2.2, 0, 0, 0.55, 0, 0, true}, kPeak{StoneCut::kPeaked, 0, 0, 0, 0, 0, 0, 0.10};
 
 // --- Walls that rise from a floor ------------------------------------------------------------------------------------
 
-// Round stones, large ones over small ones
+// Two rows of large round stones between a plain foot and a pale ledge
 constexpr Course kBoulders[] = {
-    {0.00, 0.14, 20, kFlat, 2, 2, 0.8, 0.70},
-    {0.14, 0.44, 15, kRound, 2, 2, 0.2, 0.60, true},
-    {0.44, 0.86, 17, kRound, 2, 2, 0.2, 0.60},
-    {0.86, 1.00, 19, kFlat, 3, 3, 1.2, 0.85, true},
+    {0.000, 0.125, 16, kWorn, 2, 3, 1.8, 0.70},
+    {0.125, 0.415, 16, kSwollen, 3, 4, 1.0, 0.55, true},
+    {0.415, 0.800, 16, kSwollen, 3, 4, 0.5, 0.45},
+    {0.800, 1.000, 16, kWorn, 3, 4, 2.2, 0.60, false, 0, 0.60},
+    {1.000, 1.000, 16, kWorn, 3, 3, 0.2, 0.85, false, 0, 0.60},
 };
 // Long smooth blocks in three steps, a groove, and a pale ledge on top
 constexpr Course kLedges[] = {
@@ -56,11 +56,21 @@ constexpr Course kEyes[] = {
     {0.915, 1.000, 16, kNotched, 4, 4, 2.0, 0.60, false, 0, 0.7575},
     {1.000, 1.000, 16, kNotched, 3, 3, 0.2, 0.85, false, 0, 0.7575},
 };
-// Rock that was split and never hewn
-constexpr Course kRock[] = {
-    {0.00, 0.30, 13, kRough, 1, 2, 0.6, 0.55},
-    {0.30, 0.64, 15, kRough, 2, 3, 0.2, 0.55, true},
-    {0.64, 1.00, 16, kRough, 2, 3, 0.4, 0.60},
+// Two rows of small rocks, and over them large ones that get narrow towards their lower ends. The light lies on their upper faces.
+constexpr Course kPeaks[] = {
+    {0.000, 0.210, 8, kLump, 2, 3, 1.2, 0.30},
+    {0.210, 0.430, 8, kLump, 3, 4, 0.8, 0.30, true},
+    {0.430, 1.000, 16, kBand, 0, 0, -0.4, 0.00},
+    {0.430, 1.000, 16, kPeak, 1, 1, 0.0, 0.00},
+    {1.000, 1.000, 16, kWorn, 3, 3, 0.2, 0.85},
+};
+// Upright lumps of rock between small ones and a band of pale stone
+constexpr Course kLumps[] = {
+    {0.000, 0.200, 7, kLump, 1, 2, 1.2, 0.30},
+    {0.200, 0.660, 5.4, kLump, 2, 3, 0.8, 0.22, true},
+    {0.660, 0.800, 16, kBand, 0, 0, -0.8, 0.00},
+    {0.800, 1.000, 11, kCrag, 4, 4, 1.0, 0.60},
+    {1.000, 1.000, 13, kCrag, 4, 4, 0.2, 0.85},
 };
 // Smooth blocks below a crown that breaks up into thorns
 constexpr Course kThorns[] = {
@@ -74,40 +84,27 @@ constexpr Course kThorns[] = {
 
 // --- Those around a lower floor --------------------------------------------------------------------------------------
 
-constexpr Course kBricks[] = {
-    {0.00, 0.34, 15, kSmall, 1, 1, 0.4, 0.55},
-    {0.34, 0.67, 13, kSmall, 1, 1, 0.0, 0.55, true},
-    {0.67, 1.00, 16, kSmall, 1, 1, 0.2, 0.55},
-};
-// Many rows of small ones
+// Many rows of small bricks
 constexpr Course kRows[] = {
     {0.00, 0.17, 8, kRow, 1, 1, 0.3, 0.35}, {0.17, 0.33, 8, kRow, 1, 1, 0.1, 0.35, true}, {0.33, 0.50, 8, kRow, 1, 1, 0.0, 0.35},
     {0.50, 0.67, 8, kRow, 1, 1, 0.0, 0.35, true}, {0.67, 0.83, 8, kRow, 1, 1, 0.0, 0.35}, {0.83, 1.00, 8, kRow, 1, 1, 0.0, 0.35, true},
 };
-constexpr Course kRubble[] = {
-    {0.00, 0.36, 12, kRough, 1, 2, 0.4, 0.5},
-    {0.36, 0.68, 14, kRough, 1, 2, 0.0, 0.5, true},
-    {0.68, 1.00, 13, kRough, 2, 3, 0.2, 0.5},
+// Pebbles that get smaller and darker towards its foot
+constexpr Course kPebbles[] = {
+    {0.00, 0.20, 7, kLump, 1, 1, 0.9, 0.20},
+    {0.20, 0.42, 8, kLump, 1, 2, 0.5, 0.20, true},
+    {0.42, 0.68, 8, kLump, 2, 3, 0.2, 0.20},
+    {0.68, 1.00, 9, kLump, 3, 4, 0.0, 0.25, true},
 };
 
 // --- And those south of a floor, like steps --------------------------------------------------------------------------
 
-constexpr Course kWornSteps[] = {
-    {0.00, 0.34, 17, kFlat, 2, 2, 0.4, 0.80},
-    {0.34, 0.67, 15, kFlat, 2, 2, 0.0, 0.80, true},
-    {0.67, 1.00, 19, kFlat, 3, 3, 0.0, 0.80},
-};
 // The crown has more of them than of a high wall, because one looks down on it.
 constexpr Course kEyedSteps[] = {
     {0.00, 0.16, 16, kCracked, 1, 1, 0.8, 0.70},
     {0.16, 0.44, 16, kCracked, 2, 2, 0.2, 0.60, true},
     {0.44, 1.00, 16, kEye, 1, 2, 0.4, 0.00},
     {1.00, 1.00, 16, kNotched, 3, 3, 0.2, 0.85, false, 0, 0.72},
-};
-constexpr Course kRockSteps[] = {
-    {0.00, 0.34, 13, kRough, 1, 2, 0.4, 0.75},
-    {0.34, 0.67, 15, kRough, 2, 2, 0.0, 0.75, true},
-    {0.67, 1.00, 16, kRough, 2, 3, 0.0, 0.75},
 };
 
 template <size_t kCount>
@@ -116,59 +113,64 @@ constexpr WallStyle all_of(const Course (&courses)[kCount]) { return {courses, s
 struct Styles { WallStyle lower, upper, low; };
 constexpr Styles kEyedWalls{all_of(kRows), all_of(kEyes), all_of(kEyedSteps)};
 constexpr Styles kLedgedWalls{all_of(kRows), all_of(kLedges), all_of(kLedges)};
-// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress
-constexpr Styles kStyles[kFloorKinds] = {
+// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress and the way to the last enemy
+constexpr Styles kStyles[kWallKinds] = {
     kLedgedWalls, kLedgedWalls, kLedgedWalls,
-    {all_of(kRubble), all_of(kBoulders), all_of(kWornSteps)},
+    {all_of(kPebbles), all_of(kBoulders), all_of(kBoulders)},
     kEyedWalls,
     {},
-    {all_of(kBricks), all_of(kBoulders), all_of(kWornSteps)},
+    {all_of(kRows), all_of(kBoulders), all_of(kBoulders)},
     kEyedWalls,
     {all_of(kRows), all_of(kDrapes), all_of(kDrapes)},
-    {},
-    {all_of(kRubble), all_of(kRock), all_of(kRockSteps)},
+    {all_of(kPebbles), all_of(kLumps), all_of(kLumps)},
+    {all_of(kPebbles), all_of(kPeaks), all_of(kPeaks)},
     {all_of(kRows), all_of(kThorns), all_of(kThorns)},
+    kLedgedWalls,
 };
+static_assert(kLastWalls == kFloorKinds, "it comes after all of theirs");
 
 // --- Tones -----------------------------------------------------------------------------------------------------------
 
 using Tones = TonePlace[kTones];
-constexpr Tones kOfLedges = {{8, 3}, {8, 4}, {8, 6}, {8, 2}, {8, 0}}, kOfBoulders = {{8, 4}, {8, 3}, {8, 3}, {8, 21}, {8, 0}},
+constexpr Tones kOfLedges = {{8, 3}, {8, 4}, {8, 6}, {8, 2}, {8, 0}}, kOfBoulders = {{8, 4}, {8, 3}, {8, 3}, {8, 21}, {8, 0}}, kOfSandstone = {{10, 12}, {10, 12}, {8, 3}, {8, 21}, {8, 0}},
     kOfEyes = {{8, 9}, {4, 18}, {1, 8}, {6, 4}, {2, 0}}, kOfDrapes = {{8, 20}, {3, 22}, {8, 10}, {4, 0}, {0, 0}},
     kOfRock = {{0, 14}, {1, 12}, {5, 10}, {0, 18}, {7, 1}}, kOfThorns = {{8, 20}, {3, 18}, {3, 15}, {8, 0}, {0, 1}},
-    kOfBricks = {{8, 3}, {3, 4}, {3, 4}, {3, 4}, {3, 4}}, kOfRubble = {{8, 22}, {0, 8}, {1, 12}, {6, 3}, {6, 3}};
+    kOfLumps = {{8, 6}, {1, 15}, {12, 15}, {12, 13}, {7, 2}}, kOfBricks = {{8, 3}, {3, 4}, {3, 4}, {3, 4}, {3, 4}}, kOfPebbles = {{8, 22}, {0, 8}, {1, 12}, {6, 3}, {3, 4}};
 
 const Tones& tones_of(int kind, bool lower) {
     switch (kind) {
-        case 3: case 6: return lower && kind == 3 ? kOfRubble : lower ? kOfBricks : kOfBoulders;
+        case 3: return lower ? kOfPebbles : kOfBoulders;
+        case 6: return lower ? kOfBricks : kOfSandstone;
         case 4: case 7: return lower ? kOfBricks : kOfEyes;
-        case 5: case 10: return lower ? kOfRubble : kOfRock;
+        case 5: case 10: return lower ? kOfPebbles : kOfRock;
         case 8: return lower ? kOfBricks : kOfDrapes;
+        case 9: return lower ? kOfPebbles : kOfLumps;
         case 11: return lower ? kOfBricks : kOfThorns;
         default: return lower ? kOfBricks : kOfLedges;
     }
 }
 
-constexpr uint32_t kColours[kFloorKinds][kTones] = {
+constexpr uint32_t kColours[kWallKinds][kTones] = {
     {0x292910, 0x524A21, 0x847329, 0xAD9C6B, 0xEFD6A5}, {0x181828, 0x383058, 0x504878, 0x706890, 0xA098C0}, {0x202020, 0x404048, 0x505060, 0x787888, 0xB8B8C8},
     {0x181818, 0x303830, 0x686868, 0x909090, 0xC8C8C8}, {0x181828, 0x383058, 0x504878, 0x706890, 0xA098C0}, {0x202020, 0x303830, 0x605030, 0x907850, 0xC0B088},
-    {0x181818, 0x5A314A, 0x7B5A52, 0xA58C6B, 0xCEBD94}, {0x181818, 0x305030, 0x407048, 0x80A870, 0xC8D0A0}, {0x1C2260, 0x2F37A5, 0x4850D0, 0x6F79DB, 0x9098E4},
-    {0x171717, 0x423021, 0x635142, 0xAD8A6B, 0x9C9A9C}, {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C}, {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C},
+    {0x5A314A, 0x5A314A, 0x7B5A52, 0xA58C6B, 0xCEBD94}, {0x181818, 0x305030, 0x407048, 0x80A870, 0xC8D0A0}, {0x1C2260, 0x2F37A5, 0x4850D0, 0x6F79DB, 0x9098E4},
+    {0x171717, 0x423021, 0x524131, 0xAD8A6B, 0x9C9A9C}, {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C}, {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C},
+    {0x171717, 0x292829, 0x525152, 0x636163, 0x9C9A9C},
 };
 
-// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress: dirt, moss, rust, dust, slime, sand,
-// moss, algae, and the glow in the cracks of the last rock
-constexpr WallGrowth kGrowths[kFloorKinds] = {
-    {0.95f, 0.85f, 0.62f, 0.35f}, {0.80f, 1.14f, 0.59f, 0.80f}, {1.32f, 0.91f, 0.57f, 0.40f}, {1.38f, 1.32f, 1.14f, 0.45f}, {0.78f, 1.19f, 0.52f, 0.80f}, {},
-    {1.90f, 1.45f, 0.73f, 0.90f}, {1.02f, 1.21f, 0.66f, 1.00f}, {0.50f, 1.10f, 1.00f, 0.35f}, {}, {3.00f, 0.90f, 0.50f, -0.60f}, {},
+// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress: dirt, moss, rust, dust, slime, plum
+// shade, moss, algae, and the glow in the cracks of the last rock
+constexpr WallGrowth kGrowths[kWallKinds] = {
+    {0.95f, 0.85f, 0.62f, 0.35f}, {0.62f, 0.88f, 0.66f, 0.32f}, {1.32f, 0.91f, 0.57f, 0.40f}, {1.38f, 1.32f, 1.14f, 0.45f}, {0.64f, 0.92f, 0.62f, 0.36f}, {},
+    {0.68f, 0.45f, 0.48f, 0.75f, true}, {1.02f, 1.21f, 0.66f, 1.00f}, {0.50f, 1.10f, 1.00f, 0.35f}, {}, {3.00f, 0.90f, 0.50f, -0.30f}, {},
 };
 
-constexpr float kRoughness[kFloorKinds] = {0.32f, 0.45f, 0.42f, 1, 0.60f, 1, 1, 0.60f, 0.35f, 1, 1, 0.40f};
+constexpr float kRoughness[kWallKinds] = {0.32f, 0.45f, 0.42f, 0.75f, 0.60f, 1, 0.65f, 0.60f, 0.35f, 1, 1, 0.40f, 0.35f};
 
 }  // namespace
 
 WallStyle wall_style(int kind, WallPart part) {
-    if (kind < 0 || kind >= kFloorKinds) return {};
+    if (kind < 0 || kind >= kWallKinds) return {};
     const Styles& styles = kStyles[kind];
     return part == WallPart::kLower ? styles.lower : part == WallPart::kLow ? styles.low : styles.upper;
 }
@@ -177,8 +179,8 @@ TonePlace tone_place(int kind, bool lower, int tone) { return tones_of(kind, low
 
 uint32_t wall_colour(int kind, int tone) { return kColours[kind][tone]; }
 
-WallGrowth wall_growth(int kind) { return kind >= 0 && kind < kFloorKinds ? kGrowths[kind] : WallGrowth{}; }
+WallGrowth wall_growth(int kind) { return kind >= 0 && kind < kWallKinds ? kGrowths[kind] : WallGrowth{}; }
 
-float wall_roughness(int kind) { return kind >= 0 && kind < kFloorKinds ? kRoughness[kind] : 1; }
+float wall_roughness(int kind) { return kind >= 0 && kind < kWallKinds ? kRoughness[kind] : 1; }
 
 }  // namespace beyond

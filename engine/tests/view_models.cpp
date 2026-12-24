@@ -6,6 +6,7 @@
 #include <string>
 
 #include "view/carvings.h"
+#include "view/door_carvings.h"
 #include "view/paint_box.h"
 #include "view/pieces.h"
 #include "view/props.h"
@@ -19,12 +20,18 @@ namespace {
 bool is_of_village(int kind) { return kind == 5 || kind == 9; }
 constexpr int kSewers = 4, kFirstRow = 4, kRowsOfKind = 6, kFirstColumn = 116, kWide = 4;
 
-// Whether all pixels that it shows are of its own drawing, which is so many pixels large, or tones of the walls around it (paint_box.h).
+// Whether all pixels that it shows are of its own drawing, which is so many pixels large, or tones of the walls around it (paint_box.h). Dark steel
+// and what glows on it are there, too.
 bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     constexpr float kPlain = static_cast<float>(Modeller::kPlain);
+    const auto is_of = [](const Corner& corner, PaintBox::Colour colour) {
+        const float from = static_cast<float>(Props::kOnCanvas) + static_cast<float>(colour * PaintBox::kField);
+        return corner.u >= from && corner.u < from + PaintBox::kField;
+    };
     const float walls = static_cast<float>(Props::kOnCanvas) + static_cast<float>(PaintBox::of_wall(std::max(kind, 0), 0) * PaintBox::kField);
     return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) {
         if (kind >= 0 && corner.u >= walls && corner.u < walls + static_cast<float>(kTones * PaintBox::kField)) return true;
+        if (is_of(corner, PaintBox::kDullSteel) || is_of(corner, PaintBox::kPaleGlass)) return true;
         return corner.u >= 0 && corner.u < wide && corner.v >= kPlain && corner.v < kPlain + tall;
     });
 }
@@ -111,7 +118,8 @@ void test_murals() {
     check(own, "in the colours of their own drawing");
 }
 
-// What is twice as wide on the walls of the fortress, the block of the last floor, and the two pedestals that Link climbs: he stands on their tops.
+// What is twice as wide on the walls of the fortress, the block of the last floor, the two pedestals that Link climbs, on whose tops he stands, and
+// the basin of the fairies.
 void test_great_things() {
     Verdict murals, blocks;
     bool own = true, flat = true;
@@ -131,9 +139,36 @@ void test_great_things() {
         for (const double x : {7.0, 25.0}) flat = flat && std::abs(height_at(fine, x, 24) - high) < 1.2;
     }
     blocks.tell("large blocks", 2400);
+    const Corners basin = build(true, find_piece_model(28, 0));
+    Verdict basins;
+    basins.add(basin, build(false, find_piece_model(28, 0)), {{-0.5, -0.5, -0.1}, {32.5, 32.5, 22}});
+    basins.tell("the basin of the fairies", 2400);
+    own = own && shows_own(basin, 32, 32);
     check(own, "in the colours of their own drawing");
     check(flat, "and one stands on their tops");
     check(!find_great_mural_model(2) && !find_great_mural_model(-1), "there are no others");
+}
+
+// The two beside the door to a boss. Between them they leave the door free, and they are no higher than the wall behind them.
+void test_guards() {
+    constexpr int kPillarKinds[] = {2, 6, 10};
+    Verdict pillars, heads;
+    bool own = true, differ = true;
+    for (const GuardLook look : {GuardLook::kPrisonPillar, GuardLook::kLanmolaPillar, GuardLook::kMoldormPillar, GuardLook::kHead}) {
+        const bool is_head = look == GuardLook::kHead;
+        const double wide = is_head ? 24 : 16;
+        Corners sides[2];
+        for (const bool right : {false, true}) {
+            sides[right] = build(true, find_guard_model(look, right));
+            (is_head ? heads : pillars).add(sides[right], build(false, find_guard_model(look, right)), {{-0.6, -1.2, -2.2}, {wide + 0.6, 25.2, 9.5}});
+            if (!is_head) own = own && shows_own(sides[right], 0, 0, kPillarKinds[static_cast<int>(look)]);
+        }
+        differ = differ && sides[0].size() == sides[1].size();
+    }
+    pillars.tell("the pillars beside the door to a boss", 1600);
+    heads.tell("the two halves of a head around it", 2400);
+    check(own, "the pillars have the tones of the walls around them");
+    check(differ, "and the right one is built like the left one");
 }
 
 void test_small_things() {
@@ -150,7 +185,7 @@ void test_small_things() {
         own = own && shows_own(fine, static_cast<float>(wide), static_cast<float>(deep));
     }
     all.tell("small things on furniture", 1700);
-    check(count == 12, "bottles, tools and bones have bodies: " + std::to_string(count));
+    check(count == 7, "tools and bones have bodies: " + std::to_string(count));
     check(own, "in the colours of their own drawing");
 }
 
@@ -184,6 +219,7 @@ int main() {
     test_pillars();
     test_murals();
     test_great_things();
+    test_guards();
     test_small_things();
     test_tops();
     return result();

@@ -38,32 +38,40 @@ attribute vec4 in_Colour;
 attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 varying vec2 at;        // from its middle
-varying vec4 tint;
+varying vec4 looks;
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
     at = in_TextureCoord * 2.0 - 1.0;
-    tint = in_Colour;
+    looks = in_Colour;
 }
 )";
 
 // Out of focus: a leaf or a petal, a drop of light whose rim is brighter than its middle, or something that glows.
 constexpr const char* kFringeThingFragment = R"(
 varying vec2 at;
-varying vec4 tint;
+varying vec4 looks;     // half of how bright it is, how it faces us (0 the one side, 0.5 its edge, 1 the other side), and how much there is of it
 uniform vec2 Kind;      // which of them, and how much of what is behind it is covered
+uniform vec3 Own;       // its colour
 void main() {
     float much, light = 1.0, far = length(at);
-    if (Kind.x < 0.5) {
-        float side = at.y + 0.22 * at.x * at.x - 0.08, wide = 0.50 * (1.0 - at.x * at.x) * (1.0 - 0.25 * at.x);
-        much = 1.0 - smoothstep(-0.24, 0.10, abs(side) - wide);
-        light = 0.72 + 0.50 * smoothstep(-0.12, 0.20, side);
-    } else if (Kind.x < 1.5) {
+    if (Kind.x < 1.5) {
+        // From its stalk at the left to its tip. All of it is soft by the same measure, so it goes faint when it shows us its edge.
+        float faces = looks.g * 2.0 - 1.0, side = at.y + (1.0 - faces * faces) * (0.12 - 0.35 * at.x * at.x), way = at.x * 0.68 + 0.5, wide;
+        if (Kind.x < 0.5) wide = 1.5 * way * (1.0 - way);
+        else {
+            way += 0.16 * side;
+            wide = 0.60 * sqrt(max(way * (1.0 - way * way * way * way), 0.0));
+        }
+        wide = max(wide, 0.0) * abs(faces);
+        much = (smoothstep(-0.24, 0.24, wide - side) - smoothstep(-0.24, 0.24, -wide - side)) * (1.0 - smoothstep(0.80, 1.06, way));
+        light = (0.76 + 0.32 * way) * (0.94 + 0.10 * faces);
+    } else if (Kind.x < 2.5) {
         much = (1.0 - smoothstep(0.56, 1.0, far)) * (0.50 + 0.50 * smoothstep(0.10, 0.80, far));
         light = 0.85 + 0.5 * smoothstep(-0.2, 0.9, dot(at, vec2(-0.6, -0.8)));
     } else {
         much = (exp(far * far * -16.0) + 0.30 * exp(far * far * -4.0)) * (1.0 - smoothstep(0.7, 1.0, far));
     }
-    gl_FragColor = vec4(tint.rgb * light, Kind.y) * (much * tint.a);
+    gl_FragColor = vec4(Own * (light * looks.r * 2.0), Kind.y) * (much * looks.a);
 }
 )";
 

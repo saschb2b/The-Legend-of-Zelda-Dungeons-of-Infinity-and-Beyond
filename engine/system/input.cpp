@@ -55,7 +55,9 @@ void Input::begin_step(int64_t step) {
         }
         if (finger.end == step) touch.up(number);
     }
-    controllers.set_touch(touch.shown(), touch.take());
+    const TouchControls::Held held = touch.take();
+    tapped_beside_ = held.beside;
+    controllers.set_touch(touch.shown(), held);
     if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
     goes_back_ = false;
     controllers.begin_step(step, window_focused_);

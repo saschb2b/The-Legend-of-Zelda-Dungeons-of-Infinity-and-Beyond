@@ -93,8 +93,10 @@ void try_circles() {
         make_circle(memory);
         make_circle(memory);
         same(memory.count(), size_t{9}, "three circles");
+        same(memory.unsettled(), size_t{9}, "that nobody has looked at");
         same(memory.collect(), size_t{6}, "two of them are lost");
         same(memory.collect(), size_t{0}, "nothing else is");
+        same(memory.unsettled(), size_t{0}, "and what is left has settled");
         same(held->size(), size_t{2}, "the one that is held has kept its content");
         same(held->find("run")->method()->self.structure() == held.get(), true, "and its method");
     }

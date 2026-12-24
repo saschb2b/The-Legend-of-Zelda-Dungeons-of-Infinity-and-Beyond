@@ -31,61 +31,73 @@ Density far_density(int rows) {
 }
 }  // namespace
 
-void PlantPage::forget_drawn() {
-    for (const int mesh : drawn_) graphics_.remove_block(mesh);
-    drawn_.clear();
+void PlantPage::begin() {
+    // One that was painted for this picture stays until it is sent, or the canvas would have to be entered once more.
+    const auto old = std::partition(drawn_.begin(), drawn_.end(), [&](int mesh) { return graphics_.is_waiting(mesh); });
+    std::for_each(old, drawn_.end(), [&](int mesh) { graphics_.remove_block(mesh); });
+    drawn_.erase(old, drawn_.end());
 }
 
 void PlantPage::close() {
-    forget_drawn();
+    for (const int mesh : drawn_) graphics_.remove_block(mesh);
+    drawn_.clear();
     if (canvas_) graphics_.remove_texture(canvas_);
     canvas_ = 0;
+    floor_ = -1;
     parts_.clear();
     has_meadow_ = false;
 }
 
-bool PlantPage::prepare(const Kind& kind) {
-    forget_drawn();
+void PlantPage::draw_for(const Kind& kind) {
     const Density density = sight_.is_low() ? far_density(kind.rows) : kind.density;
-    const bool is_same = canvas_ && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_;
-    if (is_same && has_meadow_) return false;
+    const bool is_lost = canvas_ && graphics_.is_blank(canvas_);  // whoever makes the canvas draws on it at once
+    if (!is_lost && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_) return;
+    close();
+    density_ = density;
+    wet_ = kind.wet;
+    floor_ = kind.floor;
+    list_parts();
+}
+
+bool PlantPage::lacks(PlantSet wanted) const {
+    return ((wanted & kMeadowPlants) && !has_meadow_) || std::any_of(parts_.begin(), parts_.end(), [&](const Part& part) { return part.pictures() & wanted; });
+}
+
+bool PlantPage::prepare(PlantSet wanted) {
+    if (!lacks(wanted)) return false;
     const Graphics::Settings before = graphics_.settings();
-    if (!is_same) {
-        close();
-        density_ = density;
-        wet_ = kind.wet;
-        floor_ = kind.floor;
-        canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
-        list_parts();
-    }
+    const bool is_new = !canvas_;
+    if (is_new) canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
     graphics_.set_target(canvas_);
-    if (!is_same) graphics_.clear(0);
+    if (is_new) graphics_.clear(0);
     graphics_.set_blending(true);
     graphics_.set_blend_factors(2, 6, 2, 6);
-    if (parts_.empty()) {
+    const auto next = std::find_if(parts_.rbegin(), parts_.rend(), [&](const Part& part) { return part.pictures() & wanted; });
+    if (next == parts_.rend()) {
         draw_meadow();
         has_meadow_ = true;
     } else {
-        draw_part(parts_.back());
-        parts_.pop_back();
+        draw_part(*next);
+        parts_.erase(std::next(next).base());
     }
     graphics_.set_shader(-1);
     graphics_.reset_target();
+    graphics_.set_matrix(Graphics::kWorld, {});
     graphics_.set_settings(before);
-    if (has_meadow_ && sight_.is_low()) graphics_.add_smaller(canvas_);
+    if (sight_.is_low() && !lacks(kAllPlants)) graphics_.add_smaller(canvas_);
     return true;
 }
 
 void PlantPage::list_parts() {
     bool drawn[kPlantPictures] = {};
     for (const Tree& tree : all_trees(floor_)) {
-        const bool foot = !drawn[tree.foot], crown = !drawn[tree.picture];
+        const bool foot = tree.has_foot() && !drawn[tree.foot], crown = !drawn[tree.picture];
         for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
             const bool has_foot = foot && variant < kPlantCells[tree.foot].variants;
             if (has_foot || crown) parts_.push_back({tree, variant, has_foot, crown});
         }
         drawn[tree.picture] = true;
-        drawn[tree.foot] = drawn[tree.foot] || tree.trunk > 0 || tree.tub > 0;
+        drawn[tree.foot] = drawn[tree.foot] || foot;
     }
     Tree hedge;
     hedge.picture = kHedgePicture;

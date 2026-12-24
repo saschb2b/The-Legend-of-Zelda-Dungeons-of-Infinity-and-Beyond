@@ -30,21 +30,23 @@ private:
     };
     struct Cell {
         int column, row;
-        DistantMesh mesh;
+        std::vector<Corner> patches;
     };
     static Part part_of(const TiltedCamera& camera);
     Distance place_around() const;
+    const Cell* find(int column, int row) const;
+    const Cell& cell_at(int column, int row);
     void build(const Part& part);
+    void look_ahead();
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
-    std::vector<Cell> cells_;
+    std::vector<Cell> cells_;            // of the part, and some around it
     Distance place_ = Distance::kNone;
     Part part_;
-    bool fine_ = false;
-    int mesh_ = 0;                       // of all cells
-    uint32_t solid_ = 0, glowing_ = 0;  // so many faces it has, one kind after the other
+    int mesh_ = 0;          // of all cells
+    uint32_t patches_ = 0;  // so many it has
 };
 
 }  // namespace beyond

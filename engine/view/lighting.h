@@ -9,6 +9,7 @@
 #include "view/lamps.h"
 #include "view/mood.h"
 #include "view/night.h"
+#include "view/screen_light.h"
 #include "view/sunlight.h"
 #include "view/tones.h"
 #include "view/torches.h"
@@ -57,6 +58,7 @@ public:
         float weight;
     };
     std::vector<Guest> guests;
+    ScreenLight screens;  // and what falls out of those of the arcade. That is set after `update`
 
     struct Room {
         int index = -1;
@@ -76,6 +78,7 @@ public:
     float open() const { return open_; }
     float between_walls() const { return walls_; }  // how much of the picture is
     bool rain() const { return rain_; }
+    bool rains() const;  // whether it does so in the game by now
     bool flash() const { return night_.strikes(); }  // of lightning
     const Lamps& lamps() const { return lamps_; }
     const Sun& sun() const { return sun_; }

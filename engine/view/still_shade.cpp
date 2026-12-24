@@ -22,20 +22,23 @@ void StillShade::paint(const Rectangle& land, int width, const Lighting& lightin
     const Lighting::Sun suns[kShades] = {Lighting::moon(true), lighting.next_stroke()};
     for (int i = 0; i < kShades; i++) {
         Shade& one = shades_[i];
+        const bool is_lost = one.canvas && graphics_.is_blank(one.canvas);  // with the context. Then all of it comes back at once.
         // It stays as long as anything is left of the stroke.
-        if (i == kStroke && one.canvas && lighting.night().flash() > 0) continue;
+        if (i == kStroke && one.canvas && !is_lost && lighting.night().flash() > 0) continue;
         const int height = static_cast<int>(std::lround(land.bottom - land.top));
-        const bool is_new = !one.canvas || one.across != suns[i].across || one.down != suns[i].down;
+        const bool is_new = !one.canvas || is_lost || one.across != suns[i].across || one.down != suns[i].down;
         if (is_new) one = {one.canvas ? one.canvas : graphics_.add_surface(width, height), suns[i].across, suns[i].down, land.top - kBefore};
         if (one.next >= land.bottom + kBehind) continue;
         graphics_.set_target(one.canvas);
         if (is_new) graphics_.clear(0);
         graphics_.set_view(land.left, land.top, land.right - land.left, land.bottom - land.top, {0, 0, width, height});
-        cast(suns[i], one.next, one.next + kPortion);
+        do {
+            cast(suns[i], one.next, one.next + kPortion);
+            one.next += kPortion;
+        } while (is_lost && one.next < land.bottom + kBehind);
         graphics_.set_shader(-1);
         graphics_.reset_target();
-        one.next += kPortion;
-        return;
+        if (!is_lost) return;
     }
 }
 

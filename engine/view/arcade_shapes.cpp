@@ -43,19 +43,19 @@ void add_fairy_post(ShapeMaker& make) {
     make.add_foot(kX, kY, 5.6, 4.8, true);
 }
 
-// Its picture shows the front of the house below its eaves. In the room that front stands where the picture begins (house_fronts.cpp), and the
-// door is in its middle. The tubes come out of caps of brass, go up on both posts and meet over the head.
+// The front of the house stands 4 rows behind its foot (house_fronts.cpp), and the door is in its middle. The tubes come out of caps of brass, go
+// up on both posts, bend forward and meet before the rim of the roof (house_roofs.cpp).
 void add_arcade_porch(const SolidPlace& place, bool fine, ShapeFaces& to) {
-    constexpr double kMiddle = 14, kBeforePost = -23.9, kBeforeHead = -23.2, kThick = 0.6;
+    constexpr double kMiddle = 14, kBeforePost = -1.6, kBeforeHead = 1.4, kThick = 0.6;
     Modeller make(space_on_floor(place.x, place.y, place.z, place.u, place.v), fine, to.seen);
     const Modeller::Paint brass = painted(PaintBox::kGold, Matter::kGold, 0.9);
     for (const double side : {-1.0, 1.0}) {
         const Modeller::Paint glass = painted(side < 0 ? PaintBox::kNeonPink : PaintBox::kNeonTeal, Matter::kFire, 1, 1);
         const auto at = [&](double aside, double y, double z) { return Modeller::Knot{{kMiddle + side * aside, y, z}, kThick}; };
-        make.rod({at(9.4, kBeforePost, 2.6), at(9.4, kBeforePost, 18.6), at(9.2, kBeforeHead, 20.8), at(8, kBeforeHead, 22), at(5, kBeforeHead, 22.8), at(2.4, kBeforeHead, 23.2)}, glass);
+        make.rod({at(9.4, kBeforePost, 2.6), at(9.4, kBeforePost, 17), at(9.3, kBeforeHead - 1, 20.4), at(8.2, kBeforeHead, 22.2), at(5.2, kBeforeHead, 23.2), at(2.4, kBeforeHead, 23.6)}, glass);
         make.turned(kMiddle + side * 9.4, kBeforePost, {{1.4, 0}, {1.4, 2.6}, {1, 3.2}, {0.6, 3.2}}, brass);
-        make.block({kMiddle + side * 2.2 - 0.7, kBeforeHead - 0.9, 22.3}, {kMiddle + side * 2.2 + 0.7, kBeforeHead + 0.9, 24.1}, 0.4, brass);
-        for (const double z : {8.0, 15.0}) make.block({kMiddle + side * 9.4 - 0.9, kBeforePost - 0.9, z}, {kMiddle + side * 9.4 + 0.9, kBeforePost + 0.8, z + 1}, 0.3, brass);
+        make.block({kMiddle + side * 2.2 - 0.7, kBeforeHead - 0.9, 22.7}, {kMiddle + side * 2.2 + 0.7, kBeforeHead + 0.9, 24.5}, 0.4, brass);
+        for (const double z : {7.6, 14.2}) make.block({kMiddle + side * 9.4 - 0.9, kBeforePost - 0.9, z}, {kMiddle + side * 9.4 + 0.9, kBeforePost + 0.8, z + 1}, 0.3, brass);
     }
 }
 

@@ -23,6 +23,8 @@ public:
     // Afterwards the framebuffer is bound that stands for the window from now on. On a turned display that is not 0.
     bool start(Window& window, std::string& error);
     void stop();
+    // The same with a new context in place of one that was lost
+    bool renew(std::string& error);
 
     // Who made the driver, what draws, and the version of OpenGL with that of the driver, in the driver's words.
     std::string maker() const { return text(gl::kVendor); }

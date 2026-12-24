@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "app/pack.h"
+#include "app/soundtrack.h"
 #include "app/timings.h"
 #include "draw/drawing.h"
 #include "library/options.h"
@@ -53,6 +54,13 @@ public:
     void suspend();
     void resume();
 
+    // There is a new OpenGL context in place of one that was lost. False with a reason if something cannot be made again.
+    bool renew(std::string& error);
+    // After that, before the next step: goes on with the shaders of the last pictures. False if none is missing any more.
+    bool prepare_again();
+    // As long as there is a context: reads what the scripts have painted there and will not paint once more.
+    void save_pictures();
+
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.
     bool prepare();
@@ -87,11 +95,14 @@ private:
 
     const Program* program_ = nullptr;
     Mixer mixer_;
+    Soundtrack track_;  // for a film
     Drawing drawing_;
     std::unique_ptr<Engine> engine_;
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
     int room_ = -1;       // that was open at the last step
+    size_t unsettled_ = 0;  // so many things nobody had looked at then
+    int pictures_ = 0;
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     bool has_shaders_ = false;                                 // and whether all were there once that the game is drawn with
     int exit_code_ = 0;

@@ -27,10 +27,12 @@ Tones tones_of(bool lit) {
     const Paint pale = pixel(3, 2, Matter::kStone, dim);
     return {pale, pale, pixel(15, 9, Matter::kStone, dim), pixel(15, 9, Matter::kPlaster, dim), pixel(9, 9, Matter::kIron, lit ? 0.55 : 1)};
 }
-// Where the walls are smooth its stones are theirs, and behind the flames is a cream plate.
+constexpr int kCaves = 5, kMines = 9;
+// In a dungeon its stones are those of the wall, and behind the flames is a cream plate. In the mines the lightest tone is that of another stone.
 Tones tones_of_wall(int kind, bool lit) {
     const double dim = lit ? 0.44 : kDim;
-    return {wall_paint(kind, 4, dim), wall_paint(kind, 3, dim), wall_paint(kind, 1, dim), lit ? pixel(16, 4, Matter::kPlaster, dim) : wall_paint(kind, 2, dim), pixel(12, 11, Matter::kSteel, lit ? 0.7 : 0.9)};
+    const int light = kind == kMines ? 3 : 4;
+    return {wall_paint(kind, light, dim), wall_paint(kind, light - 1, dim), wall_paint(kind, 1, dim), lit ? pixel(16, 4, Matter::kPlaster, dim) : wall_paint(kind, 2, dim), pixel(12, 11, Matter::kSteel, lit ? 0.7 : 0.9)};
 }
 
 bool is_aside(const WallFrame& frame) { return frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast; }
@@ -65,7 +67,7 @@ void add_pier(Modeller& to, const Tones& tones, double middle) {
     stone(3.4, 3.3, 14.8, 20.6, tones.mid);
 }
 
-// In a smooth wall there are two stones with pale edges on either side of the plate, which lies deeper below a narrow ledge.
+// In a wall that was built there are two stones with pale edges on either side of the plate, which lies deeper below a narrow ledge.
 void add_plate(Modeller& flat, Modeller& front, const Tones& tones, double first) {
     const auto beside = [&](double side) {
         const double middle = kMiddle + side * 10.6;
@@ -117,8 +119,8 @@ ModelSpace light_space(const WallFrame& frame) {
 }
 
 void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) {
-    const bool smooth = kind >= 0 && kOfTheWall[kind];
-    const Tones tones = smooth ? tones_of_wall(kind, lit) : tones_of(lit);
+    const bool built = kind >= 0 && kind != kCaves;
+    const Tones tones = built ? tones_of_wall(kind, lit) : tones_of(lit);
     const Stand stand = stand_of(frame);
     // From the north to the south
     const double first = frame.side() == WallFrame::kWest ? 1 : -1;
@@ -139,7 +141,7 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) 
     // One looks along a wall at a side. What stands out far there would hide the niche.
     Modeller flat = to.laid({0, 0, 0}, {0, is_aside(frame) ? 0.6 : 1, 0}, {0, 0, 1});
     Modeller front = flat.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
-    if (smooth) {
+    if (built) {
         add_plate(flat, front, tones, first);
         for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
         return;

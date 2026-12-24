@@ -283,6 +283,8 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **Three colours.** Blue violet for the room, magenta and turquoise for the large lights, and amber only where somebody serves. Everything else that has a colour is small.
 
+**The screens are the brightest.** Neither neon nor carpet is as bright as a screen that runs. Its light lies on the floor before the machine, and on head and shoulders of whoever plays there.
+
 **It leads.** From the door one sees the stage, and from every place something that one wants to look at next. A way is 32 pixels wide everywhere, and what can be played is less than four seconds from the door. One bumps into what one sees, and into nothing else.
 
 **It lives, and it is calm.** Screens run small scenes from the game, bulbs go around a sign, balls fall, somebody wins and hops, somebody carries a pizza. Only the stage may be loud. One hears a machine when one stands near it, and never louder than the music.
@@ -337,7 +339,7 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **The name** is Dungeons of Infinity and Beyond. The logo shows it in engraved gold with a key at both ends of an ∞, and "and Beyond" below. The owner has approved it, so it stays as it is: no other letters, no triangle, no sword, no other game's name. `game/pictures/sNovaLogo.png` is all of it.
 
-**The place** behind it is the beginning of the game itself: floor 0 as the player walks through it a moment later, drawn by our own view, in the same storm and the same light. The hero stands with his lamp where a new adventure begins, the wet path leads between the trees to the castle's wall, and there, between two torches, is the cracked place that he will blow open. Ours are only the things out of reach: the forest on the slopes at both sides, and over the wall the castle without an end, a shade up into the clouds that lightning shows for a moment. So the title gets better with every step that the first floor makes, and it promises nothing that the game doesn't keep. The way from the title into the menu and into the game is one flight of the camera without a cut.
+**The place** behind it is the beginning of the game itself: floor 0 as the player walks through it a moment later, drawn by our own view, in the same storm and the same light. The hero stands with his lamp where a new adventure begins, the wet path leads between the trees to the castle's wall, and there, between two torches, is the cracked place that he will blow open. Ours are only the things out of reach: the forest on the slopes at both sides, and over the wall the castle without an end, a shade up into the clouds that lightning shows for a moment. So the title gets better with every step that the first floor makes, and it promises nothing that the game doesn't keep. The way from the title into the menu and into the game is one flight of the camera without a cut, and one hears the same rain on all of it.
 
 **Refused.** A place that nobody reaches in the game: a gate with a moat, and an endless castle behind a lake with a long bridge, were both handsome and both wrong. The title of the original with its presentation and its emblems. A painting or a film instead of the living place. The castle or the hero under the name.
 

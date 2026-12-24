@@ -79,7 +79,8 @@ private:
     void add_piece(int plane, int column, int row, int number);
     void mark_piece(int plane, int column, int row, int number);
     void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored);
-    void add_trees();
+    void find_trees();
+    void add_next_tree();
     void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
     bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
     bool find_whole(int plane, int column, int row, int number) const;
@@ -88,6 +89,7 @@ private:
     void add_jails();
     void add_jail(int column, int row, int tiles);
     void add_upons();
+    void add_rampart();
     void add_upon(int plane, int column, int row);
     void add_table_thing(const VillageBody& body, const Order& order, const Vector& at, double wide, bool mirrored, bool raised);
     // Turns something around that was built as the sheet shows it, if the room has it the other way round. Its middle is at `x`.
@@ -128,6 +130,15 @@ private:
     int stage_ = 0;
     std::vector<Face> faces_;
     std::vector<Corner> corners_;
+    struct Standing {
+        const Tree* tree;
+        const Piece* piece;
+        int column, row;  // of its upper left tile, which may lie outside of the room
+        int plane;        // the lowest one that has a part of it
+        bool has_foot = false;
+    };
+    std::vector<Standing> standing_;  // trees of this room,
+    size_t next_tree_ = 0;            // of which these many are built
     struct Grown {
         const Tree* tree;
         int variant;

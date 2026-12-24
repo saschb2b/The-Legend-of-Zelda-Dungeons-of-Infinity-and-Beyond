@@ -26,6 +26,8 @@ uint64_t free_space(const std::string& folder);
 // Whether there is a file with this path, and how large it is. 0 if there is none.
 uint64_t file_size(const std::string& path);
 void remove_file(const std::string& path);
+// Takes the place of an older file. False if there is no such file or somebody holds one of them.
+bool rename_file(const std::string& from, const std::string& to);
 
 bool read_file(const std::string& path, std::vector<uint8_t>& contents);
 // The contents are complete on the disk before they take the place of an older file. False with a reason if that did not work,

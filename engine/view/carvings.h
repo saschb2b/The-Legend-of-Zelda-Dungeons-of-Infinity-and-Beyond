@@ -22,7 +22,6 @@ struct Carving {
     const char* heights = nullptr;
     Matter::Kind own = Matter::kStone, other = Matter::kStone;
     uint8_t flags = 0;                          // BodyFlag for the other
-    uint8_t cap = 0;                            // so many of its first rows are its level top, and the others hang below the wall's edge
     bool outlined = false;                      // the sides of the other are as dark as the line around it
     uint8_t plain_along = 0, plain_down = 0;    // what is made of `own` has only the colour of this pixel of the drawing. 0: all its colours
 
@@ -39,7 +38,7 @@ constexpr int kFloorKinds = 12, kMuralStyles = 2;
 // the light is left to those, for otherwise they would be brighter than all that matters in the room.
 constexpr double kQuiet[kFloorKinds] = {0.50, 0.68, 0.58, 0.60, 0.74, 0.80, 0.66, 0.72, 0.74, 0.90, 0.74, 0.68};
 // Kinds whose pillars, frames, rails and borders are cut from the same stone as their walls (wall_paint in paint_box.h)
-constexpr bool kOfTheWall[kFloorKinds] = {true, true, true, false, true, false, false, true, true, false, false, true};
+constexpr bool kOfTheWall[kFloorKinds] = {true, true, true, true, true, false, true, true, true, false, true, true};
 const Carving* find_mural(int kind, int style);
 
 }  // namespace beyond

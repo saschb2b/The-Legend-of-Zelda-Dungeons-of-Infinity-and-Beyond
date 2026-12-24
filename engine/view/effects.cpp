@@ -101,6 +101,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oEnemy_Kyameron_Moving", &Effects::watch_water_ball},
     {"oEnemy_Kyameron_Exploding", &Effects::watch_water_burst},
     {"oBoss_Armos", &Effects::watch_great_statue},
+    {"oBoss_Armos_Explosion", &Effects::watch_broken_statue},
     {"oBoss_Lanmola_Dirt1", &Effects::watch_heaving_sand},
     {"oBoss_Lanmola_Dirt2", &Effects::watch_heaving_sand, 1},
     {"oBoss_Lanmola_DirtSplash", &Effects::watch_sand_fountain},
@@ -138,7 +139,8 @@ Effects::Known::Known(Names& names)
       crystal_z(names.number("Cz")), crystal_visible(names.number("CVisible")), crystals_begin(names.number("Start")),
       meets_across(names.number("WallCollide_X")), meets_down(names.number("WallCollide_Y")), revealed(names.number("Revealed")),
       unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
-      beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")) {}
+      beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")),
+      started(names.number("Started")) {}
 
 Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting)
     : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone),

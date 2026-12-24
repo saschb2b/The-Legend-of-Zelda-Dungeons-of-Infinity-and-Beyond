@@ -21,16 +21,29 @@ Paint iron(PaintBox::Colour colour, double light = 1) { return painted(colour, M
 Paint clay(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kGlaze, light, 0.7); }
 Paint glass(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kGlass, light, 0.8); }
 
-// Red, with a swirl of green in it
+// A bottle is known by its outline, and from above one sees little more than its cork. So those of odd shapes lean back like the drawing of a statue,
+// until they face the viewer. Here y goes to the viewer and z from the foot to the cork. It stands there, and is as thick as this.
+Modeller as_seen(const Modeller& to, double x, double y, double thick) { return to.laid({x, y + 0.559 * thick, 0.829 * thick}, {0, 0.559, 0.829}, {0, -0.829, 0.559}); }
+
+// A round flask with two green bands around what glows in it like a fire
 void add_potion(Modeller& to, int) {
-    add_half(to, {4.4, -3, 0}, {{2.2, 0}, {3.4, 1.6}, {3.5, 3.4}, {2.6, 5.6}, {1.2, 7}, {1.1, 9.4}, {1.8, 10}, {1.8, 10.6}}, glass(Box::kScarlet));
-    if (to.is_fine()) add_half(to, {4.4, -2.86, 0}, {{3.42, 2.2}, {3.5, 3}, {3.44, 3.8}}, glass(Box::kLeaf));
-    add_half(to, {4.4, -3, 10.2}, {{1.1, 0}, {1.7, 1}, {1.6, 3}, {0.01, 3.3}}, painted(Box::kLinen, Matter::kClay, 0.9));
+    const Paint red = clay(Box::kScarlet, 1.25), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 0.95), grey = clay(Box::kGreyLinen, 0.8);
+    Modeller on = as_seen(to, 4.4, -1.6, 3.2);
+    on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.6}, {1.5, 7.6}, {1.5, 9}, {1.9, 9.4}}, red);
+    on.turned(0, 0, {{3.6, 1}, {3.94, 1.6}, {3.96, 2.1}, {3.8, 2.2}}, green);
+    on.turned(0, 0, {{3.3, 5.3}, {2.8, 6}, {2.4, 6.4}, {2.1, 6.5}}, green);
+    on.ball({-0.2, 2.6, 3.8}, {2.3, 1.5, 1.3}, fire);
+    if (to.is_fine()) on.ball({-0.7, 3.8, 4.3}, {0.8, 0.6, 0.6}, white);
+    on.turned(0, 0, {{1.9, 9.2}, {2.4, 9.8}, {2.4, 11.6}, {1.9, 12.2}, {0.1, 12.3}}, white);
+    if (to.is_fine()) on.ball({0, 1.6, 11.3}, {1.3, 0.9, 0.5}, grey);
 }
+// A mill for salt: a head with a hole, a thin neck and a foot
 void add_salt(Modeller& to, int) {
-    const Paint steel = painted(Box::kSteel, Matter::kSteel, 0.85);
-    add_half(to, {3.6, -2, 0}, {{1.9, 0}, {2.1, 1}, {1.5, 3}, {1.3, 4.4}, {1.9, 5}, {1.9, 7}, {1.0, 8.4}, {0.01, 8.6}}, steel);
-    if (to.is_fine()) to.ball({3.6, -1.4, 8.3}, {0.35, 0.3, 0.2}, iron(Box::kBlack));
+    const Paint steel = painted(Box::kSteel, Matter::kSteel, 0.85), light = painted(Box::kPaleSteel, Matter::kSteel, 0.8);
+    Modeller on = as_seen(to, 3.6, -1.6, 2.2);
+    on.turned(0, 0, {{2.4, 0}, {2.5, 0.8}, {2.3, 2}, {1.1, 2.7}, {0.9, 3.5}, {2, 4.2}}, steel);
+    on.turned(0, 0, {{1.8, 4}, {2.4, 4.8}, {2.5, 7}, {2, 8.2}, {0.1, 8.5}}, light);
+    if (to.is_fine()) on.ball({0, 2.2, 6.2}, {0.8, 0.6, 0.8}, iron(Box::kBlack));
 }
 // Beer, or something stronger, with a label that somebody has written
 void add_beer(Modeller& to, double x) {

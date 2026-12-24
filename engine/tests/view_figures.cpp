@@ -52,8 +52,10 @@ void test_matter() {
 
     stand.condition = Stand::kFrozen;
     check(matter_of(stand).in_ice && matter_of(stand).gloss == usual.gloss, "somebody frozen has ice around him, and stays himself in there");
-    stand.condition = Stand::kBurning;
-    check(matter_of(stand).glow > usual.glow, "fire lights who burns");
+    for (const Stand::Condition condition : {Stand::kStruck, Stand::kBurning, Stand::kShocked}) {
+        stand.condition = condition;
+        check(matter_of(stand).shines && !usual.shines, "whoever is hit, burns or is under current keeps the colours that the game gives him then");
+    }
     stand.condition = Stand::kPetrified;
     check(matter_of(stand).gloss == kSurfaces[Matter::kStone].gloss && matter_of(stand).clear == 0 && matter_of(stand).glow == 0, "stone is only stone");
     check(matter_of(stand).grey == 0, "whose colour the game has given it");

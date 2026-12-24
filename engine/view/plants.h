@@ -67,6 +67,11 @@ enum PlantPicture : uint8_t {
     kHedgePicture,  // hedges.h
     kPlantPictures
 };
+// Some of these pictures: one bit for each, and one for all that a meadow is made of.
+using PlantSet = uint32_t;
+constexpr PlantSet only(PlantPicture picture) { return 1u << picture; }
+constexpr PlantSet kNoPlants = 0, kMeadowPlants = 1u << kPlantPictures, kAllPlants = 2 * kMeadowPlants - 1;
+
 struct Tree {
     enum Kind : uint8_t { kCrown, kClipped, kCactus, kFlowers, kReeds, kRosette };
     // The boughs of its crown (crowns.h): around its widest place, above them, and on its top
@@ -91,6 +96,8 @@ struct Tree {
     LeafForm form = LeafForm::kPointed;
     double turned = 0;             // so many of its leaves have the colours of kTurnedColours
     bool has_crown() const { return kind == kCrown || kind == kClipped; }
+    bool has_foot() const { return trunk > 0 || tub > 0; }
+    PlantSet pictures() const { return only(picture) | (has_foot() ? only(foot) : kNoPlants); }
     int above(PlantPicture shown) const;  // so much of this picture of it (kPlantCells) lies above the middle of its crown, or above its foot
 };
 const Tree* find_tree(int left, int top);

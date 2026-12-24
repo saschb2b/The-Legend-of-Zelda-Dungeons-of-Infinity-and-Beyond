@@ -216,6 +216,9 @@ void check_touch_controls(Program& program) {
     program.step();
     check_same(controllers.name(0), "Touch", "its name");
     check(controllers.connected(0) && !controllers.down(0, 32770) && !controllers.pressed(0, 32770), "it comes with the first touch");
+    check(input.tapped_beside_buttons(), "which has pressed none");
+    program.step();
+    check(!input.tapped_beside_buttons(), "that was a step ago");
     check(controllers.button_count(0) == 16 && controllers.axis_count(0) == 4 && controllers.hat_count(0) == 0, "its parts");
 
     constexpr std::pair<TouchControls::Control, int> kButtons[] = {
@@ -227,6 +230,7 @@ void check_touch_controls(Program& program) {
         finger(SDL_FINGERDOWN, 1, control);
         program.step();
         check(controllers.pressed(0, button) && controllers.value(0, button) == 1, name + " pressed");
+        check(input.anything_pressed() && !input.tapped_beside_buttons(), name + " is where the finger lies");
         check(!input.pointers.down(0, Pointers::kLeft), name + " is not a pointer");
         program.step();
         check(!controllers.pressed(0, button) && controllers.down(0, button), name + " held");
@@ -280,9 +284,10 @@ void check_touch_controls(Program& program) {
     program.step();
     check(!controllers.down(0, 32770), "a scripted finger is not there yet");
     program.step();
-    check(controllers.pressed(0, 32770), "it is there");
+    check(controllers.pressed(0, 32770) && !input.tapped_beside_buttons(), "it is there");
     program.step();
     check(controllers.down(0, 32770) && !controllers.pressed(0, 32770), "it stays");
+    check(input.tapped_beside_buttons(), "the other one lies on no button");
     program.step();
     check(controllers.released(0, 32770) && !controllers.down(0, 32770), "it is gone");
     input.add_fingers({});
@@ -433,6 +438,7 @@ void check_controller_and_touch(Program& program) {
         send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
         program.step();
         check(!input.touch.shown() && input.pointers.pressed(0, Pointers::kLeft), "a touch does not bring them back");
+        check(input.tapped_beside_buttons(), "but it is one");
         send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
         device->button(0, true);
         program.step();

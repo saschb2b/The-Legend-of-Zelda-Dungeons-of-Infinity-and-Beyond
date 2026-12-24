@@ -30,8 +30,9 @@ uniform vec2 Post;      // where the door's drawing starts beside the way, and i
 uniform vec4 Flat;      // the picture of the floor,
 uniform vec2 Frames;    // and where that of the door is on the same canvas
 uniform vec3 Next;      // the light of the next room
+uniform vec3 Stair;     // the stone of the walls
 uniform sampler2D gm_BaseTexture;
-const float kStep = 5.0, kFalls = 0.8;
+const float kFalls = 0.5, kStep = 0.42;  // of stairs that wind, as an angle
 void main() {
     vec2 aside = abs(Out.yx);
     float along = dot(from.xy, aside), turn = dot(way.xy, aside), leads = dot(way.xy, Out.xy), start = dot(from.xy, Out.xy) - Side.z;
@@ -57,9 +58,15 @@ void main() {
     // Where light falls through, it is seen at the far end, and the near one stays dark: so it is a way, and no door of the floor's colour.
     float through = max(Out.z - 1.0, 0.0);
     vec3 lit = (light * fade * (1.0 - 0.75 * through) + Next * (min(Out.z, 1.0) * min(far * far * (0.7 + 0.6 * through), 0.5 + 0.4 * through))) * (lies ? 1.0 : 0.80);
-    if (Out.w > 0.5) {
-        float down = deep / kStep, stair = floor(down), part = down - stair;
-        lit *= exp2(stair * -0.35) * 1.5 * (part > 0.78 ? 1.45 : 0.80 + 0.20 * part);
+    // As in the drawing they wind down to the left: each step is a wedge with a pale worn edge, and the next one begins in its shadow.
+    if (Out.w > 0.5 && lies) {
+        vec2 from_post = vec2((Out.y > Out.x ? Side.y - across : across - Side.x) + 1.0, deep + 1.5);
+        float wide = length(from_post), turned = atan(from_post.y, from_post.x) / kStep, stair = floor(turned), part = turned - stair;
+        float edge = 1.0 - smoothstep(0.9, 1.3, (1.0 - part) * kStep * wide + 0.25 * sin(wide * 1.9 + stair * 4.0));
+        vec3 stone = toned(Stair, vec3(1.0));
+        colour = mix(stone * mix(1.0, 0.35 + 0.65 * smoothstep(0.05, 0.45, part), min(stair, 1.0)), mix(stone, vec3(dot(stone, vec3(0.30, 0.59, 0.11))), 0.4) * 1.7, edge);
+        lit = light * (0.8 * exp2(-0.8 * stair));
+        open = 1.0;
     }
     gl_FragColor = vec4(shoulder(colour * lit * open) * 0.8, 1.0);
 }

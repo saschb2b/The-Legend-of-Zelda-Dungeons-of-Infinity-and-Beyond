@@ -11,7 +11,7 @@ namespace beyond {
 
 namespace {
 constexpr Colour kFireColour{1.25f, 0.56f, 0.13f}, kSpark{1.25f, 0.95f, 0.42f}, kFlash{1.25f, 1.12f, 0.80f};
-constexpr float kRound = 6.2832f;
+constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
 constexpr Colour kSmoke{0.58f, 0.55f, 0.58f}, kLitSmoke{0.86f, 0.50f, 0.30f}, kStoneDust{0.72f, 0.66f, 0.60f}, kStone{0.50f, 0.47f, 0.44f}, kBone{0.90f, 0.87f, 0.78f};
 
 // One of the four colours of such a plant as it grows in an area.
@@ -60,30 +60,30 @@ bool Effects::watch_bomb(Sight& sight) {
 }
 
 // The fire, as the game draws it: one round puff, then others around it, and at last many small ones.
-void Effects::burst_open(const Particle& middle, float size) {
-    constexpr int kAround = 5, kFirst = 8, kNext = 12, kLast = 20;  // steps
+void Effects::burst_open(const Particle& middle) {
+    constexpr int kAround = 5, kFirst = 9, kNext = 12, kLast = 20;  // steps
     constexpr float kFar = 13, kDrag = 0.16f;
     Particle fire = middle;
     fire.depth.row += 6;  // in front of its smoke
     fire.up = 0.12f;
-    add_puff(fire, 8.5f * size, 18, kFireColour, kFirst);
+    add_puff(fire, 8.5f, 18, kFireColour, kFirst);
     const float begin = between(0, kRound);
     const auto fly = [&](float way, float from, float far) {
         Particle one = fire;
-        one.x += std::cos(way) * from * size;
-        one.y += std::sin(way) * from * size * 0.85f;
-        one.across = std::cos(way) * (far - from) * kDrag * size;
-        one.down = std::sin(way) * (far - from) * kDrag * size * 0.85f;
+        one.x += std::cos(way) * from;
+        one.y += std::sin(way) * from * 0.85f;
+        one.across = std::cos(way) * (far - from) * kDrag;
+        one.down = std::sin(way) * (far - from) * kDrag * 0.85f;
         one.drag = kDrag;
         return one;
     };
     for (int i = 0; i < kAround; i++) {
         const float way = begin + kRound * (static_cast<float>(i) + around(0, 0.12f)) / kAround;
-        add_puff(fly(way, 6, kFar), between(7.6f, 9.0f) * size, static_cast<int>(between(15, 19)), kFireColour, kNext + i % 3 * 2);
+        add_puff(fly(way, 6, kFar), between(7.6f, 9.0f), static_cast<int>(between(15, 19)), kFireColour, kNext + i % 3 * 2);
     }
     for (int i = many(16); i > 0; i--) {
         const float far = between(5, 17);
-        add_puff(fly(between(0, kRound), far, far + 5), between(1.8f, 3.6f) * size, static_cast<int>(between(9, 15)), kFireColour, kLast + static_cast<int>(between(0, 5)));
+        add_puff(fly(between(0, kRound), far, far + 5), between(1.8f, 3.6f), static_cast<int>(between(9, 15)), kFireColour, kLast + static_cast<int>(between(0, 5)));
     }
 }
 
@@ -146,7 +146,7 @@ void Effects::trickle_from_walls(const Particle& floor) {
 
 // `size` is 1 for a bomb, whose ring on the floor ends where it hurts the player. First a ball, then it bursts with four long flares, the ring
 // runs over the floor, and out of its middle comes the fire.
-void Effects::explode(const Sight& sight, double y, float size) {
+void Effects::explode(const Sight& sight, double y) {
     constexpr float kHurts = 24;
     const Particle middle = at(sight, sight.instance->x, y, 6);
     blast_ = steps_;
@@ -156,49 +156,115 @@ void Effects::explode(const Sight& sight, double y, float size) {
     const bool on_water = is_water(floor.x, floor.y);  // which already throws all of its light back
     Particle light = middle;
     light.depth.row += 8;
-    Particle ball = sign_of(Particle::kOrb, light, 4.5f * size, 5, kFireColour);
-    ball.grows = 0.9f * size;
+    Particle ball = sign_of(Particle::kOrb, light, 6.0f, 5, kFireColour);
+    ball.grows = 0.3f;
     ball.fades = 0;
     add(ball);
-    add_burst(light, 18 * size, 6, kFireColour, 1, 3);
-    add_flash(middle, 25 * size, 8, kFlash, on_water ? 0.30f : 0.6f);
-    add_flash(middle, 50 * size, 26, {1.0f, 0.45f, 0.14f}, on_water ? 0.12f : 0.32f);
+    add_burst(light, 18, 6, kFireColour, 1, 3);
+    // Where it was a thin ring opens, and breaks into four.
+    for (const int parts : {0, 4}) {
+        constexpr int kOpens = 5;  // steps
+        Particle hoop = sign_of(Particle::kHoop, light, (parts > 0 ? 17.0f : 12.5f), kOpens, kFireColour, parts > 0 ? 8 + kOpens : 8);
+        hoop.seed = static_cast<uint8_t>(parts);
+        hoop.torn = 1;
+        hoop.grows = 0.9f;
+        add(hoop);
+    }
+    add_bolts(light, 8, 15, 3.8f, 11, {1.25f, 0.46f, 0.08f}, 7);  // four small flames fly out with it
+    add_flash(middle, 25, 8, kFlash, on_water ? 0.30f : 0.6f);
+    add_flash(middle, 50, 26, {1.0f, 0.45f, 0.14f}, on_water ? 0.12f : 0.32f);
     floor.age = -5;
-    add_ring(floor, kHurts * size, 12, {1.25f, 0.92f, 0.55f}, 0.95f);
+    add_ring(floor, kHurts, 12, {1.25f, 0.62f, 0.24f}, 0.7f);
     floor.age = 0;
-    burst_open(middle, size);
-    smoke_over(middle, size);
-    add_sparks(middle, static_cast<int>(12 * size), 2.9f * size, kSpark);
-    add_cold_sparks(middle, static_cast<int>(8 * size), 5.4f * size);
+    burst_open(middle);
+    smoke_over(middle, 1);
+    add_sparks(middle, 12, 2.9f, kSpark);
+    add_cold_sparks(middle, 8, 5.4f);
     if (on_water) {
-        splash(floor, 17 * size);
+        splash(floor, 17);
     } else {
-        stir_up(floor, 14, 27 * size, 3.2f * size, 0.50f);
+        stir_up(floor, 14, 27, 3.2f, 0.50f);
         Particle under_it = middle;
-        under_it.depth.row -= 6;
-        add_chips(under_it, 13, 1.7f * size, 3.6f, 2.0f, colour_of_walls(middle));
-        add_soot(floor, 18 * size, 560);
+        under_it.depth.row -= 16;
+        add_chips(under_it, 10, 1.7f, 3.6f, 1.9f, colour_of_walls(middle));
+        add_soot(floor, 18, 560);
     }
     trickle_from_walls(floor);
 }
 
 bool Effects::watch_explosion(Sight& sight) {
-    if (sight.age == 0) explode(sight, sight.instance->y + 4, 1);
+    if (sight.age == 0) explode(sight, sight.instance->y + 4);
     return false;
 }
 
+// The great one, in which the great enemies end, is another: a white ball opens into a ring, and stars fly out of that.
 bool Effects::watch_large_explosion(Sight& sight) {
-    if (sight.age == 0) explode(sight, sight.instance->y + 4, 0.8f);
+    if (sight.age > 0) return false;
+    constexpr int kPicture = 4, kStars = 16;  // steps
+    constexpr float kBegins = 9, kBall = 12.5f, kRing = 17, kFast = 0.24f;
+    constexpr Colour kHot{1.25f, 0.76f, 0.12f}, kPale{1.25f, 0.96f, 0.30f};
+    Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    middle.depth.row = 10;
+    add(sign_of(Particle::kOrb, middle, 7, kPicture + 1, kFireColour));
+    Particle ball = sign_of(Particle::kOrb, middle, kBegins, kPicture + 1, kHot, kPicture);
+    ball.grows = (kBall - kBegins) / kPicture;
+    ball.fades = 0;
+    add(ball);
+    Particle ring = sign_of(Particle::kHoop, middle, kRing - 1.5f, kPicture + 1, kHot, 2 * kPicture);
+    ring.torn = -1;  // it stays as wide as it is
+    ring.grows = 0.3f;
+    ring.fades = 0;
+    add(ring);
+    Particle last = sign_of(Particle::kHoop, middle, kRing - 1.5f, kPicture + 4, kHot, 3 * kPicture - 1);
+    last.torn = 0.8f;
+    last.grows = 0.1f;
+    last.fades = 1;
+    add(last);
+    add_flash(middle, 34, 22, {1.0f, 0.45f, 0.14f}, 0.34f);
+    add_sparks(middle, 9, 2.6f, kSpark);
+    for (int i = 0; i < kStars; i++) {
+        const bool is_outside = i % 2 != 0;
+        const float way = kRound * (static_cast<float>(i) + around(0, 0.25f)) / kStars, far = is_outside ? 14.0f : 8.0f;
+        Particle star = middle;
+        star.x += std::cos(way) * far;
+        star.z += std::sin(way) * far * kUpright;
+        star.across = std::cos(way) * kFast;
+        star.up = std::sin(way) * kFast * kUpright;
+        add_star(star, is_outside ? 3.8f : 3.0f, static_cast<int>(between(15, 23)), kPale, 0.15f, 3 * kPicture + i % 3);
+    }
     return false;
 }
 
-// This one goes on hurting for half a second: so long it burns.
+// This one goes on hurting for half a second, and so long it burns: a white star becomes one ball, that three, and they fall apart.
 bool Effects::watch_small_explosion(Sight& sight) {
-    constexpr float kSize = 0.45f;
-    constexpr int kFeeds = 13;  // steps. What burns then goes out by itself in the others
-    const double foot = sight.instance->y + 4;
-    if (sight.age == 0) explode(sight, foot, kSize);
-    else if (sight.age < kFeeds && now(sight, 4)) burst_open(at(sight, sight.instance->x, foot, 6), kSize);
+    if (sight.age > 0) return false;
+    constexpr int kPicture = 6;  // steps
+    constexpr float kBall = 8.5f, kThree[][2] = {{-9.5f, 0}, {1, -9}, {8.5f, 6}};
+    constexpr Colour kWhite{1.25f, 1.14f, 0.86f};
+    const Particle floor = at(sight, sight.instance->x, sight.instance->y + 4);
+    Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    middle.depth.row = 8;
+    add_burst(middle, 8.5f, kPicture + 1, kWhite, 0.5f);
+    add_orb(middle, 2.8f, kPicture + 1, kFireColour);
+    add_puff(middle, kBall * 1.2f, kPicture + 3, kFireColour, kPicture, 0.3f);
+    for (const auto& [across, down] : kThree) {
+        Particle ball = middle;
+        ball.x += across;
+        ball.z -= down * kUpright;
+        ball.across = across * 0.02f;
+        ball.up = 0.06f - down * 0.02f;
+        add_puff(ball, kBall, 3 * kPicture + 2, kFireColour, 2 * kPicture + 1);
+    }
+    add_flash(middle, 11, 8, kFlash, 0.45f);
+    add_flash(middle, 24, 30, {1.0f, 0.45f, 0.14f}, 0.24f);
+    add_sparks(middle, 6, 1.5f, kSpark);
+    smoke_over(middle, 0.45f);
+    if (is_water(floor.x, floor.y)) {
+        splash(floor, 8);
+    } else {
+        stir_up(floor, 7, 13, 1.6f, 0.40f);
+        add_soot(floor, 8, 420);
+    }
     return false;
 }
 
@@ -293,7 +359,20 @@ bool Effects::watch_pot(Sight& sight) {
     const Particle middle = on(sight, sight.instance->x, sight.instance->y);
     const Colour(&drawn)[3] = index < 2 ? kClay : kSkull;
     const Colour colours[3] = {as_there(middle, drawn[0], Matter::kClay), as_there(middle, drawn[1], Matter::kClay), as_there(middle, drawn[2], Matter::kClay)};
-    add_shards(middle, 15, 8, colours);
+    // The four large pieces that one knows from the game fly to the corners.
+    constexpr int kLarge = 4;
+    for (int i = 0; i < kLarge; i++) {
+        Particle piece = piece_of(middle, kRound * (static_cast<float>(i) + 0.5f) / kLarge, 8);
+        piece.seed = static_cast<uint8_t>(between(0, 39));
+        piece.size = between(3.3f, 4.0f);
+        piece.across *= 0.75f;
+        piece.down *= 0.9f;
+        piece.up = between(1.1f, 1.7f);
+        piece.weight = 0.13f;
+        piece.colour = piece.last = colours[i % 3];
+        add(piece);
+    }
+    add_shards(middle, 11, 7, colours);
     add_splinters(middle, 4, 8, as_there(middle, kLip, Matter::kClay));
     add_dust(at(sight, sight.instance->x, sight.instance->y + 6), 6, 11, 2.2f, cloud_there(middle, kStoneDust, Matter::kClay), 0.42f);
     return false;
@@ -314,7 +393,24 @@ bool Effects::watch_bush(Sight& sight) {
     const bool is_fine = !blooms && (plant.form == LeafForm::kNeedles || plant.form == LeafForm::kSprig);
     Particle middle = at(sight, sight.instance->x, sight.instance->y + kFoot - kMiddle, kMiddle);
     middle.depth.level = middle.depth.low ? kLevelLower : kLevelUpper;
-    for (int i = many(is_fine ? 50 : 34); i > 0; i--) {
+    // The four large ones that one knows from the game drift apart and turn. The small ones are what else it is made of.
+    constexpr int kLarge = 4;
+    constexpr float kLong = 4.6f;
+    constexpr Colour kGreen{0.045f, 0.25f, 0.11f}, kPetal{0.74f, 0.76f, 1.02f};
+    for (int i = 0; i < kLarge; i++) {
+        const float way = kRound * (static_cast<float>(i) + around(0, 0.5f)) / kLarge;
+        Particle leaf = middle;
+        leaf.depth.row += 4;
+        leaf.x += std::cos(way) * kWide * 0.7f;
+        leaf.y += std::sin(way) * kWide * 0.4f;
+        leaf.z += between(3, 9);
+        leaf.across = std::cos(way) * between(0.35f, 0.7f);
+        leaf.down = std::sin(way) * between(0.2f, 0.45f);
+        leaf.up = between(0.9f, 1.7f);
+        const Colour own = colour_of(flora, blooms ? kVioletColours : plant.colours, kSunny);
+        add_leaf(leaf, kLong * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), false);
+    }
+    for (int i = many(is_fine ? 34 : 22); i > 0; i--) {
         const bool is_petal = blooms && i % 4 != 0, is_other = !blooms && chance() < static_cast<float>(plant.turned);
         const PlantColours colours = is_petal ? kVioletColours : is_other ? kTurnedColours : plant.colours;
         const Colour sunny = colour_of(flora, colours, kSunny), lit = mix(colour_of(flora, colours, kShady), sunny, between(0.3f, 1.2f));

@@ -12,6 +12,7 @@ struct FigureMatter {
     float glow = 0;                         // light of its own
     float grey = 0;                         // how much of its colours is gone
     bool in_ice = false;                    // a block of that is around it
+    bool shines = false;                    // all of it, so that no light changes its colours
 };
 FigureMatter matter_of(const Stand& stand);
 

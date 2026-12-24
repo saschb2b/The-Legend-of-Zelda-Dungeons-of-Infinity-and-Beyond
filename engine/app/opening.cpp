@@ -23,11 +23,11 @@ Area safe_part(Window& window) {
 
 }  // namespace
 
-void Opening::start(Bytes pack, const Arrival::Request& request) {
+void Opening::start(Bytes pack, const Arrival::Request& request, bool can_lose_context) {
     std::string error;
     request_ = request;
     goes_on_ = true;
-    if (!page_.start(pack, error)) log_line("there is no first page: %s", error.c_str());
+    if (!page_.start(pack, error, can_lose_context)) log_line("there is no first page: %s", error.c_str());
     if (!Arrival::is_there(request)) arrival_.emplace(request);
 }
 

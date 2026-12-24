@@ -111,31 +111,58 @@ void add_boar(Modeller& to) {
     }
 }
 
+// A pale slab with a square inlay in each corner, and the mask of a devil that lies in a dark hollow of it: a high dome, two horns, eyes that glow
+// under pale brows, and a chin with two points.
 void add_mask_block(Modeller& to) {
-    const Paint pale{3, 2, Matter::kStone, 0.6}, stone{6, 2, Matter::kStone, 0.62}, shade{15, 2, Matter::kStone}, dark{1, 1, Matter::kStone}, red{15, 6, Matter::kGlaze}, deep{13, 5, Matter::kGlaze}, light{15, 8, Matter::kGlaze, 0.8},
-        eye{11, 17, Matter::kCrystal};
-    to.block({0.4, 4, 0}, {31.6, 32, 2.4}, 0.9, dark);
-    to.block({1.8, 5.2, 2}, {30.2, 30.8, 8}, 0.9, shade);
+    const Paint pale{3, 21, Matter::kStone, 1.3}, stone{5, 8, Matter::kStone, 1.1}, shade{5, 16, Matter::kStone}, dark{1, 18, Matter::kStone, 0.9}, black{0, 12, Matter::kStone, 0.9}, red{12, 11, Matter::kGlaze, 1.3},
+        deep{12, 11, Matter::kGlaze, 0.6}, rose{14, 9, Matter::kGlaze, 1.25}, pink{16, 10.5, Matter::kGlaze, 1.2}, eye{11, 17, Matter::kCrystal, 1.5};
+    constexpr double kAxis = 16;
+    const auto both = [](const auto& add) {
+        for (const double side : {-1.0, 1.0}) add([side](double from_axis) { return kAxis + side * from_axis; }, side);
+    };
+    to.block({0.4, 4, 0}, {31.6, 32, 2.4}, 0.9, black);
+    to.block({1.6, 5, 2}, {30.4, 31, 8}, 0.9, dark);
     // Teeth of stone below its slab
-    for (int i = 0; i < 9; i++) to.block({2.4 + i * 3.05, 30.2, 4.8 + i % 2}, {5 + i * 3.05, 31.4, 8.4}, 0.4, stone);
-    to.block({0.8, 4.4, 7.8}, {31.2, 31.6, 11}, 1, stone);
-    to.cord(rounded(3.2, 6.6, 28.8, 29.2, 1.4), 11, 0.5, pale);
-    for (const double x : {5.6, 26.4}) {
-        for (const double y : {9.0, 26.8}) to.ball({x, y, 11}, {1.6, 1.6, 1}, shade);
+    for (int i = 0; i < 9; i++) to.block({2.2 + i * 3.1, 30.2, 4.6 + i % 2}, {4.7 + i * 3.1, 31.4, 8.4}, 0.4, shade);
+    to.block({0.8, 4.4, 7.8}, {31.2, 31.6, 10.6}, 0.9, dark);
+    to.block({2.4, 5.8, 9.6}, {29.6, 30.6, 11.2}, 0.6, pale);
+    for (const double x : {6.4, 25.6}) {
+        for (const double y : {9.4, 26.4}) {
+            to.block({x - 2.7, y - 2.5, 11}, {x + 2.7, y + 2.5, 11.35}, 0.3, shade);
+            to.block({x - 1.9, y - 1.7, 11.1}, {x + 1.9, y + 1.7, 11.9}, 0.4, stone);
+            to.block({x - 0.6, y - 0.5, 11.8}, {x + 0.6, y + 0.5, 12}, 0.1, black);
+        }
     }
-    // It lies on its back: the mask of a horned head with a long jaw
-    for (const double side : {-1.0, 1.0}) {
-        to.rod({{{16 + side * 5, 14.4, 11.6}, 2}, {{16 + side * 9, 14.8, 12.6}, 1.8}, {{16 + side * 11.6, 13, 13.6}, 1.2}, {{16 + side * 12.4, 9.8, 14}, 0.3}}, red);
-    }
-    to.plate(softened({{16, 6.4}, {21.4, 8.6}, {23.4, 14.6}, {22, 20}, {18.8, 23.4}, {18, 28.4}, {14, 28.4}, {13.2, 23.4}, {10, 20}, {8.6, 14.6}, {10.6, 8.6}}, 2), {16, 16}, 10.6, 13.4, 1.6, deep, 0.6);
-    to.ball({16, 13, 12.6}, {5.6, 5.8, 3.4}, red);
-    to.rod({{{16, 9, 15.6}, 0.7}, {{16, 14, 16.2}, 1}, {{16, 20, 14.8}, 0.8}, {{16, 25, 14}, 1}}, light);
-    for (const double side : {-1.0, 1.0}) {
-        to.ball({16 + side * 3.6, 19, 13.8}, {2.2, 1.5, 0.8}, dark);
-        to.ball({16 + side * 3.4, 19.1, 14.5}, {1.4, 0.8, 0.6}, eye);
-        to.rod({{{16 + side * 6.6, 16, 13.8}, 0.8}, {{16 + side * 3.6, 17, 15.2}, 1.1}, {{16 + side * 1, 19, 15.2}, 0.8}}, red);
-        to.rod({{{16 + side * 1.8, 24.6, 13.8}, 0.6}, {{16 + side * 1.6, 28.6, 13.4}, 0.35}}, light);
-    }
+    // The hollow, as wide as the mask and its horns
+    both([&](const auto& x, double side) {
+        const Outline horn = softened({{8, 11}, {14.2, 7.6}, {14.4, 11.4}, {10.6, 17.4}, {6, 18}}, 1);
+        Outline outline;
+        for (const Dot& dot : horn) outline.push_back({x(dot.x), dot.y});
+        to.plate(side > 0 ? outline : Outline(outline.rbegin(), outline.rend()), {x(10.4), 12.8}, 10.9, 11.3, 0.2, black);
+    });
+    to.plate(softened({{11.4, 5}, {20.6, 5}, {24.6, 9}, {25, 20}, {21.6, 26}, {20.8, 30}, {11.2, 30}, {10.4, 26}, {7, 20}, {7.4, 9}}, 1), {kAxis, 16}, 10.9, 11.4, 0.2, black);
+    both([&](const auto& x, double) {
+        to.rod({{{x(5.4), 15.2, 12.6}, 2.4}, {{x(8.4), 14.4, 13.4}, 2.1}, {{x(11), 12.6, 14.2}, 1.5}, {{x(13.2), 10, 15}, 0.5}}, red);
+        to.rod({{{x(7.4), 13.4, 15}, 0.5}, {{x(9.4), 12.6, 15.2}, 0.75}, {{x(10.6), 11.8, 15.3}, 0.4}}, rose);
+        to.rod({{{x(11.6), 11.8, 14.8}, 1.1}, {{x(13.3), 9.8, 15.2}, 0.6}}, pink);
+    });
+    // Its face, which gets narrow towards the chin, and the dome over it
+    to.plate(softened({{10, 14}, {22, 14}, {23, 18.6}, {21.8, 22}, {19.4, 24.4}, {19.2, 29}, {17, 27.2}, {15, 27.2}, {12.8, 29}, {12.6, 24.4}, {10.2, 22}, {9, 18.6}}, 1), {kAxis, 20}, 10.6, 13.6, 1.4, deep, 0.6);
+    to.ball({kAxis, 12.6, 11.4}, {7, 7.8, 4.6}, deep);
+    to.ball({kAxis, 12.6, 12}, {5.9, 6.9, 4.7}, red);
+    to.ball({kAxis, 12.4, 13.4}, {3.6, 5.2, 3.7}, rose);
+    to.ball({kAxis, 13.2, 15}, {1.7, 3.6, 2.2}, pink);
+    both([&](const auto& x, double) {
+        to.rod({{{x(6), 20, 13.3}, 1.4}, {{x(2.6), 21.8, 13.6}, 1.2}}, black);
+        to.rod({{{x(5.6), 20, 14.3}, 0.7}, {{x(4), 20.7, 14.7}, 1}, {{x(2.6), 21.5, 14.4}, 0.5}}, eye);
+        // Brows that meet over its nose, cheeks, and the points of the chin
+        to.rod({{{x(6.7), 17.8, 13.6}, 1}, {{x(4), 17.8, 15}, 1.3}, {{x(1), 19.2, 15.2}, 0.9}}, rose);
+        to.rod({{{x(5.2), 17.1, 15.6}, 0.25}, {{x(3.8), 17.2, 16.1}, 0.45}, {{x(2.6), 17.8, 16}, 0.25}}, pink);
+        to.rod({{{x(6.4), 21.8, 13}, 0.9}, {{x(4.2), 23.8, 13.8}, 1.2}, {{x(2.6), 26, 13.8}, 1}, {{x(2.9), 28.8, 13}, 0.5}}, red);
+        to.rod({{{x(5), 22.6, 14.2}, 0.25}, {{x(3.8), 23.8, 14.9}, 0.5}, {{x(3), 25, 14.7}, 0.25}}, rose);
+    });
+    to.rod({{{kAxis, 18.8, 14.8}, 0.9}, {{kAxis, 22.4, 15.4}, 1.5}, {{kAxis, 24.6, 14.4}, 1}}, rose);
+    to.ball({kAxis, 25.4, 14.2}, {1.4, 0.8, 0.6}, pink);
 }
 
 }  // namespace

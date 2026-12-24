@@ -182,7 +182,8 @@ function NovaArcade_HangSign(_RoomIndex) {
     var foot = door.y + 24; // where its steps begin
     var way = instance_create_layer(Room.x, Room.y, "ObjsFloor_Upper", oNovaArcadeFloor, {RoomIndex: _RoomIndex, InHall: false});
     instance_create_layer(middle - 40, foot - 66, "ObjsHigher_Upper", oNovaArcadeFront, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Front, Pace: 26});
-    instance_create_layer(middle, foot, "ObjsDoors_Upper", oNovaArcadePorch, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Porch, Pace: 60});
+    // Drawn right after its house, of which it is a part: so its place is a little further up than its foot
+    instance_create_layer(middle, foot - 6, "ObjsDoors_Upper", oNovaArcadePorch, {RoomIndex: _RoomIndex, Floor: way, sprite_index: sNovaArcade_Porch, Pace: 60});
     way.Glows = [[sNovaArcade_Pool, middle - 10, foot, 1, #E058A8], [sNovaArcade_Pool, middle + 10, foot, 1, #38B8B0]];
     Room.NovaArcadeLamps = [middle - 10, foot - 2, 0.45, 1, 0.30, 0.75, middle + 10, foot - 2, 0.45, 0.20, 0.85, 0.85];
 }

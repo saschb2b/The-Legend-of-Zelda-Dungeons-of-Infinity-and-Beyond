@@ -233,7 +233,10 @@ void Staging::face_big_worm() {
     const Place at = place_of(*worm);
     // The light from above only draws its outline. A little of it comes back from the floor before it, and that stays with it in the fight, or
     // nobody would see it in the corners.
-    stage_.add(kWormLight, {at.x, at.y + 34, at.z}, 40, 118, mix(tones.first, tones.fury, 0.15f * rages) * mix(0.30f, 1.35f, boss_.awake.soft()));
+    // As long as it sleeps this light is pale yellow: in the cold light of the hole its shell would be grey, and in the game it is yellow in the dark.
+    const float is_awake = boss_.awake.soft();
+    const Colour before = mix(mix(Colour{1.00f, 0.94f, 0.62f}, tones.first, is_awake), tones.fury, 0.15f * rages);
+    stage_.add(kWormLight, {at.x, at.y + 34, at.z}, 40, 118, before * mix(0.62f, 1.35f, is_awake));
     if (boss_.phase == kWaits) {
         constexpr int kBreath = 116;
         if (time_ % kBreath < 26 && time_ % 6 == 0) add_dust_of({at.x, at.y + 15, at.z}, 0.22f);

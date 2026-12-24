@@ -148,6 +148,20 @@ void add_orb(ShapeMaker& make) {
     make.add_foot(kX, kY, 5, 4, true);
 }
 
+// The blue eye on the machine that charges rods: half a ball of glass in a ring of steel
+void add_eye(ShapeMaker& make) {
+    constexpr double kX = 5, kY = -5.2, kBall = 4, kRing = 1.6;
+    const int pieces = make.detail() + 1;
+    std::vector<ShapeMaker::Ring> rings = {{4.4, 4.4, kAll, 0, 0.6, Matter::kSteel}, {4.7, 4.7, kAll, 1, 0.8, Matter::kSteel}, {kBall, kBall, kAll, kRing, 0.9, Matter::kGlass}};
+    for (int i = 1; i <= pieces; i++) {
+        const double angle = kPi / 2 * i / pieces, radius = i == pieces ? 0 : std::cos(angle) * kBall;
+        rings.push_back({radius, radius, kAll, kRing + 4.7 * std::sin(angle), 0.9 + 0.1 * std::sin(angle), Matter::kGlass});
+    }
+    make.turn(rings.data(), static_cast<int>(rings.size()), kX, kY);
+    make.fit({0.6, 0.6, 9.4, 9.4});
+    make.add_foot(kX, kY, 4.4, 3.6, true);
+}
+
 // --- What a mason cuts and a smith forges ----------------------------------------------------------------------------
 
 void add_block(ShapeMaker& make) {
@@ -227,26 +241,27 @@ void add_plate(ShapeMaker& make) {
 }
 
 // A square body of steel with a light plate on its top. As in its picture thin spikes run from this plate to all sides and over the edges of the body,
-// two to each and one to every corner, with a dark groove around their feet. Each part has the colour of one of its pixels.
+// two to each and one to every corner, with a dark groove around their feet. Each part has the colour of one of its pixels. What is dark takes that of
+// its body: a pixel of a black line has another colour by then (outlines.h).
 void add_spikes(ShapeMaker& make) {
     constexpr double kX = 8, kY = -7.6, kTop = 5.2, kPlateTop = kTop + 1.1;
     constexpr Matter::Kind kBlade = Matter::kBlade;
-    constexpr Window kBlack = {0.4, 1.4, 0.6, 1.6}, kGrey = {4.4, 4.4, 4.6, 4.6}, kSilver = {0.4, 0.4, 0.6, 0.6}, kWhite = {5.4, 5.4, 5.6, 5.6}, kFace = {7.4, 7.4, 7.6, 7.6};
+    constexpr Window kDark = {4.4, 4.4, 4.6, 4.6}, kSilver = {0.4, 0.4, 0.6, 0.6}, kWhite = {5.4, 5.4, 5.6, 5.6}, kFace = {7.4, 7.4, 7.6, 7.6};
     constexpr ShapeMaker::Ring kBox[] = {
-        {5.6, 5.2, 0.9, 0, 0.10, kBlade, kSoft, kBlack},
-        {5.6, 5.2, 0.9, 0.7, 0.30, kBlade, kSharp, kBlack},
-        {5.5, 5.1, 0.8, 0.7, 0.45, kBlade, kSoft, kSilver},
-        {5.5, 5.1, 0.8, kTop - 0.6, 0.80, kBlade, kSharp, kSilver},
+        {5.6, 5.2, 0.9, 0, 0, kBlade, kSoft, kDark},
+        {5.6, 5.2, 0.9, 0.7, 0.20, kBlade, kSharp, kDark},
+        {5.5, 5.1, 0.8, 0.7, 0.60, kBlade, kSoft, kSilver},
+        {5.5, 5.1, 0.8, kTop - 0.6, 1, kBlade, kSharp, kSilver},
     };
     constexpr ShapeMaker::Ring kBevel[] = {
-        {5.5, 5.1, 0.8, kTop - 0.6, 0.90, kBlade, kSharp, kWhite},
-        {5.0, 4.6, 0.6, kTop, 1, kBlade, kSharp, kWhite},
+        {5.5, 5.1, 0.8, kTop - 0.6, 1, kBlade, kSharp, kWhite},
+        {4.6, 4.2, 0.5, kTop, 1, kBlade, kSharp, kWhite},
     };
-    // The spikes stand on something darker than they are.
+    // Between the spikes it is dark.
     constexpr ShapeMaker::Ring kLid[] = {
-        {5.0, 4.6, 0.6, kTop, 1, kBlade, kSharp, kGrey},
-        {3.6, 3.1, 0.4, kTop, 0.60, kBlade, kSharp, kGrey},
-        {3.0, 2.5, 0.4, kTop, 0.10, kBlade, kSharp, kGrey},
+        {4.6, 4.2, 0.5, kTop, 0.45, kBlade, kSharp, kDark},
+        {3.6, 3.1, 0.4, kTop, 0.20, kBlade, kSharp, kDark},
+        {3.0, 2.5, 0.4, kTop, 0, kBlade, kSharp, kDark},
     };
     constexpr ShapeMaker::Ring kPlate[] = {
         {3.1, 2.6, 0.4, kTop - 0.2, 0.20, kBlade, kSoft, kFace},
@@ -261,10 +276,10 @@ void add_spikes(ShapeMaker& make) {
     make.turn(kLid, kX, kY);
     make.begin_layer();
     make.turn(kPlate, kX, kY);
-    constexpr double kAside = 1.6, kFoot = kTop - 0.2, kRadius = 0.75, kFar = 8.2;
+    constexpr double kAside = 1.6, kFoot = kTop - 0.2, kRadius = 0.92, kPoint = 0.20, kFar = 8.4;
     constexpr ShapeMaker::Spot kSides[] = {{5.5, 5.5}, {5.5, 5.5}, {5.5, 5.5}};
     const auto add = [&](double x, double y, double to_x, double to_y, double rises) {
-        make.add_spike({{kX + x, kY + y, kFoot}, {kX + to_x, kY + to_y, kTop + rises}, kRadius, {}, {}, 0, kSides}, kBlade);
+        make.add_spike({{kX + x, kY + y, kFoot}, {kX + to_x, kY + to_y, kTop + rises}, kRadius, {}, {}, kPoint, kSides}, kBlade);
     };
     for (const double side : {-1.0, 1.0}) {
         // Those that point at us rise less, or one would see nothing but their points.
@@ -278,24 +293,38 @@ void add_spikes(ShapeMaker& make) {
     make.add_foot(kX, kY, 8, 8, true);
 }
 
+// A basin of pale stone with a square rim and a deep hollow. It stands on four feet that spread, and what is between them is dark.
 void add_torch(ShapeMaker& make) {
     constexpr double kX = 8, kY = -6.9;
-    constexpr Matter::Kind kIron = Matter::kIron;
-    constexpr Window kPlain = {2.2, 11.1, 13.8, 11.9};  // a row of its picture without holes
+    constexpr Matter::Kind kPale = Matter::kMarble;
+    constexpr Window kBand = {2.2, 9.1, 13.8, 10.9};  // rows of its picture below the rim
+    constexpr double kUnder = 3.2;                     // its lower side above the floor
+    for (const double back : {-1.0, 1.0}) {
+        for (const double side : {-1.0, 1.0}) {
+            const double column = side < 0 ? 1.5 : 14.5, x = kX + side * 6.6, y = kY + back * 5.2;
+            const Window shows = {column - 0.4, 12.1, column + 0.4, 12.9};
+            const ShapeMaker::Ring foot[] = {{1.45, 1.4, ShapeMaker::kAll, 0, 0.72, kPale, kSoft, shows},
+                                             {1.45, 1.4, ShapeMaker::kAll, 0.9, 0.94, kPale, kRounded, shows},
+                                             {0, 0, ShapeMaker::kAll, 1.5, 1, kPale, kSoft, shows}};
+            make.turn(foot, x, y);
+            make.add_spike({{x, y, 1}, {kX + side * 4.2, kY + back * 3.2, kUnder + 1.4}, 1.05, {column, 12.5}, {column - side * 1.4, 11.5}, 1.3}, kPale);
+        }
+    }
+    constexpr ShapeMaker::Ring kBetween[] = {{5.2, 3.6, 1.6, 0, 0.14, kPale, kSoft, kBand}, {5.0, 3.6, 1.6, kUnder + 0.2, 0.26, kPale, kSoft, kBand}};
+    make.turn(kBetween, kX, kY);
+    make.begin_layer();
     constexpr ShapeMaker::Ring kRings[] = {
-        {7.6, 6.2, 1.8, 0, 0.62, kIron, kSoft, kPlain},
-        {7.6, 6.2, 1.8, 0.9, 0.80, kIron, kRounded, kPlain},
-        {7.1, 5.7, 1.8, 1.4, 0.95, kIron, kSharp, kPlain},
-        {5.9, 4.7, 2.0, 1.9, 0.60, kIron, kSoft, kPlain},
-        {5.4, 4.4, 2.0, 5.0, 0.46, kIron, kSoft, kPlain},
-        {7.0, 5.8, 2.6, 7.0, 0.84, kIron, kRounded, {1.6, 1.4, 14.4, 11}},
-        {7.4, 6.2, 2.8, 7.6, 0.92, kIron, kSoft, {1.1, 0.4, 14.9, 10.9}},
-        {7.4, 6.2, 2.8, 8.7, 1, kIron, kRounded, {1.1, 0.2, 14.9, 10.4}},
-        {7.0, 5.8, 2.6, 9.1, 1, kIron, kSoft, {1.5, 0.4, 14.5, 10.1}},
-        {6.5, 5.2, 2.2, 9.1, 1, kIron, kRounded, {2.0, 0.9, 14.0, 9.9}},
-        {6.2, 4.9, 2.0, 8.7, 0.90, kIron, kSoft, {2.2, 1.1, 13.8, 9.7}},
-        {5.6, 4.3, 1.8, 7.4, 0.70, kIron, kSharp, {3, 2, 13, 9}},
-        {0, 0, 1.8, 7.2, 0.70, kIron, kSoft, {8, 5.5, 8, 5.5}},
+        {4.2, 3.6, 1.6, kUnder, 0.26, kPale, kSoft, kBand},
+        {5.4, 4.6, 2.0, kUnder + 0.6, 0.46, kPale, kSoft, kBand},
+        {6.6, 5.4, 2.4, 5.6, 0.74, kPale, kSoft, kBand},
+        {6.9, 5.7, 2.5, 7.2, 0.84, kPale, kRounded, {1.6, 1.4, 14.4, 11}},
+        {7.4, 6.2, 2.8, 7.7, 0.92, kPale, kSoft, {1.1, 0.4, 14.9, 10.9}},
+        {7.4, 6.2, 2.8, 8.7, 1, kPale, kRounded, {1.1, 0.2, 14.9, 10.4}},
+        {7.0, 5.8, 2.6, 9.1, 1, kPale, kSoft, {1.5, 0.4, 14.5, 10.1}},
+        {6.5, 5.2, 2.2, 9.1, 1, kPale, kRounded, {2.0, 0.9, 14.0, 9.9}},
+        {6.2, 4.9, 2.0, 8.7, 0.90, kPale, kSoft, {2.2, 1.1, 13.8, 9.7}},
+        {5.6, 4.3, 1.8, 7.4, 0.70, kPale, kSharp, {3, 2, 13, 9}},
+        {0, 0, 1.8, 7.2, 0.70, kPale, kSoft, {8, 5.5, 8, 5.5}},
     };
     make.turn(kRings, kX, kY);
     make.add_foot(kX, kY, 10, 8.4, false);
@@ -410,7 +439,7 @@ void add_sign(ShapeMaker& make) {
     constexpr double kX = 8, kLong = 13.8, kThick = 1, kFrame = 1, kRaised = 0.5;
     constexpr struct Paint {
         double row, open;  // a row of the picture that has one colour, and how much light gets there
-    } kPale = {4.5, 0.95}, kDark = {8.5, 0.35};
+    } kPale = {4.5, 0.95}, kDark = {8.5, 0.24};
     constexpr Matter::Kind kWood = Matter::kWood;
     constexpr Window kPlain = {10.2, 4.2, 13.8, 4.8}, kFoot = {7.1, 13.1, 8.9, 14.9};
     constexpr ShapeMaker::Vector kBeamAt = {kX - kLong / 2, -4.7, 15.8}, kPostAt = {kX, -3.8, 0};
@@ -514,6 +543,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kTorch: add_torch(make); break;
         case ThingShape::kSwitch: add_switch(make); break;
         case ThingShape::kOrb: add_orb(make); break;
+        case ThingShape::kEye: add_eye(make); break;
         case ThingShape::kCartAlong: add_cart_along(make, false); break;
         case ThingShape::kCartAlongShaken: add_cart_along(make, true); break;
         case ThingShape::kCartAcross: add_cart_across(make, false); break;

@@ -173,7 +173,7 @@ varying vec2 turned;
 uniform vec4 Size;
 uniform vec4 Deep;
 uniform vec4 Shallow;
-uniform vec4 Web;
+uniform vec4 Web;            // and how white its foam is. Where it is green it stays so in the light of a lamp
 uniform sampler2D Water;
 uniform vec4 OnWater;
 #ifdef SMALL
@@ -203,10 +203,13 @@ vec4 boiling_foam(float time, vec3 white) {
 }
 void main() {
     float time = Size.z;
-    vec3 white = mix(Web.rgb, vec3(0.95, 1.0, 1.0), 0.70);
+    vec3 white = mix(Web.rgb, vec3(0.95, 1.0, 1.0), Web.a);
+    // In the mines light comes down with the water: it is the brightest thing of its room at the top, and gets darker on its way.
+    float green = step(Web.a, 0.5), from_above = green * (0.22 + 1.05 * (1.0 - smoothstep(-8.0, Size.y * 1.05, on.y)));
     vec4 made_of;
     if (made.z > 0.6) {
         made_of = made.z < 0.9 ? rising_mist(time, white) : boiling_foam(time, white);
+        from_above = 0.22 * green;
     } else {
         float fallen = max(on.y, 0.0), way = min(on.y, 0.0) + 16.0 * (sqrt(1.0 + fallen / 8.0) - 1.0) - time * 0.55;
         float falls = smoothstep(-2.0, 5.0, on.y), far = smoothstep(0.0, 55.0, fallen), foot = made.w;
@@ -216,14 +219,18 @@ void main() {
         vec4 thin = noise(at);
         float streak = wide.r * 0.40 + thin.g * 0.60, bulge = clamp((thin.g - noise(at + vec2(0.035, 0.0)).g) * -5.0, -0.3, 0.3) * falls - turned.x * 0.12;
         // Up there one looks through it like through glass. On its way more and more of it is torn to white water.
-        vec3 glass = mix(Deep.rgb * 1.25, mix(Shallow.rgb, vec3(dot(Shallow.rgb, vec3(0.33))), 0.35), smoothstep(0.25, 0.75, streak)) * (1.0 + 0.9 * bulge);
+        vec3 glass = mix(Deep.rgb * 1.25, mix(Shallow.rgb, vec3(dot(Shallow.rgb, vec3(0.33))), 0.35 - 0.35 * green), smoothstep(0.25, 0.75, streak)) * (1.0 + 0.9 * bulge);
+        // The game draws that of the mines as four strands beside each other, in waves that hang down between them.
+        float strand = abs(fract(made.x / 16.0 + 0.06 * sin(way * 0.12)) * 2.0 - 1.0), wave = fract(way / 7.5 + 0.38 * strand * strand);
+        glass = mix(glass, Web.rgb, green * falls * (0.30 * smoothstep(0.30, 0.85, wave) * (1.0 - smoothstep(0.82, 1.0, wave))));
+        glass *= 1.0 - 0.34 * green * falls * smoothstep(0.80, 1.0, strand);
         float torn = smoothstep(0.62 - 0.27 * far, 0.92 - 0.22 * far, streak + 0.3 * bulge) * falls;
         torn = max(torn, 0.35 * exp((on.y - 1.0) * (on.y - 1.0) * -0.10) * smoothstep(0.35, 0.70, thin.r));
         vec3 colour = mix(glass, white * (0.92 + 0.6 * bulge), torn * 0.88);
         float side = min(on.x, Size.x - on.x) + (thin.g - 0.5) * 7.0 * falls;
         // Thin places far down let the rock through. Its end is lost in the mist.
         float much = smoothstep(0.0, 2.0, side) * smoothstep(0.0, 7.0, foot) * (1.0 - made.z * 2.0);
-        much *= 1.0 - 0.65 * (1.0 - smoothstep(0.30, 0.46, streak)) * smoothstep(4.0, 26.0, fallen);
+        much *= 1.0 - (0.65 - 0.53 * green) * (1.0 - smoothstep(0.30, 0.46, streak)) * smoothstep(4.0, 26.0, fallen);
         // The brook above it has a bank: wet earth, shallow water, and strokes of light like those of a river.
         float brook = 1.0 - smoothstep(-7.0, -1.0, on.y), bank = min(on.x, Size.x - on.x) - 1.0 - 5.0 * noise(vec2(on.x > Size.x * 0.5 ? 0.7 : 0.2, on.y / 90.0)).r;
         vec3 calm = mix(Shallow.rgb * 0.95, Deep.rgb * 1.1, smoothstep(0.0, 9.0, bank)) * (0.86 + 0.30 * wide.g);
@@ -231,7 +238,8 @@ void main() {
         calm = mix(vec3(0.25, 0.20, 0.12), calm, smoothstep(-0.4, 0.8, bank));
         made_of = vec4(mix(colour, calm, brook), mix(much, smoothstep(-2.6, -1.6, bank) * (1.0 - made.z * 2.0), brook));
     }
-    gl_FragColor = shown(shoulder(made_of.rgb * light), made_of.a);
+    vec3 grey = vec3(dot(light, vec3(0.30, 0.59, 0.11)));
+    gl_FragColor = shown(shoulder(made_of.rgb * (mix(light, grey, 0.7 * green) + from_above)), made_of.a);
 }
 )";
 

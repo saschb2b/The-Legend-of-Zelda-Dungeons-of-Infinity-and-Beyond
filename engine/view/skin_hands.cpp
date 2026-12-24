@@ -14,18 +14,18 @@ struct Exception {
     uint8_t left, top, width, height, hand;
 };
 constexpr Exception kExceptions[] = {
-    {58, 80, 4, 4, Matter::kCloth}, {68, 81, 6, 1, Matter::kClay},  // a bed, and the jugs on a board
-    {116, 10, 4, 4, Hand::kStaves}, {124, 10, 4, 4, Hand::kStaves}, {74, 90, 6, 3, Hand::kStaves},  // a table of boards, and barrels
+    {58, 80, 4, 4, Matter::kCloth}, {68, 81, 6, 1, Matter::kClay}, {74, 90, 6, 3, Hand::kStaves},  // a bed, the jugs on a board, and barrels
     {62, 81, 6, 4, Hand::kShelf}, {68, 83, 6, 2, Hand::kShelf}, {74, 82, 6, 3, Hand::kShelf}, {62, 87, 4, 2, Hand::kShelf},  // dishes, books and bottles
     {75, 86, 3, 4, Hand::kShelf}, {78, 87, 3, 3, Hand::kShelf}, {62, 91, 4, 2, Hand::kShelf}, {70, 91, 2, 2, Hand::kShelf},
-    {120, 20, 8, 2, Hand::kSquares},  // who lies on a table is drawn like everybody else
+    // The furniture of dungeons, the basin of the fairies and the two pedestals have bodies (models.h), and they take their paints from here: every one as it is drawn
+    {116, 4, 16, 72, Hand::kClear}, {28, 0, 12, 4, Hand::kClear},
 };
 
 // Bands around barrels: the first tile of a barrel on the sheet, and how far below its upper end a band lies at the sides
 struct Band {
     uint8_t left, top, row;
 };
-constexpr Band kBands[] = {{76, 90, 10}, {76, 90, 14}, {78, 90, 10}, {78, 90, 14}, {124, 10, 22}, {126, 10, 22}};
+constexpr Band kBands[] = {{76, 90, 10}, {76, 90, 14}, {78, 90, 10}, {78, 90, 14}};
 // So much lower than there is it at each pixel from the left to the right, because one sees them from above.
 constexpr int kNoBand = -1, kThick = 2;
 constexpr int8_t kHangs[2 * kTile] = {kNoBand, 0, 2, 3, 3, 4, 4, 4, 4, 4, 4, 3, 3, 2, 0, kNoBand};

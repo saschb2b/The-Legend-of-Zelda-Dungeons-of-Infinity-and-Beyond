@@ -108,6 +108,11 @@ varying vec3 shed;       // the light on it
 #endif
 void main() {
     vec3 at = place() + Lean * high;
+#ifdef FULL
+    // An eye below the crowns would see the dark inside of each as a smooth ball under its leaves. So that is flat then, and black.
+    float under = shape > 1.5 && shape < 2.5 ? Low * (1.0 - smoothstep(80.0, 160.0, EyeAt.z)) : 0.0;
+    at.z += under * 0.8 * max(40.0 - at.z, 0.0) * smoothstep(12.0, 20.0, at.z);
+#endif
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     on = vec4(across, along, shape + form * 0.1, own);
     int first = int(colours + 0.5) * 4;
@@ -141,6 +146,7 @@ void main() {
     // Then crowns are light at their tops and nearly black below, so that each stands before the next one. Bushes are lower.
     if (shape < 0.5) open *= mix(1.0, mix(0.90, 0.06 + (1.40 - 0.30 * clamp(Night.x - 4.0, 0.0, 1.0)) * smoothstep(42.0, 84.0, at.z), smoothstep(20.0, 30.0, at.z)), Low);
     else if (shape < 1.5) open *= 1.0 - 0.6 * Low;
+    open *= 1.0 - 0.9 * under;
 #endif
     facing = vec4(normal, open);
 #ifdef FULL
@@ -263,7 +269,11 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec3 normal = normalize(facing.xyz), way = normalize(from.xyz), back = reflect(-normalize(toward), normal), colour = mix(tint.rgb, heart, spot) * shade;
+    vec3 normal = normalize(facing.xyz), way = normalize(from.xyz), eye = normalize(toward), back = reflect(-eye, normal), colour = mix(tint.rgb, heart, spot) * shade;
+    // On the flight to the hero some leaves come right before the lens. There they hardly shine, and those on edge are not there, or they would
+    // be long light blades across the picture. The game's own camera is never so close.
+    float apart = smoothstep(50.0, 200.0, length(toward));
+    there *= max(smoothstep(0.16, 0.44, abs(dot(eye, normal))), apart);
     float open = facing.w * shade, key = mix(open, 1.0, 0.2) * (1.0 - 0.75 * Shaded.x) * from.w;
     float wet = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
     dull = Ambient * (open * Strength.z) + Key * (max(dot(normal, KeyFrom), 0.0) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
@@ -272,10 +282,11 @@ void main() {
         // Water stands on it: a second, small and hard light in the first one.
         shine += (Key * (narrow(dot(back, KeyShine), 240.0) * key) + lamps * narrow(dot(back, way), 160.0)) * 2.5;
         // It shows the clouds as well, most of them where one looks along the leaf.
-        float along = 1.0 - max(dot(normalize(toward), normal), 0.0);
+        float along = 1.0 - max(dot(eye, normal), 0.0);
         shine += Ambient * (Night.z * Night.y * open * (0.08 + 1.1 * along * along));
         colour *= 1.0 - 0.22 * Night.z * open;
     }
+    shine *= 0.3 + 0.7 * apart;
     vec3 lit = finished(colour, normal, wet * open, 0.0);
     gl_FragColor = shown(lit * (1.0 - Shaded.y), there);
 }

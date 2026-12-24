@@ -1,5 +1,5 @@
-// The forges of the mines: a ring of rocks around coals that glow. The game's tiles say how large each of them is, and its own coals lie on
-// the floor below these.
+// The forges of the mines: a basin of iron with eight corners, whose edge is red hot, and coals that glow in it. The game's tiles say how large
+// each of them is, and its own coals lie on the floor below these.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once

@@ -51,6 +51,7 @@ void Graphics::draw_recording(const Recording& recording, const Retouch& retouch
         if (kept.state.target != recording.target) {
             // What it draws somewhere else is needed only once.
             commands_.push_back(kept);
+            change(kept.state.target);
             kept.kind = Command::kDone;
             continue;
         }
@@ -79,6 +80,7 @@ void Graphics::draw_recording(const Recording& recording, const Retouch& retouch
     }
     state_.matrices = present;
     barrier_ = noted().size();
+    change(state_.target);
 }
 
 // Puts another shader into a command that has been noted down. What the new one has in common with the old one stays.

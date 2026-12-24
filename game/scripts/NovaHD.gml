@@ -23,12 +23,15 @@ function NovaHD_Beside(X, Y){ return [X, Y]; }
 //How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
 function NovaHD_Stair(){ return 0; }
 
-//How much of the edges of the picture lies in mist, from 0 to 1. Only the view has that
-function NovaHD_Mist(){ return 0; }
+//How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1. Only the view takes any of it away
+function NovaHD_LightBeside(IsBeside){ return 1; }
 
 //In every picture in which a page lies still. There nobody feels it if one comes late, so the program does what takes long, like translating the
 //shaders of a better quality. If the page covers the room or the place of the title, these can change behind it
 function NovaHD_Rest(IsCovered){}
+
+//Gives a new surface for the finished picture as many pixels as that has in the window
+function NovaHD_Fit(Surface){}
 
 //Link on that stair, instead of what he does in his room
 function NovaHD_DrawOnStair(){

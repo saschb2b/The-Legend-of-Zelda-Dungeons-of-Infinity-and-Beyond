@@ -32,10 +32,15 @@ float state_of(const Particle& particle) {
         case Particle::kBlaze:
         case Particle::kIce: return std::clamp(particle.torn, 0.0f, 1.0f);
         case Particle::kGrain: return particle.light == Particle::kBurns ? 1.0f : 0.0f;
-        case Particle::kStar: return std::clamp(particle.torn * (1 - 1.6f * particle.part()), 0.0f, 1.0f);  // a clover soon is a cross
+        case Particle::kFire: {
+            if (particle.torn < 0) return std::min(-particle.torn, 1.0f);
+            const float before = std::max(particle.torn - 1, 0.0f), all = particle.torn > 0 ? std::min(particle.torn, 1.0f) : 1;
+            return std::clamp(before + (all - before) * particle.part(), 0.0f, 1.0f);
+        }
+        case Particle::kStar:
         case Particle::kOrb:
         case Particle::kBurst: return std::clamp(particle.torn, 0.0f, 1.0f);
-        case Particle::kHoop: return std::clamp(particle.torn + (1 - particle.torn) * particle.part(), 0.0f, 1.0f);
+        case Particle::kHoop: return particle.torn < 0 ? 0.0f : std::clamp(particle.torn + (1 - particle.torn) * particle.part(), 0.0f, 1.0f);
         default: return std::clamp(particle.part(), 0.0f, 1.0f);
     }
 }
@@ -111,7 +116,7 @@ float ParticleDrawing::lets_him_be_seen(const Particle& particle, float x, float
 // What one is, for the shader (particle_shaders.h).
 void ParticleDrawing::add_soft(const Particle& particle, float x, float y, float size, uint32_t colour) {
     constexpr int kNone = -1;  // signs have a shader of their own
-    constexpr int kCode[Particle::kShapes] = {11, 10, 8, 0, 1, 2, 9, 15, 3, 4, kStreak, 6, kNone, kNone, kNone, kNone, kNone, 5, 3, 12};
+    constexpr int kCode[Particle::kShapes] = {11, 10, 8, 0, 1, 2, 9, 15, 3, 4, kStreak, 6, kNone, kNone, kNone, kNone, kNone, kNone, 5, 3, 12};
     constexpr int kMote = 14;
     const bool on_floor = particle.shape >= Particle::kRing;
     const int code = particle.shape == Particle::kGrain && particle.light == Particle::kShines ? kMote : kCode[particle.shape];

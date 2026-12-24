@@ -49,6 +49,13 @@ void Mirror::draw(const Frame& frame) {
     graphics_.reset_target();
 }
 
+void Mirror::leave() {
+    if (!graphics_.is_blank(canvas_)) return;
+    graphics_.set_target(canvas_);
+    graphics_.clear(0);
+    graphics_.reset_target();
+}
+
 void Mirror::draw_floor(const Frame& frame, bool upper) {
     draw_meadow(frame, upper);
     each_from_the_back(frame.stands, upper ? kLevelUpper : kLevelLower, RoomModels::kEvery,

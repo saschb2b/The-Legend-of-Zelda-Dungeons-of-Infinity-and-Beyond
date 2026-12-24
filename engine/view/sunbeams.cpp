@@ -32,8 +32,12 @@ void Sunbeams::draw(const Frame& frame) const {
         const float tall = shape_of(light.sunlight.style).tall, step = 2 * tall / static_cast<float>(sheets());
         Look(graphics_, shaders_, frame).put_sunlight(light);
         put(graphics_, "Sheets", {step / 2 - tall, step});
-        const uint32_t colour = packed(light.mood.beams * kCanvas, strength * kTogether / static_cast<float>(sheets()));
-        for (int i = 0; i < light.sunlight.count; i++) add(frame, light.sunlight.panes[i].window, light.sunlight, colour);
+        for (int i = 0; i < light.sunlight.count; i++) {
+            const RoomWindow& window = light.sunlight.panes[i].window;
+            // Roots and curtains behind it keep their colours.
+            const float thin = 1 - 0.75f * window.veils;
+            add(frame, window, light.sunlight, packed(light.mood.beams * kCanvas, strength * thin * kTogether / static_cast<float>(sheets())));
+        }
         graphics_.set_shader(-1);
     });
 }

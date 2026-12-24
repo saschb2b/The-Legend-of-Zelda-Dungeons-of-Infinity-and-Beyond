@@ -69,6 +69,7 @@ uniform vec2 Wind;
 uniform vec4 LampAt[8];             // the place, and 1 / its reach
 uniform vec4 LampColour[8];
 uniform float OfRooms;              // how much of the trees in the rooms one sees
+uniform vec3 EyeAt;
 varying vec2 on;
 varying vec3 around, main_light, behind;
 void main() {
@@ -98,7 +99,8 @@ void main() {
     around = (Around * ramp + lamps * 0.6) * leaves * 2.6;
     main_light = Main * leaves * (ramp * moon * 2.6 * (1.0 + 0.30 * blow)) * vec3(1.12, 1.0, 0.92);
     behind = Behind * mix(leaves, vec3(0.20, 0.26, 0.27), 0.16) * (mix(ramp, 1.0, 0.25) * moon * (2.6 - 1.6 * bark));
-    set_air(in_Colour.g, in_Position.y);
+    // There is hardly any air before a tree while the camera flies past it.
+    set_air(in_Colour.g * mix(0.3, 1.0, smoothstep(100.0, 600.0, length(EyeAt - at))), in_Position.y);
     float left = 0.8 * air.a * there;
     around *= left;
     main_light *= left;

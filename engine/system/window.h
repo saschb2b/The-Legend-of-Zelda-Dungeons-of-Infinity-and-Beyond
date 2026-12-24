@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,8 @@ struct WindowSettings {
     bool pretends = false;       // for tests: density and edges are those of `touch`, not the system's
     TouchScreen touch;
     bool turns = false;          // for tests: turn_phone() will be called
+    bool loses = false;          // for tests: and lose_context()
+    std::function<void()> leaves;  // called when the program is about to leave the display, as long as it still has its OpenGL context
 };
 
 // The place of a display on the desktop.
@@ -47,6 +50,13 @@ public:
     void set_waiting(bool waits);
     // Shows the picture that was drawn into the window.
     void swap();
+
+    // Phones and browsers may take the context away with everything that is in it, mostly while nobody sees the program, and give a new one later.
+    // Then this number is another one, and whoever has made something in the old one makes it again.
+    int context() const { return contexts_; }
+    bool has_context() const { return has_context_; }
+    bool can_lose_context() const;
+    void lose_context();  // for tests: now
 
     int width() const { return game_.width; }
     int height() const { return game_.height; }
@@ -76,8 +86,8 @@ public:
     // Whether keys and buttons are meant for this window. While a phone turns its picture they are meant for nobody, for a tenth of a second.
     // So there the window loses the focus only when the app leaves the display, or after half a second.
     bool focused() const;
-    // False while the window is minimised or the app is in the background. Then nothing should run or draw.
-    bool visible() const { return visible_; }
+    // False while the window is minimised or the app is in the background, and as long as there is no context. Then nothing should run or draw.
+    bool visible() const { return visible_ && has_context_; }
     // Whether the size, the display or its rate may have changed since the last call.
     bool take_change();
     // The display's refreshes per second, 0 if unknown.
@@ -123,6 +133,9 @@ public:
 private:
     bool turned() const { return turn_ == 90 || turn_ == 270; }
     bool open_with(int kind, unsigned flags);
+    void watch_context(bool on);
+    void take_context();
+    static int watch(void* self, SDL_Event* event);
     void measure();
     float density() const;
     void to_window(float across, float down, float& x, float& y) const;
@@ -134,6 +147,8 @@ private:
 
     SDL_Window* window_ = nullptr;
     void* context_ = nullptr;
+    bool has_context_ = true, waits_ = true;
+    int contexts_ = 1;
     WindowSettings settings_;
     int pixel_width_ = 0, pixel_height_ = 0;
     float scale_x_ = 1, scale_y_ = 1;  // pixels for each of SDL's units

@@ -21,6 +21,7 @@ struct Options {
     struct Film {
         int64_t first = 0, last = 0, every = 1;  // steps
         std::string file;                        // "-" for the standard output, empty for no film
+        std::string sound;                       // the file for what is heard from the first step on. Empty for none
     };
 
     std::string folder;                // with the game. Empty for the app's own folder, into which it loads the game by itself
@@ -32,6 +33,7 @@ struct Options {
     std::string saves;                 // empty for the platform's own place
     std::string keep;                  // the folder for what makes the next start quicker (library/json_files.h). Empty to keep nothing
     std::string log;                   // the file with what the program says. Empty without one
+    std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
     bool seeded = false;
@@ -43,6 +45,7 @@ struct Options {
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
     std::vector<int64_t> turns;        // the phone of --touch is turned before each of these steps
+    std::vector<int64_t> losses;       // and the OpenGL context is lost before these
     std::vector<int64_t> shots;
     std::string shots_to = ".";
     bool kinds = false;                // of every one of these another picture, which says what everything on it is

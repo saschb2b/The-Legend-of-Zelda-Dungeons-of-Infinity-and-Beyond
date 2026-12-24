@@ -60,9 +60,46 @@ int Props::tiles_to_edge(int column, int row, int across, int down) const {
     }
 }
 
+double Props::Roof::size() const { return std::min({1.0, (front - back - 8) / (kBack + kFront), (right - left - 12) / (2 * kAside)}); }
+
+double Props::Roof::arch() const {
+    const Place first = corner(false, false, 1), last = corner(true, true, 1);
+    return std::clamp(std::min(last.x - first.x, last.y - first.y) * 0.07, 1.0, 4.6);
+}
+
+// The slopes are a little hollow, so they are steeper further up.
+double Props::Roof::rise_after(double part) {
+    constexpr double kHollow = 1.1;
+    part = std::clamp(part, 0.0, 1.0);
+    return kLow + (kHigh - kLow) * part - 4 * kHollow * part * (1 - part);
+}
+
+Props::Roof::Place Props::Roof::corner(bool is_right, bool is_front, double part) const {
+    const double much = size(), aside = (kFoot + (kAside - kFoot) * part) * much, deep = (kFoot + ((is_front ? kFront : kBack) - kFoot) * part) * much;
+    return {is_right ? right - aside : left + aside, is_front ? front - deep : back + deep, rise_after(part)};
+}
+
 double Props::Roof::rise(double at_x, double at_y) const {
-    const double in = std::min(at_y - back, front - at_y);
-    return (gable ? (at_x < left || at_x > right ? -1.0 : in) : std::min({in, at_x - left, right - at_x})) * kRoofPitch;
+    if (at_x < left || at_x > right || at_y < back || at_y > front) return -1;
+    if (boards) return (front - at_y) / (front - back) * kBoardsHigh;
+    const auto part = [&](double in, double till) { return (in / size() - kFoot) / (till - kFoot); };
+    const double high = rise_after(std::min({part(std::min(at_x - left, right - at_x), kAside), part(at_y - back, kBack), part(front - at_y, kFront)}));
+    const Place first = corner(false, false, 1), last = corner(true, true, 1);
+    const double across = (at_x - first.x) / (last.x - first.x) * 2 - 1, below = (at_y - first.y) / (last.y - first.y) * 2 - 1;
+    return high + arch() * std::max(1 - across * across, 0.0) * std::max(1 - below * below, 0.0);
+}
+
+double Props::Roof::find_row(double at_x, double drawn_y) const {
+    constexpr double kUp = 0.559 / 0.829;  // so far up the picture goes what is higher by a pixel
+    // The southernmost one that shows there hides all others.
+    const auto is_further = [&](double at_y) { return at_y - kUp * std::max(rise(at_x, at_y), 0.0) > drawn_y; };
+    double south = drawn_y + kUp * (kHigh + arch()) + 1, north = south - 1;
+    for (; north > drawn_y && is_further(north); north -= 1) south = north;
+    for (int i = 0; i < 10; i++) {
+        const double middle = (north + south) / 2;
+        (is_further(middle) ? south : north) = middle;
+    }
+    return north;
 }
 
 // Those of houses are known. All others climb from all sides, slowest from the front where their pictures show the slope.
@@ -174,6 +211,13 @@ bool Props::find_roof(double at_x, double at_y, Spot& spot) const {
     const Prop& prop = cell(kOver, column, row).prop;
     if (!prop.is_top()) return false;
     const double base = is_on_lower(kOver, column, foot_of(kOver, column, row)) ? kLowerFloor : 0;
+    const double drawn = at_y + prop.rows * kTile;
+    for (const Roof& roof : roofs) {
+        const double there = roof.find_row(at_x, drawn), high = roof.rise(at_x, there);
+        if (high < 0) continue;
+        spot = {there, base + height_of_top(cell(kOver, column, row), at_x, drawn) + high, at_y, drawn, 0, false, false};
+        return true;
+    }
     double rise = 0;
     for (int i = 0; i < 4; i++) {
         const double part_across = i % 2 ? across - column : 1 - (across - column), part_down = i / 2 ? down - row : 1 - (down - row);

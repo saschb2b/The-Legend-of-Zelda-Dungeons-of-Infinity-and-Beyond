@@ -22,6 +22,7 @@ public:
     bool start(Bytes picture, std::string& error);
     bool started() const { return started_; }
     void stop();
+    void forget() { *this = {}; }  // its context is gone with all that is in it. It can be started again
 
     // Into the framebuffer that is bound, which stands for the whole window. `time` is in seconds and moves the buttons.
     void draw(TouchControls& touch, Window& window, double time);

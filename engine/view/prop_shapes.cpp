@@ -160,6 +160,7 @@ void PropBuilder::add_hedge(const Tile& tile) {
         hedge.open[side] = !outside && !(is_leafy(tile.plane, column, row) && prop(tile.plane, column, row).rows == here.rows);
     }
     const Plant plant = leaves_ ? grow_hedge(hedge) : grow_hedge_net(hedge);
+    if (!leaves_) props_.plants |= only(kHedgePicture);
     const auto put = [&](Turn turn, const std::vector<Corner>& part) {
         std::vector<Corner> corners;
         plant_there(part, copies_ ? mirror_ * 2 : 0, 0, 0, copies_, 0, corners);

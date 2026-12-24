@@ -58,7 +58,10 @@ function NovaPicture_Draw() {
     var modal = global.Paused || menu;
 
     // The room, with the panels over it where they don't fit beside it
-    if (!surface_exists(NovaFrame)) NovaFrame = surface_create(1024, 896);
+    if (!surface_exists(NovaFrame)) {
+        NovaFrame = surface_create(1024, 896);
+        NovaHD_Fit(NovaFrame);
+    }
     surface_set_target(NovaFrame);
     draw_clear_alpha(c_black, 1);
     draw_set_alpha(1);

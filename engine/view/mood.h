@@ -35,6 +35,9 @@ struct Mood {
     float nets = 0;              // and how much of it has been in water, which draws bright lines on walls and floors
     Colour sun = {1, 1, 1};      // what the main light is multiplied with where it falls in through a window, beside `panes`
     Colour dusk = {1, 1, 1};     // and what the light from everywhere is where hardly any of it gets. In the open it leaves every stone its colour
+    float walls = 1;             // how much more of that light is on what stands upright, which has less of all other light than a floor
+    // Under the open sky:
+    Colour ground = {};          // comes back from there onto what stands upright
 };
 
 const Mood& mood_of(int floor);   // the game's number, 0 to 13

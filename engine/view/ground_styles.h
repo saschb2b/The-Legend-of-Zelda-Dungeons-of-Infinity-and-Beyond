@@ -53,6 +53,7 @@ struct GroundStyle {
         float slant = 0;               // so much all of them lean to the north, where each lies under the next one,
         float loose = 0;               // and so loose are those beside nothing
         bool whole = false;            // no neighbour lies over what the drawing has of them, nor they over a neighbour
+        bool seamless = false;         // all of them are one piece without a joint, over which the drawing runs on
         float high = 8, least = 14, most = 18;  // of kCourses: a row, and how long its stones are
     } laying;
 

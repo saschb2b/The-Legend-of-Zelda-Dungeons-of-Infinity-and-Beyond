@@ -24,6 +24,10 @@ bool ReliefBuilder::step() {
     constexpr Relief::Pass kPasses[] = {Relief::kUpperRim, Relief::kLower, Relief::kUpper, Relief::kBetween, Relief::kHigher, Relief::kRoof,
                                         Relief::kWays};
     constexpr int kFirst = 3, kLast = kFirst + static_cast<int>(std::size(kPasses));
+    if (rows_) {
+        if (!add_rows()) end_pass();
+        return true;
+    }
     const int stage = stage_++;
     if (stage == 0) {
         look_around();
@@ -40,9 +44,9 @@ bool ReliefBuilder::step() {
     } else if (stage < kLast) {
         add_walls(kPasses[stage - kFirst]);
     }
-    if (stage_ < kLast) return true;
+    if (stage < kLast) return true;
     if (relief_.meadow) relief_.indoors = false;  // its walls are cliffs under the open sky
-    return stage < kLast;
+    return false;
 }
 
 // --- What a room is --------------------------------------------------------------------------------------------------
@@ -167,78 +171,91 @@ void ReliefBuilder::add_walls(Relief::Pass pass) {
     switch (pass) {
         case Relief::kUpperRim:
             if (relief_.tall) break;
-            add_pass(pass, mark([&](int column, int row) {
+            begin_pass(pass, mark([&](int column, int row) {
                 return !is_inner(column, row) && !is_way(column, row) && (closed_.cell(column, row) & (kCellWall | kCellCover)) &&
                     !is_past(column, row);
             }), {});
             break;
         case Relief::kLower:
-            if (relief_.tall || relief_.below) add_pass(pass, mark(is_inner), {});
+            if (relief_.tall || relief_.below) begin_pass(pass, mark(is_inner), {});
             break;
         case Relief::kBetween:
-            if (relief_.tall) add_pass(pass, mark(is_inner), {});
+            if (relief_.tall) begin_pass(pass, mark(is_inner), {});
             break;
         case Relief::kRoof:
-            add_pass(pass, mark([&](int column, int row) { return column >= kRim && column < given_.width - kRim && !is_past(column, row);
-                                                          }), over(kCellAbove));
+            begin_pass(pass, mark([&](int column, int row) { return column >= kRim && column < given_.width - kRim && !is_past(column, row);
+                                                            }), over(kCellAbove));
             break;
-        case Relief::kWays: add_pass(pass, mark(is_way), {}); break;
-        default: add_pass(pass, mark(is_inner), over(kCellHigher)); break;
+        case Relief::kWays: begin_pass(pass, mark(is_way), {}); break;
+        default: begin_pass(pass, mark(is_inner), over(kCellHigher)); break;
     }
 }
 
-void ReliefBuilder::add_pass(Relief::Pass pass, const Tiles& only, const Tiles& over) {
-    constexpr int kPartRows = WallFaces::kPartRows;
-    std::vector<Corner> under, level, steep;
-    WallFaces own(*relief_.walls, courses_.get(), given_.wall_kind, under, level, steep);
+void ReliefBuilder::begin_pass(Relief::Pass pass, Tiles only, Tiles over) {
+    rows_ = std::make_unique<Rows>();
+    Rows& rows = *rows_;
+    rows.pass = pass;
+    rows.only = std::move(only);
+    rows.over = std::move(over);
+    rows.own = std::make_unique<WallFaces>(*relief_.walls, courses_.get(), given_.wall_kind, rows.under, rows.level, rows.steep);
     // The walls around the lower floor lie below the edge of the upper one where that has its turn.
-    std::vector<Corner>& low = pass == Relief::kUpper ? under : steep;
-    std::unique_ptr<WallFaces> lower;
-    if (relief_.below) lower = std::make_unique<WallFaces>(*relief_.below, courses_.get(), given_.wall_kind, low, level, low);
-    struct Rows { size_t under, level, steep; };
-    std::vector<Rows> ends;
-    for (int row = 0; row < given_.height; row++) {
-        const size_t first = level.size();
-        switch (pass) {
+    std::vector<Corner>& low = pass == Relief::kUpper ? rows.under : rows.steep;
+    if (relief_.below) rows.lower = std::make_unique<WallFaces>(*relief_.below, courses_.get(), given_.wall_kind, low, rows.level, low);
+}
+
+// Some rows of it. False if none was left.
+bool ReliefBuilder::add_rows() {
+    constexpr int kAtOnce = 12;
+    Rows& rows = *rows_;
+    if (rows.row >= given_.height) return false;
+    WallFaces &own = *rows.own, *const lower = rows.lower.get();
+    for (const int last = std::min(rows.row + kAtOnce, given_.height); rows.row < last; rows.row++) {
+        const int row = rows.row;
+        const size_t first = rows.level.size();
+        switch (rows.pass) {
             case Relief::kLowerRim: break;
-            case Relief::kLower:
-                if (lower) lower->add_row(row, WallFaces::kLowerPart, only);
-                else own.add_row(row, WallFaces::kLowerPart, only);
-                break;
-            case Relief::kUpperRim: own.add_row(row, WallFaces::kPlain, only); break;
+            case Relief::kLower: (lower ? *lower : own).add_row(row, WallFaces::kLowerPart, rows.only); break;
+            case Relief::kUpperRim: own.add_row(row, WallFaces::kPlain, rows.only); break;
             case Relief::kUpper:
                 // The frames of doors below come with the pictures of the upper floor.
-                if (lower) lower->add_row(row, WallFaces::kBetween, only);
+                if (lower) lower->add_row(row, WallFaces::kBetween, rows.only);
                 // What stands on this floor hides the tops of low walls around the lower one.
-                if (lower) lower->add_row(row, WallFaces::kTops, only);
-                own.add_row(row, WallFaces::kPlain, only);
+                if (lower) lower->add_row(row, WallFaces::kTops, rows.only);
+                own.add_row(row, WallFaces::kPlain, rows.only);
                 break;
-            case Relief::kBetween: own.add_row(row, WallFaces::kBetween, only); break;
-            case Relief::kHigher: own.add_row(row, WallFaces::kOver, over); break;
+            case Relief::kBetween: own.add_row(row, WallFaces::kBetween, rows.only); break;
+            case Relief::kHigher: own.add_row(row, WallFaces::kOver, rows.over); break;
             case Relief::kRoof:
-                own.add_row(row, WallFaces::kOver, over);
-                own.add_row(row, WallFaces::kTops, only);
+                own.add_row(row, WallFaces::kOver, rows.over);
+                own.add_row(row, WallFaces::kTops, rows.only);
                 break;
-            case Relief::kWays: own.add_row(row, WallFaces::kWays, only); break;
+            case Relief::kWays: own.add_row(row, WallFaces::kWays, rows.only); break;
         }
-        if (pass == Relief::kLower || pass == Relief::kUpper) raise(level, first, steep, storey_of(pass));
-        if ((row + 1) % kPartRows == 0 || row + 1 == given_.height) ends.push_back({under.size(), level.size(), steep.size()});
+        if (rows.pass == Relief::kLower || rows.pass == Relief::kUpper) raise(rows.level, first, rows.steep, storey_of(rows.pass));
+        if ((row + 1) % WallFaces::kPartRows == 0 || row + 1 == given_.height) rows.ends.push_back({rows.under.size(), rows.level.size(), rows.steep.size()});
     }
-    const auto add_layer = [&](Relief::Layer layer, const std::vector<Corner>& corners, size_t Rows::*end) {
+    return true;
+}
+
+void ReliefBuilder::end_pass() {
+    constexpr int kPartRows = WallFaces::kPartRows;
+    const Rows& rows = *rows_;
+    const auto add_layer = [&](Relief::Layer layer, const std::vector<Corner>& corners, size_t Rows::End::*end) {
         size_t corner = 0;
-        for (size_t i = 0; i < ends.size(); i++) {
+        for (size_t i = 0; i < rows.ends.size(); i++) {
             const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
-            for (; corner < ends[i].*end; corner += 4) add_quad(&corners[corner], storey_of(pass));
+            for (; corner < rows.ends[i].*end; corner += 4) add_quad(&corners[corner], storey_of(rows.pass));
             const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
             if (count == 0) continue;
             const float top = relief_.y + static_cast<float>(i) * kPartRows * kTile;
             const float bottom = std::min(top + kPartRows * kTile, relief_.y + static_cast<float>(given_.height * kTile));
-            relief_.parts.push_back({pass, layer, first, count, top, bottom});
+            relief_.parts.push_back({rows.pass, layer, first, count, top, bottom});
         }
     };
-    add_layer(Relief::kUnder, under, &Rows::under);
-    add_layer(Relief::kLevel, level, &Rows::level);
-    add_layer(Relief::kSteep, steep, &Rows::steep);
+    add_layer(Relief::kUnder, rows.under, &Rows::End::under);
+    add_layer(Relief::kLevel, rows.level, &Rows::End::level);
+    add_layer(Relief::kSteep, rows.steep, &Rows::End::steep);
+    rows_.reset();
 }
 
 // --- What lies on the floors -----------------------------------------------------------------------------------------

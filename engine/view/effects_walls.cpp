@@ -226,7 +226,7 @@ bool Effects::watch_key_block(Sight& sight) {
     if (is_open > was_open) {
         Particle lock = at(sight, sight.instance->x + kHalf, sight.instance->y + 2 * kHalf, kHalf);
         lock.depth.row = 6;
-        add_glint(lock, 7, 16, kGold);
+        add_glint(lock, 7, 11, kGold);
         add_sparks(lock, 6, 1.1f, kGold);
     }
     was_open = is_open;
@@ -236,7 +236,7 @@ bool Effects::watch_key_block(Sight& sight) {
 void Effects::leave_key_block(Sight& sight) {
     if (sight.held[0] <= 0) return;  // the room was left
     constexpr float kHalf = 8;
-    constexpr Colour kStone{0.56f, 0.52f, 0.58f};  // it has the same colour in every area
+    constexpr Colour kStone{0.50f, 0.51f, 0.55f};  // it has the same colour in every area
     Particle middle;
     middle.depth = sight.depth;
     middle.x = static_cast<float>(sight.x) + kHalf;

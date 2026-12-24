@@ -22,13 +22,21 @@ vec3 toned(vec3 colour, vec3 family) {
     return mix(colour, all, family.x * Tones[7].y);
 }
 // In the light of a flame blue and green stone turns grey first, and then warm. What is red stays red. In cool light some things keep what is
-// theirs, as if it had no colour.
+// theirs, as if it had no colour, and what is dyed (below 0) does so in every light.
 vec3 warmed(vec3 colour, vec4 family, vec3 light) {
     const vec3 kGrey = vec3(0.30, 0.59, 0.11);
     float warm = clamp((light.r - light.b) / max(light.r, 0.01) * 2.2 - 0.35, 0.0, 1.0);
     float most = max(colour.g, colour.b), cool = clamp((most - colour.r) / max(most, 0.01) * 1.6, 0.0, 1.0);
-    colour = mix(colour, vec3(1.10, 1.00, 0.84) * dot(colour, kGrey), 0.18 * warm * cool * family.x * Tones[7].y);
-    return colour * mix(vec3(1.0), dot(light, kGrey) / max(light, 0.02), family.w * (1.0 - warm) * Tones[7].y);
+    colour = mix(colour, vec3(1.10, 1.00, 0.84) * dot(colour, kGrey), 0.18 * warm * cool * (1.0 + min(family.w, 0.0)) * family.x * Tones[7].y);
+    return colour * mix(vec3(1.0), dot(light, kGrey) / max(light, 0.02), max(family.w * (1.0 - warm), -family.w) * Tones[7].y);
+}
+// The family of a floor beside a flame. The drawings do not say which one is dyed or glazed: the bluer it is, the more of its colour it keeps there,
+// those of the temple all of it. Green ones keep most, olive sand and cobbles more than half, or they would be orange around every lamp.
+vec4 underfoot(vec4 family, vec3 colour, vec3 light, float level) {
+    vec4 above = (colour.bggg - colour.grbr) / max(colour.bggr, 0.01);
+    vec4 part = clamp((above - vec4(0.10, 0.08, 0.12, -0.20)) * vec4(6.2, 6.2, 4.3, 10.0), 0.0, 1.0);
+    float flame = clamp((light.r - light.b) / max(light.r, 0.01) * 4.0, 0.0, 1.0);
+    return vec4(family.xyz, mix(family.w, -1.0, level * flame * max(part.x, max(0.8 * part.y, 0.6 * part.z * part.w))));
 }
 )";
 

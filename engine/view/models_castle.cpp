@@ -10,61 +10,85 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-// An oval cushion in folds like a shell, and gems beside it
+// A cushion like a shell between wings of gold that end in five pale points. All of it is set with drops of the colour of the cushion.
 void add_shell(Modeller& back, const ThroneTones& tones) {
-    const Outline cushion = oval({16, 11}, 8.6, 6.4, 20);
-    back.plate(cushion, {16, 11}, 2.2, 3, 0.6, tones.back, 1.6);
-    for (const double turn : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
-        back.rod({{{16 + turn * 1.2, 16, 3.6}, 0.26}, {{16 + turn * 5, 11.4 + std::fabs(turn) * 1.4, 4.7}, 0.34}, {{16 + turn * 7, 6.6 + std::fabs(turn) * 2.4, 3.5}, 0.24}}, tones.seam);
-    }
-    back.cord(cushion, 3, 0.62, tones.edge);
-    back.ball({16, 16.6, 3.6}, {1.5, 1.3, 1}, tones.frame);
-    back.plate({{16, -0.6}, {17.9, 2}, {16, 4}, {14.1, 2}}, {16, 1.9}, 2.4, 3.4, 0.4, tones.gem);
+    const Outline wings = softened(mirrored({{7, 18}, {3.2, 15.8}, {1.2, 13}, {1, 10.8}, {2.5, 8.9}, {2.1, 7.2}, {0.3, 5.7}, {1.6, 3.6}, {0.2, 0.8}, {2, 0}, {4.8, 2.6}, {8.5, -0.6}, {12.2, 1.6}, {16, -0.8}}, 16));
+    back.plate(wings, {16, 8}, -7, 0.6, 0.8, tones.olive);
+    const auto inner = [](double x, double y, double part) { return Dot{16 + (x - 16) * part, 8 + (y - 8) * part}; };
+    Outline smaller;
+    for (const Dot& dot : wings) smaller.push_back(inner(dot.x, dot.y, 0.92));
+    back.plate(smaller, {16, 8}, 0.4, 1.4, 0.7, tones.gold);
+    const auto add_point = [&](double x, double top, double wide, double lean) {
+        const auto at = [&](double across, double down) { return Dot{x + across * wide + lean * (4 - down) * 0.3, top + down}; };
+        back.plate(softened({at(-1, 5.6), at(-1, 2), at(-0.4, 0.2), at(0.4, 0.2), at(1, 2), at(1, 5.6), at(0, 6.6)}), at(0, 3), 0.8, 2.3, 0.6, tones.pale, 0.3);
+        back.plate(softened({at(-0.5, 5.6), at(-0.5, 2.8), at(0, 1.8), at(0.5, 2.8), at(0.5, 5.6)}), at(0, 4), 2.2, 2.7, 0.3, tones.gold);
+    };
     for (const double side : {-1.0, 1.0}) {
-        back.ball({16 + side * 9.6, 5.6, 2.6}, {1.2, 1.9, 0.9}, tones.gem);
-        back.ball({16 + side * 10.6, 14.8, 2.6}, {1.1, 1.7, 0.9}, tones.gem);
+        back.rod({{{16 + side * 14.2, 0.4, 0.8}, 0.8}, {{16 + side * 13.2, 3, 1.4}, 1.1}, {{16 + side * 12, 5, 1.6}, 0.9}, {{16 + side * 12.8, 7, 1}, 0.6}}, tones.pale);
+        back.rod({{{16 + side * 14, 10, 0.8}, 0.7}, {{16 + side * 13.6, 12.4, 1.2}, 0.8}, {{16 + side * 11.6, 15.4, 1}, 0.7}}, tones.pale);
+        add_point(16 + side * 7.5, -0.6, 2.7, 0);
+    }
+    add_point(16, -0.7, 2.6, 0);
+    // Struts from the points around the cushion
+    back.plate(oval({16, 10}, 8.8, 6, 20), {16, 10}, 0.8, 1.9, 0.6, tones.olive);
+    for (const double side : {-1.0, 1.0}) back.rod({{{16 + side * 6, 4.6, 2.2}, 0.8}, {{16 + side * 8.2, 7.2, 2.2}, 0.9}, {{16 + side * 8.4, 10.2, 1.8}, 0.7}}, tones.pale);
+    back.plate(oval({16, 9.8}, 7.6, 5, 20), {16, 9.8}, 1, 2.2, 0.4, tones.deep);
+    const Outline cushion = oval({16, 9.6}, 6.7, 4, 20);
+    back.plate(cushion, {16, 9.6}, 1.8, 3, 0.8, tones.cloth, 1.7);
+    for (const double turn : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
+        back.rod({{{16 + turn * 1.6, 12.9, 3.2}, 0.24}, {{16 + turn * 4.4, 10 + std::fabs(turn) * 0.8, 4.6}, 0.34}, {{16 + turn * 5.8, 6.9 + std::fabs(turn) * 1.6, 3.4}, 0.24}}, tones.fold);
+    }
+    back.rod({{{10.6, 12, 2.8}, 0.4}, {{13, 13.4, 3.2}, 0.7}, {{16, 13.6, 3.4}, 0.8}, {{19, 13.4, 3.2}, 0.7}, {{21.4, 12, 2.8}, 0.4}}, tones.fold);
+    // Drops: one above the cushion and two on each side
+    back.plate(softened({{14, 5.8}, {14.4, 3.6}, {16, 1.6}, {17.6, 3.6}, {18, 5.8}}), {16, 4.4}, 2, 3, 0.5, tones.fold, 0.6);
+    back.ball({16, 3.6, 3.3}, {0.9, 1, 0.5}, tones.cloth);
+    for (const double side : {-1.0, 1.0}) {
+        back.rod({{{16 + side * 8, 3, 2}, 0.3}, {{16 + side * 9.3, 4.8, 2.3}, 1.05}, {{16 + side * 10.6, 6.9, 1.6}, 0.35}}, tones.fold);
+        back.rod({{{16 + side * 8.9, 3.9, 3.1}, 0.2}, {{16 + side * 9.8, 5.4, 3}, 0.4}}, tones.cloth);
+        back.rod({{{16 + side * 11.4, 10.6, 1.6}, 0.3}, {{16 + side * 10.3, 12.6, 2.2}, 1.05}, {{16 + side * 8.7, 14.4, 1.6}, 0.35}}, tones.fold);
+        back.rod({{{16 + side * 10.8, 11.6, 2.9}, 0.2}, {{16 + side * 9.9, 13, 3}, 0.4}}, tones.cloth);
     }
 }
 
 void add_castle_throne(Modeller& to) {
-    const Paint gold{3, 6, Matter::kGold}, cream{8, 0, Matter::kGold}, dark{9, 28, Matter::kGold}, cloth{13, 10, Matter::kCloth}, pad{13, 22, Matter::kCloth},
-        gem{13, 22, Matter::kCrystal};
-    add_throne(to, {gold, cream, dark, cloth, cloth, pad, gem}, add_shell);
+    const Paint pale{8, 0, Matter::kGold, 0.94}, gold{15, 1, Matter::kGold, 1.1}, olive{15, 1, Matter::kGold, 0.8}, dark{2, 4, Matter::kGold, 0.8}, cloth{15, 8, Matter::kCloth}, fold{8, 4, Matter::kCloth}, deep{14, 5, Matter::kCloth};
+    add_throne(to, {pale, gold, olive, dark, cloth, fold, deep}, add_shell);
 }
 
+// A table of red wood. A line of ivory runs around its top, with blue stones in its corners, and within that a carved one.
 void add_table(Modeller& to) {
-    const Paint wood{3, 29, Matter::kVarnish}, red{12, 6, Matter::kCloth}, light{1, 23, Matter::kCloth}, cream{4, 2, Matter::kCloth}, brown{7, 28, Matter::kCloth}, blue{7, 5, Matter::kCloth};
-    Paint fall = red;
-    fall.foot = 0.6;
-    for (const double y : {8.0, 27.5}) {
-        for (const double x : {2.0, 27.0}) to.tapered({x + 0.4, y + 0.4, x + 2.6, y + 2.6, 0}, {x, y, x + 3, y + 3, 8}, 0.6, wood);
+    const Paint wood{2, 1, Matter::kVarnish, 0.96}, edge{1, 1, Matter::kVarnish}, apron{1, 25, Matter::kVarnish}, leg{3, 27, Matter::kVarnish}, groove{10, 4, Matter::kVarnish}, ivory{4, 2, Matter::kBone, 0.86}, stone{7, 5, Matter::kCrystal};
+    constexpr double kTop = 10.4;
+    for (const double y : {8.6, 29.2}) {
+        for (const double x : {4.4, 27.6}) {
+            to.tapered({x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0}, {x - 1.1, y - 1.1, x + 1.1, y + 1.1, 2}, 0.5, leg);
+            to.turned(x, y, {{1.1, 1.6}, {1.9, 3}, {1.6, 4}, {1.4, 6.4}, {2, 7.4}, {2, 8}}, leg);
+        }
     }
-    to.block({1.4, 7, 6}, {30.6, 31, 9}, 0.6, wood);
-    // The cloth hangs over its edges.
-    const auto hanging = [&](double from_x, double from_y, double to_x, double to_y, double out_x, double out_y, int waves) {
-        const auto place = [=](double across, double below) {
-            const double wave = std::sin(across * waves * 6.283) * 0.5 + 0.5, out = below * (0.3 + 0.6 * wave);
-            return Vector{from_x + (to_x - from_x) * across + out_x * out, from_y + (to_y - from_y) * across + out_y * out, 9.2 - below * (4.2 - 0.4 * wave)};
-        };
-        to.surface(to.is_fine() ? waves * 4 : waves * 2, 3, fall, place);
-        std::vector<Modeller::Knot> hem;
-        const int knots = to.is_fine() ? waves * 4 : waves * 2;
-        for (int i = 0; i <= knots; i++) hem.push_back({place(static_cast<double>(i) / knots, 0.96), 0.26});
-        to.rod(hem, light);
+    to.block({1.6, 6.6, 5.8}, {30.4, 30.8, 8.2}, 0.5, apron);
+    to.block({0.3, 5.5, 7.6}, {31.7, 32, 9.4}, 0.9, edge);
+    to.block({1.3, 6.5, 9}, {30.7, 31, kTop}, 0.6, wood);
+    const auto at = [](double x, double row) { return Dot{x, 6.6 + (row - 1.4) * 1.075}; };
+    const auto line = [&](std::initializer_list<Dot> dots) {
+        Outline all;
+        for (const Dot& dot : dots) all.push_back(at(dot.x, dot.y));
+        return all;
     };
-    hanging(0.5, 6, 0.5, 31.4, -1, 0, 5);
-    hanging(31.5, 31.4, 31.5, 6, 1, 0, 5);
-    hanging(0.8, 31.6, 31.2, 31.6, 0, 1, 6);
-    to.block({0.3, 5.6, 8.4}, {31.7, 31.8, 9.9}, 1, red);
-    // What is stitched on it
-    to.cord(rounded(2.6, 7.8, 29.4, 29.6, 0.8), 9.85, 0.34, cream);
-    to.cord({{9, 10.6}, {23, 10.6}, {23, 12.4}, {25.8, 12.4}, {25.8, 25}, {23, 25}, {23, 26.8}, {9, 26.8}, {9, 25}, {6.2, 25}, {6.2, 12.4}, {9, 12.4}}, 9.9, 0.32, brown);
-    for (const double x : {5.4, 26.6}) {
-        for (const double y : {10.4, 27.0}) to.plate({{x, y - 1.3}, {x + 1.2, y}, {x, y + 1.3}, {x - 1.2, y}}, {x, y}, 9.8, 10.2, 0.2, blue);
+    to.cord(line({{4.2, 2.6}, {27.8, 2.6}, {28.4, 3.2}, {28.4, 21.8}, {27.8, 22.4}, {4.2, 22.4}, {3.6, 21.8}, {3.6, 3.2}}), kTop, 0.42, ivory);
+    // The carved line goes around the stones in the corners.
+    to.cord(line({{11, 4.8}, {21, 4.8}, {22.6, 5.6}, {23.4, 7.4}, {25, 8.4}, {26.2, 9.8}, {26.2, 15.2}, {25, 16.6}, {23.4, 17.6}, {22.6, 19.4}, {21, 20.2}, {11, 20.2}, {9.4, 19.4}, {8.6, 17.6}, {7, 16.6}, {5.8, 15.2}, {5.8, 9.8}, {7, 8.4}, {8.6, 7.4}, {9.4, 5.6}}),
+            kTop, 0.36, groove);
+    for (const double across : {-1.0, 1.0}) {
+        for (const double down : {-1.0, 1.0}) {
+            const auto near = [&](double x, double row) { return at(16 + across * x, 12.5 + down * row); };
+            const Dot corner = near(10.4, 7.9), one = near(8.9, 7), other = near(9.6, 6.1), first = near(8.3, 8.2), last = near(10.9, 5.6);
+            to.rod({{{first.x, first.y, kTop}, 0.3}, {{corner.x, corner.y, kTop + 0.1}, 0.62}, {{last.x, last.y, kTop}, 0.3}}, ivory);
+            for (const Dot& stud : {one, other}) to.ball({stud.x, stud.y, kTop + 0.1}, {0.72, 0.72, 0.55}, stone);
+        }
     }
 }
 
-void add_castle_basin(Modeller& to) { add_basin(to, Matter::kMarble); }
+void add_castle_basin(Modeller& to) { add_basin(to); }
 
 // Three triangles of blue glass between golden wings
 void add_crest(Modeller& to) {

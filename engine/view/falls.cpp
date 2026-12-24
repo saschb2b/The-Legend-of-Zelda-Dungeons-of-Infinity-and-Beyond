@@ -11,6 +11,7 @@ namespace beyond {
 namespace {
 
 constexpr double kMistBeside = 20, kMistHigh = 44;  // so far the mist of a fall reaches to both sides and up. The shader knows it as well
+constexpr float kWhiteFoam = 0.70f, kGreenFoam = 0.12f;  // how white its foam is. The water of the mines is green also where it is full of air
 
 }  // namespace
 
@@ -142,7 +143,7 @@ void Falls::draw(const Frame& frame, Part part) const {
         put(graphics_, "Size", {static_cast<float>(fall.wide), model.length, frame.time, room.open});
         put(graphics_, "Deep", liquid.deep);
         put(graphics_, "Shallow", liquid.shallow);
-        put(graphics_, "Web", liquid.web);
+        put(graphics_, "Web", {liquid.web[0], liquid.web[1], liquid.web[2], fall.green ? kGreenFoam : kWhiteFoam});
         graphics_.draw_mesh(model.mesh, first, count, graphics_.plain().texture);
     }
     if (begun) graphics_.set_shader(-1);

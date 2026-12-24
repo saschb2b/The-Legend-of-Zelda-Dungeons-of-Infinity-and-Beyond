@@ -5,7 +5,6 @@
 #include <utility>
 #include <vector>
 
-#include "view/grit.h"
 #include "view/ground_painter.h"
 #include "view/ground_pieces.h"
 #include "view/shader_tools.h"
@@ -30,15 +29,26 @@ float light_at(float far, float phase) {
 
 }  // namespace
 
+FloorPieces::FloorPieces(Graphics& graphics, const Grit& grit) : graphics_(graphics), grit_(grit) {}
+FloorPieces::~FloorPieces() = default;
+
 void FloorPieces::open(bool is_full) {
     close();
     is_full_ = is_full;
-    const int fine = is_full ? SkinPainter::kBestFine : SkinPainter::kLightFine;
-    const Grit grit;
-    GroundPainter painter(GroundPieces::plan(), grit, fine, !is_full);
-    while (painter.step()) {}
-    const Pixels picture = painter.take_picture();
-    GroundSkin skin = painter.take_skin();
+    painter_ = std::make_unique<GroundPainter>(GroundPieces::plan(), grit_, is_full ? SkinPainter::kBestFine : SkinPainter::kLightFine, !is_full);
+}
+
+bool FloorPieces::prepare() {
+    if (!painter_) return false;
+    if (!painter_->step()) take_pictures();
+    return true;
+}
+
+void FloorPieces::take_pictures() {
+    const int fine = is_full_ ? SkinPainter::kBestFine : SkinPainter::kLightFine;
+    const Pixels picture = painter_->take_picture();
+    GroundSkin skin = painter_->take_skin();
+    painter_.reset();
     Pixels pictures{kAcross * kSide, 2 * kSide, std::vector<uint8_t>(static_cast<size_t>(kAcross * kSide * 2 * kSide * 4), 255)};
     for (int at = 0; at < pictures.width * pictures.height; at++) {
         const int x = at % pictures.width, y = at / pictures.width % kSide, light = at / pictures.width >= kSide ? x / kSide : -1;
@@ -49,7 +59,7 @@ void FloorPieces::open(bool is_full) {
         if (light >= 0) {
             bright = light_at(GroundPieces::far(static_cast<float>(x % kSide) + 0.5f, static_cast<float>(y) + 0.5f), static_cast<float>(light) / kLights);
         }
-        if (!is_full) {
+        if (!is_full_) {
             // What the skin says about each texel goes into the picture.
             uint32_t sum = 0;
             for (int i = 0; i < fine * fine; i++) sum += skin.texel(column * fine + i % fine, y * fine + i / fine) >> 24;
@@ -58,7 +68,7 @@ void FloorPieces::open(bool is_full) {
         for (int part = 0; part < 3; part++) pictures.rgba[static_cast<size_t>(at * 4 + part)] = byte_of(static_cast<float>(from[part]) * bright);
     }
     pictures_ = graphics_.add_texture(pictures);
-    if (is_full) {
+    if (is_full_) {
         skins_ = graphics_.add_texture({skin.width, skin.height, std::move(skin.rgba)});
         return;
     }
@@ -72,9 +82,11 @@ void FloorPieces::close() {
         if (*texture) graphics_.remove_texture(*texture);
         *texture = 0;
     }
+    painter_.reset();
 }
 
-void FloorPieces::lay(const FloorPiece& piece) const {
+void FloorPieces::lay(const FloorPiece& piece) {
+    while (prepare()) {}
     if (!pictures_) return;
     const int column = piece.kind - GroundStyle::kPieces, moves = style_of(piece.kind).moves;
     if (piece.kind == GroundStyle::kWarp) return fill(pictures_, piece.part, static_cast<int>(piece.phase * kLights) % kLights, 1, kAcross, 2, 0, false);

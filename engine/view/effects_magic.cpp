@@ -11,7 +11,7 @@ namespace beyond {
 namespace {
 
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kFire{1.25f, 0.52f, 0.10f}, kSpark{1.25f, 0.92f, 0.42f}, kStone{0.64f, 0.62f, 0.60f}, kStoneGlow{1.00f, 0.80f, 0.70f};
+constexpr Colour kFire{1.25f, 0.42f, 0.07f}, kSpark{1.25f, 0.92f, 0.42f}, kStone{0.64f, 0.62f, 0.60f}, kStoneGlow{1.00f, 0.80f, 0.70f};
 constexpr Colour kCanes[] = {{0.36f, 0.58f, 1.25f}, {1.25f, 0.28f, 0.34f}, {0.44f, 1.15f, 0.28f}};  // for bombs, hearts and rupees
 constexpr Colour kPowder[] = {{1.25f, 0.28f, 0.34f}, {0.36f, 0.58f, 1.25f}, {0.36f, 1.10f, 0.30f}, {1.20f, 1.20f, 1.20f}};
 
@@ -43,14 +43,15 @@ void Effects::fly_orbs(const Sight& sight, const Particle& middle, const Colour&
         one.z += std::sin(turn) * kFar * kUpright;
         return one;
     };
+    const bool leaves = now(sight, 5);
     for (int i = 0; i < 2; i++) {
         Particle orb = sign_of(Particle::kOrb, place(i), sizes[i], 1, colour);
         orb.torn = clear;
         show(orb);
-        if (now(sight, 3, i)) add_orb(place(i), sizes[i] * 0.72f, 13, colour, clear);
+        if (leaves) add_orb(place(i), sizes[i] * 0.9f, 15, colour, clear);
     }
     show(sign_of(Particle::kStar, place(2), 2.8f * size, 1, colour));
-    if (now(sight, 3, 2)) add_star(place(2), 2.4f * size, 13, colour);
+    if (leaves) add_star(place(2), 2.6f * size, 15, colour);
     show_light(middle, 15, colour, 0.18f);
     show_pool(middle, 27, colour, 0.16f);
     if (sight.age == 0) add_flash(middle, 13, 9, colour, 0.30f);
@@ -58,8 +59,7 @@ void Effects::fly_orbs(const Sight& sight, const Particle& middle, const Colour&
 
 void Effects::fly_fire(const Sight& sight, const Particle& middle) {
     fly_orbs(sight, middle, kFire, 1, 0);
-    if (sight.age > 0) add_flame_behind(sight, middle, 3.0f, kFire);
-    if (now(sight, 3)) add_ember(middle, kFire, 0.6f);
+    if (now(sight, 4)) add_ember(middle, kFire, 0.6f);
 }
 
 // Its light tears small stones out of the floor.
@@ -123,12 +123,12 @@ const Colour& Effects::cane_of(const Sight& sight) const {
 
 // A wreath of stars that turns, every other one slanted, as in the game. It leaves some of them behind.
 bool Effects::watch_cane_beam(Sight& sight) {
-    constexpr int kStars = 8;
-    constexpr float kFast = 0.22f, kFar = 6.4f, kStraight = 3.0f, kSlanted = 2.3f;
+    constexpr int kStars = 4;
+    constexpr float kFast = 0.16f, kFar = 6.6f, kSize = 4.4f;
     const Colour& colour = cane_of(sight);
     Particle middle = middle_of(sight);
     middle.depth.row = 2;
-    if (sight.age == 0) cast_light(middle, colour * 0.20f);
+    if (sight.age == 0) cast_light(middle, colour * 0.12f);
     const auto star_at = [&](int number) {
         const float turn = static_cast<float>(sight.age) * kFast + kRound * static_cast<float>(number) / kStars;
         Particle star = middle;
@@ -136,14 +136,15 @@ bool Effects::watch_cane_beam(Sight& sight) {
         star.z += std::sin(turn) * kFar * kUpright;
         return star;
     };
+    const bool leaves = now(sight, 5);  // all of them where it was
     for (int i = 0; i < kStars; i++) {
-        Particle star = sign_of(Particle::kStar, star_at(i), i % 2 ? kSlanted : kStraight, 1, colour);
+        Particle star = star_at(i);
         star.turn = i % 2 ? kRound / 8 : 0;
-        show(star);
+        show(sign_of(Particle::kStar, star, kSize, 1, colour));
+        if (leaves) add_star(star, kSize * 0.9f, 17, colour);
     }
-    if (now(sight, 2)) add_star(star_at(static_cast<int>(chance() * kStars)), kSlanted, 16, colour);
-    show_light(middle, 12, colour, 0.14f);
-    show_pool(middle, 22, colour, 0.14f);
+    show_light(middle, 12, colour, 0.07f);
+    show_pool(middle, 22, colour, 0.10f);
     return false;
 }
 
@@ -209,17 +210,19 @@ bool Effects::watch_powder(Sight& sight) {
         }
     }
     if (passes(kWorks)) {
-        add_flash(middle, 15, 12, {0.80f, 0.85f, 1.05f}, 0.06f);
         cast_light(middle, {0.12f, 0.13f, 0.20f});
-        for (int i = many(15); i > 0; i--) {
+        // Each of them alone, or else their colours add up to white.
+        constexpr int kStars = 14;
+        constexpr float kSunflower = 2.39996f, kFar = 9.5f;  // the turn from each of its seeds to the next, and pixels
+        for (int i = 0; i < kStars; i++) {
             Particle star = middle;
-            const float way = between(0, kRound), far = between(1, 9);
+            const float way = kSunflower * static_cast<float>(i) + around(0, 0.2f), far = kFar * std::sqrt((static_cast<float>(i) + 0.5f) / kStars);
             star.x += std::cos(way) * far;
             star.z += std::sin(way) * far * kUpright;
             star.up = -0.12f;
-            add_star(star, between(1.6f, 2.8f), static_cast<int>(between(14, 28)), kPowder[static_cast<size_t>(i % 4)], 0.35f);
+            add_star(star, between(1.7f, 2.2f), static_cast<int>(between(14, 26)), kPowder[static_cast<size_t>(i % 4)]);
         }
-        for (int i = many(16); i > 0; i--) {
+        for (int i = many(9); i > 0; i--) {
             Particle grain = grain_at(middle);
             const float way = between(0, kRound), far = std::sqrt(chance()) * 9;
             grain.x += std::cos(way) * far;
@@ -241,6 +244,8 @@ bool Effects::watch_boomerang(Sight& sight) {
     constexpr float kFlies = 1;  // pixels in a step
     if (std::fabs(sight.x - sight.last_x) + std::fabs(sight.y - sight.last_y) < kFlies * static_cast<double>(passed_) && sight.age > 0) return true;
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
+    thrown_ = middle;
+    thrown_at_ = steps_;
     middle.depth.row = kBehind;
     draw_trail(sight, middle, 3.6f, 9, {1.05f, 0.46f, 0.38f}, 0.36f);
     return true;
@@ -251,6 +256,8 @@ bool Effects::watch_hookshot(Sight& sight) {
     constexpr float kTip = 6;
     const float turn = self.image_angle * 0.0174533f;
     Particle tip = on(sight, self.x + std::cos(turn) * kTip, self.y - std::sin(turn) * kTip);
+    thrown_ = tip;
+    thrown_at_ = steps_;
     tip.depth.row = 3;
     if (sight.age == 0) {
         add_flash(tip, 8, 6, {1.1f, 0.95f, 0.75f}, 0.4f);

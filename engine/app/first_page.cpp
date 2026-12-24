@@ -67,7 +67,8 @@ Pixels make_light() {
 
 // --- Beginning and end --------------------------------------------------------------------------------------------------------------
 
-bool FirstPage::start(Bytes pack, std::string& error) {
+bool FirstPage::start(Bytes pack, std::string& error, bool can_lose_context) {
+    if (can_lose_context) graphics_.keep_copies();
     started_ = archive_.open(pack, error) && read_picture("setup/scene.png", scene_, error) && read_picture("setup/title.png", title_, error) &&
                graphics_.start(Window::find_function, error);
     if (!started_) return false;
@@ -81,6 +82,13 @@ void FirstPage::stop() {
     graphics_.resume();
     graphics_.stop();
     *this = {};
+}
+
+bool FirstPage::renew(std::string& error) {
+    if (!started_) return true;
+    const bool is_there = graphics_.renew(Window::find_function, error);
+    if (is_there) graphics_.suspend();
+    return is_there;
 }
 
 bool FirstPage::read_picture(const char* name, Picture& picture, std::string& error) {

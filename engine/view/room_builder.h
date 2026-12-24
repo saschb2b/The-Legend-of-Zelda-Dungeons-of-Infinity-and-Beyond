@@ -1,5 +1,5 @@
 // One room of the game as a raised model, and how it is built: a step at a time, so that a room that is only near does not hold up a
-// picture.
+// picture. As soon as it has its shape it can be shown. The floors in it are painted last (ground_work.h).
 #pragma once
 
 #include <algorithm>
@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "view/fires.h"
-#include "view/ground_painter.h"
 #include "view/ground_reader.h"
+#include "view/ground_work.h"
 #include "view/level.h"
 #include "view/meadow_builder.h"
 #include "view/prop_builder.h"
@@ -17,34 +17,13 @@
 #include "view/relief.h"
 #include "view/relief_builder.h"
 #include "view/room_cells.h"
-#include "view/skin_painter.h"
+#include "view/shown_tiles.h"
 #include "view/wall_stones.h"
 #include "view/windows.h"
 
 namespace beyond {
 
 class Surroundings;
-
-// What one walks on, on one floor of a room, as the graphics processor and the skins of walls want it.
-struct GroundModel {
-    Pixels picture;                 // as ground_painter.h makes it. Empty for a room without any that is known
-    GroundSkin skin;
-    int paint = 0, texture = 0;     // both of them. 0: nothing
-    int tiles = 0;                  // a block with those tiles that show nothing else
-    std::vector<uint8_t> is_whole;  // which these are,
-    std::vector<uint8_t> is_mostly; // and all whose shine comes from the ground
-    float keeps = 0;                // how deep the prints of feet are there (GroundStyle::keeps)
-    uint64_t sum = 0;               // another one for another picture
-
-    void remove(Graphics& graphics) const;  // what the graphics processor has of it
-};
-
-// What was painted for a room that is built anew. As long as one walks on the same tiles there, it stays as it is.
-struct PaintedGround {
-    int index = -1, floor = -1;     // of the room
-    uint64_t floors = 0;            // RoomModel::floors
-    GroundModel ground[2];
-};
 
 struct RoomModel {
     int index = -1, floor = -1;                        // the game's numbers for them
@@ -62,19 +41,25 @@ struct RoomModel {
     Liquid liquids[2] = {};                            // that lie on its lower floor and on the upper one
     Rectangle lava;                                    // around all of it, below the lower floor. Empty for none
     int serial = 0;                                    // another number for every room that was built
-    uint64_t mark = 0;                                 // of the tiles that it was built from (room_cells.h)
+    bool is_old = false;                               // some of its tiles are others now: it only stays until there is a new one
+    uint32_t looked = 0;                               // RoomModels::changes() when it was last compared with
+    uint64_t mark = 0;                                 //   the tiles that it was built from (room_cells.h)
     uint64_t floors = 0;                               // and of those that one walks on (ground_reader.h)
     CellGrid grid;                                     // what the relief was built from
     Relief relief;                                     // both without their corners, which the graphics processor has
     Props props;
     Meadow meadow;
+    ShownTiles shown;                                  // what these three show of its flat pictures
     int relief_mesh = 0, props_mesh = 0, meadow_mesh = 0;  // numbers in Graphics. 0 for a meadow without anything, or among the scenery
-    GroundModel ground[2];                             // of the lower floor and of the upper one
+    GroundModel ground[2];                             // of the lower floor and of the upper one,
+    std::unique_ptr<GroundWork> work;                  // and what of them is not painted yet. nullptr: they are done
+    size_t corners = 0;                                // of its meshes, for bytes()
     std::vector<Doorway> doorways;
     RoomWindows windows;
     std::vector<RoomFire> fires;
 
     void remove(Graphics& graphics) const;             // what the graphics processor has of it
+    size_t bytes() const;                              // about so many does all of this take
     float keeps() const { return std::max(ground[0].keeps, ground[1].keeps); }  // GroundModel::keeps
     uint16_t cell_at(double x, double y) const {       // what the grid knows of a place in the room
         return grid.cell(static_cast<int>((x - grid.x) / kTile), static_cast<int>((y - grid.y) / kTile));
@@ -90,22 +75,25 @@ public:
     RoomBuilder(const RoomBuilder&) = delete;
     RoomBuilder& operator=(const RoomBuilder&) = delete;
 
-    void keep(PaintedGround painted) { painted_ = std::move(painted); }  // before the first step
-    bool step();  // false if nothing was left to do
+    // False if nothing was left to do. `old` is the room as it was before some of its tiles changed, if there is one. It stays until this one is done,
+    // which then takes over what is painted there, wherever that is still right.
+    bool step(const RoomModel* old = nullptr);
+    bool has_shape() const { return stage_ >= kFloors; }  // whether only the floors are missing: with them the model can go on by itself
+    float takes() const;  // the next step, in thousandths of a millisecond on a PC (spare_time.h)
     RoomModel& model() { return *model_; }
     const RoomModel& model() const { return *model_; }
     bool has_cells() const { return stage_ > kRead; }  // whether the model says what it is built from
-    std::unique_ptr<RoomModel> take() { return std::move(model_); }
+    std::unique_ptr<RoomModel> take(RoomModel* old = nullptr);
 
     static RoomTiles tiles_of(const Level& level, int index, const Level::Room& place);
 
 private:
-    enum Stage { kRead, kLowerGround, kUpperGround, kGround, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kDone };
+    enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kFloors, kDone };
     void read_tiles();
-    void find_ground(bool upper);
+    bool read_floor(bool upper, const RoomModel* old);
+    void find_ground(bool upper, GroundPlan ground, const RoomModel* old);
     void lay_tiles(GroundModel& model);
-    bool paint_ground();
-    void send_ground(const GroundPainter& painter, GroundModel& model);
+    int send(std::vector<Corner>& corners);
     bool add_to_walls();
     void find_door();
     void find_roof(const RoomTiles& tiles);
@@ -122,6 +110,7 @@ private:
     Stage stage_ = kRead;
     int kind_ = -1;  // of dungeon that the ceiling belongs to
     RoomCells cells_;  // until both floors are read
+    std::unique_ptr<GroundReader> reader_;  // of the one in hand
     std::unique_ptr<RoomModel> model_;
     std::unique_ptr<ReliefBuilder> relief_;
     std::unique_ptr<PropBuilder> props_;
@@ -133,9 +122,6 @@ private:
     std::vector<Pilaster> pilasters_;
     size_t at_walls_ = 0;  // so many of what hangs or stands at walls are there
     std::vector<GrassEdge> grass_;
-    std::unique_ptr<GroundPainter> ground_[2];
-    int sent_ = 0;  // so many rows of texels of the one in hand
-    PaintedGround painted_;
 };
 
 }  // namespace beyond

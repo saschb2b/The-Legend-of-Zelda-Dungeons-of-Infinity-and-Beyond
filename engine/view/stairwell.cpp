@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/look.h"
 #include "view/shader_tools.h"
@@ -28,7 +29,21 @@ uint32_t facing(float x, float y, float z, What what) {
     return part(x) | part(y) << 8 | part(z) << 16 | static_cast<uint32_t>(what) << 24;
 }
 
+// The hue of the walls on each floor of the game, by its number. White is stone without one.
+constexpr Colour kStoneOfFloor[] = {
+    {1.00f, 1.00f, 1.00f}, {1.14f, 1.01f, 0.52f}, {1.00f, 0.92f, 1.40f}, {0.97f, 0.98f, 1.14f}, {1.00f, 1.00f, 1.00f},
+    {1.00f, 0.90f, 1.46f}, {1.10f, 0.99f, 0.74f}, {1.18f, 0.84f, 1.06f}, {0.76f, 1.16f, 0.78f}, {0.76f, 0.92f, 1.72f},
+    {1.20f, 0.95f, 0.72f}, {1.00f, 0.99f, 1.02f}, {1.01f, 0.99f, 1.00f}, {0.98f, 0.97f, 1.10f},
+};
+const Colour& stone_of(int floor) { return kStoneOfFloor[std::clamp(floor, 0, static_cast<int>(std::size(kStoneOfFloor)) - 1)]; }
+
+// A light with only so much of its colour that the stones still show theirs.
+Colour paler(const Colour& light) { return light * 0.4f + Colour{1, 1, 1} * (0.6f * std::max({light.red, light.green, light.blue})); }
 Colour brightest(const Colour& colour, float most) { return colour * (most / std::max({colour.red, colour.green, colour.blue, 0.01f})); }
+
+// First one sees him and then the stones around him, and his own light is also the last that goes out.
+float light_on_him(float light) { return softly(part_of(light, 0, 0.6f)); }
+float light_around(float light) { return softly(part_of(light, 0.28f, 1)); }
 
 }  // namespace
 
@@ -38,6 +53,18 @@ Place Stairwell::place_of(float walked, float side) {
     Place place = on_stair(step, kWalks, -kRise * (whole + softly(part_of(part, 0.45f, 1.0f))));
     place.x *= -side;
     return place;
+}
+
+// He turns to the side in the door, and then one sees him on the stair. He goes down into the dark there.
+Stairwell::Passage Stairwell::leaving(float picture) {
+    constexpr float kDims = 4, kDark = 10.5f, kThere = 11.7f, kGoesOut = 16.2f, kOut = 19.9f;
+    return {softly(part_of(picture, kDims, kDark)), part_of(picture, kDark, kThere) * (1 - part_of(picture, kGoesOut, kOut)), part_of(picture, kDark, kOut)};
+}
+
+// Then the light of the next floor finds him, and its room opens around the door through which he comes.
+Stairwell::Passage Stairwell::arriving(float since) {
+    constexpr float kFinds = 9, kOpen = 52;
+    return {1 - softly(part_of(since, kFinds, kOpen)), 0, 1};
 }
 
 void Stairwell::close() {
@@ -131,9 +158,9 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
         stands_.push_back(stand);
     }
 
-    const float next = stair_.next, beat = static_cast<float>(time % 100000);
+    const float next = stair_.next, beat = static_cast<float>(time % 100000), around = light_around(stair_.light);
     Mood mood = mix(mood_of(stair_.from), mood_of(stair_.to), next);
-    mood.ambient = mood.ambient * 0.34f;
+    mood.ambient = mood.ambient * (0.34f * around);
     mood.key = {};
     mood.haze_strength = mood.beam_strength = 0;
     mood.leaves = mood.clouds = mood.panes = 0;
@@ -151,17 +178,18 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
         return light;
     };
     const float flicker = 1 + 0.04f * std::sin(beat * 0.13f) + 0.03f * std::sin(beat * 0.31f + 1);
-    const Colour above = brightest(stair_.above, 2.4f * (1 - 0.55f * next)), below = brightest(stair_.below, 2.0f * (0.35f + 0.65f * next));
+    const Colour above = brightest(paler(stair_.above), 1.7f * (1 - 0.5f * next)) * around;
+    const Colour below = brightest(paler(stair_.below), 2.0f * (0.45f + 0.45f * next)) * around;
     Place from = on_stair(-7.5f, 84, 108);
     from.x *= -stair_.side;
     const std::vector<Lamp> lamps = {lamp(from, 250, above, 0),
-                                     lamp({hero_.x + stair_.side * 4, hero_.y + 6, hero_.z + 14}, 104, Colour{1.55f, 1.02f, 0.56f} * flicker, 0),
+                                     lamp({hero_.x + stair_.side * 4, hero_.y + 6, hero_.z + 14}, 104, Colour{1.45f, 1.10f, 0.74f} * (flicker * light_on_him(stair_.light)), 0),
                                      lamp({0, -20, hero_.z - 210}, 330, below, 0)};
     lighting_.set(mood, 0, lamps, time);
 
     stage_.clear();
     stage_.spot.at = hero_;
-    stage_.tint = Colour{1, 1, 1} * stair_.light;
+    stage_.tint = Colour{1, 1, 1} * part_of(stair_.light, 0, 0.12f);
 }
 
 void Stairwell::draw(const Frame& frame) {
@@ -186,8 +214,13 @@ void Stairwell::draw(const Frame& frame) {
     put(graphics_, "Ambient", mood.ambient * mood.exposure);
     put(graphics_, "Side", -stair_.side);
     put(graphics_, "Hero", {hero_.x, hero_.y, hero_.z, stands_.empty() ? 0.0f : 22.0f});
-    const Colour deep = brightest(stair_.below, 0.16f + 0.22f * stair_.next);
+    const Colour& upper = stone_of(stair_.from);
+    const Colour& lower = stone_of(stair_.to);
+    const Colour light = paler(stair_.below);
+    const Colour deep = brightest({light.red * lower.red, light.green * lower.green, light.blue * lower.blue}, (0.16f + 0.22f * stair_.next) * light_around(stair_.light));
     put(graphics_, "Below", {deep.red, deep.green, deep.blue, 620});
+    put(graphics_, "StoneAbove", {upper.red, upper.green, upper.blue});
+    put(graphics_, "StoneBelow", {lower.red, lower.green, lower.blue});
     put(graphics_, "Time", frame.time);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
     graphics_.draw_mesh(mesh_, 0, quads_, graphics_.plain().texture);

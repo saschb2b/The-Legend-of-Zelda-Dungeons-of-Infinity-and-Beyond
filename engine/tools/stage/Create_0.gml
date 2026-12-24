@@ -12,6 +12,9 @@ Character = -1;  // whom a new adventure begins with, -1: none is about to begin
 ToMenu = false;  // past the title, to the first page of the menu
 Safe = false;    // nothing takes Link's hearts
 Bare = false;    // no status display and no hints, see tools/stage.py
+Through = noone; // the door that he is about to go through,
+Waits = 0;       // for so many steps
+Been = [];       // how often he went to each room of the floor like that
 Page = -1;       // a function that draws over every finished picture
 if (file_exists("nova-stage.txt")) {
     var file = file_text_open_read("nova-stage.txt");
@@ -60,6 +63,7 @@ function Run(words) {
         case "room": return GoRoom(words[2]);
         case "place": return PlaceAt(real(words[2]), real(words[3]), Number(words, 4, -1));
         case "beside": return Beside(words[2], Number(words, 3, 0), Number(words, 4, 24));
+        case "leave": return Leave(Number(words, 2, 0));
         case "find": return Find(words[2]);
         case "here": return Here();
         case "seen": return Seen();
@@ -165,6 +169,48 @@ function Beside(word, offset_x, offset_y) {
     var thing = instance_nearest(oLink.x, oLink.y, asset_get_index(word));
     if (thing == noone) throw "there is no " + word + " in this room";
     return word + ", " + PlaceAt(thing.x - global.CurrentRoomX + offset_x, thing.y - global.CurrentRoomY + offset_y, -1);
+}
+// Sends him through a door of his room, as if he had walked there, into the room where he has been least. First he stands before it for some steps.
+function Leave(steps) {
+    var found = noone, least = infinity;
+    with (oDoor) {
+        if (RoomIndex != global.CurrentRoomIndex || ConnectedRoomIndex < 0 || Status != DoorStatus.Open) continue;
+        while (array_length(other.Been) <= ConnectedRoomIndex) array_push(other.Been, 0);
+        if (other.Been[ConnectedRoomIndex] < least) { least = other.Been[ConnectedRoomIndex]; found = id; }
+    }
+    if (found == noone) throw "no open door leads out of this room";
+    Through = found;
+    Waits = steps;
+    Been[found.ConnectedRoomIndex]++;
+    StandAt(found, 24);
+    return "to room " + string(found.ConnectedRoomIndex);
+}
+// So far before the place where the game begins to take him along.
+function StandAt(door, away) {
+    var here = global.CurrentRoom, deep = door.FloorLevel * 24;
+    var px = door.x - here.x + 16, py = door.y - here.y + 22;  // the middle of him is six pixels above that place
+    switch (door.Location) {
+        case "Left": px = 39 - deep + away; break;
+        case "Right": px = here.width - 39 + deep - away; break;
+        case "Top": py = 51 - deep + away; break;
+        case "Bottom": py = here.height - 29 + deep - away; break;
+    }
+    PlaceAt(px, py, door.FloorLevel);
+}
+function GoThrough() {
+    if (Through == noone || Waits-- > 0) return;
+    var door = Through, ways = ["Top", "Bottom", "Left", "Right"], directions = [UP, DOWN, LEFT, RIGHT];
+    Through = noone;
+    if (!instance_exists(door) || oCamera.RoomTransition != NONE) return;
+    StandAt(door, 0);
+    oLink.LastDoorID = door;
+    for (var i = 0; i < 4; i++) {
+        if (ways[i] != door.Location) continue;
+        oLink.Facing = i + 1;
+        oLink.AutoMoveSpeed = door.FloorLevel == UPPER ? (i == 0 ? 0.55 : 0.5) : (i == 0 ? 1.32 : 1.25);
+        oCamera.Cam_InitTransitionRoom(directions[i]);
+    }
+    with (oLink) CheckRoomTransition();  // which opens the other side of a door that is closed there
 }
 // Where these things stand, in pixels from the corner of the room.
 function Find(word) {

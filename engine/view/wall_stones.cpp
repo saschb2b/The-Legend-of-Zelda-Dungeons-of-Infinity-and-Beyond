@@ -36,7 +36,7 @@ constexpr Style kStyles[kKinds] = {
     {Style::kBlocks, 0x80a870, 0x55904c, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
     {Style::kPlates, 0x6f79db, 0x5460d8, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
     {Style::kRock, 0x54402f, 0x4e3a2c, 0.20f, 1.30f, 0.45f, 0x3e2e26, 0.12f, Style::kNothing},             // the mines
-    {Style::kBoulders, 0x636163, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
+    {Style::kBoulders, 0x464548, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kEmbers},
     {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
 };
 
@@ -372,7 +372,7 @@ Pixels Mason::work() {
     for (const Relievo* piece : {&sides_, &ledge_}) {
         for (int y = -kMargin; y < piece->height() + kMargin; y++) add_row(*piece, std::clamp(y, 0, piece->height() - 1));
     }
-    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, wall_colour(number_ % kKinds, kTones - 1)};
+    const uint32_t colours[WallStones::kColours] = {style_.top, style_.side, wall_colour(number_ % kKinds, kTones - 1), wall_colour(number_ % kKinds, kTones - 2)};
     for (int which = 0; which < WallStones::kColours; which++) {
         const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
         for (int i = 0; i < 3; i++) {

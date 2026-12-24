@@ -162,9 +162,9 @@ void Staging::heal() {
     dissolve(there, kWater * 0.8f);
 
     if (fairy && !ends) {
-        stage_.add(16, {healer_.x, healer_.y, healer_.z}, 26, 96, kHers * (0.8f * there), 0.02f);
-        shine_behind(fairy, {Glow::kRise, {healer_.x, healer_.y + 12, healer_.z}, 44, 96, kWater * (0.16f * there)});
-        stage_.glows.push_back({Glow::kPool, {healer_.x, healer_.y + 10, healer_.z}, 58, 1, kWater * (0.08f * there)});
+        stage_.add(16, {healer_.x, healer_.y, healer_.z}, 26, 96, kHers * (0.45f * there), 0.02f);
+        shine_behind(fairy, {Glow::kRise, {healer_.x, healer_.y + 12, healer_.z}, 44, 96, kWater * (0.14f * there)});
+        stage_.glows.push_back({Glow::kPool, {healer_.x, healer_.y + 10, healer_.z}, 58, 1, kWater * (0.04f * there)});
         if (time_ % 4 == 0) {
             Particle drop;
             drop.shape = Particle::kSoftLight;

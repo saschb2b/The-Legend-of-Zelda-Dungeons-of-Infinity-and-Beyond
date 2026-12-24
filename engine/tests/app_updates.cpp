@@ -70,6 +70,8 @@ int main(int count, char** arguments) {
     printf("longest %.3f\n", longest);
     fflush(stdout);
     updates.stop();
-    if (updates.restarts()) updates.take_place(arguments);
+    if (!updates.restarts()) return 0;
+    updates.take_place();
+    updates.restart(arguments);
     return 0;
 }

@@ -24,7 +24,9 @@ Area part_of(const Graphics& graphics, int surface, int64_t x, int64_t y, int64_
 Value surface_create(Call& call) {
     const int width = call.whole(0), height = call.whole(1);
     if (width < 1 || height < 1) return call.fail("a surface cannot have %d x %d pixels", width, height);
-    return graphics(call).add_surface(width, height);
+    const int surface = graphics(call).add_surface(width, height);
+    graphics(call).set_fate(surface, Graphics::Fate::kGone);
+    return surface;
 }
 
 Value surface_exists(Call& call) { return is_surface(call, 0) ? 1 : 0; }

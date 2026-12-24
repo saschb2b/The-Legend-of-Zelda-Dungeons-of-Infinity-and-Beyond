@@ -8,7 +8,6 @@ namespace beyond {
 
 void Roofs::open() {
     canvas_ = graphics_.add_surface(kCells * kSide, kSide);
-    std::fill(std::begin(taken_), std::end(taken_), 0);
     std::fill(std::begin(laid_), std::end(laid_), 0);
 }
 
@@ -18,6 +17,7 @@ void Roofs::close() {
 }
 
 void Roofs::take(TileMap& map, float x, float y, int64_t time) {
+    if (graphics_.is_blank(canvas_)) std::fill(std::begin(taken_), std::end(taken_), 0);
     rooms_.each([&](const RoomModel& room) {
         const int cell = cell_of(room);
         if (room.roof_row < 0 || room.stones || taken_[cell] == room.serial) return;

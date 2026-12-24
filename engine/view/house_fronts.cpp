@@ -1,11 +1,12 @@
-// The front of a house (houses.h): walls of timber and plaster, of rubble, of cut blocks or of reed, with a door, windows and what people
-// put there.
+// The front of a house (houses.h), as low as the game draws it: cream stone with corners that are cut off, of rubble, of cut blocks or of reed, a
+// door between two rough posts, and windows below small woven roofs.
 #include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
 
 #include "view/chance.h"
+#include "view/gleams.h"
 #include "view/houses.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
@@ -19,6 +20,9 @@ using Box = PaintBox;
 constexpr double kPi = 3.14159265358979323846, kHigh = House::kWall;
 constexpr double kIn = 2.4;                      // so far below the eaves the wall stands back
 constexpr double kDoorWide = 16, kDoorHigh = 20.6, kInside = 13;
+constexpr double kCorner = 5.4;                  // so much of each corner is cut off
+
+double mix(double a, double b, double part) { return a + (b - a) * part; }
 
 Paint wood(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 0.7); }
 // The same with its grain from below to above
@@ -42,21 +46,18 @@ private:
         wall_.block({left, -high, -0.6}, {right, -low, out}, round, high - low > right - left ? grown_up(paint) : paint);
     }
     void add_stone(double left, double low, double right, double high, double out, const Paint& paint);
-    void add_beam(double x0, double z0, double x1, double z1, double thick, double out, const Paint& paint);
     void add_shell(const Paint& paint);
-    void add_stone_foot();
-    void add_timber();
+    void add_plaster_wall();
+    void add_corner(bool right);
+    void add_posts();
     void add_courses(double low, double high, double long_by, double tall, bool rubble);
     void add_reed();
     void add_door();
     void add_window(double x);
-    void add_flowers(double x, double low, double half);
+    void add_awning(double x);
     void add_barred(double x);
     void add_round(double x);
     void add_jar(double x);
-    void add_lantern(double x, double out);
-    void add_washing();
-    void add_cloth(double middle, double high, double half, double length, const Paint& paint, bool is_shirt);
     void add_eaves_shade();
 
     Modeller& to_;
@@ -84,16 +85,6 @@ void FrontMaker::add_stone(double left, double low, double right, double high, d
     });
 }
 
-// One that need not be upright
-void FrontMaker::add_beam(double x0, double z0, double x1, double z1, double thick, double out, const Paint& paint) {
-    const double far = std::max(std::hypot(x1 - x0, z1 - z0), 0.1), aside_x = (z1 - z0) / far * thick, aside_z = -(x1 - x0) / far * thick;
-    Outline outline = {{x0 - aside_x, -(z0 - aside_z)}, {x1 - aside_x, -(z1 - aside_z)}, {x1 + aside_x, -(z1 + aside_z)}, {x0 + aside_x, -(z0 + aside_z)}};
-    // Around as the hands of a clock go
-    const double turn = (outline[1].x - outline[0].x) * (outline[2].y - outline[1].y) - (outline[1].y - outline[0].y) * (outline[2].x - outline[1].x);
-    if (turn < 0) std::swap(outline[1], outline[3]);
-    wall_.plate(outline, {(x0 + x1) / 2, -(z0 + z1) / 2}, -0.5, out, 0.35, std::fabs(z1 - z0) > std::fabs(x1 - x0) ? grown_up(paint) : paint);
-}
-
 // The body of the wall, with the dark behind the door
 void FrontMaker::add_shell(const Paint& paint) {
     const double back = line_ - 12;
@@ -109,60 +100,65 @@ void FrontMaker::add_shell(const Paint& paint) {
         const double from = line_ - kInside + (kInside + 1.6) * i / kBoards, deep = (kInside + 1.6) / kBoards, light = 0.05 + 0.5 * i * i / ((kBoards - 1.0) * (kBoards - 1.0));
         to_.surface(1, 1, painted(Box::kBrown, Matter::kWood, light, 1), [&](double across, double below) { return Vector{left + kDoorWide * across, from + deep * below, 0.3}; });
     }
-    to_.block({kIn, back, 0}, {left, line_, kHigh}, 0.2, paint);
-    to_.block({right, back, 0}, {wide_ - kIn, line_, kHigh}, 0.2, paint);
+    const double in = house_.front == House::Front::kPlaster ? kCorner + 1 : 0;
+    to_.block({kIn + in, back, 0}, {left, line_, kHigh}, 0.2, paint);
+    to_.block({right, back, 0}, {wide_ - kIn - in, line_, kHigh}, 0.2, paint);
     to_.block({left - 1, back, kDoorHigh}, {right + 1, line_, kHigh}, 0.2, paint);
 }
 
-// Field stones below the timber, so that it stays dry
-void FrontMaker::add_stone_foot() {
-    double x = kIn - 0.8;
-    for (int i = 0; x < wide_ - kIn; i++) {
-        const double right = std::min(x + 4.5 + 4 * roll(i, 201), wide_ - kIn + 0.8), high = 4.6 + 1.4 * roll(i, 202);
-        const bool last = wide_ - kIn - right < 2;
-        double to = last ? wide_ - kIn + 0.8 : right;
-        if (!in_door(x + 0.5) && in_door(to)) to = house_.door - 0.4;
-        if (!in_door((x + to) / 2) && to - x > 1.4) {
-            add_stone(x + 0.15, 0, to - 0.15, high, 1.3 + 0.5 * roll(i, 203), painted(roll(i, 204) < 0.5 ? Box::kCream : Box::kTan, Matter::kStone, 0.58 + 0.16 * roll(i, 205), 0.8));
-        }
-        x = in_door(to + 0.5) ? house_.door + kDoorWide + 0.4 : to;
+// One of its corners, which is cut off. Its stones lie around it in courses, on one that is wider.
+void FrontMaker::add_corner(bool right) {
+    const double back = line_ - 12, at = right ? wide_ - kIn : kIn, way = right ? -1 : 1;
+    struct Course { double low, high, out, along; PaintBox::Colour colour; double light; };
+    constexpr Course kCourses[] = {{0, 1.7, 1.3, 3.4, Box::kRope, 0.96}, {1.6, 3.0, 0.8, 3.4, Box::kDark, 0.9}, {3.0, 9.6, 1.1, 4.4, Box::kRope, 0.95},
+                                   {9.6, 15.8, 1.0, 3.0, Box::kRope, 0.95}, {15.8, kHigh, 1.1, 4.0, Box::kRope, 0.95}};
+    const bool fine = to_.is_fine();
+    for (const Course& course : kCourses) {
+        const bool is_foot = course.high < 4;
+        const double round = is_foot ? 0.2 : 0.35;
+        to_.mantle(4, fine ? 3 : 1, painted(course.colour, Matter::kSand, course.light, 0.95), [&](double across, double above) {
+            const bool is_edge = fine && (above < 0.1 || above > 0.9);
+            const double part = right ? across : 1 - across, z = above < 0.1 ? course.low : above > 0.9 ? course.high : above < 0.5 ? course.low + round : course.high - round;
+            const double out = course.out - (is_edge ? round : 0);
+            switch (static_cast<int>(part * 4 + 0.5)) {  // from the front to the side
+                case 0: return Vector{at + way * (kCorner + course.along), line_ + (is_foot ? out : 0.4), z};
+                case 1: return Vector{at + way * (kCorner + course.along - 0.25), line_ + out, z};
+                case 2: return Vector{at + way * (kCorner - 0.41 * out), line_ + out, z};
+                case 3: return Vector{at - way * out, line_ - kCorner + 0.41 * out, z};
+                default: return Vector{at - way * out, back, z};
+            }
+        });
     }
 }
 
-void FrontMaker::add_timber() {
-    const Paint dark = wood(Box::kDark), light = wood(Box::kDark, 1.12);
-    const auto over = [&](double left, double right, double low, double high, double out) {
-        // A beam from west to east, but not through the door
-        if (house_.door < 0 || low > kDoorHigh - 1) return put(left, low, right, high, out, light);
-        put(left, low, house_.door - 3, high, out, light);
-        put(house_.door + kDoorWide + 3, low, right, high, out, light);
+// Plaster above large blocks. Between them there is hardly a joint, and all have the same colour.
+void FrontMaker::add_plaster_wall() {
+    const double left = kIn + kCorner + 2.7, right = wide_ - kIn - kCorner - 2.7;
+    const auto over = [&](double low, double high, double out, double step, const Paint& paint) {
+        const auto one = [&](double from, double to) { if (to > from) put(from, low, to, high, out, paint, step); };
+        if (house_.door < 0) return one(left, right);
+        one(left, house_.door - 1.0);
+        one(house_.door + kDoorWide + 1.0, right);
     };
-    over(kIn - 0.5, wide_ - kIn + 0.5, 5, 7, 0.9);
-    std::vector<double> posts = {kIn + 1, wide_ - kIn - 1};
-    for (const int at : house_.windows) {
-        posts.push_back(at - 6);
-        posts.push_back(at + 6);
+    double x = left;
+    for (int i = 0; x < right - 0.5; i++) {
+        double to = x + 8.5 + 5.5 * roll(i, 201);
+        if (right - to < 5) to = right;
+        if (!in_door(x + 0.5) && in_door(to)) to = house_.door - 1;
+        const double high = 11.6 + 2.6 * (roll(i, 202) < 0.45) + 0.8 * roll(i, 203);
+        if (!in_door((x + to) / 2) && to - x > 1.5) add_stone(x + 0.10, 2.9, to - 0.10, high, 0.75 + 0.25 * roll(i, 204), painted(Box::kRope, Matter::kSand, 0.92 + 0.08 * roll(i, 205), 0.9));
+        x = in_door(to + 0.5) ? house_.door + kDoorWide + 1 : to;
     }
-    for (const double x : posts) put(x - 1.05, 6.6, x + 1.05, 23.4, 0.7, dark);
-    over(kIn - 0.5, wide_ - kIn + 0.5, 22.6, 24.8, 1.0);
-    // Between them braces keep the wall from leaning.
-    if (house_.door >= 0) {
-        posts.push_back(house_.door - 2);
-        posts.push_back(house_.door + kDoorWide + 2);
+    // Small stones in the plaster where nothing else is
+    for (int i = 0; i * 16 + 8 < wide_ - 10; i++) {
+        const double at = i * 16 + 9;
+        if (at < left + 2 || in_door(at - 8) || in_door(at) || in_door(at + 8) || in_window(at, 16, 12)) continue;
+        add_stone(at - 1.4, 17.2, at + 1.4, 20.6, 0.6, painted(Box::kDarkRope, Matter::kSand, 0.95));
     }
-    std::sort(posts.begin(), posts.end());
-    for (size_t i = 0; i + 1 < posts.size(); i++) {
-        const double left = posts[i] + 1, right = posts[i + 1] - 1, middle = (left + right) / 2;
-        if (right - left < 3 || in_door(middle) || in_window(middle, 15, 3)) continue;
-        const bool rises = middle < wide_ / 2;
-        if (right - left > 9) {
-            put(middle - 0.9, 6.8, middle + 0.9, 23, 0.6, dark);
-            add_beam(left, rises ? 7 : 22.6, middle - 0.8, rises ? 22.6 : 7, 0.8, 0.55, dark);
-            add_beam(middle + 0.8, rises ? 7 : 22.6, right, rises ? 22.6 : 7, 0.8, 0.55, dark);
-        } else {
-            add_beam(left, rises ? 7 : 22.6, right, rises ? 22.6 : 7, 0.8, 0.55, dark);
-        }
-    }
+    over(1.6, 3.0, 0.8, 0.1, painted(Box::kDark, Matter::kSand, 0.9));
+    over(0, 1.7, 1.3, 0.4, painted(Box::kRope, Matter::kSand, 0.96));
+    add_corner(false);
+    add_corner(true);
 }
 
 // Rows of stones, each half a stone further than the one below it
@@ -229,44 +225,61 @@ void FrontMaker::add_door() {
     to_.block({left - 0.4, line_ - 1.5, 0}, {right + 0.4, line_ + 1.8, 0.9}, 0.4, cut || golden ? post : wood(Box::kBark));
 }
 
-// Small panes in lead, a frame, a sill, and shutters in the colour of the roof
+// Somebody has lit a lamp behind an ornament of wood. It has a short shutter on both sides, a light sill, and a small woven roof.
 void FrontMaker::add_window(double x) {
-    const double low = 10, high = 21, half = 4.5;
-    const Paint frame = wood(Box::kBrown), lead = painted(Box::kSoot, Matter::kIron, 0.9);
-    put(x - half, low, x + half, high, 0.1, painted(Box::kGold, Matter::kFire), 0.05);
-    const double thin = to_.is_fine() ? 0.16 : 0.26;  // few pixels show the lighter qualities
-    for (const double at : {-1.5, 1.5}) put(x + at - thin, low, x + at + thin, high, 0.4, lead, 0.1);
-    for (const double at : {low + 3.6, low + 7.3}) put(x - half, at - thin, x + half, at + thin, 0.4, lead, 0.1);
-    put(x - half - 0.9, high - 0.5, x + half + 0.9, high + 1.1, 1.3, frame);
-    for (const double at : {-half - 0.3, half + 0.3}) put(x + at - 0.6, low - 0.4, x + at + 0.6, high, 1, frame);
-    put(x - half - 1.4, low - 1.3, x + half + 1.4, low + 0.2, 2.1, frame, 0.5);
-    if (roll(static_cast<int>(x), 222) < 0.7) add_flowers(x, low - 0.6, half + 1.2);
-    const PaintBox::Colour colour = house_.cover == House::Cover::kRed ? Box::kRed : house_.cover == House::Cover::kGreen ? Box::kGreen : house_.cover == House::Cover::kBlue ? Box::kSlate : Box::kOlive;
+    const double low = 7.2, high = 19, half = 4.4;
+    const Paint dark = wood(Box::kBark, 0.62), frame = wood(Box::kDark), bar = wood(Box::kDarkRope), ornament = wood(Box::kBark, 0.9);
+    put(x - 7.9, 3.0, x + 7.9, high + 1.2, 1.1, dark, 0.4);
+    put(x - half, low, x + half, high, 1.25, painted(Box::kDimGlow, Matter::kFire), 0.05);
+    add_gleam(shades_, Vector{house_.x + x, house_.y + line_ + 1.3, house_.z + 10.8}, {4.6, 0, 0}, {0, 0, 4.8}, Box::kHoney, 0.32);
     for (const double side : {-1.0, 1.0}) {
-        const double middle = x + side * (half + 2.9);
-        put(middle - 1.9, low - 0.6, middle + 1.9, high + 0.6, 1.1, wood(colour, 0.9), 0.5);
-        if (!to_.is_fine()) continue;
-        for (const double at : {low + 1.6, high - 2.4}) put(middle - 1.7, at, middle + 1.7, at + 1.1, 1.5, wood(colour, 0.72), 0.2);
-        put(middle - 0.12, low, middle + 0.12, high, 1.16, wood(Box::kHollow), 0.05);
+        const double middle = x + side * 5.9;
+        put(middle - 1.4, low, middle + 1.4, high, 1.6, frame, 0.4);
+        put(middle - 0.85, low + 1, middle + 0.85, high - 1, 2.0, bar, 0.3);
     }
+    // A ring in a cross, in the middle of what the woven roof leaves free
+    const double z = -11.3;
+    for (const double side : {-1.0, 1.0}) wall_.rod({{{x - half, z - side * 3.4, 1.6}, 0.34}, {{x + half, z + side * 3.4, 1.6}, 0.34}}, ornament);
+    wall_.cord(oval({x, z}, 1.9, 2.5, to_.is_fine() ? 12 : 8), 1.8, 0.4, ornament);
+    put(x - 7.0, 6.2, x + 7.0, 7.4, 1.9, painted(Box::kWarmCream, Matter::kSand), 0.3);
+    put(x - 7.0, 4.2, x + 7.0, 6.0, 1.4, wood(Box::kDarkRope), 0.3);
+    add_awning(x);
 }
 
-// A box with whatever its owner likes to see there. In no two of them the same grows.
-void FrontMaker::add_flowers(double x, double low, double half) {
-    const int seed = static_cast<int>(x);
-    const double y = line_ + 3.4;
-    constexpr PaintBox::Colour kBlossoms[] = {Box::kPink, Box::kGold, Box::kPaleStone, Box::kRed, Box::kRose};
-    const PaintBox::Colour blossom = kBlossoms[static_cast<int>(roll(seed, 213) * 5)];
-    to_.block({x - half, line_ + 0.6, low - 3.4}, {x + half, y + 2, low}, 0.5, wood(Box::kBark, 0.95));
-    const int count = to_.is_fine() ? 9 : 4;
-    for (int i = 0; i < count; i++) {
-        const double at = x - half + 0.9 + (2 * half - 1.8) * i / (count - 1), high = 1.4 + 1.6 * roll(seed + i, 214), out = y + 1.4 * roll(seed + i, 215) - 0.4;
-        to_.ball({at, out, low + high * 0.4}, {1.5, 1.2, 0.8 + high * 0.6}, painted(roll(seed + i, 216) < 0.4 ? Box::kGreen : Box::kDarkGreen, Matter::kCloth, 0.62 + 0.3 * roll(seed + i, 217), 0.7));
+// Woven of light reed, one strip over the other and below the next one. It ends in a cord.
+void FrontMaker::add_awning(double x) {
+    constexpr double kWide = 8.8, kAbove = 24.2, kBelow = 18.7, kOut = 2.2;
+    const int columns = to_.is_fine() ? 8 : 4;
+    constexpr int kRows = 3;
+    const auto on = [&](double across, double below, double over) {
+        return Vector{x - kWide + 2 * kWide * across, line_ + 0.4 + (kOut - 0.4) * below + over * 0.75, mix(kAbove, kBelow, below) + over * 0.66};
+    };
+    to_.surface(1, 1, wood(Box::kDark, 0.7), [&](double across, double below) { return on(across, below, -0.5); });
+    for (int row = 0; row < kRows; row++) {
+        for (int i = 0; i < columns; i++) {
+            const bool before = (row + i) % 2;
+            to_.surface(to_.is_fine() ? 3 : 1, 2, painted(before ? Box::kWarmCream : Box::kRope, Matter::kSand), [&](double across, double below) {
+                const double a = across * 2 - 1, b = below * 2 - 1;
+                return on((i + across) / columns, (row + below) / kRows, (before ? 0.55 : 0.2) * (1 - a * a) * (1 - 0.5 * b * b));
+            });
+        }
     }
-    if (!to_.is_fine()) return;
-    for (int i = 0; i < 11; i++) {
-        const double at = x - half + 0.6 + (2 * half - 1.2) * roll(seed + i, 218), high = 0.2 + 2.4 * roll(seed + i, 219), size = 0.5 + 0.3 * roll(seed + i, 220);
-        to_.ball({at, y + 1.6 + 0.5 * roll(seed + i, 221), low + high}, {size, size, size}, painted(i % 4 ? blossom : Box::kCream, Matter::kCloth, 1.05, 1));
+    to_.rod({{{x - kWide - 0.2, line_ + kOut, kBelow}, 0.75}, {{x + kWide + 0.2, line_ + kOut, kBelow}, 0.75}}, painted(Box::kWarmCream, Matter::kSand));
+}
+
+// Two trunks that somebody has only cut roughly, with a handle of iron on each
+void FrontMaker::add_posts() {
+    if (house_.door < 0) return;
+    for (const bool east : {false, true}) {
+        const double x = east ? house_.door + kDoorWide + 4 : house_.door - 4, own = roll(0, 230 + east);
+        to_.mantle(to_.is_fine() ? 10 : 5, to_.is_fine() ? 9 : 2, grown_up(wood(Box::kDarkRope, 0.86)), [&](double across, double above) {
+            const double angle = kPi * across, thick = 3.0 + 0.5 * (1 - above) * (1 - above) + 0.16 * std::sin(angle * 5 + above * 7 + own * 9) + 0.22 * std::sin(above * 13 + own * 20 + angle);
+            const double aside = std::cos(angle), out = std::sin(angle);
+            return Vector{x - std::copysign(std::pow(std::fabs(aside), 0.7), aside) * thick, line_ + 0.2 + std::pow(out, 0.7) * (thick + 0.3), above * 31};
+        });
+        if (!to_.is_fine()) continue;
+        const double at = x + (east ? 1.7 : -1.7), out = line_ + 4.0;
+        to_.rod({{{at, out - 1, 10.2}, 0.45}, {{at, out + 0.8, 9.8}, 0.5}, {{at, out + 0.9, 6.4}, 0.5}, {{at, out + 0.8, 3.2}, 0.5}, {{at, out - 0.6, 2.8}, 0.45}}, painted(Box::kSoot, Matter::kIron, 1.3));
     }
 }
 
@@ -302,86 +315,27 @@ void FrontMaker::add_jar(double x) {
                painted(roll(static_cast<int>(x), 211) < 0.5 ? Box::kCopper : Box::kTan, Matter::kClay, 0.85));
 }
 
-void FrontMaker::add_lantern(double x, double out) {
-    const Paint iron = painted(Box::kSoot, Matter::kIron, 1.2);
-    const double y = line_ + out, low = 11.6;
-    to_.rod({{{x, line_, 21}, 0.4}, {{x, y - 0.6, 20.8}, 0.4}, {{x, y, 19.4}, 0.35}}, iron);
-    to_.turned(x, y, {{1.0, low - 0.4}, {1.7, low}, {1.7, low + 0.6}}, iron);
-    to_.turned(x, y, {{1.25, low + 0.6}, {1.45, low + 2.2}, {1.25, low + 4.6}}, painted(Box::kGold, Matter::kFire));
-    if (to_.is_fine()) {
-        for (const double turn : {0.25, 0.75}) {
-            const double dx = std::cos(kPi * turn) * 1.5, dy = std::sin(kPi * turn) * 1.5;
-            to_.rod({{{x + dx, y + dy, low + 0.4}, 0.2}, {{x + dx, y + dy, low + 4.8}, 0.2}}, iron);
-        }
-    }
-    to_.turned(x, y, {{1.9, low + 4.6}, {1.7, low + 5.2}, {0.7, low + 6.6}, {0.3, low + 7.8}}, iron);
-}
-
-// It hangs out to dry below the eaves, where the wall has room for that between its windows and the door.
-void FrontMaker::add_washing() {
-    constexpr double kLeast = 11, kMost = 42, kFrom = 17.6;
-    std::vector<std::pair<double, double>> taken{{wide_ - kIn - 3, wide_}};
-    for (const int x : house_.windows) taken.push_back({x - 10.5, x + 10.5});
-    for (const int x : house_.jars) taken.push_back({x - 4.0, x + 4.0});
-    if (house_.door >= 0) taken.push_back({house_.door - 8.0, house_.door + kDoorWide + 8});
-    std::sort(taken.begin(), taken.end());
-    double from = kIn + 3, best = 0, begin = 0;
-    for (const auto& [left, right] : taken) {
-        if (left - from > best) best = left - from, begin = from;
-        from = std::max(from, right);
-    }
-    if (best < kLeast) return;
-    const double wide = std::min(best - 1, kMost), left = begin + (best - wide) / 2, sags = wide / 20;
-    const auto height = [&](double part) { return kFrom - sags * 4 * part * (1 - part); };
-    std::vector<Modeller::Knot> cord;
-    for (int i = 0; i <= 8; i++) cord.push_back({{left + wide * i / 8, line_ + (i % 8 ? 2.8 : 0.4), height(i / 8.0)}, 0.2});
-    to_.rod(cord, wood(Box::kStraw));
-    constexpr PaintBox::Colour kColours[] = {Box::kCream, Box::kSlate, Box::kPaleStone, Box::kDarkRed, Box::kCream};
-    const int count = std::max(static_cast<int>(wide / 8), 2);
-    for (int i = 0; i < count; i++) {
-        const double part = (i + 0.5) / count;
-        add_cloth(left + wide * part, height(part) + 0.15, std::min(2.2 + 0.9 * roll(i, 241), wide / count * 0.42), 5.5 + 3 * roll(i, 242), painted(kColours[(i + static_cast<int>(roll(0, 243) * 5)) % 5], Matter::kCloth, 0.92, 1), i % 3 == 0);
-    }
-}
-
-// It falls in soft folds, which get wider further down.
-void FrontMaker::add_cloth(double middle, double high, double half, double length, const Paint& paint, bool is_shirt) {
-    const double own = middle * 1.7;
-    const int fine = to_.is_fine() ? 6 : 2;
-    to_.surface(fine, fine, paint, [&](double across, double below) {
-        const double side = across * 2 - 1;
-        return Vector{middle + side * half * (1 + 0.05 * below), line_ + 2.9 + (0.25 + 0.45 * below) * std::sin(side * 3.4 + own), high - length * below - 0.25 * std::sin(across * kPi) * (1 - below)};
-    });
-    if (is_shirt) {
-        for (const double side : {-1.0, 1.0}) {
-            to_.surface(2, 2, paint, [&](double across, double below) {
-                const double out = side < 0 ? 1 - across : across;
-                return Vector{middle + side * (half * 0.85 + 1.9 * out + 0.8 * below), line_ + 2.9 + 0.2 * std::sin(out * 4), high - 0.2 - 1.3 * out - (2.0 + 0.7 * out) * below};
-            });
-        }
-    }
-    if (!to_.is_fine()) return;
-    for (const double side : {-0.7, 0.7}) to_.block({middle + side * half - 0.25, line_ + 2.9, high - 0.9}, {middle + side * half + 0.25, line_ + 3.5, high + 0.7}, 0.1, wood(Box::kTan));
-}
-
-// The roof keeps the light from the upper part of the wall.
+// The rim of the roof keeps the light from the upper end of the wall: a dark line as the game draws it, and hardly any shade below that. It hangs
+// before the wall, and begins behind the rim: from the south of a room one sees further below it.
 void FrontMaker::add_eaves_shade() {
-    const float left = static_cast<float>(house_.x + kIn - 1), right = static_cast<float>(house_.x + wide_ - kIn + 1), y = static_cast<float>(house_.y + line_ + 2.4);
-    const float high = static_cast<float>(house_.z + kHigh - 1), low = static_cast<float>(house_.z + kHigh - 11);
-    const uint32_t dark = body_colour(0, 0, 255 * 0.42, Matter::kShade), none = body_colour(0, 1, 255 * 0.42, Matter::kShade);
-    shades_.push_back({left, y, high, dark, 0, 0});
-    shades_.push_back({right, y, high, dark, 0, 0});
-    shades_.push_back({left, y, low, none, 0, 0});
-    shades_.push_back({right, y, low, none, 0, 0});
+    constexpr double kBefore = 2.0, kHigher = kBefore * kTowardsZ / kTowardsY, kBelowRim = 21.8, kBehind = 2.4, kAside = 1.2;
+    const float left = static_cast<float>(house_.x + kIn - kAside), right = static_cast<float>(house_.x + wide_ - kIn + kAside), y = static_cast<float>(house_.y + line_ + kBefore);
+    for (const auto& [much, far] : {std::pair{0.80, 5.0}, {0.20, 12.0}}) {
+        const float high = static_cast<float>(house_.z + kBelowRim + kBehind + kHigher), low = static_cast<float>(high - far);
+        const uint32_t dark = body_colour(0, 0, 255 * much, Matter::kShade), none = body_colour(0, 1, 255 * much, Matter::kShade);
+        shades_.push_back({left, y, high, dark, 0, 0});
+        shades_.push_back({right, y, high, dark, 0, 0});
+        shades_.push_back({left, y, low, none, 0, 0});
+        shades_.push_back({right, y, low, none, 0, 0});
+    }
 }
 
 void FrontMaker::make() {
     const bool fine = to_.is_fine();
     switch (house_.front) {
         case House::Front::kPlaster:
-            add_shell(painted(Box::kCream, Matter::kPlaster, 1, 1));
-            add_stone_foot();
-            add_timber();
+            add_shell(painted(Box::kWarmCream, Matter::kSand, 1, 1));
+            add_plaster_wall();
             break;
         case House::Front::kRubble:
             add_shell(painted(Box::kDarkRed, Matter::kStone, 0.6, 1));
@@ -396,7 +350,6 @@ void FrontMaker::make() {
             add_reed();
             break;
     }
-    add_eaves_shade();
     for (const int x : house_.windows) {
         if (house_.front == House::Front::kBlocks) add_barred(x);
         else if (house_.front == House::Front::kWoven) add_round(x);
@@ -404,12 +357,9 @@ void FrontMaker::make() {
     }
     for (const int x : house_.jars) add_jar(x);
     if (house_.front == House::Front::kRubble) put(kIn - 0.5, 22.6, wide_ - kIn + 0.5, 25, 1.2, wood(Box::kDark));
-    add_door();
-    if (house_.door >= 0) {
-        const bool west = roll(0, 212) < 0.5;
-        add_lantern(west ? house_.door - 4.8 : house_.door + kDoorWide + 4.8, 3.4);
-    }
-    if (house_.front == House::Front::kPlaster && roll(1, 240) < 0.75) add_washing();
+    if (house_.front == House::Front::kPlaster) add_posts();
+    else add_door();
+    add_eaves_shade();
 }
 
 }  // namespace

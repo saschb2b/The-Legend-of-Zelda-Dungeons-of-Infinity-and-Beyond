@@ -43,6 +43,7 @@ struct RoomWindow {
     bool drawn = false;           // by the game
     bool lower = false;           // in a wall around the lower floor
     bool sunny = false;           // the sun or the moon stands on this side, and its light gets to a floor,
+    float veils = 0;              // so much of its beam hangs before something that hangs on the wall behind it
     double fallen = 0;            // so many pixels below the middle of the window, or to a wall before that
     Way middle{}, along{}, down{}, out{};  // of the opening, and the ways of one pixel from there
 

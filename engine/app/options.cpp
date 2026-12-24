@@ -37,12 +37,15 @@ const char* const kHelp =
     "  --turn N,N,...          turn that phone before these steps\n"
     "  --fingers DOWN:X:Y:UP,...\n"
     "                          a finger lies on this pixel from step DOWN until before step UP\n"
+    "  --lose N,N,...          lose the OpenGL context before these steps, with all that is in it, and get a new one\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
     "  --kinds                 also save as kinds_N.png what everything on these pictures is, each kind in a colour of its own\n"
     "  --film FIRST:LAST[:EVERY] FILE\n"
     "                          write the pictures after these steps, or after every few of them, into one file as they are, 4 bytes\n"
     "                          for each pixel: red, green, blue, alpha. FILE - is the standard output\n"
+    "  --film-sound FILE       write what is heard from the first step on: 48000 times a second a number of 16 bits for the left\n"
+    "                          and one for the right\n"
     "  --set OBJECT.NAME=NUMBER@STEP\n"
     "                          set a variable of every instance of an object at the end of a step\n"
     "  --game FILE             another game file than game.droid\n"
@@ -177,10 +180,12 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
         {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
+        {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
         {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
         {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},
+        {"--film-sound", "a file", [](std::string_view text, Options& to) { return read_text(text, to.film.sound); }},
         {"--set", "OBJECT.NAME=NUMBER@STEP", read_change},
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
         {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},

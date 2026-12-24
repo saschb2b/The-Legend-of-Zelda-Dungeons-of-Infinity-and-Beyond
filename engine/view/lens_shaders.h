@@ -168,10 +168,17 @@ void main() {
     at = seen_from(at);
 #endif
     vec4 scene = texture2D(gm_BaseTexture, at), air = texture2D(Air, at);
+    float bare = 1.0;
 #ifdef SMALL
     float blur = slow.z;
 #else
     float blur = blurred(scene.a);
+#ifdef STAGED
+    // What is held up has the last row for itself. It is sharp, and what shines around it does not lie before its colours.
+    float held = step(0.998, scene.a);
+    blur *= 1.0 - held;
+    bare = 1.0 - 0.85 * held;
+#endif
 #endif
 #ifdef STAGED
     vec3 soft = texture2D(Soft, at).rgb;
@@ -187,7 +194,7 @@ void main() {
 #endif
     // The cold air of an area does not lie before the warm one around a flame.
     float cold = 1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85);
-    colour = mix(colour, Haze.rgb, slow.x * cold);
+    colour = mix(colour, Haze.rgb, slow.x * bare * cold);
 #ifdef FAR
     // The row in which something stands says how far away that is.
     float land = (Rows.y - scene.a * Rows.w) / min(scene.a * Rows.z - Rows.x, -0.01), behind = (scene.a - Clear.z) * Clear.w;
@@ -198,7 +205,7 @@ void main() {
     air.rgb *= 1.0 - Before.a * 0.60 * max(shape, smoothstep(0.05, 0.14, scene.a - place.y));
 #endif
 #ifdef FULL
-    colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a);
+    colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a * bare);
 #endif
     colour = min(colour, 1.0);
     // Before something bright its glow does not lie like a veil over what is dark, and least of all over the lines of a figure.
@@ -208,7 +215,7 @@ void main() {
 #else
     const vec3 clear = vec3(0.05, 0.40, 0.70);
 #endif
-    colour += air.rgb * (1.0 - colour) * (1.0 - clear.z * smoothstep(clear.x, clear.y, dot(soft - colour, vec3(0.4))));
+    colour += air.rgb * bare * (1.0 - colour) * (1.0 - clear.z * smoothstep(clear.x, clear.y, dot(soft - colour, vec3(0.4))));
     colour = graded(colour, 0.05, 0.6);
 #ifdef FAR
     // Most of this picture is a forest at night, so its darkest places get a little lighter still.

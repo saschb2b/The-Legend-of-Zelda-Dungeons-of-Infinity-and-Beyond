@@ -73,10 +73,17 @@ constexpr uint32_t rgb(uint32_t colour) { return (colour >> 16 & 0xff) | (colour
 
 // The stones of a pattern: where the middle of each lies from the pattern's corner, and its outline.
 struct Pattern {
+    static constexpr int kMost = 32;
     uint32_t tile = 0;  // its first one
     std::unique_ptr<const Stones> stones;
     std::vector<GroundPlan::Stone> each;
     std::vector<uint32_t> seen;  // for every tile a bit for each stone of the pattern that begins there
+    // Which stones lie on each of its tiles, and in the pattern how many patterns further left and up each of them begins
+    struct Part {
+        uint8_t stone;
+        int8_t right, down;
+    };
+    std::vector<Part> parts[4];
 };
 
 // The outline of all pixels of a stone, which has no hollows, with as few corners as show its shape.
@@ -163,105 +170,177 @@ Pattern make_pattern(const TilePictures& pictures, uint32_t first, const GroundT
         find_outline(std::move(points), stone);
         pattern.each.push_back(stone);
     }
+    for (int at = 0; at < kSide * kSide; at++) {
+        const Stones::Pixel& pixel = pattern.stones->at(at % kSide, at / kSide);
+        if (pixel.stone == Stones::kJoint || pixel.stone >= pattern.each.size() || pixel.stone >= Pattern::kMost) continue;
+        std::vector<Pattern::Part>& parts = pattern.parts[at / kSide / kTile * 2 + at % kSide / kTile];
+        const Pattern::Part part{static_cast<uint8_t>(pixel.stone), static_cast<int8_t>(pixel.right), static_cast<int8_t>(pixel.down)};
+        if (std::none_of(parts.begin(), parts.end(), [&](const Pattern::Part& other) { return other.stone == part.stone && other.right == part.right && other.down == part.down; })) parts.push_back(part);
+    }
     return pattern;
 }
 
-// Reads one floor, map by map.
-class Reader {
-public:
-    Reader(const Sheet& sheet, const TilePictures& pictures, const RoomTiles& tiles, GroundPlan& ground) : sheet_(sheet), pictures_(pictures), tiles_(tiles), ground_(ground) {}
+// A tile of the sheet as ground. A room has thousands of tiles and some dozens of different ones.
+struct Drawn {
+    GroundTile what;
+    bool is_known = false;
+    bool is_remains = false;     // it lies on the ground
+    bool is_full = false;        // nothing below it is seen, and it is ground of one kind
+    int darkest = 1 << 20, brightest = 0;  // GroundPlan::bright_of
+    uint32_t pixels[kTile * kTile] = {};
+};
 
-    void read(bool upper) {
+}  // namespace
+
+// Reads the maps of one floor, one after the other.
+class GroundReader::Maps {
+public:
+    Maps(const Sheet& sheet, const TilePictures& pictures, GroundPlan& ground) : sheet_(sheet), pictures_(pictures), ground_(ground) {}
+
+    // Some rows of tiles. False if there are no more.
+    bool read(const RoomTiles& tiles, bool upper) {
         using Map = RoomTiles::Map;
-        const Map floor = upper ? Map::kFloor : Map::kFloorLower, water = upper ? Map::kWater : Map::kWaterLower;
-        for (const Map map : {floor, water, upper ? Map::kWalls : Map::kWallsLower, upper ? Map::kDecor : Map::kDecorLower}) {
-            for (int at = 0; at < tiles_.columns * tiles_.rows; at++) {
-                const int column = at % tiles_.columns, row = at / tiles_.columns;
-                const uint32_t tile = tile_at(map, column, row);
+        constexpr int kMaps = 4, kRows = 12;
+        constexpr Map kLower[kMaps] = {Map::kFloorLower, Map::kWaterLower, Map::kWallsLower, Map::kDecorLower}, kUpper[kMaps] = {Map::kFloor, Map::kWater, Map::kWalls, Map::kDecor};
+        if (next_ >= kMaps * tiles.rows) return false;
+        const int which = next_ / tiles.rows, first = next_ % tiles.rows, end = std::min(first + kRows, tiles.rows);
+        const Map map = upper ? kUpper[which] : kLower[which];
+        for (int row = first; row < end; row++) {
+            for (int column = 0; column < tiles.columns; column++) {
+                if (ground_.is_hidden(column, row)) continue;
+                const uint32_t tile = tile_at(tiles, map, column, row);
+                if (!tile) continue;
                 if (is_single_stone(tile)) add_single(tile, column, row);
-                else if (tile && (map == floor || map == water || is_part_of_ground(tile))) read_tile(tile, column, row);
+                else if (which < 2 || is_part_of_ground(tile)) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
+        next_ += end - first;
+        return true;
     }
     bool found() const { return found_; }
 
-    void find_bare(bool upper, const std::vector<PropCell>& props) {
+    void find_bare(const RoomTiles& tiles, bool upper, const std::vector<PropCell>& props) {
         using Map = RoomTiles::Map;
         constexpr Map kOverUpper[] = {Map::kStairs, Map::kStairsDecor, Map::kWalls, Map::kDecor}, kOverLower[] = {Map::kWallsLower, Map::kDecorLower};
-        ground_.bare.resize(static_cast<size_t>(tiles_.columns * tiles_.rows));
+        ground_.bare.resize(static_cast<size_t>(tiles.columns * tiles.rows));
         ground_.most.resize(ground_.bare.size());
-        for (int at = 0; at < tiles_.columns * tiles_.rows; at++) {
-            const int column = at % tiles_.columns, row = at / tiles_.columns;
-            int pixels = 0;
-            for (int i = 0; i < kTile * kTile; i++) pixels += ground_.ground(column * kTile + i % kTile, row * kTile + i / kTile) != Style::kNothing;
+        for (int at = 0; at < tiles.columns * tiles.rows; at++) {
+            const int column = at % tiles.columns, row = at / tiles.columns;
+            // What nobody sees is ground if there is any floor. So nobody else paints it, either.
+            const int pixels = ground_.is_hidden(column, row) ? (tiles.at(upper ? Map::kFloor : Map::kFloorLower, column, row) ? kTile * kTile : 0) : count_ground(column, row);
+            if (pixels <= kTile * kTile / 2) continue;
             // What stands there as a body is no part of the picture of its floor (rooms.cpp).
             const auto is_body = [&](Map map) {
-                const size_t place = static_cast<size_t>(RoomTiles::plane_of(map) * tiles_.columns * tiles_.rows + at);
+                const size_t place = static_cast<size_t>(RoomTiles::plane_of(map) * tiles.columns * tiles.rows + at);
                 return place < props.size() && (props[place].shows_prop(map) || props[place].shows_upon(map) || props[place].shows_hung(map));
             };
-            const auto is_empty = [&](Map map) { return tiles_.at(map, column, row) == 0 || is_part_of_ground(tiles_.at(map, column, row)) || is_body(map); };
-            const auto is_thin = [&](Map map) { return is_empty(map) || sheet_.matter(tiles_.at(map, column, row)) == Matter::kNone; };
+            const auto is_empty = [&](Map map) { return tiles.at(map, column, row) == 0 || is_part_of_ground(tiles.at(map, column, row)) || is_body(map); };
+            const auto is_thin = [&](Map map) { return is_empty(map) || sheet_.matter(tiles.at(map, column, row)) == Matter::kNone; };
             const auto all = [&](const auto& test) {
                 return upper ? std::all_of(std::begin(kOverUpper), std::end(kOverUpper), test) : std::all_of(std::begin(kOverLower), std::end(kOverLower), test);
             };
+            ground_.most[static_cast<size_t>(at)] = all(is_thin);
             ground_.bare[static_cast<size_t>(at)] = pixels == kTile * kTile && all(is_empty);
-            ground_.most[static_cast<size_t>(at)] = pixels > kTile * kTile / 2 && all(is_thin);
         }
     }
 
 private:
-    uint32_t tile_at(int map, int column, int row) const {
-        const uint32_t tile = tiles_.at(map, column, row);
+    uint32_t tile_at(const RoomTiles& tiles, int map, int column, int row) const {
+        const uint32_t tile = tiles.at(map, column, row);
         if (map >= RoomTiles::kPropMaps) return ground_below(tile);
         // The floor beside scenery goes on below it (rooms.cpp).
         const auto is_prop = [&](uint32_t other) { return sheet_.prop(other, Sheet::kFloor).shape != Prop::kFlat; };
         if (!tile || !is_prop(tile)) return tile;
-        const int near = is_prop(tiles_.at(map, column - 1, row)) ? 1 : -1;
+        const int near = is_prop(tiles.at(map, column - 1, row)) ? 1 : -1;
         for (int far = 2; far <= 8; far += 2) {
             for (const int side : {near, -near}) {
-                const uint32_t beside = tiles_.at(map, column + side * far, row);
+                const uint32_t beside = tiles.at(map, column + side * far, row);
                 if (beside && !is_prop(beside)) return beside;
             }
         }
         return 0;
     }
 
-    void read_tile(uint32_t tile, int column, int row) {
-        GroundTile what = Sheet::liquid(tile) != Liquid::kNone ? GroundTile() : ground_tile(tile);
+    int count_ground(int column, int row) const {
+        int pixels = 0;
+        for (int line = 0; line < kTile; line++) {
+            const uint8_t* const own = &ground_.grounds[static_cast<size_t>((row * kTile + line) * ground_.width() + column * kTile)];
+            for (int x = 0; x < kTile; x++) pixels += own[x] != Style::kNothing;
+        }
+        return pixels;
+    }
+
+    void look_at(uint32_t tile, bool outdoors, Drawn& drawn) const {
+        drawn.is_known = true;
+        GroundTile& what = drawn.what = Sheet::liquid(tile) != Liquid::kNone ? GroundTile() : ground_tile(tile);
         if (what.ground != Style::kSpikes && pictures_.moves(tile)) what = GroundTile();
-        const bool lies_on_it = is_remains(tile);
-        if (lies_on_it) ground_.upon.resize(ground_.grounds.size());
         // Under the sky it is that of a garden.
-        if (what.ground == Style::kClay && tiles_.is_outdoors) what.ground = Style::kGarden;
-        uint32_t pixels[kTile * kTile] = {};
+        if (what.ground == Style::kClay && outdoors) what.ground = Style::kGarden;
+        drawn.is_remains = is_remains(tile);
         uint8_t hands[kTile * kTile] = {}, maps[kTile * kTile] = {};
-        pictures_.lay(tile, Matter::kNone, 0, pixels, hands, maps, kTile);
-        for (int at = 0; at < kTile * kTile; at++) {
-            if (!pixels[at]) continue;
-            const size_t place = static_cast<size_t>((row * kTile + at / kTile) * ground_.width() + column * kTile + at % kTile);
-            if (lies_on_it && ground_.grounds[place] != Style::kNothing) {
-                ground_.upon[place] = pixels[at];
-                continue;
+        std::fill(std::begin(drawn.pixels), std::end(drawn.pixels), 0u);
+        pictures_.lay(tile, Matter::kNone, 0, drawn.pixels, hands, maps, kTile);
+        drawn.darkest = 1 << 20, drawn.brightest = 0;
+        for (const uint32_t pixel : drawn.pixels) {
+            if (pixel) drawn.darkest = std::min(drawn.darkest, GroundPlan::bright_of(pixel)), drawn.brightest = std::max(drawn.brightest, GroundPlan::bright_of(pixel));
+        }
+        drawn.is_full = !drawn.is_remains && what.ground != Style::kTrodden && std::find(std::begin(drawn.pixels), std::end(drawn.pixels), 0u) == std::end(drawn.pixels);
+    }
+
+    void read_tile(uint32_t tile, int column, int row, bool outdoors) {
+        // Few are turned around, blood for example.
+        const uint32_t number = tile & kTileNumber;
+        if (number >= known_.size()) known_.resize(number + 1, -1);
+        if (tile != number || known_[number] < 0) {
+            if (tile == number) known_[number] = static_cast<int16_t>(all_.size());
+            if (tile == number || all_.empty()) all_.emplace_back();
+            look_at(tile, outdoors, tile == number ? all_.back() : turned_);
+        }
+        const Drawn& drawn = tile == number ? all_[static_cast<size_t>(known_[number])] : turned_;
+        GroundTile what = drawn.what;
+        const size_t corner = static_cast<size_t>(row * kTile * ground_.width() + column * kTile), stride = static_cast<size_t>(ground_.width());
+        if (drawn.is_full) {
+            for (size_t line = 0; line < kTile; line++) {
+                std::copy_n(drawn.pixels + line * kTile, kTile, ground_.drawn.begin() + static_cast<ptrdiff_t>(corner + line * stride));
+                std::fill_n(ground_.grounds.begin() + static_cast<ptrdiff_t>(corner + line * stride), kTile, what.ground);
             }
-            uint8_t ground = what.ground;
-            // The edges of a path show the soil beside it, or what else is there: the clay of a cave, the rock of a mine.
-            constexpr uint32_t kSoils[] = {0x5a3831, 0x734942, 0x4a3029};
-            const uint32_t colour = pixels[at] & 0xffffff;
-            if (ground == Style::kTrodden && std::any_of(std::begin(kSoils), std::end(kSoils), [&](uint32_t soil) { return rgb(soil) == colour; })) {
-                if (ground_.grounds[place] != Style::kNothing) continue;
-                ground = Style::kGarden;
-            }
-            ground_.drawn[place] = pixels[at];
-            ground_.grounds[place] = ground;
+        } else {
+            read_pixels(drawn, corner, stride);
         }
         if (what.ground == Style::kNothing) return;
         found_ = true;
         ground_.keeps = std::max(ground_.keeps, style_of(what.ground).keeps);
         // A single tile has one half of its pattern in every second column and row.
         if (what.is_alone) what.pattern = static_cast<uint8_t>((column & 1) | (row & 1) << 1);
-        ground_.phases[what.ground] = static_cast<uint8_t>((column & 1) | (row & 1) << 1) ^ what.pattern;
+        GroundPlan::Kind& kind = ground_.kinds[what.ground];
+        kind.is_there = true;
+        kind.phase = static_cast<uint8_t>((column & 1) | (row & 1) << 1) ^ what.pattern;
+        kind.darkest = std::min(kind.darkest, drawn.darkest), kind.brightest = std::max(kind.brightest, drawn.brightest);
         const Style::Way way = style_of(what.ground).laying.way;
         if (what.has_stones && way != Style::kCourses && way != Style::kScaly) add_stones(tile, what, column, row);
+    }
+
+    void read_pixels(const Drawn& drawn, size_t corner, size_t stride) {
+        if (drawn.is_remains) ground_.upon.resize(ground_.grounds.size());
+        for (size_t at = 0; at < kTile * kTile; at++) {
+            if (!drawn.pixels[at]) continue;
+            const size_t place = corner + at / kTile * stride + at % kTile;
+            if (drawn.is_remains && ground_.grounds[place] != Style::kNothing) {
+                ground_.upon[place] = drawn.pixels[at];
+                continue;
+            }
+            uint8_t ground = drawn.what.ground;
+            // The edges of a path show the soil beside it, or what else is there: the clay of a cave, the rock of a mine.
+            constexpr uint32_t kSoils[] = {0x5a3831, 0x734942, 0x4a3029};
+            const uint32_t colour = drawn.pixels[at] & 0xffffff;
+            if (ground == Style::kTrodden && std::any_of(std::begin(kSoils), std::end(kSoils), [&](uint32_t soil) { return rgb(soil) == colour; })) {
+                if (ground_.grounds[place] != Style::kNothing) continue;
+                ground = Style::kGarden;
+                ground_.kinds[ground].is_there = true;
+            }
+            ground_.drawn[place] = drawn.pixels[at];
+            ground_.grounds[place] = ground;
+        }
     }
 
     // At its first tile
@@ -289,15 +368,13 @@ private:
         auto known = std::find_if(patterns_.begin(), patterns_.end(), [&](const Pattern& other) { return other.tile == first; });
         if (known == patterns_.end()) known = patterns_.insert(known, make_pattern(pictures_, first, what));
         const int stride = ground_.columns + 2 * kMargin;
-        for (int at = 0; at < kTile * kTile; at++) {
-            const Stones::Pixel& pixel = known->stones->at(at % kTile + (what.pattern & 1) * kTile, at / kTile + (what.pattern >> 1) * kTile);
-            if (pixel.stone == Stones::kJoint || pixel.stone >= known->each.size() || pixel.stone >= kMostInPattern) continue;
-            const int across = column - (what.pattern & 1) - 2 * pixel.right, down = row - (what.pattern >> 1) - 2 * pixel.down;
-            if (known->seen.empty()) known->seen.resize(static_cast<size_t>(stride * (ground_.rows + 2 * kMargin)));
+        if (known->seen.empty()) known->seen.resize(static_cast<size_t>(stride * (ground_.rows + 2 * kMargin)));
+        for (const Pattern::Part& part : known->parts[what.pattern]) {
+            const int across = column - (what.pattern & 1) - 2 * part.right, down = row - (what.pattern >> 1) - 2 * part.down;
             uint32_t& seen = known->seen[static_cast<size_t>((down + kMargin) * stride + across + kMargin)];
-            if (seen >> pixel.stone & 1) continue;
-            seen |= 1u << pixel.stone;
-            GroundPlan::Stone stone = known->each[pixel.stone];
+            if (seen >> part.stone & 1) continue;
+            seen |= 1u << part.stone;
+            GroundPlan::Stone stone = known->each[part.stone];
             const float left = static_cast<float>(across * kTile), top = static_cast<float>(down * kTile);
             stone.x += left;
             stone.y += top;
@@ -306,14 +383,39 @@ private:
         }
     }
 
-    static constexpr int kMargin = 4, kMostInPattern = 32;
+    static constexpr int kMargin = 4;
     const Sheet& sheet_;
     const TilePictures& pictures_;
-    const RoomTiles& tiles_;
     GroundPlan& ground_;
     std::vector<Pattern> patterns_;
+    std::vector<Drawn> all_;       // that have been seen here,
+    std::vector<int16_t> known_;   // where each lies there, by its number, or -1,
+    Drawn turned_;                 // and the last one that is turned around
+    int next_ = 0;                 // row, of all maps
     bool found_ = false;
 };
+
+namespace {
+
+// Floors go on below walls and below other floors, over a whole room mostly. What nobody can see there needs no paint, and that is more than half of
+// it all. A few tiles are kept around whatever is open: so far one sees below the edge of the upper floor (walls.h), and into a wall that breaks open.
+std::vector<uint8_t> find_hidden(const CellGrid& grid, int columns, int rows, bool upper) {
+    constexpr int kReach = 4;
+    std::vector<uint8_t> hidden(static_cast<size_t>(columns * rows), 1);
+    bool any = false;
+    for (int row = -kRim; row < rows + kRim; row++) {
+        for (int column = -kRim; column < columns + kRim; column++) {
+            const unsigned cell = grid.cell(column + kRim, row + kRim);
+            const bool is_open = cell & kCellWay || (upper ? !(cell & kCellWall) : cell & (kCellRagged | kCellWater) || !(cell & (kCellWall | kCellCover)));
+            if (!is_open) continue;
+            const int left = std::max(column - kReach, 0), right = std::min(column + kReach + 1, columns);
+            for (int y = std::max(row - kReach, 0); y < std::min(row + kReach + 1, rows) && left < right; y++) std::fill_n(hidden.begin() + y * columns + left, right - left, uint8_t{0});
+        }
+    }
+    for (const uint8_t one : hidden) any = any || one;
+    if (!any) hidden.clear();
+    return hidden;
+}
 
 }  // namespace
 
@@ -326,7 +428,7 @@ GroundTile ground_tile(uint32_t tile) {
         if (column >= kFloorsLeft && column < kFloorsLeft + 2 * kFloors) {
             if (part >= 2) return {static_cast<uint8_t>(Style::kKerbs + area)};
             const uint8_t ground = kAreaFloors[area][(column - kFloorsLeft) / 2];
-            return {ground, style_of(ground).sort == Style::kStones, pattern};
+            return {ground, style_of(ground).sort == Style::kStones || style_of(ground).laying.way == Style::kDrawn, pattern};
         }
         if (column == 111 && part == 2) return {static_cast<uint8_t>(Style::kCloths + area)};
         if (column == 110 && part == 4) return {static_cast<uint8_t>(Style::kHems + area)};
@@ -354,50 +456,86 @@ uint64_t mark_of_ground(const RoomTiles& tiles) {
 }
 
 GroundPlan read_ground(const Sheet& sheet, const TilePictures& pictures, const RoomTiles& tiles, const RoomCells& cells, bool upper, int number) {
-    GroundPlan ground;
-    ground.columns = tiles.columns;
-    ground.rows = tiles.rows;
-    ground.number = number;
-    ground.lower = !upper;
-    ground.drawn.resize(static_cast<size_t>(ground.width() * ground.height()));
-    ground.grounds.resize(ground.drawn.size());
-    Reader reader(sheet, pictures, tiles, ground);
-    reader.read(upper);
-    if (!reader.found()) return {};
-    reader.find_bare(upper, cells.props);
-    // One floor can lie over another. Of the lower one only what is seen stays.
-    const auto lies_over = [&](const GroundPlan::Stone& stone) { return ground.ground(static_cast<int>(std::floor(stone.x)), static_cast<int>(std::floor(stone.y))); };
+    GroundReader reader(sheet, pictures, cells, upper, number);
+    while (reader.step(tiles)) {}
+    return reader.take();
+}
+
+GroundReader::GroundReader(const Sheet& sheet, const TilePictures& pictures, const RoomCells& cells, bool upper, int number)
+    : cells_(cells), upper_(upper), maps_(std::make_unique<Maps>(sheet, pictures, ground_)) {
+    ground_.number = number;
+    ground_.lower = !upper;
+}
+
+GroundReader::~GroundReader() = default;
+
+bool GroundReader::step(const RoomTiles& tiles) {
+    switch (stage_) {
+        case kStart:
+            ground_.columns = tiles.columns;
+            ground_.rows = tiles.rows;
+            if (!tiles.is_outdoors) ground_.hidden = find_hidden(cells_.grid, tiles.columns, tiles.rows, upper_);
+            // Below most rooms lies a whole floor that nobody ever sees.
+            if (!ground_.hidden.empty() && std::find(ground_.hidden.begin(), ground_.hidden.end(), 0) == ground_.hidden.end()) return stage_ = kNothing, true;
+            ground_.drawn.resize(static_cast<size_t>(ground_.width() * ground_.height()));
+            ground_.grounds.resize(ground_.drawn.size());
+            break;
+        case kMaps:
+            if (maps_->read(tiles, upper_)) return true;
+            if (!maps_->found()) return stage_ = kNothing, true;
+            break;
+        case kBare: maps_->find_bare(tiles, upper_, cells_.props); break;
+        case kStones: sort_stones(); break;
+        case kAround: find_around(tiles); break;
+        default: return false;
+    }
+    stage_++;
+    return true;
+}
+
+GroundPlan GroundReader::take() { return stage_ == kNothing ? GroundPlan() : std::move(ground_); }
+
+// One floor can lie over another. Of the lower one only what is seen stays.
+void GroundReader::sort_stones() {
+    std::vector<GroundPlan::Stone>& stones = ground_.stones;
+    // The middle of one at the edge of the room may lie outside.
+    const auto lies_over = [&](const GroundPlan::Stone& stone) {
+        return ground_.ground(std::clamp(static_cast<int>(std::floor(stone.x)), 0, ground_.width() - 1), std::clamp(static_cast<int>(std::floor(stone.y)), 0, ground_.height() - 1));
+    };
     const auto is_hidden = [&](const GroundPlan::Stone& stone) {
         if (stone.ground == Style::kSteps || stone.ground == Style::kDoorstep) return false;
         const uint8_t there = lies_over(stone);
         return style_of(there).sort == Style::kStones && there != stone.ground && !style_of(there).laying.whole;
     };
-    ground.stones.erase(std::remove_if(ground.stones.begin(), ground.stones.end(), is_hidden), ground.stones.end());
+    stones.erase(std::remove_if(stones.begin(), stones.end(), is_hidden), stones.end());
     // So does a path over the rock of the mines. All other stones in it have been sunk into the earth.
-    for (GroundPlan::Stone& stone : ground.stones) stone.covered = lies_over(stone) == Style::kTrodden && !style_of(stone.ground).outdoors;
+    for (GroundPlan::Stone& stone : stones) stone.covered = lies_over(stone) == Style::kTrodden && !style_of(stone.ground).outdoors;
+}
+
+// Lava, rails, walls and doors
+void GroundReader::find_around(const RoomTiles& tiles) {
     const auto find = [&](RoomTiles::Map map, const auto& test, std::vector<uint8_t>& found) {
         for (int at = 0; at < tiles.columns * tiles.rows; at++) found.push_back(test(tiles.at(map, at % tiles.columns, at / tiles.columns)));
         if (std::find(found.begin(), found.end(), 1) == found.end()) found.clear();
     };
     // Lava lies in holes of the lower floor.
-    if (!upper) find(RoomTiles::kLava, [](uint32_t tile) { return tile != 0; }, ground.fire);
-    find(upper ? RoomTiles::kWater : RoomTiles::kWaterLower, [](uint32_t tile) { return is_in(kRails, tile); }, ground.rails);
-    const CellGrid& grid = cells.grid;
-    ground.walls.resize(static_cast<size_t>((tiles.columns + 2) * (tiles.rows + 2)));
-    ground.ways.resize(ground.walls.size());
-    const unsigned bits = upper ? kCellWall : kCellWall | kCellUnder | kCellCover;
+    if (!upper_) find(RoomTiles::kLava, [](uint32_t tile) { return tile != 0; }, ground_.fire);
+    find(upper_ ? RoomTiles::kWater : RoomTiles::kWaterLower, [](uint32_t tile) { return is_in(kRails, tile); }, ground_.rails);
+    const CellGrid& grid = cells_.grid;
+    ground_.walls.resize(static_cast<size_t>((tiles.columns + 2) * (tiles.rows + 2)));
+    ground_.ways.resize(ground_.walls.size());
+    const unsigned bits = upper_ ? kCellWall : kCellWall | kCellUnder | kCellCover;
     for (int row = -1; row <= tiles.rows; row++) {
-        for (int column = -1; column <= tiles.columns; column++) ground.walls[ground.around(column, row)] = (grid.cell(column + kRim, row + kRim) & bits) != 0;
+        for (int column = -1; column <= tiles.columns; column++) ground_.walls[ground_.around(column, row)] = (grid.cell(column + kRim, row + kRim) & bits) != 0;
     }
-    for (const Doorway& door : cells.doorways) {
+    for (const Doorway& door : cells_.doorways) {
         for (int at = 0; at < door.columns() * door.rows(); at++) {
             const int column = door.column + at % door.columns(), row = door.row + at / door.columns();
             if (column < -1 || row < -1 || column > tiles.columns || row > tiles.rows) continue;
-            ground.walls[ground.around(column, row)] = 0;
-            ground.ways[ground.around(column, row)] = 1;
+            ground_.walls[ground_.around(column, row)] = 0;
+            ground_.ways[ground_.around(column, row)] = 1;
         }
     }
-    return ground;
 }
 
 }  // namespace beyond

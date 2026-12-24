@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +30,8 @@ FILE, INSIDE = 'Game-v*.zip', 'folder/The game'
 NOT_RIGHT = 'error | What came is not the right file. Please try again.'
 KILL_THERE = 'for one in /proc/[0-9]*; do grep -qs "[T]he game" $one/cmdline && kill -9 ${one#/proc/}; done'
 mistakes = []
+# A program that starts while another thread writes a copy has that file open for writing until its own code runs, and nobody can start the copy.
+ONE_AT_A_TIME = threading.Lock()
 
 
 def check(good, what):
@@ -55,7 +58,8 @@ class Player:
         self.folder = test.root / name.replace(' ', '-').replace(',', '')
         self.folder.mkdir()
         self.program = self.folder / ('The game' + test.ending)
-        shutil.copy(test.program, self.program)
+        with ONE_AT_A_TIME:
+            shutil.copy(test.program, self.program)
         self.settings = dict(test.settings)
         self.said = ''
 
@@ -71,7 +75,8 @@ class Player:
         (self.test.files / f'{name}.json').write_text(json.dumps(releases))
         address = f'{base}/{wrong_list}{name}.json' if address is None else address
         command = [*self.test.command, *by, str(self.program), address, FILE, INSIDE, str(cancel), str(seconds), 'a b', '"q"', '', 'ä\\']
-        return subprocess.Popen(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        with ONE_AT_A_TIME:
+            return subprocess.Popen(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def ends(self, run, says=(), updated=False):
         self.said = run.communicate(timeout=120)[0].decode(errors='replace')
@@ -157,7 +162,8 @@ class Test:
                 time.sleep(0.3)
                 (one.folder / 'started').unlink(missing_ok=True)
                 one.program.unlink()  # it may belong to somebody else
-                shutil.copy(self.program, one.program)
+                with ONE_AT_A_TIME:
+                    shutil.copy(self.program, one.program)
         one.update(updated=True)
 
     def cases_here(self):

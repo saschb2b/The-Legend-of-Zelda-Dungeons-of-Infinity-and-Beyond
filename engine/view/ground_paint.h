@@ -21,9 +21,12 @@ constexpr Paint mixed(const Paint& a, const Paint& b, float part) {
     return {a.red + (b.red - a.red) * part, a.green + (b.green - a.green) * part, a.blue + (b.blue - a.blue) * part};
 }
 
+// All of this is asked dozens of times for every texel. A small processor needs ten times as long for a quotient as for a product, so what is
+// known beforehand is turned over beforehand: `* (1 / 0.55f)`.
+inline float unit(float number) { return std::min(std::max(number, 0.0f), 1.0f); }  // nothing below 0 nor above 1
 // From 0 below `low` to 1 above `high`
 inline float soft_step(float low, float high, float at) {
-    const float part = std::clamp((at - low) / (high - low), 0.0f, 1.0f);
+    const float part = unit((at - low) * (1 / (high - low)));
     return part * part * (3 - 2 * part);
 }
 constexpr float square(float number) { return number * number; }
@@ -52,7 +55,9 @@ class ArcadeCarpet;
 // What is known of a texel before anything lies there.
 struct GroundPlace {
     int x = 0, y = 0;                    // of the texel,
-    float at_x = 0, at_y = 0;            // and of its middle in pixels
+    int column = 0, row = 0;             // of the pixel it lies in,
+    int right = 0, below = 0;            // which one of its texels it is,
+    float at_x = 0, at_y = 0;            // and where its middle is, in pixels
     float near = 0, walked = 0;          // ground_use.h
     float blotch = 0, warp = 0;          // from -1 to 1, and change over many pixels
     float hollow = 0;                    // likewise, but round: where water would stand
@@ -63,7 +68,7 @@ struct GroundPlace {
     const ArcadeCarpet* carpet = nullptr;  // in the hall of the arcade, and it has begun this row
 
     // Where nobody walks, near a wall, dust and dirt stay. From 0 to 1
-    float dirt() const { return std::clamp(1 - near / 20, 0.0f, 1.0f) * (1 - walked); }
+    float dirt() const { return unit(1 - near * 0.05f) * (1 - walked); }
 };
 
 struct GroundTexel {

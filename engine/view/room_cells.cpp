@@ -9,6 +9,7 @@
 #include "view/pieces.h"
 #include "view/tracks.h"
 #include "view/wall_cracks.h"
+#include "view/wall_styles.h"
 
 namespace beyond {
 
@@ -472,9 +473,8 @@ void Reader::read_matters() {
 // What the pictures show of the walls themselves, and which kind of dungeon has the most of them. What hangs there as a body of its own is
 // no part of the picture any more.
 void Reader::read_walls() {
-    constexpr int kKindsTop = 4, kKindRows = 6;
     CellGrid& grid = cells_.grid;
-    int found[kFloorKinds] = {};
+    int found[kWallKinds] = {};
     for (const bool upper : {false, true}) {
         const Map walls = upper ? Map::kWalls : Map::kWallsLower, over = upper ? Map::kDecor : Map::kDecorLower;
         std::vector<uint8_t>& marks = grid.walls[upper];
@@ -492,7 +492,7 @@ void Reader::read_walls() {
                     continue;
                 }
                 own = hung ? std::max<uint8_t>(mark, WallMark::kWall) : mark;
-                if (mark != WallMark::kNone) found[(static_cast<int>(tile & kTileNumber) / Sheet::kColumns - kKindsTop) / kKindRows]++;
+                if (mark != WallMark::kNone) found[Sheet::wall_kind(tile)]++;
             }
         }
     }

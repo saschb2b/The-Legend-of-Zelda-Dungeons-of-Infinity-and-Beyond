@@ -55,6 +55,29 @@ public:
     bool start(OpenGL::Find find, std::string& error, bool fine_colours = false);  // see OpenGL
     void stop();
 
+    // --- When the context is lost ------------------------------------------------------------------------------------
+    // The system of a phone and a browser may take the context away with all that is in it, mostly while nobody sees the program, and give a new
+    // one. Here everything keeps its number then. What was made of pixels, corners or texts comes back by itself as soon as something is drawn
+    // with it. That needs a copy of it, so where it can happen this comes before start().
+    void keep_copies() { keeps_ = true; }
+    bool keeps_copies() const { return keeps_; }
+    // The new context is current. Surfaces come back with nothing on them: who keeps something there asks is_blank() before he goes on with it.
+    bool renew(OpenGL::Find find, std::string& error);
+    // Whether nobody has drawn on it, since it was made or since then. Also if it does not exist
+    bool is_blank(int surface) const { return slot_of(surface) == 0 || textures_[slot_of(surface)].is_blank; }
+    // Some surfaces lose more than their picture, or less:
+    enum class Fate : uint8_t {
+        kBlank,
+        kGone,   // The number names nothing any more. That is how scripts know it from GameMaker (surface_exists)
+        kSaved,  // The picture comes back as well, as it was when save_pictures() has seen it
+    };
+    void set_fate(int surface, Fate fate);
+    // Reads the pictures of these that have changed, until it has so many bytes. That waits for the graphics processor. False if there was none.
+    bool save_pictures(size_t bytes);
+    // Goes on preparing the shaders that the last pictures before the loss were drawn with. False if all of them are there.
+    bool prepare_again();
+
+    // -----------------------------------------------------------------------------------------------------------------
     void set_window(int width, int height);  // its size in pixels, whenever it changes
     // Where it begins in the framebuffer, counted from the left and from below, if that has more than this window.
     void set_window_place(int left, int below);
@@ -75,9 +98,11 @@ public:
     int add_texture(const Pixels& picture);
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
     int add_small_texture(int width, int height, const uint16_t* pixels);
-    // One that is made a strip at a time, because all of it at once would hold up a picture. Nobody may draw with it before the last strip.
-    int add_empty_texture(int width, int height, bool small);
-    void fill_texture(int texture, int first, int rows, const void* pixels);
+    // One that is made a part at a time, because all of it at once would hold up a picture. Nobody may draw with it before the last part.
+    // `comes_again`: whoever makes it does that once more after renew(), so nobody needs a copy.
+    int add_empty_texture(int width, int height, bool small, bool comes_again = false);
+    void fill_texture(int texture, const Area& part, const void* pixels);
+    void fill_texture(int texture, int first, int rows, const void* pixels) { fill_texture(texture, {0, first, width(texture), rows}, pixels); }
     // This texture has a white pixel at this place. Plain colours use that, and so they need no change of the texture.
     void set_white(int texture, int x, int y);
     // From now on there are copies of it in half its size, in half of that and so on, so nothing shimmers where it is shown small and filtered.
@@ -223,6 +248,7 @@ public:
     // A piece of quads with a buffer of its own, for what stays the same from picture to picture.
     int add_block();
     void remove_block(int block);
+    bool is_waiting(int block) const;  // whether it is still to be sent. Then remove_block sends everything
     void fill_block(int block, const Vertex* vertices, int quads);
     void draw_block(int block, int texture);
 
@@ -286,9 +312,9 @@ private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
     // removed texture does not name the next one. Place 0 stays empty and stands for everything that does not exist.
     struct Texture {
-        uint32_t name = 0;
+        uint32_t name = 0;           // 0 for one that was lost, until somebody needs it
         uint32_t framebuffer = 0;    // only surfaces have one
-        int width = 0, height = 0;
+        int width = 0, height = 0;   // 0 for a free place
         bool small = false;          // it has 2 bytes for a pixel
         Detail detail;
         Area port;                   // the last one that was a part of it
@@ -296,12 +322,20 @@ private:
         bool has_smaller = false;
         int uses = 0;
         float white_u = -1, white_v = -1;
+        std::vector<uint8_t> copy;   // of its pixels
+        // Of a surface:
+        Fate fate = Fate::kBlank;
+        bool is_blank = false;       // Nobody has drawn on it yet,
+        bool is_lost = false;        // because its picture has gone with the context.
+        bool is_changed = false;     // Somebody has since the copy was made.
     };
     static constexpr int kPlaces = 65536;
     static constexpr uint32_t kUnknown = 4;  // for `sampling`
 
     struct Block {
-        uint32_t buffer = 0;         // 0 for a free number
+        bool exists = false;         // or the number is free
+        uint32_t buffer = 0;         // 0 for one that was lost, until somebody needs it, or that has no corners yet
+        std::vector<uint8_t> copy;   // of its corners
         int quads = 0;
         bool solid = false;          // made of Corners
         uint32_t used = 0;           // number of the submit that draws it next
@@ -357,27 +391,44 @@ private:
         return texture > 0 && slot < textures_.size() && textures_[slot].uses == texture / kPlaces ? slot : 0;
     }
     int number_of(int slot) const { return slot + textures_[index(slot)].uses * kPlaces; }
-    int readable(int texture) const {  // its place, or that of a white one if it does not exist
+    int readable(int texture) {      // its place, or that of a white one if it does not exist
         const size_t slot = slot_of(texture);
+        Texture& one = textures_[slot];
+        if (slot) bring_back(one);
+        if (one.is_lost) tell_lost(one);
         return slot ? static_cast<int>(slot) : white_;
     }
 
     Shader* working_shader(int shader);
     void end_shader(Shader& shader);
-    size_t new_texture(int width, int height, const void* pixels, bool small = false);
+    bool open(OpenGL::Find find, std::string& error);
+    size_t new_place(int width, int height, bool small);
+    int add_texture(int width, int height, bool small, const void* pixels);
+    void make_texture(Texture& texture, const void* pixels);
+    void bring_back(Texture& texture) {
+        if (!texture.name) make_texture(texture, texture.copy.empty() ? nullptr : texture.copy.data());
+    }
     int add_surface(int width, int height, bool small);
-    void set_pixels(const Texture& texture, int width, int height, const void* pixels);
+    void make_surface(size_t slot, const void* pixels);
+    void set_pixels(const Texture& texture, const void* pixels);
     void delete_texture(size_t slot);
     void empty_surface(size_t slot);
     void give_pixels(size_t slot);
+    void tell_lost(const Texture& surface);
     void read_coarse(int surface, const Area& part, uint8_t* rgba);
     size_t new_block();
+    void fill(Block& block, const void* corners, size_t size);
     void draw_part(int block, uint32_t first, uint32_t count, int texture);
     Target present_target() const;
     void use_target(const Target& target);
     void change_matrices();
 
     std::vector<Command>& noted() { return recordings_.empty() ? commands_ : recorded_; }
+    void change(int target) {  // Somebody draws on this one.
+        Texture& texture = textures_[index(target)];
+        texture.is_blank = texture.is_lost = false;
+        texture.is_changed = true;
+    }
     Command& note(Command::Kind kind, int slot);
     void note_matrices();
     void note_matrices(const Matrix& view, const Matrix& projection, const Matrix& world);
@@ -413,6 +464,9 @@ private:
     std::vector<Shader> shaders_;
     std::vector<std::string_view> late_shaders_;
     KeptPrograms programs_;
+    std::vector<int> again_;                // shaders that have to be prepared once more after a loss
+    bool keeps_ = false;                    // copies
+    bool told_lost_ = false;                // since the last loss
     int white_ = 0;                         // in place of a texture that does not exist
     int plain_ = 0;                         // the last one with a white pixel
 

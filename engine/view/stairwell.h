@@ -40,6 +40,16 @@ public:
     // Where he is after so many pixels of the game. The middle of the well is 0, and the steps lead down to the left (-1) or to the right (1).
     static Place place_of(float walked, float side);
 
+    // What one sees of the way, each from 0 to 1: how dark his room is, how much light is on the stair, and how far he has come.
+    struct Passage {
+        float dark = 0, light = 0, next = 0;
+    };
+    // The game makes the next floor within one step, after the last picture of the hero going down. On a small handheld that takes up to 0.7 s, in
+    // which the picture before it stands still, and such a device leaves out up to three of four pictures. So the last ones are all black.
+    static constexpr float kLastPicture = 21, kPicturesInStep = 0.2f;
+    static Passage leaving(float picture);  // by the hero's pictures on the way down
+    static Passage arriving(float since);   // by the steps since the next floor is there
+
 private:
     void build();
 

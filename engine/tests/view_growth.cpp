@@ -87,11 +87,14 @@ int count_things() {
 constexpr int64_t kMinute = 60 * 60;       // steps
 constexpr int64_t kSettles = 15 * 60;      // after which everything is there that a place needs. The rooms beside it are built a little with each picture
 constexpr int64_t kCompared = 5 * 60;      // so many pictures at the beginning and at the end
+constexpr int64_t kEach = 5 * 60;          // in each room on the way through a floor
+constexpr size_t kMemory = 8 << 20;        // for the rooms that nobody sees (view/workshop.h)
 
 struct Stay {
     const char* name;
     const char* commands;                  // for the stage (tools/stage/Create_0.gml), each with the steps after the beginning
     int view;                              // 0 the flat one, otherwise the quality, -1: another one every second
+    bool walks = false;                    // through a door from time to time
 };
 constexpr Stay kStays[] = {
     {"the title", "", 1},
@@ -102,6 +105,8 @@ constexpr Stay kStays[] = {
     {"in the full one", "1 here", 3},
     {"in the flat view", "1 here", 0},
     {"and in all of them in turns", "1 here", -1},
+    {"on the way through a floor", "1 floor 9;300 room 1;300 safe", 1, true},
+    {"and in one of its rooms", "1 here", 1},
     {"the village", "1 floor 6;300 room 0", 3},
     {"the arcade", "1 room 7", 3},
     {"a machine in it", "1 beside oArcade_Zerberk", 1},
@@ -143,6 +148,10 @@ bool Tour::start(const std::string& reference, const std::string& folder, int64_
             commands += std::to_string(begin + after) + std::string(text, static_cast<size_t>(end - text)) + "\n";
             rest = *end ? end + 1 : end;
         }
+        for (int64_t step = 2 * kEach; stay.walks && step + kEach < steps; step += kEach) {
+            const std::string now = std::to_string(begin + step);
+            commands += now + " clear\n" + now + " doors 0\n" + now + " leave 60\n";
+        }
         begin += steps;
     }
     if (!files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(commands.data()), commands.size()}, error) ||
@@ -152,6 +161,7 @@ bool Tour::start(const std::string& reference, const std::string& folder, int64_
     window.show_game_in({0, 0, 320, 240});
     // Every player has this, no other test: it makes the program wait for its shaders.
     engine->hd_view.choice.switch_on({});
+    engine->hd_view.workshop().keep(kMemory);
     engine->world.start();
     while (engine->hd_view.shaders().work()) {}  // as App::prepare() does
     return true;
@@ -170,6 +180,7 @@ double Tour::title_time() {
 }
 
 void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
+    const int64_t settles = &stay == kStays ? 2 * kSettles : kSettles;  // the title also builds the first room of an adventure
     Load first, last;
     for (int64_t number = 0; number < steps; number++) {
         set_view(stay.view >= 0 ? stay.view : static_cast<int>(number / 60 % 5));
@@ -180,25 +191,31 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
         if (!shown) continue;
         sent = 0;
         engine->picture.draw(clock.microseconds());
-        // As if each of them took long, so that the title has to wait, and what it does not show comes later. After the title all of them are there.
+        // As if each of them took long, so that the title has to wait, and what it does not show comes later.
         constexpr int kSlowly = 12;
         if (number % kSlowly == 0) engine->hd_view.shaders().work();
         if (waits = waits && !engine->vista.is_open(); waits) time = std::max(time, title_time());
-        if (&stay != kStays) {
+        if (!waits) {
             ShaderSet& shaders = engine->hd_view.shaders();
             do shaders.rest(ShaderTime::kHeldUp);  // however long they take here
             while (shaders.work());
         }
-        if (number >= kSettles && number < kSettles + kCompared) first.add(sent);
+        if (number >= settles && number < settles + kCompared) first.add(sent);
         if (number >= steps - kCompared) last.add(sent);
     }
     constexpr double kKilo = 1024, kMega = 1024 * 1024;
     const std::string name = stay.name;
     check(last.sent < 1.5 * first.sent + 16 * kKilo, name + ": a picture sends more and more");
-    check(last.things <= first.things, name + ": something is made again and again and never removed");
     std::string names;
     for (const std::vector<std::string_view>& all = drawing.graphics.late_shaders(); late < all.size(); late++) (names += " ") += all[late];
     check(names.empty(), name + ": pictures had to wait for these shaders:" + names);
+    const Workshop& workshop = engine->hd_view.workshop();
+    const bool plays = &stay > kStays + 1;  // the title and the menu are over
+    const Workshop::Kept kept = workshop.kept();
+    const bool fits = kept.bytes <= kMemory || kept.rooms <= Workshop::kAlways;
+    if (plays && stay.view > 0) check(workshop.is_done() && fits, name + ": the rooms are ready, and those that nobody sees fit into their memory. " + workshop.report());
+    if (stay.walks) return;  // the rooms that are kept need more and more until their memory is full
+    check(last.things <= first.things, name + ": something is made again and again and never removed");
     check(last.memory < first.memory + (1 + 0.5 * static_cast<double>(steps) / kMinute) * kMega, name + ": it needs more and more memory");
     printf("%-34s %7.1f KB of vertices for a picture, then %7.1f; %4.0f things, then %4.0f; %6.2f MB, then %6.2f\n", stay.name, first.sent / kKilo, last.sent / kKilo,
            first.things, last.things, first.memory / kMega, last.memory / kMega);
@@ -208,7 +225,7 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
 
 int main(int count, char** arguments) {
     if (count < 3) return printf("test_view_growth REFERENCE FOLDER [MINUTES]\n"), 0;
-    const int64_t steps = std::max<int64_t>(count > 3 ? static_cast<int64_t>(std::atof(arguments[3]) * kMinute) : kMinute, kSettles + 2 * kCompared);
+    const int64_t steps = std::max<int64_t>(count > 3 ? static_cast<int64_t>(std::atof(arguments[3]) * kMinute) : kMinute, 2 * kSettles + 2 * kCompared);
     if (!test::open_context(320, 240)) return 1;
     test::draw_nothing = true;
     Tour tour;

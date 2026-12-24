@@ -1,6 +1,7 @@
 // What lies around the rooms (view/distant_places.h): always the same at the same place, below all rooms, small enough for a slow device, and every
 // cell keeps to its own ground, or the order in which they are drawn would not do.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -19,52 +20,58 @@ template <typename Look> void each_cell(Look look) {
     for (const Distance place : kPlaces) {
         for (int at = 0; at < 4 * kCells * kCells; at++) {
             const int column = at % (2 * kCells) - kCells, row = at / (2 * kCells) - kCells;
-            DistantMesh mesh;
-            add_distant(mesh, place, column, row, true);
-            look(place, column, row, mesh);
+            std::vector<Corner> patches;
+            add_distant(patches, place, column, row);
+            look(place, column, row, patches);
         }
     }
 }
 
-bool same(const std::vector<Corner>& one, const std::vector<Corner>& other) {
-    return one.size() == other.size() && (one.empty() || std::memcmp(one.data(), other.data(), one.size() * sizeof(Corner)) == 0);
-}
+int kind_of(const Corner& corner) { return static_cast<int>(corner.colour >> 24) / Patch::kStep; }
 
 void test_places() {
     constexpr float kLittle = 0.1f, kOver = 22;
-    bool low = true, whole = true, kept = true, twice = true;
-    each_cell([&](Distance place, int column, int row, const DistantMesh& mesh) {
-        whole = whole && mesh.solid.size() % 4 == 0 && mesh.glow.size() % 4 == 0;
+    bool low = true, whole = true, kept = true, twice = true, right = true;
+    each_cell([&](Distance place, int column, int row, const std::vector<Corner>& patches) {
+        whole = whole && patches.size() % 4 == 0;
         const float left = static_cast<float>(column * kDistantWide), top = static_cast<float>(row * kDistantDeep);
-        for (const Corner& corner : mesh.solid) {
-            low = low && corner.z <= kDistantTop + kLittle;
-            const bool inside = corner.x > left - kOver && corner.x < left + kDistantWide + kOver && corner.y > top - kOver && corner.y < top + kDistantDeep + kOver;
-            if (!inside && kept) printf("place %d: something of cell %d, %d stands at %.0f, %.0f\n", static_cast<int>(place), column, row, corner.x - left, corner.y - top);
-            kept = kept && inside;
+        for (size_t i = 0; i + 3 < patches.size(); i += 4) {
+            const Corner &first = patches[i], &aside = patches[i + 1], &last = patches[i + 2];
+            const int kind = kind_of(first);
+            const float y = (first.y + last.y) / 2;
+            const bool inside = std::min(first.x, last.x) > left - kOver && std::max(first.x, last.x) < left + kDistantWide + kOver && y > top - kOver && y < top + kDistantDeep + kOver;
+            if (kind < Patch::kShaft) {
+                low = low && std::max(first.z, last.z) <= kDistantTop + kLittle;
+                if (!inside && kept) printf("place %d: something of cell %d, %d stands at %.0f, %.0f\n", static_cast<int>(place), column, row, first.x - left, y - top);
+                kept = kept && inside;
+            }
+            if (kind == Patch::kBand || kind == Patch::kShaft) continue;
+            const float wide = aside.x - first.x, tall = std::hypot(last.y - aside.y, last.z - aside.z);
+            right = right && std::fabs(wide - (aside.u - first.u)) < kLittle && std::fabs(tall - (aside.v - last.v)) < kLittle && first.u == -aside.u && last.v == -aside.v;
         }
-        DistantMesh again;
-        add_distant(again, place, column, row, true);
-        twice = twice && same(mesh.solid, again.solid) && same(mesh.glow, again.glow);
+        std::vector<Corner> again;
+        add_distant(again, place, column, row);
+        twice = twice && again.size() == patches.size() && (again.empty() || std::memcmp(again.data(), patches.data(), again.size() * sizeof(Corner)) == 0);
     });
-    check(whole, "all faces have four corners");
+    check(whole, "all patches have four corners");
     check(low, "nothing reaches up to the rooms");
     check(kept, "everything stands in its own cell");
-    check(twice, "and is the same every time");
+    check(right, "a patch says how large it is, or its edge would be cut off");
+    check(twice, "and all is the same every time");
 }
 
 void test_size() {
-    constexpr size_t kMost = 420, kMean = 190;  // faces of one cell
+    constexpr size_t kMost = 60, kMean = 24;  // patches of one cell
     for (const Distance place : kPlaces) {
         size_t most = 0, all = 0;
-        each_cell([&](Distance one, int, int, const DistantMesh& mesh) {
+        each_cell([&](Distance one, int, int, const std::vector<Corner>& patches) {
             if (one != place) return;
-            const size_t faces = (mesh.solid.size() + mesh.glow.size()) / 4;
-            most = std::max(most, faces);
-            all += faces;
+            most = std::max(most, patches.size() / 4);
+            all += patches.size() / 4;
         });
         const size_t mean = all / (4 * kCells * kCells);
-        if (most > kMost || mean > kMean) printf("place %d: %zu faces in a cell, %zu at most\n", static_cast<int>(place), mean, most);
-        check(most <= kMost && mean <= kMean, "a cell has few faces");
+        printf("place %d: %zu patches in a cell, %zu at most\n", static_cast<int>(place), mean, most);
+        check(most <= kMost && mean <= kMean, "a cell has few patches");
     }
 }
 

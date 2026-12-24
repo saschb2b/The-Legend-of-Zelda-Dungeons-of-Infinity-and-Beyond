@@ -50,13 +50,15 @@ bool Play::start(const Program& program, std::string& error) {
 
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.
     const bool compared = options.counted() && !options.time;
+    if (program.window.can_lose_context()) drawing_.graphics.keep_copies();
     if (!drawing_.start(engine.game, Window::find_function, error, !compared, program.meanwhile)) return false;
     program.meanwhile();
     if (!options.counted()) recall_shaders();
     engine.picture.start(program.window.width(), program.window.height());
 
     engine.sound_files.load(0, engine.game, engine.files, mixer_);
-    if (!options.silent()) program.sound.open(mixer_);
+    if (!options.film.sound.empty() && !track_.start(options.film.sound, mixer_, error)) return false;
+    if (!options.silent() && !track_.is_on()) program.sound.open(mixer_);
     program.meanwhile();
 
     add_library(engine.scripts);
@@ -98,6 +100,7 @@ void Play::stop() {
     begun_ = false;
     exit_code_ = engine_->world.exit_code();
     program_->sound.close();  // before the mixer and the bytes of the sounds go
+    track_.stop();
     engine_->picture.stop();
     std::string error;
     program_->files.set_added({}, {}, error);
@@ -111,6 +114,30 @@ void Play::suspend() {
 }
 void Play::resume() {
     if (drawing_.graphics.largest_texture() > 0) drawing_.graphics.resume();
+}
+
+// It may come at any time while start() runs, so afterwards everybody can go on.
+bool Play::renew(std::string& error) {
+    if (drawing_.graphics.largest_texture() == 0) return true;
+    const bool is_there = drawing_.renew(Window::find_function, error);
+    if (is_there) suspend();
+    resume();
+    return is_there;
+}
+
+bool Play::prepare_again() {
+    resume();
+    const bool goes_on = drawing_.graphics.prepare_again();
+    suspend();
+    return goes_on;
+}
+
+void Play::save_pictures() {
+    if (!drawing_.graphics.keeps_copies()) return;
+    resume();
+    drawing_.graphics.save_pictures(SIZE_MAX);
+    suspend();
+    resume();
 }
 
 AboutProgram& Play::about() { return engine_->about; }
@@ -181,7 +208,9 @@ void Play::step(int64_t number) {
     }
     change_variables(number);
     tidy_memory();
-    if (!program_->sound.update()) mixer_.advance(1 / program_->clock.speed());
+    const double passed = 1 / program_->clock.speed();
+    if (track_.is_on()) track_.add(mixer_, passed);
+    else if (!program_->sound.update()) mixer_.advance(passed);
 }
 
 bool Play::draw() {
@@ -196,6 +225,9 @@ bool Play::draw() {
     keep_quality(*engine_);
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
     if (!program_->options.counted()) work_on_shaders();
+    // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
+    constexpr int kEvery = 30;
+    if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
     drawing_.graphics.suspend();
     return true;
 }
@@ -223,13 +255,17 @@ void Play::change_variables(int64_t step) {
 }
 
 // Most things go away by themselves. Those that refer to each other in a circle have to be looked for, which takes a while. So it
-// happens while the room changes, where nobody sees a picture that comes a little later, or when very many have come together.
+// happens while the room changes, where nobody sees a picture that comes a little later, or when very many have come together. A step that
+// leaves so many new things behind has read data, like all that is on a floor. That stays, and looking at it takes a handheld longer than a
+// picture may.
 void Play::tidy_memory() {
-    constexpr size_t kSome = 2000, kMany = 100000;
+    constexpr size_t kSome = 2000, kMany = 100000, kData = 20000;
     Memory& memory = engine_->memory;
     const bool other_room = engine_->world.room.number != room_;
     room_ = engine_->world.room.number;
-    if (memory.made_since_collection() > (other_room ? kSome : kMany)) memory.collect();
+    if (memory.unsettled() > unsettled_ + kData) memory.settle();
+    else if (memory.made_since_collection() > (other_room ? kSome : kMany)) memory.collect();
+    unsettled_ = memory.unsettled();
 }
 
 }  // namespace beyond

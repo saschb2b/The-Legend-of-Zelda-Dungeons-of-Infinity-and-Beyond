@@ -26,23 +26,23 @@ constexpr Tone weathered(const Fullness& full, float light, float pale, float pl
 constexpr Tone kTones[] = {
     kPlain,  // 0: the forest by day
     weathered({0.70f, 0.80f, 0.95f, 1.00f, 0.95f, 0.80f}, 0.95f, 0.16f),  // 1: the castle, golden sandstone, slate, and tiles like roses
-    {{0.77f, 0.81f, 0.86f}, {0.66f, 0.19f, 0.11f}, {0.17f, 0.61f, 0.12f}, {0.31f, 0.32f, 0.72f}, {0.70f, 0.69f, 0.46f}, {0.63f, 1.05f, 1.11f}, {0.64f, 0.15f, 0.63f}},  // 2: its basement
-    {{0.91f, 0.95f, 0.98f}, {0.93f, 0.15f, 0.16f}, {0.66f, 0.90f, 0.58f}, {0.06f, 0.06f, 0.57f}, {0.79f, 0.88f, 0.38f}, {0.39f, 0.84f, 0.87f}, {0.65f, 0.14f, 0.65f}},  // 3: the prison
+    weathered({1.40f, 0.65f, 1.00f, 1.00f, 1.00f, 1.00f}, 0.95f, 0.16f),  // 2: its basement, violet stone, petrol cobbles and a row of rust red bricks
+    weathered({0.80f, 1.30f, 0.75f, 1.05f, 1.00f, 0.75f}, 0.95f, 0.16f),  // 3: the prison, lilac grey stone, olive cobbles and a row of green tiles
     weathered({0.80f, 1.10f, 1.00f, 0.85f, 1.10f, 1.00f}, 0.95f, 0.16f),  // 4: the catacombs, grey rubble on green slabs
     weathered({0.85f, 0.70f, 0.95f, 1.00f, 1.00f, 1.00f}, 1.00f, 0.16f),  // 5: the sewers, violet stone and brown earth
-    {{1.05f, 0.95f, 0.87f}, {0.96f, 0.22f, 0.11f}, {0.28f, 0.78f, 0.25f}, {0.00f, 0.09f, 0.86f}, {1.06f, 1.21f, 0.63f}, {0.66f, 0.70f, 0.86f}, {0.77f, 0.07f, 0.88f}},  // 6: the village
-    {{0.87f, 0.91f, 0.85f}, {0.93f, 0.09f, 0.00f}, {0.18f, 0.86f, 0.20f}, {0.03f, 0.03f, 0.70f}, {1.52f, 1.24f, 0.60f}, {0.37f, 1.41f, 1.43f}, {0.83f, 0.10f, 0.79f}},  // 7: Lanmola's lair
+    weathered({0.85f, 1.05f, 1.00f, 1.00f, 1.00f, 0.85f}, 0.95f, 0.10f),  // 6: the village, mint green stone on wine red earth
+    weathered({0.75f, 0.90f, 0.95f, 0.90f, 1.00f, 1.00f}, 0.95f, 0.10f),  // 7: Lanmola's lair, sandstone, olive sand and plum
     weathered({0.80f, 0.95f, 0.95f, 0.85f, 0.95f, 1.00f}, 0.95f, 0.16f),  // 8: the ruins, green as leaves on violet cobbles
     weathered({0.80f, 1.10f, 0.80f, 1.00f, 0.90f, 0.80f}, 0.95f, 0.20f),  // 9: the Water Temple, royal blue glaze and sage
-    {{0.95f, 0.89f, 0.80f}, {1.02f, 0.15f, 0.09f}, {0.39f, 0.86f, 0.30f}, {0.03f, 0.03f, 0.65f}, {0.80f, 0.70f, 0.35f}, {0.26f, 0.83f, 0.85f}, {0.72f, 0.11f, 0.72f}, 0.32f, 1, 1.40f},  // 10: the town of the dwarves
-    {{0.99f, 0.99f, 1.05f}, {1.01f, 0.08f, 0.03f}, {0.17f, 0.81f, 0.17f}, {0.03f, 0.03f, 0.71f}, {0.43f, 0.60f, 0.32f}, {0.19f, 0.84f, 0.84f}, {0.76f, 0.11f, 0.76f}},  // 11: Moldorm's tower
+    weathered({0.80f, 1.00f, 0.95f, 0.85f, 1.05f, 0.90f}, 0.95f, 0.22f, 1.35f),  // 10: the town of the dwarves, brown rock and jade
+    weathered({0.85f, 0.90f, 1.00f, 0.85f, 0.95f, 0.90f}, 0.95f, 0.16f),  // 11: Moldorm's tower, grey stone and basalt
     weathered({0.80f, 0.90f, 1.00f, 0.85f, 0.90f, 0.80f}, 0.95f, 0.16f),  // 12: the fortress, iron grey, wine red and slate
-    {{0.93f, 0.90f, 1.03f}, {0.90f, 0.02f, 0.03f}, {0.18f, 0.83f, 0.18f}, {0.03f, 0.03f, 0.67f}, {0.40f, 0.63f, 0.40f}, {0.19f, 0.84f, 0.84f}, {0.78f, 0.16f, 0.52f}},  // 13: the last fight
+    weathered({0.80f, 0.90f, 1.00f, 0.85f, 0.95f, 0.85f}, 0.95f, 0.16f),  // 13: the last fight, slate and a red carpet
 };
 constexpr int kFloors = static_cast<int>(std::size(kTones)), kUnknownFloor = 2;
 constexpr float kPale = 0.42f, kWhite = 0.95f;  // between these two brightnesses something gets pale
-// Here people live and trade: their things join each other, but plaster stays cream, lacquer red and a stove dark.
-constexpr Tone kHouse = {{1.06f, 0.97f, 0.84f}, {0.86f, 0.13f, 0.10f}, {0.25f, 0.72f, 0.30f}, {0.18f, 0.20f, 0.72f}, {0.92f, 0.88f, 0.42f}, {0.30f, 0.80f, 0.78f}, {0.80f, 0.16f, 0.36f}, 0.22f, 0.55f, 1.55f};
+// Here people live and trade: golden brown boards, cream plaster or slate or wine red bricks, and lacquer.
+constexpr Tone kHouse = weathered({0.88f, 0.95f, 1.00f, 0.90f, 0.95f, 0.90f}, 0.95f, 0.16f, 1.25f);
 constexpr Tone kArcade = {{0.92f, 0.90f, 1.00f}, {0.95f, 0.12f, 0.20f}, {0.14f, 0.92f, 0.34f}, {0.12f, 0.12f, 0.95f}, {0.98f, 0.86f, 0.36f}, {0.12f, 0.94f, 0.96f}, {0.98f, 0.14f, 0.90f}, 0.20f};
 
 constexpr Family kFamilies[Matter::kKinds] = {
@@ -52,17 +52,17 @@ constexpr Family kFamilies[Matter::kKinds] = {
     {1, 1, 1},              // glaze
     {1, 1, 1},              // wet stone
     {1, 1, 1},              // plaster
-    {1, 0.85f, 0.78f},      // wood, which is drawn in full orange
-    {1, 0.80f, 0.74f},      // varnish
-    {1, 1.30f, 0.90f},      // cloth, which may sing a little
+    {0.35f, 1, 0.92f, 1},   // wood: by its warm brown one knows the tables, barrels and shelves of the game, so no cold light takes that away
+    {0.35f, 1, 0.88f, 1},   // varnish
+    {1, 1.30f, 0.90f, -0.6f},  // cloth, which may sing a little: a blue carpet is blue beside a flame
     {1, 0.82f, 1.06f},      // earth, which has much of the light in it anyway
     {1, 1, 1},              // sand
     {1, 1, 1},              // grass
     {1, 1, 1},              // leaves
     {1, 1, 1},              // roofs
     {1, 1, 1},              // iron
-    {0.7f, 1, 1},           // steel
-    {0.5f, 1, 1},           // gold
+    {0.7f, 1, 1, 0.4f},     // steel
+    {0.5f, 1, 1, 0.85f},    // gold, and copper, which is still copper in green light
     {0.45f, 1, 1.3f, 0.7f},  // clay, also pale blocks, which one has to see
     {0, 1, 1},              // glass
     {0, 1, 1},              // crystal
@@ -73,7 +73,7 @@ constexpr Family kFamilies[Matter::kKinds] = {
     {0, 1, 1},              // fire
     {0.7f, 1, 1.25f, 0.5f}, // lamps, without their flames
     {0, 1, 1},              // shade
-    {0.7f, 1.35f, 0.28f},   // lacquer, the darkest wood of a room. What makes it bright is what it mirrors
+    {0.7f, 1.75f, 0.32f},   // lacquer, the darkest wood of a room. What makes it bright is what it mirrors
     {0.4f, 1.05f, 1.2f, 0.8f},  // roots
     {1, 1, 1},              // ground
     {-1, 1, 1},             // blades, and that is how the shaders know them (blade_shaders.h)
@@ -110,10 +110,11 @@ Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) {
 Colour warmed(const Tone& tone, const Colour& colour, const Colour& light, Matter::Kind matter) {
     const Family& family = kFamilies[std::min<int>(matter, Matter::kKinds - 1)];
     const auto grey_of = [](const Colour& one) { return 0.30f * one.red + 0.59f * one.green + 0.11f * one.blue; };
-    const float warm = std::clamp((light.red - light.blue) / std::max(light.red, 0.01f) * 2.2f - 0.35f, 0.0f, 1.0f), much = 0.18f * warm * std::max(family.much, 0.0f) * tone.much;
+    const float warm = std::clamp((light.red - light.blue) / std::max(light.red, 0.01f) * 2.2f - 0.35f, 0.0f, 1.0f);
+    const float much = 0.18f * warm * (1 + std::min(family.own, 0.0f)) * std::max(family.much, 0.0f) * tone.much;
     const float most = std::max(colour.green, colour.blue), cool = std::clamp((most - colour.red) / std::max(most, 0.01f) * 1.6f, 0.0f, 1.0f);
     const Colour all = colour * (1 - much * cool) + Colour{1.10f, 1.00f, 0.84f} * (grey_of(colour) * much * cool);
-    const float own = family.own * (1 - warm) * tone.much, grey = grey_of(light);
+    const float own = std::max(family.own * (1 - warm), -family.own) * tone.much, grey = grey_of(light);
     const auto kept = [&](float part) { return 1 - own + own * grey / std::max(part, 0.02f); };
     return {all.red * kept(light.red), all.green * kept(light.green), all.blue * kept(light.blue)};
 }

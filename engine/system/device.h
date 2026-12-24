@@ -11,6 +11,8 @@ struct Device {
     std::string name;    // "Retroid Pocket Flip 2", "Valve Jupiter". Empty if the system does not know
 };
 Device this_device();
+// How many megabytes of memory it has, 0 if nobody knows.
+int memory_of_device();
 
 // A maker and a model as one name. Computers that somebody has put together have sentences there that say nothing, then it is empty.
 std::string name_of_device(std::string maker, const std::string& model);

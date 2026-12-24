@@ -29,6 +29,7 @@
 #include "view/plant_shaders.h"
 #include "view/rain_shaders.h"
 #include "view/relief_shaders.h"
+#include "view/screen_shaders.h"
 #include "view/shaders.h"
 #include "view/sign_shaders.h"
 #include "view/skin_shaders.h"
@@ -123,6 +124,7 @@ void ShaderSet::add_all(Quality quality) {
     add_flat(kTorch, "torch", {kBurning, kTongue, kTorchFragment});
     add(kEmber, "ember", {kEmberVertex}, {kBurning, kTongue, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kGlowFragment});
+    add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
     add_flat(kFringe, "mist at the edges", {kFringeFragment});
     add(kFringeThing, "what drifts in it", {kFringeThingVertex}, {kFringeThingFragment});
     add(kStairwell, "stairwell", {kStairwellVertex}, {kShoulder, kStairwellFragment});
@@ -217,7 +219,7 @@ void ShaderSet::choose(Quality quality) {
 namespace {
 
 // What neither the place of the title nor the first floor of the game shows. All others come before these.
-constexpr ShaderSet::Kind kLater[] = {ShaderSet::kFigure, ShaderSet::kFall, ShaderSet::kLava, ShaderSet::kStars, ShaderSet::kSunbeam, ShaderSet::kFringe,
+constexpr ShaderSet::Kind kLater[] = {ShaderSet::kFigure, ShaderSet::kFall, ShaderSet::kLava, ShaderSet::kStars, ShaderSet::kSunbeam, ShaderSet::kScreenLight, ShaderSet::kFringe,
                                       ShaderSet::kFringeThing, ShaderSet::kStairwell, ShaderSet::kWindow, ShaderSet::kSunPatch, ShaderSet::kLampShade, ShaderSet::kThrown, ShaderSet::kSpread,
                                       ShaderSet::kWithoutLines, ShaderSet::kWay, ShaderSet::kStagedLens};
 

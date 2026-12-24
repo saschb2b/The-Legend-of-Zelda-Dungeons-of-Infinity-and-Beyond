@@ -19,8 +19,9 @@ FigureMatter matter_of(const Stand& stand) {
     matter.grey = 0.15f * stand.asleep;  // most of its colours are what one knows it by
     matter.clear = type.clear;
     matter.glow = type.glow;
-    if (stand.condition == Stand::kFrozen) matter.in_ice = true;
-    if (stand.condition == Stand::kBurning || stand.condition == Stand::kShocked) matter.glow = 0.30f;
+    matter.in_ice = stand.condition == Stand::kFrozen;
+    // The game gives him other colours then, by which one sees what happens to him.
+    matter.shines = stand.condition == Stand::kStruck || stand.condition == Stand::kBurning || stand.condition == Stand::kShocked;
     return matter;
 }
 

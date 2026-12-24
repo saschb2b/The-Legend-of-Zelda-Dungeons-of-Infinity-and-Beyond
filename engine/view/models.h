@@ -15,7 +15,7 @@ using Model = void (*)(Modeller&);
 Model find_piece_model(int column, int row);
 // Every kind of floor has a square pillar and something else that stands where one could stand, 2 by 4 tiles large.
 Model find_pillar_model(int kind, bool is_other);
-// The two pedestals that every kind of floor shares, by the first column of their picture in the first row of the sheet.
+// The basin of the fairies and the two pedestals, which every kind of floor shares, by the first column of their picture in the first row of the sheet.
 Model find_station_model(int column);
 // A block with a mask on it, beside the way of the last floor.
 Model mask_block_model();

@@ -35,8 +35,6 @@ void ThingSkins::open(int fine, bool is_small) {
     is_small_ = is_small;
     painter_ = std::make_unique<SkinPainter>(fine, is_small);
     drawn_ = graphics_.add_surface(kWidth, kHeight);
-    is_clean_ = false;
-    kept_.forget();
     std::vector<uint32_t> cell(static_cast<size_t>(painter_->side() * painter_->side()));
     painter_->paint_squares(cell.data(), painter_->side());
     squares_ = add_skin(graphics_, painter_->side(), painter_->side(), cell, is_small_);
@@ -67,10 +65,13 @@ void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const Tilt
     if (looks_.size() > kMostLooks) remove_looks();
     std::swap(new_, last_);
     new_.clear();
-    read_one(stands);
+    const bool is_blank = graphics_.is_blank(drawn_);
+    if (!is_blank) read_one(stands);
     graphics_.set_target(drawn_);
-    if (!is_clean_) graphics_.clear(0);
-    is_clean_ = true;
+    if (is_blank) {
+        graphics_.clear(0);
+        kept_.forget();
+    }
     bodies.lay(stands, camera, kept_);
     graphics_.reset_target();
 
@@ -180,7 +181,7 @@ void ThingSkins::read_look(const Unknown& unknown) {
 }
 
 void ThingSkins::draw(int canvas) {
-    if (!is_new_ && places_ == shown_) return;
+    if (!is_new_ && places_ == shown_ && !graphics_.is_blank(canvas)) return;
     graphics_.set_target(canvas);
     graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
     graphics_.set_blending(false);

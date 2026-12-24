@@ -43,6 +43,7 @@ void Heights::close() {
 }
 
 bool Heights::prepare() {
+    if (page_ && graphics_.is_blank(page_)) close();  // lost with the context
     switch (stage_) {
         case 0: add_shaders(); break;
         case 1: make_page(); break;
