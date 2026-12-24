@@ -7,7 +7,8 @@ OLD is the published package and NEW the one of platforms/build.py. ORIGINAL is 
 old version, OUT a new folder for the card of the handheld, what the starts said and the last pictures.
 
 The old version updates itself, and the new installer is put over it. Both also with the power off in the middle, again and again. The saves
-have to be the same after each of them, byte for byte, and a version has to start. In the end the new one opens the old adventure.
+have to be the same after each of them, byte for byte, and a version has to start. In the end the new one opens the old adventure. If NEW is
+a pre-release, the old version must not see it.
 
 All scripts of both packages run unchanged. GitHub is github.py, there is no network. PortMaster's control.txt is ours and says how the
 programs start here: the new one on an emulated processor, and in the place of the old one a script asks its updater for what a player
@@ -67,17 +68,18 @@ def until(number, wanted):
         time.sleep(0.1)
     if state.get('state') != wanted:
         sys.exit(f'waited for {wanted}: {state}')
+    return state
 
 until('', 'idle')
 ask('1', 'check')
-until('1', 'available')
+print('Its player reads:', until('1', 'available')['notes'].split('\\n'), flush=True)
 ask('2', 'install')
 until('2', 'ready')
 ask('2', 'restart')
 print('Its player has chosen the update.', flush=True)
 '''
 START = '''
-python3 /tests/github.py /release "$VERSION" /original.zip /tmp/certificates >> /out/github.txt 2>&1 &
+python3 /tests/github.py /releases /original.zip /tmp/certificates >> /out/github.txt 2>&1 &
 until [ -f /tmp/certificates/server.pem ]; do sleep 0.1; done
 export SSL_CERT_FILE=/tmp/certificates/authority.pem CURL_CA_BUNDLE=/tmp/certificates/authority.pem
 if [ "$WANTS" = look ]; then
@@ -95,14 +97,15 @@ def sha256(path):
 
 
 class Handheld:
-    def __init__(self, new, original, out):
+    def __init__(self, old, new, original, out):
         self.out, self.card, self.ports = out, out / 'card', out / 'card/ports'
         self.game = self.ports / 'zeldadoi-beyond'
-        self.version = re.search(r'-v([\d.]+)-', new.name)[1]
-        self.release, self.original = out / 'release', original
-        self.release.mkdir()
-        shutil.copy(new, self.release)
-        (self.release / (new.name + '.sha256')).write_text(f'{sha256(new)}  {new.name}\n')
+        self.releases, self.original = out / 'releases', original
+        for package in (old, new):
+            self.version = re.search(r'-v(\d.+)-Patch-', package.name)[1]
+            (self.releases / self.version).mkdir(parents=True)
+            shutil.copy(package, self.releases / self.version)
+            (self.releases / self.version / (package.name + '.sha256')).write_text(f'{sha256(package)}  {package.name}\n')
         (self.ports / 'PortMaster').mkdir(parents=True)
         (self.ports / 'PortMaster/control.txt').write_text(CONTROL)
 
@@ -111,8 +114,8 @@ class Handheld:
         process = subprocess.Popen([
             'docker', 'run', '--rm', '--name', NAME, '--network', 'none', '--add-host', 'github.com:127.0.0.1', '--add-host', 'api.github.com:127.0.0.1',
             '--sysctl', 'net.ipv4.ip_unprivileged_port_start=0', '--cpus', '3', '--memory', '4g', '-u', f'{os.getuid()}:{os.getgid()}',
-            '-v', f'{self.card}:/roms', '-v', f'{self.release}:/release:ro', '-v', f'{self.original}:/original.zip:ro', '-v', f'{self.out}:/out',
-            '-v', f'{HERE}:/tests:ro', '-e', 'HOME=/tmp', '-e', f'WANTS={wants}', '-e', f'OLD_PLAYER={OLD_PLAYER}', '-e', f'VERSION={self.version}',
+            '-v', f'{self.card}:/roms', '-v', f'{self.releases}:/releases:ro', '-v', f'{self.original}:/original.zip:ro', '-v', f'{self.out}:/out',
+            '-v', f'{HERE}:/tests:ro', '-e', 'HOME=/tmp', '-e', f'WANTS={wants}', '-e', f'OLD_PLAYER={OLD_PLAYER}',
             IMAGE, 'nice', 'bash', '-c', START, 'bash', f'/roms/ports/{script}'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         said = []
         reader = threading.Thread(target=lambda: said.extend(iter(process.stdout.readline, '')))
@@ -177,7 +180,7 @@ def main():
     old, new, original, saves, out = (Path(word).resolve() for word in sys.argv[1:])
     out.mkdir(parents=True)
     subprocess.run(['docker', 'build', '-q', '-t', IMAGE, '-'], input=(HERE / 'handheld.Dockerfile').read_bytes(), check=True, stdout=subprocess.DEVNULL)
-    handheld = Handheld(new, original, out)
+    handheld = Handheld(old, new, original, out)
     failures = []
 
     def check(what, right):
@@ -209,13 +212,18 @@ def main():
         left = {p.name for p in handheld.ports.iterdir()} - {'PortMaster', 'zeldadoi-beyond', LAUNCHER, 'Install ' + LAUNCHER, 'zeldadoi-beyond-installer'}
         check(f'{what}: nothing is left beside it {left or ""}', not left)
 
-    updated('its own update', handheld.start(LAUNCHER, 'update'))
-    check('its own update: the original is there already', (handheld.game / 'zeldadoi.port').stat().st_size == 104829399)
-    shutil.copytree(handheld.game, out / 'updated')
-
-    journal = handheld.ports / '.zeldadoi-beyond-update/transaction.json'
-    offs = {f'{seconds} s after its update began': after('message: Installing update', seconds) for seconds in (0.2, 0.7, 1.5, 2.5, 4, 6, 9)}
-    offs.update({f'{seconds} s after the exchange began': when_there(journal, seconds) for seconds in (0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3)})
+    offs = {}
+    if '-' in handheld.version:
+        check('the old version does not see a pre-release', "'state': 'current'" in handheld.start(LAUNCHER, 'update'))
+    else:
+        said = handheld.start(LAUNCHER, 'update')
+        updated('its own update', said)
+        read = [line for line in said.splitlines() if line.startswith('Its player reads:')]
+        check(f'the old version shows what is new without the signs of a web page: {" ".join(read)}', "'Menus and buttons (2)'" in read[0] and '<' not in read[0])
+        check('its own update: the original is there already', (handheld.game / 'zeldadoi.port').stat().st_size == 104829399)
+        journal = handheld.ports / '.zeldadoi-beyond-update/transaction.json'
+        offs = {f'{seconds} s after its update began': after('message: Installing update', seconds) for seconds in (0.2, 0.7, 1.5, 2.5, 4, 6, 9)}
+        offs.update({f'{seconds} s after the exchange began': when_there(journal, seconds) for seconds in (0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3)})
     for what, off in offs.items():
         handheld.back()
         handheld.start(LAUNCHER, 'update', off)
@@ -231,6 +239,7 @@ def main():
     shutil.rmtree(out / 'before')
     handheld.keep()
     updated('the installer', handheld.start('Install ' + LAUNCHER))
+    shutil.copytree(handheld.game, out / 'updated')
     for seconds in (0, 0.005, 0.02, 0.05, 0.1, 0.2, 0.4, 1):
         what = f'power off {seconds} s after the installer began to replace files'
         handheld.back()

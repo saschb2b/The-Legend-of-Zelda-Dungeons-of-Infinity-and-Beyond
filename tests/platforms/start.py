@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Starts a package of platforms/build.py on the system that it is for, as its player does after the download.
 
-  python3 tests/platforms/start.py PACKAGE OUT [--version VERSION] [--play] [--original FILE] [--saves FOLDER] [--update]
+  python3 tests/platforms/start.py PACKAGE OUT [--version VERSION] [--play] [--original FILE] [--saves FOLDER] [--update [NEXT ...]]
 
 OUT is a new folder for the unpacked package, the home of the player and pictures. Without --play the program only says its version. With
 it the program loads the original from PortMaster, unless FILE is PortMaster's zeldadoi.zip, and plays into the first field, on to the next
 part of the forest and back. FOLDER has saves of version 2.2.4 for PCs. They come to where that version had them, and the game goes on with
 their adventure. With --update the program then finds a higher version in its menu and replaces itself, on Linux only, where it can be told
-to trust github.py. No window appears. On a Mac both halves of the program have to start. On Windows the game keeps its files in the real
-place for them. A game that takes too long says in which functions it is, on Linux if gdb is installed.
+to trust github.py. NEXT are the packages of these versions, one after the other. Without one it is PACKAGE again as 99.0.0. No window
+appears. On a Mac both halves of the program have to start. On Windows the game keeps its files in the real place for them. A game that
+takes too long says in which functions it is, on Linux if gdb is installed.
 """
 import argparse
 import ctypes
@@ -155,27 +156,32 @@ def play(program, out, original, saves):
     missing = lost(old, data / 'savedata') if saves else []
     if missing or hashes(old) != before:
         raise SystemExit('After the game the saves of version 2.2.4 are not right any more.\n' + '\n'.join(missing))
-    return start
+    return start, data / 'savedata'
 
 
-def update(program, package, out, start):
-    """What a player presses: "Updates" in the main menu, and "Install", again and again until the list is there, because nobody knows how slow
-    this computer is. The higher version is this package again, and its program has one byte more. It starts by itself with the same options,
-    so it would find itself. That is why GitHub, or github.py in its place, is gone then."""
-    release = out / 'release' / re.sub(r'-v\d.+-Patch-', '-v99.0.0-Patch-', package.name)
-    release.parent.mkdir()
-    with ZipFile(package) as old, ZipFile(release, 'w') as new:
+def one_byte_more(package, out):
+    """A higher version for a test: this package again, and its program has one byte more."""
+    newer = out / re.sub(r'-v\d.+-Patch-', '-v99.0.0-Patch-', package.name)
+    with ZipFile(package) as old, ZipFile(newer, 'w') as new:
         for entry in old.infolist():
-            content = old.read(entry)
-            if Path(entry.filename).name in PROGRAMS:
-                newer = content = content + b'\0'
-            new.writestr(entry, content)
+            new.writestr(entry, old.read(entry) + (b'\0' if Path(entry.filename).name in PROGRAMS else b''))
+    return newer
+
+
+def update(program, package, out, start, version=None):
+    """What a player presses: "Updates" in the main menu, and "Install", again and again until the list is there, because nobody knows how slow
+    this computer is. The new program starts by itself with the same options. If it is the old one with one byte more, it would find itself.
+    That is why GitHub, or github.py in its place, is gone then."""
+    shutil.rmtree(out / 'next', ignore_errors=True)
+    newer = unpack(package, out / 'next')
+    version = version or version_of(newer)
+    release = out / 'releases' / version
+    release.mkdir(parents=True)
+    shutil.copy(package, release)
     trust = out / 'certificates/authority.pem'
-    github = subprocess.Popen([sys.executable, HERE / 'github.py', release.parent, '99.0.0', '-', trust.parent, '8443'])
+    github = subprocess.Popen([sys.executable, HERE / 'github.py', out / 'releases', '-', trust.parent, '8443'])
     while not (trust.parent / 'server.pem').exists():
         time.sleep(0.1)
-    for saves in list((out / 'home').rglob('savedata')):
-        shutil.rmtree(saves)  # Their player can have changed the buttons, and "Updates" is on another one then
     presses = ['40:1:44', '80:2:84', *(f'{step}:1:{step + 4}' for step in range(150, 36000, 50))]
     game = subprocess.Popen(**start | {  # The picture is only there if it takes too long, and shows what the page says then
         'args': [*start['args'], '--hidden', '--screen', '320x240', '--steps', '36000', '--input', ','.join(presses), '--shots', '700', '--shots-to', out],
@@ -195,9 +201,9 @@ def update(program, package, out, start):
     limit.cancel()
     game.kill()
     github.kill()
-    if not plays or program.read_bytes() != newer:
-        raise SystemExit('The program did not replace itself.')
-    print('The program has replaced itself and started again.')
+    if not plays or program.read_bytes() != newer.read_bytes():
+        raise SystemExit(f'The program did not become {version}.')
+    print(f'The program has become {version} and started again.')
 
 
 def main():
@@ -208,7 +214,7 @@ def main():
     parser.add_argument('--play', action='store_true')
     parser.add_argument('--original', type=Path)
     parser.add_argument('--saves', type=Path)
-    parser.add_argument('--update', action='store_true')
+    parser.add_argument('--update', nargs='*', type=Path)
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     out = args.out.resolve()
@@ -221,10 +227,15 @@ def main():
         print(' '.join([*half, program.name, 'is', said]))
         if args.version and said != args.version:
             raise SystemExit(f'It should be {args.version}.')
-    if args.play or args.update:
-        start = play(program, out, args.original, args.saves)
-    if args.update:
-        update(program, args.package, out, start)
+    if args.play or args.update is not None:
+        start, saves = play(program, out, args.original, args.saves)
+    if args.update == []:
+        update(program, one_byte_more(args.package, out), out, start, '99.0.0')
+    for package in args.update or ():
+        update(program, package, out, start)
+        missing = lost(args.saves, saves) if args.saves else []
+        if missing:
+            raise SystemExit('The update has changed the saves.\n' + '\n'.join(missing))
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 # The home page, the game of the newest release in play/ and the newest version of all in beta/ (platforms/site.py). It goes online only when it
-# is started by hand on main, after a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is
+# is started by hand on main, for a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is
 # there and publishes nothing.
 name: Website
 on:
