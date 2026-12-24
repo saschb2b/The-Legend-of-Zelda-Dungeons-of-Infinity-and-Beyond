@@ -51,6 +51,7 @@ python3 tools/beyond.py film sword 225:285 --at 1:4 --do "204 clear" --input 230
 python3 tools/beyond.py film bomb 205:420 --at 1:4 --do "204 clear" --do "206 spawn oBomb 40 0"
 python3 tools/beyond.py film death 205:505:2 --at 1:4 --do "205 call HealthAdd -20 0"
 python3 tools/beyond.py film pots 230:330 --at 1:6 --do "204 clear" --do "205 beside oPot -20 2" --do "210 face right" --input 235:1:241,270:1:276
+python3 tools/beyond.py film begin 60:560 --raw --sound --input 60:9:61,130:1:132,180:1:182,230:1:232    # with what is heard
 python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece of the film that is there, in 24 moments
 ```
 

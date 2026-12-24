@@ -38,11 +38,13 @@ Without `FOLDER` the program is [the app that a player opens](#the-app): it has 
 | `--input DOWN:BUTTON:UP,…` | Controller buttons held in the steps `DOWN <= n < UP`. A controller called "Script" is connected from the start |
 | `--touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]` | As on a phone, with the [buttons on the screen](#touch-screens): pixels for each unit of a web page (3 on many phones), and pixels at the edges that a notch covers |
 | `--turn N,N,…` | Turn that phone before these steps: the width and the height of the window change places, and its edges go with them |
+| `--lose N,N,…` | Take the OpenGL context away before these steps and go on in a new one, [as phones and browsers do](PICTURE.md#a-lost-context) |
 | `--fingers DOWN:X:Y:UP,…` | Fingers that lie on pixel X, Y of the window in the steps `DOWN <= n < UP`. Not with `--input`, whose controller makes the buttons go away. The game listens to them from step 30 on |
 | `--shots N,N,…` | Save the picture shown at the end of these steps as `shot_N.png` |
 | `--shots-to DIR` | Where |
 | `--kinds` | Beside each of them `kinds_N.png`: what everything on it is, each kind in a colour of its own (`VIEW.md`, "What belongs together") |
 | `--film FIRST:LAST[:EVERY] FILE` | Write the pictures shown at the end of these steps, or of every few of them, into one file, for [a program that makes a film](#films) |
+| `--film-sound FILE` | Write what is heard from step 0 on into a file, for the same program |
 | `--set OBJECT.NAME=NUMBER@STEP` | Set a variable of every instance of an object at the end of a step |
 | `--game FILE` | Another game file than `game.droid`, for the test copies |
 | `--additions FILE` | The pack with [what our version adds](ADDITIONS.md). Without it the program takes the one inside itself (`-DBEYOND_PACK=FILE`), or looks for `beyond.pack` in `FOLDER`, then beside itself. A game file that already has the additions (it has the object `oNovaScreen`), like the test copies, gets none |
@@ -71,13 +73,15 @@ beyond --hidden --fast --screen 1280x960 --steps 1201 --film 600:1200 - FOLDER |
 
 A picture takes about 5 ms this way, with `--shots` 7 (pixel art) to 80 ms (HD-2D view). If the window changes its size the film ends, with a message.
 
+With `--film-sound` a file takes the place of the sound device (`app/soundtrack.h`): 48,000 times a second a number of 16 bits for the left and one for the right, so 800 pairs for each step, however long that took. It begins with step 0, whatever the film begins with. `ffmpeg -ss 10 -f s16le -ar 48000 -ac 2 -i FILE` reads it from step 600 on. `python3 tools/beyond.py film NAME FROM:TO --sound` does all of that.
+
 ## The app
 
 What the player sees and gets is in [PLATFORMS.md](PLATFORMS.md). These parts of `app/` do it. Those in bold only decide: they get events and say what to show and do, without a network, a window or a clock, and have small tests.
 
 | Part | |
 | --- | --- |
-| `Home` | Finds the folder of the app, copies the saves of version 2.2.4 on a PC, opens `log.txt`. What `App` writes there about the device and the speed is in [PLATFORMS.md](PLATFORMS.md#what-a-device-says) |
+| `Home` | Finds the folder of the app, copies the saves of version 2.2.4 on a PC, opens `log.txt` and keeps the one of the start before. What `App` writes there about the device and the speed is in [PLATFORMS.md](PLATFORMS.md#what-a-device-says) |
 | `Opening` | The time before the game begins: draws the first page, lets `Arrival` work behind it, and lies over the first pictures of the game until they are its own darkness |
 | `Arrival` | Brings the original: from a package that lies there, or with a `Download` into `Setup`. **`FirstStart`** says when to begin, try again and give up, and what the page says about it |
 | `FirstPage` | Draws. **`page_layout`** has the places for every size and shape of a window, `page_letters` the letters of the game |
@@ -116,6 +120,7 @@ Phones, tablets and browsers on them get buttons on the screen. `TouchControls` 
 - Sizes are units of a web page, so that a button is as large as a thumb on every display. `Window::touch_screen` knows how many pixels one has: `devicePixelRatio` in the browser, a 160th of an inch on Android, a 96th on Windows, elsewhere one of SDL's units. In a window that is too small the buttons shrink until none lies on another.
 - Scripts of ours ask `NovaTouch_Place(button)` where a button lies, in pixels of the game's part, and keep what one has to read out of the way ([INTERFACE.md](INTERFACE.md#on-a-phone)).
 - `NovaTouch_SetAside(button)` says that the game has no use for a button in this picture (`TouchControls::set_aside`). It fades away and presses nothing, and a finger on its place belongs to the game. This has to be said for every picture again. Without it the button works at once and comes back by itself after a quarter of a second, because one message often follows another. So no script can forget to bring one back.
+- `NovaTouch_Tapped()` says whether a finger has come in this step that lies on none of the buttons, also with a controller, and also the first one, which only brings the buttons. The title begins with it.
 - `gamepad_set_vibration` for "Touch" shakes the phone once, for 20 milliseconds and up to 110 more for more strength. Both motors are one there. iPhones have nothing that shakes for a web page.
 - `touch/controls.png` comes from the [additions](ADDITIONS.md). Its texture (11 MB) is there only while the buttons are. Letters do not grow with their button, and STATUS has no symbol where there is little room, so the buttons with a word are put together from parts of the picture.
 

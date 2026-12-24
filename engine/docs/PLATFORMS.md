@@ -14,6 +14,7 @@ The app has one folder of its own, called DATA here:
 | `savedata/` | Saves, settings and everything else the game writes |
 | `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again |
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too |
+| `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 
 DATA is the first of these that fits:
 
@@ -97,12 +98,12 @@ Nobody has all the handhelds, phones and computers on which this runs. So the pr
 - The first line says what it is: version, system, device, what draws. A long name may bring a third line.
 - The second says how it runs. The size is that of the game's picture, `1080x810 of 1080x2400` if a phone needs the rest for buttons. The quality of the HD-2D view has the word of the options, also if the program has chosen it. Then come the pictures per second in the last ten seconds and the longest time between two of them, and the rate of the display, as the system reports it. A browser does not, there it is the highest rate at which it has called the program.
 - The speed is that of the game before the page was opened. The scripts say while they draw which place a picture shows, and one that shows none is a page and does not count. As long as nobody has played it is the speed of the title.
-- "Copy" puts these lines, the speed of every place and the last 50,000 letters of `log.txt` into the clipboard. On Android it is the only way to the log. Handhelds have no clipboard, but there `log.txt` lies beside the game.
+- "Copy" puts these lines, the speed of every place and the last 50,000 letters of `log.txt` into the clipboard. If the start before did not end by itself, one line says so and as much of `log-before.txt` follows. Handhelds have no clipboard, but there both files lie beside the game.
 
-`log.txt` has the same without being asked. Each line is written at once, because many handhelds and phones end a program without telling it: what draws, with the maker of its driver, the version, the window and the display, how long it took until the first page, the original, the game and its first picture were there, how many translated shaders were still there from the last start and how long one had to wait for the others, every choice of a quality with the step and the time that a picture took, and when the rooms are drawn in it, because its shaders may take a while, each place when it is left, and all of it after a minute of play and at the end:
+`log.txt` has the same without being asked. Each line is written at once, because many handhelds and phones end a program without telling it: what draws, with the maker of its driver, the version, the language of the shaders, the window and the display, how long it took until the first page, the original, the game and its first picture were there, how many translated shaders were still there from the last start and how long one had to wait for the others, every choice of a quality with the step and the time that a picture took, and when the rooms are drawn in it, because its shaders may take a while, each place when it is left, and all of it after a minute of play and at the end:
 
 ```
-Graphics: Qualcomm, Adreno (TM) 650, OpenGL ES 3.2 V@0502.0, window of 1920 x 1080 pixels, density 2.63, display with 60 Hz
+Graphics: Qualcomm, Adreno (TM) 650, OpenGL ES 3.2 V@0502.0, shaders in GLSL ES 1.00, window of 1920 x 1080 pixels, density 2.63, display with 60 Hz
 The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
 Shaders: 0 of 69 were kept from the last start, 4.3 seconds of waiting
 Step 260, the HD-2D view: Low quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 3.4 milliseconds for a picture. Chosen: Medium, automatic, at most 4 pixels for one of the game
@@ -115,6 +116,8 @@ After a minute of play:
   Title: 60 pictures a second in its slowest 10 seconds, the slowest took 35 ms, the first 212 ms, seen for 14 seconds
   Floor 1, Hyrule Castle: 51 pictures a second in its slowest 10 seconds, the slowest took 48 ms, the first 410 ms, seen for 66 seconds
 ```
+
+The log says how it ended. "The program ends." stands before the last report if the player left the game, closed the window, wiped the app away or let a new version begin. "The app is in the background." is the last line if a phone ended an app that was not on the display. Without them it crashed, or a mistake kept it from beginning, or a handheld ended it from outside, as many do with two buttons. Then the second line of the next `log.txt` says "The start before did not end by itself", and what one wants to read is in `log-before.txt`.
 
 The names come from the system:
 
@@ -131,7 +134,7 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 
 | Function | |
 | --- | --- |
-| `beyond_device()` | A struct: `lines`, the two lines as arrays of the parts that belong together, and `copies`, whether there is a clipboard |
+| `beyond_device()` | A struct: `lines`, the two lines as arrays of the parts that belong together, `copies`, whether there is a clipboard, and `log_before`, whether the start before did not end by itself, so that its log is copied too |
 | `beyond_copy_device()` | Copies all that is said above. False if the system does not allow it: a browser only does right after a tap or a key |
 | `beyond_place(name, played)` | While a picture is drawn: what it shows. `played` is false for the title |
 
@@ -157,5 +160,5 @@ What differs in the build:
 - macOS has no OpenGL ES. The program takes the normal OpenGL 2.1 that every Mac has, not the newer one, whose language is a third one, and gives it the shaders in GLSL 1.20. `log.txt` says which language it is, in the line that begins with `Graphics:`. To see the same on a PC: `BEYOND_OPENGL=old` in the environment. With Mesa there is an OpenGL that really has no more than a Mac's: `MESA_GL_VERSION_OVERRIDE=2.1 MESA_GLSL_VERSION_OVERRIDE=120 MESA_EXTENSION_OVERRIDE=-GL_ARB_ES2_compatibility BEYOND_OPENGL=normal`.
 - Windows: the program has no console. If it is started from one, what it has to say goes there, otherwise only into `log.txt`.
 - Android: 64-bit ARM and x86-64, Android 7 or newer, pages of 16 KiB. CMake makes `libmain.so` with the NDK's toolchain file and an SDL2 that was built the same way, but with `-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL"`, because SDL asks for no such pages itself, and because it would offer its copy of the C++ library to ours. Both are stripped for the app (118 MB with everything for a debugger, 13 MB without). It has these two libraries, SDL's Java classes, those of `engine/android/`, whose `GameActivity` is the only activity, the permissions `INTERNET` and `VIBRATE`, and the file `beyond.pack` in its assets. An app for Android 16 or newer (target 36) only hears the key for going back with `android:enableOnBackInvokedCallback="false"`. A trial can start the program with options: it gets the words of `<meta-data android:name="arguments" android:value="--time"/>` in the manifest's `<application>`.
-- The app on Android goes along when the phone is turned, and the player's rotation lock counts: `android:screenOrientation="fullUser"`. SDL asks for the same, because our window can have any size and no hint says otherwise. `android:configChanges` has to name all that can change while the game runs, `assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode`: what is missing there ends the app. `density` changes when a phone is unfolded, `assetsPaths` when a new wallpaper brings other colours.
+- The app on Android goes along with the hand, also when the player has locked the rotation: `android:screenOrientation="fullSensor"`. Many keep that lock on, and with it a phone that is held across would show the small picture of an upright one. SDL asks for `fullUser` when it opens the window, so `GameActivity` answers for it (`setOrientationBis`). `android:configChanges` has to name all that can change while the game runs, `assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode`: what is missing there ends the app. `density` changes when a phone is unfolded, `assetsPaths` when a new wallpaper brings other colours.
 - `-DBEYOND_PACK=FILE` puts the packed additions into the program, `-DBEYOND_VERSION=X.Y.Z` its number. Without them it looks for `beyond.pack` and calls itself `dev`. The pack is made before (`tools/additions.py`), and the scripts in the program and the additions in the pack have to come from the same `game/`.
