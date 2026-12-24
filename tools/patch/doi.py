@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run the patched game on this PC, without a handheld or a window (docs/TESTING.md).
+"""Run the patched game of src/ on this PC, without a handheld or a window (docs/TESTING.md). The game with the new engine has tools/beyond.py.
 
-  tools/doi.py test --suite pause
-  tools/doi.py shot options/display --screen 1920x1080
-  tools/doi.py shot floor/3 --do "room boss; hold DOWN 40" --every 10
-  tools/doi.py play kai --start castle --do "hold UP 60"
+  tools/patch/doi.py test --suite pause
+  tools/patch/doi.py shot options/display --screen 1920x1080
+  tools/patch/doi.py shot floor/3 --do "room boss; hold DOWN 40" --every 10
+  tools/patch/doi.py play kai --start castle --do "hold UP 60"
 """
 import argparse
 import fcntl
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests/device')]
 import portable  # noqa: E402
 import run_device  # noqa: E402
@@ -30,12 +30,12 @@ from platforms import gmrunner  # noqa: E402
 
 BUILD = ROOT / '.build'
 PLAYER = BUILD / 'gmrunner/gmrunner'
-SOURCES = ('build.py', 'src', 'assets', 'tests/build', 'tests/device', 'tools/stage.csx', 'tools/stage.gml')
+SOURCES = ('build.py', 'src', 'assets', 'tests/build', 'tests/device', 'tools/patch/stage.csx', 'tools/patch/stage.gml')
 SCREENS = ('1280x960', '1920x1080')  # Retroid Nova and Retroid Pocket Flip 2
 # Named as the game's prompts name them.
 PADS = {'B': 0, 'A': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'ZL': 6, 'ZR': 7, 'SELECT': 8, 'START': 9, 'LS': 10, 'RS': 11,
         'UP': 12, 'DOWN': 13, 'LEFT': 14, 'RIGHT': 15}
-STAGING = ('floor', 'room', 'give', 'spawn')  # tools/stage.gml
+STAGING = ('floor', 'room', 'give', 'spawn')  # tools/patch/stage.gml
 # Route: its steps from power-on, and how its state line starts. steps() adds floor/1 to floor/13.
 ROUTES = {
     'title': ('wait 30; press UP; wait 660', 'Room_Title'),
@@ -281,7 +281,7 @@ def shot(start, do='', **view):
     reply = look(f'{start}; {do}', f'{start} {do}', since=compile_script(start).frames if do else 0, **view)
     expected = ROUTES.get(start, ('', ''))[1]
     if not do and expected not in reply.text.splitlines()[-1]:
-        reply.text += f'\nerror: the route {start} should end at "{expected}". Update its steps in tools/doi.py.'
+        reply.text += f'\nerror: the route {start} should end at "{expected}". Update its steps in tools/patch/doi.py.'
         reply.failed = True
     return reply
 
