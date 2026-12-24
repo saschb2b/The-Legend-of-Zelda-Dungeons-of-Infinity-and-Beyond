@@ -18,7 +18,12 @@ export async function openChrome([width, height, density], original, out) {
   const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', 'about:blank'],
     {stdio: ['ignore', 'ignore', 'pipe']});
-  atEnd(() => { chrome.kill('SIGKILL'); rmSync(profile, {recursive: true, force: true, maxRetries: 5}); });
+  atEnd(() => {
+    chrome.kill('SIGKILL');
+    for (let i = 0; i < 50; ++i) {  // its helpers still write for a moment. A folder that does not want to go stays
+      try { return rmSync(profile, {recursive: true, force: true}); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+    }
+  });
   const port = await new Promise(done => {
     let text = '';
     chrome.stderr.on('data', data => { text += data; const found = text.match(/ws:\/\/127\.0\.0\.1:(\d+)/); if (found) done(found[1]); });

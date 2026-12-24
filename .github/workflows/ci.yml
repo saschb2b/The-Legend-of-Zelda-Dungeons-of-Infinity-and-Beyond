@@ -107,12 +107,12 @@ jobs:
   packages:
     needs: version
     if: needs.version.outputs.number
-    runs-on: ${{ matrix.target == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        target: [android, handheld, linux, macos, web, windows]
+        target: [android, handheld, linux, web, windows]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,10 +129,10 @@ jobs:
           name: ${{ matrix.target }}
           path: dist
           if-no-files-found: error
-          retention-days: 1 # only for the jobs after this one, nobody should play these
+          retention-days: ${{ github.ref_type == 'tag' && 7 || 1 }} # only for the jobs after this one, nobody should play these
 
   # Each package starts where its players have it. With an OpenGL it also loads the original from PortMaster, plays into the first field
-  # and brings itself up to date. The machines with Windows have none that is new enough, and on those with macOS it may be missing.
+  # and brings itself up to date. The machines with Windows have none that is new enough.
   start:
     needs: [version, packages]
     if: ${{ !cancelled() && needs.version.outputs.number }} # also when the package of another system could not be made
@@ -144,7 +144,6 @@ jobs:
         include:
           - {target: handheld, machine: ubuntu-24.04-arm, play: true}
           - {target: linux, machine: ubuntu-24.04, play: true}
-          - {target: macos, machine: macos-15}
           - {target: web, machine: ubuntu-24.04}
           - {target: windows, machine: windows-2025}
     defaults:
@@ -172,10 +171,6 @@ jobs:
         env:
           PLAY: ${{ matrix.play }}
           VERSION: ${{ needs.version.outputs.number }}
-      - name: Play it on the Mac
-        if: matrix.target == 'macos'
-        continue-on-error: true
-        run: python tests/platforms/start.py dist/*.zip play --play
       - name: Start it in Chrome
         if: matrix.target == 'web'
         run: node tests/platforms/browser.mjs dist/web - start 960x540@1 1 0
@@ -185,10 +180,49 @@ jobs:
         if: always() && matrix.target != 'windows'
         with:
           name: pictures-${{ matrix.target }}
+          path: start/*.png
+          retention-days: 7
+
+  # GitHub has few Macs and sometimes none for hours. So one of them does everything, and no pull request waits for it: it does not belong
+  # to the gate. A release needs it: if there was none, this job can be started again for a week. A Mac with Apple's processor also starts
+  # the half for Intel. A change tries both kinds, to see which one GitHub has. It is not sure that they have an OpenGL.
+  mac:
+    needs: version
+    if: needs.version.outputs.number
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(github.ref_type == 'tag' && '["macos-15"]' || '["macos-15", "macos-15-intel"]') }}
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python platforms/build.py macos --version "$VERSION"
+      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION"
+      - name: Play it
+        continue-on-error: true
+        run: python tests/platforms/start.py dist/*.zip play --play
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: pictures-${{ matrix.machine }}
           path: |
-            start/*.png
             play/*.png
             play/**/log.txt
+          retention-days: 7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: github.ref_type == 'tag'
+        with:
+          name: macos
+          path: dist
+          if-no-files-found: error
           retention-days: 7
 
   # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
@@ -226,7 +260,7 @@ jobs:
 
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). Only the step that signs the app sees the key.
   release:
-    needs: [unit, engine, version, packages, start]
+    needs: [unit, engine, version, packages, start, mac]
     if: github.event.created && github.ref_type == 'tag' && !contains(github.ref_name, '-')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -13,9 +13,11 @@ import argparse
 import hashlib
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from zipfile import ZipFile
@@ -60,7 +62,8 @@ def play(program, out, original, saves):
     old.mkdir(parents=True, exist_ok=True)
     (old / 'kept.txt').write_text('What a player had with version 2.2.4\n')
     before = hashes(old)
-    start = {'args': [program, '--hidden', '--mute'], 'env': {**os.environ, 'HOME': str(home), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
+    start = {'args': [program, '--hidden', '--mute'], 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL,  # log.txt has it, too
+             'env': {**os.environ, 'HOME': str(home), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
     first, began = subprocess.Popen(**start), time.monotonic()
     while not (data / 'zeldadoi.port').exists():
         if first.poll() is not None or time.monotonic() - began > 600:
@@ -76,7 +79,7 @@ def play(program, out, original, saves):
                       '--shots', '35,110,190,270,599', '--shots-to', out]
     ended = subprocess.run(**start, timeout=600).returncode
     log = (data / 'log.txt').read_text(errors='replace')
-    print(log)
+    print(*(line for line in log.splitlines() if not line.startswith('Input: ')), sep='\n')
     if ended:
         raise SystemExit(f'The game ended with {ended}.')
     places = [line.split(':')[0].strip() for line in log.splitlines() if 'pictures a second' in line]
@@ -89,10 +92,10 @@ def play(program, out, original, saves):
 
 
 def update(program, package, out, settings):
-    """What a player presses: "Updates" in the main menu, and "Install" when the list is there. The higher version is this package again, and
-    its program has one byte more. It starts by itself with the same options, so it would find itself. That is why GitHub, or github.py in
-    its place, is gone then."""
-    release = out / 'release' / package.name
+    """What a player presses: "Updates" in the main menu, and "Install", again and again until the list is there, because nobody knows how slow
+    this computer is. The higher version is this package again, and its program has one byte more. It starts by itself with the same options,
+    so it would find itself. That is why GitHub, or github.py in its place, is gone then."""
+    release = out / 'release' / re.sub(r'-v[\d.]+-', '-v99.0.0-', package.name)
     release.parent.mkdir()
     with ZipFile(package) as old, ZipFile(release, 'w') as new:
         for entry in old.infolist():
@@ -106,12 +109,26 @@ def update(program, package, out, settings):
         time.sleep(0.1)
     for saves in list((out / 'home').rglob('savedata')):
         shutil.rmtree(saves)  # Their player can have changed the buttons, and "Updates" is on another one then
-    game = subprocess.Popen([program, '--hidden', '--mute', '--screen', '320x240', '--steps', '900', '--input', '40:1:44,80:2:84,300:1:304'], env={
-        **settings, 'BEYOND_RELEASES': 'https://localhost:8443/repositories/1377115680/releases', 'CURL_CA_BUNDLE': str(trust)})
-    while game.poll() is None and program.read_bytes() != newer:
-        time.sleep(0.1)
+    presses = ['40:1:44', '80:2:84', *(f'{step}:1:{step + 4}' for step in range(150, 36000, 50))]
+    game = subprocess.Popen(  # The picture is only there if it takes too long, and shows what the page says then
+        [program, '--hidden', '--mute', '--screen', '320x240', '--steps', '36000', '--input', ','.join(presses), '--shots', '700', '--shots-to', out],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env={
+            **settings, 'BEYOND_RELEASES': 'https://localhost:8443/repositories/1377115680/releases', 'CURL_CA_BUNDLE': str(trust)})
+    limit = threading.Timer(600, game.kill)
+    limit.start()
+    starts, plays = 0, False
+    for line in game.stderr:
+        print(line, end='', flush=True)
+        starts += line.startswith(NAME)
+        if starts == 2:
+            github.kill()
+            plays = line.startswith('The start: ')
+        if plays:
+            break
+    limit.cancel()
+    game.kill()
     github.kill()
-    if game.wait(600) or program.read_bytes() != newer:
+    if not plays or program.read_bytes() != newer:
         raise SystemExit('The program did not replace itself.')
     print('The program has replaced itself and started again.')
 

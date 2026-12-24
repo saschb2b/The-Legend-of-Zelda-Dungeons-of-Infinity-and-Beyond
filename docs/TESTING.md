@@ -33,7 +33,7 @@ python3 tools/patch/doi.py test
 bash -n installer/*.sh
 ```
 
-The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. `CI gate` passes only when all of these jobs have. The ruleset `main CI gate` requires it, so an [armed pull request](../AGENTS.md#pull-requests-and-merging) merges once it is green. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
+The host suite uses temporary synthetic archives and needs no game files or third-party packages. CI runs it on Python 3.11 and 3.14. The build job uses Python 3.12 on Ubuntu 24.04. `CI gate` passes only when all of these jobs have. It leaves out `mac`, because GitHub sometimes has no Mac for hours. The ruleset `main CI gate` requires the gate, so an [armed pull request](../AGENTS.md#pull-requests-and-merging) merges once it is green. Actions use full commit pins, read-only repository permissions, and timeouts. Dependabot checks action pins monthly.
 
 `build.py` verifies every cached input before use. `--utmt /path/to/UndertaleModCli` and `--upstream-zip /path/to/zeldadoi.zip` can reuse local downloads. A custom compiler path bypasses the compiler archive download check. Use version 0.9.2.0.
 
@@ -257,7 +257,7 @@ Use the title `vX.Y.Z: Short description` and copy that version's changelog sect
 
 1. Review the Unreleased changes and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
 2. Move the shipped changelog entries from Unreleased to the chosen version, with the release date and comparison link, in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
-3. Tag the merge commit `vX.Y.Z` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-vX.Y.Z` for 14 days. Nothing is published.
+3. Tag the merge commit `vX.Y.Z` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, signs the app and leaves everything as the artifact `release-vX.Y.Z` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nothing is published.
 4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
 5. Publish the GitHub release by hand with the matching changelog section and all files of the artifact. Handhelds and PCs find it from then on.
 6. Run the Website workflow by hand on `main`. It builds the browser version of the new release and puts it online.
