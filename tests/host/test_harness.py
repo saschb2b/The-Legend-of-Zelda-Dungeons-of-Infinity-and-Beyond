@@ -1,0 +1,669 @@
+"""The rules, the guide, the direction and the skills name files, commands, keys and tools. Here all of them have to be there."""
+import cmath
+import contextlib
+import importlib.util
+import io
+import json
+import math
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import beyond
+import beyond_mcp
+import changes
+import clang
+import clean
+import films
+import guide
+import hidden
+import rooms
+import shared
+import small_tests
+import tell
+import world
+
+ROOT = Path(__file__).resolve().parents[2]
+SKILLS = sorted((ROOT / '.claude/skills').glob('*/SKILL.md'))
+DOCUMENTS = [ROOT / 'AGENTS.md', ROOT / 'docs/GUIDE.md', ROOT / 'docs/DIRECTION.md', ROOT / 'docs/PATCH.md', *SKILLS]
+MADE = ('build/', '.build/')  # what tools make is not in the repository
+STAGE = (ROOT / 'engine/tools/stage/Create_0.gml').read_text(encoding='utf-8')
+
+
+def text(path):
+    return path.read_text(encoding='utf-8')
+
+
+def words(path):
+    return len(re.findall(r'\S+', text(path)))
+
+
+def files():
+    return subprocess.run(['git', '-C', str(ROOT), 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def blocks(path):
+    """The lines of the blocks of commands in a document, without what is written behind a #."""
+    return [line.strip() for block in re.findall(r'```sh\n(.*?)```', text(path), re.S) for line in block.splitlines() if line.strip()]
+
+
+def spans(path):
+    return re.findall(r'`([^`\n]+)`', re.sub(r'```.*?```', '', text(path), flags=re.S))
+
+
+def slug(heading):
+    """The name that GitHub gives to a heading."""
+    return re.sub(r'[^\w\- ]', '', heading.lower()).strip().replace(' ', '-')
+
+
+def commands(program):
+    """The words behind `python3 PROGRAM` wherever a document shows such a command: (document, words)."""
+    found = []
+    for path in DOCUMENTS:
+        for line in blocks(path) + spans(path):
+            for part in line.split('&&'):
+                match = re.match(rf'\s*(?:python3 )?{re.escape(program)}(?: (.*))?$', part)
+                if match:
+                    found.append((path.name, [word for word in shlex.split(match[1] or '', comments=True) if word != '…']))
+    return found
+
+
+class DocumentTests(unittest.TestCase):
+    def test_what_is_always_loaded_stays_short(self):
+        # Whoever wants to add a line here takes another one out, or puts it into the guide, which is only read when it is needed.
+        self.assertLessEqual(words(ROOT / 'AGENTS.md'), 1100)
+        for skill in SKILLS:
+            with self.subTest(skill=skill.parent.name):
+                self.assertLessEqual(words(skill), 650)
+        for key, (_, _, section) in guide.keys().items():
+            with self.subTest(key=key):
+                count = len([word for word in section.split() if re.search(r'\w', word)])  # bars of tables are none
+                self.assertLessEqual(count, 950 if key == 'world' else 750)  # that one has a table of all areas
+
+    def test_links_lead_somewhere(self):
+        known = {(ROOT / name).resolve() for name in files()}  # also what this checkout leaves out
+        for path in [*DOCUMENTS, ROOT / 'README.md', ROOT / 'docs/TESTING.md']:
+            for link in re.findall(r'\]\(([^)\s]+)\)', re.sub(r'```.*?```', '', text(path), flags=re.S)):
+                if re.match(r'[a-z]+:', link):
+                    continue
+                with self.subTest(document=path.name, link=link):
+                    name, _, anchor = link.partition('#')
+                    target = path.parent / name if name else path
+                    self.assertTrue(target.exists() or target.resolve() in known)
+                    if anchor:
+                        self.assertIn(anchor, [slug(heading) for heading in re.findall(r'^#+ (.*)$', text(target), re.M)])
+
+    def test_files_that_are_named_are_there(self):
+        known = files()
+        folders = {name.split('/')[0] for name in known if '/' in name}
+        for path in DOCUMENTS:
+            for span in {*spans(path)}:
+                name = span.split(' ')[0].split(':')[0]
+                is_path = '/' in name and name.split('/')[0] in folders or re.fullmatch(r'[\w./-]+\.(py|md|h|cpp|gml|csx|sh|yml|cmake)', name)
+                if not is_path or name.startswith(MADE) or re.search(r'[A-Z]{4,}(?!\.md)|…|\.\.|\.droid$', name):  # FOLDER and NAME stand for something
+                    continue
+                with self.subTest(document=path.name, file=name):
+                    pattern = re.compile('(.*/)?' + re.escape(name.rstrip('/')).replace(r'\*', '.*') + '(/.*)?')
+                    self.assertTrue(any(pattern.fullmatch(file) for file in known))
+
+    def test_nothing_private_is_in_them(self):
+        for path in [*DOCUMENTS, *(ROOT / 'tools').rglob('*.py'), *(ROOT / 'tools').glob('*.Dockerfile')]:
+            with self.subTest(document=path.name):
+                self.assertNotRegex(text(path), r'/home/\w|/Users/\w|[\w.]+@(?!your-)[\w-]+\.[a-z]{2,}|192\.168\.')
+
+    def test_times_and_costs_have_a_date(self):
+        self.assertRegex(text(ROOT / 'docs/GUIDE.md'), r'measured on \d+ \w+ 20\d\d')
+
+
+class GuideTests(unittest.TestCase):
+    def test_every_key_belongs_to_one_section(self):
+        headings = [heading for name in guide.WITH_KEYS for _, heading, _ in guide.sections(ROOT / name)[1:]]
+        self.assertEqual(sorted(guide.keys()), sorted(map(guide.key_of, headings)))
+
+    def test_keys_that_are_named_are_there(self):
+        known = guide.keys()
+        named = [(name, word) for name, given in commands('tools/guide.py') for word in given if given[0] != 'find']
+        table = known['start'][2].split('| The wish is about')[1].split('\n\n')[0]
+        named += [('start', key) for row in table.splitlines()[2:] for key in re.findall(r'`(\w+)`', row.split('|')[2])]
+        for path in DOCUMENTS:
+            named += [(path.name, key) for key in re.findall(r'\b(?:keys?|guide) `(\w+)`', text(path))]
+        self.assertGreater(len(named), 40)
+        for name, key in named:
+            with self.subTest(document=name, key=key):
+                self.assertIn(key, known)
+
+    def test_the_whole_world_is_measured_as_it_is_written(self):
+        known = guide.keys()
+        for key, column in (('world', r'\| (\d+) (.+?) \|'), ('floors', r'\| (\d+) \| (.+?) \|')):
+            with self.subTest(key=key):
+                self.assertEqual(re.findall('^' + column, known[key][2], re.M), [(str(floor), name) for floor, name in enumerate(world.NAMES)])
+        rule = known['world'][2]
+        self.assertIn(' lies between {} and {}'.format(*world.WANTED['full']), rule)
+        self.assertIn('`quiet` below about {}'.format(world.WANTED['quiet'][1]), rule)
+        self.assertIn('fire and sand up to {}'.format(world.WARM_QUIET[1]), rule)
+        self.assertIn('`two` from {} on'.format(world.WANTED['two'][0]), rule)
+        for number in map(str, (*world.WANTED['full'], world.WANTED['quiet'][1], world.WARM_QUIET[1], world.WANTED['two'][0])):
+            self.assertIn(number, world.HELP)
+        self.assertEqual({floor for floor, _ in world.ROOMS}, {*range(len(world.NAMES))})
+
+    def test_how_much_colours_lean_to_two_hues(self):
+        def lean(*degrees):
+            return world.lean([cmath.rect(1, math.radians(way)) for way in degrees], [1.0] * len(degrees))
+        even = lean(*range(0, 360, 5))
+        self.assertAlmostEqual(even['one'], 0)
+        self.assertAlmostEqual(even['two'], 2 / math.pi, places=3)  # two halves of a circle
+        lamps = lean(50, 50, 50, 250)
+        self.assertAlmostEqual(lamps['two'], 1)
+        self.assertEqual([(way, round(share, 2)) for way, share in lamps['hues']], [(50, 0.75), (250, 0.25)])
+        self.assertAlmostEqual(lean(0, 90, 180, 270)['two'], math.sqrt(0.5))
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
+    def test_colours_of_an_area(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            def full(*colour):
+                Image.new('RGB', (1280, 960), colour).save(Path(folder, '0-0.png'))
+                Image.effect_noise((1280, 960), 9).convert('RGB').save(Path(folder, '0-1.png'))  # what has no detail has no fineness
+                area = world.measure([Path(folder, '0-0.png'), Path(folder, '0-1.png')])
+                return area['full']
+            for colour, chroma in (((120, 120, 120), 0), ((156, 71, 61), 42.9), ((20, 60, 200), 83.8)):  # worked out by hand
+                with self.subTest(colour=colour):
+                    self.assertAlmostEqual(full(*colour), chroma, delta=2)
+            picture = Image.new('RGB', (1280, 960), (200, 60, 40))  # hue 39, 71 full
+            picture.paste((40, 80, 200), (640, 0, 1280, 960))  # hue 288, as full
+            picture.save(Path(folder, '0-0.png'))
+            area = world.measure([Path(folder, '0-0.png'), Path(folder, '0-1.png')])
+            self.assertAlmostEqual(area['two'], 1, delta=0.01)
+            self.assertAlmostEqual(area['one'], 0.57, delta=0.03)  # the cosine of half of the 111 degrees between them
+            self.assertEqual(sorted(round(way / 10) for way, _ in area['hues']), [4, 29])
+            Image.new('RGB', (1280, 960)).save(Path(folder, '0-0.png'))
+            self.assertIsNone(world.measure([Path(folder, '0-0.png')]))
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
+    def test_what_sticks_out_of_all_rooms(self):
+        import kinds
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(world.belongs(Path(folder)), ({}, []))
+            Path(folder, 'kinds').mkdir()
+            for floor, wall in ((0, (90, 100, 80)), (1, (30, 40, 220))):
+                for name, colours in ((f'{floor}-0.png', ((80, 90, 70), wall)), (f'kinds/{floor}-0.png', (kinds.COLOURS['ground'], kinds.COLOURS['wall']))):
+                    picture = Image.new('RGB', (1280, 960), colours[0])
+                    picture.paste(colours[1], (0, 0, 1280, 300))
+                    picture.save(Path(folder, name))
+            with patch.object(world, 'slot', lambda name: contextlib.nullcontext()):
+                steps, out = world.belongs(Path(folder))
+        self.assertEqual([*steps], ['0', '1'])
+        self.assertGreater(steps['1'], steps['0'])
+        self.assertRegex(out[0], 'floor 1 +wall +quiet')
+        now, before = {'out': [out[0], '6-28   ground quiet   43, should be below 20']}, {'out': ['6-28   ground quiet   50, should be below 20', 'floor 1         wall   fine    12, should be about 39']}
+        self.assertEqual([line.endswith(world.NEW) for line in world.sticks_out(now, before)], [True, False])
+        self.assertEqual(world.sticks_out(now), now['out'])
+
+    def test_find_needs_every_word(self):
+        self.assertTrue(any(line.startswith('docs/DIRECTION.md') for line in guide.find(['puddles', 'moat'])))
+        self.assertEqual(guide.find(['puddles', 'no such word']), [])
+
+    def test_find_knows_the_functions_of_gamemaker(self):
+        self.assertRegex(guide.find(['string_split_ext'])[0], r'library\.txt:\d+  the engine has string_split_ext/2-4')
+
+
+def map_of(*walls):
+    """A map of the stage that has a tile in these boxes of columns and rows."""
+    return [['3,4' if any(left <= column < right and top <= row < bottom for left, top, right, bottom in walls) else '.' for column in range(33)] for row in range(29)]
+
+
+class TellTests(unittest.TestCase):
+    """What this view tells beside the flat one."""
+
+    def test_it_looks_through_the_camera_of_the_view(self):
+        camera, cells = (text(ROOT / f'engine/view/{name}.h') for name in ('camera', 'cells'))
+        self.assertEqual([*map(float, re.search(r'kCosine = ([\d.]+), kSine = ([\d.]+)', camera).groups())], [tell.COSINE, tell.SINE])
+        self.assertEqual([float(re.search(rf' {name} = (-?\d+)', camera + cells)[1]) for name in ('away_', 'kWallHeight', 'kLowerFloor', 'kWidth', 'kHeight')],
+                         [tell.AWAY, tell.WALL, tell.LOWER, tell.WIDE, tell.HIGH])
+
+        def project(rim, x, y, z):  # as TiltedCamera::aim() and project() have it
+            high, half = tell.WALL * rim, tell.HIGH / 2
+            top, bottom, far = -half * tell.COSINE - high * tell.SINE, half * tell.COSINE, tell.AWAY + half * tell.SINE - high * tell.COSINE
+            near = tell.AWAY - half * tell.SINE
+            down, across, away = (far + near) / (bottom - top), (far + (near - far) * 0.3) / 128, tell.AWAY - (y - half) * tell.SINE - z * tell.COSINE
+            return 128 * (1 + (x - 128) * across / away), half * (1 + ((y - half) * tell.COSINE - z * tell.SINE - top - far / down) * down / away)
+
+        self.assertAlmostEqual(project(1, 9, 0, tell.WALL)[1], 0)  # the rim of the wall is at the upper edge, the floor ends at the lower one
+        self.assertAlmostEqual(project(0.3, 9, 224, 0)[1], 224)
+        for rim, height, x, y in ((0, 0, 0, 0), (1, 0, 256, 224), (0.4, 0, 30, 190), (1, tell.LOWER, 200, 60)):
+            with self.subTest(rim=rim, height=height):
+                a, b, c, d, e, f, g, h = tell.way_back((640, 480), rim, height)
+                u, v = x * tell.FINE, y * tell.FINE
+                below, wanted = g * u + h * v + 1, project(rim, x, y, height)
+                self.assertAlmostEqual((a * u + b * v + c) / below, wanted[0] * 640 / 256)
+                self.assertAlmostEqual((d * u + e * v + f) / below, wanted[1] * 480 / 224)
+
+    def test_what_the_stage_says_of_a_room(self):
+        def lines(name):
+            return f' {name}\n' + ''.join(f'    {" ".join(row)}\n' for row in maps[name])
+        # A wall around a floor with a hole of 2 to 3 tiles, blood on it, and the foot of a pillar beside the wall.
+        maps = {'Ceiling': map_of((0, 0, 33, 2)), 'Walls_Upper': map_of((0, 2, 33, 6)), 'Decor_Lower': map_of((20, 20, 22, 21), (30, 6, 31, 7)), 'Floor_Upper': map_of((0, 6, 10, 29), (10, 6, 12, 10), (10, 13, 12, 29), (12, 6, 33, 29))}
+        log = ('[stage] 200 room 0\n[stage] 312 seen from 0,40: oPot 40,96,56,112; oLink 120,104,136,120; oWall 0,0,8,8; oItem 64,64,64,80; oTorch 8,0,24,12;\ntiles\n'
+               + ''.join(map(lines, maps)) + '[stage] 372 room 2\n')
+        (number, (begin, boxes, found)), = tell.read(log).items()
+        self.assertEqual((number, begin, found), (1, (0, 40), maps))
+        self.assertNotIn('oItem', [name for name, *_ in boxes])  # it is not there yet
+        room = tell.Room(begin, boxes, found)
+        self.assertEqual(room.rim, 0.5)
+        self.assertEqual([room.kinds[place] for place in ((3, 1), (3, 3), (3, 8), (10, 11))], ['wall', 'wall', 'floor', 'hole'])
+        self.assertEqual({(name, box) for name, box, _ in room.things}, {('oPot', (40, 96, 56, 112)), ('hole', (80, 80, 96, 104)), ('tile 3,4', (160, 160, 176, 168))})
+        maps['Ceiling'] = map_of()
+        maps['Walls_Upper'] = map_of()
+        self.assertEqual(tell.Room(begin, boxes, maps).rim, 0)  # the view does not look over a wall that is not there
+
+    def test_how_far_something_is_from_its_floor(self):
+        self.assertEqual([tell.way_between(*both) for both in (([0, 4, 0], [0, 9, 0]), ([0, 4, 0], [0, 0, 8]), ([2, 0, 2], [0, 5, 0]))], [0, 1, 1])
+        self.assertEqual(sorted(map(len, tell.groups([(0, 0), (1, 0), (1, 1), (3, 3)]))), [1, 3])
+        for there, here, same, wanted, far in ((3, 46, None, 'plainer', True), (30, 6, None, 'harder', True), (20, 14, None, 'harder', False), (1, 2, None, 'plainer', False), (20, 20, 0.5, 'another', True)):
+            with self.subTest(there=there, here=here):
+                way, much = tell.judged(('oPot', (0, 0, 8, 8), there, here, same, False))
+                self.assertEqual((way, much >= tell.MUCH), (wanted, far))
+
+    def test_only_what_has_become_worse_is_told(self):
+        def pot(left, there, here):
+            return 'oPot', (left, 0, left + 16, 16), there, here, None, False
+        rooms_now = {'now': {'3-1': ([pot(0, 30, 4), pot(32, 30, 5), pot(64, 30, 28)], {}), '3-2': ([pot(0, 30, 6)], {})},
+                     'before': {'3-1': ([pot(0, 30, 29), pot(32, 30, 27), pot(64, 30, 30)], {}), '3-2': ([pot(0, 30, 6)], {})}}
+        with patch.object(tell, 'everything', lambda folder, floors: rooms_now[folder]), patch.object(tell, 'sheet') as drawn:
+            lines, _ = tell.make('now', 'before')
+            self.assertIn('3:1    oPot at 0,0 of the picture: 30 there, 4 here, and 1 more of them in this room', lines[2])
+            self.assertEqual(len(lines), 3)
+            self.assertEqual([name for name, _ in drawn.call_args[0][0]], ['3-1'])
+            self.assertEqual(len(tell.make('now')[0]), 4)
+            self.assertRegex(tell.make('before', 'before')[0][0], r'^4 things in 2 rooms .*: nothing$')
+            glows = {(20, 5): (2.0, 40.0), (20, 6): (2.0, 30.0), (0, 1): (3.0, 45.0), (9, 9): (30.0, 40.0)}  # the third belongs to the pot, a lamp is near the last
+            rooms_now['now'] = {'3-1': ([pot(0, 5, 30)], glows)}  # what was too hard to see is too plain now
+            rooms_now['before']['3-1'] = [pot(0, 5, 0)], {}
+            lines, _ = tell.make('now', 'before')
+            self.assertEqual([lines[1].split()[0], lines[3].split()[0], len(lines)], ['Bright', 'Plainer', 5])
+            self.assertIn('something at 160,40 of the picture: 2 there, 40 here', lines[2])
+            rooms_now['before']['3-1'] = rooms_now['now']['3-1']
+            self.assertRegex(tell.make('now', 'before')[0][0], r': nothing$')
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
+    def test_a_chest_that_the_dark_hides_a_floor_that_moves_and_a_pit(self):
+        from PIL import Image, ImageDraw
+        maps = {'Floor_Upper': map_of((0, 0, 33, 20), (0, 20, 8, 24), (12, 20, 33, 24), (0, 24, 33, 29))}
+        seen = (0, 200), [['oChest', 40, 100, 56, 116], ['oMovingFloor', 160, 96, 192, 128]], maps
+        with tempfile.TemporaryDirectory() as folder:
+            def picture(name, chest, way, statue=(12, 12, 10), pit=(0, 0, 0)):
+                whole = Image.new('RGB', (tell.WIDE, tell.HIGH), (30, 28, 26))
+                draw = ImageDraw.Draw(whole)
+                draw.rectangle((40, 100, 55, 115), fill=chest)
+                draw.rectangle((64, 160, 95, 191), fill=pit)
+                draw.rectangle((200, 24, 231, 63), fill=statue)  # the stage knows nothing of it
+                for at in range(160, 192, 4):
+                    draw.line((at, 96, at, 127) if way else (160, at - 64, 191, at - 64), fill=(90, 90, 90))
+                whole.save(Path(folder, name))
+                return Path(folder, name)
+            flat = picture('flat.png', (34, 32, 28), True)
+            with patch.object(tell, 'laid', lambda whole, rim, is_lower: whole.resize((tell.WIDE * tell.FINE, tell.HIGH * tell.FINE), Image.NEAREST)):
+                things, glows = tell.measure(flat, flat, seen)
+                self.assertLess(max(tell.judged(thing)[1] for thing in things), tell.MUCH)
+                self.assertGreater(things[1][4], 0.95)
+                self.assertEqual(tell.bright(glows, None, ()), [])
+                things, glows = tell.measure(flat, picture('here.png', (200, 150, 60), False, (160, 160, 150), (24, 22, 20)), seen)
+        self.assertEqual([(thing[0], tell.judged(thing)[0]) for thing in things], [('oChest', 'plainer'), ('oMovingFloor', 'another'), ('hole', 'harder')])
+        self.assertGreater(min(tell.judged(things[0])[1], tell.judged(things[2])[1]), tell.MUCH)  # haze fills the pit nearly up to the light of the floor
+        (far, statue), = tell.bright(glows, None, things[:1])
+        self.assertEqual(statue[1], (200, 24, 232, 64))
+        self.assertGreater(far, tell.GLOW)
+
+
+class CommandTests(unittest.TestCase):
+    """Everything that a document lets somebody type."""
+
+    def setUp(self):
+        shown = subprocess.run([sys.executable, '-B', str(beyond.SCENE), '--help'], capture_output=True, text=True, check=True).stdout
+        self.options = {*re.findall(r'(--[a-z]+)', shown)}
+
+    def test_commands_of_the_door(self):
+        found = commands('tools/beyond.py') + [('beyond.py', line.split()) for line in re.findall(r'^  ([a-z]+(?: \[?[\w:]+\]?)*?)  ', beyond.__doc__, re.M)]
+        parser, others = beyond.parser()
+        self.assertGreater(len(found), 30)
+        self.assertLessEqual({*others, *beyond.WORDS}, {given[0] for _, given in found if given})
+        for name, given in found:
+            if not given or given[0].isupper():
+                continue
+            with self.subTest(document=name, command=' '.join(given)):
+                if given[0] in beyond.WORDS:
+                    if given[0] in ('shot', 'film'):
+                        allowed = self.options | {'--before'}
+                        self.assertLessEqual({word for word in beyond.own(given) if word.startswith('--')}, allowed)
+                else:
+                    with contextlib.redirect_stderr(io.StringIO()) as wrong:
+                        try:
+                            parser.parse_args([word for word in given if not word.startswith('[')])
+                        except SystemExit:
+                            self.fail(wrong.getvalue())
+
+    def test_commands_of_the_stage(self):
+        known = {*re.findall(r'case "(\w+)": ', STAGE)}
+        scripts = '\n'.join(text(path) for folder in ('game', 'engine/tools/stage') for path in (ROOT / folder).rglob('*.gml'))
+        found = [(name, words[at + 1].split()) for name, words in commands('tools/beyond.py') for at, word in enumerate(words) if word == '--do']
+        found += [('GUIDE.md', match.split()) for match in re.findall(r'`(?:shot … )?--do "([^"]+)"', text(ROOT / 'docs/GUIDE.md'))]
+        self.assertGreater(len(found), 15)
+        for name, words in found:
+            with self.subTest(document=name, command=' '.join(words)):
+                self.assertRegex(words[0], r'^(\d+|STEP)$')
+                self.assertIn(words[1], known)
+                for thing in words[2:]:
+                    if re.match(r'o[A-Z]', thing):
+                        self.assertTrue((ROOT / 'game/objects' / thing).is_dir())
+                if words[1] in ('call', 'page'):
+                    self.assertRegex(scripts, rf'function {words[2]}\s*\(')
+
+    def test_other_programs(self):
+        for name, given in commands('build.py'):
+            for word in given:
+                with self.subTest(document=name, word=word):
+                    self.assertIn(word, text(ROOT / 'build.py'))
+
+    def test_tools_for_agents(self):
+        servers = json.loads(text(ROOT / '.mcp.json'))['mcpServers']
+        for name, server in servers.items():
+            with self.subTest(server=name):
+                self.assertTrue((ROOT / server['args'][0]).is_file())
+                self.assertIn(f"'{name}'", text(ROOT / server['args'][0]))
+        own = {name for work in (beyond_mcp.shot, beyond_mcp.gallery, beyond_mcp.world) for name in work.__code__.co_varnames}
+        for tool in beyond_mcp.TOOLS.values():
+            for name in tool.properties:
+                with self.subTest(property=name):
+                    self.assertTrue(name in own or f'--{name}' in self.options)
+
+
+class SkillTests(unittest.TestCase):
+    def test_skills_start_at_the_right_moment(self):
+        self.assertGreaterEqual(len(SKILLS), 3)
+        for skill in SKILLS:
+            with self.subTest(skill=skill.parent.name):
+                name, description = re.match(r'---\nname: (.*)\ndescription: (.*)\n---\n', text(skill)).groups()
+                self.assertEqual(name, skill.parent.name)
+                self.assertRegex(description, r'\bUse it\b')
+                self.assertLess(len(description), 600)
+
+    def test_skills_that_are_named_are_there(self):
+        known = {skill.parent.name for skill in SKILLS}
+        for path in DOCUMENTS:
+            for name in re.findall(r'\bskill `(\w+)`', text(path)):
+                with self.subTest(document=path.name, skill=name):
+                    self.assertIn(name, known)
+
+
+class CheckTests(unittest.TestCase):
+    def test_the_table_names_files_and_checks_that_exist(self):
+        known, table = files(), guide.checks()
+        self.assertGreater(len(table), 7)
+        for patterns, names, _ in table:
+            for pattern in patterns:
+                with self.subTest(pattern=pattern):
+                    self.assertTrue(any(changes.fnmatch.fnmatch(file, pattern) for file in known))
+            self.assertLessEqual({*names}, {*changes.CHECKS})
+        self.assertEqual({name for _, names, _ in table for name in names} | {'diff', 'python'}, {*changes.CHECKS})
+
+    def test_every_line_of_the_table_is_read(self):
+        lines = [line for line in guide.keys()['checks'][2].splitlines() if line.startswith('| `')]
+        self.assertEqual(len(lines), len(guide.checks()))
+
+    def test_what_a_change_needs(self):
+        for name, wanted in (('engine/view/water.cpp', 'diff clang python build tests strict same twice cost gallery'), ('engine/library/texts.cpp', 'diff clang python build tests strict same cases'),
+                             ('game/scripts/NovaHUD.gml', 'diff python build names same tour rules'), ('src/gml/render/hud.gml', 'diff python patch'), ('docs/GUIDE.md', 'diff python')):
+            with self.subTest(file=name):
+                self.assertEqual(changes.needed([name])[0], wanted.split())
+        self.assertEqual(changes.needed([]), ([], []))
+
+    def test_kinds_of_rooms_are_found_in_what_the_stage_says(self):
+        told = ', 0 start Castle_0 locked north, 3 dark, 12 gem pond dark hidden west'
+        self.assertEqual([(room, words.split()) for room, words in rooms.kinds_of(told)],
+                         [('0', ['start', 'Castle_0', 'locked', 'north']), ('3', ['dark']), ('12', ['gem', 'pond', 'dark', 'hidden', 'west'])])
+
+    def test_what_was_cut_off_is_not_kept_for_everybody(self):
+        whole, cut = 'floor 4: 20 of 20 rooms', 'floor 12: 9 of 64 rooms, exit 130'
+        self.assertEqual(rooms.unfinished([whole, cut, 'floor 9 did not begin, see log.txt']), [cut, 'floor 9 did not begin, see log.txt'])
+        with tempfile.TemporaryDirectory() as folder, patch.object(shared, 'shared', lambda: Path(folder)):
+            for text_of, kept in (('smallest 1 calls, 12.3 reads', False), ('smallest 12.3 reads\nlight 20.1 reads\nfull 40.2 reads', True)):
+                with patch.object(rooms, 'frame', lambda floor, tree: (text_of, 130)):
+                    Path(folder, 'build/cost').mkdir(parents=True, exist_ok=True)
+                    self.assertEqual(rooms.frame_before(3, Path(folder)), text_of)
+                    self.assertEqual(Path(folder, 'build/cost/3.txt').exists(), kept)
+
+    def test_reads_are_found_in_what_the_test_says(self):
+        said = ('smallest   704 calls, 14.5 targets, 12.3 reads for a pixel of the screen, never more than  15.6, 0.400 ms. A new room: 19.5 ms, at most 40.2\n'
+                'flat   197 calls, 11.6 reads for a pixel\nfull  43.7 reads')
+        self.assertEqual(rooms.reads_of(said), {'smallest': 12.3, 'full': 43.7})
+        self.assertEqual(rooms.rooms_of(said), {'smallest': 19.5})
+
+    def test_limits_of_the_cost(self):
+        numbers = list(map(str, rooms.LIMITS.values()))
+        self.assertEqual(re.findall(r'(\d+) in the', guide.keys()['cost'][2])[:3], numbers)
+        added = re.search(r'at most ([\d.]+) reads in the smallest quality, ([\d.]+) in the light and ([\d.]+) in the full one', guide.keys()['cost'][2])
+        self.assertEqual([*map(float, added.groups())], [*rooms.MORE.values()])
+        self.assertEqual(re.findall(r'\*\*The limits\*\* are (\d+) reads in the smallest quality, (\d+) in the light one and (\d+)', text(ROOT / 'engine/docs/VIEW.md')), [tuple(numbers)])
+
+    def test_strict_has_what_github_has(self):
+        ours, theirs = text(ROOT / 'tools/strict.Dockerfile'), text(ROOT / '.github/workflows/ci.yml')
+        installed = next(line for line in re.findall(r'apt-get install -y --no-install-recommends (.*)', theirs) if 'libsdl2-dev' in line).split()
+        self.assertLessEqual({*installed}, {*ours.split()})
+        self.assertIn('FROM ubuntu:' + re.search(r'engine:\n    runs-on: ubuntu-([\d.]+)', theirs)[1], ours)
+
+    def test_tests_that_need_more_are_named(self):
+        alone, with_game, others = changes.tests_there(['library', 'native_n'])
+        self.assertLessEqual({'native_names'}, {*alone})
+        self.assertEqual(with_game, ['library_files', 'library_system'])
+        self.assertIn('library_data', others)
+
+    def test_small_tests_are_found_by_themselves(self):
+        found = small_tests.programs()
+        self.assertLessEqual({'view_wind', 'core_zip'}, {*found})
+        self.assertLessEqual({*found}, {path.stem for path in (ROOT / 'engine/tests').glob('*.cpp')})
+        self.assertNotIn('view_frame', found)
+
+
+class ToolTests(unittest.TestCase):
+    def test_words_for_the_program_stay_with_it(self):
+        words = ['scene', '--size', '640x480', '--', '--touch', '3', '--before']
+        self.assertFalse(beyond.taken(words, '--before'))
+        self.assertEqual(beyond.taken(words, '--size', True), '640x480')
+        self.assertEqual(words, ['scene', '--', '--touch', '3', '--before'])
+        with patch.object(beyond, 'scene', return_value=(0, None)) as scene:
+            beyond.shot(['scene', '--', '--touch', '3'])
+        self.assertEqual(scene.call_args[0][0], ['scene', '--shots', '260', '--', '--touch', '3'])
+
+    def test_a_film_is_judged_by_its_steps(self):
+        size = films.WIDE * films.HIGH
+        frames = [bytes([number]) * size for number in range(20)]
+        self.assertEqual(films.judge(frames), ['20 pictures, 0 of them the same as the one before. They change by 1.00 of 255 from one to the next'])
+        jump = frames[:10] + [bytes([200 + number]) * size for number in range(10)]
+        self.assertIn('it changes suddenly at the steps 110. Is that meant?', films.judge(jump, first=100))
+        flicker = frames[:10] + [bytes([90]) * size] + frames[10:]
+        self.assertIn('one picture unlike those before and after it at the steps 120. That is a flicker', films.judge(flicker, first=100, every=2))
+        self.assertIn('1 of them the same', films.judge(frames[:5] + frames[4:])[0])
+        with self.assertRaises(films.NoPiece):
+            films.piece('10:20:30')
+
+    def test_clang_gets_the_flags_and_nothing_else(self):
+        words = 'ccache /usr/bin/c++ -DX="a b" -I/src -O2 -std=c++17 -MD -MT a.o -MF a.o.d -o a.o -c /src/view/a.cpp'.split(' ')
+        self.assertEqual(clang.flags(words), ['-DX="a', 'b"', '-I/src', '-O2', '-std=c++17'])
+
+    def test_a_header_is_read_with_a_source_that_has_it(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(clang, 'ROOT', Path(folder)), patch.object(clang, 'ENGINE', Path(folder, 'engine')):
+            view = Path(folder, 'engine/view')
+            view.mkdir(parents=True)
+            for name, code in {'a.h': '', 'a.cpp': '#include "view/a.h"', 'b.h': '', 'c.h': '#include "view/b.h"', 'd.cpp': '#include "view/c.h"', 'alone.h': ''}.items():
+                (view / name).write_text(code)
+            found = clang.readers([f'engine/view/{name}.h' for name in ('a', 'b', 'c', 'alone')], {'engine/view/a.cpp', 'engine/view/d.cpp'})
+        self.assertEqual(found, {'engine/view/a.h': 'engine/view/a.cpp', 'engine/view/b.h': 'engine/view/d.cpp', 'engine/view/c.h': 'engine/view/d.cpp'})
+
+    def test_a_name_in_a_class_that_hides_a_constant(self):
+        # The Clang of GitHub was asked about this text, too: it refuses the lines with NO.
+        parts = {'a.h': 'namespace beyond {\nconstexpr int kOne = 1, kTwo[] = {2, 3}, kThree = 3;\nenum { kFour, kFive = 5 };\n}\n', 'b.cpp': '''#include "view/a.h"
+namespace beyond {
+struct A { enum { kOne }; };  // NO
+struct B { enum Side : int { kLeft = 1, kTwo } side = kLeft; };  // NO
+struct C { struct D { enum { kFive }; }; };  // NO
+class E { static constexpr int kMine = 1; struct F { enum { kMine }; }; };  // NO
+struct G { enum class Kind { kOne }; static constexpr int kThree = 4; int at(int x) const { return x; } };
+struct H { enum { kLater }; };
+const char kLater = '{';
+namespace {
+struct I { enum { kOne }; };
+constexpr int kInner = 1;
+struct J { enum { kInner }; };  // NO
+}
+namespace other { struct K { enum { kThree }; }; }
+template <class T> struct L { enum { kThree }; };  // NO
+}
+'''}
+        with tempfile.TemporaryDirectory() as folder:
+            view = Path(folder, 'view')
+            view.mkdir()
+            for name, code in parts.items():
+                (view / name).write_text(code)
+            found = hidden.hidden(Path(folder))
+        self.assertEqual(sorted(int(line.split(':')[1]) for line in found), [number for number, line in enumerate(parts['b.cpp'].split('\n'), 1) if 'NO' in line])
+        self.assertTrue(any(line.startswith('engine/view/b.cpp:3: error: kOne hides the one of engine/view/a.h:2,') for line in found))
+
+    def test_places_for_heavy_work_are_shared(self):
+        inside, most, count = [], [], threading.Lock()
+
+        def work():
+            with shared.lock('try', 2, Path(folder)):
+                with count:
+                    inside.append(1)
+                    most.append(len(inside))
+                done.wait(0.05)
+                with count:
+                    inside.pop()
+
+        done = threading.Event()
+        with tempfile.TemporaryDirectory() as folder:
+            threads = [threading.Thread(target=work) for _ in range(6)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual((len(most), max(most)), (6, 2))
+
+
+class RepositoryTests(unittest.TestCase):
+    """Each of these gets a small repository of its own."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve() / 'clone'
+        self.root.mkdir()
+        self.git('init', '-q')
+        (self.root / '.gitignore').write_text('/build/\n/.build/\n__pycache__/\n')
+        (self.root / 'file').write_text('one')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'one')
+        self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+
+    def git(self, *words, tree=None):
+        call = ['git', '-C', str(tree or self.root), '-c', 'user.name=somebody', '-c', 'user.email=somebody', *words]
+        return subprocess.run(call, check=True, capture_output=True, text=True).stdout
+
+    def put(self, name, text=''):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+
+class BaseTests(RepositoryTests):
+    """With what a change is compared."""
+
+    def base(self, given=None):
+        with patch.object(changes, 'git', lambda *words: shared.git(*words, tree=self.root)):
+            return self.git('log', '-1', '--format=%s', changes.base(given)).strip()
+
+    def test_where_the_work_of_a_checkout_began(self):
+        self.assertEqual(self.base(), 'one')
+        self.git('config', 'beyond.common', 'look')
+        self.put('file', 'two')
+        self.git('commit', '-qam', 'two')
+        self.git('branch', 'look')
+        self.assertEqual(self.base(), 'one')  # on the common branch itself all of its work counts
+        self.put('new')
+        self.assertEqual(self.base(), 'two')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'three')
+        self.assertEqual([self.base(), self.base('origin/main'), self.base('HEAD')], ['two', 'one', 'three'])
+        with self.assertRaises(shared.Problem):
+            self.base('nobody')
+
+    def test_main_that_has_gone_on(self):
+        def behind():
+            with patch.object(changes, 'git', lambda *words: shared.git(*words, tree=self.root)):
+                return changes.behind(self.git('merge-base', 'HEAD', 'origin/main').strip())
+
+        look = self.git('branch', '--show-current').strip()
+        self.assertEqual(behind(), '')
+        self.put('file', 'two')
+        self.git('commit', '-qam', 'two')
+        self.assertEqual(behind(), '')
+        self.git('checkout', '-q', '-b', 'portion', 'origin/main')  # the same goes to main as a commit of its own
+        self.put('file', 'two')
+        self.git('commit', '-qam', 'portion')
+        self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        self.git('checkout', '-q', look)
+        self.assertIn('All of it has been here before', behind())
+        self.git('checkout', '-q', 'portion')
+        self.put('new', 'from somebody else')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'new')
+        self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        self.git('checkout', '-q', look)
+        self.assertIn('New of it here: new.', behind())
+        self.git('merge', '-qs', 'ours', 'origin/main')
+        self.assertEqual(behind(), '')
+
+
+class CleanTests(RepositoryTests):
+    """What a command makes again may go. Everything else stays, whatever it is."""
+
+    def test_only_what_can_be_made_again_goes(self):
+        for name in ('merged', 'changed', 'new', 'ahead', 'saves', 'notes', 'outer'):
+            self.git('worktree', 'add', '-q', '-b', name, str(self.root / '.build' / name))
+        self.git('worktree', 'add', '-q', '--detach', str(self.root / '.build/outer/build/inner'))
+        for name in ('merged/build/scenes/pots/log.txt', 'merged/tools/__pycache__/a.pyc', 'new/idea.md', 'saves/.build/savedata/save', 'notes/build/notes.md',
+                     'shared/before/abc/build/beyond', 'reference/walk.txt'):
+            self.put(f'.build/{name}')
+        self.put('.build/changed/file', 'two')
+        self.put('.build/ahead/file', 'two')
+        self.git('commit', '-qam', 'two', tree=self.root / '.build/ahead')
+        self.put('build/scenes/pots/log.txt')
+        self.put('build/notes.md')
+        shared_folder = self.root / '.build/shared'
+        with patch.object(clean, 'KEPT', 3600):
+            self.assertEqual(clean.look(self.root, shared_folder)[0], [])
+        with patch.object(clean, 'KEPT', -1):
+            goes, stays = clean.look(self.root, shared_folder)
+        self.assertEqual({folder.name for folder, *_ in goes}, {'merged', 'inner', 'pots', 'abc'})
+        reasons = {folder.name: why for folder, why in stays}
+        self.assertEqual({*reasons}, {'changed', 'new', 'ahead', 'saves', 'notes', 'outer', 'reference'})
+        self.assertEqual([reasons[name] for name in ('changed', 'new', 'saves', 'notes')], [f'only there: {name}' for name in ('file', 'idea.md', '.build/', 'build/notes.md')])
+        for folder, _, is_checkout, branch in goes:
+            self.assertEqual(clean.remove(folder, is_checkout, branch, self.root), '')
+            self.assertFalse(folder.exists())
+        self.assertNotIn('merged', self.git('branch'))
+        self.assertTrue((self.root / 'build/notes.md').exists())
+        # Git refuses what this would have overlooked.
+        self.assertTrue(clean.remove(self.root / '.build/new', True, 'new', self.root))
+        self.assertTrue((self.root / '.build/new/idea.md').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
