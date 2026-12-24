@@ -11,13 +11,15 @@ Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.pn
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, walls, beside OBJECT [DX DY],
   face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY],
-  doors [STATUS], dress a|b|large|column|light|off|curtain… (things on every wall), tiles LEFT TOP COLUMNS ROWS,
+  doors [STATUS], leave [STEPS] (through a door, after so many before it), dress a|b|large|column|light|off|curtain… (things on every wall),
+  tiles LEFT TOP COLUMNS ROWS,
   clear, safe (Link keeps his hearts), bare (no status display), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right."""
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -99,6 +101,15 @@ def film(call, size, every, folder):
         return game.returncode, log.read().decode(errors='replace')
 
 
+def add_sound(folder, first, last):
+    """What was heard from step `first` on, to the film of these steps."""
+    silent = (folder / 'film.mp4').rename(folder / 'silent.mp4')
+    subprocess.run(['nice', 'ffmpeg', '-loglevel', 'error', '-y', '-i', str(silent), '-ss', f'{first / 60:.4f}', '-t', f'{(last - first) / 60:.4f}', '-f', 's16le', '-ar', '48000', '-ac', '2',
+                    '-i', str(folder / 'film.pcm'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(folder / 'film.mp4')], check=True)
+    silent.unlink()
+    (folder / 'film.pcm').unlink()
+
+
 def play(given, folder):
     commands = [f'2 play {given.character}'] if not given.raw else []
     if given.at:
@@ -116,8 +127,12 @@ def play(given, folder):
     if given.saves:
         shutil.copytree(given.saves, saves, dirs_exist_ok=True)
     (saves / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
-    if not (saves / 'options.ini').exists():
-        (saves / 'options.ini').write_text(options(given.quality, given.blur))
+    settings = saves / 'options.ini'
+    if not settings.exists():
+        settings.write_text(options(given.quality, given.blur))
+    is_heard = given.film and given.sound
+    if is_heard:
+        settings.write_text(re.sub(r'(MusicVol|SFXVol)="[^"]*"', r'\1="1"', settings.read_text()))
     steps = given.steps or max([*shots, *(int(command.split()[0]) for command in commands)]) + 2
     call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
             '--seed', str(given.seed), '--screen', given.size, '--steps', str(steps), *given.more]
@@ -129,7 +144,10 @@ def play(given, folder):
     start = time.monotonic()
     call = ['timeout', str(given.limit), 'nice', *call]
     if shots and given.film:
-        code, text = film([*call, '--film', f'{first}:{shots[-1]}:{every}', '-', str(given.data)], given.size, every, folder)
+        track = ['--film-sound', str(folder / 'film.pcm')] if is_heard else []
+        code, text = film([*call, *track, '--film', f'{first}:{shots[-1]}:{every}', '-', str(given.data)], given.size, every, folder)
+        if is_heard and code == 0:
+            add_sound(folder, first, last)
     else:
         done = subprocess.run([*call, str(given.data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         code, text = done.returncode, done.stdout
@@ -163,6 +181,7 @@ def main():
     parser.add_argument('--input', default='')
     parser.add_argument('--shots', default='')
     parser.add_argument('--film', default='', help='FROM:TO or FROM:TO:EVERY')
+    parser.add_argument('--sound', action='store_true', help='with what is heard in the film')
     parser.add_argument('--steps', type=int, default=0)
     parser.add_argument('--seed', type=int, default=6)
     parser.add_argument('--character', type=int, default=0, help='0 to 8')
@@ -202,7 +221,7 @@ def main():
         folder.rename(before)
         for key, value in last.items():
             setattr(given, key, value)
-    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'more')}
+    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'sound', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'more')}
     code = play(given, folder)
     (folder / 'scene.json').write_text(json.dumps(keep))
     if given.again and (before / 'sheet.png').exists() and (folder / 'sheet.png').exists():

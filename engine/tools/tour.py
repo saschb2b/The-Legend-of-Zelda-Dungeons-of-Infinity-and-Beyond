@@ -13,6 +13,7 @@ tour.py --list                  the walks and their pictures
 A walk is a line of words, one after the other:
   A B X Y L R START SELECT STATUS up down left right   presses a button. down*3 presses it three times, down~40 holds it for 40 steps,
                                                        A&down presses both at once
+  TAP           a finger on the picture, where no button is. A gamepad presses A
   +40           waits so many steps
   @name         takes a picture, when everything has come to rest
   =text_here    the stage has to answer with this text (see State in stage/Create_0.gml). An underscore stands for a space
@@ -36,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'engine/tools'))
 from scene import film, options, sheet  # noqa: E402
 
-BUTTONS = {'B': 0, 'A': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15}
+BUTTONS = {'B': 0, 'A': 1, 'TAP': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15}
 MENU = ('2 menu', 60)  # the first command, and when the player begins to press buttons
 
 
@@ -83,7 +84,8 @@ WALKS = {
     'dissolve': ('book', MENU, 'down A =menu_setup_row_3 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_3 @gone'),
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
     'title': ('book', ('1 state', 100), '''
-        =Room A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =Room +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again'''),
+        =Room A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =Room +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again
+        B +20 =menu_home B +4 =Room +20 TAP +4 =menu_home_row_0'''),
     # From the title into a new adventure, through its pages and back. For a film: tour.py way --film
     'way': (None, ('1 state', 100), '''
         < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
@@ -291,6 +293,7 @@ def fingers(given, folder):
         left, top = (width - high * 4 / 3) / 2, (height - high - buttons) / 2
     x, y, wide = places.pop('pad')
     places |= {'up': (x, y - wide * 0.3), 'down': (x, y + wide * 0.3), 'left': (x - wide * 0.3, y), 'right': (x + wide * 0.3, y)}
+    places['TAP'] = (width / 2 - left, height / 3 - top)
     return {name: (round(left + place[0]), round(top + place[1])) for name, place in places.items()}
 
 
