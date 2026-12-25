@@ -35,7 +35,7 @@ var i = 0
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "The older you get, the better you were.";
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "Some days you are the pigeon, some days you are the statue. Today, bring an umbrella.";
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "A wise person never tries to get even. A wise person gets odder.";
-global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "Catch on fire with enthusiasm and people will come from miles to watch you burn.";
+global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "Catch on fire with enthusiasm and people will come for miles to watch you burn.";
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "To truly find yourself you should play hide and seek alone.";
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "Two days from now, tomorrow will be yesterday.";
 global.Dialogue_Prisoner[Prisoner.FortuneTeller][i++] = "You will soon have an out-of-money experience.";
@@ -88,7 +88,7 @@ global.Dialogue_Prisoner[Prisoner.Justin][1] = "I hid many secrets in the rebel 
 global.Dialogue_Prisoner[Prisoner.Justin][2] = "It’s dangerous to go alone, take this!"
 
 global.Dialogue_Prisoner[Prisoner.WetBandits][0] = "Marv, you did it again didn't you?\\You left the water running.\\What's wrong with you, I told you\\not to do it!\\\\\\(Marv) Harry, it's our calling card!\\All the great ones leave their\\mark. We're the wet bandits!\\(Harry) You're sick, Marv."
-global.Dialogue_Prisoner[Prisoner.WetBandits][1] = "What are you starring at, kid? I'll snap off your cajones and boil them in motor oil!"
+global.Dialogue_Prisoner[Prisoner.WetBandits][1] = "What are you staring at, kid? I'll snap off your cojones and boil them in motor oil!"
 global.Dialogue_Prisoner[Prisoner.WetBandits][2] = "Yeah kid, I'm gonna smash your face with an iron, and shove a nail through your foot!"
 
 global.Dialogue_Prisoner_LetterIntro = "Hello young lad, my name is Pezo, could I ask you for a favor?"

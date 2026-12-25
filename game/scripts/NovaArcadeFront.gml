@@ -228,7 +228,7 @@ function NovaArcadeFront_DrawPanel(front) {
         case "cards":
             for (var i = 0; i < 5; i++) {
                 var held = NovaArcadeFront_Follow("held" + string(i), machine.HeldCards[i], 0.5);
-                NovaArcadeFront_DrawButton(front, front.middle + ((26.5 + 37 * i) / 100 - 1) * front.wide, front.panel + 8.5, 5.4, #FFC838, 0.05 + 0.75 * held, held);
+                NovaArcadeFront_DrawButton(front, front.middle + ((26.5 + 37 * i) / 100 - 1) * front.wide, front.panel + 6.5, 5.4, #FFC838, 0.05 + 0.75 * held, held);
             }
             NovaArcadeFront_DrawButton(front, left + 14, row + 5, 5, #40D8F0, 0.12, NovaArcadeFront_Follow("bets", input_check("item"), 0.7));
             NovaArcadeFront_DrawButton(front, left + 32, row + 5, 7, look.button, machine.GameReady ? 0.12 + 0.35 * beat : 0.04, NovaArcadeFront_Follow("deals", input_check("sword"), 0.7));

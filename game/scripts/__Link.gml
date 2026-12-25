@@ -1609,6 +1609,13 @@ function Interact(_Look = false){
 	}
 
 
+	//Rod charger, it listens to the button by itself
+	if(_Look){
+		with(oRodCharger){
+			if(RodInserted && Inventory_EquipedItem.Amount < global.MaxRodCharge[RodIndex]) return "CHARGE";
+		}
+	}
+
 	//Sign
 	if(Facing == UP){
 		var SignInst = instance_position(x, bbox_top - 3, oSign);
@@ -1723,7 +1730,7 @@ function Interact(_Look = false){
 		case DOWN: var DeadGuyInst = instance_position(x, bbox_bottom + 3, oDeadHungryGuy); break
 	}
 	if(DeadGuyInst != noone){
-		if(_Look) return "TALK";
+		if(_Look) return (DeadGuyInst.object_index == oDeadGuy ? "SEARCH" : "TALK");
 		DeadGuyInst.DB_Init = true;
 		exit;
 	}
@@ -1968,6 +1975,7 @@ function CheckEnemies(){
 	}
 	if(Inst != noone){
 		if(EnemyCanHurtLink(Inst)){
+			NovaTell_Hurt(Inst.object_index);
 			switch(Inst.object_index){
 				case oEnemy_RollingSpike:
 					LinkHit(point_direction(Inst.x, Inst.y, Inst.x + Inst.vx, Inst.y + Inst.vy), 1.75, 12, Inst.Attack);
@@ -2009,6 +2017,7 @@ function CheckEnemies(){
 	if(Inst != noone){
 
 		if(Inst.FloorLevel == FloorLevel && (Inst.CanHurtLinkWhenSoldierHurt || EnemyCanHurtLink(Inst.SoldierInst))){
+			NovaTell_Hurt(Inst.SoldierInst.object_index);
 			switch(Inst.object_index){
 				default: var _Dir = point_direction(Inst.x, Inst.y, x, y); break;
 				case oSoldierWeapon_Mace: _Dir = AngleCheck(Inst.SpinAngle + 90); break;
@@ -2036,6 +2045,7 @@ function CheckEnemies(){
 						break;
 				}
 			}else{
+				NovaTell_Hurt(Inst.object_index);
 				LinkHit(point_direction(Inst.x, Inst.y, x, y), Inst.HitV, Inst.HitTime, Inst.Damage);
 			}
 
@@ -2071,6 +2081,7 @@ function ShockLink(_EnemyInst, _ShowSword = false){
 		ShockEnemyY = _EnemyInst.y;
 		ShockEnemyAttack = _EnemyInst.Attack;
 		ShockDrawSword = _ShowSword;
+		NovaTell_Hurt(_EnemyInst.object_index);
 
 	}
 
@@ -2118,6 +2129,7 @@ function CheckSpikes(){
 
 	var SpikeBlockInst = instance_place(x + vx, y + vy, oSpikeBlock);
 	if(SpikeBlockInst != noone){
+		NovaTell_Hurt("spike-block");
 		LinkHit(point_direction(SpikeBlockInst.x + 8, SpikeBlockInst.y + 8, x, y), CarryingSpeed, 12, SpikeBlockInst.Damage);
 		exit;
 	}
@@ -2126,6 +2138,7 @@ function CheckSpikes(){
 
 
 	if(OnSpikeTile(GetFloorLevelTMID("Tiles_Floor", x, y), x, y)){
+		NovaTell_Hurt("spikes");
 		LinkHit(0, 0, 1, 1.5);
 	}
 

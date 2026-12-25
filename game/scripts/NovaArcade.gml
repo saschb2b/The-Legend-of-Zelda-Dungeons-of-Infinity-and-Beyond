@@ -162,12 +162,13 @@ function NovaArcade_DrawFrame(layout) {
 
 function NovaArcade_Prompts(layout) {
     if (instance_exists(oDialogueBox)) return;
+    if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need(["action", "sword", "item", "inventory", "menu_access"]); // STATUS shows nothing there
     var close = {binding: NovaBinding(NovaVerb_Back), label: "CLOSE"};
     var prompts = [];
     with (oArcade_Mothula) {
         if (State == ArcadeState.UnUsed) continue;
         if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
-            array_push(prompts, {binding: NovaPage_Binding("nova_bag_previous"), binding2: NovaPage_Binding("nova_bag_next"), label: "BET"});
+            array_push(prompts, {binding: NovaPage_Binding("nova_bag_next"), label: "BET"});
             array_push(prompts, {binding: NovaBinding(NovaVerb_Confirm), label: "SPIN"});
         }
         array_push(prompts, close);
@@ -196,7 +197,7 @@ function NovaArcade_AddPrompts(prompts) {
     var leave = {binding: NovaDirectionBinding("down"), label: "LEAVE"};
     with (oArcade_Poker) {
         if (State == ArcadeState.GameStarted && GameState == PokerState.Hold) {
-            array_push(prompts, {binding: NovaDirectionBinding("left"), binding2: NovaDirectionBinding("right"), label: "CARD"}, {binding: NovaBinding("action"), label: "HOLD"});
+            array_push(prompts, {binding: NovaBinding("action"), label: "HOLD"});
             if (GameReady) array_push(prompts, {binding: sword, label: "DEAL"});
         } else if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
             array_push(prompts, {binding: NovaBinding("item"), label: "BET"}, {binding: sword, label: "DEAL"}, leave);
@@ -206,9 +207,7 @@ function NovaArcade_AddPrompts(prompts) {
         var jumps = object_index == oArcade_Pitfall;
         switch (State) {
             case ArcadeState.AttractScreen:
-                array_push(prompts, {binding: sword, label: "INSERT RUPEE"});
-                if (Credits > 0) array_push(prompts, {binding: NovaBinding("inventory"), label: "START"});
-                array_push(prompts, leave);
+                array_push(prompts, Credits > 0 ? {binding: NovaBinding("inventory"), label: "START"} : {binding: sword, label: "INSERT"}, leave);
                 break;
             case ArcadeState.GameStarted:
                 array_push(prompts, {binding: sword, label: jumps ? "JUMP" : "SHOOT"}, {binding: NovaBinding("menu_access"), label: "QUIT"});

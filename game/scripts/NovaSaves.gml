@@ -7,8 +7,8 @@ function NovaSave_Summary(player) {
     if (user.Name == "" || !is_struct(user.SaveData)) return summary;
     var save = user.SaveData;
     summary.saved = true;
-    summary.floor = max(0, floor(save[$ "Level"] ?? 0));
-    summary.time = save[$ "TimePlayed"] ?? 0;
+    summary.floor = NovaShape_IsNumber(save[$ "Level"]) ? max(0, floor(save.Level)) : 0;
+    summary.time = NovaShape_IsNumber(save[$ "TimePlayed"]) ? save.TimePlayed : 0;
     if (!NovaSave_Complete(save)) return summary;
     summary.character = clamp(floor(save.LinkCharacterIndex), 0, LinkCharacters - 1);
     summary.bosses = save.BossesDefeated;
@@ -21,9 +21,11 @@ function NovaSave_Summary(player) {
     return summary;
 }
 
-// A run without its bags cannot be continued, for example an old one that could not be converted
+// Whether this version can go on with it. What is in the file has been looked at once (NovaRepair), because the menus ask in every picture
 function NovaSave_Complete(save) {
-    return is_struct(save.Inventory) && is_array(save.ItemData);
+    if (!is_struct(save) || !is_struct(save[$ "Inventory"]) || !is_array(save[$ "ItemData"])) return false;
+    for (var i = 0; i < array_length(global.NovaStrangeRuns); i++) if (global.NovaStrangeRuns[i] == save) return false;
+    return true;
 }
 
 function NovaPlayer_Stat(player, stat) {

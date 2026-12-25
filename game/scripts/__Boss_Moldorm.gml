@@ -12,6 +12,7 @@ function Moldorm_CheckLinkHit(){
 	var _LinkInst = instance_place(x, y, oLink);
 	if(_LinkInst != noone){
 		with(oLink){
+			NovaTell_Hurt(oBoss_Moldorm);
 			LinkHit(point_direction(other.x, other.y, x, y), 2, 12, 2.75);
 		}
 	}

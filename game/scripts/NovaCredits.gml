@@ -48,9 +48,10 @@ function NovaCredits_Draw() {
 
     var middle = menu.bottom - 11;
     var previous = NovaPage_Binding("nova_bag_previous");
-    NovaUI_Glyph(previous, 200 - 24 - NovaUI_GlyphWidth(previous, 15), middle, 15, CreditPage > 0 ? 1 : 0.35);
+    NovaUI_Glyph(previous, 200 - 24 - NovaUI_GlyphWidth(previous, NovaHint_Size()), middle, NovaHint_Size(), CreditPage > 0 ? 1 : 0.35);
     NovaUI_Text(200, middle - 7, string(CreditPage + 1) + " / " + string(NovaCredits_Pages()), 0.9, NovaQuiet, 0.5);
-    NovaUI_Glyph(NovaPage_Binding("nova_bag_next"), 224, middle, 15, CreditPage < NovaCredits_Pages() - 1 ? 1 : 0.35);
+    NovaUI_Glyph(NovaPage_Binding("nova_bag_next"), 224, middle, NovaHint_Size(), CreditPage < NovaCredits_Pages() - 1 ? 1 : 0.35);
+    NovaTap_Turn(200 - 24 - NovaHint_Size(), 224, middle);
     NovaMenu_Hints([]);
 }
 

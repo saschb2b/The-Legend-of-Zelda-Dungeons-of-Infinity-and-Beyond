@@ -2,30 +2,24 @@
 
 ErrorMsgInst = noone;
 
-var _CreateNewFile = false;
-if(file_exists(USERSFILE)){
+NovaUsers_FindInterrupted();
 
-	var Buffer = xzip_read(USERSFILE, XZIPFILE_USERS);
-	if(Buffer == -1){
+var _CreateNewFile = !file_exists(USERSFILE);
+if(!_CreateNewFile){
+
+	global.Users = NovaUsers_Read();
+
+	if(!is_array(global.Users)){
 
 		ErrorMsgInst = MsgBox("The file with your players could not be read. A new one was made.",,,,80);
 
+		//somebody may still save it, a new one would take its place
+		if(file_exists("Users_Unreadable")) file_delete("Users_Unreadable");
+		file_copy(USERSFILE, "Users_Unreadable");
+
 		_CreateNewFile = true;
 
-	}else{
-		var JSONStr = buffer_read(Buffer, buffer_string);
-		buffer_delete(Buffer);
-
-		global.Users = json_parse(JSONStr);
-
-		for(var i = 0; i < array_length(global.Users); i++) User_AddMissing(global.Users[i]);
-
-		NovaConvert_Users();
 	}
-
-}else{
-
-	_CreateNewFile = true;
 
 }
 
@@ -39,11 +33,7 @@ if(_CreateNewFile){
 
 	xzip_create(USERSFILE, XZIPFILE_USERS);
 
-	HighScores = array_create(8);
-	HighScores[ArcadeGame.Pitfall] = 5000;
-	HighScores[ArcadeGame.Zerberk] = 3000;
-	HighScores[ArcadeGame.SporkInvaders] = 100;
-	var _Buffer = EncodeDataToBuffer(HighScores);
+	var _Buffer = EncodeDataToBuffer(NovaScores_Fresh());
 	xzip_write(USERSFILE, _Buffer, XZIPFILE_ARCADES);
 	buffer_delete(_Buffer);
 

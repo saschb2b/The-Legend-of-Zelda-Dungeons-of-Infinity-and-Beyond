@@ -51,20 +51,9 @@ if(Status == ChessStatus.Playing){
 
 		case Player.Human:
 
-			if(input_check_pressed("left")){
-				SelectionX--;
-				if(SelectionX < 0) SelectionX += 8;
-			}
-			if(input_check_pressed("right")){
-				SelectionX = (SelectionX + 1) mod 8;
-			}
-			if(input_check_pressed("up")){
-				SelectionY--;
-				if(SelectionY < 0) SelectionY += 8;
-			}
-			if(input_check_pressed("down")){
-				SelectionY = (SelectionY + 1) mod 8;
-			}
+			var _Way = NovaWay(true);
+			SelectionX = (SelectionX + _Way.x + 8) mod 8;
+			SelectionY = (SelectionY + _Way.y + 8) mod 8;
 
 			if(input_check_pressed("action") || input_check_pressed("sword")){
 

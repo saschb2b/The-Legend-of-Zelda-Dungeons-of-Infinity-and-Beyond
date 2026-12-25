@@ -4,7 +4,7 @@
 //   NovaUI_Text(x, y, text, size, colour, align, alpha)       one line. align: 0 left of it, 0.5 in its middle, 1 right. Answers where it ends
 //   NovaUI_Paragraph(x, y, text, width, size, colour, …)      several lines, answers their height
 //   NovaUI_Heading(x, y, text, size, align, alpha)            a title or the name of a place
-//   NovaUI_Hint(x, y, binding, label), NovaUI_Hints(…)        what a button does
+//   NovaUI_Glyph(binding, x, y, size)                         the picture of a button or a key. What it does: NovaHints.gml
 //
 // In a text {word} stands in the colour of key words, and {@action} is the button of a verb: "Press {@action} to lift the {pot}".
 // y is the top of a line of 16 units: capitals begin 2 units below it and are 11 high, times the size.
@@ -201,56 +201,86 @@ function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = No
     return pen + 10 * scale;
 }
 
-// ---- Buttons and what they do
+// ---- Buttons
 
 function NovaUI_GlyphWidth(binding, size) {
-    return NovaGlyph(binding) >= 0 ? size : max(size, NovaUI_TextWidth(NovaKeyLabel(binding), size / 20) + size * 0.5);
+    if (NovaGlyph(binding) >= 0) return size * min(NovaUI_GlyphScale(NovaGlyph(binding)), 1.1875);
+    var letters = NovaUI_KeyPixels(size) / global.NovaUI.pixels;
+    return max(size, NovaUI_TextWidth(NovaKeyLabel(binding), letters) + 5 * letters + size / 4);
+}
+
+// How much larger than the others a picture of a button is drawn. Wide buttons are low in Kenney's pictures, and nobody could read the small
+// letters on them. So these take 120 of the 128 pixels that a picture has, with 16 beside them as the others have
+function NovaUI_GlyphScale(frame) {
+    switch (frame) {
+        case 24: case 25: case 36: case 37: case 70: case 71: return 1.25; // LB, RB, and the arrows in the middle of an older controller
+        case 62: case 63: return 1.5; // the two in the middle of a Steam Deck
+    }
+    return 1;
+}
+
+// Whole pixels of the screen for one of a letter on a key
+function NovaUI_KeyPixels(size) { return max(1, round(size * global.NovaUI.pixels / 21)); }
+
+// A cap as white as the pictures of the other buttons, with a lower edge that lies in the shade
+function NovaUI_DrawKey(binding, x, y, size, width, alpha) {
+    var ui = global.NovaUI;
+    var letters = NovaUI_KeyPixels(size) / ui.pixels;
+    var edge = size / 8;
+    var top = y - 7.5 * letters;
+    var ink = ui.ink;
+    var colour = ink == undefined ? c_white : ink.colour;
+    NovaUI_Fill(x + edge, top, width - 2 * edge, 16 * letters, merge_color(colour, c_black, 0.4), alpha, 2 * letters);
+    NovaUI_Fill(x + edge, top, width - 2 * edge, 15 * letters, colour, alpha, 2 * letters);
+    ui.ink = {colour: colour, edge: 0};
+    NovaUI_Text(x + width / 2, top, NovaKeyLabel(binding), letters, ink == undefined ? NovaInk : #E6D2A6, 0.5, alpha);
+    ui.ink = ink;
+}
+
+// What one sees of a button, for pictures that are painted again only when something on them changes
+function NovaUI_GlyphKey(binding) {
+    var frame = NovaGlyph(binding);
+    return frame < 0 ? NovaKeyLabel(binding) : "picture " + string(frame);
 }
 
 // The picture of a button, or a key with its name. y is its middle
-function NovaUI_Glyph(binding, x, y, size, alpha = 1) {
+function NovaUI_Glyph(binding, x, y, size, alpha = 1, pressed = undefined) {
     var ui = global.NovaUI;
     var frame = NovaGlyph(binding);
     var width = NovaUI_GlyphWidth(binding, size);
     if (frame >= 0) {
-        x = NovaUI_SnapX(x);
-        var top = NovaUI_SnapY(y - size / 2);
-        var texture = sprite_get_texture(sNovaButtons, frame);
-        var step = 128 / (size * ui.pixels) / 4;
-        shader_set(shd_NovaGlyph);
-        shader_set_uniform_f(ui.glyph_step, step * texture_get_texel_width(texture), step * texture_get_texel_height(texture));
-        draw_sprite_stretched_ext(sNovaButtons, frame, x, top, size, size, ui.ink == undefined ? c_white : ui.ink.colour, alpha * ui.alpha);
-        shader_reset();
-    } else {
-        NovaUI_Glass(NovaGlass.Button, x, y - size * 0.4, width, size * 0.8, alpha);
-        NovaUI_Text(x + width / 2 + 0.5, y - size * 0.375, NovaKeyLabel(binding), size / 20, NovaCream, 0.5, alpha);
-    }
+        var extent = size * NovaUI_GlyphScale(frame);
+        NovaUI_ButtonPicture(frame, NovaUI_SnapX(x + (width - extent) / 2) + extent / 2, NovaUI_SnapY(y - extent / 2) + extent / 2, extent,
+            ui.ink == undefined ? c_white : ui.ink.colour, alpha, pressed);
+    } else NovaUI_DrawKey(binding, x, y, size, width, alpha);
     return width;
 }
 
-// The label comes first, then its buttons, as everywhere in our pages. y is the middle of the row. Answers the width
-function NovaUI_HintWidth(prompt, label, size) {
-    var width = NovaUI_GlyphWidth(prompt.binding, 16 * size);
-    if (variable_struct_exists(prompt, "binding2")) width += 2 * size + NovaUI_GlyphWidth(prompt.binding2, 16 * size);
-    return width + (label == "" ? 0 : NovaUI_TextWidth(label, size) + 3 * size);
+// One of the pictures of buttons around its middle, `pressed` or not (NovaUI_DrawGlyph)
+function NovaUI_ButtonPicture(frame, x, y, size, colour, alpha, pressed = undefined) {
+    var ui = global.NovaUI;
+    var texture = sprite_get_texture(sNovaButtons, frame);
+    var step = 128 / (size * ui.pixels) / 4;
+    shader_set(shd_NovaGlyph);
+    shader_set_uniform_f(ui.glyph_step, step * texture_get_texel_width(texture), step * texture_get_texel_height(texture));
+    NovaUI_DrawGlyph(frame, x - size / 2, y - size / 2, size, colour, alpha * ui.alpha, pressed);
+    shader_reset();
 }
 
-function NovaUI_Hint(x, y, prompt, size = 0.95, alpha = 1) {
-    if (prompt.label != "") x = NovaUI_Text(x, y - 7.5 * size, prompt.label, size, NovaCream, 0, alpha) + 3 * size;
-    x += NovaUI_Glyph(prompt.binding, x, y, 16 * size, alpha);
-    if (variable_struct_exists(prompt, "binding2")) NovaUI_Glyph(prompt.binding2, x + 2 * size, y, 16 * size, alpha);
-}
-
-// Several of them, {binding, label} with an optional binding2 and reserve (the longest label it can have), ending at `right`
-function NovaUI_Hints(prompts, right, y, size = 0.95, available = 10000, gap = 9, alpha = 1) {
-    var total = max(0, array_length(prompts) - 1) * gap;
-    for (var i = 0; i < array_length(prompts); i++) total += NovaUI_HintWidth(prompts[i], prompts[i][$ "reserve"] ?? prompts[i].label, size);
-    var fit = min(1, available / max(1, total));
-    var x = right;
-    for (var i = array_length(prompts) - 1; i >= 0; i--) {
-        var prompt = prompts[i];
-        NovaUI_Hint(x - NovaUI_HintWidth(prompt, prompt.label, size * fit), y, prompt, size * fit, alpha);
-        x -= NovaUI_HintWidth(prompt, prompt[$ "reserve"] ?? prompt.label, size * fit) + gap * fit;
+// From (x, y) on. Where a click on a stick has no name, `pressed` says whether the stick is down now. The picture of the click has an arrow above, that
+// of the way down has it below, and the stick is the same: half of one and half of the other are a stick that nobody touches
+function NovaUI_DrawGlyph(frame, x, y, extent, colour, alpha, pressed = undefined) {
+    var way_down = frame == 9 ? 18 : (frame == 10 ? 22 : -1);
+    if (pressed == undefined || way_down < 0) {
+        draw_sprite_stretched_ext(sNovaButtons, frame, x, y, extent, extent, colour, alpha);
+        return;
     }
-    return x;
+    var scale = extent / 128;
+    if (pressed) {
+        // Its foot ends in row 112 and stays there
+        draw_sprite_part_ext(sNovaButtons, frame, 0, 0, 128, 104, x, y + 8 * scale, scale, scale, colour, alpha);
+        return;
+    }
+    draw_sprite_part_ext(sNovaButtons, way_down, 0, 0, 128, 52, x, y, scale, scale, colour, alpha);
+    draw_sprite_part_ext(sNovaButtons, frame, 0, 52, 128, 76, x, y + 52 * scale, scale, scale, colour, alpha);
 }

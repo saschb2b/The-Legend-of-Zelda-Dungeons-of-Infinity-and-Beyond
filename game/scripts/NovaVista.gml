@@ -2,9 +2,9 @@
 // program draws it with the HD-2D view and has functions of its own with these names. Without that there is nothing to see.
 //
 // Between its first and its last picture:
-//   NovaVista_OpenFor(unseen, w, h)  in a Pre-Draw event, before every picture: it gets the size of the window, and makes a part of what is
-//                                 still missing. The game will show its rooms w and h large. Only while nobody sees it may it change to what suits the computer. Gives whether it is
-//                                 there: that takes the program a while
+//   NovaVista_OpenFor(w, h)       in a Pre-Draw event, before every picture: it gets the size of the window, and makes a part of what is
+//                                 still missing. The game will show its rooms w and h large. Gives whether it is there: that takes the program a while,
+//                                 which also finds out then what suits the computer
 //   NovaVista_OpenWall(open)      whether there is a hole in the castle's wall already. _IsWallOpen() says it. It takes some pictures until one
 //                                 sees that, and as long as _HasPicture() says so the last one can still be shown
 //   NovaVista_Begin, _Hero        around the hero's picture, then where he is, in the room of the game
@@ -17,7 +17,7 @@
 //   NovaVista_Show(x, y, w, h)    in a Draw event
 //   NovaVista_Expect(w, h, long)  a new adventure begins at this place. Makes a part of what the game's first picture there needs, which it shows so
 //                                 large, for about so many milliseconds. Gives whether something is missing
-function NovaVista_OpenFor(unseen, W, H){ return true; }
+function NovaVista_OpenFor(W, H){ return true; }
 function NovaVista_Close(){}
 function NovaVista_OpenWall(open){}
 function NovaVista_IsWallOpen(){ return false; }
@@ -28,9 +28,9 @@ function NovaVista_Draw(view){}
 function NovaVista_Show(X, Y, W, H){}
 function NovaVista_Expect(W, H, Long){ return false; }
 
-function NovaVista_Open(unseen) {
+function NovaVista_Open() {
     var shown = NovaWorldRect(window_get_width(), window_get_height());
-    return NovaVista_OpenFor(unseen, shown.w, shown.h);
+    return NovaVista_OpenFor(shown.w, shown.h);
 }
 
 // For every picture in which not much moves. Then the flight into the game never has to wait. In the dark there is more time

@@ -1,4 +1,4 @@
-if(global.Level.Index == DungeonLevel.Start){
+if(global.Level.Index == DungeonLevel.Start && instance_exists(oIntro)){
 	MainAlpha = NovaHD_On() ? NovaHUD_Opens() : 1 - oIntro.DarkScreenAlpha;
 }
 

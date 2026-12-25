@@ -170,7 +170,7 @@ function NovaFlight_DrawPlace() {
     if (surface_exists(flight.picture) && (surface_get_width(flight.picture) != width || surface_get_height(flight.picture) != height)) surface_free(flight.picture);
     // The camera and the hero have arrived. All that still moves goes on in the game's picture: two such views at once are too much for a handheld
     if (global.NovaHDView && surface_exists(flight.picture)) return;
-    if (!NovaVista_Open(false)) return;
+    if (!NovaVista_Open()) return;
     NovaVista_DrawHero(is_new ? NovaVista_HeroX : oLink.x, y, walks ? flight.walked : -1, flight.who);
     NovaVista_Draw(view);
     if (flight.left > flight.fades + 1) {

@@ -114,6 +114,27 @@ function NovaData_Rooms() {
     SetPropertyValue(houses[8].Objs[14].properties, "Text", @"\Book of Gems\\There are 10 known gem types,\here's a list ordered from least\valuable to most valuable:\Quartz (Pink)\Topaz (Orange)\Turquoise (Cyan)\Citrine (Yellow)\Amethyst (Purple)\Jade (Green)\Diamond (Silver)\Ruby (Red)\Sapphire (Blue)\Opal (Black)\Find one of Zora's ponds to\trade gems for items.");
     var man = templates[RoomTemplateClass.Village][RoomTemplateClass_Village.Main][0].Objs[23].properties;
     SetPropertyValue(man, "Response", GetPropertyValue(man, "Response") + "Bring me the magic powder if you wish to trade it for my medallion.\n");
+    NovaData_Spelling(templates[RoomTemplateClass.Village]);
+    NovaData_Spelling(templates[RoomTemplateClass.Other]);
+}
+
+// Slips of the pen in what people say, in the village and in the rooms that exist once
+function NovaData_Spelling(village) {
+    var slips = [
+        ["What'll be stranger?", "What'll it be, stranger?"],
+        ["I lost my lense ", "I lost my lens "],
+        ["Welcome to the Merv's Magic Shop", "Welcome to Merv's Magic Shop"],
+        ["get passed", "get past"]
+    ];
+    for (var i = 0; i < array_length(village); i++) for (var j = 0; j < array_length(village[i]); j++) {
+        var things = village[i][j].Objs;
+        for (var k = 0; k < array_length(things); k++) {
+            var said = things[k].properties;
+            for (var m = 0; m < array_length(said); m++) if (is_string(said[m].value)) {
+                for (var n = 0; n < array_length(slips); n++) said[m].value = string_replace(said[m].value, slips[n][0], slips[n][1]);
+            }
+        }
+    }
 }
 
 // Called with the plans of the dungeons before they are turned and mirrored

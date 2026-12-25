@@ -1,7 +1,8 @@
 // People in the village and in the mining town say a few words when the hero comes by, above their heads and for two or three seconds:
 // the beginning of what they would tell him anyway (oNPC). Each of them does it once in a visit, one after the other. Nobody does while
-// something else is going on, and the words never lie over the hero, a prompt, hearts or counters: they go before that. No button belongs
-// to them, and the game knows nothing about it. Functions of oRender, which keeps in `Passing` who speaks.
+// something else is going on, and the words never lie over the hero, a prompt, hearts or counters: they go before that. If a game runs behind
+// them, they go beside its screen. No button belongs to them, and the game knows nothing about it. Functions of oRender, which keeps in
+// `Passing` who speaks.
 
 #macro NovaPassingNear 80     // pixels of the game. Whoever keeps a shop sees him at the door
 #macro NovaPassingTime 2000   // in thousandths of a second: so long one line stands there. Two of them half as long again
@@ -13,7 +14,7 @@
 
 function NovaPassing_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, floor: -1, heard: [], person: noone, lines: [], left: 0, pause: 0, tall: 0,
-        box: [0, 0, 0, 0], head_x: 0};
+        box: [0, 0, 0, 0], head_x: 0, aside: 0};
 }
 
 // `there` is false while a page, a message or the way through a door is shown
@@ -71,7 +72,7 @@ function NovaPassing_Heard(passing, person) {
 function NovaPassing_IsCalm() {
     if (NovaPicture_RoomGoes()) return false;
     if (oHUD.ShowLevelName || instance_exists(oInventoryFull) || instance_exists(oPendantAlert) || Claw.motion.part > 0) return false;
-    if (NovaContext.label != "" && NovaContext.label != "TALK") return false;
+    if (PromptBox != undefined && NovaContext.label != "TALK") return false;
     with (oEnemy) if (object_index != oEnemy_Chicken && point_distance(x, y, oLink.x, oLink.y) < 128) return false;
     return true;
 }
@@ -99,9 +100,45 @@ function NovaPassing_Look(passing, layout) {
 function NovaPassing_Take(passing, layout, person) {
     passing.person = person;
     passing.lines = NovaPassing_WordsOf(person);
+    passing.aside = 0;
     // From his feet to the highest pixel of his picture, which has empty rows above it
     passing.tall = person.sprite_yoffset - sprite_get_uvs(person.sprite_index, 0)[5];
-    return array_length(passing.lines) > 0 && NovaPassing_FindPlace(passing, layout) >= 3;
+    if (array_length(passing.lines) == 0 || NovaPassing_FindPlace(passing, layout) < 3) return false;
+    if (NovaPassing_GameBehind(passing.box, layout) != undefined) NovaPassing_GoAside(passing, layout);
+    return true;
+}
+
+// Who talks about a game does not hide it: his words go beside its screen, still above his head, and in two lines if they can, or they would
+// lie over what stands on that side. If they find no room there, all stays as it was
+function NovaPassing_GoAside(passing, layout) {
+    var lines = passing.lines;
+    var words = string_split(lines[0], " ");
+    var ways = array_length(lines) == 1 ? [NovaPassing_InTwo(words, array_length(words)), lines] : [lines];
+    for (var i = 0; i < array_length(ways); i++) for (var side = -1; side <= 1 && array_length(ways[i]) > 0; side += 2) {
+        passing.lines = ways[i];
+        passing.aside = 0;
+        repeat (4) { // the next one may stand right beside it
+            if (NovaPassing_FindPlace(passing, layout) < 3) break;
+            var box = passing.box;
+            var game = NovaPassing_GameBehind(box, layout);
+            if (game == undefined) return;
+            passing.aside += side < 0 ? game[0] - 2 - box[0] - box[2] : game[0] + game[2] + 2 - box[0];
+        }
+    }
+    passing.lines = lines;
+    passing.aside = 0;
+}
+
+// Where the sign and the screen of a machine are that words in this box would hide
+function NovaPassing_GameBehind(box, layout) {
+    var wide = layout.world_x / global.NovaUI.scale;
+    var high = layout.world_y / global.NovaUI.scale;
+    with (oArcades) {
+        var foot = NovaHD_Point(x, y);
+        var game = [(foot[0] - 8) * wide, (foot[1] - 35) * high, 16 * wide, 17 * high];
+        if (NovaUI_Apart(box, game) < 0) return game;
+    }
+    return undefined;
 }
 
 // Above his head. Answers how far the words are away from the hero, from everything that lies over the picture and from its edges, less than
@@ -115,7 +152,7 @@ function NovaPassing_FindPlace(passing, layout) {
     var width = 0;
     for (var i = 0; i < array_length(passing.lines); i++) width = max(width, NovaUI_TextWidth(passing.lines[i], NovaPassingSize) + 13);
     var height = 3 + array_length(passing.lines) * NovaPassingRow;
-    var x = clamp(feet[0] * wide - width / 2, 6, 256 * wide - 6 - width);
+    var x = clamp(feet[0] * wide - width / 2 + passing.aside, 6, 256 * wide - 6 - width);
     var y = (feet[1] - passing.tall) * high - height - 4.5;
     var box = [x, y, width, height];
     passing.box = box;
@@ -215,7 +252,10 @@ function NovaPassing_ThoughtOf(words, count) {
 function NovaPassing_Break(words, count) {
     var whole = NovaPassing_Join(words, 0, count);
     if (NovaPassing_Fits(whole)) return [whole];
-    if (string_length(whole) > NovaPassingMost) return [];
+    return string_length(whole) > NovaPassingMost ? [] : NovaPassing_InTwo(words, count);
+}
+
+function NovaPassing_InTwo(words, count) {
     var best = [];
     var shortest = infinity;
     for (var i = 1; i < count; i++) {

@@ -337,8 +337,7 @@ function User_Save(){
 		var _FileSaved = xzip_write("Users_Temp", Buffer, XZIPFILE_USERS);
 
 		if(_FileSaved){
-			file_delete(USERSFILE);
-			file_rename("Users_Temp", USERSFILE);
+			file_rename("Users_Temp", USERSFILE); //takes the place of the old one in one step, so there is a whole file at any moment
 		}else{
 			file_delete("Users_Temp");
 		}
@@ -347,6 +346,7 @@ function User_Save(){
 
 	buffer_delete(Buffer);
 	NovaVista_Note();
+	NovaKnown_Keep();
 
 }
 

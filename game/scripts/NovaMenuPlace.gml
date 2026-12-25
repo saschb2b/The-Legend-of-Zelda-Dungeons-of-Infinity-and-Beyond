@@ -1,5 +1,5 @@
 // The place of the title behind the main menu. These are functions of oMenu, which has:
-//   PlaceTime     steps since the menu began
+//   PlaceTime     steps since the menu began. It stands still while the question about the statistics comes first
 //   PlaceFrom     the step at which the title was left, undefined without a title before it
 //   PlaceSeen     steps since the place is there. The program needs a while for it, and the menu does not wait: then it comes out of the dark
 //
@@ -10,6 +10,7 @@
 
 function NovaMenuPlace_Init() {
     PlaceTime = 0;
+    PlaceWaited = false;
     PlaceSeen = 0;
     PlaceIsThere = false;
     PlaceIsDrawn = false;
@@ -21,8 +22,9 @@ function NovaMenuPlace_Init() {
     PlaceStays = false;
 }
 
-function NovaMenuPlace_Step() {
-    PlaceTime++;
+function NovaMenuPlace_Step(waits) {
+    if (waits) PlaceWaited = true;
+    else PlaceTime++;
     if (PlaceIsThere) {
         PlaceSeen++;
         if (PlaceSeen == 1) NovaTitleRain_Begin(60);
@@ -61,15 +63,13 @@ function NovaMenuPlace_View() {
 }
 
 function NovaMenuPlace_Draw() {
-    // Behind a page it may change to what suits the computer. That takes a while
     var hidden = NovaMenuPlace_IsHidden();
-    PlaceIsThere = NovaVista_Open(hidden);
+    PlaceIsThere = NovaVista_Open();
     if (!PlaceIsThere) {
         PlaceIsThere = PlaceSeen > 0 && NovaVista_HasPicture();
         PlaceIsDrawn = false;
         return;
     }
-    if (PlaceTime > NovaMenuPlace_Swing) NovaHD_Rest(false);
     if (PlaceFrom == undefined || PlaceTime > NovaMenuPlace_Swing || NovaMenuPlace_Rests()) NovaVista_Prepare();
     if (hidden || PlaceSeen == 0) NovaVista_OpenWall(NovaMenuPlace_IsWallOpen());
     if (hidden || NovaMenuPlace_Rests()) return;
@@ -91,7 +91,7 @@ function NovaMenuPlace_Show() {
     if (NovaMenuPlace_IsHidden()) return;
     NovaVista_Show(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
     NovaTitle_Cover(c_black, PlaceDark * (1 - NovaTitle_Smooth(0, 50, PlaceSeen)));
-    if (PlaceFrom != undefined && PlaceTime < 10) NovaTitle_DrawPrompt(PlaceFrom + PlaceTime, 1 - PlaceTime / 10);
+    if (PlaceFrom != undefined && PlaceTime < 10 && !PlaceWaited) NovaTitle_DrawPrompt(PlaceFrom + PlaceTime, 1 - PlaceTime / 10);
 }
 
 // The logo in its corner over the rows, or on its way there

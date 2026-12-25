@@ -39,6 +39,7 @@ if(FadeToGameOver){
 			layer_sequence_play(GameOverSeq);
 			alarm[11] = 98;
 			global.StatsToAdd[Stat.Deaths]++;
+			NovaTell_Death();
 			//The run is over, and with it what has been saved of it. Written at once, so that closing the game here brings nobody back
 			User_DelSaveData();
 			User_SaveStats();

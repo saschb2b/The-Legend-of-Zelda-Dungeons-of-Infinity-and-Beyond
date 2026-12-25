@@ -92,6 +92,7 @@ function NovaMap_Init(map_owned, compass_owned) {
     Plan = -1;
     Sheet = -1;
     SheetPixels = 0;
+    SheetButton = "";
     if (!HD) return;
     for (var i = 0; i < array_length(Symbols); i++) {
         var known = false;

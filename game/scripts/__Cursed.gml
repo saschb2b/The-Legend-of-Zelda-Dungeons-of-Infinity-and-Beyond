@@ -29,7 +29,7 @@ global.CurseEffectStrArray = [
 	"Collected rupees are\\worth nothing.",
 	"Items that replenish\\magic won't work.",
 	"Items that replenish\\health won't work.",
-	"Picking up hearts reduce\\your health.",
+	"Picking up hearts reduces\\your health.",
 	"Items that use magic use\\twice as much.",
 	"Your health keeps draining\\down to 2 hearts.",
 	"Shops refuse to sell you\\anything.",

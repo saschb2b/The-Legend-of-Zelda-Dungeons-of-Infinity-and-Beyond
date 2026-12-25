@@ -24,11 +24,11 @@ DB_Started = false;
 	function DBScriptFunction_HeartGuy(){ return LinkHealth >= 3;	}
 	function DBScriptFunction_MagicGuy(){ return global.Inventory.ItemData[ItemClass.Magic].Amount > 33;	}
 
-	Dialogue_HeartGuy = "Hi, I'm fealing weak, can you\\spare me 3/4 of your health?\\I'll give you all of my rupees\\in exchange."
+	Dialogue_HeartGuy = "Hi, I'm feeling weak, can you\\spare me 3/4 of your health?\\I'll give you all of my rupees\\in exchange."
 
 	Dialogue_HeartGuy_NotEnough = "Hi, I'm looking to buy health from someone. Looks like you don't have enough to spare. Come back when you have more."
 
-	Dialogue_MagicGuy = "Hi, I'm fealing weak, can you\\spare me all of your magic?\\I'll give you all of my rupees\\in exchange."
+	Dialogue_MagicGuy = "Hi, I'm feeling weak, can you\\spare me all of your magic?\\I'll give you all of my rupees\\in exchange."
 
 	Dialogue_MagicGuy_NotEnough = "Hi, I'm looking to buy magic from someone. Looks like you don't have enough to spare. Come back when you have more."
 

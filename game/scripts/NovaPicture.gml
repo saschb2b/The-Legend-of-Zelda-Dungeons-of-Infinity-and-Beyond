@@ -11,6 +11,7 @@ function NovaPicture_Init() {
     NovaUI_Init();
     Message = NovaMessage_New();
     Status = NovaStatus_New();
+    Known = NovaKnown_New();
     Sides = NovaSides_New();
     PlaceAbove = undefined;
     PlaceFloor = -1;
@@ -145,7 +146,10 @@ function NovaPicture_Draw() {
     var prompts = instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers() && !ends;
     if (prompts && NovaHD_On()) NovaPrompt_Draw(layout);
     else if (prompts) {
-        var status_left = NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2);
+        // A touch screen has a button with that word, and many handhelds have none for it
+        var hint = !NovaTouch_There() && NovaHint_CanPress(NovaBinding("hud"));
+        var status_left = hint ? NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2, NovaKnown_StatusIsPressed()) : layout.right;
+        draw_set_font(global.Font_Small);
         draw_set_alpha(oHUD.MainAlpha);
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
@@ -155,22 +159,24 @@ function NovaPicture_Draw() {
 
     // The options lie over the finished picture and show at once what they change behind them
     with (oMenu_Game) NovaPause_DrawOver();
-    if (NovaHD_On()) with (oSaveTent) if (alarm[0] > 0) NovaSaved_DrawSaving(layout, alarm[0]);
-    with (oSave) NovaSaved_DrawOver();
+    // The game is saved as soon as there is the page, but that waits for the night in the tent
+    var night = NovaHD_Lingers() && instance_exists(oSave);
+    if (NovaHD_On()) with (oSaveTent) if (alarm[0] > 0 || night) NovaSaved_DrawSaving(layout, max(alarm[0], 0));
+    if (!night) with (oSave) NovaSaved_DrawOver();
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
     if (!instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap)) NovaDevice_ShowPlace();
 
 }
 
 // One hint in the lower right corner. Answers where it begins.
-function NovaPicture_DrawHint(verb, label, layout, alpha, gap = undefined) {
+function NovaPicture_DrawHint(verb, label, layout, alpha, gap = undefined, pressed = undefined) {
     var scale = layout.scale;
     var size = 12 * scale;
     var binding = NovaBinding(verb);
     draw_set_font(global.Font_Small);
     draw_set_alpha(alpha);
     var left = layout.right - NovaPromptWidth(binding, label, scale, size, gap);
-    NovaPromptDraw(binding, label, left, layout.footer_y, scale, scale, size, gap);
+    NovaPromptDraw(binding, label, left, layout.footer_y, scale, scale, size, gap, pressed);
     draw_set_alpha(1);
     return left;
 }

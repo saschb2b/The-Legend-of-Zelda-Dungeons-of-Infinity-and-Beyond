@@ -78,7 +78,7 @@ function NovaReturn_DrawPlace() {
     if (way.part < 1) {
         // He sets off as well
         var walked = max(0, way.steps - 10);
-        if (!NovaVista_Open(false)) return;
+        if (!NovaVista_Open()) return;
         NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY - walked, walked > 0 ? walked * 0.2 : -1, way.who);
         NovaVista_Draw(NovaReturn_View(way));
     }

@@ -1,4 +1,5 @@
 audio_stop_all();
+NovaTell_Quit(QuitTo);
 
 if(QuitTo == 0) User_DelSaveData(); //another run begins
 User_SaveStats();

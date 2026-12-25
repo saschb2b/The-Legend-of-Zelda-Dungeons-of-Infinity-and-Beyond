@@ -3,6 +3,7 @@
 // every page needs for something else. Then the first free button stands in for it in all pages, and the hints show that one.
 //   NovaPage_Binding(verb)    the button that works, for a hint
 //   NovaPage_Pressed(verb)    whether somebody has just pressed it, NovaPage_Down(verb) whether it is held
+//   NovaPage_Turned()         how many leaves to go on, less than 0 for back
 // What the player has chosen is only read, and nothing of this is saved.
 
 global.NovaPageButtons = {}; // what was found for each device
@@ -14,7 +15,14 @@ function NovaPage_Binding(verb) { return variable_struct_get(NovaPage_Buttons(),
 
 function NovaPage_Pressed(verb) {
     var button = variable_struct_get(NovaPage_Buttons(), verb);
-    return button.own ? input_check_pressed(verb) : NovaPage_Reads(button.binding, true);
+    return button.own ? input_check_pressed(verb) : NovaPage_Reads(button.binding, true) || NovaTap_Pressed(verb);
+}
+
+// More than one after a tap on the name of a leaf that is further away
+function NovaPage_Turned() {
+    var leap = global.NovaTapLeap;
+    global.NovaTapLeap = 1;
+    return (NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous")) * leap;
 }
 
 function NovaPage_Down(verb) {
@@ -37,7 +45,7 @@ function NovaPage_Reads(binding, now) {
 
 function NovaPage_Buttons() {
     var glass = NovaTouch_There();
-    var profile = glass ? "gamepad" : input_profile_get();
+    var profile = glass || NovaPad_Expected() ? "gamepad" : input_profile_get(); // as in NovaProfile
     var device = glass ? "glass" : string(profile);
     if (!variable_struct_exists(global.NovaPageButtons, device)) variable_struct_set(global.NovaPageButtons, device, NovaPage_Choose(profile, glass));
     return variable_struct_get(global.NovaPageButtons, device);

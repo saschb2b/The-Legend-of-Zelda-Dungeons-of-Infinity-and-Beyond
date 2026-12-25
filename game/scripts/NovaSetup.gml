@@ -50,6 +50,7 @@ function NovaSetup_Begin() {
     if (global.Users[global.UserIndex].Name == "") {
         global.Users[global.UserIndex] = new User_Create();
         global.Users[global.UserIndex].Name = "Link";
+        NovaButtons_SetByPlace(global.NovaButtonsByPlace); // like the other buttons, they are those of the player before
         DungeonSeq_Init(global.UserIndex);
         User_Save();
     }
@@ -61,6 +62,7 @@ function NovaSetup_Begin() {
     NovaChallenges_Apply(Draft.challenges);
     global.Continue = false;
     global.SaveLevel = false;
+    NovaTell_Adventure(Draft);
     NovaMenu_Leave(Menu_StartGame, true);
 }
 
@@ -93,17 +95,9 @@ function NovaSetup_Random() {
     input_clear_momentary(true);
 }
 
+// The two lines of help have room above the hints, or above the buttons of a touch screen
 function NovaSetup_Layout() {
-    var layout = {stage_y: 12, stage_h: 102, rows_y: 118, gear_h: 22, rows_h: 66, value_center: 206, begin_x: 100, begin_y: 189, begin_w: 200, begin_h: 23, help_y: 216};
-    if (NovaMenu_Layout().crowded) {
-        // Closer together, so that the help is above the buttons on the screen
-        layout.rows_y = 117;
-        layout.rows_h = 65;
-        layout.begin_y = 185;
-        layout.begin_h = 21;
-        layout.help_y = 208;
-    }
-    return layout;
+    return {stage_y: 12, stage_h: 98, rows_y: 113, gear_h: 22, rows_h: 63, value_center: 206, begin_x: 100, begin_y: 180, begin_w: 200, begin_h: 20, help_y: 201.5};
 }
 
 function NovaSetup_Help() {
@@ -151,9 +145,10 @@ function NovaSetup_DrawHeroes() {
     }
     var name = NovaCharacter_Name(Draft.character);
     var width = NovaUI_HeadingWidth(name, 13);
-    NovaUI_Heading(200, top + 86, name, 13, 0.5);
-    if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, top + 90.5);
-    NovaUI_Text(menu.right - 14, top + 83, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
+    NovaUI_Heading(200, top + 84, name, 13, 0.5);
+    if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, top + 88.5);
+    NovaUI_Text(menu.right - 14, top + 81, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
+    NovaTap_Heroes(menu.left, top, menu.width, layout.stage_h);
 }
 
 // `beside` is how many places this one stands from the light
@@ -224,6 +219,9 @@ function NovaSetup_DrawRows() {
         }
     }
     NovaSetup_DrawLevel(right - 68.4, py + 4, level);
+    NovaTap_Setting(1, menu.left, layout.rows_y, menu.width, 5 + layout.gear_h, center, 56);
+    // Their name opens the page that has each of them
+    if (NovaTap_Setting(2, menu.left, layout.rows_y + 5 + layout.gear_h, menu.width, 36, center, 56)) NovaTap_Confirm();
 }
 
 function NovaSetup_Draw() {
@@ -233,6 +231,7 @@ function NovaSetup_Draw() {
     NovaSetup_DrawHeroes();
     NovaSetup_DrawRows();
     NovaUI_Button(layout.begin_x, layout.begin_y, layout.begin_w, layout.begin_h, "Begin adventure", Focus == 3, 1.2);
+    NovaTap_Row(3, layout.begin_x, layout.begin_y - 3, layout.begin_w, layout.begin_h + 6);
     switch (Focus) {
         case 0: NovaMenu_Cursor(menu.left + 5, layout.stage_y + 5, menu.width - 10, layout.stage_h - 10); break;
         case 1: NovaMenu_Cursor(menu.left + 6, layout.rows_y + 3.5, menu.width - 12, 20); break;
@@ -240,11 +239,11 @@ function NovaSetup_Draw() {
         case 3: NovaMenu_Cursor(layout.begin_x, layout.begin_y, layout.begin_w, layout.begin_h); break;
     }
     var lines = NovaUI_Lines(NovaSetup_Help(), 340, 0.88);
-    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, layout.help_y + i * 12, lines[i], 0.88, NovaCream, 0.5);
+    var help_y = layout.help_y + (array_length(lines) == 1 ? 5 : 0);
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, help_y + i * 12, lines[i], 0.88, NovaCream, 0.5);
 
     var prompts = [];
     if (Focus == 0) array_push(prompts, NovaHint_Item("Random"));
-    if (Focus < 3) array_push(prompts, NovaHint_Change());
     array_push(prompts, NovaHint_Select(Focus == 2 ? "Customize" : "Begin"));
     NovaMenu_Hints(prompts);
 }
@@ -293,6 +292,7 @@ function NovaSetup_DrawChallenges() {
         if (focused) NovaMenu_Arrows(layout.value_center - 29, layout.value_right - 1, middle);
         // Besides the colour, so nobody has to tell colours apart
         else if (value != 0) NovaUI_Fill(layout.value_right - 3, middle - 2.2, 4.4, 4.4, NovaGold, 1, 2.2);
+        NovaTap_Setting(i, layout.row_x, top + i * height, layout.row_w, height, layout.value_center + 3, 32);
     }
     NovaMenu_Cursor(layout.row_x, top + Focus * height + 1, layout.row_w, height - 2, Dialog ? 0.4 : 1);
 
@@ -310,5 +310,5 @@ function NovaSetup_DrawChallenges() {
 
     NovaMenu_HelpPanel(picture.label, picture.help);
     if (Dialog) NovaMenu_Dialog("Restore standard challenges?", "Every challenge returns to Hero's Path.", DialogFocus);
-    NovaMenu_Hints(Dialog ? [NovaHint_Select()] : [NovaHint_Change(), NovaHint_Item("Defaults")]);
+    NovaMenu_Hints([Dialog ? NovaHint_Select() : NovaHint_Item("Defaults")]);
 }

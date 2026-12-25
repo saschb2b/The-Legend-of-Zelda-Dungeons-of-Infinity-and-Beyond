@@ -15,6 +15,7 @@ function Bomb_CheckLinkDamage(_FloorLevel, _Radius = 24, _MaxDamage = 2){
 	var _Damage = clamp(_MaxDamage + 1 - _DamageFactor, 0.5, _MaxDamage);
 	if(_Damage > 0){
 		with(_LinkInst){
+			NovaTell_Hurt("bomb");
 			LinkHit(point_direction(other.x, other.y, x, y - 6), 0.5 + _Damage, 8 + floor(_Damage * 3), _Damage);
 		}
 	}

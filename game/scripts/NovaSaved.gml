@@ -14,6 +14,7 @@ function NovaSaved_Free() {
 
 // The run goes on right away, just as if he had quit and continued: he stands where Continue puts him. The page still covers how he gets there
 function NovaSaved_Leave() {
+    NovaTell_Tent("on");
     Close = true;
     with (oLink) {
         x = 912;
@@ -61,9 +62,14 @@ function NovaSaved_Draw() {
 
     var answers = ["Keep playing", "Quit to title", "Quit game"];
     // Above the buttons of a phone
-    for (var i = 0; i < 3; i++) NovaUI_Button(125, 137 + i * 24, 150, 20, answers[i], i == SelectorPos, 1.05);
+    for (var i = 0; i < 3; i++) {
+        NovaUI_Button(125, 137 + i * 24, 150, 20, answers[i], i == SelectorPos, 1.05);
+        if (!NovaTap_On(125, 135 + i * 24, 150, 24)) continue;
+        SelectorPos = i;
+        NovaTap_Confirm();
+    }
     NovaUI_Cursor(Light, 125, 137 + SelectorPos * 24, 150, 20);
-    NovaMenu_Hints([NovaHint_Select()], "Keep playing");
+    NovaMenu_Hints([NovaHint_Select()], "Resume");
 }
 
 function NovaSaved_DrawOver() {
@@ -77,24 +83,23 @@ function NovaSaved_DrawOver() {
     if (QuitTo > 0) NovaMenu_DrawLeaving(1 - alarm[0] / 15);
 }
 
-// While the hero goes into the tent, in the corner where hints stand otherwise: no box, and three marks that light up one after the other.
-// `left` is how many of the 25 steps are left. Functions of oSaveTent
+// While the hero goes into the tent, on a strip where hints stand otherwise, with three marks that light up one after the other. `left` is how
+// many of the 25 steps are left. At 0 it is done. Functions of oSaveTent
 function NovaSaved_DrawSaving(layout, left) {
     var scale = NovaStatus_Scale(layout);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    var right = layout.world_width / scale - 14;
-    var y = layout.world_height / scale - 15;
-    if (layout.touch) {
-        right = min(right, (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4);
-        y -= layout.covered_bottom / scale;
-    }
+    var corner = NovaPrompt_Corner(layout, scale);
+    NovaUI_BeginPixels(corner[0], corner[1], NovaHint_Pixels());
     var passed = 25 - left;
     global.NovaUI.alpha = NovaUI_Ease(passed / 6);
-    NovaUI_Shade(right - 56, y - 5, 80, 30, 18, 0.45);
+    var width = NovaUI_TextWidth("Saving") + 38;
+    NovaUI_Glass(NovaGlass.Tag, -width, -NovaHintHeight / 2, width, NovaHintHeight);
+    NovaUI_Text(NovaHintEdge - width, -7.5, left > 0 ? "Saving" : "Saved");
+    var x = NovaHintEdge - width + NovaUI_TextWidth("Saving") + 5;
     for (var i = 0; i < 3; i++) {
         var lit = clamp((passed - 5 - i * 6) / 5, 0, 1);
-        NovaUI_Fill(right - 17 + i * 6.5, y - 1.7, 4, 4, merge_color(#5A5264, NovaGold, lit), 0.6 + 0.4 * lit, 2);
+        NovaUI_Fill(x + i * 7, -2, 4, 4, merge_color(#5A5264, NovaGold, lit), 0.6 + 0.4 * lit, 2);
     }
-    NovaUI_Text(right - 21, y - 6, "Saving", 0.8, NovaCream, 1);
+    NovaUI_End();
     NovaUI_End();
 }

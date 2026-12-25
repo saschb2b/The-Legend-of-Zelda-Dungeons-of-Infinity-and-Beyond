@@ -43,7 +43,22 @@ function NovaRemap_Default(verb, device) {
 }
 
 function NovaRemap_Binding(verb, device) {
-    return input_binding_get(verb, 0, 0, NovaRemap_Profile(device));
+    return NovaBinding_Here(verb, input_binding_get(verb, 0, 0, NovaRemap_Profile(device)));
+}
+
+// Nothing where the controller doesn't have that button
+function NovaRemap_Shown(verb, device) {
+    var binding = NovaRemap_Binding(verb, device);
+    return NovaHint_CanPress(binding) ? binding : input_binding_empty();
+}
+
+// Whether an action other than Status lies on this button of the controller
+function NovaRemap_Takes(value) {
+    var items = NovaRemap_Items(Input_Index.Gamepad);
+    for (var i = 0; i < array_length(items); i++) {
+        if (items[i].kind == "action" && items[i].verb != "hud" && NovaPad_Is(input_binding_get(items[i].verb, 0, 0, "gamepad"), value)) return true;
+    }
+    return false;
 }
 
 // A text that is the same for bindings that are the same
@@ -61,7 +76,7 @@ function NovaRemap_Key(binding) {
 }
 
 function NovaRemap_Changed(verb, device) {
-    return NovaRemap_Key(NovaRemap_Binding(verb, device)) != NovaRemap_Key(NovaRemap_Default(verb, device));
+    return NovaRemap_Key(input_binding_get(verb, 0, 0, NovaRemap_Profile(device))) != NovaRemap_Key(NovaRemap_Default(verb, device));
 }
 
 // Does the player use buttons of their own on this device?
@@ -80,7 +95,8 @@ function NovaRemap_Assign(verb, binding, device) {
 // A button that another action already uses swaps the two, so no action is left without one. Answers what is said about it.
 function NovaRemap_Swap(verb, binding, device) {
     var profile = NovaRemap_Profile(device);
-    var previous = input_binding_get(verb, 0, 0, profile);
+    var previous = NovaRemap_Binding(verb, device);
+    if (NovaRemap_Key(previous) == NovaRemap_Key(binding)) return "";
     var moved = "";
     var items = NovaRemap_Items(device);
     for (var i = 0; i < array_length(items); i++) {
@@ -89,6 +105,9 @@ function NovaRemap_Swap(verb, binding, device) {
         moved = " " + items[i].label + " took its old " + NovaRemap_Noun(device) + ".";
     }
     input_binding_set(verb, binding, 0, 0, profile);
+    // A button that only stands in for the first one of Status counts as that one, so it lies there again on a controller that has it
+    var first = NovaRemap_Default("hud", device);
+    if (NovaRemap_Key(NovaRemap_Binding("hud", device)) == NovaRemap_Key(NovaBinding_Here("hud", first))) input_binding_set("hud", first, 0, 0, profile);
     NovaPage_Forget();
     return moved;
 }
@@ -103,6 +122,9 @@ function NovaRemap_Notice(state, text) {
     state.notice = text;
     state.notice_time = current_time;
 }
+
+// For a moment it stands in place of the help
+function NovaRemap_HasNotice(state) { return state.notice != "" && current_time - state.notice_time < 4000; }
 
 // The buttons, or the keys, that an action can be put on
 function NovaRemap_Choices(device) {
@@ -157,11 +179,15 @@ function NovaRemap_Failure(code) {
     NovaRemap_Notice(state, (code == NovaScanEnd.TimedOut ? "Nothing pressed. " : "Stopped. ") + item.label + " is unchanged.");
 }
 
+function NovaRemap_Cancel(state) {
+    NovaRemap_End(state);
+    NovaRemap_Notice(state, "Cancelled.");
+    audio_play_sound(Sound_Throw, 1, false);
+}
+
 // The library hears nothing but the buttons it scans for, so this asks the devices themselves
 function NovaRemap_CancelPressed() {
-    if (keyboard_check_pressed(vk_escape) || input_check_pressed("menu_access")) return true;
-    for (var pad = 0; pad < gamepad_get_device_count(); pad++) if (gamepad_is_connected(pad) && gamepad_button_check_pressed(pad, gp_select)) return true;
-    return false;
+    return keyboard_check_pressed(vk_escape) || input_check_pressed("menu_access") || NovaPad_Pressed(gp_select);
 }
 
 function NovaRemap_Move(state, delta) {
@@ -176,11 +202,7 @@ function NovaRemap_Move(state, delta) {
 // Answers true when the player leaves the page
 function NovaRemap_Step(state, close, confirm, vertical, reset) {
     if (state.capture) {
-        if (NovaRemap_CancelPressed()) {
-            NovaRemap_End(state);
-            NovaRemap_Notice(state, "Cancelled.");
-            audio_play_sound(Sound_Throw, 1, false);
-        }
+        if (NovaRemap_CancelPressed()) NovaRemap_Cancel(state);
         return false;
     }
     if (state.chosen) { // by a button that means nothing else in this step, and an ALT nothing when it is let go
@@ -242,9 +264,9 @@ function NovaRemap_Scroll(state) {
     state.bind_scroll = clamp(state.bind_scroll, 0, max(0, list.total - list.visible));
 }
 
-function NovaRemap_DrawBinding(binding, right, middle, alpha = 1, size = 15) {
+function NovaRemap_DrawBinding(binding, right, middle, alpha = 1) {
     if (binding.__type == undefined) NovaUI_Text(right, middle - 7.5, "-", 0.9, NovaQuiet, 1, alpha);
-    else NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, size), middle, size, alpha);
+    else NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, NovaHint_Size()), middle, NovaHint_Size(), alpha);
 }
 
 function NovaRemap_DrawRow(item, py, focused, state, alpha) {
@@ -256,10 +278,9 @@ function NovaRemap_DrawRow(item, py, focused, state, alpha) {
         NovaUI_Text(left, text_y, item.label, 0.95, focused ? c_white : NovaQuiet, 0, alpha * (NovaRemap_Custom(state.device) ? 1 : 0.5));
         return;
     }
-    var binding = NovaRemap_Binding(item.verb, state.device);
     if (item.kind == "fixed") {
         NovaUI_Text(left, text_y, item.label, 0.95, NovaQuiet, 0, alpha * 0.55);
-        NovaRemap_DrawBinding(binding, layout.right, middle, alpha * 0.55);
+        NovaRemap_DrawBinding(NovaRemap_Binding(item.verb, state.device), layout.right, middle, alpha * 0.55);
         return;
     }
     // Changed actions have a colour and a diamond, so nobody has to tell colours apart
@@ -267,7 +288,7 @@ function NovaRemap_DrawRow(item, py, focused, state, alpha) {
     var end_x = NovaUI_Text(left, text_y, item.label, 0.95, changed ? NovaGold : (focused ? c_white : NovaQuiet), 0, alpha);
     if (changed) NovaUI_Fill(end_x + 5, middle - 2, 4, 4, NovaGold, alpha, 2);
     if (focused && state.capture) NovaUI_Text(layout.right, text_y, "Press...", 0.95, NovaGold, 1, alpha);
-    else NovaRemap_DrawBinding(binding, layout.right, middle, alpha);
+    else NovaRemap_DrawBinding(NovaRemap_Shown(item.verb, state.device), layout.right, middle, alpha);
 }
 
 function NovaRemap_Draw(state) {
@@ -279,13 +300,17 @@ function NovaRemap_Draw(state) {
     state.bind_time = current_time;
     state.bind_shown = passed > 250 ? state.bind_scroll : lerp(state.bind_shown, state.bind_scroll, 1 - power(0.7, passed * 0.06));
     NovaUI_Panel(layout.x, menu.top, layout.width, 152);
+    NovaTap_Bindings(state, list.total - list.visible);
     for (var i = 0; i < array_length(list.rows); i++) {
         var row = list.rows[i];
         var py = layout.top + row.y - state.bind_shown;
         var alpha = clamp(1 - max(layout.top - py, py + row.height - layout.bottom) / 12, 0, 1);
         if (alpha <= 0) continue;
         if (row.item.kind == "header") NovaUI_Text(layout.x + 10, py + 2, row.item.label, 0.8, NovaGold, 0, 0.8 * alpha);
-        else NovaRemap_DrawRow(row.item, py, i == state.bind_focus && state.page == "device", state, alpha);
+        else {
+            NovaRemap_DrawRow(row.item, py, i == state.bind_focus && state.page == "device", state, alpha);
+            NovaTap_Binding(state, i, py);
+        }
     }
     if (state.bind_scroll > 0) NovaRemap_DrawMore(layout.x + layout.width / 2, menu.top + 3.5, -1);
     if (state.bind_scroll < list.total - list.visible) NovaRemap_DrawMore(layout.x + layout.width / 2, menu.top + 148.5, 1);
@@ -313,12 +338,13 @@ function NovaRemap_DrawHelp(state, item) {
     var text = "Choose a new " + noun + " for this. One already in use swaps with it.";
     if (state.capture) {
         var seconds = ceil(max(0, input_binding_scan_time_remaining()) / 1000);
-        text = "Press the new " + noun + " for " + item.label + ". " + (state.device == Input_Index.Gamepad ? "Select" : "Esc") + " cancels." + (seconds > 0 ? " " + string(seconds) : "");
-    } else if (state.notice != "" && current_time - state.notice_time < 4000) text = state.notice;
+        text = "Press the new " + noun + " for " + item.label + "." + (seconds > 0 ? " " + string(seconds) : "");
+    } else if (NovaRemap_HasNotice(state)) text = state.notice;
     else if (item.kind == "reset") text = custom ? "Return every action on this page to its default." : "Every action already uses its default.";
+    else if (!NovaHint_CanPress(NovaRemap_Binding(item.verb, state.device))) text = "This controller doesn't have that button. Choose another one.";
     else if (NovaRemap_Changed(item.verb, state.device)) {
         NovaMenu_HelpPanel(name, "Changed. Its default is");
-        NovaRemap_DrawBinding(NovaRemap_Default(item.verb, state.device), 39 + NovaUI_TextWidth("Changed. Its default is", 0.88) + 22, 170 + 18.5 + 6.5);
+        NovaRemap_DrawBinding(NovaBinding_Here(item.verb, NovaRemap_Default(item.verb, state.device)), 39 + NovaUI_TextWidth("Changed. Its default is", 0.88) + 22, 170 + 18.5 + 6.5);
         return;
     }
     NovaMenu_HelpPanel(name, text);
@@ -336,6 +362,28 @@ function NovaProfile_Update(profile, name) {
     for (var i = 0; i < array_length(verbs); i++) {
         if (!variable_struct_exists(profile, verbs[i]))
             variable_struct_set(profile, verbs[i], [{__type: pad ? "gamepad button" : "key", __value: values[i]}, {}]);
+    }
+}
+
+// Whether a player has put actions on other buttons of the controller. The two lower shoulders are an axis for the game's input library
+function NovaProfile_Custom(profile) {
+    var items = NovaRemap_Items(Input_Index.Gamepad);
+    for (var i = 0; i < array_length(items); i++) {
+        if (items[i].kind != "action") continue;
+        var bindings = variable_struct_get(profile, items[i].verb);
+        if (is_array(bindings) && is_struct(bindings[0]) && bindings[0][$ "__value"] != NovaRemap_Default(items[i].verb, Input_Index.Gamepad).__value) return true;
+    }
+    return false;
+}
+
+// What lies on one of the two buttons goes to the other one
+function NovaProfile_Exchange(profile, one, other) {
+    var items = NovaRemap_Items(Input_Index.Gamepad);
+    for (var i = 0; i < array_length(items); i++) {
+        if (items[i].kind != "action") continue;
+        var bindings = variable_struct_get(profile, items[i].verb);
+        if (NovaProfile_Is(bindings, 0, one)) bindings[0].__value = other;
+        else if (NovaProfile_Is(bindings, 0, other)) bindings[0].__value = one;
     }
 }
 

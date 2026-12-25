@@ -168,14 +168,13 @@ switch(Status){
 		break;
 
 	case DialogueBoxStatus.Input:
-		if(input_check_pressed("left")){
-			InputChoice -= 1;
-			if(InputChoice < 0) InputChoice = InputChoices - 1;
-		}
-		if(input_check_pressed("right")){
-			InputChoice = (InputChoice + 1) mod InputChoices;
-		}
-		if(IsMenu ? input_check_pressed(NovaVerb_Confirm) : (input_check_pressed("sword") || input_check_pressed("action"))){
+		InputChoice = (InputChoice + NovaWay().x + InputChoices) mod InputChoices;
+
+		//B is "No" and "Cancel", as it is "Back" on every page. It used to take the chosen answer like A, and the first one is "Yes" or "Buy"
+		var _Back = !IsMenu && input_check_pressed("sword");
+		if(_Back) InputChoice = (ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 0 : 1);
+
+		if(_Back || input_check_pressed(IsMenu ? NovaVerb_Confirm : "action")){
 			ScriptPos = Script[# 2 + InputChoice, ScriptPos];
 			ScriptNext = true;
 			exit;
