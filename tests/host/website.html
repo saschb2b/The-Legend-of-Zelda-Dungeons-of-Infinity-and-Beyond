@@ -28,7 +28,7 @@ addEventListener('load', () => {
     const link = page.document.querySelector('#get');
     if (link.hidden) continue;
     link.click();
-    const [name, data] = last(), file = /\.(zip|apk)$/.test(link.href);
+    const [name, data] = last(), file = /\.(zip|apk|exe|dmg|AppImage|nro)$/.test(link.href);
     results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file],
       [file ? 'download' : name, 'downloads', choice.value, file ? link.href.split('/').pop() : undefined]];
     if (file) results['the version for ' + choice.value] = [data.version, '1.2.3-beta.4'];

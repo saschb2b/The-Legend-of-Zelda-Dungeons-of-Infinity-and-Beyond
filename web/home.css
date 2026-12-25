@@ -126,20 +126,39 @@ h2+p{margin-top:.9em}
 figcaption{position:absolute;inset:auto 0 0;padding:52px 18px 13px;line-height:1.25;color:#e9e4d6;background:linear-gradient(#040b1000,#040b10c4 74%);text-shadow:0 1px 5px #000}
 figcaption b{color:#fff}
 
-.floors{margin-top:clamp(30px,3.6vw,54px);background:#000}
-.floors details{position:relative;height:clamp(66px,5.3vw,104px);overflow:hidden;border-top:1px solid #000;transition:height .55s cubic-bezier(.2,.75,.2,1)}
-.floors details[open]{height:clamp(250px,30vw,64svh)}
-.floors summary{position:absolute;inset:0;list-style:none;cursor:pointer;color:#fff}
+/* How far a floor is open is a number from 0 to 1, and everything in it follows from that. A click sets it, or the way down the page (home.js). */
+.down{--shut:clamp(66px,5.3vw,104px);--wide:clamp(250px,30vw,64svh);--name:clamp(54px,5.2vw,92px);--under-name:0px}
+.floors{margin-top:clamp(30px,3.6vw,54px);background:#000;--slow:.55s cubic-bezier(.2,.75,.2,1)}
+.floors details{--open:0;position:relative;height:calc(var(--shut) + (var(--wide) - var(--shut))*var(--open));overflow:hidden;border-top:1px solid #000;transition:height var(--slow)}
+.floors details[open]{--open:1}
+.floors summary{position:absolute;inset:0;list-style:none;cursor:pointer;color:#fff;background:var(--ink)}
 .floors summary::-webkit-details-marker{display:none}
-.floors img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% var(--see);transition:filter .3s}
-.floors details:not([open]) summary:hover img{filter:brightness(1.22)}
-.floors summary::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#040b10eb,#040b1099 24%,#040b1000 52%)}
-.floors span{position:absolute;z-index:2;left:var(--side);bottom:50%;transform:translateY(50%);display:flex;align-items:center;gap:20px;text-shadow:0 1px 6px #000;transition:bottom .55s cubic-bezier(.2,.75,.2,1),transform .55s}
+.floors img{
+  position:absolute;inset:0;width:100%;height:calc(100% - var(--under-name)*var(--open));object-fit:cover;object-position:var(--across,50%) var(--see);
+  transform:scale(calc(1.14 - .14*var(--open)));transition:transform var(--slow),height var(--slow)
+}
+.floors summary::before{
+  content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(90deg,#040b10eb,#040b1099 24%,#040b1000 52%),linear-gradient(to top,#07131af2 calc(var(--under-name)*var(--open)),#07131a00 calc(150px*var(--open) + 1px))
+}
+.floors summary::after{content:"";position:absolute;inset:0;z-index:1;background:#040b10;opacity:calc(.56 - .56*var(--open));transition:opacity .25s}
+.floors summary:hover::after{opacity:calc(.28 - .28*var(--open))}
+.floors span{
+  position:absolute;z-index:2;left:var(--side);bottom:calc(50% - (50% - var(--name))*var(--open));transform:translateY(calc(50% - 50%*var(--open)));
+  display:flex;align-items:center;gap:20px;text-shadow:0 1px 6px #000;transition:bottom var(--slow),transform var(--slow)
+}
 .floors i{font:500 clamp(1.7rem,2.6vw,2.6rem)/1 Cinzel,serif;width:1.45em;text-align:center;color:var(--gold)}
 .floors b{font:600 clamp(1.08rem,.9rem + .8vw,1.6rem)/1.1 Cinzel,serif}
-.floors p{position:absolute;z-index:2;bottom:clamp(20px,2.6vw,42px);left:calc(var(--side) + clamp(1.7rem,2.6vw,2.6rem)*1.45 + 20px);right:22px;color:#f2ecdd;text-shadow:0 1px 6px #000;pointer-events:none}
-.floors details[open] span{bottom:clamp(54px,5.2vw,92px);transform:none}
+.floors p{
+  position:absolute;z-index:2;bottom:clamp(20px,2.6vw,42px);left:calc(var(--side) + clamp(1.7rem,2.6vw,2.6rem)*1.45 + 20px);right:22px;
+  color:#f2ecdd;text-shadow:0 1px 6px #000;pointer-events:none;opacity:calc(var(--open)*3 - 2)
+}
 .floors summary:focus-visible{outline:3px solid var(--gold);outline-offset:-6px;z-index:3}
+.going{height:calc(100svh + var(--way) + clamp(84px,10.5vw,164px));margin-bottom:calc(var(--under)*-.8)}
+.going .shaft{position:sticky;top:0;height:100svh;overflow:clip}
+.going .stairs{position:relative;will-change:transform}
+.going .floors details{contain:strict}
+.going .floors{--slow:0s}
 
 .runs .text{display:grid;grid-template-columns:1fr 1.25fr;gap:8px clamp(34px,5vw,78px)}
 .runs .text h2{grid-row:span 2;margin-bottom:.45em}
@@ -218,10 +237,9 @@ dialog button:focus-visible{outline-offset:-6px}
   .shots{gap:8px}
   .get{grid-template-columns:1fr}
   .platforms{display:flex;flex-wrap:wrap;gap:2px 18px}
+  .down{--wide:80vw;--name:58px;--under-name:44px}
   .floors span{gap:12px}
-  .floors p{left:var(--side);font-size:.95em;line-height:1.25}
-  .floors details[open]{height:68vw}
-  .floors details[open] span{bottom:52px}
+  .floors p{left:var(--side);top:calc(100% - 54px);bottom:auto;font-size:.95em;line-height:1.25}
   .actions .button{flex:1 1 auto}
 }
 @media(prefers-reduced-motion:reduce){

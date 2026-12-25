@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,"><!-- a browser would ask for one through the beta's worker, which then keeps an empty store -->
+  <title>Dungeons of Infinity and Beyond</title>
+  <script>
+    // 3.0.0-beta.1 was played here. All versions after it are in play/ and go on with its saves (platforms/browser/page.js). So this page only
+    // leads there, and takes away what the beta has kept to start without a network.
+    (async () => {
+      const here = new URL('./', location).href;
+      await (await navigator.serviceWorker.getRegistration())?.unregister();
+      for (const name of await caches.keys()) if (name.includes(here)) await caches.delete(name);
+    })().catch(() => {}).finally(() => location.replace('../play/' + location.search));
+  </script>
+</head>
+<body><a href="../play/">Dungeons of Infinity and Beyond</a></body>
+</html>
