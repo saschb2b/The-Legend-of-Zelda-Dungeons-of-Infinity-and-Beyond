@@ -95,14 +95,18 @@ void set_up(Transfer& transfer) {
     curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, add_roots);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, request.checked ? 1L : 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, request.checked ? 2L : 0L);
-    if (!request.sends()) return;
-    // Without the second one it would ask the server first whether it may send more than a little.
-    for (const char* line : {Request::kKind, "Expect:", request.message.header.c_str()}) {
-        if (*line) transfer.lines = curl_slist_append(transfer.lines, line);
+    // curl waits for bytes on the line, and the last ones can lie with the console's service already, decrypted: half a minute went by until
+    // it gave up. A server that ends the connection after its answer wakes it.
+    transfer.lines = curl_slist_append(nullptr, "Connection: close");
+    if (request.sends()) {
+        // Without the second one it would ask the server first whether it may send more than a little.
+        for (const char* line : {Request::kKind, "Expect:", request.message.header.c_str()}) {
+            if (*line) transfer.lines = curl_slist_append(transfer.lines, line);
+        }
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(request.message.json.size()));
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request.message.json.c_str());
     }
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, transfer.lines);
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(request.message.json.size()));
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request.message.json.c_str());
 }
 
 }  // namespace
