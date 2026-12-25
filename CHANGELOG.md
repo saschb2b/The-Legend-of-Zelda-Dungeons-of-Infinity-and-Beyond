@@ -77,8 +77,9 @@ Shadows, sunlight and waterfalls are made anew, everything that hangs on a wall 
 - **A keyboard that Linux takes for a controller no longer counts as one**, as on the Framework Laptop 16. The game took it for yours.
 - **`Options > About` names your controller**, and `log.txt` says which ones came and went and what the game makes of them. If one does not work,
   send us that.
-- **B says no.** On every page B goes back, and now it also declines every question: "No" or "Cancel". Until now it said yes to the people,
-  at the Save Tent and at the drinks machine, so a stranger got all your magic from a hero who wanted to walk away.
+- **B says no.** On every page B goes back, and now it also declines every question, as Alt and Escape do on a keyboard: "No" or "Cancel".
+  Until now it said yes to the people, at the Save Tent and at the drinks machine, so a stranger got all your magic from a hero who wanted to
+  walk away.
 - **ZL opens Status where there is no stick to press**, as on many handhelds and small controllers. The hints show it, `Options > Controls` draws
   your controller without sticks, and you can still choose another button there.
 - **If your system does not let the game read your new Steam Controller**, the first menu and `Options > Controls` say what helps: to start the game from Steam. The game puts

@@ -170,11 +170,12 @@ switch(Status){
 	case DialogueBoxStatus.Input:
 		InputChoice = (InputChoice + NovaWay().x + InputChoices) mod InputChoices;
 
-		//B is "No" and "Cancel", as it is "Back" on every page. It used to take the chosen answer like A, and the first one is "Yes" or "Buy"
-		var _Back = !IsMenu && input_check_pressed("sword");
+		//B is "No" and "Cancel", as it is "Back" on every page. It used to take the chosen answer like A, and the first one is "Yes" or "Buy".
+		//Not the button of the sword: on a keyboard that one is Ctrl, which confirms everywhere, and Alt and Escape go back
+		var _Back = !IsMenu && (input_check_pressed(NovaVerb_Back) || keyboard_check_pressed(vk_escape));
 		if(_Back) InputChoice = (ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 0 : 1);
 
-		if(_Back || input_check_pressed(IsMenu ? NovaVerb_Confirm : "action")){
+		if(_Back || input_check_pressed(NovaVerb_Confirm)){
 			ScriptPos = Script[# 2 + InputChoice, ScriptPos];
 			ScriptNext = true;
 			exit;
