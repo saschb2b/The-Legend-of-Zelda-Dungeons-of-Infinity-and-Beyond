@@ -30,6 +30,7 @@ void Input::set_focus(bool focused) {
     window_focused_ = focused;
     if (focused) return;
     lost_ = true;
+    echoes_.forget();
     keyboard.release_all();
     pointers.release_all();
     controllers.release_all();
@@ -81,7 +82,7 @@ bool Input::take_press() {
 }
 
 // The game's library for input reads one device. When something is pressed on another one it changes over, but asks for the buttons there only
-// from the next step on. A quick tap would be over by then. So the first press on another device lasts through two steps.
+// from the next step on. A quick tap would be over by then. So the first press on another device lasts through two steps (Controllers::take_up).
 void Input::follow_hand(int64_t step) {
     const bool typed = keyboard.pressed(Keyboard::kAnyKey) || clicked_;
     clicked_ = false;
@@ -93,7 +94,7 @@ void Input::follow_hand(int64_t step) {
         if (!begun(hand)) continue;
         hand_ = hand;
         if (hand == kKeys) keyboard.hold_on();
-        else controllers.hold_on(hand), last_controller_ = hand;
+        else controllers.take_up(hand), last_controller_ = hand;
         return;
     }
 }
@@ -156,7 +157,7 @@ static bool is_typed(SDL_Scancode key) {
 }
 
 void Input::handle(const SDL_Event& event, const Window& window) {
-    if (!devices_) return;
+    if (!devices_ || echoes_.take(event, controllers.may_type(), controllers.may_point())) return;
     switch (event.type) {
         case SDL_MOUSEMOTION:
             if (event.motion.xrel != 0 || event.motion.yrel != 0) mouse_in_use_ = true;
@@ -192,6 +193,10 @@ void Input::handle(const SDL_Event& event, const Window& window) {
 
 void take_events(Window& window, Input& input) {
     SDL_Event event;
+    SDL_PumpEvents();
+    input.controllers.look();
+    // A key comes after the button that it is the echo of, but SDL reports the keys first.
+    while (input.controllers.any_types() && SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_JOYAXISMOTION, SDL_FINGERDOWN - 1) > 0) input.handle(event, window);
     while (SDL_PollEvent(&event)) {
         window.handle(event);
         if (window.take_switch(event)) continue;

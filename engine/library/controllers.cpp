@@ -3,6 +3,7 @@
 
 #include "library/engine.h"
 #include "library/library.h"
+#include "system/steam_library.h"
 
 namespace beyond {
 
@@ -62,6 +63,13 @@ Value pad_has(Call& call) {
     return input.controllers.has(input.controller_in_hand(), call.whole(0));
 }
 
+// NovaPad_Locked(): 1 if there is a Steam Controller here that this program may not read, 2 if the system has made a gamepad of it that sleeps, else 0.
+// All of its buttons always get to a game that Steam has started: NovaSteam_There() says whether there is a Steam, and NovaSteam_Add() asks it to take
+// this program into its list.
+Value pad_locked(Call& call) { return static_cast<int>(controllers(call).locked()); }
+Value steam_there(Call&) { return has_steam(); }
+Value steam_add(Call&) { return add_to_steam(); }
+
 // NovaPad_Choose(FAMILY, BY_PLACE): what the player says in the options, a ControllerFamily, and whether the buttons go by their places.
 Value pad_choose(Call& call) {
     const int family = std::clamp(call.whole(0), 0, static_cast<int>(ControllerFamily::kSteam));
@@ -101,6 +109,9 @@ const Function controller_functions[] = {
     {"NovaPad_Kind", 0, 0, pad_kind},
     {"NovaPad_Place", 1, 1, pad_place},
     {"NovaPad_Has", 1, 1, pad_has},
+    {"NovaPad_Locked", 0, 0, pad_locked},
+    {"NovaSteam_There", 0, 0, steam_there},
+    {"NovaSteam_Add", 0, 0, steam_add},
     {"NovaPad_Choose", 2, 2, pad_choose},
     {"NovaPad_Former", 0, 0, pad_former},
     {"NovaWay_To", 6, 6, way_to},

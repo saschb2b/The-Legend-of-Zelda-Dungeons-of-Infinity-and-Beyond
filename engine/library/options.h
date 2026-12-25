@@ -35,6 +35,7 @@ struct Options {
     std::string log;                   // the file with what the program says. Empty without one
     std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
     bool crashed = false;              // whether that says that it has crashed
+    std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
     bool seeded = false;

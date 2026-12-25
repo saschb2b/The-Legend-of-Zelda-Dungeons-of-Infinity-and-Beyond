@@ -336,7 +336,10 @@ function NovaRemap_DrawHelp(state, item) {
     var custom = NovaRemap_Custom(state.device);
     var name = item.label;
     var text = "Choose a new " + noun + " for this. One already in use swaps with it.";
-    if (state.capture) {
+    if (state.device == Input_Index.Gamepad && NovaPad_Locked()) {
+        name = NovaPadHelpName;
+        text = NovaPadHelp_Text();
+    } else if (state.capture) {
         var seconds = ceil(max(0, input_binding_scan_time_remaining()) / 1000);
         text = "Press the new " + noun + " for " + item.label + "." + (seconds > 0 ? " " + string(seconds) : "");
     } else if (NovaRemap_HasNotice(state)) text = state.notice;

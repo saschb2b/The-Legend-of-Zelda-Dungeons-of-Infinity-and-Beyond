@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 #include "core/log.h"
 #include "system/device.h"
@@ -33,10 +34,14 @@ constexpr SDL_GameControllerButton kOrder[] = {
 double now() { return static_cast<double>(SDL_GetTicks()) / 1000; }
 
 constexpr double kPushed = 0.3;  // so far from the middle the game's input library begins to believe in a stick
+constexpr int kUnheard = 20;     // steps in which it does not listen yet to a new controller
 
 double from_axis(Sint16 value) { return std::max(-1.0, value / 32767.0); }
 
 constexpr int kFaces = 4;  // the first ones of both
+
+// Products of Valve, whose numbers begin with kValve. Steam's own gamepad has this one, and is only there for games that were started from it.
+constexpr int kValve = 0x28de, kMadeBySteam = 0x11ff;
 
 // Who says which button of a device is which.
 ControllerFacts::Reader reader_of([[maybe_unused]] const SDL_JoystickGUID& guid) {
@@ -87,6 +92,7 @@ int count_sticks() {
 // For the log: where the order of the buttons comes from.
 const char* source_of(const ControllerFacts& facts, Uint8 driver, bool is_guessed) {
     if (is_guessed) return "a guess";
+    if (driver == 'v') return "what it sends";
     if (facts.listed != ControllerFacts::Listed::kNot) return "SDL_GAMECONTROLLERCONFIG";
     if (driver == 'h') return "SDL's own driver";
     if (driver == 'x') return "XInput";
@@ -101,15 +107,17 @@ bool guess_mapping(int device, std::string& about) {
     SDL_Joystick* joystick = SDL_JoystickOpen(device);
     if (!joystick) return false;
     const int buttons = SDL_JoystickNumButtons(joystick), axes = SDL_JoystickNumAxes(joystick), hats = SDL_JoystickNumHats(joystick);
-    const char* const name = SDL_JoystickName(joystick);
+    const char* const found = SDL_JoystickName(joystick);
+    const std::string name = found ? found : "";
     char guid[33] = "";
     SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joystick), guid, sizeof guid);
     SDL_JoystickClose(joystick);
     about = std::to_string(buttons) + " buttons, " + std::to_string(axes) + " axes, " + std::to_string(hats) + " hats";
-    if (is_no_controller(name ? name : "", buttons, axes, hats)) return false;
+    if (is_no_controller(name, buttons, axes, hats)) return false;
     std::string mapping = std::string(guid) + ",*,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,";
-    mapping += buttons >= 12 ? "lefttrigger:b6,righttrigger:b7,back:b8,start:b9," : "back:b6,start:b7,";
-    if (axes >= 4) mapping += buttons >= 12 ? "leftstick:b10,rightstick:b11," : "leftstick:b8,rightstick:b9,";
+    // Those with ten have the lower shoulders before SELECT and START, as twelve have, and those with eight have none.
+    mapping += buttons >= 10 ? "lefttrigger:b6,righttrigger:b7,back:b8,start:b9," : "back:b6,start:b7,";
+    if (buttons >= 12 && axes >= 4) mapping += "leftstick:b10,rightstick:b11,";
     if (hats > 0) mapping += "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,";
     else if (buttons >= 16) mapping += "dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,";
     if (axes >= 2) mapping += "leftx:a0,lefty:a1,";
@@ -157,7 +165,12 @@ bool Controllers::start(bool devices) {
 #if defined(__SWITCH__)
     SDL_GameControllerAddMapping(kSwitchButtons);
 #endif
+    if (devices_ && handheld_.empty() && SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI, SDL_TRUE)) read_ourselves(raw_devices());
     return devices_;
+}
+
+void Controllers::read_ourselves(std::unique_ptr<RawDevices> devices) {
+    steam_ = devices ? std::make_unique<SteamPads>(std::move(devices)) : nullptr;
 }
 
 void Controllers::take_list() {
@@ -171,6 +184,7 @@ void Controllers::take_list() {
 
 void Controllers::stop() {
     for (Slot& slot : slots_) disconnect(slot);
+    steam_.reset();
     if (devices_) SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
     *this = {};
 }
@@ -229,10 +243,18 @@ Controllers::Slot* Controllers::find(int32_t instance) {
     return nullptr;
 }
 
-// A controller that comes back takes its old slot if it is still free, any other the first one that nobody had yet.
+// How well a controller fits into a slot that is free. One that comes back takes its old one, any other the first that nobody had yet. The same one can
+// come back in another way, as a Steam Controller does that the system does not read any more.
+static int how_well(const std::string& before, const std::string& now) {
+    if (before.empty()) return 2;
+    const auto is_same = [&](size_t at) { return before.compare(at, 4, now, at, 4) == 0; };
+    const bool is_known = now.compare(8, 4, "0000") != 0;  // its maker's number
+    return before == now ? 4 : is_known && before.size() == now.size() && is_same(8) && is_same(16) ? 3 : 1;
+}
+
 void Controllers::connect(int device) {
     const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(device);
-    if (find(instance)) return;
+    if (find(instance) || (steam_ && steam_->replaces(device))) return;
     std::string about;
     const bool is_guessed = !SDL_IsGameController(device);
     if (is_guessed && !guess_mapping(device, about)) {
@@ -247,7 +269,7 @@ void Controllers::connect(int device) {
     Slot* place = nullptr;
     int best = 0;
     for (Slot& slot : slots_) {
-        const int fits = slot.device || slot.scripted || slot.touched ? 0 : slot.guid == guid ? 3 : slot.guid.empty() ? 2 : 1;
+        const int fits = slot.device || slot.scripted || slot.touched ? 0 : how_well(slot.guid, guid);
         if (fits > best) best = fits, place = &slot;
     }
     SDL_GameController* controller = place ? SDL_GameControllerOpen(device) : nullptr;
@@ -257,6 +279,8 @@ void Controllers::connect(int device) {
     *place = {};
     place->device = controller;
     place->instance = instance;
+    place->hides = kUnheard;
+    place->sleeps = steam_ && steam_->is_of_system(device);
     place->guid = guid;
     const char* name = SDL_GameControllerName(controller);
     place->name = name ? name : "";
@@ -295,6 +319,7 @@ void Controllers::learn(Slot& slot, bool is_guessed) {
     slot.kind = kind_of(facts);
     slot.places = places_of(facts);
     slot.listed = facts.listed;
+    slot.types = facts.maker == kValve && facts.product != kMadeBySteam && (guid.data[14] == 'h' || guid.data[14] == 'v');
     slot.about = without_number(facts.name) + " " + numbers_of(facts.maker, facts.product);
     slot.story = "Controller: \"" + without_number(facts.name) + "\", " + numbers_of(facts.maker, facts.product) + ", type " + std::to_string(facts.type) +
                  " for SDL, order of buttons from " + source_of(facts, guid.data[14], is_guessed) + ", " + name_of(slot.kind);
@@ -381,7 +406,7 @@ std::string Controllers::name(int slot) const {
 
 std::string Controllers::about(int slot) const {
     const Slot* one = get(slot);
-    return one ? one->about : devices_ ? "no controller" : "";
+    return one ? one->about : locked() != Locked::kNot ? "a Steam Controller that cannot be read" : devices_ ? "no controller" : "";
 }
 
 std::string Controllers::mapping(int slot) const {
@@ -418,6 +443,7 @@ bool Controllers::has(int slot, int button) const {
     if (one->kind == ControllerKind::kHandheld && stick >= count_sticks()) return false;
     if (one->is_small) return stick < 0 && button != kLeftTrigger && button != kRightTrigger;
     if (!one->device) return true;
+    if (button == kRightStick && one->kind == ControllerKind::kSteam2015 && one->types) return false;  // SDL's driver never says that its pad is pressed
     const auto is_there = [](const SDL_GameControllerButtonBind& bind) { return bind.bindType != SDL_CONTROLLER_BINDTYPE_NONE; };
     if (is_axis) return is_there(SDL_GameControllerGetBindForAxis(one->device, static_cast<SDL_GameControllerAxis>(button - kFirstAxis)));
     if (button == kLeftTrigger) return is_there(SDL_GameControllerGetBindForAxis(one->device, SDL_CONTROLLER_AXIS_TRIGGERLEFT));
@@ -471,6 +497,7 @@ double Controllers::axis(int slot, int axis) const {
     const Slot* one = get(slot);
     if (!one) return 0;
     if (axis == kLeftTrigger || axis == kRightTrigger) return one->triggers[axis - kLeftTrigger];
+    if (one->hides > 0) return 0;
     double position = 0;
     if (axis >= kFirstAxis && axis <= kLastAxis) position = one->axes[axis - kFirstAxis];
     else if (axis >= 0 && static_cast<size_t>(axis) < one->own_axes.size()) position = one->own_axes[static_cast<size_t>(axis)];
@@ -528,6 +555,52 @@ void Controllers::renew_rumble(Slot& slot, bool focused) {
 
 // --- What SDL reports ------------------------------------------------------------------------------------------------
 
+void Controllers::look() {
+    if (steam_ && steam_->update()) {
+        // The system's gamepad of one that could not be read after all.
+        for (int device = 0; device < SDL_NumJoysticks(); device++) {
+            if (steam_->is_of_system(device)) connect(device);
+        }
+    }
+    if (steam_ && steam_->is_touched()) touched_at_ = now();
+    if (locked() != Locked::kNot && !std::exchange(told_locked_, true)) {
+        say("There is a Steam Controller that this program may not read. Only what it types gets here" +
+            std::string(locked() == Locked::kSleeps ? ", and nothing of the gamepad that the system has made of it" : ""));
+    }
+    for (Slot& slot : slots_) {
+        if (slot.types && is_in_use(slot)) slot.used_at = now();
+    }
+}
+
+Controllers::Locked Controllers::locked() const {
+    if (!steam_ || !steam_->is_locked()) return Locked::kNot;
+    const auto one = std::find_if(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.device && slot.kind == ControllerKind::kSteam2026; });
+    return one == slots_ + kSlots ? Locked::kLocked : one->sleeps ? Locked::kSleeps : Locked::kNot;
+}
+
+bool Controllers::is_in_use(const Slot& slot) {
+    for (int button = 0; button < SDL_CONTROLLER_BUTTON_MAX; button++) {
+        if (SDL_GameControllerGetButton(slot.device, static_cast<SDL_GameControllerButton>(button))) return true;
+    }
+    for (int axis = 0; axis < SDL_CONTROLLER_AXIS_MAX; axis++) {
+        if (std::fabs(from_axis(SDL_GameControllerGetAxis(slot.device, static_cast<SDL_GameControllerAxis>(axis)))) > kPushed) return true;
+    }
+    return false;
+}
+
+constexpr double kEcho = 0.25;  // seconds, so long after a button a key may still come of it
+
+bool Controllers::any_types() const {
+    return std::any_of(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.types; });
+}
+
+bool Controllers::may_type() const {
+    const auto is_used = [](const Slot& slot) { return slot.types && slot.used_at >= 0 && now() < slot.used_at + kEcho; };
+    return (steam_ && steam_->is_waking()) || std::any_of(slots_, slots_ + kSlots, is_used);
+}
+
+bool Controllers::may_point() const { return may_type() || (touched_at_ >= 0 && now() < touched_at_ + kEcho); }
+
 void Controllers::handle(const SDL_Event& event, bool focused) {
     switch (event.type) {
         case SDL_JOYDEVICEADDED: connect(event.jdevice.which); break;
@@ -538,6 +611,7 @@ void Controllers::handle(const SDL_Event& event, bool focused) {
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_CONTROLLERBUTTONUP:
             if (Slot* slot = find(event.cbutton.which)) {
+                slot->used_at = now();
                 const int button = find_button(*slot, event.cbutton.button);
                 if (button >= 0) slot->buttons[button].set(event.type == SDL_CONTROLLERBUTTONDOWN && focused);
             }
@@ -604,10 +678,12 @@ void Controllers::begin_step(int64_t step, bool focused) {
             if (slot.buttons[trigger - kFirstButton].is_ignored()) slot.triggers[trigger - kLeftTrigger] = 0;
         }
         slot.rolls = false;
+        slot.hides = std::max(0, slot.hides - 1);
         slot.stick.begin_step();
         for (Press& button : slot.buttons) button.begin_step();
         for (Press& button : slot.own_buttons) button.begin_step();
         if (!slot.story.empty() && any_button(slot)) say(slot);
+        slot.sleeps = slot.sleeps && !slot.stick.pressed() && !any_button(slot);
     }
 }
 
@@ -646,8 +722,9 @@ bool Controllers::begun(int slot) const {
     return one && (one->stick.pressed() || any_button(*one));
 }
 
-void Controllers::hold_on(int slot) {
+void Controllers::take_up(int slot) {
     if (!connected(slot) || slots_[slot].scripted) return;  // a test presses for exactly as long as it says
+    slots_[slot].hides = std::max(1, slots_[slot].hides);
     for (Press& button : slots_[slot].buttons) button.hold_on();
     for (Press& button : slots_[slot].own_buttons) button.hold_on();
 }

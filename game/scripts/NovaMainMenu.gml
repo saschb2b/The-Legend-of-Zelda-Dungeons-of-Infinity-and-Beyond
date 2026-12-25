@@ -14,6 +14,7 @@ function NovaMenu_Init() {
     FocusMemory = {};
     Dialog = false;
     DialogFocus = 0;
+    SteamAsked = false;
     Transition = global.NovaTitle_Left == undefined ? 36 : 0;
     NovaMenuPlace_Init();
     Options = NovaOptions_State("title");
@@ -222,6 +223,7 @@ function NovaMenu_Play(close) {
                     break;
             }
             return;
+        case "home": if (NovaPadHelp_Step(close)) return; break;
         case "statistics":
             if (NovaStatistics_Step(Statistics, close)) NovaMenu_Go("home", 0);
             return;
@@ -323,6 +325,7 @@ function NovaMenu_DrawHome() {
     if (shown > 0) NovaHome_DrawCard(summary, shown);
     NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
     if (!NovaTouch_There()) NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
+    NovaPadHelp_Draw();
 }
 
 // A question that has a page to itself: what it is about, and the safe answer first

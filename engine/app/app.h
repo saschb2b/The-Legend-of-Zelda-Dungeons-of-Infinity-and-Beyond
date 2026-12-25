@@ -40,6 +40,7 @@ public:
     int stop();
 
 private:
+    int ask_about_controllers();  // app/controller_tour.cpp. Gives the exit code
     WindowSettings window_settings();
     void open_page();
     void start_updates(bool by_player);

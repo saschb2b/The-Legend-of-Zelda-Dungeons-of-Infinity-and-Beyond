@@ -25,6 +25,8 @@ const char* const kHelp =
     "  --window                a window instead of the full screen\n"
     "  --mute                  no sound\n"
     "  --version               say which version this is, and end\n"
+    "  --controllers FILE      no game, but questions about the controller in your hands. The file gets what it says, for a report about one\n"
+    "                          that does not work\n"
     "\n"
     "For tests, steps count from 0 and 60 of them are a second:\n"
     "  --seed N                random numbers begin with N\n"
@@ -206,6 +208,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
         {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},
         {"--install", "a file", [](std::string_view text, Options& to) { return read_text(text, to.install); }},
+        {"--controllers", "a file", [](std::string_view text, Options& to) { return read_text(text, to.controllers); }},
     };
 
     for (int i = 1; i < count; i++) {

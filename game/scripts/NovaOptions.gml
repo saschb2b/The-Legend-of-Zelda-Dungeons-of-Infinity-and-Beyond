@@ -114,7 +114,7 @@ function NovaOption_Info(row) {
         case "music": return {label: "Music", kind: "volume", fallback: 7, help: "Volume of the background music."};
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
-        case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: "Remap controller buttons. Saved for this player."};
+        case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: NovaPad_Locked() ? NovaPadHelp_Text() : "Remap controller buttons. Saved for this player."};
         case "keyboard": return {label: "Keyboard", kind: "link", fallback: 0, help: "Remap keyboard keys. Saved for this player."};
         case "button_layout": return {label: "Buttons go by", kind: "choice", names: ["Letters", "Places"], fallback: 0, help: "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."};
         case "button_pictures": return {label: "Button hints", kind: "choice", names: ["Automatic", "Nintendo", "Xbox", "PlayStation", "Steam"], fallback: 0, help: "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."};

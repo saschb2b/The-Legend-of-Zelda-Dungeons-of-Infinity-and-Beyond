@@ -7,11 +7,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "system/controller_kinds.h"
 #include "system/press.h"
+#include "system/steam_pads.h"
 #include "system/touch_controls.h"
 
 struct _SDL_GameController;
@@ -87,6 +89,9 @@ public:
     // that is empty, from the file that SDL_GAMECONTROLLERCONFIG_FILE names. SDL gets the text and does not look into the file any more.
     static void take_list();
     void stop();
+    // The Steam Controllers among these are read here as long as nobody else makes gamepads of them. start() takes those of the system.
+    void read_ourselves(std::unique_ptr<RawDevices> devices);
+    bool reads_ourselves() const { return steam_ != nullptr; }  // whether this system has any such
     // Connects a controller called "Script" that presses these buttons, which are gp_face1 and so on whatever stands on them. A small one has
     // neither sticks nor lower shoulders, like that of the SNES.
     void add_script(std::vector<ScriptedPress> presses, ControllerKind kind = ControllerKind::kNintendo, bool is_small = false);
@@ -96,12 +101,24 @@ public:
     bool are_built_in() const { return has_own_; }
     // Before each step: those buttons, a controller called "Touch" in the first slot as long as they are `there`.
     void set_touch(bool there, const TouchControls::Held& held);
+    // Asks those that are read here what has happened, and then for each thing that SDL reports of all of them:
+    void look();
     void handle(const SDL_Event& event, bool focused);
     void tap(int slot, int button);  // is pressed and let go again
     void begin_step(int64_t step, bool focused);
     // Whether the player has begun to press a button there in this step, or to push a stick.
     bool begun(int slot) const;
-    void hold_on(int slot);          // to the buttons that were pressed in this step, for another one
+    // Whether there is one that keys and clicks come of as well, whether some may come now, and whether at least the mouse may move by it (Echoes).
+    bool any_types() const;
+    bool may_type() const;
+    bool may_point() const;
+    // Whether there is a Steam Controller of which nothing but such keys come, because this program may not read it, and whether the system has made a
+    // gamepad of it that sleeps.
+    enum class Locked { kNot, kLocked, kSleeps };
+    Locked locked() const;
+    // The player has taken this one up. The buttons that were pressed in this step last for another one, and a stick only shows in the next step that it
+    // is pushed: the game's input library takes no notice of one that somebody pushes slowly, unless it jumps.
+    void take_up(int slot);
     // Of buttons and sticks, that the game has not seen yet (Press::take_away). A stick has to come back to the middle first. A test keeps all that it
     // presses, and the buttons on the touch screen are asked themselves.
     bool take_press(bool focused);
@@ -126,6 +143,10 @@ private:
         Press buttons[kButtons + kExtras];
         double axes[kLastAxis - kFirstAxis + 1] = {};
         Press stick;                // either of them, pushed away from the middle
+        int hides = 0;              // for so many steps scripts see both in the middle (take_up)
+        bool types = false;         // keys as well (may_type)
+        bool sleeps = false;        // the system's gamepad of a Steam Controller, of which nothing has come yet (locked)
+        double used_at = -1;        // the time in seconds, if it does
         bool rolls = false;         // a thumb has been on the pad since before the last step (take_press)
         double triggers[2] = {};
         std::vector<Press> own_buttons;
@@ -151,9 +172,12 @@ private:
     void say(const std::string& line);
     void read(Slot& slot, bool focused);
     static bool is_pushed(const Slot& slot);
+    static bool is_in_use(const Slot& slot);
     void renew_rumble(Slot& slot, bool focused);
 
     Slot slots_[kSlots];
+    std::unique_ptr<SteamPads> steam_;
+    double touched_at_ = -1;         // when somebody had a thumb on the pads of one of these
     std::vector<ScriptedPress> script_;
     int pause_ = 0;                  // steps until the touch screen may take the first slot
     bool pulsing_ = false;           // the phone
@@ -162,6 +186,7 @@ private:
     bool by_place_ = false;
     std::string handheld_;           // the name of the device, empty on a computer
     bool has_own_ = false;           // buttons, with Nintendo's letters: a handheld, or a touch screen
+    bool told_locked_ = false;       // the log knows locked()
     int lines_ = 60;                 // that the log may still get. One that comes and goes all the time would fill it
 };
 

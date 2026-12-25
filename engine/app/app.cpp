@@ -42,6 +42,8 @@ int App::start(int count, char** arguments) {
         return kCannotStart;
     }
 
+    if (!options_.controllers.empty() && !kCalledByDisplay) return ask_about_controllers();
+
     // Without FOLDER a player has opened the app. Otherwise a test or a web page has put the game there.
     const bool by_player = options_.folder.empty();
     if (by_player && goes_back()) return kDone;

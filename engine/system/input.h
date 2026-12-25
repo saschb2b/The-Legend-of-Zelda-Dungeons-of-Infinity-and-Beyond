@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "system/controllers.h"
+#include "system/echoes.h"
 #include "system/keyboard.h"
 #include "system/pointers.h"
 #include "system/touch_controls.h"
@@ -71,6 +72,7 @@ private:
     void follow_hand(int64_t step);
 
     std::vector<ScriptedFinger> script_;
+    Echoes echoes_;
     bool devices_ = false;
     bool window_focused_ = true;  // right now
     bool lost_ = false;           // since the last step
