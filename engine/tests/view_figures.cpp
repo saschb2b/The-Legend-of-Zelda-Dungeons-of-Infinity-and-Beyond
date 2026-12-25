@@ -130,6 +130,53 @@ void test_waking() {
     check(matter_of(stand).grey == 0, "with all of its colours in the end");
 }
 
+// What one sees of somebody half there: how much of the ground, and how light what he is drawn with becomes.
+struct Shown {
+    float ground, colour;
+};
+Shown shown_by(const Stand& stand, const FigureGhost& ghost) {
+    const float covers = stand.figure.seen * ghost.denser;
+    return {1 - covers, covers * ghost.darker};
+}
+
+void test_ghosts() {
+    ThingType type;
+    Stand stand = stand_of(type);
+    stand.figure.seen = 0.5f;
+    const FigureGhost usual = ghost_of(stand, false);
+    check(usual.denser == 1 && usual.darker == 1 && usual.fades == 0, "whoever is only half there is drawn like that");
+    // The flat view draws him over the ground and both over black, with the same part of all three
+    bool are_same = true;
+    for (int part = 1; part < 20; part++) {
+        const float cover = static_cast<float>(part) / 20, kept = cover * cover + 1 - cover;
+        stand.figure.seen = cover;
+        const Shown shown = shown_by(stand, ghost_of(stand, true));
+        are_same = are_same && is_near(shown.ground, kept * (1 - cover)) && is_near(shown.colour, kept * cover);
+    }
+    check(are_same, "but held up he is as dark as in the flat view, with as much of the ground behind him");
+    stand.figure.seen = 1;
+    check(ghost_of(stand, true).denser == 1 && ghost_of(stand, true).darker == 1, "until all of him is there");
+
+    type.spirit = 0.55f;
+    const float kept = 0.55f * 0.55f + 1 - 0.55f, flat = kept * (1 - 0.55f);
+    float last = 0;
+    bool comes = true;
+    for (const float seen : {0.05f, 0.2f, 0.35f, 0.55f}) {
+        stand.figure.seen = seen;
+        const FigureGhost ghost = ghost_of(stand, seen < 0.3f);
+        const float covers = seen * ghost.denser;
+        comes = comes && covers > last && covers < 1 && ghost.fades > 0;
+        last = covers;
+    }
+    const FigureGhost ghost = ghost_of(stand, true);
+    const Shown shown = shown_by(stand, ghost);
+    check(comes, "a ghost comes little by little, and one always sees something through him");
+    check(shown.ground > 0.05f && shown.ground < flat / 2, "but much less than in the flat view, where no ground is as light as snow");
+    check(is_near(shown.colour, kept * 0.55f, 0.05), "his colours are as dark as there");
+    const Colour lines = ghost.shines * last + Colour{1, 1, 1} * shown.ground;
+    check(lines.green > lines.red && lines.green > lines.blue && lines.green < flat / 2, "and his black lines are green, but stay dark before snow, too");
+}
+
 // --- The page --------------------------------------------------------------------------------------------------------
 
 void test_cells() {
@@ -208,6 +255,7 @@ int main() {
     test_pixels();
     test_matter();
     test_waking();
+    test_ghosts();
     test_cells();
     test_kept_cells();
     test_order();

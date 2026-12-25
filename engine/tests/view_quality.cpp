@@ -343,6 +343,26 @@ void test_no_chip() {
     check(choice.best() == kMedium, "and what was found when there was a chip does not");
 }
 
+// While the benchmark runs
+void test_hold() {
+    QualityChoice choice;
+    choice.switch_on({4, kHigh, 4, 0});
+    choice.begin(4);
+    choice.hold(true);
+    check(!choice.wants_time(), "nothing is measured");
+    for (int i = 0; i < 5; i++) show(choice, 0.050, 0.060);
+    Found found;
+    check(is(choice, kHigh, 4) && !choice.take_change() && !choice.take_news(found), "and nothing changes, however slow it is");
+    choice.hold(false);
+    check(choice.wants_time(), "afterwards all goes on");
+    show(choice, 0.050, 0.060);
+    check(choice.best() < kHigh && choice.take_news(found), "and what is too slow goes");
+
+    check(QualityChoice::guess(0.0022, kHigh, 4, kBest, 4) > 0.0047 && QualityChoice::guess(0.0022, kHigh, 4, kBest, 4) < 0.0049, "what the best one would take");
+    check(QualityChoice::guess(0.0070, kLow, 2, kLow, 4) > 0.0220, "more pixels take longer");
+    check(QualityChoice::has_time(0.0099, false) && !QualityChoice::has_time(0.0099, true) && QualityChoice::has_time(0.0079, true), "a guess has to fit easily");
+}
+
 void test_sizes() {
     const auto fits = [](Size shown, Quality quality, Size scene, Size finished) {
         const Fitting fitting = fit_to(shown, quality, steps_in(shown));
@@ -379,6 +399,7 @@ int main() {
     test_own_choice();
     test_careful();
     test_no_chip();
+    test_hold();
     test_sizes();
     return result();
 }

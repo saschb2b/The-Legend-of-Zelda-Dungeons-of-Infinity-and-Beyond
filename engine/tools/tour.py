@@ -14,8 +14,11 @@ tour.py --list                  the walks and their pictures
 A walk is a line of words, one after the other:
   A B X Y L R START SELECT STATUS up down left right   presses a button. down*3 presses it three times, down~40 holds it for 40 steps,
                                                        A&down presses both at once
+  2A 2START     the same on a second gamepad, one for the PlayStation. Walks with this and the next three are not for --touch
+  ESCAPE CTRL   a key: also ALT, ENTER, F1, M and Z. CTRL confirms and ALT goes back
+  110,197       a finger on this place of a page, in its units (docs/MENUS.md)
+  OFF~40        the gamepad is switched off for so many steps
   TAP           a finger on the picture, where no button is. A gamepad presses A
-  110,197       a finger on this place of a page, in its units (docs/MENUS.md). Walks with such words are not for --touch
   +40           waits so many steps
   @name         takes a picture, when everything has come to rest
   =text_here    the stage has to answer with this text (see State in stage/Create_0.gml). An underscore stands for a space.
@@ -40,7 +43,8 @@ sys.path[:0] = [str(ROOT / 'engine/tools'), str(ROOT / 'engine/tests')]
 from bad_server import BadServer  # noqa: E402
 from scene import film, options, sheet  # noqa: E402
 
-BUTTONS = {'B': 0, 'A': 1, 'TAP': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15}
+BUTTONS = {'B': 0, 'A': 1, 'TAP': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15, 'OFF': 16}
+KEYS = {'ENTER': 13, 'ESCAPE': 27, 'M': 77, 'Z': 90, 'F1': 112, 'CTRL': 162, 'ALT': 164}  # by GameMaker's numbers
 MENU = ('2 menu', 60)  # the first command, and when the player begins to press buttons
 
 
@@ -48,13 +52,24 @@ def play(character, floor):
     return f'2 play {character}\n16 floor {floor}', 260
 
 
-FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'evening': None, 'hints': None, 'taps-game': None}  # walks that are another one in the flat view, or none
+# Walks that are another one in the flat view, or none. Chance builds other floors there
+FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'lost': 'lost-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
+        'evening': None, 'hints': None, 'statistics-told': None, 'statistics-rest': None}
 HURRY = '''START&SELECT +12 =inventory_page_1_cell_0_in SELECT +2 B +2 START +12 =playing B +2 B +2 SELECT +12 =pause_row_0 down~50 =pause_row_1 B&A +12 =playing
         START +1 B +1 START +1 B +12 =playing Y +1 B +1 Y +12 =map B +20 =playing'''
+LOST = '''[room 8] [clear] +20 OFF~40 +20 =playing left +12 OFF~40 +20 =pause_row_0 A +12 =playing
+        [beside oPot 0 16] [face up] +14 A +40 =hints_status_throw; OFF~40 +20 =pause_row_0 B +12 =hints_status_throw; A +60 =hints_status;
+        [leave] +20 OFF~100 +20 =pause_row_0 SELECT +12 =playing SELECT +8 down =pause_row_1 OFF~40 +20 =pause_row_1 B +12 =playing
+        [floor 6] +300 [room 13] +20 [give Rupee 0 90] [beside oItem 0 24] [face up] +20 A +20 =dialogue OFF~40 +20 =dialogue B +20 =playing =rupees_90 +20 =playing'''
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '
 MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give BombBag] [give Bombs 0 12] [give ArrowQuiver] [give Arrows 0 24]
     [give GemBag] [give FoodBag] [give PendantBag] [give Bow 1] [give Hookshot] [give Potion 2] [give Rod 2] [give Boomerang] [give Gem 3 4] [give Gem 5 2] [give Kinstone 1 2] [give Food 3 2] [give Food 1]
     [give Pendant 3] [give Pendant 5] [give Map] [give Compass] [give MoonPearl] [room 3] [clear] +20'''
+FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +20 =playing A +60 =dialogue_asks_0 2B +20 =playing A +60 =dialogue_asks_0 ALT +20 =playing
+        A +60 =dialogue_asks_0 CANCEL +20 =playing =rupees_347 Y +10 =map ESCAPE +20 =playing Y +10 =map 2B +20 =playing Y +10 =map M +20 =playing
+        START +8 =inventory ESCAPE +20 =playing START +8 =inventory 2START +20 =playing START +8 A =action_ ESCAPE +20 =playing
+        SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
+        [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
 # name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, how it begins, the walk)
 WALKS = {
@@ -83,6 +98,11 @@ WALKS = {
         X =menu_player_row_0 @player right =row_1 A =menu_rename =typed_Bo @rename L L A right right A =typed_AC @rename-typed down*3 @rename-letters R B =menu_player
         right right =row_0 left =row_2 @player-delete A =asks_row_0 @delete A =row_2 B =menu_players
         down down =row_4 @players-new A =menu_setup B =menu_players up A =menu_home @home-old A =menu_save-error @save-error B =menu_home'''),
+    # Whoever looks at another player, gives that one a new name or deletes one stays who he was. Only the list and "Play" change that
+    'edit': ('book', MENU, '''
+        =home_row_0_Continue_as_Mira down down A =menu_players_row_0 down X =menu_player_row_0 @page B =menu_players_row_1 B =menu_home_row_2_Change_player_as_Mira @still
+        A down down X right A =typed_Bo L A down*5 right right A =menu_player_row_1 B B =menu_home_row_2_Change_player_as_Mira A down X right right A down A =menu_players B =as_Mira
+        A down X A =menu_home_row_0_Continue_as_BA @plays down down A X right right A down A =menu_players B =as_Mira'''),
     # The glass of a page goes away by itself, as it does on the way into the game. The buttons do nothing any more
     'dissolve': ('book', MENU, 'down A =menu_setup_row_3 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_3 @gone'),
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
@@ -99,13 +119,18 @@ WALKS = {
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
     'options': ('book', MENU, '''
-        up up A =options_Game_row_0 @game down @game-title down @game-seasons A @game-seasons-on A R =options_Display @display-view up @display-rate A @display-rate-on A @display-rate-details A
-        up @display-window A @display-full A down*2 =Display_row_0 down @display-quality right @display-quality-low left
+        up up A =options_Game_row_0 @game down @game-title down @game-seasons A @game-seasons-on A R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
+        up @display-window A @display-full A down*3 =Display_row_0 down @display-quality right @display-quality-low left
         down @display-blur left left right right down @display-pixels down @display-integer down @display-gore
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
         R =options_Assist @hearts A @hearts-on A down @rupees R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
         R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''),
+    # The journey that shows how fast the game runs here (NovaBench.gml): all of it and its page, then one that ends in the middle, and an adventure.
+    # The statistics are told of the adventure alone (TOLD)
+    'benchmark': (None, MENU, '''
+        =menu_statistics_row_0 right A up up A R up =options_Display_row_ A +60 @ready +4060 =menu_benchmark_row_0 @result X =row_0_says_Copied @copied right A +800 =benchmark_1_part_3 A =benchmark_1_part_3 @asks
+        B +30 =menu_options_Display_row_ @back B =menu_home_row_2 up up A =menu_setup_row_3 A +400 =playing @adventure'''),
     # The question before the first menu (docs/STATISTICS.md): what is sent, then Yes, and in the options No. Only this walk and the next one are asked
     'statistics': (None, MENU, '''
         =menu_statistics_row_0 @question right =row_1 @yes down =row_2 @list A =statistics_list_0 @sent R =list_1 @not-sent R =list_1 L =list_0 A =list_1 A =statistics_row_2 up =row_0 down A B =row_2 up right =row_1
@@ -121,8 +146,8 @@ WALKS = {
     # Machines, a shop, and two bosses
     'statistics-rest': (None, MENU, '''
         =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 A +400 =playing [safe] [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
-        [beside oArcade_Zerberk 0 6] [face up] +20 B +40 START +60 =state_28 +200 SELECT +40 =state_1
-        [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 B +40 START +60 =state_28 A +200 A +200 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
+        [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1
+        [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 A +100 =state_28 A +20 X +300 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
         [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room'''
         .replace('TALK', 'B +50 A +50 ' * 14).replace('END', 'B +100 A +100 ' * 8)),
     # Somebody who looks for a new version three times. Versions says what comes. The steps of this walk take as long as those of a player
@@ -143,7 +168,7 @@ WALKS = {
     # Somebody who uses the pages with a finger or the mouse: rows, tabs, bars, hints, answers
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0 @audio 166,45 @music-half 130,97 =Audio_row_2 @still 278,13 =options_Assist 60,45 @hearts-on 117,13 =options_Display_row_0
-        216,59 =Display_row_1 @quality 60,77 =Display_row_2 28,13 =options_Game 372,13 =options_Display_row_2 329,13 =options_About 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
+        216,54 =Display_row_1 @quality 60,68 =Display_row_2 28,13 =options_Game 372,13 =options_Display_row_2 329,13 =options_About 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,158 @further 108,158 108,158 @end 108,16 @up 108,16 108,16 =buttons_row_ 365,241 =Controls_row_0
         215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_3
         110,171 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,145 =menu_players_row_1 @edit 235,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
@@ -152,9 +177,23 @@ WALKS = {
         365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
-        START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 219,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
+        START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
         365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
+    # What one reads in a shop, at a machine and at the tent, what that asks, chess, and what comes after "Game Over"
+    'taps-answers': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 296,222 +60 @info 200,215 +60 =dialogue_asks_0 229,222 +20 =playing =rupees_347
+        A +60 =dialogue_asks_0 162,222 +200 =rupees_267 [room 3] [clear] +20 [spawn oChessBoard -64 -60] +20 160,176 =chess_on_e2_holds_e2 @chosen 160,116 =holds_none_moved_e2-e4
+        341,213 +60 =dialogue_asks_0 @resign 122,213 +10 =moved_e2-e4 341,213 +60 =dialogue_asks_0 277,213 +10 =moved_none-none 341,213 +60 =dialogue_asks_0 199,213 +20 =playing
+        [save 6] +230 =playing down~4 right~80 +20 A +60 =dialogue_asks_0 @tent 233,213 +20 =playing A +60 =dialogue_asks_0 166,213 +90 =saved_row_0 200,147 +40 =playing
+        [call HealthAdd -30] +800 =over_row_0 @over 199,119 +120 =Room'''),
+    # The same in the flat view, with its items and its map
+    'taps-answers-flat': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 259,207 +60 @info 200,190 +60 =dialogue_asks_0 200,207 +20 =playing =rupees_347
+        A +60 =dialogue_asks_0 134,207 +200 =rupees_267 [save 6] +230 =playing down~4 right~80 +20 A +60 =dialogue_asks_0 @tent 224,207 +20 =playing
+        [spawn oChessBoard -64 -60] +20 256,107 =chess_on_e2_holds_e2 @chosen 256,64 =holds_none_moved_e2-e4 X +60 =dialogue_asks_0 @resign 188,207 +20 =playing
+        A +60 =dialogue_asks_0 178,207 +90 =saved_row_0 200,147 +40 =playing [call HealthAdd -30] +800 =over_row_0 @over 181,165 +120 =Room'''),
+    'taps-items-flat': (None, play(0, 6), MANY_THINGS + '''
+        START +8 =inventory_page_1_cell_0 159,99 =cell_1 159,99 =cell_1_action_0 @actions 254,176 +60 =cell_1_info @info 200,120 +20 =cell_1_in_hand 234,243 =cell_1_in_hand_6 @equipped 295,243 =cell_1_action_0 159,131 =cell_6_in_hand
+        249,66 =page_2 252,100 =cell_3 252,100 =page_5_cell_0 @pendants 150,66 =page_4 355,243 +12 =playing Y +20 =map @map 200,100 +20 =playing'''),
     # The pause menu over a game
     'pause': (None, play(1, 6), THINGS + '''[give Bow] [set oHUD BossesDefeated 2] [set global Time_PlayingTotalSaved 2520000000] [set global StartingGear 4] [room 3] [clear] +20
         SELECT +8 =pause_row_0 @pause down @options-row down @controls-row down @start-over-row down @title-row down @desktop-row
@@ -171,30 +210,30 @@ WALKS = {
         START +8 =inventory @items [call MsgBox You_are_now_uncursed!] +30 @message A +20 =inventory B +10 =playing'''),
     # Everything one can carry, on the page of the HD-2D view. The arrows lead from one part of it to the next
     'items': (None, play(0, 6), MANY_THINGS + '''
-        START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second X @items-equipped A =action_0 @items-actions right =action_2 @items-drop B =page_1_cell_1
+        START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second A =action_0 @items-actions right =action_2 @items-drop B X =in_hand_6_offers_drop @items-equipped A =action_0 @items-held right =action_2 B =page_1_cell_1
         right A right =action_1 A +12 @used down =cell_7 @items-empty right right =cell_9 right =cell_9
         down =page_2_cell_3 @bag-pendants left =cell_2 @bag-food left =cell_1 @bag-treasure up =page_3_cell_3 up right A =action_0 @treasure-gem right =action_1 B down down =page_2_cell_2 left left left =page_0_cell_5 @gear-quiver
-        up up left =page_0_cell_0 @gear-sword A =page_0_cell_0 down @gear-tunic right right =page_1_cell_5 L =page_0 L =page_5 @pendants A =action_2 @pendant-drop B R =page_0 R =page_1 B +10 =playing'''),
+        up up left =page_0_cell_0 @gear-sword A =page_0_cell_0 down @gear-tunic right right =page_1_cell_5 L =page_0 L =page_5 @pendants A =action_0 @pendant-keep right =action_2 B R =page_0 R =page_1 B +10 =playing'''),
     # With "Item" on Back, and then with "Inventory" on Confirm
     'items-third': (None, play(0, 6), MANY_THINGS + '''
         SELECT +8 =pause_row_0 down down A =buttons_row_1 down A =waits +30 B +10 =says_Item_changed B =pause_row_2 B +10 =playing
-        START +8 =inventory_page_1_cell_0 @items-b right =cell_1_in_hand_-1 X =cell_1_in_hand_6 A =action_0 B =cell_1_in_hand_6 B +10 =playing
+        START +8 =inventory_page_1_cell_0 @items-b right =cell_1_in_hand_0 X =cell_1_in_hand_6 A =action_0 right =action_2 B =cell_1_in_hand_6 B +10 =playing
         SELECT +8 =pause_row_0 down down A =buttons_row_1 up*4 =buttons_row_9 A =waits +30 A +10 =says_Inventory_changed B B +10 =playing
         A +8 =inventory_page_1 A =action_0 @actions B =page_1_cell_0 X =in_hand_5 R =page_2 START =page_2 B +10 =playing'''),
     # The same in the window of the flat view
     'items-flat': (None, play(0, 6), MANY_THINGS + '''
-        START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second X @items-equipped A =action_0 @items-actions right =action_2 @items-drop right =action_3 @items-info A @info B +10 =page_1_cell_1
+        START +8 =inventory_page_1_cell_0 @items right =cell_1 @items-second A =action_0 @items-actions right =action_2 @items-drop B X =in_hand_6_offers_drop_info @items-equipped A =action_0 @items-held right =action_2 right =action_3 @items-info A @info B +10 =page_1_cell_1
         down @items-row right A =action B L =page_0 @gear right right @gear-tunic A @gear-actions B L @pendants L @food L =page_3 @treasure right @treasure-gem L =page_2 @bags right A =page_3 START +10 =playing'''),
     # Somebody who presses several buttons at once, holds them, and doesn't wait for anything
     'hurry': (None, play(0, 6), MANY_THINGS + '''
         START&Y =inventory_page_1_cell_0_in right~40 =cell_1_in down&right =cell_6_in up&right~40 =cell_1_in right =cell_2_in A&right =cell_3_action_0 A&B =cell_3_in L&R =page_1_cell_3_in right~40 =cell_4_in X&A =cell_4_action_0 B&START +1 Y +12 =map B +1 ''' + HURRY),
     'hurry-flat': (None, play(0, 6), MANY_THINGS + '''
-        START&Y =inventory_page_1_cell_0_in right~40 =cell_1_in down&right =cell_6_in right =cell_7_in A&right =cell_8_in A&B =playing L&R X&A ''' + HURRY),
+        START&Y =inventory_page_1_cell_0_in right~40 =cell_1_in down&right =cell_6_in right =cell_7_in A&right =cell_8_in A&B =playing L&R X&A +60 ''' + HURRY),
     # The wizard has taken everything, the bag too
     'items-taken': (None, play(0, 6), '''[give Bow 1] [give Potion 2] [give GemBag] [room 3] [clear] +20 [call Inventory_ClearAll] +10 START +8 =inventory_page_0_cell_0 @gear right A R =page_2 @bags A
         right right R =page_0 L =page_2 B +10 =playing'''),
     'items-empty': (None, play(3, 1), '''START +8 =inventory_page_1 @items A L @gear L @bags right right A B +10 =playing'''),
-    'items-drop': (None, play(0, 6), '''[give Bombs 0 5] [give Potion 1] [give Cape] [room 3] [clear] +20 START +8 A right right =action_2 A =cell_0 @dropped right A right A +12 @used START +8 B +10 @after'''),
+    'items-drop': (None, play(0, 6), '''[give Bombs 0 5] [give Potion 1] [give Cape] [room 3] [clear] +20 START +8 A =action_0 right =action_1 right =action_2 A =cell_0 @dropped right A right A +12 @used START +8 B +10 @after'''),
     'map': (None, play(0, 7), '''[room 3] [clear] Y +10 =map @nothing B +10 [give Map] Y +10 @map B +10 [give Compass] Y +10 @compass B +10 [room boss] [clear] Y +10 @boss B +10
         [set global Challenges.0 1] +2 Y +10 =map @hidden B +10 =playing'''),
     'map-large': (None, play(4, 9), '''[give Map] [give Compass] [room 12] [clear] +20 Y +10 =map @map B +10 =playing'''),
@@ -211,9 +250,34 @@ WALKS = {
         [room 8] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_lift; @lift A +40 =hints_throw; A +60
         [room 9] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_lift; A +40 =hints_throw; A +60
         [room 1] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_none; @known +20 =hints_lift; @waits A +30 =hints_none; +60 =hints_throw;'''),
-    # B says no at a machine and at the tent, and A takes the chosen answer
-    'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A +40 =dialogue B +20 =playing =rupees_347 A +40 A +200 @drink A +20 =playing =rupees_332
+    # A question begins on what Link has come for. Only the strangers who want his hearts or his magic for good get "No" from somebody who just presses A
+    'first-answer': (None, play(0, 6), THINGS + '''[give Food 1] [give Mirror] [give Magic 0 60] [room 3] [clear] +20 [place 256 230] [spawn oHungryGuy 0 -10] [face up] +14 A +60 =dialogue_asks_0 @hungry B +60 =dialogue A +30 =playing
+        [room 20] +20 [beside oVillager_MirrorLady 0 16] [face up] +14 A +60 =dialogue_asks_0 @trade B +60 A +30 =playing
+        [place 136 170] [spawn oHeartGuy 0 -10 Type 1] [face up] +14 A +60 @health A +40 =dialogue_asks_1_below_2 @hearts A +60 =dialogue A +30 =playing =hearts_6/7
+        [place 90 190] [spawn oHeartGuy 0 -10 Type 2] [face up] +14 A +60 A +40 =dialogue_asks_1_below_2 @magic A +60 =dialogue A +30 =playing'''),
+    # B says no at a machine and at the tent, and A takes the chosen answer, but not from somebody who goes on pressing it, or holds it, while the question comes
+    'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A*4 =dialogue_asks_0 B +20 =playing =rupees_347 A +12 A~60 =dialogue_asks_0 A +200 @drink A +20 =playing =rupees_332
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
+    # At every machine B leaves and costs nothing, and A plays. While the cards of the poker lie open, B does nothing
+    'machines': (None, play(0, 6), THINGS + '''[room 19] +60 [beside oArcade_Poker 0 6] [face up] +60 @poker B +60 =state_1 =rupees_347 @left down~14 +10 up~30 +40 X X @bet A +200 @open A right A B +40 =state_28 @held X +300 @drawn
+        B +60 =state_1 [beside oArcade_Mothula 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 X A +30 @spins +400 B +60 =state_1
+        [room 7] +60 [beside oArcade_Pitfall 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 @inserted A +120 =state_28 A +10 @jumps SELECT +60 =state_1
+        [beside oArcade_Zerberk 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 A +120 =state_28 @runs SELECT +60 =state_1'''),
+    # The controller goes: before anybody has used it, while he stands there, has a pot in his hands or is between two rooms, in the pause menu, and
+    # while he is asked something
+    'lost': (None, play(0, 1), LOST),
+    'lost-flat': (None, play(0, 1), LOST.replace('_throw', '')),  # there no hint says what he can do with the pot
+    # What he gets lies on X, as long as nothing else does. The last bomb and "Drop" leave it empty again. A coupon does nothing there. Whoever presses A
+    # twice on the thing in his hand, or on one that he can only drop, loses nothing
+    'hand': (None, play(0, 6), '''[room 3] [clear] +20 [give Sword 1] [give Coupon] START +8 =in_hand_-1 B +10 [give Bombs 0 1] [give Boomerang] +10 X +200 START +8 =in_hand_-1 B +10 [give Hookshot] START +8 =cell_0_in_hand_7_offers_equip_drop
+        right right =cell_2_in_hand_7_offers_drop A =cell_2_action_0 @hookshot A =cell_2_in_hand_7_offers_drop A =action_0 B =cell_2_in_hand_7_offers_drop A right =action_2 A +12 =in_hand_-1 B +10
+        [give Bombs 0 1] START +8 =in_hand_7 B +10 =playing
+        [give Ring 2] START +8 right*3 =cell_3_in_hand_7_offers_equip_drop B +10 [give Magic 0 40] START +8 right*3 =cell_3_in_hand_7_offers_equip_use_drop X =cell_3_in_hand_8_offers_use_drop A =action_0 @ring A B +10 =playing
+        [give Compass] START +8 right*4 =cell_4_in_hand_8_offers_drop A =cell_4_action_0 @compass A =cell_4_in_hand_8_offers_drop B +10 =playing'''),
+    # Somebody changes from the controller to keys, to another controller or to a finger. The first press there does one thing, and an open message shows the new buttons
+    'first-press': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '229,222') + '''
+        L +10 [call Item_GetDialogue 44 2] +60 =dialogue_with_picture_1; F1 +10 =dialogue_with_CTRL; 2L +10 =dialogue_with_picture_39; L +10 =dialogue_with_picture_1; B +20 =playing'''),
+    'first-press-flat': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '200,207')),
     # Glass, that turns into a letter on the parchment of the map, and a notice
     'letter': (None, play(0, 1), '''[room 3] [clear] +40 [call NovaUI_Say letter] +70 @asks A +70 @letter A +100 @goes-on'''),
     'notice': (None, play(0, 6), '''[room 2] [clear] +40 [call NovaUI_Say notice] +50 @notice A +20 =playing'''),
@@ -230,14 +294,12 @@ WALKS = {
     # The run that was saved there, with the picture of the tent
     'kept': ('saved', MENU, '''=home_row_0_Continue A +300 =rupees_347 [give Rupee 0 100] +60 =rupees_447 SELECT +8 =pause_row_0 up up =row_4 @title-row A @quit-title down A +80 =Room
         A =home_row_0_Continue A +300 =rupees_347 SELECT +8 down down down =row_3 A @start-over B B +10 =playing [let oLink UpdateState 4] +600 @over down A +120 =Room A =home_row_0_New_adventure @home'''),
+    # Nobody can write the file with the players there, as on a full card. The run goes on, also from the title, until the game is closed
+    'unsaved': ('unwritable', ('2 play 2\n16 save 4', 320), THINGS + '''[spawn oSave] +10 =saved_row_0_refused @not-saved A +10 =saved_row_0_refused down =row_1 A +20 =playing @goes-on
+        SELECT +8 =pause_row_0 up =row_5 A @pause-quit B B +10 =playing [spawn oSave] +10 =saved_row_0_refused up =row_2 @to-title A +80 =Room
+        A =home_row_0_Continue up =row_4_Quit_game A +10 =asks_row_0 @title-quit B =home_row_4 A +10 =asks_row_0 A =home_row_4 up*4 =row_0 A +300 =rupees_347 @still-there
+        SELECT +8 up up A down A +80 =Room A =home_row_0_Continue up A +10 =asks_row_0 down =asks_row_1 @lost'''),
     'continue': ('saved', MENU, '''=menu_home_row_0 @home down down A =menu_players @players X =menu_player @player B B up up A +300 =playing @playing'''),
-    # Runs of versions that are out, from tests/players: in the middle of a floor after a tent, with full bags, with a curse, with every challenge, of
-    # several players. Whoever changes what a run holds sees here whether they still go on
-    'beta-1-tent': ('3.0.0-beta.1/tent', MENU, '''=home_row_0_Continue A +300 =hearts_6/6_rupees_87 @playing START +8 =inventory_page_1 @items B +10 =playing'''),
-    'beta-1-bags': ('3.0.0-beta.1/bags', MENU, '''=home_row_0_Continue A +300 =hearts_16/16_rupees_612 START +8 =inventory_page_1 @items L @gear B +10 Y +10 =map B +10 =playing'''),
-    'beta-1-curse': ('3.0.0-beta.1/curse', MENU, '''=home_row_0_Continue A +300 =rupees_240 SELECT +8 =pause_row_0 @pause B +10 =playing'''),
-    'beta-1-master-quest': ('3.0.0-beta.1/master-quest', MENU, '''=home_row_0_Continue A +300 =hearts_2/2_rupees_150 @playing'''),
-    'beta-1-players': ('3.0.0-beta.1/players', MENU, '''=home_row_0_Continue @home down down A =menu_players @players down*2 A =home_row_0_Continue A +300 =playing @playing'''),
     # Files that can be read, but hold something else than players
     'strange-run': ('strange/run', MENU, '''=home_row_0_Continue @home A =menu_save-error @told A =menu_home down down A =menu_players @players B =menu_home'''),
     'strange-players': ('strange/players', MENU, '''=home_row_0_Continue A +300 =rupees_612'''),
@@ -245,8 +307,24 @@ WALKS = {
     # The program was ended while it saved, so the file still has its other name
     'interrupted': ('interrupted', MENU, '''=home_row_0_Continue A +300 =rupees_87'''),
 }
+# Runs of versions that are out, from tests/players/VERSION: in the middle of a floor after a tent, with full bags, with a curse, with every challenge, of
+# several players. Whoever changes what a run holds sees here whether they still go on
+VERSIONS = ('3.0.0-beta.1', '3.0.0-beta.2')
+RUNS = {
+    'tent': '=home_row_0_Continue A +300 =hearts_6/6_rupees_87 @playing START +8 =inventory_page_1 @items B +10 =playing',
+    'bags': '=home_row_0_Continue A +300 =hearts_16/16_rupees_612 START +8 =inventory_page_1 @items L @gear B +10 Y +10 =map B +10 =playing',
+    'curse': '=home_row_0_Continue A +300 =rupees_240 SELECT +8 =pause_row_0 @pause B +10 =playing',
+    'master-quest': '=home_row_0_Continue A +300 =hearts_2/2_rupees_150 @playing',
+    'players': '=home_row_0_Continue @home down down A =menu_players @players down*2 A =home_row_0_Continue A +300 =playing @playing',
+}
+WALKS.update({f'{version.removeprefix("3.0.0-").replace(".", "-")}-{run}': (f'{version}/{run}', MENU, walk) for version in VERSIONS for run, walk in RUNS.items()})
 # What a stand-in for Umami has to hear in these walks, see docs/STATISTICS.md. The stage takes the stairs of a tent, so it comes before every floor
 TOLD = {
+    'benchmark': '''
+        /title
+        /title start days=never adventures=0 control=PAD picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0
+        /floor/00-forest''',
     'statistics-told': '''
         /title
         /title start days=never adventures=0 control=PAD picture=VIEW blur=5 vibration=5
@@ -486,6 +564,8 @@ def walk(given, name, folder):
     if saves_of and '/' in saves_of:
         saves.mkdir(parents=True)
         shutil.copy(ROOT / 'engine/tests/players' / saves_of, saves / 'Users')
+    elif saves_of == 'unwritable':
+        (saves / 'Users.new').mkdir(parents=True)  # the name that a new file has until it is complete
     elif saves_of and saves_of not in ('damaged', 'interrupted'):
         shutil.copytree(folder.parent / saves_of / 'saves', saves)
     call = start(given, saves, steps, [*begin.split('\n'), *commands])
@@ -494,6 +574,9 @@ def walk(given, name, folder):
     if saves_of == 'interrupted':
         shutil.copy(ROOT / 'engine/tests/players/3.0.0-beta.1/tent', saves / 'Users_Temp')
     taps = [press for press in presses if isinstance(press[1], tuple)]
+    for option, numbers in (('--second', {f'2{name}': number for name, number in BUTTONS.items()}), ('--keys', KEYS)):
+        held = ','.join(f'{down}:{numbers[name]}:{up}' for down, name, up in presses if name in numbers)
+        call += [option, held] if held else []
     if given.touch:
         call += ['--fingers', ','.join(f'{down}:{given.fingers[name][0]}:{given.fingers[name][1]}:{up}' for down, name, up in presses)]
     else:
@@ -575,7 +658,7 @@ def main():
     out = given.out or given.build / 'tour'
     others = set(FLAT) if given.quality == 0 else set(FLAT.values())
     if given.touch:
-        others |= {name for name, (_, _, text) in WALKS.items() if re.search(r'\d,-?\d', text)}
+        others |= {name for name, (_, _, text) in WALKS.items() if any(press[1] not in BUTTONS or press[1] == 'OFF' for press in read(text, 0)[0])}
     wanted = given.walks or [name for name in WALKS if name not in others]
     needed = {WALKS[name][0] for name in wanted}
     given.fingers = fingers(given, out / 'touch') if given.touch else {}

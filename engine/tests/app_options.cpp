@@ -39,6 +39,7 @@ void check_right() {
     check(options.seeded && options.seed == 4294967295u && options.steps == 600, "seed and steps");
     check(options.scripted && options.input.size() == 2, "presses");
     if (options.input.size() == 2) check(options.input[1].begin == 30 && options.input[1].button == 15 && options.input[1].end == 31, "the second press");
+    check(options.second.empty() && options.keys.empty(), "no other controller and no keys");
     check(options.shots == std::vector<int64_t>{0, 5, 599} && options.shots_to == "pictures" && options.kinds, "pictures");
     check(options.changes.size() == 2, "changes");
     if (options.changes.size() == 2) {
@@ -56,6 +57,9 @@ void check_right() {
     check(options.film.file == "-" && options.folder == "game", "on the standard output");
     check(read({"--film-sound", "one.pcm", "game"}, options, error) && options.film.sound == "one.pcm", "its sound: " + error);
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
+    check(read({"--second", "3:1:4", "--keys", "5:27:6,7:162:9", "game"}, options, error) && !options.scripted, "another controller and keys: " + error);
+    check(options.second.size() == 1 && options.second[0].button == 1 && options.keys.size() == 2 && options.keys[1].button == 162 && options.keys[1].end == 9,
+          "what they press");
     check(!options.touched && options.fingers.empty(), "no touch screen");
     check(read({"--touch", "2.625:90:0:80:63", "--turn", "30,90", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
     check(options.turns == std::vector<int64_t>{30, 90}, "when it is turned");
@@ -71,9 +75,11 @@ void check_right() {
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
     check(read({"--every", "3", "--fast", "game"}, options, error) && options.every == 3, "a slow device: " + error);
     check(read({"--pixels", "1", "game"}, options, error) && options.pixels == 1 && !options.counted(), "a scene with few pixels: " + error);
-    check(read({"--fast", "game"}, options, error) && options.counted() && options.pixels == 0 && !options.impatient, "fast");
+    check(read({"--fast", "game"}, options, error) && options.counted() && options.pixels == 0 && options.hdr_white == 0 && !options.impatient, "fast");
+    check(read({"--hdr", "203:1000", "game"}, options, error) && options.hdr_white == 203 && options.hdr_brightest == 1000, "a display with HDR: " + error);
     check(read({"--impatient", "game"}, options, error) && options.impatient && !options.counted(), "impatient: " + error);
-    check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted(), "mute");
+    check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted() && !options.benchmark, "mute");
+    check(read({"--benchmark", "game"}, options, error) && options.benchmark && !options.counted(), "the benchmark, by the clock: " + error);
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
 }
 
@@ -87,11 +93,13 @@ void check_wrong() {
         {{"--saves", "", "game"}, "--saves"}, {{"--screen", "1280", "game"}, "1280x960"}, {{"--screen", "0x5", "game"}, "0x5"},
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
         {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"}, {{"--every", "0", "game"}, "--every"}, {{"--pixels", "5", "game"}, "--pixels"},
+        {{"--hdr", "203", "game"}, "WHITE:BRIGHTEST"}, {{"--hdr", "0:1000", "game"}, "0:1000"}, {{"--hdr", "400:300", "game"}, "400:300"}, {{"--hdr", "2:3:4", "game"}, "2:3:4"},
         {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
-        {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:16:2", "game"}, "15"},
-        {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--shots", "1,,2", "game"}, "1,,2"},
+        {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:17:2", "game"}, "16"},
+        {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--second", "1:17:2", "game"}, "--second"},
+        {{"--keys", "1:256:2", "game"}, "255"}, {{"--shots", "1,,2", "game"}, "1,,2"},
         {{"--film", "5", "a", "game"}, "FIRST:LAST"}, {{"--film", "5:4", "a", "game"}, "5:4"}, {{"--film", "5:6:0", "a", "game"}, "5:6:0"},
         {{"--film", "-1:6", "a", "game"}, "-1:6"}, {{"--film", "1:6:2:3", "a", "game"}, "1:6:2:3"}, {{"--film", "1:6"}, "a file after the steps"},
         {{"--shots", "-1", "game"}, "-1"}, {{"--set", "a.b=c@1", "game"}, "a.b=c@1"}, {{"--set", "a=1@1", "game"}, "OBJECT.NAME"},

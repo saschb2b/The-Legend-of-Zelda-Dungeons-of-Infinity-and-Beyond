@@ -196,7 +196,13 @@ void test_sheet() {
         edges = edges && Sheet::is_lava_edge(static_cast<uint32_t>(at)) == (column >= 118 && column < 126 && row >= 94);
     }
     check(edges && !Sheet::is_lava_edge(Sheet::kFullTile), "only the edges of lava are left out");
-    check(Sheet::is_gate_shadow(tile(36, 81)) && !Sheet::is_gate_shadow(tile(35, 81)) && !Sheet::is_gate_shadow(tile(36, 80)), "and the shadow of the gate");
+    bool shadows = true;
+    for (int at = 0; at < Sheet::kColumns * Sheet::kRows; at++) {
+        const int column = at % Sheet::kColumns, row = at / Sheet::kColumns;
+        const bool below_stone = column == 35 && (row == 79 || row == 80), below_wood = row == 81 && column >= 35 && column <= 37;
+        shadows = shadows && Sheet::is_gate_shadow(static_cast<uint32_t>(at)) == (below_stone || below_wood);
+    }
+    check(shadows, "and the shadows of the gates");
 }
 
 // --- Whole pieces ----------------------------------------------------------------------------------------------------

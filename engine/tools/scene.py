@@ -10,12 +10,13 @@ scene.py NAME --kinds …                   beside every picture another one tha
 Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, walls, hints, beside OBJECT [DX DY],
-  face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY],
+  face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY [NAME NUMBER]],
   doors [STATUS], leave [STEPS] (through a door, after so many before it), dress a|b|large|column|light|off|curtain… (things on every wall),
   tiles LEFT TOP COLUMNS ROWS,
-  clear, safe (Link keeps his hearts), bare (no status display), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
+  clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py)
-Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right."""
+Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right,
+16 the controller is switched off."""
 import argparse
 import contextlib
 import json

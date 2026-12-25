@@ -73,12 +73,15 @@ void test_stage() {
     stage.fires = 100;
     stage.edges = {0.5f, 4, {1, 1, 1}};
     stage.stair.light = 1;
+    stage.instead = {40, 60, 8};
+    check(stage.has_better(44, 57) && !stage.has_better(50, 60), "a lamp of the game goes out where the moment has a better light, and only there");
     stage.clear();
     check(stage.is_plain() && stage.lights.empty() && stage.glows.empty() && stage.castle == 0 && stage.near == 1 && stage.low == 0 && stage.back == 0,
           "for the next picture everything is as before");
     check(stage.found == 0 && stage.brought_out == 0 && stage.ways.empty() && stage.sparks.empty() && stage.lamps == 1 && stage.light.red == 1,
           "nothing is held up, no light comes through a door, and nothing flies");
-    check(stage.edges.much == 0 && stage.stair.light == 0 && stage.fire_at(5000, 5000) == 1, "no mist, no stair, and all fires burn");
+    check(stage.edges.much == 0 && stage.stair.light == 0 && stage.fire_at(5000, 5000) == 1 && !stage.has_better(40, 60),
+          "no mist, no stair, and all fires and lamps burn");
 
     stage.spot.at = {100, 100, 0};
     stage.fires = 60;

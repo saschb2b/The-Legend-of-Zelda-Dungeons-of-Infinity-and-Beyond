@@ -12,7 +12,7 @@ using namespace beyond;
 
 namespace {
 
-constexpr uint32_t kRed = 0xff0000ff, kGreen = 0xff00ff00, kBlue = 0xffff0000, kWhite = 0xffffffff;
+constexpr uint32_t kRed = 0xff0000ff, kGreen = 0xff00ff00, kBlue = 0xffff0000, kWhite = 0xffffffff, kBlack = 0xff000000;
 constexpr int kWindowWidth = 64, kWindowHeight = 48;
 
 struct Tester {
@@ -62,6 +62,7 @@ struct Tester {
     }
 
     void surfaces();
+    void bright();
     void window();
     void order();
     void many();
@@ -149,6 +150,47 @@ void Tester::surfaces() {
     graphics.remove_texture(large);
     graphics.remove_texture(stamp);
     graphics.submit();
+}
+
+// For a display with HDR: there is room above white.
+void Tester::bright() {
+    const int surface = graphics.add_surface(8, 8), kept = graphics.add_surface(8, 8);
+    const auto draw = [&](int to) {
+        graphics.set_target(to);
+        graphics.clear(kBlack);
+        graphics.set_blend_factors(2, 2, 2, 2);
+        for (int i = 0; i < 3; i++) box(2, 2, 6, 6, 0xff0080ff);  // red three times, and green to one and a half
+        graphics.set_blend_factors(1, 6, 1, 2);
+        box(0, 0, 8, 8, 0x80000000);  // half of it is left
+        graphics.set_blend_mode(0);
+        graphics.reset_target();
+    };
+    draw(surface);
+    expect(surface, {2, 2, 4, 4}, 0xff007f7f, kBlack, "white is the most that a surface holds");
+    graphics.set_bright(surface, true);
+    failures.check(graphics.is_bright(surface) && !graphics.is_bright(kept) && !graphics.is_bright(0), "one with room above that");
+    expect(surface, {}, 0, 0, "is empty at first");
+    draw(surface);
+    expect(surface, {2, 2, 4, 4}, 0xff00bfff, kBlack, "what goes on above white is still there when half of it is taken away, and white when somebody reads it");
+    graphics.set_bright(kept, true);
+    graphics.copy(kept, 0, 0, surface, {0, 0, 8, 8});
+    graphics.set_target(kept);
+    graphics.set_blend_factors(1, 6, 1, 2);
+    box(0, 0, 8, 8, 0x80000000);
+    graphics.set_blend_mode(0);
+    graphics.reset_target();
+    expect(kept, {2, 2, 4, 4}, 0xff005fbe, kBlack, "and in a copy");
+    graphics.set_bright(surface, false);
+    draw(surface);
+    expect(surface, {2, 2, 4, 4}, 0xff007f7f, kBlack, "without that room it is as before");
+    graphics.set_bright(0, true);
+    graphics.set_bright(12345, true);
+    graphics.remove_texture(kept);
+    graphics.submit();
+    const int next = graphics.add_surface(8, 8);
+    failures.check(!graphics.is_bright(next), "nobody else gets it for an ordinary surface");
+    graphics.remove_texture(next);
+    graphics.remove_texture(surface);
 }
 
 void Tester::window() {
@@ -475,6 +517,7 @@ int main() {
     if (!tester.graphics.start(test::find, error)) return printf("%s\n", error.c_str()), 1;
     tester.graphics.set_window(kWindowWidth, kWindowHeight);
     tester.surfaces();
+    tester.bright();
     tester.window();
     tester.order();
     tester.many();

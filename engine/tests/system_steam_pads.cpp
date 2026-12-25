@@ -263,11 +263,13 @@ void check_return() {
         plugs.places.clear();
         check(wait(program, [&] { return !all.any(); }), "it is gone");
         check(!all.down(slot, kB) && all.axis(slot, 32785) == 0, "and nothing hangs");
+        check(program.input.lost_controller() > 0 && program.input.shows_controller(), "but the player misses it");
 
         auto system = make_controller(0x1303, kOther, kValve);
         send_key(SDL_SCANCODE_RETURN, true);
         program.step();
         check(!all.any() && !keyboard.down(13), "it is back, and what it types counts for nothing");
+        check(program.input.lost_controller() > 0, "nobody has taken up anything else");
         plugs.places = {{now, 0x1303, -1, false}};
         program.step();
         plugs.places[0].is_free = true;
@@ -279,6 +281,7 @@ void check_return() {
         system.reset();
         check(wait(program, [&] { return all.pressed(slot, kA); }), "in its old place the button counts that has woken it up");
         check(all.name(slot) == kName && !keyboard.down(13) && program.input.shows_controller(), "as a button and not as a key");
+        check_same(program.input.lost_controller(), 0, "and it is missed no more");
         send_key(SDL_SCANCODE_RETURN, false);
         pad.send(state(0));
         check(wait(program, [&] { return !all.down(slot, kA); }), "it is let go");
@@ -289,7 +292,7 @@ void check_return() {
         SDL_Delay(300);
         send_key(SDL_SCANCODE_RETURN, true);
         program.step();
-        check(keyboard.pressed(13), "a real keyboard counts again");
+        check(keyboard.down(13), "a real keyboard counts again");
         send_key(SDL_SCANCODE_RETURN, false);
         program.step();
     }
@@ -321,7 +324,7 @@ void check_refused() {
     check(wait(program, [&] { return all.locked() == Controllers::Locked::kSleeps; }), "but nothing comes of it");
     system->button(SDL_CONTROLLER_BUTTON_A, true);
     program.step();
-    check(all.pressed(slot, kA) && all.locked() == Controllers::Locked::kNot, "until the player has woken it up");
+    check(all.down(slot, kA) && all.locked() == Controllers::Locked::kNot, "until the player has woken it up");
     system->button(SDL_CONTROLLER_BUTTON_A, false);
     program.step();
 
@@ -435,7 +438,7 @@ void check_keys() {
 
     send_key(SDL_SCANCODE_RETURN, true);
     program.step();
-    check(keyboard.pressed(13), "a key counts while nobody touches the controller");
+    check(keyboard.down(13), "a key counts while nobody touches the controller");
     send_key(SDL_SCANCODE_RETURN, false);
     program.step();
 
@@ -459,7 +462,7 @@ void check_keys() {
     send_key(SDL_SCANCODE_DOWN, false);
     send_key(SDL_SCANCODE_DOWN, true);
     program.step();
-    check(keyboard.pressed(40), "but one of a keyboard does");
+    check(keyboard.down(40), "but one of a keyboard does");
     send_key(SDL_SCANCODE_DOWN, false);
     program.step();
 

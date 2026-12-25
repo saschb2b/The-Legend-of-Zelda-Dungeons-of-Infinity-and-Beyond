@@ -28,12 +28,13 @@ void* find(const char* name) {
 }
 
 // What a driver like this gets for a shader in which all is that the two languages say differently.
-std::string sent_to(const char* its_version, const char* its_extensions, bool fine_colours = false) {
+std::string sent_to(const char* its_version, const char* its_extensions, bool fine_colours = false, bool bright = false) {
     version = its_version;
     extensions = its_extensions;
     OpenGL open_gl;
     if (open_gl.load(find)) return "nothing";
     open_gl.fine_colours = fine_colours;
+    open_gl.has_bright_canvases = bright;
     sent.clear();
     make_program(open_gl, "for a test", "attribute highp vec2 in_Position;\nvoid main() {}\n", R"(#ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
@@ -67,8 +68,22 @@ void check_nouveau() {
     maker = "nouveau";
     const std::string text = sent_to("OpenGL ES 3.2 Mesa 20.1.0-rc3", "GL_OES_standard_derivatives");
     check(text.rfind("#version 100\n// for a test\n#define main all_of_it\nattribute highp vec2 in_Position;\nvoid main() {}\n", 0) == 0 &&
-          has(text, "\n#undef main\nvoid main() { all_of_it(); }\n"), "nouveau gets a main() that nothing can leave early");
+          has(text, "\n#undef main\nvoid main() {\n    all_of_it();\n}\n"), "nouveau gets a main() that nothing can leave early");
     maker = nullptr;
+}
+
+// Where something may be drawn for a display with HDR, the second half of a shader keeps its result within bounds (draw_bright.cpp).
+void check_bright() {
+    for (const char* const driver : {"Mesa", "nouveau"}) {
+        maker = driver;
+        const std::string text = sent_to("OpenGL ES 3.2 Mesa 25.0.7", nullptr, false, true);
+        const size_t second = text.find("#version 100", 1), inside = text.find("#define main all_of_it", second);
+        check(second != text.npos && inside != text.npos && text.find("all_of_it", inside + 30) == text.rfind("all_of_it") && text.find("in_bounds(whole.a, 1.0)", inside) != text.npos,
+              std::string(driver) + ": for HDR the second half has one main() around its own, which keeps the result within bounds");
+        check(text.find("in_bounds") > second, std::string(driver) + ": the first half stays as it is");
+    }
+    maker = nullptr;
+    check(!has(sent_to("OpenGL ES 3.2 Mesa 25.0.7", nullptr), "in_bounds"), "and so does everything without HDR");
 }
 
 }  // namespace
@@ -87,5 +102,6 @@ int main() {
     check_old("4.6 (Compatibility Profile) Mesa 25.0.7", "GL_ARB_multitexture GL_ARB_ES2_compatibility GL_ARB_ES3_compatibility");
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
     check_nouveau();
+    check_bright();
     return result();
 }

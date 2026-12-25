@@ -60,7 +60,7 @@ float around(const RoomShade& shade, int column, int row) { return static_cast<f
 void test_length() {
     constexpr float kHigh = 40;
     const HeightMap heights = room_of({{60, 50, 76, 60, kHigh}});
-    for (const Slant& fall : {Lighting::kDay.fall, Lighting::kEvening.fall, kWindow}) {
+    for (const Slant& fall : {Lighting::kDay.fall, Lighting::kEvening.fall, Lighting::kWinter.fall, kWindow}) {
         const RoomShade shade = shade_of(heights, fall);
         // Down the middle of the shadow, from the foot on.
         const auto along = [&](float up, float high = 0) { return light(shade, static_cast<double>(68 + fall.across * up), static_cast<double>(60 + (fall.down) * up - 1), high); };
@@ -76,7 +76,7 @@ void test_length() {
 void test_rays() {
     // Two that stand close to each other, a wall with a step, and a low slab.
     const HeightMap heights = room_of({{0, 0, 14, 128, 34}, {14, 0, 22, 60, 16}, {60, 50, 76, 60, 28}, {80, 58, 90, 66, 44}, {110, 90, 140, 104, 6}});
-    for (const Slant& fall : {Lighting::kDay.fall, Lighting::kEvening.fall, kWindow, Slant{0, 0.3f, 0.02f}, Slant{0.4f, -0.1f, 0.05f}}) {
+    for (const Slant& fall : {Lighting::kDay.fall, Lighting::kEvening.fall, Lighting::kWinter.fall, Lighting::kDusk.fall, kWindow, Slant{0, 0.3f, 0.02f}, Slant{0.4f, -0.1f, 0.05f}}) {
         const RoomShade shade = shade_of(heights, fall);
         const ShadeCompared all = compare_shade(heights, fall, shade, 1);
         const std::string way = "light that falls " + std::to_string(fall.across) + ", " + std::to_string(fall.down);
@@ -117,6 +117,73 @@ void test_crown() {
     check(light(shade, 54, 58) > 0.9f, "and below it, beside the trunk, the light gets in");
     const ShadeCompared all = compare_shade(heights, fall, shade, 1);
     check(all.without_owner == 0 && all.missing == 0 && all.apart < 0.02, "so slow rays say, too: " + std::to_string(all.apart));
+}
+
+// The gates of the village have a beam over their way: light gets below it, and it has a shadow of its own there.
+void test_beams() {
+    const Sheet sheet;
+    struct Where {
+        int left, top;
+    };
+    for (const Where& where : {Where{30, 86}, Where{19, 76}}) {
+        const auto piece = std::find_if(std::begin(kPieceTable), std::end(kPieceTable), [&](const Piece& one) { return one.left == where.left && one.top == where.top; });
+        constexpr int kColumn = 12, kRow = 8;
+        Room room;
+        for (int at = 0; at < piece->width * piece->height; at++) room.at(Props::kUpper, kColumn + at % piece->width, kRow + at / piece->width).prop = sheet.prop(static_cast<uint32_t>(piece->tile(at)), Sheet::kWall);
+        const Props props = room.build();
+        const std::string name = "the beam at " + std::to_string(where.left) + ", " + std::to_string(where.top);
+        check(props.beams.size() == 1, name + " is one");
+        if (props.beams.empty()) continue;
+        const Props::Beam& beam = props.beams[0];
+        RoomHeights heights;
+        heights.upper = HeightMap({static_cast<float>(kLeft), static_cast<float>(kTop), static_cast<float>(kLeft + kColumns * kTile), static_cast<float>(kTop + kRows * kTile)}, 0);
+        heights.add(props);
+        const Slant fall = Lighting::kEvening.fall;  // that of the village
+        const RoomShade shade = shade_of(heights.upper, fall);
+        const double x = static_cast<double>(beam.left + beam.right) / 2, y = static_cast<double>(beam.back + beam.front) / 2, high = static_cast<double>(heights.upper.at(x, y)), low = static_cast<double>(beam.low);
+        check(low > 24 && high > low + 4, name + " lies over his head: " + std::to_string(low) + " to " + std::to_string(high));
+        const auto below = [&](double up) { return shade.light_at(x + static_cast<double>(fall.across) * up, y + static_cast<double>(fall.down) * up, 0); };
+        check(below(0) > 0.95f, name + " leaves the way right below it light: " + std::to_string(below(0)));
+        check(below((low + high) / 2) < 0.2f, name + " has a shadow where its light would go on to");
+        const size_t place = (static_cast<size_t>(y - kTop) * static_cast<size_t>(heights.upper.width) + static_cast<size_t>(x - kLeft)) * 4;
+        check(shade.points[place + 2] > 100, name + " leaves the floor right below it some light from everywhere: " + std::to_string(shade.points[place + 2]));
+        const ShadeCompared all = compare_shade(heights.upper, fall, shade, 1);
+        check(all.without_owner == 0 && all.missing == 0 && all.apart < 0.02, "so slow rays say, too: " + std::to_string(all.apart));
+    }
+}
+
+// Two rooms without a wall between them: each of them knows what stands right beside it in the other, so a shadow goes on over their border.
+void test_two_rooms() {
+    constexpr int kBeside = 40, kHalf = kWide / 2;
+    const HeightMap all = room_of({{52, 30, 66, 40, 40}, {71, 58, 79, 66, 44}, {86, 84, 98, 94, 36}, {82, 104, 92, 112, 24}});
+    for (const Slant& fall : {Lighting::kEvening.fall, Lighting::kWinter.fall, Lighting::kDusk.fall, kWindow}) {
+        const RoomShade whole = shade_of(all, fall);
+        for (const bool east : {false, true}) {
+            const auto half_of = [](bool of_east) { return HeightMap({kX + (of_east ? kHalf : 0), kY, kX + (of_east ? kWide : kHalf), kY + kTall}, 0); };
+            constexpr float kFar = kBeside;
+            HeightMap own = half_of(east), other = half_of(!east), joined({own.x - kFar, own.y - kFar, own.x + kHalf + kFar, own.y + kTall + kFar}, 0);
+            own.take_in(all);
+            other.take_in(all);
+            joined.take_in(own);
+            joined.take_in(other);
+            RoomShadeBuilder builder(joined, fall, kBeside);
+            while (builder.step()) {}
+            const RoomShade shade = builder.take();
+            check(shade.width == kHalf && shade.height == kTall && shade.x == own.x && shade.y == own.y && shade.points.size() == own.rises.size() * 4, "a room has shadows as large as it is");
+            const int first = east ? kHalf : 0;
+            double apart = 0, most = 0;
+            for (int row = 0; row < kTall; row++) {
+                for (int column = first; column < first + kHalf; column++) {
+                    const double way = std::fabs(static_cast<double>(light(shade, column + 0.5, row + 0.5) - light(whole, column + 0.5, row + 0.5)));
+                    const double open = std::fabs(static_cast<double>(around(shade, column - first, row) - around(whole, column, row)));
+                    apart += std::max(way, open);
+                    most = std::max(most, open);
+                }
+            }
+            apart /= kHalf * kTall;
+            check(apart < 0.012 && most < 0.3, std::string(east ? "the eastern" : "the western") + " half has the light of the whole room, but for " + std::to_string(apart) + ", and " + std::to_string(most) + " at most");
+        }
+    }
 }
 
 // --- Light without a side --------------------------------------------------------------------------------------------
@@ -212,6 +279,8 @@ int main() {
     test_length();
     test_rays();
     test_crown();
+    test_beams();
+    test_two_rooms();
     test_feet();
     test_furniture();
     test_fire(2);

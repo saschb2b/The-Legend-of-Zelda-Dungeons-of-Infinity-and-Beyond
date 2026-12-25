@@ -5,6 +5,7 @@
 //
 // REFERENCE is the folder that docs/TESTS.md describes. Without it one shader is left out, which holds one of the game's own. `old` does the same
 // with a normal OpenGL 2.1 that does not know the language of OpenGL ES, as on macOS (OpenGL::takes_es_shaders). Mesa plays it.
+#include <array>
 #include <cstring>
 #include <set>
 #include <string>
@@ -19,9 +20,11 @@
 #include "view/lighting.h"
 #include "view/matter.h"
 #include "view/props.h"
+#include "view/roofs.h"
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
+#include "view/wall_courses.h"
 
 using namespace beyond;
 
@@ -126,10 +129,32 @@ void test_shader(Graphics& graphics, int shader, const std::string& name, int mo
 void test_quality(Graphics& graphics, Quality quality) {
     ShaderSet shaders(graphics);
     shaders.choose(quality);
+    const std::string name = " of quality " + std::to_string(static_cast<int>(quality) + 1);
+    std::vector<int> ordinary;
+    for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
+        const int shader = ordinary.emplace_back(shaders[static_cast<ShaderSet::Kind>(kind)]);
+        if (shader < 0) continue;
+        test_shader(graphics, shader, "shader " + std::to_string(kind) + name, most_uniforms(quality));
+        check(graphics.fragment_text(shader).find("#define HDR") == std::string_view::npos, "shader " + std::to_string(kind) + name + " is made for a display without HDR");
+    }
+    // Those for a display with HDR. Whatever does not shine is drawn with the same ones.
+    shaders.want_bright(true);
+    check(shaders.has_other_light() && !shaders.are_bright() && !shaders.ready(quality), "others are needed for HDR" + name);
+    shaders.choose(quality);
+    check(!shaders.has_other_light() && shaders.are_bright() && shaders.quality() == quality, "and then in use" + name);
+    int others = 0, all = 0;
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
         const int shader = shaders[static_cast<ShaderSet::Kind>(kind)];
-        if (shader >= 0) test_shader(graphics, shader, "shader " + std::to_string(kind) + " of quality " + std::to_string(static_cast<int>(quality) + 1), most_uniforms(quality));
+        all += shader >= 0;
+        if (shader < 0 || shader == ordinary[static_cast<size_t>(kind)]) continue;
+        others++;
+        test_shader(graphics, shader, "shader " + std::to_string(kind) + name + " for HDR", most_uniforms(quality));
     }
+    printf("%d of %d shaders%s are others for HDR\n", others, all, name.c_str());
+    check(others > 3 && 2 * others < all, "most of them are the same");
+    shaders.want_bright(false);
+    shaders.choose(quality);
+    for (int kind = 0; kind < ShaderSet::kKinds; kind++) check(shaders[static_cast<ShaderSet::Kind>(kind)] == ordinary[static_cast<size_t>(kind)], "without HDR it is the one from before" + name);
 }
 
 // The program translates them between the pictures. Then no picture has to wait for one, and none is forgotten.
@@ -339,6 +364,127 @@ void test_strong_light(Graphics& graphics, Quality quality) {
     for (const int one : {texture, target, structure}) graphics.remove_texture(one);
 }
 
+// Snow lies on the stones of walls under the open sky, and nowhere else. Indoors the same two numbers say where on the canvas the stones of a room
+// lie (Roofs::Place). As long as only the second one was asked, the walls of every dungeon were white, and in every season.
+void test_snow(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 4;
+    constexpr float kLeft = WallStones::kMargin, kTop = Atlas::kRoofsTop + WallStones::kMargin;  // of the first room
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas, skin;
+    canvas.width = canvas.height = skin.width = skin.height = 1;
+    canvas.rgba = {90, 80, 70, 255};
+    skin.rgba = {132, 130, 132, 128};
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), structure = graphics.add_texture(skin);
+    for (const bool is_top : {false, true}) {
+        // It faces up. The canvas has one colour, so it does not matter where its picture is.
+        std::vector<Corner> corners;
+        for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+            corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, 0xffff8080, WallCourses::kPlain + (is_top ? WallCourses::kRoof : 0), 0});
+        }
+        const int mesh = graphics.add_mesh(corners.data(), 1);
+        const auto draw = [&](float x, float y) {
+            graphics.set_target(target);
+            graphics.clear(0);
+            graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+            graphics.set_shader(shaders[ShaderSet::kRelief]);
+            put(graphics, "Canvas", {1, 1, 1, 1});
+            put(graphics, "Ambient", {0.75f, 0.75f, 0.75f});
+            put(graphics, "KeyFrom", {0, 0, 1});
+            put(graphics, "EyeAt", {0, 100, 200});
+            put(graphics, "Strength", {1, 0, 1});
+            put(graphics, "Key", {1, 1, 1});
+            put(graphics, "Pool", {0, 1});  // which is everywhere
+            put(graphics, "ShadeHue", {1, 1, 1});
+            put(graphics, "Roof", {x, y});
+            put_texture(graphics, "Structure", structure, Graphics::kFiltered);
+            graphics.draw_mesh(mesh, 0, 1, texture);
+            graphics.set_shader(-1);
+            graphics.reset_target();
+            std::array<uint8_t, kSide * kSide * 4> seen;
+            graphics.read(target, {0, 0, kSide, kSide}, seen.data());
+            return seen;
+        };
+        const std::string name = std::string("in quality ") + std::to_string(static_cast<int>(quality) + 1) + (is_top ? " on top of a wall " : " in a wall ");
+        const auto first = draw(kLeft, 0), indoors = draw(kLeft, kTop), summer = draw(Roofs::kUnderTheSky, 0), winter = draw(Roofs::kUnderTheSky, 2);
+        check(first[0] > 10 && indoors == first, name + "no snow lies indoors: " + std::to_string(indoors[0]) + " instead of " + std::to_string(first[0]));
+        check(winter[0] > summer[0] + 30, name + "it does under the open sky: " + std::to_string(winter[0]) + " and " + std::to_string(summer[0]));
+        graphics.remove_block(mesh);
+    }
+    for (const int one : {texture, target, structure}) graphics.remove_texture(one);
+}
+
+// Whoever moves throws a shadow on a thing only from between that and its light, and never on what is over him, like the beam of a gate.
+void test_shadow_above(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 4, kWide = 16;                // pixels of the target, and of the canvas with the shadows, which shows as many of the floor
+    constexpr float kX = 4.5f, kHigh = 20, kFall = 0.4f;  // so its light would go on to the pixel 12.5
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas, skin;
+    canvas.width = canvas.height = skin.width = skin.height = 1;
+    canvas.rgba = {160, 160, 160, 255};
+    skin.rgba = {132, 130, 132, 128};
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), structure = graphics.add_texture(skin);
+    std::vector<Corner> corners;
+    for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+        corners.push_back({kX + static_cast<float>(x), static_cast<float>(y), kHigh, 0x00ff8080 | static_cast<uint32_t>(Matter::kStone) << 24, 0.5f, 0.5f + static_cast<float>(Modeller::kPlain)});
+    }
+    const int mesh = graphics.add_mesh(corners.data(), 1);
+    // The floor has all of the light, but from there up to 40 pixels above it something is dark.
+    Pixels over;
+    over.width = over.height = 1;
+    over.rgba = {255, 80, 255, 255};
+    const int still = graphics.add_texture(over);
+    float shining[2 * Matter::kKinds];
+    for (int i = 0; i < 2 * Matter::kKinds; i++) shining[i] = static_cast<float>(i % 2);  // it does not shine
+    // How bright it is while the floor is dark from one of these pixels to the next, or so much higher over that other floor. A beam is one of a gate.
+    const auto draw = [&](int from, int till, float high = 0, bool is_beam = false) {
+        Pixels dark;
+        dark.width = kWide;
+        dark.height = 1;
+        for (int column = 0; column < kWide; column++) dark.rgba.insert(dark.rgba.end(), {0, 0, 0, static_cast<uint8_t>(column >= from && column < till ? 255 : 0)});
+        const int shadow = graphics.add_texture(dark);
+        graphics.set_target(target);
+        graphics.clear(0);
+        graphics.set_view(kX - 1, -1, 2, 2, {0, 0, kSide, kSide});
+        graphics.set_shader(shaders[ShaderSet::kBody]);
+        put(graphics, "Canvas", {1, 1, 1, 1});
+        put(graphics, "KeyFrom", {0, 0, 1});
+        put(graphics, "EyeAt", {kX, 100, 200});
+        put(graphics, "Strength", {1, 0, 1});
+        put(graphics, "Key", {1, 1, 1});
+        put(graphics, "Pool", {0, 1});
+        put(graphics, "SunFall", {kFall, 0, 0, 1});
+        put(graphics, "Fall", {kFall, 0});
+        put(graphics, "OnFloor", {0, 0.5f, 1.0f / kWide, 0});
+        put(graphics, "Shining", shining);
+        put(graphics, "Stands", {0, 0, high});
+        put(graphics, "OnStill", {0.5f, 0.5f, high > 0 ? 1e-6f : 0, 0});
+        put(graphics, "Beam", {kX - 2, -2, is_beam ? kX + 2 : 0, is_beam ? 2.0f : 0});
+        put_texture(graphics, "Still", still, 0);
+        put_texture(graphics, "Shadow", shadow, Graphics::kFiltered);
+        put_texture(graphics, "Structure", structure, Graphics::kFiltered);
+        graphics.draw_mesh(mesh, 0, 1, texture);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        uint8_t pixel[4];
+        graphics.read(target, {kSide / 2, kSide / 2, 1, 1}, pixel);
+        graphics.remove_texture(shadow);
+        return static_cast<int>(pixel[0]);
+    };
+    const std::string name = "in quality " + std::to_string(static_cast<int>(quality) + 1) + " ";
+    const int lit = draw(0, 0), kept = draw(0, kWide), above = draw(8, kWide), beside = draw(0, 8);
+    check(lit > 60, name + "a thing in the light is bright: " + std::to_string(lit));
+    if (quality >= Quality::kFull) check(kept * 10 < lit * 8, name + "who stands between it and the light makes it darker: " + std::to_string(kept) + " and " + std::to_string(lit));
+    check(above == lit, name + "who stands below it does not: " + std::to_string(above) + " and " + std::to_string(lit));
+    check(quality < Quality::kFull || beside == lit, name + "nor does a shadow that ends below it: " + std::to_string(beside) + " and " + std::to_string(lit));
+    const int post = draw(0, 0, 10), beam = draw(0, 0, 10, true), top = draw(0, 0, 24, true);
+    check(post == lit && top == lit, name + "what stands on a light floor has light, and the top of a beam: " + std::to_string(post) + " and " + std::to_string(top));
+    if (quality >= Quality::kFull) check(beam * 10 < lit * 8, name + "a beam has none in its own shadow, whatever the way below it has: " + std::to_string(beam) + " and " + std::to_string(lit));
+    graphics.remove_block(mesh);
+    for (const int one : {texture, target, structure, still}) graphics.remove_texture(one);
+}
+
 // Those of the title's place alone, which have the same text in every quality or one of two.
 void test_place(Drawing& drawing) {
     const ShaderSet shaders(drawing.graphics);
@@ -374,6 +520,8 @@ int main(int count, char** arguments) {
         for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_strong_light(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_shadow_above(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_snow(drawing.graphics, static_cast<Quality>(quality));
         test_place(drawing);
         if (count > 1) drawing.stop();
         else drawing.graphics.stop();

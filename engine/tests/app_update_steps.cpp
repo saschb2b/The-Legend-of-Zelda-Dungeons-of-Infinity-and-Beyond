@@ -85,7 +85,7 @@ void check_choice() {
     for (const char* newest : {"2.4.0", "2.4.7", "3.0.0"}) check_state(checked(newest, kPc), "current", "You have the newest version.", newest);
     check_same(checked("dev", kPc).state().notes, "# 2.4.0\n- What is new in v2.4.0", "a build without a number only gets the newest notes");
     check_state(checked("2.3.0", kPc, "[]"), "current", "You have the newest version.", "no releases at all");
-    check_state(checked("2.3.0", kPc, "<html>Welcome</html>"), "error", "The server does not say which versions there are. Please try again later.", "no list");
+    check_state(checked("2.3.0", kPc, "<html>Welcome</html>"), "error", "The list of versions cannot be read right now. Please try again later.", "no list");
 }
 
 // Two betas of 3.0.0, the second one not for every device, and a version that only GitHub calls a pre-release.
@@ -184,7 +184,7 @@ void check_problems() {
     const std::pair<Problem, const char*> texts[] = {
         {Problem::kNoNetwork, "There is no network. Connect this device and try again."},
         {Problem::kNoAnswer, "The server does not answer. Please try again later."},
-        {Problem::kNotThere, "The server does not say which versions there are. Please try again later."},
+        {Problem::kNotThere, "The list of versions cannot be read right now. Please try again later."},
         {Problem::kCertificate, "The date of this device seems to be wrong. Set its clock and try again."},
         {Problem::kBrokenOff, "The connection broke off. Please try again."},
         {Problem::kNoWay, "This device cannot look for new versions by itself."},

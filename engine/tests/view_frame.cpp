@@ -1,8 +1,8 @@
 // What the HD-2D view asks of the graphics processor in a dungeon, in all qualities and beside the flat view: calls of OpenGL,
 // changes of the target, pixels and reads of textures. And whether a picture leaves something behind when the view is switched off.
 //
-//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse]
-//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse]
+//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse] [snow] [hdr]
+//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse] [snow] [hdr]
 //
 // REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through ten rooms of a floor by
 // itself, once for the time and once with shaders that count what they read. This needs a normal OpenGL and not one for handhelds.
@@ -11,7 +11,9 @@
 // of that room.
 // With `shaders` every target and every shader has a line of its own, first of the picture that reads most and then of the mean one, and one
 // says how often each function of OpenGL is called. The times are those of this computer's graphics processor, and with `software` those of
-// Mesa's own renderer. `coarse` looks only at the smallest quality, with a single pixel for one of the game.
+// Mesa's own renderer. `coarse` looks only at the smallest quality, with a single pixel for one of the game. With `snow` it is winter in the village.
+// `hdr` draws as for a display with HDR, without the way to it (hdr_picture.h), and says how long the same pictures take without that. The limits are
+// for devices without such a display.
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program:
 // its whole course until the camera has rested for a while. `flight` is the way from there through the menu into a new adventure.
 //
@@ -238,12 +240,13 @@ struct Cost {
 // In milliseconds: the graphics processor's for a picture, and the other one's for the first pictures in a room that it did not see coming.
 struct Times {
     double picture = 0, room = 0, longest = 0;
+    double ordinary = 0;  // for the same pictures without HDR, if they were drawn with it
 };
 
 struct Given {
     std::string game, folder, floor = "1", room, pack;  // `room`: only this one of it
     int width = 640, height = 480;
-    bool coarse = false;
+    bool coarse = false, snows = false, bright = false;
 };
 
 struct Tour : TestEngine {
@@ -251,6 +254,7 @@ struct Tour : TestEngine {
     bool every_room = false;  // it goes through all of them, one every kEach steps
     bool is_way = false;      // the title or the flight, where every moment is another one
     bool has_flown = false;   // so when the passage is over it is only the game that is drawn
+    bool is_bright = false;   // drawn as for a display with HDR
 
     bool start(const Given& given);
     bool open_game(const Given& given);
@@ -258,6 +262,7 @@ struct Tour : TestEngine {
     bool step(int64_t number);
     void draw();
     void set_view(int view);
+    void set_light(bool bright);
     uint64_t time_picture();
     Times measure_time(int view);
     Cost measure_work(int view, double screen, const Times& times, bool each_shader);
@@ -310,8 +315,11 @@ bool Tour::start(const Given& given) {
     input.start(false);
     if (given.coarse) engine->hd_view.choice.keep_scale(kCoarseSteps);
     engine->picture.start(given.width, given.height);
+    is_bright = given.bright;
+    engine->hd_view.shaders().want_bright(is_bright);
     window.show_game_in({0, 0, given.width, given.height});
     engine->world.start();
+    if (given.snows) engine->scripts.globals().set("NovaSnow", 1);
     for (int64_t number = 0; number < first; number++) {
         test::draw_nothing = number < first - 5 && !title;  // its place is made while nobody sees anything yet
         if (step(number)) draw();
@@ -338,6 +346,8 @@ bool Tour::step(int64_t number) {
 }
 
 void Tour::draw() {
+    HdView& view = engine->hd_view;
+    engine->picture.set_bright(view.shaders().are_bright() && (view.on() || engine->vista.is_open()));
     engine->passage.before();
     if (engine->passage.game() == Passage::kGoesOn) engine->picture.draw(clock.microseconds());
     engine->passage.over(window.width(), window.height());
@@ -347,6 +357,12 @@ void Tour::draw() {
 void Tour::set_view(int view) {
     engine->scripts.globals().set("NovaHDView", view > 0 ? 1 : 0);
     engine->scripts.globals().set("NovaHDQuality", view);
+}
+
+// Two pictures later everything for it is there.
+void Tour::set_light(bool bright) {
+    engine->hd_view.shaders().want_bright(bright);
+    for (int i = 0; i < 2; i++) draw();
 }
 
 // How long the graphics processor works on a picture. A few come before, because it gets faster while it has much to do.
@@ -369,14 +385,17 @@ uint64_t Tour::time_picture() {
 // The first pictures in every room are not drawn, so their time is that of its model and of what is worked out for each picture.
 Times Tour::measure_time(int view) {
     set_view(view);
-    uint64_t nanoseconds = 0;
+    uint64_t nanoseconds = 0, ordinary = 0;
     int pictures = 0;
     std::vector<double> rooms;
     for (int64_t number = first; number < last; number++) {
         if (!step(number)) continue;
         const int64_t after = number % kEach;
         test::draw_nothing = after < 4;
-        if (after == 9) nanoseconds += time_picture(), pictures++;
+        if (after == 9) {
+            nanoseconds += time_picture(), pictures++;
+            if (is_bright) set_light(false), ordinary += time_picture(), set_light(true);
+        }
         const std::clock_t before = std::clock();  // only what this program works, however busy the computer is
         draw();
         const double took = static_cast<double>(std::clock() - before) * 1000 / CLOCKS_PER_SEC;
@@ -385,6 +404,7 @@ Times Tour::measure_time(int view) {
     }
     Times times;
     times.picture = static_cast<double>(nanoseconds) / std::max(pictures, 1) / 1e6;
+    times.ordinary = static_cast<double>(ordinary) / std::max(pictures, 1) / 1e6;
     for (const double took : rooms) times.room += took / static_cast<double>(rooms.size()), times.longest = std::max(times.longest, took);
     return times;
 }
@@ -465,6 +485,7 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
     printf("%-9s %4.0f calls, %4.1f targets, %5.3f again, %5.1f draws, %5.0f corners, never more than %5.0f, %5.2f screens filled, %5.1f reads for a pixel of the screen, never more than %5.1f (step %d), %.3f ms",
            kViews[view], calls * each, sum.entered * each, sum.entered_again * each, sum.draws * each, corners, static_cast<double>(most_corners), filled, read,
            static_cast<double>(most) / screen, static_cast<int>(most_at), times.picture);
+    if (is_bright) printf(", %.3f without HDR", times.ordinary);
     if (every_room) printf(". A new room: %.1f ms, at most %.1f", times.room, times.longest);
     printf("\n");
     return {sum.entered * each, sum.entered_again * each, read, static_cast<double>(most) / screen, static_cast<double>(most_of_game) / screen};
@@ -509,7 +530,7 @@ void Tour::finish(int view) {
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse]\n"), 0;
+    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse] [snow] [hdr]\n"), 0;
     Given given;
     given.game = arguments[1], given.folder = arguments[2];
     if (count > 3) given.floor = arguments[3];
@@ -521,6 +542,8 @@ int main(int count, char** arguments) {
         if (word == "shaders") shaders = true;
         else if (word == "software") software = true;
         else if (word == "coarse") given.coarse = true;
+        else if (word == "snow") given.snows = true;
+        else if (word == "hdr") given.bright = true;
         else if (word.size() > 5 && word.compare(word.size() - 5, 5, ".pack") == 0) given.pack = word;
     }
     if (!test::open_context(given.width, given.height, true, software) || !find_counters()) return 1;
@@ -541,7 +564,7 @@ int main(int count, char** arguments) {
                 check(cost.entered_again <= flat.entered_again + 0.01, name + "enters a target twice in a picture");
                 const double may = is_place(given) ? kMostOfPlace[view] : kMostReads[view], reads = is_place(given) ? cost.most : cost.reads;
                 const bool is_right = reads <= may && cost.most_of_game <= kMostReads[view];
-                check(may == 0 || is_right || screen < kLimitWidth * kLimitHeight, name + "reads more than it may");
+                check(may == 0 || is_right || given.bright || screen < kLimitWidth * kLimitHeight, name + "reads more than it may");
             } else {
                 times = tour.measure_time(view);
             }

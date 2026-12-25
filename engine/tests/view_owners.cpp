@@ -6,7 +6,8 @@
 // named. Then it plays the beginning of the great fights, and at last one of every kind of thing appears beside the hero. In each of the pictures that it looks at:
 // - whatever stands has a shadow on its floor and is darkest at its foot, and whatever is in the air has its mark there, straight below;
 // - nothing on a floor is dark without something that stands in the way of the light, and everything in a room falls one way. That goes for what moves, as it
-//   lies on the canvas, and for what stands still, beside shadows that were found out slowly (shade_by_rays.h).
+//   lies on the canvas, and for what stands still, beside shadows that were found out slowly (shade_by_rays.h);
+// - in the open a shadow goes on from one room into the next one.
 // With TELL it lists all kinds of things and what became of them.
 #include <algorithm>
 #include <cmath>
@@ -14,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +37,8 @@ constexpr int64_t kFirst = 400, kEach = 24, kSettled = 20;  // steps: where the 
 constexpr int kRooms = 40;                                  // of a floor at most
 constexpr int64_t kStays = 30;                              // steps of a thing that appears
 constexpr int64_t kFight = 320;                             // and of a fight
+constexpr int kVillage = 6, kOpen = 6;                      // its floor, and its rooms without walls, three beside each other and three south of these
+constexpr int64_t kReady = 160;                             // steps until everything around one of them is ready
 
 constexpr struct {
     int floor;
@@ -55,9 +59,10 @@ struct Kind {
 
 struct Findings {
     std::map<std::string, Kind> kinds;
-    int pictures = 0, rooms = 0, pale = 0, stray = 0, twisted = 0;
+    int pictures = 0, rooms = 0, pale = 0, stray = 0, twisted = 0, cut = 0;
     double apart = 0;
-    std::string where_pale, where_stray, where_twisted;
+    std::string where_pale, where_stray, where_twisted, where_cut;
+    std::set<std::pair<double, double>> borders;  // the middle of each that was seen
 };
 
 // What a shadow or a mark may come from: where it touches the floor, half of its size there, its height, and a place right before its foot.
@@ -74,10 +79,12 @@ struct Tour : TestEngine {
     void walk(Findings& all);
     void fight(Findings& all);
     void appear(Findings& all);
+    void look_around(Findings& all);
     void look(Findings& all, bool at_rooms);
     void look_at_kinds(Findings& all, const std::string& where);
     void look_at_canvas(Findings& all, const std::string& where);
     void look_at_rooms(Findings& all, const std::string& where);
+    void look_at_borders(Findings& all);
     Body body_of(const Stand& stand) const;
     std::string name_of(const Stand& stand) const { return stand.object < 0 ? "what the view adds" : std::string(engine->game.objects[static_cast<size_t>(stand.object)].name); }
     std::string where() const;
@@ -181,6 +188,12 @@ void Tour::appear(Findings& all) {
             engine->world.finish_events();
         }
         if (step(number) && after >= 0 && (after % kStays == 8 || after % kStays == 16 || after % kStays == 26)) look(all, false);
+    }
+}
+
+void Tour::look_around(Findings& all) {
+    for (int64_t number = 0; number < kFirst + kOpen * kReady; number++) {
+        if (step(number) && number >= kFirst && (number - kFirst) % kReady == kReady - 1) look_at_borders(all);
     }
 }
 
@@ -374,6 +387,35 @@ void Tour::look_at_rooms(Findings& all, const std::string& there) {
     }
 }
 
+// Nobody sees where a room of the village ends: on both sides of its border is the same light. That goes for all that are close to the picture.
+void Tour::look_at_borders(Findings& all) {
+    const HdView::Parts parts = engine->hd_view.parts();
+    const ShadeMaps& shades = parts.scene.shades();
+    const RoomModel* const model = parts.rooms.current();
+    if (!model || !model->place.is_outdoors || shades.needs(*model)) return;
+    const bool lower = model->heights.upper.rises.empty();
+    struct Side {
+        double x, y, along_x, along_y, out_x, out_y;
+    };
+    for (const Side& side : {Side{model->left, model->top, 1, 0, 0, -0.5}, Side{model->left, model->bottom, 1, 0, 0, 0.5}, Side{model->left, model->top, 0, 1, -0.5, 0}, Side{model->right, model->top, 0, 1, 0.5, 0}}) {
+        const double length = side.along_x > 0 ? model->right - model->left : model->bottom - model->top, middle_x = side.x + side.along_x * length / 2, middle_y = side.y + side.along_y * length / 2;
+        int places = 0, cut = 0;
+        for (double way = 0.5; way < length; way++) {
+            const double x = side.x + side.along_x * way, y = side.y + side.along_y * way;
+            const RoomModel* const other = parts.rooms.room_at(x + side.out_x, y + side.out_y);
+            if (!other || !other->place.is_outdoors || shades.needs(*other)) continue;
+            places++;
+            cut += std::fabs(shades.light_at(x - side.out_x, y - side.out_y, lower, 0) - shades.light_at(x + side.out_x, y + side.out_y, lower, 0)) > 0.5f;
+        }
+        if (places) all.borders.emplace(middle_x, middle_y);
+        if (places && std::getenv("TELL")) printf("border: %s%s, %d of %d places are cut\n", where().c_str(), at(middle_x, middle_y).c_str(), cut, places);
+        if (cut * 50 <= places) continue;
+        all.cut++;
+        all.where_cut = where() + at(middle_x, middle_y) + ": " + std::to_string(cut) + " of " + std::to_string(places) + " places";
+        if (std::getenv("TELL")) printf("cut: %s\n", all.where_cut.c_str());
+    }
+}
+
 void Tour::finish() {
     engine->world.stop();
     engine->picture.stop();
@@ -417,6 +459,19 @@ int main(int count, char** arguments) {
         tour.appear(all);
         tour.finish();
     }
+    const bool has_village = std::find(floors.begin(), floors.end(), kVillage) != floors.end();
+    if (has_village) {
+        std::string commands = "2 play 0\n15 seed 7\n16 floor " + std::to_string(kVillage) + "\n300 safe\n";
+        for (int room = 0; room < kOpen; room++) {
+            const std::string when = std::to_string(kFirst + room * kReady), then = std::to_string(kFirst + room * kReady + 2);
+            commands += when + " room " + std::to_string(room) + "\n" + then + " place 256 " + (room < kOpen / 2 ? "400" : "112") + "\n";
+        }
+        Tour tour;
+        tour.name = std::to_string(kVillage);
+        if (!tour.start(arguments[1], arguments[2], commands, false)) return 1;
+        tour.look_around(all);
+        tour.finish();
+    }
     int told = 0;
     for (const auto& [name, kind] : all.kinds) {
         if (std::getenv("TELL")) printf("%-34s %4d shadows, %4d marks, %4d %s%s\n", name.c_str(), kind.shadows, kind.marks, kind.excused, kind.excuse.c_str(), kind.silent ? (", " + std::to_string(kind.silent) + " without, " + kind.where).c_str() : "");
@@ -427,6 +482,8 @@ int main(int count, char** arguments) {
     check(all.pale == 0, std::to_string(all.pale) + " times a foot or a mark was not dark, the last one of " + all.where_pale);
     check(all.stray == 0, std::to_string(all.stray) + " places were dark without an owner, the last one in " + all.where_stray);
     check(all.twisted == 0, std::to_string(all.twisted) + " floors have wrong shadows of what stands still, the last one in " + all.where_twisted);
+    check(all.cut == 0, std::to_string(all.cut) + " times shadows ended at the border of two rooms, the last time in " + all.where_cut);
+    check(all.borders.size() == (has_village ? 7 : 0), "between six rooms in two rows are seven borders, and it has seen " + std::to_string(all.borders.size()));
     printf("%d pictures of %d rooms, %d kinds of things with a shadow or a mark. What stands still is at most %.3f from slow rays.\n", all.pictures, all.rooms, told, all.apart);
     test::close_context();
     return result();

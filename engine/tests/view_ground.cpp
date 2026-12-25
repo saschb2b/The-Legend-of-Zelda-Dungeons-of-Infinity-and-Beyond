@@ -9,6 +9,9 @@
 
 #include "ground_room.h"
 #include "system_checks.h"
+#include "view/ground_edges.h"
+#include "view/ground_snow.h"
+#include "view/ground_use.h"
 #include "view/relief_builder.h"
 
 using namespace beyond;
@@ -55,6 +58,31 @@ void test_reading() {
     village.lay(Map::kDecor, 10, 4, 2, 1, 30, 83);
     plan = village.read(true);
     check(plan.stones.size() == 2 && plan.stones[0].corner_y[4] - plan.stones[0].corner_y[0] > 12 && plan.stones[1].corner_y[4] - plan.stones[1].corner_y[0] < 7, "the two halves of a slab are one stone, a half alone is a small one");
+}
+
+// Before a door in the mines, and the curtains before that of the golden shop
+void test_doors() {
+    Room room(16, 12);
+    room.lay(Map::kFloor, 1, 1, 14, 10, 44, 58);
+    const GroundPlan bare = room.read();
+    room.at(Map::kDecor, 7, 5) = tile(15, 80), room.at(Map::kDecor, 8, 5) = tile(16, 80);
+    const GroundPlan plan = room.read();
+    const Grit grit;
+    constexpr int kTop = 5 * kTile, kLeft = 7 * kTile;
+    GroundEdges edges(plan, grit, 1, lay_slabs(plan));
+    edges.find(kTop, kTop + kTile);
+    int own = 0;
+    for (int at = 0; at < 12 * 5; at++) {
+        const Slab* const slab = edges.slab(kLeft + 2 + at % 12, kTop + 1 + at / 12);
+        own += slab && slab->ground == Style::kDoorstep;
+    }
+    check(own == 12 * 5, "all of a doorstep lies on the rock");
+
+    for (const int column : {14, 17}) {
+        room.lay(Map::kDecor, 7, 5, 2, 1, column, 88, 1, 1);
+        const GroundPlan below = room.read();
+        check(is_part_of_ground(tile(column, 88)) && below.drawn == bare.drawn && below.grounds == bare.grounds, "a curtain has no colours for what it stands on");
+    }
 }
 
 // The one through the mines, which lies over rock
@@ -415,9 +443,52 @@ void test_steps() {
 
 }  // namespace
 
+// Winter in the village (view/ground_snow.h)
+void test_snow() {
+    constexpr int kSide = 40, kHouseLeft = 6, kHouseTop = 6, kHouseWide = 12, kHouseDeep = 6, kDoor = 40;
+    constexpr double kLeft = 768, kTop = 512;  // of the room
+    Room village(kSide, kSide);
+    village.lay(Map::kFloor, 1, 1, kSide - 2, kSide - 2, 44, 4 + 6 * 5);
+    village.lay(Map::kWater, 24, 1, 6, kSide - 2, 37, 78, 1, 1);
+    GroundPlan plan = village.read(true);
+    check(plan.ground(20 * kTile, 30 * kTile) == Style::kGarden && plan.ground(27 * kTile, 30 * kTile) == Style::kTrodden, "a village has a lawn and a path");
+    House house;
+    house.x = kLeft + kHouseLeft * kTile, house.y = kTop + kHouseTop * kTile;
+    house.columns = kHouseWide, house.rows = kHouseDeep, house.door = kDoor;
+    const Rectangle rug = {static_cast<float>(kLeft) + 60, static_cast<float>(kTop) + 220, static_cast<float>(kLeft) + 124, static_cast<float>(kTop) + 284};
+    const std::vector<float> snow = find_snow(plan, {house}, {rug}, kLeft, kTop);
+    const int across = plan.width() / GroundUse::kStep + 2;
+    check(snow.size() == static_cast<size_t>(across * (plan.height() / GroundUse::kStep + 2)), "every few pixels have a number");
+    const auto level = [&](const std::vector<float>& all, int x, int y) { return all[static_cast<size_t>(y / GroundUse::kStep * across + x / GroundUse::kStep)]; };
+    constexpr float kHidden = -1.2f;  // so low that nothing of it is seen
+    const int foot = (kHouseTop + kHouseDeep) * kTile, way_in = kHouseLeft * kTile + kDoor + kTile;
+    const float lawn = level(snow, 20 * kTile, 30 * kTile), path = level(snow, 27 * kTile, 30 * kTile);
+    check(lawn > 0.6f && path < lawn - 0.7f && path > kHidden, "it lies deep on the lawn, and people have trodden it on the path");
+    check(level(snow, kHouseLeft * kTile - 3, foot - 24) > lawn + 0.25f, "the wind blows it against the walls of a house");
+    check(level(snow, way_in, foot + 4) < kHidden && level(snow, way_in, foot + 12) < kHidden, "before a door that is used there is none");
+    check(level(snow, (60 + 124) / 2, (220 + 284) / 2) < kHidden, "nor on the rug of somebody who sells something");
+    house.door = -1;
+    check(level(find_snow(plan, {house}, {}, kLeft, kTop), way_in, foot + 12) > kHidden, "but it lies before a house that has no door");
+
+    const auto brightness = [](const Painted& all, int x, int y) {
+        constexpr int kAround = 8;
+        int sum = 0;
+        const int fine = all.picture.width / (kSide * kTile);
+        for (int i = 0; i < square_of(kAround * fine); i++) sum += all.picture.rgba[static_cast<size_t>(((y * fine + i / (kAround * fine)) * all.picture.width + x * fine + i % (kAround * fine)) * 4)];
+        return sum / square_of(kAround * fine);
+    };
+    const Painted before = paint(plan);
+    plan.snow = snow;
+    plan.keeps = std::max(plan.keeps, GroundSnow::kKeeps);
+    const Painted after = paint(plan);
+    check(brightness(after, 150, 236) > 170 && brightness(after, 150, 236) > brightness(before, 150, 236) + 40, "the lawn is white then: " + std::to_string(brightness(after, 150, 236)));
+    check(std::abs(brightness(after, way_in - 4, foot + 6) - brightness(before, way_in - 4, foot + 6)) < 30, "and what is before the door looks as on other days");
+}
+
 int main() {
     test_tiles();
     test_reading();
+    test_doors();
     test_path();
     test_hidden();
     test_missing_tile();
@@ -430,5 +501,6 @@ int main() {
     test_rails();
     test_distances();
     test_steps();
+    test_snow();
     return result();
 }

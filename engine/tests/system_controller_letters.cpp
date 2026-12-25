@@ -39,7 +39,7 @@ std::string numbers() {
 
 int in_hand(const Program& program) { return static_cast<int>(program.input.controllers.kind(program.input.controller_in_hand())); }
 
-// Comes, is pressed for the first time in every way, and goes.
+// Comes, is pressed in every way, and goes.
 void check_known(Program& program, const Known& known) {
     Controllers& pads = program.input.controllers;
     const std::string name = known.name;
@@ -49,6 +49,7 @@ void check_known(Program& program, const Known& known) {
     check(slot >= 0 && pads.connected(slot), name + " is there");
     if (slot < 0) return;
     check_same(in_hand(program), static_cast<int>(known.kind), name + ", its kind");
+    take_in_hand(program, *device);
     for (int button = 0; button < 4; button++) {
         const std::string which = name + ", button " + std::to_string(button);
         device->button(button, true);
@@ -107,7 +108,13 @@ void check_two(Program& program) {
     pads.choose(ControllerFamily::kAutomatic, false);
     sony.reset();
     program.step();
-    check_same(in_hand(program), static_cast<int>(ControllerKind::kXbox), "one is gone, the other one is left");
+    check_same(in_hand(program), static_cast<int>(ControllerKind::kPlayStation5), "one is gone, but its letters stay as long as it is missed");
+    check_same(pads.place(program.input.controller_in_hand(), kA), int{kLowerButton}, "in their places");
+    pads.choose(ControllerFamily::kNintendo, false);
+    check_same(pads.place(program.input.controller_in_hand(), kA), int{kRightButton}, "and the player can still say something else");
+    pads.choose(ControllerFamily::kAutomatic, false);
+    press(*xbox);
+    check_same(in_hand(program), static_cast<int>(ControllerKind::kXbox), "until the other one is used");
     sony = make_controller(0x0ce6, "DualSense Wireless Controller", 0x054c);
     program.step();
     press(*sony);
