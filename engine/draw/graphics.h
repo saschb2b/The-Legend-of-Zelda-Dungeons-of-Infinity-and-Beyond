@@ -61,6 +61,8 @@ public:
     // one. Here everything keeps its number then. What was made of pixels, corners or texts comes back by itself as soon as something is drawn
     // with it. That needs a copy of it, so where it can happen this comes before start().
     void keep_copies() { keeps_ = true; }
+    // Some of what is drawn on may be a canvas for HDR, or stand for the window as one (set_bright, set_window_framebuffer). Also before start().
+    void expect_bright() { gl_.has_bright_canvases = true; }
     bool keeps_copies() const { return keeps_; }
     // The new context is current. Surfaces come back with nothing on them: who keeps something there asks is_blank() before he goes on with it.
     bool renew(OpenGL::Find find, std::string& error);
@@ -82,6 +84,8 @@ public:
     void set_window(int width, int height);  // its size in pixels, whenever it changes
     // Where it begins in the framebuffer, counted from the left and from below, if that has more than this window.
     void set_window_place(int left, int below);
+    // Something else stands for it from now on than what was bound in start(): a canvas on its way to the display (app/screen.h).
+    void set_window_framebuffer(uint32_t framebuffer);
     void submit();                           // sends everything. By itself where it must be
     void end_picture();                      // the same once a picture is complete. Then nothing is left of its recordings either
 
@@ -127,6 +131,10 @@ public:
     };
     void set_detail(int surface, Detail detail);  // empties it
     Detail detail(int surface) const { return textures_[slot_of(surface)].detail; }
+    // Colours on a surface can be brighter than white, for a display with HDR: its numbers go on above 1 then, and below 0. They have 16 bits each,
+    // so it takes twice the memory. Empties it if that changes. Where the device cannot do it, it stays as it is.
+    void set_bright(int surface, bool is_bright);
+    bool is_bright(int surface) const { return textures_[slot_of(surface)].bright; }
     // Where a part of a texture begins and ends in it, from 0 to 1. What a view has drawn in its port is found again to the pixel.
     Rectangle share(int texture, const Rectangle& part) const;
     // Copies all four channels of a part of a texture as they are. The part must lie within it, here as in read().
@@ -319,6 +327,7 @@ private:
         uint32_t framebuffer = 0;    // only surfaces have one
         int width = 0, height = 0;   // 0 for a free place
         bool small = false;          // it has 2 bytes for a pixel
+        bool bright = false;         // or 8
         Detail detail;
         Area port;                   // the last one that was a part of it
         uint32_t sampling = 0;       // as OpenGL knows it
@@ -460,6 +469,7 @@ private:
     int window_width_ = 0, window_height_ = 0;
     int window_left_ = 0, window_below_ = 0;
     uint32_t window_framebuffer_ = 0;
+    bool can_be_bright_ = true;             // as far as anybody knows
     std::vector<Texture> textures_ = std::vector<Texture>(1);
     std::vector<size_t> free_textures_;     // places without a texture
     std::vector<size_t> removed_textures_;  // that the commands may still use

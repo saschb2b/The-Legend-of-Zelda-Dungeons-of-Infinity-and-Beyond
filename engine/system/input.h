@@ -47,8 +47,12 @@ public:
     bool mouse_in_use() const { return mouse_in_use_; }
     // Whether prompts show the buttons of a controller and no keys: one was used last, or nobody has used anything yet and one is there from the start.
     bool shows_controller() const;
-    // The slot of the controller in the player's hands: the one that was used last, or the first one that is there. -1 for none.
+    // The slot of the controller in the player's hands: the one that was used last, or the first one that is there. -1 for none, and
+    // Controllers::kMissing for a lost one.
     int controller_in_hand() const;
+    // The controller in the player's hands has gone: it is switched off, empty or too far away. This is the number of that loss, from 1 on, until it is
+    // back or the player has used anything else, be it only a finger. 0 while none is lost.
+    int lost_controller() const { return hand_ == kNobody && last_controller_ == Controllers::kMissing ? losses_ : 0; }
 
     Keyboard keyboard;
     Pointers pointers;
@@ -56,8 +60,9 @@ public:
     // The buttons on the touch screen. While they are there, they are also a controller called "Touch" in the first slot.
     TouchControls touch;
 
-    // Fingers that a test puts on the screen.
-    void add_fingers(std::vector<ScriptedFinger> fingers) { script_ = std::move(fingers); }
+    // Fingers that a test puts on the screen, and keys that it presses.
+    void add_fingers(std::vector<ScriptedFinger> fingers) { fingers_ = std::move(fingers); }
+    void add_keys(std::vector<ScriptedPress> keys) { keys_ = std::move(keys); }
 
     // For take_events().
     void handle(const SDL_Event& event, const Window& window);
@@ -69,9 +74,13 @@ private:
     static constexpr int kNobody = -2, kKeys = -1;  // or the slot of a controller
 
     bool take_finger(const SDL_Event& event, const Window& window);
+    void play_fingers(int64_t step);
+    void play_keys(int64_t step);
     void follow_hand(int64_t step);
+    void follow_loss();
 
-    std::vector<ScriptedFinger> script_;
+    std::vector<ScriptedFinger> fingers_;
+    std::vector<ScriptedPress> keys_;
     Echoes echoes_;
     bool devices_ = false;
     bool window_focused_ = true;  // right now
@@ -84,7 +93,8 @@ private:
     bool goes_back_ = false;                     // since the last step
     bool clicked_ = false;                       // the same, with a mouse
     int hand_ = kNobody;                         // where the player has pressed something last,
-    int last_controller_ = -1;                   // and on which controller
+    int last_controller_ = -1;                   // and on which controller. Controllers::kMissing if that has gone
+    int losses_ = 0;                             // so often one has
     bool from_start_ = false;                    // one was there when the game began, or it is part of the device
 };
 

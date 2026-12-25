@@ -29,6 +29,18 @@ Value window_set_fullscreen(Call& call) {
     return {};
 }
 
+// What is there for a display with HDR: 0 nothing, 1 the display has it, 2 the picture is made for it.
+Value hdr(Call& call) { return static_cast<int>(window(call).hdr.state); }
+
+// NovaWindow_SetHdr(wanted, white): what the player has chosen. The white of ordinary programs in candelas for a square metre, or 0 for that which the
+// system has for them.
+Value set_hdr(Call& call) {
+    HdrChoice& choice = call.engine().window.hdr;
+    choice.wanted = call.yes(0);
+    choice.white = call.single(1);
+    return {};
+}
+
 // For each display that shows a part of a rectangle on the desktop: that part, then the whole display, as left, top, right, bottom.
 Value window_get_visible_rects(Call& call) {
     const int left = call.whole(0), top = call.whole(1), right = call.whole(2), bottom = call.whole(3);
@@ -63,6 +75,8 @@ const Function window_functions[] = {
     {"window_set_showborder", 1, 1, do_nothing},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},
+    {"NovaWindow_Hdr", 0, 0, hdr},
+    {"NovaWindow_SetHdr", 2, 2, set_hdr},
     {"display_get_width", 0, 0, display_get_width},
     {"display_get_height", 0, 0, display_get_height},
     {"display_reset", 2, 2, do_nothing},

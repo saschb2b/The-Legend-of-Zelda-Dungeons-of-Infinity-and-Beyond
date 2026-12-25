@@ -9,7 +9,7 @@
 // itself sees a difference. Names are relative to the two folders and cannot lead out of them.
 //
 // A slow card takes a second for every file that somebody waits for, and the game writes some of them three times at once. So what it changes is only
-// noted, for the game it is there from then on, and settle() brings it to the disk once a step.
+// noted, for the game it is there from then on, and settle() brings it to the disk once a step. What a full card does not take stays noted.
 #pragma once
 
 #include <cstdint>
@@ -72,10 +72,18 @@ public:
     bool rename(std::string_view from, std::string_view to, std::string& error);
     bool remove(std::string_view name, std::string& error);
     bool make_folder(std::string_view name, std::string& error);
+    // From now on nothing changes there, but whoever writes hears that it did. For what must leave no trace.
+    void seal(bool sealed) { is_sealed_ = sealed; }
     // Brings all of that but the folders, which are there already, to the disk, if it is not there like this. For the players it waits until they
     // cannot be lost any more, so whoever tells them that they are saved does it afterwards. All else may be as before if the power goes, but never
-    // half of it. False with the reasons if something did not work. That file is as it was before then, for the game as well.
+    // half of it. False with the reasons if something did not work. On the disk that file is as it was before then, but the game goes on with its
+    // own, and it is tried again together with the next change.
     bool settle(std::string& error);
+    // The next settle() does so without one, too.
+    void try_again() { is_new_ = true; }
+    // Why the players are not on the disk as the game wrote them last. In the browser it can take a moment until that is known.
+    enum class Trouble { kNone, kFull, kRefused };
+    Trouble trouble() const;
 
     // The names of the files in one folder that a pattern like "data/*.csv" fits, without the folder. * stands for any number of
     // characters and ? for one. Sorted, the case of letters does not matter. With `folders` also the names of folders.
@@ -115,12 +123,15 @@ private:
     std::string save_path(std::string_view name, std::string& error) const;
 
     std::string game_folder_, save_folder_;
+    bool is_sealed_ = false;
     bool looks_ = true;           // whether the system knows what is in the game folder
     std::vector<Listed> listed_;  // the game folder's files, only if it does not, then the package's
     Archive package_, pack_;
     std::vector<Listed> added_;   // files in the pack
     std::vector<std::pair<std::string, std::string>> stand_ins_;  // names in small letters, contents
     std::vector<Change> changes_;
+    bool is_new_ = false;  // whether settle() has not seen the last of them
+    Trouble trouble_ = Trouble::kNone;
 };
 
 }  // namespace beyond

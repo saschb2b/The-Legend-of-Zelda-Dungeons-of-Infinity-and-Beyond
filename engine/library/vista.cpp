@@ -32,18 +32,26 @@ Value close(Call& call) {
     return {};
 }
 
-// As much for the game's first picture as fits into the time that this one leaves, in milliseconds. In a test that is always the same.
+// As much for the game's first picture as fits into the time that this one leaves, in milliseconds. In a test that is always the same. After that comes what lies
+// below its water: no flight has to wait for it.
 Value expect(Call& call) {
     constexpr double kPortion = 1;  // so long does each take there
+    constexpr float kBeds = 250;    // thousandths of a millisecond on a PC
     Engine& engine = call.engine();
     const Vista& vista = place(call);
     if (!vista.is_ready()) return Value(true);
     const double begun = Stopwatch::now(), longest = call.real(2);
     double took = 0;
+    const auto count = [&](double portion) { took = engine.hd_view.choice.on() ? (Stopwatch::now() - begun) * 1000 : took + portion; };
     bool goes_on = true;
     while (goes_on && took < longest) {
         goes_on = engine.hd_view.expect(vista.kept(), vista.rooms(), vista.scene(), shown_size(call, 0));
-        took = engine.hd_view.choice.on() ? (Stopwatch::now() - begun) * 1000 : took + kPortion;
+        count(kPortion);
+    }
+    ShaderSet& shaders = engine.hd_view.shaders();
+    while (shaders.lacks_beds() && took < longest) {
+        shaders.paint_beds(kBeds);
+        count(kBeds / 1000);
     }
     return Value(goes_on);
 }

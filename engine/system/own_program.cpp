@@ -152,6 +152,8 @@ std::string app_image() {
     return {};
 }
 
+std::string app_image_icon() { return app_image().empty() ? std::string() : environment("APPDIR") + "/.DirIcon"; }
+
 void tell_windows([[maybe_unused]] const std::string& version) {
 #if defined(_WIN32)
     CreateMutexW(nullptr, FALSE, L"DungeonsOfInfinityAndBeyond");  // it goes with the program

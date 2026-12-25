@@ -77,6 +77,8 @@ public:
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
     // picture, because the room changed in the middle of the step. Then the picture before stays.
     bool draw();
+    // What is bound there from now on, and whether colours on it can be brighter than white (app/screen.h).
+    void set_canvas(uint32_t framebuffer, bool is_bright);
     // Whether the HD-2D view shows this moment for longer than the game does (view/linger.h). Then the next picture comes without a step, so many
     // sixtieths of a second after the last one. The game stands still, and only what moves by itself in the view and what is heard goes on.
     bool lingers() const;
@@ -102,6 +104,7 @@ private:
     void recall_shaders();
     bool work_on_shaders();
     void keep_shaders();
+    void draw_rooms();
     void draw_sign();
     void change_variables(int64_t step);
     void tidy_memory();
@@ -115,6 +118,7 @@ private:
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
     bool waits_ = false;  // that picture has been drawn, and this is another one
+    uint32_t canvas_ = 0;  // stands for the window
     int room_ = -1;       // that was open at the last step
     size_t unsettled_ = 0;  // so many things nobody had looked at then
     int pictures_ = 0;

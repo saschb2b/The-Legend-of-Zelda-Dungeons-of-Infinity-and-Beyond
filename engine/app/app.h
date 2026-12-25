@@ -66,6 +66,7 @@ private:
     void turn_phone();
     void draw_touch();
     void save_picture(int64_t step);
+    void pretend_hdr();
     void tell_graphics();
     void tell_start();
     void tell_standstill();

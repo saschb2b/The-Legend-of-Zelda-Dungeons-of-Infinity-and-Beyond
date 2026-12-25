@@ -95,15 +95,17 @@ bool Keyboard::on_screen() const { return SDL_HasScreenKeyboardSupport() && SDL_
 void Keyboard::handle(const SDL_Event& event) {
     if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
         const int key = key_number(event.key.keysym);
-        const bool down = event.type == SDL_KEYDOWN;
-        if (key == 0) return;
-        keys_[key].set(down);
-        if (!down) return;
-        last_key_ = key < kLeftShift || key >= kLeftShift + 6 ? key : kShift + (key - kLeftShift) / 2;
-        if (key == 8) type("\b");
+        if (key != 0) set(key, event.type == SDL_KEYDOWN);
     } else if (event.type == SDL_TEXTINPUT) {
         type(event.text.text);
     }
+}
+
+void Keyboard::set(int key, bool held) {
+    keys_[key].set(held);
+    if (!held) return;
+    last_key_ = key < kLeftShift || key >= kLeftShift + 6 ? key : kShift + (key - kLeftShift) / 2;
+    if (key == 8) type("\b");
 }
 
 void Keyboard::tap(int key) {
@@ -125,8 +127,8 @@ void Keyboard::begin_step() {
     coming_.clear();
 }
 
-void Keyboard::hold_on() {
-    for (Press& key : keys_) key.hold_on();
+void Keyboard::put_off() {
+    for (Press& key : keys_) key.put_off();
 }
 
 bool Keyboard::take_press() {

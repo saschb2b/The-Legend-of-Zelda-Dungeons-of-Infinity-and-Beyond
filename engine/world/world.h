@@ -105,6 +105,7 @@ public:
     // --- Rooms -------------------------------------------------------------------------------------------------------
     // The room changes as soon as the present kind of event is over.
     void go_to_room(int number);
+    bool is_leaving() const { return next_room_ >= 0; }
 
     // --- Events ------------------------------------------------------------------------------------------------------
     // The event that is running, for event_type, event_number and event_inherited. Whoever runs a script as part of an event,

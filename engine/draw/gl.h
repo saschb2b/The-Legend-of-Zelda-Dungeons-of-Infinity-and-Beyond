@@ -105,6 +105,8 @@ struct OpenGL {
 
     // The pixels of a part of the bound framebuffer, 4 bytes each, the lowest row first.
     void read(int x, int y, int width, int height, uint8_t* rgba) const;
+    // The same of one whose numbers go on above 1 (Graphics::set_bright). What is brighter than white becomes white.
+    void read_bright(int x, int y, int width, int height, uint8_t* rgba) const;
 
     // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
     bool on_the_side = false;
@@ -116,6 +118,10 @@ struct OpenGL {
     // Whether shaders get the colours of textures in 32 bits a number. Else the driver may choose 16, which is faster and changes a
     // colour by one step now and then. Only pictures that are compared with GameMaker's need it.
     bool fine_colours = false;
+
+    // Whether something may be drawn on a canvas whose numbers have 16 bits and go on above 1, for a display with HDR. A window makes of whatever comes
+    // what it can show, and such a canvas keeps it. So every shader sees to that by itself then (shader.cpp).
+    bool has_bright_canvases = false;
 };
 
 // The numbers that go with them, from the OpenGL ES 2.0 specification.
@@ -129,6 +135,7 @@ constexpr uint32_t kBlend = 0x0BE2, kScissorTest = 0x0C11, kCullFace = 0x0B44, k
                    kDither = 0x0BD0;
 constexpr uint32_t kByte = 0x1401, kShort = 0x1403, kFloat = 0x1406;  // the first two are the unsigned ones
 constexpr uint32_t kTexture2D = 0x0DE1, kTexture0 = 0x84C0, kRgb = 0x1907, kRgba = 0x1908, kShort565 = 0x8363;
+constexpr uint32_t kHalfFloat = 0x140B, kRgbaHalfFloats = 0x881A;  // these two are of OpenGL ES 3
 constexpr uint32_t kMagFilter = 0x2800, kMinFilter = 0x2801, kWrapS = 0x2802, kWrapT = 0x2803;
 constexpr int kNearest = 0x2600, kLinear = 0x2601, kLinearMipmapLinear = 0x2703, kRepeat = 0x2901, kClampToEdge = 0x812F;
 constexpr uint32_t kArrayBuffer = 0x8892, kIndexBuffer = 0x8893, kStreamDraw = 0x88E0, kStaticDraw = 0x88E4;

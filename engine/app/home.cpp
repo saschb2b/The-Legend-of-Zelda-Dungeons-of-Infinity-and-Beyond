@@ -15,14 +15,19 @@
 
 namespace beyond {
 
-// The game has its own setting for that (NovaOptions_Load), but reads it later, and then the window would change before the player's eyes.
-static bool wants_window(const std::string& saves) {
+// The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes.
+static void read_choices(Options& options) {
     std::vector<uint8_t> file;
-    if (!read_file(saves + "/options.ini", file)) return false;
+    if (!read_file(options.saves + "/options.ini", file)) return;
     Ini settings;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
-    const std::string* const full = settings.find("Display", "FullScreen");
-    return full && std::strtod(full->c_str(), nullptr) != 1;
+    const auto number = [&](const char* key, double otherwise) {
+        const std::string* const text = settings.find("Display", key);
+        return text ? std::strtod(text->c_str(), nullptr) : otherwise;
+    };
+    options.window = options.window || number("FullScreen", 1) != 1;
+    options.hdr.wanted = number("HDR", 1) == 1;
+    options.hdr.white = static_cast<float>(number("HDRWhite", 0));
 }
 
 static std::string text_of(const std::string& log) {
@@ -67,7 +72,7 @@ void Home::open(Options& options) {
     if (!renamed.empty()) log_line("%s", renamed.c_str());
     if (options.saves.empty()) options.saves = folder.saves;
     options.folder = options.keep = folder.path;
-    options.window = options.window || wants_window(options.saves);
+    read_choices(options);
 }
 
 void Home::close() {

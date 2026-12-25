@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "library/frame_rate.h"
+#include "library/journey.h"
 #include "library/pace.h"
 #include "system/device.h"
 
@@ -49,6 +50,7 @@ struct AboutProgram {
     Pace pace;
     StatisticsTalk statistics;
     FrameRate frame_rate;
+    Journey journey;    // the benchmark
 };
 
 }  // namespace beyond

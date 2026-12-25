@@ -60,10 +60,14 @@ Value surface_get_target(Call& call) { return graphics(call).target() > 0 ? grap
 
 // --- Their pixels ----------------------------------------------------------------------------------------------------
 
+// One of the finished picture keeps the light in it that is brighter than white.
 Value surface_copy(Call& call) {
-    const int source = call.whole(3);
-    const Area all{0, 0, graphics(call).width(source), graphics(call).height(source)};
-    graphics(call).copy(call.whole(0), call.whole(1), call.whole(2), source, all);
+    Graphics& chip = graphics(call);
+    const int target = call.whole(0), x = call.whole(1), y = call.whole(2), source = call.whole(3);
+    const Area all{0, 0, chip.width(source), chip.height(source)};
+    const bool is_whole = x == 0 && y == 0 && chip.width(target) == all.width && chip.height(target) == all.height;
+    if (is_whole && chip.is_bright(source)) chip.set_bright(target, true);
+    chip.copy(target, x, y, source, all);
     return {};
 }
 

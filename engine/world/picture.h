@@ -32,6 +32,7 @@ public:
     void start(int window_width, int window_height);  // in pixels
     void stop();                                      // before Drawing::stop
     void set_window(int width, int height);
+    void set_bright(bool is_bright) { is_bright_ = is_bright; }  // whether what is drawn can be brighter than white (Graphics::set_bright)
     int window_width() const { return window_width_; }
     int window_height() const { return window_height_; }
 
@@ -122,6 +123,7 @@ private:
     int64_t began_ = 0;               // when the first picture of this room was drawn
     int64_t time_ = 0;                // since then
     int window_width_ = 1, window_height_ = 1;
+    bool is_bright_ = false;
     int application_surface_ = 0;
     bool gui_is_maximised_ = false;
     GuiPlace maximised_;

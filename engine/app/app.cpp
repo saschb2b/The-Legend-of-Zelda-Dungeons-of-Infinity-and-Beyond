@@ -61,13 +61,16 @@ int App::start(int count, char** arguments) {
         return exit_code_;
     }
     if (options_.reports()) tell_graphics();
+    if (options_.hdr_white > 0) pretend_hdr();
     if (options_.time) timings_.switch_on();
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
     if (kCalledByDisplay) clock_.set_called_by_display();
     if (options_.scripted) input_.controllers.add_script(options_.input, options_.controller, options_.is_small_controller);
+    if (!options_.second.empty()) input_.controllers.add_script(options_.second, ControllerKind::kPlayStation5, false, 1);
     input_.start(!options_.hidden);
     input_.add_fingers(options_.fingers);
+    input_.add_keys(options_.keys);
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
     start_updates(by_player);
@@ -92,6 +95,7 @@ WindowSettings App::window_settings() {
     window.height = options_.height;
     window.full_screen = !options_.window && options_.width == 0;
     window.fixed = options_.width > 0;
+    window.hdr = options_.hdr;
     window.pretends = options_.touched;
     window.touch = options_.touch;
     window.turns = !options_.turns.empty();
@@ -262,7 +266,10 @@ int App::steps_due() {
         Clock::sleep(0.05);
         return 0;
     }
-    if (window_.take_change()) clock_.set_display(window_.refresh_rate());
+    if (window_.take_change()) {
+        clock_.set_display(window_.refresh_rate());
+        files_.try_again();  // whoever comes back to the game may have made room for it
+    }
     const int steps = options_.fast ? 1 : clock_.steps(Clock::now());
     if (steps == 0) {
         // The last picture was not kept if the window or its display just changed. Then it stays a little longer by itself.
@@ -278,7 +285,7 @@ int App::steps_due() {
 // Nobody counts the time from the last picture to the next one.
 void App::interrupt() {
     clock_.interrupt();
-    if (begun_) play_.about().pace.interrupt(), play_.about().frame_rate.interrupt();
+    if (begun_) play_.about().pace.interrupt(), play_.about().frame_rate.interrupt(), play_.about().journey.benchmark.interrupt();
     timings_.interrupt();
     standstill_.interrupt();
 }
@@ -303,6 +310,7 @@ void App::prepare(int steps) {
     show_screen();
     note_picture();
     const double begin = Clock::now();
+    play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
     prepares_ = play_.prepare();
     spent_.add(TimeSpent::kDrawing, Clock::now() - begin);
     first_ = steps_ += steps;
@@ -360,6 +368,7 @@ void App::settle() {
 void App::show() {
     const double begin = Clock::now();
     screen_.begin();
+    play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
     const bool drawn = play_.draw();
     if (drawn) input_.pointers.forget_tap();
     if (drawn) draw_touch();
@@ -452,9 +461,11 @@ void App::tell_standstill() {
 // handhelds end a program without telling it.
 void App::keep_pace() {
     Pace& pace = play_.about().pace;
-    pace.shown(now(), spent_);
-    play_.about().frame_rate.shown(now(), options_.counted() ? 1.5 / clock_.speed() : clock_.late_after());
-    if (!options_.counted()) timings_.shown(now(), spent_);
+    const double time = now(), late_after = options_.counted() ? 1.5 / clock_.speed() : clock_.late_after();
+    pace.shown(time, spent_);
+    play_.about().frame_rate.shown(time, late_after);
+    play_.about().journey.benchmark.shown(time, late_after, spent_);
+    if (!options_.counted()) timings_.shown(time, spent_);
     if (options_.log.empty()) return;
     if (const Pace::Place* const left = pace.take_left(); left && left->seconds >= 1) log_line("%s", describe(*left).c_str());
     constexpr double kWhile = 60;
@@ -477,6 +488,15 @@ void App::draw_touch() {
     touch_picture_.draw(input_.touch, window_, options_.counted() ? seconds() : Clock::now());
 }
 
+// --hdr
+void App::pretend_hdr() {
+    HdrDisplay display;
+    display.on = display.measured = true;
+    display.white = static_cast<float>(options_.hdr_white);
+    display.brightest = display.whole = static_cast<float>(options_.hdr_brightest);
+    screen_.pretend(display);
+}
+
 // For --shots, which has one for each step, and --film.
 void App::save_picture(int64_t step) {
     const bool shot = !waits_ && std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end();
@@ -484,13 +504,17 @@ void App::save_picture(int64_t step) {
     const Pixels picture = screen_.read();
     if (film_.wants(step)) film_.add(picture);
     if (!shot) return;
-    const auto save = [&](const char* name, const Pixels& pixels) {
+    const auto save = [&](const char* name, const auto& pixels) {
         const std::vector<uint8_t> file = write_png(pixels, Packing::kQuick);
         const std::string path = options_.shots_to + "/" + name + std::to_string(step) + ".png";
         std::string error;
         if (!write_quickly(path, {file.data(), file.size()}, error)) log_line("beyond: %s cannot be written: %s", path.c_str(), error.c_str());
     };
     save("shot_", picture);
+    if (options_.hdr_white > 0 && screen_.is_bright()) {
+        save("hdr_", screen_.read_light());
+        log_line("beyond: %d pixels of picture %d are no colour", screen_.count_wrong(), static_cast<int>(step));
+    }
     if (!options_.kinds || !begun_) return;
     screen_.begin();
     play_.draw_kinds();
@@ -507,6 +531,7 @@ int App::stop() {
     film_.stop();
     if (begun_) statistics_.end(play_.about(), now());
     play_.stop();
+    files_.try_again();
     settle();
     if (exit_code_ == kDone) exit_code_ = play_.exit_code();
     if (!begun_) opening_.stop();

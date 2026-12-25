@@ -63,6 +63,10 @@ Value pad_has(Call& call) {
     return input.controllers.has(input.controller_in_hand(), call.whole(0));
 }
 
+// NovaPad_Lost(): the number of the loss if the controller in the player's hands has gone and they have used nothing else since, or 0. The other
+// functions still answer for that one.
+Value pad_lost(Call& call) { return call.engine().input.lost_controller(); }
+
 // NovaPad_Locked(): 1 if there is a Steam Controller here that this program may not read, 2 if the system has made a gamepad of it that sleeps, else 0.
 // All of its buttons always get to a game that Steam has started: NovaSteam_There() says whether there is a Steam, and NovaSteam_Add() asks it to take
 // this program into its list.
@@ -109,6 +113,7 @@ const Function controller_functions[] = {
     {"NovaPad_Kind", 0, 0, pad_kind},
     {"NovaPad_Place", 1, 1, pad_place},
     {"NovaPad_Has", 1, 1, pad_has},
+    {"NovaPad_Lost", 0, 0, pad_lost},
     {"NovaPad_Locked", 0, 0, pad_locked},
     {"NovaSteam_There", 0, 0, steam_there},
     {"NovaSteam_Add", 0, 0, steam_add},

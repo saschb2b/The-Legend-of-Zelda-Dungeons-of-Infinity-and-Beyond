@@ -21,8 +21,9 @@ union SDL_Event;
 
 namespace beyond {
 
-// A button of the controller that a test plays: held in the steps begin <= step < end.
+// A button of a controller that a test plays: held in the steps begin <= step < end. Or a key of its keyboard, by GameMaker's number.
 struct ScriptedPress {
+    static constexpr int kOff = 16;  // no button: the controller is switched off
     int64_t begin = 0;
     int button = 0;  // 0 for gp_face1, 1 for gp_face2 and so on up to 15 for gp_padr
     int64_t end = 0;
@@ -36,6 +37,8 @@ public:
     static constexpr int kLeftStick = 32779, kRightStick = 32780;  // pressed like a button
     static constexpr int kFirstAxis = 32785, kLastAxis = 32788;  // left x, left y, right x, right y
     static constexpr int kGuide = 32799, kLastExtra = 32808;
+    // In the place of a slot: the controller that the player misses (miss). kind(), place() and has() still know it.
+    static constexpr int kMissing = -2;
 
     bool connected(int slot) const { return get(slot) != nullptr; }
     // Texts for a slot without a controller are those that GameMaker gives.
@@ -94,7 +97,7 @@ public:
     bool reads_ourselves() const { return steam_ != nullptr; }  // whether this system has any such
     // Connects a controller called "Script" that presses these buttons, which are gp_face1 and so on whatever stands on them. A small one has
     // neither sticks nor lower shoulders, like that of the SNES.
-    void add_script(std::vector<ScriptedPress> presses, ControllerKind kind = ControllerKind::kNintendo, bool is_small = false);
+    void add_script(std::vector<ScriptedPress> presses, ControllerKind kind = ControllerKind::kNintendo, bool is_small = false, int slot = 0);
     // Whether there is any but the buttons on the touch screen.
     bool any() const;
     // Whether the device has buttons of its own, so that there is no keyboard: a handheld or a phone.
@@ -116,9 +119,13 @@ public:
     // gamepad of it that sleeps.
     enum class Locked { kNot, kLocked, kSleeps };
     Locked locked() const;
-    // The player has taken this one up. The buttons that were pressed in this step last for another one, and a stick only shows in the next step that it
-    // is pushed: the game's input library takes no notice of one that somebody pushes slowly, unless it jumps.
+    // The player has taken this one up. What was pressed in this step is put off to the next one (Press::put_off), and a stick only shows then that it is
+    // pushed: the game's input library takes no notice of one that somebody pushes slowly, unless it jumps.
     void take_up(int slot);
+    // The one that was in this slot has gone while the player had it in hand. False if none has gone from there.
+    bool miss(int slot);
+    // The slot in which that one is back, kMissing as long as it is not.
+    int find_missing() const;
     // Of buttons and sticks, that the game has not seen yet (Press::take_away). A stick has to come back to the middle first. A test keeps all that it
     // presses, and the buttons on the touch screen are asked themselves.
     bool take_press(bool focused);
@@ -126,12 +133,14 @@ public:
 
 private:
     static constexpr int kButtons = kLastButton - kFirstButton + 1;
+    static_assert(kButtons == ScriptedPress::kOff);
     static constexpr int kExtras = kLastExtra - kGuide + 1;
 
     struct Slot {
         _SDL_GameController* device = nullptr;
-        bool scripted = false;      // the one that a test plays
-        bool is_small = false;      // the same (add_script)
+        bool scripted = false;      // one that a test plays (add_script),
+        std::vector<ScriptedPress> script;  // what it presses,
+        bool is_small = false;      // and whether it is a small one
         bool touched = false;       // the buttons on the touch screen
         int32_t instance = -1;      // SDL's number for the device as long as it is connected
         std::string name, guid, mapping;
@@ -156,9 +165,13 @@ private:
         double left = 0, right = 0;  // motors
         double rumble_end = 0;       // time in seconds
         double renew_at = -1;        // the same. Below 0 while the motors stand still
+        bool has_gone = false;       // nobody is here any more. Its guid and its kind stay,
+        uint32_t lacks = 0;          // and a bit for each button and axis that it has not got, from kFirstButton on
+        bool was_missed = false;     // one like this was missing when it came
     };
 
     const Slot* get(int slot) const;
+    const Slot* know(int slot) const { return slot == kMissing ? &missing_ : get(slot); }
     static void make(Slot& slot, const char* name);
     static bool any_button(const Slot& slot);
     void stop_pulse();
@@ -166,6 +179,8 @@ private:
     const Press* press(int slot, int button) const;
     void connect(int device);
     void disconnect(Slot& slot);
+    uint32_t find_lacks(int slot) const;
+    void play_script(int slot, int64_t step);
     void learn(Slot& slot, bool is_guessed);
     int find_button(const Slot& slot, int button) const;
     void say(Slot& slot);
@@ -176,9 +191,9 @@ private:
     void renew_rumble(Slot& slot, bool focused);
 
     Slot slots_[kSlots];
+    Slot missing_;
     std::unique_ptr<SteamPads> steam_;
     double touched_at_ = -1;         // when somebody had a thumb on the pads of one of these
-    std::vector<ScriptedPress> script_;
     int pause_ = 0;                  // steps until the touch screen may take the first slot
     bool pulsing_ = false;           // the phone
     bool devices_ = false;

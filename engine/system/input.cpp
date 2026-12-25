@@ -47,13 +47,25 @@ void Input::begin_step(int64_t step) {
     // A phone's key for going back is Escape, which every menu knows. The controller in use presses SELECT with it, which means the same,
     // so that the game's library for input stays with that one and does not change over to a keyboard that nobody has.
     if (goes_back_) keyboard.tap(kEscape);
+    play_keys(step);
     keyboard.begin_step();
     pointers.begin_step();
     // While the pointer was hidden nobody saw what lies below it. Such a click only shows it.
     if (is_blind_click_) pointers.forget_tap();
     is_blind_click_ = false;
-    for (size_t i = 0; i < script_.size(); i++) {
-        const ScriptedFinger& finger = script_[i];
+    play_fingers(step);
+    const TouchControls::Held held = touch.take();
+    tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
+    controllers.set_touch(touch.shown(), held);
+    if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
+    goes_back_ = false;
+    controllers.begin_step(step, window_focused_);
+    follow_hand(step);
+}
+
+void Input::play_fingers(int64_t step) {
+    for (size_t i = 0; i < fingers_.size(); i++) {
+        const ScriptedFinger& finger = fingers_[i];
         const int64_t number = -1 - static_cast<int64_t>(i);
         if (finger.begin == step) {
             const bool is_on_button = touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
@@ -62,13 +74,13 @@ void Input::begin_step(int64_t step) {
         }
         if (finger.end == step) touch.up(number);
     }
-    const TouchControls::Held held = touch.take();
-    tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
-    controllers.set_touch(touch.shown(), held);
-    if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
-    goes_back_ = false;
-    controllers.begin_step(step, window_focused_);
-    follow_hand(step);
+}
+
+void Input::play_keys(int64_t step) {
+    for (const ScriptedPress& key : keys_) {
+        if (key.begin == step) touch.hide();
+        if (key.begin == step || key.end == step) keyboard.set(key.button, key.begin == step);
+    }
 }
 
 bool Input::take_press() {
@@ -81,33 +93,45 @@ bool Input::take_press() {
     return any;
 }
 
-// The game's library for input reads one device. When something is pressed on another one it changes over, but asks for the buttons there only
-// from the next step on. A quick tap would be over by then. So the first press on another device lasts through two steps (Controllers::take_up).
+// The game's library for input reads one device. When something is down on another one it changes over, but asks for the buttons there only from the
+// next step on. So the first press on another device lasts through two steps, and scripts that ask for it themselves hear of it in the second one as
+// well. Otherwise Escape would close a page in the first and open another one in the second.
 void Input::follow_hand(int64_t step) {
     const bool typed = keyboard.pressed(Keyboard::kAnyKey) || clicked_;
     clicked_ = false;
     from_start_ |= controllers.any() && (step < kStart || controllers.are_built_in());
     const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand); };
     if (hand_ >= 0 && !controllers.connected(hand_)) hand_ = kNobody;
+    follow_loss();
     if (hand_ != kNobody && begun(hand_)) return;
     for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
         if (!begun(hand)) continue;
         hand_ = hand;
-        if (hand == kKeys) keyboard.hold_on();
-        else controllers.take_up(hand), last_controller_ = hand;
+        keyboard.put_off();
+        if (hand != kKeys) controllers.take_up(hand), last_controller_ = hand;
         return;
     }
 }
 
-// A mouse that only moves counts for nothing: Steam moves it with the controllers that have a trackpad, and when it starts a game. Who has used a
-// controller that is gone sees its buttons as soon as it is back.
+// One that is back has not been used again yet, so it can be lost once more.
+void Input::follow_loss() {
+    if (last_controller_ == Controllers::kMissing) {
+        last_controller_ = hand_ == kNobody && !tapped_ ? controllers.find_missing() : -1;
+    } else if (hand_ == kNobody && controllers.miss(last_controller_)) {
+        last_controller_ = Controllers::kMissing;
+        losses_++;
+    }
+}
+
+// A mouse that only moves counts for nothing: Steam moves it with the controllers that have a trackpad, and when it starts a game. Who waits for a
+// controller still sees its buttons.
 bool Input::shows_controller() const {
     if (hand_ != kNobody) return hand_ != kKeys;
-    return controllers.any() && (from_start_ || last_controller_ >= 0);
+    return last_controller_ == Controllers::kMissing || (controllers.any() && (from_start_ || last_controller_ >= 0));
 }
 
 int Input::controller_in_hand() const {
-    if (controllers.connected(last_controller_)) return last_controller_;
+    if (last_controller_ == Controllers::kMissing || controllers.connected(last_controller_)) return last_controller_;
     for (int slot = 0; slot < Controllers::kSlots; slot++) {
         if (controllers.connected(slot)) return slot;
     }

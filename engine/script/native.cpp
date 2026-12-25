@@ -155,9 +155,10 @@ Value& find_or_make(Struct& owner, Place& at) {
     if (Value* const found = find_here(owner, at)) return *found;
     if (failed()) return nothing();
     int place = 0;
-    if (!rules().write_or_fail(owner, name_of(at), Value(), place) || place < 0) return nothing();
-    remember(owner, at, place);
-    return owner.values[static_cast<size_t>(place)];
+    if (!rules().write_or_fail(owner, name_of(at), Value(), place)) return nothing();
+    // The global struct says no place, so it is looked for again.
+    Value* const made = find_here(owner, at);
+    return made ? *made : nothing();
 }
 Value& find_or_make(const Value& owner, Place& at) {
     Struct* const found = find_owner(owner, at);

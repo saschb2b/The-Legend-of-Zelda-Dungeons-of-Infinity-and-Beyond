@@ -13,7 +13,10 @@
 #endif
 
 #include "core/log.h"
+#include "core/png.h"
+#include "system/own_program.h"
 #include "system/platform.h"
+#include "system/real_files.h"
 #include "system/switch.h"
 
 namespace beyond {
@@ -34,6 +37,16 @@ void ask_for(int kind) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, kind == kNormal ? 0 : SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kind == kNormal ? 1 : 0);
+}
+
+// The desktop shows it in its bar. It knows the pictures of installed programs, but an AppImage mostly lies where the browser has put it.
+void set_icon(SDL_Window* window, const std::string& file) {
+    std::vector<uint8_t> contents;
+    Pixels picture;
+    if (file.empty() || !read_file(file, contents) || !read_png({contents.data(), contents.size()}, picture)) return;
+    SDL_Surface* const icon = SDL_CreateRGBSurfaceWithFormatFrom(picture.rgba.data(), picture.width, picture.height, 32, picture.width * 4, SDL_PIXELFORMAT_RGBA32);
+    if (icon) SDL_SetWindowIcon(window, icon);  // it copies the picture
+    SDL_FreeSurface(icon);
 }
 
 // How far the picture has to be turned, from what the player says or, without a window system, from what Linux knows about the
@@ -67,6 +80,7 @@ EM_JS(void, lose_for_a_moment, (), {
 
 bool Window::open(const WindowSettings& settings, std::string& error) {
     settings_ = settings;
+    hdr = settings.hdr;
     full_screen_ = settings.full_screen;
     // The hints of newer versions of SDL are given as text, older ones ignore them.
     SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
@@ -111,6 +125,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
                           static_cast<int>(std::lround(static_cast<float>(down) / scale_y_)));
         measure();
     }
+    set_icon(window_, app_image_icon());
     show_pointer(false);
     return true;
 }

@@ -44,6 +44,7 @@ void add_library(Scripts& scripts) {
     add_vista_functions(scripts);
     add_passage_functions(scripts);
     add_overlay_functions(scripts);
+    add_journey_functions(scripts);
 }
 
 }  // namespace beyond
