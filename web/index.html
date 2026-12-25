@@ -2,106 +2,193 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dungeons of Infinity and Beyond · A Zelda roguelike</title>
-  <meta name="description" content="Explore a new dungeon every run in this fan-made Zelda roguelike. Play the Beyond patch in your browser or choose a download for your device.">
-  <meta name="theme-color" content="#08141c">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dungeons of Infinity and Beyond · A Zelda roguelike in HD-2D</title>
+  <meta name="description" content="A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D. Play it in your browser, on Android, on handhelds and on a PC.">
+  <meta name="theme-color" content="#07131a">
   <link rel="canonical" href="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/">
   <meta property="og:title" content="Dungeons of Infinity and Beyond">
-  <meta property="og:description" content="A fan-made Zelda roguelike. Play in your browser or take the dungeon with you.">
-  <meta property="og:image" content="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/entrance.png">
+  <meta property="og:description" content="A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D.">
+  <meta property="og:image" content="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/media/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="key.svg">
-  <link rel="preload" href="entrance.png" as="image">
   <link rel="preload" href="fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="site.css">
+  <link rel="preload" href="fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="home.css">
   <script defer src="statistics.js"></script>
   <script defer src="home.js"></script>
   <script defer src="https://umami.saschb2b.com/script.js" data-website-id="a6d39055-3396-4ebc-8686-1779db6378f3"
     data-domains="saschb2b.github.io" data-exclude-hash="true" data-auto-track="false" data-tag="@@VERSION@@"></script>
 </head>
 <body>
-<header>
-  <nav class="wrap" aria-label="Main">
-    <a class="brand" href="./"><img src="key.svg" alt="" width="32" height="32">Infinity &amp; Beyond</a>
-    <a href="#screenshots">Screenshots</a>
-    <a href="#downloads">Downloads</a>
-    <a class="github" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond" aria-label="GitHub">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .4a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.2-3.2c-.1-.3-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.9.1 3.2a4.7 4.7 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.2c0 .3.2.7.8.6A12 12 0 0 0 12 .4Z"/></svg>
-      <span>GitHub</span>
-    </a>
-  </nav>
+<nav class="bar" aria-label="Main">
+  <a class="home" href="#top"><img src="key.svg" alt="" width="31" height="32"><span>Dungeons of Infinity and Beyond</span></a>
+  <a href="#view">HD-2D</a>
+  <a href="#floors">Floors</a>
+  <a href="#downloads">Downloads</a>
+  <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond">GitHub</a>
+  <a class="now" href="play/">Play in browser</a>
+</nav>
+
+<header class="hero" id="top">
+  <div class="film">
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" srcset="media/header-tall.webp">
+      <img src="media/header.webp" alt="Link on the path through the forest, before a castle without an end" fetchpriority="high">
+    </picture>
+    <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+  </div>
+  <div class="front">
+    <div class="name">
+      <h1><img src="media/logo.webp" alt="Dungeons of Infinity and Beyond" width="1200" height="529"></h1>
+      <p>A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D.</p>
+      <div class="actions">
+        <a class="button gold" href="play/">Play in browser</a>
+        <a class="button" href="#downloads">Download</a>
+      </div>
+      <p class="note">Version @@VERSION@@ is a pre-release. What you play now goes on in 3.0.</p>
+    </div>
+    <div class="scenes" hidden>
+      <button type="button" value="8"><small>Prologue</small>The forest</button>
+      <button type="button" value="4"><small>Floor 5</small>Sewers</button>
+      <button type="button" value="4"><small>Floor 6</small>Rebel Village</button>
+      <button type="button" value="4"><small>Floor 10</small>Dwarven Mining Town</button>
+      <button type="button" class="pause" aria-label="Pause the film"></button>
+    </div>
+  </div>
 </header>
+
 <main>
-  <section class="hero">
+  <section class="view wrap" id="view">
+    <div class="text">
+      <h2>The same game, seen anew</h2>
+      <p>Rooms, sprites and rules stay as they are. The view is new: walls have height, water mirrors what stands beside it, and every lamp lights the room around it.</p>
+      <p>Both pictures show the same steps of the same run. Drag the line to compare them.</p>
+      <div class="choose" role="group" aria-label="Scene to compare">
+        <button type="button" aria-pressed="true" value="village">Rebel Village</button>
+        <button type="button" aria-pressed="false" value="forest">The forest</button>
+        <button type="button" aria-pressed="false" value="mines">Mining town</button>
+      </div>
+      <p class="note">HD-2D is the standard view. The flat one is still there, in the options.</p>
+    </div>
+    <div class="both">
+      <img class="deep" src="media/village-deep.webp" alt="The street of the Rebel Village in HD-2D" width="1280" height="960" loading="lazy">
+      <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>
+      <img class="flat" src="media/village-flat.png" alt="The same place in the flat view" width="256" height="224" loading="lazy">
+      <canvas width="1280" height="1120" hidden aria-hidden="true"></canvas>
+      <span class="tag left">Flat</span><span class="tag right">HD-2D</span>
+      <i class="line"></i>
+      <input type="range" min="0" max="100" value="42" aria-label="How much of the flat view is shown">
+    </div>
+  </section>
+
+  <section class="look wrap" id="materials">
+    <h2>Look closer</h2>
+    <p class="lead">Every surface takes the light in its own way.</p>
+    <div class="board">
+      <figure class="rain"><img src="media/rain.webp" alt="Link in a puddle that shows his mirror image" width="1080" height="640" loading="lazy"><video data-src="media/rain.mp4"></video><figcaption><b>Rain</b> fills the hollows, and puddles mirror who stands beside them</figcaption></figure>
+      <figure class="fall"><img src="media/fall.webp" alt="A green waterfall in the mines" width="900" height="720" loading="lazy"><video data-src="media/fall.mp4"></video><figcaption><b>Water</b> foams where it lands</figcaption></figure>
+      <figure><img src="media/metal.webp" alt="A spiked roller of brass on a blue floor" width="720" height="480" loading="lazy"><figcaption><b>Metal</b> shines</figcaption></figure>
+      <figure><img src="media/stone.webp" alt="A wall of worn blocks in the light of a fire" width="720" height="480" loading="lazy"><figcaption><b>Stone</b> is worn at the edges</figcaption></figure>
+      <figure><img src="media/cloth.webp" alt="The corner of a red carpet in the castle" width="720" height="480" loading="lazy"><figcaption><b>Cloth</b> stays matt</figcaption></figure>
+      <figure><img src="media/fire.webp" alt="Two flames above a row of chests" width="720" height="480" loading="lazy"><video data-src="media/fire.mp4"></video><figcaption><b>Fire</b> warms the wall behind it</figcaption></figure>
+      <figure class="leaves"><img src="media/leaves.webp" alt="Bushes and flowers beside the way to the arcade" width="900" height="720" loading="lazy"><video data-src="media/leaves.mp4"></video><figcaption><b>Leaves</b> move in the wind</figcaption></figure>
+      <figure class="lava"><img src="media/lava.webp" alt="Link on a bridge of logs over lava" width="1080" height="640" loading="lazy"><video data-src="media/lava.mp4"></video><figcaption><b>Lava</b> cools to a crust and breaks open again</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="down" id="floors">
     <div class="wrap">
-      <div class="intro">
-        <div class="hearts" aria-hidden="true"><i></i><i></i><i></i></div>
-        <h1>Dungeons <small>of</small> <strong>Infinity</strong> <span>and Beyond</span></h1>
-        <p>A fan-made Zelda roguelike. Choose your hero, explore a new dungeon every run, and see how deep you can go.</p>
-        <div class="actions">
-          <a class="button gold" href="play/"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 2h3v2h3v2h3v2h3v4h-3v2h-3v2h-3v2H4z"/></svg>Play in browser</a>
-          <a class="button" href="#downloads"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M8 1h4v7h4v2h-2v2h-2v2H8v-2H6v-2H4V8h4zM2 14h2v2h12v-2h2v5H2z"/></svg>Download</a>
-        </div>
-      </div>
+      <h2>Twelve floors down</h2>
+      <p class="lead">From the castle to Agahnim. Open a floor to look inside.</p>
+    </div>
+    <div class="floors">
+      <details name="floor" open style="--see:68%"><summary><img src="media/floor-0.webp" alt="" width="1920" height="720" loading="lazy"><span><i></i><b>Prologue</b></span></summary><p>Rain, and a cracked wall that a bomb will open.</p></details>
+      <details name="floor" style="--see:95%"><summary><img src="media/floor-1.webp" alt="" width="1920" height="720" loading="lazy"><span><i>1</i><b>Hyrule Castle</b></span></summary><p>Soldiers guard the halls.</p></details>
+      <details name="floor" style="--see:48%"><summary><img src="media/floor-2.webp" alt="" width="1920" height="720" loading="lazy"><span><i>2</i><b>Castle Basement</b></span></summary><p>Dark rooms and patrols. Keep the lamp close.</p></details>
+      <details name="floor" style="--see:75%"><summary><img src="media/floor-3.webp" alt="" width="1920" height="720" loading="lazy"><span><i>3</i><b>Castle Prison</b></span></summary><p>Six Armos Knights hold the stairs. The first boss.</p></details>
+      <details name="floor" style="--see:87%"><summary><img src="media/floor-4.webp" alt="" width="1920" height="720" loading="lazy"><span><i>4</i><b>Catacombs</b></span></summary><p>Spikes, bones and very little light.</p></details>
+      <details name="floor" style="--see:72%"><summary><img src="media/floor-5.webp" alt="" width="1920" height="720" loading="lazy"><span><i>5</i><b>Sewers</b></span></summary><p>Shallow water, deep pits.</p></details>
+      <details name="floor" style="--see:59%"><summary><img src="media/floor-6.webp" alt="" width="1920" height="720" loading="lazy"><span><i>6</i><b>Rebel Village</b></span></summary><p>Halfway down: shops, a pub with slot machines and an arcade.</p></details>
+      <details name="floor" style="--see:61%"><summary><img src="media/floor-7.webp" alt="" width="1920" height="720" loading="lazy"><span><i>7</i><b>Lanmola's Lair</b></span></summary><p>Something moves below the sand. The second boss.</p></details>
+      <details name="floor" style="--see:61%"><summary><img src="media/floor-8.webp" alt="" width="1920" height="720" loading="lazy"><span><i>8</i><b>Ancient Ruins</b></span></summary><p>Roots have grown through the walls.</p></details>
+      <details name="floor" style="--see:22%"><summary><img src="media/floor-9.webp" alt="" width="1920" height="720" loading="lazy"><span><i>9</i><b>Water Temple</b></span></summary><p>Blue halls with rollers and things that sting.</p></details>
+      <details name="floor" style="--see:58%"><summary><img src="media/floor-10.webp" alt="" width="1920" height="720" loading="lazy"><span><i>10</i><b>Dwarven Mining Town</b></span></summary><p>Dwarves, mine carts and a bridge over lava.</p></details>
+      <details name="floor" style="--see:31%"><summary><img src="media/floor-11.webp" alt="" width="1920" height="720" loading="lazy"><span><i>11</i><b>Moldorm's Lair</b></span></summary><p>It never stops moving, and the floor has holes. The third boss.</p></details>
+      <details name="floor" style="--see:26%"><summary><img src="media/floor-12.webp" alt="" width="1920" height="720" loading="lazy"><span><i>12</i><b>Agahnim's Fortress</b></span></summary><p>The last guards before the end.</p></details>
+      <details name="floor" style="--see:40%"><summary><img src="media/floor-13.webp" alt="" width="1920" height="720" loading="lazy"><span><i></i><b>Agahnim</b></span></summary><p>One fight, among the stars.</p></details>
     </div>
   </section>
-  <section class="wrap block gallery" id="screenshots" aria-labelledby="gallery-title">
-    <div class="heading">
-      <h2 id="gallery-title">Screenshots</h2>
-      <div class="line"></div>
-      <button class="prev" aria-label="Previous screenshots">←</button>
-      <button class="next" aria-label="Next screenshots">→</button>
+
+  <section class="runs wrap" id="runs">
+    <div class="text">
+      <h2>A new dungeon every run</h2>
+      <p>The order of the floors stays, the rooms on them do not. Here is the Water Temple in different runs.</p>
+      <p>Play one of nine heroes, on Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself. The game saves at Save Tents, so take care on the way there.</p>
     </div>
+    <div class="maps">
+      <img src="media/map-1.webp" alt="The map of floor 9 in one run" width="785" height="900" loading="lazy">
+      <img src="media/map-2.webp" alt="The same floor in another run, with other rooms" width="785" height="900" loading="lazy">
+      <img src="media/map-3.webp" alt="The same floor in a third run" width="785" height="900" loading="lazy">
+    </div>
+  </section>
+
+  <section class="wrap" id="screenshots" aria-labelledby="screens-title">
+    <h2 id="screens-title">Screenshots</h2>
     <div class="shots">
-      <a href="screens/title.png"><img alt="The Dungeons of Infinity title screen" src="screens/title.png"></a>
-      <a href="screens/playfield.png"><img alt="Exploring the village on floor six" src="screens/playfield.png"></a>
-      <a href="screens/adventure-setup.png"><img alt="Choosing a character and challenge" src="screens/adventure-setup.png"></a>
-      <a href="screens/village-claw.png"><img alt="Playing the claw machine at the village arcade" src="screens/village-claw.png"></a>
-      <a href="screens/inventory-actions.png"><img loading="lazy" alt="Using items from the inventory" src="screens/inventory-actions.png"></a>
-      <a href="screens/map.png"><img loading="lazy" alt="Checking the dungeon map" src="screens/map.png"></a>
-      <a href="screens/widescreen.png"><img loading="lazy" alt="Widescreen view with docked status panels" src="screens/widescreen.png"></a>
+      <a href="media/shot-chest.webp"><img src="media/shot-chest.webp" alt="A heart rises out of a chest in the castle" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-arcade.webp"><img src="media/shot-arcade.webp" alt="Link before the dance floor of the arcade" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-fortress.webp"><img src="media/shot-fortress.webp" alt="Link between fire and lava in Agahnim's Fortress" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-zelda.webp"><img src="media/shot-zelda.webp" alt="Zelda introduces her boyfriend in the village pub" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-fairy.webp"><img src="media/shot-fairy.webp" alt="A fairy heals Link at her fountain" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-armos.webp"><img src="media/shot-armos.webp" alt="Link between six Armos Knights on floor 3" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-shop.webp"><img src="media/shot-shop.webp" alt="Masks, charms and a chest for sale in a village shop" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-temple.webp"><img src="media/shot-temple.webp" alt="A spiked roller comes closer in the Water Temple" width="1280" height="960" loading="lazy"></a>
+      <a href="media/shot-ruins.webp"><img src="media/shot-ruins.webp" alt="A trader behind a hidden door of the Ancient Ruins" width="1280" height="960" loading="lazy"></a>
     </div>
   </section>
-  <section class="wrap block" id="downloads" aria-labelledby="download-title">
-    <div class="heading"><h2 id="download-title">Downloads</h2><div class="line"></div></div>
-    <div class="downloads">
-      <div class="picker">
-        <label for="platform">Your platform</label>
-        <select id="platform" disabled>
-          <option value="portmaster">PortMaster handhelds</option>
-          <option value="windows">Windows</option>
-          <option value="macos">macOS</option>
-          <option value="linux">Linux</option>
-          <option value="deck">Steam Deck</option>
-          <option value="android">Android</option>
-          <option value="ios">iPhone and iPad</option>
-          <option value="switch">Nintendo Switch</option>
-          <option value="ps">PlayStation</option>
-        </select>
-        <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest">All release files ↗</a>
-      </div>
-      <div class="install" aria-live="polite">
-        <h3 id="package">PortMaster installer</h3>
-        <p id="details">Extract the patch ZIP into the ports folder on your ROCKNIX handheld. Run the installer from Ports with Wi-Fi connected.</p>
-        <div class="actions">
-          <a class="button gold" id="get" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Dungeons-of-Infinity-and-Beyond-v2.2.1-Patch-Installer.zip">Download patch ZIP</a>
-          <a id="guide" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond#install">Setup guide ↗</a>
-        </div>
-      </div>
+
+  <section class="wrap get" id="downloads" aria-labelledby="download-title">
+    <h2 id="download-title">Downloads</h2>
+    <div class="platforms" role="radiogroup" aria-labelledby="download-title">
+      <label><input type="radio" name="platform" value="portmaster" checked>PortMaster handhelds</label>
+      <label><input type="radio" name="platform" value="android">Android</label>
+      <label><input type="radio" name="platform" value="windows">Windows</label>
+      <label><input type="radio" name="platform" value="macos">macOS</label>
+      <label><input type="radio" name="platform" value="linux">Linux</label>
+      <label><input type="radio" name="platform" value="deck">Steam Deck</label>
+      <label><input type="radio" name="platform" value="ios">iPhone and iPad</label>
+      <label><input type="radio" name="platform" value="switch">Nintendo Switch</label>
     </div>
-    <noscript><p>For more devices, see the <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md">platform guide</a>.</p></noscript>
+    <div class="install" aria-live="polite">
+      <h3 id="package">Handhelds with PortMaster</h3>
+      <p id="details">Extract the ZIP into the folder ports of your card. Start “Install Zelda Dungeons of Infinity and Beyond” once from Ports, and the game is there beside your others.</p>
+      <div class="actions">
+        <a class="button gold" id="get" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v@@VERSION@@/Dungeons-of-Infinity-and-Beyond-PortMaster.zip">Download for handhelds</a>
+        <a class="button" id="guide" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/releases/pre-releases.md">How to install</a>
+      </div>
+      <p class="note">The first start gets the original game from PortMaster by itself. After that you play without a network. <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases">All files</a></p>
+      <noscript><p class="note">For other devices, take the file with its name from <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases">all files</a>.</p></noscript>
+    </div>
   </section>
 </main>
+
 <footer>
+  <img class="pond" src="media/end.webp" alt="" width="1920" height="1080" loading="lazy">
   <div class="wrap">
-    <p>Dungeons of Infinity by Justin Bohemier · Beyond patch by Saschb2b<br>Unofficial fan project. The Legend of Zelda belongs to Nintendo.</p>
-    <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CHANGELOG.md">Patch notes · v@@VERSION@@ ↗</a>
+    <p>Based on Dungeons of Infinity by Justin Bohemier, with his permission. Beyond by Saschb2b.<br>Unofficial fan project. The Legend of Zelda belongs to Nintendo.</p>
+    <p><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CHANGELOG.md">What is new in @@VERSION@@</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues">Report a bug</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/STATISTICS.md">What this page counts</a></p>
   </div>
 </footer>
-<dialog aria-label="Game screenshot">
-  <button class="close" aria-label="Close screenshot">×</button>
+
+<dialog aria-label="Screenshot">
   <img alt="">
-  <div><button class="prev" aria-label="Previous screenshot">←</button><span aria-live="polite"></span><button class="next" aria-label="Next screenshot">→</button></div>
+  <div>
+    <button type="button" class="prev" aria-label="Previous screenshot">‹</button>
+    <p aria-live="polite"></p>
+    <button type="button" class="next" aria-label="Next screenshot">›</button>
+    <button type="button" class="close" aria-label="Close">×</button>
+  </div>
 </dialog>
 </body>
 </html>

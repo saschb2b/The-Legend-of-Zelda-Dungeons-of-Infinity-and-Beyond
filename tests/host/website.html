@@ -20,19 +20,18 @@ addEventListener('load', () => {
   click('to the downloads', '.hero .actions a[href="#downloads"]', 'navigate', {from: 'hero', to: 'downloads'});
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
   click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
-  click('a screenshot', '#screenshots a[href*="title"], #screenshots a[href*="shop"]', 'screenshot',
-    {from: 'screenshots', file: page.document.querySelector('#screenshots a[href*="title"], #screenshots a[href*="shop"]').href.split('/').pop()});
-  for (const choice of page.document.querySelectorAll('#platform option, [name=platform]')) {
-    if (choice.localName === 'option') choice.parentNode.value = choice.value;
-    else choice.checked = true;
-    (choice.localName === 'option' ? choice.parentNode : choice).dispatchEvent(new Event('change'));
+  click('a screenshot', '#screenshots a[href*="shop"]', 'screenshot', {from: 'screenshots', file: 'shot-shop.webp'});
+  for (const choice of page.document.querySelectorAll('[name=platform]')) {
+    choice.checked = true;
+    choice.dispatchEvent(new Event('change'));
     page.umami.told.length = 0;
     const link = page.document.querySelector('#get');
+    if (link.hidden) continue;
     link.click();
     const [name, data] = last(), file = /\.(zip|apk)$/.test(link.href);
     results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file],
       [file ? 'download' : name, 'downloads', choice.value, file ? link.href.split('/').pop() : undefined]];
-    if (file) results['the version for ' + choice.value] = [/^\d+\.\d+\.\d+$/.test(data.version), true];
+    if (file) results['the version for ' + choice.value] = [data.version, '1.2.3-beta.4'];
   }
   page.tellUmami('play-open', {seconds: 11.4, kept: true});
   results['a time is one of a few'] = [last(), ['play-open', {kept: true, seconds: 20}]];
