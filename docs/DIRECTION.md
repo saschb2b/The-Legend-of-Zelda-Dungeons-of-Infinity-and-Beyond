@@ -124,17 +124,17 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 ## Water: rivers, puddles, falls and lava
 
-**Wanted.** Water that one wants to touch: clear at the shore with the bed showing through, deep and rich further out, a slow web of light, a soft broken line of foam, few glints, a bank with thickness, a reflection that moves. Whoever wades has his legs below the surface and a ring around him. Falls have strands and a boiling foot. Every water has its character: the river of the village, the moat in the rain, the clear pool of the temple, the thick green of the sewers, the red water of the fortress, the glowing one of the mines. In a basin it hardly moves.
+**Wanted.** Water that one wants to touch: clear at the shore with the bed showing through, deep and rich further out, a slow web of light, a soft broken line of foam, few glints, a bank with thickness, a reflection that moves. Whoever wades has his legs below the surface and a ring around him. Falls fall: pieces of water leave the edge, get faster and faster and burst at the foot, and behind them the rock is wet and dark. Every water has its character: the river of the village, the moat in the rain, the clear pool of the temple, the thick green of the sewers, the red water of the fortress, the glowing one of the mines. In a basin it hardly moves.
 
 Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 
 **Loved.** The puddles in the forest, with the light in them, and the blades of grass at their rims. Keep their look when something around them changes.
 
-**Refused.** A blue area with white shreds. A pattern that slides by. Rings made of dots, or rings without a drop. The same waves in a river and in a basin.
+**Refused.** A blue area with white shreds. A pattern that slides by. A fall that creeps down like syrup. Rings made of dots, or rings without a drop. The same waves in a river and in a basin.
 
 **Finished when** somebody who sees only a cut of it says what water it is and how deep.
 
-**In the code.** `look_of` in `engine/view/water.cpp` has the numbers of each water, `engine/view/water_shaders.h` the surface, `engine/view/lava_shaders.h`, `engine/view/falls.h`, `engine/view/rings.h`.
+**In the code.** `look_of` in `engine/view/water.cpp` has the numbers of each water, `engine/view/water_shaders.h` the surface, `engine/view/lava_shaders.h`, `engine/view/falls.h` and `engine/view/fall_shaders.h`, `engine/view/rings.h`.
 
 ## Plants: trees, bushes, grass
 
