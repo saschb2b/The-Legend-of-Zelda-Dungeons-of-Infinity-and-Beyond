@@ -114,6 +114,8 @@ Shadows, sunlight and waterfalls are made anew, everything that hangs on a wall 
 
 - **The bars beside the picture glow softly.** On upright phones and in wide windows a flame at the edge of the picture threw a hard beam into
   them.
+- **The soft dark behind the words at the top and beside the picture is whole.** On large screens and with some graphics chips, such as those by
+  AMD, a slanted line cut it off.
 - **Enemies that fly burn in the air.** In the HD-2D view the flames of Keese, Poes and Baris stood behind them, so they were red with hardly
   any fire.
 - **No adventure ends for want of a candle.** Some doors open only when all torches of the room burn. Whoever had dropped the candle and
