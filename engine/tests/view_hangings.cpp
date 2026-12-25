@@ -155,8 +155,19 @@ std::vector<Wall> find_walls(const CellGrid& grid) {
 }
 
 struct Result {
-    int hung = 0, missing = 0, wrong = 0;
+    int hung = 0, missing = 0, wrong = 0, striped = 0;
 };
+
+// A strand of roots is a few narrow strips. If their colours lay far from each other in the game's picture, one would see a dotted line of all
+// that is between them.
+bool has_colours_side_by_side(const std::vector<Corner>& corners) {
+    constexpr float kNear = 5;  // pixels of the picture
+    for (size_t at = 0; at < corners.size(); at++) {
+        const Corner &one = corners[at], &first = corners[at / 4 * 4];
+        if (std::hypot(one.u - first.u, one.v - first.v) > kNear) return false;
+    }
+    return true;
+}
 
 // All kinds everywhere, or at each place another one
 Result hang_everywhere(const std::string& room, const CellGrid& grid, bool all) {
@@ -178,6 +189,7 @@ Result hang_everywhere(const std::string& room, const CellGrid& grid, bool all) 
                 break;
             }
             result.hung++;
+            result.striped += kind.picture && !kind.picture->is_light() && !has_colours_side_by_side(corners);
             for (const Corner& corner : corners) {
                 if (faces.has({static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)})) continue;
                 if (result.wrong++ < 5) {
@@ -235,6 +247,7 @@ void test_room(const std::string& name, const Rows& rows) {
     const Result result = hang_everywhere(name, read(rows), true);
     check(result.hung > 500 && result.missing == 0, name + " has a place for everything along its walls");
     check(result.wrong == 0, "and in " + name + " all of it stays on its wall");
+    check(result.striped == 0, "and no root in " + name + " has a dotted line");
 }
 
 int test_files(const char* folder) {

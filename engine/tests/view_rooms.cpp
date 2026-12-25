@@ -50,13 +50,15 @@ Result look_at(const std::string& name, const Room& room) {
             result.missing++;
             continue;
         }
+        const bool burns = thing.curtain || (WallPicture::has_flame(frame, 0) && WallPicture::has_flame(frame, 1));
         if (frame.is_standing()) {
             result.standing++;
             const Vector at = WallPicture::flame(frame, 0);
             if (std::getenv("TELL")) printf("%s stands at %.1f,%.1f,%.1f\n", name.c_str(), at.x, at.y, at.z);
+            if (!burns) tell(what, "stands there without its flames", thing.x, thing.y);
+            result.hidden += !burns;
             continue;
         }
-        const bool burns = thing.curtain || (WallPicture::has_flame(frame, 0) && WallPicture::has_flame(frame, 1));
         std::vector<Corner> corners;
         picture.add_faces(frame, 0, true, corners);
         bool seen = burns;
@@ -147,10 +149,39 @@ void test_found_door() {
     check(after.missing == 0 && after.hidden == 0, "a light over a door that was found hangs there as before");
 }
 
+// A corner of a lower wall in the mines has the same piece of an upper one on the other map.
+void test_doubled_corner() {
+    Room room = deep_room();
+    room.at(Map::kWallsLower, 12, 12) = kLowerWall;
+    room.at(Map::kWalls, 12, 12) = kUpperWall;
+    check(!(read_cells(Sheet(), room.tiles()).grid.cell(12 + kRim, 12 + kRim) & (kCellWall | kCellCover)), "what both maps have belongs to the lower wall");
+}
+
+// The wall south of a lower floor is cut below its lights, so they stand on it, even where the upper floor and its own wall are near.
+void test_light_over_low_wall() {
+    Room room = deep_room();
+    for (int row = 5; row < 27; row++) {
+        for (int column = 20; column < 27; column++) {
+            const bool is_floor = column >= 23;
+            room.at(Map::kWallsLower, column, row) = is_floor ? 0 : kLowerWall;
+            room.at(Map::kFloor, column, row) = is_floor ? kGround : 0;
+        }
+    }
+    Door door;
+    door.x = 112, door.y = 192, door.down = 1, door.lower = true;
+    room.doors.push_back(door);
+    room.things.push_back({false, 112, 216, WallFrame::kSouth});
+    const Result result = look_at("a room with two floors", room);
+    check(result.lights == 1 && result.standing == 1 && result.missing == 0, "a light over a low wall stands on that, although a higher one is near");
+    check(result.hidden == 0, "and burns there");
+}
+
 }  // namespace
 
 int main() {
     if (const char* const folder = std::getenv("KEPT")) return test_files(folder);
     test_found_door();
+    test_doubled_corner();
+    test_light_over_low_wall();
     return result();
 }

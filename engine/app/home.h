@@ -1,5 +1,5 @@
-// The start without FOLDER: finds the folder of the app, brings the saves of earlier versions there, and keeps what the program says in
-// log.txt. What the start before said is in log-before.txt then. docs/PLATFORMS.md, "Where things lie".
+// The start without FOLDER: finds the folder of the app, and keeps what the program says in log.txt. What the start before said is in
+// log-before.txt then. docs/PLATFORMS.md, "Where things lie".
 #pragma once
 
 #include <cstdio>

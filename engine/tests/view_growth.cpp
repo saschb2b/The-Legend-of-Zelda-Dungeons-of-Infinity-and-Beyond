@@ -191,15 +191,13 @@ void Tour::measure(const Stay& stay, int64_t begin, int64_t steps) {
         if (!shown) continue;
         sent = 0;
         engine->picture.draw(clock.microseconds());
-        // As if each of them took long, so that the title has to wait, and what it does not show comes later.
+        // As if each of them took long, so that the title has to wait. Later the game stands still for them (Play::holds).
         constexpr int kSlowly = 12;
-        if (number % kSlowly == 0) engine->hd_view.shaders().work();
-        if (waits = waits && !engine->vista.is_open(); waits) time = std::max(time, title_time());
-        if (!waits) {
-            ShaderSet& shaders = engine->hd_view.shaders();
-            do shaders.rest(ShaderTime::kHeldUp);  // however long they take here
-            while (shaders.work());
-        }
+        ShaderSet& shaders = engine->hd_view.shaders();
+        waits = waits && (!engine->vista.is_open() || engine->vista.waits());
+        if (waits) time = std::max(time, title_time());
+        if (waits && number % kSlowly == 0) shaders.work();
+        while (!waits && shaders.work()) {}
         if (number >= settles && number < settles + kCompared) first.add(sent);
         if (number >= steps - kCompared) last.add(sent);
     }

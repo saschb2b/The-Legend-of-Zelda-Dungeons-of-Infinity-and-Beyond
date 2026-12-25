@@ -17,56 +17,21 @@
 #include "view/wall_courses.h"
 #include "view/wall_cracks.h"
 #include "view/wall_stones.h"
-#include "view_test_room.h"
+#include "view_test_halls.h"
 
 using namespace beyond;
 
 namespace {
 
-constexpr int kSize = 32, kRoof = 2, kDeep = 3;  // tiles: a room, the ceiling at its edge, and a wall behind that
-constexpr int kMiddle = 14;                      // where something is on every wall
-
-uint32_t tile(int column, int row, uint32_t turned = 0) { return static_cast<uint32_t>(row * Sheet::kColumns + column) | turned; }
-// Where the sheet has the walls of a kind. Those of the last floor lie apart from the others.
-int top_of(int kind) { return kind == kLastWalls ? 88 : 4 + 6 * kind; }
-int left_of(int kind) { return kind == kLastWalls ? 118 : 0; }
-
-// The straight pieces of the walls of a kind, as the sheet has them, `deep` tiles from their outer edge
-uint32_t wall_tile(int kind, bool lower, int column, int row, int deep) {
-    const int top = top_of(kind), left = left_of(kind) + (lower ? 17 : 0), last = kSize - 1;
-    const int beside = std::min(column, last - column), above = std::min(row, last - row);
-    if (above <= beside && row < kSize / 2) return tile(6 + left + column % 2, top + deep);
-    if (above <= beside) return tile(9 + left + column % 2, top + 4 - deep);
-    if (column < kSize / 2) return tile(6 + left + deep, top + 3 + row % 2);
-    return tile(10 + left - deep, top + row % 2);
-}
-
-// Four walls around a floor, or around two of which the lower one is smaller
-Room make_room(int kind, bool two) {
-    Room room;
-    room.begin(kSize, kSize);
-    for (int row = 0; row < kSize; row++) {
-        for (int column = 0; column < kSize; column++) {
-            const int deep = std::min({column, row, kSize - 1 - column, kSize - 1 - row});
-            const uint32_t floor = tile(44, top_of(std::min(kind, kFloorKinds - 1)));
-            if (deep < kRoof) {
-                room.at(Map::kCeiling, column, row) = tile(left_of(kind) + 8, top_of(kind) + 2);
-            } else if (deep < kRoof + kDeep) {
-                room.at(Map::kWalls, column, row) = wall_tile(kind, false, column, row, deep - kRoof);
-            }
-            if (two && deep >= kRoof + kDeep && deep < kRoof + 2 * kDeep) room.at(Map::kWallsLower, column, row) = wall_tile(kind, true, column, row, deep - kRoof - kDeep);
-            room.at(two ? Map::kFloorLower : Map::kFloor, column, row) = floor;
-        }
-    }
-    return room;
-}
+constexpr int kSize = kHallSize, kRoof = kHallRoof, kDeep = kHallWall;
+constexpr int kMiddle = 14;  // where something is on every wall
 
 // Two by two tiles of the sheet, turned with the bits of a tile
 void lay_crack(Room& room, Map map, int kind, int column, int row, uint32_t turned, int from = 94) {
     const bool mirrored = turned & kTileMirrored, flipped = turned & kTileFlipped, aside = turned & kTileTurned;
     for (int at = 0; at < 4; at++) {
         const int x = at % 2, y = at / 2, across = (aside ? y : x) ^ mirrored, down = (aside ? 1 - x : y) ^ flipped;
-        room.at(map, column + x, row + y) = tile(from + across, top_of(kind) + 4 + down, turned);
+        room.at(map, column + x, row + y) = sheet_tile(from + across, top_of(kind) + 4 + down, turned);
     }
 }
 
@@ -78,12 +43,6 @@ void add_cracks(Room& room, int kind) {
     lay_crack(room, Map::kDecor, kind, kFirst, kMiddle, kTileTurned | kTileFlipped | kTileMirrored);
     lay_crack(room, Map::kDecor, kind, kLast, kMiddle, kTileTurned | kTileMirrored);
 }
-
-struct Built {
-    RoomCells cells;
-    Relief relief;
-    explicit Built(const Room& room) : cells(read_cells(Sheet(), room.tiles())), relief(build_relief(cells.grid, {}, false)) {}
-};
 
 // --- Walls -----------------------------------------------------------------------------------------------------------
 
@@ -124,8 +83,8 @@ void test_walls() {
         for (const bool two : {false, true}) {
             if (two && kind == kLastWalls) continue;  // it has no lower ones
             const std::string name = "kind " + std::to_string(kind) + (two ? " with two floors" : "");
-            const Room room = make_room(kind, two);
-            const Built built(room), again(room);
+            const Room room = make_hall(kind, two);
+            const BuiltHall built(room), again(room);
             const Relief& relief = built.relief;
             check(built.cells.grid.wall_kind == kind, name + ": its walls are known");
             check(count_astray(name, room, relief) == 0 && count_holes(name, room, built.cells.grid, relief) == 0, name + ": they have no holes");
@@ -160,10 +119,10 @@ size_t count_turned_away(const Relief& relief) {
 void test_cracks() {
     for (const int kind : {0, 4, 8, 10, 11}) {
         const std::string name = "cracks of kind " + std::to_string(kind);
-        const Room plain = make_room(kind, false);
+        const Room plain = make_hall(kind, false);
         Room room = plain;
         add_cracks(room, kind);
-        const Built before(plain), after(room);
+        const BuiltHall before(plain), after(room);
         const std::vector<WallCrack>& cracks = after.cells.grid.cracks;
         int halves[4] = {}, backwards = 0;
         for (const WallCrack& crack : cracks) {
@@ -183,7 +142,7 @@ void test_cracks() {
 // Those that show where a bomb opens a wall have tiles of their own. They have to look like the others.
 void test_secret_cracks() {
     constexpr int kKind = 2, kFirst = kRoof + 1, kLast = kSize - kRoof - kDeep;
-    Room room = make_room(kKind, false);
+    Room room = make_hall(kKind, false);
     lay_crack(room, Map::kDecor, kKind, kMiddle, kLast, 0, 96);
     lay_crack(room, Map::kDecor, kKind, kFirst, kMiddle, 0, 98);
     lay_crack(room, Map::kDecor, kKind, kLast, kMiddle, 0, 100);
@@ -197,7 +156,7 @@ void test_secret_cracks() {
     check(has(WallMark::kSouth, 0, false, kMiddle, kLast) && has(WallMark::kSouth, 1, false, kMiddle + 1, kLast), "in the southern wall");
     check(has(WallMark::kWest, 1, true, kFirst + 1, kMiddle) && has(WallMark::kWest, 0, true, kFirst + 1, kMiddle + 1), "in the western wall");
     check(has(WallMark::kEast, 0, false, kLast, kMiddle) && has(WallMark::kEast, 1, false, kLast, kMiddle + 1), "in the eastern wall");
-    check(!is_crack(tile(94, top_of(kKind) + 3)) && !is_crack(tile(102, top_of(kKind) + 4)) && !is_crack(0), "what lies beside them in the sheet is no crack");
+    check(!is_crack(sheet_tile(94, top_of(kKind) + 3)) && !is_crack(sheet_tile(102, top_of(kKind) + 4)) && !is_crack(0), "what lies beside them in the sheet is no crack");
 }
 
 // --- Pillars ---------------------------------------------------------------------------------------------------------
@@ -205,14 +164,14 @@ void test_secret_cracks() {
 void lay(Room& room, Map map, int column, int row, int from, int line, int columns, int rows, bool mirrored = false) {
     for (int at = 0; at < columns * rows; at++) {
         const int across = at % columns, down = at / columns;
-        room.at(map, column + across, row + down) = tile(from + (mirrored ? columns - 1 - across : across), line + down, mirrored ? kTileMirrored : 0);
+        room.at(map, column + across, row + down) = sheet_tile(from + (mirrored ? columns - 1 - across : across), line + down, mirrored ? kTileMirrored : 0);
     }
 }
 
 void test_pilasters() {
     constexpr int kKind = 6, kFar = kSize - kRoof - kDeep, kNear = kRoof + kDeep;
     const int top = top_of(kKind);
-    Room room = make_room(kKind, false);
+    Room room = make_hall(kKind, false);
     lay(room, Map::kDecor, kMiddle, kRoof, 152, top, 2, 3);
     lay(room, Map::kWater, kMiddle, kNear, 152, top + 3, 2, 1);
     lay(room, Map::kDecor, kMiddle, kFar, 154, top + 1, 2, 3, true);
@@ -230,6 +189,33 @@ void test_pilasters() {
     check(find_pilasters(room.tiles()).size() == 3, "one without its foot stays a picture");
 }
 
+// At some corners the game puts bricks of a lower wall on the map of the upper ones, which are plum or black, while the stones around them are light.
+void test_strange_bricks() {
+    constexpr int kKind = 6;
+    Room room = make_hall(kKind, false);
+    room.at(Map::kWalls, kMiddle, kRoof) = wall_tile(kKind, true, kMiddle, kRoof, 0);
+    const RoomCells cells = read_cells(Sheet(), room.tiles());
+    const auto mark = [&](int column) { return cells.grid.walls[CellGrid::kUpper][cells.grid.at(column + kRim, kRoof + kRim)]; };
+    check(mark(kMiddle) == WallMark::kWall && mark(kMiddle + 1) >= WallMark::kStraight, "no stone of an upper wall takes its tones from them");
+}
+
+// A lamp may shine on one of two walls that meet, so the last stones in a corner have the tones of their own one.
+void test_tones_in_corners() {
+    constexpr double kAside = 0.9, kSeam = 4;  // pixels on either side of the line where two walls meet
+    const auto is_at_side = [](double x, double y, double size, double seam) { return std::min(x, size - x) + seam < std::min(y, size - y); };
+    for (int kind = 0; kind < kWallKinds; kind++) {
+        if (!wall_style(kind, WallPart::kUpper).count) continue;
+        const BuiltHall built(make_hall(kind, false));
+        int own = 0, strange = 0;
+        for (const Corner& corner : built.relief.corners) {
+            const double u = static_cast<double>(corner.u) - static_cast<double>(WallCourses::kPlain), v = std::fmod(static_cast<double>(corner.v), static_cast<double>(Relief::kMatter));
+            if (std::abs((corner.colour & 0xff) / 127.5 - 1) < kAside || u < 0 || u >= static_cast<double>(WallCourses::kRoof)) continue;
+            if (is_at_side(corner.x, corner.y, kSize * kTile, kSeam)) (is_at_side(std::floor(u / kTile), std::floor(v / kTile), kSize - 1, 0) ? own : strange)++;
+        }
+        check(own > 500 && strange == 0, "stones of kind " + std::to_string(kind) + " on side walls: " + std::to_string(own) + " corners have the tones of their wall, " + std::to_string(strange) + " others");
+    }
+}
+
 // How far they stand out, and that they end below what lies on the wall's top. Those on side walls carry a piece of that.
 void test_forms() {
     constexpr double kMostOut = 9.5, kMostAside = 10.5;
@@ -239,7 +225,7 @@ void test_forms() {
         double high;
     };
     for (int kind = 0; kind < kFloorKinds; kind++) {
-        for (const Stand& stand : {Stand{{PilasterPlace::kLeaning, 0}, " before a wall", 30.5}, {{PilasterPlace::kUpright, 12}, " on a side wall", 35.5}, {{PilasterPlace::kPost, 0}, " in a low wall", 18}}) {
+        for (const Stand& stand : {Stand{{PilasterPlace::kLeaning, 0}, " before a wall", 30.5}, {{PilasterPlace::kUpright, 12}, " on a side wall", 35.5}, {{PilasterPlace::kLying, 0}, " in a low wall", 18}}) {
             ModelSpace space;
             space.corner = {0, 0, 0};
             space.right = {1, 0, 0};
@@ -285,7 +271,7 @@ void test_pieces() {
 void test_places_on_stones() {
     for (const int kind : {0, 3, 7, 10, 11}) {
         const bool smooth = wall_roughness(kind) < 1;
-        const Built built(make_room(kind, false));
+        const BuiltHall built(make_hall(kind, false));
         bool good = true;
         const WallStyle style = wall_style(kind, WallPart::kUpper);
         std::map<int, std::set<int>> joints;  // tenths of pixels along the northern wall, by the number of their course
@@ -330,7 +316,7 @@ void test_what_hangs() {
         // They have the pixels of its tone in the northern wall, and no joints (StoneCut::seamless).
         const float row = static_cast<float>(kRoof * kTile + tone_place(kind, false, hanging->front).down);
         std::map<int, double> lowest;  // by the tile
-        const Built built(make_room(kind, false));
+        const BuiltHall built(make_hall(kind, false));
         for (const Relief::Part& part : built.relief.parts) {
             if (part.layer != Relief::kSteep || part.pass != Relief::kUpper) continue;
             for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
@@ -369,7 +355,7 @@ void test_eyes() {
             check(false, name + " has no eyes");
             continue;
         }
-        const Built built(make_room(kind, false));
+        const BuiltHall built(make_hall(kind, false));
         const float light = static_cast<float>(kRoof * kTile + tone_place(kind, false, 3).down);
         std::vector<double> eyes, borders, joints;
         each_of_north(built.relief, crown->low * kHigh, crown->high * kHigh + 1.5, [&](const Corner& corner) {
@@ -403,7 +389,7 @@ void test_peaks() {
     constexpr int kKind = 10;
     constexpr double kRock = 16, kHigh = kWallHeight, kFrom = (kRoof + kDeep + 1) * kTile, kTo = kSize * kTile - kFrom;  // those beside a corner are cut
     constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5);
-    const Built built(make_room(kKind, false));
+    const BuiltHall built(make_hall(kKind, false));
     const float pale = static_cast<float>(kRoof * kTile + tone_place(kKind, false, 4).down);
     std::vector<double> points, faces;
     each_of_north(built.relief, kHigh, kHigh + 3, [&](const Corner& corner) {
@@ -427,7 +413,7 @@ void test_peaks() {
 // Pebbles are as round above as below, so their upper faces fall away towards their ends.
 void test_pebbles() {
     for (const int kind : {3, 9, 10}) {
-        const Built built(make_room(kind, true));
+        const BuiltHall built(make_hall(kind, true));
         double middle = 0, ends = 0;
         int middles = 0, last = 0;
         for (const Relief::Part& part : built.relief.parts) {
@@ -448,7 +434,7 @@ void test_pebbles() {
 // The large stones of the catacombs and of Lanmola's walls are round.
 void test_boulders() {
     for (const int kind : {3, 6}) {
-        const Built built(make_room(kind, false));
+        const BuiltHall built(make_hall(kind, false));
         double middle = 0, ends = 0;
         int middles = 0, last = 0;
         each_of_north(built.relief, 0.5 * kWallHeight, 0.72 * kWallHeight, [&](const Corner& corner) {
@@ -466,7 +452,7 @@ void test_outline() {
     constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kFrom = (kRoof + 1) * kTile, kTo = kSize * kTile - kFrom;  // within its corners
     for (int kind = 0; kind < kWallKinds; kind++) {
         if (!wall_style(kind, WallPart::kUpper).count) continue;
-        const Built built(make_room(kind, false));
+        const BuiltHall built(make_hall(kind, false));
         std::vector<uint8_t> found[4];
         for (std::vector<uint8_t>& side : found) side.resize(static_cast<size_t>(kSize * kTile));
         for (size_t i = 0; i + 3 < built.relief.corners.size(); i += 4) {
@@ -489,13 +475,13 @@ void test_outline() {
 void test_ways() {
     constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kWide = 4;
     for (const int kind : {0, 4, 9}) {
-        Room room = make_room(kind, false);
+        Room room = make_hall(kind, false);
         for (int along = kMiddle; along < kMiddle + kWide; along++) {
             for (int deep = 0; deep < kRoof + kDeep; deep++) {
                 for (const Map map : {Map::kCeiling, Map::kWalls}) room.at(map, along, deep) = room.at(map, deep, along) = 0;
             }
         }
-        const Built built(room);
+        const BuiltHall built(room);
         const Walls& walls = *built.relief.walls;
         int ways = 0, pale = 0;
         for (int row = 0; row < walls.height(); row++) {
@@ -564,7 +550,7 @@ void test_bricks_and_stones() {
     constexpr float kLeast = 0.53f, kMost = 0.71f;
     for (int kind = 0; kind < kWallKinds; kind++) {
         if (!wall_style(kind, WallPart::kUpper).count) continue;
-        const Built built(make_room(kind, true));
+        const BuiltHall built(make_hall(kind, true));
         int stones = 0, wrong = 0, bricks = 0;
         for (const Corner& corner : built.relief.corners) {
             if (corner.u < WallCourses::kPlain) continue;
@@ -584,6 +570,8 @@ int main() {
     test_cracks();
     test_secret_cracks();
     test_pilasters();
+    test_strange_bricks();
+    test_tones_in_corners();
     test_forms();
     test_places_on_stones();
     test_what_hangs();

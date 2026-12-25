@@ -1,0 +1,6 @@
+===============================================================================
+CRT-Lottes
+===============================================================================
+
+The CRT effect follows a shader by Timothy Lottes, who placed it in the public
+domain.

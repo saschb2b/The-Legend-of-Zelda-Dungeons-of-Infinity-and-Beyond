@@ -124,7 +124,7 @@ void build_rail(Modeller& to, const RailTile& tile) {
     if (tile.form == RailTile::kPost) {
         Tones own = tones;
         if (kind.matter == Matter::kIron) own.shade.matter = own.mid.matter = own.light.matter = Matter::kStone;
-        add_post(to, rail_post(tile.kind), {0, 0, 0}, {own.shade, own.mid, own.light}, tile.seed);
+        add_post(to, rail_post(tile.kind), {0, 0, 0}, {own.shade, own.mid, own.light});
         return;
     }
     // The drawing shows it from above, so it stands a little further south.

@@ -1,4 +1,4 @@
-// Puts bodies together from rings around an upright axis, from lines that are drawn out from left to right, from cloth, wheels and spikes.
+// Puts bodies together from rings around an upright axis, from lines that are drawn out from left to right, from cloth and spikes.
 #pragma once
 
 #include <cstdint>
@@ -61,12 +61,6 @@ public:
         Spot shows;
         double light;
     };
-    struct Wheel {
-        Vector middle;
-        double radius, half;        // half as thick
-        bool across;                // it rolls to the left and the right, and turns its side to the camera
-        Window shows;
-    };
     struct Spike {
         Vector foot, tip;
         double radius;
@@ -100,7 +94,6 @@ public:
     void close(const std::vector<Step>& steps, double x, bool right, const Spot& frame, Matter::Kind matter, const Spot& inside, Matter::Kind held);
     // Cloth between the upper left, upper right, lower left and lower right corner. In its middle it hangs so deep.
     void spread(const Pin (&pins)[4], double sag, Matter::Kind matter);
-    void add_wheel(const Wheel& wheel, Matter::Kind matter);  // drawn before everything else
     void add_spike(const Spike& spike, Matter::Kind matter, int layer = 0);
     // Lays everything so far on its side: what was up points to the right now, or to the front. Its lower end comes to this place.
     void lay_down(bool across, const Vector& to);

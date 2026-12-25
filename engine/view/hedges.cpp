@@ -371,9 +371,10 @@ Plant HedgeNet::make() {
     const int picture = roof ? (flowering ? int{kFloweringRoof} : one_of(kRoof, kFloweringRoof - kRoof, own(6)))
                              : flowering ? one_of(kFlowering, 2, tone) : one_of(kTop, kTops, tone);
     const Vector middle{tile_.x + kTile / 2.0 + (own(7) - 0.5) * (roof ? 3 : 2), tile_.y + kTile / 2.0 + (own(8) - 0.5) * (roof ? 3 : 2), tile_.z + rise_at(tile_, 0.5, 0.5)};
-    // It lies flat. So far north of its middle something is seen one pixel higher up.
-    const double north = 1 / (kPlantEye.z - slope_y * kPlantEye.y);
-    add(plant_.crown, picture, middle, {1, 0, slope_x}, {0, -north, -north * slope_y}, unit({-slope_x, -slope_y, 1}));
+    // It lies flat. So far north of its middle something is seen one pixel higher up. What falls to the south is seen longer: leaves have to reach the next tile.
+    const double north = 1 / (kPlantEye.z - std::max(slope_y, 0.0) * kPlantEye.y);
+    // Its leaves point everywhere, so the side of a roof that lies in the shade is hardly darker, and not blue.
+    add(plant_.crown, picture, middle, {1, 0, slope_x}, {0, -north, -north * slope_y}, unit({-0.4 * slope_x, -slope_y, 1}));
     return std::move(plant_);
 }
 
@@ -392,5 +393,7 @@ std::vector<Corner> grow_hedge_picture(int number) {
     HedgeTile tile{-kTile / 2.0, below ? -static_cast<double>(kTile) : -kTile / 2.0, number == kEaves ? kRound + 1 : below ? kSouthDown * 0.5 : 0, number < kRoof ? kSouthDown * 2 : 0};
     return Hedge(tile, 100 + number, 7).draw(number);
 }
+
+bool is_inside_hedge(const Corner& corner) { return (static_cast<int>(corner.u) >> 7 & 63) == kDark; }
 
 }  // namespace beyond

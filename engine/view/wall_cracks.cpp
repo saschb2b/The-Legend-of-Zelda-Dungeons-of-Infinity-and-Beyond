@@ -173,8 +173,7 @@ void WallCourses::add_patch(const Run& run, const std::vector<Knot>& knots, cons
 
 // Whether one is in this wall, and if so, where it begins along it.
 bool WallCourses::is_in(const Run& run, const WallCrack& crack, double& begins) const {
-    constexpr int kSideOf[] = {WallMark::kNorth, WallMark::kWest, WallMark::kEast, WallMark::kSouth};
-    if (crack.side != kSideOf[run.way] || crack.lower != (run.storey == CellGrid::kLower)) return false;
+    if (crack.side != side_of(run.way) || crack.lower != (run.storey == CellGrid::kLower)) return false;
     const bool aside = run.way == kEast || run.way == kWest;
     const int into = run.way == kSouth || run.way == kEast ? -1 : 1;
     const double x = grid_.x + crack.column * kTile, y = grid_.y + crack.row * kTile, foot = (aside ? x : y) + (into < 0 ? kTile : 0);

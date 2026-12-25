@@ -75,9 +75,12 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     if (options.count) engine.scripts.count(true);
     engine.world.strict = options.strict;
     if (!options.counted()) recall_quality(engine);
+    engine.hd_view.choice.keep_scale(options.pixels);
+    if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
     engine.world.start(program.meanwhile);
-    engine.world.script_time.on = engine.world.collision_time.on = program.timings.on();
+    engine.world.collision_time.on = program.timings.on();
+    engine.world.script_time.on = drawing_.graphics.driver_time.on = drawing_.graphics.late_time.on = program.timings.on() || !program.options.counted();
     return true;
 }
 
@@ -95,6 +98,7 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
 void Play::stop() {
     if (!engine_) return;
     drawing_.graphics.resume();
+    if (begun_) keep_quality(*engine_);
     if (begun_) engine_->world.stop();
     if (begun_ && program_->options.time) log_line("%s", engine_->hd_view.report().c_str());
     if (begun_ && program_->options.count) log_line("%s", engine_->scripts.counts().c_str());
@@ -133,7 +137,8 @@ bool Play::prepare_again() {
     return goes_on;
 }
 
-void Play::save_pictures() {
+void Play::leave() {
+    if (begun_) keep_quality(*engine_);
     if (!drawing_.graphics.keeps_copies()) return;
     resume();
     drawing_.graphics.save_pictures(SIZE_MAX);
@@ -143,23 +148,33 @@ void Play::save_pictures() {
 
 AboutProgram& Play::about() { return engine_->about; }
 
+std::string Play::looks() const { return engine_->hd_view.looks(); }
+
 void Play::log_report(const char* when) const {
     log_line("%s:", when);
     for (const std::string& line : report_of(*engine_).lines()) log_line("  %s", line.c_str());
+    if (const int memory = memory_in_use(); memory > 0) log_line("  %d of %d MB of memory are taken", memory, memory_of_device());
 }
 
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }
 
 bool Play::prepare() {
-    // Seconds of each picture's time. Those of the shaders are measured, so they get no slower company. Later 30 pictures a second are enough
-    // for a page on which so little moves.
-    constexpr double kWithShaders = 0.012, kAlone = 0.022;
+    constexpr double kPart = 0.025;  // seconds of each picture's time. So little moves on the first page that 30 in one are enough
     const double begin = Clock::now();
     drawing_.graphics.resume();
     const bool shaders = work_on_shaders();
     drawing_.graphics.suspend();
-    const double left = (shaders ? kWithShaders : kAlone) - (Clock::now() - begin);
-    return left <= 0 || engine_->json_files.work(left) || shaders;
+    const double now = Clock::now(), left = kPart - (now - begin);
+    const bool goes_on = left <= 0 || engine_->json_files.work(left) || shaders;
+    program_->spent.add(TimeSpent::kDrawing, "files", Clock::now() - now);
+    return goes_on;
+}
+
+bool Play::holds() const {
+    constexpr double kSettles = 0.4;  // seconds. On the way to one quality through the options others come by
+    if (!begun_ || program_->options.counted() || engine_->vista.waits()) return false;
+    const ShaderSet& shaders = engine_->hd_view.shaders();
+    return shaders.are_missing() && shaders.asked_for() > kSettles;
 }
 
 namespace {
@@ -178,28 +193,33 @@ void Play::recall_shaders() {
     keeping_ = drawing_.graphics.keep_programs(std::move(file), version(), wish == "1");
 }
 
-// A part of them. False if there is nothing left to do now. They are written when all are there that the game is drawn with, and once more when those
-// of a better quality are.
+// A part of them. False if nothing is missing.
 bool Play::work_on_shaders() {
     ShaderSet& shaders = engine_->hd_view.shaders();
-    const bool goes_on = shaders.work();
-    if (!shaders.are_enough() || (goes_on && has_shaders_)) return goes_on;
-    if (!has_shaders_) tell_shaders();
-    has_shaders_ = true;
-    const std::vector<uint8_t>* const programs = drawing_.graphics.programs_to_keep();
-    std::string error;
-    if (programs && !write_quickly(shader_file(program_->files), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
+    const double begin = Clock::now();
+    const bool were_missing = shaders.are_missing(), goes_on = shaders.work();
+    if (const double seconds = Clock::now() - begin; seconds > TimeSpent::kShort) {
+        program_->spent.add(TimeSpent::kDrawing, "shader " + std::string(shaders.longest_part().shader), seconds);
+    }
+    if (were_missing && !goes_on && shaders.is_asked()) keep_shaders();
     return goes_on;
 }
 
-void Play::tell_shaders() const {
+// All are there that somebody has asked for.
+void Play::keep_shaders() {
+    const double waited = engine_->hd_view.shaders().waited(), before = std::exchange(waited_, waited);
     const Graphics::Prepared count = drawing_.graphics.count_prepared();
     const char* const who = keeping_ == Graphics::Keeping::kHere ? "" : keeping_ == Graphics::Keeping::kBySystem ? " (the system keeps them itself)" : " (nobody keeps any here)";
-    log_line("Shaders: %d of %d were kept from the last start%s, %.1f seconds of waiting", count.kept, count.all, who, engine_->hd_view.shaders().waited());
+    log_line("Shaders: %d of %d were kept from the last start%s, %.1f seconds of waiting", count.kept, count.all, who, waited - before);
+    const std::vector<uint8_t>* const programs = drawing_.graphics.programs_to_keep();
+    std::string error;
+    if (programs && !write_quickly(shader_file(program_->files), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
 }
 
 void Play::step(int64_t number) {
+    const double begin = Clock::now();
     Engine& engine = *engine_;
+    waits_ = false;
     drawing_.graphics.resume();  // scripts may draw at any time
     engine.passage.step();
     whole_ = engine.passage.game() == Passage::kStandsStill || engine.world.step();
@@ -212,25 +232,70 @@ void Play::step(int64_t number) {
     const double passed = 1 / program_->clock.speed();
     if (track_.is_on()) track_.add(mixer_, passed);
     else if (!program_->sound.update()) mixer_.advance(passed);
+    note_works(TimeSpent::kSteps);
+    busy_ += Clock::now() - begin;
 }
 
 bool Play::draw() {
     if (!whole_) return false;
+    const double begin = Clock::now();
+    const Random random = engine_->random;
+    Workshop& workshop = engine_->hd_view.workshop();
     drawing_.graphics.resume();
     const Window& window = program_->window;
     drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
+    const bool holds = this->holds(), waits = engine_->vista.waits();
+    workshop.start(busy_);
     engine_->passage.before();
     if (engine_->passage.game() == Passage::kGoesOn) engine_->picture.draw(program_->clock.microseconds());
     engine_->passage.over(window.width(), window.height());
-    keep_quality(*engine_);
+    if (holds) draw_sign();
+    engine_->overlay.draw(window.width(), window.height());
+    tell_quality(*engine_);
+    if (waits || engine_->hd_view.is_black()) {
+        const double now = Clock::now();
+        keep_quality(*engine_);
+        program_->spent.add(TimeSpent::kDrawing, "settings", Clock::now() - now);
+    }
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
-    if (!program_->options.counted()) work_on_shaders();
+    if (holds || engine_->vista.waits()) work_on_shaders();
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
     drawing_.graphics.suspend();
+    if (waits_) engine_->random = random;  // the game must not notice
+    program_->spent.add(TimeSpent::kDrawing, "rooms", workshop.last_portion());
+    program_->spent.add(TimeSpent::kDrawing, "measuring", engine_->hd_view.take_measuring());
+    note_works(TimeSpent::kDrawing);
+    workshop.pass(std::exchange(busy_, 0) + Clock::now() - begin);
     return true;
+}
+
+bool Play::lingers() const { return whole_ && engine_->hd_view.linger().goes_on(); }
+void Play::stop_lingering() { engine_->hd_view.linger().stop(); }
+
+// Where nothing plays the voices' time is that of the steps, so there it stands still.
+void Play::linger(int sixtieths) {
+    waits_ = true;
+    engine_->hd_view.linger().pass(sixtieths);
+    if (track_.is_on()) track_.add(mixer_, sixtieths / program_->clock.speed());
+    else program_->sound.update();
+}
+
+// Over the picture of a game that stands still
+void Play::draw_sign() {
+    const int script = engine_->scripts.find_function("NovaLoading_Over");
+    if (script >= 0) engine_->passage.cover(Value::reference(Thing::kScript, script), program_->window.width(), program_->window.height());
+}
+
+// For the log, if this picture comes late
+void Play::note_works(TimeSpent::Part part) {
+    TimeSpent& spent = program_->spent;
+    World& world = engine_->world;
+    if (const World::LongEvent longest = world.take_longest_event(); longest.seconds > TimeSpent::kShort) spent.add(part, world.describe(longest.event), longest.seconds);
+    spent.add(part, "driver", drawing_.graphics.driver_time.take());
+    if (const double late = drawing_.graphics.late_time.take(); late > TimeSpent::kShort) spent.add(part, "late shader " + std::string(late_shaders().back()), late);
 }
 
 // The game must not notice that it draws a second time.
@@ -264,9 +329,11 @@ void Play::tidy_memory() {
     Memory& memory = engine_->memory;
     const bool other_room = engine_->world.room.number != room_;
     room_ = engine_->world.room.number;
+    const double begin = Clock::now();
     if (memory.unsettled() > unsettled_ + kData) memory.settle();
     else if (memory.made_since_collection() > (other_room ? kSome : kMany)) memory.collect();
     unsettled_ = memory.unsettled();
+    program_->spent.add(TimeSpent::kSteps, "memory", Clock::now() - begin);
 }
 
 }  // namespace beyond

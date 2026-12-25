@@ -27,7 +27,6 @@ function NovaItems_Place(page, index) {
         case NovaInventoryPage.Food:
         case NovaInventoryPage.Pendants: return {x: 201.5 + index * 43, y: 41.5, size: 37};
     }
-    return {x: 158.5 + (index mod 6) * 35.8, y: 24 + (index div 6) * 39, size: 30};
 }
 
 // What lies in the large panel: the open bag, or the one whose bag is chosen
@@ -109,6 +108,14 @@ function NovaItems_Missing(page, index) {
     return page == NovaInventoryPage.Bags ? bags[index] : -1;
 }
 
+// Its kind and no more: the sword that somebody has taken need not have been the first one
+function NovaItems_MissingText(page, index) {
+    static gear = ["sword", "shield", "tunic", "gloves", "lamp", "arrow quiver"];
+    static bags = ["bomb bag", "treasure bag", "food bag", "pendant bag"];
+    if (page == NovaInventoryPage.Gear) return "No " + gear[index];
+    return page == NovaInventoryPage.Bags ? "No " + bags[index] : "Empty";
+}
+
 function NovaItems_DrawCell(page, index, cell, alpha, passed) {
     var place = NovaItems_Place(page, index);
     var bag = cell[0];
@@ -135,7 +142,10 @@ function NovaItems_DrawCell(page, index, cell, alpha, passed) {
 // The cells of a page, and the places that do not exist yet
 function NovaItems_DrawCells(page, alpha, passed) {
     var cells = NovaInventory_CellsOf(page);
-    for (var i = 0; i < array_length(cells); i++) NovaItems_DrawCell(page, i, cells[i], alpha, passed);
+    for (var i = 0; i < array_length(cells); i++) {
+        NovaItems_DrawCell(page, i, cells[i], alpha, passed);
+        NovaTap_Thing(page, i);
+    }
     if (page != NovaInventoryPage.Items) return;
     for (var i = array_length(cells); i < 10; i++) {
         var place = NovaItems_Place(page, i);
@@ -164,8 +174,9 @@ function NovaItems_DrawHand() {
             Hand.x = lerp(Hand.x, place.x, part);
             Hand.y = lerp(Hand.y, place.y, part);
             var binding = NovaBinding("item");
-            NovaUI_Shade(Hand.x - 1, Hand.y + 1.5, NovaUI_GlyphWidth(binding, 11) - 4, 1, 6, 0.5);
-            NovaUI_Glyph(binding, Hand.x - 3, Hand.y + 2, 11);
+            var size = NovaHint_Size();
+            NovaUI_Shade(Hand.x + 2, Hand.y + 3, NovaUI_GlyphWidth(binding, size) - size, 1, 8, 0.5);
+            NovaUI_Glyph(binding, Hand.x + 3 - size / 2, Hand.y + 3, size);
             return;
         }
     }
@@ -227,16 +238,17 @@ function NovaItems_InHand() {
     return Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1];
 }
 
+// What a curse does has the last line there, and the others stand closer then
 function NovaItems_DrawChosen() {
     NovaUI_Panel(25, 158, 350, 60);
+    if (global.Cursed) NovaItems_DrawCurse();
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) {
-        var missing = NovaItems_Missing(Page, Cell);
-        NovaUI_Text(39, 163, missing == -1 ? "Empty" : "No " + string_lower(Item_Name(missing, 0)) + " yet", 1.1, NovaQuiet);
+        NovaUI_Text(39, 163, NovaItems_MissingText(Page, Cell), 1.1, NovaQuiet);
         return;
     }
     NovaUI_Text(39, 163, Item_Name(item.ItemClass, item.ItemIndex, item.Amount), 1.1, NovaGold);
-    NovaUI_Paragraph(39, 184.5, Item_Info(item.ItemClass, item.ItemIndex), 322, 0.92, NovaCream, 0, 1, 14);
+    NovaUI_Paragraph(39, global.Cursed ? 179.5 : 184.5, Item_Info(item.ItemClass, item.ItemIndex), 322, 0.92, NovaCream, 0, 1, global.Cursed ? 13 : 14);
 
     var part = NovaUI_Move(Buttons, MenuEnable, 5);
     if (part > 0) {
@@ -244,6 +256,7 @@ function NovaItems_DrawChosen() {
         for (var i = 0; i < 3; i++) {
             var place = NovaItems_Button(i);
             NovaUI_Button(place.x, place.y, place.width, place.height, labels[i], MenuEnable && i == MenuSelectionIndex, 0.95, part * (MenuItemGrid[# 1, i] ? 1 : 0.35));
+            NovaTap_Action(i, place);
         }
         if (MenuEnable) {
             var chosen = NovaItems_Button(MenuSelectionIndex);
@@ -251,16 +264,11 @@ function NovaItems_DrawChosen() {
         }
     }
     if (part >= 1) return;
-    if (NovaItems_InHand()) {
-        var binding = NovaBinding("item");
-        var left = NovaUI_TextWidth("In hand", 0.95);
-        NovaUI_Text(361, 164, "In hand", 0.95, NovaGold, 1, 1 - part);
-        NovaUI_Glyph(binding, 361 - left - 5 - NovaUI_GlyphWidth(binding, 14), 172, 14, 1 - part);
-    } else if (Page >= NovaInventoryPage.Overflow) NovaUI_Text(361, 164, "Use or drop to free space", 0.95, NovaKeyWord, 1, 1 - part);
+    if (NovaItems_InHand()) NovaHint_DrawAlone({binding: NovaBinding("item"), label: "Equipped"}, 363, 171, NovaGold, 1 - part);
 }
 
 function NovaItems_DrawHeading() {
-    var name = NovaInventory_Heading();
+    var name = Titles[Page];
     name = string_upper(string_char_at(name, 1)) + string_lower(string_delete(name, 1, 1));
     if (!NovaMenu_Layout().centred) {
         NovaMenu_Heading(name);
@@ -269,15 +277,15 @@ function NovaItems_DrawHeading() {
     // The buttons stay where they are on every page, so the longest name counts
     var wide = NovaUI_HeadingWidth("Pendants", 18) / 2 + 12;
     var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
-    NovaUI_Glyph(bindings[0], 200 - wide - NovaUI_GlyphWidth(bindings[0], 17), -13, 17);
-    NovaUI_Glyph(bindings[1], 200 + wide, -13, 17);
+    NovaUI_Glyph(bindings[0], 200 - wide - NovaUI_GlyphWidth(bindings[0], NovaHint_Size()), -13, NovaHint_Size());
+    NovaUI_Glyph(bindings[1], 200 + wide, -13, NovaHint_Size());
+    NovaTap_Turn(200 - wide - NovaHint_Size(), 200 + wide, -13);
     NovaUI_Heading(200, -21, name, 18, 0.5);
 }
 
 function NovaItems_DrawCurse() {
-    var words = "Curse: " + string_replace_all(global.CurseEffectStr, "\\", " ") + "   " + string_replace_all(global.CurseTaskStr, "\\", " ");
-    if (global.CurseTaskCount > 0) words += " " + string(global.CurseTaskCount);
-    NovaUI_Text(200, 221, words, min(0.85, 0.85 * 345 / NovaUI_TextWidth(words, 0.85)), #F0A0E8, 0.5);
+    var words = NovaCurse_Effect() + "   " + NovaCurse_Task();
+    NovaUI_Text(39, 202, words, min(0.85, 322 / NovaUI_TextWidth(words)), #F0A0E8);
 }
 
 function NovaItems_DrawHints() {
@@ -305,7 +313,6 @@ function NovaItems_Draw() {
     var covered = NovaUI_Move(Covering, instance_exists(oDialogueBox), 6);
     var alpha = global.NovaUI.alpha;
     global.NovaUI.alpha = alpha * (1 - covered);
-    if (global.Cursed) NovaItems_DrawCurse();
     NovaItems_DrawHints();
     global.NovaUI.alpha = alpha;
     if (covered > 0) NovaMenu_Dim(0.5 * covered);

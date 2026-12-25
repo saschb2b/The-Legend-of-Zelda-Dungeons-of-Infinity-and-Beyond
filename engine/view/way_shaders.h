@@ -30,7 +30,7 @@ uniform vec2 Post;      // where the door's drawing starts beside the way, and i
 uniform vec4 Flat;      // the picture of the floor,
 uniform vec2 Frames;    // and where that of the door is on the same canvas
 uniform vec3 Next;      // the light of the next room
-uniform vec3 Stair;     // the stone of the walls
+uniform vec4 Stair;     // the stone of the walls, and how much of it the game shows there
 uniform sampler2D gm_BaseTexture;
 const float kFalls = 0.5, kStep = 0.42;  // of stairs that wind, as an angle
 void main() {
@@ -63,9 +63,9 @@ void main() {
         vec2 from_post = vec2((Out.y > Out.x ? Side.y - across : across - Side.x) + 1.0, deep + 1.5);
         float wide = length(from_post), turned = atan(from_post.y, from_post.x) / kStep, stair = floor(turned), part = turned - stair;
         float edge = 1.0 - smoothstep(0.9, 1.3, (1.0 - part) * kStep * wide + 0.25 * sin(wide * 1.9 + stair * 4.0));
-        vec3 stone = toned(Stair, vec3(1.0));
+        vec3 stone = toned(Stair.rgb, vec3(1.0));
         colour = mix(stone * mix(1.0, 0.35 + 0.65 * smoothstep(0.05, 0.45, part), min(stair, 1.0)), mix(stone, vec3(dot(stone, vec3(0.30, 0.59, 0.11))), 0.4) * 1.7, edge);
-        lit = light * (0.8 * exp2(-0.8 * stair));
+        lit = light * (Stair.a * 0.8 * exp2(-0.8 * stair));
         open = 1.0;
     }
     gl_FragColor = vec4(shoulder(colour * lit * open) * 0.8, 1.0);

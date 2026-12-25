@@ -6,13 +6,9 @@
 const $ = id => document.getElementById(id);
 const ours = name => name + '?' + document.documentElement.dataset.build;
 const asked = new URLSearchParams(location.search);
-// A beta lies beside the game itself in the same browser, and only reads what the game keeps there.
-const GAME_SAVES = '/doi-beyond-saves', saves = document.documentElement.dataset.saves, beta = saves !== GAME_SAVES;
+const SAVES = '/dungeons-of-infinity-and-beyond-saves';
 const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => start + size));
-
-// The new engine does not run on a Switch yet, so the page that makes its download has stayed (platforms/site.py).
-if (asked.get('download') === 'switch' && !location.pathname.endsWith('/switch.html')) location.replace('switch.html' + location.search);
 
 /** Something that the player can do something about, in words for them and in one word for the statistics. */
 class Problem extends Error {
@@ -49,25 +45,40 @@ function openDatabase(name, version, fill) {
   });
 }
 
+/** Nothing if there is no database with this name. */
+const existing = name => openDatabase(name, undefined, ({transaction}) => transaction.abort()).catch(error => {
+  if (error.name !== 'AbortError') throw error;
+});
+
 // The game's files stay in the browser's database, so that it is loaded once and then works without a network.
-async function store(action) {
-  const database = await openDatabase('doi-beyond-zip', 1, ({result}) => result.createObjectStore('games'));
+const own = () => openDatabase('dungeons-of-infinity-and-beyond', 1, ({result}) => result.createObjectStore('games'));
+async function store(action, place = own(), name = 'games') {
+  const database = await place;
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = database.transaction('games', 'readwrite');
-      const answer = action(transaction.objectStore('games'));
+      const transaction = database.transaction(name, 'readwrite');
+      const answer = action(transaction.objectStore(name));
       transaction.oncomplete = () => resolve(answer.result);
       transaction.onabort = () => reject(transaction.error);
     });
   } finally { database.close(); }
 }
 
-/** The files that an earlier visit has kept, or null. Up to version 2.2.4 that was the whole original. */
+/** The files that an earlier visit has kept, or null. */
 async function keptFiles() {
+  await bringFiles();
   const files = await store(games => games.get('files'));
-  if (files && Object.entries(ORIGINAL.files).every(([name, [, size]]) => files[name]?.size === size)) return files;
-  const original = await store(games => games.get('original'));
-  return original?.size === ORIGINAL.size ? cut(original) : null;
+  return files && Object.entries(ORIGINAL.files).every(([name, [, size]]) => files[name]?.size === size) ? files : null;
+}
+
+/** 3.0.0-beta.1 kept them in another database. This goes away with 3.0.0. */
+async function bringFiles() {
+  const before = await existing('doi-beyond-zip');
+  if (!before) return;
+  const files = await store(games => games.get('files'), before);
+  if (!files) return;
+  await store(games => games.put(files, 'files'));
+  await store(games => games.delete('files'), existing('doi-beyond-zip'));
 }
 
 function cut(original) {
@@ -78,6 +89,17 @@ const halves = [1, 2].map(number => ({
   address: ORIGINAL.address + '00' + number, chunks: [], have: 0, size: Math.min(end - (number - 1) * ORIGINAL.half, ORIGINAL.half)
 }));
 
+const NO_ANSWER = 'PortMaster does not answer. Please try again later.';
+
+/** The server has no time at the moment. Some say for how many seconds. */
+class Busy extends Error {
+  constructor(answer) {
+    super(answer.status);
+    const seconds = Number(answer.headers.get('Retry-After'));
+    this.seconds = seconds <= 20 ? seconds : 0;
+  }
+}
+
 /** Loads one half. What has arrived stays when the connection breaks, also for the next try. */
 async function load(half, progress) {
   for (let failures = 0; half.have < half.size;) {
@@ -86,11 +108,12 @@ async function load(half, progress) {
       await read(half, progress);
     } catch (error) {
       if (error instanceof Problem) throw error;
+      const busy = error instanceof Busy;
       failures = half.have > before ? 1 : failures + 1;
-      if (failures > 3) throw new Problem('The connection broke off. Check your network and try again.', 'network');
-      await new Promise(resolve => setTimeout(resolve, 1000 * failures));
+      if (failures > 3) throw busy ? new Problem(NO_ANSWER, 'server') : new Problem('The connection broke off. Check your network and try again.', 'network');
+      await new Promise(resolve => setTimeout(resolve, 1000 * (error.seconds || failures)));
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
-      if (before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
+      if (!busy && before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
     }
   }
 }
@@ -100,7 +123,8 @@ async function read(half, progress) {
   try {
     const headers = half.have ? {Range: `bytes=${half.have}-`} : {};
     const response = await fetch(half.address, {credentials: 'omit', signal: stop.signal, headers});
-    if (!response.ok) throw new Problem('PortMaster does not answer. Please try again later.', 'server');
+    if (response.status === 429 || response.status >= 500) throw new Busy(response);
+    if (!response.ok) throw new Problem(NO_ANSWER, 'server');
     if (response.status !== 206) half.chunks = [], half.have = 0;
     const reader = response.body.getReader();
     while (half.have < half.size) {
@@ -133,26 +157,42 @@ async function download() {
   return files;
 }
 
-/** The first start of a beta takes a copy of the saves that the game itself has. Emscripten's IDBFS keeps each file under its path. */
-async function copySaves() {
-  const game = await openDatabase(GAME_SAVES, undefined, ({transaction}) => transaction.abort()).catch(error => {
-    if (error.name !== 'AbortError') throw error;  // that one only says that nobody has played it here
-  });
-  if (!game) return;
-  const files = [];
-  await new Promise((resolve, reject) => {
-    const transaction = game.transaction('FILE_DATA');
-    transaction.objectStore('FILE_DATA').openCursor().onsuccess = ({target: {result: file}}) => {
-      if (file) files.push([file.value, file.key.replace(GAME_SAVES, saves)]), file.continue();
-    };
-    transaction.oncomplete = resolve;
-    transaction.onabort = () => reject(transaction.error);
-  }).finally(() => game.close());
-  (await openDatabase(saves, 21, ({result}) => {
-    const own = result.createObjectStore('FILE_DATA');
-    own.createIndex('timestamp', 'timestamp');
-    for (const file of files) own.put(...file);
-  })).close();
+/** What the program has saved in this folder, each file with its path. Emscripten's IDBFS has a database for every such folder. */
+async function savedFiles(folder) {
+  const database = await existing(folder), files = [];
+  if (database) await store(saved => {
+    const file = saved.openCursor();
+    file.onsuccess = () => { if (file.result) files.push([file.result.value, file.result.key]), file.result.continue(); };
+    return file;
+  }, database, 'FILE_DATA');
+  return files;
+}
+
+/** When the players in these files were saved, or 0 if none of them has a name. The game packs them as JSON with zlib. */
+async function lastPlayed(files) {
+  const [users] = files.find(([, path]) => path.endsWith('/Users')) ?? [];
+  const [, packed] = /\[UserData\]\s+data="([^"]+)"/.exec(new TextDecoder().decode(users?.contents)) ?? [];
+  if (!packed) return 0;
+  const bytes = Uint8Array.from(atob(packed), letter => letter.charCodeAt(0));
+  const players = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+  return JSON.parse(players.replace(/\0+$/, '')).some(player => player.Name) ? +users.timestamp : 0;
+}
+
+/** 3.0.0-beta.1 had other places for its saves, one for play/ and one for beta/. As long as nobody here has a name, the game goes on with
+ * those that were played last. */
+async function bringSaves() {
+  if (await lastPlayed(await savedFiles(SAVES))) return;
+  let latest = 0, saves;
+  for (const folder of ['/doi-beyond-saves', '/doi-beyond-beta-saves']) {
+    const files = await savedFiles(folder), time = await lastPlayed(files);
+    if (time > latest) latest = time, saves = files.map(([file, path]) => [file, path.replace(folder, SAVES)]);
+  }
+  if (!saves) return;
+  await store(own => {
+    const cleared = own.clear();
+    for (const file of saves) own.put(...file);
+    return cleared;
+  }, openDatabase(SAVES, 21, ({result}) => result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp')), 'FILE_DATA');
 }
 
 // The program is loaded while the player still reads the page.
@@ -200,7 +240,7 @@ addEventListener('beforeunload', event => event.stopImmediatePropagation(), true
 async function play() {
   $('start').hidden = true;
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
-  let files = await kept.catch(() => null);
+  let files = await there.catch(() => null);
   step('play-start', {kept: !!files, app: installed});
   try {
     if (!document.createElement('canvas').getContext('webgl')) {
@@ -209,11 +249,11 @@ async function play() {
     if (!files) {
       files = await download();
       step('play-loaded');
-      store(games => games.put(files, 'files')).then(() => beta || store(games => games.delete('original'))).catch(() => {});
+      store(games => games.put(files, 'files')).catch(() => {});
     }
     show('Opening the dungeon…');
     const {FS, callMain} = await program;
-    if (beta) await copySaves();
+    await bringSaves().catch(console.error);  // the game starts without them, too
     for (const [name, file] of Object.entries(files)) {
       const path = '/game/' + name;
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
@@ -225,7 +265,7 @@ async function play() {
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-    callMain([...asked.getAll('option'), '--saves', saves, '/game']);
+    callMain([...asked.getAll('option'), '--saves', SAVES, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
@@ -233,8 +273,8 @@ async function play() {
     step('play-failed', {what: error.word || (lost ? 'storage' : 'other')});
     if (lost) {
       // The browser has lost what it kept.
-      kept = Promise.resolve(null);
-      store(games => beta ? games.delete('files') : games.clear()).catch(() => {});
+      there = Promise.resolve(null);
+      store(games => games.clear()).catch(() => {});
     }
     show(error instanceof Problem ? error.message : 'That did not work: ' + error.message);
     $('start').textContent = 'Try again';
@@ -259,7 +299,6 @@ function screenChanged() {
 }
 const wholeScreen = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 $('screen').hidden = installed || !wholeScreen;
-$('beta').hidden = !beta;
 $('home').hidden = navigator.standalone !== false || wholeScreen;  // an iPhone gives the whole screen only to apps
 $('screen').onclick = () => { fullScreen(!whole()); $('canvas').focus(); };
 document.addEventListener('fullscreenchange', screenChanged);
@@ -277,9 +316,9 @@ $('canvas').addEventListener('contextmenu', event => event.preventDefault());
 navigator.serviceWorker?.register('offline.js').catch(() => {});
 if (installed) navigator.storage?.persist?.().catch(() => {});
 
-let kept = keptFiles();
+let there = keptFiles();
 $('start').onclick = play;
-kept.catch(() => null).then(files => {
+there.catch(() => null).then(files => {
   // An installed app begins by itself, like any other.
   if ((installed || asked.has('play')) && !asked.has('left')) return play();
   show(files ? 'Ready to play.' : `The first start loads the original game, ${Math.ceil(end / 1e6)} MB.`);

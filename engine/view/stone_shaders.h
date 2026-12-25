@@ -40,11 +40,16 @@ vec4 on_stone(bool crown) {
 vec2 its_pixel() { return floor(drawn.xy) + 0.5 + at.xy - drawn.xy; }
 )";
 
+// The game draws the cliffs of the village light on all sides. So those that turn their back to the late sun have what the warm ground throws back.
+constexpr const char* kShadeOfCliffs = R"(
+uniform float Crag;   // how light it is where no mason has laid it (crags.h), and 0 for stones
+vec3 in_its_shade(vec3 normal) { return Crag > 1.2 ? mix(vec3(1.0), vec3(1.80, 1.38, 0.92), smoothstep(0.1, 0.8, normal.x)) : vec3(1.0); }
+)";
+
 // The joints are deep and not straight, edges have chipped, and here and there something grows or lies.
 constexpr const char* kStoneOfWall = R"(
 uniform vec4 Growth;  // its colour against that of the stones, and how much there is
 uniform float Rough;  // 1 as from the quarry, 0 smooth
-uniform float Crag;   // how light it is where no mason has laid it (crags.h), and 0 for stones
 const float kLying = 1.12;  // so light is at most what lies on top, where the sun falls on it
 // How the stone falls to the right and down
 vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, inout float open) {
@@ -58,7 +63,7 @@ vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, 
     float bite = smoothstep(0.0, 0.45, worked.w * 3.2 - 0.9 - edge) * (1.0 - deep), worn = (1.0 - smoothstep(0.2, 1.6, edge)) * (1.0 - bite);
     float rough = min(uneven, 1.2) * Rough;
     if (Crag > 0.5) {
-        colour *= crown ? min(Crag, kLying) : Crag;
+        colour *= in_its_shade(normal) * (crown ? min(Crag, kLying) : Crag);
         rough *= 0.65;  // its faces are drawn smooth
     }
     colour *= (1.0 + 1.35 * rough * worked.z) * (1.0 - 0.68 * deep) * (1.0 + 0.24 * worn + 0.12 * bite) * dome;

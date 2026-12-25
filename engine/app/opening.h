@@ -1,7 +1,7 @@
 // What comes before the game when a player opens the app: the first page, and behind it the original game, which has to come first if it
 // is not there yet. When the game is open, the page lies over its first pictures and goes over into the dark in which the title begins.
 //
-//   opening.start(pack, request);
+//   opening.start(pack, request);    … and opening.refuse(what, help) if this device cannot play it
 //   in every turn of the program's loop, while (opening.goes_on()):
 //       opening.work(seconds);
 //       if (!opening.step(input)) …      the player wants to end the program
@@ -40,9 +40,15 @@ public:
     // Whether the original is there, the page has nothing more to say, and the window has found its size.
     bool ready() const;
 
+    // Instead of a start: something is missing here that the game cannot do without. The page says so until the player presses something.
+    void refuse(const char* what, const char* help);
+
     void end() { goes_on_ = false; }
     // If the file of the game is damaged, it comes once more. Otherwise the page says the reason until the player presses something.
     void failed(const std::string& reason);
+
+    // How the original came here in this start, for the statistics. Nothing if it was there already.
+    const std::optional<Arrival::Story>& story() const { return story_; }
 
     bool covers() const { return !goes_on_ && page_.started(); }
     // Over the picture after this step of the game, counted from 0.
@@ -52,6 +58,7 @@ private:
     Arrival::Request request_;
     FirstPage page_;
     std::optional<Arrival> arrival_;  // as long as the original is not there
+    std::optional<Arrival::Story> story_;
     bool goes_on_ = false;
     bool failed_ = false;             // for good
     Size window_;                     // at the last picture

@@ -102,4 +102,61 @@ void Drawing::triangle(double x1, double y1, double x2, double y2, double x3, do
     fill(corners, 3);
 }
 
+// --- The pen ---------------------------------------------------------------------------------------------------------
+
+// Where the side of a line lies that is 1 away from its middle. Two pieces meet there, so that nothing lies upon another and a half transparent
+// line is even. In a very sharp corner that would be far outside.
+Drawing::Point Drawing::side_at(size_t point, bool closed) const {
+    const size_t count = path_.size();
+    const auto towards = [&](size_t from, size_t to) {
+        const Point way{path_[to].x - path_[from].x, path_[to].y - path_[from].y};
+        const float length = std::hypot(way.x, way.y);
+        return Point{way.x / length, way.y / length};
+    };
+    const bool begins = !closed && point == 0, ends = !closed && point + 1 == count;
+    const Point after = ends ? towards(point - 1, point) : towards(point, (point + 1) % count);
+    const Point before = begins ? after : towards((point + count - 1) % count, point);
+    const Point both{before.x + after.x, before.y + after.y};
+    const float stretch = 2 / std::max(both.x * both.x + both.y * both.y, 1.0f);
+    return {-both.y * stretch, both.x * stretch};
+}
+
+void Drawing::pen(const std::vector<float>& points, double x, double y, double xscale, double yscale, double width) {
+    const auto same = [](const Point& a, const Point& b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) < 1e-3f; };
+    path_.clear();
+    for (size_t i = 0; i + 1 < points.size(); i += 2) {
+        const Point point{static_cast<float>(x + static_cast<double>(points[i]) * xscale), static_cast<float>(y + static_cast<double>(points[i + 1]) * yscale)};
+        if (path_.empty() || !same(path_.back(), point)) path_.push_back(point);
+    }
+    const bool closed = path_.size() > 3 && same(path_.front(), path_.back());
+    if (closed) path_.pop_back();
+    const size_t count = path_.size();
+    if (count < 2) return;
+    const size_t pieces = std::min(closed ? count : count - 1, static_cast<size_t>(Graphics::kMostQuads / 3));
+
+    // From one side to the other: over one pixel it comes, then it is there, and over one pixel it goes. What is thinner than a pixel is faint.
+    const float pixel = pixel_size(), half = std::max(static_cast<float>(width), pixel) / 2;
+    const float across[] = {-half - pixel / 2, pixel / 2 - half, half - pixel / 2, half + pixel / 2};
+    const uint32_t full = blend(colour_, alpha() * std::min(1.0, width / static_cast<double>(pixel))), none = blend(colour_, 0);
+    const uint32_t colours[] = {none, full, full, none};
+    const Graphics::Plain plain = graphics.plain();
+    Vertex* vertex = graphics.quads(static_cast<int>(3 * pieces), plain.texture);
+    Point from = path_[0], from_side = side_at(0, closed);
+    for (size_t i = 0; i < pieces; i++) {
+        const size_t next = (i + 1) % count;
+        const Point to = path_[next], to_side = side_at(next, closed);
+        for (int k = 0; k < 3; k++) {
+            const auto corner = [&](const Point& at, const Point& side, int edge) {
+                *vertex++ = {at.x + side.x * across[edge], at.y + side.y * across[edge], colours[edge], plain.u, plain.v};
+            };
+            corner(from, from_side, k);
+            corner(to, to_side, k);
+            corner(to, to_side, k + 1);
+            corner(from, from_side, k + 1);
+        }
+        from = to;
+        from_side = to_side;
+    }
+}
+
 }  // namespace beyond

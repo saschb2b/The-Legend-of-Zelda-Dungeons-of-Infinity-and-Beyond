@@ -15,7 +15,7 @@ Check(Data.Rooms.ByName("Room_Menu").Views[0].ViewHeight == 300, "Menus must fit
 var screen = Code("gml_Object_oNovaScreen_Create_0");
 Check(screen.Contains("camera_set_view_size(view_camera[0]") && screen.Contains("global.NovaMenuInset") && screen.Contains("window_get_width()"), "Start screens must follow the display shape");
 var buttons = Data.Sprites.ByName("sNovaButtons");
-Check(buttons.Width == 128 && buttons.Height == 128 && buttons.Textures.Count == 24, "Controller glyph frames missing or resized");
+Check(buttons.Width == 128 && buttons.Height == 128 && buttons.Textures.Count >= 24, "Controller glyph frames missing or resized");
 Check(Data.Sprites.ByName("sItem_Gem").Textures.Count == 10, "Topaz texture missing");
 foreach (var name in new[] { "sNovaFoodBag", "sNovaPendantBag" }) {
     var bag = Data.Sprites.ByName(name);

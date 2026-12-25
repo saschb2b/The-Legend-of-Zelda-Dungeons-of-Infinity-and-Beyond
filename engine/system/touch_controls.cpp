@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <tuple>
+#include <utility>
 
 namespace beyond {
 
@@ -207,9 +208,10 @@ bool TouchControls::down(int64_t finger, float x, float y) {
     up(finger);  // if the end of its last touch got lost
     const bool seen = shown();
     show();
+    came_ = true;
     for (int control = 0; seen && control < kControls; control++) {
         if (is_aside(control) || !shapes_[control].contains(x, y)) continue;
-        fingers_.push_back({finger, control == kPad, 0});
+        fingers_.push_back({finger, control == kPad});
         point(fingers_.back(), x, y);
         return true;
     }
@@ -236,7 +238,7 @@ bool TouchControls::up(int64_t finger) {
 
 void TouchControls::release_all() {
     fingers_.clear();
-    held_ = begun_ = 0;
+    held_ = begun_ = idle_ = 0;
 }
 
 void TouchControls::point(Finger& finger, float x, float y) {
@@ -266,7 +268,8 @@ uint32_t TouchControls::direction(float x, float y) const {
 
 void TouchControls::update() {
     uint32_t now = 0;
-    for (const Finger& finger : fingers_) now |= finger.held;
+    idle_ = 0;
+    for (const Finger& finger : fingers_) (finger.is_idle ? idle_ : now) |= finger.held;
     begun_ |= now & ~held_;
     held_ = now;
 }
@@ -288,8 +291,18 @@ void TouchControls::take_aside() {
 TouchControls::Held TouchControls::take() {
     const Held held{held_, begun_, beside_};
     begun_ = 0;
-    beside_ = false;
+    beside_ = came_ = false;
+    for (Finger& finger : fingers_) finger.is_new = false;
     return held;
+}
+
+bool TouchControls::take_press() {
+    if (!came_) return false;
+    beside_ = came_ = false;
+    for (Finger& finger : fingers_) finger.is_idle |= std::exchange(finger.is_new, false);
+    update();
+    begun_ &= held_;  // it may have left again
+    return true;
 }
 
 // --- Looks -----------------------------------------------------------------------------------------------------------
@@ -297,8 +310,9 @@ TouchControls::Held TouchControls::take() {
 int TouchControls::resting_place(Control control) const { return control == kPad ? kPadAtRest : control; }
 
 int TouchControls::present_place(Control control) const {
-    if (control != kPad) return held_ & kButtons[control] ? control + kPressed : control;
-    const int column = held_ & kRight ? 1 : held_ & kLeft ? -1 : 0, row = held_ & kDown ? 1 : held_ & kUp ? -1 : 0;
+    const uint32_t held = held_ | idle_;
+    if (control != kPad) return held & kButtons[control] ? control + kPressed : control;
+    const int column = held & kRight ? 1 : held & kLeft ? -1 : 0, row = held & kDown ? 1 : held & kUp ? -1 : 0;
     return kPadAtRest + 3 * row + column;
 }
 

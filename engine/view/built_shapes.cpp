@@ -9,70 +9,7 @@ namespace {
 using Window = ShapeMaker::Window;
 constexpr ShapeMaker::Edge kSoft = ShapeMaker::kSoft, kSharp = ShapeMaker::kSharp, kRounded = ShapeMaker::kRounded;
 
-// A tub with a rim, heaped full.
-struct Tub {
-    double y, wide, deep, low, high;  // where its middle is, half its size, and the heights of its bottom and its rim
-    Window rim;                       // in the picture. The line around it is one pixel wide
-    double end_row;                   // where its front ends there
-};
-// While it shakes, its picture is a pixel lower.
-Tub shake(Tub tub) {
-    constexpr double kLower = 0.9;
-    tub.low -= kLower;
-    tub.high -= kLower;
-    tub.rim.top++;
-    tub.rim.bottom++;
-    tub.end_row++;
-    return tub;
-}
-void add_tub(ShapeMaker& make, const Tub& tub) {
-    constexpr Matter::Kind kIron = Matter::kIron, kSteel = Matter::kSteel, kLoad = Matter::kCrystal;
-    const auto within = [&](double much, double bottom) {
-        return Window{tub.rim.left + much, tub.rim.top + much, tub.rim.right - much, bottom - much};
-    };
-    const double wide = tub.wide, deep = tub.deep, low = tub.low, high = tub.high, bottom = tub.rim.bottom;
-    const ShapeMaker::Ring rings[] = {
-        {wide - 1.4, deep - 1.4, 1.2, low, 0.55, kIron, kSoft, within(0.1, tub.end_row)},
-        {wide - 0.9, deep - 0.9, 1.4, low + 0.9, 0.66, kIron, kSoft, within(0.1, tub.end_row - 1)},
-        {wide - 0.4, deep - 0.4, 1.4, high - 1.6, 0.84, kIron, kSharp, within(0.1, bottom + 0.3)},
-        {wide - 0.4, deep - 0.4, 1.4, high - 1.6, 0.84, kSteel, kSharp, within(0.1, bottom)},
-        {wide, deep, 1.6, high - 1.4, 0.92, kSteel, kSoft, within(0.1, bottom)},
-        {wide, deep, 1.6, high - 0.3, 1, kSteel, kRounded, within(0.1, bottom)},
-        {wide - 0.3, deep - 0.3, 1.5, high, 1, kSteel, kSoft, within(0.3, bottom)},
-        {wide - 0.9, deep - 0.9, 1.2, high, 1, kSteel, kSharp, within(0.9, bottom)},
-        {wide - 0.9, deep - 0.9, 1.2, high - 0.7, 0.60, kLoad, kSoft, within(1.1, bottom)},
-        {wide * 0.62, deep * 0.62, 2, high + 0.7, 0.96, kLoad, kSoft, within(3, bottom)},
-        {0, 0, 2, high + 1.4, 1, kLoad, kSoft, {8, tub.rim.top / 2 + bottom / 2, 8, tub.rim.top / 2 + bottom / 2}},
-    };
-    make.turn(rings, 8, tub.y);
-}
-
 }  // namespace
-
-// It rolls away from the camera or towards it.
-void add_cart_along(ShapeMaker& make, bool shaken) {
-    constexpr double kY = -8.3;
-    for (const bool right : {false, true}) {
-        const double x = right ? 14.1 : 1.9, first = right ? 13 : 1;
-        make.add_wheel({{x, kY - 4, 2.5}, 2.5, 0.9, false, {first, 5, first + 2, 10}}, Matter::kIron);
-        make.add_wheel({{x, kY + 4.6, 2.5}, 2.5, 0.9, false, {first, 13, first + 2, 17}}, Matter::kIron);
-    }
-    const Tub tub = {kY, 5.7, 6.7, 1.4, 10, {3, 2, 13, 12}, 17};
-    add_tub(make, shaken ? shake(tub) : tub);
-    make.add_foot(8, kY, 9, 8.6, false);
-}
-
-void add_cart_across(ShapeMaker& make, bool shaken) {
-    constexpr double kY = -7.8;
-    for (const double side : {-1.0, 1.0}) {
-        const double x = 8 + side * 4.4, first = side < 0 ? 2 : 11;
-        make.add_wheel({{x, kY - 3.6, 2.2}, 2.2, 0.6, true, {first, 16, first + 3, 19}}, Matter::kIron);
-        make.add_wheel({{x, kY + 4.1, 2.2}, 2.2, 0.6, true, {first, 16, first + 3, 19}}, Matter::kIron);
-    }
-    const Tub tub = {kY, 7.5, 6, 2.6, 10.4, {1, 2, 15, 11}, 15.9};
-    add_tub(make, shaken ? shake(tub) : tub);
-    make.add_foot(8, kY, 9.5, 8.2, false);
-}
 
 void add_tent(ShapeMaker& make) {
     constexpr double kX = 16, kHigh = 22.5, kWide = 15.4, kBack = -20, kFront = -1.2, kCord = 0.65;

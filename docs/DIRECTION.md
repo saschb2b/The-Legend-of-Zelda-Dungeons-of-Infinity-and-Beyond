@@ -124,17 +124,17 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 ## Water: rivers, puddles, falls and lava
 
-**Wanted.** Water that one wants to touch: clear at the shore with the bed showing through, deep and rich further out, a slow web of light, a soft broken line of foam, few glints, a bank with thickness, a reflection that moves. Whoever wades has his legs below the surface and a ring around him. Falls have strands and a boiling foot. Every water has its character: the river of the village, the moat in the rain, the clear pool of the temple, the thick green of the sewers, the red water of the fortress, the glowing one of the mines. In a basin it hardly moves.
+**Wanted.** Water that one wants to touch: clear at the shore with the bed showing through, deep and rich further out, a slow web of light, a soft broken line of foam, few glints, a bank with thickness, a reflection that moves. Whoever wades has his legs below the surface and a ring around him. Falls fall: pieces of water leave the edge, get faster and faster and burst at the foot, and behind them the rock is wet and dark. Every water has its character: the river of the village, the moat in the rain, the clear pool of the temple, the thick green of the sewers, the red water of the fortress, the glowing one of the mines. In a basin it hardly moves.
 
 Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 
 **Loved.** The puddles in the forest, with the light in them, and the blades of grass at their rims. Keep their look when something around them changes.
 
-**Refused.** A blue area with white shreds. A pattern that slides by. Rings made of dots, or rings without a drop. The same waves in a river and in a basin.
+**Refused.** A blue area with white shreds. A pattern that slides by. A fall that creeps down like syrup. Rings made of dots, or rings without a drop. The same waves in a river and in a basin.
 
 **Finished when** somebody who sees only a cut of it says what water it is and how deep.
 
-**In the code.** `look_of` in `engine/view/water.cpp` has the numbers of each water, `engine/view/water_shaders.h` the surface, `engine/view/lava_shaders.h`, `engine/view/falls.h`, `engine/view/rings.h`.
+**In the code.** `look_of` in `engine/view/water.cpp` has the numbers of each water, `engine/view/water_shaders.h` the surface, `engine/view/lava_shaders.h`, `engine/view/falls.h` and `engine/view/fall_shaders.h`, `engine/view/rings.h`.
 
 ## Plants: trees, bushes, grass
 
@@ -213,6 +213,8 @@ On the right the bodies are there, but everything shows the squares of its drawi
 **Doors** are openings in a thick wall, with a frame, a depth and a leaf that sits back in it. One knows at a glance where a door is and whether it is open, on all four walls.
 
 **Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
+
+**Where Link can walk there is floor, and what stands in the way is in the way.** Nothing that has a height stands where the game lets feet be. What the game calls a wall or a solid thing looks like one. What is nearer to us than Link's feet covers him, never the other way round. The owner saw him walk over the heads of pillars, through flames and over the banners of the south wall, "which looks wrong". Pillars, lights, doors and banners keep the game's shape and lie further back, or are let into the wall.
 
 **Refused.** The same rough blocks on every floor, only tinted. Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron, or like a flat blue plane. Stones so lively that they look like a switch or a hole.
 
@@ -320,6 +322,8 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 
 **Only what is there.** A counter comes softly with the first thing that it counts and stays for the rest of the adventure. The first room shows four hearts and the room.
+
+**A hint is one word and its button,** and it is for who needs it. The picture of the button says how to press it. After a player has used a button twice for something, its hint goes, and the picture belongs to the room. It comes back while he stands still, because who doesn't know what to do stands still.
 
 **People say the beginning of their words** to whoever passes: one at a time, once in a visit, for two seconds, and never something that is only told in a conversation.
 

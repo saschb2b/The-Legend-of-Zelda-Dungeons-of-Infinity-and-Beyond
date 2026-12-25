@@ -19,11 +19,15 @@ void show_box(const std::string& title, const std::string& text);
 // Empty everywhere else.
 std::string hidden_chip_name();
 
+// The host of the page around the program in the browser: "example.org". Empty everywhere else.
+std::string host_of_page();
+
 // Shows a page in the player's browser.
 void open_page(const std::string& address);
 
 // An environment variable, empty if there is none.
 std::string environment(const std::string& name);
+void set_environment(const std::string& name, const std::string& value);
 
 std::string clipboard();
 // False if the system did not take it. The browser only does right after a tap or a key.
@@ -33,6 +37,9 @@ bool has_clipboard();
 
 // Whether the player probably has nothing but fingers: a phone, a tablet, or the browser on one.
 bool made_for_fingers();
+
+// Whether the device always has buttons beside its touch screen, so that none have to be drawn on that: the Switch.
+bool has_buttons_beside_screen();
 
 // Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.
 // Known when the window is open.

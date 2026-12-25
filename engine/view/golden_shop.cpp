@@ -1,6 +1,6 @@
 // The house of the jeweller (houses.h). Blue cloth with small stars is stretched over a frame of golden beams, like the curtain of a stage: two
-// posts with a chequered strip between them, a beam below that, and at its ends two arms that swing out and end in a scroll. The way in lies
-// between two pairs of horns with golden bands, and its walls are woven of golden reed.
+// posts with a chequered strip between them, a beam below that, and at its ends two arms that swing out and end in a scroll. Below that its front
+// is dark: columns of old gold, round windows in rings of iron as violet as slate, and heavy curtains of the same colour beside the way in.
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -16,7 +16,7 @@ namespace {
 using Paint = Modeller::Paint;
 using Knot = Modeller::Knot;
 using Box = PaintBox;
-constexpr double kEaves = House::kWall, kDoorWide = 16;
+constexpr double kPi = 3.14159265358979323846, kEaves = House::kWall, kDoorWide = 16;
 
 const Paint kBeam = painted(Box::kGold, Matter::kGold, 0.74, 0.85), kHorn = painted(Box::kPaleIron, Matter::kBone, 0.95, 0.8);
 
@@ -130,25 +130,151 @@ void StageMaker::add_stars() {
     }
 }
 
+// --- Its front -------------------------------------------------------------------------------------------------------
+
+Paint iron(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kIron, light, 0.8); }
+Paint cloth(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kCloth, light, 0.8); }
+Paint black(double light = 1) { return painted(Box::kBlack, Matter::kVarnish, light, 0.9); }
+const Paint kOldGold = painted(Box::kGold, Matter::kGold, 0.58, 0.8), kSlate = painted(Box::kSlateViolet, Matter::kBone, 0.8, 0.8), kPaleSlate = painted(Box::kPaleSlateViolet, Matter::kBone, 0.8, 0.8);
+
+class ShopFront {
+public:
+    ShopFront(Modeller& to, const House& house) : to_(to), house_(house), line_(house.deep() - 2.4), wall_(to.upright({0, line_, 0})) {}
+    void make();
+
+private:
+    // Something that lies in the wall and stands out of it. All of these count from its foot upwards.
+    void put(double left, double low, double right, double high, double out, const Paint& paint, double round = 0.4) { wall_.block({left, -high, -0.6}, {right, -low, out}, round, paint); }
+    void add_corner(bool east);
+    void add_window(double x);
+    void add_curtain(bool east);
+
+    Modeller& to_;
+    const House& house_;
+    const double line_;
+    Modeller wall_;
+};
+
+// A bent post, in a shoe that lies along the wall
+void ShopFront::add_corner(bool east) {
+    const auto at = [&](double in, double before, double high) { return Vector{east ? house_.wide() - in : in, line_ + before, high}; };
+    to_.rod({{at(1.8, 1.0, 27), 1.8}, {at(3.4, 1.2, 22.5), 1.9}, {at(5.2, 1.5, 17.6), 1.9}, {at(5.4, 1.7, 13), 1.8}, {at(3.8, 2.0, 8.8), 1.7}, {at(1.8, 2.2, 6), 1.5}}, kOldGold);
+    to_.rod({{at(0.8, 2.0, 8.4), 0.8}, {at(0.6, 2.4, 5.4), 1.4}, {at(2.2, 2.8, 3), 1.7}, {at(5, 2.6, 1.7), 1.6}, {at(8, 2.0, 1.5), 1.1}}, kSlate);
+    to_.rod({{at(0.9, 3.7, 5.8), 0.4}, {at(2.4, 4.2, 3.8), 0.5}, {at(4.8, 4.0, 2.6), 0.4}}, kPaleSlate);
+}
+
+// Behind the black glass there is a golden bowl in a basket. The ring around it is put together from pieces, and stands between two columns.
+void ShopFront::add_window(double x) {
+    constexpr double kHigh = 13.4, kAcross = 6.3, kUp = 8.3;
+    const int dots = to_.is_fine() ? 24 : 12;
+    for (const double side : {-1.0, 1.0}) {
+        const double at = x + side * 10.6;
+        to_.turned(at, line_ + 0.2, {{3.1, 4}, {3.2, 5}, {2.6, 6.4}, {1.6, 9}, {1.25, 13}, {1.3, 17.4}, {1.8, 20.6}, {2.4, 22}, {2.5, 26}}, kOldGold, 0.8);
+        put(at - 3.5, 1.4, at + 3.5, 2.8, 1.5, kOldGold);
+    }
+    const Dot middle{x, -kHigh};
+    wall_.plate(oval(middle, 8.6, 10.6, dots), middle, -0.4, 0.5, 0.3, black(0.7));
+    wall_.plate(oval(middle, 5.4, 7.2, dots), middle, 0.2, 0.8, 0.1, painted(Box::kBlack, Matter::kGlass, 0.8));
+    wall_.rod({{{x - 3.6, -17.4, 1.0}, 0.45}, {{x - 3.8, -13.6, 1.1}, 0.65}, {{x - 2.4, -10.2, 1.2}, 0.7}, {{x, -9, 1.3}, 0.75}, {{x + 2.4, -10.2, 1.2}, 0.7}, {{x + 3.8, -13.6, 1.1}, 0.65}, {{x + 3.6, -17.4, 1.0}, 0.45}}, iron(Box::kDarkIron, 0.7));
+    wall_.rod({{{x - 2.3, -14.2, 1.4}, 0.5}, {{x - 1.4, -12.2, 1.6}, 0.75}, {{x, -11.5, 1.7}, 0.85}, {{x + 1.4, -12.2, 1.6}, 0.75}, {{x + 2.3, -14.2, 1.4}, 0.5}}, kBeam);
+    wall_.cord(oval(middle, kAcross, kUp, dots), 1.2, 1.75, kSlate);
+    // Light lies on each of its pieces, and not on the joints between them.
+    constexpr int kPieces = 8;
+    for (int i = 0; i < kPieces; i++) {
+        std::vector<Knot> light;
+        for (int k = 0; k < 4; k++) {
+            const double angle = (i + 0.62 + 0.76 * k / 3) * 2 * kPi / kPieces;
+            light.push_back({{x + std::cos(angle) * kAcross, -kHigh + std::sin(angle) * kUp, 2.5}, 0.72});
+        }
+        wall_.rod(light, kPaleSlate);
+    }
+}
+
+// Cloth that hangs in folds and is turned a little around itself. Light lies on its folds, and between them it is nearly black. On the ground it
+// ends in a roll that turns to the door, no higher than one's ankles, because one walks past it.
+void ShopFront::add_curtain(bool east) {
+    constexpr double kWide = 7.9, kHigh = 26, kFold = 4, kSlant = 0.21;
+    const double inner = house_.door + (east ? kDoorWide : 0), way = east ? 1 : -1;  // from the door outwards
+    const auto at = [&](double out, double before, double high) { return Vector{inner + way * (out + 0.1), line_ + before, high}; };
+    // So far before the wall it hangs: more where a fold is, and at its foot
+    const auto hang = [&](double fold, double below, double over) {
+        const double high = kHigh - (kHigh - 1.2) * below, slant = (kHigh - high) * kSlant;
+        const double out = std::clamp(fold * kFold + slant, 0.0, kWide), round = std::sin(kPi * std::clamp(out / kWide, 0.0, 1.0));
+        const double foot = std::max(below - 0.72, 0.0) / 0.28, ridge = 0.5 - 0.5 * std::cos(2 * kPi * fold);
+        return at(out, 1.0 + 2.0 * std::sqrt(std::max(round, 0.0)) + 1.5 * ridge + 2.2 * foot * foot + over, high);
+    };
+    const int across_by = to_.is_fine() ? 4 : 2, rows = to_.is_fine() ? 10 : 4;
+    for (int fold = -2; fold < 2; fold++) {
+        for (const bool bright : {false, true}) {
+            // The valley between two folds, and then the fold
+            const double from = fold + (bright ? 0.22 : -0.22), till = fold + (bright ? 0.78 : 0.22);
+            to_.surface(across_by, rows, bright ? cloth(Box::kSlateViolet, 0.74) : cloth(Box::kDarkIron, 0.34), [&](double across, double below) {
+                return hang(from + (till - from) * (east ? across : 1 - across), below, 0);
+            });
+        }
+        const auto line = [&](double fold_at, double from, double till, double thick, const Paint& paint) {
+            std::vector<Knot> knots;
+            for (int i = 0; i <= 4; i++) {
+                const double below = from + (till - from) * i / 4, out = (fold + fold_at) * kFold + (kHigh - 1.2) * below * kSlant;
+                if (out > 0.4 && out < kWide - 0.4) knots.push_back({hang(fold + fold_at, below, 0.2), thick});
+            }
+            to_.rod(knots, paint);
+        };
+        line(0.5, 0, 0.92, 0.6, cloth(Box::kPaleSlateViolet, 0.9));
+        if (fold == 0) line(0.36, 0.06, 0.2, 0.35, kBeam);
+        if (fold == -1) line(0.36, 0.64, 0.8, 0.35, kBeam);
+    }
+    to_.rod({{at(5.2, 4.6, 4.6), 1.4}, {at(6.4, 5.4, 3), 1.8}, {at(6.2, 6.9, 2), 1.8}, {at(4.6, 7.8, 1.8), 1.8}, {at(2.8, 7.3, 1.8), 1.7}, {at(2.2, 5.9, 2), 1.5}, {at(2.7, 5.0, 2.2), 1.0}}, cloth(Box::kSlateViolet, 0.74));
+    to_.rod({{at(6.2, 6.0, 4.3), 0.45}, {at(6, 7.4, 3.5), 0.55}, {at(4.5, 8.4, 3.2), 0.6}, {at(2.9, 7.8, 3.2), 0.5}, {at(2.3, 6.4, 3.3), 0.35}}, cloth(Box::kPaleSlateViolet, 0.9));
+    to_.rod({{at(5.4, 8.9, 3), 0.4}, {at(4.2, 9.1, 2.9), 0.45}}, kBeam);
+}
+
+void ShopFront::make() {
+    // Dark boards, on a sill of iron
+    const int boards = to_.is_fine() ? static_cast<int>(house_.wide() / 6) : 0;
+    for (int i = 0; i < boards; i++) {
+        const double left = 2.4 + i * (house_.wide() - 4.8) / boards, right = 2.4 + (i + 1) * (house_.wide() - 4.8) / boards;
+        if (house_.door < 0 || right < house_.door || left > house_.door + kDoorWide) put(left + 0.1, 3, right - 0.1, kEaves, 0.3, black(i % 2 ? 0.9 : 1), 0.2);
+    }
+    const bool closed = house_.door < 0;
+    put(2.4, 2.6, closed ? house_.wide() - 2.4 : house_.door, 4.2, 1.3, iron(Box::kDarkIron, 0.7));
+    if (!closed) put(house_.door + kDoorWide, 2.6, house_.wide() - 2.4, 4.2, 1.3, iron(Box::kDarkIron, 0.7));
+    for (const int x : house_.windows) add_window(x);
+    for (const bool east : {false, true}) add_corner(east);
+    if (closed) return;
+    for (const double x : {house_.door + 0.1, house_.door + kDoorWide - 0.1}) put(x - 0.8, 0, x + 0.8, 21, 1.2, black());
+    for (const bool east : {false, true}) add_curtain(east);
+}
+
 }  // namespace
 
 void add_stage(Modeller& to, const House& house, const Props::Roof& roof) { StageMaker(to, house, roof).make(); }
 
-// Two horns on each side of the way in, one above the other. Their tips are of gold, and the lower one curls up at its foot.
-void add_horns(Modeller& to, const House& house) {
-    if (house.door < 0) return;
-    const double line = house.deep() - 2.4;
-    const auto add_band = [&](const Vector& from, const Vector& till, double thick) {
-        const Vector way = till - from;
-        to.rod({{from, 0.6}, {from + way * 0.08, thick}, {till - way * 0.08, thick}, {till, 0.6}}, kBeam);
-    };
-    for (const double side : {-1.0, 1.0}) {
-        const auto at = [&](double out, double before, double high) { return Vector{house.door + (side < 0 ? 0 : kDoorWide) + side * out, line + before, high}; };
-        to.rod({{at(0.8, 2.2, 25), 2.5}, {at(4.0, 3.2, 21.6), 2.4}, {at(6.0, 4.0, 18), 2.1}, {at(6.4, 4.5, 14.6), 1.6}, {at(5.2, 4.8, 11.8), 0.7}}, kHorn);
-        add_band(at(5.8, 3.9, 18.8), at(6.2, 4.2, 17.2), 2.4);
-        to.rod({{at(1.6, 3.6, 17.2), 0.6}, {at(1.8, 4.0, 14), 1.7}, {at(2.6, 4.6, 10), 2.2}, {at(4.4, 5.6, 6), 2.4}, {at(6.0, 6.6, 3.2), 2.3}, {at(5.0, 7.6, 1.4), 1.9}, {at(2.6, 8.0, 1.5), 1.4}}, kHorn);
-        add_band(at(2.1, 4.3, 12.2), at(2.5, 4.6, 10.6), 2.35);
-        to.ball(at(2.2, 8.1, 1.7), {1.5, 1.3, 1.4}, kBeam);
+void add_golden_front(Modeller& to, const House& house) { ShopFront(to, house).make(); }
+
+// Planks of gold below a round rim of iron. Points of iron grow up between them, and a knocker hangs over a black heart.
+void add_golden_leaf(Modeller& leaf) {
+    constexpr double kMiddle = 8, kPlank = 2.5, kHigh = 18.8;
+    const auto arch_at = [](double out, double half, double high) { return high * (0.70 + 0.30 * std::sqrt(std::max(1 - out * out / (half * half), 0.0))); };
+    Outline rim{{kMiddle - 7.4, 0}};
+    for (int i = 0; i <= 10; i++) rim.push_back({kMiddle - 7.4 + i * 1.48, -arch_at(i * 1.48 - 7.4, 7.4, kHigh)});
+    rim.push_back({kMiddle + 7.4, 0});
+    leaf.block({0, -19.6, -1.8}, {16, -0.4, -1}, 0.1, black(0.6));
+    leaf.plate(rim, {kMiddle, -9}, -1.2, -0.3, 0.4, kSlate);
+    for (int i = 0; i < 5; i++) {
+        const double left = kMiddle + (i - 2.5) * kPlank, high = arch_at(std::max(std::fabs(left - kMiddle), std::fabs(left + kPlank - kMiddle)), 6.5, kHigh - 1.4);
+        leaf.block({left + 0.1, -high, -0.8}, {left + kPlank - 0.1, -0.5, i % 2 ? 0.05 : 0.2}, 0.45, painted(i % 2 ? Box::kDullGold : Box::kGold, Matter::kVarnish, i % 2 ? 0.78 : 0.68));
+    }
+    for (const double at : {-1.5, -0.5, 0.5, 1.5}) {
+        const double x = kMiddle + at * kPlank;
+        leaf.plate({{x - 0.9, -0.4}, {x, at * at > 1 ? -5.6 : -7.4}, {x + 0.9, -0.4}}, {x, -2}, 0.1, 0.5, 0.2, kSlate);
+    }
+    leaf.plate(softened({{kMiddle, -7.8}, {4.4, -11.6}, {4.4, -14.4}, {6.2, -15.6}, {kMiddle, -14}, {9.8, -15.6}, {11.6, -14.4}, {11.6, -11.6}}), {kMiddle, -11.6}, 0, 0.6, 0.1, black(0.7));
+    leaf.ball({kMiddle, -12.2, 0.8}, {1.7, 2.1, 0.9}, kSlate);
+    leaf.ball({kMiddle - 0.2, -12.9, 1.5}, {0.8, 0.9, 0.4}, kPaleSlate);
+    leaf.ball({kMiddle, -15, 0.7}, {0.9, 0.8, 0.6}, kBeam);
+    for (const double y : {-12.8, -4.8}) {
+        for (const double x : {0.0, 13.6}) leaf.block({x, y - 0.9, -0.4}, {x + 2.4, y + 0.9, 0.8}, 0.4, kPaleSlate);
     }
 }
 

@@ -58,6 +58,10 @@ void check_lines() {
     report.refreshes = 59.94;
     check_same(shown(report.parts()[1]), "[1920x1080][High, automatic][60 a second, slowest 17 ms][60 Hz display]", "how it runs");
 
+    report.controller = "Xbox Wireless Controller 045e:0b13";
+    check_same(shown(report.parts()[0]), "[2.4.0][Android 14][Retroid Pocket Flip 2][Adreno 650][Xbox Wireless Controller 045e:0b13]", "with a controller");
+    report.controller.clear();
+
     report.view = "What the view does.";
     report.start = "How it began.";
     const std::vector<std::string> lines = report.lines();
@@ -69,11 +73,12 @@ void check_lines() {
     check_same(lines[5], "Floor 1, Hyrule Castle: 60 pictures a second in its slowest 10 seconds, the slowest took 17 ms, the first 17 ms, seen for 3 minutes",
                "another one");
     see("Floor 2, Castle Basement", 1, 0.1);
-    check_same(describe(*pace.latest()), "Floor 2, Castle Basement: 10 pictures a second, the slowest took 100 ms, the first 100 ms, seen for 1 second", "a short one");
+    check_same(describe(*pace.latest()), "Floor 2, Castle Basement: 10 pictures a second, the slowest took 100 ms (elsewhere 100), the first 100 ms (elsewhere 100), "
+               "seen for 1 second", "a short one");
 
     see("Floor 3, Castle Prison", 20, 2.5);
-    check_same(describe(*pace.latest()), "Floor 3, Castle Prison: 0.4 pictures a second in its slowest 10 seconds, the slowest took 2500 ms, the first 2500 ms, "
-               "seen for 18 seconds", "a very slow one");
+    check_same(describe(*pace.latest()), "Floor 3, Castle Prison: 0.4 pictures a second in its slowest 10 seconds, the slowest took 2500 ms (elsewhere 2500), "
+               "the first 2500 ms (elsewhere 2500), seen for 18 seconds", "a very slow one");
 
     // A phone that is held upright, with buttons below the picture, whose name nobody knows.
     report.device.name.clear();

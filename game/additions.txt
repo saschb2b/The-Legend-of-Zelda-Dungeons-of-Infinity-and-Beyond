@@ -556,6 +556,7 @@ sprite sNovaButtons
   size 128 128
   origin 0 0
   box 0 0 127 127
+  apart
   picture 0 buttons/switch_button_a.png
   picture 1 buttons/switch_button_b.png
   picture 2 buttons/switch_button_x.png
@@ -580,6 +581,76 @@ sprite sNovaButtons
   picture 21 buttons/switch_stick_r_up.png
   picture 22 buttons/switch_stick_r_down.png
   picture 23 buttons/switch_button_plus.png
+  picture 24 buttons/xbox_lb.png
+  picture 25 buttons/xbox_rb.png
+  picture 26 buttons/xbox_lt.png
+  picture 27 buttons/xbox_rt.png
+  picture 28 buttons/xbox_button_view.png
+  picture 29 buttons/xbox_button_menu.png
+  picture 30 buttons/xbox_ls.png
+  picture 31 buttons/xbox_rs.png
+  picture 32 buttons/xbox_dpad_up.png
+  picture 33 buttons/xbox_dpad_down.png
+  picture 34 buttons/xbox_dpad_left.png
+  picture 35 buttons/xbox_dpad_right.png
+  picture 36 buttons/xbox_button_back_icon.png
+  picture 37 buttons/xbox_button_start_icon.png
+  picture 38 buttons/playstation_button_cross.png
+  picture 39 buttons/playstation_button_circle.png
+  picture 40 buttons/playstation_button_square.png
+  picture 41 buttons/playstation_button_triangle.png
+  picture 42 buttons/playstation_trigger_l1.png
+  picture 43 buttons/playstation_trigger_r1.png
+  picture 44 buttons/playstation_trigger_l2.png
+  picture 45 buttons/playstation_trigger_r2.png
+  picture 46 buttons/playstation_button_l3.png
+  picture 47 buttons/playstation_button_r3.png
+  picture 48 buttons/playstation_dpad_up.png
+  picture 49 buttons/playstation_dpad_down.png
+  picture 50 buttons/playstation_dpad_left.png
+  picture 51 buttons/playstation_dpad_right.png
+  picture 52 buttons/playstation5_button_create.png
+  picture 53 buttons/playstation5_button_options.png
+  picture 54 buttons/playstation4_button_share.png
+  picture 55 buttons/playstation4_button_options.png
+  picture 56 buttons/playstation3_button_select.png
+  picture 57 buttons/playstation3_button_start.png
+  picture 58 buttons/steamdeck_button_l1.png
+  picture 59 buttons/steamdeck_button_r1.png
+  picture 60 buttons/steamdeck_button_l2.png
+  picture 61 buttons/steamdeck_button_r2.png
+  picture 62 buttons/steamdeck_button_view.png
+  picture 63 buttons/steamdeck_button_options.png
+  picture 64 buttons/controller_button_l2.png
+  picture 65 buttons/controller_button_r2.png
+  picture 66 buttons/steam_lb.png
+  picture 67 buttons/steam_rb.png
+  picture 68 buttons/steam_lt.png
+  picture 69 buttons/steam_rt.png
+  picture 70 buttons/steam_button_back_icon.png
+  picture 71 buttons/steam_button_start_icon.png
+  picture 72 buttons/steam_stick_l_press.png
+  picture 73 buttons/steam_button_rp.png
+  picture 74 buttons/steam_dpad_up.png
+  picture 75 buttons/steam_dpad_down.png
+  picture 76 buttons/steam_dpad_left.png
+  picture 77 buttons/steam_dpad_right.png
+  picture 78 buttons/steam_stick_left.png
+  picture 79 buttons/steam_stick_right.png
+  picture 80 buttons/steam_stick_up.png
+  picture 81 buttons/steam_stick_down.png
+  picture 82 buttons/steam_pad_left.png
+  picture 83 buttons/steam_pad_right.png
+  picture 84 buttons/steam_pad_up.png
+  picture 85 buttons/steam_pad_down.png
+  picture 86 buttons/switch_button_a_outline.png
+  picture 87 buttons/switch_button_b_outline.png
+  picture 88 buttons/switch_button_x_outline.png
+  picture 89 buttons/switch_button_y_outline.png
+  picture 90 buttons/playstation_button_cross_outline.png
+  picture 91 buttons/playstation_button_circle_outline.png
+  picture 92 buttons/playstation_button_square_outline.png
+  picture 93 buttons/playstation_button_triangle_outline.png
 
 # The interface over the HD-2D view: tools/interface.py makes these pictures, scripts/NovaUI.gml draws with them
 sprite sNovaLetters
@@ -1084,8 +1155,10 @@ object oNovaArcadeNeon
 object oNovaArcadeFront
   parent oNovaArcadeNeon
 
+# Invisible because oDepthDrawObjs draws it among everybody who comes by
 object oNovaArcadePorch
   parent oNovaArcadeNeon
+  invisible
 
 room Room_Title
   height 300

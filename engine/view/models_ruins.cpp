@@ -1,9 +1,10 @@
-// The ruins in the forest: a ram and an owl of green stone, a throne and masks with the eyes of an insect, and drops of grey glaze.
+// The ruins in the forest: a ram and an owl of green stone, a throne with the eyes of an insect, masks in niches, and drops of grey glaze.
 #include <algorithm>
 #include <cmath>
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -111,46 +112,56 @@ void add_sitting_owl(Modeller& to) {
     }
 }
 
-// A mask between dark feathers
-void add_owl(Modeller& to) {
-    const Paint pale{2, 3, Matter::kStone}, light{7, 9, Matter::kStone}, mid{2, 15, Matter::kStone}, dark{13, 17, Matter::kStone}, black{13, 17, Matter::kStone, 0.4}, eye{12, 9, Matter::kCrystal}, shine{14, 5, Matter::kCrystal};
-    // Its plumage hangs down in three rows, the lowest one first, and each feather has a light tip.
-    to.plate(softened({{3, 9}, {29, 9}, {30, 21}, {27, 22.6}, {5, 22.6}, {2, 21}}, 1), {16, 16}, -1, 0.2, 0.1, black);
-    for (const int row : {2, 1, 0}) {
-        for (int i = 3; i >= 0; i--) {
-            for (const double side : {-1.0, 1.0}) {
-                if (i + row < 2) continue;  // behind its head
-                const double x = 16 + side * (1.8 + i * 3.6 + row * 0.3), y = 8.4 + row * 4.5 + i * 0.3 - (i == 3 ? 1 : 0), front = 1.9 - row * 0.4 - i * 0.2;
-                to.plate({{x - 1.7, y - 1.4}, {x + 1.7, y - 1.4}, {x + 2.1, y + 4.4}, {x, y + 6.4}, {x - 2.1, y + 4.4}}, {x, y + 2}, -0.4, front, 0.6, (row + i) % 2 ? dark : mid);
-                if (to.is_fine() && i + row > 2) to.rod({{{x - 1.7, y + 4.5, front - 0.1}, 0.3}, {{x, y + 6, front}, 0.5}, {{x + 1.7, y + 4.5, front - 0.1}, 0.3}}, light);
-            }
-        }
-    }
-    Modeller face = looking_up(to, {16, 11.6, 0.2});
-    // A round head that ends below in a beak, with a hollow for each eye
-    constexpr double kHalf = 11.4;
-    Sculpted head(face, [&](double x, double y) {
-        const double aside = std::fabs(x), far = std::min(aside / (kHalf + 0.4), 1.0);
-        return 1.2 + 3 * std::sqrt(1 - far * far * far * far) - 1.1 * swell(aside - 3.8, y + 1.8, 2.8, 3.2) + 0.5 * swell(aside - 7.4, y + 1, 1.4, 5) + 1.9 * std::exp(-x * x / 2.2) * std::clamp((y + 7) / 7, 0.0, 1.0);
-    });
-    const auto below = [](double x) { return std::fabs(x) < 8.4 ? 8 - std::fabs(x) * 0.68 : 2.3 + (std::fabs(x) - 8.4) * 0.8; };
-    head.body(kHalf, [](double x) { return -8.6 + std::max(std::fabs(x) - 5, 0.0) * 0.95; }, below, light);
-    // Its edge below is darker, and so is the plumage around its eyes.
-    head.two_lines({{-10.6, 2.6, 0.6}, {-8.4, below(8.4) - 1, 1}, {-4.4, below(4.4) - 1.1, 1.1}, {-1.2, below(1.2) - 0.8, 0.6}}, mid);
-    head.two_patches({-4, -2}, 3.7, 4.2, mid, 0.18, -0.42);
-    head.two_patches({-3.8, -1.9}, 2.5, 3.3, black, 0.26, -0.42);
+// A mask that looks out of a niche with eight corners. Its brow and the tip of its nose are pale, its eyes lie aslant in dark sockets, and under its pointed
+// chin the folds of a thick neck lie one above the other.
+void add_mask(Modeller& to) {
+    const Paint pale{2.5, 1.5, Matter::kStone}, light{8.5, 9.5, Matter::kStone}, mid{2.5, 15.5, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.6);
+    const Paint eye{12.5, 9.5, Matter::kCrystal, 0.62};
+    constexpr double kMiddle = 16, kLeft = 4.4, kTop = 3.3;
+    to.plate(mirrored({{kLeft, 24}, {kLeft, 9.4}, {9.2, kTop + 0.7}}, kMiddle), {kMiddle, 14}, -1.5, -0.3, 0.1, black);
+    // The folds of the neck, from the lowest one up, for each hangs over the next
+    const auto fold = [&](const Outline& left, const Dot& middle, double front, const Paint& paint) {
+        to.plate(left, middle, -0.8, front, 1.3, paint, 0.7);
+        to.plate(flipped(left, kMiddle), {2 * kMiddle - middle.x, middle.y}, -0.8, front, 1.3, paint, 0.7);
+    };
+    to.plate(softened({{14.7, 19.6}, {17.3, 19.6}, {17.8, 22}, {17.2, 24}, {14.8, 24}, {14.2, 22}}), {kMiddle, 22}, -0.8, 1.9, 0.9, mid, 0.4);
+    fold(softened({{6.8, 19.4}, {13.4, 19.6}, {14, 21.6}, {12.9, 23.8}, {8.2, 24}, {6.4, 22}}), {10, 21.8}, 2.0, mid);
+    fold(softened({{6.2, 13.4}, {9.4, 14.2}, {13.6, 17.4}, {13, 19.2}, {8, 19.2}, {6, 17.2}}), {9.4, 16.8}, 3.0, mid);
     for (const double side : {-1.0, 1.0}) {
-        const double high = head.high(3.8, -1.8);
-        Outline around;
-        for (const Dot& dot : {Dot{0, -2.3}, Dot{1.3, -1.3}, Dot{1.5, 0.8}, Dot{0.4, 2.3}, Dot{-0.9, 1.9}, Dot{-1.5, 0.2}, Dot{-1.1, -1.6}}) around.push_back({dot.x * std::cos(0.42) - dot.y * std::sin(0.42) + 3.8, dot.x * std::sin(0.42) + dot.y * std::cos(0.42) - 1.9});
-        face.plate(softened(side > 0 ? around : flipped(around, 0)), {side * 3.8, -1.9}, high - 0.6, high + 1, 0.7, eye, 0.5);
-        face.ball({side * 4.3, -2.8, high + 1.1}, {0.5, 0.6, 0.4}, shine);
+        const auto x = [&](double at) { return kMiddle + side * (kMiddle - at); };
+        to.rod({{{x(7), 20.6, 1.5}, 0.3}, {{x(9), 20.2, 2.4}, 0.5}, {{x(11.4), 20.2, 2.4}, 0.5}, {{x(13.2), 20.7, 1.6}, 0.3}}, light);
+        to.rod({{{x(6.4), 15.1, 2.2}, 0.3}, {{x(8), 15.6, 3.2}, 0.5}, {{x(10), 16.2, 3.5}, 0.5}, {{x(11.6), 17.3, 3.1}, 0.3}}, light);
+        // The rim of the niche, from its foot to the middle of its top
+        to.rod({{{x(kLeft), 23.3, 0.6}, 1.05}, {{x(kLeft), 16, 0.6}, 1.05}, {{x(kLeft), 9.8, 0.6}, 1.05}, {{x(kLeft + 0.5), 8.6, 0.6}, 1.05}, {{x(8.2), 3.9, 0.6}, 1.05}, {{x(9.4), kTop, 0.6}, 1.05}, {{kMiddle, kTop, 0.6}, 1.05}}, mid);
     }
-    head.worn_line({{0, -8.4, 3.6}, {0, -6.4, 3}, {0, -4.8, 1.3}, {0, -2, 0.7}, {0, 1.6, 1}, {0, 4.6, 1}, {0, 7.4, 0.3}}, pale, 0.34);
+    Modeller face = looking_up(to, {kMiddle, 11.4, 0.5});
+    constexpr double kHalf = 10.8;
+    Sculpted head(face, [&](double x, double y) {
+        const double aside = std::fabs(x), far = std::min(aside / (kHalf + 0.8), 1.0);
+        const double nose = std::exp(-x * x / 2.6) * std::clamp((y + 4.5) / 6, 0.0, 1.0);
+        return 1.0 + 3.6 * std::sqrt(1 - far * far * far * far) + 0.7 * swell(x, y + 6, 4.5, 2.6) - 1.3 * swell(aside - 3.7, y + 1.8, 2.3, 2.4) + 1.5 * nose + 0.5 * swell(aside - 7.4, y + 0.6, 2, 3);
+    });
+    const auto below = [](double x) { return 6.6 - std::max(std::fabs(x) - 1.2, 0.0) * 0.62; };
+    head.body(kHalf, [](double x) { return -7.4 + std::max(std::fabs(x) - 6, 0.0) * 0.96; }, below, light);
+    // Pale on its brow, down to between the eyes, and on the tip of its nose
+    face.surface(to.is_fine() ? 12 : 6, to.is_fine() ? 8 : 4, {pale.column, pale.row, pale.matter, 1, 1, 0}, [&](double across, double down) {
+        const double x = (2 * across - 1) * (0.25 + 4.7 * std::pow(1 - down, 1.7)), y = -7.1 + 5.9 * down;
+        return Vector{x, y, head.high(x, y) + 0.12};
+    });
+    head.patch({0, 2.6}, 0.8, 1.4, pale, 0.12);
+    constexpr double kAslant = 0.6;
+    head.two_patches({-3.7, -1.9}, 2.9, 3, mid, 0.18, -kAslant);
+    head.two_patches({-3.5, -1.7}, 2.15, 2.4, black, 0.26, -kAslant);
+    for (const double side : {-1.0, 1.0}) {
+        const double high = head.high(3.5, -1.7);
+        Outline around;
+        for (const Dot& dot : oval({0, 0}, 1.5, 1.8, to.is_fine() ? 14 : 8)) around.push_back({dot.x * std::cos(kAslant) - dot.y * std::sin(kAslant) + 3.5, dot.x * std::sin(kAslant) + dot.y * std::cos(kAslant) - 1.7});
+        face.plate(side > 0 ? around : flipped(around, 0), {side * 3.5, -1.7}, high - 0.6, high + 0.5, 0.5, eye, 0.4);
+    }
 }
 
 }  // namespace
 
-const FloorModels kRuinsModels{{add_masked_throne, add_ram, add_sitting_owl, add_pedestal}, {add_owl, add_drops}};
+const FloorModels kRuinsModels{{add_masked_throne, add_ram, add_sitting_owl, add_pedestal}, {add_mask, add_drops}};
 
 }  // namespace beyond

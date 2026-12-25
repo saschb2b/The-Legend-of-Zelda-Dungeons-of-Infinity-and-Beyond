@@ -26,7 +26,9 @@ from pathlib import Path
 
 from bad_server import FULL_DISK, BadServer
 
-FILE, INSIDE = 'Game-v*.zip', 'folder/The game'
+FILE, INSIDE = 'Game.zip', 'folder/The game'
+# What the runtime at the beginning of an AppImage does, as far as the program in it hears of that: it shows a folder, starts what lies there, and says which file this is.
+APP_IMAGE = '#!/bin/sh\nAPPIMAGE=$(readlink -f "$0") APPDIR="{0}" exec "{0}/The game" "$@"\n'
 NOT_RIGHT = 'error | What came is not the right file. Please try again.'
 KILL_THERE = 'for one in /proc/[0-9]*; do grep -qs "[T]he game" $one/cmdline && kill -9 ${one#/proc/}; done'
 mistakes = []
@@ -61,20 +63,23 @@ class Player:
         with ONE_AT_A_TIME:
             shutil.copy(test.program, self.program)
         self.settings = dict(test.settings)
+        self.old, self.new = test.old, test.new
+        self.version = '2.3.0'
         self.said = ''
 
-    def open(self, wrong='', new=None, cancel=-1, seconds=30, wrong_list='', size=0, checksum='', server='https', address=None, by=(), tag='v2.4.0'):
-        """`new` is the file of the release `tag`, `wrong` what the server does with it, `wrong_list` what it does with the list, `by` starts it."""
+    def open(self, wrong='', new=None, cancel=-1, seconds=30, wrong_list='', size=0, checksum='', server='https', address=None, by=(), tag='v2.4.0', inside=INSIDE):
+        """`new` is the file of the release `tag`, `wrong` what the server does with it, `wrong_list` what it does with the list, `by` starts it. `inside` is
+        the program in that file, empty if it is the file itself."""
         new = self.test.good if new is None else new
         name = self.folder.name
         (self.test.files / f'{name}.zip').write_bytes(new)
         base = self.test.server.addresses[server]
-        file = {'name': f'Game-{tag}.zip', 'state': 'uploaded', 'size': len(new) + size, 'digest': 'sha256:' + (checksum or hashlib.sha256(new).hexdigest()),
+        file = {'name': FILE, 'state': 'uploaded', 'size': len(new) + size, 'digest': 'sha256:' + (checksum or hashlib.sha256(new).hexdigest()),
                 'browser_download_url': f'{self.test.server.addresses["https"]}/{wrong}{name}.zip'}
         releases = [{'tag_name': 'v2.5.0', 'draft': True, 'assets': [file]}, {'tag_name': tag, 'prerelease': '-' in tag, 'body': '- News', 'assets': [file]}, {'tag_name': 'v2.3.0', 'assets': []}]
         (self.test.files / f'{name}.json').write_text(json.dumps(releases))
         address = f'{base}/{wrong_list}{name}.json' if address is None else address
-        command = [*self.test.command, *by, str(self.program), address, FILE, INSIDE, str(cancel), str(seconds), 'a b', '"q"', '', 'ä\\']
+        command = [*self.test.command, *by, str(self.program), self.version, address, FILE, inside, str(cancel), str(seconds), 'a b', '"q"', '', 'ä\\']
         with ONE_AT_A_TIME:
             return subprocess.Popen(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
@@ -91,7 +96,7 @@ class Player:
                 break
             time.sleep(0.1)
         check(started.exists() == updated, f'{self.name}: the new program was {"" if started.exists() else "not "}started. The old one said:\n{self.said}')
-        check(self.program.read_bytes() == (self.test.new if updated else self.test.old), f'{self.name}: the wrong program is there')
+        check(self.program.read_bytes() == (self.new if updated else self.old), f'{self.name}: the wrong program is there')
         names = sorted(file.name for file in self.folder.iterdir() if file.name not in (self.program.name, 'started') and not file.name.endswith('.old'))
         check(not names, f'{self.name}: something is left: {names}')
         if updated and started.exists():
@@ -135,6 +140,14 @@ class Test:
         yield case('a certificate of tomorrow', 'error | The date of this device seems to be wrong. Set its clock and try again.', server='tomorrow')
         yield case('nobody is there', 'error | The server does not answer. Please try again later.', address='https://localhost:1/list')
         yield case('no address', 'error | This copy of the game does not look for new versions.', address='')
+        bare = {'new': self.new, 'inside': ''}  # the file of the release is the program
+        yield case('no package around it', 'ready | The game starts again with the new version. | 2.4.0', updated=True, **bare)
+        yield case('no package around it, broken off twice', wrong=f'cut={len(self.new) // 3}:2/', updated=True, **bare)
+        yield case('no package around it, the wrong length', NOT_RIGHT, size=1, **bare)
+        yield case('no package around it, too much', NOT_RIGHT, size=-1, **bare)
+        yield case('no package around it, another byte', NOT_RIGHT, wrong=f'changed={len(self.new) // 2}/', **bare)
+        yield case('no package around it, the page of a hotel', NOT_RIGHT, wrong='page/', **bare)
+        yield case('no package around it, it does not start', 'error | The new version does not start on this device, so this one stays.', new=self.old + b'BAD!', inside='')
         yield case('a beta for somebody without one', 'current | You have the newest version. | ', tag='v3.0.0-beta.10')
         yield self.from_beta_to_beta
         yield self.left
@@ -142,7 +155,7 @@ class Test:
 
     def from_beta_to_beta(self):
         one = Player(self, 'from beta to beta')
-        one.settings['INSTALLED'] = '3.0.0-beta.9'
+        one.version = '3.0.0-beta.9'
         one.update(['available |  | 3.0.0-beta.10', 'ready | The game starts again with the new version. | 3.0.0-beta.10'], tag='v3.0.0-beta.10', updated=True)
 
     def left(self):
@@ -185,6 +198,32 @@ class Test:
             one = Player(self, 'a disk that gets full')
             one.update([f'error | The new version cannot be stored in {one.folder}: File too large.'], by=FULL_DISK)
 
+        def app_image():
+            """The program is the one file that the player sees, also under a name that the player has given it."""
+            one = Player(self, 'opened from an AppImage')
+            images = []
+            for which in ('old', 'new'):
+                there = self.root / f'mounted {which}'
+                there.mkdir()
+                with ONE_AT_A_TIME:
+                    shutil.copy(self.program, there / 'The game')
+                images.append((APP_IMAGE.format(there) + ('#NEW!' if which == 'new' else '')).encode())
+            one.old, one.new = images
+            one.program.unlink()
+            one.program = one.folder / 'My game.AppImage'
+            one.program.write_bytes(one.old)
+            one.program.chmod(0o755)
+            one.update(['ready | The game starts again with the new version. | 2.4.0'], new=one.new, inside='', updated=True)
+
+        def in_another_app_image():
+            """A launcher that has come in an AppImage starts it: that one stays as it is."""
+            one = Player(self, 'started by somebody from an AppImage')
+            launcher = self.root / 'Launcher.AppImage'
+            launcher.write_bytes(b'a launcher')
+            one.settings.update(APPIMAGE=str(launcher), APPDIR=str(self.root / 'files'))
+            one.update(updated=True)
+            check(launcher.read_bytes() == b'a launcher', 'started by somebody from an AppImage: that was replaced')
+
         def link():
             one = Player(self, 'started through a link')
             real = one.program
@@ -223,7 +262,7 @@ echo 'wget: note: TLS certificate validation not implemented' >&2
             one = Player(self, 'nothing that loads')
             one.settings['PATH'] = '/nowhere'
             one.update(['error | This device cannot look for new versions by itself.'])
-        return permission, full, link, by_the_loader, no_proof, no_loader
+        return permission, full, app_image, in_another_app_image, link, by_the_loader, no_proof, no_loader
 
 
 def main():

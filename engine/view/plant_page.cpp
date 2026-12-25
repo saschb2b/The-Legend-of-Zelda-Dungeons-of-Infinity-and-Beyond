@@ -15,6 +15,8 @@ namespace {
 constexpr float kAround = 0.62f, kMain = 0.55f, kExposure = 0.70f;
 constexpr float kStored = kExposure * 0.8f;  // the shader keeps some room above white (shaders.h)
 constexpr float kThroughDry = 1.4f;          // so much more light comes through leaves that are not wet
+constexpr float kStormy[3] = {-0.55f, 0.22f, 0.806f};  // where the main light comes from in the storm
+const float (&light_of(float wet))[3] { return wet > 0 ? kStormy : Lighting::kDay.from; }
 
 // The green of the grass in the pictures of the meadow, and what makes the coldest and the warmest blades of it, fresh and dry ones
 // (kMeadowShape has their colours).
@@ -112,7 +114,8 @@ void PlantPage::draw_part(const Part& part) {
     put_tone(graphics_, tone_of(floor_));
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Night", {0, 0, 0, 0});
-    put(graphics_, "KeyFrom", Lighting::kDay.from);
+    put(graphics_, "KeyFrom", light_of(wet_));
+    put(graphics_, "KeyBack", 0);  // that comes with the light of the room
     put(graphics_, "KeyShine", (sight_.is_low() ? Lighting::moon(true) : Lighting::sun_on(floor_, wet_ > 0)).shine);
     put(graphics_, "Wet", {wet_, static_cast<float>(sight.cosine), static_cast<float>(sight.sine)});
     put(graphics_, "Ambient", {kAround, kAround, kAround});
@@ -184,7 +187,7 @@ void PlantPage::put_cells() const {
     const float cards[8] = {kBeside / kWidth, (kPlantCanvasBottom + kBeside) / kHeight, 1.0f * Pictures::kWidth / kWidth, 1.0f * Pictures::kHeight / kHeight,
                             (Pictures::kWidth - 2 * kBeside) / kWidth, (Pictures::kHeight - 2 * kBeside) / kHeight, Pictures::kInRow, Pictures::kFlowers};
     put(graphics_, "Cards", cards);
-    const float (&from)[3] = Lighting::kDay.from;
+    const float (&from)[3] = light_of(wet_);
     constexpr float kKnown = kMain * kStored;
     put(graphics_, "Drawn", {from[0] * kKnown, from[1] * kKnown, from[2] * kKnown, kAround * kStored});
     // The pictures have the colours of their area, and so has every blade.

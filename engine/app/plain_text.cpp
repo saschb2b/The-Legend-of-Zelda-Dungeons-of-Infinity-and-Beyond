@@ -146,9 +146,18 @@ void add_line(std::string& to, std::string_view line) {
 // ---, ===, | --- | --- |: lines that only draw something.
 bool only_draws(std::string_view line) { return line.size() > 2 && line.find_first_not_of("-=_*|: ") == kNowhere; }
 
+std::string_view sign_of_heading(bool small) { return small ? "### " : "## "; }
+
+// <h2 align="center"> and <summary> begin a heading, too. Everything else of a tag goes away later.
+std::string_view sign_of_tag(std::string_view line) {
+    if (begins(line, "<summary")) return sign_of_heading(true);
+    if (begins(line, "<h") && line.size() > 2 && line[2] >= '1' && line[2] <= '6') return sign_of_heading(line[2] > '2');
+    return {};
+}
+
 // Takes the signs off that make a line a heading, a quote or a part of a list. `sign` becomes the one that stays, or nothing.
 std::string_view without_signs(std::string_view line, std::string_view& sign) {
-    sign = {};
+    sign = sign_of_tag(line);
     for (;;) {
         const size_t before = line.size(), hashes = std::min(line.find_first_not_of('#'), line.size());
         const size_t digits = std::min(line.find_first_not_of("0123456789"), line.size());
@@ -157,7 +166,7 @@ std::string_view without_signs(std::string_view line, std::string_view& sign) {
         } else if (hashes > 0 && hashes <= 6 && (hashes == line.size() || line[hashes] == ' ')) {
             line.remove_prefix(hashes);
             while (!line.empty() && line.back() == '#') line.remove_suffix(1);
-            sign = "## ";
+            sign = sign_of_heading(hashes > 2);
         } else if (begins(line, "- ") || begins(line, "* ") || begins(line, "+ ") || begins(line, "\u2022 ")) {
             line.remove_prefix(line.find(' '));
             sign = "- ";

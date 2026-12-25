@@ -20,7 +20,9 @@ namespace beyond {
 class Falls;
 class FigurePage;
 class Kinds;
+class LampShade;
 class PlantPage;
+class ShadeMaps;
 struct Stage;
 
 struct Frame {
@@ -32,6 +34,8 @@ struct Frame {
     const SolidThings& bodies;              // of those that are solid
     const FigurePage& figures;         // and of the others
     const PlantPage& plants;           // empty where every leaf is drawn
+    const ShadeMaps& shades;           // what stands still in the rooms keeps from their floors
+    const LampShade& fires;            // and what of the light of lamps
     int flat = 0;                      // the canvas with the flat pictures
     Density density;                   // of the scene
     float time = 0;                    // counts the steps of the game (passed.h)
@@ -41,6 +45,8 @@ struct Frame {
     const Kinds* kinds = nullptr;      // there if this picture only says what everything is
     int floor = 0;                     // of the game, whose plants have a green of their own
     const Falls* falls = nullptr;      // water that stands among the things, if there is any
+    // Whether the scene has only one pixel for each of the game (kCoarseSteps).
+    bool is_coarse() const { return density.across <= 1 && !camera.is_low(); }
 };
 
 // The same for the shaders of pictures that are drawn before there is any frame: the colours of the plants of a floor of the game, and those of an

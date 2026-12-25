@@ -1,5 +1,6 @@
-// How a system loads an address, for Download. Each has a file of its own: download_program.cpp for Linux and macOS,
-// download_windows.cpp, download_android.cpp and download_browser.cpp. A new system has to bring what is not in download.cpp.
+// How a system loads an address or sends something there, for Download. Each has a file of its own: download_program.cpp for Linux and macOS,
+// download_windows.cpp, download_switch.cpp, download_android.cpp and download_browser.cpp. A new system has to bring what is not in
+// download.cpp. One that waits for the network can take loading_thread.h.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +11,17 @@
 #include "system/download.h"
 
 namespace beyond {
+
+// What is asked of a server.
+struct Request {
+    std::string address;
+    uint64_t from = 0;          // the first byte that is wanted
+    bool checked = true;        // without it the server's certificate does not matter
+    Download::Message message;  // what is sent there
+
+    bool sends() const { return !message.json.empty(); }
+    static constexpr const char* kKind = "Content-Type: application/json";  // of the message
+};
 
 // What a server says before the first byte.
 struct Answer {
@@ -25,12 +37,14 @@ struct Answer {
     void read_range(std::string_view range);
 };
 
+// What curl means with the number that it gives at the end, as a program and as a library.
+Download::Problem problem_of_curl(int code);
+
 struct Download::Connection {
     Connection();
     ~Connection();  // ends at once, whatever it is doing
 
-    // Without `checked` the server's certificate does not matter.
-    void start(const std::string& address, uint64_t from, bool checked);
+    void start(const Request& request);
     // Copies at most so many of the bytes that have arrived. 0 if there are none at the moment. `answer` is complete before the first.
     size_t read(uint8_t* to, size_t most);
 

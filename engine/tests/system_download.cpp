@@ -1,6 +1,8 @@
 // Tries what is known of a server's answer without a network. With an address it loads that and says how it went, for tests/network.py.
 //
 //   test_system_download ADDRESS [FROM [SECONDS [any]]]     SECONDS to wait before the first byte is taken. `any` takes any certificate
+//   test_system_download send ADDRESS JSON AGENT HEADER [last]     sends something. With `last` it ends at once
+//   test_system_download can_send                           whether this device can, as its exit code
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
@@ -8,6 +10,7 @@
 #include <cstdlib>
 
 #include "core/sha256.h"
+#include "system/certificates.h"
 #include "system/connection.h"
 #include "system/download.h"
 #include "system/program.h"
@@ -51,6 +54,14 @@ void check_answers() {
     check(answer.status == 206 && answer.first == 0 && answer.size == 0, "nonsense");
 }
 
+void check_roots() {
+    constexpr std::string_view kBegin = "-----BEGIN CERTIFICATE-----\nMII", kEnd = "=\n-----END CERTIFICATE-----\n";
+    for (const std::string_view root : kRoots) {
+        check(root.size() > 700 && root.substr(0, kBegin.size()) == kBegin && root.find("-----BEGIN", 1) == root.npos, "a root is one certificate");
+        check(root.substr(root.size() - kEnd.size() + 1) == kEnd.substr(1), "and all of it");
+    }
+}
+
 const char* name_of(Download::Problem problem) {
     switch (problem) {
         case Download::Problem::kNone: return "none";
@@ -73,8 +84,15 @@ struct Loading {
         starting = now() - before;
         first = now() + wait;
     }
+    Loading(const char* address, const Download::Message& message) {
+        const double before = now();
+        download.send(address, message);
+        starting = now() - before;
+        ends_at_once = message.is_last;
+    }
 
     bool frame() {
+        if (ends_at_once) return false;
         if (now() < first) return true;
         while (download.running()) {
             const double before = now();
@@ -90,8 +108,8 @@ struct Loading {
     }
 
     int stop() {
-        printf("{\"problem\": \"%s\", \"count\": %llu, \"size\": %llu, \"checksum\": \"%s\", \"proven\": %s, \"starting\": %.4f, \"longest\": %.4f}\n",
-               name_of(download.problem()), static_cast<unsigned long long>(count), static_cast<unsigned long long>(download.size()),
+        printf("{\"problem\": \"%s\", \"status\": %d, \"count\": %llu, \"size\": %llu, \"checksum\": \"%s\", \"proven\": %s, \"starting\": %.4f, \"longest\": %.4f}\n",
+               name_of(download.problem()), download.status(), static_cast<unsigned long long>(count), static_cast<unsigned long long>(download.size()),
                checksum.finish().c_str(), download.proven() ? "true" : "false", starting, longest);
         return 0;
     }
@@ -100,11 +118,18 @@ struct Loading {
     Sha256 checksum;
     uint64_t count = 0;
     double first = 0, starting = 0, longest = 0;
+    bool ends_at_once = false;
 };
 
 }  // namespace
 
 int main(int count, char** arguments) {
+    const std::string word = count > 1 ? arguments[1] : "";
+    if (word == "can_send") return can_send() ? 0 : 1;
+    if (word == "send" && count > 5) {
+        static Loading sending(arguments[2], Download::Message{arguments[3], arguments[4], arguments[5], count > 6});
+        return run(sending);
+    }
     if (count > 1) {
         static Loading loading(arguments[1], count > 2 ? strtoull(arguments[2], nullptr, 10) : 0, count > 3 ? atof(arguments[3]) : 0,
                                count > 4 ? Download::Proof::kChecksum : Download::Proof::kCertificate);
@@ -112,5 +137,6 @@ int main(int count, char** arguments) {
     }
     check_addresses();
     check_answers();
+    check_roots();
     return result();
 }

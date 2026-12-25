@@ -5,14 +5,16 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-const KEYS = {Enter: 13, ControlLeft: 17, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39};
+const KEYS = {Enter: 13, ControlLeft: 17, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, KeyZ: 90};
+const GITHUB = 'https://api.github.com/';
 export const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 /** What has to happen when the script ends, however it ends. */
 export const atEnd = action => process.on('exit', action);
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
 
-/** One page of this size and with the touch screen of a phone. ORIGINAL is PortMaster's zeldadoi.port, or - to load it from there. */
-export async function openChrome([width, height, density], original, out) {
+/** One page of this size and with the touch screen of a phone. ORIGINAL is PortMaster's zeldadoi.port, or - to load it from there. `releases`
+ * gives the list that the game gets instead of GitHub's. */
+export async function openChrome([width, height, density], original, out, releases) {
   const profile = mkdtempSync(join(tmpdir(), 'beyond-'));
   const angle = process.env.ANGLE || 'gl-egl';
   const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -45,11 +47,16 @@ export async function openChrome([width, height, density], original, out) {
     waiting.set(waiting.size + 1, ends);
     socket.send(JSON.stringify({id: waiting.size, method, params}));
   });
-  function answer({requestId, request}) {  // instead of PortMaster, which has the original in two halves
-    const half = 52428800, start = request.url.endsWith('001') ? 0 : half;
-    ++asked;
-    send('Fetch.fulfillRequest', {requestId, responseCode: 200, responseHeaders: [{name: 'Access-Control-Allow-Origin', value: '*'}],
-      body: readFileSync(original).subarray(start, start + half).toString('base64')});
+  function answer({requestId, request}) {
+    let body;
+    if (request.url.startsWith(GITHUB)) {
+      body = Buffer.from(JSON.stringify(releases()));
+    } else {  // PortMaster has the original in two halves
+      const half = 52428800, start = request.url.endsWith('001') ? 0 : half;
+      ++asked;
+      body = readFileSync(original).subarray(start, start + half);
+    }
+    send('Fetch.fulfillRequest', {requestId, responseCode: 200, responseHeaders: [{name: 'Access-Control-Allow-Origin', value: '*'}], body: body.toString('base64')});
   }
 
   const page = {
@@ -88,7 +95,8 @@ export async function openChrome([width, height, density], original, out) {
     }
   };
   await send('Page.enable');
-  if (original !== '-') await send('Fetch.enable', {patterns: [{urlPattern: '*zeldadoi.port.part.*'}]});
+  const patterns = [...original === '-' ? [] : ['*zeldadoi.port.part.*'], ...releases ? [GITHUB + '*'] : []];
+  if (patterns.length) await send('Fetch.enable', {patterns: patterns.map(urlPattern => ({urlPattern}))});
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: density, mobile: true, screenWidth: width, screenHeight: height});
   await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
   // Whatever goes wrong, the page may know why

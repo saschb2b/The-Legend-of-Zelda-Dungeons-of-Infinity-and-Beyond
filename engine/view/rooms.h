@@ -136,6 +136,7 @@ public:
     bool has_liquid(double x, double y) const { return liquid_at(x, y) != Liquid::kNone; }  // and whether there is some
     bool is_ground(const Rectangle& part, bool lower) const;  // whether we have painted all of a floor there (ground_painter.h)
     bool is_covered(double x, double y, bool lower) const;  // whether tiles hide what stands on a floor in the flat picture
+    bool hides(const Rectangle& part, float depth) const;   // and whether those before a layer hide every pixel of a part
     Matter::Kind matter_at(double x, double y, bool lower) const;  // what a floor is made of
     bool is_wall(double x, double y) const;    // also in the south of a room, where the model has none that would hide it
     // Where the model has what the flat picture shows on a wall. False if there is none.

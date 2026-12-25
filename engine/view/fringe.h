@@ -28,6 +28,8 @@ public:
     void draw(const Now& now, float x, float y, const Rectangle& to);
 
 private:
+    static constexpr int kNet = 32;  // cells across and down, where the mist is worked out at their corners
+
     void draw_things(const Now& now, const Rectangle& to);
 
     Graphics& graphics_;

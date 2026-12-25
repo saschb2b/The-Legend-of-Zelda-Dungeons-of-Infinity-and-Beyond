@@ -26,13 +26,29 @@ uint64_t free_space(const std::string& folder);
 // Whether there is a file with this path, and how large it is. 0 if there is none.
 uint64_t file_size(const std::string& path);
 void remove_file(const std::string& path);
-// Takes the place of an older file. False if there is no such file or somebody holds one of them.
-bool rename_file(const std::string& from, const std::string& to);
+// Takes the place of an older file, in one step where the system can do that. False with a reason if there is no such file or somebody holds
+// one of them, then both are as they were.
+bool rename_file(const std::string& from, const std::string& to, std::string& error);
+// The Switch refuses a name that is taken. So there rename_file() does this: the older file is called TO.before for a moment.
+#if defined(__SWITCH__)
+constexpr bool kRenamesInSteps = true;
+#else
+constexpr bool kRenamesInSteps = false;
+#endif
+bool rename_in_steps(const std::string& from, const std::string& to, std::string& error);
+// If the power went in that moment, this brings the files in a folder, perhaps also in those `below` it, to one of its two ends: the old
+// contents or the new.
+void end_renames(const std::string& folder, bool below);
 
 bool read_file(const std::string& path, std::vector<uint8_t>& contents);
 // The contents are complete on the disk before they take the place of an older file. False with a reason if that did not work,
 // then the older file is as it was.
 bool write_file(const std::string& path, Bytes contents, std::string& error);
+// The same without waiting for the disk, for what may be as it was before when the power has gone. Nobody ever finds half of it: the contents are
+// sent there before they get their name.
+bool write_soon(const std::string& path, Bytes contents, std::string& error);
+// Waits until the disk has the names in this folder as they are now. It can take half a minute until it gets them by itself.
+void keep_names(const std::string& folder);
 
 // For what a test leaves behind: writes from the beginning, without a care for an older file and without waiting for the disk.
 bool write_quickly(const std::string& path, Bytes contents, std::string& error);
@@ -75,8 +91,11 @@ public:
     bool write(Bytes contents, std::string& error);
     // Waits until everything is on the disk. Only then the file gets its name.
     bool finish(std::string& error);
+    // Only sends it there first (write_soon()).
+    bool finish_soon(std::string& error);
 
 private:
+    bool take_name(bool is_ready, std::string& error);
     void give_up();
     void hurry();
 

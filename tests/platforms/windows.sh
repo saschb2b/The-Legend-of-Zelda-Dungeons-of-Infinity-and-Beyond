@@ -4,8 +4,8 @@
 #   tests/platforms/windows.sh PACKAGE ORIGINAL OUT [SIZE]
 #
 # ORIGINAL is PortMaster's zeldadoi.zip, or - to load it from there. SIZE is that of the screen, 1280x720 if it is not given. Needs Docker.
-# SAVES=FOLDER are saves of version 2.2.4, which come to where that had them. The processor draws, so Wine says nothing about the drivers
-# and the speed of a real PC. IMAGE=NAME takes another image that has wine and xvfb.
+# With SAVES=FOLDER, a folder savedata, it goes on with these saves. The processor draws, so Wine says nothing about the drivers and the speed
+# of a real PC. IMAGE=NAME takes another image that has wine and xvfb.
 set -e
 mkdir -p "$3/My games"
 out=$(realpath "$3")
@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends wine wine64 xvf
 END
 fi
 exec docker run --rm --cpus 3 --memory 4g -u "$(id -u):$(id -g)" -v "$out:/out" ${SAVES:+-v "$(realpath "$SAVES"):/saves:ro"} \
-    -e HOME=/tmp/home -e SIZE="${4:-1280x720}" -e WINEDEBUG=-all "$IMAGE" nice bash -ec '
+    -e HOME=/tmp/home -e SIZE="${4:-1280x720}" -e WINEDEBUG=-all -e DO_NOT_TRACK=1 "$IMAGE" nice bash -ec '
 mkdir "$HOME"
 program=$(find "/out/My games" -name "*.exe")
 cd "$(dirname "$program")"
@@ -29,12 +29,9 @@ Xvfb :9 -screen 0 "${SIZE}x24" > /dev/null 2>&1 &
 sleep 2
 wine wineboot -i > /dev/null 2>&1
 home=$(winepath -u "$(wine cmd /c "echo %USERPROFILE%" | tr -d "\r")")
-data=$home/AppData/Roaming/beyond
+data="$home/AppData/Roaming/Dungeons of Infinity and Beyond"
 [ ! -d savedata ] || data=.
-if [ -d /saves ]; then
-  mkdir "$home/Dungeons of Infinity and Beyond"
-  cp -r /saves "$home/Dungeons of Infinity and Beyond/savedata"
-fi
+if [ -d /saves ]; then mkdir "$data"; cp -r /saves "$data/savedata"; fi
 echo "version $(play --version)"
 play &
 for ((second = 0; second < 300; second++)); do

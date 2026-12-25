@@ -8,9 +8,66 @@
 #include <windows.h>
 
 #include <cstdio>
+#elif defined(__SWITCH__)
+#include "system/switch.h"
+#else
+#include <signal.h>
+#include <unistd.h>
 #endif
 
+#include "core/log.h"
+
 namespace beyond {
+
+// --- A crash: a line of its own at the end of the log. The Switch has its own way for that (switch.cpp) ----------------------------------
+
+#if defined(_WIN32)
+
+static LONG WINAPI say_crash(EXCEPTION_POINTERS* crash) {
+    log_line("%s with error 0x%08lx", kCrashes, crash->ExceptionRecord->ExceptionCode);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void watch_for_crashes() { SetUnhandledExceptionFilter(say_crash); }
+
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+
+constexpr int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
+
+static struct sigaction& before_us(int signal) {
+    static struct sigaction all[64];
+    return all[signal];
+}
+
+// Only what is allowed in the middle of anything. Afterwards the same happens once more, and the system has its turn.
+static void say_crash(int signal, siginfo_t* from, void*) {
+    char text[80];
+    size_t size = 0;
+    const auto say = [&](const char* words) {
+        while (*words && size < sizeof text) text[size++] = *words++;
+    };
+    const char number[] = {static_cast<char>('0' + signal / 10), static_cast<char>('0' + signal % 10), '\n', '\0'};
+    say(kCrashes), say(" with signal "), say(number);
+    [[maybe_unused]] const auto written = ::write(log_file() ? fileno(log_file()) : STDERR_FILENO, text, size);
+    sigaction(signal, &before_us(signal), nullptr);
+    if (from->si_code <= 0) raise(signal);  // somebody has sent it, so it does not come again by itself
+}
+
+static void watch_for_crashes() {
+#if !defined(__ANDROID__)
+    static char room[64 * 1024];  // for the function when the stack is full. Android has some
+    stack_t stack = {};
+    stack.ss_sp = room;
+    stack.ss_size = sizeof room;
+    sigaltstack(&stack, nullptr);
+#endif
+    struct sigaction action = {};
+    action.sa_sigaction = say_crash;
+    action.sa_flags = SA_ONSTACK | SA_SIGINFO;
+    for (const int signal : kCrashSignals) sigaction(signal, &action, &before_us(signal));
+}
+
+#endif
 
 void find_console() {
 #if defined(_WIN32)
@@ -21,6 +78,20 @@ void find_console() {
     if (wants_errors) freopen("CONOUT$", "w", stderr);
 #endif
 }
+
+#if defined(__SWITCH__)
+void begin_program() { hold_switch(); }
+void end_program() { let_switch_go(); }
+void hurry(bool much_to_do) { hurry_switch(much_to_do); }
+#else
+void begin_program() {
+#if !defined(__EMSCRIPTEN__)
+    watch_for_crashes();
+#endif
+}
+void end_program() {}
+void hurry(bool) {}
+#endif
 
 #if defined(__EMSCRIPTEN__)
 

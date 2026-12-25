@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/chance.h"
+#include "view/houses.h"
 #include "view/models.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
@@ -236,29 +237,24 @@ void add_store_sign_on(const Modeller& roof, int frame) {
     add_store_sign(board, frame);
 }
 
-// Of upright boards with a heart cut into them, or that of the jeweller in gold and iron
+// Of upright boards with a heart cut into them. That of the jeweller is golden (houses.h).
 void add_house_door(Modeller& to, int frame) {
     constexpr double kHigh = 19.6, kBehind = 2.0, kPlanks = 17;  // up to the rim of the roof, which throws a dark shade onto its upper end
     Modeller leaf = to.upright({0, -kBehind, 0});
-    const bool golden = frame == 1;
     leaf.block({0, -kHigh, -2}, {16, -0.4, -0.5}, 0.2, wood(Box::kBark, 0.6));
+    if (frame == 1) return add_golden_leaf(leaf);
     constexpr double kEnds[] = {0.7, 3.0, 5.7, 10.3, 13.0, 15.3};
     for (int i = 0; i < 5; i++) {
         const double light = 0.96 + 0.08 * chance(i, frame, 221), low = i == 0 || i == 4 ? 1.5 : 0;
-        leaf.block({kEnds[i] + 0.12, -kPlanks + low, -1}, {kEnds[i + 1] - 0.12, -0.6, i % 2 ? 0.15 : 0}, 0.45,
-                   golden ? painted(i % 2 ? Box::kGold : Box::kDullGold, Matter::kVarnish, light) : painted(Box::kDarkRope, Matter::kWood, i % 2 ? 0.80 * light : light, 0.9, kGrownUp));
-    }
-    const Paint iron = metal(golden ? Box::kIron : Box::kSoot);
-    if (golden) {
-        for (const double y : {-4.4, -15.6}) leaf.block({0.4, y - 1.1, -0.4}, {15.6, y + 1.1, 0.8}, 0.4, iron);
+        leaf.block({kEnds[i] + 0.12, -kPlanks + low, -1}, {kEnds[i + 1] - 0.12, -0.6, i % 2 ? 0.15 : 0}, 0.45, painted(Box::kDarkRope, Matter::kWood, i % 2 ? 0.80 * light : light, 0.9, kGrownUp));
     }
     // What is cut out of it, with the light on its lower edge
     const auto heart = [](double down) {
         return softened({{8, -10.4 + down}, {4.6, -14 + down}, {4.6, -16.6 + down}, {6.4, -17.6 + down}, {8, -16 + down}, {9.6, -17.6 + down}, {11.4, -16.6 + down}, {11.4, -14 + down}}, 1);
     };
-    leaf.plate(heart(2.6), {8, -11.7}, 0, 0.35, 0.1, golden ? painted(Box::kGold, Matter::kGold) : wood(Box::kCream, 0.95));
+    leaf.plate(heart(2.6), {8, -11.7}, 0, 0.35, 0.1, wood(Box::kCream, 0.95));
     leaf.plate(heart(1.5), {8, -12.7}, 0, 0.5, 0.1, painted(Box::kHollow, Matter::kWood, 0.6, 1));
-    leaf.plate(rounded(10.6, -8.6, 14, -3.4, 0.6), {12.3, -6}, 0, 0.9, 0.3, iron);
+    leaf.plate(rounded(10.6, -8.6, 14, -3.4, 0.6), {12.3, -6}, 0, 0.9, 0.3, metal(Box::kSoot));
     leaf.ball({12.3, -5.4, 1.1}, {1.0, 1.0, 0.7}, painted(Box::kGold, Matter::kGold));
 }
 

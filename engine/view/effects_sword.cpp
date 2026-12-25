@@ -150,7 +150,7 @@ bool Effects::watch_spin_spark(Sight& sight) {
     Particle tip = on(sight, sight.instance->x, sight.instance->y);
     tip.depth.row = 5;
     add_cross(tip, 6, kPicture + 1);
-    add(sign_of(Particle::kOrb, tip, 7.4f, kPicture + 1, kGlowing, kPicture));
+    add(sign_of(Particle::kOrb, tip, 7.4f, kPicture + 1, kGlowing, kPicture), kTells);
     add_burst(tip, 9.4f, kPicture + 2, kStarBlue, 0, 2 * kPicture);
     add_hoop(tip, 9, 3 * kPicture, kStarGold, 12, 3 * kPicture);
     add_flash(tip, 15, 5 * kPicture, kStarGold, 0.40f);
@@ -163,6 +163,7 @@ bool Effects::watch_sparkle(Sight& sight) {
     if (sight.age > 0) return false;
     Particle star = on(sight, sight.instance->x, sight.instance->y);
     star.depth.row = std::max(static_cast<float>(sight.order - sight.row) + 1, 14.0f);  // in front of whom it belongs to
+    lift(sight, sight.instance->x, sight.instance->y, star, kIsFrozen);
     if (sight.rests) {
         // What is left of a piece of ice. There are many of them.
         for (int i = many(2); i > 0; i--) add_frost(star);
@@ -184,7 +185,7 @@ bool Effects::watch_charge_spark(Sight& sight) {
     blossom.torn = 1;
     blossom.turn = kTilted;
     blossom.fades = 0;
-    add(blossom);
+    add(blossom, kTells);
     add_star(star, 4.2f, 3 * kPicture, kStarGold, 0, kPicture);
     // There are many of them at once, and too much light would hide what they are.
     add_flash(star, 8, 12, kStarGold, 0.04f);

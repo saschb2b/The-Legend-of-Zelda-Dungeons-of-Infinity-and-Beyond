@@ -95,15 +95,7 @@ function Arcade_Hiscore_Load(_GameIndex){
 
 function Arcade_Hiscores_Load(){
 
-	var Buffer = xzip_read(USERSFILE, XZIPFILE_ARCADES);
-	if(Buffer == -1) return -1
-
-	var JSONStr = buffer_read(Buffer, buffer_string);
-	buffer_delete(Buffer);
-
-
-
-	return json_parse(JSONStr);
+	return NovaScores_Read();
 
 }
 

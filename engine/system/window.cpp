@@ -14,6 +14,7 @@
 
 #include "core/log.h"
 #include "system/platform.h"
+#include "system/switch.h"
 
 namespace beyond {
 
@@ -80,8 +81,13 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     SDL_DisableScreenSaver();
     // Without a window system there is only the whole display.
     if (SDL_strcasecmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) settings_.full_screen = settings_.fixed = true;
-
-    unsigned flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
+    unsigned flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI;
+#if defined(__SWITCH__)
+    settings_.full_screen = false;
+    settings_.fixed = true;
+#else
+    flags |= SDL_WINDOW_RESIZABLE;
+#endif
     if (settings.hidden) flags |= SDL_WINDOW_HIDDEN;
 #if !defined(__EMSCRIPTEN__)  // the page decides there
     if (settings_.full_screen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -112,6 +118,9 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
 bool Window::open_with(int kind, unsigned flags) {
     ask_for(kind);
     int across = settings_.width, down = settings_.height;
+#if defined(__SWITCH__)
+    across = kSwitchWidth, down = kSwitchHeight;
+#endif
     if (across <= 0 || down <= 0) {
 #if defined(__EMSCRIPTEN__)
         double page_width = 0, page_height = 0;
@@ -224,6 +233,10 @@ int Window::watch(void* self, SDL_Event* event) {
 // Looks how large the window is now.
 void Window::measure() {
     const int width_before = whole_width(), height_before = whole_height();
+#if defined(__SWITCH__)
+    pixel_width_ = settings_.width, pixel_height_ = settings_.height;
+    fit_switch(pixel_width_, pixel_height_);
+#else
     int units_x = 0, units_y = 0;
     SDL_GetWindowSize(window_, &units_x, &units_y);
     SDL_GL_GetDrawableSize(window_, &pixel_width_, &pixel_height_);
@@ -231,6 +244,7 @@ void Window::measure() {
         scale_x_ = static_cast<float>(pixel_width_) / static_cast<float>(units_x);
         scale_y_ = static_cast<float>(pixel_height_) / static_cast<float>(units_y);
     }
+#endif
     turn_ = find_turn(pixel_height_ > pixel_width_);
     if (whole_width() != width_before || whole_height() != height_before) game_ = {0, 0, whole_width(), whole_height()};
     changed_ = true;

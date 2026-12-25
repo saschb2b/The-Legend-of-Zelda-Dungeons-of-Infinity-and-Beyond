@@ -1,4 +1,4 @@
-// The version of the program, bringing it up to date, and what it says about the device.
+// The version of the program, bringing it up to date, what it says about the device, and its statistics.
 #include "library/program.h"
 
 #include <algorithm>
@@ -8,6 +8,7 @@
 #include "library/engine.h"
 #include "library/library.h"
 #include "script/array.h"
+#include "script/json.h"
 #include "script/struct.h"
 #include "system/app_folder.h"
 #include "system/platform.h"
@@ -45,7 +46,8 @@ Value beyond_place(Call& call) {
     return {};
 }
 
-// `lines` for the page, each an array of parts, whether they can be copied, and whether the log of the start before goes with them.
+// `lines` for the page, each an array of parts, whether they can be copied, and whether the log of the start before goes with them. And how many
+// seconds went by until the first picture.
 Value beyond_device(Call& call) {
     Memory& memory = call.memory();
     const Ref<Array> lines = memory.make_array();
@@ -58,6 +60,7 @@ Value beyond_device(Call& call) {
     device->set("lines", lines);
     device->set("copies", has_clipboard());
     device->set("log_before", !call.engine().options.log_before.empty());
+    device->set("seconds", call.engine().about.opened);
     return device;
 }
 
@@ -85,6 +88,23 @@ Value beyond_copy_device(Call& call) {
     return set_clipboard(text);
 }
 
+// Whether this program would send statistics, so that it has to ask the player.
+Value beyond_statistics(Call& call) { return call.engine().about.statistics.can; }
+
+Value beyond_statistics_answer(Call& call) {
+    call.engine().about.statistics.answer = call.yes(0);
+    return {};
+}
+
+// beyond_tell(place, name, data): the player has come to a place, or something with this name has happened there. `data` is a struct of
+// numbers and short words.
+Value beyond_tell(Call& call) {
+    StatisticsTalk::Event event{std::string(call.text(0)), call.is_given(1) ? std::string(call.text(1)) : std::string(), {}};
+    if (call.is_given(2) && !write_json(call[2], false, event.data)) return call.fail("the data hold themselves");
+    if (call.engine().about.statistics.can) call.engine().about.statistics.told.push_back(std::move(event));
+    return {};
+}
+
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
     {"beyond_update", 1, 1, beyond_update},
@@ -92,6 +112,9 @@ const Function program_functions[] = {
     {"beyond_place", 2, 2, beyond_place},
     {"beyond_device", 0, 0, beyond_device},
     {"beyond_copy_device", 0, 0, beyond_copy_device},
+    {"beyond_statistics", 0, 0, beyond_statistics},
+    {"beyond_statistics_answer", 1, 1, beyond_statistics_answer},
+    {"beyond_tell", 1, 3, beyond_tell},
 };
 
 }  // namespace

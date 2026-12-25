@@ -6,6 +6,8 @@
 #include <string_view>
 
 #include "system/download.h"
+#include "system/platform.h"
+#include "system/real_files.h"
 
 namespace beyond {
 
@@ -23,6 +25,8 @@ const char* const kHelp =
     "  --window                a window instead of the full screen\n"
     "  --mute                  no sound\n"
     "  --version               say which version this is, and end\n"
+    "  --controllers FILE      no game, but questions about the controller in your hands. The file gets what it says, for a report about one\n"
+    "                          that does not work\n"
     "\n"
     "For tests, steps count from 0 and 60 of them are a second:\n"
     "  --seed N                random numbers begin with N\n"
@@ -32,6 +36,9 @@ const char* const kHelp =
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
     "                          left, right\n"
+    "  --controller KIND       what stands on that controller: nintendo, xbox, xbox360, playstation3, playstation4, playstation5,\n"
+    "                          steamcontroller2015, steamcontroller2026, steamdeck, handheld, joy-cons, switch, or snes for one that\n"
+    "                          has no more than that of the SNES\n"
     "  --touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]\n"
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
@@ -42,6 +49,8 @@ const char* const kHelp =
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
     "  --kinds                 also save as kinds_N.png what everything on these pictures is, each kind in a colour of its own\n"
+    "  --pixels N              so many pixels in a row for one of the game in the smallest quality of the HD-2D view, 1 to 4, and\n"
+    "                          not as many as there is time for\n"
     "  --film FIRST:LAST[:EVERY] FILE\n"
     "                          write the pictures after these steps, or after every few of them, into one file as they are, 4 bytes\n"
     "                          for each pixel: red, green, blue, alpha. FILE - is the standard output\n"
@@ -51,6 +60,8 @@ const char* const kHelp =
     "                          set a variable of every instance of an object at the end of a step\n"
     "  --game FILE             another game file than game.droid\n"
     "  --from ADDRESS          load the original game from there: https, or this computer\n"
+    "  --impatient             the HD-2D view shows no moment for longer than the game has time for, as if somebody pressed a button each\n"
+    "                          time\n"
     "  --fast                  as fast as possible\n"
     "  --hidden                no visible window and no sound\n"
     "  --strict                stop with exit code 3 at the first script error\n"
@@ -161,7 +172,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
     constexpr Switch kSwitches[] = {
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
         {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
-        {"--interpret", &Options::interpret}, {"--help", &Options::help}, {"--version", &Options::version},
+        {"--interpret", &Options::interpret}, {"--impatient", &Options::impatient}, {"--help", &Options::help}, {"--version", &Options::version},
     };
     struct Setting {
         const char* name;
@@ -179,12 +190,17 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
         {"--every", "a number of steps from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.every) && to.every > 0; }},
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
+        {"--controller", "a kind of controller like xbox", [](std::string_view text, Options& to) {
+             to.is_small_controller = text == "snes";
+             return to.is_small_controller || find_kind(std::string(text), to.controller);
+         }},
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
         {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
+        {"--pixels", "a number from 1 to 4", [](std::string_view text, Options& to) { return read_whole(text, to.pixels) && to.pixels >= 1 && to.pixels <= 4; }},
         {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
         {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},
         {"--film-sound", "a file", [](std::string_view text, Options& to) { return read_text(text, to.film.sound); }},
@@ -192,6 +208,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
         {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},
         {"--install", "a file", [](std::string_view text, Options& to) { return read_text(text, to.install); }},
+        {"--controllers", "a file", [](std::string_view text, Options& to) { return read_text(text, to.controllers); }},
     };
 
     for (int i = 1; i < count; i++) {
@@ -226,6 +243,25 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         return false;
     }
     return true;
+}
+
+bool read_options_file(const std::string& path, Options& options, std::string& error) {
+    std::vector<uint8_t> file;
+    read_file(path, file);
+    std::vector<std::string> words = {path};
+    bool inside = false;  // of a word
+    for (const uint8_t letter : file) {
+        if (letter > ' ' && !inside) words.emplace_back();
+        inside = letter > ' ';
+        if (inside) words.back() += static_cast<char>(letter);
+    }
+    std::vector<const char*> arguments;
+    for (const std::string& word : words) {
+        const size_t is = arguments.size() == 1 && word[0] != '-' ? word.find('=') : word.npos;
+        if (is != word.npos) set_environment(word.substr(0, is), word.substr(is + 1));
+        else arguments.push_back(word.c_str());
+    }
+    return read_options(static_cast<int>(arguments.size()), arguments.data(), options, error);
 }
 
 }  // namespace beyond

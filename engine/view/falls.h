@@ -50,7 +50,6 @@ private:
         float length = 0;                 // of the way that the water falls
         double foot = 0;                  // the row in which it lands
         bool tall = false;                // its wall rises from the lower floor
-        bool closed = false;              // there is room for something behind it
     };
     std::vector<FallRow> find_rows(const Fall& fall, bool tall, bool from_meadow) const;
     Model build(const Fall& fall) const;

@@ -38,9 +38,9 @@ void add_coals(Modeller& to, const Dot& from, const Dot& till, double z, double 
 void add_anvil(Modeller& to, const Vector& at, int seed);
 // The half of a turned body that the viewer sees. Nobody sees more of what stands on a shelf.
 void add_half(Modeller& to, const Vector& foot, std::initializer_list<Modeller::Ring> rings, const Modeller::Paint& paint);
-// What people have at home. All stand on `foot`, and `size` is how high they are.
-void add_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour colour, bool has_handle);
-void add_bottle(Modeller& to, const Vector& foot, double size, PaintBox::Colour colour);
-void add_bowl(Modeller& to, const Vector& foot, double radius, PaintBox::Colour colour);
+// What people have at home, the same in every house. All stand on `foot`: a round jug that one lifts by a ring, beer, and the dish that everybody eats.
+void add_ring_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour ring = PaintBox::kRose);
+void add_beer(Modeller& to, const Vector& foot);
+void add_green_dish(Modeller& to, const Vector& foot, double size, const Modeller::Paint& rim);
 
 }  // namespace beyond

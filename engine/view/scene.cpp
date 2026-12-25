@@ -17,7 +17,7 @@ constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the o
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
     : roofs(graphics, rooms), water(graphics, shaders, rooms), graphics_(graphics), shaders_(shaders), rooms_(rooms), bodies_(graphics),
       paints_(graphics), figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
-      shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms), air_(graphics, shaders),
+      shades_(graphics, rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms), air_(graphics, shaders),
       glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
       standing_(graphics, shaders, rooms, air_, doors_, hung_, glows_) {}
 
@@ -32,7 +32,7 @@ void Scene::open(Quality quality) {
     figures_.open(quality);
     shadows_.open(quality, FloorPair::size(atlas));
     light_map_.open(quality, FloorPair::size(atlas));
-    structure_.open(is_full(quality), atlas);
+    structure_.open(quality, atlas);
 }
 
 bool Scene::prepare(const Size& size) {
@@ -90,6 +90,7 @@ void Scene::close() {
     windows_.close();
     distant_view_.close();
     standing_.close();
+    shades_.close();
     shadows_.close();
     light_map_.close();
     mirror_.close();
@@ -148,7 +149,7 @@ int Scene::draw(const Contents& contents) {
     const RoomModel* const his = contents.has_link ? rooms_.room_at(contents.link_x, contents.link_y) : nullptr;
     if (contents.has_link && (contents.lighting.rain() || (his && his->keeps() > 0))) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
-    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, flat_, density,
+    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), flat_, density,
                       static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_};
     // A picture that stays does not keep the light of lightning.
     if (!is_full(quality_)) {
@@ -156,13 +157,11 @@ int Scene::draw(const Contents& contents) {
         plants_.draw(plants_in(contents));
     }
     falls_.update(contents.falls);
-    if (!contents.same_flat) {
-        constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
-        structure_.draw(frame, roofs);
-        structure_.press(atlas, prints_, contents.lighting.rain() ? 1 : kDry);
-    }
+    shades_.begin(false);
+    if (!contents.same_flat) structure_.draw(frame, roofs);
     water.draw();
-    shadows_.draw(frame);
+    constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
+    shadows_.draw(frame, structure_, prints_, contents.lighting.rain() ? 1 : kDry);
     glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
     if (light_map_.canvas()) light_map_.draw(frame, shadows_);
     // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
@@ -195,8 +194,9 @@ int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
     trail_.clear();
     prints_.clear();
     const Density density = density_of(seen, size_);
-    const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, flat_, density,
+    const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), flat_, density,
                       static_cast<float>(time % 100000), 0, 0, false, trail_};
+    shades_.begin(true);
     graphics_.set_target(canvas_);
     stairwell.draw(frame);
     air_.begin(frame, {}, {}, {});
@@ -377,12 +377,11 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             look.put_matter();
             look.put_wind();
             look.put_patterns();
-            put_texture(graphics_, "Prints", structure_.prints(), Graphics::kFiltered);
             put_texture(graphics_, "Shadow", shadows_.canvas(), Graphics::kFiltered);
+            shadows_.put_prints();
             put_texture(graphics_, "Light", light_map_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Mirror", mirror_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Water", water.canvas(), Graphics::kFiltered);
-            put(graphics_, "Fall", {frame.lighting.sun().across, frame.lighting.sun().down});
         }
         begun = true;
         const Atlas::Place place = place_of(pass);
@@ -417,6 +416,8 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     const Roofs::Place roof = roofs.place_of(room);
     look.put_room(light, room.present);
     look.put_ways(room);
+    put(graphics_, "Fall", {light.main.fall.across, light.main.fall.down});
+    shades_.put(room, pass > Relief::kLower);
     put(graphics_, "Roof", {roof.x, roof.y});
     const WallGrowth growth = wall_growth(room.relief.wall_kind);
     put(graphics_, "Growth", {growth.red, growth.green, growth.blue, growth.much});

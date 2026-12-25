@@ -1,11 +1,14 @@
 // How fast the game shows its pictures, and where it is slow: for Options > About and log.txt.
 //
 // While the scripts draw a picture they say which place it shows (beyond_place). One that shows no place is a page, and the time of pages
-// does not count. The program says when each picture has come to the display.
+// does not count. The program says when each picture has come to the display, and what it did until then.
 #pragma once
 
 #include <deque>
+#include <optional>
 #include <string>
+
+#include "library/time_spent.h"
 
 namespace beyond {
 
@@ -22,14 +25,16 @@ public:
         double seconds = 0;      // that it was seen
         double begin = 0;        // seconds until its first picture came. A floor is made in that time. 0 if there was no picture before
         double slowest = 0;      // the longest time from one picture to the next, in seconds
+        std::string why_begin, why_slowest;  // what the program did then (TimeSpent::text)
 
         // Pictures a second in the last stretch, or in less if there is no more, and the longest time between two of them.
         double speed() const;
         double slowest_now() const;
-        // Pictures a second in the slowest stretch.
+        // Pictures a second in the slowest stretch, and in all the time.
         double lowest() const { return lowest_ > 0 ? lowest_ : speed(); }
+        double average() const { return seconds > 0 ? pictures_ / seconds : 0; }
 
-        void add(double passed);
+        void add(double passed, const TimeSpent& spent);
 
     private:
         struct Second {
@@ -37,14 +42,15 @@ public:
             double time = 0, slowest = 0;
         };
         Second last_[kStretch];
+        int pictures_ = 0;
         int at_ = 0, whole_ = 0;  // the second that goes on, and how many are over
         double lowest_ = 0;       // 0 before the first whole stretch
     };
 
     // While a picture is drawn: this is what it shows.
     void show(const std::string& name, bool played);
-    // That picture is on the display now, by any clock that counts seconds.
-    void shown(double now);
+    // That picture is on the display now, by any clock that counts seconds, and that was done since the last one.
+    void shown(double now, const TimeSpent& spent = {});
     // The game stood still, because nobody could see it.
     void interrupt() { last_ = -1; }
 
@@ -56,6 +62,12 @@ public:
     const Place* take_left();
     // How long the game has been played, in seconds.
     double played() const;
+    // Whether the last picture was a page.
+    bool shows_page() const { return !before_; }
+
+    // The same for the statistics, whose places are smaller and have other names: how it went since the last take_stay().
+    const Place& stay() const { return *stay_; }
+    Place take_stay();
 
 private:
     std::deque<Place> places_;       // which never moves them
@@ -65,6 +77,8 @@ private:
     const Place* latest_ = nullptr;
     const Place* left_ = nullptr;
     double last_ = -1;               // when a picture came last
+    std::optional<Place> stay_ = Place("", true);
+    bool stay_begins_ = true;        // it has no picture yet
 };
 
 }  // namespace beyond

@@ -50,6 +50,12 @@ ModelSpace ModelSpace::leaning(const Vector& from, double back) const {
     return laid(from, {0, far, -high}, {0, high, far});
 }
 
+ModelSpace ModelSpace::set(const Vector& from, const Vector& way_right, const Vector& way_down, const Vector& way_out) const {
+    ModelSpace other = laid(from, way_down, way_out);
+    other.right = right * way_right.x + down * way_right.y + out * way_right.z;
+    return other;
+}
+
 Outline oval(const Dot& middle, double wide, double deep, int dots) {
     Outline outline;
     for (int i = 0; i < dots; i++) {
@@ -124,7 +130,7 @@ void Modeller::put(const Edge (&around)[4], const Paint& paint) {
         const double u = boxed ? column : space_.u + space_.right_u * column + space_.down_u * row, v = boxed ? row : space_.v + space_.right_v * column + space_.down_v * row;
         to_.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
                        body_colour(edge.facing.x, edge.facing.y, 255 * light_of(edge, paint), paint.matter | paint.flags), static_cast<float>(u),
-                       static_cast<float>(v + (shows ? 0 : kPlain))});
+                       static_cast<float>(v + (shows ? 0 : kPlain) + space_.moves)});
     }
 }
 
@@ -174,16 +180,19 @@ void Modeller::bend_grid() {
 }
 
 // What is further away first
-void Modeller::put_grid(const Paint& paint) {
+void Modeller::put_grid(const Paint& paint, bool closed) {
     const auto depth = [&](int column, int row) { return depth_of(space_.place(grid(column, row).at)); };
     const bool down = depth(0, 0) + depth(columns_, 0) < depth(0, rows_) + depth(columns_, rows_);
     const bool right = depth(0, 0) + depth(0, rows_) < depth(columns_, 0) + depth(columns_, rows_);
     for (int i = 0; i < rows_; i++) {
         for (int k = 0; k < columns_; k++) {
             const int row = down ? i : rows_ - 1 - i, column = right ? k : columns_ - 1 - k;
-            put({grid(column, row), grid(column + 1, row), grid(column + 1, row + 1), grid(column, row + 1)}, paint);
+            const Edge around[] = {grid(column, row), grid(column + 1, row), grid(column + 1, row + 1), grid(column, row + 1)};
+            if (closed) keep(around);
+            else put(around, paint);
         }
     }
+    if (closed) put_kept(paint, false);
     has_picture_ = false;
 }
 

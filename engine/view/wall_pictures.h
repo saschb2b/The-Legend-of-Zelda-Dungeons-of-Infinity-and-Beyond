@@ -36,6 +36,7 @@ struct WallPicture {
     static constexpr int kFlames = 2;
     static bool has_flame(const WallFrame& frame, int number);
     static Vector flame(const WallFrame& frame, int number);
+    static double flame_height(const WallFrame& frame);
 };
 
 constexpr int kWallPictures = 31;

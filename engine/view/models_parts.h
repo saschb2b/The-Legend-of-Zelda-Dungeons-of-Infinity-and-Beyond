@@ -17,6 +17,8 @@ void add_groove(Modeller& to, const std::vector<Dot>& dots, double z, double wid
 void add_two_rods(Modeller& to, std::initializer_list<Modeller::Knot> left, const Modeller::Paint& paint);
 void add_two_plates(Modeller& to, const Outline& left, const Dot& middle, double from, double until, double round, const Modeller::Paint& paint, double bulge = 0);
 void add_two_balls(Modeller& to, const Vector& left, const Vector& size, const Modeller::Paint& paint);
+// What is turned around a line that goes to the east or to the west, from its beginning on. Each ring is so far along it.
+void add_level_turned(Modeller& to, const Vector& from, bool is_east, const std::vector<Modeller::Ring>& rings, const Modeller::Paint& paint);
 
 // A chair of gold with an eight-sided seat between two arms. Its back is what the kinds differ in.
 struct ThroneTones {

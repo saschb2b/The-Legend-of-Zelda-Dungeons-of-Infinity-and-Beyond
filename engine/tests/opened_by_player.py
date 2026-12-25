@@ -33,8 +33,13 @@ def check(good, what):
 
 class Player:
     def __init__(self, by, program, pack, server, folder):
-        self.by, self.program, self.pack, self.folder = by, program, pack, folder
+        self.by, self.program, self.pack = by, program, pack
+        self.lies_in(folder)
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
+
+    def lies_in(self, folder, given=True):
+        """The folder of the app. If it is not given, the program has to find it by itself."""
+        self.folder, self.given = folder, given
         self.port, self.log, self.log_before = (folder / name for name in ('zeldadoi.port', 'log.txt', 'log-before.txt'))
 
     def open(self, what, address, steps, *presses, code=0, alone=True):
@@ -43,7 +48,7 @@ class Player:
         by = self.by
         if by:  # the environment of this computer does not reach another one
             by = [*by[:-1], 'env', *(f'{name}={value}' for name, value in self.settings.items() if os.environ.get(name) != value), by[-1]]
-        command = [*by, str(self.program), '--data', str(self.folder), '--from', address, '--hidden', '--screen', '320x240', '--steps', str(steps)]
+        command = [*by, str(self.program), *(['--data', str(self.folder)] if self.given else []), '--from', address, '--hidden', '--screen', '320x240', '--steps', str(steps)]
         if self.pack:
             command += ['--additions', str(self.pack)]
         if presses:
@@ -65,20 +70,75 @@ class Player:
         return (self.folder / 'savedata').is_dir()  # the game makes it when it begins
 
 
+def goes_on_from_beta(one, home):
+    """3.0.0-beta.1 had another name for the folder in the system's place. The next version renames it. This goes away with 3.0.0."""
+    what, given = 'somebody who has played 3.0.0-beta.1', one.folder
+    options = 'savedata/options.ini'
+    home.mkdir()
+    given.rename(home / 'beyond')
+    (home / 'beyond' / options).write_text('[Display]\nFullScreen="0"\n[Audio]\nVibration="3"\n')
+    one.settings['XDG_DATA_HOME'] = str(home)
+    one.lies_in(home / 'dungeons-of-infinity-and-beyond', given=False)
+    before = (home / 'beyond' / 'log.txt').read_text()
+    for start, words in enumerate(('has got its new name', '')):
+        said = one.open(what, 'https://localhost:1/zip', 120)
+        check(('3.0.0-beta.1' in said) == (start == 0) and words in said, f'{what}: it said:\n{said}')
+        check([file.name for file in home.iterdir()] == [one.folder.name], f'{what}: these are there: {[*home.iterdir()]}')
+        check('Vibration="3' in (one.folder / options).read_text(), f'{what}: the options are gone')
+        check(start == 1 or one.log_before.read_text() == before, f'{what}: the last log of the beta is gone')
+    one.folder.rename(given)
+    one.lies_in(given)
+
+
+class Apps:
+    """What Windows lists as installed: an entry as the one of our Setup, for a copy in this folder."""
+
+    PLACE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Dungeons of Infinity and Beyond'
+
+    def __init__(self, one):
+        self.one = one
+
+    def does(self, *words):
+        return subprocess.run([*self.one.by, 'reg', *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120).stdout
+
+    def enter(self, folder):
+        for name, value in (('InstallLocation', 'Z:' + str(folder).replace('/', '\\')), ('DisplayVersion', '0.0.1')):  # Wine's drive with everything
+            self.does('add', self.PLACE, '/f', '/v', name, '/t', 'REG_SZ', '/d', value)
+
+    def version(self):
+        return self.does('query', self.PLACE, '/v', 'DisplayVersion').split('REG_SZ')[-1].strip()
+
+    def forget(self):
+        self.does('delete', self.PLACE, '/f')
+
+
 def updates_itself(one, server):
     """In the title A leads to the menu, X there to the page of the updates, and A installs the new version. That begins by itself, with the
-    same options for the program, so with the same presses too. But then the server does not know any versions any more."""
+    same options for the program, so with the same presses too. But then the server does not know any versions any more. On Linux it is an AppImage
+    with a name that the player has given it, in a folder with the game."""
     what, windows = 'a new version', one.program.suffix == '.exe'
-    old = one.program.read_bytes()
-    one.program = one.folder / one.program.name
+    if windows:
+        old, name = one.program.read_bytes(), one.program.name
+    else:  # what the runtime at its beginning does, as far as the program in it hears of that
+        old, name = f'#!/bin/sh\nAPPIMAGE=$(readlink -f "$0") APPDIR="{one.program.parent}" exec "{one.program}" "$@"\n#'.encode(), 'My game.AppImage'
+        one.lies_in(one.folder, given=False)
+    one.program = one.folder / name
     one.program.write_bytes(old)
     one.program.chmod(0o755)
     new = old + b'new'
-    with zipfile.ZipFile(server.folder / 'new.zip', 'w', zipfile.ZIP_DEFLATED) as file:
-        file.writestr('Dungeons of Infinity and Beyond' + one.program.suffix, new)
-    package = (server.folder / 'new.zip').read_bytes()
-    file = {'name': f'Dungeons-of-Infinity-and-Beyond-{"Windows" if windows else "Linux"}.zip', 'state': 'uploaded', 'size': len(package),
-            'digest': 'sha256:' + hashlib.sha256(package).hexdigest(), 'browser_download_url': f'{server.addresses["https"]}/new.zip'}
+    if windows:
+        with zipfile.ZipFile(server.folder / 'new', 'w', zipfile.ZIP_DEFLATED) as file:
+            file.writestr('Dungeons of Infinity and Beyond.exe', new)
+        apps = Apps(one)
+        apps.enter(one.folder.parent / 'another copy')
+        one.open('a copy beside the installed one', 'https://localhost:1/zip', 60)
+        check(apps.version() == '0.0.1', f'a copy beside the installed one: under Apps stands {apps.version()}')
+        apps.enter(one.folder)
+    else:
+        (server.folder / 'new').write_bytes(new)
+    package = (server.folder / 'new').read_bytes()
+    file = {'name': f'Dungeons-of-Infinity-and-Beyond-{"Windows.zip" if windows else "Linux.AppImage"}', 'state': 'uploaded', 'size': len(package),
+            'digest': 'sha256:' + hashlib.sha256(package).hexdigest(), 'browser_download_url': f'{server.addresses["https"]}/new'}
     versions = server.folder / 'versions'
     versions.write_text(json.dumps([{'tag_name': 'v99.0.0', 'body': '- News', 'assets': [file]}]))
     one.settings['BEYOND_RELEASES'] = f'{server.addresses["https"]}/versions'
@@ -86,7 +146,7 @@ def updates_itself(one, server):
     options.write_text('[Display]\nFullScreen="0"\n[Audio]\nVibration="3"\n')
 
     def forget():
-        while not any(address.endswith('/new.zip') for address, _, _ in server.asked):
+        while not any(address.endswith('/new') for address, _, _ in server.asked):
             time.sleep(0.05)
         versions.unlink()
     threading.Thread(target=forget, daemon=True).start()
@@ -98,6 +158,11 @@ def updates_itself(one, server):
     check(said.count('Dungeons of Infinity and Beyond ') == 2 + windows, f'{what}: it did not start again. It said:\n{said}')
     check(one.program.read_bytes() == new, f'{what}: another program is there')
     check('Vibration="3' in options.read_text(), f'{what}: the options are gone: {options.read_text()}')
+    if windows:
+        check(f' {apps.version()}, ' in one.log.read_text().splitlines()[0], f'{what}: under Apps stands {apps.version()}')
+        apps.forget()
+    else:
+        check(str(one.program).replace(str(Path.home()), '~') in one.log.read_text().splitlines()[1], f'{what}: log.txt does not name the AppImage')
     names = sorted(file.name for file in one.folder.iterdir())
     known = [one.program.name, 'data_d.cache', 'data_r.cache', 'log-before.txt', 'log.txt', 'savedata', 'zeldadoi.port']
     check(names == sorted(known), f'{what}: these are there: {names}')
@@ -162,6 +227,9 @@ def main():
             said = one.open('a damaged game', f'{https}/zip', 420)
             check('is damaged and has to be loaded again' in said, 'a damaged game: it is not noticed')
             check(one.port.read_bytes() == game, 'a damaged game: the right one did not come')
+
+            if not by and sys.platform == 'linux':
+                goes_on_from_beta(one, root / 'home')
 
             two = Player(by, program, pack, server, root / 'two')
             two.open('nobody is there, then A, then B', nobody, 1200, (A, 700))

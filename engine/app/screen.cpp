@@ -131,7 +131,7 @@ Pixels Screen::read() {
     pixels.rgba.resize(row * rows);
     gl_.BindFramebuffer(gl::kFramebuffer, turned_ ? framebuffer_ : window_framebuffer_);
     gl_.PixelStorei(gl::kPackAlignment, 1);
-    gl_.ReadPixels(0, 0, pixels.width, pixels.height, gl::kRgba, gl::kByte, pixels.rgba.data());
+    gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
     // OpenGL begins at the bottom. The display does not know transparency.
     for (size_t y = 0; y < rows / 2; y++) {
         const auto upper = pixels.rgba.begin() + static_cast<std::ptrdiff_t>(y * row);

@@ -4,35 +4,32 @@
 #macro NovaVerb_Back "nova_back"
 
 // Whose buttons the hints show: those of the device in use. The input library begins with the keyboard, also on a phone, whose buttons
-// are a gamepad for it
-function NovaProfile() { return NovaTouch_There() ? "gamepad" : undefined; }
+// are a gamepad for it, on handhelds and consoles, which have none, and for somebody who starts the game with a controller in the hand. So the
+// program says whether it is a gamepad's turn (NovaPad_Expected, library/controllers.cpp)
+function NovaProfile() { return NovaTouch_There() || NovaPad_Expected() ? "gamepad" : undefined; }
 
 function NovaBinding(verb, profile = NovaProfile()) {
     var binding = input_binding_get(verb, 0, 0, profile);
     if (binding.__type == undefined) binding = input_binding_get(verb, 0, 1, profile);
-    return binding;
+    return NovaBinding_Here(verb, binding);
 }
 
-function NovaGlyph(binding) {
-    if (binding.__type != "gamepad button" && binding.__type != "gamepad axis") return -1;
-    var value = binding.__value;
-    if (value == gp_face1) return 1;
-    if (value == gp_face2) return 0;
-    if (value >= gp_face3 && value <= gp_shoulderrb) return value - gp_face1;
-    if (value == gp_select) return 8;
-    if (value == gp_start) return 23;
-    if (value == gp_stickl) return 9;
-    if (value == gp_stickr) return 10;
-    if (value >= gp_padu && value <= gp_padr) return 11 + value - gp_padu;
-    if (value >= gp_axislh && value <= gp_axisrv) return 15 + (value - gp_axislh) * 2 + (binding.__axis_negative ? 0 : 1);
-    return -1;
+// Status is a click on the right stick. Small controllers have none, and neither have many handhelds: there ZL opens it, unless the player has chosen
+// another button for it or has put something else on that one
+function NovaBinding_Here(verb, binding) {
+    if (verb != "hud" || !NovaPad_Is(binding, gp_stickr) || NovaPad_Has(gp_stickr) || !NovaPad_Has(gp_shoulderlb) || NovaRemap_Takes(gp_shoulderlb)) return binding;
+    return input_binding_gamepad_button(gp_shoulderlb);
+}
+
+// The input library only knows the button that the player has chosen, not the one that stands in for it
+function NovaStatusPressed() {
+    if (input_check_pressed("hud")) return true;
+    var chosen = input_binding_get("hud", 0, 0, "gamepad");
+    return NovaPad_Is(chosen, gp_stickr) && NovaPad_Is(NovaBinding_Here("hud", chosen), gp_shoulderlb) && NovaPad_Pressed(gp_shoulderlb);
 }
 
 function NovaKeyLabel(binding) {
     if (binding.__type == undefined) return "UNBOUND";
-    if (binding.__type == "gamepad button" && binding.__value == gp_face1) return "B";
-    if (binding.__type == "gamepad button" && binding.__value == gp_face2) return "A";
-    if (binding.__type == "gamepad button" && binding.__value == gp_start) return "START";
     if (binding.__type == "key") {
         switch (binding.__value) {
             case vk_control: case 162: case 163: return "CTRL";
@@ -67,7 +64,7 @@ function NovaKeyWidth(binding) {
 function NovaPromptParts(binding, label, px, scale_x, size, gap = undefined) {
     var spacing = gap == undefined ? size / 4 : gap * scale_x;
     var text_width = string_width(label) * scale_x;
-    var icon_width = NovaGlyph(binding) >= 0 ? size : NovaKeyWidth(binding) * scale_x;
+    var icon_width = NovaGlyph(binding) >= 0 ? NovaUI_GlyphWidth(binding, size) : NovaKeyWidth(binding) * scale_x;
     return {text_x: px, icon_x: px + (label == "" ? 0 : text_width + spacing), icon_width: icon_width,
         width: icon_width + (label == "" ? 0 : text_width + spacing)};
 }
@@ -87,14 +84,16 @@ function NovaPromptLabelDraw(label, px, py, scale_x, scale_y) {
     }
 }
 
-function NovaPromptDraw(binding, label, px, py, scale_x, scale_y, size, gap = undefined) {
+function NovaPromptDraw(binding, label, px, py, scale_x, scale_y, size, gap = undefined, pressed = undefined) {
     var parts = NovaPromptParts(binding, label, px, scale_x, size, gap);
     NovaPromptLabelDraw(label, parts.text_x, py, scale_x, scale_y);
     var frame = NovaGlyph(binding);
     var icon_x = parts.icon_x;
     draw_set_color(c_white);
-    if (frame >= 0) draw_sprite_stretched(sNovaButtons, frame, icon_x, py - size / 2, size, size);
-    else {
+    if (frame >= 0) {
+        var extent = size * NovaUI_GlyphScale(frame);
+        NovaUI_DrawGlyph(frame, icon_x + (parts.icon_width - extent) / 2, py - extent / 2, extent, c_white, draw_get_alpha(), pressed);
+    } else {
         var key_label = NovaKeyLabel(binding);
         draw_set_color(c_black);
         draw_rectangle(icon_x, py - 6 * scale_y, icon_x + parts.icon_width, py + 6 * scale_y, false);
@@ -108,26 +107,20 @@ function NovaPromptDraw(binding, label, px, py, scale_x, scale_y, size, gap = un
     draw_set_valign(fa_top);
 }
 
-function NovaHintWidth(prompt, label, sx, size) {
-    var width = NovaPromptWidth(prompt.binding, label, sx, size);
-    if (variable_struct_exists(prompt, "binding2")) width += size / 6 + NovaPromptWidth(prompt.binding2, "", sx, size);
-    return width;
-}
-
 function NovaHintRow(prompts, right, py, sx, sy, size, gap, available) {
     var total = max(0, array_length(prompts) - 1) * gap;
     for (var i = 0; i < array_length(prompts); i++) {
         var prompt = prompts[i];
         var reserve = variable_struct_exists(prompt, "reserve") ? prompt.reserve : prompt.label;
-        total += NovaHintWidth(prompt, reserve, sx, size);
+        total += NovaPromptWidth(prompt.binding, reserve, sx, size);
     }
     var fit = min(1, available / max(1, total));
     var cursor = right;
     for (var i = array_length(prompts) - 1; i >= 0; i--) {
         var prompt = prompts[i];
         var reserve = variable_struct_exists(prompt, "reserve") ? prompt.reserve : prompt.label;
-        var width = NovaHintWidth(prompt, prompt.label, sx * fit, size * fit);
-        var reserved_width = NovaHintWidth(prompt, reserve, sx * fit, size * fit);
+        var width = NovaPromptWidth(prompt.binding, prompt.label, sx * fit, size * fit);
+        var reserved_width = NovaPromptWidth(prompt.binding, reserve, sx * fit, size * fit);
         prompt.x = cursor - width;
         prompt.y = py;
         prompt.width = width;
@@ -144,13 +137,9 @@ function NovaHintRow(prompts, right, py, sx, sy, size, gap, available) {
 function NovaHintDraw(prompt) {
     if (variable_struct_exists(prompt, "visible") && !prompt.visible) return;
     NovaPromptDraw(prompt.binding, prompt.label, prompt.x, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
-    if (variable_struct_exists(prompt, "binding2")) {
-        var width = NovaPromptWidth(prompt.binding, prompt.label, prompt.scale_x, prompt.size);
-        NovaPromptDraw(prompt.binding2, "", prompt.x + width + prompt.size / 6, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
-    }
 }
 
-// Menus show the D-pad for left and right, because the pictures of stick directions are hard to tell apart
+// Machines show the D-pad, because the pictures of stick directions are hard to tell apart
 function NovaDirectionBinding(verb) {
     var alternate = input_binding_get(verb, 0, 1, NovaProfile());
     if (alternate.__type == "gamepad button" && alternate.__value >= gp_padu && alternate.__value <= gp_padr) return alternate;

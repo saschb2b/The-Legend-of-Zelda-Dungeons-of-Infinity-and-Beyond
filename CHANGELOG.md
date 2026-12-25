@@ -6,6 +6,135 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.2 (2026-12-25)
+
+Shadows, sunlight and waterfalls are made anew, everything that hangs on a wall or stands in a dungeon has a body, and every controller works from the first press. Hints are one word long, a saved adventure can no longer be lost, and weak handhelds keep up better. This is the second pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.2.md) has pictures and says what is not in it yet, and [Playing a pre-release](docs/releases/pre-releases.md) how to get it, this one time by hand.
+
+### Highlights
+
+- **Shadows say where everything is.** Whoever and whatever stands throws one, in one place they all fall the same way, away from its
+  sun, its window or its fire, and who steps into the shade gets darker with it. What flies, jumps or is thrown has a dark mark on the
+  floor right below it: there it will come down.
+- **The village lies in one sun, and its square looks the way you know it.** It is as bright at the edges as in the middle, and the cliffs that turn
+  away from the sun are warm instead of grey. The weathercock is one body of copper that bows its head again, with feathers in rows and a mint
+  wind wheel that turns with the gusts. The gate is mint with slanting shoulders and shells, and the front of the golden shop is dark, with golden
+  columns and violet curtains.
+- **Waterfalls fall.** They looked like syrup in the new view. Now wave after wave leaves the edge, gets faster and bursts into foam at the foot,
+  and behind the clear water you see wet dark rock. On rivers and pools the light lies in fine short strokes, as blue or as green as the water.
+- **More of the dungeon stands in the room.** Medusa's face, the cannons, the statues with an eye that goes around, the posts of the last gate
+  and the carts of the mines were still flat drawings in the new view. The masks of the ruins look out of their niches with slanting eyes, as in
+  the original, skulls have their drawn shapes, and roots have bark.
+- **Every controller works from the first press, by the letters that stand on it.** A acts and confirms, B swings the sword and goes back, X uses
+  the item and Y opens the map, on controllers for the Switch, the Xbox, the PlayStation, by Valve, 8BitDo and others. On a PlayStation's it is
+  cross, circle, square and triangle. The hints show the buttons of the controller in your hands, and `Options > Controls` draws it. If you like
+  the places of the SNES better than the letters, choose them there.
+- **The Steam Controller of 2026 works on Linux without Steam**, by Bluetooth: its buttons, its cross, both sticks and its rumble. The two pads and the
+  buttons on its back have no use in the game yet. With its cable, with its receiver, and on Windows and macOS the game reads it in the same way, but
+  nobody has tried that with a real one yet. Tell us how it goes.
+- **A hint is one word and its button,** in the same corner of the game and of every page, and it goes when you know it: the word at a thing,
+  "Status" in the corner and the button below your item leave after you have used them twice, and come back when you stand still for a moment.
+  There is no hint for a button that your device doesn't have, and "Status" can no longer be taken for the button R.
+- **Tap what you see, or click on it.** Rows, tabs, bars, cards, letters and the hints in the corner listen to a finger and to the mouse, on every
+  page from the first menu to the pause menu, the bag and the map. The buttons on the glass and on a controller go on working beside it.
+- **Link no longer walks over or through what is on the walls.** Pillars, lights, doors and banners reached into the room in the new view: in the south he stood on them, at the sides he went through the feet of the pillars. Now they are in their wall, as in the flat view, and everywhere he can walk there is floor.
+- **An adventure can no longer be lost while it is saved,** neither by an empty battery nor by a phone that closes the game in that moment. A file
+  of saves that is damaged, cut off or from another version no longer ends the game either. What can be read of a player stays.
+- **Weak handhelds keep up better.** Where a device is too slow for the new view, the rooms are drawn with fewer pixels, all by themselves.
+  Link, the enemies, hearts and all writing stay as sharp as they were. Dark rooms with many lamps need much less work.
+- **Every system has the file that is usual there.** On Windows a Setup installs the game without a question and puts it into the start menu. A
+  Mac gets a disk image, Linux and the Steam Deck one AppImage that is the whole game, and on a handheld it is a port like any other. For a USB
+  stick there is still a ZIP for Windows.
+- **A file for the Nintendo Switch.** It is for consoles that open homebrew, and so far it has only been tried in an emulator. If you play it on
+  a console, [tell us how it went](docs/releases/pre-releases.md#if-something-is-wrong).
+- **The game asks once whether it may send anonymous statistics.** They tell us on which devices it runs well, how far adventures get and what
+  ends them. **What is sent** shows all of it: never a name, an ID, your saves or the model of your device. Without a Yes nothing leaves your
+  device, and you can change your mind in Options > Game.
+
+### Rebel Village and its arcade
+
+- **The neon tubes stand around the arcade's door,** and what is said beside a machine no longer covers its screen.
+
+### Looks and sound
+
+- **The look of 25 December can be switched off.** On that day the original puts snow globes in place of pots, parcels in place of chests and a red
+  cap on Link's head. If you like it better as on every other day, switch Seasonal look off under Options > Game.
+- **There is time to look at the stairs and at the night in the tent.** In the new view you see Link on his way down for a second and a half, and
+  the night by his fire lasts for two. Any button goes on at once, and your game is saved before.
+
+### Title, menus, map and status
+
+- **A long curse stays inside its box in the pause menu,** and the pause menu and the bag say how much is left to do: "Collect 40 rupees (12 left)".
+- **The frame rate can stand in the corner of the picture.** `Options > Display > Frame rate` shows how many pictures a second you get.
+  *Details* adds the longest wait for one of them, the last two seconds as a line, and the quality that is drawn. It is off until you switch it on.
+- **The charger for rods says which button charges the rod** as long as there is room in it, and the hint at a dead explorer reads "Search" instead of "Talk".
+- **A price tag goes over Link's head** when he stands right in front of it.
+
+### Controls, touch and vibration
+
+- **Going up or down in a menu no longer changes a setting by accident.** If your thumb touches two sides of the cross, or the stick comes past a
+  side on its way, only up or down counts. A clear press to the side changes the setting as before. In the inventory and other fields one press
+  is one step, never two.
+- **A keyboard that Linux takes for a controller no longer counts as one**, as on the Framework Laptop 16. The game took it for yours.
+- **`Options > About` names your controller**, and `log.txt` says which ones came and went and what the game makes of them. If one does not work,
+  send us that.
+- **B says no.** On every page B goes back, and now it also declines every question, as Alt and Escape do on a keyboard: "No" or "Cancel".
+  Until now it said yes to the people, at the Save Tent and at the drinks machine, so a stranger got all your magic from a hero who wanted to
+  walk away.
+- **ZL opens Status where there is no stick to press**, as on many handhelds and small controllers. The hints show it, `Options > Controls` draws
+  your controller without sticks, and you can still choose another button there.
+- **If your system does not let the game read your new Steam Controller**, the first menu and `Options > Controls` say what helps: to start the game from Steam. The game puts
+  itself into Steam's library if you like.
+- **The older Steam Controller**, of 2015, should no longer lose its buttons on Linux while Steam runs beside the game. We have none to try it.
+- **Old controllers that nobody knows** have SELECT and START where they belong if they have ten buttons.
+- **A stick moves the hero however slowly you push it**, also with the first push on a controller that you have just connected or taken up. Until
+  now he sometimes stood still until you let go of it once.
+
+### Handhelds, PCs, phones and the browser
+
+- **A slow memory card holds nothing up any more.** The game stood still until the card had written every small file, when the menu opened, when an
+  adventure began and with each change of an option. Now it waits only while your adventure is saved, and once instead of up to eight times.
+- **Nothing stands still any more once the title is there.** The game stopped for a moment again and again in its first minutes, for example when the bag was opened. What takes long is made before the title now, behind the small light. That can take some seconds at the first start and is short from then on.
+- **The quality that suits your device is found at the start.** Some fast computers were taken for slow ones, because their graphics chip was still asleep.
+  If you choose another quality in the options the game waits until it is there.
+- **Rooms over lava are as sharp as all others.** The shimmer of the heat made them coarser in a large window. It also needs less time now.
+
+### Installing and updates
+
+- **In the browser the game has one address,** the one behind **Play in browser** on the home page. The address of the first pre-release leads
+  there, too, and your saves come along.
+- **Load this version by hand once.** The files have other names than those of the first pre-release, so it does not tell you about this one.
+  On Android install the app over the one you have, on a handheld unpack the ZIP into `ports` as if for the first time, and on a PC or a Mac
+  take the new file. Your saves come along, and from here on **Updates** finds the next one again.
+- **The game's own folder has the name of the game.** On a PC it was called `beyond`. The first start gives it the new name, with everything
+  that lies in it.
+- **What is new reads more easily.** Under **Updates** each part of it has a line behind its name, and no heading is left alone at the end of
+  a page.
+
+### Fixes
+
+- **The bars beside the picture glow softly.** On upright phones and in wide windows a flame at the edge of the picture threw a hard beam into
+  them.
+- **The soft dark behind the words at the top and beside the picture is whole.** On large screens and with some graphics chips, such as those by
+  AMD, a slanted line cut it off.
+- **Enemies that fly burn in the air.** In the HD-2D view the flames of Keese, Poes and Baris stood behind them, so they were red with hardly
+  any fire.
+- **No adventure ends for want of a candle.** Some doors open only when all torches of the room burn. Whoever had dropped the candle and
+  taken the stairs could never open them. Now there is a switch on the floor of such a room.
+- **Locked doors show their keyhole again,** and shutters their eye. In the new view one could hardly see them.
+- **Dark rooms are dark up to the last stone.** The tops of walls over a door and the stairs behind an exit shone in some of them.
+- **Lamps over the low walls around a deeper floor have their flames again.** Some of them were dark.
+- **In the quality Low you see what happens to every enemy.** Where more than a few were frozen or beaten at once, some of them did not show it.
+- **Lamps stay as bright as they are in a fight.** When many enemies ended at once, a room could lose some of its light for a moment.
+- **Whoever is turned to stone is grey, also beside a torch,** and a block of ice is as dark as its room instead of shining in it.
+- **A switch under a pot can be seen again.** In the new view the slab on which the pot stands hid it, and one only found it by stepping onto it.
+  Now it is a copper knob that goes down under your foot.
+- **The next part of the village is there at once.** For a moment some of its fields and cliffs were black while the picture went there.
+- **Hidden rupees are hidden again.** In the village two of them looked out from behind their hiding places.
+- **The green pool in the dark of the mines is seen to its end.** Away from its waterfall it was lost in the black.
+- **The roof of leaves is closed in every quality.** In the two lighter ones there were black stripes between its leaves.
+- **Nine spelling mistakes in what people say are gone,** from the barkeeper's first question to the prisoner's curses.
+- **The pause menu calls it "starting gear", too,** and the help of "Infinite hearts" says what it does: you lose none.
+
 ## 3.0.0-beta.1 (2026-12-25)
 
 The HD-2D view is here: every room has depth, light and weather, and the pixel figures of the game walk through it. The game is version 1.2.1 of the original now and runs on an engine of our own, the same on handhelds, PCs, phones and in the browser. This is a pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.1.md) has pictures and says what is not in it yet, and [Playing a pre-release](docs/releases/pre-releases.md) what to open and what happens to your saves.

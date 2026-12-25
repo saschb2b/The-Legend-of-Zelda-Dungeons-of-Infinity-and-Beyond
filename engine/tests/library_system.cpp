@@ -79,6 +79,7 @@ void try_controllers(TestEngine& test) {
     check_value(test.call("gamepad_is_connected", {1}), 0, "a slot without a controller");
     check_value(test.call("gamepad_is_connected", {-1}), 0, "a slot that does not exist");
     check_value(test.call("gamepad_get_description", {0}), "Script", "the name of a controller");
+    check_value(test.call("NovaPad_Has", {Controllers::kRightStick}), true, "its right stick can be pressed");
     constexpr int kSouth = Controllers::kFirstButton, kUp = Controllers::kFirstButton + 12;
     const auto look = [&](int step, int down, int pressed, int released) {
         test.input.begin_step(step);
@@ -89,7 +90,19 @@ void try_controllers(TestEngine& test) {
         check_value(test.call("gamepad_button_check", {0, kUp}), 0, "another button" + when);
     };
     look(0, 0, 0, 0);
+    check_value(test.call("NovaPad_Expected"), true, "a controller is there from the start, so the prompts show its buttons");
     look(1, 1, 1, 0);
+    check_value(test.call("NovaPad_Kind"), static_cast<int>(ControllerKind::kNintendo), "the scripted one has Nintendo's letters");
+    check_value(test.call("NovaPad_Place", {kSouth}), int{kLowerButton}, "B lies below on it");
+    check_value(test.call("NovaPad_Place", {kSouth + 2}), int{kUpperButton}, "and X above");
+    test.call("NovaPad_Choose", {static_cast<int>(ControllerFamily::kXbox), false});
+    check_value(test.call("NovaPad_Kind"), static_cast<int>(ControllerKind::kXbox), "the player says that it is an Xbox controller");
+    check_value(test.call("NovaPad_Place", {kSouth}), int{kRightButton}, "then B lies at the right");
+    test.call("NovaPad_Choose", {static_cast<int>(ControllerFamily::kAutomatic), true});
+    check_value(test.call("NovaPad_Place", {kSouth + 2}), int{kLeftButton}, "by the places the third one lies at the left");
+    test.call("NovaPad_Choose", {0, false});
+    check_value(test.call("NovaPad_Locked"), 0, "nothing is locked");
+    check_value(test.call("NovaPad_Former"), static_cast<int>(Controllers::Former::kPlaces), "on a computer they went by the places");
     look(2, 1, 0, 0);
     look(3, 0, 0, 1);
     look(4, 0, 0, 0);
@@ -103,7 +116,7 @@ void try_controllers(TestEngine& test) {
         check(test.call(name, {0}).holds_real(), std::string(name) + " gives a number");
         check_value(test.call(name, {5}), 0, std::string(name) + " of a slot without a controller");
     }
-    check(test.call("gamepad_get_guid", {5}).text() != nullptr, "gamepad_get_guid gives a text");
+    check_value(test.call("gamepad_get_guid", {0}), "none", "a script does not learn the id of a controller");
     check(test.call("gamepad_get_mapping", {5}).text() != nullptr, "gamepad_get_mapping gives a text");
     check_value(test.call("gamepad_hat_value", {0, 0}), 0, "a hat");
 }
@@ -150,6 +163,10 @@ void try_keys_and_pointer(TestEngine& test) {
     test.input.add_fingers({{1, 1170, 540, 2}});
     test.input.begin_step(1);
     check_value(test.call("NovaTouch_Tapped"), true, "a finger beside the buttons");
+    const double x = 1170 - test.input.touch.game().x, y = 540 - test.input.touch.game().y;
+    check_value(test.call("NovaTap_Take", {x + 1, y, 100, 100}), -1, "a thing beside it");
+    check_value(test.call("NovaTap_Take", {x - 50, y, 100, 1}), 0.5, "NovaTap_Take says where on a thing it is");
+    check_value(test.call("NovaTap_Take", {x - 50, y, 100, 1}), -1, "and only once");
     test.input.add_fingers({});
     test.input.begin_step(2);
     check_value(test.call("NovaTouch_Tapped"), false, "it comes in one step only");
@@ -210,6 +227,18 @@ void try_system(TestEngine& test) {
     test.call("show_error", {"an error that ends the game", true});
     check(test.engine->world.ended(), "show_error ends the game");
     test.call("gamepad_is_connected", {"text"}, true);
+}
+
+// What there is for the corner of the picture.
+void try_frame_rate(TestEngine& test) {
+    FrameRate& rate = test.engine->about.frame_rate;
+    check_value(test.call("beyond_frame_rate"), -1, "nobody knows how many pictures there are");
+    for (int picture = 0; picture <= 100; picture++) rate.shown(1 + picture / 50.0, 0.025);
+    check_value(test.call("beyond_frame_rate"), 50, "pictures in the last second");
+    const double longest = test.call("beyond_longest_frame").real();
+    check(longest > 19.99 && longest < 20.01, "the longest time between two, in milliseconds: " + std::to_string(longest));
+    check_value(test.call("beyond_looks"), "", "no place is drawn");
+    test.call("beyond_over", {Value()});
 }
 
 // What Options > About says about the device, and what a player can send us.
@@ -298,6 +327,7 @@ int main(int count, char** arguments) {
     try_controllers(test);
     try_keys_and_pointer(test);
     try_window(test);
+    try_frame_rate(test);
     try_device(test, arguments[2]);
     try_system(test);
     test.input.stop();

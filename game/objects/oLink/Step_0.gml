@@ -210,7 +210,10 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 	if(ItemHolding == noone){
 		if(Action[ActionKey.Sword] && global.Inventory.ItemData[ItemClass.Sword].Index != -1) UpdateState(LinkState.Sword);
 
-		else if(Action[ActionKey.Item] && !InDoor_Full) Inventory_UseItem(Inventory_EquipedSlot, false);
+		else if(Action[ActionKey.Item] && !InDoor_Full){
+			if(Inventory_ItemIsEquiped) NovaKnown_Count("ITEM", "item");
+			Inventory_UseItem(Inventory_EquipedSlot, false);
+		}
 
 	}
 
@@ -232,7 +235,10 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 	if(_CanPutDownObj && Action[ActionKey.Sword]){
 		UpdateState(LinkState.PutDown);
-	}else if(Action[ActionKey.Interact]) Interact();
+	}else if(Action[ActionKey.Interact]){
+		NovaKnown_CountAction();
+		Interact();
+	}
 
 }
 

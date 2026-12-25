@@ -76,14 +76,17 @@ def gallery(floors, out=None, quality=3, seed=6, size='1280x960', clear=False, h
         done = played(folder, start + commands, shots[-1] + 2, quality, seed, size, shots, ['--kinds'] if kinds else (), tree)
         for old in [*out.glob(f'{number}-*.png'), *out.glob(f'kinds/{number}-*.png'), *out.glob(f'sheet-{number}-*.png')]:
             old.unlink()
-        there = [room for room in rooms if (folder / f'shot_{shots[room]}.png').exists()]
+        # Some floors have a room that was never built. The stage does not enter it, so its picture shows the one before.
+        never = {int(room) for room in re.findall(r'no free floor in room (\d+)', done.stdout)}
+        there = [room for room in rooms if room not in never and (folder / f'shot_{shots[room]}.png').exists()]
         for room in there:
             (folder / f'shot_{shots[room]}.png').replace(out / f'{number}-{room}.png')
             if kinds:
                 (folder / f'kinds_{shots[room]}.png').replace(out / f'kinds/{number}-{room}.png')
         for first in range(0, len(there), 12):
             sheet([f'{number}-{room}' for room in there[first:first + 12]], out, against, out / f'sheet-{number}-{first // 12}.png')
-        return [f'floor {number}: {len(there)} of {len(rooms)} rooms' + (f', exit {done.returncode}' if done.returncode else ''), *errors(done.stdout)[:3]]
+        wrong = [line for line in errors(done.stdout) if 'no free floor in room' not in line]
+        return [f'floor {number}: {len(there)} of {len(rooms) - len(never)} rooms' + (f', exit {done.returncode}' if done.returncode else ''), *wrong[:3]]
 
     return [line for told in everywhere(floor, floors or FLOORS) for line in told]
 

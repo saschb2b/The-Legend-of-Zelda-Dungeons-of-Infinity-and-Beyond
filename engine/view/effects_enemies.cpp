@@ -10,7 +10,7 @@ namespace beyond {
 namespace {
 
 // What they do, as the game counts it.
-enum Doing { kWakes = 1, kWalks = 3, kShoots = 7, kSleeps = 8, kKnockedBack = 10, kIsFrozen = 15 };
+enum Doing { kWakes = 1, kWalks = 3, kShoots = 7, kSleeps = 8, kKnockedBack = 10 };
 // With what the player hits. The rest has an effect of its own there.
 enum Weapon { kHookshot = 4, kSwordBeam = 8 };
 
@@ -37,9 +37,35 @@ bool Effects::watch_enemy(Sight& sight) {
     wade(sight);
     if (doing == kIsFrozen) chill(sight, static_cast<int>(before) != kIsFrozen);
     highest = high > 0 ? std::max(highest, high) : 0;
+    sight.flies = high > 0;
+    if (sight.flies) {
+        const Pixel from = pixel_of(*sight.instance, -1, -1), to = pixel_of(*sight.instance, 1, 1);
+        sight.drawn = {static_cast<float>(from.x), static_cast<float>(from.y), static_cast<float>(to.x), static_cast<float>(to.y)};
+    }
     was_high = high;
     before = static_cast<float>(doing);
     return sight.instance->sprite != no_sprite_;
+}
+
+// Fire, sparkles and clouds lie on the picture of whoever burns, is frozen or becomes something else. The floor in their row is not below him if he
+// flies: it is further back, and may be behind a wall. So they are where he is, and in front of him.
+void Effects::lift(const Sight& effect, double x, double y, Particle& place, Fate fate) const {
+    const float at_x = static_cast<float>(effect.instance->x), at_y = static_cast<float>(effect.instance->y);
+    const Sight* whose = nullptr;
+    float nearest = 0;
+    for (const Sight& sight : sights_) {
+        const Rectangle& drawn = sight.drawn;
+        if (!sight.flies || (fate != kAny && static_cast<int>(sight.held[0]) != fate)) continue;
+        if (at_x < drawn.left || at_x > drawn.right || at_y < drawn.top || at_y > drawn.bottom) continue;
+        const float far = std::hypot(at_x - (drawn.left + drawn.right) / 2, at_y - (drawn.top + drawn.bottom) / 2);
+        if (whose && far >= nearest) continue;
+        whose = &sight;
+        nearest = far;
+    }
+    if (!whose) return;
+    const float row = place.depth.row;
+    place = on(*whose, x, y);
+    place.depth.row = std::max(row, static_cast<float>(whose->order - whose->row) + 1);
 }
 
 // The cut that a blow leaves for a moment. `age` is in steps from 1 on, and 0 again when it is over.
@@ -121,7 +147,7 @@ bool Effects::watch_defeat(Sight& sight) {
     Particle skull = sign_of(Particle::kSkull, middle, 7.4f * size, kStares + 2, kSkull);
     skull.grows = 0.08f * size;
     skull.fades = 0.2f;
-    add(skull);
+    add(skull, kTells);
     part_cloud(middle, 1.15f * size, kStares);
     add_motes(middle, static_cast<int>(4 * size), 10 * size, kStroke);
     add_lamp(middle, 54 * size, {0.13f, 0.18f, 0.34f}, 20, 0);

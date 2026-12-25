@@ -10,7 +10,7 @@ GameMaker's bytecode and the interpreter are still needed for what `game/` does 
 | --- | --- |
 | `-DBEYOND_SCRIPTS=DIR` | The folder with the scripts, `names.json` and perhaps `additions.txt`. If left out, it is `game/` beside the engine. Or a folder with C++ files that the compiler has made before (it has a `tables.cpp`), for a machine without Python. If it is empty, `-DBEYOND_SCRIPTS=`, the program has no scripts and interprets those of the game file. The [comparison with GameMaker](TESTS.md) needs that, because the scripts in `game/` are newer than the recordings |
 | `-DBEYOND_COMPILE_OPTIONS=…` | More options for the compiler, with `;` in between |
-| `-DBEYOND_SCRIPT_OPTIONS=…` | More options of the C++ compiler for the scripts only, with `;` in between. `-Os` halves them in the package for handhelds, which old versions accept up to 8 MiB, and they are not measurably slower |
+| `-DBEYOND_SCRIPT_OPTIONS=…` | More options of the C++ compiler for the scripts only, with `;` in between. `-Os` halves them in the package for handhelds, and they are not measurably slower |
 
 The compiler needs nothing but Python 3.9. It runs again when a script, `names.json`, `additions.txt` or the compiler itself has changed. It writes 24 files of about the same size and `tables.cpp`, and leaves those alone that stay the same. `numbers.json` beside them remembers which script went to which file and which number stands for which name, so a change in one script compiles one or two files again.
 

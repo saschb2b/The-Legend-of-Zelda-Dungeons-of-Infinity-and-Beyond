@@ -1,19 +1,17 @@
 #!/bin/bash
-# Plays the trial for Android in an emulator without a window, by touch: first start, first field, away and back, the phone turned and
-# held upright, out through the menu, a second start without a network, and one after the app was ended from outside. Leaves pictures, a
-# film and log.txt in OUT.
+# Plays the app for Android in an emulator without a window, by touch: first start, first field, away and back, the phone turned and held
+# upright, out through the menu, a second start without a network, and one after the app was ended from outside. Leaves pictures, a film and
+# log.txt in OUT.
 #
 #   ANDROID_HOME=SDK ANDROID_AVD_HOME=FOLDER AVD=NAME tests/platforms/android.sh APK ORIGINAL OUT
 #
-# ORIGINAL is PortMaster's zeldadoi.zip, or - to load it from there. emulator.sh says what the phone NAME has to be. ABI=arm64-v8a takes the
-# library for real phones, if the emulator translates it. The graphics are those of this PC: it says nothing about the speed of a phone. Some
-# seconds of standstill at the first field are the shaders.
+# sign.py makes an APK that a phone takes. ORIGINAL is PortMaster's zeldadoi.zip, or - to load it from there. emulator.sh says what the phone
+# NAME has to be. ABI=arm64-v8a takes the library for real phones, if the emulator translates it. The graphics are those of this PC: it says
+# nothing about the speed of a phone. Some seconds of standstill at the first field are the shaders.
 set -e
-apk=$1 original=$2 out=$3 app=io.github.saschb2b.beyond.trial
-in_app() { s "run-as $app $*"; }
-start() { s am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/io.github.saschb2b.beyond.${1:-Game}Activity > /dev/null; }
+apk=$1 original=$2 out=$3
 said() {  # a line in log.txt, which the program writes at once
-  for i in $(seq 180); do ! in_app "grep -q '$1' files/log.txt" 2> /dev/null || return 0; sleep 1; done
+  for i in $(seq 180); do ! s "grep -q '$1' $files/log.txt" 2> /dev/null || return 0; sleep 1; done
   echo "log.txt does not say \"$1\"."; exit 1
 }
 goes_on() { [ "$(s pidof $app)" = "$process" ] || { echo "The game has ended: $1."; exit 1; }; }
@@ -22,10 +20,8 @@ mkdir -p "$out"
 . "$(dirname "$0")/emulator.sh"
 s cmd overlay enable --user 0 com.android.internal.display.cutout.emulation.hole
 adb install ${ABI:+--abi "$ABI"} "$apk"
-if [ "$original" != - ]; then
-  adb push "$original" /data/local/tmp/zeldadoi.zip > /dev/null
-  in_app "mkdir -p files; run-as $app cp /data/local/tmp/zeldadoi.zip files/"
-fi
+[ "$original" = - ] || give "$original" zeldadoi.zip
+mkdir "$out/savedata"; unasked "$out/savedata"; give "$out/savedata" savedata
 
 start; sleep 5; shot 1-first-start
 said 'now drawn'; sleep 8; shot 2-title
@@ -46,8 +42,7 @@ s settings put secure theme_customization_overlay_packages "'{\"android.theme.cu
 goes_on 'a new wallpaper has brought other colours'
 press B; sleep 1; press select; sleep 2; shot 8-pause
 press up; sleep 1; press A; sleep 2; press up; sleep 1; press A; sleep 4; shot 9-left
-in_app cat files/log.txt | tee "$out/log.txt"
-start Log; sleep 8; shot 10-log
-s input keyevent KEYCODE_HOME; s cmd connectivity airplane-mode enable; start; sleep 3; said 'now drawn'; sleep 3; shot 11-second-start
-s am force-stop $app; start; said 'log-before.txt'; start Log; sleep 8; shot 12-both-logs
+s cat $files/log.txt | tee "$out/log.txt"
+s cmd connectivity airplane-mode enable; start; sleep 3; said 'now drawn'; sleep 3; shot 10-second-start
+s am force-stop $app; start; said 'log-before.txt'
 adb logcat -d -s AndroidRuntime DEBUG | tail -n +2 > "$out/crashes.txt"

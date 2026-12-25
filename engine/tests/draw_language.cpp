@@ -11,10 +11,12 @@ using namespace beyond;
 
 namespace {
 
-const char *version = nullptr, *extensions = nullptr;
+const char *version = nullptr, *extensions = nullptr, *maker = nullptr;
 std::string sent;
 
-GlText BEYOND_GL_CALL tell(uint32_t what) { return reinterpret_cast<GlText>(what == gl::kVersion ? version : what == gl::kExtensions ? extensions : nullptr); }
+GlText BEYOND_GL_CALL tell(uint32_t what) {
+    return reinterpret_cast<GlText>(what == gl::kVersion ? version : what == gl::kExtensions ? extensions : what == gl::kVendor ? maker : nullptr);
+}
 void BEYOND_GL_CALL take(uint32_t, int count, const char* const* texts, const int*) {
     for (int i = 0; i < count; i++) sent += texts[i];
 }
@@ -61,6 +63,14 @@ void check_old(const char* its_version, const char* its_extensions) {
     check(has(text, "#define DERIVATIVES\n") && has(text, "#ifdef DERIVATIVES\nfloat wide(") && has(text, "uniform highp float Precision;"), name + ": all else is there");
 }
 
+void check_nouveau() {
+    maker = "nouveau";
+    const std::string text = sent_to("OpenGL ES 3.2 Mesa 20.1.0-rc3", "GL_OES_standard_derivatives");
+    check(text.rfind("#version 100\n// for a test\n#define main all_of_it\nattribute highp vec2 in_Position;\nvoid main() {}\n", 0) == 0 &&
+          has(text, "\n#undef main\nvoid main() { all_of_it(); }\n"), "nouveau gets a main() that nothing can leave early");
+    maker = nullptr;
+}
+
 }  // namespace
 
 int main() {
@@ -76,5 +86,6 @@ int main() {
     setenv("BEYOND_OPENGL", "old", 1);
     check_old("4.6 (Compatibility Profile) Mesa 25.0.7", "GL_ARB_multitexture GL_ARB_ES2_compatibility GL_ARB_ES3_compatibility");
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
+    check_nouveau();
     return result();
 }

@@ -26,16 +26,20 @@ double longer_than(double part, std::vector<float>& times) {
 }  // namespace
 
 void Timings::begin_step() {
+    waits_ = false;
     if (!on_) return;
     for (std::vector<float>& part : steps_) part.push_back(0);
 }
 
 void Timings::add(Part part, double seconds) {
-    if (on_ && !steps_[part].empty()) steps_[part].back() += static_cast<float>(seconds);
+    if (on_ && !waits_ && !steps_[part].empty()) steps_[part].back() += static_cast<float>(seconds);
 }
 
-void Timings::shown(double now) {
-    if (shown_ >= 0) add(kBetweenPictures, now - shown_);
+void Timings::shown(double now, const TimeSpent& spent) {
+    if (shown_ >= 0 && !waits_) {
+        add(kBetweenPictures, now - shown_);
+        if (const std::string why = spent.text(now - shown_); on_ && !why.empty()) why_[steps_[0].size() - 1] = why;
+    }
     shown_ = now;
 }
 
@@ -82,6 +86,7 @@ std::string Timings::late_pictures(double late_after) const {
     for (size_t i = 0; i < std::min(late.size(), kLongest); i++) {
         std::snprintf(text, sizeof text, "%s%.0f ms in step %zu", i == 0 ? ". The longest took " : ", ", static_cast<double>(-late[i].first) * 1000, late[i].second);
         line += text;
+        if (const auto why = why_.find(late[i].second); why != why_.end()) line += " (" + why->second + ")";
     }
     return line;
 }

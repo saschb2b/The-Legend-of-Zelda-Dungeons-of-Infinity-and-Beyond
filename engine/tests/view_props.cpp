@@ -17,6 +17,7 @@
 #include "view/pieces.h"
 #include "view/prop_builder.h"
 #include "view/props.h"
+#include "view/rails.h"
 #include "view/village_models.h"
 
 using namespace beyond;
@@ -579,6 +580,30 @@ void test_logs() {
     check(!props.find_spot(kLeft + 7.5 * kTile, kTop + 10 * kTile, true, spot), "but not who is below it");
 }
 
+// Both have their pictures on one canvas, where the bridge hides those of the rail below it.
+void test_rail_below_a_bridge() {
+    constexpr int kMines = 9, kColumn = 10, kBridge = 8, kWide = 4;
+    Room room(0);
+    Prop rail = make(Prop::kLow, 1, 0, RailTile::kAlong);
+    rail.kind = kMines;
+    room.all(Props::kLower, kColumn, 4, 1, 12, rail);
+    const auto count = [&]() {
+        int beside = 0, below = 0;
+        for (const Quad& quad : quads(room.build(), Props::kOnLower)) {
+            for (const Corner& corner : quad) {
+                if (corner.u >= Props::kOnCanvas) continue;
+                const double row = (corner.v - (corner.v >= Modeller::kPlain ? Modeller::kPlain : 0) - kTop) / kTile;
+                (row > kBridge && row < kBridge + kWide ? below : beside)++;
+            }
+        }
+        return std::pair{beside, below};
+    };
+    const auto [free, middle] = count();
+    room.all(Props::kUpper, kColumn - 3, kBridge, 7, kWide, make(Prop::kLog, 1));
+    const auto [beside, below] = count();
+    check(free > 0 && middle > 0 && beside == free + middle && below == 0, "a rail below a bridge has the colours of the rail beside it");
+}
+
 // --- In order --------------------------------------------------------------------------------------------------------
 
 void test_rows() {
@@ -629,6 +654,7 @@ int main() {
     test_crown();
     test_castle_wall();
     test_logs();
+    test_rail_below_a_bridge();
     test_rows();
     return result();
 }

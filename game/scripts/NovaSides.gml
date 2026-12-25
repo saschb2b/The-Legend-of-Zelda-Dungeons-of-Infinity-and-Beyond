@@ -10,9 +10,10 @@
 #macro NovaSidesMargin 7   // around them, for their shade
 #macro NovaSidesMapX 5
 #macro NovaSidesMapSize 48
+#macro NovaSidesLightRows 8  // of the light in each bar beside the picture
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false};
 }
 
 function NovaSides_Free() {
@@ -23,44 +24,63 @@ function NovaSides_Free() {
     if (surface_exists(Sides.now)) surface_free(Sides.now);
 }
 
-// Takes what the edges of the picture show into a tiny surface, those at the left and right or those above and below. It follows slowly,
-// so that rain and sparks at the edge don't flicker there
+// The light beside the picture is a tiny picture itself: dots along its edge, and from there outwards some rows for the bar at the left or above, then
+// as many for the other one. The row next to the picture takes what its edge shows. Every other one takes the row before it, with what lies beside that:
+// so light spreads and gets dimmer on its way, or a flame at the edge would throw a beam. All follows slowly, and rain, sparks and flames don't flicker
+// there. One picture takes the light, and the next one brings it in
 function NovaSides_TakeLight(upright) {
     var sides = Sides;
-    var width = upright ? 4 : 16;
-    var height = upright ? 14 : 4;
-    if (surface_exists(sides.light) && surface_get_width(sides.light) != width) surface_free(sides.light);
-    var is_new = !surface_exists(sides.light);
-    if (is_new) {
+    var rows = NovaSidesLightRows;
+    var width = upright ? 2 * rows : 16;
+    if (!surface_exists(sides.light) || !surface_exists(sides.now) || surface_get_width(sides.light) != width) {
+        if (surface_exists(sides.light)) surface_free(sides.light);
         if (surface_exists(sides.now)) surface_free(sides.now);
-        sides.light = surface_create(width, height);
+        sides.light = NovaSides_NewLight(width, upright ? 14 : 2 * rows);
+        sides.now = NovaSides_NewLight(width, upright ? 14 : 2 * rows);
     }
-    if (!surface_exists(sides.now)) sides.now = surface_create(width, height);
-    // Eight places around each dot, the same ones for every picture, or else it would flicker. The outermost ones come next to the picture,
-    // as in a mirror, so that mist and light go on there
-    surface_set_target(sides.now);
-    draw_clear_alpha(c_black, 1);
+    sides.takes = !sides.takes;
+    surface_set_target(sides.takes ? sides.now : sides.light);
     gpu_set_colorwriteenable(true, true, true, false); // it stays opaque
-    for (var i = 0; i < 8; i++) {
-        var part = 1 / (i + 1); // so that it becomes the mean of them
-        var along = i * 8 - 28;
-        var across = (i * 3 mod 8) * 4;
-        if (upright) {
-            draw_surface_part_ext(NovaFrame, across, 0, 32, 896, 2, along / 64, -2 / 32, 14 / 896, c_white, part);
-            draw_surface_part_ext(NovaFrame, 992 - across, 0, 32, 896, 4, along / 64, -2 / 32, 14 / 896, c_white, part);
-        } else {
-            draw_surface_part_ext(NovaFrame, 0, across, 1024, 32, along / 64, 2, 16 / 1024, -2 / 32, c_white, part);
-            draw_surface_part_ext(NovaFrame, 0, 864 - across, 1024, 32, along / 64, 4, 16 / 1024, -2 / 32, c_white, part);
+    if (sides.takes) {
+        // Eight places around each dot, the same ones for every picture, or else it would flicker
+        for (var i = 0; i < 8; i++) {
+            var part = 1 / (i + 1); // so that it becomes the mean of them
+            var along = (i - 3.5) / 8;
+            var across = (i * 3 mod 8) * 4;
+            if (upright) {
+                draw_surface_part_ext(NovaFrame, across, 0, 8, 896, rows - 1, along, 1 / 8, 14 / 896, c_white, part);
+                draw_surface_part_ext(NovaFrame, 1016 - across, 0, 8, 896, rows, along, 1 / 8, 14 / 896, c_white, part);
+            } else {
+                draw_surface_part_ext(NovaFrame, 0, across, 1024, 8, along, rows - 1, 16 / 1024, 1 / 8, c_white, part);
+                draw_surface_part_ext(NovaFrame, 0, 888 - across, 1024, 8, along, rows, 16 / 1024, 1 / 8, c_white, part);
+            }
         }
+        for (var i = 0; i < 3; i++) {
+            var aside = i == 2 ? -1 : i;
+            NovaSides_DrawRows(sides.light, upright, 1, rows - 1, 0, aside, #E0E0E0, 1 / (i + 1));
+            NovaSides_DrawRows(sides.light, upright, rows, rows - 1, rows + 1, aside, #E0E0E0, 1 / (i + 1));
+        }
+    } else {
+        NovaSides_DrawRows(sides.now, upright, 0, rows - 1, 0, 0, c_white, 1);
+        NovaSides_DrawRows(sides.now, upright, rows + 1, rows - 1, rows + 1, 0, c_white, 1);
+        NovaSides_DrawRows(sides.now, upright, rows - 1, 2, rows - 1, 0, c_white, 0.1);
     }
     gpu_set_colorwriteenable(true, true, true, true);
     surface_reset_target();
-    surface_set_target(sides.light);
-    if (is_new) draw_clear_alpha(c_black, 1);
-    gpu_set_colorwriteenable(true, true, true, false);
-    draw_surface_ext(sides.now, 0, 0, 1, 1, 0, c_white, is_new ? 1 : 0.1);
-    gpu_set_colorwriteenable(true, true, true, true);
+}
+
+function NovaSides_NewLight(width, height) {
+    var surface = surface_create(width, height);
+    surface_set_target(surface);
+    draw_clear_alpha(c_black, 1);
     surface_reset_target();
+    return surface;
+}
+
+// Some rows of that tiny picture, which are its columns where the bars are upright, to another place in the other one
+function NovaSides_DrawRows(surface, upright, from, count, to, aside, colour, part) {
+    if (upright) draw_surface_part_ext(surface, from, 0, count, surface_get_height(surface), to, aside, 1, 1, colour, part);
+    else draw_surface_part_ext(surface, 0, from, surface_get_width(surface), count, aside, to, 1, 1, colour, part);
 }
 
 // The picture throws its light on the black beside it, or above and below it. It begins as bright as the picture and gets dark from there,
@@ -75,17 +95,20 @@ function NovaSides_Light(layout) {
     gpu_set_texfilter(true);
     NovaSides_TakeLight(upright);
     var light = Sides.light;
+    var rows = NovaSidesLightRows;
     var right = layout.world_left + layout.world_width;
     var bottom = layout.world_top + layout.world_height;
     var full_w = layout.screen_width;
     var full_h = layout.screen_height;
     var clear = merge_color(c_black, c_white, NovaHD_LightBeside(upright));
+    // A row for as much of the bar as a dot is wide, so light spreads as much beside a wide picture as above a high one
+    var far = clamp(upright ? beside * 14 / layout.world_height : above * 16 / layout.world_width, 1, rows - 1);
     if (upright) {
-        draw_surface_part_ext(light, 0.5, 0.5, 1, 13, 0, 0, beside, full_h / 13, clear, 1);
-        draw_surface_part_ext(light, 2.5, 0.5, 1, 13, right, 0, full_w - right, full_h / 13, clear, 1);
+        draw_surface_part_ext(light, rows - 0.5 - far, 0.5, far, 13, 0, 0, beside / far, full_h / 13, clear, 1);
+        draw_surface_part_ext(light, rows + 0.5, 0.5, far, 13, right, 0, (full_w - right) / far, full_h / 13, clear, 1);
     } else {
-        draw_surface_part_ext(light, 0.5, 0.5, 15, 1, 0, 0, full_w / 15, above, clear, 1);
-        draw_surface_part_ext(light, 0.5, 2.5, 15, 1, 0, bottom, full_w / 15, full_h - bottom, clear, 1);
+        draw_surface_part_ext(light, 0.5, rows - 0.5 - far, 15, far, 0, 0, full_w / 15, above / far, clear, 1);
+        draw_surface_part_ext(light, 0.5, rows + 0.5, 15, far, 0, bottom, full_w / 15, (full_h - bottom) / far, clear, 1);
     }
     NovaUI_Begin(0, 0, 1);
     var reach = max(beside, above) * 0.7;

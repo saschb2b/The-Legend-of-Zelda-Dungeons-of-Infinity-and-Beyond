@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "core/stopwatch.h"
@@ -52,6 +53,13 @@ public:
     static const char* name_of(Quality quality);  // "High", in the words of the options
     std::string looks() const;   // "High, automatic"
     std::string report() const;  // what the last pictures were drawn with, for --time and the log
+    Quality quality() const { return quality_; }         // of the present picture, if it is on,
+    const Size& size() const { return fitting_.scene; }  // and the pixels of its scene
+    // Whether the rooms are in the dark, as between two floors. Nobody sees what happens there, or how long it takes.
+    bool is_black() const { return on_ && staging_.stage().is_black(); }
+    // Whether the scene has one pixel for each of the game (fitting.h), and its size, if that is not the one of the last question.
+    bool is_coarse() const { return quality_ == Quality::kSmallest && fitting_.scene.height <= Scene::kHeight; }
+    bool take_size(Size& scene);
     void go_on_at(int64_t time) { time_ = time; }  // where another view has got to with its wind and its rain
     // The first room of an adventure is the one that the title shows. So before there is a game this makes what its first picture there needs, a
     // portion each time. `known` is a scene that has painted a part of it already, and so large the game will show its room. A saved run goes on
@@ -61,11 +69,23 @@ public:
     void show_kinds(bool on);
     // Where rooms get ready ahead. It wants to know how long the program is busy with each picture.
     Workshop& workshop() { return workshop_; }
+    // For how long the program has to draw pictures without a step of the game.
+    Linger& linger() { return staging_.linger; }
+    const Linger& linger() const { return staging_.linger; }
+    // What the last picture was made of, for tests (tests/view_owners.cpp).
+    struct Parts {
+        const std::vector<Stand>& stands;
+        const RoomModels& rooms;
+        const Lighting& lighting;
+        const Scene& scene;
+    };
+    Parts parts() const { return {stands_, rooms_, lighting_, scene_}; }
+    // So many seconds the last picture took longer to see how long one takes, for the log.
+    double take_measuring() { return std::exchange(measuring_, 0); }
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
-    // For this picture: a page lies still, so a part of the work may take longer, above all if nobody has pressed anything for a while. If it
-    // covers the rooms, what draws them can change unseen.
-    void rest(bool covers, bool is_used);
+    // For this picture: a page covers the rooms. So where nothing moves more of them can get ready.
+    void rest() { is_covered_ = true; }
     // Where the picture shows a point of the floor.
     TiltedCamera::Point point(double x, double y) const;
     // How a flat picture beside a point of the room has to be scaled and then moved to appear where this view shows that point.
@@ -96,6 +116,7 @@ private:
     bool take_tiles(const Layer& layer, TileMapThing& tiles);
     bool take_instance(Layer& layer, const Element& element);
     bool leave_out(int sprite, double x, double y);
+    bool draw_cutting();
     void lay_piece(Layer& layer, const Element& element, const FloorPiece& piece);
     void turn_to(Things::Piece piece, int sprite = -1, double x = 0, double y = 0);
     void end_piece();
@@ -106,14 +127,14 @@ private:
     void end();
     void focus();
     void draw_picture();
+    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to);
     void play_games();
-    double draw_timed();
+    void draw_timed();
     struct Step {
         Quality quality = Quality::kSmallest;
         int scale = 0;                  // pixels for one of the game that there is time for
     };
     Step next_step(const Size& shown);
-    Quality next_quality(Quality present, Quality best, bool is_wanted);
     bool can_draw(Quality quality) const;
     Size shown_size() const;
     void set_detail(Graphics::Detail detail);
@@ -150,19 +171,19 @@ private:
     Quality quality_ = Quality::kSmallest;
     int scale_ = 0;                     // pixels for one of the game that there is time for,
     int window_scale_ = 0;              // and as many as the window could show
+    int own_ = -1;                      // the player's choice that they come from
     Fitting fitting_;                   // what comes of that
+    Size told_;                         // and the size of the scene that somebody has asked for last
     Graphics::Detail detail_;           // of the game's surfaces for the finished picture
-    int64_t steps_ = 0;                 // of the game, at the last picture,
-    int passed_ = 1;                    // and since then (passed.h)
+    int64_t last_ = 0;                  // the view's clock at the last picture (Staging::now),
+    int passed_ = 1;                    // and how far it went on since then (passed.h)
     int64_t time_ = 0;                  // of all that moves by itself, in steps
     int untimed_ = 0;                   // pictures since the last one that was timed
-    int place_ = -1;                    // the room of the last picture, on whatever floor
-    bool tested_ = false;               // the last picture was drawn a few times to see how long that takes
     bool is_covered_ = false;           // a page lies over the next one,
-    bool sees_page_ = false;            // and over this one,
-    double used_ = 0;                   // on which somebody pressed something last at this time
+    bool sees_page_ = false;            // and over this one
     Stopwatch watch_;
     double last_picture_ = 0;           // when it was drawn, in seconds
+    double measuring_ = 0;
     // While the layers are drawn:
     int floor_ = 0;                     // the flat picture that they belong to, Atlas::kPlaces above the ceiling
     const Layer* floors_[4] = {};       // the layers with which the next one begins, and the last one
@@ -175,10 +196,11 @@ private:
     struct Drawn {
         Graphics::Recording drawing;
         Things::Piece piece = Things::kItself;
-        int sprite = -1;                // of a link,
+        int sprite = -1;                // of a link or a part,
         double x = 0, y = 0, below = 0;  // its place and the row of its shadow
     };
     int guest_ = -1;                    // The sprite of somebody else whom it shows, or -1,
+    Things::Cutting cutting_;           // what is drawn before that or in its place,
     const ThingType* type_ = nullptr;   // what the thing is,
     Drawn piece_;                       // and which piece of it is being drawn
     bool sky_ = false;                  // the night sky is below the upper floor

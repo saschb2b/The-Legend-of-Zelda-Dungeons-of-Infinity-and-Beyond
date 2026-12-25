@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/cells.h"
 #include "view/chance.h"
 #include "view/matter.h"
 #include "view/wall_courses.h"
@@ -72,7 +73,23 @@ Vector Crest::place(const Line& line, const Crag::Point& point) {
     return {line.turned ? back : point.along, line.turned ? point.along : back, line.z + std::max(point.out, 0.0)};
 }
 
-Crest::Crest(std::vector<GrassEdge>& edges) {
+// The model of a room reaches past it, and so do those of the rooms beside it. While the camera goes from one to the other the turf of one ends on
+// that of the other, and where an edge goes on there one would see half of a boulder.
+bool Crest::is_cut(const Line& line, const Crag::Lump& lump, const Rectangle& room) {
+    constexpr double kRises = 0.674, kReaches = kRim * kTile, kTiny = 1e-6;  // the way up in the picture for every pixel of its height
+    double from = 1e9, to = -1e9;
+    for (const Crag::Point& point : lump.points) {
+        from = std::min(from, point.along - (line.turned ? kRises * std::max(point.out, 0.0) : 0));
+        to = std::max(to, point.along);
+    }
+    const double first = line.turned ? room.top : room.left, last = line.turned ? room.bottom : room.right;
+    for (const double end : {first - kReaches, first + kReaches, last - kReaches, last + kReaches}) {
+        if (from < end + kTiny && to > end - kTiny) return true;
+    }
+    return false;
+}
+
+Crest::Crest(std::vector<GrassEdge>& edges, const Rectangle& room) {
     find_lines(edges);
     find_corners();
     for (size_t number = 0; number < lines_.size(); number++) {
@@ -87,6 +104,7 @@ Crest::Crest(std::vector<GrassEdge>& edges) {
         wall.lies = true;
         wall.seed = static_cast<int>(line.at) * 4 + line.turned * 2 + (line.behind > 0);
         for (Crag::Lump& lump : Crag::build(wall, line.first.at - kDeep, line.last.at + kDeep)) {
+            if (is_cut(line, lump, room)) continue;
             const Vector middle = place(line, {lump.along, lump.up});
             double reach = 0;
             for (const Crag::Point& point : lump.points) reach = std::max(reach, std::hypot(point.along - lump.along, point.up - lump.up));

@@ -21,7 +21,7 @@ bool is_of_village(int kind) { return kind == 5 || kind == 9; }
 constexpr int kSewers = 4, kFirstRow = 4, kRowsOfKind = 6, kFirstColumn = 116, kWide = 4;
 
 // Whether all pixels that it shows are of its own drawing, which is so many pixels large, or tones of the walls around it (paint_box.h). Dark steel
-// and what glows on it are there, too, and the lighter reds of the masks.
+// and what glows on it are there, too, the lighter reds of the masks, and the black of the lines that are taken out of a drawing.
 bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     constexpr float kPlain = static_cast<float>(Modeller::kPlain);
     const auto is_of = [](const Corner& corner, PaintBox::Colour colour) {
@@ -31,7 +31,7 @@ bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     const float walls = static_cast<float>(Props::kOnCanvas) + static_cast<float>(PaintBox::of_wall(std::max(kind, 0), 0) * PaintBox::kField);
     return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) {
         if (kind >= 0 && corner.u >= walls && corner.u < walls + static_cast<float>(kTones * PaintBox::kField)) return true;
-        for (const PaintBox::Colour colour : {PaintBox::kDullSteel, PaintBox::kPaleGlass, PaintBox::kCarmine, PaintBox::kCoral, PaintBox::kBlush}) {
+        for (const PaintBox::Colour colour : {PaintBox::kBlack, PaintBox::kDullSteel, PaintBox::kPaleGlass, PaintBox::kCarmine, PaintBox::kCoral, PaintBox::kBlush}) {
             if (is_of(corner, colour)) return true;
         }
         return corner.u >= 0 && corner.u < wide && corner.v >= kPlain && corner.v < kPlain + tall;

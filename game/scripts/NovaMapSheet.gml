@@ -3,7 +3,8 @@
 // edge, its name and what the signs mean stand at the right. What is known and where it lies comes from NovaMap.gml.
 // Nothing on it moves, so it is drawn once, into a surface. Functions of oMap, which has besides those of NovaMap.gml:
 //   Plan         the game's map with its colours sorted (shd_NovaPlan), 256x256, or half of it on a small display
-//   Sheet        the finished sheet, a surface. SheetPixels is how many pixels of the screen one of its units has
+//   Sheet        the finished sheet, a surface. SheetPixels is how many pixels of the screen one of its units has,
+//                SheetButton the button that stands on it
 
 #macro NovaMapMargin 4        // pixels of the map around the rooms, for hands that shake
 #macro NovaMapSheetMargin 8   // units around the page, for shades
@@ -112,9 +113,10 @@ function NovaMap_FreeRows(view, buttons) {
 }
 
 function NovaMap_PaintSheet(view) {
-    var scale = global.NovaUI.pixels;
-    if (surface_exists(Sheet) && SheetPixels == scale) return;
+    var scale = global.NovaUI.pixels, button = NovaUI_GlyphKey(NovaBinding(NovaVerb_Back));
+    if (surface_exists(Sheet) && SheetPixels == scale && SheetButton == button) return;
     SheetPixels = scale;
+    SheetButton = button;
     NovaMap_PaintPlan(view);
     var margin = NovaMapSheetMargin;
     Sheet = NovaUI_BeginSurface(Sheet, ceil((400 + 2 * margin) * scale), ceil(300 * scale), margin * scale, 38 * scale, scale);
@@ -203,12 +205,9 @@ function NovaMap_PaintSide(view) {
         py += 18;
     }
     // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
-    var binding = NovaBinding(NovaVerb_Back);
-    var width = NovaUI_TextWidth("Close", 0.95) + 3 + NovaUI_GlyphWidth(binding, 15);
-    var right = view.side_x + (NovaTouch_There() ? width : view.side_w);
-    var middle = NovaTouch_There() ? py + 8 : 244;
-    NovaUI_Text(right - width, middle - 7, "Close", 0.95, NovaSepia);
-    NovaUI_Glyph(binding, right - NovaUI_GlyphWidth(binding, 15), middle, 15);
+    var hint = {binding: NovaBinding(NovaVerb_Back), label: "Close"};
+    if (NovaTouch_There()) NovaHint_DrawAlone(hint, view.side_x + NovaHint_AloneWidth(hint), py + 8, NovaSepia);
+    else NovaHint_DrawAlone(hint, NovaHintRight, NovaHintMiddle, NovaSepia);
 }
 
 function NovaMap_DrawLink(view, lift) {
@@ -234,5 +233,6 @@ function NovaMap_DrawOver() {
     NovaUI_DrawSurface(Sheet, -NovaMapSheetMargin, -38 + lift, part);
     global.NovaUI.alpha = part;
     if (!global.MapHidden) NovaMap_DrawLink(view, lift);
+    if (NovaTap_On(-1000, -1000, 2400, 2300)) NovaTap_Press(NovaVerb_Back); // anywhere, there is nothing else to do
     NovaUI_End();
 }

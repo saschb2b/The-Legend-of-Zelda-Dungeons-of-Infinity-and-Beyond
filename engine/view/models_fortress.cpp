@@ -5,6 +5,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -200,13 +201,15 @@ void add_red_eyes(Modeller& face, const Outline& left, const Dot& middle, double
         const Outline eye = is_right ? flipped(left, 0) : left;
         const double x = is_right ? -middle.x : middle.x;
         face.plate(softened(eye), {x, middle.y}, high - 0.8, high + 0.5, 0.6, deep, 0.5);
-        face.ball({x * 0.9, middle.y - 0.5, high + 0.5}, {1.5, 0.8, 0.4}, red);
+        // Its light lies flat on the glass. A ball would stand out of it on the walls beside a room.
+        const Dot light{x, middle.y + 0.2};
+        face.plate(oval(light, 1.1, 0.45, face.is_fine() ? 12 : 6), light, high + 0.4, high + 0.6, 0.1, red);
     }
 }
 
 // A broad face with heavy brows, which run down to its nose, and with a flat muzzle. Red drops hang below its cheeks.
 void add_horned_face(Modeller& to) {
-    const Paint pale{2, 2, Matter::kStone}, mid{5, 6, Matter::kStone, 0.9}, dark{1, 12, Matter::kStone, 0.8}, black{1, 19, Matter::kStone, 0.5}, red{9, 9, Matter::kCrystal}, deep{10, 11, Matter::kCrystal}, drop{6, 19, Matter::kCrystal};
+    const Paint pale{2, 2, Matter::kStone}, mid{5, 6, Matter::kStone, 0.9}, dark{1, 12, Matter::kStone, 0.8}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), red{9, 9, Matter::kCrystal}, deep{10, 11, Matter::kCrystal}, drop{6, 19, Matter::kCrystal};
     Modeller face = looking_up(to, {16, 11.4, 0.6});
     face.plate(softened({{-12.4, 4}, {12.4, 4}, {12.2, 9.4}, {8, 11.6}, {-8, 11.6}, {-12.2, 9.4}}), {0, 7}, -0.8, 0.4, 0.8, black);
     constexpr double kHalf = 11.8;
@@ -224,7 +227,7 @@ void add_horned_face(Modeller& to) {
     head.worn_line({{0, -9, 1.7}, {0, -7.4, 1.1}, {0, -5.8, 0.2}}, pale);
     head.two_patches({-6.2, -0.6}, 4.2, 2.7, black, 0.16, 0.2);
     head.two_worn_lines({{-10, -6.6, 1}, {-6, -6.8, 1.5}, {-3.4, -3.8, 1.1}, {-1.9, 0.4, 0.6}}, pale, 0.2);
-    add_red_eyes(face, {{-9.2, -2.4}, {-6.4, -2.2}, {-3.4, -0.8}, {-3.2, 0.6}, {-4.8, 1.5}, {-6.9, 1.2}, {-8.6, -0.4}}, {-6.2, -0.5}, head.high(6.2, -0.5), red, deep);
+    add_red_eyes(face, {{-9.5, -2.6}, {-4.6, -2.5}, {-3, -1.3}, {-2.9, 0.5}, {-4.2, 1.2}, {-6.8, 1.1}, {-8.8, -0.6}}, {-6.2, -0.7}, head.high(6.2, -0.7), red, deep);
     head.patch({0, 2.8}, 2.2, 1.1, pale, 0.2);
     head.two_patches({-2.4, 4.1}, 1, 0.7, black, 0.16, 0.5);
     head.line({{-5.6, 9.1, 0.25}, {-3, 9.3, 0.5}, {3, 9.3, 0.5}, {5.6, 9.1, 0.25}}, black);
@@ -233,7 +236,7 @@ void add_horned_face(Modeller& to) {
 
 // Tusks stand beside its broad snout. One brow of pale stone goes over both its eyes and down to its nose, and a dark mane goes around it.
 void add_tusked_face(Modeller& to) {
-    const Paint pale{3, 3, Matter::kStone}, mid{15, 2, Matter::kStone, 0.9}, dark{2, 12, Matter::kStone}, black{2, 22, Matter::kStone, 0.7}, red{11, 12, Matter::kCrystal}, deep{9, 12, Matter::kCrystal}, tusk{4, 3, Matter::kBone};
+    const Paint pale{3, 3, Matter::kStone}, mid{15, 2, Matter::kStone, 0.9}, dark{2, 12, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), red{11, 12, Matter::kCrystal}, deep{9, 12, Matter::kCrystal}, tusk{4, 3, Matter::kBone};
     Modeller face = looking_up(to, {16, 12, 0.4});
     for (const double side : {-1.0, 1.0}) face.rod({{{side * 10.6, -7.4, 0.2}, 1.4}, {{side * 13, -2, 0.8}, 1.8}, {{side * 13, 4.4, 0.8}, 1.8}, {{side * 10, 9.6, 0.2}, 1.4}}, dark);
     constexpr double kHalf = 11;

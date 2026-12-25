@@ -1,5 +1,6 @@
 // The main menu. These are functions of oMenu, which has:
-//   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits" or "save-error"
+//   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits" or "save-error", and before all of
+//                 them "statistics" as long as nobody has answered that question (NovaStatistics.gml)
 //   Focus         the row of the page, FocusMemory remembers it for the other pages
 //   Dialog        whether a question lies over the page, DialogFocus is its row
 //   Draft         the new adventure that is being set up
@@ -7,11 +8,13 @@
 function NovaMenu_Init() {
     global.NovaFlown = false;
     NovaFigures_Dress(-1, 0);
-    Page = "home";
+    Page = NovaStatistics_Asks() ? "statistics" : "home";
+    Statistics = NovaStatistics_New(true);
     Focus = 0;
     FocusMemory = {};
     Dialog = false;
     DialogFocus = 0;
+    SteamAsked = false;
     Transition = global.NovaTitle_Left == undefined ? 36 : 0;
     NovaMenuPlace_Init();
     Options = NovaOptions_State("title");
@@ -49,6 +52,7 @@ function NovaMenu_SelectPlayer(player) {
     User_VerifyIntegrity();
     input_profile_import(global.Users[player].InputProfile_Gamepad, "gamepad");
     input_profile_import(global.Users[player].InputProfile_Keyboard, "keyboard");
+    NovaButtons_Select(player);
     NovaPage_Forget();
     NovaMenu_RememberPlayer();
 }
@@ -96,6 +100,7 @@ function NovaMenu_Continue() {
         return;
     }
     NovaMenu_RememberPlayer();
+    NovaTell_Continue();
     NovaPlayed_Mark();
     NovaMenu_Leave(Menu_ContinueGame);
 }
@@ -180,12 +185,15 @@ function NovaMenu_Confirm() {
 function NovaMenu_Shown() {
     if (Update.open) return "updates " + Update.now.state + string(Update.page);
     if (Page == "options") return NovaOptions_Shown(Options);
+    if (Page == "statistics") return Page + NovaStatistics_Shown(Statistics);
     return Page + string(Dialog) + string(ChallengePage) + string(CreditPage);
 }
 
 function NovaMenu_Step(close) {
-    if (Transition < 36) Transition++;
-    NovaMenuPlace_Step();
+    // The way from the title to the menu begins when that question is answered
+    var asks = Page == "statistics";
+    if (Transition < 36 && !asks) Transition++;
+    NovaMenuPlace_Step(asks);
     // As long as the place comes out of the dark, so does what is seen of it behind a page
     if (PlaceDark > 0 && PlaceSeen <= 50) NovaUI_FreeBackdrop();
     if (Dissolving != undefined) return;
@@ -215,6 +223,10 @@ function NovaMenu_Play(close) {
                     break;
             }
             return;
+        case "home": if (NovaPadHelp_Step(close)) return; break;
+        case "statistics":
+            if (NovaStatistics_Step(Statistics, close)) NovaMenu_Go("home", 0);
+            return;
         case "challenges": if (NovaSetup_ChallengeStep(close)) return; break;
         case "player": if (NovaPlayer_Step(close)) return; break;
     }
@@ -241,15 +253,14 @@ function NovaMenu_Play(close) {
             NovaMenu_Go("player", 0);
             return;
         }
-        var vertical = input_check_pressed("down") - input_check_pressed("up");
-        if (vertical != 0) {
+        var way = NovaWay();
+        if (way.y != 0) {
             var count = NovaMenu_RowCount();
-            Focus = (Focus + vertical + count) mod count;
+            Focus = (Focus + way.y + count) mod count;
             audio_play_sound(Sound_Text, 1, false);
         }
-        var horizontal = input_check_pressed("right") - input_check_pressed("left");
-        if (horizontal != 0) NovaMenu_Cycle(horizontal);
-        var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
+        if (way.x != 0) NovaMenu_Cycle(way.x);
+        var turn = NovaPage_Turned();
         if (turn != 0 && Page == "challenges") {
             var pages = array_length(global.NovaChallengePages);
             ChallengePage = (ChallengePage + turn + pages) mod pages;
@@ -260,7 +271,7 @@ function NovaMenu_Play(close) {
     if (NovaConfirmPressed()) NovaMenu_Confirm();
 }
 
-function NovaHome_Layout() { return {rows_x: 40, rows_y: 108, rows_w: 148, row_h: 23, step: 26, card_x: 197, card_y: 173, card_w: 178, card_h: 57}; }
+function NovaHome_Layout() { return {rows_x: 40, rows_y: 108, rows_w: 148, row_h: 23, step: 26, card_x: 197, card_y: 169, card_w: 178, card_h: 53}; }
 
 // The rows and the card, for NovaMenu_Fit
 function NovaHome_Boxes() {
@@ -280,13 +291,13 @@ function NovaHome_DrawCard(summary, alpha) {
     var left = layout.card_x;
     var top = layout.card_y;
     NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
-    NovaPostcard_Draw(global.UserIndex, summary, left + 6, top + 6, 60, 45, alpha);
+    NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4, 60, 45, alpha);
     var right = left + layout.card_w - 8;
-    NovaUI_Text(left + 74, top + 5, summary.name, 1, c_white, 0, alpha);
-    NovaUI_Text(right, top + 6, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
-    NovaUI_Text(left + 74, top + 19, NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
-    NovaUI_Hearts(left + 73, top + 33, summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
-    if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 42, "Level " + string(summary.level), 0.85, NovaGold, 1, alpha);
+    NovaUI_Text(left + 72, top + 3, summary.name, 1, c_white, 0, alpha);
+    NovaUI_Text(right, top + 4, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
+    NovaUI_Text(left + 72, top + 17, NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
+    NovaUI_Hearts(left + 71, top + 31, summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
+    if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 38.5, "Level " + string(summary.level), 0.85, NovaGold, 1, alpha);
 }
 
 function NovaMenu_DrawHome() {
@@ -305,6 +316,7 @@ function NovaMenu_DrawHome() {
         NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, layout.row_h, rows[i], i == Focus, "", 1.25);
         if (rows[i] == "Continue") NovaUI_Text(layout.rows_x + layout.rows_w - 10, py + 5.8, "Floor " + string(summary.floor), 0.95, NovaGold, 1);
         if (rows[i] == "Change player") NovaUI_Text(layout.rows_x + layout.rows_w - 10, py + 5.8, summary.name, 0.95, NovaQuiet, 1, 0.9);
+        NovaTap_Row(i, layout.rows_x, py - 1.5, layout.rows_w, layout.step);
     }
     NovaMenu_Cursor(layout.rows_x, layout.rows_y + Focus * layout.step, layout.rows_w, layout.row_h);
     // After the title the hero walks up to the gate first
@@ -313,6 +325,7 @@ function NovaMenu_DrawHome() {
     if (shown > 0) NovaHome_DrawCard(summary, shown);
     NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
     if (!NovaTouch_There()) NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
+    NovaPadHelp_Draw();
 }
 
 // A question that has a page to itself: what it is about, and the safe answer first
@@ -329,7 +342,10 @@ function NovaMenu_DrawReplace() {
     NovaUI_Hearts(179, 107, summary.health, summary.hearts, 9, summary.hearts > 14 ? 8.6 : 9.2, 16);
     NovaUI_Text(200, 126, "Your player and records stay.", 0.9, NovaCream, 0.5);
     var answers = ["Keep save", "Begin adventure"];
-    for (var i = 0; i < 2; i++) NovaUI_Button(110, 146 + i * 29, 180, 24, answers[i], i == Focus, 1.1);
+    for (var i = 0; i < 2; i++) {
+        NovaUI_Button(110, 146 + i * 29, 180, 24, answers[i], i == Focus, 1.1);
+        NovaTap_Row(i, 110, 143.5 + i * 29, 180, 29);
+    }
     NovaMenu_Cursor(110, 146 + Focus * 29, 180, 24);
     NovaMenu_Hints([NovaHint_Select()]);
 }
@@ -363,6 +379,8 @@ function NovaMenu_Draw() {
     NovaMenuPlace_Show();
     NovaMenu_DissolveStep();
     NovaUI_BeginMenu();
+    // The title goes out of focus with its logo
+    if (Page == "statistics" && !NovaMenuPlace_IsHidden()) NovaMenuPlace_DrawLogo();
     NovaMenu_DrawBehind();
     if (!instance_exists(ErrorMsgInst)) {
         if (Page != "home" || Update.open) NovaMenu_Fit();
@@ -370,6 +388,7 @@ function NovaMenu_Draw() {
         if (Update.open) NovaUpdate_Draw();
         else switch (Page) {
             case "home": NovaMenu_DrawHome(); break;
+            case "statistics": NovaStatistics_Draw(Statistics); break;
             case "setup": NovaSetup_Draw(); break;
             case "challenges": NovaSetup_DrawChallenges(); break;
             case "replace": NovaMenu_DrawReplace(); break;

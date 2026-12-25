@@ -6,6 +6,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "draw/drawing.h"
@@ -21,9 +23,9 @@
 #include "view/scene.h"
 #include "view/shader_set.h"
 #include "view/staging.h"
+#include "view/steady_time.h"
 #include "view/things.h"
 #include "view/weather.h"
-#include "world/picture.h"
 
 namespace beyond {
 
@@ -32,7 +34,7 @@ class World;
 class Vista {
 public:
     // All of them have to stay as long as the place. It shares the shaders and the choice of a quality with the view of the rooms.
-    Vista(World& world, Drawing& drawing, Picture& picture, ShaderSet& shaders, QualityChoice& choice);
+    Vista(World& world, Drawing& drawing, ShaderSet& shaders, QualityChoice& choice);
     ~Vista();
     Vista(const Vista&) = delete;
     Vista& operator=(const Vista&) = delete;
@@ -57,11 +59,15 @@ public:
 
     // Before every picture, with the size of the window, that in which the game will show its rooms there, because one choice of a quality counts for
     // both, and the player's own choice, 0 for none. The first time it makes everything, a portion in each picture, and again in another window.
-    // What the program finds out about the computer counts only while `unseen`. False as long as something is missing: the shaders are translated
-    // between the pictures until then, and a computer that nobody knows is measured. Nobody waits long for a better quality. It comes later, behind
-    // a page of the menu.
-    bool open(const Size& window, const Size& rooms, int own, bool unseen);
+    // False as long as something is missing.
+    //
+    // Nobody can act before the title begins, so all that takes long happens then, and nowhere else: the shaders are translated between the pictures,
+    // the computer is measured, and if it has time for something better, that comes as well. From then on it stays as it is, until the player chooses
+    // something else.
+    bool open(const Size& window, const Size& rooms, int own);
     void close();
+    bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
+    std::vector<std::string> take_news() { return std::exchange(news_, {}); }  // what was measured, for the log
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` out of `most`, as in fitting.h), fewer in the
     // lighter qualities, more in the best one.
     static Size canvas_for(const Size& window, Quality quality, int steps, int most);
@@ -72,6 +78,7 @@ public:
     const KeptFloor& kept() const { return kept_; }
     const RoomModels& rooms() const { return rooms_; }
     const Scene& scene() const { return scene_; }
+    Quality quality() const { return quality_; }
 
     // Whether the wall is open already, as in a game that goes on.
     void open_wall(bool is_open);
@@ -85,12 +92,11 @@ public:
     void show(const Rectangle& to);
 
 private:
-    void ask_for_shaders(Quality best, bool is_wanted);
-    void fit(const Size& window, Quality quality);
+    void fit(const Size& window, Quality quality, int scale);
     std::vector<int> own_shaders(Quality quality);
     bool prepare();
+    void clear();
     void measure();
-    void wait();
     void draw_scene();
     void lay_board();
     void set_things();
@@ -99,7 +105,6 @@ private:
 
     Drawing& drawing_;
     Graphics& graphics_;
-    Picture& picture_;
     ShaderSet& shaders_;
     QualityChoice& choice_;
     KeptFloor kept_;
@@ -115,15 +120,13 @@ private:
     Scene scene_;
     Lens lens_;
     bool is_open_ = false, is_ready_ = false, has_board_ = false;
-    bool waits_ = false;                // the title does not go on until this is there
-    bool is_unsettled_ = false;         // something is missing, nobody knows yet which quality suits this computer, or that one is not open yet
+    bool waits_ = false;
     Quality quality_ = Quality::kSmallest;
-    int own_ = 0;                       // the player's choice
+    int own_ = 0, scale_ = 0;           // the player's choice, and the scale that size_ comes from
     Size window_, size_;                // and that of the canvas
     int most_ = 0;                      // steps in the rooms of the game
-    double begun_ = 0, last_ = 0;       // when a picture began whose time is taken, and when the last one was shown
-    double measured_ = 0;               // seconds, before anything was known about the computer
-    int pictures_ = 0;
+    SteadyTime time_;                   // of a picture in this quality
+    std::vector<std::string> news_;
     View view_;
     int canvas_ = 0;                    // of the last picture
     std::vector<Stand> stands_, scenery_;

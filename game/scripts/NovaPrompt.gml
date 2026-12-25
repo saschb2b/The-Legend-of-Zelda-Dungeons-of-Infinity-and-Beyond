@@ -6,41 +6,45 @@ function NovaPrompt_Draw(layout) {
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     var width = layout.world_width / scale;
     var height = layout.world_height / scale;
-    global.NovaUI.alpha = oHUD.MainAlpha;
+    Status.places[3] = [0, 0, 0, 0];
     // A touch screen has a button with that word
-    if (!layout.touch) {
-        var left = 9 + NovaUI_Hints([{binding: NovaBinding("hud"), label: "Status"}], width - 14, height - 15, 0.8, width - 28, 9, 0.8 * NovaStatus_Shown(Status.corner));
-        Status.places[3] = [left, height - 23, width - 14 - left, 16];
+    if (!layout.touch && Known.corner > 0) {
+        global.NovaUI.alpha = oHUD.MainAlpha * NovaUI_Ease(Known.corner);
+        var corner = NovaHint_Corner(width, height);
+        var hint = {binding: NovaBinding("hud"), label: "Status", pressed: NovaKnown_StatusIsPressed()};
+        var wide = NovaHint_DrawStrip([hint], corner[0], corner[1], width, NovaStatus_Shown(Status.corner));
+        var high = NovaHintHeight * NovaHint_Pixels() / scale;
+        Status.places[3] = [corner[0] - wide, corner[1] - high / 2, wide, high];
     }
     NovaPrompt_DrawAction(layout, width, height, scale);
     NovaUI_End();
 }
 
-// Several of them in the lower right corner. Buttons of a touch screen may lie there. `above` then takes the upper one, for the screens
-// of the arcade, while neither hearts nor counters are there
+// Where a strip ends in the lower right corner, beside the buttons of a touch screen that lie there
+function NovaPrompt_Corner(layout, scale) {
+    var corner = NovaHint_Corner(layout.world_width / scale, layout.world_height / scale);
+    if (!layout.touch) return corner;
+    return [min(corner[0], (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4), corner[1] - layout.covered_bottom / scale];
+}
+
+// Several of them there. `above`: at the screens of the arcade, which reach further down. On a phone that takes the upper edge, where neither
+// hearts nor counters are then
 function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false) {
     var scale = NovaStatus_Scale(layout);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    var left = 14;
-    var right = layout.world_width / scale - 14;
-    var y = layout.world_height / scale - 15;
-    if (layout.touch) {
-        if (above && layout.covered_bottom > 0) {
-            var status = NovaTouch_Place(NovaTouch.Status);
-            left = max(left, (status[0] + status[2] - layout.world_left) / scale + 6);
-            right = min(right, (NovaTouch_Place(NovaTouch.R)[0] - layout.world_left) / scale - 4);
-            y = 22;
-        } else {
-            right = min(right, (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4);
-            y -= layout.covered_bottom / scale;
-        }
-    } else {
-        if (above) right = min(right, (NovaArcadeFront_RightEnd(layout) - layout.world_left) / scale - 5);
-        NovaUI_Shade(right - 136, y - 7, above ? 130 : 170, 40, 20, 0.45 * alpha);
+    var corner = NovaPrompt_Corner(layout, scale);
+    var left = 14, right = corner[0], y = corner[1];
+    var front = (NovaArcadeFront_RightEnd(layout) - layout.world_left) / scale - 5;
+    if (above && layout.covered_bottom > 0) {
+        right = min(front, (NovaTouch_Place(NovaTouch.R)[0] - layout.world_left) / scale - 4);
+        y = 22;
+    } else if (above) {
+        right = min(right, front);
+        if (!layout.touch) y = (layout.world_height - (NovaHintHeight / 2 + 2.5) * NovaHint_Pixels()) / scale; // below the lights on the panel
     }
     global.NovaUI.alpha = alpha;
     for (var i = 0; i < array_length(prompts); i++) prompts[i].label = NovaPrompt_Word(prompts[i].label);
-    NovaUI_Hints(prompts, right, y, 0.8, right - left);
+    NovaHint_DrawStrip(prompts, right, y, right - left);
     NovaUI_End();
 }
 
@@ -57,6 +61,10 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
     }
     // Words of somebody who speaks stand where this one would. It stays below then until he leaves
     if (Passing.person != noone) PromptBelow = true;
+    if (Known.word <= 0) {
+        PromptPlace = undefined;
+        return;
+    }
     // In pixels of the game: the middle of the word
     if (motion.label != "" && NovaContextAction() != "") {
         var there = NovaPrompt_Place(motion.label, layout, scale);
@@ -70,22 +78,13 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
     // "Carrot|20" has a price
     var parts = string_split(motion.shown_label, "|");
     var price = array_length(parts) > 1 ? {number: parts[1], change: real(parts[2])} : undefined;
-    var prompt = {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : ""};
-    var size = 0.8;
-    var wide = NovaUI_HintWidth(prompt, prompt.label, size) + 9;
-    if (price != undefined) wide += NovaUI_TextWidth(parts[0], size) + NovaPrices_Width(price, size) + 9;
+    var hint = {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : parts[0], price: price};
+    var size = NovaHint_StripSize([hint]), wide = size[0], high = size[1];
     var x = clamp(PromptPlace[0] * layout.world_x / scale - wide / 2, 6, width - wide - 6);
     var y = clamp(PromptPlace[1] * layout.world_y / scale, 14, height - 14) + 3 * (1 - motion.alpha);
-    PromptBox = [x, y - 8, wide, 16];
-    global.NovaUI.alpha = oHUD.MainAlpha * motion.alpha;
-    NovaUI_Glass(NovaGlass.Tag, x, y - 8, wide, 16);
-    x += 5.5;
-    if (price != undefined) {
-        x = NovaUI_Text(x, y - 7.5 * size, parts[0], size, NovaGold, 0, motion.text_alpha) + 5;
-        NovaPrices_DrawPrice(x, y, price, size, motion.text_alpha);
-        x += NovaPrices_Width(price, size) + 4;
-    }
-    NovaUI_Hint(x, y, prompt, size, motion.text_alpha);
+    PromptBox = [x, y - high / 2, wide, high];
+    global.NovaUI.alpha = oHUD.MainAlpha * motion.alpha * NovaUI_Ease(Known.word);
+    NovaHint_DrawStrip([hint], x + wide, y, width, motion.text_alpha);
 }
 
 // Above the thing before him, or below it when he looks down, so that neither of them is hidden

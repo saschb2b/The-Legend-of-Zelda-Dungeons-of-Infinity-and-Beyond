@@ -9,17 +9,18 @@
 namespace beyond {
 
 enum class ThingShape : uint8_t { kNone, kPot, kSkull, kBlock, kPlate, kSpikes, kTorch, kSwitch, kOrb,
-                                  kCartAlong, kCartAlongShaken, kCartAcross, kCartAcrossShaken, kTent, kFirewood, kCabinet,
+                                  kCartAlong, kCartAcross, kTent, kFirewood, kCabinet,
                                   kPokerCabinet, kClawMachine, kPopMachine, kPoolTable, kRoller, kStoreSign, kHouseDoor, kSign, kKeyBlock, kGemRock,
                                   kPinball, kRacer, kRacerSeat, kDanceStage, kBallRain, kRoundTable, kSmallTable, kStool, kPrizes, kFairyPost,
-                                  kArcadePorch, kTelevision, kEye, kSnowmanGlobe, kTreeGlobe, kGlobeStand };
-constexpr int kThingShapes = 42;
+                                  kArcadePorch, kTelevision, kEye, kSnowmanGlobe, kTreeGlobe, kGlobeStand, kMedusa, kCannon, kBeamos, kBeamosEye, kGatePost,
+                                  kKnob };
+constexpr int kThingShapes = 46;
 
 // Into how many pieces a quarter of a circle is cut, in the full quality and in the lighter ones.
 constexpr int kFineShapes = 6, kCoarseShapes = 2;
 
-// Adds one whose picture stands at that place, in such a detail. For some it matters which frame of its sprite that is. A roller has its own
-// function, and so do the signs and doors of the village (village_signs.h).
+// Adds one whose picture stands at that place, in such a detail. For some it matters which frame of its sprite that is, and for the eye of a statue how far
+// it has gone around (still_things.h). A roller has its own function, and so do the signs and doors of the village (village_signs.h).
 void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces& to, int frame = 0);
 // It has spikes and lies along the longer side of its picture. `turned` is from 0 to 1, for a quarter of a turn.
 // Its picture has two frames.

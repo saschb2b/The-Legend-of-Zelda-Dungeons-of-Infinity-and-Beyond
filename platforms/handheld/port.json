@@ -1,0 +1,36 @@
+{
+  "version": 4,
+  "name": "dungeonsofinfinityandbeyond.zip",
+  "items": [
+    "Dungeons of Infinity and Beyond.sh",
+    "dungeonsofinfinityandbeyond"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Dungeons of Infinity and Beyond",
+    "porter": [
+      "saschb2b"
+    ],
+    "desc": "A Zelda roguelike with a new dungeon every run. Twelve floors lead from Hyrule Castle to Agahnim's Fortress, with bosses, a village halfway down and nine heroes to choose from. It builds on Dungeons of Infinity by Justin Bohemier.",
+    "desc_md": null,
+    "inst": "Be online for the first start. It gets the original game from PortMaster by itself (46 MB). After that the game needs no network.",
+    "inst_md": null,
+    "genres": [
+      "action",
+      "adventure"
+    ],
+    "image": null,
+    "rtr": false,
+    "exp": false,
+    "runtime": [],
+    "store": [],
+    "availability": "full",
+    "reqs": [
+      "1gb"
+    ],
+    "arch": [
+      "aarch64"
+    ],
+    "min_glibc": "2.30"
+  }
+}

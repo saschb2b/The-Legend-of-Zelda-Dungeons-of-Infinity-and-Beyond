@@ -20,6 +20,7 @@ inline FILE*& log_file() {
 // phones end an app in the background without a word. After any other end the next start says so (app/home.h).
 constexpr const char* kProgramEnds = "The program ends.";
 constexpr const char* kAppRests = "The app is in the background.";
+constexpr const char* kCrashes = "The program has crashed";  // with more behind it. The system lets us write that much
 
 // Writes one line, with a format like printf and without a line break at its end.
 #if defined(__MINGW_PRINTF_FORMAT)  // Windows has two kinds of formats, and only one of them knows %zu. This is the one in use

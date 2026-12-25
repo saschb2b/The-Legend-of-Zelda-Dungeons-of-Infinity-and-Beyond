@@ -16,7 +16,12 @@ function NovaOptions_Load() {
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     global.NovaFullScreen = ini_read_real("Display", "FullScreen", 1) == 1;
+    NovaPace_Set(clamp(round(ini_read_real("Display", "FrameRate", 0)), 0, 2));
+    global.NovaButtonPictures = clamp(round(ini_read_real("Controls", "ButtonPictures", 0)), 0, NovaPadFamily.Steam);
+    NovaStatistics_Load();
+    NovaSeasons_Start();
     ini_close();
+    NovaButtons_Apply();
 }
 
 // ---- The full screen, on computers
@@ -61,28 +66,29 @@ function NovaOption_Write(section, key, value) {
 }
 
 // context: "title" or "pause". origin: "options", or "controls" when the pause menu opened the buttons directly.
-// page: "list", "device" (changing buttons) or "confirm" (a question over one of these)
+// page: "list", "device" (changing buttons), "statistics" (NovaStatistics.gml) or "confirm" (a question over one of the first two)
 function NovaOptions_State(context) {
     var tabs = ["Game", "Display", "Audio", "Controls", "Assist"];
     if (context == "title") array_push(tabs, "About");
     return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", confirm: "", confirm_focus: 0,
-        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, bind_shown: 0, bind_time: 0, capture: false, chosen: false, notice: "", notice_time: 0};
+        device: Input_Index.Gamepad, bind_focus: 1, bind_scroll: 0, bind_shown: 0, bind_time: 0, capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined};
 }
 
 // The rows of a tab. Those that would change nothing at the moment are left out, unless `complete` is true
 function NovaOption_Rows(tab, complete = false) {
     switch (tab) {
-        case "Game": return ["item_messages", "skip_title"];
+        case "Game": return beyond_statistics() ? ["item_messages", "skip_title", "seasons", "statistics"] : ["item_messages", "skip_title", "seasons"];
         case "Display":
             var rows = ["hd2d"];
             if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur");
             if (!global.NovaHDView || complete) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore");
             if (NovaWindow_Choice()) array_push(rows, "full_screen");
+            array_push(rows, "frame_rate");
             return rows;
         case "Audio": return ["music", "sfx", "vibration"];
-        case "Controls": return ["gamepad", "keyboard"];
+        case "Controls": return ["gamepad", "keyboard", "button_layout", "button_pictures"];
         case "Assist": return ["assist_hearts", "assist_rupees"];
         case "About": return ["updates", "credits"];
     }
@@ -93,7 +99,9 @@ function NovaOption_Rows(tab, complete = false) {
 function NovaOption_Info(row) {
     switch (row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
-        case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Press Start or confirm to skip the opening title animation."};
+        case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "The button that confirms ends the opening title animation."};
+        case "seasons": return {label: "Seasonal look", kind: "toggle", fallback: 1, help: "On 25 December pots are snow globes, chests are parcels and Link has a red cap. Takes effect on the next floor."};
+        case "statistics": return {label: "Statistics", kind: "link", fallback: 0, help: "Whether the game may send anonymous statistics, and all that is in them."};
         case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 1, help: "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."};
         case "hd2d_quality": return {label: "HD-2D quality", kind: "choice", names: ["Automatic", "Low", "Medium", "High", "Best"], fallback: 0, help: "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power, Best is for fast computers."};
         case "hd2d_blur": return {label: "HD-2D blur", kind: "volume", fallback: 5, help: "How far the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."};
@@ -102,12 +110,15 @@ function NovaOption_Info(row) {
         case "integer_scale": return {label: "Integer scaling", kind: "toggle", fallback: 0, help: "Scale the playfield by whole numbers so all pixel rows match. Adds wider borders."};
         case "gore": return {label: "Blood and remains", kind: "toggle", fallback: 1, help: "Show blood and remains in dungeons. Takes effect on the next floor."};
         case "full_screen": return {label: "Full screen", kind: "toggle", fallback: 1, help: "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."};
+        case "frame_rate": return {label: "Frame rate", kind: "choice", names: ["Off", "On", "Details"], fallback: 0, help: "How many pictures a second the game shows you, in the upper left corner. Details adds the longest wait for one of them, the quality and its pixels."};
         case "music": return {label: "Music", kind: "volume", fallback: 7, help: "Volume of the background music."};
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
-        case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: "Remap controller buttons. Saved for this player."};
+        case "gamepad": return {label: "Gamepad", kind: "link", fallback: 0, help: NovaPad_Locked() ? NovaPadHelp_Text() : "Remap controller buttons. Saved for this player."};
         case "keyboard": return {label: "Keyboard", kind: "link", fallback: 0, help: "Remap keyboard keys. Saved for this player."};
-        case "assist_hearts": return {label: "Infinite hearts", kind: "toggle", fallback: 0, help: "Hearts never drop, so you cannot be defeated. Hits still knock you back. Saved for this player."};
+        case "button_layout": return {label: "Buttons go by", kind: "choice", names: ["Letters", "Places"], fallback: 0, help: "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."};
+        case "button_pictures": return {label: "Button hints", kind: "choice", names: ["Automatic", "Nintendo", "Xbox", "PlayStation", "Steam"], fallback: 0, help: "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."};
+        case "assist_hearts": return {label: "Infinite hearts", kind: "toggle", fallback: 0, help: "You lose no hearts, so you cannot be defeated. Hits still knock you back. Saved for this player."};
         case "assist_rupees": return {label: "Infinite rupees", kind: "toggle", fallback: 0, help: "Your wallet stays full. Turning this off keeps the rupees. Saved for this player."};
         case "updates": return {label: "Updates", kind: "link", fallback: 0, help: "Check for a newer version and read what changed."};
         case "credits": return {label: "Credits", kind: "link", fallback: 0, help: "The people behind Dungeons of Infinity."};
@@ -120,6 +131,7 @@ function NovaOption_Get(row) {
         case "item_messages": return prefs[Pref.ItemMsg] ? 1 : 0;
         case "skip_title": return global.CanSkipTitle ? 1 : 0;
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
+        case "seasons": return global.NovaSeasons ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
         case "hd2d_quality": return global.NovaHDQuality;
@@ -127,10 +139,13 @@ function NovaOption_Get(row) {
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
         case "full_screen": return window_get_fullscreen() ? 1 : 0;
+        case "frame_rate": return global.NovaFrameRate;
         // Muted music keeps its volume for later
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
         case "sfx": return prefs[Pref.SFX] ? round(global.SFXVol * 10) : 0;
         case "vibration": return global.NovaVibration;
+        case "button_layout": return global.NovaButtonsByPlace ? 1 : 0;
+        case "button_pictures": return global.NovaButtonPictures;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
         case "assist_rupees": return NovaAssist_On(NovaAssist.Rupees) ? 1 : 0;
     }
@@ -145,6 +160,11 @@ function NovaOption_Set(row, value) {
         case "skip_title":
             global.CanSkipTitle = value == 1;
             NovaOption_Write("Preferences", "CanSkipTitle", value);
+            break;
+        case "seasons":
+            global.NovaSeasons = value == 1;
+            NovaOption_Write("Preferences", "Seasons", value);
+            if (!instance_exists(oGame)) NovaSeasons_Apply();
             break;
         case "gore":
             global.Gore = value == 1;
@@ -174,6 +194,10 @@ function NovaOption_Set(row, value) {
             window_set_fullscreen(value == 1);
             NovaFullScreen_Follow();
             break;
+        case "frame_rate":
+            NovaPace_Set(value);
+            NovaOption_Write("Display", "FrameRate", value);
+            break;
         case "music":
             prefs[Pref.Music] = value > 0;
             if (value > 0) {
@@ -195,6 +219,8 @@ function NovaOption_Set(row, value) {
             global.NovaVibration = value;
             NovaOption_Write("Audio", "Vibration", value);
             break;
+        case "button_layout": NovaButtons_SetByPlace(value == 1); break;
+        case "button_pictures": NovaButtons_SetPictures(value); break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
         case "assist_rupees": NovaAssist_Set(NovaAssist.Rupees, value == 1); break;
     }
@@ -219,10 +245,12 @@ function NovaOptions_Reset(state) {
     if (tab == "Controls") {
         NovaRemap_Reset(Input_Index.Gamepad);
         NovaRemap_Reset(Input_Index.Keyboard);
-        return;
     }
     var rows = NovaOption_Rows(tab, true);
-    for (var i = 0; i < array_length(rows); i++) NovaOption_Set(rows[i], NovaOption_Info(rows[i]).fallback);
+    for (var i = 0; i < array_length(rows); i++) {
+        var info = NovaOption_Info(rows[i]);
+        if (info.kind != "link") NovaOption_Set(rows[i], info.fallback);
+    }
     User_Save();
 }
 
@@ -234,11 +262,19 @@ function NovaOptions_OpenDevice(state, device) {
     state.notice = "";
 }
 
+function NovaOptions_Change(row, value) {
+    if (value != NovaOption_Get(row)) {
+        NovaOption_Set(row, value);
+        if (row == "vibration") NovaPulse(0.65, 0.35);
+    }
+    // With the new volume, so the player hears it
+    audio_play_sound(Sound_Text, 1, false);
+}
+
 // Answers "close" when the player leaves the options, the name of a row that opens a page of the main menu, or ""
 function NovaOptions_Step(state, close) {
     var confirm = NovaConfirmPressed();
-    var vertical = input_check_pressed("down") - input_check_pressed("up");
-    var horizontal = input_check_pressed("right") - input_check_pressed("left");
+    var way = NovaWay();
     var defaults = NovaPage_Pressed("item");
 
     if (state.page == "confirm") {
@@ -248,8 +284,12 @@ function NovaOptions_Step(state, close) {
         if (answer.result != "") state.page = state.confirm == "device" ? "device" : "list";
         return "";
     }
+    if (state.page == "statistics") {
+        if (NovaStatistics_Step(state.statistics, close)) state.page = "list";
+        return "";
+    }
     if (state.page == "device") {
-        if (!NovaRemap_Step(state, close, confirm, vertical, defaults)) return "";
+        if (!NovaRemap_Step(state, close, confirm, way.y, defaults)) return "";
         state.page = "list";
         return state.origin == "controls" ? "close" : "";
     }
@@ -259,7 +299,7 @@ function NovaOptions_Step(state, close) {
         return "close";
     }
 
-    var tab_delta = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
+    var tab_delta = NovaPage_Turned();
     if (tab_delta != 0) {
         var tabs = array_length(state.tabs);
         state.memory[state.tab] = state.focus;
@@ -270,21 +310,14 @@ function NovaOptions_Step(state, close) {
     }
     var rows = NovaOption_Rows(state.tabs[state.tab]);
     var count = array_length(rows);
-    if (vertical != 0) {
-        state.focus = (state.focus + vertical + count) mod count;
+    if (way.y != 0) {
+        state.focus = (state.focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
     }
     var row = rows[state.focus];
     var info = NovaOption_Info(row);
-    if (horizontal != 0 && info.kind != "link") {
-        var value = NovaOption_Get(row);
-        var next = NovaOption_Next(info, value, horizontal);
-        if (next != value) {
-            NovaOption_Set(row, next);
-            if (row == "vibration") NovaPulse(0.65, 0.35);
-        }
-        // With the new volume, so the player hears it
-        audio_play_sound(Sound_Text, 1, false);
+    if (way.x != 0 && info.kind != "link") {
+        NovaOptions_Change(row, NovaOption_Next(info, NovaOption_Get(row), way.x));
     }
     if (defaults) {
         if (state.tabs[state.tab] == "About") NovaDevice_Copy(state);
@@ -298,7 +331,10 @@ function NovaOptions_Step(state, close) {
     if (info.kind == "toggle" || info.kind == "choice") NovaOption_Set(row, NovaOption_Next(info, NovaOption_Get(row), 1));
     else if (row == "gamepad") NovaOptions_OpenDevice(state, Input_Index.Gamepad);
     else if (row == "keyboard") NovaOptions_OpenDevice(state, Input_Index.Keyboard);
-    else if (info.kind == "link") return row;
+    else if (row == "statistics") {
+        state.statistics = NovaStatistics_New(false);
+        state.page = "statistics";
+    } else if (info.kind == "link") return row;
     return "";
 }
 
@@ -321,9 +357,8 @@ function NovaOptions_DrawHints(state) {
     if (state.page == "list") {
         var tab = state.tabs[state.tab];
         var info = NovaOption_Info(NovaOption_Rows(tab)[state.focus]);
-        if (info.kind != "link") array_push(prompts, NovaHint_Change());
         if (tab != "About") array_push(prompts, NovaHint_Item("Defaults"));
-        else if (beyond_device().copies) array_push(prompts, NovaDevice_Hint(state));
+        else if (beyond_device().copies) array_push(prompts, NovaHint_Item("Copy"));
         if (info.kind == "link") array_push(prompts, NovaHint_Select());
         NovaMenu_Hints(prompts, state.context == "title" ? "Close" : "Back");
         return;
@@ -375,6 +410,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
             var said = "";
             var custom = false;
             if (row == "updates") said = global.NovaVersion;
+            if (row == "statistics") said = global.NovaStatistics == true ? "On" : "Off";
             if (row == "gamepad" || row == "keyboard") {
                 custom = NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
                 said = custom ? "Custom" : "Default";
@@ -401,13 +437,15 @@ function NovaOptions_DrawList(state) {
         var info = NovaOption_Info(rows[i]);
         NovaUI_Row(layout.row_x + 7, top + i * height, 100, height, info.label, i == state.focus, "", 1.05);
         NovaOptions_DrawValue(rows[i], info, top + (i + 0.5) * height, i == state.focus);
+        NovaTap_Option(state, i, rows[i], top + i * height, height);
     }
     if (about) NovaUI_Paragraph(layout.row_x + 7, min(top + array_length(rows) * height + 14, layout.list_y + list_h - 31), "Based on Dungeons of Infinity " + VERSION + " by Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
     NovaMenu_Cursor(layout.row_x, top + state.focus * height + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
     var row = rows[state.focus];
     NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, list_h);
     NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, list_h - 10);
-    NovaMenu_HelpPanel(NovaOption_Info(row).label, NovaOption_Info(row).help, 170 - help.higher, 48 + help.higher);
+    var says = about && NovaRemap_HasNotice(state) ? {label: "This device", help: state.notice} : NovaOption_Info(row);
+    NovaMenu_HelpPanel(says.label, says.help, 170 - help.higher, 48 + help.higher);
     if (about) NovaDevice_Draw(device, help.left, help.width, 218);
 }
 
@@ -418,7 +456,7 @@ function NovaOptions_DrawQuestion(state) {
         detail = "Your custom mapping will be replaced.";
     } else if (state.tabs[state.tab] == "Controls") {
         subject = "controls";
-        detail = "Gamepad and keyboard mappings are both replaced.";
+        detail = "Your own buttons and keys are both replaced.";
     } else {
         subject = string_lower(state.tabs[state.tab]) + " settings";
         detail = "Other tabs keep their settings.";
@@ -427,9 +465,14 @@ function NovaOptions_DrawQuestion(state) {
 }
 
 // What is seen of them: another text means another page
-function NovaOptions_Shown(state) { return "options " + state.page + string(state.tab); }
+function NovaOptions_Shown(state) { return "options " + state.page + string(state.tab) + (state.page == "statistics" ? NovaStatistics_Shown(state.statistics) : ""); }
 
 function NovaOptions_Draw(state, alpha = 1) {
+    if (state.page == "statistics") {
+        NovaMenu_Appear("statistics", alpha);
+        NovaStatistics_Draw(state.statistics);
+        return;
+    }
     var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
     NovaMenu_Appear(device ? "options device" : "options", alpha);
     NovaMenu_Heading(NovaOptions_Trail(state));

@@ -8,18 +8,15 @@ enum NovaInventoryPage {
     Bags,
     Treasure,
     Food,
-    Pendants,
-    Overflow // and one more for every further twelve
+    Pendants
 }
-
-#macro NovaOverflowCells 12
 
 function NovaInventory_Init() {
     W = 208;
     H = 112;
     X = oCamera.X + floor((CAM_W - W) / 2);
     Y = oCamera.Y + 64;
-    Titles = ["GEAR", "ITEMS", "BAGS", "TREASURE", "FOOD", "PENDANTS", "OVERFLOW"];
+    Titles = ["GEAR", "ITEMS", "BAGS", "TREASURE", "FOOD", "PENDANTS"];
     Pages = [];
     Page = NovaInventoryPage.Items;
     Cells = []; // the slots on the page, [bag, slot] each
@@ -40,36 +37,6 @@ function NovaInventory_Alpha() { return global.Inventory.Bags[InventoryBag.Main]
 function NovaInventory_Selected() {
     var cell = Cells[Cell];
     return global.Inventory.Bags[cell[0]].Slots[cell[1]];
-}
-
-// What found no place when the save of an older version was converted lies in slots behind the main bag
-function NovaInventory_OverflowCells() {
-    var main = global.Inventory.Bags[InventoryBag.Main];
-    var cells = [];
-    for (var slot = main.Rows * main.Columns; slot < main.SlotCount; slot++) {
-        if (main.Slots[slot].ItemClass != -1) array_push(cells, [InventoryBag.Main, slot]);
-    }
-    return cells;
-}
-
-function NovaInventory_AddSlot() {
-    var main = global.Inventory.Bags[InventoryBag.Main];
-    var slot = new Inventory_InitBagSlot();
-    slot.Ignore = true; // the game puts nothing into it
-    array_push(main.Slots, slot);
-    main.SlotCount++;
-    return main.SlotCount - 1;
-}
-
-// Moves it into the main bag as soon as there is room
-function NovaInventory_Unpack() {
-    var main = global.Inventory.Bags[InventoryBag.Main];
-    for (var slot = main.Rows * main.Columns; slot < main.SlotCount; slot++) {
-        if (main.Slots[slot].ItemClass == -1) continue;
-        var free = Inventory_FindEmptySlot(InventoryBag.Main);
-        if (free == -1) return;
-        Inventory_MoveSlot([InventoryBag.Main, slot], [InventoryBag.Main, free]);
-    }
 }
 
 function NovaInventory_BagCells(bag) {
@@ -118,11 +85,6 @@ function NovaInventory_CellsOf(page) {
         case NovaInventoryPage.Food: return NovaInventory_BagCells(InventoryBag.Food);
         case NovaInventoryPage.Pendants: return NovaInventory_BagCells(InventoryBag.Pendants);
     }
-    var overflow = NovaInventory_OverflowCells();
-    var first = (page - NovaInventoryPage.Overflow) * NovaOverflowCells;
-    var part = [];
-    for (var i = first; i < min(array_length(overflow), first + NovaOverflowCells); i++) array_push(part, overflow[i]);
-    return part;
 }
 
 function NovaInventory_ColumnsOf(page) {
@@ -130,12 +92,11 @@ function NovaInventory_ColumnsOf(page) {
         case NovaInventoryPage.Items: return global.Inventory.Bags[InventoryBag.Main].Columns;
         case NovaInventoryPage.Bags: return 4;
     }
-    return page >= NovaInventoryPage.Overflow ? 6 : 3;
+    return 3;
 }
 
 function NovaInventory_Refresh() {
     var bags = global.Inventory.Bags;
-    var overflow_pages = ceil(array_length(NovaInventory_OverflowCells()) / NovaOverflowCells);
 
     // The wizard takes the bag with all its slots, and then there is no page for them
     var carries = array_length(NovaInventory_CellsOf(NovaInventoryPage.Items)) > 0;
@@ -143,12 +104,10 @@ function NovaInventory_Refresh() {
     if (bags[InventoryBag.Gems].Owns) array_push(Pages, NovaInventoryPage.Treasure);
     if (bags[InventoryBag.Food].Owns) array_push(Pages, NovaInventoryPage.Food);
     if (bags[InventoryBag.Pendants].Owns) array_push(Pages, NovaInventoryPage.Pendants);
-    for (var i = 0; i < overflow_pages; i++) array_push(Pages, NovaInventoryPage.Overflow + i);
 
     var exists = false;
     for (var i = 0; i < array_length(Pages); i++) if (Pages[i] == Page) exists = true;
-    if (!exists) Page = overflow_pages > 0 && Page >= NovaInventoryPage.Overflow ? NovaInventoryPage.Overflow
-        : carries ? NovaInventoryPage.Items : NovaInventoryPage.Gear;
+    if (!exists) Page = carries ? NovaInventoryPage.Items : NovaInventoryPage.Gear;
 
     Cells = NovaInventory_CellsOf(Page);
     Columns = NovaInventory_ColumnsOf(Page);
@@ -309,14 +268,13 @@ function NovaInventory_Step() {
         return;
     }
 
-    var move_x = input_check_pressed("right") - input_check_pressed("left");
-    var move_y = input_check_pressed("down") - input_check_pressed("up");
+    var way = NovaWay(true);
     var confirm = input_check_pressed(NovaVerb_Confirm);
 
     if (MenuEnable) {
-        if (move_x != 0) {
+        if (way.x != 0) {
             do {
-                MenuSelectionIndex = (MenuSelectionIndex + move_x + MenuItems) mod MenuItems;
+                MenuSelectionIndex = (MenuSelectionIndex + way.x + MenuItems) mod MenuItems;
             } until (MenuItemGrid[# 1, MenuSelectionIndex]);
             audio_play_sound(Sound_Text, 1, false);
         }
@@ -324,10 +282,10 @@ function NovaInventory_Step() {
         return;
     }
 
-    if (NovaHD_On() && (move_x != 0 || move_y != 0)) NovaItems_Move(move_x, move_y);
-    else if (move_x != 0 || move_y != 0) {
+    if (NovaHD_On() && (way.x != 0 || way.y != 0)) NovaItems_Move(way.x, way.y);
+    else if (way.x != 0 || way.y != 0) {
         var before = Cell;
-        Cell = clamp(clamp(Cell + move_y * Columns, 0, array_length(Cells) - 1) + move_x, 0, array_length(Cells) - 1);
+        Cell = clamp(clamp(Cell + way.y * Columns, 0, array_length(Cells) - 1) + way.x, 0, array_length(Cells) - 1);
         if (Cell != before) audio_play_sound_stopall(Sound_Text);
         NovaInventory_Refresh();
     }
@@ -372,7 +330,7 @@ function NovaInventory_Draw() {
         draw_set_alpha(1);
         return;
     }
-    draw_text(center, Y + 10, NovaInventory_Heading());
+    draw_text(center, Y + 10, Titles[Page]);
 
     var left = X + floor((W - Columns * 24) / 2);
     var top = Y + 28;
@@ -409,7 +367,6 @@ function NovaInventory_Draw() {
         draw_sprite_stretched(sInventory_Selection, 0, menu_x + MenuItemPos[MenuSelectionIndex] - 2, Y + 90, MenuItemW[MenuSelectionIndex] + 3, 12);
         draw_set_halign(fa_center);
     } else if (Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1]) draw_text(center, Y + 93, "EQUIPPED");
-    else if (Page >= NovaInventoryPage.Overflow) draw_text(center, Y + 93, "USE OR DROP TO FREE SPACE");
 
     if (global.Cursed) {
         draw_text(center, Y + H + 5, "CURSED: " + string_upper(string_replace(global.CurseEffectStr, "\\", " ")));
@@ -444,18 +401,11 @@ function NovaInventory_Action() {
     return NovaInventory_PageOf(item_class) != -1 ? "OPEN" : "ACTIONS";
 }
 
-function NovaInventory_Heading() {
-    var part = Page - NovaInventoryPage.Overflow;
-    if (part < 0) return Titles[Page];
-    var several = Pages[array_length(Pages) - 1] > NovaInventoryPage.Overflow;
-    return Titles[NovaInventoryPage.Overflow] + (several ? " " + string(part + 1) : "");
-}
-
 function NovaInventory_Pager(layout) {
     var font = draw_get_font();
     draw_set_font(global.Font_Small);
     // The buttons stay where they are on every page, so the widest title counts
-    var heading_width = string_width(Titles[NovaInventoryPage.Overflow] + " 2");
+    var heading_width = 0;
     for (var i = 0; i < array_length(Titles); i++) heading_width = max(heading_width, string_width(Titles[i]));
     var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
     // The title is part of the game's picture, the buttons have the square pixels of the screen

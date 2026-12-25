@@ -26,6 +26,7 @@ void Look::put_lamps() const {
     put(graphics_, "LampColour", colours);
     put(graphics_, "KeyFrom", frame_.lighting.sun().from);
     put(graphics_, "KeyShine", frame_.lighting.sun().shine);
+    put(graphics_, "KeyBack", frame_.lighting.sun().back);
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
     put(graphics_, "Low", static_cast<float>(frame_.camera.low()));
     put_patches();
@@ -68,13 +69,15 @@ void Look::put_room(const Lighting::Room& room, float present) const {
 }
 
 void Look::put_sunlight(const Lighting::Room& room) const {
-    constexpr float kMain = 0.94f, kInShadow = 0.30f;  // of the main light, and so much of it a shadow takes where another light throws that
+    constexpr float kMain = 0.94f;  // of the main light
     const Sunlight& light = room.sunlight;
-    const bool is_broad = light.wide > 0, has_sun = light.has_sun(), is_slanted = has_sun && light.down > 0;
+    const bool is_broad = light.wide > 0, has_sun = light.has_sun();
     if (is_broad) put(graphics_, "Broad", {light.x, light.y, 1 / light.wide, 1 / light.tall});
     else put(graphics_, "Broad", {0, 0, 0, 0});
     put(graphics_, "Pool", {is_broad ? kMain * light.pool : 0, is_broad ? 1 - kMain : 1});
-    put(graphics_, "SunFall", {light.across, light.down, 0, is_slanted ? kInShadow : kMain});
+    put(graphics_, "SunFall", {light.across, light.down, 0, room.takes});
+    put(graphics_, "Shady", {room.shady, room.rain || room.takes <= 0 ? 0 : room.darker / room.takes});
+    put(graphics_, "Darker", room.darker);
     const RoomWindow::Shape& shape = shape_of(light.style);
     put(graphics_, "Pane", {static_cast<float>(light.style), shape.half, shape.tall, static_cast<float>(light.count)});
     constexpr float kSway = 0.021f;  // of leaves in a quiet air

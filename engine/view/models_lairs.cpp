@@ -3,6 +3,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -55,61 +56,77 @@ void add_beast(Modeller& to) {
 
 void add_grey_boulder(Modeller& to) { add_boulder(to, {{8, 6, Matter::kSand, 0.84, 0.5}, {7, 6, Matter::kSand, 0.8, 0.5}, {3, 6, Matter::kSand, 0.8, 0.5}, {2, 13, Matter::kSand, 0.6}}); }
 
-// It looks out of the wall below heavy brows.
+// It looks out of the wall below heavy brows: a flat broad head as that of a lizard, with small slanting eyes, above a wide open mouth.
 void add_face(Modeller& to) {
-    const Paint cream{15, 9, Matter::kStone}, tan{8, 3, Matter::kStone, 0.8}, brown{3, 12, Matter::kStone}, plum{10, 17, Matter::kStone}, black{10, 16, Matter::kStone, 0.34}, eye{6, 9, Matter::kCrystal}, shine{6, 7, Matter::kCrystal};
+    const Paint cream{15, 9, Matter::kStone, 1.3}, tan{8, 3, Matter::kStone, 1.08}, brown{3, 12, Matter::kStone, 1.08}, plum{10, 17, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.6), eye{6, 9, Matter::kCrystal}, shine{6, 7, Matter::kCrystal};
     Modeller face = looking_up(to, {16, 12, 0.95});
-    // Its throat lies in the dark. The jaw goes around that, and folds of skin hang down beside it.
-    face.plate(softened({{-14, -4}, {14, -4}, {14.4, 4}, {9.6, 10.6}, {-9.6, 10.6}, {-14.4, 4}}), {0, 2}, -0.6, 0.6, 0.8, black);
-    face.rod({{{-8.6, 3.6, 1}, 1.5}, {{-7.4, 7.4, 1.4}, 1.8}, {{-3.6, 9.6, 1.4}, 1.9}, {{3.6, 9.6, 1.4}, 1.9}, {{7.4, 7.4, 1.4}, 1.8}, {{8.6, 3.6, 1}, 1.5}}, plum);
-    face.rod({{{-7.6, 6.2, 2.2}, 0.6}, {{-3.6, 8.6, 2.7}, 1}, {{3.6, 8.6, 2.7}, 1}, {{7.6, 6.2, 2.2}, 0.6}}, brown);
-    face.rod({{{-4.6, 5.6, 1}, 0.9}, {{-2.4, 6.7, 1.4}, 1}, {{2.4, 6.7, 1.4}, 1}, {{4.6, 5.6, 1}, 0.9}}, plum);
-    for (const double side : {-1.0, 1.0}) face.rod({{{side * 13.6, 0.4, 1}, 1.2}, {{side * 14, 3.6, 1.4}, 1.5}, {{side * 13, 7, 1.4}, 1.4}, {{side * 10.4, 10, 1}, 1}}, tan);
-    // A broad flat head with a calm mouth from one side to the other. Ridges come down from the top of the wall to its nose.
-    constexpr double kHalf = 15.2;
-    const auto ridge = [](double y) { return 4.2 - (y + 11) * -0.14; };
+    // The dark behind its mouth. The lower jaw stands in it like the rim of a bowl, with a thin tongue, and folds of skin hang down beside it.
+    face.plate(softened({{-14.6, -4}, {14.6, -4}, {15, 4}, {11.4, 10.4}, {-11.4, 10.4}, {-15, 4}}), {0, 2}, -0.6, 0.5, 0.6, black);
+    const auto bowl = [](double less, double z, double thick) {
+        const double side = 7.2 - less, foot = 8.9 - less;
+        return std::vector<Modeller::Knot>{{{-side, 2.4, z}, thick}, {{-side, 5.8, z}, thick}, {{-side + 2, foot - 0.6, z}, thick}, {{-side + 3.8, foot, z}, thick},
+                                           {{side - 3.8, foot, z}, thick}, {{side - 2, foot - 0.6, z}, thick}, {{side, 5.8, z}, thick}, {{side, 2.4, z}, thick}};
+    };
+    face.rod(bowl(0, 1, 1.5), plum);
+    face.rod(bowl(0, 2, 0.95), brown);
+    face.rod({{{-4.6, 3.2, 0.5}, 0.45}, {{-3.2, 4.6, 0.7}, 0.5}, {{-2.2, 5.3, 0.8}, 0.5}, {{2.2, 5.3, 0.8}, 0.5}, {{3.2, 4.6, 0.7}, 0.5}, {{4.6, 3.2, 0.5}, 0.45}}, plum);
+    for (const double side : {-1.0, 1.0}) {
+        face.rod({{{side * 12.2, 1, 0.8}, 1}, {{side * 12.2, 4.4, 1}, 1.2}, {{side * 11.4, 6.9, 1}, 1}, {{side * 9.6, 8.8, 0.8}, 0.7}}, brown);
+        face.rod({{{side * 13.8, 0.6, 1.2}, 1.2}, {{side * 13.8, 4, 1.5}, 1.4}, {{side * 12.8, 6.8, 1.5}, 1.2}, {{side * 10.8, 9.1, 1.2}, 0.8}}, tan);
+    }
+    // Its ridges come down from the top of the wall, one to its nose and two around that.
+    constexpr double kHalf = 15.4;
+    const auto ridge = [](double y) { return 3.7 + 4 * std::exp(-(y + 11) / 2.4); };
     Sculpted head(face, [&](double x, double y) {
         const double aside = std::fabs(x), far = std::min(aside / (kHalf + 0.4), 1.0), above = std::clamp((-2 - y) / 5, 0.0, 1.0);
         double high = 1 + 2.4 * std::sqrt(1 - far * far * far * far);
         high += (1.1 * std::exp(-x * x / 1.7) + 0.9 * std::exp(-(aside - ridge(y)) * (aside - ridge(y)) / 1.4)) * above;
-        high += 2.2 * swell(x, y + 1.4, 3.4, 2.7) + 0.9 * swell(aside, y - 3.4, 9, 1.2) - 1.3 * swell(aside - 9, y + 4.4, 2.8, 3.6) - 0.8 * swell(aside - 3.7, y - 0.9, 0.9, 0.8);
+        high += 2 * swell(x, y + 2.4, 3.2, 2.6) + 0.9 * swell(aside, y - 2, 9, 1.2) - 1.2 * swell(aside - 9, y + 4.5, 3.4, 3.2) + 1.4 * swell(aside - 9, y + 4.5, 2, 1.7) - 0.7 * swell(aside - 3.3, y - 0.7, 0.9, 0.8);
         return high;
     });
-    const auto lip = [](double x) { return std::fabs(x) < 13 ? 4.7 - 3.3 * std::pow(std::fabs(x) / 13, 1.4) : 1.4 - (std::fabs(x) - 13) * 1.7; };
-    head.body(kHalf, [&](double x) { return -11.4 + 2.8 * std::pow(std::fabs(x) / kHalf, 4); }, lip, tan);
-    head.two_lines({{-12.6, lip(-12.6) - 0.6, 0.3}, {-9, lip(-9) - 0.7, 0.7}, {-5, lip(-5) - 0.8, 0.8}, {0, lip(0) - 0.7, 0.6}}, brown);
-    head.two_worn_lines({{-6.4, -11, 0.7}, {-5.6, -8, 0.8}, {-5, -5, 0.7}, {-4.4, -2.6, 0.3}}, cream);
-    head.two_lines({{-3.4, -11.2, 0.7}, {-2.6, -8.8, 0.7}, {-2.2, -6.4, 0.3}}, brown);
-    head.worn_line({{0, -11.4, 1.1}, {0, -7, 0.9}, {0, -4, 1.2}, {0, -2.4, 2.4}, {0, -1, 2.2}, {0, 0.8, 1.1}, {0, 3.6, 0.7}}, cream);
-    head.two_patches({-3.7, 0.9}, 0.8, 0.7, plum);
-    // Its eyes stand steep, their outer ends up.
-    head.two_patches({-9, -4.4}, 2.9, 4.3, black, 0.2, -0.42);
-    for (const double side : {-1.0, 1.0}) {
-        const Outline steep{{-1.6, 1.4}, {-1.9, -1.2}, {-0.6, -3}, {1.2, -2.6}, {1.9, 0.6}, {1.2, 2.8}, {-0.4, 2.8}};
-        Outline around;
-        for (const Dot& dot : steep) around.push_back({dot.x * std::cos(0.42) - dot.y * std::sin(0.42) + 9, dot.x * std::sin(0.42) + dot.y * std::cos(0.42) - 4.4});
-        face.plate(softened(side > 0 ? around : flipped(around, 0)), {side * 9, -4.4}, 1.6, 3.8, 1.2, eye, 0.6);
-        face.ball({side * 8.8, -5, 4.2}, {0.6, 1.1, 0.5}, shine);
-    }
+    const auto lip = [](double x) { return 3.3 - 2.3 * std::pow(std::max(std::fabs(x) - 5, 0.0) / 9, 1.3); };
+    head.body(kHalf, [&](double x) { return -11.4 + 4.4 * std::pow(std::fabs(x) / kHalf, 7); }, lip, tan);
+    head.two_lines({{-14.6, lip(-14.6), 0.4}, {-11, lip(-11) - 0.1, 0.8}, {-7, lip(-7) - 0.05, 0.75}, {-3, lip(-3) + 0.1, 0.5}, {0, lip(0) + 0.2, 0.35}}, brown);
+    head.two_lines({{-12.6, lip(-12.6) + 0.2, 0.2}, {-9.6, lip(-9.6) + 0.25, 0.4}, {-6.6, lip(-6.6) + 0.3, 0.2}}, plum, 0.2);
+    head.two_worn_lines({{-ridge(-11), -11, 1.3}, {-ridge(-9.8), -9.8, 1}, {-ridge(-8), -8, 0.9}, {-ridge(-6), -6, 0.7}, {-ridge(-4), -4, 0.4}}, cream);
+    head.two_lines({{-4.7, -11.2, 0.6}, {-3.6, -10.3, 0.6}, {-2.7, -9, 0.3}}, brown);
+    head.worn_line({{0, -11.4, 1.5}, {0, -10, 0.9}, {0, -5.2, 0.9}, {0, -3.6, 2.6}, {0, -2.6, 2.2}, {0, -1.4, 0.9}, {0, 1.6, 0.8}}, cream);
+    head.two_lines({{-3.9, 0, 0.5}, {-3.2, 0.7, 0.6}, {-2.5, 1.4, 0.4}}, plum);
+    // Its eyes slant down to the nose, each in a dark hole.
+    const Dot middle{-9, -4.5};
+    const auto eye_of = [&](double part) {
+        Strokes around;
+        for (const Dot& dot : softened({{-11.5, -6.9}, {-9.9, -7}, {-6.6, -4.2}, {-6.3, -2.2}, {-9.7, -2.3}, {-11.4, -3.8}})) around.push_back({middle.x + (dot.x - middle.x) * part, middle.y + (dot.y - middle.y) * part, 0});
+        around.push_back(around.front());
+        return around;
+    };
+    head.two_insides(eye_of(1.42), middle, black, 0.12);
+    head.two_insides(eye_of(1), middle, eye, 0.24);
+    head.two_patches({-8.7, -4.8}, 0.8, 0.7, shine, 0.36);
 }
 
-// Wedges of stone around a gem
+// Wedges of stone around a gem, pale above and plum below, with dark joints and a dark ring, so that one sees the eye from the side, too
 void add_gem_arch(Modeller& to) {
-    const Paint light{1, 2, Matter::kStone, 0.78}, mid{12, 7, Matter::kStone, 0.96}, shade{1, 6, Matter::kStone}, dark{3, 14, Matter::kStone}, black{0, 9, Matter::kStone, 0.7},
+    const Paint light{1, 2, Matter::kStone, 0.80}, sand{8, 7, Matter::kStone, 0.90}, brown{3, 6, Matter::kStone, 0.92}, plum{5, 14, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7),
         gem{15, 16, Matter::kCrystal}, shine{14, 13, Matter::kCrystal};
     const Dot middle{16, 15.6};
     const auto at = [&](double turn, double far) { return Dot{middle.x + std::sin(turn) * far * 1.16, middle.y - std::cos(turn) * far * 0.94}; };
-    to.plate(oval(middle, 9, 6.8, 18), middle, 0, 0.6, 0.2, black);
+    to.plate(oval(middle, 12.6, 10, 20), middle, 0, 0.6, 0.2, black);
     constexpr int kStones = 7;
     for (const int i : {3, 4, 2, 5, 1, 6, 0}) {
-        constexpr double kStep = 6.2831853 / kStones, kHalf = kStep * 0.47;
-        const double turn = i * kStep, far = i ? 11.6 : 13;
-        const Outline stone = {at(turn - kHalf, 7), at(turn - kHalf * 0.96, far - 0.6), at(turn, far), at(turn + kHalf * 0.96, far - 0.6), at(turn + kHalf, 7)};
-        to.plate(stone, at(turn, 9.4), -2, i ? 2.4 : 3.4, 0.9, i == 0 ? light : i == 1 || i == 6 ? mid : i == 2 || i == 5 ? shade : dark, 0.3);
+        constexpr double kStep = 6.2831853 / kStones, kHalf = kStep * 0.44;
+        const double turn = i * kStep, far = i ? 11.6 : 13, out = i ? 2.4 : 3.4;
+        const bool is_low = i >= 2 && i <= 5;
+        const auto stone = [&](double less) {
+            const double half = kHalf - less * 0.055;
+            return Outline{at(turn - half, 7.2 + less), at(turn - half * 0.96, far - 0.6 - less), at(turn, far - less), at(turn + half * 0.96, far - 0.6 - less), at(turn + half, 7.2 + less)};
+        };
+        to.plate(stone(0), at(turn, 9.4), -2, out, 0.9, is_low ? (to.is_fine() ? brown : plum) : i ? sand : light, 0.3);
+        if (is_low && to.is_fine()) to.plate(stone(0.8), at(turn, 9.4), out - 0.3, out + 0.35, 0.3, plum, 0.2);
     }
-    to.cord(oval(middle, 7.2, 5.4, 20), 1.6, 0.8, shade);
-    to.ball({middle.x, middle.y, 1}, {6.4, 4.7, 3.4}, gem);
-    to.ball({middle.x - 2, middle.y - 1.9, 3.6}, {1.8, 0.9, 0.6}, shine);
+    to.turned(middle.x, middle.y, {{8.3, 0.4}, {8.1, 2.4}, {7.2, 2.9}, {6.2, 2}, {0.01, 1.8}}, black, 0.77);
+    to.turned(middle.x, middle.y, {{6.2, 1.4}, {6.1, 2.8}, {4.4, 4.4}, {0.01, 4.6}}, gem, 0.75);
+    to.ball({middle.x - 2.4, middle.y - 2.7, 4.1}, {2, 0.7, 0.5}, shine);
 }
 
 }  // namespace

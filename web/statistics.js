@@ -32,7 +32,7 @@
   function meaning(link) {
     const {hash, href, hostname, pathname} = link;
     const file = pathname.split('/').pop();
-    if (/\.(zip|apk)$/.test(file) && chosen(link)) {
+    if (/\.(zip|apk|exe|dmg|AppImage|nro)$/.test(file) && chosen(link)) {
       return ['download', {file, version: pathname.match(/\/releases\/download\/v([^/]+)/)?.[1] || umami.dataset.tag}];
     }
     if (pathname.endsWith('/play/')) return ['go-play'];

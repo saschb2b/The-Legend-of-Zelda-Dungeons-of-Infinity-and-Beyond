@@ -21,7 +21,7 @@ struct Download::Connection::System {
     System(const System&) = delete;
     System& operator=(const System&) = delete;
 
-    bool start(const std::string& address, uint64_t from, bool checked);
+    bool start(const Request& request);
     std::string text(const char* name) const;
 
     JNIEnv* java = nullptr;
@@ -30,13 +30,26 @@ struct Download::Connection::System {
     jmethodID take = nullptr, ended = nullptr;
 };
 
-bool Download::Connection::System::start(const std::string& address, uint64_t from, bool checked) {
+bool Download::Connection::System::start(const Request& request) {
     const Activity activity;
     java = activity.java;
-    const jmethodID load = activity.find("load", "(Ljava/lang/String;JZ)Lio/github/saschb2b/beyond/Download;");
+    const jmethodID load = activity.find("load", "(Ljava/lang/String;JZ[Ljava/lang/String;)Lio/github/saschb2b/beyond/Download;");
     if (!load) return false;
-    const jstring text = java->NewStringUTF(address.c_str());
-    const jobject made = java->CallObjectMethod(activity.self, load, text, static_cast<jlong>(from), static_cast<jboolean>(checked));
+    const jstring text = java->NewStringUTF(request.address.c_str());
+    jobjectArray sent = nullptr;
+    if (request.sends()) {
+        const Download::Message& message = request.message;
+        const jclass type = java->GetObjectClass(text);
+        sent = java->NewObjectArray(3, type, nullptr);
+        jsize at = 0;
+        for (const std::string* part : {&message.json, &message.agent, &message.header}) {
+            const jstring one = java->NewStringUTF(part->c_str());
+            java->SetObjectArrayElement(sent, at++, one);
+            java->DeleteLocalRef(one);
+        }
+        java->DeleteLocalRef(type);
+    }
+    const jobject made = java->CallObjectMethod(activity.self, load, text, static_cast<jlong>(request.from), static_cast<jboolean>(request.checked), sent);
     const jbyteArray bytes = java->NewByteArray(kPiece);
     if (made && bytes) {
         const jclass type = java->GetObjectClass(made);
@@ -48,6 +61,7 @@ bool Download::Connection::System::start(const std::string& address, uint64_t fr
     }
     java->DeleteLocalRef(bytes);
     java->DeleteLocalRef(made);
+    java->DeleteLocalRef(sent);
     java->DeleteLocalRef(text);
     return take && ended;
 }
@@ -80,8 +94,8 @@ std::string Download::Connection::System::text(const char* name) const {
 Download::Connection::Connection() : system(std::make_shared<System>()) {}
 Download::Connection::~Connection() = default;
 
-void Download::Connection::start(const std::string& address, uint64_t from, bool checked) {
-    if (system->start(address, from, checked)) return;
+void Download::Connection::start(const Request& request) {
+    if (system->start(request)) return;
     ended = true;
     problem = Problem::kNoWay;
 }

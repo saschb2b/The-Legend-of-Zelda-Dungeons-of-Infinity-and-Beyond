@@ -1,12 +1,22 @@
 # An emulated phone without a window, for the scripts beside this file, which read it. They set `out`, the folder for pictures.
 #
-# Needs ANDROID_HOME, the SDK with the emulator, ANDROID_AVD_HOME and AVD, the name of a phone in it with Android 12 or newer. What happens
-# in it is forgotten, and it has a port and an adb server of its own.
+# Needs ANDROID_HOME, the SDK with the emulator, ANDROID_AVD_HOME and AVD, the name of a phone in it with Android 12 or newer that allows
+# `adb root`. What happens in it is forgotten, and it has a port and an adb server of its own.
 export ANDROID_ADB_SERVER_PORT=5047 ANDROID_HOME ANDROID_AVD_HOME
 : "${ANDROID_HOME:?}" "${ANDROID_AVD_HOME:?}" "${AVD:?}"
+app=io.github.saschb2b.beyond files=/data/data/$app/files
 adb() { "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 "$@"; }
 s() { adb shell "$@"; }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
+start() { s am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/$app.GameActivity > /dev/null; }
+give() { # FROM TO: a file or a folder of this PC for the app, as the app itself would have it
+  adb push "$1" /data/local/tmp/given > /dev/null
+  s "mkdir -p '$files/$(dirname "$2")' && mv /data/local/tmp/given '$files/$2' &&
+    chown -R \$(stat -c %u:%g /data/data/$app) $files && restorecon -R $files"
+}
+unasked() { # FOLDER: the game there neither asks for statistics nor sends any, as a player may have chosen it
+  printf '[Statistics]\r\nSend="0"\r\n' >> "$1/options.ini"
+}
 # How the phone is held. Its player has locked the rotation upright, and the game goes along with the hand all the same.
 hold() {
   local down
@@ -33,12 +43,10 @@ sleep 5
 # In its first moments the connection can break off.
 until s 'wm size 720x1600; wm density 280; cmd window user-rotation lock 0; settings put system screen_off_timeout 1800000'; do sleep 5; done
 hold across
-as_root() { # `adb root` ends the connection as well
-  for i in 1 2 3 4 5 6; do
-    adb root || true
-    sleep 5
-    [ "$(timeout 30 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell id -u)" != 0 ] || return 0
-    adb reconnect offline || true
-  done
-  echo 'The phone does not let us in as root.'; exit 1
-}
+for i in 1 2 3 4 5 6 no; do  # only as root one sees the files of the app
+  [ $i != no ] || { echo 'The phone does not let us in as root.'; exit 1; }
+  adb root || true  # that ends the connection as well
+  sleep 5
+  [ "$(timeout 30 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell id -u)" != 0 ] || break
+  adb reconnect offline || true
+done

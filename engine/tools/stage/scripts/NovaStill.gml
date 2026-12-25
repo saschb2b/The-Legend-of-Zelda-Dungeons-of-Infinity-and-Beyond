@@ -13,7 +13,7 @@ function NovaStill_Place() {
     view.blur = still.blur;
     view.time = still.time;
     with (oTitle) visible = false;
-    NovaVista_Open(false);
+    NovaVista_Open();
     NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY);
     NovaVista_Draw(view);
     NovaVista_Show(0, 0, width, height);
@@ -61,7 +61,7 @@ function NovaStill_Journey() {
     }
     view.time = 1000 + time;
     with (oTitle) visible = false;
-    NovaVista_Open(false);
+    NovaVista_Open();
     NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY, -1, global.NovaVista_Who, time >= bolt + 6 && time < bolt + 66);
     NovaVista_Draw(view);
     NovaVista_Show(0, 0, width, height);

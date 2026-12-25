@@ -2,6 +2,8 @@
 //
 //   test_system_files [FOLDER]        makes that in FOLDER, otherwise in the current one. Returns 1 if something is wrong
 //   test_system_files full FOLDER     FOLDER lies on a small disk, which this fills. An old file has to survive that
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -90,9 +92,10 @@ void check_names(const fs::path& root) {
     check(files.write("options.ini", bytes_of("saved"), error), "write");
     check(read(files, "OPTIONS.INI") == "saved" && text_of(root / "game/Options.INI") == "options of the game", "saves go first");
     check(files.write("Options.ini", bytes_of("again"), error) && read(files, "options.ini") == "again", "write in other letters");
+    check(files.settle(error) && files.write("OPTIONS.ini", bytes_of("again and again"), error) && files.settle(error), "the same on the disk");
     check(count_files(root / "new/saves") == 1, "one file in spite of other letters, and nothing left over");
     check(files.write("a\\B/c.txt", bytes_of(""), error) && read(files, "A/b/C.txt").empty(), "write makes folders");
-    check(files.write("a/b/d.txt", bytes_of("d"), error) && fs::exists(root / "new/saves/a/B/d.txt"), "folders in other letters");
+    check(files.write("a/b/d.txt", bytes_of("d"), error) && files.settle(error) && fs::exists(root / "new/saves/a/B/d.txt"), "folders in other letters");
 
     check(files.copy("data/data_d", "Users_Temp", error) && read(files, "users_temp") == "templates", "copy from the game");
     check(files.write("Users", bytes_of("old"), error) && files.rename("Users_Temp", "users", error), "rename over a file");
@@ -129,6 +132,55 @@ void check_names(const fs::path& root) {
     printf("      %s\n", error.c_str());
 }
 
+// What the game changes is there for it at once. The disk hears of it in settle(), and of each file only once.
+void check_changes(const fs::path& root) {
+    const fs::path game = root / "game4", saves = root / "saves4";
+    make(game / "game.droid", "the game");
+    make(game / "options.ini", "of the game");
+    std::string error;
+    const auto on_disk = [&] {
+        std::vector<std::string> all;
+        for (const auto& entry : fs::recursive_directory_iterator(saves)) {
+            if (entry.is_regular_file()) all.push_back(entry.path().filename().string() + "=" + text_of(entry.path()));
+        }
+        std::sort(all.begin(), all.end());
+        return list(all);
+    };
+    {
+        Files files;
+        const auto write = [&](const char* name, const char* text) { return files.write(name, bytes_of(text), error); };
+        // As the game does it
+        const auto save = [&](const char* players) {
+            return files.copy("Users", "Users_Temp", error) && write("USERS_TEMP", players) && files.rename("Users_Temp", "Users", error);
+        };
+        check(files.open(game.string(), saves.string(), error) && write("Users", "1") && write("options.ini", "a") && write("Options.ini", "b"), "change");
+        check(on_disk().empty() && files.exists("users") && read(files, "users") == "1" && read(files, "options.ini") == "b", "for the game alone");
+        check_same(list(files.find("*", false)), "game.droid options.ini Users ", "where it finds them, too");
+        check(files.settle(error), "settle");
+        check_same(on_disk(), "Users=1 options.ini=b ", "for everybody");
+        check(save("2") && read(files, "Users") == "2" && !files.exists("Users_Temp") && files.find("*temp", false).empty(), "save the players");
+        check_same(on_disk(), "Users=1 options.ini=b ", "still the older ones");
+        check(files.settle(error), "settle");
+        check_same(on_disk(), "Users=2 options.ini=b ", "and now they are safe");
+
+        const auto before = fs::last_write_time(saves / "Users") - std::chrono::hours(1);
+        fs::last_write_time(saves / "Users", before);
+        check(save("2") && files.settle(error) && fs::last_write_time(saves / "Users") == before, "what is the same is not written again");
+
+        check(files.remove("OPTIONS.INI", error) && !files.remove("options.ini", error) && read(files, "options.ini") == "of the game", "remove");
+        check(list(files.find("*.ini", false)) == "options.ini " && on_disk() == "Users=2 options.ini=b ", "for the game alone");
+        check(files.settle(error) && on_disk() == "Users=2 ", "for everybody");
+        check(write("x", "1") && files.remove("x", error) && write("x", "12345") && files.rename("x", "X", error) && read(files, "x") == "12345", "a name in other letters");
+        const Archive::Read parts = files.find_parts("x");
+        check(files.settle(error) && on_disk() == "Users=2 x=12345 " && files.rename("x", "y", error) && files.settle(error), "rename");
+        check_same(on_disk(), "Users=2 y=12345 ", "one file");
+        uint8_t piece[3] = {};
+        check(parts && parts(2, piece, 3) && piece[2] == '5' && !parts(3, piece, 3) && !parts(6, piece, 0), "a part of what was there before that");
+        check(write("last", "z"), "change");
+    }
+    check_same(on_disk(), "Users=2 last=z y=12345 ", "whoever goes leaves nothing behind");
+}
+
 // Real files, read and written in pieces.
 void check_pieces(const fs::path& root) {
     std::string all, error;
@@ -162,6 +214,54 @@ void check_pieces(const fs::path& root) {
     check(reader.read(7, to, 1) && piece[0] == all[7], "and go on");
 }
 
+// Where a name that is taken is refused, a file takes the place of another one in two steps. The power may go before, between and after them.
+void check_renames(const fs::path& root) {
+    const fs::path folder = root / "steps/deep";
+    const auto state = [&] {
+        std::string all;
+        for (const char* name : {"Users", "Users.before", "Users.new", "other"}) {
+            all += fs::exists(folder / name) ? text_of((folder / name).string()) + " " : "- ";
+        }
+        return all;
+    };
+    const auto begin = [&](const char* users, const char* before, const char* fresh) {
+        fs::remove_all(root / "steps");
+        if (users) make(folder / "Users", users);
+        if (before) make(folder / "Users.before", before);
+        if (fresh) make(folder / "Users.new", fresh);
+        make(folder / "other", "x");
+    };
+    const std::string from = (folder / "Users.new").string(), to = (folder / "Users").string();
+    std::string error;
+    begin("old", nullptr, "new");
+    check(rename_in_steps(from, to, error) && error.empty(), "a taken name");
+    check_same(state(), "new - - x ", "nothing but the new one is left");
+    begin("old", "older", "new");
+    check(rename_in_steps(from, to, error), "with a file in the way");
+    check_same(state(), "new - - x ", "the same");
+    begin(nullptr, nullptr, "new");
+    check(rename_in_steps(from, to, error), "a free name");
+    check_same(state(), "new - - x ", "the same");
+    begin("old", nullptr, nullptr);
+    check(!rename_in_steps(from, to, error) && !error.empty(), "a file that is not there");
+    check_same(state(), "old - - x ", "the old one stays");
+
+    struct Moment {
+        const char *users, *before, *fresh, *state;
+    };
+    for (const Moment& moment : {Moment{"old", nullptr, "half", "old - half x "}, Moment{nullptr, "old", "new", "new - - x "},
+                                 Moment{"new", "old", nullptr, "new - - x "}, Moment{"new", "old", "half", "new - half x "},
+                                 Moment{nullptr, "old", nullptr, "old - - x "}}) {  // the last one is a file that had another name before
+        begin(moment.users, moment.before, moment.fresh);
+        const std::string was = state();
+        end_renames((root / "steps").string(), false);
+        check_same(state(), was, "only below");
+        end_renames((root / "steps").string(), true);
+        check_same(state(), moment.state, "after " + was);
+    }
+    end_renames((root / "nowhere").string(), true);
+}
+
 // As in an Android app, where only the names in a list are known.
 void check_listed(const fs::path& root) {
     const fs::path game = root / "assets";
@@ -188,7 +288,7 @@ void check_failures(const fs::path& root) {
     std::string error;
     check(files.open((root / "game3").string(), (root / "saves3").string(), error), "open");
     const std::string old(5000, 'o'), fresh(200000, 'n');
-    check(files.write("Users", bytes_of(old), error), "write");
+    check(files.write("Users", bytes_of(old), error) && files.settle(error), "write");
 
     // The file grows too large, as on a full disk.
     signal(SIGXFSZ, SIG_IGN);
@@ -198,7 +298,7 @@ void check_failures(const fs::path& root) {
     small.rlim_cur = 100000;
     if (setrlimit(RLIMIT_FSIZE, &small) == 0) {
         error.clear();
-        check(!files.write("Users", bytes_of(fresh), error) && !error.empty(), "writing too much fails");
+        check(files.write("Users", bytes_of(fresh), error) && !files.settle(error) && !error.empty(), "writing too much fails");
         printf("      %s\n", error.c_str());
         setrlimit(RLIMIT_FSIZE, &before);
         check(read(files, "Users") == old && count_files(root / "saves3") == 1, "the old file is as it was, and nothing is left over");
@@ -209,17 +309,18 @@ void check_failures(const fs::path& root) {
     if (geteuid() != 0) {
         fs::permissions(root / "saves3", fs::perms::owner_read | fs::perms::owner_exec);
         error.clear();
-        check(!files.write("Users", bytes_of(fresh), error) && !error.empty(), "writing into a read-only folder fails");
+        check(files.write("Users", bytes_of(fresh), error) && !files.settle(error) && !error.empty(), "writing into a read-only folder fails");
         printf("      %s\n", error.c_str());
-        check(!files.write("more/Users", bytes_of(fresh), error) && !files.remove("Users", error), "so do making a folder and removing");
-        check(!files.rename("Users", "x", error) && !files.make_folder("y", error), "and renaming");
+        check(!files.write("more/Users", bytes_of(fresh), error) && !files.make_folder("y", error), "so does making a folder");
+        check(files.remove("Users", error) && !files.settle(error) && files.exists("Users"), "removing");
+        check(files.rename("Users", "x", error) && !files.settle(error) && files.exists("Users") && !files.exists("x"), "and renaming");
         fs::permissions(root / "saves3", fs::perms::owner_all);
         check(read(files, "Users") == old && count_files(root / "saves3") == 1, "the old file is as it was");
     }
 
     make(root / "elsewhere/real", "linked");
     fs::create_symlink(fs::absolute(root / "elsewhere/real"), root / "saves3/link");
-    check(files.write("link", bytes_of("fresh"), error) && fs::is_symlink(root / "saves3/link"), "a link stays a link");
+    check(files.write("link", bytes_of("fresh"), error) && files.settle(error) && fs::is_symlink(root / "saves3/link"), "a link stays a link");
     check(text_of(root / "elsewhere/real") == "fresh", "and the file behind it is written");
 }
 #endif
@@ -230,14 +331,14 @@ void check_full_disk(const fs::path& root) {
     std::string error;
     check(files.open((root / "game").string(), (root / "saves").string(), error), "open");
     const std::string old(20000, 'o');
-    check(files.write("Users", bytes_of(old), error), "write");
+    check(files.write("Users", bytes_of(old), error) && files.settle(error), "write");
     std::string filler(64 * 1024, 'f');
     int count = 0;
-    while (count < 10000 && files.write("filler" + std::to_string(count), bytes_of(filler), error)) count++;
+    while (count < 10000 && files.write("filler" + std::to_string(count), bytes_of(filler), error) && files.settle(error)) count++;
     check(count > 0 && count < 10000, "the disk gets full");
     printf("      after %d files: %s\n", count, error.c_str());
     check(!files.exists("filler" + std::to_string(count)), "a half written file does not appear");
-    check(!files.write("Users", bytes_of(filler), error), "writing fails");
+    check(files.write("Users", bytes_of(filler), error) && !files.settle(error), "writing fails");
     check(read(files, "Users") == old, "the old file is as it was");
     check(count_files(root / "saves") == static_cast<size_t>(count) + 1, "nothing is left over");
 }
@@ -253,7 +354,9 @@ int main(int count, char** arguments) {
         check_full_disk(root);
     } else {
         check_names(root);
+        check_changes(root);
         check_pieces(root);
+        check_renames(root);
         check_listed(root);
 #if !defined(_WIN32)
         check_failures(root);

@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include "view/arcade_machines.h"
 #include "view/read.h"
 #include "view/screen_light.h"
 #include "view/solid_things.h"
+#include "view/still_things.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -16,6 +18,9 @@ namespace {
 constexpr const char* kLevelNames[kLevels] = {"Objs_Lower", "ObjsHigher_Lower", "Objs_Upper", "ObjsHigher_Upper", "ObjsHighest"};
 constexpr double kDepths[kLevels] = {1600, 1500, 600, 400, 100};
 enum { kFloorLower, kFloorUpper, kFloorBoth };  // as the game counts them
+
+// Whether what is in the air has something below that it could land on: only over a hole it has no mark.
+bool can_land(const RoomModels& rooms, double x, double y) { return rooms.has_floor(x, y) || rooms.is_wall(x, y) || rooms.has_liquid(x, y); }
 }  // namespace
 
 void Things::begin(int passed) {
@@ -110,6 +115,20 @@ Things::Size Things::size_of(const Instance& instance) const {
             down < 0 ? (sprite->origin_y - sprite->height) * down : sprite->origin_y * down};
 }
 
+bool Things::is_out_of_sight(const Instance& instance, const Layer& layer) const {
+    if (!type_of(instance).placed) return false;
+    const Rectangle part = drawn_part(instance);
+    const float x = static_cast<float>(instance.x), y = static_cast<float>(instance.y);
+    const Rectangle shown = {x + part.left, y + part.top, x + part.right, y + part.bottom};
+    bool is_hidden = rooms_.hides(shown, layer.depth);
+    world_.lists.each(waterfall_, [&](Instance& water) {
+        const Layer* const own = world_.layers.find(water.lies_on);
+        const Fall fall = fall_of(water);
+        is_hidden = is_hidden || (own && own->depth < layer.depth && shown.left >= fall.x && shown.right <= fall.x + fall.wide && shown.top >= fall.y && shown.bottom <= fall.y + fall.tall);
+    });
+    return is_hidden;
+}
+
 // The part of an instance's picture that has pixels, from its place.
 Rectangle Things::drawn_part(const Instance& instance) const {
     const size_t number = static_cast<size_t>(instance.sprite);
@@ -132,12 +151,23 @@ Rectangle Things::drawn_part(const Instance& instance) const {
     return {std::min(part.left, part.right), std::min(part.top, part.bottom), std::max(part.left, part.right), std::max(part.top, part.bottom)};
 }
 
+constexpr int kCarried = 2;  // the state of what the player has lifted, by the game's numbers
+
 // What the player carries moves with them, though by its own account it still stands where it was. Everything else holds itself.
 Instance* Things::holder_of(Instance& instance) const {
-    constexpr int kCarried = 2;
     const ThingType& type = type_of(instance);
     Instance* const link = type.held || (type.lifted && read(instance, known_.state) == kCarried) ? world_.first(link_) : nullptr;
     return link ? link : &instance;
+}
+
+// Where the game has laid it, until somebody lifts or breaks the pot.
+bool Things::is_under_pot(const Instance& instance) const {
+    bool found = false;
+    world_.lists.each(pot_, [&](Instance& pot) {
+        const double across = pot.x - instance.x, down = pot.y - instance.y;
+        found = found || (across > 0 && across < 16 && down > 0 && down < 16 && read(pot, known_.state) < kCarried);
+    });
+    return found;
 }
 
 bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
@@ -187,6 +217,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     }
     if (layer.name.empty()) order += (kDepths[level] - instance.depth) * 100;
     if (holder.object == link_) order -= 1;  // the game's own list, too, has him a row further back
+    stand.borne = &holder != &instance;
     if (type.held && (&layer == doors_[0] || &layer == doors_[1])) order -= 0.5;  // that rod is behind him
     stand.level = level;
     stand.middle = middle;
@@ -196,10 +227,15 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     stand.tall = stand.low && room && room->relief.tall;
 
     if (instance.object == house_door_ && rooms_.is_dark(middle, instance.y + 1)) return false;  // the game shows no door there either
-    if (type.kind == ThingType::kPainted && type.placed) stand.raised = rooms_.find_roof(middle, end - 2, stand.spot);
-    else stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (type.placed || stand.spot.step);
+    // A sign hangs on a house, and a switch lies on the plate of a pot.
+    const bool painted = type.kind == ThingType::kPainted;
+    stand.raised = painted && type.placed && rooms_.find_roof(middle, end - 2, stand.spot);
+    if (!stand.raised) stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (stand.spot.step || (type.placed && !painted));
     if (stand.raised) {
         if (stand.spot.foot == end - 2) stand.spot.foot += 2, stand.spot.y += 2;
+        const double rise = stand.spot.z - (stand.low ? kLowerFloor : 0);
+        stand.flat = rise > 0 && rise < Stand::kFlat;  // 0: before something that stands
+        stand.casts = stand.flat && type.casts && type.kind == ThingType::kStanding;
         return true;
     }
     if (flat) return false;
@@ -255,7 +291,12 @@ int Things::find_guest(Instance& instance, const Stand& host, Stand& guest) cons
     if (!type_of(instance).hosts) return -1;
     double middle = instance.x, foot = read(instance, known_.player_foot, instance.y) + 1;
     int sprite = read_whole(instance.find(known_.player), -1);
-    if (instance.object == cart_) {
+    if (instance.object == turn_) {
+        const Cutting dwarf = cut_at_switch(instance);
+        sprite = dwarf.sprite < 0 ? -1 : instance.sprite;
+        middle = dwarf.x + dwarf.wide / 2.0;
+        foot = dwarf.y + dwarf.tall;
+    } else if (instance.object == cart_) {
         // At a switch the cart changes its direction, and nobody is there.
         sprite = read(instance, known_.leaves) > 0.5 ? -1 : read_whole(instance.find(known_.pusher), -1);
         const Pusher* const pusher = std::find_if(pushers_, pushers_ + kWays, [&](const Pusher& one) { return one.sprite == sprite; });
@@ -277,6 +318,19 @@ int Things::find_guest(Instance& instance, const Stand& host, Stand& guest) cons
     guest.touch.y = foot;
     guest.casts = true;
     return sprite;
+}
+
+Things::Cutting Things::cut_at_switch(Instance& instance) const {
+    if (instance.object == cart_) {
+        if (read(instance, known_.leaves) <= 0.5) return {};
+        return {instance.sprite, 0, instance.x, instance.y};
+    }
+    if (instance.object != turn_) return {};
+    const int* const turn = std::find(turns_, turns_ + kCartTurns, instance.sprite);
+    if (turn == turns_ + kCartTurns) return {};
+    const CartStep step = cart_step(static_cast<int>(turn - turns_), std::clamp(static_cast<int>(instance.image_index), 0, kStepsOfTurn - 1));
+    const DwarfPose& pose = kDwarfPoses[step.pose];
+    return {poses_[step.pose], pose.picture, instance.x + static_cast<double>(step.x), instance.y + static_cast<double>(step.y), pose.left, pose.top, pose.wide, pose.tall};
 }
 
 // --- What it is in the picture ---------------------------------------------------------------------------------------
@@ -318,6 +372,20 @@ Stand::Condition Things::condition_of(Instance& instance) const {
     }
 }
 
+bool Things::unhide(Instance& hero) {
+    Value* const blinks = hero.find(known_.blinks);
+    const Value* const shield = hero.find(known_.shield);
+    if (!shield || read_number(blinks, 0) <= 0.5) return false;
+    hidden_[0] = std::exchange(*blinks, Value(false));
+    hidden_[1] = *shield;
+    return true;
+}
+
+void Things::hide(Instance& hero) {
+    *hero.find(known_.blinks) = std::exchange(hidden_[0], {});
+    *hero.find(known_.shield) = std::exchange(hidden_[1], {});
+}
+
 bool Things::is_asleep(Instance& instance) const {
     enum { kIdle = 0, kSleep = 8 };
     const int state = read_whole(instance.find(known_.state), -1);
@@ -325,6 +393,8 @@ bool Things::is_asleep(Instance& instance) const {
 }
 
 void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
+    // The game's pot covers all of a switch. From where this view looks the edge of its slot would be seen, and give the secret away.
+    if (instance.object == floor_switch_ && is_under_pot(instance)) return;
     const Size size = size_of(instance);
     const Rectangle drawn = size.height > 0 ? drawn_part(instance) : Rectangle{};
     stand.left = instance.x - size.left;
@@ -340,15 +410,26 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         touch.air = std::max((stand.mark.half > 0 ? stand.mark.y : stand.spot.foot) - (instance.y + drawn.bottom), 0.0);
     }
     if (stand.mark.half > 0) {
-        touch.half = stand.mark.half + 1;
+        // Whoever draws nothing else is up there in another shape: Agahnim, when he flies across the room as a ball.
+        constexpr double kOutOfSight = 8;
+        const bool is_seen = stand.drawing.count > 0;
+        if (!is_seen) touch.air = std::max(touch.air, kOutOfSight);
+        // As wide as he is himself, in all of his pictures.
+        touch.half = std::max(stand.mark.half + 1, is_seen ? std::min(size.width * 0.36, 14.0) : 0);
         touch.x = stand.mark.x;
         if (touch.air > 0) touch.y = stand.mark.y;
-        stand.casts = stand.casts || (!stand.raised && !stand.type->shines() && rooms_.has_floor(stand.mark.x, stand.mark.y));
+        stand.casts = stand.casts || (!stand.raised && can_land(rooms_, stand.mark.x, stand.mark.y));
     }
     if (stand.type->flight > 0 && stand.mark.half <= 0 && !stand.raised && !stand.gate) {
         touch.air = stand.type->flight;
         touch.y = stand.spot.foot + touch.air;
-        stand.casts = rooms_.has_floor(touch.x, touch.y);
+        stand.casts = can_land(rooms_, touch.x, touch.y);
+    }
+    if (touch.air > 0) {
+        // It is on what lies below it, and the stones of a wall may belong to either floor.
+        const bool is_wall = rooms_.is_wall(touch.x, touch.y);
+        touch.on_other = is_wall || (!stand.low && rooms_.is_low(touch.x, touch.y));
+        touch.on_own = is_wall || !touch.on_other;
     }
     if (stand.type->held && !stand.type->last) touch.half = 0;
     if (stand.wading.deep > 0) {
@@ -362,8 +443,12 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
     if (instance.object == roller_) return add_roller(instance, stand, to);
     stand.form = size.height > 0 && stand.wading.deep <= 0 ? form_of(instance, size) : nullptr;
     if (instance.object == cart_ && size.width == 16) {
-        const int frame = static_cast<int>(instance.image_index);
-        pieces_.push_back(form_of_cart(instance.sprite == across_[0] || instance.sprite == across_[1], frame == 1 || frame == 2));
+        const bool is_across = instance.sprite == across_[0] || instance.sprite == across_[1];
+        MineCart cart;
+        cart.load = std::clamp(read_whole(instance.find(known_.load), 0), 0, MineCart::kLoads - 1);
+        cart.step = read(instance, known_.leaves) > 0.5 ? 0 : std::max(static_cast<int>(instance.image_index), 0) % MineCart::kSteps;
+        cart.reversed = instance.sprite == across_[0] || instance.sprite == forward_;
+        pieces_.push_back(form_of_cart(is_across, cart));
         stand.form = &pieces_.back();
     }
     if (stand.form && stand.form->shape != ThingShape::kNone && instance.image_xscale < 0) {
@@ -401,6 +486,26 @@ void Things::add_gear(const Stand& bearer, std::vector<Stand>& to) const {
     to.back().type = &gear_type_;
     to.back().touch.half = 0;
     to.back().wading = {};
+}
+
+// The eye goes around the head of its statue and is as far away from us as that. A post stands on the floor by itself.
+void Things::add_part(const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to) {
+    const SpriteFacts* const facts = world_.sprites.find(sprite);
+    if (!facts) return;
+    pieces_.push_back(sprite == eye_ ? form_of_eye(eye_step(x - whole.x, y - (whole.y - kEyeHigh))) : form_of_gate_post());
+    Stand part = whole;
+    part.form = &pieces_.back();
+    part.left = x - facts->origin_x;
+    part.top = y - facts->origin_y;
+    part.middle = part.left + facts->width / 2.0;
+    if (sprite != eye_) {
+        const double foot = part.top + facts->height;
+        part.spot.y += foot - whole.spot.foot;
+        part.spot.foot = part.spot.order = foot;
+        part.casts = rooms_.has_floor(part.middle, foot);
+    }
+    part.touch = {part.middle, part.spot.foot, 0, 0};
+    to.push_back(part);
 }
 
 // It hangs as high as a hand holds it, unless its shadow says how high that is.

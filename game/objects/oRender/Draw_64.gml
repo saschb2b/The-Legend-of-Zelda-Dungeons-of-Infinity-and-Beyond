@@ -2,6 +2,7 @@
 if(global.MosaicDo && !NovaHD_On()){
 
 	if(!surface_exists(Mosaic_ScreenBuffer)) Mosaic_ScreenBuffer = surface_create(1024, 896);
+	NovaHD_Fit(Mosaic_ScreenBuffer);
 
 	surface_set_target(Mosaic_ScreenBuffer);
 
@@ -112,12 +113,11 @@ if(global.MosaicDo && !NovaHD_On()){
 if(HeatDo){
 
 	if(!surface_exists(Mosaic_ScreenBuffer)) Mosaic_ScreenBuffer = surface_create(1024, 896);
+	NovaHD_Fit(Mosaic_ScreenBuffer);
 
 	surface_set_target(Mosaic_ScreenBuffer);
 
 	draw_clear_alpha(c_black, 0);
-
-	draw_surface_part(application_surface, 289, 0, 1023, 896, 0, 0);
 
 	shader_set(shd_mosaic);
 		shader_set_uniform_f(uMosaic_Size, HeatIndex);

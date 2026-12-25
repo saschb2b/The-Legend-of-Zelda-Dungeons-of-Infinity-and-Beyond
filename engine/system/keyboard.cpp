@@ -129,6 +129,13 @@ void Keyboard::hold_on() {
     for (Press& key : keys_) key.hold_on();
 }
 
+bool Keyboard::take_press() {
+    bool any = false;
+    for (Press& key : keys_) any |= key.take_away();
+    if (any) coming_.clear();
+    return any;
+}
+
 void Keyboard::release_all() {
     for (Press& key : keys_) key.let_go();
 }

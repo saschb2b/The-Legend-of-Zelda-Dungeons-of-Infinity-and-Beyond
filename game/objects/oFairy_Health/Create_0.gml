@@ -28,7 +28,7 @@ DB_Started = false;
 
 #region DialogueBox
 
-	Dialogues = "I will sooth your wounds and comfort your weariness...Close your eyes and relax...";
+	Dialogues = "I will soothe your wounds and comfort your weariness...Close your eyes and relax...";
 
 	DB_Script = ds_grid_create(3, 2); var i = 0;
 

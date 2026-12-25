@@ -91,10 +91,10 @@ function NovaPause_Play(close) {
         audio_play_sound(Sound_Throw, 1, false);
         return;
     }
-    var vertical = input_check_pressed("down") - input_check_pressed("up");
-    if (vertical != 0) {
+    var way = NovaWay();
+    if (way.y != 0) {
         var count = array_length(global.NovaPauseRows);
-        Focus = (Focus + vertical + count) mod count;
+        Focus = (Focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
     }
     if (!NovaConfirmPressed()) return;
@@ -127,7 +127,7 @@ function NovaPause_Help() {
         case NovaPauseRow.Resume: return "Return to the adventure.";
         case NovaPauseRow.Options: return "Game, display, audio and control settings.";
         case NovaPauseRow.Controls: return "Check or change your " + (input_profile_get() == "keyboard" ? "keys." : "buttons.");
-        case NovaPauseRow.StartOver: return "Begin again on floor 1 with the same character, bonus and challenges. This run ends.";
+        case NovaPauseRow.StartOver: return "Begin again on floor 1 with the same hero, gear and challenges. This run ends.";
         case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost();
         case NovaPauseRow.QuitDesktop: return "Close the game. " + NovaPause_WhatIsLost();
     }
@@ -148,7 +148,7 @@ function NovaPause_DrawQuestion() {
 // A bonus or challenge with its picture. Answers how high it is
 function NovaPause_DrawBonus(bonus, px, py) {
     if (bonus == StartingGear.None) {
-        NovaUI_Text(px, py, "No bonus", 0.9, NovaQuiet);
+        NovaUI_Text(px, py, "No starting gear", 0.9, NovaQuiet);
         return;
     }
     NovaUI_Icon(global.GearSprites[bonus * 4], global.GearSprites[bonus * 4 + 1], px - 1, py - 1, 15);
@@ -191,12 +191,21 @@ function NovaPause_DrawRun() {
     if (global.Cursed) {
         // What the curse does and how to get rid of it, in the place of the help
         NovaUI_Line(left, layout.help_y - 6, right - left, 0.7, #E070D0);
-        NovaUI_Text(left, layout.help_y, "Curse: " + global.CurseEffectStr, 0.85, #F0A0E8);
-        NovaUI_Paragraph(left, layout.help_y + 13, global.CurseTaskStr + (global.CurseTaskCount > 0 ? " " + string(global.CurseTaskCount) : ""), right - left, 0.8, NovaCream, 0, 1, 14);
+        var below = layout.help_y + 1 + NovaUI_Paragraph(left, layout.help_y, NovaCurse_Effect(), right - left, 0.85, #F0A0E8, 0, 1, 14);
+        NovaUI_Paragraph(left, below, NovaCurse_Task(), right - left, 0.8, NovaCream, 0, 1, 14);
         return;
     }
     NovaUI_Line(left, layout.help_y - 6, right - left, 0.55, NovaGold);
     NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), right - left, 0.85, NovaCream, 0, 1, 14);
+}
+
+// The game begins a new line of these texts with a backslash
+function NovaCurse_Effect() { return "Curse: " + string_replace_all(global.CurseEffectStr, "\\", " "); }
+
+function NovaCurse_Task() {
+    var task = string_replace_all(global.CurseTaskStr, "\\", " ");
+    if (global.CurseTaskCount <= 0) return task;
+    return string_replace(task, ".", "") + " (" + string(global.CurseTaskCount) + " left)";
 }
 
 function NovaPause_Draw() {
@@ -206,6 +215,7 @@ function NovaPause_Draw() {
     NovaUI_Panel(menu.left, menu.top, 175, menu.height);
     for (var i = 0; i < array_length(global.NovaPauseRows); i++) {
         NovaUI_Row(layout.rows_x + 9, layout.rows_y[i], layout.rows_w, layout.row_h, global.NovaPauseRows[i], i == Focus);
+        NovaTap_Row(i, layout.rows_x, layout.rows_y[i] - 2, layout.rows_w, layout.row_h + 4);
     }
     // What ends the run stands below a line, away from Resume
     NovaUI_Line(layout.rows_x + 6, layout.line_y, layout.rows_w - 12, 0.55, NovaGold);

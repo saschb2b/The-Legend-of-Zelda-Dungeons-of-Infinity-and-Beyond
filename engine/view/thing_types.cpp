@@ -12,12 +12,12 @@ namespace {
 
 // The game draws these itself, in the order of their position.
 constexpr const char* kSorted[] = {"oLink", "oEnemy", "oSword", "oItem", "oBomb", "oShopKeeper", "oHeartGuy", "oArcades", "oNPC", "oEffects",
-                                   "oZora", "oNovaArcade"};
+                                   "oZora", "oNovaArcade", "oNovaArcadePorch"};
 // These throw a shadow on the floor. Lights, projectiles and effects do not.
 constexpr const char* kBodies[] = {"oLink", "oEnemy", "oNPC", "oShopKeeper", "oHeartGuy", "oDeadHungryGuy", "oPickupObj", "oItem", "oArcades",
                                    "oSign", "oTorch", "oGemRock", "oPrisoner", "oFairy_Queen", "oTreasureLarge", "oSaveTent", "oPopMachine",
                                    "oClawMachine", "oPoolTable", "oMineCart", "oPushBlock", "oItem_TreasureBlock", "oSpikeBlock", "oSwitchBlock",
-                                   "oKeyBlock", "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath", "oNovaArcade"};
+                                   "oKeyBlock", "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath", "oNovaArcade", "oDwarfWorker"};
 constexpr const char* kShading[] = {"oSword"};  // and is nothing solid
 constexpr const char* kStaying[] = {"oEnemy"};  // though some fly over walls
 constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Armos"};
@@ -40,8 +40,8 @@ constexpr struct {
 } kInFlight[] = {{"oArrow", 8}, {"oBoomerang", 8}, {"oBone", 8}, {"oRock", 8}, {"oBoss_Lanmola_Rock", 6}};
 constexpr const char* kBosses[] = {"oBoss_Aghanim", "oBoss_Armos", "oBoss_Lanmola", "oBoss_Moldorm"};
 constexpr const char* kPlaced[] = {"oItem", "oGemRock", "oBook", "oNovaFoodBag", "oStoreSign", "oNPC_OldLady", "oVillager_SleepingMan",
-                                   "oCastleWallDoor"};
-constexpr const char* kHosts[] = {"oArcades", "oMineCart"};
+                                   "oCastleWallDoor", "oFloorSwitch"};
+constexpr const char* kHosts[] = {"oArcades", "oMineCart", "oMineCartDirSwitch"};
 constexpr const char* kBuilt[] = {"oCastleWallDoor"};
 
 // Whoever pushes a cart, and where he stands from its upper left corner.
@@ -142,7 +142,7 @@ constexpr struct {
     const char* object;
     float own;
 } kKeeping[] = {
-    {"oSwitchBlock", 1.3f}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 1.2f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
+    {"oSwitchBlock", 1.3f}, {"oKeyBlock", 1}, {"oCrystalSwitch", 1}, {"oFloorSwitch", 1}, {"oOrb", 1}, {"oBomb", 1}, {"oPot", 1.2f}, {"oGemRock", 0.9f}, {"oItem", 1}, {"oItem_TreasureBlock", 0},
     {"oItem_Treasure", 1.1f}, {"oTreasureLarge", 1.1f}, {"oBook", 0.8f}, {"oSign", 1.3f}, {"oTorch", 1.5f}, {"oSaveTent", 1.5f}, {"oSaveTentFire", 0.8f},
     {"oArcades", 0.8f}, {"oPopMachine", 0.8f}, {"oClawMachine", 0.8f}, {"oPoolTable", 0.6f}, {"oSpikeBlock", 0.8f},
     {"oNovaArcade", 0.8f}, {"oNovaArcadePerson", 0},
@@ -173,9 +173,10 @@ Things::Known::Known(Names& names)
     : foot(names.number("y_base")), width(names.number("W")), height(names.number("H")), floor(names.number("FloorLevel")),
       state(names.number("State")), colour(names.number("Color")), lit(names.number("Lit")), lighting(names.number("Lighting")),
       picture(names.number("ImgIndex")), which(names.number("Index")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
-      player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")),
+      player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")), load(names.number("RockIndex")),
       ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
+      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")),
       corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
       segments{names.number("Segment_L"), names.number("Segment_R"), names.number("Segment_T"), names.number("Segment_B")},
       starts{names.number("Segment_L_Y"), names.number("Segment_R_Y"), names.number("Segment_T_X"), names.number("Segment_B_X")},
@@ -195,8 +196,17 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     torch_ = find_object(game, "oTorch");
     cart_ = find_object(game, "oMineCart");
     house_door_ = find_object(game, "oHouseDoor");
+    turn_ = find_object(game, "oMineCartDirSwitch");
+    pot_ = find_object(game, "oPot");
+    floor_switch_ = find_object(game, "oFloorSwitch");
+    waterfall_ = find_object(game, "oWaterfall");
     across_[0] = find_sprite(game, "sMineCart_Left");
     across_[1] = find_sprite(game, "sMineCart_Right");
+    forward_ = find_sprite(game, "sMineCart_Down");
+    eye_ = find_sprite(game, "sEnemy_Beamos_Eye");
+    post_ = find_sprite(game, "sFinalBossGate_Pole");
+    for (int i = 0; i < kCartTurns; i++) turns_[i] = find_sprite(game, kCartTurnSprites[i]);
+    for (int i = 0; i < kPosesOfDwarf; i++) poses_[i] = find_sprite(game, kDwarfPoses[i].sprite);
     mark(kSorted, &ThingType::sorted);
     mark(kBodies, &ThingType::casts);
     mark(kBodies, &ThingType::solid);

@@ -69,8 +69,9 @@ public:
     // Whether a tile of the wall layers is a wall. They also hold scenery, stairs and rails.
     static bool is_wall(uint32_t tile);
     static bool is_lower_wall(uint32_t tile);  // the bricks around a lower floor. They are walls as well
-    // Which piece of the drawing of a dungeon's wall it is (WallMark in cells.h), and to which walls that belongs (wall_styles.h).
-    static uint8_t wall_mark(uint32_t tile);
+    // Which piece of the drawing of a dungeon's wall it is (WallMark in cells.h), and to which walls that belongs (wall_styles.h). The game puts some
+    // bricks of lower walls on the map of the upper ones, whose tones they do not have.
+    static uint8_t wall_mark(uint32_t tile, bool lower);
     static int wall_kind(uint32_t tile);
     // The way through a door. A secret one that opens takes the wall behind it away.
     static bool is_doorway(uint32_t tile);

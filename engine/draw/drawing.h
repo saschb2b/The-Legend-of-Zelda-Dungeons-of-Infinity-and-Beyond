@@ -172,6 +172,9 @@ public:
     void triangle(double x1, double y1, double x2, double y2, double x3, double y3, bool outlined);
     void line(double x1, double y1, double x2, double y2);
     void set_circle_precision(int corners);  // 4 to 64, 24 at the start
+    // Not GameMaker's: a line of this width through points, x and y of each, with soft edges. It is closed if it ends where it began. The points
+    // are stretched, or mirrored, and moved to x, y first, and the line stays as wide as it is.
+    void pen(const std::vector<float>& points, double x, double y, double xscale, double yscale, double width);
 
 private:
     // Where a picture comes to lie: this point stays, everything else turns around it.
@@ -213,8 +216,8 @@ private:
     static uint32_t blend(int colour, double alpha);
     static Place place_at(double x, double y, double angle, uint32_t colour);
     static void turn(Vertex* vertices, int count, const Place& place);  // from around the place to where it is
-    // Gives its four corners, or nullptr if nothing of it could be seen.
-    Vertex* quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place);
+    // Gives its four corners, or nullptr if nothing of it could be seen. Not simply `quad`, which some C libraries make another word of.
+    Vertex* one_quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place);
     // Draws a part of a picture, in pixels of the full picture. Nothing comes from outside of what the picture has. Gives the four
     // corners, or nullptr if there is nothing to see.
     Vertex* put(const Picture& picture, Rectangle part, const Mapping& across, const Mapping& down, const Place& place);
@@ -231,6 +234,7 @@ private:
     void fill(const Point* corners, int count);
     void outline(const Point* corners, int count, float shift);
     void round(float x, float y, float x_radius, float y_radius, bool outlined);
+    Point side_at(size_t point, bool closed) const;  // of path_
 
     static constexpr int kMostCorners = 64;
     const Game* game_ = nullptr;
@@ -259,6 +263,7 @@ private:
     std::vector<Font> fonts_;
     std::vector<TileSet> tile_sets_;
     std::vector<Line> lines_;
+    std::vector<Point> path_;
 };
 
 }  // namespace beyond

@@ -16,5 +16,6 @@ MusicID = noone;
 alarm[0] = 30;
 alarm[1] = 350;
 
+NovaTell_Victory();
 User_DelSaveData(); //the run is won, nobody goes on with it
 User_SaveStats();

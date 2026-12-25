@@ -491,7 +491,7 @@ bool Effects::watch_water_burst(Sight& sight) {
         ball = ball_of_water(ball, 3.7f);
         ball.grows = -0.6f * ball.size / kTakes;
         ball.life = kTakes + 1;
-        add(ball);
+        add(ball, kTells);
         add_star(out(kFar), 3.2f, 9, kBubble, 0, kTakes);
     }
     for (int i = many(11); i > 0; i--) {
@@ -539,35 +539,33 @@ void Effects::follow_waterfalls() {
     });
 }
 
-// Spray stands over the foot of a waterfall, drops jump out of it, and low foam hides the line where the falling water and the pool meet.
+// Drops leap out of the foot of a waterfall in arcs, a few of them high, and spray drifts away from it. Its foam is in the shader of the falls.
 // `often` is how many times it is asked.
 void Effects::boil(const Particle& foot, float often) {
-    Particle place = foot;
-    place.y += between(2, 9);
-    const Colour colour = water_of(place) * 0.4f + foam_of(place) * 0.45f;  // it is full of air
-    if (chance() < 0.45f * often) add_drops(place, 3, 8, between(3, 12), colour * 1.5f);
-    if (chance() < 0.24f * often) {
-        Particle foam = foot;
-        foam.shape = Particle::kPuff;
-        foam.seed = static_cast<uint8_t>(between(0, 63));
-        foam.y += between(-1, 3);
-        foam.z += between(0.5f, 2.5f);
-        foam.across = around(0, 0.14f);
-        foam.down = between(0.02f, 0.14f);
-        foam.up = between(0.02f, 0.10f);
-        foam.size = between(2.4f, 4.4f);
-        foam.grows = 0.03f;
-        foam.life = static_cast<int>(between(26, 46));
-        foam.opens = 7;
-        foam.fades = 0.7f;
-        foam.strength = 0.42f;
-        foam.colour = foam.last = colour * 1.15f;
-        add(foam, 0.5f);
+    constexpr float kWeight = 0.15f;
+    const Colour colour = water_of(foot) * 0.45f + foam_of(foot) * 0.55f;  // it is full of air
+    if (chance() < 0.60f * often) {
+        const float dice = chance(), up = std::sqrt(2 * kWeight * kUpright * (2.5f + 13 * dice * dice * dice));
+        Particle drop = foot;
+        drop.shape = Particle::kStreak;
+        drop.y += between(0, 3);
+        drop.z += between(0, 2);
+        drop.across = around(0, 0.30f);
+        drop.down = between(0.02f, 0.34f);
+        drop.up = up;
+        drop.weight = kWeight;
+        drop.size = between(0.10f, 0.20f);
+        drop.life = static_cast<int>(2 * up / kWeight);
+        drop.fades = 0.15f;
+        drop.strength = 0.75f;
+        drop.colour = drop.last = colour * between(0.9f, 1.3f);
+        add(drop, 0.8f);
     }
-    if (chance() < 0.14f * often) {
-        Particle spray = place;
+    if (chance() < 0.10f * often) {
+        Particle spray = foot;
         spray.shape = Particle::kPuff;
         spray.seed = static_cast<uint8_t>(between(0, 63));
+        spray.y += between(1, 6);
         spray.z += 4;
         spray.across = around(0, 0.12f);
         spray.down = between(0.03f, 0.20f);
@@ -578,7 +576,7 @@ void Effects::boil(const Particle& foot, float often) {
         spray.life = static_cast<int>(between(60, 100));
         spray.opens = 20;
         spray.fades = 0.7f;
-        spray.strength = 0.30f;
+        spray.strength = 0.16f;
         spray.colour = spray.last = colour;
         add(spray, 0.4f);
     }

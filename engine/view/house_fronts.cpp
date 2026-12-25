@@ -1,5 +1,5 @@
-// The front of a house (houses.h), as low as the game draws it: cream stone with corners that are cut off, of rubble, of cut blocks or of reed, a
-// door between two rough posts, and windows below small woven roofs.
+// The front of a house (houses.h), as low as the game draws it: cream stone with corners that are cut off, of rubble or of cut blocks, a door
+// between two rough posts, and windows below small woven roofs. That of the jeweller is in golden_shop.cpp.
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -51,12 +51,10 @@ private:
     void add_corner(bool right);
     void add_posts();
     void add_courses(double low, double high, double long_by, double tall, bool rubble);
-    void add_reed();
     void add_door();
     void add_window(double x);
     void add_awning(double x);
     void add_barred(double x);
-    void add_round(double x);
     void add_jar(double x);
     void add_eaves_shade();
 
@@ -181,38 +179,14 @@ void FrontMaker::add_courses(double low, double high, double long_by, double tal
     }
 }
 
-// Woven reed between golden posts
-void FrontMaker::add_reed() {
-    const int columns = to_.is_fine() ? static_cast<int>(wide_ / 4) : 4;
-    for (int row = 0; row < 5; row++) {
-        const double low = 4 + row * 3.8;
-        for (int i = 0; i < columns; i++) {
-            const double left = kIn + i * (wide_ - 2 * kIn) / columns, right = kIn + (i + 1) * (wide_ - 2 * kIn) / columns;
-            if (in_door((left + right) / 2)) continue;
-            const bool before = (row + i) % 2;
-            add_stone(left - 0.2, low, right + 0.2, low + 3.6, before ? 1.1 : 0.3, painted(before ? Box::kGold : Box::kDullGold, Matter::kWood, before ? 0.86 : 0.72, 0.85));
-        }
-    }
-    // At both corners a bent post of gold in a shoe of iron
-    const Paint gold = painted(Box::kGold, Matter::kGold), iron = painted(Box::kIron, Matter::kIron);
-    for (const double way : {1.0, -1.0}) {
-        const double at = way > 0 ? kIn : wide_ - kIn;
-        to_.rod({{{at + way * 0.4, line_ + 1.0, 28}, 1.9}, {{at + way * 2.2, line_ + 1.4, 22}, 2.0}, {{at + way * 4.2, line_ + 1.8, 16}, 2.0}, {{at + way * 4.6, line_ + 2.0, 11}, 1.9}, {{at + way * 2.4, line_ + 2.2, 6}, 1.8}, {{at - way * 0.2, line_ + 2.4, 3}, 1.7}}, gold);
-        to_.rod({{{at + way * 0.8, line_ + 2.4, 4.2}, 2.0}, {{at - way * 1.2, line_ + 2.8, 1.8}, 1.9}, {{at + way * 1.6, line_ + 3.2, 0.9}, 1.2}}, iron);
-    }
-    if (house_.door < 0) return;
-    put(kIn, 0, house_.door - 2, 3.6, 1.4, iron);
-    put(house_.door + kDoorWide + 2, 0, wide_ - kIn, 3.6, 1.4, iron);
-}
-
 void FrontMaker::add_door() {
     if (house_.door < 0) return;
     const double left = house_.door, right = left + kDoorWide, middle = left + kDoorWide / 2;
-    const bool golden = house_.front == House::Front::kWoven, cut = house_.front == House::Front::kBlocks;
-    const Paint post = golden ? painted(Box::kIron, Matter::kIron) : cut ? painted(Box::kStone, Matter::kStone, 0.9) : wood(Box::kBrown, 0.92);
-    const Paint head = golden ? painted(Box::kGold, Matter::kGold) : cut ? painted(Box::kLightStone, Matter::kStone, 0.86) : wood(Box::kBrown);
+    const bool cut = house_.front == House::Front::kBlocks;
+    const Paint post = cut ? painted(Box::kStone, Matter::kStone, 0.9) : wood(Box::kBrown, 0.92);
+    const Paint head = cut ? painted(Box::kLightStone, Matter::kStone, 0.86) : wood(Box::kBrown);
     for (const double x : {left - 1.4, right + 1.4}) {
-        put(x - 1.9, 0, x + 1.9, 2.8, 2.4, painted(cut ? Box::kStone : golden ? Box::kDarkIron : Box::kCream, Matter::kStone, 0.66), 0.6);
+        put(x - 1.9, 0, x + 1.9, 2.8, 2.4, painted(cut ? Box::kStone : Box::kCream, Matter::kStone, 0.66), 0.6);
         put(x - 1.45, 2.4, x + 1.45, kDoorHigh + 0.4, 1.7, post, 0.6);
     }
     // Its head is bent a little, and has a stone or a carved flower in its middle.
@@ -222,8 +196,8 @@ void FrontMaker::add_door() {
     for (int i = 0; i <= steps; i++) arch.push_back({left - 3.4 + (kDoorWide + 6.8) * i / steps, -(kDoorHigh + 2.6 + rise(static_cast<double>(i) / steps))});
     for (int i = steps; i >= 0; i--) arch.push_back({left - 3.4 + (kDoorWide + 6.8) * i / steps, -(kDoorHigh - 0.6 + rise(static_cast<double>(i) / steps) * 0.6)});
     wall_.plate(arch, {middle, -(kDoorHigh + 1.9)}, -0.4, 2.3, 0.5, head);
-    wall_.ball({middle, -(kDoorHigh + 2.6), 2.2}, {1.5, 1.5, 0.8}, golden ? painted(Box::kRed, Matter::kGlass) : head);
-    to_.block({left - 0.4, line_ - 1.5, 0}, {right + 0.4, line_ + 1.8, 0.9}, 0.4, cut || golden ? post : wood(Box::kBark));
+    wall_.ball({middle, -(kDoorHigh + 2.6), 2.2}, {1.5, 1.5, 0.8}, head);
+    to_.block({left - 0.4, line_ - 1.5, 0}, {right + 0.4, line_ + 1.8, 0.9}, 0.4, cut ? post : wood(Box::kBark));
 }
 
 // Somebody has lit a lamp behind an ornament of wood. It has a short shutter on both sides, a light sill, and a small woven roof.
@@ -295,15 +269,6 @@ void FrontMaker::add_barred(double x) {
     put(x - half - 2, low - 1.9, x + half + 2, low + 0.1, 2.2, pale, 0.7);
 }
 
-// The round ones of the jeweller: a thick ring of iron, and a golden bowl behind the glass
-void FrontMaker::add_round(double x) {
-    const double z = -13.6;
-    wall_.plate(oval({x, z}, 7.0, 9.4, 20), {x, z}, -0.4, 1.0, 0.5, painted(Box::kDarkIron, Matter::kIron));
-    wall_.cord(oval({x, z}, 5.8, 7.8, 20), 1.3, 1.5, painted(Box::kPaleIron, Matter::kIron));
-    wall_.plate(oval({x, z}, 4.4, 6.0, 18), {x, z}, 0.6, 1.25, 0.1, painted(Box::kNight, Matter::kGlass, 0.9));
-    wall_.rod({{{x - 2.6, z + 1.2, 1.7}, 0.7}, {{x - 1.6, z + 3.4, 1.8}, 0.9}, {{x, z + 4.1, 1.9}, 1.0}, {{x + 1.6, z + 3.4, 1.8}, 0.9}, {{x + 2.6, z + 1.2, 1.7}, 0.7}}, painted(Box::kGold, Matter::kGold));
-}
-
 // Bottles of clay hang there to dry.
 void FrontMaker::add_jar(double x) {
     const double y = line_ + 2.2, low = 6.5 + 1.2 * roll(static_cast<int>(x), 210);
@@ -342,21 +307,18 @@ void FrontMaker::make() {
             add_shell(painted(Box::kDarkStone, Matter::kStone, 0.6, 1));
             add_courses(0, kHigh - 1, 11, 5.1, false);
             break;
-        case House::Front::kWoven:
-            add_shell(painted(Box::kDarkGold, Matter::kWood, 0.8, 1));
-            add_reed();
+        case House::Front::kGolden:
+            add_shell(painted(Box::kBlack, Matter::kVarnish, 0.8, 1));
+            add_golden_front(to_, house_);
             break;
     }
-    for (const int x : house_.windows) {
-        if (house_.front == House::Front::kBlocks) add_barred(x);
-        else if (house_.front == House::Front::kWoven) add_round(x);
-        else add_window(x);
+    if (house_.front != House::Front::kGolden) {
+        for (const int x : house_.windows) house_.front == House::Front::kBlocks ? add_barred(x) : add_window(x);
     }
     for (const int x : house_.jars) add_jar(x);
     if (house_.front == House::Front::kRubble) put(kIn - 0.5, 22.6, wide_ - kIn + 0.5, 25, 1.2, wood(Box::kDark));
     if (house_.front == House::Front::kPlaster) add_posts();
-    else if (house_.front == House::Front::kWoven) add_horns(to_, house_);
-    else add_door();
+    else if (house_.front != House::Front::kGolden) add_door();
     add_eaves_shade();
 }
 

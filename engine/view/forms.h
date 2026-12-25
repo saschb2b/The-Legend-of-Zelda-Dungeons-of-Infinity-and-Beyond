@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "view/mine_carts.h"
 #include "view/solids.h"
 #include "view/thing_shapes.h"
 
@@ -30,7 +31,7 @@ struct Form {
     int rows() const;                 // of its picture down to where it touches the floor
 };
 
-constexpr int kForms = 63;
+constexpr int kForms = 68;
 constexpr int kFlowersFrame = 1;  // of a bush
 extern const Form kFormTable[kForms];
 
@@ -40,7 +41,10 @@ Form form_with_price(const Form& form);
 Form form_of_ring(int wide, int deep, bool first, bool last, int raised);
 // A roller with spikes, as large as the way that it blocks. It has rolled so far to the right or to the front, in pixels.
 Form form_of_roller(int wide, int deep, double rolled, int frame);
-// The cart of a mine, which shakes a little as it rolls: its picture shows it lower for a moment.
-Form form_of_cart(bool across, bool shaken);
+// The cart of a mine, which looks like this (mine_carts.h).
+Form form_of_cart(bool across, const MineCart& cart);
+// The eye of a statue, which has gone around it by so many of its steps, and a post of the last gate (still_things.h).
+Form form_of_eye(int step);
+Form form_of_gate_post();
 
 }  // namespace beyond

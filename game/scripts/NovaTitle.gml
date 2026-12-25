@@ -122,8 +122,7 @@ function NovaTitle_StrikeAfter(time) {
 function NovaTitle_Dark(time) { return 1 - NovaTitle_Smooth(NovaTitle_Intro, 285, time); }
 
 function NovaTitle_DrawPlace() {
-    PlaceIsThere = NovaVista_Open(Time < NovaTitle_Spark);
-    if (Time > NovaTitle_Chime + 72) NovaHD_Rest(false);
+    PlaceIsThere = NovaVista_Open();
     // Before the spark nothing is seen of it yet, but the first pictures make much that stays
     if (!PlaceIsThere || (Time >= NovaTitle_Spark && Time < NovaTitle_Intro - 2)) return;
     // Lightning makes him look up, for a second
@@ -264,20 +263,19 @@ function NovaTitle_Draw() {
     NovaMenu_DrawLast(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
 }
 
-// What to press, breathing slowly, and in a corner the version: on a touch screen in the left one, because the button lies in the right one of a tablet.
-// "Begin" stands beside the way, on ground of its own, so that nothing of the place gets in its way: not the hero nor what the puddles show of him, and
-// not the bright earth when lightning strikes
+// What to press, breathing slowly, in the corner where every page says it, and the version in the other one. On a touch screen the button may lie in that
+// corner, so there it stands beside the way
 function NovaTitle_DrawPrompt(time, alpha) {
     var seen = global.NovaScreen;
     alpha *= NovaTitle_Smooth(NovaTitle_Start, NovaTitle_Start + 40, time);
     if (alpha <= 0) return;
     NovaUI_BeginMenu();
-    var prompt = {binding: NovaConfirmBinding(), label: "Begin"}, size = 1.25, width = NovaUI_HintWidth(prompt, "Begin", size);
+    global.NovaUI.alpha = alpha;
+    var hint = {binding: NovaConfirmBinding(), label: "Begin"};
     var breath = 0.84 + 0.16 * cos((time - NovaTitle_Start - 40) * 2 * pi / 170);
-    var x = lerp(seen.left, seen.right, 0.66), y = seen.bottom - 21;
-    NovaSoft_Draw(NovaSoft.Pool, x - width * 1.1, y - 26, width * 2.2, 52, #04090E, 0.62 * alpha);
-    NovaUI_Hint(x - width / 2, y, prompt, size, alpha * breath);
-    var touch = NovaTouch_There();
-    NovaUI_Text(touch ? seen.left + 7 : seen.right - 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, touch ? 0 : 1, 0.55 * alpha);
+    if (NovaTouch_There()) NovaHint_DrawStrip([hint], lerp(seen.left, seen.right, 0.66) + NovaHint_AloneWidth(hint) / 2, seen.bottom - 21, 400, breath);
+    else NovaHint_DrawStrip([hint], NovaHintRight, NovaHintMiddle, 400, breath);
+    global.NovaUI.alpha = 1;
+    NovaUI_Text(seen.left + 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, 0, 0.55 * alpha);
     NovaUI_End();
 }

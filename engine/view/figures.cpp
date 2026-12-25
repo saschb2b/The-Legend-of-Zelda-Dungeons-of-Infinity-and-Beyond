@@ -7,6 +7,8 @@
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
 #include "view/kinds.h"
+#include "view/lamp_shade.h"
+#include "view/shade_maps.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
 #include "view/water.h"
@@ -19,6 +21,9 @@ bool lies(const Stand& stand) {
     const ThingType::Kind kind = stand.type->kind;
     return kind == ThingType::kSky || kind == ThingType::kFloor || (kind == ThingType::kPainted && !stand.raised);
 }
+
+// Then what stands beside it keeps light from it.
+bool is_on_floor(const Stand& stand) { return !stand.gate && !stand.is_up() && !lies(stand) && stand.level < kLevelAboveUpper; }
 
 // What covers the picture, and what is held up, keep their colours. So does the sky.
 bool keeps_its_colours(const Frame& frame, const Stand& stand) {
@@ -60,12 +65,20 @@ void look_at(Graphics& graphics, const TiltedCamera& camera, const Matrix& view)
 }  // namespace
 
 void Figures::begin(const Frame& frame) {
+    has_hero_ = false;
+    for (const Stand& stand : frame.stands) {
+        if (!stand.type->hero || !frame.is_coarse()) continue;
+        hero_ = frame.camera.moved(stand.spot, stand.middle);
+        has_hero_ = true;
+    }
     if (!is_full()) return;
     // These stay the same for all cards of a picture.
     graphics_.set_shader(shaders_[ShaderSet::kCard]);
     const Look look(graphics_, shaders_, frame);
     look.put_lamps();
     look.put_night();
+    const float back = thrown_back(frame.lighting, frame.camera);
+    if (back > 0) put(graphics_, "KeyBack", back / static_cast<float>(frame.camera.sine()));
     graphics_.set_shader(-1);
 }
 
@@ -74,11 +87,19 @@ void Figures::draw(const Frame& frame, const Stand& stand, float mark, float see
     else draw_itself(frame, stand, mark, seen);
 }
 
-// How much of the main light walls keep from it. On its way through one it is dark.
+// How much of the main light it lacks. On its way through a wall it is dark. A card knows further below what keeps light from it (put_light).
 float Figures::shade_at(const Frame& frame, const Stand& stand) const {
     if (stand.gate) return 1;
-    if (!shaders_.has(ShaderSet::kWallShade) || stand.raised || lies(stand) || stand.level >= kLevelAboveUpper || stand.type->shines()) return 0;
-    return frame.lighting.shade_of_figure(stand.middle, stand.spot.y - 1, stand.low);
+    if (stand.is_up() || lies(stand) || stand.level >= kLevelAboveUpper || stand.type->shines()) return 0;
+    constexpr float kInShade = 0.7f;  // so much of what he lacks one sees: one must not have to look for him
+    const double x = stand.middle, y = stand.spot.y - 1;
+    const bool knows = stand.figure.cell.width > 0, storms = frame.lighting.rain();
+    return frame.lighting.shade_of_figure(x, y, stand.low, storms ? frame.lighting.shade_at(x, y, stand.low) : knows ? 0 : kInShade * frame.shades.kept_from(x + stand.spot.aside, y, stand.low));
+}
+
+// For what is drawn in the coordinates of the flat picture.
+Matrix Figures::upright(const Frame& frame, const Stand& stand) const {
+    return frame.is_coarse() ? frame.camera.in_pixels(moved(frame, stand), stand.figure.left, stand.figure.top) : frame.camera.standing(stand.spot);
 }
 
 void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, float seen) {
@@ -88,10 +109,11 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     const Stand::Figure& figure = stand.figure;
     const TiltedCamera::Point foot = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z);
     const double fine = figure.fine, half = frame.camera.width() / 2, aside = std::clamp((half - foot.x) / half, -1.0, 1.0) * kPull;
-    const Density dense{static_cast<float>(foot.size / fine) * frame.density.across, static_cast<float>(foot.size / fine) * frame.density.down};
+    const float size = static_cast<float>((frame.is_coarse() ? 1 : foot.size) / fine);
+    const Density dense{size * frame.density.across, size * frame.density.down};
     const float shade = shade_at(frame, stand);
     seen *= ghost_of(frame, stand).denser;
-    look_at(graphics_, frame.camera, frame.camera.standing(stand.spot));
+    look_at(graphics_, frame.camera, upright(frame, stand));
     graphics_.set_filter(true);
     graphics_.set_blend_factors(2, 6, 1, 2);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark);
@@ -116,8 +138,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
 
 void Figures::draw_itself(const Frame& frame, const Stand& stand, float mark, float seen) {
     const bool covers = stand.type->kind == ThingType::kCover, flat = lies(stand);
-    if (covers) look_at(graphics_, frame.camera, frame.camera.flat());
-    else look_at(graphics_, frame.camera, flat ? frame.camera.ground(stand.spot.z) : frame.camera.standing(stand.spot));
+    look_at(graphics_, frame.camera, covers ? frame.camera.flat() : flat ? frame.camera.ground(stand.spot.z) : upright(frame, stand));
     const float shade = shade_at(frame, stand);
     for (const ShaderSet::Kind shader : {ShaderSet::kFigure, ShaderSet::kGameFigure}) {
         graphics_.set_shader(shaders_[shader]);
@@ -140,6 +161,15 @@ void Figures::put_place(const Frame& frame, const Stand& stand, float shade, flo
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
     put(graphics_, "Shaded", {shade, dark});
     put(graphics_, "Seen", seen);
+    const bool knows = is_on_floor(stand);
+    put(graphics_, "Floor", !knows ? 1000 : stand.low ? kLowerFloor : 0);
+    if (knows) {
+        frame.shades.put_at(stand.middle, stand.spot.y - 1, stand.low);
+        frame.fires.put(stand.middle + stand.spot.aside, stand.spot.y, stand.low);
+    } else {
+        frame.shades.put_none();
+        frame.fires.put_none();
+    }
     if (frame.kinds) frame.kinds->put(stand);
     put_gate(stand);
 }
@@ -171,13 +201,17 @@ void Figures::put_gate(const Stand& stand) {
 }
 
 // The block is a little larger than what it holds.
-void Figures::put_ice(const Stand& stand, bool there) {
+void Figures::put_ice(const Frame& frame, const Stand& stand, bool there) {
+    if (!there) {
+        put(graphics_, "Ice", {0, 0, 0, 0});
+        return;
+    }
     const Rectangle place = FigurePage::place_of(stand);
     constexpr float kAside = 0.8f, kAbove = 0.3f, kBelow = 1.4f;
     const float left = place.left + kAside, right = place.right - kAside, top = place.top + kAbove, bottom = place.bottom - kBelow;
     const float middle = static_cast<float>(stand.middle), foot = static_cast<float>(stand.spot.foot);
-    if (there) put(graphics_, "Ice", {(left + right) / 2 - middle, (top + bottom) / 2 - foot, (right - left) / 2, (bottom - top) / 2});
-    else put(graphics_, "Ice", {0, 0, 0, 0});
+    put(graphics_, "Ice", {(left + right) / 2 - middle, (top + bottom) / 2 - foot, (right - left) / 2, (bottom - top) / 2});
+    put(graphics_, "Shown", frame.lighting.shown_at(stand.middle, stand.spot.y));
 }
 
 void Figures::put_wading(const Frame& frame, const Stand& stand) {
@@ -200,13 +234,14 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 }
 
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
+    const ShadeOfLamps kept = is_on_floor(stand) ? frame.fires.at(stand.middle + stand.spot.aside, stand.spot.y, stand.low) : ShadeOfLamps{};
     const FigureMatter matter = matter_of(stand);
     const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
     const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(frame, stand).darker : 1;
     if (card) {
         constexpr float kEdge = 0.62f;
-        put(graphics_, "Grey", plain ? 0 : matter.grey);
-        put_ice(stand, matter.in_ice);
+        put(graphics_, "Grey", {plain ? 0 : matter.grey, plain ? 0 : matter.whitens});
+        put_ice(frame, stand, matter.in_ice);
         put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(stand.middle + stand.spot.aside, stand.spot.y) * kEdge);
     }
     if (card && is_full()) {
@@ -221,20 +256,31 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         put(graphics_, "Weave", matter.grain);
         put(graphics_, "Facing", {static_cast<float>(frame.camera.cosine()), static_cast<float>(frame.camera.sine())});
         put(graphics_, "Least", 0.05f + matter.glow + 0.20f * room.mood.night);
-        put(graphics_, "Limit", clear * light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade).limit);
+        put(graphics_, "Limit", clear * light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade, &kept).limit);
         return;
     }
     FigureLight light;
     if (plain) light.around = {own, own, own};
     else if (shines) light.around = {1.05f, 1.05f, 1.05f};
     else if (stand.type->falls) light.around = frame.lighting.away_from_lamps(stand.middle, stand.spot.y) * clear;
-    else light = light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade);
+    else light = light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade, &kept);
     if (!plain) light.around = light.around + Colour{matter.glow, matter.glow, matter.glow};
-    // Without a shape there is one light for all of it.
+    if (card) {
+        // Whoever walks into the shade gets darker from his feet up. A lamp beside him makes up for that.
+        constexpr float kTakes = 0.25f;
+        const auto left = [&](float high) {
+            if (plain || shines || !is_on_floor(stand)) return 1.0f;
+            const double x = stand.middle + stand.spot.aside, y = stand.spot.y - 1;
+            return 1 - kTakes * light.no_lamp * (1 - (frame.shades.light_at(x - 4, y, stand.low, high) + frame.shades.light_at(x + 4, y, stand.low, high)) / 2);
+        };
+        put(graphics_, "Under", {left(3), left(34)});
+    }
+    const FigureLight::Way key = key_on_card(frame.lighting, frame.camera), &lamp = light.lamp_way;
+    // Without a shape there is one light for all of it. With one some of it gets lost in its folds.
+    constexpr float kFolds = 1.15f;
     const bool has_shape = card && shaders_.has(ShaderSet::kFigureSlope);
     if (!has_shape && !plain && !shines) light.around = light.around + light.key * 0.8f + light.lamp * 0.62f;
-    const float (&from)[3] = frame.lighting.sun().from;
-    const FigureLight::Way key = way_on_card(frame.camera, from[0], from[1], from[2]), &lamp = light.lamp_way;
+    else if (!plain && !shines) light.around = light.around + light.key * (kFolds * thrown_back(frame.lighting, frame.camera));
     put(graphics_, "FigureLight", {light.around.red, light.around.green, light.around.blue, plain || shines ? own : 0.0f});
     put(graphics_, "FigureKey", light.key * clear);
     put(graphics_, "FigureLamp", light.lamp * clear);

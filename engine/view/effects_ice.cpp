@@ -10,6 +10,7 @@ namespace beyond {
 namespace {
 constexpr float kUpright = static_cast<float>(kSolidRise);
 constexpr Colour kIce{0.70f, 0.90f, 1.18f}, kBlue{0.36f, 0.60f, 1.12f}, kDeep{0.42f, 0.64f, 1.05f}, kRime{0.88f, 1.02f, 1.04f}, kCold{0.42f, 0.60f, 1.25f};
+constexpr float kOurs = 0.8f;  // stars that only this view has make room for those of the game
 constexpr Colour kShards[3] = {{0.72f, 0.90f, 1.12f}, {0.52f, 0.74f, 1.05f}, {0.86f, 0.97f, 1.12f}};
 }  // namespace
 
@@ -60,7 +61,7 @@ void Effects::burst_ice(const Particle& middle, float half) {
         star.x += around(0, half);
         star.z += around(0, half) * kUpright;
         star.up = -0.06f;
-        add_star(star, between(1.8f, 3.0f), static_cast<int>(between(12, 24)), kCold);
+        add_star(star, between(1.8f, 3.0f), static_cast<int>(between(12, 24)), kCold, 0, 0, kOurs);
     }
 }
 
@@ -175,7 +176,7 @@ void Effects::chill(const Sight& sight, bool begins) {
             Particle star = middle;
             star.x += around(0, 9);
             star.z += around(0, 9) * kUpright;
-            add_star(star, between(1.8f, 3.2f), static_cast<int>(between(12, 28)), kCold);
+            add_star(star, between(1.8f, 3.2f), static_cast<int>(between(12, 28)), kCold, 0, 0, kOurs);
         }
         add_dust(at(sight, sight.instance->x, sight.foot), 8, 13, 2.8f, {0.80f, 0.92f, 1.12f}, 0.42f);
         add_stain(at(sight, sight.instance->x, sight.foot), 14, 420, kRime, 0.38f);

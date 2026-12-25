@@ -78,7 +78,7 @@ function NovaMenu_Fit(boxes = NovaMenuBoxes, lower = true) {
 }
 
 // Heading and hints of a page (NovaMenu_Layout). On a long phone SELECT and START lie on the lower edge and STATUS on the middle of the
-// upper one, so the hints go to the right of that
+// upper one, so the hints go to the right of that: to the same place of the window on every page, whatever its size
 function NovaMenu_MakeRoom(layout) {
     var above = NovaMenu_FreePieces(-22, 0);
     var first = 0;
@@ -86,12 +86,13 @@ function NovaMenu_MakeRoom(layout) {
     layout.heading_x = max(layout.heading_x, above[first][0]);
     layout.heading_w = min(layout.heading_w, above[first][1] - layout.heading_x);
     layout.centred = array_length(above) == 1;
-    var room = NovaMenu_Widest(NovaMenu_FreePieces(245, 262));
+    var room = NovaMenu_Widest(NovaMenu_FreePieces(NovaHintMiddle - 11, NovaHintMiddle + 11));
     layout.crowded = room[1] - room[0] < 260;
     if (layout.crowded) {
         room = first + 1 < array_length(above) ? NovaMenu_Widest(above, first + 1) : [layout.heading_x + layout.heading_w / 2, above[first][1]];
-        layout.hints_y = -17;
-        layout.hints_right = 448;
+        var ui = global.NovaUI, unit = min(window_get_width() / 400, window_get_height() / 300);
+        layout.hints_right = (window_get_width() / 2 + 248 * unit - ui.x) / ui.pixels;
+        layout.hints_y = (window_get_height() / 2 - 129 * unit - ui.y) / ui.pixels;
     }
     layout.hints_right = min(layout.hints_right, room[1]);
     layout.hints_w = min(layout.hints_w, layout.hints_right - room[0]);

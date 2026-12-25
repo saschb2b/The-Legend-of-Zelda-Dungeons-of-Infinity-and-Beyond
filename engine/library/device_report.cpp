@@ -35,7 +35,7 @@ std::vector<std::vector<std::string>> DeviceReport::parts() const {
     const Pace::Place* const place = pace ? pace->latest() : nullptr;
     const std::string speed = place && place->speed() > 0 ? speed_of(place->speed()) + " a second, slowest " + milliseconds(place->slowest_now()) : "";
     std::vector<std::vector<std::string>> lines = {
-        {version, device.system, device.name, short_name_of_chip(chip)},
+        {version, device.system, device.name, short_name_of_chip(chip), controller},
         {size_of(width, height) + (has_buttons ? " of " + size_of(whole_width, whole_height) : ""), looks, speed,
          refreshes > 0 ? whole(refreshes) + " Hz display" : ""},
     };
@@ -65,6 +65,7 @@ DeviceReport report_of(const Engine& engine) {
     report.version = about.version;
     report.device = about.device;
     report.chip = about.chip;
+    report.controller = engine.input.controllers.about(engine.input.controller_in_hand());
     report.width = window.width();
     report.height = window.height();
     report.whole_width = window.whole_width();
@@ -79,10 +80,11 @@ DeviceReport report_of(const Engine& engine) {
 
 std::string describe(const Pace::Place& place) {
     const std::string when = place.seconds < Pace::kStretch ? "" : " in its slowest " + std::to_string(Pace::kStretch) + " seconds";
-    const std::string first = place.begin > 0 ? ", the first " + milliseconds(place.begin) : "";
+    const auto because = [](const std::string& why) { return why.empty() ? why : " (" + why + ")"; };
+    const std::string first = place.begin > 0 ? ", the first " + milliseconds(place.begin) + because(place.why_begin) : "";
     const bool is_long = place.seconds >= 90;
     const std::string time = whole(is_long ? place.seconds / 60 : place.seconds);
-    return place.name + ": " + speed_of(place.lowest()) + " pictures a second" + when + ", the slowest took " + milliseconds(place.slowest) + first +
+    return place.name + ": " + speed_of(place.lowest()) + " pictures a second" + when + ", the slowest took " + milliseconds(place.slowest) + because(place.why_slowest) + first +
            ", seen for " + time + (is_long ? " minute" : " second") + (time == "1" ? "" : "s");
 }
 

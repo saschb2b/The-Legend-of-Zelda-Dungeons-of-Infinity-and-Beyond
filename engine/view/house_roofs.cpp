@@ -2,8 +2,6 @@
 // side, calm slopes of one colour, and on top of them an arched field in a thin moulding. Where two slopes meet, their edge is worn light.
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
-#include <cstring>
 #include <initializer_list>
 #include <iterator>
 #include <vector>
@@ -83,9 +81,8 @@ public:
 
 private:
     double roll(int which) const { return chance(house_.seed, which, 61); }
-    static bool is_smooth() { const char* const which = std::getenv("ROOF"); return which && std::strcmp(which, "A") == 0; }
     static Paint smooth(PaintBox::Colour colour, double light = 1, double foot = 1) { return painted(colour, Matter::kRoof, light, foot, kShingled); }
-    static Paint roof(PaintBox::Colour colour, double light = 1, double foot = 1) { return is_smooth() ? smooth(colour, light, foot) : painted(colour, Matter::kRoof, light, foot); }
+    static Paint roof(PaintBox::Colour colour, double light = 1, double foot = 1) { return painted(colour, Matter::kRoof, light, foot); }
     // The gold of the frame is old, or it would be the lightest thing of the village.
     Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.8) const {
         const bool golden = house_.cover == House::Cover::kGolden;
@@ -180,7 +177,7 @@ void RoofMaker::add_shade(const Vector& a, const Vector& b, const Vector& ends_a
 
 // The moulding lies on it and throws a small shadow, longer where the sun is behind it. `inside` it falls onto the field, and else onto the slopes.
 void RoofMaker::add_shade_of_moulding(const Modeller::Level& field, double round, bool inside) {
-    constexpr double kFrom = 0.7, kAcross = 0.966, kDown = 0.259;  // beside its middle, and the way of the shadows in the evening (Lighting::kEvening)
+    constexpr double kFrom = 0.7, kAcross = 0.866, kDown = 0.500;  // beside its middle, and the way of the shadows in the evening (Lighting::kEvening)
     const double way = inside ? -1 : 1, over = inside ? kFieldUp + 0.1 : 0.1;
     const auto away = [&](double x, double y) { return std::max((x * kAcross + y * kDown) * way, 0.0); };
     const auto far = [&](double x, double y) { return kFrom + (inside ? 1.8 : 2.4) + 1.8 * away(x, y); };

@@ -9,7 +9,7 @@ scene.py NAME --kinds …                   beside every picture another one tha
 
 Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
-  floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, walls, beside OBJECT [DX DY],
+  floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, walls, hints, beside OBJECT [DX DY],
   face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY],
   doors [STATUS], leave [STEPS] (through a door, after so many before it), dress a|b|large|column|light|off|curtain… (things on every wall),
   tiles LEFT TOP COLUMNS ROWS,
@@ -127,11 +127,11 @@ def film(call, size, every, folder):
         return game.returncode, log.read().decode(errors='replace')
 
 
-def add_sound(folder, first, last):
-    """What was heard from step `first` on, to the film of these steps."""
+def add_sound(folder, first):
+    """What was heard from step `first` on, to the film that begins with it. That is longer than its steps where the view lingers."""
     silent = (folder / 'film.mp4').rename(folder / 'silent.mp4')
-    subprocess.run(['nice', 'ffmpeg', '-loglevel', 'error', '-y', '-i', str(silent), '-ss', f'{first / 60:.4f}', '-t', f'{(last - first) / 60:.4f}', '-f', 's16le', '-ar', '48000', '-ac', '2',
-                    '-i', str(folder / 'film.pcm'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(folder / 'film.mp4')], check=True)
+    subprocess.run(['nice', 'ffmpeg', '-loglevel', 'error', '-y', '-i', str(silent), '-ss', f'{first / 60:.4f}', '-f', 's16le', '-ar', '48000', '-ac', '2',
+                    '-i', str(folder / 'film.pcm'), '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(folder / 'film.mp4')], check=True)
     silent.unlink()
     (folder / 'film.pcm').unlink()
 
@@ -173,7 +173,7 @@ def play(given, folder):
         track = ['--film-sound', str(folder / 'film.pcm')] if is_heard else []
         code, text = film([*call, *track, '--film', f'{first}:{shots[-1]}:{every}', '-', str(given.data)], given.size, every, folder)
         if is_heard and code == 0:
-            add_sound(folder, first, last)
+            add_sound(folder, first)
     else:
         done = subprocess.run([*call, str(given.data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         code, text = done.returncode, done.stdout

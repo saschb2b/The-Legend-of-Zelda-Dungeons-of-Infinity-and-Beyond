@@ -1,8 +1,8 @@
 // What the HD-2D view asks of the graphics processor in a dungeon, in all qualities and beside the flat view: calls of OpenGL,
 // changes of the target, pixels and reads of textures. And whether a picture leaves something behind when the view is switched off.
 //
-//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software]
-//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software]
+//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse]
+//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse]
 //
 // REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through ten rooms of a floor by
 // itself, once for the time and once with shaders that count what they read. This needs a normal OpenGL and not one for handhelds.
@@ -11,7 +11,7 @@
 // of that room.
 // With `shaders` every target and every shader has a line of its own, first of the picture that reads most and then of the mean one, and one
 // says how often each function of OpenGL is called. The times are those of this computer's graphics processor, and with `software` those of
-// Mesa's own renderer.
+// Mesa's own renderer. `coarse` looks only at the smallest quality, with a single pixel for one of the game.
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program:
 // its whole course until the camera has rested for a while. `flight` is the way from there through the menu into a new adventure.
 //
@@ -24,6 +24,7 @@
 #include <map>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "data/additions.h"
@@ -164,7 +165,10 @@ void clear(uint32_t mask) {
         if (counter.fresh) counter.work[counter.framebuffer].entered++;
         counter.fresh = false;
     }
+    // Also in a picture of which nothing else is drawn. A new canvas would keep whatever lay in the memory before, and its shaders would read more or less.
+    const bool nothing = std::exchange(test::draw_nothing, false);
     real.Clear(mask);
+    test::draw_nothing = nothing;
 }
 void bind_framebuffer(uint32_t target, uint32_t framebuffer) {
     counter.fresh = counter.fresh || framebuffer != counter.framebuffer;
@@ -239,6 +243,7 @@ struct Times {
 struct Given {
     std::string game, folder, floor = "1", room, pack;  // `room`: only this one of it
     int width = 640, height = 480;
+    bool coarse = false;
 };
 
 struct Tour : TestEngine {
@@ -280,7 +285,9 @@ bool Tour::open_game(const Given& given) {
         return printf("this program has no scripts\n"), false;
 #endif
         if (given.floor == "flight") input.controllers.add_script({{60, 9, 61}, {130, 1, 132}, {180, 1, 182}, {230, 1, 232}});
-        commands = title ? "1 seed 7\n" : "2 play 0\n" + (night ? gate : "16 floor " + given.floor + "\n");
+        // Always the same strokes of lightning and the same ways of all enemies, so that one state of the program can be compared with another.
+        commands = "1 seed 7\n";
+        if (!title) commands += "2 play 0\n" + (night ? "318 seed 7\n" + gate : "16 floor " + given.floor + "\n318 seed 7\n");
         if (!given.room.empty()) commands += std::to_string(kFirst) + " room " + given.room + "\n";
         for (int i = 0; i < kPlaces && !given.room.empty(); i++) {
             commands += std::to_string(kFirst + i * kEach + 1) + " place " + std::to_string(128 + i % 3 * 128) + " " + std::to_string(128 + i / 3 * 128) + "\n";
@@ -301,6 +308,7 @@ bool Tour::start(const Given& given) {
     if (!open_game(given)) return false;
     if (!drawing.start(engine->game, find, error, true)) return printf("%s\n", error.c_str()), false;
     input.start(false);
+    if (given.coarse) engine->hd_view.choice.keep_scale(kCoarseSteps);
     engine->picture.start(given.width, given.height);
     window.show_game_in({0, 0, given.width, given.height});
     engine->world.start();
@@ -391,15 +399,14 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
     uint64_t most = 0, most_of_game = 0, most_corners = 0;
     for (int64_t number = first; number < last; number++) {
         if (!step(number)) continue;
+        // Every picture is drawn, because some canvases stay as they are from one to the next. The others count into the last counter that was used.
         const bool counts = number % 20 == 10;  // asking for the pixels takes long
-        test::draw_nothing = !counts && number % 20 < 6;
-        if (counts) clear_counters();  // the other pictures count into the last one that was used
+        if (counts) clear_counters();
         test::forget_calls();
         counter.counting = counts;
         counter.fresh = true;
         counter.work.clear();
         draw();
-        test::draw_nothing = false;
         if (!counts) continue;
         counter.counting = false;
         calls += test::total_calls();
@@ -502,7 +509,7 @@ void Tour::finish(int view) {
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software]\n"), 0;
+    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse]\n"), 0;
     Given given;
     given.game = arguments[1], given.folder = arguments[2];
     if (count > 3) given.floor = arguments[3];
@@ -513,12 +520,13 @@ int main(int count, char** arguments) {
         const std::string word = arguments[i];
         if (word == "shaders") shaders = true;
         else if (word == "software") software = true;
+        else if (word == "coarse") given.coarse = true;
         else if (word.size() > 5 && word.compare(word.size() - 5, 5, ".pack") == 0) given.pack = word;
     }
     if (!test::open_context(given.width, given.height, true, software) || !find_counters()) return 1;
     const double screen = static_cast<double>(given.width) * given.height;
     Cost flat;
-    for (int view = 0; view <= kQualities; view++) {
+    for (int view = 0; view <= (given.coarse ? 1 : kQualities); view++) {
         const std::string name = std::string("the ") + kViews[view] + " view ";
         Times times;
         for (const bool counts : {false, true}) {

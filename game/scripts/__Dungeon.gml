@@ -161,6 +161,7 @@ function Dungeon_Clear(){
 	global.TorchGroupIndex = 0; //When adding torches to Rooms, set them all to the same group index, and increment this index for each Room. This way when checking to see if all torches are lit in the same Room, we can check only those that have the same group index
 	global.LinkDead = false;
 	Dungeon_DestroyLevel();
+	NovaSeasons_Apply();
 
 	gc_collect();
 

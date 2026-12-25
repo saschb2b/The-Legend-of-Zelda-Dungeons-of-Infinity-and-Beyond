@@ -97,6 +97,15 @@ struct OpenGL {
     // BEYOND_OPENGL=old in the environment it does that wherever there is a normal OpenGL.
     bool takes_es_shaders = true;
 
+    // Whether it is nouveau, the driver of the Switch. The console draws everything as it should, but its emulators do not know three things that
+    // this driver does, and only with them can the game be tried there without one. When a shader leaves main() with `return`, it goes on for them,
+    // perhaps for ever, so main() only calls what was in it (shader.cpp). Of a picture that is read as a whole they give a quarter of each row, so
+    // read() takes it in two parts. And what was drawn is lost when the driver moves it to make room for smaller copies (Graphics::make_room).
+    bool is_nouveau = false;
+
+    // The pixels of a part of the bound framebuffer, 4 bytes each, the lowest row first.
+    void read(int x, int y, int width, int height, uint8_t* rgba) const;
+
     // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
     bool on_the_side = false;
 

@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "system_checks.h"
+#include "view/weathercock.h"
 #include "view/wind.h"
 
 using namespace beyond;
@@ -50,10 +51,39 @@ void test_ways() {
     check(std::fabs(std::hypot(Wind::kAcross, Wind::kDown) - 1) < 0.001f, "its direction is one long");
 }
 
+// What turns with the gusts has to be as fast as they are at every time, and may never jump.
+void test_weathercock() {
+    double most_beside = 0;
+    for (int step = 100; step < 20000; step += 13) {
+        // The front of a gust is not straight, so it may come a little sooner or later.
+        double sum = 0;
+        constexpr int kSteps = 400;
+        for (int at = step; at < step + kSteps; at++) sum += static_cast<double>(Wind::gust(300, 400, static_cast<float>(at)));
+        most_beside = std::max(most_beside, std::fabs(Wind::gusts(300, 400, step + kSteps) - Wind::gusts(300, 400, step) - sum) / kSteps);
+    }
+    check(most_beside < 0.05, "all gusts together are as much as each of them: " + std::to_string(most_beside));
+    constexpr float kQuarter = 1.5707964f;
+    Weathercock::Turn last = Weathercock::turn(300, 400, 0);
+    float quickest = 0, slowest = kQuarter, furthest = 0, leap = 0;
+    for (int step = 1; step < 100000; step++) {
+        const Weathercock::Turn now = Weathercock::turn(300, 400, static_cast<float>(step));
+        check(now.wheel >= 0 && now.wheel < kQuarter + 0.0001f, "a blade stays in its quarter");
+        const float turned = now.wheel - last.wheel + (now.wheel < last.wheel ? kQuarter : 0);
+        quickest = std::max(quickest, turned);
+        slowest = std::min(slowest, turned);
+        furthest = std::max(furthest, std::fabs(now.bird));
+        leap = std::max(leap, std::fabs(now.bird - last.bird));
+        last = now;
+    }
+    check(slowest > 0.02f && quickest < 0.25f && quickest > 3 * slowest, "the wheel turns with the gusts, faster and slower, and never so fast that it seems to stand: " + std::to_string(slowest) + " to " + std::to_string(quickest));
+    check(furthest > 0.04f && furthest < 0.13f && leap < 0.005f, "and the bird gives way by a few degrees: " + std::to_string(furthest) + ", " + std::to_string(leap));
+}
+
 }  // namespace
 
 int main() {
     test_gusts();
     test_ways();
+    test_weathercock();
     return result();
 }

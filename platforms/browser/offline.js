@@ -4,8 +4,8 @@
 // here. The page asks for them with that hash, so parts of two versions never meet. The original game and the saves lie in
 // databases of their own.
 const files = @@FILES@@;
-const prefix = 'doi-beyond-' + self.registration.scope + '-';
-const current = prefix + '@@HASH@@';
+const {scope} = self.registration;
+const current = `dungeons-of-infinity-and-beyond ${scope} @@HASH@@`;
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -18,15 +18,14 @@ self.addEventListener('fetch', event => {
   event.respondWith(request.mode === 'navigate' ? page(request) : kept(request).then(answer => answer || fetch(request)));
 });
 
-// A page that is still open asks for the files of its own version, wherever they are kept. Up to version 2.2.4 they had no hash.
-const kept = async request => await (await caches.open(current)).match(request) || await caches.match(request)
-  || caches.match(request.url.split('?')[0]);
+// A page that is still open asks for the files of its own version, wherever they are kept.
+const kept = async request => await (await caches.open(current)).match(request) || caches.match(request);
 
 // So what older versions have kept stays until none of their pages is open.
 async function clearAway() {
   const pages = await self.clients.matchAll({includeUncontrolled: true});
-  if (pages.some(page => page.url.startsWith(self.registration.scope))) return;
-  for (const name of await caches.keys()) if (name.startsWith(prefix) && name !== current) await caches.delete(name);
+  if (pages.some(page => page.url.startsWith(scope))) return;
+  for (const name of await caches.keys()) if (name.includes(scope) && name !== current) await caches.delete(name);
 }
 
 // The page itself comes from the network if there is one, although the browser may keep it for ten minutes. So a new version is there with

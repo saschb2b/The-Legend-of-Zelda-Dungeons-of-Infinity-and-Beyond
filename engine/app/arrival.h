@@ -40,6 +40,14 @@ public:
     void press();
     FirstStart::Page page() const { return start_.page(); }
 
+    // For the statistics.
+    struct Story {
+        bool from_network = true, arrived = false;
+        double seconds = 0;
+        std::string trouble;  // FirstStart::trouble()
+    };
+    Story story() const;
+
 private:
     std::string find_package() const;
     void begin();
@@ -59,6 +67,7 @@ private:
     Download download_;
     bool refused_ = false;        // the package was not the right one
     bool loads_ = false, done_ = false;
+    double since_;                // when it was asked for
 };
 
 }  // namespace beyond

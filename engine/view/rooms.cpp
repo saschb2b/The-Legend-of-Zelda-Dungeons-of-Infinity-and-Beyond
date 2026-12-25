@@ -92,8 +92,10 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
 
     const float much = static_cast<float>(passed), comes = 0.1f * much, goes = 0.07f * much, appears = much / 15;
     for (const std::unique_ptr<RoomModel>& model : models_) {
-        if (!is_shown(*model)) model->present = std::max(model->present - goes, 0.0f);
-        else model->present = is_first ? 1 : std::min(model->present + comes, 1.0f);
+        // Under the open sky the land goes on from one room into the next, so there none lights up, and none fades away when no more than its
+        // cliffs and crowns reach into the picture: a part of the land would be black.
+        if (!is_shown(*model)) model->present = model->relief.indoors ? std::max(model->present - goes, 0.0f) : 0;
+        else model->present = is_first || !model->relief.indoors ? 1 : std::min(model->present + comes, 1.0f);
         if (sure == Sure::kComplete && model->present > 0) while (paint(*model, 0, false)) {}
         for (GroundModel& ground : model->ground) ground.shown = std::min(ground.shown + appears, 1.0f);
     }
@@ -538,6 +540,25 @@ bool RoomModels::is_covered(double x, double y, bool lower) const {
         if (tile_at(map, x, y)) return true;
     }
     return lower && (tile_at(RoomTiles::kFloor, x, y) || tile_at(RoomTiles::kWalls, x, y));
+}
+
+bool RoomModels::hides(const Rectangle& part, float depth) const {
+    if (pictures_.empty()) return false;
+    const auto is_hidden = [&](double x, double y) {
+        const RoomModel* const room = room_at(x, y);
+        const int across = room ? static_cast<int>(x - room->left) : 0, down = room ? static_cast<int>(y - room->top) : 0;
+        for (int map = RoomTiles::kFloor; room && map < RoomTiles::kWaterLower; map++) {
+            if (!maps_[map] || !maps_[map]->layer || maps_[map]->layer->depth >= depth) continue;
+            if (pictures_.has(tile(map, room->place.column + across / kTile, room->place.row + down / kTile), across % kTile, down % kTile)) return true;
+        }
+        return false;
+    };
+    for (double y = part.top + 0.5; y < part.bottom; y++) {
+        for (double x = part.left + 0.5; x < part.right; x++) {
+            if (!is_hidden(x, y)) return false;
+        }
+    }
+    return part.right > part.left && part.bottom > part.top;
 }
 
 Matter::Kind RoomModels::matter_at(double x, double y, bool lower) const {

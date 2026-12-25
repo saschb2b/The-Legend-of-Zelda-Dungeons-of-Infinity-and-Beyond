@@ -10,7 +10,6 @@
 
 #include "draw/graphics.h"
 #include "view/quality.h"
-#include "view/shader_time.h"
 
 namespace beyond {
 
@@ -20,10 +19,11 @@ public:
         kRelief, kBody, kPlant, kMeadow, kCard,  // the scene: floors and walls, scenery, figures,
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
+        kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
         kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kScreenLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
-        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape,  // shadows
-        kWindow, kSunPatch, kLampShade, kThrown, kSpread,              // light between walls,
+        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kMark, kStillOnFloor, kStillOnSkin,  // shadows
+        kWindow, kSunPatch, kThrown, kSpread,                          // light between walls,
         kBough,                                                        // and under trees
         kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kFineSkin, kWithoutLines,
         kFigureHeight, kFigureSlope, kFigurePaint,                     // the page of figures
@@ -33,6 +33,7 @@ public:
         kSoftAcross, kSoftDown, kWideAcross, kWideDown, kLens,         // the lens in the order in which it draws
         kStagedLens,                                                   // the same for a moment that is staged (stage.h),
         kFarLens,                                                      // and for a view that reaches to the horizon (valley.h)
+        kEnlarged,                                                     // a small one that the lens has done with
         kKinds,
     };
     explicit ShaderSet(Graphics& graphics) : graphics_(graphics) {}
@@ -41,22 +42,29 @@ public:
     // before. The game's own shaders must be there.
     void choose(Quality quality);
 
-    // No picture should wait for a shader. So whoever draws says before every picture with which quality he does, `now`, and which one he would
-    // rather have as soon as it is there, `next`, with shaders of his own in `more`. After the picture work() goes on with all of them and with
-    // those of our pages, for a part of the time until the next one. False if they are there. Before anybody asks it prepares what every page
-    // needs.
-    void ask_for(Quality now, Quality next, ShaderTime::Moment moment, const std::vector<int>& more = {});
+    // Nothing may be translated in front of somebody who can act: a single shader can stop everything for a tenth of a second and longer. So whoever
+    // draws says before every picture which quality he wants, with shaders of his own in `more`, and nothing goes on until all of it is there, and all
+    // that our pages need: at the start behind the first page, later only if the player has chosen another one (Play::holds). Before anybody asks
+    // this is about what every page needs.
+    void ask_for(Quality quality, const std::vector<int>& more = {});
+    bool is_asked() const { return asked_ >= 0; }  // whether anybody has
+    bool are_missing() const { return !are_there(); }
+    double asked_for() const;  // so many seconds that quality has been wanted
+    // A portion of what is missing, between two pictures. False if nothing is any more.
     bool work();
-    // Whoever knows that this picture is a calmer moment says so.
-    void rest(ShaderTime::Moment moment) { rest_ = std::min(rest_, moment); }
-    // Whether everything is there that `now` needs.
-    bool are_enough() const { return now_ >= 0 && are_there(static_cast<Quality>(now_), true); }
-    // Whether a picture can be drawn with them: what the title, the menu and the first floor of the game need is there. Where a single one
-    // takes long all have to be, because the player would see every one that comes later.
-    bool ready(Quality quality) const { return are_there(quality, time_.takes_long()); }
-    // Whether it takes too long to wait for those of another quality in the dark.
-    bool are_slow() const { return waited_ > kSlow * translated_; }
+    // Whether pictures can be drawn in this quality without waiting.
+    bool ready(Quality quality) const;
+    // How many seconds it probably takes until all is there that was asked for. 0 if nobody knows.
+    double time_left() const;
+    // Whether each of them means a long wait here.
+    bool are_slow() const { return translating_ > kSlow * translated_; }
     double waited() const { return waited_; }  // so many seconds somebody has waited for shaders so far
+    // For whom the last work() has needed most, for the log
+    struct Part {
+        std::string_view shader;
+        double seconds = 0;
+    };
+    const Part& longest_part() const { return longest_part_; }
 
     int operator[](Kind kind) const { return numbers_[chosen_][kind]; }  // -1 if this quality has none
     bool has(Kind kind) const { return numbers_[chosen_][kind] >= 0; }
@@ -89,8 +97,9 @@ private:
     bool prepare(const std::vector<int>& shaders);
     bool prepare(Quality quality);
     bool prepare_part();
+    bool are_there() const;
     bool are_there(const std::vector<int>& shaders) const;
-    bool are_there(Quality quality, bool with_later) const;
+    int count_missing(Quality quality) const;
 
     Graphics& graphics_;
     std::deque<std::string> texts_;  // Graphics only keeps views of them
@@ -102,13 +111,15 @@ private:
     int parts_[kPatterns] = {};      // so many of each are made
     Pixels making_[kPatterns];       // and look like this
     Pixels noise_;
-    int now_ = -1, next_ = -1;       // the qualities that were asked for
-    ShaderTime::Moment moment_ = ShaderTime::kHeldUp, rest_ = ShaderTime::kMoving;
-    ShaderTime time_;
+    int asked_ = -1;                 // the quality that somebody wants,
+    double asked_since_ = 0;         // and since when
     std::vector<int> more_, first_pages_, pages_;
     int busy_ = 0;                   // so many the system translates on the side
     double waited_ = 0, waits_since_ = 0;  // so long somebody has waited, and since when now, 0 for not at all
-    int translated_ = 0;             // so many were there after that
+    int translated_ = 0;             // so many are new, without those from the last start,
+    double translating_ = 0;         // and so long somebody has waited for them
+    bool is_translating_ = false;    // whether the last portion was for one of these
+    Part longest_part_;
 };
 
 }  // namespace beyond

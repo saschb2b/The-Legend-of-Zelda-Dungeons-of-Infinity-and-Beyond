@@ -41,6 +41,10 @@ bool can_be_loaded(const std::string& address) {
     return (name == "localhost" || name == "127.0.0.1") && server.find('@') == server.npos;  // before an @ stands a user, not a server
 }
 
+#if !((defined(__linux__) && !defined(__ANDROID__)) || defined(__APPLE__))
+bool can_send() { return true; }
+#endif
+
 // --- What the server says -----------------------------------------------------------------------------------------------------------
 
 void Answer::read_line(std::string_view line) {
@@ -70,26 +74,42 @@ void Answer::read_range(std::string_view range) {
     size = number_in(range.substr(std::min(range.find('/'), range.size() - 1) + 1));
 }
 
+Download::Problem problem_of_curl(int code) {
+    using Problem = Download::Problem;
+    switch (code) {
+        case 0: return Problem::kNone;
+        case 5: case 6: return Problem::kNoNetwork;
+        case 7: case 28: case 35: case 52: return Problem::kNoAnswer;
+        case 1: case 3: case 47: return Problem::kNotThere;
+        case 51: case 58: case 60: case 77: case 83: case 91: return Problem::kCertificate;
+        default: return Problem::kBrokenOff;
+    }
+}
+
 // --- The download -------------------------------------------------------------------------------------------------------------------
 
 Download::Download() = default;
 Download::~Download() = default;
 
-void Download::start(const std::string& address, uint64_t from, Proof proof) {
+void Download::start(const std::string& address, uint64_t from, Proof proof) { begin({address, from, proof == Proof::kCertificate, {}}); }
+void Download::send(const std::string& address, const Message& message) { begin({address, 0, true, message}); }
+
+void Download::begin(const Request& request) {
     stop();
-    from_ = from;
+    from_ = request.from;
     at_ = size_ = 0;
+    status_ = 0;
     answered_ = false;
     problem_ = Problem::kNone;
-    if (!can_be_loaded(address)) {
-        log_line("%s is not loaded, because it is not https", address.c_str());
+    if (!can_be_loaded(request.address)) {
+        log_line("%s is not loaded, because it is not https", request.address.c_str());
         problem_ = Problem::kNotThere;
         return;
     }
     running_ = true;
     connection_ = std::make_unique<Connection>();
-    connection_->proven = proof == Proof::kCertificate;
-    connection_->start(address, from, connection_->proven);
+    connection_->proven = request.checked;
+    connection_->start(request);
 }
 
 void Download::stop() {
@@ -107,6 +127,7 @@ void Download::end(Problem problem) {
 // Whether what comes is a part of the file.
 bool Download::check_answer() {
     const Answer& answer = connection_->answer;
+    status_ = answer.status;
     if ((answer.status == 200 || answer.status == 206) && answer.first <= from_ && !answer.leaves_https) {
         answered_ = true;
         at_ = answer.first;

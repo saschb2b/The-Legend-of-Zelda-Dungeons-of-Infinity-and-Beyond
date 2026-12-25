@@ -67,6 +67,7 @@ if(Shooting){
 	if(collision_point(NewPointX, NewPointY, oLink, false, true) != noone){
 		with(oLink){
 			if(!Shield_Hit(other.id, NewPointX, NewPointY)){
+				NovaTell_Hurt(oEnemy_Beamos);
 				LinkHit(other.AngleToLink, 4, 16, other.Attack);
 			}
 		}

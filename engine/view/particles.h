@@ -102,7 +102,9 @@ public:
     // Everything there now is gone after so many steps.
     void fade(int steps);
 
-    // One more. With too many already, those that would stay longest without mattering are not made at all: `matters` is from 0 to 1.
+    // One more. With too many already, those that would stay longest without mattering are not made at all: `matters` is from 0 to 1. What the
+    // game itself draws to tell the player something always comes, and the others make room for it.
+    static constexpr float kTells = 2;
     void add(const Particle& particle, float matters = 1);
 
     // What they fall on: gives the height of what is solid at a place, seen from the floor that they belong to. And whether water is there,

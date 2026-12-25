@@ -19,7 +19,7 @@ global.NovaMenuMotion = undefined;
 global.NovaMenuLight = undefined;
 
 function NovaMenu_Layout() {
-    var layout = {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, heading_w: 340, hints_right: 380, hints_y: 247, hints_w: 360, centred: true, crowded: false};
+    var layout = {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, heading_w: 340, hints_right: NovaHintRight, hints_y: NovaHintMiddle, hints_w: 350, centred: true, crowded: false};
     if (NovaTouch_There()) NovaMenu_MakeRoom(layout);
     return layout;
 }
@@ -29,6 +29,7 @@ function NovaMenu_Appear(name, alpha = 1) {
         global.NovaMenuPage = name;
         global.NovaMenuMotion = NovaUI_NewMotion();
         global.NovaMenuLight = NovaUI_NewCursor();
+        NovaTap_Rest();
         if (NovaMenu_Fades()) global.NovaMenuMotion.part = 1;
     }
     global.NovaUI.alpha = alpha * NovaUI_Move(global.NovaMenuMotion, true, 7);
@@ -92,7 +93,7 @@ function NovaMenu_Backdrop(source, alpha, dark = 0.55) {
     gpu_set_texfilter(true);
     draw_surface_part_ext(global.NovaUI.backdrop, (160 - part_w) / 2, (120 - part_h) / 2, part_w, part_h, 0, 0, scale, scale, c_white, alpha);
     gpu_set_texfilter(filter);
-    if (alpha >= 1) NovaHD_Rest(true);
+    if (alpha >= 1) NovaHD_Rest();
 }
 
 // On a long phone there is black beside the picture, with buttons on it. The place behind a page goes over into that softly, once, also
@@ -155,18 +156,22 @@ function NovaMenu_Heading(trail) {
 // Names of pages between L and R: a page with parts. `names` in a row, the open one stands in gold
 function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
     var layout = NovaMenu_Layout();
+    var previous = NovaPage_Binding("nova_bag_previous"), next = NovaPage_Binding("nova_bag_next");
+    var wide = max(NovaUI_GlyphWidth(previous, NovaHint_Size()), NovaUI_GlyphWidth(next, NovaHint_Size())); // that of a key can be
+    if (active) {
+        NovaUI_Glyph(previous, layout.left, py + 7.5, NovaHint_Size());
+        NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, NovaHint_Size()), py + 7.5, NovaHint_Size());
+        NovaTap_Turn(layout.left, layout.right - wide, py + 7.5, wide);
+    }
     var total = 0;
     for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i], size);
-    var left = layout.left + 22;
-    var right = layout.right - 22;
-    if (active) {
-        NovaUI_Glyph(NovaPage_Binding("nova_bag_previous"), layout.left, py + 7.5, 17);
-        var next = NovaPage_Binding("nova_bag_next");
-        NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, 17), py + 7.5, 17);
-    }
-    var gap = min(26, (right - left - total) / max(1, array_length(names) - 1));
+    var gap = min(26, (layout.right - layout.left - 2 * max(22, wide + 5) - total) / max(1, array_length(names) - 1));
     var px = 200 - (total + gap * (array_length(names) - 1)) / 2;
-    for (var i = 0; i < array_length(names); i++) px += NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
+    for (var i = 0; i < array_length(names); i++) {
+        var step = NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
+        if (active) NovaTap_Tab(i - open, px - gap / 2, py - 7, step, 29);
+        px += step;
+    }
 }
 
 // The lower panel of a page: a name and what it does, in up to two lines
@@ -202,13 +207,12 @@ function NovaMenu_Arrow(px, py, direction, alpha = 1, colour = NovaGold) {
 
 // reserve: the longest name this hint has on the page, so the hints beside it stay where they are when it changes
 function NovaHint_Select(label = "Select", reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
-function NovaHint_Change() { return {binding: NovaDirectionBinding("left"), binding2: NovaDirectionBinding("right"), label: "Change"}; }
 function NovaHint_Item(label) { return {binding: NovaPage_Binding("item"), label: label}; }
 
 function NovaMenu_Hints(prompts, close = "Back") {
     var layout = NovaMenu_Layout();
     if (close != "") array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
-    NovaUI_Hints(prompts, layout.hints_right, layout.hints_y, 0.95, layout.hints_w);
+    NovaHint_DrawStrip(prompts, layout.hints_right, layout.hints_y, layout.hints_w, 1, true);
 }
 
 // ---- Questions
@@ -238,6 +242,7 @@ function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", 
     if (current_time - dialog.time > 100) {
         dialog.motion = NovaUI_NewMotion();
         dialog.light = NovaUI_NewCursor();
+        NovaTap_Rest();
         if (NovaMenu_Fades()) dialog.motion.part = 1;
     }
     dialog.time = current_time;
@@ -251,7 +256,10 @@ function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", 
     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (more == 0 ? 46 : 43) + i * 14, lines[i], 0.9, NovaCream, 0.5);
     var answers = [cancel, confirm];
     var top = box.y + 70 + more;
-    for (var i = 0; i < 2; i++) NovaUI_Button(box.x + 40, top + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
+    for (var i = 0; i < 2; i++) {
+        NovaUI_Button(box.x + 40, top + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
+        NovaTap_Answer(i, box.x + 40, top + i * 28 - 3, box.width - 80, 28);
+    }
     NovaUI_Cursor(dialog.light, box.x + 40, top + focus * 28, box.width - 80, 22);
     ui.alpha = before;
 }
@@ -259,11 +267,12 @@ global.NovaMenuDialog = undefined;
 
 // The answer to such a question: "" while it is open, "cancel" or "confirm". `focus` is the row, 0 or 1.
 function NovaMenu_DialogStep(focus, close) {
+    focus = NovaTap_AnswerOr(focus);
     var answer = {focus: focus, result: ""};
     if (close) {
         answer.result = "cancel";
         audio_play_sound(Sound_Throw, 1, false);
-    } else if (input_check_pressed("down") || input_check_pressed("up")) {
+    } else if (NovaWay().y != 0) {
         answer.focus = 1 - focus;
         audio_play_sound(Sound_Text, 1, false);
     } else if (NovaConfirmPressed()) {

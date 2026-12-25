@@ -14,9 +14,11 @@ async function until(condition, what) {
   throw new Error('waited in vain for ' + what);
 }
 const server = async (path) => (await fetch('/control/' + path)).json();
+// Of this version, and of 3.0.0-beta.1 in play/ and in beta/
+const SAVES = '/dungeons-of-infinity-and-beyond-saves', OLD_SAVES = ['/doi-beyond-saves', '/doi-beyond-beta-saves'];
 
 class Visit {
-  static async open(fault = 'none', search = '', place = 'page') {
+  static async open(fault = 'none', search = '', place = 'play') {
     await server('fault/' + fault);
     const visit = new Visit;
     visit.frame = document.createElement('iframe');
@@ -36,8 +38,8 @@ class Visit {
   async start() { this.get('start').click(); await until(() => this.window.started, 'the start of the program'); }
   close() { this.frame.remove(); }
 }
-async function database(action) {
-  const open = indexedDB.open('doi-beyond-zip', 1);
+async function database(action, name = 'dungeons-of-infinity-and-beyond') {
+  const open = indexedDB.open(name, 1);
   open.onupgradeneeded = () => open.result.createObjectStore('games');
   await new Promise(resolve => { open.onsuccess = resolve; });
   const transaction = open.result.transaction('games', 'readwrite');
@@ -46,17 +48,23 @@ async function database(action) {
   open.result.close();
   return answer.result;
 }
-/** What Emscripten's IDBFS has kept of a folder, in a database with its name. `files` are put there first. */
-async function saves(folder, files = {}) {
+/** What Emscripten's IDBFS has kept of a folder, in a database with its name. `files` of this time are put there first. */
+async function saves(folder, files = {}, time = 0) {
   const open = indexedDB.open(folder, 21);
   open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp');
   await new Promise(resolve => { open.onsuccess = resolve; });
   const transaction = open.result.transaction('FILE_DATA', 'readwrite'), store = transaction.objectStore('FILE_DATA');
-  for (const name in files) store.put({timestamp: new Date, mode: 0o100666, contents: new TextEncoder().encode(files[name])}, `${folder}/${name}`);
+  for (const name in files) store.put({timestamp: new Date(time), mode: 0o100666, contents: new TextEncoder().encode(files[name])}, `${folder}/${name}`);
   const [names, entries] = [store.index('timestamp').getAllKeys(), store.index('timestamp').getAll()];
   await new Promise(resolve => { transaction.oncomplete = resolve; });
   open.result.close();
   return Object.fromEntries(names.result.map((name, i) => [name, new TextDecoder().decode(entries.result[i].contents)]).sort());
+}
+/** The file `Users`, as the game writes it. */
+async function players(...names) {
+  const text = new Blob([JSON.stringify(names.map(Name => ({Name}))), '\0']).stream().pipeThrough(new CompressionStream('deflate'));
+  const data = btoa(String.fromCharCode(...new Uint8Array(await new Response(text).arrayBuffer())));
+  return `[?]\r\n0="AHS"\r\n1="UserData"\r\n[AHS]\r\ndata="eJw="\r\nindex="0"\r\n[UserData]\r\ndata="${data}"\r\nindex="1"\r\n`;
 }
 async function isKept() {
   for (let i = 0; i < 100; ++i, await wait(25)) if (await database(games => games.get('files'))) return;
@@ -79,7 +87,7 @@ const tests = {
     equal([visit.shows('start'), visit.shows('bar'), visit.shows('canvas')], [true, false, false], 'button, bar, picture');
     await visit.start();
     await sameGame(visit);
-    equal(visit.window.started.args, ['--saves', '/doi-beyond-saves', '/game'], 'the command line');
+    equal(visit.window.started.args, ['--saves', SAVES, '/game'], 'the command line');
     equal(visit.window.started.files.get('/beyond.pack').length, 6, 'the length of the pack');
     equal([visit.body.contains('opening'), visit.shows('canvas'), visit.status], [true, true, 'Opening the dungeon…'], 'while it opens');
     visit.window.Module.onOpened();
@@ -104,15 +112,6 @@ const tests = {
     await until(() => visit.window.started, 'the start of the program');
     visit.close();
   },
-  async 'the whole original of earlier versions is enough'() {
-    const halves = await Promise.all(['001', '002'].map(async n => (await fetch('/original/' + n)).blob()));
-    await database(games => { games.clear(); return games.put(new Blob(halves), 'original'); });
-    const visit = await Visit.open('gone');
-    equal(visit.status, 'Ready to play.', 'what the page says');
-    await visit.start();
-    await sameGame(visit);
-    visit.close();
-  },
   async 'a connection that breaks goes on where it stopped'() {
     await database(games => games.clear());
     const visit = await Visit.open('breaks');
@@ -134,6 +133,22 @@ const tests = {
     const visit = await Visit.open('breaks-refuses');
     await visit.start();
     await sameGame(visit);
+    visit.close();
+  },
+  async 'a busy server is asked again'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('busy');
+    await visit.start();
+    await sameGame(visit);
+    equal((await server('requests')).sort(), ['001', '001', '001', '002', '002', '002'].map(part => `GET ${part} all`), 'requests to PortMaster');
+    visit.close();
+  },
+  async 'a server that stays busy is left alone after four times'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('always-busy');
+    visit.get('start').click();
+    await until(() => visit.status.startsWith('PortMaster does not answer'), 'the message');
+    equal([(await server('requests')).length <= 8, visit.told.at(-1)], [true, 'play-failed server'], 'requests to PortMaster, and what Umami was told');
     visit.close();
   },
   async 'without an answer the page says so, and tries again on a click'() {
@@ -170,12 +185,6 @@ const tests = {
     await sameGame(visit);
     visit.close();
   },
-  async 'the address of the download for the Switch leads to its own page'() {
-    const visit = await Visit.open('none', '?download=switch');
-    await until(() => visit.window.location.pathname === '/page/switch.html', 'that page');
-    equal(visit.window.location.search, '?download=switch', 'the rest of the address');
-    visit.close();
-  },
   async 'leaving the game leads back to the page'() {
     const visit = await Visit.open('none', '?play');
     await until(() => visit.window.started, 'the start of the program');
@@ -188,7 +197,7 @@ const tests = {
   async 'the program gets the options in the address, and the page shows what it said'() {
     const visit = await Visit.open('none', '?option=--mute&option=--time&play');
     await until(() => visit.window.started, 'the start of the program');
-    equal(visit.window.started.args, ['--mute', '--time', '--saves', '/doi-beyond-saves', '/game'], 'the command line');
+    equal(visit.window.started.args, ['--mute', '--time', '--saves', SAVES, '/game'], 'the command line');
     visit.window.Module.printErr('the start took 1 millisecond');
     visit.window.Module.onExit(0);
     equal([visit.shows('said'), visit.get('said').textContent, visit.shows('canvas')], [true, 'the start took 1 millisecond', false], 'the page');
@@ -223,11 +232,11 @@ const tests = {
   async 'the page and the program are there without a network'() {
     const visit = await Visit.open();
     await visit.window.navigator.serviceWorker.ready;
-    const names = (await caches.keys()).filter(name => name.startsWith('doi-beyond-'));
+    const names = await caches.keys();
     equal(names.length, 1, 'stores of the page');
     const kept = (await (await caches.open(names[0])).keys()).map(request => new URL(request.url).pathname);
-    for (const name of ['/page/', '/page/beyond.js', '/page/beyond.wasm', '/page/beyond.pack', '/page/page.js', '/page/scene.png', '/page/licenses.txt']) {
-      if (!kept.includes(name)) throw new Error(name + ' is not kept');
+    for (const name of ['', 'beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'scene.png', 'licenses.txt']) {
+      if (!kept.includes('/play/' + name)) throw new Error(name + ' is not kept');
     }
     visit.close();
     await server('fault/off');
@@ -245,56 +254,82 @@ const tests = {
     }
     equal(versions, ['0.1.0', '0.2.0'], 'the versions');
   },
-  async 'who has version 2.2.4 gets this one with the next visit'() {
+  async 'a page that is still open keeps its version, and what older ones have kept goes after it'() {
     for (const worker of await navigator.serviceWorker.getRegistrations()) await worker.unregister();
     for (const name of await caches.keys()) await caches.delete(name);
-    const first = await Visit.open('old');
+    await caches.open(`doi-beyond-${location.origin}/play/-1`);  // so 3.0.0-beta.1 called it
+    const first = await Visit.open();
     await first.window.navigator.serviceWorker.ready;
     first.close();
-    const second = await Visit.open('old');
-    equal([second.status, !!second.window.navigator.serviceWorker.controller], ['Version 2.2.4', true], 'the old page and its worker');
-    await until(() => second.window.document.readyState === 'complete', 'the old page');
 
-    await server('fault/none');
-    const old = second.window.navigator.serviceWorker.controller;
-    await (await second.window.navigator.serviceWorker.getRegistration()).update();
-    await until(() => second.window.navigator.serviceWorker.controller !== old, 'the new worker');
-    equal(await (await second.window.fetch('player.js?1')).text(), 'the old player', 'what the page that is still open gets');
+    const second = await Visit.open(), workers = second.window.navigator.serviceWorker, old = workers.controller;
+    await until(() => second.window.Module, 'the page');
+    const address = second.window.eval(`ours('beyond.pack')`);
+    await server('fault/newer');
+    await (await workers.getRegistration()).update();
+    await until(() => old && workers.controller !== old, 'the new worker');
+    equal(await (await second.window.fetch(address)).text(), 'a pack', 'what the page that is still open gets');
     second.close();
 
-    const third = await Visit.open();
-    if (third.status.startsWith('Version')) throw new Error('the old page is still there');
+    const third = await Visit.open('newer');
     await until(() => third.window.Module, 'the new page');
+    equal(await (await third.window.eval(`fetch(ours('beyond.pack'))`)).text(), 'a newer pack', 'what the new page gets');
     await wait(200);
     equal((await caches.keys()).length, 1, 'stores of the page');
     third.close();
   },
-  async 'a beta begins without saves where nobody has played the game'() {
-    const visit = await Visit.open('none', '', 'beta');
-    equal([visit.window.document.title, visit.shows('beta')], ['Beyond Beta', true], 'name and note');
+  async 'what 3.0.0-beta.1 has kept of the original is enough'() {
+    const files = await database(games => games.get('files'));
+    await database(games => games.clear());
+    await database(games => { games.put('the original of version 2.2.4', 'original'); return games.put(files, 'files'); }, 'doi-beyond-zip');
+    const visit = await Visit.open('gone', '?again');
+    equal(visit.status, 'Ready to play.', 'what the page says');
     await visit.start();
-    equal((await indexedDB.databases()).map(({name}) => name), ['doi-beyond-zip'], 'the databases');
+    await sameGame(visit);
+    equal(await database(games => games.getAllKeys(), 'doi-beyond-zip'), ['original'], 'what is left at the old place');
     visit.close();
   },
-  async 'the first start of a beta takes a copy of the saves, and the game keeps what it has'() {
-    await saves('/doi-beyond-saves', {Users: 'Link', 'options.ini': '[Display]'});
-    await database(games => { games.clear(); return games.put(new Blob(['another original']), 'original'); });
-    const first = await Visit.open('none', '', 'beta');
-    await first.start();
-    equal(first.window.started.args, ['--saves', '/doi-beyond-beta-saves', '/game'], 'the command line');
-    equal(await saves('/doi-beyond-beta-saves'), {'/doi-beyond-beta-saves/Users': 'Link', '/doi-beyond-beta-saves/options.ini': '[Display]'}, 'the copy');
-    await isKept();
-    await first.window.navigator.serviceWorker.ready;
-    first.close();
-
-    await saves('/doi-beyond-beta-saves', {Users: 'Link and Zelda'});
-    await saves('/doi-beyond-saves', {Users: 'Link and Marin'});
-    const second = await Visit.open('gone', '', 'beta');
-    await second.start();
-    equal((await saves('/doi-beyond-beta-saves'))['/doi-beyond-beta-saves/Users'], 'Link and Zelda', 'the saves of the beta');
-    equal(await saves('/doi-beyond-saves'), {'/doi-beyond-saves/Users': 'Link and Marin', '/doi-beyond-saves/options.ini': '[Display]'}, 'those of the game');
-    equal([(await database(games => games.get('original')))?.size, (await caches.keys()).length], [16, 2], 'the original of the game, and the stores of both pages');
-    second.close();
+  async 'the address of the beta leads to the game, and only the saves of the beta stay'() {
+    const beta = await Visit.open('beta-1', '', 'beta');
+    await beta.window.navigator.serviceWorker.ready;
+    beta.close();
+    const stores = async () => (await caches.keys()).filter(name => name.includes('/beta/')).length;
+    equal(await stores(), 1, 'stores of the beta');
+    const visit = await Visit.open('none', '?option=--mute', 'beta');
+    equal([visit.window.location.pathname, visit.window.location.search], ['/play/', '?option=--mute'], 'the address');
+    const workers = await navigator.serviceWorker.getRegistrations();
+    equal([workers.map(({scope}) => scope.replace(location.origin, '')), await stores()], [['/play/'], 0], 'workers, and stores of the beta');
+    visit.close();
+  },
+  async 'the game begins without saves where nobody has played before'() {
+    const visit = await Visit.open('none', '?again');
+    await visit.start();
+    equal((await indexedDB.databases()).map(({name}) => name).filter(name => name.endsWith('saves')), [], 'the databases');
+    visit.close();
+  },
+  async 'it goes on with the saves of 3.0.0-beta.1 that were played last, and leaves them where they are'() {
+    // Who has a name in play/ and in beta/ of 3.0.0-beta.1 and in this version, each with the time, and whose saves the game then has
+    for (const [play, beta, own, right] of [
+      [null, [1, 'Link', ''], null, 1],
+      [[2, '', ''], [1, 'Link', ''], null, 1],
+      [[1, 'Marin'], [2, 'Link'], null, 1],
+      [[2, 'Marin'], [1, 'Link'], null, 0],
+      [[1, 'Marin'], null, [2, ''], 0],
+      [[2, 'Marin'], [3, 'Link'], [1, 'Zelda'], 2],
+      [[1, ''], [2, ''], [3, ''], 2]
+    ]) {
+      const folders = [...OLD_SAVES, SAVES], before = [];
+      for (const [i, saved] of [play, beta, own].entries()) {
+        await new Promise(resolve => { indexedDB.deleteDatabase(folders[i]).onsuccess = resolve; });
+        if (saved) before[i] = await saves(folders[i], {Users: await players(...saved.slice(1)), [`${i}.ini`]: ''}, saved[0]);
+      }
+      const visit = await Visit.open('none', '?again');
+      await visit.start();
+      visit.close();
+      const should = Object.entries(before[right]).map(([path, text]) => [path.replace(folders[right], SAVES), text]);
+      equal(Object.entries(await saves(SAVES)), should, 'the saves of the game');
+      for (const i of [0, 1]) if (before[i]) equal(await saves(folders[i]), before[i], 'those of 3.0.0-beta.1');
+    }
   }
 };
 

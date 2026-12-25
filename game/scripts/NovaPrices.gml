@@ -71,7 +71,8 @@ function NovaPrices_Draw(layout, there) {
 function NovaPrices_Aside(across, down, width) {
     var wide = 9 + width / 2;
     var high = 17;
-    var inside = max(0.05, sqrt(sqr(across / wide) + sqr(down / high)));
+    var inside = sqrt(sqr(across / wide) + sqr(down / high));
+    if (inside < 0.05) return [0, -high];
     return inside < 1 ? [across / inside - across, down / inside - down] : [0, 0];
 }
 
@@ -108,6 +109,6 @@ function NovaPrices_Before(word) {
     }
     var x = oLink.x;
     if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return "Pop|" + string(PopMachineCost) + "|0";
-    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "1 Play|" + string(ClawMachineCost) + "|0";
+    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "Play|" + string(ClawMachineCost) + "|0";
     return word;
 }

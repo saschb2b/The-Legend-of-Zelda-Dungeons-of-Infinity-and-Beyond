@@ -66,6 +66,7 @@ switch(State){
 		Facing = FallSpawnFacing;
 		LampDim = FloorLevel;
 		BounceBack = false;
+		NovaTell_Hurt("fall");
 		HealthAdd(-1);
 		if(LinkHealth > 0){
 			UpdateState(LinkState.Standing);

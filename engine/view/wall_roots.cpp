@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/matter.h"
+#include "view/modeller.h"
 #include "view/solids.h"
 
 namespace beyond {
@@ -14,7 +15,7 @@ namespace {
 struct Bend {
     double along, down, out;
 };
-constexpr int kBends = 5, kSteps = 2;  // so many pieces from one bend to the next, to make them round
+constexpr int kBends = 5, kSteps = 2, kFineSteps = 3;  // so many pieces from one bend to the next, to make them round
 struct Strand {
     double wide;   // half of it
     double stump;  // how far down it is left once it is cut. 0 for one that grows out of another
@@ -35,6 +36,15 @@ constexpr Strand kHanging[] = {
     {2.0, 7, 5, {{28.3, -1, 1.5}, {29.8, 8, 1.9}, {29.4, 16, 1.8}, {28.6, 23.5, 1.5}, {30.0, 31.5, 0.4}}},
     {1.4, 0, 5, {{2.9, 8.5, 2.4}, {6.0, 14, 3.0}, {9.8, 19, 3.2}, {10.6, 25, 2.2}, {8.6, 30.5, 0.5}}},
     {1.3, 0, 5, {{18.8, 9.5, 2.4}, {21.8, 14.5, 3.0}, {25.6, 19, 3.2}, {26.2, 24.5, 2.2}, {24.4, 30.5, 0.5}}},
+};
+// Thin ones that grow out of them, and only the better qualities have
+constexpr Strand kThin[] = {
+    {0.5, 0, 4, {{9.6, 1, 0.7}, {9.9, 6, 1.0}, {9.0, 10.5, 1.0}, {9.7, 14, 0.4}}},
+    {0.45, 0, 4, {{26.0, 3, 0.7}, {25.6, 8, 1.0}, {26.8, 12, 1.0}, {26.2, 16.5, 0.4}}},
+    {0.5, 0, 4, {{4.0, 15, 0.8}, {5.4, 17.5, 1.1}, {5.2, 21, 1.0}, {6.2, 24.5, 0.4}}},
+    {0.45, 0, 4, {{14.6, 9, 0.8}, {16.0, 13, 1.0}, {15.6, 18, 1.0}, {16.4, 22.5, 0.4}}},
+    {0.5, 0, 4, {{20.2, 16, 0.8}, {21.0, 19, 1.1}, {20.6, 22, 1.0}, {21.4, 27, 0.4}}},
+    {0.45, 0, 4, {{13.8, 23, 0.8}, {15.4, 25, 1.1}, {15.8, 27.5, 1.0}, {15.0, 30.5, 0.4}}},
 };
 // What lies at the foot of the wall once they are cut
 constexpr Strand kFallen[] = {
@@ -58,14 +68,18 @@ Bend place_of(const Strand& strand, double at) {
     return {between(&Bend::along), between(&Bend::down), between(&Bend::out)};
 }
 
-// Places of the picture with the colours of a strand from one of its sides to the other, and of the dark between them
+// Places of the picture with the colours of a strand from one of its sides to the other, and of the dark between them. Each lies beside the
+// next one: all that is between two of them comes to lie in one narrow strip, and as a dotted line in it if that is much.
 struct Seen {
     double along, down;
 };
-constexpr Seen kColours[] = {{4.5, 19.5}, {3.5, 3.5}, {4.5, 3.5}, {4.5, 7.5}}, kDark{0.5, 3.5};
+constexpr Seen kColours[] = {{3.5, 2.5}, {3.5, 3.5}, {4.5, 3.5}, {4.5, 7.5}}, kDark{0.5, 3.5};
 constexpr double kAcross[] = {-1, -0.42, 0.42, 1}, kRound[] = {0, 1, 1, 0};  // where these colours lie, and how round it is there
-constexpr int kStrips = 3;
+constexpr int kStrips = 3, kFineStrips = 6, kThinStrips = 2;
 constexpr double kKnots[] = {1, 0.94, 0.84, 0.92, 0.98, 0.86, 0.80, 0.9};     // darker and lighter along it
+constexpr double kSwells[] = {0.02, 0.10, -0.06, 0.05, -0.08, 0.08, 0, -0.04};  // and thicker and thinner
+
+constexpr int kUpright = 128;  // a flag: its grain runs up and down (body_shaders.h)
 
 class RootFaces {
 public:
@@ -80,42 +94,55 @@ private:
     struct Place {
         Bend at;
         double across, down;  // the way to its side
-        double wide;
+        double wide, round;   // how far it stands out, 1 for a whole strand
     };
     void find_ways();
     void put(const Bend& at, const WallFrame::Place& way, double light, int matter, const Seen& seen) const {
-        const WallFrame::Place there = frame_.at(at.along, at.down, at.out + look_.out);
+        const WallFrame::Place there = frame_.at(at.along, at.down, (at.out + look_.out) * flat_);
         const WallFrame::Shown shown = frame_.shown(seen.along, seen.down);
         to_.push_back({static_cast<float>(there.x), static_cast<float>(there.y), static_cast<float>(there.z),
-                       body_colour(way.x, way.y, 255 * light, matter), static_cast<float>(shown.u), static_cast<float>(shown.v)});
+                       body_colour(way.x, way.y, 255 * light, matter + kUpright), static_cast<float>(shown.u), static_cast<float>(shown.v + Modeller::kPlain)});
     }
+    // One corner of its bark, from its left side at -1 to the right one at 1
+    void put_bark(int at, double side, bool grooved) const;
 
     const WallFrame& frame_;
     const RootLook& look_;
     std::vector<Corner>& to_;
-    Place places_[(kBends - 1) * kSteps + 1] = {};
-    int count_ = 0;
+    Place places_[(kBends - 1) * kFineSteps + 1] = {};
+    int count_ = 0, strips_ = kStrips;
+    double turn_ = 0;  // the grooves of no two of them begin at the same place
+    // In a wall at a side one looks along them, and they would be over the floor.
+    const double flat_ = frame_.side() == WallFrame::kWest || frame_.side() == WallFrame::kEast ? 0.5 : 1;
 };
 
 void RootFaces::begin(const Strand& strand, double till) {
     count_ = 0;
-    const int all = (strand.bends - 1) * kSteps + 1;
+    const int steps = look_.fine ? kFineSteps : kSteps, all = (strand.bends - 1) * steps + 1;
+    strips_ = !look_.fine ? kStrips : strand.wide < 0.6 ? kThinStrips : kFineStrips;
+    turn_ = strand.at[1].along * 1.7 + strand.at[1].down;
     for (int i = 0; i < all; i++) {
-        Bend at = place_of(strand, static_cast<double>(i) / kSteps);
+        Bend at = place_of(strand, static_cast<double>(i) / steps);
         if (look_.turned) at.along = frame_.wide() - at.along;
         const bool there = frame_.is_wall(at.along - strand.wide, at.down) && frame_.is_wall(at.along + strand.wide, at.down);
         if (!there && strand.stump <= 0) {
             count_ = 0;
             return;
         }
-        if (there) places_[count_++] = {at, 0, 1, strand.wide};
+        if (there) places_[count_++] = {at, 0, 1, strand.wide * (look_.fine ? 1 + kSwells[(i + static_cast<int>(turn_)) % 8] : 1), 1};
         else if (count_ > 0) break;
         if (at.down > till) break;
     }
     // In a corner a piece alone would look lost.
     constexpr int kFew = 3;
-    if (count_ < kFew) count_ = 0;
-    else find_ways();
+    if (count_ < kFew) {
+        count_ = 0;
+        return;
+    }
+    // It comes out from behind the edge of the wall, or grows out of another one.
+    places_[0].round = 0.1;
+    if (strand.stump <= 0) places_[0].wide *= 0.45;
+    find_ways();
 }
 
 void RootFaces::find_ways() {
@@ -140,19 +167,31 @@ void RootFaces::add_dark() const {
     }
 }
 
+void RootFaces::put_bark(int at, double side, bool grooved) const {
+    const Place& place = places_[at];
+    int next = 1;
+    while (next < 3 && side > kAcross[next]) next++;
+    const double part = (side - kAcross[next - 1]) / (kAcross[next] - kAcross[next - 1]), up = grooved ? std::sqrt(1 - side * side) : kRound[next - 1] + part * (kRound[next] - kRound[next - 1]);
+    const Seen &one = kColours[next - 1], &other = kColours[next];
+    const Bend there{place.at.along + place.across * side * place.wide, place.at.down + place.down * side * place.wide,
+                     place.at.out + (up * place.wide * 0.9 - (1 - up) * 0.6) * place.round};
+    // The grooves wind around it. Only the light in them shows it.
+    constexpr double kGrooves = 5.2, kWinds = 0.42, kSteep = 0.55, kShaded = 0.20;
+    const double wave = kGrooves * side + kWinds * at + turn_, tilt = side * 1.2 + (grooved ? kSteep * std::sin(wave) : 0);
+    const double light = kKnots[at % 8] * (0.72 + 0.28 * up) * (grooved ? 1 - kShaded * (0.5 - 0.5 * std::cos(wave)) : strips_ == kThinStrips ? 0.7 : 1);
+    put(there, frame_.way(place.across * tilt, place.down * tilt, 0.35 + up * 0.65), light, Matter::kRoots,
+        {one.along + part * (other.along - one.along), one.down + part * (other.down - one.down)});
+}
+
 void RootFaces::add() const {
     // What looks down first
     const bool backwards = count_ > 0 && frame_.way(places_[0].across, places_[0].down, 0).y < -0.1;
     for (int i = count_ - 2; i >= 0; i--) {
-        for (int n = 0; n < kStrips; n++) {
-            const int strip = backwards ? kStrips - 1 - n : n;
+        for (int n = 0; n < strips_; n++) {
+            const int strip = backwards ? strips_ - 1 - n : n;
             for (int corner = 0; corner < 4; corner++) {
-                const Place& place = places_[i + corner / 2];
                 const int at = strip + corner % 2;
-                const double side = kAcross[at], up = kRound[at], light = kKnots[(i + corner / 2) % 8];
-                const Bend there{place.at.along + place.across * side * place.wide, place.at.down + place.down * side * place.wide,
-                                 place.at.out + up * place.wide * 0.9 - (1 - up) * 0.6};
-                put(there, frame_.way(place.across * side * 1.2, place.down * side * 1.2, 0.35 + up * 0.65), light * (0.72 + 0.28 * up), Matter::kRoots, kColours[at]);
+                put_bark(i + corner / 2, strips_ == kStrips ? kAcross[at] : 2.0 * at / strips_ - 1, strips_ == kFineStrips);
             }
         }
     }
@@ -168,6 +207,9 @@ void add_roots(const WallFrame& frame, const RootLook& look, std::vector<Corner>
             if (dark) faces.add_dark();
             else faces.add();
         };
+        if (look.fine && !look.cut && !dark) {
+            for (const Strand& strand : kThin) add(strand, frame.tall());
+        }
         for (const Strand& strand : kHanging) {
             if (!look.cut) add(strand, frame.tall());
             else if (strand.stump > 0) add(strand, strand.stump);

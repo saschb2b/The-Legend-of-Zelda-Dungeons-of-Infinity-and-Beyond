@@ -9,6 +9,7 @@
 #include "view/crowns.h"
 #include "view/flora.h"
 #include "view/garden.h"
+#include "view/hedges.h"
 #include "view/leaves.h"
 #include "view/lobed.h"
 
@@ -46,8 +47,10 @@ const float kPlantPalette[kPlantColours * kColoursOfPlant][3] = {
     {0.050f, 0.220f, 0.150f}, {0.140f, 0.430f, 0.290f}, {0.400f, 0.680f, 0.470f}, {0.480f, 0.720f, 0.580f},
     {0.130f, 0.430f, 0.150f}, {0.330f, 0.800f, 0.300f}, {0.680f, 1.050f, 0.480f}, {0.800f, 1.080f, 0.680f},
     {0.130f, 0.270f, 0.210f}, {0.340f, 0.510f, 0.400f}, {0.620f, 0.760f, 0.620f}, {0.720f, 0.820f, 0.700f},
+    // Thorns, and the dry star on a cactus
+    {0.340f, 0.280f, 0.190f}, {0.620f, 0.550f, 0.400f}, {0.780f, 0.710f, 0.550f}, {0.300f, 0.240f, 0.160f},
 };
-const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f, 2.1f, 2.1f, 1.8f, 2.6f, 2.0f, 1.9f, 1.6f, 1.9f, 1.5f, 2.4f, 1.2f};
+const float kPlantWidths[kPlantColours] = {3.3f, 16, 2.0f, 2.1f, 2.1f, 1.8f, 2.6f, 2.0f, 1.9f, 1.6f, 1.9f, 1.5f, 2.4f, 1.2f, 1.6f};
 
 // --- Corners ---------------------------------------------------------------------------------------------------------
 
@@ -63,6 +66,34 @@ Corner PlantCorner::packed() const {
 }
 
 int bough_of(const Corner& corner) { return static_cast<int>(corner.v) >> 5 & (PlantCorner::kBoughs - 1); }
+int high_of(const Corner& corner) { return static_cast<int>(corner.u) >> 13; }
+
+static PlantShape shape_of(const Corner& corner) { return static_cast<PlantShape>(corner.colour >> 24 & 7); }
+static int colours_of(const Corner& corner) { return static_cast<int>(corner.colour >> 27); }  // or which picture
+PlantPart part_of(const Corner& corner) {
+    const int colours = colours_of(corner);
+    switch (shape_of(corner)) {
+        case PlantShape::kPicture:
+            if (colours == kHedgePicture) return is_inside_hedge(corner) ? PlantPart::kCrown : PlantPart::kNothing;
+            if (colours == kForestTrunk || colours == kTubPicture) return PlantPart::kNothing;
+            return high_of(corner) > 0 ? PlantPart::kCrown : PlantPart::kWhole;
+        case PlantShape::kLeaf: return high_of(corner) == 0 && (colours == kHedgeColours || colours == kVineColours) ? PlantPart::kNothing : PlantPart::kCrown;
+        case PlantShape::kBlossom: return colours == kWhiteColours ? PlantPart::kNothing : PlantPart::kCrown;
+        case PlantShape::kHollow:
+        case PlantShape::kDaisy: return PlantPart::kCrown;
+        default: return PlantPart::kStem;
+    }
+}
+bool find_on_crown(const Corner& corner, float (&on)[2]) {
+    const bool is_picture = shape_of(corner) == PlantShape::kPicture;
+    if (is_picture ? part_of(corner) != PlantPart::kCrown || colours_of(corner) == kHedgePicture : shape_of(corner) != PlantShape::kHollow) return false;
+    constexpr float kFilled = 0.8f;  // so much of its place on the canvas a crown takes
+    const int code = static_cast<int>(corner.u);
+    on[0] = static_cast<float>(code & 7) / 3 - 1;
+    on[1] = static_cast<float>(code >> 3 & 15) / 7.5f - 1;
+    if (is_picture) on[0] /= kFilled, on[1] /= kFilled;
+    return true;
+}
 
 void tint_leaves(std::vector<Corner>& plant, double tone) {
     constexpr uint32_t kFirst = 7, kMost = 63;

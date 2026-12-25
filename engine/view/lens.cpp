@@ -25,8 +25,10 @@ void Lens::close() {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
     }
-    if (reduced_) graphics_.remove_texture(reduced_);
-    reduced_ = 0;
+    for (int* const canvas : {&reduced_, &small_}) {
+        if (*canvas) graphics_.remove_texture(*canvas);
+        *canvas = 0;
+    }
 }
 
 void Lens::focus(double player, double boss, double walls, double part) {
@@ -77,8 +79,25 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
     put_texture(graphics_, "Air", canvases_[kWide], Graphics::kFiltered);
-    put_picture(graphics_, from.scene, to, 16);
+    if (from.enlarged.across > 0) enlarge(from, to);
+    else put_picture(graphics_, from.scene, to, 16);
     graphics_.set_settings(before);
+}
+
+// Draws with the shader of the lens onto a canvas as small as the scene first.
+void Lens::enlarge(const Sources& from, const Rectangle& to) {
+    const int width = graphics_.width(from.scene), height = graphics_.height(from.scene);
+    if (small_ && (graphics_.width(small_) != width || graphics_.height(small_) != height)) {
+        graphics_.remove_texture(small_);
+        small_ = 0;
+    }
+    if (!small_) small_ = graphics_.add_surface(width, height);
+    graphics_.set_target(small_);
+    put_picture(graphics_, from.scene, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 16);
+    graphics_.reset_target();
+    graphics_.set_shader(shaders_[ShaderSet::kEnlarged]);
+    put(graphics_, "Canvas", {1 / static_cast<float>(width), 1 / static_cast<float>(height), from.enlarged.across, from.enlarged.down});
+    put_picture(graphics_, small_, to);
 }
 
 // The first blur reads a few places of the scene for every pixel of its small canvas. On large screens too much would lie between them,

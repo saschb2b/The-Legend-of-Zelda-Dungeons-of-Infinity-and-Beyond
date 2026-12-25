@@ -29,6 +29,9 @@ int steps_in(const Size& shown);
 // in full quality, and more in the best one. The others have less to do: 2 to 4 pixels of the scene for one of the game.
 // With fewer steps than the screen could show the scene is coarser.
 constexpr int kLeastSteps = 2, kPlainSteps = 4;
+// Where the smallest quality takes too long with two, it has a single one. What is drawn in pixels then lies on whole ones of the scene
+// (TiltedCamera::in_pixels), so it stays as sharp as in the flat picture, and the lens has done with it before it is enlarged (Lens::Sources).
+constexpr int kCoarseSteps = 1;
 Fitting fit_to(const Size& shown, Quality quality, int steps);
 
 }  // namespace beyond

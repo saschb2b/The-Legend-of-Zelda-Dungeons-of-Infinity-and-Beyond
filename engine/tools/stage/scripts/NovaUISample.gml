@@ -54,6 +54,6 @@ function NovaUI_Sample() {
     NovaUI_Button(262, 142, 118, 24, "Try again", true);
     NovaUI_Button(262, 174, 118, 24, "Quit to title", false);
     NovaUI_Paragraph(20, 210, "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,:;!?'\"()+-*/%&", 360, 0.8);
-    NovaUI_Hints([{binding: NovaBinding("nova_bag_previous"), binding2: NovaBinding("nova_bag_next"), label: "Page"}, {binding: NovaConfirmBinding(), label: "Select"}, {binding: NovaBinding(NovaVerb_Back), label: "Close"}], 380, 248);
+    NovaHint_DrawStrip([{binding: NovaBinding("nova_bag_next"), label: "Page"}, {binding: NovaConfirmBinding(), label: "Select"}, {binding: NovaBinding(NovaVerb_Back), label: "Close"}], NovaHintRight, NovaHintMiddle);
     NovaUI_End();
 }

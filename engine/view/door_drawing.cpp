@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/hangings.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
 #include "view/wall_styles.h"
@@ -12,7 +13,7 @@ namespace beyond {
 namespace {
 
 // Of the drawing of a door: from one side of the opening to the other, and down to the floor.
-constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kBelow = 24.2;
+constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kOverLow = 4, kBelow = 24.2;
 constexpr float kPace = 1 / 14.0f, kHalfWay = 0.55f;
 
 float eased(float part) { return part * part * (3 - 2 * part); }
@@ -168,14 +169,16 @@ void DoorDrawing::draw_way(const Frame& frame, const Doorway& doorway) {
     put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), comes, doorway.look == DoorLook::kExit ? 1.0f : 0.0f});
     put(graphics_, "Post", {static_cast<float>(start), static_cast<float>(Door::kDeep / (top.z - foot.z))});
     put(graphics_, "Next", next);
+    // The game's pictures are dark in a dark room, and stairs have none.
+    const float shown = frame.lighting.shown_at(foot.x - 4 * door.across, foot.y - 4 * door.down);
     const uint32_t stone = wall_colour(doorway.kind, 2);
-    put(graphics_, "Stair", {static_cast<float>(stone >> 16) / 255, static_cast<float>(stone >> 8 & 255) / 255, static_cast<float>(stone & 255) / 255});
+    put(graphics_, "Stair", {static_cast<float>(stone >> 16) / 255, static_cast<float>(stone >> 8 & 255) / 255, static_cast<float>(stone & 255) / 255, shown});
     draw_opening(frame, doorway);
 }
 
 void DoorDrawing::draw_opening(const Frame& frame, const Doorway& doorway) {
     put(graphics_, "Stands", {static_cast<float>(doorway.door.x), static_cast<float>(doorway.door.y), 0});
-    const double over = doorway.is_turned() ? kOverAside : kOver;
+    const double over = doorway.is_turned() ? kOverAside : doorway.frame.is_near() ? kOverLow : kOver;
     const WallMeshes::Mesh& mesh = meshes_.opening(doorway.frame, {static_cast<float>(kLeft), static_cast<float>(over), static_cast<float>(kRight), static_cast<float>(kBelow)});
     graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
 }
@@ -188,21 +191,29 @@ void DoorDrawing::draw_openings(const Frame& frame) {
 
 // --- What closes it --------------------------------------------------------------------------------------------------
 
-bool DoorDrawing::has_leaves(bool upper) const {
+template <typename Visit>
+void DoorDrawing::each_leaf(Props::Group group, Visit&& visit) const {
+    for (const bool upper : {false, true}) {
+        each(upper, [&](const RoomModel& room, const Doorway& doorway) {
+            const Leaf* const leaf = leaf_of(doorway);
+            if (leaf && group_on_wall(doorway.frame, room.relief, !upper) == group) visit(room, doorway, *leaf);
+        });
+    }
+}
+
+bool DoorDrawing::has_leaves(Props::Group group) const {
     bool found = false;
-    each(upper, [&](const RoomModel&, const Doorway& doorway) { found = found || leaf_of(doorway); });
+    each_leaf(group, [&](const RoomModel&, const Doorway&, const Leaf&) { found = true; });
     return found;
 }
 
-void DoorDrawing::draw_leaves(const Frame& frame, bool upper) {
+void DoorDrawing::draw_leaves(const Frame& frame, Props::Group group) {
     const Look look(graphics_, shaders_, frame);
-    each(upper, [&](const RoomModel& room, const Doorway& doorway) {
-        const Leaf* const leaf = leaf_of(doorway);
-        if (!leaf) return;
+    each_leaf(group, [&](const RoomModel& room, const Doorway& doorway, const Leaf& leaf) {
         look.put_room(frame.lighting.room(room.index), room.present);
         meshes_.put_place(doorway.frame, frame.atlas);
-        if (leaf->locked) draw_halves(frame, doorway, *leaf);
-        else draw_shutter(frame, doorway, *leaf);
+        if (leaf.locked) draw_halves(frame, doorway, leaf);
+        else draw_shutter(frame, doorway, leaf);
     });
     look.put_scenery();
 }

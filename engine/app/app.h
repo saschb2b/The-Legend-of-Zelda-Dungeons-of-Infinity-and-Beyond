@@ -12,9 +12,11 @@
 #include "app/play.h"
 #include "app/screen.h"
 #include "app/standstill.h"
+#include "app/statistics.h"
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
+#include "library/time_spent.h"
 #include "system/clock.h"
 #include "system/files.h"
 #include "system/input.h"
@@ -28,7 +30,7 @@ public:
     enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3 };
 
     // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
-    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, pack_, scripts, [this] { go_on(); }} {}
+    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, spent_, pack_, scripts, [this] { go_on(); }} {}
 
     // Reads the command line and starts everything. Gives kGoesOn if frame() is to be called now, otherwise the exit code.
     int start(int count, char** arguments);
@@ -38,9 +40,11 @@ public:
     int stop();
 
 private:
+    int ask_about_controllers();  // app/controller_tour.cpp. Gives the exit code
     WindowSettings window_settings();
     void open_page();
     void start_updates(bool by_player);
+    void start_statistics();
     bool show_page(int steps);
     bool begin();
     void go_on();
@@ -49,11 +53,17 @@ private:
     int steps_due();
     void prepare(int steps);
     void step();
+    void settle();
+    bool linger(int steps);
     void show();
     void show_screen();
     void interrupt();
+    void note_picture();
     // For the first page and everything else that has to go on when the game begins.
     double seconds() const { return static_cast<double>(steps_) / 60; }
+    // For what counts how long something took. A test does not live by the clock.
+    double now() const { return options_.counted() ? seconds() : Clock::now(); }
+    void turn_phone();
     void draw_touch();
     void save_picture(int64_t step);
     void tell_graphics();
@@ -74,7 +84,9 @@ private:
     TouchPicture touch_picture_;
     Film film_{options_.film};
     Timings timings_;
+    TimeSpent spent_;  // since the last picture
     Updates updates_;
+    Statistics statistics_;
     Play play_;
     Play::Program program_;
 
@@ -94,6 +106,7 @@ private:
     double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened
     int64_t steps_ = 0;     // taken so far, also by the first page
     int64_t first_ = 0;     // step of the game
+    bool waits_ = false;    // the game takes none in this turn, but there is a picture
     int exit_code_ = kDone;
     char** arguments_ = nullptr;  // as they came, to start again with them
 };

@@ -19,12 +19,12 @@ Size shown_size(Call& call, int first) {
 }
 
 // As large as the window, in the quality that the player has chosen for the view of the rooms, or else in the one that suits the computer.
-// Says whether nobody sees the place now, and how large the game will show its rooms. Gives whether there is something to see.
+// Says how large the game will show its rooms. Gives whether there is something to see.
 Value open(Call& call) {
     Engine& engine = call.engine();
     const auto global = [&](std::string_view name) { return read_number(engine.world.scripts.globals().find(engine.memory.names.number(name)), 0); };
     const Size window{std::max(engine.picture.window_width(), 1), std::max(engine.picture.window_height(), 1)};
-    return place(call).open(window, shown_size(call, 1), std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities), call.yes(0));
+    return place(call).open(window, shown_size(call, 0), std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities));
 }
 
 Value close(Call& call) {
@@ -106,7 +106,7 @@ Value show(Call& call) {
 }
 
 const Function place_functions[] = {
-    {"NovaVista_OpenFor", 3, 3, open},
+    {"NovaVista_OpenFor", 2, 2, open},
     {"NovaVista_Close", 0, 0, close},
     {"NovaVista_Expect", 3, 3, expect},
     {"NovaVista_Begin", 0, 0, begin},

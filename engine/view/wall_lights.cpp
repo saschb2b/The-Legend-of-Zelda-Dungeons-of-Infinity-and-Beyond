@@ -45,9 +45,15 @@ struct Stand {
     double out, foot;
 };
 Stand stand_of(const WallFrame& frame) {
-    if (frame.is_standing()) return {0, 0};
-    if (frame.side() == WallFrame::kSouth) return {-4.6, 6};
-    return {is_aside(frame) ? 3.6 : 4.8, 4.4};
+    // On a low wall they stand in the middle of its steps, as in the drawing. On its rim they would burn below the picture where a room is as high as
+    // that, and further north before the feet of whoever stands there. More is seen of the wall of a lower floor. A door leaves them only the rim.
+    const double behind = frame.is_standing() ? 14.5 : 12.5, step = Walls::kLowRise * behind / (Walls::kDeep * kTile);
+    if (frame.is_over_door()) return {0, 0};
+    if (frame.is_standing()) return {(Walls::kLowRows - 0.5) * kTile - behind, step - Walls::kLowRise};
+    if (frame.side() == WallFrame::kSouth) return {-behind, step};
+    // At the side they hang further up, where the wall leans back, so that no bowl is over the floor.
+    if (is_aside(frame)) return {1.7, 11};
+    return {4.8, 4.4};
 }
 constexpr double kBowlHigh = 5.6;
 
@@ -86,9 +92,12 @@ void add_plate(Modeller& flat, Modeller& front, const Tones& tones, double first
     front.plate(rounded(9.4, -20.2, kWide - 9.4, -7, 0.6), {kMiddle, -14}, 0, 0.6, 0.3, tones.back);
     beside(first);
     flat.block({7.4, -3, 21.8}, {kWide - 7.4, 2.6, 23.4}, 0.6, tones.mid);
-    // A bent bar holds both bowls.
-    flat.rod({{{kMiddle - kFromMiddle, 5.4, 4.6}, 0.7}, {{kMiddle - 2.4, 3.2, 2.4}, 0.8}, {{kMiddle, 2.4, 4.2}, 0.9}, {{kMiddle + 2.4, 3.2, 2.4}, 0.8}, {{kMiddle + kFromMiddle, 5.4, 4.6}, 0.7}}, tones.iron);
     beside(-first);
+}
+// It holds both bowls.
+void add_bent_bar(Modeller& to, const Tones& tones, const Stand& stand) {
+    const double y = stand.out + 0.6, z = stand.foot;
+    to.rod({{{kMiddle - kFromMiddle, y, z + 0.2}, 0.7}, {{kMiddle - 2.4, y - 2.2, z - 2}, 0.8}, {{kMiddle, y - 3, z - 0.2}, 0.9}, {{kMiddle + 2.4, y - 2.2, z - 2}, 0.8}, {{kMiddle + kFromMiddle, y, z + 0.2}, 0.7}}, tones.iron);
 }
 
 // Two long stones, and the one that holds them between
@@ -132,13 +141,10 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) 
         return;
     }
     if (frame.side() == WallFrame::kSouth) {
-        to.block({7.4, -9, 0}, {kWide - 7.4, -1, stand.foot}, 0.8, tones.dark);
+        Modeller lying = laid_on_steps(to, 1, 1);
+        Modeller front = lying.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
+        add_plate(lying, front, tones, first);
         for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
-        for (const double side : {first, -first}) {
-            const double middle = kMiddle + side * kPier;
-            to.block({middle - 4, -9.8, 0}, {middle + 4, -0.2, 7.4}, 0.9, tones.mid);
-            to.block({middle - 3.3, -8.6, 7.2}, {middle + 3.3, -1.4, 10.4}, 1.2, tones.light);
-        }
         return;
     }
     // One looks along a wall at a side. What stands out far there would hide the niche.
@@ -146,17 +152,22 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) 
     Modeller front = flat.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
     if (built) {
         add_plate(flat, front, tones, first);
+        add_bent_bar(to, tones, stand);
         for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
         return;
     }
     flat.block({7.6, -1, 0}, {kWide - 7.6, 0.6, 21}, 0.3, tones.dark);
     front.plate(rounded(8.4, -20.4, kWide - 8.4, -5, 2.4), {kMiddle, -12}, 0, 0.5, 0.3, tones.back);
     add_pier(flat, tones, kMiddle + first * kPier);
-    flat.block({7.8, -1, 1.4}, {kWide - 7.8, 7, stand.foot}, 0.8, tones.mid);
+    constexpr double kShelf = 3;  // so thick is the stone below the bowls
+    flat.block({7.8, -1, stand.foot - kShelf}, {kWide - 7.8, is_aside(frame) ? 6.4 : 7, stand.foot}, 0.8, tones.mid);
     for (const double side : {first, -first}) add_bowl(to, tones, kMiddle + side * kFromMiddle, stand, lit);
     add_pier(flat, tones, kMiddle - first * kPier);
     add_lintel(flat, tones);
 }
+
+// Those in the south are nearer to the eye, and as large as the others in the picture.
+double height_of_flame(const WallFrame& frame) { return frame.is_near() ? 12 : 14; }
 
 Vector place_of_flame(const WallFrame& frame, int number) {
     const Stand stand = stand_of(frame);

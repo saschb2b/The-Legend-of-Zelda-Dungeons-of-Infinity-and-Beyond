@@ -269,9 +269,9 @@ void add_crate(Modeller& to, int seed) {
 // Glowing coals in an iron trough. A smith needs them all day.
 void add_forge(Modeller& to, int seed) {
     constexpr double kBack = 1, kFront = 13.6, kHigh = 8.6;
-    const Paint plate = forged(0.46), rim = cold(0.5), pale = painted(Box::kPaleSteel, Matter::kSteel, 0.95);
+    const Paint plate = forged(0.38), rim = cold(0.5), pale = painted(Box::kPaleSteel, Matter::kSteel, 0.95);
     for (const double x : {2.6, 23.4}) to.block({x, kFront - 5, 0}, {x + 6, kFront - 0.2, 3}, 0.5, rim);
-    to.block({0.8, kBack + 0.4, 2.4}, {31.2, kFront - 0.4, 7.4}, 0.8, forged(0.3));
+    to.block({0.8, kBack + 0.4, 2.4}, {31.2, kFront - 0.4, 7.4}, 0.8, forged(0.23));
     to.block({0.4, kBack, 6.8}, {31.6, kFront, kHigh}, 0.7, plate);
     // Its bed: bright yellow in the middle, orange at the edge, and white where it is hottest
     const double back = 3.2, front = 10.2, middle = (back + front) / 2;
@@ -306,7 +306,7 @@ void add_smiths_anvil(Modeller& to, int) {
 void add_tools(Modeller& to, int) {
     constexpr double kFront = 23.2, kFoot = 23.4;
     const auto line = [](double row) { return front_line(row, kFoot); };
-    const Paint dull = forged(0.44), steel = cold(0.55), pale = painted(Box::kPaleSteel, Matter::kSteel, 1.1), black = iron(Box::kBlack, 1), shade = iron(Box::kBlack, 0.5);
+    const Paint dull = forged(0.32), steel = cold(0.55), pale = painted(Box::kPaleSteel, Matter::kSteel, 1.1), black = iron(Box::kBlack, 1), shade = iron(Box::kBlack, 0.5);
     to.block({0.6, 19.4, 0}, {47.4, kFront + 0.4, 2.6}, 0.5, black);
     Modeller front = to.upright({0, kFront, 0});
     front.block({0.6, line(11), -1.8}, {47.4, line(22.6), -0.4}, 0.5, dull);

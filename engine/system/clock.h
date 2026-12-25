@@ -51,6 +51,8 @@ public:
     // To be called at the beginning of the program and at the beginning of every step.
     void start(double now);
     void begin_step(double now);
+    // The game waits, and its time stands still from now on until the next step.
+    void stand_still(double now);
     // Since start().
     int64_t microseconds() const;
     // Between the beginnings of the present step and the one before.
@@ -90,6 +92,7 @@ private:
     bool counted_ = false;
     double start_ = 0;
     double step_begin_ = -1, step_length_ = 0;
+    double stands_since_ = -1;  // below 0 while it does not
     double counted_time_ = -1;
 };
 

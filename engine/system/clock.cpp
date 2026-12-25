@@ -159,10 +159,20 @@ int Clock::steps(double now) {
 
 void Clock::start(double now) {
     start_ = now;
-    step_begin_ = counted_time_ = -1;
+    step_begin_ = counted_time_ = stands_since_ = -1;
+}
+
+void Clock::stand_still(double now) {
+    if (stands_since_ < 0) stands_since_ = now;
 }
 
 void Clock::begin_step(double now) {
+    if (stands_since_ >= 0) {
+        const double stood = now - stands_since_;
+        start_ += stood;
+        if (step_begin_ >= 0) step_begin_ += stood;
+        stands_since_ = -1;
+    }
     const double step = 1 / speed_;
     step_length_ = counted_ || step_begin_ < 0 ? step : now - step_begin_;
     step_begin_ = now;
@@ -170,7 +180,7 @@ void Clock::begin_step(double now) {
 }
 
 int64_t Clock::microseconds() const {
-    return std::llround((counted_ ? std::max(counted_time_, 0.0) : now() - start_) * 1e6);
+    return std::llround((counted_ ? std::max(counted_time_, 0.0) : (stands_since_ >= 0 ? stands_since_ : now()) - start_) * 1e6);
 }
 
 int64_t Clock::step_microseconds() const { return std::llround(step_length_ * 1e6); }

@@ -1,17 +1,20 @@
 // Which quality suits this computer, for a player who leaves that to the program.
 //
-// It is measured how long the view really takes for a picture. What the other qualities would take is a known multiple of that. The
-// program keeps the result with the settings, so that the next game begins with it, and still looks a few times whether it holds. After
-// that it only looks again where many pictures come too late: a village asks for more than a cellar.
+// It is measured how long the view really takes for a picture. What the other qualities would take is a known multiple of that. This happens behind the
+// first page of every start, where the graphics chip has nothing else to do (steady_time.h), beginning with what the last start has found. What is too
+// slow goes, and if there seems to be time for something better, that is tried and measured as well, one step in each start. What did not fit then is not
+// tried again in the next few starts. What did fit in the last start and does not in this one gets another chance in the next: something else may have run on
+// the computer.
 //
-// A graphics processor with little to do gets slower to save energy, and then every picture takes longer. So a quality that was chosen
-// is only given up if the pictures really come too late as well.
+// Beside the game it is only measured where many pictures come too late: a village asks for more than a cellar. A graphics chip with little to do gets
+// slower to save energy, and then every picture takes longer. So there a quality is only given up if the pictures really come too late as well.
 //
-// Another quality has other shaders, and some computers take seconds to translate them (shader_set.h). That says nothing about how fast they draw.
-// So best() is the quality that suits the computer, whoever draws keeps the one he has until he can take that, and what that one takes counts too.
+// best() and scale() are what suits the computer. Nothing may change in front of somebody who can act, so whoever draws keeps what he has until nobody
+// sees the rooms, and says with every time what he has measured. The program keeps the result with the settings.
 //
 // On a large screen the two upper qualities can be drawn with more pixels: as many as the window shows, if there is time for them
-// (fitting.h). Where even the smallest one takes too long it has fewer than the window could show.
+// (fitting.h). Where even the smallest one takes too long it has fewer than the window could show, down to one for each of the game. That last step is
+// only taken when pictures with two of them were really too slow, also if the player wants this quality.
 //
 // A phone is turned while somebody plays. What was found for the window before is kept, so turning it back asks for nothing, and a new size begins with
 // what the last pictures tell about it: nobody stands still for that.
@@ -23,6 +26,7 @@
 #pragma once
 
 #include <string_view>
+#include <utility>
 
 #include "view/fitting.h"
 #include "view/quality.h"
@@ -34,7 +38,7 @@ bool has_graphics_chip(std::string_view renderer);
 
 class QualityChoice {
 public:
-    static constexpr int kSamples = 9;         // pictures for one verdict
+    static constexpr int kSamples = 9;         // pictures for one verdict beside the game
     static constexpr double kMost = 0.010;     // seconds. The rest of a sixtieth belongs to the game and to the way to the screen
     static constexpr double kLate = 0.020;     // seconds from one picture to the next
     static constexpr int kPlainScale = kPlainSteps;  // the most for the two lighter qualities, and what the others begin with
@@ -45,8 +49,12 @@ public:
     struct Found {
         int scale = 0;
         Quality quality = Quality::kFull;
-        int fine = 0;  // the scale that there is time for, 0 as long as that has not been measured or in the light quality
+        int fine = 0;   // the scale that there is time for, 0 for the plain one
+        int rests = 0;  // so many starts go by before something better is tried again. Below 0 it is not sure that there is time for this
+        bool operator==(const Found& other) const { return scale == other.scale && quality == other.quality && fine == other.fine && rests == other.rests; }
+        bool operator!=(const Found& other) const { return !(*this == other); }
     };
+    static constexpr int kRests = 6;
 
     // Before that everything is drawn in the best quality and nothing is measured: a test has to give the same pictures on every computer.
     void switch_on(const Found& found);
@@ -56,45 +64,64 @@ public:
     // own.
     void begin(int scale, int own = 0);
     Quality best() const { return found_.quality; }
-    int scale() const;  // to draw it with
+    int scale() const { return scale(found_.quality); }  // to draw it with,
+    int scale(Quality quality) const;                    // or another one that has to do until that is there
     // Whether every shader means a long wait here. Then a computer that nobody knows begins with the smallest quality, which has the fewest.
     void be_careful(bool careful) { is_careful_ = careful; }
     // The processor draws. So it begins like that as well, and takes nothing better than the light quality by itself. Before switch_on().
     void do_without_chip() { has_chip_ = false; }
-    // The result for the settings. Each change is given only once.
+    // For tests: the smallest quality has this scale, whatever there is time for. 0 leaves that to this.
+    void keep_scale(int scale) { kept_scale_ = scale; }
+    // The result for the settings, once after each change. As long as something better is only tried it is what to go back to, if the program does not
+    // come back from there. What the player has chosen himself does not count.
     bool take_news(Found& found);
+    // Whether it has chosen something since the last question, for the log
+    bool take_change() { return std::exchange(has_chosen_, false); }
 
-    bool unknown() const { return on_ && !known_; }         // not even a guess: one picture should be drawn a few times
-    bool wants_time() const { return on_ && looks_ > 0; }   // of some of the next pictures
-    void look_again() { looks_ = looks_ > 0 ? looks_ : 1; }  // because from now on another one is drawn
-    void add(Quality quality, double seconds);
-    void pass(double seconds);                              // since the last picture, at every one
-    void decide();                                          // with fewer samples, if they take too long
+    // Behind the first page, until nothing is to be measured any more: this quality really takes so long for a picture, with so many pixels in a row for
+    // one of the game. Then best() or scale() may be something else, which wants to be measured as well.
+    bool wants_time() const { return on_ && looks_; }
+    void judge(Quality quality, int scale, double seconds);
+    // The better one that was found needs shaders that take too long to be translated now. So it comes with the next start.
+    void put_off();
+
+    // Beside the game: the seconds since the last picture, at every one, and what one of the next took, if this asks for it.
+    void pass(double seconds);
+    void add(Quality quality, int scale, double seconds);
     double seconds() const { return seconds_; }             // for a picture, at the last verdict
 
 private:
-    static constexpr int kLooks = 3;
     struct Window {
         Found found;
-        int slow = kQualities, too_fine = 0, looks = 0;
+        int slow = kQualities, too_fine = 0;
     };
 
     void turn(int scale);
-    int find_quality(double seconds, int drawn, bool in_time) const;
-    void change(Quality quality);
+    void take(Quality quality);
+    void decide(double seconds, bool in_time, bool is_start);
+    int find_quality(double seconds, bool in_time, bool may_rise) const;
+    int find_scale(Quality quality, double seconds, bool in_time, bool may_rise) const;
     bool is_late() const { return late_ * 5 > pictures_; }
 
-    bool on_ = false, known_ = false, news_ = false, is_careful_ = false, has_chip_ = true;
-    int own_ = 0;
+    void tell() { news_ = has_chosen_ = true; }
+
+    bool on_ = false, known_ = false, news_ = false, has_chosen_ = false, is_careful_ = false, has_chip_ = true;
+    int own_ = 0, kept_scale_ = 0;
     Found found_;
-    Quality measured_ = Quality::kFull;  // that the samples belong to
-    int slow_ = kQualities;              // the lowest one that was really too slow,
+    Found automatic_;                    // the same without the player's own choice
+    Quality measured_ = Quality::kFull;  // what was measured last,
+    int drawn_ = 1;                      // with this scale,
+    double seconds_ = 0;                 // and what it took. 0 for nothing yet
+    int slow_ = kQualities;              // the lowest quality that was really too slow,
     int too_fine_ = 0;                   // and the lowest scale for this one, 0 for none
-    int looks_ = 0;                      // verdicts still to come
+    bool looks_ = false;                 // whether something is to be measured
+    bool is_tried_ = false;              // whether the present quality or scale is better than all that was measured,
+    Found sure_;                         // and what is not
+    bool has_risen_ = false, is_refined_ = false;  // whether there was a better quality in this start already, or a finer scale
+    Found fitted_, later_;               // what the last start has found, if this one has not, and what the next one begins with. A scale of 0 for nothing
     int count_ = 0;
     double times_[kSamples] = {};
     int pictures_ = 0, late_ = 0;        // since the last verdict
-    double seconds_ = 0;
     Window before_;                      // the one before this, with a scale of 0 if there was none
 };
 

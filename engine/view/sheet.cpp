@@ -406,7 +406,7 @@ int Sheet::wall_kind(uint32_t tile) {
     return is_last_wall(at.column, at.row) ? kLastWalls : (at.row - kFloorsTop) / kKindRows;
 }
 
-uint8_t Sheet::wall_mark(uint32_t tile) {
+uint8_t Sheet::wall_mark(uint32_t tile, bool lower) {
     Place at = place_of(tile);
     if (is_last_wall(at.column, at.row)) at = {at.column - kLastLeft, at.row - kLastTop + kFloorsTop};
     if (!tile || at.row < kFloorsTop || at.row >= kFloorsBottom || at.column >= 34) return WallMark::kNone;
@@ -414,10 +414,10 @@ uint8_t Sheet::wall_mark(uint32_t tile) {
     // Where the sheet has the straight pieces of upper walls and those of lower ones: for each side the first tile, as one looks at it, and
     // which way its rows and columns go.
     struct Straight { int side, column, line, columns, lines; };
-    constexpr Straight kStraight[] = {{WallMark::kNorth, 6, 0, 2, 3}, {WallMark::kSouth, 9, 2, 2, 3}, {WallMark::kWest, 6, 3, 3, 2}, {WallMark::kEast, 8, 0, 3, 2},
-                                 {WallMark::kNorth, 23, 0, 2, 3}, {WallMark::kSouth, 26, 2, 2, 3}, {WallMark::kWest, 23, 3, 3, 2}, {WallMark::kEast, 25, 0, 3, 2}};
+    constexpr Straight kStraight[2][4] = {{{WallMark::kNorth, 6, 0, 2, 3}, {WallMark::kSouth, 9, 2, 2, 3}, {WallMark::kWest, 6, 3, 3, 2}, {WallMark::kEast, 8, 0, 3, 2}},
+                                          {{WallMark::kNorth, 23, 0, 2, 3}, {WallMark::kSouth, 26, 2, 2, 3}, {WallMark::kWest, 23, 3, 3, 2}, {WallMark::kEast, 25, 0, 3, 2}}};
     const int line = (at.row - kFloorsTop) % kKindRows;
-    for (const Straight& piece : kStraight) {
+    for (const Straight& piece : kStraight[lower]) {
         const int across = at.column - piece.column, down = line - piece.line;
         if (across < 0 || down < 0 || across >= piece.columns || down >= piece.lines) continue;
         const bool upright = piece.side == WallMark::kNorth || piece.side == WallMark::kSouth;

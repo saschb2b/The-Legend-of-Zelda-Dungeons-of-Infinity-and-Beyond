@@ -66,7 +66,7 @@ struct SolidPlace {
 };
 
 struct SolidFaces {
-    // Where it touches the floor: the middle, and half its size.
+    // Where it touches the floor: the middle, and half its size with two pixels more for a soft edge (AroundFoot::kEdge).
     struct Foot {
         double x = 0, y = 0, z = 0, wide = 0, deep = 0;
         bool round = false;

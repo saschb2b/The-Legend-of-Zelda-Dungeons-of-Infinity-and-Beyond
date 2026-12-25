@@ -61,7 +61,7 @@ void Mirror::draw_floor(const Frame& frame, bool upper) {
     each_from_the_back(frame.stands, upper ? kLevelUpper : kLevelLower, RoomModels::kEvery,
                        [&](double from, double to) { draw_scenery(frame, upper, from, to); },
                        [&](const Stand& stand) {
-                           if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding || !is_seen(frame, stand)) return;
+                           if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding || stand.blinks || !is_seen(frame, stand)) return;
                            if (stand.form) {
                                draw_body(frame, upper, stand);
                                return;

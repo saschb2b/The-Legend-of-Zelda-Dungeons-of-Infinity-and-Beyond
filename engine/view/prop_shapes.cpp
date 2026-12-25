@@ -282,12 +282,36 @@ namespace {
 constexpr double kLowFront = 3;  // their picture shows the tops, which lie so much further up than the place they stand on
 }
 
+// Where the drawing of a rail or a border is that has its colours: in its own tile, or where a bridge lies over that, in the next one that looks the
+// same. Both have their pictures on one canvas (Atlas::kScenery).
+Dot PropBuilder::find_drawing(const Tile& tile) const {
+    constexpr int kFar = 6;
+    const uint8_t form = prop(tile.plane, tile.column, tile.row).across;
+    const auto is_seen = [&](int column, int row) {
+        const Prop& there = prop(tile.plane, column, row);
+        if (there.shape != Prop::kLow || there.across != form) return false;
+        for (int plane = tile.plane + 1; plane < Props::kPlanes; plane++) {
+            if (prop(plane, column, row).shape != Prop::kFlat) return false;
+        }
+        return true;
+    };
+    constexpr int kWays[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+    for (int far = 0; far <= kFar; far++) {
+        for (const auto& [across, down] : kWays) {
+            const int column = tile.column + across * far, row = tile.row + down * far;
+            if (is_seen(column, row)) return {props_.x + column * kTile, props_.y + row * kTile};
+        }
+    }
+    return {props_.x + tile.column * kTile, props_.y + tile.row * kTile};
+}
+
 void PropBuilder::add_low(const Tile& tile) {
     const Prop &here = prop(tile.plane, tile.column, tile.row), &north = prop(tile.plane, tile.column, tile.row - 1);
     if (here.across >= Prop::kParapet) return add_parapet(tile);
     const auto goes_on = [&](int across, int down) { return prop(tile.plane, tile.column + across, tile.row + down).shape == Prop::kLow; };
     const double x = props_.x + tile.column * kTile, y = props_.y + tile.row * kTile;
-    ModelSpace space = space_on_floor(x, y, tile.base, x, y);
+    const Dot drawn = find_drawing(tile);
+    ModelSpace space = space_on_floor(x, y, tile.base, drawn.x, drawn.y);
     std::vector<Corner> corners;
     // Posts stand before what they hold.
     double front = y;

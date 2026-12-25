@@ -60,7 +60,7 @@ const Drawing::Picture& Drawing::picture_of(const Sprite& sprite, double picture
     return sprite.pictures[static_cast<size_t>(place)];
 }
 
-Vertex* Drawing::quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place) {
+Vertex* Drawing::one_quad(int texture, const Rectangle& where, const Rectangle& from, const Place& place) {
     Vertex corners[4] = {{where.left, where.top, place.colour, from.left, from.top},
                          {where.right, where.top, place.colour, from.right, from.top},
                          {where.right, where.bottom, place.colour, from.right, from.bottom},
@@ -91,7 +91,7 @@ Vertex* Drawing::put(const Picture& picture, Rectangle part, const Mapping& acro
     const float u = (picture.u2 - picture.u1) / picture.width, v = (picture.v2 - picture.v1) / picture.height;
     const Rectangle from{picture.u1 + (part.left - picture.left) * u, picture.v1 + (part.top - picture.top) * v,
                          picture.u1 + (part.right - picture.left) * u, picture.v1 + (part.bottom - picture.top) * v};
-    return quad(picture.texture, {across(part.left), down(part.top), across(part.right), down(part.bottom)}, from, place);
+    return one_quad(picture.texture, {across(part.left), down(part.top), across(part.right), down(part.bottom)}, from, place);
 }
 
 void Drawing::whole(const Sprite& sprite, const Picture& picture, float width, float height, const Mapping& across, const Mapping& down,

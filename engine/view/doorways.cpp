@@ -88,28 +88,29 @@ bool find_frame(const Door& door, const Relief& relief, WallFrame& frame) {
 }
 
 void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief) {
-    constexpr double kDark = 0.5, kPier = 4;
+    constexpr double kDark = 0.5, kPier = 4, kLowFoot = 22;
     const Door& door = doorway.door;
     doorway.on_wall = find_frame(door, relief, doorway.frame);
     if (!doorway.on_wall) return;
     const WallFrame::Side side = doorway.frame.side();
+    const bool low = side == WallFrame::kSouth;
     const int group = door.lower ? Props::kHungLower : Props::kHungUpper;
     std::vector<Corner> corners;
-    if (side != WallFrame::kSouth) {
-        for (const WallShade& shade : {WallShade{-6, 3, 8, 27, kDark}, WallShade{Door::kWide - 8, 3, Door::kWide + 6, 27, kDark}}) add_wall_shade(shade, doorway.frame, corners);
-        add_to_wall(to, group, doorway.frame, corners);
-        corners.clear();
-    }
+    const double top = low ? 1 : 3, foot_row = low ? kLowFoot : 27;
+    for (const WallShade& shade : {WallShade{-6, top, 8, foot_row, kDark}, WallShade{Door::kWide - 8, top, Door::kWide + 6, foot_row, kDark}}) add_wall_shade(shade, doorway.frame, corners);
+    add_to_wall(to, group, doorway.frame, corners);
+    corners.clear();
     ModelSpace space = space_before_wall(doorway.frame);
     space.u += static_cast<double>(Props::kOverhead);
     const DoorFrame frame{doorway.kind, doorway.look, door.lower, side};
     Modeller model(space, to.is_fine(), corners);
     build_door_piers(model, frame);
-    add_to_wall(to, group, doorway.frame, corners, true);
+    add_to_wall(to, group_on_wall(doorway.frame, relief, door.lower), doorway.frame, corners, true);
     corners.clear();
     // One goes away under the beam. To the north it is hidden by the dark of the way, because who stands before such a door reaches up to its beam.
     build_door_lintel(model, frame);
     add_to_wall(to, side != WallFrame::kNorth && (!door.lower || relief.tall) ? Props::kOnWalls : group, doorway.frame, corners, true);
+    if (low) return;
     for (const double along : {kPier, Door::kWide - kPier}) {
         const Vector foot = space.place({along, 2, 0});
         constexpr double kAround = 8;

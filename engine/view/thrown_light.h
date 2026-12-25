@@ -19,7 +19,7 @@ public:
 
     void open(Quality quality);
     void close();
-    // `shadows` is the canvas with those that have hard edges.
+    // `shadows` is the canvas that has the light from windows in the lighter qualities.
     void draw(const Frame& frame, const WallMaps& maps, const LampShade& lamps, int shadows);
     int canvas() const { return canvases_[kPasses]; }
     // A place in the room times the last two plus the first two is its place on the canvas, from 0 to 1.

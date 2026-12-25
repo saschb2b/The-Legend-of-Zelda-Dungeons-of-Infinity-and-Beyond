@@ -18,10 +18,10 @@ MAC = f'clip-path:inset(9.8% round 18%);{BACK}'  # a plate with a border around 
 MAC_SIZES = {b'ic11': 32, b'ic12': 64, b'ic07': 128, b'ic13': 256, b'ic08': 256, b'ic14': 512, b'ic09': 512, b'ic10': 1024}
 
 
-def draw(sign, size, high, style=''):
-    """A square PNG with the sign in its middle, so many hundredths as high as the picture."""
+def draw(sign, size, high, style='', kind='png'):
+    """A square picture with the sign in its middle, so many hundredths as high as the picture."""
     with tempfile.TemporaryDirectory() as folder:
-        page, picture = Path(folder) / 'page.html', Path(folder) / 'picture.png'
+        page, picture = Path(folder) / 'page.html', Path(folder) / f'picture.{kind}'
         page.write_text(f'<body style="margin:0"><div style="height:100vh;display:grid;place-items:center;{style}">'
                         f'<img src="{sign.as_uri()}" style="height:{high}vh"></div>')
         subprocess.run(['google-chrome', '--headless=new', '--no-first-run', f'--user-data-dir={folder}/profile', '--hide-scrollbars',
@@ -34,6 +34,7 @@ def main():
     sign = Path(sys.argv[1]).resolve()
     for size in (192, 512):
         (HERE / f'browser/icon-{size}.png').write_bytes(draw(sign, size, 60, BACK))
+    (HERE / 'switch/icon.jpg').write_bytes(draw(sign, 256, 60, BACK, 'jpg'))
     pictures = [draw(sign, size, 100) for size in SIZES]
     at = 6 + 16 * len(SIZES)
     entries = []
@@ -41,6 +42,7 @@ def main():
         entries.append(struct.pack('<4B2H2I', size % 256, size % 256, 0, 0, 1, 32, len(picture), at))
         at += len(picture)
     (HERE / 'windows/beyond.ico').write_bytes(struct.pack('<3H', 0, 1, len(SIZES)) + b''.join(entries + pictures))
+    (HERE / 'linux/beyond.png').write_bytes(pictures[-1])
     drawn = {size: draw(sign, size, 52, MAC) for size in set(MAC_SIZES.values())}
     parts = b''.join(kind + struct.pack('>I', 8 + len(drawn[size])) + drawn[size] for kind, size in MAC_SIZES.items())
     (HERE / 'macos/beyond.icns').write_bytes(b'icns' + struct.pack('>I', 8 + len(parts)) + parts)

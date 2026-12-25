@@ -1,10 +1,11 @@
 // A program that brings itself up to date, for updates.py: this one is the old version, and a copy of it with a mark at its end the new one.
 //
-//     test_app_updates LIST FILE PROGRAM CANCEL SECONDS [MORE …]
+//     test_app_updates VERSION LIST FILE PROGRAM CANCEL SECONDS [MORE …]
 //
-// looks for a new version in the list at that address, loads FILE of the release, takes PROGRAM out of it, and starts again. It prints
-// every new state, and ends when there is nothing more to do, or after so many seconds. After CANCEL seconds the player closes the page,
-// -1 for never. It is version 2.3.0, or what INSTALLED in the environment says.
+// is this VERSION and looks for a new one in the list at that address, loads FILE of the release, takes PROGRAM out of it, and starts again.
+// With "" for PROGRAM the file is the program itself.
+// It prints every new state, and ends when there is nothing more to do, or after so many seconds. After CANCEL seconds the player closes the
+// page, -1 for never.
 // With the mark NEW! at its end it only writes the arguments it was started with into the file `started` beside itself.
 // With the mark BAD! it does not start.
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
@@ -41,14 +42,13 @@ int main(int count, char** arguments) {
     const std::string program = program_file(), mark = mark_of(program);
     if (count == 2 && std::string(arguments[1]) == "--version") return mark == "BAD!";
     if (mark == "NEW!") return say_started(count, arguments);
-    if (count < 6) return printf("test_app_updates LIST FILE PROGRAM CANCEL SECONDS [MORE …]\n"), 2;
+    if (count < 7) return printf("test_app_updates VERSION LIST FILE PROGRAM CANCEL SECONDS [MORE …]\n"), 2;
 
     Updates updates;
-    const char* const installed = std::getenv("INSTALLED");
-    updates.start({installed ? installed : "2.3.0", arguments[1], program, {UpdateSteps::Way::kReplaces, arguments[2], arguments[3]}});
+    updates.start({arguments[1], arguments[2], program, {UpdateSteps::Way::kReplaces, arguments[3], arguments[4]}});
     AboutProgram about;
     about.asked = {"check"};
-    const double begin = Clock::now(), cancel = std::strtod(arguments[4], nullptr), end = begin + std::strtod(arguments[5], nullptr);
+    const double begin = Clock::now(), cancel = std::strtod(arguments[5], nullptr), end = begin + std::strtod(arguments[6], nullptr);
     std::string last;
     double longest = 0;
     bool closed = false;

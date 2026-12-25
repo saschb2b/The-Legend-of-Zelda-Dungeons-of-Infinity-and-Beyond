@@ -130,6 +130,7 @@ private:
     void find_tones(CellGrid::Storey storey);
     Stone::Colour colour_of(const Run& run, double along, int tone) const;
     bool is_plain(const Run& run, int tile) const;
+    static WallMark::Side side_of(Way way);  // of the room: a wall that faces south is the northern one
     static Joints joints_of(const Run& run, const WallCourse& course, int number);
     static double border(const Run& run, double part, double uneven, double along);
     void build(const Run& run, int number, bool on_top, double from, double to, std::vector<Corner>& corners) const;

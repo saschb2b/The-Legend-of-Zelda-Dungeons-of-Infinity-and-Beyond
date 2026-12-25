@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dungeons of Infinity and Beyond
+Comment=An action adventure whose dungeons are new every time
+Exec=AppRun
+Icon=io.github.saschb2b.beyond
+Terminal=false
+Categories=Game;ActionGame;AdventureGame;
+StartupWMClass=Dungeons of Infinity and Beyond

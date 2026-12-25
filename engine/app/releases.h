@@ -10,7 +10,7 @@
 namespace beyond {
 
 // The three numbers, the stage on the way to them (-2 beta, -1 rc, 0 none any more) and how many of that stage there were. So newer ones
-// are larger: 2.2.4 < 3.0.0-beta.2 < 3.0.0-beta.10 < 3.0.0-rc.1 < 3.0.0 < 3.0.1-beta.1.
+// are larger: 3.0.0-beta.2 < 3.0.0-beta.10 < 3.0.0-rc.1 < 3.0.0 < 3.0.1-beta.1.
 using Version = std::array<int, 5>;
 
 // "3.0.0", "3.0.0-beta.2" or "3.0.0-rc.1". False if it is anything else.
@@ -43,7 +43,7 @@ struct Release {
 bool read_releases(std::string_view json, std::vector<Release>& releases);
 
 // What has changed after `installed` up to and with `available`, the newest first, as plain_text() makes it. Each release begins with
-// a line like "# 2.3.0", and one that says nothing or is not for `installed` is left out. Without a number for `installed` only the
+// a line like "# 3.0.0", and one that says nothing or is not for `installed` is left out. Without a number for `installed` only the
 // notes of `available` are of any use.
 std::string notes_between(const std::vector<Release>& releases, const Version* installed, const Version& available);
 

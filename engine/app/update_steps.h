@@ -21,13 +21,13 @@ public:
     enum class Way {
         kReplaces,   // the program puts the new one in its own place and starts it
         kOpensPage,  // the player loads it from the page of the release
-        kReloads,    // a website has the new version as soon as it is loaded again
+        kReloads,    // a website has the new version as soon as its page is loaded again
         kLauncher,   // RecompLauncher has started the program and replaces it by itself
     };
     struct Platform {
         Way way;
-        std::string file;     // of a release, with * for its number. Empty if every release is for this platform
-        std::string program;  // the name of the program in it
+        std::string file;     // of a release. Empty if every release is for this platform
+        std::string program;  // the name of the program in it. Empty if the file is the program itself
     };
     enum Do {
         kNothing,
@@ -63,8 +63,8 @@ public:
     void tried(bool starts);
     // What was loading ended early.
     void broke_off(Download::Problem problem, double now);
-    // The rest cannot go on, for a reason in a sentence that the player understands.
-    void failed(const std::string& reason);
+    // The rest cannot go on, for a reason in a sentence that the player understands, and in a word for the statistics.
+    void failed(const std::string& reason, const char* trouble = "other");
 
 private:
     void change(const char* state, std::string message = {});

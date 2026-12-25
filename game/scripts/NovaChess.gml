@@ -75,9 +75,14 @@ function NovaChess_DrawOver() {
     if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
     else {
         var over = Status == ChessStatus.GameOver;
-        var prompts = [{binding: NovaBinding("item"), label: over ? "New game" : "Resign"}];
+        var prompts = [{binding: NovaBinding("item"), label: over ? "Again" : "Resign"}];
         if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? "Move" : "Select", reserve: "Select"});
-        NovaMenu_Hints(prompts, "");
+        // Beside the board there is only room for one in a row
+        var place = NovaMenu_Layout();
+        if (place.crowded) NovaMenu_Hints(prompts, "");
+        else for (var i = 0; i < array_length(prompts); i++) {
+            NovaHint_DrawStrip([prompts[i]], place.hints_right, place.hints_y - (array_length(prompts) - 1 - i) * (NovaHintHeight + 4) * NovaHint_Pixels() / pixels, place.hints_w);
+        }
     }
     NovaUI_End();
 }

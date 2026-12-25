@@ -18,6 +18,9 @@ constexpr int kBeam = 8;  // rows of the drawing over the opening
 
 // The colour of a pixel in the opening
 Paint colour_of(int along, int down, Matter::Kind matter) { return {static_cast<double>(along), static_cast<double>(kBeam + down), matter}; }
+// Holes and gaps are as narrow as the black lines that are taken out of the drawing (Structure::take_lines), so they cannot have a colour from there.
+Paint hole_paint() { return painted(PaintBox::kBlack, Matter::kStone, 0.5); }
+Paint gap_paint(int kind) { return wall_paint(kind, 0, 0.4); }
 
 // Seen from the front, the right half is the left one turned around.
 Outline on_side(double side, Outline left) {
@@ -35,7 +38,7 @@ void add_block(Modeller& to, double side, const Vector& from, const Vector& unti
 
 // An angry face. The lower edge of the plate has its teeth.
 void add_demon(Modeller& to) {
-    const Paint dark = colour_of(9, 4, Matter::kIron), shade = colour_of(10, 1, Matter::kIron), main = colour_of(12, 2, Matter::kIron), light = colour_of(12, 8, Matter::kIron);
+    const Paint dark = hole_paint(), shade = colour_of(10, 1, Matter::kIron), main = colour_of(12, 2, Matter::kIron), light = colour_of(12, 8, Matter::kIron);
     to.block({kLeft, -0.6, -2.6}, {kRight, kHigh, -0.5}, 0.6, shade);
     to.plate(rounded(8.4, 11, 23.6, 22.4, 1), {kMiddle, 17}, -0.6, -0.3, 0.1, dark);
     for (const double x : {9.6, 13.5, 18.5, 22.4}) to.plate({{x - 1.7, 22.4}, {x, 17.4}, {x + 1.7, 22.4}}, {x, 21}, -0.5, 0.8, 0.5, light);
@@ -50,7 +53,7 @@ void add_demon(Modeller& to) {
 
 // The skull of a beast fills the opening: a pale band over its brow, two slanted holes below it, and three teeth on the floor.
 void add_skull(Modeller& to, int kind) {
-    const Paint black = wall_paint(kind, 0, 0.4), shade = wall_paint(kind, 2, 1), main = wall_paint(kind, 3, 0.95), light = wall_paint(kind, 4, 1.1);
+    const Paint black = gap_paint(kind), shade = wall_paint(kind, 2, 1), main = wall_paint(kind, 3, 0.95), light = wall_paint(kind, 4, 1.1);
     to.block({kLeft, -0.6, -2.6}, {kRight, kHigh, -1}, 0.4, black);
     // Its jaw: the outer teeth are the longest.
     for (const double side : {-1.0, 1.0}) {
@@ -141,7 +144,7 @@ ModelSpace leaf_space(const WallFrame& frame) {
     ModelSpace space;
     switch (frame.side()) {
         case WallFrame::kNorth: space = wall.laid({0, -1.6, kHigh}, {0, 0, -1}, {0, 1, 0}); break;
-        case WallFrame::kSouth: space = wall.laid({0, -17, 9}, {0, 16.6 / kHigh, -5.6 / kHigh}, {0, 0.25, 0.8}); break;
+        case WallFrame::kSouth: space = wall.laid({0, -20.4, 9.8}, {0, 18.4 / kHigh, -7.2 / kHigh}, {0, 0.25, 0.7}); break;
         default: space = wall.laid({0, -3.4, kHigh}, {0, 4 / kHigh, -1}, {0, 0.55, 0.1}); break;
     }
     // The lintel keeps the light from its upper end.
@@ -159,18 +162,18 @@ void build_door_leaf(Modeller& to, const DoorLeaf& leaf) {
         else add_demon(to);
         return;
     }
+    const Paint gap = gap_paint(kind);
     const bool crossed = kind == kCaves && leaf.side == WallFrame::kNorth, old = kIsOld[kind] || crossed;
-    const Woods woods = old ? Woods{colour_of(10, 2, Matter::kWood), colour_of(12, 2, Matter::kWood), colour_of(8, 2, Matter::kWood), colour_of(8, 10, Matter::kWood), colour_of(10, 2, Matter::kIron), colour_of(8, 10, Matter::kIron)}
-        : Woods{colour_of(4, 4, Matter::kWood), colour_of(8, 6, Matter::kWood), colour_of(7, 6, Matter::kWood), colour_of(8, 1, Matter::kIron), colour_of(8, 2, Matter::kIron), colour_of(8, 11, Matter::kIron)};
+    const Woods woods = old ? Woods{gap, colour_of(12, 2, Matter::kWood), colour_of(8, 2, Matter::kWood), colour_of(8, 10, Matter::kWood), colour_of(10, 2, Matter::kIron), colour_of(8, 10, Matter::kIron)}
+        : Woods{gap, colour_of(8, 6, Matter::kWood), colour_of(7, 6, Matter::kWood), colour_of(8, 1, Matter::kIron), colour_of(8, 2, Matter::kIron), colour_of(8, 11, Matter::kIron)};
     for (const double side : {-1.0, 1.0}) {
         if (leaf.part == (side < 0 ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf)) continue;
         if (old) add_old(to, side, woods);
         else add_banded(to, side, woods);
     }
     if (leaf.part != DoorLeaf::kLock) return;
-    const Paint hole = colour_of(15, 8, Matter::kIron);
-    if (crossed) add_crossed(to, colour_of(12, 8, Matter::kWood), colour_of(11, 8, Matter::kWood), hole);
-    else add_lock(to, woods.lock, colour_of(13, 8, Matter::kGold), colour_of(15, 6, Matter::kGold), hole);
+    if (crossed) add_crossed(to, colour_of(12, 8, Matter::kWood), colour_of(11, 8, Matter::kWood), hole_paint());
+    else add_lock(to, woods.lock, colour_of(13, 8, Matter::kGold), colour_of(15, 6, Matter::kGold), hole_paint());
 }
 
 void cut_leaf(std::vector<Corner>& corners, const ModelSpace& space, double line) {

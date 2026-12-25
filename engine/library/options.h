@@ -34,6 +34,8 @@ struct Options {
     std::string keep;                  // the folder for what makes the next start quicker (library/json_files.h). Empty to keep nothing
     std::string log;                   // the file with what the program says. Empty without one
     std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
+    bool crashed = false;              // whether that says that it has crashed
+    std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
     bool seeded = false;
@@ -42,6 +44,8 @@ struct Options {
     int every = 1;                     // steps for each picture when they are counted
     bool scripted = false;             // whether there is --input
     std::vector<ScriptedPress> input;
+    ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input
+    bool is_small_controller = false;  // with neither sticks nor lower shoulders
     bool touched = false;              // whether there is --touch
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
@@ -50,9 +54,11 @@ struct Options {
     std::vector<int64_t> shots;
     std::string shots_to = ".";
     bool kinds = false;                // of every one of these another picture, which says what everything on it is
+    int pixels = 0;                    // that the smallest quality of the HD-2D view has in a row for one of the game. 0 to leave that to the view
     Film film;
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;
+    bool impatient = false;            // the HD-2D view shows nothing for longer than the game does (view/linger.h)
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
     bool help = false, version = false;  // only wants to know the options, or the number
 

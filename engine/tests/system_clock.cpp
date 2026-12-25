@@ -1,6 +1,6 @@
 // Tries the clock against simulated displays: many rates, noise, hiccups, dropped pictures, queues in front of the display,
 // wrong reports, displays that nothing waits for, and all of that changing while the program runs. It looks at what a player
-// would see: how many steps each picture brings, and how long it stays.
+// would see: how many steps each picture brings, and how long it stays. And against a game that waits.
 //
 //   test_system_clock           names the cases that are worse than they may be, and returns 1 if there are any
 //   test_system_clock all       prints one line for each case
@@ -240,6 +240,34 @@ void check_late(const char* name, double rate, double wanted) {
     if (!good || print_all) printf("%s %-46s after %.1f ms\n", good ? "ok   " : "WRONG", name, is * 1000);
 }
 
+// The game waits from 0.03 to 1.03 s, in the middle of a step (App::linger). Its own time knows nothing of it.
+void check_waiting(bool counted) {
+    Clock clock;
+    if (counted) clock.count_steps();
+    clock.start(100);
+    clock.begin_step(100);
+    clock.begin_step(100.02);
+    const auto is = [&](const char* name, int64_t time, int64_t wanted) {
+        cases++;
+        failures += time != wanted;
+        if (time != wanted || print_all) {
+            printf("%s %s, %s: %lld instead of %lld microseconds\n", time == wanted ? "ok   " : "WRONG", name, counted ? "counted" : "measured",
+                   static_cast<long long>(time), static_cast<long long>(wanted));
+        }
+    };
+    constexpr int64_t kStep = 16667;
+    for (const double now : {100.03, 100.5, 101.0}) {
+        clock.stand_still(now);
+        is("while it waits", clock.microseconds(), counted ? kStep : 30000);
+    }
+    clock.begin_step(101.03);
+    is("the step after it", clock.step_microseconds(), counted ? kStep : 10000);
+    clock.stand_still(101.05);
+    is("the time after it", clock.microseconds(), counted ? 2 * kStep - 1 : 50000);
+    clock.begin_step(102.05);
+    is("a second time", clock.step_microseconds(), counted ? kStep : 20000);
+}
+
 void title(const char* text) {
     if (print_all) puts(text);
 }
@@ -370,6 +398,10 @@ int main(int count, char** arguments) {
     check_late("120 Hz", 120, 2.5 / 120);
     check_late("144 Hz", 144, 3.5 / 144);
     check_late("nobody knows", 0, 1.5 / 60);
+
+    title("When the game waits");
+    check_waiting(false);
+    check_waiting(true);
 
     printf("%d cases, %d wrong\n", cases, failures);
     return failures != 0;

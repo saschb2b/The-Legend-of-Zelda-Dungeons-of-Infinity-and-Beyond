@@ -35,6 +35,8 @@ struct Hanging {
 // Only those that are whole.
 std::vector<Hanging> find_hangings(const RoomTiles& tiles);
 
+// The group of a room's scenery that what hangs there belongs to. On a low wall it is nearer to the viewer than everybody before that wall.
+int group_on_wall(const WallFrame& frame, const Relief& relief, bool lower);
 // Adds faces on a wall to the scenery of a room. On one at the side those further south come later, unless they are to stay in their order.
 void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order = false);
 // `x` and `y` are the room's corner.

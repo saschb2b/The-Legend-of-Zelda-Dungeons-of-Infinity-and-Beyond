@@ -255,9 +255,7 @@ function NovaStatus_Things(status, gap) {
         Inventory_MaxAmount(ItemClass.Bombs), Inventory_MaxAmount(ItemClass.Arrows), items[ItemClass.MasterKey].Owns[0]], status.parts);
     if (Inventory_ItemIsEquiped) {
         var item = Inventory_EquipedItem;
-        var binding = NovaBinding("item");
-        var glyph = NovaGlyph(binding);
-        array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, items[ItemClass.BombBag].Owns[0], glyph < 0 ? NovaKeyLabel(binding) : glyph);
+        array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, items[ItemClass.BombBag].Owns[0], NovaUI_GlyphKey(NovaBinding("item")), Known.item_button);
     }
     return shown;
 }
@@ -341,7 +339,7 @@ function NovaStatus_Item(status, x, y) {
         NovaUI_Text(x + size - 2.5, y + 23 - 13.2 * number, string(item.Amount), number, c_white, 1);
     }
     var binding = NovaBinding("item");
-    NovaUI_Glyph(binding, x + (size - NovaUI_GlyphWidth(binding, 12)) / 2, y + size + 3, 12);
+    NovaUI_Glyph(binding, x + (size - NovaUI_GlyphWidth(binding, NovaHint_Size())) / 2, y + size + 3, NovaHint_Size(), NovaUI_Ease(Known.item_button));
     return status.item_new < 1;
 }
 

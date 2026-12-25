@@ -40,6 +40,7 @@ public:
     void tap(int key);  // is pressed and let go again
     void begin_step();
     void hold_on();     // to what was pressed in this step, for another one
+    bool take_press();  // that the game has not seen yet (Press::take_away)
     void release_all();
     void clear();
 

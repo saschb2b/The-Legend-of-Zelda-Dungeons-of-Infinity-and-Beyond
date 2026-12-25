@@ -57,13 +57,14 @@ void World::collect_events() {
 // An error in an event that a script has asked for goes on in that script, where `catch` can get it.
 void World::run(Instance& instance, Code code, int kind, int number) {
     if (code.code < 0) return;
-    const Stopwatch::Lap lap(script_time);
+    Stopwatch::Lap lap(script_time);
     const Event before = event;
     event = {kind, number, code.object};
     running_++;
     scripts.run(code.code, &instance, &instance);
     running_--;
     if (running_ == 0) report_error();
+    if (const double seconds = lap.end(); seconds > longest_event_.seconds) longest_event_ = {event, seconds};
     event = before;
 }
 
@@ -79,26 +80,26 @@ void World::perform_inherited(Instance& instance) {
     run(instance, code_of(parent, event.kind, event.number), event.kind, event.number);
 }
 
-std::string World::describe_event() const {
-    if (!lists.is_object(event.object)) return "a script";
+std::string World::describe(const Event& one) const {
+    if (!lists.is_object(one.object)) return "a script";
     std::string name;
-    switch (event.kind) {
+    switch (one.kind) {
         case kCreateEvent: name = "Create"; break;
         case kDestroyEvent: name = "Destroy"; break;
-        case kAlarmEvent: name = "Alarm " + std::to_string(event.number); break;
-        case kStepEvent: name = event.number == kBeginStep ? "Begin Step" : event.number == kEndStep ? "End Step" : "Step"; break;
-        case kDrawEvent: name = event.number == kDraw ? "Draw" : "Draw " + std::to_string(event.number); break;
+        case kAlarmEvent: name = "Alarm " + std::to_string(one.number); break;
+        case kStepEvent: name = one.number == kBeginStep ? "Begin Step" : one.number == kEndStep ? "End Step" : "Step"; break;
+        case kDrawEvent: name = one.number == kDraw ? "Draw" : "Draw " + std::to_string(one.number); break;
         case kCleanUpEvent: name = "Clean Up"; break;
-        default: name = "event " + std::to_string(event.kind) + " " + std::to_string(event.number);
+        default: name = "event " + std::to_string(one.kind) + " " + std::to_string(one.number);
     }
-    return name + " of " + std::string(game.objects[static_cast<size_t>(event.object)].name);
+    return name + " of " + std::string(game.objects[static_cast<size_t>(one.object)].name);
 }
 
 void World::report_error() {
     if (!scripts.failed()) return;
     const ScriptError error = scripts.error();
     scripts.clear_error();
-    std::string text = "error in " + describe_event() + ": " + error.message;
+    std::string text = "error in " + describe(event) + ": " + error.message;
     for (const std::string& line : error.trace) text += "\n    in " + line;
     if (reported_.size() < kMostReported && reported_.insert(text).second) log_line("%s", text.c_str());
     if (strict) end(3);

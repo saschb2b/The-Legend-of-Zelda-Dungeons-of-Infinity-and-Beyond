@@ -40,9 +40,12 @@ void Passage::before() {
 }
 
 void Passage::over(int width, int height) {
-    if (!is_on_) return;
+    if (is_on_) cover(over_, width, height);
+}
+
+void Passage::cover(const Value& script, int width, int height) {
     drawing_.graphics.set_view(0, 0, static_cast<float>(width), static_cast<float>(height), {0, 0, width, height});
-    run(over_);
+    run(script);
     drawing_.graphics.submit();
 }
 

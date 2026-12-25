@@ -5,7 +5,8 @@
 #macro NovaUpdate_Rows 8
 #macro NovaUpdate_Width 318
 
-enum NovaNote { Text, Version, Heading, Point, More } // a line of the notes: More is the rest of a point
+// A line of the notes. A heading goes for all smaller ones after it: a version, a part of its notes, a thing in there
+enum NovaNote { Text, Version, Part, Heading, Point }
 
 // "v3.0.0", or "v3.0.0-beta.2" on the way there. A build that is no release has no number and is called "dev".
 global.NovaVersion = beyond_version();
@@ -39,7 +40,7 @@ function NovaUpdate_Step(close) {
     }
     if (state == "available") {
         NovaUpdate_WrapNotes();
-        var turn = (NovaPage_Pressed("nova_bag_next") || input_check_pressed("right")) - (NovaPage_Pressed("nova_bag_previous") || input_check_pressed("left"));
+        var turn = clamp(NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous") + NovaWay().x, -1, 1);
         Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);
     }
     if (!input_check_pressed("menu_input")) return;
@@ -59,60 +60,80 @@ function NovaUpdate_WrapNotes() {
     Update.page = 0;
 }
 
-// A line begins with # if it is the number of a version, with ## if it is a heading, and with - if it is a point of a list.
-// Answers {text, kind} for every line of the page
+// Answers {kind, gap, rows} for every line of the notes: whether an empty row comes before it, and its text in rows of the page
 function NovaUpdate_ReadNotes(notes) {
     var lines = [];
+    var gap = false;
     var parts = string_split(notes, "\n");
     for (var i = 0; i < array_length(parts); i++) {
         var text = parts[i];
-        var kind = NovaNote.Text;
-        switch (string_copy(text, 1, string_pos(" ", text))) {
-            case "# ": kind = NovaNote.Version; break;
-            case "## ": kind = NovaNote.Heading; break;
-            case "- ": kind = NovaNote.Point; break;
-        }
+        var kind = NovaUpdate_KindOf(string_copy(text, 1, string_pos(" ", text)));
         if (kind != NovaNote.Text) text = string_delete(text, 1, string_pos(" ", text));
         text = string_replace_all(string_replace_all(text, "{", "("), "}", ")"); // curly brackets mark words in our own texts
         if (text == "") {
-            var last = array_length(lines) - 1;
-            if (last >= 0 && lines[last].text != "" && NovaUpdate_RowsBelow(lines[last]) == 0) array_push(lines, {text: "", kind: NovaNote.Text});
+            gap = true;
             continue;
         }
-        if (NovaUpdate_StandsApart(lines, kind)) array_push(lines, {text: "", kind: NovaNote.Text});
-        var rows = NovaUI_Lines(text, NovaUpdate_Width - (kind == NovaNote.Point ? 11 : 0), NovaUpdate_SizeOf(kind));
-        for (var row = 0; row < array_length(rows); row++) array_push(lines, {text: rows[row], kind: kind == NovaNote.Point && row > 0 ? NovaNote.More : kind});
+        var rows = NovaUI_Lines(text, NovaUpdate_Width - NovaUpdate_IndentOf(kind), NovaUpdate_SizeOf(kind));
+        array_push(lines, {kind: kind, gap: NovaUpdate_HasGap(lines, kind, gap), rows: rows});
+        gap = false;
     }
     return lines;
 }
 
-function NovaUpdate_SizeOf(kind) { return kind == NovaNote.Version || kind == NovaNote.Heading ? 1.05 : 0.92; }
-
-// Versions and headings have an empty line above them, only the first heading stands right below its version
-function NovaUpdate_StandsApart(lines, kind) {
-    if (array_length(lines) == 0 || (kind != NovaNote.Version && kind != NovaNote.Heading)) return false;
-    var last = lines[array_length(lines) - 1];
-    return last.text != "" && last.kind != NovaNote.Version;
+// The sign that a line begins with (engine/app/plain_text.h)
+function NovaUpdate_KindOf(sign) {
+    switch (sign) {
+        case "# ": return NovaNote.Version;
+        case "## ": return NovaNote.Part;
+        case "### ": return NovaNote.Heading;
+        case "- ": return NovaNote.Point;
+    }
+    return NovaNote.Text;
 }
 
-// How many more rows have to fit on the page of a line. No heading stands alone at the end of one
-function NovaUpdate_RowsBelow(line) { return line.kind == NovaNote.Version ? 2 : (line.kind == NovaNote.Heading ? 1 : 0); }
+function NovaUpdate_IsHeading(kind) { return kind >= NovaNote.Version && kind <= NovaNote.Heading; }
+function NovaUpdate_IndentOf(kind) { return kind == NovaNote.Point ? 11 : 0; }
+function NovaUpdate_SizeOf(kind) { return kind == NovaNote.Version || kind == NovaNote.Part ? 1.05 : (kind == NovaNote.Heading ? 1 : 0.92); }
 
-// A page never begins with an empty line
+// Where the notes have a gap and above every heading, but not below a heading: what it names stands right under it, also a smaller heading
+function NovaUpdate_HasGap(lines, kind, gap) {
+    if (array_length(lines) == 0) return false;
+    var last = lines[array_length(lines) - 1].kind;
+    if (NovaUpdate_IsHeading(last)) return NovaUpdate_IsHeading(kind) && kind <= last;
+    return gap || NovaUpdate_IsHeading(kind);
+}
+
+// The pages with their rows {text, kind, first}. None begins with an empty row or ends with a heading, and a line that has room on one page
+// is not torn
 function NovaUpdate_Arrange(lines) {
     var pages = [[]];
     for (var i = 0; i < array_length(lines); i++) {
+        var line = lines[i];
         var page = pages[array_length(pages) - 1];
-        var rows = array_length(page);
-        if (rows == 0 && lines[i].text == "") continue;
-        if (rows >= NovaUpdate_Rows - NovaUpdate_RowsBelow(lines[i])) {
-            if (lines[i].text == "") continue;
+        var below = i > 0 && NovaUpdate_IsHeading(lines[i - 1].kind);
+        var needed = array_length(page) + line.gap + (below ? 1 : NovaUpdate_RowsTogether(lines, i));
+        if (array_length(page) > 0 && needed > NovaUpdate_Rows) {
             page = [];
             array_push(pages, page);
         }
-        array_push(page, lines[i]);
+        if (line.gap && array_length(page) > 0) array_push(page, {text: "", kind: NovaNote.Text, first: true});
+        for (var row = 0; row < array_length(line.rows); row++) {
+            if (array_length(page) == NovaUpdate_Rows) {
+                page = [];
+                array_push(pages, page);
+            }
+            array_push(page, {text: line.rows[row], kind: line.kind, first: row == 0});
+        }
     }
     return pages;
+}
+
+// How many rows a line has together with what it names: a heading with all smaller ones below it and the first line that is none
+function NovaUpdate_RowsTogether(lines, first) {
+    var rows = array_length(lines[first].rows);
+    for (var i = first; i < array_length(lines) - 1 && NovaUpdate_IsHeading(lines[i].kind); i++) rows += lines[i + 1].gap + array_length(lines[i + 1].rows);
+    return rows;
 }
 
 function NovaUpdate_Draw() {
@@ -143,8 +164,8 @@ function NovaUpdate_Draw() {
     else NovaUpdate_DrawState(left, right, top);
 
     var prompts = [];
-    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open page" : "Install"));
-    else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select("Check again"));
+    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open" : "Install"));
+    else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select(state == "error" ? "Retry" : "Check"));
     NovaMenu_Hints(prompts);
 }
 
@@ -161,21 +182,22 @@ function NovaUpdate_DrawNotes(left, right, py) {
     var pages = NovaUpdate_Pages();
     if (pages > 1) {
         var next = NovaPage_Binding("nova_bag_next");
-        var px = right - NovaUI_GlyphWidth(next, 15);
-        NovaUI_Glyph(next, px, py + 8, 15);
+        var px = right - NovaUI_GlyphWidth(next, NovaHint_Size());
+        NovaUI_Glyph(next, px, py + 8, NovaHint_Size());
         NovaUI_Text(px - 22, py + 1, string(Update.page + 1) + " / " + string(pages), 0.9, NovaCream, 0.5);
         var previous = NovaPage_Binding("nova_bag_previous");
-        NovaUI_Glyph(previous, px - 44 - NovaUI_GlyphWidth(previous, 15), py + 8, 15);
+        NovaUI_Glyph(previous, px - 44 - NovaUI_GlyphWidth(previous, NovaHint_Size()), py + 8, NovaHint_Size());
+        NovaTap_Turn(px - 44 - NovaHint_Size(), px, py + 8);
     }
-    var lines = Update.pages[Update.page];
-    for (var row = 0; row < array_length(lines); row++) {
-        var line = lines[row];
-        var line_y = py + 19 + row * 15.7;
-        var indent = line.kind == NovaNote.Point || line.kind == NovaNote.More ? 11 : 0;
-        if (line.kind == NovaNote.Point) NovaUI_Fill(left + 1.5, line_y + 5, 4.5, 4.5, NovaGold, 0.9, 2.25);
-        var color = line.kind == NovaNote.Version ? NovaGold : (line.kind == NovaNote.Heading ? c_white : NovaCream);
-        var size = NovaUpdate_SizeOf(line.kind);
-        NovaUI_Text(left + indent, line_y + (1 - size) * 7.5, line.text, size, color);
+    var rows = Update.pages[Update.page];
+    for (var i = 0; i < array_length(rows); i++) {
+        var row = rows[i];
+        var row_y = py + 19 + i * 15.7;
+        if (row.kind == NovaNote.Point && row.first) NovaUI_Fill(left + 1.5, row_y + 5, 4.5, 4.5, NovaGold, 0.9, 2.25);
+        var color = row.kind == NovaNote.Version ? NovaGold : (NovaUpdate_IsHeading(row.kind) ? c_white : NovaCream);
+        var size = NovaUpdate_SizeOf(row.kind);
+        var after = NovaUI_Text(left + NovaUpdate_IndentOf(row.kind), row_y + (1 - size) * 7.5, row.text, size, color) + 8;
+        if (row.kind == NovaNote.Part && after < right) NovaUI_Fill(after, row_y + 8, right - after, 0.6, NovaGold, 0.4);
     }
 }
 

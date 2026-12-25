@@ -6,6 +6,7 @@
 //   NovaUI_Begin(x, y, scale)         units of this size from here on
 //   NovaUI_BeginPage(x, y, w, h)      a page of 400 x 300 units in this part of the screen, over the game
 //   NovaUI_BeginMenu()                the same page in the Draw events of the title and the main menu
+//   NovaUI_BeginPixels(x, y, pixels)  units of whole pixels of the screen, from a place in the units of now on
 //   NovaUI_End()                      back to what was before
 //   global.NovaUI.alpha               opacity of everything that follows, 1 after every Begin
 //   global.NovaUI.written             letters right of this x are not written yet, NovaWhole for all of them
@@ -20,7 +21,7 @@
 //   NovaUI_Sprite(sprite, frame, …)   a picture of the game as a small body with a shade
 //   NovaUI_Backdrop(…)                the picture of the game, blurred and darkened, made once
 //   NovaUI_BeginSurface, _DrawSurface something that rarely changes, drawn once
-//   NovaUI_Text, _Paragraph, _Heading, _Hint, _Hints: NovaUIText.gml
+//   NovaUI_Text, _Paragraph, _Heading, _Glyph: NovaUIText.gml. What the buttons do: NovaHints.gml
 //   NovaUI_Sample()                   all of it on one page (NovaUISample.gml)
 //
 // Sizes: text of size 1 has capitals of 11 units. Over the game a unit has at least 2 pixels, in menus 1.6, on the smallest screen of
@@ -132,6 +133,19 @@ function NovaUI_BeginMenu() {
     NovaUI_Begin(0, 0, 1, seen.scale);
     global.NovaUI.x = -seen.left * seen.scale;
     global.NovaUI.y = -seen.top * seen.scale;
+}
+
+// Every stroke of a letter of size 1 is as wide as the next one there
+function NovaUI_BeginPixels(x, y, pixels) {
+    var ui = global.NovaUI;
+    var world = matrix_get(matrix_world);
+    x = NovaUI_SnapX(x);
+    y = NovaUI_SnapY(y);
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha;
+    NovaUI_Begin(world[12] + x * ui.scale, world[13] + y * ui.scale, pixels * ui.scale / ui.pixels, pixels);
+    ui.x = left;
+    ui.y = top;
+    ui.alpha = alpha;
 }
 
 // The place on the nearest whole pixel of the screen

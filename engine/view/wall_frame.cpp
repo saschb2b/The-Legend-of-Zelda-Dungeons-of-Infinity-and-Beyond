@@ -72,6 +72,7 @@ bool WallFrame::stand(const Walls& walls, double row) {
         deep_ = tall_;
         find_out();
         stands_ = true;
+        over_door_ = i > 0;
         return true;
     }
     return false;
@@ -169,6 +170,21 @@ void WallFrame::gather() {
     deep_ = tall_;
 }
 
+// It is a little flatter than the wall, over whose steps it lies.
+void WallFrame::set_back() {
+    if (side_ != kSouth || stands_) return;
+    constexpr double kFirst = 2.5, kLast = 26.5, kOverSteps = 1.7, kOverRim = 0.7, kRows = Walls::kDeep * kTile;
+    const Place foot = at(0, deep_, 0);
+    const auto place = [&](double far, double over) { return Place{foot.x, foot.y + far, foot.z + Walls::kLowRise * std::min(far / kRows, 1.0) + over}; };
+    const Place first = place(kFirst, kOverSteps), last = place(kLast, kOverRim);
+    down_ = {0, (first.y - last.y) / deep_, (first.z - last.z) / deep_};
+    corner_ = last;
+    find_out();
+    const double rise = (high_ - low_) / kRows;
+    high_ = low_ + rise * kLast;
+    low_ += rise * kFirst;
+}
+
 WallFrame WallFrame::moved(double x, double y) const {
     WallFrame other = *this;
     other.left_ += x;
@@ -186,7 +202,7 @@ bool WallFrame::is_like(const WallFrame& other) const {
         return std::fabs(a.along - b.along) < kSame && std::fabs(a.leans - b.leans) < kSame && std::fabs(a.till - b.till) < kSame &&
             std::fabs(a.stops - b.stops) < kSame;
     };
-    return side_ == other.side_ && stands_ == other.stands_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
+    return side_ == other.side_ && stands_ == other.stands_ && over_door_ == other.over_door_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
         is_near(corner_, other.corner_) && is_near(down_, other.down_) && is_same(first_, other.first_) && is_same(last_, other.last_);
 }
 

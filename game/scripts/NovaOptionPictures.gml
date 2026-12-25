@@ -4,6 +4,7 @@
 function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (shown || row == "full_screen") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
 }
@@ -262,6 +263,11 @@ function NovaOptions_DrawScene(row, x, y, width, height) {
             NovaUI_Glyph(NovaConfirmBinding(), px - 32, py - 28, 28);
             for (var i = 0; i < 2; i++) NovaOptions_DrawForward(px + 14 + i * 15, py - 28, value);
             break;
+        case "statistics": NovaStatistics_DrawChart(px, py, 22, 52, global.NovaStatistics == true ? NovaGold : #50465E, 0.6); break;
+        case "seasons":
+            NovaOptions_DrawThing(value ? sItem_Treasure_Xmas1 : sItem_Treasure, 0, px + 20, py - 5, 1.9);
+            NovaOptions_DrawThing(sPot, value ? 2 : 0, px - 20, py + 3, 1.9);
+            break;
         case "gore": NovaOptions_DrawThing(sBone, 0, px, py, 2.4, value ? c_white : #50465E); break;
         case "music": NovaOptions_DrawBars(px, py - 30, value, false); break;
         case "sfx":
@@ -270,10 +276,12 @@ function NovaOptions_DrawScene(row, x, y, width, height) {
             break;
         case "vibration":
             var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
-            NovaPad_DrawGamepad(px + shake, py - 22, 0.6);
+            NovaPad_DrawGamepad(px + shake, py - 35, 0.6);
             break;
-        case "gamepad": NovaPad_DrawGamepad(px, py - 22, 0.62); break;
+        case "gamepad": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
+        case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
+        case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
         case "assist_hearts":
             var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
             NovaStage_Shade(px, py, 34, 0.7);
@@ -289,6 +297,18 @@ function NovaOptions_DrawScene(row, x, y, width, height) {
             NovaOptions_DrawHero(LinkCharacter.Link, NovaPose.Down, px, py + 6, 2.2);
             break;
         default: NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6); break;
+    }
+}
+
+// What the four buttons do now
+function NovaOptions_DrawLetters(px, py) {
+    static words = ["Sword", "Act", "Item", "Map"];
+    for (var i = 0; i < 4; i++) {
+        var place = NovaPad_Place(gp_face1 + i);
+        var button_x = px + NovaPad_PlaceX(place) * 32;
+        var button_y = py - 5 + NovaPad_PlaceY(place) * 27;
+        NovaUI_Glyph({__type: "gamepad button", __value: gp_face1 + i}, button_x - 13, button_y, 26);
+        NovaUI_Text(button_x, button_y + 11, words[i], 0.85, NovaCream, 0.5);
     }
 }
 

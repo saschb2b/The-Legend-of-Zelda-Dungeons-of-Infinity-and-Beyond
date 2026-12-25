@@ -32,9 +32,9 @@ public:
     void work(AboutProgram& about, double seconds);
     void stop();
 
-    // Whether the player wants the new version to begin when this one ends. Then, after everything else of the program is closed,
-    // take_place() puts it into the place of the old one, and restart() starts it with the same arguments. On Linux that only comes back
-    // if it did not work, on Windows this program has to end afterwards.
+    // Whether the player wants the new version to begin when this one ends. Then take_place() puts it into the place of the old one, which may
+    // still run, and after everything else of the program is closed restart() starts it with the same arguments. On Linux that only comes
+    // back if it did not work, on Windows and in the browser this program has to end afterwards.
     bool restarts() const { return steps_ && steps_->restarts(); }
     void take_place();
     void restart(char** arguments);

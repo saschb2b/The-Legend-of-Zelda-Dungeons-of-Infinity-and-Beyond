@@ -128,6 +128,12 @@ struct Props {
     };
     std::vector<Raised> raised;
     Raised hull;  // around all of them
+    // Where the pole of a weathercock stands on the lower floor (weathercock.h)
+    struct Pole {
+        double x = 0, y = 0;
+        bool there = false;
+    };
+    Pole pole;
 
     // What lies on the walls of a house: where it is on the ground, and how high it rises there. All count from the edge inwards: where its slopes
     // begin behind the rim, and where they end at a field that is level. One of boards has a single slope, down to the front.

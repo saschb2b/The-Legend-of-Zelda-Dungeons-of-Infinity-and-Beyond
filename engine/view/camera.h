@@ -61,6 +61,15 @@ public:
     Matrix mirrored(const Spot& spot, double below) const;  // the same upside down under its feet, which are `below` its spot
     Matrix flat() const;                           // for what covers the whole picture
 
+    // On a canvas with one pixel for each of the game, what is drawn in pixels stays sharp only if each of its own is a whole one there. So it has the
+    // size of the flat picture however far away it is, and lies where that has it but for this, as standing() would move its foot.
+    struct Moved {
+        double x, y;
+    };
+    Moved moved(const Spot& spot, double middle) const;
+    // `left` and `top` are a corner of its pixels in the flat picture. What moves together has to be moved by the same.
+    Matrix in_pixels(const Moved& by, double left, double top) const;
+
     // What a pixel of the height of something upright adds to its place on the floor, so that it faces the camera, as standing() does it.
     struct Way {
         float x, y, z;

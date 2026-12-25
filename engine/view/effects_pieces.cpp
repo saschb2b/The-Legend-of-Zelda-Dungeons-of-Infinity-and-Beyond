@@ -107,7 +107,7 @@ void Effects::roll_dust(const Particle& from, float way, float far, float size, 
     puff.strength = strength * between(0.7f, 1.1f);
     puff.colour = colour;
     puff.last = colour * 0.9f;
-    add(puff);
+    add(puff, 0.8f);
 }
 
 void Effects::add_dust(const Particle& from, int count, float far, float size, const Colour& colour, float strength) {
@@ -167,7 +167,7 @@ void Effects::add_stain(const Particle& from, float size, int life, const Colour
     add(stain, matters);
 }
 
-void Effects::add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour) {
+void Effects::add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour, float matters) {
     for (int i = many(static_cast<float>(count)); i > 0; i--) {
         Particle chip = from;
         const float way = between(0, kRound), fast = speed * between(0.3f, 1);
@@ -185,7 +185,7 @@ void Effects::add_chips(const Particle& from, int count, float speed, float rise
         chip.fades = 0.2f;
         chip.shades = chip.size > 0.8f ? 0.42f : 0;
         chip.colour = chip.last = colour * between(0.65f, 1.2f);
-        add(chip);
+        add(chip, matters);
     }
 }
 
@@ -213,7 +213,7 @@ void Effects::add_cloud(const Particle& from, float size, int count, const Colou
         puff.strength = strength;
         puff.colour = i % 2 ? light : dark;
         puff.last = dark * 0.9f;
-        add(puff);
+        add(puff, 0.8f);
     }
 }
 
@@ -243,7 +243,7 @@ void Effects::add_motes(const Particle& from, int count, float far, const Colour
 }
 
 // It is torn off, turns over while it falls, and lies there for a while.
-void Effects::add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig) {
+void Effects::add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig, float matters) {
     constexpr int kTwigs = 6;  // particle_shaders.h
     Particle leaf = from;
     leaf.shape = Particle::kLeaf;
@@ -261,10 +261,12 @@ void Effects::add_leaf(const Particle& from, float size, const Colour& colour, b
     leaf.fades = 0.25f;
     leaf.shades = size > 1.5f ? 0.38f : 0;
     leaf.colour = leaf.last = colour * between(0.85f, 1.15f);
-    add(leaf);
+    add(leaf, matters);
 }
 
+// Only a few lamps light a picture (Lamps::kMost). Those of the game come first, or else a room would lose its own light while many of these shine.
 void Effects::add_lamp(const Particle& from, float reach, const Colour& colour, int life, float up) {
+    constexpr float kLast = 0.01f;
     Glow glow;
     glow.lamp.x = from.x;
     glow.lamp.y = from.y;
@@ -274,18 +276,19 @@ void Effects::add_lamp(const Particle& from, float reach, const Colour& colour, 
     glow.lamp.halo = 0.25f;
     glow.name = kFirstLamp - next_lamp_;
     glow.life = life;
-    glow.weight = 4;
+    glow.weight = kLast;
     next_lamp_ = (next_lamp_ + 1) % kLampNames;
     glows_.push_back(glow);
 }
 
 // Magic is a light first. It swells: nothing flashes here that does not do so in the flat view.
 void Effects::cast_light(const Particle& from, const Colour& colour) {
-    constexpr float kRoom = 230, kSwells = 7;
+    constexpr float kRoom = 230, kSwells = 7, kFirst = 4;
     constexpr int kLasts = 44;
     add_lamp(from, kRoom, colour, kLasts, 20);
     glows_.back().lamp.halo = 0;
     glows_.back().opens = kSwells;
+    glows_.back().weight = kFirst;
 }
 
 // Bits of something thin and hard that was round, and so wide to each side. They fly away from its middle.

@@ -21,7 +21,10 @@ void check_text(const std::string& markdown, const std::string& wanted) { check_
 void check_texts() {
     check_text("", "");
     check_text("Plain words.\n", "Plain words.");
-    check_text("### What's changed\n\n- One\n- Two\n  * Three\n+ Four\n12. Five\n3) Six", "## What's changed\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six");
+    check_text("### What's changed\n\n- One\n- Two\n  * Three\n+ Four\n12. Five\n3) Six", "### What's changed\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six");
+    check_text("# One\n## Two\n### Three\n###### Six\n####### Seven", "## One\n## Two\n### Three\n### Six\n####### Seven");
+    check_text("<h2 align=\"center\">A title</h2>\n<h4>Small</h4>\n<hr>\n<h7>", "## A title\n### Small");
+    check_text("<details markdown>\n<summary><b>Menus</b> (2)</summary>\n\n- One\n\n</details>\nText", "### Menus (2)\n\n- One\n\nText");
     check_text("## Closed ##\r\nLine\r\n\r\n\r\n\r\nNext", "## Closed\nLine\n\nNext");
     check_text("> A quote\n> > in a quote\n- [x] done\n- [ ] open", "A quote\nin a quote\n- done\n- open");
     check_text("## ![A badge](https://a.b)\n- ![Another](https://a.b)\n- One<br>and more", "- One\nand more");
@@ -62,7 +65,7 @@ void check_versions() {
                              "2.3.0-Beta.1", "2.3.0-alpha.1", "2.3.0-rc", "2.3.0-rc1", "2.3.0-rc.1+5", "2.3-rc.1", "beta.1"}) {
         check(!read_version(text, version), std::string("no version: ") + text);
     }
-    const char* const by_age[] = {"2.2.4", "2.9.9", "2.10.0", "2.99.99", "3.0.0-beta.1", "3.0.0-beta.2", "3.0.0-beta.10", "3.0.0-rc.1", "3.0.0-rc.2", "3.0.0", "3.0.1-beta.1", "3.0.1", "3.1.0-rc.1"};
+    const char* const by_age[] = {"2.8.0", "2.9.9", "2.10.0", "2.99.99", "3.0.0-beta.1", "3.0.0-beta.2", "3.0.0-beta.10", "3.0.0-rc.1", "3.0.0-rc.2", "3.0.0", "3.0.1-beta.1", "3.0.1", "3.1.0-rc.1"};
     Version before = {};
     for (const std::string text : by_age) {
         check(read_version(text, version) && version > before, text + " is newer than " + text_of(before));
@@ -122,14 +125,14 @@ void check_lists() {
 void check_previews() {
     std::vector<Release> releases;
     const std::string called = R"(,"prerelease":true})";
-    const std::string list = "[" + release("v2.2.5", "\"A repair\"", "") + "," + release("v3.0.0", "\"All\"", "") + "," + release("v3.0.0-rc.1", "\"One\"", "") + "," +
+    const std::string list = "[" + release("v2.8.1", "\"A repair\"", "") + "," + release("v3.0.0", "\"All\"", "") + "," + release("v3.0.0-rc.1", "\"One\"", "") + "," +
                              release("v3.0.0-beta.10", "\"Ten\"", "") + "," + release("v3.0.0-beta.9", "\"Nine\"", "") + "," +
-                             R"({"tag_name":"v2.9.0","body":"Called so")" + called + "," + release("v2.2.4", "\"Old\"", "") + "]";
+                             R"({"tag_name":"v2.9.0","body":"Called so")" + called + "," + release("v2.8.0", "\"Old\"", "") + "]";
     check(read_releases(list, releases) && releases.size() == 7, "all of them");
     if (releases.size() != 7) return;
     std::string order;
     for (const Release& one : releases) order += text_of(one.version) + (one.preview ? "* " : " ");
-    check_same(order, "3.0.0 3.0.0-rc.1* 3.0.0-beta.10* 3.0.0-beta.9* 2.9.0* 2.2.5 2.2.4 ", "which are previews");
+    check_same(order, "3.0.0 3.0.0-rc.1* 3.0.0-beta.10* 3.0.0-beta.9* 2.9.0* 2.8.1 2.8.0 ", "which are previews");
 
     const auto notes = [&releases](const char* installed, const char* available) {
         Version from = {}, to = {};
@@ -137,11 +140,11 @@ void check_previews() {
         read_version(available, to);
         return notes_between(releases, known ? &from : nullptr, to);
     };
-    check_same(notes("2.2.4", "3.0.0"), "# 3.0.0\nAll\n\n# 2.2.5\nA repair", "who plays no preview reads nothing of them");
+    check_same(notes("2.8.0", "3.0.0"), "# 3.0.0\nAll\n\n# 2.8.1\nA repair", "who plays no preview reads nothing of them");
     check_same(notes("dev", "3.0.0"), "# 3.0.0\nAll", "without a number");
     check_same(notes("3.0.0-beta.9", "3.0.0"), "# 3.0.0\nAll\n\n# 3.0.0-rc.1\nOne\n\n# 3.0.0-beta.10\nTen", "from a beta to the release");
     check_same(notes("3.0.0-beta.9", "3.0.0-beta.10"), "# 3.0.0-beta.10\nTen", "from a beta to the next");
-    check_same(notes("2.2.5-beta.1", "2.9.0"), "# 2.9.0\nCalled so\n\n# 2.2.5\nA repair", "what only GitHub calls so");
+    check_same(notes("2.8.1-beta.1", "2.9.0"), "# 2.9.0\nCalled so\n\n# 2.8.1\nA repair", "what only GitHub calls so");
 }
 
 int show(const std::string& path, const std::string& installed) {

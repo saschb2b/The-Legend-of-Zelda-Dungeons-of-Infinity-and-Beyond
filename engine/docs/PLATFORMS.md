@@ -11,25 +11,18 @@ The app has one folder of its own, called DATA here:
 | In it | What |
 | --- | --- |
 | `zeldadoi.port` | The original as PortMaster publishes it, 104,829,399 bytes, the same file on every device. The program reads the game's files out of it and never changes it |
-| `savedata/` | Saves, settings and everything else the game writes |
+| `savedata/` | Saves, settings and everything else the game writes. Beside the settings `statistics.txt`, if somebody has said Yes to the [statistics](#statistics) and something waits for a network |
 | `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again |
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 
 DATA is the first of these that fits:
 
-1. `--data DIR`.
-2. The folder of the program, if `savedata/` or `zeldadoi.port` lies beside it. So handhelds and USB sticks keep everything together.
-3. The place that the system has for apps: `~/.local/share/beyond`, `%APPDATA%\beyond`, `~/Library/Application Support/beyond`. On Android the app's private folder.
+1. `--data DIR`. The start script of a handheld gives the folder that the program lies in.
+2. The folder of the program, if `savedata/` or `zeldadoi.port` lies beside it. So a USB stick keeps everything together. An AppImage counts as the program, so it is the folder with that file (`app_image()`, `system/own_program.h`). On the Switch this does not count, because all homebrew lies in one folder there.
+3. The place that the system has for apps: `~/.local/share/dungeons-of-infinity-and-beyond`, `%APPDATA%\Dungeons of Infinity and Beyond`, `~/Library/Application Support/Dungeons of Infinity and Beyond`. On Android the app's private folder, on the Switch `sdmc:/switch/dungeons-of-infinity-and-beyond`, wherever the program lies.
 
-Saves of earlier versions stay where they are if the player cannot see the place, and are copied otherwise:
-
-| Platform | Up to version 2.2.4 | Now |
-| --- | --- | --- |
-| Handhelds | `zeldadoi-beyond/savedata/` | The same folder |
-| Android | `Saves/NovaAdventureStep/` in the app's private folder | The same folder, instead of `savedata/` |
-| Browser | The database `/doi-beyond-saves` of `IDBFS`, files at its top | The same database |
-| PC | `Dungeons of Infinity and Beyond/savedata/` in the player's home folder | Copied once if there are no saves in DATA |
+3.0.0-beta.1 had other names for these places: `beyond` for the last one on a PC, `Saves/NovaAdventureStep/` for the saves on Android, and `zeldadoi-beyond` for the folder on a handheld. When a player opens a later version for the first time, it gives what is there the new names, as long as nothing else has them (`rename_places_of_beta`). That goes away with 3.0.0.
 
 The program starts in the full screen, or in a window if the player has chosen that (`savedata/options.ini`, `[Display] FullScreen`). Two programs with the same DATA do not disturb each other: one loads the original, the other waits for it.
 
@@ -40,7 +33,7 @@ With `beyond FOLDER`, as in the tests, FOLDER holds the game, nothing is loaded 
 Without `zeldadoi.port` the program shows a page of its own: the title, one line that says what happens, a bar. It begins at once, the player has to press nothing.
 
 - The source is `https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip`, 45,939,526 bytes. While it arrives it is unpacked, checked and written, so that nothing is stored twice.
-- If `zeldadoi.zip` lies in DATA or beside the program, this file is taken instead, for devices without a network. On Android earlier versions kept it as `port.zip`. Afterwards it is deleted if it was in DATA.
+- If `zeldadoi.zip` lies in DATA or beside the program, this file is taken instead, for devices without a network. Afterwards it is deleted if it was in DATA.
 - A connection that breaks is taken up again where it stopped, three times by itself. Then the page says what is wrong in words that help, and any button, key or tap goes on from the same place: no network, the server does not answer, no space left, the file is not the one we know.
 - Many handhelds do not know the date, and then no certificate is valid. The length and SHA-256 of the original are part of the program, so if exactly the certificate is refused, it loads the file again from the same server without asking for one. The page says nothing about it, only `log.txt` does, with the date that the device has. What comes and is not the original is refused as always. This is for the original alone: the list of releases and new versions have to come from a server that proves who it is.
 - Quitting in the middle leaves only a file with another name, which the next start deletes.
@@ -50,7 +43,7 @@ While the game file is read, which takes a few seconds on a handheld, the same p
 
 The browser is different: the page there has to have a button, because only a tap allows sound and the full screen. So the page loads the original (in two halves, from a server that allows it) and keeps the files that the game needs in its database. The program's own page never appears there. What the page and the program have to do with each other:
 
-- The page puts the game into `/game`, the packed additions into `/beyond.pack`, and starts the program with `--saves /doi-beyond-saves /game`. The program looks after the database of the saves by itself.
+- The page puts the game into `/game`, the packed additions into `/beyond.pack`, and starts the program with `--saves /NAME /game`. The name is that of the database with the saves (`IDBFS`), and the program looks after it by itself.
 - The picture is `<canvas id="canvas">`, which the page lays over the whole window. The program gives it as many pixels as the display has.
 - As soon as the game shows its pictures the program calls `Module.onOpened`, if the page has it. Until then the page shows that the game is opening. The title begins black, so a page that becomes dark at that moment goes over into it without a seam.
 - At the end `Module.onExit` gets the exit code. With 0 the page goes back to its beginning, otherwise it shows the last line that the program wrote.
@@ -69,23 +62,26 @@ The browser is different: the page there has to have a button, because only a ta
 | --- | --- | --- |
 | `idle` | Nobody has asked yet, or the player has left the page | `"check"` |
 | `checking` | The list is loading | `"cancel"` |
-| `current` | There is nothing newer. On the website the message says if reloading the page brings a newer version | `"check"` |
+| `current` | There is nothing newer | `"check"` |
 | `available` | There is a newer version. With a message the program cannot install it by itself: then `"install"` opens the page of the release in the browser | `"install"` |
 | `downloading` | `percent` of the package have come | `"cancel"` |
 | `ready` | The new version is there and starts on this device | `"restart"`, then the game has to end |
 | `error` | The message says why, and whether trying again helps | `"check"` |
 | `elsewhere` | The message says who brings new versions instead | Nothing |
 
-- A version is `X.Y.Z`. On the way to it there may be stages, `X.Y.Z-beta.N` and then `X.Y.Z-rc.N`, and nothing else. They are older than the version itself: 2.2.4 < 3.0.0-beta.2 < 3.0.0-beta.10 < 3.0.0-rc.1 < 3.0.0 < 3.0.1-beta.1. The tag of a release is its version with a `v` before it.
+- A version is `X.Y.Z`. On the way to it there may be stages, `X.Y.Z-beta.N` and then `X.Y.Z-rc.N`, and nothing else. They are older than the version itself: 3.0.0-beta.2 < 3.0.0-beta.10 < 3.0.0-rc.1 < 3.0.0 < 3.0.1-beta.1. The tag of a release is its version with a `v` before it.
 - A release is a pre-release if its version has a stage or if GitHub calls it one (`prerelease`). Only a program whose own version has a stage hears of them. It gets every newer version, so from beta to beta, and in the end the release itself. All others, also a program without a number, hear only of the rest, and read nothing of the others in the notes. That is the same on every system. A player comes to the pre-releases by installing one by hand, and leaves them with the release that follows.
 - The list of releases: `https://api.github.com/repositories/1377115680/releases?per_page=100`. Drafts and other tags do not count, and neither does a release without the file for this device: one that came out for other devices only is no news here. A program without a number is older than all of them.
-- `notes` is text with characters from space to `~`, at most 60,000 of them. Of Markdown it keeps two signs, so that the page can show what they mean: a heading begins with `## `, a point of a list with `- `. Links are their text, pictures are gone. Each release begins with its number, `# 2.4.0`. One that says nothing is left out.
-- Handhelds, Windows and Linux: the package of this platform is loaded, its length and SHA-256 are compared with what GitHub's list says (`digest`), and the program inside is written beside the running one as `PROGRAM.update`. Then it has to prove that it starts here at all: it is run once, unseen, with `--version`. After `"restart"` and the end of the game it takes the place of the old one in one step, and starts with the same command line. If anything fails before that, nothing has changed. The original does not have to be loaded again. On Windows the old one is called `PROGRAM.old` until the next start.
+- `notes` is text with characters from space to `~`, at most 60,000 of them. Of Markdown it keeps three signs, so that the page can show what they mean: a heading begins with `## `, or with `### ` from its third size on, and a point of a list with `- `. A folded block has its line as a small heading. Links are their text, pictures are gone. Each release begins with its number, `# 3.0.0`. One that says nothing is left out.
+- Handhelds, Windows and Linux: the file of this platform is loaded, its length and SHA-256 are compared with what GitHub's list says (`digest`), and the program is written beside the running one as `PROGRAM.update`, out of the ZIP or, where the file is the program itself, as it is. Then it has to prove that it starts here at all: it is run once, unseen, with `--version`. After `"restart"` and the end of the game it takes the place of the old one in one step, and starts with the same command line. If anything fails before that, nothing has changed. The original does not have to be loaded again. On Windows the old one is called `PROGRAM.old` until the next start.
+- On Linux the program is the AppImage that the player has opened, under the name that the player has given it. The runtime at its beginning says which file that is (`APPIMAGE`) and where it shows its contents (`APPDIR`), and the running program has to lie there: whoever starts something from another AppImage hands both on. If this one had to be unpacked, because nothing can be mounted here, the new one is told to do so, too. A program that lies in the open, because somebody has unpacked the AppImage or built it, installs nothing. Then `"install"` opens the page of the release.
+- On Windows both copies, the installed one and the one out of the ZIP, load the ZIP. The list of installed programs says the version that Setup has brought (`DisplayVersion` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dungeons of Infinity and Beyond`), so every start corrects it if `InstallLocation` is the folder of this program (`tell_windows`). Setup and the uninstaller know by the mutex `DungeonsOfInfinityAndBeyond` whether the game runs.
 - A connection that breaks is taken up again three times where it stopped, like that of the original.
 - The checksum is only worth something if the list comes from GitHub. So a device that cannot check certificates gets no new versions this way. That is also the answer if the program lies where it must not write. Its message then has the name of the folder.
 - RecompLauncher brings new versions by itself. It starts the program with `RECOMPLAUNCHER` in its environment. Then this page only says so, because otherwise two of them would replace the same file.
+- The Switch runs one program at a time, so nobody can try a new version there before it takes the place of the old one. [How it goes back](#the-switch) if it does not work.
 - Android and macOS: the state `available` has a message, and `"install"` opens the page of the release in the browser.
-- The website brings its own updates. There `"check"` only compares, and says that reloading the page brings the new version.
+- The website has the new version as soon as its page is loaded again. So `"install"` is `ready` at once there, and when the game has ended and its saves are stored, the program loads the page again instead of calling `Module.onExit`.
 - With `beyond FOLDER` the program does not look for new versions, except in the browser. `BEYOND_RELEASES=ADDRESS` in the environment lets it look at another list, for tests.
 
 ## What a device says
@@ -93,11 +89,11 @@ The browser is different: the page there has to have a button, because only a ta
 Nobody has all the handhelds, phones and computers on which this runs. So the program says by itself what it runs on and how fast. `Options > About` shows it in two quiet lines at its foot, for somebody who takes a photo and sends it to us:
 
 ```
-2.4.0   Android 14   Retroid Pocket Flip 2   Adreno 650
+3.0.0   Android 14   Retroid Pocket Flip 2   Adreno 650   Retroid Pocket Controller 2020:3001
 1920x1080   High, automatic   60 a second, slowest 18 ms   60 Hz display
 ```
 
-- The first line says what it is: version, system, device, what draws. A long name may bring a third line.
+- The first line says what it is: version, system, device, what draws, and the controller in use with the numbers of its maker and its product, or that there is none. A long name may bring a third line.
 - The second says how it runs. The size is that of the game's picture, `1080x810 of 1080x2400` if a phone needs the rest for buttons. The quality of the HD-2D view has the word of the options, also if the program has chosen it. Then come the pictures per second in the last ten seconds and the longest time between two of them, and the rate of the display, as the system reports it. A browser does not, there it is the highest rate at which it has called the program.
 - The speed is that of the game before the page was opened. The scripts say while they draw which place a picture shows, and one that shows none is a page and does not count. As long as nobody has played it is the speed of the title.
 - "Copy" puts these lines, the speed of every place and the last 50,000 letters of `log.txt` into the clipboard. If the start before did not end by itself, one line says so and as much of `log-before.txt` follows. Handhelds have no clipboard, but there both files lie beside the game.
@@ -111,15 +107,37 @@ Shaders: 0 of 69 were kept from the last start, 4.3 seconds of waiting
 Step 260, the HD-2D view: Low quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 3.4 milliseconds for a picture. Chosen: Medium, automatic, at most 4 pixels for one of the game
 Step 1408, now drawn in quality Medium
 After a minute of play:
-  2.4.0, ROCKNIX 20250517, Retroid Pocket Flip 2, Adreno 650
+  3.0.0, ROCKNIX 20250517, Retroid Pocket Flip 2, Adreno 650
   1920x1080, Medium, automatic, 58 a second, slowest 34 ms, 60 Hz display
   the HD-2D view: Medium quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 9.1 milliseconds for a picture
   The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
-  Title: 60 pictures a second in its slowest 10 seconds, the slowest took 35 ms, the first 212 ms, seen for 14 seconds
-  Floor 1, Hyrule Castle: 51 pictures a second in its slowest 10 seconds, the slowest took 48 ms, the first 410 ms, seen for 66 seconds
+  Title: 60 pictures a second in its slowest 10 seconds, the slowest took 35 ms, the first 212 ms (steps 160: Create of oMenu 122; drawing 45), seen for 14 seconds
+  Floor 1, Hyrule Castle: 51 pictures a second in its slowest 10 seconds, the slowest took 58 ms (drawing 52: late shader window 49), the first 410 ms (steps 376: End Step of oLink 375), seen for 66 seconds
 ```
 
-The log says how it ended. "The program ends." stands before the last report if the player left the game, closed the window, wiped the app away or let a new version begin. "The app is in the background." is the last line if a phone ended an app that was not on the display. Without them it crashed, or a mistake kept it from beginning, or a handheld ended it from outside, as many do with two buttons. Then the second line of the next `log.txt` says "The start before did not end by itself", and what one wants to read is in `log-before.txt`.
+Each controller that comes or goes has a line of its own: its name, maker and product, its type for SDL, where the order of its buttons comes from (SDL's list, the system, one of SDL's own drivers, the list of a handheld or a guess), and [what stands on it](SYSTEM.md#controllers). So has what the system lists with them though it is none. Numbers of a single device are left out:
+
+```
+Controller: "Xbox Wireless Controller", 045e:0b13, type 2 for SDL, order of buttons from SDL's list, Xbox
+Gone: "Xbox Wireless Controller"
+No controller, though the system lists it with them: "Framework Laptop 16 Keyboard Module - ISO System Control", 32ac:0018, 3 buttons, 1 axes, 0 hats
+```
+
+Behind the time of a picture that came more than 50 ms after the one before stands what the program did until then, in milliseconds and what took most first. The longest standstills after the start and those of `--time` have it too. `steps`, `drawing` and `showing it`, which is the wait for the display, are the whole of our time, and `elsewhere` is the rest of it, which the system or another program took. Behind a part stand the works in it, one can be inside of another, and nothing is named that took less than a tenth:
+
+| Work | What that was |
+| --- | --- |
+| `Step of oLink` | The longest event of the game's scripts |
+| `shader relief` | The system translated shaders that nobody waited for yet, for this one it took longest |
+| `late shader window` | The picture needed one that was not there |
+| `rooms` | Rooms got ready, before the player came to them or in front of them |
+| `measuring` | Another picture was drawn to see how long that takes |
+| `driver` | The graphics driver took what was drawn, or somebody waited for pixels |
+| `settings`, `files`, `memory`, `statistics` | What was found out was written to `options.ini`, files were read ahead, things that nobody uses any more were collected, the [statistics](#statistics) were sent or written |
+
+`TimeSpent` (`library/time_spent.h`) collects it. Whoever writes something that can hold up a picture gives it a name there.
+
+The log says how it ended. "The program ends." stands before the last report if the player left the game, closed the window, wiped the app away or let a new version begin. "The app is in the background." is the last line if a phone ended an app that was not on the display. Without them it crashed, or a mistake kept it from beginning, or a handheld ended it from outside, as many do with two buttons. After most crashes the last line is "The program has crashed" (`kCrashes` in `core/log.h`): the program can still write that when the system stops it. Then the second line of the next `log.txt` says "The start before did not end by itself", and what one wants to read is in `log-before.txt`.
 
 The names come from the system:
 
@@ -130,30 +148,65 @@ The names come from the system:
 | Windows | "Windows 11 build 26100": the number tells it, because Windows 11 calls itself 10 | Maker and product of the BIOS in the registry |
 | Android | `Build.VERSION.RELEASE` | `Build.MANUFACTURER` and `MODEL` |
 | macOS | `kern.osproductversion` | `hw.model` |
+| Switch | "Horizon 19.0.1", and "with Atmosphere" if that is there | "Nintendo Switch", "Nintendo Switch Lite" or "Nintendo Switch OLED" |
 | Browser | Its name and version, and the kind of system | |
 
 Nothing of it says who the player is. There are no numbers of a single device, no name of an account and none that somebody gave to a computer or a phone. Where a path would tell the name, in the first line of the log and in everything that is copied, `~` stands for the home folder.
 
 | Function | |
 | --- | --- |
-| `beyond_device()` | A struct: `lines`, the two lines as arrays of the parts that belong together, `copies`, whether there is a clipboard, and `log_before`, whether the start before did not end by itself, so that its log is copied too |
+| `beyond_device()` | A struct: `lines`, the two lines as arrays of the parts that belong together, `copies`, whether there is a clipboard, `log_before`, whether the start before did not end by itself, so that its log is copied too, and `seconds`, how long it took until the first picture |
 | `beyond_copy_device()` | Copies all that is said above. False if the system does not allow it: a browser only does right after a tap or a key |
 | `beyond_place(name, played)` | While a picture is drawn: what it shows. `played` is false for the title |
 
 `game/scripts/NovaDevice.gml` calls them. In the program `Pace` (`library/pace.h`) counts, `DeviceReport` (`library/device_report.h`) finds the words, `this_device()` (`system/device.h`) asks the system.
 
+## Statistics
+
+[STATISTICS.md](../../docs/STATISTICS.md) says what is sent, when and why, and how the player is asked. The scripts say what has happened, and the program sends it.
+
+| Function | |
+| --- | --- |
+| `beyond_statistics()` | Whether this program would send any, so that the player has to be asked |
+| `beyond_statistics_answer(yes)` | What the player has answered, now or at an earlier start. Until then nothing is sent |
+| `beyond_tell(place, name, data)` | The player has come to a place, `"/title"`, or something with a name has happened there. `data` is a struct of numbers and short words |
+
+`Statistics` (`app/statistics.h`) takes that, adds what only the program knows and does what `StatisticsQueue` decides. The words are in `app/statistics_words.h`. `Statistics::address_of` says who is counted: nobody with a folder in the command, an option for tests or the version `dev`. In the environment `BEYOND_STATISTICS=ADDRESS` names another server, for any start, and with `DO_NOT_TRACK=1` the game neither asks nor sends.
+
+## The frame rate
+
+`Options > Display > Frame rate` puts it into the upper left corner of the picture. It belongs to the device: `FrameRate` under `[Display]` in `options.ini`, 0 off, 1 on, 2 with details.
+
+- **On** is one number, the pictures that came to the display in the last second. Only new ones count. The game makes 60 a second, and a display that is faster shows each of them several times, so 60 is all there is on every display.
+- **Details** adds the longest time between two of them in that second, the last two seconds as a line, and what is drawn now: the quality and the pixels of its scene. The line has a stroke for each picture. One that came late, more than half a refresh later than this display wants it (`Clock::late_after`), is orange and higher the longer it took. It leaves the room of the pictures that are missing.
+- Numbers change twice a second. That second is an exact one: the part of a picture at its beginning counts as a part, so an even game says 60 and not 59 and 61 in turns.
+
+`FrameRate` (`library/frame_rate.h`) counts when a picture has been shown. The script `NovaPace.gml` draws. The program calls it after everything else, the game, its pages, the film between two rooms and the black in between, right onto the window (`world/overlay.h`). So no surface has it, and no postcard. `--shots` and `--film` show the window: there it is only if the `options.ini` of that run says so. While it is off nothing of it runs. On this PC (640x480, Low) one number takes 0.01 milliseconds of a picture and all details 0.02.
+
+| Function | |
+| --- | --- |
+| `beyond_over(function)` | This function is called after every picture and draws in pixels of the window. `undefined` for none |
+| `beyond_frame_rate()` | Pictures in the last second. -1 as long as nobody knows |
+| `beyond_longest_frame()` | The longest time between two in it, in milliseconds |
+| `beyond_draw_frames(x, y, width, height, colour, late_colour)` | The last two seconds in this rectangle, 120 places for as many steps of the game |
+| `beyond_looks()` | "High 1280x960": how the place in the picture is drawn now. Empty while there is none |
+
 ## Packages
 
 The names of the files, and those of the programs inside, are part of the program that is already on the devices of the players. They must not change.
 
-| Platform | File of a release | Inside |
+| Platform | File of a release | What it is |
 | --- | --- | --- |
-| Handhelds with PortMaster | `Dungeons-of-Infinity-and-Beyond-vX.Y.Z-Patch-Installer.zip`, with the stage behind the number if there is one | `zeldadoi-beyond-installer/beyond.aarch64`, start script, what versions up to 2.2.4 need to update to it |
-| Windows | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | `Dungeons of Infinity and Beyond.exe` |
-| Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.zip` | `Dungeons of Infinity and Beyond` |
-| macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | One app |
-| Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` | The app. Until 3.0.0-beta.1 it was called `doi-beyond-installer.apk`, and that pre-release looks for this name, so it hears of none after it |
+| Windows | `Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe` | [Setup](#setup-for-windows) |
+| Windows, to take along | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | `Dungeons of Infinity and Beyond.exe`. An installed one also gets its updates from here, and RecompLauncher takes it, because it runs no Setup |
+| macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | The picture of a disk with the app, the folder for apps to drag it onto, and how to open it. `platforms/macos/window` says where each of them stands in the window |
+| Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | [The program itself](#the-appimage) |
+| Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` | The app |
+| Switch | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | [The program itself](#the-switch) |
+| Handhelds with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` | The start script `Dungeons of Infinity and Beyond.sh` and beside it `dungeonsofinfinityandbeyond/beyond.aarch64`, with what PortMaster wants to know about it. An update replaces the program alone |
 | Browser | The website | `beyond.js`, `beyond.wasm`, `beyond.pack` |
+
+`python3 platforms/build.py` makes them. Apart from the disk the same source always gives the same file.
 
 What differs in the build:
 
@@ -164,3 +217,45 @@ What differs in the build:
 - Android: 64-bit ARM and x86-64, Android 7 or newer, pages of 16 KiB. CMake makes `libmain.so` with the NDK's toolchain file and an SDL2 that was built the same way, but with `-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL"`, because SDL asks for no such pages itself, and because it would offer its copy of the C++ library to ours. Both are stripped for the app (118 MB with everything for a debugger, 13 MB without). It has these two libraries, SDL's Java classes, those of `engine/android/`, whose `GameActivity` is the only activity, the permissions `INTERNET` and `VIBRATE`, and the file `beyond.pack` in its assets. An app for Android 16 or newer (target 36) only hears the key for going back with `android:enableOnBackInvokedCallback="false"`. A trial can start the program with options: it gets the words of `<meta-data android:name="arguments" android:value="--time"/>` in the manifest's `<application>`.
 - The app on Android goes along with the hand, also when the player has locked the rotation: `android:screenOrientation="fullSensor"`. Many keep that lock on, and with it a phone that is held across would show the small picture of an upright one. SDL asks for `fullUser` when it opens the window, so `GameActivity` answers for it (`setOrientationBis`). `android:configChanges` has to name all that can change while the game runs, `assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode`: what is missing there ends the app. `density` changes when a phone is unfolded, `assetsPaths` when a new wallpaper brings other colours.
 - `-DBEYOND_PACK=FILE` puts the packed additions into the program, `-DBEYOND_VERSION=X.Y.Z` its number, with its stage if it has one. CMake stops at a number that the program could not read. Without them it looks for `beyond.pack` and calls itself `dev`. The pack is made before (`tools/additions.py`), and the scripts in the program and the additions in the pack have to come from the same `game/`.
+
+### Setup for Windows
+
+`platforms/windows/setup.nsi`, made with NSIS. It installs for the one who opens it, without an administrator and without a question, and shows a single page with a bar. `/S` leaves that out, too, and does not start the game in the end.
+
+- The program goes into `%LOCALAPPDATA%\Programs\Dungeons of Infinity and Beyond`, or into another folder with `/D=FOLDER` as the last word. A link stands in the start menu, and one on the desktop unless the player has deleted it before.
+- Another Setup over it replaces the program and leaves everything else. As long as the game is open it says so and waits, and goes on as soon as that has ended. Unseen it gives up after a minute, with the code 2.
+- The uninstaller asks once whether the saves and the original go as well. "No" is chosen, and with `/S` they always stay.
+
+### The AppImage
+
+AppImage's own program and behind it a compressed picture of a folder, put together by `app_image` in `platforms/build.py`. In the folder are the program, its `.desktop` and icon for a desktop, the licences, and `recomplauncher.json`, because RecompLauncher unpacks the file and starts what lies in it.
+
+- The player's system mounts the picture with FUSE. That needs nothing but `/dev/fuse` and `fusermount3` or `fusermount`, which desktops have. The first process becomes the game itself.
+- Without FUSE it says so and ends. `--appimage-extract-and-run` as a word or `APPIMAGE_EXTRACT_AND_RUN=1` in the environment let it unpack itself into `/tmp/appimage_extracted_` with the MD5 of the file behind that. The folder stays there, by a mistake of the version from 20251108.
+
+## The Switch
+
+A console with Atmosphère opens the program from its Homebrew Menu, one `.nro` that the player has copied into `switch` on the SD card. That file is all that a player needs, and it may have any name and lie in any folder. What only this system needs stands in `system/switch.h`, and in the files that end in `_switch.cpp`.
+
+Files of its own, beside those that every platform has:
+
+| File | What |
+| --- | --- |
+| `NAME-before.nro` beside the program | The version before, for as long as the new one has not shown that it works |
+| `NAME.nro.tried` beside it | Empty. The new version has been started, and nobody knows yet how that ends |
+| `NAME.before` | The older contents of a file, for the moment in which new ones take its place |
+| `arguments.txt` | The words of a command line, for tests, because the menu gives a program none. Words like `NAME=VALUE` before the first option go into the environment |
+
+- **Memory.** In place of a game (R held while a game is opened) a program gets more than 3 GB. The album leaves it about 280 MB, because Atmosphère keeps 134 of the 442 MB there for the console's own windows. The game takes more than 400, so its first page then only says how to open it (`has_little_memory`). The second line of `log.txt` says which of the two it was and how much there is, and every report how much is taken. All of it is one heap: the pictures of the graphics chip lie there too.
+- **Names.** The system renames nothing onto a name that is taken. So `rename_file` calls the older file `NAME.before` for a moment, and the next start finishes or takes back what the end of the battery has cut (`end_renames`). SDL's and the C library's own `rename` know nothing of that.
+- **Buttons** go by what is written on them, unlike everywhere else: the game's A is the button with the A on it, also on a single half that is held on its side, where SDL counts by the place (`kSwitchButtons`, `holds_right_half`). SDL always has eight controllers there, one for each player of the console, says of them only `SDL_CONTROLLERDEVICEADDED`, and does not know which player holds them. The number of the joystick is that of the player.
+- **Vibration** goes to the system directly (`shake_switch`). SDL would always shake one of the two halves with full strength, whatever the game says, and nothing at all if only the weak motor is meant.
+- **The picture** has 1280x720 pixels, in the dock 1920x1080. The window always has the larger size, and in the hands the system shows a part of it (`fit_switch`). SDL would open a new window whenever the console goes into its dock or comes out of it, but each of them keeps the memory of the one before, 40 MB for both ways, and sometimes Mesa does not live through it.
+- **HOME and sleep** stop the program before it hears of them. SDL says nothing about the focus, so `hold_switch` asks the system for its messages, and the game pauses when it is back. When the player closes the program from the menu, the system waits up to 15 seconds until everything is stored.
+- **The network** is libcurl with the console's own library for encryption. That one only knows the roots that Nintendo has given it, so the program brings those that vouch for GitHub and its servers (`system/certificates.cpp`). If these servers change to another one: `openssl s_client -showcerts -connect HOST:443` names it, and its text comes from the list that every Linux has (`/etc/ssl/certs/ca-certificates.crt`). Every server is asked to end the connection after its answer. Otherwise the last bytes can lie decrypted with the console's library while curl waits for more on the line, and it only gives up after half a minute.
+- **New versions.** Nobody can try one while the old one runs. Its size, its checksum and its header have to be right, and when the game ends the old one becomes `NAME-before.nro`. The first start of the new one makes `NAME.nro.tried`, and both go when the game has shown its first pictures. If the next start still finds them, the new one came to a bad end: the old one takes its place back and begins. If the new one does not even start, the player finds the old one in the menu, and it puts itself back into its place.
+- **The processor** runs at 1785 instead of 1020 MHz while the game is opened, and the graphics chip as slowly as it can. It is as usual again with the first pictures of the title (`hurry`).
+- **A crash** writes its own two lines at the end of `log.txt`: the kind of the error, its place in the program and those that led there. They are counted from the first byte of the program, so `aarch64-none-elf-addr2line -Cfpe beyond.elf 0x…` names the functions and lines. `python3 platforms/build.py switch --version X.Y.Z` at the tag makes the `beyond.elf` of a release again, in `.build/packages/switch/`.
+- **Shaders.** The console's driver is Mesa's nouveau, version 20.1. It gives out no translated programs, so every start translates them anew. Three things are done for the console's emulators, which need them and which it does not need itself (`OpenGL::is_nouveau`): `main()` of a shader only calls what was in it, because it runs on there after a `return`, a whole picture is read in two parts, and a surface is drawn once more into a texture with room for its smaller copies, because it would be lost if the driver moved it there.
+
+An emulator (Ryubing 1.3.3 was tried, with drivers that draw on the processor) shows whether the game goes from the title into a room, takes buttons and stores its files. It does not show how fast the console is, whether it knows our roots, or how much memory the album leaves, and a crash ends the emulator before the program can write anything about it. And it draws some things wrong: with its OpenGL, pictures that have smaller copies of themselves are invisible (trees, plants, the far castle of the title), with its Vulkan, hearts, items and digits show the wrong part of their picture. What one of the two draws right is right.

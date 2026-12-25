@@ -85,6 +85,7 @@ private:
     double low_rise(int column, int row) const;
     double rise_of(int column, int row) const;
     double light_on_top(double column, double row) const;
+    double left_of_day(double column, double row) const;
     double leans_over(int column, int row, int side) const;
 
     // Floors and low walls

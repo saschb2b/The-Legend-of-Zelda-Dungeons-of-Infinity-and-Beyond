@@ -3,7 +3,8 @@
 
   engine/tools/interface.py SERIF_FONT
 
-sNovaLetters  The game's own letters (sFont_Grey.png) without their outline: red is the letter, green its soft shade.
+sNovaLetters  The game's own letters (sFont_Grey.png) without their outline: red is the letter, green its soft shade. The brackets are
+              twice as thick there as everything else. Here they are not.
 sNovaSerif    A font for headings as distances: 0.5 lies on the edge of a letter, more is inside. SERIF_FONT is the file of the
               font Cinzel. Also prints its kerning for NovaUIText.gml: two letters and how many pixels they move together.
 sNovaHeart    A heart of glass: red is the distance to its edge, green the light on it, blue how much of it lies below.
@@ -33,6 +34,14 @@ def shade_of(letter):
     return twice.resize((CELL, CELL), Image.BOX)
 
 
+def thin(letter, first):
+    """Leaves one pixel of each row: the first one or the last one."""
+    for y in range(letter.height):
+        row = [x for x in range(letter.width) if letter.getpixel((x, y))]
+        for x in row[1:] if first else row[:-1]:
+            letter.putpixel((x, y), 0)
+
+
 def letters():
     font = Image.open(PICTURES / 'sFont_Grey.png').convert('RGBA')
     red, _, _, alpha = font.split()
@@ -41,6 +50,8 @@ def letters():
     for number in range(LETTERS):
         x, y = number % 16 * 16, number // 16 * 16
         found = white.crop((x, y, x + 16, y + 16))
+        if chr(32 + number) in '()':
+            thin(found, chr(32 + number) == '(')
         box = found.getbbox()
         letter = Image.new('L', (CELL, CELL))
         if box:

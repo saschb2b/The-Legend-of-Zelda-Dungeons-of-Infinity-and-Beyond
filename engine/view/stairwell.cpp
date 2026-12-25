@@ -16,7 +16,7 @@ constexpr float kRise = 6, kThick = 11;                // how high a step is, an
 constexpr int kStepsAround = 36;
 constexpr float kTurn = 6.2831853f / static_cast<float>(kStepsAround);
 constexpr int kFirst = -11, kLast = 128;               // the step that he comes from, and the last one that can be seen
-constexpr float kBegins = -2.6f;                       // the step on which one first sees him
+constexpr float kComes = -2.6f;                        // the step on which one first sees him
 
 // A place on the stair, counted in steps from the north on. They lead down to the left here, the shader turns that around.
 Place on_stair(float step, float radius, float z) { return {-radius * std::sin(step * kTurn), -radius * std::cos(step * kTurn), z}; }
@@ -48,7 +48,7 @@ float light_around(float light) { return softly(part_of(light, 0.28f, 1)); }
 }  // namespace
 
 Place Stairwell::place_of(float walked, float side) {
-    const float step = kBegins + walked / (kWalks * kTurn), whole = std::floor(step), part = step - whole;
+    const float step = kComes + walked / (kWalks * kTurn), whole = std::floor(step), part = step - whole;
     // He stays on a step until his foot goes down to the next one.
     Place place = on_stair(step, kWalks, -kRise * (whole + softly(part_of(part, 0.45f, 1.0f))));
     place.x *= -side;
@@ -56,9 +56,10 @@ Place Stairwell::place_of(float walked, float side) {
 }
 
 // He turns to the side in the door, and then one sees him on the stair. He goes down into the dark there.
-Stairwell::Passage Stairwell::leaving(float picture) {
-    constexpr float kDims = 4, kDark = 10.5f, kThere = 11.7f, kGoesOut = 16.2f, kOut = 19.9f;
-    return {softly(part_of(picture, kDims, kDark)), part_of(picture, kDark, kThere) * (1 - part_of(picture, kGoesOut, kOut)), part_of(picture, kDark, kOut)};
+Stairwell::Passage Stairwell::leaving(float picture, float seen) {
+    constexpr float kDims = 4, kGoesOut = 16.2f, kLights = 6;  // pictures, and sixtieths of a second in which the stair gets light
+    const float next = std::max(part_of(seen, 0, kSeen), part_of(picture, kBegins, kEnds));  // whoever is in a hurry comes there as well
+    return {softly(part_of(picture, kDims, kBegins)), part_of(seen, 0, kLights) * (1 - part_of(picture, kGoesOut, kEnds)), next};
 }
 
 // Then the light of the next floor finds him, and its room opens around the door through which he comes.

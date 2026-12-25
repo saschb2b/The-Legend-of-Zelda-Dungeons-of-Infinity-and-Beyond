@@ -18,6 +18,7 @@ function NovaOver_Draw(layout) {
     over.time = current_time;
     over.step += passed;
     var part = NovaUI_Move(over.answers, oLinkDeath.ShowMenu, 10);
+    NovaTouch_Need(NovaMenuVerbs);
     if (oLinkDeath.ShowMenu) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: "Select"}], part);
 
     var scale = min(layout.world_height / 240, layout.world_width / 270);

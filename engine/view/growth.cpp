@@ -56,6 +56,7 @@ std::vector<GrassEdge> find_grass(const Walls& walls, const std::vector<Rectangl
         for (int column = 0; column < walls.width(); column++) {
             const Walls::Tile& tile = walls.tile(column, row);
             if (tile.kind != Walls::kHigh || !tile.inner) continue;
+            if (tile.dusk && std::min(walls.point(column, row).out, walls.point(column + 1, row + 1).out) < 2) continue;  // it is too dark there
             const bool south = walls.lies(column, row + 1), east = walls.lies(column + 1, row), west = walls.lies(column - 1, row);
             const bool face = south || east || west || walls.lies(column + 1, row + 1) || walls.lies(column - 1, row + 1);
             const bool north = !face && walls.kind(column, row - 1) == Walls::kLow;

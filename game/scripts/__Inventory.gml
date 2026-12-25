@@ -476,6 +476,8 @@ function Inventory_DrawItem(_BagIndex, _SlotIndex, _OffsetX = 0, _OffsetY = 0){
 
 	draw_sprite(_SprInd, _ItemIndex, DrawItemX, DrawItemY);
 
+	var _DrawAmount = false; //a bag or quiver that is not owned has no number
+
 	switch(_ItemClass){
 
 		case ItemClass.ArrowQuiver:
@@ -1073,8 +1075,6 @@ function Inventory_DeleteItemIndex(_ItemClass, _ItemIndex){
 function Inventory_Update(){
 
 	Inventory_TransferItemsToBags();
-
-	NovaInventory_Unpack(); //what an old save had too much
 
 	Inventory_Defrag();
 

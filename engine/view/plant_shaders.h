@@ -103,11 +103,20 @@ uniform float Low;       // whether one looks along the ground
 varying vec3 lamps;      // the light of all lamps,
 varying vec4 from;       // the way to most of it, and how much of the main light comes through clouds,
 varying vec3 toward;     // and that to the eye
+#ifdef CORNERS_READ
+varying float reach;     // how much of the main light nothing keeps from it
+uniform float Floor;     // the height of the one below it
+#endif
 #else
 varying vec3 shed;       // the light on it
 #endif
 void main() {
-    vec3 at = place() + Lean * high;
+    vec3 at = place();
+#ifdef FULL
+    // A tree is higher than whatever flies there.
+    float left = at.z < 26.0 ? 1.0 - 0.6 * mark_above(at.xy) : 1.0;
+#endif
+    at += Lean * high;
 #ifdef FULL
     // An eye below the crowns would see the dark inside of each as a smooth ball under its leaves. So that is flat then, and black.
     float under = shape > 1.5 && shape < 2.5 ? Low * (1.0 - smoothstep(80.0, 160.0, EyeAt.z)) : 0.0;
@@ -137,8 +146,8 @@ void main() {
 #ifdef FULL
     // Blossoms keep more of their own colours.
     vec3 family = vec3(shape > 2.5 && shape < 5.5 ? 0.5 : 0.65, 1.15, 1.0);
-    tint.rgb = toned(tint.rgb, family);
-    heart = toned(heart, family);
+    tint.rgb = toned(tint.rgb, family) * left;
+    heart = toned(heart, family) * left;
 #endif
     normal = normalize(normal + vec3(kDownwind, 0.0) * (turned * 0.35));
     float open = mix(light, 1.0, 0.24 * Night.z);  // boughs and trunks are told apart in the dark, too
@@ -151,6 +160,9 @@ void main() {
     facing = vec4(normal, open);
 #ifdef FULL
     toward = EyeAt - at;
+#ifdef CORNERS_READ
+    reach = still_at(at.xy, max(at.z - Floor, 0.0) + 14.0).x;  // as in kPlantFull
+#endif
     lamps = vec3(0.0);
     from = vec4(0.0, 0.0, 0.01, moonlight(at.xy));
     for (int i = 0; i < 8; i++) {
@@ -257,6 +269,12 @@ varying vec4 from;
 varying vec3 toward;
 uniform float Least;
 uniform vec2 Shaded;
+uniform vec4 SunFall;    // the last: how much a shadow takes of the main light
+#ifdef CORNERS_READ
+varying float reach;
+#else
+uniform float Floor;     // the height of the one below it
+#endif
 uniform float There;     // less than 1 while one tree takes the place of another (grove.h)
 void main() {
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
@@ -269,10 +287,17 @@ void main() {
     // be long light blades across the picture. The game's own camera is never so close.
     float apart = smoothstep(50.0, 200.0, length(toward));
     there *= max(smoothstep(0.16, 0.44, abs(dot(eye, normal))), apart);
-    float open = facing.w * shade, key = mix(open, 1.0, 0.2) * (1.0 - 0.75 * Shaded.x) * from.w;
+    float open = facing.w * shade, key = mix(open, 1.0, 0.2) * from.w;
+#ifndef CORNERS_READ
+    // Most of its own leaves do not count, or it would be dark on all sides but one.
+    vec3 at = EyeAt - toward;
+    float reach = still_at(at.xy, max(at.z - Floor, 0.0) + 14.0).x;
+#endif
+    sunned = 1.0 - SunFall.w * (1.0 - reach * (1.0 - Shaded.x));
+    find_sky(0.8, 1.0);
     float wet = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
-    dull = Ambient * (open * Strength.z) + Key * (max(dot(normal, KeyFrom), 0.0) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
-    shine = Key * (narrow(dot(back, KeyShine), 26.0) * key) + lamps * narrow(dot(back, way), 16.0);
+    dull = Ambient * (skyed * open * Strength.z) + Key * (by_key(normal) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
+    shine = Key * (narrow(dot(back, KeyShine), 26.0) * key * sunned) + lamps * narrow(dot(back, way), 16.0);
     if (Night.z > 0.0 && on.z < 1.5) {
         // Water stands on it: a second, small and hard light in the first one.
         shine += (Key * (narrow(dot(back, KeyShine), 240.0) * key) + lamps * narrow(dot(back, way), 160.0)) * 2.5;

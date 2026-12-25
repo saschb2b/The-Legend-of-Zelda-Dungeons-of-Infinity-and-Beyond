@@ -4,6 +4,10 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string>
+#include <utility>
+
+#include "library/time_spent.h"
 
 namespace beyond {
 
@@ -12,12 +16,13 @@ public:
     static constexpr double kFirst = 20;  // so many seconds, from the first picture on
     struct Still {
         double length = 0, at = 0;  // seconds, and when that began: so long after the first picture
+        std::string why;            // what the program did in that time (TimeSpent::text)
     };
 
-    // A picture has come to the display now, by any clock that counts seconds.
-    void shown(double now) {
+    // A picture has come to the display now, by any clock that counts seconds, and that was done since the last one.
+    void shown(double now, const TimeSpent& spent) {
         if (begin_ < 0) begin_ = now;
-        if (!is_over_ && last_ >= 0) add({now - last_, last_ - begin_});
+        if (!is_over_ && last_ >= 0) add(now - last_, last_ - begin_, spent);
         last_ = now;
         is_over_ = is_over_ || now - begin_ >= kFirst;
     }
@@ -28,11 +33,11 @@ public:
     const Still (&longest() const)[3] { return longest_; }
 
 private:
-    void add(const Still& still) {
-        Still* const shorter = std::find_if(std::begin(longest_), std::end(longest_), [&](const Still& other) { return other.length < still.length; });
+    void add(double length, double at, const TimeSpent& spent) {
+        Still* const shorter = std::find_if(std::begin(longest_), std::end(longest_), [&](const Still& other) { return other.length < length; });
         if (shorter == std::end(longest_)) return;
         std::move_backward(shorter, std::end(longest_) - 1, std::end(longest_));
-        *shorter = still;
+        *shorter = {length, at, spent.text(length)};
     }
 
     double begin_ = -1, last_ = -1;

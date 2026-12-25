@@ -1,14 +1,13 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <gameList>
   <game>
-    <path>./Zelda Dungeons of Infinity and Beyond.sh</path>
+    <path>./Dungeons of Infinity and Beyond.sh</path>
     <name>Dungeons of Infinity and Beyond</name>
-    <desc>A Zelda roguelike with a new dungeon every run. Twelve floors lead from Hyrule Castle to Agahnim's Fortress, with bosses, a village halfway down and nine heroes to choose from. The first start loads the original game from PortMaster. Select + Start exits.</desc>
+    <desc>A Zelda roguelike with a new dungeon every run. Twelve floors lead from Hyrule Castle to Agahnim's Fortress, with bosses, a village halfway down and nine heroes to choose from. The first start gets the original game by itself. Select + Start exits.</desc>
     <developer>Justin Bohemier</developer>
     <publisher>Justin Bohemier</publisher>
     <genre>Action-Adventure</genre>
     <players>1</players>
-    <hidden>false</hidden>
-    <image>./zeldadoi-beyond/cover.png</image>
+    <image>./dungeonsofinfinityandbeyond/cover.jpg</image>
   </game>
 </gameList>

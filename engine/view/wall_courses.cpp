@@ -18,6 +18,7 @@ constexpr double kSmall = 9;    // a shorter stone has a simpler net
 // Pixels of a stone's front, of its ledge and of a top that the shader spreads over them (kOnStone). What is narrow shows less of a stone.
 constexpr double kLeastFront = 6, kLedgeShown = 4, kTopShown = 19;
 constexpr int kSearch = 7;      // tiles to one that shows a tone
+constexpr int kCornerWide = 4;  // tiles from the last stone of a wall over its corner to the next two straight ones
 constexpr double kAway = 1.4, kAwayAside = 0.7;  // of its height: what stands out further is never seen from below, on a wall before us and at a side
 constexpr double kFade = 8;     // pixels before a corner in which all courses get even, so that those of both walls meet
 
@@ -66,6 +67,10 @@ void WallCourses::find_tones(CellGrid::Storey storey) {
     }
 }
 
+WallMark::Side WallCourses::side_of(Way way) {
+    return way == kSouth ? WallMark::kNorth : way == kEast ? WallMark::kWest : way == kWest ? WallMark::kEast : WallMark::kSouth;
+}
+
 // The nearest pixel of that tone. In a dark room it is as light there as here.
 WallCourses::Stone::Colour WallCourses::colour_of(const Run& run, double along, int tone) const {
     const TonePlace place = tone_place(grid_.wall_kind, run.storey == CellGrid::kLower, tone);
@@ -74,15 +79,21 @@ WallCourses::Stone::Colour WallCourses::colour_of(const Run& run, double along, 
     const bool aside = looks_aside(run);
     const int middle = whole((along - (aside ? grid_.y : grid_.x)) / kTile), foot = whole((run.line - (aside ? grid_.x : grid_.y)) / kTile);
     const int line = inward(run) > 0 ? foot + deep : foot - 1 - deep;
-    // Along the wall before anything else.
-    const auto look_at = [&](int along_it, int into, Stone::Colour& found) {
+    const auto look_at = [&](int along_it, int into, Stone::Colour& found, bool own_wall = false) {
         const int column = aside ? line + into : middle + along_it, row = aside ? middle + along_it : line + into;
         const int mark = grid_.has(column, row) ? marks[grid_.at(column, row)] - WallMark::kStraight : -1;
-        if (mark < 0 || mark % 6 != piece) return false;
+        if (mark < 0 || mark % 6 != piece || (own_wall && mark / 6 != side_of(run.way))) return false;
         found = {grid_.x + column * kTile + WallMark::across(mark / 6, place.along, place.down), grid_.y + row * kTile + WallMark::down(mark / 6, place.along, place.down)};
         return true;
     };
     Stone::Colour found{tones_[run.storey][tone].u, tones_[run.storey][tone].v};
+    // In a corner the other wall may be nearer, but a lamp may shine only on that one.
+    for (int far = 0; far <= kCornerWide; far++) {
+        for (const int side : {-far, far}) {
+            if (look_at(side, 0, found, true)) return found;
+        }
+    }
+    // Along the wall before anything else.
     for (int far = 0; far <= kSearch; far++) {
         for (const int side : {-far, far}) {
             if (look_at(side, 0, found)) return found;

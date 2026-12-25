@@ -15,9 +15,10 @@
 
 namespace beyond {
 
-// Real controllers stay out of the tests. Some would even notice that SDL asks them. To be called before SDL starts.
-inline void ignore_real_controllers() {
-    std::string ours;
+// Real controllers stay out of the tests. Some would even notice that SDL asks them. To be called before SDL starts. `others` are the numbers of
+// more devices that a test makes, like "0x045e/0x0b12,".
+inline void ignore_real_controllers(const std::string& others = {}) {
+    std::string ours = others;
     for (int product = 1; product <= 32; product++) {
         char text[20];
         SDL_snprintf(text, sizeof text, "0x1209/0x%04X,", static_cast<unsigned>(product));
@@ -84,14 +85,14 @@ inline double seconds() { return SDL_GetTicks() / 1000.0; }
 
 class Device {
 public:
-    Device(Uint16 type, int buttons, int axes, int hats, Uint16 product, const char* name) {
+    Device(Uint16 type, int buttons, int axes, int hats, Uint16 product, const char* name, Uint16 maker = 0x1209) {
         SDL_VirtualJoystickDesc shape{};
         shape.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
         shape.type = type;
         shape.nbuttons = static_cast<Uint16>(buttons);
         shape.naxes = static_cast<Uint16>(axes);
         shape.nhats = static_cast<Uint16>(hats);
-        shape.vendor_id = 0x1209;  // its first numbers are meant for tests
+        shape.vendor_id = maker;  // the first numbers of the usual one are meant for tests
         shape.product_id = product;
         shape.name = name;
         shape.userdata = this;
@@ -100,17 +101,23 @@ public:
             return 0;
         };
         joystick_ = SDL_JoystickOpen(SDL_JoystickAttachVirtualEx(&shape));
+        number_ = SDL_JoystickInstanceID(joystick_);
     }
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
     ~Device() {
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            if (SDL_JoystickGetDeviceInstanceID(i) == SDL_JoystickInstanceID(joystick_)) SDL_JoystickDetachVirtual(i);
+        for (int i = SDL_NumJoysticks() - 1; i >= 0; i--) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == number_) SDL_JoystickDetachVirtual(i);
         }
-        SDL_JoystickClose(joystick_);
+        let_go();
     }
 
     bool there() const { return joystick_ != nullptr; }
+    // Nobody has it open any more, so SDL forgets everything about it that it does not need for the list.
+    void let_go() {
+        if (joystick_) SDL_JoystickClose(joystick_);
+        joystick_ = nullptr;
+    }
     // Each change is reported on its own, as a real device does.
     void button(int number, bool down) {
         SDL_JoystickSetVirtualButton(joystick_, number, down);
@@ -129,11 +136,17 @@ public:
 
 private:
     SDL_Joystick* joystick_ = nullptr;
+    SDL_JoystickID number_ = -1;
 };
 
-inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name) {
+// The game does not see the sticks of a new controller at once (Controllers::take_up).
+inline void settle(Program& program) {
+    for (int i = 0; i < 20; i++) program.step();
+}
+
+inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name, Uint16 maker = 0x1209) {
     return std::make_unique<Device>(static_cast<Uint16>(SDL_JOYSTICK_TYPE_GAMECONTROLLER), SDL_CONTROLLER_BUTTON_MAX,
-                                    SDL_CONTROLLER_AXIS_MAX, 0, product, name);
+                                    SDL_CONTROLLER_AXIS_MAX, 0, product, name, maker);
 }
 
 #endif

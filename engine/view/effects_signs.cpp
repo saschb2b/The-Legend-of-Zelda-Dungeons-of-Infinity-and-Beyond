@@ -24,12 +24,12 @@ Particle Effects::sign_of(Particle::Shape shape, const Particle& from, float siz
 }
 
 // It begins as large as it is drawn and ends as a point.
-void Effects::add_star(const Particle& from, float size, int life, const Colour& colour, float plump, int later) {
+void Effects::add_star(const Particle& from, float size, int life, const Colour& colour, float plump, int later, float matters) {
     constexpr float kEnds = 0.25f;
     Particle star = sign_of(Particle::kStar, from, size, life, colour, later);
     star.torn = plump;
     star.grows = -size * (1 - kEnds) / static_cast<float>(life);
-    add(star);
+    add(star, matters);
 }
 
 void Effects::add_cross(const Particle& from, float size, int life, int later) {
@@ -39,7 +39,7 @@ void Effects::add_cross(const Particle& from, float size, int life, int later) {
     cross.turn = kSlanted;
     cross.torn = 0.5f;
     cross.grows = size * (1 - kBegins) / static_cast<float>(life);
-    add(cross);
+    add(cross, kTells);
 }
 
 void Effects::add_orb(const Particle& from, float size, int life, const Colour& colour, float clear, int later) {
@@ -47,7 +47,7 @@ void Effects::add_orb(const Particle& from, float size, int life, const Colour& 
     Particle orb = sign_of(Particle::kOrb, from, size, life, colour, later);
     orb.torn = clear;
     orb.grows = -size * (1 - kEnds) / static_cast<float>(life);
-    add(orb);
+    add(orb, kTells);
 }
 
 void Effects::add_burst(const Particle& from, float size, int life, const Colour& colour, float flares, int later) {
@@ -56,7 +56,7 @@ void Effects::add_burst(const Particle& from, float size, int life, const Colour
     burst.torn = flares;
     burst.turn = flares > 0 ? kSlanted : 0;
     burst.grows = size * (1 - kBegins) / static_cast<float>(life);
-    add(burst);
+    add(burst, kTells);
 }
 
 void Effects::add_hoop(const Particle& from, float size, int life, const Colour& colour, int dots, int later) {
@@ -66,7 +66,7 @@ void Effects::add_hoop(const Particle& from, float size, int life, const Colour&
     hoop.grows = size * (1 - kBegins) / static_cast<float>(life);
     hoop.fades = 0.5f;
     hoop.torn = dots > 0 ? 1.0f : 0.0f;
-    add(hoop);
+    add(hoop, kTells);
 }
 
 void Effects::add_bolts(const Particle& from, float begins, float far, float size, int life, const Colour& colour, int later) {
@@ -84,7 +84,7 @@ void Effects::add_bolts(const Particle& from, float begins, float far, float siz
         bolt.drag = kDrag;
         bolt.turn = way;
         bolt.fades = 0.4f;
-        add(bolt);
+        add(bolt, kTells);
     }
 }
 
@@ -100,7 +100,7 @@ void Effects::add_puff(const Particle& from, float size, int life, const Colour&
     puff.torn = breaks;
     puff.fades = 0.25f;
     puff.colour = puff.last = colour;
-    add(puff);
+    add(puff, kTells);
 }
 
 void Effects::part_cloud(const Particle& from, float size, int later) {
@@ -142,7 +142,7 @@ void Effects::fan_out(const Particle& foot, const Particle& lump, int count, flo
         one.turn = between(0, kRound);
         one.life = static_cast<int>(between(20, 34));
         one.fades = 0.25f;
-        add(one);
+        add(one, kTells);
     }
 }
 

@@ -112,16 +112,6 @@ void add_drop_flask(Modeller& to, const Vector& foot, double high) {
     to.ball({foot.x + 0.4, foot.y + 1.9, foot.z + high * 0.36}, {1.2, 0.7, high * 0.24}, light);
     if (to.is_fine()) to.ball({foot.x - 0.7, foot.y + 2.3, foot.z + high * 0.4}, {0.5, 0.3, high * 0.12}, painted(Box::kLinen, Matter::kGlass, 1.1));
 }
-// A round jug of copper clay that one lifts by a ring
-void add_ring_jug(Modeller& to, const Vector& foot, double size) {
-    const Paint clay = painted(Box::kSpice, Matter::kGlaze, 1.05, 0.7), rose = painted(Box::kRose, Matter::kGlaze, 1), shine = painted(Box::kPaper, Matter::kGlaze, 1.05);
-    add_half(to, foot, {{size * 0.5, 0}, {size * 0.94, size * 0.6}, {size, size * 1.1}, {size * 0.7, size * 1.7}, {size * 0.34, size * 1.95}, {size * 0.3, size * 2.2}}, clay);
-    Modeller front = to.upright({foot.x, foot.y + 0.4, foot.z + size * 2.9});
-    front.cord(oval({0, 0}, size * 0.56, size * 0.72, to.is_fine() ? 12 : 8), 0, size * 0.27, rose);
-    to.ball({foot.x - size * 0.2, foot.y + size * 0.82, foot.z + size * 1.2}, {size * 0.24, size * 0.16, size * 0.26}, shine);
-    if (to.is_fine()) to.ball({foot.x, foot.y + 0.7, foot.z + size * 2.3}, {size * 0.2, size * 0.16, size * 0.18}, shine);
-}
-
 // Books in wine red, paper and copper, side by side as the drawings have them. No two are as high, one or two are missing, and some lean.
 void add_books(Modeller& to, double left, double right, double front, double z, double high, int seed) {
     const Paint wine = painted(Box::kWine, Matter::kCloth, 1.08, 0.8), paper = painted(Box::kPaper, Matter::kCloth, 0.95, 0.8), copper = painted(Box::kSpice, Matter::kCloth, 1.1, 0.8);
@@ -463,26 +453,13 @@ void add_half(Modeller& to, const Vector& foot, std::initializer_list<Modeller::
         return Vector{foot.x + std::cos(angle) * ring.radius, foot.y + std::sin(angle) * ring.radius * 0.9, foot.z + ring.z};
     });
 }
-void add_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour colour, bool has_handle) {
-    const Paint clay = painted(colour, Matter::kGlaze, 0.9, 0.6);
-    const double one = size / 10;
-    if (has_handle && to.is_fine()) {
-        to.rod({{{foot.x + 2.2 * one, foot.y, foot.z + 8.2 * one}, 0.5 * one}, {{foot.x + 4.2 * one, foot.y + 0.2, foot.z + 6.8 * one}, 0.55 * one}, {{foot.x + 3 * one, foot.y + 0.3, foot.z + 3.4 * one}, 0.5 * one}}, clay);
-    }
-    add_half(to, foot, {{1.9 * one, 0}, {3.1 * one, 2.6 * one}, {2.9 * one, 5 * one}, {1.7 * one, 7.4 * one}, {2.2 * one, 9.4 * one}}, clay);
-    to.plate(oval({foot.x, foot.y}, 2.2 * one, 2 * one, to.is_fine() ? 10 : 6), {foot.x, foot.y}, foot.z + 9 * one, foot.z + 9.5 * one, 0.2, clay);
-    to.plate(oval({foot.x, foot.y}, 1.5 * one, 1.3 * one, to.is_fine() ? 8 : 6), {foot.x, foot.y}, foot.z + 9.4 * one, foot.z + 9.56 * one, 0.05, painted(Box::kBlack, Matter::kClay));
-}
-void add_bottle(Modeller& to, const Vector& foot, double size, PaintBox::Colour colour) {
-    const double one = size / 10;
-    add_half(to, foot, {{2.3 * one, 0}, {2.5 * one, 1.4 * one}, {2.4 * one, 4.6 * one}, {1.0 * one, 6.6 * one}, {0.9 * one, 8.4 * one}}, painted(colour, Matter::kGlass, 1, 0.8));
-    add_half(to, {foot.x, foot.y, foot.z + 8.2 * one}, {{1.1 * one, 0}, {1.0 * one, 1.8 * one}, {0.01, 1.9 * one}}, painted(Box::kSpice, Matter::kWood, 1.1));
-}
-void add_bowl(Modeller& to, const Vector& foot, double radius, PaintBox::Colour colour) {
-    const Paint clay = painted(colour, Matter::kGlaze, 0.9, 0.55);
-    add_half(to, foot, {{radius * 0.5, 0}, {radius * 0.9, radius * 0.7}, {radius, radius * 1.3}}, clay);
-    to.plate(oval({foot.x, foot.y}, radius, radius * 0.9, to.is_fine() ? 12 : 6), {foot.x, foot.y}, foot.z + radius * 1.2, foot.z + radius * 1.35, 0.1, clay);
-    to.plate(oval({foot.x, foot.y}, radius * 0.72, radius * 0.62, to.is_fine() ? 10 : 6), {foot.x, foot.y}, foot.z + radius * 1.3, foot.z + radius * 1.4, 0.05, painted(Box::kBlack, Matter::kClay, 1.2));
+void add_ring_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour ring) {
+    const Paint clay = painted(Box::kSpice, Matter::kGlaze, 1.05, 0.7), handle = painted(ring, Matter::kGlaze, 1), shine = painted(Box::kPaper, Matter::kGlaze, 1.05);
+    add_half(to, foot, {{size * 0.5, 0}, {size * 0.94, size * 0.6}, {size, size * 1.1}, {size * 0.7, size * 1.7}, {size * 0.34, size * 1.95}, {size * 0.3, size * 2.2}}, clay);
+    Modeller front = to.upright({foot.x, foot.y + 0.4, foot.z + size * 2.9});
+    front.cord(oval({0, 0}, size * 0.56, size * 0.72, to.is_fine() ? 12 : 8), 0, size * 0.27, handle);
+    to.ball({foot.x - size * 0.2, foot.y + size * 0.82, foot.z + size * 1.2}, {size * 0.24, size * 0.16, size * 0.26}, shine);
+    if (to.is_fine()) to.ball({foot.x, foot.y + 0.7, foot.z + size * 2.3}, {size * 0.2, size * 0.16, size * 0.18}, shine);
 }
 
 const VillageBody* find_shelf(int column, int row) {

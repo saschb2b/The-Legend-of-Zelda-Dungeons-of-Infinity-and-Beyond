@@ -47,8 +47,12 @@ public:
     // The game makes the next floor within one step, after the last picture of the hero going down. On a small handheld that takes up to 0.7 s, in
     // which the picture before it stands still, and such a device leaves out up to three of four pictures. So the last ones are all black.
     static constexpr float kLastPicture = 21, kPicturesInStep = 0.2f;
-    static Passage leaving(float picture);  // by the hero's pictures on the way down
-    static Passage arriving(float since);   // by the steps since the next floor is there
+    // From the one of these pictures to the other one sees him on the stair. That are 47 steps, in which nobody sees much of it. So the view lingers
+    // there (linger.h), and he goes on walking.
+    static constexpr float kBegins = 10.5f, kEnds = 19.9f;
+    static constexpr int kSeen = 90, kLingers = kSeen - 47;  // sixtieths of a second
+    static Passage leaving(float picture, float seen);  // by the hero's pictures on the way down, and by how long one sees him on the stair
+    static Passage arriving(float since);               // by the steps since the next floor is there
 
 private:
     void build();

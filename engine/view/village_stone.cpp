@@ -173,102 +173,8 @@ void add_ball_post(Modeller& to, int) {
     to.ball({7.2, 23.2, 28.6}, {2.3, 2.2, 1.6}, pale);
 }
 
-// Two of these carry the lintel over the way to the square.
-void add_gate_post(Modeller& to, int seed) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kPaleStone), hollow = stone(Box::kDarkStone, 0.6, 0.9);
-    lay_ring(to, {16, 18, 0.80, 15.8, 6, 0, 5, 12, 0.2}, damp(Box::kStone), seed);
-    to.turned(16, 18, {{13.6, 3.6}, {14, 5.4}, {13.2, 7.4}, {11, 8.4}, {9.4, 9.4}}, dark, 0.80);
-    // Its shaft with flutes
-    to.turned(16, 18, {{8.6, 9}, {8.8, 18}, {9.4, 27}}, hollow, 0.80);
-    for (int i = 0; i <= 8; i++) {
-        const double angle = kPi * i / 8, x = 16 + std::cos(angle) * 8.8, y = 18 + std::sin(angle) * 8.8 * 0.8;
-        to.rod({{{x, y, 9}, 1.45}, {{x, y, 18}, 1.45}, {{16 + (x - 16) * 1.06, 18 + (y - 18) * 1.06, 27}, 1.45}}, body);
-    }
-    to.turned(16, 18, {{10.4, 26}, {13, 27.4}, {13.8, 29.6}, {13, 31.8}, {10.4, 33}}, body, 0.80);
-    to.turned(16, 18, {{9.6, 32}, {9.8, 36}, {12.4, 41}, {14.6, 44}, {14.6, 45}}, dark, 0.80);
-    for (int i = 0; i <= 6; i++) {
-        const double angle = kPi * i / 6, x = std::cos(angle), y = std::sin(angle) * 0.8;
-        to.rod({{{16 + x * 10, 18 + y * 10, 34}, 1.1}, {{16 + x * 12.4, 18 + y * 12.4, 39}, 1.9}, {{16 + x * 15, 18 + y * 15, 43.6}, 1.2}}, pale);
-    }
-}
-
-// The lintel, of three old blocks. Its picture is the left half of it, and the room has the mirrored one beside that.
-void add_lintel(Modeller& to, int) {
-    // Many hands have made it smooth, so it is the lightest stone of the village, and no vein runs over its fields.
-    const auto smooth = [](PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kBone, light); };
-    const Paint body = stone(Box::kStone), light = smooth(Box::kLightStone, 0.86), pale = smooth(Box::kPaleStone), dark = stone(Box::kDarkStone), hollow = stone(Box::kHollow, 1, 0.9);
-    constexpr double kFoot = 56, kLow = 44.6;  // the foot of the columns, and how high they are
-    to.tapered({1.6, kFoot - 26, 94.4, kFoot - 3, kLow}, {2.6, kFoot - 25, 93.4, kFoot - 4, kLow + 4.4}, 1, dark);
-    const auto block = [&](double left, double right, double back, double front, double high) {
-        to.block({left, kFoot + back, kLow + 4}, {right, kFoot + front, kLow + high}, 2.4, pale);
-        // A field on it that is worn hollow in a broad light edge
-        to.block({left + 4, kFoot + back + 4, kLow + high - 0.4}, {right - 4, kFoot + front - 3.6, kLow + high + 0.4}, 0.4, light);
-    };
-    // Each of the outer ones has a crest of three lobes behind.
-    for (const double middle : {17.0, 79.0}) {
-        for (const double side : {-1.0, 1.0, 0.0}) to.ball({middle + side * 6.4, kFoot - 25.4, kLow + 15}, {4.4, 1.9, side == 0 ? 4.4 : 3.2}, pale);
-        to.rod({{{middle - 3.4, kFoot - 23.4, kLow + 16.4}, 0.5}, {{middle + 3.4, kFoot - 23.4, kLow + 16.4}, 0.5}}, body);
-    }
-    block(0.4, 33.4, -26, -2, 15.4);
-    block(62.8, 95.6, -26, -2, 14.8);
-    block(32, 64.2, -28, -1, 17.6);
-    Modeller front = to.upright({0, kFoot - 2, kLow});
-    for (const double x : {8.0, 17.0, 26.0, 70.0, 79.0, 88.0}) {
-        front.ball({x, -9.6, 0}, {2.5, 2.7, 1.1}, dark);
-        front.ball({x, -9.6, 0.7}, {1.3, 1.4, 0.7}, pale);
-    }
-    front.plate(rounded(38, -14.4, 58.2, -6.6, 2), {48, -10.4}, 0.6, 1.8, 0.6, dark);
-    front.ball({48.1, -10.4, 1.6}, {3, 2.8, 1.2}, pale);
-    for (const double side : {-1.0, 1.0}) front.rod({{{48.1 + side * 4, -10.4, 1.8}, 0.7}, {{48.1 + side * 6, -12, 1.8}, 0.8}, {{48.1 + side * 8, -10, 1.8}, 0.5}}, body);
-    front.rod({{{30, -14.6, 0.1}, 0.4}, {{28.6, -11, 0.1}, 0.35}, {{29.6, -8.4, 0.1}, 0.3}, {{28.4, -5, 0.1}, 0.25}}, hollow);
-}
-
-// A cock of old copper that turns over its pedestal
-void add_weathercock(Modeller& to, int) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), pale = stone(Box::kPaleStone), light = stone(Box::kLightStone);
-    const Paint red = painted(Box::kRust, Matter::kIron), rust = painted(Box::kRust, Matter::kIron, 0.8), copper = painted(Box::kCopper, Matter::kIron);
-    const Paint rose = painted(Box::kRose, Matter::kIron), iron = painted(Box::kSoot, Matter::kIron, 1, 0.9);
-    to.tapered({0.6, 33.4, 31.4, 55.6, 0}, {1.8, 34.4, 30.2, 54.4, 3.6}, 1.1, dark);
-    to.tapered({3.4, 35.6, 28.6, 53, 3.4}, {4.2, 36.4, 27.8, 52.4, 13.6}, 1.4, dark);
-    Modeller front = to.upright({0, 52.6, 0});
-    for (int i = 0; i < 5; i++) front.block({6.5 + i * 4, -11.8, -0.3}, {9.5 + i * 4, -9.4, 0.9}, 0.6, body);
-    front.block({6, -7.6, -0.4}, {26, -6.2, 0.6}, 0.5, body);
-    for (const double x : {4.4, 27.6}) to.turned(x, 52, {{2.8, 3.2}, {2.2, 5.4}, {1.8, 9}, {2.4, 12.6}, {2.8, 13.8}}, body);
-    to.block({1.6, 34, 13.4}, {30.4, 54.8, 17}, 1.5, light);
-    to.block({5, 36.8, 16.8}, {27, 52, 18}, 1.1, pale);
-    to.turned(16, 44.4, {{9.4, 17.8}, {9.2, 18.2}, {0.01, 18.3}}, body, 0.72);
-    to.turned(16, 44, {{7.6, 17.6}, {7.8, 19.2}, {6.4, 20.4}, {5, 20.6}, {4.4, 23}, {2.4, 24.4}, {1.4, 24.6}}, dark, 0.8);
-    to.rod({{{16, 44, 23}, 1.15}, {{16, 44, 40}, 0.9}}, iron);
-    for (const double side : {-1.0, 1.0}) {
-        to.rod({{{16, 44, 31}, 0.45}, {{16 + side * 7.6, 44, 31}, 0.45}}, iron);
-        to.ball({16 + side * 8.2, 44, 31}, {1.3, 1.3, 1.3}, copper);
-    }
-    to.ball({16, 44, 31}, {1.7, 1.7, 1.7}, rose);
-    // It looks to the west.
-    Modeller bird = to.leaning({16, 44, 40}, 0.34);
-    constexpr struct {
-        Dot from, over, end;
-        double thick;
-        bool light;
-    } kTail[] = {{{1, -11}, {3.4, -17}, {7.4, -20.4}, 1.6, true}, {{1.6, -10}, {5, -15}, {9, -16.4}, 1.6, false}, {{2, -9}, {5.6, -11.8}, {9.4, -11.6}, 1.5, true}, {{1.6, -7.6}, {4.8, -8.2}, {8, -6.6}, 1.3, false}};
-    for (const auto& feather : kTail) {
-        bird.rod({{{feather.from.x, feather.from.y, 0}, feather.thick}, {{feather.over.x, feather.over.y, 0.2}, feather.thick}, {{feather.end.x, feather.end.y, 0}, 0.5}}, feather.light ? copper : red);
-    }
-    const Outline shape = softened({{-10.6, -12.6}, {-8.6, -16.4}, {-5, -16.6}, {-2.6, -12.8}, {2, -13}, {4, -10.4}, {1.4, -5.6}, {-3, -2.8}, {-7, -4.4}, {-10, -8.4}}, 2);
-    bird.plate(shape, {-4, -9.4}, -1.4, 1.4, 1.2, red, 1.2);
-    bird.rod({{{-4.6, -10.6, 2}, 1.1}, {{-1.4, -8.6, 2.6}, 1.9}, {{3, -9.6, 1.8}, 0.6}}, copper);
-    bird.rod({{{-4.2, -8.4, 2}, 0.9}, {{-1.4, -6.6, 2.4}, 1.4}, {{2.2, -7.2, 1.6}, 0.5}}, rust);
-    bird.ball({-8.8, -16, 0}, {3.2, 3, 2.1}, red);
-    for (const Dot& at : {Dot{-10.8, -18.6}, {-8.8, -19.6}, {-6.6, -18.8}}) bird.ball({at.x, at.y, 0}, {1.2, 1.5, 0.9}, copper);
-    bird.rod({{{-11, -15.8, 0}, 1.1}, {{-14.4, -14.4, 0}, 0.25}}, copper);
-    bird.ball({-11, -12.6, 0.2}, {1, 1.7, 0.9}, rose);
-    bird.ball({-9.6, -16.4, 1.7}, {0.8, 0.8, 0.6}, rose);
-    bird.rod({{{-1, -3.4, 0}, 0.9}, {{0, 0.4, 0}, 0.9}}, copper);
-}
-
 constexpr VillageBody kBodies[] = {{36, 87, add_idol, 16, 36, 19, 13, true}, {46, 85, add_grave, 16, 27, 17, 8, false}, {48, 89, add_kerbstone, 8, 12.5, 9, 5.5, false},
-                                   {34, 89, add_ball_post, 8, 25, 10, 9.5, false}, {30, 89, add_gate_post, 16, 20, 19, 14, true}, {30, 86, add_lintel, 0, 0, 0, 0, false},
-                                   {40, 86, add_weathercock, 16, 46, 18, 13, false}};
+                                   {34, 89, add_ball_post, 8, 25, 10, 9.5, false}};
 
 }  // namespace
 
@@ -280,7 +186,7 @@ const VillageBody* find_stone_body(int column, int row) {
 }
 
 const VillageBody* find_village_body(int column, int row) {
-    for (const auto find : {find_stone_body, find_wooden_body, find_table, find_bed, find_shelf, find_stove, find_heavy}) {
+    for (const auto find : {find_stone_body, find_square_body, find_wooden_body, find_table, find_bed, find_shelf, find_stove, find_heavy}) {
         if (const VillageBody* const body = find(column, row)) return body;
     }
     return nullptr;

@@ -94,6 +94,23 @@ void check_ways() {
     check(near(floor->begin, 1.0 / 60), "and it did not begin again");
 }
 
+// What the program did in the two long times that a place is known for.
+void check_reasons() {
+    Player player;
+    player.see("Title", 1, 1.0 / 60, false);
+    TimeSpent spent;
+    spent.add(TimeSpent::kSteps, 0.3);
+    player.pace.show("The forest", true);
+    player.pace.shown(player.now += 0.3, spent);
+    spent.clear();
+    spent.add(TimeSpent::kDrawing, 0.1);
+    player.pace.show("The forest", true);
+    player.pace.shown(player.now += 0.1, spent);
+    player.see("The forest", 1, 1.0 / 60);
+    const Pace::Place* const forest = find(player.pace, "The forest");
+    check_same(forest->why_begin + ", " + forest->why_slowest, "steps 300, drawing 100", "why it began late, and why a picture was slow");
+}
+
 // A place that is seen for less than ten seconds has a speed as well.
 void check_short() {
     Player player;
@@ -111,6 +128,7 @@ int main() {
     check_speed();
     check_pages();
     check_ways();
+    check_reasons();
     check_short();
     return result();
 }

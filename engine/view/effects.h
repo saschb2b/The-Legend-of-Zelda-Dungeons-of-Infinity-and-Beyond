@@ -60,6 +60,8 @@ private:
         bool rests = false;      // that picture is a part of the floor's
         bool wades = false;      // it is in water
         bool armed = false;      // and wears metal
+        bool flies = false;      // an enemy over the floor,
+        Rectangle drawn;         // and what its picture covers in the flat one
         Instance* instance = nullptr;    // only while it is looked at
         double x = 0, y = 0;     // of its middle on the floor or on a wall
         double z = 0;
@@ -96,6 +98,7 @@ private:
     };
 
     static constexpr float kBehind = -8;  // rows: whatever stands there is in front of it
+    static constexpr float kTells = Particles::kTells;  // for what stands in place of the game's own picture
 
     // --- For all kinds -----------------------------------------------------------------------------------------------
     Sight& find_sight(Instance& instance);
@@ -137,8 +140,8 @@ private:
     void add_stain(const Particle& from, float size, int life, const Colour& colour, float strength, float matters = 1);
     void add_soot(const Particle& from, float size, int life, float strength = 0.62f) { add_stain(from, size, life, {0.075f, 0.055f, 0.06f}, strength); }
     // Bits of something hard that jump about and lie there for a moment.
-    void add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour);
-    void add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig = false);
+    void add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour, float matters = 1);
+    void add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig = false, float matters = 1);
     void add_cloud(const Particle& from, float size, int count, const Colour& light, const Colour& dark, float strength);
     void add_motes(const Particle& from, int count, float far, const Colour& colour);
     // Of something thin and hard that was so wide to each side: plates like those of a pot, and long splinters.
@@ -158,7 +161,7 @@ private:
     // --- Signs (effects_signs.cpp) -----------------------------------------------------------------------------------
     // What the game draws where magic works or something hits, in its form, size and colours. `later`: so many steps from now.
     static Particle sign_of(Particle::Shape shape, const Particle& from, float size, int life, const Colour& colour, int later = 0);
-    void add_star(const Particle& from, float size, int life, const Colour& colour, float plump = 0, int later = 0);
+    void add_star(const Particle& from, float size, int life, const Colour& colour, float plump = 0, int later = 0, float matters = kTells);
     void add_cross(const Particle& from, float size, int life, int later = 0);  // slanted and red-hot: something met something hard
     void add_orb(const Particle& from, float size, int life, const Colour& colour, float clear = 0, int later = 0);
     void add_burst(const Particle& from, float size, int life, const Colour& colour, float flares = 0, int later = 0);
@@ -235,7 +238,10 @@ private:
     void add_smoke(const Particle& from, float size, const Colour& colour, float strength);
 
     // --- Enemies (effects_enemies.cpp) -------------------------------------------------------------------------------
+    enum Fate { kAny, kIsFrozen = 15, kIsOnFire = 16 };  // EnemyState
     bool watch_enemy(Sight& sight);
+    // Whatever the game draws over the picture of somebody who flies is as high over the floor as he is. `place` stays as it is if nobody does.
+    void lift(const Sight& effect, double x, double y, Particle& place, Fate fate) const;
     bool strike(const Sight& sight);
     void show_blow(const Sight& sight, float& age);
     bool watch_defeat(Sight& sight);

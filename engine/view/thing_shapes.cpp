@@ -8,7 +8,9 @@
 #include "view/arcade_machines.h"
 #include "view/arcade_shapes.h"
 #include "view/built_shapes.h"
+#include "view/mine_carts.h"
 #include "view/snow_globes.h"
+#include "view/still_things.h"
 
 namespace beyond {
 
@@ -239,6 +241,25 @@ void add_plate(ShapeMaker& make) {
         make.add_foot(kX + side * (kWide + kBeside), kY, kDark, kDeep + kDark, false);
         make.add_foot(kX, kY + side * (kDeep + kBeside), kWide + kDark, kDark, false);
     }
+}
+
+// The knob of a switch, which lies on such a plate and hides its dome: copper with a golden rim, on a dark red foot in a black slot. Under somebody's
+// feet it goes down until hardly more than the rim is left. Each part has the colour of one pixel of its picture.
+void add_knob(ShapeMaker& make, int frame) {
+    constexpr double kX = 8, kY = -7.5, kWide = 4.4, kSlot = 5.3, kInSlot = 0.5;
+    constexpr Matter::Kind kPolished = Matter::kClay;  // as the pots beside it: copper would mirror the dark above it
+    const bool is_down = frame > 0;
+    const double high = is_down ? 1.2 : 2.9;
+    const Window front = {7.2, 10.2, 7.8, 10.8}, copper = {7.2, 6.2, 7.8, 6.8};
+    const Window red = is_down ? Window{5.2, 4.2, 5.8, 4.8} : front, gold = is_down ? front : Window{7.2, 3.2, 7.8, 3.8};
+    const Level levels[] = {
+        {kSlot, 0, 0.30, kSoft, red}, {kSlot - 0.3, kInSlot, 0.15, kSharp, red}, {kWide, kInSlot, 0.10, kSharp, red},
+        {kWide, kInSlot, 0.55, kSoft, red}, {kWide, high - 0.6, 1, kSharp, red},
+        {kWide, high - 0.6, 1, kSoft, gold}, {kWide - 0.3, high - 0.1, 1, kSoft, gold}, {kWide - 0.9, high, 1, kSharp, gold},
+        {kWide - 0.9, high, 1, kSoft, copper}, {0, high + 0.1, 1, kSoft, copper},
+    };
+    make.turn(levels, kPolished, kX, kY);
+    make.add_foot(kX, kY, kSlot + 0.4, kSlot + 0.4, true);
 }
 
 // A square body of steel with a light plate on its top. As in its picture thin spikes run from this plate to all sides and over the edges of the body,
@@ -530,6 +551,8 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
     if (is_arcade_furniture(shape)) return add_arcade_furniture(shape, place, is_fine, to);
     if (shape == ThingShape::kArcadePorch) return add_arcade_porch(place, is_fine, to);
     if (is_snow_globe(shape)) return add_snow_globe(shape, place, is_fine, to);
+    if (is_still_thing(shape)) return add_still_thing(shape, place, frame, is_fine, to);
+    if (is_mine_cart(shape)) return add_mine_cart(shape, place, MineCart::of(frame), is_fine, to);
     ShapeMaker make(place, detail, to);
     switch (shape) {
         default:
@@ -541,15 +564,12 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kSkull: add_skull(make); break;
         case ThingShape::kBlock: add_block(make); break;
         case ThingShape::kPlate: add_plate(make); break;
+        case ThingShape::kKnob: add_knob(make, frame); break;
         case ThingShape::kSpikes: add_spikes(make); break;
         case ThingShape::kTorch: add_torch(make); break;
         case ThingShape::kSwitch: add_switch(make); break;
         case ThingShape::kOrb: add_orb(make); break;
         case ThingShape::kEye: add_eye(make); break;
-        case ThingShape::kCartAlong: add_cart_along(make, false); break;
-        case ThingShape::kCartAlongShaken: add_cart_along(make, true); break;
-        case ThingShape::kCartAcross: add_cart_across(make, false); break;
-        case ThingShape::kCartAcrossShaken: add_cart_across(make, true); break;
         case ThingShape::kTent: add_tent(make); break;
         case ThingShape::kFirewood: add_firewood(make); break;
         case ThingShape::kSign: add_sign(make); break;

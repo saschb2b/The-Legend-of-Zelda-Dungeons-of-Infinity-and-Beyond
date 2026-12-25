@@ -3,6 +3,8 @@
 #include <vector>
 
 #include "app/options.h"
+#include "system/platform.h"
+#include "system/real_files.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -68,7 +70,9 @@ void check_right() {
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
     check(read({"--every", "3", "--fast", "game"}, options, error) && options.every == 3, "a slow device: " + error);
-    check(read({"--fast", "game"}, options, error) && options.counted(), "fast");
+    check(read({"--pixels", "1", "game"}, options, error) && options.pixels == 1 && !options.counted(), "a scene with few pixels: " + error);
+    check(read({"--fast", "game"}, options, error) && options.counted() && options.pixels == 0 && !options.impatient, "fast");
+    check(read({"--impatient", "game"}, options, error) && options.impatient && !options.counted(), "impatient: " + error);
     check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted(), "mute");
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
 }
@@ -82,7 +86,7 @@ void check_wrong() {
         {{"--data", "d", "game"}, "game"}, {{"--from", "http://example.org/a", "game"}, "https"}, {{"--data", ""}, "--data"}, {{"one", "two"}, "two"}, {{"--nonsense", "game"}, "--nonsense"}, {{"-h", "game"}, "-h"}, {{"game", "--saves"}, "--saves"},
         {{"--saves", "", "game"}, "--saves"}, {{"--screen", "1280", "game"}, "1280x960"}, {{"--screen", "0x5", "game"}, "0x5"},
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
-        {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"}, {{"--every", "0", "game"}, "--every"},
+        {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"}, {{"--every", "0", "game"}, "--every"}, {{"--pixels", "5", "game"}, "--pixels"},
         {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
@@ -103,10 +107,26 @@ void check_wrong() {
     }
 }
 
+// Where a program gets no arguments.
+void check_file() {
+    const std::string path = "app_options.tmp", text = "BEYOND_TEST=a=b\r\nBEYOND_NOTHING=\n  --seed 7\n--steps\t60\r\n\n--set oLink.x=5@2 --input 1:0:2,5:1:6";
+    std::string error;
+    Options options;
+    check(read_options_file("app_options_nowhere.tmp", options, error) && !options.seeded, "no file");
+    check(write_file(path, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), "write one");
+    check(read_options_file(path, options, error) && options.seed == 7 && options.steps == 60 && options.input.size() == 2, "its words: " + error);
+    check(environment("BEYOND_TEST") == "a=b" && environment("BEYOND_NOTHING").empty() && options.changes.size() == 1 && options.folder.empty(),
+          "variables stand before them, as in a shell");
+    check(write_file(path, {reinterpret_cast<const uint8_t*>("--nonsense"), 10}, error), "write another one");
+    check(!read_options_file(path, options, error) && error.find("--nonsense") != std::string::npos, "it is as strict as the command line: " + error);
+    remove_file(path);
+}
+
 }  // namespace
 
 int main() {
     check_right();
     check_wrong();
+    check_file();
     return result();
 }

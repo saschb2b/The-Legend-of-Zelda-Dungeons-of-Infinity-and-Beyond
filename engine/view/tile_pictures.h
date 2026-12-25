@@ -22,6 +22,7 @@ public:
     // Lays a tile over a picture with a row of pixels every `stride`. Red is in the lowest byte. A pixel that is not there hides nothing. `hands`
     // gets the hand of every pixel that it shows, if it has one (skin_hands.h), and `maps` which map it comes from.
     void lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, uint8_t* hands, uint8_t* maps, size_t stride) const;
+    bool has(uint32_t tile, int x, int y) const;  // whether it hides what lies below this pixel of it
     bool moves(uint32_t tile) const { return moving_[tile & kTileNumber]; }
 
 private:

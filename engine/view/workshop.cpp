@@ -21,10 +21,12 @@ constexpr double kMilliseconds = 1000;
 constexpr double kPart = 0.004;
 }  // namespace
 
-void Workshop::begin(double x, double y, bool are_hidden, int passed) {
+void Workshop::begin(double x, double y, bool are_hidden, const Lighting& lighting, int passed) {
     if (measures_) begun_picture_ = Stopwatch::now();
     rooms_.update(x, y, !measures_ ? RoomModels::Sure::kComplete : are_hidden ? RoomModels::Sure::kNoRoom : RoomModels::Sure::kPresent, passed);
+    shades_.look_at_rooms(lighting, passed);
     skins_.look_at_rooms();
+    if (measures_) spent_ = Stopwatch::now() - begun_picture_;
 }
 
 // --- What there is to do ---------------------------------------------------------------------------------------------
@@ -33,6 +35,7 @@ Workshop::Need Workshop::need_of(const Wanted& wanted) const {
     const RoomModel* const room = rooms_.find_ready(wanted.index);
     if (!room || room->is_old) return kModel;
     if (plants_.lacks(room->props.plants)) return kPlants;
+    if (shades_.needs(*room)) return kShade;
     if (room->work) return room->work->paints() ? kFloor : kPlan;
     const Skins::Need need = skins_.need_of(*room, wanted.is_near);
     return need == Skins::Need::kSkin ? kSkin : need == Skins::Need::kBetter ? kBetterSkin : kNothing;
@@ -44,13 +47,14 @@ void Workshop::look_ahead() {
     constexpr size_t kNear = 4;  // rooms
     const Level& level = rooms_.level();
     const int floor = level.floor(), here = level.here(), next = level.next();
-    const bool is_other_room = floor != floor_ || here != here_, is_changed = rooms_.changes() != changes_ || rooms_.version() != version_ || rooms_.olds() != olds_;
+    const bool is_other_room = floor != floor_ || here != here_;
+    const bool is_changed = rooms_.changes() != changes_ || rooms_.version() != version_ || rooms_.olds() != olds_ || shades_.falls() != falls_;
     if (!is_other_room && next == next_ && !is_changed && (is_done_ || ++pictures_ < kPace)) return;
     // One who comes through a door has seen the room before.
     if (is_other_room && (floor != floor_ || here != next_)) arrives_ = true;
     if (floor != floor_ && floor_ >= 0) tell_floor();
     if (is_other_room || !(rooms_.doors() == doors_)) ways_ = level.ways(), doors_ = rooms_.doors();
-    floor_ = floor, here_ = here, next_ = next, changes_ = rooms_.changes(), version_ = rooms_.version(), olds_ = rooms_.olds();
+    floor_ = floor, here_ = here, next_ = next, changes_ = rooms_.changes(), version_ = rooms_.version(), olds_ = rooms_.olds(), falls_ = shades_.falls();
     pictures_ = 0;
     is_done_ = false;
 
@@ -79,7 +83,7 @@ void Workshop::look_ahead() {
     skins_.set_order(std::move(order));
 }
 
-size_t Workshop::bytes_of(const RoomModel& room) const { return room.bytes() + skins_.bytes_of(room); }
+size_t Workshop::bytes_of(const RoomModel& room) const { return room.bytes() + shades_.bytes_of(room) + skins_.bytes_of(room); }
 
 Workshop::Kept Workshop::kept() const {
     Kept all = {static_cast<int>(rooms_.waiting().size()), 0};
@@ -118,7 +122,7 @@ void Workshop::keep_what_fits(size_t seen) {
 int Workshop::rank_of(const Wanted& room) {
     if (room.need == kNothing) return kRanks;
     if (room.need == kBetterSkin) return room.is_seen ? 4 : 5;
-    return (room.need <= kPlants ? 0 : 1) + (room.is_seen ? 0 : 2);
+    return (room.need <= kShade ? 0 : 1) + (room.is_seen ? 0 : 2);
 }
 
 Workshop::Wanted* Workshop::choose() {
@@ -138,7 +142,7 @@ double Workshop::time_for(const Wanted& next, Sight sight) const {
     constexpr double kClose = 64;                        // pixels, about a second
     if (sight == Sight::kNothing) return spare_.left(kDoor);
     if (is_missing(next) && arrives_ && next.need <= kFloor && sight == Sight::kRooms) return kArrival - steps_ - (Stopwatch::now() - begun_picture_);
-    if (is_missing(next) && !has_model(next.index)) return spare_.left(kDoor);
+    if (is_missing(next) && (!has_model(next.index) || (next.need == kShade && !shades_.has(*rooms_.find_ready(next.index))))) return spare_.left(kDoor);
     const double left = spare_.left(SpareTime::kPicture);
     const bool is_urgent = is_missing(next) || sight == Sight::kPage || (next.need != kBetterSkin && next.far < kClose);
     return is_urgent && left < kPlenty ? spare_.left(2 * SpareTime::kPicture) : std::min(left, kEnough);
@@ -170,7 +174,7 @@ void Workshop::work(const Rectangle& seen, Sight sight) {
         paces_[need].add(took, seconds);
         note(*next, need, is_new, seconds);
     }
-    spent_ = now() - begun;
+    spent_ += now() - begun;
     longest_ = std::max(longest_, spent_);
     if (sight == Sight::kRooms) arrives_ = false;
 }
@@ -187,6 +191,7 @@ float Workshop::least_of(const Wanted& room) {
     switch (room.need) {
         case kModel: return rooms_.building_takes(room.index);
         case kPlants: return kPlantTakes;
+        case kShade: return ShadeMaps::next_takes(*rooms_.find_ready(room.index));
         case kPlan: return kPlans;
         case kFloor: return GroundWork::takes(kFewestTexels);
         default: return skins_.next_takes(*rooms_.find_ready(room.index));
@@ -200,6 +205,7 @@ float Workshop::do_some(const Wanted& room, const Rectangle& seen, float time, b
     switch (room.need) {
         case kModel: rooms_.build(room.index); return least;
         case kPlants: plants_.prepare(rooms_.find_ready(room.index)->props.plants); return least;
+        case kShade: return shades_.work_on(*rooms_.find_ready(room.index), time);
         case kPlan: rooms_.paint(room.index, kFewestTexels, softly); return least;
         case kFloor: return GroundWork::takes(rooms_.paint(room.index, std::max(GroundWork::texels_in(time), kFewestTexels), softly));
         default: return skins_.work_on(*rooms_.find_ready(room.index), seen, time);
@@ -235,7 +241,7 @@ void Workshop::note(const Wanted& room, Need done, bool is_new, double seconds) 
         count_.longest_change = std::max(count_.longest_change, ready.seen);
         return;
     }
-    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor], work = model + floors + ready.work[kSkin];
+    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor], work = model + ready.work[kShade] + floors + ready.work[kSkin];
     count_.ready++;
     count_.work += work;
     count_.longest_work = std::max(count_.longest_work, work);
@@ -243,8 +249,9 @@ void Workshop::note(const Wanted& room, Need done, bool is_new, double seconds) 
     count_.late++;
     count_.longest_seen = std::max(count_.longest_seen, ready.seen);
     char text[240];
-    std::snprintf(text, sizeof text, "Room %d of floor %d: ready after %.0f ms, %.0f of them in front of the player. %.0f ms of work: model %.0f, floors %.0f, skin %.0f", ready.index, ready.floor,
-                  (now - ready.when) * kMilliseconds, ready.seen * kMilliseconds, work * kMilliseconds, model * kMilliseconds, floors * kMilliseconds, ready.work[kSkin] * kMilliseconds);
+    std::snprintf(text, sizeof text, "Room %d of floor %d: ready after %.0f ms, %.0f of them in front of the player. %.0f ms of work: model %.0f, shadows %.0f, floors %.0f, skin %.0f",
+                  ready.index, ready.floor, (now - ready.when) * kMilliseconds, ready.seen * kMilliseconds, work * kMilliseconds, model * kMilliseconds, ready.work[kShade] * kMilliseconds,
+                  floors * kMilliseconds, ready.work[kSkin] * kMilliseconds);
     news_.push_back(text);
 }
 

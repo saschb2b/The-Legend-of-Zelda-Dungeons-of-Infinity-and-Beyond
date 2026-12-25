@@ -32,6 +32,7 @@ void Opening::start(Bytes pack, const Arrival::Request& request, bool can_lose_c
 }
 
 void Opening::stop() {
+    if (arrival_) story_ = arrival_->story();
     arrival_.reset();
     page_.stop();
 }
@@ -41,6 +42,7 @@ void Opening::work(double seconds) {
     const bool there = !arrival_->work(seconds);
     page_.show(arrival_->page());
     if (!there) return;
+    story_ = arrival_->story();
     arrival_.reset();
     page_.finish();
 }
@@ -74,6 +76,13 @@ void Opening::failed(const std::string& reason) {
     }
     failed_ = true;
     page_.show({"The game cannot begin.", reason + ". Any button ends the program.", -1, true});
+}
+
+void Opening::refuse(const char* what, const char* help) {
+    log_line("%s", what);
+    arrival_.reset();
+    failed_ = true;
+    page_.show({what, help, -1, true});
 }
 
 void Opening::cover(Window& window, double now, int64_t step) {

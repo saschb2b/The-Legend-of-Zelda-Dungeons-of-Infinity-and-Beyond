@@ -4,6 +4,7 @@
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/air_marks.h"
 #include "view/door_drawing.h"
 #include "view/figures.h"
 #include "view/fire_drawing.h"
@@ -54,6 +55,7 @@ private:
     enum Using { kNothing, kScenery, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
     void use(const Frame& frame, Using what);
     void prepare(const Frame& frame, Using what);
+    void put_weathercock(const Frame& frame);
     void put_veil(double row);
     void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
@@ -65,6 +67,7 @@ private:
     void draw_meadow(const Frame& frame, RoomModels::Which which, double to);
     void draw_kind(const Frame& frame, RoomModels::Which which, Props::Group group, Props::Kind kind, double from, double to);
     void draw_hung(const Frame& frame, bool on_top);
+    void draw_leaves(const Frame& frame, Props::Group group);
     void draw_thing(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand);
     void draw_flame(const Frame& frame, const Stand& stand);
@@ -83,6 +86,7 @@ private:
     Glows& glows_;
     Fog fog_;
     FireDrawing fires_;
+    AirMarks marks_;
     Using using_ = kNothing;
     Using known_[3] = {kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants and the meadow have in this picture
     Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none

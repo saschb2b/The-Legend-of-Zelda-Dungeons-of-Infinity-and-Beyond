@@ -11,7 +11,7 @@ key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 printf %s "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$key"
 unset ANDROID_KEYSTORE_BASE64
-rm -f $app.apk $app.apk.sha256
+rm -f $app.apk
 apksigner sign --ks "$key" --ks-key-alias beyond --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
   --v4-signing-enabled false --out signed.apk $app-unsigned.apk
 if ! apksigner verify --print-certs signed.apk | grep -q "certificate SHA-256 digest: $CERTIFICATE"; then
@@ -20,5 +20,4 @@ if ! apksigner verify --print-certs signed.apk | grep -q "certificate SHA-256 di
   exit 1
 fi
 mv signed.apk $app.apk
-sha256sum $app.apk > $app.apk.sha256
 rm $app-unsigned.apk

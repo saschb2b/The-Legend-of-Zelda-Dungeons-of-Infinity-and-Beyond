@@ -118,6 +118,7 @@ bool Effects::watch_poof(Sight& sight) {
     constexpr int kPicture = 5, kParts = 4;  // steps
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 24;  // also in front of whoever stands just before it
+    lift(sight, sight.instance->x, sight.instance->y, middle, kAny);
     add_cross(middle, 5, kPicture + 1);
     add_orb(middle, 5, kPicture + 2, kBlue, 0, kPicture);
     add_hoop(middle, 8, kPicture + 2, kGold, 0, kPicture);

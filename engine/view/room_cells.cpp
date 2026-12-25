@@ -40,10 +40,13 @@ private:
     // Tiles of the room in the grid, which has a rim.
     size_t at(int column, int row) const { return cells_.grid.at(column + kRim, row + kRim); }
 
-    // The game closes a wall over a door of the lower floor with bricks on both maps. They are no part of the upper walls.
+    // The game closes a wall over a door of the lower floor with bricks on both maps, and a corner of a lower wall in the mines has the same piece of
+    // an upper one over it. They are no part of the upper walls.
     uint32_t upper_wall(int column, int row) const {
+        constexpr uint32_t kToLower = 17;  // columns of the sheet
         const uint32_t tile = tiles_.at(Map::kWalls, column, row);
-        return Sheet::is_lower_wall(tile) && !tiles_.at(Map::kFloor, column, row) ? 0 : tile;
+        const bool is_twice = tile && tiles_.at(Map::kWallsLower, column, row) == tile + kToLower;
+        return is_twice || (Sheet::is_lower_wall(tile) && !tiles_.at(Map::kFloor, column, row)) ? 0 : tile;
     }
     void read_scenery();
     bool is_behind_water(int column, int row) const;
@@ -67,6 +70,7 @@ private:
     void close_behind_counters();
     void end_bars();
     void end_cliffs();
+    void darken_rim(const Door& door);
     void close_beside_doors();
     void open_ways();
 
@@ -417,6 +421,27 @@ void Reader::end_cliffs() {
             cell = static_cast<uint16_t>(other ? cell | kCellBed : cell & ~kCellBed);
         }
     }
+    for (const Door& door : tiles_.doors) darken_rim(door);
+}
+
+// On the way into a room with a ceiling one sees the land end before the dark around that. It loses itself in there instead (WallFaces::left_of_day).
+void Reader::darken_rim(const Door& door) {
+    constexpr double kNext = 140;  // pixels from a door to a place in the next room
+    constexpr int kSeen = 28;      // tiles to both sides of it that may be in the picture
+    constexpr int kDark = 3;       // and so many from the room's end that are not in the full light
+    CellGrid& grid = cells_.grid;
+    const double x = door.x + (door.across ? Door::kDeep : Door::kWide) / 2, y = door.y + (door.across ? Door::kWide : Door::kDeep) / 2;
+    const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
+    if (!grid.has(column, row) || !(grid.cell(column, row) & kCellInner)) return;
+    const double next_x = x + door.across * kNext, next_y = y + door.down * kNext;
+    if (std::none_of(tiles_.rooms.begin(), tiles_.rooms.end(), [&](const Rectangle& room) { return next_x >= room.left && next_x < room.right && next_y >= room.top && next_y < room.bottom; })) return;
+    for (int along = -kSeen; along <= kSeen; along++) {
+        for (int deep = 0; deep < kRim + kDark; deep++) {
+            const int there_x = door.across < 0 ? deep : door.across > 0 ? grid.width - 1 - deep : column + along;
+            const int there_y = door.down < 0 ? deep : door.down > 0 ? grid.height - 1 - deep : row + along;
+            if (grid.has(there_x, there_y)) grid.cell(there_x, there_y) = static_cast<uint16_t>(grid.cell(there_x, there_y) | kCellDusk);
+        }
+    }
 }
 
 void Reader::open_ways() {
@@ -506,7 +531,7 @@ void Reader::read_walls() {
                 const int across = std::clamp(column - kRim, 0, tiles_.columns - 1), down = std::clamp(row - kRim, 0, tiles_.rows - 1);
                 const bool hung = prop(kKinds[over].plane, across, down).hung == over + 1;
                 const uint32_t tile = Sheet::cooled(tiles_.at(walls, across, down));  // the light of lava is no part of the wall
-                const uint8_t mark = Sheet::wall_mark(tile);
+                const uint8_t mark = Sheet::wall_mark(tile, !upper);
                 uint8_t& own = marks[grid.at(column, row)];
                 const uint32_t on_it = tiles_.at(over, across, down);
                 if ((on_it && !hung && !is_crack(on_it)) || (tile && mark == WallMark::kNone)) {

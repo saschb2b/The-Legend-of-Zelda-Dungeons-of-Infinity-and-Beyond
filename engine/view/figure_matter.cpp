@@ -15,7 +15,11 @@ FigureMatter matter_of(const Stand& stand) {
     const auto mixed = [&](float usual, float asleep) { return usual + (asleep - usual) * stone; };
     FigureMatter matter{mixed(own.gloss, rock.gloss), mixed(own.sharp, rock.sharp), mixed(own.metal, rock.metal)};
     for (size_t i = 0; i < std::size(matter.grain); i++) matter.grain[i] = mixed(own.grain[i], rock.grain[i]);
-    if (is_petrified) return matter;  // the game itself has taken its colours
+    if (is_petrified) {
+        // The game itself has taken its colours. By that one knows what has happened to it, also beside a torch.
+        matter.whitens = 0.85f;
+        return matter;
+    }
     matter.grey = 0.15f * stand.asleep;  // most of its colours are what one knows it by
     matter.clear = type.clear;
     matter.glow = type.glow;
