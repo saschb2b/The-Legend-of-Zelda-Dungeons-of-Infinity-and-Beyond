@@ -101,17 +101,23 @@ public:
             return 0;
         };
         joystick_ = SDL_JoystickOpen(SDL_JoystickAttachVirtualEx(&shape));
+        number_ = SDL_JoystickInstanceID(joystick_);
     }
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
     ~Device() {
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            if (SDL_JoystickGetDeviceInstanceID(i) == SDL_JoystickInstanceID(joystick_)) SDL_JoystickDetachVirtual(i);
+        for (int i = SDL_NumJoysticks() - 1; i >= 0; i--) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == number_) SDL_JoystickDetachVirtual(i);
         }
-        SDL_JoystickClose(joystick_);
+        let_go();
     }
 
     bool there() const { return joystick_ != nullptr; }
+    // Nobody has it open any more, so SDL forgets everything about it that it does not need for the list.
+    void let_go() {
+        if (joystick_) SDL_JoystickClose(joystick_);
+        joystick_ = nullptr;
+    }
     // Each change is reported on its own, as a real device does.
     void button(int number, bool down) {
         SDL_JoystickSetVirtualButton(joystick_, number, down);
@@ -130,7 +136,13 @@ public:
 
 private:
     SDL_Joystick* joystick_ = nullptr;
+    SDL_JoystickID number_ = -1;
 };
+
+// The game does not see the sticks of a new controller at once (Controllers::take_up).
+inline void settle(Program& program) {
+    for (int i = 0; i < 20; i++) program.step();
+}
 
 inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name, Uint16 maker = 0x1209) {
     return std::make_unique<Device>(static_cast<Uint16>(SDL_JOYSTICK_TYPE_GAMECONTROLLER), SDL_CONTROLLER_BUTTON_MAX,

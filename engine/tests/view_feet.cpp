@@ -13,6 +13,7 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/camera.h"
 #include "view/carvings.h"
 #include "view/doorways.h"
 #include "view/hangings.h"
@@ -333,6 +334,38 @@ void test_halls() {
     }
 }
 
+// In a room as high as the picture that ends a few rows behind the foot of the southern wall. There one still sees what burns on it, and yet it does
+// not burn before the feet of whoever stands there.
+void test_flames() {
+    constexpr int kRows = 8, kBeforeFeet = 3;
+    constexpr double kMean = 0.71, kMost = 0.85, kSeen = 0.8;  // parts of the height that a flame has at most
+    int lamps = 0;
+    for (const bool two : {false, true}) {
+        const BuiltHall built(make_hall(0, two));
+        const double foot = (kHallSize - kHallRoof - kHallWall) * kTile, floor = two ? static_cast<double>(kLowerFloor) : 0;
+        TiltedCamera camera;
+        camera.x = (kHallSize * kTile - TiltedCamera::kWidth) / 2;
+        camera.y = foot + kRows - TiltedCamera::kHeight;
+        camera.aim(1);
+        for (const WallPicture& picture : kWallPictureTable) {
+            if (picture.kind != WallPicture::kLit || picture.side != WallFrame::kSouth) continue;
+            const Start start = start_on(picture.side, false, 4);
+            WallFrame frame;
+            if (!picture.find_frame(*built.relief.walls_of(false), start.column * kTile, start.row * kTile, frame) || frame.is_standing() != two) continue;
+            lamps++;
+            for (int i = 0; i < WallPicture::kFlames; i++) {
+                const Vector at = WallPicture::flame(frame, i);
+                const TiltedCamera::Point low = camera.project(at.x, at.y, at.z), edge = camera.project(at.x, foot - (two ? kHallWall * kTile : 0), floor);
+                const double high = WallPicture::flame_height(frame) * low.size, tip = low.y - kMean * high;
+                check(TiltedCamera::kHeight - tip > kSeen * (low.y - tip), "a flame in the south is seen where a room is as high as the picture");
+                check(edge.y - (low.y - kMost * high) < kBeforeFeet, "and does not burn before the feet of whoever stands there");
+                if (std::getenv("TELL")) printf("flame at %.1f,%.1f: %.1f rows below the foot, its tip %.1f, the edge of the picture %.1f\n", at.y - foot, at.z, low.y - edge.y, tip - edge.y, TiltedCamera::kHeight - edge.y);
+            }
+        }
+    }
+    check(lamps == 2, "there is a lamp in the south, and one over a lower floor");
+}
+
 // --- Whole floors ----------------------------------------------------------------------------------------------------
 
 // What he goes over, up or into because that is what it is for, and what only lies about: cups, bottles and bones.
@@ -439,5 +472,6 @@ int test_files(const char* folder) {
 int main() {
     if (const char* const folder = std::getenv("KEPT")) return test_files(folder);
     test_halls();
+    test_flames();
     return result();
 }

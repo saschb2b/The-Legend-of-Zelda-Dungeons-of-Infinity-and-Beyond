@@ -118,12 +118,15 @@ void check_missing_sticks() {
 void check_axes(Program& program) {
     Controllers& pads = program.input.controllers;
     const auto device = make_controller(1, "First");
-    program.step();
+    settle(program);
     const int slot = program.find("First");
     if (slot < 0) return check(false, "no controller for the axes");
     const auto close = [](double a, double b) { return std::fabs(a - b) < 0.0001; };
 
     pads.set_dead_zone(slot, 0);
+    device->axis(0, -32768);
+    program.step();
+    check(pads.axis(slot, 32785) == 0, "the first push of another device shows one step later, see system_input.cpp");
     for (int axis = 0; axis < 4; axis++) {
         const std::string name = "axis " + std::to_string(32785 + axis);
         for (const int value : {-32768, -16384, 0, 16384, 32767}) {
@@ -250,7 +253,18 @@ void check_unknown_joysticks(Program& program) {
     }
     device.hat(0, SDL_HAT_CENTERED);
 
-    const Device small(SDL_JOYSTICK_TYPE_UNKNOWN, 10, 2, 0, 16, "Unknown and small");
+    Device ten(SDL_JOYSTICK_TYPE_UNKNOWN, 10, 2, 0, 17, "Unknown with ten");
+    program.step();
+    const int middle = program.find("Unknown with ten");
+    for (const auto [button, number] : {std::pair{6, 32775}, {7, 32776}, {8, 32777}, {9, 32778}}) {
+        ten.button(button, true);
+        program.step();
+        check(pads.pressed(middle, number), "of ten buttons, number " + std::to_string(button) + " is " + std::to_string(number));
+        ten.button(button, false);
+    }
+    check(!pads.has(middle, Controllers::kRightStick), "and no stick can be pressed");
+
+    const Device small(SDL_JOYSTICK_TYPE_UNKNOWN, 8, 2, 0, 16, "Unknown and small");
     program.step();
     const int other = program.find("Unknown and small");
     check(other >= 0 && pads.has(other, 32774) && pads.has(other, Controllers::kSelect), "a small one that nobody knows");

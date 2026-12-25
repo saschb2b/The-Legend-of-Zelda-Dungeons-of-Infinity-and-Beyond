@@ -68,6 +68,7 @@ void check_known(Program& program, const Known& known) {
     device->button(SDL_CONTROLLER_BUTTON_A, false);
     program.step();
 
+    settle(program);
     device->axis(0, 32767);
     program.step();
     check(pads.axis(slot, 32785) > 0.9, name + ", its left stick");
@@ -122,7 +123,8 @@ void check_former(Program& program) {
 
 // Parts of keyboards and mice are no controllers and have no letters.
 void check_none(Program& program) {
-    const Device part(SDL_JOYSTICK_TYPE_UNKNOWN, 12, 2, 1, 7, "Framework Laptop 16 Keyboard Module - ISO System Control");
+    Device part(SDL_JOYSTICK_TYPE_UNKNOWN, 12, 2, 1, 7, "Framework Laptop 16 Keyboard Module - ISO System Control");
+    part.let_go();
     program.step();
     check(!program.input.controllers.any() && !program.input.shows_controller(), "a part of a keyboard is no controller");
     check_same(program.input.controller_in_hand(), -1, "nobody holds it");

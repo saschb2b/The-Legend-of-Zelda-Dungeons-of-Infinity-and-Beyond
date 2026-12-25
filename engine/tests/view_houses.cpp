@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <numeric>
 #include <set>
 #include <string>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "view/props.h"
 #include "view/village_models.h"
 #include "view/village_signs.h"
+#include "view/weathercock.h"
 #include "view_scenery.h"
 
 using namespace beyond;
@@ -257,6 +259,37 @@ void test_bodies() {
         check(body->wide <= wide && body->x + body->wide / 2 <= wide + 4, name + " darkens the ground below itself");
     }
     check_same(found, 59, "pieces with a body of the village");
+}
+
+// Only the bird turns, and its wheel around the axle. The blade that is furthest away comes first, and the hub before the one that is nearest.
+void test_weathercock() {
+    for (const bool fine : {true, false}) {
+        std::vector<Corner> corners;
+        Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, corners);
+        find_village_body(40, 86)->model(to, 7);
+        const Vector hub = Weathercock::kPole + Weathercock::hub(), axle = Weathercock::axle(), viewer{0, 0.559, 0.829};
+        int parts[3] = {};
+        double low = 1e6, widest = 0;
+        std::vector<double> nearer;
+        for (size_t at = 0; at + 4 <= corners.size(); at += 4) {
+            const int part = static_cast<int>(corners[at].v / static_cast<float>(Modeller::kPlain)) - 1;
+            check(part >= 0 && part <= Weathercock::kWheel, "every part of it is known");
+            parts[std::clamp(part, 0, 2)]++;
+            const Vector from = Vector{corners[at].x, corners[at].y, corners[at].z} - hub;
+            if (part == Weathercock::kBird) low = std::min(low, static_cast<double>(corners[at].z));
+            if (part == Weathercock::kWheel) {
+                widest = std::max(widest, length(from - axle * dot(from, axle)));
+                nearer.push_back(dot((from + cross(axle, from)) * std::sqrt(0.5), viewer));  // when all blades are in the middle of their quarters
+            }
+        }
+        check(parts[0] > 50 && parts[1] > 300 && parts[2] > 20, "it has a pedestal, a bird and a wheel");
+        check(low > Weathercock::kPole.z - 1.5, "only what is above its pole turns");
+        check(widest > 5.5 && widest < 7, "the wheel is as large as it is drawn");
+        const size_t blade = nearer.size() / 4;
+        const auto middle = [&](size_t from) { return std::accumulate(nearer.begin() + static_cast<std::ptrdiff_t>(from), nearer.begin() + static_cast<std::ptrdiff_t>(from + blade), 0.0) / static_cast<double>(blade); };
+        check(nearer.size() % 4 == 0 && middle(0) < middle(blade) - 1 && middle(0) < middle(2 * blade) - 1 && middle(3 * blade) > middle(blade) + 1 && middle(3 * blade) > middle(2 * blade) + 1,
+              "its blades come from the back to the front");
+    }
 }
 
 double top_of(const VillageBody& body, double x, double y) {
@@ -562,6 +595,7 @@ int main() {
     test_hut();
     test_fallen();
     test_bodies();
+    test_weathercock();
     test_tables();
     test_things_on_tables();
     test_mirrored_pieces();

@@ -101,6 +101,7 @@ void try_controllers(TestEngine& test) {
     test.call("NovaPad_Choose", {static_cast<int>(ControllerFamily::kAutomatic), true});
     check_value(test.call("NovaPad_Place", {kSouth + 2}), int{kLeftButton}, "by the places the third one lies at the left");
     test.call("NovaPad_Choose", {0, false});
+    check_value(test.call("NovaPad_Locked"), 0, "nothing is locked");
     check_value(test.call("NovaPad_Former"), static_cast<int>(Controllers::Former::kPlaces), "on a computer they went by the places");
     look(2, 1, 0, 0);
     look(3, 0, 0, 1);

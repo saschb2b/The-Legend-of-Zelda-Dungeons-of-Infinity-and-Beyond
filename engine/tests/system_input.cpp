@@ -448,6 +448,7 @@ void check_other_controller(Program& program) {
         program.step();
         return steps_of(program, [&] { return input.keyboard.down('Q'); });
     };
+    settle(program);
     tap_key();
     check_same(tap(0), 2, "the first button of a controller");
     check_same(tap(1), 1, "another one of the same");
@@ -458,6 +459,18 @@ void check_other_controller(Program& program) {
     check_same(tap_key(), 1, "the second one");
     device->axis(0, 0);
     program.step();
+
+    // The game's input library changes over to a stick that moves by more than a tenth in one step, however slowly it is pushed.
+    const auto push = [&](int to) {
+        device->axis(1, to);
+        program.step();
+        return controllers.axis(slot, 32786);
+    };
+    program.input.controllers.set_dead_zone(slot, 0);
+    check(push(5000) > 0.1 && push(8000) > 0.2, "a stick that is pushed slowly");
+    check(push(11000) == 0 && push(11200) > 0.3, "jumps when it begins to count");
+    check(push(0) == 0 && push(11200) > 0.3, "but only on another device");
+    push(0);
     tap(0);
     send_key(SDL_SCANCODE_AC_BACK, true);
     send_key(SDL_SCANCODE_AC_BACK, false);
@@ -594,13 +607,14 @@ void check_focus(Program& program) {
     program.step();
 
     const auto device = make_controller(1, "First");
-    program.step();
+    settle(program);
     const int slot = program.find("First");
     if (slot < 0) return check(false, "no controller for the focus");
     device->button(0, true);
     device->axis(0, 32767);
     send_key(SDL_SCANCODE_A, true);
     send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 5, 5);
+    program.step();
     program.step();
     check(input.focused() && !input.paused() && input.controllers.down(slot, kA) && input.keyboard.down('A'), "everything is held");
     check(input.controllers.axis(slot, 32785) == 1, "the stick too");
