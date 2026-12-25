@@ -301,7 +301,7 @@ def android(version, program=None, out=DIST, trial=False):
     in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version), *['trial'] * trial)
     out.mkdir(parents=True, exist_ok=True)
     if not trial:
-        return finished((app / 'app.apk').replace(out / 'doi-beyond-installer-unsigned.apk'))
+        return finished((app / 'app.apk').replace(out / f'{NAME}-Android-unsigned.apk'))
     if not KEY.exists():
         in_container('android', KEY.parent, 'keytool', '-genkeypair', '-keystore', f'/out/{KEY.name}', '-storepass', 'android', '-alias', 'trial',
                      '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', f'CN={TRIAL}')
@@ -346,11 +346,11 @@ def play_page(page, name, version, program, saves='/doi-beyond-saves'):
     program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
                                  "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'", result='beyond.js')
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
-    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'page.css', 'scene.png', 'title.png']
+    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']
     shutil.rmtree(page, ignore_errors=True)
     shutil.copytree(HERE / 'browser', page)
-    for file in (*(program.with_name(part) for part in ours[:3]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png'):
+    for file in (*(program.with_name(part) for part in ours[:3]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png', ROOT / 'web/statistics.js'):
         shutil.copy(file, page)
     (page / 'licenses.txt').write_text(licenses('web'))
     digest = hashlib.sha256(f'{name} {version}'.encode())

@@ -78,6 +78,8 @@ class ComputerTests(Case):
 
 
 class AndroidTests(Case):
+    NAME = build.NAME + '-Android'
+
     def app(self, *, trial=False):
         app = self.folder / 'app'
         (app / 'assets').mkdir(parents=True, exist_ok=True)
@@ -90,7 +92,7 @@ class AndroidTests(Case):
 
     def test_a_release_waits_for_its_signature(self):
         package = self.app()
-        self.assertEqual(package.name, 'doi-beyond-installer-unsigned.apk')
+        self.assertEqual(package.name, self.NAME + '-unsigned.apk')
         self.assertEqual(package.read_text(), 'sh /source/platforms/apk/make.sh 3.0.0-beta.2 3000002')
         self.assertEqual((self.folder / 'app/assets/licenses.txt').read_text(), build.licenses())
 
@@ -118,9 +120,12 @@ class AndroidTests(Case):
         stay = ['Saves', 'savedata', 'port.zip', 'zeldadoi.port', 'zeldadoi.port.new', 'log.txt', 'log-before.txt', 'data_r.cache', 'game']
         self.assertEqual([name for name in gone + stay if re.fullmatch(pattern, name)], gone)
 
-    def test_recompa_and_obtainium_find_the_app(self):
-        settings = json.loads((build.HERE / 'apk/recompa.json').read_text())
-        self.assertRegex('doi-beyond-installer.apk', settings['asset_pattern'])
+    def test_recompa_finds_the_app(self):
+        # The one on GitHub also has to find version 2.2.4, as long as that is the latest release.
+        for file, old in ((build.HERE / 'apk/recompa.json', []), (build.ROOT / 'recompa.json', ['doi-beyond-installer'])):
+            pattern = json.loads(file.read_text())['asset_pattern']
+            names = [self.NAME, self.NAME + '-unsigned', 'doi-beyond-installer', 'doi-beyond-installer-debug']
+            self.assertEqual([name for name in names if re.search(pattern, name + '.apk')], [self.NAME, *old])
 
     def sign(self, digest, **keys):
         """What sign.sh does, with an apksigner that puts the key before the app and finds this certificate in it. Like the real one it
@@ -135,7 +140,7 @@ class AndroidTests(Case):
         (tools / 'apksigner').chmod(0o755)
         out = self.folder / 'dist'
         out.mkdir(exist_ok=True)
-        (out / 'doi-beyond-installer-unsigned.apk').write_text(' and the app')
+        (out / f'{self.NAME}-unsigned.apk').write_text(' and the app')
         result = subprocess.run(['sh', build.HERE / 'apk/sign.sh', out], capture_output=True, text=True,
                                 env={'PATH': f'{tools}:{os.environ["PATH"]}', **keys})
         return result, sorted(file.name for file in out.iterdir())
@@ -143,13 +148,14 @@ class AndroidTests(Case):
     def test_no_app_comes_out_with_another_key(self):
         keys = {'ANDROID_KEYSTORE_BASE64': 'dGhlIGtleQ==', 'ANDROID_KEYSTORE_PASSWORD': 'secret'}
         result, files = self.sign('d5034e6642940212ed20983ced76375bba506fb318b0fc98d343cefb00600909', **keys)
-        self.assertEqual((result.returncode, files), (0, ['doi-beyond-installer.apk', 'doi-beyond-installer.apk.sha256']), result.stderr)
-        self.assertEqual((self.folder / 'dist/doi-beyond-installer.apk').read_text(), 'the key and the app')
-        self.assert_checksum(self.folder / 'dist/doi-beyond-installer.apk')
+        self.assertEqual((result.returncode, files), (0, [self.NAME + '.apk', self.NAME + '.apk.sha256']), result.stderr)
+        app = self.folder / f'dist/{self.NAME}.apk'
+        self.assertEqual(app.read_text(), 'the key and the app')
+        self.assert_checksum(app)
         shutil.rmtree(self.folder / 'dist')
         for digest, given in (('0' * 64, keys), ('0' * 64, {})):
             result, files = self.sign(digest, **given)
-            self.assertEqual((result.returncode != 0, files), (True, ['doi-beyond-installer-unsigned.apk']))
+            self.assertEqual((result.returncode != 0, files), (True, [self.NAME + '-unsigned.apk']))
 
 
 class BrowserTests(Case):
@@ -188,7 +194,7 @@ class UpdateTests(Case):
     def test_the_program_finds_the_next_version_of_itself(self):
         """What engine/app/updates.cpp looks for among the files of a release, and which program in that one takes its place."""
         asked = dict(re.findall(r'\{Way::k\w+, "(.+)", "(.*)"\}', (build.ROOT / 'engine/app/updates.cpp').read_text()))
-        self.assertIn('doi-beyond-installer.apk', asked)  # sign.sh makes it
+        self.assertIn(f'{build.NAME}-Android.apk', asked)  # sign.sh makes it
         for make in (build.handheld, build.linux, build.macos, build.windows):
             with self.subTest(make.__name__), patch.object(build, 'run'):
                 package = self.make(make, MAC_PROGRAM)

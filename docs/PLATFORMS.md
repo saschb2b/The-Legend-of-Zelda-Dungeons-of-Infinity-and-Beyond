@@ -84,7 +84,7 @@ Install the [signed Dungeons of Infinity and Beyond APK](https://github.com/sasc
 
 Install future APKs over this one. The game updates on launch and keeps your saves. Clearing app storage or uninstalling deletes them. The first upgrade from the older installer starts fresh in private app storage. Your separate gmRunner folders remain untouched.
 
-[Obtainium](https://obtainium.imranr.dev/) can track [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond) with the existing filename `doi-beyond-installer.apk`. The app includes [Recompa metadata](../recompa.json). See [building the Android app](TESTING.md#android-app) for sources and notices.
+[Obtainium](https://obtainium.imranr.dev/) can track [this repository](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond). It needs no filter for the name of the file, because a release has one app. The app includes [Recompa metadata](../recompa.json). See [building the Android app](TESTING.md#android-app) for sources and notices.
 
 ## iPhone and iPad
 

@@ -7,5 +7,5 @@
   "original_platform": "pc",
   "type": "emulator",
   "description": "Open the app once online to fetch and verify the original from PortMaster. Play offline after setup.",
-  "asset_pattern": "(?i)^doi-beyond-installer\\.apk$"
+  "asset_pattern": "(?i)^(doi-beyond-installer|Dungeons-of-Infinity-and-Beyond-Android)\\.apk$"
 }

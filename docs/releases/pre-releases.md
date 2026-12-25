@@ -9,8 +9,8 @@ The first start gets the original game from PortMaster by itself (46 MB, in the 
 | | File | The first time |
 | --- | --- | --- |
 | Browser | [beta/](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/beta/) | **Start game**. It can be installed beside the other one, as **Beyond Beta** |
-| Android 7 or newer | `doi-beyond-installer.apk` | Open it on the phone and allow your browser or file manager to install it. If Play Protect does not know it: **More details > Install anyway** |
-| Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-vVERSION-Patch-Installer.zip` | Unpack it into the folder `ports`, start **Install Zelda Dungeons of Infinity and Beyond** once from Ports, afterwards **Zelda Dungeons of Infinity and Beyond** |
+| Android 7 or newer | `Dungeons-of-Infinity-and-Beyond-Android.apk` | Open it on the phone and allow your browser or file manager to install it. If Play Protect does not know it: **More details > Install anyway** |
+| Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` | Unpack it into the folder `ports`, start **Install Zelda Dungeons of Infinity and Beyond** once from Ports, afterwards **Zelda Dungeons of Infinity and Beyond** |
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | Unpack it and open **Dungeons of Infinity and Beyond**. Windows does not know it yet: **More info > Run anyway** |
 | Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.zip` | Unpack it and open **Dungeons of Infinity and Beyond** |
 | macOS 10.15 or newer | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | Open the game and press **Done**. Then **System Settings > Privacy & Security > Open Anyway** |

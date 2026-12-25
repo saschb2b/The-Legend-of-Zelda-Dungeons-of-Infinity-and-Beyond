@@ -16,7 +16,7 @@ from platforms.web.build import copy_controls
 
 ROOT = portable.ROOT
 ASSETS = (
-    'index.html', 'home.js', 'site.css', 'key.svg', 'entrance.png',
+    'index.html', 'home.js', 'statistics.js', 'site.css', 'key.svg', 'entrance.png',
     'fonts/cinzel.woff2', 'fonts/OFL-Cinzel.txt', 'fonts/silkscreen-400.woff2', 'fonts/OFL-Silkscreen.txt',
     'play/app.webmanifest', 'play/key-192.png', 'play/key-512.png',
     'play/index.html', 'play/play.js', 'play/patch.js', 'play/install-worker.js',
@@ -110,7 +110,7 @@ def stage(site, player, upstream):
                   switchConfig=gmrunner.SWITCH_CONFIG.decode())
     (play / 'config.js').write_text('const beyondConfig = ' + json.dumps(config) + ';\n')
 
-    offline = ['../site.css', '../entrance.png', '../key.svg', '../fonts/cinzel.woff2', '../fonts/silkscreen-400.woff2',
+    offline = ['../site.css', '../entrance.png', '../key.svg', '../fonts/cinzel.woff2', '../fonts/silkscreen-400.woff2', '../statistics.js',
                'index.html', 'app.webmanifest', 'key-192.png', 'key-512.png', 'touch.css', 'touch.js',
                'play.js', 'install-worker.js', 'config.js', 'fflate.js', 'patch.js', 'patch.bin',
                'player.js', 'player-jspi.js']

@@ -7,5 +7,5 @@
   "original_platform": "pc",
   "type": "source-port",
   "description": "The first start loads the original game from PortMaster. After that it needs no network.",
-  "asset_pattern": "(?i)^doi-beyond-installer\\.apk$"
+  "asset_pattern": "(?i)^Dungeons-of-Infinity-and-Beyond-Android\\.apk$"
 }

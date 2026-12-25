@@ -16,7 +16,8 @@ export async function openChrome([width, height, density], original, out) {
   const profile = mkdtempSync(join(tmpdir(), 'beyond-'));
   const angle = process.env.ANGLE || 'gl-egl';
   const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', 'about:blank'],
+    '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+    '--host-resolver-rules=MAP umami.saschb2b.com ~NOTFOUND', 'about:blank'],  // nothing from here may get into the statistics
     {stdio: ['ignore', 'ignore', 'pipe']});
   atEnd(() => {
     chrome.kill('SIGKILL');
@@ -90,5 +91,14 @@ export async function openChrome([width, height, density], original, out) {
   if (original !== '-') await send('Fetch.enable', {patterns: [{urlPattern: '*zeldadoi.port.part.*'}]});
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: density, mobile: true, screenWidth: width, screenHeight: height});
   await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+  // Whatever goes wrong, the page may know why
+  process.once('uncaughtException', async error => {
+    console.error(error);
+    setTimeout(() => process.exit(1), 20e3);  // a page that hangs does not answer
+    const said = await page.evaluate(`[document.getElementById('status')?.textContent, ...(typeof lines === 'object' ? lines.slice(-20) : [])].join('\\n')`);
+    console.error(`${await page.evaluate('location.href')} shows failed.png and says:\n${said}`);
+    await page.shot('failed');
+    process.exit(1);
+  });
   return page;
 }

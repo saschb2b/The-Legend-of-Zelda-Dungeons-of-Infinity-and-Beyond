@@ -120,6 +120,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         elif self.server.fault == 'off':
             self.close_connection = True
             self.connection.close()
+        elif path == '/umami.js':  # keeps what it is told
+            self.answer(200, b'umami = {told: [], track(...event) { this.told.push(event); }};', Content_Type='text/javascript')
         else:
             _, place, name = path.split('/', 2)
             site = self.server.beta if place == 'beta' else self.server.old if self.server.fault == 'old' else self.server.site
@@ -127,6 +129,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
             if not file.is_file():
                 return self.answer(404, b'')
             data = file.read_bytes()
+            if file.name == 'index.html':
+                data = data.replace(b'https://umami.saschb2b.com/script.js', b'/umami.js')
             if file.name == 'page.css':
                 data = data.replace(b'(any-pointer:coarse)', b' all')  # as on a touch screen
             if self.server.fault == 'newer' and file.name == 'index.html':

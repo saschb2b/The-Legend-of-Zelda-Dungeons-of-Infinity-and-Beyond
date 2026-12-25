@@ -56,7 +56,7 @@ class SiteTest(unittest.TestCase):
 
     @NEW_HOME_PAGE
     def test_the_home_page_leads_to_files_that_a_release_has(self):
-        files = [f'{build.NAME}-{system}.zip' for system in ('Windows', 'Linux', 'macOS')] + ['doi-beyond-installer.apk', '-Patch-Installer.zip']
+        files = [f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.zip', 'macOS.zip', 'Windows.zip')] + ['-Patch-Installer.zip']
         text = (site.ROOT / 'web/home.js').read_text() + (site.ROOT / 'web/index.html').read_text()
         named = set(re.findall(r'[\w-]+\.(?:zip|apk)\b', text))
         self.assertTrue(named)

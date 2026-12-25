@@ -6,6 +6,7 @@ self.onmessage = async ({data: {file, platform, remember}}) => {
   const status = text => postMessage({status: text});
   try {
     const [original, patch] = await Promise.all([file || downloadPort(status), downloadPatch()]);
+    if (!file) postMessage({loaded: true});
     const files = await prepare(original, platform, status, patch);
     if (platform) {
       status('Building your ZIP…');
