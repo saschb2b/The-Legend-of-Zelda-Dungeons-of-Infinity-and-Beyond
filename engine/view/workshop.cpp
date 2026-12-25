@@ -13,8 +13,9 @@ namespace {
 // In a test: a portion for a room that somebody sees, and for others, in thousandths of a millisecond on a PC. The devices with the lighter
 // qualities are ten to fifteen times as slow, and have half as much to paint.
 constexpr float kNow = 3000, kAhead = 3300, kLightNow = 1800, kLightAhead = 900;
-// In the same measure: a step of the plan of a floor, and the picture of one plant. Some take a tenth of that, some three times as long.
-constexpr float kPlans = 300, kPlantTakes = 200;
+// In the same measure: a step of the plan of a floor, the picture of one plant, and a part of the bed of water. Some take a tenth of that, some three times as
+// long.
+constexpr float kPlans = 300, kPlantTakes = 200, kBeds = 90;
 constexpr double kMilliseconds = 1000;
 // For a player the time is cut into parts that should take so long, in seconds. After each of them `WorkPace` knows better what the next one takes: some
 // drawings of a skin need three times as long as others.
@@ -37,6 +38,7 @@ Workshop::Need Workshop::need_of(const Wanted& wanted) const {
     if (plants_.lacks(room->props.plants)) return kPlants;
     if (shades_.needs(*room)) return kShade;
     if (room->work) return room->work->paints() ? kFloor : kPlan;
+    if (shaders_.lacks_beds() && (room->liquids[0] != Liquid::kNone || room->liquids[1] != Liquid::kNone)) return kBed;
     const Skins::Need need = skins_.need_of(*room, wanted.is_near);
     return need == Skins::Need::kSkin ? kSkin : need == Skins::Need::kBetter ? kBetterSkin : kNothing;
 }
@@ -70,7 +72,7 @@ void Workshop::look_ahead() {
     }
     const size_t seen = wanted_.size();
     double x = 0, y = 0;
-    if (level.find_player(x, y)) {
+    if (!stays_ && level.find_player(x, y)) {
         for (const Reached& room : rooms_by_way(ways_, here, x, y, measures_ ? kFarthest : 1)) add(room.room, false, room.far);
     }
     keep_what_fits(seen);
@@ -155,6 +157,7 @@ void Workshop::work(const Rectangle& seen, Sight sight) {
     const double begun = now();
     Wanted* next = choose();
     is_done_ = !next;
+    if (!next) look_further();
     const double time = next && measures_ ? time_for(*next, sight) : 0;
     const bool urgent = next && is_missing(*next), leaves = rooms_.has_leaves();
     float left = urgent ? leaves ? kNow : kLightNow : leaves ? kAhead : kLightAhead;
@@ -179,6 +182,15 @@ void Workshop::work(const Rectangle& seen, Sight sight) {
     if (sight == Sight::kRooms) arrives_ = false;
 }
 
+// No room here has water, but another floor may.
+void Workshop::look_further() {
+    constexpr double kMost = 0.002;  // seconds
+    if (!shaders_.lacks_beds()) return;
+    const double begun = measures_ ? Stopwatch::now() : 0;
+    const float took = shaders_.paint_beds(measures_ ? paces_[kBed].work_in(std::min(spare_.left(SpareTime::kPicture), kMost)) : rooms_.has_leaves() ? kAhead : kLightAhead);
+    if (measures_) paces_[kBed].add(took, Stopwatch::now() - begun);
+}
+
 void Workshop::start(double steps) {
     steps_ = steps;
     spare_.begin(steps);
@@ -194,6 +206,7 @@ float Workshop::least_of(const Wanted& room) {
         case kShade: return ShadeMaps::next_takes(*rooms_.find_ready(room.index));
         case kPlan: return kPlans;
         case kFloor: return GroundWork::takes(kFewestTexels);
+        case kBed: return kBeds;
         default: return skins_.next_takes(*rooms_.find_ready(room.index));
     }
 }
@@ -208,6 +221,7 @@ float Workshop::do_some(const Wanted& room, const Rectangle& seen, float time, b
         case kShade: return shades_.work_on(*rooms_.find_ready(room.index), time);
         case kPlan: rooms_.paint(room.index, kFewestTexels, softly); return least;
         case kFloor: return GroundWork::takes(rooms_.paint(room.index, std::max(GroundWork::texels_in(time), kFewestTexels), softly));
+        case kBed: return shaders_.paint_beds(time);
         default: return skins_.work_on(*rooms_.find_ready(room.index), seen, time);
     }
 }
@@ -241,7 +255,7 @@ void Workshop::note(const Wanted& room, Need done, bool is_new, double seconds) 
         count_.longest_change = std::max(count_.longest_change, ready.seen);
         return;
     }
-    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor], work = model + ready.work[kShade] + floors + ready.work[kSkin];
+    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor] + ready.work[kBed], work = model + ready.work[kShade] + floors + ready.work[kSkin];
     count_.ready++;
     count_.work += work;
     count_.longest_work = std::max(count_.longest_work, work);

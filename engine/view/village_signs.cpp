@@ -238,7 +238,7 @@ void add_store_sign_on(const Modeller& roof, int frame) {
 }
 
 // Of upright boards with a heart cut into them. That of the jeweller is golden (houses.h).
-void add_house_door(Modeller& to, int frame) {
+void add_house_door(Modeller& to, int frame, bool lit) {
     constexpr double kHigh = 19.6, kBehind = 2.0, kPlanks = 17;  // up to the rim of the roof, which throws a dark shade onto its upper end
     Modeller leaf = to.upright({0, -kBehind, 0});
     leaf.block({0, -kHigh, -2}, {16, -0.4, -0.5}, 0.2, wood(Box::kBark, 0.6));
@@ -253,15 +253,15 @@ void add_house_door(Modeller& to, int frame) {
         return softened({{8, -10.4 + down}, {4.6, -14 + down}, {4.6, -16.6 + down}, {6.4, -17.6 + down}, {8, -16 + down}, {9.6, -17.6 + down}, {11.4, -16.6 + down}, {11.4, -14 + down}}, 1);
     };
     leaf.plate(heart(2.6), {8, -11.7}, 0, 0.35, 0.1, wood(Box::kCream, 0.95));
-    leaf.plate(heart(1.5), {8, -12.7}, 0, 0.5, 0.1, painted(Box::kHollow, Matter::kWood, 0.6, 1));
+    leaf.plate(heart(1.5), {8, -12.7}, 0, 0.5, 0.1, lit ? painted(Box::kDimGlow, Matter::kFire) : painted(Box::kHollow, Matter::kWood, 0.6, 1));
     leaf.plate(rounded(10.6, -8.6, 14, -3.4, 0.6), {12.3, -6}, 0, 0.9, 0.3, metal(Box::kSoot));
     leaf.ball({12.3, -5.4, 1.1}, {1.0, 1.0, 0.7}, painted(Box::kGold, Matter::kGold));
 }
 
-void add_village_thing(ThingShape shape, int frame, bool fine, ShapeFaces& to) {
+void add_village_thing(ThingShape shape, int frame, bool fine, ShapeFaces& to, bool lit) {
     Modeller maker(space_on_floor(0, 0, 0, 0, 0), fine, to.seen);
     if (shape == ThingShape::kStoreSign) add_store_sign_on(maker, frame);
-    if (shape == ThingShape::kHouseDoor) add_house_door(maker, frame);
+    if (shape == ThingShape::kHouseDoor) add_house_door(maker, frame, lit);
 }
 
 }  // namespace beyond

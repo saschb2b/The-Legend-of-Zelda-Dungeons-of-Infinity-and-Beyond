@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/shader_tools.h"
 
@@ -9,24 +10,45 @@ namespace beyond {
 
 namespace {
 
-// deep, shallow, web, stream, bed, on
-constexpr LiquidLook kNothing = {{}, {}, {}, {}, {}, 0};
-constexpr LiquidLook kRiver = {{0.08f, 0.18f, 0.50f, 0.06f}, {0.24f, 0.42f, 0.76f, 0.85f}, {0.94f, 0.86f, 0.72f, 0.34f}, {0.006f, 0.05f, 0.9f, 0.70f}, {1, 0.8f, 0, 0.9f}, 0.60f};
-constexpr LiquidLook kPool = {{0.08f, 0.24f, 0.56f, 0.08f}, {0.20f, 0.46f, 0.80f, 0.85f}, {0.55f, 0.78f, 0.98f, 0.34f}, {0, 0, 0.45f, 0.4f}, {0.7f, 0.3f, 0, 0.6f}, 1.0f};
-constexpr LiquidLook kMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.06f}, {0, 0, 0.25f, 0.12f}, {0.4f, 0, 0, 0}, 0.60f};
-constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0.55f}, {0.42f, 0.62f, 0.76f, 0.20f}, {0, 0, 0.20f, 0.6f}, {0.4f, 0, 0, 0}, 0.60f};
+// deep, shallow, web, stream, on, takes, ground, lit
+constexpr LiquidLook kNothing = {{}, {}, {}, {}, 0};
+constexpr LiquidLook kRiver = {{0.08f, 0.18f, 0.50f, 0.06f}, {0.24f, 0.42f, 0.76f, 0.8f}, {0.94f, 0.86f, 0.72f, 0}, {0.006f, 0.10f, 0.9f, 0.70f}, 0.60f,
+    {0.09f, 0.03f, 0.003f, 3, 0.064f, 0.0445f, 0.003f, 14}, {0.62f, 0.53f, 0.38f, 1}, {1, 1, 0.34f, 1.9f}};
+constexpr LiquidLook kPool = {{0.08f, 0.14f, 0.54f, 0.08f}, {0.25f, 0.36f, 0.82f, 0.3f}, {0.55f, 0.78f, 0.98f, 0}, {0, 0, 0.45f, 0.4f}, 1.0f,
+    {0.09f, 0.03f, 0.003f, 3, 0.064f, 0.0445f, 0.003f, 14}, {0.3f, 0.29f, 0.31f, 1}, {1, 1, 0.42f, 2.2f}};
+constexpr LiquidLook kMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0}, {0.42f, 0.62f, 0.76f, 0}, {0, 0, 0.25f, 0.12f}, 0.60f,
+    {0.09f, 0.03f, 0.003f, 3, 0.064f, 0.0445f, 0.003f, 14}, {0.3f, 0.29f, 0.31f, 1}, {1, 1, 0.34f, 1.9f}};
+constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 0.38f, 0}, {0.42f, 0.62f, 0.76f, 0}, {0, 0, 0.20f, 0.6f}, 0.60f,
+    {0.09f, 0.03f, 0.003f, 3, 0.064f, 0.0445f, 0.003f, 14}, {0.3f, 0.29f, 0.31f, 1}, {1, 1, 0.34f, 1.9f}};
 // It stands on a whole floor, and all of that is blue also in the dark.
-constexpr LiquidLook kPrison = {{0.12f, 0.21f, 0.62f, 0.10f}, {0.22f, 0.36f, 0.76f, 0.55f}, {0.52f, 0.70f, 0.94f, 0.34f}, {0.03f, 0, 0.5f, 0.45f}, {0, 0, 0.6f, 0}, 2.0f};
-constexpr LiquidLook kSewer = {{0.11f, 0.22f, 0.60f, 0.10f}, {0.25f, 0.43f, 0.82f, 0.60f}, {0.60f, 0.78f, 0.96f, 0.32f}, {0.02f, 0, 0.4f, 0.6f}, {0, 0.5f, 0, 0}, 0.90f};
-constexpr LiquidLook kTemple = {{0.05f, 0.24f, 0.70f, 0.12f}, {0.25f, 0.57f, 0.94f, 0.90f}, {0.74f, 0.90f, 1.0f, 0.50f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
-constexpr LiquidLook kLair = {{0.10f, 0.21f, 0.56f, 0.10f}, {0.22f, 0.43f, 0.80f, 0.75f}, {0.57f, 0.78f, 0.98f, 0.34f}, {0, 0, 0.5f, 0.5f}, {0.5f, 0, 0, 0}, 1.0f};
+constexpr LiquidLook kPrison = {{0.12f, 0.21f, 0.62f, 0.10f}, {0.22f, 0.36f, 0.76f, 0}, {0.52f, 0.70f, 0.94f, 0.6f}, {0.03f, 0, 0.5f, 0.45f}, 2.0f,
+    {0.09f, 0.04f, 0.003f, 2, 0.1f, 0.053f, 0.004f, 6}, {}, {1.25f, 0.85f, 0.8f, 1.8f}};
+constexpr LiquidLook kSewer = {{0.14f, 0.21f, 0.71f, 0.10f}, {0.38f, 0.53f, 1.05f, 0.5f}, {0.60f, 0.78f, 0.96f, 0}, {0.02f, 0, 0.4f, 0.6f}, 0.90f,
+    {0.09f, 0.055f, 0.003f, 2, 0.1f, 0.069f, 0.004f, 6}, {}, {1.1f, 0.85f, 0.78f, 3.1f}};
+constexpr LiquidLook kTemple = {{0.11f, 0.15f, 0.70f, 0.12f}, {0.36f, 0.42f, 1.0f, 0}, {0.74f, 0.90f, 1.0f, 1}, {0, 0, 0.45f, 0.35f}, 0.60f,
+    {0.09f, 0.055f, 0.003f, 2, 0.113f, 0.075f, 0.004f, 6}, {}, {1.1f, 0.85f, 0.84f, 2.9f}};
+constexpr LiquidLook kLair = {{0.10f, 0.21f, 0.56f, 0.10f}, {0.22f, 0.43f, 0.80f, 0}, {0.57f, 0.78f, 0.98f, 0}, {0, 0, 0.5f, 0.5f}, 1.0f,
+    {0.09f, 0.04f, 0.003f, 2, 0.1f, 0.053f, 0.004f, 6}, {}, {1.25f, 0.85f, 0.8f, 1.8f}};
 // Old water in the rock, of the green by which one knows the mines. It has hardly any light of its own: a lamp or a crystal shows it, and
 // in a dark room one sees it further than the rock around it, as in the game.
-constexpr LiquidLook kMine = {{0.03f, 0.31f, 0.16f, 0.035f}, {0.13f, 0.50f, 0.27f, 0.62f}, {0.34f, 0.88f, 0.50f, 0.30f}, {0, 0.01f, 0.5f, 0.35f}, {0.7f, 0.4f, 0, 0}, 1.9f};
+constexpr LiquidLook kMine = {{0.03f, 0.31f, 0.16f, 0.035f}, {0.13f, 0.50f, 0.27f, 0.4f}, {0.34f, 0.88f, 0.50f, 0}, {0, 0.01f, 0.5f, 0.35f}, 1.9f,
+    {0.075f, 0.004f, 0.035f, 2, 0.1f, 0.0053f, 0.047f, 6}, {}, {1.1f, 0.85f, 0.6f, 1.4f}};
 // The basins into which one throws gems. The game draws them unlike all other water, as a bright net over deep colour, and one knows them by that.
-constexpr LiquidLook kBlueBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.09f, 0.31f, 0.76f, 0.35f}, {0.30f, 0.72f, 1.0f, 1.80f}, {0, 0, 0.26f, 0.4f}, {0, 0, 0, 0.4f}, 1.0f};
-constexpr LiquidLook kGreenBasin = {{0.03f, 0.27f, 0.15f, 0.08f}, {0.08f, 0.46f, 0.26f, 0.35f}, {0.36f, 0.94f, 0.58f, 1.80f}, {0, 0, 0.26f, 0.4f}, {0, 0, 0, 0.4f}, 1.0f};
-constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0.45f}, {1.0f, 0.50f, 0.38f, 0.30f}, {0, 0, 0.45f, 0.35f}, {0, 0, 1, 0}, 0.60f};
+constexpr LiquidLook kBlueBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.04f, 0.24f, 0.95f, 0}, {0.30f, 0.72f, 1.0f, 0}, {0, 0, 0.26f, 0.4f}, 1.0f,
+    {0.085f, 0.034f, 0.018f, 6, 0.09f, 0.038f, 0.02f, 14}, {0.26f, 0.24f, 0.24f, 2}, {1.2f, 1.2f, 1, 0.7f}};
+constexpr LiquidLook kTempleBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.09f, 0.31f, 0.76f, 0}, {0.30f, 0.72f, 1.0f, 0}, {0, 0, 0.26f, 0.4f}, 1.0f,
+    {0.085f, 0.034f, 0.018f, 6, 0.09f, 0.038f, 0.02f, 14}, {0.34f, 0.34f, 0.44f, 2}, {1.4f, 1.2f, 1.05f, 0.7f}};
+constexpr LiquidLook kCobbleBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.04f, 0.24f, 0.95f, 0}, {0.30f, 0.72f, 1.0f, 0}, {0, 0, 0.26f, 0.4f}, 1.0f,
+    {0.085f, 0.034f, 0.018f, 6, 0.09f, 0.038f, 0.02f, 14}, {0.34f, 0.28f, 0.22f, 2}, {1.2f, 1.2f, 1, 0.7f}};
+constexpr LiquidLook kGreenBasin = {{0.03f, 0.27f, 0.15f, 0.08f}, {0.08f, 0.46f, 0.26f, 0}, {0.36f, 0.94f, 0.58f, 0}, {0, 0, 0.26f, 0.4f}, 1.0f,
+    {0.075f, 0.018f, 0.035f, 6, 0.07f, 0.02f, 0.035f, 14}, {0.3f, 0.28f, 0.24f, 2}, {1.2f, 1.2f, 1.25f, 1}};
+constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0}, {1.0f, 0.50f, 0.38f, 1}, {0, 0, 0.45f, 0.35f}, 0.60f,
+    {0.05f, 0.25f, 0.25f, 2, 0.067f, 0.267f, 0.267f, 6}, {}, {0.6f, 1.1f, 1.5f, 0.35f}};
+
+const LiquidLook& basin_of(Liquid liquid, int floor) {
+    if (liquid == Liquid::kGreen) return kGreenBasin;
+    return floor == 9 ? kTempleBasin : floor == 10 ? kCobbleBasin : kBlueBasin;
+}
 
 }  // namespace
 
@@ -169,6 +191,40 @@ void Water::draw_shapes() {
 
 FloorPair::Mapping Water::mapping(Place place) const { return FloorPair::mapping(atlas_, place, kPlaces); }
 
+// --- Waves -----------------------------------------------------------------------------------------------------------
+
+bool Water::is_at(float x, float y) const {
+    const Rectangle& pond = pond_.place;
+    return rooms_.has_liquid(x, y) || (pond_.liquid != Liquid::kNone && x >= pond.left && x < pond.right && y >= pond.top && y < pond.bottom);
+}
+
+// The highest ones of each floor. With more than those the first that is left out has just come to nothing, so none of them ever comes or goes at once.
+void Water::follow(const std::vector<Particle>& particles) {
+    struct Wave { float x, y, wide, high; };
+    for (const bool upper : {false, true}) {
+        Wave highest[kWaves + 1] = {};
+        for (const Particle& particle : particles) {
+            constexpr float kBetween = -11;  // the lower floor lies further down
+            if (particle.age <= 0 || !carries(particle) || (particle.z > kBetween) != upper) continue;
+            const Wave wave{particle.x, particle.y, particle.size * particle.part(), particle.strength * particle.there()};
+            const auto lower = [&](const Wave& other) { return other.high < wave.high; };
+            Wave* const place = std::find_if(std::begin(highest), std::end(highest), lower);
+            if (place == std::end(highest)) continue;
+            std::move_backward(place, std::end(highest) - 1, std::end(highest));
+            *place = wave;
+        }
+        for (int i = 0; i < kWaves; i++) {
+            const Wave& wave = highest[i];
+            const float values[4] = {wave.x, wave.y, wave.wide, wave.high - highest[kWaves].high};
+            std::copy_n(values, 4, waves_[upper] + 4 * i);
+        }
+    }
+}
+
+void Water::put_waves(bool upper) const { put(graphics_, "Waves", waves_[upper]); }
+
+// --- Lava ------------------------------------------------------------------------------------------------------------
+
 // It needs no light and takes none.
 void Water::draw_lava(const Frame& frame) const {
     bool begun = false;
@@ -211,7 +267,7 @@ Liquid Water::liquid_of(const RoomModel& room, bool upper) const {
 
 const LiquidLook& Water::look_in(const RoomModel& room, bool upper) const {
     const Liquid liquid = liquid_of(room, upper);
-    if (liquid != Liquid::kNone && room.liquids[upper ? 1 : 0] == Liquid::kNone) return liquid == Liquid::kGreen ? kGreenBasin : kBlueBasin;
+    if (liquid != Liquid::kNone && room.liquids[upper ? 1 : 0] == Liquid::kNone) return basin_of(liquid, room.floor);
     return look_of(liquid, room.floor, room.place.is_outdoors);
 }
 

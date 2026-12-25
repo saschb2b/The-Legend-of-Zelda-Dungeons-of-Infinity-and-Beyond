@@ -53,6 +53,7 @@ bool Vista::open(const Size& window, const Size& rooms, int own) {
     // A test does not wait for anything. Everybody else keeps what there is until a picture can be drawn with the other.
     if (!choice_.on() || shaders_.ready(best)) {
         own_ = own;
+        if (is_open_ && best == quality_ && shaders_.has_other_light()) shaders_.choose(best);
         fit(window, best, waits_ || is_chosen || window != window_ ? choice_.scale(best) : scale_);
     } else if (waits_) {
         return false;
@@ -256,15 +257,15 @@ void Vista::draw(const View& view) {
     hero_ = {};
 }
 
-// How long a picture takes on this computer. Not all of them at once, because the light in the dark goes on breathing. Reading a pixel waits until the
-// graphics chip is through with everything that was drawn before.
-void Vista::measure() {
+// Not all of them at once, because the light in the dark goes on breathing. Reading a pixel waits until the graphics chip is through with everything that
+// was drawn before.
+void Vista::time_pictures(SteadyTime& times) {
     constexpr double kAtOnce = 0.05;  // seconds
     if (!canvas_) draw_scene();  // The first one makes much that stays.
     const int canvas = graphics_.add_surface(window_.width, window_.height);
     const Rectangle whole{0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)};
     uint8_t pixel[4];
-    for (double spent = 0; !time_.is_known() && spent < kAtOnce;) {
+    for (double spent = 0; !times.is_known() && spent < kAtOnce;) {
         graphics_.read(canvas, {0, 0, 1, 1}, pixel);
         const double begun = Stopwatch::now();
         draw_scene();
@@ -273,10 +274,15 @@ void Vista::measure() {
         graphics_.reset_target();
         graphics_.read(canvas, {0, 0, 1, 1}, pixel);
         const double seconds = Stopwatch::now() - begun;
-        time_.add(seconds);
+        times.add(seconds);
         spent += seconds;
     }
     graphics_.remove_texture(canvas);
+}
+
+// How long a picture takes on this computer.
+void Vista::measure() {
+    time_pictures(time_);
     if (!time_.is_known()) return;
     std::string text = std::string("measured ") + HdView::name_of(quality_) + " with " + std::to_string(size_.width) + " x " + std::to_string(size_.height) + " pixels:";
     for (const double seconds : time_.parts()) {
@@ -315,7 +321,7 @@ void Vista::draw_scene() {
     contents.rain = &weather_.rain();
     contents.flying = &weather_.leaves();
     contents.grove = &grove_;
-    contents.air = Heights::air(lighting_.night());
+    contents.air = air();
     canvas_ = scene_.draw(contents);
     // What is solid has got its place on the canvas now.
     if (!same_flat) {
@@ -330,18 +336,20 @@ void Vista::draw_scene() {
 void Vista::draw_behind() {
     const TiltedCamera& camera = scene_.camera;
     const double land = camera.project(camera.x + camera.width() / 2, camera.north(), 0).y / camera.height();
-    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(land, 0.0, 1.0)});
+    const double aspect = static_cast<double>(window_.width) / std::max(window_.height, 1);
+    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(land, 0.0, 1.0), lighting_.fireworks(), aspect});
 }
 
 void Vista::show(const Rectangle& to) {
     if (!canvas_) return;
+    graphics_.set_bright(graphics_.target(), shaders_.are_bright());
     lens_.focus_on(view_.first, view_.last);
     // The light around the torches at the wall, and out of the hole between them
     constexpr double kLights = KeptFloor::kWallY + 24;
     // The lens of the better qualities knows itself what stands before them.
     const double far_away = quality_ == Quality::kSmallest ? 0.5 : 0;
     const double glow = Valley::seen_past(grove_.crowns(), scene_.camera, KeptFloor::kWallX, KeptFloor::kWallY, 40, far_away);
-    Lens::Sources from{canvas_, scene_.camera, lighting_, staging_.stage(), static_cast<int64_t>(view_.time), view_.blur, Heights::air(lighting_.night()), static_cast<float>(glow), kLights};
+    Lens::Sources from{canvas_, scene_.camera, lighting_, staging_.stage(), static_cast<int64_t>(view_.time), view_.blur, air(), static_cast<float>(glow), kLights};
     if (quality_ == Quality::kSmallest && scale_ < kLeastSteps) from.enlarged = {1, 1};
     lens_.draw(from, to);
 }

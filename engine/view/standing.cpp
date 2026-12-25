@@ -296,8 +296,7 @@ void Standing::draw_group(const Frame& frame, RoomModels::Which which, Props::Gr
     each_row(from, to, grows || (plants && bodies) ? kTile : 0, [&](double row_from, double row_to) {
         const bool has_plants = plants && rooms_.has_props(group, which, row_from, row_to, Props::kPlants), has_bodies = bodies && rooms_.has_props(group, which, row_from, row_to);
         if (grows && (has_plants || has_bodies) && has_meadow(frame, which, row_from - Meadow::kInFront)) go_on(kMeadow, row_from, row_from - Meadow::kInFront);
-        // Every second row begins with the other kind, so that half as many pieces are enough.
-        const bool bodies_first = std::fmod(std::floor(row_from / kTile), 2) > 0;
+        const bool bodies_first = Props::begins_with_bodies(row_from);
         if (has_bodies && bodies_first) go_on(kScenery, row_from, row_to);
         if (has_plants) go_on(kPlants, row_from, row_to);
         if (has_bodies && !bodies_first) go_on(kScenery, row_from, row_to);

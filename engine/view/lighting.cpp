@@ -77,13 +77,14 @@ Lighting::Sun Lighting::next_stroke() const { return sun_behind(night_.next_asid
 Lighting::Sun Lighting::sun_on(int floor, bool night) { return night ? sun_from(kMoon) : floor == kVillage ? kEvening : floor < kCastle ? kDay : kInside; }
 
 Lighting::Lighting(World& world, const RoomModels& rooms)
-    : rooms_(rooms), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
+    : world_(world), rooms_(rooms), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
       floor_(world.memory.names.number("Index")), dark_(world.memory.names.number("Lighting")),
       places_(world.memory.names.number("Lights_Pos")), colours_(world.memory.names.number("Lights_RGB")),
       last_(world.memory.names.number("Lights_LastIndex")), link_place_(world.memory.names.number("LinkLight_Pos")),
       link_colour_(world.memory.names.number("LinkLight_RGB")), game_light_(world.memory.names.number("GlobalLighting")),
       saves_(world.memory.names.number("SaveLevel")), has_boss_(world.memory.names.number("IsBossLevel")),
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
+      new_year_(world.memory.names.number("NovaFireworks")),
       link_(find_object(world.game, "oLink")), intro_(find_object(world.game, "oIntro")), mood_(mood_of(1)), torches_(world, rooms) {}
 
 const Value* Lighting::global(Name name) const { return rooms_.level().global(name); }
@@ -128,6 +129,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     // On the way from one of them to another it is that of both, each as much as one sees of it.
     if (dark > 0) everywhere_ = everywhere_ * (1 / static_cast<float>(dark));
     add_player_light(time);
+    add_fireworks();
     sort_patches();
     int torch = kTorchLights;
     for (const Torches::Torch& one : torches_.all()) {
@@ -169,6 +171,8 @@ void Lighting::update_night(int64_t time, int passed) {
     time_ = static_cast<float>(time % kTimeAround);
     sun_ = kDay;
     torches_.update(rain_, time_);
+    fireworks_.update(time, has_fireworks());
+    place_fireworks();
     if (!night) {
         night_.clear();
         return;
@@ -186,6 +190,8 @@ void Lighting::update_night(int64_t time, int passed) {
 }
 
 bool Lighting::rains() const { return rooms_.level().first(intro_) != nullptr; }
+bool Lighting::snows() const { return rooms_.level().snows(); }
+bool Lighting::is_last_evening() const { return rooms_.level().is_last_evening(); }
 
 bool Lighting::is_dark(int index) const { return read_number(read_member(read_item(read_member(global(level_), rooms_name_), index), dark_), 0) > 0.5; }
 
@@ -238,10 +244,12 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
     room.open = std::clamp(open, room.open - pace, room.open + pace);
     room.dark = open <= 0;
     room.rain = rain_ && !model.relief.indoors;
+    room.snows = model.snows;
     Mood& mood = room.mood;
     room.is_arcade = read_number(read_member(data, arcade_), 0) > 0.5;
-    mood = room.rain ? mood_of_the_rain() : room.is_arcade ? mood_of_the_arcade() : model.is_house ? mood_of_a_house() : kind_of_mood(model.index, floor);
-    room.tone = room.rain ? plain_tone() : room.is_arcade ? tone_of_the_arcade() : model.is_house && floor == kVillage ? tone_of_a_house() : tone_of(floor);
+    mood = room.rain ? mood_of_the_rain() : room.is_arcade ? mood_of_the_arcade() : model.is_house ? mood_of_a_house() : model.evening ? mood_of_the_last_evening() : room.snows ? mood_of_the_winter() : kind_of_mood(model.index, floor);
+    room.tone = room.rain ? plain_tone() : room.is_arcade ? tone_of_the_arcade() : model.is_house && floor == kVillage ? tone_of_a_house() : room.snows ? tone_of_the_winter() : tone_of(floor);
+    if (model.is_house && !room.is_arcade && is_last_evening()) mood = mood_of_a_house_in_the_evening();
     if (model.relief.indoors) {
         mood.leaves = mood.clouds = mood.wind = 0;
     } else {
@@ -261,7 +269,9 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
         mood.haze_strength = dark.haze_strength + (stroke.haze_strength - dark.haze_strength) * far;
         mood.back = dark.back * (1 - far) + stroke.back * far;
         mood.exposure *= night_.eye();
+        light_up(mood);
     }
+    if (is_outdoors(model)) light_up(mood);
     if (floor == kCastle && model.relief.walls) {
         const float far = Night::far(time_);
         mood.key = mood.key * (1 + 0.45f * far);
@@ -341,7 +351,7 @@ bool Lighting::is_outdoors(const RoomModel& model) { return model.floor == kVill
 
 // The light in the open, or null between walls. The way between the stars has a light as low as the village.
 const Lighting::Sun* Lighting::sky_over(const RoomModel& model) {
-    if (is_outdoors(model)) return &kEvening;
+    if (is_outdoors(model)) return model.evening ? &kDusk : model.snows ? &kWinter : &kEvening;
     if (model.heights.enclosed) return nullptr;
     return model.relief.walls ? &kEvening : &kDay;
 }
@@ -406,6 +416,7 @@ void Lighting::hang(double x, double y, Lamp& lamp) const {
     const double floor = floor_at(x, y);
     Walls::Place at{x, y, floor};
     if (rooms_.find_place(x, y, floor < 0, at)) {
+        lamp.pair = at.x == x;
         if (at.x != x) at.x += at.x > x ? kAside : -kAside;
         if (at.y > y) at.y += kBefore;
     }
@@ -441,7 +452,7 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
         const Colour given{tone(0), tone(1), tone(2)};
         const float top = highest(given), low = std::min({given.red, given.green, given.blue});
         constexpr double kWholeHall = 20;  // the dusk of a hall is no lamp, but it shows what is there
-        if (top < 0.02f || radius < 0.02) continue;
+        if (top < 0.02f || radius < 0.02 || stage.has_better(place(0), place(1))) continue;
         if (room.open < 1 && !own) patches_.push_back({place(0), place(1), kPatch * radius, kPatchMiddle * top, given * (1 / top)});
         if (radius > kWholeHall) continue;
         if (!own) everywhere_ = everywhere_ + given * (kLeastLight * part);

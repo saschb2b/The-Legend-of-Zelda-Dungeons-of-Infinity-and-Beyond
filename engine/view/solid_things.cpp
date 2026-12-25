@@ -64,7 +64,8 @@ int SolidThings::model_of(const Stand& stand) {
     } else if (variant < 0) {
         models_.push_back(make_model(form));
     } else {
-        const Tree& kind = plant_of(variant);
+        Tree kind = plant_of(variant);
+        kind.snows = snows_;
         const std::vector<Corner> plant = (full_ ? grow_tree(kind, variant % kTreeVariants) : grow_net(kind, variant % kTreeVariants)).crown;
         SolidFaces faces;
         add_solids(form.parts, form.count_parts(), place_of(form), faces);
@@ -104,7 +105,7 @@ SolidThings::Model SolidThings::make_model(const Form& form) const {
     if (is_of_arcade) inside.scene = form.frame;
     const int detail = full_ ? kFineShapes : kCoarseShapes;
     if (form.shape == ThingShape::kRoller) add_roller(form.width, form.height, static_cast<double>(form.turned) / Form::kTurns, form.frame, inside, detail, shape);
-    else if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor) add_village_thing(form.shape, form.frame, full_, shape);
+    else if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor) add_village_thing(form.shape, form.frame, full_, shape, snows_);
     else add_shape(form.shape, inside, detail, shape, form.frame);
     Model model;
     model.form = form;
@@ -182,9 +183,10 @@ SolidThings::Hull SolidThings::hull_of(const std::vector<Corner>& corners, uint3
     return hull;
 }
 
-void SolidThings::enter(int floor, int64_t pictures) {
-    if (floor != floor_) close();
+void SolidThings::enter(int floor, bool snows, int64_t pictures) {
+    if (floor != floor_ || snows != snows_) close();
     floor_ = floor;
+    snows_ = snows;
     pictures_ = pictures;
 }
 

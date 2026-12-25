@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/figure_light.h"
+#include "view/things.h"
 #include "view/wall_face.h"
 
 namespace beyond {
@@ -41,6 +42,37 @@ void VillageLife::step(const Now& now, Particles& particles) {
     clock_++;
     for (Sparrow& one : sparrows_) move(one, now);
     for (Fish& one : fish_) swim(one, now, particles);
+}
+
+// A small cloud beside the mouth, which the air carries away. Everybody has a time of their own for that.
+void VillageLife::breathe(const std::vector<Stand>& stands, Particles& particles) const {
+    constexpr int kEvery = 340, kApart = 73;
+    constexpr double kMouth = 13.5, kAside = 4.5, kDeep = 5;  // over the foot, beside the middle, and in the water nobody sees it
+    for (const Stand& stand : stands) {
+        if (!stand.type->breathes || stand.blinks || stand.wading.deep > kDeep || (clock_ + stand.instance * kApart) % kEvery) continue;
+        Particle cloud;
+        cloud.shape = Particle::kPuff;
+        cloud.x = static_cast<float>(stand.middle + kAside);
+        cloud.y = static_cast<float>(stand.spot.y);
+        cloud.z = static_cast<float>(stand.spot.z + kMouth);
+        cloud.under = static_cast<float>(stand.low ? kLowerFloor : 0);
+        cloud.depth.low = stand.low;
+        cloud.depth.tall = stand.tall;
+        cloud.depth.level = stand.low ? kLevelLower : kLevelUpper;
+        cloud.depth.row = static_cast<float>(std::max(stand.spot.order - stand.spot.y, 0.0) + 2);
+        cloud.across = 0.14f;
+        cloud.up = 0.10f;
+        cloud.drag = 0.012f;
+        cloud.size = 1.3f;
+        cloud.grows = 0.06f;
+        cloud.life = 78;
+        cloud.opens = 10;
+        cloud.fades = 0.7f;
+        cloud.strength = 0.85f;
+        cloud.seed = static_cast<uint8_t>(stand.instance % 7);
+        cloud.colour = cloud.last = {0.90f, 0.95f, 1.04f};
+        particles.add(cloud);
+    }
 }
 
 bool VillageLife::is_out(const Now& now, const Particle& place) {

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/figure_page.h"
+#include "view/plants.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
@@ -20,7 +21,7 @@ void Mirror::open(Quality quality, const TiltedCamera& camera, int height) {
     const int density = has_floors_ ? std::clamp((height + high) / (2 * high), 1, kFinest) : 1;
     width_ = wide * density;
     height_ = high * density;
-    canvas_ = graphics_.add_surface(has_floors_ ? 2 * width_ : width_, height_);
+    canvas_ = has_floors_ ? graphics_.add_surface(2 * width_, 2 * height_) : graphics_.add_surface(width_, height_);
 }
 
 void Mirror::close() {
@@ -44,7 +45,14 @@ void Mirror::draw(const Frame& frame) {
         graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()),
                            {upper && has_floors_ ? width_ : 0, 0, width_, height_});
         castle_.draw(frame, shaders_.noise());
-        if (has_floors_) draw_floor(frame, upper);
+        if (!has_floors_) continue;
+        if (!frame.lighting.over_roofs().is_empty()) {
+            sparks_.draw_over_roofs(frame, FireworksDrawing::kInMirror, rooms_, true);
+            graphics_.set_blend_mode(0);
+        }
+        draw_floor(frame, upper);
+        graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()), {upper ? width_ : 0, height_, width_, height_});
+        draw_walls(frame, upper);
     }
     graphics_.reset_target();
 }
@@ -125,6 +133,30 @@ void Mirror::draw_scenery(const Frame& frame, bool upper, double from, double to
     }
 }
 
+// The walls at water. What they look like is read from the picture before this one, which has all that hangs and burns on them.
+void Mirror::draw_walls(const Frame& frame, bool upper) {
+    if (!frame.last || !shaders_.has(ShaderSet::kWallMirrored)) return;
+    constexpr double kAbove = 96, kBelow = 32;
+    bool begun = false;
+    for (int pass = upper ? Relief::kUpperRim : Relief::kLowerRim; pass <= Relief::kHigher; pass++) {
+        rooms_.each_part(static_cast<Relief::Pass>(pass), frame.camera.north() - kAbove, frame.camera.south() + kBelow, [&](const RoomModel& room, const Relief::Part& part) {
+            if (part.layer == Relief::kLevel || (upper && part.layer == Relief::kUnder) || water_.liquid_of(room, upper) == Liquid::kNone) return;
+            if (!begun) {
+                look_at(frame.camera, frame.camera.ground());
+                graphics_.set_filter(true);
+                graphics_.set_blend_factors(2, 6, 2, 6);
+                graphics_.set_shader(shaders_[ShaderSet::kWallMirrored]);
+                put(graphics_, "Floor", upper ? 0 : kLowerFloor);
+                const TiltedCamera::Way eye = frame.camera.eye();
+                put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
+                begun = true;
+            }
+            graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.last);
+        });
+    }
+    if (begun) end();
+}
+
 // Blades on the rims of puddles. They hang down behind everybody.
 void Mirror::draw_meadow(const Frame& frame, bool upper) {
     constexpr double kBeside = 16;
@@ -161,6 +193,7 @@ void Mirror::use(const Frame& frame, bool upper, ShaderSet::Kind shader) {
     look.put_lean();
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
     put(graphics_, "Fades", fades_);
+    put(graphics_, "Capped", frame.lighting.snows() ? static_cast<float>(kWhiteColours) : -1.0f);
 }
 
 void Mirror::end() {

@@ -42,14 +42,18 @@ public:
     };
     // Draws into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);
+    // A canvas with the last scene, softly, for what water mirrors in the next one. 0 if there was none, or it went with the context.
+    int blurred() const { return graphics_.is_blank(canvases_[kSoft]) ? 0 : canvases_[kSoft]; }
 
 private:
     // The scene, blurred in two steps, and from that a much wider blur: of everything, or of what shines together with the rest of the
     // air. They are as large on every screen, so the blur looks the same everywhere.
-    // The last two are only drawn while a moment is staged, and blur the first ones once more.
-    enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kCanvases };
+    // The two after that are only drawn while a moment is staged, and blur the first ones once more. The last two are only there for a display with
+    // HDR: what is brighter than white, as blurred as the first ones.
+    enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kLightAcross, kLight, kCanvases };
 
     int reduce(int scene);
+    int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0);
     void enlarge(const Sources& from, const Rectangle& to);
     int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air = nullptr);
     void use_air(const Sources& from);
@@ -57,7 +61,7 @@ private:
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
-    int canvases_[kCanvases] = {}, reduced_ = 0, small_ = 0;
+    int canvases_[kCanvases] = {}, reduced_ = 0, light_ = 0, small_ = 0;
     double first_ = 0.27, last_ = 0.80;  // the sharp rows
 };
 

@@ -22,6 +22,7 @@
 #include "view/ground_looks.h"
 #include "view/ground_remains.h"
 #include "view/ground_slabs.h"
+#include "view/ground_snow.h"
 
 namespace beyond {
 
@@ -110,6 +111,7 @@ private:
     std::unique_ptr<SlabLayer> layer_;
     std::unique_ptr<GroundEdges> edges_;       // of the stones
     std::vector<GroundPiece> pieces_;          // that lie on them
+    std::unique_ptr<GroundSnow> snow_;         // and in winter over all of that
 
     std::vector<Lines> parts_;                 // that are not finished, one after the other
     int first_ = 0, next_ = 0, last_ = 0;      // where the one in hand began, its next line to paint, and where that ends

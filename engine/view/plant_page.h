@@ -36,6 +36,7 @@ public:
         int rows = 0;
         float wet = 0;
         int floor = 0;
+        bool snows = false;  // on that floor
     };
     void begin();  // a picture: lets go of what only the last one needed
     // From now on they are for this. Those for something else go.
@@ -71,6 +72,7 @@ private:
     Density density_;
     float wet_ = 0;
     int floor_ = -1;
+    bool snows_ = false;
     PlantSight sight_;
     std::vector<Part> parts_;  // that are still missing, the first one last. The meadow comes after them
     bool has_meadow_ = false;

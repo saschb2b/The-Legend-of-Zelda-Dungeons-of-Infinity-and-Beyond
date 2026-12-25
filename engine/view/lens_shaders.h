@@ -5,7 +5,7 @@ namespace beyond {
 
 // What a blur reads: a picture as it is,
 constexpr const char* kReadPlain = R"(
-uniform sampler2D gm_BaseTexture;
+uniform sampler2D gm_BaseTexture;  // for HDR also one with what is brighter than white
 vec4 read(vec2 at) { return texture2D(gm_BaseTexture, at); }
 )";
 // the scene, and in alpha how much shines there: nothing that is merely lit gets so bright (kShoulder in shaders.h),
@@ -13,6 +13,9 @@ constexpr const char* kReadScene = R"(
 uniform sampler2D gm_BaseTexture;
 vec4 read(vec2 at) {
     vec3 colour = texture2D(gm_BaseTexture, at).rgb;
+#ifdef HDR
+    colour = clamp(colour, 0.0, 1.0);
+#endif
     return vec4(colour, smoothstep(0.69, 0.80, max(colour.r, max(colour.g, colour.b))));
 }
 )";
@@ -23,6 +26,12 @@ vec4 read(vec2 at) {
     vec4 colour = texture2D(gm_BaseTexture, at);
     return vec4(colour.rgb * (colour.a / max(max(colour.r, max(colour.g, colour.b)), 0.02)), 1.0);
 }
+)";
+// For HDR: only what is brighter than white, and by how much, which is `Most` at most.
+constexpr const char* kReadLight = R"(
+uniform sampler2D gm_BaseTexture;
+uniform float Most;
+vec4 read(vec2 at) { return vec4(clamp(texture2D(gm_BaseTexture, at).rgb - 1.0, 0.0, Most), 1.0); }
 )";
 // One direction of a Gaussian blur with nine pixels in five samples, and one that is much wider.
 constexpr const char* kBlur = R"(
@@ -105,7 +114,7 @@ void main() {
 constexpr const char* kEnlargedFragment = R"(
 varying vec2 place;
 uniform sampler2D gm_BaseTexture;
-void main() { gl_FragColor = texture2D(gm_BaseTexture, sharp_at(place / Canvas.xy, Canvas.zw) * Canvas.xy); }
+void main() { gl_FragColor = texture2D(gm_BaseTexture, sharp_at(place / Canvas.xy, Canvas.zw) * Canvas.xy); }  // for HDR with what is brighter than white
 )";
 
 // The rows that stay sharp, and how blurred another one is.
@@ -153,6 +162,10 @@ vec3 graded(vec3 colour, float from, float to) {
     }
     return mix(vec3(grey), colour, Look.z) * ((Darker + Brighter * smoothstep(from, to, grey)) * much);
 }
+#ifdef HDR
+// The same for light that is brighter than white
+vec3 graded_light(vec3 light) { return max(mix(vec3(dot(light, vec3(0.299, 0.587, 0.114))), light, Look.z), 0.0) * (Darker + Brighter) * slow.y; }
+#endif
 )";
 
 constexpr const char* kLensMain = R"(
@@ -160,6 +173,11 @@ uniform sampler2D gm_BaseTexture;  // alpha is the row in which something stands
 uniform sampler2D Soft;
 uniform sampler2D Air;
 uniform vec4 Haze;                 // its colour at the far end
+#ifdef HDR
+uniform sampler2D Light;           // what is brighter than white, as blurred as Soft
+uniform float Stroke;              // so much brighter everything is in lightning
+uniform float Most;                // so far above white anything is
+#endif
 #ifdef STAGED
 uniform sampler2D Softer;
 #endif
@@ -175,6 +193,11 @@ void main() {
     at = seen_from(at);
 #endif
     vec4 scene = texture2D(gm_BaseTexture, at), air = texture2D(Air, at);
+#ifdef HDR
+    // What the canvas of any other display cannot hold is taken away here and comes on top of the finished picture. So the rest is what it is there.
+    vec3 light = clamp(scene.rgb - 1.0, 0.0, Most);
+    scene.rgb = clamp(scene.rgb, 0.0, 1.0);
+#endif
     float bare = 1.0;
 #ifdef SMALL
     float blur = slow.z;
@@ -195,6 +218,9 @@ void main() {
     if (max(max(blur, air.a), max(air.r, max(air.g, air.b))) > 0.008) soft = texture2D(Soft, at).rgb;
 #endif
     vec3 colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
+#ifdef HDR
+    if (blur > 0.0) light = mix(light, texture2D(Light, at).rgb, min(blur * 2.0, 1.0));
+#endif
 #ifdef STAGED
     float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
     colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
@@ -202,17 +228,26 @@ void main() {
     // The cold air of an area does not lie before the warm one around a flame.
     float cold = 1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85);
     colour = mix(colour, Haze.rgb, slow.x * bare * cold);
+#ifdef HDR
+    light *= 1.0 - slow.x * bare * cold;
+#endif
 #ifdef FAR
     // The row in which something stands says how far away that is.
     float land = (Rows.y - scene.a * Rows.w) / min(scene.a * Rows.z - Rows.x, -0.01), behind = (scene.a - Clear.z) * Clear.w;
     float far = (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp(behind, 0.0, 1.0);
     colour = mix(colour, Before.rgb, Before.a * far * cold);
+#ifdef HDR
+    light *= 1.0 - Before.a * far * cold;
+#endif
     // Crowns before the light at the far end are dark shapes.
     float shape = smoothstep(1.1, 1.9, behind) * (1.0 - smoothstep(1.8, 5.0, (place.y - Clear.z) * Clear.w));
     air.rgb *= 1.0 - Before.a * 0.60 * max(shape, smoothstep(0.05, 0.14, scene.a - place.y));
 #endif
 #ifdef FULL
     colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a * bare);
+#ifdef HDR
+    light *= 1.0 - air.a * bare;
+#endif
 #endif
     colour = min(colour, 1.0);
     // Before something bright its glow does not lie like a veil over what is dark, and least of all over the lines of a figure.
@@ -233,8 +268,16 @@ void main() {
     colour = staged(colour);
 #endif
 #ifndef SMALL
-    // A little noise against rings on plain floors.
-    colour += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.007;
+    // A little noise against rings on plain floors. With gl_FragCoord itself many chips would count in 16 bits, too coarse for it.
+    vec2 pixel = gl_FragCoord.xy;
+    colour += (fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.007;
+#endif
+#ifdef HDR
+    light = graded_light(light);
+#ifdef STAGED
+    light *= stays;
+#endif
+    colour = clamp(colour, 0.0, 1.0) * (1.0 + Stroke) + light * 1.25;
 #endif
     gl_FragColor = vec4(colour, 1.0);
 }

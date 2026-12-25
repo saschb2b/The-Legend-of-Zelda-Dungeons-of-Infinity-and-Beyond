@@ -155,6 +155,12 @@ vec4 foot(float time, vec3 white) {
     float bow = down + 2.6 * across * across - 1.5, since = bow * (1.0 + bow / 26.0) / 0.30, waves = sin((time - fallen_for(Size.y) - since) * 0.21 + 0.7 * uneven);
     float strength = (1.0 - smoothstep(3.0, 26.0, bow)) * smoothstep(0.0, 2.0, bow) * smoothstep(-3.0, 3.0, inside);
     vec4 made_of = vec4(waves > 0.0 ? Shallow.rgb * vec3(1.5, 1.35, 1.2) : Deep.rgb * 0.5, strength * (0.55 * waves * waves));
+    // Its white lies before it in the water: upright strokes, which small waves break into pieces.
+    vec4 small = noise(vec2(made.x / 120.0, (made.y - time * 0.12) / 34.0));
+    float row = made.y * 2.0 - time * 0.13 + 9.0 * (small.r - 0.5) + 5.0 * (small.g - 0.5);
+    float hangs = smoothstep(0.47, 0.60, noise(vec2((made.x + 1.6 * cos(row)) / 27.0, time * 0.0013)).r) * smoothstep(-0.2, 0.7, sin(row));
+    hangs *= smoothstep(5.0, 12.0, down) * (1.0 - smoothstep(12.0, 42.0, down)) * smoothstep(-1.0, 6.0, inside);
+    made_of = mix(made_of, vec4(mix(Shallow.rgb * 1.7, white, 0.45), 1.0), 0.60 * hangs);
     float away = max(down, 0.0), much = 0.92 - 0.052 * away + 0.5 * (1.0 - smoothstep(0.0, 5.0, down)) - 1.0 + smoothstep(-13.0, 3.0, inside) + 0.14 * uneven;
     float foam = (net.b * max(0.62 - 0.012 * away, 0.2) + froth.r * (0.55 + 0.016 * away) + much - 1.12) * cut(-2.4 - 11.0 * (froth.g - 0.5), down, 1.0);
     vec3 thinner = mix(Shallow.rgb * vec3(1.45, 1.40, 1.20), white, 0.22), thicker = mix(thinner, white, clamp(1.15 - 0.055 * away + 1.6 * (froth.g - 0.5), 0.0, 1.0));

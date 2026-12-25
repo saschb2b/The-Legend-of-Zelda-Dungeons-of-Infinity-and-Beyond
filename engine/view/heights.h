@@ -10,6 +10,8 @@
 #include "draw/drawing.h"
 #include "view/camera.h"
 #include "view/far_builder.h"
+#include "view/fireworks.h"
+#include "view/fireworks_drawing.h"
 #include "view/mood.h"
 #include "view/night.h"
 #include "view/quality.h"
@@ -20,7 +22,7 @@ namespace beyond {
 class Heights {
 public:
     // `sprite` is the number of the picture with all parts of the castle (tools/place_far.py).
-    Heights(Drawing& drawing, const ShaderSet& shaders, int sprite) : drawing_(drawing), graphics_(drawing.graphics), shaders_(shaders), sprite_(sprite) {}
+    Heights(Drawing& drawing, const ShaderSet& shaders, int sprite) : drawing_(drawing), graphics_(drawing.graphics), shaders_(shaders), sprite_(sprite), sparks_(drawing.graphics, shaders) {}
 
     // Those that it draws with in this quality.
     std::vector<int> shaders(Quality quality);
@@ -37,9 +39,11 @@ public:
         double clouds = 0;  // how many of them hang between the towers, from 0 to 1, for a camera that comes through them,
         double veil = 0;    // and how much of what is behind these it sees no more
         double land = 1;    // the row of the picture where the ground before the castle begins, from 0 to 1
+        const Fireworks& fireworks;
+        double aspect = 1;  // how much wider than high the window is
     };
     // The light of the air there, which lies before everything that is far away.
-    static Colour air(const Night& night);
+    static Colour air(const Night& night, const Fireworks& fireworks);
     // Over the whole view, which has the size of the camera's picture.
     void draw(const View& view);
 
@@ -54,11 +58,20 @@ private:
     // From one height to another, at a row of the castle
     void draw_bank(const View& view, double y, double low, double high, double much, const Colour& colour, double above, double below);
     void draw_veil(const View& view);
+    // Where a burst opens in the room of the game, how large it gets there, and where the picture shows that.
+    struct Opened {
+        double x = 0, z = 0, radius = 0;
+        TiltedCamera::Point at{};
+    };
+    static Opened place_of(const View& view, const Fireworks::Burst& burst);
+    void draw_fireworks(const View& view);
+    void draw_glow(const View& view, const Fireworks::Burst& burst, double strength);
 
     Drawing& drawing_;
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const int sprite_;
+    FireworksDrawing sparks_;
     Quality quality_ = Quality::kSmallest;
     bool is_fine_ = false;
     int stage_ = 0;          // how much of it is made

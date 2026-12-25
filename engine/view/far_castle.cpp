@@ -136,24 +136,6 @@ constexpr float kFeatures[][3] = {
 
 }  // namespace
 
-Pools::Pools(float width, float height)
-    : width_(width), columns_(static_cast<int>(std::ceil(width / kCell))), rows_(static_cast<int>(std::ceil(height / kCell))),
-      cells_(static_cast<size_t>(columns_) * static_cast<size_t>(rows_)) {}
-
-int Pools::index_of(float x, float y) const {
-    const int column = static_cast<int>(std::floor(x / kCell)), row = static_cast<int>(std::floor(y / kCell));
-    return column < 0 || row < 0 || column >= columns_ || row >= rows_ ? -1 : row * columns_ + column;
-}
-
-void Pools::set(float x, float y, Shows shows) {
-    if (const int index = index_of(x, y); index >= 0) cells_[static_cast<size_t>(index)] = shows;
-}
-
-Pools::Shows Pools::at(float x, float y) const {
-    const int index = index_of(x, y);
-    return index < 0 ? kNothing : cells_[static_cast<size_t>(index)];
-}
-
 FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
     // The eye is in the middle of the picture, in front of the player.
     constexpr float kFirst = 36, kLast = 132, kStep = 4, kRow = 100, kMean = 55, kOff = 0.0012f, kWorth[] = {0, 0.4f, 1};
@@ -178,6 +160,32 @@ FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
         for (const float aside : {22.0f, 28.0f, 34.0f}) more += pools.at(best.middle + aside, best.foot + up) - pools.at(best.middle - aside, best.foot + up);
     }
     best.side = more < 0 ? -1.0f : 1.0f;
+    return best;
+}
+
+// What is high lies further down. Where the keep stands before it one would only see half of it.
+FarCastle::Opened FarCastle::find_sky(const Pools& pools, const Place& castle, float size, float radius, float aside, const std::vector<Opened>& others) {
+    constexpr float kStep = 8, kLow = 34, kHigh = 150, kKeep = 20, kTop = 100, kTurn = 6.2831853f, kOff = 0.0010f, kWorth[] = {0, 0.2f, 1};
+    constexpr int kAround = 8;
+    Opened best{-1, castle.middle, castle.foot + kTop * size, radius};
+    float most = -1;
+    for (float y = castle.foot + kLow * size; y <= castle.foot + kHigh * size; y += kStep) {
+        for (float x = pools.width() * 0.12f; x <= pools.width() * 0.88f; x += kStep) {
+            float seen = kWorth[pools.at(x, y)];
+            for (int i = 0; i < kAround; i++) {
+                const float turn = kTurn * static_cast<float>(i) / kAround;
+                for (const float far : {0.45f, 0.9f}) seen += kWorth[pools.at(x + far * radius * std::cos(turn), y + far * radius * std::sin(turn))];
+            }
+            float good = seen / (1 + 2 * kAround) - kOff * std::fabs(x - pools.width() / 2);
+            if ((x < castle.middle) == (aside < 0)) good += 0.08f;
+            if (std::fabs(x - castle.middle) < kKeep * size && y < castle.foot + kTop * size) good -= 0.25f;
+            for (const Opened& other : others) good -= 0.5f * std::max(1 - std::hypot(x - other.x, y - other.y) / (radius + other.radius), 0.0f);
+            if (good <= most) continue;
+            most = good;
+            best.x = x;
+            best.y = y;
+        }
+    }
     return best;
 }
 
@@ -214,24 +222,65 @@ Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
     return pools;
 }
 
+void FarCastle::place_fireworks(const Frame& frame, const Pixels& noise) {
+    constexpr float kRadius = 34, kLargest = 1.05f;
+    const std::vector<Fireworks::Burst>& bursts = frame.lighting.fireworks().bursts();
+    const auto is_gone = [&](const Opened& one) { return std::none_of(bursts.begin(), bursts.end(), [&](const Fireworks::Burst& burst) { return burst.number == one.number; }); };
+    opened_.erase(std::remove_if(opened_.begin(), opened_.end(), is_gone), opened_.end());
+    if (opened_.size() == bursts.size()) return;
+    const Pools pools = find_pools(frame, noise);
+    for (const Fireworks::Burst& burst : bursts) {
+        if (std::any_of(opened_.begin(), opened_.end(), [&](const Opened& one) { return one.number == burst.number; })) continue;
+        Opened opened = find_sky(pools, place_, frame.stage.castle, kRadius * std::min(burst.size, kLargest), burst.aside, opened_);
+        opened.number = burst.number;
+        opened_.push_back(opened);
+    }
+}
+
+void FarCastle::draw_fireworks(const Frame& frame) {
+    const float beside_lightning = 1 - frame.lighting.night().flash(), wide = static_cast<float>(frame.camera.width());
+    sparks_.begin(true);
+    for (const Fireworks::Burst& burst : frame.lighting.fireworks().bursts()) {
+        const auto opened = std::find_if(opened_.begin(), opened_.end(), [&](const Opened& one) { return one.number == burst.number; });
+        if (opened == opened_.end()) continue;
+        FireworksDrawing::View shown;
+        shown.x = opened->x;
+        shown.y = opened->y;
+        shown.radius = opened->radius;
+        shown.up = 1;
+        shown.pixel = wide / static_cast<float>(std::max(graphics_.port().width, 1));
+        shown.bright = beside_lightning;
+        shown.halo = 0.6f * beside_lightning;
+        shown.bold = 1.5f;
+        shown.is_plain = true;
+        sparks_.draw(burst, shown);
+    }
+    sparks_.end();
+    graphics_.set_blend_factors(2, 6, 2, 6);
+}
+
 void FarCastle::draw(const Frame& frame, const Pixels& noise) {
     const float size = frame.stage.castle;
     if (size <= 0) {
         place_ = {};
         is_lit_ = false;
+        opened_.clear();
         return;
     }
     // The clouds behind it keep the light of a stroke for a while. What flickers in them before that only hints at something.
     const Night& night = frame.lighting.night();
     const bool was_seen = night.strokes() > 0;
     const float bright = std::max(night.flash(), was_seen ? 0.9f * std::sqrt(night.glow()) : 0.7f * night.glow());
-    const float there = mix(was_seen ? 0.65f : 0, 1, std::min(1.5f * bright, 1.0f));
+    // Fireworks show it as well, black before their light.
+    const Colour burst = frame.lighting.fireworks().light();
+    const float there = mix(was_seen ? 0.65f : 0, 1, std::min(1.5f * std::max({bright, burst.red, burst.green, burst.blue}), 1.0f));
     // It gets another place when nobody sees that: in the moment of a stroke, and before the first one whenever it is dark.
     constexpr float kDark = 0.05f;
     const bool is_lit = was_seen ? night.strikes() : bright > kDark, is_new = (is_lit && !is_lit_) || place_.foot <= 0;
     is_lit_ = is_lit;
     if (is_new) place_ = find_place(find_pools(frame, noise), size);
-    if (there <= 0) return;
+    place_fireworks(frame, noise);
+    if (there <= 0 && opened_.empty()) return;
 
     const float width = static_cast<float>(frame.camera.width()), height = static_cast<float>(frame.camera.height());
     graphics_.set_shader(-1);
@@ -249,6 +298,7 @@ void FarCastle::draw(const Frame& frame, const Pixels& noise) {
     // The bolt is gone long before its light is. It is near, compared with the castle.
     constexpr float kGone = 0.24f, kNear = 0.8f;
     if (night.flash() > kGone) draw_bolt(Pen(graphics_, place_.middle, place_.foot, std::max(size, kNear)), night.strokes(), place_.side, part_of(night.flash(), kGone, 0.9f));
+    if (!opened_.empty()) draw_fireworks(frame);
     const uint32_t black = packed(kBlack * there, there);
     for (const Block& block : kBlocks) pen.draw(block, black);
     for (const auto& [from, to, high] : kBattlements) {

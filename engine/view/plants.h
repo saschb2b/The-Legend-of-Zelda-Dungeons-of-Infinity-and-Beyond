@@ -27,6 +27,9 @@ enum class LeafForm : uint8_t {
     kPointed,  // of forest trees and bushes
     kSprig,    // small round ones in pairs along a twig: of a clipped hedge
     kLobed,    // with three points, like ivy
+    // And two of blossoms, which winter (snow.h) puts in their place
+    kClump,    // of snow
+    kBerries,  // three beside each other
 };
 
 // Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up. Blossoms have
@@ -105,6 +108,7 @@ struct Tree {
     double behind = 0;             // so far north of it stands another one, a little smaller. 0: none
     Kind kind = kCrown;
     LeafForm form = LeafForm::kPointed;
+    bool snows = false;            // It is winter: snow lies on it, and berries take the place of its blossoms.
     bool has_crown() const { return kind == kCrown || kind == kClipped || kind == kLobed; }
     bool has_foot() const { return trunk > 0 || tub > 0; }
     PlantSet pictures() const { return only(picture) | (has_foot() ? only(foot) : kNoPlants); }

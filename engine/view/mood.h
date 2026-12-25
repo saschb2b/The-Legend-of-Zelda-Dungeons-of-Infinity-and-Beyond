@@ -38,6 +38,7 @@ struct Mood {
     float walls = 1;             // how much more of that light is on what stands upright, which has less of all other light than a floor
     // Under the open sky:
     Colour ground = {};          // comes back from there onto what stands upright
+    Colour shade = {1, 1, 1};    // has what is left of the light without the main one, for the lighter qualities, which only darken there
 };
 
 const Mood& mood_of(int floor);   // the game's number, 0 to 13
@@ -47,6 +48,9 @@ const Mood& mood_of_the_rain();   // the night in front of the castle, where the
 const Mood& mood_of_a_stroke();   // and as lightning shows it
 const Mood& mood_of_a_far_stroke();  // the same from the title's camera, where it stands behind the castle
 const Mood& mood_of_a_house();
+Mood mood_of_a_house_in_the_evening();  // and on the last one of the year
+const Mood& mood_of_the_winter();  // in the village: a low sun over snow,
+const Mood& mood_of_the_last_evening();  // and the blue hour on which the year ends there
 const Mood& mood_of_the_arcade();  // the hall in the village: dusk, and in it everything that shines
 
 Mood mix(const Mood& a, const Mood& b, float part);

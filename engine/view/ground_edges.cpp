@@ -7,21 +7,23 @@
 namespace beyond {
 
 constexpr int kAround = 2;  // pixels outside of a stone in which one wants to know how far it is
+constexpr float kNowhere = -9;
 
 GroundEdges::GroundEdges(const GroundPlan& ground, const Grit& grit, int fine, std::vector<Slab> slabs)
     : ground_(ground), grit_(grit), fine_(fine), texels_(ground.width() * fine), slabs_(std::move(slabs)), near_rows_(static_cast<size_t>(ground.height() / kBand)) {
     // Nobody wants to go through all slabs of a room for a few rows.
     const int bands = static_cast<int>(near_rows_.size());
-    for (size_t number = 0; number < slabs_.size(); number++) {
-        const Slab& slab = slabs_[number];
-        if (slab.count == 0) continue;
-        const int first = std::max(static_cast<int>(slab.top - kAround - 1) / kBand, 0), last = std::min(static_cast<int>(slab.bottom + kAround + 1) / kBand, bands - 1);
-        for (int band = first; band <= last; band++) near_rows_[static_cast<size_t>(band)].push_back(static_cast<int>(number));
+    for (const bool is_laid : {false, true}) {  // Those that lie over others come last.
+        for (size_t number = 0; number < slabs_.size(); number++) {
+            const Slab& slab = slabs_[number];
+            if (slab.count == 0 || GroundStyle::is_laid(slab.ground) != is_laid) continue;
+            const int first = std::max(static_cast<int>(slab.top - kAround - 1) / kBand, 0), last = std::min(static_cast<int>(slab.bottom + kAround + 1) / kBand, bands - 1);
+            for (int band = first; band <= last; band++) near_rows_[static_cast<size_t>(band)].push_back(static_cast<int>(number));
+        }
     }
 }
 
 void GroundEdges::find(int top, int bottom) {
-    constexpr float kNowhere = -9;
     first_ = top;
     edges_.assign(static_cast<size_t>(texels_ * (bottom - top)), kNowhere);
     seconds_.assign(edges_.size(), kNowhere);
@@ -38,6 +40,7 @@ void GroundEdges::find(int top, int bottom) {
 // Of one slab
 void GroundEdges::find(int number, int top, int bottom) {
     constexpr float kFurthest = 2.4f;  // pixels from its edge, where no joint is darker or lighter any more
+    constexpr float kJoint = 0.5f;     // around one that lies over others
     const Slab& slab = slabs_[static_cast<size_t>(number)];
     const float fine = static_cast<float>(fine_), step = 1 / fine;
     const auto middle_of = [&](int texel) { return (static_cast<float>(texel) + 0.5f) * step; };  // in pixels
@@ -46,7 +49,7 @@ void GroundEdges::find(int number, int top, int bottom) {
     if (from_y >= to_y || from_x >= to_x) return;
     const GroundStyle& style = style_of(slab.ground);
     const float wobble = style.shape.wobble, furthest = -kFurthest - 2.2f * wobble, round = slab.round, at_x = middle_of(from_x);
-    const bool is_course = style.laying.way == GroundStyle::kCourses || style.laying.whole;
+    const bool is_course = style.laying.way == GroundStyle::kCourses || style.laying.whole, is_laid = GroundStyle::is_laid(slab.ground);
     float mores[Slab::kMost], ways[Slab::kMost];  // of every side: how much further inside of it the next texel is, and how many of them make a pixel
     for (int i = 0; i < slab.count; i++) {
         mores[i] = slab.sides[i].across * step;
@@ -112,6 +115,10 @@ void GroundEdges::find(int number, int top, int bottom) {
             const uint8_t ground = grounds[column];
             if (++part == fine_) part = 0, column++;
             const float own = least[x] + (wide[x] + 0.45f * rough[x]) * wobble;
+            // It lies on the rock of the mines, and among the stones of the village.
+            if (is_laid && own > -kJoint && owners[x] >= 0 && !style_of(slabs_[static_cast<size_t>(owners[x])].ground).outdoors) {
+                edges[x] = seconds[x] = kNowhere, owners[x] = -1;
+            }
             if (own <= seconds[x]) continue;
             // A row of stones goes on below whatever else lies there, and ends at its edge.
             if (ground != slab.ground && (is_course || style_of(ground).laying.whole)) continue;

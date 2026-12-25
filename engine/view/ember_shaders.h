@@ -39,7 +39,7 @@ vec3 coals(vec2 at, vec2 size) {
     }
     float gap = 1.0 - smoothstep(0.02, 0.30, sqrt(next) - sqrt(nearest)), heat = 0.10 + 0.75 * own * own + 0.15 * sin(How.x * 0.019 + own * 40.0);
     vec3 crust = mix(vec3(0.13, 0.07, 0.065), vec3(0.98, 0.33, 0.07), clamp(heat + 0.25 * nearest, 0.0, 1.0));
-    return mix(crust, vec3(1.0, 0.50, 0.13) * (0.40 + 0.60 * own), gap);
+    return mix(crust, brighter(vec3(1.0, 0.50, 0.13) * (0.40 + 0.60 * own), 1.4, 1.0), gap);
 }
 float flame(vec2 foot, float high, float turn) { return tongue(vec2(on.x - foot.x, foot.y - on.y) / high, How.x * 0.10 + How.y + turn, 0.0); }
 

@@ -3,12 +3,14 @@
 
 #include <deque>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/bed_pictures.h"
 #include "view/quality.h"
 
 namespace beyond {
@@ -25,11 +27,11 @@ public:
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kMark, kStillOnFloor, kStillOnSkin,  // shadows
         kWindow, kSunPatch, kThrown, kSpread,                          // light between walls,
         kBough,                                                        // and under trees
-        kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kFineSkin, kWithoutLines,
+        kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kWallMirrored, kFineSkin, kWithoutLines,
         kFigureHeight, kFigureSlope, kFigurePaint,                     // the page of figures
         kSingleLeaves, kSingleBlades,                                  // and that of plants (plant_page.h), where kPlant shows only their pictures
         kWay,                                                          // what one sees through a door
-        kReduced,                                                      // a large scene, before the lens blurs it
+        kReduced, kBrightLight,                                        // a large scene, before the lens blurs it, and what of it is brighter than white
         kSoftAcross, kSoftDown, kWideAcross, kWideDown, kLens,         // the lens in the order in which it draws
         kStagedLens,                                                   // the same for a moment that is staged (stage.h),
         kFarLens,                                                      // and for a view that reaches to the horizon (valley.h)
@@ -37,6 +39,13 @@ public:
         kKinds,
     };
     explicit ShaderSet(Graphics& graphics) : graphics_(graphics) {}
+
+    // For a display with HDR there are others, in which everything that gives light is brighter than white (brighter.h). From now on everything here
+    // is about those, or not. The ones that are in use stay until somebody chooses again.
+    void want_bright(bool is_bright);
+    bool wants_bright() const { return wants_bright_; }
+    bool are_bright() const { return chosen_ >= kQualities; }
+    bool has_other_light() const { return are_bright() != wants_bright(); }  // Then somebody has to choose again.
 
     // From now on those of this quality count. The picture that uses one first has to wait until it is translated, if nobody has asked for it
     // before. The game's own shaders must be there.
@@ -70,22 +79,30 @@ public:
     bool has(Kind kind) const { return numbers_[chosen_][kind] >= 0; }
     // Puts another one in the place of one of them and gives that. For pictures that show something else (kinds.h).
     int exchange(Kind kind, int shader) { return std::exchange(numbers_[chosen_][kind], shader); }
-    Quality quality() const { return static_cast<Quality>(chosen_); }
+    Quality quality() const { return static_cast<Quality>(chosen_ % kQualities); }
     // Whether that is another one than at the last question.
     bool take_change() { return is_chosen_ && std::exchange(told_, chosen_) != chosen_; }
     // Whether they work out all light for every pixel, which only those of the best qualities do.
-    bool have_all() const { return is_full(static_cast<Quality>(chosen_)); }
+    bool have_all() const { return is_full(quality()); }
     // Whether the lens looks for the row of everything in the alpha channel. In the smallest quality it takes that of the screen.
-    bool has_rows() const { return chosen_ > 0; }
+    bool has_rows() const { return quality() != Quality::kSmallest; }
 
     // The textures that these shaders read again and again (made_pictures.h), once there is a quality that needs them.
     enum Pattern { kNoise, kGrain, kLeaves, kPatterns };
     int pattern(Pattern pattern) const { return patterns_[pattern]; }
     const Pixels& noise() const { return noise_; }  // the first of them, for who wants to know what the shaders see
+    // A half of the second one is only for water, and nobody waits for it (bed_pictures.h). Whoever has time between two pictures paints a portion, which takes
+    // so many thousandths of a millisecond on a PC. Gives how long it really takes there.
+    bool lacks_beds() const { return patterns_[kGrain] && beds_state_ == kLacking; }
+    float paint_beds(float time);
+    // When all is painted it waits for a picture without water, because nobody shall see it change.
+    void lay_beds();
 
 private:
     using Pieces = std::initializer_list<const char*>;
     static constexpr double kSlow = 0.030;  // seconds for one of them, while somebody waits
+    static constexpr int kSets = 2 * kQualities;  // Those for HDR come after the others.
+    int set_of(Quality quality) const { return static_cast<int>(quality) + (wants_bright_ ? kQualities : 0); }
     void add(Quality quality);
     void find_pages();
     void add_all(Quality quality);
@@ -103,14 +120,16 @@ private:
 
     Graphics& graphics_;
     std::deque<std::string> texts_;  // Graphics only keeps views of them
-    int numbers_[kQualities][kKinds] = {};
-    bool added_[kQualities] = {};
+    int numbers_[kSets][kKinds] = {};
+    bool added_[kSets] = {};
     int chosen_ = 0, told_ = -1;
-    bool is_chosen_ = false;
+    bool is_chosen_ = false, wants_bright_ = false;
     int patterns_[kPatterns] = {};
     int parts_[kPatterns] = {};      // so many of each are made
     Pixels making_[kPatterns];       // and look like this
     Pixels noise_;
+    std::unique_ptr<BedPictures> beds_;
+    enum { kLacking, kPainted, kLaid } beds_state_ = kLacking;
     int asked_ = -1;                 // the quality that somebody wants,
     double asked_since_ = 0;         // and since when
     std::vector<int> more_, first_pages_, pages_;

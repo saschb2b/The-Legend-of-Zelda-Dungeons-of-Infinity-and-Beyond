@@ -15,8 +15,8 @@
 namespace beyond {
 
 struct RoomFire {
-    // The numbers that the shader knows them by (ember_shaders.h). The last four have no drawing.
-    enum Kind : uint8_t { kHearth, kStove, kPlate, kForge, kCandle, kIron, kLava, kPane, kStall, kKinds };
+    // The numbers that the shader knows them by (ember_shaders.h). The last six have no drawing.
+    enum Kind : uint8_t { kHearth, kStove, kPlate, kForge, kCandle, kIron, kLava, kPane, kStall, kLitPane, kLantern, kKinds };
     // Of its drawing: half as wide and half as high as it is, in pixels of the game, and how it lies.
     struct Shape {
         enum Lies : uint8_t { kInFront, kLevel, kUpright };  // in the front of its piece, on its top, or facing the camera there
@@ -32,14 +32,14 @@ struct RoomFire {
     const Shape& shape() const;
     // What it throws into the room, with the time as the shaders count it, and how much that counts among other lamps.
     Lamp lamp(float time) const;
-    float weight() const { return kind == kPane || kind == kStall ? 1 : kind == kLava ? 2 : 4; }
+    float weight() const { return kind == kPane || kind == kStall ? 1 : kind == kLava || kind == kLitPane ? 2 : 4; }
 };
 
 // `props` has to be built already.
 std::vector<RoomFire> find_fires(const Props& props);
 // Lava lights the rock around it, from a few places that stay where they are.
 void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires);
-// In the evening the windows of the houses light what grows and lies before them.
+// In the evening the windows of the houses light what grows and lies before them, and most of all on the last one of the year.
 void light_by_windows(const Props& props, std::vector<RoomFire>& fires);
 // Whoever sells something from a rug is seen at first sight, also in a corner that no lamp reaches, for a little more light lies there. It is weak and
 // wide, because nobody sees where it comes from. In a dark room there is none (Lighting::add_fires), and the game has set two braziers on the rug.

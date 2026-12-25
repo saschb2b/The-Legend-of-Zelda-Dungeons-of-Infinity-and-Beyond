@@ -7,6 +7,7 @@
 #include "view/air_shaders.h"
 #include "view/blade_shaders.h"
 #include "view/body_shaders.h"
+#include "view/brighter.h"
 #include "view/cells.h"
 #include "view/distant_shaders.h"
 #include "view/ember_shaders.h"
@@ -62,7 +63,7 @@ std::string written(const Vector& way) { return " vec3(" + std::to_string(way.x)
 
 // What a text asks for comes before it: the quality, how high the blades in a floor are and the quads that show them, and how many matters there are,
 // because some shaders have numbers for each of them. One past the end of such a list would get whatever lies there.
-std::string complete(Quality quality, const std::string& text) {
+std::string complete(Quality quality, bool is_bright, const std::string& text) {
     std::string defines;
     const auto define = [&](const char* name, bool is_so, const std::string& value = {}) {
         if (is_so && text.find(name) != text.npos) defines.append("#define ").append(name).append(value).append("\n");
@@ -70,6 +71,7 @@ std::string complete(Quality quality, const std::string& text) {
     define("SMALL", quality == Quality::kSmallest);
     define("FULL", is_full(quality));
     define("BEST", quality == Quality::kBest);
+    define("HDR", is_bright);
     define("MATTERS", true, " " + std::to_string(Matter::kKinds));
     define("BLADE_HIGH", true, " " + std::to_string(GroundForm::kBladeHigh));
     define("BLADE_QUAD", true, " " + std::to_string(GroundForm::kBladeQuad));
@@ -82,9 +84,9 @@ std::string complete(Quality quality, const std::string& text) {
 
 // Another quality may have the same one already.
 int ShaderSet::add_shader(Kind kind, int original, const char* name, std::string vertex, std::string fragment) {
-    for (int quality = 0; quality < kQualities; quality++) {
-        const int other = numbers_[quality][kind];
-        if (added_[quality] && other >= 0 && graphics_.vertex_text(other) == vertex && graphics_.fragment_text(other) == fragment) return other;
+    for (int set = 0; set < kSets; set++) {
+        const int other = numbers_[set][kind];
+        if (added_[set] && other >= 0 && graphics_.vertex_text(other) == vertex && graphics_.fragment_text(other) == fragment) return other;
     }
     const std::string_view first = texts_.emplace_back(std::move(vertex)), second = texts_.emplace_back(std::move(fragment));
     return original < 0 ? graphics_.add_shader(name, first, second) : graphics_.add_variant(original, name, first, second);
@@ -92,33 +94,34 @@ int ShaderSet::add_shader(Kind kind, int original, const char* name, std::string
 
 void ShaderSet::add_all(Quality quality) {
     const bool is_lit = quality > Quality::kSmallest, has_all = is_full(quality);
-    int(&numbers)[kKinds] = numbers_[static_cast<int>(quality)];
+    int(&numbers)[kKinds] = numbers_[set_of(quality)];
     std::fill(numbers, numbers + kKinds, -1);
     // Both halves of a shader share some uniforms, which must have the same precision in them.
     const auto add = [&](Kind kind, const char* name, Pieces vertex, Pieces fragment) {
         const std::string pixels = join(fragment), steps = pixels.find("smoothstep") == pixels.npos ? "" : kStraight;
-        numbers[kind] = add_shader(kind, -1, name, complete(quality, kPrecision + join(vertex)), kDerivatives + complete(quality, kPrecision + steps + pixels));
+        numbers[kind] = add_shader(kind, -1, name, complete(quality, wants_bright_, kPrecision + join(vertex)),
+                                   kDerivatives + complete(quality, wants_bright_, kPrecision + steps + pixels));
     };
     const auto add_flat = [&](Kind kind, const char* name, Pieces fragment) { add(kind, name, {kPlainVertex}, fragment); };
 
     // --- The scene ---------------------------------------------------------------------------------------------------
     const char* const reads = graphics_.corners_read() ? "#define CORNERS_READ\n" : "";
     if (has_all) {
-        add(kRelief, "relief", {kReliefCorner, kFamily, kReliefVertex}, {kToned, kSharp, kSkin, kPatternReads, kGusts, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kLightLines, kShining, kPanes, kSunlight, kDrawn, kTop, kWater, kStrokes, kPour, kRings, kMud, kWays, "uniform sampler2D Shadow;\n", kKeptThere, kBetweenWalls, kWorkedStone, kOnStone, kShadeOfCliffs, kStoneOfWall, kPolished, kBladeInFloor, kMarkOnTop, kReliefFull});
-        add(kBody, "body", {kLight, kGameLight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkin, kPatternReads, kWorkedStone, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kShining, kKeptThere, kKeptFromHim, kPanes, kSunlight, kSoftShade, kRows, kPolished, kSteelOfBody, kOnItsFloor, kMarkAbove, kBodyFull});
+        add(kRelief, "relief", {kReliefCorner, kFamily, kReliefVertex}, {kToned, kSharp, kSkin, kPatternReads, kGusts, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kLightLines, kShining, kPanes, kSunlight, kDrawn, kTop, kWater, kStrokes, kBrighter, kPour, kRings, kMud, kWays, "uniform sampler2D Shadow;\n", kKeptThere, kBetweenWalls, kWorkedStone, kOnStone, kShadeOfCliffs, kStoneOfWall, kPolished, kBladeInFloor, kMarkOnTop, kGlints, kOnWater, kReliefFull});
+        add(kBody, "body", {kLight, kGameLight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkin, kPatternReads, kWorkedStone, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kShining, kKeptThere, kKeptFromHim, kPanes, kSunlight, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kGlints, kOnItsFloor, kMarkAbove, kBodyFull});
         add(kPlant, "plant", {reads, kLight, kStill, kNight, kSunlightAtCorners, kGusts, kGrowing, kToned, kPlantCorner, kMarkAbove, kPlantVertex}, {reads, kNight, kShoulder, kLight, kStill, kShining, kPlantShape, kPlantFull});
         add(kMeadow, "meadow", {reads, kLight, kStill, kSunlightAtCorners, kGusts, kGrowing, kMeadowCorner, kMeadowVertex}, {reads, kToned, kNight, kShoulder, kLight, kStill, kMeadowShape, kMeadowFragment, kWays, kMeadowMain});
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kLight, kStill, kShining, kKeptThere, kKeptFromHim, kGate, kWading, kCardReads, kIce, kCardFull});
     } else {
-        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kTop, kShadeOfCliffs, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kStrokes, kPour, kRings, kPuddles, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kReliefPlain});
-        add(kBody, "body", {kLight, kGameLight, kDull, kNight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kShoulder, kSunlightOnCanvas, kSoftShade, kRows, kPolished, kSteelOfBody, kOnItsFloor, kMarkAbove, kBodyPlain});
+        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kTop, kShadeOfCliffs, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kBrighter, kPour, kRings, kPuddles, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kReliefPlain});
+        add(kBody, "body", {kLight, kGameLight, kDull, kNight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kShoulder, kSunlightOnCanvas, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kOnItsFloor, kMarkAbove, kBodyPlain});
         add(kSingleLeaves, "leaves", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {"#undef smoothstep\n", kToned, kShoulder, kLight, kShining, kPlantShape, kPlantPlain});
         add(kSingleBlades, "blades", {kGusts, kGrowing, kMeadowCorner, kMeadowPictureVertex}, {"#undef smoothstep\n", kToned, kShoulder, kMeadowShape, kMeadowPictureFragment});
         add(kPlant, "plant", {kLight, kDull, kNight, kSunlightAtCorners, kGusts, kGrowing, kPlantCorner, kPlantNet, kMeadowCorner, kMarkAbove, kPlantNetVertex}, {kShoulder, kPlantNetFragment});
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {kSharp, kShoulder, kGate, kWading, kCardReads, kIcePlain, kCardPlain});
     }
-    add(kFigure, "figure", {kFigureVertex, kFigureVertexMain}, {kFigureFragment, kShoulder, kGate, kFigurePlain, kFigureMain});
-    numbers[kGameFigure] = add_game_figure(kGameFigure, "game figure", quality, kFigureVertexMain, {kOwnColours, kShoulder, kGate, kFigurePlain, kGameFigureMain});
+    add(kFigure, "figure", {kFigureVertex, kFigureVertexMain}, {kFigureFragment, kShoulder, kGate, kBrighter, kFigurePlain, kFigureMain});
+    numbers[kGameFigure] = add_game_figure(kGameFigure, "game figure", quality, kFigureVertexMain, {kOwnColours, kShoulder, kGate, kBrighter, kFigurePlain, kGameFigureMain});
     numbers[kPagedFigure] = add_game_figure(kPagedFigure, "figure on its page", quality, "void main() { drawn_by_the_game(); }\n", {kOwnColours, kPagedFigureMain});
     if (const int original = graphics_.find_shader("shd_PixelRender"); original >= 0 && !has_all) {
         numbers[kTiles] = add_shader(kTiles, original, "tiles", join({kPrecision, kGameLamps, kTileCorner}), join({kPrecision, kGameLamps, kTileFragment}));
@@ -128,22 +131,22 @@ void ShaderSet::add_all(Quality quality) {
     add(kDistant, "what lies around", {kBehind, kDistantVertex}, {kDistantFragment});
     if (is_lit) add(kRooms, "rows of the rooms", {kRoomsVertex}, {kRoomsFragment});
     add(kRill, "threads of water", {kLight, kDull, kNight, kRillVertex}, {kShoulder, kRillFragment});
-    if (has_all) add(kWindow, "window", {kLight, kGameLight, kWindowVertex}, {kToned, kNight, kShoulder, kLight, kShining, kPanes, kJewels, kWindowFragment});
-    else add(kWindow, "window", {kLight, kGameLight, kDull, kNight, kWindowVertex}, {kToned, kShoulder, kPanes, kJewels, kWindowFragment});
+    if (has_all) add(kWindow, "window", {kLight, kGameLight, kWindowVertex}, {kToned, kNight, kShoulder, kLight, kShining, kPanes, kJewels, kBrighter, kWindowFragment});
+    else add(kWindow, "window", {kLight, kGameLight, kDull, kNight, kWindowVertex}, {kToned, kShoulder, kPanes, kJewels, kBrighter, kWindowFragment});
     add_flat(kSunbeam, "light below a window", {kPanes, kSunbeamFragment});
-    add_flat(kLava, "lava", {kPatternReads, kSharp, kShoulder, kLavaFragment});
+    add_flat(kLava, "lava", {kPatternReads, kSharp, kShoulder, kBrighter, kLavaFragment});
     add(kWay, "way", {kLight, kDull, kWayVertex}, {kToned, kSharp, kShoulder, kWayFragment});
-    add_flat(kFlame, "flame", {kBurning, kTongue, kFlameFragment});
-    add_flat(kTorch, "torch", {kBurning, kTongue, kTorchFragment});
-    add(kEmber, "ember", {kEmberVertex}, {kBurning, kTongue, kEmberFragment});
-    add_flat(kGlow, "glow of a moment", {kGlowFragment});
+    add_flat(kFlame, "flame", {kBrighter, kBurning, kTongue, kFlameFragment});
+    add_flat(kTorch, "torch", {kBrighter, kBurning, kTongue, kTorchFragment});
+    add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kTongue, kEmberFragment});
+    add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});
     add(kFringeThing, "what drifts in it", {kFringeThingVertex}, {kFringeThingFragment});
     add(kStairwell, "stairwell", {kStairwellVertex}, {kShoulder, kStairwellFragment});
-    add(kParticle, "particles", {kParticleVertex}, {kBurning, kTongue, kParticleFragment});
-    add(kSign, "signs", {kSignVertex}, {kSignFragment});
+    add(kParticle, "particles", {kParticleVertex}, {kBrighter, kBurning, kTongue, kParticleFragment});
+    add(kSign, "signs", {kSignVertex}, {kBrighter, kSignFragment});
     add(kRain, "rain", {kRainVertex}, {kRainFragment});
     if (is_lit) add(kFog, "fog", {kLight, kNight, kFogVertex}, {kPatternReads, kShoulder, kFogFragment});
 
@@ -174,13 +177,14 @@ void ShaderSet::add_all(Quality quality) {
         add(kBodyShade, "shade of bodies", {kGusts, kBodyCorner, kBodyShadeVertex}, {kBodyShadeFragment});
         if (has_all) add(kPlantShade, "shade of plants", {kGusts, kGrowing, kPlantCorner, kPlantShadeVertex}, {kPlantShape, kPlantShadeFragment});
         else add(kPlantShade, "shade of plants", {kGusts, kGrowing, kPlantCorner, kPlantNet, kPlantNetShadeVertex}, {kPlantNetShadeFragment});
-        add_flat(kStars, "stars", {kStarsFragment});
+        add_flat(kStars, "stars", {kBrighter, kStarsFragment});
     }
     if (has_all) {
         add(kPrint, "prints of feet", {kPrintVertex}, {kPrintFragment});
         add_flat(kFineSkin, "skin of finer drawings", {kFineSkinFragment});
         add(kBodyMirrored, "mirrored bodies", {kLight, kGameLight, kGusts, kBodyCorner, kBodyMirroredVertex}, {kBodyMirroredFragment});
         add(kPlantMirrored, "mirrored plants", {kGusts, kGrowing, kPlantCorner, kPlantMirroredVertex}, {kPlantShape, kPlantMirroredFragment});
+        add(kWallMirrored, "mirrored walls", {kWallMirroredVertex}, {kWallMirroredFragment});
         add(kMeadowMirrored, "mirrored meadow", {kGusts, kGrowing, kMeadowCorner, kMeadowMirroredVertex}, {kMeadowShape, kMeadowMirroredFragment});
     } else if (is_lit) {
         add(kReliefLight, "light of the relief", {kReliefCorner, kReliefLightVertex},
@@ -192,6 +196,7 @@ void ShaderSet::add_all(Quality quality) {
 
     // --- The lens ------------------------------------------------------------------------------------------------------
     if (has_all) add_flat(kReduced, "reduced", {kReadScene, kReduce, kBlurMain});
+    if (wants_bright_) add_flat(kBrightLight, "bright light", {kReadLight, kReduce, kBlurMain});
     add_flat(kSoftAcross, "soft across", {kReadScene, kBlur, kBlurMain});
     add_flat(kSoftDown, "soft down", {kReadPlain, kBlur, kBlurMain});
     add_flat(kWideAcross, "glow", {kReadGlow, kWideBlur, kBlurMain});
@@ -212,18 +217,23 @@ int ShaderSet::add_game_figure(Kind kind, const char* name, Quality quality, con
         if (main == std::string::npos) return -1;
         text.replace(main, 9, "void drawn_by_the_game");
     }
-    return add_shader(kind, original, name, complete(quality, texts[0] + vertex), kDerivatives + complete(quality, texts[1] + join(fragment)));
+    return add_shader(kind, original, name, complete(quality, wants_bright_, texts[0] + vertex), kDerivatives + complete(quality, wants_bright_, texts[1] + join(fragment)));
+}
+
+void ShaderSet::want_bright(bool is_bright) {
+    if (is_bright != wants_bright_) asked_since_ = Stopwatch::now();
+    wants_bright_ = is_bright;
 }
 
 void ShaderSet::add(Quality quality) {
-    const int number = static_cast<int>(quality);
+    const int number = set_of(quality);
     if (!added_[number]) add_all(quality);
     added_[number] = true;
 }
 
 void ShaderSet::choose(Quality quality) {
     add(quality);
-    chosen_ = static_cast<int>(quality);
+    chosen_ = set_of(quality);
     is_chosen_ = true;
     // What another quality has left in one that both have is not meant for this one.
     for (const int shader : numbers_[chosen_]) graphics_.clear_uniforms(shader);
@@ -258,7 +268,7 @@ bool ShaderSet::are_there(const std::vector<int>& shaders) const {
 bool ShaderSet::are_there() const { return asked_ < 0 ? are_there(first_pages_) : ready(static_cast<Quality>(asked_)); }
 
 bool ShaderSet::ready(Quality quality) const {
-    const int number = static_cast<int>(quality);
+    const int number = set_of(quality);
     if (!added_[number] || count_missing(quality) > 0) return false;
     for (int pattern = 0; pattern < kPatterns; pattern++) {
         if (needs(quality, static_cast<Pattern>(pattern)) && !patterns_[pattern]) return false;
@@ -267,7 +277,7 @@ bool ShaderSet::ready(Quality quality) const {
 }
 
 int ShaderSet::count_missing(Quality quality) const {
-    const int number = static_cast<int>(quality);
+    const int number = set_of(quality);
     if (!added_[number]) return kKinds;
     return static_cast<int>(std::count_if(std::begin(numbers_[number]), std::end(numbers_[number]), [&](int shader) { return !graphics_.is_prepared(shader); }));
 }
@@ -299,7 +309,7 @@ bool ShaderSet::prepare(const std::vector<int>& shaders) {
 
 // The next part of what this quality needs.
 bool ShaderSet::prepare(Quality quality) {
-    const int number = static_cast<int>(quality);
+    const int number = set_of(quality);
     if (!added_[number]) return add(quality), true;
     if (std::any_of(std::begin(numbers_[number]), std::end(numbers_[number]), [&](int shader) { return prepare(shader); }) || prepare(more_)) return true;
     for (int pattern = 0; pattern < kPatterns; pattern++) {
@@ -357,6 +367,28 @@ bool ShaderSet::make_part(Pattern pattern) {
     if (pattern == kNoise) noise_ = std::move(making_[pattern]);
     making_[pattern] = {};
     return true;
+}
+
+float ShaderSet::paint_beds(float time) {
+    if (!lacks_beds()) return 0;
+    if (!beds_) beds_ = std::make_unique<BedPictures>();
+    float took = 0;
+    while (took < time) {
+        const float step = beds_->step();
+        took += step;
+        if (step > 0) continue;
+        beds_state_ = kPainted;
+        break;
+    }
+    return took;
+}
+
+void ShaderSet::lay_beds() {
+    if (beds_state_ != kPainted) return;
+    const Pixels& beds = beds_->picture();
+    graphics_.fill_texture(patterns_[kGrain], {kGrainWidth - beds.width, 0, beds.width, beds.height}, beds.rgba.data());
+    beds_.reset();
+    beds_state_ = kLaid;
 }
 
 }  // namespace beyond

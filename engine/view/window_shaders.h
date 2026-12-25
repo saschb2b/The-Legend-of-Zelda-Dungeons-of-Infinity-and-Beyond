@@ -205,6 +205,7 @@ uniform vec3 Along, Down, Out;
 uniform vec4 Body;      // how wide the frame is, how deep the glass lies, half a pixel of the target, and a number of its own
 uniform vec3 Frame;     // what it is made of
 uniform vec3 Low, High; // the sky behind it, at its foot and at its top
+uniform float Snow;     // the time while snow falls there, or below 0
 #ifdef FULL
 #define STEPS 6
 #else
@@ -229,6 +230,18 @@ vec3 sky_in(vec2 at) {
     vec3 sky = mix(Low, High, clamp(up + 0.35 * (own - 0.5), 0.0, 1.0));
     return sky * stained(at) * (0.86 + 0.28 * fract(own * 7.3) + 0.10 * sin(at.x * 0.9 + at.y * 1.7 + own * 9.0));
 }
+// Flakes that sink past it, a few near ones and more behind them
+float flakes_in(vec2 at) {
+    float much = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float far = float(i), wide = 3.4 - 1.3 * far, column = floor(at.x / wide), own = random(vec2(column, 3.0 + far));
+        float down = at.y / wide - Snow * (0.021 - 0.006 * far) * (0.8 + 0.4 * own) - own * 9.0, row = floor(down);
+        vec2 dice = vec2(random(vec2(column + far * 17.0, row)), random(vec2(row, column - far * 5.0)));
+        vec2 away = vec2(fract(at.x / wide), down - row) - vec2(0.28 + 0.44 * dice.x, 0.5);
+        much += step(0.58, dice.y) * (1.0 - smoothstep(0.10, 0.24, length(away))) * (1.0 - 0.45 * far);
+    }
+    return min(much, 1.0);
+}
 // Stones with round edges in dark metal. Light comes through them, and some falls on them.
 vec3 jewels_in(vec2 at) {
     vec4 stone = jewel_at(at);
@@ -240,7 +253,7 @@ vec3 jewels_in(vec2 at) {
     vec3 sky = mix(Low, High, clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0));
     vec3 through = sky * (0.25 + 0.75 * found) * (0.80 - 0.35 * dot(slope, vec2(0.45, 0.80)));
     vec3 metal = lit_there(vec3(0.11, 0.13, 0.37), vec2(0.0), 0.7) * found;
-    return mix(metal, stone.rgb * through + lit_there(stone.rgb * 0.5, slope, 0.9) * found, past_edge(stone.w, 1.6 * Body.z));
+    return mix(metal, brighter(stone.rgb * through, 2.2, 1.0) + lit_there(stone.rgb * 0.5, slope, 0.9) * found, past_edge(stone.w, 1.6 * Body.z));
 }
 void main() {
     float edge = edge_of(on), soft = Body.z;
@@ -285,8 +298,10 @@ void main() {
         return;
     }
     float glass = passes(at, soft);
+    vec3 seen = sky_in(at);
+    if (Snow >= 0.0) seen = mix(seen, max(High, Low) * 1.35 + 0.12, 0.85 * flakes_in(at));
     vec3 bars = lit_there(vec3(0.16, 0.14, 0.14), vec2(0.0), 0.6) + sky * 0.05;
-    gl_FragColor = shown(mix(bars * found, sky_in(at) * (0.25 + 0.75 * found), glass), 1.0);
+    gl_FragColor = shown(mix(bars * found, brighter(seen * (0.25 + 0.75 * found), 1.5, 1.0), glass), 1.0);
 }
 )";
 

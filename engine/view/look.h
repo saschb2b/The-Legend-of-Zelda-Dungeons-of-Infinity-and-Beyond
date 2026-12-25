@@ -45,13 +45,14 @@ struct Frame {
     const Kinds* kinds = nullptr;      // there if this picture only says what everything is
     int floor = 0;                     // of the game, whose plants have a green of their own
     const Falls* falls = nullptr;      // water that stands among the things, if there is any
+    int last = 0;                      // the picture before this one, blurred. 0: there is none
     // Whether the scene has only one pixel for each of the game (kCoarseSteps).
     bool is_coarse() const { return density.across <= 1 && !camera.is_low(); }
 };
 
 // The same for the shaders of pictures that are drawn before there is any frame: the colours of the plants of a floor of the game, and those of an
 // area, with how much of them each matter takes on.
-void put_plant_colours(Graphics& graphics, int floor);
+void put_plant_colours(Graphics& graphics, int floor, bool snows);
 void put_tone(Graphics& graphics, const Tone& tone);
 
 // Sets these values of the present shader, as far as it has them.

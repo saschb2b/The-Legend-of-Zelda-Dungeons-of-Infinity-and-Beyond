@@ -14,7 +14,6 @@ namespace {
 // The light in the pictures: that of a clear day, and only so much of it that nothing gets too bright for its canvas.
 constexpr float kAround = 0.62f, kMain = 0.55f, kExposure = 0.70f;
 constexpr float kStored = kExposure * 0.8f;  // the shader keeps some room above white (shaders.h)
-constexpr float kThroughDry = 1.4f;          // so much more light comes through leaves that are not wet
 constexpr float kStormy[3] = {-0.55f, 0.22f, 0.806f};  // where the main light comes from in the storm
 const float (&light_of(float wet))[3] { return wet > 0 ? kStormy : Lighting::kDay.from; }
 
@@ -22,6 +21,22 @@ const float (&light_of(float wet))[3] { return wet > 0 ? kStormy : Lighting::kDa
 // (kMeadowShape has their colours).
 constexpr Colour kGrass{0.40f, 0.70f, 0.32f};
 constexpr Colour kHues[] = {{0.55f, 0.83f, 1.06f}, {1.45f, 1.17f, 0.94f}, {1.75f, 0.87f, 0.98f}, {1.72f, 1.02f, 1.10f}};
+
+// Leaves that are not wet: how much more light comes through them, and how much of its gleam a level one would have, because they hang. The pictures of hedges and
+// of overgrown roofs show a dark part of these, and roofs fall away from the light.
+struct Dry {
+    float through, gleams;
+};
+constexpr Dry kDryTree{1.4f, 0.60f}, kDryHedge{1.5f, 0.60f}, kDryRoof{1.6f, 0.36f};
+// What shines on a dry leaf that lies level. The scene multiplies a picture with its own light, which is far more than that in the picture. But a gleam is light
+// already, so it has to be weaker here by as much, or the leaves get pale.
+Colour gleam_in(const Mood& mood) {
+    const float up = Lighting::kDay.from[2];
+    const Colour level = mood.ambient + mood.key * up;
+    const float most = std::max({level.red, level.green, level.blue});
+    const float lighter = mood.exposure / (1 + 0.72f * std::max(most - 1, 0.0f)) / ((kAround + kMain * up) * kStored);  // as limited() in shaders.h
+    return Colour{mood.key.red / level.red, mood.key.green / level.green, mood.key.blue / level.blue} * ((0.35f + mood.gloss) / lighter);
+}
 
 int pixels(int side, float density) { return static_cast<int>(std::lround(static_cast<float>(side) * density)); }
 
@@ -53,11 +68,12 @@ void PlantPage::close() {
 void PlantPage::draw_for(const Kind& kind) {
     const Density density = sight_.is_low() ? far_density(kind.rows) : kind.density;
     const bool is_lost = canvas_ && graphics_.is_blank(canvas_);  // whoever makes the canvas draws on it at once
-    if (!is_lost && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_) return;
+    if (!is_lost && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_ && kind.snows == snows_) return;
     close();
     density_ = density;
     wet_ = kind.wet;
     floor_ = kind.floor;
+    snows_ = kind.snows;
     list_parts();
 }
 
@@ -92,7 +108,8 @@ bool PlantPage::prepare(PlantSet wanted) {
 
 void PlantPage::list_parts() {
     bool drawn[kPlantPictures] = {};
-    for (const Tree& tree : all_trees(floor_)) {
+    for (Tree tree : all_trees(floor_)) {
+        tree.snows = snows_;
         const bool foot = tree.has_foot() && !drawn[tree.foot], crown = !drawn[tree.picture];
         for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
             const bool has_foot = foot && variant < kPlantCells[tree.foot].variants;
@@ -110,7 +127,7 @@ void PlantPage::list_parts() {
 void PlantPage::draw_part(const Part& part) {
     const PlantSight sight = sight_of(part.tree);
     graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
-    put_plant_colours(graphics_, floor_);
+    put_plant_colours(graphics_, floor_, snows_);
     put_tone(graphics_, tone_of(floor_));
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Night", {0, 0, 0, 0});
@@ -121,11 +138,12 @@ void PlantPage::draw_part(const Part& part) {
     put(graphics_, "Ambient", {kAround, kAround, kAround});
     put(graphics_, "Dusk", {1, 1, 1});
     put(graphics_, "Key", {kMain, kMain, kMain});
+    const bool is_hedge = part.tree.picture == kHedgePicture;
+    const Dry& dry = !is_hedge ? kDryTree : shows_vine(part.variant) ? kDryRoof : kDryHedge;
+    put(graphics_, "Strength", {kExposure * (wet_ > 0 ? 1 : dry.through), 0, 1});
     // What is wet shines in another way.
-    const Mood mood = mood_of(floor_);
-    const float sun = 0.30f * mood.key.red + 0.59f * mood.key.green + 0.11f * mood.key.blue;
-    put(graphics_, "Strength", {wet_ > 0 ? kExposure : kExposure * kThroughDry, sun * (0.35f + mood.gloss) * (1 - wet_), 1});
-    if (part.tree.picture == kHedgePicture) return draw_plant(grow_hedge_picture(part.variant), kHedgePicture, part.variant, {});
+    put(graphics_, "Gleam", gleam_in(snows_ ? mood_of_the_winter() : mood_of(floor_)) * ((1 - wet_) * dry.gleams));
+    if (is_hedge) return draw_plant(grow_hedge_picture(part.variant, snows_), kHedgePicture, part.variant, {});
     const Plant plant = grow_tree(part.tree, part.variant, sight);
     if (part.has_foot) draw_plant(plant.foot, part.tree.foot, part.variant, part.tree);
     if (part.has_crown) draw_plant(plant.crown, part.tree.picture, part.variant, part.tree);

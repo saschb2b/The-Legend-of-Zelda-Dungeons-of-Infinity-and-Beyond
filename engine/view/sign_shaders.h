@@ -100,7 +100,7 @@ void main() {
     vec2 seen = which < 0.5 ? star(size, how.y) : which < 1.5 ? orb(size, how.y) : which < 2.5 ? burst(size, how.y) : which < 3.5 ? bolt(size) : which < 4.5 ? hoop(size, how.y, how.w) : skull(size);
     float soft = 0.25 + 0.5 * Fine, inside = 1.0 - smoothstep(-soft, soft, seen.x), air = max(1.0 - max(seen.x, 0.0) * 0.5, 0.0);
     air *= air * (1.0 - smoothstep(size, size + 2.0, max(abs(on.x), abs(on.y)) * 0.8)) * (1.0 - wet);
-    gl_FragColor = (vec4(shining(seen.y, wet), 0.94) * inside + vec4(tint.rgb * (0.34 * air * (1.0 - inside)), 0.0)) * tint.a;
+    gl_FragColor = (vec4(brighter(shining(seen.y, wet), 1.45, smoothstep(0.50, 0.98, seen.y) * (1.0 - wet) * step(which, 4.5)), 0.94) * inside + vec4(tint.rgb * (0.34 * air * (1.0 - inside)), 0.0)) * tint.a;
 }
 )";
 

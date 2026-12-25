@@ -16,6 +16,8 @@ struct VillageBody {
     VillageModel model;
     double x, y, wide, deep;  // where it darkens the ground: the middle and half of the size, in pixels from there. 0 wide: nowhere
     bool round;
+    bool seat = false;  // Somebody sits in its middle, and has brushed the snow off it.
+    VillageModel frozen = nullptr;  // what it is in winter instead, if there is water in it
 };
 // nullptr if that piece has none.
 const VillageBody* find_village_body(int column, int row);

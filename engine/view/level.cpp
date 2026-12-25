@@ -28,7 +28,7 @@ Level::Known::Known(Names& names)
       kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
       status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")),
       house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")), shop(names.number("ShopType")),
-      shop_width(names.number("ShopW")), shop_high(names.number("ShopH")) {
+      shop_width(names.number("ShopW")), shop_high(names.number("ShopH")), snow(names.number("NovaSnow")), fireworks(names.number("NovaFireworks")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
@@ -44,6 +44,11 @@ int Level::here() const { return kept_ ? 0 : read_whole(global(known_.current_ro
 int Level::next() const { return kept_ ? -1 : read_whole(global(known_.next_room), -1); }
 int Level::floor() const { return kept_ ? 0 : read_whole(read_member(global(known_.level), known_.index), -1); }
 int Level::rooms() const { return kept_ ? in_rooms_ ? KeptFloor::kRooms : 1 : read_length(read_member(global(known_.level), known_.rooms)); }
+bool Level::snows() const {
+    constexpr int kFloorOfTheVillage = 6;
+    return !kept_ && floor() == kFloorOfTheVillage && read_number(global(known_.snow), 0) > 0.5;
+}
+bool Level::is_last_evening() const { return snows() && read_number(global(known_.fireworks), 0) > 0.5; }
 const Value* Level::room_data(int index) const { return read_item(read_member(global(known_.level), known_.rooms), index); }
 const TileMapThing* Level::find_map(int map) const {
     if (in_rooms_ && map == RoomTiles::kFloorLower) map = RoomTiles::kFloor;  // the same lies there, where nobody sees it

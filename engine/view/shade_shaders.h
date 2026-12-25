@@ -8,11 +8,13 @@ namespace beyond {
 constexpr const char* kStill = R"(
 uniform sampler2D Still;    // what stands still in a room keeps from its floor
 uniform vec4 OnStill;       // a place in the room times the last two plus the first two is its place on that, from 0 to 1
+vec2 still_comes = vec2(0.0);  // between these two heights the main light comes back there
 // How much of the main light arrives there, and how much of the light from everywhere the floor below it has.
 vec2 still_at(vec2 place, float high) {
     if (OnStill.z <= 0.0) return vec2(1.0);  // there is no map
     vec4 code = texture2D(Still, OnStill.xy + place * OnStill.zw);
     float level = code.r * 2.0 - 1.0, lit = max(level, 0.0), begins = max(-level, 0.0) * 128.0;
+    still_comes = vec2(begins, code.g * 128.0);
     lit += (1.0 - lit) * clamp((high - begins) / max(code.g * 128.0 - begins, 1.0), 0.0, 1.0);
     return vec2(lit, mix(code.b, 1.0, clamp(high * 0.2, 0.0, 1.0)));
 }

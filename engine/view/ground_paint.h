@@ -76,6 +76,7 @@ struct GroundTexel {
     float high = 0;                      // pixels. Where one walks it is about 0
     float gloss = 0, metal = 0;
     float glow = 0;                      // light of its own
+    float soft = 0;                      // how much of it is snow, into which a foot sinks
 
     void paint(const Paint& colour, float bright) { red = colour.red * bright, green = colour.green * bright, blue = colour.blue * bright; }
     void darken(float bright) { red *= bright, green *= bright, blue *= bright; }

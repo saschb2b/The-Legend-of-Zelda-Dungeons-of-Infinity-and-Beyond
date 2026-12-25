@@ -30,7 +30,9 @@ public:
     // passed since the last one.
     void look_at_rooms(const Lighting& lighting, int passed = 1);
     uint32_t falls() const { return falls_; }    // another number whenever it does so in a room in the picture
-    bool needs(const RoomModel& room) const;     // whether a room has none, or only old ones. Not in the rain (storm_shade.h)
+    // Whether a room has none, or only old ones, or only those without what stands beside it, and whether one can make them by now. Not in the rain
+    // (storm_shade.h)
+    bool needs(const RoomModel& room) const;
     bool has(const RoomModel& room) const { return number_of(room) > 0; }
     // Goes on with it, for so long, but at least one step. It is counted in what that takes on a PC, in thousandths of a millisecond (spare_time.h).
     // Gives what it took.
@@ -46,7 +48,7 @@ public:
     void put_at(double x, double y, bool lower) const;
     void put_none() const;
     int texture(const RoomModel& room, bool upper) const;  // 0: there is none yet
-    void show(const RoomModel& room, bool upper) const;    // draws all of it that is dark where that room lies
+    void show(const RoomModel& room, bool upper, const Rectangle& place) const;  // draws what of it is dark in this place, where that room lies
     int number_of(const RoomModel& room) const;            // another one whenever they have changed. 0: there is none yet
 
     // How much of the main light nothing keeps from a place, so high above its floor.
@@ -58,6 +60,7 @@ private:
     struct Floor {
         int texture = 0;
         RoomShade shade;
+        std::unique_ptr<HeightMap> heights;  // in the open: of the room and of what stands right beside it, as long as the next one needs them
         std::unique_ptr<RoomShadeBuilder> builder;
         int width = 0, height = 0;    // of the texture
         // It still shows some of this, from that row on, and so much of the new one by now
@@ -69,6 +72,7 @@ private:
         int index = -1, floor = -1;  // of the room
         int serial = 0;              // of its model that this was made from, or is being made from,
         Slant fall, wanted;          // for light that falls so, and how it falls there by now
+        std::vector<int> beside;     // the same numbers of those beside it whose shadows are in it
         uint64_t sum = 0;            // another one for other heights of what stands there
         Floor floors[2];             // the lower one and the upper one
         bool is_done = false, rains = false;
@@ -77,7 +81,13 @@ private:
     };
     bool rains_in(const RoomModel& room) const;
     Slant fall_in(const RoomModel& room) const;
-    bool is_right(const Map& map, const RoomModel& room) const { return map.serial == room.serial && map.fall == fall_in(room); }
+    bool is_right(const Map& map, const RoomModel& room) const;
+    // The rooms that touch one in the open and have a shape by now, and whether that is all of them, and all of those in the picture
+    struct Beside {
+        std::vector<const RoomModel*> rooms;
+        bool all = true, seen = true;
+    };
+    Beside find_beside(const RoomModel& room) const;
     const Map* find(const RoomModel& room) const;
     Map& look_at(const RoomModel& room);
     void begin(Map& map, const RoomModel& room);

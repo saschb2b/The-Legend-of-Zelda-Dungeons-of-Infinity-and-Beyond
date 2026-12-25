@@ -14,9 +14,10 @@ void add_store_sign(Modeller& to, int frame);
 // The same on the slope of a roof, with its lower left corner at 0. Its upper edge stands a little away from the tiles.
 void add_store_sign_on(const Modeller& roof, int frame);
 // Its foot is at 0, and x begins at its left end. It stands in the opening of the wall (house_fronts.cpp), a little behind the line of y = 0.
-void add_house_door(Modeller& to, int frame);
+// If a lamp is lit behind it, one sees that through the heart.
+void add_house_door(Modeller& to, int frame, bool lit = false);
 
 // The body of a thing of one of these two shapes.
-void add_village_thing(ThingShape shape, int frame, bool fine, ShapeFaces& to);
+void add_village_thing(ThingShape shape, int frame, bool fine, ShapeFaces& to, bool lit = false);
 
 }  // namespace beyond

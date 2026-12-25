@@ -191,7 +191,7 @@ bool RoomModels::is_still(RoomModel& model, const Level::Room& place, bool chang
     const Level::Room& old = model.place;
     const bool is_there = place.x == old.x && place.y == old.y && place.columns == old.columns && place.rows == old.rows;
     if (is_expected_ && is_there) model.place = place;  // the maps of the title are smaller
-    if (!(place == model.place)) return false;
+    if (!(place == model.place) || model.snows != (place.is_outdoors && level_.snows()) || model.evening != (place.is_outdoors && level_.is_last_evening())) return false;
     if (!changed) return true;
     model.looked = changes_;
     const RoomTiles tiles = RoomBuilder::tiles_of(level_, model.index, place);

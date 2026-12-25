@@ -314,6 +314,12 @@ void RoofMaker::add_boards() {
         }
         to_.rod({{{left + 0.3, front - 0.55, top - 0.1}, 0.62}, {{right - 0.3, front - 0.55, top - 0.1}, 0.62}}, wood(Box::kRope, last ? 0.96 : kLight, 0.9));
     }
+    // A dark pole down each side holds them, so two roofs beside each other are two.
+    constexpr double kPole = 1.5, kOnBoards = 2.0;
+    for (const double x : {whole_.left + kPole, whole_.right - kPole}) {
+        const auto end = [&](double y) { return Vector{x, y, kEaves + whole_.rise(x, y) + kOnBoards}; };
+        to_.rod({{end(whole_.back), kPole}, {end(whole_.front), kPole}}, wood(Box::kDark, 0.72, 0.9));
+    }
 }
 
 // As large as the game draws it: long lines that go around the eyes of the wood like water around stones

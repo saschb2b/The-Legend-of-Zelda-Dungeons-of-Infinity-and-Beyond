@@ -18,7 +18,7 @@ public:
 
     void open(bool full) { full_ = full; }  // or coarser, and plants without every leaf, but nets that show pictures of them (plants.h)
     void close();
-    void enter(int floor, int64_t pictures);  // Each has plants of its own. So many pictures there were up to now.
+    void enter(int floor, bool snows, int64_t pictures);  // Each has plants of its own, and in winter others. So many pictures there were up to now.
     // Gives all that can be seen a place on that canvas and draws their pictures on the target, a canvas of their own that has none of the rows
     // above those places. What has the same picture as before stays there. What finds no place any more stands like a card.
     void lay(std::vector<Stand>& stands, const TiltedCamera& camera, KeptCells& kept);
@@ -66,7 +66,8 @@ private:
     const Tree& plant_of(int variant) const;
 
     bool full_ = true;
-    int floor_ = -1;             // whose plants the models are (flora.h)
+    int floor_ = -1;             // whose plants the models are (flora.h),
+    bool snows_ = false;         // and whether snow lies on them. Then lamps are lit in the houses
     int64_t pictures_ = 0;
     std::vector<Model> models_;  // of all forms that have been seen
     int height_ = 0;

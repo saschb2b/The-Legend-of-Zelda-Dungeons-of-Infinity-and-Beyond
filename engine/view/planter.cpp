@@ -7,7 +7,7 @@
 
 namespace beyond {
 
-Planter::Planter(double top, double height) : broad_(11), top_(top), rows_(static_cast<int>(std::ceil(height / Meadow::kRow)) + 8) {}
+Planter::Planter(double top, double height, bool snows) : broad_(11), top_(top), rows_(static_cast<int>(std::ceil(height / Meadow::kRow)) + 8), snows_(snows) {}
 
 void Planter::go_to(Meadow::Layer layer, double z, bool mirrored) {
     layer_ = layer;
@@ -22,7 +22,22 @@ double Planter::hue_at(double x, double y) const {
     return std::clamp(broad_.at(part(x), part(y)) + hue_ - 0.5, 0.0, 1.0);
 }
 
+// Flowers, clover, moss and leaves sleep below it, and so does every other tuft. What somebody has cut lies on it.
+bool Planter::looks_out(const MeadowCard& card) {
+    constexpr double kLargeStone = 1.9 * MeadowCard::kAroundPebble;
+    const double own = Own(card.x, card.y)(195);
+    switch (card.kind) {
+        case MeadowCard::kBlades: return own < 0.40;
+        case MeadowCard::kStraw: return own < 0.75;
+        case MeadowCard::kLying: return card.count == MeadowCard::kGreenLeaf || card.count == MeadowCard::kPetal || (card.count == MeadowCard::kPebble && card.wide > kLargeStone);
+        case MeadowCard::kStump: return true;
+        default: return false;
+    }
+}
+
 void Planter::add(MeadowCard card) {
+    if (snows_ && !looks_out(card)) return;
+    if (snows_ && card.kind == MeadowCard::kBlades && card.number < 0.7) card.kind = MeadowCard::kStraw;
     const int row = static_cast<int>(std::ceil((card.y - top_) / Meadow::kRow));
     card.z = z_;
     card.mirrored = mirrored_;

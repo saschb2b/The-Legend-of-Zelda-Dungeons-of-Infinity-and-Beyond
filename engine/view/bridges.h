@@ -17,7 +17,7 @@ struct Bridge {
 // Those on one of the two floors.
 std::vector<Bridge> find_bridges(const Props& props, int plane);
 
-// Builds all of that, and says in `props` which tiles are theirs.
-void build_bridges(PropBuilder& builder, Props& props, bool fine);
+// Builds one of them or a part of a bank, counted from 0, and says in `props` which tiles are its own. False if there are not so many.
+bool build_bridges(PropBuilder& builder, Props& props, int part, bool fine);
 
 }  // namespace beyond

@@ -4,6 +4,7 @@
 namespace beyond {
 
 // Lava below the lower floor: heavy plates of dark crust that drift slowly, and what glows in the cracks between them. `place` is that in the room.
+// On a display with HDR only these cracks, its bubbles and where it breaks are brighter than white. All of it would burn in the eyes.
 constexpr const char* kLavaFragment = R"(
 varying vec2 place;
 uniform sampler2D gm_BaseTexture;  // the flat pictures
@@ -45,16 +46,16 @@ void main() {
     both = max(both, 1.25 - 1.0 * smoothstep(0.52, 0.76, far + (net - 0.5) * 0.12));
     float cool = smoothstep(0.52, 0.80, both);
     vec3 colour = mix(mix(vec3(1.06, 0.58, 0.07), vec3(1.05, 0.38, 0.006), smoothstep(0.10, 0.34, both)), vec3(1.02, 0.030, 0.004), cool);
-    colour = mix(colour, vec3(0.84, 0.012, 0.006), smoothstep(0.86, 1.06, both));
+    colour = brighter(mix(colour, vec3(0.84, 0.012, 0.006), smoothstep(0.86, 1.06, both)), 1.5, 1.0 - smoothstep(0.26, 0.50, both));
     // A little crust drifts on it, thin and never large.
     float crust = smoothstep(0.87, 0.97, net) * smoothstep(0.54, 0.64, plates.g + (wide.b - 0.5) * 0.3);
     colour = mix(colour, vec3(0.34, 0.040, 0.026), 0.85 * crust);
 #ifdef FULL
     vec3 blown = bubble(place + flow * 5.0);
-    colour = mix(colour, vec3(1.02, 0.34 + 0.45 * blown.y, 0.02 + 0.25 * blown.y), blown.x * 0.85);
-    colour = mix(colour, vec3(1.05, 0.62, 0.12), blown.z * 0.55);
+    colour = mix(colour, brighter(vec3(1.02, 0.34 + 0.45 * blown.y, 0.02 + 0.25 * blown.y), 1.7, blown.y), blown.x * 0.85);
+    colour = mix(colour, brighter(vec3(1.05, 0.62, 0.12), 1.6, 1.0), blown.z * 0.55);
 #endif
-    colour = mix(colour, vec3(1.05, 0.60, 0.12), (1.0 - smoothstep(0.515, 0.555, far)) * 0.75);
+    colour = mix(colour, brighter(vec3(1.05, 0.60, 0.12), 1.5, 1.0), (1.0 - smoothstep(0.515, 0.555, far)) * 0.75);
     // What lies over it keeps off some of its light.
     float covered = above(vec2(-1.5, -2.6));
 #ifndef SMALL

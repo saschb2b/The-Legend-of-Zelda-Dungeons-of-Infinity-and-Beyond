@@ -15,7 +15,7 @@ namespace {
 using Shape = RoomFire::Shape;
 constexpr Shape kShapes[RoomFire::kKinds] = {
     {9.5f, 10.5f, Shape::kInFront}, {5.5f, 3.6f, Shape::kInFront}, {4.5f, 4.5f, Shape::kLevel}, {12.5f, 3.8f, Shape::kLevel}, {4, 5, Shape::kUpright},
-    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
+    {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
 };
 
 // How it lights the room: from so far before it and above it, and how much it moves.
@@ -33,6 +33,8 @@ constexpr Shine kShines[RoomFire::kKinds] = {
     {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, 0.6f},
     {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, 0},
     {{0.60f, 0.54f, 0.43f}, 110, 0, 0, 60, 0},
+    {{1.20f, 0.62f, 0.20f}, 62, 0.16f, 14, 0, 0},
+    {{0.84f, 0.54f, 0.09f}, 72, 0.10f, 0, -8, 0.3f},
 };
 
 }  // namespace
@@ -75,7 +77,7 @@ void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires) {
 void light_by_windows(const Props& props, std::vector<RoomFire>& fires) {
     constexpr double kMiddle = 13;  // of the pane over the ground
     for (const House& house : find_houses(props)) {
-        for (const int across : house.windows) fires.push_back({RoomFire::kPane, house.lower, house.x + across, house.y + house.deep(), house.z + kMiddle, 0});
+        for (const int across : house.windows) fires.push_back({props.evening ? RoomFire::kLitPane : RoomFire::kPane, house.lower, house.x + across, house.y + house.deep(), house.z + kMiddle, 0});
     }
 }
 

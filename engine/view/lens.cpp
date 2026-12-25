@@ -12,10 +12,20 @@ namespace beyond {
 namespace {
 constexpr double kFirstSharp = 0.27, kLastSharp = 0.80;  // whatever the player does
 constexpr double kFirstInRoom = 0.20;  // the wall at its end has doors, windows and what hangs there
+
+// How far above white anything is with HDR. The sparks of fireworks only add their light, and where many lie over each other there would be no end to
+// it. On their evening nothing outdoors is brighter than the core of a flame, and as long as one of them opens a little less, because its heart is large.
+float most_above(const Lighting& lighting) {
+    constexpr float kNoEnd = 100, kFlame = 0.5f, kHeart = 0.4f, kComes = -6, kOpens = 10;
+    if (!lighting.has_fireworks()) return kNoEnd;
+    float opens = 0;
+    for (const Fireworks::Burst& burst : lighting.fireworks().bursts()) opens = std::max(opens, part_of(burst.age, kComes, 0) * (1 - part_of(burst.age, kOpens, 2 * kOpens)));
+    return mix(kFlame, kHeart, opens);
+}
 }
 
 void Lens::open(int width, int height) {
-    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
+    for (int i = 0; i < kLightAcross; i++) canvases_[i] = graphics_.add_surface(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
     first_ = kFirstSharp;
     last_ = kLastSharp;
 }
@@ -25,7 +35,7 @@ void Lens::close() {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
     }
-    for (int* const canvas : {&reduced_, &small_}) {
+    for (int* const canvas : {&reduced_, &light_, &small_}) {
         if (*canvas) graphics_.remove_texture(*canvas);
         *canvas = 0;
     }
@@ -54,6 +64,9 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     if (is_staged && from.stage.spot.blur > 0) {
         softer = soften(soften(canvases_[kSoft], kSofterAcross, ShaderSet::kSoftDown, 1.4f), kSofter, ShaderSet::kSoftDown, 1.4f);
     }
+    if (shaders_.are_bright()) {
+        soften(soften(gather(from.scene, light_, ShaderSet::kBrightLight, most_above(from.lighting)), kLightAcross, ShaderSet::kSoftDown, 1.2f), kLight, ShaderSet::kSoftDown, 1.2f);
+    }
     const bool is_far = !is_staged && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
     graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
     if (is_staged) put_stage(from, softer);
@@ -79,6 +92,12 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
     put_texture(graphics_, "Air", canvases_[kWide], Graphics::kFiltered);
+    if (shaders_.are_bright()) {
+        constexpr float kStroke = 0.35f;  // which is nearly twice the light, for the two or three pictures that one is there
+        put(graphics_, "Stroke", kStroke * from.lighting.night().flash() * from.lighting.night().flash());
+        put(graphics_, "Most", most_above(from.lighting));
+        put_texture(graphics_, "Light", canvases_[kLight], Graphics::kFiltered);
+    }
     if (from.enlarged.across > 0) enlarge(from, to);
     else put_picture(graphics_, from.scene, to, 16);
     graphics_.set_settings(before);
@@ -92,6 +111,7 @@ void Lens::enlarge(const Sources& from, const Rectangle& to) {
         small_ = 0;
     }
     if (!small_) small_ = graphics_.add_surface(width, height);
+    graphics_.set_bright(small_, shaders_.are_bright());
     graphics_.set_target(small_);
     put_picture(graphics_, from.scene, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 16);
     graphics_.reset_target();
@@ -104,22 +124,30 @@ void Lens::enlarge(const Sources& from, const Rectangle& to) {
 // and grass gets streaks that crawl when the camera moves. There all of it comes together on a small canvas first.
 int Lens::reduce(int scene) {
     constexpr int kMuch = 3;
+    if (!shaders_.has(ShaderSet::kReduced) || graphics_.width(scene) <= kMuch * graphics_.width(canvases_[kSoft])) return scene;
+    return gather(scene, reduced_, ShaderSet::kReduced);
+}
+
+int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most) {
     const int width = graphics_.width(canvases_[kSoft]), height = graphics_.height(canvases_[kSoft]);
-    if (!shaders_.has(ShaderSet::kReduced) || graphics_.width(scene) <= kMuch * width) return scene;
-    if (!reduced_) reduced_ = graphics_.add_surface(width, height);
-    graphics_.set_target(reduced_);
-    graphics_.set_shader(shaders_[ShaderSet::kReduced]);
+    if (!canvas) canvas = graphics_.add_surface(width, height);
+    graphics_.set_bright(canvas, shader == ShaderSet::kBrightLight);
+    graphics_.set_target(canvas);
+    graphics_.set_shader(shaders_[shader]);
     put(graphics_, "Step", {1 / (3 * static_cast<float>(width)), 1 / (3 * static_cast<float>(height))});
+    if (most > 0) put(graphics_, "Most", most);
     put_picture(graphics_, scene, {0, 0, static_cast<float>(width), static_cast<float>(height)});
     graphics_.reset_target();
-    return reduced_;
+    return canvas;
 }
 
 // Blurs a picture in one direction. Gives the canvas.
 int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air) {
+    if (!canvases_[canvas]) canvases_[canvas] = graphics_.add_surface(graphics_.width(source), graphics_.height(source));  // those for HDR
     const int target = canvases_[canvas];
+    graphics_.set_bright(target, canvas == kLightAcross || canvas == kLight);
     const float width = static_cast<float>(graphics_.width(target)), height = static_cast<float>(graphics_.height(target));
-    const bool across = canvas == kSoftAcross || canvas == kWideAcross || canvas == kSofterAcross;
+    const bool across = canvas == kSoftAcross || canvas == kWideAcross || canvas == kSofterAcross || canvas == kLightAcross;
     graphics_.set_target(target);
     graphics_.set_shader(shaders_[shader]);
     put(graphics_, "Step", {across ? step / width : 0, across ? 0 : step / height});

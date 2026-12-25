@@ -31,6 +31,12 @@ Paint grown_up(Paint paint) {
     return paint;
 }
 
+// The light behind a window as one sees it from outside (House::Glow): how much of it lies around that, and on the ground before it.
+struct Shine {
+    double around, before;
+};
+constexpr Shine kShines[] = {{0.32, 0}, {0.44, 0.13}, {0.60, 0.22}};
+
 class FrontMaker {
 public:
     FrontMaker(Modeller& to, const House& house, std::vector<Corner>& shades)
@@ -55,6 +61,7 @@ private:
     void add_window(double x);
     void add_awning(double x);
     void add_barred(double x);
+    void add_shine(double x, double middle, double wide, double high);
     void add_jar(double x);
     void add_eaves_shade();
 
@@ -206,7 +213,7 @@ void FrontMaker::add_window(double x) {
     const Paint dark = wood(Box::kBark, 0.62), frame = wood(Box::kDark), bar = wood(Box::kDarkRope), ornament = wood(Box::kBark, 0.9);
     put(x - 7.9, 3.0, x + 7.9, high + 1.2, 1.1, dark, 0.4);
     put(x - half, low, x + half, high, 1.25, painted(Box::kDimGlow, Matter::kFire), 0.05);
-    add_gleam(shades_, Vector{house_.x + x, house_.y + line_ + 1.3, house_.z + 10.8}, {4.6, 0, 0}, {0, 0, 4.8}, Box::kHoney, 0.32);
+    add_shine(x, 10.8, 4.6, 4.8);
     for (const double side : {-1.0, 1.0}) {
         const double middle = x + side * 5.9;
         put(middle - 1.4, low, middle + 1.4, high, 1.6, frame, 0.4);
@@ -219,6 +226,12 @@ void FrontMaker::add_window(double x) {
     put(x - 7.0, 6.2, x + 7.0, 7.4, 1.9, painted(Box::kWarmCream, Matter::kSand), 0.3);
     put(x - 7.0, 4.2, x + 7.0, 6.0, 1.4, wood(Box::kDarkRope), 0.3);
     add_awning(x);
+}
+
+void FrontMaker::add_shine(double x, double middle, double wide, double high) {
+    const Shine& shine = kShines[house_.glow];
+    add_gleam(shades_, Vector{house_.x + x, house_.y + line_ + 1.3, house_.z + middle}, {wide, 0, 0}, {0, 0, high}, Box::kHoney, shine.around);
+    if (shine.before > 0) add_gleam(shades_, Vector{house_.x + x, house_.y + line_ + 9, house_.z + 0.3}, {wide * 3.2, 0, 0}, {0, -14, 0}, Box::kHoney, shine.before);
 }
 
 // Woven of light reed, one strip over the other and below the next one. It ends in a cord.
@@ -267,6 +280,7 @@ void FrontMaker::add_barred(double x) {
     put(x - half - 1.8, high - 0.3, x + half + 1.8, high + 2.2, 1.7, pale, 0.7);
     for (const double at : {-half - 0.8, half + 0.8}) put(x + at - 0.9, low, x + at + 0.9, high, 1.3, pale, 0.5);
     put(x - half - 2, low - 1.9, x + half + 2, low + 0.1, 2.2, pale, 0.7);
+    if (house_.glow != House::kFaint) add_shine(x, 15, 5.2, 5.8);
 }
 
 // Bottles of clay hang there to dry.
@@ -310,6 +324,9 @@ void FrontMaker::make() {
         case House::Front::kGolden:
             add_shell(painted(Box::kBlack, Matter::kVarnish, 0.8, 1));
             add_golden_front(to_, house_);
+            for (const int x : house_.windows) {
+                if (house_.glow == House::kBright) add_shine(x, 13.4, 5.6, 7.4);
+            }
             break;
     }
     if (house_.front != House::Front::kGolden) {

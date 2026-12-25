@@ -56,13 +56,15 @@ public:
     Instance* first(int object) const;            // the first one there, or nullptr
     const Value* global(Name name) const;         // what a global variable of the game says about the floor, or nullptr
     bool is_kept() const { return kept_ && !in_rooms_; }  // the large one, around which the land goes on
+    bool snows() const;  // whether it is winter in the village. The game says so (NovaSeasons.gml), and not while somebody is there
+    bool is_last_evening() const;  // and whether the old year ends there, or the new one begins: then it stays evening
 
 private:
     // The game's own names for what this reads.
     struct Known {
         explicit Known(Names& names);
         Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width, high;
-        Name kind, sort, passage, status, floor, opened, light, house, warp, shop, shop_width, shop_high;
+        Name kind, sort, passage, status, floor, opened, light, house, warp, shop, shop_width, shop_high, snow, fireworks;
         Name maps[RoomTiles::kMaps];
     };
     template <typename Take>

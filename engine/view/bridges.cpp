@@ -7,6 +7,8 @@
 #include "view/chance.h"
 #include "view/models.h"
 #include "view/paint_box.h"
+#include "view/snow_caps.h"
+#include "view/soft_noise.h"
 #include "view/solids.h"
 #include "view/village_models.h"
 
@@ -47,14 +49,14 @@ class BridgeMaker {
 public:
     BridgeMaker(PropBuilder& builder, const Props& props, int plane, bool fine)
         : builder_(builder), props_(props), fine_(fine), low_(plane == Props::kLower), group_(low_ ? Props::kOnLower : Props::kOnUpper) {}
-    void make(const Bridge& bridge);
+    Rectangle make(const Bridge& bridge);  // the place of its boards
     void add_stakes(int column, int row, int tile);
 
 private:
     double floor() const { return low_ ? kLowerFloor : 0; }
     template <typename Model>
-    void put(double x, double y, double order, double light, Model&& model);
-    void add_boards(const Bridge& bridge);
+    void put(double x, double y, double order, double light, Model&& model, const SnowCap& cap = {});
+    Rectangle add_boards(const Bridge& bridge);
     void add_rail(const Bridge& bridge, double from, double to, double beside, int which);
     void add_stake(double x, double y, double thick, double high);
 
@@ -66,21 +68,31 @@ private:
 
 // Builds something whose own room begins there. `order` is where it comes among what stands.
 template <typename Model>
-void BridgeMaker::put(double x, double y, double order, double light, Model&& model) {
+void BridgeMaker::put(double x, double y, double order, double light, Model&& model, const SnowCap& cap) {
     std::vector<Corner> corners;
     ModelSpace space = space_on_floor(x, y, floor(), 0, 0);
     space.light = light;
     Modeller to(space, fine_, corners);
     model(to);
-    builder_.add_body({group_, builder_.row_of(order), PropBuilder::kBodyTurn, order, x}, corners);
+    builder_.add_body({group_, builder_.row_of(order), PropBuilder::kBodyTurn, order, x}, corners, cap);
 }
 
 // No two of them are as wide or as long, and some have been replaced. All lie on the ground, so that whoever walks there throws his shadow on them.
-void BridgeMaker::add_boards(const Bridge& bridge) {
+Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
     const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile, wide = bridge.columns * kTile, deep = bridge.rows * kTile;
     const int seed = static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 161) * 4096);
-    put(x, y, y + 1, 0.94, [&](Modeller& to) {
-        const double from = bridge.along ? 7 : 8.4, till = bridge.along ? wide - 7 : deep - 2.6;  // across the way
+    const double from = bridge.along ? 7 : 8.4, till = bridge.along ? wide - 7 : deep - 2.6;  // across the way
+    // Snow lies beside its rails. Where people walk little of it is left.
+    SnowCap cap;
+    cap.thick = 1.1;
+    const NoiseField uneven(16, 16, 646);
+    cap.much = [&](const Vector& at) {
+        const double across = bridge.along ? at.x - x : at.y - y, along = bridge.along ? at.y : at.x, inside = std::min(across - from, till - across) / (till - from);
+        const double patches = 0.6 * uneven.at((at.x + 512) / 11, (at.y + 512) / 11) + 0.4 * uneven.at((at.x + 512) / 4.5, (at.y + 512) / 4.5);
+        return std::clamp((0.30 + 0.05 * std::sin(along * 0.13) - inside + 0.55 * (patches - 0.5)) / 0.05, 0.0, 1.0);
+    };
+    // It comes before everybody who is about to step on it from the north, or the first board would hide his feet.
+    put(x, y, bridge.along ? y - kTile : y + 1, 0.94, [&](Modeller& to) {
         const double length = bridge.along ? deep - 1.4 : wide;
         const Paint dark = wood(Box::kHollow, 1, kLies);
         if (bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
@@ -99,7 +111,9 @@ void BridgeMaker::add_boards(const Bridge& bridge) {
             }
             at += size;
         }
-    });
+    }, cap);
+    const double left = bridge.along ? x + from : x, top = bridge.along ? y : y + from, right = bridge.along ? x + till : x + wide, bottom = bridge.along ? y + deep : y + till;
+    return {static_cast<float>(left), static_cast<float>(top), static_cast<float>(right), static_cast<float>(bottom)};
 }
 
 // Posts with a log between each two of them. `beside` is its line, from the west or the north.
@@ -145,9 +159,9 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
     }
 }
 
-void BridgeMaker::make(const Bridge& bridge) {
+Rectangle BridgeMaker::make(const Bridge& bridge) {
     const double wide = bridge.columns * kTile, deep = bridge.rows * kTile, x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
-    add_boards(bridge);
+    const Rectangle boards = add_boards(bridge);
     if (bridge.along) {
         const double from = bridge.begins ? 9 : 4, to = bridge.ends ? deep - 4 : deep - 4;
         add_rail(bridge, from, to, 6, 0);
@@ -162,6 +176,7 @@ void BridgeMaker::make(const Bridge& bridge) {
         add_rail(bridge, from, to, deep - 5.6, 1);
         for (double at = 4; at < wide; at += 8) builder_.add_foot(builder_.row_of(y + 1), x + at, y + deep + 2, floor(), 7, 6, 230, false);
     }
+    return boards;
 }
 
 // The front half of a round stake and its cut end. Nobody sees more of it.
@@ -222,22 +237,33 @@ std::vector<Bridge> find_bridges(const Props& props, int plane) {
     return bridges;
 }
 
-void build_bridges(PropBuilder& builder, Props& props, bool fine) {
+bool build_bridges(PropBuilder& builder, Props& props, int part, bool fine) {
+    constexpr int kRows = 16;  // of tiles for a part of the banks
     for (const int plane : {Props::kLower, Props::kUpper}) {
+        const std::vector<Bridge> bridges = find_bridges(props, plane);
+        const int count = static_cast<int>(bridges.size()), parts = count + (props.height + kRows - 1) / kRows;
+        if (part >= parts) {
+            part -= parts;
+            continue;
+        }
         BridgeMaker maker(builder, props, plane, fine);
-        for (const Bridge& bridge : find_bridges(props, plane)) {
-            maker.make(bridge);
+        if (part < count) {
+            const Bridge& bridge = bridges[static_cast<size_t>(part)];
+            props.boards.push_back({maker.make(bridge), plane == Props::kLower});
             for (int at = 0; at < bridge.columns * bridge.rows; at++) cell_of(props, plane, bridge.left + at % bridge.columns, bridge.top + at / bridge.columns).whole = true;
+            return true;
         }
-        for (int row = 0; row < props.height; row++) {
-            for (int column = 0; column < props.width; column++) {
-                PropCell& cell = cell_of(props, plane, column, row);
-                if (cell.prop.shape != Prop::kBuilt || cell.whole || cell.inside || !is_stake(cell.tile)) continue;
-                cell.whole = true;
-                maker.add_stakes(column, row, cell.tile);
-            }
+        const int from = (part - count) * kRows;
+        for (int at = from * props.width; at < std::min(from + kRows, props.height) * props.width; at++) {
+            const int column = at % props.width, row = at / props.width;
+            PropCell& cell = cell_of(props, plane, column, row);
+            if (cell.prop.shape != Prop::kBuilt || cell.whole || cell.inside || !is_stake(cell.tile)) continue;
+            cell.whole = true;
+            maker.add_stakes(column, row, cell.tile);
         }
+        return true;
     }
+    return false;
 }
 
 }  // namespace beyond

@@ -13,7 +13,7 @@ namespace beyond {
 namespace {
 
 enum { kTalkLight = 94, kKingLight = 96, kSoulLight, kBedLight };  // see Stage::add
-constexpr Colour kWhite{1, 1, 1}, kGhost{0.72f, 0.88f, 1.00f}, kMemory{1.00f, 0.82f, 0.60f}, kMoon{0.72f, 0.79f, 0.96f};
+constexpr Colour kWhite{1, 1, 1}, kGhost{0.45f, 1.00f, 0.72f}, kMemory{1.00f, 0.82f, 0.60f}, kMoon{0.72f, 0.79f, 0.96f};
 
 // A small light that goes up slowly and swings.
 Particle rising_light(Particles& sparks, const Place& at, const Colour& colour, float strong) {
@@ -37,6 +37,27 @@ Particle rising_light(Particles& sparks, const Place& at, const Colour& colour, 
     return light;
 }
 
+// Low mist that creeps over the ground to both sides.
+Particle creeping_mist(Particles& sparks, const Place& at, const Colour& colour, float strong) {
+    Particle mist;
+    mist.shape = Particle::kPuff;
+    mist.seed = static_cast<uint8_t>(sparks.chance() * 63);
+    mist.x = at.x;
+    mist.y = at.y;
+    mist.z = at.z;
+    mist.across = sparks.around(0, 0.12f);
+    mist.down = sparks.between(-0.01f, 0.05f);
+    mist.wind = 0.2f;
+    mist.size = sparks.between(4.5f, 7.5f);
+    mist.grows = 0.03f;
+    mist.life = static_cast<int>(sparks.between(90, 150));
+    mist.opens = 26;
+    mist.fades = 0.6f;
+    mist.strength = strong;
+    mist.colour = mist.last = colour;
+    return mist;
+}
+
 }  // namespace
 
 // Somebody talks to him: the two stand in the light, and everything around them steps back a little.
@@ -48,7 +69,7 @@ void Staging::listen() {
     };
     constexpr Manner kManners[] = {
         {kZelda, {0.68f, 0.66f, 0.72f}, {1.00f, 0.84f, 0.78f}, 0.45f, 0, 0.08f},
-        {kKing, {0.64f, 0.66f, 0.74f}, {0.72f, 0.88f, 1.00f}, 0.45f, 0, 0.07f},
+        {kKing, {0.72f, 0.74f, 0.78f}, {}, 0.45f, 0, 0.07f},  // he has a light of his own
         {kOldLady, {0.64f, 0.62f, 0.68f}, {1.00f, 0.90f, 0.80f}, 0.50f, 0, 0.07f},
         {kPrisoner, {0.64f, 0.67f, 0.75f}, {0.84f, 0.91f, 1.00f}, 0.40f, 0, 0.06f},
         {kDeadMan, {0.52f, 0.56f, 0.64f}, {0.76f, 0.84f, 0.96f}, 0.55f, 0.35f, 0.09f},
@@ -88,36 +109,37 @@ void Staging::listen() {
     stage_.add(kTalkLight, {at.x, at.y + 6, at.z}, 46, 78, now.light * (0.6f * there));
 }
 
-// The dead king comes up over his grave when the earth shakes beside it. The evening goes out of the sky for as long as he is there, and
-// all light comes from him.
+// The dead king comes up over his grave when the earth shakes beside it. He is darker than the ground behind him, and that is how one sees him at
+// once. So it only gets darker further away, and his own light is weak: it lies green on his stone and on the slabs around it, but never on him.
+// Where he ends there is mist.
 void Staging::haunt() {
     constexpr float kWhole = 0.55f;  // the game's: more of him is never to be seen
     Instance* const king = find(kKing);
     const float is_there = part_of(static_cast<float>(read(king, "Alpha")), 0, kWhole);
     if (is_there <= 0) return;
     // His picture hangs from its upper left corner.
-    const Place corner = place_of(*king), at{corner.x + 16, corner.y + 30, corner.z};
+    const Place corner = place_of(*king);
+    const RoomModel* const room = rooms_.room_at(king->x, king->y);
+    const Place at{corner.x + 16, corner.y + 32, room && room->relief.tall ? kLowerFloor : corner.z};  // by the game's number he is on the upper floor
     const float there = softly(is_there) * (1 - softly(part_of(std::hypot(at.x - hero_.x, at.y - hero_.y), 110, 210)));
     if (there <= 0) return;
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.07f * std::sin(time * 0.05f);
-    stage_.light = both(stage_.light, mix(kWhite, {0.72f, 0.75f, 0.81f}, there));
     stage_.lamps *= 1 - 0.35f * there;
+    stage_.instead = {corner.x + 16, corner.y + 16, 8};  // the white one that the game hangs up there
     Spotlight spot;
-    spot.at = {(hero_.x + at.x) / 2, (hero_.y + at.y) / 2 - 4, at.z + 8};
-    spot.reach = mix(430, 164, there);
-    spot.edge = 0.85f;
-    spot.outside = mix(kWhite, {0.66f, 0.68f, 0.75f}, there);
+    spot.at = {mix(hero_.x, at.x, 0.7f), mix(hero_.y, at.y, 0.7f) - 12, at.z + 8};
+    spot.reach = mix(430, 186, there);
+    spot.edge = 0.70f;
+    spot.outside = mix(kWhite, {0.60f, 0.64f, 0.71f}, there);
     spot.blur = 0.5f * there;
     stage_.show(spot);
     // He hangs so high that a message above would hide him, and one below would hide the hero, if both did not rise a little.
     stage_.near = std::max(stage_.near, 1 + 0.09f * there);
     stage_.low = there;
     stage_.found = king->id;
-    dissolve(0.8f * there, kGhost * 0.55f, {0.44f, 0.54f, 0.74f});
-    stage_.add(kKingLight, at, 20, 124, mix(kGhost, kWhite, 0.4f) * (1.1f * there * breath), 0.07f, Stage::kShadesOfThings);
-    stage_.glows.push_back({Glow::kPool, at, 46, 1, kGhost * (0.14f * there * breath)});
-    shine_behind(king, {Glow::kRise, {at.x, at.y + 4, at.z}, 26, 78, kGhost * (0.20f * there)});
-    if (time_ % 5 == 0) sparks_.add(rising_light(sparks_, {sparks_.around(at.x, 24), sparks_.around(at.y + 2, 9), at.z + 1}, kGhost, 0.8f * there));
+    dissolve(0.8f * there, kGhost * 0.40f, {0.44f, 0.56f, 0.68f});
+    stage_.add(kKingLight, {at.x, at.y - 4, at.z}, 44, 80, kGhost * (0.75f * there * breath), 0, Stage::kShadesOfThings);
+    if (time_ % 3 == 0) sparks_.add(creeping_mist(sparks_, {sparks_.around(at.x, 26), sparks_.around(at.y + 1, 7), at.z + sparks_.between(2, 11)}, {0.76f, 0.88f, 0.82f}, 0.28f * there));
 }
 
 // An old woman lets him read a letter to her, and then she goes. While he reads it is warm, and there are only the two of them. Then the

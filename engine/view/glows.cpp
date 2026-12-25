@@ -53,9 +53,17 @@ void Glows::draw(const Frame& frame, const Glow& glow, const Matrix& view) {
     const float left = at.x - glow.wide, right = at.x + glow.wide;
     if (is_carpet) put_shadows(frame, glow);
     const int texture = graphics_.plain().texture;
+    const Rectangle whole{left, at.y - (is_round ? glow.wide : glow.high), right, at.y + (is_round ? glow.wide : 0)};
     for (int i = 0; i < times; i++) {
         if (is_carpet) lay_carpet(glow);
-        else put_picture(graphics_, texture, {left, at.y - (is_round ? glow.wide : glow.high), right, at.y + (is_round ? glow.wide : 0)});
+        else put_picture(graphics_, texture, whole);
+    }
+    if (shaders_.are_bright() && !lies(glow)) {
+        // With HDR its middle can be above 1. That much of it would take away light that is as bright behind it, so it is only added.
+        graphics_.set_blend_factors(2, 2, 1, 2);
+        put(graphics_, "Above", 1.0f);
+        put_picture(graphics_, texture, whole);
+        put(graphics_, "Above", 0.0f);
     }
     graphics_.set_shader(-1);
 }

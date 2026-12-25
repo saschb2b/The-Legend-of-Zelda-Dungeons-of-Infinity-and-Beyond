@@ -1,6 +1,6 @@
 // How high everything that stands still in a room rises over its floors, for every pixel of them, as seen from straight above. That is what keeps
 // light from what lies beside it (room_shade.h). Whatever a room is built of is in here by itself, because it is read from the same corners that
-// the graphics processor gets. All of it is taken as solid down to the floor, but light gets below the crown of a tree.
+// the graphics processor gets. All of it is taken as solid down to the floor, but light gets below the crown of a tree and below the beam of a gate.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -25,7 +25,7 @@ struct HeightMap {
     float x = 0, y = 0;                  // where they begin in it,
     float floor = 0;                     // and how high their floor lies
     std::vector<int16_t> rises;          // over that, in those steps, row by row
-    std::vector<int16_t> under;          // the same for the lower side of what stands there, and kOpen where nothing does. Empty if there are no crowns
+    std::vector<int16_t> under;          // the same for the lower side of what stands there, and kOpen where nothing does. Empty if light gets below nothing
     bool any = false;                    // whether anything stands there
     // Where bodies and plants touch it: the middle, half of the size, and whether that is an ellipse
     struct Foot {
@@ -38,9 +38,10 @@ struct HeightMap {
     HeightMap(const Rectangle& room, float level);
     // Quads as the graphics processor gets them: of a relief (relief.h), of bodies (solids.h) or of what grows (plants.h).
     enum Sort { kRelief, kBodies, kPlants };
-    void add(const Corner* corners, size_t quads, Sort sort);
+    void add(const Corner* corners, size_t quads, Sort sort, const std::vector<Props::Beam>& beams = {});
     void add_floor(const Corner* corners, size_t quads, const CellGrid& grid);  // level parts of the upper floor, over the lower one
     void add_feet(const Corner* corners, size_t quads);  // those of Props::kFeetLower and kFeetUpper
+    void take_in(const HeightMap& other);                // as much of another one, whose floor is the same, as lies within this one
     float at(double at_x, double at_y) const;  // 0 outside
     bool has_scenery(double at_x, double at_y) const;  // whether a body or something that grows stands there
     uint64_t sum() const;                      // another one for other heights
@@ -53,6 +54,7 @@ private:
         float on[4][2];                      // where on something round, from -1 to 1
         bool is_round = false;
         float middle = 0;                    // of a crown: how high its widest place is
+        float low = 0;                       // of a beam: its lower side
         int bits = 0;                        // the last ones of what is higher than `least`
         float least = 0;
     };

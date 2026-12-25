@@ -32,6 +32,8 @@ struct RoomModel {
     double left = 0, top = 0, right = 0, bottom = 0;   // in the engine's room
     float present = 0;                                 // from 0 to 1: one that comes into the picture lights up, one that left it fades
     bool is_house = false, has_door = false;           // in the village or in the town of the dwarves
+    bool snows = false;                                // it lies under the open sky, and it is winter there (snow.h),
+    bool evening = false;                              // on the evening on which the year ends (lanterns.h)
     double door_x = 0, door_y = 0;                     // the middle of the way out to the south, and a little before it
     int roof_column = -1, roof_row = -1;               // a tile of its ceiling, counted from its corner. -1 for none
     int stones = 0;                                    // the number in Graphics of what the tops of its walls show instead (wall_stones.h). 0: nothing
@@ -92,6 +94,7 @@ public:
 private:
     enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kFloors, kDone };
     void read_tiles();
+    bool adjoins(bool right) const;
     bool read_floor(bool upper, const RoomModel* old);
     void find_ground(bool upper, GroundPlan ground, const RoomModel* old);
     void lay_tiles(GroundModel& model);

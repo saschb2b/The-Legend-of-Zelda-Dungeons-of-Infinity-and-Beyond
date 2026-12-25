@@ -12,6 +12,8 @@
 
 namespace beyond {
 
+class Water;
+
 class ParticleDrawing {
 public:
     ParticleDrawing(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
@@ -29,7 +31,7 @@ public:
     };
 
     // Before a picture: finds out where everything is in it, and in which light. `shown` are particles, too, but only of this picture.
-    void begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown, const std::vector<Piece>& pieces);
+    void begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown, const std::vector<Piece>& pieces, const Water* water = nullptr);
 
     // On the floor of a level, under all that stands there.
     void draw_floor(const Frame& frame, int level, RoomModels::Which which);

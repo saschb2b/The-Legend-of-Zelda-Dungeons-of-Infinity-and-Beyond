@@ -4,11 +4,13 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/cells.h"
 #include "view/plants.h"
 #include "view/sheet.h"
 #include "view/solids.h"
@@ -73,12 +75,17 @@ struct Props {
     // floor, and on top of its walls. At last where all of them touch the two floors, what hangs on the walls of both, the trees that the title
     // only shows on its way into the game (grove.h), and what is seen of the castle's wall where somebody has blown it open (rampart.h).
     enum Group { kOnLower, kReachingUp, kOnUpper, kOnWalls, kFeetLower, kFeetUpper, kHungLower, kHungUpper, kNearTrees, kBreach, kGroups };
-    // In each of them what grows has shaders of its own (plants.h). It comes first in every row: most of it stands further north there.
+    // In each of them what grows has shaders of its own (plants.h). In every second row it comes first, and in the others last, so that half as many
+    // pieces are enough. `y` is where the row begins.
     enum Kind { kPlants, kBodies, kKinds };
+    static bool begins_with_bodies(double y) { return std::fmod(std::floor(y / kTile), 2) > 0; }
 
     int width = 0, height = 0;     // tiles
     double x = 0, y = 0;           // where they start in the room
     std::vector<PropCell> cells;   // the planes one after another
+    bool adjoins[2] = {};          // On its left and on its right lies another room, which one sees from here.
+    bool snows = false;            // snow lies on them (snow_caps.h),
+    bool evening = false;          // and lanterns light them (lanterns.h)
     // Four for each quad, with the colours of solids.h. u and v are the place in the flat room, and `kOverhead` more in u says that the
     // picture lies with the tiles over the player. Those of feet run from -1 to 1. Their red is how dark they are, and their blue is 255
     // for something round.
@@ -107,6 +114,17 @@ struct Props {
         bool lower = false;
     };
     std::vector<Trunk> trunks;
+    // What lies on two posts over a way, a village's gate: its place on the ground, and how high its lower side is. Light gets below it.
+    struct Beam {
+        float left = 0, back = 0, right = 0, front = 0, low = 0;
+    };
+    std::vector<Beam> beams;
+    // The boards of a bridge: their place on its floor. They are bodies, but one walks on them, and shadows lie there as on a floor.
+    struct Boards {
+        Rectangle place;
+        bool lower = false;
+    };
+    std::vector<Boards> boards;
     // The quads of every tree of the title's place, where many stand beside the picture (Grove::each_seen): its middle and the row of its foot.
     struct Grown {
         double x = 0, y = 0;

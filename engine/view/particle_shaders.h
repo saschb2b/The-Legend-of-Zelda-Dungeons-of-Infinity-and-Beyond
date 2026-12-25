@@ -1,6 +1,6 @@
 // The shader of particles that are more than a square (particles.h). All of them are drawn with it at once, so the corners say what they
 // are. Like everything in the world that is no figure they are as fine as the screen: round outlines, and shades that run into each other.
-// What burns has its colours from fire_shaders.h.
+// What burns has its colours from fire_shaders.h, and brighter.h says how bright all that shines becomes on a display with HDR.
 #pragma once
 
 namespace beyond {
@@ -129,7 +129,7 @@ vec4 shard(vec2 at, float size, float state) {
 // The colours of what burns. Of what is cold and magical they are blue at the rim, then pale.
 vec3 glowing(float heat) {
     vec3 cold = mix(mix(tint.rgb * 0.92, vec3(0.50, 0.77, 1.0), smoothstep(0.26, 0.62, heat)), vec3(1.0), smoothstep(0.72, 1.02, heat));
-    return tint.b > tint.r ? cold : burning(heat, tint.rgb);
+    return tint.b > tint.r ? brighter(cold, 1.45, smoothstep(0.42, 0.96, heat)) : burning(heat, tint.rgb);
 }
 float roll(vec2 cell) { return fract(sin(dot(cell, vec2(1.27, 3.11)) + how.w) * 43.76); }
 float noise(vec2 at) {
@@ -224,7 +224,7 @@ void main() {
         vec2 way = abs(on);
         float arm = max(1.0 - max(way.x, way.y) / size, 0.0), thin = min(way.x, way.y) / (Fine * 0.6 + 0.10 * size * arm * arm);
         float star = arm * max(1.0 - thin * thin * 0.5, 0.0) + near * near * near * 0.30;
-        gl_FragColor = vec4(mix(tint.rgb, vec3(tint.a > 0.0 ? 1.0 : 0.0), arm * arm * 0.6) * (star * tint.a), 0.0);
+        gl_FragColor = vec4(brighter(mix(tint.rgb, vec3(tint.a > 0.0 ? 1.0 : 0.0), arm * arm * 0.6), 1.5, arm * arm) * (star * tint.a), 0.0);
     } else if (shape < 5.5) {
         // A wave on water is thin, and dark behind its crest.
         float far = length(on), wave = step(31.5, how.w), wide = (1.2 + 2.6 * (1.0 - age)) * (1.0 - 0.58 * wave), off = (size * age - far) / wide;
@@ -246,13 +246,13 @@ void main() {
         vec3 inside = mix(vec3(0.50, 0.69, 1.0), vec3(1.0, 0.86, 0.06), step(tint.b, tint.r)), band = mix(tint.rgb, inside, 0.40);
         vec3 rope = mix(mix(tint.rgb, band, smoothstep(0.15, 0.25, seen.y)), inside, smoothstep(0.38, 0.52, seen.y));
         rope = mix(rope, vec3(1.0), smoothstep(0.68, 0.88, seen.y));
-        gl_FragColor = vec4(winds ? rope : glowing(seen.y * seen.y * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, seen.x) * step(on.y, size));
+        gl_FragColor = vec4(winds ? brighter(rope, 1.4, smoothstep(0.45, 0.88, seen.y)) : glowing(seen.y * seen.y * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, seen.x) * step(on.y, size));
     } else if (shape < 10.5) {
         gl_FragColor = shard(on / size, size, age * 255.0) * tint.a;
     } else if (shape < 11.5) {
         // A grain in the light of the room. Or one that glows: hottest in its middle as long as it is young, and its edge is air.
         float far = length(on), light = 0.86 - 0.20 * dot(on, vec2(0.42, 0.90)) / size, core = max(1.0 - far / max(size * 2.4, 0.5 + Fine), 0.0);
-        vec4 glows = vec4(mix(tint.rgb, vec3(1.0, 0.96, 0.80), smoothstep(0.35, 0.9, core) * tint.g) * 1.25, 0.7) * smoothstep(0.0, 0.55, core);
+        vec4 glows = vec4(brighter(mix(tint.rgb, vec3(1.0, 0.96, 0.80), smoothstep(0.35, 0.9, core) * tint.g) * 1.25, 1.3, smoothstep(0.35, 0.9, core)), 0.7) * smoothstep(0.0, 0.55, core);
         gl_FragColor = mix(vec4(tint.rgb * light, 1.0) * (1.0 - smoothstep(size - Fine * 0.5, size + Fine * 0.5, far)), glows, age) * tint.a;
     } else if (shape < 12.5) {
         // Soot on the floor, in rays that chance made longer or shorter. Of something small it is only a smudge.
@@ -269,13 +269,13 @@ void main() {
         float much = max(1.0 - dot(off, off), 0.0) * mix(part * part, 1.0, step(far, 2.1));
         // Where the picture is fine enough one sees that a slow drop is clear, and that the light stands in it.
         float clear = age * (1.0 - smoothstep(3.0, 7.0, far)) * (1.0 - smoothstep(0.14, 0.34, Fine)), gleam = max(1.0 - 4.6 * dot(away, away), 0.0);
-        gl_FragColor = vec4(tint.rgb * mix(1.0, 0.66 + 1.10 * gleam, clear), age) * (min(much * 1.5, 1.0) * tint.a * mix(1.0, 0.58 + 0.42 * gleam, clear));
+        gl_FragColor = vec4(brighter(tint.rgb, 1.5, 1.0 - age) * mix(1.0, 0.66 + 1.10 * gleam, clear), age) * (min(much * 1.5, 1.0) * tint.a * mix(1.0, 0.58 + 0.42 * gleam, clear));
     } else if (shape > 14.5) {
         gl_FragColor = ice(on, size, age) * tint.a;
     } else {
         // A small light with a core.
         float wide = min(size * 2.2, size + 1.0), core = max(1.0 - dot(on, on) / (wide * wide), 0.0);
-        gl_FragColor = vec4(mix(tint.rgb, vec3(1.0), core * core * core * 0.5) * (core * core * core * tint.a), 0.0);
+        gl_FragColor = vec4(brighter(mix(tint.rgb, vec3(1.0), core * core * core * 0.5), 1.5, core) * (core * core * core * tint.a), 0.0);
     }
 }
 )";

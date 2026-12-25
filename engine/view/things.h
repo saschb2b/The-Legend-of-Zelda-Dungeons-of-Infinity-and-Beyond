@@ -61,6 +61,8 @@ struct ThingType {
     bool boss = false;
     bool hosts = false;   // its picture may show somebody else beside it
     bool built = false;   // the castle's wall shows it (rampart.h)
+    bool breathes = false;  // somebody whose breath one sees in the cold (village_life.h)
+    float spirit = 0;     // for a ghost: so much of him the game shows at most. He has no body, so he throws no shadow either
     bool shines() const { return matter == Matter::kFire; }
 };
 

@@ -6,9 +6,11 @@
 
 #include "script/names.h"
 #include "view/cells.h"
+#include "view/fireworks.h"
 #include "view/lamps.h"
 #include "view/mood.h"
 #include "view/night.h"
+#include "view/over_roofs.h"
 #include "view/room_shade.h"
 #include "view/screen_light.h"
 #include "view/sunlight.h"
@@ -38,6 +40,8 @@ public:
     static constexpr float kShade = 0.54f, kShadeInside = 0.58f;
     static constexpr Sun kDay{{-0.47f, -0.36f, 0.806f}, {-0.55f, 0.22f, 0.806f}, {0.27f, 0.20f, 0.05f}, 0.24f};
     static constexpr Sun kEvening{{-0.446f, -0.257f, 0.857f}, {-0.40f, -0.45f, 0.798f}, {0.52f, 0.30f, 0.06f}, 0.34f};
+    static constexpr Sun kDusk{{-0.470f, -0.360f, 0.806f}, {-0.50f, -0.40f, 0.768f}, {0.36f, 0.24f, 0.22f}, 0.36f};  // it has set, and shadows are soft
+    static constexpr Sun kWinter{{-0.575f, -0.332f, 0.748f}, {-0.50f, -0.40f, 0.768f}, {0.77f, 0.44f, 0.07f}, 0.30f};  // lower, and from the same side
     // Between walls light comes from everywhere above and has no side. So around everything it is only a little darker. In a room with windows its shadows
     // fall as the light does that comes in there (windows.h).
     static constexpr Sun kInside{{-0.40f, -0.28f, 0.873f}, {-0.40f, -0.45f, 0.798f}, {0, 0, 0.75f}, 0.17f};
@@ -82,6 +86,7 @@ public:
         float darker = 0.38f;             // and so much darker does a floor look there, whatever else lights it
         bool dark = false;                // Lighting::is_dark
         bool is_arcade = false;           // the hall in the village, where every machine paints the floor before it
+        bool snows = false;               // snow lies there (RoomModel::snows)
     };
     const Room& room(int index) const;       // that is shown
     const Room& room_at(double x, double y) const;
@@ -90,6 +95,8 @@ public:
     float between_walls() const { return walls_; }  // how much of the picture is
     bool rain() const { return rain_; }
     bool rains() const;  // whether it does so in the game by now
+    bool snows() const;  // whether snow lies on this floor, wherever that is open,
+    bool is_last_evening() const;  // and whether the year ends there (lanterns.h)
     bool is_dark(int index) const;  // whether the game keeps a room dark
     bool flash() const { return night_.strikes(); }  // of lightning
     const Lamps& lamps() const { return lamps_; }
@@ -98,6 +105,12 @@ public:
     Sun next_stroke() const;          // and the light of the lightning that comes next there
     // The clouds and the lightning while it rains, how wet everything is, and how much of the main light comes through at a place.
     const Night& night() const { return night_; }
+    // Over the castle, while it rains there, and over the village, where each has a place of its own: on the days of the scripts
+    const Fireworks& fireworks() const { return fireworks_; }
+    const OverRoofs& over_roofs() const { return over_roofs_; }
+    bool has_fireworks() const;
+    Colour burst() const { return fireworks_.light() * (1 - night_.flash()); }  // the light of those. Beside lightning nobody sees it
+    Colour in_puddles() const;                                                  // and what it adds to the sky that water shows
     float wet() const { return wet_; }
     float sky() const { return sky_; }
     float clouds() const { return clouds_; }  // how bright they are
@@ -126,6 +139,8 @@ public:
 
 private:
     const Value* global(Name name) const;
+    bool is_new_year() const;
+    bool is_in_village() const;  // under its sky
     void update_night(int64_t time, int passed);
     Mood kind_of_mood(int room, int floor) const;
     void update_room(const RoomModel& model, int floor, const Stage& stage, int passed);
@@ -137,13 +152,17 @@ private:
     void add_room_light(const Room& room, const RoomModel& model, double x, double y);
     void add_fires(const Room& room, const RoomModel& model, const Stage& stage);
     void add_player_light(int64_t time);
+    void place_fireworks();
+    void light_up(Mood& mood) const;
+    void add_fireworks();
     void sort_patches();
     void hang(double x, double y, Lamp& lamp) const;
     float floor_at(double x, double y) const;
     void add(int name, Lamp lamp, float weight, float present = 1);
 
+    World& world_;
     const RoomModels& rooms_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_;
     const int link_, intro_;
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1), false, {}, plain_tone()};
@@ -156,6 +175,8 @@ private:
     float dimmed_ = 1;    // the lamps, while something found is held up
     Sun sun_ = kDay;
     Night night_;
+    Fireworks fireworks_;
+    OverRoofs over_roofs_;
     Torches torches_;
     float sky_ = 0;       // how far the clouds are open,
     float clouds_ = 0;    // and how bright

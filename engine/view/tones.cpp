@@ -43,6 +43,8 @@ constexpr int kFloors = static_cast<int>(std::size(kTones)), kUnknownFloor = 2;
 constexpr float kPale = 0.42f, kWhite = 0.95f;  // between these two brightnesses something gets pale
 // Here people live and trade: golden brown boards, cream plaster or slate or wine red bricks, and lacquer.
 constexpr Tone kHouse = weathered({0.88f, 0.95f, 1.00f, 0.90f, 0.95f, 0.90f}, 0.95f, 0.16f, 1.25f);
+// The same colours as on every other day, and white stays white.
+constexpr Tone kWinter = weathered({0.85f, 1.05f, 1.00f, 1.00f, 1.00f, 0.85f}, 1.00f, 0);
 constexpr Tone kArcade = {{0.92f, 0.90f, 1.00f}, {0.95f, 0.12f, 0.20f}, {0.14f, 0.92f, 0.34f}, {0.12f, 0.12f, 0.95f}, {0.98f, 0.86f, 0.36f}, {0.12f, 0.94f, 0.96f}, {0.98f, 0.14f, 0.90f}, 0.20f};
 
 constexpr Family kFamilies[Matter::kKinds] = {
@@ -83,6 +85,7 @@ constexpr Family kFamilies[Matter::kKinds] = {
 
 Tone tone_of(int floor) { return kTones[floor >= 0 && floor < kFloors ? floor : kUnknownFloor]; }
 Tone tone_of_a_house() { return kHouse; }
+Tone tone_of_the_winter() { return kWinter; }
 Tone tone_of_the_arcade() { return kArcade; }
 Tone plain_tone() { return kPlain; }
 

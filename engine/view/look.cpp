@@ -9,6 +9,7 @@
 #include "view/plants.h"
 #include "view/rooms.h"
 #include "view/shader_tools.h"
+#include "view/snow.h"
 
 namespace beyond {
 
@@ -17,7 +18,7 @@ void Look::put_lamps() const {
     for (int i = 0; i < Lamps::kMost; i++) {
         const Lamp& lamp = frame_.lighting.lamps().at(i);
         const float place[4] = {lamp.x, lamp.y, lamp.z, 1 / lamp.reach};
-        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum() > 0 ? 1.0f : 0.0f};
+        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum() <= 0 ? 0.0f : !lamp.flame ? 1.0f : lamp.pair ? 3.0f : 2.0f};
         std::copy_n(place, 4, places + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);
     }
@@ -51,12 +52,17 @@ float Look::hidden(const Stand& stand) const { return stand.chest >= 0 ? 1 - fra
 void Look::put_night() const {
     const Lighting& lighting = frame_.lighting;
     put(graphics_, "Night", {lighting.sky(), lighting.clouds(), lighting.wet(), frame_.time});
+    constexpr float kLeast = 0.002f;  // tells the shader that there are sparks in the air
+    const Colour burst = lighting.burst(), in_water = lighting.in_puddles();
+    const float strong = std::max({burst.red, burst.green, burst.blue}), strength = lighting.fireworks().bursts().empty() ? 0 : std::max(strong, kLeast);
+    put(graphics_, "Burst", {in_water.red, in_water.green, in_water.blue, strength});
 }
 
 void Look::put_room(const Lighting::Room& room, float present) const {
     const Mood& mood = room.mood;
     put(graphics_, "Ambient", mood.ambient);
     put(graphics_, "Dusk", mood.dusk);
+    put(graphics_, "ShadeHue", mood.shade);
     put(graphics_, "Key", mood.key);
     put(graphics_, "FromGround", mood.ground);
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
@@ -106,7 +112,7 @@ void Look::put_back() const {
 void Look::put_ways(const RoomModel& room) const {
     const Lighting::Room& light = frame_.lighting.room(room.index);
     const Mood& mood = light.mood;
-    put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : -room.keeps()});
+    put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : room.snows ? -2.0f : -room.keeps()});
 }
 
 void Look::put_wind() const {
@@ -156,7 +162,7 @@ static void calm_down(float* colours, float much) {
 }
 
 void Look::put_plants() const {
-    put_plant_colours(graphics_, frame_.floor);
+    put_plant_colours(graphics_, frame_.floor, frame_.lighting.snows());
     if (frame_.plants.canvas()) frame_.plants.put_cells();
 }
 
@@ -191,7 +197,7 @@ void Look::put_lean() const {
     put(graphics_, "Lean", {lean.x, lean.y, lean.z});
 }
 
-void put_plant_colours(Graphics& graphics, int floor) {
+void put_plant_colours(Graphics& graphics, int floor, bool snows) {
     constexpr int kMost = 60;  // that the shaders have room for
     static_assert(kPlantColours * kColoursOfPlant <= kMost);
     float colours[kMost * 4] = {};
@@ -208,6 +214,8 @@ void put_plant_colours(Graphics& graphics, int floor) {
         }
     }
     for (int plant = 0; plant < kPlantColours && flora.calm > 0; plant++) calm_down(colours + plant * kColoursOfPlant * 4, flora.calm);
+    // White blossoms are gone in winter. Their place is that of the snow (Leaves::add_clump).
+    for (int i = 0; i < 3 && snows; i++) std::copy(std::begin(kSnowOnLeaves[i]), std::end(kSnowOnLeaves[i]), colours + (kWhiteColours * kColoursOfPlant + i) * 4);
     put(graphics, "Colours", colours);
 }
 

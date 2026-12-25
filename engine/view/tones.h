@@ -28,6 +28,7 @@ Family family_of(const Tone& tone, Matter::Kind matter);
 
 Tone tone_of(int floor);  // the game's number, 0 to 13
 Tone tone_of_a_house();
+Tone tone_of_the_winter();  // the village under snow, which is white there
 Tone tone_of_the_arcade();  // cold, and full of colour
 Tone plain_tone();        // everything keeps its colours, like in the night before the castle
 

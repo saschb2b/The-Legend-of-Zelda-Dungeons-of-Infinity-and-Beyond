@@ -77,6 +77,7 @@ void MeadowBuilder::grow_wayside(int column, int row) {
 
 // A few petals have fallen from every bush in blossom, most of them on the side from where one sees it.
 void MeadowBuilder::drop_petals(int column, int row) {
+    if (props_.snows) return;
     for (const Props::Plane plane : {Props::kLower, Props::kUpper}) {
         const Prop& prop = props_.cell(plane, column, row).prop;
         if (!prop.piece || prop.at) continue;

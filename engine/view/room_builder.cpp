@@ -6,6 +6,8 @@
 
 #include "view/crests.h"
 #include "view/flora.h"
+#include "view/ground_snow.h"
+#include "view/houses.h"
 #include "view/kept_floor.h"
 #include "view/rampart.h"
 #include "view/surroundings.h"
@@ -40,6 +42,8 @@ RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const
     model_->top = place.y;
     model_->right = place.right();
     model_->bottom = place.bottom();
+    model_->snows = place.is_outdoors && level.snows();
+    model_->evening = place.is_outdoors && level.is_last_evening();
 }
 
 RoomBuilder::~RoomBuilder() {
@@ -237,7 +241,22 @@ void RoomBuilder::read_tiles() {
     props.x = model_->place.x;
     props.y = model_->place.y;
     props.cells = cells_.props;
+    props.snows = model_->snows;
+    props.evening = model_->evening;
+    for (const bool right : {false, true}) props.adjoins[right] = adjoins(right);
     relief_ = std::make_unique<ReliefBuilder>(model_->grid, level_.stairs_of(model_->index), model_->place.is_outdoors);
+}
+
+// Whether the next room of the village lies all along that side
+bool RoomBuilder::adjoins(bool right) const {
+    const Level::Room& own = model_->place;
+    if (!own.is_outdoors) return false;
+    for (int index = 0; index < level_.rooms(); index++) {
+        Level::Room other;
+        if (!level_.find_room(index, other) || !other.is_outdoors || other.y > own.y || other.bottom() < own.bottom()) continue;
+        if (right ? other.x == own.right() : other.right() == own.x) return true;
+    }
+    return false;
 }
 
 // A part of one of the floors. False when all of it is read.
@@ -252,13 +271,17 @@ bool RoomBuilder::read_floor(bool upper, const RoomModel* old) {
 
 void RoomBuilder::find_ground(bool upper, GroundPlan ground, const RoomModel* old) {
     GroundModel& model = model_->ground[upper];
+    if (model_->snows) {
+        ground.snow = find_snow(ground, find_houses(model_->props), level_.stalls(), model_->left, model_->top);
+        ground.keeps = std::max(ground.keeps, GroundSnow::kKeeps);
+    }
     model.is_whole = ground.bare;
     model.is_mostly = ground.most;
     model.keeps = ground.keeps;
     lay_tiles(model);
     // This is the one place that decides whether what was painted before, or is being painted, is still right. Where a wall has been opened one sees more
     // than before.
-    const GroundModel* const before = old && old->floors == model_->floors ? &old->ground[upper] : nullptr;
+    const GroundModel* const before = old && old->floors == model_->floors && old->snows == model_->snows ? &old->ground[upper] : nullptr;
     if (before && (before->paint || (old->work && old->work->plan(upper))) && ground.hides(before->hidden)) {
         model.hidden = before->hidden;
         model.form = before->form;

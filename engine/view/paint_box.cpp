@@ -7,6 +7,7 @@
 #include "view/atlas.h"
 #include "view/props.h"
 #include "view/shader_tools.h"
+#include "view/snow.h"
 #include "view/wall_stones.h"
 #include "view/wall_styles.h"
 
@@ -34,6 +35,7 @@ constexpr uint32_t kColoursThere[] = {
     0x989030, 0x888040, 0xB8AC50, 0x6C8054, 0xB0BC84,
     0xC81E2C, 0xFF6270, 0xFF9CA8,
     0xA0E0C6, 0x7CC4A0, 0x7A3A2A, 0xB87A4A, 0x5C587A, 0x7C809C,
+    kSnowColour, kIceColour,
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
 constexpr int kWidth = PaintBox::kColours * PaintBox::kField, kHeight = PaintBox::kField;

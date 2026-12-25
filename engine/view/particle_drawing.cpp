@@ -7,6 +7,7 @@
 #include "view/figure_light.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
+#include "view/water.h"
 
 namespace beyond {
 
@@ -70,7 +71,7 @@ uint32_t ParticleDrawing::colour_of(const Particle& particle, float part) const 
 }
 
 void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown,
-                            const std::vector<Piece>& pieces) {
+                            const std::vector<Piece>& pieces, const Water* water) {
     frame_ = &frame;
     const Graphics::Plain plain = graphics_.plain();
     plain_ = plain.texture;
@@ -80,7 +81,7 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     floor_.clear();
     find_player();
     for (const Particle& particle : particles) {
-        if (particle.age > 0) add(particle);
+        if (particle.age > 0 && !(water && water->carries(particle))) add(particle);
     }
     for (const Particle& particle : shown) add(particle);
     for (const Particle& particle : frame.stage.sparks) add(particle);

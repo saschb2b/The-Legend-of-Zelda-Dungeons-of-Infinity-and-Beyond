@@ -81,8 +81,9 @@ public:
     // The rock around lava is painted red. This gives the same without that paint, because it lies in the light of the lava here.
     static uint32_t cooled(uint32_t tile);
     // The edge of a pit with lava, painted as well: a red pattern on the lava along the walls.
-    static bool is_gate_shadow(uint32_t tile);  // what the game draws below the gate of the village. Here the gate has a shadow of its own
     static bool is_lava_edge(uint32_t tile);
+    // The shadows that the game draws below what one walks through in the village. Here that has shadows of its own.
+    static bool is_gate_shadow(uint32_t tile);
     static Liquid liquid(uint32_t tile);
     // The outer wall of the castle, which covers what the level has below it. The tile behind it is its moat, a liquid.
     static bool is_rampart(uint32_t tile);

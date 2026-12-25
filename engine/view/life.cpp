@@ -138,10 +138,15 @@ void Life::clear() {
 
 const Habits& Life::habits_of(const RoomModel& room, const Lighting& lighting) const {
     static const std::vector<Habits> kFloors = all_floors();
-    static const Habits kHouse = habits(0.5f, {1.0f, 0.86f, 0.60f}), kCamp = habits(0.25f, {1.0f, 0.86f, 0.60f});
+    static const Habits kHouse = habits(0.5f, {1.0f, 0.86f, 0.60f}), kCamp = habits(0.25f, {1.0f, 0.86f, 0.60f}), kWinter = [] {
+        Habits quiet;
+        quiet.village = true;
+        return quiet;
+    }();
     const Lighting::Room& lit = lighting.room(room.index);
     if (lit.rain) return kNothing;
     if (room.is_house) return kHouse;
+    if (room.snows) return kWinter;
     if (lit.mood.haze_strength <= 0) return kCamp;
     const int floor = rooms_.floor();
     return floor >= 0 && floor < static_cast<int>(kFloors.size()) ? kFloors[static_cast<size_t>(floor)] : kNothing;
@@ -166,6 +171,7 @@ void Life::step(const Now& now) {
         if (now_and_then(static_cast<float>(habits.leaves))) lose_leaf(now);
         if (now_and_then(static_cast<float>(habits.petals))) carry_petal(now);
         if (habits.village) village_.step(in_the_village(now), particles_);
+        if (habits.village && room->snows) village_.breathe(now.stands, particles_);
         particles_.step(now.ground, {now.lighting.mood().wind, now.time});
     }
     if (habits.dust > 0) show_dust(habits, now);

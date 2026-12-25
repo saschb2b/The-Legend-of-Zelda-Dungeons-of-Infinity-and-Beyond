@@ -66,7 +66,7 @@ void Lamps::hold() {
         const Candidate& candidate = candidates_[i];
         if (find(candidate.name) != held_.end()) continue;
         // A light that has just been lit, like that of an explosion, cannot wait.
-        const bool sudden = jumped_ || std::find(known_.begin(), known_.end(), candidate.name) == known_.end();
+        const bool sudden = jumped_ || (!candidate.lamp.slow && std::find(known_.begin(), known_.end(), candidate.name) == known_.end());
         if (held_.size() >= kMost) {
             const auto weakest = std::find_if(held_.begin(), held_.end(), [](const Held& held) { return !held.wanted; });
             if (!sudden || weakest == held_.end()) continue;

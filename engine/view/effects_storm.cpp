@@ -111,8 +111,9 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
     from.depth.tall = stand->tall;
     from.depth.level = static_cast<uint8_t>(stand->low ? kLevelLower : kLevelUpper);
     from.z = from.under = static_cast<float>(stand->spot.z);
-    // Water on the floor makes it darker. The particle itself is not to be seen.
+    // Water on the floor makes it darker, but not where there is some. The particle itself is not to be seen.
     const auto add_spot = [&](double x, double y, float size, float dark, int life, int falls) {
+        if (is_water(x, y)) return;
         Particle spot = from;
         spot.x = static_cast<float>(x);
         spot.y = static_cast<float>(y);
