@@ -90,11 +90,13 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, for a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
-- **`play/`** has the newest release, and the home page of `main` leads there. Until a release has the new engine, the workflow builds the website of version 2.2.4 from its tag. Only the pages in `web/` are those of today, so the new home page must not be merged before that release.
-- **`beta/`** has the newest version of all, for whoever wants to play a pre-release. No other page leads there. It is an app of its own with the name "Beyond Beta" and with its own saves: the first start takes a copy of those in `play/`, and nothing goes back, because version 2.2.4 cannot go on with an adventure that the new engine has saved. After a release `beta/` has that one until the next pre-release comes, so nobody loses what they have played there.
-- **For the Switch** version 2.2.4 goes on, because the new engine does not run there yet. When the new engine is in `play/`, `play/?download=switch` leads to the old page that makes the download, `play/switch.html`.
+- **The home page** and its pictures are `web/`. It names the version that the site was made for, and its buttons lead to the newest release that has the file, or to the newest pre-release as long as there is none.
+- **`play/`** has the newest release with the new engine, and until there is one the newest pre-release. `play/switch.html` says that there is no file for the Switch yet, because `play/?download=switch` was the address for it.
+- **`beta/`** has the same version once more, with saves of its own, as `v3.0.0-beta.1` had it. From the next pre-release on it only leads to `play/`.
 
-Before anything is published, Chrome starts the beta and lets the page for the Switch make its download (`tests/platforms/switch.mjs`).
+Before anything is published, Chrome starts the game in `play/`. `python3 -m unittest tests.host.test_website tests.platforms.test_site` looks whether everything is there that the pages name, and clicks through the home page.
+
+**The films and pictures in `web/media`** are the running game, never painted or generated. [tools/site_media.py](../tools/site_media.py) plays every scene and cuts it for the page, so all of them can be taken again when the looks of the game have changed. Look at them in full size before they go in.
 
 ### Android app
 
@@ -272,7 +274,7 @@ A pre-release goes the same way as a release. `python3 platforms/build.py TARGET
 2. `python3 tools/changelog.py release X.Y.Z` moves the entries into `CHANGELOG.md`. Write the [page](releases/overview.md) with its pictures, both in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
 3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, lets the version before bring itself up to date on Linux and on a handheld's processor, signs the app and leaves everything as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
 4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
-5. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online, a pre-release [in `beta/`](#github-pages). This comes first, because as soon as GitHub lists a version, the game in the browser asks its player to reload the page for it.
+5. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online [in `play/`](#github-pages). This comes first, because as soon as GitHub lists a version, the game in the browser asks its player to reload the page for it.
 6. Publish the GitHub release by hand with all files of the artifact, the title `TAG: a few words` and the text that `python3 tools/release_notes.py TAG` prints, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
 
-**Once, with `v3.0.0`:** until then `releases/latest` is version 2.2.4, and the home page, `README.md` and `docs/PLATFORMS.md` lead to its files. A pull request between steps 3 and 5 brings the new home page and changes these links and the pattern in `recompa.json`: the app for Android is then `Dungeons-of-Infinity-and-Beyond-Android.apk`, no longer `doi-beyond-installer.apk`, and there is no `Beyond-Desktop-Launcher.zip` any more.
+**Once, with `v3.0.0`:** `releases/latest` is version 2.2.4 until then. The pattern in `recompa.json` no longer needs `doi-beyond-installer.apk`, and the home page and `README.md` no longer speak of pre-releases.

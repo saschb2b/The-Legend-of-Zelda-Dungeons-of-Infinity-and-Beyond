@@ -10,14 +10,13 @@ A number is counted because it answers a question on which somebody acts. Everyt
 
 *Where do visitors come from, which button do they take, which download, and does whoever takes "Play in browser" get into the game?*
 
-Every page has two scripts for this. [statistics.js](../web/statistics.js) comes before those of the page and only listens. Umami's own comes last, so nothing waits for it, and it sends nothing from any other address than `saschb2b.github.io`. The tag is the version: that of the newest release on the home page, that of the game on the pages where one plays.
+Every page has two scripts for this. [statistics.js](../web/statistics.js) comes before those of the page and only listens. Umami's own comes last, so nothing waits for it, and it sends nothing from any other address than `saschb2b.github.io`. The tag is the version of the game that this website was made for.
 
 | Event | When | What it says |
 | --- | --- | --- |
 | a view | A page is opened | |
 | `go-play` | A link to the game in the browser | `from`, and `platform` if it is the button for one |
 | `download` | A link to a file | `platform`, `file`, `version`, `from` |
-| `go-download` | The button that leads to the page where the download for the Switch is made | `platform`, `from` |
 | `outbound` | A link that leads elsewhere | `to`: `github`, `releases`, `issues`, `changelog`, `guide` or the name of the host. `from`, `platform` |
 | `navigate` | A link to a part of the same page | `to`, `from` |
 | `screenshot` | A picture is opened | `file`, `from` |
