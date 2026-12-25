@@ -23,6 +23,12 @@ function NovaUI_Check() {
     NovaUI_CheckHeartRows();
     NovaUI_CheckBehind();
     NovaUI_CheckPageButtons();
+    NovaUI_CheckHints();
+    NovaUI_CheckKnown();
+    NovaUI_CheckProfile();
+    NovaUI_CheckStatusButton();
+    NovaUI_CheckTags();
+    NovaUI_CheckNotes();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
@@ -254,5 +260,132 @@ function NovaUI_CheckPageButtonsOf(profile, glass) {
         if (button.own) NovaUI_CheckThat(what + ", is the player's", key, NovaRemap_Key(chosen));
         if (glass) NovaUI_CheckThat(what + ", can be touched", NovaTouch_Of(button.binding) >= 0, true);
         array_push(taken, key);
+    }
+}
+
+// The longest rows of hints have room on a page without being made smaller, with a pad and with keys
+function NovaUI_CheckHints() {
+    var rows = [
+        [["item", "Random"], [NovaVerb_Confirm, "Begin"], [NovaVerb_Back, "Back"]],
+        [["item", "Defaults"], [NovaVerb_Confirm, "Select"], [NovaVerb_Back, "Close"]],
+        [["nova_bag_next", "Bet"], [NovaVerb_Confirm, "Spin"], [NovaVerb_Back, "Close"]],
+        [["hud", "Status"]],
+    ];
+    var room = 350 * min(display_get_gui_width() / 400, display_get_gui_height() / 300);
+    if (room < 350) return; // no letter can have whole pixels there
+    for (var device = 0; device < 2; device++) {
+        for (var i = 0; i < array_length(rows); i++) {
+            var hints = [];
+            for (var j = 0; j < array_length(rows[i]); j++) {
+                var row = rows[i][j], profile = NovaRemap_Profile(device);
+                hints[j] = {binding: input_binding_get(row[0], 0, 0, profile), label: row[1]};
+            }
+            NovaUI_CheckThat("pixels for one of a letter in the hints of row " + string(i + 1) + " on device " + string(device), NovaHint_Fit(hints, room), NovaHint_Pixels());
+        }
+    }
+}
+
+// A hint is known after two uses of its button, for no other word and no other button, and still is after it was written and read
+function NovaUI_CheckKnown() {
+    var was = global.NovaKnown;
+    global.NovaKnown = {player: global.UserIndex, uses: {}, changed: false};
+    for (var i = 0; i < NovaKnownUses; i++) {
+        NovaUI_CheckThat("LIFT is known after " + string(i), NovaKnown_Is("LIFT", "action"), false);
+        NovaKnown_Count("LIFT", "action");
+    }
+    NovaKnown_Count("STATUS", "hud");
+    NovaUI_CheckThat("LIFT is known", NovaKnown_Is("LIFT", "action"), true);
+    NovaUI_CheckThat("LIFT is known with another button", NovaKnown_Is("LIFT", "item"), false);
+    NovaUI_CheckThat("THROW is known", NovaKnown_Is("THROW", "action"), false);
+    var uses = NovaKnown_Read(NovaKnown_Text(NovaKnown_Uses()));
+    NovaUI_CheckThat("uses of LIFT that were written", uses[$ NovaKnown_Key("LIFT", "action")], NovaKnownUses);
+    NovaUI_CheckThat("uses of STATUS that were written", uses[$ NovaKnown_Key("STATUS", "hud")], 1);
+    NovaUI_CheckThat("words from a broken file", array_length(variable_struct_get_names(NovaKnown_Read("=;LIFT;LIFT=x;A=2=3;;"))), 0);
+    with (oRender) NovaUI_CheckStick();
+    global.NovaKnown = was;
+}
+
+// Its picture goes down and comes up again as long as "Status" was used less than twice
+function NovaUI_CheckStick() {
+    var was = Known;
+    Known = NovaKnown_New();
+    NovaUI_CheckThat("the stick is down without the word", NovaKnown_StatusIsPressed(), undefined);
+    Known.time = 1;
+    NovaUI_CheckThat("the stick is down at first", NovaKnown_StatusIsPressed(), false);
+    Known.time = NovaKnownUp;
+    NovaUI_CheckThat("the stick is down after a moment", NovaKnown_StatusIsPressed(), true);
+    NovaKnown_Count("STATUS", "hud");
+    NovaUI_CheckThat("the stick is down for who knows it", NovaKnown_StatusIsPressed(), undefined);
+    Known = was;
+}
+
+// Only who has put something on another button counts as somebody with buttons of their own
+function NovaUI_CheckProfile() {
+    var profile = input_profile_export("gamepad",, false);
+    NovaUI_CheckThat("the buttons are the player's own", NovaProfile_Custom(profile), false);
+    profile.sword[0].__value = gp_shoulderlb;
+    NovaUI_CheckThat("the buttons are the player's own after a change", NovaProfile_Custom(profile), true);
+}
+
+// On a handheld without sticks Status lies on ZL, until the player wants it elsewhere or something else there:
+//   ANALOG_STICKS=0 engine/tools/scene.py check --at 1 --input 9:9:9 --do "215 call NovaUI_Check" --shots 216 -- --controller handheld
+function NovaUI_CheckStatusButton() {
+    if (NovaPad_Has(gp_stickr) || !NovaPad_Has(gp_shoulderlb)) return;
+    var stands_in = input_binding_gamepad_button(gp_shoulderlb);
+    var steps = [ // what is put where, and where the item, the map and Status are then
+        [undefined, undefined, gp_face3, gp_face4, gp_shoulderlb], ["hud", stands_in, gp_face3, gp_face4, gp_shoulderlb],
+        ["item", stands_in, gp_shoulderlb, gp_face4, gp_face3], ["item", input_binding_gamepad_button(gp_face3), gp_face3, gp_face4, gp_shoulderlb],
+        ["hud", input_binding_gamepad_button(gp_face4), gp_face3, gp_shoulderlb, gp_face4], ["hud", stands_in, gp_face3, gp_face4, gp_shoulderlb],
+        ["map", input_binding_gamepad_button(gp_shoulderl), gp_face3, gp_shoulderl, gp_shoulderlb]];
+    var verbs = ["item", "map", "hud"];
+    for (var i = 0; i < array_length(steps); i++) {
+        if (steps[i][0] != undefined) NovaRemap_Swap(steps[i][0], steps[i][1], Input_Index.Gamepad);
+        for (var k = 0; k < 3; k++) NovaUI_CheckThat("\"" + verbs[k] + "\" without a stick after change " + string(i), NovaRemap_Binding(verbs[k], Input_Index.Gamepad).__value, steps[i][2 + k]);
+        NovaUI_CheckThat("Status counts as changed after change " + string(i), NovaRemap_Changed("hud", Input_Index.Gamepad), steps[i][4] != gp_shoulderlb);
+    }
+    input_profile_reset_bindings("gamepad");
+    NovaPage_Forget();
+}
+
+// Wherever Link stands before a price tag, it does not lie on his figure, and it moves no further than it has to
+function NovaUI_CheckTags() {
+    for (var width = 14; width <= 34; width += 10) {
+        for (var across = -30; across <= 30; across += 3) {
+            for (var down = -30; down <= 30; down += 3) {
+                var aside = NovaPrices_Aside(across, down, width);
+                var before = sqrt(sqr(across / (9 + width / 2)) + sqr(down / 17));
+                var after = sqrt(sqr((across + aside[0]) / (9 + width / 2)) + sqr((down + aside[1]) / 17));
+                NovaUI_CheckThat("a tag " + string(across) + ", " + string(down) + " from Link's middle", string_format(after, 1, 3), string_format(max(1, before), 1, 3));
+            }
+        }
+    }
+}
+
+// Notes of a new version, each time with lines of other lengths: no page of them begins with an empty row or in the middle of a line, or ends
+// with a heading, and no word is lost
+function NovaUI_CheckNotes() {
+    var signs = ["# ", "## ", "", "- ", "- ", "## ", "### ", "", "### ", "- ", "- ", "- ", ""];
+    for (var way = 1; way <= 30; way++) {
+        var notes = "";
+        var words = "";
+        for (var i = 0; i < 40; i++) {
+            var sign = i < 39 ? signs[i % 13] : "";
+            var line = "Line " + string(i) + (sign == "" || sign == "- " ? string_repeat(" with more words", (i * way) % 11) : "");
+            notes += sign + line + (i % 3 > 0 ? "\n" : "\n\n");
+            words += line + " ";
+        }
+        var pages = NovaUpdate_Arrange(NovaUpdate_ReadNotes(notes));
+        var told = "";
+        for (var i = 0; i < array_length(pages); i++) {
+            var rows = array_length(pages[i]);
+            var last = pages[i][rows - 1];
+            var what = "page " + string(i + 1) + " of notes " + string(way);
+            NovaUI_CheckThat(what + " is too long", rows > NovaUpdate_Rows, false);
+            NovaUI_CheckThat(what + " begins with an empty row", pages[i][0].text == "", false);
+            NovaUI_CheckThat(what + " begins in the middle of a line", pages[i][0].first, true);
+            NovaUI_CheckThat(what + " ends with an empty row or a heading", last.text == "" || NovaUpdate_IsHeading(last.kind), false);
+            for (var row = 0; row < rows; row++) told += pages[i][row].text;
+        }
+        NovaUI_CheckThat("words of notes " + string(way), string_replace_all(told, " ", ""), string_replace_all(words, " ", ""));
     }
 }

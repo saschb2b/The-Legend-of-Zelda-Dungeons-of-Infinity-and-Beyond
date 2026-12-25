@@ -74,6 +74,7 @@ function Run(words) {
         case "leave": return Leave(Number(words, 2, 0));
         case "find": return Find(words[2]);
         case "here": return Here();
+        case "hints": return Hints();
         case "seen": return Seen();
         case "walls": return Walls();
         case "rooms": return Rooms(array_length(words) > 2 ? words[2] : "");
@@ -435,8 +436,8 @@ function Tiles(left, top, columns, rows) {
     }
     return text;
 }
-// All that the HD-2D view reads of his room, for the test of all rooms (engine/tests/view_rooms.cpp): its maps as runs of tiles, its doors
-// and its lights and curtains, counted in pixels from its corner.
+// All that the HD-2D view reads of his room, for the tests of all rooms (engine/tests/view_rooms.cpp, view_feet.cpp): its maps as runs of tiles, its
+// doors, lights, curtains and stairs, and all that is in his way, counted in pixels from its corner.
 function Keep() {
     var index = global.CurrentRoomIndex, place = global.Level.Rooms[index];
     var maps = [global.TMID_Floor_Lower, global.TMID_Walls_Lower, global.TMID_Decor_Lower, global.TMID_Floor_Upper, global.TMID_StairMonuments,
@@ -467,7 +468,28 @@ function Keep() {
     with (oCurtain) {
         if (x >= left && y >= top && x < left + place.width && y < top + place.height) text += $"\ncurtain {x - left} {y - top} {Location}";
     }
+    var stairs = variable_struct_exists(place.Template, "Stairs") ? place.Template.Stairs : [];
+    for (var i = 0; i < array_length(stairs); i++) {
+        var stair = stairs[i];
+        text += $"\nstair {stair.x} {stair.y} {stair.height} {stair.gid}";
+    }
+    with (oWall) {
+        if (!BlockLink || bbox_right <= left || bbox_bottom <= top || bbox_left >= left + place.width || bbox_top >= top + place.height) continue;
+        text += $"\nsolid {bbox_left - left} {bbox_top - top} {bbox_right - left} {bbox_bottom - top} {FloorLevel} {GID} {other.NameOver(id)}";
+    }
     return text;
+}
+// What stands where something is in the way: the thing that has most of its place, or "none".
+function NameOver(solid) {
+    var name = "none", most = 0;
+    with (all) {
+        if (object_index == oWall || object_index == oLink || sprite_index < 0) continue;
+        var wide = min(bbox_right, solid.bbox_right) - max(bbox_left, solid.bbox_left), high = min(bbox_bottom, solid.bbox_bottom) - max(bbox_top, solid.bbox_top);
+        if (wide <= 0 || high <= 0 || wide * high <= most) continue;
+        most = wide * high;
+        name = object_get_name(object_index);
+    }
+    return name;
 }
 // Hangs these things on every wall of his room as often as they fit, in turn: a, b (the two murals), large, column, light, off, curtain.
 function Dress(words) {
@@ -623,19 +645,30 @@ function State() {
     with (oEnemy) enemies += " " + string_replace(object_get_name(object_index), "oEnemy_", "") + "@" + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
     return text + (enemies == "" ? "" : "; enemies" + enemies);
 }
+// Those over the HD-2D picture that a player can see: "hints status item lift;". On a phone there is a button in place of the first one
+function Hints() {
+    var known = oRender.Known, seen = [];
+    if (known.corner > 0) array_push(seen, "status");
+    if (known.item_button > 0 && Inventory_ItemIsEquiped) array_push(seen, "item");
+    if (oRender.PromptBox != undefined) array_push(seen, string_lower(oRender.NovaContext.label));
+    return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";";
+}
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
+    if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "");
 }
+function StatisticsState(page) { return "statistics " + (page.open ? "list " + string(page.page) : "row " + string(page.focus)); }
 function PauseState() {
     if (oMenu_Game.OptionsOpen) return "pause " + OptionsState(oMenu_Game.Options);
     return "pause row " + string(oMenu_Game.Focus) + (oMenu_Game.Dialog ? " asks row " + string(oMenu_Game.DialogFocus) : "");
 }
 function OptionsState(options) {
     var tab = "options " + options.tabs[options.tab];
+    if (options.page == "statistics") return tab + " " + StatisticsState(options.statistics);
     if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : " says " + options.notice);
     var device = options.tabs[options.tab] == "About" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + options.notice : "";
     return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
