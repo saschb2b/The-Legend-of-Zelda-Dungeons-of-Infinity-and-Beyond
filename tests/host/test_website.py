@@ -29,7 +29,7 @@ class Request(http.server.SimpleHTTPRequestHandler):
         file = WEB / self.path[1:] if self.path != '/test.html' else Path(__file__).with_name('website.html')
         if not file.is_file():
             return self.send_error(404)
-        data = file.read_bytes().replace(UMAMI.encode(), b'/umami.js').replace(b'https://api.github.com', b'/nobody').replace(b'@@VERSION@@', b'1.2.3')
+        data = file.read_bytes().replace(UMAMI.encode(), b'/umami.js').replace(b'https://api.github.com', b'/nobody').replace(b'@@VERSION@@', b'1.2.3-beta.4')
         self.answer(data, self.guess_type(file))
 
     def do_POST(self):
@@ -48,14 +48,12 @@ class Request(http.server.SimpleHTTPRequestHandler):
 class WebsiteTests(unittest.TestCase):
     def test_nothing_waits_for_umami(self):
         """Scripts run in the order of the page: first the one that listens, then what the page needs, and Umami's behind all of them."""
-        for page in ('index.html', 'play/index.html'):
-            with self.subTest(page):
-                scripts = re.findall(r'<script[^>]*>', (WEB / page).read_text())
-                self.assertTrue(all(' defer ' in script for script in scripts))
-                self.assertIn('statistics.js', scripts[0])
-                self.assertIn(UMAMI, scripts[-1])
-                for part in ('data-domains="saschb2b.github.io"', 'data-exclude-hash="true"', 'data-auto-track="false"'):
-                    self.assertIn(part, scripts[-1])
+        scripts = re.findall(r'<script[^>]*>', (WEB / 'index.html').read_text())
+        self.assertTrue(all(' defer ' in script for script in scripts))
+        self.assertIn('statistics.js', scripts[0])
+        self.assertIn(UMAMI, scripts[-1])
+        for part in ('data-domains="saschb2b.github.io"', 'data-exclude-hash="true"', 'data-auto-track="false"'):
+            self.assertIn(part, scripts[-1])
 
     @unittest.skipUnless(BROWSER, 'needs Chrome or Chromium')
     def test_the_home_page_in_a_browser(self):

@@ -24,18 +24,18 @@
   const place = link => link.closest('nav') ? 'nav' : link.closest('footer') ? 'footer' : link.closest('.hero') ? 'hero'
     : link.closest('section[id]')?.id;
   // The device that the visitor has chosen beside this link
-  const chosen = link => link.closest('section')?.querySelector('select#platform, [name=platform]:checked')?.value;
-  const OUTSIDE = [[/\/releases/, 'releases'], [/\/issues/, 'issues'], [/CHANGELOG/, 'changelog'], [/PLATFORMS|#install/, 'guide'],
+  const chosen = link => link.closest('section')?.querySelector('[name=platform]:checked')?.value;
+  const OUTSIDE = [[/PLATFORMS|pre-releases/, 'guide'], [/\/releases/, 'releases'], [/\/issues/, 'issues'], [/CHANGELOG/, 'changelog'],
     [/^https:\/\/github\.com/, 'github']];
 
   /** The event for a link by where it leads, or nothing if nobody needs to know. */
   function meaning(link) {
-    const {hash, href, hostname, pathname, search} = link;
+    const {hash, href, hostname, pathname} = link;
     const file = pathname.split('/').pop();
     if (/\.(zip|apk)$/.test(file) && chosen(link)) {
       return ['download', {file, version: pathname.match(/\/releases\/download\/v([^/]+)/)?.[1] || umami.dataset.tag}];
     }
-    if (pathname.endsWith('/play/')) return [search.includes('download') ? 'go-download' : 'go-play'];
+    if (pathname.endsWith('/play/')) return ['go-play'];
     if (/\.(png|webp)$/.test(file)) return ['screenshot', {file}];
     if (hostname && hostname !== location.hostname) return ['outbound', {to: OUTSIDE.find(([part]) => part.test(href))?.[1] || hostname}];
     if (hash && pathname === location.pathname) return ['navigate', {to: hash.slice(1)}];

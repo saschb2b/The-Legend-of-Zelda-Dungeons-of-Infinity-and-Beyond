@@ -1,11 +1,10 @@
-# The home page, the game of the newest release in play/ and the newest version of all in beta/ (platforms/site.py). It goes online only when it
-# is started by hand on main, for a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is
-# there and publishes nothing.
+# The home page, and the newest version of the game in play/ and beta/ (platforms/site.py). It goes online only when it is started by hand on
+# main, for a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is there and publishes nothing.
 name: Website
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, platforms/web/site.py, web/**, tests/platforms/*.mjs]
+    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, web/**, tests/platforms/*.mjs]
 permissions:
   contents: read
 
@@ -18,49 +17,24 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Build the newest version, and the newest release if it has the new engine
-        id: new
+      - name: Build the game
         run: |
-          tags=HEAD
+          tag=HEAD
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            # v3.0.0 comes before v3.0.0-rc.1, and that one before v3.0.0-beta.2
+            # The newest release. Until there is one with the new engine, the newest pre-release. v3.0.0 comes before v3.0.0-rc.1, and that one before
+            # v3.0.0-beta.2
             tags=$(git -c versionsort.suffix=- tag --list 'v[0-9]*' --merged HEAD --sort=-version:refname)
+            tag=$(grep -v -e - <<< "$tags" | head -n 1)
+            git cat-file -e "$tag:platforms/build.py" || tag=$(head -n 1 <<< "$tags")
           fi
-          beta=$(head -n 1 <<< "$tags")
-          release=$(grep -v -e - <<< "$tags" | head -n 1)
-          git worktree add --detach .build/beta "$beta"
-          version=${beta/HEAD/v0.0.0}
-          python3 .build/beta/platforms/build.py web-beta --version "${version#v}"
-          if git cat-file -e "$release:platforms/build.py"; then
-            git worktree add --detach .build/release "$release"
-            version=${release/HEAD/v0.0.0}
-            python3 .build/release/platforms/build.py web --version "${version#v}"
-            echo "release=${version#v} .build/release/dist/web" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: old
-        with:
-          path: .build/v2.2.4/.build/pages
-          key: website-v2.2.4-${{ hashFiles('web/**', 'platforms/web/site.py') }}
-      - name: Build the website of version 2.2.4 with the pages of today
-        if: steps.old.outputs.cache-hit != 'true'
-        run: |
-          git worktree add .build/v2.2.4 v2.2.4
-          rm -r .build/v2.2.4/web
-          cp -r web .build/v2.2.4
-          cp platforms/web/site.py .build/v2.2.4/platforms/web
-          cd .build/v2.2.4
-          mkdir .build
-          docker run --rm -v "$PWD:/src" -w /src \
-            emscripten/emsdk:6.0.10@sha256:d4d9b9a07e28f8795ebca83b4b3bf98febb65f956e1364ac32483eea3d99bd8f \
-            python3 -m platforms.web.build .build/pages-player
-          python3 -m platforms.switch
-          python3 -m platforms.web.site
-      - run: python3 platforms/site.py .build/v2.2.4/.build/pages .build/beta/dist/web-beta ${{ steps.new.outputs.release }}
-      - name: Start the beta, and let the site make the download for the Switch
-        run: |
-          node tests/platforms/browser.mjs .build/site/beta - .build/start 960x540@1 1 0
-          node tests/platforms/switch.mjs .build/site - .build/switch
+          version=${tag/HEAD/v0.0.0}
+          version=${version#v}
+          git worktree add --detach .build/game "$tag"
+          python3 .build/game/platforms/build.py web --version "$version"
+          python3 .build/game/platforms/build.py web-beta --version "$version"
+          python3 platforms/site.py "$version" .build/game/dist/web .build/game/dist/web-beta
+      - name: Start the game
+        run: node tests/platforms/browser.mjs .build/site/play - .build/start 960x540@1 1 0
         env:
           ANGLE: swiftshader
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
