@@ -12,7 +12,7 @@ namespace {
 using Way = UpdateSteps::Way;
 using Problem = Download::Problem;
 
-const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "For-v*-Installer.zip", "folder/game"},
+const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "Handheld.zip", "folder/game"},
                             kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""},
                             kLaunched = {Way::kLauncher, "PC.zip", "Game"};
 
@@ -25,9 +25,9 @@ std::string release(const std::string& tag, const std::vector<std::string>& file
     return text + "]}";
 }
 
-const std::string kList = "[" + release("v2.5.0", {"game.apk", "PC.zip", "For-v2.5.0-Installer.zip"}, R"(,"prerelease":true)") + "," +
-                          release("v2.4.1", {"game.apk"}) + "," + release("v2.4.0", {"PC.zip", "For-v2.4.0-Installer.zip"}) + "," +
-                          release("v2.3.1", {"PC.zip", "For-v2.3.0-Installer.zip", "game.apk"}) + "," + release("v2.3.0", {"PC.zip"}) + "]";
+const std::string kList = "[" + release("v2.5.0", {"game.apk", "PC.zip", "Handheld.zip"}, R"(,"prerelease":true)") + "," +
+                          release("v2.4.1", {"game.apk"}) + "," + release("v2.4.0", {"PC.zip", "Handheld.zip"}) + "," +
+                          release("v2.3.1", {"PC.zip", "game.apk"}) + "," + release("v2.3.0", {"PC.zip"}) + "]";
 
 void check_state(const UpdateSteps& steps, const std::string& state, const std::string& message, const std::string& when) {
     check_same(steps.state().state, state, when);
@@ -52,7 +52,7 @@ void check_choice() {
     check_same(pc.file().address, "https://a.b/v2.4.0/PC.zip", "its file");
 
     UpdateSteps handheld = checked("2.3.0", kHandheld);
-    check_same(handheld.file().name, "For-v2.4.0-Installer.zip", "a file with the number in its name");
+    check_same(handheld.file().address, "https://a.b/v2.4.0/Handheld.zip", "a handheld has a file of its own");
     check_same(checked("2.4.0", kHandheld).state().state, "current", "the version before has none, and this one is installed");
 
     UpdateSteps phone = checked("2.3.0", kPhone);
@@ -64,9 +64,13 @@ void check_choice() {
     check_same(phone.state().state, "available", "and stays");
 
     UpdateSteps website = checked("2.3.0", kWebsite);
-    check_state(website, "current", "Version 2.4.1 is there. Reload this page to play it.", "a website");
+    check_state(website, "available", "", "a website has everything of a release");
+    check_same(website.state().available, "2.4.1", "a website has everything of a release");
     website.ask("install");
-    check(website.next(0) == UpdateSteps::kNothing, "it installs nothing");
+    check_state(website, "ready", "The game starts again with the new version.", "there is nothing to load");
+    check(website.next(0) == UpdateSteps::kNothing && !website.restarts(), "there is nothing to load");
+    website.ask("restart");
+    check(website.restarts(), "the page is loaded again");
 
     UpdateSteps launched("2.3.0", kLaunched);
     check_same(launched.state().state, "idle", "somebody else brings new versions, and nobody has asked");
@@ -87,10 +91,10 @@ void check_choice() {
 // Two betas of 3.0.0, the second one not for every device, and a version that only GitHub calls a pre-release.
 void check_previews() {
     const std::string more = R"(,"prerelease":true)";
-    const std::string beta = release("v3.0.0-beta.2", {"PC.zip", "For-v3.0.0-beta.2-Installer.zip", "game.apk"}, more);
-    const std::string called = release("v2.9.0", {"PC.zip", "game.apk"}, more), old = release("v2.4.0", {"PC.zip", "For-v2.4.0-Installer.zip", "game.apk"});
+    const std::string beta = release("v3.0.0-beta.2", {"PC.zip", "Handheld.zip", "game.apk"}, more);
+    const std::string called = release("v2.9.0", {"PC.zip", "game.apk"}, more), old = release("v2.4.0", {"PC.zip", "Handheld.zip", "game.apk"});
     const std::string betas = "[" + release("v3.0.0-beta.10", {"PC.zip"}) + "," + beta + "," + called + "," + old + "]";
-    const std::string all = "[" + release("v3.0.0", {"PC.zip", "For-v3.0.0-Installer.zip"}) + "," + betas.substr(1);
+    const std::string all = "[" + release("v3.0.0", {"PC.zip", "Handheld.zip"}) + "," + betas.substr(1);
 
     for (const char* installed : {"2.3.0", "dev"}) {
         const UpdateSteps steps = checked(installed, kPc, betas);
@@ -111,10 +115,10 @@ void check_previews() {
     check_state(checked("3.0.0-rc.1", kPc, betas), "current", "You have the newest version.", "older ones are not for it");
 
     const UpdateSteps handheld = checked("3.0.0-beta.1", kHandheld, betas);
-    check_same(handheld.file().name, "For-v3.0.0-beta.2-Installer.zip", "a file with the whole number in its name");
+    check_same(handheld.file().address, "https://a.b/v3.0.0-beta.2/Handheld.zip", "a handheld gets the last one that has its file");
     check_same(checked("3.0.0-beta.2", kHandheld, betas).state().state, "current", "the tenth has no file for it");
     check_same(checked("2.9.0-rc.1", kPhone, "[" + called + "]").state().available, "2.9.0", "a phone, and what only GitHub calls so");
-    check_state(checked("3.0.0-beta.2", kWebsite, betas), "current", "Version 3.0.0-beta.10 is there. Reload this page to play it.", "a website with a beta");
+    check_same(checked("3.0.0-beta.2", kWebsite, betas).state().available, "3.0.0-beta.10", "a website with a beta");
     check_state(checked("2.4.0", kWebsite, betas), "current", "You have the newest version.", "a website without one");
 }
 

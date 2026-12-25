@@ -7,6 +7,8 @@ using namespace beyond;
 
 namespace {
 
+constexpr int kB = 32769, kA = 32770;  // as the game calls gp_face1 and gp_face2. On a controller that nobody knows A is the lower button
+
 void send_text(const char* text) {
     SDL_Event event{};
     event.type = SDL_TEXTINPUT;
@@ -193,6 +195,48 @@ void check_pointers(Program& program) {
     }
 }
 
+// Fingers and clicks on what a page shows, which asks while it is drawn.
+void check_taps(Program& program) {
+    Pointers& pointers = program.input.pointers;
+    const auto take = [&](double x, double y, double width, double height) { return pointers.take_tap(x, y, width, height); };
+    send_key(SDL_SCANCODE_A, true);
+    send_key(SDL_SCANCODE_A, false);
+    program.step();
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 100, 50);
+    program.step();
+    check(take(0, 0, 640, 480) < 0 && program.input.mouse_in_use() && program.input.tapped_beside_buttons(), "a click while the pointer is hidden shows it");
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
+    program.step();
+    program.step();
+    check(take(101, 0, 100, 100) < 0 && take(0, 0, 100, 100) < 0 && take(90, 51, 20, 20) < 0, "the next one, beside three things");
+    check(take(90, 50, 40, 1) == 0.25, "a quarter of the way across the one it came to, a step later");
+    check(take(0, 0, 640, 480) < 0, "nobody else gets it");
+    program.step();
+    check(take(0, 0, 640, 480) < 0, "nor does it come again while the button is held");
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 100, 50);
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_RIGHT, 100, 50);
+    program.step();
+    check(take(0, 0, 640, 480) < 0, "the right button is none");
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_RIGHT, 100, 50);
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
+    program.step();
+    pointers.forget_tap();
+    check(take(0, 0, 640, 480) < 0, "it goes with the picture");
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 100, 50);
+    program.step();
+    send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.5f);
+    send_finger(SDL_FINGERUP, 5, 0.5f, 0.5f);
+    program.step();
+    check(take(-1000, -1000, 9000, 9000) < 0, "a finger that brings the buttons of the screen");
+    send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.25f);
+    send_finger(SDL_FINGERUP, 5, 0.5f, 0.25f);
+    program.step();
+    check(take(320, 60, 10, 10) == 0, "one beside them, in the game's part of the window");
+    program.input.touch.hide();
+    program.step();
+}
+
 // A finger on one of the buttons, `across` and `down` from its middle.
 void send_finger(const Program& program, Uint32 type, SDL_FingerID number, TouchControls::Control control, float across = 0, float down = 0) {
     const TouchControls::Shape& shape = program.input.touch.shape(control);
@@ -306,7 +350,7 @@ int steps_of(Program& program, Asks is_down) {
 void check_other_device(Program& program) {
     Input& input = program.input;
     const Controllers& controllers = input.controllers;
-    constexpr int kEscape = 27, kA = 32770, kSelect = 32777;
+    constexpr int kEscape = 27, kSelect = 32777;
     const auto tap_key = [&] {
         send_key(SDL_SCANCODE_Q, true);
         send_key(SDL_SCANCODE_Q, false);
@@ -396,7 +440,7 @@ void check_other_controller(Program& program) {
         device->button(button, true);
         device->button(button, false);
         program.step();
-        return steps_of(program, [&] { return controllers.down(slot, 32769 + button); });
+        return steps_of(program, [&] { return controllers.down(slot, button == 0 ? kA : kB); });
     };
     const auto tap_key = [&] {
         send_key(SDL_SCANCODE_Q, true);
@@ -423,6 +467,76 @@ void check_other_controller(Program& program) {
     check_same(tap(0), 1, "which stays in hand");
 }
 
+void tap(Program& program, Device& device) {
+    device.button(0, true);
+    device.button(0, false);
+    program.step();
+}
+
+// Whose buttons the prompts show. A controller that is there from the start has its turn at once,
+void check_controller_at_start() {
+    Program program(true);
+    const Input& input = program.input;
+    check(!input.shows_controller(), "without a controller the prompts show keys");
+    const auto device = make_controller(4, "Fourth");
+    program.step();
+    check(input.shows_controller(), "one is there from the start");
+    for (int i = 0; i < 60; i++) {
+        send_mouse(SDL_MOUSEMOTION, 0, 100 + i, 50);
+        program.step();
+    }
+    check(input.mouse_in_use() && input.shows_controller(), "Steam moves the mouse, and it stays the controller's turn");
+    send_key(SDL_SCANCODE_Q, true);
+    program.step();
+    check(!input.shows_controller(), "somebody types");
+    send_key(SDL_SCANCODE_Q, false);
+    tap(program, *device);
+    check(input.shows_controller(), "a button of the controller");
+    send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 5, 5);
+    send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 5, 5);
+    program.step();
+    check(!input.shows_controller(), "a click");
+    device->axis(0, 32767);
+    program.step();
+    check(input.shows_controller(), "its stick");
+    device->axis(0, 0);
+    send_wheel(1);
+    program.step();
+    check(!input.shows_controller(), "the wheel");
+    tap(program, *device);
+    send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
+    send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
+    program.step();
+    check(input.shows_controller(), "a finger is no mouse");
+}
+
+// and one that comes later with its first button.
+void check_later_controller() {
+    Program program(true);
+    const Input& input = program.input;
+    for (int i = 0; i < 200; i++) program.step();
+    auto device = make_controller(4, "Fourth");
+    program.step();
+    check(program.find("Fourth") >= 0 && !input.shows_controller(), "a controller comes later, and nobody has touched it");
+    tap(program, *device);
+    check(input.shows_controller(), "its first button");
+    device.reset();
+    program.step();
+    check(!input.shows_controller(), "it is gone");
+    device = make_controller(4, "Fourth");
+    program.step();
+    check(input.shows_controller(), "and back");
+    send_key(SDL_SCANCODE_Q, true);
+    program.step();
+    device.reset();
+    program.step();
+    device = make_controller(4, "Fourth");
+    program.step();
+    check(!input.shows_controller(), "it comes back while somebody types");
+    send_key(SDL_SCANCODE_Q, false);
+    program.step();
+}
+
 // They leave when a controller comes, and come back when it leaves.
 void check_controller_and_touch(Program& program) {
     const Input& input = program.input;
@@ -442,7 +556,7 @@ void check_controller_and_touch(Program& program) {
         send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
         device->button(0, true);
         program.step();
-        check(slot >= 0 && input.controllers.pressed(slot, 32769), "the controller works");
+        check(slot >= 0 && input.controllers.pressed(slot, kA), "the controller works");
     }
     int empty = 0;
     for (int i = 0; i < 30 && program.find("Touch") < 0; i++) {
@@ -488,13 +602,13 @@ void check_focus(Program& program) {
     send_key(SDL_SCANCODE_A, true);
     send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 5, 5);
     program.step();
-    check(input.focused() && !input.paused() && input.controllers.down(slot, 32769) && input.keyboard.down('A'), "everything is held");
+    check(input.focused() && !input.paused() && input.controllers.down(slot, kA) && input.keyboard.down('A'), "everything is held");
     check(input.controllers.axis(slot, 32785) == 1, "the stick too");
 
     send_window(SDL_WINDOWEVENT_FOCUS_LOST);
     program.step();
     check(input.paused() && !input.focused(), "the focus is lost");
-    check(!input.controllers.down(slot, 32769) && input.controllers.released(slot, 32769), "the button is released");
+    check(!input.controllers.down(slot, kA) && input.controllers.released(slot, kA), "the button is released");
     check(input.controllers.axis(slot, 32785) == 0, "the stick is at rest");
     check(!input.keyboard.down('A') && input.keyboard.released('A') && !input.pointers.down(0, Pointers::kLeft), "key and mouse too");
     device->button(1, true);
@@ -503,22 +617,22 @@ void check_focus(Program& program) {
     send_key(SDL_SCANCODE_B, true);
     program.step();
     check(!input.paused() && !input.focused(), "without the focus");
-    check(!input.controllers.pressed(slot, 32770) && !input.controllers.down(slot, 32775) && !input.keyboard.down('B'), "nothing counts");
+    check(!input.controllers.pressed(slot, kB) && !input.controllers.down(slot, 32775) && !input.keyboard.down('B'), "nothing counts");
 
     send_window(SDL_WINDOWEVENT_FOCUS_GAINED);
     program.step();
     check(!input.paused() && input.focused(), "the focus is back");
-    check(input.controllers.axis(slot, 32785) == 1 && !input.controllers.down(slot, 32769), "a held button has to be pressed again");
+    check(input.controllers.axis(slot, 32785) == 1 && !input.controllers.down(slot, kA), "a held button has to be pressed again");
     device->button(0, false);
     device->button(0, true);
     program.step();
-    check(input.controllers.pressed(slot, 32769), "and then counts");
+    check(input.controllers.pressed(slot, kA), "and then counts");
 
     // Lost and back within one step: the game still sees it.
     send_window(SDL_WINDOWEVENT_FOCUS_LOST);
     send_window(SDL_WINDOWEVENT_FOCUS_GAINED);
     program.step();
-    check(input.paused() && !input.focused() && !input.controllers.down(slot, 32769), "a short loss of the focus");
+    check(input.paused() && !input.focused() && !input.controllers.down(slot, kA), "a short loss of the focus");
     program.step();
     check(!input.paused() && !input.focused(), "window_has_focus is false for one more step");
     program.step();
@@ -588,6 +702,7 @@ int main(int, char**) {
         Program program(true);
         check_keyboard(program);
         check_pointers(program);
+        check_taps(program);
         check_touch_controls(program);
         check_other_device(program);
 #if SDL_VERSION_ATLEAST(2, 24, 0)
@@ -596,6 +711,10 @@ int main(int, char**) {
         check_focus(program);
 #endif
     }
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+    check_controller_at_start();
+    check_later_controller();
+#endif
     check_phone();
     SDL_Quit();
     return result();

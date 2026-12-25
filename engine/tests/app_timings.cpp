@@ -36,7 +36,8 @@ void check_table() {
                  "their collisions             0.000     0.000     0.000     0.000 in step 0",
                  "drawing                      4.000     4.000     4.000     4.000 in step 0",
                  "from picture to picture     20.176    20.000   125.000   910.000 in step 21",
-                 "3 of 199 pictures came late, more than 25 ms after the one before. The longest took 910 ms in step 21, 125 ms in step 250, 40 ms in step 100"},
+                 "3 of 199 pictures came late, more than 25 ms after the one before. The longest took 910 ms in step 21 (elsewhere 910), "
+                 "125 ms in step 250 (elsewhere 125), 40 ms in step 100"},
                 "a slow device");
 }
 
@@ -66,9 +67,17 @@ void check_pictures() {
     show(20);
     show(1.0 / 60);
     check_same(last(), "0 of 11 pictures came late, more than 25 ms after the one before", "nobody saw it in between");
+    for (int i = 0; i < 90; i++) {
+        timings.wait();
+        timings.add(Timings::kDrawing, 0.5);
+        timings.shown(now += 1.0 / 60);
+    }
+    show(1.0 / 60);
+    check_same(last(), "0 of 12 pictures came late, more than 25 ms after the one before", "nor is it late when the game waits");
     for (int i = 1; i <= 7; i++) show(0.030 + i * 0.001);
-    check_same(last(), "7 of 18 pictures came late, more than 25 ms after the one before. The longest took 37 ms in step 19, 36 ms in step 18, "
-                       "35 ms in step 17, 34 ms in step 16, 33 ms in step 15", "only the worst have their steps");
+    check_same(last(), "7 of 19 pictures came late, more than 25 ms after the one before. The longest took 37 ms in step 20, 36 ms in step 19, "
+                       "35 ms in step 18, 34 ms in step 17, 33 ms in step 16", "only the worst have their steps");
+    check_same(timings.lines(0.025).size(), size_t{7}, "without a line for the drawing, so many lines");
 }
 
 }  // namespace

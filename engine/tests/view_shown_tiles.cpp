@@ -1,7 +1,8 @@
-// Which tiles of its drawings a room shows from close by (view/shown_tiles.h). Without a window.
+// Which tiles of its drawings a room shows from close by (view/shown_tiles.h), and what a tile hides in the flat picture. Without a window.
 #include "system_checks.h"
 #include "view/modeller.h"
 #include "view/shown_tiles.h"
+#include "view/tile_pictures.h"
 #include "view/wall_faces.h"
 
 using namespace beyond;
@@ -68,10 +69,33 @@ void test_scenery() {
     check(shown.has(Atlas::kOverhead, 2, 0) && shown.has(Atlas::kOverhead, 2, 1) && count(shown, Atlas::kOverhead) == 3, "and so does what lies over the player");
 }
 
+// The game puts things behind statues, and nobody may find them here from afar (Things::is_out_of_sight). So a pixel hides what is below it exactly where
+// the picture of the tile shows it, however that lies.
+void test_hiding() {
+    // Tile 1 has a corner, with one arm longer than the other.
+    Pixels sheet{2 * kTile, kTile, std::vector<uint8_t>(2 * kTile * kTile * 4, 0)};
+    const auto draw = [&](int x, int y) { sheet.rgba[static_cast<size_t>((y * sheet.width + kTile + x) * 4 + 3)] = 255; };
+    for (int i = 0; i < 6; i++) draw(i, 0);
+    for (int i = 0; i < 3; i++) draw(0, i);
+    TilePictures pictures;
+    pictures.read(sheet, 2);
+    bool same = true;
+    for (uint32_t way = 0; way < 8; way++) {
+        const uint32_t tile = 1 | way * kTileMirrored;
+        uint32_t shown[kTile * kTile] = {};
+        uint8_t hands[kTile * kTile], maps[kTile * kTile];
+        pictures.lay(tile, Matter::kNone, 0, shown, hands, maps, kTile);
+        for (int at = 0; at < kTile * kTile; at++) same = same && pictures.has(tile, at % kTile, at / kTile) == (shown[at] != 0);
+    }
+    check(same, "a tile hides what is below its pixels, also where it is mirrored or turned");
+    check(pictures.has(1, 5, 0) && !pictures.has(1, 0, 5) && !pictures.has(0, 0, 0) && !pictures.has(9, 0, 0), "and where it has none, or where no tile is, nothing");
+}
+
 }  // namespace
 
 int main() {
     test_relief();
     test_scenery();
+    test_hiding();
     return result();
 }

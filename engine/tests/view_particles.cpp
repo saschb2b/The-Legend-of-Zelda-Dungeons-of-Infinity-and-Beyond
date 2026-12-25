@@ -78,6 +78,15 @@ void test_life() {
     Particles all(4);
     for (int i = 0; i < 9; i++) all.add(stone(0, 10, 0), i < 3 ? 1 : 0.5f);
     check(all.all().size() == 3, "what does not matter leaves room for others");
+    Particles full(4);
+    for (int i = 0; i < 9; i++) full.add(stone(0, 10, 0));
+    const size_t before = full.all().size();
+    for (int i = 0; i < 9; i++) full.add(stone(0, 10, 0), Particles::kTells);
+    check(before == 4 && full.all().size() == 13, "what the game tells the player with always comes");
+    Particles told(4);
+    for (int i = 0; i < 4; i++) told.add(stone(0, 10, 0), Particles::kTells);
+    told.add(stone(0, 10, 0));
+    check(told.all().size() == 4, "and all others make room for it");
     Particle short_one = stone(0, 10, 0);
     short_one.life = 10;
     check(later(short_one, 11).life != 10, "a particle ends with its life");

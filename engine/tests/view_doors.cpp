@@ -12,6 +12,7 @@
 #include "view/jails.h"
 #include "view/parapets.h"
 #include "view/posts.h"
+#include "view/props.h"
 #include "view/rails.h"
 #include "view/rims.h"
 #include "view_bodies.h"
@@ -24,7 +25,8 @@ constexpr WallFrame::Side kSides[] = {WallFrame::kNorth, WallFrame::kSouth, Wall
 
 void test_frames() {
     constexpr DoorLook kLooks[] = {DoorLook::kFramed, DoorLook::kExit, DoorLook::kBlown, DoorLook::kBreach};
-    constexpr Bounds kHigh{{-5.5, -5, -2}, {37.5, 7, 36}}, kLow{{-5.5, -25, -0.1}, {37.5, 1.5, 16}};
+    // On a low wall all of it begins behind the feet of whoever stands before that.
+    constexpr Bounds kHigh{{-5.5, -5, -2}, {37.5, 7, 36}}, kLow{{-5.5, -28.5, -2.5}, {37.5, -0.5, 16}};
     constexpr Bounds kOpening{{9.5, -30, 1}, {22.5, 30, 21}}, kOverFloor{{9.5, -14, 0.5}, {22.5, 30, 40}};
     Verdict piers, lintels;
     for (int at = 0; at < kFloorKinds * 4 * 2 * 4; at++) {
@@ -47,7 +49,7 @@ void test_frames() {
 void test_leaves() {
     constexpr double kMiddle = 16;
     Verdict all;
-    bool halves = true, cut = true;
+    bool halves = true, cut = true, dark = true;
     for (int at = 0; at < kFloorKinds * DoorLeaf::kParts * 4; at++) {
         const DoorLeaf leaf{at / 4 / DoorLeaf::kParts, static_cast<DoorLeaf::Part>(at / 4 % DoorLeaf::kParts), kSides[at % 4]};
         const auto add = [&](Modeller& to) { build_door_leaf(to, leaf); };
@@ -58,6 +60,10 @@ void test_leaves() {
             const bool left = leaf.part == DoorLeaf::kLeftHalf;
             for (const Corner& corner : fine) halves = halves && (left ? static_cast<double>(corner.x) <= kMiddle : static_cast<double>(corner.x) >= kMiddle);
         }
+        // The skins take black lines out of the drawing (Structure::take_lines), so keyholes and eyes have a colour of the view.
+        if (leaf.part == DoorLeaf::kLock || leaf.part == DoorLeaf::kShutter) {
+            dark = dark && std::any_of(fine.begin(), fine.end(), [](const Corner& corner) { return corner.z > 0.9f && corner.u >= Props::kOnCanvas; });
+        }
         for (const double line : {0.0, 7.3, 22.0}) {
             cut_leaf(fine, space_on_floor(0, 0, 0, 0, 0), line);
             cut = cut && fine.size() % 4 == 0 && !fine.empty();
@@ -66,6 +72,7 @@ void test_leaves() {
     }
     all.tell("leaves that close its doors", 800);
     check(halves, "a locked door opens in the middle");
+    check(dark, "one sees its keyhole, and the eyes of a shutter");
     check(cut, "and of a shutter that goes up only the part below its lintel is left");
 }
 
@@ -73,7 +80,7 @@ void test_posts() {
     const Modeller::Paint paint{1, 1, Matter::kStone, 1, 0, 0};
     Verdict all;
     for (int kind = 0; kind < kFloorKinds; kind++) {
-        const auto add = [&](Modeller& to) { add_post(to, post_form(kind), {}, {paint, paint, paint}, kind); };
+        const auto add = [&](Modeller& to) { add_post(to, rail_post(kind), {}, {paint, paint, paint}); };
         all.add(build(true, add), build(false, add), {{-4.6, -4.6, -0.1}, {4.6, 4.6, 14}});
     }
     all.tell("posts", 240);

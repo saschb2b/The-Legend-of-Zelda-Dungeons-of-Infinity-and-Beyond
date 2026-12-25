@@ -1,11 +1,14 @@
 // What a staged moment may ask of the picture (view/stage.h), how the camera comes near for it (view/camera.h), the way through a hole in a
-// wall (view/door.h), and where puddles show the castle (view/far_castle.h).
+// wall (view/door.h), where puddles show the castle (view/far_castle.h), and for how long the view lingers (view/linger.h).
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "system_checks.h"
 #include "view/camera.h"
 #include "view/door.h"
 #include "view/far_castle.h"
+#include "view/linger.h"
 #include "view/stage.h"
 #include "view/stairwell.h"
 
@@ -183,24 +186,63 @@ void test_castle() {
 
 // The game makes the next floor right after the last picture of the hero going down. That takes up to 0.7 s on a small handheld, which leaves out up
 // to three of four pictures, and all that time the one before it stays.
-void test_way_down() {
-    constexpr int kLeftOut = 4;
-    constexpr float kEven = 0.21f;  // the most that may change from one picture to the next
-    bool is_black = true, is_seen = false, is_even = true;
-    for (int i = 0; i <= kLeftOut; i++) {
-        const Stairwell::Passage way = Stairwell::leaving(Stairwell::kLastPicture - static_cast<float>(i) * Stairwell::kPicturesInStep);
-        is_black = is_black && way.dark == 1 && way.light == 0;
-    }
-    check(is_black, "when the game makes the next floor, nothing has been seen for some pictures");
+void test_linger() {
+    Linger linger;
+    check(!linger.goes_on() && linger.passed() == 0, "the game waits for nothing by itself");
+    linger.ask(5);
+    check(linger.goes_on(), "but for this moment");
+    linger.pass(2);
+    linger.pass(2);
+    check(linger.goes_on() && linger.passed() == 4, "until its time has passed");
+    linger.pass(2);
+    check(!linger.goes_on() && linger.passed() == 6, "a slow device shows it in fewer pictures");
+    linger.ask(5);
+    linger.stop();
+    check(!linger.goes_on() && linger.passed() == 6, "whoever has seen enough goes on");
+    linger.switch_off();
+    linger.ask(5);
+    check(!linger.goes_on(), "and whoever never wants to see it does not");
+}
+
+// The way down as the view sees it (Staging::go_down): his pictures go by with the steps of the game, which stands still while the view lingers on the
+// stair. Whoever is in a hurry ends that after so many sixtieths of a second. Each picture is `every` of them after the last one.
+void go_down(int hurry, int every) {
+    const std::string name = "way down, ended after " + std::to_string(hurry) + ", every " + std::to_string(every) + ": ";
+    const float even = 0.21f * static_cast<float>(every);  // the most that may change from one picture to the next
+    bool is_hidden = true, is_even = true;
+    int seen = 0, waited = 0, black = 0;
+    float picture = 0, brightest = 0;
     Stairwell::Passage last;
-    for (float picture = 0; picture < Stairwell::kLastPicture; picture += Stairwell::kPicturesInStep) {
-        const Stairwell::Passage way = Stairwell::leaving(picture);
-        is_even = is_even && std::fabs(way.dark - last.dark) < kEven && std::fabs(way.light - last.light) < kEven && way.next >= last.next;
-        is_seen = is_seen || way.light == 1;
-        check(way.light == 0 || way.dark == 1, "the stair is only seen when his room is dark");
-        last = way;
+    Linger linger;
+    for (int time = 0; picture < Stairwell::kLastPicture; time++) {
+        const bool on_stair = picture >= Stairwell::kBegins;
+        if (on_stair && seen == 0) linger.ask(Stairwell::kLingers);
+        seen += on_stair;
+        const Stairwell::Passage way = Stairwell::leaving(picture, static_cast<float>(seen));
+        if (time % every == 0) {
+            is_even = is_even && std::fabs(way.dark - last.dark) < even && std::fabs(way.light - last.light) < even && way.next >= last.next;
+            last = way;
+        }
+        is_hidden = is_hidden && (way.light == 0 || way.dark == 1);
+        brightest = std::max(brightest, way.light);
+        black = way.light == 0 && way.dark == 1 ? black + 1 : 0;
+        if (linger.goes_on() && ++waited == hurry) linger.stop();
+        if (linger.goes_on()) linger.pass(1);
+        else picture += Stairwell::kPicturesInStep;
     }
-    check(is_seen && is_even, "before that he is seen on the stair, and its light comes and goes softly");
+    check(is_hidden, name + "the stair is only seen when his room is dark");
+    check(brightest == 1 && is_even, name + "its light comes and goes softly");
+    check(black > 4, name + "when the game makes the next floor, nothing has been seen for some pictures: " + std::to_string(black));
+    check(last.next > 0.95f, name + "the light of the next floor has reached him");
+    const int wanted = Stairwell::kSeen - Stairwell::kLingers + std::min(hurry, Stairwell::kLingers), is = seen - black;
+    check(std::abs(is - wanted) <= 2, name + "it is seen for so long: " + std::to_string(is) + " instead of " + std::to_string(wanted));
+}
+
+void test_way_down() {
+    for (const int every : {1, 2, 4}) {
+        for (const int hurry : {1, 2, 5, 20, 40, 1000}) go_down(hurry, every);
+    }
+    constexpr int kLeftOut = 4;
     constexpr float kMoves = 70;  // steps after the change he can be moved again
     const Stairwell::Passage first = Stairwell::arriving(0), then = Stairwell::arriving(kMoves);
     check(first.dark == 1 && first.light == 0 && Stairwell::arriving(kLeftOut).dark == 1, "the first pictures of the next floor are black, too");
@@ -215,6 +257,7 @@ int main() {
     test_coming_near();
     test_hole();
     test_castle();
+    test_linger();
     test_way_down();
     return result();
 }

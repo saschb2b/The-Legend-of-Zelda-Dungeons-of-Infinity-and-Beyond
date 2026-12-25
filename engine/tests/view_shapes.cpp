@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,9 +12,11 @@
 #include "view/atlas.h"
 #include "view/chest.h"
 #include "view/forms.h"
+#include "view/mine_carts.h"
 #include "view/paint_box.h"
 #include "view/props.h"
 #include "view/snow_globes.h"
+#include "view/still_things.h"
 #include "view/thing_shapes.h"
 
 using namespace beyond;
@@ -25,10 +28,11 @@ constexpr double kFar = std::numeric_limits<double>::infinity();
 const char* name_of(ThingShape shape) {
     constexpr const char* kNames[kThingShapes] = {
         "nothing", "a pot", "a skull", "a block", "a plate", "spikes", "a torch", "a switch", "an orb",
-        "a cart that rolls away", "the same, shaken", "a cart that rolls to the side", "the same, shaken", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
+        "a cart that rolls away", "a cart that rolls to the side", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
         "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
-        "a television", "an eye", "a globe with a snowman", "a globe with a tree", "the stand of a globe",
+        "a television", "an eye", "a globe with a snowman", "a globe with a tree", "the stand of a globe", "the face of Medusa", "a cannon", "a statue that watches",
+        "its eye", "a post of the last gate", "the knob of a switch",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -39,15 +43,16 @@ bool has_gaps(ThingShape shape) {
         case ThingShape::kSpikes:
         case ThingShape::kGemRock:
         case ThingShape::kCartAlong:
-        case ThingShape::kCartAlongShaken:
         case ThingShape::kCartAcross:
-        case ThingShape::kCartAcrossShaken:
         case ThingShape::kFirewood:
         case ThingShape::kPokerCabinet:
         case ThingShape::kPoolTable:
         case ThingShape::kPinball:
         case ThingShape::kFairyPost:
         case ThingShape::kTelevision:
+        case ThingShape::kCannon:
+        case ThingShape::kBeamos:
+        case ThingShape::kGatePost:
         case ThingShape::kRoller: return true;
         default: return false;
     }
@@ -181,13 +186,15 @@ void test_body(const Form& form, int detail) {
     check(inside, who + "it shows its picture and nothing beside it");
     check(turned, who + "what the camera sees turns to it");
     const double thin = form.shape == ThingShape::kSign ? 2 : 0;  // the camera sees less of what is thin and high
-    check(std::fabs(lowest) < 0.01 && highest > 6 && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
+    const bool is_knob = form.shape == ThingShape::kKnob;         // low, and only the middle of its picture: the plate around it is there already
+    check(std::fabs(lowest) < 0.01 && highest > (is_knob ? 1 : 6) && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
     const double aside = form.shape == ThingShape::kRoller ? 2.5 : 0.5;  // its spikes
     check(left > -aside && right < form.width + aside && front < 2.5 && back > -form.rows() - aside, who + "and it stays on its place");
     const Picture picture(faces.seen);
-    check(picture.covered() > form.width * form.rows() * 25 * 2 / 5, who + "it fills its picture");
+    check(picture.covered() > form.width * form.rows() * 25 * (is_knob ? 1 : 2) / 5, who + "it fills its picture");
     if (!has_gaps(form.shape)) check_same(picture.holes(), 0, who + "one cannot look through it");
-    const int most = form.shape == ThingShape::kGemRock ? 3 : 1;  // of a hundred. Its stones have grown into each other
+    // Of a hundred. The stones of a rock have grown into each other, and those on a cart have been thrown into each other.
+    const int most = form.shape == ThingShape::kGemRock || is_mine_cart(form.shape) ? 3 : 1;
     check(picture.wrong(0.6) * 100 < picture.covered() * most, who + "what is behind is drawn before, not in " + std::to_string(picture.wrong(0.6)) + " of " + std::to_string(picture.covered()));
 }
 
@@ -267,15 +274,61 @@ void test_mirrored() {
     }
 }
 
+// What a cart carries is told by its colour, and it shakes and turns its wheels as it rolls.
 void test_carts() {
+    const auto colours_of = [](const ShapeFaces& faces) {
+        std::set<int> colours;
+        for (const Corner& corner : faces.seen) colours.insert(static_cast<int>((corner.u - Props::kOnCanvas) / PaintBox::kField));
+        return colours;
+    };
     for (const bool across : {false, true}) {
-        const Form still = form_of_cart(across, false), shaken = form_of_cart(across, true);
-        for (const int detail : {kCoarseShapes, kFineShapes}) {
-            test_body(still, detail);
-            test_body(shaken, detail);
+        std::vector<std::set<int>> heaps;
+        for (int number = 0; number < 2 * MineCart::kLoads * MineCart::kSteps; number++) {
+            const MineCart cart = MineCart::of(number);
+            const Form form = form_of_cart(across, cart);
+            check(cart.number() == number && form.frame == number, "a form keeps what a cart looks like, not " + std::to_string(number));
+            check(form.width == 16 && form.rows() == 20, "and it is as large as its picture");
+            if (cart.step == 0) heaps.push_back(colours_of(make(form, kFineShapes)));
+            if (cart.load != number / MineCart::kLoads && cart.step > 0) continue;
+            for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form, detail);
         }
-        check(top_of(make(still, 3)) > top_of(make(shaken, 3)) + 0.5, "a cart that is shaken is lower for a moment");
-        check(still.shape != shaken.shape && still.width == 16 && still.rows() == 20, "and as large as its picture");
+        const auto high = [&](int step) { return top_of(make(form_of_cart(across, {0, step, false}), kFineShapes)); };
+        check(high(0) == high(3) && high(1) == high(2) && high(0) > high(1) + 0.5, "a cart that is shaken is lower for a moment");
+        // The last one of the pictures has the colours of the first one, and the game shows neither that nor the dark ore before it.
+        for (size_t one = 0; one + 2 < MineCart::kLoads; one++) {
+            check(heaps[one] == heaps[one + MineCart::kLoads], "the other way round it carries the same");
+            for (size_t other = 0; other < one; other++) check(heaps[one] != heaps[other], "no two loads have the same colours");
+        }
+    }
+}
+
+// A player reads in the eye of a statue where that looks. It goes around the head as the game moves it, and its pupil is on the side to which it looks, or is
+// not seen when it looks away from us.
+void test_eye() {
+    for (int step = 0; step < kEyeSteps; step++) {
+        const double angle = step * 6 * 3.14159265358979 / 180, across = std::cos(angle), down = -std::sin(angle);
+        check_same(eye_step(across * kEyeWide, down * kEyeDeep), step, "the eye is where the game has it");
+        for (const int detail : {kCoarseShapes, kFineShapes}) {
+            const Form form = form_of_eye(step);
+            const ShapeFaces faces = make(form, detail);
+            const std::string who = "the eye of a statue after " + std::to_string(step) + " steps in " + std::to_string(detail) + " pieces: ";
+            check(!faces.seen.empty() && faces.feet.empty(), who + "it is there and touches nothing");
+            double x = 0, y = 0;
+            int dark = 0;
+            bool inside = true, stays = true;
+            for (const Corner& corner : faces.seen) {
+                inside = inside && is_on(corner, form);
+                stays = stays && corner.x > -0.5 && corner.x < form.width + 0.5 && corner.z > -0.01 && corner.z < form.rows() && corner.y < 2.5 && corner.y > -form.rows();
+                if (corner.u < Props::kOnCanvas) continue;
+                x += corner.x - 4, y += corner.y + 2.6, dark++;  // the pupil has a colour of ours, unlike the rest
+            }
+            check(inside && stays, who + "it stays on its place");
+            // The game shows it to the east and to the west, but not in the five pictures between them that look to the north.
+            const int picture = (step * 6 + 15) / 30 % 12;
+            check(dark > 0 || (picture >= 1 && picture <= 5), who + "one sees the pupil");
+            check(dark == 0 || down > -0.75, who + "one sees no pupil that looks away");
+            if (dark > 0) check((x / dark * across > 0 || std::fabs(across) < 0.1) && (y / dark * down > 0 || std::fabs(down) < 0.15), who + "that is on the side to which it looks");
+        }
     }
 }
 
@@ -395,6 +448,8 @@ int main() {
     test_spike_block();
     test_mirrored();
     test_carts();
+    test_eye();
+    for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form_of_gate_post(), detail);
     test_rollers();
     test_globes();
     test_place();

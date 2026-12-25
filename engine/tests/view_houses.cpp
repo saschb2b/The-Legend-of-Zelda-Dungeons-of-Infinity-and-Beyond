@@ -9,8 +9,10 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/arcade_shapes.h"
 #include "view/atlas.h"
 #include "view/bridges.h"
+#include "view/camera.h"
 #include "view/fires.h"
 #include "view/furniture.h"
 #include "view/houses.h"
@@ -146,12 +148,12 @@ bool is_in_way(const std::vector<Corner>& corners, double left, double right, do
     });
 }
 
-// The jeweller has a frame like that of a stage on the roof, and horns beside the way in.
+// The jeweller has a frame like that of a stage on the roof, and curtains beside the way in.
 void test_shop() {
     Room room;
     room.shop(6, 4, 12, 6);
     const std::vector<House> houses = find_houses(room.look());
-    check(houses.size() == 1 && houses[0].cover == House::Cover::kGolden && houses[0].front == House::Front::kWoven && houses[0].door == 40, "the shop of the jeweller is found");
+    check(houses.size() == 1 && houses[0].cover == House::Cover::kGolden && houses[0].front == House::Front::kGolden && houses[0].door == 40, "the shop of the jeweller is found");
     if (houses.size() != 1) return;
     for (const bool fine : {true, false}) {
         const std::string way = fine ? "" : ", also with fewer faces";
@@ -161,7 +163,35 @@ void test_shop() {
         check(size.left > left - 3 && size.right < left + 96 + 3 && size.front < foot + 7.5 && size.back > kTop + 46, "it is no larger than its picture" + way + told(size));
         const double field = kLowerFloor + House::kWall + Props::Roof::kHigh;
         check(size.high > field + 2 && size.high < field + 5, "its frame lies on its field" + way + told(size));
-        check(!is_in_way(all, left + 41, left + 55, foot - 1), "nobody bumps into its horns" + way);
+        check(!is_in_way(all, left + 41, left + 55, foot - 1), "nobody bumps into its curtains" + way);
+    }
+}
+
+// The tubes around the door of the arcade (view/arcade_shapes.h), two pixels before the foot of its front as the level has them: nothing of the
+// house lies before them, neither its posts nor the rim of its roof, and nobody bumps into them. The handles of the posts are further out.
+void test_porch() {
+    Room room;
+    room.house(6, 4, 12, 6);
+    const double middle = kLeft + 48 + 48, line = kTop + 96 + 2;
+    for (const bool fine : {true, false}) {
+        const std::string way = fine ? "" : ", also with fewer faces";
+        const Props props = room.build(fine);
+        ShapeFaces porch;
+        SolidPlace place;
+        place.x = middle - 14;
+        place.y = line;
+        place.z = kLowerFloor;
+        add_arcade_porch(place, fine, porch);
+        const Extent size = extent_of(porch.seen);
+        check(is_near(middle - size.left, size.right - middle) && size.right > middle + 11 && size.right < middle + 15, "the tubes stand on both sides of the door" + way + told(size));
+        check(is_near(size.low, kLowerFloor, 0.1) && size.high > kLowerFloor + 23 && size.high < kLowerFloor + House::kWall, "from the ground to the eaves" + way + told(size));
+        check(bodies(props, Props::kOnLower, line - kTop).empty(), "they are drawn after their house" + way);
+        const std::vector<Corner> house = bodies(props, Props::kOnLower);
+        check(std::none_of(house.begin(), house.end(), [&](const Corner& corner) {
+                  return !is_shade(corner) && std::fabs(corner.x - middle) < 13 && corner.z > kLowerFloor + 2 && corner.z < size.high && corner.y > line;
+              }), "nothing of it lies before them" + way);
+        check(!is_in_way(porch.seen, middle - 8, middle + 8, line - 2), "one can go in below them" + way);
+        check(!porch.mirrored.empty() && std::none_of(porch.mirrored.begin(), porch.mirrored.end(), is_shade), "and a puddle shows them without their soft light" + way);
     }
 }
 
@@ -273,7 +303,10 @@ void test_things_on_tables() {
             body->model(to, 7);
             const Extent size = extent_of(corners);
             check(std::all_of(corners.begin(), corners.end(), is_painted), name + " has colours of its own");
-            check(size.left > -2 && size.right < upon.width * kTile + 3 && size.back > -15 && size.front < 3 && size.low > -0.5 && size.high < 16, name + " is as large as its picture" + told(size));
+            // Who looks down at a bottle sees it shorter than it is. So what counts is how far up the picture it reaches.
+            double reach = 0;
+            for (const Corner& corner : corners) reach = std::max(reach, corner.z * TiltedCamera::kSine - corner.y * TiltedCamera::kCosine);
+            check(size.left > -2 && size.right < upon.width * kTile + 3 && reach < 16 && size.front < 3 && size.low > -0.5, name + " is as large as its picture" + told(size));
         }
     }
 }
@@ -525,6 +558,7 @@ int main() {
     test_building();
     test_roofs();
     test_shop();
+    test_porch();
     test_hut();
     test_fallen();
     test_bodies();

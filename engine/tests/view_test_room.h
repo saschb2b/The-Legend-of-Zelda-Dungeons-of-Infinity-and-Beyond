@@ -1,5 +1,5 @@
-// Rooms as tiles, for the tests of what is built from them (view_rooms.cpp, view_stones.cpp, view_windows.cpp): how they are written down, and what
-// one sees of their walls.
+// Rooms as tiles, for the tests of what is built from them (view_rooms.cpp, view_stones.cpp, view_feet.cpp, view_windows.cpp): how they are written
+// down, and what one sees of their walls.
 #pragma once
 
 #include <algorithm>
@@ -28,12 +28,21 @@ struct Thing {
     WallFrame::Side side = WallFrame::kNorth;
 };
 
+// What the game lets nobody walk through
+struct Obstacle {
+    double left = 0, top = 0, right = 0, bottom = 0;
+    int level = 1;       // 0 on the lower floor, 1 on the upper one, 2 on both
+    bool thing = false;  // one of the game's objects, and no wall or tile
+};
+
 struct Room {
     int columns = 0, rows = 0;
     bool outdoors = false, house = false;
     std::array<std::vector<uint32_t>, RoomTiles::kMaps> maps;
     std::vector<Door> doors;
     std::vector<Thing> things;
+    std::vector<Obstacle> obstacles;
+    std::vector<Stairs> stairs;
 
     void begin(int wide, int tall) {
         columns = wide;
@@ -109,6 +118,20 @@ inline bool read(const std::string& name, Room& room) {
             room.doors.push_back(read_door(words));
         } else if (what == "light" || what == "curtain") {
             room.things.push_back(read_thing(words, what == "curtain"));
+        } else if (what == "solid") {
+            Obstacle obstacle;
+            int number = 0;
+            std::string name;
+            words >> obstacle.left >> obstacle.top >> obstacle.right >> obstacle.bottom >> obstacle.level >> number >> name;
+            obstacle.thing = !number && name != "none";
+            room.obstacles.push_back(obstacle);
+        } else if (what == "stair") {
+            constexpr int kToNorth = 8;  // as the game counts them
+            Stairs stairs;
+            int number = 0;
+            words >> stairs.x >> stairs.y >> stairs.height >> number;
+            stairs.north = number == kToNorth;
+            room.stairs.push_back(stairs);
         }
     }
     return map == room.maps.size();
@@ -140,11 +163,16 @@ public:
         add(spots[0], spots[1], spots[2]);
         add(spots[0], spots[2], spots[3]);
     }
-    // The number of places that nothing covers although they lie inside. `is_open` says where one may look down past the floor.
-    template <class IsOpen>
-    int count_holes(const IsOpen& is_open, double& x, double& y) {
+    // The number of places that nothing covers although they lie inside. `is_open` says where one may look down past the floor, and
+    // `is_outside` where a place lies between walls that is as empty as what is around the room.
+    template <class IsOpen, class IsOutside>
+    int count_holes(const IsOpen& is_open, const IsOutside& is_outside, double& x, double& y) {
         for (int i = 0; i < kWide; i++) fill(i, 0), fill(i, kTall - 1);
         for (int i = 0; i < kTall; i++) fill(0, i), fill(kWide - 1, i);
+        for (int i = 0; i < kWide * kTall; i++) {
+            const Vector floor = floor_at(i % kWide, i / kWide);
+            if (covered_[static_cast<size_t>(i)] == kNothing && is_outside(floor.x, floor.y)) fill(i % kWide, i / kWide);
+        }
         int holes = 0;
         for (int i = 0; i < kWide * kTall; i++) {
             if (covered_[static_cast<size_t>(i)] != kNothing) continue;
@@ -207,16 +235,22 @@ inline int count_holes(const std::string& name, const Room& room, const CellGrid
         for (int left = 0; left == 0 || left + kScreenWide / 2 < room.columns * kTile; left += kScreenWide) {
             Coverage coverage(left + kScreenWide / 2, top + kScreenTall / 2);
             for (size_t i = 0; i + 3 < relief.corners.size(); i += 4) coverage.add({relief.corners[i], relief.corners[i + 1], relief.corners[i + 2], relief.corners[i + 3]});
+            const auto column_of = [&](double x) { return static_cast<int>(std::floor((x - grid.x) / kTile)); };
+            const auto row_of = [&](double y) { return static_cast<int>(std::floor((y - grid.y) / kTile)); };
             const auto is_open = [&](double x, double y) {
                 for (int at = 0; at < 9; at++) {
-                    const int column = static_cast<int>(std::floor((x - grid.x) / kTile)) + at % 3 - 1, row = static_cast<int>(std::floor((y - grid.y) / kTile)) + at / 3 - 1;
+                    const int column = column_of(x) + at % 3 - 1, row = row_of(y) + at / 3 - 1;
                     if (!grid.has(column, row)) return true;
                     if (!(grid.cell(column, row) & (kCellCover | kCellBed)) || (grid.cell(column, row) & (kCellRagged | kCellWater))) return true;
                 }
                 return false;
             };
+            const auto is_outside = [&](double x, double y) {
+                const int column = column_of(x), row = row_of(y);
+                return relief.walls->kind(column, row) == Walls::kEmpty && (!relief.below || relief.below->kind(column, row) == Walls::kEmpty);
+            };
             double x = 0, y = 0;
-            const int holes = coverage.count_holes(is_open, x, y);
+            const int holes = coverage.count_holes(is_open, is_outside, x, y);
             if (holes) printf("%s: %d holes, the first near %.0f,%.0f\n", name.c_str(), holes, x, y);
             count += holes;
         }

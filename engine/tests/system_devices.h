@@ -15,9 +15,10 @@
 
 namespace beyond {
 
-// Real controllers stay out of the tests. Some would even notice that SDL asks them. To be called before SDL starts.
-inline void ignore_real_controllers() {
-    std::string ours;
+// Real controllers stay out of the tests. Some would even notice that SDL asks them. To be called before SDL starts. `others` are the numbers of
+// more devices that a test makes, like "0x045e/0x0b12,".
+inline void ignore_real_controllers(const std::string& others = {}) {
+    std::string ours = others;
     for (int product = 1; product <= 32; product++) {
         char text[20];
         SDL_snprintf(text, sizeof text, "0x1209/0x%04X,", static_cast<unsigned>(product));
@@ -84,14 +85,14 @@ inline double seconds() { return SDL_GetTicks() / 1000.0; }
 
 class Device {
 public:
-    Device(Uint16 type, int buttons, int axes, int hats, Uint16 product, const char* name) {
+    Device(Uint16 type, int buttons, int axes, int hats, Uint16 product, const char* name, Uint16 maker = 0x1209) {
         SDL_VirtualJoystickDesc shape{};
         shape.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
         shape.type = type;
         shape.nbuttons = static_cast<Uint16>(buttons);
         shape.naxes = static_cast<Uint16>(axes);
         shape.nhats = static_cast<Uint16>(hats);
-        shape.vendor_id = 0x1209;  // its first numbers are meant for tests
+        shape.vendor_id = maker;  // the first numbers of the usual one are meant for tests
         shape.product_id = product;
         shape.name = name;
         shape.userdata = this;
@@ -131,9 +132,9 @@ private:
     SDL_Joystick* joystick_ = nullptr;
 };
 
-inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name) {
+inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name, Uint16 maker = 0x1209) {
     return std::make_unique<Device>(static_cast<Uint16>(SDL_JOYSTICK_TYPE_GAMECONTROLLER), SDL_CONTROLLER_BUTTON_MAX,
-                                    SDL_CONTROLLER_AXIS_MAX, 0, product, name);
+                                    SDL_CONTROLLER_AXIS_MAX, 0, product, name, maker);
 }
 
 #endif

@@ -32,6 +32,53 @@ void test_ways() {
     check(is_near(std::hypot(way.across, way.down, way.ahead), 1), "a way keeps its length");
 }
 
+// --- On a coarse scene -----------------------------------------------------------------------------------------------
+
+// Where the picture shows a point of the flat one, in pixels of the game.
+struct Seen {
+    double x, y;
+};
+Seen seen_at(const TiltedCamera& camera, const Matrix& view, double x, double y) {
+    const auto times = [](const Matrix& matrix, const double (&from)[4], double (&to)[4]) {
+        for (int row = 0; row < 4; row++) {
+            to[row] = 0;
+            for (int column = 0; column < 4; column++) to[row] += static_cast<double>(matrix.at[column * 4 + row]) * from[column];
+        }
+    };
+    const double flat[4] = {x, y, 0, 1};
+    double eye[4], shown[4];
+    times(view, flat, eye);
+    times(camera.projection(), eye, shown);
+    return {(shown[0] / shown[3] + 1) * camera.width() / 2, (shown[1] / shown[3] + 1) * camera.height() / 2};
+}
+
+void test_pixels() {
+    TiltedCamera camera;
+    camera.aim(1);
+    const auto is_whole = [](double at) { return is_near(at, std::round(at), 0.01); };
+    bool are_whole = true, keep_size = true, are_close = true, stay_together = true;
+    for (int step = 0; step < 200; step++) {
+        camera.x = 1700 + step * 0.37;
+        camera.y = 900 + step * 0.61;
+        // Somebody whose picture lies between the pixels of the game, and what he holds beside him.
+        const double middle = camera.x + 20 + step, foot = camera.y + 210 - step, left = middle - 8.3, top = foot - 23.6;
+        const Spot spot{foot, 0, foot};
+        const TiltedCamera::Moved by = camera.moved(spot, middle);
+        const Matrix view = camera.in_pixels(by, left, top);
+        const Seen corner = seen_at(camera, view, left, top), other = seen_at(camera, view, left + 16, top + 24), foot_there = seen_at(camera, view, middle, foot);
+        are_whole = are_whole && is_whole(corner.x) && is_whole(corner.y);
+        keep_size = keep_size && is_near(other.x - corner.x, 16, 0.01) && is_near(other.y - corner.y, 24, 0.01);
+        const TiltedCamera::Point room = camera.project(middle, foot, 0);
+        are_close = are_close && std::fabs(foot_there.x - room.x) <= 0.51 && std::fabs(foot_there.y - room.y) <= 0.51;
+        const Seen held = seen_at(camera, camera.in_pixels(by, left + 11, top + 9), left + 11, top + 9);
+        stay_together = stay_together && is_near(held.x - corner.x, 11, 0.01) && is_near(held.y - corner.y, 9, 0.01);
+    }
+    check(are_whole, "where the scene has one pixel for each of the game, those of a figure are whole ones of it");
+    check(keep_size, "as many as in the flat picture, however far away it is");
+    check(are_close, "and its feet are where the room has them");
+    check(stay_together, "what somebody holds stays at its place in his hand");
+}
+
 // --- Matter ----------------------------------------------------------------------------------------------------------
 
 Stand stand_of(const ThingType& type) {
@@ -59,6 +106,11 @@ void test_matter() {
     stand.condition = Stand::kPetrified;
     check(matter_of(stand).gloss == kSurfaces[Matter::kStone].gloss && matter_of(stand).clear == 0 && matter_of(stand).glow == 0, "stone is only stone");
     check(matter_of(stand).grey == 0, "whose colour the game has given it");
+    check(matter_of(stand).whitens > 0.5f && usual.whitens == 0, "and no torch takes that away from it");
+    type.armed = true;
+    check(!stand.has_metal(), "armour that is stone is no metal, though all of it is grey now");
+    stand.condition = Stand::kFrozen;
+    check(stand.has_metal(), "but in ice it still is");
 }
 
 void test_waking() {
@@ -153,6 +205,7 @@ void test_order() {
 
 int main() {
     test_ways();
+    test_pixels();
     test_matter();
     test_waking();
     test_cells();

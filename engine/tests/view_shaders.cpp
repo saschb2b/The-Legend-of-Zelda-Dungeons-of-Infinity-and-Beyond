@@ -138,14 +138,11 @@ void test_waiting(Graphics& graphics, Quality quality) {
     const std::string name = "quality " + std::to_string(static_cast<int>(quality) + 1);
     while (shaders.work()) {}
     check(!shaders.ready(quality), name + ": before somebody asks for it only the pages have theirs");
-    int pictures = 0;
-    while (!shaders.ready(quality)) {
-        shaders.ask_for(quality, quality, ShaderTime::kHeldUp);
-        shaders.work();
-        pictures++;
-    }
-    while (shaders.work()) {}
-    check(shaders.are_enough(), name + ": then all of it is there");
+    int pictures = 1;
+    shaders.ask_for(quality);
+    check(shaders.are_missing(), name + ": then something is missing");
+    while (shaders.work()) pictures++;
+    check(shaders.ready(quality) && !shaders.are_missing(), name + ": and at last all of it is there");
     const size_t late = graphics.late_shaders().size();
     shaders.choose(quality);
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
@@ -157,14 +154,17 @@ void test_waiting(Graphics& graphics, Quality quality) {
     printf("%s is there after %d pictures\n", name.c_str(), pictures);
 }
 
-// While a better quality is on its way, what is drawn comes first.
-void test_order(Graphics& graphics) {
+// The player chooses another one, and takes that back.
+void test_other_choice(Graphics& graphics) {
     ShaderSet shaders(graphics);
-    shaders.ask_for(Quality::kSmallest, Quality::kLight, ShaderTime::kHeldUp);
-    while (!shaders.are_enough()) shaders.work();
-    check(shaders.ready(Quality::kSmallest) && !shaders.ready(Quality::kLight), "the present quality is there first");
+    shaders.ask_for(Quality::kSmallest);
     while (shaders.work()) {}
-    check(shaders.ready(Quality::kLight), "and then the better one");
+    shaders.ask_for(Quality::kLight);
+    shaders.work();
+    check(shaders.are_missing() && !shaders.ready(Quality::kLight) && shaders.ready(Quality::kSmallest), "the present quality can be drawn until the other is there");
+    check(shaders.asked_for() < 1, "which was asked for just now");
+    shaders.ask_for(Quality::kSmallest);
+    check(!shaders.are_missing(), "nothing is missing if nobody wants it any more");
 }
 
 // On the way from one quality to a better one only what is different has to be translated.
@@ -367,7 +367,7 @@ int main(int count, char** arguments) {
         Drawing drawing;
         if (count > 1 && !load_game(std::string(arguments[1]) + "/game/pictures.droid", game, error)) return printf("%s\n", error.c_str()), 1;
         if (!(count > 1 ? drawing.start(game, test::find, error) : drawing.graphics.start(test::find, error))) return printf("%s\n", error.c_str()), 1;
-        test_order(drawing.graphics);
+        test_other_choice(drawing.graphics);
         test_shared(drawing.graphics);
         for (int quality = 0; quality < kQualities; quality++) test_waiting(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality));

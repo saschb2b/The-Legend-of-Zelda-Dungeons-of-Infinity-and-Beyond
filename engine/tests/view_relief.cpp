@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/height_map.h"
 #include "view/relief.h"
 #include "view/wall_faces.h"
 #include "view/wall_stones.h"
@@ -270,6 +271,34 @@ void test_two_floors() {
     check(deep, "as deep as it lies");
 }
 
+// How high all of it rises, for the shadows of the room (height_map.h)
+void test_heights() {
+    const CellGrid grid = read(two_floors());
+    RoomHeights heights;
+    const auto side = [](double tiles) { return static_cast<float>(pixels(tiles)); };
+    heights.begin(build_relief(grid, {}, false), grid, {side(0), side(0), side(32), side(28)});
+    check(is_near(heights.lower.at(pixels(16), pixels(9)), -kLowerFloor) && heights.upper.at(pixels(16), pixels(9)) == 0, "the upper floor stands beside the lower one");
+    check(heights.lower.at(pixels(16), pixels(18)) == 0, "which lies open where that has no picture");
+    const auto [beside, over] = std::pair{heights.upper.at(pixels(5.5), pixels(9)), heights.lower.at(pixels(5.5), pixels(9))};
+    check(beside > 10 && is_near(over, beside - kLowerFloor, 0.1), "and walls rise from both");
+}
+
+// The low wall south of a lower floor takes the place of the upper one. Where that floor goes on beside it the wall at its side stands as high as
+// everywhere, for example around the tunnel of the mines, from which a cart comes.
+void test_wall_behind_low_one() {
+    Rows rows = two_floors();
+    rows.resize(19);
+    add(rows, 3, "######_____%%%%%%%%%%%%%%%######");
+    add(rows, 10, "######_____%%%##################");
+    add(rows, 3, "######%%%%%%%%##################");
+    add(rows, 6, kSolid);
+    const Relief relief = build(rows);
+    const auto kind = [&](int column, int row) { return relief.walls->kind(kRim + column, kRim + row); };
+    check(kind(15, 22) == Walls::kEmpty && kind(24, 22) == Walls::kEmpty && kind(24, 28) == Walls::kEmpty, "behind the low wall of a lower floor there is nothing");
+    check(kind(14, 28) == Walls::kHigh && kind(16, 28) == Walls::kHigh, "but the wall beside that floor goes on to the south");
+    check(kind(14, 22) == Walls::kEmpty && kind(14, 23) == Walls::kHigh && kind(16, 23) == Walls::kHigh && kind(17, 23) == Walls::kEmpty, "from right behind it on");
+}
+
 void test_stairs() {
     Rows rows = two_floors();
     for (size_t row = 12; row < 15; row++) rows[row] = "######%%%%%%%%____%%%%%%%%######";
@@ -451,6 +480,8 @@ int main() {
     test_tops();
     test_doors();
     test_two_floors();
+    test_heights();
+    test_wall_behind_low_one();
     test_stairs();
     test_lower_tops();
     test_ledges();

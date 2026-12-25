@@ -3,11 +3,15 @@
 
 #include <cmath>
 
+#include "system/platform.h"
+
 using namespace beyond;
 
 #if SDL_VERSION_ATLEAST(2, 24, 0)
 
 namespace {
+
+constexpr int kB = 32769, kA = 32770, kX = 32771, kY = 32772;  // gp_face1 to gp_face4, as the game calls them
 
 void check_buttons(Program& program) {
     const Controllers& pads = program.input.controllers;
@@ -17,13 +21,12 @@ void check_buttons(Program& program) {
     const int slot = program.find("First");
     check(slot >= 0 && pads.connected(slot), "it is connected at the next step");
     if (slot < 0) return;
-    check_same<size_t>(pads.guid(slot).size(), 32, "length of the GUID");
     check(pads.mapping(slot).find("leftx:") != std::string::npos, "it has a mapping: " + pads.mapping(slot));
     check_same<int>(pads.button_count(slot), SDL_CONTROLLER_BUTTON_MAX, "buttons");
     check_same<int>(pads.axis_count(slot), SDL_CONTROLLER_AXIS_MAX, "axes");
 
-    // SDL's buttons in SDL's order.
-    constexpr int kNumbers[] = {32769, 32770, 32771, 32772, 32777, 32799, 32778, 32779, 32780, 32773, 32774,
+    // SDL's buttons in SDL's order. The lower button is the A of a controller that nobody knows, and the right one its B.
+    constexpr int kNumbers[] = {32770, 32769, 32771, 32772, 32777, 32799, 32778, 32779, 32780, 32773, 32774,
                                 32781, 32782, 32783, 32784, 32800, 32804, 32805, 32806, 32807, 32808};
     static_assert(SDL_arraysize(kNumbers) == SDL_CONTROLLER_BUTTON_MAX);
     SDL_GameControllerAddMapping((pads.mapping(slot) + ",touchpad:b20,").c_str());  // SDL leaves that one out
@@ -51,24 +54,65 @@ void check_buttons(Program& program) {
     device->button(0, true);
     device->button(0, false);
     program.step();
-    check(pads.down(slot, 32769) && pads.pressed(slot, 32769) && !pads.released(slot, 32769), "a short press counts for one step");
+    check(pads.down(slot, kA) && pads.pressed(slot, kA) && !pads.released(slot, kA), "a short press counts for one step");
     program.step();
-    check(!pads.down(slot, 32769) && !pads.pressed(slot, 32769) && pads.released(slot, 32769), "and ends in the next one");
+    check(!pads.down(slot, kA) && !pads.pressed(slot, kA) && pads.released(slot, kA), "and ends in the next one");
     device->button(0, true);
     program.step();
     device->button(0, false);
     device->button(0, true);
     program.step();
-    check(pads.down(slot, 32769) && pads.pressed(slot, 32769) && pads.released(slot, 32769), "let go and pressed again in one step");
+    check(pads.down(slot, kA) && pads.pressed(slot, kA) && pads.released(slot, kA), "let go and pressed again in one step");
     device->button(0, false);
     program.step();
 
     for (const int other : {-1, Controllers::kSlots, 1000}) {
         check(!pads.connected(other) && pads.name(other).empty(), "no such slot");
-        check(!pads.down(other, 32769) && pads.axis(other, 32785) == 0, "nobody presses anything there");
+        check(!pads.down(other, kA) && pads.axis(other, 32785) == 0, "nobody presses anything there");
         check(pads.button_count(other) == 0 && pads.hat(other, 0) == 0, "nothing in it");
     }
     for (const int other : {-1, 21, 32768, 32785, 32798, 32809}) check(!pads.down(slot, other), "no such button");
+}
+
+// A small one without shoulders, triggers and sticks.
+void check_missing_buttons(Program& program) {
+    const Controllers& pads = program.input.controllers;
+    const auto device = make_controller(21, "Small");  // a number of its own: some versions of SDL give the name in its list to all with the same one
+    program.step();
+    const int slot = program.find("Small");
+    if (slot < 0) return check(false, "no controller for the missing buttons");
+    for (int button = kB; button <= Controllers::kLastButton; button++) check(pads.has(slot, button), "it has button " + std::to_string(button));
+    SDL_GameControllerAddMapping((pads.mapping(slot).substr(0, 32) + ",Small,a:b0,b:b1,back:b4,start:b6,dpup:b11,").c_str());
+    check(pads.has(slot, kB) && pads.has(slot, kA) && pads.has(slot, Controllers::kSelect), "buttons that its list names");
+    for (const int button : {kY, 32773, 32774, Controllers::kLeftTrigger, Controllers::kRightTrigger, Controllers::kLeftStick, Controllers::kRightStick}) {
+        check(!pads.has(slot, button), "and one that it doesn't, " + std::to_string(button));
+    }
+    SDL_GameControllerAddMapping((pads.mapping(slot).substr(0, 32) + ",Small,a:b0,b:b1,leftx:a0,lefty:a1,righttrigger:b7,").c_str());
+    for (int axis = 0; axis < 4; axis++) check(pads.has(slot, Controllers::kFirstAxis + axis) == (axis < 2), "one stick, axis " + std::to_string(axis));
+    check(!pads.has(slot, Controllers::kLeftStick) && pads.has(slot, Controllers::kRightTrigger), "which cannot be pressed, and a trigger that is a button");
+    check(pads.has(-1, Controllers::kRightStick), "nobody knows what a missing controller has");
+}
+
+// Handhelds, whose lists name sticks that some of them do not have.
+void check_missing_sticks() {
+    Program program(false);
+    Controllers& pads = program.input.controllers;
+    const auto sticks = [&pads] { return pads.has(0, Controllers::kLeftStick) + pads.has(0, Controllers::kRightStick); };
+    pads.add_script({}, ControllerKind::kHandheld);
+    check_same(sticks(), 2, "sticks of a handheld, if nobody says how many");
+    for (const int number : {0, 1, 2}) {
+        set_environment("ANALOG_STICKS", std::to_string(number));
+        check_same(sticks(), number, "sticks of a handheld");
+        check(pads.has(0, Controllers::kFirstAxis) == (number > 0) && pads.has(0, Controllers::kLastAxis) == (number > 1), "that can be pushed");
+        check(pads.has(0, kB) && pads.has(0, Controllers::kLeftTrigger), "it has everything else");
+    }
+    set_environment("ANALOG_STICKS", "0");
+    pads.add_script({}, ControllerKind::kNintendo);
+    check_same(sticks(), 2, "sticks of a controller that is connected to a handheld");
+    set_environment("ANALOG_STICKS", "");
+    pads.add_script({}, ControllerKind::kNintendo, true);
+    check(sticks() == 0 && !pads.has(0, Controllers::kFirstAxis) && !pads.has(0, Controllers::kLeftTrigger), "a small one has neither sticks nor lower shoulders");
+    check(pads.has(0, kY) && pads.has(0, 32774) && pads.has(0, 32784), "but everything else");
 }
 
 void check_axes(Program& program) {
@@ -143,9 +187,9 @@ void check_coming_and_going(Program& program) {
     program.step();
     first.reset();
     program.step();
-    check(!pads.connected(slot) && !pads.down(slot, 32769) && pads.name(slot).empty(), "one is gone");
-    check_same(pads.guid(slot), "none", "GUID of an empty slot");
-    check(pads.connected(other) && pads.down(other, 32769), "the other one stays where it is");
+    check(!pads.connected(slot) && !pads.down(slot, kA) && pads.name(slot).empty(), "one is gone");
+    check_same(pads.mapping(slot), "no mapping", "the mapping of an empty slot");
+    check(pads.connected(other) && pads.down(other, kA), "the other one stays where it is");
 
     const auto third = make_controller(3, "Third");
     program.step();
@@ -153,7 +197,7 @@ void check_coming_and_going(Program& program) {
     first = make_controller(1, "First");
     program.step();
     check_same(program.find("First"), slot, "the first one gets its slot back");
-    check(!pads.down(slot, 32769), "with its buttons at rest");
+    check(!pads.down(slot, kA), "with its buttons at rest");
 
     // More than there is room for.
     std::vector<std::unique_ptr<Device>> many;
@@ -176,13 +220,13 @@ void check_unknown_joysticks(Program& program) {
     const Device joystick(SDL_JOYSTICK_TYPE_UNKNOWN, 12, 4, 1, 14, "Unknown");
     const Device sensor(SDL_JOYSTICK_TYPE_UNKNOWN, 0, 3, 0, 15, "Sensor");
     program.step();
-    const int slot = program.find("Unknown") >= 0 ? program.find("Unknown") : program.find("Controller");
+    const int slot = program.find("Unknown");
     check(slot >= 0, "a joystick that SDL does not know counts as a controller");
     check(program.find("Sensor") < 0, "something without buttons does not");
     if (slot < 0) return;
     check_same(pads.hat_count(slot), 1, "hats");
     Device& device = const_cast<Device&>(joystick);
-    constexpr std::pair<int, int> kButtons[] = {{0, 32769}, {1, 32770}, {4, 32773}, {6, 32775},
+    constexpr std::pair<int, int> kButtons[] = {{0, kA}, {1, kB}, {4, 32773}, {6, 32775},
                                                 {7, 32776}, {8, 32777}, {9, 32778}, {11, 32780}};
     device.button(0, true);  // the first press on another device lasts for two steps, see system_input.cpp
     for (int i = 0; i < 2; i++) program.step();
@@ -205,6 +249,12 @@ void check_unknown_joysticks(Program& program) {
         check(pads.pressed(slot, number) && pads.hat(slot, 0) == place, "hat " + std::to_string(number));
     }
     device.hat(0, SDL_HAT_CENTERED);
+
+    const Device small(SDL_JOYSTICK_TYPE_UNKNOWN, 10, 2, 0, 16, "Unknown and small");
+    program.step();
+    const int other = program.find("Unknown and small");
+    check(other >= 0 && pads.has(other, 32774) && pads.has(other, Controllers::kSelect), "a small one that nobody knows");
+    check(!pads.has(other, Controllers::kRightStick) && !pads.has(other, Controllers::kLeftTrigger), "has no stick to press and no triggers");
 }
 
 void check_rumble(Program& program) {
@@ -242,6 +292,26 @@ void check_rumble(Program& program) {
     check(felt.size() == 4 && felt[3].left == 0, "until it is stopped");
 }
 
+// The Switch only says that a controller is there, and no word of the joystick that it is for SDL.
+void check_silent_joystick() {
+    Program program(true);
+    SDL_EventState(SDL_JOYDEVICEADDED, SDL_DISABLE);
+    const auto device = make_controller(1, "First");
+    SDL_EventState(SDL_JOYDEVICEADDED, SDL_ENABLE);
+    SDL_Event event{};
+    event.type = SDL_CONTROLLERDEVICEADDED;
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (std::string(SDL_JoystickNameForIndex(i)) == "First") event.cdevice.which = i;
+    }
+    SDL_PushEvent(&event);
+    program.step();
+    const int slot = program.find("First");
+    check(slot >= 0 && program.input.controllers.connected(slot), "a controller that SDL does not call a joystick");
+    device->button(0, true);
+    program.step();
+    check(program.input.controllers.pressed(slot, kA), "and its button");
+}
+
 void check_script() {
     Program program(false);
     Controllers& pads = program.input.controllers;
@@ -250,7 +320,6 @@ void check_script() {
     const auto device = make_controller(1, "First");
     program.step();
     check(pads.connected(0) && pads.name(0) == "Script" && !pads.connected(1), "only the script is connected, from the first step on");
-    check_same(pads.guid(0), "none", "its GUID");
     check_same(pads.button_count(0), 16, "its buttons");
     send_key(SDL_SCANCODE_A, true);
     for (int64_t step = 1; step < 8; step++) {
@@ -271,12 +340,15 @@ int main(int, char**) {
     {
         Program program(true);
         check_buttons(program);
+        check_missing_buttons(program);
         check_axes(program);
         check_coming_and_going(program);
         check_unknown_joysticks(program);
         check_rumble(program);
     }
+    check_silent_joystick();
     check_script();
+    check_missing_sticks();
     SDL_Quit();
     return result();
 }

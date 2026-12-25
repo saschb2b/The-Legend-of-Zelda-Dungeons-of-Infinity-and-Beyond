@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loads from a server that does everything wrong (bad_server.py), with each program that the engine can use for it.
+"""Loads from a server that does everything wrong (bad_server.py) and sends something there, with each program that the engine can use for it.
 
 network.py BUILD    BUILD is the folder that CMake built in. Loaders that this computer does not have are left out, and it says so.
 network.py --with CERTIFICATE COMMAND…    The same with the loader of another system. COMMAND starts test_system_download there, with
@@ -54,7 +54,13 @@ class Loader:
         self.command = [str(self.build / 'test_system_download')]
 
     def load(self, address, first=0, seconds=0, proof='', **settings):
-        command = [*self.command, address, str(first), str(seconds), *proof.split()]
+        return Loader.run(self, address, str(first), str(seconds), *proof.split(), **settings)
+
+    def send(self, address, *words):
+        return Loader.run(self, 'send', address, *words)
+
+    def run(self, *words, **settings):
+        command = [*self.command, *words]
         run = subprocess.run(command, env=dict(self.settings, **settings), capture_output=True, timeout=120, text=True, errors='replace')
         if run.returncode != 0:
             return {'problem': f'ended with {run.returncode}: {run.stderr}', 'count': 0, 'size': 0, 'checksum': ''}
@@ -117,6 +123,41 @@ def try_loader(loader, server, contents):
     expect('not https', 'http://example.org/file', 'not there', size=0, count=0)
 
 
+def try_sending(loader, server, able=True):
+    """A message as long as the statistics ever send one, with all that a shell would not leave alone."""
+    https, tomorrow = server.addresses['https'], server.addresses['tomorrow']
+    message = '[{"a": "\\"@$HOME %d%% `x` \\\\ \'"}, ' + ', '.join(f'{{"number": {i}, "text": "{"x" * 480}"}}' for i in range(60)) + ']'
+    agent, header, answer = 'Mozilla/5.0 (X11; Linux) Test/1.0', 'X-Test: a b=c', (server.folder / 'answer').read_bytes()
+
+    def expect(what, address, problem, status, comes=True, *more):
+        what, before = f'{loader.name}, sending, {what}', len(server.sent)
+        result = loader.send(address, message, agent, header, *more)
+        if more:
+            time.sleep(1)  # it goes on without the program
+        else:
+            check((result['problem'], result.get('status')) == (problem, status), f'{what}: {result}')
+            check(result['checksum'] == hashlib.sha256(answer if status == 200 else b'').hexdigest(), f'{what}: another answer')
+        check(result.get('starting', 0) < 0.1 and result.get('longest', 0) < 0.1, f'{what}: it waited: {result}')
+        check(len(server.sent) - before == comes, f'{what}: it came {len(server.sent) - before} times')
+        for path, headers, text in server.sent[before:]:
+            said = {name.lower(): value for name, value in headers.items()}
+            check(address.endswith(path) and text == message, f'{what}: something else came: {path} {text[:100]}')
+            check((said.get('user-agent'), said.get('x-test'), said.get('content-type')) == (agent, 'a b=c', 'application/json'), f'{what}: {said}')
+
+    if not able:
+        return expect('it cannot', f'{https}/answer', 'no way', 0, comes=False)
+    expect('a good server', f'{https}/answer', 'none', 200)
+    expect('it does not like that', f'{https}/error=400/answer', 'not there', 400)
+    expect('it is out of order', f'{https}/error=502/answer', 'not there', 502)
+    expect('a certificate of tomorrow', f'{tomorrow}/answer', 'certificate', 0, comes=False)
+    expect('nobody is there', 'https://localhost:1/answer', 'no answer', 0, comes=False)
+    expect('no such name', 'https://nowhere.invalid/answer', 'no network', 0, comes=False)
+    if sys.platform == 'linux' and isinstance(loader, Loader):
+        expect('and the program ends at once', f'{https}/answer', None, None, True, 'last')
+        expect('and the server says nothing then', f'{https}/silent/answer', None, None, True, 'last')
+    return None
+
+
 def try_libraries(loader, server):
     """What our program was started with does not disturb the loader."""
     result = loader.load(f'{server.addresses["https"]}/file', LD_LIBRARY_PATH=str(loader.path / 'libraries'), LD_PRELOAD='nothing.so')
@@ -149,7 +190,9 @@ def try_other_system(server, contents, certificate, command):
         time.sleep(0.5)
     other = OtherSystem(command)
     other.load = lambda *given, **more: Loader.load(other, *given, **more)
+    other.send = lambda *given: Loader.send(other, *given)
     try_loader(other, server, contents)
+    try_sending(other, server)
 
 
 def try_this_system(server, contents, folder, build):
@@ -160,12 +203,16 @@ def try_this_system(server, contents, folder, build):
         before = len(mistakes)
         loader = Loader(name, program, server, folder, build)
         try_loader(loader, server, contents)
+        able = subprocess.run([*loader.command, 'can_send'], env=loader.settings).returncode == 0
+        check(able == (name != 'busybox'), f'{name}: whether it can send something')
+        try_sending(loader, server, able)
         try_libraries(loader, server)
         if sys.platform == 'linux':
             try_end(loader, server)
         print(f'{name}: {len(mistakes) - before} wrong', flush=True)
     none = Loader('nothing', None, server, folder, build)
     check(none.load(f'{server.addresses["https"]}/file')['problem'] == 'no way', 'a device without any loader')
+    check(subprocess.run([*none.command, 'can_send'], env=none.settings).returncode == 1, 'a device without any loader can send something')
 
 
 def main():
@@ -180,6 +227,7 @@ def main():
         files = folder / 'files'
         files.mkdir()
         (files / 'file').write_bytes(contents)
+        (files / 'answer').write_text('{"cache": "abc", "size": 60}')
         with BadServer(files) as server:
             if sys.argv[1] == '--with':
                 try_other_system(server, contents, sys.argv[2], sys.argv[3:])

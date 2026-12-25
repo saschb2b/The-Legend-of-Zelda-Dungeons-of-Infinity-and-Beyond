@@ -21,6 +21,8 @@ The address says what goes wrong: https://localhost:PORT/WRONG/WRONG/…/FILE wi
     silent       never answers
     stall=N      sends N bytes and then nothing any more
     changed=N    another byte at this place
+
+Whoever sends something there gets the same answers. What it was is in `sent`.
 """
 import json
 import re
@@ -46,6 +48,12 @@ class Answer(BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length', 0))).decode()
+        with self.server.lock:
+            self.server.sent.append((self.path, dict(self.headers), body))
+        self.do_GET()
 
     def do_GET(self):
         self.close_connection = True
@@ -170,7 +178,8 @@ def make_certificate(folder, name, first_day):
 
 
 class BadServer:
-    """Use it with `with`. `addresses` are those of the three servers, `asked` what was asked for: address, range, name of the client."""
+    """Use it with `with`. `addresses` are those of the three servers, `asked` what was asked for: address, range, name of the client, and
+    `sent` what was sent there: address, headers, text."""
 
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -178,10 +187,10 @@ class BadServer:
     def __enter__(self):
         self.keep = Path(tempfile.mkdtemp())
         now = datetime.now(timezone.utc)
-        self.servers, self.addresses, self.asked = [], {}, []
+        self.servers, self.addresses, self.asked, self.sent = [], {}, [], []
         for name, first_day in [('http', None), ('https', now - timedelta(days=1)), ('tomorrow', now + timedelta(days=1))]:
             server = Server(('127.0.0.1', 0), Answer)
-            server.folder, server.addresses, server.asked = self.folder, self.addresses, self.asked
+            server.folder, server.addresses, server.asked, server.sent = self.folder, self.addresses, self.asked, self.sent
             server.counts, server.first, server.lock, server.ended = {}, {}, threading.Lock(), threading.Event()
             if first_day:
                 files = make_certificate(self.keep, name, first_day)

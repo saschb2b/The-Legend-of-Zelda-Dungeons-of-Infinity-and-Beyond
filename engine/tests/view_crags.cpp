@@ -170,7 +170,8 @@ std::vector<GrassEdge> hill() {
 void test_band() {
     std::vector<GrassEdge> edges = hill(), others = edges;
     const size_t before = edges.size();
-    const Crest crest(edges), other(others);
+    const Rectangle room{0, 0, 512, 384};
+    const Crest crest(edges, room), other(others, room);
     Relief relief, again;
     crest.add_to(relief);
     other.add_to(again);
@@ -219,10 +220,29 @@ void test_band() {
     check(edges.size() < before && bare > 300 && closest > 0.8, std::to_string(bare) + " tiles of turf are left, the nearest " + std::to_string(closest) + " beside a boulder");
 }
 
+// A cliff that goes on in the next room. Its boulders are whole where the model of either room ends.
+void test_ends() {
+    constexpr int kRows = 24, kReaches = kRim * kTile;
+    const Rectangle room{0, 0, 256, kRows * kTile};
+    std::vector<GrassEdge> edges;
+    for (int row = -kRim; row < kRows + kRim; row++) edges.push_back({100, row * double{kTile}, 100, (row + 1) * double{kTile}, kHigh, 1});
+    Relief relief;
+    Crest(edges, room).add_to(relief);
+    int cut = 0, between = 0;
+    for (size_t i = 0; i < relief.corners.size(); i += 4) {
+        float top = 1e9f, bottom = -1e9f;
+        for (size_t k = 0; k < 4; k++) top = std::min(top, relief.corners[i + k].y), bottom = std::max(bottom, relief.corners[i + k].y);
+        for (const int end : {-kReaches, kReaches, kRows * kTile - kReaches, kRows * kTile + kReaches}) cut += top <= static_cast<float>(end) && bottom >= static_cast<float>(end);
+        between += top > kReaches && bottom < kRows * kTile - kReaches;
+    }
+    check(cut == 0 && between > 100, "where a room ends no boulder is cut in half: " + std::to_string(cut) + ", and " + std::to_string(between) + " faces lie between those places");
+}
+
 }  // namespace
 
 int main() {
     test_band();
+    test_ends();
     test_cover();
     test_parts();
     test_halves();
