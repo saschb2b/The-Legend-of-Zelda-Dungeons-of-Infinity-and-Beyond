@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What the home page tells Umami</title>
+<iframe src="/index.html" width="1000" height="700"></iframe>
+<script>
+'use strict';
+// test_website.py serves this page. It clicks what a visitor clicks and sends back what was told, each beside what should have been.
+const results = {};
+const page = document.querySelector('iframe').contentWindow;
+const last = () => page.umami.told.at(-1) ?? null;
+function click(what, selector, ...should) {
+  page.umami.told.length = 0;
+  page.document.querySelector(selector).click();
+  results[what] = [last(), should];
+}
+addEventListener('load', () => {
+  results['the page is seen once'] = [[...page.umami.told], [[]]];
+  page.document.addEventListener('click', event => event.preventDefault());
+  click('play', '.hero .actions a[href="play/"]', 'go-play', {from: 'hero'});
+  click('to the downloads', '.hero .actions a[href="#downloads"]', 'navigate', {from: 'hero', to: 'downloads'});
+  click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
+  click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
+  click('a screenshot', '#screenshots a[href*="title"], #screenshots a[href*="shop"]', 'screenshot',
+    {from: 'screenshots', file: page.document.querySelector('#screenshots a[href*="title"], #screenshots a[href*="shop"]').href.split('/').pop()});
+  for (const choice of page.document.querySelectorAll('#platform option, [name=platform]')) {
+    if (choice.localName === 'option') choice.parentNode.value = choice.value;
+    else choice.checked = true;
+    (choice.localName === 'option' ? choice.parentNode : choice).dispatchEvent(new Event('change'));
+    page.umami.told.length = 0;
+    const link = page.document.querySelector('#get');
+    link.click();
+    const [name, data] = last(), file = /\.(zip|apk)$/.test(link.href);
+    results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file],
+      [file ? 'download' : name, 'downloads', choice.value, file ? link.href.split('/').pop() : undefined]];
+    if (file) results['the version for ' + choice.value] = [/^\d+\.\d+\.\d+$/.test(data.version), true];
+  }
+  page.tellUmami('play-open', {seconds: 11.4, kept: true});
+  results['a time is one of a few'] = [last(), ['play-open', {kept: true, seconds: 20}]];
+  fetch('/', {method: 'POST', body: JSON.stringify(results)});
+});
+</script>

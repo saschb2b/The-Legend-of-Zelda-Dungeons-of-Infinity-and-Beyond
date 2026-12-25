@@ -139,7 +139,8 @@ python3 build.py --check-release --runtime-tests
 ```
 
 [TESTING.md](docs/TESTING.md) covers device tests and releases. The
-[platform guide](docs/PLATFORMS.md) covers the other players.
+[platform guide](docs/PLATFORMS.md) covers the other players. The website counts its visits without knowing anybody:
+[STATISTICS.md](docs/STATISTICS.md) says what and why.
 
 The [new engine](engine/README.md) and the [game's source](game/README.md) for it have tools of their own. The
 [guide](docs/GUIDE.md) begins with one command that builds both and takes a picture.

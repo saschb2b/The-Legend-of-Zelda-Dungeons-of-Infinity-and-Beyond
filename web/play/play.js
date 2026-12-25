@@ -5,8 +5,20 @@ const setStatus = text => { $('status').textContent = text; };
 const args = new URLSearchParams(location.search);
 const device = args.get('download') === 'switch';
 const canvas = $('canvas');
+const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 let busy = false;
 let remembered;
+
+// How far a visitor gets, for ../statistics.js: each start ends with the open game or with a word for what went wrong.
+const PROBLEMS = [[/^Download failed/, 'network'], [/^PortMaster/, 'server'], [/game download/i, 'original'], [/patch|installer/i, 'program']];
+let began;
+function step(name, data) {
+  if (name === 'play-start') began = performance.now();
+  else if (began === undefined) return;
+  else data = {seconds: (performance.now() - began) / 1000, ...data};
+  window.tellUmami?.(name, data);
+  if (name === 'play-open' || name === 'play-failed') began = undefined;
+}
 
 if (device) {
   $('auto').textContent = 'Prepare Switch download';
@@ -36,7 +48,8 @@ async function cache(action, file) {
 
 function start(files) {
   const savePath = '/doi-beyond-saves';
-  function stop(reason) {
+  function stop(reason, what = 'stopped') {
+    step('play-failed', {what});
     browserControls.stop();
     document.body.classList.remove('running');
     canvas.hidden = true;
@@ -44,13 +57,17 @@ function start(files) {
   }
   window.Module = {
     canvas, noInitialRun: true, ...browserControls,
+    onGameReady() {
+      browserControls.onGameReady();
+      step('play-open');
+    },
     onAbort: () => stop('The player stopped. Check that WebGL is enabled.'),
     onRuntimeInitialized() {
       const fs = Module.FS;
       fs.mkdir(savePath);
       fs.mount(Module.IDBFS, {autoPersist: true}, savePath);
       fs.syncfs(true, error => {
-        if (error) return stop('Could not access saves. Allow browser storage.');
+        if (error) return stop('Could not access saves. Allow browser storage.', 'storage');
         try {
           for (const [name, bytes] of Object.entries(files)) {
             const path = '/game/' + name;
@@ -68,7 +85,7 @@ function start(files) {
   };
   const script = document.createElement('script');
   script.src = browserPlayer;
-  script.onerror = () => stop('Could not load the browser player.');
+  script.onerror = () => stop('Could not load the browser player.', 'program');
   document.head.append(script);
 }
 
@@ -79,6 +96,7 @@ async function install(file) {
       worker.onerror = () => reject(Error('Could not load the installer. Reload the page and try again.'));
       worker.onmessage = ({data}) => {
         if (data.status) setStatus(data.status);
+        else if (data.loaded) step('play-loaded');
         else if (data.error) reject(Error(data.error));
         else resolve(data);
       };
@@ -90,7 +108,10 @@ async function install(file) {
 
 async function openGame(file) {
   if (busy) return;
-  if (!device) browserControls.enterFullscreen();
+  if (!device) {
+    browserControls.enterFullscreen();
+    step('play-start', {kept: !!file, app: installed});
+  }
   busy = true;
   $('auto').hidden = true;
   try {
@@ -106,6 +127,7 @@ async function openGame(file) {
     if (device) {
       $('save').href = URL.createObjectURL(new Blob([archive], {type:'application/zip'}));
       $('save').download = 'Dungeons of Infinity and Beyond.zip';
+      $('save').onclick = () => window.tellUmami?.('download', {from: 'play', platform: 'switch', file: $('save').download});
       $('save').hidden = false;
       setStatus('Your game folder is ready. Keep this copy for personal use.');
     } else {
@@ -116,6 +138,7 @@ async function openGame(file) {
     }
   } catch (error) {
     if (!device) browserControls.stop();
+    step('play-failed', {what: PROBLEMS.find(([message]) => message.test(error.message))?.[1] || 'other'});
     busy = false;
     if (remembered && error.message.includes('Game download incomplete')) {
       remembered = null;
@@ -129,7 +152,7 @@ async function openGame(file) {
 
 $('auto').onclick = () => openGame(remembered);
 cache('get').then(file => { remembered = file; }).catch(() => {}).finally(() => {
-  if (device || args.has('play') || navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+  if (device || args.has('play') || installed) {
     openGame(remembered);
   } else {
     setStatus(remembered ? 'Ready to play.' : 'The first launch downloads about 100 MiB from PortMaster.');
