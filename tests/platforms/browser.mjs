@@ -19,13 +19,16 @@ mkdirSync(out, {recursive: true});
 const server = spawn('python3', [join(import.meta.dirname, '../../platforms/serve.py'), page, '--port', '8130'], {stdio: 'inherit'});
 atEnd(() => server.kill());
 const {send, evaluate, until, shot, press, tap} = await openChrome(size.split(/[x@]/).map(Number), original, out);
+const playing = `document.body.classList.contains('playing')`;
 
 await send('Emulation.setCPUThrottlingRate', {rate: +slower});
 await send('Page.navigate', {url: 'http://localhost:8130/'});
 console.log(`the page after ${await until(`window.start && !start.hidden`)} s, with a processor ${slower} times slower`);
 await shot('1-page');
 await tap('start');
-await until(`document.body.classList.contains('playing') || !start.hidden`);
+await until(`start.hidden`);  // Chrome makes a click out of a touch, but only a moment later
+await until(`${playing} || !start.hidden`);
+if (!await evaluate(playing)) throw new Error('the game does not start');
 console.log(`the first picture ${await until(`!document.body.classList.contains('opening')`)} s after the game was loaded`);
 await evaluate(`times = []; (function next(time) { times.push(time); requestAnimationFrame(next); })(performance.now())`);
 const gaps = async () => (await evaluate('times.splice(0, times.length - 1).concat(times)')).map((time, i, all) => time - all[i - 1]).slice(1).sort((a, b) => a - b);
@@ -38,7 +41,7 @@ async function longest_gap() {  // until pictures come again, because a key that
 async function lose_graphics(before, after) {
   const size = await shot(before);
   await evaluate(`lost = canvas.getContext('webgl').getExtension('WEBGL_lose_context'); lost.loseContext()`), await wait(2);
-  if (!await evaluate(`document.body.classList.contains('playing')`)) throw new Error('the game has ended');
+  if (!await evaluate(playing)) throw new Error('the game has ended');
   await evaluate('lost.restoreContext()'), await wait(10);
   if (await shot(after) < size / 2) throw new Error('the picture is gone');
 }

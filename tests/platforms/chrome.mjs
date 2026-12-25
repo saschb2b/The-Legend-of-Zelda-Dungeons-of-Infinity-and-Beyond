@@ -90,5 +90,14 @@ export async function openChrome([width, height, density], original, out) {
   if (original !== '-') await send('Fetch.enable', {patterns: [{urlPattern: '*zeldadoi.port.part.*'}]});
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: density, mobile: true, screenWidth: width, screenHeight: height});
   await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+  // Whatever goes wrong, the page may know why
+  process.once('uncaughtException', async error => {
+    console.error(error);
+    setTimeout(() => process.exit(1), 20e3);  // a page that hangs does not answer
+    const said = await page.evaluate(`[document.getElementById('status')?.textContent, ...(typeof lines === 'object' ? lines.slice(-20) : [])].join('\\n')`);
+    console.error(`${await page.evaluate('location.href')} shows failed.png and says:\n${said}`);
+    await page.shot('failed');
+    process.exit(1);
+  });
   return page;
 }
