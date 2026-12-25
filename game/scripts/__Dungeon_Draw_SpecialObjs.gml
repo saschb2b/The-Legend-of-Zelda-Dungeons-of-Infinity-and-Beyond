@@ -1199,6 +1199,9 @@ function SpawnTorches(_RoomIndex){
 
 	if(global.ChallengeOptions[ChallengeOption.Darkness] == ChallengeOption_Darkness.NoLights) return false
 
+	//As a switch they need a flame. Whoever has dropped his candle on an earlier floor could never open the doors
+	if(global.Switch_Add && global.Inventory.ItemData[ItemClass.Lamp].Index == -1) return false
+
 	var TorchArray = Room.Template[$ "Sections"][Room.Section_ID][$ "Torches"];
 
 	var TorchesInTemplate = array_length(TorchArray);
