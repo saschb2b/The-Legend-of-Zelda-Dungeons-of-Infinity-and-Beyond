@@ -19,6 +19,10 @@ check() { # WHAT COMMAND…
   shift
   if "$@"; then echo "ok   $what"; else echo "BAD  $what"; mistakes=$((mistakes + 1)); fi
 }
+kept() { # NAME WHEN
+  adb pull "$files/$(place)" "$out/saves-$1" > /dev/null
+  check "$version: everything that the player had is there $2" python3 "$(dirname "$0")/saves.py" "$saves" "$out/saves-$1"
+}
 adventure() { # goes on with it
   start
   until s "ls $files/zeldadoi.port" > /dev/null 2>&1; do sleep 1; done
@@ -27,8 +31,7 @@ adventure() { # goes on with it
   sleep 6; shot "$version-adventure"
   s input keyevent KEYCODE_HOME; sleep 3
   s am force-stop $app
-  adb pull "$files/$(place)" "$out/saves-$version" > /dev/null
-  check "$version: everything that the player had is there" python3 "$(dirname "$0")/saves.py" "$saves" "$out/saves-$version"
+  kept "$version" 'after the adventure has gone on'
 }
 
 adb uninstall $app > /dev/null || true
@@ -42,7 +45,7 @@ for apk in "${@:4}"; do
     check "$version: the saves are the same after the installation" diff "$out/hashes.txt" <(hashes)
     start; sleep 2; shot "$version-first-start"
     s am force-stop $app
-    check "$version: they are after a first start that was interrupted" diff "$out/hashes.txt" <(hashes)
+    kept "$version-first-start" 'after a first start that was interrupted'
   fi
   adventure
   hashes > "$out/hashes.txt"

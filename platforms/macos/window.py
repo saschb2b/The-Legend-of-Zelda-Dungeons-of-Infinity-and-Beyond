@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ds_store import DSStore
 
-SIZE = 640, 440
+SIZE = 640, 480
 PLACES = {'Dungeons of Infinity and Beyond.app': (180, 130), 'Applications': (460, 130), 'How to open it.txt': (180, 320), 'LICENSE.txt': (460, 320)}
 ICONS = {
     'viewOptionsVersion': 1, 'arrangeBy': 'none', 'iconSize': 112.0, 'textSize': 13.0, 'labelOnBottom': True, 'showIconPreview': False, 'showItemInfo': False,
