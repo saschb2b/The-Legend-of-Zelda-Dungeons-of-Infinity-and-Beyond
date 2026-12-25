@@ -18,7 +18,6 @@ The coordinator cuts, reviews and brings to `main`. A PC with 16 cores carried a
 git branch look origin/main                       # the common branch
 git config beyond.common look                     # `check` and `--before` compare with it
 git worktree add .build/look/water -b look-water look
-git -C .build/look/water sparse-checkout set --no-cone '/*' '!/platforms/'   # clean room, if it writes in engine/
 ```
 
 ## A brief has

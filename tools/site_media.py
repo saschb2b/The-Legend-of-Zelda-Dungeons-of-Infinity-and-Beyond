@@ -3,11 +3,11 @@
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
-  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, close, floors, maps, shots, title
+  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, close, year, floors, maps, shots, title
 
 After the looks of the game have changed all of it runs again, from a build with engine/tools/scene.py --build. BEYOND_ORIGINAL names the folder of the
-original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. On 25 December the game is another one, with
-snow globes and parcels.
+original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. Everywhere it is a day in May, whatever the
+calendar says: snow, fireworks and parcels belong to other days. Only the film of the year has those.
 
 Everything on the page is the game itself. The first scene of the header is the way from the title into a new adventure, without the name and
 without the menu (engine/tools/stage/scripts/NovaStill.gml).
@@ -28,6 +28,7 @@ ROOM, SCREEN = '2048x1536', '1280x960'
 # Whoever knows a button sees no hint for it. And the second one opens and closes the status, so a new sword is nothing new there
 KNOWN = '--do "210 call NovaKnown_Count STATUS hud" --do "211 call NovaKnown_Count STATUS hud" '
 SEEN = '204:11:208,240:11:244,'
+SQUARE = '--at 6:1 --do "202 place 232 430" '
 MAP = '--at 9 --do "200 give Map" --do "201 give Compass" --input 240:3:244 --seed '
 SCENES = {
     'journey': ('700:1230', '1920x1080', '--raw --do "690 page NovaStill_Journey"'),
@@ -45,6 +46,10 @@ SCENES = {
     'metal': ('262', ROOM, '--at 9:6'),
     'stone': ('262', ROOM, '--at 7:6 --do "201 clear"'),
     'cloth': ('262', ROOM, '--at 1:3 --do "201 clear"'),
+    # One place on three days, Link stands still. The fireworks of the last one begin at step 590
+    'year-day': ('250:560', ROOM, SQUARE),
+    'year-winter': ('440:740', ROOM, SQUARE + '--do "1 day 12 20"'),
+    'year-evening': ('540:1070', ROOM, SQUARE + '--do "1 day 12 31"'),
     # The floors, from the prologue to Agahnim
     'floor-0': ('336', ROOM, '--do "110 room 1" --do "112 place 168 126" --do "113 face up"'),
     'floor-1': ('262', ROOM, '--at 1:5'),
@@ -86,6 +91,8 @@ EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), 'title']
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
 HEADER = [('journey', 480, 0, 0, 0), ('sewers', 240, 230, 640, 1130), ('village', 240, 230, 1024, 1200), ('mines', 240, 190, 1024, 1180)]
 FADE = 24
+# The year: from which picture of a scene on, and how many
+YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)]
 # Pieces of a scene: left, top, width and height in it, width on the page
 LOOPS = {'rain': (440, 400, 1180, 700, 1080), 'fall': (880, 130, 1050, 840, 900), 'lava': (660, 330, 1240, 736, 1080), 'fire': (590, 110, 870, 580, 720),
          'leaves': (560, 60, 800, 640, 900)}
@@ -119,6 +126,8 @@ def play(names, draft):
                 '--quality', 0 if flat else 3 if draft else 4, '--film' if ':' in steps else '--shots', steps, '--lines', 2]
         if flat:
             call += ['--saves', flat_saves]
+        if ' day ' not in how:
+            call += ['--do', '1 day 5 10']
         if '--raw' not in how:
             call += ['--do', '1 safe', *([] if name.startswith(('shot-', 'map-')) else ['--bare'])]
         run(*call)
@@ -185,13 +194,27 @@ def piece(first, frames, shape):
     return f'trim=start_frame={first}:end_frame={first + frames},setpts=PTS-STARTPTS,fps=60,{shape},format=yuv420p,setsar=1,settb=1/60'
 
 
-def header(tall):
-    """Every scene fades into the next in its last 0.4 seconds, the last one into the first, so the film can be repeated and each scene begins with a
-    whole picture."""
-    name = 'header-tall' if tall else 'header'
+def chain(name, scenes, fade, quality):
+    """One film out of pieces of others: a scene, its first picture, how many, and the shape. Every piece fades into the next in its last pictures, the last
+    one into the first, so the film can be repeated and each piece begins with a whole picture."""
     inputs, parts, starts = [], [], [0]
-    for i, (scene, length, down, left, right) in enumerate(HEADER + HEADER[:1]):
-        frames = FADE + (length if i < len(HEADER) else 0)
+    for i, (scene, first, length, shape) in enumerate([*scenes, scenes[0]]):
+        inputs.append(KEPT / f'{scene}.mp4')
+        parts.append(f'[{i}:v]{piece(first, fade + (length if i < len(scenes) else 0), shape)}[s{i}]')
+        starts.append(starts[-1] + length)
+    last = 's0'
+    for i in range(1, len(scenes) + 1):
+        parts.append(f'[{last}][s{i}]xfade=transition=fade:duration={fade / 60}:offset={starts[i] / 60}[x{i}]')
+        last = f'x{i}'
+    end = starts[len(scenes)]
+    parts.append(f'[{last}]trim=start_frame={fade}:end_frame={fade + end},setpts=PTS-STARTPTS[out]')
+    film = make_film(name, inputs, parts, quality, [start / 60 for start in starts[:len(scenes)]])
+    save(still(film, 0), name, quality=82)
+
+
+def header(tall):
+    scenes = []
+    for scene, length, down, left, right in HEADER:
         if scene == 'journey':
             scene, shape = 'journey-tall' if tall else 'journey', 'scale=720:1040:flags=lanczos' if tall else 'scale=1600:900:flags=lanczos'
         elif tall:
@@ -200,17 +223,13 @@ def header(tall):
             shape = f"scale=4096:3072:flags=bicubic,crop=2128:3072:x='2*({left}-532+({right - left})*{move})':y=0:exact=1,scale=720:1040:flags=lanczos"
         else:
             shape = f'scale=2048:1536:flags=lanczos,crop=2048:1152:0:{down},scale=1600:900:flags=lanczos'
-        inputs.append(KEPT / f'{scene}.mp4')
-        parts.append(f'[{i}:v]{piece(0, frames, shape)}[s{i}]')
-        starts.append(starts[-1] + length)
-    last = 's0'
-    for i in range(1, len(HEADER) + 1):
-        parts.append(f'[{last}][s{i}]xfade=transition=fade:duration={FADE / 60}:offset={starts[i] / 60}[x{i}]')
-        last = f'x{i}'
-    end = starts[len(HEADER)]
-    parts.append(f'[{last}]trim=start_frame={FADE}:end_frame={FADE + end},setpts=PTS-STARTPTS[out]')
-    film = make_film(name, inputs, parts, 30, [start / 60 for start in starts[:len(HEADER)]])
-    save(still(film, 0), name, quality=82)
+        scenes.append((scene, 0, length, shape))
+    chain('header-tall' if tall else 'header', scenes, FADE, 30)
+
+
+def year():
+    """The same square in December, on the last evening of the year and in May. It takes its time to change."""
+    chain('year', [(*part, 'scale=2048:1536:flags=lanczos,crop=2048:1024:0:130,scale=1440:720:flags=lanczos') for part in YEAR], 2 * FADE, 28)
 
 
 def repeat(length, fade):
@@ -273,7 +292,7 @@ def title():
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
 
 
-PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'close': close, 'floors': floors, 'maps': maps, 'shots': shots,
+PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'close': close, 'year': year, 'floors': floors, 'maps': maps, 'shots': shots,
          'title': title}
 
 if __name__ == '__main__':

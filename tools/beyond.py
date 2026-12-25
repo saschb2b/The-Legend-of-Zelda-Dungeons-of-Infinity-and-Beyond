@@ -363,7 +363,7 @@ def parser():
         window={**yes, 'help': 'not on the full screen'})
     add('check', check, 'Looks at what has changed in this checkout, runs what the table in docs/GUIDE.md asks for ("checks"), and says what is right, wrong or was left out.\n'
         'What was right is not run again as long as nothing changes. Don\'t change files while it runs.', ('names', {'nargs': '*', 'help': 'only these checks'}),
-        base={'help': 'compare with this commit or branch, not with the place where the work here began'}, again={**yes, 'help': 'run also what was right before'}, all={**yes, 'help': 'every check but the one of the patch'})
+        base={'help': 'compare with this commit or branch, not with the place where the work here began'}, again={**yes, 'help': 'run also what was right before'}, all={**yes, 'help': 'every check'})
     add('tests', tests, 'The small tests of the engine, and those that need nothing but the original game.', ('names', {'nargs': '*', 'help': 'how their names begin, like view_wind'}))
     add('same', same, 'The view must never change the game. Plays the floors with random buttons in the flat view and in each quality, and compares what the game says about itself.\n'
         'On floor 1 and in the village fingers play on a phone as well.', floors,

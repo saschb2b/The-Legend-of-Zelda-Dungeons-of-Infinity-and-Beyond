@@ -34,7 +34,7 @@ import world
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = sorted((ROOT / '.claude/skills').glob('*/SKILL.md'))
-DOCUMENTS = [ROOT / 'AGENTS.md', ROOT / 'docs/GUIDE.md', ROOT / 'docs/DIRECTION.md', ROOT / 'docs/PATCH.md', *SKILLS]
+DOCUMENTS = [ROOT / 'AGENTS.md', ROOT / 'docs/GUIDE.md', ROOT / 'docs/DIRECTION.md', *SKILLS]
 MADE = ('build/', '.build/')  # what tools make is not in the repository
 STAGE = (ROOT / 'engine/tools/stage/Create_0.gml').read_text(encoding='utf-8')
 
@@ -375,12 +375,6 @@ class CommandTests(unittest.TestCase):
                 if words[1] in ('call', 'page'):
                     self.assertRegex(scripts, rf'function {words[2]}\s*\(')
 
-    def test_other_programs(self):
-        for name, given in commands('build.py'):
-            for word in given:
-                with self.subTest(document=name, word=word):
-                    self.assertIn(word, text(ROOT / 'build.py'))
-
     def test_tools_for_agents(self):
         servers = json.loads(text(ROOT / '.mcp.json'))['mcpServers']
         for name, server in servers.items():
@@ -429,7 +423,7 @@ class CheckTests(unittest.TestCase):
 
     def test_what_a_change_needs(self):
         for name, wanted in (('engine/view/water.cpp', 'diff clang python build tests strict same twice cost gallery'), ('engine/library/texts.cpp', 'diff clang python build tests strict same cases'),
-                             ('game/scripts/NovaHUD.gml', 'diff python build names same tour rules'), ('src/gml/render/hud.gml', 'diff python patch'), ('docs/GUIDE.md', 'diff python')):
+                             ('game/scripts/NovaHUD.gml', 'diff python build names same tour rules'), ('platforms/apk/sign.sh', 'diff python shell'), ('docs/GUIDE.md', 'diff python')):
             with self.subTest(file=name):
                 self.assertEqual(changes.needed([name])[0], wanted.split())
         self.assertEqual(changes.needed([]), ([], []))
