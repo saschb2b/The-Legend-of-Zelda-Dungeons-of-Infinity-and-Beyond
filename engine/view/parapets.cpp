@@ -66,7 +66,7 @@ void add_drums(Along& piece, double half, const Tones& tones, int seed) {
         const double end = std::min(along, kTileLong - along), waist = kWaist * std::pow(std::max(1 - end / 1.1, 0.0), 2) + 0.12 * std::pow(1 - end / (kTileLong / 2), 2);
         return piece.at(from + along, std::sin(around) * (wide - waist + out), kMiddle + std::cos(around) * (tall - waist + out));
     };
-    constexpr double kAlongFine[] = {0.05, 0.35, 1.1, kTileLong / 2, kTileLong - 1.1, kTileLong - 0.35, kTileLong - 0.05}, kAlong[] = {0.05, 1.1, kTileLong - 1.1, kTileLong - 0.05};
+    constexpr double kGap = 0.28, kAlongFine[] = {kGap, 0.55, 1.2, kTileLong / 2, kTileLong - 1.2, kTileLong - 0.55, kTileLong - kGap}, kAlong[] = {kGap, 1.2, kTileLong - 1.2, kTileLong - kGap};
     const double* const steps = is_fine ? kAlongFine : kAlong;
     const int pieces = is_fine ? 6 : 3;
     const auto strip = [&](double from, double first, double last, int columns, double out, const Paint& paint) {
@@ -80,9 +80,20 @@ void add_drums(Along& piece, double half, const Tones& tones, int seed) {
             });
         }
     };
+    // The groove between two of them, also where a picture is too coarse for its shade
+    const auto groove = [&](double at) {
+        const auto ring = [&](double along, double round) {
+            const double around = -1.5 + 3.4 * round;
+            return piece.at(at + kGap * (2 * along - 1), std::sin(around) * (wide - 0.8), kMiddle + std::cos(around) * (tall - 0.8));
+        };
+        const int columns = is_fine ? 6 : 4;
+        if (piece.is_across()) piece.to().surface(1, columns, tones.shade, ring);
+        else piece.to().surface(columns, 1, tones.shade, [&](double across, double below) { return ring(below, across); });
+    };
     for (int number = 0; number * kTileLong < piece.length() - 0.5; number++) {
         const double from = number * kTileLong, much = 0.90 + 0.10 * chance(seed, number, 31);
         const auto lit = [&](Paint paint, double part) { return paint.light *= part * much, paint; };
+        if (number > 0) groove(from);
         // The colours lie along it like on polished brass, palest where the light is.
         const auto band = [&](double first, double last, int columns, const Paint& tone) {
             Paint paint = lit(tone, 1);

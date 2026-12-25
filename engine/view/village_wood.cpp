@@ -26,6 +26,17 @@ void add_still_water(Modeller& to, const Dot& from, const Dot& till, double z) {
         const double x = from.x + 1.4 + (till.x - from.x - 2.8) * across, y = from.y + 2.2 + (till.y - from.y - 2.2) * below;
         return Vector{x, y, z + 0.09 * std::sin(y * 2.1 + std::sin(x * 0.5) * 1.6) + 0.05 * std::sin(x * 0.9 + y * 0.7)};
     });
+    // Light lies on it in short strokes, as on all water of this view.
+    constexpr struct { double across, below, half, bend; } kStrokes[] = {{0.28, 0.42, 2.6, 0.20}, {0.70, 0.64, 2.2, -0.16}, {0.58, 0.31, 1.3, 0.05}, {0.40, 0.78, 1.5, -0.12}, {0.85, 0.40, 0.8, 0.10}};
+    for (const auto& [across, below, half, bend] : kStrokes) {
+        const Dot middle{from.x + (till.x - from.x) * across, from.y + (till.y - from.y) * below};
+        Outline stroke;
+        for (int i = 0; i < 16; i++) {
+            const double angle = i * 3.14159 / 8, along = std::cos(angle);
+            stroke.push_back({middle.x + half * along, middle.y + bend * std::sin(along * 2.6) + 0.30 * std::sin(angle) * std::sqrt(half * 0.5)});
+        }
+        to.plate(stroke, middle, z + 0.1, z + 0.2, 0, painted(Box::kPaleGlass, Matter::kCrystal, 0.95, 1));
+    }
 }
 
 // A broad frame around a trough with a keel, on two feet

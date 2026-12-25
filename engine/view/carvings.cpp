@@ -143,7 +143,7 @@ constexpr const char* kEye =
     "..444FGG"
     "..444444"
     "....4444";
-constexpr const char* kOwl =
+constexpr const char* kFace =
     "........"
     "....4444"
     "...45555"
@@ -152,10 +152,10 @@ constexpr const char* kOwl =
     "..456CD7"
     "..356557"
     "..345678"
-    "...45667"
-    ".3334556"
-    ".3334445"
-    "..333334";
+    "..345667"
+    "..344556"
+    "..344555"
+    "..333333";
 // Two kinds of drops that hang down
 constexpr const char* kDrops =
     "...35653"
@@ -231,7 +231,7 @@ constexpr Carving kMurals[kFloorKinds][kMuralStyles] = {
     {mirrored(kPipe, Matter::kIron), mirrored(kDrain, Matter::kIron)},
     {},  // caves of the village
     {mirrored(kLanmolaFace, Matter::kStone, Matter::kCrystal), mirrored(kEye, Matter::kStone, Matter::kCrystal)},
-    {mirrored(kOwl, Matter::kStone, Matter::kGlass), repeated(kDrops, Matter::kStone)},
+    {mirrored(kFace, Matter::kStone, Matter::kGlass), repeated(kDrops, Matter::kStone)},
     {mirrored(kGlassWindow, Matter::kGlaze, Matter::kGlass), mirrored(kMerman, Matter::kGlaze)},
     {},  // mines
     {mirrored(kEye, Matter::kStone, Matter::kCrystal), repeated(kDrops, Matter::kSlime)},

@@ -110,6 +110,11 @@ std::vector<Hanging> find_hangings(const RoomTiles& tiles) {
     return hangings;
 }
 
+int group_on_wall(const WallFrame& frame, const Relief& relief, bool lower) {
+    if (frame.is_near() && (!lower || relief.tall)) return Props::kOnWalls;
+    return lower ? Props::kHungLower : Props::kHungUpper;
+}
+
 void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order) {
     const bool at_side = frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast;
     const int first = to.row_of(frame.top()), last = to.row_of(frame.top() + (at_side ? frame.wide() : frame.tall()));
@@ -129,25 +134,26 @@ void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, 
     const Walls* const walls = relief.walls_of(hanging.lower);
     WallFrame frame(hanging.side, x + hanging.column * kTile, y + hanging.row * kTile, hanging.wide, hanging.tall);
     if (!walls || !frame.hang(*walls, hanging.wide / 2.0, kDeep * kTile)) return;
-    const int group = hanging.lower ? Props::kHungLower : Props::kHungUpper;
-    // One looks along a wall at a side: what stands out far there would hide the rest.
+    frame.set_back();
+    // One looks along a wall at a side: what stands out far there would hide the rest, and be over the floor.
     constexpr double kFlat = 0.4;
     const CarvingSpot spot{0, 0, 0, hanging.is_turned() ? kFlat : 1};
     std::vector<Corner> corners;
     add_wall_shade(hanging.carving ? shade_of(*hanging.carving, spot) : WallShade{-3, -3, hanging.wide + 5.0, hanging.tall + 6.0, kDark}, frame, corners);
     if (corners.empty()) return;
-    to.add({group, hanging.row, PropBuilder::kBodyTurn, 0, 0}, {corners[0], corners[1], corners[2], corners[3]});
+    // It lies on the wall below everybody.
+    to.add({hanging.lower ? Props::kHungLower : Props::kHungUpper, hanging.row, PropBuilder::kBodyTurn, 0, 0}, {corners[0], corners[1], corners[2], corners[3]});
     corners.clear();
     if (hanging.model) {
         ModelSpace space = space_on_wall(frame);
         space.u += static_cast<double>(Props::kOverhead);
-        Modeller model(space, to.is_fine(), corners);
-        hanging.model(model);
+        Modeller model(space, to.is_fine(), corners), flat = model.laid({0, 0, 0}, {0, 1, 0}, {0, 0, hanging.is_turned() ? kFlat : 1});
+        hanging.model(flat);
         frame.cut(corners);
     } else {
         add_carving(*hanging.carving, frame, spot, static_cast<double>(Props::kOverhead), corners);
     }
-    add_to_wall(to, group, frame, corners, hanging.model != nullptr);
+    add_to_wall(to, group_on_wall(frame, relief, hanging.lower), frame, corners, hanging.model != nullptr);
 }
 
 }  // namespace beyond

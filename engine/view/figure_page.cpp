@@ -98,7 +98,7 @@ void FigurePage::work_out(Canvas to, ShaderSet::Kind shader, Canvas from, const 
 // another picture may have been there.
 void FigurePage::add_corners(const Stand& stand, std::vector<Vertex>& to) const {
     const Area& cell = stand.figure.cell;
-    const uint32_t how = 0xff000000 | static_cast<uint32_t>(stand.figure.fine) | (stand.type->armed ? 0xff00u : 0u);
+    const uint32_t how = 0xff000000 | static_cast<uint32_t>(stand.figure.fine) | (stand.has_metal() ? 0xff00u : 0u);
     const float left = static_cast<float>(std::max(cell.x - kGap, 0)), top = static_cast<float>(std::max(cell.y - kGap, 0));
     const float right = static_cast<float>(cell.x + cell.width + kGap), bottom = static_cast<float>(cell.y + cell.height + kGap);
     const Rectangle part{left / kWidth, top / kHeight, right / kWidth, bottom / kHeight};
@@ -116,8 +116,10 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         stand.figure = {};
         if (stand.form || stand.type->kind != ThingType::kStanding) continue;
         const Graphics::Extent extent = graphics_.extent_of(stand.drawing, game_shader, cover);
-        // Who has not faded in yet does not darken the floor either. The hero only blinks.
-        if (!stand.type->hero && !stand.type->held) stand.figure.seen = extent.seen;
+        stand.figure.left = extent.grid_x;
+        stand.figure.top = extent.grid_y;
+        // Who has not faded in yet does not darken the floor either. The hero only blinks, and somebody of whom the game draws nothing but the shadow is there.
+        if (!stand.type->hero && !stand.type->held && stand.drawing.count > 0) stand.figure.seen = extent.seen;
         if (stand.type->shines() || !is_seen(extent, camera) || !find_cell(stand, extent)) continue;
         if (use_cell(stand, picture_of(stand, stand))) draw_on_page(stand.drawing);
         if (!stand.type->hero && !stand.type->held) continue;
@@ -145,7 +147,7 @@ void FigurePage::lay_bearer(const std::vector<Stand>& stands) {
 // A number for the picture of a figure as it looks in a cell, and for what the shaders get to know of it there.
 uint64_t FigurePage::picture_of(const Stand& stand, const Stand& whose) const {
     const uint64_t picture = graphics_.picture_of(stand.drawing, whose.figure.left, whose.figure.top);
-    return picture ? std::max<uint64_t>(picture ^ (whose.type->armed ? 1u : 0u) ^ static_cast<uint64_t>(whose.figure.fine) << 1, 1) : 0;
+    return picture ? std::max<uint64_t>(picture ^ (whose.has_metal() ? 1u : 0u) ^ static_cast<uint64_t>(whose.figure.fine) << 1, 1) : 0;
 }
 
 bool FigurePage::use_cell(const Stand& stand, uint64_t picture) {

@@ -26,8 +26,8 @@ void StillShade::paint(const Rectangle& land, int width, const Lighting& lightin
         // It stays as long as anything is left of the stroke.
         if (i == kStroke && one.canvas && !is_lost && lighting.night().flash() > 0) continue;
         const int height = static_cast<int>(std::lround(land.bottom - land.top));
-        const bool is_new = !one.canvas || is_lost || one.across != suns[i].across || one.down != suns[i].down;
-        if (is_new) one = {one.canvas ? one.canvas : graphics_.add_surface(width, height), suns[i].across, suns[i].down, land.top - kBefore};
+        const bool is_new = !one.canvas || is_lost || one.across != suns[i].fall.across || one.down != suns[i].fall.down;
+        if (is_new) one = {one.canvas ? one.canvas : graphics_.add_surface(width, height), suns[i].fall.across, suns[i].fall.down, land.top - kBefore};
         if (one.next >= land.bottom + kBehind) continue;
         graphics_.set_target(one.canvas);
         if (is_new) graphics_.clear(0);
@@ -44,7 +44,7 @@ void StillShade::paint(const Rectangle& land, int width, const Lighting& lightin
 
 bool StillShade::draw(const Lighting::Sun& sun) {
     for (const Shade& one : shades_) {
-        if (!one.canvas || one.across != sun.across || one.down != sun.down || one.next < land_.bottom + kBehind) continue;
+        if (!one.canvas || one.across != sun.fall.across || one.down != sun.fall.down || one.next < land_.bottom + kBehind) continue;
         graphics_.set_shader(-1);
         put_picture(graphics_, one.canvas, land_);
         return true;

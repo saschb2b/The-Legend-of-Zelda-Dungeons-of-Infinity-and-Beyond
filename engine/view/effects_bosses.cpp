@@ -70,7 +70,7 @@ bool Effects::watch_broken_statue(Sight& sight) {
             piece.grows = -0.75f * piece.size / static_cast<float>(piece.life);
             piece.fades = 0.25f;
             piece.colour = piece.last = i % 8 == 7 ? kOthers[i / 8 % 3] : i % 3 == 2 ? kViolet : kBlue;
-            add(piece);
+            add(piece, kTells);
         }
     }
     return false;

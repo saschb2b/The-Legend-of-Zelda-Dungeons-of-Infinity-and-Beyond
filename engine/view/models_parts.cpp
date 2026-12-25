@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/paint_box.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -71,6 +72,17 @@ void add_two_plates(Modeller& to, const Outline& left, const Dot& middle, double
 void add_two_balls(Modeller& to, const Vector& left, const Vector& size, const Paint& paint) {
     to.ball(left, size, paint);
     to.ball({kDrawn - left.x, left.y, left.z}, size, paint);
+}
+
+void add_level_turned(Modeller& to, const Vector& from, bool is_east, const std::vector<Modeller::Ring>& rings, const Paint& paint) {
+    constexpr double kPi = 3.14159265358979323846;
+    const int columns = to.is_fine() ? 16 : 8, rows = static_cast<int>(rings.size()) - 1;
+    const double way = is_east ? 1 : -1;
+    to.mantle(columns, rows, paint, [&](double across, double above) {
+        const Modeller::Ring& ring = rings[static_cast<size_t>(std::lround(above * rows))];
+        const double angle = way * (2 * across - 1) * kPi;
+        return Vector{from.x + way * ring.z, from.y + std::sin(angle) * ring.radius, from.z + std::cos(angle) * ring.radius};
+    });
 }
 
 void add_throne(Modeller& to, const ThroneTones& tones, void (*add_back)(Modeller&, const ThroneTones&)) {
@@ -319,7 +331,7 @@ void add_bone(Modeller& to, const Vector& from, const Vector& until, double thic
 }
 
 void add_skull_slab(Modeller& to) {
-    const Paint bone{8, 3, Matter::kBone, 0.92}, mid{9, 1, Matter::kBone}, shade{8, 1, Matter::kStone}, dark{8, 0, Matter::kStone}, black{8, 0, Matter::kStone, 0.6}, edge{9, 1, Matter::kStone, 0.9};
+    const Paint bone{8, 3, Matter::kBone, 0.92}, mid{9, 1, Matter::kBone}, shade{8, 1, Matter::kStone}, dark{8, 0, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.5), edge{9, 1, Matter::kStone, 0.9};
     to.block({0.4, 5.2, 0}, {31.6, 32, 2.4}, 0.8, shade);
     to.tapered({1.4, 5.8, 30.6, 31.4, 2.2}, {2.6, 5.8, 29.4, 20, 14}, 1.4, dark);
     Modeller on = as_drawn(to);
@@ -342,22 +354,30 @@ void add_skull_slab(Modeller& to) {
         for (int i = 0; i < 3; i++) rib({{2.6 + i * 2.2, 29.6 - i * 0.6}, {4.4 + i * 1.9, 27.2 - i * 1.4}, {7.8 + i * 0.6, 26.8 - i * 1.2}}, 0.5, 0.4, edge);
         on.rod({{{16 - side * 6.6, 30.4, 0.8}, 0.7}, {{16 - side * 6.8, 26, 1.4}, 0.7}, {{16 - side * 6, 22, 1.6}, 0.6}}, mid);
     }
-    // Brow, cheeks and a long jaw
-    const Outline jaw = softened(mirrored({{12.6, 29.4}, {10.2, 27}, {9.4, 23}, {10.6, 18}, {13, 15}}, 16), 1);
-    on.plate(jaw, {16, 22}, 0, 3.4, 1.6, mid, 0.5);
-    const Outline head = softened(mirrored({{13.4, 18.6}, {9.8, 16.8}, {8.8, 13.6}, {9.6, 11}, {9.2, 7.6}, {10.8, 3.6}, {14, 1.4}}, 16), 1);
-    on.plate(head, {16, 9.4}, 0, 4.6, 2.6, bone, 1);
+    // Long teeth hang out of its upper jaw, and nothing is below them.
+    Modeller face = on.laid({16, 0, 0}, {0, 1, 0}, {0, 0, 1});
     for (const double side : {-1.0, 1.0}) {
-        const Outline hollow = {{17.4, 12.6}, {17.6, 9.6}, {19.6, 8.7}, {21.2, 10}, {21, 12.4}, {19.6, 13.7}};
-        on.plate(softened(side > 0 ? hollow : flipped(hollow, 16), 1), {16 + side * 3.4, 11.2}, 4.2, 5.7, 0.2, black);
-        on.rod({{{16 + side * 1, 8.4, 5.6}, 0.6}, {{16 + side * 3.6, 7.8, 5.8}, 0.8}, {{16 + side * 6, 9.4, 4.4}, 0.6}}, bone);
-        on.ball({16 + side * 5, 15.2, 4}, {1.9, 1.5, 1.2}, bone);
-        // The nose is a slit on each side of its ridge.
-        on.rod({{{16 + side * 0.9, 16.8, 5}, 0.4}, {{16 + side * 1.5, 19.6, 4.4}, 0.55}}, black);
-        for (const double x : {0.9, 2.6, 4.2}) on.block({16 + side * x - 0.6, 23.2, 3}, {16 + side * x + 0.6, 26.4 - x * 0.3, 4.4}, 0.4, bone);
-        on.rod({{{16 + side * 5.6, 18.6, 3}, 0.7}, {{16 + side * 5.2, 21, 3.4}, 0.8}, {{16 + side * 5.8, 23.6, 2.8}, 0.6}}, bone);
+        for (const auto& [at, until, out] : std::initializer_list<std::array<double, 3>>{{6, 24.6, 1}, {4.5, 25.9, 0.6}, {2.7, 26.5, 0.3}, {0.9, 26.7, 0}}) {
+            Outline tooth = {{side * (at - 0.95), 21.6}, {side * (at + 0.95), 21.6}, {side * (at + 0.6 + out), until - 0.9}, {side * (at + out), until}, {side * (at - 0.6 + out), until - 0.9}};
+            if (side < 0) std::reverse(tooth.begin(), tooth.end());
+            face.plate(tooth, {side * (at + out * 0.4), 23.6}, 0.6, 2.8, 0.4, bone, 0.3);
+        }
     }
-    on.rod({{{11.4, 22.4, 3.6}, 0.35}, {{16, 23, 4.2}, 0.4}, {{20.6, 22.4, 3.6}, 0.35}}, black);
+    // The skull is one piece: a high dome, a brow from one side to the other, and a narrow face below it. Its hollow eyes hang down at their outer ends.
+    const Strokes brow{{-6.8, 9, 1}, {-4.4, 7.5, 1.1}, {0, 7.8, 1.1}, {4.4, 7.5, 1.1}, {6.8, 9, 1}};
+    Sculpted head(face, [&](double x, double y) {
+        const double aside = std::fabs(x), dome = std::sqrt(std::max(1 - x * x / 74 - (y - 10.5) * (y - 10.5) / 190, 0.02));
+        return 0.6 + 4.6 * dome + 0.8 * ridge(brow, x, y) + 0.5 * swell(x, y - 3.6, 1.8, 2.6) - 2 * swell(aside - 3.2, y - 11.2, 2.3, 2.6) + 0.9 * swell(aside - 5.8, y - 14.8, 1.8, 1.2) - 0.7 * swell(x, y - 18.2, 2.2, 1.6) + 0.7 * swell(x, y - 21.6, 5, 1.4);
+    });
+    constexpr double kHalf = 8;
+    head.body(kHalf, [](double x) { return 1 + 8.4 * std::pow(std::fabs(x) / kHalf, 3); }, [](double x) {
+        const double aside = std::fabs(x);
+        return aside < 5 ? 23 - 0.02 * aside * aside : aside < 5.6 ? 22.5 - (aside - 5) * 10 : 16.5 - (aside - 5.6) * 1.4;
+    }, bone);
+    head.two_insides({{-4.4, 8.9, 0}, {-1.5, 9, 0}, {-1, 10, 0}, {-1.1, 11.8, 0}, {-2.6, 13.2, 0}, {-3.6, 14.5, 0}, {-5.1, 14.4, 0}, {-5.5, 12.4, 0}, {-5.3, 10, 0}, {-4.4, 8.9, 0}}, {-3.4, 11.3}, black, 0.12);
+    head.two_lines({{-1.2, 16.6, 0.3}, {-1.5, 18.2, 0.65}, {-1.5, 19.8, 0.45}}, black, 0.12);
+    // Seams between the teeth, up into the jaw
+    for (const double x : {-3.6, -1.8, 0.0, 1.8, 3.6}) head.line({{x, 21.2 + std::fabs(x) * 0.1, 0.1}, {x, 22.9 - x * x * 0.02, 0.24}}, dark);
 }
 
 void add_banner(Modeller& to) {

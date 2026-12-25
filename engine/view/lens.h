@@ -5,6 +5,7 @@
 
 #include "draw/graphics.h"
 #include "view/camera.h"
+#include "view/fitting.h"
 #include "view/lighting.h"
 #include "view/shader_set.h"
 #include "view/stage.h"
@@ -35,6 +36,9 @@ public:
         // For a camera that looks far over the land (valley.h): the light of the air before that
         Colour air = {};
         float glow = 1, behind = -1;  // how much of the light around lamps can be seen that are further back than this row of the land
+        // A scene with very few pixels gets all this in its own size, which takes far less time, and is enlarged after that: so many times, for pixels that
+        // stay sharp, or 1 for soft ones. 0: it has enough of them.
+        Density enlarged = {0, 0};
     };
     // Draws into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);
@@ -46,13 +50,14 @@ private:
     enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kCanvases };
 
     int reduce(int scene);
+    void enlarge(const Sources& from, const Rectangle& to);
     int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air = nullptr);
     void use_air(const Sources& from);
     void put_stage(const Sources& from, int softer);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
-    int canvases_[kCanvases] = {}, reduced_ = 0;
+    int canvases_[kCanvases] = {}, reduced_ = 0, small_ = 0;
     double first_ = 0.27, last_ = 0.80;  // the sharp rows
 };
 

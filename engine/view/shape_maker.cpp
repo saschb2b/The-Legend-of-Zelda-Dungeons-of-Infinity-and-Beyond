@@ -191,31 +191,6 @@ void ShapeMaker::spread(const Pin (&pins)[4], double sag, Matter::Kind matter) {
     }
 }
 
-void ShapeMaker::add_wheel(const Wheel& wheel, Matter::Kind matter) {
-    constexpr int kBelow = -1;  // the layer of what it carries
-    const int around = 4 * detail_;
-    const Window& shows = wheel.shows;
-    const auto out = [&](int number) {
-        const double angle = kQuarter * number / detail_, along = std::cos(angle);
-        return wheel.across ? Vector{along, 0, std::sin(angle)} : Vector{0, along, std::sin(angle)};
-    };
-    const Vector axis = wheel.across ? Vector{0, 1, 0} : Vector{1, 0, 0};
-    const auto point = [&](int number, double part, double side, const Vector& normal) {
-        const Vector away = out(number) * part;
-        const double across = wheel.across ? away.x : side, down = wheel.across ? -away.z : away.y * kTowardsZ - away.z * kTowardsY;
-        return Point{wheel.middle + away * wheel.radius + axis * (side * wheel.half), normal, 0.8 + 0.2 * away.z,
-                     mix(shows.left, shows.right, 0.5 + 0.48 * across), mix(shows.top, shows.bottom, 0.5 + 0.48 * down)};
-    };
-    for (int i = 0; i < around; i++) {
-        add(point(i, 1, -1, out(i)), point(i, 1, 1, out(i)), point(i + 1, 1, -1, out(i + 1)), point(i + 1, 1, 1, out(i + 1)), matter, kBelow);
-        for (const double side : {-1.0, 1.0}) {
-            const Vector normal = axis * side;
-            const Point middle = point(i, 0, side, normal);
-            add(point(i, 1, side, normal), point(i + 1, 1, side, normal), middle, middle, matter, kBelow);
-        }
-    }
-}
-
 void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
     // A thin one of steel turns an edge to us, with one of its sides in the light and the other one not, wherever it points.
     const bool is_edge = spike.cut && matter == Matter::kBlade;

@@ -20,6 +20,9 @@ struct Crystal {
     double lean_x = 0, lean_y = 0;  // how far its point is beside its foot
     PaintBox::Colour colour = PaintBox::kAmethyst;
     double turned = 0;              // around itself, in radians
+    PaintBox::Colour tip = colour;  // of its point, where that is in the light
+    double shoulder = 0.70;         // where that begins, in parts of its height
+    double spark = 0;               // half of the bright dot on its point
 };
 void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal);
 // What one of the small pictures of crystals shows. Its foot is in the middle of the picture's lower edge, which is at 0.

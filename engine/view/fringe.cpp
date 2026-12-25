@@ -105,7 +105,7 @@ void Fringe::draw(const Now& now, float x, float y, const Rectangle& to) {
     put(graphics_, "Bars", {now.beside ? 1.0f : 0.0f, now.above ? 1.0f : 0.0f});
     put(graphics_, "Time", now.time);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
-    put_picture(graphics_, graphics_.plain().texture, to);
+    put_picture(graphics_, graphics_.plain().texture, to, shaders_.quality() == Quality::kSmallest ? kNet : 1);
     draw_things(now, to);
     graphics_.set_shader(-1);
     graphics_.set_settings(before);

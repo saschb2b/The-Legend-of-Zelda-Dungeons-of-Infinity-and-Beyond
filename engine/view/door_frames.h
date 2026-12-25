@@ -14,8 +14,8 @@ struct DoorFrame {
     WallFrame::Side side = WallFrame::kNorth;
 };
 
-// Both are in the space before the wall (pilasters.h), 32 wide. A wall south of a floor is low, and so is what stands there: the piers lie beside
-// the way, and the lintel over its end. Their colours come from the drawing of the beam.
+// Both are in the space before the wall (pilasters.h), 32 wide. A wall south of a floor is low, and the frame lies on its steps, with the lintel
+// on the rim. Their colours come from the drawing of the beam.
 void build_door_piers(Modeller& to, const DoorFrame& frame);
 void build_door_lintel(Modeller& to, const DoorFrame& frame);
 

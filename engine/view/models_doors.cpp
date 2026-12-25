@@ -6,7 +6,7 @@
 #include "view/chance.h"
 #include "view/door_frames.h"
 #include "view/paint_box.h"
-#include "view/posts.h"
+#include "view/pilasters.h"
 
 namespace beyond {
 
@@ -331,8 +331,8 @@ void add_squared(Modeller& to, const Tones& tones, double middle) {
     }
 }
 
-// Stones of the wall that have stayed beside a hole, and what has fallen out of it
-void add_ragged(Modeller& to, const Tones& tones, double middle, int seed) {
+// Stones of the wall that have stayed beside a hole, and what has fallen out of it onto the floor
+void add_ragged(Modeller& to, const Tones& tones, double middle, int seed, bool on_floor) {
     const double side = middle < kMiddle ? 1 : -1;  // to the hole
     constexpr double kEnds[] = {0, 5.8, 11.4, 17.4, 23};
     for (int i = 0; i < 4; i++) {
@@ -341,19 +341,11 @@ void add_ragged(Modeller& to, const Tones& tones, double middle, int seed) {
         const double cut = 0.4 + by(2) * 1.6;
         to.tapered({left, kBehind, right, 2.6 + by(3), kEnds[i]}, {left + (side < 0 ? cut : 0), kBehind, right - (side > 0 ? cut : 0), 1.8 + by(4), kEnds[i + 1] + 0.2}, 0.8, i % 2 ? tones.mid : tones.shade);
     }
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; on_floor && i < 3; i++) {
         const auto by = [&](int which) { return chance(seed + 7, i, which); };
         const double size = 0.8 + by(1), x = middle + side * (2.4 - i * 2.2 + by(2)), y = 3.6 + by(3) * 1.6;
         to.tapered({x - size, y - size, x + size, y + size * 0.8, 0}, {x - size * 0.6, y - size * 0.7, x + size * 0.5, y + size * 0.4, size * 1.2}, 0.4, i % 2 ? tones.shade : tones.mid);
     }
-}
-
-// --- In a low wall ---
-
-// The sides of the way. At its near end stands what is left of the pier.
-void add_low_pier(Modeller& to, const Tones& tones, double middle, PostForm form, int seed) {
-    to.block({middle - 3.6, -18, 0}, {middle + 3.6, -5, 10.2}, 0.8, tones.shade);
-    add_post(to, form, {middle, -3.2, 0}, {tones.shade, tones.shade, tones.mid}, seed);
 }
 
 // --- What each kind has ------------------------------------------------------------------------------------------------------------------
@@ -429,23 +421,19 @@ void build_door_piers(Modeller& to, const DoorFrame& frame) {
     const Look& look = look_of(frame);
     const Tones tones = tones_of(frame);
     // One looks along a wall at a side. What stands out far there would hide the opening.
-    constexpr double kFlat = 0.55;
-    Modeller flat = to.laid({0, 0, 0}, {0, is_aside(frame) ? kFlat : 1, 0}, {0, 0, 1});
+    constexpr double kFlat = 0.55, kBack = -1.2, kAlongSteps = 0.83, kOutOfSteps = 0.7;
+    const bool low = frame.side == WallFrame::kSouth;
+    Modeller flat = low ? laid_on_steps(to, kAlongSteps, kOutOfSteps) : to.laid({0, is_aside(frame) ? kBack : 0, 0}, {0, is_aside(frame) ? kFlat : 1, 0}, {0, 0, 1});
     for (const double side : {-1.0, 1.0}) {
         const double middle = kMiddle + side * kFromMiddle;
         const int seed = frame.kind * 4 + frame.side * 64 + (side > 0);
-        const Beside form = is_hole(frame) ? Beside::kRagged : look.beside;
-        if (frame.side == WallFrame::kSouth) {
-            add_low_pier(to, tones, middle, is_hole(frame) ? PostForm::kStub : post_form(frame.kind), seed);
-            continue;
-        }
-        switch (form) {
+        switch (is_hole(frame) ? Beside::kRagged : look.beside) {
             case Beside::kPile: add_pile(flat, tones, middle); break;
             case Beside::kQuoins: add_quoins(flat, tones, middle); break;
             case Beside::kStakes: add_stakes(flat, tones, middle); break;
             case Beside::kSquared: add_squared(flat, tones, middle); break;
             case Beside::kRubble: add_rubble(flat, tones, middle, seed); break;
-            case Beside::kRagged: add_ragged(flat, tones, middle, seed); break;
+            case Beside::kRagged: add_ragged(flat, tones, middle, seed, !low); break;
         }
     }
 }
@@ -455,7 +443,7 @@ void build_door_lintel(Modeller& to, const DoorFrame& frame) {
     const Tones tones = tones_of(frame);
     constexpr double kTop = 33.6;
     // In a wall at the side it leans further back and stands out less. In a low one it lies.
-    Modeller face = frame.side == WallFrame::kSouth ? to.laid({0, -24, 9.6}, {0, 0.85, 0}, {0, 0, 0.9})
+    Modeller face = frame.side == WallFrame::kSouth ? to.laid({0, -26.6, 10.6}, {0, 0.72, -0.16}, {0, 0.12, 0.56})
         : is_aside(frame) ? to.laid({0, -1.2, kTop + 0.6}, {0, 0.17, -(kTop - kLintel) / kDown}, {0, 0.55, 0.09}) : to.laid({0, 0, kTop}, {0, 0, -(kTop - kLintel) / kDown}, {0, 1, 0});
     // The stones of a hole leave gaps. In a low wall one would see the drawing of the way through them.
     if (is_hole(frame) && frame.side == WallFrame::kSouth) face.block({1.5, 0.6, -1.4}, {30.5, kDown - 1, 0.3}, 0.3, tones.dark);

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/dark_rooms.h"
+#include "view/fire_shade.h"
 #include "view/lighting.h"
 
 namespace beyond {
@@ -27,7 +28,17 @@ FigureLight::Way way_on_card(const TiltedCamera& camera, float x, float y, float
     return {x, y * cosine - z * sine, y * sine + z * cosine};
 }
 
-FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, double x, double y, double z, float shade) {
+FigureLight::Way key_on_card(const Lighting& lighting, const TiltedCamera& camera) {
+    const float (&from)[3] = lighting.sun().from;
+    return way_on_card(camera, from[0], from[1], from[2]);
+}
+
+float thrown_back(const Lighting& lighting, const TiltedCamera& camera) {
+    constexpr float kFaces = 0.80f;  // of that light, together with what arrives there by itself
+    return lighting.sun().back > 0 ? std::max(kFaces - key_on_card(lighting, camera).ahead, 0.0f) : 0;
+}
+
+FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, double x, double y, double z, float shade, const ShadeOfLamps* kept) {
     constexpr float kBody = 8;  // so high above its feet
     const Lighting::Room& room = lighting.room_at(x, y);
     const Mood& mood = room.mood;
@@ -42,7 +53,7 @@ FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, doubl
         const Lamp::Arrival arrival = lamp.arrive(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z) + kBody);
         if (arrival.part <= 0) continue;
         const float up = lamp.z - static_cast<float>(z) - kBody, far = std::max(std::hypot(arrival.across, arrival.down, up), 1.0f);
-        const Colour arrives = lamp.colour * arrival.part;
+        const Colour arrives = lamp.colour * (kept ? arrival.part * (1 - kept->kept(i, kBody)) : arrival.part);
         all = all + arrives;
         const bool strongest = sum(arrives) > best;
         light.around = light.around + (strongest ? light.lamp : arrives) * kFromAside;
@@ -52,14 +63,15 @@ FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, doubl
         best = sum(arrives);
     }
     const InTheDark dark = in_the_dark(room.open, grey_of(all));
+    const float by_lamps = sum(dark.of_lamps(light.around + light.lamp * 0.8f));
     light.lamp = dark.of_lamps(light.lamp);
     light.around = dark.of_lamps(light.around) + mood.ambient * ((1 - 0.25f * shade) * dark.air) + Colour{least, least, least};
     light.around = soften(light.around, 0.85f);
+    light.no_lamp = 1 - by_lamps / std::max(sum(light.around + light.key * 0.8f + light.lamp * 0.8f), 0.01f);
     // Too much light at one place would only turn everything white. But who turns his dark side to the eye, or stands in a dim place, is as light
     // as in the flat view all the same.
-    const float (&from)[3] = lighting.sun().from;
-    const float front = grey_of(light.around) + grey_of(light.key) * std::max(way_on_card(camera, from[0], from[1], from[2]).ahead, 0.0f) +
-        grey_of(light.lamp) * (std::max(light.lamp_way.ahead + 0.25f, 0.0f) * 0.64f + 0.2f);
+    const float faces = std::max(key_on_card(lighting, camera).ahead, 0.0f) + thrown_back(lighting, camera);
+    const float front = grey_of(light.around) + grey_of(light.key) * faces + grey_of(light.lamp) * (std::max(light.lamp_way.ahead + 0.25f, 0.0f) * 0.64f + 0.2f);
     const auto limit = [&](const Colour& whole) {
         constexpr float kEnough = 1.25f, kMost = 1.35f;
         const float most = mood.exposure / (1 + 0.72f * std::max(highest(whole) - 1, 0.0f));

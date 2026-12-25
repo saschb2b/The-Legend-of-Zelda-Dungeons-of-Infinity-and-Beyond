@@ -25,7 +25,7 @@ void RoomModel::remove(Graphics& graphics) const {
 
 // The picture and the skin of a floor are here and there.
 size_t RoomModel::bytes() const {
-    size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size();
+    size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size() + heights.lower.bytes() + heights.upper.bytes();
     for (const GroundModel& one : ground) bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t));
     return bytes;
 }
@@ -81,7 +81,10 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.is_house = model.place.is_house && model.relief.indoors;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
-            if (!grass_.empty() && is_crag(model.relief.wall_kind)) Crest(grass_).add_to(model.relief);
+            if (!grass_.empty() && is_crag(model.relief.wall_kind)) {
+                const Level::Room& place = model.place;
+                Crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())}).add_to(model.relief);
+            }
             props_ = std::make_unique<PropBuilder>(model.props, leaves_, sight_);
             stage_ = kAtWalls;
             return true;
@@ -122,12 +125,14 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kReliefMesh;
             return true;
         case kReliefMesh:
+            model.heights.begin(model.relief, model.grid, {static_cast<float>(model.left), static_cast<float>(model.top), static_cast<float>(model.right), static_cast<float>(model.bottom)});
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
             model.relief_mesh = send(model.relief.corners);
             stage_ = kSceneryMesh;
             return true;
         case kSceneryMesh:
+            model.heights.add(model.props);
             model.shown.add(model.props);
             model.props_mesh = send(model.props.corners);
             stage_ = kMeadowMesh;

@@ -4,6 +4,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -147,7 +148,7 @@ void add_altar(Modeller& to) {
 
 // Curtains of stone hang at both sides of him, and he holds them apart.
 void add_merman(Modeller& to) {
-    const Paint bone{15, 10, Matter::kBone}, black{6, 7, Matter::kStone, 0.3}, eye{13, 15, Matter::kCrystal}, mouth{13, 16, Matter::kStone, 0.4}, pale{3, 3, Matter::kGlaze}, light{15, 1, Matter::kGlaze},
+    const Paint bone{15, 10, Matter::kBone}, white{15, 11, Matter::kBone, 0.88}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), eye{13, 15, Matter::kCrystal}, mouth{13, 16, Matter::kStone, 0.24}, pale{3, 3, Matter::kGlaze}, light{15, 1, Matter::kGlaze},
         mid{5, 22, Matter::kGlaze}, blue{10, 9, Matter::kGlaze}, thread{6, 17, Matter::kGlaze}, dark{6, 7, Matter::kGlaze, 0.5};
     to.plate(rounded(4, 5, 28, 23, 2), {16, 14}, -0.4, 0.4, 0.2, dark);
     for (const double side : {-1.0, 1.0}) {
@@ -167,24 +168,27 @@ void add_merman(Modeller& to) {
     }
     to.block({1.6, 1.8, -1}, {30.4, 4.8, 2.9}, 1, pale);
     Modeller face = looking_up(to, {16, 13.6, 1.7});
-    // His arms are laid around him like a ring, and his hands end beside his head.
+    // His bony arms are laid around him like a ring, with a pale knuckle at every joint, and his hands end beside his head.
     for (const double side : {-1.0, 1.0}) {
-        face.rod({{{side * 7.2, -2.6, 1.2}, 0.4}, {{side * 8.8, -2.2, 1.4}, 1}, {{side * 9.4, 0, 1.4}, 1.1}, {{side * 7.4, 2, 1.4}, 1.2}, {{side * 5.6, 4.2, 1.2}, 1.1}, {{side * 5, 6.4, 1.4}, 1.3}, {{side * 2.6, 8.4, 1.8}, 1.4}, {{0, 9, 2}, 1.4}}, bone);
+        face.rod({{{side * 7.2, -2.6, 1.2}, 0.4}, {{side * 8.8, -2.2, 1.4}, 1}, {{side * 9.4, 0, 1.4}, 1.1}, {{side * 7.4, 2, 1.4}, 1.2}, {{side * 5.6, 4.2, 1.2}, 1.1}, {{side * 5, 6.2, 1.4}, 1.2}, {{side * 2.6, 8, 1.8}, 1.3}, {{0, 8.6, 2}, 1.3}}, bone);
         face.rod({{{side * 8.8, 0, 1.6}, 0.8}, {{side * 7, 0.2, 2.2}, 0.6}, {{side * 6.2, -0.6, 1.8}, 0.25}}, bone);
+        for (const Dot& joint : {Dot{8.7, -2.3}, Dot{7.6, 1.8}, Dot{4.7, 6}}) face.ball({side * joint.x, joint.y, 2.2}, {0.85, 0.75, 0.55}, white);
     }
-    // A round brow, and a narrow face below it with a small mouth
-    constexpr double kHalf = 4.6;
+    // A broad pale dome, eyes that slant down to the nose, and a narrow face below them with a small mouth
+    constexpr double kHalf = 4.7;
     Sculpted head(face, [&](double x, double y) {
         const double far = std::min(std::fabs(x) / (kHalf + 0.2), 1.0), aside = std::fabs(x);
-        return 0.6 + 3 * std::sqrt(1 - far * far) + 1.7 * swell(x, y + 2, 4, 3) - 1.1 * swell(aside - 2.3, y - 2, 1.3, 1) + 0.7 * std::exp(-x * x) * std::clamp((y + 1) / 3, 0.0, 1.0);
+        return 0.6 + 3 * std::sqrt(1 - far * far) + 1.7 * swell(x, y + 1.6, 4.4, 2.6) - 1 * swell(aside - 2.3, y - 2, 1.4, 0.9) + 0.7 * std::exp(-x * x) * std::clamp(y / 3, 0.0, 1.0);
     });
-    head.body(kHalf, [](double x) { return -5.4 + 3.6 * std::pow(std::fabs(x) / kHalf, 3); }, [](double x) {
+    head.body(kHalf, [](double x) { return -4.6 + 2.8 * std::pow(std::fabs(x) / kHalf, 3); }, [](double x) {
         const double aside = std::fabs(x);
-        return aside < 1.8 ? 6.6 - 0.3 * aside * aside : aside < 3 ? 5.6 - (aside - 1.8) * 2.2 : 3 - (aside - 3) * 2.4;
+        return aside < 2 ? 6 - 0.2 * aside * aside : aside < 3.2 ? 5.2 - (aside - 2) * 2 : 2.8 - (aside - 3.2) * 2.4;
     }, bone);
-    head.two_patches({-2.4, 2}, 1.5, 1, black, 0.16, 0.5);
-    head.patch({0, 5}, 1.1, 0.9, mouth, 0.16);
-    for (const double side : {-1.0, 1.0}) face.ball({side * 2.3, 2, head.high(2.3, 2) + 0.2}, {1, 0.7, 0.5}, eye);
+    head.inside({{-2.6, -3.1, 0}, {0, -3.4, 0}, {2.6, -3.1, 0}, {2.4, -2, 0}, {1, -1.5, 0}, {0.8, -0.4, 0}, {-0.8, -0.4, 0}, {-1, -1.5, 0}, {-2.4, -2, 0}, {-2.6, -3.1, 0}}, {0, -2.2}, white, 0.1);
+    const auto eye_of = [](double more) { return Strokes{{-3.6 - more, 0.7 - more, 0}, {-2.6, 0.9 - more, 0}, {-0.9 + more, 2.4, 0}, {-1 + more, 2.9 + more, 0}, {-2.6, 2.9 + more, 0}, {-3.6 - more, 2.2, 0}, {-3.6 - more, 0.7 - more, 0}}; };
+    head.two_insides(eye_of(0.45), {-2.4, 2}, black, 0.12);
+    head.two_insides(eye_of(0), {-2.4, 2}, eye, 0.24);
+    head.inside({{-0.9, 3.9, 0}, {0.9, 3.9, 0}, {1.1, 4.7, 0}, {0.9, 5.7, 0}, {-0.9, 5.7, 0}, {-1.1, 4.7, 0}, {-0.9, 3.9, 0}}, {0, 4.8}, mouth, 0.14);
 }
 
 }  // namespace

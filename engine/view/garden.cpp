@@ -160,18 +160,18 @@ void Gardener::put_cactus() {
         const double turn = first + (i % kRibs) * kStep, up = (i < kRibs ? 0.70 : 0.34) + (i % 2 ? 0.14 : 0);
         if (std::sin(turn) < -0.2) continue;
         const Vector away{std::cos(turn), std::sin(turn), 0};
-        PlantCorner thorn = start(PlantShape::kLeaf, kBarkColours, 0.74);
-        thorn.light = 0.62 + 0.38 * up;
-        leaves_.add({thorn, around(turn, tree_.radius * 0.94, high * up), unit(away + Vector{0, 0, 0.5}), unit(Vector{0, 0.4, 1} - away * 0.5), 2.6 * between(20 + i, 0.85, 1.15), 0.42, 0.3});
+        PlantCorner thorn = start(PlantShape::kLeaf, kDryColours, 0.95);
+        thorn.light = 0.70 + 0.30 * up;
+        leaves_.add({thorn, around(turn, tree_.radius * 0.94, high * up), unit(away + Vector{0, 0, 0.5}), unit(Vector{0, 0.4, 1} - away * 0.5), 2.8 * between(20 + i, 0.85, 1.15), 0.56, 0.3});
     }
-    // A dry star of six rays lies on its top.
+    // A dry star of six rays lies on its top. It is no wider than that.
     const Vector top = around(0, 0, high + 0.3);
     for (int i = 0; i < 6; i++) {
         const double turn = (i + 0.5 + 0.12 * (own(40 + i) - 0.5)) * 2 * kPi / 6;
         const Vector away{std::cos(turn), std::sin(turn), 0};
-        PlantCorner ray = start(PlantShape::kLeaf, kBarkColours, between(50 + i, 0.72, 0.88));
+        PlantCorner ray = start(PlantShape::kLeaf, kDryColours, between(50 + i, 0.62, 0.86));
         ray.light = 0.95;
-        leaves_.add({ray, top + away * 0.6, unit(away + Vector{0, 0, 0.1}), unit(Vector{0, 0, 1} - away * 0.1), 6.6 * between(60 + i, 0.94, 1.06), 0.40, 0.5});
+        leaves_.add({ray, top + away * 0.6, unit(away + Vector{0, 0, 0.1}), unit(Vector{0, 0, 1} - away * 0.1), 4.9 * between(60 + i, 0.94, 1.06), 0.42, 0.3});
     }
     leaves_.add_blossom(start(PlantShape::kDaisy, kBarkColours, 0.05), top + Vector{0, 0, 0.8}, kPlantEye, 1.3);
 }

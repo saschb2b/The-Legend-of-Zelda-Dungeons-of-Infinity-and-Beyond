@@ -20,5 +20,6 @@ Plant grow_hedge(const HedgeTile& tile);
 // For the lighter qualities: the same as a few quads that show pictures (plant_page.h), and what each of these pictures shows, around 0.
 Plant grow_hedge_net(const HedgeTile& tile);
 std::vector<Corner> grow_hedge_picture(int number);
+bool is_inside_hedge(const Corner& corner);  // of such a picture, which is as large as the hedge. What surrounds it reaches further.
 
 }  // namespace beyond

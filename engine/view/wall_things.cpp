@@ -30,14 +30,14 @@ void WallThings::lay(const std::vector<Stand>& stands, const Atlas& atlas, Struc
 }
 
 bool WallThings::has(bool on_top) const {
-    return std::any_of(hung_.begin(), hung_.end(), [on_top](const Hung& hung) { return hung.frame.is_standing() == on_top; });
+    return std::any_of(hung_.begin(), hung_.end(), [on_top](const Hung& hung) { return hung.frame.is_near() == on_top; });
 }
 
 void WallThings::draw(const Frame& frame, bool on_top) {
     const Look look(graphics_, shaders_, frame);
     const bool fine = is_full(shaders_.quality());
     for (const Hung& hung : hung_) {
-        if (hung.frame.is_standing() != on_top) continue;
+        if (hung.frame.is_near() != on_top) continue;
         look.put_room(frame.lighting.room(hung.room->index), hung.room->present);
         meshes_.put_place(hung.frame, frame.atlas);
         // When a moment of the game puts its fire out, nothing shines in its bowls.
@@ -55,7 +55,7 @@ void WallThings::draw_flames(const Frame& frame, bool on_top) const {
     constexpr float kHalf = 5, kTall = 14, kBelow = 1;
     bool begun = false;
     for (const Hung& hung : hung_) {
-        if (hung.picture->kind != WallPicture::kLit || hung.frame.is_standing() != on_top) continue;
+        if (hung.picture->kind != WallPicture::kLit || hung.frame.is_near() != on_top) continue;
         if (!begun) {
             graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
             graphics_.set_matrix(Graphics::kWorld, {});

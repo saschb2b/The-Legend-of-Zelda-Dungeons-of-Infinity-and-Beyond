@@ -42,7 +42,8 @@ Staging::Staging(World& world, const RoomModels& rooms) : world_(world), rooms_(
 
 void Staging::clear() {
     stage_.clear();
-    steps_ = -1;
+    linger.stop();
+    last_ = -1;
     arrives_ = hurt_ = lives_ = near_frog_ = talks_ = shines_ = storm_ = strikes_ = {};
     walked_ = 0;
     near_ = held_ = relief_ = {};
@@ -64,7 +65,7 @@ void Staging::clear() {
     gate_ = peace_ = {};
     gate_hits_ = 0;
     struck_ = 1000;
-    dusk_ = night_ = camp_ = wishes_ = gives_ = {};
+    dusk_ = night_ = camp_ = asleep_ = wishes_ = gives_ = {};
     under_sky_ = last_floor_ = -1;
     blinded_ = dims_ = greets_ = rises_ = listens_ = remembers_ = dreams_ = plays_ = {};
     star_ = {};
@@ -75,10 +76,12 @@ void Staging::clear() {
 
 void Staging::update(bool jumped) {
     constexpr int64_t kMostSteps = 8;  // after a long wait nothing has to catch up
-    const int64_t passed = steps_ < 0 || jumped ? 1 : std::clamp<int64_t>(world_.steps_taken - steps_, 0, kMostSteps);
-    steps_ = world_.steps_taken;
+    const int64_t passed = last_ < 0 || jumped ? 1 : std::clamp<int64_t>(now() - last_, 0, kMostSteps);
+    last_ = now();
     for (int64_t i = 0; i < passed; i++) go_on(jumped);
 }
+
+int64_t Staging::now() const { return world_.steps_taken + linger.passed(); }
 
 void Staging::go_on(bool jumped) {
     time_++;
@@ -173,13 +176,16 @@ void Staging::go_down() {
     if (phase == 0 && state() != kWalksByItself) arrives_.part = 0;
     if (!leaves && arrives_.part <= 0) return;
 
-    const Stairwell::Passage way = leaves ? Stairwell::leaving(link->image_index) : Stairwell::arriving((1 - arrives_.part) * kComesOut);
+    const float picture = link->image_index;
+    const bool on_stair = leaves && picture >= Stairwell::kBegins;
+    if (on_stair && walked_ <= 0) linger.ask(Stairwell::kLingers);
+    walked_ = on_stair ? walked_ + kPace : 0;
+    const Stairwell::Passage way = leaves ? Stairwell::leaving(picture, walked_ / kPace) : Stairwell::arriving((1 - arrives_.part) * kComesOut);
     const bool camp = saves();
     const int here = floor();
     // The room between two floors in which the game saves is built like the one above it.
     const bool into_camp = leaves ? !camp && has_camp(here + 1) : camp;
     const Colour there = light_of_floor(leaves ? here + 1 : here, into_camp);  // of the floor that he comes to
-    walked_ = way.light > 0 ? walked_ + kPace : 0;
     if (way.light > 0) {
         Stage::Stair& stair = stage_.stair;
         stair.light = way.light;

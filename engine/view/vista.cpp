@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "core/stopwatch.h"
+#include "view/hd_view.h"
 #include "view/laying.h"
 #include "view/read.h"
 #include "view/shader_tools.h"
@@ -20,8 +22,8 @@ constexpr PlantSight kSight{0.2868, 0.9580};
 
 }  // namespace
 
-Vista::Vista(World& world, Drawing& drawing, Picture& picture, ShaderSet& shaders, QualityChoice& choice)
-    : drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(shaders), choice_(choice), kept_(world, drawing),
+Vista::Vista(World& world, Drawing& drawing, ShaderSet& shaders, QualityChoice& choice)
+    : drawing_(drawing), graphics_(drawing.graphics), shaders_(shaders), choice_(choice), kept_(world, drawing),
       rooms_(world, drawing.graphics, &kept_), games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_), effects_(world, drawing, rooms_, lighting_),
       heights_(drawing, shaders, find_sprite(world.game, "sNovaPlace_Far")), grove_(drawing.graphics, shaders), scene_(drawing.graphics, shaders, rooms_), lens_(drawing.graphics, shaders) {}
 
@@ -35,45 +37,35 @@ Size Vista::canvas_for(const Size& window, Quality quality, int steps, int most)
     return {pixels(window.width), pixels(window.height)};
 }
 
-bool Vista::open(const Size& window, const Size& rooms, int own, bool unseen) {
+bool Vista::open(const Size& window, const Size& rooms, int own) {
     const bool is_lost = canvas_ && !has_picture();  // with the context. Nobody sees anything until all of it is back
+    const bool is_chosen = own != own_;
     if (is_lost) is_ready_ = false;
-    const bool may_change = unseen || is_lost || is_unsettled_ || !is_open_ || window != window_ || own != own_, are_slow = shaders_.are_slow(), was_open = is_open_;
-    waits_ = waits_ || !was_open;
+    waits_ = waits_ || !is_open_;
     most_ = steps_in(rooms);
-    choice_.be_careful(are_slow);
-    if (may_change) choice_.begin(most_, own);
-    ask_for_shaders(choice_.best(), own > 0);
-    if (!may_change) return true;
+    choice_.be_careful(shaders_.are_slow());
+    choice_.begin(most_, own);
+    // Nobody waits longer than that only for something better.
+    constexpr double kLongest = 8;  // seconds
+    if (waits_ && is_open_ && choice_.best() > quality_ && shaders_.time_left() > kLongest) choice_.put_off();
+    const Quality best = waits_ || is_chosen ? choice_.best() : quality_;
+    shaders_.ask_for(best, own_shaders(best));
     // A test does not wait for anything. Everybody else keeps what there is until a picture can be drawn with the other.
-    if (!choice_.on() || shaders_.ready(choice_.best())) {
+    if (!choice_.on() || shaders_.ready(best)) {
         own_ = own;
-        fit(window, choice_.best());
-    } else if (is_open_ && window != window_) {
-        fit(window, quality_);
+        fit(window, best, waits_ || is_chosen || window != window_ ? choice_.scale(best) : scale_);
+    } else if (waits_) {
+        return false;
+    } else if (window != window_) {
+        fit(window, quality_, choice_.scale(quality_));
     }
-    if (!is_open_) return false;
-    // As much as fits into the time between two pictures
-    constexpr double kLongest = 0.005;
-    const double begun = Stopwatch::now();
-    while (!is_ready_ && (!choice_.on() || is_lost || Stopwatch::now() - begun < kLongest)) prepare();
-    if (is_ready_ && choice_.unknown()) measure();
-    else if (is_ready_ && was_open && unseen && !canvas_) draw_scene();  // The first picture makes much that stays.
-    is_unsettled_ = !is_ready_ || choice_.unknown() || choice_.best() < quality_ || (choice_.best() > quality_ && waits_ && !are_slow);
-    const bool is_there = is_ready_ && !(unseen && is_unsettled_);
-    waits_ = waits_ && !is_there;
-    return is_there;
-}
-
-void Vista::ask_for_shaders(Quality best, bool is_wanted) {
-    const Quality now = is_open_ && best >= quality_ ? quality_ : best;
-    std::vector<int> own = own_shaders(now);
-    if (best != now) {
-        const std::vector<int> others = own_shaders(best);
-        own.insert(own.end(), others.begin(), others.end());
-    }
-    const bool is_urgent = is_wanted || best < quality_;
-    shaders_.ask_for(now, best, waits_ ? ShaderTime::kHeldUp : is_urgent ? ShaderTime::kAtRest : ShaderTime::kMoving, own);
+    // As much as fits into the time between two pictures. For the player's choice the picture stands still once, and not again and again.
+    const double longest = waits_ ? 0.025 : 0.005, begun = Stopwatch::now();
+    while (!is_ready_ && (!choice_.on() || is_lost || is_chosen || Stopwatch::now() - begun < longest)) prepare();
+    if (!is_ready_ || !waits_) return is_ready_;
+    if (choice_.wants_time()) measure();
+    waits_ = choice_.on() && (choice_.wants_time() || choice_.best() != quality_ || choice_.scale() != scale_);
+    return !waits_;
 }
 
 // Those that only this place has.
@@ -84,9 +76,10 @@ std::vector<int> Vista::own_shaders(Quality quality) {
 }
 
 // The canvases and shaders for this.
-void Vista::fit(const Size& window, Quality quality) {
+void Vista::fit(const Size& window, Quality quality, int scale) {
+    if (is_open_ && quality == quality_ && window == window_ && scale == scale_) return;
     if (!is_open_ || quality != quality_) {
-        close();
+        clear();
         quality_ = quality;
         shaders_.choose(quality);
         rooms_.use_leaves(is_full(quality));
@@ -111,7 +104,9 @@ void Vista::fit(const Size& window, Quality quality) {
     }
     heights_.open(quality, unit_of(window));
     grove_.open(quality, unit_of(window), kSight);
-    size_ = canvas_for(window, quality, choice_.scale(), most_);
+    scale_ = scale;
+    size_ = canvas_for(window, quality, scale_, most_);
+    time_ = {};
     is_open_ = true;
 }
 
@@ -125,6 +120,11 @@ bool Vista::prepare() {
 }
 
 void Vista::close() {
+    clear();
+    waits_ = false;
+}
+
+void Vista::clear() {
     if (!is_open_) return;
     rooms_.clear();
     lighting_.clear();
@@ -249,13 +249,6 @@ void Vista::draw(const View& view) {
     if (!is_open_) return;
     while (!is_ready_) prepare();
     view_ = view;
-    // Waiting for the graphics processor costs time by itself.
-    constexpr int kEvery = 15;
-    begun_ = 0;
-    if (choice_.wants_time() && quality_ == choice_.best() && ++pictures_ % kEvery == 0) {
-        wait();
-        begun_ = Stopwatch::now();
-    }
     kept_.set_night(static_cast<int>(view.wait), view.strikes > 0.5);
     draw_scene();
     // What was recorded for this picture would be sent with every one after it.
@@ -263,24 +256,15 @@ void Vista::draw(const View& view) {
     hero_ = {};
 }
 
-// Reading a pixel waits until the graphics processor is through with everything that was drawn before.
-void Vista::wait() {
-    uint8_t pixel[4];
-    graphics_.read(picture_.application_surface(), {0, 0, 1, 1}, pixel);
-}
-
-// Nothing is known about this computer yet. A few pictures that nobody sees tell it, not all at once, because the light in the dark goes on
-// breathing. With only one of them at a time the graphics processor would have so little to do that it gets slower to save energy.
+// How long a picture takes on this computer. Not all of them at once, because the light in the dark goes on breathing. Reading a pixel waits until the
+// graphics chip is through with everything that was drawn before.
 void Vista::measure() {
-    constexpr double kAtOnce = 0.05, kLongest = 0.3;  // seconds
+    constexpr double kAtOnce = 0.05;  // seconds
+    if (!canvas_) draw_scene();  // The first one makes much that stays.
     const int canvas = graphics_.add_surface(window_.width, window_.height);
     const Rectangle whole{0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)};
     uint8_t pixel[4];
-    if (!canvas_) {
-        measured_ = 0;
-        draw_scene();  // The first one makes much that stays.
-    }
-    for (double spent = 0; choice_.unknown() && spent < kAtOnce;) {
+    for (double spent = 0; !time_.is_known() && spent < kAtOnce;) {
         graphics_.read(canvas, {0, 0, 1, 1}, pixel);
         const double begun = Stopwatch::now();
         draw_scene();
@@ -289,12 +273,20 @@ void Vista::measure() {
         graphics_.reset_target();
         graphics_.read(canvas, {0, 0, 1, 1}, pixel);
         const double seconds = Stopwatch::now() - begun;
-        choice_.add(quality_, seconds);
+        time_.add(seconds);
         spent += seconds;
-        measured_ += seconds;
     }
-    if (choice_.unknown() && measured_ > kLongest) choice_.decide();
     graphics_.remove_texture(canvas);
+    if (!time_.is_known()) return;
+    std::string text = std::string("measured ") + HdView::name_of(quality_) + " with " + std::to_string(size_.width) + " x " + std::to_string(size_.height) + " pixels:";
+    for (const double seconds : time_.parts()) {
+        char part[20];
+        std::snprintf(part, sizeof part, " %.1f", seconds * 1000);
+        text += part;
+    }
+    news_.push_back(text + " milliseconds for a picture");
+    choice_.judge(quality_, scale_, time_.seconds());
+    time_ = {};
 }
 
 void Vista::draw_scene() {
@@ -349,15 +341,9 @@ void Vista::show(const Rectangle& to) {
     // The lens of the better qualities knows itself what stands before them.
     const double far_away = quality_ == Quality::kSmallest ? 0.5 : 0;
     const double glow = Valley::seen_past(grove_.crowns(), scene_.camera, KeptFloor::kWallX, KeptFloor::kWallY, 40, far_away);
-    lens_.draw({canvas_, scene_.camera, lighting_, staging_.stage(), static_cast<int64_t>(view_.time), view_.blur, Heights::air(lighting_.night()), static_cast<float>(glow), kLights}, to);
-    if (begun_ > 0) {
-        wait();
-        choice_.add(quality_, Stopwatch::now() - begun_);
-        begun_ = 0;
-    }
-    const double now = Stopwatch::now();
-    if (last_ > 0) choice_.pass(now - last_);
-    last_ = now;
+    Lens::Sources from{canvas_, scene_.camera, lighting_, staging_.stage(), static_cast<int64_t>(view_.time), view_.blur, Heights::air(lighting_.night()), static_cast<float>(glow), kLights};
+    if (quality_ == Quality::kSmallest && scale_ < kLeastSteps) from.enlarged = {1, 1};
+    lens_.draw(from, to);
 }
 
 }  // namespace beyond

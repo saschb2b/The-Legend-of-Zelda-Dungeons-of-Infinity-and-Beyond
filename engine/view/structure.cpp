@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/shade_maps.h"
 #include "view/shader_tools.h"
 #include "view/skin_texture.h"
 
@@ -25,9 +26,11 @@ bool has(const std::vector<One>& all, const One& one) { return std::find(all.beg
 
 }  // namespace
 
-void Structure::open(bool full, const Atlas& atlas) {
+void Structure::open(Quality quality, const Atlas& atlas) {
+    const bool full = is_full(quality);
     height_ = std::max(static_cast<int>(Atlas::kCells), atlas.is_tall() ? atlas.high : 0);
     is_small_ = !full;
+    has_shade_ = quality == Quality::kSmallest;
     fine_ = full ? SkinPainter::kBestFine : SkinPainter::kLightFine;
     skins_.open(fine_, is_small_);
     bodies_.open(fine_, is_small_);
@@ -35,7 +38,6 @@ void Structure::open(bool full, const Atlas& atlas) {
     const auto add = [&](int height) { return is_small_ ? graphics_.add_small_surface(Atlas::kCanvasWidth * fine_, height * fine_) : graphics_.add_surface(Atlas::kCanvasWidth * fine_, height * fine_); };
     canvas_ = add(height_);
     things_ = add(Atlas::kCellsHeight);
-    if (full) prints_ = graphics_.add_surface(Atlas::kWidth * kPrintFine, Atlas::kHeight * kPrintFine);  // Nobody walks on a tall floor.
     square_ = add_square(graphics_, is_small_);
 }
 
@@ -46,7 +48,7 @@ Area Structure::area_of(const Atlas& atlas, Atlas::Place place) {
 }
 
 void Structure::close() {
-    for (int* const canvas : {&canvas_, &things_, &prints_, &square_}) {
+    for (int* const canvas : {&canvas_, &things_, &square_}) {
         if (*canvas) graphics_.remove_texture(*canvas);
         *canvas = 0;
     }
@@ -103,9 +105,10 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
         const bool has_lower = room.ground[0].has_skin(), has_upper = room.ground[1].has_skin();
         // The tiles that show nothing else belong to the model.
         const uint64_t floors = static_cast<uint64_t>(room.serial) + (has_lower ? room.ground[0].sum : 0) + (has_upper ? room.ground[1].sum * 3 : 0);
-        shown_.push_back({room.floor, room.index, skins_.number_of(room), skins_.places_of(room), floors, roofs.place_of(room).x, room.rampart != 0});
+        const uint32_t skin = skins_.number_of(room);
+        shown_.push_back({room.floor, room.index, skin, skins_.places_of(room), floors, roofs.place_of(room).x, room.rampart != 0, skin && has_shade_ ? shade_of(frame, room) : 0});
         // A light quality waits for the skin: a canvas full of squares would be too much for the few pictures until then.
-        if (shown_.back().skin || (!is_small_ && (has_lower || has_upper))) is_bare_ = false;
+        if (skin || (!is_small_ && (has_lower || has_upper))) is_bare_ = false;
     });
     left_.erase(std::remove_if(left_.begin(), left_.end(), [&](const Left& one) { return is_beside(one.part); }), left_.end());
     if (is_bare_) return;
@@ -125,8 +128,8 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
 
     graphics_.set_target(canvas_);
     graphics_.set_blending(false);
-    if (is_other) paint(atlas, kEveryPlace, {left, top, right, bottom});
-    else for (const Left* const one : moved) paint(atlas, one->place, one->part);
+    if (is_other) paint(frame, kEveryPlace, {left, top, right, bottom});
+    else for (const Left* const one : moved) paint(frame, one->place, one->part);
     size_t at = 0;
     rooms_.each([&](const RoomModel& room) {
         if (is_beside(room)) return;
@@ -134,7 +137,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
         if (is_known(now)) return;
         if (!is_other) {
             const auto was = std::find_if(before.skins.begin(), before.skins.end(), [&](const Shown& one) { return one.is_of(now); });
-            paint(atlas, was == before.skins.end() ? kEveryPlace : now.changed_since(*was),
+            paint(frame, was == before.skins.end() ? kEveryPlace : now.changed_since(*was),
                   {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
         }
         const auto draw_part = [&](float x, float y, int width, int height, RoomPicture::Part part) {
@@ -152,9 +155,9 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
 }
 
 // This part of the room anew, on one of the flat pictures or on some of them
-void Structure::paint(const Atlas& atlas, Atlas::Place place, const Rectangle& there) {
-    if (leaves_out(atlas, place)) return;
-    const Area area = area_of(atlas, place);
+void Structure::paint(const Frame& frame, Atlas::Place place, const Rectangle& there) {
+    if (leaves_out(frame.atlas, place)) return;
+    const Area area = area_of(frame.atlas, place);
     const Rectangle part{std::max(there.left, known_.x), std::max(there.top, known_.y), std::min(there.right, known_.x + Atlas::kWidth),
                          std::min(there.bottom, known_.y + static_cast<float>(area.height))};
     const int width = static_cast<int>(part.right - part.left) * fine_, height = static_cast<int>(part.bottom - part.top) * fine_;
@@ -166,19 +169,47 @@ void Structure::paint(const Atlas& atlas, Atlas::Place place, const Rectangle& t
     for (const Left& one : left_) {
         if (one.place == place && (!one.piece || !pieces_.draw_skin(one.piece, one.part))) skins_.leave(one.part);
     }
+    if (has_shade_ && (place == Atlas::kLower || place == Atlas::kUpper)) darken(frame, place == Atlas::kUpper);
 }
 
-void Structure::paint(const Atlas& atlas, uint32_t places, const Rectangle& part) {
+void Structure::paint(const Frame& frame, uint32_t places, const Rectangle& part) {
     for (int place = 0; place < Atlas::kPlaces; place++) {
-        if (places >> place & 1) paint(atlas, static_cast<Atlas::Place>(place), part);
+        if (places >> place & 1) paint(frame, static_cast<Atlas::Place>(place), part);
     }
+}
+
+// Another number for every state of it: a room that gets lit changes in a few steps.
+uint32_t Structure::shade_of(const Frame& frame, const RoomModel& room) const {
+    constexpr float kLevels = 20;
+    const uint32_t number = static_cast<uint32_t>(frame.shades.number_of(room));
+    return number ? number << 5 | (1 + static_cast<uint32_t>(std::lround(frame.lighting.room(room.index).darker * kLevels))) : 0;
+}
+
+bool Structure::keeps_shade(const RoomModel& room) const {
+    return !is_bare_ && std::any_of(known_.skins.begin(), known_.skins.end(), [&](const Shown& one) { return one.floor == room.floor && one.index == room.index && one.shade; });
+}
+
+void Structure::darken(const Frame& frame, bool upper) {
+    graphics_.set_blending(true);
+    graphics_.set_blend_factors(9, 1, 9, 1);
+    graphics_.set_filter(true);
+    graphics_.set_shader(shaders_[ShaderSet::kStillOnSkin]);
+    rooms_.each([&](const RoomModel& room) {
+        const int texture = keeps_shade(room) ? frame.shades.texture(room, upper) : 0;
+        if (!texture) return;
+        beyond::put(graphics_, "Darker", frame.lighting.room(room.index).darker);
+        put_picture(graphics_, texture, {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
+    });
+    graphics_.set_shader(-1);
+    graphics_.set_filter(false);
+    graphics_.set_blend_factors(5, 6, 2, 6);
+    graphics_.set_blending(false);
 }
 
 void Structure::draw_fine(const Frame& frame) {
     is_fine_ = true;
     is_bare_ = false;
-    known_.x = frame.atlas.x;
-    known_.y = frame.atlas.y;
+    known_ = {frame.atlas.x, frame.atlas.y, {}, {}};
     graphics_.set_target(canvas_);
     graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
     if (is_small_) {
@@ -218,33 +249,6 @@ void Structure::put_things() const {
     put_texture(graphics_, "Structure", things_, Graphics::kFiltered);
     beyond::put(graphics_, "OnSkin", {0, -Atlas::kCells, 1.0f / Atlas::kCanvasWidth, 1.0f / Atlas::kCellsHeight});
     beyond::put(graphics_, "Moved", moved_);
-}
-
-void Structure::press(const Atlas& atlas, const Prints& prints, double size) {
-    constexpr double kAcross = 4, kAlong = 6;  // half of what a print needs
-    if (!prints_ || (prints.count() == 0 && !is_pressed_ && !graphics_.is_blank(prints_))) return;
-    is_pressed_ = prints.count() > 0;
-    graphics_.set_target(prints_);
-    graphics_.clear(0xff008080);
-    if (prints.count() > 0) {
-        graphics_.set_view(atlas.x, atlas.y, Atlas::kWidth, Atlas::kHeight, {0, 0, Atlas::kWidth * kPrintFine, Atlas::kHeight * kPrintFine});
-        graphics_.set_shader(shaders_[ShaderSet::kPrint]);
-        graphics_.set_blend_factors(9, 3, 1, 6);  // what is one half changes nothing
-        Vertex* corner = graphics_.quads(prints.count(), graphics_.plain().texture);
-        const auto byte_of = [](double part) { return static_cast<uint32_t>(std::lround(std::clamp(part, 0.0, 1.0) * 255)); };
-        for (int i = 0; i < prints.count(); i++) {
-            const Prints::Print print = prints.at(i);
-            const uint32_t colour = byte_of(print.deep) | byte_of(print.water) << 8 | byte_of(print.across * 0.5 + 0.5) << 16 | byte_of(print.down * 0.5 + 0.5) << 24;
-            for (const auto& [side, end] : {std::pair(-1, -1), {1, -1}, {1, 1}, {-1, 1}}) {
-                const double u = side * kAcross, v = end * kAlong;
-                *corner++ = {static_cast<float>(print.x + (print.across * v - print.down * u) * size), static_cast<float>(print.y + (print.across * u + print.down * v) * size),
-                             colour, static_cast<float>(u), static_cast<float>(v)};
-            }
-        }
-        graphics_.set_shader(-1);
-        graphics_.set_blend_factors(5, 6, 2, 6);
-    }
-    graphics_.reset_target();
 }
 
 }  // namespace beyond

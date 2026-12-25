@@ -26,7 +26,7 @@ public:
         kMauve, kPaleMauve, kBlueGlass, kPaleGlass, kNight,         // jars and panes
         kWine, kPaper, kSpice, kScarlet, kAmber, kLeaf, kForest,    // books, and what stands beside them
         kSteel, kPaleSteel, kDullSteel, kBlack, kSandStone, kCreamStone, kOldStone, kEmber, kFlame, kMeat,
-        kRuby, kGarnet, kAmethyst, kPaleAmethyst, kTopaz, kJade, kEmerald, kQuartz, kSapphire, kOre, kPaleOre,  // what grows in the mines
+        kRuby, kGarnet, kAmethyst, kPaleAmethyst, kTopaz, kJade, kEmerald, kQuartz, kSapphire, kOre, kPaleOre, kRustyOre, kCitron,  // what grows in the mines
         kGreyWood, kDarkGreyWood, kStrawInside,                     // crates that have stood outside
         kDullGlow, kGlow, kHotGlow, kHottestGlow, kAsh,             // what glows. The light of Matter::kFire makes these brighter
         kCoal, kSootyStone, kMossyStone,                            // and what lies in the strong light of a fire, which makes green olive
@@ -34,6 +34,8 @@ public:
         kWarmCream, kDimGlow,                                       // the light parts of the fronts of houses, and what glows softly behind a window
         kReed, kDarkReed, kPaleReed, kMossStone, kPaleMossStone,    // the hut in the south
         kCarmine, kCoral, kBlush,                                   // the masks beside the last way, lighter than drawn: little light gets there
+        kPaleMintStone, kMintStone, kOldCopper, kWornCopper,        // the gate and the weathercock of the square, and the iron of its shop. The sun
+        kSlateViolet, kPaleSlateViolet,                             // is golden there, so these are a little bluer than drawn
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
         kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
         kColours = kWalls + WallStones::kKinds * kTones

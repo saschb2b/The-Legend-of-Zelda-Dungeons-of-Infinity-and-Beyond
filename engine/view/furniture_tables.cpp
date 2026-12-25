@@ -76,19 +76,8 @@ void add_slab_table(Modeller& to, int) { add_slab(to, {wood(Box::kHoney, 0.92), 
 // Dark, and somebody has not finished what is on the plate. Nobody else wants to.
 void add_dark_table(Modeller& to, int) {
     add_slab(to, {wood(Box::kOlive, 0.95), wood(Box::kBark, 0.95), wood(Box::kUmber, 0.72), wood(Box::kUmber, 0.72), wood(Box::kUmber, 0.5)});
-    const double y = drawn_line(8.6, kSlabHigh);
-    const Paint black = painted(Box::kBlack, Matter::kGlaze, 1.05), skin = painted(Box::kLeaf, Matter::kGlaze, 1.1), bread = painted(Box::kTan, Matter::kClay, 0.95);
-    to.turned(10.4, y, {{3.4, kSlabHigh}, {5.6, kSlabHigh + 0.5}, {6.6, kSlabHigh + 1.4}, {6.2, kSlabHigh + 1.7}, {4.6, kSlabHigh + 0.9}, {0.01, kSlabHigh + 0.8}}, black, 0.94);
-    if (to.is_fine()) to.rod({{{5.2, y + 3.4, kSlabHigh + 1.5}, 0.3}, {{10.4, y + 5.9, kSlabHigh + 1.6}, 0.5}, {{15.6, y + 3.4, kSlabHigh + 1.5}, 0.3}}, painted(Box::kTan, Matter::kGlaze, 0.9));
-    // It still has all of its legs.
-    for (const double side : {-1.0, 1.0}) {
-        for (const double end : {-1.0, 1.0}) {
-            to.ball({10.4 + side * 1.9, y + end * 1.6, kSlabHigh + 1.5}, {0.9, 0.9, 0.7}, bread);
-            to.ball({10.4 + side * (end < 0 ? 3.4 : 2), y + (end < 0 ? -0.8 : 2.9), kSlabHigh + 1.3}, {0.9, 0.9, 0.6}, skin);
-        }
-    }
-    to.ball({10.4, y - 0.4, kSlabHigh + 1.6}, {1.9, 2.1, 1.5}, skin);
-    add_bottle(to, {23, 24.4, kSlabHigh}, 10.4, Box::kSpice);
+    add_green_dish(to, {10.4, drawn_line(8.6, kSlabHigh), kSlabHigh}, 7.4, painted(Box::kTan, Matter::kGlaze, 0.9));
+    add_beer(to, {23, 24.2, kSlabHigh});
 }
 
 // Two heavy planks that four pegs hold, as thick as an arm

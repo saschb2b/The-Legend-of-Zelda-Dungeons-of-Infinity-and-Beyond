@@ -8,6 +8,14 @@ namespace beyond {
 
 namespace {
 constexpr int kAcross = 128, kPixels = kTile * kTile;  // pictures side by side, and pixels of one
+
+// Where in its picture a pixel of a tile is. Turned clockwise after mirroring: the lower left corner comes to the top left.
+struct Lying {
+    explicit Lying(uint32_t tile) : mirrored(tile & kTileMirrored ? kTile - 1 : 0), flipped(tile & kTileFlipped ? kTile - 1 : 0), turned(tile & kTileTurned) {}
+    int at(int x, int y) const { return ((turned ? kTile - 1 - x : y) ^ flipped) * kTile + ((turned ? y : x) ^ mirrored); }
+    int mirrored, flipped;
+    bool turned;
+};
 }  // namespace
 
 void TilePictures::read(Graphics& graphics, const TileSet& set) {
@@ -67,17 +75,19 @@ void TilePictures::read(const Pixels& sheet, int columns) {
     }
 }
 
+bool TilePictures::has(uint32_t tile, int x, int y) const {
+    const uint32_t number = tile & kTileNumber;
+    return number != 0 && number < order_.size() && pixels_[static_cast<size_t>(order_[number]) * kPixels + static_cast<size_t>(Lying(tile).at(x, y))] != 0;
+}
+
 void TilePictures::lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, uint8_t* hands, uint8_t* maps, size_t stride) const {
     const uint32_t number = tile & kTileNumber;
     if (number == 0 || number >= order_.size()) return;
     const uint32_t* const from = &pixels_[static_cast<size_t>(order_[number]) * kPixels];
-    const int mirrored = tile & kTileMirrored ? kTile - 1 : 0, flipped = tile & kTileFlipped ? kTile - 1 : 0;
-    const bool turned = tile & kTileTurned;
+    const Lying lying(tile);
     for (int y = 0; y < kTile; y++) {
         for (int x = 0; x < kTile; x++) {
-            // Turned clockwise after mirroring: the lower left corner comes to the top left.
-            const int across = (turned ? y : x) ^ mirrored, down = (turned ? kTile - 1 - x : y) ^ flipped;
-            const uint32_t pixel = from[down * kTile + across];
+            const uint32_t pixel = from[lying.at(x, y)];
             if (!pixel) continue;
             const size_t place = static_cast<size_t>(y) * stride + static_cast<size_t>(x);
             to[place] = pixel;

@@ -106,6 +106,10 @@ varying vec4 card;
 varying vec4 ground;     // its root on that canvas, and how much of the lamps' light is that of the ones in each channel of the shadows,
 varying vec4 shed;       // the light of the lamps, and how much of the main light it gets,
 varying vec4 air;        // and light from above, how much it shows its back, and its place in the room
+#ifdef CORNERS_READ
+varying vec2 reach;      // what still_at says of its root
+uniform float Level;
+#endif
 void main() {
     vec3 at = unfold(Lean);
     // Whoever looks along the ground from low down sees the tufts behind the player around his head, dark before the light path. They are short then.
@@ -117,6 +121,9 @@ void main() {
     vec3 root = in_Position + vec3(at.x - in_Position.x, 0.0, 2.0);
     float open = in_Colour.g;
     air = vec4(open * Strength.z, sheen, root.xy);  // in a dark room there is only the light of lamps
+#ifdef CORNERS_READ
+    reach = still_at(root.xy, 34.0 - 34.0 * Level);
+#endif
     ground = vec4(OnFloor.xy + root.xy * OnFloor.zw, 0.0, 0.0);
     vec3 normal = vec3(0.0, 0.30, 0.954), sum = vec3(0.0);
     vec2 share = vec2(0.0);
@@ -133,7 +140,7 @@ void main() {
     }
     ground.zw = share / max(dot(sum, vec3(0.35, 0.5, 0.15)), 0.001);
     sum += sun_on(root) * mix(open, 1.0, 0.6);
-    shed = vec4(sum, dot(normal, KeyFrom) * mix(open, 1.0, 0.4));
+    shed = vec4(sum, mix(KeyFrom.z * 1.03, dot(normal, KeyFrom), Rain) * mix(open, 1.0, 0.4));  // by day as much as the ground
 }
 )";
 
@@ -342,6 +349,9 @@ uniform vec4 SunFall;    // the last: how much a shadow takes of the main light
 uniform sampler2D Shadow;
 uniform sampler2D Noise;
 uniform float Time;
+#ifdef CORNERS_READ
+varying vec2 reach;
+#endif
 vec4 noise(vec2 at) { return texture2D(Noise, at); }
 )";
 constexpr const char* kMeadowMain = R"(
@@ -354,9 +364,14 @@ void main() {
     float up = clamp(on.y, 0.0, 1.0);
     vec3 colour = toned(seen.rgb, vec3(1.0 - 0.75 * keeps, 1.0, 1.0)) * (1.0 + 0.20 * air.y * up);
     vec4 dark = texture2D(Shadow, ground.xy) * Level;
-    float key = let_through(shed.a * (1.0 - SunFall.w * dark.a), air.zw, Time) * moonlight(air.zw);
-    vec3 much = Ambient * (air.x * (1.0 - 0.30 * dark.a)) + Key * key + shed.rgb * (1.0 - dot(ground.zw, dark.gb));
-    much = limited(much) * (1.0 - 0.45 * dark.r);
+#ifndef CORNERS_READ
+    vec2 reach = still_at(air.zw, 34.0 - 34.0 * Level);
+#endif
+    dark.a = 1.0 - reach.x * (1.0 - dark.a);
+    sunned = 1.0 - SunFall.w * dark.a;
+    find_sky(1.0, reach.y);
+    vec3 key = Key * (let_through(shed.a, air.zw, Time) * moonlight(air.zw)), sky = Ambient * (air.x * (1.0 - 0.30 * Rain * dark.a)), lamps = shed.rgb * (1.0 - dot(ground.zw, dark.gb));
+    vec3 much = limited(as_dark(sky * (skyed * reach.y) + key * sunned + lamps, sky + key + lamps)) * (1.0 - 0.45 * dark.r);
     much = mix(much, vec3(dot(much, vec3(0.30, 0.59, 0.11))), 0.8 * keeps);
     // Wet blades show the sky, most of all while they lean.
     colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * Rain * min(0.35 + 0.5 * air.y, 1.0));

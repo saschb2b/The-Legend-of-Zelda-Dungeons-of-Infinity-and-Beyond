@@ -26,6 +26,7 @@ constexpr uint16_t kCellBed =
 constexpr uint16_t kCellHigher = 256; // has a tile that is over the player and below other things there
 constexpr uint16_t kCellWater = 512;  // a liquid lies there on one of the floors
 constexpr uint16_t kCellRagged = 1024; // the upper floor ends here, with a ragged edge over what is below it
+constexpr uint16_t kCellDusk = 2048;   // at the end of a room under the open sky, on the side where a way leads into one with a ceiling
 
 // What the pictures have on a wall there: nothing, something else, a wall, or a straight piece of one, of which each tile is known. Added
 // to that one: 6 for every side of the room, 2 for every tile from the outer edge of the drawing, and 1 for its second tile along the wall.

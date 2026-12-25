@@ -32,6 +32,7 @@
 #include "view/roofs.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/shade_maps.h"
 #include "view/shadows.h"
 #include "view/stage.h"
 #include "view/stairwell.h"
@@ -40,6 +41,7 @@
 #include "view/sunbeams.h"
 #include "view/distant_view.h"
 #include "view/things.h"
+#include "view/tile_light.h"
 #include "view/trail.h"
 #include "view/wall_things.h"
 #include "view/water.h"
@@ -60,8 +62,12 @@ public:
     void set_size(const Size& size);
     const Size& size() const { return size_; }
     Skins& skins() { return structure_.skins(); }  // for the workshop, and so are
+    ShadeMaps& shades() { return shades_; }        // the shadows of what stands still, and
     PlantPage& plants() { return plants_; }        // the pictures of plants, which only the lighter qualities have
     void draw_plants_for(bool rain);               // This night or day is what those are for, on the present floor.
+    const ShadeMaps& shades() const { return shades_; }
+    const Shadows& shadows() const { return shadows_; }  // of what moves,
+    const SolidThings& bodies() const { return bodies_; }  // and the solid ones among that
     // Gives the flat pictures more pixels, for drawings that have as many (Atlas::fine). That empties them.
     void refine(float fine);
     // For pictures of plants that are not for the game's camera, right after open().
@@ -82,6 +88,7 @@ public:
     // The flat pictures are drawn between these two, which set the canvas for them and take it back.
     void begin_flat(Atlas::Place place);
     void end_flat() { graphics_.reset_target(); }
+    TileLight tile_light() const { return {graphics_, shaders_[ShaderSet::kTiles]}; }  // for the tiles of the game on them
     // Makes one of them empty again.
     void clear_flat(Atlas::Place place);
     // What we have painted over what one walks on (ground_painter.h), right after the game has drawn everything that belongs to it.
@@ -152,6 +159,7 @@ private:
     Structure structure_;
     Falls falls_;
     Rills rills_;
+    ShadeMaps shades_;
     Shadows shadows_;
     LightMap light_map_;
     Mirror mirror_;

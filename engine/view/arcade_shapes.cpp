@@ -1,5 +1,9 @@
 #include "view/arcade_shapes.h"
 
+#include <cmath>
+#include <vector>
+
+#include "view/gleams.h"
 #include "view/models.h"
 #include "view/paint_box.h"
 
@@ -12,6 +16,7 @@ using Window = ShapeMaker::Window;
 constexpr ShapeMaker::Edge kSoft = ShapeMaker::kSoft, kRounded = ShapeMaker::kRounded;
 constexpr double kAll = ShapeMaker::kAll;
 constexpr Matter::Kind kWood = Matter::kVarnish, kSteel = Matter::kSteel;
+constexpr double kPi = 3.14159265358979323846;
 
 // What a turned top shows of its picture, so far from its middle.
 constexpr Window around(double column, double row, double wide, double deep) { return {column - wide, row - deep, column + wide, row + deep}; }
@@ -43,20 +48,42 @@ void add_fairy_post(ShapeMaker& make) {
     make.add_foot(kX, kY, 5.6, 4.8, true);
 }
 
-// The front of the house stands 4 rows behind its foot (house_fronts.cpp), and the door is in its middle. The tubes come out of caps of brass, go
-// up on both posts, bend forward and meet before the rim of the roof (house_roofs.cpp).
+// An arch of glass around the door of its house, as the flat picture draws it: it comes out of caps of brass, goes up before both posts
+// (house_fronts.cpp), and meets below the rim of the roof (house_roofs.cpp). The posts reach out furthest, and all of it stands before them.
 void add_arcade_porch(const SolidPlace& place, bool fine, ShapeFaces& to) {
-    constexpr double kMiddle = 14, kBeforePost = -1.6, kBeforeHead = 1.4, kThick = 0.6;
+    constexpr double kMiddle = 14, kPost = 11.8, kThick = 0.65, kFoot = 2.4, kTop = 24.6, kRound = 3.6, kEnd = 1.9;
+    // What it throws on the posts, on the door and on the way before it lies below it. The lighter qualities have no lens that makes that softer
+    const double much = fine ? 1 : 0.5;
+    for (const double side : {-1.0, 1.0}) {
+        const PaintBox::Colour gas = side < 0 ? PaintBox::kNeonPink : PaintBox::kNeonTeal;
+        const auto shine = [&](double aside, double y, double z, const Vector& wide, const Vector& high, double strong) {
+            add_gleam(to.seen, {place.x + kMiddle + side * aside, place.y + y, place.z + z}, wide, high, gas, strong * much);
+        };
+        shine(10, 7, 0.3, {21, 0, 0}, {0, -13, 0}, 0.34);
+        shine(kPost, -0.3, 11, {7, 0, 0}, {0, 0, 17}, 0.40);
+        shine(6, -0.3, kTop, {12, 0, 0}, {0, 0, 7}, 0.30);
+    }
+    const size_t gleams = to.seen.size();
     Modeller make(space_on_floor(place.x, place.y, place.z, place.u, place.v), fine, to.seen);
     const Modeller::Paint brass = painted(PaintBox::kGold, Matter::kGold, 0.9);
     for (const double side : {-1.0, 1.0}) {
-        const Modeller::Paint glass = painted(side < 0 ? PaintBox::kNeonPink : PaintBox::kNeonTeal, Matter::kFire, 1, 1);
-        const auto at = [&](double aside, double y, double z) { return Modeller::Knot{{kMiddle + side * aside, y, z}, kThick}; };
-        make.rod({at(9.4, kBeforePost, 2.6), at(9.4, kBeforePost, 17), at(9.3, kBeforeHead - 1, 20.4), at(8.2, kBeforeHead, 22.2), at(5.2, kBeforeHead, 23.2), at(2.4, kBeforeHead, 23.6)}, glass);
-        make.turned(kMiddle + side * 9.4, kBeforePost, {{1.4, 0}, {1.4, 2.6}, {1, 3.2}, {0.6, 3.2}}, brass);
-        make.block({kMiddle + side * 2.2 - 0.7, kBeforeHead - 0.9, 22.7}, {kMiddle + side * 2.2 + 0.7, kBeforeHead + 0.9, 24.5}, 0.4, brass);
-        for (const double z : {7.6, 14.2}) make.block({kMiddle + side * 9.4 - 0.9, kBeforePost - 0.9, z}, {kMiddle + side * 9.4 + 0.9, kBeforePost + 0.8, z + 1}, 0.3, brass);
+        // About as far from one place to the next everywhere, or the curve through them would swing over its bend
+        constexpr int kUp = 7, kAlong = 3, kBends = 3;
+        const auto bend = [&](double before, double thick, const Modeller::Paint& paint) {
+            std::vector<Modeller::Knot> tube;
+            const auto go_through = [&](double aside, double z) { tube.push_back({{kMiddle + side * aside, before, z}, thick}); };
+            for (int i = 0; i < kUp; i++) go_through(kPost, kFoot + (kTop - kRound - kFoot) * i / kUp);
+            for (int i = 0; i <= kBends; i++) go_through(kPost - kRound * (1 - std::cos(kPi / 2 * i / kBends)), kTop - kRound * (1 - std::sin(kPi / 2 * i / kBends)));
+            for (int i = 1; i <= kAlong; i++) go_through(kPost - kRound + (kEnd - kPost + kRound) * i / kAlong, kTop);
+            make.rod(tube, paint);
+        };
+        bend(0, kThick, painted(side < 0 ? PaintBox::kNeonPink : PaintBox::kNeonTeal, Matter::kFire, 1, 1));
+        if (fine) bend(kThick * 0.7, kThick * 0.45, painted(PaintBox::kLinen, Matter::kFire, 1, 1));  // the gas is whitest in its middle
+        make.turned(kMiddle + side * kPost, 0, {{1.5, 0}, {1.5, kFoot}, {1.1, kFoot + 0.6}, {kThick, kFoot + 0.6}}, brass);
+        for (const double z : {8.4, 16.8}) make.block({kMiddle + side * kPost - 1.1, -1, z}, {kMiddle + side * kPost + 1.1, 0.8, z + 1}, 0.3, brass);
     }
+    make.block({kMiddle - kEnd - 0.3, -0.9, kTop - 1}, {kMiddle + kEnd + 0.3, 0.9, kTop + 1}, 0.5, brass);
+    to.mirrored.assign(to.seen.begin() + static_cast<std::ptrdiff_t>(gleams), to.seen.end());  // a puddle has no soft light, there it would be a pane
 }
 
 }  // namespace beyond

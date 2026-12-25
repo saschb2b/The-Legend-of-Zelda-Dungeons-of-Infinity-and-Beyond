@@ -18,7 +18,7 @@ namespace beyond {
 
 struct House {
     enum class Cover : uint8_t { kBlue, kRed, kGreen, kGolden, kPlanks, kLeaves };
-    enum class Front : uint8_t { kPlaster, kRubble, kBlocks, kWoven };
+    enum class Front : uint8_t { kPlaster, kRubble, kBlocks, kGolden };
     static constexpr int kFrontRows = 2;
     static constexpr double kWall = kFrontRows * kTile * kPropRise;  // how high its eaves are
 
@@ -49,9 +49,10 @@ std::vector<Props::Roof> roofs_of(const House& house);
 void add_front(Modeller& to, const House& house, std::vector<Corner>& shades);
 void add_roof(Modeller& to, const House& house, std::vector<Corner>& shades);
 
-// What the house of the jeweller has on its roof, and before its door (golden_shop.cpp)
+// What the house of the jeweller has on its roof, its front, and the leaf of its door, which stands upright (golden_shop.cpp)
 void add_stage(Modeller& to, const House& house, const Props::Roof& roof);
-void add_horns(Modeller& to, const House& house);
+void add_golden_front(Modeller& to, const House& house);
+void add_golden_leaf(Modeller& leaf);
 
 // Builds all of them, and says in `props` which tiles are theirs and where their roofs are.
 void build_houses(PropBuilder& builder, Props& props, bool fine);

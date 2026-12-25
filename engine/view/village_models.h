@@ -1,5 +1,5 @@
-// What stands under the open sky of the village, built from shapes (modeller.h) in the colours of the paint box: guardians of stone, graves,
-// the gate, a weathercock (village_stone.cpp), troughs, benches, fences and palisades (village_wood.cpp).
+// What stands under the open sky of the village, built from shapes (modeller.h) in the colours of the paint box: guardians of stone and graves
+// (village_stone.cpp), the weathercock and the gate of the square (village_square.cpp), troughs, benches, fences and palisades (village_wood.cpp).
 //
 // Plain functions, so they can be tested by themselves.
 #pragma once
@@ -20,6 +20,7 @@ struct VillageBody {
 // nullptr if that piece has none.
 const VillageBody* find_village_body(int column, int row);
 const VillageBody* find_stone_body(int column, int row);
+const VillageBody* find_square_body(int column, int row);
 const VillageBody* find_wooden_body(int column, int row);
 
 // One stake of a palisade, so many tiles high in the game's picture. Its foot is at 0.

@@ -396,7 +396,7 @@ Particle Effects::at(const Sight& sight, double x, double y, double up) const {
     Particle particle;
     particle.depth = sight.depth;
     particle.x = static_cast<float>(x + sight.aside);
-    particle.y = static_cast<float>(sight.y + y - sight.instance->y);
+    particle.y = static_cast<float>(sight.row + y - sight.foot);
     particle.z = static_cast<float>(sight.z + up);
     return particle;
 }

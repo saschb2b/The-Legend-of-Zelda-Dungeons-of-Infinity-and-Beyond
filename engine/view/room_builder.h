@@ -10,6 +10,7 @@
 #include "view/fires.h"
 #include "view/ground_reader.h"
 #include "view/ground_work.h"
+#include "view/height_map.h"
 #include "view/level.h"
 #include "view/meadow_builder.h"
 #include "view/prop_builder.h"
@@ -57,6 +58,7 @@ struct RoomModel {
     std::vector<Doorway> doorways;
     RoomWindows windows;
     std::vector<RoomFire> fires;
+    RoomHeights heights;                               // of all that stands still in it, for its shadows (shade_maps.h)
 
     void remove(Graphics& graphics) const;             // what the graphics processor has of it
     size_t bytes() const;                              // about so many does all of this take

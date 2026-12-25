@@ -140,7 +140,7 @@ void Effects::trickle_from_walls(const Particle& floor) {
         grain.age = -static_cast<int>(6 + behind * 0.12 + between(0, 46));
         grain.life = static_cast<int>(between(46, 70));
         grain.colour = grain.last = crumbs_of(grain) * between(0.7f, 1.0f);
-        add(grain);
+        add(grain, 0.7f);
     }
 }
 
@@ -159,7 +159,7 @@ void Effects::explode(const Sight& sight, double y) {
     Particle ball = sign_of(Particle::kOrb, light, 6.0f, 5, kFireColour);
     ball.grows = 0.3f;
     ball.fades = 0;
-    add(ball);
+    add(ball, kTells);
     add_burst(light, 18, 6, kFireColour, 1, 3);
     // Where it was a thin ring opens, and breaks into four.
     for (const int parts : {0, 4}) {
@@ -168,7 +168,7 @@ void Effects::explode(const Sight& sight, double y) {
         hoop.seed = static_cast<uint8_t>(parts);
         hoop.torn = 1;
         hoop.grows = 0.9f;
-        add(hoop);
+        add(hoop, kTells);
     }
     add_bolts(light, 8, 15, 3.8f, 11, {1.25f, 0.46f, 0.08f}, 7);  // four small flames fly out with it
     add_flash(middle, 25, 8, kFlash, on_water ? 0.30f : 0.6f);
@@ -205,21 +205,21 @@ bool Effects::watch_large_explosion(Sight& sight) {
     constexpr Colour kHot{1.25f, 0.76f, 0.12f}, kPale{1.25f, 0.96f, 0.30f};
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = 10;
-    add(sign_of(Particle::kOrb, middle, 7, kPicture + 1, kFireColour));
+    add(sign_of(Particle::kOrb, middle, 7, kPicture + 1, kFireColour), kTells);
     Particle ball = sign_of(Particle::kOrb, middle, kBegins, kPicture + 1, kHot, kPicture);
     ball.grows = (kBall - kBegins) / kPicture;
     ball.fades = 0;
-    add(ball);
+    add(ball, kTells);
     Particle ring = sign_of(Particle::kHoop, middle, kRing - 1.5f, kPicture + 1, kHot, 2 * kPicture);
     ring.torn = -1;  // it stays as wide as it is
     ring.grows = 0.3f;
     ring.fades = 0;
-    add(ring);
+    add(ring, kTells);
     Particle last = sign_of(Particle::kHoop, middle, kRing - 1.5f, kPicture + 4, kHot, 3 * kPicture - 1);
     last.torn = 0.8f;
     last.grows = 0.1f;
     last.fades = 1;
-    add(last);
+    add(last, kTells);
     add_flash(middle, 34, 22, {1.0f, 0.45f, 0.14f}, 0.34f);
     add_sparks(middle, 9, 2.6f, kSpark);
     for (int i = 0; i < kStars; i++) {
@@ -400,7 +400,7 @@ bool Effects::watch_pot(Sight& sight) {
         piece.up = between(1.1f, 1.7f);
         piece.weight = 0.13f;
         piece.colour = piece.last = colours[is_white ? i % 2 : 0];
-        add(piece);
+        add(piece, kTells);
     }
     add_shards(middle, is_white ? 5 : 9, 7, colours);
     if (is_globe) add_splinters(middle, 3, 8, colours[0]);
@@ -439,7 +439,7 @@ bool Effects::watch_bush(Sight& sight) {
         leaf.down = std::sin(way) * between(0.2f, 0.45f);
         leaf.up = between(0.9f, 1.7f);
         const Colour own = colour_of(flora, blooms ? kVioletColours : plant.colours, kSunny);
-        add_leaf(leaf, kLong * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), false);
+        add_leaf(leaf, kLong * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), false, kTells);
     }
     for (int i = many(is_fine ? 34 : 22); i > 0; i--) {
         const bool is_petal = blooms && i % 4 != 0;
@@ -466,7 +466,7 @@ bool Effects::watch_broken_rock(Sight& sight) {
     if (sight.age > 0) return false;
     const Particle middle = at(sight, sight.instance->x, sight.instance->y, 5);
     const Colour stone = as_there(middle, kStone, Matter::kStone);
-    add_chips(middle, 4, 0.8f, 1.7f, 4.0f, stone);
+    add_chips(middle, 4, 0.8f, 1.7f, 4.0f, stone, kTells);
     add_chips(middle, 9, 1.3f, 2.2f, 2.0f, stone);
     add_cold_sparks(middle, 9, 3.6f);
     add_dust(middle, 5, 8, 2, cloud_there(middle, kStoneDust, Matter::kStone), 0.45f);

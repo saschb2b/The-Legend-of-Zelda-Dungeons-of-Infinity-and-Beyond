@@ -85,6 +85,8 @@ const Form kFormTable[kForms] = {
     shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 0),
     shaped("oKeyBlock", 16, ThingShape::kKeyBlock, 16, 1),
     shaped("oCrystalSwitch", 16, ThingShape::kSwitch),
+    shaped("oFloorSwitch", 16, ThingShape::kKnob, 16, 0),
+    shaped("oFloorSwitch", 16, ThingShape::kKnob, 16, 1),
     with_height(shaped("oItem_Treasure", 16, ThingShape::kNone, 16), 16),  // their bodies are in chest.h
     with_height(shaped("oTreasureLarge", 32, ThingShape::kNone, 24), 24),
     shaped("oItem_TreasureBlock", 16, ThingShape::kBlock),
@@ -93,6 +95,9 @@ const Form kFormTable[kForms] = {
     shaped("oEnemy_MovingSpikeBlock", 16, ThingShape::kSpikes),
     shaped("oEnemy_Guru_Bar", 16, ThingShape::kBlock),
     shaped("oTorch", 16, ThingShape::kTorch, 16, -1, kFlames),
+    shaped("oEnemy_Medusa", 16, ThingShape::kMedusa),
+    shaped("oEnemy_Cannon", 16, ThingShape::kCannon),
+    with_height(shaped("oEnemy_Beamos", 16, ThingShape::kBeamos, 32), 32),
     {"oBook", 14, 16, 0, {box(Matter::kVarnish, 14, 13, 16)}},
     shaped("oSaveTent", 32, ThingShape::kTent, 31),
     shaped("oSaveTentFire", 16, ThingShape::kFirewood),
@@ -164,11 +169,12 @@ Form form_of_ring(int wide, int deep, bool first, bool last, int raised) {
     return form;
 }
 
-Form form_of_cart(bool across, bool shaken) {
-    const ThingShape shape = across ? shaken ? ThingShape::kCartAcrossShaken : ThingShape::kCartAcross
-                                    : shaken ? ThingShape::kCartAlongShaken : ThingShape::kCartAlong;
-    return with_height(shaped("", 16, shape, 20), 20);
+Form form_of_cart(bool across, const MineCart& cart) {
+    return with_height(shaped("", 16, across ? ThingShape::kCartAcross : ThingShape::kCartAlong, 20, cart.number()), 20);
 }
+
+Form form_of_eye(int step) { return shaped("", 8, ThingShape::kBeamosEye, 8, step); }
+Form form_of_gate_post() { return with_height(shaped("", 7, ThingShape::kGatePost, 16), 16); }
 
 Form form_of_roller(int wide, int deep, double rolled, int frame) {
     constexpr double kQuarter = 5.3 * 1.5708;  // of the way around it

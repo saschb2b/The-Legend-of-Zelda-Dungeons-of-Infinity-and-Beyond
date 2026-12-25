@@ -33,6 +33,11 @@ void spread(std::vector<uint8_t>& far, int columns, int rows) {
         for (int column = columns - 1; column >= 0; column--) closer(column, row, 1, 1);
     }
 }
+// South of the lower floor its own low wall takes the place of the upper one, unless that goes on over it.
+bool is_behind_low(const Walls* below, int column, int row) {
+    return below && row > 0 && below->kind(column, row - 1) == Walls::kLow && !below->goes_under(column, row - 1);
+}
+
 }  // namespace
 
 const Walls::Tile Walls::kOutsideTile{};
@@ -43,6 +48,7 @@ Walls::Walls(const CellGrid& given, int depth, double lean)
     for (size_t i = 0; i < tiles_.size(); i++) {
         tiles_[i].inner = (given.cells[i] & kCellInner) != 0;
         tiles_[i].ragged = (given.cells[i] & kCellRagged) != 0;
+        tiles_[i].dusk = (given.cells[i] & kCellDusk) != 0;
         tiles_[i].kind = kOpen;
     }
 }
@@ -198,6 +204,12 @@ bool Walls::goes_under(int column, int row) const {
 
 // Looks at every piece of wall from north to south.
 void Walls::find_low() {
+    const auto has_floor_aside = [&](int column, int row) {
+        for (int x = std::max(column - kReach, 0); x <= std::min(column + kReach, width_ - 1); x++) {
+            if (!tile(x, row).firm) return true;
+        }
+        return false;
+    };
     for (int column = 0; column < width_; column++) {
         for (int row = 0; row < height_;) {
             if (!tile(column, row).firm) {
@@ -218,12 +230,14 @@ void Walls::find_low() {
             }
             // Nobody sees the side of a pit that looks to the north.
             if (row > 0 && tile(column, row - 1).shaft) low = 0;
-            // South of the lower floor its own low wall may take the place of the upper one.
-            const bool taken = below_ && row > 0 && below_->kind(column, row - 1) == kLow && !below_->goes_under(column, row - 1);
+            const bool taken = is_behind_low(below_, column, row);
+            int high = taken && thick < 2 * kDeep ? end : row + low;
+            // A wall at the side of a floor begins right behind that low wall.
+            while (taken && high > row && high < end && below_->kind(column, high - 1) != kLow && has_floor_aside(column, high - 1)) high--;
             for (int y = row; y < end; y++) {
                 Tile& here = tile_of(column, y);
-                here.kind = taken ? kEmpty : y < row + low ? kLow : kHigh;
-                here.depth = static_cast<uint8_t>(y < row + low ? y - row + 1 : 0);
+                here.kind = y >= high ? kHigh : taken ? kEmpty : kLow;
+                here.depth = static_cast<uint8_t>(here.kind == kLow ? y - row + 1 : 0);
                 here.height = static_cast<uint8_t>(row > 0 && thick < 2 * kDeep && !storey_ ? kTile * low + 10 : static_cast<int>(high_));
             }
             row = end;
@@ -326,7 +340,7 @@ void Walls::close_gaps() {
                     if (from < 0) from = i;
                     continue;
                 }
-                if (from > 0 && i - from <= kReach) {
+                if (from > 0 && i - from <= kReach && !(down && is_behind_low(below_, line, from))) {
                     // Between two ways to the south there is no more than on them.
                     const Tile &before = at(from - 1), &after = at(i);
                     const bool low = after.way && after.kind == kLow && before.way && before.kind == kLow;
@@ -411,7 +425,9 @@ void Walls::measure_far() {
     for (int row = 0; row < height_; row++) {
         for (int column = 0; column < width_; column++) {
             if (!tile(column, row).firm) clear(near, column, row);
-            if (kind(column, row) == kEmpty || kind(column, row) == kBeyond) clear(out, column, row);
+            // A dark room beside a cliff begins right where this one ends.
+            const bool past = tile(column, row).dusk && !tile(column, row).inner;
+            if (kind(column, row) == kEmpty || kind(column, row) == kBeyond || past) clear(out, column, row);
         }
     }
     for (int row = 0; row < rows; row++) {

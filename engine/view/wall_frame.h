@@ -31,6 +31,10 @@ public:
     bool is_standing() const { return stands_; }
     // From now on all rows of the drawing are on the wall, a little closer together.
     void gather();
+    // Lays the drawing on a low wall from just behind the feet of whoever stands before it up to its outer edge.
+    void set_back();
+    // What hangs there is nearer to the viewer than everybody before that wall.
+    bool is_near() const { return side_ == kSouth; }
     // The same on another piece of such a wall.
     WallFrame moved(double x, double y) const;
     bool is_like(const WallFrame& other) const;  // but for less than what one could see

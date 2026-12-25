@@ -35,6 +35,12 @@ public:
     void draw(const Stand& stand, const TiltedCamera& camera, int flat, How how) const;
     // Where it touches the floor, from the left end of its picture and from its foot.
     const std::vector<SolidFaces::Foot>& feet(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].feet; }
+    // The simple body that throws its shadow (moving_shade.h): its middle from there as well, half of its size on the floor and its height. 0: it throws none.
+    struct Hull {
+        float x = 0, y = 0, wide = 0, deep = 0, tall = 0;
+        bool is_round = false;
+    };
+    const Hull& hull(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].hull; }
 
 private:
     struct Model {
@@ -47,7 +53,9 @@ private:
         uint32_t mirrored = 0, mirrored_from = 0;  // and those that a floor below it shows
         uint32_t flakes_from = 0;                  // of a globe with snow: what sinks in it (snow_globes.h). 0: none
         std::vector<SolidFaces::Foot> feet;
+        Hull hull;
     };
+    static Hull hull_of(const std::vector<Corner>& corners, uint32_t quads, bool grows);
     int model_of(const Stand& stand);
     Model make_model(const Form& form) const;
     Model make_chest(const Stand& stand, int lid) const;

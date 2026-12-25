@@ -9,6 +9,7 @@
 #include "view/lamps.h"
 #include "view/mood.h"
 #include "view/night.h"
+#include "view/room_shade.h"
 #include "view/screen_light.h"
 #include "view/sunlight.h"
 #include "view/tones.h"
@@ -23,20 +24,26 @@ struct Stage;
 
 class Lighting {
 public:
-    // The main light: the way to it, 1 long, the way to where one sees it in what shines, and how far its shadows fall to the right and
-    // down for every pixel of height.
+    // The main light: the way to it, 1 long, the way to where one sees it in what shines, and how its shadows fall. It stands behind what the camera
+    // sees, a little to the left, and everything throws its shadow towards us. What faces us has the light that ground and sky throw back
+    // (`back`, a part of its own). Shadows are shorter than such a light would make them, so that nobody's lies on the next one. By day they are half as
+    // long as a thing is high in its picture (kSolidRise), and in the low sun of the village and between the stars as long.
     struct Sun {
         float from[3], shine[3];
-        float across, down;
+        Slant fall;
+        float back;
     };
-    // By day these two do not fit together: the shadows of the flat pictures fall to the south, and the walls that the camera sees must
-    // not be dark.
-    static constexpr Sun kDay{{-0.55f, 0.22f, 0.806f}, {-0.55f, 0.22f, 0.806f}, static_cast<float>(kShadowAcross), static_cast<float>(kShadowDown)};
-    // The village lies in a low sun from the west. The shadows are long, and the walls that the camera sees have some of its light.
-    static constexpr Sun kEvening{{-0.74f, 0.27f, 0.616f}, {-0.70f, -0.20f, 0.685f}, 1.05f, 0.28f};
-    // Between walls most of the light comes from no side, and more from above. In a room with windows its shadows fall as the light does that comes
-    // in there (windows.h).
-    static constexpr Sun kInside{{-0.46f, 0.16f, 0.873f}, {-0.40f, -0.45f, 0.798f}, 0.30f, 0.48f};
+    // So bright a floor looks in the shade of it, beside the same floor in its light: everywhere the same, whatever the mood of the area is, and also beside
+    // a lamp, so that one learns to read it.
+    static constexpr float kShade = 0.54f, kShadeInside = 0.58f;
+    static constexpr Sun kDay{{-0.47f, -0.36f, 0.806f}, {-0.55f, 0.22f, 0.806f}, {0.27f, 0.20f, 0.05f}, 0.24f};
+    static constexpr Sun kEvening{{-0.446f, -0.257f, 0.857f}, {-0.40f, -0.45f, 0.798f}, {0.52f, 0.30f, 0.06f}, 0.34f};
+    // Between walls light comes from everywhere above and has no side. So around everything it is only a little darker. In a room with windows its shadows
+    // fall as the light does that comes in there (windows.h).
+    static constexpr Sun kInside{{-0.40f, -0.28f, 0.873f}, {-0.40f, -0.45f, 0.798f}, {0, 0, 0.75f}, 0.17f};
+    // How it falls in a room, as long as that is not dark and it does not rain. This does not change while the room stands.
+    static Slant fall_in(const RoomModel& model, bool dark);
+    static bool is_outdoors(const RoomModel& model);
 
     // That of most rooms of a floor, or of its night in the rain.
     static Sun sun_on(int floor, bool night);
@@ -70,6 +77,10 @@ public:
         Tone tone;                        // the colours of its area
         Colour sun = {};                  // that light where it falls on a floor
         float glass = 0;                  // how bright the sky is behind the windows
+        Sun main = kDay;                  // the main light, how its shadows fall,
+        float takes = 0.94f, shady = 0;   // how much of it they take, and with all of that of the light from everywhere,
+        float darker = 0.38f;             // and so much darker does a floor look there, whatever else lights it
+        bool dark = false;                // Lighting::is_dark
         bool is_arcade = false;           // the hall in the village, where every machine paints the floor before it
     };
     const Room& room(int index) const;       // that is shown
@@ -79,6 +90,7 @@ public:
     float between_walls() const { return walls_; }  // how much of the picture is
     bool rain() const { return rain_; }
     bool rains() const;  // whether it does so in the game by now
+    bool is_dark(int index) const;  // whether the game keeps a room dark
     bool flash() const { return night_.strikes(); }  // of lightning
     const Lamps& lamps() const { return lamps_; }
     const Sun& sun() const { return sun_; }
@@ -90,10 +102,11 @@ public:
     float sky() const { return sky_; }
     float clouds() const { return clouds_; }  // how bright they are
     float moonlight(double x, double y) const;
-    // How much of the main light does not reach a place, from 0 to 1, because a wall or a tree is in the way.
+    // How much of the moon's light does not reach a place, from 0 to 1, because a wall or a tree is in the way. In all other light shade_maps.h knows it.
     float shade_at(double x, double y, bool lower) const;
-    // The same for figures, whose shader does not know how light falls in between walls. In the light of a window it is below 0.
-    float shade_of_figure(double x, double y, bool lower) const;
+    // For figures, whose shader does not know how light falls in between walls: how much of the main light one lacks if `kept` of it does not reach him. In the
+    // light of a window it is below 0.
+    float shade_of_figure(double x, double y, bool lower, float kept) const;
     const Torches& torches() const { return torches_; }
 
     Colour away_from_lamps(double x, double y) const;  // of rain and leaves, which are everywhere
@@ -118,6 +131,8 @@ private:
     void update_room(const RoomModel& model, int floor, const Stage& stage, int passed);
     void mix_moods(double x, double y);
     Sun sun_of(const RoomModel& model) const;
+    static const Sun* sky_over(const RoomModel& model);
+    void find_shade(Room& room) const;
     void add_lamps(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage);
     void add_room_light(const Room& room, const RoomModel& model, double x, double y);
     void add_fires(const Room& room, const RoomModel& model, const Stage& stage);

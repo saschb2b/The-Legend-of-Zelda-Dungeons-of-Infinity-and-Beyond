@@ -27,7 +27,7 @@ Modeller as_seen(const Modeller& to, double x, double y, double thick) { return 
 
 // A round flask with two green bands around what glows in it like a fire
 void add_potion(Modeller& to, int) {
-    const Paint red = clay(Box::kScarlet, 1.25), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 0.95), grey = clay(Box::kGreyLinen, 0.8);
+    const Paint red = clay(Box::kGarnet, 1.2), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 0.95), grey = clay(Box::kGreyLinen, 0.8);
     Modeller on = as_seen(to, 4.4, -1.6, 3.2);
     on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.6}, {1.5, 7.6}, {1.5, 9}, {1.9, 9.4}}, red);
     on.turned(0, 0, {{3.6, 1}, {3.94, 1.6}, {3.96, 2.1}, {3.8, 2.2}}, green);
@@ -45,34 +45,9 @@ void add_salt(Modeller& to, int) {
     on.turned(0, 0, {{1.8, 4}, {2.4, 4.8}, {2.5, 7}, {2, 8.2}, {0.1, 8.5}}, light);
     if (to.is_fine()) on.ball({0, 2.2, 6.2}, {0.8, 0.6, 0.8}, iron(Box::kBlack));
 }
-// Beer, or something stronger. The glass is brown, the neck is wrapped in silver, and somebody has written its label.
-void add_beer(Modeller& to, const Vector& foot, double size) {
-    add_half(to, foot, {{2.1 * size, 0}, {2.4 * size, 0.8 * size}, {2.4 * size, 6 * size}, {1.4 * size, 8 * size}}, glass(Box::kSpice, 1.1));
-    if (to.is_fine()) {
-        const Vector near{foot.x, foot.y + 0.14 * size, foot.z};
-        add_half(to, near, {{2.42 * size, 2.6 * size}, {2.42 * size, 4.8 * size}}, painted(Box::kPaper, Matter::kCloth, 1));
-        to.rod({{{foot.x - 1.6 * size, foot.y + 1.7 * size, foot.z + 5.2 * size}, 0.4 * size}, {{foot.x - 1.5 * size, foot.y + 1.6 * size, foot.z + 7 * size}, 0.35 * size}}, painted(Box::kAmber, Matter::kGlass));
-    }
-    add_half(to, {foot.x, foot.y, foot.z + 7.6 * size}, {{1.5 * size, 0}, {1.1 * size, 1.6 * size}, {1.1 * size, 3.8 * size}, {1.4 * size, 4 * size}, {1.3 * size, 5 * size}, {0.01, 5.2 * size}}, painted(Box::kPaleSteel, Matter::kSteel, 0.85));
-}
-
-// Everybody in the village eats this, and nobody says what it is.
-void add_green_dish(Modeller& to, const Vector& foot, double size, const Paint& rim) {
-    const Paint black = painted(Box::kBlack, Matter::kGlaze, 1.1), green = painted(Box::kLeaf, Matter::kGlaze, 1.1), brown = painted(Box::kSpice, Matter::kGlaze, 1);
-    const auto ring = [&](double part) { return oval({foot.x, foot.y}, size * part, size * part * 0.88, to.is_fine() ? 22 : 10); };
-    to.turned(foot.x, foot.y, {{size * 0.60, foot.z}, {size * 0.94, foot.z + 1.2}, {size, foot.z + 2.2}, {size * 0.95, foot.z + 2.6}, {size * 0.78, foot.z + 2}, {0.01, foot.z + 1.6}}, rim, 0.88);
-    to.plate(ring(0.76), {foot.x, foot.y}, foot.z + 1.4, foot.z + 2.2, 0.1, black);
-    to.turned(foot.x, foot.y, {{size * 0.26, foot.z + 2.1}, {size * 0.24, foot.z + 3.2}, {size * 0.12, foot.z + 3.8}, {0.01, foot.z + 3.9}}, green, 1);
-    for (int i = 0; i < 8; i++) {
-        const double angle = kPi * (i / 4.0 + 0.125), x = foot.x + std::cos(angle) * size * 0.53, y = foot.y + std::sin(angle) * size * 0.47;
-        to.ball({x, y, foot.z + 2.2}, {size * 0.09, size * 0.08, 0.4}, i % 2 ? green : brown);
-    }
-    if (to.is_fine()) to.cord(ring(0.80), foot.z + 2.3, 0.22, painted(Box::kTan, Matter::kGlaze, 0.8));
-}
-
-void add_first_beer(Modeller& to, int) { add_beer(to, {5, -2.4, 0}, 1); }
-void add_far_beer(Modeller& to, int) { add_beer(to, {8, -2.4, 0}, 1); }
-void add_near_beer(Modeller& to, int) { add_beer(to, {4, -2.4, 0}, 1); }
+void add_first_beer(Modeller& to, int) { add_beer(to, {5, -2.4, 0}); }
+void add_far_beer(Modeller& to, int) { add_beer(to, {8, -2.4, 0}); }
+void add_near_beer(Modeller& to, int) { add_beer(to, {4, -2.4, 0}); }
 
 void add_large_dish(Modeller& to, int) { add_green_dish(to, {11, -7.4, 0}, 8, wood(Box::kHoney, 0.9)); }
 void add_small_dish(Modeller& to, int) { add_green_dish(to, {8, -7, 0}, 7.6, wood(Box::kCopper, 0.86)); }
@@ -140,7 +115,7 @@ void add_till(Modeller& to, int) {
         to.block({x - wide * 0.38, at.y - 0.7, at.z - 0.3}, {x + wide * 0.38, at.y + 0.7, at.z + 0.7}, 0.2, is_green ? painted(Box::kLeaf, Matter::kGlaze, 0.9) : painted(Box::kLinen, Matter::kGlaze, (row + column) % 2 ? 0.9 : 0.66));
     }
 }
-void add_brown_jug(Modeller& to, int) { add_jug(to, {4.6, -2.8, 0}, 9.6, Box::kSpice, false); }
+void add_brown_jug(Modeller& to, int) { add_ring_jug(to, {4.6, -2.8, 0}, 3.3, Box::kSpice); }
 void add_mug(Modeller& to, double x, double y, PaintBox::Colour colour) {
     const Paint paint = clay(colour);
     if (to.is_fine()) to.rod({{{x + 1.7, y, 3.4}, 0.35}, {{x + 3, y + 0.1, 2.8}, 0.35}, {{x + 1.9, y + 0.2, 1}, 0.35}}, paint);
@@ -226,6 +201,44 @@ constexpr VillageBody kThings[] = {
     {9, 93, add_knife, 16, -3.6, 14, 3.2, false}, {116, 62, add_hot_iron, 16, -2.6, 13.6, 4.4, false}};
 
 }  // namespace
+
+// Beer, or something stronger, in brown glass with a cap of silver. Light runs down its side, and somebody has written its label. Who looks down at a
+// bottle sees it shorter than it is, so this one is as tall as it takes to look like the drawing.
+void add_beer(Modeller& to, const Vector& foot) {
+    constexpr double kBelly = 2.4;
+    add_half(to, foot, {{2.1, 0}, {kBelly, 0.8}, {kBelly, 8}, {1.3, 10.4}, {1.15, 13.2}}, glass(Box::kSpice, 1.25));
+    if (to.is_fine()) {
+        // On the glass, between two angles that are counted from the right
+        const auto stick = [&](double from, double till, double low, double high, const Paint& paint) {
+            to.surface(3, 1, paint, [&](double across, double below) {
+                const double angle = kPi * (from + (till - from) * across);
+                return Vector{foot.x + std::cos(angle) * (kBelly + 0.1), foot.y + std::sin(angle) * (kBelly + 0.1) * 0.9, foot.z + high + (low - high) * below};
+            });
+        };
+        stick(0.70, 0.53, 1, 8, painted(Box::kAmber, Matter::kGlass, 1.35));
+        stick(0.72, 0.28, 4.2, 6.8, painted(Box::kPaper, Matter::kCloth, 1.75));
+    }
+    add_half(to, {foot.x, foot.y, foot.z + 12.8}, {{1.45, 0}, {1.35, 1}, {1.4, 4.2}, {1.2, 4.9}, {0.01, 5.1}}, painted(Box::kPaleSteel, Matter::kSteel, 0.85));
+}
+
+// Everybody in the village eats this, and nobody says what it is. It still has all of its legs.
+void add_green_dish(Modeller& to, const Vector& foot, double size, const Paint& rim) {
+    constexpr double kDeep = 1.04;  // as round as it is drawn, for whoever looks down at it
+    const Paint black = painted(Box::kBlack, Matter::kGlaze, 1.1), green = painted(Box::kLeaf, Matter::kGlaze, 1.1), brown = painted(Box::kSpice, Matter::kGlaze, 1);
+    const auto ring = [&](double part) { return oval({foot.x, foot.y}, size * part, size * part * kDeep, to.is_fine() ? 22 : 10); };
+    to.turned(foot.x, foot.y, {{size * 0.60, foot.z}, {size * 0.94, foot.z + 1.2}, {size, foot.z + 2.2}, {size * 0.95, foot.z + 2.6}, {size * 0.78, foot.z + 2}, {0.01, foot.z + 1.6}}, rim, kDeep);
+    to.plate(ring(0.76), {foot.x, foot.y}, foot.z + 1.4, foot.z + 2.2, 0.1, black);
+    for (const double side : {-1.0, 1.0}) {
+        const auto add = [&](double across, double down, const Paint& paint) { to.ball({foot.x + side * across * size, foot.y + down * size, foot.z + 2.2}, {size * 0.09, size * 0.085, 0.6}, paint); };
+        add(0.25, -0.46, brown);
+        add(0.54, -0.08, green);
+        add(0.53, 0.26, brown);
+        add(0.25, 0.48, green);
+    }
+    to.ball({foot.x, foot.y + size * 0.02, foot.z + 2.1}, {size * 0.28, size * 0.27, 1}, brown);
+    to.ball({foot.x, foot.y - size * 0.03, foot.z + 2.6}, {size * 0.18, size * 0.24, 1.6}, green);
+    if (to.is_fine()) to.cord(ring(0.80), foot.z + 2.3, 0.22, painted(Box::kTan, Matter::kGlaze, 0.8));
+}
 
 const VillageBody* find_table_thing(int column, int row) {
     for (const VillageBody& thing : kThings) {

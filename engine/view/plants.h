@@ -32,7 +32,7 @@ enum class LeafForm : uint8_t {
 // Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up. Blossoms have
 // that of their hearts at last, and staves only the first two.
 enum PlantColours : uint8_t { kTreeColours, kBarkColours, kBushColours, kPinkColours, kRedColours, kYellowColours, kVioletColours, kCactusColours, kTubColours, kWhiteColours,
-                              kHedgeColours, kNeedleColours, kVineColours, kSilverColours, kPlantColours };
+                              kHedgeColours, kNeedleColours, kVineColours, kSilverColours, kDryColours, kPlantColours };
 constexpr int kColoursOfPlant = 4;
 extern const float kPlantPalette[kPlantColours * kColoursOfPlant][3];
 extern const float kPlantWidths[kPlantColours];  // half of that of a leaf, in pixels of the game
@@ -58,6 +58,19 @@ struct PlantCorner {
     Corner packed() const;
 };
 int bough_of(const Corner& corner);
+int high_of(const Corner& corner);        // over its place
+
+// What a quad is of a plant, for whoever wants to know how high that stands (height_map.h).
+enum class PlantPart : uint8_t {
+    kNothing,  // of the leaves around something solid, which reach beyond it, or below a crown
+    kCrown,
+    kWhole,    // a low plant in one picture, which leans back from its foot
+    kStem,
+};
+PlantPart part_of(const Corner& corner);
+// Where on the picture of a crown it is, or on its dark inside, from -1 to 1 in both directions. They are round, and nothing is outside of them. False if it is
+// of something else.
+bool find_on_crown(const Corner& corner, float (&on)[2]);
 
 // Whatever grows in one place. The lighter qualities show pictures of all of them (plant_page.h).
 enum PlantPicture : uint8_t {

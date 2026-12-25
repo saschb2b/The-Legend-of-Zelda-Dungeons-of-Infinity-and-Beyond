@@ -11,8 +11,9 @@ uniform vec3 PatchHues[12]; // a red one shows only what is red of a grey stone
 uniform vec3 Everywhere;    // what all of them give to every place together, however far away they are
 float room_is_lit() { return clamp((Strength.z - 0.08) / 0.92, 0.0, 1.0); }
 // How much the game shows of a place. No shades are drawn on what has only a colour, and between lamps on all sides it would have none. So a side
-// that looks to where that light comes from gets more of it than a floor, and one that turns away less.
-vec3 shown_there(vec2 place, vec3 normal) {
+// that looks to where that light comes from gets more of it than a floor, and one that turns away less. What the flat picture draws further away from
+// everything in the room than it stands here gets less, too.
+vec3 shown_further(vec2 place, float further, vec3 normal) {
     float open = room_is_lit(), all = max(Everywhere.r, max(Everywhere.g, Everywhere.b));
     if (open > 0.99) return vec3(1.0);
     vec3 lit = Everywhere;
@@ -20,7 +21,9 @@ vec3 shown_there(vec2 place, vec3 normal) {
     for (int i = 0; i < 12; i++) {
         if (Patches[i].w <= 0.0) break;
         vec2 way = Patches[i].xy - place;
-        float far = length(way), left = max(1.0 - far * Patches[i].z, 0.0), much = Patches[i].w * left * left * sqrt(left);
+        // Never below 0, and nobody leaves out the rest of the round: some compilers take the root all the same, and all of this place is black then.
+        float far = length(vec3(way, further)), left = max(1.0 - far * Patches[i].z, 0.0);
+        float much = Patches[i].w * left * left * sqrt(left);
         lit += PatchHues[i] * much;
         all += much;
         from += way * (much / max(far, 8.0));
@@ -28,6 +31,9 @@ vec3 shown_there(vec2 place, vec3 normal) {
     float turned = 0.45 + 0.55 * normal.z + 0.75 * dot(normal.xy, from) / max(all, 0.001);
     return mix(min(lit, vec3(1.0)) * max(turned, 0.2), vec3(1.0), open);
 }
+vec3 shown_there(vec2 place, vec3 normal) { return shown_further(place, 0.0, normal); }
+// It has what is high further up. So the frame of a door hardly gets any of the small light in it, and what stands between large ones as much as below.
+vec3 shown_high(vec3 place, vec3 normal) { return shown_further(place.xy, 0.6 * max(place.z, 0.0), normal); }
 float much_shown(vec2 place, vec3 normal) { return dot(shown_there(place, normal), vec3(0.30, 0.59, 0.11)); }
 // What has the colour of one pixel of those pictures would be as dark everywhere as the place of that pixel, a tomb as its far edge. The game shows
 // `there` of that. So much lighter or darker is another place.
@@ -57,7 +63,7 @@ vec3 place() {
     foot = in_Position + Stands;
     vec3 stands = foot;
     lies = mod(floor(flags / 64.0), 2.0);
-    if (lies * card > 0.5) {
+    if (Wind.y > 0.0 && lies * card > 0.5) {
         float high = rise / 32.0, beat = sin(Wind.x * 0.085 + foot.x * 0.12 + rise * 0.07);
         blow = gust(foot.xy, Wind.x) * Wind.y;
         stands.x -= min(high * high, 2.4) * (Wind.y * 0.5 + 2.2 * blow + 0.8 * beat * (0.3 * Wind.y + blow));
@@ -111,12 +117,14 @@ varying float lighter;     // this place than the one that its one colour is fro
 // All of the screen's light is at its edge, and none a hand further. It counts three times on what has that colour, and a third of it shines back from
 // whatever this is made of: here in the lighter qualities, and in kBodyFull.
 float from_screen(vec3 normal) {
+    if (ScreenHue == vec3(0.0)) return 0.0;
     vec3 way = ScreenAt - in_Position;
     float left = max(1.0 - length(max(abs(way) - ScreenHalf, 0.0)) / 9.0, 0.0);
     return left * left * clamp(0.45 + 0.75 * dot(normal, way) / max(length(way), 0.1), 0.0, 1.0);
 }
 // Things have pictures of their own, so only scenery takes its colour from a place in the room.
-float shown_where_taken() { return painted < 0.5 && plain > 0.5 && Stands == vec3(0.0) ? max(much_shown(taken, vec3(0.0, 0.0, 1.0)), 0.03) : 0.0; }
+bool has_lent_colour() { return painted < 0.5 && plain > 0.5 && Stands == vec3(0.0); }
+float shown_where_taken() { return max(much_shown(taken, vec3(0.0, 0.0, 1.0)), 0.03); }
 void main() {
     vec3 stands = place();
     gl_Position = gm_Matrices[4] * vec4(stands + Lean * rise, 1.0);
@@ -137,26 +145,35 @@ void main() {
     int first = int(kind + 0.5) * 2;
     matter = Surfaces[first];
     weave = Surfaces[first + 1];
-    own = painted - shown_where_taken();
+    own = has_lent_colour() ? painted - shown_where_taken() : painted;
     screen = from_screen(normal);
 #else
-    // The gloss of the better qualities, but without that of lamps
-    float key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * moonlight(foot.xy), much = kind == 12.0 ? 0.3 : 1.0, wet = Night.z * open * (0.45 + 0.55 * up) * much;
-    vec2 shines = Shining[int(kind + 0.5)];
-    shines = vec2(shines.x * much + 0.50 * wet, mix(shines.y, max(shines.y, 27.0), wet));
-    vec3 back = reflect(normalize(foot - EyeAt), normal), there = painted > 0.5 ? shown_there(foot.xy, normal) : vec3(1.0);
-    float first = shown_where_taken();
-    lighter = first > 0.0 ? beside(first, foot.xy, normal) : 1.0;
-    float sun = max(dot(back, KeyShine), 0.0);
-    gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
-    gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
+    float much = kind == 12.0 ? 0.3 : 1.0, wet = Night.z * open * (0.45 + 0.55 * up) * much, key = 0.0;
+    lighter = 1.0;
+    gleam = vec3(0.0);
+    if (form.z > 5.5) {
+        light = form.z > 7.5 ? in_Colour.bbb * shown_there(foot.xy, vec3(0.0, 0.0, 1.0)) : in_Colour.bbb;
+        return;
+    }
+    vec3 there = vec3(1.0);
+    if (painted > 0.5) there = shown_high(foot, normal);
+    else if (has_lent_colour()) lighter = beside(shown_where_taken(), foot.xy, normal);
+    if (room_is_lit() > 0.0) {
+        // The gloss of the better qualities, but without that of lamps
+        key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * moonlight(foot.xy);
+        vec2 shines = Shining[int(kind + 0.5)];
+        shines = vec2(shines.x * much + 0.50 * wet, mix(shines.y, max(shines.y, 27.0), wet));
+        vec3 back = reflect(normalize(foot - EyeAt), normal);
+        float sun = max(dot(back, KeyShine), 0.0);
+        gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
+        gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
+    }
     light = limited(dull_light(foot, normal, world.w, key, 0.35) + FromGround * (world.w * max(0.55 - 0.55 * normal.z, 0.0)) + Least) * ((1.0 - Shaded.y) * (1.0 - 0.38 * wet) * there);
     vec3 screen = ScreenHue * from_screen(normal);
     light += screen * 3.0;
     gleam += screen * 0.30;
     if (special > 1.5 && room_is_lit() < 0.5) special = 0.0;
     if (kind == 24.0) special = 3.0 + step(128.0, flags), light = vec3(1.0);  // what burns or glows does so in the dark, too
-    if (form.z > 5.5) light = in_Colour.bbb * (form.z > 7.5 ? shown_there(foot.xy, vec3(0.0, 0.0, 1.0)) : vec3(1.0));
 #endif
 }
 )";
@@ -287,6 +304,8 @@ uniform vec3 ScreenHue;
 uniform float Least;
 uniform vec2 Shaded;
 uniform float Rain;
+uniform float Floor;    // the height of the one below it
+uniform vec2 Fall;      // so far a shadow falls for every pixel of height. 1 and 1 for a thing: it would lie in its own
 uniform vec3 FromGround;  // what comes back from there by day. What looks up has none of it
 // A thread of water: a film that is hardly seen but for the stone that it makes dark and for its glints, and drops that hurry down in it, each
 // with a tail. `at` says how far from its middle this is, and how long the way was up to here.
@@ -378,18 +397,27 @@ void main() {
     }
     colour = mix(toned(colour, family.xyz), colour, fire);
     if (own > 0.5) {
-        vec3 seen = mix(shown_there(world.xy, normal), vec3(1.0), fire);
+        vec3 seen = mix(shown_high(world.xyz, normal), vec3(1.0), fire);
         colour *= seen;
         gloss *= max(seen.r, max(seen.g, seen.b));
     } else if (own < 0.0) {
         colour *= beside(-own, world.xy, normal);
     }
     vec4 dark = dark_there();
-    float open = world.w * under * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * (1.0 - SunFall.w * dark.a) * moonlight(world.xy);
+    float high = max(world.z - Floor, 0.0);
+    vec2 reach = still_at(world.xy + facing.xy * 1.2, high);
+    if (Fall.x < 1.0) dark.a = texture2D(Shadow, OnFloor.xy + (world.xy + Fall * high) * OnFloor.zw).a;
+    if (facing.z > 0.6 && high > 4.0) dark.r = mark_above(world.xy);  // Stand::kFlat
+    // Less than a floor: one sees its form by its own light and dark sides, and most of its shade is its own.
+    sunned = 1.0 - 0.82 * SunFall.w * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x));
+    find_sky(0.5 * normal.z, 1.0);
+    // What is steep has light from more than above it.
+    float open = world.w * under * mix(1.0, reach.y, 0.55 + 0.45 * clamp(normal.z, 0.0, 1.0)) * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * moonlight(world.xy);
     if (Night.z > 0.0) soak(Night.z * open * (0.45 + 0.55 * max(face.z, 0.0)) * (1.0 - 0.70 * leafy), colour, gloss, sharpness);
-    sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * dark.a) * (1.0 - Shaded.x) * mix(open, 1.0, 0.6));
+    find_kept(high);
+    sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x))) * mix(open, 1.0, 0.6));
     thrown.rgb += FromGround * (open * max(0.55 - 0.55 * normal.z, 0.0));
-    light_up(world.xyz, normal, open * (1.0 - 0.30 * dark.a) * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
+    light_up(world.xyz, normal, open * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
     dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least + ScreenHue * (screen * 3.0);
     float spared = spare(dull, family.w);
     dull = mix(dull * spared, vec3(1.75), fire);
@@ -409,6 +437,7 @@ varying float lighter;
 varying vec4 family;
 uniform vec3 KeyFrom, SunWay;
 uniform float Floor;    // the height of the one below it
+uniform float Darker;   // so much darker is a floor without the main light
 #ifdef SMALL
 uniform vec4 Veil;      // the light of the air before it, and how much of it that hides
 #endif
@@ -449,7 +478,8 @@ void main() {
         grow_moss(colour, vec4(small.b * 0.6 - 0.1, small.r * 0.3, small.b * 0.6, 0.3 * small.g), 1.0);
     }
     vec4 dark = dark_there();
-    lit *= (1.0 - 0.62 * dark.r) * (1.0 - 0.40 * SunFall.w * dark.a);
+    if (facing.z > 0.6 && world.z - Floor > 4.0) dark.r = mark_above(world.xy);
+    lit *= (1.0 - 0.62 * dark.r) * (1.0 - Darker * dark.a);
     // The light from a window climbs what stands there: this place has as much of it as the one of the floor behind it on its way.
     if (Pane.w > 0.0) lit += 0.6 * sun_of(texture2D(Shadow, OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw)) * max(dot(facing, SunWay) / SunWay.z, 0.0);
 #ifdef SMALL

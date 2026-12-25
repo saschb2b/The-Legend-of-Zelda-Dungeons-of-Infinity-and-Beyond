@@ -169,6 +169,21 @@ void WallFrame::gather() {
     deep_ = tall_;
 }
 
+// It is a little flatter than the wall, over whose steps it lies.
+void WallFrame::set_back() {
+    if (side_ != kSouth || stands_) return;
+    constexpr double kFirst = 2.5, kLast = 26.5, kOverSteps = 1.7, kOverRim = 0.7, kRows = Walls::kDeep * kTile;
+    const Place foot = at(0, deep_, 0);
+    const auto place = [&](double far, double over) { return Place{foot.x, foot.y + far, foot.z + Walls::kLowRise * std::min(far / kRows, 1.0) + over}; };
+    const Place first = place(kFirst, kOverSteps), last = place(kLast, kOverRim);
+    down_ = {0, (first.y - last.y) / deep_, (first.z - last.z) / deep_};
+    corner_ = last;
+    find_out();
+    const double rise = (high_ - low_) / kRows;
+    high_ = low_ + rise * kLast;
+    low_ += rise * kFirst;
+}
+
 WallFrame WallFrame::moved(double x, double y) const {
     WallFrame other = *this;
     other.left_ += x;

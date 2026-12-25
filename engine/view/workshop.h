@@ -1,9 +1,9 @@
-// Where the rooms get ready before the player comes to them: their models (room_builder.h), the pictures of the plants in them (plant_page.h), their
-// floors (ground_work.h) and the skins of everything (skins.h). It is the one place that knows how much time there is for all that, so whatever else has to be made for a room belongs here,
+// Where the rooms get ready before the player comes to them: their models (room_builder.h), the pictures of the plants in them (plant_page.h), the
+// shadows of what stands still (shade_maps.h), their floors (ground_work.h) and the skins of everything (skins.h). It is the one place that knows how much time there is for all that, so whatever else has to be made for a room belongs here,
 // too.
 //
-// Before every picture it does a small portion, in the order in which the player needs it: what is missing in a room that he sees, then the models of
-// all rooms that he can come to, then their floors and skins, those behind the nearest door first (ways.h). Those that are ready stay as long as there
+// Before every picture it does a small portion, in the order in which the player needs it: what is missing in a room that he sees, then the models and
+// shadows of all rooms that he can come to, then their floors and skins, those behind the nearest door first (ways.h). Those that are ready stay as long as there
 // is memory for them.
 //
 // In a test the portion is always the same, counted in what things take on a PC, so that a scene looks the same whenever it is played. For a player it
@@ -18,15 +18,18 @@
 #include "draw/graphics.h"
 #include "view/plant_page.h"
 #include "view/rooms.h"
+#include "view/shade_maps.h"
 #include "view/skins.h"
 #include "view/spare_time.h"
 #include "view/ways.h"
 
 namespace beyond {
 
+class Lighting;
+
 class Workshop {
 public:
-    Workshop(RoomModels& rooms, PlantPage& plants, Skins& skins) : rooms_(rooms), plants_(plants), skins_(skins) {}
+    Workshop(RoomModels& rooms, PlantPage& plants, ShadeMaps& shades, Skins& skins) : rooms_(rooms), plants_(plants), shades_(shades), skins_(skins) {}
 
     // For a player, whose device is measured. In a test all computers do the same.
     void measure(bool on) { measures_ = on; }
@@ -35,7 +38,7 @@ public:
 
     // The rooms for a picture that begins with this corner of the engine's room. While something hides all of them none has to be there.
     // So many steps have passed since the last one.
-    void begin(double x, double y, bool are_hidden, int passed = 1);
+    void begin(double x, double y, bool are_hidden, const Lighting& lighting, int passed = 1);
     // What the player sees of them: everything, or nothing because a page lies over them, or nothing at all for a moment
     enum class Sight { kRooms, kPage, kNothing };
     // Then a portion of the work. The picture shows no more than this part of the engine's room.
@@ -50,12 +53,13 @@ public:
     Kept kept() const;
     void start(double steps);  // before a picture: the steps since the last one took so many seconds
     void pass(double seconds);  // after it: so long was the program busy with it and with these steps
+    double last_portion() const { return spent_; }  // seconds, before pass()
 
     std::vector<std::string> take_news();       // lines for the log: rooms that came late, and all of a floor when he leaves it
     std::string report() const;                 // on this floor
 
 private:
-    enum Need { kModel, kPlants, kPlan, kFloor, kSkin, kBetterSkin, kNothing };  // the plan is what its floors will look like
+    enum Need { kModel, kPlants, kShade, kPlan, kFloor, kSkin, kBetterSkin, kNothing };  // the plan is what its floors will look like
     struct Wanted {
         int index;               // the game's number of the room
         bool is_seen;
@@ -92,6 +96,7 @@ private:
 
     RoomModels& rooms_;
     PlantPage& plants_;
+    ShadeMaps& shades_;
     Skins& skins_;
     bool measures_ = false, is_done_ = false;
     size_t most_ = size_t{32} << 20;
@@ -99,7 +104,7 @@ private:
     std::vector<Way> ways_;
     std::vector<Door> doors_;                // these when the ways were found
     int floor_ = -1, here_ = -1, next_ = -1;  // and the rest when the order was,
-    uint32_t changes_ = 0, version_ = 0, olds_ = 0;  // of the rooms,
+    uint32_t changes_ = 0, version_ = 0, olds_ = 0, falls_ = 0;  // of the rooms and their shadows,
     int pictures_ = 0;                       // so many pictures ago
     bool arrives_ = true;                    // nobody has seen the present room yet
     WorkPace paces_[kNothing];

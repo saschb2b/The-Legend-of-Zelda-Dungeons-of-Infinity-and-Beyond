@@ -112,6 +112,7 @@ private:
     void add_log(const Tile& tile);
     void add_small(const Tile& tile);
     void add_low(const Tile& tile);
+    Dot find_drawing(const Tile& tile) const;
     void add_low_foot(const Tile& tile);
     void add_parapet(const Tile& tile);
     void add_steps(const Tile& tile);

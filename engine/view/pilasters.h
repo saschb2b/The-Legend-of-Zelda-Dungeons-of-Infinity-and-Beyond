@@ -38,16 +38,19 @@ void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relie
 // The room of such a model: x goes along the wall, y out of it over the floor, and z up, leaning back as the wall does or not. Its colours come
 // from the drawing of the part on the wall.
 ModelSpace space_before_wall(const WallFrame& frame, bool upright = false);
+// What stands there, laid on the steps of a low wall instead: up goes up them, `along` times as far, and what comes out of the wall comes `out`
+// times as far out of them. It begins just behind the feet of whoever stands before that wall.
+Modeller laid_on_steps(const Modeller& to, double along, double out);
 struct PilasterPlace {
     enum Stand : uint8_t {
         kLeaning,  // against a wall that one sees from the front
-        kUpright,  // before one along which one looks. Its head reaches back to the rim of that
-        kPost,     // in a low wall, whose steps rise behind it
+        kUpright,  // in one along which one looks. Its foot ends at the edge of the floor, and its head reaches back to the rim of that wall
+        kLying,    // on the steps of a low wall, with its foot towards the floor and its head on the rim
     };
     Stand stand = kLeaning;
     double lean = 0;  // so far does the upper edge of the wall lie behind its foot
 };
-// 16 wide and as high as its wall, or only a post.
+// 16 wide and as high as its wall.
 void build_pilaster(Modeller& to, int kind, const PilasterPlace& place);
 
 }  // namespace beyond

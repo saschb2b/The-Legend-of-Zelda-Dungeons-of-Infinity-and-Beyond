@@ -23,11 +23,13 @@ public:
 
 private:
     bool is_full() const { return shaders_.have_all(); }
+    TiltedCamera::Moved moved(const Frame& frame, const Stand& stand) const { return stand.borne && has_hero_ ? hero_ : frame.camera.moved(stand.spot, stand.middle); }
+    Matrix upright(const Frame& frame, const Stand& stand) const;
     void draw_card(const Frame& frame, const Stand& stand, float mark, float seen);
     void draw_itself(const Frame& frame, const Stand& stand, float mark, float seen);
     void put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright);
     void put_gate(const Stand& stand);
-    void put_ice(const Stand& stand, bool there);
+    void put_ice(const Frame& frame, const Stand& stand, bool there);
     void put_wading(const Frame& frame, const Stand& stand);
     void put_light(const Frame& frame, const Stand& stand, float shade);
     float shade_at(const Frame& frame, const Stand& stand) const;
@@ -35,6 +37,8 @@ private:
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
+    bool has_hero_ = false;             // On a coarse scene
+    TiltedCamera::Moved hero_{0, 0};    // what the player bears goes with him.
 };
 
 }  // namespace beyond

@@ -33,7 +33,7 @@ PaintBox::Colour colour_of(const Small& small) {
 }  // namespace
 
 void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
-    const double radius = crystal.radius, shoulder = crystal.high * 0.70;
+    const double radius = crystal.radius, shoulder = crystal.high * crystal.shoulder;
     const auto lean = [&](double z) { return Vector{foot.x + crystal.lean_x * z / crystal.high, foot.y + crystal.lean_y * z / crystal.high, foot.z + z}; };
     const auto around = [&](double angle, double z, double wide) {
         const Vector middle = lean(z);
@@ -47,12 +47,19 @@ void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
         const double from = kPi * (0.5 - side / 3.0) + kPi / 6 + crystal.turned, till = from - kPi / 3;
         const Modeller::Paint paint = painted(crystal.colour, Matter::kCrystal, side ? (side < 0 ? 0.92 : 0.34) : 0.60, 0.5);
         to.surface(1, to.is_fine() ? 2 : 1, paint, [&](double across, double below) { return around(across < 0.5 ? from : till, shoulder * (1 - below), radius * (1 - 0.14 * below)); });
-        const Modeller::Paint tip = painted(crystal.colour, Matter::kCrystal, side ? (side < 0 ? 1.0 : 0.50) : 0.82, 0.8);
+        const Modeller::Paint tip = painted(side < 0 ? crystal.tip : crystal.colour, Matter::kCrystal, side ? (side < 0 ? 1.0 : 0.50) : 0.82, 0.8);
         to.surface(1, 1, tip, [&](double across, double below) { return below < 0.5 ? point : around(across < 0.5 ? from : till, shoulder, radius); });
+    }
+    const double edge = kPi * (0.5 + 1 / 6.0) + crystal.turned;
+    if (crystal.spark > 0) {
+        const Vector foot_of_point = around(edge, shoulder, radius), at = foot_of_point + (point - foot_of_point) * 0.35 + Vector{0, 0.559, 0.829} * 0.2;
+        to.surface(1, 1, painted(Box::kPaleSteel, Matter::kCrystal, 1.2, 1), [&](double across, double below) {
+            const double down = across + below - 1;
+            return Vector{at.x + (across - below) * crystal.spark, at.y + 0.829 * down * crystal.spark, at.z - 0.559 * down * crystal.spark};
+        });
     }
     if (!to.is_fine() || radius < 1.3) return;
     // The edge that catches the light
-    const double edge = kPi * (0.5 + 1 / 6.0) + crystal.turned;
     const Modeller::Paint bright = painted(Box::kQuartz, Matter::kCrystal, 0.9, 0.3);
     to.surface(1, 1, bright, [&](double across, double below) {
         const Vector at = around(edge, shoulder * (1 - 0.8 * below), radius * (1.02 - 0.11 * below));

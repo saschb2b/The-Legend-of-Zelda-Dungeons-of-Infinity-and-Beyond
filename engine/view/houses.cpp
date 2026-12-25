@@ -24,7 +24,7 @@ struct Fronted {
     House::Front front;
 };
 constexpr Fronted kFronted[] = {{0, 82, 7, House::Front::kPlaster}, {11, 85, 3, House::Front::kRubble}, {7, 88, 4, House::Front::kBlocks}, {11, 87, 2, House::Front::kBlocks},
-                                {0, 90, 7, House::Front::kWoven}};
+                                {0, 90, 7, House::Front::kGolden}};
 constexpr int tile_number(int column, int row) { return row * Sheet::kColumns + column; }
 
 const Covered* cover_of(const PropCell& cell) {

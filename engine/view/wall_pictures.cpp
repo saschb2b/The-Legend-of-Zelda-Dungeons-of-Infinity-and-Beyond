@@ -48,7 +48,13 @@ const WallPicture& WallPicture::put_out() const {
 bool WallPicture::find_frame(const Walls& walls, double left, double top, WallFrame& frame) const {
     if (is_light()) {
         frame = WallFrame(side, side == WallFrame::kWest ? left - kBelow : left, side == WallFrame::kNorth ? top - kBelow : top, kWide, kDeep);
-        return frame.hang(walls) || frame.stand(walls, kFoot);
+        WallFrame upright = frame;
+        const bool hangs = frame.hang(walls);
+        // South of a lower floor another piece of wall may be near, which ends before it gets here.
+        if (hangs && std::fmax(frame.last(0), frame.last(kDeep)) > 0 && std::fmin(frame.first(0), frame.first(kDeep)) < kWide) return true;
+        if (!upright.stand(walls, kFoot)) return hangs;
+        frame = upright;
+        return true;
     }
     if (kind == kNeon) {
         const NeonSize size = size_of_neon(sprite);
@@ -60,6 +66,7 @@ bool WallPicture::find_frame(const Walls& walls, double left, double top, WallFr
     frame = WallFrame(side, left, top, kSize, kSize);
     if (!frame.hang(walls, kBeside, kDeep)) return false;
     frame.gather();
+    frame.set_back();
     return true;
 }
 
@@ -83,7 +90,7 @@ void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::v
     } else if (kind == kNeon) {
         add_neon(sprite, frame, fine, to);
     } else {
-        add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts : 0}, to);
+        add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts : 0, fine}, to);
     }
 }
 

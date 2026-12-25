@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "view/shade_maps.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
@@ -62,6 +63,7 @@ void ThrownLight::draw(const Frame& frame, const WallMaps& maps, const LampShade
 void ThrownLight::draw_room(const Frame& frame, const RoomModel& room, const WallMaps::Map& map, bool upper) {
     if (upper ? room.relief.tall : !room.relief.tall && !room.relief.below) return;
     Look(graphics_, shaders_, frame).put_room(frame.lighting.room(room.index), room.present);
+    frame.shades.put(room, upper);
     put_texture(graphics_, "Walls", map.texture ? map.texture : graphics_.plain().texture, Graphics::kFiltered);
     if (map.texture) put(graphics_, "OnMap", {map.walls.x, map.walls.y, 1 / map.walls.width(), 1 / map.walls.height()});
     else put(graphics_, "OnMap", {0, 0, 0, 0});

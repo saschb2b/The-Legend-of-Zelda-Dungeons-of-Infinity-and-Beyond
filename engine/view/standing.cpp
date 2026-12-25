@@ -7,7 +7,9 @@
 #include "view/falls.h"
 #include "view/figure_page.h"
 #include "view/kinds.h"
+#include "view/lamp_shade.h"
 #include "view/rows.h"
+#include "view/shade_maps.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
@@ -21,6 +23,7 @@ void Standing::begin(const Frame& frame, const Canvases& canvases) {
     canvases_ = canvases;
     using_ = known_[0] = known_[1] = known_[2] = kNothing;
     figures_.begin(frame);
+    marks_.begin(frame, rooms_);
 }
 
 void Standing::look_at(const Frame& frame, const Matrix& view) {
@@ -88,9 +91,17 @@ void Standing::draw_on_walls(const Frame& frame) {
     constexpr double kInfinity = std::numeric_limits<double>::infinity();
     const Groups groups{Props::kOnWalls, Props::kOnWalls};
     begin_meadow(groups);
+    draw_leaves(frame, Props::kOnWalls);
     draw_scenery(frame, RoomModels::kEvery, groups, -kInfinity, kInfinity);
     draw_meadow(frame, RoomModels::kEvery, kInfinity);
     draw_hung(frame, true);
+}
+
+// What closes the doors, before their frames.
+void Standing::draw_leaves(const Frame& frame, Props::Group group) {
+    if (!doors_.has_leaves(group)) return;
+    use(frame, kScenery);
+    doors_.draw_leaves(frame, group);
 }
 
 // `on_top`: what stands on a wall that is cut below the place where the game has it.
@@ -106,12 +117,9 @@ void Standing::draw_hung(const Frame& frame, bool on_top) {
 // The doors in the walls of a floor and what hangs there.
 void Standing::draw_on_faces(const Frame& frame, bool upper) {
     doors_.draw_ways(frame, upper);
-    if (doors_.has_leaves(upper)) {
-        use(frame, kScenery);
-        doors_.draw_leaves(frame, upper);
-    }
     constexpr double kInfinity = std::numeric_limits<double>::infinity();
     const Props::Group group = upper ? Props::kHungUpper : Props::kHungLower;
+    draw_leaves(frame, group);
     draw_scenery(frame, RoomModels::kEvery, {group, group}, -kInfinity, kInfinity);
     if (upper) draw_hung(frame, false);
     else use(frame, kNothing);
@@ -326,6 +334,8 @@ void Standing::draw_meadow(const Frame& frame, RoomModels::Which which, double t
         put(graphics_, "Rain", frame.lighting.room(room.index).rain ? 1.0f : 0.0f);
         put(graphics_, "Level", layer_ == Meadow::kOnWalls ? 0.0f : 1.0f);
         put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, layer_ != Meadow::kOnLower).numbers);
+        put(graphics_, "Floor", layer_ != Meadow::kOnLower ? 0 : kLowerFloor);
+        frame.shades.put(room, layer_ != Meadow::kOnLower);
         put_veil((std::max(from, to - kFarPiece) + to) / 2);
         graphics_.draw_mesh(room.meadow_mesh, range.first, range.count, frame.flat);
     });
@@ -339,6 +349,13 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
         // For what lies on that floor, and for the blades among the plants (plant_page_shaders.h)
         put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, group != Props::kOnLower).numbers);
         put(graphics_, "Floor", group != Props::kOnLower ? 0 : kLowerFloor);
+        const Slant& fall = frame.lighting.room(room.index).main.fall;
+        if (frame.lighting.room(room.index).rain) put(graphics_, "Fall", {1, 1});
+        else put(graphics_, "Fall", {fall.across, fall.down});
+        const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
+        frame.shades.put(room, !is_lower);
+        frame.fires.put_none();
+        marks_.put_on_scenery(graphics_, from, to, is_lower);
         if (kind == Props::kPlants) put(graphics_, "Level", group == Props::kOnWalls ? 0.0f : 1.0f);
         put_veil((from + to) / 2);
         const auto draw = [&](const Props::Range& part, float there) {
@@ -362,6 +379,7 @@ float Standing::mark_of(const Frame& frame, const Stand& stand) const {
 }
 
 void Standing::draw_thing(const Frame& frame, const Stand& stand) {
+    if (stand.blinks) return;
     if (Glows::has(frame, stand, Glows::kBehind)) {
         use(frame, kNothing);
         glows_.draw_at(frame, stand, Glows::kBehind);
@@ -388,13 +406,24 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     const bool grows = frame.bodies.grows(stand);
     use(frame, grows ? kGrownThings : kBodies);
     const bool in_frame = stand.form && stand.form->shape == ThingShape::kHouseDoor;  // it has the light of the wall around it
-    const float shade = shaders_.has(ShaderSet::kWallShade) && !in_frame && !stand.raised && !stand.twin && stand.level < kLevelAboveUpper
-        ? frame.lighting.shade_at(stand.middle, stand.spot.y - 1, stand.low) : 0;
+    const bool in_shade = !in_frame && !stand.is_up() && !stand.twin && stand.level < kLevelAboveUpper;
+    const double x = stand.middle, y = stand.spot.y - 1;
+    // In the best qualities its pixels know what keeps light from them.
+    const float shade = !in_shade ? 0 : frame.lighting.rain() ? frame.lighting.shade_at(x, y, stand.low) : shaders_.have_all() ? 0 : frame.shades.kept_from(x, y, stand.low);
     const Look look(graphics_, shaders_, frame);
     look.put_room(frame.lighting.room_at(stand.middle, stand.spot.y), 1);
     put(graphics_, "Shaded", {shade, look.hidden(stand)});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, !stand.low).numbers);
     put(graphics_, "Floor", stand.low ? kLowerFloor : 0);
+    put(graphics_, "Fall", {1, 1});
+    if (in_shade) {
+        frame.shades.put_at(stand.middle, stand.spot.y - 1, stand.low);
+        frame.fires.put(stand.middle + stand.spot.aside, stand.spot.y, stand.low);
+    } else {
+        frame.shades.put_none();
+        frame.fires.put_none();
+    }
+    marks_.put_on(graphics_, frame, stand);
     put(graphics_, "Own", stand.type->own);
     frame.lighting.screens.put(graphics_, stand);
     put_veil(stand.spot.y);
@@ -415,10 +444,10 @@ void Standing::draw_hidden(const Frame& frame) {
     const Stand* const bearer = frame.figures.bearer();
     bool is_done = false;
     for (const Stand& stand : frame.stands) {
-        if (stand.type->kind != ThingType::kStanding || stand.form || stand.gate || stand.level > kLevelUpper) continue;
+        if (stand.type->kind != ThingType::kStanding || stand.form || stand.gate || stand.level > kLevelUpper || stand.blinks) continue;
         const bool is_player = frame.has_link && ((stand.x == frame.link_x && stand.y == frame.link_y) || stand.type->held);
         if (!is_player && !is_behind_edge(stand)) continue;
-        const bool is_borne = bearer && stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held);
+        const bool is_borne = bearer && !bearer->blinks && stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held);
         if ((is_borne && is_done) || rooms_.is_covered(stand.middle, stand.spot.foot - kChest, stand.low)) continue;
         figures_.draw(frame, is_borne ? *bearer : stand, mark_of(frame, stand), kFaint);
         is_done = is_done || is_borne;

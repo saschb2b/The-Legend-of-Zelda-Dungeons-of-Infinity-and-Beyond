@@ -4,14 +4,15 @@
 namespace beyond {
 
 // Mist in two layers that go past each other. It comes in from all sides, most from the corners, and can close in on a place.
-constexpr const char* kFringeFragment = R"(
-varying vec2 place;
+constexpr const char* kFringeMist = R"(
 uniform vec4 Mist;      // its colour, and how much of it there is
 uniform vec4 Around;    // that place, how far it closes in, and how much it turns around it
 uniform vec2 Bars;      // 1 where black follows to the left and right, and above and below
 uniform float Time;
+#ifndef SMALL
 uniform sampler2D Noise;
-void main() {
+#endif
+vec4 mist_at(vec2 place) {
     vec2 way = place * 2.0 - 1.0, side = abs(way), middle = Around.xy * vec2(1.33, 1.0), from = place * vec2(1.33, 1.0) - middle;
     way *= way;
     float near = length(from), bend = Around.w / (1.0 + 9.0 * near * near), c = cos(bend), s = sin(bend), closes = min(Around.z, 1.0);
@@ -28,8 +29,30 @@ void main() {
     float billow = slow * 0.74 + fine * 0.26, much = smoothstep(0.14, 1.85, far + (billow - 0.5) * 0.60) * Mist.a * mix(0.80, 1.0, closes);
     vec2 last = smoothstep(0.80, 0.94, side + (billow - 0.5) * 0.10) * Bars;
     float stays = 1.0 - (1.0 - (1.0 - last.x) * (1.0 - last.y)) * smoothstep(0.0, 0.3, Mist.a);
-    gl_FragColor = vec4(Mist.rgb * (0.68 + 0.44 * billow) * much * stays, 1.0 - (1.0 - much) * stays);
+    return vec4(Mist.rgb * (0.68 + 0.44 * billow) * much * stays, 1.0 - (1.0 - much) * stays);
 }
+)";
+
+constexpr const char* kFringeFragment = R"(
+varying vec2 place;
+void main() { gl_FragColor = mist_at(place); }
+)";
+
+// In the smallest quality it has no fine layer, so all of it is soft enough to be worked out at the corners of a net (Fringe::kNet).
+constexpr const char* kFringeNetVertex = R"(
+attribute vec2 in_Position;
+attribute vec4 in_Colour;
+attribute vec2 in_TextureCoord;
+uniform mat4 gm_Matrices[5];
+varying vec4 mist;
+void main() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
+    mist = mist_at(in_TextureCoord);
+}
+)";
+constexpr const char* kFringeNetFragment = R"(
+varying vec4 mist;
+void main() { gl_FragColor = mist; }
 )";
 
 constexpr const char* kFringeThingVertex = R"(

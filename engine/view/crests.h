@@ -17,8 +17,8 @@ namespace beyond {
 
 class Crest {
 public:
-    // Along such edges, which it marks. Those where turf would lie below a boulder are gone.
-    explicit Crest(std::vector<GrassEdge>& edges);
+    // Along such edges of a room, which it marks. Those where turf would lie below a boulder are gone.
+    Crest(std::vector<GrassEdge>& edges, const Rectangle& room);
     // Adds them to the relief of a room, after everything else on the tops of its walls.
     void add_to(Relief& relief) const;
 
@@ -37,6 +37,7 @@ private:
     };
     void find_lines(const std::vector<GrassEdge>& edges);
     void find_corners();
+    static bool is_cut(const Line& line, const Crag::Lump& lump, const Rectangle& room);
     static Vector place(const Line& line, const Crag::Point& point);
 
     std::vector<Line> lines_;

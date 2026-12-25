@@ -7,6 +7,7 @@
 #include "view/arcade_machines.h"
 #include "view/chest.h"
 #include "view/flora.h"
+#include "view/height_map.h"
 #include "view/shader_tools.h"
 #include "view/snow_globes.h"
 #include "view/village_signs.h"
@@ -72,6 +73,7 @@ int SolidThings::model_of(const Stand& stand) {
         model.variant = variant;
         model.seen = model.solid = model.mirrored = static_cast<uint32_t>(plant.size() / 4);
         model.mesh = graphics_.add_mesh(plant.data(), model.seen);
+        model.hull = hull_of(plant, model.seen, true);
         model.feet = std::move(faces.feet);
         models_.push_back(std::move(model));
     }
@@ -145,6 +147,39 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     // A quad's corners go around it.
     for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
     model.mesh = graphics_.add_mesh(corners.data(), quads);
+    model.hull = hull_of(corners, model.solid, false);
+}
+
+// Around everything that is higher than a doormat. Its corners say whether it is round, and most of it lies as high as the top.
+SolidThings::Hull SolidThings::hull_of(const std::vector<Corner>& corners, uint32_t quads, bool grows) {
+    constexpr float kLow = 1.2f, kReach = 64;
+    HeightMap heights({-kReach, -kReach, 2 * kReach, kReach / 2}, 0);
+    heights.add(corners.data(), quads, grows ? HeightMap::kPlants : HeightMap::kBodies);
+    int left = heights.width, top = heights.height, right = -1, bottom = -1;
+    std::vector<float> all;
+    for (int row = 0; row < heights.height; row++) {
+        for (int column = 0; column < heights.width; column++) {
+            const float high = heights.at(static_cast<double>(heights.x) + column, static_cast<double>(heights.y) + row);
+            if (high < kLow) continue;
+            all.push_back(high);
+            left = std::min(left, column);
+            right = std::max(right, column);
+            top = std::min(top, row);
+            bottom = std::max(bottom, row);
+        }
+    }
+    if (all.empty()) return {};
+    const size_t near_top = all.size() * 4 / 5;
+    std::nth_element(all.begin(), all.begin() + static_cast<ptrdiff_t>(near_top), all.end());
+    Hull hull;
+    hull.wide = static_cast<float>(right - left + 1) / 2;
+    hull.deep = static_cast<float>(bottom - top + 1) / 2;
+    hull.x = heights.x + static_cast<float>(left) + hull.wide;
+    hull.y = heights.y + static_cast<float>(top) + hull.deep;
+    hull.tall = all[near_top];
+    // A round one leaves a fifth of the box around it empty.
+    hull.is_round = static_cast<float>(all.size()) < 0.90f * 4 * hull.wide * hull.deep && hull.wide < 2 * hull.deep && hull.deep < 2 * hull.wide;
+    return hull;
 }
 
 void SolidThings::enter(int floor, int64_t pictures) {

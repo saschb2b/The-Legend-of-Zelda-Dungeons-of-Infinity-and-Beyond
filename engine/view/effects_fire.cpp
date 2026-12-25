@@ -81,6 +81,7 @@ bool Effects::watch_fire(Sight& sight) {
     const bool stays = sight.instance->sprite == campfire_sprite_;
     Particle foot = at(sight, sight.instance->x, sight.instance->y + (stays ? kFoot * 2 : kFoot));
     if (stays) foot.depth.row += 9;
+    else lift(sight, sight.instance->x, sight.instance->y + kFoot, foot, kIsOnFire);
     if (sight.age == 0) {
         Particle middle = foot;
         middle.z += 6;

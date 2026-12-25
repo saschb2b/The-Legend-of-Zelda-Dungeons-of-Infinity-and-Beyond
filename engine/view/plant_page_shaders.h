@@ -54,13 +54,15 @@ void main() {
         show_card();
         return;
     }
-    vec3 at = place() + Lean * high;
+    vec3 at = place();
+    float left = at.z < 26.0 ? 1.0 - 0.6 * mark_above(at.xy) : 1.0;  // as in kPlantVertex
+    at += Lean * high;
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     on = seen_at();
     // The picture has its own light already, which is that of a day. Too little of it is left between its leaves at night. A gust that turns
     // them over makes them pale.
     float known = (Drawn.w + max(dot(normal, Drawn.xyz), 0.0)) * (1.0 - 0.22 * Night.z);
-    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + Least) * ((1.0 - Shaded.y) * (1.0 + 0.45 * turned) / known);
+    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + Least) * ((1.0 - Shaded.y) * left * (1.0 + 0.45 * turned) / known);
 #ifndef SMALL
     ground = vec3(0.0);
 #endif

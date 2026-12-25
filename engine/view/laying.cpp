@@ -5,8 +5,8 @@ namespace beyond {
 bool Laying::lay(int map, TileMap& tiles, float x, float y, Atlas::Place floor) const {
     const auto draw = [&](Atlas::Place place, RoomModels::Share share) {
         scene.atlas.use(graphics, place);
-        tiles.draw(x, y, time, rooms.share(map, share));
-        if (share != RoomModels::kLiquid) scene.take_lines(place, map);
+        scene.tile_light().draw(tiles, x, y, time, rooms.share(map, share));
+        scene.take_lines(place, map);
     };
     if (map == RoomTiles::kCeiling) {
         scene.roofs.take(tiles, x, y, time);
@@ -27,7 +27,8 @@ bool Laying::lay(int map, TileMap& tiles, float x, float y, Atlas::Place floor) 
     const bool has_liquid = map > RoomTiles::kCeiling || map == RoomTiles::kWalls || (map == RoomTiles::kFloorLower && rooms.has_lava());
     if (has_liquid && scene.water.wants_shapes()) {
         graphics.begin_recording();
-        draw(floor, RoomModels::kLiquid);
+        scene.atlas.use(graphics, floor);
+        tiles.draw(x, y, time, rooms.share(map, RoomModels::kLiquid));
         scene.water.add(map, graphics.end_recording());
     }
     draw(floor, RoomModels::kRest);

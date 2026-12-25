@@ -107,6 +107,12 @@ ModelSpace space_before_wall(const WallFrame& frame, bool upright) {
     return space;
 }
 
+Modeller laid_on_steps(const Modeller& to, double along, double out) {
+    constexpr double kFirst = 2.5, kRise = Walls::kLowRise / (Walls::kDeep * kTile);
+    const double level = 1 / std::hypot(1, kRise), rise = kRise * level;
+    return to.laid({0, -kFirst, kFirst * kRise}, {0, rise * out, level * out}, {0, -level * along, rise * along});
+}
+
 void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y) {
     constexpr double kLeast = 6;
     const Walls* const walls = relief.walls_of(pilaster.lower);
@@ -115,25 +121,23 @@ void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relie
     if (!walls || !frame.hang(*walls, kWide / 2, kTall)) return;
     // Of one that stands in a corner there has to be more than a rest.
     if (frame.first(kTall) > kLeast || frame.last(kTall) < kWide - kLeast) return;
-    const int group = pilaster.lower ? Props::kHungLower : Props::kHungUpper;
     const bool is_low = pilaster.side == WallFrame::kSouth;
     PilasterPlace place;
-    place.stand = is_low ? PilasterPlace::kPost : pilaster.is_turned() ? PilasterPlace::kUpright : PilasterPlace::kLeaning;
+    place.stand = is_low ? PilasterPlace::kLying : pilaster.is_turned() ? PilasterPlace::kUpright : PilasterPlace::kLeaning;
     std::vector<Corner> corners;
-    if (!is_low) {
-        constexpr double kAside = 5, kDark = 0.55;
-        add_wall_shade({-kAside, 1, kWide + kAside, kTall + 2, kDark}, frame, corners);
-        if (!corners.empty()) to.add({group, to.row_of(frame.top()), PropBuilder::kBodyTurn, 0, 0}, {corners[0], corners[1], corners[2], corners[3]});
-        corners.clear();
-    }
+    constexpr double kAside = 5, kDark = 0.55, kBeforeFoot = 1;
+    add_wall_shade({-kAside, 1, kWide + kAside, is_low ? kTall - kBeforeFoot : kTall + 2, kDark}, frame, corners);
+    if (!corners.empty()) to.add({pilaster.lower ? Props::kHungLower : Props::kHungUpper, to.row_of(frame.top()), PropBuilder::kBodyTurn, 0, 0}, {corners[0], corners[1], corners[2], corners[3]});
+    corners.clear();
     ModelSpace space = space_before_wall(frame, place.stand == PilasterPlace::kUpright);
     place.lean = std::fabs(frame.at(kWide / 2, 0, 0).x - frame.at(kWide / 2, kTall, 0).x);
     space.u += static_cast<double>(Props::kOverhead);
     Modeller model(space, to.is_fine(), corners);
     build_pilaster(model, pilaster.kind, place);
     frame.cut(corners);
-    add_to_wall(to, group, frame, corners, true);
-    const Vector foot = space.place({kWide / 2, 3, 0});
+    add_to_wall(to, group_on_wall(frame, relief, pilaster.lower), frame, corners, true);
+    if (is_low) return;
+    const Vector foot = space.place({kWide / 2, pilaster.is_turned() ? -2.0 : 3.0, 0});
     constexpr double kAround = 11;
     constexpr int kSoft = 120;
     to.add_foot(to.row_of(foot.y), foot.x, foot.y, foot.z, kAround, kAround, kSoft, true);

@@ -28,11 +28,15 @@ void Staging::rest() {
     Instance* const tent = find(kTent);
     Instance* const fire = tent ? find(kTentFire) : nullptr;
     if (!fire) {
-        dusk_ = night_ = camp_ = {};
+        dusk_ = night_ = camp_ = asleep_ = {};
         return;
     }
-    // He lies there from the moment in which he lights his fire until he leaves the page that comes when the game is saved.
+    // He lies there from the moment in which he lights his fire until he leaves the page that comes when the game is saved. That page is made after 25
+    // steps, and the night has only just fallen then. So the view lingers there, and the page waits for that (NovaPicture.gml).
+    constexpr int kNight = 120, kLingers = kNight - 25;  // sixtieths of a second
     Instance* const page = find(kSavedPage);
+    if (page && asleep_.part <= 0) linger.ask(kLingers);
+    asleep_.go(page != nullptr, kLingers, 70);
     const bool burns = read(fire, "FireLit") > 0.5, sleeps = burns && (tent->alarm[0] > 0 || (page && read(page, "Close") < 0.5));
     dusk_.go(sleeps || read(tent, "DB_Started") > 0.5, 46, 80);
     night_.go(sleeps, 22, 70);
@@ -57,7 +61,7 @@ void Staging::rest() {
     spot.blur = 0.55f * late;
     stage_.show(spot);
     stage_.fires = mix(430, 22, late);  // only his own
-    stage_.near = std::max(stage_.near, 1 + 0.06f * dusk_.soft() + 0.22f * night);
+    stage_.near = std::max(stage_.near, 1 + 0.06f * dusk_.soft() + 0.22f * night + 0.05f * asleep_.soft());
     dissolve(0.6f * night, kFire * 0.6f);
 
     let_in(camp, kMoon * (1.5f * late), 118);

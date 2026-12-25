@@ -126,6 +126,19 @@ Matrix TiltedCamera::flat() const {
                       -(x + width_ / 2), -(y + height_ / 2) * upright_, across_ * width_ / 2, 1});
 }
 
+TiltedCamera::Moved TiltedCamera::moved(const Spot& spot, double middle) const {
+    const Point foot = project(middle + spot.aside, spot.y, spot.z);
+    return {foot.x - (middle - x), foot.y - (spot.foot - y)};
+}
+
+Matrix TiltedCamera::in_pixels(const Moved& by, double left, double top) const {
+    const auto way = [](double place, double by_much) { return std::round(place + by_much) - place; };
+    Matrix matrix = flat();
+    matrix.at[12] += static_cast<float>(way(left - x, by.x));
+    matrix.at[13] += static_cast<float>(way(top - y, by.y) * upright_);
+    return matrix;
+}
+
 TiltedCamera::Rows TiltedCamera::rows() const {
     const double middle = y + height_ / 2, far = away_ + middle * sine_;
     return {{static_cast<float>((down_ * cosine_ - sine_) / 2), static_cast<float>((far - down_ * (middle * cosine_ + shift_)) / 2), static_cast<float>(-sine_), static_cast<float>(far)}};

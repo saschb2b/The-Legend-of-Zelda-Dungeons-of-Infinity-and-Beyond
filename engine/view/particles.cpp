@@ -33,7 +33,7 @@ void Particles::fade(int steps) {
 }
 
 void Particles::add(const Particle& particle, float matters) {
-    if (static_cast<float>(all_.size()) < static_cast<float>(most_) * matters) all_.push_back(particle);
+    if (matters >= kTells || static_cast<float>(all_.size()) < static_cast<float>(most_) * matters) all_.push_back(particle);
 }
 
 void Particles::step(const Ground& ground, const Air& air, bool game_waits) {

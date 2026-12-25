@@ -491,7 +491,7 @@ bool Effects::watch_water_burst(Sight& sight) {
         ball = ball_of_water(ball, 3.7f);
         ball.grows = -0.6f * ball.size / kTakes;
         ball.life = kTakes + 1;
-        add(ball);
+        add(ball, kTells);
         add_star(out(kFar), 3.2f, 9, kBubble, 0, kTakes);
     }
     for (int i = many(11); i > 0; i--) {

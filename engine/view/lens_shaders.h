@@ -101,6 +101,13 @@ void main() {
 }
 )";
 
+// A finished picture with few pixels, larger.
+constexpr const char* kEnlargedFragment = R"(
+varying vec2 place;
+uniform sampler2D gm_BaseTexture;
+void main() { gl_FragColor = texture2D(gm_BaseTexture, sharp_at(place / Canvas.xy, Canvas.zw) * Canvas.xy); }
+)";
+
 // The rows that stay sharp, and how blurred another one is.
 constexpr const char* kFocus = R"(
 uniform vec4 Focus;     // the first and the last sharp row, the way to full blur, its strength

@@ -42,7 +42,7 @@ bool WallFaces::is_wide_ledge(int column, int row) const {
     return true;
 }
 
-// Tops lose themselves in the dark, away from the floor. Those between two floors do not.
+// Tops lose themselves in the dark, away from the floor. Those between two floors do not, and neither do cliffs, behind which the land goes on.
 double WallFaces::light_on_top(double column, double row) const {
     const int left = static_cast<int>(std::clamp<double>(std::floor(column), 0, walls_.width() - 1));
     const int top = static_cast<int>(std::clamp<double>(std::floor(row), 0, walls_.height() - 1));
@@ -51,10 +51,20 @@ double WallFaces::light_on_top(double column, double row) const {
     for (int i = 0; i < 4; i++) {
         const Walls::Point& point = walls_.point(left + i % 2, top + i / 2);
         const double part = (i % 2 ? column - left : left + 1 - column) * (i / 2 ? row - top : top + 1 - row);
-        const double dark = point.near < 2 || point.out > 1 ? 1 : point.near == 2 || point.out == 1 ? 0.62 : point.near == 3 ? 0.30 : 0.16;
+        const double dark = walls_.is_cliff() || point.near < 2 || point.out > 1 ? 1 : point.near == 2 || point.out == 1 ? 0.62 : point.near == 3 ? 0.30 : 0.16;
         light += part * (ledge ? static_cast<double>(point.open) : dark);
     }
-    return light;
+    return light * (0.2 + 0.8 * left_of_day(column, row));
+}
+
+// Behind cliffs the land goes on, and so does the day. But where a room with a ceiling lies there, it loses itself in the dark around that.
+double WallFaces::left_of_day(double column, double row) const {
+    constexpr double kLeft[] = {0, 0.62, 0.9, 1};
+    const int left = static_cast<int>(std::clamp<double>(std::floor(column), 0, walls_.width() - 1)), top = static_cast<int>(std::clamp<double>(std::floor(row), 0, walls_.height() - 1));
+    if (!walls_.tile(left, top).dusk) return 1;
+    double day = 0;
+    for (int i = 0; i < 4; i++) day += (i % 2 ? column - left : left + 1 - column) * (i / 2 ? row - top : top + 1 - row) * kLeft[std::min<int>(walls_.point(left + i % 2, top + i / 2).out, 3)];
+    return day;
 }
 
 void WallFaces::add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down,
@@ -72,7 +82,7 @@ void WallFaces::add_top_piece(const Top& top, double left, double right, double 
             quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light, top.brick.lit,
                              top.stones.x + on.u + kRoof + WallCourses::kPlain, top.stones.y + on.v);
         } else {
-            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), 1, top.stones.x + at + kRoof, top.stones.y + beside);
+            quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light_on_top(column, row), left_of_day(column, row), top.stones.x + at + kRoof, top.stones.y + beside);
         }
     }
     add(steep_, quad);

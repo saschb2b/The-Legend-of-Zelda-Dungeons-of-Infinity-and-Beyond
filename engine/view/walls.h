@@ -42,6 +42,7 @@ public:
         bool door = false;
         bool deep_door = false;  // that leads from the lower floor below this wall
         bool ragged = false;   // a floor's edge with holes in it
+        bool dusk = false;     // of cliffs: their light ends here, at the model's edge
         // Only of the walls around a lower floor:
         bool ledge = false;    // solid, and nothing stands on it
         bool above = false;    // here a wall does
