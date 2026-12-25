@@ -1,10 +1,12 @@
 """The rules, the guide, the direction and the skills name files, commands, keys and tools. Here all of them have to be there."""
 import cmath
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
 import math
+import os
 import re
 import shlex
 import subprocess
@@ -14,6 +16,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import beyond
 import beyond_mcp
@@ -563,6 +566,45 @@ template <class T> struct L { enum { kThree }; };  // NO
             for thread in threads:
                 thread.join()
         self.assertEqual((len(most), max(most)), (6, 2))
+
+
+class OriginalTests(unittest.TestCase):
+    """The original game in a fresh clone, where nothing lies in the folder that all checkouts share."""
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.game = self.zipped('assets/game.droid', b'the game')
+        self.package = self.zipped('zeldadoi/zeldadoi.port', self.game)
+        self.enterContext(patch.dict(os.environ))
+        os.environ.pop('BEYOND_ORIGINAL', None)
+        self.enterContext(patch.object(shared, 'shared', lambda: self.folder / 'shared'))
+        self.enterContext(patch.object(shared, 'CHECKSUM', hashlib.sha256(self.package).hexdigest()))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        self.network = self.enterContext(patch('urllib.request.urlopen', side_effect=lambda *_, **__: io.BytesIO(self.package)))
+
+    def zipped(self, name, data):
+        file = io.BytesIO()
+        with ZipFile(file, 'w') as archive:
+            archive.writestr(name, data)
+        return file.getvalue()
+
+    def test_it_is_loaded_once(self):
+        for _ in range(2):
+            folder = shared.original()
+            self.assertEqual([(folder / name).read_bytes() for name in ('zeldadoi.port', 'game.droid')], [self.game, b'the game'])
+        self.network.assert_called_once()
+
+    def test_what_arrives_damaged_is_loaded_again(self):
+        whole, self.package = self.package, self.package[:50]
+        self.assertRaisesRegex(shared.Problem, 'Try again', shared.original)
+        self.package = whole
+        self.assertEqual((shared.original() / 'zeldadoi.port').read_bytes(), self.game)
+
+    def test_what_is_wrong_is_said(self):
+        self.network.side_effect = OSError('nobody answers')
+        self.assertRaisesRegex(shared.Problem, 'nobody answers', shared.original)
+        (self.folder / 'port.zip').write_bytes(b'something else')
+        self.assertRaisesRegex(shared.Problem, 'port.zip is damaged', shared.original)
 
 
 class RepositoryTests(unittest.TestCase):

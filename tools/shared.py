@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -22,6 +23,9 @@ BUILD = ROOT / 'build'
 sys.path[:0] = [folder for folder in (str(ROOT), str(ROOT / 'engine/tools')) if folder not in sys.path]
 # How much heavy work of a kind may run on this PC at the same time. Games follow the number of processors, builds and people need the rest.
 SLOTS = {'build': 3, 'game': max((os.cpu_count() or 4) * 3 // 8, 2), 'phone': 1, 'first': 2}
+# PortMaster's package, which has the original game in it, and its checksum
+PACKAGE = 'https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip'
+CHECKSUM = 'cf13009f3f8f5578a17ca4a45de051ea1315280037f01434c187ebc9d9e91353'
 
 
 class Problem(Exception):
@@ -136,6 +140,27 @@ def digest(path):
         return hashlib.file_digest(file, 'sha256').hexdigest()
 
 
+def download(address, path, checksum):
+    """This file, loaded unless it lies there already. One with another checksum is refused, and if it has just come it does not stay."""
+    if path.exists():
+        if digest(path) != checksum:
+            raise Problem(f'{path} is damaged. Delete it, then it is loaded again.')
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix('.part')
+    try:
+        with urllib.request.urlopen(address, timeout=60) as answer, part.open('wb') as out:
+            shutil.copyfileobj(answer, out)
+        if digest(part) != checksum:
+            raise Problem(f'{address} did not arrive whole. Try again.')
+        part.replace(path)
+    except OSError as error:
+        raise Problem(f'{address} cannot be loaded: {error}') from None
+    finally:
+        part.unlink(missing_ok=True)
+    return path
+
+
 def original():
     """The folder with the original game, zeldadoi.port. It comes from PortMaster once for all checkouts and is checked."""
     if os.environ.get('BEYOND_ORIGINAL'):
@@ -146,22 +171,17 @@ def original():
     folder = shared() / 'original'
     if (folder / 'zeldadoi.port').is_file() and (folder / 'game.droid').is_file():
         return folder
-    from build import download
-    from platforms.build import ORIGINAL_GAME, PORTMASTER
     with lock('original'):
         if (folder / 'zeldadoi.port').is_file() and (folder / 'game.droid').is_file():
             return folder  # somebody else has fetched it in the meantime
         print('fetches the original game from PortMaster, 46 MB, once', file=sys.stderr, flush=True)
-        package = download(PORTMASTER['upstream_url'], shared().parent / 'port.zip', PORTMASTER['upstream_sha256'])
+        package = download(PACKAGE, shared().parent / 'port.zip', CHECKSUM)
         folder.mkdir(parents=True, exist_ok=True)
         part = folder / 'zeldadoi.part'
         with ZipFile(package) as archive, archive.open('zeldadoi/zeldadoi.port') as inside, part.open('wb') as out:
             shutil.copyfileobj(inside, out)
         with ZipFile(part) as archive:
             (folder / 'game.droid').write_bytes(archive.read('assets/game.droid'))
-        if digest(folder / 'game.droid') != ORIGINAL_GAME[0]:
-            (folder / 'game.droid').unlink()
-            raise Problem(f'{package} does not have the original game that is needed.')
         part.replace(folder / 'zeldadoi.port')
     return folder
 
