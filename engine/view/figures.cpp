@@ -25,9 +25,12 @@ bool lies(const Stand& stand) {
 // Then what stands beside it keeps light from it.
 bool is_on_floor(const Stand& stand) { return !stand.gate && !stand.is_up() && !lies(stand) && stand.level < kLevelAboveUpper; }
 
-// What covers the picture, and what is held up, keep their colours. So does the sky.
+bool is_held_up(const Frame& frame, const Stand& stand) { return stand.instance && stand.instance == frame.stage.found; }
+
+// What covers the picture, and what is held up, keep their colours. So does the sky, and so does a ghost: no light falls on him.
 bool keeps_its_colours(const Frame& frame, const Stand& stand) {
-    return (stand.instance && stand.instance == frame.stage.found) || stand.type->kind == ThingType::kCover || stand.type->kind == ThingType::kSky;
+    const ThingType& type = *stand.type;
+    return is_held_up(frame, stand) || type.spirit > 0 || type.kind == ThingType::kCover || type.kind == ThingType::kSky;
 }
 
 // How much brighter than the game draws it something is that keeps its colours. Where a room is dark one would see its light, but not what it is.
@@ -35,18 +38,6 @@ float brightness_of(const Frame& frame, const Stand& stand) {
     constexpr float kDarkest = 0.22f;
     if (frame.stage.brought_out <= 0 || stand.instance != frame.stage.found) return 1;
     return 1 + frame.stage.brought_out * (1 / std::max(frame.lighting.shown_at(stand.middle, stand.spot.y), kDarkest) - 1);
-}
-
-// The flat picture lies over black, and where something in it is only half there, that shines through. So a ghost is darker there than what is
-// behind him, and that is how one knows him. How much denser and how much darker he has to be here for that.
-struct Ghost {
-    float denser = 1, darker = 1;
-};
-Ghost ghost_of(const Frame& frame, const Stand& stand) {
-    const float cover = stand.figure.seen;
-    if (stand.instance == 0 || stand.instance != frame.stage.found || cover <= 0.02f || cover >= 1) return {};
-    const float kept = cover * cover + 1 - cover, covers = 1 - kept * (1 - cover);
-    return {covers / cover, kept * cover / covers};
 }
 
 // Nobody gets lost in the haze at the far end.
@@ -112,7 +103,8 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     const float size = static_cast<float>((frame.is_coarse() ? 1 : foot.size) / fine);
     const Density dense{size * frame.density.across, size * frame.density.down};
     const float shade = shade_at(frame, stand);
-    seen *= ghost_of(frame, stand).denser;
+    const FigureGhost ghost = ghost_of(stand, is_held_up(frame, stand));
+    seen *= ghost.denser;
     look_at(graphics_, frame.camera, upright(frame, stand));
     graphics_.set_filter(true);
     graphics_.set_blend_factors(2, 6, 1, 2);
@@ -124,6 +116,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     put(graphics_, "Cell", {static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.x + cell.width), static_cast<float>(cell.y + cell.height)});
     put_place(frame, stand, shade, seen, true);
     const Rectangle place = FigurePage::place_of(stand);
+    put(graphics_, "Spirit", {ghost.shines.red, ghost.shines.green, ghost.shines.blue, ghost.fades});
     put(graphics_, "From", {static_cast<float>(figure.cell.x) + (static_cast<float>(stand.middle) - place.left) * static_cast<float>(fine),
                             static_cast<float>(figure.cell.y) + (static_cast<float>(stand.spot.foot) - place.top) * static_cast<float>(fine),
                             static_cast<float>(fine)});
@@ -228,7 +221,7 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
     const RoomModel* const room = rooms_.room_at(stand.middle, stand.spot.foot);
     const LiquidLook& liquid = look_of(wading.liquid, room ? room->floor : 0, room && room->place.is_outdoors);
     float light[3];
-    for (int i = 0; i < 3; i++) light[i] = (0.35f + 0.65f * liquid.web[i]) * std::max(shown, liquid.deep[3]);
+    for (int i = 0; i < 3; i++) light[i] = (0.10f + 0.90f * liquid.web[i]) * std::max(shown, liquid.deep[3]);
     put(graphics_, "Shallows", {light[0], light[1], light[2], kSeen});
     put(graphics_, "Shining", liquid.deep[3] * kShines);
 }
@@ -237,13 +230,14 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     const ShadeOfLamps kept = is_on_floor(stand) ? frame.fires.at(stand.middle + stand.spot.aside, stand.spot.y, stand.low) : ShadeOfLamps{};
     const FigureMatter matter = matter_of(stand);
     const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
-    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(frame, stand).darker : 1;
+    const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(stand, is_held_up(frame, stand)).darker : 1;
     if (card) {
         constexpr float kEdge = 0.62f;
         put(graphics_, "Grey", {plain ? 0 : matter.grey, plain ? 0 : matter.whitens});
         put_ice(frame, stand, matter.in_ice);
         put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(stand.middle + stand.spot.aside, stand.spot.y) * kEdge);
     }
+    if (!card && shaders_.are_bright()) put(graphics_, "Shines", shines && !plain ? 1.0f : 0.0f);
     if (card && is_full()) {
         constexpr float kPlain = -3;
         const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);

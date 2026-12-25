@@ -76,7 +76,7 @@ struct WayDown {
 
 }  // namespace
 
-RoomShadeBuilder::RoomShadeBuilder(const HeightMap& heights, const Slant& fall) : heights_(heights), fall_(fall) {}
+RoomShadeBuilder::RoomShadeBuilder(const HeightMap& heights, const Slant& fall, int beside) : heights_(heights), fall_(fall), beside_(beside) {}
 
 bool RoomShadeBuilder::step() {
     constexpr int kBegins = 13, kRows = 64;
@@ -86,7 +86,7 @@ bool RoomShadeBuilder::step() {
     if (ray >= 0 && first < 0 && cast(ray)) return true;
     if (first >= heights_.height && lay_feet()) return true;
     if (ray < 0) begin(done_);
-    else if (first >= heights_.height) find_parts();
+    else if (first >= heights_.height) cut_off(), find_parts();
     else if (first >= 0) finish(first, std::min(first + kRows, heights_.height));
     done_++;
     return true;
@@ -241,6 +241,19 @@ bool RoomShadeBuilder::lay_feet() {
         laid += std::max(right - left, 0) * std::max(bottom - top, 0);
     }
     return laid_ < heights_.feet.size();
+}
+
+void RoomShadeBuilder::cut_off() {
+    if (!beside_) return;
+    const RoomShade all = std::move(shade_);
+    const auto beside = static_cast<float>(beside_);
+    shade_ = {all.width - 2 * beside_, all.height - 2 * beside_, all.x + beside, all.y + beside, {}, {}};
+    const size_t line = static_cast<size_t>(shade_.width) * 4, whole = static_cast<size_t>(all.width) * 4, first = static_cast<size_t>(beside_) * (whole + 4);
+    shade_.points.reserve(line * static_cast<size_t>(shade_.height));
+    for (size_t row = 0; row < static_cast<size_t>(shade_.height); row++) {
+        const auto begin = all.points.begin() + static_cast<std::ptrdiff_t>(first + row * whole);
+        shade_.points.insert(shade_.points.end(), begin, begin + static_cast<std::ptrdiff_t>(line));
+    }
 }
 
 // The squares in which something is dark, or right beside them, put together to a few rectangles.

@@ -22,7 +22,6 @@ A wish can need several rows of this table. The three skills, `look`, `engine` a
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
 | A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
-| What players have installed today | | [PATCH.md](PATCH.md) |
 | Bringing finished work to `main` | `checks` `pull` | |
 | Several agents at once, and the next pull request from what they have finished | `checks` `pull` | The skill `parts` |
 | A release | `release` | |
@@ -43,6 +42,7 @@ python3 tools/beyond.py shot doors --at 1:4 --do "204 clear" --do "205 doors 2"
 python3 tools/beyond.py shot item --at 1:4 --do "205 give Hookshot" --do "206 equip Hookshot" --input 230:2:236 --shots 240,250
 python3 tools/beyond.py shot hearts --at 1:4 --do "205 give HeartPiece 0 12" --do "206 call HealthAdd 9.5 0" --do "206 give Rupee 0 9999"
 python3 tools/beyond.py shot message --at 1:0 --do "215 call MsgBox Hello_there"    # with a 1 behind it: a question
+python3 tools/beyond.py shot evening --at 6:1 --do "1 day 12 31"                    # as on that day. Without it as today: snow, fireworks and parcels have their dates
 python3 tools/beyond.py shot title --raw --shots 100,400,700,1000
 python3 tools/beyond.py shot menu --raw --do "2 menu" --shots 60
 python3 tools/beyond.py shot phone --at 1:4 --size 2400x1080 -- --touch 3
@@ -107,18 +107,18 @@ One picture shows 256x224 pixels of the game. Most rooms have 256x256, some are 
 - Files of the author keep his names and his style, with tabs and `_Local`. Change little in them. Functions of ours begin with `Nova` and lie in files of their own, with four spaces and `snake_case`.
 - Rules, numbers, timing and chance stay as they are unless that is the task, and then it is a question for the owner first. A Draw event never changes the game. Never ask the game's random numbers for something that is only seen.
 - What differs in the HD-2D view asks `NovaHD_On()`. The flat view keeps the drawing of the author.
-- Before changing a function that many call look at all callers, at objects that inherit, at what happens when an instance is gone.
+- Before changing a function that many call look at all callers, at objects that inherit, at what happens when an instance is gone. `Item_SetIndex`, for one, also serves the stand for Kinstones, which has no `Class`.
+- A test that makes another floor by itself wakes all instances one step before (`instance_activate_all`), as the stairs do. `Dungeon_Clear` leaves enemies that sleep where they are.
 - Saved games keep their format. Numbers of items, floors and characters stand in them, so nothing is renumbered.
 - `draw_set_color` colours text and shapes, never sprites. Pictures are filtered only after `gpu_set_texfilter(true)`. Whoever changes a shader, a blend mode, alpha or alignment puts it back.
 - A new picture, sound or shader needs a line in `game/additions.txt` ([format](../engine/docs/ADDITIONS.md)).
 - Which functions of GameMaker there are says `engine/compiler/library.txt`. For others see `functions`.
-- Until the first release with the new engine, players get the game from the patch. A change that they should have now has to be made in `src/` as well ([PATCH.md](PATCH.md)). The HD-2D view, the new menus and the interface exist only here.
 
 `same` proves that a change of the drawing leaves the game alone, `tour` goes through all pages.
 
 ## Engine: how it is changed
 
-The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. In this repository they mean: do not open `platforms/gmrunner.py`, `build_runner.py`, `switch.py`, `android/player.py`, `android/draw.inc`, `android/layout.inc` and `web/Startup.h`, which hold pieces of gmRunner, nor what a build of the patch leaves in `.build/`.
+The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. They hold for the history, too: old states of `platforms/` have pieces of gmRunner in them, and so has what builds of the old patch have left in `.build/`.
 
 | Read | Before changing |
 | --- | --- |
@@ -162,12 +162,11 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. In 
 
 | It is about | Place | Runs with |
 | --- | --- | --- |
-| Tools, installer, documents of the harness | `tests/host/test_*.py`, no downloads, no libraries | `python3 -m unittest discover` |
+| Tools and documents of the harness | `tests/host/test_*.py`, no downloads, no libraries | `python3 -m unittest discover` |
 | Plain data and rules of the engine | `engine/tests/FOLDER_NAME.cpp`, a program that returns 0. If its `int main()` takes no words it runs everywhere, also on GitHub | `tools/beyond.py tests NAME` |
 | Functions that scripts call | `engine/tests/library_files.cpp` | `tools/beyond.py tests library` |
 | Pages and buttons | A walk in `engine/tools/tour.py`, with a word for a new page in `State` of `engine/tools/stage/Create_0.gml` | `tools/beyond.py tour NAME` |
 | Texts, prices and names over the picture | `engine/tools/stage/scripts/NovaUICheck.gml` | `shot … --do "215 call NovaUI_Check"` |
-| The patch in `src/` | `tests/device/suites/` | [PATCH.md](PATCH.md) |
 
 How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it into the pull request.
 
@@ -195,7 +194,6 @@ The last column is for you. No program sees that something is ugly.
 | `engine/tests/*` `engine/tools/*` | `clang` `build` `tests` `strict` | |
 | `engine/tools/stage/*` `engine/tools/tour.py` | `build` `names` `tour` | |
 | `game/*` | `build` `names` `same` `tour` `rules` | Every page and message that the change touches, with and without the view |
-| `src/*` `assets/*` `installer/*` `build.py` `tests/build/*` `tests/device/*` `tools/patch/*` | `patch` | What docs/PATCH.md asks for on a device |
 | `*.sh` | `shell` | |
 | `web/*` `platforms/*` | | The package that it is for (key `platforms`), or the site |
 
@@ -230,19 +228,20 @@ Preserve these decisions unless the requested change explicitly revises them. Lo
 - **By the letters:** A interacts and confirms. B swings the sword and closes. X uses the item, Y opens the map. That is what stands on the controller in the player's hands, on a PlayStation's cross, circle, square and triangle. The places of the SNES are an option. Shop entry uses A. B closes without submitting or buying.
 - **Up and down win:** a press between two directions never changes a setting.
 - **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The other buttons of a page follow the player, unless that is one of these three: then X, or L and R, stand in (`NovaPageButton.gml`). The remapper changes one action at a time, swaps on conflict and marks what differs from `__input_config_verbs()`.
-- **Hints** show the button that is bound now, also a remapped one and the keyboard. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. The word stands before the button, A comes before B. No text names a button by its letter or says where it lies. In the HD-2D view all hints stand on the same strip of glass, that for a thing at that thing and all others in the same lower right corner. L and R stand beside the heading of a page. The longest word has room. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
+- **Hints** show the button that is bound now, also a remapped one and the keyboard. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. The word stands before the button, A comes before B. No text names a button by its letter or says where it lies. In the HD-2D view all hints stand on the same strip of glass, that for a thing at that thing and all others in the same lower right corner. L and R stand beside the heading of a page. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
 - **Glyphs** are Kenney's *Input Prompts*, Double, and always those of the controller in use. Their names, checksums and licence stay. They are never redrawn or replaced by inventions.
-- **The drawing of the controller** in the options is our own: quiet, every button in its place, nothing traced, no signs and names of the makers.
+- **The drawing of the controller** in the options is our own: quiet, every button in its place, nothing traced, no makers' signs or names.
 - **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
-- **One Options screen** for the main menu and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
-- **A new adventure** begins with one press, and the page explains the choice that is marked. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
-- **Players:** Delete stands only on the page of the player, and asks with Cancel first. Continue goes on with the save of the chosen player.
+- **First choice:** what the player has asked for, as in the original. Never dropping, deleting, starting over, quitting with a loss, giving away hearts or magic.
+- **One Options screen** for the main and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
+- **A new adventure** begins with one press, and the page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
+- **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
 - **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game then brings nobody back. After saving one can keep playing, because quitting and continuing would give the same. Whatever quits the game says what is lost.
 - **The picture:** the whole 256x224 playfield with its 4:3 shape on every screen. The camera is never widened, because rooms are exactly one screen. Square pixels and whole steps are options.
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside the picture where they fit and open there by themselves. Elsewhere the status button lets them come in over it, and they start closed.
-- **Arcade machines** have a screen effect of their own. The CRT effect is CRT-Lottes and belongs to the flat view.
-- **Balance** is the game's own. The likeness to the SNES game is chosen case by case: preserve the combat balance, the duration of the spin, the hitboxes and the protection after damage unless the user requests changes. Consult the [backport audit](BACKPORTS.md) before extending it to another system.
+- **Arcade machines** have their own screen effect. The CRT effect is CRT-Lottes and belongs to the flat view.
+- **Balance** is the game's own. The likeness to the SNES game is chosen case by case: preserve the combat balance, the duration of the spin, the hitboxes and the protection after damage unless the user requests changes. What follows that game so far is in [game/README.md](../game/README.md#where-it-comes-from).
 - **3.0 starts clean** (25 December 2026: "there are no players yet"). Nothing that we publish is there for a version before `v3.0.0-beta.1`, no name, file, folder or step. From that one on saves and updates count: each version goes on with the saves of the one before.
 
 ## Platforms: handhelds, PCs, phones and the browser
@@ -258,6 +257,7 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
   | Screen | `--size` |
   | --- | --- |
   | Handhelds: the smallest, and those for reference | `640x480`, `1280x960`, `1920x1080` |
+  | Other handhelds, between 8:7 and 16:9 | `1240x1080`, `1620x1080`, `1920x1152`, `2560x1440` |
   | A square one, a PC, a very wide window | `720x720`, `2880x1920`, `2560x1080` |
   | A phone held across and upright | `2400x1080`, `1080x2400`, each with `-- --touch 3` |
   | One with a notch | `2532x1170` with `-- --touch 3:141:0:141:63` |
@@ -265,6 +265,8 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 - **As large for the eye.** 640 pixels of the smallest handheld are nine centimetres. The number behind `--touch` says how many pixels are a 160th of an inch. So what has 14 pixels at 640x480 needs 14 x 0.89 x 3 = 37 on a phone with `--touch 3`.
 - Nothing here can say how fast a real device is, whether its driver takes a shader, or which button lies where. Say so.
+- **On a real handheld** (ROCKNIX) the ports lie in `/storage/roms/ports`, and what is only tried belongs into `/storage/.cache/`. EmulationStation answers there at `http://127.0.0.1:1234`: `/runningGame` says `NO GAME RUNNING` if nobody plays, `/reloadgames` reads the list again, `/launch` starts the start script whose path it is sent as text. `source /etc/profile; grim FILE.png` takes a picture, in which a part can be missing: take several, and look at the screen itself before you call it a mistake. Copy `log.txt` and the saves before the next start, and compare the saves with those from before.
+- **Qualcomm chips.** The start script leaves the choice of the driver to Mesa. That of version 2.2.4 set `MESA_LOADER_DRIVER_OVERRIDE=msm` and `GALLIUM_DRIVER=freedreno` where `/sys/module/msm` is there, and only there, because devices with Mali do not start with it. Nobody has seen yet whether the devices for reference need that. The line `Graphics:` in `log.txt` says what draws.
 
 ## Release: what players get
 

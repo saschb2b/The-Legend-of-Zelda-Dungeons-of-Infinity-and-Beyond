@@ -166,6 +166,40 @@ bool read_png(Bytes file, Pixels& picture) {
     return true;
 }
 
+static void add_chunk(std::vector<uint8_t>& out, uint32_t name, const std::vector<uint8_t>& data) {
+    add_big_u32(out, static_cast<uint32_t>(data.size()));
+    const size_t start = out.size();
+    add_big_u32(out, name);
+    out.insert(out.end(), data.begin(), data.end());
+    add_big_u32(out, crc32({out.data() + start, out.size() - start}));
+}
+
+static std::vector<uint8_t> begin_png(int width, int height, int depth, int type) {
+    std::vector<uint8_t> out(kSignature, kSignature + 8), header;
+    add_big_u32(header, static_cast<uint32_t>(width));
+    add_big_u32(header, static_cast<uint32_t>(height));
+    for (const int value : {depth, type, 0, 0, 0}) header.push_back(static_cast<uint8_t>(value));
+    add_chunk(out, chunk_name("IHDR"), header);
+    return out;
+}
+
+std::vector<uint8_t> write_png(const WidePixels& picture, Packing packing) {
+    const size_t width = static_cast<size_t>(picture.width), height = static_cast<size_t>(picture.height), row = 6 * width;
+    if (picture.width <= 0 || picture.height <= 0 || picture.rgb.size() != 3 * width * height) return {};
+    std::vector<uint8_t> values;
+    values.reserve((row + 1) * height);
+    for (size_t i = 0; i < picture.rgb.size(); ++i) {
+        if (i % (3 * width) == 0) values.push_back(0);  // no filter
+        values.push_back(static_cast<uint8_t>(picture.rgb[i] >> 8));
+        values.push_back(static_cast<uint8_t>(picture.rgb[i]));
+    }
+    std::vector<uint8_t> out = begin_png(picture.width, picture.height, 16, kRgb);
+    add_chunk(out, chunk_name("cICP"), {9, 16, 0, 1});  // BT.2020, PQ, red, green and blue as they are, from nothing to all (third edition, 11.3.2.6)
+    add_chunk(out, chunk_name("IDAT"), zip({values.data(), values.size()}, packing));
+    add_chunk(out, chunk_name("IEND"), {});
+    return out;
+}
+
 std::vector<uint8_t> write_png(const Pixels& picture, Packing packing) {
     const size_t width = static_cast<size_t>(picture.width), height = static_cast<size_t>(picture.height);
     if (picture.width <= 0 || picture.height <= 0 || picture.rgba.size() != 4 * width * height) return {};
@@ -181,21 +215,9 @@ std::vector<uint8_t> write_png(const Pixels& picture, Packing packing) {
         for (size_t x = 0; x < width; ++x) memcpy(to + step * x, from + 4 * x, step);
     }
 
-    std::vector<uint8_t> out(kSignature, kSignature + 8);
-    auto add_chunk = [&out](uint32_t name, const std::vector<uint8_t>& data) {
-        add_big_u32(out, static_cast<uint32_t>(data.size()));
-        const size_t start = out.size();
-        add_big_u32(out, name);
-        out.insert(out.end(), data.begin(), data.end());
-        add_big_u32(out, crc32({out.data() + start, out.size() - start}));
-    };
-    std::vector<uint8_t> header;
-    add_big_u32(header, static_cast<uint32_t>(picture.width));
-    add_big_u32(header, static_cast<uint32_t>(picture.height));
-    for (int value : {8, int{opaque ? kRgb : kRgba}, 0, 0, 0}) header.push_back(static_cast<uint8_t>(value));
-    add_chunk(chunk_name("IHDR"), header);
-    add_chunk(chunk_name("IDAT"), zip({values.data(), values.size()}, packing));
-    add_chunk(chunk_name("IEND"), {});
+    std::vector<uint8_t> out = begin_png(picture.width, picture.height, 8, opaque ? kRgb : kRgba);
+    add_chunk(out, chunk_name("IDAT"), zip({values.data(), values.size()}, packing));
+    add_chunk(out, chunk_name("IEND"), {});
     return out;
 }
 

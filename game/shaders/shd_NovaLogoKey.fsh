@@ -1,5 +1,5 @@
 // A spark draws the ring of our logo in one line, from the middle round the right side and the left one, back to the middle. Then the
-// keys grow out of both sides. The line is hot where it is fresh and cools down behind the spark.
+// keys grow out of both sides. The line is hot where it is fresh, with HDR brighter than white, and cools down behind the spark.
 varying vec2 v_Texel;
 varying vec2 v_Place;
 varying vec4 v_Letter;

@@ -1,5 +1,6 @@
 // The letters of our logo. They appear as if light fell on engraved gold: first the edges that face it, then the faces, and the shade
-// below them at last. The result is multiplied with its opacity, so light can be added where nothing covers.
+// below them at last. The result is multiplied with its opacity, so light can be added where nothing covers. With HDR
+// that is brighter than white.
 varying vec2 v_Texel;
 varying vec2 v_Place;
 varying vec4 v_Letter;

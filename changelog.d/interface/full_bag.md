@@ -1,0 +1,1 @@
+- **A full bag says so.** What you buy or find in a chest and cannot carry lies on the floor behind you, and now "Inventory full" stands over your head.

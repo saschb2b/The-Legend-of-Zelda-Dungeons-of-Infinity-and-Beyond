@@ -28,6 +28,7 @@ if(ShowMenu && !_HD){
 	Selector_Y[2] = MenuY + 32;
 	for(var i = 0; i < array_length(MenuText); i++){
 		draw_text(oCamera.X + 92, oCamera.Y + 128 + (i * 16), MenuText[i]);
+		NovaTap_Fate(i, NovaTap_InRoom(oCamera.X + 60, MenuY + (i * 16), 136, 16));
 	}
 
 	draw_sprite(sMenu_Selector_Active, Selector_Frame, Selector_X, Selector_Y[Selector_Index]);

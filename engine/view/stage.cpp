@@ -44,6 +44,10 @@ float Stage::fire_at(double x, double y) const {
     return softly(part_of(fires - far, 0, kSoft));
 }
 
+bool Stage::has_better(double x, double y) const {
+    return instead.near > 0 && std::hypot(static_cast<float>(x) - instead.x, static_cast<float>(y) - instead.y) < instead.near;
+}
+
 Stage::Squares::Count Stage::Squares::in(float width, float height) const {
     constexpr float kFinest = 0.644f;
     const float twice = std::max(std::log2(wide / kFinest), 0.0f), times = std::floor(twice), across = width / (kFinest * std::exp2(times));

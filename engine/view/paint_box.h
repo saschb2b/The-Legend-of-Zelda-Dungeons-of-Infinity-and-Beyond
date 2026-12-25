@@ -36,6 +36,7 @@ public:
         kCarmine, kCoral, kBlush,                                   // the masks beside the last way, lighter than drawn: little light gets there
         kPaleMintStone, kMintStone, kOldCopper, kWornCopper,        // the gate and the weathercock of the square, and the iron of its shop. The sun
         kSlateViolet, kPaleSlateViolet,                             // is golden there, so these are a little bluer than drawn
+        kSnow, kIce,                                                // snow.h
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
         kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
         kColours = kWalls + WallStones::kKinds * kTones

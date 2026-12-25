@@ -12,6 +12,9 @@ uniform vec3 Shine;
 uniform vec2 Cast;      // for a carpet: how much of each of the two shadows is of its own light
 uniform vec4 OnFloor;   // and where it lies on their canvas
 uniform sampler2D Shadow;
+#ifdef HDR
+uniform float Above;    // 1 for only what is above 1, 0 for the rest of it (Glows::draw)
+#endif
 float edge(float from, float to, float at) { return 1.0 - smoothstep(from, to, at); }
 float chance(float at) { return fract(sin(at * 12.9898 + 4.1) * 437.5453); }
 // Rays side by side, each as wide, as long and as bright as chance wants it. Thin ones are so wide everywhere.
@@ -82,7 +85,11 @@ void main() {
         much = edge(0.45, 1.0, abs(aside)) * smoothstep(0.0, 0.12, up) * edge(0.74, 0.96, up) * (0.10 + 1.25 * lit * lit * (1.0 - 0.45 * aside * aside)) * (0.55 + 0.45 * seams);
         shine *= mix(vec3(0.90, 0.46, 0.24), vec3(1.0, 1.06, 1.25), lit);
     }
-    gl_FragColor = vec4(shine * much, 1.0);
+    vec3 light = brighter(shine * much, 1.45, step(3.5, Kind.x));  // but not what lies on a floor
+#ifdef HDR
+    light = Above > 0.5 ? max(light - 1.0, 0.0) : min(light, 1.0);
+#endif
+    gl_FragColor = vec4(light, 1.0);
 }
 )";
 
@@ -97,6 +104,7 @@ uniform vec4 Squares;   // how many squares there are across and down, how far f
 uniform vec3 Gone;      // how many of them have gone out, how deep their edges are, and how far each has only one colour
 float away = 0.0, spread = 0.0;  // from the middle: 0 in the light and 1 where it ends
 float falls = 0.0, lit = 1.0;    // how far this place has fallen into a square, and how much light that has
+vec3 stays = vec3(1.0);          // so much of the light
 // The furthest go out first, and each a little before or after those beside it.
 float light_of(vec2 one, vec2 middle) {
     float near = 1.0 - min(length(middle * vec2(256.0, 224.0)) / 190.0, 1.0);
@@ -124,7 +132,8 @@ vec2 seen_from(vec2 at) {
 vec3 staged(vec3 colour) {
     colour = mix(colour, vec3(dot(colour, vec3(0.299, 0.587, 0.114))), Beside.y * away);
     vec3 gone = vec3(mix(away, away * away, Beside.z), away, mix(away, sqrt(away), Beside.z));
-    colour *= mix(vec3(VeilEdge.z), Outside.rgb, gone) * lit;
+    stays = mix(vec3(VeilEdge.z), Outside.rgb, gone) * lit;
+    colour *= stays;
     // What is bright anyway gets white first.
     float veil = Veil.a * (1.0 - smoothstep(VeilEdge.x, VeilEdge.y, spread));
     return min(colour * (1.0 + 1.4 * veil) + Veil.rgb * (veil * veil), 1.0);

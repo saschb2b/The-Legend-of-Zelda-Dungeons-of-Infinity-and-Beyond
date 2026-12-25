@@ -298,8 +298,8 @@ vec4 its_steel() {
 }
 )";
 
-// What shines by itself is brighter than its picture, and most of all a screen that runs. Much light bleaches nothing that keeps its colours. And
-// what lies on a floor is dark where that is.
+// What shines by itself is brighter than its picture, and most of all a screen that runs. On a display with HDR lamps, neon and hot iron are as bright
+// as that. Much light bleaches nothing that keeps its colours. And what lies on a floor is dark where that is.
 constexpr const char* kOnItsFloor = R"(
 float shining(float special) { return special > 3.5 ? 1.6 : 1.18; }
 float spare(vec3 light, float own) { return 1.0 / max(1.0 + 0.85 * own * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0), 0.7); }
@@ -320,6 +320,7 @@ uniform vec2 Shaded;
 uniform float Rain;
 uniform float Floor;    // the height of the one below it
 uniform vec2 Fall;      // so far a shadow falls for every pixel of height. 1 and 1 for a thing: it would lie in its own
+uniform vec4 Beam;      // of a gate (Props::beams), from its north-west corner to the other one. 0: there is none
 uniform vec3 FromGround;  // what comes back from there by day. What looks up has none of it
 // A thread of water: a film that is hardly seen but for the stone that it makes dark and for its glints, and drops that hurry down in it, each
 // with a tail. `at` says how far from its middle this is, and how long the way was up to here.
@@ -420,7 +421,16 @@ void main() {
     vec4 dark = dark_there();
     float high = max(world.z - Floor, 0.0);
     vec2 reach = still_at(world.xy + facing.xy * 1.2, high);
-    if (Fall.x < 1.0) dark.a = texture2D(Shadow, OnFloor.xy + (world.xy + Fall * high) * OnFloor.zw).a;
+    if (Fall.x < 1.0) {
+        // Whoever throws it stands between this place and its light. Then the floor right below is dark as well, and nobody has a shadow on what is over him.
+        dark.a = texture2D(Shadow, OnFloor.xy + (world.xy + Fall * high) * OnFloor.zw).a;
+        if (dark.a > 0.0 && high > 1.0) dark.a = min(dark.a, texture2D(Shadow, OnFloor.xy + world.xy * OnFloor.zw).a);
+        // The ground below a beam may have light where the beam itself lies in its own shadow.
+        if (high > 24.0 && all(greaterThan(world.xy, Beam.xy)) && all(lessThan(world.xy, Beam.zw))) {
+            float from = max(still_comes.x, still_comes.y - 3.0);
+            reach.x = clamp((high - from) / max(still_comes.y - from, 1.0), 0.0, 1.0);
+        }
+    }
     if (facing.z > 0.6 && high > 4.0) dark.r = mark_above(world.xy);  // Stand::kFlat
     // Less than a floor: one sees its form by its own light and dark sides, and most of its shade is its own.
     sunned = 1.0 - 0.82 * SunFall.w * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x));
@@ -439,7 +449,7 @@ void main() {
     if (sharpness > 0.95 && Pane.w > 0.0) shine += windows_in_lacquer(reflect(normalize(world.xyz - EyeAt), normal)) * 1.1;
     vec3 lit = finished(warmed(colour, family * (1.0 - fire), dull), normal, gloss * (1.0 - sunk) * (1.0 + grain * 2.0) * (1.0 - fire), max(matter.z, 0.0));
     lit += ScreenHue * (screen * 0.30 * (1.0 - fire));
-    lit = mix(lit, max(lit, colour * shining(special)), fire) + Key * (sheen * 0.20);
+    lit = mix(with_glints(lit, colour, gloss * (1.0 - sunk) * (1.0 - fire), max(matter.z, 0.0)), brighter(max(lit, colour * shining(special)), 1.45, 1.0 - step(3.5, special)), fire) + Key * (sheen * 0.20);
     gl_FragColor = shown(lit * (1.0 - Shaded.y), pixel.a);
 }
 )";
@@ -451,7 +461,8 @@ varying float lighter;
 varying vec4 family;
 uniform vec3 KeyFrom, SunWay;
 uniform float Floor;    // the height of the one below it
-uniform float Darker;   // so much darker is a floor without the main light
+uniform float Darker;   // so much darker is a floor without the main light,
+uniform vec3 ShadeHue;  // and what is left has this colour
 #ifdef SMALL
 uniform vec4 Veil;      // the light of the air before it, and how much of it that hides
 #endif
@@ -493,7 +504,7 @@ void main() {
     }
     vec4 dark = dark_there();
     if (facing.z > 0.6 && world.z - Floor > 4.0) dark.r = mark_above(world.xy);
-    lit *= (1.0 - 0.62 * dark.r) * (1.0 - Darker * dark.a);
+    lit *= (1.0 - 0.62 * dark.r) * (1.0 - Darker * dark.a) * mix(vec3(1.0), ShadeHue, dark.a);
     // The light from a window climbs what stands there: this place has as much of it as the one of the floor behind it on its way.
     if (Pane.w > 0.0) lit += 0.6 * sun_of(texture2D(Shadow, OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw)) * max(dot(facing, SunWay) / SunWay.z, 0.0);
 #ifdef SMALL
@@ -504,7 +515,7 @@ void main() {
     lit *= spared;
     lit = shoulder(warmed(toned(colour, family.xyz), family, lit) * lit);
     lit += (1.0 - 0.5 * lit) * gleam * (spared * tone * (1.0 - 0.9 * SunFall.w * dark.a));
-    gl_FragColor = shown(mix(lit, colour * shining(special), fire), pixel.a);
+    gl_FragColor = shown(mix(lit, brighter(colour * shining(special), 1.45, 1.0 - step(3.5, special)), fire), pixel.a);
 #ifdef SMALL
     gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
 #endif

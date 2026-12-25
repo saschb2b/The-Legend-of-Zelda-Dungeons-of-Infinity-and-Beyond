@@ -44,7 +44,7 @@ varying vec2 place;
 varying vec4 colour;
 uniform sampler2D picture;
 void main() {
-    gl_FragColor = colour * texture2D(picture, place);
+    gl_FragColor = colour * texture2D(picture, place);  // HDR: of a finished picture it hands on what is brighter than white (shader.cpp)
 }
 )");
     if (!own_program_) {
@@ -158,6 +158,13 @@ void Graphics::set_window(int width, int height) {
     window_width_ = width;
     window_height_ = height;
     if (state_.target == 0) set_view(0, 0, static_cast<float>(width), static_cast<float>(height), {0, 0, width, height});
+}
+
+void Graphics::set_window_framebuffer(uint32_t framebuffer) {
+    if (framebuffer == window_framebuffer_) return;
+    submit();
+    sent_.state.target = kNoTarget;
+    window_framebuffer_ = framebuffer;
 }
 
 void Graphics::set_window_place(int left, int below) {

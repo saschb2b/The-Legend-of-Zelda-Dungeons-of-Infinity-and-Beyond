@@ -80,7 +80,7 @@ public:
 
     // Behind the first page, until nothing is to be measured any more: this quality really takes so long for a picture, with so many pixels in a row for
     // one of the game. Then best() or scale() may be something else, which wants to be measured as well.
-    bool wants_time() const { return on_ && looks_; }
+    bool wants_time() const { return on_ && looks_ && !is_held_; }
     void judge(Quality quality, int scale, double seconds);
     // The better one that was found needs shaders that take too long to be translated now. So it comes with the next start.
     void put_off();
@@ -89,6 +89,13 @@ public:
     void pass(double seconds);
     void add(Quality quality, int scale, double seconds);
     double seconds() const { return seconds_; }             // for a picture, at the last verdict
+
+    // As long as this is on it measures nothing and chooses nothing, whatever the pictures take.
+    void hold(bool on) { is_held_ = on; }
+    // For whoever only wants to know: what a picture would take in another quality, or with another scale, if one takes so many seconds in this one, and
+    // whether there would be time for one that takes so long. A guess has to fit easily.
+    static double guess(double seconds, Quality quality, int scale, Quality other, int other_scale);
+    static bool has_time(double seconds, bool is_guess);
 
 private:
     struct Window {
@@ -105,7 +112,7 @@ private:
 
     void tell() { news_ = has_chosen_ = true; }
 
-    bool on_ = false, known_ = false, news_ = false, has_chosen_ = false, is_careful_ = false, has_chip_ = true;
+    bool on_ = false, known_ = false, news_ = false, has_chosen_ = false, is_careful_ = false, has_chip_ = true, is_held_ = false;
     int own_ = 0, kept_scale_ = 0;
     Found found_;
     Found automatic_;                    // the same without the player's own choice

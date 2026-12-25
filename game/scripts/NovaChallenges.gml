@@ -14,7 +14,7 @@ global.NovaBonuses = [ // in the order of StartingGear
 ];
 
 global.NovaChallenges = [
-    {label: "Start hearts", icon: sHUD_Heart, frame: 4, values: ["4", "3", "2", "1"], help: "Hearts at the start of the run. Standard: 4."},
+    {label: "Start hearts", icon: sHUD_Heart, frame: 4, values: ["4", "3", "2", "1"], help: "Hearts at the start. Standard: 4."},
     {label: "Max hearts", icon: sItem_HeartPiece, frame: 0, values: ["16", "8", "6", "5"], help: "The most heart containers you can hold. Standard: 16."},
     {label: "Max defense", icon: sHUD_Icon_Defense, frame: 0, values: ["Normal", "4", "3", "2"], help: "Caps how much armor protects you. Standard: no cap."},
     {label: "Darkness", icon: sHUD_Lamp, frame: 0, values: ["Normal", "More", "All dark", "No lights"], help: "More dark rooms. Higher settings force darkness and limit lights."},

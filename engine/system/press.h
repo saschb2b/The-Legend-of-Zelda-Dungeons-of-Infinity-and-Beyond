@@ -34,12 +34,15 @@ public:
     void begin_step() {
         const bool before = down_;
         down_ = (held_ && !ignored_) || began_ || stays_;
-        pressed_ = began_;
+        pressed_ = began_ || stays_;
         released_ = before && ((ended_ && (began_ || !stays_)) || !down_);
         began_ = ended_ = stays_ = false;
     }
-    // A press that began in this step lasts through the next one, too.
-    void hold_on() { stays_ = pressed_; }
+    // A press that began in this step lasts through the next one, too, and that is the step in which it counts as pressed.
+    void put_off() {
+        stays_ = pressed_;
+        pressed_ = false;
+    }
 
     // --- Between two steps -------------------------------------------------------------------------------------------
     bool is_held() const { return held_; }
@@ -70,7 +73,7 @@ private:
     bool held_ = false;
     bool began_ = false, ended_ = false;  // since the last step
     bool ignored_ = false;                // until the device reports that it is let go
-    bool stays_ = false;                  // for the next step
+    bool stays_ = false;                  // for the next step, in which it is pressed
     bool down_ = false, pressed_ = false, released_ = false;
 };
 

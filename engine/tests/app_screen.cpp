@@ -3,6 +3,7 @@
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include "app/screen.h"
@@ -118,6 +119,115 @@ void check_turn(const char* turn) {
     rig.find_mark(name + ", next picture");
 }
 
+// How bright one of the three colours of a pixel is that a display with HDR gets, in candelas for a square metre.
+double candelas(const WidePixels& light, int x, int y, int colour) {
+    const double power = std::pow(light.rgb[static_cast<size_t>(3 * (y * light.width + x) + colour)] / 65535.0, 1 / 78.84375);
+    return 10000 * std::pow(std::max(power - 0.8359375, 0.0) / (18.8515625 - 18.6875 * power), 1 / 0.1593017578125);
+}
+
+void check_near(double is, double wanted, const std::string& what) {
+    check(std::fabs(is - wanted) < 0.01 * wanted + 0.05, what + ": " + std::to_string(is) + " candelas instead of " + std::to_string(wanted));
+}
+
+// What a display with HDR gets of a picture. White has 203 candelas there, and a colour goes on above it with the same curve.
+void check_hdr() {
+    Rig rig("0");
+    if (!rig.ready) return;
+    check(!rig.screen.is_bright(), "there is no HDR here");
+    rig.screen.begin();
+    rig.draw();
+    const Pixels before = rig.screen.read();
+    HdrDisplay display;
+    display.on = true;
+    for (const float brightest : {5000.0f, 800.0f}) {
+        display.brightest = brightest;
+        rig.screen.pretend(display);
+        rig.screen.begin();
+        check(rig.screen.is_bright() && rig.screen.framebuffer() != 0, "a picture for HDR has a canvas of its own");
+        rig.draw();
+        check(rig.screen.read().rgba == before.rgba, "which looks as in the window");
+        // Two corners shine as bright as nothing in a window can, one of them more than any display.
+        constexpr float kShining = 1.6f, kGlaring = 4;
+        rig.gl.Scissor(0, 0, 10, 10);
+        rig.gl.ClearColor(kShining, kShining, kShining, 1);
+        rig.gl.Clear(gl::kColourBuffer);
+        rig.gl.Scissor(kWidth - 10, 0, 10, 10);
+        rig.gl.ClearColor(kGlaring, kGlaring, kGlaring, 1);
+        rig.gl.Clear(gl::kColourBuffer);
+        check_same(rig.screen.count_wrong(), 0, "pixels that are no colour");
+        const Pixels cut = rig.screen.read();
+        check(cut.rgba[4 * static_cast<size_t>((kHeight - 1) * kWidth)] == 255, "in an ordinary picture that is white");
+        const WidePixels light = rig.screen.read_light();
+        if (light.width != kWidth || light.height != kHeight || light.rgb.size() != static_cast<size_t>(3 * kWidth * kHeight)) return check(false, "the size of what the display gets");
+        for (int colour = 0; colour < 3; colour++) {
+            check_near(candelas(light, kLeft + 1, kTop + 1, colour), 203, "white");
+            // Of the dark red some is green for the wide colours: 0.6274, 0.0691 and 0.0164 of it are the three.
+            constexpr double kParts[] = {0.6274, 0.0691, 0.0164};
+            check_near(candelas(light, 5, 5, colour), 203 * std::pow(0.2, 2.2) * kParts[colour], "a dark red");
+            check_near(candelas(light, 2, kHeight - 2, colour), 203 * std::pow(kShining, 2.2), "what shines");
+            check_near(candelas(light, kWidth - 2, kHeight - 2, colour), std::min(brightest, 1000.0f), "what glares, no more than was announced");
+        }
+        // What is no number does not reach the display, and a test finds it.
+        rig.gl.Enable(gl::kScissorTest);
+        rig.gl.Scissor(0, 0, 10, 10);
+        rig.gl.ClearColor(NAN, NAN, NAN, NAN);
+        rig.gl.Clear(gl::kColourBuffer);
+        rig.gl.Scissor(kWidth - 10, 0, 10, 10);
+        rig.gl.ClearColor(0.5f, -0.5f, 0.5f, 1);
+        rig.gl.Clear(gl::kColourBuffer);
+        check_same(rig.screen.count_wrong(), 200, "pixels that are no colour in two corners");
+        const WidePixels dark = rig.screen.read_light();
+        check_near(candelas(dark, 2, kHeight - 2, 0), 0, "what is no number");
+        rig.screen.begin();
+        rig.draw();
+        rig.screen.show(false);
+        check(!rig.screen.show_again(), "there is nobody to show it again");
+        rig.find_mark("a picture for HDR in the window");
+    }
+}
+
+// What the player chooses for such a display is done before the next picture, and the window knows what came of it.
+void check_choice() {
+    Rig rig("0");
+    if (!rig.ready) return;
+    HdrChoice& choice = rig.window.hdr;
+    // Whether the next picture is one for HDR, and what is said about that then
+    const auto expect = [&](bool bright, HdrChoice::State state, const std::string& what) {
+        rig.screen.begin();
+        rig.draw();
+        check_same(rig.screen.is_bright(), bright, what);
+        check_same<int>(choice.state, state, what + ", what the window says");
+    };
+    const auto expect_white = [&](float wanted, const std::string& what) {
+        expect(true, HdrChoice::kShown, what);
+        const WidePixels light = rig.screen.read_light();
+        if (light.width == kWidth && light.height == kHeight) check_near(candelas(light, kLeft + 1, kTop + 1, 0), wanted, what);
+        else check(false, what + ": a picture");
+        rig.screen.show(false);
+    };
+    expect(false, HdrChoice::kNowhere, "a display without HDR");
+    rig.screen.show(false);
+    HdrDisplay display;
+    display.on = true;
+    display.white = 230;
+    rig.screen.pretend(display);
+    expect_white(230, "the white of other programs");
+    choice.white = 120;
+    expect_white(120, "a white of the player's own");
+    choice.white = 3;
+    expect_white(80, "one that nobody could see");
+    choice.white = 4000;
+    expect_white(500, "one that would be too much for every eye");
+    choice.white = 0;
+    expect_white(230, "that of other programs again");
+    choice.wanted = false;
+    expect(false, HdrChoice::kPossible, "the player wants no HDR");
+    choice.wanted = true;
+    expect(false, HdrChoice::kPossible, "nothing changes in the middle of a picture");
+    rig.screen.show(false);
+    expect_white(230, "but with the next one");
+}
+
 void check_not_kept() {
     Rig rig("0");
     if (!rig.ready) return;
@@ -134,6 +244,8 @@ int main(int, char**) {
     show_nothing();
     for (const char* turn : {"0", "90", "180", "270"}) check_turn(turn);
     check_not_kept();
+    check_hdr();
+    check_choice();
     SDL_Quit();
     return result();
 }

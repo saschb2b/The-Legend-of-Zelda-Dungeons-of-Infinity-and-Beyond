@@ -6,13 +6,14 @@
 
 namespace beyond {
 
-namespace {
-
 // What a frame is made of, before the tone of its area, and the sky at the foot and at the top of a window: where the light comes from, and elsewhere.
 struct WindowLook {
     Colour frame;
     Colour low, high, low_aside, high_aside;
 };
+
+namespace {
+
 constexpr WindowLook kLooks[] = {
     {},
     {{0.66f, 0.43f, 0.24f}, {1.42f, 1.00f, 0.52f}, {1.12f, 0.70f, 0.46f}, {0.62f, 0.64f, 0.86f}, {0.36f, 0.42f, 0.68f}},  // a house in the evening
@@ -22,6 +23,15 @@ constexpr WindowLook kLooks[] = {
     {{0.50f, 0.47f, 0.60f}, {0.78f, 0.64f, 1.18f}, {0.46f, 0.34f, 0.82f}, {0.42f, 0.34f, 0.72f}, {0.26f, 0.19f, 0.50f}},  // the fortress
     {{0.44f, 0.44f, 0.48f}, {0.88f, 1.00f, 1.14f}, {0.58f, 0.72f, 0.94f}, {0.54f, 0.64f, 0.78f}, {0.36f, 0.45f, 0.60f}},  // Moldorm's tower
 };
+
+// The same house in winter, and on the evening on which the year ends (snow.h, lanterns.h)
+constexpr WindowLook kInWinter{{0.66f, 0.43f, 0.24f}, {1.00f, 0.86f, 0.64f}, {0.46f, 0.57f, 0.80f}, {0.56f, 0.66f, 0.86f}, {0.36f, 0.46f, 0.70f}};
+constexpr WindowLook kInTheEvening{{0.66f, 0.43f, 0.24f}, {0.34f, 0.46f, 0.84f}, {0.17f, 0.26f, 0.56f}, {0.30f, 0.41f, 0.78f}, {0.15f, 0.24f, 0.52f}};
+
+const WindowLook& look_of(RoomWindow::Style style, const Lighting& lighting) {
+    if (style != RoomWindow::kLattice || !lighting.snows()) return kLooks[style];
+    return lighting.is_last_evening() ? kInTheEvening : kInWinter;
+}
 
 void put_way(Graphics& graphics, const char* name, const RoomWindow::Way& way) {
     put(graphics, name, {static_cast<float>(way.x), static_cast<float>(way.y), static_cast<float>(way.z)});
@@ -47,6 +57,7 @@ void WindowDrawing::begin(const Frame& frame) {
     const Look look(graphics_, shaders_, frame);
     look.put_lamps();
     look.put_night();
+    put(graphics_, "Snow", frame.lighting.snows() ? static_cast<float>(std::fmod(static_cast<double>(frame.time), 20000)) : -1.0f);
 }
 
 void WindowDrawing::draw(const Frame& frame) {
@@ -63,16 +74,15 @@ void WindowDrawing::draw(const Frame& frame) {
             if (!begun) begin(frame);
             if (!is_here) look.put_room(light, room.present);
             begun = is_here = true;
-            draw_window(window, light);
+            draw_window(window, light, look_of(window.style, frame.lighting));
         }
     });
     if (begun) graphics_.set_shader(-1);
 }
 
-void WindowDrawing::draw_window(const RoomWindow& window, const Lighting::Room& light) {
+void WindowDrawing::draw_window(const RoomWindow& window, const Lighting::Room& light, const WindowLook& look) {
     constexpr float kBeside = 2, kAlong = 0.45f;  // the shade around it, and how much of its depth is left in a wall that one looks along
     const RoomWindow::Shape& shape = body_of(window.style);
-    const WindowLook& look = kLooks[window.style];
     const bool is_aside = window.side == WallFrame::kWest || window.side == WallFrame::kEast;
     put_way(graphics_, "Middle", window.at(0, static_cast<double>(shape.below - shape_of(window.style).below), 0));
     put_way(graphics_, "Along", window.along);

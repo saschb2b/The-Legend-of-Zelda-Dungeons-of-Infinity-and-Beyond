@@ -72,7 +72,7 @@ void Roofs::lay() {
 }
 
 Roofs::Place Roofs::place_of(const RoomModel& room) const {
-    if (room.relief.meadow) return {is_crag(room.relief.wall_kind) ? kOnRock : kUnderTheSky, flora_of(room.floor).wayside.still ? 1.0f : 0.0f};
+    if (room.relief.meadow) return {is_crag(room.relief.wall_kind) ? kOnRock : kUnderTheSky, room.snows ? 2.0f : flora_of(room.floor).wayside.still ? 1.0f : 0.0f};
     const auto cell = std::find(laid_, laid_ + Atlas::kRoofs - 1, room.serial) - laid_;  // the last one if there are too many
     return {static_cast<float>(cell * WallStones::kWidth + WallStones::kMargin), static_cast<float>(Atlas::kRoofsTop + WallStones::kMargin)};
 }

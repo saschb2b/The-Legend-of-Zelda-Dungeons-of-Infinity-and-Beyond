@@ -53,7 +53,7 @@ void main() {
     vec3 light = Ambient * 0.35 + Key * (KeyFrom.z * (1.0 - SunFall.w * dark.a) * moonlight(place)) + from_windows(vec3(place, Floor.x), dark);
     for (int i = 0; i < 8; i++) {
         vec3 way = LampAt[i].xyz - vec3(place, Floor.x);
-        float away = max(length(way), 1.0), near = away * LampAt[i].w, part = max(1.0 - near * near, 0.0) * LampColour[i].a;
+        float away = max(length(way), 1.0), near = away * LampAt[i].w, part = max(1.0 - near * near, 0.0) * min(LampColour[i].a, 1.0);
         float seen = i == 0 ? first.r : i == 1 ? first.g : i == 2 ? first.b : i == 3 ? first.a : i == 4 ? second.r : i == 5 ? second.g : i == 6 ? second.b : second.a;
         light += LampColour[i].rgb * (part * part * seen * (0.2 + 0.8 * max(way.z / away, 0.0)));
     }

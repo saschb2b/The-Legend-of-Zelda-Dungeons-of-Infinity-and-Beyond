@@ -54,8 +54,8 @@ private:
 
 class RoomShadeBuilder {
 public:
-    // The heights have to stay until it is done.
-    RoomShadeBuilder(const HeightMap& heights, const Slant& fall);
+    // The heights have to stay until it is done. The outermost `beside` pixels of them are only there for what they throw into the rest.
+    RoomShadeBuilder(const HeightMap& heights, const Slant& fall, int beside = 0);
     bool step();  // a small piece of the work, like a ray for all pixels of a small room. False if nothing was left to do
     RoomShade take() { return std::move(shade_); }
 
@@ -76,10 +76,12 @@ private:
     bool sweep(float across, float down, float phase, bool main);
     void finish(int first, int last);  // these rows
     bool lay_feet();                   // some of them. True if there are more
+    void cut_off();                    // what lies beside
     void find_parts();
 
     const HeightMap& heights_;
     const Slant fall_;
+    const int beside_;
     std::vector<int16_t> turned_, turned_under_;  // the heights turned over
     Found found_[2];
     std::vector<int16_t> carried_, passed_;

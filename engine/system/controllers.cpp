@@ -197,12 +197,13 @@ void Controllers::make(Slot& slot, const char* name) {
     slot.mapping = "no mapping";
 }
 
-void Controllers::add_script(std::vector<ScriptedPress> presses, ControllerKind kind, bool is_small) {
-    script_ = std::move(presses);
-    make(slots_[0], "Script");
-    slots_[0].scripted = true;
-    slots_[0].kind = kind;
-    slots_[0].is_small = is_small;
+void Controllers::add_script(std::vector<ScriptedPress> presses, ControllerKind kind, bool is_small, int slot) {
+    Slot& one = slots_[slot];
+    make(one, "Script");
+    one.scripted = true;
+    one.script = std::move(presses);
+    one.kind = kind;
+    one.is_small = is_small;
 }
 
 bool Controllers::any() const {
@@ -277,6 +278,7 @@ void Controllers::connect(int device) {
 
     SDL_Joystick* joystick = SDL_GameControllerGetJoystick(controller);
     *place = {};
+    place->was_missed = how_well(missing_.guid, guid) >= 3;
     place->device = controller;
     place->instance = instance;
     place->hides = kUnheard;
@@ -335,14 +337,35 @@ void Controllers::say(Slot& slot) {
 }
 
 void Controllers::disconnect(Slot& slot) {
-    // The game's input library only sees that the first slot has another controller if nobody was there for 5 steps.
-    if (slot.device) pause_ = 10;
-    if (slot.device) renew_rumble(slot, false);
-    if (slot.device && slot.story.empty()) say("Gone: \"" + without_number(slot.name) + "\"");
-    if (slot.device) SDL_GameControllerClose(slot.device);
-    std::string guid = std::move(slot.guid);
-    slot = {};
-    slot.guid = std::move(guid);  // to know it again
+    if (!slot.device) return;
+    pause_ = 10;  // the game's input library only sees that the first slot has another controller if nobody was there for 5 steps
+    renew_rumble(slot, false);
+    if (slot.story.empty()) say("Gone: \"" + without_number(slot.name) + "\"");
+    Slot gone;
+    gone.has_gone = true;
+    gone.guid = std::move(slot.guid);  // to know it again
+    gone.kind = slot.kind;
+    gone.lacks = find_lacks(static_cast<int>(&slot - slots_));
+    SDL_GameControllerClose(slot.device);
+    slot = std::move(gone);
+}
+
+uint32_t Controllers::find_lacks(int slot) const {
+    uint32_t lacks = 0;
+    for (int button = kFirstButton; button <= kLastAxis; button++) lacks |= has(slot, button) ? 0 : 1U << (button - kFirstButton);
+    return lacks;
+}
+
+bool Controllers::miss(int slot) {
+    if (slot < 0 || slot >= kSlots || !slots_[slot].has_gone) return false;
+    missing_ = slots_[slot];
+    for (Slot& one : slots_) one.was_missed = false;
+    return true;
+}
+
+int Controllers::find_missing() const {
+    const auto back = std::find_if(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.was_missed; });
+    return back == slots_ + kSlots ? kMissing : static_cast<int>(back - slots_);
 }
 
 // --- Letters and places ----------------------------------------------------------------------------------------------
@@ -353,7 +376,7 @@ ControllerKind Controllers::usual_kind() const {
 
 // The buttons on the touch screen have Nintendo's letters whatever the player has chosen.
 ControllerKind Controllers::kind(int slot) const {
-    const Slot* one = get(slot);
+    const Slot* one = know(slot);
     return !one ? usual_kind() : one->touched ? ControllerKind::kHandheld : as_family(one->kind, family_);
 }
 
@@ -436,6 +459,7 @@ int Controllers::hat(int slot, int hat) const {
 }
 
 bool Controllers::has(int slot, int button) const {
+    if (slot == kMissing) return button < kFirstButton || button > kLastAxis || !(missing_.lacks >> (button - kFirstButton) & 1);
     const Slot* one = get(slot);
     const bool is_axis = button >= kFirstAxis && button <= kLastAxis;
     if (!one || button < kFirstButton || (button > kLastButton && !is_axis)) return true;
@@ -655,19 +679,33 @@ void Controllers::read(Slot& slot, bool focused) {
     }
 }
 
+void Controllers::play_script(int number, int64_t step) {
+    Slot& slot = slots_[number];
+    if (slot.script.empty()) return;
+    bool held[kButtons + 1] = {};
+    for (const ScriptedPress& press : slot.script) {
+        if (press.button >= 0 && press.button <= kButtons) held[press.button] |= press.begin <= step && step < press.end;
+    }
+    const bool is_off = held[ScriptedPress::kOff];
+    if (is_off == slot.scripted) {
+        if (is_off) slot.lacks = find_lacks(number), pause_ = 10;
+        slot.scripted = slot.was_missed = !is_off;
+        slot.has_gone = is_off;
+    }
+    for (int button = 0; button < kButtons; button++) {
+        if (held[button] && !is_off) slot.buttons[button].set(true);
+        else slot.buttons[button].let_go();  // for no longer than the test says, also after take_up()
+    }
+    slot.triggers[0] = held[kLeftTrigger - kFirstButton];
+    slot.triggers[1] = held[kRightTrigger - kFirstButton];
+}
+
 void Controllers::begin_step(int64_t step, bool focused) {
+    for (int slot = 0; slot < kSlots; slot++) play_script(slot, step);
     for (Slot& slot : slots_) {
         if (slot.device) {
             read(slot, focused);
             renew_rumble(slot, focused);
-        } else if (slot.scripted) {
-            bool held[kButtons] = {};
-            for (const ScriptedPress& press : script_) {
-                if (press.button >= 0 && press.button < kButtons) held[press.button] |= press.begin <= step && step < press.end;
-            }
-            for (int button = 0; button < kButtons; button++) slot.buttons[button].set(held[button]);
-            slot.triggers[0] = held[kLeftTrigger - kFirstButton];
-            slot.triggers[1] = held[kRightTrigger - kFirstButton];
         }
         slot.stick.set(is_pushed(slot));
         if (slot.stick.is_ignored()) {
@@ -723,10 +761,10 @@ bool Controllers::begun(int slot) const {
 }
 
 void Controllers::take_up(int slot) {
-    if (!connected(slot) || slots_[slot].scripted) return;  // a test presses for exactly as long as it says
+    if (!connected(slot)) return;
     slots_[slot].hides = std::max(1, slots_[slot].hides);
-    for (Press& button : slots_[slot].buttons) button.hold_on();
-    for (Press& button : slots_[slot].own_buttons) button.hold_on();
+    for (Press& button : slots_[slot].buttons) button.put_off();
+    for (Press& button : slots_[slot].own_buttons) button.put_off();
 }
 
 void Controllers::release_all() {

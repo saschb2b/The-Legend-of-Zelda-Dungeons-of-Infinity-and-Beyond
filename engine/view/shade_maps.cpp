@@ -15,6 +15,8 @@ namespace {
 
 // A step takes so long on a PC, in thousandths of a millisecond for every pixel, and so many times as long where light gets below something.
 constexpr float kTakes = 0.0012f, kCrowns = 1.3f;
+// So far from a room stands what throws a shadow into it, at most. Between the rooms of the village there is no wall.
+constexpr int kBeside = 48;
 
 }  // namespace
 
@@ -65,6 +67,37 @@ bool ShadeMaps::rains_in(const RoomModel& room) const { return !room.relief.indo
 
 Slant ShadeMaps::fall_in(const RoomModel& room) const { return Lighting::fall_in(room, lighting_->is_dark(room.index)); }
 
+ShadeMaps::Beside ShadeMaps::find_beside(const RoomModel& room) const {
+    Beside beside;
+    if (!room.place.is_outdoors) return beside;
+    Level::Room place;
+    for (int index = 0; index < rooms_.level().rooms(); index++) {
+        if (index == room.index || !rooms_.level().find_room(index, place) || !place.is_outdoors) continue;
+        if (place.x > room.right || place.right() < room.left || place.y > room.bottom || place.bottom() < room.top) continue;
+        const RoomModel* const other = rooms_.find_ready(index);
+        if (other) beside.rooms.push_back(other);
+        else beside.all = false, beside.seen = beside.seen && !rooms_.is_in_picture(index);
+    }
+    return beside;
+}
+
+// What stands beside it counts when somebody could soon see their border, or when all of that is known: nobody works on a room again for each of its
+// neighbours.
+bool ShadeMaps::is_right(const Map& map, const RoomModel& room) const {
+    if (map.serial != room.serial || !(map.fall == fall_in(room))) return false;
+    const Beside beside = find_beside(room);
+    const auto is_near = [&](const RoomModel& one) {
+        bool found = false;
+        rooms_.each_model([&](const RoomModel& near) { found = found || &near == &one; });
+        return found;
+    };
+    const bool is_near_itself = is_near(room);
+    return std::all_of(beside.rooms.begin(), beside.rooms.end(), [&](const RoomModel* other) {
+        const bool is_in = std::find(map.beside.begin(), map.beside.end(), other->serial) != map.beside.end();
+        return is_in || !(beside.all || (is_near_itself && is_near(*other)));
+    });
+}
+
 ShadeMaps::Map& ShadeMaps::look_at(const RoomModel& room) {
     const Map* const map = find(room);
     if (map) return maps_[static_cast<size_t>(map - maps_.data())];
@@ -77,7 +110,8 @@ ShadeMaps::Map& ShadeMaps::look_at(const RoomModel& room) {
 bool ShadeMaps::needs(const RoomModel& room) const {
     if (!lighting_ || rains_in(room)) return false;
     const Map* const map = find(room);
-    return !map || !map->is_done || !is_right(*map, room);
+    if (map && map->is_done && is_right(*map, room)) return false;
+    return find_beside(room).seen;  // or it would only be for a moment
 }
 
 float ShadeMaps::next_takes(const RoomModel& room) {
@@ -103,15 +137,33 @@ float ShadeMaps::work_on(const RoomModel& room, float time) {
 // A room that only looks different now throws the same shadows.
 void ShadeMaps::begin(Map& map, const RoomModel& room) {
     const Slant fall = fall_in(room);
-    const uint64_t sum = room.heights.lower.sum() * 3 + room.heights.upper.sum();
+    const std::vector<const RoomModel*> beside = find_beside(room).rooms;
+    std::unique_ptr<HeightMap> joined[2];
+    uint64_t sum = 0;
+    for (const bool upper : {false, true}) {
+        const auto heights_of = [upper](const RoomModel& of) -> const HeightMap& { return upper ? of.heights.upper : of.heights.lower; };
+        const HeightMap& own = heights_of(room);
+        if (room.place.is_outdoors && !own.rises.empty()) {
+            constexpr float kFar = kBeside;
+            joined[upper] = std::make_unique<HeightMap>(Rectangle{own.x - kFar, own.y - kFar, own.x + static_cast<float>(own.width) + kFar, own.y + static_cast<float>(own.height) + kFar}, own.floor);
+            joined[upper]->take_in(own);
+            for (const RoomModel* const other : beside) joined[upper]->take_in(heights_of(*other));
+        }
+        sum = sum * 3 + (joined[upper] ? *joined[upper] : own).sum();
+    }
+    map.beside.clear();
+    for (const RoomModel* const other : beside) map.beside.push_back(other->serial);
     map.is_done = map.is_done && map.fall == fall && map.sum == sum;
     map.serial = room.serial;
     map.fall = fall;
     map.sum = sum;
     if (map.is_done) return;
     for (const bool upper : {false, true}) {
-        const HeightMap& heights = upper ? room.heights.upper : room.heights.lower;
-        map.floors[upper].builder = heights.rises.empty() ? nullptr : std::make_unique<RoomShadeBuilder>(heights, fall);
+        Floor& floor = map.floors[upper];
+        floor.builder.reset();
+        floor.heights = std::move(joined[upper]);
+        const HeightMap& heights = floor.heights ? *floor.heights : upper ? room.heights.upper : room.heights.lower;
+        if (!heights.rises.empty()) floor.builder = std::make_unique<RoomShadeBuilder>(heights, fall, floor.heights ? kBeside : 0);
     }
 }
 
@@ -138,6 +190,7 @@ bool ShadeMaps::step(Floor& floor, bool is_bare) {
     if (floor.builder->step()) return true;
     RoomShade shade = floor.builder->take();
     floor.builder.reset();
+    floor.heights.reset();
     turn(floor, 1);
     if (floor.texture && (floor.width != shade.width || floor.height != shade.height)) {
         graphics_.remove_texture(floor.texture);
@@ -199,20 +252,20 @@ int ShadeMaps::texture(const RoomModel& room, bool upper) const {
     return map && !map->rains ? map->floors[upper].texture : 0;
 }
 
-void ShadeMaps::show(const RoomModel& room, bool upper) const {
+void ShadeMaps::show(const RoomModel& room, bool upper, const Rectangle& place) const {
     const int texture = this->texture(room, upper);
     if (!texture) return;
     const Floor& floor = find(room)->floors[upper];
     const RoomShade& shade = floor.shade;
-    if (!floor.before.empty()) {
-        const Rectangle all{shade.x, shade.y, shade.x + static_cast<float>(shade.width), shade.y + static_cast<float>(shade.height)};
-        return put_part(graphics_, texture, all, {0, 0, 1, 1});
-    }
     const float across = 1 / static_cast<float>(shade.width), down = 1 / static_cast<float>(shade.height);
-    for (const RoomShade::Part& part : shade.parts) {
-        const Rectangle there{static_cast<float>(part.left), static_cast<float>(part.top), static_cast<float>(part.right), static_cast<float>(part.bottom)};
+    const auto show_part = [&](const RoomShade::Part& part) {
+        const Rectangle there{std::max(static_cast<float>(part.left), place.left - shade.x), std::max(static_cast<float>(part.top), place.top - shade.y),
+                              std::min(static_cast<float>(part.right), place.right - shade.x), std::min(static_cast<float>(part.bottom), place.bottom - shade.y)};
+        if (there.left >= there.right || there.top >= there.bottom) return;
         put_part(graphics_, texture, {shade.x + there.left, shade.y + there.top, shade.x + there.right, shade.y + there.bottom}, {there.left * across, there.top * down, there.right * across, there.bottom * down});
-    }
+    };
+    if (!floor.before.empty()) return show_part({0, 0, shade.width, shade.height});
+    for (const RoomShade::Part& part : shade.parts) show_part(part);
 }
 
 int ShadeMaps::number_of(const RoomModel& room) const {
@@ -226,6 +279,8 @@ void ShadeMaps::put(const RoomModel& room, bool upper) const {
     const float across = 1 / static_cast<float>(room.right - room.left), down = 1 / static_cast<float>(room.bottom - room.top);
     put_texture(graphics_, "Still", texture, Graphics::kFiltered);
     beyond::put(graphics_, "OnStill", {-static_cast<float>(room.left) * across, -static_cast<float>(room.top) * down, across, down});
+    const Props::Beam beam = room.props.beams.empty() ? Props::Beam{} : room.props.beams.front();  // no room has two gates
+    beyond::put(graphics_, "Beam", {beam.left, beam.back, beam.right, beam.front});
 }
 
 void ShadeMaps::put_at(double x, double y, bool lower) const {

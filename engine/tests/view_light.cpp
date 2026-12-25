@@ -28,12 +28,16 @@ Lamp lamp_at(float x, bool casts = false) {
 struct Given {
     int name;
     float weight;
-    bool casts = false;
+    bool casts = false, slow = false;
 };
 // The x of each lamp is its name, so that it can be found again.
 void show(Lamps& lamps, const std::vector<Given>& all, bool jumped = false, int passed = 1) {
     lamps.begin(jumped, passed);
-    for (const Given& one : all) lamps.add(one.name, lamp_at(static_cast<float>(one.name), one.casts), one.weight);
+    for (const Given& one : all) {
+        Lamp lamp = lamp_at(static_cast<float>(one.name), one.casts);
+        lamp.slow = one.slow;
+        lamps.add(one.name, lamp, one.weight);
+    }
     lamps.choose();
 }
 int place_of(const Lamps& lamps, int name) {
@@ -124,6 +128,29 @@ void test_sudden() {
     int lit = 0;
     for (int place = 0; place < Lamps::kMost; place++) lit += lamps.at(place).sum() > 0;
     check(lit == Lamps::kMost, "there are never more than eight");
+}
+
+// One that is announced before it shines lets another fade first.
+void test_slow() {
+    Lamps lamps;
+    std::vector<Given> all;
+    for (int i = 1; i <= 8; i++) all.push_back({i, static_cast<float>(i)});
+    show(lamps, all, true);
+    all.push_back({20, 9, false, true});
+    float last = 1;
+    bool gentle = true;
+    int steps = 0;
+    for (; light_of(lamps, 20) < 1 && steps < 50; steps++) {
+        show(lamps, all);
+        gentle = gentle && last - light_of(lamps, 1) < 0.11f && (light_of(lamps, 1) == 0 || light_of(lamps, 20) == 0);
+        last = light_of(lamps, 1);
+    }
+    check(gentle && steps > 15 && steps < 25, "a lamp that comes slowly waits until another has made room for it");
+    all.pop_back();
+    show(lamps, all);
+    check(light_of(lamps, 1) < 0.2f, "which comes back as softly");
+    for (steps = 0; steps < 12; steps++) show(lamps, all);
+    check(light_of(lamps, 1) == 1, "when the other has gone");
 }
 
 void test_shadows() {
@@ -353,6 +380,7 @@ int main() {
     test_strongest();
     test_slow_pictures();
     test_sudden();
+    test_slow();
     test_shadows();
     test_colours_of_shadows();
     test_no_lamps();

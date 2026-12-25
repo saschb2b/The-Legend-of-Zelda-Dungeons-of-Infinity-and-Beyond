@@ -51,6 +51,7 @@ private:
     void draw_sunlight(const Frame& frame, bool upper);
     void add_walls(const Frame& frame);
     void press(const Frame& frame, const Prints& prints, double size);
+    void mark(const Prints& prints, double size);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

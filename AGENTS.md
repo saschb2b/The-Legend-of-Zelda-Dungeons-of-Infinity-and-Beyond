@@ -4,7 +4,7 @@ Dungeons of Infinity and Beyond is a dungeon game with a new dungeon in every ru
 
 Where it goes is written in [docs/DIRECTION.md](docs/DIRECTION.md): what the owner loves, what they refused and when something is finished. Decide by it, and by its examples when it is silent. What comes first: all areas are one world, each is a place of its own, and nothing in it looks as if it does not belong.
 
-Up to version 2.2.4 releases came from the patch in `src/`. Whoever works on `src/`, `installer/` or `assets/` or on a device reads [docs/PATCH.md](docs/PATCH.md). A release follows [docs/TESTING.md](docs/TESTING.md#release-procedure).
+A release follows [docs/TESTING.md](docs/TESTING.md#release-procedure). Up to version 2.2.4 the game was a patch for the original. It is in the tag `v2.2.4`, with its tools and documents in `v3.0.0-beta.2`.
 
 ## How to work
 
@@ -20,13 +20,12 @@ Correct a document in the change that makes it wrong. What the owner loves, refu
 ## What always holds
 
 - **The view never changes the game**: no rule, number, timing, control or chance. The combat balance, the duration of the spin, the hitboxes and the protection after damage stay unless the user requests changes. What is settled about controls and pages is in the key `decisions`.
-- **Clean room.** The engine is our own from the first line. Whoever works on `engine/` does not read the source of other players or editors for GameMaker games, not here, not on the web and not from memory. That includes gmRunner, which the scripts in `platforms/` download. The rules of GameMaker stand in `engine/docs/` and in its public manual, or can be measured with test scripts.
+- **Clean room.** The engine is our own from the first line. Whoever works on `engine/` does not read the source of other players or editors for GameMaker games, not here, not on the web and not from memory. That includes gmRunner. Pieces of it are in old states of `platforms/`, up to the tag `v3.0.0-beta.2`, so whoever works on `engine/` does not open those. The rules of GameMaker stand in `engine/docs/` and in its public manual, or can be measured with test scripts.
 - **No new dependencies.** SDL2 and `engine/third_party/stb_vorbis.c` are the only ones.
 - **`game/` keeps the author's names** and his style in his files. Functions of our own begin with `Nova` and lie in files of their own.
-- **A change of the game for players** belongs in `game/`. `src/` is only there for a repair of version 2.2.
 - **Pictures and sounds** are the game's or our own. Nothing generated, nothing of others.
 - **Never in a commit or a release:** generated games, native executables, decompilation dumps, saves, credentials, device logs, files of the original game, the recordings of GameMaker's player. A release has the packages of `platforms/build.py`, which hold our own program alone. This repository is public: private device history and other installed games stay out of it, too.
-- **Devices and saves of players.** Device addresses and credentials stay in the local session. Confirm that a device is idle before testing or replacing files, and do not end a player's run for a test. Preserve `savedata/` and `save-backups/`. [PATCH.md](docs/PATCH.md#device-work-and-crash-investigation) has the rest.
+- **Devices and saves of players.** Device addresses and credentials stay in the local session. Confirm that a device is idle before testing or replacing files, and do not end a player's run for a test. Preserve `savedata/` and `save-backups/`. The key `platforms` has the rest.
 
 ## Pull requests and merging
 

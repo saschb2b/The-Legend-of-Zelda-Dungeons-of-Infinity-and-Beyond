@@ -43,14 +43,26 @@ void Leaves::add(const Leaf& leaf, double depth) {
     add(depth, corners);
 }
 
-void Leaves::add_blossom(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer) {
-    constexpr double kCup = 0.45;  // how far its petals face outwards
+void Leaves::add_berries(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer) {
+    like.shape = PlantShape::kBlossom;
+    like.form = LeafForm::kBerries;
+    add_round(like, middle, normal, half, nearer, 0.2);
+}
+
+void Leaves::add_clump(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer) {
+    like.shape = PlantShape::kBlossom;
+    like.form = LeafForm::kClump;
+    like.colours = kWhiteColours;
+    add_round(like, middle, normal, half, nearer, 0.10);
+}
+
+void Leaves::add_round(const PlantCorner& like, const Vector& middle, const Vector& normal, double half, double nearer, double cup) {
     const Vector across = unit(cross(Vector{0, -0.8, 0.6}, normal)), up = cross(normal, across);
     PlantCorner corners[4];
     for (int k = 0; k < 4; k++) {
         const double aside = k == 1 || k == 2 ? 1 : -1, above = k < 2 ? 1 : -1;
         PlantCorner& corner = corners[k] = like;
-        put(middle + across * (aside * half) + up * (above * half), normal + (across * aside + up * above) * kCup, corner);
+        put(middle + across * (aside * half) + up * (above * half), normal + (across * aside + up * above) * cup, corner);
         corner.across = aside;
         corner.along = k < 2 ? 0 : 1;
     }

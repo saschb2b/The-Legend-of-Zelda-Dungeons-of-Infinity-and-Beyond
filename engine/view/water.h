@@ -12,6 +12,7 @@
 #include "draw/graphics.h"
 #include "view/atlas.h"
 #include "view/look.h"
+#include "view/particles.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
 #include "view/sheet.h"
@@ -19,12 +20,14 @@
 namespace beyond {
 
 struct LiquidLook {
-    float deep[4];     // its colour far from the shore, and how much it shines by itself
-    float shallow[4];  // that near the shore, and how clear it is
-    float web[4];      // the light on its bed, and how much there is of it. 1 more if it is a net without gaps
+    float deep[4];     // the colour of its depth, by which one knows its falls, and how much it shines by itself
+    float shallow[4];  // its light colour, and how much silt lies in its corners
+    float web[4];      // that of light on it, and whether its edge is of hewn stone
     float stream[4];   // so far it runs in a step to the east and to the south, how rough it is, and how much foam it has
-    float bed[4];      // whether stones and plants lie on it, whether its edge is of hewn stone, and how soon one loses sight of it
     float on;          // how much brighter it is than the floor around it where the room is dark
+    float takes[8] = {};   // so much of red, green and blue light loses in every pixel of it, and how deep it is: at its edge, and far from there
+    float ground[4] = {};  // the colour of what lies on its bed, and which picture of the fine structures shows it. 0: the floor of the room goes on below it
+    float lit[4] = {};     // how much the net of light on its bed is, how wide its meshes are, how bright the water itself, and how bright the bed
 };
 // Every place has a water of its own, also that of the title, which is on no floor of the game.
 constexpr int kTitlePlace = -1;
@@ -48,6 +51,12 @@ public:
     // Water that is not made of tiles, like the pond of the village's caves.
     void add_pond(bool upper, const Rectangle& place, Liquid liquid);
     void draw();
+    // Rings run on it from legs and from what falls in. In the best qualities they are waves of its surface: they bend what one sees in it, and are not
+    // drawn as particles.
+    static bool is_wave(const Particle& particle) { return particle.shape == Particle::kRing && particle.seed == Particle::kWave; }
+    bool carries(const Particle& particle) const { return is_wave(particle) && is_at(particle.x, particle.y); }
+    void follow(const std::vector<Particle>& particles);
+    void put_waves(bool upper) const;  // for the present shader
     // The lava of all rooms in the picture.
     void draw_lava(const Frame& frame) const;
 
@@ -55,6 +64,7 @@ public:
     Liquid liquid_of(const RoomModel& room, bool upper) const;
     const LiquidLook& look_in(const RoomModel& room, bool upper) const;
     int canvas() const { return canvases_[kShores]; }
+    bool is_dry() const { return clear_; }  // none was near the last picture
     // A place in the room times the last two plus the first two is its place there, from 0 to 1.
     FloorPair::Mapping mapping(Place place) const;
 
@@ -66,6 +76,7 @@ private:
     // The parts of the canvas that a liquid reaches. Most rooms have little of it.
     static constexpr int kPart = 32, kColumns = Atlas::kWidth / kPart, kRows = (Atlas::kHeight + kPart - 1) / kPart;
     using Parts = std::bitset<kPlaces * kRows * kColumns>;
+    bool is_at(float x, float y) const;
     static Place place_of(int map) { return map == RoomTiles::kLava || map == RoomTiles::kFloorLower ? kLava : map == RoomTiles::kWaterLower ? kOnLower : kOnUpper; }
     Parts find_parts() const;
     void draw_shapes();
@@ -93,6 +104,8 @@ private:
     bool stale_ = true, clear_ = false;
     std::vector<Shape> shapes_;  // of this picture
     Pond pond_, drawn_pond_;
+    static constexpr int kWaves = 8;      // so many at a time on every floor
+    float waves_[2][4 * kWaves] = {};     // where the middle of each is, how wide it is and how high, the highest first
 };
 
 }  // namespace beyond

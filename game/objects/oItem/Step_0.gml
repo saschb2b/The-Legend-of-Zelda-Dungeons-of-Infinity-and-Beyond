@@ -175,6 +175,8 @@ if(SpawnAnimationFinish){
 				var _DropPos = Item_DropPos();
 				var _ItemInst = ItemDrop(_DropPos[0], _DropPos[1], Class, Index, Amount, ItemFrom.Treasure);
 				_ItemInst.Get_ShowDialogue = false;
+				var _Class = Class;
+				with(oLink) NovaInventory_TellNoRoom(_Class);
 			}
 
 			if(FromAnyTreasureChest(From)){

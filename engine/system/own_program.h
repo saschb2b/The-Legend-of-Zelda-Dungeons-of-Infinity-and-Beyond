@@ -12,6 +12,8 @@ std::string program_file();
 // The AppImage that this program has been opened from, empty if it lies in the open. Linux shows it to the program as a folder, but
 // the player only sees this one file.
 std::string app_image();
+// The picture that lies in it, for the program's window. Empty without one.
+std::string app_image_icon();
 
 // Puts the new version, a file in the same folder, in the place of the running one, in one step where the system can do that. False
 // with a reason if it does not work. Then the old one is still there.

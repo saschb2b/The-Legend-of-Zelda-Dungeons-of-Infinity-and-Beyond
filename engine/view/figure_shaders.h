@@ -57,10 +57,13 @@ float through() {
 // What is drawn by its own Draw event has one light for all of it.
 constexpr const char* kFigurePlain = R"(
 uniform vec4 FigureLight;  // and how brightly it shines by itself
+#ifdef HDR
+uniform float Shines;      // whether it gives light (brighter.h)
+#endif
 vec4 in_light(vec4 pixel) {
     pixel.a *= through();
     vec3 lit = pixel.rgb * FigureLight.rgb;
-    return vec4(mix(shoulder(lit), lit, min(FigureLight.a, 1.0)) * (0.8 - 0.8 * Shaded.y), pixel.a);
+    return vec4(brighter(mix(shoulder(lit), lit, min(FigureLight.a, 1.0)), 1.45, Shines) * (0.8 - 0.8 * Shaded.y), pixel.a);
 }
 )";
 constexpr const char* kFigureFragment = R"(
@@ -105,12 +108,17 @@ float outside(vec2 on, float larger) {
 vec4 wade(vec4 seen, float below, vec3 light) {
     seen *= mix(1.0, Shallows.a * exp(-0.20 * max(below, 0.0)), smoothstep(-0.4, 0.4, below));
     vec2 on = vec2(stands.x - Wading.x, Wading.y - stands.w);
-    float turn = atan(on.y / kRound, on.x), age = fract(Wading.w / 70.0);
-    float line = 1.0 - smoothstep(0.25, 0.80, abs(outside(on, 1.0) - 0.4 - 0.35 * sin(turn * 3.0 + Wading.w * 0.06)));
-    line *= 0.62 + 0.38 * sin(turn * 2.0 - Wading.w * 0.041);
-    float ripple = (1.0 - smoothstep(0.2, 1.0, abs(outside(on, 1.04 + 0.36 * age)))) * min(age * 6.0, 1.0) * (1.0 - age) * 0.5;
+    float turn = atan(on.y / kRound, on.x), time = Wading.w;
+    // It climbs a little at them. Of that one sees a thin line, in uneven pieces that join and part.
+    float far = outside(on, 1.0) - 0.45 - 0.30 * sin(turn * 3.0 + time * 0.050) - 0.20 * sin(turn * 8.0 - time * 0.037);
+    float much = (1.0 - smoothstep(0.10, 0.62, abs(far))) * smoothstep(-0.75, 0.75, sin(turn * 2.0 - time * 0.029) + 0.7 * sin(turn * 5.0 + time * 0.041)) * 0.75;
+#ifndef FULL
+    // A ring runs out from there. In the best qualities it is a wave of the water (water_shaders.h).
+    float age = fract(time / 70.0);
+    much = max(much, (1.0 - smoothstep(0.2, 1.0, abs(outside(on, 1.04 + 0.36 * age)))) * min(age * 6.0, 1.0) * (1.0 - age) * 0.5);
+#endif
     // Only the front half of both lies before the legs.
-    float much = max(line * 0.85, ripple) * (on.y > 0.0 ? 1.0 : 1.0 - seen.a);
+    much *= on.y > 0.0 ? 1.0 : 1.0 - seen.a;
     return vec4(mix(seen.rgb, shoulder(Shallows.rgb * max(dot(light, vec3(0.33)), Shining)) * 0.8, much), seen.a + (1.0 - seen.a) * much);
 }
 )";
@@ -124,6 +132,7 @@ uniform vec3 Side;      // how far its back lies beside its front, in pixels of 
 uniform vec4 Cell;      // its own part of the page, from the upper left to the lower right. Beside that is somebody else
 uniform vec3 Edge;      // the light of a screen behind him (screen_light.h). 0: there is none
 uniform vec2 Grey;      // how much of his colours is gone, and of those of the light on him
+uniform vec4 Spirit;    // the light that comes out of a ghost, and how high above his lower end he is whole. 0: it is none
 vec4 front = vec4(0.0), side = vec4(0.0);
 float brow = 0.0;       // how much of that falls here: on the upper edges of head and shoulders
 vec4 behind(vec2 at) {
@@ -166,9 +175,19 @@ void look(float below) {
     side.a = clamp(side.a - front.a, 0.0, 1.0);
     front.rgb /= max(front.a, 0.004);
     float there = through();
+    if (Spirit.w > 0.0) {
+        // One sees more and less through him, as if he were of mist that rises
+        float drifts = sin(stands.w * 0.30 - Wading.w * 0.030 + 1.3 * sin(stands.x * 0.16 + Wading.w * 0.019));
+        there *= smoothstep(0.0, Spirit.w, stands.w) * (0.93 + 0.07 * drifts);
+        side.a = 0.0;
+    }
     front.a *= there;
     side.a *= there;
     brow *= there;
+}
+// In the colours of the game, but so much brighter, without any light but that of a ghost.
+vec4 as_drawn(float bright) {
+    return vec4(min(front.rgb * bright + Spirit.rgb, 1.0) * (0.8 * front.a) + min(side.rgb * bright, 1.0) * (0.8 * side.a), front.a + side.a);
 }
 vec3 edged(vec3 lit) { return lit + (1.0 - 0.6 * lit) * Edge * brow; }
 )";
@@ -232,7 +251,7 @@ void main() {
     look(below);
     if (front.a + side.a < 0.004 && Ice.z <= 0.0 && Wading.y <= 0.0) discard;
     if (Matter.z < -2.0) {
-        gl_FragColor = vec4(min(front.rgb * Matter.x, 1.0) * (0.8 * front.a) + min(side.rgb * Matter.x, 1.0) * (0.8 * side.a), front.a + side.a);
+        gl_FragColor = as_drawn(Matter.x);
         return;
     }
     vec4 shape = texture2D(Shapes, v_vTexcoord);
@@ -317,6 +336,10 @@ uniform vec3 KeyWay, LampWay;  // towards both, across and down the card and ahe
 void main() {
     float below = under();
     look(below);
+    if (Spirit.w > 0.0) {
+        gl_FragColor = as_drawn(FigureLight.a);
+        return;
+    }
     front.rgb = faded(front.rgb) * (1.0 - 0.40 * step(-90.0, below) * smoothstep(-4.0, -1.0, below));
     float open = 0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w);
 #ifdef SMALL

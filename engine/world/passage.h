@@ -1,7 +1,7 @@
 // A film between two rooms of the game, as the flight from the main menu to the first step of a new adventure. A script begins it, and from
 // then on its three functions run beside the events of the game:
 //
-//   step()    before every step. It answers what the game does meanwhile, see Game
+//   step()    before every step. It answers what the game does meanwhile, see Game: 0 for the first one, and so on
 //   before()  before every picture, while nothing is being drawn yet
 //   over()    after that, onto the window, in its pixels
 //
@@ -19,7 +19,8 @@ class World;
 
 class Passage {
 public:
-    enum Game { kGoesOn, kGoesOnUnseen, kStandsStill };  // under an unseen one no drawing event runs
+    // Under an unseen one no drawing event runs. One that stands still is only drawn again and again if the film says so.
+    enum Game { kGoesOn, kGoesOnUnseen, kStandsStill, kStandsSeen };
 
     Passage(World& world, Scripts& scripts, Drawing& drawing) : world_(world), scripts_(scripts), drawing_(drawing) {}
 
@@ -30,6 +31,8 @@ public:
     // For the program, in every step and for every picture. All of them do nothing without a passage.
     void step();
     Game game() const { return game_; }
+    bool takes_steps() const { return game_ <= kGoesOnUnseen; }
+    bool is_drawn() const { return game_ == kGoesOn || game_ == kStandsSeen; }
     int stood() const { return stood_; }  // so many steps the game has stood still, in all passages together
     void before();
     void over(int width, int height);

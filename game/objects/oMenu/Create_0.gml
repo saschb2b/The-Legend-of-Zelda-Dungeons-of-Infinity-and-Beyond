@@ -11,7 +11,7 @@ if(!_CreateNewFile){
 
 	if(!is_array(global.Users)){
 
-		ErrorMsgInst = MsgBox("The file with your players could not be read. A new one was made.",,,,80);
+		ErrorMsgInst = MsgBox("Your saves could not be read. The old file was kept, and a new one was made.",,,,80);
 
 		//somebody may still save it, a new one would take its place
 		if(file_exists("Users_Unreadable")) file_delete("Users_Unreadable");

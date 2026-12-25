@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "system/hdr_display.h"
 #include "system/touch_controls.h"
 
 struct SDL_Window;
@@ -22,6 +23,7 @@ struct WindowSettings {
     bool full_screen = true;
     int width = 0, height = 0;   // as a window. 0 for a size that suits the display
     bool fixed = false;          // nothing changes between window and full screen
+    HdrChoice hdr;               // what the player has chosen at an earlier start
     bool hidden = false;         // for tests: nothing appears. SDL draws into memory where it can, without any window
     bool pretends = false;       // for tests: density and edges are those of `touch`, not the system's
     TouchScreen touch;
@@ -43,6 +45,10 @@ public:
     bool open(const WindowSettings& settings, std::string& error);
     // Has to be called at the end, nothing else does it. Afterwards open() may be called again.
     void close();
+
+    SDL_Window* handle() const { return window_; }  // for who knows more of it than this (hdr_screen.h)
+    // Of a display with HDR. The scripts choose, and app/hdr_picture.h does that before the next picture.
+    HdrChoice hdr;
 
     // Gives the address of an OpenGL function, nullptr if there is none.
     static void* find_function(const char* name);

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "view/chance.h"
 #include "view/paint_box.h"
@@ -20,7 +21,7 @@ Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour
 
 // Water in a frame of wood: as blue as nothing else in the village, and darker where its frame throws a shade on it. It glows a little like a
 // crystal, for the warm light of the evening would take its blue away.
-void add_still_water(Modeller& to, const Dot& from, const Dot& till, double z) {
+void add_still_water(Modeller& to, const Dot& from, const Dot& till, double z, int) {
     to.surface(1, 1, painted(Box::kDeepWater, Matter::kCrystal, 0.48, 1), [&](double across, double below) { return Vector{from.x + (till.x - from.x) * across, from.y + (till.y - from.y) * below, z - 0.2}; });
     to.surface(to.is_fine() ? 16 : 8, to.is_fine() ? 10 : 5, painted(Box::kDeepWater, Matter::kCrystal, 0.84, 1), [&](double across, double below) {
         const double x = from.x + 1.4 + (till.x - from.x - 2.8) * across, y = from.y + 2.2 + (till.y - from.y - 2.2) * below;
@@ -39,8 +40,38 @@ void add_still_water(Modeller& to, const Dot& from, const Dot& till, double z) {
     }
 }
 
+// In winter it has frozen. Snow has blown onto the ice, and somebody has broken a hole into it to draw water.
+void add_ice(Modeller& to, const Dot& from, const Dot& till, double z, int seed) {
+    const Paint ice = painted(Box::kIce, Matter::kGlass, 0.70, 0.9), water = painted(Box::kNight, Matter::kGlass, 1.1, 0.9), edge = painted(Box::kSnow, Matter::kSand, 0.95), crack = painted(Box::kSnow, Matter::kGlass, 0.85);
+    const bool turned = chance(seed, 0, 54) < 0.5;
+    const auto at = [&](double across, double below) { return Dot{from.x + (till.x - from.x) * (turned ? 1 - across : across), from.y + (till.y - from.y) * below}; };
+    to.surface(2, 2, ice, [&](double across, double below) { const Dot dot = at(across, below); return Vector{dot.x, dot.y, z - 0.2}; });
+    const Dot hole = at(0.60 + 0.10 * chance(seed, 0, 55), 0.46 + 0.14 * chance(seed, 0, 56));
+    Outline broken;
+    constexpr double kFar[] = {1.0, 0.8, 1.1, 0.9, 0.75, 1.05, 0.85};
+    for (size_t i = 0; i < std::size(kFar); i++) {
+        const double angle = 6.28318 * (static_cast<double>(i) / static_cast<double>(std::size(kFar)) + chance(seed, 0, 57));
+        broken.push_back({hole.x + std::cos(angle) * 3.6 * kFar[i], hole.y + std::sin(angle) * 2.7 * kFar[i]});
+    }
+    to.plate(broken, hole, z - 0.2, z - 0.1, 0, water);
+    to.cord(broken, z - 0.05, 0.28, crack);
+    if (to.is_fine()) {
+        const Dot a = at(0.18, 0.16), b = at(0.40, 0.45), c = at(0.24, 0.92), d = at(0.93, 0.28);
+        to.rod({{{a.x, a.y, z - 0.15}, 0.08}, {{b.x, b.y, z - 0.12}, 0.16}, {{hole.x + (turned ? 3.2 : -3.2), hole.y, z - 0.1}, 0.18}}, crack);
+        to.rod({{{b.x, b.y, z - 0.12}, 0.14}, {{c.x, c.y, z - 0.15}, 0.06}}, crack);
+        to.rod({{{hole.x + (turned ? -2.8 : 2.8), hole.y - 1.6, z - 0.1}, 0.16}, {{d.x, d.y, z - 0.15}, 0.06}}, crack);
+    }
+    for (const auto& [across, below, wide] : {Vector{0.05, 0.10, 2.6}, {0.04, 0.95, 3.4}, {0.97, 0.93, 2.8}, {0.42, 0.03, 3.2}}) {
+        const Dot dot = at(across, below);
+        to.ball({dot.x, dot.y, z - 0.3}, {wide, wide * 0.62, 0.7}, edge);
+    }
+}
+
+using Fill = void (*)(Modeller& to, const Dot& from, const Dot& till, double z, int seed);
+
 // A broad frame around a trough with a keel, on two feet
-void add_trough(Modeller& to, int) {
+template <Fill kFill>
+void add_trough(Modeller& to, int seed) {
     const Paint light = wood(Box::kTan, 0.96), inside = wood(Box::kDark, 0.95), edge = wood(Box::kBlack, 1.1), keel = wood(Box::kOlive, 0.92), dark = wood(Box::kBark, 0.9), foot = upright(Box::kStraw, 1.02);
     constexpr double kHigh = 11.8, kFront = 22.8;
     for (const double x : {3.6, 23.8}) to.block({x, 8.6, 0}, {x + 4.6, 11, 5}, 0.6, dark);
@@ -52,7 +83,7 @@ void add_trough(Modeller& to, int) {
         front.block({x + 0.3, -7.4, 0}, {x + 3.9, -0.6, 1}, 0.5, foot);
     }
     to.block({2.8, 9.4, 8.6}, {29.2, 21.2, 9.1}, 0.1, edge);
-    add_still_water(to, {4.2, 10}, {27.8, 20.8}, 9.5);
+    kFill(to, {4.2, 10}, {27.8, 20.8}, 9.5, seed);
     // What one sees of its back wall, below the beam
     to.block({3, 8.6, 9}, {29, 10.2, kHigh - 0.8}, 0.2, inside);
     to.block({0.6, 6.6, 9}, {31.4, 9.4, kHigh + 0.2}, 0.7, light);
@@ -61,7 +92,8 @@ void add_trough(Modeller& to, int) {
 }
 
 // The smith's tub: a broad frame around water that is as blue as nothing else in the village
-void add_square_tub(Modeller& to, int) {
+template <Fill kFill>
+void add_square_tub(Modeller& to, int seed) {
     const Paint frame = wood(Box::kSpice, 1), light = wood(Box::kCopper, 0.84), apron = upright(Box::kDark, 1), foot = upright(Box::kHollow, 1.3), edge = wood(Box::kBlack, 1.1);
     constexpr double kHigh = 11.6, kFront = 23.8;
     to.block({2.2, 8.6, 0}, {21.8, kFront - 1.4, 6}, 0.6, foot);
@@ -73,7 +105,7 @@ void add_square_tub(Modeller& to, int) {
     for (int i = 0; i <= 12; i++) board.push_back({22.6 - 21.2 * i / 12, -5.4 + 1.5 * std::fabs(std::sin(3.14159 * i / 4))});
     front.plate(board, {12, -8}, -0.6, 0.4, 0.3, apron);
     to.block({3.6, 9, 8.6}, {20.4, 21.4, 9.2}, 0.1, edge);
-    add_still_water(to, {4.2, 9.2}, {19.8, 21}, 9.7);
+    kFill(to, {4.2, 9.2}, {19.8, 21}, 9.7, seed);
     // Its frame, with a lighter bead around the water
     to.block({0.6, 6.4, 8.8}, {23.4, 9.8, kHigh}, 0.9, frame);
     for (const double x : {0.6, 19.8}) to.block({x, 8, 8.8}, {x + 3.6, 22.6, kHigh}, 0.9, frame);
@@ -151,7 +183,8 @@ void add_gate_board(Modeller& to, int) {
     board.block({-8, 6.4, -0.8}, {8, 9.8, 0.6}, 0.6, light);
 }
 
-constexpr VillageBody kBodies[] = {{26, 86, add_trough, 16, 16.5, 17, 8, false}, {27, 89, add_square_tub, 12, 16.5, 13, 9.5, false}, {26, 82, add_bench, 16, 10.5, 17, 6.5, false},
+constexpr VillageBody kBodies[] = {{26, 86, add_trough<add_still_water>, 16, 16.5, 17, 8, false, false, add_trough<add_ice>},
+                                   {27, 89, add_square_tub<add_still_water>, 12, 16.5, 13, 9.5, false, false, add_square_tub<add_ice>}, {26, 82, add_bench, 16, 10.5, 17, 6.5, false, true},
                                    {26, 84, add_fence_post, 4, 11.6, 5.4, 4.2, true}, {29, 84, add_fence_way, 4, 13, 5, 7, true}, {27, 84, add_fence_rail, 4, 13, 5.4, 2.6, false},
                                    {28, 84, add_fence_rail, 4, 13, 5.4, 2.6, false}, {19, 76, add_gate_board, 0, 0, 0, 0, false}};
 

@@ -17,7 +17,10 @@ double to_radians(double degrees) { return degrees * kPi / 180; }
 double to_degrees(double radians) { return radians * 180 / kPi; }
 
 // Sine and cosine come out differently in the last digit from one C library to another. These are the same everywhere, and the
-// same as in the recordings. The polynomials are those of FDLIBM (Sun Microsystems, 1993), good for up to an eighth of a turn.
+// same as in the recordings. The polynomials are those of FDLIBM, good for up to an eighth of a turn, and this is its notice:
+//     Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+//     Developed at SunPro, a Sun Microsystems, Inc. business.
+//     Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
 struct Angle {
     int quarters;       // turns of 90 degrees, 0 to 3
     double rest, more;  // what is left, and what the last digit of `rest` leaves out

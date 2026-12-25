@@ -84,14 +84,14 @@ def check_clang(since):
 
 
 def check_python(since):
-    whole = (ROOT / 'platforms').is_dir()  # who writes the engine may have a checkout without them (skill parts)
+    whole = (ROOT / 'platforms').is_dir()  # older checkouts of those who write the engine leave them out. `git sparse-checkout disable` brings them
     done = subprocess.run([sys.executable, '-m', 'unittest', 'discover' if whole else 'tests.host.test_harness'], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     lines = last(done.stdout, 25) if done.returncode else last(done.stdout, 2)[:1]
     return done.returncode == 0, lines + ([] if whole else ['only those of the documents and tools, because this checkout has no platforms/']), done.stdout
 
 
 def check_shell(since):
-    scripts = [name for name in git('ls-files', '*.sh', '*.command').splitlines() if (ROOT / name).is_file()]
+    scripts = [name for name in git('ls-files', '*.sh').splitlines() if (ROOT / name).is_file()]
     wrong = [line for name in scripts for line in subprocess.run(['bash', '-n', name], cwd=ROOT, capture_output=True, text=True).stderr.splitlines()]
     return not wrong, wrong[:20] or [f'{len(scripts)} scripts'], '\n'.join(wrong)
 
@@ -218,19 +218,11 @@ def check_cases(since):
     return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
 
 
-def check_patch(since):
-    for command in (['build.py', '--runtime-tests'], ['tools/patch/doi.py', 'test']):
-        done = heavy([sys.executable, *command], limit=3600, capture=True, cwd=ROOT)
-        if done.returncode:
-            break
-    return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
-
-
 # In the order in which they are told, with the folders that they depend on. Those that build and those that play run beside each other.
 CHECKS = {
-    'diff': (check_diff, ('.',)), 'clang': (check_clang, ('engine',)), 'python': (check_python, ('.',)), 'shell': (check_shell, ('installer', 'platforms')), 'build': (check_build, GAME),
+    'diff': (check_diff, ('.',)), 'clang': (check_clang, ('engine',)), 'python': (check_python, ('.',)), 'shell': (check_shell, ('*.sh',)), 'build': (check_build, GAME),
     'names': (check_names, GAME), 'tests': (check_tests, GAME), 'strict': (check_strict, GAME), 'same': (check_same, GAME), 'twice': (check_twice, GAME), 'cost': (check_cost, GAME), 'tour': (check_tour, GAME),
-    'rules': (check_rules, GAME), 'gallery': (check_gallery, GAME), 'cases': (check_cases, GAME), 'patch': (check_patch, ('src', 'assets', 'installer', 'tests/build', 'tests/device', 'tools/patch', 'build.py')),
+    'rules': (check_rules, GAME), 'gallery': (check_gallery, GAME), 'cases': (check_cases, GAME),
 }
 FIRST, BUILDING = ('diff', 'clang', 'python', 'shell', 'build'), ('tests', 'strict')
 
@@ -291,7 +283,7 @@ def main(names, since=None, again=False, everything=False):
     files = changed(since)
     wanted, looks = needed(files)
     if names or everything:
-        wanted, looks = [name for name in CHECKS if name in names or everything and name != 'patch'], []
+        wanted, looks = [name for name in CHECKS if name in names or everything], []
     print(f'{len(files)} files changed since {git("log", "-1", "--format=%h %s", since)[:80]}', *filter(None, [behind(since)]), sep='\n')
     if not wanted:
         print('That needs no check.' if files else 'If the work has been merged already, name the commit before it with --base.')

@@ -32,6 +32,7 @@ struct GroundPlan {
     std::vector<uint32_t> drawn;         // what the game draws, of every pixel, red in the lowest byte
     std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
     std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn. Empty: there are none
+    std::vector<float> snow;             // and how high snow lies (ground_snow.h). Empty: there is none
     std::vector<Stone> stones;
     // Of every kind of ground:
     struct Kind {

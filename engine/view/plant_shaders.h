@@ -215,6 +215,29 @@ float inside_other(vec2 at) {
     shade = (0.66 + 0.36 * smoothstep(0.10, 0.80, at.y)) * (1.0 + 0.26 * (1.0 - smoothstep(0.03, 0.12, vein)));
     return max(max(tip * 0.44, side * 0.34), body * 0.44);
 }
+// What winter puts in the place of blossoms (LeafForm)
+float of_winter(float far) {
+    if (on.z < 4.35) {
+        // Snow, as round as the clumps around it leave it, with a soft edge
+        shade = 1.0 - 0.035 * smoothstep(0.35, 1.0, far) - 0.03 * on.y;
+        return 0.96 - far - 0.07 * sin(atan(on.y, on.x + 0.0001) * 3.0 + on.w * 40.0);
+    }
+    // Three berries that touch each other, each with a light on it
+    float best = -1.0, turn = on.w * 6.0;
+    vec2 at = vec2(0.0);
+    for (int i = 0; i < 3; i++) {
+        vec2 to = on.xy - 0.50 * vec2(cos(turn), sin(turn));
+        float left = 0.48 - length(to);
+        if (left > best) {
+            best = left;
+            at = to;
+        }
+        turn += 2.094;
+    }
+    shade = 0.45 + 0.62 * smoothstep(0.0, 0.30, best);
+    spot = 0.85 * smoothstep(0.17, 0.06, length(at + vec2(0.13, 0.15)));
+    return best;
+}
 float inside() {
     shade = 1.0;
     spot = 0.0;
@@ -240,6 +263,7 @@ float inside() {
     }
     float far = length(on.xy);
     if (on.z < 2.5) return 1.0 - far;
+    if (on.z > 4.25 && on.z < 4.5) return of_winter(far);
     if (on.z < 5.5) {
         // Petals are darker towards the heart, and where one of them meets the next.
         float five = step(on.z, 4.5), petal = abs(cos(atan(on.y, on.x + 0.0001) * mix(4.0, 2.5, five) + on.w * 9.0));
@@ -317,6 +341,7 @@ constexpr const char* kPlantPlain = R"(
 varying vec3 heart;
 varying vec3 shed;
 uniform vec3 Wet;        // how wet they are, and from where one sees them: the cosine and the sine of the angle
+uniform vec3 Gleam;      // what shines on dry ones
 void main() {
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
     // By day the light gets between the leaves.
@@ -331,7 +356,7 @@ void main() {
     }
     // The same gloss as in kPlantFull
     float gloss = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
-    lit += (1.0 - 0.5 * lit) * ((1.0 - exp(-bright * gloss * open * mix(open, 1.0, 0.2) * Strength.y)) * Strength.x);
+    lit += (1.0 - 0.5 * lit) * (1.0 - exp(-bright * gloss * open * mix(open, 1.0, 0.2) * Gleam));
     gl_FragColor = shown(shoulder(lit), there);
 }
 )";
@@ -374,6 +399,7 @@ void main() { gl_FragColor = dark * clamp(inside() * tint.a + 0.5, 0.0, 1.0); }
 constexpr const char* kPlantMirroredVertex = R"(
 uniform vec3 Lean;
 uniform float Floor;
+uniform float Capped;   // the row of colours that is snow, which lies on top and is not seen from below, or -1
 uniform vec4 Colours[60];
 varying vec4 on;
 varying vec4 tint;
@@ -382,6 +408,7 @@ void main() {
     vec3 at = place();
     at.z = Floor * 2.0 - at.z;
     at -= Lean * high;
+    if (abs(colours - Capped) < 0.5) at = vec3(0.0);  // all corners in one place
     on = vec4(across, along, shape + form * 0.1, own);
     if (shape < 0.5) on.xy *= vec2(1.25, 1.06);
     if (shape > 1.5) on.y = along * 2.0 - 1.0;

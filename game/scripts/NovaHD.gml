@@ -20,6 +20,10 @@ function NovaHD_Unshift(){}
 //Where such a picture beside Link shows a point
 function NovaHD_Beside(X, Y){ return [X, Y]; }
 
+//What has come over the forest since the last step of the fireworks at New Year: the number of a sound, how loud and how high it is, or undefined. `Time` is
+//the clock of the title's place, undefined in the game
+function NovaHD_Heard(Time){ return undefined; }
+
 //How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
 function NovaHD_Stair(){ return 0; }
 
@@ -30,8 +34,9 @@ function NovaHD_Lingers(){ return false; }
 //How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1. Only the view takes any of it away
 function NovaHD_LightBeside(IsBeside){ return 1; }
 
-//In every picture in which a page covers the rooms. There nobody feels it if one comes a little late, so the program gets more of them ready
-function NovaHD_Rest(){}
+//In every picture in which a page covers the rooms. There nobody feels it if one comes a little late, so the program gets more of them ready.
+//Still more if nobody sees anything of it at all
+function NovaHD_Rest(IsDark = false){}
 
 //Gives a surface for the finished picture as many pixels as that has in the window. It is empty then if their number was another one
 function NovaHD_Fit(Surface){}

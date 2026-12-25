@@ -445,7 +445,12 @@ uint32_t Sheet::cooled(uint32_t tile) {
     return tile - static_cast<uint32_t>(kToTop * kColumns + kToLeft);
 }
 
-bool Sheet::is_gate_shadow(uint32_t tile) { return (tile & kTileNumber) == 81 * kColumns + 36; }
+// Two rows of it below the gate, whose outer edges are ragged, and one below the lintels of wood, with its two ends.
+bool Sheet::is_gate_shadow(uint32_t tile) {
+    constexpr int kLeft = 35, kTop = 79, kLast = 81;
+    const Place at = place_of(tile);
+    return (at.column == kLeft && at.row >= kTop && at.row <= kLast) || (at.row == kLast && at.column > kLeft && at.column < kLeft + 3);
+}
 
 bool Sheet::is_lava_edge(uint32_t tile) {
     const Place at = place_of(tile);

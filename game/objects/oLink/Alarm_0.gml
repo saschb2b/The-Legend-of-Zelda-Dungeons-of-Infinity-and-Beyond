@@ -25,6 +25,7 @@ if(ItemGot){
 		var _DroppedItemInst = ItemDrop(_DropPos[0], _DropPos[1], ItemHolding.Class, ItemHolding.Index, ItemHolding.Amount, ItemHolding.From);
 		_DroppedItemInst.Get_ShowDialogue = false;
 		if(_FromAnyStore) _DroppedItemInst.ShopItem = false;
+		NovaInventory_TellNoRoom(ItemHolding.Class);
 	}
 
 }

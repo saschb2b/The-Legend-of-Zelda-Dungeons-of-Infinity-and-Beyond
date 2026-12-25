@@ -1,0 +1,1 @@
+- **A full memory card no longer says "Saved".** If your adventure cannot be saved, the tent says so and you can try again as soon as there is room. Until you close the game you can play on and continue from there, and what you had saved before stays as it was.

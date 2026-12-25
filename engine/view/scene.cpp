@@ -17,8 +17,8 @@ constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the o
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
     : roofs(graphics, rooms), water(graphics, shaders, rooms), graphics_(graphics), shaders_(shaders), rooms_(rooms), bodies_(graphics),
       paints_(graphics), figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
-      shades_(graphics, rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms), air_(graphics, shaders),
-      glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
+      shades_(graphics, rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms, water), air_(graphics, shaders), sparks_(graphics, shaders),
+      glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), snowfall_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
       standing_(graphics, shaders, rooms, air_, doors_, hung_, glows_) {}
 
 void Scene::open(Quality quality) {
@@ -30,6 +30,7 @@ void Scene::open(Quality quality) {
     water.open();
     bodies_.open(is_full(quality));
     figures_.open(quality);
+    snowfall_.open(quality);
     shadows_.open(quality, FloorPair::size(atlas));
     light_map_.open(quality, FloorPair::size(atlas));
     structure_.open(quality, atlas);
@@ -41,12 +42,12 @@ bool Scene::prepare(const Size& size) {
     if (is_wet && rills_.prepare()) return true;
     if (is_full(quality_)) return false;
     plants_.begin();
-    plants_.draw_for({density_of(camera, size), size.height, is_wet ? 1.0f : 0.0f, rooms_.floor()});
+    plants_.draw_for({density_of(camera, size), size.height, is_wet ? 1.0f : 0.0f, rooms_.floor(), rooms_.level().snows()});
     return plants_.prepare(kAllPlants);
 }
 
 void Scene::draw_plants_for(bool rain) {
-    if (!is_full(quality_)) plants_.draw_for({density_of(camera, size_), size_.height, rain ? 1.0f : 0.0f, rooms_.floor()});
+    if (!is_full(quality_)) plants_.draw_for({density_of(camera, size_), size_.height, rain ? 1.0f : 0.0f, rooms_.floor(), rooms_.level().snows()});
 }
 
 // Which pictures of them it shows. The forest around the title has all of them.
@@ -65,11 +66,13 @@ void Scene::refine(float fine) {
 }
 
 void Scene::set_size(const Size& size) {
-    if (canvas_ && size == size_) return;
-    if (canvas_) graphics_.remove_texture(canvas_);
-    size_ = size;
-    canvas_ = graphics_.add_surface(size_.width, size_.height);
-    mirror_.open(quality_, camera, size_.height);
+    if (!canvas_ || size != size_) {
+        if (canvas_) graphics_.remove_texture(canvas_);
+        size_ = size;
+        canvas_ = graphics_.add_surface(size_.width, size_.height);
+        mirror_.open(quality_, camera, size_.height);
+    }
+    graphics_.set_bright(canvas_, shaders_.are_bright());
 }
 
 void Scene::close() {
@@ -150,24 +153,26 @@ int Scene::draw(const Contents& contents) {
     if (contents.has_link && (contents.lighting.rain() || (his && his->keeps() > 0))) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), flat_, density,
-                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_};
+                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_, contents.last};
     // A picture that stays does not keep the light of lightning.
     if (!is_full(quality_)) {
-        plants_.draw_for({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor()});
+        plants_.draw_for({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor(), contents.lighting.snows()});
         plants_.draw(plants_in(contents));
     }
     falls_.update(contents.falls);
     shades_.begin(false);
     if (!contents.same_flat) structure_.draw(frame, roofs);
     water.draw();
-    constexpr double kDry = 0.76;  // sand and dust fall back into the print of a foot
-    shadows_.draw(frame, structure_, prints_, contents.lighting.rain() ? 1 : kDry);
+    constexpr double kDry = 0.76, kSnowy = 1.1;  // sand and dust fall back into the print of a foot, and snow breaks around it
+    shadows_.draw(frame, structure_, prints_, contents.lighting.rain() ? 1 : his && his->snows ? kSnowy : kDry);
     glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
     if (light_map_.canvas()) light_map_.draw(frame, shadows_);
     // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
     if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5) mirror_.draw(frame);
     else mirror_.leave();
 
+    const std::vector<Particle>& particles = contents.flying ? *contents.flying : contents.effects.particles();
+    if (is_full(quality_)) water.follow(particles);
     if (contents.grove) contents.grove->begin(frame, contents.air);
     graphics_.set_target(canvas_);
     if (contents.behind.draw) {
@@ -176,10 +181,11 @@ int Scene::draw(const Contents& contents) {
     } else {
         draw_back(frame, contents.sky);
     }
-    air_.begin(frame, contents.flying ? *contents.flying : contents.effects.particles(), contents.effects.shown(), contents.effects.pieces());
+    air_.begin(frame, particles, contents.effects.shown(), contents.effects.pieces(), is_full(quality_) ? &water : nullptr);
     standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas(), contents.grove});
     draw_floors(frame, contents);
     rain_.draw(frame, contents.rain ? *contents.rain : contents.effects.storm().rain());
+    if (contents.lighting.snows()) snowfall_.draw(frame);
     graphics_.reset_target();
     graphics_.set_settings(before);
     return canvas_;
@@ -228,7 +234,7 @@ void Scene::finish_flat(const Contents& contents) {
             structure_.leave(upper ? Atlas::kUpper : Atlas::kLower, graphics_.extent_of(stand.drawing).part);
         }
         if (upper) {
-            bodies_.enter(rooms_.floor(), contents.time);
+            bodies_.enter(rooms_.floor(), contents.lighting.snows(), contents.time);
             structure_.lay(contents.stands, bodies_, camera);
             hung_.lay(contents.stands, atlas, structure_);
             roofs.lay();
@@ -336,6 +342,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     glows_.draw(frame, Glows::kOnUpperFloor);
     frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
     draw_mist(frame);
+    draw_fireworks(frame, true);
     draw_falls(frame, Falls::kAtUpper);
     bool has_tall = false;
     rooms_.each([&](const RoomModel& room) { has_tall = has_tall || room.relief.tall; });
@@ -357,6 +364,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     sunbeams_.draw(frame);
     glows_.draw(frame, Glows::kInAir);
     standing_.draw(frame, kLevelHighest, RoomModels::kEvery, kNothing);
+    draw_fireworks(frame, false);
 }
 
 // --- Relief ----------------------------------------------------------------------------------------------------------
@@ -390,6 +398,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
         structure_.put(atlas, place);
         put(graphics_, "OnFloor", shadows_.mapping(atlas, upper).numbers);
         put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
+        water.put_waves(upper);
         put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), upper ? 1.0f : 0.0f, upper ? 0 : kLowerFloor});
         put(graphics_, "Castle", frame.stage.castle > 0 ? static_cast<float>(std::max(1 - 2 * camera.low(), 0.0)) : 0.0f);
         put(graphics_, "Floor", upper ? 0 : kLowerFloor);
@@ -429,10 +438,19 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     put(graphics_, "Shallow", liquid.shallow);
     put(graphics_, "Web", liquid.web);
     put(graphics_, "Stream", liquid.stream);
-    put(graphics_, "Bed", liquid.bed);
+    put(graphics_, "Takes", liquid.takes);
+    put(graphics_, "Ground", liquid.ground);
+    put(graphics_, "Lit", liquid.lit);
+    put(graphics_, "Ice", room.snows ? 1.0f : 0.0f);
     const bool has_lava = room.lava.right > room.lava.left;
     const Water::Place floor = place_of(pass) == Atlas::kLower ? Water::kOnLower : Water::kOnUpper;
     put(graphics_, "Lava", has_lava ? water.mapping(Water::kLava).numbers[0] - water.mapping(floor).numbers[0] : 0.0f);
+    if (!shaders_.are_bright()) return;
+    // Below the stage of the arcade: hers and his (NovaArcade_DrawPlates)
+    constexpr float kLeft = 218, kTop = 362, kRight = 293, kLow = 398;
+    const float x = static_cast<float>(room.left), y = static_cast<float>(room.top);
+    if (light.is_arcade) put(graphics_, "Plates", {x + kLeft, y + kTop, x + kRight, y + kLow});
+    else put(graphics_, "Plates", {0, 0, 0, 0});
 }
 
 void Scene::draw_falls(const Frame& frame, Falls::Part part) {
@@ -442,6 +460,14 @@ void Scene::draw_falls(const Frame& frame, Falls::Part part) {
 }
 
 // --- In the air ------------------------------------------------------------------------------------------------------
+
+// Those over the village. Its water shows them as it shows everything else, but for the qualities in which it does not.
+void Scene::draw_fireworks(const Frame& frame, bool in_water) {
+    if (frame.lighting.over_roofs().is_empty() || (in_water && is_full(quality_))) return;
+    look_at_all();
+    sparks_.draw_over_roofs(frame, in_water ? FireworksDrawing::kOnWater : FireworksDrawing::kInAir, rooms_, !is_full(quality_));
+    graphics_.set_blend_mode(0);
+}
 
 // Where rain falls on the ground.
 void Scene::draw_mist(const Frame& frame) {

@@ -24,6 +24,8 @@ const char* const kHelp =
     "  --screen WxH            a window of this size\n"
     "  --window                a window instead of the full screen\n"
     "  --mute                  no sound\n"
+    "  --benchmark             only the journey of a minute that shows how fast the game runs here, as in the options. The result goes\n"
+    "                          to the standard output\n"
     "  --version               say which version this is, and end\n"
     "  --controllers FILE      no game, but questions about the controller in your hands. The file gets what it says, for a report about one\n"
     "                          that does not work\n"
@@ -35,10 +37,13 @@ const char* const kHelp =
     "  --input DOWN:BUTTON:UP,...\n"
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
-    "                          left, right\n"
+    "                          left, right. With 16 the controller is switched off\n"
     "  --controller KIND       what stands on that controller: nintendo, xbox, xbox360, playstation3, playstation4, playstation5,\n"
     "                          steamcontroller2015, steamcontroller2026, steamdeck, handheld, joy-cons, switch, or snes for one that\n"
     "                          has no more than that of the SNES\n"
+    "  --second DOWN:BUTTON:UP,...\n"
+    "                          the same on a second controller, one for the PlayStation 5\n"
+    "  --keys DOWN:KEY:UP,...  keys of a keyboard, by GameMaker's numbers: 13 Enter, 27 Escape, 65 A, 162 the left control key\n"
     "  --touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]\n"
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
@@ -49,6 +54,8 @@ const char* const kHelp =
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
     "  --kinds                 also save as kinds_N.png what everything on these pictures is, each kind in a colour of its own\n"
+    "  --hdr WHITE:BRIGHTEST   draw as for a display with HDR, on which white has so many candelas for a square metre and the\n"
+    "                          brightest light so many. Beside each of these pictures hdr_N.png is what that display would get\n"
     "  --pixels N              so many pixels in a row for one of the game in the smallest quality of the HD-2D view, 1 to 4, and\n"
     "                          not as many as there is time for\n"
     "  --film FIRST:LAST[:EVERY] FILE\n"
@@ -96,6 +103,11 @@ bool read_size(std::string_view text, Options& options) {
     return read_whole(width, options.width) && read_whole(text, options.height) && options.width > 0 && options.height > 0;
 }
 
+bool read_hdr(std::string_view text, Options& options) {
+    const std::string_view white = cut(text, ':');
+    return read_whole(white, options.hdr_white) && read_whole(text, options.hdr_brightest) && options.hdr_white > 0 && options.hdr_brightest >= options.hdr_white;
+}
+
 bool read_touch(std::string_view text, Options& options) {
     options.touched = true;
     TouchScreen& touch = options.touch;
@@ -122,15 +134,14 @@ bool read_fingers(std::string_view text, Options& options) {
     return true;
 }
 
-bool read_presses(std::string_view text, Options& options) {
-    options.scripted = true;
+bool read_presses(std::string_view text, std::vector<ScriptedPress>& presses, int last) {
     while (!text.empty()) {
         std::string_view press = cut(text, ',');
         const std::string_view begin = cut(press, ':'), button = cut(press, ':');
         ScriptedPress one;
         if (!read_whole(begin, one.begin) || !read_whole(button, one.button) || !read_whole(press, one.end)) return false;
-        if (one.begin < 0 || one.button < 0 || one.button > 15) return false;
-        options.input.push_back(one);
+        if (one.begin < 0 || one.button < 0 || one.button > last) return false;
+        presses.push_back(one);
     }
     return true;
 }
@@ -173,6 +184,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
         {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
         {"--interpret", &Options::interpret}, {"--impatient", &Options::impatient}, {"--help", &Options::help}, {"--version", &Options::version},
+        {"--benchmark", &Options::benchmark},
     };
     struct Setting {
         const char* name;
@@ -189,7 +201,13 @@ bool read_options(int count, const char* const* arguments, Options& options, std
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
         {"--every", "a number of steps from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.every) && to.every > 0; }},
-        {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 15", read_presses},
+        {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 16", [](std::string_view text, Options& to) {
+             to.scripted = true;
+             return read_presses(text, to.input, ScriptedPress::kOff);
+         }},
+        {"--second", "the same as --input", [](std::string_view text, Options& to) { return read_presses(text, to.second, ScriptedPress::kOff); }},
+        {"--keys", "DOWN:KEY:UP with commas in between, and keys from 0 to 255",
+         [](std::string_view text, Options& to) { return read_presses(text, to.keys, 255); }},
         {"--controller", "a kind of controller like xbox", [](std::string_view text, Options& to) {
              to.is_small_controller = text == "snes";
              return to.is_small_controller || find_kind(std::string(text), to.controller);
@@ -200,6 +218,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
+        {"--hdr", "WHITE:BRIGHTEST, candelas for a square metre like 203:1000", read_hdr},
         {"--pixels", "a number from 1 to 4", [](std::string_view text, Options& to) { return read_whole(text, to.pixels) && to.pixels >= 1 && to.pixels <= 4; }},
         {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
         {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},

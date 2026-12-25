@@ -103,7 +103,7 @@ void QualityChoice::turn(int scale) {
 }
 
 bool QualityChoice::take_news(Found& found) {
-    if (own_) return false;
+    if (own_ || is_held_) return false;
     found = is_tried_ ? Found{sure_.scale, sure_.quality, sure_.fine, kRests} : later_.scale > 0 ? later_ : found_;
     return std::exchange(news_, false);
 }
@@ -116,7 +116,7 @@ void QualityChoice::judge(Quality quality, int scale, double seconds) {
 }
 
 void QualityChoice::add(Quality quality, int scale, double seconds) {
-    if (!on_) return;
+    if (!on_ || is_held_) return;
     if (quality != measured_ || scale != drawn_) count_ = 0;
     measured_ = quality;
     drawn_ = scale;
@@ -129,6 +129,7 @@ void QualityChoice::add(Quality quality, int scale, double seconds) {
 
 void QualityChoice::pass(double seconds) {
     constexpr int kStretch = 600;
+    if (is_held_) return;
     pictures_++;
     late_ += seconds > kLate;
     if (looks_ || pictures_ < kStretch) return;
@@ -139,6 +140,12 @@ void QualityChoice::pass(double seconds) {
 // Something better than what was measured is only taken if it fits easily, because its time is an estimate.
 static bool fits(double seconds, bool better, bool in_time) {
     return better ? seconds <= 0.8 * QualityChoice::kMost : seconds <= QualityChoice::kMost || in_time;
+}
+
+bool QualityChoice::has_time(double seconds, bool is_guess) { return fits(seconds, is_guess, false); }
+
+double QualityChoice::guess(double seconds, Quality quality, int scale, Quality other, int other_scale) {
+    return seconds * kCosts[static_cast<int>(other)] / kCosts[static_cast<int>(quality)] * work_of(other_scale) / work_of(scale);
 }
 
 // The best one that there is time for, if a picture took that long.

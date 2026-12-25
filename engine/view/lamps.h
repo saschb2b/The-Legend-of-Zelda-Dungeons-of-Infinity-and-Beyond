@@ -16,9 +16,11 @@ struct Lamp {
     Colour colour;
     float halo = 0;             // how much the air around it shines
     bool flame = false;         // has embers
+    bool pair = false;          // of two flames that hang side by side
     bool casts = false;         // shadows
     bool on_scenery = false;    // stands on a table or the like, which must not throw a shadow then
     bool fixed = false;         // stands still, so that walls can keep its light away (lamp_shade.h)
+    bool slow = false;          // was announced before it shines, so the one that has to make room for it can fade
 
     // How much of its light arrives at a point, from 0 to 1, and the way to it over the floor.
     struct Arrival {

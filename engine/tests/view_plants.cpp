@@ -159,7 +159,8 @@ HedgeTile hedge_at(int column, int row, bool roof) {
 void test_hedges() {
     bool inside = true, low = true, few = true, same = true, nets = true;
     for (int i = 0; i < 40; i++) {
-        const HedgeTile tile = hedge_at(i * 3, i % 7, i % 2);
+        HedgeTile tile = hedge_at(i * 3, i % 7, i % 2);
+        tile.snows = i % 4 > 1;
         const Plant plant = grow_hedge(tile), again = grow_hedge(tile), net = grow_hedge_net(tile);
         few = few && plant.crown.size() % 4 == 0 && plant.crown.size() < 4 * 150 && plant.foot.size() == 4;
         same = same && plant.crown.size() == again.crown.size() && plant.crown[5].x == again.crown[5].x;
@@ -203,6 +204,11 @@ void test_nets() {
     };
     std::vector<Tree> all = all_trees(0);
     for (int floor = 1; floor <= 13; floor++) all.push_back(flora_of(floor).bush);
+    const std::vector<Tree> summer = all;
+    for (Tree tree : summer) {
+        tree.snows = true;
+        all.push_back(tree);
+    }
     for (const Tree& tree : all) {
         for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
             const Plant plant = grow_tree(tree, variant), net = grow_net(tree, variant);
@@ -215,7 +221,9 @@ void test_nets() {
     check(faces, "and says which one that is");
     check(few, "with much fewer corners");
     bool hedges = true, apart = true, there = true;
-    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) hedges = hedges && is_in(grow_hedge_picture(number), kPlantCells[kHedgePicture], kPlantCells[kHedgePicture].above, 0);
+    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) {
+        for (const bool snows : {false, true}) hedges = hedges && is_in(grow_hedge_picture(number, snows), kPlantCells[kHedgePicture], kPlantCells[kHedgePicture].above, 0);
+    }
     check(hedges, "so do those of hedges");
     for (const PlantCell& cell : kPlantCells) {
         const int right = cell.left + cell.width * cell.variants, bottom = cell.top + cell.height;

@@ -91,7 +91,7 @@ void try_controllers(TestEngine& test) {
     };
     look(0, 0, 0, 0);
     check_value(test.call("NovaPad_Expected"), true, "a controller is there from the start, so the prompts show its buttons");
-    look(1, 1, 1, 0);
+    look(1, 1, 0, 0);  // the first press on a device counts from the second step on (Input::follow_hand)
     check_value(test.call("NovaPad_Kind"), static_cast<int>(ControllerKind::kNintendo), "the scripted one has Nintendo's letters");
     check_value(test.call("NovaPad_Place", {kSouth}), int{kLowerButton}, "B lies below on it");
     check_value(test.call("NovaPad_Place", {kSouth + 2}), int{kUpperButton}, "and X above");
@@ -102,10 +102,12 @@ void try_controllers(TestEngine& test) {
     check_value(test.call("NovaPad_Place", {kSouth + 2}), int{kLeftButton}, "by the places the third one lies at the left");
     test.call("NovaPad_Choose", {0, false});
     check_value(test.call("NovaPad_Locked"), 0, "nothing is locked");
+    check_value(test.call("NovaPad_Lost"), 0, "nor lost");
     check_value(test.call("NovaPad_Former"), static_cast<int>(Controllers::Former::kPlaces), "on a computer they went by the places");
-    look(2, 1, 0, 0);
-    look(3, 0, 0, 1);
-    look(4, 0, 0, 0);
+    look(2, 1, 1, 0);
+    look(3, 1, 0, 0);
+    look(4, 0, 0, 1);
+    look(5, 0, 0, 0);
     check_value(test.call("gamepad_axis_value", {0, Controllers::kFirstAxis}), 0, "a stick in the middle");
     test.call("gamepad_set_axis_deadzone", {0, 0.25});
     check_value(test.call("gamepad_get_axis_deadzone", {0}), 0.25, "the dead zone");
@@ -182,6 +184,18 @@ void try_window(TestEngine& test) {
     check_value(test.call("NovaWindow_Choice"), has_windows(), "NovaWindow_Choice");
     check(test.call("NovaWindow_Density").real() > 0, "NovaWindow_Density gives pixels for a unit");
     check(test.call("window_get_visible_rects", {0, 0, 100, 100}).array() != nullptr, "window_get_visible_rects gives an array");
+    // What the player has chosen for a display with HDR lies in the window until somebody does it (app/hdr_picture.h), who says there what is possible.
+    HdrChoice& hdr = test.window.hdr;
+    check_value(test.call("NovaWindow_Hdr"), 0, "NovaWindow_Hdr without such a display");
+    hdr.state = HdrChoice::kPossible;
+    check_value(test.call("NovaWindow_Hdr"), 1, "NovaWindow_Hdr where there is one");
+    hdr.state = HdrChoice::kShown;
+    check_value(test.call("NovaWindow_Hdr"), 2, "NovaWindow_Hdr while it is used");
+    test.call("NovaWindow_SetHdr", {false, 150});
+    check(!hdr.wanted && hdr.white == 150, "NovaWindow_SetHdr takes both");
+    test.call("NovaWindow_SetHdr", {true, 0});
+    check(hdr.wanted && hdr.white == 0, "and that everything is as at the beginning");
+    hdr.state = HdrChoice::kNowhere;
 }
 
 void try_system(TestEngine& test) {
@@ -294,6 +308,63 @@ void try_device(TestEngine& test, const std::string& folder) {
     SDL_VideoQuit();
 }
 
+// The benchmark, without its scripts: what it counts, what it says, and that the save folder does not notice.
+void try_benchmark(TestEngine& test, const std::string& folder) {
+    Engine& engine = *test.engine;
+    Journey& journey = engine.about.journey;
+    check_value(test.call("beyond_bench_asked"), false, "nobody has asked for it");
+    check(test.call("beyond_bench_result").is_undefined(), "there is no result yet");
+    const uint32_t next = Random(engine.random).draw();
+    test.call("beyond_bench_begin");
+    engine.random.draw();
+    test.call("ini_open", {"options.ini"});
+    test.call("ini_write_real", {"Benchmark", "it was here", 1});
+    test.call("ini_close");
+    const std::string file = folder + "/bench.txt";
+    test.call("file_text_close", {test.call("file_text_open_write", {"bench.txt"})});
+    std::vector<uint8_t> ignored;
+    std::string error;
+    check(engine.files.settle(error) && !read_file(file, ignored), "nothing is written meanwhile" + error);
+    TimeSpent spent;
+    spent.add(TimeSpent::kDrawing, 0.004);
+    for (const char* const name : {"The valley", "The hall"}) {
+        test.call("beyond_bench_place", {name});
+        for (int picture = 0; picture <= 50; picture++) journey.benchmark.shown(1 + picture / 50.0, 0.025, spent);
+        test.call("beyond_bench_place", {""});
+        journey.benchmark.shown(9, 0.025, spent);
+        check_value(test.call("beyond_bench_measure"), false, "in tests every computer draws equally fast");
+        check_value(test.call("beyond_bench_ready"), true, "the flat view needs nothing");
+    }
+    check(test.call("beyond_bench_result").is_undefined(), "there is none before the end");
+    test.call("beyond_bench_end", {true});
+    check(!journey.is_on && engine.random.draw() == next, "the dice lie as before");
+    const Value result = test.call("beyond_bench_result");
+    const auto part = [](const Value& whole, const char* name) {
+        const Value* const there = whole.structure() ? whole.structure()->find(name) : nullptr;
+        return there ? *there : Value();
+    };
+    check_value(part(result, "rate"), 50, "pictures a second");
+    check_value(part(result, "drawing"), 4, "the milliseconds for one");
+    check_value(part(result, "verdict"), "The flat view runs smoothly here.", "the verdict");
+    check_value(part(result, "better"), -1, "nothing is better");
+    const Value places = part(result, "places");
+    check(places.array() && places.array()->values.size() == 2, "two places");
+    if (places.array() && places.array()->values.size() == 2) check_value(part(places.array()->values[1], "name"), "The hall", "the second one");
+    std::string text;
+    for (const std::string& line : journey.lines(engine)) text += line + "\n";
+    check(text.find("The hall                      50.0      20.0 ms   4.00 ms   4.00 ms\n") != text.npos, "a line for every place:\n" + text);
+
+    // Ended in the middle
+    test.call("beyond_bench_begin");
+    test.call("beyond_bench_place", {"The valley"});
+    test.call("beyond_bench_end", {false});
+    check(test.call("beyond_bench_result").is_undefined(), "without a result");
+    test.call("beyond_bench_end", {true});
+    check(test.call("beyond_bench_result").is_undefined(), "and nothing else can end");
+    test.call("file_text_close", {test.call("file_text_open_write", {"bench.txt"})});
+    check(engine.files.settle(error) && read_file(file, ignored), "the folder is open again" + error);
+}
+
 // Everything that the game names is there, except for the functions that are missing in GameMaker's own player, too.
 void try_names(TestEngine& test) {
     const std::string known = " ProcIdExists ProcIdKill ProcessExecuteAsync ExecutedProcessReadFromStandardOutput ExecutedProcessWriteToStandardInput "
@@ -319,7 +390,7 @@ int main(int count, char** arguments) {
         return 2;
     }
     TestEngine test;
-    test.input.controllers.add_script({{1, 0, 3}});
+    test.input.controllers.add_script({{1, 0, 4}});
     test.input.start(false);
     if (!test.open(arguments[1], arguments[2])) return 1;
     try_names(test);
@@ -329,6 +400,7 @@ int main(int count, char** arguments) {
     try_window(test);
     try_frame_rate(test);
     try_device(test, arguments[2]);
+    try_benchmark(test, arguments[2]);
     try_system(test);
     test.input.stop();
     return result();

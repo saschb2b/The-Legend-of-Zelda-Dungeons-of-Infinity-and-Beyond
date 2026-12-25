@@ -20,8 +20,8 @@ struct GroundTile {
 };
 GroundTile ground_tile(uint32_t tile);
 
-// Whether what it shows is ground, too, although the game has it among walls and decoration: a stone that lies alone on whatever is below, or the
-// bones in the desert.
+// Whether what it shows is ground, too, although the game has it among walls and decoration: a stone that lies alone on whatever is below, the bones in
+// the desert, or what stands there and is built by others.
 bool is_part_of_ground(uint32_t tile);
 
 // Reads that of the upper floor or of the lower one in steps, for a large room takes more than a millisecond. `number` tells rooms apart. All the rest

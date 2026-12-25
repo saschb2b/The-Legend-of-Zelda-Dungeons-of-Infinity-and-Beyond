@@ -6,6 +6,7 @@
 #include <numeric>
 #include <vector>
 
+#include "view/bed_pictures.h"
 #include "view/chance.h"
 #include "view/fine_structures.h"
 #include "view/soft_noise.h"
@@ -250,14 +251,18 @@ void make_grain(Pixels& picture, int part) {
         double steep, tone;
     } kMatters[] = {{FineStructures::kHewn, 0.018, 0.45}, {FineStructures::kFibres, 0.022, 0.50}, {FineStructures::kBroken, 0.0095, 0.30}, {FineStructures::kWoven, 0.035, 0.60}};
     constexpr int kMatterParts = 4;
-    static_assert(kMatterParts + kTurfParts + kPebbleParts + 1 == kGrainParts);
-    if (part == 0) picture = empty_picture(4 * kSide);
+    constexpr int kStonePart = kMatterParts + kTurfParts + kPebbleParts;
+    static_assert(kStonePart + 1 == kGrainParts);
+    if (part == 0) {
+        picture = empty_picture(kGrainWidth);
+        BedPictures::lay_plain(picture, kGrainWidth - BedPictures::kParts * kSide);
+    }
     if (part < kMatterParts) {
         const auto [kind, steep, tone] = kMatters[part];
         add_matter(picture, part, FineStructures(kSquare, 0), kind, steep, tone);
     } else if (part < kMatterParts + kTurfParts) {
         add_turf(picture, part - kMatterParts);
-    } else if (part < kGrainParts - 1) {
+    } else if (part < kStonePart) {
         add_pebbles(picture, part - kMatterParts - kTurfParts);
     } else {
         WorkedStone().paint_into(picture, 3 * kSide);

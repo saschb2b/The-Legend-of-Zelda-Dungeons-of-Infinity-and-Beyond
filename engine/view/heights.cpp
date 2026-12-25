@@ -19,6 +19,7 @@ using Castle = EndlessCastle;
 
 constexpr double kAll = 1e6;
 constexpr double kLeast = 0.004;  // of clouds. Less is not seen, but costs as much as all of them
+constexpr double kOpens = Castle::kY + Castle::kFourth * Castle::kSize;  // the row of the room over which fireworks open
 
 float number(double value) { return static_cast<float>(value); }
 
@@ -120,8 +121,8 @@ void Heights::paint_clouds() {
 
 // --- Drawing it ------------------------------------------------------------------------------------------------------
 
-Colour Heights::air(const Night& night) {
-    return Colour{0.140f, 0.203f, 0.298f} + Colour{0.20f, 0.23f, 0.27f} * night.flash() + Colour{0.03f, 0.04f, 0.05f} * night.glow();
+Colour Heights::air(const Night& night, const Fireworks& fireworks) {
+    return Colour{0.140f, 0.203f, 0.298f} + Colour{0.20f, 0.23f, 0.27f} * night.flash() + Colour{0.03f, 0.04f, 0.05f} * night.glow() + fireworks.light() * Fireworks::kInAir;
 }
 
 // For the lens everything here is behind the ground.
@@ -134,7 +135,7 @@ void Heights::draw(const View& view) {
     if (view.land <= 0) return;
     flat_[0] = graphics_.matrix(Graphics::kView);
     flat_[1] = graphics_.matrix(Graphics::kProjection);
-    air_ = air(view.night);
+    air_ = air(view.night, view.fireworks);
     const bool is_lit = quality_ != Quality::kSmallest;
     draw_storm(view);
 
@@ -161,9 +162,14 @@ void Heights::draw(const View& view) {
         const double row = std::min(layer.south, 0.0);
         // In the smallest quality there is only the mist right behind the wall, before which that is a shape.
         if (is_lit || row >= 0) draw_bank(view, row, -120, layer.foot, layer.much, air_ * 1.10f, 0.75, 0.05);
-        if (!is_lit) continue;
-        if (layer.there > 0) draw_bank(view, row, layer.low, layer.high, layer.there + (0.9 - layer.there) * view.clouds, air_ * 1.05f, 0.5, 0.5);
-        else if (view.clouds > 0) draw_bank(view, row, 520, 860, 0.8 * view.clouds, air_ * 1.05f, 0.5, 0.5);
+        if (is_lit && layer.there > 0) draw_bank(view, row, layer.low, layer.high, layer.there + (0.9 - layer.there) * view.clouds, air_ * 1.05f, 0.5, 0.5);
+        else if (is_lit && view.clouds > 0) draw_bank(view, row, 520, 860, 0.8 * view.clouds, air_ * 1.05f, 0.5, 0.5);
+        // The nearer towers stand black before them.
+        if (layer.south == Castle::kFourth) draw_fireworks(view);
+    }
+    // Of the mist between those, too, some shines.
+    for (const Fireworks::Burst& burst : view.fireworks.bursts()) {
+        if (is_lit) draw_glow(view, burst, 0.6);
     }
     draw_veil(view);
     graphics_.set_shader(-1);
@@ -180,13 +186,15 @@ void Heights::draw_storm(const View& view) {
     graphics_.set_shader(storm_[is_lit]);
     const float across = number(camera.width() / 2 / camera.focal()), down = number(camera.height() / 2 / camera.focal() / camera.upright());
     put(graphics_, "Ray", {across, down, number(camera.sine()), number(camera.cosine())});
-    const Colour low = Colour{0.190f, 0.268f, 0.385f} + Colour{0.26f, 0.29f, 0.32f} * flash, high = Colour{0.050f, 0.075f, 0.125f} + Colour{0.08f, 0.10f, 0.15f} * flash;
+    const Colour burst = view.fireworks.light() * (is_lit ? Fireworks::kInAir : 0.5f * Fireworks::kInAir);
+    const Colour low = Colour{0.190f, 0.268f, 0.385f} + Colour{0.26f, 0.29f, 0.32f} * flash + burst, high = Colour{0.050f, 0.075f, 0.125f} + Colour{0.08f, 0.10f, 0.15f} * flash + burst * 0.5f;
     put(graphics_, "Low", {low.red, low.green, low.blue, -0.16f});
     put(graphics_, "High", {high.red, high.green, high.blue, 0.20f});
-    const Colour cloud = Colour{0.082f, 0.118f, 0.182f} + Colour{0.16f, 0.20f, 0.27f} * flash;
+    const Colour cloud = Colour{0.082f, 0.118f, 0.182f} + Colour{0.16f, 0.20f, 0.27f} * flash + burst * 0.7f;
     put(graphics_, "Cloud", {cloud.red, cloud.green, cloud.blue, 0.85f});
     put(graphics_, "Strike", {0.34f * view.night.aside(), number(0.02 + 0.08 * own(2)), glow, 4.2f});
-    put(graphics_, "Glow", Colour{0.42f, 0.52f, 0.68f});
+    const float brighter = shaders_.are_bright() ? 1 + 0.7f * glow : 1;  // where it is brighter than white with HDR
+    put(graphics_, "Glow", Colour{0.42f, 0.52f, 0.68f} * brighter);
     put(graphics_, "Drift", {number(std::fmod(pace * 0.00011, 64)), number(std::fmod(pace * 0.00002, 64))});
     if (is_lit) put_texture(graphics_, "Clouds", clouds_, Graphics::kFiltered | Graphics::kRepeated);
     put(graphics_, "Mark", mark(view, 0.2f));
@@ -210,7 +218,7 @@ void Heights::begin_castle(const View& view, float clear) {
     put(graphics_, "Haze", air_);
     const TiltedCamera::Way eye = view.camera.eye();
     put(graphics_, "EyeAt", {number((eye.x - Castle::kX) / size), number((eye.y - Castle::kY) / size), number((eye.z - Castle::kZ) / size)});
-    put(graphics_, "Moves", {number(std::fmod(view.time, 100000)), 1.0f});
+    put(graphics_, "Moves", {number(std::fmod(view.time, 100000)), shaders_.are_bright() ? 2.0f : 1.0f});  // small lights, half lost in the air
 }
 
 void Heights::draw_castle(double north, double south, float sharp) {
@@ -257,6 +265,70 @@ void Heights::draw_bank(const View& view, double y, double low, double high, dou
     put_texture(graphics_, "Clouds", clouds_, Graphics::kFiltered | Graphics::kRepeated);
     graphics_.set_alpha_mark(mark(view, 0.30f));
     put_picture(graphics_, graphics_.plain().texture, {0, number(top.y), number(camera.width()), number(bottom.y)});
+}
+
+// --- Fireworks -------------------------------------------------------------------------------------------------------
+
+// To the left and right of the title's name, as the camera shows them when it rests (NovaTitle.gml). They stay there while it moves. On an upright
+// screen the name stands high over the castle, with free sky between them.
+Heights::Opened Heights::place_of(const View& view, const Fireworks::Burst& burst) {
+    constexpr double kEyeX = 940, kEyeY = 2212, kAway = 792, kWide = 676, kHigh = 507, kRadius = 200;
+    constexpr double kNameHigh = 0.66, kNameWide = 0.90;  // The name is so wide, in heights of the picture, or at most so much of its width
+    const double upright = std::clamp((1.1 - view.aspect) / 0.4, 0.0, 1.0), seen = std::max(kWide, kHigh * view.aspect) / 2 * (kEyeY - kOpens) / kAway;
+    const double name = seen * std::min(kNameHigh / view.aspect, kNameWide) * (1 - 0.8 * upright);
+    const double least = name + 0.30 * kRadius, most = std::max(seen - 0.55 * kRadius, least), aside = std::fabs(burst.aside);
+    Opened opened;
+    opened.x = kEyeX + std::copysign(least + (most - least) * aside, burst.aside);
+    opened.z = 150 + 180 * burst.high + 200 * upright;
+    opened.radius = kRadius * burst.size;
+    opened.at = view.camera.project(opened.x, kOpens, opened.z);
+    return opened;
+}
+
+void Heights::draw_fireworks(const View& view) {
+    const std::vector<Fireworks::Burst>& bursts = view.fireworks.bursts();
+    if (bursts.empty()) return;
+    const bool is_lit = quality_ != Quality::kSmallest;
+    if (is_lit) {
+        for (const Fireworks::Burst& burst : bursts) draw_glow(view, burst, 2.2);
+    }
+    const Area port = graphics_.port();
+    sparks_.begin();
+    for (const Fireworks::Burst& burst : bursts) {
+        const Opened opened = place_of(view, burst);
+        FireworksDrawing::View shown;
+        shown.x = number(opened.at.x);
+        shown.y = number(opened.at.y);
+        shown.radius = number(opened.radius * opened.at.size);
+        shown.pixel = number(view.camera.width() / std::max(port.width, 1));
+        shown.halo = is_lit ? 0.12f : 0.42f;
+        shown.is_plain = !is_lit;
+        sparks_.draw(burst, shown);
+    }
+    sparks_.end();
+}
+
+// The clouds and the mist around it, as they shine around lightning
+void Heights::draw_glow(const View& view, const Fireworks::Burst& burst, double strength) {
+    constexpr double kFalls = 1.2, kFar = 4.6 / kFalls;  // in radii of the burst: so far it is drawn, and so fast it gets darker
+    const double much = strength * Fireworks::glow(burst);
+    if (much < kLeast) return;
+    const Opened opened = place_of(view, burst);
+    const TiltedCamera::Way eye = view.camera.eye();
+    const double away = std::max(eye.y - kOpens, 1.0), radius = opened.radius / away;
+    const float wide = number(view.camera.width()), high = number(view.camera.height()), half = number(kFar * opened.radius * opened.at.size);
+    const Rectangle to{std::max(number(opened.at.x) - half, 0.0f), std::max(number(opened.at.y) - half, 0.0f), std::min(number(opened.at.x) + half, wide),
+                       std::min(number(opened.at.y) + half, high * number(view.land))};
+    if (to.right <= to.left || to.bottom <= to.top) return;
+    graphics_.set_shader(storm_[quality_ != Quality::kSmallest]);
+    graphics_.set_blend_factors(2, 2, 1, 2);
+    put(graphics_, "Low", {0, 0, 0, -0.16f});
+    put(graphics_, "High", {0, 0, 0, 0.20f});
+    put(graphics_, "Cloud", {0, 0, 0, 0});
+    put(graphics_, "Strike", {number((opened.x - eye.x) / away), number((opened.z - eye.z) / away), number(much), number(kFalls / radius)});
+    put(graphics_, "Glow", burst.colour() * 0.5f);
+    put_part(graphics_, graphics_.plain().texture, to, {to.left / wide, to.top / high, to.right / wide, to.bottom / high});
+    graphics_.set_shader(-1);
 }
 
 // In the clouds

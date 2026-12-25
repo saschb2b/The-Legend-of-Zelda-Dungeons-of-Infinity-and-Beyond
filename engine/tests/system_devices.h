@@ -144,6 +144,13 @@ inline void settle(Program& program) {
     for (int i = 0; i < 20; i++) program.step();
 }
 
+// The first press on another device lasts through two steps and counts in the second one (Input::follow_hand). After this every press counts at once.
+inline void take_in_hand(Program& program, Device& device) {
+    device.button(0, true);
+    device.button(0, false);
+    for (int i = 0; i < 3; i++) program.step();
+}
+
 inline std::unique_ptr<Device> make_controller(Uint16 product, const char* name, Uint16 maker = 0x1209) {
     return std::make_unique<Device>(static_cast<Uint16>(SDL_JOYSTICK_TYPE_GAMECONTROLLER), SDL_CONTROLLER_BUTTON_MAX,
                                     SDL_CONTROLLER_AXIS_MAX, 0, product, name, maker);

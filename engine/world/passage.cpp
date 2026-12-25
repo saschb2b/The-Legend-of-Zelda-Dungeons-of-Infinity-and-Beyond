@@ -28,8 +28,8 @@ void Passage::step() {
     }
     double answer = 0;
     if (!to_real(run(step_), answer)) answer = 0;
-    game_ = !is_on_ ? kGoesOn : answer > 1.5 ? kStandsStill : answer > 0.5 ? kGoesOnUnseen : kGoesOn;
-    stood_ += game_ == kStandsStill;
+    game_ = !is_on_ ? kGoesOn : answer > 2.5 ? kStandsSeen : answer > 1.5 ? kStandsStill : answer > 0.5 ? kGoesOnUnseen : kGoesOn;
+    stood_ += !takes_steps() || world_.is_leaving();  // A step that begins with another room has no events.
 }
 
 void Passage::before() {

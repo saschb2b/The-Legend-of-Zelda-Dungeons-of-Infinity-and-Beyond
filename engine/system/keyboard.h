@@ -37,9 +37,10 @@ public:
 
     // For Input.
     void handle(const SDL_Event& event);
+    void set(int key, bool held);
     void tap(int key);  // is pressed and let go again
     void begin_step();
-    void hold_on();     // to what was pressed in this step, for another one
+    void put_off();     // what was pressed in this step, to the next one (Press::put_off)
     bool take_press();  // that the game has not seen yet (Press::take_away)
     void release_all();
     void clear();

@@ -176,6 +176,7 @@ if(DB_Init){
 
 	global.DB_Inst.Script = DB_Script;
 	global.DB_Inst.IsMenu = true;
+	input_clear_momentary(true); //on a keyboard the key that opened it is also the one that goes back
 
 	DB_Init = false;
 	DB_Started = true;

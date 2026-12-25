@@ -9,6 +9,8 @@
 
 namespace beyond {
 
+struct WindowLook;
+
 class WindowDrawing {
 public:
     WindowDrawing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
@@ -18,7 +20,7 @@ public:
 
 private:
     void begin(const Frame& frame);
-    void draw_window(const RoomWindow& window, const Lighting::Room& light);
+    void draw_window(const RoomWindow& window, const Lighting::Room& light, const WindowLook& look);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

@@ -3,10 +3,6 @@
     "beyond": {
       "command": "python3",
       "args": ["tools/beyond_mcp.py"]
-    },
-    "patch": {
-      "command": "python3",
-      "args": ["tools/patch/doi_mcp.py"]
     }
   }
 }

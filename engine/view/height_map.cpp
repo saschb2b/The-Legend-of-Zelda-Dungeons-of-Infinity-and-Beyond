@@ -18,6 +18,9 @@ constexpr float kInward = 0.25f;   // what stands upright belongs to the pixel b
 constexpr float kDeeper = 2.4f;    // than its upper half the lower one of a crown is, so that it reaches its foot, or the tub that it stands in
 constexpr float kStands = 5;       // a body that is lower lies on the floor like a slab, and one sees nothing beside its foot
 
+// The lower side of what is taken as solid down to the floor
+int16_t foot_of(int16_t rise) { return rise ? int16_t{0} : HeightMap::kOpen; }
+
 float byte_of(uint32_t colour, int which) { return static_cast<float>(colour >> (8 * which) & 0xff); }
 float turned(uint32_t colour, int which) { return (byte_of(colour, which) - 128) / 127; }
 
@@ -27,13 +30,25 @@ bool throws_shade(uint32_t colour) {
     return matter != Matter::kShade && matter != Matter::kFire && ((flags & kIsCard) || !(flags & kLies));
 }
 
+// The beam that a quad of a body belongs to. The snow on it bulges a little.
+const Props::Beam* beam_of(const Corner* corners, const std::vector<Props::Beam>& beams) {
+    constexpr float kBeside = 1;
+    const auto is_part_of = [&](const Props::Beam& beam) {
+        return std::all_of(corners, corners + 4, [&](const Corner& corner) {
+            return corner.z >= beam.low && corner.x >= beam.left - kBeside && corner.x <= beam.right + kBeside && corner.y >= beam.back - kBeside && corner.y <= beam.front + kBeside;
+        });
+    };
+    const auto found = std::find_if(beams.begin(), beams.end(), is_part_of);
+    return found == beams.end() ? nullptr : &*found;
+}
+
 }  // namespace
 
 HeightMap::HeightMap(const Rectangle& room, float level)
     : width(static_cast<int>(room.right - room.left)), height(static_cast<int>(room.bottom - room.top)), x(room.left), y(room.top), floor(level),
       rises(static_cast<size_t>(width) * static_cast<size_t>(height)) {}
 
-void HeightMap::add(const Corner* corners, size_t quads, Sort sort) {
+void HeightMap::add(const Corner* corners, size_t quads, Sort sort, const std::vector<Props::Beam>& beams) {
     if (rises.empty()) return;
     for (size_t quad = 0; quad < quads; quad++, corners += 4) {
         if (sort == kBodies && !throws_shade(corners[0].colour)) continue;
@@ -55,6 +70,7 @@ void HeightMap::add(const Corner* corners, size_t quads, Sort sort) {
         if (part == PlantPart::kWhole) stand_up(all, static_cast<int>(corners[0].colour >> 27) == kCactusPicture);
         if (sort != kRelief) all.bits = kHasFloor | (part == PlantPart::kCrown ? kIsCrown : 0);
         if (sort == kBodies) all.least = kStands;
+        if (const Props::Beam* const beam = sort == kBodies ? beam_of(corners, beams) : nullptr) all.low = beam->low - floor;
         lay(all);
     }
 }
@@ -94,6 +110,24 @@ void HeightMap::add_feet(const Corner* corners, size_t quads) {
     }
 }
 
+void HeightMap::take_in(const HeightMap& other) {
+    const int across = static_cast<int>(other.x - x), down = static_cast<int>(other.y - y);
+    const int left = std::max(across, 0), right = std::min(across + other.width, width), top = std::max(down, 0), bottom = std::min(down + other.height, height);
+    if (left >= right || top >= bottom) return;
+    if (under.empty() && !other.under.empty()) {
+        under.resize(rises.size());
+        std::transform(rises.begin(), rises.end(), under.begin(), foot_of);
+    }
+    for (int row = top; row < bottom; row++) {
+        const auto from = static_cast<std::ptrdiff_t>(row - down) * other.width + left - across, to = static_cast<std::ptrdiff_t>(row) * width + left;
+        const auto begin = other.rises.begin() + from, end = begin + (right - left);
+        std::copy(begin, end, rises.begin() + to);
+        if (!other.under.empty()) std::copy(other.under.begin() + from, other.under.begin() + from + (right - left), under.begin() + to);
+        else if (!under.empty()) std::transform(begin, end, under.begin() + to, foot_of);
+    }
+    any = any || other.any;
+}
+
 // A low plant in one picture. That is twice as wide as the plant, and leans back by 1.34 pixels for each of height.
 void HeightMap::stand_up(Quad& quad, bool tall) {
     constexpr float kLeans = 1.337f, kBehind = 1;
@@ -113,9 +147,9 @@ void HeightMap::stand_up(Quad& quad, bool tall) {
 void HeightMap::lay(const Quad& quad) {
     const float (&at_x)[4] = quad.x, (&at_y)[4] = quad.y, (&high)[4] = quad.high;
     if (std::max({high[0], high[1], high[2], high[3]}) <= 0.05f) return;
-    if (quad.middle > 0 && under.empty()) {
+    if ((quad.middle > 0 || quad.low > 0) && under.empty()) {
         under.resize(rises.size());
-        std::transform(rises.begin(), rises.end(), under.begin(), [](int16_t rise) { return rise ? int16_t{0} : kOpen; });
+        std::transform(rises.begin(), rises.end(), under.begin(), foot_of);
     }
     constexpr float kApart = 0.75f;
     const auto way = [&](int from, int to) { return std::max(std::fabs(at_x[to] - at_x[from]), std::fabs(at_y[to] - at_y[from])); };
@@ -135,7 +169,7 @@ void HeightMap::lay(const Quad& quad) {
             const float rise = std::clamp(z0 + z1 * a, 0.0f, kTallest);
             rises[place] = std::max(rises[place], static_cast<int16_t>((static_cast<int>(rise * kSteps) & ~kBits) | (rise > quad.least ? quad.bits : 0)));
             if (under.empty()) continue;
-            const float low = quad.middle > 0 ? std::clamp(quad.middle - (rise - quad.middle) * kDeeper, 0.0f, rise) : 0;
+            const float low = quad.middle > 0 ? std::clamp(quad.middle - (rise - quad.middle) * kDeeper, 0.0f, rise) : quad.low;
             under[place] = std::min(under[place], static_cast<int16_t>(low * kSteps));
         }
     }
@@ -206,7 +240,7 @@ void RoomHeights::add(const Props& props) {
         const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
         for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
             const Props::Range range = props.between(static_cast<Props::Group>(group), -kEverywhere, kEverywhere, kind);
-            (is_lower ? lower : upper).add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, kind == Props::kPlants ? HeightMap::kPlants : HeightMap::kBodies);
+            (is_lower ? lower : upper).add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, kind == Props::kPlants ? HeightMap::kPlants : HeightMap::kBodies, props.beams);
         }
     }
 }

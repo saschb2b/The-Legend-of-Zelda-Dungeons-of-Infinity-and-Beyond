@@ -45,9 +45,6 @@ switch(State){
 		break;
 
 	case ArcadeState.GameOver:
-		if(input_check_pressed("inventory") || input_check_pressed("sword")){
-			State = ArcadeState.Reset;
-		}
 		break;
 
 	case ArcadeState.Unload:

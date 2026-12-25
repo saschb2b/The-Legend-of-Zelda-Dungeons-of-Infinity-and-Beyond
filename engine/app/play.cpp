@@ -52,6 +52,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     // Pictures that are compared with GameMaker's need the texture pages as they are in the file, and exact colours.
     const bool compared = options.counted() && !options.time;
     if (program.window.can_lose_context()) drawing_.graphics.keep_copies();
+    if (program.window.hdr.may_come) drawing_.graphics.expect_bright();
     if (!drawing_.start(engine.game, Window::find_function, error, !compared, program.meanwhile)) return false;
     program.meanwhile();
     if (!options.counted()) recall_shaders();
@@ -222,7 +223,12 @@ void Play::step(int64_t number) {
     waits_ = false;
     drawing_.graphics.resume();  // scripts may draw at any time
     engine.passage.step();
-    whole_ = engine.passage.game() == Passage::kStandsStill || engine.world.step();
+    // A mistake in its scripts has ended the benchmark. Nobody may go on playing there, because nothing is written.
+    if (engine.about.journey.is_on && !engine.passage.is_on() && !ended()) {
+        log_line("beyond: the benchmark cannot go on, so the program ends");
+        engine.world.end(3);
+    }
+    whole_ = !engine.passage.takes_steps() || engine.world.step();
     if (program_->timings.on()) {
         program_->timings.add(Timings::kScripts, engine.world.script_time.take());
         program_->timings.add(Timings::kCollisions, engine.world.collision_time.take());
@@ -236,19 +242,29 @@ void Play::step(int64_t number) {
     busy_ += Clock::now() - begin;
 }
 
+// The shaders for it may take a while. Until they are there the view draws as before.
+void Play::set_canvas(uint32_t framebuffer, bool is_bright) {
+    canvas_ = framebuffer;
+    engine_->hd_view.shaders().want_bright(is_bright);
+}
+
 bool Play::draw() {
     if (!whole_) return false;
     const double begin = Clock::now();
     const Random random = engine_->random;
     Workshop& workshop = engine_->hd_view.workshop();
     drawing_.graphics.resume();
+    drawing_.graphics.set_window_framebuffer(canvas_);
+    // Only our own views draw light that is brighter than white. The flat picture has none.
+    HdView& view = engine_->hd_view;
+    engine_->picture.set_bright(view.shaders().are_bright() && (view.on() || engine_->vista.is_open()));
     const Window& window = program_->window;
     drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
     const bool holds = this->holds(), waits = engine_->vista.waits();
     workshop.start(busy_);
     engine_->passage.before();
-    if (engine_->passage.game() == Passage::kGoesOn) engine_->picture.draw(program_->clock.microseconds());
+    if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
     if (holds) draw_sign();
     engine_->overlay.draw(window.width(), window.height());
@@ -264,12 +280,36 @@ bool Play::draw() {
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
     drawing_.graphics.suspend();
-    if (waits_) engine_->random = random;  // the game must not notice
+    // The game must not notice. In the benchmark it has to be the same on every device, however many pictures that shows.
+    if (waits_ || !engine_->passage.takes_steps() || engine_->about.journey.is_on) engine_->random = random;
     program_->spent.add(TimeSpent::kDrawing, "rooms", workshop.last_portion());
     program_->spent.add(TimeSpent::kDrawing, "measuring", engine_->hd_view.take_measuring());
     note_works(TimeSpent::kDrawing);
     workshop.pass(std::exchange(busy_, 0) + Clock::now() - begin);
     return true;
+}
+
+// The picture of the room. For the benchmark, which lies over it in black, that of the flat view is drawn again and again to see how long one takes: reading a
+// pixel waits until the graphics chip is through with everything that was drawn before.
+void Play::draw_rooms() {
+    constexpr double kAtOnce = 0.05;  // seconds
+    Picture& picture = engine_->picture;
+    Journey& journey = engine_->about.journey;
+    const int64_t time = program_->clock.microseconds();
+    if (!std::exchange(journey.times_flat, false)) return picture.draw(time);
+    const auto wait = [&] {
+        uint8_t pixel[4];
+        drawing_.graphics.read(picture.application_surface(), {0, 0, 1, 1}, pixel);
+    };
+    for (double spent = 0; !journey.time.is_known() && spent < kAtOnce;) {
+        wait();
+        const double begun = Clock::now();
+        picture.draw(time);
+        wait();
+        const double seconds = Clock::now() - begun;
+        journey.time.add(seconds);
+        spent += seconds;
+    }
 }
 
 bool Play::lingers() const { return whole_ && engine_->hd_view.linger().goes_on(); }

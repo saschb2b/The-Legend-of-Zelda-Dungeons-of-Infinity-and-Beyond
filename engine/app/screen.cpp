@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 #include "draw/shader.h"
 #include "system/platform.h"
@@ -43,7 +44,7 @@ bool Screen::start(Window& window, std::string& error) {
     finish_ = reinterpret_cast<decltype(finish_)>(Window::find_function("glFinish"));
     int framebuffer = 0;
     gl_.GetIntegerv(gl::kFramebufferBinding, &framebuffer);
-    window_framebuffer_ = static_cast<uint32_t>(framebuffer);
+    bound_ = window_framebuffer_ = static_cast<uint32_t>(framebuffer);
 
     program_ = make_program(gl_, "of the display", kVertexShader, kFragmentShader);
     if (!program_) {
@@ -57,6 +58,7 @@ bool Screen::start(Window& window, std::string& error) {
     gl_.BufferData(gl::kArrayBuffer, sizeof kCorners, kCorners, gl::kStaticDraw);
     gl_.BindBuffer(gl::kArrayBuffer, 0);
 
+    hdr_.start(gl_, window);
     gl_.GenTextures(1, &texture_);
     if (window.takes_copies()) {
         turned_ = true;
@@ -72,6 +74,7 @@ bool Screen::start(Window& window, std::string& error) {
 
 void Screen::stop() {
     if (!program_) return;
+    hdr_.stop();
     gl_.BindFramebuffer(gl::kFramebuffer, window_framebuffer_);
     if (framebuffer_) gl_.DeleteFramebuffers(1, &framebuffer_);
     gl_.DeleteTextures(1, &texture_);
@@ -82,8 +85,13 @@ void Screen::stop() {
 
 bool Screen::renew(std::string& error) {
     Window& window = *window_;
+    const HdrDisplay* const display = hdr_.pretended();
+    const HdrDisplay pretended = display ? *display : HdrDisplay{};
+    hdr_.stop();
     *this = {};
-    return start(window, error);
+    if (!start(window, error)) return false;
+    if (display) hdr_.pretend(pretended);
+    return true;
 }
 
 std::string Screen::text(uint32_t what) const {
@@ -116,6 +124,12 @@ void Screen::resize() {
 }
 
 void Screen::begin() {
+    if (!std::exchange(begun_, true)) hdr_.follow();
+    if (hdr_.is_on()) {
+        bound_ = hdr_.begin();
+        return;
+    }
+    bound_ = turned_ ? framebuffer_ : window_framebuffer_;
     if (!turned_) {
         gl_.BindFramebuffer(gl::kFramebuffer, window_framebuffer_);
         return;
@@ -129,9 +143,10 @@ Pixels Screen::read() {
     Pixels pixels{window_->whole_width(), window_->whole_height(), {}};
     const size_t row = 4 * static_cast<size_t>(pixels.width), rows = static_cast<size_t>(pixels.height);
     pixels.rgba.resize(row * rows);
-    gl_.BindFramebuffer(gl::kFramebuffer, turned_ ? framebuffer_ : window_framebuffer_);
+    gl_.BindFramebuffer(gl::kFramebuffer, bound_);
     gl_.PixelStorei(gl::kPackAlignment, 1);
-    gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
+    if (hdr_.is_on()) hdr_.read(pixels.rgba.data());
+    else gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
     // OpenGL begins at the bottom. The display does not know transparency.
     for (size_t y = 0; y < rows / 2; y++) {
         const auto upper = pixels.rgba.begin() + static_cast<std::ptrdiff_t>(y * row);
@@ -141,8 +156,8 @@ Pixels Screen::read() {
     return pixels;
 }
 
-// Draws the texture over the whole window.
-void Screen::paint() {
+// Draws a texture over the whole window.
+void Screen::paint(uint32_t texture) {
     gl_.BindFramebuffer(gl::kFramebuffer, window_framebuffer_);
     gl_.Viewport(0, 0, window_->pixel_width(), window_->pixel_height());
     for (const uint32_t state : {gl::kBlend, gl::kScissorTest, gl::kCullFace, gl::kDepthTest, gl::kStencilTest}) gl_.Disable(state);
@@ -154,7 +169,7 @@ void Screen::paint() {
     const float matrix[16] = {cosine, sine, 0, 0, -sine, cosine, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     gl_.UniformMatrix4fv(turn_place_, 1, 0, matrix);
     gl_.ActiveTexture(gl::kTexture0);
-    gl_.BindTexture(gl::kTexture2D, texture_);
+    gl_.BindTexture(gl::kTexture2D, texture);
     gl_.BindBuffer(gl::kArrayBuffer, corners_);
     gl_.EnableVertexAttribArray(0);
     gl_.VertexAttribPointer(0, 2, gl::kFloat, 0, 0, nullptr);
@@ -164,9 +179,17 @@ void Screen::paint() {
 }
 
 void Screen::show(bool keep) {
+    begun_ = false;
+    if (hdr_.is_on()) {
+        kept_ = false;
+        if (hdr_.show()) return;
+        paint(hdr_.texture());
+        window_->swap();
+        return hdr_.leave();
+    }
     kept_ = keep || turned_;
     if (turned_) {
-        paint();
+        paint(texture_);
     } else if (keep) {
         resize();
         kept_ = true;
@@ -176,11 +199,13 @@ void Screen::show(bool keep) {
         copy_(gl::kTexture2D, 0, 0, 0, 0, 0, width_, height_);
     }
     window_->swap();
+    hdr_.leave();
 }
 
 bool Screen::show_again() {
+    if (hdr_.is_on()) return hdr_.show_again();
     if (!kept_ || width_ != window_->whole_width() || height_ != window_->whole_height()) return false;
-    paint();
+    paint(texture_);
     window_->swap();
     return true;
 }

@@ -621,6 +621,8 @@ function Inventory_Add(_ItemClass, _ItemIndex, _Amount = 1, _Slot = [-1, -1]){
 
 	Item_NonDuplicatableList_Remove(_ItemClass, _ItemIndex);
 
+	if(_Amount > 0) NovaInventory_FillHand(_Slot); //before the slots move, which takes the button along
+
 	Inventory_Update();
 
 	Link_UpdateAttackDefence();

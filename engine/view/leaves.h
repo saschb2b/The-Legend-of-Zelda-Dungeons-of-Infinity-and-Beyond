@@ -34,7 +34,10 @@ public:
     void add(const Leaf& leaf);
     void add(const Leaf& leaf, double depth);  // for whoever knows better what lies over what
     // Petals around `middle`, seen from where they face. `nearer` moves something to the front in the order.
-    void add_blossom(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
+    void add_blossom(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0) { add_round(like, middle, normal, half, nearer, 0.45); }
+    void add_berries(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
+    // A clump of snow on a plant, whose skin faces that way. Many of them over each other look like one cushion.
+    void add_clump(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
     // The dark between leaves: a disc that faces the eye
     void add_dark(PlantCorner like, const Vector& middle, double wide, double nearer);
     // Any quad, whose corners go around it.
@@ -44,6 +47,8 @@ public:
     std::vector<Corner> take();
 
 private:
+    void add_round(const PlantCorner& like, const Vector& middle, const Vector& normal, double half, double nearer, double cup);  // `cup`: how far its edges face outwards
+
     const Vector eye_;
     struct Quad {
         double depth;  // how close to the eye

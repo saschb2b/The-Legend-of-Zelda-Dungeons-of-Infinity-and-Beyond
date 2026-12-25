@@ -117,6 +117,7 @@ The scripts tell what only they know (`game/scripts/NovaTell.gml`), the program 
 - **Before anybody has answered**, only `install` is kept, because it may be the reason why nobody can be asked.
 - **One start is one visit:** Umami gives a word back that all further messages carry.
 - **Who is not counted:** every start with a folder of the game in the command, every one with an option for tests, builds of our own (version `dev`), and in the browser every page that is not on `saschb2b.github.io`. They do not even ask. `DO_NOT_TRACK=1` in the environment does the same for a player.
+- **The benchmark** (`Options > Display`) is not told either: not that somebody has started it, not its places and not how fast they ran. While it goes on no message leaves the device.
 
 ### What to look at in Umami
 

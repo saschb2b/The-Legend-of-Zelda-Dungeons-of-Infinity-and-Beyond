@@ -2,6 +2,7 @@
 
 #include "view/chance.h"
 #include "view/leaves.h"
+#include "view/snow_leaves.h"
 
 namespace beyond {
 
@@ -34,6 +35,7 @@ private:
     void add_dome(const Dome& dome);
     void add_stakes(const Dome& dome);
     void add_twig(const Dome& dome, int which, const Vector& way);
+    SnowyDome snow_on(const Dome& dome) const;
 
     const Tree& tree_;
     const int seed_;
@@ -70,6 +72,16 @@ void Clipped::add_dome(const Dome& dome) {
         const double up = 1 - 1.12 * (i + own(which)) / count, turn = i * kTurn + 0.7 * own(which + 1), flat = std::sqrt(std::max(1 - up * up, 0.0));
         add_twig(dome, which, kPlantEye * up + aside * (std::cos(turn) * flat) + above * (std::sin(turn) * flat));
     }
+    if (tree_.snows) add_snow(leaves_, snow_on(dome));
+}
+
+SnowyDome Clipped::snow_on(const Dome& dome) const {
+    const double size = size_ * dome.size;
+    SnowyDome snow{start(), {0, -dome.north, 0}, tree_.radius * size, tree_.rise * size};
+    snow.like.flex = tree_.soft;
+    snow.nearer = dome.nearer + 1.6;
+    snow.seed = seed_ + dome.first;
+    return snow;
 }
 
 // Short ones hold what has no tub, all around its foot.
@@ -132,13 +144,21 @@ void Clipped::add_twig(const Dome& dome, int which, const Vector& way) {
     like.light = (0.12 + 0.88 * softly(-0.30, 0.85, sunny)) * softly(-0.75, 0.42, way.z) * (1 - 0.55 * cut.groove) * (0.70 + 0.30 * order);
     like.flex = tree_.soft;
     like.bough = static_cast<int>((std::atan2(way.y, way.x) / kPi + 1) * 3) * 5;
-    if (tree_.blooms) {
+    // Below the edge of the snow it is dark.
+    if (tree_.snows) like.light *= 1 - 0.35 * softly(0.22, 0.02, snow_on(dome).line_at(std::atan2(way.y, way.x)) - way.z);
+    const bool berries = tree_.snows && tree_.blooms;
+    if (tree_.blooms && !(berries && chances(7) < 0.45)) {
         // Small blossoms, each a little aside of the next, and between them it is dark.
         like.shape = PlantShape::kBlossom;
         like.colours = tree_.blossoms;
         like.own = std::clamp(0.44 + 0.08 * tone_ + 0.04 * waves + 0.42 * cut.tone + 0.14 * (chances(4) - 0.5), 0.0, 1.0);
         const Vector faces = unit(way + aside * (0.7 * (chances(2) - 0.5)) + above * (0.7 * (chances(3) - 0.5)) + outline * (0.25 * edge));
         const double half = tree_.leaf * (0.44 + 0.16 * chances(5));
+        if (berries) {
+            like.own *= 0.62;
+            leaves_.add_berries(like, root, faces, half * 1.1, dome.nearer + 1.4 * order);
+            return;
+        }
         if (which % 5 > 0) {
             leaves_.add_blossom(like, root, faces, half, dome.nearer + 1.4 * order);
             return;
@@ -157,8 +177,9 @@ void Clipped::add_twig(const Dome& dome, int which, const Vector& way) {
     normal = unit(normal * std::cos(tilt) + unit(cross(normal, down)) * std::sin(tilt));
     if (dot(normal, kPlantEye) < 0) normal = normal * -1;
     like.own = std::clamp(0.36 + 0.16 * tone_ + 0.08 * waves + 0.34 * cut.tone + 0.30 * order * chances(4), 0.0, 0.94);
-    const double size = tree_.leaf * (0.82 + 0.36 * chances(5));
-    leaves_.add({like, root - down * (size * 0.4), down, normal, size, 0.86, 0.4}, nearer + 1.6 * order);
+    const double size = (berries ? 1.35 : 1) * tree_.leaf * (0.82 + 0.36 * chances(5));
+    if (berries) like.colours = kNeedleColours;
+    leaves_.add({like, root - down * (size * 0.4), down, normal, size, 0.86, 0.4}, nearer + (berries ? 0 : 1.6) * order);
 }
 
 }  // namespace

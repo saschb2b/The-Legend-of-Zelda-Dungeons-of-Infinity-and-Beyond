@@ -14,7 +14,7 @@ switch(State){
 	case ArcadeState.AttractScreen:
 	case ArcadeState.GameOver:
 
-		if(!LinkInFront){
+		if(!LinkInFront || NovaArcade_Leaves()){
 			State = ArcadeState.Unload;
 			break;
 		}

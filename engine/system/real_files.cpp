@@ -159,6 +159,14 @@ bool write_soon(const std::string& path, Bytes contents, std::string& error) {
     return file.open(path, error) && file.write(contents, error) && file.finish_soon(error);
 }
 
+bool says_full(const std::string& reason) {
+    const auto says = [&](int number) { return reason == std::error_code(number, std::generic_category()).message(); };
+#if defined(EDQUOT)
+    if (says(EDQUOT)) return true;
+#endif
+    return says(ENOSPC);
+}
+
 void keep_names(const std::string& folder) {
 #if defined(__linux__) && !defined(__ANDROID__)
     const int file = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);

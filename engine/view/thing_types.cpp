@@ -43,6 +43,12 @@ constexpr const char* kPlaced[] = {"oItem", "oGemRock", "oBook", "oNovaFoodBag",
                                    "oCastleWallDoor", "oFloorSwitch"};
 constexpr const char* kHosts[] = {"oArcades", "oMineCart", "oMineCartDirSwitch"};
 constexpr const char* kBuilt[] = {"oCastleWallDoor"};
+constexpr const char* kBreathing[] = {"oLink", "oNPC", "oShopKeeper", "oHeartGuy"};
+// The dead, and how much of them the game shows at most.
+constexpr struct {
+    const char* object;
+    float shown;
+} kSpirits[] = {{"oVillager_King", 0.55f}};
 
 // Whoever pushes a cart, and where he stands from its upper left corner.
 constexpr struct {
@@ -214,6 +220,7 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     mark(kPlaced, &ThingType::placed);
     mark(kHosts, &ThingType::hosts);
     mark(kBuilt, &ThingType::built);
+    mark(kBreathing, &ThingType::breathes);
     mark(kStaying, &ThingType::stays);
     mark(kStatues, &ThingType::statue);
     mark(kFalling, &ThingType::falls);
@@ -243,6 +250,9 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     for (const char* const name : kDrawnRound) each_kind_of(find_object(game, name), [](ThingType& type) { type.round = 0; });
     for (const auto& [name, own] : kKeeping) {
         each_kind_of(find_object(game, name), [kept = own](ThingType& type) { type.own = kept; });
+    }
+    for (const auto& [name, shown] : kSpirits) {
+        each_kind_of(find_object(game, name), [most = shown](ThingType& type) { type.spirit = most, type.casts = type.breathes = false; });
     }
     for (const auto& [name, height] : kInFlight) {
         each_kind_of(find_object(game, name), [high = height](ThingType& type) { type.flight = high; });

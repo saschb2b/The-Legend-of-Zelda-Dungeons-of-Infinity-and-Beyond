@@ -3,43 +3,24 @@
 //
 // Nobody sees it before lightning, or its glow behind the clouds, shows it for the first time. From then on it is there for whoever looks
 // for it. What is so far away does not move with the camera, so the puddles pass over it. Whenever light comes into the dark it gets a new
-// place, where water shows as much of it as possible.
+// place, where water shows as much of it as possible. The fireworks at New Year open over it, each where the most water is.
 #pragma once
 
-#include <cstdint>
 #include <vector>
 
 #include "core/png.h"
 #include "draw/graphics.h"
+#include "view/fireworks_drawing.h"
+#include "view/pools.h"
 
 namespace beyond {
 
 class RoomModels;
 struct Frame;
 
-// How well the ground shows the sky, for all parts of the picture: water does, and in lightning wet earth, too.
-class Pools {
-public:
-    enum Shows : uint8_t { kNothing, kInLightning, kAlways };
-
-    Pools(float width, float height);
-    void set(float x, float y, Shows shows);
-    Shows at(float x, float y) const;
-    float width() const { return width_; }
-
-    static constexpr float kCell = 6;  // so large is a part
-
-private:
-    int index_of(float x, float y) const;  // -1 outside
-
-    float width_;
-    int columns_, rows_;
-    std::vector<Shows> cells_;
-};
-
 class FarCastle {
 public:
-    FarCastle(Graphics& graphics, const RoomModels& rooms) : graphics_(graphics), rooms_(rooms) {}
+    FarCastle(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), rooms_(rooms), sparks_(graphics, shaders) {}
 
     // It is as large as the stage says, 0 for none. `noise` is the picture that the shaders have: the puddles are where it says.
     void draw(const Frame& frame, const Pixels& noise);
@@ -50,14 +31,24 @@ public:
         float middle = 0, foot = 0, side = 1;
     };
     static Place find_place(const Pools& pools, float size);
+    // Where one of the fireworks opens, whose number is this one, beside the others.
+    struct Opened {
+        int number = -1;
+        float x = 0, y = 0, radius = 0;
+    };
+    static Opened find_sky(const Pools& pools, const Place& castle, float size, float radius, float aside, const std::vector<Opened>& others);
 
 private:
     Pools find_pools(const Frame& frame, const Pixels& noise) const;
+    void place_fireworks(const Frame& frame, const Pixels& noise);
+    void draw_fireworks(const Frame& frame);
 
     Graphics& graphics_;
     const RoomModels& rooms_;
+    FireworksDrawing sparks_;
     Place place_;
     bool is_lit_ = false;
+    std::vector<Opened> opened_;
 };
 
 }  // namespace beyond

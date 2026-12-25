@@ -2,6 +2,7 @@
 
 #include "view/chance.h"
 #include "view/leaves.h"
+#include "view/snow_leaves.h"
 
 namespace beyond {
 
@@ -174,6 +175,8 @@ void Gardener::put_cactus() {
         leaves_.add({ray, top + away * 0.6, unit(away + Vector{0, 0, 0.1}), unit(Vector{0, 0, 1} - away * 0.1), 4.9 * between(60 + i, 0.94, 1.06), 0.42, 0.3});
     }
     leaves_.add_blossom(start(PlantShape::kDaisy, kBarkColours, 0.05), top + Vector{0, 0, 0.8}, kPlantEye, 1.3);
+    // The tips of its rays look out of the snow.
+    if (tree_.snows) add_snow(leaves_, {start(PlantShape::kLeaf, kWhiteColours, 0), {0, -tree_.stands, high - 3.4}, tree_.radius * 1.05, 4.6, 0.70, 40, seed_});
 }
 
 // --- Flowers ---------------------------------------------------------------------------------------------------------
@@ -207,8 +210,15 @@ void Gardener::put_flowers() {
         petals.light = middle ? 1 : 0.92;
         leaves_.add({stalk, foot, unit(way), unit(Vector{0, 1, 0.4}), length(way), 0.9 / std::max(length(way), 1.0), 0, 0});
         const Vector faces = unit(Vector{(head.x) * 0.055 + 0.2 * (own(90 + i) - 0.5), 0.35 + (head.y + tree_.stands) * 0.055, 0.9});
-        leaves_.add_blossom(petals, head, faces, tree_.leaf * between(100 + i, 0.48, 0.58) * (middle ? 1.12 : 1));
+        const double half = tree_.leaf * between(100 + i, 0.48, 0.58) * (middle ? 1.12 : 1);
+        if (!tree_.snows) {
+            leaves_.add_blossom(petals, head, faces, half);
+            continue;
+        }
+        leaves_.add_berries(petals, head, faces, half * 0.92);
+        if (i % 2 == 0) leaves_.add_clump(petals, head + Vector{0, -0.6, 1.5}, {0, 0, 1}, 1.3, 1);
     }
+    if (tree_.snows) add_snow(leaves_, {start(PlantShape::kLeaf, kWhiteColours, 0), {0, -tree_.stands, 0}, tree_.radius * 0.95, 2.6, 0.62, 0, seed_});
 }
 
 }  // namespace

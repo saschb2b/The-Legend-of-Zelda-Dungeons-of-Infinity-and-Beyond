@@ -53,7 +53,7 @@ constexpr const char* kPatternReads = R"(
 uniform sampler2D Noise;
 uniform sampler2D Grain;
 vec4 noise(vec2 at) { return texture2D(Noise, at); }
-vec4 pattern_at(vec2 at, float which) { return texture2D(Grain, vec2((fract(at.x) * 255.0 + 0.5) / 1024.0 + which * 0.25, at.y)); }
+vec4 pattern_at(vec2 at, float which) { return texture2D(Grain, vec2((fract(at.x) * 255.0 + 0.5) / 2048.0 + which * 0.125, at.y)); }
 vec4 grain_at(vec2 at) { return pattern_at(at, 0.0); }
 vec4 turf_at(vec2 at) { return pattern_at(at, 1.0); }
 )";
@@ -91,7 +91,7 @@ vec4 shown(vec3 colour, float there) { return vec4(colour * 0.8, 1.0) * there; }
 // All light at a point (lighting.h). The first four lamps have shadows, two in each channel of the canvas.
 constexpr const char* kLight = R"(
 uniform vec4 LampAt[8];      // the place, and 1 / its reach
-uniform vec4 LampColour[8];  // and 1 if there is one
+uniform vec4 LampColour[8];  // and 1 if there is one, 2 if one sees its flame, or 3 if there are two of them side by side
 uniform vec3 Ambient, Key, KeyFrom, KeyShine;  // the way to the main light, and to where one sees it in what shines
 uniform vec3 EyeAt;
 uniform vec3 Strength;       // of all light, of what shines, and of the surroundings in that: there are none in the dark

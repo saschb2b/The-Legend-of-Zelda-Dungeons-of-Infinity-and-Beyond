@@ -6,6 +6,7 @@
 //   NovaTap_Press(verb)                 the button of an action. NovaTap_Confirm() is the one that takes what is chosen
 //   NovaTap_Row(index, …)               a row or a button with this number in `Focus`: chooses and takes it
 //   NovaTap_Card(index, …)              something one looks at first: chooses it, and takes it when it is chosen already
+//   NovaTap_InRoom(x, y, width, height) like NovaTap_At, for what the flat view draws into the room itself
 
 global.NovaTapRests = 0;
 global.NovaTapped = {verb: "", time: 0};
@@ -22,13 +23,24 @@ function NovaTap_Over(x, y, width, height) {
     return NovaTap_Take(ui.x + x * ui.pixels, ui.y + y * ui.pixels, width * ui.pixels, height * ui.pixels);
 }
 
-// What lies below a question is out of reach
+// What lies below a question or a message is out of reach
 function NovaTap_At(x, y, width, height) {
     var question = global.NovaMenuDialog;
-    return question != undefined && current_time - question.time < 250 ? -1 : NovaTap_Over(x, y, width, height);
+    if (instance_exists(oDialogueBox) || (question != undefined && current_time - question.time < 250)) return -1;
+    return NovaTap_Over(x, y, width, height);
 }
 
 function NovaTap_On(x, y, width, height) { return NovaTap_At(x, y, width, height) >= 0; }
+
+// The same two for the flat view, in pixels of the room that the camera shows
+function NovaTap_OverRoom(x, y, width, height) {
+    if (current_time < global.NovaTapRests) return -1;
+    var shown = NovaWorldRect(display_get_gui_width(), display_get_gui_height());
+    var across = shown.w / CAM_W, down = shown.h / CAM_H;
+    return NovaTap_Take(shown.x + (x - oCamera.X) * across, shown.y + (y - oCamera.Y) * down, width * across, height * down);
+}
+
+function NovaTap_InRoom(x, y, width, height) { return instance_exists(oDialogueBox) ? -1 : NovaTap_OverRoom(x, y, width, height); }
 
 function NovaTap_Press(verb) {
     if (!input_player_connected()) NovaTap_FindDevice();
@@ -85,16 +97,24 @@ function NovaTap_Setting(index, x, y, width, height, middle, far) {
 
 // ---- What many pages have
 
-// A hint on its strip. Which action it stands for says its button
-function NovaTap_Hint(hint, x, y, width, height) {
-    if (NovaTap_Over(x, y, width, height) < 0) return;
+// A hint on its strip, also that of a question
+function NovaTap_Hint(hint, x, y, width, height) { if (!instance_exists(oDialogueBox) && NovaTap_Over(x, y, width, height) >= 0) NovaTap_Follow(hint); }
+
+// One of the flat view, in pixels of the screen (NovaHintRow)
+function NovaTap_FlatHint(hint) {
+    if (current_time >= global.NovaTapRests && NovaTap_Take(hint.x - hint.size / 2, hint.y - hint.size, hint.width + hint.size, 2 * hint.size) >= 0) NovaTap_Follow(hint);
+}
+
+// Which action it stands for says its button, or itself (`verb`), where that means something else than on all other pages
+function NovaTap_Follow(hint) {
     if (global.NovaRemapping) NovaRemap_Cancel(global.NovaRemapState); // nobody hears an action now
+    else if (hint[$ "verb"] != undefined) NovaTap_Press(hint.verb);
     else {
         var key = NovaRemap_Key(hint.binding);
         var verbs = ["item", "nova_bag_previous", "nova_bag_next"];
         for (var i = 0; i < 3; i++) if (key == NovaRemap_Key(NovaPage_Binding(verbs[i]))) NovaTap_Press(verbs[i]);
         if (key == NovaRemap_Key(NovaBinding(NovaVerb_Back))) NovaTap_Press(NovaVerb_Back);
-        else if (key == NovaRemap_Key(NovaConfirmBinding())) NovaTap_Confirm();
+        else if (key == NovaRemap_Key(NovaConfirmBinding()) || key == NovaRemap_Key(NovaBinding(NovaVerb_Confirm))) NovaTap_Confirm();
     }
 }
 
@@ -122,6 +142,20 @@ function NovaTap_AnswerOr(chosen) {
     var answer = global.NovaTapAnswer;
     global.NovaTapAnswer = -1;
     return answer < 0 ? chosen : answer;
+}
+
+// ---- Messages, and what they ask. `at` is what NovaTap_Over or NovaTap_OverRoom says
+
+// An answer, as soon as the game takes one (oDialogueBox/Step_2)
+function NovaTap_Reply(answer, at) {
+    if (at < 0 || !instance_exists(oDialogueBox) || oDialogueBox.Status != DialogueBoxStatus.Input || oDialogueBox.InputDelay > 0) return;
+    oDialogueBox.InputChoice = answer;
+    NovaTap_Press(NovaVerb_Confirm);
+}
+
+// The text goes on, or closes
+function NovaTap_GoOn(at) {
+    if (at >= 0 && instance_exists(oDialogueBox) && oDialogueBox.Status == DialogueBoxStatus.NextLineWait) NovaTap_Press(oDialogueBox.IsMenu ? NovaVerb_Confirm : "action");
 }
 
 // ---- What only one of them has
@@ -155,7 +189,7 @@ function NovaTap_Option(state, index, row, y, height) {
 
 // An action in the list of buttons, or the end of the list when it goes on there, which moves it by half of what one sees
 function NovaTap_Binding(state, index, y) {
-    var layout = NovaRemap_Layout();
+    var layout = NovaRemap_Layout(state.device);
     if (state.capture || !NovaRemap_Focusable(NovaRemap_Items(state.device)[index]) || !NovaTap_On(layout.x, y, layout.width, layout.row_height)) return;
     if (state.bind_focus == index) {
         NovaTap_Confirm();
@@ -168,7 +202,7 @@ function NovaTap_Binding(state, index, y) {
 }
 
 function NovaTap_Bindings(state, most) {
-    var layout = NovaRemap_Layout();
+    var layout = NovaRemap_Layout(state.device);
     if (state.capture) return;
     var way = 0;
     if (state.bind_scroll > 0 && NovaTap_On(layout.x, layout.top - 12, layout.width, 20)) way = -1;
@@ -184,11 +218,9 @@ function NovaTap_Bindings(state, most) {
     audio_play_sound(Sound_Text, 1, false);
 }
 
-// A thing among the items. What it is can be read first, and a bag opens in the panel above it
-function NovaTap_Thing(page, index) {
-    if (page == Leaving && page != Shown) return;
-    var place = NovaItems_Place(page, index);
-    if (instance_exists(oDialogueBox) || !NovaTap_On(place.x - 2, place.y - 2, place.size + 4, place.size + 4)) return;
+// A thing among the items, in both views. What it is can be read first, and a bag opens in the panel above it
+function NovaTap_Thing(page, index, at) {
+    if (at < 0) return;
     if (page == Page && index == Cell && !MenuEnable) {
         NovaTap_Confirm();
         return;
@@ -201,8 +233,23 @@ function NovaTap_Thing(page, index) {
 }
 
 // What can be done with it
-function NovaTap_Action(index, place) {
-    if (!MenuEnable || !MenuItemGrid[# 1, index] || !NovaTap_On(place.x - 2, place.y - 4, place.width + 4, place.height + 8)) return;
+function NovaTap_Action(index, at) {
+    if (at < 0 || !MenuEnable || !MenuItemGrid[# 1, index]) return;
     MenuSelectionIndex = index;
     NovaTap_Confirm();
+}
+
+// A row of squares on the chess board, counted from above: that square is chosen and taken
+function NovaTap_Squares(row, at) {
+    if (at < 0) return;
+    SelectionX = min(7, floor(at * 8));
+    SelectionY = row;
+    NovaTap_Press("action");
+}
+
+// What he does after "Game Over"
+function NovaTap_Fate(index, at) {
+    if (at < 0) return;
+    Selector_Index = index;
+    NovaTap_Press("menu_input");
 }

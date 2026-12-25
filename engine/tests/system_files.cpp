@@ -282,13 +282,22 @@ void check_listed(const fs::path& root) {
 }
 
 #if !defined(_WIN32)
+// What the disk does not take stays there as it was. The game goes on with its own, and brings that as soon as it can.
 void check_failures(const fs::path& root) {
     make(root / "game3/game.droid", "");
     Files files;
     std::string error;
-    check(files.open((root / "game3").string(), (root / "saves3").string(), error), "open");
+    const fs::path saves = root / "saves3";
+    check(files.open((root / "game3").string(), saves.string(), error), "open");
     const std::string old(5000, 'o'), fresh(200000, 'n');
-    check(files.write("Users", bytes_of(old), error) && files.settle(error), "write");
+    check(files.write("Users", bytes_of(old), error) && files.settle(error) && files.trouble() == Files::Trouble::kNone, "write");
+    const auto check_refused = [&](const std::string& what) {
+        error.clear();
+        check(!files.settle(error) && !error.empty(), what + " fails");
+        printf("      %s\n", error.c_str());
+        check(text_of(saves / "Users") == old && count_files(saves) == 1, what + ": the old file is as it was, and nothing is left over");
+        check(files.settle(error), what + ": nobody tries it all the time");
+    };
 
     // The file grows too large, as on a full disk.
     signal(SIGXFSZ, SIG_IGN);
@@ -297,25 +306,33 @@ void check_failures(const fs::path& root) {
     rlimit small = before;
     small.rlim_cur = 100000;
     if (setrlimit(RLIMIT_FSIZE, &small) == 0) {
-        error.clear();
-        check(files.write("Users", bytes_of(fresh), error) && !files.settle(error) && !error.empty(), "writing too much fails");
-        printf("      %s\n", error.c_str());
+        check(files.write("Users", bytes_of(fresh), error) && read(files, "Users") == fresh, "write too much");
+        check_refused("writing too much");
+        check(read(files, "Users") == fresh && files.trouble() == Files::Trouble::kRefused, "the game goes on with its own, and hears of it");
         setrlimit(RLIMIT_FSIZE, &before);
-        check(read(files, "Users") == old && count_files(root / "saves3") == 1, "the old file is as it was, and nothing is left over");
+        files.try_again();
+        check(files.settle(error) && text_of(saves / "Users") == fresh && files.trouble() == Files::Trouble::kNone, "until it works");
+        check(files.write("Users", bytes_of(old), error) && files.settle(error) && count_files(saves) == 1, "write");
     } else {
         printf("      this system has no limit for files, so too large ones were not tried\n");
     }
 
     if (geteuid() != 0) {
-        fs::permissions(root / "saves3", fs::perms::owner_read | fs::perms::owner_exec);
-        error.clear();
-        check(files.write("Users", bytes_of(fresh), error) && !files.settle(error) && !error.empty(), "writing into a read-only folder fails");
-        printf("      %s\n", error.c_str());
+        fs::permissions(saves, fs::perms::owner_read | fs::perms::owner_exec);
+        check(files.write("Users", bytes_of(fresh), error), "write into a read-only folder");
+        check_refused("writing into a read-only folder");
         check(!files.write("more/Users", bytes_of(fresh), error) && !files.make_folder("y", error), "so does making a folder");
-        check(files.remove("Users", error) && !files.settle(error) && files.exists("Users"), "removing");
-        check(files.rename("Users", "x", error) && !files.settle(error) && files.exists("Users") && !files.exists("x"), "and renaming");
-        fs::permissions(root / "saves3", fs::perms::owner_all);
-        check(read(files, "Users") == old && count_files(root / "saves3") == 1, "the old file is as it was");
+        check(files.rename("Users", "Users_Old", error), "rename there");
+        check_refused("renaming there");
+        check(files.trouble() == Files::Trouble::kRefused, "the game hears of it");
+        check(files.remove("Users_Old", error) && !files.exists("Users_Old") && !files.exists("Users"), "remove there");
+        check_refused("removing there");
+        check(files.trouble() == Files::Trouble::kNone, "nobody misses players because of a file too many");
+        check(files.write("Users", bytes_of(fresh), error) && files.write("x", bytes_of("x"), error), "write there");
+        check_refused("writing two files there");
+        fs::permissions(saves, fs::perms::owner_all);
+        check(files.remove("x", error) && files.settle(error) && files.trouble() == Files::Trouble::kNone, "the next change brings all of it");
+        check(text_of(saves / "Users") == fresh && count_files(saves) == 1, "and nothing else");
     }
 
     make(root / "elsewhere/real", "linked");
@@ -335,12 +352,31 @@ void check_full_disk(const fs::path& root) {
     std::string filler(64 * 1024, 'f');
     int count = 0;
     while (count < 10000 && files.write("filler" + std::to_string(count), bytes_of(filler), error) && files.settle(error)) count++;
-    check(count > 0 && count < 10000, "the disk gets full");
+    check(count > 2 && count < 10000, "the disk gets full");
     printf("      after %d files: %s\n", count, error.c_str());
-    check(!files.exists("filler" + std::to_string(count)), "a half written file does not appear");
+    check(!fs::exists(root / ("saves/filler" + std::to_string(count))), "a half written file does not appear");
+    check(files.trouble() == Files::Trouble::kNone, "the players are all right");
     check(files.write("Users", bytes_of(filler), error) && !files.settle(error), "writing fails");
-    check(read(files, "Users") == old, "the old file is as it was");
+    check(text_of(root / "saves/Users") == old && read(files, "Users") == filler, "the old file is as it was, and the game has its new one");
+    check(files.trouble() == Files::Trouble::kFull, "it hears why");
     check(count_files(root / "saves") == static_cast<size_t>(count) + 1, "nothing is left over");
+    for (const char* name : {"filler0", "filler1", "filler2"}) fs::remove(root / "saves" / name);
+    files.try_again();
+    check(files.settle(error) && files.trouble() == Files::Trouble::kNone && text_of(root / "saves/Users") == filler, "with some room it works");
+}
+
+// For what must leave no trace
+void check_seal(const fs::path& root) {
+    Files files;
+    std::string error;
+    make(root / "sealed/kept.txt", "as before");
+    check(files.open((root / "game").string(), (root / "sealed").string(), error), "open " + error);
+    files.seal(true);
+    check(files.write("kept.txt", bytes_of("another"), error) && files.write("new.txt", bytes_of("new"), error), "whoever writes hears that all is well");
+    check(files.rename("kept.txt", "moved.txt", error) && files.remove("kept.txt", error) && files.make_folder("folder", error), "also who does something else");
+    check(read(files, "kept.txt") == "as before" && count_files(root / "sealed") == 1 && !fs::exists(root / "sealed/folder"), "but nothing changes");
+    files.seal(false);
+    check(files.write("kept.txt", bytes_of("another"), error) && read(files, "kept.txt") == "another", "until it is open again");
 }
 
 }  // namespace
@@ -358,6 +394,7 @@ int main(int count, char** arguments) {
         check_pieces(root);
         check_renames(root);
         check_listed(root);
+        check_seal(root);
 #if !defined(_WIN32)
         check_failures(root);
 #endif

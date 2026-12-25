@@ -1,4 +1,5 @@
 """The files of a release: their names, what is in them, and what nobody could install."""
+import hashlib
 import json
 import os
 import plistlib
@@ -152,11 +153,8 @@ class AndroidTests(Case):
         self.assertEqual((manifest.get('package'), icons), ('io.github.saschb2b.beyond', ['io.github.saschb2b.beyond.GameActivity']))
 
     def test_recompa_finds_the_app(self):
-        # The one on GitHub also has to find version 2.2.4, as long as that is the latest release.
-        for file, old in ((build.HERE / 'apk/recompa.json', []), (build.ROOT / 'recompa.json', ['doi-beyond-installer'])):
-            pattern = json.loads(file.read_text())['asset_pattern']
-            names = [self.NAME, self.NAME + '-unsigned', 'doi-beyond-installer', 'doi-beyond-installer-debug']
-            self.assertEqual([name for name in names if re.search(pattern, name + '.apk')], [self.NAME, *old])
+        pattern = json.loads((build.HERE / 'apk/recompa.json').read_text())['asset_pattern']
+        self.assertEqual([name for name in (self.NAME, self.NAME + '-unsigned') if re.search(pattern, name + '.apk')], [self.NAME])
 
     def sign(self, digest, **keys):
         """What sign.sh does, with an apksigner that puts the key before the app and finds this certificate in it. Like the real one it
@@ -252,6 +250,11 @@ class LicenseTests(unittest.TestCase):
                  if re.match('(licen[sc]e|copying|notice)', file.name, re.I)}
         self.assertEqual(found, {'game/buttons/LICENSE.txt', 'game/setup/LICENSE.txt'})
         self.assertEqual([file.name for file in (build.ROOT / 'engine/third_party').iterdir()], ['stb_vorbis.c'])
+
+    def test_the_glyphs_are_as_kenney_drew_them(self):
+        folder = build.ROOT / 'game/buttons'
+        drawn = {entry['file']: entry['sha256'] for entry in json.loads((folder / 'manifest.json').read_text())}
+        self.assertEqual({file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in folder.glob('*.png')}, drawn)
 
 
 class CompileTests(Case):

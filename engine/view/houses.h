@@ -32,6 +32,8 @@ struct House {
     std::vector<Fallen> fallen;
     std::vector<int> windows, jars;                // the middle of each window and of each bottle on its wall, in the same way
     int seed = 0;                                  // makes one differ from the next
+    enum Glow : uint8_t { kFaint, kGolden, kBright };
+    Glow glow = kFaint;                            // of the lamps in it, as one sees it from outside: more in winter, and most of it in the evening
     double x = 0, y = 0, z = 0;                    // in the room: its upper left corner on the ground that it stands on
 
     double wide() const { return columns * kTile; }
@@ -49,13 +51,16 @@ std::vector<Props::Roof> roofs_of(const House& house);
 void add_front(Modeller& to, const House& house, std::vector<Corner>& shades);
 void add_roof(Modeller& to, const House& house, std::vector<Corner>& shades);
 
+// And what lies and hangs there in winter (house_snow.cpp). Its corners are where they are in the room already.
+void lay_snow_on(const House& house, bool fine, std::vector<Corner>& roof);
+
 // What the house of the jeweller has on its roof, its front, and the leaf of its door, which stands upright (golden_shop.cpp)
 void add_stage(Modeller& to, const House& house, const Props::Roof& roof);
 void add_golden_front(Modeller& to, const House& house);
 void add_golden_leaf(Modeller& leaf);
 
-// Builds all of them, and says in `props` which tiles are theirs and where their roofs are.
-void build_houses(PropBuilder& builder, Props& props, bool fine);
+// Builds one of them, counted from 0, and says in `props` which tiles are its own and where its roof is. False if there are not so many.
+bool build_house(PropBuilder& builder, Props& props, int number, bool fine);
 
 // The hut in the south: a mat of reed on four pillars (reed_hut.cpp). The part in its middle reaches further to the front, on two pillars of its own.
 struct Hut {

@@ -1,4 +1,4 @@
-// The pause menu: safe choices first, a summary of the run, and what each way out costs. These are functions of oMenu_Game, which has:
+// The pause menu: safe choices first, a summary of the adventure, and what each way out costs. These are functions of oMenu_Game, which has:
 //   Focus         the row, Dialog whether the question about it is open, DialogFocus the row of the question
 //   OptionsOpen   whether the options lie over it, Options is their state
 
@@ -127,7 +127,7 @@ function NovaPause_Help() {
         case NovaPauseRow.Resume: return "Return to the adventure.";
         case NovaPauseRow.Options: return "Game, display, audio and control settings.";
         case NovaPauseRow.Controls: return "Check or change your " + (input_profile_get() == "keyboard" ? "keys." : "buttons.");
-        case NovaPauseRow.StartOver: return "Begin again on floor 1 with the same hero, gear and challenges. This run ends.";
+        case NovaPauseRow.StartOver: return "Begin again on floor 1 with the same hero, gear and challenges. This adventure ends.";
         case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost();
         case NovaPauseRow.QuitDesktop: return "Close the game. " + NovaPause_WhatIsLost();
     }
@@ -137,11 +137,13 @@ function NovaPause_Help() {
 function NovaPause_IsSaved() { return is_struct(global.Users[global.UserIndex].SaveData); }
 
 function NovaPause_WhatIsLost() {
-    return NovaPause_IsSaved() ? "You can continue from your last Save Tent. What came after it is lost." : "You have not reached a Save Tent yet, so this run is lost.";
+    if (!NovaPause_IsSaved()) return "You have not reached a Save Tent yet, so this adventure is lost.";
+    if (NovaSaved_IsOnlyHere(global.UserIndex)) return "Your last save could not be written. " + (Focus == NovaPauseRow.QuitDesktop ? "It is lost when you quit." : "You can continue from it until you close the game.");
+    return "You can continue from your last Save Tent. What came after it is lost.";
 }
 
 function NovaPause_DrawQuestion() {
-    if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog("Start over?", (NovaPause_IsSaved() ? "This run ends, also what you have saved of it." : "This run ends.") + " You begin again on floor 1.", DialogFocus, "Start over");
+    if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog("Start over?", (NovaPause_IsSaved() ? "This adventure ends, together with its save." : "This adventure ends.") + " You begin again on floor 1.", DialogFocus, "Start over");
     else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? "Quit to title?" : "Quit game?", NovaPause_WhatIsLost(), DialogFocus, "Quit");
 }
 
@@ -188,6 +190,10 @@ function NovaPause_DrawRun() {
     var preset = NovaChallenges_Preset(values);
     NovaUI_Text(left, py, preset < 0 ? "Custom challenges" : NovaChallenges_Label(preset), 0.9, NovaGold);
     if (level > 0) NovaUI_Text(right, py, "Level " + string(level), 0.9, NovaGold, 1);
+    if (NovaPad_Lost() > 0) {
+        NovaPause_DrawLost(left, right, layout.help_y);
+        return;
+    }
     if (global.Cursed) {
         // What the curse does and how to get rid of it, in the place of the help
         NovaUI_Line(left, layout.help_y - 6, right - left, 0.7, #E070D0);
@@ -197,6 +203,13 @@ function NovaPause_DrawRun() {
     }
     NovaUI_Line(left, layout.help_y - 6, right - left, 0.55, NovaGold);
     NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), right - left, 0.85, NovaCream, 0, 1, 14);
+}
+
+// The controller that has gone, in the place of the help. NovaLost.gml has stopped the game for it
+function NovaPause_DrawLost(left, right, y) {
+    NovaUI_Line(left, y - 6, right - left, 0.55, NovaGold);
+    NovaPad_DrawGamepad(left + 24, y + 22, 0.3);
+    NovaUI_Text(left + 56, y + 14, "Controller lost", 1, NovaGold);
 }
 
 // The game begins a new line of these texts with a backslash

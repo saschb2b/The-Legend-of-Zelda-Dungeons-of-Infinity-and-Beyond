@@ -552,6 +552,27 @@ object oSwordSpinSpark
 
 # ---- Ours
 
+# engine/tools/firework_sounds.py makes these.
+sound Sound_NovaFirework1
+  file sounds/Sound_NovaFirework1.ogg
+  volume 0.2
+  group audiogroup_SFX
+
+sound Sound_NovaFirework2
+  file sounds/Sound_NovaFirework2.ogg
+  volume 0.2
+  group audiogroup_SFX
+
+sound Sound_NovaFirework3
+  file sounds/Sound_NovaFirework3.ogg
+  volume 0.2
+  group audiogroup_SFX
+
+sound Sound_NovaFirework_Crackle
+  file sounds/Sound_NovaFirework_Crackle.ogg
+  volume 0.3
+  group audiogroup_SFX
+
 sprite sNovaButtons
   size 128 128
   origin 0 0

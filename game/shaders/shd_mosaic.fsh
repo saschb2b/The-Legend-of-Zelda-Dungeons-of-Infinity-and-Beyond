@@ -1,4 +1,4 @@
-// Coarse blocks, wide as a part of the picture.
+// Coarse blocks, wide as a part of the picture. In hot rooms all of it goes through here, with HDR also what is brighter than white.
 
 varying vec2 v_vTexcoord;
 

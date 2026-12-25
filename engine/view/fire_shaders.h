@@ -3,13 +3,13 @@
 
 namespace beyond {
 
-// The colours of a fire from its darkest edge, at a heat of nothing, to its core at 1.
+// The colours of a fire from its darkest edge, at a heat of nothing, to its core at 1. That is the brightest thing in most rooms (brighter.h).
 constexpr const char* kBurning = R"(
 vec3 burning(float heat, vec3 colour) {
     vec3 hot = min(colour * vec3(1.8, 1.72, 1.8), vec3(1.0));
     vec3 fire = mix(colour * vec3(0.74, 0.36, 0.40), colour, smoothstep(0.06, 0.30, heat));
     fire = mix(fire, hot, smoothstep(0.30, 0.58, heat));
-    return mix(fire, mix(hot, vec3(1.0), 0.72), smoothstep(0.58, 0.90, heat));
+    return brighter(mix(fire, mix(hot, vec3(1.0), 0.72), smoothstep(0.58, 0.90, heat)), 1.62, smoothstep(0.42, 0.96, heat));
 }
 )";
 

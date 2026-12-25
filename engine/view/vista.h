@@ -90,6 +90,8 @@ public:
     void draw(const View& view);
     // Brings it to a part of what is being drawn now.
     void show(const Rectangle& to);
+    // Draws the last picture again and again for a moment, where nobody sees it, and says how long each took.
+    void time_pictures(SteadyTime& times);
 
 private:
     void fit(const Size& window, Quality quality, int scale);
@@ -102,6 +104,7 @@ private:
     void set_things();
     void look(const View& view);
     void draw_behind();
+    Colour air() const { return Heights::air(lighting_.night(), lighting_.fireworks()); }
 
     Drawing& drawing_;
     Graphics& graphics_;

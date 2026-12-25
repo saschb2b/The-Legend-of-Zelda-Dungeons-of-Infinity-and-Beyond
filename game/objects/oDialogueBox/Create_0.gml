@@ -30,6 +30,7 @@ ScriptCode = 0;
 ScriptNext = true;
 InputChoice = 0;
 InputChoices = 0;
+InputDelay = 0; //steps until an answer counts
 DialogueArray = "";
 LinesLeft = 0;
 

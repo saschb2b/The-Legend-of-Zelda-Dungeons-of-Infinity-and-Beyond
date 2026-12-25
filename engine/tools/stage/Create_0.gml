@@ -54,6 +54,7 @@ function Run(words) {
         case "safe": Safe = Number(words, 2, 1); return Safe ? "Link keeps his hearts" : "Link can be hurt";
         case "page": return ShowPage(array_length(words) > 2 ? words[2] : "");
         case "touch": return TouchPlaces();
+        case "day": return IsDay(real(words[2]), real(words[3]));
         case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
     }
     if (!instance_exists(oLink)) throw "the adventure has not begun";
@@ -82,7 +83,7 @@ function Run(words) {
         case "give": return Give(words[2], Number(words, 3, 0), Number(words, 4, 1));
         case "equip": return Equip(words[2], false);
         case "use": return Equip(words[2], true);
-        case "spawn": return Spawn(words[2], Number(words, 3, 48), Number(words, 4, 0));
+        case "spawn": return Spawn(words[2], Number(words, 3, 48), Number(words, 4, 0), array_length(words) > 6 ? words[5] : "", Number(words, 6, 0));
         case "clear": return Clear();
         case "doors": return array_length(words) > 2 ? SetDoors(real(words[2])) : ListDoors();
         case "dress": return Dress(words);
@@ -90,6 +91,12 @@ function Run(words) {
         case "keep": return Keep();
     }
     throw "unknown command";
+}
+// The next floor looks as on this day of the year, and the title at once (NovaSeasons.gml)
+function IsDay(month, day) {
+    global.NovaSeasonDay = NovaSeasons_On(month, day);
+    NovaSeasons_Apply();
+    return "snow " + string(global.NovaSnow) + ", fireworks " + string(global.NovaFireworks) + ", parcels " + string(global.Xmas);
 }
 function Number(words, index, otherwise) {
     return array_length(words) > index ? real(words[index]) : otherwise;
@@ -370,12 +377,13 @@ function Equip(word, at_once) {
     }
     throw "he has no " + word;
 }
-function Spawn(word, offset_x, offset_y) {
+function Spawn(word, offset_x, offset_y, name, value) {
     var objects = [];
     for (var i = 0; object_exists(i); i++) array_push(objects, i);
     var object = FindObject(word, objects);
-    var made = instance_create_layer(oLink.x + offset_x, oLink.y + offset_y, "Objs_" + oLink.FloorLevelStr, object,
-        {FloorLevel: oLink.FloorLevel, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1, EnemyIndex: 0, HeadIndex: 0, From: ItemFrom.Enemy});
+    var about = {FloorLevel: oLink.FloorLevel, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1, EnemyIndex: 0, HeadIndex: 0, From: ItemFrom.Enemy};
+    if (name != "") variable_struct_set(about, name, value);
+    var made = instance_create_layer(oLink.x + offset_x, oLink.y + offset_y, "Objs_" + oLink.FloorLevelStr, object, about);
     return "spawned " + object_get_name(made.object_index);
 }
 // Nobody disturbs a picture any more.
@@ -625,14 +633,17 @@ function TouchPlaces() {
 
 // One line that says what a picture of this step would show.
 function State() {
+    if (NovaBench_Runs()) return "benchmark " + string(global.NovaBench.place) + " part " + string(global.NovaBench.part) + " step " + string(global.NovaBench.time);
     if (room == Room_Menu && instance_exists(oMenu)) return MenuState();
     if (room != Room_Dungeon || !instance_exists(oLink)) return room_get_name(room);
     var text = "playing";
     if (instance_exists(oMenu_Game)) text = PauseState();
-    else if (instance_exists(oInventory)) text = "inventory page " + string(oInventory.Page) + " cell " + string(oInventory.Cell) + (oInventory.MenuEnable ? " action " + string(oInventory.MenuSelectionIndex) : "") + " in hand " + string(global.Inventory.SlotEquiped[1]);
-    else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos);
+    else if (instance_exists(oInventory)) text = BagState();
+    else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos) + (oSave.Trouble == "" ? "" : " " + oSave.Trouble);
     else if (instance_exists(oMap)) text = "map";
-    else if (instance_exists(oDialogueBox)) text = "dialogue";
+    else if (instance_exists(oDialogueBox)) text = "dialogue" + (oDialogueBox.Status == DialogueBoxStatus.Input ? " asks " + string(oDialogueBox.InputChoice) + " below " + string(MessageLines()) : "") + MessageButtons();
+    else if (instance_exists(oLinkDeath) && oLinkDeath.ShowMenu) text = "over row " + string(oLinkDeath.Selector_Index);
+    else if (instance_exists(oChessBoard)) text = ChessState();
     var items = global.Inventory.ItemData;
     var facings = ["?", "up", "down", "left", "right"];
     text += "; floor " + string(global.Level.Index) + " room " + string(global.CurrentRoomIndex) + " of " + string(global.Level.RoomCount)
@@ -653,15 +664,45 @@ function Hints() {
     if (oRender.PromptBox != undefined) array_push(seen, string_lower(oRender.NovaContext.label));
     return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";";
 }
+// With all that one can do with the chosen thing
+function BagState() {
+    var offers = "";
+    with (oInventory) {
+        var actions = NovaInventory_Actions();
+        for (var i = 0; i < MenuItems; i++) if (actions[i]) offers += " " + ["equip", "use", "drop", "info"][i];
+    }
+    return "inventory page " + string(oInventory.Page) + " cell " + string(oInventory.Cell) + (oInventory.DB_Started ? " info" : "") + (oInventory.MenuEnable ? " action " + string(oInventory.MenuSelectionIndex) : "")
+        + " in hand " + string(global.Inventory.SlotEquiped[1]) + " offers" + offers;
+}
+// The buttons in the words of an open message, as one sees them: a key's name, or the number of a picture
+// So many lines stand on the page of the message that one sees
+function MessageLines() {
+    var lines = oDialogueBox.DialogueArray, first = -oDialogueBox.SurfaceY div 16, count = 0;
+    for (var i = first; i < min(first + 3, array_length(lines)); i++) if (lines[i] != "") count++;
+    return count;
+}
+function MessageButtons() {
+    var rows = NovaHD_On() ? oRender.Message.rows : [], text = "";
+    for (var i = 0; i < array_length(rows); i++) {
+        for (var j = 0; j < array_length(rows[i].runs); j++) if (rows[i].runs[j].binding != undefined) text += " with " + NovaUI_GlyphKey(rows[i].runs[j].binding);
+    }
+    return text;
+}
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
-        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "");
+        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + global.NovaBenchTold.notice : "")
+        + " as " + global.Users[global.UserIndex].Name;
 }
 function StatisticsState(page) { return "statistics " + (page.open ? "list " + string(page.page) : "row " + string(page.focus)); }
+// The board as chess players write it: a square is a letter and a number
+function ChessState() {
+    static square = function(place) { return array_length(place) == 2 && place[0] >= 0 ? string_char_at("abcdefgh", place[0] + 1) + string(place[1] + 1) : "none"; };
+    return "chess on " + square([oChessBoard.SelectionX, 7 - oChessBoard.SelectionY]) + " holds " + square(oChessBoard.piece_selected) + " moved " + square(oChessBoard.FromSquare) + "-" + square(oChessBoard.ToSquare);
+}
 function PauseState() {
     if (oMenu_Game.OptionsOpen) return "pause " + OptionsState(oMenu_Game.Options);
     return "pause row " + string(oMenu_Game.Focus) + (oMenu_Game.Dialog ? " asks row " + string(oMenu_Game.DialogFocus) : "");

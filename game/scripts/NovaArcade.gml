@@ -1,4 +1,36 @@
-// The claw machine and the slot machine with our buttons: A plays, B leaves at any time. The games themselves are the author's.
+// The machines with our buttons: A plays, B leaves and never costs anything. The games themselves are the author's.
+//
+//   between two games   A plays the next one, B leaves, X changes the bet or puts in one more rupee
+//   a running game      A does what there is to do. Whoever still knows the author's buttons can jump and shoot with B, so there only SELECT leaves
+//   cards on the table  A holds one, X takes new ones for the others, B does nothing
+
+// ---- All machines with a screen, functions of oArcades
+
+function NovaArcade_Rests() { return State == ArcadeState.AttractScreen || (State == ArcadeState.GameOver && NovaRest >= NovaWait); }
+function NovaArcade_Plays() { return NovaArcade_Rests() && input_check_pressed(NovaVerb_Confirm); }
+function NovaArcade_Leaves() {
+    if (!NovaArcade_Rests() || !NovaBackPressed()) return false;
+    input_clear_momentary(true);
+    return true;
+}
+
+// To jump and to shoot in a running game
+function NovaArcade_Acts() { return input_check_pressed(NovaVerb_Confirm) || input_check_pressed("sword"); }
+
+// What a round costs, and the round. Of Mothula's Money and of Video Poker
+function NovaBet_Step() {
+    if (!GameReady || (State != ArcadeState.AttractScreen && State != ArcadeState.GameOver)) return;
+
+    var change = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous") + input_check_pressed("item");
+    if (change != 0) {
+        Bet = (Bet + change + 5) mod 5;
+        audio_play_sound(Sound_Poker_Blip, 1, false);
+    }
+    if (input_check_pressed(NovaVerb_Confirm)) {
+        if (global.Inventory.ItemData[ItemClass.Rupee].Amount > Bet) State = ArcadeState.GameStartInit;
+        else audio_play_sound_stopall(Sound_Error);
+    }
+}
 
 // ---- Claw machine, functions of oClawMachine
 
@@ -59,21 +91,8 @@ function NovaClaw_DrawWindow(layout) {
 function NovaSlot_Step() {
     if (State == ArcadeState.UnUsed || State == ArcadeState.Unload) return;
 
-    if (NovaBackPressed()) {
-        NovaSlot_Close();
-        return;
-    }
-    if (!GameReady || (State != ArcadeState.AttractScreen && State != ArcadeState.GameOver)) return;
-
-    var change = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
-    if (change != 0) {
-        Bet = (Bet + change + 5) mod 5;
-        audio_play_sound(Sound_Poker_Blip, 1, false);
-    }
-    if (input_check_pressed(NovaVerb_Confirm)) {
-        if (global.Inventory.ItemData[ItemClass.Rupee].Amount > Bet) State = ArcadeState.GameStartInit;
-        else audio_play_sound_stopall(Sound_Error);
-    }
+    if (NovaBackPressed()) NovaSlot_Close(); // also while it spins
+    else NovaBet_Step();
 }
 
 // Pays what the running game has won, once
@@ -162,23 +181,14 @@ function NovaArcade_DrawFrame(layout) {
 
 function NovaArcade_Prompts(layout) {
     if (instance_exists(oDialogueBox)) return;
-    if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need(["action", "sword", "item", "inventory", "menu_access"]); // STATUS shows nothing there
-    var close = {binding: NovaBinding(NovaVerb_Back), label: "CLOSE"};
+    if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back, "item", "inventory", "menu_access"]); // STATUS shows nothing there
     var prompts = [];
-    with (oArcade_Mothula) {
-        if (State == ArcadeState.UnUsed) continue;
-        if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
-            array_push(prompts, {binding: NovaPage_Binding("nova_bag_next"), label: "BET"});
-            array_push(prompts, {binding: NovaBinding(NovaVerb_Confirm), label: "SPIN"});
-        }
-        array_push(prompts, close);
-    }
     with (oClawMachine) {
         if (State == ClawMachineState.Reset) continue;
-        if (State == ClawMachineState.MoveClaw && ClawX > 6) array_push(prompts, {binding: NovaBinding(NovaVerb_Confirm), label: "GRAB"});
-        array_push(prompts, close);
+        if (State == ClawMachineState.MoveClaw && ClawX > 6) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, "GRAB");
+        NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
     }
-    if (NovaHD_On()) NovaArcade_AddPrompts(prompts);
+    with (oArcades) NovaArcade_AddPrompts(prompts);
     if (array_length(prompts) == 0) return;
     if (NovaHD_On()) {
         NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
@@ -191,31 +201,37 @@ function NovaArcade_Prompts(layout) {
     for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
 }
 
-// The other machines never say it, and one leaves them by walking away
+function NovaArcade_AddPrompt(prompts, verb, label) { array_push(prompts, {binding: NovaBinding(verb), label: label}); }
+
+// A function of oArcades
 function NovaArcade_AddPrompts(prompts) {
-    var sword = NovaBinding("sword");
-    var leave = {binding: NovaDirectionBinding("down"), label: "LEAVE"};
-    with (oArcade_Poker) {
-        if (State == ArcadeState.GameStarted && GameState == PokerState.Hold) {
-            array_push(prompts, {binding: NovaBinding("action"), label: "HOLD"});
-            if (GameReady) array_push(prompts, {binding: sword, label: "DEAL"});
-        } else if (GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver)) {
-            array_push(prompts, {binding: NovaBinding("item"), label: "BET"}, {binding: sword, label: "DEAL"}, leave);
-        }
+    var plays = State == ArcadeState.GameStarted;
+    var rests = NovaArcade_Rests();
+    switch (object_index) {
+        case oArcade_Mothula:
+        case oArcade_Poker:
+            if (rests && GameReady) {
+                NovaArcade_AddPrompt(prompts, "item", "BET");
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Poker ? "DEAL" : "SPIN");
+            }
+            if (object_index == oArcade_Poker && plays && GameState == PokerState.Hold) {
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, "HOLD");
+                if (GameReady) NovaArcade_AddPrompt(prompts, "item", "DRAW");
+            }
+            break;
+
+        case oArcade_Pitfall:
+        case oArcade_Zerberk:
+            if (plays) {
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Pitfall ? "JUMP" : "SHOOT");
+                NovaArcade_AddPrompt(prompts, "menu_access", "QUIT");
+            } else if (rests) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == ArcadeState.GameOver ? "AGAIN" : (Credits > 0 ? "START" : "INSERT"));
+            if (object_index == oArcade_Zerberk) with (oZerberk_MiniArcade_Game) { // the little machine in one of its rooms
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == MiniArcadeState.Start ? "SHOOT" : (State == MiniArcadeState.GameOver ? "AGAIN" : "START"));
+                if (State == MiniArcadeState.Start) NovaArcade_AddPrompt(prompts, "menu_access", "QUIT");
+                else NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
+            }
+            break;
     }
-    with (oArcade) {
-        var jumps = object_index == oArcade_Pitfall;
-        switch (State) {
-            case ArcadeState.AttractScreen:
-                array_push(prompts, Credits > 0 ? {binding: NovaBinding("inventory"), label: "START"} : {binding: sword, label: "INSERT"}, leave);
-                break;
-            case ArcadeState.GameStarted:
-                array_push(prompts, {binding: sword, label: jumps ? "JUMP" : "SHOOT"}, {binding: NovaBinding("menu_access"), label: "QUIT"});
-                break;
-            case ArcadeState.GameOver:
-                if (!jumps) array_push(prompts, {binding: sword, label: "AGAIN"});
-                array_push(prompts, leave);
-                break;
-        }
-    }
+    if (rests || (plays && object_index == oArcade_Mothula)) NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
 }

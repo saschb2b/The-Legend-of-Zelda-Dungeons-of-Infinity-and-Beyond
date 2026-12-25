@@ -10,8 +10,8 @@ namespace beyond {
 
 class Planter {
 public:
-    // For a room that begins at this row and is so high.
-    Planter(double top, double height);
+    // For a room that begins at this row and is so high. Where it `snows` only what is high enough looks out: dry blades, and large stones.
+    Planter(double top, double height, bool snows = false);
 
     // From now on things are planted in this layer, on ground of this height. `mirrored` says that puddles are close by.
     void go_to(Meadow::Layer layer, double z, bool mirrored = false);
@@ -43,10 +43,12 @@ public:
 
 private:
     double hue_at(double x, double y) const;
+    static bool looks_out(const MeadowCard& card);  // of the snow
 
     const SoftNoise broad_;
     const double top_;
     const int rows_;
+    const bool snows_;
     struct Placed {
         int slot;  // the row, counted through all layers
         MeadowCard card;

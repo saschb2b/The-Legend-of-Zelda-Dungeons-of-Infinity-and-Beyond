@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "system/controllers.h"
+#include "system/hdr_display.h"
 #include "system/touch_controls.h"
 
 namespace beyond {
@@ -38,6 +39,7 @@ struct Options {
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
+    HdrChoice hdr;                     // what the player has chosen before
     bool seeded = false;
     uint32_t seed = 0;                 // only if seeded
     int64_t steps = -1;                // -1 to go on until the player ends the program
@@ -46,6 +48,8 @@ struct Options {
     std::vector<ScriptedPress> input;
     ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input
     bool is_small_controller = false;  // with neither sticks nor lower shoulders
+    std::vector<ScriptedPress> second;  // on another controller, one for the Xbox. Empty without one
+    std::vector<ScriptedPress> keys;
     bool touched = false;              // whether there is --touch
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
@@ -54,12 +58,14 @@ struct Options {
     std::vector<int64_t> shots;
     std::string shots_to = ".";
     bool kinds = false;                // of every one of these another picture, which says what everything on it is
+    int hdr_white = 0, hdr_brightest = 0;  // candelas of a display with HDR for which the pictures are drawn, whatever is there. 0 for the one that is there
     int pixels = 0;                    // that the smallest quality of the HD-2D view has in a row for one of the game. 0 to leave that to the view
     Film film;
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;
     bool impatient = false;            // the HD-2D view shows nothing for longer than the game does (view/linger.h)
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
+    bool benchmark = false;            // only the journey that shows how fast the game runs here (library/journey.h)
     bool help = false, version = false;  // only wants to know the options, or the number
 
     // Whether every run has to give the same result: then the time is the number of steps, and pictures come after as many as asked for.

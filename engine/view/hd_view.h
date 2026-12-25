@@ -24,6 +24,7 @@
 #include "view/shader_set.h"
 #include "view/staging.h"
 #include "view/stairwell.h"
+#include "view/steady_time.h"
 #include "view/things.h"
 #include "view/workshop.h"
 #include "world/picture.h"
@@ -54,7 +55,9 @@ public:
     std::string looks() const;   // "High, automatic"
     std::string report() const;  // what the last pictures were drawn with, for --time and the log
     Quality quality() const { return quality_; }         // of the present picture, if it is on,
-    const Size& size() const { return fitting_.scene; }  // and the pixels of its scene
+    const Size& size() const { return fitting_.scene; }  // the pixels of its scene,
+    int scale() const { return scale_; }                 // so many in a row for one of the game,
+    int window_scale() const { return window_scale_; }   // and as many as the window could show
     // Whether the rooms are in the dark, as between two floors. Nobody sees what happens there, or how long it takes.
     bool is_black() const { return on_ && staging_.stage().is_black(); }
     // Whether the scene has one pixel for each of the game (fitting.h), and its size, if that is not the one of the last question.
@@ -69,6 +72,9 @@ public:
     void show_kinds(bool on);
     // Where rooms get ready ahead. It wants to know how long the program is busy with each picture.
     Workshop& workshop() { return workshop_; }
+    // What has come over the forest of the fireworks since the last question (fireworks.h), by the clock of the title's place or by the own one.
+    bool hear(int64_t time, Fireworks::Sound& sound) { return ear_.hear(time, sound); }
+    bool hear(Fireworks::Sound& sound) { return on_ && lighting_.has_fireworks() && ear_.hear(time_, sound, !lighting_.rain()); }
     // For how long the program has to draw pictures without a step of the game.
     Linger& linger() { return staging_.linger; }
     const Linger& linger() const { return staging_.linger; }
@@ -80,12 +86,15 @@ public:
         const Scene& scene;
     };
     Parts parts() const { return {stands_, rooms_, lighting_, scene_}; }
+    // Somebody wants to know how long a picture takes: the next one is drawn again and again for a moment, and all of these times go there. Nobody may be
+    // looking.
+    void time_next(SteadyTime& times) { asked_ = &times; }
     // So many seconds the last picture took longer to see how long one takes, for the log.
     double take_measuring() { return std::exchange(measuring_, 0); }
 
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
-    // For this picture: a page covers the rooms. So where nothing moves more of them can get ready.
-    void rest() { is_covered_ = true; }
+    // For this picture: a page covers the rooms, or nobody sees it at all. So where nothing moves more of them can get ready.
+    void rest(bool is_dark) { covered_ = is_dark ? Workshop::Sight::kNothing : Workshop::Sight::kPage; }
     // Where the picture shows a point of the floor.
     TiltedCamera::Point point(double x, double y) const;
     // How a flat picture beside a point of the room has to be scaled and then moved to appear where this view shows that point.
@@ -94,7 +103,8 @@ public:
     Matrix shift(double x, double y) const;
     // Where the player's picture, moved like that, shows a point of the room.
     TiltedCamera::Point beside(double x, double y) const;
-    // Gives a new surface for the finished picture as many pixels as that has in the window. It would get them anyway before the next picture.
+    // Gives a new surface for the finished picture as many pixels as that has in the window, and room for light that is brighter than white if that has
+    // some. It would get them anyway before the next picture.
     void fit(int surface);
     // Around something that covers the whole picture. It lies over the finished one, so that it keeps the colour the game gave it.
     void cover();
@@ -129,7 +139,7 @@ private:
     void draw_picture();
     void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to);
     void play_games();
-    void draw_timed();
+    double draw_timed();
     struct Step {
         Quality quality = Quality::kSmallest;
         int scale = 0;                  // pixels for one of the game that there is time for
@@ -178,9 +188,11 @@ private:
     int64_t last_ = 0;                  // the view's clock at the last picture (Staging::now),
     int passed_ = 1;                    // and how far it went on since then (passed.h)
     int64_t time_ = 0;                  // of all that moves by itself, in steps
+    Fireworks::Ear ear_;                // for one part of that
     int untimed_ = 0;                   // pictures since the last one that was timed
-    bool is_covered_ = false;           // a page lies over the next one,
-    bool sees_page_ = false;            // and over this one
+    SteadyTime* asked_ = nullptr;       // whoever wants to know what this one takes
+    Workshop::Sight covered_ = Workshop::Sight::kRooms;  // what lies over the next one,
+    Workshop::Sight sight_ = Workshop::Sight::kRooms;    // and over this one
     Stopwatch watch_;
     double last_picture_ = 0;           // when it was drawn, in seconds
     double measuring_ = 0;

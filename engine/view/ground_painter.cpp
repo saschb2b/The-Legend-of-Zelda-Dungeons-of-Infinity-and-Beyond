@@ -13,6 +13,7 @@ namespace beyond {
 GroundPainter::GroundPainter(GroundPlan ground, const Grit& grit, int fine, bool is_lit)
     : ground_(std::move(ground)), grit_(grit), fine_(fine), texels_(ground_.width() * fine), is_lit_(is_lit), fields_(ground_, fine) {
     if (ground_.kinds[GroundStyle::kArcade].is_there) carpet_ = std::make_unique<ArcadeCarpet>(fine);
+    if (!ground_.snow.empty()) snow_ = std::make_unique<GroundSnow>(ground_, fine);
     parts_.push_back({0, ground_.height()});
     // The skin alone shows how such a floor moves. In the lighter qualities the picture does.
     for (int kind = 0; kind < GroundStyle::kKinds; kind++) has_belts_ = has_belts_ || (!is_lit && ground_.kinds[static_cast<size_t>(kind)].is_there && style_of(kind).moves);
@@ -171,6 +172,7 @@ void GroundPainter::paint_line(int line) {
         looks_->read(line, line + 1);
         for (int y = line * fine_; y < (line + 1) * fine_; y++) {
             fields_.find_row(y, begin, end);
+            if (snow_) snow_->find_row(y, begin, end);
             find_pieces(y);
             paint_row(y);
         }
@@ -228,6 +230,7 @@ void GroundPainter::paint_row(int y) {
                 const Touched& touched = touched_[static_cast<size_t>(x)];
                 if (touched.piece >= 0) lay_piece(pieces_[static_cast<size_t>(touched.piece)], touched.at, here, texel);
             }
+            if (snow_) snow_->lay(here, texel);
             const float red = unit(texel.red), green = unit(texel.green), blue = unit(texel.blue);
             sum[0] += red * part, sum[1] += green * part, sum[2] += blue * part;
             bright[x] = static_cast<uint16_t>((0.30f * red + 0.59f * green + 0.11f * blue) * 65535);
@@ -238,8 +241,8 @@ void GroundPainter::paint_row(int y) {
             uint8_t* const to = skin + x * 4;
             // relief_shaders.h reads them. The middle means nothing: it is where other skins say from where the picture is read.
             // What is loose or soft is dull.
-            const float loose = style.keeps > 0 ? style.keeps * (1 - soft_step(0.10f, 0.25f, texel.gloss)) : 0;
-            to[0] = byte(style.moves ? 0.1f * style.moves - 0.04f : loose > style.keeps / 2 ? 0.6f - 0.14f * loose : 0.6f + 0.4f * unit(texel.gloss));
+            const float keeps = texel.soft > 0.5f ? GroundSnow::kKeeps : style.keeps, loose = keeps > 0 ? keeps * (1 - soft_step(0.10f, 0.25f, texel.gloss)) : 0;
+            to[0] = byte(style.moves ? 0.1f * style.moves - 0.04f : loose > keeps / 2 ? 0.6f - 0.14f * loose : 0.6f + 0.4f * unit(texel.gloss));
             to[1] = byte(texel.glow > 0 ? 0.48f - 0.44f * std::min(texel.glow, 1.0f) : 0.6f + 0.4f * unit(texel.metal));
             // skin_shaders.h turns the difference between two texels into a slope.
             to[2] = byte(0.5f + texel.high * high);

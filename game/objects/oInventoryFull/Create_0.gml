@@ -10,4 +10,6 @@ Y = oLink.y - Y_Offset;
 
 MaxedOut = false;
 CanConsume = false;
-Pickup = false;
+CanPickup = false;
+
+Stays = 0; //steps without a thing under Link

@@ -107,7 +107,9 @@ function NovaPicture_Draw() {
     }
 
     // The strip comes after the CRT shader, in pixels of its own size
-    var strip = instance_exists(oHUD) && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show;
+    // A journey through the game to see how fast it runs shows none of what is said about it
+    var is_told = !NovaBench_Runs();
+    var strip = instance_exists(oHUD) && is_told && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show;
     if (strip && !NovaHD_On()) {
         if (surface_exists(NovaHUD) && surface_get_width(NovaHUD) != layout.width) surface_free(NovaHUD);
         if (!surface_exists(NovaHUD)) NovaHUD = surface_create(layout.width, 64);
@@ -127,10 +129,10 @@ function NovaPicture_Draw() {
         var things = !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap) && !NovaPicture_RoomGoes();
         NovaPrices_Draw(layout, !global.ArcadeVP_Show && things);
         NovaPassing_Draw(layout, strip && !ends && !travel && !modal && !NovaStatusCovers());
-        NovaSides_Draw(layout, status && !ends, !modal && !global.ArcadeVP_Show);
+        NovaSides_Draw(layout, status && !ends, is_told && !modal && !global.ArcadeVP_Show);
         NovaStatus_Draw(layout, strip && !ends);
-        NovaPlace_Draw(layout, menu);
-        NovaAlert_Draw(layout, !menu && !global.ArcadeVP_Show);
+        if (is_told) NovaPlace_Draw(layout, menu);
+        NovaAlert_Draw(layout, !menu && !global.ArcadeVP_Show && is_told);
         NovaOver_Draw(layout);
         NovaEnd_Draw(layout);
         NovaClaw_DrawWindow(layout);
@@ -142,8 +144,11 @@ function NovaPicture_Draw() {
     // Hints at the size of the screen, so that their letters stay readable
     if (instance_exists(oInventory) && !NovaHD_On() && (!instance_exists(oDialogueBox) || NovaInventory_Info())) with (oInventory) NovaInventory_Prompts(layout);
     with (oMap) if (HD) NovaMap_DrawOver();
-    if (instance_exists(oMap) && !oMap.HD && !oMap.Close) NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
-    var prompts = instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaStatusCovers() && !ends;
+    if (instance_exists(oMap) && !oMap.HD && !oMap.Close) {
+        NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
+        if (oMap.Alpha >= 1 && NovaTap_Take(0, 0, screen_w, screen_h) >= 0) NovaTap_Press(NovaVerb_Back); // anywhere, like NovaMap_DrawOver
+    }
+    var prompts = instance_exists(oHUD) && is_told && !modal && !global.ArcadeVP_Show && !NovaStatusCovers() && !ends;
     if (prompts && NovaHD_On()) NovaPrompt_Draw(layout);
     else if (prompts) {
         // A touch screen has a button with that word, and many handhelds have none for it
@@ -161,6 +166,7 @@ function NovaPicture_Draw() {
     with (oMenu_Game) NovaPause_DrawOver();
     // The game is saved as soon as there is the page, but that waits for the night in the tent
     var night = NovaHD_Lingers() && instance_exists(oSave);
+    with (oSave) NovaSaved_Look();
     if (NovaHD_On()) with (oSaveTent) if (alarm[0] > 0 || night) NovaSaved_DrawSaving(layout, max(alarm[0], 0));
     if (!night) with (oSave) NovaSaved_DrawOver();
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);

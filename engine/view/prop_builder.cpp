@@ -14,10 +14,12 @@
 #include "view/furniture.h"
 #include "view/houses.h"
 #include "view/jails.h"
+#include "view/lanterns.h"
 #include "view/models.h"
 #include "view/palisades.h"
 #include "view/pieces.h"
 #include "view/rampart.h"
+#include "view/snowman.h"
 #include "view/tracks.h"
 #include "view/valley.h"
 #include "view/village_models.h"
@@ -29,6 +31,7 @@ namespace {
 constexpr int kEdge = 3;      // tiles that are shown once more, mirrored, past both sides of the room
 constexpr int kTallest = 16;  // tiles
 static_assert(Meadow::kRow == Props::kRow);
+constexpr int kAtOnce = 16;   // rows of tiles in one step: some rooms are full of things
 constexpr int kLater = static_cast<int>(Meadow::kInFront / Meadow::kRow);  // so many rows after other scenery comes what grows
 
 // The piece that the uppermost tile of a cell begins, counted from 1, if that has a body of its own. 0: none
@@ -40,55 +43,89 @@ int find_piece_before(int tile) {
     return 0;
 }
 
+template <void (*kBuild)(PropBuilder&, Props&, bool)>
+bool build_at_once(PropBuilder& builder, Props& props, int, bool fine) { return kBuild(builder, props, fine), false; }
+
+// Whether coarse snow would find no place on it, as on the end of a stake
+bool is_thin(const std::vector<Corner>& corners) {
+    constexpr float kThin = 8;
+    const auto [left, right] = std::minmax_element(corners.begin(), corners.end(), [](const Corner& one, const Corner& other) { return one.x < other.x; });
+    const auto [back, front] = std::minmax_element(corners.begin(), corners.end(), [](const Corner& one, const Corner& other) { return one.y < other.y; });
+    return std::min(right->x - left->x, front->y - back->y) < kThin;
+}
+
 }  // namespace
 
 bool PropBuilder::step() {
-    // Each of them looks for its own kind of scenery in the whole room.
-    constexpr void (*kBuilders[])(PropBuilder&, Props&, bool) = {build_houses, build_huts, build_palisades, build_bridges, build_tracks, build_coal_pits};
-    constexpr void (PropBuilder::*kParts[])() = {&PropBuilder::find_trees, &PropBuilder::add_pieces, &PropBuilder::add_jails, &PropBuilder::add_upons, &PropBuilder::add_counters, &PropBuilder::add_rampart};
+    // Each of them looks for its own kind of scenery in the whole room. Of some there is so much that they build one part after the other, until none is left.
+    constexpr bool (*kBuilders[])(PropBuilder&, Props&, int, bool) = {build_house, build_at_once<build_huts>, build_at_once<build_palisades>, build_bridges, build_at_once<build_tracks>,
+                                                                             build_at_once<build_coal_pits>};
+    constexpr bool (PropBuilder::*kParts[])(int) = {&PropBuilder::at_once<&PropBuilder::find_trees>, &PropBuilder::add_pieces, &PropBuilder::at_once<&PropBuilder::add_jails>,
+        &PropBuilder::at_once<&PropBuilder::add_upons>, &PropBuilder::at_once<&PropBuilder::add_counters>, &PropBuilder::at_once<&PropBuilder::add_rampart>, &PropBuilder::at_once<&PropBuilder::add_season>};
     constexpr int kFirst = static_cast<int>(std::size(kBuilders)), kAll = kFirst + static_cast<int>(std::size(kParts));
     if (next_tree_ < standing_.size()) {
         add_next_tree();
         return true;
     }
-    const int stage = stage_++;
-    if (stage < kFirst) kBuilders[stage](*this, props_, leaves_);
-    else if (stage < kAll) (this->*kParts[stage - kFirst])();
-    else if (stage < kAll + Props::kPlanes) add_plane(stage - kAll);
+    const int stage = stage_, part = part_++;
+    bool goes_on = false;
+    if (stage < kFirst) goes_on = kBuilders[stage](*this, props_, part, leaves_);
+    else if (stage < kAll) goes_on = (this->*kParts[stage - kFirst])(part);
+    else if (stage < kAll + Props::kPlanes) goes_on = add_plane(stage - kAll, part);
+    if (!goes_on) stage_++, part_ = 0;
     return stage < kAll + Props::kPlanes;
 }
 
 // After all pieces: those that stand before a counter look for its tiles.
 void PropBuilder::add_counters() { build_counters(*this, props_, leaves_); }
 
+// The room of the square has them.
+void PropBuilder::add_season() {
+    build_snowman(*this, props_, leaves_);
+    hang_lanterns(*this, props_, leaves_);
+}
+
 void PropBuilder::add_rampart() {
     if (Rampart::is_there(props_)) Rampart(*this, props_, leaves_).build();
 }
 
-void PropBuilder::add_plane(int plane) {
-    for (int row = 0; row < props_.height; row++) {
+bool PropBuilder::add_plane(int plane, int part) {
+    const int till = std::min((part + 1) * kAtOnce, props_.height);
+    for (int row = part * kAtOnce; row < till; row++) {
         for (int column = 0; column < props_.width; column++) {
             const PropCell& cell = props_.cell(plane, column, row);
             if (cell.prop.shape == Prop::kFlat || cell.whole || cell.inside) continue;
             // Of a house only the leaves on its roof grow tile by tile.
             if (cell.house && !is_leafy(plane, column, row)) continue;
             add_tile(plane, column, row);
-            // The tilted camera sees a little past both sides of the room.
-            if (column >= kEdge && column < props_.width - kEdge) continue;
+            if (!is_at_edge(column, 1)) continue;
             copies_ = true;
-            mirror_ = column < kEdge ? props_.x : props_.x + props_.width * kTile;
             add_tile(plane, column, row);
             copies_ = false;
         }
     }
+    return till < props_.height;
+}
+
+// The tilted camera sees a little past both sides of the room. What stands there is shown a second time behind them, unless another room is.
+bool PropBuilder::is_at_edge(int column, int columns) {
+    const bool right = column >= kEdge;
+    if (right && column + columns <= props_.width - kEdge) return false;
+    mirror_ = right ? props_.x + props_.width * kTile : props_.x;
+    return !props_.adjoins[right];
 }
 
 int PropBuilder::row_of(double y) const { return static_cast<int>(std::ceil((y - props_.y) / kTile)); }
 
 void PropBuilder::add(const Order& order, const Corner (&corners)[4]) { keep(order, corners, 4); }
 
-void PropBuilder::add_body(const Order& order, const std::vector<Corner>& corners) {
-    if (!corners.empty()) keep(order, corners.data(), corners.size());
+void PropBuilder::add_body(const Order& order, const std::vector<Corner>& corners, SnowCap cap) {
+    if (corners.empty()) return;
+    if (!props_.snows || order.turn == kRoofTurn) return keep(order, corners.data(), corners.size());
+    std::vector<Corner> snowy = corners;
+    if (!leaves_ && !is_thin(corners)) cap.cell *= 2;
+    cover_with_snow(snowy, cap);
+    keep(order, snowy.data(), snowy.size());
 }
 
 void PropBuilder::keep(const Order& order, const Corner* corners, size_t count) {
@@ -228,19 +265,20 @@ void PropBuilder::add_faces(const SolidFaces& faces, const Order& order) {
     add_body(order, faces.corners);
 }
 
-void PropBuilder::add_pieces() {
-    for (int plane = 0; plane < Props::kOver; plane++) {
-        for (int row = 0; row < props_.height; row++) {
-            for (int column = 0; column < props_.width; column++) {
-                for (const int on : {static_cast<int>(Props::kOver), plane}) {
-                    const PropCell& cell = props_.cell(on, column, row);
-                    if (cell.whole) continue;
-                    const int number = cell.prop.piece ? (cell.prop.at ? 0 : cell.prop.piece) : cell.taken ? 0 : find_piece_before(cell.decor);
-                    if (number && find_whole(plane, column, row, number)) add_piece(plane, column, row, number);
-                }
+bool PropBuilder::add_pieces(int part) {
+    const int all = Props::kOver * props_.height, till = std::min((part + 1) * kAtOnce, all);
+    for (int at = part * kAtOnce; at < till; at++) {
+        const int plane = at / props_.height, row = at % props_.height;
+        for (int column = 0; column < props_.width; column++) {
+            for (const int on : {static_cast<int>(Props::kOver), plane}) {
+                const PropCell& cell = props_.cell(on, column, row);
+                if (cell.whole) continue;
+                const int number = cell.prop.piece ? (cell.prop.at ? 0 : cell.prop.piece) : cell.taken ? 0 : find_piece_before(cell.decor);
+                if (number && find_whole(plane, column, row, number)) add_piece(plane, column, row, number);
             }
         }
     }
+    return till < all;
 }
 
 // Whether a tile belongs to something with a body of its own of which too little is there to build it: the level has half a kerb here and there.
@@ -276,15 +314,31 @@ void PropBuilder::mark_piece(int plane, int column, int row, int number) {
     }
 }
 
+// A body without a foot. One that is shown once more past the edge lies outside of the room.
+void PropBuilder::add_beam(const std::vector<Corner>& corners) {
+    if (corners.empty() || copies_) return;
+    Props::Beam beam{corners[0].x, corners[0].y, corners[0].x, corners[0].y, corners[0].z};
+    for (const Corner& corner : corners) {
+        beam.left = std::min(beam.left, corner.x), beam.right = std::max(beam.right, corner.x);
+        beam.back = std::min(beam.back, corner.y), beam.front = std::max(beam.front, corner.y);
+        beam.low = std::min(beam.low, corner.z);
+    }
+    props_.beams.push_back(beam);
+}
+
 void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored) {
     const double top = y - (piece.height + piece.under) * kTile, wide = piece.width * kTile;
     const auto place = [&](double across) { return x + (mirrored ? wide - across : across); };
     std::vector<Corner> corners;
     Modeller to(space_on_floor(x, top, z, 0, 0), leaves_, corners);
-    body.model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
+    const VillageModel model = props_.snows && body.frozen ? body.frozen : body.model;
+    model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
     if (mirrored) turn(x + wide / 2, corners);
-    add_body(order, corners);
+    SnowCap cap;
+    if (body.seat) cap.much = [&](const Vector& at) { return std::clamp((std::fabs(at.x - place(body.x)) + 0.9 * std::sin(at.y * 1.1 + at.x * 0.3) - 6.8) / 1.6, 0.0, 1.0); };
+    add_body(order, corners, cap);
     if (body.wide > 0) add_foot(order.row, place(body.x), top + body.y, z, body.wide, body.deep, 200, body.round);
+    else add_beam(corners);
     if (Weathercock::is_drawn_at(piece.left, piece.top) && z < 0 && !mirrored && !copies_) props_.pole = {x + Weathercock::kPole.x, top + Weathercock::kPole.y, true};
     const Hearth* const hearth = copies_ ? nullptr : find_hearth(piece.left, piece.top);
     if (hearth) props_.fires.push_back({place(hearth->x), top + hearth->y, z + hearth->z, order.y, z < 0, hearth->kind});
@@ -300,12 +354,11 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
     const double x = props_.x + column * kTile, y = props_.y + foot * kTile, z = low ? kLowerFloor : 0;
     // What lies on others comes after them.
     const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, y, piece.under ? 1.0 : 0.0};
-    const bool at_edge = column < kEdge || column + piece.width > props_.width - kEdge, mirrored = is_mirrored(plane, column, row, number);
+    const bool at_edge = is_at_edge(column, piece.width), mirrored = is_mirrored(plane, column, row, number);
     if (const VillageBody* const body = find_village_body(piece.left, piece.top)) {
         add_village_body(*body, piece, order, x, y, z, mirrored);
         if (!at_edge) return;
         copies_ = true;
-        mirror_ = column < kEdge ? props_.x : props_.x + props_.width * kTile;
         add_village_body(*body, piece, order, x, y, z, mirrored);
         copies_ = false;
         return;
@@ -334,7 +387,6 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
     add_faces(faces, order);
     if (!at_edge) return;
     copies_ = true;
-    mirror_ = column < kEdge ? props_.x : props_.x + props_.width * kTile;
     add_faces(faces, order);
     copies_ = false;
 }
@@ -431,6 +483,7 @@ void PropBuilder::plant_tree(const Tree& tree, const PlantSight& sight, double s
     auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant && one.size == size && one.is_low == sight.is_low(); });
     if (grown == trees_.end()) {
         Tree own = tree;
+        own.snows = props_.snows;
         for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
         grown = trees_.insert(grown, {&tree, variant, size, sight.is_low(), leaves_ ? grow_tree(own, variant, sight) : grow_net(own, variant, sight, size)});
     }
@@ -454,8 +507,8 @@ void PropBuilder::plant_tree(const Tree& tree, const PlantSight& sight, double s
     add(x, turned);
     // Past the room's edge its picture goes on in a mirror.
     const int columns = static_cast<int>(wide) / kTile;
-    if (column < kEdge) add(2 * props_.x - x - wide, !turned);
-    if (column + columns > props_.width - kEdge) add(2 * (props_.x + props_.width * kTile) - x - wide, !turned);
+    if (column < kEdge && !props_.adjoins[0]) add(2 * props_.x - x - wide, !turned);
+    if (column + columns > props_.width - kEdge && !props_.adjoins[1]) add(2 * (props_.x + props_.width * kTile) - x - wide, !turned);
 }
 
 void PropBuilder::add_upons() {

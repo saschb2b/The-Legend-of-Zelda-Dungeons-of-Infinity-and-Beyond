@@ -9,6 +9,7 @@
 #include "view/modeller.h"
 #include "view/plants.h"
 #include "view/props.h"
+#include "view/snow_caps.h"
 
 namespace beyond {
 
@@ -47,7 +48,8 @@ public:
     // The corners are the upper left, the upper right, the lower left and the lower right one.
     void add(const Order& order, const Corner (&corners)[4]);
     // Many quads that stay together, each in the same order of its corners.
-    void add_body(const Order& order, const std::vector<Corner>& corners);
+    // In winter with what lies on it.
+    void add_body(const Order& order, const std::vector<Corner>& corners, SnowCap cap = {});
     // Quads of something that grows, whose corners go around them, all in the order in which they are given.
     void add_plant(Order order, const std::vector<Corner>& corners);
     // Where something touches the floor, all around a point. `dark` is from 0 to 255.
@@ -74,11 +76,16 @@ private:
     bool goes_on(const Tile& tile, int across, int down) const;
     Shown shown_by(const Tile& tile) const;
 
-    void add_plane(int plane);
-    void add_pieces();
+    // What step() does. That of which there is much gets the number of its part, and says whether another one is left.
+    bool add_plane(int plane, int part);
+    bool is_at_edge(int column, int columns);
+    bool add_pieces(int part);
+    template <void (PropBuilder::*kAdd)()>
+    bool at_once(int) { return (this->*kAdd)(), false; }
     void add_piece(int plane, int column, int row, int number);
     void mark_piece(int plane, int column, int row, int number);
     void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored);
+    void add_beam(const std::vector<Corner>& corners);
     void find_trees();
     void add_next_tree();
     void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
@@ -92,6 +99,7 @@ private:
     void add_upons();
     void add_counters();
     void add_rampart();
+    void add_season();
     void add_upon(int plane, int column, int row);
     void add_table_thing(const VillageBody& body, const Order& order, const Vector& at, double wide, bool mirrored, bool raised);
     // Turns something around that was built as the sheet shows it, if the room has it the other way round. Its middle is at `x`.
@@ -131,6 +139,7 @@ private:
     const bool leaves_;
     const PlantSight sight_;
     int stage_ = 0;
+    int part_ = 0;  // of that stage, if it has several
     std::vector<Face> faces_;
     std::vector<Corner> corners_;
     struct Standing {

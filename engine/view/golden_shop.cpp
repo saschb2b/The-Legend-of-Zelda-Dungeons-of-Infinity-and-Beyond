@@ -163,7 +163,7 @@ void ShopFront::add_corner(bool east) {
     to_.rod({{at(0.9, 3.7, 5.8), 0.4}, {at(2.4, 4.2, 3.8), 0.5}, {at(4.8, 4.0, 2.6), 0.4}}, kPaleSlate);
 }
 
-// Behind the black glass there is a golden bowl in a basket. The ring around it is put together from pieces, and stands between two columns.
+// Behind the black glass there is a golden bowl in a basket, and on the last evening of the year a lamp behind that. The ring around it is put together from pieces, and stands between two columns.
 void ShopFront::add_window(double x) {
     constexpr double kHigh = 13.4, kAcross = 6.3, kUp = 8.3;
     const int dots = to_.is_fine() ? 24 : 12;
@@ -174,7 +174,7 @@ void ShopFront::add_window(double x) {
     }
     const Dot middle{x, -kHigh};
     wall_.plate(oval(middle, 8.6, 10.6, dots), middle, -0.4, 0.5, 0.3, black(0.7));
-    wall_.plate(oval(middle, 5.4, 7.2, dots), middle, 0.2, 0.8, 0.1, painted(Box::kBlack, Matter::kGlass, 0.8));
+    wall_.plate(oval(middle, 5.4, 7.2, dots), middle, 0.2, 0.8, 0.1, house_.glow == House::kBright ? painted(Box::kDimGlow, Matter::kFire, 0.9, 1) : painted(Box::kBlack, Matter::kGlass, 0.8));
     wall_.rod({{{x - 3.6, -17.4, 1.0}, 0.45}, {{x - 3.8, -13.6, 1.1}, 0.65}, {{x - 2.4, -10.2, 1.2}, 0.7}, {{x, -9, 1.3}, 0.75}, {{x + 2.4, -10.2, 1.2}, 0.7}, {{x + 3.8, -13.6, 1.1}, 0.65}, {{x + 3.6, -17.4, 1.0}, 0.45}}, iron(Box::kDarkIron, 0.7));
     wall_.rod({{{x - 2.3, -14.2, 1.4}, 0.5}, {{x - 1.4, -12.2, 1.6}, 0.75}, {{x, -11.5, 1.7}, 0.85}, {{x + 1.4, -12.2, 1.6}, 0.75}, {{x + 2.3, -14.2, 1.4}, 0.5}}, kBeam);
     wall_.cord(oval(middle, kAcross, kUp, dots), 1.2, 1.75, kSlate);

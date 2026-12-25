@@ -1,5 +1,6 @@
 #include "view/figure_matter.h"
 
+#include <algorithm>
 #include <iterator>
 
 #include "view/matter.h"
@@ -27,6 +28,20 @@ FigureMatter matter_of(const Stand& stand) {
     // The game gives him other colours then, by which one sees what happens to him.
     matter.shines = stand.condition == Stand::kStruck || stand.condition == Stand::kBurning || stand.condition == Stand::kShocked;
     return matter;
+}
+
+FigureGhost ghost_of(const Stand& stand, bool is_held_up) {
+    const float seen = std::max(stand.figure.seen, 0.02f), most = stand.type->spirit;
+    // How much of what is behind it has gone in the flat picture
+    const auto hidden = [](float part) { return 1 - (part * part + 1 - part) * (1 - part); };
+    if (most > 0) {
+        // The ground here may be as light as snow, and what of that shone through somebody dead would make him pale. So one sees less of it, and
+        // he has the green by himself that the ground lends him there. He comes and goes as he does there.
+        constexpr float kHides = 0.90f, kDarker = 0.41f, kFades = 7;
+        return {kHides * hidden(seen) / (hidden(most) * seen), kDarker, {0, 0.045f, 0.022f}, kFades};
+    }
+    if (!is_held_up || seen >= 1) return {};
+    return {hidden(seen) / seen, (seen * seen + 1 - seen) * seen / hidden(seen), {}, 0};
 }
 
 }  // namespace beyond

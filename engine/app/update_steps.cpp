@@ -61,7 +61,7 @@ UpdateSteps::Do UpdateSteps::next(double now) {
 void UpdateSteps::listed(std::string_view json) {
     if (state_.state != "checking") return;
     std::vector<Release> releases;
-    if (!read_releases(json, releases)) return failed("The server does not say which versions there are. Please try again later.");
+    if (!read_releases(json, releases)) return failed("The list of versions cannot be read right now. Please try again later.");
     const Version* const installed = has_version_ ? &version_ : nullptr;
     for (const Release& release : releases) {
         if (installed && release.version <= *installed) break;
@@ -118,7 +118,7 @@ void UpdateSteps::broke_off(Download::Problem problem, double now) {
         case Problem::kNoWay: return failed("This device cannot look for new versions by itself.", word);
         default: break;
     }
-    failed(state_.state == "checking" ? "The server does not say which versions there are. Please try again later."
+    failed(state_.state == "checking" ? "The list of versions cannot be read right now. Please try again later."
                                       : "The server does not have the new version at the moment. Please try again later.", word);
 }
 

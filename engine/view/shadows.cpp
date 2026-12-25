@@ -52,6 +52,7 @@ void Shadows::draw(const Frame& frame, const Structure& structure, const Prints&
         FloorPair::use(graphics_, frame.atlas, upper);
         if (!all_in_one) draw_still(frame, structure, upper), draw_sunlight(frame, upper);
         moving_.draw(frame, upper, all_in_one);
+        if (!all_in_one && frame.lighting.room_at(frame.link_x, frame.link_y).snows) mark(prints, print_size);
     });
     if (all_in_one) {
         if (below_ > kNoPrints) add_walls(frame);
@@ -84,11 +85,18 @@ void Shadows::put_prints() const {
 }
 
 // What stands still. The best qualities ask for it at every pixel, and the smallest one has it in the skins of the rooms as soon as there are any (structure.h).
+// Only the boards of a bridge lie over these.
 void Shadows::draw_still(const Frame& frame, const Structure& structure, bool upper) {
     graphics_.set_shader(shaders_[ShaderSet::kStillOnFloor]);
     graphics_.set_blending(false);
     rooms_.each([&](const RoomModel& room) {
-        if (!structure.keeps_shade(room)) frame.shades.show(room, upper);
+        if (!structure.keeps_shade(room)) {
+            frame.shades.show(room, upper, {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
+        } else {
+            for (const Props::Boards& boards : room.props.boards) {
+                if (boards.lower != upper) frame.shades.show(room, upper, boards.place);
+            }
+        }
     });
     graphics_.set_blending(true);
     graphics_.set_shader(-1);
@@ -150,6 +158,30 @@ void Shadows::add_walls(const Frame& frame) {
         thrown_.show(i == 1, frame.atlas.above, {left, kMiddle, left + kWidth / 4, kBottom});
     }
     graphics_.set_blending(true);
+}
+
+// The lighter qualities show the prints of feet only in snow, as places where it is darker: a sole and a heel.
+void Shadows::mark(const Prints& prints, double size) {
+    constexpr struct {
+        double ahead, half, along, dark;
+    } kParts[] = {{1.4, 2.0, 3.1, 0.52}, {-3.1, 1.6, 1.6, 0.46}};
+    if (prints.count() == 0) return;
+    graphics_.set_shader(shaders_[ShaderSet::kMark]);
+    graphics_.set_blend_factors(2, 4, 2, 6);  // as shadows over each other
+    Vertex* corner = graphics_.quads(prints.count() * 2, graphics_.plain().texture);
+    for (int i = 0; i < prints.count(); i++) {
+        const Prints::Print print = prints.at(i);
+        for (const auto& part : kParts) {
+            const uint32_t colour = channel_of(0, static_cast<float>(part.dark * print.deep)) | channel_of(1, 0.55f) | 0xff0000u | channel_of(3, 0.55f);
+            for (const auto& [side, end] : {std::pair(-1, -1), {1, -1}, {1, 1}, {-1, 1}}) {
+                const double beside = side * part.half * size, ahead = (part.ahead + end * part.along) * size;
+                *corner++ = {static_cast<float>(print.x + print.across * ahead - print.down * beside), static_cast<float>(print.y + print.across * beside + print.down * ahead), colour,
+                             static_cast<float>(side), static_cast<float>(end)};
+            }
+        }
+    }
+    graphics_.set_shader(-1);
+    graphics_.set_blend_factors(5, 6, 2, 6);
 }
 
 // At the bottom, for the upper floor: the prints of feet, each so much of what it is in mud. Without any the ground there is level, if somebody asks.

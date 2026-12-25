@@ -160,6 +160,33 @@ std::string play(Failures& failures, bool is_native) {
     return engine.notes;
 }
 
+// The functions of a film run for the global struct, whose variables lie behind those that the compiler knows. A new one has to keep what is
+// written into it at once, and the others have to stay where they are found.
+void write_new_global(Failures& failures) {
+    Maker maker;
+    Game& game = make_game(maker);
+    const char* const names[] = {"made"};
+    const char* const known[] = {"known"};
+    NativeCode code = make_code();
+    code.names = names;
+    code.globals = known;
+    Engine engine;
+    Memory memory;
+    Scripts scripts(memory, engine);
+    scripts.add(library);
+    std::string error;
+    failures.check(join(code, game, error), "joined: " + error);
+    scripts.set_native(code);
+    scripts.load(game);
+    native::set(native::Global{0}, 1.0);
+    native::Place made{0};
+    for (const int i : {0, 1}) native::set_element(native::make(scripts.globals(), made), i, 7.0 + i);
+    const Value* const found = scripts.globals().find(memory.names.number("made"));
+    const std::string text = found ? to_text(*found) : "nothing";
+    failures.check(!scripts.failed() && text == "[ 7,8 ]", "a new variable of the global struct keeps the first thing that is written into it, not " + text);
+    failures.check(to_text(native::get(native::Global{0})) == "1", "the ones before it stay");
+}
+
 void compare(Failures& failures, const std::string& got, const std::string& expected) {
     failures.check(got == expected, "\n" + got + "\ninstead of\n" + expected);
 }
@@ -169,6 +196,7 @@ void compare(Failures& failures, const std::string& got, const std::string& expe
 int main() {
     Failures failures;
     refuse(failures);
+    write_new_global(failures);
     const std::string interpreted = R"(file gml_GlobalScript_a;file gml_GlobalScript_b;)"
         R"(oLamp 3 0: file gml_Object_oLamp_Step_0;oLamp 8 0: file gml_Object_oLamp_Draw_0;oDoor 3 0: file gml_Object_oDoor_Step_0;
 both: file

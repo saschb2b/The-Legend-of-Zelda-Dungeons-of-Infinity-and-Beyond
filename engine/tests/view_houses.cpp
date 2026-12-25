@@ -48,6 +48,13 @@ void test_finding() {
     check(panes.size() == first.windows.size() + houses[1].windows.size() && is_near(panes[1].x, first.x + 76) && is_near(panes[1].y, first.y + first.deep()) && panes[1].z > first.z,
           "and in the evening every window throws its light before it");
 
+    // As in the mines
+    Room joined;
+    joined.house(4, 4, 10, 6);
+    joined.house(14, 4, 12, 6);
+    const std::vector<House> both = find_houses(joined.look());
+    check(both.size() == 2 && both[0].columns == 10 && both[1].left == 14 && both[1].columns == 12 && both[0].door == 32 && both[1].door == 40, "two that share a wall are two houses");
+
     Room upper(true);
     upper.house(6, 4, 12, 6, Props::kUpper);
     const std::vector<House> above = find_houses(upper.look());
@@ -514,6 +521,25 @@ void test_fences() {
     check(size.high > kLowerFloor + 40, "and are higher than a man");
 }
 
+// Past the edges of a room one sees its own scenery once more, but not where another room of the village lies: that has its own there.
+void test_edges() {
+    constexpr int kWide = 4, kRow = 10;  // of a bush, in tiles
+    constexpr double kRight = kLeft + kColumns * kTile, kOver = 8;  // no bush hangs so far over its tiles
+    Room room;
+    for (const int column : {0, kColumns - kWide}) room.put_all(Props::kLower, column, kRow, kWide, kWide, 34, 82);
+    for (const bool fine : {true, false}) {
+        for (const auto& [left, right] : {std::pair{false, false}, {true, false}, {false, true}, {true, true}}) {
+            Props props = room.look();
+            props.adjoins[0] = left, props.adjoins[1] = right;
+            PropBuilder builder(props, fine);
+            while (builder.step()) {}
+            builder.finish();
+            const Extent size = extent_of(props.corners);
+            check((size.left > kLeft - kOver) == left && (size.right < kRight + kOver) == right, "a room shows nothing of its own in another one that adjoins" + told(size));
+        }
+    }
+}
+
 // One goes from west to east, and the other from north to south and on into the next room.
 void test_bridges() {
     Room room;
@@ -535,9 +561,9 @@ void test_bridges() {
     room.put(Props::kLower, 1, 21, 113, 35);
     for (const bool fine : {true, false}) {
         const Props props = room.build(fine);
-        const auto part = [&](double left, double right) {
+        const auto part = [&](double left, double right, double from = -1e6, double to = 1e6) {
             std::vector<Corner> some;
-            for (const Corner& corner : bodies(props, Props::kOnLower)) {
+            for (const Corner& corner : bodies(props, Props::kOnLower, from, to)) {
                 if (corner.x > kLeft + left && corner.x < kLeft + right) some.push_back(corner);
             }
             return some;
@@ -545,6 +571,7 @@ void test_bridges() {
         const Extent whole = extent_of(part(26, 132)), other = extent_of(part(156, 228)), bank = extent_of(part(0, 26));
         check(whole.left > kLeft + 31 && whole.right < kLeft + 129 && whole.back > kTop + 32 && whole.front < kTop + 97, "it has its place");
         check(other.left > kLeft + 159 && other.right < kLeft + 225 && other.back > kTop + 176, "and so has the other");
+        check(extent_of(part(156, 228, 0, 176)).front > kTop + 240, "all of its boards lie behind whoever sets a foot on the first of them");
         for (const Extent& one : {whole, other}) check(one.high > kLowerFloor + 10 && one.high < kLowerFloor + 16, "its rails are lower than whoever walks there");
         check(bank.high > kLowerFloor + 3 && bank.high < kLowerFloor + 9 && bank.low < kLowerFloor - 4, "stakes of a bank go down into the water");
         int left_over = 0;
@@ -552,6 +579,18 @@ void test_bridges() {
         check_same(left_over, 0, "tiles of them that nobody has built");
         Spot spot;
         check(!props.find_spot(kLeft + 80, kTop + 60, true, spot) && !props.find_spot(kLeft + 20, kTop + 164, true, spot), "whoever is there stands on the ground");
+        // Shadows lie on their boards. These reach over all of the place that is said of them.
+        check(props.boards.size() == 2, "and each has boards");
+        for (const Props::Boards& boards : props.boards) {
+            const Rectangle& place = boards.place;
+            std::vector<Corner> lying;
+            for (const Corner& corner : bodies(props, Props::kOnLower)) {
+                if ((corner.colour >> 24 & kLies) && corner.x > place.left - 4 && corner.x < place.right + 4 && corner.y > place.top - 4 && corner.y < place.bottom + 4) lying.push_back(corner);
+            }
+            const Extent size = extent_of(lying);
+            const auto lies_at = [](double edge, float said) { return std::fabs(edge - static_cast<double>(said)) < 2; };
+            check(boards.lower && !lying.empty() && lies_at(size.left, place.left) && lies_at(size.right, place.right) && lies_at(size.back, place.top) && lies_at(size.front, place.bottom), "which lie where it says");
+        }
     }
 }
 
@@ -606,6 +645,7 @@ int main() {
     test_things();
     test_fences();
     test_bridges();
+    test_edges();
     test_gate();
     test_paints();
     return result();

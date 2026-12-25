@@ -269,6 +269,9 @@ void check_touch_controls(Program& program) {
         {TouchControls::kA, 32770}, {TouchControls::kB, 32769}, {TouchControls::kX, 32771}, {TouchControls::kY, 32772},
         {TouchControls::kL, 32773}, {TouchControls::kR, 32774}, {TouchControls::kSelect, 32777}, {TouchControls::kStart, 32778},
         {TouchControls::kStatus, 32780}};
+    finger(SDL_FINGERDOWN, 1, TouchControls::kA);  // the first press on them lasts longer, see check_other_device()
+    finger(SDL_FINGERUP, 1, TouchControls::kA);
+    for (int i = 0; i < 3; i++) program.step();
     for (const auto [control, button] : kButtons) {
         const std::string name = "button " + std::to_string(button);
         finger(SDL_FINGERDOWN, 1, control);
@@ -309,7 +312,7 @@ void check_touch_controls(Program& program) {
     send_key(SDL_SCANCODE_A, false);
     program.step();
     check(!input.touch.shown() && !controllers.connected(0) && !controllers.down(0, 32784), "a key hides the buttons");
-    check(program.window.height() == 480 && input.keyboard.pressed('A'), "the game has the whole window again, and the key");
+    check(program.window.height() == 480 && input.keyboard.down('A'), "the game has the whole window again, and the key");
     finger(SDL_FINGERUP, 1, TouchControls::kPad);
     finger(SDL_FINGERDOWN, 2, TouchControls::kA);
     finger(SDL_FINGERUP, 2, TouchControls::kA);
@@ -328,25 +331,30 @@ void check_touch_controls(Program& program) {
     program.step();
     check(!controllers.down(0, 32770), "a scripted finger is not there yet");
     program.step();
-    check(controllers.pressed(0, 32770) && !input.tapped_beside_buttons(), "it is there");
+    check(controllers.down(0, 32770) && !controllers.pressed(0, 32770) && !input.tapped_beside_buttons(), "it is there");
     program.step();
-    check(controllers.down(0, 32770) && !controllers.pressed(0, 32770), "it stays");
+    check(controllers.down(0, 32770) && controllers.pressed(0, 32770), "it stays, and counts now, because it is the first one there");
     check(input.tapped_beside_buttons(), "the other one lies on no button");
     program.step();
     check(controllers.released(0, 32770) && !controllers.down(0, 32770), "it is gone");
     input.add_fingers({});
 }
 
-// For so many steps something is down. The first of them is the present one.
-template <typename Asks>
-int steps_of(Program& program, Asks is_down) {
+// For so many steps a tap is down. The first of them is the present one, and it counts as pressed in the last one only.
+template <typename Down, typename Pressed>
+int steps_of(Program& program, Down is_down, Pressed is_pressed) {
     int steps = 0;
-    for (; is_down() && steps < 10; steps++) program.step();
+    for (; is_down() && steps < 10; steps++) {
+        const bool pressed = is_pressed();
+        program.step();
+        check(pressed != is_down(), "a tap is pressed once, in its last step");
+    }
     return steps;
 }
 
 // The game's input library changes over to another device with the first press there, and reads its buttons from the next step on. So that
-// press has to last, however quick the tap was. All others last as long as they do.
+// press has to last, however quick the tap was, and scripts that ask for it themselves hear of it in that step, too. All others last as long as
+// they do.
 void check_other_device(Program& program) {
     Input& input = program.input;
     const Controllers& controllers = input.controllers;
@@ -355,15 +363,13 @@ void check_other_device(Program& program) {
         send_key(SDL_SCANCODE_Q, true);
         send_key(SDL_SCANCODE_Q, false);
         program.step();
-        check(input.keyboard.pressed('Q'), "a quick tap on a key");
-        return steps_of(program, [&] { return input.keyboard.down('Q'); });
+        return steps_of(program, [&] { return input.keyboard.down('Q'); }, [&] { return input.keyboard.pressed('Q'); });
     };
     const auto tap_button = [&] {
         send_finger(program, SDL_FINGERDOWN, 1, TouchControls::kA);
         send_finger(program, SDL_FINGERUP, 1, TouchControls::kA);
         program.step();
-        check(controllers.pressed(0, kA), "a quick tap on a button of the screen");
-        return steps_of(program, [&] { return controllers.down(0, kA); });
+        return steps_of(program, [&] { return controllers.down(0, kA); }, [&] { return controllers.pressed(0, kA); });
     };
     const auto bring_buttons = [&] {
         send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
@@ -440,13 +446,14 @@ void check_other_controller(Program& program) {
         device->button(button, true);
         device->button(button, false);
         program.step();
-        return steps_of(program, [&] { return controllers.down(slot, button == 0 ? kA : kB); });
+        const int wanted = button == 0 ? kA : kB;
+        return steps_of(program, [&] { return controllers.down(slot, wanted); }, [&] { return controllers.pressed(slot, wanted); });
     };
     const auto tap_key = [&] {
         send_key(SDL_SCANCODE_Q, true);
         send_key(SDL_SCANCODE_Q, false);
         program.step();
-        return steps_of(program, [&] { return input.keyboard.down('Q'); });
+        return steps_of(program, [&] { return input.keyboard.down('Q'); }, [&] { return input.keyboard.pressed('Q'); });
     };
     settle(program);
     tap_key();
@@ -503,8 +510,10 @@ void check_controller_at_start() {
     program.step();
     check(!input.shows_controller(), "somebody types");
     send_key(SDL_SCANCODE_Q, false);
+    program.step();
     tap(program, *device);
     check(input.shows_controller(), "a button of the controller");
+    program.step();
     send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 5, 5);
     send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 5, 5);
     program.step();
@@ -535,7 +544,7 @@ void check_later_controller() {
     check(input.shows_controller(), "its first button");
     device.reset();
     program.step();
-    check(!input.shows_controller(), "it is gone");
+    check(input.shows_controller(), "it is gone");
     device = make_controller(4, "Fourth");
     program.step();
     check(input.shows_controller(), "and back");
@@ -548,6 +557,137 @@ void check_later_controller() {
     check(!input.shows_controller(), "it comes back while somebody types");
     send_key(SDL_SCANCODE_Q, false);
     program.step();
+}
+
+// The controller in the player's hands goes, and is missed until it is back or anything else has been used.
+void check_loss() {
+    Program program(true);
+    const Input& input = program.input;
+    auto mine = make_controller(5, "Mine"), other = make_controller(6, "Other");
+    settle(program);
+    const auto goes = [&](std::unique_ptr<Device>& device) {
+        device.reset();
+        program.step();
+        return input.lost_controller();
+    };
+    const auto comes = [&](std::unique_ptr<Device>& device, Uint16 product, const char* name) {
+        device = make_controller(product, name);
+        program.step();
+        return input.lost_controller();
+    };
+    const auto is_missed = [&] { return input.lost_controller() > 0 && input.shows_controller() && input.controller_in_hand() == Controllers::kMissing; };
+    check_same(goes(mine), 0, "one that nobody has used is not missed");
+    comes(mine, 5, "Mine");
+    tap(program, *mine);
+    check_same(goes(other), 0, "nor is the other one");
+    check(input.controller_in_hand() == program.find("Mine"), "which nobody had in hand");
+    check_same(goes(mine), 1, "the one in hand is gone");
+    check(is_missed(), "and the prompts wait for it");
+    for (int i = 0; i < 30; i++) {
+        send_mouse(SDL_MOUSEMOTION, 0, 100 + i, 50);
+        program.step();
+    }
+    check_same(input.lost_controller(), 1, "it is lost once, however long it takes, and a mouse that moves does not count");
+    check_same(comes(other, 6, "Other"), 1, "another one comes, but nobody has used it");
+    check(is_missed(), "the prompts still wait");
+    check_same(comes(mine, 5, "Mine"), 0, "it is back");
+    check(input.shows_controller() && input.controller_in_hand() == program.find("Mine"), "where it was");
+    check_same(goes(mine), 2, "it goes again before anybody has pressed anything");
+    tap(program, *other);
+    check(input.lost_controller() == 0 && input.controller_in_hand() == program.find("Other"), "the other one is taken up");
+    check_same(comes(mine, 5, "Mine"), 0, "the first one is only another one now");
+    check_same(goes(mine), 0, "and nobody misses it");
+
+    check_same(goes(other), 3, "the next loss");
+    send_key(SDL_SCANCODE_Q, true);
+    program.step();
+    check(input.lost_controller() == 0 && !input.shows_controller(), "somebody goes on with keys");
+    send_key(SDL_SCANCODE_Q, false);
+    comes(other, 6, "Other");
+    check(!input.shows_controller(), "and stays with them");
+    check_same(goes(other), 0, "who plays with keys misses no controller");
+
+    comes(other, 6, "Other");
+    tap(program, *other);
+    check_same(goes(other), 4, "one more loss");
+    send_finger(SDL_FINGERDOWN, 1, 0.5f, 0.5f);
+    send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
+    program.step();
+    check(input.lost_controller() == 0 && !input.shows_controller(), "a finger goes on without it");
+    for (int i = 0; i < 5; i++) program.step();
+    check_same(input.lost_controller(), 0, "for good");
+
+    // The same device in another way, as a Steam Controller that this program has begun to read.
+    comes(mine, 5, "Mine");
+    tap(program, *mine);
+    mine.reset();
+    check_same(comes(mine, 5, "Mine"), 0, "one that is back at once was never lost");
+}
+
+// A handheld that wakes up finds its controllers in any order, and two may be the same model.
+void check_sleep() {
+    Program program(true);
+    const Input& input = program.input;
+    auto first = make_controller(7, "Twin"), second = make_controller(7, "Twin");
+    settle(program);
+    tap(program, *second);
+    const int slot = input.controller_in_hand();
+    first.reset(), second.reset();
+    program.step();
+    check_same(input.lost_controller(), 1, "both are gone");
+    second = make_controller(7, "Twin");
+    settle(program);
+    check(input.lost_controller() == 0 && input.shows_controller(), "one of them is back");
+    first = make_controller(7, "Twin");
+    settle(program);
+    for (Device* device : {first.get(), second.get(), first.get()}) {
+        device->button(0, true);
+        device->button(0, false);
+        program.step();
+        const int hand = input.controller_in_hand();
+        check(input.controllers.down(hand, kA), "whoever presses something has it in hand");
+        program.step();
+        check(input.controllers.pressed(hand, kA), "and the press counts when the game has changed over");
+        program.step();
+    }
+    check(slot == 0 || slot == 1, "they have the first two slots");
+    first.reset();
+    program.step();
+    check_same(input.lost_controller(), 2, "one of two twins is lost");
+    settle(program);
+    check_same(input.lost_controller(), 2, "though the other one is there");
+}
+
+// On a phone its own buttons come instead, in the first slot.
+void check_loss_with_touch() {
+    Program program(true);
+    Input& input = program.input;
+    auto device = make_controller(5, "Mine");
+    settle(program);
+    tap(program, *device);
+    device.reset();
+    program.step();
+    input.touch.show();
+    for (int i = 0; i < 12; i++) program.step();
+    check(program.find("Touch") == 0 && input.lost_controller() == 1, "the buttons of the screen are there, and it is still missed");
+    check_same(input.controller_in_hand(), Controllers::kMissing, "the prompts wait for it");
+    device = make_controller(5, "Mine");
+    program.step();
+    const int slot = program.find("Mine");
+    check(slot > 0 && input.lost_controller() == 0 && input.controller_in_hand() == slot, "it is back in another slot");
+    device.reset();
+    program.step();
+    check_same(input.lost_controller(), 2, "and can go from there");
+    input.touch.show();
+    for (int i = 0; i < 12; i++) program.step();
+    send_finger(program, SDL_FINGERDOWN, 1, TouchControls::kA);
+    program.step();
+    check(input.lost_controller() == 0 && input.controllers.down(0, kA) && input.controller_in_hand() == 0, "a finger on a button goes on");
+    send_finger(program, SDL_FINGERUP, 1, TouchControls::kA);
+    device = make_controller(5, "Mine");
+    settle(program);
+    check(!input.touch.shown() && input.lost_controller() == 0, "nobody misses the buttons of the screen");
+    check(input.controller_in_hand() == program.find("Mine") && input.shows_controller(), "when a controller comes instead");
 }
 
 // They leave when a controller comes, and come back when it leaves.
@@ -569,7 +709,7 @@ void check_controller_and_touch(Program& program) {
         send_finger(SDL_FINGERUP, 1, 0.5f, 0.5f);
         device->button(0, true);
         program.step();
-        check(slot >= 0 && input.controllers.pressed(slot, kA), "the controller works");
+        check(slot >= 0 && input.controllers.down(slot, kA), "the controller works");
     }
     int empty = 0;
     for (int i = 0; i < 30 && program.find("Touch") < 0; i++) {
@@ -708,6 +848,27 @@ void check_phone() {
     window.close();
 }
 
+// A test goes on with a key, with a second controller and with the first one again. Each is held for as long as it says, and for the game each is
+// one press.
+void check_played_change() {
+    Program program(false);
+    Input& input = program.input;
+    const Controllers& pads = input.controllers;
+    input.controllers.add_script({{2, 0, 8}, {30, 0, 33}, {36, 0, 38}});
+    input.controllers.add_script({{20, 1, 23}}, ControllerKind::kPlayStation5, false, 1);
+    input.add_keys({{10, 27, 13}});
+    program.steps = 0;
+    for (int64_t step = 0; step < 40; step++) {
+        program.step();
+        const std::string name = "step " + std::to_string(step) + " with several devices: ";
+        check(input.keyboard.down(27) == (step >= 10 && step < 13) && input.keyboard.pressed(27) == (step == 11), name + "Escape");
+        check(pads.down(1, kA) == (step >= 20 && step < 23) && pads.pressed(1, kA) == (step == 21), name + "the second controller");
+        check(pads.down(0, kB) == ((step >= 2 && step < 8) || (step >= 30 && step < 33) || step == 36 || step == 37), name + "the first one");
+        check(pads.pressed(0, kB) == (step == 3 || step == 31 || step == 36), name + "what is pressed on the first one");
+        check_same(input.controller_in_hand(), step >= 20 && step < 30 ? 1 : 0, name + "whose buttons are shown");
+    }
+}
+
 }  // namespace
 
 int main(int, char**) {
@@ -728,8 +889,12 @@ int main(int, char**) {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
     check_controller_at_start();
     check_later_controller();
+    check_loss();
+    check_sleep();
+    check_loss_with_touch();
 #endif
     check_phone();
+    check_played_change();
     SDL_Quit();
     return result();
 }

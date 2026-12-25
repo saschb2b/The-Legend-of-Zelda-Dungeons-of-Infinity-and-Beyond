@@ -1,5 +1,5 @@
 // Who lives in the village besides its people: sparrows that pick at the ground and fly up as soon as somebody comes, and fish that one sees
-// under the water of the river. All of it is small and keeps away from everybody, like the rest of the quiet life (life.h).
+// under the water of the river. In winter one sees now and then how the people there breathe. All of it is small and keeps away from everybody, like the rest of the quiet life (life.h).
 #pragma once
 
 #include <vector>
@@ -12,6 +12,8 @@
 #include "view/rooms.h"
 
 namespace beyond {
+
+struct Stand;
 
 class VillageLife {
 public:
@@ -27,6 +29,7 @@ public:
     };
     void enter(const RoomModel& room, const Now& now);       // another room, and who is there
     void step(const Now& now, Particles& particles);         // one of the game's
+    void breathe(const std::vector<Stand>& stands, Particles& particles) const;  // the same for everybody who is out in the cold
     void draw(const Now& now, std::vector<Particle>& shown, std::vector<ParticleDrawing::Piece>& pieces) const;
 
 private:

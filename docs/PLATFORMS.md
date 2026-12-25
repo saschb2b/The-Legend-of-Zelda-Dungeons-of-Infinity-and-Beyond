@@ -50,7 +50,7 @@ Open the page and press **Start game**. The browser's menu can install it as an 
 
 ## Controllers
 
-Every controller works as soon as it is connected, and the hints show what stands on yours. **Options > Controls** draws it and puts actions on other buttons.
+Every controller works as soon as it is connected, and the hints show what stands on yours. **Options > Controls** draws it and puts actions on other buttons. If it is switched off or empty while you play, the game pauses. It goes on with that controller, another one, a key or a finger. The Switch does not tell the game yet when one goes.
 
 **The Steam Controller of 2026** needs no Steam on Linux: its buttons, its cross, its sticks and its rumble work. The two pads and the buttons on its back have no use in the game yet. We have tried that by Bluetooth. With its cable, with its receiver, and on Windows and macOS the game reads it in the same way, but only a test has done so yet, so tell us how it goes. If the game may not read it on your system, only its cross works. Then add the game to Steam and start it there. The first menu and **Options > Controls** say so, too. It may also help to hold its menu button for a second, but we have not seen that yet.
 

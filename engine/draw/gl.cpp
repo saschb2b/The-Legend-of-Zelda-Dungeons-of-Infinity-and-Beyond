@@ -1,8 +1,10 @@
 #include "draw/gl.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string_view>
+#include <vector>
 
 namespace beyond {
 
@@ -44,6 +46,18 @@ void OpenGL::read(int x, int y, int width, int height, uint8_t* rgba) const {
     const int alone = is_nouveau && height > 1 ? 1 : 0;
     if (alone) ReadPixels(x, y, width, alone, gl::kRgba, gl::kByte, rgba);
     ReadPixels(x, y + alone, width, height - alone, gl::kRgba, gl::kByte, rgba + 4 * static_cast<ptrdiff_t>(alone) * width);
+}
+
+// OpenGL only gives them with 32 bits for each number, so it goes in parts.
+void OpenGL::read_bright(int x, int y, int width, int height, uint8_t* rgba) const {
+    constexpr int kRows = 64;
+    std::vector<float> numbers(4 * static_cast<size_t>(width) * static_cast<size_t>(std::min(kRows, height)));
+    for (int row = 0; row < height; row += kRows) {
+        const int rows = std::min(kRows, height - row);
+        ReadPixels(x, y + row, width, rows, gl::kRgba, gl::kFloat, numbers.data());
+        const size_t count = 4 * static_cast<size_t>(width) * static_cast<size_t>(rows);
+        for (size_t i = 0; i < count; i++) *rgba++ = static_cast<uint8_t>(numbers[i] > 0 ? std::min(numbers[i], 1.0f) * 255 + 0.5f : 0.0f);
+    }
 }
 
 }  // namespace beyond

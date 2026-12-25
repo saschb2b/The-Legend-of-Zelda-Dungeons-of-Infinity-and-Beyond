@@ -15,6 +15,7 @@
 #include "view/door_drawing.h"
 #include "view/falls.h"
 #include "view/figure_page.h"
+#include "view/fireworks_drawing.h"
 #include "view/fitting.h"
 #include "view/glows.h"
 #include "view/grove.h"
@@ -28,6 +29,7 @@
 #include "view/plant_page.h"
 #include "view/prints.h"
 #include "view/rain_drawing.h"
+#include "view/snowfall.h"
 #include "view/rills.h"
 #include "view/roofs.h"
 #include "view/rooms.h"
@@ -127,6 +129,7 @@ public:
         Grove* grove = nullptr;      // the forest around the rooms of the title,
         Colour air = {};             // and the light of the air that lies before all that is far away there
         Guest screens = {};          // what the screens of the arcade show, on their places of the canvas with the flat pictures
+        int last = 0;                // the picture before this one, blurred (Lens::blurred)
     };
     // Draws all of it. Gives the canvas with the scene.
     int draw(const Contents& contents);
@@ -146,6 +149,7 @@ private:
     void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
     void draw_falls(const Frame& frame, Falls::Part part);
     void draw_mist(const Frame& frame);
+    void draw_fireworks(const Frame& frame, bool in_water);
     void look_at_all();
     void look_at_room();
 
@@ -164,11 +168,13 @@ private:
     LightMap light_map_;
     Mirror mirror_;
     ParticleDrawing air_;
+    FireworksDrawing sparks_;
     Glows glows_;
     Sunbeams sunbeams_;
     WindowDrawing windows_;
     DistantView distant_view_;
     RainDrawing rain_;
+    Snowfall snowfall_;
     DoorDrawing doors_;
     WallThings hung_;
     Standing standing_;

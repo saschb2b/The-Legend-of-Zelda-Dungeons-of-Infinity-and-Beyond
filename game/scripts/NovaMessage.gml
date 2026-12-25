@@ -8,10 +8,11 @@
 
 #macro NovaMessageLine 160   // the longest line in our letters, as the game breaks them
 #macro NovaMessageName 11    // so far the name stands out above the glass
+#macro NovaMessageReads 18   // steps until a question takes an answer: its last line is written in 6, and 12 more are for reading it
 
 function NovaMessage_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, box: noone, speaker: noone, script: -1, uncovered: 0,
-        rows: [], per_page: 3, most_rows: 1, names: [], name: "", on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
+        rows: [], buttons: "", per_page: 3, most_rows: 1, names: [], name: "", on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
         choices: [], answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor(), choice: 0,
         line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false, sheet: 0,
         above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0, lower: 0};
@@ -110,6 +111,7 @@ function NovaMessage_DrawBox(message, box, height) {
         else if (message.goes_on) NovaUI_Arrow(0, edge + 1.7 + 0.8 * sin(current_time / 190), 8.5);
         else NovaUI_DrawLight(-2.3, edge - 3, 4.6, 4.6, 0, 0, NovaGold, NovaGold, 0.45 + 0.2 * sin(current_time / 320), 1);
     }
+    NovaTap_GoOn(NovaTap_Over(-width / 2, top - NovaMessageName, width, message.height + NovaMessageName));
 }
 
 // Glass with a tag for the name on its upper edge, or a sheet that is as much higher, with the name as its heading
@@ -167,7 +169,11 @@ function NovaMessage_DrawChoices(message, middle, y, alpha) {
     var width = 46;
     for (var i = 0; i < count; i++) width = max(width, NovaUI_TextWidth(labels[i]) + 14);
     var x = middle - (count * width + (count - 1) * 7) / 2;
-    for (var i = 0; i < count; i++) NovaUI_Button(x + i * (width + 7), y, width, 17, labels[i], i == message.choice, 1, alpha);
+    for (var i = 0; i < count; i++) {
+        var left = x + i * (width + 7);
+        NovaUI_Button(left, y, width, 17, labels[i], i == message.choice, 1, alpha);
+        NovaTap_Reply(i, NovaTap_Over(left - 3.5, y - 5, width + 7, 27));
+    }
     NovaUI_Cursor(message.cursor, x + message.choice * (width + 7), y, width, 17, alpha);
 }
 
@@ -178,6 +184,7 @@ function NovaMessage_Read(message, box, height) {
     if (message.box == box && box.ScriptNext) return;
     var uncovered = box.SurfaceH - box.SurfaceY;
     if (message.box != box || message.script != box.ScriptPos || uncovered < message.uncovered) NovaMessage_Open(message, box, height);
+    else if (message.buttons != NovaMessage_Buttons()) NovaMessage_ReadAgain(message, box);
     message.uncovered = uncovered;
     message.choice = box.InputChoice;
     message.wait = box.Status;
@@ -220,10 +227,26 @@ function NovaMessage_Open(message, box, height) {
         message.sheet = (message.sheet + 1) mod 8;
     }
     message.find = NovaFind_Of(box, message.speaker, message.find);
-    message.line = NovaMessageLine;
-    if (!NovaFind_ReadOffer(message, box)) NovaMessage_ReadRows(message, box);
+    NovaMessage_ReadText(message, box);
     if (fresh) message.above = NovaMessage_IsAbove(message, NovaMessage_Tallest(message, box), height);
     NovaMessage_TurnTo(message, 0);
+}
+
+function NovaMessage_ReadText(message, box) {
+    message.buttons = NovaMessage_Buttons();
+    message.line = NovaMessageLine;
+    if (!NovaFind_ReadOffer(message, box)) NovaMessage_ReadRows(message, box);
+}
+
+// How the two buttons look that a text may name
+function NovaMessage_Buttons() { return NovaUI_GlyphKey(NovaBinding("action")) + " " + NovaUI_GlyphKey(NovaBinding("sword")); }
+
+// Whoever goes on with another controller, or with keys, sees those buttons in the open message at once. What is written already stays so
+function NovaMessage_ReadAgain(message, box) {
+    var before = message.rows;
+    NovaMessage_ReadText(message, box);
+    for (var i = 0; i < min(array_length(message.rows), array_length(before)); i++) message.rows[i].shown = before[i].shown;
+    NovaMessage_TurnTo(message, min(message.page, array_length(message.names) - 1));
 }
 
 // The box is as high as its fullest page. Only where answers stand below the lines it has no room to spare

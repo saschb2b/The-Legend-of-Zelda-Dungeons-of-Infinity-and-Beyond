@@ -236,12 +236,18 @@ function NovaRemap_Step(state, close, confirm, vertical, reset) {
     return false;
 }
 
-function NovaRemap_Layout() {
-    return {x: 25, width: 166, top: 18, bottom: 158, header_height: 15, row_height: 18, right: 181};
+function NovaRemap_Layout(device) {
+    var row_height = 18;
+    if (device == Input_Index.Keyboard) {
+        // A key is 16 pixels of its letters high (NovaUI_DrawKey). At 640 x 480 that is more than a row, and one key would lie on the next
+        var letters = max(1, round(16 * NovaHint_Pixels() / 21));
+        row_height = max(row_height, 16 * letters / min(display_get_gui_width() / 400, display_get_gui_height() / 300) + 1);
+    }
+    return {x: 25, width: 166, top: 18, bottom: 158, header_height: 15, row_height: row_height, right: 181};
 }
 
 function NovaRemap_Rows(state) {
-    var layout = NovaRemap_Layout();
+    var layout = NovaRemap_Layout(state.device);
     var items = NovaRemap_Items(state.device);
     var rows = [];
     var cursor = 0;
@@ -253,14 +259,15 @@ function NovaRemap_Rows(state) {
     return {rows: rows, total: cursor, visible: layout.bottom - layout.top};
 }
 
-// Keeps the focused action, and the heading above it, inside the list
+// Keeps the focused action inside the list, with the heading above it and what follows and cannot be chosen
 function NovaRemap_Scroll(state) {
-    var list = NovaRemap_Rows(state);
-    var row = list.rows[state.bind_focus];
+    var list = NovaRemap_Rows(state), last = state.bind_focus;
+    while (last + 1 < array_length(list.rows) && !NovaRemap_Focusable(list.rows[last + 1].item)) last++;
+    var row = list.rows[state.bind_focus], below = list.rows[last];
     var above = list.rows[max(0, state.bind_focus - 1)];
     var top = above.item.kind == "header" ? above.y : row.y;
     if (top < state.bind_scroll) state.bind_scroll = top;
-    if (row.y + row.height > state.bind_scroll + list.visible) state.bind_scroll = row.y + row.height - list.visible;
+    if (below.y + below.height > state.bind_scroll + list.visible) state.bind_scroll = below.y + below.height - list.visible;
     state.bind_scroll = clamp(state.bind_scroll, 0, max(0, list.total - list.visible));
 }
 
@@ -270,7 +277,7 @@ function NovaRemap_DrawBinding(binding, right, middle, alpha = 1) {
 }
 
 function NovaRemap_DrawRow(item, py, focused, state, alpha) {
-    var layout = NovaRemap_Layout();
+    var layout = NovaRemap_Layout(state.device);
     var left = layout.x + 12;
     var middle = py + layout.row_height / 2;
     var text_y = middle - 7.5 * 0.95;
@@ -292,7 +299,7 @@ function NovaRemap_DrawRow(item, py, focused, state, alpha) {
 }
 
 function NovaRemap_Draw(state) {
-    var layout = NovaRemap_Layout();
+    var layout = NovaRemap_Layout(state.device);
     var menu = NovaMenu_Layout();
     var list = NovaRemap_Rows(state);
     // The list glides to its place, and its rows fade at both ends
@@ -341,7 +348,7 @@ function NovaRemap_DrawHelp(state, item) {
         text = NovaPadHelp_Text();
     } else if (state.capture) {
         var seconds = ceil(max(0, input_binding_scan_time_remaining()) / 1000);
-        text = "Press the new " + noun + " for " + item.label + "." + (seconds > 0 ? " " + string(seconds) : "");
+        text = "Press the new " + noun + " for " + item.label + "." + (seconds > 0 ? " Time left: " + string(seconds) : "");
     } else if (NovaRemap_HasNotice(state)) text = state.notice;
     else if (item.kind == "reset") text = custom ? "Return every action on this page to its default." : "Every action already uses its default.";
     else if (!NovaHint_CanPress(NovaRemap_Binding(item.verb, state.device))) text = "This controller doesn't have that button. Choose another one.";

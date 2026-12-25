@@ -39,15 +39,34 @@ std::string in_old_language(std::string text) {
     return "#define lowp\n#define mediump\n#define highp\n#define DERIVATIVES\n" + text;
 }
 
-// The same with its main() as a function that main() calls. When that one ends early, the compiler makes a question of it (OpenGL::is_nouveau).
-std::string with_main_inside(const std::string& text) { return "#define main all_of_it\n" + text + "\n#undef main\nvoid main() { all_of_it(); }\n"; }
+// The same with its main() as a function that main() calls, and then something else. When that one ends early, the compiler makes a question of it
+// (OpenGL::is_nouveau).
+std::string with_main_inside(const std::string& text, const char* before = "", const char* after = "") {
+    return "#define main all_of_it\n" + text + "\n#undef main\n" + before + "void main() {\n    all_of_it();\n" + after + "}\n";
+}
+
+// A window shows what is no number as black, and what lies beyond 0 or 1 as if it lay there. A canvas for HDR keeps all of it: whatever covers a pixel
+// that is no number only in part becomes none either, a blur spreads it, and an alpha beyond them turns what is behind it around (OpenGL::has_bright_canvases).
+// So nothing leaves a shader but what a window takes. One with HDR in its text may be brighter than white, or hands on what is, and so do GameMaker's
+// filters, which draw a finished picture once more. For them it ends at 4, the light of 21 whites. What is no number is not greater than 0 either.
+// It counts as finely as the shader does. With 16 bits it would round what an ordinary canvas gets, like the heights of a figure, by a step now and then.
+std::string within_bounds(std::string_view name, const std::string& text) {
+    constexpr std::string_view kFilter = "_filter_";
+    const bool may_shine = text.find("HDR") != text.npos || name.substr(0, kFilter.size()) == kFilter;
+    return with_main_inside(text, "float in_bounds(float part, float most) { return part > 0.0 ? min(part, most) : 0.0; }\n",
+                            may_shine ? "    vec4 whole = gl_FragColor;\n"
+                                        "    gl_FragColor = vec4(in_bounds(whole.r, 4.0), in_bounds(whole.g, 4.0), in_bounds(whole.b, 4.0), in_bounds(whole.a, 1.0));\n"
+                                      : "    vec4 whole = gl_FragColor;\n"
+                                        "    gl_FragColor = vec4(in_bounds(whole.r, 1.0), in_bounds(whole.g, 1.0), in_bounds(whole.b, 1.0), in_bounds(whole.a, 1.0));\n");
+}
 
 // What the system gets, for every shader of the program. Without a version a normal OpenGL would read it as its own, oldest language. The name is
 // for the tools that show what a graphics processor does, and for tests.
-std::string complete(const OpenGL& open_gl, std::string_view name, std::string_view original) {
+std::string complete(const OpenGL& open_gl, uint32_t half, std::string_view name, std::string_view original) {
     std::string text = open_gl.takes_es_shaders ? "#version 100\n// " : "#version 120\n// ";
     std::string rest = adapted(original, open_gl.fine_colours);
-    if (open_gl.is_nouveau) rest = with_main_inside(rest);
+    if (half == gl::kFragmentShader && open_gl.has_bright_canvases) rest = within_bounds(name, rest);
+    else if (open_gl.is_nouveau) rest = with_main_inside(rest);
     return text.append(name).append("\n").append(open_gl.takes_es_shaders ? rest : in_old_language(rest));
 }
 
@@ -117,7 +136,8 @@ bool holds_floats(uint32_t type) {
 }  // namespace
 
 uint32_t make_program(const OpenGL& open_gl, std::string_view name, std::string_view vertex, std::string_view fragment) {
-    uint32_t halves[2] = {send(open_gl, gl::kVertexShader, complete(open_gl, name, vertex)), send(open_gl, gl::kFragmentShader, complete(open_gl, name, fragment))};
+    uint32_t halves[2] = {send(open_gl, gl::kVertexShader, complete(open_gl, gl::kVertexShader, name, vertex)),
+                          send(open_gl, gl::kFragmentShader, complete(open_gl, gl::kFragmentShader, name, fragment))};
     uint32_t program = join(open_gl, halves);
     check(open_gl, name, program, halves);
     return program;
@@ -125,7 +145,7 @@ uint32_t make_program(const OpenGL& open_gl, std::string_view name, std::string_
 
 bool Shader::prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits) {
     if (condition == kNew) {
-        const std::string texts[2] = {complete(open_gl, name, vertex), complete(open_gl, name, fragment)};
+        const std::string texts[2] = {complete(open_gl, gl::kVertexShader, name, vertex), complete(open_gl, gl::kFragmentShader, name, fragment)};
         if (kept.is_open()) key = KeptPrograms::key_of(texts[0], texts[1]);
         if (recall(open_gl, kept)) {
             condition = kReady;

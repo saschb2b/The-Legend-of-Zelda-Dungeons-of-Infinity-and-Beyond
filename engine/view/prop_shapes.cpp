@@ -6,6 +6,7 @@
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/crystals.h"
+#include "view/hedge_snow.h"
 #include "view/logs.h"
 #include "view/models.h"
 #include "view/parapets.h"
@@ -152,12 +153,23 @@ void PropBuilder::add_hedge(const Tile& tile) {
     const int order = (tile.is_over ? rows.last : tile.row) + 1 + here.rows;
     const double high = here.rows * kTile * kPropRise, x = props_.x + tile.column * kTile, y = props_.y + (tile.row + here.rows) * kTile;
     HedgeTile hedge{x, y, tile.base + high, roof ? 0 : high};
-    for (int i = 0; i < 4 && roof; i++) hedge.rise[i] = props_.rise_of_roof(tile.column + i % 2, tile.row + i / 2);
-    constexpr int kAcross[HedgeTile::kSides] = {0, 1, 0, -1}, kDown[HedgeTile::kSides] = {-1, 0, 1, 0};
-    for (int side = 0; side < HedgeTile::kSides; side++) {
-        const int column = tile.column + kAcross[side], row = tile.row + kDown[side];
+    hedge.snows = props_.snows;
+    for (int i = 0; i < 4 && roof; i++) {
+        const int column = tile.column + i % 2, row = tile.row + i / 2;
+        hedge.rise[i] = props_.rise_of_roof(column, row);
+        hedge.slope[i][0] = (props_.rise_of_roof(column + 1, row) - props_.rise_of_roof(column - 1, row)) / (2 * kTile);
+        hedge.slope[i][1] = (props_.rise_of_roof(column, row + 1) - props_.rise_of_roof(column, row - 1)) / (2 * kTile);
+    }
+    const auto ends = [&](int across, int down) {
+        const int column = tile.column + across, row = tile.row + down;
         const bool outside = column < 0 || column >= props_.width || row < 0 || row >= props_.height;
-        hedge.open[side] = !outside && !(is_leafy(tile.plane, column, row) && prop(tile.plane, column, row).rows == here.rows);
+        return !outside && !(is_leafy(tile.plane, column, row) && prop(tile.plane, column, row).rows == here.rows);
+    };
+    constexpr int kAcross[HedgeTile::kSides] = {0, 1, 0, -1}, kDown[HedgeTile::kSides] = {-1, 0, 1, 0};
+    for (int side = 0; side < HedgeTile::kSides; side++) hedge.open[side] = ends(kAcross[side], kDown[side]);
+    for (int corner = 0; corner < 4; corner++) {
+        const bool goes_on = !hedge.open[corner % 2 ? HedgeTile::kEast : HedgeTile::kWest] && !hedge.open[corner / 2 ? HedgeTile::kSouth : HedgeTile::kNorth];
+        hedge.notch[corner] = goes_on && ends(corner % 2 ? 1 : -1, corner / 2 ? 1 : -1);
     }
     const Plant plant = leaves_ ? grow_hedge(hedge) : grow_hedge_net(hedge);
     if (!leaves_) props_.plants |= only(kHedgePicture);
@@ -168,6 +180,12 @@ void PropBuilder::add_hedge(const Tile& tile) {
     };
     put(kSideTurn, plant.foot);
     put(kBodyTurn, plant.crown);
+    if (props_.snows) {
+        // It comes after these leaves and the next ones to the south, whose edge it hides.
+        const std::vector<Corner> blanket = cover_hedge(hedge, leaves_);
+        const int last = order + (tile.is_over || hedge.open[HedgeTile::kSouth] ? 0 : 1);
+        keep({tile.group, last + Props::begins_with_bodies(props_.y + last * kTile), kRoofTurn, y, x}, blanket.data(), blanket.size());
+    }
     if (roof) {
         if (!props_.cell(tile.plane, tile.column, tile.row).house) add_sides(tile, rows, tile.is_over ? rows.first + here.rows : order, order);
         return;

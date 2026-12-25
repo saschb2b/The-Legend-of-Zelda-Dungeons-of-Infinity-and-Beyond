@@ -65,9 +65,17 @@ Value lingers(Call& call) { return view(call).linger().goes_on(); }
 // How much of the light at the edges of the picture goes on beside it, or above and below it.
 Value light_beside(Call& call) { return view(call).light_beside(call.yes(0)); }
 
-// In this picture a page covers the rooms.
+// What has come over the forest of the fireworks: the number of a sound, how loud and how high it is.
+Value heard(Call& call) {
+    HdView& view = call.engine().hd_view;
+    Fireworks::Sound sound;
+    if (!(call[0].is_undefined() ? view.hear(sound) : view.hear(static_cast<int64_t>(call.real(0)), sound))) return {};
+    return list(call, {static_cast<double>(sound.which), sound.loud, sound.pitch});
+}
+
+// In this picture a page covers the rooms, or it is all dark.
 Value rest(Call& call) {
-    call.engine().hd_view.rest();
+    call.engine().hd_view.rest(call.count() > 0 && call.yes(0));
     return {};
 }
 
@@ -99,7 +107,8 @@ const Function view_functions[] = {
     {"NovaHD_Stair", 0, 0, stair},
     {"NovaHD_Lingers", 0, 0, lingers},
     {"NovaHD_LightBeside", 1, 1, light_beside},
-    {"NovaHD_Rest", 0, 0, rest},
+    {"NovaHD_Heard", 1, 1, heard},
+    {"NovaHD_Rest", 0, 1, rest},
     {"NovaHD_Fit", 1, 1, fit},
     {"NovaHD_Cover", 0, 0, cover},
     {"NovaHD_Uncover", 0, 0, uncover},
@@ -154,7 +163,9 @@ void tell_quality(Engine& engine) {
             if (reports) log_line("Step %lld, %s", step, line.c_str());
         }
     };
-    if (view.shaders().take_change() && reports) log_line("Step %lld, now drawn in quality %s", step, HdView::name_of(view.shaders().quality()));
+    if (view.shaders().take_change() && reports) {
+        log_line("Step %lld, now drawn in quality %s%s", step, HdView::name_of(view.shaders().quality()), view.shaders().are_bright() ? ", for HDR" : "");
+    }
     Size scene;
     if (view.take_size(scene) && reports) {
         log_line("Step %lld, now the rooms have %d x %d pixels%s", step, scene.width, scene.height, view.is_coarse() ? ", one for each of the game" : "");

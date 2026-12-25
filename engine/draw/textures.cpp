@@ -41,9 +41,9 @@ void Graphics::make_texture(Texture& texture, const void* pixels, bool has_room)
 
 // Of the texture that is bound
 void Graphics::set_pixels(const Texture& texture, const void* pixels) {
-    const uint32_t colours = texture.small ? gl::kRgb : gl::kRgba;
+    const uint32_t colours = texture.small ? gl::kRgb : gl::kRgba, kind = texture.small ? gl::kShort565 : texture.bright ? gl::kHalfFloat : gl::kByte;
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
-    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(colours), std::max(all.width, 1), std::max(all.height, 1), 0, colours, texture.small ? gl::kShort565 : gl::kByte, pixels);
+    gl_.TexImage2D(gl::kTexture2D, 0, static_cast<int>(texture.bright ? gl::kRgbaHalfFloats : colours), std::max(all.width, 1), std::max(all.height, 1), 0, colours, kind, pixels);
 }
 
 void Graphics::delete_texture(size_t slot) {
@@ -160,7 +160,7 @@ int Graphics::add_surface(int width, int height, bool small) {
     size_t slot = 0;
     for (size_t i = 0; i < free_spares_; i++) {
         const Texture& spare = textures_[spare_surfaces_[i]];
-        if (spare.width != width || spare.height != height || spare.small != small || spare.detail != Detail{}) continue;
+        if (spare.width != width || spare.height != height || spare.small != small || spare.bright || spare.detail != Detail{}) continue;
         slot = spare_surfaces_[i];
         spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
         free_spares_--;
@@ -210,7 +210,7 @@ bool Graphics::save_pictures(size_t bytes) {
     size_t done = 0;
     for (size_t slot = 1; keeps_ && done < bytes && slot < textures_.size(); slot++) {
         Texture& texture = textures_[slot];
-        if (!texture.framebuffer || texture.fate != Fate::kSaved || !texture.is_changed || texture.small || texture.detail != Detail{}) continue;
+        if (!texture.framebuffer || texture.fate != Fate::kSaved || !texture.is_changed || texture.small || texture.bright || texture.detail != Detail{}) continue;
         // A removed one waits for the next that wants a surface of its size.
         if (std::find(spare_surfaces_.begin(), spare_surfaces_.end(), slot) != spare_surfaces_.end()) continue;
         texture.is_changed = false;
@@ -248,6 +248,21 @@ void Graphics::set_detail(int surface, Detail detail) {
     if (texture.detail == detail) return;
     submit();
     texture.detail = detail;
+    give_pixels(slot);
+}
+
+void Graphics::set_bright(int surface, bool is_bright) {
+    if (!is_surface(surface) || this->is_bright(surface) == is_bright || (is_bright && !can_be_bright_)) return;
+    submit();
+    const size_t slot = slot_of(surface);
+    Texture& texture = textures_[slot];
+    texture.bright = is_bright;
+    give_pixels(slot);
+    gl_.BindFramebuffer(gl::kFramebuffer, texture.framebuffer);
+    sent_.state.target = kNoTarget;
+    if (!is_bright || gl_.CheckFramebufferStatus(gl::kFramebuffer) == gl::kFramebufferComplete) return;
+    log_line("nothing can be drawn with colours brighter than white here");
+    texture.bright = can_be_bright_ = false;
     give_pixels(slot);
 }
 
@@ -317,7 +332,8 @@ void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
     const int y = window ? window_below_ + window_height_ - part.y - part.height : part.y;
-    gl_.read(x, y, part.width, part.height, rgba);
+    if (is_bright(surface)) gl_.read_bright(x, y, part.width, part.height, rgba);
+    else gl_.read(x, y, part.width, part.height, rgba);
     if (!window) return;
     const size_t row = static_cast<size_t>(part.width) * 4;  // OpenGL gives a window's lowest row first
     for (int i = 0; i < part.height / 2; i++) {

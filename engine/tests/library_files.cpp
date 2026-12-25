@@ -3,6 +3,7 @@
 //
 //     test_library_files REFERENCE FOLDER      the reference folder, and an empty folder to write to
 #include <ctime>
+#include <filesystem>
 
 #include "script/convert.h"
 #include "script/packed.h"
@@ -508,8 +509,8 @@ void try_ini(Tests& test) {
     test.call("ini_close");
 }
 
-// A save file as GameMaker's own player wrote it: the packed bytes are those of `language/buffers`.
-void try_saves(Tests& test) {
+// A save file as GameMaker's own player wrote it: the packed bytes are those of `language/buffers`. `folder` is where it lies.
+void try_saves(Tests& test, const std::string& folder) {
     const char* const print = "aa7dcc0a2db93dd6399859e472ea438c";
     test.write("Users", "[?]\r\n?=\"Xzip by XGASOFT\"\r\n0=\"UserData\"\r\n[UserData]\r\nindex=\"0\"\r\n"
                         "data=\"eJxLTEpOTEpWqKisUkgcZY4yR5mjzFHmKHOUOcocSCYDAE6gGSY=\"\r\npath=\"\"\r\nreadonly=\"false\"\r\n");
@@ -521,6 +522,18 @@ void try_saves(Tests& test) {
         test.call("buffer_delete", {buffer});
     }
     test.expect("xzip_count", {"Users"}, 1);
+
+    std::string error;
+    const std::filesystem::path in_the_way = std::filesystem::path(folder) / "Users.new";
+    std::filesystem::create_directory(in_the_way);
+    test.expect("NovaSave_Trouble", {}, "");
+    check(!test.files.settle(error), "nobody can write the players while a folder is in the way");
+    test.expect("NovaSave_Trouble", {}, "refused");
+    test.expect("file_exists", {"Users"}, 1);
+    std::filesystem::remove(in_the_way);
+    test.files.try_again();
+    check(test.files.settle(error), "then they are written");
+    test.expect("NovaSave_Trouble", {}, "");
 }
 
 // Files that our additions bring lie in their pack. The game reads them like all others.
@@ -701,7 +714,7 @@ int main(int count, char** arguments) {
     try_hashes(test);
     try_files(test);
     try_ini(test);
-    try_saves(test);
+    try_saves(test, arguments[2]);
     try_added(test);
     try_json_files(test, arguments[2]);
     try_dates(test);

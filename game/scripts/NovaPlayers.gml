@@ -94,13 +94,13 @@ function NovaPlayers_Draw() {
     NovaMenu_Hints(prompts);
 }
 
-// One player: the saved run, all records, and what can be done
+// One player: the saved adventure, all records, and what can be done
 
 global.NovaRecords = [
-    {label: "Games played", stat: Stat.GamesPlayed, icon: sHUD_Map},
-    {label: "Games won", stat: Stat.GamesWon, icon: sHUD_Crystal},
+    {label: "Adventures played", stat: Stat.GamesPlayed, icon: sHUD_Map},
+    {label: "Adventures won", stat: Stat.GamesWon, icon: sHUD_Crystal},
     {label: "Deaths", stat: Stat.Deaths, icon: sHUD_Heart},
-    {label: "Monsters defeated", stat: Stat.Monsters, icon: sHUD_Icon_Attack},
+    {label: "Enemies defeated", stat: Stat.Monsters, icon: sHUD_Icon_Attack},
     {label: "Rupees collected", stat: Stat.Rupees, icon: sHUD_Icon_Rupees},
     {label: "Treasures opened", stat: Stat.Treasures, icon: sItem_Treasure},
     {label: "Best time", stat: Stat.BestTime, icon: -1}
@@ -141,7 +141,7 @@ function NovaPlayer_DrawRecords(player, x, y, width) {
 }
 
 function NovaPlayer_Draw() {
-    var player = global.UserIndex;
+    var player = Edited;
     var menu = NovaMenu_Layout();
     var summary = NovaSave_Summary(player);
     NovaMenu_Heading(["Players", summary.name]);
@@ -155,9 +155,9 @@ function NovaPlayer_Draw() {
         NovaTap_Row(i, menu.left + i * (width + 10) - 5, 167, width + 10, 32);
     }
     NovaMenu_Cursor(menu.left + Focus * (width + 10), 172, width, 22, Dialog ? 0.4 : 1);
-    var help = ["Return to the adventure menu as " + summary.name + ".", "Change this player's name.", "Erase this player's save and records after you confirm."];
+    var help = ["Play as " + summary.name + ".", "Change this player's name.", "Erase this player with the saved adventure and all records."];
     NovaUI_Text(200, 199.5, help[Focus], 0.9, NovaCream, 0.5);
-    if (Dialog) NovaMenu_Dialog("Delete " + summary.name + "?", summary.saved ? "The floor " + string(summary.floor) + " run and all records are erased." : "All of this player's records are erased.", DialogFocus, "Delete player");
+    if (Dialog) NovaMenu_Dialog("Delete " + summary.name + "?", summary.saved ? "The adventure on floor " + string(summary.floor) + " and all records are erased." : "All of this player's records are erased.", DialogFocus, "Delete player");
     NovaMenu_Hints([NovaHint_Select()]);
 }
 
@@ -168,12 +168,13 @@ function NovaPlayer_Step(close) {
         DialogFocus = answer.focus;
         if (answer.result != "") Dialog = false;
         if (answer.result == "confirm") {
-            NovaSetup_Forget(global.UserIndex);
-            NovaPlayed_Forget(global.UserIndex);
-            NovaKnown_Forget(global.UserIndex);
-            NovaAssist_Forget(global.UserIndex);
-            NovaButtons_Forget(global.UserIndex);
-            NovaPostcard_Remove(global.UserIndex);
+            NovaSetup_Forget(Edited);
+            NovaPlayed_Forget(Edited);
+            NovaKnown_Forget(Edited);
+            NovaAssist_Forget(Edited);
+            NovaButtons_Forget(Edited);
+            NovaPostcard_Remove(Edited);
+            global.UserIndex = Edited; // the author's function takes this one
             User_Delete();
             NovaMenu_RestorePlayer();
             NovaMenu_Go("players", 0);
@@ -189,9 +190,12 @@ function NovaPlayer_Step(close) {
 
 function NovaPlayer_Confirm() {
     switch (Focus) {
-        case 0: NovaMenu_Go("home", 0); break;
+        case 0:
+            NovaMenu_SelectPlayer(Edited);
+            NovaMenu_Go("home", 0);
+            break;
         case 1:
-            TypedName = global.Users[global.UserIndex].Name;
+            TypedName = global.Users[Edited].Name;
             NameCell = 0;
             NameNotice = "";
             NovaMenu_Go("rename", 0);
@@ -234,7 +238,7 @@ function NovaRename_Confirm() {
     else if (NameCell == NovaLetterCount) NovaRename_Erase();
     else if (string_trim(TypedName) == "") NameNotice = "Enter at least one letter.";
     else {
-        global.Users[global.UserIndex].Name = TypedName;
+        global.Users[Edited].Name = TypedName;
         User_Save();
         NovaMenu_Go("player");
     }
@@ -262,7 +266,7 @@ function NovaRename_DrawSpace(x, y, colour) {
 // The letters as keys, and above them the name on eight places, between the two buttons that take a letter away and add a space
 function NovaRename_Draw() {
     var menu = NovaMenu_Layout();
-    NovaMenu_Heading(["Players", global.Users[global.UserIndex].Name, "Rename"]);
+    NovaMenu_Heading(["Players", global.Users[Edited].Name, "Rename"]);
     NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
     for (var i = 0; i < 8; i++) {
         var px = 200 + (i - 4) * 22;

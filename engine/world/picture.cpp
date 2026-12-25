@@ -123,6 +123,7 @@ bool Picture::run_events(int number) {
 bool Picture::draw_views() {
     Graphics& graphics = drawing_.graphics;
     if (!graphics.is_surface(application_surface_)) application_surface_ = graphics.add_surface(window_width_, window_height_);
+    graphics.set_bright(application_surface_, is_bright_);
     Room& room = world_.room;
     graphics.set_target(application_surface_);
     graphics.clear(kBlack | (room.background & 0xffffff));

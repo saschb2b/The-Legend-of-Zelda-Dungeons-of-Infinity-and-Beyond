@@ -14,6 +14,7 @@ function NovaUI_Check() {
     global.NovaChecks = {count: 0, wrong: 0};
     NovaUI_CheckMarks();
     NovaUI_CheckLines();
+    NovaUI_CheckPages();
     NovaUI_CheckPlaces();
     NovaUI_CheckPeople();
     NovaUI_CheckItems();
@@ -41,8 +42,9 @@ function NovaUI_CheckMarks() {
         ["It costs 50 rupees.", "It costs {50 rupees}."],
         ["1 rupee", "{1 rupee}"],
         ["Many rupees", "Many rupees"],
-        ["Press the action button.", "Press the {@action} button."],
-        ["Hold sword button to charge.", "Hold {@sword} button to charge."],
+        ["Press the action button.", "Press the {@action}."],
+        ["Hold sword button to charge.", "Hold {@sword} to charge."],
+        ["Hold sword\nbutton to charge.", "Hold {@sword}\nto charge."],
         ["Bow, bombs and Bow", "{Bow}, {bombs} and {Bow}"],
         ["Oh No! You have been cursed!\nEffect: The map is hidden.", "Oh No! You have been {cursed}!\n{Effect:} The map is hidden."],
         ["You are now uncursed.", "You are now uncursed."],
@@ -64,6 +66,25 @@ function NovaUI_CheckLines() {
             together += (i > 0 ? " " : "") + line;
         }
         NovaUI_CheckThat("words of " + string(width), string_replace_all(together, "} {", " "), text);
+    }
+}
+
+// Where a text of the game goes on to its next page, which is after three lines
+function NovaUI_CheckPages() {
+    var texts = [
+        ["Spare me your hearts?/I give you/my rupees/in exchange.", true, "Spare me your hearts?/I give you//my rupees/in exchange."],
+        ["Spare me your hearts?/I give you/my rupees/in exchange.", false, "Spare me your hearts?/I give you/my rupees/in exchange."],
+        ["A beam/that turns enemies/into bombs. Needs to be/charged.", false, "A beam/that turns enemies//into bombs. Needs to be/charged."],
+        ["one/two/three/four/five/six/seven", true, "one/two/three/four/five//six/seven"],
+        ["Farewell...///my...///friend...", false, "Farewell...///my...///friend..."],
+        ["one/two/three/four/five", true, "one/two/three/four/five"],
+        ["one/two/three", true, "one/two/three"],
+        ["one", true, "one"],
+    ];
+    for (var i = 0; i < array_length(texts); i++) {
+        var lines = SplitStrToArray(texts[i][0], "/");
+        NovaMessage_KeepTogether(lines, texts[i][1]);
+        NovaUI_CheckThat("pages of \"" + texts[i][0] + "\"", string_join_ext("/", lines), texts[i][2]);
     }
 }
 

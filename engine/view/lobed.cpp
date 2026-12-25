@@ -2,6 +2,7 @@
 
 #include "view/chance.h"
 #include "view/leaves.h"
+#include "view/snow_leaves.h"
 
 namespace beyond {
 
@@ -56,6 +57,8 @@ std::vector<Corner> Lobed::grow() {
         fill({out * (far * 0.61 * length) + Vector{0, 0, rise * 0.10}, out, {-out.y, out.x, 0}, far * 0.42 * length, far * 0.31, rise * 0.72, own(30 + i) - 0.5, i});
     }
     fill({{0, 0, rise * 0.42}, {0, -1, 0}, {1, 0, 0}, far * 0.36, far * 0.36, rise * 0.58, 0.5, kLobes});
+    // Less than on what nobody cuts or lifts
+    if (tree_.snows) add_snow(leaves_, {start(kLobes), {0, 0, rise * 0.10}, far * 0.92, rise * 0.92, 0.80, 2, seed_});
     return leaves_.take();
 }
 

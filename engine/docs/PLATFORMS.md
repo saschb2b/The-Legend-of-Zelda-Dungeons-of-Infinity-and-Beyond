@@ -2,7 +2,7 @@
 
 The player gets one file and opens it. The app loads the original game from PortMaster by itself, shows how far it is, and begins. There is nothing to choose, no file to pick and no second program. Every later start is immediate and needs no network.
 
-The program is a single file with our additions inside. It has no part of the game in it and does nothing without the original.
+The program is a single file with the game's scripts and our additions inside. Of the author's pictures and sounds it only has the few that came after version 1.1.6, the one that PortMaster offers, and it does nothing without that original.
 
 ## Where things lie
 
@@ -24,7 +24,7 @@ DATA is the first of these that fits:
 
 3.0.0-beta.1 had other names for these places: `beyond` for the last one on a PC, `Saves/NovaAdventureStep/` for the saves on Android, and `zeldadoi-beyond` for the folder on a handheld. When a player opens a later version for the first time, it gives what is there the new names, as long as nothing else has them (`rename_places_of_beta`). That goes away with 3.0.0.
 
-The program starts in the full screen, or in a window if the player has chosen that (`savedata/options.ini`, `[Display] FullScreen`). Two programs with the same DATA do not disturb each other: one loads the original, the other waits for it.
+The program starts in the full screen, or in a window if the player has chosen that (`savedata/options.ini`, `[Display] FullScreen`). What they want of a [display with HDR](HDR.md) stands there too, and counts from the first picture on. Two programs with the same DATA do not disturb each other: one loads the original, the other waits for it.
 
 With `beyond FOLDER`, as in the tests, FOLDER holds the game, nothing is loaded from the network, and the saves go where `--saves` says.
 
@@ -191,6 +191,49 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 | `beyond_draw_frames(x, y, width, height, colour, late_colour)` | The last two seconds in this rectangle, 120 places for as many steps of the game |
 | `beyond_looks()` | "High 1280x960": how the place in the picture is drawn now. Empty while there is none |
 
+## The benchmark
+
+`Options > Display > Benchmark` is a journey of about a minute through the game, and then a page that says how fast it ran. It is there on the title only, because it leaves the game. The game itself plays: eight places from the valley of the title to the fortress, seven seconds each, and the hero walks and fights as `NovaBenchScenes.gml` tells him. B ends it. Any other button shows that, and does it when it is pressed again.
+
+- **It is the same everywhere.** Every place is a new floor with a seed of its own, the lists that the game carries from floor to floor are new for it, and the day is always the first of June. So everything stands in the same place in the same step, in every quality, with few pictures and with many, and after any adventure. A program of its own can be compared with an older one that way.
+- **It is drawn as the player has set it.** *Automatic* stays with the quality and the pixels that it has when the journey begins (`QualityChoice::hold`).
+- **Nothing gets ready in front of the player.** Behind the first page the shaders are translated and the place of the title goes its whole way once. A room is made in the dark between two places, under the name of the next one, and is shown when the view has everything for it. While the hero is there no other room gets ready (`Workshop::stay`), because he goes through no door.
+- **What counts** is the time from one picture to the next while a place is shown (`Benchmark`, `library/benchmark.h`). *In the slowest hundredth* is how many pictures a second there would be if all took as long as the slowest hundredth of them. A display with 165 Hz cannot show 60 pictures evenly, so all that came in time count as equally long there. *Longest* is the longest wait of a place.
+- **To draw one:** no display shows more pictures than the game makes, so they do not say what a device has left. For that the last picture of every place is drawn again and again in the dark, as when the program chooses a quality (`SteadyTime`). The page has the mean of all places.
+- **The sentence** (`judge`) says whether that was smooth, and what would be better for this device. The place that takes the longest decides. A quality is only recommended if `QualityChoice` would find time for it, and a button sets it. If neither the graphics chip nor the program had too much to do, it says that something else kept the device busy.
+- **Nothing of the player's is touched.** The save folder takes no changes until the end (`Files::seal`). Who travels is a player of his own behind those of the file, so records, counts and hints that have been seen are his. `NovaBench_Keep` has everything else that a journey changes, and puts it back. The game's dice lie as before, nothing vibrates, and no statistics are sent. If a mistake in a script ends the journey, the program ends, because nobody may go on playing where nothing is written.
+
+The same goes into `log.txt`. `beyond --benchmark FOLDER` does all of it without a hand, writes the result to the standard output, and ends:
+
+```
+The benchmark: 60.0 pictures a second, 42.4 in the slowest hundredth
+3.0.0, Ubuntu 26.04.1 LTS, Framework Laptop 13 Pro (Intel Core Ultra Series 3), Intel Arc B390
+1280x960, High
+                          a second longest wait   drawing   at work
+The valley                    60.1      17.8 ms   9.33 ms   2.05 ms
+Hyrule Castle                 60.2      25.6 ms   3.59 ms   1.46 ms
+Catacombs                     60.0      22.2 ms   5.52 ms   2.00 ms
+Arcade                        59.3      98.5 ms   5.32 ms   4.52 ms   elsewhere 95
+…
+All of it                     60.0      98.5 ms   6.32 ms   2.29 ms
+High runs smoothly here.
+```
+
+`drawing` is the time that the graphics chip needs for a picture, and `at work` that of the program for one: its steps and its orders to the driver, without the wait for the display. Behind a wait of 50 ms and more stands [what the program did](#what-a-device-says) then, or `elsewhere` if that was somebody else. With `--steps` or `--fast` nothing is measured, so that a test always has the same page. On a display with [HDR](HDR.md) the quality is called `High in HDR`, because the same pictures take longer there.
+
+| Function | |
+| --- | --- |
+| `beyond_bench_asked()` | Whether the program was started with `--benchmark` |
+| `beyond_bench_begin()` | From now on nothing is written, and the quality stays. Gives its name |
+| `beyond_bench_place(name)` | The pictures from now on show this place. `""` for one that does not count |
+| `beyond_bench_ready()` | Whether everything is there that the next pictures need |
+| `beyond_bench_measure()` | A part of finding out how long the last picture takes to draw. Gives whether that goes on. The game has to stand still |
+| `beyond_bench_end(whole)` | Everything may be written again. There is a result if the journey was whole |
+| `beyond_bench_result()` | The numbers for the page, `undefined` without a result |
+| `beyond_bench_copy()` | Copies what stands in the log. False if the system does not allow it |
+
+A place in `NovaBench_Scenes` is a floor, a seed, a room, where he stands, what he has, who else is there, and what he does. `call NovaBench_Try`, a [command for tests](INTERFACE.md#looking-at-it), reads others from `bench.json` in the folder of the saves, so one looks for them without a new build. `call NovaBench_Watch 20` writes down every 20 steps where everything in the room is, for whoever compares two journeys, and `call NovaBench_Rooms` lists the rooms of a floor (`engine/tools/stage/scripts/NovaBenchTry.gml`).
+
 ## Packages
 
 The names of the files, and those of the programs inside, are part of the program that is already on the devices of the players. They must not change.
@@ -228,7 +271,7 @@ What differs in the build:
 
 ### The AppImage
 
-AppImage's own program and behind it a compressed picture of a folder, put together by `app_image` in `platforms/build.py`. In the folder are the program, its `.desktop` and icon for a desktop, the licences, and `recomplauncher.json`, because RecompLauncher unpacks the file and starts what lies in it.
+AppImage's own program and behind it a compressed picture of a folder, put together by `app_image` in `platforms/build.py`. In the folder are the program, its `.desktop` and icon for a desktop, the licences, and `recomplauncher.json`, because RecompLauncher unpacks the file and starts what lies in it. The window takes its picture from there, too (`app_image_icon`): a desktop knows those of installed programs only.
 
 - The player's system mounts the picture with FUSE. That needs nothing but `/dev/fuse` and `fusermount3` or `fusermount`, which desktops have. The first process becomes the game itself.
 - Without FUSE it says so and ends. `--appimage-extract-and-run` as a word or `APPIMAGE_EXTRACT_AND_RUN=1` in the environment let it unpack itself into `/tmp/appimage_extracted_` with the MD5 of the file behind that. The folder stays there, by a mistake of the version from 20251108.

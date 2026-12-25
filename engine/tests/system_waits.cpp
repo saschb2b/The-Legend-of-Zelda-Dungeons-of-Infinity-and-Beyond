@@ -38,8 +38,9 @@ void check_thing(Program& program, const Thing& thing) {
 
     thing.press(true);
     program.step();
-    check(thing.down() && thing.pressed(), say("the next press counts"));
+    const bool is_down = thing.down(), is_first_there = !thing.pressed();  // on this device, see Input::follow_hand
     program.step();
+    check(is_down && thing.down() && thing.pressed() == is_first_there, say("the next press counts"));
     check(!is_pressed(program), say("what is held down before is no press"));
     program.step();
     check(thing.down() && !thing.pressed() && !thing.released(), say("and goes on"));
@@ -264,7 +265,7 @@ void check_script() {
     for (int64_t step = 0; step < 7; step++) {
         check(!is_pressed(program), "a scripted press ends nothing before step " + std::to_string(step));
         program.step();
-        check(program.input.controllers.pressed(0, 32769) == (step == 3) && program.input.controllers.down(0, 32769) == (step == 3 || step == 4),
+        check(program.input.controllers.pressed(0, 32769) == (step == 4) && program.input.controllers.down(0, 32769) == (step == 3 || step == 4),
               "and comes in step " + std::to_string(step));
     }
 }

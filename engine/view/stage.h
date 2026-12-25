@@ -89,6 +89,10 @@ struct Stage {
     float lamps = 1;             // and that of the game's lamps
     static constexpr float kEverywhere = 100000;
     float fires = kEverywhere;   // so far from the place of the spotlight its fires burn. Further away they are out
+    // A lamp of the game that this moment has a better light for: it is out if it hangs so close to this place of the flat picture.
+    struct Instead {
+        float x = 0, y = 0, near = 0;
+    } instead;
     struct Light {
         int name;                // the same in every picture, from 0 on
         Lamp lamp;
@@ -148,6 +152,7 @@ struct Stage {
     void clear();
     void step_back(float part) { back = std::max(back, part); }
     float fire_at(double x, double y) const;  // how strongly one burns at this place, from 0 to 1
+    bool has_better(double x, double y) const;  // whether the game's lamp there is out
     // Of several the one that takes more light away counts.
     void show(const Spotlight& spotlight);
     // Nothing comes of a light that is too weak to be seen. The halo is over whoever stands there and makes him pale, so there is little of it.

@@ -7,17 +7,15 @@ if(Shooting || Dead) exit;
 
 if(MiniArcade){
 
-	if(oZerberk_MiniArcade_Game.State == MiniArcadeState.Start){
-		if(input_check_pressed("menu_access")){
-			input_clear_momentary(true);
-			instance_destroy(MiniAracdeInst);
-			MiniArcade = false;
-			global.Arcade_ActiveInst.State = ArcadeState.GameStarted;
-		}
+	var _Plays = oZerberk_MiniArcade_Game.State == MiniArcadeState.Start;
+	if(_Plays ? input_check_pressed("menu_access") : NovaBackPressed()){
+		input_clear_momentary(true);
+		instance_destroy(MiniAracdeInst);
+		MiniArcade = false;
+		global.Arcade_ActiveInst.State = ArcadeState.GameStarted;
 		exit;
 	}
-
-
+	if(_Plays || input_check_pressed(NovaVerb_Confirm)) exit;
 
 }
 
@@ -47,7 +45,7 @@ if(KeyDown){
 	vy = Speed;
 }
 
-if(input_check_pressed("sword")){
+if(NovaArcade_Acts()){
 
 	sprite_index = sZerberk_Hero_Shooting;
 

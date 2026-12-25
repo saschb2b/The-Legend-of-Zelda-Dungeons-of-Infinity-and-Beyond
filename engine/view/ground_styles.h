@@ -26,6 +26,8 @@ struct GroundStyle {
         kCloths,                       // carpets, one kind for each area, and so on
         kHems = kCloths + kAreas, kKerbs = kHems + kAreas, kKinds = kKerbs + kAreas,
     };
+    // Whether somebody has laid such a stone on top of whatever is there.
+    static constexpr bool is_laid(uint8_t kind) { return kind == kSteps || kind == kDoorstep; }
     enum Sort : uint8_t { kNone, kStones, kWood, kSand, kSoil, kPath, kCloth, kHem, kKerb, kTeeth, kPiece };
     Sort sort = kNone;
     uint8_t moves = 0;                 // 1 to 4 for a floor that does, in the order of the kinds from kPieces on

@@ -51,5 +51,6 @@ void add_view_functions(Scripts& scripts);          // the game's own NovaHD_*, 
 void add_vista_functions(Scripts& scripts);         // NovaVista_*, for the title
 void add_passage_functions(Scripts& scripts);       // NovaPassage_*, for the way from there into the game
 void add_overlay_functions(Scripts& scripts);       // beyond_*, for what lies over every picture, and the frame rate
+void add_journey_functions(Scripts& scripts);       // beyond_bench_*, for the benchmark
 
 }  // namespace beyond

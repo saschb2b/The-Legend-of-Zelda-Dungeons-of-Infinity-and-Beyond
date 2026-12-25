@@ -32,6 +32,14 @@ Value file_copy(Call& call) {
     return answer(call, call.engine().files.copy(call.text(0), call.text(1), error), error);
 }
 
+// NovaSave_Trouble(), for the pages that say what is saved: why the players are not on the disk as the game wrote them last. "" if they are,
+// "full" if there is no room for them, otherwise "refused". It is known in the picture after the step that has written them.
+Value save_trouble(Call& call) {
+    const Files::Trouble trouble = call.engine().files.trouble();
+    if (trouble == Files::Trouble::kNone) return "";
+    return trouble == Files::Trouble::kFull ? "full" : "refused";
+}
+
 // --- Searching -------------------------------------------------------------------------------------------------------
 
 // The names come without their folder, "" when there are no more.
@@ -181,6 +189,7 @@ const Function file_functions[] = {
     {"file_delete", 1, 1, file_delete},
     {"file_rename", 2, 2, file_rename},
     {"file_copy", 2, 2, file_copy},
+    {"NovaSave_Trouble", 0, 0, save_trouble},
 
     {"file_find_first", 2, 2, file_find_first},
     {"file_find_next", 0, 0, file_find_next},

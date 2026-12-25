@@ -222,8 +222,11 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     stand.level = level;
     stand.middle = middle;
     const int floor = floor_of(instance, level);
-    stand.low = floor == kFloorLower || (floor == kFloorBoth && rooms_.is_low(middle, foot));
     const RoomModel* const room = rooms_.room_at(middle, foot);
+    // A ghost belongs to the upper floor, which brings him over everything in the flat picture, even where there is only the lower one.
+    const bool is_over_none = type.spirit > 0 && room && room->relief.tall;
+    if (is_over_none) stand.level = kLevelLower;
+    stand.low = is_over_none || floor == kFloorLower || (floor == kFloorBoth && rooms_.is_low(middle, foot));
     stand.tall = stand.low && room && room->relief.tall;
 
     if (instance.object == house_door_ && rooms_.is_dark(middle, instance.y + 1)) return false;  // the game shows no door there either

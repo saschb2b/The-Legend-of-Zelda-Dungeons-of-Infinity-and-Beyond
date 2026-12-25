@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The buttons for touch screens</title>
+<style>
+  body { margin: 0; --rim: #fff0bd9e; --gold: #ffd682 }
+  button, .cross {
+    appearance: none; position: absolute; transform: translate(-50%, -50%) scale(1.65);
+    display: flex; align-items: center; justify-content: center; gap: .4em;
+    width: 72px; height: 72px; padding: 0; margin: 0;
+    background: linear-gradient(#1b3642e8, #071722df); border: 1.5px solid var(--rim); border-radius: 50%; color: #fff5d8;
+    box-shadow: inset 0 2px 0 #ffffff27, inset 0 -3px 0 #0005, 0 2px 1px #000b, 0 0 0 2px #06141ca1;
+    font: 700 14px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em;
+  }
+  button::before {
+    content: ""; flex: none; width: 110%; height: 110%;
+    background: linear-gradient(var(--top, #f8efcf), var(--base, #c0b797)); mask: var(--glyph) center / contain no-repeat;
+  }
+  .face { border-color: var(--base); background: #06121fe0; box-shadow: inset 0 0 0 2px #0006, 0 3px 1px #020d18ba, 0 0 0 2px #041321a6 }
+  .a { --glyph: url(switch_button_a.png); --top: #adffd7; --base: #4fc4a2 }
+  .b { --glyph: url(switch_button_b.png); --top: #ffbea0; --base: #fa7864 }
+  .x { --glyph: url(switch_button_x.png); --top: #b1e6ff; --base: #6eaadb }
+  .y { --glyph: url(switch_button_y.png); --top: #ffecab; --base: #f2b64c }
+
+  .l, .r { width: 104.4px; height: 52px }
+  .l { --glyph: url(switch_button_l.png); border-radius: 55% 12px 12px 12px }
+  .r { --glyph: url(switch_button_r.png); border-radius: 12px 55% 12px 12px }
+
+  .word { width: auto; height: 52px; padding-inline: .85em 1em; border-radius: 24px }
+  .word::before { width: 2em; height: 2em; margin-left: -.3em }
+  .select { --glyph: url(switch_button_minus.png) }
+  .start { --glyph: url(switch_button_plus.png) }
+  .status { --glyph: url(switch_stick_r_press.png) }
+
+  .menu { width: 52px; height: 52px; border-radius: 24px; font-size: 0 }
+  .menu::before {
+    width: 1.12em; height: 2px; margin-inline: .25em; mask: none; font-size: 16px;
+    background: var(--gold); box-shadow: 0 -.36em var(--gold), 0 .36em var(--gold);
+  }
+
+  .pressed { border-color: var(--top, #ffefa6); box-shadow: 0 0 13px var(--base, #ffc758a8), inset 0 0 10px #eaa54280 }
+
+  /* In each of the two glyphs the arrow of its own way is filled. What they have in common is the cross with four holes. */
+  .cross { width: 195.84px; height: 195.84px; transform: translate(-50%, -50%); background: radial-gradient(circle, #071826d9 61%, #173746dd 62%, #06111fda 71%) }
+  .cross::before {
+    content: ""; position: absolute; inset: 6%; background: linear-gradient(#fff4d6, #b8c5bb 70%, #8fa9a9);
+    mask: url(switch_dpad_up.png) center / 130% no-repeat, url(switch_dpad_down.png) center / 130% no-repeat; mask-composite: intersect;
+  }
+  .cross::after {
+    content: ""; width: 14%; height: 14%; transform: translate(var(--right), var(--down)) rotate(45deg);
+    background: linear-gradient(135deg, #315463, #0b1a2a); border: 2px solid #163042; border-radius: 20%; box-shadow: inset 2px 2px #ffffff38, 1px 1px #fff5ccad;
+  }
+  .cross.pressed::after { background: var(--gold); box-shadow: 0 0 12px #f4a130, inset 3px 3px #fff7c0 }
+</style>
+<body>
+<script>
+  let place = 0;
+  function put(kind, name, word = '') {
+    const node = document.createElement(kind);
+    node.className = name;
+    node.textContent = word;
+    node.style.left = place % 8 * 256 + 128 + 'px';
+    node.style.top = Math.floor(place / 8) * 256 + 128 + 'px';
+    document.body.append(node);
+    place++;
+    return node.style;
+  }
+  for (const pressed of ['', ' pressed']) {
+    for (const name of 'abxy') put('button', 'face ' + name + pressed);
+    for (const name of 'lr') put('button', name + pressed);
+    for (const name of ['select', 'start', 'status']) put('button', 'word ' + name + pressed, name);
+    put('button', 'menu' + pressed);
+  }
+  for (const down of [-125, 0, 125]) for (const right of [-125, 0, 125]) {
+    const cross = put('div', 'cross' + (down || right ? ' pressed' : ''));
+    cross.setProperty('--down', down + '%');
+    cross.setProperty('--right', right + '%');
+  }
+</script>

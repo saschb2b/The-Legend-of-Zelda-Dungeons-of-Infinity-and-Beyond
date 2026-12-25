@@ -33,7 +33,7 @@ void main() {
         float near = length(fract(cell) - 0.2 - 0.6 * vec2(fract(a * 57.3), b)), size = (0.035 + 0.055 * b * b) * (1.0 + float(i));
         float star = (1.0 - smoothstep(size * 0.4, size, near)) + 0.22 * exp(near * near * -90.0) * step(0.8, b);
         star *= step(0.40, a) * (0.62 + 0.38 * sin(Sky.z * (0.03 + 0.05 * b) + a * 40.0));
-        sum += mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.90, 0.72), fract(a * 13.7)) * star;
+        sum += brighter(mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.90, 0.72), fract(a * 13.7)), 1.6, star * star) * star;
     }
     float turn = Sky.z / 330.0, fell = fract(turn) * 6.0, dice = fract(sin(floor(turn) * 12.9898 + 0.7) * 437.5453);
     vec2 way = vec2(dice > 0.5 ? 0.55 : -0.55, 0.835), off = place - vec2(dice, fract(dice * 57.3) * 0.6) - way * (fell * 0.34);

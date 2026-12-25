@@ -77,6 +77,14 @@ function NovaMessage_PrisonerName(index) {
 
 // ---- Lines
 
+// A question stands together with its answers: if only its last line would come to their page, the one before goes there too, and so it does where a
+// text would end with a page for a single word. What the author has set apart by an empty line stays so. Both views break their pages after three
+function NovaMessage_KeepTogether(lines, asks) {
+    var last = array_length(lines) - 1;
+    if (last < 3 || last mod 3 != 0 || lines[last - 1] == "") return;
+    if (asks || string_pos(" ", lines[last]) == 0) array_insert(lines, last - 1, "");
+}
+
 function NovaMessage_ReadRows(message, box) {
     // The game breaks lines at spaces and at \\, never in a word
     var lines = [];
@@ -165,6 +173,15 @@ function NovaMessage_RowsOf(text, page) {
     return {first: first, count: count};
 }
 
+// ---- Answers
+
+// The one on which a question begins. "Buy" and "Yes" are what the player has come for. Only the strangers who want Link's hearts or his magic for good
+// ask for something that nobody has offered. There it is "No"
+function NovaMessage_FirstAnswer(box) {
+    with (oHeartGuy) if (DB_Script == box.Script) return 1;
+    return 0;
+}
+
 // ---- Words that stand out
 
 // Names of items and what the people of the village look for
@@ -205,8 +222,8 @@ function NovaMessage_Mark(text) {
         at = string_pos_ext(" rupee", plain, at + 6);
     }
     // The buttons themselves instead of their names
-    NovaMessage_MarkButton(found, plain, "action");
-    NovaMessage_MarkButton(found, plain, "sword");
+    NovaMessage_MarkButton(found, text, plain, "action");
+    NovaMessage_MarkButton(found, text, plain, "sword");
 
     array_sort(found, function(a, b) { return a.from - b.from; });
     var result = "";
@@ -221,11 +238,15 @@ function NovaMessage_Mark(text) {
     return result + string_delete(text, 1, done - 1);
 }
 
-function NovaMessage_MarkButton(found, plain, verb) {
-    var at = string_pos(" " + verb + " button", plain);
+// One sees that it is a button, so the word goes too. A line that ended before that word ends after the picture
+function NovaMessage_MarkButton(found, text, plain, verb) {
+    var words = " " + verb + " button";
+    var at = string_pos(words, plain);
     while (at > 0) {
-        array_push(found, {from: at, to: at + string_length(verb), instead: "{@" + verb + "}"});
-        at = string_pos_ext(" " + verb + " button", plain, at + 1);
+        var ends = string_char_at(text, at + string_length(verb)) == "\n";
+        var to = at + string_length(words) - 1;
+        array_push(found, {from: at, to: ends ? to + 1 : to, instead: "{@" + verb + "}" + (ends ? "\n" : "")});
+        at = string_pos_ext(words, plain, to);
     }
 }
 

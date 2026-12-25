@@ -86,14 +86,22 @@ void find_fallen(const Props& props, House& house) {
 std::vector<House> find_houses(const Props& props) {
     std::vector<House> houses;
     const auto covered = [&](int column, int row) { return cover_of(props.cell(Props::kOver, column, row)); };
+    // Whether the roof to the west of a tile goes on there. Two that share a wall end and begin with the outermost columns of their drawing. That of leaves
+    // has none.
+    const auto goes_on = [&](int column, int row) {
+        const Covered* const cover = covered(column, row);
+        const auto place = [&](int at) { return props.cell(Props::kOver, at, row).tile % Sheet::kColumns - cover->left; };
+        return cover && covered(column - 1, row) == cover && (cover->cover == House::Cover::kLeaves || place(column) > 0 || place(column - 1) < cover->width - 1);
+    };
     for (int row = 0; row < props.height; row++) {
         for (int column = 0; column < props.width; column++) {
             const Covered* const cover = covered(column, row);
-            if (!cover || covered(column - 1, row) == cover || covered(column, row - 1) == cover) continue;
+            if (!cover || goes_on(column, row) || covered(column, row - 1) == cover) continue;
             House house;
             house.left = column;
             house.top = row;
-            while (covered(column + house.columns, row) == cover) house.columns++;
+            house.columns = 1;
+            while (goes_on(column + house.columns, row)) house.columns++;
             while (covered(column, row + house.rows) == cover) house.rows++;
             const int below = row + house.rows;
             house.cover = cover->cover;
@@ -106,48 +114,52 @@ std::vector<House> find_houses(const Props& props) {
             house.y = props.y + (row + House::kFrontRows) * kTile;
             house.z = house.lower ? kLowerFloor : 0;
             house.seed = static_cast<int>(chance(column, row, props.width) * 4096);
+            house.glow = props.evening ? House::kBright : props.snows ? House::kGolden : House::kFaint;
             read_front(props, house);
-            find_fallen(props, house);
+            if (!props.snows) find_fallen(props, house);
             houses.push_back(std::move(house));
         }
     }
     return houses;
 }
 
-void build_houses(PropBuilder& builder, Props& props, bool fine) {
-    for (const House& house : find_houses(props)) {
-        const int over = Props::kOver, plane = house.lower ? Props::kLower : Props::kUpper;
-        for (int at = 0; at < house.columns * (house.rows + House::kFrontRows); at++) {
-            const int row = at / house.columns;
-            props.cells[static_cast<size_t>(((row < house.rows ? over : plane) * props.height + house.top + row) * props.width + house.left + at % house.columns)].house = true;
-        }
-        for (Props::Roof roof : roofs_of(house)) {
-            roof.left += house.x;
-            roof.right += house.x;
-            roof.back += house.y;
-            roof.front += house.y;
-            props.roofs.push_back(roof);
-        }
-        ModelSpace space;
-        space.corner = {house.x, house.y, house.z};
-        space.right = {1, 0, 0};
-        space.down = {0, 1, 0};
-        space.out = {0, 0, 1};
-        const int foot = house.top + house.rows + House::kFrontRows, group = house.lower ? Props::kOnLower : Props::kOnUpper;
-        const double line = props.y + foot * kTile;
-        // Someone in the doorway stands before the wall and under the roof.
-        std::vector<Corner> wall, roof;
-        ModelSpace ground = space;
-        ground.light = 0.90;
-        ground.light_out = 0.01;
-        Modeller walls(ground, fine, wall), top(space, fine, roof);
-        add_front(walls, house, wall);
-        builder.add_body({group, house.top + House::kFrontRows, PropBuilder::kFrontTurn, line, house.x, foot}, wall);
-        add_roof(top, house, roof);
-        builder.add_body({group, foot, PropBuilder::kRoofTurn, line, house.x}, roof);
-        constexpr double kEach = 16;
-        for (double x = kEach / 2; x < house.wide(); x += kEach) builder.add_foot(foot, house.x + x, line - 1.5, house.z, kEach * 0.62, 5, 190, false);
+bool build_house(PropBuilder& builder, Props& props, int number, bool fine) {
+    const std::vector<House> houses = find_houses(props);
+    if (number >= static_cast<int>(houses.size())) return false;
+    const House& house = houses[static_cast<size_t>(number)];
+    const int over = Props::kOver, plane = house.lower ? Props::kLower : Props::kUpper;
+    for (int at = 0; at < house.columns * (house.rows + House::kFrontRows); at++) {
+        const int row = at / house.columns;
+        props.cells[static_cast<size_t>(((row < house.rows ? over : plane) * props.height + house.top + row) * props.width + house.left + at % house.columns)].house = true;
     }
+    for (Props::Roof roof : roofs_of(house)) {
+        roof.left += house.x;
+        roof.right += house.x;
+        roof.back += house.y;
+        roof.front += house.y;
+        props.roofs.push_back(roof);
+    }
+    ModelSpace space;
+    space.corner = {house.x, house.y, house.z};
+    space.right = {1, 0, 0};
+    space.down = {0, 1, 0};
+    space.out = {0, 0, 1};
+    const int foot = house.top + house.rows + House::kFrontRows, group = house.lower ? Props::kOnLower : Props::kOnUpper;
+    const double line = props.y + foot * kTile;
+    // Someone in the doorway stands before the wall and under the roof.
+    std::vector<Corner> wall, roof;
+    ModelSpace ground = space;
+    ground.light = 0.90;
+    ground.light_out = 0.01;
+    Modeller walls(ground, fine, wall), top(space, fine, roof);
+    add_front(walls, house, wall);
+    builder.add_body({group, house.top + House::kFrontRows, PropBuilder::kFrontTurn, line, house.x, foot}, wall);
+    add_roof(top, house, roof);
+    if (props.snows && !house.overgrown()) lay_snow_on(house, fine, roof);
+    builder.add_body({group, foot, PropBuilder::kRoofTurn, line, house.x}, roof);
+    constexpr double kEach = 16;
+    for (double x = kEach / 2; x < house.wide(); x += kEach) builder.add_foot(foot, house.x + x, line - 1.5, house.z, kEach * 0.62, 5, 190, false);
+    return true;
 }
 
 }  // namespace beyond

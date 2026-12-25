@@ -5,16 +5,18 @@ const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 // Films only move for visitors who want movement and have the data for it. The pictures below them say the same.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
 
-// Calls back whenever the element comes into view or leaves it.
-function watch(element, change, margin = '0px') {
-  new IntersectionObserver(entries => change(entries.at(-1).isIntersecting), {rootMargin: margin}).observe(element);
+// Calls back whenever the element comes into view or leaves it, and at the parts of it that are asked for.
+function watch(element, change, margin = '0px', parts = 0) {
+  new IntersectionObserver(entries => change(entries.at(-1).isIntersecting, entries.at(-1)), {rootMargin: margin, threshold: parts}).observe(element);
 }
 function play(video) {
   video.muted = true;
   video.play().catch(() => {});
 }
 
-// The bar at the top takes over once the name and the buttons of the header are gone.
+// The bar at the top gets its ground when the name of the header runs under it, and takes over once that and the buttons are gone.
+watch($('.name'), (seen, {boundingClientRect: name, rootBounds: free}) => document.documentElement.classList.toggle('over', name.top < free.top),
+  '-60px 0px 0px', [0, 0.25, 0.5, 0.75, 1]);
 watch($('.name .actions'), seen => document.documentElement.classList.toggle('past', !seen), '-60px 0px 0px');
 
 // The film of the header has four scenes, and each button knows how many seconds its own one takes. It fades into the next one in the last 0.4 of them.

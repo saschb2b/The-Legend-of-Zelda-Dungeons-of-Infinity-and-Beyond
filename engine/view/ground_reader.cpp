@@ -43,7 +43,10 @@ constexpr Known kKnown[] = {
 constexpr Known kRails[] = {{122, 76, 6, 4, Style::kNothing}};
 
 // Blood and bones, and those in the desert, which lie on the map of the walls
-constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}, {14, 88, 1, 1, Style::kNothing}, {17, 88, 1, 1, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
+constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
+
+// The ends of the curtains before the golden shop. They have bodies (golden_shop.cpp), and below those the ground goes on.
+constexpr Known kStoodOn[] = {{14, 88, 1, 1, Style::kNothing}, {17, 88, 1, 1, Style::kNothing}};
 
 // Stones that lie alone: their tiles, in pixels from there the middle of each and half its size, and its colour in the drawing.
 struct Single {
@@ -214,7 +217,7 @@ public:
                 const uint32_t tile = tile_at(tiles, map, column, row);
                 if (!tile) continue;
                 if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
-                else if (which < 2 || is_part_of_ground(tile)) read_tile(tile, column, row, tiles.is_outdoors);
+                else if (which < 2 || (is_part_of_ground(tile) && !is_in(kStoodOn, tile))) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
         next_ += end - first;
@@ -446,7 +449,7 @@ GroundTile ground_tile(uint32_t tile) {
     return {known->ground, known->has_stones, static_cast<uint8_t>(((column - known->left) & 1) | ((row - known->top) & 1) << 1), known->is_alone};
 }
 
-bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_in(kBuried, tile); }
+bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_in(kBuried, tile) || is_in(kStoodOn, tile); }
 
 uint64_t mark_of_ground(const RoomTiles& tiles) {
     using Map = RoomTiles::Map;
@@ -511,7 +514,7 @@ void GroundReader::sort_stones() {
         return ground_.ground(std::clamp(static_cast<int>(std::floor(stone.x)), 0, ground_.width() - 1), std::clamp(static_cast<int>(std::floor(stone.y)), 0, ground_.height() - 1));
     };
     const auto is_hidden = [&](const GroundPlan::Stone& stone) {
-        if (stone.ground == Style::kSteps || stone.ground == Style::kDoorstep) return false;
+        if (Style::is_laid(stone.ground)) return false;
         const uint8_t there = lies_over(stone);
         return style_of(there).sort == Style::kStones && there != stone.ground && !style_of(there).laying.whole;
     };

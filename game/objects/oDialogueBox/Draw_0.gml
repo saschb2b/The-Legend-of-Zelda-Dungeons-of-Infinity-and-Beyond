@@ -41,6 +41,10 @@ if(SurfaceH > 0){
 		draw_text(_X, _Y, DialogueArray[i]);
 	}
 
+	//Where the answers begin, counted from the middle, and where the last one ends
+	var _Answers = [];
+	var _AnswersY = _Y + 24;
+
 	switch(ScriptCode){
 		case DBScriptCode.Dialogue_YesNo:
 			draw_set_halign(fa_center);
@@ -48,6 +52,8 @@ if(SurfaceH > 0){
 			YPos = (DialogueLen mod 3 == 2 ? _Y + 16: _Y + 24)
 			draw_text(BoxCenter, YPos, Str);
 			draw_text(BoxCenter + (InputChoice == 0 ? -25 : 6), YPos, chr(136));
+			_Answers = [-46, 0, 46];
+			_AnswersY = YPos;
 			break;
 
 		case DBScriptCode.Dialogue_Buy:
@@ -59,6 +65,7 @@ if(SurfaceH > 0){
 				case 1:	draw_text(BoxCenter + -21, _Y + 24, chr(136)); break;
 				case 2:	draw_text(BoxCenter + 24, _Y + 24, chr(136)); break;
 			}
+			_Answers = [-70, -26, 19, 70];
 			break;
 
 		case DBScriptCode.Dialogue_ChessEnd:
@@ -70,11 +77,16 @@ if(SurfaceH > 0){
 				case 1:	draw_text(BoxCenter + -23, _Y + 24, chr(136)); break;
 				case 2:	draw_text(BoxCenter + 14, _Y + 24, chr(136)); break;
 			}
+			_Answers = [-90, -28, 9, 90];
 			break;
 	}
 
 	surface_reset_target();
 
 	draw_surface(Surface, TextX, TextY);
+
+	//A finger on an answer, or on the text, which goes on (NovaTap.gml)
+	for(var i = 0; i < array_length(_Answers) - 1; i++) NovaTap_Reply(i, NovaTap_OverRoom(TextX + BoxCenter + _Answers[i], TextY + _AnswersY - 5, _Answers[i + 1] - _Answers[i], 26));
+	NovaTap_GoOn(NovaTap_OverRoom(x, y, DialogueBoxW, DialogueBoxH));
 
 }

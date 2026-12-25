@@ -51,6 +51,38 @@ void test_both_ways(Failures& failures) {
     failures.check(write_png(nothing).empty() && !read_png({}, nothing), "nothing at all");
 }
 
+// A picture for a display with HDR. We only write those, so this looks at every byte.
+void test_wide(Failures& failures) {
+    TestDice dice;
+    WidePixels picture{7, 5, {}};
+    for (int i = 0; i < 7 * 5 * 3; ++i) picture.rgb.push_back(static_cast<uint16_t>(dice.roll()));
+    for (const Packing packing : {Packing::kSmall, Packing::kQuick}) {
+        const std::vector<uint8_t> file = write_png(picture, packing);
+        std::string names;
+        std::vector<uint8_t> packed, values, kind;
+        const auto number = [&](size_t at) { return static_cast<size_t>(file[at]) << 24 | static_cast<size_t>(file[at + 1]) << 16 | static_cast<size_t>(file[at + 2]) << 8 | file[at + 3]; };
+        for (size_t at = 8; at + 12 <= file.size(); at += number(at) + 12) {
+            const std::string name(reinterpret_cast<const char*>(&file[at + 4]), 4);
+            const uint8_t* const data = &file[at + 8];
+            names += name;
+            if (name == "IHDR") failures.check(number(at + 8) == 7 && number(at + 12) == 5 && data[8] == 16 && data[9] == 2, "a wide picture: its size and form");
+            if (name == "cICP") kind.assign(data, data + number(at));
+            if (name == "IDAT") packed.assign(data, data + number(at));
+            failures.check(crc32({&file[at + 4], number(at) + 4}) == number(at + 8 + number(at)), "a wide picture: the checksum of " + name);
+        }
+        failures.check(names == "IHDRcICPIDATIEND" && kind == std::vector<uint8_t>{9, 16, 0, 1}, "a wide picture: " + names);
+        bool good = unzip(view(packed), values) && values.size() == 5 * (1 + 7 * 6);
+        for (size_t i = 0; good && i < picture.rgb.size(); ++i) {
+            const size_t at = i / 21 + 1 + 2 * i;
+            good = (values[at] << 8 | values[at + 1]) == picture.rgb[i] && values[i / 21 * 43] == 0;
+        }
+        failures.check(good, "a wide picture: its numbers");
+        Pixels ordinary;
+        failures.check(!read_png(view(file), ordinary), "a wide picture is no ordinary one");
+    }
+    failures.check(write_png(WidePixels{}).empty() && write_png(WidePixels{2, 2, {1, 2, 3}}).empty(), "a wide picture without all of its numbers");
+}
+
 void compare(const std::string& folder, Failures& failures) {
     int number = 0;
     for (; has_file(folder + "/" + std::to_string(number) + ".png"); ++number) {
@@ -71,7 +103,7 @@ void compare(const std::string& folder, Failures& failures) {
 int main(int count, char** arguments) {
     Failures failures;
     if (count > 1 && has_file(std::string(arguments[1]) + "/0.png")) compare(arguments[1], failures);
-    else test_both_ways(failures);
+    else test_both_ways(failures), test_wide(failures);
     printf("%d failures\n", failures.count);
     return failures.count ? 1 : 0;
 }

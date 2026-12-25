@@ -2225,6 +2225,7 @@ function CheckItems(){
 						}
 
 						//determine if Maxed Out message should show
+						InventoryFullInst.MaxedOut = false;
 						switch(ItemInst.Class){
 							case ItemClass.Bombs:
 							case ItemClass.Arrows:
@@ -2270,8 +2271,11 @@ function CheckItems(){
 	}
 
 	if(!_InventoryFull && instance_exists(InventoryFullInst)){
-		instance_destroy(InventoryFullInst);
-		InventoryFullInst = noone;
+		InventoryFullInst.ItemInst = noone;
+		if(InventoryFullInst.Stays <= 0){
+			instance_destroy(InventoryFullInst);
+			InventoryFullInst = noone;
+		}
 	}
 
 }

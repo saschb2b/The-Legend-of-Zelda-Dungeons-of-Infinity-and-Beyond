@@ -139,7 +139,7 @@ bool fits(std::string_view name, std::string_view pattern) {
 // row, like writing, deleting and renaming, are told together.
 EM_JS(void, open_database, (const char* folder), {
     if (typeof indexedDB === "undefined") return;  // then the saves last until the page is closed
-    const store = Module.beyondStore = {ready: false, timer: 0, busy: false, again: false};
+    const store = Module.beyondStore = {ready: false, timer: 0, busy: false, again: false, trouble: 0};
     store.write = () => {
         clearTimeout(store.timer);
         store.timer = 0;
@@ -148,6 +148,7 @@ EM_JS(void, open_database, (const char* folder), {
         store.busy = true;
         FS.syncfs(false, (error) => {
             if (error) console.error("The saves could not be stored: " + error);
+            store.trouble = !error ? 0 : error.name === "QuotaExceededError" ? 1 : 2;
             store.busy = false;
             if (store.again) store.write();
         });
@@ -170,6 +171,9 @@ EM_JS(void, tell_database, (), {
     store.timer = setTimeout(store.write, 300);
 });
 EM_JS(int, database_ready, (), { return !Module.beyondStore || Module.beyondStore.ready; });
+EM_JS(int, database_trouble, (), {  // like Files::Trouble. Only node, which runs the tests, has no page and real files
+    return Module.beyondStore ? Module.beyondStore.trouble : typeof document === "undefined" ? 0 : 2;
+});
 EM_JS(int, store_now, (), {
     const store = Module.beyondStore;
     if (store && store.timer) store.write();
@@ -177,6 +181,7 @@ EM_JS(int, store_now, (), {
 });
 #else
 void tell_database() {}
+int database_trouble() { return 0; }
 #endif
 
 }  // namespace
@@ -316,6 +321,7 @@ const Files::Change* Files::find_change(const std::string& path) const {
 
 // The one of this file. A new one if there is none.
 Files::Change& Files::change_of(const std::string& path) {
+    is_new_ = true;
     const auto found = std::find_if(changes_.begin(), changes_.end(), [&](const Change& one) { return same(one.path, path); });
     if (found != changes_.end()) return *found;
     Change& fresh = changes_.emplace_back();
@@ -434,6 +440,7 @@ Archive::Read Files::find_parts(std::string_view name) const {
 }
 
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
+    if (is_sealed_) return true;
     const std::string path = save_path(name, error);
     if (path.empty() || !make_folder_of(path, error)) return false;
     Change& now = change_of(path);
@@ -452,6 +459,7 @@ bool Files::copy(std::string_view from, std::string_view to, std::string& error)
 }
 
 bool Files::rename(std::string_view from, std::string_view to, std::string& error) {
+    if (is_sealed_) return true;
     const std::string old_path = save_path(from, error), new_path = save_path(to, error);
     if (old_path.empty() || new_path.empty()) return false;
     std::vector<uint8_t> contents;
@@ -464,6 +472,7 @@ bool Files::rename(std::string_view from, std::string_view to, std::string& erro
 }
 
 bool Files::remove(std::string_view name, std::string& error) {
+    if (is_sealed_) return true;
     const std::string path = save_path(name, error);
     if (path.empty()) return false;
     if (!is_there(path)) {
@@ -477,38 +486,55 @@ bool Files::remove(std::string_view name, std::string& error) {
 }
 
 bool Files::settle(std::string& error) {
+    if (!is_new_) return true;
+    is_new_ = false;
+    trouble_ = Trouble::kNone;
     std::string problems;
     const auto failed = [&](const Change& one, const std::string& reason) {
         problems += (problems.empty() ? "" : ", ") + one.path.substr(save_folder_.size() + 1) + ": " + reason;
+        const bool is_full = says_full(reason) || free_space(save_folder_) < one.contents.size();  // not every system says so
+        if (is_of_players(one.path) && !one.is_gone) trouble_ = is_full ? Trouble::kFull : Trouble::kRefused;
+        return false;
     };
     bool is_different = false, waits = false;
     std::vector<uint8_t> before;
-    for (const Change& one : changes_) {
-        if (one.is_gone || (is_file(one.path) && read_file(one.path, before) && before == one.contents)) continue;
+    const auto bring = [&](const Change& one) {
+        if (is_file(one.path) && read_file(one.path, before) && before == one.contents) return true;
         const bool of_players = is_of_players(one.path);
         const Bytes contents{one.contents.data(), one.contents.size()};
         std::string reason;
-        if (!(of_players ? write_file(one.path, contents, reason) : write_soon(one.path, contents, reason))) failed(one, reason);
         is_different = true;
         waits = waits || of_players;
+        return (of_players ? write_file(one.path, contents, reason) : write_soon(one.path, contents, reason)) || failed(one, reason);
+    };
+    const auto take_away = [&](const Change& one) {
+        std::error_code problem;
+        is_different = true;
+        fs::remove(real(one.path), problem);
+        return !problem || failed(one, problem.message());
+    };
+    // The last room is for the players.
+    std::stable_partition(changes_.begin(), changes_.end(), [](const Change& one) { return is_of_players(one.path); });
+    std::vector<Change> rest;  // that the disk does not take
+    for (Change& one : changes_) {
+        if (!one.is_gone && !bring(one)) rest.push_back(std::move(one));
     }
     // One with another name now is there under both until the new one is complete.
-    const bool all_there = problems.empty();
-    for (const Change& one : changes_) {
-        if (!all_there || !one.is_gone || !is_file(one.path)) continue;
-        std::error_code problem;
-        fs::remove(real(one.path), problem);
-        if (problem) failed(one, problem.message());
-        is_different = true;
+    const bool all_there = rest.empty();
+    for (Change& one : changes_) {
+        if (one.is_gone && is_file(one.path) && !(all_there && take_away(one))) rest.push_back(std::move(one));
     }
+    changes_ = std::move(rest);
     if (waits) keep_names(save_folder_);
-    if (is_different) tell_database();
-    changes_.clear();
+    if (is_different || database_trouble() != 0) tell_database();
     if (!problems.empty()) error = problems;
     return problems.empty();
 }
 
+Files::Trouble Files::trouble() const { return trouble_ != Trouble::kNone ? trouble_ : static_cast<Trouble>(database_trouble()); }
+
 bool Files::make_folder(std::string_view name, std::string& error) {
+    if (is_sealed_) return true;
     const std::string path = save_path(name, error);
     if (path.empty() || !beyond::make_folder(path, error)) return false;
     tell_database();

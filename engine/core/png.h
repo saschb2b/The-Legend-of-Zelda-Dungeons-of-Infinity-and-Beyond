@@ -26,4 +26,15 @@ bool read_png_size(Bytes file, int& width, int& height);
 // A PNG file of a picture, as RGBA, or as RGB if every pixel is opaque.
 std::vector<uint8_t> write_png(const Pixels& picture, Packing packing = Packing::kSmall);
 
+// A picture as a display with HDR takes it: 16 bits each for red, green and blue, row by row from the top, with the curve PQ and the wide colours of
+// ITU-R BT.2020.
+struct WidePixels {
+    int width = 0;
+    int height = 0;
+    std::vector<uint16_t> rgb;  // width * height * 3 numbers
+};
+
+// Its PNG file, which says so. A program that knows HDR shows it as it is meant.
+std::vector<uint8_t> write_png(const WidePixels& picture, Packing packing = Packing::kSmall);
+
 }  // namespace beyond

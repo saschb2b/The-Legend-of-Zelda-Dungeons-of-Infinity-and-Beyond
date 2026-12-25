@@ -47,6 +47,8 @@ bool write_file(const std::string& path, Bytes contents, std::string& error);
 // The same without waiting for the disk, for what may be as it was before when the power has gone. Nobody ever finds half of it: the contents are
 // sent there before they get their name.
 bool write_soon(const std::string& path, Bytes contents, std::string& error);
+// Whether such a reason says that the disk has no room left.
+bool says_full(const std::string& reason);
 // Waits until the disk has the names in this folder as they are now. It can take half a minute until it gets them by itself.
 void keep_names(const std::string& folder);
 

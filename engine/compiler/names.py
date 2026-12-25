@@ -117,7 +117,7 @@ CONSTANTS.update({name.replace('color', 'colour'): value for name, value in CONS
 LOOKS_LIKE_A_CONSTANT = re.compile(rf'({"|".join(sorted({name.split("_")[0] for name in CONSTANTS if "_" in name}))})_[a-z0-9_]+$')
 
 # Members of structs that do not come from the scripts: from the game's JSON files with the room templates and dungeon plans, with the kinds
-# that they have there, then from beyond_update_state() and beyond_device(), from saves of the original game, and from the library Input.
+# that they have there, then from beyond_update_state(), beyond_device() and beyond_bench_result(), from saves of the original game, and from the library Input.
 FROM_DATA = {}
 for line in '''
     A Altars Carpets CarpetsFull Crystals DoorCode Doors Enemies ExtraCeilings FloorObjs GuruBars Holes Jails Kinstones LowerFloor Monuments
@@ -131,8 +131,10 @@ for line in '''
     T Level Location name type
     R percent
     T available installed message notes state
-    A lines
+    A lines device places
     B copies log_before preview
+    R better drawing longest rate slowest
+    T verdict
     A __source_gamepad
     S __source_keyboard
     ? Inventory_ItemData Inventory_SlotIndexEquiped gamepad keyboard

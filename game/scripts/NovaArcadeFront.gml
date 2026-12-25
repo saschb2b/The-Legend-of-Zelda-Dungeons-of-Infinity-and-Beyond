@@ -200,9 +200,9 @@ function NovaArcadeFront_DrawPanel(front) {
         case "stick":
             var aside = NovaArcadeFront_Follow("aside", input_check("right") - input_check("left"));
             var ahead = NovaArcadeFront_Follow("ahead", input_check("down") - input_check("up"));
-            var acts = NovaArcadeFront_Follow("acts", input_check("sword"), 0.7);
-            var starts = NovaArcadeFront_Follow("starts", input_check("inventory"), 0.7);
             var waits = machine.State == ArcadeState.AttractScreen;
+            var acts = NovaArcadeFront_Follow("acts", machine.State == ArcadeState.GameStarted && (input_check(NovaVerb_Confirm) || input_check("sword")), 0.7);
+            var starts = NovaArcadeFront_Follow("starts", input_check("inventory") || (waits && input_check(NovaVerb_Confirm)), 0.7);
             var x = left + front.wide * 0.16;
             NovaArcadeFront_DrawStick(front, x, row, aside, ahead, #3C3A48);
             // The four of the author's machines. The last one starts the game
@@ -230,8 +230,9 @@ function NovaArcadeFront_DrawPanel(front) {
                 var held = NovaArcadeFront_Follow("held" + string(i), machine.HeldCards[i], 0.5);
                 NovaArcadeFront_DrawButton(front, front.middle + ((26.5 + 37 * i) / 100 - 1) * front.wide, front.panel + 6.5, 5.4, #FFC838, 0.05 + 0.75 * held, held);
             }
-            NovaArcadeFront_DrawButton(front, left + 14, row + 5, 5, #40D8F0, 0.12, NovaArcadeFront_Follow("bets", input_check("item"), 0.7));
-            NovaArcadeFront_DrawButton(front, left + 32, row + 5, 7, look.button, machine.GameReady ? 0.12 + 0.35 * beat : 0.04, NovaArcadeFront_Follow("deals", input_check("sword"), 0.7));
+            var open = machine.State == ArcadeState.GameStarted;
+            NovaArcadeFront_DrawButton(front, left + 14, row + 5, 5, #40D8F0, 0.12, NovaArcadeFront_Follow("bets", !open && input_check("item"), 0.7));
+            NovaArcadeFront_DrawButton(front, left + 32, row + 5, 7, look.button, machine.GameReady ? 0.12 + 0.35 * beat : 0.04, NovaArcadeFront_Follow("deals", input_check(open ? "item" : NovaVerb_Confirm), 0.7));
             break;
         case "dials": // which channel, and how loud. Nobody can turn them any more
             for (var i = 0; i < 2; i++) {

@@ -247,7 +247,7 @@ Value sha1_string_utf8(Call& call) { return sha1(bytes_of(call.text(0))); }
 Value show_debug_message(Call& call) {
     std::string line;
     append(line, call[0]);
-    print_line(line);
+    if (!call.engine().options.benchmark) print_line(line);  // there the standard output is only for its result
     return {};
 }
 

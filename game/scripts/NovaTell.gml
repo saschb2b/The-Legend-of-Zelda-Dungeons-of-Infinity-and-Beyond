@@ -14,7 +14,7 @@ global.NovaTell = {place: "", spot: undefined, started: false, hurt: "", sells: 
     arena: undefined};
 global.NovaTellFloors = ["forest", "castle", "basement", "prison", "catacombs", "sewers", "village", "lanmola", "ruins", "temple", "mines", "moldorm", "fortress", "agahnim"];
 
-function NovaTell_On() { return global.NovaStatistics == true && beyond_statistics(); }
+function NovaTell_On() { return global.NovaStatistics == true && beyond_statistics() && !NovaBench_Runs(); }
 
 function NovaTell_Event(name, data) { beyond_tell(global.NovaTell.place, name, data); }
 

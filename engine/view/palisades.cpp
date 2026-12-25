@@ -49,7 +49,10 @@ void build_palisades(PropBuilder& builder, Props& props, bool fine) {
                 Modeller to(space_on_floor(x, y, z, 0, 0), fine, corners);
                 add_stake(to, take_stake(props, plane, column, row), static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 152) * 4096));
                 const int group = !low ? Props::kOnUpper : cell.cover ? Props::kReachingUp : Props::kOnLower;
-                builder.add_body({group, row + 1, PropBuilder::kBodyTurn, y - 1, x}, corners);
+                // Their points are steep, so only a little stays on them.
+                SnowCap cap;
+                cap.thick = 1.3, cap.round = 2, cap.level = 0.28, cap.steep = 3.2;
+                builder.add_body({group, row + 1, PropBuilder::kBodyTurn, y - 1, x}, corners, cap);
                 builder.add_foot(row + 1, x, y - 3.5, z, kTile * 0.75, 5, 190, false);
             }
         }

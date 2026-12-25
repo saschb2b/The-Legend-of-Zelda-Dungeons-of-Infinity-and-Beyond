@@ -60,6 +60,11 @@ function NovaTitle_Init() {
 
 function NovaTitle_Step() {
     AltTabCheck();
+    // Started for the benchmark, which begins in the menu
+    if (beyond_bench_asked() && PlaceIsThere) {
+        room_goto_next();
+        exit;
+    }
     if (Time == NovaTitle_Spark - 1 && !PlaceIsThere) {
         Waits++;
         return;
@@ -70,6 +75,7 @@ function NovaTitle_Step() {
     if (Time == NovaTitle_Rain) NovaTitleRain_Begin(105);
     if (Time == NovaTitle_Theme) Music = audio_play_sound(Music_Title_Main, 1, false);
     if (Time == NovaTitle_Chime) audio_play_sound(Sound_KinstoneConnect, 1, false);
+    NovaFireworks_Listen(Time);
 
     if ((Time >= NovaTitle_Start || DEBUG || global.CanSkipTitle) && (NovaConfirmPressed() || NovaTouch_Tapped())) {
         // The menu goes on from here (NovaMenuPlace.gml)

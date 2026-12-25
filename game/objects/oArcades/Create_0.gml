@@ -33,3 +33,6 @@ State = ArcadeState.UnUsed;
 
 LinkInFront = false;
 GameAllowed = true;
+
+NovaRest = 0; //steps since the last game was over
+NovaWait = 0; //and how many of them the buttons do not count

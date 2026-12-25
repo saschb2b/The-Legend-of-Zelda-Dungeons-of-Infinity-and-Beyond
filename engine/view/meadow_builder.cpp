@@ -27,7 +27,7 @@ double smooth(double from, double to, double x) {
 // --- The ground ------------------------------------------------------------------------------------------------------
 
 MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, std::vector<Rectangle> hung, double further)
-    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further) {
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further, props.snows) {
     planter_.set_hue(wayside.hue);
 }
 

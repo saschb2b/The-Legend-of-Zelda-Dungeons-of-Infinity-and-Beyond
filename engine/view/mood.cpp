@@ -128,6 +128,20 @@ constexpr Mood kHouse = {{0.58f, 0.59f, 0.60f}, {0.68f, 0.67f, 0.62f},
                          {0.28f, 0.25f, 0.26f}, 0.10f, {1.00f, 0.66f, 0.32f}, 0.22f,
                          {0.97f, 0.97f, 1.04f}, {1.04f, 1.00f, 0.95f},
                          1.14f, 0.60f, 0.12f, 0, 0, 1.90f, 0, 0, 1.0f, 0.32f, 1.05f, 0.5f, 0, 0.56f, 0.62f, 2.0f, 0, {1.73f, 1.31f, 0.83f}, {0.78f, 0.82f, 1.30f}, 1.50f};
+// The village under snow: a low pale sun, and the shade as blue as the sky. All light together is a little less than what makes something white, or
+// snow would have no form.
+constexpr Mood kWinter = {{0.28f, 0.41f, 0.62f}, {1.12f, 0.84f, 0.48f},
+                          {0.10f, 0.08f, 0.05f}, {0.13f, 0.14f, 0.20f},
+                          {0.80f, 0.82f, 0.88f}, 0.07f, {1.00f, 0.86f, 0.62f}, 0.09f,
+                          {0.96f, 0.98f, 1.05f}, {1.11f, 1.10f, 1.055f},
+                          1.24f, 0.70f, 0, 0, 0.12f, 0, 0, 0, 0.9f, 0.20f, 1.05f, 0.6f, 0, 0.5f, 0.5f, 1, 0, {1, 1, 1}, {1.02f, 0.96f, 1.20f}, 1, {0.55f, 0.58f, 0.62f}, {0.86f, 1.00f, 1.24f}};
+// The blue hour over the same snow: the last light of the sky, which comes from everywhere, and a little of it from where the sun has gone. It is as dark as
+// lamps need to be warm islands in it, and bright enough to read everything beside them.
+constexpr Mood kLastEvening = {{0.180f, 0.235f, 0.365f}, {0.25f, 0.31f, 0.46f},
+                               {0.10f, 0.08f, 0.05f}, {0.07f, 0.09f, 0.17f},
+                               {0.30f, 0.38f, 0.60f}, 0.10f, {0.50f, 0.60f, 0.90f}, 0,
+                               {0.95f, 0.98f, 1.08f}, {1.06f, 1.03f, 1.02f},
+                               1.36f, 0.70f, 0, 0, 0, 0, 0, 0, 1.15f, 0.30f, 1.05f, 0.9f, 0, 0.5f, 0.5f, 1, 0, {1, 1, 1}, {1.00f, 0.98f, 1.10f}, 1, {0.40f, 0.46f, 0.60f}, {0.92f, 1.00f, 1.12f}};
 // The game keeps its arcade dark, so most of this is muted before it counts (Lighting::update_room).
 constexpr Mood kArcade = {{0.33f, 0.28f, 0.46f}, {0, 0, 0},
                           {0, 0, 0}, {0, 0, 0},
@@ -166,6 +180,18 @@ const Mood& mood_of_the_rain() { return kRain; }
 const Mood& mood_of_a_stroke() { return kStroke; }
 const Mood& mood_of_a_far_stroke() { return kFarStroke; }
 const Mood& mood_of_a_house() { return kHouse; }
+// It is dark behind the windows, and blue. Inside there are lamps, so it is a little warmer there and as bright as before.
+Mood mood_of_a_house_in_the_evening() {
+    Mood mood = kHouse;
+    mood.ambient = {0.57f, 0.55f, 0.54f};
+    mood.key = {0.66f, 0.62f, 0.54f};
+    mood.beam_strength = 0;
+    mood.panes = 0.25f;
+    mood.sun = {0.50f, 0.72f, 1.40f};
+    return mood;
+}
+const Mood& mood_of_the_winter() { return kWinter; }
+const Mood& mood_of_the_last_evening() { return kLastEvening; }
 const Mood& mood_of_the_arcade() { return kArcade; }
 
 Mood mix(const Mood& a, const Mood& b, float part) {
