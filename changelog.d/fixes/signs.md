@@ -1,2 +1,0 @@
-- **In the quality Low you see what happens to every enemy.** Where more than a few were frozen or beaten at once, some of them did not show it.
-- **Lamps stay as bright as they are in a fight.** When many enemies ended at once, a room could lose some of its light for a moment.

@@ -1,1 +1,0 @@
-- **A keyboard that Linux takes for a controller no longer counts as one**, as on the Framework Laptop 16. The game took it for yours.

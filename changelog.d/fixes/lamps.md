@@ -1,1 +1,0 @@
-- **Lamps over the low walls around a deeper floor have their flames again.** Some of them were dark.

@@ -1,1 +1,0 @@
-- **A price tag goes over Link's head** when he stands right in front of it.

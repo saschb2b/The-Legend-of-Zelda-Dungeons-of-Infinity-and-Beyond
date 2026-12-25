@@ -18,5 +18,6 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 
 - [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
 - [Playing a pre-release](pre-releases.md): where they are, the next one, reports.
+- [3.0.0-beta.2](v3.0.0-beta.2.md): shadows and sunlight made anew, controllers by their letters, short hints, and the usual file for each system.
 - [3.0.0-beta.1](v3.0.0-beta.1.md): the HD-2D view, version 1.2.1 of the original, an engine of our own and one file for each system.
 - Up to 2.2.4 the text is in [CHANGELOG.md](../../CHANGELOG.md).

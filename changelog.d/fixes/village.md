@@ -1,4 +1,0 @@
-- **The next part of the village is there at once.** For a moment some of its fields and cliffs were black while the picture went there.
-- **Hidden rupees are hidden again.** In the village two of them looked out from behind their hiding places.
-- **The green pool in the dark of the mines is seen to its end.** Away from its waterfall it was lost in the black.
-- **The roof of leaves is closed in every quality.** In the two lighter ones there were black stripes between its leaves.

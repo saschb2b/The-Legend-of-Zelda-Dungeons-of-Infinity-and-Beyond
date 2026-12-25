@@ -1,1 +1,0 @@
-- **A long curse stays inside its box in the pause menu,** and the pause menu and the bag say how much is left to do: "Collect 40 rupees (12 left)".

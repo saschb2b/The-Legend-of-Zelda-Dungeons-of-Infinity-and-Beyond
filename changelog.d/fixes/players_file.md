@@ -1,2 +1,0 @@
-- **An adventure can no longer be lost when the game is ended in the very moment it saves,** by an empty battery or by a phone that closes it. Whoever beta.1 has caught with it finds their players again.
-- **No file of saves ends the game any more,** whether it is damaged, cut off, empty or from another version. What can be read of a player stays, a run that this version cannot go on with stays in the file, and a file that cannot be read at all is kept beside the new one.
