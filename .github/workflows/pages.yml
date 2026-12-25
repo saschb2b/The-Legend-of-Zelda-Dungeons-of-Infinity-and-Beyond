@@ -5,7 +5,7 @@ name: Website
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**]
+    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, platforms/web/site.py, web/**, tests/platforms/*.mjs]
 permissions:
   contents: read
 
@@ -41,11 +41,14 @@ jobs:
         id: old
         with:
           path: .build/v2.2.4/.build/pages
-          key: website-v2.2.4
-      - name: Build the website of version 2.2.4
+          key: website-v2.2.4-${{ hashFiles('web/**', 'platforms/web/site.py') }}
+      - name: Build the website of version 2.2.4 with the pages of today
         if: steps.old.outputs.cache-hit != 'true'
         run: |
           git worktree add .build/v2.2.4 v2.2.4
+          rm -r .build/v2.2.4/web
+          cp -r web .build/v2.2.4
+          cp platforms/web/site.py .build/v2.2.4/platforms/web
           cd .build/v2.2.4
           mkdir .build
           docker run --rm -v "$PWD:/src" -w /src \

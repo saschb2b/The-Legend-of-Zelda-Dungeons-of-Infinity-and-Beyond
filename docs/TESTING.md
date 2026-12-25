@@ -90,7 +90,7 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 
 The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, for a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
-- **`play/`** has the newest release, and the home page of `main` leads there. Until a release has the new engine, the workflow builds the website of version 2.2.4 from its tag, and players have it as it was.
+- **`play/`** has the newest release, and the home page of `main` leads there. Until a release has the new engine, the workflow builds the website of version 2.2.4 from its tag. Only the pages in `web/` are those of today, so the new home page must not be merged before that release.
 - **`beta/`** has the newest version of all, for whoever wants to play a pre-release. No other page leads there. It is an app of its own with the name "Beyond Beta" and with its own saves: the first start takes a copy of those in `play/`, and nothing goes back, because version 2.2.4 cannot go on with an adventure that the new engine has saved. After a release `beta/` has that one until the next pre-release comes, so nobody loses what they have played there.
 - **For the Switch** version 2.2.4 goes on, because the new engine does not run there yet. When the new engine is in `play/`, `play/?download=switch` leads to the old page that makes the download, `play/switch.html`.
 
