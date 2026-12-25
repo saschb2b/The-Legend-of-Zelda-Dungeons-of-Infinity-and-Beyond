@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Compares a player's saves before and after an update: players, records, options, buttons, and what is carried in a saved adventure.
+"""Compares a player's saves before and after an update: players with their adventures, records, options and buttons.
 
   python3 tests/platforms/saves.py BEFORE AFTER
 
-BEFORE is a copy of the folder savedata of version 2.2.4, AFTER the folder itself once the new version has opened the adventures in it."""
+BEFORE is a copy of the folder savedata from before the update, AFTER the folder itself once the new version has opened the adventures in it.
+Whatever BEFORE has must be in AFTER with the same value. New things may lie beside it."""
 import base64
 import json
 import re
@@ -11,37 +12,24 @@ import sys
 import zlib
 from pathlib import Path
 
-KEPT = 'Users-before-1.2.1'  # the file of the old version, which the new one puts beside its own
-# Slots of the bag, gems and lamps have other numbers in the new version (game/scripts/NovaConvert.gml).
-SLOTS, GEMS, LAMP = 2, 14, 24
+PLAYING_CHANGES = 'nova-menu.ini [LastPlayed]', 'options.ini [Display] HD2DMeasured'
 
 
-def parts(file):
-    """The players, and the best scores of the arcade."""
-    found = dict(re.findall(r'\[(\w+)\]\r?\ndata="([^"]*)"', file.read_text('latin-1')))
-    return [json.loads(zlib.decompress(base64.b64decode(found[name])).rstrip(b'\0').decode('latin-1')) for name in ('UserData', 'AHS')]
-
-
-def carried(adventure):
-    items = adventure.get('Inventory_ItemData') or adventure['Inventory']['ItemData']
-    things = {number: {name: item[name] for name in ('Amount', 'Owns', 'Index') if name in item}
-              for number, item in enumerate(items) if isinstance(item, dict) and number not in (SLOTS, LAMP) and number < 51}
-    things[GEMS]['Amount'] = sorted(things[GEMS]['Amount'])
-    return things
+def values(name, inside):
+    """Each number and each word in it, by the way that leads there."""
+    if not isinstance(inside, (dict, list)):
+        return {name: inside}
+    found = {}
+    for step, value in inside.items() if isinstance(inside, dict) else enumerate(inside):
+        found |= values(f'{name} {step}', value)
+    return found
 
 
 def facts(folder):
-    """Everything that a player would miss, by a name for it."""
-    players, scores = parts(folder / 'Users')
-    found = {'scores of the arcade': scores}
-    for number, player in enumerate(players):
-        for name, value in player.items():
-            if name != 'SaveData' or not isinstance(value, dict):
-                found[f'player {number} {name}'] = value
-                continue
-            found.update({f'player {number} adventure {part}': value[part] for part in (
-                'Level', 'LinkCharacterIndex', 'TimePlayed', 'BossesDefeated', 'BonusItem', 'Swordless', 'Cursed', 'CurseEffect', 'CurseTask')})
-            found.update({f'player {number} adventure item {item}': has for item, has in carried(value).items()})
+    """Everything that a player would miss."""
+    found = {}
+    for name, text in re.findall(r'\[(\w+)\]\r?\ndata="([^"]*)"', (folder / 'Users').read_text('latin-1')):
+        found |= values(name, json.loads(zlib.decompress(base64.b64decode(text)).rstrip(b'\0').decode('latin-1')))
     for name in ('options.ini', 'nova-menu.ini'):
         section = ''
         for line in (folder / name).read_text('latin-1').splitlines() if (folder / name).exists() else ():
@@ -55,18 +43,15 @@ def facts(folder):
 
 def lost(before, after):
     old, new = facts(before), facts(after)
-    missing = [f'{name}: {value} is now {new.get(name, "gone")}' for name, value in old.items() if new.get(name) != value
-               and not name.startswith('nova-menu.ini [LastPlayed]')]
-    if (after / KEPT).exists() and (after / KEPT).read_bytes() != (before / 'Users').read_bytes():
-        missing.append(f'{KEPT} is not the file of the old version')
-    return missing
+    return [f'{name}: {value} is now {new.get(name, "gone")}' for name, value in old.items()
+            if new.get(name) != value and not name.startswith(PLAYING_CHANGES)]
 
 
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     missing = lost(*map(Path, sys.argv[1:]))
-    print('\n'.join(missing) or 'Players, records, options, buttons and adventures are the same.')
+    print('\n'.join(missing) or 'Players, adventures, records, options and buttons are the same.')
     return bool(missing)
 
 

@@ -9,3 +9,4 @@ RUN sed -i -E '/^# (http:.*)/{s//Check-Valid-Until: no\nURIs: \1/;n;d}' /etc/apt
 COPY windows.cmake /opt/toolchain.cmake
 COPY sdl2.sh /tmp/sdl2.sh
 RUN sh /tmp/sdl2.sh -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends nsis && rm -rf /var/lib/apt/lists/*

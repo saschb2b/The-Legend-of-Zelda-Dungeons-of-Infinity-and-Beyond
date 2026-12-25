@@ -1,4 +1,4 @@
-# The home page, and the newest version of the game in play/ and beta/ (platforms/site.py). It goes online only when it is started by hand on
+# The home page, and the newest version of the game in play/ (platforms/site.py). It goes online only when it is started by hand on
 # main, for a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is there and publishes nothing.
 name: Website
 on:
@@ -31,8 +31,7 @@ jobs:
           version=${version#v}
           git worktree add --detach .build/game "$tag"
           python3 .build/game/platforms/build.py web --version "$version"
-          python3 .build/game/platforms/build.py web-beta --version "$version"
-          python3 platforms/site.py "$version" .build/game/dist/web .build/game/dist/web-beta
+          python3 platforms/site.py "$version" .build/game/dist/web
       - name: Start the game
         run: node tests/platforms/browser.mjs .build/site/play - .build/start 960x540@1 1 0
         env:

@@ -12,3 +12,9 @@ RUN sed -i -e 's/^deb /# deb /' -e 's/^# deb \(http:\/\/snapshot\)/deb [check-va
  && rm -rf /var/lib/apt/lists/*
 COPY sdl2.sh /tmp/sdl2.sh
 RUN sh /tmp/sdl2.sh
+# What makes one file of the package: a program that opens the compressed picture of a folder behind it, and what draws that one
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends squashfs-tools \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL -o /opt/runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+ && echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  /opt/runtime" | sha256sum -c -

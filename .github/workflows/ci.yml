@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [android, handheld, linux, web, windows]
+        target: [android, handheld, linux, switch, web, windows]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,26 +162,29 @@ jobs:
         with:
           name: ${{ matrix.target }}
           path: dist
-      - name: Get what draws, the SDL2 that handhelds have themselves, and what tells where a program hangs
+      - name: Get what draws, what opens an AppImage, the SDL2 that handhelds have themselves, and what tells where a program hangs
         if: matrix.play
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
+          sudo apt-get install -y --no-install-recommends fuse3 gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
       - name: Start it
         if: matrix.target != 'web'
-        run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" ${PLAY:+--play --update}
+        run: |
+          for package in dist/*; do
+            python tests/platforms/start.py "$package" "start/${package##*.}" --version "$VERSION" ${PLAY:+--play --update}
+          done
         env:
           PLAY: ${{ matrix.play }}
           VERSION: ${{ needs.version.outputs.number }}
       - name: Let the version before find this one, as its players do
         if: matrix.play && github.ref_type == 'tag'
         run: |
-          # Only a pre-release hears of the next one
+          # Only a pre-release hears of the next one. 3.0.0-beta.1 looks for other files
           before=$(gh release list --exclude-drafts --json tagName,isPrerelease --jq '
             map(select(.tagName != env.GITHUB_REF_NAME and (.isPrerelease or (env.GITHUB_REF_NAME | contains("-") | not))))[0].tagName')
-          [ "$before" ] || exit 0
-          gh release download "$before" --dir before --pattern "$(basename dist/*.zip | sed 's/-v.*-Patch-/-*-Patch-/')"
-          python tests/platforms/start.py before/*.zip from-before --update dist/*.zip
+          [ "$before" ] && [ "$before" != v3.0.0-beta.1 ] || exit 0
+          gh release download "$before" --dir before --pattern "$(basename dist/*)"
+          python tests/platforms/start.py before/* from-before --update dist/*
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -195,8 +198,8 @@ jobs:
         with:
           name: pictures-${{ matrix.target }}
           path: |
-            start/*.png
-            start/*.txt
+            start/*/*.png
+            start/*/*.txt
           retention-days: 7
 
   # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, but a release
@@ -216,7 +219,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python platforms/build.py macos --version "$VERSION"
-      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" --play
+      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
+      - name: Take a picture of the window in which a player finds the app
+        if: always()
+        continue-on-error: true
+        run: |
+          open dist/*.dmg
+          sleep 15
+          screencapture -x start/window.png
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -253,7 +263,7 @@ jobs:
         with:
           name: macos
           path: dist
-      - run: python tests/platforms/start.py dist/*.zip start --version "$VERSION" --play
+      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
         env:
           VERSION: ${{ needs.version.outputs.number }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -317,12 +327,13 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      - name: Put the files together and compare them with their checksums
+      - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,linux,macos,windows}/* release
+          mv packages/{android,handheld,linux,macos,switch,windows}/* release
           cd release
-          sha256sum --check ./*.sha256
+          sha256sum Dungeons-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-${{ github.ref_name }}

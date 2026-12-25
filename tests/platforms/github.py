@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stands in for GitHub with releases of ours, for everything that asks for them: old versions, their installers and the program itself.
+"""Stands in for GitHub with releases of ours, for the program that asks for a new version.
 
   python3 tests/platforms/github.py RELEASES ORIGINAL CERTIFICATES [PORT]
 
@@ -101,9 +101,9 @@ class Request(http.server.BaseHTTPRequestHandler):
             file = server.original
         elif path.startswith(DOWNLOAD + 'v'):
             file = server.releases / path.removeprefix(DOWNLOAD + 'v')
-        elif path in (RELEASES, RELEASES + '/latest'):
-            releases = [described(folder, self.headers['Host']) for folder in sorted(server.releases.iterdir(), key=order, reverse=True)]
-            data = json.dumps(releases if path == RELEASES else next(one for one in releases if not one['prerelease'])).encode()
+        elif path == RELEASES:
+            releases = sorted(server.releases.iterdir(), key=order, reverse=True)
+            data = json.dumps([described(folder, self.headers['Host']) for folder in releases]).encode()
         if file and file.is_file():
             data = file.read_bytes()
         asked = re.fullmatch(r'bytes=(\d+)-', self.headers.get('Range', ''))

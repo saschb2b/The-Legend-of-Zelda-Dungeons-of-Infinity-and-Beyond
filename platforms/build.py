@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|linux|macos|web|web-beta|windows [--trial] [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
+  python3 platforms/build.py android|handheld|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
 
-A trial is for a device of one's own: it has another name, another folder and other saves than the game itself, and lies in dist/trial/.
-web-beta is the page that lies beside the game on the website for whoever wants to play the next version early (site.py).
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the app for
 macOS is made by the Mac on which this runs. Nobody has signed the app for Android yet, see platforms/apk/sign.sh.
 """
@@ -19,6 +17,7 @@ import stat
 import struct
 import subprocess
 import sys
+import time
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -28,8 +27,6 @@ WORK = ROOT / '.build/packages'
 DIST = ROOT / 'dist'
 NAME = 'Dungeons-of-Infinity-and-Beyond'
 TITLE = 'Dungeons of Infinity and Beyond'
-TRIAL = 'Beyond Trial'
-BETA = 'Beyond Beta'
 PACKAGE = 'io.github.saschb2b.beyond'
 PACK_INSIDE = '-DBEYOND_PACK=/out/beyond.pack'
 
@@ -39,9 +36,9 @@ def run(*command):
 
 
 def image(target):
-    name = f'doi-beyond-{target}'
-    run('docker', 'build', '--quiet', '-t', name, '-f', HERE / f'docker/{target}.Dockerfile', HERE / 'docker')
-    return name
+    """Not its name but its ID, because another checkout on this computer may give the name to its own one."""
+    command = 'docker', 'build', '--quiet', '-t', f'doi-beyond-{target}', '-f', HERE / f'docker/{target}.Dockerfile', HERE / 'docker'
+    return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
 def in_container(target, out, *command):
@@ -99,9 +96,11 @@ def needs(program):
             max(int(minor) for minor in re.findall(rb'\0GLIBC_2\.(\d+)', data)))
 
 
-def licenses(system=''):
+def licenses(system):
     """Ours, and those of what the program contains, as one text for the player. Some systems have more inside than others."""
-    texts = [ROOT / 'LICENSE', HERE / 'licenses.txt', *HERE.glob(f'licenses-{system}.txt')]
+    here = HERE / 'licenses'
+    about = here / 'dungeonsofinfinity.txt'
+    texts = [ROOT / 'LICENSE', about, *(file for file in sorted(here.glob('*.txt')) if file != about), *sorted((here / system).glob('*.txt'))]
     return '\n\n'.join(text.read_text() for text in texts)
 
 
@@ -124,14 +123,14 @@ def numbers(version):
 
 
 def one_number(version):
-    """The same as one number with two digits for each of them. Up to version 2.2.4, which had 20204, they had no last one."""
+    """The same as one number with two digits for each of them."""
     major, minor, patch, last = numbers(version)
     return ((major * 100 + minor) * 100 + patch) * 100 + last
 
 
 def write_zip(target, files):
-    """`files` has a path or a text for each name. A name that ends with a slash is an empty folder. Programs of Linux and macOS and shell
-    scripts can be started. The same files always give the same package."""
+    """`files` has a path or a text for each name. Programs of Linux and macOS and shell scripts can be started. The same files always give
+    the same package."""
     target.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(target, 'w') as package:
         for name, content in files.items():
@@ -141,17 +140,14 @@ def write_zip(target, files):
             entry.compress_type = ZIP_DEFLATED
             starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'#!'))
             entry.external_attr = (stat.S_IFREG | (0o755 if starts else 0o644)) << 16
-            if entry.is_dir():
-                entry.external_attr = (stat.S_IFDIR | 0o755) << 16 | 0x10  # the second for Windows
             package.writestr(entry, data, compresslevel=9)
     return finished(target)
 
 
-def release(target):
-    """A file of a release has its checksum beside it."""
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    target.with_name(target.name + '.sha256').write_text(f'{digest}  {target.name}\n')
-    return target
+def result_of(work, target):
+    """What a command in a container has left in this folder."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return finished((work / 'result').replace(target))
 
 
 def finished(target):
@@ -162,75 +158,63 @@ def finished(target):
 
 # Handhelds with PortMaster
 
-LAUNCHER = 'Zelda Dungeons of Infinity and Beyond.sh'
-PORTMASTER = {
-    'upstream_url': 'https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip',
-    'upstream_sha256': 'cf13009f3f8f5578a17ca4a45de051ea1315280037f01434c187ebc9d9e91353',
-}
-ORIGINAL_GAME = ('d1c7f76420650d27d1abd6003657e81841efe5c28d35f012166a3ec4b981c047', 5048816)
-# Up to version 2.2.4 the game brought itself up to date with a script that refuses a package without these files.
-FOR_OLD_VERSIONS = ('controller.py', 'updater.py', 'patches/game.droid.bsdiff')
-OLD_LIMIT, OLD_LIMIT_UNPACKED = 8 << 20, 32 << 20
+PORT = 'dungeonsofinfinityandbeyond'
 
 
-def handheld(version, program=None, out=DIST, trial=False):
-    built = not program
-    if built:
+def handheld(version, program=None, out=DIST):
+    """A port as PortMaster installs it, https://portmaster.games/contribute/porting/packaging/: a start script and a folder."""
+    here = HERE / 'handheld'
+    if not program:
         program = compile('handheld', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake',
-                          # OLD_LIMIT needs a small program. With -Os the scripts are half as large and as fast. The rest leaves out
-                          # what nobody calls, and the tables for exceptions, which the engine does not have, and for other addresses
-                          '-DBEYOND_SCRIPT_OPTIONS=-Os',
-                          "-DCMAKE_CXX_FLAGS='-ffunction-sections -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-pie'",
-                          "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -no-pie -Wl,--gc-sections'",
-                          after='aarch64-linux-gnu-strip /out/beyond', touch=False)
-        # ArkOS has the oldest glibc, 2.30.
+                          '-DBEYOND_SCRIPT_OPTIONS=-Os',  # half as large and as fast
+                          "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -no-pie'",
+                          after='aarch64-linux-gnu-strip -g /out/beyond', touch=False)
+        oldest = json.loads((here / 'port.json').read_text())['attr']['min_glibc']
         check_needs(program, {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'libSDL2-2.0.so.0',
-                              'ld-linux-aarch64.so.1'}, 30)
-    if trial:
-        return write_zip(out / 'Beyond-Trial-Handheld.zip', {
-            f'{TRIAL}.sh': trial_launcher(), 'beyond-trial/beyond.aarch64': program, 'beyond-trial/savedata/': '',
-            'beyond-trial/LICENSE.txt': licenses()})
-    note = '# Not used. Versions up to 2.2.4 only accept an update that has a file of this name.\n'
-    old_game, old_size = ORIGINAL_GAME  # the changes are in the program now, the game file stays the original
-    manifest = {'version': version, 'program_sha256': hashlib.sha256(program.read_bytes()).hexdigest(), **PORTMASTER,
-                'original_game_sha256': old_game, 'patched_game_sha256': old_game, 'patched_game_size': old_size,
-                'patch_sha256': hashlib.sha256(note.encode()).hexdigest()}
-    files = {'install.py': HERE / 'handheld/install.py', LAUNCHER: HERE / 'handheld' / LAUNCHER, 'beyond.aarch64': program,
-             'cover.png': HERE / 'handheld/cover.png', 'gameinfo.xml': HERE / 'handheld/gameinfo.xml',
-             'README.md': ROOT / 'README.md', 'LICENSE': licenses(), 'manifest.json': json.dumps(manifest, indent=2) + '\n',
-             **{name: note for name in FOR_OLD_VERSIONS}}
-    package = write_zip(out / f'{NAME}-v{version}-Patch-Installer.zip',
-                        {'Install ' + LAUNCHER: HERE / 'handheld' / ('Install ' + LAUNCHER),
-                         **{'zeldadoi-beyond-installer/' + name: content for name, content in files.items()}})
-    if built:  # The same content, packed as well as this kind of ZIP can be
-        in_container('handheld', out, 'advzip', '--recompress', '--shrink-insane', '--quiet', f'/out/{package.name}')
-    with ZipFile(package) as archive:
-        unpacked = sum(entry.file_size for entry in archive.infolist())
-    for size, limit, how in ((package.stat().st_size, OLD_LIMIT, ''), (unpacked, OLD_LIMIT_UNPACKED, ' unpacked')):
-        if size > limit:
-            raise SystemExit(f'{package.name} is {size - limit:,} bytes too large. Versions up to 2.2.4 take no update of more than {limit >> 20} MiB{how}.')
-        print(f'{limit - size:,} bytes are left of the {limit >> 20} MiB{how} that versions up to 2.2.4 take.')
-    return release(package)
-
-
-def trial_launcher():
-    """The launcher of the game in another folder. log.txt also tells what took how long."""
-    text = (HERE / 'handheld' / LAUNCHER).read_text().replace('zeldadoi-beyond', 'beyond-trial')
-    return text.replace('\n./beyond.aarch64\n', '\n./beyond.aarch64 --time\n')
+                              'ld-linux-aarch64.so.1'}, int(oldest.removeprefix('2.')))
+    files = {'beyond.aarch64': program, f'{PORT}.md': here / 'README.md'}
+    files.update({name: here / name for name in ('port.json', 'gameinfo.xml', 'cover.jpg', 'screenshot.jpg')})
+    files[f'licenses/LICENSE.{PORT}.txt'] = ROOT / 'LICENSE'
+    for file in sorted((HERE / 'licenses').glob('*.txt')):
+        if file.stem != 'sdl2':  # every system brings its own
+            files[f'licenses/LICENSE.{file.name}'] = file
+    return write_zip(out / f'{NAME}-PortMaster.zip', {
+        f'{TITLE}.sh': here / f'{TITLE}.sh', **{f'{PORT}/{name}': content for name, content in files.items()}})
 
 
 # PCs
 
-def linux(version, program=None, out=DIST, trial=False):
+def linux(version, program=None, out=DIST):
     if not program:
         program = compile('linux', version, PACK_INSIDE, '-DCMAKE_PREFIX_PATH=/opt/sdl2',
                           "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -no-pie'",  # file managers do not start a PIE
                           after='strip -g /out/beyond')  # keeps the names of the functions, which say where it hangs or crashes
         check_needs(program, {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'ld-linux-x86-64.so.2'}, 31)
-    return for_pc('Linux', program, '', out, trial)
+    return app_image(program, out)
 
 
-def windows(version, program=None, out=DIST, trial=False):
+def app_image(program, out):
+    """A single file that starts like a program. In it is a folder with this one, and beside it what file managers and launchers read."""
+    work = WORK / 'linux/image'
+    shutil.rmtree(work, ignore_errors=True)
+    folder = work / 'folder'
+    folder.mkdir(parents=True)
+    shutil.copy(program, folder / TITLE)
+    (folder / 'AppRun').symlink_to(TITLE)
+    for file in ('beyond.desktop', 'beyond.png'):
+        shutil.copy(HERE / 'linux' / file, folder / file.replace('beyond', PACKAGE))
+    (folder / '.DirIcon').symlink_to(f'{PACKAGE}.png')
+    (folder / 'LICENSE.txt').write_text(licenses('linux'))
+    shutil.copy(HERE / 'recomplauncher.json', folder)
+    in_container('linux', work, 'sh', '-ec', """
+        chmod -R u=rwX,go=rX /out/folder
+        mksquashfs /out/folder /out/files -all-root -comp zstd -Xcompression-level 22 -quiet -no-progress
+        cat /opt/runtime /out/files > /out/result
+        chmod 755 /out/result""")
+    return result_of(work, out / f'{NAME}-Linux.AppImage')
+
+
+def windows(version, program=None, out=DIST):
     if not program:
         program = compile('windows', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake', '-DCMAKE_PREFIX_PATH=/opt/sdl2',
                           "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o'", result='beyond.exe',
@@ -239,26 +223,29 @@ def windows(version, program=None, out=DIST, trial=False):
                                  f'-DNUMBERS={",".join(map(str, numbers(version)))} -DVERSION={version} '
                                  '/source/platforms/windows/beyond.rc /out/resources.o',
                           after='x86_64-w64-mingw32-strip /out/beyond.exe')
-    return for_pc('Windows', program, '.exe', out, trial)
+    write_zip(out / f'{NAME}-Windows.zip', {
+        f'{TITLE}.exe': program, 'LICENSE.txt': licenses('windows'), 'recomplauncher.json': HERE / 'recomplauncher.json'})
+    return setup(version, program, out)
 
 
-def for_pc(system, program, ending, out, trial):
-    text = licenses(system.lower())
-    if trial:  # with savedata/ beside the program it keeps everything there
-        return write_zip(out / f'Beyond-Trial-{system}.zip', {
-            f'{TRIAL}/{TRIAL}{ending}': program, f'{TRIAL}/savedata/': '', f'{TRIAL}/LICENSE.txt': text})
-    return release(write_zip(out / f'{NAME}-{system}.zip', {
-        TITLE + ending: program, 'LICENSE.txt': text, 'recomplauncher.json': HERE / 'recomplauncher.json'}))
+def setup(version, program, out):
+    work = WORK / 'windows/setup'
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copy(program, work / f'{TITLE}.exe')
+    (work / 'LICENSE.txt').write_text(licenses('windows'))
+    in_container('windows', work, 'makensis', '-V2', '-WX', '-DFILES=/out', f'-DVERSION={version}', f'-DNUMBERS={".".join(map(str, numbers(version)))}',
+                 '/source/platforms/windows/setup.nsi')
+    return result_of(work, out / f'{NAME}-Windows-Setup.exe')
 
 
 OLDEST_MACOS = '10.15'
 
 
-def macos(version, program=None, out=DIST, trial=False):
-    if trial:
-        raise SystemExit('There are no trials for macOS.')
-    app = WORK / f'macos/{TITLE}.app'
-    shutil.rmtree(app, ignore_errors=True)
+def macos(version, program=None, out=DIST):
+    """The picture of a disk. Its window shows the app and beside it the folder for apps, onto which the player drags it."""
+    disk = WORK / 'macos/disk'
+    shutil.rmtree(disk, ignore_errors=True)
+    app = disk / f'{TITLE}.app'
     for folder in ('MacOS', 'Resources'):
         (app / 'Contents' / folder).mkdir(parents=True)
     shutil.copy(program or compile_on_mac(version), app / 'Contents/MacOS' / TITLE)
@@ -268,9 +255,21 @@ def macos(version, program=None, out=DIST, trial=False):
         'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)), 'LSMinimumSystemVersion': OLDEST_MACOS,
         'LSApplicationCategoryType': 'public.app-category.games', 'NSHighResolutionCapable': True}))
     run('codesign', '--force', '--sign', '-', app)  # no Mac with Apple's processor starts a program without a signature. This one names nobody
-    files = {f'{app.name}/{file.relative_to(app)}': file for file in sorted(app.rglob('*')) if file.is_file()}
-    return release(write_zip(out / f'{NAME}-macOS.zip', {
-        **files, 'How to open it.txt': HERE / 'macos/How to open it.txt', 'LICENSE.txt': licenses(), 'recomplauncher.json': HERE / 'recomplauncher.json'}))
+    (disk / 'Applications').symlink_to('/Applications')
+    (disk / 'LICENSE.txt').write_text(licenses('macos'))
+    for file, name in {'How to open it.txt': 'How to open it.txt', 'window': '.DS_Store'}.items():
+        shutil.copy(HERE / 'macos' / file, disk / name)
+    out.mkdir(parents=True, exist_ok=True)
+    image = out / f'{NAME}-macOS.dmg'
+    for again in (4, 3, 2, 1, 0):
+        try:
+            run('hdiutil', 'create', '-volname', TITLE, '-srcfolder', disk, '-fs', 'HFS+', '-format', 'UDZO', '-ov', image)
+            break
+        except subprocess.CalledProcessError:  # "Resource busy": another program of the Mac looks into the new disk
+            if not again:
+                raise
+            time.sleep(5)
+    return finished(image)
 
 
 def compile_on_mac(version):
@@ -288,26 +287,35 @@ def compile_on_mac(version):
     return out / 'beyond'
 
 
+# Nintendo's Switch
+
+def switch(version, program=None, out=DIST):
+    """`program` is beyond.elf. Beside it beyond.nacp has the name and the version for the menu. The player gets a single file, so the
+    licences are in it."""
+    program = program or compile('switch', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake', result='beyond.elf',
+                                 after='cmake --build /out --target beyond_nro', touch=False)
+    work = WORK / 'switch/file'
+    (work / 'inside').mkdir(parents=True, exist_ok=True)
+    (work / 'inside/LICENSE.txt').write_text(licenses('switch'))
+    shutil.copy(program, work / 'beyond.elf')
+    shutil.copy(program.with_name('beyond.nacp'), work)
+    in_container('switch', work, '/opt/devkitpro/tools/bin/elf2nro', '/out/beyond.elf', '/out/result', '--nacp=/out/beyond.nacp',
+                 '--icon=/source/platforms/switch/icon.jpg', '--romfsdir=/out/inside')
+    return result_of(work, out / f'{NAME}-Switch.nro')
+
+
 # Android
 
 ABIS = ('arm64-v8a', 'x86_64')
-KEY = ROOT / '.build/trial.jks'  # a phone only takes a new trial in the place of the last one if both were signed with the same key
 
 
-def android(version, program=None, out=DIST, trial=False):
+def android(version, program=None, out=DIST):
     """`program` is a folder with lib/ABI/libmain.so, lib/ABI/libSDL2.so and assets/beyond.pack."""
     app = program or compile_app(version)
-    (app / 'assets/licenses.txt').write_text(licenses())
-    in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version), *['trial'] * trial)
+    (app / 'assets/licenses.txt').write_text(licenses('android'))
+    in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version))
     out.mkdir(parents=True, exist_ok=True)
-    if not trial:
-        return finished((app / 'app.apk').replace(out / f'{NAME}-Android-unsigned.apk'))
-    if not KEY.exists():
-        in_container('android', KEY.parent, 'keytool', '-genkeypair', '-keystore', f'/out/{KEY.name}', '-storepass', 'android', '-alias', 'trial',
-                     '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', f'CN={TRIAL}')
-    in_container('android', app, '/opt/sdk/tools/apksigner', 'sign', '--ks', f'/source/.build/{KEY.name}', '--ks-pass', 'pass:android',
-                 '--out', '/out/signed.apk', '/out/app.apk')
-    return finished((app / 'signed.apk').replace(out / 'Beyond-Trial.apk'))
+    return finished((app / 'app.apk').replace(out / f'{NAME}-Android-unsigned.apk'))
 
 
 def compile_app(version):
@@ -331,16 +339,7 @@ def compile_app(version):
 HOME = 'https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/'
 
 
-def web(version, program=None, out=DIST, trial=False):
-    return finished(play_page(out / 'web', TRIAL if trial else TITLE, version, program))
-
-
-def web_beta(version, program=None, out=DIST, trial=False):
-    """The same with another name and other saves. It begins with a copy of those that the game itself has (browser/page.js)."""
-    return finished(play_page(out / 'web-beta', BETA, version, program, '/doi-beyond-beta-saves'))
-
-
-def play_page(page, name, version, program, saves='/doi-beyond-saves'):
+def web(version, program=None, out=DIST):
     """The page with the game (platforms/browser). It needs nothing from outside its folder but the original game. `program` is beyond.js,
     with beyond.wasm and beyond.pack beside it."""
     program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
@@ -348,24 +347,25 @@ def play_page(page, name, version, program, saves='/doi-beyond-saves'):
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
     ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']
+    page = out / 'web'
     shutil.rmtree(page, ignore_errors=True)
     shutil.copytree(HERE / 'browser', page)
     for file in (*(program.with_name(part) for part in ours[:3]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png', ROOT / 'web/statistics.js'):
         shutil.copy(file, page)
     (page / 'licenses.txt').write_text(licenses('web'))
-    digest = hashlib.sha256(f'{name} {version}'.encode())
+    digest = hashlib.sha256(version.encode())
     for file in sorted(page.iterdir()):
         digest.update(file.read_bytes())
     build = digest.hexdigest()[:16]
-    places = {'HASH': build, 'NAME': name, 'VERSION': version, 'SAVES': saves, 'HOME': HOME,
+    places = {'HASH': build, 'NAME': TITLE, 'VERSION': version, 'HOME': HOME,
               'FILES': json.dumps(['./', *(f'{part}?{build}' for part in ours), *others])}
     for file in ('index.html', 'page.css', 'offline.js', 'app.webmanifest'):
         text = (page / file).read_text()
         (page / file).write_text(re.sub('@@([A-Z]+)@@', lambda place: places[place[1]], text))
-    return page
+    return finished(page)
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'web': web, 'web-beta': web_beta, 'windows': windows}
+TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
 
 
 def version(text):
@@ -377,14 +377,10 @@ def version(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('target', choices=TARGETS)
-    parser.add_argument('--trial', action='store_true', help='for a device of your own, beside the game that is installed there')
-    parser.add_argument('--version', type=version, help='0.0.0 if it is not given, 0.1.0 for a trial')
+    parser.add_argument('--version', type=version, default='0.0.0', help='0.0.0 if it is not given')
     parser.add_argument('--program', type=Path, help='take this program instead of building one')
     args = parser.parse_args()
-    out = DIST / 'trial' if args.trial else DIST
-    TARGETS[args.target](args.version or ('0.1.0' if args.trial else '0.0.0'), args.program, out, args.trial)
-    if args.trial:
-        shutil.copy(HERE / 'trial.md', out / 'README.md')
+    TARGETS[args.target](args.version, args.program)
 
 
 if __name__ == '__main__':

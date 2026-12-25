@@ -17,7 +17,6 @@ from platforms import build
 
 BROWSER = next(filter(None, map(shutil.which, ('google-chrome', 'chromium', 'chromium-browser'))), None)
 HALF = 1 << 20
-OLD_WORKER = Path(__file__).parent / 'version-2.2.4/offline.js'
 PROGRAM = '''(() => {
   const files = new Map();
   Module.FS = {mkdirTree() {}, writeFile(name, bytes) { files.set(name, bytes); }};
@@ -67,21 +66,10 @@ def buttons(folder):
     return [list(map(float, line.split())) for line in lines]
 
 
-def old_page(folder):
-    """As version 2.2.4 had it: the page and its files without a hash, all kept by the worker of that version."""
-    folder.mkdir()
-    (folder / 'index.html').write_text('<!doctype html><output id="status">Version 2.2.4</output><script src="play.js"></script>')
-    (folder / 'play.js').write_text("navigator.serviceWorker.register('offline.js');")
-    (folder / 'player.js').write_text('the old player')
-    text = OLD_WORKER.read_text().replace('@@ASSETS@@', json.dumps(['./', 'index.html', 'play.js', 'player.js']))
-    (folder / 'offline.js').write_text(text.replace('@@HASH@@', 'old'))
-    return folder
-
-
 class Server(http.server.ThreadingHTTPServer):
-    def __init__(self, site, beta, old):
+    def __init__(self, site, newer):
         super().__init__(('127.0.0.1', 0), Request)
-        self.site, self.beta, self.old, self.fault, self.requests, self.broken = site, beta, old, 'none', [], set()
+        self.site, self.newer, self.fault, self.requests, self.broken = site, newer, 'none', [], set()
         self.data, self.files = small_original()
         self.results, self.done, self.buttons = None, threading.Event(), []
 
@@ -124,7 +112,9 @@ class Request(http.server.SimpleHTTPRequestHandler):
             self.answer(200, b'umami = {told: [], track(...event) { this.told.push(event); }};', Content_Type='text/javascript')
         else:
             _, place, name = path.split('/', 2)
-            site = self.server.beta if place == 'beta' else self.server.old if self.server.fault == 'old' else self.server.site
+            site = self.server.newer if self.server.fault == 'newer' else self.server.site
+            if place == 'beta' and self.server.fault != 'beta-1':
+                site = build.ROOT / 'web/beta'
             file = site / (name or 'index.html')
             if not file.is_file():
                 return self.answer(404, b'')
@@ -133,8 +123,6 @@ class Request(http.server.SimpleHTTPRequestHandler):
                 data = data.replace(b'https://umami.saschb2b.com/script.js', b'/umami.js')
             if file.name == 'page.css':
                 data = data.replace(b'(any-pointer:coarse)', b' all')  # as on a touch screen
-            if self.server.fault == 'newer' and file.name == 'index.html':
-                data = data.replace(b'0.1.0', b'0.2.0')
             # GitHub's server lets a browser keep everything for ten minutes
             self.answer(200, data, 'max-age=600' if self.server.fault == 'keep' else 'no-store', Content_Type=self.guess_type(str(file)))
 
@@ -151,6 +139,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         data = self.server.data[:HALF] if part == '001' else self.server.data[HALF:]
         if fault == 'gone':
             return self.answer(404, b'')
+        if fault == 'always-busy' or fault == 'busy' and len([line for line in self.server.requests if part in line]) < 3:
+            return self.answer(503 if part == '001' else 429, b'', Retry_After=1)
         if fault == 'other':
             data = data[:-1000] if part == '002' else bytes(len(data))
         if asked and fault == 'breaks-refuses':
@@ -174,16 +164,17 @@ class PageTests(unittest.TestCase):
     def test_the_page_in_a_browser(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
-            for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'beyond.pack': 'a pack'}.items():
-                (folder / name).write_text(text)
-            with patch('builtins.print'):
-                site, beta = (make('0.1.0', folder / 'beyond.js', folder / 'out') for make in (build.web, build.web_beta))
-            server = Server(site, beta, old_page(folder / 'old'))
+            pages = []
+            for version, pack in (('0.1.0', 'a pack'), ('0.2.0', 'a newer pack')):
+                for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'beyond.pack': pack}.items():
+                    (folder / name).write_text(text)
+                with patch('builtins.print'):
+                    pages.append(build.web(version, folder / 'beyond.js', folder / version))
+            server = Server(*pages)
             server.buttons = buttons(folder)
             table = {'address': '/original/', 'half': HALF, 'size': len(server.data), 'files': server.files}
-            for page in (site, beta):
+            for page in pages:
                 (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
-            (site / 'switch.html').write_text('<!doctype html><output id="status">For the Switch</output>')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             browser = subprocess.Popen([BROWSER, '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run',

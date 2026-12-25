@@ -1,26 +1,26 @@
-// Brings a browser with the published version 2.2.4 up to date, as its player does, and looks whether the saves and the original stay.
+// Brings a browser from one version of the game to the next, as its player does, and looks whether the saves and the original stay.
 //
-//   node tests/platforms/browser_update.mjs OLD NEW ORIGINAL SAVES OUT BETA...
+//   node tests/platforms/browser_update.mjs BEFORE ORIGINAL SAVES OUT SITE [NEXT...]
 //
-// OLD is a copy of the website with that version in play/, NEW the page that platforms/build.py web makes, and each BETA one of web-beta.
-// ORIGINAL is PortMaster's zeldadoi.port, SAVES a folder with saves of the old version and an adventure to go on with. The old version is
-// played, then the betas beside it, one after the other, and then the new version lies at the address of the old one. Then there is no
-// network. What a player sees is in the pictures in OUT. chrome.mjs says what it needs.
+// BEFORE is the page that 3.0.0-beta.1 had in play/ or in beta/, SITE the website that platforms/site.py puts together, and NEXT are pages for its
+// play/ that platforms/build.py web has made, each of a higher version. ORIGINAL is PortMaster's zeldadoi.port, SAVES a folder savedata with an
+// adventure to go on with. The player goes on with it in BEFORE and comes back to SITE, by its home page or by the old address of the beta. Then
+// they install each NEXT from the menu of the game. In the end there is no network. What they see is in the pictures in OUT. chrome.mjs says
+// what it needs.
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
-import {dirname, extname, join} from 'node:path';
+import {extname, join} from 'node:path';
 import {openChrome, wait} from './chrome.mjs';
 
-const [, , old, now, original, saves, out, ...betas] = process.argv;
-if (!betas.length) throw new Error('usage: node browser_update.mjs OLD NEW ORIGINAL SAVES OUT BETA...');
-const BETA_SAVES = '/doi-beyond-beta-saves', site = join(out, 'site'), sha256 = data => createHash('sha256').update(data).digest('hex');
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json'};
+const [, , before, original, saves, out, website, ...pages] = process.argv;
+if (!website) throw new Error('usage: node browser_update.mjs BEFORE ORIGINAL SAVES OUT SITE [NEXT...]');
+const site = join(out, 'site'), GAME_SAVES = '/dungeons-of-infinity-and-beyond-saves';
+const OLD_SAVES = /data-saves="([^"]+)"/.exec(readFileSync(join(before, 'index.html'), 'utf8'))[1], place = OLD_SAVES.includes('beta') ? 'beta' : 'play';
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json'};
 rmSync(out, {recursive: true, force: true});
-mkdirSync(out, {recursive: true});
-cpSync(old, site, {recursive: true});
+mkdirSync(site, {recursive: true});
 
 let network = true;
 createServer((request, answer) => {
@@ -33,43 +33,48 @@ createServer((request, answer) => {
   answer.end(there ? readFileSync(path) : '');
 }).listen(8131, '127.0.0.1');
 
-const page = await openChrome([960, 540, 1], original, out);
+let releases = [];
+const page = await openChrome([960, 540, 1], original, out, () => releases);
 const {evaluate, until, shot, press, tap} = page;
 let mistakes = 0;
 function check(what, right) {
   console.log(right ? 'ok  ' : 'BAD ', what);
   if (!right) ++mistakes;
 }
-const becomes = async (what, condition) => check(what, await until(condition).then(() => true, () => false));
-async function visit(place = 'play') {
+/** What lies in this folder of the website from now on. */
+function publish(from, place) {
+  rmSync(join(site, place), {recursive: true, force: true});
+  cpSync(from, join(site, place), {recursive: true});
+}
+/** Opens an address of the website. */
+async function open(path) {
   await page.send('Page.navigate', {url: 'about:blank'});
   await wait(2);  // until the last page is really gone. While one is open its files are kept
-  const {errorText} = await page.send('Page.navigate', {url: `http://localhost:8131/${place}/`});
+  const {errorText} = await page.send('Page.navigate', {url: 'http://localhost:8131' + path});
   if (errorText) throw new Error(errorText);
-  await until(`location.pathname === '/${place}/' && document.readyState === 'complete'`);
 }
+const arrive = folder => until(`location.pathname === '/${folder}/' && window.start && !start.hidden`);
 
-// Emscripten's IDBFS has a file in each entry of such a database, under its path. Both versions read and write the same one.
+// Emscripten's IDBFS has a file in each entry of such a database, under its path.
 const database = folder => `new Promise((done, failed) => {
   const open = indexedDB.open('${folder}', 21);
   open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp', {unique: false});
   open.onsuccess = () => done(open.result);
   open.onerror = () => failed(open.error);
 })`;
-async function putSaves() {
-  const files = Object.fromEntries(readdirSync(saves).filter(name => !name.endsWith('.png'))
-    .map(name => [name, readFileSync(join(saves, name)).toString('base64')]));
+async function putSaves(folder) {
+  const files = Object.fromEntries(readdirSync(saves).map(name => [name, readFileSync(join(saves, name)).toString('base64')]));
   await evaluate(`(async () => {
-    const database = await ${database('/doi-beyond-saves')}, store = database.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
+    const database = await ${database(folder)}, store = database.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
     for (const [name, text] of Object.entries(${JSON.stringify(files)})) {
-      store.put({timestamp: new Date(), mode: 0o100666, contents: Uint8Array.from(atob(text), letter => letter.charCodeAt())}, '/doi-beyond-saves/' + name);
+      store.put({timestamp: new Date(), mode: 0o100666, contents: Uint8Array.from(atob(text), letter => letter.charCodeAt())}, '${folder}/' + name);
     }
     await new Promise(done => { store.transaction.oncomplete = done; });
     database.close();
   })()`);
 }
-/** Their hashes. With a name they also lie in OUT under it. */
-async function readSaves(name, folder = '/doi-beyond-saves') {
+/** What a page has saved goes to OUT under this name, and has to have everything that the player had. */
+async function compareSaves(folder, name) {
   const files = await evaluate(`(async () => {
     const database = await ${database(folder)}, store = database.transaction('FILE_DATA').objectStore('FILE_DATA'), files = {};
     await new Promise(done => {
@@ -82,92 +87,80 @@ async function readSaves(name, folder = '/doi-beyond-saves') {
     database.close();
     return files;
   })()`);
-  if (name) mkdirSync(join(out, name));
-  return Object.fromEntries(Object.entries(files).map(([file, text]) => {
-    const bytes = Buffer.from(text, 'base64');
-    if (name) writeFileSync(join(out, name, file), bytes);
-    return [file, sha256(bytes)];
-  }));
+  mkdirSync(join(out, name));
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(out, name, file), Buffer.from(text, 'base64'));
+  const {status, stdout, stderr} = spawnSync('python3', [join(import.meta.dirname, 'saves.py'), saves, join(out, name)], {encoding: 'utf8'});
+  check(`${name}: everything that the player had is there: ${stdout.trim() || stderr}`, status === 0);
 }
-const stores = () => evaluate(`caches.keys().then(names => names.filter(name => name.startsWith('doi-beyond-')))`);
-/** Starts the new version from its page. */
-async function start() {
+/** Starts the game and goes through the title into its main menu. */
+async function start(name) {
   await tap('start');
   await until(`document.body.classList.contains('playing') && !document.body.classList.contains('opening')`);
-}
-/** Whether everything that the players had in the one folder is in the other. */
-function compare(one, two) {
-  const {status, stdout, stderr} = spawnSync('python3', [join(dirname(process.argv[1]), 'saves.py'), join(out, one), join(out, two)], {encoding: 'utf8'});
-  check(`everything that the players had is there: ${stdout.trim() || stderr}`, status === 0);
-}
-/** Through the title and the menu into the adventure that the saves have. */
-async function goOn(name) {
   await wait(9), await shot(name + '-title');
-  for (let i = 0; i < 3; ++i) await press('Enter'), await wait(3);
+  await press('Enter'), await wait(3);
+}
+/** On into the adventure that the saves have. */
+async function play(name) {
+  await start(name);
+  for (let i = 0; i < 2; ++i) await press('Enter'), await wait(3);
   await wait(6), await shot(name + '-adventure');
 }
-
-await visit();
-await putSaves();
-await visit();
-await until(`!document.getElementById('auto').hidden`);
-await shot('1-old-page');
-await tap('auto');
-await until(`document.body.classList.contains('running')`);
-await goOn('2-old');
-const before = await readSaves('saves-old');
-check(`the old version has read and written the saves (${Object.keys(before).join(', ')})`, before.Users && before.Users !== sha256(readFileSync(join(saves, 'Users'))));
-const [kept] = await stores();
-
-const asked = page.asked, build = `document.documentElement.dataset.build`;
-let had;
-for (const [number, beta] of betas.entries()) {
-  const name = `3-beta-${number + 1}`;
-  rmSync(join(site, 'beta'), {recursive: true, force: true});
-  cpSync(beta, join(site, 'beta'), {recursive: true});
-  // The game asks its player to reload the page. Others come back later
-  await (number === 1 ? page.send('Page.reload') : visit('beta'));
-  await until(`!document.getElementById('start').hidden`);
-  await shot(name + '-page');
-  check(`${name}: ${number === 1 ? 'reloading the page' : 'the next visit'} shows it`, readFileSync(join(beta, 'index.html'), 'utf8').includes(await evaluate(build)));
-  check(`${name}: the original that is there is enough`, await evaluate(`document.getElementById('status').textContent`) === 'Ready to play.');
-  if (had) check(`${name}: the saves are those of the beta before`, JSON.stringify(await readSaves('', BETA_SAVES)) === JSON.stringify(had));
-  await start();
-  await goOn(name);
-  had = await readSaves('saves-' + name, BETA_SAVES);
-  compare('saves-old', 'saves-' + name);
+const says = () => evaluate(`document.getElementById('status').textContent`);
+/** What a worker keeps has the hash of its version. */
+async function checkStores(from) {
+  const stores = await evaluate('caches.keys()');
+  check(`only this version is kept: ${stores.join()}`, stores.length === 1 && stores[0].includes(about(from)[0]));
 }
-check('the betas leave the saves of the old version alone', JSON.stringify(await readSaves()) === JSON.stringify(before));
+const about = from => /data-build="(\w+)".*data-tag="([^"]+)"/s.exec(readFileSync(join(from, 'index.html'), 'utf8')).slice(1);
 
-rmSync(join(site, 'play'), {recursive: true});
-cpSync(now, join(site, 'play'), {recursive: true});
-await visit();
-check('the next visit still shows the old page, which its worker has kept', await evaluate(`!!document.getElementById('auto')`));
-await until(`caches.keys().then(names => names.some(name => name.startsWith('doi-beyond-') && name !== '${kept}'))`);
-await until(`navigator.serviceWorker.getRegistration().then(worker => !worker.installing && !worker.waiting)`);
-await wait(1);
-await until(`!document.getElementById('auto').hidden`);
-await tap('auto');
-await becomes('the old page finds the rest of its files, although the website has them no more', `document.body.classList.contains('running')`);
-await wait(15), await shot('4-old-page-beside-the-new-version');
+publish(before, place);
+await open(`/${place}/`);
+await arrive(place);
+await shot('before-page');
+check('the first visit has nothing yet', (await says()).startsWith('The first start loads'));
+await putSaves(OLD_SAVES);
+await play('before');
+await compareSaves(OLD_SAVES, 'before');
 
-await visit();
-check('the visit after it shows the new page', await evaluate(`!document.getElementById('auto')`));
-await until(`!document.getElementById('start').hidden`);
-await shot('5-new-page');
-check('the original of the old version is enough', await evaluate(`document.getElementById('status').textContent`) === 'Ready to play.');
-check('the saves are the same', JSON.stringify(await readSaves()) === JSON.stringify(before));
-await start();
-await goOn('6-new');
-check('nothing was loaded from PortMaster', page.asked === asked);
+publish(website, '');
+if (place === 'beta') {
+  await open('/beta/');
+} else {
+  await open('/');
+  await until(`document.readyState === 'complete'`);
+  await wait(2), await shot('home');
+  await evaluate(`[...document.links].find(link => link.textContent === 'Play in browser').click()`);
+}
+await arrive('play');
+await shot('game-page');
+check('the original that was loaded before is enough', await says() === 'Ready to play.');
+await play('game');
+await compareSaves(GAME_SAVES, 'game');
+await compareSaves(OLD_SAVES, 'before-afterwards');
+const workers = await evaluate('navigator.serviceWorker.getRegistrations().then(all => all.map(({scope}) => new URL(scope).pathname).join())');
+check(`only the game has a worker: ${workers}`, workers === '/play/');
+await open('/play/'), await arrive('play');  // with the second visit goes what the version before has kept
+await checkStores(join(website, 'play'));
+
+for (const next of pages) {
+  const [hash, version] = about(next);
+  await start(version + '-before');
+  publish(next, 'play');
+  releases = [{tag_name: 'v' + version, name: version, draft: false, prerelease: version.includes('-'), body: 'What is new.', html_url: 'https://github.com/', assets: []}];
+  await press('KeyZ'), await wait(4), await shot(version + '-news');
+  await press('Enter');
+  await until(`document.documentElement.dataset.build === '${hash}' && window.start && !start.hidden`);
+  check(`${version}: "Install" in the menu brings the new page, which has the original`, await says() === 'Ready to play.');
+  await play(version);
+  await compareSaves(GAME_SAVES, version);
+  await open('/play/'), await arrive('play');
+}
+await checkStores(pages.at(-1) ?? join(website, 'play'));
 
 network = false;
-for (const place of ['beta', 'play']) await visit(place), await until(`!document.getElementById('start').hidden`);
-check('only what the beta and the new version need is kept', (await stores()).length === 2 && !(await stores()).includes(kept));
-await start();
-await goOn('7-without-network');
-const after = await readSaves('saves-new');
-check('all saves of the old version are still there', Object.keys(before).every(name => after[name]));
-compare('saves-old', 'saves-new');
+await open('/play/'), await arrive('play');
+await play('without-network');
+await compareSaves(GAME_SAVES, 'without-network');
+check('the original was loaded once', page.asked === 2);  // it comes in two halves
 console.log(mistakes ? `${mistakes} mistakes` : 'All is well.');
 process.exit(mistakes ? 1 : 0);

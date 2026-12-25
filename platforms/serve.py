@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serves the browser's trial to this PC and to phones in the same network.
+"""Serves the game for the browser to this PC and to phones in the same network.
 
   python3 platforms/serve.py [FOLDER]
 
@@ -43,14 +43,14 @@ def own_address():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('folder', nargs='?', type=Path, default=ROOT / 'dist/trial/web')
+    parser.add_argument('folder', nargs='?', type=Path, default=ROOT / 'dist/web')
     parser.add_argument('--port', type=int, default=8000, help='for this PC. Phones have the next one')
     args = parser.parse_args()
     if not (args.folder / 'index.html').is_file():
-        parser.error(f'there is no page in {args.folder}. python3 platforms/build.py web --trial makes it')
+        parser.error(f'there is no page in {args.folder}. python3 platforms/build.py web makes it')
     if not CERTIFICATE.exists():
         CERTIFICATE.parent.mkdir(exist_ok=True)
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365', '-subj', '/CN=Beyond Trial',
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365', '-subj', '/CN=Dungeons of Infinity and Beyond',
                         '-keyout', str(CERTIFICATE), '-out', str(CERTIFICATE)], check=True, stderr=subprocess.DEVNULL)
     request = functools.partial(Request, directory=args.folder)
     here = http.server.ThreadingHTTPServer(('127.0.0.1', args.port), request)

@@ -8,7 +8,7 @@ from unittest import mock
 from platforms import build, site
 
 HERE = re.compile(r'''(?:(?:src|srcset|href)="|url\(|['`])((?:\.\./)*(?:media|fonts)/[^"')`?]*|(?:\.\./)*[\w-]+\.(?:css|js|svg))''')
-FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.zip', 'macOS.zip', 'PortMaster.zip', 'Windows.zip')}
+FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.AppImage', 'macOS.dmg', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe')}
 
 
 class SiteTest(unittest.TestCase):
@@ -17,9 +17,8 @@ class SiteTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.site = self.folder / 'site'
-        self.game, self.beta = self.folder / 'game', self.folder / 'beta'
+        self.game = self.folder / 'game'
         self.write(self.game, {'index.html': 'The game', 'licenses.txt': 'Its licences'})
-        self.write(self.beta, {'index.html': 'The next version'})
 
     def write(self, folder, files):
         for name, text in files.items():
@@ -30,19 +29,18 @@ class SiteTest(unittest.TestCase):
         self.write(self.folder / 'web', {'index.html': 'Version @@VERSION@@', 'play/switch.html': 'Not yet'})
         self.write(self.site, {'old.html': 'From the last time'})
         with mock.patch.object(site, 'ROOT', self.folder):
-            site.stage(self.site, '3.0.0-beta.2', self.game, self.beta)
+            site.stage(self.site, '3.0.0-beta.2', self.game)
         self.assertEqual({str(file.relative_to(self.site)): file.read_text() for file in self.site.rglob('*') if file.is_file()}, {
-            'index.html': 'Version 3.0.0-beta.2', 'play/index.html': 'The game', 'play/licenses.txt': 'Its licences', 'play/switch.html': 'Not yet',
-            'beta/index.html': 'The next version'})
+            'index.html': 'Version 3.0.0-beta.2', 'play/index.html': 'The game', 'play/licenses.txt': 'Its licences', 'play/switch.html': 'Not yet'})
 
     def test_the_home_page_leads_to_files_that_a_release_has(self):
         text = (site.ROOT / 'web/home.js').read_text()
-        named = {f'{build.NAME}-{file}' for file in re.findall(r"own\('([\w.]+)'\)", text)}
+        named = {f'{build.NAME}-{file}' for file in re.findall(r"own\('([\w.-]+)'\)", text)}
         self.assertEqual(named, FILES)
-        self.assertEqual({file.replace('@@VERSION@@', '') for file in re.findall(r'[\w-]+\.(?:zip|apk)\b', (site.ROOT / 'web/index.html').read_text())} - FILES, set())
+        self.assertEqual({file.replace('@@VERSION@@', '') for file in re.findall(r'[\w-]+\.(?:zip|apk|exe|dmg|AppImage|nro)\b', (site.ROOT / 'web/index.html').read_text())} - FILES, set())
 
     def test_everything_that_the_pages_show_is_there(self):
-        site.stage(self.site, '3.0.0', self.game, self.beta)
+        site.stage(self.site, '3.0.0', self.game)
         for name in ('index.html', 'home.css', 'home.js', 'play/switch.html'):
             text = (self.site / name).read_text()
             self.assertNotIn('@@', text)

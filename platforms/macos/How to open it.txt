@@ -1,3 +1,5 @@
+Drag the game onto the folder "Applications" beside it, and open it there.
+
 Apple has not checked this game, so your Mac asks you once whether you trust it.
 
 1. Open the game. Your Mac says that it was not opened. Press "Done".
