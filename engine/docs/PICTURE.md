@@ -82,6 +82,8 @@ All shaders are written in GLSL ES 1.00, those of the game, of the additions and
 
 No shader says how fine the colours are that it gets from a texture, so the driver may choose 16 bits a number. Mesa does that on a PC, and in dark rooms, where the lighting shader multiplies them, one pixel in fifty is darker by one step. In the recordings they have 32 bits. Pictures that are compared with them therefore ask for 32 (`OpenGL::fine_colours`). For players the choice stays with the driver, because it is faster and nobody sees it.
 
+**A number of 16 bits ends at 65504.** What is larger is endless, and the sine of that is no number. `gl_FragCoord` is one of those whatever a shader asks for, and so is the sum of it and constants. So it goes into a variable first, which has the precision of the shader: `vec2 at = gl_FragCoord.xy;`. AMD's chips and most phones count like that, Intel's chips with 32 bits. Mesa's own renderer does it on every PC (`LIBGL_ALWAYS_SOFTWARE=1`), so whoever writes a shader that counts with places can see it there, in a picture as large as a display.
+
 ## A lost context
 
 Phones and browsers may take the OpenGL context away with everything that is in it, mostly while the game lies in the background, and give a new one later. Android's SDL says so with `SDL_RENDER_DEVICE_RESET`, a browser with `webglcontextlost` and `webglcontextrestored`. All three end up in `Window::context()`, and `App::waits_for_context` does the rest: from the loss to the first picture in the new context no step of the game runs and its sound is silent.

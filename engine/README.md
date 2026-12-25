@@ -1,6 +1,6 @@
 # The engine of Dungeons of Infinity and Beyond
 
-`beyond` runs Dungeons of Infinity on handhelds, PCs, phones and in the browser. It is our own program from the first line. It needs the player's own copy of the game: at the start it reads the pictures, sounds, rooms and everything else from the game file. Only the scripts are part of the program. They lie in [`game/`](../game/README.md), because their author gave them to this project, and become C++ when it is built.
+`beyond` runs Dungeons of Infinity on handhelds, PCs, phones and in the browser. It is our own program from the first line. It needs the player's own copy of the game: at the start it reads the pictures, sounds, rooms and everything else from the game file. Only the scripts are part of the program, with the few pictures and sounds that came after version 1.1.6. They lie in [`game/`](../game/README.md), because their author gave them to this project, and become C++ when it is built.
 
 | Read | For |
 | --- | --- |
@@ -11,6 +11,7 @@
 | [docs/WORLD.md](docs/WORLD.md) | Steps, instances, layers, collisions |
 | [docs/PICTURE.md](docs/PICTURE.md) | Drawing |
 | [docs/VIEW.md](docs/VIEW.md) | The HD-2D view: how the rooms become models with light |
+| [docs/HDR.md](docs/HDR.md) | Displays with HDR: what is brighter than white there, and the way to them |
 | [docs/INTERFACE.md](docs/INTERFACE.md) | What lies over the picture: messages, hearts, prices, prompts |
 | [docs/MENUS.md](docs/MENUS.md) | The pages: menus, options, pause, map |
 | [docs/SYSTEM.md](docs/SYSTEM.md) | Command line, input, sound, files |

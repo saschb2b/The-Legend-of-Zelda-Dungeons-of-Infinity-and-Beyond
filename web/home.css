@@ -46,7 +46,7 @@ h2+p{margin-top:.9em}
 .button:focus-visible,.shots a:focus-visible{outline-color:transparent}
 .actions{display:flex;flex-wrap:wrap;gap:16px}
 
-/* The bar at the top. Name and button appear when those of the header are gone. */
+/* The bar at the top. Its ground comes when the header's text runs under it, and name and button when those of the header are gone. */
 .bar{
   position:fixed;z-index:5;inset:0 0 auto;display:flex;align-items:center;--gap:clamp(16px,2.3vw,34px);gap:var(--gap);min-height:68px;padding:8px var(--side);
   font-size:1rem;transition:background-color .3s;background:#07131a00
@@ -59,7 +59,7 @@ h2+p{margin-top:.9em}
   color:#231505;text-shadow:none;font-weight:700;background:linear-gradient(#ffe39a,#f3b548);padding:8px 0;max-width:0;margin-left:calc(-1*var(--gap));
   overflow:hidden;visibility:hidden;transition:max-width .35s,padding .35s,margin .35s,visibility .35s
 }
-.past .bar{background:#07131af2}
+:is(.over,.past) .bar{background:#07131af2}
 .past .home span{opacity:1}
 .past .bar .now{visibility:visible;max-width:11em;padding-inline:17px;margin-left:0}
 

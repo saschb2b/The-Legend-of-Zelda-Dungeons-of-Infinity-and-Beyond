@@ -74,23 +74,22 @@ on the glass.
 ## How it is made
 
 The program is our own, from the first line: C++17 on SDL2 and OpenGL ES 2, the same on all systems. The [game's source](game/README.md) is Justin
-Bohemier's version 1.2.1 with our changes, compiled into it. The files of a release hold neither his pictures nor his sounds. The program gets the
-original from PortMaster on your device and does nothing without it.
+Bohemier's version 1.2.1 with our changes, compiled into it. Of his pictures and sounds the files of a release only hold
+the few that came after version 1.1.6. The program gets the original from PortMaster on your device and does nothing without it.
 
 - [The guide](docs/GUIDE.md) begins with one command that builds the engine and the game and takes a picture.
 - [The engine](engine/README.md), [the direction of its looks](docs/DIRECTION.md) and [testing and releases](docs/TESTING.md)
 - [What the website counts](docs/STATISTICS.md), and what for
 
-Version 2.2.4 and everything before it was a patch for the original with GameMaker's runtime. Its installer is still in this repository and leaves
-it after the first pre-releases.
+Version 2.2.4 and everything before it was a patch for the original with GameMaker's runtime. Its source is in its [tag](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/tree/v2.2.4).
 
 ## Credits
 
 [Justin Bohemier](https://justinbohemier.wixsite.com/portfolio/game-design) made Dungeons of Infinity. He has released its source, which a
 [community project](https://github.com/zdoi-devs/dungeons-of-infinity) goes on with, and allowed Beyond to use it. The
 [PortMaster package](https://github.com/PortsMaster-MV/PortMaster-MV-New/tree/main/ports/zeldadoi) by t0b10, Shallow, JanTrueno and Jeod has the
-original from which the pictures and sounds come. The pictures of buttons are Kenney's Input Prompts ([CC0](assets/buttons/LICENSE.txt)), and the CRT
-effect adapts Timothy Lottes' [CRT-Lottes](src/shaders/README.md) in the public domain. The
+original from which the pictures and sounds come. The pictures of buttons are Kenney's Input Prompts ([CC0](game/buttons/LICENSE.txt)), and the CRT
+effect adapts Timothy Lottes' [CRT-Lottes](game/README.md#where-it-comes-from) in the public domain. The
 [engine](engine/README.md) names what else is in it.
 
 ## License
