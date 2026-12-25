@@ -72,6 +72,7 @@ bool WallFrame::stand(const Walls& walls, double row) {
         deep_ = tall_;
         find_out();
         stands_ = true;
+        over_door_ = i > 0;
         return true;
     }
     return false;
@@ -201,7 +202,7 @@ bool WallFrame::is_like(const WallFrame& other) const {
         return std::fabs(a.along - b.along) < kSame && std::fabs(a.leans - b.leans) < kSame && std::fabs(a.till - b.till) < kSame &&
             std::fabs(a.stops - b.stops) < kSame;
     };
-    return side_ == other.side_ && stands_ == other.stands_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
+    return side_ == other.side_ && stands_ == other.stands_ && over_door_ == other.over_door_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
         is_near(corner_, other.corner_) && is_near(down_, other.down_) && is_same(first_, other.first_) && is_same(last_, other.last_);
 }
 

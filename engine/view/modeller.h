@@ -25,6 +25,7 @@ struct ModelSpace {
     double right_u = 1, right_v = 0, down_u = 0, down_v = 1;  // and the ways there
     double light = 1, light_down = 0, light_out = 0, least = 0;  // from above: at the corner, more of it for each pixel, and never less
     double aside = 0;                 // and so much of it does not get to what looks down
+    double moves = 0;                 // what of it the wind turns (Modeller::moving)
 
     Vector place(const Vector& at) const { return corner + right * at.x + down * at.y + out * at.z; }
     Vector way(const Vector& normal) const;  // that a surface faces in the room
@@ -34,6 +35,8 @@ struct ModelSpace {
     ModelSpace upright(const Vector& from) const { return laid(from, {0, 0, -1}, {0, 1, 0}); }
     // And the same for what leans back from there, like a slab or a roof: by nothing it is upright, and by half of pi it lies.
     ModelSpace leaning(const Vector& from, double back) const;
+    // And in any position: from there, with these three ways of its own, each 1 long.
+    ModelSpace set(const Vector& from, const Vector& way_right, const Vector& way_down, const Vector& way_out) const;
     // And in another size, where only this place stays.
     ModelSpace sized(const Vector& around, double times) const {
         ModelSpace other = *this;
@@ -118,6 +121,17 @@ public:
         put_grid(paint);
     }
 
+    // The same for what is closed and round: without the faces on its far side.
+    template <typename Place>
+    void shell(int columns, int rows, const Paint& paint, Place&& place) {
+        begin_grid(columns, rows);
+        for (int row = 0; row <= rows; row++) {
+            for (int column = 0; column <= columns; column++) grid(column, row).at = place(static_cast<double>(column) / columns, static_cast<double>(row) / rows);
+        }
+        bend_grid();
+        put_grid(paint, true);
+    }
+
     // What goes around something, from its left side over its front to its right one, and in rows from its foot to its top. Where its faces
     // meet in an edge, that stays sharp. `place(across, above)` gives its places for numbers from 0 to 1.
     template <typename Place>
@@ -140,7 +154,14 @@ public:
     Modeller upright(const Vector& from) const { return {space_.upright(from), fine_, to_}; }
     Modeller laid(const Vector& from, const Vector& down, const Vector& out) const { return {space_.laid(from, down, out), fine_, to_}; }
     Modeller leaning(const Vector& from, double back) const { return {space_.leaning(from, back), fine_, to_}; }
+    Modeller set(const Vector& from, const Vector& right, const Vector& down, const Vector& out) const { return {space_.set(from, right, down, out), fine_, to_}; }
     Modeller sized(const Vector& around, double times) const { return {space_.sized(around, times), fine_, to_}; }
+    // The same model, but what it makes from now on is a part of a weathercock that turns (Weathercock::Part). Its shapes have only one colour.
+    Modeller moving(int part) const {
+        ModelSpace space = space_;
+        space.moves = part * kPlain;
+        return {space, fine_, to_};
+    }
     bool is_fine() const { return fine_; }
 
 private:
@@ -164,7 +185,7 @@ private:
     Edge& grid(int column, int row) { return grid_[static_cast<size_t>(row * (columns_ + 1) + column)]; }
     void begin_grid(int columns, int rows);
     void bend_grid();                    // finds out which way it faces everywhere
-    void put_grid(const Paint& paint);   // row by row
+    void put_grid(const Paint& paint, bool closed = false);  // row by row
     void put_mantle(const Paint& paint);
     void put(const Edge (&around)[4], const Paint& paint);
     void keep(const Edge (&around)[4]);  // of a body without a hollow. They are put together, those that face the viewer last

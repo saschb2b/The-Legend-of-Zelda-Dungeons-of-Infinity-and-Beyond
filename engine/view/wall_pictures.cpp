@@ -101,4 +101,6 @@ bool WallPicture::has_flame(const WallFrame& frame, int number) {
 
 Vector WallPicture::flame(const WallFrame& frame, int number) { return place_of_flame(frame, number); }
 
+double WallPicture::flame_height(const WallFrame& frame) { return height_of_flame(frame); }
+
 }  // namespace beyond

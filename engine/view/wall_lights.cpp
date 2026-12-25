@@ -45,8 +45,12 @@ struct Stand {
     double out, foot;
 };
 Stand stand_of(const WallFrame& frame) {
-    if (frame.is_standing()) return {0, 0};
-    if (frame.side() == WallFrame::kSouth) return {-25, Walls::kLowRise + 0.2};  // on its rim
+    // On a low wall they stand in the middle of its steps, as in the drawing. On its rim they would burn below the picture where a room is as high as
+    // that, and further north before the feet of whoever stands there. More is seen of the wall of a lower floor. A door leaves them only the rim.
+    const double behind = frame.is_standing() ? 14.5 : 12.5, step = Walls::kLowRise * behind / (Walls::kDeep * kTile);
+    if (frame.is_over_door()) return {0, 0};
+    if (frame.is_standing()) return {(Walls::kLowRows - 0.5) * kTile - behind, step - Walls::kLowRise};
+    if (frame.side() == WallFrame::kSouth) return {-behind, step};
     // At the side they hang further up, where the wall leans back, so that no bowl is over the floor.
     if (is_aside(frame)) return {1.7, 11};
     return {4.8, 4.4};
@@ -137,7 +141,6 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) 
         return;
     }
     if (frame.side() == WallFrame::kSouth) {
-        // The plate lies on the steps, and the bowls stand on the rim, so that they burn above the wall.
         Modeller lying = laid_on_steps(to, 1, 1);
         Modeller front = lying.laid({0, 0.7, 0}, {0, 0, -1}, {0, 1, 0});
         add_plate(lying, front, tones, first);
@@ -162,6 +165,9 @@ void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind) 
     add_pier(flat, tones, kMiddle - first * kPier);
     add_lintel(flat, tones);
 }
+
+// Those in the south are nearer to the eye, and as large as the others in the picture.
+double height_of_flame(const WallFrame& frame) { return frame.is_near() ? 12 : 14; }
 
 Vector place_of_flame(const WallFrame& frame, int number) {
     const Stand stand = stand_of(frame);

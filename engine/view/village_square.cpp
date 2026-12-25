@@ -1,5 +1,5 @@
-// What everybody knows of the square in the village: the weathercock on its pedestal, and the gate to the south of it. Both have the outlines and
-// the colours of the game's drawings, so the numbers here are its pixels wherever something stands upright or leans.
+// What everybody knows of the square in the village: the pedestal of its weathercock (weathercock.h), and the gate to the south of it. Both have the outlines
+// and the colours of the game's drawings, so the numbers here are its pixels wherever something stands upright or leans.
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -9,6 +9,7 @@
 #include "view/paint_box.h"
 #include "view/solids.h"
 #include "view/village_models.h"
+#include "view/weathercock.h"
 
 namespace beyond {
 
@@ -56,94 +57,9 @@ void add_pedestal(Modeller& to) {
     to.rod({{{16, 43.4, 19.4}, 1.2}, {{16, 43.8, 32.6}, 1.1}}, smooth(Box::kLightStone));
 }
 
-// A heavy bird of old copper that looks to the west. Its head is bowed, so its long beak hangs down, and one wing rises behind it. The places are
-// pixels of the drawing. Its edges are worn there in two steps, rose and copper, so each part lies here three times, a little further down.
-class BirdMaker {
-public:
-    explicit BirdMaker(Modeller& to) : to_(to) {}
-    void make();
-    void add_wind_wheel();
-
-private:
-    static Paint metal(PaintBox::Colour colour, double light) { return painted(colour, Matter::kIron, light, 0.8); }
-    static Vector at(double column, double row, double out) { return {column - 15.5, (row - 23.5) * 1.05, out}; }
-    void put(std::initializer_list<Dot> around, const Dot& middle, const Dot& aside, double from, double till, const Paint& paint, double bulge = 0) {
-        Outline outline;
-        for (const Dot& dot : around) {
-            const Vector there = at(dot.x + aside.x, dot.y + aside.y, 0);
-            outline.push_back({there.x, there.y});
-        }
-        const Vector there = at(middle.x + aside.x, middle.y + aside.y, 0);
-        to_.plate(softened(outline), {there.x, there.y}, from, till, 0.7, paint, bulge);
-    }
-    void add_layer(std::initializer_list<Dot> around, const Dot& middle, double out, bool rose, bool copper, double bulge = 0.3) {
-        if (rose) put(around, middle, {-0.5, copper ? -2.0 : -1.0}, out - 1.4, out, rose_);
-        if (copper) put(around, middle, {-0.25, -1.0}, out - 1, out + 0.5, copper_);
-        put(around, middle, {0, 0}, out - 0.6, out + 1, brown_, bulge);
-    }
-
-    Modeller& to_;
-    const Paint brown_ = metal(Box::kOldCopper, 0.70), copper_ = metal(Box::kWornCopper, 0.62), rose_ = metal(Box::kRose, 0.62), pink_ = metal(Box::kPink, 0.70), dark_ = metal(Box::kSoot, 0.8);
-};
-
-void BirdMaker::make() {
-    // Its leg, with a joint above the pole
-    to_.rod({{at(15.5, 24.6, 0), 1.2}, {at(15.5, 22.2, 0), 1.2}}, metal(Box::kOlive, 0.5));
-    to_.rod({{at(15.5, 21.8, 0), 1.1}, {at(15.5, 16, 0), 1.0}}, rose_);
-    for (const double side : kSides) to_.ball(at(15.5 + side * 1.4, 21.5, 0.2), {0.95, 0.9, 0.9}, pink_);
-    // Behind its head one sees the other shoulder.
-    add_layer({{7, 9}, {7.4, 7}, {8.6, 6.1}, {10.8, 6.1}, {11.4, 8}, {11, 11}, {8, 12}}, {9.2, 9}, -1.4, true, true);
-    // Its body, with a broad band of copper along breast and belly
-    put({{3.6, 11}, {5, 8.6}, {18, 9}, {20, 11}, {19.4, 13.9}, {17.8, 16.4}, {16.2, 18.2}, {14.6, 19.8}, {12.8, 21.8}, {9.2, 21.8}, {7, 19.8}, {5.4, 17.3}, {4.2, 14.4}}, {11, 13.3}, {0, 0}, -2.6, 0.6, rose_);
-    put({{4.4, 11}, {5.6, 8.6}, {18, 9}, {19, 11}, {18.2, 13.7}, {16.8, 15.5}, {15.2, 17.1}, {13.8, 18.9}, {12.4, 20.6}, {9.8, 20.7}, {7.8, 18.9}, {6.2, 16.4}, {5, 13.7}}, {11, 13.3}, {0, 0}, -2, 1.2, copper_, 0.5);
-    put({{7, 11}, {7.8, 8.4}, {18, 9}, {18.6, 11}, {17.4, 13}, {15.8, 14.8}, {14.2, 16}, {13.2, 17.6}, {11.8, 18.6}, {10, 18.2}, {8.4, 16.4}, {7.3, 13.9}}, {12, 12.8}, {0, 0}, -1, 1.8, brown_, 1);
-    // Its wing, of three layers of feathers
-    add_layer({{10.8, 12.4}, {13.8, 10.2}, {16.6, 7.2}, {18.4, 6.1}, {22.9, 6.1}, {23.1, 9}, {18.4, 10.4}, {15.4, 12.6}}, {16.8, 9}, 1.8, true, true);
-    add_layer({{12, 13.4}, {15, 12.2}, {17.6, 10.4}, {22.5, 10}, {21.8, 11.8}, {19.4, 13.6}, {15, 14.4}}, {17.2, 12.2}, 2.8, true, false);
-    add_layer({{8.8, 14.6}, {10, 13}, {16.6, 13}, {18.6, 13.2}, {16.8, 14.6}, {13.6, 15.4}, {10.6, 15.6}}, {13.2, 14.2}, 3.6, false, true);
-    // Its head
-    add_layer({{1.6, 11.4}, {1.5, 9.4}, {2.6, 7.4}, {4.4, 6.2}, {7, 6.1}, {8.6, 7.4}, {9.2, 9.6}, {8.2, 11.8}, {5.6, 12.6}, {3, 12.4}}, {5.2, 9.4}, 2.4, true, true, 1.6);
-    const Vector eye = at(4, 9.4, 0);
-    to_.cord(oval({eye.x, eye.y}, 1.7, 1.3, to_.is_fine() ? 12 : 7), 4.2, 0.45, pink_);
-    to_.ball({eye.x, eye.y, 4.1}, {1.2, 0.75, 0.4}, dark_);
-    to_.rod({{at(2.3, 11, 2.6), 1.2}, {at(1.6, 12.8, 3), 1.1}, {at(1.4, 15, 2.8), 0.85}, {at(1.3, 17.8, 2.4), 0.35}}, pink_);
-}
-
-// Behind its tail a wheel shows how strong the wind is. One sees it from its edge: one blade above, one below, and one that points to whoever looks.
-void BirdMaker::add_wind_wheel() {
-    const Paint light = painted(Box::kMint, Matter::kVarnish, 0.94), shade = painted(Box::kTeal, Matter::kVarnish, 0.66);
-    constexpr double kRow = 7.6;
-    to_.rod({{at(22, 8.8, 0), 0.55}, {at(30, kRow, 0), 0.55}}, shade);
-    to_.ball(at(23.4, 8.6, 0), {0.9, 1.1, 0.9}, pink_);
-    to_.ball(at(30.4, kRow, 0), {1.2, 1.2, 1.2}, shade);
-    const auto add_blade = [&](double way) {
-        const auto lay = [&](double aside, double from, double till, const Paint& paint, double bulge) {
-            Outline outline;
-            for (const Dot& dot : {Dot{-0.4, 0.8}, {-1.6, 2.4}, {-1.8, 5}, {-0.8, 6.9}, {0.4, 7.2}, {0.8, 5}, {0.5, 0.8}}) {
-                const Vector there = at(27.6 + dot.x + aside, kRow - way * dot.y, 0);
-                outline.push_back({there.x, there.y});
-            }
-            if (way < 0) std::reverse(outline.begin(), outline.end());  // still around it as the hands of a clock go
-            const Vector middle = at(27.2 + aside, kRow - way * 4, 0);
-            to_.plate(softened(outline), {middle.x, middle.y}, from, till, 0.5, paint, bulge);
-        };
-        lay(0.9, -0.8, 0.2, shade, 0);
-        lay(0, -0.4, 0.8, light, 0.2);
-    };
-    add_blade(1);
-    add_blade(-1);
-    to_.ball(at(27.9, kRow, 0.8), {1.7, 2.1, 1.4}, shade);
-    to_.ball(at(27.3, kRow, 1.4), {1.6, 2, 1.5}, light);
-    to_.ball(at(25.2, kRow + 0.2, 0.4), {0.85, 1.05, 0.9}, light);
-}
-
 void add_weathercock(Modeller& to, int) {
     add_pedestal(to);
-    to.turned(16, 43.8, {{1.2, 32}, {1.6, 32.6}, {1.6, 33.6}, {1.2, 34.4}, {1.2, 36.6}}, painted(Box::kOlive, Matter::kIron, 0.5, 0.9));
-    Modeller upright = to.leaning({16, 44, 36}, 0.34);
-    BirdMaker bird(upright);
-    bird.make();
-    bird.add_wind_wheel();
+    Weathercock::add(to);
 }
 
 // --- The gate --------------------------------------------------------------------------------------------------------

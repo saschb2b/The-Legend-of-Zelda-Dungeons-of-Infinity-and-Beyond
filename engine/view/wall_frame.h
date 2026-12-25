@@ -29,6 +29,7 @@ public:
     // stands there. False if there is no such wall.
     bool stand(const Walls& walls, double row);
     bool is_standing() const { return stands_; }
+    bool is_over_door() const { return over_door_; }  // and then there is the way out of the lower floor below it
     // From now on all rows of the drawing are on the wall, a little closer together.
     void gather();
     // Lays the drawing on a low wall from just behind the feet of whoever stands before it up to its outer edge.
@@ -83,7 +84,7 @@ private:
     double deep_ = 1;
     double down_length_ = 1;  // of one row of the drawing
     double low_ = 0, high_ = 1;
-    bool stands_ = false;
+    bool stands_ = false, over_door_ = false;
     End first_{-kFar, 0, kAll, -kFar}, last_{kFar, 0, kAll, kFar};
 };
 

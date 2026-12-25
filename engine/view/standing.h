@@ -55,6 +55,7 @@ private:
     enum Using { kNothing, kScenery, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
     void use(const Frame& frame, Using what);
     void prepare(const Frame& frame, Using what);
+    void put_weathercock(const Frame& frame);
     void put_veil(double row);
     void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);

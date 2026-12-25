@@ -48,11 +48,15 @@ uniform mat4 gm_Matrices[5];
 uniform vec4 Flat;      // the part of the room that the flat pictures show begins here, and there on their canvas, in its pixels
 uniform vec2 Wind;      // time and strength
 uniform vec3 Stands;    // where a thing stands whose corners start at 0. 0 for scenery
+uniform vec4 Vane;      // the pole of the weathercock (weathercock.h), how far the bird has turned on that, and its wheel around the axle
 varying vec2 at;        // its picture on the canvas, in pixels
 float flags = 0.0, kind = 0.0, card = 0.0, rise = 0.0, blow = 0.0, plain = 0.0, lies = 0.0;
 vec2 taken = vec2(0.0); // the place in the room that its colour is from
 float painted = 0.0;    // 1: its colour is one of this view (Props::kOnCanvas), and not from the game's pictures
 vec3 foot = vec3(0.0);  // where that corner is without wind
+float turns = 0.0;      // 1 for that bird, and 2 for its wheel
+vec3 turned_by(float angle, vec3 axis, vec3 way) { return way * cos(angle) + cross(axis, way) * sin(angle) + axis * (dot(axis, way) * (1.0 - cos(angle))); }
+vec3 turned_with(vec3 way) { return turned_by(Vane.z, vec3(0.0, 0.0, 1.0), turns > 1.5 ? turned_by(Vane.w, AXLE, way) : way); }
 // Its place in the room, moved by the wind. That of a card is the one of its foot, and `rise` its height above that.
 vec3 place() {
     flags = floor(in_Colour.a * 255.0 + 0.5);
@@ -61,6 +65,16 @@ vec3 place() {
     rise = floor(in_Colour.b * 255.0 + 0.5) * card;
     blow = 0.0;
     foot = in_Position + Stands;
+    vec2 drawn = in_TextureCoord;
+    // It has the colour of one pixel (Modeller::kPlain).
+    plain = step(32768.0, drawn.y);
+    drawn.y -= plain * 65536.0;
+    turns = floor(drawn.y / 65536.0);
+    if (turns > 0.5) {
+        drawn.y -= turns * 65536.0;
+        vec3 pole = vec3(Vane.xy, 0.0), middle = pole + (turns > 1.5 ? WHEEL_AT : vec3(0.0));
+        foot = pole + turned_with(foot - middle) + turned_by(Vane.z, vec3(0.0, 0.0, 1.0), middle - pole);
+    }
     vec3 stands = foot;
     lies = mod(floor(flags / 64.0), 2.0);
     if (Wind.y > 0.0 && lies * card > 0.5) {
@@ -69,10 +83,6 @@ vec3 place() {
         stands.x -= min(high * high, 2.4) * (Wind.y * 0.5 + 2.2 * blow + 0.8 * beat * (0.3 * Wind.y + blow));
     }
     lies *= 1.0 - card;
-    vec2 drawn = in_TextureCoord;
-    // It has the colour of one pixel (Modeller::kPlain).
-    plain = step(32768.0, drawn.y);
-    drawn.y -= plain * 65536.0;
     painted = step(98304.0, drawn.x);
     if (painted > 0.5) {
         at = drawn - vec2(131072.0, 0.0);
@@ -132,6 +142,10 @@ void main() {
     float up = sqrt(max(1.0 - dot(aside, aside), 0.0)), open = card > 0.5 ? 0.76 + 0.24 * smoothstep(0.0, 12.0, rise) : in_Colour.b;
     // A card leans back towards the eye.
     vec3 normal = card > 0.5 ? vec3(aside.x, 0.829 * aside.y + 0.559 * up, 0.829 * up - 0.559 * aside.y) : vec3(aside, up);
+    if (turns > 0.5) {
+        normal = turned_with(normal);
+        if (turns > 1.5 && dot(normal, vec3(0.0, 0.559, 0.829)) < 0.0) normal = -normal;  // a blade is thin, and one sees both of its sides
+    }
     foot.z += rise;
     form = vec4(aside, kind == 12.0 ? 2.0 - card : kind == 13.0 ? 3.0 + 2.0 * plain : kind == 26.0 ? 6.0 + 2.0 * step(128.0, flags) : kind == 4.0 && flags > 127.5 ? 7.0 : 0.25 * lies, blow);
     special = step(128.0, flags) * (kind == 24.0 ? 4.0 : plain > 0.5 && kind < 0.5 ? 2.0 : 1.0);

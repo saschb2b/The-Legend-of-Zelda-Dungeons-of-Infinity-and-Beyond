@@ -86,7 +86,7 @@ std::vector<FallRow> Falls::find_rows(const Fall& fall, bool tall, bool from_mea
 
 Falls::Model Falls::build(const Fall& fall) const {
     constexpr double kBefore = 1.2, kThick = 2.6, kEdge = 12;        // so far it stands off the wall, more in its middle, and so far down its edge reaches
-    constexpr double kInto = 4;                                      // it dives in
+    constexpr double kInto = 4, kStrays = 5;                         // it dives in, and to both sides of it is wet rock with single threads. The shader knows it as well
     const double middle = fall.x + fall.wide / 2;
     const RoomModel* const room = rooms_.room_at(middle, fall.y + 24);
     const bool tall = room && room->relief.tall;
@@ -95,7 +95,7 @@ Falls::Model Falls::build(const Fall& fall) const {
     model.fall = fall;
     model.tall = tall;
     if (rows.size() < 2) return model;
-    model.closed = throw_out(rows, fall.y + fall.tall + kFallFoam * 2 / 3) >= kTile;
+    throw_out(rows, fall.y + fall.tall + kFallFoam * 2 / 3);
     model.foot = rows.back().y;
     rows.back().y += kInto;
     measure(rows);
@@ -106,8 +106,9 @@ Falls::Model Falls::build(const Fall& fall) const {
         const FallRow &row = rows[number], &last = rows[number > 0 ? number - 1 : 0];
         const double part = static_cast<double>(column) / columns, aside = part * 2 - 1, faces = (row.south + last.south) / 2, lies = (row.up + last.up) / 2;
         const double off = kBefore + kThick * (1 - aside * aside) * std::clamp(row.along / 6 + 0.3, 0.0, 1.0);
-        corners.push_back({static_cast<float>(fall.x + part * fall.wide), static_cast<float>(row.y + faces * off), static_cast<float>(row.z + lies * std::min(off, 1.5) + 0.3),
-                           body_colour(aside * 0.45, faces * 0.9, 0, number == 0 ? 127 : 0), static_cast<float>(part * fall.wide), static_cast<float>(row.along)});
+        const double across = part * (fall.wide + 2 * kStrays) - kStrays;
+        corners.push_back({static_cast<float>(fall.x + across), static_cast<float>(row.y + faces * off), static_cast<float>(row.z + lies * std::min(off, 1.5) + 0.3),
+                           body_colour(aside * 0.45, faces * 0.9, 0, number == 0 ? 127 : 0), static_cast<float>(across), static_cast<float>(row.along)});
     };
     for (int part = kStanding; part < kParts; part++) {
         model.first[part] = static_cast<uint32_t>(corners.size() / 4);
@@ -133,7 +134,7 @@ Falls::Model Falls::build(const Fall& fall) const {
         const double wide = fall.wide / 2 + kMistBeside;
         const double mist[4][2] = {{-wide, kMistHigh}, {wide, kMistHigh}, {wide, 0}, {-wide, 0}};
         for (const auto& [across, up] : mist) {
-            corners.push_back({static_cast<float>(middle + across), static_cast<float>(y + 9), static_cast<float>(z + up), body_colour(0, 0, 0, 190),
+            corners.push_back({static_cast<float>(middle + across), static_cast<float>(y + 1), static_cast<float>(z + up), body_colour(0, 0, 0, 190),
                                static_cast<float>(across), static_cast<float>(up)});
         }
     }
@@ -177,6 +178,7 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
             look.put_patterns();
             put_texture(graphics_, "Water", water_.canvas(), Graphics::kFiltered);
             put(graphics_, "OnWater", water_.mapping(Water::kOnLower).numbers);
+            put(graphics_, "Dense", frame.density.down);
         }
         begun = true;
         const Lighting::Room& room = frame.lighting.room_at(fall.x + fall.wide / 2, fall.y + 24);
@@ -184,7 +186,7 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
         const LiquidLook& liquid = look_of(fall.green ? Liquid::kGreen : Liquid::kBlue, place ? place->floor : 0, place && place->place.is_outdoors);
         look.put_room(room, 1);
         put(graphics_, "Size", {static_cast<float>(fall.wide), model.length, frame.time, room.open});
-        put(graphics_, "Deep", {liquid.deep[0], liquid.deep[1], liquid.deep[2], model.closed ? 1.0f : 0.0f});
+        put(graphics_, "Deep", liquid.deep);
         put(graphics_, "Shallow", liquid.shallow);
         put(graphics_, "Web", {liquid.web[0], liquid.web[1], liquid.web[2], fall.green ? kGreenFoam : kWhiteFoam});
         graphics_.draw_mesh(model.mesh, first, count, graphics_.plain().texture);

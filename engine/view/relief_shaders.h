@@ -451,10 +451,11 @@ void main() {
     // Below somebody it is as dark under the strongest lamp, so this comes after all light has been limited. The place keeps the colour of the shade.
     vec3 below = 1.0 - (0.90 - 0.20 * Ambient / max(max(Ambient.r, max(Ambient.g, Ambient.b)), 0.01)) * (dark.r * (1.0 - Deep.a * water));
     vec3 lit = finished(warmed(colour, underfoot(family, colour, dull, level * ground) * (1.0 - water), dull), normal, gloss, metal) * below * mix(shade.y, 1.0, 0.25 * there);
-    // What glints on water has the colour of its light.
-    vec3 from = by_lamps + Key * 1.5;
-    vec3 glints = mix(Web.rgb, vec3(1.0), 0.75) * mix(vec3(1.0), from / max(max(from.r, max(from.g, from.b)), 0.001), 0.6);
-    lit = mix(lit, glints, glint * water * seen * 0.85 * min(0.25 + 0.75 * dot(dull, vec3(0.33)), 1.0));
+    // What glints on water is the lightest colour of its own, and only where the sun or a lamp hits it theirs.
+    vec3 from = by_lamps * 0.5 + Key * (1.5 * key * sunned);
+    float strong = max(from.r, max(from.g, from.b));
+    from = mix(Shallow.rgb + 0.3, mix(vec3(1.0), from / max(strong, 0.001), 0.25), 0.60 * smoothstep(0.4, 1.4, strong));
+    lit = mix(lit, from, glint * water * seen * 0.85 * min(0.25 + 0.75 * dot(dull, vec3(0.33)), 1.0));
     gl_FragColor = shown(lit * fades, there);
 }
 )";
@@ -514,7 +515,7 @@ void main() {
         if (shore.r > 0.01) {
             vec3 sea = pour(shore, pixel.rgb);
             float bank = 1.0 - surface, seen = Wet.w < 1.0 ? seen_there() : 1.0;
-            sea = mix(sea, vec3(0.92, 0.99, 1.0), glint * 0.8) * mix(seen, 1.0, bank);
+            sea = mix(sea, Shallow.rgb + 0.3, glint * 0.8) * mix(seen, 1.0, bank);
             colour = mix(colour, sea, shore.r);
             dry -= shore.r;
             much = mix(much, vec4(max(much.rgb, vec3(Deep.a * 1.7)), 0.0), shore.r * (1.0 - bank));

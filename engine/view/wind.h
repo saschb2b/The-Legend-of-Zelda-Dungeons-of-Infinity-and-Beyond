@@ -15,6 +15,8 @@ struct Wind {
     // How strong it is at a place, from 0 in a lull to 1 in the strongest gusts. Times the wind of a room's mood that is what moves.
     // `time` counts the pictures as in the shaders.
     static float gust(float x, float y, float time);
+    // All gusts there from the first step to this one, so that something can turn as fast as they blow.
+    static double gusts(float x, float y, double time);
     // How hard it rains there, up to 1. Rain comes with the gusts, and in curtains that follow each other.
     static float downpour(float x, float y, float time);
 };

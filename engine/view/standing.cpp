@@ -11,6 +11,7 @@
 #include "view/rows.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
+#include "view/weathercock.h"
 
 namespace beyond {
 
@@ -163,6 +164,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     const bool things = what == kBodies || what == kGrownThings;
     look.put_lean();
     look.put_scenery();
+    if (what == kScenery) put_weathercock(frame);
     if (frame.kinds && what == kScenery) frame.kinds->put_scenery(frame.camera, rooms_);
     put(graphics_, "Rain", frame.lighting.rain() ? 1.0f : 0.0f);
     // Nobody gets lost in the dark.
@@ -170,6 +172,16 @@ void Standing::prepare(const Frame& frame, Using what) {
     put(graphics_, "Least", things ? kLeast : kLeast * frame.lighting.open());
     put(graphics_, "Veil", {0, 0, 0, 0});
     put(graphics_, "There", 1.0f);
+}
+
+// How far the wind has turned the bird on the square of the village, and its wheel.
+void Standing::put_weathercock(const Frame& frame) {
+    const Props::Pole* pole = nullptr;
+    rooms_.each([&](const RoomModel& room) { if (room.props.pole.there) pole = &room.props.pole; });
+    if (!pole) return;
+    const float x = static_cast<float>(pole->x), y = static_cast<float>(pole->y);
+    const Weathercock::Turn turn = Weathercock::turn(x, y, frame.time);
+    put(graphics_, "Vane", {x, y, turn.bird, turn.wheel});
 }
 
 // The air before a row of the title's place.

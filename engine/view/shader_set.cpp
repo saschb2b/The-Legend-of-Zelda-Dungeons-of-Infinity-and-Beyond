@@ -7,8 +7,10 @@
 #include "view/air_shaders.h"
 #include "view/blade_shaders.h"
 #include "view/body_shaders.h"
+#include "view/cells.h"
 #include "view/distant_shaders.h"
 #include "view/ember_shaders.h"
+#include "view/fall_shaders.h"
 #include "view/figure_page_shaders.h"
 #include "view/figure_shaders.h"
 #include "view/fire_shaders.h"
@@ -43,6 +45,7 @@
 #include "view/torch_shaders.h"
 #include "view/water_shaders.h"
 #include "view/way_shaders.h"
+#include "view/weathercock.h"
 #include "view/window_shaders.h"
 
 namespace beyond {
@@ -54,6 +57,8 @@ std::string join(std::initializer_list<const char*> pieces) {
     for (const char* piece : pieces) text += piece;
     return text;
 }
+
+std::string written(const Vector& way) { return " vec3(" + std::to_string(way.x) + ", " + std::to_string(way.y) + ", " + std::to_string(way.z) + ")"; }
 
 // What a text asks for comes before it: the quality, how high the blades in a floor are and the quads that show them, and how many matters there are,
 // because some shaders have numbers for each of them. One past the end of such a list would get whatever lies there.
@@ -68,6 +73,8 @@ std::string complete(Quality quality, const std::string& text) {
     define("MATTERS", true, " " + std::to_string(Matter::kKinds));
     define("BLADE_HIGH", true, " " + std::to_string(GroundForm::kBladeHigh));
     define("BLADE_QUAD", true, " " + std::to_string(GroundForm::kBladeQuad));
+    define("WHEEL_AT", true, written(Weathercock::hub() + Vector{0, 0, kLowerFloor + Weathercock::kPole.z}));
+    define("AXLE", true, written(Weathercock::axle()));
     return defines + text;
 }
 
@@ -116,7 +123,7 @@ void ShaderSet::add_all(Quality quality) {
     if (const int original = graphics_.find_shader("shd_PixelRender"); original >= 0 && !has_all) {
         numbers[kTiles] = add_shader(kTiles, original, "tiles", join({kPrecision, kGameLamps, kTileCorner}), join({kPrecision, kGameLamps, kTileFragment}));
     }
-    add(kFall, "fall", {kLight, kDull, kGameLight, kFallVertex}, {kShoulder, kStrokes, kFallFragment});
+    add(kFall, "fall", {kLight, kDull, kGameLight, kFalling, kFallVertex}, {kShoulder, kFalling, kFallFragment});
     add(kBack, "back", {kBehind, kBackVertex}, {kBackFragment});
     add(kDistant, "what lies around", {kBehind, kDistantVertex}, {kDistantFragment});
     if (is_lit) add(kRooms, "rows of the rooms", {kRoomsVertex}, {kRoomsFragment});

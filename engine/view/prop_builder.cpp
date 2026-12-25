@@ -21,6 +21,7 @@
 #include "view/tracks.h"
 #include "view/valley.h"
 #include "view/village_models.h"
+#include "view/weathercock.h"
 
 namespace beyond {
 
@@ -284,6 +285,7 @@ void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, 
     if (mirrored) turn(x + wide / 2, corners);
     add_body(order, corners);
     if (body.wide > 0) add_foot(order.row, place(body.x), top + body.y, z, body.wide, body.deep, 200, body.round);
+    if (Weathercock::is_drawn_at(piece.left, piece.top) && z < 0 && !mirrored && !copies_) props_.pole = {x + Weathercock::kPole.x, top + Weathercock::kPole.y, true};
     const Hearth* const hearth = copies_ ? nullptr : find_hearth(piece.left, piece.top);
     if (hearth) props_.fires.push_back({place(hearth->x), top + hearth->y, z + hearth->z, order.y, z < 0, hearth->kind});
 }

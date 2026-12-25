@@ -52,7 +52,7 @@ void WallThings::draw(const Frame& frame, bool on_top) {
 }
 
 void WallThings::draw_flames(const Frame& frame, bool on_top) const {
-    constexpr float kHalf = 5, kTall = 14, kBelow = 1;
+    constexpr float kHalf = 5.0f / 14, kBelow = 1;  // for each pixel of its height
     bool begun = false;
     for (const Hung& hung : hung_) {
         if (hung.picture->kind != WallPicture::kLit || hung.frame.is_near() != on_top) continue;
@@ -63,6 +63,7 @@ void WallThings::draw_flames(const Frame& frame, bool on_top) const {
             graphics_.set_shader(shaders_[ShaderSet::kFlame]);
         }
         begun = true;
+        const float tall = static_cast<float>(WallPicture::flame_height(hung.frame)), half = kHalf * tall;
         for (int i = 0; i < WallPicture::kFlames; i++) {
             if (!WallPicture::has_flame(hung.frame, i)) continue;
             const Vector at = WallPicture::flame(hung.frame, i);
@@ -71,8 +72,8 @@ void WallThings::draw_flames(const Frame& frame, bool on_top) const {
             graphics_.set_matrix(Graphics::kView, frame.camera.standing({at.y, at.z, at.y}));
             put(graphics_, "How", {frame.time, static_cast<float>(std::fmod(at.x * 0.37 + at.y * 0.11, 40)), 0.94f * hung.room->present});
             const float middle = static_cast<float>(at.x), bottom = static_cast<float>(at.y) + kBelow;
-            put_picture(graphics_, graphics_.plain().texture, {middle - kHalf * (0.5f + 0.5f * strong), bottom - kTall * (0.2f + 0.8f * strong),
-                                                               middle + kHalf * (0.5f + 0.5f * strong), bottom});
+            put_picture(graphics_, graphics_.plain().texture, {middle - half * (0.5f + 0.5f * strong), bottom - tall * (0.2f + 0.8f * strong),
+                                                               middle + half * (0.5f + 0.5f * strong), bottom});
         }
     }
     if (begun) graphics_.set_shader(-1);
