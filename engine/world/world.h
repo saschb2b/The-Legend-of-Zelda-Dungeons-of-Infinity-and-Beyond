@@ -21,6 +21,7 @@
 #include <functional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "core/stopwatch.h"
@@ -87,7 +88,7 @@ public:
     bool strict = false;                 // end with code 3 at the first script error that nothing catches
     int64_t steps_taken = 0;
     double steps_per_second = 60;        // game_get_speed. Pictures of sprites and sequences go by it
-    Stopwatch script_time, collision_time;  // for --time: what the events take, and in them the questions about collisions
+    Stopwatch script_time, collision_time;  // what the events take, and in them the questions about collisions
 
     // --- What there is -----------------------------------------------------------------------------------------------
     const Game& game;
@@ -114,6 +115,13 @@ public:
         int object = -1;                 // whose code runs: the object of the instance, or one of its parents
     };
     Event event;
+    // The one that took longest since the last call, if script_time is on. Those that it has asked for count as a part of it.
+    struct LongEvent {
+        Event event;
+        double seconds = 0;
+    };
+    LongEvent take_longest_event() { return std::exchange(longest_event_, {}); }
+    std::string describe(const Event& one) const;  // "Step of oLink"
 
     // Whether instances of an object have an event, their own or a parent's. Without Draw an instance draws its sprite.
     bool has_event(int object, int kind, int number) const { return code_of(object, kind, number).object >= 0; }
@@ -179,7 +187,6 @@ private:
     void move_instances();
     bool run_step();
     bool finish();
-    std::string describe_event() const;
 
     // --- rooms.cpp ---------------------------------------------------------------------------------------------------
     bool change_room();
@@ -205,6 +212,7 @@ private:
     int next_room_ = -1;
     int next_id_ = kFirstInstance;
     int running_ = 0;                    // events inside of each other
+    LongEvent longest_event_;
     bool ended_ = false;
     int exit_code_ = 0;
     std::unordered_set<std::string> reported_;  // the same mistake again and again is reported once

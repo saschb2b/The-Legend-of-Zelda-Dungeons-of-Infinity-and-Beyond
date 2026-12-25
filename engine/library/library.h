@@ -50,5 +50,6 @@ void add_screen_functions(Scripts& scripts);        // application_*, display_*_
 void add_view_functions(Scripts& scripts);          // the game's own NovaHD_*, for the HD-2D view
 void add_vista_functions(Scripts& scripts);         // NovaVista_*, for the title
 void add_passage_functions(Scripts& scripts);       // NovaPassage_*, for the way from there into the game
+void add_overlay_functions(Scripts& scripts);       // beyond_*, for what lies over every picture, and the frame rate
 
 }  // namespace beyond

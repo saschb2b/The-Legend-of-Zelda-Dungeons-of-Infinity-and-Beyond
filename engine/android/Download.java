@@ -2,9 +2,11 @@ package io.github.saschb2b.beyond;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
@@ -14,22 +16,23 @@ import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-/** Loads an address in a thread of its own. system/download_android.cpp calls everything that is public here, once in each picture. */
+/** Loads an address in a thread of its own, or sends something there. system/download_android.cpp calls everything that is public here, once in each picture. */
 public final class Download extends Thread {
-    private static final int MOST = 4 << 20; // bytes that wait to be taken
-
     private final String address;
     private final long from;
     private final boolean checked;
-    private final byte[] bytes = new byte[MOST]; // a ring
+    private final String[] sent; // GameActivity.load
+    private final byte[] bytes; // those that wait to be taken: a ring
     private int begin, count;
     private String answer = "", problem = "";
     private boolean ended, left;
 
-    Download(String address, long from, boolean checked) {
+    Download(String address, long from, boolean checked, String[] sent) {
         this.address = address;
         this.from = from;
         this.checked = checked;
+        this.sent = sent;
+        bytes = new byte[sent == null ? 4 << 20 : 1 << 16];
         setDaemon(true);
         start();
     }
@@ -37,10 +40,10 @@ public final class Download extends Thread {
     /** Copies what has arrived, at most so many bytes, and says how many these are. */
     public synchronized int take(byte[] to, int most) {
         int some = Math.min(Math.min(count, to.length), most);
-        int first = Math.min(some, MOST - begin);
+        int first = Math.min(some, bytes.length - begin);
         System.arraycopy(bytes, begin, to, 0, first);
         System.arraycopy(bytes, 0, to, first, some - first);
-        begin = (begin + some) % MOST;
+        begin = (begin + some) % bytes.length;
         count -= some;
         if (some > 0) notifyAll();
         return some;
@@ -103,10 +106,11 @@ public final class Download extends Thread {
         connection.setConnectTimeout(20000);
         connection.setReadTimeout(30000);
         connection.setUseCaches(false);
-        connection.setRequestProperty("User-Agent", "app"); // otherwise it names the phone
+        connection.setRequestProperty("User-Agent", sent == null ? "app" : sent[1]); // otherwise it names the phone
         connection.setRequestProperty("Accept-Encoding", "identity"); // otherwise nobody knows how much comes
         if (from > 0) connection.setRequestProperty("Range", "bytes=" + from + "-");
         try {
+            if (sent != null) send(connection);
             int status = connection.getResponseCode();
             String length = connection.getHeaderField("Content-Length"), range = connection.getHeaderField("Content-Range");
             synchronized (this) {
@@ -124,10 +128,22 @@ public final class Download extends Thread {
         }
     }
 
+    private void send(HttpURLConnection connection) throws IOException {
+        byte[] json = sent[0].getBytes(StandardCharsets.UTF_8);
+        connection.setRequestProperty("Content-Type", "application/json");
+        int colon = sent[2].indexOf(": ");
+        if (colon > 0) connection.setRequestProperty(sent[2].substring(0, colon), sent[2].substring(colon + 2));
+        connection.setDoOutput(true); // which makes it a POST
+        connection.setFixedLengthStreamingMode(json.length);
+        try (OutputStream stream = connection.getOutputStream()) {
+            stream.write(json);
+        }
+    }
+
     // Waits until there is room. False if nobody wants the bytes any more.
     private synchronized boolean keep(byte[] piece, int some) throws InterruptedException {
-        while (!left && count + some > MOST) wait();
-        int end = (begin + count) % MOST, first = Math.min(some, MOST - end);
+        while (!left && count + some > bytes.length) wait();
+        int end = (begin + count) % bytes.length, first = Math.min(some, bytes.length - end);
         System.arraycopy(piece, 0, bytes, end, first);
         System.arraycopy(piece, first, bytes, 0, some - first);
         count += some;

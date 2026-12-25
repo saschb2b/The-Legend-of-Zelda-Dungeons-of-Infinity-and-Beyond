@@ -201,8 +201,8 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
             if (character != ' ') {  // a sprite font may have a picture for it, which is not drawn
                 const Picture& picture = glyph->picture;
                 const float left = glyph->x * x_scale, top = glyph->y * y_scale;
-                quad(picture.texture, {left, top, left + picture.width * x_scale, top + picture.height * y_scale},
-                     {picture.u1, picture.v1, picture.u2, picture.v2}, pen);
+                one_quad(picture.texture, {left, top, left + picture.width * x_scale, top + picture.height * y_scale},
+                         {picture.u1, picture.v1, picture.u2, picture.v2}, pen);
             }
             go(pen, glyph->advance, 0);
             before = character;

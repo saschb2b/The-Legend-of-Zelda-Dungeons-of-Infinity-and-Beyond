@@ -72,6 +72,14 @@ std::string join(const std::vector<std::string>& parts, char between) {
     return result;
 }
 
+// The file with the players and their adventures, and what the game makes of it on the way: Users, Users_Temp, Users_Unreadable
+bool is_of_players(const std::string& path) {
+    constexpr std::string_view kPlayers = "users";
+    return same(std::string_view(path).substr(path.rfind('/') + 1).substr(0, kPlayers.size()), kPlayers);
+}
+
+bool make_folder_of(const std::string& path, std::string& error) { return make_folder(path.substr(0, path.rfind('/')), error); }
+
 // The names in a folder that `wanted` says yes to. It gets each name and whether that is a folder itself.
 template <typename Wanted>
 std::vector<std::string> names_in(const std::string& folder, Wanted wanted) {
@@ -172,6 +180,11 @@ void tell_database() {}
 #endif
 
 }  // namespace
+
+Files::~Files() {
+    std::string error;
+    settle(error);
+}
 
 bool Files::open(const std::string& game_folder, const std::string& save_folder, std::string& error) {
     const auto without_end = [](std::string path) {
@@ -278,7 +291,9 @@ Files::Place Files::find_file(std::string_view name) const {
     if (!split(name, parts) || parts.empty()) return {};
     bool complete = false;
     std::string path = find_below(save_folder_, parts, complete);
-    if (complete && is_file(path)) return {path};
+    const Change* const change = find_change(path);
+    if (change && !change->is_gone) return {path, nullptr, nullptr, change};
+    if (!change && complete && is_file(path)) return {path};
     const std::string wanted = join(parts, '/');
     const auto in = [&](const Archive& archive, const std::vector<Listed>& list) -> Place {
         for (const Listed& listed : list) {
@@ -292,6 +307,26 @@ Files::Place Files::find_file(std::string_view name) const {
     if (looks_) path = find_below(game_folder_, parts, complete);
     if (looks_ && complete && is_file(path)) return {path};
     return in(package_, listed_);
+}
+
+const Files::Change* Files::find_change(const std::string& path) const {
+    const auto found = std::find_if(changes_.begin(), changes_.end(), [&](const Change& one) { return same(one.path, path); });
+    return found == changes_.end() ? nullptr : &*found;
+}
+
+// The one of this file. A new one if there is none.
+Files::Change& Files::change_of(const std::string& path) {
+    const auto found = std::find_if(changes_.begin(), changes_.end(), [&](const Change& one) { return same(one.path, path); });
+    if (found != changes_.end()) return *found;
+    Change& fresh = changes_.emplace_back();
+    fresh.path = path;
+    return fresh;
+}
+
+// Whether the game has a file at this path of the save folder.
+bool Files::is_there(const std::string& path) const {
+    const Change* const change = find_change(path);
+    return change ? !change->is_gone : is_file(path);
 }
 
 // The real path for writing. Empty if the name cannot be used.
@@ -335,6 +370,7 @@ bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
     }
     contents.clear();
     const Place place = find_file(name);
+    if (place.change) return contents = place.change->contents, true;
     if (!place.entry) return place.found() && read_file(place.path, contents);
     if (unpack(place, contents)) return true;
     contents.clear();
@@ -347,8 +383,8 @@ bool Files::find_size(std::string_view name, size_t& size) const {
         return true;
     }
     const Place place = find_file(name);
-    if (place.entry) {
-        size = place.entry->size;
+    if (place.entry || place.change) {
+        size = place.entry ? place.entry->size : place.change->contents.size();
         return true;
     }
     FileReader file;
@@ -365,6 +401,11 @@ bool Files::read(std::string_view name, uint8_t* to, size_t size) const {
     }
     const Place place = find_file(name);
     if (place.entry) return place.entry->size == size && unpack(place, to);
+    if (place.change) {
+        const bool fits = place.change->contents.size() == size;
+        if (fits) std::copy(place.change->contents.begin(), place.change->contents.end(), to);
+        return fits;
+    }
     FileReader file;
     return place.found() && file.open(place.path) && file.size() == size && file.read(0, to, size);
 }
@@ -379,6 +420,14 @@ Archive::Read Files::find_parts(std::string_view name) const {
     const Place place = stand_in(name) ? Place() : find_file(name);
     std::string error;
     if (place.entry) return place.archive->find_parts(*place.entry, error);
+    if (place.change) {
+        const auto contents = std::make_shared<std::vector<uint8_t>>(place.change->contents);
+        return [contents](uint64_t at, uint8_t* to, size_t count) {
+            const bool fits = at <= contents->size() && count <= contents->size() - at;
+            if (fits) std::copy_n(contents->begin() + static_cast<std::ptrdiff_t>(at), count, to);
+            return fits;
+        };
+    }
     const auto file = std::make_shared<FileReader>();
     if (!place.found() || !file->open(place.path)) return {};
     return [file](uint64_t at, uint8_t* to, size_t count) { return file->read(at, to, count); };
@@ -386,11 +435,10 @@ Archive::Read Files::find_parts(std::string_view name) const {
 
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
     const std::string path = save_path(name, error);
-    if (path.empty()) return false;
-    std::error_code problem;
-    fs::create_directories(real(path).parent_path(), problem);  // if it fails, writing fails too and says why
-    if (!write_file(path, contents, error)) return false;
-    tell_database();
+    if (path.empty() || !make_folder_of(path, error)) return false;
+    Change& now = change_of(path);
+    now.is_gone = false;
+    now.contents.assign(contents.data, contents.data + contents.size);
     return true;
 }
 
@@ -406,27 +454,58 @@ bool Files::copy(std::string_view from, std::string_view to, std::string& error)
 bool Files::rename(std::string_view from, std::string_view to, std::string& error) {
     const std::string old_path = save_path(from, error), new_path = save_path(to, error);
     if (old_path.empty() || new_path.empty()) return false;
-    std::error_code problem;
-    fs::create_directories(real(new_path).parent_path(), problem);
-    fs::rename(real(old_path), real(new_path), problem);
-    if (problem) {
-        error = problem.message();
+    std::vector<uint8_t> contents;
+    if (!is_there(old_path) || !read(from, contents)) {
+        error = "\"" + std::string(from) + "\" is not a file in the save folder";
         return false;
     }
-    tell_database();
-    return true;
+    if (same(old_path, new_path)) return true;
+    return write(to, {contents.data(), contents.size()}, error) && remove(from, error);
 }
 
 bool Files::remove(std::string_view name, std::string& error) {
     const std::string path = save_path(name, error);
     if (path.empty()) return false;
-    std::error_code problem;
-    if (!is_file(path) || !fs::remove(real(path), problem)) {
-        error = problem ? problem.message() : "\"" + std::string(name) + "\" is not a file in the save folder";
+    if (!is_there(path)) {
+        error = "\"" + std::string(name) + "\" is not a file in the save folder";
         return false;
     }
-    tell_database();
+    Change& now = change_of(path);
+    now.is_gone = true;
+    now.contents.clear();
     return true;
+}
+
+bool Files::settle(std::string& error) {
+    std::string problems;
+    const auto failed = [&](const Change& one, const std::string& reason) {
+        problems += (problems.empty() ? "" : ", ") + one.path.substr(save_folder_.size() + 1) + ": " + reason;
+    };
+    bool is_different = false, waits = false;
+    std::vector<uint8_t> before;
+    for (const Change& one : changes_) {
+        if (one.is_gone || (is_file(one.path) && read_file(one.path, before) && before == one.contents)) continue;
+        const bool of_players = is_of_players(one.path);
+        const Bytes contents{one.contents.data(), one.contents.size()};
+        std::string reason;
+        if (!(of_players ? write_file(one.path, contents, reason) : write_soon(one.path, contents, reason))) failed(one, reason);
+        is_different = true;
+        waits = waits || of_players;
+    }
+    // One with another name now is there under both until the new one is complete.
+    const bool all_there = problems.empty();
+    for (const Change& one : changes_) {
+        if (!all_there || !one.is_gone || !is_file(one.path)) continue;
+        std::error_code problem;
+        fs::remove(real(one.path), problem);
+        if (problem) failed(one, problem.message());
+        is_different = true;
+    }
+    if (waits) keep_names(save_folder_);
+    if (is_different) tell_database();
+    changes_.clear();
+    if (!problems.empty()) error = problems;
+    return problems.empty();
 }
 
 bool Files::make_folder(std::string_view name, std::string& error) {
@@ -447,13 +526,19 @@ std::vector<std::string> Files::find(std::string_view pattern, bool folders) con
         const std::string path = find_below(root, parts, complete);
         if (!complete) return;
         const std::vector<std::string> found = names_in(path, [&](const std::string& name, bool is_a_folder) {
-            return (folders || !is_a_folder) && fits(name, wanted);
+            const Change* const change = is_a_folder ? nullptr : find_change(path + "/" + name);
+            return (folders || !is_a_folder) && !(change && change->is_gone) && fits(name, wanted);
         });
         names.insert(names.end(), found.begin(), found.end());
     };
     add_from(save_folder_);
     if (looks_) add_from(game_folder_);
-    const std::string beginning = parts.empty() ? std::string() : join(parts, '/') + "/";
+    const std::string beginning = parts.empty() ? std::string() : join(parts, '/') + "/", inside = save_folder_ + "/" + beginning;
+    for (const Change& one : changes_) {
+        if (one.is_gone || !same(std::string_view(one.path).substr(0, inside.size()), inside)) continue;
+        const std::string name = one.path.substr(inside.size());
+        if (name.find('/') == name.npos && fits(name, wanted)) names.push_back(name);
+    }
     for (const std::vector<Listed>* const list : {&added_, &listed_}) {
         for (const Listed& listed : *list) {
             if (!same(std::string_view(listed.name).substr(0, beginning.size()), beginning)) continue;

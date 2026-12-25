@@ -16,13 +16,16 @@ UpdateSteps::Platform Updates::this_platform() {
 #elif defined(__ANDROID__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-Android.apk", ""};
 #elif defined(__APPLE__)
-    return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.zip", ""};
+    return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.dmg", ""};
 #elif defined(_WIN32)
     return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-Windows.zip", "Dungeons of Infinity and Beyond.exe"};
+#elif defined(__SWITCH__)
+    return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-Switch.nro", ""};
 #elif defined(__aarch64__)
-    return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-v*-Patch-Installer.zip", "zeldadoi-beyond-installer/beyond.aarch64"};
+    return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-PortMaster.zip", "dungeonsofinfinityandbeyond/beyond.aarch64"};
 #else
-    return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-Linux.zip", "Dungeons of Infinity and Beyond"};
+    // Whoever has unpacked an AppImage or built the program brings the new one, too.
+    return {app_image().empty() ? Way::kOpensPage : Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-Linux.AppImage", ""};
 #endif
 }
 
@@ -146,6 +149,7 @@ void Updates::fail(const std::string& reason) {
 }
 
 void Updates::take_place() {
+    if (request_.platform.way != UpdateSteps::Way::kReplaces) return;
     std::string error;
     if (replace_program(request_.program, new_place(), error)) return;
     log_line("the new version cannot take the place of %s: %s", request_.program.c_str(), error.c_str());

@@ -42,8 +42,10 @@ public:
     void set_screen(const TouchScreen& screen);
     // The buttons are there from the first touch on, until the player presses a key or takes the mouse. While there is a
     // controller, they are not.
-    bool shown() const { return wanted_ && !controller_; }
+    bool shown() const { return wanted_ && !controller_ && !never_; }
     void show() { wanted_ = true; }
+    // For a device with a touch screen that always has real buttons beside it.
+    void show_never() { never_ = true; }
     void hide();
     void set_controller(bool there);
     // The game has no use for this one in the next picture: it fades away, presses nothing and leaves its place to something else.
@@ -67,6 +69,8 @@ public:
     static constexpr uint32_t kUp = 1u << 12, kDown = 1u << 13, kLeft = 1u << 14, kRight = 1u << 15;
     static constexpr uint32_t kDirections = kUp | kDown | kLeft | kRight;
     Held take();
+    // Whether a finger has come since then. It presses nothing as long as it stays.
+    bool take_press();
 
     // The game's part of the window. It is all of it while the buttons are away.
     struct Part {
@@ -102,6 +106,8 @@ private:
         int64_t number = 0;
         bool on_pad = false;   // it began there and stays with it, wherever it goes
         uint32_t held = 0;
+        bool is_new = true;    // since the last take()
+        bool is_idle = false;  // it only looks as if it pressed something
     };
     // A value that moves to another one.
     struct Glide {
@@ -134,10 +140,10 @@ private:
     float letters_[3] = {}, after_[3] = {};  // SELECT, START and STATUS: size of the letters, room after the word, in pixels
     bool plain_status_ = false;              // it has only its word then, and no picture before it
 
-    bool wanted_ = false, controller_ = false;
+    bool wanted_ = false, controller_ = false, never_ = false;
     std::vector<Finger> fingers_;
-    uint32_t held_ = 0, begun_ = 0;
-    bool beside_ = false;
+    uint32_t held_ = 0, begun_ = 0, idle_ = 0;
+    bool beside_ = false, came_ = false;
     uint32_t aside_ = 0, next_aside_ = 0;    // bits by Control, for the last picture and the next one
 
     Look looks_[kControls];

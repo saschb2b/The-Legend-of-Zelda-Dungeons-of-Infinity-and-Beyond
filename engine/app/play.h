@@ -14,6 +14,7 @@
 #include "draw/drawing.h"
 #include "library/options.h"
 #include "library/program.h"
+#include "library/time_spent.h"
 #include "sound/mixer.h"
 #include "system/clock.h"
 #include "system/files.h"
@@ -37,6 +38,7 @@ public:
         Clock& clock;
         SoundDevice& sound;
         Timings& timings;
+        TimeSpent& spent;
         const Pack& pack;
         const NativeCode* scripts;  // the game's scripts as C++ code, nullptr to interpret those in the game file
         std::function<void()> meanwhile;  // called as often as possible while start() runs, so that something can go on
@@ -58,12 +60,16 @@ public:
     bool renew(std::string& error);
     // After that, before the next step: goes on with the shaders of the last pictures. False if none is missing any more.
     bool prepare_again();
-    // As long as there is a context: reads what the scripts have painted there and will not paint once more.
-    void save_pictures();
+    // Somebody else covers the program, and it may never come back: reads what the scripts have painted in the context and will not paint once more, and
+    // writes what has been found out about the computer.
+    void leave();
 
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.
     bool prepare();
+    // Whether the game has to stand still: the player has chosen a quality that has not been drawn here yet, and nobody can act while shaders are
+    // translated. It goes on being drawn, with a sign over it, and draw() translates them.
+    bool holds() const;
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     void step(int64_t number);
@@ -71,11 +77,17 @@ public:
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
     // picture, because the room changed in the middle of the step. Then the picture before stays.
     bool draw();
+    // Whether the HD-2D view shows this moment for longer than the game does (view/linger.h). Then the next picture comes without a step, so many
+    // sixtieths of a second after the last one. The game stands still, and only what moves by itself in the view and what is heard goes on.
+    bool lingers() const;
+    void linger(int sixtieths);
+    void stop_lingering();
     // The same once more, but only what everything in it is (view/kinds.h), for --kinds.
     void draw_kinds();
 
     // For the scripts, as long as the game runs.
     AboutProgram& about();
+    std::string looks() const;  // the quality of the view, in the words of the options
     // The names of the shaders that a picture had to wait for (Graphics::late_shaders).
     const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
     // Writes into the log what library/device_report.h knows, under a line that says when.
@@ -89,9 +101,11 @@ private:
     static bool add_pack(const Program& program, Game& game, std::string& error);
     void recall_shaders();
     bool work_on_shaders();
-    void tell_shaders() const;
+    void keep_shaders();
+    void draw_sign();
     void change_variables(int64_t step);
     void tidy_memory();
+    void note_works(TimeSpent::Part part);
 
     const Program* program_ = nullptr;
     Mixer mixer_;
@@ -100,11 +114,13 @@ private:
     std::unique_ptr<Engine> engine_;
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
+    bool waits_ = false;  // that picture has been drawn, and this is another one
     int room_ = -1;       // that was open at the last step
     size_t unsettled_ = 0;  // so many things nobody had looked at then
     int pictures_ = 0;
+    double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
-    bool has_shaders_ = false;                                 // and whether all were there once that the game is drawn with
+    double waited_ = 0;                                        // and how long somebody had waited for them when all were there
     int exit_code_ = 0;
 };
 

@@ -342,6 +342,7 @@ Shader* Graphics::working_shader(int shader) {
     if (shader < 0 || index(shader) >= shaders_.size()) return nullptr;
     Shader& one = shaders_[index(shader)];
     if (!one.is_done()) {
+        const Stopwatch::Lap lap(late_time);
         late_shaders_.push_back(one.name);
         while (!one.is_done()) one.prepare(gl_, programs_, true);
         end_shader(one);
@@ -354,18 +355,24 @@ void Graphics::end_shader(Shader& shader) {
     if (const Shader* const original = working_shader(shader.original)) shader.share_with(*original);
 }
 
-Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway) {
+// Android does it, and Mesa does, but not on the Switch.
+static bool is_kept_by_system([[maybe_unused]] const std::string& maker) {
 #if defined(__ANDROID__)
-    constexpr bool kIsAndroid = true;
+    return true;
+#elif defined(__SWITCH__)
+    return false;
 #else
-    constexpr bool kIsAndroid = false;
+    return maker.find("Mesa") != maker.npos;
 #endif
+}
+
+Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway) {
     std::string maker;
     for (const uint32_t what : {gl::kVendor, gl::kRenderer, gl::kVersion}) {
         const uint8_t* const text = gl_.GetString(what);
         maker.append(text ? reinterpret_cast<const char*>(text) : "").append(", ");
     }
-    if (!anyway && (kIsAndroid || maker.find("Mesa") != std::string::npos)) return Keeping::kBySystem;
+    if (!anyway && is_kept_by_system(maker)) return Keeping::kBySystem;
     if (!gl_.ProgramBinary) return Keeping::kNowhere;
     programs_.open(std::move(file), maker.append(version));
     return Keeping::kHere;

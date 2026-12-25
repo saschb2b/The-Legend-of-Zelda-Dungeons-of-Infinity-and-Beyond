@@ -24,15 +24,15 @@ size_t Graphics::new_place(int width, int height, bool small) {
     return slot;
 }
 
-// Also once more, for one that was lost
-void Graphics::make_texture(Texture& texture, const void* pixels) {
+// Also once more, for one that was lost. A driver leaves room for smaller copies if the filter asks for them before the pixels come.
+void Graphics::make_texture(Texture& texture, const void* pixels, bool has_room) {
     gl_.GenTextures(1, &texture.name);
     bind_texture(0, texture.name);
-    gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, gl::kNearest);
+    gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, has_room ? gl::kLinearMipmapLinear : gl::kNearest);
     gl_.TexParameteri(gl::kTexture2D, gl::kMagFilter, gl::kNearest);
     gl_.TexParameteri(gl::kTexture2D, gl::kWrapS, gl::kClampToEdge);
     gl_.TexParameteri(gl::kTexture2D, gl::kWrapT, gl::kClampToEdge);
-    texture.sampling = 0;
+    texture.sampling = has_room ? kUnknown : 0;
     set_pixels(texture, pixels);
     if (!texture.has_smaller) return;
     gl_.GenerateMipmap(gl::kTexture2D);
@@ -96,14 +96,29 @@ void Graphics::fill_texture(int texture, const Area& part, const void* pixels) {
 void Graphics::add_smaller(int texture) {
     const size_t slot = slot_of(texture);
     const auto is_power = [](int side) { return (side & (side - 1)) == 0; };
-    Texture& one = textures_[slot];
-    if (slot == 0 || !is_power(one.width) || !is_power(one.height) || one.detail != Detail{}) return;
+    if (slot == 0 || !is_power(width(texture)) || !is_power(height(texture)) || textures_[slot].detail != Detail{}) return;
     submit();
+    if (gl_.is_nouveau && is_surface(texture)) make_room(texture);
+    Texture& one = textures_[slot];
     bring_back(one);
     bind_texture(0, one.name);
     gl_.GenerateMipmap(gl::kTexture2D);
     one.has_smaller = true;
     one.sampling = kUnknown;
+}
+
+// Draws a surface into a texture that has room for its smaller copies from the beginning, and gives it that one (OpenGL::is_nouveau).
+void Graphics::make_room(int surface) {
+    const size_t from = slot_of(surface), to = new_place(width(surface), height(surface), textures_[from].small);
+    make_surface(to, nullptr, true);
+    const int larger = number_of(static_cast<int>(to));
+    copy(larger, 0, 0, surface, {0, 0, width(surface), height(surface)});
+    submit();
+    std::swap(textures_[from].name, textures_[to].name);
+    std::swap(textures_[from].framebuffer, textures_[to].framebuffer);
+    textures_[from].sampling = textures_[to].sampling = kUnknown;
+    sent_.state.target = kNoTarget;
+    remove_texture(larger);
 }
 
 // What is drawn with it now is not what it should be. That is worth a line, and one of them says enough.
@@ -155,14 +170,15 @@ int Graphics::add_surface(int width, int height, bool small) {
         slot = new_place(width, height, small);
         make_surface(slot, nullptr);
     }
+    if (std::exchange(textures_[slot].has_smaller, false)) textures_[slot].sampling = kUnknown;  // those of its last picture
     textures_[slot].fate = Fate::kBlank;
     empty_surface(slot);
     return number_of(static_cast<int>(slot));
 }
 
-void Graphics::make_surface(size_t slot, const void* pixels) {
+void Graphics::make_surface(size_t slot, const void* pixels, bool has_room) {
     Texture& texture = textures_[slot];
-    make_texture(texture, pixels);
+    make_texture(texture, pixels, has_room);
     gl_.GenFramebuffers(1, &texture.framebuffer);
     gl_.BindFramebuffer(gl::kFramebuffer, texture.framebuffer);
     sent_.state.target = kNoTarget;
@@ -288,6 +304,7 @@ void Graphics::copy(int surface, int x, int y, int source, const Area& part) {
 }
 
 void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
+    const Stopwatch::Lap lap(driver_time);
     submit();
     if (is_surface(surface) && detail(surface) != Detail{}) read_coarse(surface, part, rgba);
     else read_sent(surface, part, rgba);
@@ -300,7 +317,7 @@ void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
     const int y = window ? window_below_ + window_height_ - part.y - part.height : part.y;
-    gl_.ReadPixels(x, y, part.width, part.height, gl::kRgba, gl::kByte, rgba);
+    gl_.read(x, y, part.width, part.height, rgba);
     if (!window) return;
     const size_t row = static_cast<size_t>(part.width) * 4;  // OpenGL gives a window's lowest row first
     for (int i = 0; i < part.height / 2; i++) {

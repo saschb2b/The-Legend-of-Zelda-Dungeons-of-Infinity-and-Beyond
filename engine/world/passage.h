@@ -33,6 +33,8 @@ public:
     int stood() const { return stood_; }  // so many steps the game has stood still, in all passages together
     void before();
     void over(int width, int height);
+    // Lets one script draw onto the window in the same way, whether there is a passage or not.
+    void cover(const Value& script, int width, int height);
 
 private:
     Value run(const Value& script);

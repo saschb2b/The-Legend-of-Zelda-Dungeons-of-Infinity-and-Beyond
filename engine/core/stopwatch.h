@@ -1,4 +1,4 @@
-// Adds up how long some kind of work takes, for the option --time. While it is off it costs a look at a bool.
+// Adds up how long some kind of work takes, for the option --time and for the log. While it is off it costs a look at a bool.
 //
 //     Stopwatch watch;
 //     watch.on = true;
@@ -23,8 +23,14 @@ public:
         Lap(const Lap&) = delete;
         Lap& operator=(const Lap&) = delete;
         // Laps inside of another one of the same watch count only once.
-        ~Lap() {
-            if (watch_ && --watch_->running_ == 0) watch_->seconds_ += now() - begin_;
+        ~Lap() { end(); }
+        // Before the end of the block. Gives the seconds, 0 inside of another lap.
+        double end() {
+            Stopwatch* const watch = std::exchange(watch_, nullptr);
+            if (!watch || --watch->running_ > 0) return 0;
+            const double seconds = now() - begin_;
+            watch->seconds_ += seconds;
+            return seconds;
         }
 
     private:

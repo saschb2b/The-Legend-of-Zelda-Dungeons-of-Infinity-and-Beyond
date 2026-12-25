@@ -25,7 +25,9 @@ std::string today() {
 
 }  // namespace
 
-Arrival::Arrival(Request request) : request_(std::move(request)), start_({request_.folder, request_.fingers}) {}
+Arrival::Arrival(Request request) : request_(std::move(request)), start_({request_.folder, request_.fingers}), since_(Clock::now()) {}
+
+Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 
 bool Arrival::is_there(const Request& request) { return file_size(request.folder + "/" + Files::kPackage) == request.original.size; }
 
@@ -58,13 +60,9 @@ bool Arrival::work(double seconds) {
 
 // A package that lies there already.
 std::string Arrival::find_package() const {
-    std::vector<std::string> places = {request_.folder + "/zeldadoi.zip"};
-#if defined(__ANDROID__)
-    places.push_back(request_.folder + "/port.zip");  // up to version 2.2.4
-#endif
-    if (!request_.beside_program.empty()) places.push_back(request_.beside_program + "/zeldadoi.zip");
-    for (const std::string& place : places) {
-        if (!refused_ && file_size(place) > 0) return place;
+    for (const std::string& folder : {request_.folder, request_.beside_program}) {
+        const std::string place = folder + "/zeldadoi.zip";
+        if (!folder.empty() && !refused_ && file_size(place) > 0) return place;
     }
     return {};
 }

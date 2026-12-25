@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "app/statistics_words.h"
+
 namespace beyond {
 
 namespace {
@@ -51,6 +53,7 @@ void FirstStart::arrived(uint64_t count, uint64_t of) {
 void FirstStart::broke_off(Download::Problem problem, double now) {
     using Problem = Download::Problem;
     loads_ = false;
+    trouble_ = word_of(problem);
     next_ = count_ > 0 ? kContinue : kBegin;
     if (problem == Problem::kCertificate && needs_certificate_) {  // the page says nothing of it
         needs_certificate_ = false;
@@ -80,6 +83,8 @@ void FirstStart::failed(Failure failure, double now, const std::string& reason, 
     loads_ = false;
     next_ = kBegin;
     next_at_ = kNever;
+    constexpr const char* kWords[] = {"space", "writing", "wrong-file", "busy"};
+    trouble_ = kWords[static_cast<int>(failure)];
     switch (failure) {
         case Failure::kNoSpace:
             return stand("There is no space left.", "The game needs 100 MB, " + megabytes(free) + " are free. " + any_button("tries again."));

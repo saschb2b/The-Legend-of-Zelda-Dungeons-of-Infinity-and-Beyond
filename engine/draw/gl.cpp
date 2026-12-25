@@ -28,6 +28,8 @@ const char* OpenGL::load(Find find) {
     if (is_normal(reinterpret_cast<const char*>(GetString(gl::kVersion)))) {
         takes_es_shaders = more && std::strstr(more, "GL_ARB_ES2_compatibility") && !wants_old_shaders();
     }
+    const char* const maker = reinterpret_cast<const char*>(GetString(gl::kVendor));
+    is_nouveau = maker && std::string_view(maker) == "nouveau";
     on_the_side = more && std::strstr(more, "parallel_shader_compile");
     if (more && std::strstr(more, "OES_get_program_binary")) {
         int formats = 0;
@@ -36,6 +38,12 @@ const char* OpenGL::load(Find find) {
         if (GetProgramBinary) ProgramBinary = reinterpret_cast<decltype(ProgramBinary)>(find("glProgramBinaryOES"));
     }
     return nullptr;
+}
+
+void OpenGL::read(int x, int y, int width, int height, uint8_t* rgba) const {
+    const int alone = is_nouveau && height > 1 ? 1 : 0;
+    if (alone) ReadPixels(x, y, width, alone, gl::kRgba, gl::kByte, rgba);
+    ReadPixels(x, y + alone, width, height - alone, gl::kRgba, gl::kByte, rgba + 4 * static_cast<ptrdiff_t>(alone) * width);
 }
 
 }  // namespace beyond

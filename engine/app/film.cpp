@@ -22,7 +22,14 @@ bool Film::start(std::string& error) {
 }
 
 bool Film::wants(int64_t step) const {
-    return file_ && step >= options_.first && step <= options_.last && (step - options_.first) % options_.every == 0;
+    return file_ && step >= options_.first && step <= options_.last && (step + waited_ - options_.first) % options_.every == 0;
+}
+
+bool Film::wait(int64_t step, int sixtieths) {
+    if (options_.file.empty()) return true;
+    if (!file_ || step < options_.first || step > options_.last) return false;
+    waited_ += sixtieths;
+    return true;
 }
 
 void Film::add(const Pixels& picture) {

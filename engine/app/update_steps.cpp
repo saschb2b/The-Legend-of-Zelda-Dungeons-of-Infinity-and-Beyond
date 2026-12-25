@@ -4,11 +4,14 @@
 #include <iterator>
 #include <utility>
 
+#include "app/statistics_words.h"
+
 namespace beyond {
 
 namespace {
 
 constexpr double kPauses[] = {1, 3, 8};  // seconds. After these tries the page says what is wrong
+constexpr const char* kStartsAgain = "The game starts again with the new version.";
 
 }  // namespace
 
@@ -18,6 +21,7 @@ UpdateSteps::UpdateSteps(const std::string& installed, Platform platform)
 void UpdateSteps::change(const char* state, std::string message) {
     state_.state = state;
     state_.message = std::move(message);
+    state_.trouble = "none";
 }
 
 void UpdateSteps::ask(std::string_view action) {
@@ -35,6 +39,8 @@ void UpdateSteps::ask(std::string_view action) {
         next_at_ = 0;
         count_ = last_count_ = 0;
         tries_ = 0;
+    } else if (action == "install" && now == "available" && platform_.way == Way::kReloads) {
+        change("ready", kStartsAgain);
     } else if (action == "install" && now == "available") {
         next_ = kOpenPage;
     } else if (action == "restart" && now == "ready") {
@@ -60,20 +66,17 @@ void UpdateSteps::listed(std::string_view json) {
     for (const Release& release : releases) {
         if (installed && release.version <= *installed) break;
         if (!release.is_for(installed)) continue;
-        const std::string number = text_of(release.version);
-        std::string name = platform_.file;
-        if (const size_t star = name.find('*'); star != name.npos) name.replace(star, 1, number);
-        const ReleaseFile* const file = release.find(name);
-        if (!name.empty() && !file) continue;
+        const ReleaseFile* const file = release.find(platform_.file);
+        if (!platform_.file.empty() && !file) continue;
         if (file) file_ = *file;
         page_ = release.page;
-        state_.available = number;
+        state_.available = text_of(release.version);
         state_.preview = release.preview;
         state_.notes = notes_between(releases, installed, release.version);
         switch (platform_.way) {
-            case Way::kReplaces: return change("available");
+            case Way::kReplaces:
+            case Way::kReloads: return change("available");
             case Way::kOpensPage: return change("available", "Its page opens in your browser.");
-            case Way::kReloads: return change("current", "Version " + number + " is there. Reload this page to play it.");
             case Way::kLauncher: return;
         }
     }
@@ -92,8 +95,8 @@ void UpdateSteps::stored() {
 
 void UpdateSteps::tried(bool starts) {
     if (state_.state != "downloading") return;
-    if (starts) change("ready", "The game starts again with the new version.");
-    else failed("The new version does not start on this device, so this one stays.");
+    if (starts) change("ready", kStartsAgain);
+    else failed("The new version does not start on this device, so this one stays.", "start");
 }
 
 void UpdateSteps::broke_off(Download::Problem problem, double now) {
@@ -106,21 +109,23 @@ void UpdateSteps::broke_off(Download::Problem problem, double now) {
         next_at_ = now + kPauses[tries_++];
         return;
     }
+    const char* const word = word_of(problem);
     switch (problem) {
-        case Problem::kNoNetwork: return failed("There is no network. Connect this device and try again.");
-        case Problem::kNoAnswer: return failed("The server does not answer. Please try again later.");
-        case Problem::kCertificate: return failed("The date of this device seems to be wrong. Set its clock and try again.");
-        case Problem::kBrokenOff: return failed("The connection broke off. Please try again.");
-        case Problem::kNoWay: return failed("This device cannot look for new versions by itself.");
+        case Problem::kNoNetwork: return failed("There is no network. Connect this device and try again.", word);
+        case Problem::kNoAnswer: return failed("The server does not answer. Please try again later.", word);
+        case Problem::kCertificate: return failed("The date of this device seems to be wrong. Set its clock and try again.", word);
+        case Problem::kBrokenOff: return failed("The connection broke off. Please try again.", word);
+        case Problem::kNoWay: return failed("This device cannot look for new versions by itself.", word);
         default: break;
     }
     failed(state_.state == "checking" ? "The server does not say which versions there are. Please try again later."
-                                      : "The server does not have the new version at the moment. Please try again later.");
+                                      : "The server does not have the new version at the moment. Please try again later.", word);
 }
 
-void UpdateSteps::failed(const std::string& reason) {
+void UpdateSteps::failed(const std::string& reason, const char* trouble) {
     state_.percent = 0;
     change("error", reason);
+    state_.trouble = trouble;
 }
 
 }  // namespace beyond

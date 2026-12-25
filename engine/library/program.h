@@ -1,12 +1,16 @@
-// What the scripts know of the program around the engine, and what they want of it: docs/PLATFORMS.md, "Updates" and "What a device says".
+// What the scripts know of the program around the engine, and what they want of it: docs/PLATFORMS.md, "Updates", "What a device says" and
+// "Statistics".
 //
 // The two only meet here. beyond_update() leaves its wishes in `asked`, and app/updates.h takes them out after the step, works on them
-// and keeps `update` as it is. beyond_place() says what a picture shows, and the program when it was shown.
+// and keeps `update` as it is. beyond_place() says what a picture shows, and the program when it was shown. What the statistics are to say
+// waits in `statistics` for app/statistics.h.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "library/frame_rate.h"
 #include "library/pace.h"
 #include "system/device.h"
 
@@ -19,6 +23,19 @@ struct UpdateState {
     std::string available;       // the number of the new version, or empty
     bool preview = false;        // it is a pre-release
     std::string notes;           // what has changed since the installed one, the newest first
+    std::string trouble;         // one word for what went wrong, for the statistics (word_of in app/statistics_words.h)
+};
+
+// The anonymous statistics (../../docs/STATISTICS.md).
+struct StatisticsTalk {
+    struct Event {
+        std::string place;  // "/floor/03-prison"
+        std::string name;   // of what has happened there. Empty if the player has only come there
+        std::string data;   // about it: an object in JSON, or nothing
+    };
+    bool can = false;            // whether this program would send any, so that it has to ask
+    std::optional<bool> answer;  // of the player, once there is one
+    std::vector<Event> told;
 };
 
 struct AboutProgram {
@@ -28,7 +45,10 @@ struct AboutProgram {
     Device device;
     std::string chip;   // that draws, as its driver calls it
     std::string start;  // how long the program took to begin, in a sentence. Empty until that is known
+    double opened = 0;  // the same in seconds, until the first picture of the game
     Pace pace;
+    StatisticsTalk statistics;
+    FrameRate frame_rate;
 };
 
 }  // namespace beyond

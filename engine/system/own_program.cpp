@@ -6,18 +6,32 @@
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
+#include <string_view>
 #include <system_error>
 #if defined(_WIN32)
 #include <windows.h>
+#elif defined(__SWITCH__)
+#include <switch.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
 #else
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
 
+#include "core/bytes.h"
 #include "system/clock.h"
+#include "system/platform.h"
 #include "system/real_files.h"
+#include "system/switch.h"
+
+// Whether a program can start another one as Unix does it.
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(__SWITCH__)
+#define BEYOND_STARTS_OTHERS
+#endif
 
 #if defined(__linux__) && !defined(__ANDROID__)
 extern "C" __attribute__((visibility("hidden"))) const uint8_t __ehdr_start[];  // where the linker lets this program begin in memory
@@ -31,30 +45,125 @@ namespace fs = std::filesystem;
 
 [[maybe_unused]] fs::path real(const std::string& path) { return fs::u8path(path); }
 
+#if defined(__EMSCRIPTEN__)
+// By then the last saves are in the database (system/program.cpp).
+EM_JS(void, load_page_at_end, (), {
+    Module["onExit"] = () => location.reload();
+});
+#endif
+
 #if defined(_WIN32)
 fs::path replaced(const std::string& program) { return real(program + ".old"); }
+
+std::wstring this_program() {
+    std::wstring path(32768, 0);
+    path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
+    return path;
+}
+
+// A folder as Windows writes it when nobody has shortened its names, with no quotes around it and nothing at its end.
+std::wstring plain(std::wstring folder) {
+    if (!folder.empty() && folder[0] == L'"') folder = folder.substr(1, folder.find(L'"', 1) - 1);
+    while (!folder.empty() && (folder.back() == L'\\' || folder.back() == L'/' || folder.back() == 0)) folder.pop_back();
+    std::wstring whole(32768, 0);
+    whole.resize(GetLongPathNameW(folder.c_str(), whole.data(), static_cast<DWORD>(whole.size())));
+    return whole.empty() ? folder : whole;
+}
+
+std::wstring text_in(HKEY entry, const wchar_t* name) {
+    wchar_t text[1024];
+    DWORD size = sizeof text;
+    return RegGetValueW(entry, nullptr, name, RRF_RT_REG_SZ, nullptr, text, &size) == ERROR_SUCCESS ? text : L"";
+}
 #elif defined(__linux__) && !defined(__ANDROID__)
+std::string this_program() {
+    std::error_code problem;
+    return fs::read_symlink("/proc/self/exe", problem).u8string();
+}
+
 // Whoever is started with "ld-linux.so PROGRAM" is told that ld-linux.so is the program that runs. Nothing may ever take its place.
 bool is_this_program(const std::string& path) {
     uint8_t begin[64];
     FileReader file;
     return file.open(path) && file.read(0, begin, sizeof begin) && memcmp(begin, __ehdr_start, sizeof begin) == 0;
 }
+#elif defined(__SWITCH__)
+constexpr std::string_view kEnd = ".nro", kBefore = "-before.nro";
+
+// Where the version before this one waits, and what says that this one has begun to show whether it works.
+std::string before(const std::string& program) { return program.substr(0, program.size() - kEnd.size()) + std::string(kBefore); }
+std::string tried(const std::string& program) { return program + ".tried"; }
+// The place that such an old version had, empty if this is none.
+std::string after(const std::string& program) {
+    const size_t rest = program.size() - std::min(program.size(), kBefore.size());
+    return program.compare(rest, kBefore.size(), kBefore) == 0 ? program.substr(0, rest) + std::string(kEnd) : std::string();
+}
+
+// The code begins with a mark and its length. Behind it lie the icon and the words that the menu shows, first of all the name.
+bool is_ours(const std::string& program) {
+    constexpr std::string_view kName = "Dungeons of Infinity and Beyond";
+    uint8_t mark[16], more[0x38], name[kName.size()];
+    FileReader file;
+    if (!file.open(program) || !file.read(0x10, mark, sizeof mark) || memcmp(mark, "NRO0", 4) != 0) return false;
+    const uint64_t code = Bytes{mark, sizeof mark}.u32(8);
+    if (!file.read(code, more, sizeof more) || memcmp(more, "ASET", 4) != 0) return false;
+    const uint64_t words = static_cast<uint64_t>(Bytes{more, sizeof more}.i64(0x18)), size = static_cast<uint64_t>(Bytes{more, sizeof more}.i64(0x20));
+    return code + words + size <= file.size() && file.read(code + words, name, sizeof name) && memcmp(name, kName.data(), kName.size()) == 0;
+}
 #endif
+
+// An AppImage is mounted where the system can do that. Elsewhere it unpacks itself, if it is told to. The next one has to be told as well.
+[[maybe_unused]] void tell_to_unpack() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    struct stat folder, around;
+    const std::string place = app_image().empty() ? std::string() : environment("APPDIR");
+    if (place.empty() || stat(place.c_str(), &folder) != 0 || stat((place + "/..").c_str(), &around) != 0) return;
+    if (folder.st_dev == around.st_dev) set_environment("APPIMAGE_EXTRACT_AND_RUN", "1");
+#endif
+}
 
 }  // namespace
 
 std::string program_file() {
 #if defined(_WIN32)
-    std::wstring path(32768, 0);
-    path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
-    return fs::path(path).u8string();
+    return fs::path(this_program()).u8string();
 #elif defined(__linux__) && !defined(__ANDROID__)
-    std::error_code problem;
-    const std::string path = fs::read_symlink("/proc/self/exe", problem).u8string();
+    if (const std::string image = app_image(); !image.empty()) return image;
+    const std::string path = this_program();
     return is_this_program(path) ? path : std::string();
+#elif defined(__SWITCH__)
+    std::error_code unknown;
+    for (const std::string& path : {switch_program(), after(switch_program())}) {
+        if (path.size() > kEnd.size() && fs::exists(real(path), unknown)) return path;
+    }
+    return {};
 #else
     return {};
+#endif
+}
+
+std::string app_image() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Every program that is started from an AppImage hears of it, but only what lies in its folder belongs to it.
+    std::error_code problem, unknown;
+    const std::string image = environment("APPIMAGE"), folder = fs::canonical(real(environment("APPDIR")), problem).u8string() + "/";
+    if (!problem && this_program().compare(0, folder.size(), folder) == 0 && fs::is_regular_file(real(image), unknown)) return image;
+#endif
+    return {};
+}
+
+void tell_windows([[maybe_unused]] const std::string& version) {
+#if defined(_WIN32)
+    CreateMutexW(nullptr, FALSE, L"DungeonsOfInfinityAndBeyond");  // it goes with the program
+    HKEY entry;
+    const wchar_t* const place = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Dungeons of Infinity and Beyond";
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, place, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &entry) != ERROR_SUCCESS) return;
+    const std::wstring installed = plain(text_in(entry, L"InstallLocation")), here = plain(fs::path(this_program()).parent_path().wstring());
+    const std::wstring now = real(version).wstring();
+    if (CompareStringOrdinal(installed.c_str(), -1, here.c_str(), -1, TRUE) == CSTR_EQUAL && text_in(entry, L"DisplayVersion") != now) {
+        RegSetValueExW(entry, L"DisplayVersion", 0, REG_SZ, reinterpret_cast<const BYTE*>(now.c_str()), static_cast<DWORD>((now.size() + 1) * sizeof(wchar_t)));
+    }
+    RegCloseKey(entry);
 #endif
 }
 
@@ -69,6 +178,14 @@ bool replace_program(const std::string& program, const std::string& fresh, std::
         std::error_code unknown;
         if (problem) fs::rename(replaced(program), real(program), unknown);
     }
+#elif defined(__SWITCH__)
+    // At no moment there is none that the menu could open.
+    std::error_code unknown;
+    fs::remove(real(tried(program)), unknown);
+    fs::remove(real(before(program)), unknown);
+    fs::rename(real(program), real(before(program)), problem);
+    if (!problem) fs::rename(real(fresh), real(program), problem);
+    if (problem) fs::rename(real(before(program)), real(program), unknown);
 #else
     fs::rename(real(fresh), real(program), problem);
 #endif
@@ -93,14 +210,58 @@ bool start_again(const std::string& program, [[maybe_unused]] char** arguments) 
     CloseHandle(started.hThread);
     CloseHandle(started.hProcess);
     return true;
+#elif defined(__SWITCH__)
+    return envHasNextLoad() && R_SUCCEEDED(envSetNextLoad(program.c_str(), ("\"" + program + "\"").c_str()));  // when this one has ended
 #elif defined(__EMSCRIPTEN__)
+    load_page_at_end();
     return program.empty();
 #else
+    tell_to_unpack();
     keep_files_to_ourselves();
     execv(program.c_str(), arguments);
     return false;
 #endif
 }
+
+#if defined(__SWITCH__)
+
+bool goes_back() {
+    const std::string program = program_file();
+    std::error_code problem;
+    std::string error;
+    if (program.empty()) return false;
+    if (const std::string its_place = after(program); !its_place.empty()) {  // the player has opened the old one, or the power went just then
+        fs::remove(real(its_place), problem);
+        fs::rename(real(program), real(its_place), problem);
+        return false;
+    }
+    if (!fs::exists(real(before(program)), problem)) return false;
+    if (!fs::exists(real(tried(program)), problem)) {
+        write_file(tried(program), {}, error);
+        return false;
+    }
+    fs::remove(real(tried(program)), problem);
+    fs::remove(real(program), problem);
+    fs::rename(real(before(program)), real(program), problem);
+    return !problem && start_again(program, nullptr);
+}
+
+void ends_well() {
+    if (const std::string program = program_file(); !program.empty()) remove_file(tried(program));
+}
+
+void has_proved() {
+    ends_well();
+    if (const std::string program = program_file(); !program.empty()) remove_file(before(program));
+}
+
+#else
+
+bool goes_back() { return false; }
+void ends_well() {}
+void has_proved() {}
+
+#endif
 
 void Trial::start([[maybe_unused]] const std::string& program) {
     constexpr double kLongest = 20;  // seconds. A virus scanner may look at it first
@@ -115,9 +276,12 @@ void Trial::start([[maybe_unused]] const std::string& program) {
     if (!CreateProcessW(real(program).c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &how, &started)) return;
     CloseHandle(started.hThread);
     process_ = reinterpret_cast<intptr_t>(started.hProcess);
-#elif !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#elif defined(__SWITCH__)
+    good_ = is_ours(program);
+#elif defined(BEYOND_STARTS_OTHERS)
     std::error_code unknown;  // some disks do not know such permissions, and there every file may run
     fs::permissions(real(program), fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec, fs::perm_options::add, unknown);
+    tell_to_unpack();
     keep_files_to_ourselves();
     const int nothing = open("/dev/null", O_RDWR);
     const pid_t child = fork();
@@ -141,7 +305,7 @@ bool Trial::runs() {
         good_ = GetExitCodeProcess(reinterpret_cast<HANDLE>(process_), &code) && code == 0;
         CloseHandle(reinterpret_cast<HANDLE>(process_));
     }
-#elif !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#elif defined(BEYOND_STARTS_OTHERS)
     int status = 0;
     ended = waitpid(static_cast<pid_t>(process_), &status, WNOHANG) != 0;
     good_ = ended && WIFEXITED(status) && WEXITSTATUS(status) == 0;
@@ -156,7 +320,7 @@ void Trial::stop() {
 #if defined(_WIN32)
     TerminateProcess(reinterpret_cast<HANDLE>(process_), 1);
     CloseHandle(reinterpret_cast<HANDLE>(process_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#elif defined(BEYOND_STARTS_OTHERS)
     kill(static_cast<pid_t>(process_), SIGKILL);
     waitpid(static_cast<pid_t>(process_), nullptr, 0);
 #endif
@@ -164,7 +328,7 @@ void Trial::stop() {
 }
 
 void keep_files_to_ourselves() {
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
     std::error_code problem;
     for (fs::directory_iterator file("/dev/fd", problem), end; !problem && file != end; file.increment(problem)) {
         const int number = atoi(file->path().filename().c_str());

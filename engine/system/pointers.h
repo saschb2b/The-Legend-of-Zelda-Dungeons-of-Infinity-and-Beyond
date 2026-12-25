@@ -31,9 +31,16 @@ public:
     bool wheel_up() const { return wheel_ > 0; }
     bool wheel_down() const { return wheel_ < 0; }
 
+    // Whether a finger or a click has come to this part of the picture: how far from its left edge, 0 to 1, or less than 0 if not. The last one
+    // waits until somebody has taken it, or until the next picture is drawn.
+    double take_tap(double x, double y, double width, double height);
+    void forget_tap() { tap_waits_ = false; }
+
     // For Input.
     void handle(const SDL_Event& event, const Window& window);
     void begin_step();
+    void tap(double x, double y);
+    bool take_press();  // that the game has not seen yet (Press::take_away)
     void release_all();
     void clear();
 
@@ -55,6 +62,8 @@ private:
 
     Pointer pointers_[kPointers];
     int wheel_ = 0, next_wheel_ = 0;
+    double tap_x_ = 0, tap_y_ = 0;
+    bool tap_waits_ = false;
 };
 
 }  // namespace beyond

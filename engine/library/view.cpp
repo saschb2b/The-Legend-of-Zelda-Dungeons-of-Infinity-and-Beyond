@@ -60,13 +60,14 @@ Value beside(Call& call) {
 
 // How far the player has walked on the stair between two floors.
 Value stair(Call& call) { return view(call).stair(); }
+// Whether the game waits after this picture, because the view shows a moment for longer.
+Value lingers(Call& call) { return view(call).linger().goes_on(); }
 // How much of the light at the edges of the picture goes on beside it, or above and below it.
 Value light_beside(Call& call) { return view(call).light_beside(call.yes(0)); }
 
-// In this picture a page lies still, and whether it covers the rooms.
+// In this picture a page covers the rooms.
 Value rest(Call& call) {
-    Engine& engine = call.engine();
-    engine.hd_view.rest(call.yes(0), engine.input.anything_pressed());
+    call.engine().hd_view.rest();
     return {};
 }
 
@@ -96,8 +97,9 @@ const Function view_functions[] = {
     {"NovaHD_Unshift", 0, 0, unshift},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
+    {"NovaHD_Lingers", 0, 0, lingers},
     {"NovaHD_LightBeside", 1, 1, light_beside},
-    {"NovaHD_Rest", 1, 1, rest},
+    {"NovaHD_Rest", 0, 0, rest},
     {"NovaHD_Fit", 1, 1, fit},
     {"NovaHD_Cover", 0, 0, cover},
     {"NovaHD_Uncover", 0, 0, uncover},
@@ -133,7 +135,7 @@ void recall_quality(Engine& engine) {
     const std::string* const text = settings.find(kSection, kKey);
     QualityChoice::Found found;
     int quality = 0;
-    if (text && std::sscanf(text->c_str(), "%d %d %d", &quality, &found.scale, &found.fine) >= 2 && quality >= 1 && quality <= kQualities) {
+    if (text && std::sscanf(text->c_str(), "%d %d %d %d", &quality, &found.scale, &found.fine, &found.rests) >= 2 && quality >= 1 && quality <= kQualities) {
         found.quality = static_cast<Quality>(quality - 1);
     } else {
         found = {};
@@ -143,21 +145,35 @@ void recall_quality(Engine& engine) {
     engine.hd_view.workshop().keep(memory_for_rooms(engine.drawing.graphics.keeps_copies()));
 }
 
+void tell_quality(Engine& engine) {
+    HdView& view = engine.hd_view;
+    const bool reports = engine.options.reports();
+    const long long step = engine.world.steps_taken;
+    const auto tell = [&](const std::vector<std::string>& lines) {
+        for (const std::string& line : lines) {
+            if (reports) log_line("Step %lld, %s", step, line.c_str());
+        }
+    };
+    if (view.shaders().take_change() && reports) log_line("Step %lld, now drawn in quality %s", step, HdView::name_of(view.shaders().quality()));
+    Size scene;
+    if (view.take_size(scene) && reports) {
+        log_line("Step %lld, now the rooms have %d x %d pixels%s", step, scene.width, scene.height, view.is_coarse() ? ", one for each of the game" : "");
+    }
+    tell(view.workshop().take_news());
+    tell(engine.vista.take_news());
+    if (view.choice.take_change() && reports) {
+        const int scale = view.choice.scale();
+        log_line("Step %lld, %s. Chosen: %s, at most %d pixel%s for one of the game", step, view.report().c_str(), view.looks().c_str(), scale, scale == 1 ? "" : "s");
+    }
+}
+
 void keep_quality(Engine& engine) {
     QualityChoice::Found found;
-    HdView& view = engine.hd_view;
-    const long long step = engine.world.steps_taken;
-    if (view.shaders().take_change() && engine.options.reports()) log_line("Step %lld, now drawn in quality %s", step, HdView::name_of(view.shaders().quality()));
-    for (const std::string& line : view.workshop().take_news()) {
-        if (engine.options.reports()) log_line("Step %lld, %s", step, line.c_str());
-    }
-    if (!view.choice.take_news(found)) return;
-    if (engine.options.reports()) {
-        log_line("Step %lld, %s. Chosen: %s, at most %d pixels for one of the game", step, view.report().c_str(), view.looks().c_str(), view.choice.scale());
-    }
+    if (!engine.hd_view.choice.take_news(found)) return;
     Ini settings = read_settings(engine);
-    const std::string quality = std::to_string(static_cast<int>(found.quality) + 1);
-    settings.set(kSection, kKey, quality + " " + std::to_string(found.scale) + " " + std::to_string(found.fine));
+    char measured[60];
+    std::snprintf(measured, sizeof measured, "%d %d %d %d", static_cast<int>(found.quality) + 1, found.scale, found.fine, found.rests);
+    settings.set(kSection, kKey, measured);
     const std::string text = settings.text();
     std::string error;
     if (!engine.files.write(kSettings, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error)) log_line("%s", error.c_str());

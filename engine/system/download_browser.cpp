@@ -10,13 +10,17 @@ namespace beyond {
 namespace {
 
 // How much comes is not said: the browser unpacks what a server packs for the way.
-EM_JS(int, begin_download, (const char* address, double from), {
+// What is sent goes on when the page is closed (keepalive). Its line "User-Agent" is the browser's.
+EM_JS(int, begin_download, (const char* address, double from, const char* json, const char* header), {
     const most = 4 << 20;  // bytes that wait to be taken
     const all = Module.beyondDownloads = Module.beyondDownloads || [];
     const own = {pieces: [], waiting: 0, status: 0, range: "", left: false, ended: false, failed: false, stop: new AbortController(), wake: null};
+    const ask = {headers: from > 0 ? {Range: "bytes=" + from + "-"} : {}, signal: own.stop.signal, credentials: "omit", referrerPolicy: "no-referrer"};
+    const body = UTF8ToString(json), more = UTF8ToString(header).split(": ");
+    if (body) Object.assign(ask, {method: "POST", body, keepalive: true, headers: {"Content-Type": "application/json"}});
+    if (more[1]) ask.headers[more[0]] = more[1];
     const load = async (address) => {
-        const headers = from > 0 ? {Range: "bytes=" + from + "-"} : {};
-        const answer = await fetch(address, {headers, signal: own.stop.signal, credentials: "omit", referrerPolicy: "no-referrer"});
+        const answer = await fetch(address, ask);
         own.status = answer.status;
         own.left = address.startsWith("https:") && answer.url.startsWith("http:");
         own.range = answer.headers.get("content-range") || "";
@@ -61,16 +65,18 @@ EM_JS(void, leave_download, (int number), {
 
 struct Download::Connection::System {
     int number = -1;
+    bool is_last = false;
 };
 
 Download::Connection::Connection() : system(std::make_shared<System>()) {}
 Download::Connection::~Connection() {
-    if (system->number >= 0) leave_download(system->number);
+    if (system->number >= 0 && !system->is_last) leave_download(system->number);
 }
 
 // The browser always looks at the certificate.
-void Download::Connection::start(const std::string& address, uint64_t from, bool) {
-    system->number = begin_download(address.c_str(), static_cast<double>(from));
+void Download::Connection::start(const Request& request) {
+    system->number = begin_download(request.address.c_str(), static_cast<double>(request.from), request.message.json.c_str(), request.message.header.c_str());
+    system->is_last = request.message.is_last;
 }
 
 size_t Download::Connection::read(uint8_t* to, size_t most) {

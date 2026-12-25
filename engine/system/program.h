@@ -17,6 +17,22 @@ constexpr bool kCalledByDisplay = false;
 // Before the first message: on Windows a program with a window has no console. If it was started from one, its messages go there.
 void find_console();
 
+// Between these two the system says when the player looks away, and does not end the program before everything is stored. Only the Switch has
+// to be asked for that.
+void begin_program();
+void end_program();
+
+// Whether there is much to do now and little to draw, as while the game is opened. The Switch then makes its processor faster and its graphics
+// chip slower.
+void hurry(bool much_to_do);
+
+// Whether nobody can give the program arguments. Then they may stand in a file in the folder of the app.
+#if defined(__SWITCH__)
+constexpr const char* kArgumentsFile = "arguments.txt";
+#else
+constexpr const char* kArgumentsFile = nullptr;
+#endif
+
 // Calls frame() again and again as long as it gives true, then stop(), and gives stop()'s exit code.
 // The browser must never be blocked. There this returns at once, main() ends, and the browser goes on calling frame() for each
 // picture. So `program` must stay when main() ends.

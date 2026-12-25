@@ -41,6 +41,19 @@ public:
     // A press that began in this step lasts through the next one, too.
     void hold_on() { stays_ = pressed_; }
 
+    // --- Between two steps -------------------------------------------------------------------------------------------
+    bool is_held() const { return held_; }
+    // Whether it goes on from the last one.
+    bool goes_on() const { return held_ && !began_; }
+    // A press that the game has not seen yet is taken away from it, and only counts again after it was let go. True if there was one.
+    bool take_away() {
+        if (!began_) return false;
+        began_ = false;
+        ignored_ = held_;
+        return true;
+    }
+    bool is_ignored() const { return ignored_; }
+
     // Counts as not touched, until it is let go and pressed again.
     void clear() {
         down_ = pressed_ = released_ = began_ = ended_ = stays_ = false;

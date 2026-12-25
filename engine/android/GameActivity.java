@@ -55,8 +55,9 @@ public final class GameActivity extends SDLActivity {
         } else motor.vibrate(duration);
     }
 
-    /** Begins to load an address, from this byte on. Without `checked` the server need not prove who it is. */
-    public Download load(String address, long from, boolean checked) { return new Download(address, from, checked); }
+    /** Begins to load an address, from this byte on. Without `checked` the server need not prove who it is. `sent` is null, or it is what goes
+     *  there: JSON, who sends it, and one more line for the request or "". */
+    public Download load(String address, long from, boolean checked, String[] sent) { return new Download(address, from, checked, sent); }
 
     @Override protected void onPause() {
         pulse(0);

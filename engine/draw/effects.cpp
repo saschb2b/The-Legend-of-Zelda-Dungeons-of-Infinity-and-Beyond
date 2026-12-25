@@ -135,7 +135,7 @@ void Drawing::apply(const Effect& effect, double seconds) {
         }
         graphics.set_uniform(graphics.find_uniform(effect.shader, setting.name), numbers, static_cast<size_t>(setting.count));
     }
-    quad(before, {-1, -1, 1, 1}, {0, 0, 1, 1}, {});  // some of the shaders take the corners as they are, for the whole port
+    one_quad(before, {-1, -1, 1, 1}, {0, 0, 1, 1}, {});  // some of the shaders take the corners as they are, for the whole port
 
     graphics.set_shader(shader);
     graphics.set_blending(blending);

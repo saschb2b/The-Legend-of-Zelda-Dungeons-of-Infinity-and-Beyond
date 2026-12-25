@@ -22,6 +22,9 @@ public:
 
     // Takes what has happened since the step before. Steps count from 0.
     void begin_step(int64_t step);
+    // While the game waits for its next step (App::linger): whether the player has pressed anything since the last one, or looks at another window. The
+    // game never sees that press. What was held down before goes on as it is, and whatever is let go is let go. A test that plays presses nothing here.
+    bool take_press();
 
     // os_is_paused(): the window lost the focus since the step before. Everything counts as let go then and stays so until the
     // focus is back.
@@ -36,11 +39,15 @@ public:
     // Any key, button, click or tap in the present step, wherever it is. And what players press to go back: Escape, or B on a controller.
     bool anything_pressed() const;
     bool back_pressed() const;
-    // Whether a finger has come in the present step that lies on none of the buttons of the touch screen.
+    // Whether a finger has come in the present step that lies on none of the buttons of the touch screen, or a click of the mouse.
     bool tapped_beside_buttons() const { return tapped_beside_; }
 
     // Whether the player's hand is at the mouse. The pointer is only in the way otherwise.
     bool mouse_in_use() const { return mouse_in_use_; }
+    // Whether prompts show the buttons of a controller and no keys: one was used last, or nobody has used anything yet and one is there from the start.
+    bool shows_controller() const;
+    // The slot of the controller in the player's hands: the one that was used last, or the first one that is there. -1 for none.
+    int controller_in_hand() const;
 
     Keyboard keyboard;
     Pointers pointers;
@@ -61,7 +68,7 @@ private:
     static constexpr int kNobody = -2, kKeys = -1;  // or the slot of a controller
 
     bool take_finger(const SDL_Event& event, const Window& window);
-    void follow_hand();
+    void follow_hand(int64_t step);
 
     std::vector<ScriptedFinger> script_;
     bool devices_ = false;
@@ -69,10 +76,14 @@ private:
     bool lost_ = false;           // since the last step
     bool paused_ = false, focused_ = true;
     bool mouse_in_use_ = false;
+    bool is_blind_click_ = false;                // since the last step, one came while the pointer was hidden
     bool finger_came_ = false, tapped_ = false;  // since the last step, and before the present one
     bool tapped_beside_ = false;                 // the same, if it was none of the buttons
     bool goes_back_ = false;                     // since the last step
-    int hand_ = kNobody;                         // where the player has pressed something last
+    bool clicked_ = false;                       // the same, with a mouse
+    int hand_ = kNobody;                         // where the player has pressed something last,
+    int last_controller_ = -1;                   // and on which controller
+    bool from_start_ = false;                    // one was there when the game began, or it is part of the device
 };
 
 // Gives everything that has happened to the window and the input. To be called at least once in each turn of the program's loop

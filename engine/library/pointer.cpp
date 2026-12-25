@@ -70,8 +70,14 @@ Value touch_set_aside(Call& call) {
     return {};
 }
 
-// NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, wherever it is on the screen.
+// NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, or a click, wherever it is on the screen.
 Value touch_tapped(Call& call) { return call.engine().input.tapped_beside_buttons(); }
+
+// NovaTap_Take(x, y, width, height), for pages while they are drawn: whether such a finger or a click has come to this part of the game's
+// picture since the picture before, in pixels. How far from the left edge it is, 0 to 1, or -1. Only the first one who asks gets it.
+Value tap_take(Call& call) {
+    return call.engine().input.pointers.take_tap(call.real(0), call.real(1), call.real(2), call.real(3));
+}
 
 const Function pointer_functions[] = {
     {"mouse_check_button", 1, 1, mouse_check_button},
@@ -91,6 +97,7 @@ const Function pointer_functions[] = {
     {"NovaTouch_Place", 1, 1, touch_place},
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
     {"NovaTouch_Tapped", 0, 0, touch_tapped},
+    {"NovaTap_Take", 4, 4, tap_take},
 };
 
 const Variable pointer_variables[] = {{"mouse_button", read_mouse_button, nullptr}};

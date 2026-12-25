@@ -21,6 +21,8 @@ public:
     bool start(std::string& error);
     // Whether the picture after this step belongs to the film.
     bool wants(int64_t step) const;
+    // The game waits after this step (App::linger), and the film goes on. False if there is one, but it has not begun yet or is over.
+    bool wait(int64_t step, int sixtieths);
     // All pictures have the size of the first one. The film ends with a message if one has another size or cannot be written.
     void add(const Pixels& picture);
     void stop();
@@ -29,6 +31,7 @@ private:
     const Options::Film& options_;
     FILE* file_ = nullptr;
     int width_ = 0, height_ = 0;
+    int64_t waited_ = 0;  // sixtieths of a second since its first picture
 };
 
 }  // namespace beyond

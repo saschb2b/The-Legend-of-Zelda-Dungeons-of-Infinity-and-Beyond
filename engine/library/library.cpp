@@ -43,6 +43,7 @@ void add_library(Scripts& scripts) {
     add_view_functions(scripts);
     add_vista_functions(scripts);
     add_passage_functions(scripts);
+    add_overlay_functions(scripts);
 }
 
 }  // namespace beyond

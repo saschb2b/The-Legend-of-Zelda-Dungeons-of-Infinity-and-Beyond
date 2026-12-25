@@ -84,12 +84,34 @@ void Pointers::begin_step() {
         pointer.x = pointer.next_x;
         pointer.y = pointer.next_y;
         for (Press& button : pointer.buttons) button.begin_step();
+        if (pointer.buttons[kLeft].pressed()) tap(static_cast<double>(pointer.x), static_cast<double>(pointer.y));
     }
     wheel_ = next_wheel_;
     next_wheel_ = 0;
 }
 
+void Pointers::tap(double x, double y) {
+    tap_x_ = x;
+    tap_y_ = y;
+    tap_waits_ = true;
+}
+
+double Pointers::take_tap(double x, double y, double width, double height) {
+    if (!tap_waits_ || tap_x_ < x || tap_y_ < y || tap_x_ >= x + width || tap_y_ >= y + height) return -1;
+    tap_waits_ = false;
+    return (tap_x_ - x) / width;
+}
+
+bool Pointers::take_press() {
+    bool any = false;
+    for (Pointer& pointer : pointers_) {
+        for (Press& button : pointer.buttons) any |= button.take_away();
+    }
+    return any;
+}
+
 void Pointers::release_all() {
+    forget_tap();
     for (Pointer& pointer : pointers_) {
         pointer.touched = false;
         for (Press& button : pointer.buttons) button.set(false);
@@ -101,6 +123,7 @@ void Pointers::clear() {
         for (Press& button : pointer.buttons) button.clear();
     }
     wheel_ = next_wheel_ = 0;
+    forget_tap();
 }
 
 }  // namespace beyond

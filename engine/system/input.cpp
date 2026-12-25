@@ -11,10 +11,12 @@
 namespace beyond {
 
 static constexpr int kEscape = 27;
+static constexpr int64_t kStart = 180;  // steps, in which some systems still find controllers
 
 bool Input::start(bool devices) {
     devices_ = devices;
     if (devices && made_for_fingers()) touch.show();
+    if (has_buttons_beside_screen()) touch.show_never();
     // Fingers and mouse are told apart here.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
@@ -46,37 +48,69 @@ void Input::begin_step(int64_t step) {
     if (goes_back_) keyboard.tap(kEscape);
     keyboard.begin_step();
     pointers.begin_step();
+    // While the pointer was hidden nobody saw what lies below it. Such a click only shows it.
+    if (is_blind_click_) pointers.forget_tap();
+    is_blind_click_ = false;
     for (size_t i = 0; i < script_.size(); i++) {
         const ScriptedFinger& finger = script_[i];
         const int64_t number = -1 - static_cast<int64_t>(i);
         if (finger.begin == step) {
-            touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+            const bool is_on_button = touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+            if (!is_on_button) pointers.tap(finger.x - touch.game().x, finger.y - touch.game().y);
             tapped_ = true;
         }
         if (finger.end == step) touch.up(number);
     }
     const TouchControls::Held held = touch.take();
-    tapped_beside_ = held.beside;
+    tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
     controllers.set_touch(touch.shown(), held);
     if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
     goes_back_ = false;
     controllers.begin_step(step, window_focused_);
-    follow_hand();
+    follow_hand(step);
+}
+
+bool Input::take_press() {
+    bool any = finger_came_ || goes_back_ || lost_;
+    finger_came_ = goes_back_ = clicked_ = false;
+    any |= keyboard.take_press();
+    any |= pointers.take_press();
+    any |= controllers.take_press(window_focused_);
+    any |= touch.take_press();
+    return any;
 }
 
 // The game's library for input reads one device. When something is pressed on another one it changes over, but asks for the buttons there only
 // from the next step on. A quick tap would be over by then. So the first press on another device lasts through two steps.
-void Input::follow_hand() {
-    const auto begun = [this](int hand) { return hand == kKeys ? keyboard.pressed(Keyboard::kAnyKey) : controllers.begun(hand); };
+void Input::follow_hand(int64_t step) {
+    const bool typed = keyboard.pressed(Keyboard::kAnyKey) || clicked_;
+    clicked_ = false;
+    from_start_ |= controllers.any() && (step < kStart || controllers.are_built_in());
+    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand); };
     if (hand_ >= 0 && !controllers.connected(hand_)) hand_ = kNobody;
     if (hand_ != kNobody && begun(hand_)) return;
     for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
         if (!begun(hand)) continue;
         hand_ = hand;
         if (hand == kKeys) keyboard.hold_on();
-        else controllers.hold_on(hand);
+        else controllers.hold_on(hand), last_controller_ = hand;
         return;
     }
+}
+
+// A mouse that only moves counts for nothing: Steam moves it with the controllers that have a trackpad, and when it starts a game. Who has used a
+// controller that is gone sees its buttons as soon as it is back.
+bool Input::shows_controller() const {
+    if (hand_ != kNobody) return hand_ != kKeys;
+    return controllers.any() && (from_start_ || last_controller_ >= 0);
+}
+
+int Input::controller_in_hand() const {
+    if (controllers.connected(last_controller_)) return last_controller_;
+    for (int slot = 0; slot < Controllers::kSlots; slot++) {
+        if (controllers.connected(slot)) return slot;
+    }
+    return -1;
 }
 
 bool Input::anything_pressed() const {
@@ -127,6 +161,12 @@ void Input::handle(const SDL_Event& event, const Window& window) {
         case SDL_MOUSEMOTION:
             if (event.motion.xrel != 0 || event.motion.yrel != 0) mouse_in_use_ = true;
             break;
+        case SDL_MOUSEBUTTONDOWN:
+            is_blind_click_ |= !mouse_in_use_;
+            mouse_in_use_ = true;
+            clicked_ |= window_focused_;
+            break;
+        case SDL_MOUSEWHEEL: clicked_ |= window_focused_; break;
         case SDL_KEYDOWN:
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_FINGERDOWN:

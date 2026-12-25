@@ -16,6 +16,7 @@ struct DeviceReport {
     std::string version;
     Device device;
     std::string chip;                       // for the graphics, as its driver calls it
+    std::string controller;                 // the one in use
     int width = 0, height = 0;              // of the game's picture,
     int whole_width = 0, whole_height = 0;  // and of the window, which can have room for buttons beside it
     std::string looks;                      // the quality of the view, in the words of the options

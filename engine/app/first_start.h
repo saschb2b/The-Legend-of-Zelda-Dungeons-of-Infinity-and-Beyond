@@ -64,6 +64,8 @@ public:
     void failed(Failure failure, double now, const std::string& reason = {}, uint64_t free = 0);
     // Any button, key, click or tap. Only counts while the page stands.
     void pressed(double now);
+    // What was wrong last, in one word for the statistics. "none" if nothing was.
+    const char* trouble() const { return trouble_; }
 
 private:
     void stand(std::string problem, std::string help);
@@ -79,6 +81,7 @@ private:
     uint64_t first_ = 0;              // the count when the last try began
     std::string problem_, help_;      // on the page as long as it stands
     std::string pause_;               // what a short pause waits for
+    const char* trouble_ = "none";
 };
 
 }  // namespace beyond

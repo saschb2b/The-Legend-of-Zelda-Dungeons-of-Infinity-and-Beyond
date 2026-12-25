@@ -18,9 +18,10 @@ double Pace::Place::slowest_now() const {
     return most;
 }
 
-void Pace::Place::add(double passed) {
+void Pace::Place::add(double passed, const TimeSpent& spent) {
     seconds += passed;
-    slowest = std::max(slowest, passed);
+    if (passed > slowest) slowest = passed, why_slowest = spent.text(passed);
+    pictures_++;
     Second& second = last_[at_];
     second.pictures++;
     second.time += passed;
@@ -36,22 +37,31 @@ void Pace::show(const std::string& name, bool played) {
     drawn_ = known != places_.end() ? &*known : &places_.emplace_back(name, played);
 }
 
-void Pace::shown(double now) {
+void Pace::shown(double now, const TimeSpent& spent) {
     const double passed = last_ < 0 ? 0 : now - last_;
     if (drawn_ && drawn_ != here_) {
-        drawn_->begin = std::max(drawn_->begin, passed);
+        if (passed > drawn_->begin) drawn_->begin = passed, drawn_->why_begin = spent.text(passed);
         left_ = here_;
         here_ = drawn_;
         if (drawn_->played || !latest_ || !latest_->played) latest_ = drawn_;
     } else if (drawn_ && drawn_ == before_ && passed > 0) {
-        drawn_->add(passed);
+        drawn_->add(passed, spent);
+        if (!stay_begins_) stay_->add(passed, spent);
     }
+    if (drawn_ && std::exchange(stay_begins_, false)) stay_->begin = passed;
     before_ = drawn_;
     drawn_ = nullptr;
     last_ = now;
 }
 
 const Pace::Place* Pace::take_left() { return std::exchange(left_, nullptr); }
+
+Pace::Place Pace::take_stay() {
+    const Place stay = *stay_;
+    stay_.emplace("", true);
+    stay_begins_ = true;
+    return stay;
+}
 
 double Pace::played() const {
     double seconds = 0;

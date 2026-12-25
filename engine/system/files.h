@@ -7,6 +7,9 @@
 //
 // The game was made for Windows. So names may use \ or /, and the case of letters does not matter, also where the system
 // itself sees a difference. Names are relative to the two folders and cannot lead out of them.
+//
+// A slow card takes a second for every file that somebody waits for, and the game writes some of them three times at once. So what it changes is only
+// noted, for the game it is there from then on, and settle() brings it to the disk once a step.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +27,11 @@ namespace beyond {
 class Files {
 public:
     static constexpr const char* kPackage = "zeldadoi.port";
+
+    Files() = default;
+    ~Files();
+    Files(const Files&) = delete;
+    Files& operator=(const Files&) = delete;
 
     // Makes the save folder if it is not there. False with a reason if one of the folders or the package in it cannot be used.
     // In an Android app the game folder may lie in the assets, for example "game". The system does not list their names, so
@@ -64,6 +72,10 @@ public:
     bool rename(std::string_view from, std::string_view to, std::string& error);
     bool remove(std::string_view name, std::string& error);
     bool make_folder(std::string_view name, std::string& error);
+    // Brings all of that but the folders, which are there already, to the disk, if it is not there like this. For the players it waits until they
+    // cannot be lost any more, so whoever tells them that they are saved does it afterwards. All else may be as before if the power goes, but never
+    // half of it. False with the reasons if something did not work. That file is as it was before then, for the game as well.
+    bool settle(std::string& error);
 
     // The names of the files in one folder that a pattern like "data/*.csv" fits, without the folder. * stands for any number of
     // characters and ? for one. Sorted, the case of letters does not matter. With `folders` also the names of folders.
@@ -78,15 +90,25 @@ private:
         std::string name;
         int entry = -1;  // in the package or the pack, or -1 for a file in the game folder
     };
-    // Where a file is: at a path or in an archive.
+    // What the disk does not know yet of a file in the save folder.
+    struct Change {
+        std::string path;
+        bool is_gone = false;
+        std::vector<uint8_t> contents;
+    };
+    // Where a file is: at a path, perhaps with a change, or in an archive.
     struct Place {
         std::string path;
         const Archive* archive = nullptr;
         const ArchiveEntry* entry = nullptr;
+        const Change* change = nullptr;
         bool found() const { return !path.empty() || entry; }
     };
 
     const std::string* stand_in(std::string_view name) const;
+    const Change* find_change(const std::string& path) const;
+    Change& change_of(const std::string& path);
+    bool is_there(const std::string& path) const;
     Place find_file(std::string_view name) const;
     template <typename To>
     bool unpack(const Place& place, To& to) const;
@@ -98,6 +120,7 @@ private:
     Archive package_, pack_;
     std::vector<Listed> added_;   // files in the pack
     std::vector<std::pair<std::string, std::string>> stand_ins_;  // names in small letters, contents
+    std::vector<Change> changes_;
 };
 
 }  // namespace beyond

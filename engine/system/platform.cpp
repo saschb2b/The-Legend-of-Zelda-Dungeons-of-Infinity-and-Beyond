@@ -65,6 +65,12 @@ EM_JS(int, copy_in_page, (const char* text), {
     return done;
 });
 
+EM_JS(int, name_host, (uint8_t* to, int most), {
+    const text = new TextEncoder().encode(typeof location === "undefined" ? "" : location.hostname).subarray(0, most);
+    HEAPU8.set(text, to);
+    return text.length;
+});
+
 EM_JS(int, ask_for_chip, (uint8_t* to, int most), {
     const more = GLctx.getExtension("WEBGL_debug_renderer_info");
     const name = more && GLctx.getParameter(more.UNMASKED_RENDERER_WEBGL);
@@ -93,10 +99,22 @@ void open_page(const std::string& address) {
     if (address.compare(0, 8, "https://") == 0) SDL_OpenURL(address.c_str());
 }
 
+std::string host_of_page() {
+#if defined(__EMSCRIPTEN__)
+    uint8_t text[200];
+    const int count = name_host(text, sizeof text);
+    return std::string(text, text + count);
+#else
+    return {};
+#endif
+}
+
 std::string environment(const std::string& name) {
     const char* text = SDL_getenv(name.c_str());
     return text ? text : "";
 }
+
+void set_environment(const std::string& name, const std::string& value) { SDL_setenv(name.c_str(), value.c_str(), 1); }
 
 std::string clipboard() {
     char* text = SDL_GetClipboardText();
@@ -137,6 +155,14 @@ bool made_for_fingers() {
     return SDL_GetNumTouchDevices() > 0;  // a television has none
 #elif defined(__EMSCRIPTEN__)
     return matches("(pointer: coarse)") != 0;
+#else
+    return false;
+#endif
+}
+
+bool has_buttons_beside_screen() {
+#if defined(__SWITCH__)
+    return true;
 #else
     return false;
 #endif

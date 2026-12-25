@@ -30,7 +30,7 @@ free L: int64/1
 free P: ptr/1
 free M: method/2*
 
-looks R: NovaHD_Stair/0 NovaHD_LightBeside/1 NovaPassage_Stood/0 buffer_get_size/1 buffer_tell/1 place_meeting/3* place_free/2* position_meeting/3* distance_to_point/2* distance_to_object/1*
+looks R: beyond_frame_rate/0 beyond_longest_frame/0 NovaHD_Stair/0 NovaHD_LightBeside/1 NovaPassage_Stood/0 buffer_get_size/1 buffer_tell/1 place_meeting/3* place_free/2* position_meeting/3* distance_to_point/2* distance_to_object/1*
     gamepad_get_device_count/0 gamepad_is_connected/1 gamepad_button_count/1 gamepad_axis_count/1 gamepad_hat_count/1 gamepad_button_check/2
     gamepad_button_check_pressed/2 gamepad_button_check_released/2 gamepad_axis_value/2 gamepad_hat_value/2 gamepad_get_axis_deadzone/1
     date_current_datetime/0 draw_get_color/0 draw_get_alpha/0 draw_get_halign/0 string_width/1 string_height/1 string_width_ext/3 string_height_ext/3
@@ -52,9 +52,9 @@ looks R: NovaHD_Stair/0 NovaHD_LightBeside/1 NovaPassage_Stood/0 buffer_get_size
     sprite_get_bbox_left/1 sprite_get_bbox_top/1 sprite_get_bbox_right/1 sprite_get_bbox_bottom/1 sprite_get_bbox_mode/1 sprite_get_texture/2
     surface_exists/1 surface_get_width/1 surface_get_height/1 surface_get_target/0 surface_getpixel/3 get_timer/0 os_is_paused/0 extension_exists/1
     asset_get_type/1 window_get_width/0 window_get_height/0 window_get_x/0 window_get_y/0 window_get_fullscreen/0 window_has_focus/0
-    display_get_width/0 display_get_height/0 NovaWindow_Density/0
+    display_get_width/0 display_get_height/0 NovaWindow_Density/0 NovaPad_Kind/0 NovaPad_Place/1 NovaPad_Former/0 NovaWay_To/6
 looks T: buffer_md5/3 buffer_base64_encode/3 gamepad_get_description/1 gamepad_get_guid/1 gamepad_get_mapping/1 font_get_name/1 json_stringify/1-2
-    beyond_version/0 script_get_name/1 ds_list_write/1 object_get_name/1 room_get_name/1 path_get_name/1 audio_get_name/1 sprite_get_name/1 os_get_language/0
+    beyond_version/0 beyond_looks/0 script_get_name/1 ds_list_write/1 object_get_name/1 room_get_name/1 path_get_name/1 audio_get_name/1 sprite_get_name/1 os_get_language/0
     os_get_region/0 environment_get_variable/1 parameter_string/1 string_join_ext/2-4
 looks FR: instance_place/3* instance_position/3* collision_point/5* collision_rectangle/7* collision_ellipse/7* collision_line/7* collision_circle/6*
     draw_get_font/0 shader_current/0 instance_find/2* instance_id_get/1 instance_nearest/3* instance_furthest/3* asset_get_index/1
@@ -62,14 +62,14 @@ looks A: NovaHD_Point/2 NovaHD_Follow/2 NovaHD_Beside/2 matrix_get/1 matrix_mult
     array_unique/1-3 application_get_position/0 sprite_get_uvs/2 string_split/2-4 string_split_ext/2-4 window_get_visible_rects/4
 looks ?: ds_grid_get/3 ds_grid_get_max/5 struct_get_from_hash/2* variable_struct_get/2* variable_instance_get/2* array_first/1 array_get/2
     array_last/1 ds_list_find_value/2 ds_map_find_value/2 ds_map_find_first/1 ds_queue_head/1 ds_priority_find_min/1
-looks B: NovaTouch_Tapped/0 NovaHD_Native/0 NovaHD_On/0 NovaHD_Shines/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
+looks B: beyond_statistics/0 NovaTouch_Tapped/0 NovaPad_Expected/0 NovaPad_Has/1 NovaHD_Native/0 NovaHD_On/0 NovaHD_Shines/0 NovaHD_Lingers/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
     array_equals/2 ds_exists/2 object_exists/1 audio_group_is_loaded/1
 looks F: layer_get_id/1 object_get_parent/1
 looks S: beyond_update_state/0 beyond_device/0
 looks AU: NovaTouch_Place/1
 looks RILTU: buffer_peek/3
 
-acts U: NovaTouch_SetAside/1 NovaHD_Rest/1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/2 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1
+acts U: NovaTouch_SetAside/1 NovaPad_Choose/2 NovaPen_Draw/6 NovaHD_Rest/0 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/2 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1
     draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
     draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1
     draw_set_halign/1 draw_set_valign/1 draw_text/3 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
@@ -89,9 +89,9 @@ acts U: NovaTouch_SetAside/1 NovaHD_Rest/1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Un
     audio_group_set_gain/3 audio_set_master_gain/2 sprite_add_from_surface/8 sprite_delete/1 sprite_set_speed/3 sprite_collision_mask/9 surface_free/1
     surface_resize/3 surface_copy/4 surface_copy_part/8 surface_save_part/6 buffer_get_surface/3 draw_surface/3 draw_surface_ext/8 draw_surface_part/7
     draw_surface_part_ext/11 draw_surface_stretched/5 draw_surface_stretched_ext/7 clipboard_set_text/1 io_clear/0 show_message/1 show_error/2
-    show_debug_message/1 beyond_update/1 beyond_place/2 beyond_expect_json/1 window_set_fullscreen/1 window_enable_borderless_fullscreen/1 window_set_showborder/1 display_reset/2
+    show_debug_message/1 beyond_update/1 beyond_statistics_answer/1 beyond_tell/1-3 beyond_place/2 beyond_over/1 beyond_draw_frames/6 beyond_expect_json/1 window_set_fullscreen/1 window_enable_borderless_fullscreen/1 window_set_showborder/1 display_reset/2
     display_set_timing_method/1
-acts R: buffer_create/3 buffer_base64_decode/1 buffer_compress/3 buffer_decompress/1 buffer_load/1 instance_place_list/5* instance_position_list/5*
+acts R: NovaTap_Take/4 buffer_create/3 buffer_base64_decode/1 buffer_compress/3 buffer_decompress/1 buffer_load/1 instance_place_list/5* instance_position_list/5*
     collision_rectangle_list/9* collision_circle_list/8* gamepad_remove_mapping/1 file_delete/1 file_rename/2 file_copy/2 file_text_open_read/1
     file_text_open_write/1 file_text_open_append/1 file_text_close/1 file_text_read_real/1 ds_grid_create/2 ini_read_real/3 fx_create/1
     layer_sequence_create/4 ds_list_create/0 ds_map_create/0 ds_map_add/3 ds_queue_create/0 ds_priority_create/0 time_source_create/4-7 randomize/0
@@ -103,7 +103,7 @@ acts ?: dbg_button/2 dbg_checkbox/2 dbg_same_line/0 dbg_section/1 dbg_text/1 dbg
     ds_queue_dequeue/1 ds_priority_delete_min/1 ds_priority_delete_max/1 choose/1-
 acts FR: font_add_sprite/4 font_add_sprite_ext/4 sprite_create_from_surface/9 sprite_add/6 sprite_duplicate/1
 acts T: file_find_first/2 file_find_next/0 file_text_read_string/1 file_text_readln/1 ini_close/0
-acts B: NovaVista_OpenFor/3 NovaVista_IsWallOpen/0 NovaVista_HasPicture/0 NovaVista_Expect/3 beyond_copy_device/0 tilemap_set_at_pixel/4 surface_set_target/1 surface_reset_target/0
+acts B: NovaVista_OpenFor/2 NovaVista_IsWallOpen/0 NovaVista_HasPicture/0 NovaVista_Expect/3 beyond_copy_device/0 tilemap_set_at_pixel/4 surface_set_target/1 surface_reset_target/0
 acts RU: buffer_seek/3 buffer_write/3
 acts A: array_shuffle/1-3
 acts RILTU: buffer_read/2

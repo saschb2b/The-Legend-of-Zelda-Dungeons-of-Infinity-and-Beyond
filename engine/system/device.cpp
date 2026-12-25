@@ -15,12 +15,17 @@
 #include <emscripten.h>
 #elif defined(__APPLE__)
 #include <sys/sysctl.h>
+#elif defined(__SWITCH__)
+#include <malloc.h>
+#include <switch.h>
 #endif
 
 #if defined(__ANDROID__)
 #include "system/activity.h"
 #endif
+#include "system/own_program.h"
 #include "system/platform.h"
+#include "system/switch.h"
 
 namespace beyond {
 
@@ -118,6 +123,26 @@ std::string kernel(const char* name) {
 
 Device look() { return {together("macOS", kernel("kern.osproductversion")), kernel("hw.model")}; }
 
+#elif defined(__SWITCH__)
+
+std::string name_of_switch() {
+    constexpr u64 kLite = 2, kSecond = 3, kOled = 5;
+    u64 kind = 0;
+    if (R_SUCCEEDED(splInitialize())) {
+        if (R_FAILED(splGetConfig(SplConfigItem_HardwareType, &kind))) kind = 0;
+        splExit();
+    }
+    return std::string("Nintendo Switch") + (kind == kLite ? " Lite" : kind == kSecond ? " of 2019" : kind == kOled ? " OLED" : "");
+}
+
+Device look() {
+    char text[64];
+    const u32 version = hosversionGet();
+    std::snprintf(text, sizeof text, "Horizon %u.%u.%u%s", HOSVER_MAJOR(version), HOSVER_MINOR(version), HOSVER_MICRO(version),
+                  hosversionIsAtmosphere() ? " with Atmosphere" : "");
+    return {text, name_of_switch()};
+}
+
 #else
 
 // What follows after `begin` in the first line of a file that begins so. These files of Linux do not say how long they are.
@@ -178,6 +203,38 @@ Device this_device() {
     return {plain(device.system), plain(device.name)};
 }
 
-int memory_of_device() { return SDL_GetSystemRAM(); }
+int memory_of_device() {
+#if defined(__SWITCH__)
+    return switch_memory();
+#else
+    return SDL_GetSystemRAM();
+#endif
+}
+
+bool has_little_memory() {
+#if defined(__SWITCH__)
+    constexpr int kNeeded = 640;  // megabytes. The game takes more than 400. The album leaves it about 280, the place of a game more than 3000
+    return switch_memory() < kNeeded;
+#else
+    return false;
+#endif
+}
+
+int memory_in_use() {
+#if defined(__SWITCH__)
+    return static_cast<int>(mallinfo().arena >> 20);
+#else
+    return 0;
+#endif
+}
+
+std::string start_of_program() {
+#if defined(__SWITCH__)
+    return switch_start();
+#else
+    const std::string image = app_image();
+    return image.empty() ? std::string() : "Opened from " + image;
+#endif
+}
 
 }  // namespace beyond

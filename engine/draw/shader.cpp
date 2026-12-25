@@ -39,11 +39,15 @@ std::string in_old_language(std::string text) {
     return "#define lowp\n#define mediump\n#define highp\n#define DERIVATIVES\n" + text;
 }
 
+// The same with its main() as a function that main() calls. When that one ends early, the compiler makes a question of it (OpenGL::is_nouveau).
+std::string with_main_inside(const std::string& text) { return "#define main all_of_it\n" + text + "\n#undef main\nvoid main() { all_of_it(); }\n"; }
+
 // What the system gets, for every shader of the program. Without a version a normal OpenGL would read it as its own, oldest language. The name is
 // for the tools that show what a graphics processor does, and for tests.
 std::string complete(const OpenGL& open_gl, std::string_view name, std::string_view original) {
     std::string text = open_gl.takes_es_shaders ? "#version 100\n// " : "#version 120\n// ";
-    const std::string rest = adapted(original, open_gl.fine_colours);
+    std::string rest = adapted(original, open_gl.fine_colours);
+    if (open_gl.is_nouveau) rest = with_main_inside(rest);
     return text.append(name).append("\n").append(open_gl.takes_es_shaders ? rest : in_old_language(rest));
 }
 

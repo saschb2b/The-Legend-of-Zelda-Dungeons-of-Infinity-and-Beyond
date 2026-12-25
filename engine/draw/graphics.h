@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "core/png.h"
+#include "core/stopwatch.h"
 #include "draw/gl.h"
 #include "draw/matrix.h"
 #include "draw/shader.h"
@@ -195,6 +196,7 @@ public:
     // because it is prepared, or because the system still translates it while the program goes on.
     bool prepare_shader(int shader);
     bool is_prepared(int shader) const { return shader < 0 || shaders_[index(shader)].is_done(); }
+    bool was_kept(int shader) const { return shaders_[index(shader)].was_kept; }  // from the last start, so that nobody had to translate it now
     // So many the system translates on the side now, as far as it says.
     int count_under_way() const;
     // All its uniforms are 0 again, as in the beginning.
@@ -213,6 +215,7 @@ public:
     const std::vector<uint8_t>* programs_to_keep() { return programs_.has_news() ? &programs_.take() : nullptr; }
     // The names of all shaders that somebody has used before they were prepared, so that the picture had to wait for them.
     const std::vector<std::string_view>& late_shaders() const { return late_shaders_; }
+    Stopwatch late_time, driver_time;  // so long for these, and until the system had taken what was sent to it and had given pixels back
     void set_shader(int shader);  // -1 for normal drawing
     int shader() const { return state_.shader; }
     int find_uniform(int shader, std::string_view name);  // -1 if there is none
@@ -404,12 +407,13 @@ private:
     bool open(OpenGL::Find find, std::string& error);
     size_t new_place(int width, int height, bool small);
     int add_texture(int width, int height, bool small, const void* pixels);
-    void make_texture(Texture& texture, const void* pixels);
+    void make_texture(Texture& texture, const void* pixels, bool has_room = false);
     void bring_back(Texture& texture) {
         if (!texture.name) make_texture(texture, texture.copy.empty() ? nullptr : texture.copy.data());
     }
     int add_surface(int width, int height, bool small);
-    void make_surface(size_t slot, const void* pixels);
+    void make_surface(size_t slot, const void* pixels, bool has_room = false);
+    void make_room(int surface);
     void set_pixels(const Texture& texture, const void* pixels);
     void delete_texture(size_t slot);
     void empty_surface(size_t slot);

@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -37,23 +39,29 @@ constexpr bool is_small(Loader loader) { return loader >= kBusyBoxWget; }
 constexpr double kPatience = 30;  // seconds without a byte until nobody answers any more
 constexpr int kNotStarted = 127;  // what a child ends with that could not become the other program, or that lacks a library
 
-std::vector<std::string> command_of(Loader loader, const std::string& address, uint64_t from, bool checked) {
-    const std::string place = std::to_string(from), patience = std::to_string(static_cast<int>(kPatience));
+std::vector<std::string> command_of(Loader loader, const Request& request) {
+    const std::string place = std::to_string(request.from), patience = std::to_string(static_cast<int>(kPatience));
+    const Download::Message& message = request.message;
     if (loader == kCurl) {  // writes what the server says in front of the bytes
         std::vector<std::string> command = {"curl", "--disable", "--silent", "--show-error", "--globoff", "--include", "--location",
                                             "--suppress-connect-headers", "--max-redirs", "8", "--proto-redir", "=https",
-                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", patience, "--url", address};
-        if (from > 0) command.insert(command.end(), {"--range", place + "-"});
-        if (!checked) command.push_back("--insecure");
+                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", patience, "--url", request.address};
+        if (request.from > 0) command.insert(command.end(), {"--range", place + "-"});
+        if (!request.checked) command.push_back("--insecure");
+        // By itself it would ask the server first whether it may send more than a little, and wait for the answer.
+        if (request.sends()) command.insert(command.end(), {"--user-agent", message.agent, "--header", Request::kKind, "--header", "Expect:", "--data-binary", message.json});
+        if (!message.header.empty()) command.insert(command.end(), {"--header", message.header});
         return command;
     }
     // The others write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash. Many of
     // them take any certificate, and not all of them say so. So none ever counts as a proof, and those that look at it need not.
-    if (loader == kOldBusyBoxWget) return {"wget", "-S", "-O", "-", address};
-    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", "--no-check-certificate", address};
+    if (loader == kOldBusyBoxWget) return {"wget", "-S", "-O", "-", request.address};
+    if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", "--no-check-certificate", request.address};
     std::vector<std::string> command = {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8",
-                                        "--timeout=" + patience, "--start-pos=" + place, address};
-    if (!checked) command.push_back("--no-check-certificate");
+                                        "--timeout=" + patience, "--start-pos=" + place, request.address};
+    if (!request.checked) command.push_back("--no-check-certificate");
+    if (request.sends()) command.insert(command.end(), {"--user-agent=" + message.agent, std::string("--header=") + Request::kKind, "--post-data=" + message.json});
+    if (!message.header.empty()) command.push_back("--header=" + message.header);
     return command;
 }
 
@@ -67,19 +75,24 @@ bool is_missing(int code, const std::string& messages) {
 // What an exit code means, and for BusyBox, which has only one, its message.
 Problem problem_of(Loader loader, int code, const std::string& messages) {
     if (code == 0) return Problem::kNone;
-    if (loader == kCurl) {
-        switch (code) {
-            case 5: case 6: return Problem::kNoNetwork;
-            case 7: case 28: case 35: case 52: return Problem::kNoAnswer;
-            case 1: case 3: case 47: return Problem::kNotThere;
-            case 51: case 58: case 60: case 77: case 83: case 91: return Problem::kCertificate;
-            default: return Problem::kBrokenOff;
-        }
-    }
+    if (loader == kCurl) return problem_of_curl(code);
     if (loader == kWget && code == 5) return Problem::kCertificate;
     if (say(messages, "unable to resolve") || say(messages, "bad address")) return Problem::kNoNetwork;
     if (say(messages, "redirections") || say(messages, "server returned error") || code == 8) return Problem::kNotThere;
     return Problem::kNoAnswer;
+}
+
+// A program with this name that execvp would find. Empty if there is none.
+std::string find_program(const char* name) {
+    const char* const places = getenv("PATH");
+    std::string_view rest = places ? places : "";
+    while (!rest.empty()) {
+        const std::string_view place = rest.substr(0, rest.find(':'));
+        const std::string path = std::string(place) + "/" + name;
+        if (access(path.c_str(), X_OK) == 0) return path;
+        rest.remove_prefix(std::min(place.size() + 1, rest.size()));
+    }
+    return {};
 }
 
 // The texts for execvp, which wants pointers that end with nullptr.
@@ -115,9 +128,7 @@ bool open_pipe(int (&ends)[2]) {
 struct Download::Connection::System {
     ~System() { end_child(); }
 
-    std::string address;
-    uint64_t from = 0;
-    bool checked = true;
+    Request request;
     int attempt = -1;  // two for each loader: without and with the environment's libraries
     pid_t child = 0;
     int code = 0;                   // of its end
@@ -150,16 +161,17 @@ bool Download::Connection::System::try_next(Answer& said) {
     silent_since = Clock::now();
     const bool has_libraries = getenv("LD_LIBRARY_PATH") || getenv("LD_PRELOAD");
     attempt += has_libraries || attempt % 2 != 0 ? 1 : 2;
-    if (attempt >= kLoaders * 2) return false;
+    if (request.sends() && loader() == kCurl && find_program("curl").empty()) attempt = kWget * 2;  // a last message has nobody who would hear of that
+    if (attempt >= (request.sends() ? kBusyBoxWget : kLoaders) * 2) return false;  // the small ones can neither send nor prove anything
     reads_head = loader() == kCurl;
-    return run(command_of(loader(), address, from, checked), attempt % 2 == 1);
+    return run(command_of(loader(), request), attempt % 2 == 1);
 }
 
 bool Download::Connection::System::run(std::vector<std::string> command, bool with_libraries) {
     std::vector<std::string> variables = environment_for_others(with_libraries);
     const std::vector<char*> arguments = pointers_to(command), environment = pointers_to(variables);
     int out[2] = {-1, -1}, talk[2] = {-1, -1};
-    const int nothing = ::open("/dev/null", O_RDONLY);
+    const int nothing = ::open("/dev/null", O_RDWR);
     const bool good = nothing >= 0 && open_pipe(out) && open_pipe(talk);
     keep_files_to_ourselves();
     [[maybe_unused]] const pid_t parent = getpid();
@@ -167,12 +179,14 @@ bool Download::Connection::System::run(std::vector<std::string> command, bool wi
     if (child == 0) {
         // Nothing here may ask for memory: another thread of ours could have been in the middle of that.
 #if defined(__linux__)
-        prctl(PR_SET_PDEATHSIG, SIGKILL);  // it ends with us, however that happens. Elsewhere its next byte finds no reader
-        if (getppid() != parent) _exit(kNotStarted);
+        if (!request.message.is_last) {
+            prctl(PR_SET_PDEATHSIG, SIGKILL);  // it ends with us, however that happens. Elsewhere its next byte finds no reader
+            if (getppid() != parent) _exit(kNotStarted);
+        }
 #endif
         dup2(nothing, 0);
-        dup2(out[1], 1);
-        dup2(talk[1], 2);
+        dup2(request.message.is_last ? nothing : out[1], 1);  // a loader that finds nobody who listens gives up
+        dup2(request.message.is_last ? nothing : talk[1], 2);
         signal(SIGPIPE, SIG_DFL);
         environ = const_cast<char**>(environment.data());
         execvp(arguments[0], arguments.data());
@@ -186,7 +200,7 @@ bool Download::Connection::System::run(std::vector<std::string> command, bool wi
 }
 
 void Download::Connection::System::end_child() {
-    if (child > 0) {
+    if (child > 0 && !request.message.is_last) {
         kill(child, SIGKILL);
         waitpid(child, nullptr, 0);
     }
@@ -259,10 +273,31 @@ void Download::Connection::System::read_messages(Answer& said) {
 Download::Connection::Connection() : system(std::make_shared<System>()) {}
 Download::Connection::~Connection() = default;
 
-void Download::Connection::start(const std::string& address, uint64_t from, bool checked) {
-    system->address = address;
-    system->from = from;
-    system->checked = checked;
+// Where the systems have the certificates that everybody trusts. Whoever has others says so in the environment.
+static bool has_certificates() {
+#if defined(__APPLE__)
+    return true;
+#else
+    for (const char* name : {"CURL_CA_BUNDLE", "SSL_CERT_FILE", "SSL_CERT_DIR"}) {
+        if (getenv(name)) return true;
+    }
+    for (const char* path : {"/etc/ssl/certs", "/etc/ssl/cert.pem", "/etc/ssl/cacert.pem", "/etc/ssl/ca-bundle.pem", "/etc/pki/tls/certs"}) {
+        if (access(path, R_OK) == 0) return true;
+    }
+    return false;
+#endif
+}
+
+bool can_send() {
+    if (!has_certificates()) return false;
+    if (!find_program("curl").empty()) return true;
+    char real[PATH_MAX];
+    const std::string wget = find_program("wget");
+    return !wget.empty() && realpath(wget.c_str(), real) && !strstr(real, "busybox") && !strstr(real, "toybox");
+}
+
+void Download::Connection::start(const Request& request) {
+    system->request = request;
     if (system->try_next(answer)) return;
     ended = true;
     problem = Problem::kNoWay;
@@ -276,7 +311,7 @@ size_t Download::Connection::read(uint8_t* to, size_t most) {
     const size_t count = own.read_bytes(to, most);
     own.read_messages(answer);  // last, because everything that was said before the bytes is there now
     // This one leaves out what comes before `from` by itself if the server does not.
-    if (own.loader() == kWget && answer.status == 200) answer.first = own.from;
+    if (own.loader() == kWget && answer.status == 200) answer.first = own.request.from;
     if (is_small(own.loader())) proven = false;
     own.end_silence(count);
     if (count > 0 || own.child > 0) return count;

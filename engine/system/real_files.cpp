@@ -10,9 +10,14 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#if !defined(__SWITCH__)
 #include <sys/file.h>
+#endif
 #include <unistd.h>
 #endif
+
+#include "system/own_program.h"
+#include "system/switch.h"
 
 namespace beyond {
 
@@ -21,6 +26,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr size_t kBlock = 512 * 1024;
+constexpr const char *kBefore = ".before", *kNew = ".new";
 
 std::string last_error() { return std::error_code(errno, std::generic_category()).message(); }
 
@@ -34,13 +40,33 @@ bool reach_disk(FILE* file) {
 #endif
 }
 
+// Whether everything that was written to a file is on its way to the disk, ahead of the name that it gets next. Windows and macOS keep to that order
+// only for those who wait, so there it is the same.
+bool set_off(FILE* file) {
+#if defined(_WIN32) || defined(__APPLE__)
+    return reach_disk(file);
+#else
+    if (fflush(file) != 0) return false;
+#if defined(__linux__) && !defined(__ANDROID__)
+    sync_file_range(fileno(file), 0, 0, SYNC_FILE_RANGE_WRITE);
+#endif
+    return true;
+#endif
+}
+
 }  // namespace
 
 std::string program_folder() {
+#if defined(__SWITCH__)
+    const std::string file = switch_program();
+    return file.substr(0, file.rfind('/') + 1);
+#else
+    if (const std::string image = app_image(); !image.empty()) return image.substr(0, image.rfind('/') + 1);
     char* path = SDL_GetBasePath();
     std::string result = path ? path : "";
     SDL_free(path);
     return result;
+#endif
 }
 
 bool make_folder(const std::string& path, std::string& error) {
@@ -68,10 +94,51 @@ void remove_file(const std::string& path) {
     fs::remove(fs::u8path(path), unknown);
 }
 
-bool rename_file(const std::string& from, const std::string& to) {
+bool rename_file(const std::string& from, const std::string& to, std::string& error) {
+    if (kRenamesInSteps) return rename_in_steps(from, to, error);
     std::error_code problem;
     fs::rename(fs::u8path(from), fs::u8path(to), problem);
+    if (problem) error = problem.message();
     return !problem;
+}
+
+bool rename_in_steps(const std::string& from, const std::string& to, std::string& error) {
+    const fs::path source = fs::u8path(from), target = fs::u8path(to), before = fs::u8path(to + kBefore);
+    std::error_code problem, unknown;
+    if (!fs::exists(source, unknown)) {
+        error = std::make_error_code(std::errc::no_such_file_or_directory).message();
+        return false;
+    }
+    const bool is_taken = fs::exists(target, unknown);
+    if (is_taken) {
+        fs::remove(before, unknown);
+        fs::rename(target, before, problem);
+    }
+    if (!problem) {
+        fs::rename(source, target, problem);
+        if (is_taken && problem) fs::rename(before, target, unknown);
+        if (is_taken && !problem) fs::remove(before, unknown);
+    }
+    if (problem) error = problem.message();
+    return !problem;
+}
+
+void end_renames(const std::string& folder, bool below) {
+    std::error_code problem, unknown;
+    std::vector<fs::path> found;
+    for (fs::recursive_directory_iterator entry(fs::u8path(folder), problem), end; !problem && entry != end; entry.increment(problem)) {
+        if (!below) entry.disable_recursion_pending();
+        if (entry->path().extension() == kBefore) found.push_back(entry->path());
+    }
+    for (const fs::path& before : found) {
+        fs::path target = before, fresh;
+        target.replace_extension();
+        fresh = target;
+        fresh += kNew;
+        // Without the target it was the moment between the two steps. A new file that a FileWriter has written is complete then.
+        if (!fs::exists(target, unknown)) fs::rename(fs::exists(fresh, unknown) ? fresh : before, target, unknown);
+        if (fs::exists(target, unknown)) fs::remove(before, unknown);
+    }
 }
 
 bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
@@ -85,6 +152,22 @@ bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
 bool write_file(const std::string& path, Bytes contents, std::string& error) {
     FileWriter file;
     return file.open(path, error) && file.write(contents, error) && file.finish(error);
+}
+
+bool write_soon(const std::string& path, Bytes contents, std::string& error) {
+    FileWriter file;
+    return file.open(path, error) && file.write(contents, error) && file.finish_soon(error);
+}
+
+void keep_names(const std::string& folder) {
+#if defined(__linux__) && !defined(__ANDROID__)
+    const int file = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (file < 0) return;
+    fsync(file);
+    ::close(file);
+#else
+    (void)folder;  // there it takes no longer than a moment, or nobody pulls out the battery
+#endif
 }
 
 bool write_quickly(const std::string& path, Bytes contents, std::string& error) {
@@ -153,7 +236,7 @@ bool FileWriter::open(const std::string& path, std::string& error) {
         if (!unknown) target = linked;
     }
     path_ = target.u8string();
-    fresh_path_ = path_ + ".new";
+    fresh_path_ = path_ + kNew;
     file_ = open_to_write(fresh_path_, error);
     if (!file_) return false;
     if (!buffer_) buffer_.reset(new char[kBlock]);
@@ -189,21 +272,21 @@ void FileWriter::hurry() {
     asked_ = complete;
 }
 
-bool FileWriter::finish(std::string& error) {
+bool FileWriter::finish(std::string& error) { return take_name(file_ && reach_disk(file_), error); }
+bool FileWriter::finish_soon(std::string& error) { return take_name(file_ && set_off(file_), error); }
+
+bool FileWriter::take_name(bool is_ready, std::string& error) {
     if (!file_) errno = EBADF;
-    if (!file_ || !reach_disk(file_)) {
+    if (!is_ready) {
         error = last_error();
         give_up();
         return false;
     }
     const bool closed = fclose(file_) == 0;
     file_ = nullptr;
-    std::error_code problem;
-    if (closed) fs::rename(fs::u8path(fresh_path_), fs::u8path(path_), problem);
-    else problem = std::error_code(errno, std::generic_category());
-    if (!problem) return true;
-    error = problem.message();
-    fs::remove(fs::u8path(fresh_path_), problem);
+    if (!closed) error = last_error();
+    if (closed && rename_file(fresh_path_, path_, error)) return true;
+    remove_file(fresh_path_);
     return false;
 }
 
@@ -225,8 +308,8 @@ bool FolderLock::take(const std::string& folder) {
                                     FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
     if (file != INVALID_HANDLE_VALUE) handle_ = reinterpret_cast<intptr_t>(file);
     return file != INVALID_HANDLE_VALUE || (GetLastError() != ERROR_SHARING_VIOLATION && GetLastError() != ERROR_ACCESS_DENIED);
-#elif defined(__EMSCRIPTEN__)
-    return folder.size() > 0;
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__)
+    return folder.size() > 0;  // there is only this one
 #else
     const int file = ::open(folder.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) return true;
@@ -243,7 +326,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

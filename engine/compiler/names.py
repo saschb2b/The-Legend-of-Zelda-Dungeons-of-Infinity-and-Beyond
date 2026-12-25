@@ -133,6 +133,8 @@ for line in '''
     T available installed message notes state
     A lines
     B copies log_before preview
+    A __source_gamepad
+    S __source_keyboard
     ? Inventory_ItemData Inventory_SlotIndexEquiped gamepad keyboard
     '''.split('\n'):
     words = line.split()

@@ -12,6 +12,7 @@ constexpr uint32_t kArrays[] = {0, 1, 2};  // place, colour and texture's place 
 
 void Graphics::submit() {
     if (!commands_.empty()) {
+        const Stopwatch::Lap lap(driver_time);
         send_vertices();
         order_passes();
         for (const int first : order_) {
