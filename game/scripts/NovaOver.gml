@@ -39,10 +39,13 @@ function NovaOver_Draw(layout) {
     }
 
     if (part > 0) {
-        var answers = ["New game", "Quit to title", "Quit game"];
+        var answers = ["Start over", "Quit to title", "Quit game"];
         var y = over.first + 4 * (1 - part);
         global.NovaUI.alpha = part;
-        for (var i = 0; i < 3; i++) NovaUI_Button(-58, y + i * 21, 116, 18, answers[i], i == oLinkDeath.Selector_Index, 1);
+        for (var i = 0; i < 3; i++) {
+            NovaUI_Button(-58, y + i * 21, 116, 18, answers[i], i == oLinkDeath.Selector_Index, 1);
+            with (oLinkDeath) NovaTap_Fate(i, NovaTap_At(-62, y + i * 21 - 1.5, 124, 21));
+        }
         NovaUI_Cursor(over.cursor, -58, y + oLinkDeath.Selector_Index * 21, 116, 18);
         global.NovaUI.alpha = 1;
     }

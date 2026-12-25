@@ -66,23 +66,6 @@ function Arcade_SetVP(_W = global.ArcadeCam_W, _H = global.ArcadeCam_H){
 
 }
 
-function Arcade_Slot_KeyCheck_Start(){
-
-	if(input_check_pressed("item")){
-		Bet = (Bet + 1) mod 5;
-		audio_play_sound(Sound_Poker_Blip, 1, false);
-	}
-
-	if(input_check_pressed("sword")){
-		if(global.Inventory.ItemData[ItemClass.Rupee].Amount >= Bet + 1){
-			State = ArcadeState.GameStartInit;
-		}else{
-			audio_play_sound_stopall(Sound_Error);
-		}
-	}
-
-}
-
 function Arcade_Hiscore_Load(_GameIndex){
 
 	var Highscores = Arcade_Hiscores_Load();

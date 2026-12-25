@@ -49,11 +49,12 @@ if(ScriptNext){
 				}else DialogueArray = SplitSentenceToArray(DialogueStr, global.Font_Blue, SurfaceW) ;
 
 				NovaTitle = string_count("\\", DialogueStr) == 0 && string_count("^", DialogueStr) > 0;
+				NovaMessage_KeepTogether(DialogueArray, ScriptCode != DBScriptCode.Dialogue && ScriptCode != DBScriptCode.Dialogue_NoSound);
 				LinesLeft = array_length(DialogueArray);
 				SurfaceH = 0;
 				SurfaceY = 0;
 				SurfaceShiftDelay = 4;
-				InputChoice = 0;
+				InputChoice = NovaMessage_FirstAnswer(id);
 				Status = DialogueBoxStatus.InitFirstLines;
 				break;
 
@@ -136,6 +137,7 @@ switch(Status){
 						InputChoices = 3;
 						break;
 				}
+				if(Status == DialogueBoxStatus.Input) InputDelay = NovaMessageReads; //whoever goes on through the text does not mean an answer that has just come
 
 			}else{
 				if(Key) Status = DialogueBoxStatus.ShiftLine;
@@ -169,6 +171,11 @@ switch(Status){
 
 	case DialogueBoxStatus.Input:
 		InputChoice = (InputChoice + NovaWay().x + InputChoices) mod InputChoices;
+
+		if(InputDelay > 0){
+			InputDelay--;
+			break;
+		}
 
 		//B is "No" and "Cancel", as it is "Back" on every page. It used to take the chosen answer like A, and the first one is "Yes" or "Buy".
 		//Not the button of the sword: on a keyboard that one is Ctrl, which confirms everywhere, and Alt and Escape go back

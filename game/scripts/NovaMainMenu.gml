@@ -1,9 +1,10 @@
 // The main menu. These are functions of oMenu, which has:
-//   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits" or "save-error", and before all of
-//                 them "statistics" as long as nobody has answered that question (NovaStatistics.gml)
+//   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
+//                 before all of them "statistics" as long as nobody has answered that question (NovaStatistics.gml)
 //   Focus         the row of the page, FocusMemory remembers it for the other pages
 //   Dialog        whether a question lies over the page, DialogFocus is its row
 //   Draft         the new adventure that is being set up
+//   Edited        the player whose page is open. Only who is chosen in the list becomes the one who plays, global.UserIndex
 
 function NovaMenu_Init() {
     global.NovaFlown = false;
@@ -15,6 +16,7 @@ function NovaMenu_Init() {
     Dialog = false;
     DialogFocus = 0;
     SteamAsked = false;
+    QuitAsked = false;
     Transition = global.NovaTitle_Left == undefined ? 36 : 0;
     NovaMenuPlace_Init();
     Options = NovaOptions_State("title");
@@ -28,6 +30,7 @@ function NovaMenu_Init() {
     CardMotion = NovaUI_NewMotion();
     Message = NovaMessage_New();
     Dissolving = undefined;
+    Edited = 0;
     PlayersScroll = 0;
     PlayersTime = 0;
     HeroShown = -1;
@@ -87,6 +90,30 @@ function NovaMenu_Ask() {
     input_clear_momentary(true);
 }
 
+// A run that is only here is tried once more, and then somebody has to say whether it may be lost
+function NovaMenu_Quit() {
+    if (!NovaSaved_IsOnlyHere()) {
+        game_end();
+        return;
+    }
+    User_Save();
+    QuitAsked = true;
+    NovaMenu_Ask();
+}
+
+// Answers true when it has used the input
+function NovaMenu_QuitStep(close) {
+    if (!QuitAsked) return false;
+    var answer = NovaMenu_DialogStep(DialogFocus, close);
+    DialogFocus = answer.focus;
+    if (answer.result != "cancel" && !NovaSaved_IsOnlyHere()) answer.result = "confirm"; // there was room for it now
+    if (answer.result == "") return true;
+    QuitAsked = false;
+    Dialog = false;
+    if (answer.result == "confirm") game_end();
+    return true;
+}
+
 function NovaMenu_HomeRows() {
     var rows = ["New adventure", "Change player", "Options", "Quit game"];
     if (is_struct(global.Users[global.UserIndex].SaveData)) array_insert(rows, 0, "Continue");
@@ -132,7 +159,7 @@ function NovaMenu_Close() {
         case "challenges": case "replace": NovaMenu_Go("setup"); break;
         case "player": NovaMenu_Go("players"); break;
         case "rename": NovaMenu_Go("player"); break;
-        case "credits": NovaMenu_Go("options"); break;
+        case "credits": case "benchmark": NovaMenu_Go("options"); break;
         default: NovaMenu_Go("home"); break;
     }
     audio_play_sound(Sound_Throw, 1, false);
@@ -156,7 +183,7 @@ function NovaMenu_Confirm() {
                     Options.page = "list";
                     NovaMenu_Go("options", 0);
                     break;
-                case "Quit game": game_end(); break;
+                case "Quit game": NovaMenu_Quit(); break;
             }
             break;
         case "setup":
@@ -197,6 +224,10 @@ function NovaMenu_Step(close) {
     // As long as the place comes out of the dark, so does what is seen of it behind a page
     if (PlaceDark > 0 && PlaceSeen <= 50) NovaUI_FreeBackdrop();
     if (Dissolving != undefined) return;
+    if (beyond_bench_asked() && PlaceSeen > 20) {
+        NovaBench_Begin();
+        return;
+    }
     var before = NovaMenu_Shown();
     NovaMenu_Play(close);
     if (NovaMenu_Shown() != before) NovaMenu_KeepLast(application_surface);
@@ -217,18 +248,20 @@ function NovaMenu_Play(close) {
                     NovaMenu_Go("home");
                     break;
                 case "updates": NovaUpdate_Open(); break;
+                case "benchmark": NovaBench_Begin(); break;
                 case "credits":
                     CreditPage = 0;
                     NovaMenu_Go("credits", 0);
                     break;
             }
             return;
-        case "home": if (NovaPadHelp_Step(close)) return; break;
+        case "home": if (NovaMenu_QuitStep(close) || NovaPadHelp_Step(close)) return; break;
         case "statistics":
             if (NovaStatistics_Step(Statistics, close)) NovaMenu_Go("home", 0);
             return;
         case "challenges": if (NovaSetup_ChallengeStep(close)) return; break;
         case "player": if (NovaPlayer_Step(close)) return; break;
+        case "benchmark": if (NovaBenchPage_Step(close)) return; break;
     }
     if (close) {
         NovaMenu_Close();
@@ -249,7 +282,7 @@ function NovaMenu_Play(close) {
         if (Page == "players" && NovaPage_Pressed("item")) {
             var player = NovaPlayers_Focused();
             if (global.Users[player].Name == "") return;
-            NovaMenu_SelectPlayer(player);
+            Edited = player;
             NovaMenu_Go("player", 0);
             return;
         }
@@ -325,7 +358,8 @@ function NovaMenu_DrawHome() {
     if (shown > 0) NovaHome_DrawCard(summary, shown);
     NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
     if (!NovaTouch_There()) NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
-    NovaPadHelp_Draw();
+    if (QuitAsked && NovaSaved_IsOnlyHere()) NovaMenu_Dialog("Quit without saving?", "Your last save could not be written. It is lost when you quit now.", DialogFocus, "Quit game");
+    else if (!QuitAsked) NovaPadHelp_Draw();
 }
 
 // A question that has a page to itself: what it is about, and the safe answer first
@@ -353,10 +387,11 @@ function NovaMenu_DrawReplace() {
 function NovaMenu_DrawSaveError() {
     NovaMenu_Heading("Saved adventure");
     NovaUI_Panel(60, 56, 280, 96);
-    NovaUI_Text(200, 70, "This save uses a different game version.", 1, c_white, 0.5);
+    var complete = NovaSave_Complete(global.Users[global.UserIndex].SaveData);
+    NovaUI_Text(200, 70, "This adventure cannot go on.", 1, c_white, 0.5);
     NovaUI_Line(100, 92, 200, 0.8, NovaGold);
-    NovaUI_Text(200, 102, "Your saved adventure has been kept.", 0.95, NovaCream, 0.5);
-    NovaUI_Text(200, 122, "A new adventure can begin from the menu.", 0.9, NovaQuiet, 0.5);
+    NovaUI_Text(200, 102, complete ? "Another version of the game has saved it." : "A part of what was saved is missing.", 0.95, NovaCream, 0.5);
+    NovaUI_Text(200, 122, "It is kept until you begin a new one.", 0.9, NovaQuiet, 0.5);
     NovaMenu_Hints([]);
 }
 
@@ -397,6 +432,7 @@ function NovaMenu_Draw() {
             case "rename": NovaRename_Draw(); break;
             case "options": NovaOptions_Draw(Options); break;
             case "credits": NovaCredits_Draw(); break;
+            case "benchmark": NovaBenchPage_Draw(); break;
             case "save-error": NovaMenu_DrawSaveError(); break;
         }
     }

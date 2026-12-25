@@ -1,0 +1,378 @@
+[
+  {
+    "file": "switch_button_a.png",
+    "sha256": "8cb54cb79449712f2ef7d3c8344197378eb8ec2c31070d69266c5961223a077a"
+  },
+  {
+    "file": "switch_button_b.png",
+    "sha256": "8fb40910582d1ebcdef9471aecef72ae5afad807a6232914f1df80c0bd338efd"
+  },
+  {
+    "file": "switch_button_x.png",
+    "sha256": "f7e01f4d530e4294fb3c79c51eaeb97229f03172678ca434465562245ff75c92"
+  },
+  {
+    "file": "switch_button_y.png",
+    "sha256": "00d4b498e1aaa2c6712eaa0f350d7f1cf37a0423b1680e1e0e4f358dd777bd05"
+  },
+  {
+    "file": "switch_button_l.png",
+    "sha256": "599fc8174ed368e8114cf401d40da3f3211a52df8ef62610329d2da1502c7c0f"
+  },
+  {
+    "file": "switch_button_r.png",
+    "sha256": "7e4c973fe173c051188ec0a714d4e3f4dd4af4f60643fd7f2f18fcf26a888f33"
+  },
+  {
+    "file": "switch_button_zl.png",
+    "sha256": "b413e7b53d10f5bfb12cea6817d987b90a561eca45ab6fcdd6fb9d15e4fb84ec"
+  },
+  {
+    "file": "switch_button_zr.png",
+    "sha256": "3407288019fd31a769134f768ce0740b4fe1890a63519c46465ff08956a24529"
+  },
+  {
+    "file": "switch_button_minus.png",
+    "sha256": "74986ccc4d13df5f2d2db87c4ad14b6e6c27075e1b0011fa6453f3ebbf7c6910"
+  },
+  {
+    "file": "switch_stick_l_press.png",
+    "sha256": "8c772ed1203af9c4923dd1bb5a67f96814a08d9569130ae8435a49fc3b33ab4e"
+  },
+  {
+    "file": "switch_stick_r_press.png",
+    "sha256": "f0e502e4868f6d21b4bfb03e544696bbc534649db8be808259096ceefb3968ee"
+  },
+  {
+    "file": "switch_dpad_up.png",
+    "sha256": "2339abd12ad6b6932a70218b4c0b49432be7144c2dec1454b1f88fd7ce8e7b0d"
+  },
+  {
+    "file": "switch_dpad_down.png",
+    "sha256": "c7d431d57ac22b5c64f8d495d35c6b4a0316da24740617ba2f03b00d292e406d"
+  },
+  {
+    "file": "switch_dpad_left.png",
+    "sha256": "1ef148460fe326b3b433bc3ecdb8eb8bb82a3d5e564e496cdb84564d80b3a5a0"
+  },
+  {
+    "file": "switch_dpad_right.png",
+    "sha256": "8dc4e69d8318590e5bde6760527a25245c2bb6e21c2386485cdf12227d1ef78b"
+  },
+  {
+    "file": "switch_stick_l_left.png",
+    "sha256": "722e4b751fdc4dc22fadc845b0c6d83dd3dfda429c9ddb2a96c9292a3f26eee4"
+  },
+  {
+    "file": "switch_stick_l_right.png",
+    "sha256": "739306973d12bbf17d98f087319565c6a490522b9eccd7a717da02d1aa157fc0"
+  },
+  {
+    "file": "switch_stick_l_up.png",
+    "sha256": "fd3fc11c0aa84a26c26ecd9cf59f545b7500c819356193e73e96c051462b33ea"
+  },
+  {
+    "file": "switch_stick_l_down.png",
+    "sha256": "0adabdf37e08e280ec2921c30223bbdfc36fdb0d6a27298fa9b6cfe680fb0869"
+  },
+  {
+    "file": "switch_stick_r_left.png",
+    "sha256": "f599d0ef469ed77955c7de4276464453f0e7bf9f7953c701d786b97095712ce7"
+  },
+  {
+    "file": "switch_stick_r_right.png",
+    "sha256": "a7cca7c77a257d6fec2040725b80c31df8d619c3540981a6bac588764c55102f"
+  },
+  {
+    "file": "switch_stick_r_up.png",
+    "sha256": "e597eba5a1a6ef405633173abbb776943e9f85aad8f512dc80a980abdbd0af51"
+  },
+  {
+    "file": "switch_stick_r_down.png",
+    "sha256": "5a0f076217b36e87fe25a6cfd1365ee0a022da95e6f644faf3d3fd10cc295368"
+  },
+  {
+    "file": "switch_button_plus.png",
+    "sha256": "37c4b6e7cdeec5b0fffbd83101fe1dc5bcbb7e151ef9612eeb8c7c1da00a1174"
+  },
+  {
+    "file": "xbox_lb.png",
+    "sha256": "6ca8c3411823d389dd94c6fa7015299a93d58c7e67ad1831280b5901792b6755"
+  },
+  {
+    "file": "xbox_rb.png",
+    "sha256": "2f3fa780da01cf7c48c91aaaa9a5d8da075c73a32cab32bb1497fd571ca134f8"
+  },
+  {
+    "file": "xbox_lt.png",
+    "sha256": "021e4d4a82eeb3f4e0af16f00c3889d18fec98c3fc4c9e71f2a56be180f4eb7a"
+  },
+  {
+    "file": "xbox_rt.png",
+    "sha256": "ca6114d20903961f8cab4cfa33c8dec29056bc15b2ab45a0f92048b8e6eb23b2"
+  },
+  {
+    "file": "xbox_button_view.png",
+    "sha256": "9fc708afe796b96ff0f4b8840672354ee03cdd68eb1874dd9c3a50d5c6947477"
+  },
+  {
+    "file": "xbox_button_menu.png",
+    "sha256": "b0854e263e6b95b66f981b761f098f08bbea301540b79bea108d1f7ecb447ad7"
+  },
+  {
+    "file": "xbox_ls.png",
+    "sha256": "ece201057a5325b6cd419265663a724d80f59d77752ec4d1d4852d47b352f915"
+  },
+  {
+    "file": "xbox_rs.png",
+    "sha256": "629211eeab17dc665590120e61440bbed1a643a4965417749894f0864ccdb43a"
+  },
+  {
+    "file": "xbox_dpad_up.png",
+    "sha256": "dc9f076144d7596fd25757d16bfb7cfceb8875c8a71b585c7641a1bc27770c45"
+  },
+  {
+    "file": "xbox_dpad_down.png",
+    "sha256": "7f21fef66a72a7126f07e042e8b6d14092d7245909aeb8d8d5ed34fdf7f3b38c"
+  },
+  {
+    "file": "xbox_dpad_left.png",
+    "sha256": "606e97e9eb4f89d1dadd50fb3e9df32e36346bbccbf1c31f880475d8b3686ee3"
+  },
+  {
+    "file": "xbox_dpad_right.png",
+    "sha256": "280db7d24c98edc833d6bb520ddf4e8b3a989a90f4bda1b3b2908d2d8af58060"
+  },
+  {
+    "file": "xbox_button_back_icon.png",
+    "sha256": "61e04b2ed8b343a74b1c1ce50cfae7c546ff5f78c51ad185ea8fd2d48fe5ac3f"
+  },
+  {
+    "file": "xbox_button_start_icon.png",
+    "sha256": "ca896ad8206731d9140b47908f2c8aab2420183ecbef200f6d2047021e447084"
+  },
+  {
+    "file": "playstation_button_cross.png",
+    "sha256": "0db3b8a6395a5131c4bc5b0e76094a3ded08777b39147717285698d5f017d7e6"
+  },
+  {
+    "file": "playstation_button_circle.png",
+    "sha256": "823934cf4eda3b62bbf62b52efd7991fa6e426b7ae332a6ae4a52281492bcc23"
+  },
+  {
+    "file": "playstation_button_square.png",
+    "sha256": "6572c66c06e754e1c87eb3fda259c0bcde2dd772d796aa455f1ea152ef1ee440"
+  },
+  {
+    "file": "playstation_button_triangle.png",
+    "sha256": "eb40679d71df16f6440dcad5e5080d0637ce5e49d64687a8a2ab4d65deec6cc3"
+  },
+  {
+    "file": "playstation_trigger_l1.png",
+    "sha256": "adccfe75bc456d009988d74066b46bf42ccc5e4ec6ff1b37e43fc610ea6fc8e7"
+  },
+  {
+    "file": "playstation_trigger_r1.png",
+    "sha256": "646a8861ea66c1f8d75290c5cfa9917282b49049f23817ee67cdd7212336010e"
+  },
+  {
+    "file": "playstation_trigger_l2.png",
+    "sha256": "96e398fe7ff69938d2e2eed8c82c16e57196bf04ebfb8644fd44f7b355a4ed0b"
+  },
+  {
+    "file": "playstation_trigger_r2.png",
+    "sha256": "2625a37e798df8af29f6927234584f87ea796a40c2497f93b30e3b733b2a23fa"
+  },
+  {
+    "file": "playstation_button_l3.png",
+    "sha256": "8da19fcbbf5030f4fcf571ac778ad3fc11bbcfe6eff059bf89fba02224d13c15"
+  },
+  {
+    "file": "playstation_button_r3.png",
+    "sha256": "f2244cc3b276881bbf255fecd5ec62f7f3658a344f0724bc1f4f1928690e631d"
+  },
+  {
+    "file": "playstation_dpad_up.png",
+    "sha256": "bcba6882a61b12abe0cef9d41d416c453c800879473dd13c33a5b97e49a35f30"
+  },
+  {
+    "file": "playstation_dpad_down.png",
+    "sha256": "b20c4845145e7bc50f4d70c5460595aa8e7b4cbf10db1cb35fafa5890ffc7ba6"
+  },
+  {
+    "file": "playstation_dpad_left.png",
+    "sha256": "9b576722e5b4b7a0b94ed673ad71cc0d451f85c5d37776d7fdf14e24ecd699cf"
+  },
+  {
+    "file": "playstation_dpad_right.png",
+    "sha256": "b7b4386603bfbd29035910109761b51dd553e75ea5a5df64f7d7de9082950888"
+  },
+  {
+    "file": "playstation5_button_create.png",
+    "sha256": "087a7190f157c3d4fee08dbfe13bfb62315bff1516d3324e3686d995e8f02b4f"
+  },
+  {
+    "file": "playstation5_button_options.png",
+    "sha256": "927a6d97b1e08eff48eab825c9b85a12fc1e39c4e0be77c2cfa1f60976955c5d"
+  },
+  {
+    "file": "playstation4_button_share.png",
+    "sha256": "1f2b8f7f6114038ab5891d32043b17d62822a2bd3c5db28e3755262be8e4085d"
+  },
+  {
+    "file": "playstation4_button_options.png",
+    "sha256": "5f0d8384a2d92c2f2866c688f625fa7426c4e775021d17373b0a4dbe5b540758"
+  },
+  {
+    "file": "playstation3_button_select.png",
+    "sha256": "30e049264477acc86df7d99e7a6d453675a5f877f831da8281e7dd7deb7e0e71"
+  },
+  {
+    "file": "playstation3_button_start.png",
+    "sha256": "51b8ab6b40731ce0662ae4a562c13a51d056d982a56e4b2eb7340d952e58c99d"
+  },
+  {
+    "file": "steamdeck_button_l1.png",
+    "sha256": "77e7410011cb17fe7aa93f73d886c2b80d78d79fd38383b75ae55245af9c7390"
+  },
+  {
+    "file": "steamdeck_button_r1.png",
+    "sha256": "bb20c1db586f84bbc8b24e45d5688fb9a83fcc00d08e99cf2be85c2560a64734"
+  },
+  {
+    "file": "steamdeck_button_l2.png",
+    "sha256": "942f98228dedba3d4e4baffc04aebc1657eabcc54a9720ffa2b475f8df6f4378"
+  },
+  {
+    "file": "steamdeck_button_r2.png",
+    "sha256": "a258892ad78be476d31ca5696aa89ff8f5f8a72f006e2baa728b27ccb66b7c8e"
+  },
+  {
+    "file": "steamdeck_button_view.png",
+    "sha256": "aa8dd29ba96e4ea81ea13dd12a83950bc86e9cdc39e2d4e3752679695832f121"
+  },
+  {
+    "file": "steamdeck_button_options.png",
+    "sha256": "c98d7de791ccecac11b411cfb1dbd41cc2b9f5932c9312e5fc0885860ecd80d5"
+  },
+  {
+    "file": "controller_button_l2.png",
+    "sha256": "8d4a1d91c3f170140e77d8ae81a5919a5b259c70cd1840007477351f050e9706"
+  },
+  {
+    "file": "controller_button_r2.png",
+    "sha256": "2c82623006a5e8688e48e4c40d548fd93130916b85b2d083f4a62edfa81e13c7"
+  },
+  {
+    "file": "steam_lb.png",
+    "sha256": "5ba833435889f002b18adf518e737fa526d2da20dda166dfc56b6e445cf08fff"
+  },
+  {
+    "file": "steam_rb.png",
+    "sha256": "889aadb04d1419eda935a4e93e06d67a75676e7133c241f297d11460054756f1"
+  },
+  {
+    "file": "steam_lt.png",
+    "sha256": "c4d6b0ad4266afae53f1d467b3c434e3dab2df148047865148bfdfbe932a8e4e"
+  },
+  {
+    "file": "steam_rt.png",
+    "sha256": "178f43c913d952fea8eb0d927d006a3c3464b75d02172175cdb99c2c597cec71"
+  },
+  {
+    "file": "steam_button_back_icon.png",
+    "sha256": "61e04b2ed8b343a74b1c1ce50cfae7c546ff5f78c51ad185ea8fd2d48fe5ac3f"
+  },
+  {
+    "file": "steam_button_start_icon.png",
+    "sha256": "ca896ad8206731d9140b47908f2c8aab2420183ecbef200f6d2047021e447084"
+  },
+  {
+    "file": "steam_stick_l_press.png",
+    "sha256": "79ef58cb0d71a5d5428aba7d51efb3f5cce6681e9b6d6d30652b0e820ea50bae"
+  },
+  {
+    "file": "steam_button_rp.png",
+    "sha256": "a234e985472ff29f95ae7a752a89a1dfe5f64330caeb9077c33b4964b721c1b8"
+  },
+  {
+    "file": "steam_dpad_up.png",
+    "sha256": "d022e9fa45036d574a18be3791f0032372fbd310f046e5637774f5ad6c979de8"
+  },
+  {
+    "file": "steam_dpad_down.png",
+    "sha256": "d7b10a590f979c4b07df0cffcef79ac45e8ac7452085ef66c213e9df411217c0"
+  },
+  {
+    "file": "steam_dpad_left.png",
+    "sha256": "6c267e90f0bf3b9abb59af481b8bd46e64b87dbb650a842009a58e0571046050"
+  },
+  {
+    "file": "steam_dpad_right.png",
+    "sha256": "58799cfb8cdb6b5cad86f83795fe19bf0cc69ee70ab094226a4a6d48a0a9f2ba"
+  },
+  {
+    "file": "steam_stick_left.png",
+    "sha256": "9d76f7988903763a2e3ecc8cefba21b5c893385db7854a55c40c1f692b3051df"
+  },
+  {
+    "file": "steam_stick_right.png",
+    "sha256": "46899d685ae566eb0a84607bb28d4f52c08f7dfbc74c6cacfa4bb0e28ae20232"
+  },
+  {
+    "file": "steam_stick_up.png",
+    "sha256": "e914dcfc8a7e1df442f63a89e909b9be1f34e99f74cd4ea347ebd7729b74f50e"
+  },
+  {
+    "file": "steam_stick_down.png",
+    "sha256": "c43c281b9184dff324d945823a330d49960d9071f54f7c2e26784f39c276aec5"
+  },
+  {
+    "file": "steam_pad_left.png",
+    "sha256": "059151333ca0763b9769d2ee5f260340e3d5b28804f4d65ba8c7f9d15629332a"
+  },
+  {
+    "file": "steam_pad_right.png",
+    "sha256": "31e09c9b7f3217ca014800e7750647d731f9945cd6ae6c8683672272ec2a10e8"
+  },
+  {
+    "file": "steam_pad_up.png",
+    "sha256": "caff887bc3bb3d2eb521d124c9dc99dbd6f7e4865bf9c4a5f6259c4224c349a5"
+  },
+  {
+    "file": "steam_pad_down.png",
+    "sha256": "e2d3b5048b89d9ca489a0bd38b7081453711948504e9d4c1e0e3f6898a57869b"
+  },
+  {
+    "file": "switch_button_a_outline.png",
+    "sha256": "60c063951f647e6f3511db8dec433d2bb5890628711b0bf18f264592389c8ef1"
+  },
+  {
+    "file": "switch_button_b_outline.png",
+    "sha256": "b4139033eba502b6a521cb05afd630349fa899b8559d962ab5dd3e31dcded864"
+  },
+  {
+    "file": "switch_button_x_outline.png",
+    "sha256": "9cf584950945a6fcaed3bf12b2d432e57117c5df8319497929399016681ab3c4"
+  },
+  {
+    "file": "switch_button_y_outline.png",
+    "sha256": "4eef130d450c491be4c3c11140610d6475e7423c6f032ad9cd3376ec1d023f20"
+  },
+  {
+    "file": "playstation_button_cross_outline.png",
+    "sha256": "9cd38251161d6111ae330d84141d3ffdb20c158950f0e67baff364c37b4dd965"
+  },
+  {
+    "file": "playstation_button_circle_outline.png",
+    "sha256": "1845bdd5bc9d245bdbc0ee4b4fdd66a246256c2d00de9dfbf85e9b5861ded0bd"
+  },
+  {
+    "file": "playstation_button_square_outline.png",
+    "sha256": "3b91c3450d19e09e0f040c92d207bae6e428809d156f07ec78206bd9a3da263c"
+  },
+  {
+    "file": "playstation_button_triangle_outline.png",
+    "sha256": "0542d727297b0bc86e6786176825ffdf45ebd70858864b984a5d9908640e41a2"
+  }
+]

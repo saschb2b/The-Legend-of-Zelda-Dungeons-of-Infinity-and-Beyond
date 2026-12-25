@@ -2,7 +2,7 @@ if(GameOver) exit;
 
 var KeyLeft = input_check("left");
 var KeyRight = input_check("right");
-var KeyShoot = input_check("sword");
+var KeyShoot = input_check("sword") || input_check(NovaVerb_Confirm);
 
 
 vx = 0;

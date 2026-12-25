@@ -1,7 +1,6 @@
 event_inherited();
 
-if(GameReady && (State == ArcadeState.AttractScreen || State == ArcadeState.GameOver))
-	Arcade_Slot_KeyCheck_Start();
+NovaBet_Step();
 
 
 
@@ -71,8 +70,8 @@ switch(State){
 					HoldPos--;
 					if(HoldPos < 0) HoldPos = 4;
 				}
-				if(input_check_pressed("action")) HeldCards[HoldPos] = !HeldCards[HoldPos];
-				if(GameReady && input_check_pressed("sword")){
+				if(input_check_pressed(NovaVerb_Confirm)) HeldCards[HoldPos] = !HeldCards[HoldPos];
+				if(GameReady && input_check_pressed("item")){
 					for(var i = 0; i < 5; i++){
 						Hand[i] = HeldCards[i] ? Hand[i] : -1;
 					}

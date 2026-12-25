@@ -13,21 +13,10 @@ MenuEnable = false;
 MenuItems = 4;
 MenuItemGrid = ds_grid_create(2, MenuItems); //x0 = menu caption, x1 = enable status
 var i = 0;
-MenuItemGrid[# 0,   i] = "EQUIP";   MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "USE";		MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "DROP";	MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "INFO";	MenuItemGrid[# 1, i] = true;
-
-MenuSeperator = string_repeat(" ", 3);
-MenuStr = "";
-MenuItemPos[0] = 0;
-draw_set_font(global.Font_Small);
-for(var i = 0; i < MenuItems; i++){
-	MenuItemW[i] = string_width(MenuItemGrid[# 0, i]);
-	MenuStr += (MenuItemGrid[# 0, i] + (i < MenuItems - 1 ? MenuSeperator : ""));
-	MenuItemPos[i+1] = string_width(MenuStr);
-}
-MenuStrW = string_width(MenuStr);
+MenuItemGrid[# 0,   i] = "Equip";   MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = "Use";		MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = "Drop";	MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = "Info";	MenuItemGrid[# 1, i] = true;
 
 MenuSelectionIndex = 0;
 

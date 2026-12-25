@@ -625,7 +625,7 @@ function Item_Info(_ItemClass, _ItemIndex){
 
 		case ItemClass.Lamp:
 			switch(_ItemIndex){
-				case 0: return "Helps you see in the dark. You can light torches with the action button."
+				case 0: return "Helps you see in the dark. Lights torches with the action button."
 				case 1:	return "Shines brighter than the candle.";
 			}
 			break;
@@ -1096,8 +1096,12 @@ function Item_GetDialogue(_ItemClass, _ItemIndex = 0, _Amount = 1){
 
 	switch(_ItemClass){
 		case ItemClass.ArrowQuiver:
-		case ItemClass.Lamp:
+		case ItemClass.BagSlot: //Extra Inventory Slot
 			_Suffix = "an "
+			break;
+
+		case ItemClass.Lamp:
+			if(_ItemIndex == 1) _Suffix = "an " //Oil Lamp, the other one is a Candle
 			break;
 
 		case ItemClass.Orb:

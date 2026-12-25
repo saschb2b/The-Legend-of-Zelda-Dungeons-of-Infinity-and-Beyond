@@ -7,15 +7,16 @@
 
 // While a picture of the game is drawn
 function NovaDevice_ShowPlace() {
-    if (!is_struct(global.Level)) return;
+    if (!is_struct(global.Level) || NovaBench_Runs()) return;
     var index = global.Level.Index;
     beyond_place((index > 0 ? "Floor " + string(index) + ", " : "") + NovaFloor_Name(index), true);
 }
 
 // A line for what it is and one for how it runs. What belongs together never breaks, so a long name may bring a third one
-function NovaDevice_Lines(width) {
+function NovaDevice_Lines(width) { return NovaDevice_Wrap(beyond_device().lines, width); }
+
+function NovaDevice_Wrap(said, width) {
     var lines = [];
-    var said = beyond_device().lines;
     for (var i = 0; i < array_length(said); i++) {
         var line = "";
         for (var j = 0; j < array_length(said[i]); j++) {
@@ -47,7 +48,7 @@ function NovaDevice_Copy(state) {
     var device = beyond_device();
     if (!device.copies) return;
     var copied = beyond_copy_device();
-    NovaRemap_Notice(state, !copied ? "Nothing could be copied." : (device.log_before ? "Copied, with the log of the start before." : "Copied, for a message to us."));
+    NovaRemap_Notice(state, !copied ? "Nothing could be copied." : (device.log_before ? "Copied, with the log of the last start." : "Copied, for a message to us."));
     audio_play_sound(copied ? Sound_TextDone : Sound_Error, 1, false);
 }
 

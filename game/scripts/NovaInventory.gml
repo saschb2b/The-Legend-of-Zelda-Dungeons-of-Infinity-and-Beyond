@@ -145,19 +145,59 @@ function NovaInventory_PageOf(item_class) {
     return -1;
 }
 
+// Whether the chosen thing lies on the item button
+function NovaInventory_IsInHand() {
+    var equiped = global.Inventory.SlotEquiped;
+    return Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1];
+}
+
+function NovaInventory_CanEquip() {
+    var item_class = NovaInventory_Selected().ItemClass;
+    return item_class != -1 && global.ItemData[item_class].CanEquip && !NovaInventory_IsInHand();
+}
+
+// Without enough magic a ring, the cape and a medallion only make a sound
+function NovaInventory_CanUse() {
+    var item = NovaInventory_Selected();
+    return item.ItemClass != -1 && global.ItemData[item.ItemClass].CanUse && Item_CanUse(item.ItemClass, item.ItemIndex) && NovaInventory_HasMagic(item.ItemClass);
+}
+
+// The amounts are those of Inventory_UseItem
+function NovaInventory_HasMagic(item_class) {
+    var needs = 0;
+    switch (item_class) {
+        case ItemClass.Ring: needs = 8; break;
+        case ItemClass.Cape: needs = 1; break;
+        case ItemClass.Medallion: needs = MAGICAMOUNT_QUARTER; break;
+        default: return true;
+    }
+    var used = MagicUse(needs);
+    global.Inventory.ItemData[ItemClass.Magic].Amount += used;
+    return used > 0;
+}
+
 // What can be done with the chosen thing, as the list of actions has it. Over the HD-2D picture its text is always there, so that needs none
 function NovaInventory_Actions() {
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) return [false, false, false, false];
-    var data = global.ItemData[item.ItemClass];
-    return [data.CanEquip, data.CanUse && Item_CanUse(item.ItemClass, item.ItemIndex),
-        (data.CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaHD_On()];
+    return [NovaInventory_CanEquip(), NovaInventory_CanUse(),
+        (global.ItemData[item.ItemClass].CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaHD_On()];
 }
 
 function NovaInventory_CanAct() {
     var actions = NovaInventory_Actions();
     return actions[0] || actions[1] || actions[2] || actions[3];
 }
+
+// What can be used up or dropped has a word before that, so that whoever presses the button twice loses nothing. If it is not "Equip", it only tells
+// how the thing is
+function NovaInventory_FirstAction(actions) {
+    if (actions[0] || !(actions[1] || actions[2])) return "Equip";
+    return NovaInventory_IsInHand() ? "Equipped" : "Keep";
+}
+
+// Whether this entry of the open list does nothing but close it
+function NovaInventory_OnlyTells(index) { return index == 0 && MenuItemGrid[# 0, 0] != "Equip"; }
 
 function NovaInventory_OpenMenu() {
     var item = NovaInventory_Selected();
@@ -172,6 +212,8 @@ function NovaInventory_OpenMenu() {
     if (!NovaInventory_CanAct()) return;
     var actions = NovaInventory_Actions();
     for (var i = 0; i < MenuItems; i++) MenuItemGrid[# 1, i] = actions[i];
+    MenuItemGrid[# 0, 0] = NovaInventory_FirstAction(actions);
+    if (NovaInventory_OnlyTells(0)) MenuItemGrid[# 1, 0] = true;
     MenuSelectionIndex = 0;
     while (!MenuItemGrid[# 1, MenuSelectionIndex]) MenuSelectionIndex++;
     MenuEnable = true;
@@ -183,6 +225,20 @@ function NovaInventory_Equip() {
     audio_play_sound(Sound_TextDone, 1, false);
 }
 
+// What Link gets goes onto the item button by itself as long as nothing is there. A coupon does nothing with that button, but the next shop would take it
+function NovaInventory_FillHand(slot) {
+    var item_class = global.Inventory.Bags[slot[0]].Slots[slot[1]].ItemClass;
+    if (Inventory_NoItemIsEquiped && item_class != -1 && item_class != ItemClass.Coupon && global.ItemData[item_class].CanEquip) global.Inventory.SlotEquiped = [slot[0], slot[1]];
+}
+
+// Why a thing that he has just got lies behind him: for two seconds the same words as when he stands on one that does not fit. A function of oLink
+function NovaInventory_TellNoRoom(item_class) {
+    if (!instance_exists(InventoryFullInst)) InventoryFullInst = instance_create_layer(0, 0, "System", oInventoryFull);
+    InventoryFullInst.Stays = 120;
+    InventoryFullInst.MaxedOut = (item_class == ItemClass.Bombs || item_class == ItemClass.Arrows)
+        && global.Inventory.ItemData[item_class].Amount[0] >= Inventory_MaxAmount(item_class);
+}
+
 function NovaInventory_Act() {
     var cell = Cells[Cell];
     var item = NovaInventory_Selected();
@@ -191,7 +247,7 @@ function NovaInventory_Act() {
 
     switch (MenuSelectionIndex) {
 
-        case 0: NovaInventory_Equip(); break;
+        case 0: if (NovaInventory_CanEquip()) NovaInventory_Equip(); break;
 
         case 1:
             if (!Inventory_UseItem(cell, true)) {
@@ -212,7 +268,7 @@ function NovaInventory_Act() {
                     global.Inventory.Bags[InventoryBag.Main].Status = InventoryBagStatus.Closing;
                     break;
                 case ItemClass.Ring: // mostly used several times in a row
-                    MenuEnable = Item_CanUse(item_class, item.ItemIndex);
+                    MenuEnable = NovaInventory_CanUse();
                     break;
             }
             break;
@@ -290,10 +346,7 @@ function NovaInventory_Step() {
         NovaInventory_Refresh();
     }
     if (confirm) NovaInventory_OpenMenu();
-    else if (NovaPage_Pressed("item")) {
-        var item = NovaInventory_Selected();
-        if (item.ItemClass != -1 && global.ItemData[item.ItemClass].CanEquip) NovaInventory_Equip();
-    }
+    else if (NovaPage_Pressed("item") && NovaInventory_CanEquip()) NovaInventory_Equip();
 }
 
 // Opens and closes the window, once per step
@@ -343,6 +396,7 @@ function NovaInventory_Draw() {
         draw_sprite(sInventory_Slot, 0, px, py);
         if (bag == InventoryBag.Bombs) NovaInventory_DrawItem(InventoryBag.Main, InventoryBag.Bombs, px, py);
         else NovaInventory_DrawItem(bag, slot, px, py);
+        if (alpha >= 1) NovaTap_Thing(Page, i, NovaTap_InRoom(px - 2, py - 2, 24, 24));
         if (i == Cell) draw_sprite_stretched(sInventory_Selection, 0, px, py, 20, 20);
         if (bag == equiped[0] && slot == equiped[1]) {
             draw_set_color(c_yellow);
@@ -357,16 +411,23 @@ function NovaInventory_Draw() {
     draw_text(center, Y + 78, item.ItemClass == -1 ? "EMPTY" : string_upper(Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
 
     if (MenuEnable) {
-        var menu_x = X + floor((W - MenuStrW) / 2);
+        var gap = string_width("   ");
+        var wide = -gap;
+        for (var i = 0; i < MenuItems; i++) wide += string_width(string_upper(MenuItemGrid[# 0, i])) + gap;
+        var menu_x = X + floor((W - wide) / 2);
         draw_set_halign(fa_left);
         for (var i = 0; i < MenuItems; i++) {
+            var label = string_upper(MenuItemGrid[# 0, i]);
+            var width = string_width(label);
             draw_set_color(MenuItemGrid[# 1, i] ? c_white : c_dkgray);
-            draw_text(menu_x + MenuItemPos[i], Y + 93, MenuItemGrid[# 0, i]);
+            draw_text(menu_x, Y + 93, label);
+            draw_set_color(c_white);
+            if (i == MenuSelectionIndex) draw_sprite_stretched(sInventory_Selection, 0, menu_x - 2, Y + 90, width + 3, 12);
+            NovaTap_Action(i, NovaTap_InRoom(menu_x - 4, Y + 86, width + 8, 20));
+            menu_x += width + gap;
         }
-        draw_set_color(c_white);
-        draw_sprite_stretched(sInventory_Selection, 0, menu_x + MenuItemPos[MenuSelectionIndex] - 2, Y + 90, MenuItemW[MenuSelectionIndex] + 3, 12);
         draw_set_halign(fa_center);
-    } else if (Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1]) draw_text(center, Y + 93, "EQUIPPED");
+    } else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, "EQUIPPED");
 
     if (global.Cursed) {
         draw_text(center, Y + H + 5, "CURSED: " + string_upper(string_replace(global.CurseEffectStr, "\\", " ")));
@@ -395,7 +456,7 @@ function NovaInventory_ShowsHUD() {
 }
 
 function NovaInventory_Action() {
-    if (MenuEnable) return MenuItemGrid[# 0, MenuSelectionIndex];
+    if (MenuEnable) return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : string_upper(MenuItemGrid[# 0, MenuSelectionIndex]);
     var item_class = NovaInventory_Selected().ItemClass;
     if (item_class == -1) return "";
     return NovaInventory_PageOf(item_class) != -1 ? "OPEN" : "ACTIONS";
@@ -424,10 +485,9 @@ function NovaInventory_Pager(layout) {
 
 function NovaInventory_Footer(layout) {
     var info = NovaInventory_Info();
-    var item_class = NovaInventory_Selected().ItemClass;
     var action = info ? "MORE" : NovaInventory_Action();
     var prompts = [
-        {binding: NovaPage_Binding("item"), label: "EQUIP", visible: !info && !MenuEnable && item_class != -1 && global.ItemData[item_class].CanEquip},
+        {binding: NovaPage_Binding("item"), label: "EQUIP", visible: !info && !MenuEnable && NovaInventory_CanEquip()},
         {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: "ACTIONS", visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
         {binding: NovaBinding(NovaVerb_Back), label: "CLOSE", visible: true}
     ];
@@ -447,9 +507,14 @@ function NovaInventory_Prompts(layout) {
         for (var i = 0; i < array_length(pager); i++) {
             var prompt = pager[i];
             NovaPromptDraw(prompt.binding, "", prompt.x, prompt.y, prompt.scale, prompt.scale, prompt.size);
+            NovaTap_FlatHint(prompt);
         }
     }
     var prompts = NovaInventory_Footer(layout);
-    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
+    for (var i = 0; i < array_length(prompts); i++) {
+        if (!prompts[i].visible) continue;
+        NovaHintDraw(prompts[i]);
+        NovaTap_FlatHint(prompts[i]);
+    }
     draw_set_alpha(1);
 }

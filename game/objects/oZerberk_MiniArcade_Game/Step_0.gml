@@ -1,7 +1,7 @@
 switch(State){
 
 	case MiniArcadeState.Title:
-		if(input_check_pressed("inventory")){
+		if(input_check_pressed("inventory") || input_check_pressed(NovaVerb_Confirm)){
 			State = MiniArcadeState.Start;
 			ShowLevel = true;
 			ShowScore = true;
@@ -22,7 +22,7 @@ switch(State){
 		break;
 
 	case MiniArcadeState.GameOver:
-		if(input_check_pressed("inventory") || input_check_pressed("sword")){
+		if(input_check_pressed("inventory") || input_check_pressed(NovaVerb_Confirm)){
 			State = MiniArcadeState.Title;
 		}
 		break;

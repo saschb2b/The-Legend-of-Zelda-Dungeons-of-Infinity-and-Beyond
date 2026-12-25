@@ -41,6 +41,8 @@ if(Status == ChessStatus.Playing && global.Chess_Player == Player.Human){
 		draw_sprite_stretched(sChess_Selected, 0, x + 4 + (piece_selected[0] * 16), y + 4 + ((7 - piece_selected[1]) * 16), 16, 16);
 	}
 
+	for(var i = 0; i < 8; i++) NovaTap_Squares(i, NovaTap_InRoom(x + 4, y + 4 + (i * 16), 128, 16));
+
 }
 
 

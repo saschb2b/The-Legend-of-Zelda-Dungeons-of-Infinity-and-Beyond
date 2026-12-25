@@ -28,6 +28,7 @@ function NovaMenuPlace_Step(waits) {
     if (PlaceIsThere) {
         PlaceSeen++;
         if (PlaceSeen == 1) NovaTitleRain_Begin(60);
+        NovaFireworks_Listen((PlaceFrom ?? 700) + PlaceTime);
     } else if (PlaceSeen > 0) {
         PlaceSeen = 0;
         PlaceDark = 1;

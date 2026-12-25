@@ -282,6 +282,7 @@ void main()
     // A wider beam must spread the same energy, including on smaller displays.
     vec3 color = Tri(pos) * sqrt(-hardScan / 6.0) + Bloom(pos) * bloomAmount;
     // Physical output pixels keep phosphors stationary while the camera moves.
-    color *= Mask(gl_FragCoord.xy * 1.000001);
+    vec2 pixel = gl_FragCoord.xy;  // in its own precision, or many chips would count in 16 bits
+    color *= Mask(pixel * 1.000001);
     gl_FragColor = vec4(ToSrgb(max(color, vec3(0.0))), 1.0);
 }

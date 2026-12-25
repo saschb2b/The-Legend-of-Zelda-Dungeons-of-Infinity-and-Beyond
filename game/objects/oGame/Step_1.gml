@@ -56,8 +56,10 @@ if(NormalLinkState){// && !global.FinalBoss){
 
 
 
+var ControllerLost = NovaLost_Step(NormalLinkState);
+
 if(NormalLinkState){
-	if(input_check_pressed("menu_access") || global.AltTab){
+	if(input_check_pressed("menu_access") || global.AltTab || ControllerLost){
 		if(!instance_exists(oDialogueBox) && !instance_exists(oInventory) && !instance_exists(oMap) && oCamera.RoomTransition == NONE){
 			if(!instance_exists(oMenu_Game)){
 				global.MenuInst = instance_create_layer(0, 0, layer, oMenu_Game);

@@ -5,6 +5,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
+    else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
     else if (shown || row == "full_screen") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
 }

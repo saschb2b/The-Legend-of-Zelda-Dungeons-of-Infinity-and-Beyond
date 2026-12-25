@@ -7,7 +7,7 @@ actionMoveRight = false;
 if(!actionJumping){
 	if(input_check("left")) actionMoveLeft = true;
 	if(input_check("right")) actionMoveRight = true;
-	if(input_check_pressed("sword")){
+	if(NovaArcade_Acts()){
 		actionJumping = true;
 		vy = -1.5;
 		audio_play_sound(Pitfall_Sound_Jump, 1, false);

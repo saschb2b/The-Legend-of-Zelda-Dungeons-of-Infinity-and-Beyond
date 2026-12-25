@@ -34,7 +34,11 @@ if(NovaBackPressed()){
 
 if(input_check_pressed("menu_input")){
 
-	switch(SelectorPos){
+	switch(Trouble == "" ? SelectorPos : SelectorPos - 1){
+
+		case -1:
+			NovaSaved_TryAgain();
+			break;
 
 		case 0:
 			audio_play_sound(Sound_TextDone, 1, false);

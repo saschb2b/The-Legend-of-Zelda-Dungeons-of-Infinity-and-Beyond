@@ -144,7 +144,9 @@ function NovaItems_DrawCells(page, alpha, passed) {
     var cells = NovaInventory_CellsOf(page);
     for (var i = 0; i < array_length(cells); i++) {
         NovaItems_DrawCell(page, i, cells[i], alpha, passed);
-        NovaTap_Thing(page, i);
+        if (page == Leaving && page != Shown) continue;
+        var place = NovaItems_Place(page, i);
+        NovaTap_Thing(page, i, NovaTap_At(place.x - 2, place.y - 2, place.size + 4, place.size + 4));
     }
     if (page != NovaInventoryPage.Items) return;
     for (var i = array_length(cells); i < 10; i++) {
@@ -231,11 +233,11 @@ function NovaItems_DrawCarried(passed) {
     else NovaUI_Text(345, 127.5, string(items[ItemClass.Key].Amount), 0.9, items[ItemClass.Key].Amount > 0 ? NovaCream : NovaQuiet);
 }
 
-function NovaItems_Button(index) { return {x: 193 + index * 57, y: 163, width: 53, height: 18}; }
-
-function NovaItems_InHand() {
-    var equiped = global.Inventory.SlotEquiped;
-    return Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1];
+// Those that this thing has, one beside the other up to the right end
+function NovaItems_Button(index) {
+    var behind = 0;
+    for (var i = index + 1; i < 3; i++) if (MenuItemGrid[# 1, i]) behind++;
+    return {x: 307 - behind * 57, y: 163, width: 53, height: 18};
 }
 
 // What a curse does has the last line there, and the others stand closer then
@@ -252,19 +254,20 @@ function NovaItems_DrawChosen() {
 
     var part = NovaUI_Move(Buttons, MenuEnable, 5);
     if (part > 0) {
-        var labels = ["Equip", "Use", "Drop"];
         for (var i = 0; i < 3; i++) {
+            if (!MenuItemGrid[# 1, i]) continue;
             var place = NovaItems_Button(i);
-            NovaUI_Button(place.x, place.y, place.width, place.height, labels[i], MenuEnable && i == MenuSelectionIndex, 0.95, part * (MenuItemGrid[# 1, i] ? 1 : 0.35));
-            NovaTap_Action(i, place);
+            var label = MenuItemGrid[# 0, i];
+            if (NovaInventory_OnlyTells(i)) NovaUI_Text(place.x + place.width / 2, 164.9, label, 0.95, NovaGold, 0.5, part);
+            else NovaUI_Button(place.x, place.y, place.width, place.height, label, MenuEnable && i == MenuSelectionIndex, 0.95, part);
+            NovaTap_Action(i, NovaTap_At(place.x - 2, place.y - 4, place.width + 4, place.height + 8));
         }
         if (MenuEnable) {
             var chosen = NovaItems_Button(MenuSelectionIndex);
             NovaUI_Cursor(ButtonLight, chosen.x, chosen.y, chosen.width, chosen.height, part);
         }
     }
-    if (part >= 1) return;
-    if (NovaItems_InHand()) NovaHint_DrawAlone({binding: NovaBinding("item"), label: "Equipped"}, 363, 171, NovaGold, 1 - part);
+    if (part < 1 && NovaInventory_IsInHand()) NovaUI_Text(361, 164.9, "Equipped", 0.95, NovaGold, 1, 1 - part);
 }
 
 function NovaItems_DrawHeading() {
@@ -291,9 +294,10 @@ function NovaItems_DrawCurse() {
 function NovaItems_DrawHints() {
     var item_class = NovaInventory_Selected().ItemClass;
     var prompts = [];
-    if (MenuEnable) array_push(prompts, NovaHint_Select(["Equip", "Use", "Drop"][MenuSelectionIndex], "Equip"));
-    else {
-        if (item_class != -1 && global.ItemData[item_class].CanEquip && !NovaItems_InHand()) array_push(prompts, NovaHint_Item("Equip"));
+    if (MenuEnable) {
+        if (!NovaInventory_OnlyTells(MenuSelectionIndex)) array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], "Equip"));
+    } else {
+        if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item("Equip"));
         if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select("Open", "Actions"));
         else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select("Actions"));
     }

@@ -345,6 +345,7 @@ function User_Save(){
 	}
 
 	buffer_delete(Buffer);
+	NovaSaved_Note();
 	NovaVista_Note();
 	NovaKnown_Keep();
 

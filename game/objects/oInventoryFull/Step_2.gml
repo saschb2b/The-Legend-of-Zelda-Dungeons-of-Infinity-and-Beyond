@@ -5,6 +5,8 @@ H = H_Min;
 CanConsume = false;
 CanPickup = false;
 
+if(Stays > 0 && !global.Paused) Stays--;
+
 
 if(!instance_exists(ItemInst)) exit;
 

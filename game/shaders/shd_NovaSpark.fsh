@@ -1,4 +1,5 @@
 // A point of light with four fine rays, added to what is there. It needs a whole picture for its corners, whatever picture that is.
+// With HDR its middle is brighter than white.
 varying vec2 v_Place;
 varying vec4 v_Colour;
 
