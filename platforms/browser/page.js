@@ -14,8 +14,24 @@ const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => sta
 // The new engine does not run on a Switch yet, so the page that makes its download has stayed (platforms/site.py).
 if (asked.get('download') === 'switch' && !location.pathname.endsWith('/switch.html')) location.replace('switch.html' + location.search);
 
-/** Something that the player can do something about, in words for them. */
-class Problem extends Error {}
+/** Something that the player can do something about, in words for them and in one word for the statistics. */
+class Problem extends Error {
+  constructor(message, word) {
+    super(message);
+    this.word = word;
+  }
+}
+
+// How far a visitor gets, for statistics.js: each start ends with the open game or with a word for what went wrong. From then on the game
+// itself asks whether it may tell anything (docs/STATISTICS.md).
+let began;
+function step(name, data) {
+  if (name === 'play-start') began = performance.now();
+  else if (began === undefined) return;
+  else data = {seconds: (performance.now() - began) / 1000, ...data};
+  window.tellUmami?.(name, data);
+  if (name === 'play-open' || name === 'play-failed') began = undefined;
+}
 
 function show(text, part = null) {
   $('status').textContent = text;
@@ -71,7 +87,7 @@ async function load(half, progress) {
     } catch (error) {
       if (error instanceof Problem) throw error;
       failures = half.have > before ? 1 : failures + 1;
-      if (failures > 3) throw new Problem('The connection broke off. Check your network and try again.');
+      if (failures > 3) throw new Problem('The connection broke off. Check your network and try again.', 'network');
       await new Promise(resolve => setTimeout(resolve, 1000 * failures));
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
       if (before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
@@ -84,7 +100,7 @@ async function read(half, progress) {
   try {
     const headers = half.have ? {Range: `bytes=${half.have}-`} : {};
     const response = await fetch(half.address, {credentials: 'omit', signal: stop.signal, headers});
-    if (!response.ok) throw new Problem('PortMaster does not answer. Please try again later.');
+    if (!response.ok) throw new Problem('PortMaster does not answer. Please try again later.', 'server');
     if (response.status !== 206) half.chunks = [], half.have = 0;
     const reader = response.body.getReader();
     while (half.have < half.size) {
@@ -111,7 +127,7 @@ async function download() {
   for (const [name, [, , sha256]] of Object.entries(ORIGINAL.files)) {
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await files[name].arrayBuffer()));
     if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== sha256) {
-      throw new Problem('What arrived is not the game we know. Please try again.');
+      throw new Problem('What arrived is not the game we know. Please try again.', 'original');
     }
   }
   return files;
@@ -154,14 +170,15 @@ const program = new Promise((resolve, reject) => {
   };
   const script = document.createElement('script');
   script.src = ours('beyond.js');
-  script.onerror = () => reject(new Problem(MISSING));
+  script.onerror = () => reject(new Problem(MISSING, 'program'));
   document.head.append(script);
 });
-const pack = fetch(ours('beyond.pack')).then(answer => answer.ok ? answer.arrayBuffer() : Promise.reject()).catch(() => { throw new Problem(MISSING); });
+const pack = fetch(ours('beyond.pack')).then(answer => answer.ok ? answer.arrayBuffer() : Promise.reject()).catch(() => { throw new Problem(MISSING, 'program'); });
 for (const part of [program, pack]) part.catch(() => {});  // play() tells the player
 
 /** The program calls this when the first pictures of the game are on the screen. */
 function opened() {
+  step('play-open');
   document.body.classList.remove('opening');
 }
 
@@ -169,6 +186,7 @@ function finished(code) {
   if (!document.body.classList.contains('playing')) return;
   // The player has left the game. An installed app would begin it again.
   if (!code && !asked.has('option')) return location.replace(location.pathname + '?left');
+  if (code) step('play-failed', {what: 'stopped'});
   document.body.classList.remove('playing', 'opening');
   $('said').hidden = !asked.has('option');
   $('said').textContent = lines.join('\n');
@@ -182,13 +200,15 @@ addEventListener('beforeunload', event => event.stopImmediatePropagation(), true
 async function play() {
   $('start').hidden = true;
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
+  let files = await kept.catch(() => null);
+  step('play-start', {kept: !!files, app: installed});
   try {
     if (!document.createElement('canvas').getContext('webgl')) {
-      throw new Problem('This browser has no WebGL, which draws the game. Allow it in the settings or take another browser.');
+      throw new Problem('This browser has no WebGL, which draws the game. Allow it in the settings or take another browser.', 'webgl');
     }
-    let files = await kept.catch(() => null);
     if (!files) {
       files = await download();
+      step('play-loaded');
       store(games => games.put(files, 'files')).then(() => beta || store(games => games.delete('original'))).catch(() => {});
     }
     show('Opening the dungeon…');
@@ -209,7 +229,9 @@ async function play() {
   } catch (error) {
     console.error(error);
     fullScreen(false);
-    if (error.name === 'NotReadableError' || error.name === 'NotFoundError') {
+    const lost = error.name === 'NotReadableError' || error.name === 'NotFoundError';
+    step('play-failed', {what: error.word || (lost ? 'storage' : 'other')});
+    if (lost) {
       // The browser has lost what it kept.
       kept = Promise.resolve(null);
       store(games => beta ? games.delete('files') : games.clear()).catch(() => {});

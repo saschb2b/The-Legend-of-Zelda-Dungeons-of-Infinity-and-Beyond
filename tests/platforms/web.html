@@ -30,6 +30,8 @@ class Visit {
   get(id) { return this.window.document.getElementById(id); }
   get status() { return this.get('status').textContent; }
   get body() { return this.window.document.body.classList; }
+  /** What Umami was told: that the page was seen, how far the start came, and what is known beside it. */
+  get told() { return this.window.umami.told.map(([name = 'seen', data = {}]) => [name, data.what, data.kept && 'kept', data.app && 'app'].filter(Boolean).join(' ')); }
   shows(id) { return this.window.getComputedStyle(this.get(id)).display !== 'none'; }
   async start() { this.get('start').click(); await until(() => this.window.started, 'the start of the program'); }
   close() { this.frame.remove(); }
@@ -84,6 +86,8 @@ const tests = {
     await until(() => visit.window.getComputedStyle(visit.window.document.querySelector('main')).visibility === 'hidden', 'the game alone');
     await isKept();
     equal(Object.keys(await database(games => games.get('files'))), Object.keys(await server('files')), 'the files that the browser keeps');
+    visit.window.Module.onExit(1);
+    equal(visit.told, ['seen', 'play-start', 'play-loaded', 'play-open'], 'what Umami was told');
     visit.close();
   },
   async 'the second visit loads nothing'() {
@@ -92,6 +96,7 @@ const tests = {
     await visit.start();
     await sameGame(visit);
     equal(await server('requests'), [], 'requests to PortMaster');
+    equal(visit.told, ['seen', 'play-start kept'], 'what Umami was told');
     visit.close();
   },
   async 'an address for the home screen starts by itself'() {
@@ -140,6 +145,7 @@ const tests = {
     await server('fault/none');
     await visit.start();
     await sameGame(visit);
+    equal(visit.told, ['seen', 'play-start', 'play-failed server', 'play-start', 'play-loaded'], 'what Umami was told');
     visit.close();
   },
   async 'a browser that cannot draw the game says so and loads nothing'() {
@@ -149,6 +155,7 @@ const tests = {
     visit.get('start').click();
     await until(() => visit.status.startsWith('This browser has no WebGL'), 'the message');
     equal([visit.shows('start'), await server('requests')], [true, []], 'button and requests to PortMaster');
+    equal(visit.told.at(-1), 'play-failed webgl', 'what Umami was told');
     visit.close();
   },
   async 'something else than the game is not started'() {
@@ -157,6 +164,7 @@ const tests = {
     visit.get('start').click();
     await until(() => visit.status.startsWith('What arrived is not the game'), 'the message');
     equal([await database(games => games.get('files')) ?? null, visit.window.started ?? null], [null, null], 'nothing kept, nothing started');
+    equal(visit.told.at(-1), 'play-failed original', 'what Umami was told');
     await server('fault/none');
     await visit.start();
     await sameGame(visit);
@@ -209,6 +217,7 @@ const tests = {
     visit.window.Module.printErr('no WebGL');
     visit.window.Module.onExit(1);
     equal([visit.status, visit.shows('canvas')], ['The game had to stop. Reload the page to start it again. no WebGL', false], 'the page');
+    equal(visit.told.at(-1), 'play-failed stopped', 'what Umami was told');
     visit.close();
   },
   async 'the page and the program are there without a network'() {

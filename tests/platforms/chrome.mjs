@@ -16,7 +16,8 @@ export async function openChrome([width, height, density], original, out) {
   const profile = mkdtempSync(join(tmpdir(), 'beyond-'));
   const angle = process.env.ANGLE || 'gl-egl';
   const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', 'about:blank'],
+    '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+    '--host-resolver-rules=MAP umami.saschb2b.com ~NOTFOUND', 'about:blank'],  // nothing from here may get into the statistics
     {stdio: ['ignore', 'ignore', 'pipe']});
   atEnd(() => {
     chrome.kill('SIGKILL');
