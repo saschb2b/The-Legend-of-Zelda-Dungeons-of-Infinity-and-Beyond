@@ -301,7 +301,7 @@ def android(version, program=None, out=DIST, trial=False):
     in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version), *['trial'] * trial)
     out.mkdir(parents=True, exist_ok=True)
     if not trial:
-        return finished((app / 'app.apk').replace(out / 'doi-beyond-installer-unsigned.apk'))
+        return finished((app / 'app.apk').replace(out / f'{NAME}-Android-unsigned.apk'))
     if not KEY.exists():
         in_container('android', KEY.parent, 'keytool', '-genkeypair', '-keystore', f'/out/{KEY.name}', '-storepass', 'android', '-alias', 'trial',
                      '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', f'CN={TRIAL}')
