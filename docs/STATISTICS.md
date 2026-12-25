@@ -1,10 +1,17 @@
 # Statistics: what we count, and what for
 
-A number is counted because it answers a question on which somebody acts. Everything goes to the owner's own [Umami](https://umami.is), `umami.saschb2b.com`. It sets no cookies and keeps no address: address and system become one number that changes every month, and that number is all that holds the events of one visitor together.
+A number is counted because it answers a question on which somebody acts. Everything goes to the owner's own [Umami](https://umami.is), `umami.saschb2b.com`.
 
 | Website in Umami | ID | Host in the reports |
 | --- | --- | --- |
 | The page on GitHub | `a6d39055-3396-4ebc-8686-1779db6378f3` | `saschb2b.github.io` |
+| The game | `dc9e84a7-e431-499d-b892-8a64882aa8dd` | `dungeons-of-infinity-and-beyond.saschb2b.com`, a name that leads nowhere |
+
+## What Umami knows of a visitor
+
+- **From the address (IP):** country, region and city. Then it forgets the address, and the server in front of it keeps no log with addresses either.
+- **From what every browser says:** its name, the system, whether that is a computer or a phone, the size of the screen, the language, and which page led to ours.
+- **What holds the events of one visitor together** is a number that it makes of address, system and month. The next month brings another one. There are no cookies and no ID of ours.
 
 ## The website
 
@@ -33,3 +40,104 @@ Every page has two scripts for this. [statistics.js](../web/statistics.js) comes
 **In Umami:** *Funnel* with `go-play`, the path of `/play/`, `play-start` and `play-open` shows where people get lost. *Events*, tab *Properties*, shows `platform` of `download`, `to` of `outbound` and `what` of `play-failed`. *Overview* has where they come from. The filter `tag` compares two versions.
 
 **To try it:** `python3 -m unittest tests.host.test_website` clicks through the home page in Chrome, with a stand-in for Umami. Nothing is sent from `localhost`.
+
+## The game
+
+It answers these questions. An event that belongs to none of them is not sent.
+
+1. Where does it run well, and where not?
+2. Where does it end badly?
+3. Does everybody get in, and do updates arrive?
+4. How far do people get, and what stops them?
+5. Do they come back?
+6. What do they play with?
+7. What do they see besides the floors?
+8. Which languages do they speak?
+
+### The question before all of it
+
+The game asks once, after the first press on the title and before the first menu: *May the game send anonymous statistics?* "No" is chosen, B and Escape mean No, and before a Yes nothing is sent. The page shows everything that is sent, in words. `Options > Game > Statistics` opens it again and changes the answer, which lies in `options.ini`, `Send` under `[Statistics]`: 1 for yes, 0 for no. Anything else means that nobody has answered.
+
+The page and its words are in `game/scripts/NovaStatistics.gml`. Whoever changes the table below changes them, too.
+
+### What is never sent
+
+Names, accounts, an ID of the player, of the installation or of the device, anything that somebody has typed, files and their paths, saves, the log, the model of the device, serial numbers and the versions of system and driver. No number holds the starts of one player together. Whoever plays again is only known by what the game itself says: "last played 2 to 7 days ago".
+
+### Every event
+
+An event comes from a place. Umami shows it as the path of a page, and coming there is a view:
+
+| Path | Where |
+| --- | --- |
+| `/title` | The title and the menu |
+| `/floor/00-forest` to `/floor/13-agahnim` | The floors, in their order: `forest`, `castle`, `basement`, `prison`, `catacombs`, `sewers`, `village`, `lanmola`, `ruins`, `temple`, `mines`, `moldorm`, `fortress`, `agahnim` |
+| `/tent` | A Save Tent |
+| `/village/arcade`, `store`, `pub`, `library`, `elder`, `old-lady`, `house`; `/mines/store`, `house` | The houses. `house` is every one without a name |
+
+Behind it stands how the game is shown: `?view=flat`, `low`, `medium`, `high` or `best`. With everything goes:
+
+| Field in Umami | What it is here | For example |
+| --- | --- | --- |
+| Browser | The graphics chip | `Mali-G31` |
+| OS | The system, without its version | `ROCKNIX`, `Windows`, `Chrome on Android` |
+| Device | `handheld`, `computer`, `phone`, `console` or `browser` | |
+| Screen, language, tag | The size of the picture, the language of the system, the version of the game | `640x480`, `en`, `3.0.0-beta.2` |
+| Title | Chip and system once more, together | `Mali-G31, ROCKNIX` |
+
+What happens there has a name:
+
+| Event | When | What it says | Question |
+| --- | --- | --- | --- |
+| `start` | The first menu is open, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `seconds` until the first picture. `control`: `keys`, `touch`, `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10 | 1, 5, 6 |
+| `pace` | A place is left after 5 seconds or more | `fps`, how many pictures a second there were, `lowest`, how many in its slowest stretch. `longest`, how long one picture stood still, `loading`, how long the first one took, both in milliseconds. `minutes`. `by`, what took longest if it was 100 ms or more, [as in the log](../engine/docs/PLATFORMS.md#what-a-device-says) | 1 |
+| `cut` | The start before has not ended by itself: somebody ended it from outside, or the battery did | `minutes` since it began. The place, the quality and the version are those of that start, and its `pace` comes before it | 2 |
+| `crash` | The same, and its log says that the program has crashed | `minutes` | 2 |
+| `install` | The original has arrived at the first start, or the player has given up | `from`: `network` or `file`. `seconds`. `arrived`. `problem`: `none`, `network`, `server`, `missing`, `certificate`, `broken-off`, `no-way` (nothing on this device can load), `space`, `writing`, `wrong-file`, `busy` | 3 |
+| `update` | A new version was loaded, or not | `to`, the version. `problem`: `none`, one of those above, `start` (it does not start on this device) or `other` | 3 |
+| `adventure` | A new one begins in the menu. Who begins again at once does it with the same choice, so that only `leave` tells it | `hero`. `bonus`: `none`, `rupees`, `slot`, `heart`, `shield`, `rod`, `orbs`, `antidote`. `challenges`: `hero`, `second`, `master` or `own`. `level`, the sum of them | 4 |
+| `death` | An adventure is over | `by`, who or what took the last heart: a word for an enemy, or `spikes`, `spike-block`, `bomb`, `fall`, `curse`. `minutes` that the adventure had. `hearts` that there was room for. `bosses` that were beaten | 4 |
+| `boss` | A fight is over | `name`: `armos`, `lanmola`, `moldorm`, `agahnim`. `won`. `seconds`. `hearts` that were left | 4 |
+| `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Assist were on | 4 |
+| `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
+| `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
+| `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent | 5 |
+| `shop` | A room with a shop is left | `bought`, how many things | 7 |
+| `game` | A machine that somebody has played is left | `game`: `claw`, `poker`, `mothula`, `pitfall`, `zerberk`. `result`: `won`, `lost`, `even`, or `played` where there is nothing to win | 7 |
+
+Umami lists every value that it has got, so numbers come in steps: seconds as 1, 2, 3, 5, 10, 20, 30, 60, 120, 300, 600, minutes as 1, 2, 3, 5, 10, 20, 30, 60, 120, 300, pictures a second as 5, 10, 15, 20, 25, 30, 40, 50, 60, milliseconds as 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000.
+
+The scripts tell what only they know (`game/scripts/NovaTell.gml`), the program the five rows after `start` (`engine/app/statistics.cpp`). A host test compares both with this table.
+
+### How it is sent
+
+- **Nobody waits for it.** Most systems have to start a program for a message (`curl` or `wget` on handhelds). That happens while a page lies over the game or the title is open, with everything at once that has collected, at most every 20 seconds. The last message goes when the game is closed.
+- **Without a network** the last 60 events wait in `statistics.txt` beside the options, with their time, and go at a later start. After three tries that fail, this start leaves it at that. A No deletes the file. A browser keeps nothing.
+- **Many handhelds end a game without telling it.** So the file always holds how the place ran until now and that the program came to its end there. If it ends by itself, both are taken out again. If not, the next start sends them, and `cut` becomes `crash` if the log of the start before has the line for it.
+- **Before anybody has answered**, only `install` is kept, because it may be the reason why nobody can be asked.
+- **One start is one visit:** Umami gives a word back that all further messages carry.
+- **Who is not counted:** every start with a folder of the game in the command, every one with an option for tests, builds of our own (version `dev`), and in the browser every page that is not on `saschb2b.github.io`. They do not even ask. `DO_NOT_TRACK=1` in the environment does the same for a player.
+
+### What to look at in Umami
+
+*Browser*, *OS*, *Device*, *Pages* and *Languages* count views alone. As filters they reach the events, too, and a filter is how one compares two chips or two versions (*Tag*).
+
+| Question | Where |
+| --- | --- |
+| 1 Does it run well? | *Events > Properties*, `pace`, `fps` and `longest`. Filter: Browser is `Mali-G31`, Path begins with `/floor/06`. `by` says what to repair |
+| 2 Does it end badly? | *Events*: `crash` and `cut` against `start`, filtered by Tag. *Properties* `minutes`. The path says where |
+| 3 Does everybody get in? | *Properties*, `install`, `problem`, filtered by OS. `update`, `problem` |
+| 4 How far do they get? | *Funnel* over the paths `/floor/00-forest`, `/floor/01-castle`, `/floor/03-prison`, `/floor/06-village`, `/floor/07-lanmola`, `/floor/11-moldorm`, `/floor/13-agahnim` and the event `victory`, with a window of a day. *Properties*, `death`, `by`, filtered by the path of a floor. `boss`, `won`, filtered by the same |
+| 5 Do they come back? | *Properties*, `start`, `days` and `adventures`. `tent`, `to` against `continue` |
+| 6 What do they play with? | *Properties*, `start`, `control`, `picture`, `blur`, `vibration` |
+| 7 What do they see? | *Pages*, `/village/`. *Properties*, `game` and `shop` |
+| 8 Which languages? | *Languages* |
+
+An adventure can take more than one evening, and each of them is a visit. A funnel sees only what lies in one visit, so it shows where people stop for the day. `death` and `leave` show where an adventure ends.
+
+### To try it
+
+- `engine/tools/tour.py statistics --pictures` goes through the page that asks. `statistics-told` and `statistics-rest` play an adventure with a death, a tent and the way back, machines, a shop and two bosses, and compare all that a stand-in for Umami gets with a list.
+- `BEYOND_STATISTICS=http://127.0.0.1:PORT/answer` lets any start ask, and send to that address, also one with a folder and options for tests. `engine/tests/bad_server.py` is such a server.
+- `build/test_app_statistics` asks what decides, without a network and a clock.
+- **Never try it with the real Umami.** What has to be tried there has the name `check` and the path `/check`. Umami takes a program for a robot when words like `check` or `server` stand in its `User-Agent`, answers without `cache` then, and forgets the event.

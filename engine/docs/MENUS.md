@@ -7,11 +7,16 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaMenuUI` | What all pages share: places, headings, help, hints, questions, the light around what is chosen, one page fading into the next |
 | `NovaMenuTouch` | Fits a page between the buttons of a touch screen |
 | `NovaPageButton` | Which buttons a page has besides Confirm and Back, whatever the player has changed |
+| `NovaTap` | A finger on a page, or a click: it chooses and takes what lies there, and a hint does what its button does |
 | `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure |
 | `NovaMenuLeave` | The way from the main menu into the game |
-| `NovaOptions`, `NovaOptionPictures`, `NovaRemap`, `NovaPad` | The options, the pictures beside them, changing buttons, the drawing of the pad and the keyboard |
+| `NovaOptions`, `NovaOptionPictures`, `NovaRemap` | The options, the pictures beside them, changing buttons |
+| `NovaPad`, `NovaPadShapes`, `NovaPen` | The drawing of the keyboard and of the controller in the player's hands, the shapes of all controllers, lines of a pen |
+| `NovaGlyphs`, `NovaButtons` | The pictures of its buttons, and whether they go by their letters or by their places: [Controllers](SYSTEM.md#controllers) |
 | `NovaPause`, `NovaUpdates`, `NovaCredits` | As their names say |
 | `NovaDevice` | The quiet lines at the foot of `Options > About`: [what this runs on and how fast](PLATFORMS.md#what-a-device-says) |
+| `NovaStatistics` | The question before the first menu whether the game may send anonymous statistics, the same page behind `Options > Game > Statistics`, and the list of all that is sent. [What they say](../../docs/STATISTICS.md) |
+| `NovaPace` | [The frame rate](PLATFORMS.md#the-frame-rate) in the corner of every picture, for who has switched it on in `Options > Display` |
 | `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`), and on a display so small that the pen is wider than a wall the page draws its rooms like that one (`NovaMapLeastPixels`) |
 | `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
 | `NovaItems`, `NovaInventory` | The page of the items, and what it does: cells, bags, what can be done with a thing |
@@ -24,8 +29,10 @@ Both views show the same pages, except three that keep their classic drawing in 
 ## Rules
 
 - **Units:** a page has 400 x 300, x from 0 to 400 and y from -38 to 262, whatever the window. `global.NovaScreen` says what can be seen beside it, there may only be the place behind. Nothing is written smaller than size 0.8 of `NovaUI_Text`: its capitals are 14 pixels high at 640 x 480.
-- **Order:** the heading at the upper left, panels between y 12 and 218, the help in the lowest panel, the hints at the lower right. A confirms and B goes back on every page, L and R turn pages.
+- **Order:** the heading at the upper left, panels between y 12 and 218, the help in the lowest panel, the hints on their strip at the lower right, three at most and each with one word (`NovaHints`, [how they look](INTERFACE.md#rules)). A confirms and B goes back on every page, L and R turn pages.
 - **The other buttons of a page**, the one for what is special there and the two that turn it, are those of the actions *Item*, *Previous bag* and *Next bag*. If the player has put one of these on a button that every page needs for something else, the first free one stands in for it: X, or L and R, or their keys. So a page asks `NovaPage_Pressed("item")` and never the action itself, and its hint is `NovaHint_Item` or `NovaPage_Binding`. Nothing of it is saved.
+- **A finger or the mouse** does everything that the buttons do. `NovaMenu_Hints`, `NovaMenu_Tabs` and `NovaMenu_Dialog` hear a tap by themselves. Whoever draws a row says so right behind it: `NovaTap_Row(i, x, y, width, height)` for one that is taken at once, `NovaTap_Card` for one that is looked at first, `NovaTap_Setting` for a value between two arrows. They set `Focus` and press the button (`NovaTap_Press`), so the page itself knows nothing of fingers. What lies below a question cannot be reached, and a page or a question that has just come hears nothing for a quarter of a second, because nobody means it with the second half of a double click.
+- **Where to:** a page asks `NovaWay()` once in each step and never the four directions themselves: `y` is another row, `x` changes what stands in it, and at most one of them is not 0. A thumb often touches two sides of a cross and a stick comes past one, so up and down win, a side waits for 4 steps or until it is let go, and after up or down the sides do nothing until everything has been let go. `NovaWay(true)` is for fields that lie beside and below each other: the direction pressed last wins there, after 3 steps. How it is told is in `library/page_way.h`, and `tests/library_page_way.cpp` has what thumbs do.
 - **Speed:** a page takes buttons from its first step on. The old picture fades over it for 7 steps (`NovaMenu_KeepLast`), so nothing has to wait for a movement.
 - **What is behind:** the picture of the place, or of the game, is blurred once when a page opens (`NovaUI_MakeBackdrop`). While an option is chosen that changes the picture, the game itself can be seen.
 - **Pictures:** heroes, things, rooms and floors are the game's own sprites, colours and layouts, drawn with shaders of ours. Only `place-PLAYER-FLOOR.png` is kept beside the saves, 320 x 240, made when somebody saves and removed together with the run. Without it a small room in the colours of the floor stands there.
@@ -45,13 +52,13 @@ NovaMenu_Heading(["Options", "Name"]);
 var menu = NovaMenu_Layout();        // left, right, top, bottom, width, height of its panels
 NovaUI_Panel(menu.left, menu.top, menu.width, 100);
 NovaMenu_HelpPanel("What is chosen", "What it does, in up to two lines.");
-NovaMenu_Hints([NovaHint_Select()]); // "Back" is always the last
+NovaMenu_Hints([NovaHint_Select()]); // "Back" is always the last. A tap on one of them does the same as its button
 NovaUI_End();
 ```
 
 - `NovaMenu_Fit` needs the parts of the page that no touch button may lie on, unless these are the usual ones (`NovaMenuBoxes`). The page then becomes up to a sixth smaller and moves aside. STATUS goes away, because no page reads it. Where SELECT or START would lie on what a page shows, it says before `NovaMenu_Fit` which actions it reads (`NovaTouch_Need`, as the map and chess do). On long phones the hints stand at the upper right: `crowded` in `NovaMenu_Layout` says so, and `centred` whether there is room for something in the middle of the upper edge.
 - The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
-- The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). No page of them begins with an empty line or ends with a heading.
+- The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). A part of them has a fine line behind its heading, a thing in it has none. No page begins with an empty line or ends with a heading, and a point or a paragraph that has room on one page stays on one.
 
 ## Going through all of them
 

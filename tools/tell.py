@@ -7,6 +7,7 @@ import json
 import math
 import re
 import shutil
+import time
 from concurrent.futures import ProcessPoolExecutor
 
 import rooms
@@ -253,7 +254,8 @@ def flat_rooms():
     """The folder with the flat picture of every room, FLOOR-ROOM.jpg, and what is seen in it. They stay the same as long as the game does, so all
     checkouts share them."""
     from PIL import Image
-    folder = shared() / f'flat/{rooms.FIRST}-{rooms.EACH}-{rooms.SHOT}-{fingerprint(("game", "engine/tools/stage"))[:12]}'
+    christmas = '-christmas' * (time.strftime('%d.%m.') == '25.12.')  # on that day the game builds other rooms
+    folder = shared() / f'flat/{rooms.FIRST}-{rooms.EACH}-{rooms.SHOT}-{fingerprint(("game", "engine/tools/stage"))[:12]}{christmas}'
     notes = folder / 'seen.json.gz'
     with lock('flat'):
         if not notes.exists():
@@ -265,6 +267,8 @@ def flat_rooms():
             for floor in rooms.FLOORS:
                 for room, what in read((played / f'run-{floor}/log.txt').read_text(errors='replace')).items():
                     name = f'{floor}-{room}'
+                    if not (played / f'{name}.png').exists():
+                        continue  # it was never built
                     seen[name] = what
                     Image.open(played / f'{name}.png').convert('RGB').resize((WIDE * FINE, HIGH * FINE), Image.BOX).save(folder / f'{name}.jpg', quality=95, subsampling=0)
             with gzip.open(notes, 'wt') as file:

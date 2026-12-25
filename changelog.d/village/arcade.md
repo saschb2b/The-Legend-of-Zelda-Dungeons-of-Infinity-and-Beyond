@@ -1,0 +1,1 @@
+- **The neon tubes stand around the arcade's door,** and what is said beside a machine no longer covers its screen.

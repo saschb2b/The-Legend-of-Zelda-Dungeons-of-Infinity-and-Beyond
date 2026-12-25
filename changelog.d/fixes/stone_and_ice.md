@@ -1,0 +1,1 @@
+- **Whoever is turned to stone is grey, also beside a torch,** and a block of ice is as dark as its room instead of shining in it.

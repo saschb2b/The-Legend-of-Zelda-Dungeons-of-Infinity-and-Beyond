@@ -10,12 +10,13 @@ Each release has a page here, `docs/releases/TAG.md`. It is the text of the rele
 - **`## ✨ Highlights`:** each a `###` with its sentence, a picture and its text.
 - **`## 🧭 Everything else`:** a folded block for each area with the number of its entries, each entry in one line.
 - **`## 🔧 Fixes`:** plain lines, not folded.
-- **A pre-release** begins with one sentence that says so, and links to [First start, saves and reports](pre-releases.md) instead of repeating it. It ends with `## 🚧 Not in it yet`, what is missing and what is known to be wrong. Its page says what is new since the one before. The page of the release itself tells everything since the last release, because its players have seen nothing of what lies between.
+- **A pre-release** begins with one sentence that says so, and links to [Playing on your system](../PLATFORMS.md) and [Playing a pre-release](pre-releases.md) instead of repeating them. It ends with `## 🚧 Not in it yet`, what is missing and what is known to be wrong. Its page says what is new since the one before. The page of the release itself tells everything since the last release, because its players have seen nothing of what lies between.
 
 Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/` with a relative path. Look at each one at full size. The text beside it says what is really in it. Read the page once in the game as well: there it has no pictures, and the words have to do without them.
 
 ## The releases
 
-- [Playing a pre-release](pre-releases.md): first start, saves, reports.
+- [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
+- [Playing a pre-release](pre-releases.md): where they are, the next one, reports.
 - [3.0.0-beta.1](v3.0.0-beta.1.md): the HD-2D view, version 1.2.1 of the original, an engine of our own and one file for each system.
 - Up to 2.2.4 the text is in [CHANGELOG.md](../../CHANGELOG.md).

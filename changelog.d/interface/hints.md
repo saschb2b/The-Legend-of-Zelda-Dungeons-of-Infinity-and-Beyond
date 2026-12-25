@@ -1,0 +1,1 @@
+- **The charger for rods says which button charges the rod** as long as there is room in it, and the hint at a dead explorer reads "Search" instead of "Talk".

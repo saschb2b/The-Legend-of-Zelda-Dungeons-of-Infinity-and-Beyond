@@ -1,0 +1,1 @@
+- **Link no longer walks over or through what is on the walls.** Pillars, lights, doors and banners reached into the room in the new view: in the south he stood on them, at the sides he went through the feet of the pillars. Now they are in their wall, as in the flat view, and everywhere he can walk there is floor.

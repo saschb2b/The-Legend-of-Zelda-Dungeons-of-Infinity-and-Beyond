@@ -73,7 +73,7 @@ The same script and seed always play the same game, so `play` stores only the sc
 
 ## Portable checks
 
-The [platform guide](PLATFORMS.md) lists local builds and their verification limits. Portable builds use the **checked-in installer delta**. Rebuilding the PortMaster sources alone does not update the portable game. Keep exports under `.build/` and out of release artifacts.
+The [platform guide of version 2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.4/docs/PLATFORMS.md) lists local builds and their verification limits. Portable builds use the **checked-in installer delta**. Rebuilding the PortMaster sources alone does not update the portable game. Keep exports under `.build/` and out of release artifacts.
 
 After the normal build, with CMake, SDL2 development files and a JDK on PATH, run the following.
 
@@ -91,8 +91,8 @@ For a new gmRunner version, review the reserved variable names in `SequenceLib.c
 The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, for a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
 - **The home page** and its pictures are `web/`. It names the version that the site was made for, and its buttons lead to the newest release that has the file, or to the newest pre-release as long as there is none.
-- **`play/`** has the newest release with the new engine, and until there is one the newest pre-release. `play/switch.html` says that there is no file for the Switch yet, because `play/?download=switch` was the address for it.
-- **`beta/`** has the same version once more, with saves of its own, as `v3.0.0-beta.1` had it. From the next pre-release on it only leads to `play/`.
+- **`play/`** has the newest release with the new engine, and until there is one the newest pre-release. `play/switch.html` leads to the file for the Switch, whose browser cannot open the game. `play/?download=switch` was the address for it.
+- **`beta/`** only leads to `play/`, for everybody who has the address from the time of `v3.0.0-beta.1`.
 
 Before anything is published, Chrome starts the game in `play/`. `python3 -m unittest tests.host.test_website tests.platforms.test_site` looks whether everything is there that the pages name, and clicks through the home page.
 
@@ -262,18 +262,18 @@ The changelog has the form of [Open Work Work](https://github.com/saschb2b/open-
 They lead to a version step by step: `v3.0.0-beta.N` as long as something of it is missing, `v3.0.0-rc.N` when only mistakes are left. N begins at 1 and ends at 48. For Android each version is one number that has to grow, and `numbers()` in [platforms/build.py](../platforms/build.py) has that much room for a stage.
 
 - On 24 December 2026 the owner has authorized the pre-releases of 3.0. They come regularly, each from a state of `main` that has passed all checks, and nobody has to ask again. `v3.0.0` itself waits for the owner's word.
-- They are whole releases with a file for every system, and marked as pre-release on GitHub. Each one brings the one before up to date, with all saves, and so does the release in the end.
-- Players of the last release are not told about them. Up to version 2.2.4 the game asks GitHub for the latest release, and that is never a pre-release.
+- They are whole releases with a file for every system, and marked as pre-release on GitHub. Each one brings the one before up to date, with all saves, and so does the release in the end. That chain begins with `v3.0.0-beta.1`, nothing is there for versions before it.
+- Players of a release are not told about them.
 - What their pages say, and how they get along with the page of the release itself, is in [the overview](releases/overview.md).
 
 ## Release procedure
 
-A pre-release goes the same way as a release. `python3 platforms/build.py TARGET --version X.Y.Z` makes the file for one platform in `dist/`, on a Mac also `macos`, for a pre-release with `X.Y.Z-beta.N`. The same source gives the same file. The names stay as they are, because older versions and links look for them. Its own checks refuse a package for handhelds with more than 8 MiB, or 32 MiB unpacked: versions up to 2.2.4 would not install it.
+A pre-release goes the same way as a release. `python3 platforms/build.py TARGET --version X.Y.Z` makes the files for one platform in `dist/`, on a Mac also `macos`, for a pre-release with `X.Y.Z-beta.N`. The same source gives the same file. The names of the files, and of the program in each of them, stay as they are, because the versions before look for them. So does the start script for handhelds: an update from the game replaces the program alone.
 
-1. Read what `python3 tools/changelog.py` prints and choose the increment using the policy above. Play trials (`--trial`) on real devices, a 4:3 and a 16:9 handheld and a phone.
-2. `python3 tools/changelog.py release X.Y.Z` moves the entries into `CHANGELOG.md`. Write the [page](releases/overview.md) with its pictures, both in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system.
-3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, lets the version before bring itself up to date on Linux and on a handheld's processor, signs the app and leaves everything as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
-4. Bring a device with the last version up to date with these files: the app installed over the old one, the installer on a handheld. Players and adventures have to be there.
+1. Read what `python3 tools/changelog.py` prints and choose the increment using the policy above. Play these packages on real devices, a 4:3 and a 16:9 handheld and a phone.
+2. `python3 tools/changelog.py release X.Y.Z` moves the entries into `CHANGELOG.md`. Write the [page](releases/overview.md) with its pictures, both in one [pull request](../AGENTS.md#pull-requests-and-merging). CI builds all packages as version 0.0.0 and starts each one on its system. Only the one for the Switch has to be started by hand, in an emulator (`tests/platforms/switch.sh`), and Setup for Windows has to be seen in Wine (`setup.sh` beside it). The artifact `pictures-macos` shows the window in which a player finds the app.
+3. Tag the merge commit `vX.Y.Z` or `vX.Y.Z-beta.N` once publication is authorized, and push the tag. CI takes it only from `main` and with an entry in the changelog. It makes and starts all packages again with that version, lets the version before bring itself up to date on Linux and on a handheld's processor, signs the app and leaves everything with its checksums (`SHA256SUMS.txt`) as the artifact `release-TAG` for 14 days. If GitHub had no Mac, "Re-run failed jobs" tries again, for up to a week. Nobody has to wait for `mac-arm`, which only looks whether the app starts on the other kind of Mac. Nothing is published.
+4. Bring a device with the version before up to date with these files, the app installed over it, the ZIP unpacked over the folder of a handheld. Players and adventures have to be there.
 5. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online [in `play/`](#github-pages). This comes first, because as soon as GitHub lists a version, the game in the browser asks its player to reload the page for it.
 6. Publish the GitHub release by hand with all files of the artifact, the title `TAG: a few words` and the text that `python3 tools/release_notes.py TAG` prints, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
 

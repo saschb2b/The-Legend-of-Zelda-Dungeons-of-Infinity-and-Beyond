@@ -24,12 +24,14 @@ are whole games, and what you play now goes on in 3.0. Each of these systems has
 | Browser, iPhone, iPad | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
 | Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` |
-| Windows | `Dungeons-of-Infinity-and-Beyond-Windows.zip` |
-| macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` |
-| Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.zip` |
+| Windows | `Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe` |
+| macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` |
+| Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` |
+| Nintendo Switch with homebrew | `Dungeons-of-Infinity-and-Beyond-Switch.nro` |
 
 The first start gets the original game from PortMaster by itself. After that you play without a network.
-[Playing a pre-release](docs/releases/pre-releases.md) says what to open, where your saves lie and how to tell us what went wrong.
+[Playing on your system](docs/PLATFORMS.md) says what to open and where your saves lie, and
+[playing a pre-release](docs/releases/pre-releases.md) how the next one comes and how to tell us what went wrong.
 
 ## A look inside
 

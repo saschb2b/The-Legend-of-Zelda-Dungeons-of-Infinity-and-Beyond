@@ -1,0 +1,2 @@
+- **Locked doors show their keyhole again,** and shutters their eye. In the new view one could hardly see them.
+- **Dark rooms are dark up to the last stone.** The tops of walls over a door and the stairs behind an exit shone in some of them.

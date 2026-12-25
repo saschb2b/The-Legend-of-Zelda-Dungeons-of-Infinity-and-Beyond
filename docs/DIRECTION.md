@@ -214,6 +214,8 @@ On the right the bodies are there, but everything shows the squares of its drawi
 
 **Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
 
+**Where Link can walk there is floor, and what stands in the way is in the way.** Nothing that has a height stands where the game lets feet be. What the game calls a wall or a solid thing looks like one. What is nearer to us than Link's feet covers him, never the other way round. The owner saw him walk over the heads of pillars, through flames and over the banners of the south wall, "which looks wrong". Pillars, lights, doors and banners keep the game's shape and lie further back, or are let into the wall.
+
 **Refused.** The same rough blocks on every floor, only tinted. Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron, or like a flat blue plane. Stones so lively that they look like a switch or a hole.
 
 **Rules for whatever is added.** Rooms are random, so a rule places it, never a hand. Nothing lies where one walks if it could be taken for an obstacle, an item or a switch. What is on the floor stays faint, and only the edge along the walls may be covered. Nothing reaches over the ground on which one walks. Cracked walls and secret doors stay as hard to find as they are.
@@ -320,6 +322,8 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 
 **Only what is there.** A counter comes softly with the first thing that it counts and stays for the rest of the adventure. The first room shows four hearts and the room.
+
+**A hint is one word and its button,** and it is for who needs it. The picture of the button says how to press it. After a player has used a button twice for something, its hint goes, and the picture belongs to the room. It comes back while he stands still, because who doesn't know what to do stands still.
 
 **People say the beginning of their words** to whoever passes: one at a time, once in a visit, for two seconds, and never something that is only told in a conversation.
 

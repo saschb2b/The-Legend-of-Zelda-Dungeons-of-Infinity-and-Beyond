@@ -1,0 +1,2 @@
+- **Nine spelling mistakes in what people say are gone,** from the barkeeper's first question to the prisoner's curses.
+- **The pause menu calls it "starting gear", too,** and the help of "Infinite hearts" says what it does: you lose none.
