@@ -14,7 +14,7 @@ UpdateSteps::Platform Updates::this_platform() {
 #if defined(__EMSCRIPTEN__)
     return {Way::kReloads, "", ""};
 #elif defined(__ANDROID__)
-    return {Way::kOpensPage, "doi-beyond-installer.apk", ""};
+    return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-Android.apk", ""};
 #elif defined(__APPLE__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.zip", ""};
 #elif defined(_WIN32)

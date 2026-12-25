@@ -152,7 +152,7 @@ The names of the files, and those of the programs inside, are part of the progra
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | `Dungeons of Infinity and Beyond.exe` |
 | Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.zip` | `Dungeons of Infinity and Beyond` |
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | One app |
-| Android | `doi-beyond-installer.apk` | The app. The name is known to Obtainium and Recompa |
+| Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` | The app. Until 3.0.0-beta.1 it was called `doi-beyond-installer.apk`, and that pre-release looks for this name, so it hears of none after it |
 | Browser | The website | `beyond.js`, `beyond.wasm`, `beyond.pack` |
 
 What differs in the build:
