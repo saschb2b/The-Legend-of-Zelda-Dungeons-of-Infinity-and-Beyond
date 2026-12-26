@@ -4,10 +4,10 @@
 // The answers stand one below the other. On the glass of a phone, where each of them is as high as a finger, they would hide the hero like that, so
 // there they stand in a row.
 
-#macro NovaOverAnswers ["Start over", "Quit to title", "Quit game"]
-
 function NovaOver_New() {
-    return {time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
+    var choices = ["Start over", "Quit to title"];
+    if (beyond_can_quit()) array_push(choices, "Quit game");
+    return {choices: choices, time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
 }
 
 // Left and right lead from one to the next there, too (oLinkDeath/Step_0)
@@ -53,10 +53,10 @@ function NovaOver_Draw(layout) {
     if (part > 0) {
         var y = 4 * (1 - part), press = NovaPress.None;
         global.NovaUI.alpha = part;
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < array_length(over.choices); i++) {
             var button = NovaOver_Button(over, i), reach = NovaOver_Reach(over, i);
             with (oLinkDeath) press = NovaTap_Fate(i, NovaTap_Place(reach[0], reach[1], reach[2], reach[3]));
-            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, 1, 1, press);
+            NovaUI_Button(button[0], button[1] + y, button[2], button[3], over.choices[i], i == oLinkDeath.Selector_Index, 1, 1, press);
         }
         var chosen = NovaOver_Button(over, oLinkDeath.Selector_Index);
         NovaUI_Cursor(over.cursor, chosen[0], chosen[1] + y, chosen[2], chosen[3]);
@@ -83,7 +83,7 @@ function NovaOver_Place(over, layout, scale) {
     over.high = 18;
     if (over.in_row) {
         over.high = clamp(over.finger - 5, 18, 30);
-        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height) / scale / 3 - 7);
+        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height) / scale / array_length(over.choices) - 7);
         lowest = min(236 - over.high, 237 - NovaAnswer_Room(layout) / scale - (over.finger + over.high) / 2);
         beside = 8;
     }
@@ -101,7 +101,8 @@ function NovaOver_Place(over, layout, scale) {
 
 // [x, y, width, height], and the same with what takes a finger around it
 function NovaOver_Button(over, i) {
-    return over.in_row ? [(i - 1) * (over.wide + 7) - over.wide / 2, over.first, over.wide, over.high] : [-58, over.first + i * 21, 116, 18];
+    var middle = (array_length(over.choices) - 1) / 2;
+    return over.in_row ? [(i - middle) * (over.wide + 7) - over.wide / 2, over.first, over.wide, over.high] : [-58, over.first + i * 21, 116, 18];
 }
 function NovaOver_Reach(over, i) {
     var button = NovaOver_Button(over, i), high = max(21, over.finger), beside = over.in_row ? 3.5 : 4;

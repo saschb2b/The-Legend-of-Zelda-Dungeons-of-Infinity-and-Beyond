@@ -20,7 +20,7 @@ DATA is the first of these that fits:
 
 1. `--data DIR`. The start script of a handheld gives the folder that the program lies in.
 2. The folder of the program, if `savedata/` or `zeldadoi.port` lies beside it. So a USB stick keeps everything together. An AppImage counts as the program, so it is the folder with that file (`app_image()`, `system/own_program.h`). On the Switch this does not count, because all homebrew lies in one folder there.
-3. The place that the system has for apps: `~/.local/share/dungeons-of-infinity-and-beyond`, `%APPDATA%\Dungeons of Infinity and Beyond`, `~/Library/Application Support/Dungeons of Infinity and Beyond`. On Android the app's private folder, on the Switch `sdmc:/switch/dungeons-of-infinity-and-beyond`, wherever the program lies.
+3. The place that the system has for apps: `~/.local/share/dungeons-of-infinity-and-beyond`, `%APPDATA%\Dungeons of Infinity and Beyond`, `~/Library/Application Support/Dungeons of Infinity and Beyond`. On Android the app's private folder, on an iPhone or iPad its folder *Documents*, on the Switch `sdmc:/switch/dungeons-of-infinity-and-beyond`, wherever the program lies.
 
 3.0.0-beta.1 had other names for these places: `beyond` for the last one on a PC, `Saves/NovaAdventureStep/` for the saves on Android, and `zeldadoi-beyond` for the folder on a handheld. When a player opens a later version for the first time, it gives what is there the new names, as long as nothing else has them (`rename_places_of_beta`). That goes away with 3.0.0.
 
@@ -86,7 +86,7 @@ The browser is different: the page there has to have a button, because only a ta
 - The checksum is only worth something if the list comes from GitHub. So a device that cannot check certificates gets no new versions this way. That is also the answer if the program lies where it must not write. Its message then has the name of the folder.
 - RecompLauncher brings new versions by itself. It starts the program with `RECOMPLAUNCHER` in its environment. Then this page only says so, because otherwise two of them would replace the same file.
 - The Switch runs one program at a time, so nobody can try a new version there before it takes the place of the old one. [How it goes back](#the-switch) if it does not work.
-- Android and macOS: the state `available` has a message, and `"install"` opens the page of the release in the browser.
+- Android and macOS: the state `available` has a message, and `"install"` opens the page of the release in the browser. An iPhone or iPad does the same and says who brings the new version there: SideStore or AltStore, whichever has installed the app. They tell the player by themselves, so the game does so only on this page.
 - The website has the new version as soon as its page is loaded again. So `"install"` is `ready` at once there, and when the game has ended and its saves are stored, the program loads the page again instead of calling `Module.onExit`.
 - With `beyond FOLDER` the program does not look for new versions, except in the browser. `BEYOND_RELEASES=ADDRESS` in the environment lets it look at another list, for tests.
 
@@ -320,6 +320,18 @@ It writes two files in `$XDG_DATA_HOME`, or `~/.local/share` without that, and c
 | `beyond_app_list_choose(on)` | The player has chosen. It happens at once |
 
 `BEYOND_APP_LIST=FOLDER` in the environment stands for `~/.local/share`, also in a start with options, so no test needs the real home. The walk `app-list` of `tools/tour.py` plays with the row, and `tests/platforms/start.py` opens a real AppImage in a home of its own, moves it, and lets GNOME's reader look at the entry.
+
+## iPhone and iPad
+
+The app is an `.ipa` without a signature, for iOS 14 or newer. SideStore or AltStore signs it for its player and brings every new version. What only this system needs stands in `system/ios.mm` and `system/download_ios.mm`, the only files of ours in Objective-C++.
+
+- **Files.** DATA is the folder *Documents*, the one that the app *Files* shows. A player can take the saves out of it, put in those of another device, and send us `log.txt`. The saves are part of the player's backup in iCloud. The original is not, because it can be loaded again (`leave_out_of_backups`). No file is locked: iOS ends an app that holds one while it rests, and there is never a second one of us.
+- **The picture** has all of the screen, and what has to be read stays in the part that iOS calls safe, beside the notch, the round corners and the bar at the lower edge (`look_at_screen`). A finger that comes from an edge belongs to the game, and only a second one leads out of it. Otherwise the D-pad would.
+- **Another app, a call, the home gesture.** The game pauses, and everything is stored by then. iOS ends an app that uses OpenGL while nobody sees it, so nothing is drawn or loaded until the player is back (`Window::may_load`). Only the download goes on for as long as iOS lets it, and is taken up again where it stopped.
+- **Sound** obeys the switch that mutes the phone, and the music of another app goes on beside it. SDL would do the opposite without its hint `SDL_AUDIO_CATEGORY`.
+- **Vibration** is a single knock. What takes longer on a controller is a stronger one here. An iPad has nothing that could knock.
+- **The network** is iOS's own (`NSURLSession`), with its proxies and certificates.
+- **Nobody ends an app there** but with a gesture, and one that ends by itself seems to have crashed. So the rows *Quit game* are gone from the main menu, the pause menu, the tent and the page after a defeat (`beyond_can_quit()`). `BEYOND_CAN_QUIT=0` in the environment does the same on every other system, for the walk `no-quit` of `tools/tour.py`.
 
 ## The Switch
 

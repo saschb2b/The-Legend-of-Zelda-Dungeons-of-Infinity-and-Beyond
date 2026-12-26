@@ -159,6 +159,7 @@ private:
         double used_at = -1;        // the time in seconds, if it does
         bool rolls = false;         // a thumb has been on the pad since before the last step (take_press)
         double triggers[2] = {};
+        bool speaks[2] = {};        // each of them has said something since the controller is there, and counts
         std::vector<Press> own_buttons;
         std::vector<double> own_axes;
         std::vector<int> hats;

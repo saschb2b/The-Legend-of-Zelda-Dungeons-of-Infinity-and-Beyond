@@ -158,6 +158,7 @@ bool App::begin() {
     const double before = went_on_ = Clock::now();
     wait_for_own_pages();  // from here on there is something to lose
     if (game_there_ == 0) game_there_ = before;
+    if (opening_.goes_on()) leave_out_of_backups(options_.folder + "/" + Files::kPackage);
     hurry(true);
     if (!options_.counted()) note_picture();
     clock_.start(before);
@@ -184,21 +185,28 @@ bool App::begin() {
     return opening_.goes_on();
 }
 
-// Between two parts of that: if the last picture is a while ago, the first page gets another one. The browser would not show it, because
-// there everything waits until frame() returns.
+// Between two parts of that: if the last picture is a while ago, the first page gets another one. At least half of the time belongs to the reading,
+// because a device without a graphics chip can need seconds for a picture. The browser would not show it, because there everything waits until
+// frame() returns.
 void App::go_on() {
     constexpr double kBetween = 1.0 / 30;
     const double passed = Clock::now() - went_on_;
-    if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < kBetween) return;
+    if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < std::max(kBetween, 2 * picture_took_)) return;
     take_events(window_, input_);
+    while (!window_.may_load() && !window_.closing()) {
+        Clock::sleep(0.05);
+        take_events(window_, input_);
+    }
     if (!window_.visible() || waits_for_context()) return play_.resume(), standstill_.interrupt();
     went_on_ += passed;
     steps_ += std::lround(passed * 60);
+    const double begin = Clock::now();
     play_.suspend();
     screen_.begin();
     opening_.draw(window_, seconds());
     screen_.show(false);
     play_.resume();
+    picture_took_ = Clock::now() - begin;
     spent_.add(TimeSpent::kSteps, "reading the game", passed);
     note_picture();
 }

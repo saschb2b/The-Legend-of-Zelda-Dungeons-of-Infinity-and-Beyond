@@ -22,6 +22,8 @@
 
 #if defined(__ANDROID__)
 #include "system/activity.h"
+#elif defined(__IPHONEOS__)
+#include "system/ios.h"
 #endif
 #include "system/own_program.h"
 #include "system/platform.h"
@@ -121,7 +123,15 @@ std::string kernel(const char* name) {
     return sysctlbyname(name, text, &size, nullptr, 0) == 0 ? text : "";
 }
 
+#if defined(__IPHONEOS__)
+// The Simulator runs on the processor of a Mac, and says elsewhere which device it is.
+Device look() {
+    const std::string simulated = environment("SIMULATOR_MODEL_IDENTIFIER");
+    return {name_of_ios(), simulated.empty() ? kernel("hw.machine") : simulated};
+}
+#else
 Device look() { return {together("macOS", kernel("kern.osproductversion")), kernel("hw.model")}; }
+#endif
 
 #elif defined(__SWITCH__)
 

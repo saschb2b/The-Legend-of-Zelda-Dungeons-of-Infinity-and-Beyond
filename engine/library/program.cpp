@@ -1,4 +1,5 @@
-// The version of the program, bringing it up to date, what it says about the device, its statistics, and its place in the list of apps.
+// The version of the program, whether the game may end it, bringing it up to date, what it says about the device, its statistics, and its place in the
+// list of apps.
 #include "library/program.h"
 
 #include <algorithm>
@@ -20,6 +21,7 @@ namespace beyond {
 namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
+Value beyond_can_quit(Call&) { return can_quit(); }
 
 Value beyond_update(Call& call) {
     const std::string action(call.text(0));
@@ -122,6 +124,7 @@ Value beyond_tell(Call& call) {
 
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
+    {"beyond_can_quit", 0, 0, beyond_can_quit},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
     {"beyond_unsaved", 1, 1, beyond_unsaved},

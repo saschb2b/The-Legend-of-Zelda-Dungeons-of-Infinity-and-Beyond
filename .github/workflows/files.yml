@@ -26,7 +26,7 @@ jobs:
           [[ "$name $event $tag" =~ ^Checks\ push\ v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]] || { echo '::error::This is not the run of a tag'; exit 1; }
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion) \(.name)"' | tee jobs.txt
-          wrong=$(grep -v -E '^success |^[a-z]+ (start \(.*|CI gate|release|mac-arm)$' jobs.txt || true)
+          wrong=$(grep -v -E '^success |^[a-z]+ (start \(.*|CI gate|release|mac-arm|iphone)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
           echo "name=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
@@ -51,7 +51,7 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,linux,macos,switch,windows}/* release
+          mv packages/{android,handheld,ios,linux,macos,switch,windows}/* release
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

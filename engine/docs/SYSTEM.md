@@ -2,7 +2,7 @@
 
 ## Platforms
 
-Linux handhelds with 64-bit ARM (PortMaster, ROCKNIX), Linux, Windows, macOS, the browser (Emscripten), Android and the [Nintendo Switch](PLATFORMS.md#the-switch). Not yet: iPhone, PS Vita, PlayStation 4 and 5.
+Linux handhelds with 64-bit ARM (PortMaster, ROCKNIX), Linux, Windows, macOS, the browser (Emscripten), Android, [iPhone and iPad](PLATFORMS.md#iphone-and-ipad) and the [Nintendo Switch](PLATFORMS.md#the-switch). Not yet: PS Vita, PlayStation 4 and 5.
 
 SDL2 is the only library the engine needs, 2.0.14 or newer (on the Switch also libcurl): window, OpenGL ES context, controllers, touch, sound output, files of the program. All calls to SDL stay in `system/`, and so does everything that differs between platforms. Below that, code is the same everywhere. No threads except SDL's sound callback, what a system needs [to load from the network](#loading-from-the-network), and two for a Steam Controller that is [read here](#controllers).
 
@@ -207,9 +207,9 @@ What an app and the web page have to give the engine:
 | --- | --- | --- | --- |
 | Android | From the system | `int[] safeInsets()` of the activity: left, top, right, bottom in pixels | `void pulse(double strength)` of the activity, 0 ends it. The activity also ends it in `onPause` |
 | Browser | `devicePixelRatio` | From CSS. The engine makes an element for that by itself. The page has to have `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, without `viewport-fit` nothing is said to be covered | `navigator.vibrate` |
-| iPhone app | SDL | Not yet, the buttons may lie under the notch | Not yet |
+| iPhone, iPad | From SDL: iOS counts in points of two or three pixels | `safeAreaInsets` of the window | `UIImpactFeedbackGenerator`, a single knock, with more strength for what is longer elsewhere (`system/ios.mm`). An iPad has nothing that shakes |
 
-If the activity does not have these functions, nothing is covered and nothing shakes. The edges are asked for twice a second, because nobody says so when a phone is turned upside down.
+If the activity of Android does not have these functions, nothing is covered and nothing shakes. The edges are asked for twice a second, because nobody says so when a phone is turned upside down.
 
 The web page lays the canvas over the whole window (`width: 100vw; height: 100dvh`, not 16:9: the engine makes room by itself) with `touch-action: none`, and takes no part in the buttons. It has to keep the browser from its own ideas about long touches and swipes: `user-select: none`, `-webkit-touch-callout: none` and `overscroll-behavior: none` for the body, and no menu (`contextmenu`) on the canvas. The full screen needs a tap on something of the page, and so does sound, so the page keeps its button for that and the message while the game opens. That button must not lie on those of the engine, which leave room for it below R, and on an upright phone at the bottom in the middle. A page for players who want less movement (`prefers-reduced-motion`) needs nothing extra, the engine asks for that.
 
@@ -268,6 +268,7 @@ There is no library for this that every system has, so each has a file of its ow
 | Linux, macOS | The program `curl`, or `wget` if there is no `curl`. It runs beside ours and writes into a pipe of 1 MB (64 KB on macOS). When that is full it waits, and so does the server. On Linux the system ends it together with our program, elsewhere it ends itself when nobody reads any more. It gets none of our open files, reads what it has to send from its standard input, because everybody on a computer can read a command line, and `LD_LIBRARY_PATH` and `LD_PRELOAD` only if it does not start without them. A player's own settings for it (`.curlrc`, `.wgetrc`) do not decide whether the server has to prove who it is. What went wrong is told by its exit code |
 | Windows | WinHTTP, with the proxies and certificates of the system, in a thread |
 | Android | `HttpsURLConnection` in a thread (`android/Download.java`) |
+| iPhone, iPad | `NSURLSession`, with the proxies and certificates of the system (`system/download_ios.mm`). It says what has come in a thread of its own, and has to wait there while too much of it was not taken |
 | Switch | libcurl, in a thread, with [our own list of roots](PLATFORMS.md#the-switch) |
 | Browser | `fetch`. It does not know how much comes. What is sent goes on when the page is closed (`keepalive`), up to 64 KB |
 

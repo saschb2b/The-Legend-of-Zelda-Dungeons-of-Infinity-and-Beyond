@@ -130,7 +130,7 @@ private:
     double renewed_ = 0;
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
-    double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened
+    double went_on_ = 0, picture_took_ = 0;  // when the last picture of the first page was begun while the game is being opened, and its seconds
     int64_t steps_ = 0;     // taken so far, also by the first page
     int64_t first_ = 0;     // step of the game
     bool waits_ = false;    // the game takes none in this turn, but there is a picture

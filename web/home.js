@@ -257,8 +257,8 @@ const systems = {
     file: own('Linux.AppImage'), label: 'Download for Linux', how: 'linux-and-steam-deck'},
   deck: {title: 'Steam Deck', details: 'In Desktop Mode, allow the file in its properties to run as a program and add it to Steam as a non-Steam game. Then it is there in Gaming Mode, too.',
     file: own('Linux.AppImage'), label: 'Download for Steam Deck', how: 'linux-and-steam-deck'},
-  ios: {title: 'iPhone and iPad', details: 'Open the game in Safari, tap “Share”, then “Add to Home Screen”. From its icon it fills the whole screen and plays without a network.', page: 'play/',
-    label: 'Open the game', how: 'browser'},
+  ios: {title: 'iPhone and iPad', details: 'With SideStore or AltStore Classic the game is an app, and they bring each new version. Without them open it in Safari, tap “Share”, then “Add to Home Screen”.', page: 'play/',
+    label: 'Open the game', how: 'iphone-and-ipad'},
   switch: {title: 'Nintendo Switch', details: 'For a console that opens homebrew. Copy the file into the folder switch of your SD card and open it from the Homebrew Menu. So far it has only been tried in an emulator.',
     file: own('Switch.nro'), label: 'Download for Switch', how: 'nintendo-switch'},
 };

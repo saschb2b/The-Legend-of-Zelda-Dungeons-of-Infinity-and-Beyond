@@ -67,7 +67,7 @@ The game names 439 functions, the test scripts some more. `functions.json` in th
 - C++17, `namespace beyond`. No exceptions, no RTTI, no iostreams, no `std::function` in code that runs in every step. The standard containers are fine.
 - Files stay under about 600 lines and hold one subject. Headers say in a comment what a caller must know, with units and who owns what. Code comments say why, not what.
 - Names are plain English words, written out: `picture_count`, not `picCnt`. Types `LikeThis`, functions and variables `like_this`, constants `kLikeThis`.
-- Warnings are errors: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` for GCC and Clang. The code must build with GCC 10, Clang 14, MinGW and Emscripten, for 32 and 64 bits.
+- Warnings are errors: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` for GCC and Clang. The code must build with GCC 10, Clang 14, Apple's Clang, MinGW and Emscripten, for 32 and 64 bits.
 - Every number of the game file is little-endian and may be unaligned. Read it through `core`.
 - Nothing is written that is not needed yet. No abstract base classes with one implementation.
 

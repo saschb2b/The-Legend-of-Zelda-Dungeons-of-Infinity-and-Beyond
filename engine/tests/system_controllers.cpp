@@ -192,6 +192,21 @@ void check_axes(Program& program) {
     }
 }
 
+// Some remote controls are controllers, too.
+void check_silent_triggers(Program& program) {
+    const Controllers& pads = program.input.controllers;
+    const auto device = make_controller(22, "Remote");
+    device->axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0);
+    settle(program);
+    const int slot = program.find("Remote");
+    check(slot >= 0 && pads.value(slot, 32775) == 0 && !pads.down(slot, 32775), "a trigger that says nothing is not pressed");
+    device->axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, -32768);
+    program.step();
+    device->axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 32767);
+    program.step();
+    check(pads.value(slot, 32775) == 1 && pads.down(slot, 32775), "and from then on it counts");
+}
+
 void check_coming_and_going(Program& program) {
     const Controllers& pads = program.input.controllers;
     auto first = make_controller(1, "First");
@@ -389,6 +404,7 @@ int main(int, char**) {
         check_buttons(program);
         check_missing_buttons(program);
         check_axes(program);
+        check_silent_triggers(program);
         check_coming_and_going(program);
         check_unknown_joysticks(program);
         check_rumble(program);

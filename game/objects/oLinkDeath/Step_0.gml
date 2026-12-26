@@ -63,14 +63,14 @@ if(GameOver){
 
 if(ShowMenu && !Quit){
 
-	var _Row = NovaOver_InRow();
+	var _Row = NovaOver_InRow(), _Count = array_length(MenuText);
 	if(input_check_pressed("down") || (_Row && input_check_pressed("right"))){
-		Selector_Index = (Selector_Index + 1) mod 3;
+		Selector_Index = (Selector_Index + 1) mod _Count;
 		audio_play_sound(Sound_Text, 1, false);
 	}
 	if(input_check_pressed("up") || (_Row && input_check_pressed("left"))){
 		Selector_Index--;
-		if(Selector_Index < 0) Selector_Index = 2;
+		if(Selector_Index < 0) Selector_Index = _Count - 1;
 		audio_play_sound(Sound_Text, 1, false);
 	}
 

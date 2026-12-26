@@ -10,7 +10,8 @@ There is one file for each system, below the text of each [release](https://gith
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
-| [Browser, iPhone and iPad](#browser) | None, it is a page | WebGL and site storage |
+| [iPhone and iPad](#iphone-and-ipad) | `Dungeons-of-Infinity-and-Beyond-iOS.ipa` | iOS 14 or newer, and SideStore or AltStore Classic |
+| [Browser](#browser) | None, it is a page | WebGL and site storage |
 
 ## Handhelds
 
@@ -38,6 +39,21 @@ Open the app's file on the phone, and allow your browser or file manager to inst
 
 The game can be held upright or across, and shows buttons on the screen until a controller is there.
 
+## iPhone and iPad
+
+An app that is not from Apple's own store needs a helper, which installs it with your own Apple Account: [SideStore](https://sidestore.io/), which you [set up once](https://docs.sidestore.io/docs/installation/install) with a computer, or [AltStore Classic](https://altstore.io/). AltStore PAL cannot install it.
+
+1. In that app open **Sources**, press **+** and enter this address:
+
+   `https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/altstore.json`
+2. Install **Dungeons of Infinity and Beyond** from there.
+
+With a free Apple Account an app runs for seven days. SideStore and AltStore renew it before that, and offer each new version. If you miss it, renew it there: your saves are still in it.
+
+The game can be held upright or across, and shows buttons on the screen until a controller is there. So far it has only been tried in the Simulator of a Mac, so tell us how it goes.
+
+**Without a helper** open [the page for the browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
+
 ## Nintendo Switch
 
 Copy the file into the folder `switch` of the SD card. Hold **R** while you open any game, so that the Homebrew Menu has the memory of a whole game, and choose **Dungeons of Infinity and Beyond** there.
@@ -48,8 +64,6 @@ Open the page and press **Start game**. The browser's menu can install it as an 
 
 **F11**, or the button in the corner, fills the screen. In Chrome and Edge every key belongs to the game there. Without it Ctrl and W closes the page, as in every browser, but in the middle of an adventure it asks first.
 
-**On an iPhone or iPad** open the page in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
-
 ## Controllers
 
 Every controller works as soon as it is connected, and the hints show what stands on yours. **Options > Controls** draws it and puts actions on other buttons. If it is switched off or empty while you play, the game pauses. It goes on with that controller, another one, a key or a finger. The Switch does not tell the game yet when one goes.
@@ -58,7 +72,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 ## Updates
 
-**Updates** in the first menu says what is new. Handhelds, Windows, Linux and the Switch install it from there, the browser loads the page again, and Android and macOS open the page with the file. Your saves stay.
+**Updates** in the first menu says what is new. Handhelds, Windows, Linux and the Switch install it from there, the browser loads the page again, and Android and macOS open the page with the file. On an iPhone or iPad SideStore and AltStore bring it. Your saves stay.
 
 ## Where your saves lie
 
@@ -71,6 +85,7 @@ In the folder `savedata` of the game's own folder:
 | macOS | `~/Library/Application Support/Dungeons of Infinity and Beyond/` |
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
+| iPhone and iPad | In the app *Files* under **On My iPhone > Dungeons of Infinity and Beyond**. Removing the app deletes them |
 | Android, browser | Inside of the app. Removing it deletes them |
 
 On Windows, macOS and Linux a folder `savedata` beside the program keeps everything together there, for example on a USB stick.

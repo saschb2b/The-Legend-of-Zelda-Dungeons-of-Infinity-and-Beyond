@@ -257,6 +257,9 @@ WALKS = {
         down A =options_Controls_buttons @buttons B =pause_row_2 B +10 =playing @playing'''),
     # The two ways out of a game that end it
     'leave': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 down*3 A down =asks_row_1 A +200 =playing @again SELECT +8 up up =row_4 A down A +80 =Room @title'''),
+    # Where the program does not end itself, nothing offers that (can_quit, system/platform.h)
+    'no-quit': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 up =row_4 @pause B +10 =playing [spawn oSave] +10 =saved_row_0 up =row_1 @saved B +20 =playing
+        [let oLink UpdateState 4] +600 =over_row_0 up =row_1 @over A +120 =Room A =home_row_0_New_adventure up =home_row_2_Options @home'''),
     # How fast the game was, for somebody who plays and then goes to the options of the first menu
     'device': (None, play(1, 6), '''[room 3] [clear] +620 SELECT +8 up up =row_4 A down A +80 =Room A =menu_home up up A =options_Game L =options_About_row_0 =60_a_second
         @device X =says_Copied @device-copied B =menu_home'''),
@@ -712,6 +715,8 @@ def walk(given, name, folder):
         call = offer_versions(call, given.program, folder)
     if name == 'app-list':
         call = show_list(call, given, folder)
+    if name == 'no-quit':
+        call = ['env', 'BEYOND_CAN_QUIT=0', *call]
     if name in TOLD:
         (folder / 'umami').mkdir()
         with BadServer(folder / 'umami') as server:

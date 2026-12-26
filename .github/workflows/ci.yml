@@ -252,6 +252,42 @@ jobs:
             ~/Library/Logs/DiagnosticReports
           retention-days: 7
 
+  # The app for iPhone and iPad, and the same for the Simulator, where it loads the original and plays into the forest, upright and across. Like
+  # the job before, it does not belong to the gate, but a release needs it. SideStore and AltStore sign the app for whoever installs it. Its Xcode has to
+  # be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
+  iphone:
+    needs: version
+    if: needs.version.outputs.number
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python platforms/build.py ios --version "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: ios
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+      - run: python platforms/build.py ios --version "$VERSION" --simulator
+      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app start
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-ios
+          path: |
+            start
+            ~/Library/Logs/DiagnosticReports
+          retention-days: 7
+
   # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
   # a skipped check as passed. Here only jobs are skipped for which there is nothing to do.
   gate:
@@ -267,7 +303,7 @@ jobs:
 
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). Only the step that signs the app sees the key.
   release:
-    needs: [unit, engine, version, packages, start, mac]
+    needs: [unit, engine, version, packages, start, mac, iphone]
     if: github.event.created && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -286,7 +322,7 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,linux,macos,switch,windows}/* release
+          mv packages/{android,handheld,ios,linux,macos,switch,windows}/* release
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

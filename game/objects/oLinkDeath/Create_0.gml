@@ -24,7 +24,7 @@ ShowMenu = false;
 Quit = false;
 MenuText[0] = "New Game";
 MenuText[1] = "Quit to Title";
-MenuText[2] = "Quit to Desktop";
+if(beyond_can_quit()) MenuText[2] = "Quit to Desktop";
 
 Selector_Index = 0;
 Selector_Frame = 0;

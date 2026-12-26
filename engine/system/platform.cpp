@@ -128,6 +128,14 @@ std::string environment(const std::string& name) {
     return text ? text : "";
 }
 
+bool can_quit() {
+#if defined(__IPHONEOS__)
+    return false;
+#else
+    return environment("BEYOND_CAN_QUIT") != "0";
+#endif
+}
+
 void set_environment(const std::string& name, const std::string& value) { SDL_setenv(name.c_str(), value.c_str(), 1); }
 
 std::string clipboard() {
@@ -192,6 +200,8 @@ bool has_windows() {
 #endif
 }
 
+#if !defined(__IPHONEOS__)  // ios.mm
+
 void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #if defined(__ANDROID__)
     const Activity activity;
@@ -217,6 +227,8 @@ void pulse([[maybe_unused]] double strength) {
     vibrate(strength);
 #endif
 }
+
+#endif
 
 void print_line(std::string_view text) {
 #if defined(__ANDROID__)

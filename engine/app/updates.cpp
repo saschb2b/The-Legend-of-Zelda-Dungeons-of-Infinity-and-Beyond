@@ -14,6 +14,8 @@ UpdateSteps::Platform Updates::this_platform() {
     return {Way::kReloads, "", ""};
 #elif defined(__ANDROID__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-Android.apk", ""};
+#elif defined(__IPHONEOS__)
+    return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-iOS.ipa", "", "SideStore or AltStore brings it."};
 #elif defined(__APPLE__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.dmg", ""};
 #elif defined(_WIN32)
