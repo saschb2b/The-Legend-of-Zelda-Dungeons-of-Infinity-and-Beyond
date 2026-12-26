@@ -263,7 +263,7 @@ const systems = {
     file: own('Switch.nro'), label: 'Download for Switch', how: 'nintendo-switch'},
 };
 // The version of this page, until GitHub says which one is the newest that has the file
-const named = $('script[data-tag]').dataset.tag;
+const named = $('script[data-version]').dataset.version;
 const newest = {};
 const address = file => newest[file] || `https://github.com/${repo}/releases/download/v${named}/${file}`;
 const pickers = $$('[name=platform]');

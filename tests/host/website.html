@@ -28,6 +28,9 @@ addEventListener('load', async () => {
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
   click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
   click('a screenshot', '#screenshots a[href*="shop"]', 'screenshot', {from: 'screenshots', file: 'shot-shop.webp'});
+  results['no script of the page stops'] = [page.umami.errors, []];
+  const files = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
+    switch: 'Switch.nro'};
   for (const choice of page.document.querySelectorAll('[name=platform]')) {
     choice.checked = true;
     choice.dispatchEvent(new Event('change'));
@@ -35,9 +38,9 @@ addEventListener('load', async () => {
     const link = page.document.querySelector('#get');
     if (link.hidden) continue;
     link.click();
-    const [name, data] = last(), file = /\.(zip|apk|exe|dmg|AppImage|nro)$/.test(link.href);
-    results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file],
-      [file ? 'download' : name, 'downloads', choice.value, file ? link.href.split('/').pop() : undefined]];
+    const [name, data] = last(), file = files[choice.value] && 'Dungeons-of-Infinity-and-Beyond-' + files[choice.value];
+    results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file], [file ? 'download' : 'go-play', 'downloads', choice.value, file]];
+    results['where it leads for ' + choice.value] = [link.href.split('/').pop(), file || ''];
     if (file) results['the version for ' + choice.value] = [data.version, '1.2.3-beta.4'];
   }
   page.tellUmami('play-open', {seconds: 11.4, kept: true});
