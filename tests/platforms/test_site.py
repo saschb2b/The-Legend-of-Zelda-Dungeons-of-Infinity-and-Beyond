@@ -1,4 +1,5 @@
 """The website that platforms/site.py puts together."""
+import json
 import re
 import tempfile
 import unittest
@@ -32,6 +33,19 @@ class SiteTest(unittest.TestCase):
             site.stage(self.site, '3.0.0-beta.2', self.game)
         self.assertEqual({str(file.relative_to(self.site)): file.read_text() for file in self.site.rglob('*') if file.is_file()}, {
             'index.html': 'Version 3.0.0-beta.2', 'play/index.html': 'The game', 'play/licenses.txt': 'Its licences', 'play/switch.html': 'Not yet'})
+
+    def test_the_stores_for_iphones_find_the_app(self):
+        """What they compare with the app stands in its Info.plist, see test_packages.py."""
+        app = self.folder / f'{build.NAME}-iOS.ipa'
+        app.write_text('The app')
+        site.stage(self.site, '3.0.0-beta.4', self.game, app)
+        about = json.loads((self.site / 'altstore.json').read_text())['apps'][0]
+        newest = about['versions'][0]
+        self.assertEqual((about['bundleIdentifier'], newest['version'], newest['buildVersion'], newest['size']), (build.PACKAGE, '3.0.0-beta.4', '3000004', 7))
+        self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0-beta.4/{app.name}'))
+        self.assertEqual({name: about[name] for name in ('version', 'downloadURL', 'size')}, {name: newest[name] for name in ('version', 'downloadURL', 'size')})
+        for picture in [shot['imageURL'] for shot in about['screenshots']] + [json.loads((self.site / 'altstore.json').read_text())['headerURL']]:
+            self.assertTrue((self.site / picture.removeprefix(build.HOME)).is_file(), picture)
 
     def test_the_home_page_leads_to_files_that_a_release_has(self):
         text = (site.ROOT / 'web/home.js').read_text()

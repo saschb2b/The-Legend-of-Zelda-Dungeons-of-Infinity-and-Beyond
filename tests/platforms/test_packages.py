@@ -40,6 +40,8 @@ class Case(unittest.TestCase):
         self.asked.append(command)
         if command[0] == 'hdiutil':
             command[-1].touch()
+        if 'actool' in command:
+            Path(command[command.index('--output-partial-info-plist') + 1]).write_bytes(plistlib.dumps({'CFBundleIcons': {'from': 'actool'}}))
 
     def make(self, make, content=b'\x7fELF', version='3.0.0'):
         (self.folder / 'program').write_bytes(content)
@@ -97,6 +99,25 @@ class ComputerTests(Case):
         for file in disk.iterdir():
             if file.name != '.DS_Store':
                 self.assertIn(file.name.encode('utf-16-be'), window)
+
+    def test_the_app_for_iphones(self):
+        with patch.object(build, 'run', self.mac):
+            package = self.make(build.ios, b'\xcf\xfa\xed\xfe and more', '3.0.0-beta.4')
+        self.assertEqual(package.name, 'Dungeons-of-Infinity-and-Beyond-iOS.ipa')
+        app = f'Payload/{build.TITLE}.app/'
+        self.assertEqual(self.asked[-1], ('codesign', '--force', '--sign', '-', build.WORK / 'iphoneos' / app))
+        with ZipFile(package) as archive:
+            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'})
+            about = plistlib.loads(archive.read(app + 'Info.plist'))
+            program = archive.getinfo(app + about['CFBundleExecutable'])
+            self.assertEqual(archive.read(app + 'licenses.txt').decode(), build.licenses('ios'))
+        self.assertTrue(program.external_attr >> 16 & stat.S_IXUSR)
+        # AltStore and SideStore compare these with altstore.json, see test_site.py
+        self.assertEqual([about[name] for name in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion')],
+                         [build.PACKAGE, '3.0.0-beta.4', '3000004', build.OLDEST_IOS])
+        self.assertEqual([name for name in about if name.endswith('UsageDescription')], [])  # and refuse an app that asks for more than that says
+        self.assertEqual(about['CFBundleIcons'], {'from': 'actool'})
+        self.assertTrue(about['UIFileSharingEnabled'] and about['LSSupportsOpeningDocumentsInPlace'])  # the saves are in Files
 
     def test_a_disk_that_is_busy(self):
         """Other programs of a Mac look into every new disk, and as long as they do it cannot be finished."""
@@ -215,11 +236,11 @@ class UpdateTests(Case):
     def test_the_program_finds_the_next_version_of_itself(self):
         """What engine/app/updates.cpp looks for among the files of a release, and which program in that one takes its place. If it names none,
         the file is the program or the player installs it."""
-        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "(.*)"}', (build.ROOT / 'engine/app/updates.cpp').read_text()))
+        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "([^"]*)"', (build.ROOT / 'engine/app/updates.cpp').read_text()))
         self.assertIn('Dungeons-of-Infinity-and-Beyond-Android.apk', asked)  # sign.sh makes it
         (self.folder / 'beyond.nacp').touch()
         with patch.object(build, 'run', self.mac), patch.object(build, 'in_container', self.container):
-            for make in (build.handheld, build.linux, build.macos, build.switch, build.windows):
+            for make in (build.handheld, build.ios, build.linux, build.macos, build.switch, build.windows):
                 self.make(make)
         for name, program in asked.items():
             if not name.endswith('.apk'):
@@ -237,7 +258,7 @@ class LicenseTests(unittest.TestCase):
     def test_everybody_whose_work_is_in_a_package_is_named_there(self):
         fonts = re.findall(r'(?m)^Copyright \d.+', (build.ROOT / 'game/setup/LICENSE.txt').read_text())  # of the letters in game/
         self.assertEqual(len(fonts), 2)
-        for system, more in {'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
+        for system, more in {'ios': (), 'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
                              'linux': ('Wayland', 'AppImage', 'mimalloc', 'musl', 'squashfuse', 'Zstandard', 'zlib', 'libfuse'),
                              'switch': ('libnx', 'Mesa', 'libdrm_nouveau', 'curl', 'Mbed TLS', 'zlib', 'newlib')}.items():
             with self.subTest(system):
