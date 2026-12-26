@@ -1,6 +1,6 @@
 # Hours of play, spread over many machines: before a release, and whenever something may have become fragile. Started by hand on any branch:
 #   gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9
-# A pull request that changes this file plays a short one.
+# A pull request that changes this file plays a minute on every floor and no adventure.
 name: Long play
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
         description: One game on every floor for each of these seeds
         default: '1,2,3,4'
       adventures:
-        description: Seeds of whole adventures, from the title to the end
+        description: Seeds of whole adventures, from the title to the end, or nothing
         default: '2,6,9'
   pull_request:
     paths: [.github/workflows/play.yml]
@@ -47,7 +47,7 @@ jobs:
       - id: adventures
         run: echo "list=[$SEEDS]" >> "$GITHUB_OUTPUT"
         env:
-          SEEDS: ${{ inputs.adventures || '2' }}
+          SEEDS: ${{ inputs.adventures }}
 
   # Somebody without a plan on every floor: rooms, doors, fights, things, pages, on a clock that is never even
   floor:
@@ -89,6 +89,7 @@ jobs:
   # Somebody who wants to win: from the title through all floors to the end
   adventure:
     needs: build
+    if: needs.build.outputs.adventures != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     strategy:
