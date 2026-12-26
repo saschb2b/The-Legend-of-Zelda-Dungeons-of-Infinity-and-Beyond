@@ -1,1 +1,0 @@
-- **On a phone held upright the menus stay in their place when a controller connects or leaves.** Their lines ended up below the buttons on the screen, and the hints became tiny.

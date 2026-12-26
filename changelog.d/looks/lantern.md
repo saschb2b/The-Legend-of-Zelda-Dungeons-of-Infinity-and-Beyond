@@ -1,1 +1,0 @@
-- **Link wears his lamp at his belt.** The candle or the blue oil lamp hangs there in the HD-2D view. It swings when he walks, turns or strikes, and burns where it is dark: his light comes from it. How far you can see stays the same.

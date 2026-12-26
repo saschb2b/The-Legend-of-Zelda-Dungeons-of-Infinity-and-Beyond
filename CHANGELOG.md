@@ -6,6 +6,96 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.4 (2026-12-26)
+
+On a touch screen you walk with a stick that is wherever your thumb lands, and the buttons are as large as you like them. Link wears the lamp that lights his way. After a death any button or tap leads on, and every start goes straight into the title. Large chests have an inside, shutters fall, locks break off, and the machines in the back of the pub are made anew. This is the fourth pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.4.md) has pictures and says what is not in it yet, and beta.2 and beta.3 find it by themselves.
+
+### Highlights
+
+- **On a touch screen you walk with a stick that is wherever your thumb lands.** You no longer have to look where to press. Whoever likes the
+  D-pad better has it back with Options > Controls > Move with.
+- **The buttons on the glass are as large and as clear as you like them.** Options > Controls has a bar for each, and shows the game with the
+  buttons on it while you drag one. On a phone held upright they are larger from the start. While a message is open, the buttons that it does not
+  need make room for it.
+- **Link wears his lamp at his belt.** The candle or the blue oil lamp hangs there in the HD-2D view. It swings when he walks, turns or strikes, and burns where it is dark: his light comes from it. How far you can see stays the same.
+- **After a death nobody has to wait any more.** Once the hero has fallen, any button or tap leads on to "Start over" and the other ways, and in the HD-2D view stands below "Game Over" how far the adventure went: the floor and the minutes.
+- **Every start leads straight into the title.** Before it built itself up out of the dark, the finished picture with the whole logo flashed up for half
+  a second. Now there is only the small light with which the title begins, and *Loading* below it if it takes longer than a second.
+- **The machines in the back of the pub are made like those of the arcade.** Their screens are glass with light behind it: cards are dealt there, and Mothula beats her wings before a lamp. Whoever stands before one has its light on them, and so have the stool and the boards, in the evening more than by day. Each stands in a table of oak with a roll of leather for the arms, and the front around the picture has the same colours while you play. The pool table has cushions and pockets. (HD-2D view)
+- **A large chest has an inside.** In the HD-2D view one sees folds of cloth below a golden rim and a cushion when it opens, and boards in its lid.
+- **A chest that a switch brings grows out of light.** In the HD-2D view it stands there at once, bright from top to foot. The light sinks to the
+  floor and leaves wood and iron.
+- **A shutter that closes behind Link falls and hits the ground.** In the HD-2D view it sank slowly and went on after the room was shut. Now it is
+  down, in its dust, in the step in which he is locked in.
+- **The lock of a door falls off.** In the HD-2D view it was simply gone. Now it snaps open, tips over and breaks on the floor while the door swings
+  open.
+
+### Looks and sound
+
+- **Walls stay calm beside much light.** The light that comes back from floors made some walls and statues of the HD-2D view far too bright and too
+  colourful, most of all in the narrow blue corridors of the Water Temple. Now it makes them a third lighter at most, and stone keeps its own colour.
+- **What a bomb breaks out of the castle's wall are its own stones.** In the HD-2D view they had another colour than the wall, and the hole came later
+  than they did.
+- **The caves near the village have their stony floor back.** In the HD-2D view it was bare red earth. Now low stones look out of it, as the game draws
+  them.
+- **Crystal switches and Beamos look as the game draws them.** In the HD-2D view the switch was a white shell with a red spot. Now it is a cut
+  stone in white claws on a dark foot, and the Beamos has a ribbed shaft and looks around out of its slot.
+- **Shelves show what stands in them.** In the HD-2D view the boards cut off the pots and jars below them. Potions are of glass, and the old barrel
+  is dark again.
+- **No moss grows in a door any more.** In the HD-2D view a dark cushion lay in its posts here and there, or in the light below its leaf.
+- **Walls stand in the light of their floor, also at the lowest quality.** In the HD-2D view on phones and handhelds the lower half of a wall was a
+  dark strip, most of all in the corridors of the Water Temple and in the Sewers. Now the floor lights it there, too.
+- **Pots are glazed.** In the HD-2D view lamps and windows are on them as small bright spots, which wander over a pot while Link carries it past them.
+- **The wall through the middle of the pub is a wall of the house again.** Dark paving with moss lay on its top, and its end was a bare
+  white slab. Now a carved beam runs along it and around its end, as on the walls around the room, and so it does in the two other houses with
+  such a wall.
+- **No black dashes on walls any more.** In the HD-2D view a broken dark line ran along the pale ledge of walls in the castle, the basement and the
+  prison, and a broken light one around the tops of cave walls.
+- **In the lowest quality the way to the castle is a way again.** The castle in its puddles had hard, dark shapes there that looked like holes, so
+  now they show the sky, and the edge between mud and grass is soft instead of jagged.
+- **Low walls that a crystal lowers go down in one move.** In the HD-2D view they did so in four jumps, and their light edge tore at each of them.
+  Now they sink and rise smoothly, with dust along their edges as they go into the floor.
+- **One sees the rod that charges in its ring.** In the HD-2D view the ring for a rod was a ball of glass without a hole, and what Link had put into
+  it was not to be seen. Now each of the six rods stands in it.
+- **Cut roots fall.** In the HD-2D view a curtain of roots was gone in the same moment as Link struck it. Now the blade goes through it strand by
+  strand, and each drops and crumples to the heap that lies there afterwards.
+- **A shut door in a side wall of Moldorm's rocks is pale, an open one dark.** In the HD-2D view both looked like rubble in the wall.
+- **The skulls that Link lifts have a face.** In the HD-2D view they have deep eyes, cheeks, a jaw and four teeth, as the game draws them, also while
+  they fly.
+- **Blocks with spikes are of dark steel with white spikes, as the game draws them.** In the HD-2D view the whole block was white, so its spikes were
+  hard to tell from it.
+- **Cliffs and ledges have no streaks any more.** In the qualities High and Best of the HD-2D view the marks on the cliffs of Rebel Village and on the
+  ledges of walls were drawn out wherever a stone does not face you. Now they are small pits on every side.
+- **Blocks that a crystal switch raises have one colour.** In the HD-2D view their sides showed white and grey blotches beside the colour of their top.
+- **Pots, skulls and bushes have a weight.** In the HD-2D view a pot comes up over Link's head in one go, leans when he starts and stops, tumbles
+  through the air when he throws it, and its pieces fly on where it was going.
+
+### Controls, touch and vibration
+
+- **A thumb on the glass no longer has to look where it lands.** A finger that comes down just beside a button presses it, the whole lower corner
+  walks, and the D-pad comes along when your thumb slides past its edge.
+
+### Handhelds, PCs, phones and the browser
+
+- **On Windows PCs with an AMD graphics card the title should come about seven seconds sooner.** From the second start on the game waited in the dark for
+  effects that the driver of the card keeps ready by itself. Nobody has been able to try it on a real one yet.
+- **On Android a thumb at the edge of the screen walks.** Until now the phone took it for a gesture of its own and laid its bars over the game.
+
+### Installing and updates
+
+- **In the browser the first start waits when PortMaster is busy.** In a school, a train or wherever many people share one address it gave up after a few seconds. Now it goes on by itself, for up to two minutes, and keeps what has already come.
+
+### Fixes
+
+- **The page of the browser version shows the castle, the way and the hero again.** Beside the name there was only dark forest to be seen, on phones as well, because the picture stood too far to one side.
+- **Nothing glows in dark rooms that has no light.** In the HD-2D view the rock beside the door of a cave shone orange, and a table near a bar of fire
+  was red all over. Now the day is pale in there, and a table is as light as the floor around it.
+- **Pots, blocks and machines look the same in whatever light you see them first.** In the HD-2D view those that you met in the dark kept blots and wrong lines until you loaded your game again. The tent always has its red seam now.
+- **On displays with more than 60 Hz the buttons of a touch screen do what they should also while Smooth motion is on.** The cross did not follow the
+  thumb there, and a finger that slid on to the next button kept pressing the first one.
+- **On a phone held upright the menus stay in their place when a controller connects or leaves.** Their lines ended up below the buttons on the screen, and the hints became tiny.
+- **Cut flowers fall apart into petals again.** In the new view they were white leaves as large as Link's head.
+
 ## 3.0.0-beta.3 (2026-12-26)
 
 Water looks like water in every area of the game, snow lies in Rebel Village until 6 January, and on the last evening of the year fireworks open over its roofs. Light comes back from what it falls on, flames are brighter than white on a display with HDR, and W, A, S and D walk. The first thing you find is ready on X, and the game waits for you when your controller goes. This is the third pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.3.md) has pictures and says what is not in it yet, and beta.2 finds it by itself.
