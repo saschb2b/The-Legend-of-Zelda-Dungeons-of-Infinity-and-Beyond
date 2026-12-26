@@ -14,7 +14,7 @@ using Problem = Download::Problem;
 
 const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "Handheld.zip", "folder/game"},
                             kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""},
-                            kLaunched = {Way::kLauncher, "PC.zip", "Game"}, kConsole = {Way::kTells, "PC.zip", "", "A store has it."};
+                            kLaunched = {Way::kLauncher, "PC.zip", "Game"}, kStore = {Way::kOpensPage, "game.apk", "", "A store brings it."};
 
 std::string release(const std::string& tag, const std::vector<std::string>& files, const std::string& more = {}) {
     std::string text = R"({"tag_name":")" + tag + R"(","html_url":"https://a.b/)" + tag + R"(","body":"- What is new in )" + tag + "\"" + more + R"(,"assets":[)";
@@ -63,12 +63,7 @@ void check_choice() {
     check_same(phone.page(), "https://a.b/v2.4.1", "of that version");
     check_same(phone.state().state, "available", "and stays");
 
-    check(phone.state().opens && !pc.state().opens, "which the page says on its button");
-
-    UpdateSteps console = checked("2.3.0", kConsole);
-    check_state(console, "available", "A store has it.", "where no page can be opened");
-    console.ask("install");
-    check(console.next(0) == UpdateSteps::kNothing && !console.state().opens, "the program only tells of it");
+    check_state(checked("2.3.0", kStore), "available", "A store brings it.", "a system on which somebody else brings it");
 
     UpdateSteps website = checked("2.3.0", kWebsite);
     check_state(website, "available", "", "a website has everything of a release");

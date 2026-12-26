@@ -21,7 +21,6 @@ namespace beyond {
 namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
-
 Value beyond_can_quit(Call&) { return can_quit(); }
 
 Value beyond_update(Call& call) {
@@ -40,7 +39,6 @@ Value beyond_update_state(Call& call) {
     state->set("installed", about.version);
     state->set("available", about.update.available);
     state->set("preview", about.update.preview);
-    state->set("opens", about.update.opens);
     state->set("notes", about.update.notes);
     return state;
 }

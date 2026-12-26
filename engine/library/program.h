@@ -23,7 +23,6 @@ struct UpdateState {
     int percent = 0;             // while it is downloading
     std::string available;       // the number of the new version, or empty
     bool preview = false;        // it is a pre-release
-    bool opens = false;          // "install" only opens its page
     std::string notes;           // what has changed since the installed one, the newest first
     std::string trouble;         // one word for what went wrong, for the statistics (word_of in app/statistics_words.h)
 };

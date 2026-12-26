@@ -21,7 +21,6 @@ public:
     enum class Way {
         kReplaces,   // the program puts the new one in its own place and starts it
         kOpensPage,  // the player loads it from the page of the release, or a store does
-        kTells,      // the same, where no page can be opened
         kReloads,    // a website has the new version as soon as its page is loaded again
         kLauncher,   // RecompLauncher has started the program and replaces it by itself
     };

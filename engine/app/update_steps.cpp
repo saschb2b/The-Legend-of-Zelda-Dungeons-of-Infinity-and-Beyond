@@ -41,7 +41,7 @@ void UpdateSteps::ask(std::string_view action) {
         tries_ = 0;
     } else if (action == "install" && now == "available" && platform_.way == Way::kReloads) {
         change("ready", kStartsAgain);
-    } else if (action == "install" && now == "available" && platform_.way == Way::kOpensPage) {
+    } else if (action == "install" && now == "available") {
         next_ = kOpenPage;
     } else if (action == "restart" && now == "ready") {
         restarts_ = true;
@@ -72,13 +72,11 @@ void UpdateSteps::listed(std::string_view json) {
         page_ = release.page;
         state_.available = text_of(release.version);
         state_.preview = release.preview;
-        state_.opens = platform_.way == Way::kOpensPage;
         state_.notes = notes_between(releases, installed, release.version);
         switch (platform_.way) {
             case Way::kReplaces:
             case Way::kReloads: return change("available");
-            case Way::kOpensPage:
-            case Way::kTells: return change("available", platform_.words);
+            case Way::kOpensPage: return change("available", platform_.words);
             case Way::kLauncher: return;
         }
     }

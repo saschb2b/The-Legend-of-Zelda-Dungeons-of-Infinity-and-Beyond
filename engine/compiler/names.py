@@ -132,7 +132,7 @@ for line in '''
     R percent
     T available installed message notes state
     A lines device places
-    B copies log_before opens preview
+    B copies log_before preview
     R better drawing longest rate slowest
     T verdict
     A __source_gamepad

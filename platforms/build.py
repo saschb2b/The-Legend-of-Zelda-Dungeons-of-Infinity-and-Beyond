@@ -307,9 +307,8 @@ def ios(version, program=None, out=DIST, sdk='iphoneos'):
     run('xcrun', 'actool', HERE / 'ios/Assets.xcassets', '--compile', app, '--platform', sdk, '--minimum-deployment-target', OLDEST_IOS,
         '--target-device', 'iphone', '--target-device', 'ipad', '--app-icon', 'AppIcon', '--output-partial-info-plist', more, '--errors', '--warnings')
     every_way = [f'UIInterfaceOrientation{way}' for way in ('Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight')]
-    with_firm_spaces = TITLE.replace(' ', '\u00a0')  # the home screen takes plain ones out of a long name
     (app / 'Info.plist').write_bytes(plistlib.dumps({
-        'CFBundleName': TITLE, 'CFBundleDisplayName': with_firm_spaces, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundlePackageType': 'APPL',
+        'CFBundleName': TITLE, 'CFBundleDisplayName': TITLE, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundlePackageType': 'APPL',
         'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)),
         'CFBundleSupportedPlatforms': ['iPhoneOS' if sdk == 'iphoneos' else 'iPhoneSimulator'], 'MinimumOSVersion': OLDEST_IOS, 'LSRequiresIPhoneOS': True,
         'UIDeviceFamily': [1, 2], 'UIRequiredDeviceCapabilities': ['arm64', 'opengles-2'], 'LSApplicationCategoryType': 'public.app-category.games',

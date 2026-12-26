@@ -1,1 +1,1 @@
-- **The game is an app for iPhone and iPad.** SideStore or AltStore installs it and brings each new version. It uses the whole screen, upright and across, and your saves are in the app Files. [How to install it](docs/PLATFORMS.md#iphone-and-ipad)
+- **The game comes to iPhone and iPad.** SideStore or AltStore installs the app and brings each new version. It loads the original by itself, the buttons lie on the glass beside the notch, upright and across, and controllers work too. Your saves are in the app *Files*. [How to install it](docs/PLATFORMS.md#iphone-and-ipad)

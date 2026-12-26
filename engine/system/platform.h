@@ -48,8 +48,8 @@ bool has_buttons_beside_screen();
 // Known when the window is open.
 bool has_windows();
 
-// Whether the game offers to end the program: not on an iPhone or iPad, where nobody looks for that. BEYOND_CAN_QUIT=0 in the environment says so
-// elsewhere, for tests.
+// Whether the game offers to end the program: not on an iPhone or iPad, where nobody looks for that, and an app that ends by itself seems to have
+// crashed. BEYOND_CAN_QUIT=0 in the environment says so elsewhere, for tests.
 bool can_quit();
 
 // Fills in how much of each edge of the display a notch or round corners cover, and whether the player wants less movement. Nothing

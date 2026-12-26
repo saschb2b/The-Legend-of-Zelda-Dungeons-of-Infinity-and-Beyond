@@ -12,7 +12,7 @@ enum NovaNote { Text, Version, Part, Heading, Point }
 global.NovaVersion = beyond_version();
 if (global.NovaVersion != "dev") global.NovaVersion = "v" + global.NovaVersion;
 
-// `now` is what the program says: state, message, percent, installed, available, preview, opens, notes
+// `now` is what the program says: state, message, percent, installed, available, preview, notes
 function NovaUpdate_State() { return {open: false, page: 0, notes: "", pages: [[]], now: beyond_update_state()}; }
 
 function NovaUpdate_Open() {
@@ -149,10 +149,13 @@ function NovaUpdate_Draw() {
     NovaUpdate_DrawVersion(left, py, "Installed", Update.now.installed, string_pos("-", Update.now.installed) > 0, c_white);
     if (available != "") NovaUpdate_DrawVersion(left, py + 15, "Available", available, Update.now.preview, NovaGold);
     // The program says something here where it cannot install a version by itself
-    var installs = Update.now.message == "";
-    if (state == "available") {
-        var said = installs ? ["Restarts to install.", "Your saves stay."] : NovaUI_Lines(Update.now.message, 130, 0.9);
+    var opens_page = state == "available" && Update.now.message != "";
+    if (opens_page) {
+        var said = NovaUI_Lines(Update.now.message, 130, 0.9);
         for (var i = 0; i < min(2, array_length(said)); i++) NovaUI_Text(right, menu.top + 6 + i * 15, said[i], 0.9, NovaCream, 1);
+    } else if (state == "available") {
+        NovaUI_Text(right, menu.top + 6, "Restarts to install.", 0.9, NovaCream, 1);
+        NovaUI_Text(right, menu.top + 21, "Your saves stay.", 0.9, NovaCream, 1);
     }
 
     var top = menu.top + 48;
@@ -161,7 +164,7 @@ function NovaUpdate_Draw() {
     else NovaUpdate_DrawState(left, right, top);
 
     var prompts = [];
-    if (state == "available" && (installs || Update.now.opens)) array_push(prompts, NovaHint_Select(installs ? "Install" : "Open"));
+    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open" : "Install"));
     else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select(state == "error" ? "Retry" : "Check"));
     NovaMenu_Hints(prompts);
 }
