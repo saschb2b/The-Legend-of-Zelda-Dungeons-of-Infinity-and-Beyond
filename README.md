@@ -21,9 +21,10 @@ are whole games, and what you play now goes on in 3.0. Each of these systems has
 
 | | |
 | --- | --- |
-| Browser, iPhone, iPad | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
+| Browser | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
 | Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` |
+| iPhone, iPad | `Dungeons-of-Infinity-and-Beyond-iOS.ipa`, [with SideStore or AltStore](docs/PLATFORMS.md#iphone-and-ipad) |
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe` |
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` |
 | Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` |
