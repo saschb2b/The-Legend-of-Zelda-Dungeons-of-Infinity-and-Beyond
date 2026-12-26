@@ -1,0 +1,63 @@
+# The files of a release when its tag was built, but a trial of the packages failed for a reason that lies in the trial. The tag stays where it is and
+# so do its packages: this does with them what the job `release` of Checks would have done. It is started by hand on main, after somebody has found
+# out why the trial failed and has tried the same packages (docs/TESTING.md). Nothing is published.
+name: Files of a release
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The run of Checks for the tag, its number is in the address
+        required: true
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Only for a tag, and only if everything but the trials is right
+        id: tag
+        run: |
+          read -r name event tag commit <<< "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '"\(.name) \(.event) \(.head_branch) \(.head_sha)"')"
+          echo "$name, $event, $tag, $commit"
+          [[ "$name $event $tag" =~ ^Checks\ push\ v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]] || { echo '::error::This is not the run of a tag'; exit 1; }
+          [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion) \(.name)"' | tee jobs.txt
+          wrong=$(grep -v -E '^success |^[a-z]+ (start \(.*|CI gate|release|mac-arm)$' jobs.txt || true)
+          [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.tag.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Sign the app for Android
+        run: PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" sh platforms/apk/sign.sh packages/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - name: Put the files together with their checksums
+        run: |
+          mkdir release
+          mv packages/{android,handheld,linux,macos,switch,windows}/* release
+          cd release
+          sha256sum Dungeons-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.tag.outputs.name }}
+          path: release
+          if-no-files-found: error
+          retention-days: 14
