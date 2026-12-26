@@ -35,7 +35,7 @@ def play(given, folder, scene, quality):
     """All pictures from FIRST on, two for each step."""
     floor, commands, buttons, _, _ = SCENES[scene]
     folder.mkdir(parents=True)
-    lines = ['2 play 0', f'16 floor {floor}', '199 safe', '206 bare', *commands]
+    lines = ['1 day 12 25', '2 play 0', f'16 floor {floor}', '199 safe', '206 bare', *commands]  # on this day the same seed has other rooms, and the ways are for those
     (folder / 'nova-stage.txt').write_text('\n'.join(sorted(lines, key=lambda line: int(line.split()[0]))) + '\n')
     (folder / 'options.ini').write_text(f'[Display]\r\nHD2D="1"\r\nHD2DQuality="{quality}"\r\n')
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '6', '--screen', f'{WIDE}x{HIGH}',
