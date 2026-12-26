@@ -3,13 +3,17 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
+#include "app/app_list.h"
+#include "app/extra_pictures.h"
 #include "app/film.h"
 #include "app/home.h"
 #include "app/opening.h"
 #include "app/options.h"
 #include "app/pack.h"
 #include "app/play.h"
+#include "app/pretended_display.h"
 #include "app/screen.h"
 #include "app/standstill.h"
 #include "app/statistics.h"
@@ -58,14 +62,22 @@ private:
     void show();
     void show_screen();
     void interrupt();
-    void note_picture();
+    void note_picture(double ahead = 0);
     // For the first page and everything else that has to go on when the game begins.
     double seconds() const { return static_cast<double>(steps_) / 60; }
     // For what counts how long something took. A test does not live by the clock.
     double now() const { return options_.counted() ? seconds() : Clock::now(); }
+    // app/between_steps.cpp
+    bool wants_between();
+    void set_pace_between();
+    ShownPart shown_part() const;
+    bool show_between();
+    bool show_again();
+    void measure_between(double since, std::vector<double>& times);
+    void tell_between();
     void turn_phone();
     void draw_touch();
-    void save_picture(int64_t step);
+    void save_picture(int64_t step, bool is_last = true);
     void pretend_hdr();
     void tell_graphics();
     void tell_start();
@@ -83,11 +95,12 @@ private:
     Screen screen_;
     Opening opening_;  // only without FOLDER
     TouchPicture touch_picture_;
-    Film film_{options_.film};
+    Film film_{options_};
     Timings timings_;
     TimeSpent spent_;  // since the last picture
     Updates updates_;
     Statistics statistics_;
+    AppList app_list_;
     Play play_;
     Play::Program program_;
 
@@ -97,6 +110,19 @@ private:
     bool told_pace_ = false;  // the log knows how fast the game was in its first minute
     bool told_standstill_ = false;
     Standstill standstill_;
+    PretendedDisplay display_;
+    double shows_ = 0;        // this moment in steps
+    ExtraPictures extra_;
+    bool on_battery_ = false;  // as far as anybody knows,
+    double next_look_ = 0;    // and when that is asked again
+    double step_takes_ = 0;   // seconds, as a rule
+    OwnWork own_work_;
+    struct {
+        int64_t pictures = 0;
+        double seconds = 0;                    // of the processor, for all of them
+        std::vector<double> chip, first_chip;  // with --time: until the graphics chip was through with one, and with the first one of a step
+        int missed = 0, changes = 0;
+    } between_;               // for the log
     // The OpenGL context in which everything was made (Window::context), whether all of it could be made, and when it came in place of a lost one,
     // until there is a picture again.
     int context_ = 1;

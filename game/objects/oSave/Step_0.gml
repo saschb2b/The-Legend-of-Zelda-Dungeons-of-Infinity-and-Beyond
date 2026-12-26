@@ -32,7 +32,7 @@ if(NovaBackPressed()){
 	exit;
 }
 
-if(input_check_pressed("menu_input")){
+if(NovaConfirmPressed()){
 
 	switch(Trouble == "" ? SelectorPos : SelectorPos - 1){
 

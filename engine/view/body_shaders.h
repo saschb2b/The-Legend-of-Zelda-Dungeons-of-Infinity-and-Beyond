@@ -441,6 +441,25 @@ void main() {
     find_kept(high);
     sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x))) * mix(open, 1.0, 0.6));
     thrown.rgb += FromGround * (open * max(0.55 - 0.55 * normal.z, 0.0));
+    vec3 hot = vec3(0.0);
+    if (Taken.a > 0.0) {
+        // Something round has it from several sides, each as much as it turns there.
+        vec3 turned = normal * normal;
+        upright = 1.0 - turned.z;
+        vec2 on = OnFloor.xy + world.xy * OnFloor.zw, before = 6.0 * OnFloor.zw;
+        const float kSome = 0.05;  // Hardly any place turns to all three sides.
+        vec3 beside = vec3(0.0), level = vec3(0.0);
+        if (turned.x > kSome) beside = returned_on(on + vec2(before.x * sign(normal.x), 0.0), 2.0 - sign(normal.x)) * turned.x;
+        if (turned.y * step(0.0, normal.y) > kSome) beside += returned_on(on + vec2(0.0, before.y), 2.0) * turned.y;
+        if (turned.z * step(0.0, normal.z) > kSome) level = returned_on(on, 0.0) * (turned.z * returned_level(high));
+        // What hangs over lava has more of its light than the walls of its pit.
+        float burnt = Burns * smoothstep(0.7, 1.4, beside.r - beside.b);
+        beside *= returned_up(high) * (1.0 + burnt);
+        hot = kHotAir * burnt;
+        vec3 back = (beside + level) * mix(open, 1.0, 0.75);
+        lacks = lacking(back);
+        thrown.rgb += back;
+    }
     light_up(world.xyz, normal, open * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
     dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least + ScreenHue * (screen * 3.0);
     float spared = spare(dull, family.w);
@@ -448,7 +467,7 @@ void main() {
     shine *= spared;
     if (sharpness > 0.95 && Pane.w > 0.0) shine += windows_in_lacquer(reflect(normalize(world.xyz - EyeAt), normal)) * 1.1;
     vec3 lit = finished(warmed(colour, family * (1.0 - fire), dull), normal, gloss * (1.0 - sunk) * (1.0 + grain * 2.0) * (1.0 - fire), max(matter.z, 0.0));
-    lit += ScreenHue * (screen * 0.30 * (1.0 - fire));
+    lit += ScreenHue * (screen * 0.30 * (1.0 - fire)) + hot;
     lit = mix(with_glints(lit, colour, gloss * (1.0 - sunk) * (1.0 - fire), max(matter.z, 0.0)), brighter(max(lit, colour * shining(special)), 1.45, 1.0 - step(3.5, special)), fire) + Key * (sheen * 0.20);
     gl_FragColor = shown(lit * (1.0 - Shaded.y), pixel.a);
 }

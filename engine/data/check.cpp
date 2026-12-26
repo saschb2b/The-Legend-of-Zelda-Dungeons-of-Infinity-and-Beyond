@@ -76,27 +76,30 @@ void Loader::check_references() {
         may_have(object.sprite, game.sprites.size(), "sprite");
         may_have(object.mask, game.sprites.size(), "mask");
         for (const Game::Event& event : object.events) may_have(event.code, game.codes.size(), "event");
-        // The way up through the parents must end, so it has fewer steps than there are objects.
-        size_t steps = 0;
+        // The way up through the parents must end. In the game it has two steps.
+        constexpr int kMostSteps = 100;
+        int steps = 0;
         for (int parent = object.parent; parent >= 0; parent = game.objects[static_cast<size_t>(parent)].parent) {
-            if (static_cast<size_t>(parent) >= game.objects.size() || ++steps > game.objects.size()) return fail("parent");
+            if (static_cast<size_t>(parent) >= game.objects.size() || ++steps > kMostSteps) return fail("parent");
         }
     });
 
     each("room", game.rooms, [&](const Game::Room& room) {
         may_have(room.code, game.codes.size(), "code");
         for (const Game::View& view : room.views) may_have(view.object, game.objects.size(), "view");
+        std::vector<int32_t> ids;
         for (const Game::Instance& instance : room.instances) {
+            ids.push_back(instance.id);
             needs(instance.object, game.objects.size(), "instance");
             may_have(instance.code, game.codes.size(), "code of an instance");
             may_have(instance.pre_code, game.codes.size(), "code of an instance");
         }
+        std::sort(ids.begin(), ids.end());
         for (const Game::Layer& layer : room.layers) {
             may_have(layer.background.sprite, game.sprites.size(), "background");
             for (const Game::LayerSprite& sprite : layer.sprites) may_have(sprite.sprite, game.sprites.size(), "sprite on a layer");
             for (const int32_t id : layer.instances) {
-                const auto is_it = [id](const Game::Instance& instance) { return instance.id == id; };
-                if (std::none_of(room.instances.begin(), room.instances.end(), is_it)) fail("instance on a layer");
+                if (!std::binary_search(ids.begin(), ids.end(), id)) fail("instance on a layer");
             }
             may_have(layer.tileset, game.tilesets.size(), "tile set");
             if (!good()) return;

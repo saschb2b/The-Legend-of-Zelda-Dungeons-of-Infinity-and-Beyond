@@ -265,7 +265,27 @@ void test_bodies() {
         check(seeds[true].size() > seeds[false].size(), name + " has fewer faces for the lighter qualities");
         check(body->wide <= wide && body->x + body->wide / 2 <= wide + 4, name + " darkens the ground below itself");
     }
-    check_same(found, 59, "pieces with a body of the village");
+    check_same(found, 60, "pieces with a body of the village");
+}
+
+// Nobody gets over the bones in the desert: the game stops him 16 pixels wide in their middle, over the whole of their picture. Over the small ones
+// beside them he walks.
+void test_bones() {
+    const VillageBody* const body = find_village_body(42, 82);
+    check(body && body->around, "there are large bones and small ones");
+    if (!body || !body->around) return;
+    for (const bool fine : {true, false}) {
+        const std::string way = fine ? "" : ", also with fewer faces";
+        std::vector<Corner> bones, small, ribs;
+        Modeller large(space_on_floor(0, 0, 0, 0, 0), fine, bones), beside(space_on_floor(0, 0, 0, 0, 0), fine, small);
+        body->model(large, 7);
+        body->around(beside, 7);
+        std::copy_if(bones.begin(), bones.end(), std::back_inserter(ribs), [](const Corner& corner) { return corner.y < 14; });
+        const Extent all = extent_of(bones), chest = extent_of(ribs), low = extent_of(small);
+        check(is_near(chest.left, 8, 3) && is_near(chest.right, 24, 3) && is_near(all.back, 0, 3) && is_near(all.front, 32, 3), "the large ones begin where he stops" + way + told(all));
+        check(all.high > 6, "and are high enough for that" + way);
+        check(low.high < 2.5 && std::none_of(small.begin(), small.end(), [](const Corner& corner) { return corner.x > 9 && corner.x < 23; }), "the small ones lie beside them" + way + told(low));
+    }
 }
 
 // Only the bird turns, and its wheel around the axle. The blade that is furthest away comes first, and the hub before the one that is nearest.
@@ -634,6 +654,7 @@ int main() {
     test_hut();
     test_fallen();
     test_bodies();
+    test_bones();
     test_weathercock();
     test_tables();
     test_things_on_tables();

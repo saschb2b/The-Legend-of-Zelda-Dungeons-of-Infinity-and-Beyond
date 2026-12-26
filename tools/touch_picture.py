@@ -4,7 +4,7 @@
   python3 tools/touch_picture.py [PICTURE]
 
 touch_picture.html says how they look, with the glyphs of game/buttons/. The picture has places of 256 pixels, eight in a row: A, B, X, Y, L, R,
-SELECT, START, STATUS and a menu that nobody uses any more, the same ones pressed, then the cross in its nine directions. TouchControls
+SELECT and START, which say PAUSE and BAG, STATUS and a menu that nobody uses any more, the same ones pressed, then the cross in its nine directions. TouchControls
 (engine/system/touch_controls.h) counts on these places. The words are written in the system's font, which was Noto Sans.
 """
 import base64

@@ -13,8 +13,8 @@ if(oLink.State == LinkState.Star){
 
 }
 
-//start fading song about 90 frames from ending
-if(alarm[8] <= 90){
+//start fading song about 90 frames from ending, if nothing else has ended it already
+if(alarm[8] <= 90 && oMusic.SongPlaying_Index == SongIndex.Star){
 	var RoomSongIndex = global.Level.Rooms[global.CurrentRoomIndex].RoomSongIndex;
 	Music_Fade(0, 90, RoomSongIndex);
 }

@@ -25,17 +25,19 @@ Paint glass(PaintBox::Colour colour, double light = 1) { return painted(colour, 
 // until they face the viewer. Here y goes to the viewer and z from the foot to the cork. It stands there, and is as thick as this.
 Modeller as_seen(const Modeller& to, double x, double y, double thick) { return to.laid({x, y + 0.559 * thick, 0.829 * thick}, {0, 0.559, 0.829}, {0, -0.829, 0.559}); }
 
-// A round flask with two green bands around what glows in it like a fire
+// A round flask with two green bands around what glows in it like a fire. Its neck is thin and as light as that, and the light on its belly is there in
+// every quality: or else, from above, it is a bun with a thick lid.
 void add_potion(Modeller& to, int) {
-    const Paint red = clay(Box::kGarnet, 1.2), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 0.95), grey = clay(Box::kGreyLinen, 0.8);
+    const Paint red = clay(Box::kGarnet, 1.2), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 1.25), grey = clay(Box::kGreyLinen, 0.8);
     Modeller on = as_seen(to, 4.4, -1.6, 3.2);
-    on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.6}, {1.5, 7.6}, {1.5, 9}, {1.9, 9.4}}, red);
+    on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.5}, {1.2, 7}}, red);
+    on.turned(0, 0, {{1.5, 6.6}, {1.1, 7.3}, {1.05, 9.8}}, fire);
     on.turned(0, 0, {{3.6, 1}, {3.94, 1.6}, {3.96, 2.1}, {3.8, 2.2}}, green);
     on.turned(0, 0, {{3.3, 5.3}, {2.8, 6}, {2.4, 6.4}, {2.1, 6.5}}, green);
     on.ball({-0.2, 2.6, 3.8}, {2.3, 1.5, 1.3}, fire);
-    if (to.is_fine()) on.ball({-0.7, 3.8, 4.3}, {0.8, 0.6, 0.6}, white);
-    on.turned(0, 0, {{1.9, 9.2}, {2.4, 9.8}, {2.4, 11.6}, {1.9, 12.2}, {0.1, 12.3}}, white);
-    if (to.is_fine()) on.ball({0, 1.6, 11.3}, {1.3, 0.9, 0.5}, grey);
+    on.ball({-0.7, 3.8, 4.3}, {0.8, 0.6, 0.6}, white);
+    on.turned(0, 0, {{1.4, 9.4}, {2.2, 9.9}, {2.3, 11.7}, {1.9, 12.2}, {0.1, 12.3}}, white);
+    on.ball({0, 1.6, 11.4}, {1.2, 0.8, 0.45}, grey);
 }
 // A mill for salt: a head with a hole, a thin neck and a foot
 void add_salt(Modeller& to, int) {

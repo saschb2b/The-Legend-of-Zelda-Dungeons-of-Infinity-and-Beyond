@@ -366,6 +366,36 @@ void test_flames() {
     check(lamps == 2, "there is a lamp in the south, and one over a lower floor");
 }
 
+// Over the way out of a lower floor the game draws an arrow, on the last tiles of its wall.
+void test_lamp_over_door() {
+    constexpr int kFirst = kHallSize - kHallRoof - 2 * kHallWall, kWide = 4;
+    constexpr double kMost = 0.85;
+    const Start start = start_on(WallFrame::kSouth, false, kWide);
+    Room room = make_hall(0, true);
+    for (int row = kFirst; row < kFirst + kHallWall; row++) {
+        for (const int column : {start.column + 1, start.column + 2}) room.at(Map::kWallsLower, column, row) = 0;
+    }
+    const BuiltHall built(room);
+    TiltedCamera camera;
+    camera.x = (kHallSize * kTile - TiltedCamera::kWidth) / 2;
+    camera.y = kHallSize * kTile - TiltedCamera::kHeight;
+    camera.aim(1);
+    int lamps = 0;
+    for (const WallPicture& picture : kWallPictureTable) {
+        WallFrame frame;
+        if (picture.kind != WallPicture::kLit || picture.side != WallFrame::kSouth || !picture.find_frame(*built.relief.walls_of(false), start.column * kTile, start.row * kTile, frame) || !frame.is_over_door()) continue;
+        lamps++;
+        for (int i = 0; i < WallPicture::kFlames; i++) {
+            const Vector at = WallPicture::flame(frame, i);
+            const TiltedCamera::Point low = camera.project(at.x, at.y, at.z), arrow = camera.project(at.x, (kFirst + kHallWall) * kTile, 0);
+            const double tip = low.y - kMost * WallPicture::flame_height(frame) * low.size;
+            check(tip > arrow.y, "the flames of a lamp over a door do not hide its arrow");
+            if (std::getenv("TELL")) printf("flame over a door at %.1f,%.1f: its tip %.1f rows below the arrow\n", at.y - kFirst * kTile, at.z, tip - arrow.y);
+        }
+    }
+    check(lamps == 1, "there is a lamp over a door");
+}
+
 // --- Whole floors ----------------------------------------------------------------------------------------------------
 
 // What he goes over, up or into because that is what it is for, and what only lies about: cups, bottles and bones.
@@ -473,5 +503,6 @@ int main() {
     if (const char* const folder = std::getenv("KEPT")) return test_files(folder);
     test_halls();
     test_flames();
+    test_lamp_over_door();
     return result();
 }

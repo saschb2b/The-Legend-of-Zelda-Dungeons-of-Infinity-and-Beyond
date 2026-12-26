@@ -38,6 +38,7 @@ Colour purer(const Colour& light) {
 
 // Also the title's place asks the scripts for that: what it keeps knows no days.
 bool Lighting::is_new_year() const { return read_number(world_.scripts.globals().find(new_year_), 0) > 0.5; }
+int64_t Lighting::since_new_year() const { return static_cast<int64_t>(read_number(world_.scripts.globals().find(midnight_), -1)); }
 
 bool Lighting::is_in_village() const {
     bool found = false;
@@ -58,7 +59,7 @@ void Lighting::place_fireworks() {
     TiltedCamera& camera = seen.camera;
     camera.x = x_;
     camera.y = y_;
-    camera.aim(1);
+    camera.aim(rim_);
     for (double y = camera.north(); y < camera.south(); y += kStep) {
         for (double x = x_; x < x_ + TiltedCamera::kWidth; x += kStep) {
             if (!rooms_.has_liquid(x, y) || cover_at(rooms_, x, y, camera.eye()).on != Cover::kWater) continue;
@@ -89,18 +90,19 @@ void Lighting::light_up(Mood& mood) const {
 
 void Lighting::add_fireworks() {
     constexpr float kLeast = 0.02f, kReach = 300, kNearer = 160, kLargest = 1.2f;
+    constexpr float kOften = 0.55f, kOftenNearer = 136;  // at midnight over the village, where one follows the other
     // Behind the upper edge of the picture, so the mist and the crowns there have most of their light
     constexpr float kBehind = 46, kHigh = 100, kInForestBright = 2.6f;
     // Before one opens over the village its lamp takes the place of a weak one, which has so many steps to fade. Its light has gone before that comes back.
     constexpr float kBefore = 16, kOverVillage = 60, kBright = 0.9f, kFaint = 0.04f, kClear = 0.22f, kDark = 0.001f;
     if (rooms_.level().is_kept()) return;
     for (const Fireworks::Burst& burst : fireworks_.bursts()) {
-        const float glow = Fireworks::glow(burst) * (1 - night_.flash()), size = std::min(burst.size, kLargest);
+        const float glow = Fireworks::glow(burst) * (1 - night_.flash()), size = std::min(burst.size, burst.is_of_midnight() && !rain_ ? kOften : kLargest);
         const int name = kNames - burst.number % kAtOnce;
         Lamp lamp;
         lamp.reach = kReach;
         if (rain_) {
-            if (glow < kLeast) continue;
+            if (glow < kLeast || !burst.is_lamp) continue;
             lamp.x = static_cast<float>(x_ + TiltedCamera::kWidth * (0.5 + 0.45 * burst.aside));
             lamp.y = static_cast<float>(y_) - kBehind;
             lamp.z = kHigh;
@@ -115,7 +117,7 @@ void Lighting::add_fireworks() {
         lamp.x = place.x;
         lamp.y = place.y;
         lamp.z = place.z;
-        lamp.reach = kNearer;
+        lamp.reach = burst.is_of_midnight() ? kOftenNearer : kNearer;
         lamp.slow = true;
         lamp.colour = purer(burst.colour()) * std::max(glow * size * kBright * std::clamp((glow - kFaint) / (kClear - kFaint), 0.0f, 1.0f), kDark);
         add(name, lamp, kOverVillage);

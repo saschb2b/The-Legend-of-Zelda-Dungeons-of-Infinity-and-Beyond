@@ -371,6 +371,7 @@ Pixels Mason::work() {
     uint32_t colours[WallStones::kColours] = {colour_of(style_), style_.side};
     for (int i = 0; i < 2; i++) colours[WallStones::kOfEdges + i] = wall_colour(number_ % kKinds, kTones - 1 - i);
     for (int i = 0; i < 3; i++) colours[WallStones::kOfRows + i] = style_.rows[i] ? style_.rows[i] : style_.side;
+    colours[WallStones::kOfLedges] = colours[WallStones::kOfEdges];
     for (int which = 0; which < WallStones::kColours; which++) {
         const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
         for (int i = 0; i < 3; i++) {

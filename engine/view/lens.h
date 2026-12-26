@@ -39,6 +39,7 @@ public:
         // A scene with very few pixels gets all this in its own size, which takes far less time, and is enlarged after that: so many times, for pixels that
         // stay sharp, or 1 for soft ones. 0: it has enough of them.
         Density enlarged = {0, 0};
+        float early = 0;  // so many steps before that time (between.h)
     };
     // Draws into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);
@@ -52,11 +53,12 @@ private:
     // HDR: what is brighter than white, as blurred as the first ones.
     enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kLightAcross, kLight, kCanvases };
 
-    int reduce(int scene);
-    int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0);
+    int reduce(const Sources& from, bool is_far);
+    int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0, const Sources* far = nullptr);
     void enlarge(const Sources& from, const Rectangle& to);
-    int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air = nullptr);
+    int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* from = nullptr);
     void use_air(const Sources& from);
+    void put_far(const Sources& from);
     void put_stage(const Sources& from, int softer);
 
     Graphics& graphics_;

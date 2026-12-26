@@ -156,32 +156,39 @@ private:
 constexpr double kInCrown = 0.6;  // so much of a crown's height below its widest place the trunk ends, where one sees it from the side
 
 // The crown hides the trunk from its middle on. Below, it runs out into roots like the ridges of a tent: their crests reach far, and between
-// them it falls steeply to the ground.
+// them it falls steeply to the ground. They end where the game stops whoever walks against the tree: beside its trunk, and in the south right before
+// his feet. The ones there are as thick as a fist to their end, so that one sees them over the grass.
 std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
     std::vector<Corner> trunk;
     struct Ray {  // from the middle of the trunk down to the ground
-        double turn, far, crest;
+        double turn, far, crest, blunt;
     };
     std::vector<Ray> rays;
     const double step = kPi * 1.16 / (tree_.roots - 1);
+    const auto crest_of = [&](int i) {
+        const double to_west = 1 - 2 * i / static_cast<double>(tree_.roots - 1), aside = std::fabs(to_west);
+        const double further_south = aside > 0.4 ? std::copysign(0.13 * std::sin(kPi * aside), to_west) : 0;  // those beside the foremost ones
+        return kPi * 1.08 - i * step - further_south + (own(20 + i) - 0.5) * step * 0.40 + (own(40 + i) - 0.5) * 0.12;
+    };
     for (int i = 0; i < tree_.roots; i++) {
-        const double part = i / static_cast<double>(tree_.roots - 1), aside = std::fabs(part * 2 - 1);
-        const double crest = kPi * 1.08 - i * step + (own(20 + i) - 0.5) * step * 0.45, far = tree_.trunk * (1.55 + 0.45 * own(30 + i) + 0.60 * aside);
-        const double bend = (own(40 + i) - 0.5) * 0.16;
-        rays.push_back({crest + step * 0.20 + bend, far * 0.78, 0.55});
-        rays.push_back({crest + bend, far, 1});
-        rays.push_back({crest - step * 0.20 + bend, far * 0.82, 0.55});
-        if (i + 1 < tree_.roots) rays.push_back({crest - step * 0.52, tree_.trunk * (1.08 + 0.15 * own(50 + i)), 0});
+        const double aside = std::fabs(2 * i / static_cast<double>(tree_.roots - 1) - 1), crest = crest_of(i);
+        const double far = tree_.trunk * (1.75 + 0.25 * own(30 + i) + 0.45 * aside), blunt = 1 - softly(0.2, 1.0, aside), beside = far * (0.80 + 0.08 * blunt);
+        rays.push_back({crest + step * 0.20, beside * 0.98, 0.55, blunt});
+        rays.push_back({crest, far, 1, blunt});
+        rays.push_back({crest - step * 0.20, beside * 1.02, 0.55, blunt});
+        if (i + 1 < tree_.roots) rays.push_back({(crest + crest_of(i + 1)) / 2, tree_.trunk * (1.08 + 0.15 * own(50 + i)), 0, 0});
     }
     std::sort(rays.begin(), rays.end(), [](const Ray& a, const Ray& b) { return a.turn > b.turn; });
 
-    constexpr int kPieces = 4;
-    constexpr double kDown[kPieces + 1] = {0, 0.18, 0.45, 0.78, 1}, kCrest[kPieces + 1] = {18, 10.5, 6.2, 3.2, 0}, kValley[kPieces + 1] = {18, 8.0, 2.6, 0.8, 0};
+    constexpr int kPieces = 5;
+    constexpr double kDown[kPieces + 1] = {0, 0.18, 0.45, 0.76, 0.93, 1}, kAlong[kPieces + 1] = {0, 0.20, 0.40, 0.60, 0.74, 1};
+    constexpr double kCrest[kPieces + 1] = {18, 10.5, 6.2, 3.4, 1.1, 0}, kBlunt[kPieces + 1] = {0, 0, 0.2, 1.0, 1.9, 0}, kValley[kPieces + 1] = {18, 8.0, 2.6, 0.9, 0.3, 0};
     const auto place = [&](size_t ray, int piece) {
         const Ray& at = rays[std::clamp<size_t>(ray, 0, rays.size() - 1)];
         const int i = std::clamp(piece, 0, kPieces);
         const double near = tree_.trunk * 0.78, far = near + (at.far - near) * kDown[i];
-        return Vector{std::cos(at.turn) * far, std::sin(at.turn) * far * 0.84, (kValley[i] + (kCrest[i] - kValley[i]) * at.crest) * tree_.trunk / 11};
+        const double high = kValley[i] + (kCrest[i] + kBlunt[i] * at.blunt - kValley[i]) * at.crest;
+        return Vector{std::cos(at.turn) * far, std::sin(at.turn) * far * 0.84, high * tree_.trunk / 11};
     };
     const auto across = [&](size_t ray) { return rays[ray].crest > 0.9 ? 1.0 / 3 : rays[ray].crest > 0 ? -1.0 / 3 : -1; };
     const auto normal_at = [&](size_t ray, int piece) {
@@ -243,9 +250,9 @@ std::vector<Corner> Grower::grow_trunk(bool is_seen_low) {
                 corner.turned_y = normal.y;
                 // It is dark below the crown and between two roots.
                 const double out = std::hypot(at.x * 0.70, at.y);
-                corner.light = (least + (1 - least) * softly(tree_.trunk * 0.62, tree_.trunk * 1.45, out)) * (0.50 + 0.50 * rays[side].crest);
+                corner.light = (least + (1 - least) * softly(tree_.trunk * 0.62, tree_.trunk * 1.45, out)) * (0.50 + 0.50 * rays[side].crest) * (down < kPieces ? 1 : 0.5);
                 corner.across = across(side);
-                corner.along = down / static_cast<double>(kPieces);
+                corner.along = kAlong[down];
                 corner.own = own(60 + static_cast<int>(ray) / 4);
             }
             for (const PlantCorner& corner : corners) trunk.push_back(corner.packed());
@@ -379,11 +386,11 @@ Plant NetMaker::make() {
     }
     if (tree_.trunk > 0) {
         // The trunk, which goes up into the crown however high that is, and its roots, which reach further
-        add(plant.foot, {-1, 0}, {1, 6}, tree_.foot, [&](double across, double up, PlantCorner& corner) {
+        add(plant.foot, {-1, 0}, {1, 5}, tree_.foot, [&](double across, double up, PlantCorner& corner) {
             place_foot(across, up, corner);
             if (sight_.is_low() && corner.along == 0) corner.z = std::max(corner.z, tree_.high - tree_.rise * kInCrown);
         });
-        add(plant.foot, {-3, 6}, {3, 15}, tree_.foot, place);
+        add(plant.foot, {-3, 5}, {3, 15}, tree_.foot, place);
     }
     if (tree_.tub > 0) add(plant.foot, {-3, 0}, {3, 15}, tree_.foot, place);
     const int wide = tree_.trunk > 0 ? 1 : 2, tall = tree_.trunk > 0 ? 3 : 5;

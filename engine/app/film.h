@@ -12,7 +12,7 @@ namespace beyond {
 
 class Film {
 public:
-    explicit Film(const Options::Film& options) : options_(options) {}
+    explicit Film(const Options& options) : options_(options.film), between_(options.between) {}
     ~Film() { stop(); }
     Film(const Film&) = delete;
     Film& operator=(const Film&) = delete;
@@ -29,6 +29,7 @@ public:
 
 private:
     const Options::Film& options_;
+    const int& between_;  // so many pictures more it has for each step
     FILE* file_ = nullptr;
     int width_ = 0, height_ = 0;
     int64_t waited_ = 0;  // sixtieths of a second since its first picture

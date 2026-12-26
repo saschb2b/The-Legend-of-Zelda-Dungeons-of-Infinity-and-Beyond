@@ -144,6 +144,11 @@ void FigurePage::lay_bearer(const std::vector<Stand>& stands) {
     }
 }
 
+void FigurePage::follow(const std::vector<Stand>& stands) {
+    const auto hero = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
+    if (bearer() && hero != stands.end()) bearer_.spot = hero->spot;
+}
+
 // A number for the picture of a figure as it looks in a cell, and for what the shaders get to know of it there.
 uint64_t FigurePage::picture_of(const Stand& stand, const Stand& whose) const {
     const uint64_t picture = graphics_.picture_of(stand.drawing, whose.figure.left, whose.figure.top);

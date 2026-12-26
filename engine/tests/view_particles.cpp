@@ -163,14 +163,16 @@ void test_bands() {
     band.life = 6;
     band.begin(one, other);
     for (int i = 0; i < 5; i++) band.go_on(one, other, 3);
-    bands.step(1, pieces);
+    bands.step(1);
+    bands.cut(0, pieces);
     check(!pieces.empty(), "a band is made of pieces");
     check(std::all_of(pieces.begin(), pieces.end(), [](const ParticleDrawing::Piece& piece) { return piece.points[0].strength >= 0 && piece.points[0].strength <= 1; }),
           "none is brighter than it may be");
     check(&bands.find(7, {}) == &band, "it belongs to its instance");
     pieces.clear();
-    bands.step(9, pieces);
-    bands.step(1, pieces);
+    bands.step(9);
+    bands.step(1);
+    bands.cut(0, pieces);
     check(pieces.empty(), "it is gone after its life");
 }
 

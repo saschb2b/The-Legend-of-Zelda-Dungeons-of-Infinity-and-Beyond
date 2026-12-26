@@ -51,7 +51,7 @@ bool unzip_in_pieces(Bytes stream, size_t most, TestDice& dice, std::vector<uint
 }
 
 void test_both_ways(Failures& failures) {
-    TestDice dice;
+    TestDice dice, limits;
     std::vector<uint8_t> out;
     for (int round = 0; round < 1000; ++round) {
         const int kind = round % 6;
@@ -66,6 +66,11 @@ void test_both_ways(Failures& failures) {
         failures.check(unzip(view(packed), out, size) && out == raw, name + " with its size known");
         failures.check(!unzip(view(packed), out, size + 1) && out.empty(), name + " smaller than expected");
         failures.check(size == 0 || (!unzip(view(packed), out, size - 1) && out.empty()), name + " larger than expected");
+        failures.check(unzip_at_most(view(packed), out, size) && out == raw, name + " with room for all of it");
+        const size_t less = size > 0 ? limits.below(size) : 0;
+        std::vector<uint8_t> part;
+        failures.check(size == 0 || (!unzip_at_most(view(packed), part, less) && part.empty() && part.capacity() < 4 * packed.size() + 2 * less + 1000),
+                       name + " with less room");
         for (const size_t most : {size_t{1}, size_t{100}, size_t{1000000}}) {
             if (most > 1 || size < 20000) failures.check(unzip_in_pieces(view(packed), most, dice, out) && out == raw, name + " in pieces");
         }

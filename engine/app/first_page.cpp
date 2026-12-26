@@ -25,10 +25,8 @@ constexpr Glass kGold = {{0.973f, 0.816f, 0.376f, 1}, {0, 0, 0, 0}, {0.6f, -9, 0
 constexpr uint32_t kCream = 0xe0eef4, kQuiet = 0xcec6ce;  // NovaCream and NovaQuiet. The lowest byte is red
 constexpr uint32_t kFire = 0x50a0ff, kSparkColour = 0x60c0ff, kNight = 0x120a06, kRain = 0xffd8c0;
 
-// The ring in the name: its middle in parts of the picture, and the size of its way in parts of its width (NovaTitle_RingAt).
-constexpr float kRingX = 0.5f, kRingY = 0.684f, kRingWide = 118.0f / 1600, kRingHigh = 128.0f / 1600;
-
-constexpr float kTurn = 6.2831853f;
+// The light at the end of the gates in our logo, in parts of its picture (NovaLogo_GateX and Y).
+constexpr float kGateX = 0.5f, kGateY = 531.25f / 728;
 
 uint32_t with_opacity(uint32_t colour, float opacity) {
     return colour | static_cast<uint32_t>(std::clamp(opacity, 0.0f, 1.0f) * 255 + 0.5f) << 24;
@@ -326,22 +324,21 @@ void FirstPage::draw_text() {
     draw_spark(last_);
 }
 
-// As the bar grows, a spark goes once around the ring in the name. The game's title begins with it.
+// As the bar grows, so does the light at the end of the gates. The game's title begins with it.
 void FirstPage::draw_spark(double now) {
     if (!graphics_.shader_works(spark_)) return;
     const float wide = static_cast<float>(layout_.title.width);
-    const float x = static_cast<float>(layout_.title.x) + kRingX * wide;
-    const float y = static_cast<float>(layout_.title.y) + kRingY * static_cast<float>(layout_.title.height);
-    const auto light = [this](float at_x, float at_y, float size, float strength) {
-        draw_quad(light_, at_x - size / 2, at_y - size / 2, at_x + size / 2, at_y + size / 2, with_opacity(kSparkColour, strength));
+    const float x = static_cast<float>(layout_.title.x) + kGateX * wide;
+    const float y = static_cast<float>(layout_.title.y) + kGateY * static_cast<float>(layout_.title.height);
+    const auto light = [&](float size, float strength) {
+        draw_quad(light_, x - size / 2, y - size / 2, x + size / 2, y + size / 2, with_opacity(kSparkColour, strength));
     };
     constexpr int kOne = 2, kInverseAlpha = 6;
     graphics_.set_blend_factors(kOne, kInverseAlpha, kOne, kInverseAlpha);
     graphics_.set_shader(spark_);
-    const float turn = (0.25f - progress_) * kTurn, across = std::cos(turn) / (1 + std::sin(turn) * std::sin(turn));
     const float pulse = 1 + 0.08f * wave(now, 4.1, 0) + 0.05f * wave(now, 9.7, 1);
-    if (progress_ < 1) light(x + kRingWide * wide * across, y + kRingHigh * wide * std::sin(turn) * across, 0.17f * wide * pulse, spark_part_ * text_part_);
-    if (flash_ > 0) light(x, y, (0.24f + 0.24f * (1 - flash_)) * wide, flash_ * flash_);
+    if (progress_ < 1) light((0.05f + 0.13f * progress_) * wide * pulse, (0.4f + 0.6f * progress_) * spark_part_ * text_part_);
+    if (flash_ > 0) light((0.24f + 0.24f * (1 - flash_)) * wide, flash_ * flash_);
     graphics_.set_shader(-1);
     graphics_.set_blend_mode(0);
 }

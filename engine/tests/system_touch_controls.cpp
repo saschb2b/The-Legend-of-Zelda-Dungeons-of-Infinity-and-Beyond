@@ -96,33 +96,33 @@ void check_all_places() {
 }
 
 // Where Chrome 159 put the website's buttons. There the game had 16:9 also in an upright window. It is higher here, and half of what it
-// grew by moves them down.
+// grew by moves them down. And the website said SELECT and START, whose shorter words here make the two narrower.
 void check_places_of_website() {
     struct Case {
         TouchScreen screen;
         float a[4], l[4], select[4], start[4], status[4], pad[4];
     };
     const Case cases[] = {
-        {{640, 360, 1, 0, 0, 0, 0}, {576.6f, 257.5f, 48, 48}, {15.4f, 9, 69.6f, 40}, {197.6f, 309.2f, 80.2f, 40},
-         {367.4f, 309.2f, 75, 40}, {315.3f, 9, 81.4f, 40}, {15.4f, 216.7f, 132.5f, 132.5f}},
-        {{1920, 1080, 3, 0, 0, 0, 0}, {1729.9f, 772.5f, 144, 144}, {46.1f, 27, 208.8f, 120}, {592.8f, 927.6f, 240.7f, 120},
-         {1102.3f, 927.6f, 224.9f, 120}, {945.9f, 27, 244.2f, 120}, {46.1f, 650, 397.6f, 397.6f}},
-        {{2400, 1080, 3, 90, 0, 90, 63}, {2153.4f, 717.9f, 156.6f, 156.6f}, {90, 27, 227.1f, 120},
-         {779.5f, 897, 261.1f, 120}, {1376.6f, 897, 243.9f, 120}, {1175.6f, 27, 264.9f, 120}, {90, 585.1f, 431.9f, 431.9f}},
-        {{2796, 1290, 3, 177, 0, 177, 63}, {2432, 869.8f, 187, 187}, {177, 32.2f, 271.2f, 140.2f}, {901.9f, 1086.8f, 310.7f, 140.2f},
-         {1604, 1086.8f, 290.2f, 140.2f}, {1369.4f, 32.2f, 315.1f, 140.2f}, {177, 712.3f, 514.7f, 514.7f}},
-        {{1280, 960, 1, 0, 0, 0, 0}, {1173.3f, 786, 76, 76}, {30.7f, 24, 110.2f, 52}, {443.4f, 879.2f, 110.7f, 52},
-         {733.3f, 879.2f, 103.3f, 52}, {660.7f, 24, 112.3f, 52}, {30.7f, 722.5f, 208.7f, 208.7f}},
-        {{2048, 1536, 2, 0, 0, 0, 40}, {1846.9f, 1199.6f, 152, 152}, {49.1f, 38.4f, 220.4f, 104}, {666.6f, 1385.9f, 221.3f, 104},
-         {1174.7f, 1385.9f, 206.7f, 104}, {1034.6f, 38.4f, 224.5f, 104}, {49.1f, 1072.5f, 417.4f, 417.4f}},
-        {{360, 640, 1, 0, 0, 0, 0}, {293.4f, 394.5f, 52.2f, 52.2f}, {14.4f, 270.2f, 75.7f, 40}, {79.5f, 531, 75.1f, 40},
-         {210.6f, 531, 69.9f, 40}, {147.4f, 270.2f, 65.3f, 40}, {14.4f, 348.6f, 144, 144}},
-        {{1080, 2400, 3, 0, 0, 0, 0}, {880.3f, 1406.5f, 156.6f, 156.6f}, {43.2f, 937.3f, 227.1f, 120}, {238.5f, 1912.3f, 225.4f, 120},
-         {631.9f, 1912.3f, 209.7f, 120}, {442.1f, 937.3f, 195.8f, 120}, {43.2f, 1268.9f, 431.9f, 431.9f}},
-        {{1290, 2796, 3, 0, 177, 0, 102}, {1051.4f, 1613.5f, 187, 187}, {51.6f, 1182.9f, 271.2f, 140.2f}, {337.2f, 2090.8f, 225.4f, 140.2f},
-         {743.1f, 2090.8f, 209.7f, 140.2f}, {528.7f, 1182.9f, 232.7f, 140.2f}, {51.6f, 1449.6f, 514.7f, 514.7f}},
-        {{960, 1280, 1, 0, 0, 0, 0}, {845.6f, 870.2f, 76, 76}, {38.4f, 725.7f, 110.2f, 52}, {340.3f, 1038.7f, 75.1f, 52},
-         {549.8f, 1038.7f, 69.9f, 52}, {438.6f, 725.7f, 82.9f, 52}, {38.4f, 803.9f, 208.7f, 208.7f}},
+        {{640, 360, 1, 0, 0, 0, 0}, {576.6f, 257.5f, 48, 48}, {15.4f, 9, 69.6f, 40}, {204.7f, 309.2f, 76.4f, 40}, {370.7f, 309.2f, 64.5f, 40},
+         {315.3f, 9, 81.4f, 40}, {15.4f, 216.7f, 132.5f, 132.5f}},
+        {{1920, 1080, 3, 0, 0, 0, 0}, {1729.9f, 772.5f, 144, 144}, {46.1f, 27, 208.8f, 120}, {614.3f, 927.6f, 229.3f, 120},
+         {1112.4f, 927.6f, 193.4f, 120}, {945.9f, 27, 244.2f, 120}, {46.1f, 650, 397.6f, 397.6f}},
+        {{2400, 1080, 3, 90, 0, 90, 63}, {2153.4f, 717.9f, 156.6f, 156.6f}, {90, 27, 227.1f, 120}, {802.8f, 897, 248.7f, 120},
+         {1387.5f, 897, 209.7f, 120}, {1175.6f, 27, 264.9f, 120}, {90, 585.1f, 431.9f, 431.9f}},
+        {{2796, 1290, 3, 177, 0, 177, 63}, {2432, 869.8f, 187, 187}, {177, 32.2f, 271.2f, 140.2f}, {929.8f, 1086.8f, 295.9f, 140.2f},
+         {1617.1f, 1086.8f, 249.3f, 140.2f}, {1369.4f, 32.2f, 315.1f, 140.2f}, {177, 712.3f, 514.7f, 514.7f}},
+        {{1280, 960, 1, 0, 0, 0, 0}, {1173.3f, 786, 76, 76}, {30.7f, 24, 110.2f, 52}, {453.3f, 879.2f, 105.4f, 52}, {738, 879.2f, 88.7f, 52},
+         {660.7f, 24, 112.3f, 52}, {30.7f, 722.5f, 208.7f, 208.7f}},
+        {{2048, 1536, 2, 0, 0, 0, 40}, {1846.9f, 1199.6f, 152, 152}, {49.1f, 38.4f, 220.4f, 104}, {686.5f, 1385.9f, 210.7f, 104},
+         {1184, 1385.9f, 177.5f, 104}, {1034.6f, 38.4f, 224.5f, 104}, {49.1f, 1072.5f, 417.4f, 417.4f}},
+        {{360, 640, 1, 0, 0, 0, 0}, {293.4f, 394.5f, 52.2f, 52.2f}, {14.4f, 270.2f, 75.7f, 40}, {86.6f, 531, 71.3f, 40}, {213.9f, 531, 59.5f, 40},
+         {147.4f, 270.2f, 65.3f, 40}, {14.4f, 348.6f, 144, 144}},
+        {{1080, 2400, 3, 0, 0, 0, 0}, {880.3f, 1406.5f, 156.6f, 156.6f}, {43.2f, 937.3f, 227.1f, 120}, {259.8f, 1912.3f, 214.1f, 120},
+         {641.9f, 1912.3f, 178.4f, 120}, {442.1f, 937.3f, 195.8f, 120}, {43.2f, 1268.9f, 431.9f, 431.9f}},
+        {{1290, 2796, 3, 0, 177, 0, 102}, {1051.4f, 1613.5f, 187, 187}, {51.6f, 1182.9f, 271.2f, 140.2f}, {358.5f, 2090.8f, 214.1f, 140.2f},
+         {753.1f, 2090.8f, 178.4f, 140.2f}, {528.7f, 1182.9f, 232.7f, 140.2f}, {51.6f, 1449.6f, 514.7f, 514.7f}},
+        {{960, 1280, 1, 0, 0, 0, 0}, {845.6f, 870.2f, 76, 76}, {38.4f, 725.7f, 110.2f, 52}, {347.4f, 1038.7f, 71.3f, 52},
+         {553.1f, 1038.7f, 59.5f, 52}, {438.6f, 725.7f, 82.9f, 52}, {38.4f, 803.9f, 208.7f, 208.7f}},
     };
     for (const Case& one : cases) {
         Controls touch;
@@ -203,6 +203,23 @@ void check_first_touch() {
     touch.set_controller(true);
     touch.set_controller(false);
     check(!touch.shown(), "if they were there before");
+}
+
+// The place of the title goes on behind the buttons.
+void check_filled() {
+    Controls touch;
+    touch.set_screen(kPhone);
+    touch.show();
+    const Controls::Part part = touch.game();
+    check(part.width < kPhone.width && part.x > 0, "a long phone has room beside the game");
+    touch.fill(true);
+    check(touch.game().x == 0 && touch.game().width == kPhone.width && touch.game().height == kPhone.height, "something fills all of it");
+    check(touch.part().x == part.x && touch.part().width == part.width, "and it is known what the game will have");
+    touch.set_screen({kPhone.height, kPhone.width, kPhone.density});
+    check(touch.upright() && touch.game().height == kPhone.width && touch.part().height < kPhone.width / 2, "upright as well, where the game has less than half of it");
+    touch.set_screen(kPhone);
+    touch.fill(false);
+    check(touch.game().x == part.x && touch.game().width == part.width, "until that is over");
 }
 
 // Where the game waits for nothing but a tap, that may be anywhere.
@@ -559,6 +576,34 @@ void check_aside() {
     check(see(11, true) == 0 && see(11.1, false) == 0 && see(11.4, false) == 0.48f, "with less movement it only waits");
 }
 
+// One that somebody stands behind can be seen through, and it works all the time.
+void check_faint() {
+    Rig rig;
+    const auto see = [&](double time, bool faint, int control = Controls::kStart) {
+        if (faint) rig.touch.set_faint(Controls::kStart);
+        float opacity = 0;
+        for (const Controls::Piece& piece : rig.touch.pieces(time)) {
+            if (piece.place == control || piece.place == control + 10) opacity = std::max(opacity, piece.opacity);
+        }
+        return opacity;
+    };
+    check(see(0, false) == 0.48f, "nobody is behind START");
+    see(1, true);
+    const float half = see(1.05, true), faint = see(1.2, true);
+    check(half < 0.4f && half > faint && faint > 0.1f && faint < 0.16f, "it gets faint: " + std::to_string(half) + " " + std::to_string(faint));
+    check(see(1.2, true, Controls::kA) == 0.48f, "the others do not");
+    rig.down(1, Controls::kStart);
+    rig.expect(kBits[Controls::kStart], kBits[Controls::kStart], "it works");
+    see(1.3, true);
+    const float pressed = see(1.5, true);
+    check(pressed > 0.4f && pressed < 0.5f, "one sees that it is pressed, and what is behind it: " + std::to_string(pressed));
+    rig.touch.release_all();
+    see(2, true);
+    check(see(2.5, true) == faint, "and faint again");
+    check(see(3, false) == faint && see(3.2, false) == faint, "it does not come back at once");
+    check(see(3.5, false) == 0.48f, "but a moment later");
+}
+
 // The parts of a button with a word have to fit together without a gap, and none may lie on another, because they are not opaque.
 void check_parts() {
     const TouchScreen screens[] = {
@@ -702,12 +747,14 @@ int main() {
     check_all_places();
     check_places_of_website();
     check_first_touch();
+    check_filled();
     check_beside();
     check_buttons();
     check_pad();
     check_lost_releases();
     check_looks();
     check_aside();
+    check_faint();
     check_parts();
     check_random_fingers(1000000);
     return result();

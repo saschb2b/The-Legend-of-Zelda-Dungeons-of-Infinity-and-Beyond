@@ -1,4 +1,5 @@
 // Unpacking zlib streams that are there as a whole.
+#include <algorithm>
 #include <memory>
 
 #include "core/inflate.h"
@@ -11,7 +12,7 @@ using namespace deflate;
 
 class Unpacker {
 public:
-    Unpacker(Bytes in, std::vector<uint8_t>& out, size_t size) : out_(out), wanted_(size) { in_.in = in; }
+    Unpacker(Bytes in, std::vector<uint8_t>& out, size_t size, size_t most) : out_(out), wanted_(size), most_(std::min(size, most)) { in_.in = in; }
 
     bool run() {
         in_.refill();
@@ -28,7 +29,7 @@ public:
             last = in_.take(1) != 0;
             const uint32_t kind = in_.take(2);
             const bool good = kind == 0 ? copy_block() : (kind == 1 ? codes_.use_fixed() : kind == 2 && codes_.read(in_)) && read_block();
-            if (!good || size_ > wanted_) return false;
+            if (!good || size_ > most_) return false;
         }
         if (wanted_ != kUnknownSize && wanted_ != size_) return false;
         out_.resize(size_);
@@ -42,9 +43,9 @@ public:
 private:
     // Makes sure that `count` more bytes and the slack fit. False if that is more than the caller wants.
     bool make_room(size_t count) {
-        if (size_ > wanted_ || count > wanted_ - size_) return false;
+        if (size_ > most_ || count > most_ - size_) return false;
         const size_t needed = size_ + count + BlockCodes::kSlack;
-        if (needed > out_.size()) out_.resize(std::max(needed, 2 * out_.size()));
+        if (needed > out_.size()) out_.resize(needed + std::min(out_.size(), most_ - size_ - count));
         return true;
     }
 
@@ -73,17 +74,20 @@ private:
     BitReader in_;
     std::vector<uint8_t>& out_;  // `size_` bytes are done, the rest is room
     size_t size_ = 0;
-    size_t wanted_;
+    size_t wanted_, most_;
     BlockCodes codes_;
 };
 
 }  // namespace
 
-bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size) {
-    const auto unpacker = std::make_unique<Unpacker>(in, out, size);  // too large for the stack of a browser
+static bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size, size_t most) {
+    const auto unpacker = std::make_unique<Unpacker>(in, out, size, most);  // too large for the stack of a browser
     if (unpacker->run()) return true;
     out.clear();
     return false;
 }
+
+bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size) { return unzip(in, out, size, size); }
+bool unzip_at_most(Bytes in, std::vector<uint8_t>& out, size_t most) { return unzip(in, out, kUnknownSize, most); }
 
 }  // namespace beyond

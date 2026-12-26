@@ -10,7 +10,6 @@
 
 function NovaMenuPlace_Init() {
     PlaceTime = 0;
-    PlaceWaited = false;
     PlaceSeen = 0;
     PlaceIsThere = false;
     PlaceIsDrawn = false;
@@ -23,8 +22,8 @@ function NovaMenuPlace_Init() {
 }
 
 function NovaMenuPlace_Step(waits) {
-    if (waits) PlaceWaited = true;
-    else PlaceTime++;
+    if (!waits) PlaceTime++;
+    global.NovaTitleWords.gone++;
     if (PlaceIsThere) {
         PlaceSeen++;
         if (PlaceSeen == 1) NovaTitleRain_Begin(60);
@@ -92,13 +91,12 @@ function NovaMenuPlace_Show() {
     if (NovaMenuPlace_IsHidden()) return;
     NovaVista_Show(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
     NovaTitle_Cover(c_black, PlaceDark * (1 - NovaTitle_Smooth(0, 50, PlaceSeen)));
-    if (PlaceFrom != undefined && PlaceTime < 10 && !PlaceWaited) NovaTitle_DrawPrompt(PlaceFrom + PlaceTime, 1 - PlaceTime / 10);
 }
 
 // The logo in its corner over the rows, or on its way there
 function NovaMenuPlace_DrawLogo() {
     var width = 168;
-    var there = {x: 34 + width / 2, y: -31 + NovaLogo_RingY * width / NovaLogo_Wide, width: width};
+    var there = {x: 34 + width / 2, y: -31 + NovaLogo_GateY * width / NovaLogo_Wide, width: width};
     var fit = NovaMenu_FindFit(NovaHome_Boxes());
     there = {x: 200 + (there.x - 200) * fit.scale + fit.shift, y: (there.y + 38) * fit.scale - 38 + fit.drop, width: width * fit.scale};
     var time = (PlaceFrom ?? 700) + PlaceTime;
@@ -112,12 +110,16 @@ function NovaMenuPlace_DrawLogo() {
         logo.x = lerp(logo.x, there.x, part);
         logo.y = lerp(logo.y, there.y, part);
         logo.width = lerp(logo.width, there.width, part);
-        logo.ring = lerp(logo.ring, 1, come);
-        logo.key = lerp(logo.key, 1, come);
+        logo.closer = lerp(logo.closer, 1, come);
+        logo.stones = lerp(logo.stones, 1, min(1, come * 2));
+        logo.wall = lerp(logo.wall, 1, max(0, come * 1.5 - 0.5));
+        logo.painted = lerp(logo.painted, 1, come);
+        logo.reach = lerp(logo.reach, 8, come);
+        logo.strength = lerp(logo.strength, 1, come);
         for (var i = 0; i < 3; i++) logo.letters[i] = lerp(min(logo.letters[i], 1 + 9 * logo.steps[i]), 1 + 9 * logo.steps[i], come);
     }
     if (NovaMenu_Dissolved() > 0) {
         var scale = logo.width / NovaLogo_Wide;
-        NovaLogo_Draw(logo.x - NovaLogo_RingX * scale, logo.y - NovaLogo_RingY * scale, logo.width, 1 - NovaMenu_Dissolved());
+        NovaLogo_Draw(logo.x - NovaLogo_GateX * scale, logo.y - NovaLogo_GateY * scale, logo.width, 1 - NovaMenu_Dissolved(), -1, logo.light);
     } else NovaTitle_DrawLogo(logo);
 }

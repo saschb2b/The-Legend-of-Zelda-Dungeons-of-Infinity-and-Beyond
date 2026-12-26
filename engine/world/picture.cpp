@@ -59,6 +59,11 @@ void Picture::draw(int64_t time) {
     drawing_.graphics.end_picture();
 }
 
+void Picture::begin_again() {
+    view_window();
+    drawing_.graphics.clear(kBlack);
+}
+
 void Picture::draw_frame() {
     if (!run_events(kPreDraw) || !draw_views()) return;
     view_window();

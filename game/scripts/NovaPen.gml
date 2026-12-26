@@ -43,6 +43,18 @@ function NovaPen_Block(x, y, width, height, radius, turn = 0) {
 
 function NovaPen_Circle(x, y, radius) { return NovaPen_Block(x, y, 2 * radius, 2 * radius, radius); }
 
+// A cross with sharp corners. `size` is how far its arms go out
+function NovaPen_Cross(x, y, size) {
+    static ways = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    var half = 0.34 * size, corners = [];
+    for (var i = 0; i < 4; i++) { // the three corners of an arm and the one behind it, each twice
+        var out_x = ways[i][0], out_y = ways[i][1], on_x = -out_y, on_y = out_x;
+        var arm = [out_x * size - on_x * half, out_y * size - on_y * half, out_x * size + on_x * half, out_y * size + on_y * half, (out_x + on_x) * half, (out_y + on_y) * half];
+        for (var k = 0; k < 6; k += 2) array_push(corners, x + arm[k], y + arm[k + 1], x + arm[k], y + arm[k + 1]);
+    }
+    return NovaPen_Round(corners, true);
+}
+
 // A `side` of -1 draws its mirror image. The line is `width` units wide at every size
 function NovaPen_Stroke(path, x, y, size, side, width, colour, alpha) {
     draw_set_color(colour);

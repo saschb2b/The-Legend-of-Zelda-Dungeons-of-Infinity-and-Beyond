@@ -2,11 +2,9 @@
 // a file as soon as the program has one for them. An Android app has no error output, there `adb logcat -s beyond` shows them.
 #pragma once
 
-#include <cstdarg>
 #include <cstdio>
-#if defined(__ANDROID__)
-#include <android/log.h>
-#endif
+#include <string>
+#include <string_view>
 
 namespace beyond {
 
@@ -15,6 +13,16 @@ inline FILE*& log_file() {
     static FILE* file = nullptr;
     return file;
 }
+
+// The player's home folder, nullptr without one. Whoever sets it owns it. From then on "~" stands for it in every line, because players send us
+// that file, and the name of the folder is mostly their own.
+inline const std::string*& log_home() {
+    static const std::string* home = nullptr;
+    return home;
+}
+
+// A text in which "~" stands for the player's home folder, and for the name of that folder in other paths, like those of USB sticks.
+std::string without_home(std::string_view text, std::string_view home);
 
 // A log that needs no attention has the first of these, because the program ended as it should, or the second one is its last line, because
 // phones end an app in the background without a word. After any other end the next start says so (app/home.h).
@@ -28,23 +36,6 @@ __attribute__((format(__MINGW_PRINTF_FORMAT, 1, 2)))
 #elif defined(__GNUC__)
 __attribute__((format(printf, 1, 2)))
 #endif
-inline void log_line(const char* format, ...) {
-    FILE* const files[] = {stderr, log_file()};
-    for (FILE* const to : files) {
-        if (!to) continue;
-        va_list arguments;
-        va_start(arguments, format);
-        vfprintf(to, format, arguments);
-        va_end(arguments);
-        fputc('\n', to);
-        fflush(to);  // a program that crashes would take it along
-    }
-#if defined(__ANDROID__)
-    va_list arguments;
-    va_start(arguments, format);
-    __android_log_vprint(ANDROID_LOG_INFO, "beyond", format, arguments);
-    va_end(arguments);
-#endif
-}
+void log_line(const char* format, ...);
 
 }  // namespace beyond

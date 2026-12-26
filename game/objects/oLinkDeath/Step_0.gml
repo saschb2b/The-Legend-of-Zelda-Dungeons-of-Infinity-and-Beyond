@@ -63,17 +63,18 @@ if(GameOver){
 
 if(ShowMenu && !Quit){
 
-	if(input_check_pressed("down")){
+	var _Row = NovaOver_InRow();
+	if(input_check_pressed("down") || (_Row && input_check_pressed("right"))){
 		Selector_Index = (Selector_Index + 1) mod 3;
 		audio_play_sound(Sound_Text, 1, false);
 	}
-	if(input_check_pressed("up")){
+	if(input_check_pressed("up") || (_Row && input_check_pressed("left"))){
 		Selector_Index--;
 		if(Selector_Index < 0) Selector_Index = 2;
 		audio_play_sound(Sound_Text, 1, false);
 	}
 
-	if(input_check_pressed("menu_input") && alarm[4] == -1){
+	if(NovaConfirmPressed() && alarm[4] == -1){
 		audio_stop_all();
 		audio_play_sound(Sound_TextDone, 1, false);
 		alarm[3] = -1;

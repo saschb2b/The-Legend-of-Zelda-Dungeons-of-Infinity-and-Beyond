@@ -105,6 +105,7 @@ private:
     std::vector<Chunk> chunks_;
     Chunk chunk_;                           // the one that is being read
     std::vector<uint32_t> item_addresses_;  // of texture_items, rising
+    size_t tiles_ = 0;                      // of all rooms so far
     std::string problem_;
 };
 

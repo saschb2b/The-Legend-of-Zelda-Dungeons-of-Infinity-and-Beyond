@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace beyond {
 
@@ -39,9 +40,29 @@ public:
     double rest() const { return rest_; }
     // Whether the picture that belongs to these steps may have to be shown again.
     bool repeats() const { return !called_ && (trying_ || steps_per_refresh() < 0.99); }
+
+    // --- Pictures between two steps (view/between.h) -------------------------------------------------------------------------
+    // Whether there can be any: the display is faster than the game, and sets the pace.
+    bool is_faster() const { return !called_ && !by_time_ && fast_forward_ == 1 && steps_per_refresh() < 0.99; }
+    double steps_per_refresh() const;
+    double refresh() const { return period_; }  // seconds
+    // From now on there is a picture after every so many refreshes, and steps come only with one of them. 0: a picture belongs to its steps, as always.
+    void set_every(int refreshes);
+    int every() const { return every_; }
+    // After steps() gave 0 and there is nothing to wait for: whether a new picture is due, or the last one has to be shown again.
+    bool wants_picture() const { return every_ > 0 && waited_ == 0; }
+    // So much of the way from the step before to the newest one belongs to a picture that comes now, from 0 to 1. This counts refreshes like the steps,
+    // so all pictures have the same distance from each other.
+    double part() const;
+    // Whether the next picture is due before the next step.
+    bool goes_on() const { return every_ > 0 && due_ + every_ * steps_per_refresh() < 1 - 1e-6; }
+    // So many refreshes went by before the last call of steps() in which there should have been a picture.
+    int missed() const { return missed_; }
+
     // The display's refreshes per second, for messages: as the system reports them. A browser does not, so there it is the highest rate at
     // which it has called us regularly, because a slow device misses some of them. 0 if nobody knows.
     double refresh_rate() const { return called_ ? called_at_best_ : reported_ > 0 ? 1 / reported_ : 0; }
+    std::string describe() const;  // this and what is counted, for the log
     // A picture that comes so many seconds after the one before is late: more than half a refresh later than such a display wants it.
     double late_after() const;
 
@@ -62,7 +83,7 @@ private:
     static constexpr int kIntervals = 15;
     static constexpr int kFirstTry = 120;
 
-    double steps_per_refresh() const;
+    int parts() const;
     void count_refreshes(double period);
     void go_by_time();
     void measure(double passed);
@@ -85,6 +106,7 @@ private:
     double last_ = -1;          // time of the last call
     double late_ = 0;           // refreshes that have passed but are not counted yet. Below 0 when pictures came early
     double due_ = 0;            // steps
+    int every_ = 0, waited_ = 0, missed_ = 0;  // refreshes: between two pictures, since the last one, and too many before it
     double rest_ = 0;
     double intervals_[kIntervals] = {};
     int interval_count_ = 0;

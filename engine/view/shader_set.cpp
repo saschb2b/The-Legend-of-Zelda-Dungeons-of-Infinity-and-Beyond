@@ -59,6 +59,8 @@ std::string join(std::initializer_list<const char*> pieces) {
     return text;
 }
 
+constexpr const char* kReturns = "#define RETURNS\n";  // before kLight: it knows what comes back from walls and floors (returned_light.h)
+
 std::string written(const Vector& way) { return " vec3(" + std::to_string(way.x) + ", " + std::to_string(way.y) + ", " + std::to_string(way.z) + ")"; }
 
 // What a text asks for comes before it: the quality, how high the blades in a floor are and the quads that show them, and how many matters there are,
@@ -107,13 +109,13 @@ void ShaderSet::add_all(Quality quality) {
     // --- The scene ---------------------------------------------------------------------------------------------------
     const char* const reads = graphics_.corners_read() ? "#define CORNERS_READ\n" : "";
     if (has_all) {
-        add(kRelief, "relief", {kReliefCorner, kFamily, kReliefVertex}, {kToned, kSharp, kSkin, kPatternReads, kGusts, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kLightLines, kShining, kPanes, kSunlight, kDrawn, kTop, kWater, kStrokes, kBrighter, kPour, kRings, kMud, kWays, "uniform sampler2D Shadow;\n", kKeptThere, kBetweenWalls, kWorkedStone, kOnStone, kShadeOfCliffs, kStoneOfWall, kPolished, kBladeInFloor, kMarkOnTop, kGlints, kOnWater, kReliefFull});
-        add(kBody, "body", {kLight, kGameLight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkin, kPatternReads, kWorkedStone, kNight, kWetness, kShoulder, kLight, kStill, kGameLight, kShining, kKeptThere, kKeptFromHim, kPanes, kSunlight, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kGlints, kOnItsFloor, kMarkAbove, kBodyFull});
+        add(kRelief, "relief", {kReliefCorner, kFamily, kReliefVertex}, {kToned, kSharp, kSkin, kPatternReads, kGusts, kNight, kWetness, kShoulder, kReturns, kLight, kStill, kGameLight, kLightLines, kShining, kPanes, kSunlight, kDrawn, kLedgeOnTop, kTop, kWater, kStrokes, kBrighter, kPour, kRings, kMud, kWays, "uniform sampler2D Shadow;\n", kKeptThere, kBetweenWalls, kReturned, kWorkedStone, kOnStone, kShadeOfCliffs, kStoneOfWall, kPolished, kBladeInFloor, kMarkOnTop, kGlints, kOnWater, kReliefFull});
+        add(kBody, "body", {kLight, kGameLight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkin, kPatternReads, kWorkedStone, kNight, kWetness, kShoulder, kReturns, kLight, kStill, kGameLight, kShining, kKeptThere, kKeptFromHim, kPanes, kSunlight, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kGlints, kOnItsFloor, kReturned, kMarkAbove, kBodyFull});
         add(kPlant, "plant", {reads, kLight, kStill, kNight, kSunlightAtCorners, kGusts, kGrowing, kToned, kPlantCorner, kMarkAbove, kPlantVertex}, {reads, kNight, kShoulder, kLight, kStill, kShining, kPlantShape, kPlantFull});
         add(kMeadow, "meadow", {reads, kLight, kStill, kSunlightAtCorners, kGusts, kGrowing, kMeadowCorner, kMeadowVertex}, {reads, kToned, kNight, kShoulder, kLight, kStill, kMeadowShape, kMeadowFragment, kWays, kMeadowMain});
-        add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kLight, kStill, kShining, kKeptThere, kKeptFromHim, kGate, kWading, kCardReads, kIce, kCardFull});
+        add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kReturns, kLight, kStill, kShining, kKeptThere, kKeptFromHim, kGate, kWading, kCardReads, kIce, kCardFull});
     } else {
-        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kTop, kShadeOfCliffs, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kBrighter, kPour, kRings, kPuddles, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kReliefPlain});
+        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kGusts, kNight, kShoulder, kSunlightOnCanvas, kDrawn, kWater, kBrighter, kPour, kRings, kPuddles, kLedgeOnTop, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kReliefPlain});
         add(kBody, "body", {kLight, kGameLight, kDull, kNight, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kShoulder, kSunlightOnCanvas, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kOnItsFloor, kMarkAbove, kBodyPlain});
         add(kSingleLeaves, "leaves", {kLight, kDull, kNight, kGusts, kGrowing, kPlantCorner, kPlantVertex}, {"#undef smoothstep\n", kToned, kShoulder, kLight, kShining, kPlantShape, kPlantPlain});
         add(kSingleBlades, "blades", {kGusts, kGrowing, kMeadowCorner, kMeadowPictureVertex}, {"#undef smoothstep\n", kToned, kShoulder, kMeadowShape, kMeadowPictureFragment});
@@ -195,7 +197,10 @@ void ShaderSet::add_all(Quality quality) {
     }
 
     // --- The lens ------------------------------------------------------------------------------------------------------
-    if (has_all) add_flat(kReduced, "reduced", {kReadScene, kReduce, kBlurMain});
+    if (has_all) {
+        add_flat(kReduced, "reduced", {kReadScene, kReduce, kBlurMain});
+        add_flat(kFarReduced, "far reduced", {"#define FAR\n", kFarAway, kReadScene, kReduce, kBlurMain});
+    }
     if (wants_bright_) add_flat(kBrightLight, "bright light", {kReadLight, kReduce, kBlurMain});
     add_flat(kSoftAcross, "soft across", {kReadScene, kBlur, kBlurMain});
     add_flat(kSoftDown, "soft down", {kReadPlain, kBlur, kBlurMain});
@@ -203,8 +208,12 @@ void ShaderSet::add_all(Quality quality) {
     add_flat(kWideDown, "air", {kReadPlain, kWideBlur, kAirMain});
     add(kLens, "lens", {kFocus, kLensVertex}, {kFocus, kGrading, kLensMain});
     add(kStagedLens, "staged lens", {kFocus, kLensVertex}, {"#define STAGED\n", kFocus, kGrading, kStaged, kLensMain});
-    if (is_lit) add(kFarLens, "far lens", {kFocus, kLensVertex}, {"#define FAR\n", kFocus, kGrading, kLensMain});
-    else add_flat(kEnlarged, "enlarged", {kSharp, kEnlargedFragment});
+    if (is_lit) {
+        add(kFarLens, "far lens", {kFocus, kLensVertex}, {"#define FAR\n", kFarAway, kFocus, kGrading, kLensMain});
+        add_flat(kFarSoftAcross, "far soft across", {"#define FAR\n", kFarAway, kReadScene, kBlur, kBlurMain});
+    } else {
+        add_flat(kEnlarged, "enlarged", {kSharp, kEnlargedFragment});
+    }
 }
 
 // The game draws many things with a shader of its own, for its palettes and dark rooms. Our light comes on top of what that gives.

@@ -18,6 +18,7 @@
 #include "view/particles.h"
 #include "view/quality.h"
 #include "view/rooms.h"
+#include "view/shown_before.h"
 #include "view/storm.h"
 #include "view/things.h"
 
@@ -44,11 +45,17 @@ public:
     // When all are known: everything moves on, in the light of the last picture. `time` counts the steps.
     void end(const std::vector<Stand>& stands, int64_t time);
 
-    const std::vector<Particle>& particles() const { return particles_.all(); }
-    const std::vector<Particle>& shown() const { return shown_; }  // only in this picture
-    const std::vector<ParticleDrawing::Piece>& pieces() const { return pieces_; }
+    const std::vector<Particle>& particles() const { return is_back_ ? back_.particles : particles_.all(); }
+    const std::vector<Particle>& shown() const { return is_back_ ? back_.shown : shown_; }  // only in this picture
+    const std::vector<ParticleDrawing::Piece>& pieces() const { return is_back_ ? back_.pieces : pieces_; }
     const std::vector<Lighting::Guest>& lamps() const { return lamps_; }
     const Storm& storm() const { return storm_; }
+
+    // --- Pictures between two steps (between.h, effects_between.cpp) ---------------------------------------------------
+    void keep(bool on);  // From the next step on there may be some
+    // All of this as it was so many steps before the last one, less than 1, or with 0 as it is now
+    void look_back(float early);
+    size_t memory() const;
 
 private:
     // An effect of the game that is being watched.
@@ -199,7 +206,10 @@ private:
     // --- The sword (effects_sword.cpp) -------------------------------------------------------------------------------
     bool watch_sword(Sight& sight);
     void swing(Sight& sight, Instance& link, int state, const Colour& colour);
-    bool meet_wall(Particle tip, float x, float y);
+    enum Wall { kNoWall, kStoneWall, kHollowWall, kOnlyLooksSo };  // what the blade points at (NovaWall in game/scripts/NovaKnock.gml)
+    bool put_at_wall(Particle& tip, float x, float y) const;
+    void strike_sparks(const Particle& tip);
+    bool watch_knock(Sight& sight);
     void cut_grass(const Sight& sight, Instance& link, int state);
     bool watch_spin_spark(Sight& sight);
     bool watch_sparkle(Sight& sight);
@@ -379,7 +389,7 @@ private:
     void leave_key_block(Sight& sight);
     bool watch_floor_switch(Sight& sight);
     void blow_in_rain(const Sight& sight);  // with a leaf that comes in behind the player
-    void trickle(const Sight& sight, double x, double y, int count, float far);
+    void trickle(const Particle& from, int count, float far, const Colour& colour, float lasts = 1, float matters = 0.5f);
 
     // --- The storm (effects_storm.cpp) -------------------------------------------------------------------------------
     bool watch_leaf(Sight& sight);
@@ -398,7 +408,7 @@ private:
         explicit Known(Names& names);
         Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns,
             in_water, energy_palette, crystal_x, crystal_y, crystal_z, crystal_visible, crystals_begin, meets_across, meets_down, revealed, unlocked, beam_colour,
-            beam_x, beam_y, beam_turn, beam_way, started, christmas;
+            beam_x, beam_y, beam_turn, beam_way, started, christmas, blade_meets, hollow, struck;
     };
     const Known known_;
     TiltedCamera camera_;         // of this picture
@@ -432,6 +442,13 @@ private:
     std::vector<Bolt> bolts_;
     int storm_of_fire_ = 0;       // how long a medallion has been at work
     std::vector<ParticleDrawing::Piece> pieces_;
+    size_t first_band_ = 0, after_bands_ = 0;  // of these
+    bool keeps_ = false, is_back_ = false;     // for pictures between two steps
+    ShownBefore before_;
+    struct {
+        std::vector<Particle> particles, shown;
+        std::vector<ParticleDrawing::Piece> pieces;
+    } back_;                      // in such a picture
     std::vector<int> hidden_;     // doors that nobody has found, by their number
     Particle thrown_;             // where the hookshot or the boomerang was seen last,
     int64_t thrown_at_ = -1;      // and in which step

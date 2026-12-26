@@ -88,6 +88,11 @@ public:
 
     static constexpr float kOpen = 2;         // so long is a drop's way that is seen at once: a thirtieth of a second
 
+    // Whoever draws it sees it as it was so many steps before the last one, less than 1 (between.h).
+    void look_back(float early) { early_ = early; }
+    float early() const { return early_; }
+    Bead before(const Bead& bead) const;      // where it was then
+
 private:
     bool start(const Sky& sky, float x, float y, Drop& drop);
     void start_some(const Sky& sky);
@@ -102,7 +107,7 @@ private:
     void trace(Trace::Kind kind, const Cover& at, float size, int life, float strength);
     void move_beads();
 
-    float rate_ = 0, answers_ = 1, waiting_ = 0;
+    float rate_ = 0, answers_ = 1, waiting_ = 0, early_ = 0;
     std::vector<Body> bodies_;
     std::vector<Drop> drops_;
     std::vector<Bead> beads_;

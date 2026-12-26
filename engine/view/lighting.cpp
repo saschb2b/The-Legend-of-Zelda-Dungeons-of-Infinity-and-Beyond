@@ -84,7 +84,7 @@ Lighting::Lighting(World& world, const RoomModels& rooms)
       link_colour_(world.memory.names.number("LinkLight_RGB")), game_light_(world.memory.names.number("GlobalLighting")),
       saves_(world.memory.names.number("SaveLevel")), has_boss_(world.memory.names.number("IsBossLevel")),
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
-      new_year_(world.memory.names.number("NovaFireworks")),
+      new_year_(world.memory.names.number("NovaFireworks")), midnight_(world.memory.names.number("NovaMidnight")),
       link_(find_object(world.game, "oLink")), intro_(find_object(world.game, "oIntro")), mood_(mood_of(1)), torches_(world, rooms) {}
 
 const Value* Lighting::global(Name name) const { return rooms_.level().global(name); }
@@ -122,9 +122,8 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     rooms_.each([&](const RoomModel& model) {
         const Room& light = room(model.index);
         if (light.open < 1) dark += seen(model, x, y);
-        add_lamps(light, model, x, y, time, stage);
-        add_room_light(light, model, x, y);
-        add_fires(light, model, stage);
+        add_patches(light, model, x, y, stage);
+        each_lamp(light, model, x, y, time, stage, [&](int name, const Lamp& lamp, float weight, float present) { add(name, lamp, weight, present); });
     });
     // On the way from one of them to another it is that of both, each as much as one sees of it.
     if (dark > 0) everywhere_ = everywhere_ * (1 / static_cast<float>(dark));
@@ -171,7 +170,7 @@ void Lighting::update_night(int64_t time, int passed) {
     time_ = static_cast<float>(time % kTimeAround);
     sun_ = kDay;
     torches_.update(rain_, time_);
-    fireworks_.update(time, has_fireworks());
+    fireworks_.update({time, since_new_year()}, has_fireworks());
     place_fireworks();
     if (!night) {
         night_.clear();
@@ -232,7 +231,6 @@ Mood Lighting::kind_of_mood(int room, int floor) const {
 }
 
 void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage, int passed) {
-    const Value* const data = read_item(read_member(global(level_), rooms_name_), model.index);
     const float open = is_dark(model.index) ? 0.0f : 1.0f;
     auto found = std::find_if(shown_.begin(), shown_.end(), [&](const Room& room) { return room.index == model.index; });
     if (found == shown_.end()) {
@@ -242,7 +240,19 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
     Room& room = *found;
     const float pace = 0.05f * static_cast<float>(passed);
     room.open = std::clamp(open, room.open - pace, room.open + pace);
-    room.dark = open <= 0;
+    find_light(room, model, floor, stage);
+}
+
+Lighting::Room Lighting::light_in(const RoomModel& model) const {
+    Room room{model.index, is_dark(model.index) ? 0.0f : 1.0f, false, {}, false, {}, plain_tone()};
+    find_light(room, model, model.floor, Stage{});
+    return room;
+}
+
+// All of it, once it is known how far the room is open.
+void Lighting::find_light(Room& room, const RoomModel& model, int floor, const Stage& stage) const {
+    const Value* const data = read_item(read_member(global(level_), rooms_name_), model.index);
+    room.dark = is_dark(model.index);
     room.rain = rain_ && !model.relief.indoors;
     room.snows = model.snows;
     Mood& mood = room.mood;
@@ -297,7 +307,7 @@ void Lighting::update_room(const RoomModel& model, int floor, const Stage& stage
     mood.beams = both(mood.beams, stage.light);
     room.walls = model.relief.walls != nullptr;
     room.sunlight = {};
-    room.main = sun_of(model);
+    room.main = sun_of(model, room);
     room.takes = 0.94f;
     room.shady = 0;
     if (!room.walls) return find_shade(room);
@@ -337,8 +347,7 @@ void Lighting::find_shade(Room& room) const {
 }
 
 // How the main light falls in a room.
-Lighting::Sun Lighting::sun_of(const RoomModel& model) const {
-    const Room& light = room(model.index);
+Lighting::Sun Lighting::sun_of(const RoomModel& model, const Room& light) const {
     if (light.rain) return sun_;
     if (const Sun* const sky = sky_over(model)) return *sky;
     Sun sun = kInside;
@@ -380,7 +389,7 @@ void Lighting::mix_moods(double x, double y) {
         mood_ = mix(mood_, light.mood, part);
         open_ += (light.open - open_) * part;
         walls_ += ((light.walls ? 1.0f : 0.0f) - walls_) * part;
-        sun = mix(sun, sun_of(model), part);
+        sun = mix(sun, sun_of(model, light), part);
     });
     sun_ = sun;
 }
@@ -401,9 +410,9 @@ const Lighting::Room& Lighting::room_at(double x, double y) const {
 
 // `present` is how much of its room is there.
 void Lighting::add(int name, Lamp lamp, float weight, float present) {
-    // Of one that is further away nothing arrives in the picture. A kept floor is shown as a whole.
+    // Of one that is further away nothing arrives in the picture, but walls there may give something back (returned_light.h). A kept floor is shown as a whole.
     constexpr double kCorner = 200;
-    if (!rooms_.level().is_kept() && std::hypot(lamp.x - x_ - TiltedCamera::kWidth / 2, lamp.y - y_ - TiltedCamera::kHeight / 2) > kCorner + lamp.reach) return;
+    if (!rooms_.level().is_kept() && std::hypot(lamp.x - x_ - TiltedCamera::kWidth / 2, lamp.y - y_ - TiltedCamera::kHeight / 2) > kCorner + lamp.reach) weight = 0;
     lamp.casts = lamp.sum() >= 0.8f && weight > 1;
     lamp.colour = lamp.colour * (dimmed_ * present);
     lamp.halo *= present;
@@ -433,33 +442,71 @@ float Lighting::floor_at(double x, double y) const {
     return room && room->relief.tall ? kLowerFloor : 0;
 }
 
-void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage) {
+// A lamp as the game has it. The light of the hall is painted, so there are some that it does not know (NovaArcade_Lamps).
+struct Lighting::Known {
+    int number;
+    bool own;  // is one of those
+    double x, y, radius;
+    Colour given;
+    float top;  // the brightest part of that
+    // The dusk of a hall is no lamp, but it shows what is there.
+    bool is_dusk() const { return radius > 20; }
+};
+
+template <typename Work> void Lighting::each_known(const Room& room, const Stage& stage, Work&& work) const {
     const Value* const data = read_item(read_member(global(level_), rooms_name_), room.index);
-    const Value *const places = read_member(data, places_), *const colours = read_member(data, colours_);
+    const Value *const places = read_member(data, places_), *const colours = read_member(data, colours_), *const hung = read_member(data, hung_);
     const int last = read_whole(read_member(data, last_), -1);
-    // The light of the hall is painted, so there are lamps that the game does not know (NovaArcade_Lamps): six numbers for each.
-    const Value* const hung = read_member(data, hung_);
-    const Instance* const link = rooms_.level().first(link_);
-    const float part = room.open < 1 ? static_cast<float>(seen(model, x, y)) : 0;
     for (int i = 0;; i++) {
         const bool own = i > last;
         const Value *const at = own ? hung : places, *const from = own ? hung : colours;
-        const int first = own ? (i - last - 1) * 6 : i * 3;
+        const int first = own ? (i - last - 1) * 6 : i * 3;  // six numbers for each, or three here and three there
         if (own && !read_item(at, first)) break;
         const auto place = [&](int number) { return read_number(read_item(at, first + number), 0); };
         const auto tone = [&](int number) { return static_cast<float>(read_number(read_item(from, first + number + (own ? 3 : 0)), 0)); };
-        const double radius = place(2);
         const Colour given{tone(0), tone(1), tone(2)};
-        const float top = highest(given), low = std::min({given.red, given.green, given.blue});
-        constexpr double kWholeHall = 20;  // the dusk of a hall is no lamp, but it shows what is there
-        if (top < 0.02f || radius < 0.02 || stage.has_better(place(0), place(1))) continue;
-        if (room.open < 1 && !own) patches_.push_back({place(0), place(1), kPatch * radius, kPatchMiddle * top, given * (1 / top)});
-        if (radius > kWholeHall) continue;
-        if (!own) everywhere_ = everywhere_ + given * (kLeastLight * part);
-        const double across = place(0) - x - TiltedCamera::kWidth / 2, down = place(1) - y - TiltedCamera::kHeight / 2;
+        const Known lamp{i, own, place(0), place(1), place(2), given, highest(given)};
+        if (lamp.top >= 0.02f && lamp.radius >= 0.02 && !stage.has_better(lamp.x, lamp.y)) work(lamp);
+    }
+}
+
+// What the lamps of a dark room show in the flat picture
+void Lighting::add_patches(const Room& room, const RoomModel& model, double x, double y, const Stage& stage) {
+    if (room.open >= 1) return;
+    const float part = static_cast<float>(seen(model, x, y));
+    each_known(room, stage, [&](const Known& known) {
+        if (known.own) return;
+        patches_.push_back({known.x, known.y, kPatch * known.radius, kPatchMiddle * known.top, known.given * (1 / known.top)});
+        if (!known.is_dusk()) everywhere_ = everywhere_ + known.given * (kLeastLight * part);
+    });
+}
+
+void Lighting::each_lamp(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage, const Put& put) const {
+    put_known(room, model, x, y, time, stage, put);
+    put_room_light(room, model, x, y, put);
+    put_fires(room, model, stage, put);
+}
+
+std::vector<Lamp> Lighting::lamps_in(const RoomModel& model) const {
+    std::vector<Lamp> all;
+    const double x = (model.left + model.right - TiltedCamera::kWidth) / 2, y = (model.top + model.bottom - TiltedCamera::kHeight) / 2;
+    each_lamp(light_in(model), model, x, y, 0, Stage{}, [&](int, const Lamp& lamp, float, float) { all.push_back(lamp); });
+    return all;
+}
+
+void Lighting::put_known(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage, const Put& put) const {
+    const Instance* const link = rooms_.level().first(link_);
+    each_known(room, stage, [&](const Known& known) {
+        if (known.is_dusk()) return;
+        const int i = known.number;
+        const bool own = known.own;
+        const double radius = known.radius;
+        const Colour given = known.given;
+        const float top = known.top, low = std::min({given.red, given.green, given.blue});
+        const double across = known.x - x - TiltedCamera::kWidth / 2, down = known.y - y - TiltedCamera::kHeight / 2;
         const double far = across * across + down * down;
         Lamp lamp;
-        hang(place(0), place(1), lamp);
+        hang(known.x, known.y, lamp);
         lamp.reach = static_cast<float>(std::clamp(48 * radius + 22, 22.0, 150.0));
         const bool white = top - low < 0.12f;
         if (white && radius > 1.2) {
@@ -470,7 +517,7 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
             lamp.reach *= 1 - 0.26f * room.open;
             // They can go out while something happens.
             const float burns = stage.fire_at(lamp.x, lamp.y);
-            if (burns <= 0) continue;
+            if (burns <= 0) return;
             lamp.colour = lamp.colour * burns;
             lamp.halo *= burns;
         } else {
@@ -495,12 +542,12 @@ void Lighting::add_lamps(const Room& room, const RoomModel& model, double x, dou
         lamp.halo *= 1 - stage.back;
         lamp.flame = lamp.reach >= 70 && lamp.colour.red >= lamp.colour.blue * 2;
         lamp.fixed = true;
-        add(room.index * kNamesOfRoom + i, lamp, static_cast<float>(top * radius / (1 + far / 9000)), model.present);
-    }
+        put(room.index * kNamesOfRoom + i, lamp, static_cast<float>(top * radius / (1 + far / 9000)), model.present);
+    });
 }
 
 // A lit room has some light of its own in its middle, and a house daylight at its door, as much as the picture shows of the room.
-void Lighting::add_room_light(const Room& room, const RoomModel& model, double x, double y) {
+void Lighting::put_room_light(const Room& room, const RoomModel& model, double x, double y, const Put& put) const {
     if (room.rain || !model.relief.indoors || room.open <= 0) return;
     const double width = model.right - model.left, height = model.bottom - model.top;
     const double whole = std::min(width, TiltedCamera::kWidth) * std::min(height, TiltedCamera::kHeight);
@@ -513,7 +560,9 @@ void Lighting::add_room_light(const Room& room, const RoomModel& model, double x
     lamp.z = floor + 74;
     lamp.reach = static_cast<float>(std::clamp(std::max(width, height) * 0.75, 120.0, 260.0));
     lamp.colour = room.mood.room * part;
-    add(room.index * kNamesOfRoom + kRoomLight, lamp, 0.01f + part, model.present);
+    lamp.broad = true;
+    put(room.index * kNamesOfRoom + kRoomLight, lamp, 0.01f + part, model.present);
+    lamp.broad = false;
     if (!model.is_house || !model.has_door) return;
     lamp.x = static_cast<float>(model.door_x);
     lamp.y = static_cast<float>(model.door_y + 2);
@@ -522,18 +571,18 @@ void Lighting::add_room_light(const Room& room, const RoomModel& model, double x
     lamp.colour = Colour{1.5f, 1.42f, 1.22f} * part;
     lamp.halo = 0.34f;
     lamp.fixed = true;
-    add(room.index * kNamesOfRoom + kDoorLight, lamp, 5, model.present);
+    put(room.index * kNamesOfRoom + kDoorLight, lamp, 5, model.present);
 }
 
 // What burns in the furniture, lava, and the sky before windows that the sun does not stand behind (windows.h).
-void Lighting::add_fires(const Room& room, const RoomModel& model, const Stage& stage) {
+void Lighting::put_fires(const Room& room, const RoomModel& model, const Stage& stage, const Put& put) const {
     if (room.open <= 0) return;
     const float there = model.present * room.open;
     constexpr int kMostFires = kNamesOfRoom - kFireLights, kMostWindows = kFireLights - kWindowLights;
     for (int i = 0; i < std::min(static_cast<int>(model.fires.size()), kMostFires); i++) {
         const RoomFire& fire = model.fires[static_cast<size_t>(i)];
         const float burns = stage.fire_at(fire.x, fire.y);
-        if (burns > 0) add(room.index * kNamesOfRoom + kFireLights + i, fire.lamp(time_), fire.weight(), there * burns);
+        if (burns > 0) put(room.index * kNamesOfRoom + kFireLights + i, fire.lamp(time_), fire.weight(), there * burns);
     }
     if (!model.is_house) return;
     int window = 0;
@@ -548,7 +597,7 @@ void Lighting::add_fires(const Room& room, const RoomModel& model, const Stage& 
         lamp.colour = {0.20f, 0.25f, 0.34f};
         lamp.halo = 0.12f;
         lamp.fixed = true;
-        add(room.index * kNamesOfRoom + kWindowLights + window++, lamp, 1.5f, there);
+        put(room.index * kNamesOfRoom + kWindowLights + window++, lamp, 1.5f, there);
     }
 }
 

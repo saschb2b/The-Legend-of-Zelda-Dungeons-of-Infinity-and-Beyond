@@ -12,6 +12,8 @@ std::string program_file();
 // The AppImage that this program has been opened from, empty if it lies in the open. Linux shows it to the program as a folder, but
 // the player only sees this one file.
 std::string app_image();
+// Whether another process shows that folder, as long as it runs. Where the system does not allow that, the AppImage has unpacked itself.
+bool is_image_mounted();
 // The picture that lies in it, for the program's window. Empty without one.
 std::string app_image_icon();
 

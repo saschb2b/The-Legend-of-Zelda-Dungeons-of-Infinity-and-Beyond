@@ -8,6 +8,7 @@
 #include "view/figure_page.h"
 #include "view/kinds.h"
 #include "view/lamp_shade.h"
+#include "view/returned_light.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
@@ -159,9 +160,11 @@ void Figures::put_place(const Frame& frame, const Stand& stand, float shade, flo
     if (knows) {
         frame.shades.put_at(stand.middle, stand.spot.y - 1, stand.low);
         frame.fires.put(stand.middle + stand.spot.aside, stand.spot.y, stand.low);
+        frame.returned.put(stand.middle + stand.spot.aside, stand.spot.y);
     } else {
         frame.shades.put_none();
         frame.fires.put_none();
+        frame.returned.put_none();
     }
     if (frame.kinds) frame.kinds->put(stand);
     put_gate(stand);
@@ -188,8 +191,9 @@ void Figures::put_gate(const Stand& stand) {
     const WallFrame::Place foot = frame.at(kHalf, Door::kDeep, 0), top = frame.at(kHalf, kOver, 0);
     const double out = door->across + door->down, high = top.z - foot.z, from = (door->across ? door->y : door->x) + kBeside;
     const double leans = (door->across ? top.x - foot.x : top.y - foot.y) * out / high;
-    put(graphics_, "Gate", {static_cast<float>(door->across ? foot.x : foot.y), static_cast<float>(from),
-                            static_cast<float>(from + Door::kWide - 2 * kBeside), static_cast<float>(high)});
+    // Into a wall that is only an illusion somebody goes as into fog: what is behind its face is gone.
+    const double until = door->secret ? from - 1 : from + Door::kWide - 2 * kBeside;
+    put(graphics_, "Gate", {static_cast<float>(door->across ? foot.x : foot.y), static_cast<float>(from), static_cast<float>(until), static_cast<float>(high)});
     put(graphics_, "GateWay", {static_cast<float>(door->across), static_cast<float>(door->down), static_cast<float>(leans), static_cast<float>(foot.z)});
 }
 

@@ -14,7 +14,7 @@ struct Relief;
 struct RoomTiles;
 
 struct Trophy {
-    static constexpr int kKinds = 5;
+    static constexpr int kKinds = 5, kBull = 1;  // its skull also lies in the desert (village_bones.cpp)
     static constexpr int kColumns = 4, kRows = 2;  // tiles
     int kind = 0;
     int column = 0, row = 0;  // of its upper left tile, from the room's corner

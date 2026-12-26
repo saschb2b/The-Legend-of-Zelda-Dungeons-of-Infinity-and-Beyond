@@ -66,7 +66,7 @@ bool add_to_steam() {
     const std::string entry = folder + "/" + name + ".desktop";
     const std::string text = "[Desktop Entry]\nType=Application\nName=" + name + "\nExec=\"" + program + "\"\n";
     std::string error;
-    const bool can_stand_there = !program.empty() && program.find_first_of("\"\\`$%") == program.npos;  // each of these would need a way of its own
+    const bool can_stand_there = !program.empty() && program.find_first_of("\"\\`$%\r\n") == program.npos;  // each of these would need a way of its own
     if (!can_stand_there || !make_folder(folder, error)) return false;
     if (!write_file(entry, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error)) return false;
     if (FILE* const sign = std::fopen("/tmp/addnonsteamgamefile", "ab")) std::fclose(sign);

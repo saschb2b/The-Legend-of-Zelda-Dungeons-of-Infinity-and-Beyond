@@ -114,6 +114,19 @@ bool MeadowBuilder::is_in_trunk(double x, double y, bool lower) const {
     });
 }
 
+// The roots of a tree end where the game stops whoever walks against it. So the grass before them is low, or he would seem to stop on a meadow.
+double MeadowBuilder::highest_at(double x, double y, bool lower) const {
+    constexpr double kAside = 2.5, kSouth = 1.6;    // half of the ellipse on which they end, for a trunk that is 1 wide
+    constexpr double kLow = 1.5, kSteeply = 1.1;    // between them, and how it gets higher behind that line
+    double high = kFar;
+    for (const Props::Trunk& trunk : props_.trunks) {
+        const double across = (x - trunk.x) / (trunk.wide * kAside), down = (y - trunk.y) / trunk.wide;
+        if (trunk.lower != lower || down < 0 || std::fabs(across) >= 1) continue;
+        high = std::min(high, kLow + kSteeply * trunk.wide * std::max(down - kSouth * std::sqrt(1 - across * across), 0.0));
+    }
+    return high;
+}
+
 // --- What grows ------------------------------------------------------------------------------------------------------
 
 bool MeadowBuilder::step() {
@@ -165,10 +178,12 @@ void MeadowBuilder::grow_tile(int column, int row) {
         const double wild = 1 - smooth(3, 15, between_tiles(to_shut_, x, y));
         const double patch = patches_.at(std::fmod(std::fabs(x), 256), std::fmod(std::fabs(y), 256));
         if (place(9) < 0.92 * wild) {
-            const double high = 2.8 + 1.0 * place(2) + wild * wild * place.between(3, 1.6, 4.4);
+            constexpr double kLeast = 2.2;
+            const double highest = highest_at(x, y, here.lower), high = std::min(2.8 + 1.0 * place(2) + wild * wild * place.between(3, 1.6, 4.4), highest);
+            if (high < kLeast) continue;
             planter_.add_blades(x, y, high, 1 - 0.36 * wild);
             // Single blades stand higher.
-            if (place(6) < 0.40 * wild) planter_.add_blade(x + (place(7) - 0.5) * 4, y + 0.6, high * place.between(8, 1.2, 1.7) + 0.6, (place(10) - 0.5) * 6, 0.8);
+            if (place(6) < 0.40 * wild && high < highest) planter_.add_blade(x + (place(7) - 0.5) * 4, y + 0.6, high * place.between(8, 1.2, 1.7) + 0.6, (place(10) - 0.5) * 6, 0.8);
         } else if (patch > 0.77) {
             if (place(4) < 0.42) planter_.add_clover(x + (place(5) - 0.5) * 4, y + 0.8);
         } else if (place(4) < 0.10 * smooth(0.50, 0.66, patch)) {

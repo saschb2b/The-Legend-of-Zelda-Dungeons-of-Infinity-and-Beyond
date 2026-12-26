@@ -32,6 +32,8 @@ public:
     // The player with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
     // shine through his sword.
     const Stand* bearer() const { return bearer_.figure.cell.width > 0 ? &bearer_ : nullptr; }
+    // They have been moved since then.
+    void follow(const std::vector<Stand>& stands);
 
     int colours() const { return canvases_[kColours]; }
     int shapes() const { return canvases_[kShapes]; }  // or 0

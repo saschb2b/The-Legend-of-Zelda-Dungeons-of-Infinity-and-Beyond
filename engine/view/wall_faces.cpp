@@ -150,9 +150,15 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
         else if (tops && !has_face(column, row)) add_top(column, row);
     }
     // What their stones have on the tops lies over those.
-    for (int column = 0; column < width && has_stones_ && part == kTops && !storey; column++) {
+    const bool crowns = has_stones_ && part == kTops && !storey;
+    if (crowns && !knows_ridges_) {
+        if (!walls_.is_cliff() && !courses_->is_rock(WallPart::kUpper)) ridges_.find(walls_, kind_);
+        knows_ridges_ = true;
+    }
+    for (int column = 0; column < width && crowns; column++) {
         if (counts(column) && walls_.kind(column, row) == Walls::kHigh && has_face(column, row)) add_crowns(column, row);
     }
+    if (crowns && ((row + 1) % kPartRows == 0 || row + 1 == walls_.height())) add_ridges(row / kPartRows * kPartRows, row);
     const bool first = part == kLowerPart || (part == kPlain && !lower), again = part == kBetween || part == kOver;
     for (int column = 0; column < width && (first || again); column++) {
         const Walls::Tile& tile = walls_.tile(column, row);

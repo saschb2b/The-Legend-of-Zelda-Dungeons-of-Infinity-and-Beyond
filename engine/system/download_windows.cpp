@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <winhttp.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <vector>
 
@@ -103,8 +104,11 @@ DWORD transfer(System& system) {
     system.say(read_answer(request.it));
     std::vector<uint8_t> piece(64 * 1024);
     while (true) {
+        // Without this question reading waits until the piece is full, and until then nobody hears of what a slow server has sent.
         DWORD count = 0;
-        if (!WinHttpReadData(request.it, piece.data(), static_cast<DWORD>(piece.size()), &count)) return GetLastError();
+        if (!WinHttpQueryDataAvailable(request.it, &count)) return GetLastError();
+        if (count == 0) return 0;
+        if (!WinHttpReadData(request.it, piece.data(), std::min(count, static_cast<DWORD>(piece.size())), &count)) return GetLastError();
         if (count == 0 || !system.put(piece.data(), count)) return 0;
     }
 }

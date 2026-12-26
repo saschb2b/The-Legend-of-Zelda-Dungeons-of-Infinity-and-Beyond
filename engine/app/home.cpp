@@ -7,9 +7,9 @@
 
 #include "app/version.h"
 #include "core/log.h"
-#include "library/device_report.h"
 #include "library/ini.h"
 #include "system/app_folder.h"
+#include "system/clock.h"
 #include "system/device.h"
 #include "system/real_files.h"
 
@@ -21,13 +21,14 @@ static void read_choices(Options& options) {
     if (!read_file(options.saves + "/options.ini", file)) return;
     Ini settings;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
-    const auto number = [&](const char* key, double otherwise) {
-        const std::string* const text = settings.find("Display", key);
+    const auto number = [&](const char* section, const char* key, double otherwise) {
+        const std::string* const text = settings.find(section, key);
         return text ? std::strtod(text->c_str(), nullptr) : otherwise;
     };
-    options.window = options.window || number("FullScreen", 1) != 1;
-    options.hdr.wanted = number("HDR", 1) == 1;
-    options.hdr.white = static_cast<float>(number("HDRWhite", 0));
+    options.window = options.window || number("Display", "FullScreen", 1) != 1;
+    options.hdr.wanted = number("Display", "HDR", 1) == 1;
+    options.hdr.white = static_cast<float>(number("Display", "HDRWhite", 0));
+    options.app_list = number("Preferences", "AppList", 1) == 1;
 }
 
 static std::string text_of(const std::string& log) {
@@ -46,9 +47,26 @@ static bool ended_well(const std::string& log) {
     return line == kProgramEnds || line == kAppRests;
 }
 
-void Home::open(Options& options) {
+// The other one may only just be ending.
+bool Home::take_saves(const std::string& folder) {
+    constexpr double kPatience = 2;  // seconds
+    std::string unknown;
+    make_folder(folder, unknown);
+    for (const double end = Clock::now() + kPatience; !saves_.take(folder); Clock::sleep(0.05)) {
+        if (Clock::now() > end) return false;
+    }
+    return true;
+}
+
+bool Home::open(Options& options, bool anyway) {
+    home_ = home_folder();
+    log_home() = &home_;
     AppFolder folder = find_app_folder(options.data);
     const std::string renamed = rename_places_of_beta(folder);
+    if (options.saves.empty()) options.saves = folder.saves;
+    // A test looks and a benchmark saves nothing. If both folders are the same, whoever loads the original needs its lock (app/arrival.h).
+    const bool plays = !options.hidden && !options.benchmark && options.saves != folder.path;
+    if (plays && !anyway && !take_saves(options.saves)) return false;
     std::string error;
     if (!make_folder(folder.path, error)) log_line("the folder %s cannot be made: %s", folder.path.c_str(), error.c_str());
     const std::string log = folder.path + "/log.txt", before = folder.path + "/log-before.txt";
@@ -63,19 +81,23 @@ void Home::open(Options& options) {
     if (log_) options.log = log;
     const Device device = this_device();
     log_line("Dungeons of Infinity and Beyond %s, %s%s%s, in %s", version(), device.system.c_str(), device.name.empty() ? "" : ", ", device.name.c_str(),
-             without_home(folder.path, home_folder()).c_str());
-    if (const std::string start = start_of_program(); !start.empty()) log_line("%s", without_home(start, home_folder()).c_str());
+             folder.path.c_str());
+    if (const std::string start = start_of_program(); !start.empty()) log_line("%s", start.c_str());
     if (lost) {
         options.log_before = before;
         log_line("The start before did not end by itself. What it said is in log-before.txt");
     }
     if (!renamed.empty()) log_line("%s", renamed.c_str());
-    if (options.saves.empty()) options.saves = folder.saves;
+    if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;
+    options.at_home = folder.given_by_system;
     read_choices(options);
+    return true;
 }
 
 void Home::close() {
+    leave_saves();
+    log_home() = nullptr;
     if (!log_) return;
     log_file() = nullptr;
     fclose(log_);

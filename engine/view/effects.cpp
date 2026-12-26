@@ -26,6 +26,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oSwordBeam_Effect", &Effects::watch_sword_beam},
     {"oSwordBeamHit", &Effects::watch_beam_hit},
     {"oWallHit", &Effects::watch_wall_hit},
+    {"oNovaKnock", &Effects::watch_knock},
     {"oBomb", &Effects::watch_bomb},
     {"oBombExplosion", &Effects::watch_explosion},
     {"oExplosion_Large", &Effects::watch_large_explosion},
@@ -140,7 +141,8 @@ Effects::Known::Known(Names& names)
       meets_across(names.number("WallCollide_X")), meets_down(names.number("WallCollide_Y")), revealed(names.number("Revealed")),
       unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
       beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")),
-      started(names.number("Started")), christmas(names.number("Xmas")) {}
+      started(names.number("Started")), christmas(names.number("Xmas")), blade_meets(names.number("Meets")), hollow(names.number("Hollow")),
+      struck(names.number("Struck")) {}
 
 Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting)
     : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone),
@@ -195,6 +197,9 @@ void Effects::clear() {
     bands_.clear();
     bolts_.clear();
     pieces_.clear();
+    before_.clear();
+    first_band_ = after_bands_ = 0;
+    is_back_ = false;
     hidden_.clear();
     glows_.clear();
     lamps_.clear();
@@ -239,6 +244,8 @@ void Effects::begin(int64_t steps, const TiltedCamera& camera) {
     }
     pieces_.clear();
     shown_.clear();
+    is_back_ = false;
+    before_.begin();
     for (Sight& sight : sights_) sight.seen = false;
     ponds_.clear();
     if (pond_ < 0) return;
@@ -295,6 +302,7 @@ bool Effects::see(Instance& instance, const Stand& stand) {
     sight.instance = &instance;
     if (secret_[static_cast<size_t>(instance.object)]) shown_part_ = shown_there(at(sight, instance.x, instance.y));
     sight.wanted = (this->*kKinds[kind].watch)(sight);
+    if (keeps_) before_.belongs(sight.id, shown_, pieces_);
     shown_part_ = 1;
     sight.instance = nullptr;
     return sight.wanted;
@@ -326,13 +334,22 @@ void Effects::end(const std::vector<Stand>& stands, int64_t time) {
     else storm_of_fire_ = 0;
     for (int i = 0; i < elapsed_; i++) particles_.step({&ground, this, &water}, {lighting_.mood().wind, pictures}, flown_ == 0);
     for (Glow& glow : glows_) glow.age += flown_;
-    bands_.step(flown_, pieces_);
+    bands_.step(flown_);
+    if (keeps_) before_.belongs(0, shown_, pieces_);
+    first_band_ = pieces_.size();
+    bands_.cut(0, pieces_);
+    after_bands_ = pieces_.size();
     move_bolts();
+    if (keeps_) before_.belongs(ShownBefore::kNobody, shown_, pieces_);
     const int facing = link ? read_whole(link->find(known_.facing), 0) : 0;
     storm_.step({camera_, pictures, elapsed_, lighting_, stands, link, facing});
     if (storm_.falls()) blow_leaves(pictures);
     dry(link, stands, facing);
     live(stands, link, pictures);
+    if (keeps_) {
+        before_.belongs(0, shown_, pieces_);
+        before_.learn(shown_, pieces_, flown_);
+    }
     glows_.erase(std::remove_if(glows_.begin(), glows_.end(), [](const Glow& glow) { return glow.age >= glow.life; }), glows_.end());
     lamps_.clear();
     for (const Glow& glow : glows_) {

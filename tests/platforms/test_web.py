@@ -14,16 +14,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 from platforms import build
+from tests.host.test_website import EAR, with_ear
 
 BROWSER = next(filter(None, map(shutil.which, ('google-chrome', 'chromium', 'chromium-browser'))), None)
 HALF = 1 << 20
 PROGRAM = '''(() => {
   const files = new Map();
-  Module.FS = {mkdirTree() {}, writeFile(name, bytes) { files.set(name, bytes); }};
+  Module.FS = {mkdirTree() {}, writeFile(name, bytes) { files.set(name, bytes); }, syncfs() {}};
   Module.callMain = args => { window.started = {args, files}; };
   setTimeout(() => Module.onRuntimeInitialized());
 })();'''
 COMPILER = shutil.which('c++')
+PLAYERS = build.ROOT / 'engine/tests/players/3.0.0-beta.1/players'
 # Pages of many sizes, and the four edges of each button that the program draws on them
 BUTTONS = '''
 #include <cstdio>
@@ -108,8 +110,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         elif self.server.fault == 'off':
             self.close_connection = True
             self.connection.close()
-        elif path == '/umami.js':  # keeps what it is told
-            self.answer(200, b'umami = {told: [], track(...event) { this.told.push(event); }};', Content_Type='text/javascript')
+        elif path == '/umami.js':
+            self.answer(200, EAR.read_bytes(), Content_Type='text/javascript')
         else:
             _, place, name = path.split('/', 2)
             site = self.server.newer if self.server.fault == 'newer' else self.server.site
@@ -120,7 +122,9 @@ class Request(http.server.SimpleHTTPRequestHandler):
                 return self.answer(404, b'')
             data = file.read_bytes()
             if file.name == 'index.html':
-                data = data.replace(b'https://umami.saschb2b.com/script.js', b'/umami.js')
+                data = with_ear(data)
+            if file.name == 'statistics.js':
+                data = data.replace(b"'saschb2b.github.io'", b"'127.0.0.1'")
             if file.name == 'page.css':
                 data = data.replace(b'(any-pointer:coarse)', b' all')  # as on a touch screen
             # GitHub's server lets a browser keep everything for ten minutes
@@ -130,7 +134,7 @@ class Request(http.server.SimpleHTTPRequestHandler):
         if what.startswith('fault/'):
             self.server.fault, self.server.requests, self.server.broken = what[6:], [], set()
         answer = {'files': {name: hash for name, (_, _, hash) in self.server.files.items()}, 'requests': self.server.requests,
-                  'buttons': self.server.buttons}.get(what)
+                  'buttons': self.server.buttons, 'players': PLAYERS.read_bytes().decode()}.get(what)
         self.answer(200, json.dumps(answer).encode(), Content_Type='application/json')
 
     def original(self, part):
@@ -156,6 +160,14 @@ class Request(http.server.SimpleHTTPRequestHandler):
             self.close_connection = True
             return
         start = int(re.fullmatch(r'bytes=(\d+)-', asked)[1]) if asked and fault != 'breaks-whole' else 0
+        if self.command == 'GET' and fault == 'trickles':
+            self.send_response(206 if start else 200)
+            self.send_header('Content-Length', str(len(data) - start))
+            self.end_headers()
+            for at in range(start, start + 1000, 10):  # the page breaks it off
+                self.wfile.write(data[at:at + 10])
+                time.sleep(0.05)
+            return
         self.answer(206 if start else 200, data[start:])
 
 

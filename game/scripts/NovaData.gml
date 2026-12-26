@@ -118,13 +118,14 @@ function NovaData_Rooms() {
     NovaData_Spelling(templates[RoomTemplateClass.Other]);
 }
 
-// Slips of the pen in what people say, in the village and in the rooms that exist once
+// Slips of the pen in what people say, in the village and in the rooms that exist once, and what is not true any more
 function NovaData_Spelling(village) {
     var slips = [
         ["What'll be stranger?", "What'll it be, stranger?"],
         ["I lost my lense ", "I lost my lens "],
         ["Welcome to the Merv's Magic Shop", "Welcome to Merv's Magic Shop"],
-        ["get passed", "get past"]
+        ["get passed", "get past"],
+        ["The game comes with a manual with more help.", "The rest is for you to find out, ribbit."]  // there is no manual
     ];
     for (var i = 0; i < array_length(village); i++) for (var j = 0; j < array_length(village[i]); j++) {
         var things = village[i][j].Objs;

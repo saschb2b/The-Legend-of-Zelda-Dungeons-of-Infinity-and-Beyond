@@ -86,6 +86,7 @@ void Storm::step(const Now& now) {
     if (!falls_) rain_.fill(sky);
     falls_ = true;
     // In a flash of lightning the drops seem to stand still.
+    stands_still_ = now.lighting.flash();
     if (!now.lighting.flash()) {
         // Slow computers need not show slow rain. A ring opens in one certain step, so the drops for it have to know which one this is.
         for (int left = steps - 1; left >= 0; left--) {

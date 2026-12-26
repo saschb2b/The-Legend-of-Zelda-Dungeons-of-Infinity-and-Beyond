@@ -13,7 +13,8 @@
 //                                 and is play_wide and play_high times smaller than the screen. storm how hard it rains, wait the steps
 //                                 until lightning strikes and strikes whether it does now, clouds how many hang between the towers of the
 //                                 castle and veil how much of them is before the camera, first and last (the sharp rows), blur, swift
-//                                 whether everything flies by or the menu lies over it, time
+//                                 whether everything flies by or the menu lies over it, time. name_x, name_y the middle of our logo in
+//                                 parts of the picture and name_wide, name_high half its size: no window of the castle is lit behind it
 //   NovaVista_Show(x, y, w, h)    in a Draw event
 //   NovaVista_Expect(w, h, long)  a new adventure begins at this place. Makes a part of what the game's first picture there needs, which it shows so
 //                                 large, for about so many milliseconds. Gives whether something is missing
@@ -28,14 +29,20 @@ function NovaVista_Draw(view){}
 function NovaVista_Show(X, Y, W, H){}
 function NovaVista_Expect(W, H, Long){ return false; }
 
+// How large the game will show its rooms
+function NovaVista_Rooms() {
+    var part = NovaTouch_Part();
+    return NovaWorldRect(part[2], part[3]);
+}
+
 function NovaVista_Open() {
-    var shown = NovaWorldRect(window_get_width(), window_get_height());
+    var shown = NovaVista_Rooms();
     return NovaVista_OpenFor(shown.w, shown.h);
 }
 
 // For every picture in which not much moves. Then the flight into the game never has to wait. In the dark there is more time
 function NovaVista_Prepare(dark = false) {
-    var shown = NovaWorldRect(window_get_width(), window_get_height());
+    var shown = NovaVista_Rooms();
     return NovaVista_Expect(shown.w, shown.h, dark ? 12 : 3);
 }
 
@@ -98,7 +105,8 @@ function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_u
 function NovaVista_Look(x, y, z, tilt, lens = 1.6, seen = global.NovaScreen) {
     var away = 792;
     return {x: x, y: y - away * dsin(tilt), z: z - away * dcos(tilt), tilt: tilt, away: away, width: (seen.right - seen.left) * lens, height: (seen.bottom - seen.top) * lens,
-        eye_y: y, eye_z: z, lens: lens, play: 0, storm: 1, wait: -1, strikes: 0, clouds: 0, veil: 0, first: 0.12, last: 1, blur: global.NovaHDBlur / 10, time: 0};
+        eye_y: y, eye_z: z, lens: lens, play: 0, storm: 1, wait: -1, strikes: 0, clouds: 0, veil: 0, first: 0.12, last: 1, blur: global.NovaHDBlur / 10, time: 0,
+        name_x: 0, name_y: 0, name_wide: 0, name_high: 0};
 }
 
 // So many degrees further up it looks while it waits on an upright screen. The hero stands in the lower part of the picture there, too, nothing

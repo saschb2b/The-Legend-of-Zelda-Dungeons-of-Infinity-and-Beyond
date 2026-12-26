@@ -134,6 +134,12 @@ inline bool read(const std::string& name, Room& room) {
             room.stairs.push_back(stairs);
         }
     }
+    // Of a door that somebody has found the wall is gone, unless it was only an illusion.
+    for (Door& door : room.doors) {
+        const int column = static_cast<int>(door.x) / kTile + (door.across > 0 ? 0 : 1), row = static_cast<int>(door.y) / kTile + (door.down > 0 ? 0 : 1);
+        const bool is_there = door.status == Door::kFound && column >= 0 && row >= 0 && column < columns && row < rows && map == room.maps.size();
+        if (is_there && Sheet::is_wall(room.at(door.lower ? Map::kWallsLower : Map::kWalls, column, row))) door.secret = true;
+    }
     return map == room.maps.size();
 }
 

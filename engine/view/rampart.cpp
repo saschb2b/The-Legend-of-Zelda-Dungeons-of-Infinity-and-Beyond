@@ -72,8 +72,15 @@ void Rampart::add_annex(PropBuilder& builder, Props& props, const Annex& annex) 
     frame.width = annex.columns;
     frame.height = static_cast<int>((annex.line - props.y) / kTile) + 1;
     const double middle = props.x + props.width * kTile / 2.0;
-    const Rampart own(builder, props, false);  // it is as deep as that
-    const int top = static_cast<int>(std::find(own.solid_.begin(), own.solid_.end(), 1) - own.solid_.begin()) / props.width;
+    // It is as deep as the wall of the room is at the edge where its front has the same line. If it were deeper, the way on it would fill the
+    // gaps between its merlons.
+    const Rampart own(builder, props, false);
+    const int line = frame.height - 1;
+    int top = line - 1;
+    for (const Run& run : own.souths_) {
+        const int column = run.first == 0 ? 0 : run.end - 1;
+        while (run.line == line && own.is_wall(column, top - 1)) top--;
+    }
     Rampart(builder, frame, annex, top, annex.mirror != 0 ? 2 * annex.mirror - middle : middle).build();
     for (Props::Raised raised : frame.raised) {
         if (annex.mirror != 0) raised.x = 2 * annex.mirror - raised.x;

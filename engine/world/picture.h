@@ -40,6 +40,8 @@ public:
     // and the effects that move by themselves: they start anew with the first picture of every room. At the end everything was
     // handed to OpenGL.
     void draw(int64_t time);
+    // For another picture of the same step, which somebody else puts together: the window is empty again.
+    void begin_again();
 
     // --- The application surface -------------------------------------------------------------------------------------
     // The views are drawn on it. A number as in Graphics. It has the size of the window until the game changes that.

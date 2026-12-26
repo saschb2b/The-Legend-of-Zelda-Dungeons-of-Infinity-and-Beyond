@@ -421,7 +421,9 @@ void Reader::end_cliffs() {
             cell = static_cast<uint16_t>(other ? cell | kCellBed : cell & ~kCellBed);
         }
     }
-    for (const Door& door : tiles_.doors) darken_rim(door);
+    for (const Door& door : tiles_.doors) {
+        if (!door.secret) darken_rim(door);
+    }
 }
 
 // On the way into a room with a ceiling one sees the land end before the dark around that. It loses itself in there instead (WallFaces::left_of_day).
@@ -518,7 +520,7 @@ void Reader::read_matters() {
 }
 
 // What the pictures show of the walls themselves, and which kind of dungeon has the most of them. What hangs there as a body of its own is
-// no part of the picture any more.
+// no part of the picture any more, and neither is the front of a cell that ends on it.
 void Reader::read_walls() {
     CellGrid& grid = cells_.grid;
     int found[kWallKinds] = {};
@@ -529,7 +531,8 @@ void Reader::read_walls() {
         for (int row = 0; row < grid.height; row++) {
             for (int column = 0; column < grid.width; column++) {
                 const int across = std::clamp(column - kRim, 0, tiles_.columns - 1), down = std::clamp(row - kRim, 0, tiles_.rows - 1);
-                const bool hung = prop(kKinds[over].plane, across, down).hung == over + 1;
+                const PropCell& there = prop(kKinds[over].plane, across, down);
+                const bool hung = there.hung == over + 1 || there.prop.shape == Prop::kBars;
                 const uint32_t tile = Sheet::cooled(tiles_.at(walls, across, down));  // the light of lava is no part of the wall
                 const uint8_t mark = Sheet::wall_mark(tile, !upper);
                 uint8_t& own = marks[grid.at(column, row)];

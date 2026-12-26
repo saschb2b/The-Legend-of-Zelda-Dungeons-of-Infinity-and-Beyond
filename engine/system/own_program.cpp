@@ -112,14 +112,19 @@ bool is_ours(const std::string& program) {
 }
 #endif
 
-// An AppImage is mounted where the system can do that. Elsewhere it unpacks itself, if it is told to. The next one has to be told as well.
-[[maybe_unused]] void tell_to_unpack() {
+// Every program that is started from an AppImage hears of it, but only what lies in its folder belongs to it.
+std::string find_app_image() {
 #if defined(__linux__) && !defined(__ANDROID__)
-    struct stat folder, around;
-    const std::string place = app_image().empty() ? std::string() : environment("APPDIR");
-    if (place.empty() || stat(place.c_str(), &folder) != 0 || stat((place + "/..").c_str(), &around) != 0) return;
-    if (folder.st_dev == around.st_dev) set_environment("APPIMAGE_EXTRACT_AND_RUN", "1");
+    std::error_code problem, unknown;
+    const std::string image = environment("APPIMAGE"), folder = fs::canonical(real(environment("APPDIR")), problem).u8string() + "/";
+    if (!problem && this_program().compare(0, folder.size(), folder) == 0 && fs::is_regular_file(real(image), unknown)) return image;
 #endif
+    return {};
+}
+
+// If it could not be mounted, the next one has to be told as well that it shall unpack itself.
+[[maybe_unused]] void tell_to_unpack() {
+    if (!app_image().empty() && !is_image_mounted()) set_environment("APPIMAGE_EXTRACT_AND_RUN", "1");
 }
 
 }  // namespace
@@ -143,13 +148,21 @@ std::string program_file() {
 }
 
 std::string app_image() {
+    static const std::string image = find_app_image();  // its folder may be gone before the program (own_pages.h)
+    return image;
+}
+
+bool is_image_mounted() {
 #if defined(__linux__) && !defined(__ANDROID__)
-    // Every program that is started from an AppImage hears of it, but only what lies in its folder belongs to it.
-    std::error_code problem, unknown;
-    const std::string image = environment("APPIMAGE"), folder = fs::canonical(real(environment("APPDIR")), problem).u8string() + "/";
-    if (!problem && this_program().compare(0, folder.size(), folder) == 0 && fs::is_regular_file(real(image), unknown)) return image;
+    static const bool mounted = [] {
+        struct stat folder, around;
+        const std::string place = app_image().empty() ? std::string() : environment("APPDIR");
+        return !place.empty() && stat(place.c_str(), &folder) == 0 && stat((place + "/..").c_str(), &around) == 0 && folder.st_dev != around.st_dev;
+    }();
+    return mounted;
+#else
+    return false;
 #endif
-    return {};
 }
 
 std::string app_image_icon() { return app_image().empty() ? std::string() : environment("APPDIR") + "/.DirIcon"; }
@@ -172,7 +185,8 @@ void tell_windows([[maybe_unused]] const std::string& version) {
 bool replace_program(const std::string& program, const std::string& fresh, std::string& error) {
     std::error_code problem;
 #if defined(_WIN32)
-    // It can get another name while it runs. Between the two steps there is no program for a moment too short for anything to happen.
+    // It can get another name while it runs. Between the two steps there is no program for a moment too short for anything to happen. ReplaceFile
+    // takes the same two, and the new program would get the old one's sign that it comes from the internet: Windows would warn after each update.
     remove_replaced_program(program);
     fs::rename(real(program), replaced(program), problem);
     if (!problem) {

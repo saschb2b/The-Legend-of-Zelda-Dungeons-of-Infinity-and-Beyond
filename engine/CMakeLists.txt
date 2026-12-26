@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)  # computed goto
 option(BEYOND_CHECKS "Address and undefined behaviour sanitizers" OFF)
+option(BEYOND_FUZZ "The programs of tests/fuzz, each with libFuzzer and all of these checks (tools/fuzz.py). Needs Clang" OFF)
 
 add_compile_options(-ffp-contract=off)
 if(NINTENDO_SWITCH)
@@ -15,6 +16,11 @@ if(NINTENDO_SWITCH)
 endif()
 if(BEYOND_CHECKS)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize=vptr -fno-sanitize-recover=undefined -g -O1)  # vptr needs RTTI
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+if(BEYOND_FUZZ)
+  add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=vptr -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
@@ -61,7 +67,7 @@ function(folder name)
   # Each tests/FOLDER_NAME.cpp is a program of its own, test_FOLDER_NAME. test_FOLDER builds all of the folder.
   file(GLOB tests CONFIGURE_DEPENDS tests/${name}_*.cpp)
   if(WIN32 OR APPLE)  # no EGL there, with which tests/draw_context.h draws without a window
-    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(frame|growth|owners|shaders|shown))\\.cpp$")
+    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(between|frame|growth|owners|shaders|shown))\\.cpp$")
   endif()
   if(tests)
     add_custom_target(test_${name})
@@ -78,6 +84,8 @@ file(GLOB vorbis third_party/stb_vorbis.c)
 if(vorbis)
   add_library(vorbis STATIC ${vorbis})
   target_compile_options(vorbis PRIVATE -w)
+  # Nobody reads the remarks in a sound. Their lengths are only what the file says, up to 2 GB each, and it would ask for so much memory.
+  target_compile_definitions(vorbis PRIVATE STB_VORBIS_NO_COMMENTS)
 else()
   add_library(vorbis INTERFACE)
 endif()
@@ -98,6 +106,23 @@ folder(world script draw data core)
 folder(view world script draw data core)
 folder(library view world script sound draw system data core)
 folder(app library view world script sound draw system data core)
+
+# Programs that read what somebody else may have made (tests/fuzz/programs.h). test_app_fuzz has all of them.
+file(GLOB fuzzed CONFIGURE_DEPENDS tests/fuzz/*.cpp)
+list(FILTER fuzzed EXCLUDE REGEX "/main[.]cpp$")
+if(TARGET test_app_fuzz)
+  target_sources(test_app_fuzz PRIVATE ${fuzzed})
+  set_source_files_properties(tests/app_fuzz.cpp PROPERTIES COMPILE_DEFINITIONS "BEYOND_KNOWN_FILES=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz/known\"")
+endif()
+if(BEYOND_FUZZ)
+  foreach(source ${fuzzed})
+    get_filename_component(name ${source} NAME_WE)
+    add_executable(fuzz_${name} ${source} tests/fuzz/main.cpp)
+    target_compile_definitions(fuzz_${name} PRIVATE BEYOND_FUZZED=fuzz_${name})
+    target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
+    target_link_libraries(fuzz_${name} PRIVATE app ${test_needs})
+  endforeach()
+endif()
 
 # What a release has inside: the packed additions and its number (docs/PLATFORMS.md).
 set(BEYOND_PACK "" CACHE FILEPATH "The file with the packed additions, to put it into the program")

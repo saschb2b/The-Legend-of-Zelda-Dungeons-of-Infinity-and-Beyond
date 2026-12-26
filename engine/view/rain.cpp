@@ -214,6 +214,14 @@ void Rain::add_beads(const Cover& at, float count, float out, float up, float wi
     }
 }
 
+Rain::Bead Rain::before(const Bead& bead) const {
+    Bead past = bead;
+    past.x -= bead.across * early_;
+    past.y -= bead.down * early_;
+    past.z -= (bead.up + (bead.on == Cover::kNothing ? kWeight : kHeavy)) * early_;
+    return past;
+}
+
 void Rain::move_beads() {
     const size_t count = beads_.size();
     for (size_t i = 0; i < count; i++) {

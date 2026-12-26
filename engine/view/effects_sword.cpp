@@ -89,9 +89,12 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
         }
     }
     if (!spins && turn >= kStraight && (begins || last_turn < kStraight)) {
+        // A wall answers by itself (watch_knock). Where it only looks like one the blade goes into it as into air.
+        const int meets = static_cast<int>(read(sight, known_.blade_meets));
         Particle tip = on(sight, tip_x, tip_y);
         tip.depth.row = before + 1;
-        if (!meet_wall(tip, tip_x, tip_y)) add_glint(tip, 4.6f, 8, colour);
+        if (meets == kNoWall && put_at_wall(tip, tip_x, tip_y)) strike_sparks(tip);
+        else if (meets == kNoWall || meets == kOnlyLooksSo) add_glint(tip, 4.6f, 8, colour);
     }
     if (spins && begins) {
         // The wind of a full turn.
@@ -104,8 +107,8 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
     last_turn = static_cast<float>(turn);
 }
 
-// A blade that is held against a wall strikes sparks. The tip is given in the room and in the flat picture. False if there is no wall.
-bool Effects::meet_wall(Particle tip, float x, float y) {
+// Moves the tip of a blade, which is given in the room and in the flat picture, before the wall that it is in. False if there is none, or nothing else that is hard.
+bool Effects::put_at_wall(Particle& tip, float x, float y) const {
     constexpr float kFoot = 2, kMiddle = 16, kHighest = 46;
     const float floor = tip.depth.low ? kLowerFloor : 0;
     const auto high = [&](float at_x) { return static_cast<float>(rooms_.height_at(at_x, y, tip.depth.low)) - floor; };
@@ -114,12 +117,72 @@ bool Effects::meet_wall(Particle tip, float x, float y) {
     tip.z = std::min(tip.z, floor + kHighest);
     const float inward = high(x - 4) < high(x + 4) ? -1.0f : high(x - 4) > high(x + 4) ? 1.0f : 0;
     for (float at_x = x; inward != 0 && high(at_x) > kMiddle; at_x += inward) tip.x += inward;
+    return true;
+}
+
+void Effects::strike_sparks(const Particle& tip) {
     add_cross(tip, 4.8f, 6);
     add_cold_sparks(tip, 6, 3.2f);
     add_sparks(tip, 4, 1.5f, kSpark);
     add_flash(tip, 8, 7, kStarGold, 0.4f);
     add_lamp(tip, 40, kStarGold * 0.5f, 9, 0);
-    return true;
+}
+
+// What a wall answers to the blade (game/scripts/NovaKnock.gml): stone throws sparks, fewer if he only pushes against it. Out of a thin one with a room
+// behind it some dust trickles, and nothing shines.
+bool Effects::watch_knock(Sight& sight) {
+    if (sight.age > 0) return false;
+    const float x = static_cast<float>(sight.instance->x), y = static_cast<float>(sight.instance->y);
+    Particle tip = on(sight, x, y);
+    tip.depth.row = y < static_cast<float>(sight.foot) - 14 ? -7.0f : 6.0f;  // His head is before the upper wall
+    if (read(sight, known_.hollow) < 0.5) {
+        put_at_wall(tip, x, y);
+        if (read(sight, known_.struck) > 0.5) {
+            strike_sparks(tip);
+        } else {
+            add_cross(tip, 3.6f, 5);
+            add_cold_sparks(tip, 3, 2.4f);
+        }
+        return false;
+    }
+    // On the wall, where the picture shows the tip. The lower wall is low, and there it falls from its edge.
+    constexpr float kBefore = 1.5f, kAtSide = 14;
+    Walls::Place foot;
+    if (rooms_.find_foot(x, y, tip.depth.low, foot)) {
+        const double floor = tip.depth.low ? kLowerFloor : 0, up = foot.y - y;
+        if (up > std::fabs(foot.x - x)) {
+            const TiltedCamera::Above there = camera_.above(foot.x, foot.y, floor, up);
+            tip.x = static_cast<float>(there.x);
+            tip.y = static_cast<float>(foot.y) + kBefore;
+            tip.z = static_cast<float>(there.z);
+        } else if (up < -std::fabs(foot.x - x)) {
+            tip.y = static_cast<float>(foot.y) - kBefore;
+            tip.z = static_cast<float>(floor + Walls::kLowRise);
+        } else {
+            tip.x = static_cast<float>(foot.x) + (foot.x > x ? kBefore : -kBefore);
+            tip.z = static_cast<float>(floor) + kAtSide;
+        }
+    }
+    const Colour dust = dust_of(tip);
+    trickle(tip, 12, 3.5f, dust, 0.5f, kTells);
+    for (int i = many(3); i > 0; i--) {
+        Particle puff = tip;
+        puff.shape = Particle::kPuff;
+        puff.seed = static_cast<uint8_t>(between(0, 63));
+        puff.x += around(0, 2);
+        puff.up = between(-0.35f, -0.1f);
+        puff.drag = 0.03f;
+        puff.size = between(1.5f, 2.6f);
+        puff.grows = 0.04f;
+        puff.age = -static_cast<int>(between(0, 6));
+        puff.life = static_cast<int>(between(22, 32));
+        puff.opens = 4;
+        puff.fades = 0.85f;
+        puff.strength = 0.42f;
+        puff.colour = puff.last = dust;
+        add(puff, kTells);
+    }
+    return false;
 }
 
 // Over grass a few blades of it fly.

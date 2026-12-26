@@ -18,6 +18,7 @@
 #include "view/room_cells.h"
 #include "view/sunlight.h"
 #include "view/windows.h"
+#include "view_test_halls.h"
 #include "view_test_room.h"
 #include "view_wall_faces.h"
 
@@ -45,6 +46,20 @@ double way_to_doors(const RoomWindow& window, const std::vector<Door>& doors) {
     double least = 1e6;
     for (const Door& door : doors) least = std::min(least, std::hypot(door.x + Door::kWide / 2 - window.middle.x, door.y + Door::kWide / 2 - window.middle.y));
     return least;
+}
+
+// Whether it is at the end of a wall that stands between two floors, where no sky can be behind it.
+bool is_in_an_inner_wall(const RoomWindow& window, const Walls& walls) {
+    constexpr double kBehind = 4 * kTile;
+    const bool west = window.side == WallFrame::kWest;
+    const int column = static_cast<int>(std::floor((window.middle.x - walls.x() - (west ? kBehind : 0)) / kTile)), row = static_cast<int>(std::floor((window.middle.y - walls.y() - (west ? 0 : kBehind)) / kTile));
+    if (walls.kind(column, row) != Walls::kHigh) return false;
+    const auto has_floor = [&](int way) {
+        int x = column, y = row;
+        while (walls.kind(x, y) == Walls::kHigh) (west ? y : x) += way;
+        return walls.lies(x, y);
+    };
+    return has_floor(-1) && has_floor(1);
 }
 
 // From a lit place the line back to the sun goes through the glass of one of these windows, which looks into the picture.
@@ -121,6 +136,10 @@ void look_at(const std::string& name, const Room& room, int floor, uint32_t dice
             printf("%s: a window at %.0f,%.0f,%.0f %s\n", name.c_str(), window.middle.x, window.middle.y, window.middle.z, good ? "is too near to a door" : "is not on its wall");
             sums.wrong++;
         }
+        if (!window.is_above() && !window.drawn && is_in_an_inner_wall(window, *relief.walls_of(window.lower))) {
+            printf("%s: a window at %.0f,%.0f is at the end of a wall between two floors\n", name.c_str(), window.middle.x, window.middle.y);
+            sums.wrong++;
+        }
         constexpr double kFew = 0.25;
         const double through = window.sunny ? through_walls(window, windows, *relief.walls_of(window.lower)) : 0;
         if (through > kFew) {
@@ -176,9 +195,26 @@ void test_files(const char* folder) {
     check(wrong == 0, "every window is on its wall and away from doors, and whatever is lit has its light from one or from a fire");
 }
 
+// The walls around a hall have windows, a wall that goes from there into it has none at its end.
+void test_inner_walls() {
+    for (const InnerWall& wall : {InnerWall{6, 12, InnerWall::kNorth}, InnerWall{12, 7, InnerWall::kWest}}) {
+        Room room = make_hall(0, false);
+        add_wall(room, 0, wall);
+        const BuiltHall built(room);
+        const RoomWindows windows = find_windows(room.tiles(), built.relief, built.cells.hangings, RoomWindow::kArched, 0);
+        const auto is_in_it = [&](const RoomWindow& window) {
+            const double x = window.middle.x / kTile - wall.left(), y = window.middle.y / kTile - wall.top();
+            return x > 0 && y > 0 && x < wall.wide && y < wall.tall;
+        };
+        check(!windows.all.empty(), "a hall with a wall in it has windows");
+        check(std::none_of(windows.all.begin(), windows.all.end(), is_in_it), "there is none at the end of a wall that goes into the hall from the " + std::string(wall.from == InnerWall::kNorth ? "north" : "west"));
+    }
+}
+
 }  // namespace
 
 int main() {
+    test_inner_walls();
     if (const char* const folder = std::getenv("KEPT")) test_files(folder);
     return result();
 }

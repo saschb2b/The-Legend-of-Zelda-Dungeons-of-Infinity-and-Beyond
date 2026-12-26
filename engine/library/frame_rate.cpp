@@ -10,9 +10,9 @@ void FrameRate::shown(double now, double late_after) {
     if (last_ < 0) {
         counted_ = now;
     } else {
-        newest_ = (newest_ + 1) % kPlaces;
+        newest_ = (newest_ + 1) % kKept;
         pictures_[static_cast<size_t>(newest_)] = {now - last_, now - last_ > late_after};
-        known_ = std::min(known_ + 1, kPlaces);
+        known_ = std::min(known_ + 1, kKept);
     }
     last_ = now;
     if (now - counted_ < kNews) return;
@@ -40,12 +40,25 @@ void FrameRate::count() {
 }
 
 int FrameRate::strokes(Strokes& to) const {
-    constexpr double kSteps = 60;  // a second
+    constexpr double kSteps = 60, kWhole = 0.75;  // a second, and from so much of one on a picture has a place of its own
     int count = 0;
-    for (int place = kPlaces - 1; count < known_ && place >= 0; count++) {
-        const Picture& picture = before(count);
-        to[static_cast<size_t>(count)] = {place, picture.seconds, picture.is_late};
-        place -= static_cast<int>(std::clamp(std::lround(picture.seconds * kSteps), 1L, static_cast<long>(kPlaces)));
+    double part = 0;  // of a place that several share
+    for (int i = 0, place = kPlaces - 1; i < known_ && place >= 0; i++) {
+        const Picture& picture = before(i);
+        const double steps = picture.seconds * kSteps;
+        if (Stroke* const last = count > 0 ? &to[static_cast<size_t>(count - 1)] : nullptr; last && last->place == place) {
+            last->seconds = std::max(last->seconds, picture.seconds);
+            last->is_late = last->is_late || picture.is_late;
+        } else {
+            to[static_cast<size_t>(count++)] = {place, picture.seconds, picture.is_late};
+        }
+        if (steps >= kWhole) {
+            part = 0;
+            place -= static_cast<int>(std::clamp(std::lround(steps), 1L, static_cast<long>(kPlaces)));
+        } else if ((part += steps) > 0.999) {
+            part--;
+            place--;
+        }
     }
     return count;
 }

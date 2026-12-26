@@ -116,6 +116,38 @@ Function un.onInit
   keep:
 FunctionEnd
 
+; What lies beside the program belongs to the game if the player has put a folder savedata there. But with /D=FOLDER it can also be a folder with other
+; things: so everything goes by its whole name, and the saves only if nothing else is left.
+!macro DELETE_KEPT NAME
+  Delete "$INSTDIR\${NAME}"
+  Delete "$INSTDIR\${NAME}.new"
+!macroend
+Function un.delete_kept
+  !insertmacro DELETE_KEPT zeldadoi.port
+  !insertmacro DELETE_KEPT data_r.cache
+  !insertmacro DELETE_KEPT data_d.cache
+  Delete "$INSTDIR\zeldadoi.zip"
+  Delete "$INSTDIR\log.txt"
+  Delete "$INSTDIR\log-before.txt"
+  Delete "$INSTDIR\beyond.lock" ; after a power cut
+  ${IfNot} ${FileExists} "$INSTDIR\savedata\*.*"
+    Return
+  ${EndIf}
+  FindFirst $0 $1 "$INSTDIR\*.*"
+  ${DoWhile} $1 != ""
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+    ${AndIf} $1 != "savedata"
+      FindClose $0
+      MessageBox MB_OK|MB_ICONINFORMATION "There are other things in $INSTDIR, so the folder savedata is still there. Please delete it yourself if it belongs to this game." /SD IDOK
+      Return
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  RMDir /r "$INSTDIR\savedata"
+FunctionEnd
+
 Section Uninstall
   SetDetailsPrint textonly
   Call un.wait
@@ -127,10 +159,7 @@ Section Uninstall
   Delete "$INSTDIR\Uninstall.exe"
   ${If} $saves == deleted
     RMDir /r "$APPDATA\${TITLE}"
-    RMDir /r "$INSTDIR\savedata" ; if the player has put them beside the program, the game keeps everything there
-    Delete "$INSTDIR\zeldadoi.*"
-    Delete "$INSTDIR\data_?.cache"
-    Delete "$INSTDIR\log*.txt"
+    Call un.delete_kept
   ${EndIf}
   RMDir $INSTDIR
   Delete "$SMPROGRAMS\${LINK}"

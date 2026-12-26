@@ -4,7 +4,7 @@ switch(State){
 	case MusicState.Playing:
 
 		if(SongPlaying_Intro && !audio_is_playing(SongPlaying_Inst) && SongPlaying_Index != -1){
-			SongPlaying_Inst = audio_play_sound(global.Music_SongAsset[SongPlaying_Index].Main, 1, true);
+			SongPlaying_Inst = audio_play_sound(SongIndexAssets.Main, 1, true);
 			_Music_SetGain(Mute ? 0 : SongPlaying_Gain);
 			SongPlaying_Intro = false;
 		}

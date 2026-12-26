@@ -10,6 +10,7 @@ namespace {
 constexpr float kFade = 0.1f;       // of a lamp that comes or goes, for every picture
 constexpr float kStays = 1.3f;      // what is there already is only replaced by something clearly stronger
 constexpr int kStill = 30;          // pictures in which a lamp has not moved, after it did
+constexpr float kFurthest = 16;     // that one comes in a step. Otherwise it has been put there
 }  // namespace
 
 Lamp::Arrival Lamp::arrive(float at_x, float at_y, float at_z) const {
@@ -25,10 +26,24 @@ void Lamps::begin(bool jumped, int passed) {
     known_.clear();
     for (const Candidate& candidate : candidates_) known_.push_back(candidate.name);
     candidates_.clear();
-    if (jumped) held_.clear();
+    before_.swap(all_);
+    all_.clear();
+    if (!jumped) return;
+    held_.clear();
+    before_.clear();
 }
 
-void Lamps::add(int name, const Lamp& lamp, float weight) { candidates_.push_back({name, lamp, weight}); }
+void Lamps::add(int name, const Lamp& lamp, float weight) {
+    all_.push_back({name, lamp, weight, 0});
+    Known& here = all_.back();
+    const auto before = std::find_if(before_.begin(), before_.end(), [&](const Known& one) { return one.name == name; });
+    if (before != before_.end()) {
+        const bool moves = before->lamp.x != lamp.x || before->lamp.y != lamp.y || before->lamp.z != lamp.z;
+        here.still = moves ? kStill : std::max(before->still - passed_, 0);
+        here.lamp.fixed = lamp.fixed && here.still == 0;
+    }
+    if (weight > 0) candidates_.push_back({name, here.lamp, weight});
+}
 
 void Lamps::choose() {
     hold();
@@ -43,8 +58,11 @@ void Lamps::hold() {
     for (Candidate& candidate : candidates_) {
         const auto held = find(candidate.name);
         if (held == held_.end()) continue;
-        const bool moves = held->lamp.x != candidate.lamp.x || held->lamp.y != candidate.lamp.y || held->lamp.z != candidate.lamp.z;
-        held->still = moves ? kStill : std::max(held->still - passed_, 0);
+        const float across = candidate.lamp.x - held->lamp.x, down = candidate.lamp.y - held->lamp.y, up = candidate.lamp.z - held->lamp.z;
+        const float steps = static_cast<float>(std::max(passed_, 1)), part = std::hypot(across, down, up) <= kFurthest * steps ? 1 / steps : 0;
+        held->across = across * part;
+        held->down = down * part;
+        held->up = up * part;
         held->lamp = candidate.lamp;
         held->weight = candidate.weight;
         candidate.weight *= kStays;
@@ -72,7 +90,7 @@ void Lamps::hold() {
             if (!sudden || weakest == held_.end()) continue;
             held_.erase(weakest);
         }
-        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : fade_, -1, 0, true, sudden, 0});
+        held_.push_back({candidate.name, candidate.lamp, candidate.weight, sudden ? 1 : fade_, -1, 0, true, sudden});
     }
 }
 
@@ -109,7 +127,9 @@ void Lamps::give_channels() {
     }
 }
 
-void Lamps::place() {
+void Lamps::look_back(float early) { place(early); }
+
+void Lamps::place(float early) {
     const Held* places[kMost] = {};
     for (const Held& held : held_) {
         if (held.channel >= 0) places[held.channel] = &held;
@@ -126,9 +146,11 @@ void Lamps::place() {
         if (!places[i]) continue;
         Colour& colour = shown_[i].colour;
         const float strength = places[i]->strength;
+        shown_[i].x -= places[i]->across * early;
+        shown_[i].y -= places[i]->down * early;
+        shown_[i].z -= places[i]->up * early;
         colour = {colour.red * strength, colour.green * strength, colour.blue * strength};
         shown_[i].halo *= strength;
-        shown_[i].fixed = shown_[i].fixed && places[i]->still == 0;
     }
     for (int i = 0; i < kShadows; i++) shadows_[i] = places[i] && places[i]->channel == i ? places[i]->shadow : 0;
 }

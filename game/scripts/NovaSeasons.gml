@@ -5,6 +5,9 @@ global.NovaSeasons = true;     // what the player wants
 global.NovaSeasonDay = undefined;
 global.NovaSnow = false;       // it is winter in the village
 global.NovaFireworks = false;  // the old year ends, or the new one begins
+global.NovaClock = undefined;  // the time for a test (tools/stage)
+
+function NovaSeasons_Now() { return global.NovaClock ?? date_current_datetime(); }
 
 function NovaSeasons_On(month, day) {
     return {xmas: month == 12 && day == 25, snow: month == 12 || (month == 1 && day <= 6), fireworks: (month == 12 && day == 31) || (month == 1 && day == 1)};
@@ -28,7 +31,7 @@ function NovaSeasons_Apply() {
 
 // After `oInit` has looked at the calendar. The day is that of the start, also after midnight
 function NovaSeasons_Start() {
-    var now = date_current_datetime();
+    var now = NovaSeasons_Now();
     global.NovaSeasonDay = NovaSeasons_On(date_get_month(now), date_get_day(now));
     global.NovaSeasons = ini_read_real("Preferences", "Seasons", 1) == 1;
     NovaSeasons_Apply();

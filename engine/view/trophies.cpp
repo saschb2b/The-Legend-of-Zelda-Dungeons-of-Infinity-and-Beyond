@@ -69,10 +69,10 @@ void add_skull(Modeller& to) {
     to.plate(head, {kMiddle, 6.5}, 0.4, 3.2, 1.1, bone(Box::kCreamStone, 0.92), 0.8);
     to.ball({kMiddle, 2.6, 2.6}, {4.4, 1.7, 1.7}, bone(Box::kCreamStone));
     on_both_sides([&](const auto& x, int) {
-        add_spot(to, {x(3.3), 6.2}, 1.25, 1.5, 3, 0.5, bone(Box::kNight, 0.6));
-        add_spot(to, {x(0.85), 12}, 0.45, 0.9, 3.1, 0.6, bone(Box::kNight, 0.6));
+        add_spot(to, {x(3.3), 6.2}, 1.25, 1.5, 3, 0.5, bone(Box::kBlack, 0.6));
+        add_spot(to, {x(0.85), 12}, 0.45, 0.9, 3.1, 0.6, bone(Box::kBlack, 0.6));
     });
-    to.rod({{{kMiddle, 4.4, 3.8}, 0.9}, {{kMiddle, 8, 4.1}, 0.8}, {{kMiddle, 10.6, 3.8}, 0.6}}, bone(Box::kLinen, 0.92));
+    to.rod({{{kMiddle, 4.4, 3.8}, 0.9}, {{kMiddle, 8, 4.1}, 0.8}, {{kMiddle, 10.6, 3.8}, 0.6}}, bone(Box::kWarmCream, 1.14));
 }
 
 void add_demon(Modeller& to) {

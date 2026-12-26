@@ -27,6 +27,8 @@ ReadySpark = true;
 
 oLink.SwordChargeAllowed = true;
 
+NovaKnock_Begin();
+
 SwordSpinSparkle_Delay = 1;
 SwordSpinSparkle_Speed = 22;
 

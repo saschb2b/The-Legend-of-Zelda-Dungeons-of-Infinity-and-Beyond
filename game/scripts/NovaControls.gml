@@ -9,8 +9,10 @@
 function NovaProfile() { return NovaTouch_There() || NovaPad_Expected() ? "gamepad" : undefined; }
 
 function NovaBinding(verb, profile = NovaProfile()) {
-    var binding = input_binding_get(verb, 0, 0, profile);
-    if (binding.__type == undefined) binding = input_binding_get(verb, 0, 1, profile);
+    var binding = input_binding_get(verb, 0, 0, profile), other = input_binding_get(verb, 0, 1, profile);
+    if (binding.__type == undefined || (other.__type == "key" && NovaKeys_Named(verb))) binding = other;
+    // Three keys go back, and all signs name ESC
+    if (verb == NovaVerb_Back && binding.__type == "key") return input_binding_get("menu_access", 0, 0, profile);
     return NovaBinding_Here(verb, binding);
 }
 
@@ -23,7 +25,7 @@ function NovaBinding_Here(verb, binding) {
 
 // The input library only knows the button that the player has chosen, not the one that stands in for it
 function NovaStatusPressed() {
-    if (input_check_pressed("hud")) return true;
+    if (input_check_pressed("hud")) return !(keyboard_check(vk_alt) && keyboard_check(vk_tab)); // the way to another window
     var chosen = input_binding_get("hud", 0, 0, "gamepad");
     return NovaPad_Is(chosen, gp_stickr) && NovaPad_Is(NovaBinding_Here("hud", chosen), gp_shoulderlb) && NovaPad_Pressed(gp_shoulderlb);
 }
@@ -31,6 +33,7 @@ function NovaStatusPressed() {
 function NovaKeyLabel(binding) {
     if (binding.__type == undefined) return "UNBOUND";
     if (binding.__type == "key") {
+        if (binding.__value >= NovaKeyPlaces) return NovaKey_Written(binding.__value);
         switch (binding.__value) {
             case vk_control: case 162: case 163: return "CTRL";
             case vk_alt: case 164: case 165: return "ALT";
@@ -50,6 +53,7 @@ function NovaKeyLabel(binding) {
             case vk_right: return "RIGHT";
         }
     }
+    if (NovaPad_Is(binding, gp_stickr) && NovaTouch_There()) return "STATUS";
     return string_upper(input_binding_get_name(binding));
 }
 
@@ -139,6 +143,24 @@ function NovaHintDraw(prompt) {
     NovaPromptDraw(prompt.binding, prompt.label, prompt.x, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
 }
 
+// Where they end in the lower right corner of the flat view: never under the round buttons of a phone, however large those are
+function NovaHint_FlatRight(layout) { return min(layout.right, NovaTouch_RightEnd(layout) - 4 * layout.scale); }
+
+function NovaHint_FlatRow(prompts, layout) {
+    var right = NovaHint_FlatRight(layout);
+    return NovaHintRow(prompts, right, layout.footer_y, layout.scale, layout.scale, 12 * layout.scale, 8 * layout.scale, right - layout.footer_left);
+}
+
+// All of them there. With `on_page` a tap on one of them does the same as its button
+function NovaHint_DrawFlat(prompts, layout, on_page = false) {
+    draw_set_font(global.Font_Small);
+    draw_set_alpha(1);
+    for (var i = 0; i < array_length(prompts); i++) prompts[i].label = string_upper(prompts[i].label);
+    prompts = NovaHint_FlatRow(prompts, layout);
+    if (on_page) NovaTap_FlatHints(prompts);
+    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
+}
+
 // Machines show the D-pad, because the pictures of stick directions are hard to tell apart
 function NovaDirectionBinding(verb) {
     var alternate = input_binding_get(verb, 0, 1, NovaProfile());
@@ -146,14 +168,15 @@ function NovaDirectionBinding(verb) {
     return NovaBinding(verb);
 }
 
-// START and A both confirm, hints show A
+// START and A both confirm, hints show A. And of the four keys ENTER, but not in the bag: that is the key that closes it
 function NovaConfirmBinding() {
-    var binding = input_binding_get("menu_input", 0, 1, NovaProfile());
-    return binding.__type == undefined ? NovaBinding("menu_input") : binding;
+    if (instance_exists(oInventory)) return NovaBinding(NovaVerb_Confirm);
+    var first = input_binding_get("menu_input", 0, 0, NovaProfile()), second = input_binding_get("menu_input", 0, 1, NovaProfile());
+    return first.__type == "key" || second.__type == undefined ? first : second;
 }
 
 // ALT is Back, and ALT+ENTER changes to a window
-function NovaConfirmPressed() { return !keyboard_check(vk_alt) && input_check_pressed("menu_input"); }
+function NovaConfirmPressed() { return !keyboard_check(vk_alt) && (input_check_pressed("menu_input") || input_check_pressed(NovaVerb_Confirm)); }
 function NovaBackPressed() {
     if (keyboard_check_pressed(vk_escape)) return true;
     if (!keyboard_check(vk_alt) && !keyboard_check_released(vk_alt)) return input_check_pressed(NovaVerb_Back);

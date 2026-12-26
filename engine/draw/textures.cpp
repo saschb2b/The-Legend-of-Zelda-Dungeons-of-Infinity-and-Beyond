@@ -147,7 +147,7 @@ void Graphics::remove_texture(int texture) {
     // From now on its number names nothing. But what is noted down may still need the texture itself.
     textures_[slot].uses = (textures_[slot].uses + 1) % (kPlaces / 2);
     (textures_[slot].framebuffer ? spare_surfaces_ : removed_textures_).push_back(slot);
-    if (recorded_.empty()) free_spares_ = spare_surfaces_.size();
+    if (recorded_.empty() && rest_goes_ == kNoRest) free_spares_ = spare_surfaces_.size();
 }
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------

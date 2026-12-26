@@ -43,6 +43,7 @@ struct RoomTiles {
     int columns = 0, rows = 0;     // its size
     double x = 0, y = 0;           // where it lies in the engine's room
     bool is_outdoors = false;
+    bool has_bed = false;          // its water runs or stands in a bed of its own (LiquidLook::ground), and none of it on the floor
     // And what else is there, in the engine's room.
     std::vector<Door> doors;
     std::vector<Rectangle> falls;  // waterfalls: the ceiling above them,
@@ -50,8 +51,20 @@ struct RoomTiles {
     std::vector<Rectangle> hung;   // lights and curtains on its walls, and never less than what their pictures cover
     std::vector<Rectangle> rooms;  // others that have a ceiling
 
-    // Counted from the room's corner. 0 for none.
+    // Beside doors, and all along a wall that is only an illusion, the game has some tiles of a wall once more on the next map, over whoever goes in
+    // there. They are no wall of their own and belong into no picture. `under` says what another map has at the same place.
+    template <typename Under>
+    static bool is_second(int map, uint32_t tile, Under&& under) {
+        return tile && ((map == kHighest && tile == under(kWalls)) || (map == kWalls && tile == under(kWallsLower)));
+    }
+    // Counted from the room's corner. 0 for none, and for those.
     uint32_t at(int map, int across, int down) const {
+        const uint32_t tile = on(map, across, down);
+        return is_second(map, tile, [&](int other) { return on(other, across, down); }) ? 0 : tile;
+    }
+
+private:
+    uint32_t on(int map, int across, int down) const {
         const Source& from = maps[map];
         const int x_there = column + across, y_there = row + down;
         if (x_there < 0 || y_there < 0 || x_there >= from.columns || y_there >= from.rows) return 0;

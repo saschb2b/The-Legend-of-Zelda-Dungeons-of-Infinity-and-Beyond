@@ -128,6 +128,8 @@ void try_keys_and_pointer(TestEngine& test) {
     check_value(test.call("keyboard_check_pressed", {1}), 0, "any key");
     check_value(test.call("keyboard_check_released", {65}), 0, "a key that was not let go");
     check_value(test.call("keyboard_check", {0}), 1, "no key at all");
+    check_value(test.call("NovaKey_Number", {Keyboard::kPlaces + 87}), 87, "the key at the place of W");
+    check_value(test.call("NovaKey_Written", {Keyboard::kPlaces + 87}), "W", "what is written there");
     test.call("keyboard_key_release", {65});
     test.call("keyboard_virtual_show", {0, 0, 0, false});
     check_value(test.call("keyboard_virtual_status"), 0, "no keyboard on the screen");
@@ -144,6 +146,7 @@ void try_keys_and_pointer(TestEngine& test) {
 
     // The buttons of a touch screen, 780x360 units large and with three pixels for each
     check(test.call("NovaTouch_Place", {0}).is_undefined(), "NovaTouch_Place without buttons");
+    check_value(test.call("NovaTouch_Finger"), 0, "NovaTouch_Finger without buttons");
     test.input.touch.set_screen({2340, 1080, 3});
     test.input.touch.show();
     const TouchControls::Shape& shape = test.input.touch.shape(TouchControls::kStart);
@@ -154,6 +157,16 @@ void try_keys_and_pointer(TestEngine& test) {
         check_value(place.array()->values[3], static_cast<double>(shape.height), "how high it is");
     }
     check(test.call("NovaTouch_Place", {10}).is_undefined(), "no such button");
+    const auto part = [&](size_t number) {
+        const Value given = test.call("NovaTouch_Part");
+        return given.array() && given.array()->values.size() == 4 ? given.array()->values[number] : Value();
+    };
+    check_value(part(0), 0, "NovaTouch_Part begins where the game's picture does");
+    check_value(part(2), 1920, "and is as wide");
+    test.call("NovaTouch_Fill", {true});
+    check_value(part(0), 210, "when that fills the screen the part lies in its middle");
+    check_value(part(3), 1080, "and is as high as before");
+    test.call("NovaTouch_Fill", {false});
     const auto shows_start = [&](double time) {
         const std::vector<TouchControls::Piece>& pieces = test.input.touch.pieces(time);
         return std::any_of(pieces.begin(), pieces.end(), [](const TouchControls::Piece& one) { return one.place == TouchControls::kStart; });
@@ -161,17 +174,28 @@ void try_keys_and_pointer(TestEngine& test) {
     test.call("NovaTouch_SetAside", {static_cast<int>(TouchControls::kStart)});
     test.call("NovaTouch_SetAside", {10});
     check(!shows_start(0) && !shows_start(1) && shows_start(2), "NovaTouch_SetAside hides a button, and it comes back by itself");
+    test.call("NovaTouch_SetFaint", {static_cast<int>(TouchControls::kStart)});
+    test.call("NovaTouch_SetFaint", {10});
+    test.input.touch.pieces(3);
+    test.call("NovaTouch_SetFaint", {static_cast<int>(TouchControls::kStart)});
+    check(shows_start(4) && test.input.touch.pieces(4).front().opacity > 0.4f, "NovaTouch_SetFaint leaves it there");
     check_value(test.call("NovaTouch_Tapped"), false, "nobody has tapped");
     test.input.add_fingers({{1, 1170, 540, 2}});
     test.input.begin_step(1);
     check_value(test.call("NovaTouch_Tapped"), true, "a finger beside the buttons");
+    check_value(test.call("NovaAnything_Pressed"), true, "that is anything");
     const double x = 1170 - test.input.touch.game().x, y = 540 - test.input.touch.game().y;
     check_value(test.call("NovaTap_Take", {x + 1, y, 100, 100}), -1, "a thing beside it");
     check_value(test.call("NovaTap_Take", {x - 50, y, 100, 1}), 0.5, "NovaTap_Take says where on a thing it is");
     check_value(test.call("NovaTap_Take", {x - 50, y, 100, 1}), -1, "and only once");
+    test.call("NovaTap_Give", {x, y});
+    check_value(test.call("NovaTap_Catch", {x + 1, y, 100, 100}), -1, "NovaTap_Catch: nobody has come there");
+    check_value(test.call("NovaTap_Catch", {x - 50, y, 100, 1}), 0, "NovaTap_Catch says which pointer it is, also of one that was given back");
+    check_value(test.call("NovaTouch_Finger"), 132, "NovaTouch_Finger is as large on a screen as a finger needs it");
     test.input.add_fingers({});
     test.input.begin_step(2);
     check_value(test.call("NovaTouch_Tapped"), false, "it comes in one step only");
+    check_value(test.call("NovaAnything_Pressed"), false, "and a button that is still held is nothing new");
     test.input.touch.hide();
 }
 
@@ -196,6 +220,17 @@ void try_window(TestEngine& test) {
     test.call("NovaWindow_SetHdr", {true, 0});
     check(hdr.wanted && hdr.white == 0, "and that everything is as at the beginning");
     hdr.state = HdrChoice::kNowhere;
+    // The same for a display that is faster than the game (app/between_steps.cpp).
+    SmoothChoice& smooth = test.window.smooth;
+    check(smooth.wish == SmoothChoice::kAutomatic, "nobody has chosen yet");
+    for (const int state : {2, 1, 0}) {
+        smooth.state = static_cast<SmoothChoice::State>(state);
+        check_value(test.call("NovaWindow_Smooth"), state, "NovaWindow_Smooth");
+    }
+    for (const int wish : {1, 2, 0}) {
+        test.call("NovaWindow_SetSmooth", {wish});
+        check(smooth.wish == static_cast<SmoothChoice::Wish>(wish), "NovaWindow_SetSmooth takes " + std::to_string(wish));
+    }
 }
 
 void try_system(TestEngine& test) {

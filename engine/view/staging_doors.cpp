@@ -35,7 +35,7 @@ void Staging::watch_doors() {
         if (way.status != door.status) turn(way, door);
         // He comes in with the light behind him, which the door then takes away.
         const bool lets_in = door.id == comes_through && door.status == Door::kOpen, is_found = way.goes == Way::kIsFound;
-        const bool is_day = leads_out(door), shines = is_day || lets_in || (way.goes == Way::kOpens && way.age < 95) || (is_found && way.age >= 40 && way.age < 330);
+        const bool is_day = leads_out(door), opens = way.goes == Way::kOpens && way.age < 95, shines = !door.secret && (is_day || lets_in || opens || (is_found && way.age >= 40 && way.age < 330));
         way.shines.go(shines, is_found ? 70 : 20, way.goes == Way::kFalls ? 8 : 130);
         const bool lands = way.goes == Way::kFalls && door.status == Door::kClosed && way.age == kLands;
         WallFrame frame;

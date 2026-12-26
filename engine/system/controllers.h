@@ -50,14 +50,15 @@ public:
     int hat_count(int slot) const;
     // 1 for up, 2 for right, 4 for down and 8 for left, added up.
     int hat(int slot, int hat) const;
-    // Whether it has this button or this axis at all. Small controllers have no sticks, and neither have many handhelds.
+    // Whether it has this button or this axis at all. Small controllers have no sticks, and neither have many handhelds. The touch screen has no ZL and
+    // ZR either.
     bool has(int slot, int button) const;
 
     // In the present step. Triggers count as pressed from half way.
     bool down(int slot, int button) const;
     bool pressed(int slot, int button) const;
     bool released(int slot, int button) const;
-    // Any button of any controller. And B, with which players go back, but not that on the touch screen.
+    // Any button of any controller but those that belong to the system. And B, with which players go back, but not that on the touch screen.
     bool anything_pressed() const;
     bool back_pressed() const;
     // 0 to 1. Only triggers know values in between.

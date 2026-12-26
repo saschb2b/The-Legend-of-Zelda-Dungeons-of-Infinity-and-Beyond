@@ -6,6 +6,7 @@
 const $ = id => document.getElementById(id);
 const ours = name => name + '?' + document.documentElement.dataset.build;
 const asked = new URLSearchParams(location.search);
+const options = asked.getAll('option').filter(option => ['--time', '--mute'].includes(option));  // of the program
 const SAVES = '/dungeons-of-infinity-and-beyond-saves';
 const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => start + size));
@@ -90,6 +91,8 @@ const halves = [1, 2].map(number => ({
 }));
 
 const NO_ANSWER = 'PortMaster does not answer. Please try again later.';
+// Whoever sends less than so many bytes in so many milliseconds would never come to an end.
+const LEAST = 4096, PATIENCE = 30000;
 
 /** The server has no time at the moment. Some say for how many seconds. */
 class Busy extends Error {
@@ -109,7 +112,7 @@ async function load(half, progress) {
     } catch (error) {
       if (error instanceof Problem) throw error;
       const busy = error instanceof Busy;
-      failures = half.have > before ? 1 : failures + 1;
+      failures = half.have >= before + LEAST ? 1 : failures + 1;
       if (failures > 3) throw busy ? new Problem(NO_ANSWER, 'server') : new Problem('The connection broke off. Check your network and try again.', 'network');
       await new Promise(resolve => setTimeout(resolve, 1000 * (error.seconds || failures)));
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
@@ -120,12 +123,14 @@ async function load(half, progress) {
 
 async function read(half, progress) {
   const stop = new AbortController();
+  let before = half.have;
+  const watch = setInterval(() => half.have < before + LEAST ? stop.abort() : before = half.have, PATIENCE);
   try {
     const headers = half.have ? {Range: `bytes=${half.have}-`} : {};
     const response = await fetch(half.address, {credentials: 'omit', signal: stop.signal, headers});
     if (response.status === 429 || response.status >= 500) throw new Busy(response);
     if (!response.ok) throw new Problem(NO_ANSWER, 'server');
-    if (response.status !== 206) half.chunks = [], half.have = 0;
+    if (response.status !== 206) half.chunks = [], half.have = before = 0;
     const reader = response.body.getReader();
     while (half.have < half.size) {
       const {value, done} = await reader.read();
@@ -134,10 +139,17 @@ async function read(half, progress) {
       half.have += value.length;
       progress();
     }
-  } finally { stop.abort(); }
+  } finally {
+    clearInterval(watch);
+    stop.abort();
+  }
 }
 
-const answers = address => fetch(address, {method: 'HEAD', credentials: 'omit'}).then(response => response.ok, () => false);
+function answers(address) {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), PATIENCE);
+  return fetch(address, {method: 'HEAD', credentials: 'omit', signal: stop.signal}).then(response => response.ok, () => false);
+}
 
 async function download() {
   const progress = () => {
@@ -171,7 +183,7 @@ async function savedFiles(folder) {
 /** When the players in these files were saved, or 0 if none of them has a name. The game packs them as JSON with zlib. */
 async function lastPlayed(files) {
   const [users] = files.find(([, path]) => path.endsWith('/Users')) ?? [];
-  const [, packed] = /\[UserData\]\s+data="([^"]+)"/.exec(new TextDecoder().decode(users?.contents)) ?? [];
+  const [, packed] = /\[UserData\][^[]*?\sdata="([^"]+)"/.exec(new TextDecoder().decode(users?.contents)) ?? [];
   if (!packed) return 0;
   const bytes = Uint8Array.from(atob(packed), letter => letter.charCodeAt(0));
   const players = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
@@ -206,7 +218,8 @@ const program = new Promise((resolve, reject) => {
     onRuntimeInitialized: () => resolve(window.Module),
     onAbort: () => finished(1),
     onExit: finished,
-    onOpened: opened
+    onOpened: opened,
+    onUnsaved: value => { unsaved = value; }
   };
   const script = document.createElement('script');
   script.src = ours('beyond.js');
@@ -224,22 +237,83 @@ function opened() {
 
 function finished(code) {
   if (!document.body.classList.contains('playing')) return;
+  unsaved = false;
   // The player has left the game. An installed app would begin it again.
-  if (!code && !asked.has('option')) return location.replace(location.pathname + '?left');
+  if (!code && !options.length) return location.replace(location.pathname + '?left');
   if (code) step('play-failed', {what: 'stopped'});
+  leaveGame();
   document.body.classList.remove('playing', 'opening');
-  $('said').hidden = !asked.has('option');
+  $('said').hidden = !options.length;
   $('said').textContent = lines.join('\n');
   $('said').scrollTop = $('said').scrollHeight;  // the last lines say how fast it was
   show(code ? 'The game had to stop. Reload the page to start it again. ' + (lines.at(-1) || '') : 'The game has ended. This is what it said:');
 }
 
-// SDL would end the program as soon as the player leaves the page, and finished() would then take them elsewhere.
-addEventListener('beforeunload', event => event.stopImmediatePropagation(), true);
+// In the middle of an adventure the browser asks before the page goes: CTRL is the sword and W a step, and both together close it. The program says
+// when that is.
+let unsaved = false;
+addEventListener('beforeunload', event => {
+  // SDL would end the program as soon as the player leaves the page, and finished() would then take them elsewhere.
+  event.stopImmediatePropagation();
+  if (unsaved) event.preventDefault(), event.returnValue = true;  // older browsers only know the second
+}, true);
 
-async function play() {
+// Of two tabs that play each would put its saves over those of the other. So the game belongs to one of them, until that is closed or
+// another one takes it: a phone keeps a tab that sleeps for days.
+let leaveGame = () => {};
+/** False if another tab plays. Older browsers cannot tell. */
+function haveGame(take) {
+  if (!navigator.locks) return true;
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), 1000);  // the page that was here before may need a moment to go
+  let have = false;
+  return new Promise(resolve => navigator.locks.request(SAVES, take ? {steal: true} : {signal: waiting.signal}, () => {
+    clearTimeout(timer);
+    have = true, resolve(true);
+    return new Promise(leave => { leaveGame = leave; });
+  }).catch(error => have ? gameTaken() : resolve(error.name !== 'AbortError')));
+}
+
+/** From now on nothing that is still under way here may reach the saves. The page begins anew without asking, which ends the program and its sound. */
+function gameTaken() {
+  program.then(({FS}) => { FS.syncfs = () => {}; }, () => {});
+  window.Module.onUnsaved = () => {};
+  unsaved = false;
+  location.replace(location.pathname + '?elsewhere');
+}
+
+/** What the button of the page does now. Enter presses it, too. */
+function offer(text, action) {
+  $('start').textContent = text;
+  $('start').onclick = action;
+  $('start').hidden = false;
+}
+addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.repeat && event.target === document.body && !$('start').hidden) $('start').click();
+});
+
+/** For the button of someone who plays already, a controller does as well. The first start needs a tap or a key, or there is no sound. */
+function offerAgain(text, action) {
+  offer(text, action);
+  const pressed = () => Array.from(navigator.getGamepads?.() ?? []).some(pad => pad?.buttons.some(button => button.pressed));
+  let before = true;
+  (function look() {
+    if ($('start').hidden) return;
+    const now = pressed();
+    if (now && !before && document.hasFocus()) return $('start').click();
+    before = now;
+    requestAnimationFrame(look);
+  })();
+}
+
+async function play(take = false) {
   $('start').hidden = true;
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
+  if (!await haveGame(take)) {
+    fullScreen(false);
+    show('The game is open in another tab.');
+    return offerAgain('Play here', () => play(true));
+  }
   let files = await there.catch(() => null);
   step('play-start', {kept: !!files, app: installed});
   try {
@@ -265,7 +339,7 @@ async function play() {
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-    callMain([...asked.getAll('option'), '--saves', SAVES, '/game']);
+    callMain([...options, '--saves', SAVES, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
@@ -276,9 +350,9 @@ async function play() {
       there = Promise.resolve(null);
       store(games => games.clear()).catch(() => {});
     }
+    leaveGame();
     show(error instanceof Problem ? error.message : 'That did not work: ' + error.message);
-    $('start').textContent = 'Try again';
-    $('start').hidden = false;
+    offerAgain('Try again', () => play());
   }
 }
 
@@ -296,6 +370,8 @@ async function fullScreen(on) {
 function screenChanged() {
   $('screen').title = whole() ? 'Leave full screen' : 'Full screen';
   $('screen').setAttribute('aria-pressed', String(!!whole()));
+  // CTRL with W reaches the game there, in Chrome and Edge. So does ESC, if a page asks for it, and whoever holds it down leaves the full screen.
+  if (whole()) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
 }
 const wholeScreen = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 $('screen').hidden = installed || !wholeScreen;
@@ -303,6 +379,12 @@ $('home').hidden = navigator.standalone !== false || wholeScreen;  // an iPhone 
 $('screen').onclick = () => { fullScreen(!whole()); $('canvas').focus(); };
 document.addEventListener('fullscreenchange', screenChanged);
 document.addEventListener('webkitfullscreenchange', screenChanged);
+// The browser's own full screen would not give the game its keys.
+addEventListener('keydown', event => {
+  if (event.key !== 'F11' || event.repeat || !wholeScreen || !document.body.classList.contains('playing')) return;
+  event.preventDefault();
+  fullScreen(!whole());
+});
 screenChanged();
 
 /** Someone with a controller does not touch the screen, so a phone would switch it off. */
@@ -317,10 +399,14 @@ navigator.serviceWorker?.register('offline.js').catch(() => {});
 if (installed) navigator.storage?.persist?.().catch(() => {});
 
 let there = keptFiles();
-$('start').onclick = play;
 there.catch(() => null).then(files => {
+  if (asked.has('elsewhere')) {
+    history.replaceState(null, '', location.pathname);  // whoever loads the page again wants to play
+    show('The game goes on in another tab.');
+    return offerAgain('Load again', () => play());
+  }
   // An installed app begins by itself, like any other.
   if ((installed || asked.has('play')) && !asked.has('left')) return play();
   show(files ? 'Ready to play.' : `The first start loads the original game, ${Math.ceil(end / 1e6)} MB.`);
-  $('start').hidden = false;
+  offer('Start game', () => play());
 });

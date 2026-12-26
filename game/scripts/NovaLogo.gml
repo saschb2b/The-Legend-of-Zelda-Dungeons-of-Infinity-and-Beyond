@@ -1,29 +1,33 @@
-// Our logo: DUNGEONS OF INFINITY, a ring that never ends as the handle of two keys, and BEYOND. The picture sNovaLogo holds all of it
-// at once, 1600 pixels wide. Here it is drawn with a filter, so it can have any size, and its parts can come one after the other.
+// Our logo: DUNGEONS OF INFINITY, a castle's long wall with a gate behind a gate behind a gate and light at the end, AND BEYOND. The picture
+// sNovaLogo holds all of it at once, 1600 pixels wide. Here it is drawn with a filter, so it can have any size, and its parts can come one after
+// the other.
 //
-//   NovaLogo_Draw(x, y, width, alpha, gleam)   all of it. x and y are its upper left corner
-//   NovaLogo_DrawParts(x, y, width, parts)     as far as it has come: ring, key, letters, light
-//   NovaLogo_Spark(x, y, size, colour, alpha)  a point of light, between NovaLogo_Begin(shd_NovaSpark) and NovaLogo_End()
-//   NovaLogo_Free()                            the smaller pictures. The next Draw makes them again
+//   NovaLogo_Draw(x, y, width, alpha, gleam, light)  all of it. x and y are its upper left corner
+//   NovaLogo_DrawParts(x, y, width, parts)           as far as it has come: gates, castle, letters, light
+//   NovaLogo_Life(time)                              how the light in the gate lives when all is there
+//   NovaLogo_Spark(x, y, size, colour, alpha)        a point of light, between NovaLogo_Begin(shd_NovaSpark) and NovaLogo_End()
+//   NovaLogo_Free()                                  the smaller pictures. The next Draw makes them again
 
 #macro NovaLogo_Wide 1600
 #macro NovaLogo_High 728
-#macro NovaLogo_RingX 800
-#macro NovaLogo_RingY 498
+// The light at the end of the gates, and half the width of the front one
+#macro NovaLogo_GateX 800
+#macro NovaLogo_GateY 531.25
+#macro NovaLogo_GateHalf 50
 
 global.NovaLogo = undefined;
 
 function NovaLogo_Init() {
     if (global.NovaLogo != undefined) return;
-    var logo = {half: -1, quarter: -1, pieces: [], shine: shader_get_uniform(shd_NovaLogo, "u_Shine"), go: shader_get_uniform(shd_NovaLogoKey, "u_Go"),
-        alone: shader_get_uniform(shd_NovaLogo, "u_Alone"), key_alone: shader_get_uniform(shd_NovaLogoKey, "u_Alone")};
+    var logo = {half: -1, quarter: -1, pieces: [], shine: shader_get_uniform(shd_NovaLogo, "u_Shine"), alone: shader_get_uniform(shd_NovaLogo, "u_Alone"),
+        come: shader_get_uniform(shd_NovaLogoGate, "u_Come"), light: shader_get_uniform(shd_NovaLogoGate, "u_Light"), gate_alone: shader_get_uniform(shd_NovaLogoGate, "u_Alone")};
     // Between which columns the letters of a line stand. The pieces lie edge to edge, so the soft shade has no gaps
     NovaLogo_AddLine(logo.pieces, 0, 0, 166, [300, 427, 530, 638, 742, 822, 930, 1040, 1125, 1214, 1300]);
     NovaLogo_AddLine(logo.pieces, 1, 166, 262, [0, 186, 437, 605, 718, 966, 1072, 1275, 1600]);
-    NovaLogo_AddLine(logo.pieces, 2, 576, 152, [300, 417, 525, 655, 771, 854, 954, 1058, 1168, 1300]);
+    NovaLogo_AddLine(logo.pieces, 2, 588, 140, [300, 417, 525, 655, 771, 854, 954, 1058, 1168, 1300]);
     // The first and the last letter of the large line reach further down than the others
-    logo.pieces[10].height = 410;
-    logo.pieces[17].height = 410;
+    logo.pieces[10].height = 422;
+    logo.pieces[17].height = 422;
     global.NovaLogo = logo;
 }
 
@@ -99,43 +103,52 @@ function NovaLogo_Spark(x, y, size, colour, alpha) {
     draw_sprite_ext(sNovaLogo, 0, x - size / 2, y - size / 2, size / NovaLogo_Wide, size / NovaLogo_High, 0, colour, alpha);
 }
 
-function NovaLogo_Draw(x, y, width, alpha = 1, gleam = -1) {
+function NovaLogo_Draw(x, y, width, alpha = 1, gleam = -1, light = 0) {
     NovaLogo_Init();
     var smaller = NovaLogo_Choose(width * global.NovaScreen.scale);
     NovaLogo_Begin(shd_NovaLogo);
-    shader_set_uniform_f(global.NovaLogo.shine, gleam, gleam > -1 ? 1 : 0, 0, 0);
+    shader_set_uniform_f(global.NovaLogo.shine, gleam, gleam > -1 ? 1 : 0, 0, light);
     shader_set_uniform_f(global.NovaLogo.alone, 0, 0);
     NovaLogo_Piece(smaller, 0, 0, NovaLogo_Wide, NovaLogo_High, x, y, width / NovaLogo_Wide, NovaLogo_Colour(1, 0, NovaLogo_Wide), alpha);
     NovaLogo_End();
 }
 
-// parts: ring, key       0 to 1, how far they are drawn
+// Like a torch behind a corner. Slow, and so little that one has to look at it
+function NovaLogo_Life(time) { return 0.07 * sin(time / 31) + 0.05 * sin(time / 13.7 + 1) + 0.03 * sin(time / 7.9 + 2); }
+
+// parts: closer          how much closer the castle is than its light, 1 when we have come out of it
+//        stones, wall    0 to 1, how much of its front is lit, and how far its wall has come out of the ground
+//        reach, strength of the light meanwhile, in half widths of the front gate, and glow, what lies around it
+//        painted         how much of the gates is the picture already
+//        light           how much brighter the light in the gate is than in the picture
 //        letters, steps  for each line how far its first letter has come, and how much less each one after it
-//        glow, gleam     light on all of it, and where the gleam is, -1 without one
-//        flare           light on the ring alone
+//        shine, gleam    light on all of it, and where the gleam is, -1 without one
 function NovaLogo_DrawParts(x, y, width, parts) {
     NovaLogo_Init();
-    var logo = global.NovaLogo;
-    var scale = width / NovaLogo_Wide;
-    var smaller = NovaLogo_Choose(width * global.NovaScreen.scale);
-    var drawing = parts.key < 1 || parts.flare > 0;
-    // How much of the letters above and below the keys is missing, by the middle ones
+    var logo = global.NovaLogo, scale = width / NovaLogo_Wide, pixels = width * global.NovaScreen.scale;
+    var comes = parts.wall < 1;
+    // How much of the letters above and below the castle is missing, by the middle ones
     var above = 1 - clamp(parts.letters[1] - 4 * parts.steps[1], 0, 1), below = 1 - clamp(parts.letters[2] - 4 * parts.steps[2], 0, 1);
-    if (drawing && parts.ring > 0) {
-        NovaLogo_Begin(shd_NovaLogoKey);
-        shader_set_uniform_f(logo.go, parts.ring, parts.key, parts.flare, 1);
-        shader_set_uniform_f(logo.key_alone, above, below);
-        NovaLogo_Piece(smaller, 240, 346, 1120, 304, x, y, scale, c_white, 1);
+    if (comes) {
+        var larger = scale * parts.closer, left = x + NovaLogo_GateX * (scale - larger), top = y + NovaLogo_GateY * (scale - larger);
+        var smaller = NovaLogo_Choose(pixels * parts.closer);
+        NovaLogo_Begin(shd_NovaLogoGate);
+        shader_set_uniform_f(logo.come, parts.closer, parts.stones, parts.wall, parts.painted);
+        shader_set_uniform_f(logo.light, parts.reach, parts.strength, parts.around, 0.5 / (NovaLogo_GateHalf * scale * global.NovaScreen.scale));
+        shader_set_uniform_f(logo.gate_alone, above, below);
+        if (parts.wall > 0) NovaLogo_Piece(smaller, 186, 428, 1089, 160, left, top, larger, c_white, 1);
+        else NovaLogo_Piece(smaller, 710, 428, 180, 160, left, top, larger, c_white, 1);
         NovaLogo_End();
     }
+    var smaller = NovaLogo_Choose(pixels);
     NovaLogo_Begin(shd_NovaLogo);
-    shader_set_uniform_f(logo.shine, parts.gleam, parts.gleam > -1 ? 1 : 0, parts.glow, 0);
-    var whole = !drawing;
+    shader_set_uniform_f(logo.shine, parts.gleam, parts.gleam > -1 ? 1 : 0, parts.shine, parts.light);
+    var whole = !comes;
     for (var i = 0; i < 3; i++) whole = whole && parts.letters[i] - 9 * parts.steps[i] >= 1;
     shader_set_uniform_f(logo.alone, whole ? 0 : above, whole ? 0 : below);
     if (whole) NovaLogo_Piece(smaller, 0, 0, NovaLogo_Wide, NovaLogo_High, x, y, scale, NovaLogo_Colour(1, 0, NovaLogo_Wide), 1);
     else {
-        if (!drawing) NovaLogo_Piece(smaller, 186, 428, 1089, 148, x, y, scale, NovaLogo_Colour(1, 186, 1089), 1);
+        if (!comes) NovaLogo_Piece(smaller, 186, 428, 1089, 160, x, y, scale, NovaLogo_Colour(1, 186, 1089), 1);
         shader_set_uniform_f(logo.alone, 0, 0);
         for (var i = 0; i < array_length(logo.pieces); i++) {
             var piece = logo.pieces[i];

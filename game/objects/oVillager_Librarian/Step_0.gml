@@ -1,5 +1,8 @@
 event_inherited();
 
+//he has no picture that looks aside. Whoever stands beside his counter sees his face as well
+if(Dir == LEFT || Dir == RIGHT) sprite_index = SprDown;
+
 if(DB_Init_GrandChild){
 
 	if(ResponseIndex == -1){

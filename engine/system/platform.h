@@ -11,9 +11,9 @@ namespace beyond {
 std::string system_language();
 std::string system_region();
 
-// A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. Nothing happens
-// where there are no such boxes, as on handhelds.
-void show_box(const std::string& title, const std::string& text);
+// A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. False where there
+// are no such boxes, as on handhelds, on which no controller could press the button of one.
+bool show_box(const std::string& title, const std::string& text, bool is_mistake = true);
 
 // What draws the picture, where OpenGL is not told: a browser gives an own name for it and says the right one when it is asked twice.
 // Empty everywhere else.
@@ -21,6 +21,9 @@ std::string hidden_chip_name();
 
 // The host of the page around the program in the browser: "example.org". Empty everywhere else.
 std::string host_of_page();
+
+// Tells that page whether the player would lose something now by closing it, so that it asks then: calls Module.onUnsaved, if the page has it.
+void tell_unsaved(bool unsaved);
 
 // Shows a page in the player's browser.
 void open_page(const std::string& address);

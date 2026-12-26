@@ -164,7 +164,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Start it in Chrome
         if: matrix.target == 'web'
-        run: node tests/platforms/browser.mjs dist/web - start 960x540@1 1 0
+        run: |
+          tests/platforms/original.sh original.port
+          node tests/platforms/browser.mjs dist/web original.port start 960x540@1 1 0
         env:
           ANGLE: swiftshader
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -15,7 +15,7 @@ namespace beyond {
 
 class Input {
 public:
-    // Starts listening to controllers. Without `devices` only the scripted one counts, so that a test does not depend on what is
+    // Starts listening to keys and controllers, when the window is there. Without `devices` only the scripted one counts, so that a test does not depend on what is
     // plugged in or typed. False if SDL cannot do it, then the keyboard still works.
     bool start(bool devices);
     // Has to be called at the end.
@@ -37,7 +37,8 @@ public:
     // io_clear(): keys and mouse buttons that are held down now do not count until they are let go and pressed again.
     void clear();
 
-    // Any key, button, click or tap in the present step, wherever it is. And what players press to go back: Escape, or B on a controller.
+    // Any key, button, click or tap in the present step, wherever it is, but nothing that the system has for itself, and no stick that is pushed. And
+    // what players press to go back: Escape, or B on a controller.
     bool anything_pressed() const;
     bool back_pressed() const;
     // Whether a finger has come in the present step that lies on none of the buttons of the touch screen, or a click of the mouse.
@@ -69,6 +70,8 @@ public:
     void set_focus(bool focused);
     // The buttons on the touch screen find their places in the window and give the game its own.
     void arrange(Window& window);
+    // Whether something goes on behind them that has all of the window (TouchControls::fill). The window knows it at once.
+    void fill(bool on, Window& window);
 
 private:
     static constexpr int kNobody = -2, kKeys = -1;  // or the slot of a controller

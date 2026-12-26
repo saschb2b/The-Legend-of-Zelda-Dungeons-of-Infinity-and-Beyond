@@ -46,9 +46,11 @@ struct Stand {
 };
 Stand stand_of(const WallFrame& frame) {
     // On a low wall they stand in the middle of its steps, as in the drawing. On its rim they would burn below the picture where a room is as high as
-    // that, and further north before the feet of whoever stands there. More is seen of the wall of a lower floor. A door leaves them only the rim.
+    // that, and further north before the feet of whoever stands there. More is seen of the wall of a lower floor. Over a door they stand behind its
+    // lintel, on the roof of the way out, so that they burn below the arrow on it and not before the steps.
+    constexpr double kBehindDoor = 11;
     const double behind = frame.is_standing() ? 14.5 : 12.5, step = Walls::kLowRise * behind / (Walls::kDeep * kTile);
-    if (frame.is_over_door()) return {0, 0};
+    if (frame.is_over_door()) return {-kBehindDoor, 0};
     if (frame.is_standing()) return {(Walls::kLowRows - 0.5) * kTile - behind, step - Walls::kLowRise};
     if (frame.side() == WallFrame::kSouth) return {-behind, step};
     // At the side they hang further up, where the wall leans back, so that no bowl is over the floor.

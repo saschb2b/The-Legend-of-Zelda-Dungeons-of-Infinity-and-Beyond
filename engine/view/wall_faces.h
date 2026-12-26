@@ -7,6 +7,7 @@
 
 #include "draw/graphics.h"
 #include "view/wall_courses.h"
+#include "view/wall_ridges.h"
 #include "view/wall_stones.h"
 #include "view/walls.h"
 
@@ -115,6 +116,7 @@ private:
     void add_stones(int column, int row, const Face& face, Rows rows);
     bool has_beam(int column, int row) const;
     void add_crowns(int column, int row);
+    void add_crown(const WallCourses::Run& wall, int column, int row, double from, double to);
     void find_steps();
     bool find_side(Steps& steps, int side) const;
     bool add_steps(int column, int row, bool top);
@@ -128,6 +130,9 @@ private:
     void add_whole_edges(int column, int row, const Top& top, double lower);
     void add_side(int column, int row, Side way, double rise);
     void add_sides(int row);
+    void add_ridge(int column, int row, const WallRidges::Face& face);
+    void add_ledge(int column, int row, double top, const WallRidges::Face& face);
+    void add_ridges(int first, int last);
 
     const Walls& walls_;
     WallCourses* const courses_;
@@ -143,6 +148,8 @@ private:
     std::vector<Steps> steps_;
     std::vector<uint8_t> step_of_;              // for every tile the number of its low wall, from 1
     bool knows_steps_ = false;
+    WallRidges ridges_;
+    bool knows_ridges_ = false;
 };
 
 }  // namespace beyond

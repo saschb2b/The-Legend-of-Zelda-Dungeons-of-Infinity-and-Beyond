@@ -18,6 +18,7 @@ public:
     void add(Part part, double seconds) { parts_[part] += seconds; }
     // So long a part was busy with this.
     void add(Part part, std::string_view work, double seconds);
+    double on(std::string_view work) const;  // 0 if it was short
     // Without what brings the picture to the display, which waits for that.
     double work() const { return parts_[kSteps] + parts_[kDrawing]; }
     // After every picture

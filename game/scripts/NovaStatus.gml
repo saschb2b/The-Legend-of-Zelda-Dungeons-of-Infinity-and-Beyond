@@ -9,6 +9,7 @@
 // The functions belong to oRender, which keeps in `Status` what the last picture showed.
 
 #macro NovaMagicGreen #5CE070
+#macro NovaMagicBlink 330     // milliseconds of one blink of the bar
 #macro NovaStatusTall 54      // down to the button of the item in hand
 #macro NovaCountersLeft 63    // beside the bar and the slot
 #macro NovaCountersWidth 99   // of all four, without the three gaps between them
@@ -23,7 +24,7 @@ function NovaStatus_New() {
     for (var i = 0; i < NovaStatusPart.Count; i++) parts[i] = (found >> i) & 1;
     return {motion: NovaUI_NewMotion(), time: current_time, seen: false,
         begun: false, any: found > 0, parts: parts, // 0: not there yet, 1: there
-        hearts: [], pieces: [], magic: 0, magic_flash: 0, item: -1, item_new: 1,
+        hearts: [], pieces: [], magic: 0, magic_flash: 0, magic_asked: -10000, item: -1, item_new: 1,
         // Rupees, bombs, arrows, keys: the last number, how much it still moves, whether it went up. NovaStatus_ReadCounters adds the rest
         counters: [{last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}],
         // Where the bar with the slot, the counters, the hearts and the word in the lower corner lie, in units: [x, y, width, height]
@@ -252,7 +253,7 @@ function NovaStatus_Kept() {
 function NovaStatus_Things(status, gap) {
     var items = global.Inventory.ItemData;
     var shown = array_concat([gap, oHUD.MagicW, items[ItemClass.Rupee].Amount, items[ItemClass.Bombs].Amount[0], items[ItemClass.Arrows].Amount[0], items[ItemClass.Key].Amount,
-        Inventory_MaxAmount(ItemClass.Bombs), Inventory_MaxAmount(ItemClass.Arrows), items[ItemClass.MasterKey].Owns[0]], status.parts);
+        Inventory_MaxAmount(ItemClass.Bombs), Inventory_MaxAmount(ItemClass.Arrows), items[ItemClass.MasterKey].Owns[0], NovaStatus_MagicBlinks(status)], status.parts);
     if (Inventory_ItemIsEquiped) {
         var item = Inventory_EquipedItem;
         array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, items[ItemClass.BombBag].Owns[0], NovaUI_GlyphKey(NovaBinding("item")), Known.item_button);
@@ -289,7 +290,22 @@ function NovaStatus_PaintThings(status, gap) {
     return moves;
 }
 
-// A slim glass
+// Somebody wants to use what needs more magic than there is: beside the tone for "no" the bar blinks twice, in both views, and once more for whoever
+// tries again meanwhile
+function NovaStatus_AskMagic() {
+    with (oRender) {
+        if (!NovaStatus_MagicBlinks(Status)) Status.magic_asked = current_time;
+        else if (current_time - Status.magic_asked >= NovaMagicBlink) Status.magic_asked += NovaMagicBlink;
+    }
+}
+function NovaStatus_MagicBlinks(status) { return current_time - status.magic_asked < 2 * NovaMagicBlink; }
+
+// How bright it is now, 0 to 1
+function NovaStatus_MagicBlink(status) {
+    return NovaStatus_MagicBlinks(status) ? 0.5 - 0.5 * cos(2 * pi * (current_time - status.magic_asked) / NovaMagicBlink) : 0;
+}
+
+// A slim glass with a bright frame, so that one sees it when it is empty
 function NovaStatus_Magic(status, x, y) {
     var height = 38;
     var passed = status.passed;
@@ -298,10 +314,16 @@ function NovaStatus_Magic(status, x, y) {
     if (magic < status.magic - 0.02) status.magic_flash = 1;
     status.magic = abs(magic - status.magic) < 0.005 ? magic : lerp(status.magic, magic, 1 - power(0.8, passed));
     status.magic_flash = max(0, status.magic_flash - passed / 16);
-    NovaUI_Glass(NovaGlass.Track, x, y, 7, height);
+    NovaUI_Glass(NovaGlass.Meter, x - 1, y - 1, 9, height + 2);
     var edge = max(1, round(global.NovaUI.pixels * 0.9)) / global.NovaUI.pixels;
     var tall = (height - 2 * edge) * status.magic;
-    var moves = status.magic != magic || status.magic_flash > 0;
+    var blinks = NovaStatus_MagicBlinks(status);
+    if (blinks) {
+        var blink = NovaStatus_MagicBlink(status);
+        NovaUI_Shade(x, y, 7, height, 9, 0.6 * blink, NovaMagicGreen);
+        NovaUI_Fill(x + edge, y + edge, 7 - 2 * edge, height - 2 * edge, NovaMagicGreen, 0.5 * blink, 0.8);
+    }
+    var moves = status.magic != magic || status.magic_flash > 0 || blinks;
     if (tall <= 0) return moves;
     var top = y + height - edge - tall;
     NovaUI_Shade(x + 1, top, 5, tall, 4, 0.35, NovaMagicGreen);

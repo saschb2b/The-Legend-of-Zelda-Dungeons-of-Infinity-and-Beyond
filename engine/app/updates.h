@@ -8,6 +8,7 @@
 #include "app/update_steps.h"
 #include "system/download.h"
 #include "system/own_program.h"
+#include "system/real_files.h"
 
 namespace beyond {
 
@@ -54,7 +55,10 @@ private:
     std::string list_;                   // as much of it as has come
     std::unique_ptr<NewProgram> fresh_;  // while the file of a release is loading
     Trial trial_;
-    bool loads_ = false, tries_ = false;
+    // Of the program's file, from the first byte of a new version until it has taken its place or is gone. Several windows can be open, each with
+    // saves of its own, and they would all write to new_place().
+    FolderLock lock_;
+    bool loads_ = false, tries_ = false, holds_ = false;
 };
 
 }  // namespace beyond

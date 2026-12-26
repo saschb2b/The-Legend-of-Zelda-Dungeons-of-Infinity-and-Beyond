@@ -181,7 +181,7 @@ function NovaArcade_DrawFrame(layout) {
 
 function NovaArcade_Prompts(layout) {
     if (instance_exists(oDialogueBox)) return;
-    if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back, "item", "inventory", "menu_access"]); // STATUS shows nothing there
+    if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back, "item", "menu_access"]); // neither bag nor status there
     var prompts = [];
     with (oClawMachine) {
         if (State == ClawMachineState.Reset) continue;
@@ -190,15 +190,8 @@ function NovaArcade_Prompts(layout) {
     }
     with (oArcades) NovaArcade_AddPrompts(prompts);
     if (array_length(prompts) == 0) return;
-    if (NovaHD_On()) {
-        NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
-        return;
-    }
-    var scale = layout.scale;
-    draw_set_font(global.Font_Small);
-    draw_set_alpha(1);
-    prompts = NovaHintRow(prompts, layout.right, layout.footer_y, scale, scale, 12 * scale, 8 * scale, layout.footer_width);
-    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
+    if (NovaHD_On()) NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
+    else NovaHint_DrawFlat(prompts, layout);
 }
 
 function NovaArcade_AddPrompt(prompts, verb, label) { array_push(prompts, {binding: NovaBinding(verb), label: label}); }

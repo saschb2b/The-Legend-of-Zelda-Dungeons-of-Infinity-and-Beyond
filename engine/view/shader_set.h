@@ -34,7 +34,7 @@ public:
         kReduced, kBrightLight,                                        // a large scene, before the lens blurs it, and what of it is brighter than white
         kSoftAcross, kSoftDown, kWideAcross, kWideDown, kLens,         // the lens in the order in which it draws
         kStagedLens,                                                   // the same for a moment that is staged (stage.h),
-        kFarLens,                                                      // and for a view that reaches to the horizon (valley.h)
+        kFarLens, kFarReduced, kFarSoftAcross,                         // and for a view that reaches to the horizon (valley.h)
         kEnlarged,                                                     // a small one that the lens has done with
         kKinds,
     };

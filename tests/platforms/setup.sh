@@ -93,9 +93,26 @@ check "The saves and the original are still there" ls "$data/zeldadoi.port" "$da
 wine /setup.exe /S > /dev/null 2>&1
 check "Unseen it installs everything again" all_there
 check "And does not start the game" not plays
+mkdir "$folder/savedata"
+touch "$folder/savedata/beside the program" "$folder/log.txt" "$folder/zeldadoi.port"
 wine "$folder/Uninstall.exe" > /dev/null 2>&1 &
 sleep 4; click 541 388
 check "Yes deletes the saves, too" soon not ls "$data"
 check "And the program" soon nothing_there
+
+echo "In a folder with other things"
+mine="$home/mine"
+mkdir -p "$mine/savedata"
+others=("$mine/savedata/of another game" "$mine/log-of-mine.txt" "$mine/zeldadoi.backup" "$mine/data_x.cache")
+touch "${others[@]}" "$mine/log.txt"
+wine /setup.exe /S "/D=$(winepath -w "$mine")" > /dev/null 2>&1
+check "Setup takes the folder that it is given" ls "$mine/$name.exe" "$mine/Uninstall.exe"
+wine "$mine/Uninstall.exe" > /dev/null 2>&1 &
+sleep 4; click 541 388
+sleep 4; picture 7-other-things
+xdotool key Return
+check "Yes deletes the program and its log" soon not ls "$mine/$name.exe" "$mine/log.txt"
+sleep 2
+check "Everything else is still there" ls "${others[@]}"
 exit $((mistakes > 0))
 ' 2>&1

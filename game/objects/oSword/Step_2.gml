@@ -785,5 +785,7 @@ if(CheckCollision){
 
 	}
 
+	//walls answer the blade
+	NovaKnock_Step(ds_list_size(global.SwordCollisionList) > 0 || SoldierWeaponInst != noone || BoneInst != noone || CrystalInst != noone || CurtainInst != noone || PickupObjInst != noone);
 
 }

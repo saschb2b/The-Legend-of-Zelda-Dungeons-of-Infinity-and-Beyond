@@ -23,12 +23,12 @@ if(ShowMenu && !_HD){
 	var MenuX = oCamera.X + 92;
 	var MenuY = oCamera.Y + 128;
 	var Selector_X = MenuX - 20;
-	Selector_Y[0] = MenuY;
-	Selector_Y[1] = MenuY + 16;
-	Selector_Y[2] = MenuY + 32;
+	var _Step = max(16, ceil(NovaTap_RoomFinger()[1])); //as high as a finger on the glass of a phone
+	NovaTouch_Need(NovaMenu_Verbs());
 	for(var i = 0; i < array_length(MenuText); i++){
-		draw_text(oCamera.X + 92, oCamera.Y + 128 + (i * 16), MenuText[i]);
-		NovaTap_Fate(i, NovaTap_InRoom(oCamera.X + 60, MenuY + (i * 16), 136, 16));
+		Selector_Y[i] = MenuY + (i * _Step);
+		if(NovaTap_Fate(i, NovaTap_RoomPlace(oCamera.X + 60, Selector_Y[i] + 8 - (_Step / 2), 136, _Step)) == NovaPress.Down) NovaTap_DrawPress(MenuX - 4, Selector_Y[i], string_width(MenuText[i]) + 8, 16);
+		draw_text(MenuX, Selector_Y[i], MenuText[i]);
 	}
 
 	draw_sprite(sMenu_Selector_Active, Selector_Frame, Selector_X, Selector_Y[Selector_Index]);

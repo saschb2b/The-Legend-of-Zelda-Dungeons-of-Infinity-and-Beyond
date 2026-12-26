@@ -83,10 +83,11 @@ if(SurfaceH > 0){
 
 	surface_reset_target();
 
+	//A finger on an answer, or on the text, which goes on (NovaTap.gml)
+	if(array_length(_Answers) > 0) NovaTap_FlatReplies(_Answers, TextX + BoxCenter, TextY + _AnswersY);
+
 	draw_surface(Surface, TextX, TextY);
 
-	//A finger on an answer, or on the text, which goes on (NovaTap.gml)
-	for(var i = 0; i < array_length(_Answers) - 1; i++) NovaTap_Reply(i, NovaTap_OverRoom(TextX + BoxCenter + _Answers[i], TextY + _AnswersY - 5, _Answers[i + 1] - _Answers[i], 26));
-	NovaTap_GoOn(NovaTap_OverRoom(x, y, DialogueBoxW, DialogueBoxH));
+	NovaTap_GoOn(NovaTap_RoomPlace(x, y, DialogueBoxW, DialogueBoxH));
 
 }

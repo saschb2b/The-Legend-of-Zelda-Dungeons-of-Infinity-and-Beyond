@@ -245,6 +245,7 @@ uniform float Least;       // light that is there even in the dark
 uniform float Limit;       // of light. One for all of him, or beside a lamp his dark side would become as light as the other one
 uniform float Clear;       // how far light goes through
 uniform float Floor;       // the height of the one below him. Above 0: he has all light
+uniform vec3 Returned[4];  // what comes back from around him (returned_light.h): for what is level, and what faces the east, the south and the west
 const float kInShade = 0.25;  // so much darker a shadow makes him where no lamp lights him: one must not have to look for him
 void main() {
     float below = under();
@@ -282,6 +283,8 @@ void main() {
     float wet = step(-90.0, below) * smoothstep(-4.0, -1.0, below);
     colour *= 1.0 - 0.40 * wet;
     gloss += 0.35 * wet;
+    vec3 turned = normal * normal;
+    thrown.rgb = Returned[0] * (turned.z * step(0.0, normal.z)) + (normal.x > 0.0 ? Returned[1] : Returned[3]) * turned.x + Returned[2] * (turned.y * step(0.0, normal.y));
     light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
     // At night the clouds behind draw a thin line of light on top of whoever is wet: where there is nothing of him beside a place, further out.
     vec3 rim = vec3(0.0);

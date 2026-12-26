@@ -38,8 +38,8 @@ public:
     // Takes the black lines out of what one of the game's maps has just drawn on one of the flat pictures (skins.h).
     void take_lines(Atlas::Place place, int map) const { skins_.draw_over(place, map); }
     // What the game draws over the floors and walls in this picture stays as it is drawn there: this part of the room, on one of the flat
-    // pictures.
-    void leave(Atlas::Place place, const Rectangle& part);
+    // pictures. It has the skin of that kind of piece (ground_pieces.h), or shows its pixels.
+    void leave(Atlas::Place place, const Rectangle& part, uint8_t kind = 0);
     // But a piece of the floor has a picture of ours there, which this draws, and a skin.
     void lay(Atlas::Place place, const FloorPiece& piece);
     // Draws the pictures of all solid things on the canvas with the flat ones, without their black lines.

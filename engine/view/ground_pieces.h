@@ -1,5 +1,5 @@
-// What the game lays into a floor as things of their own: belts that carry one along, buttons for feet, and the plates from which one is taken
-// elsewhere. Each is a kind of ground (GroundStyle::kPieces and after it), so the same painter makes them, all once in a row. floor_pieces.h
+// What the game lays into a floor as things of their own: belts that carry one along, buttons for feet, blocks that have sunk, and the plates from
+// which one is taken elsewhere. Each is a kind of ground (GroundStyle::kPieces and after it), so the same painter makes them, all once in a row. floor_pieces.h
 // lays them where they belong.
 #pragma once
 

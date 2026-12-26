@@ -28,7 +28,7 @@ void test_tiles() {
     check(is(30, 80, Style::kPavement) && is(37, 78, Style::kTrodden) && is(22, 1, Style::kSpikes) && is(135, 88, Style::kScales), "and what lies elsewhere on the sheet is known, too");
     check(ground_tile(tile(42, 4) | kTileMirrored).ground == Style::kNothing && is(3, 78, Style::kNothing), "but no roof, nor anything that is turned around");
     check(is_part_of_ground(tile(32, 80)) && is_part_of_ground(tile(34, 81)) && !is_part_of_ground(tile(35, 81)) && !is_part_of_ground(0), "stones that lie alone are known");
-    check(is_part_of_ground(tile(42, 82)) && is_part_of_ground(tile(45, 85)) && !is_part_of_ground(tile(104, 0)), "and the bones in the desert, which are no wall");
+    check(!is_part_of_ground(tile(42, 82)) && !is_part_of_ground(tile(104, 0)), "but no bones");
 }
 
 void test_reading() {

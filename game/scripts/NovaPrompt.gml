@@ -8,16 +8,41 @@ function NovaPrompt_Draw(layout) {
     var height = layout.world_height / scale;
     Status.places[3] = [0, 0, 0, 0];
     // A touch screen has a button with that word
-    if (!layout.touch && Known.corner > 0) {
-        global.NovaUI.alpha = oHUD.MainAlpha * NovaUI_Ease(Known.corner);
-        var corner = NovaHint_Corner(width, height);
-        var hint = {binding: NovaBinding("hud"), label: "Status", pressed: NovaKnown_StatusIsPressed()};
-        var wide = NovaHint_DrawStrip([hint], corner[0], corner[1], width, NovaStatus_Shown(Status.corner));
-        var high = NovaHintHeight * NovaHint_Pixels() / scale;
-        Status.places[3] = [corner[0] - wide, corner[1] - high / 2, wide, high];
-    }
+    if (!layout.touch && Known.corner > 0) NovaPrompt_DrawStatus(width, height, layout.world_x / scale, layout.world_y / scale);
     NovaPrompt_DrawAction(layout, width, height, scale);
     NovaUI_End();
+}
+
+// `across` and `down` are a pixel of the game
+function NovaPrompt_DrawStatus(width, height, across, down) {
+    var hint = {binding: NovaBinding("hud"), label: "Status", pressed: NovaKnown_StatusIsPressed()};
+    var corner = NovaHint_Corner(width, height), size = NovaHint_StripSize([hint]), top = corner[1] - size[1] / 2;
+    var places = [[corner[0] - size[0], top, size[0], size[1]], [width - corner[0], top, size[0], size[1]]];
+    var there = NovaPrompt_FindSide(places, across, down);
+    if (there <= 0) return;
+    var place = places[Known.side];
+    global.NovaUI.alpha = oHUD.MainAlpha * NovaUI_Ease(Known.corner) * there;
+    NovaHint_DrawStrip([hint], place[0] + place[2], corner[1], width, NovaStatus_Shown(Status.corner));
+    Status.places[3] = place;
+}
+
+// The first of two places, the other one if there is a way out behind that, or none. It stays on its side of the room as long as it can. Answers how
+// much of it is there, and Known.side which one it is
+function NovaPrompt_FindSide(places, across, down) {
+    var known = Known, is_new = known.in_room != global.CurrentRoomIndex;
+    if (is_new || --known.look_behind <= 0) {
+        known.look_behind = 10;
+        var ways = NovaWays_Here(across, down);
+        for (var i = 0; i < 2; i++) known.free[i] = !NovaWays_LieBehind(ways, places[i]);
+    }
+    if (is_new) {
+        known.in_room = global.CurrentRoomIndex;
+        known.side = 0;
+        known.side_motion.part = known.free[0];
+    }
+    var there = NovaUI_Move(known.side_motion, known.free[known.side], 8);
+    if (there <= 0 && known.free[1 - known.side]) known.side = 1 - known.side;
+    return there;
 }
 
 // Where a strip ends in the lower right corner, beside the buttons of a touch screen that lie there
@@ -75,16 +100,22 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
         }
     }
     if (PromptPlace == undefined) return;
-    // "Carrot|20" has a price
-    var parts = string_split(motion.shown_label, "|");
-    var price = array_length(parts) > 1 ? {number: parts[1], change: real(parts[2])} : undefined;
-    var hint = {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : parts[0], price: price};
+    var hint = NovaPrompt_Hint(motion.shown_label);
     var size = NovaHint_StripSize([hint]), wide = size[0], high = size[1];
     var x = clamp(PromptPlace[0] * layout.world_x / scale - wide / 2, 6, width - wide - 6);
     var y = clamp(PromptPlace[1] * layout.world_y / scale, 14, height - 14) + 3 * (1 - motion.alpha);
     PromptBox = [x, y - high / 2, wide, high];
     global.NovaUI.alpha = oHUD.MainAlpha * motion.alpha * NovaUI_Ease(Known.word);
+    NovaUI_BeginSign(id, 0, x, y - high / 2, wide, high);
     NovaHint_DrawStrip([hint], x + wide, y, width, motion.text_alpha);
+    NovaUI_EndSign();
+}
+
+// "Carrot|20|0" has a price
+function NovaPrompt_Hint(label) {
+    var parts = string_split(label, "|");
+    var price = array_length(parts) > 1 ? {number: parts[1], change: real(parts[2])} : undefined;
+    return {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : parts[0], price: price};
 }
 
 // Above the thing before him, or below it when he looks down, so that neither of them is hidden
@@ -119,5 +150,31 @@ function NovaPrompt_Place(label, layout, scale) {
         place = NovaHD_Point(oLink.x, oLink.y);
         above = -9;
     }
-    return [place[0], place[1] - above];
+    return NovaPrompt_BesideWares([place[0], place[1] - above], label, layout, scale);
+}
+
+// Where things for sale would lie behind it, it stands close above the one before him, or else close below it at his side
+function NovaPrompt_BesideWares(place, label, layout, scale) {
+    var item = NovaPrices_At();
+    if (item == noone) return place;
+    var across = layout.world_x / scale, down = layout.world_y / scale;
+    var size = NovaHint_StripSize([NovaPrompt_Hint(label)]), wide = size[0], high = size[1];
+    var taken = NovaPrices_Boxes(across, down);
+    if (NovaUI_Room([place[0] * across - wide / 2, place[1] * down - high / 2, wide, high], taken) >= 0) return place;
+    var ware = NovaPrices_Box(item, across, down), hero = undefined;
+    with (oLink) hero = NovaStatus_Body(across, down);
+    array_push(taken, hero, Status.places[0], Status.places[1], Status.places[2]);
+    var above = ware[1] - high - 1, middle = ware[0] + ware[2] / 2 - wide / 2;
+    var free = NovaPrompt_FindRoom(middle, wide / 2, [above, above - 3, above - 6, above - 9], size, taken, 256 * across)
+        ?? NovaPrompt_FindRoom(middle, wide, [ware[1] + ware[3] + 0.5], size, taken, 256 * across);
+    return free == undefined ? place : [(free[0] + wide / 2) / across, (free[1] + high / 2) / down];
+}
+
+// Where a sign has room on one of these rows, as near to x as it can and not further away than `most`. Or undefined
+function NovaPrompt_FindRoom(x, most, rows, size, taken, width) {
+    for (var aside = 0; aside < most; aside += 4) for (var row = 0; row < array_length(rows); row++) for (var side = -1; side <= 1; side += 2) {
+        var left = x + side * aside;
+        if (left >= 6 && left + size[0] <= width - 6 && NovaUI_Room([left, rows[row], size[0], size[1]], taken) >= -1) return [left, rows[row]];
+    }
+    return undefined;
 }

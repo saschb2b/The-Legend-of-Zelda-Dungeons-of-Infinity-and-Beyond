@@ -28,6 +28,16 @@ function NovaSave_Complete(save) {
     return true;
 }
 
+// Whether somebody who closes the game now loses a part of the adventure. Who has just saved, died or won does not
+function NovaSave_Missing() {
+    if (room != Room_Dungeon || !is_struct(global.Level) || NovaBench_Runs() || global.LinkDead || global.GameBeaten) return false;
+    return !instance_exists(oSave) || oSave.Trouble != "";
+}
+
+// In a browser the page around the game asks then before it goes (platforms/browser/page.js)
+global.NovaSaveSteps = time_source_create(time_source_global, 10, time_source_units_frames, function() { beyond_unsaved(NovaSave_Missing()); }, [], -1);
+time_source_start(global.NovaSaveSteps);
+
 function NovaPlayer_Stat(player, stat) {
     var stats = global.Users[player].Stats;
     return array_length(stats) > stat && is_numeric(stats[stat]) ? stats[stat] : 0;

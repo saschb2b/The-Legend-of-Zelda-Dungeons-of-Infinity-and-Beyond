@@ -73,6 +73,31 @@ void add_part(const Band& band, size_t first, size_t last, std::vector<ParticleD
     }
 }
 
+// As it was so many steps ago. What was added since then is not there yet, and it ends between the last node before that and the first one after it.
+// The newest one has this age.
+Band before(const Band& band, float steps, float newest) {
+    Band past = band;
+    past.nodes.clear();
+    for (size_t i = 0; i < band.nodes.size(); i++) {
+        Band::Node node = band.nodes[i];
+        if (node.age < newest + steps) {
+            if (node.first || i == 0 || band.nodes[i - 1].age < newest + steps) continue;
+            const Band::Node& last = band.nodes[i - 1];
+            const float part = (last.age - newest - steps) / (last.age - node.age);
+            for (int edge = 0; edge < 2; edge++) {
+                node.x[edge] = last.x[edge] + (node.x[edge] - last.x[edge]) * part;
+                node.y[edge] = last.y[edge] + (node.y[edge] - last.y[edge]) * part;
+                node.z[edge] = last.z[edge] + (node.z[edge] - last.z[edge]) * part;
+            }
+            node.way = last.way + (node.way - last.way) * part;
+            node.age = newest + steps;
+        }
+        node.age -= steps;
+        past.nodes.push_back(node);
+    }
+    return past;
+}
+
 }  // namespace
 
 void Band::begin(const Particle& one, const Particle& other) {
@@ -95,20 +120,28 @@ Band& Bands::find(int id, const Particle::Depth& depth) {
     return band;
 }
 
-void Bands::step(int steps, std::vector<ParticleDrawing::Piece>& pieces) {
+void Bands::step(int steps) {
+    steps_ = steps;
     for (Band& band : all_) {
         for (Band::Node& node : band.nodes) node.age += static_cast<float>(steps);
         // One that is too old is still the end of the part before it.
         const auto oldest = std::find_if(band.nodes.begin(), band.nodes.end(), [&](const Band::Node& node) { return node.age < band.life; });
         if (oldest == band.nodes.end()) band.nodes.clear();
         else if (oldest != band.nodes.begin()) band.nodes.erase(band.nodes.begin(), oldest - 1);
+    }
+    all_.erase(std::remove_if(all_.begin(), all_.end(), [](const Band& band) { return band.nodes.empty(); }), all_.end());
+}
+
+void Bands::cut(float early, std::vector<ParticleDrawing::Piece>& pieces) const {
+    const bool goes_back = early > 0 && steps_ > 0;
+    for (const Band& all : all_) {
+        const Band band = goes_back ? before(all, early, static_cast<float>(steps_)) : all;
         for (size_t first = 0, next = 1; next <= band.nodes.size(); next++) {
             if (next < band.nodes.size() && !band.nodes[next].first) continue;
             add_part(band, first, next - 1, pieces);
             first = next;
         }
     }
-    all_.erase(std::remove_if(all_.begin(), all_.end(), [](const Band& band) { return band.nodes.empty(); }), all_.end());
 }
 
 }  // namespace beyond

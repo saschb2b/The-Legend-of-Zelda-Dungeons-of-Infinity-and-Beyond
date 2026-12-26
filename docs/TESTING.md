@@ -2,6 +2,8 @@
 
 The tests of the engine and the game are in [engine/docs/TESTS.md](../engine/docs/TESTS.md), those of the packages in `tests/platforms/`, those of the tools and the website in `tests/host/`. `python3 tools/beyond.py check` runs what a change needs, and the key `checks` of [the guide](GUIDE.md) says what that is.
 
+Whoever changes how a save, a picture, a package, a sound or the answer of a server is read lets programs look for files that break it. `python3 engine/tools/fuzz.py` gives each of them a minute and needs Clang, `python3 engine/tools/fuzz.py save --seconds 28800` one of them a whole night. What they look for is in [engine/docs/TESTS.md](../engine/docs/TESTS.md).
+
 ## What GitHub checks
 
 Every pull request runs `python -m unittest discover` with Python 3.11 and 3.14 and the engine's tests that need no game. Where something of the packages has changed, it also builds them all and starts each one on its system. [The workflow](../.github/workflows/ci.yml) says how. `CI gate` passes only when all of that has. It leaves out `mac`, because GitHub sometimes has no Mac for hours. Actions are pinned by commit, and Dependabot looks for new ones each month.

@@ -16,6 +16,8 @@ Through = noone; // the door that he is about to go through,
 Waits = 0;       // for so many steps
 Been = [];       // how often he went to each room of the floor like that
 Page = -1;       // a function that draws over every finished picture
+Clock = undefined; // the time that a test has set
+ClockFrom = 0;     // at this step
 if (file_exists("nova-stage.txt")) {
     var file = file_text_open_read("nova-stage.txt");
     while (!file_text_eof(file)) {
@@ -45,6 +47,8 @@ function RunDue() {
 function Run(words) {
     switch (words[1]) {
         case "state": return State();
+        case "auto": return NovaBot_Add(words);
+        case "rules": return NovaRules_Do(words);
         case "play": Character = Number(words, 2, 0); return "a new adventure";
         case "call": return Call(words);
         case "let": return Let(words);
@@ -54,8 +58,11 @@ function Run(words) {
         case "safe": Safe = Number(words, 2, 1); return Safe ? "Link keeps his hearts" : "Link can be hurt";
         case "page": return ShowPage(array_length(words) > 2 ? words[2] : "");
         case "touch": return TouchPlaces();
-        case "day": return IsDay(real(words[2]), real(words[3]));
+        case "day": return IsDay(real(words[2]), real(words[3]), Number(words, 4, 12), Number(words, 5, 0));
         case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
+        case "signs": return Signs();
+        case "keys": return Keys();
+        case "former": return Former(words);
     }
     if (!instance_exists(oLink)) throw "the adventure has not begun";
     if (words[1] == "free") {  // and a command: only while he can walk, for a game that plays itself
@@ -92,11 +99,14 @@ function Run(words) {
     }
     throw "unknown command";
 }
-// The next floor looks as on this day of the year, and the title at once (NovaSeasons.gml)
-function IsDay(month, day) {
+// The next floor looks as on this day of the year, and the title at once (NovaSeasons.gml). The hour is that of now, and goes on with the steps
+function IsDay(month, day, hour, minute) {
+    Clock = date_create_datetime(2027, month, day, 0, 0, 0) + (hour * 60 + minute) / 1440;
+    ClockFrom = Frame;
+    global.NovaClock = Clock;
     global.NovaSeasonDay = NovaSeasons_On(month, day);
     NovaSeasons_Apply();
-    return "snow " + string(global.NovaSnow) + ", fireworks " + string(global.NovaFireworks) + ", parcels " + string(global.Xmas);
+    return "snow " + string(global.NovaSnow) + ", fireworks " + string(global.NovaFireworks) + ", parcels " + string(global.Xmas) + ", " + date_time_string(Clock);
 }
 function Number(words, index, otherwise) {
     return array_length(words) > index ? real(words[index]) : otherwise;
@@ -175,6 +185,8 @@ function GoRoom(name) {
         if (from.room != index) oCamera.SetToRoomIndex(from.room, true);
     }
     Settle(free ? index : from.room);
+    // The song changes at a door, and he came through none. Without this a film from the village has the drums of the cave before it
+    Music_Play(global.Level.Rooms[global.CurrentRoomIndex].RoomSongIndex);
     if (!free) throw "no free floor in room " + string(index);
     return "room " + string(index);
 }
@@ -623,11 +635,17 @@ function Value(word) {
 // The middle of every button of the touch screen, in pixels of the game's part of the window
 function TouchPlaces() {
     if (!NovaTouch_There()) return "no touch screen";
-    var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"];
+    var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], part = NovaTouch_Part();
     for (var i = 0; i < array_length(names); i++) {
         var place = NovaTouch_Place(i);
-        names[i] += " " + string(place[0] + place[2] / 2) + " " + string(place[1] + place[3] / 2) + " " + string(place[2]);
+        names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]);
     }
+    // Where a page of 400 units lies in it and how many pixels one of them has, so that a finger can be put on what is drawn there
+    NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
+    NovaMenu_Fit();
+    var ui = global.NovaUI;
+    array_push(names, "page " + string_format(ui.x - part[0], 1, 3) + " " + string_format(ui.y - part[1], 1, 3) + " " + string_format(ui.pixels, 1, 5));
+    NovaUI_End();
     return string_join_ext(", ", names);
 }
 
@@ -651,7 +669,8 @@ function State() {
         + "; Link at " + string(round(oLink.x - global.CurrentRoomX)) + "," + string(round(oLink.y - global.CurrentRoomY))
         + " level " + string(oLink.FloorLevel) + " facing " + facings[clamp(oLink.Facing, 0, 4)] + " state " + string(oLink.State)
         + "; view at " + string(round(camera_get_view_x(view_camera[1]) - global.CurrentRoomX)) + "," + string(round(camera_get_view_y(view_camera[1]) - global.CurrentRoomY))
-        + "; hearts " + string(items[ItemClass.Heart].Amount) + "/" + string(items[ItemClass.HeartPiece].Amount) + " rupees " + string(items[ItemClass.Rupee].Amount);
+        + "; hearts " + string(items[ItemClass.Heart].Amount) + "/" + string(items[ItemClass.HeartPiece].Amount) + " rupees " + string(items[ItemClass.Rupee].Amount)
+        + (NovaSave_Missing() ? " unsaved" : " all saved");
     var enemies = "";
     with (oEnemy) enemies += " " + string_replace(object_get_name(object_index), "oEnemy_", "") + "@" + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
     return text + (enemies == "" ? "" : "; enemies" + enemies);
@@ -659,10 +678,47 @@ function State() {
 // Those over the HD-2D picture that a player can see: "hints status item lift;". On a phone there is a button in place of the first one
 function Hints() {
     var known = oRender.Known, seen = [];
-    if (known.corner > 0) array_push(seen, "status");
+    with (oDialogueBox) if (NovaAnswer_Counts()) {
+        var asked = NovaAnswer_Hints();
+        for (var i = 0; i < array_length(asked); i++) array_push(seen, string_lower(asked[i].label) + " " + (NovaGlyph(asked[i].binding) < 0 ? NovaKeyLabel(asked[i].binding) : "picture " + string(NovaGlyph(asked[i].binding))));
+    }
+    if (known.corner > 0 && known.side_motion.part > 0) array_push(seen, known.side == 0 ? "status" : "status left");
     if (known.item_button > 0 && Inventory_ItemIsEquiped) array_push(seen, "item");
     if (oRender.PromptBox != undefined) array_push(seen, string_lower(oRender.NovaContext.label));
     return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";";
+}
+// What signs name now: for the sword, the action, the thing in the hand and Status, and in menus for Confirm and Back: "signs J K L TAB, ENTER ESC;"
+function Signs() {
+    var names = [];
+    for (var i = 0; i < 6; i++) array_push(names, NovaUI_GlyphKey(i == 4 ? NovaConfirmBinding() : NovaBinding(["sword", "action", "item", "hud", "", NovaVerb_Back][i])));
+    return "signs " + string_join_ext(" ", names, 0, 4) + ", " + string_join_ext(" ", names, 4) + ";";
+}
+// Both keys of every action: "keys up W UP, down S DOWN, …;"
+function Keys() {
+    var items = NovaRemap_Items(Input_Index.Keyboard), text = "keys";
+    for (var i = 0; i < array_length(items); i++) {
+        if (items[i].kind != "action" && items[i].kind != "fixed") continue;
+        text += " " + string_replace_all(items[i].verb, "_", " ");
+        for (var j = 0; j < 2; j++) {
+            var binding = input_binding_get(items[i].verb, 0, j, "keyboard");
+            text += " " + (binding.__type == undefined ? "none" : NovaKeyLabel(binding));
+        }
+        text += ",";
+    }
+    return text;
+}
+// Whoever plays now has the keys of 3.0.0-beta.2, but these are changed: former sword 88 up 87
+function Former(words) {
+    var profile = {}, first = ["up", 38, "down", 40, "left", 37, "right", 39, "sword", 17, "action", 18, "item", 90, "map", 77, "strafe", 16, "inventory", 13, "menu_access", 27, "hud", 112,
+        "nova_bag_previous", 33, "nova_bag_next", 34, NovaVerb_Confirm, 17, NovaVerb_Back, 18];
+    for (var i = 0; i < array_length(first); i += 2) profile[$ first[i]] = [{__type: "key", __value: first[i + 1]}, {}];
+    profile.menu_input = [{__type: "key", __value: 13}, {__type: "key", __value: 17}];
+    for (var i = 2; i < array_length(words); i += 2) profile[$ words[i]][0].__value = real(words[i + 1]);
+    NovaProfile_Update(profile, "keyboard");
+    if (!input_profile_verify(profile, "keyboard")) throw "the library refuses them";
+    input_profile_import(profile, "keyboard");
+    NovaPage_Forget();
+    return Keys();
 }
 // With all that one can do with the chosen thing
 function BagState() {
@@ -695,8 +751,10 @@ function MenuState() {
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + global.NovaBenchTold.notice : "")
-        + " as " + global.Users[global.UserIndex].Name;
+        + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name;
 }
+// Hero, gear and the challenges in one word, so that a walk can say that nothing has changed
+function DraftState(draft) { return string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges); }
 function StatisticsState(page) { return "statistics " + (page.open ? "list " + string(page.page) : "row " + string(page.focus)); }
 // The board as chess players write it: a square is a letter and a number
 function ChessState() {
@@ -710,7 +768,7 @@ function PauseState() {
 function OptionsState(options) {
     var tab = "options " + options.tabs[options.tab];
     if (options.page == "statistics") return tab + " " + StatisticsState(options.statistics);
-    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.capture ? " waits" : " says " + options.notice);
+    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.device == Input_Index.Keyboard && options.bind_key == 1 ? " second" : "") + (options.capture ? " waits" : " says " + options.notice);
     var device = options.tabs[options.tab] == "About" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + options.notice : "";
-    return tab + " row " + string(options.focus) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
+    return tab + " row " + string(options.focus) + " at " + string(NovaOption_Get(NovaOptions_Rows(options)[options.focus])) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
 }

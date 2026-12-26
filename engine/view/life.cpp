@@ -174,6 +174,7 @@ void Life::step(const Now& now) {
         if (habits.village && room->snows) village_.breathe(now.stands, particles_);
         particles_.step(now.ground, {now.lighting.mood().wind, now.time});
     }
+    if (now.steps == 0) particles_.stand_still();
     if (habits.dust > 0) show_dust(habits, now);
     glimmers_.show(in_the_dark(now), shown_, pieces_);
     const Wings::Now sky{now.camera, now.lighting, now.steps, now.has_link, now.link_x, now.link_y};

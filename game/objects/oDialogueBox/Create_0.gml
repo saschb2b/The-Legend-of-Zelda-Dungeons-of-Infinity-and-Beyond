@@ -4,8 +4,9 @@ if(!variable_instance_exists(id, "CenterText")) CenterText = false;
 //For the drawing over the HD-2D picture (NovaMessage.gml)
 NovaSpeaker = noone;
 NovaTitle = false; //the first line stands above the rest
+NovaOffers = false; //something costs rupees, so one sees how many Link has
 
-IsMenu = false; //true: Confirm goes on and Back closes it with exit code 0. Otherwise the buttons for the sword and for actions both go on, and at a question Confirm takes the answer and Back says no
+IsMenu = false; //true: goods, a machine or a page about an item. Back closes it at once with exit code 0. What else the buttons do says NovaAnswer.gml
 
 //TextX = 0;
 //TextY = 0;
