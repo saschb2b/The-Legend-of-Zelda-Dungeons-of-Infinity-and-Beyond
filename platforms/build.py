@@ -254,7 +254,7 @@ def macos(version, program=None, out=DIST):
     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({
         'CFBundleName': TITLE, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundleIconFile': 'beyond', 'CFBundlePackageType': 'APPL',
         'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)), 'LSMinimumSystemVersion': OLDEST_MACOS,
-        'LSApplicationCategoryType': 'public.app-category.games', 'NSHighResolutionCapable': True}))
+        'LSApplicationCategoryType': 'public.app-category.games', 'LSSupportsGameMode': True, 'NSHighResolutionCapable': True}))
     run('codesign', '--force', '--sign', '-', app)  # no Mac with Apple's processor starts a program without a signature. This one names nobody
     (disk / 'Applications').symlink_to('/Applications')
     (disk / 'LICENSE.txt').write_text(licenses('macos'))
@@ -316,6 +316,7 @@ def ios(version, program=None, out=DIST, sdk='iphoneos'):
         'UISupportedInterfaceOrientations': [way for way in every_way if not way.endswith('Down')], 'UISupportedInterfaceOrientations~ipad': every_way,
         'UIFileSharingEnabled': True, 'LSSupportsOpeningDocumentsInPlace': True,  # the player finds the saves in the app Files
         'UIApplicationSupportsIndirectInputEvents': True, 'GCSupportsControllerUserInteraction': True,
+        'LSSupportsGameMode': True, 'GCSupportsGameMode': True,  # controllers answer faster then. The second one is for the first versions of iOS 18
         'CADisableMinimumFrameDurationOnPhone': True,  # without it an iPhone whose display has 120 Hz shows 60 pictures
         'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}, 'ITSAppUsesNonExemptEncryption': False, **plistlib.loads(more.read_bytes())}))
     run('codesign', '--force', '--sign', '-', app)
