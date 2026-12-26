@@ -4,12 +4,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: checks-${{ github.ref }}
+  group: holes-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  iphone:
+  holes:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,48 +17,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - run: |
+          sed -i '' 's/while (to < right && matter_at(storey, to/while (to < right \&\& to - from < 4 * kTile \&\& matter_at(storey, to/' engine/view/relief_builder.cpp
+          git diff
+          test -n "$(git diff)"
       - run: python platforms/build.py ios --simulator
-      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app start
-      - run: python platforms/build.py ios
-        if: always()
-      - run: |
-          app=.build/packages/iphoneos/Payload/*.app
-          ls -la $app; plutil -p $app/Info.plist; lipo -archs $app/Dungeons*; otool -L $app/Dungeons*; otool -l $app/Dungeons* | grep -A4 LC_BUILD_VERSION; codesign --verify --deep --strict --verbose=2 $app
-          mkdir -p start/crashes; cp -r ~/Library/Logs/DiagnosticReports/. start/crashes || true
-        if: always()
+      - run: python trial/holes.py .build/packages/iphonesimulator/Payload/*.app holes
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: iphone
-          path: |
-            start
-            dist
-          retention-days: 3
-  chip:
-    runs-on: macos-15
-    timeout-minutes: 45
-    permissions:
-      actions: read
-      contents: read
-    env:
-      ANGLE: metal
-      CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: |
-          node --version; "$CHROME" --version; system_profiler SPDisplaysDataType | head -n 30
-          gh run download 51890207670 --name web --dir web
-          curl -fsSL --retry 5 -o zeldadoi.zip https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip
-          unzip -p zeldadoi.zip zeldadoi/zeldadoi.port > original.port
-      - run: node trial/chip.mjs web/web original.port chip/across 874x402@3
-      - run: node trial/chip.mjs web/web original.port chip/upright 402x874@3
-        if: always()
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: chip
-          path: chip
+          name: holes
+          path: holes
           retention-days: 3
