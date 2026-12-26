@@ -142,6 +142,8 @@ if(State == LinkState.Descending){
 
 shader_reset();
 
+NovaLantern_Draw();
+
 if(DEBUG){
 
 	if(global.ShowLinkMask) DrawMask(,0.5);

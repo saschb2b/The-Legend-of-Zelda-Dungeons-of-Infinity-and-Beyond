@@ -1,10 +1,38 @@
 // "Game Over" over the HD-2D picture. The view takes the light from the room and leaves the last of it on the hero, who lies there
 // (view/staging_states.cpp). Here come the words and what one can do now, above him and below him or on the side with more room.
-// oLinkDeath decides when they come and which answer is chosen. The functions belong to oRender, which keeps `Over`.
+// oLinkDeath decides when they come and which answer is chosen. The functions belong to oRender, which keeps `Over`, the first ones to oLinkDeath.
 // The answers stand one below the other. On the glass of a phone, where each of them is as high as a finger, they would hide the hero like that, so
 // there they stand in a row.
 
 #macro NovaOverAnswers ["Start over", "Quit to title", "Quit game"]
+#macro NovaOver_Swift 8  // so many times as fast the words come when something has been pressed
+#macro NovaOver_Rest 20  // and for so many steps after the ways have come nothing is one: whoever wants to go on presses twice
+
+function NovaOver_Init() {
+    Hurries = false;
+    Rests = NovaOver_Rest;
+    Told = NovaOver_Told();
+}
+
+// Nobody has to wait who has seen him fall. Whatever is pressed from then on, and a finger anywhere, leads on to the words and the ways at once: all of
+// it goes on as it would, only faster. If a pendant brings him back, that begins as much earlier
+function NovaOver_Step() {
+    if (ShowMenu) Rests = max(0, Rests - 1);
+    if (!Hurries && (Falling || alarm[2] >= 0 || FadeToGameOver || GameOver)) Hurries = NovaAnything_Pressed();
+    if (!Hurries) return;
+    if (alarm[2] > 1) alarm[2] = 1;
+    if (!GameOver) return;
+    layer_sequence_speedscale(GameOverSeq, NovaOver_Swift);
+    if (alarm[11] > 98 / NovaOver_Swift) alarm[11] = ceil(alarm[11] / NovaOver_Swift);
+}
+
+// How far he came: "Castle Basement, 12 minutes". The flat view does not say it, its page is the author's
+function NovaOver_Told() {
+    var minutes = max(1, floor(Time_PlayingTotal() / 60000000)), hours = minutes div 60, words = [];
+    if (hours > 0) array_push(words, string(hours) + (hours == 1 ? " hour" : " hours"));
+    if (minutes mod 60 > 0) array_push(words, string(minutes mod 60) + (minutes mod 60 == 1 ? " minute" : " minutes"));
+    return NovaFloor_Name(global.Level.Index) + ", " + string_join_ext(" ", words);
+}
 
 function NovaOver_New() {
     return {time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
@@ -29,7 +57,7 @@ function NovaOver_Draw(layout) {
     }
     var passed = clamp((current_time - over.time) * 0.06, 0, 6);
     over.time = current_time;
-    over.step += passed;
+    over.step += passed * (oLinkDeath.Hurries ? NovaOver_Swift : 1);
     var part = NovaUI_Move(over.answers, oLinkDeath.ShowMenu, 10);
     NovaTouch_Need(NovaMenu_Verbs());
     if (oLinkDeath.ShowMenu) NovaOver_DrawHint(layout, part);
@@ -38,7 +66,7 @@ function NovaOver_Draw(layout) {
     var words = "Game Over";
     var size = 28;
     var width = NovaUI_HeadingWidth(words, size);
-    NovaUI_Shade(-width / 2 + 14, over.words + 8, width - 28, 8, 60, 0.45 * NovaUI_Ease(over.step / 60));
+    NovaUI_Shade(-width / 2 + 14, over.words + 8, width - 28, 18, 60, 0.45 * NovaUI_Ease(over.step / 60));
     // They are written slowly, and the line shoots out of its diamond when the game lets us hear it
     global.NovaUI.written = over.step < 100 ? -width / 2 - 20 + (width + 80) * over.step / 90 : NovaWhole;
     NovaUI_Heading(0, over.words, words, size, 0.5);
@@ -48,15 +76,17 @@ function NovaOver_Draw(layout) {
     if (line > 0) {
         NovaUI_Line(-width * 0.52 * line, over.words + 28, width * 1.04 * line);
         NovaUI_DrawLight(-width * 0.52 * line, over.words + 25, width * 1.04 * line, 6, 0, 0.6, c_white, NovaGold, 1.6, 1 - line);
+        NovaUI_Text(0, over.words + 32, oLinkDeath.Told, 0.95, NovaQuiet, 0.5, line);
     }
 
     if (part > 0) {
         var y = 4 * (1 - part), press = NovaPress.None;
+        var letters = min(1, (over.wide - 8) / NovaUI_TextWidth(NovaOverAnswers[1])); // between large buttons on the glass
         global.NovaUI.alpha = part;
         for (var i = 0; i < 3; i++) {
             var button = NovaOver_Button(over, i), reach = NovaOver_Reach(over, i);
             with (oLinkDeath) press = NovaTap_Fate(i, NovaTap_Place(reach[0], reach[1], reach[2], reach[3]));
-            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, 1, 1, press);
+            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, letters, 1, press);
         }
         var chosen = NovaOver_Button(over, oLinkDeath.Selector_Index);
         NovaUI_Cursor(over.cursor, chosen[0], chosen[1] + y, chosen[2], chosen[3]);
@@ -87,15 +117,15 @@ function NovaOver_Place(over, layout, scale) {
         lowest = min(236 - over.high, 237 - NovaAnswer_Room(layout) / scale - (over.finger + over.high) / 2);
         beside = 8;
     }
-    if (feet < 70) {
-        over.words = feet + 26;
-        over.first = min(feet + 68, lowest);
+    if (feet < 74) {
+        over.words = feet + 22;
+        over.first = min(feet + 74, lowest);
     } else if (feet <= lowest - beside) {
-        over.words = max(12, feet - 66);
+        over.words = max(12, feet - 74);
         over.first = min(feet + 22, lowest);
     } else {
         over.words = 14;
-        over.first = 54;
+        over.first = 66;
     }
 }
 

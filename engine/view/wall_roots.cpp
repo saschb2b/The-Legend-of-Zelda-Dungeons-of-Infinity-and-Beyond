@@ -16,6 +16,8 @@ struct Bend {
     double along, down, out;
 };
 constexpr int kBends = 5, kSteps = 2, kFineSteps = 3;  // so many pieces from one bend to the next, to make them round
+constexpr double kGrown = 0.45;  // how wide one begins that grows out of another one, of its whole width
+constexpr double kPi = 3.14159265358979;
 struct Strand {
     double wide;   // half of it
     double stump;  // how far down it is left once it is cut. 0 for one that grows out of another
@@ -56,6 +58,12 @@ constexpr Strand kFallen[] = {
     {1.0, 0, 4, {{24.8, 23.0, 0.8}, {22.8, 26.4, 2.2}, {24.2, 29.2, 3.0}, {21.4, 31.2, 1.6}}},
 };
 
+// Which of these each of those that hang becomes. Some end below the others, where nobody sees them.
+constexpr struct {
+    int strand;
+    bool is_seen;
+} kHeap[] = {{0, true}, {1, true}, {2, false}, {3, false}, {2, false}, {2, true}, {3, false}, {3, true}, {4, true}, {5, true}};
+
 // A place on the curve through its bends, `at` of them after the first one
 Bend place_of(const Strand& strand, double at) {
     const int here = std::min(static_cast<int>(at), strand.bends - 2);
@@ -66,6 +74,41 @@ Bend place_of(const Strand& strand, double at) {
         return from + part * (to - before + part * (2 * before - 5 * from + 4 * to - after + part * (3 * (from - to) + after - before))) / 2;
     };
     return {between(&Bend::along), between(&Bend::down), between(&Bend::out)};
+}
+
+// How far through its bends one has come down to a row
+double part_at(const Strand& strand, double down) {
+    double least = 0, most = strand.bends - 1;
+    for (int i = 0; i < 12; i++) {
+        const double middle = (least + most) / 2;
+        (place_of(strand, middle).down < down ? least : most) = middle;
+    }
+    return least;
+}
+
+double softly(double part) { return part * part * (3 - 2 * part); }
+
+// The grooves of no two of them begin at the same place.
+double turn_of(const Strand& strand) { return strand.at[1].along * 1.7 + strand.at[1].down; }
+
+// The lower part of one that has been cut in a row, so many steps ago.
+struct Loose {
+    Strand strand;
+    double begins;  // how wide its upper end is
+};
+Loose fallen(const Strand& strand, const Strand& heap, bool is_seen, double steps) {
+    constexpr double kFast = 1.2, kFaster = 0.30, kLow = 6, kAll = 22;  // kLow: rows over which one slides that lies already
+    const double drop = steps * (kFast + kFaster * steps), from = part_at(strand, strand.stump), all = std::min(drop / kAll, 1.0);
+    const auto mix = [](double one, double other, double part) { return one + part * (other - one); };
+    Loose to{{mix(strand.wide, heap.wide, all) * (is_seen ? 1 : 1 - softly(std::clamp(all * 2.2 - 1.2, 0.0, 1.0))), 0, kBends, {}}, mix(strand.stump > 0 ? 1 : kGrown, kGrown, all)};
+    for (int i = 0; i < kBends; i++) {
+        const double part = static_cast<double>(i) / (kBends - 1);
+        const Bend hung = place_of(strand, mix(from, strand.bends - 1, part)), lies = place_of(heap, part * (heap.bends - 1));
+        // Its foot is on the floor, so it gets shorter from below.
+        const double way = lies.down - hung.down, share = std::min(drop / std::max(way, kLow), 1.0);
+        to.strand.at[i] = {mix(hung.along, lies.along, share * share), way > kLow ? std::min(hung.down + drop, lies.down) : mix(hung.down, lies.down, share), mix(hung.out, lies.out, share)};
+    }
+    return to;
 }
 
 // Places of the picture with the colours of a strand from one of its sides to the other, and of the dark between them. Each lies beside the
@@ -85,8 +128,8 @@ class RootFaces {
 public:
     RootFaces(const WallFrame& frame, const RootLook& look, std::vector<Corner>& to) : frame_(frame), look_(look), to_(to) {}
 
-    // One of them on this wall, down to about a row
-    void begin(const Strand& strand, double till);
+    // One of them on this wall, down to about a row. Its upper end is so wide, 1 for all of it, and there its grooves begin.
+    void begin(const Strand& strand, double till, double begins, double turn);
     void add_dark() const;  // what lies in its shade
     void add() const;
 
@@ -111,16 +154,16 @@ private:
     std::vector<Corner>& to_;
     Place places_[(kBends - 1) * kFineSteps + 1] = {};
     int count_ = 0, strips_ = kStrips;
-    double turn_ = 0;  // the grooves of no two of them begin at the same place
+    double turn_ = 0;
     // In a wall at a side one looks along them, and they would be over the floor.
     const double flat_ = frame_.side() == WallFrame::kWest || frame_.side() == WallFrame::kEast ? 0.5 : 1;
 };
 
-void RootFaces::begin(const Strand& strand, double till) {
+void RootFaces::begin(const Strand& strand, double till, double begins, double turn) {
     count_ = 0;
     const int steps = look_.fine ? kFineSteps : kSteps, all = (strand.bends - 1) * steps + 1;
     strips_ = !look_.fine ? kStrips : strand.wide < 0.6 ? kThinStrips : kFineStrips;
-    turn_ = strand.at[1].along * 1.7 + strand.at[1].down;
+    turn_ = turn;
     for (int i = 0; i < all; i++) {
         Bend at = place_of(strand, static_cast<double>(i) / steps);
         if (look_.turned) at.along = frame_.wide() - at.along;
@@ -141,7 +184,7 @@ void RootFaces::begin(const Strand& strand, double till) {
     }
     // It comes out from behind the edge of the wall, or grows out of another one.
     places_[0].round = 0.1;
-    if (strand.stump <= 0) places_[0].wide *= 0.45;
+    places_[0].wide *= begins;
     find_ways();
 }
 
@@ -199,23 +242,61 @@ void RootFaces::add() const {
 
 }  // namespace
 
+namespace {
+
+// How many steps ago the blade was at a strand. Not above 0: it is still to come.
+double since_cut(const WallFrame& frame, const RootLook& look, const Strand& strand) {
+    constexpr double kCrosses = 2.6;
+    const double along = strand.at[0].along / frame.wide(), way = look.turned == look.fall.to_right ? 1 - along : along;
+    return look.fall.step + 1 - kCrosses * std::clamp(way, 0.0, 1.0);
+}
+
+// A stump, which springs up and swings the way of the blade
+Strand swung(const Strand& strand, const RootLook& look, double steps) {
+    constexpr double kFar = 1.5, kUp = 0.7, kQuick = 0.62, kEnds = 4.5;
+    Strand to = strand;
+    const double ends = std::exp(-steps / kEnds) * (1 - static_cast<double>(look.fall.step) / RootFall::kSteps), aside = kFar * std::sin(steps * kQuick) * ends;
+    for (Bend& bend : to.at) {
+        const double low = std::clamp(bend.down / strand.stump, 0.0, 1.4);
+        bend.along += (look.turned == look.fall.to_right ? -1 : 1) * aside * low * low;
+        bend.down -= kUp * std::sin(std::min(steps * 0.5, kPi)) * low;
+    }
+    return to;
+}
+
+}  // namespace
+
 void add_roots(const WallFrame& frame, const RootLook& look, std::vector<Corner>& to) {
     RootFaces faces(frame, look, to);
+    const bool falls = look.cut && look.fall.step < RootFall::kSteps;
     for (const bool dark : {true, false}) {
-        const auto add = [&](const Strand& strand, double till) {
-            faces.begin(strand, till);
+        const auto add = [&](const Strand& strand, double till, double begins, double turn) {
+            faces.begin(strand, till, begins, turn);
             if (dark) faces.add_dark();
             else faces.add();
         };
-        if (look.fine && !look.cut && !dark) {
-            for (const Strand& strand : kThin) add(strand, frame.tall());
+        const auto add_whole = [&](const Strand& strand) { add(strand, frame.tall(), strand.stump > 0 ? 1 : kGrown, turn_of(strand)); };
+        if (look.fine && !dark && (!look.cut || falls)) {
+            for (const Strand& strand : kThin) {
+                if (!falls || since_cut(frame, look, strand) <= 0) add_whole(strand);
+            }
         }
         for (const Strand& strand : kHanging) {
-            if (!look.cut) add(strand, frame.tall());
-            else if (strand.stump > 0) add(strand, strand.stump);
+            const double steps = falls ? since_cut(frame, look, strand) : 0;
+            if (!look.cut || (falls && steps <= 0)) add_whole(strand);
+            else if (strand.stump > 0) add(falls ? swung(strand, look, steps) : strand, strand.stump, 1, turn_of(strand));
         }
         if (!look.cut) continue;
-        for (const Strand& strand : kFallen) add(strand, frame.tall());
+        if (!falls) {
+            for (const Strand& strand : kFallen) add_whole(strand);
+            continue;
+        }
+        for (size_t i = 0; i < std::size(kHanging); i++) {
+            const double steps = since_cut(frame, look, kHanging[i]);
+            if (steps <= 0) continue;
+            const Loose loose = fallen(kHanging[i], kFallen[kHeap[i].strand], kHeap[i].is_seen, steps);
+            if (loose.strand.wide > 0.1) add(loose.strand, frame.tall(), loose.begins, turn_of(kFallen[kHeap[i].strand]));
+        }
     }
 }
 

@@ -10,6 +10,11 @@ vec4 worked_stone(vec2 at) {
     vec4 stone = pattern_at(at / 64.0, 3.0);
     return vec4((stone.rg * 2.0 - 1.0) * 1.6, stone.b - 0.5, stone.a);
 }
+// A place on a face that looks there, in its real lengths to the right and up. What goes over all faces at once is drawn out into smears on some.
+vec2 on_face(vec3 place, vec3 way) {
+    way = abs(way);
+    return way.z > max(way.x, way.y) ? place.xy : vec2(way.x > way.y ? place.y : place.x, place.z);
+}
 )";
 
 // Where on its stone a place of a wall is (WallCourses::kPlain): from 0 to 1 along it, pixels above its upper edge or behind that, pixels to the
@@ -54,10 +59,8 @@ const float kLying = 1.12;  // so light is at most what lies on top, where the s
 // How the stone falls to the right and down
 vec2 work_stone(bool crown, float uneven, inout vec3 colour, inout vec3 normal, inout float open) {
     vec4 on = on_stone(crown);
-    // Every stone has marks of its own. Over a course without joints they go on (StoneCut::seamless). The upper half of a pebble is longer than
-    // the ledge of a block. A crag knows only how far its joints are, and its boulders have marks of their own, too.
-    float longer = Laid.y > 0.5 && !crown && on.y > 0.0 ? 2.0 : 1.0;
-    vec4 worked = worked_stone((Crag > 0.5 || shade.y > 0.998 ? vec2(world.x + world.y, world.z + 0.6 * (world.y - world.x)) : vec2(on.x * 16.0, on.y * longer)) + floor(shade.y * 255.0 + 0.5) * vec2(23.7, 38.9));
+    // Every stone has marks of its own. Over a course without joints they go on (StoneCut::seamless).
+    vec4 worked = worked_stone(on_face(world, normal) + floor(shade.y * 255.0 + 0.5) * vec2(23.7, 38.9));
     worked.w *= 0.15 + 0.85 * Rough;
     float gap = on.z - worked.w * 1.1 * Rough, deep = 1.0 - smoothstep(-0.1, 0.5 + 0.4 * Rough, gap), edge = on.w;
     float bite = smoothstep(0.0, 0.45, worked.w * 3.2 - 0.9 - edge) * (1.0 - deep), worn = (1.0 - smoothstep(0.2, 1.6, edge)) * (1.0 - bite);

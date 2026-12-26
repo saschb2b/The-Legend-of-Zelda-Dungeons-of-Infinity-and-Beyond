@@ -1,5 +1,5 @@
 // The tops of walls that stand between two floors (wall_ridges.h), in a hall of every kind of dungeon: they are closed, and what closes them lies in
-// the middle.
+// the middle. And the crowns of low ones.
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -7,6 +7,7 @@
 #include "system_checks.h"
 #include "view/height_map.h"
 #include "view/room_shade.h"
+#include "view/wall_courses.h"
 #include "view/wall_ridges.h"
 #include "view_test_halls.h"
 
@@ -127,6 +128,43 @@ void test_light() {
     }
 }
 
+// Where a high wall goes on to the south from the corner of a low one, the crown of that does not turn, or its end would stand out beside the high one:
+// it goes on to the outer side of that.
+void test_low_corners() {
+    constexpr int kLong = kHallSize - InnerWall::kInside;
+    // The floor goes on in the east of the corner, or in the west.
+    constexpr InnerWall kCorners[] = {{12, kLong, InnerWall::kWest}, {kLong, kLong, InnerWall::kNowhere}};
+    constexpr double kSouth = (InnerWall::kInside + Walls::kLowRows) * kTile - Walls::kCut, kTop = Walls::kLowRise, kNear = 8, kDeep = 2.7;  // the last: more than its pale edge is
+    for (int kind = 0; kind < kWallKinds; kind++) {
+        for (const InnerWall& wall : kCorners) {
+            const bool west = wall.from == InnerWall::kWest;
+            Room room = make_hall(kind, false);
+            add_wall(room, kind, wall);
+            const BuiltHall built(room);
+            const double side = west ? (wall.left() + wall.wide - kHallWall) * kTile + Walls::kCut : (wall.left() + kHallWall) * kTile - Walls::kCut;
+            int turns = 0;
+            double missing = kNear;  // between its end and that side
+            for (size_t quad = 0; quad < built.relief.corners.size(); quad += 4) {
+                const Corner* const at = &built.relief.corners[quad];
+                double top = 0, bottom = HUGE_VAL, first = HUGE_VAL, last = 0, out = kNear;
+                for (int i = 0; i < 4; i++) {
+                    const double x = static_cast<double>(at[i].x), y = static_cast<double>(at[i].y), z = static_cast<double>(at[i].z);
+                    top = std::max(top, z);
+                    bottom = std::min(bottom, z);
+                    first = std::min(first, y);
+                    last = std::max(last, y);
+                    if (z > kTop + 0.05 && std::abs(y - kSouth) < kNear) out = std::min(out, west ? side - x : x - side);
+                }
+                if (std::abs(last - kSouth) > kNear || top > kTop + 2 || bottom < kTop - 2) continue;
+                turns += std::abs(static_cast<double>(at[0].colour >> 24) / 255 - WallCourses::kOnEdge) < 0.01 && last - first > kDeep;
+                if (last < kSouth + 1 && out > -kNear) missing = std::min(missing, out);
+            }
+            check(turns == 0 && missing < 1, "kind " + std::to_string(kind) + ": the crown of a low wall has " + std::to_string(turns) + " pieces that turn before the high one, and ends " +
+                std::to_string(missing) + " before it");
+        }
+    }
+}
+
 // The walls around the room itself have only their crowns.
 void test_outer_walls() {
     for (int kind = 0; kind < kWallKinds; kind++) {
@@ -155,6 +193,7 @@ int main() {
     test_tops();
     test_rims();
     test_light();
+    test_low_corners();
     test_outer_walls();
     return result();
 }

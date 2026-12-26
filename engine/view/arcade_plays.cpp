@@ -63,13 +63,14 @@ int mix_of(int one, int other, double part) {
 struct Title {
     const char* name;
     int light, dark, letters;
-    Actor left, right;
+    Actor left, right;  // beside its price,
+    double size = 1;    // so large that there is air between them and the words
 };
 constexpr Title kTitles[] = {
-    {"HEARTBURN", 0xB82848, 0x701030, 0xFFE8A8, ArcadeScenes::kHeart, ArcadeScenes::kPoe}, {"BUSH HOUR", 0x7048B8, 0x402070, 0xFFF0C0, ArcadeScenes::kCucco, ArcadeScenes::kBush},
-    {"OCTO-GONE", 0x2868A8, 0x143868, 0xFFB850, ArcadeScenes::kOctorok, ArcadeScenes::kOctorok}, {"FAIRY FAR", 0xC86820, 0x803010, 0xFFF4A8, ArcadeScenes::kFairy, ArcadeScenes::kKeese},
-    {"PITFALL", 0x388030, 0x184018, 0xFFE860, ArcadeScenes::kJumper, ArcadeScenes::kScorpion}, {"ZERBERK", 0x1C40B0, 0x0C1C58, 0x80F4FF, ArcadeScenes::kShooter, ArcadeScenes::kRobot},
-    {"POKER", 0xA02050, 0x581030, 0xFFFFFF, ArcadeScenes::kCard, ArcadeScenes::kCardBack},
+    {"HEARTBURN", 0xB82848, 0x701030, 0xFFE8A8, ArcadeScenes::kHeart, ArcadeScenes::kPoe, 0.78}, {"BUSH HOUR", 0x7048B8, 0x402070, 0xFFF0C0, ArcadeScenes::kCucco, ArcadeScenes::kBush, 0.78},
+    {"OCTO-GONE", 0x2868A8, 0x143868, 0xFFB850, ArcadeScenes::kOctorok, ArcadeScenes::kOctorok, 0.78}, {"FAIRY FAR", 0xC86820, 0x803010, 0xFFF4A8, ArcadeScenes::kFairy, ArcadeScenes::kKeese, 0.78},
+    {"PITFALL", 0x388030, 0x184018, 0xFFE860, ArcadeScenes::kJumper, ArcadeScenes::kScorpion, 0.78}, {"ZERBERK", 0x1C40B0, 0x0C1C58, 0x80F4FF, ArcadeScenes::kShooter, ArcadeScenes::kRobot},
+    {"POKER", 0xA02050, 0x581030, 0xFFFFFF, ArcadeScenes::kCard, ArcadeScenes::kCardBack, 0.33}, {"MOTHULA", 0x7060E0, 0x30287C, 0xFFC848, ArcadeScenes::kRupee, ArcadeScenes::kRupee},
 };
 static_assert(std::size(kTitles) == ArcadeScenes::kNamed);
 
@@ -78,10 +79,10 @@ void show_title(const Title& title, double time, const Board& on) {
     // Bands of light behind the name come and go
     for (int i = 0; i < 4; i++) on.box(0, 8 + i * 8, kWide, 13 + i * 8, mix_of(title.dark, title.light, 0.45 + 0.55 * sway(time + i * 20, 90)));
     on.write(title.name, kWide / 2, 23, title.letters);
-    const bool is_card = title.left == ArcadeScenes::kCard;
-    const double hop = std::fabs(std::sin(time / 9)) * 3, size = is_card ? 0.35 : 1;
-    on.show(title.left, 12, 50 - hop, time / 9, false, size);
-    on.show(title.right, kWide - 12, 47 + hop, time / 9, true, size);
+    constexpr double kAside = 7.4;
+    const double hop = std::fabs(std::sin(time / 9)) * 3;
+    on.show(title.left, kAside, 50 - hop, time / 9, false, title.size);
+    on.show(title.right, kWide - kAside, 47 + hop, time / 9, true, title.size);
     if (part_of(time, 60) < 0.7) on.write("1 RUPEE", kWide / 2, 51, 0xFFFFFF);
 }
 
@@ -282,6 +283,39 @@ void play_cards(double time, const Board& on) {
     }
 }
 
+// The moth of the machine that takes money flies before a lamp. Now and then its three reels turn, and stop one after the other until she is on all.
+void play_moth(double time, const Board& on) {
+    constexpr double kRound = 900, kReels = 540, kStops = kReels + 100, kApart = 45, kPace = 2.6, kSize = 1.6;
+    constexpr int kSky = 0x066AB5, kDusk[] = {0x702A12, 0x983C12, 0xC46218}, kPaper = 0xFFE8B0, kGold = 0xFFC848, kSymbols = 6;
+    const double now = part_of(time, kRound) * kRound;
+    on.box(0, 0, kWide, kTall, kSky);
+    if (now < kReels) {
+        const double breath = 1.5 * std::sin(time / 37);
+        for (int i = 0; i < 3; i++) on.oval(kWide / 2, kTall / 2, 53 - i * 13 + breath, 33 - i * 8 + breath / 2, kDusk[i]);
+        const double x = kWide / 2 + 3 * std::sin(time / 53), y = kTall / 2 + 1 + 2 * std::sin(time / 29), beat = 0.80 + 0.20 * std::cos(time / 7);
+        const auto show = [&](Actor who, bool mirrored, double aside, double wide) { on.to.push_back({who, mirrored, 0xFFFFFF, x + aside * kSize, y, wide * kSize, kSize, kSymbols - 1}); };
+        for (const double side : {-1.0, 1.0}) show(ArcadeScenes::kWing, side > 0, side * (6 + 9 * beat), beat);
+        show(ArcadeScenes::kMothBody, false, 0, 1);
+        return;
+    }
+    constexpr double kTop = 11, kFoot = 53, kHigh = 27, kMiddle = (kTop + kFoot) / 2;
+    const bool wins = now > kStops + 2 * kApart + 10 && std::fmod(std::floor(now / 12), 2) < 1;
+    on.box(0, kTop - 2, kWide, kFoot + 2, 0x4C1C10);
+    for (int reel = 0; reel < 3; reel++) {
+        const double x = kWide / 2 + (reel - 1) * 30.5, left = std::max(kStops + reel * kApart - now, 0.0) * kPace / kHigh, part = left - std::floor(left);
+        on.box(x - 13.5, kTop, x + 13.5, kFoot, wins ? 0xFFFFE0 : kPaper);
+        for (int i = -1; i <= 1; i++) {
+            const int symbol = (kSymbols - 1 + (static_cast<int>(left) + i + kSymbols) * (1 + 4 * (reel == 1))) % kSymbols;
+            on.show(ArcadeScenes::kSymbol, x, kMiddle + (part - i) * kHigh, symbol, false, 0.56);
+        }
+    }
+    // What looks out of the windows above and below is hidden, and lamps run around them.
+    for (const double y : {0.0, kFoot}) {
+        on.box(0, y, kWide, y + kTop, kDusk[0]);
+        for (int i = 0; i < 9; i++) on.box(6 + i * 10, y + 4, 10 + i * 10, y + 7, wins || std::fmod(std::floor(time / 14) + i, 3) < 1 ? kGold : 0xA84818);
+    }
+}
+
 // Four races in mine carts, each through a country of its own. The hero sits in the one in front, seen from behind, and before him a dwarf.
 struct Track {
     int sky, dawn, sun, hills, ground, stripe;
@@ -452,8 +486,9 @@ bool ArcadeScenes::shows_name(Scene scene, double time) {
 // A screen that runs is brighter than its picture (`shining` in body_shaders.h), as the game's own small ones are, which it draws one and a half times.
 // In front of that light everybody keeps about the colours that he has in the game, or white and green would become the same.
 double ArcadeScenes::shade_of(Scene scene, Actor who) {
-    constexpr double kDarkGame = 0.65, kLively = 0.75, kFigures = 0.70;
+    constexpr double kDarkGame = 0.65, kLively = 0.75, kFigures = 0.70, kMothShade = 0.84;
     if (scene == kRobots || scene == kEggs) return kDarkGame;
+    if (who == kWing || who == kMothBody) return kMothShade;
     const bool is_light = who == kBox || who == kLetter || who == kPrint;
     return !is_light ? kFigures : scene < kNamed ? 1 : kLively;
 }
@@ -461,7 +496,7 @@ double ArcadeScenes::shade_of(Scene scene, Actor who) {
 // What one would see on a white wall before it. Its brightest part is 1, but where hardly anything on the screen shines.
 Colour ArcadeScenes::light(int number, double time) {
     constexpr Colour kOf[] = {
-        {1.00f, 0.84f, 0.56f}, {1.00f, 0.56f, 0.46f}, {1.00f, 0.62f, 0.46f}, {1.00f, 0.80f, 0.42f}, {0.40f, 1.00f, 0.36f}, {0.24f, 0.32f, 0.80f}, {0.40f, 0.95f, 0.66f},
+        {1.00f, 0.84f, 0.56f}, {1.00f, 0.56f, 0.46f}, {1.00f, 0.62f, 0.46f}, {1.00f, 0.80f, 0.42f}, {0.40f, 1.00f, 0.36f}, {0.24f, 0.32f, 0.80f}, {0.40f, 0.95f, 0.66f}, {1.00f, 0.66f, 0.34f},
         {1.00f, 0.34f, 0.86f},
         {1.00f, 0.54f, 0.52f}, {0.46f, 1.00f, 0.52f}, {0.38f, 0.66f, 1.00f}, {0.62f, 0.42f, 1.00f},
         {0.28f, 0.70f, 1.00f},
@@ -489,6 +524,7 @@ void ArcadeScenes::play(Scene scene, double time, std::vector<Piece>& to) {
         case kJungle: return play_jungle(time, on);
         case kRobots: return play_robots(time, on);
         case kCards: return play_cards(time, on);
+        case kMoth: return play_moth(time, on);
         case kDance: return play_dance(time, on);
         case kEggs: return play_eggs(time, on);
         default: return;

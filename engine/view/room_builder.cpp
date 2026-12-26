@@ -12,9 +12,21 @@
 #include "view/rampart.h"
 #include "view/surroundings.h"
 #include "view/valley.h"
+#include "view/wall_beams.h"
 #include "view/water.h"
 
 namespace beyond {
+
+namespace {
+
+// Only those that one sees: a secret one must not be told from what grows before it.
+std::vector<Door> doors_of(const std::vector<Doorway>& doorways) {
+    std::vector<Door> doors;
+    for (const Doorway& doorway : doorways) doors.push_back(doorway.door);
+    return doors;
+}
+
+}  // namespace
 
 void RoomModel::remove(Graphics& graphics) const {
     for (const int mesh : {relief_mesh, props_mesh, meadow_mesh}) {
@@ -116,7 +128,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             light_by_windows(model.props, model.fires);
             light_stalls(level_.stalls(), model.grid, model.fires);
             lay_ponds();
-            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside, level_.hung(),
+            meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside, level_.hung(), doors_of(model.doorways),
                                                       level_.is_kept() ? Valley::kWoods - KeptFloor::kBottom : 0);
             stage_ = kMeadow;
             return true;
@@ -418,6 +430,7 @@ void RoomBuilder::lay_ponds() {
 
 void RoomBuilder::paint_stones() {
     model_->stone_picture = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
+    if (model_->grid.beam && model_->stone_picture.width > 0) paint_beam(pictures_, model_->grid.beam, model_->stone_picture);
     if (model_->stone_picture.width > 0) model_->stones = graphics_.add_texture(model_->stone_picture);
     if (Rampart::is_there(model_->props)) model_->rampart = graphics_.add_texture(paint_rampart());
 }

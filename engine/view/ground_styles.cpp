@@ -344,7 +344,11 @@ constexpr Style make(int kind) {
             to = earth(Style::kPath, {0x6a5b3a, 0x968453, 0, 1});
             to.outdoors = true;
             return to;
-        case Style::kClay: return earth(Style::kPath, {0x54382f, 0x7b564a, 0.004f, 0, 0.8f});
+        // Low stones look out of it, as the game has drawn them.
+        case Style::kClay:
+            to = earth(Style::kPath, {0x5c3e34, 0x875f51, 0.004f, 0, 0.8f});
+            to.shape.carved = 0.60f, to.tint.line = 0.42f;
+            return to;
         // Large flat stones and round ones, sunk into trodden earth
         case Style::kGravel:
             to = cobbles(0x6e5843);

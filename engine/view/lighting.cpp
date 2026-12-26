@@ -81,7 +81,7 @@ Lighting::Lighting(World& world, const RoomModels& rooms)
       floor_(world.memory.names.number("Index")), dark_(world.memory.names.number("Lighting")),
       places_(world.memory.names.number("Lights_Pos")), colours_(world.memory.names.number("Lights_RGB")),
       last_(world.memory.names.number("Lights_LastIndex")), link_place_(world.memory.names.number("LinkLight_Pos")),
-      link_colour_(world.memory.names.number("LinkLight_RGB")), game_light_(world.memory.names.number("GlobalLighting")),
+      link_colour_(world.memory.names.number("LinkLight_RGB")), lantern_place_(world.memory.names.number("LanternPlace")), game_light_(world.memory.names.number("GlobalLighting")),
       saves_(world.memory.names.number("SaveLevel")), has_boss_(world.memory.names.number("IsBossLevel")),
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
       new_year_(world.memory.names.number("NovaFireworks")), midnight_(world.memory.names.number("NovaMidnight")),
@@ -127,7 +127,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     });
     // On the way from one of them to another it is that of both, each as much as one sees of it.
     if (dark > 0) everywhere_ = everywhere_ * (1 / static_cast<float>(dark));
-    add_player_light(time);
+    add_player_light(time, passed);
     add_fireworks();
     sort_patches();
     int torch = kTorchLights;
@@ -142,7 +142,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     fresh_ = false;
 }
 
-void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time) {
+void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time, float burns) {
     constexpr float kFewClouds = 1.2f;
     shown_.clear();
     rain_ = wet > 0;
@@ -154,6 +154,7 @@ void Lighting::set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, 
     time_ = static_cast<float>(time % kTimeAround);
     open_ = used_to_ = 1;
     walls_ = 0;
+    player_burns_ = lantern_ = burns;
     lamps_.begin(true);
     patches_.clear();
     everywhere_ = {};
@@ -416,6 +417,7 @@ void Lighting::add(int name, Lamp lamp, float weight, float present) {
     lamp.casts = lamp.sum() >= 0.8f && weight > 1;
     lamp.colour = lamp.colour * (dimmed_ * present);
     lamp.halo *= present;
+    lamp.worn = name == kPlayerLight;
     lamps_.add(name, lamp, weight);
 }
 
@@ -602,8 +604,10 @@ void Lighting::put_fires(const Room& room, const RoomModel& model, const Stage& 
 }
 
 // In the dark Link has the lamp that the game gives him, and in the rain a little light that only this view knows.
-void Lighting::add_player_light(int64_t time) {
+void Lighting::add_player_light(int64_t time, int passed) {
     Instance* const link = rooms_.level().first(link_);
+    const bool was_there = std::exchange(has_way_, false);
+    player_burns_ = lantern_ = 0;
     if (!link) return;
     const Room& here = room_at(link->x, link->y);
     Lamp lamp;
@@ -612,16 +616,20 @@ void Lighting::add_player_light(int64_t time) {
         const float blow = Wind::gust(static_cast<float>(link->x), static_cast<float>(link->y), time_);
         const double beat = static_cast<double>(time);
         const float restless = static_cast<float>(0.6 * std::sin(beat * 0.37) + 0.4 * std::sin(beat * 0.83 + 1)) * (0.03f + 0.13f * blow);
+        player_burns_ = lantern_ = 1 - 0.22f * blow + restless;
         lamp.x = static_cast<float>(link->x) - 2 * blow;
         lamp.y = static_cast<float>(link->y + 5);
         lamp.z = 17;
         lamp.reach = 98;
-        lamp.colour = here.mood.room * (1 - 0.22f * blow + restless);
+        lamp.colour = here.mood.room * player_burns_;
         lamp.halo = 0.16f;
     } else {
         const Value* const place = global(link_place_);
         const float top = static_cast<float>(read_number(read_item(global(link_colour_), 0), 0)) * (1 - here.open);
         if (top < 0.02f) return;
+        constexpr float kFull = 0.6f;  // of the game, once he is through the door
+        player_burns_ = 1;
+        lantern_ = std::min(top / kFull, 1.0f);
         const double radius = read_number(read_item(place, 2), 0);
         lamp.x = static_cast<float>(read_number(read_item(place, 0), 0));
         lamp.y = static_cast<float>(read_number(read_item(place, 1), 0));
@@ -632,7 +640,34 @@ void Lighting::add_player_light(int64_t time) {
         lamp.colour = Colour{1.6f, 1.05f, 0.5f} * top;
         lamp.halo = 0.2f;
     }
+    has_way_ = was_there && !fresh_;
+    hang_on_player(*link, passed, lamp);
     add(kPlayerLight, lamp, 100);
+}
+
+// It comes from the lantern at his belt, which swings by whole pixels (NovaLantern.gml). The light goes after it softly, or every edge in the room would jump
+// with it. How far one sees in the dark is the game's, and stays around him.
+void Lighting::hang_on_player(Instance& player, int passed, Lamp& lamp) {
+    constexpr float kAfter = 0.2f, kThere = 0.05f;           // so much of what is missing in each step, until it is so little (pixels)
+    constexpr float kFoot = 2, kBefore = 2, kHigher = 8;     // his foot below his place, and so far before and over the flame. Lower it would only graze the floor
+    const float x = static_cast<float>(player.x), y = static_cast<float>(player.y), floor = floor_at(player.x, player.y);
+    Way to{lamp.x - x, lamp.y - y, lamp.z - floor};
+    const Value* const place = player.find(lantern_place_);
+    if (read_item(place, 1)) {
+        const float down = static_cast<float>(read_number(read_item(place, 1), 0));
+        to = {static_cast<float>(read_number(read_item(place, 0), 0)), kFoot + kBefore, kFoot - down + kHigher};
+    }
+    const auto follow = [&](float& at, float end) {
+        at += (end - at) * eased(kAfter, passed);
+        if (!has_way_ || std::abs(end - at) < kThere) at = end;
+    };
+    follow(way_.across, to.across);
+    follow(way_.down, to.down);
+    follow(way_.up, to.up);
+    has_way_ = true;
+    lamp.x = x + way_.across;
+    lamp.y = y + way_.down;
+    lamp.z = floor + way_.up;
 }
 
 void Lighting::sort_patches() {

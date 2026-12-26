@@ -22,11 +22,11 @@ class ArcadeScenes {
 public:
     // Those of the author's screens, which have names. Then what runs on the machines of the hall: the show on its stage, four races, and the game
     // in the tables.
-    enum Scene : int8_t { kNone = -1, kMaze, kRun, kSwarm, kTunnel, kJungle, kRobots, kCards, kNamed, kDance = kNamed, kRace, kEggs = kRace + 4, kScenes };
+    enum Scene : int8_t { kNone = -1, kMaze, kRun, kSwarm, kTunnel, kJungle, kRobots, kCards, kMoth, kNamed, kDance = kNamed, kRace, kEggs = kRace + 4, kScenes };
     static constexpr int kRaces = kEggs - kRace;
     static constexpr int kWide = 96, kTall = 64, kStageWide = 132, kStageTall = 88;
-    // The glass over a screen, and the painted front below its buttons: one of each for every look of sArcadeFront
-    static constexpr int kLooks = 5, kSignTall = 24, kStripTall = 18;
+    // The glass over a screen, and the painted front below its buttons: one of each for every look of sArcadeFront, and that of the moth
+    static constexpr int kMothLook = 5, kLooks = 6, kSignTall = 24, kStripTall = 18;
     // What a thing shows of its own picture just as the game draws it now, with 4 x 4 pixels for each. The drawings of things (solid_things.h) are
     // read softly, and nobody would know the claw in the machine, or its cans in the other one. The lighter qualities read the stage's name there
     enum Front : int8_t { kClaw, kCans, kTitle, kFronts };
@@ -40,7 +40,7 @@ public:
     enum Actor : int8_t {
         kBox = -1, kLinkAside, kLinkAhead, kHeart, kRupee, kPoe, kCucco, kBush, kOctorok, kArrow, kFairy, kKeese,  //
         kRunner, kJumper, kScorpion, kGold, kShooter, kRobot, kBroken, kBeam, kCard, kCardBack, kLetter,  //
-        kCart, kDwarf, kPrint, kActors
+        kCart, kDwarf, kPrint, kSymbol, kWing, kMothBody, kActors
     };
     // One of them with its middle there, or a box of one colour with its middle there
     struct Piece {

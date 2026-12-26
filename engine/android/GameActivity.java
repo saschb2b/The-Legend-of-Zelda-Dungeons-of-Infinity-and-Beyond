@@ -2,12 +2,14 @@ package io.github.saschb2b.beyond;
 
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.DisplayCutout;
 import android.view.WindowInsets;
+import java.util.Collections;
 import org.libsdl.app.SDLActivity;
 
 /** The only activity of the app: SDL's, with what the program asks the phone for. Everything that is public here is called from C++. */
@@ -30,6 +32,17 @@ public final class GameActivity extends SDLActivity {
      */
     @Override public void setOrientationBis(int width, int height, boolean resizable, String hint) {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+    }
+
+    /**
+     * A thumb that comes down at an edge and slides inwards is a gesture of the system: its bars come over the game, and the next one means "back". While
+     * they are away, a game may keep the edges for itself. A swipe from the lower edge still belongs to the system.
+     */
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Build.VERSION.SDK_INT < 29 || mLayout == null) return;
+        mLayout.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+            view.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top))));
     }
 
     /** How many pixels of each edge a notch or round corners cover: left, top, right, bottom. */

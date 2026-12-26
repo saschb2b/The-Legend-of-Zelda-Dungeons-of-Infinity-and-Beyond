@@ -211,6 +211,7 @@ bool Play::work_on_shaders() {
 void Play::keep_shaders() {
     const double waited = engine_->hd_view.shaders().waited(), before = std::exchange(waited_, waited);
     const Graphics::Prepared count = drawing_.graphics.count_prepared();
+    if (keeping_ == Graphics::Keeping::kHere && !drawing_.graphics.keeps_programs()) keeping_ = Graphics::Keeping::kBySystem;
     const char* const who = keeping_ == Graphics::Keeping::kHere ? "" : keeping_ == Graphics::Keeping::kBySystem ? " (the system keeps them itself)" : " (nobody keeps any here)";
     log_line("Shaders: %d of %d were kept from the last start%s, %.1f seconds of waiting", count.kept, count.all, who, waited - before);
     const std::vector<uint8_t>* const programs = drawing_.graphics.programs_to_keep();
@@ -257,6 +258,7 @@ bool Play::draw(const ShownPart& part) {
     Workshop& workshop = engine_->hd_view.workshop();
     drawing_.graphics.resume();
     drawing_.graphics.forget_rest();
+    if (seen_) drawing_.graphics.begin_picture(*seen_);
     drawing_.graphics.set_window_framebuffer(canvas_);
     drawn_on_ = canvas_;
     // Only our own views draw light that is brighter than white. The flat picture has none.
@@ -286,6 +288,10 @@ bool Play::draw(const ShownPart& part) {
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
     drawing_.graphics.suspend();
+    if (drawing_.graphics.has_missed() && program_->options.saves_pictures() && !ended()) {
+        log_line("beyond: a picture needs an earlier one that was left out. It takes --every-picture");
+        engine_->world.end(kNeedsEveryPicture);
+    }
     // The game must not notice. In the benchmark it has to be the same on every device, however many pictures that shows.
     if (waits_ || !engine_->passage.takes_steps() || engine_->about.journey.is_on) engine_->random = random;
     program_->spent.add(TimeSpent::kDrawing, "rooms", workshop.last_portion());
@@ -293,6 +299,12 @@ bool Play::draw(const ShownPart& part) {
     note_works(TimeSpent::kDrawing);
     workshop.pass(std::exchange(busy_, 0) + Clock::now() - begin);
     return true;
+}
+
+void Play::draw_last() {
+    drawing_.graphics.resume();
+    drawing_.graphics.draw_last();
+    drawing_.graphics.suspend();
 }
 
 bool Play::draw_again(double much) {

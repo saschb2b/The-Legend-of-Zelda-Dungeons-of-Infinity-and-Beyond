@@ -5,6 +5,7 @@
 #include <limits>
 #include <utility>
 
+#include "view/all_around.h"
 #include "view/arcade_machines.h"
 #include "view/read.h"
 #include "view/screen_light.h"
@@ -27,6 +28,8 @@ void Things::begin(int passed) {
     passed_ = passed;
     gliding_.erase(std::remove_if(gliding_.begin(), gliding_.end(), [](const Gliding& one) { return !one.seen; }), gliding_.end());
     for (Gliding& one : gliding_) one.seen = false;
+    rings_.erase(std::remove_if(rings_.begin(), rings_.end(), [](const Ring& one) { return !one.seen; }), rings_.end());
+    for (Ring& one : rings_) one.seen = false;
     for (int level = 0; level < kLevels; level++) levels_[level] = world_.layers.find(kLevelNames[level]);
     floors_[0] = world_.layers.find("ObjsFloor_Lower");
     floors_[1] = world_.layers.find("ObjsFloor_Upper");
@@ -50,8 +53,8 @@ int Things::inside_of(Instance& instance, ThingShape shape) const {
         case ThingShape::kPokerCabinet:
         case ThingShape::kTelevision: {
             const int scene = games_.of(number(known_.screen, -1));
-            // The two that one plays are painted like the turquoise one and the green one.
-            const int look = number(known_.front, scene == ArcadeScenes::kRobots ? 0 : 3);
+            // Two of those that one plays are painted like the turquoise one and the green one.
+            const int look = number(known_.front, scene == ArcadeScenes::kRobots ? 0 : scene == ArcadeScenes::kMoth ? ArcadeScenes::kMothLook : 3);
             return scene == ArcadeScenes::kNone ? -1 : scene | std::clamp(look, 0, ArcadeScenes::kLooks - 1) << 4;
         }
         default: return -1;
@@ -104,6 +107,17 @@ double Things::glide(const Instance& instance, Slow what, double to) {
     }
     found->seen = true;
     return found->value = std::clamp(to, found->value - pace, found->value + pace);
+}
+
+int Things::raised(const Instance& ring, double picture) {
+    auto found = std::find_if(rings_.begin(), rings_.end(), [&](const Ring& one) { return one.instance == ring.id; });
+    if (found == rings_.end()) {
+        found = rings_.insert(rings_.end(), {ring.id, {}, true});
+        found->rising.begin(picture);
+    }
+    found->seen = true;
+    found->rising.go_on(picture, passed_);
+    return found->rising.raised();
 }
 
 Things::Size Things::size_of(const Instance& instance) const {
@@ -196,13 +210,13 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     // What lies on the floor belongs to its picture, unless it is on scenery. So do blocks that are sunk into it.
     const bool flat = level < 0;
     if (flat && type.placed) level = &layer == floors_[0] ? kLevelLower : &layer == floors_[1] || &layer == doors_[1] ? kLevelUpper : -1;
-    if (level < 0 || (instance.object == ring_ && read(instance, known_.picture) < 1)) return false;
+    if (level < 0 || (instance.object == ring_ && low_walls_.picture(instance) < 1)) return false;
 
     // `foot` is the row of the floor on which it stands or over which it flies, `end` the lowest row of its picture that touches it there.
     Instance& holder = *holder_of(instance);
     double foot = read(holder, known_.foot, holder.y), order = foot, end = foot, middle = type.held ? holder.x : instance.x;
     const Size size = size_of(instance);
-    if (size.height > 0 && !type.held) {
+    if ((size.height > 0 || type.hero) && !type.held) {  // The hero of the title has no sprite (NovaVista_DrawHero)
         constexpr double kMostBelow = 14;
         const double bottom = drawn_part(instance).bottom;
         // Blocks and signs are placed by their upper left corner, a few creatures by their middle.
@@ -484,28 +498,42 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
 }
 
 // It touches nothing.
-void Things::add_gear(const Stand& bearer, std::vector<Stand>& to) const {
+void Things::add_gear(const Stand& bearer, Piece piece, std::vector<Stand>& to) const {
     to.push_back(bearer);
-    to.back().type = &gear_type_;
+    to.back().type = &gear_types_[piece - kGear];
+    to.back().borne = true;
     to.back().touch.half = 0;
     to.back().wading = {};
 }
 
-// The eye goes around the head of its statue and is as far away from us as that. A post stands on the floor by itself.
-void Things::add_part(const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to) {
+// The eye goes around the head of its statue and is as far away from us as that. A post stands on the floor by itself, and a rod in the middle of its ring,
+// before that one's far side.
+void Things::add_part(Instance& instance, const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to) {
     const SpriteFacts* const facts = world_.sprites.find(sprite);
     if (!facts) return;
-    pieces_.push_back(sprite == eye_ ? form_of_eye(eye_step(x - whole.x, y - (whole.y - kEyeHigh))) : form_of_gate_post());
+    const int step = sprite == eye_ ? eye_step(x - whole.x, y - (whole.y - kEyeHigh)) : 0;
+    pieces_.push_back(sprite == eye_ ? form_of_eye(step) : sprite == rod_ ? form_of_rod(static_cast<int>(read(instance, known_.rod))) : form_of_gate_post());
     Stand part = whole;
     part.form = &pieces_.back();
     part.left = x - facts->origin_x;
     part.top = y - facts->origin_y;
     part.middle = part.left + facts->width / 2.0;
-    if (sprite != eye_) {
+    if (sprite == eye_ && AllAround::is_on()) {
+        const Vector corner = eye_corner(step);
+        part.spot.aside += whole.left + corner.x - part.left;
+        part.spot.y += corner.y;
+        part.spot.z += corner.z;
+        part.spot.foot = part.top + facts->height;
+    } else if (sprite == eye_) {
+        part.spot.aside += (x - whole.x) * (kEyeOut / kEyeWide - 1);
+    } else {
         const double foot = part.top + facts->height;
         part.spot.y += foot - whole.spot.foot;
-        part.spot.foot = part.spot.order = foot;
-        part.casts = rooms_.has_floor(part.middle, foot);
+        part.spot.foot = foot;
+        if (sprite == post_) {
+            part.spot.order = foot;
+            part.casts = rooms_.has_floor(part.middle, foot);
+        }
     }
     part.touch = {part.middle, part.spot.foot, 0, 0};
     to.push_back(part);
@@ -528,26 +556,10 @@ void Things::add_link(const Stand& chain, int sprite, double x, double y, double
     to.push_back(link);
 }
 
-// A ring of blocks that rise and sink is one object. Calls `part` with the place of each of its corners and sides, and how wide and deep they are.
-template <typename Part>
-void Things::each_part_of_ring(Instance& ring, Part&& part) const {
-    constexpr int kSide = 16;
-    const double sides[2] = {read(ring, known_.x1), read(ring, known_.x2) - kSide + 1}, ends[2] = {read(ring, known_.y1), read(ring, known_.y2) - kSide + 1};
-    for (int i = 0; i < 4; i++) {
-        if (read(ring, known_.corners[i]) > 0.5) part(sides[i % 2], ends[i / 2], kSide, kSide);
-    }
-    for (int i = 0; i < 4; i++) {
-        if (read(ring, known_.segments[i]) <= 0.5) continue;
-        const double start = read(ring, known_.starts[i]), length = read(ring, known_.lengths[i]);
-        if (i < 2) part(sides[i], start, kSide, length);
-        else part(start, ends[i - 2], length, kSide);
-    }
-}
-
 std::vector<Rectangle> Things::sunk_parts(Instance& instance) const {
     std::vector<Rectangle> parts;
-    if (instance.object != ring_ || read(instance, known_.picture) >= 1) return parts;
-    each_part_of_ring(instance, [&](double x, double y, double wide, double deep) {
+    if (instance.object != ring_ || low_walls_.picture(instance) >= 1) return parts;
+    low_walls_.each(instance, [&](double x, double y, double wide, double deep) {
         parts.push_back({static_cast<float>(x), static_cast<float>(y), static_cast<float>(x + wide), static_cast<float>(y + deep)});
     });
     return parts;
@@ -555,21 +567,21 @@ std::vector<Rectangle> Things::sunk_parts(Instance& instance) const {
 
 // Its corners and sides stand in front of and behind other things.
 void Things::add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to) {
-    constexpr int kPiece = 16, kShortest = 24, kFoot = 7;
-    const int raised = static_cast<int>(std::clamp(read(instance, known_.picture), 1.0, 4.0));
-    each_part_of_ring(instance, [&](double x, double y, double wide, double tall) {
+    constexpr int kPiece = 16, kShortest = 24, kFoot = SwitchWall::kFoot;
+    const int high = raised(instance, low_walls_.picture(instance));
+    low_walls_.each(instance, [&](double x, double y, double wide, double tall) {
         if (wide < 6 || wide > 255) return;
         const int rows = static_cast<int>(tall) - kFoot;
         for (int from = 0; from < rows;) {
             const int deep = rows - from < kShortest ? rows - from : kPiece;  // no short rest
-            pieces_.push_back(form_of_ring(static_cast<int>(wide), deep, from == 0, from + deep == rows, raised));
+            pieces_.push_back(form_of_ring(static_cast<int>(wide), deep, from == 0, from + deep == rows, high));
             Stand piece = ring;
             piece.form = &pieces_.back();
             piece.left = x;
             piece.top = y + from;
             piece.middle = x + wide / 2;
             const double end = piece.top + piece.form->height;
-            piece.spot = {end, ring.spot.z, end, piece.top + deep + 4};
+            piece.spot = {end, ring.spot.z, end, piece.top + deep + SwitchWall::kJoint};
             piece.touch = {piece.middle, end, wide / 2, 0};
             to.push_back(piece);
             from += deep;

@@ -13,7 +13,8 @@ namespace beyond {
 namespace {
 
 enum { kAppears = 40, kDoorLight = 1000 };  // see Stage::add. The last one has so many names more
-constexpr Colour kFire{1.00f, 0.66f, 0.34f}, kGrey{0.44f, 0.50f, 0.62f}, kDay{1.00f, 0.80f, 0.48f}, kDust{0.74f, 0.70f, 0.66f}, kGold{1.00f, 0.80f, 0.42f};
+constexpr Colour kFire{1.00f, 0.66f, 0.34f}, kGrey{0.44f, 0.50f, 0.62f}, kDay{1.00f, 0.80f, 0.48f}, kPale{1.00f, 0.95f, 0.85f};
+constexpr Colour kDust{0.74f, 0.70f, 0.66f}, kGold{1.00f, 0.80f, 0.42f}, kBrass{0.92f, 0.68f, 0.24f}, kIron{0.36f, 0.35f, 0.42f};  // the last two of a lock
 constexpr float kFirst = 5.5f, kLast = 26.5f, kFoot = Door::kDeep, kLintel = 6;  // of its drawing: the opening
 
 bool is_shut(Door::Status status) { return status == Door::kClosed || status == Door::kLocked || status == Door::kSecret; }
@@ -21,34 +22,37 @@ bool is_shut(Door::Status status) { return status == Door::kClosed || status == 
 }  // namespace
 
 void Staging::watch_doors() {
-    constexpr int kLongAgo = 100000, kLands = 8, kMost = 3;  // pictures that a leaf still falls after the game's is down, and lights at a time
+    constexpr int kLongAgo = 100000, kMost = 3;  // pictures, and lights at a time
     for (Way& way : ways_) way.seen = false;
     const int comes_through = static_cast<int>(read(find(kLink), "GoingThruClosedDoorID", kNoone));
+    const bool in_house = read(find(kLink), "House_Inside") > 0.5;
     landed_++;
     int lights = 0;
     for (const Door& door : rooms_.doors()) {
         auto found = std::find_if(ways_.begin(), ways_.end(), [&](const Way& way) { return way.door == door.id; });
-        if (found == ways_.end()) found = ways_.insert(ways_.end(), Way{door.id, door.status, Way::kRests, kLongAgo});
+        if (found == ways_.end()) found = ways_.insert(ways_.end(), Way{door.id, door.status, DoorMotion(door.status), Way::kRests, kLongAgo});
         Way& way = *found;
         way.seen = true;
         way.age++;
+        way.motion.go(door.status, 1);
         if (way.status != door.status) turn(way, door);
         // He comes in with the light behind him, which the door then takes away.
         const bool lets_in = door.id == comes_through && door.status == Door::kOpen, is_found = way.goes == Way::kIsFound;
         const bool is_day = leads_out(door), opens = way.goes == Way::kOpens && way.age < 95, shines = !door.secret && (is_day || lets_in || opens || (is_found && way.age >= 40 && way.age < 330));
         way.shines.go(shines, is_found ? 70 : 20, way.goes == Way::kFalls ? 8 : 130);
-        const bool lands = way.goes == Way::kFalls && door.status == Door::kClosed && way.age == kLands;
+        const bool lands = way.motion.has_landed() && door.status == Door::kClosed, drops = way.motion.has_dropped();
         WallFrame frame;
-        if ((!lands && way.shines.part <= 0) || !rooms_.find_frame(door, frame)) continue;
+        if ((!lands && !drops && way.shines.part <= 0) || !rooms_.find_frame(door, frame)) continue;
         if (lands) {
             landed_ = 0;
             add_dust(frame, 16, 1);
             add_crumbs(frame, 7);
         }
+        if (drops) break_lock(frame);
         if (way.shines.part <= 0 || lights++ >= kMost) continue;
         const float time = static_cast<float>(time_ % 100000), flicker = door.lit ? 1 + 0.04f * std::sin(time * 0.11f) + 0.03f * std::sin(time * 0.23f + 2) : 1;
-        // The day comes in further than a fire.
-        if (is_day) shine_through(door, frame, kDay * (0.70f * way.shines.soft()), 104);
+        // The day comes in further than a fire. On the rock of a cave it is pale and no brighter than the hero's own lamp, or it would glow like one.
+        if (is_day) shine_through(door, frame, (in_house ? kDay * 0.70f : kPale * 0.20f) * way.shines.soft(), 104);
         else shine_through(door, frame, (door.lit ? kFire * 0.70f : kGrey) * (flicker * way.shines.soft()), 72);
     }
     ways_.erase(std::remove_if(ways_.begin(), ways_.end(), [](const Way& way) { return !way.seen; }), ways_.end());
@@ -116,11 +120,11 @@ void Staging::let_in(const Place& room, const Colour& light, float far) {
     }
 }
 
-// Dust that a door presses out below it, or that comes down with it.
-void Staging::add_dust(const WallFrame& frame, int count, float much) {
+// Dust that a door presses out below it, or that comes down with it, over such a part of its width.
+void Staging::add_dust(const WallFrame& frame, int count, float much, float wide) {
     const WallFrame::Place out = frame.way(0, 0, 1), along = frame.way(1, 0, 0);
     for (int i = 0; i < count; i++) {
-        const float place = (static_cast<float>(i) + sparks_.chance()) / static_cast<float>(count), aside = place * 2 - 1;
+        const float aside = ((static_cast<float>(i) + sparks_.chance()) / static_cast<float>(count) * 2 - 1) * wide, place = (aside + 1) / 2;
         const WallFrame::Place at = frame.at(kFirst + (kLast - kFirst) * place, kFoot, sparks_.between(0.5f, 3));
         const float fast = sparks_.between(0.4f, 1.3f) * much, beside = aside * 0.6f * much;
         Particle puff;
@@ -172,7 +176,39 @@ void Staging::add_crumbs(const WallFrame& frame, int count) {
     }
 }
 
-// The key turns, and the lock is no more.
+// The lock hits the floor, and what is left of it lies in its dust for a moment.
+void Staging::break_lock(const WallFrame& frame) {
+    constexpr int kChips = 8;
+    const WallFrame::Place out = frame.way(0, 0, 1), along = frame.way(1, 0, 0);
+    add_dust(frame, 9, 0.8f, 0.6f);
+    for (int i = 0; i < kChips; i++) {
+        const bool gold = i % 2 == 0;
+        const float aside = sparks_.between(-1, 1), beside = aside * 0.55f, away = sparks_.between(0.15f, 0.6f);
+        const WallFrame::Place at = frame.at((kFirst + kLast) / 2 + aside * 4, kFoot - 2, sparks_.between(2, 4));
+        Particle chip;
+        chip.shape = Particle::kStone;
+        chip.seed = static_cast<uint8_t>(sparks_.chance() * 63);
+        chip.x = static_cast<float>(at.x);
+        chip.y = static_cast<float>(at.y);
+        chip.z = static_cast<float>(at.z);
+        chip.depth.low = frame.at(0, kFoot, 0).z < -10;
+        chip.across = static_cast<float>(out.x) * away + static_cast<float>(along.x) * beside;
+        chip.down = static_cast<float>(out.y) * away + static_cast<float>(along.y) * beside;
+        chip.up = sparks_.between(0.4f, 1.1f);
+        chip.weight = 0.13f;
+        chip.bounce = 0.35f;
+        chip.size = sparks_.between(0.7f, gold ? 1.3f : 1.7f);
+        chip.turn = sparks_.between(0, 6);
+        chip.spin = sparks_.between(-0.3f, 0.3f);
+        chip.life = static_cast<int>(sparks_.between(40, 80));
+        chip.fades = 0.3f;
+        chip.shades = 0.3f;
+        chip.colour = chip.last = (gold ? kBrass : kIron) * sparks_.between(0.75f, 1.05f);
+        sparks_.add(chip, 0.8f);
+    }
+}
+
+// The key turns.
 void Staging::unlock(const WallFrame& frame) {
     const WallFrame::Place lock = frame.at((kFirst + kLast) / 2, 15, 3), out = frame.way(0, 0, 1);
     Particle glint;
@@ -228,7 +264,6 @@ void Staging::watch_hidden() {
             if (!thing.visible) now.push_back(thing.id);
             else if (std::find(before.begin(), before.end(), thing.id) != before.end()) {
                 shown_ = {thing.id, 0, one.wide, {static_cast<float>(thing.x) + one.across, static_cast<float>(thing.y) + one.down, place_of(thing).z}};
-                appear();
             }
         });
     }
@@ -236,59 +271,50 @@ void Staging::watch_hidden() {
     show_hidden();
 }
 
-void Staging::appear() {
+// The light it came out of is on the floor now, and presses the dust there out to all sides.
+void Staging::settle() {
+    constexpr int kPuffs = 18;
     const Place& at = shown_.at;
-    Particle ring;
-    ring.shape = Particle::kRing;
-    ring.light = Particle::kShines;
-    ring.x = at.x;
-    ring.y = at.y - 5;
-    ring.z = at.z + 0.5f;
-    ring.depth.low = at.z < -10;
-    ring.size = shown_.wide * 0.8f;
-    ring.grows = 0.42f;
-    ring.life = 44;
-    ring.fades = 0.8f;
-    ring.colour = ring.last = kGold;
-    ring.strength = 0.7f;
-    sparks_.add(ring);
-    constexpr int kPuffs = 12;
     for (int i = 0; i < kPuffs; i++) {
-        const float turn = 6.2832f * (static_cast<float>(i) + sparks_.chance()) / kPuffs;
+        const float turn = 6.2832f * (static_cast<float>(i) + sparks_.chance()) / kPuffs, fast = sparks_.between(0.45f, 1.15f);
         Particle puff;
         puff.shape = Particle::kPuff;
         puff.seed = static_cast<uint8_t>(sparks_.chance() * 63);
-        puff.depth.low = ring.depth.low;
-        puff.x = at.x + std::cos(turn) * shown_.wide * 0.9f;
+        puff.depth.low = at.z < -10;
+        puff.x = at.x + std::cos(turn) * shown_.wide;
         puff.y = at.y - 5 + std::sin(turn) * 6;
-        puff.z = at.z + 1.5f;
-        puff.across = std::cos(turn) * sparks_.between(0.4f, 0.8f);
-        puff.down = std::sin(turn) * sparks_.between(0.3f, 0.6f);
+        puff.z = at.z + sparks_.between(1, 2.5f);
+        puff.across = std::cos(turn) * fast;
+        puff.down = std::sin(turn) * fast * 0.8f;
         puff.up = sparks_.between(0.03f, 0.12f);
         puff.drag = 0.07f;
-        puff.size = sparks_.between(1.8f, 3.2f);
+        puff.size = sparks_.between(2.2f, 4);
         puff.grows = 0.03f;
-        puff.life = static_cast<int>(sparks_.between(30, 62));
+        puff.life = static_cast<int>(sparks_.between(32, 66));
         puff.opens = 3;
         puff.fades = 0.85f;
-        puff.strength = 0.36f;
+        puff.strength = 0.42f;
         puff.colour = puff.last = kDust;
-        sparks_.add(puff, 0.7f);
+        sparks_.add(puff, 0.9f);
     }
 }
 
-// Light goes up from it, and in that what it has whirled up.
+// It stands there in its full size at once, but it is all light. That sinks to its foot and leaves wood and iron. Light goes up from it, and in that what it
+// has whirled up.
 void Staging::show_hidden() {
     constexpr float kLasts = 130;
+    constexpr int kSinks = 20;
     if (!shown_.instance) return;
     const float age = static_cast<float>(++shown_.age), strong = softly(part_of(age, 0, 9)) * (1 - softly(part_of(age, 24, kLasts)));
+    if (shown_.age <= kSinks) stage_.comes = {shown_.instance, softly(part_of(age, 1, static_cast<float>(kSinks + 1)))};
+    if (shown_.age == kSinks) settle();
     if (age >= kLasts) {
         shown_ = {};
         return;
     }
     const Place& at = shown_.at;
     stage_.add(kAppears, {at.x, at.y + 5, at.z}, 22, 88, kGold * (1.2f * strong), 0.16f, Stage::kShadesOfThings);
-    shine_behind(world_.find(shown_.instance), {Glow::kRise, {at.x, at.y + 3, at.z}, shown_.wide * 2.2f, 74, kGold * (0.45f * strong)});
+    shine_behind(world_.find(shown_.instance), {Glow::kRise, {at.x, at.y - 5, at.z}, shown_.wide * 2.2f, 74, kGold * (0.45f * strong)});
     stage_.glows.push_back({Glow::kPool, {at.x, at.y - 5, at.z}, shown_.wide * 2.6f, 1, kGold * (0.25f * strong)});
     if (age > 56) return;
     Particle mote;

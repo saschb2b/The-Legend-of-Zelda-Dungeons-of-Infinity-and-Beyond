@@ -9,6 +9,16 @@ namespace beyond {
 // wear are this view's. So some of it is built on the drawing itself. That stands on its lowest row, leans back until it faces the viewer, and
 // x and y are its pixels there while z comes out of it. From here a body has just the shape that was drawn.
 Modeller as_drawn(const Modeller& to);
+// The same for a figure. An eye that goes around it (AllAround) would see that it leans back like a deck chair, so for that it stands upright, on this line of
+// the floor, and the first row of its drawing is so high.
+Modeller as_statue(const Modeller& to, double stands = 19, double high = 32);
+// The back of a chair, which has a seat before it, and how far such a panel goes back: below one that leans it has to fill the room, but one that stands is thin.
+constexpr double kPanelStands = 15, kPanelHigh = 29.6;
+double panel_back();
+// The other side of what is built like a drawing, for the same eye: x goes to the left there, y down as before, and z out of its back.
+Modeller other_side(const Modeller& of);
+// What fills the room below a figure that leans back. One that stands has a back instead (models_backs.h).
+void add_under(Modeller& to, const Modeller::Level& foot, const Modeller::Level& top, double round, const Modeller::Paint& paint);
 // For what lies level at a height: on which line of the floor it is seen where the drawing has a row.
 double drawn_line(double row, double height);
 // A line that is carved into a flat top at this height: dark, and light where its near edge catches the lamp

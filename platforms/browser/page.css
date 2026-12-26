@@ -8,16 +8,17 @@ body,h1,p,pre{margin:0}
 [hidden]{display:none!important}
 body{overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
-/* The lower edge of the picture stays. Its gate is at 78 hundredths of its width, and the page has it to the right of the text. */
+/* The lower edge of the picture stays. It is 2.2 times as wide as high, with the gate in its middle (tools/title_pictures.py), and the page has that to the
+   right of the text. */
 main{
   --gate:72vw;position:fixed;inset:0;height:100dvh;text-align:center;text-shadow:0 1px 3px #000,0 0 12px #000a;
   background:radial-gradient(62vw 74dvh at 29vw 60dvh,#07060ec7 30%,#07060e00),
-    url(scene.png?@@HASH@@) min(0px,max(100vw - 240.3dvh,var(--gate) - 187.4dvh)) bottom/cover #07131c
+    url(scene.png?@@HASH@@) min(0px,max(100vw - 220.2dvh,var(--gate) - 113dvh)) bottom/cover #07131c
 }
 h1{position:absolute;left:29%;top:40%;width:min(80dvh,47vw);transform:translate(-50%,-50%)}
 h1 img{display:block;width:100%;height:auto}
 #go{position:absolute;left:29%;top:66%;width:min(50%,40em);transform:translateX(-50%);display:grid;justify-items:center;gap:.75em}
-#status{color:#f4eee0;min-height:1.4em}
+#status{color:#f4eee0;min-height:1.4em;text-wrap:balance}
 #bar{width:min(53dvh,31vw);height:max(5px,1.4dvh);padding:max(1px,.3dvh);border-radius:1px;background:#0b0911c7;box-shadow:0 0 0 1px #d9c7e68c}
 #bar i{display:block;height:100%;width:calc(100% * var(--part));background:linear-gradient(#ffe39a,#f8d060)}
 button{font:inherit;cursor:pointer;touch-action:manipulation}
@@ -39,17 +40,16 @@ footer{
 }
 footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d06088}
 
-/* Too narrow for the text beside the gate: the name above it, the rest below */
+/* Too narrow for the text beside the gate: the name above it, the rest below. On a phone there is more room above */
 @media(max-aspect-ratio:145/100){
-  main{background:linear-gradient(#07060e00 62%,#07060ed9 84%),
-    url(scene.png?@@HASH@@) min(0px,max(100vw - 240.3dvh,var(--gate) - 187.4dvh)) bottom/cover #07131c}
-  h1{left:50%;top:calc(2.4dvh + var(--top));width:min(84dvh,90vw);transform:translateX(-50%)}
+  main{--gate:50vw;background:linear-gradient(#07060e00 62%,#07060ed9 84%),
+    url(scene.png?@@HASH@@) min(0px,max(100vw - 220.2dvh,var(--gate) - 113dvh)) bottom/cover #07131c}
+  h1{left:50%;top:calc(2.4dvh + var(--top));width:min(68dvh,90vw);transform:translateX(-50%)}
   #go{left:50%;top:auto;bottom:calc(8dvh + var(--bottom));width:92%}
   #bar{width:60vw;height:max(5px,.9dvh)}
   footer{left:4%;width:92%}
 }
-@media(max-aspect-ratio:1/1){
-  main{--gate:50vw}
+@media(max-aspect-ratio:2/3){
   h1{top:calc(8dvh + var(--top))}
 }
 @media(pointer:coarse),(max-height:430px){#keys{display:none}}
@@ -66,8 +66,9 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
 .playing.opening main{opacity:1;visibility:visible;transition:none}
 .opening footer,.opening :is(#keys,#home){visibility:hidden}
 
-/* For the full screen. The program's own buttons leave this place free: below R, or between PAUSE and BAG if the screen is upright. That is
-   a little to the right of the middle, because PAUSE is the longer word (system/touch_controls.cpp). */
+/* For the full screen. The program's own buttons leave this place free, however large a player has them: below R at its largest (150 %), or
+   between PAUSE and BAG if the screen is upright. That is a little to the right of the middle, because PAUSE is the longer word
+   (system/touch_places.cpp). */
 #screen{
   position:fixed;z-index:2;right:max(clamp(10px,2.4vw,40px),var(--right));top:max(2.5dvh,var(--top));width:42px;height:42px;
   padding:0;border:1px solid #fff0bd9e;border-radius:12px;background:linear-gradient(#1b3642e8,#071722df);opacity:.48;transition:opacity .16s
@@ -80,7 +81,7 @@ body:not(.playing) #screen,.opening #screen{display:none}
 #screen[aria-pressed=true]::before{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda92' stroke-width='2.5'%3E%3Cpath d='M0 7H7V0 M13 0V7H20 M20 13H13V20 M7 20V13H0'/%3E%3C/svg%3E")
 }
-@media(any-pointer:coarse){#screen{margin-top:calc(clamp(40px,.75*min(14.5dvh,7.5vw),52px) + 10px)}}
+@media(any-pointer:coarse){#screen{margin-top:calc(1.5*clamp(40px,.75*min(14.5dvh,7.5vw),52px) + 8px)}}
 @media(any-pointer:coarse) and (max-aspect-ratio:1/1){#screen{inset:auto auto max(2.5dvh,var(--bottom)) calc(50% - 16px);margin:0}}
 /* A browser with its bars leaves less room below them. */
 @media(any-pointer:coarse) and (min-aspect-ratio:1/2) and (max-aspect-ratio:1/1){#screen{bottom:max(5px,var(--bottom))}}

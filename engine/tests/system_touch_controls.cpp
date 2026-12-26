@@ -417,6 +417,7 @@ Look look_at(Controls& touch, double time, int control) {
 void check_looks() {
     const auto close = [](float a, float b) { return std::fabs(a - b) < 0.002f; };
     Rig rig;
+    rig.touch.set_use(Controls::kPage);
     for (const Controls::Piece& piece : rig.touch.pieces(0)) check(piece.opacity == 0.48f, "the field shows through at rest");
     // The picture has the button 1.65 times as large as with a key of 72.
     const Look rest = look_at(rig.touch, 0, Controls::kA);
@@ -514,6 +515,7 @@ void check_aside() {
     Rig rig;
     constexpr uint32_t kBit = kBits[Controls::kStart];
     const auto see = [&](double time, bool aside, int control = Controls::kStart) {
+        rig.touch.set_use(Controls::kPage);
         if (aside) rig.touch.set_aside(Controls::kStart);
         float opacity = 0;
         for (const Controls::Piece& piece : rig.touch.pieces(time)) {
@@ -580,6 +582,7 @@ void check_aside() {
 void check_faint() {
     Rig rig;
     const auto see = [&](double time, bool faint, int control = Controls::kStart) {
+        rig.touch.set_use(Controls::kPage);
         if (faint) rig.touch.set_faint(Controls::kStart);
         float opacity = 0;
         for (const Controls::Piece& piece : rig.touch.pieces(time)) {
@@ -604,6 +607,24 @@ void check_faint() {
     check(see(3.5, false) == 0.48f, "but a moment later");
 }
 
+// The first rooms of the program say nothing, and the title after them has no use for any of them. So they stay away until somebody says something.
+void check_first_pictures() {
+    Rig rig;
+    for (int i = 0; i < 20; i++) {
+        check(rig.touch.pieces(i / 60.0).empty(), "nobody knows yet whether they are needed");
+        check(rig.touch.pieces((i + 0.5) / 60.0, false).empty(), "also in the pictures between the steps");
+    }
+    for (int i = 0; i < Controls::kControls; i++) rig.touch.set_aside(static_cast<Controls::Control>(i));
+    check(rig.touch.pieces(1).empty(), "and nobody has seen those that are not");
+    rig.touch.hide();
+    rig.touch.show();
+    check(!rig.touch.pieces(2).empty(), "later they are there without a word");
+    Rig other;
+    other.touch.set_use(Controls::kPlay);
+    check(!other.touch.pieces(0).empty(), "who says what it is has them at once");
+    check(other.down(1, Controls::kA) && other.touch.take().now == kBits[Controls::kA], "and they work");
+}
+
 // The parts of a button with a word have to fit together without a gap, and none may lie on another, because they are not opaque.
 void check_parts() {
     const TouchScreen screens[] = {
@@ -616,6 +637,7 @@ void check_parts() {
         Controls touch;
         touch.show();
         touch.set_screen(screen);
+        touch.set_use(Controls::kPage);
         const std::vector<Controls::Piece>& pieces = touch.pieces(0);
         for (int control = 0; control < Controls::kControls; control++) {
             const Controls::Shape& shape = touch.shape(static_cast<Controls::Control>(control));
@@ -755,6 +777,7 @@ int main() {
     check_looks();
     check_aside();
     check_faint();
+    check_first_pictures();
     check_parts();
     check_random_fingers(1000000);
     return result();

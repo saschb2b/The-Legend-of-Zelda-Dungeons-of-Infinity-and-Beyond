@@ -48,6 +48,9 @@ void flood(const GroundPlace& here, const Style& style, GroundTexel& texel) {
     texel.metal *= 1 - much;
 }
 
+// How far a place stands out or lies deep that is so bright in the drawing. Feet and time take it away.
+float left_of(float mark, float worn, const GroundPlace& here) { return (mark * 2 - 1) * (0.5f + 0.5f * worn) * (1 - 0.45f * here.walked); }
+
 // Marble: light clouds lie slantwise in each slab, another way in each. Thin veins would look like cracks.
 float cloud_at(const Slab& slab, float across, float down, float wide, float rough) {
     const float lean = slab.grit_x & 1 ? 1.0f : -1.0f, own = static_cast<float>(slab.grit_y) / 256;
@@ -109,6 +112,7 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
             const float much = !slab ? 0 : style.laying.seamless ? 1 : std::clamp(0.5f + edge / (2 * kHalf), 0.0f, 1.0f), out = std::min(edge, 0.0f);
             const bool has_joints = style.sort == Style::kStones || style.sort == Style::kWood, has_earth = style.outdoors || (&style == beside_ && here.path > -4);
             if (much < 1) texel = has_earth ? shade_earth(here, out) : style.sort == Style::kSand ? shade_sand(here) : has_joints ? shade_joint(here, out, style) : shade_path(here, style);
+            if (much < 1 && !has_earth && style.sort == Style::kPath) carve(here, style, 0.9f, texel);
             if (much > 0) texel.mix(shade_stone(here, std::max(edge, 0.0f), *slab), much);
             if (slab && style.sort == Style::kSand) {
                 // Whoever has laid a stone there keeps it free, but for its edges. The sun has bleached it, and sand has gathered around it.
@@ -213,8 +217,7 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     }
     if (tint.clouds > 0) colour = mixed(colour, mixed(colour, 0xa9a4ac, 0.6f), tint.clouds * cloud_at(slab, across, down, wide, rough));
     if (shape.carved != 0) {
-        // Feet and time take it away.
-        const float much = (mark * 2 - 1) * (0.5f + 0.5f * slab.worn) * (1 - 0.45f * here.walked);
+        const float much = left_of(mark, slab.worn, here);
         texel.high += shape.carved * much;
         bright *= 1 + tint.line * much;
     }
@@ -271,6 +274,14 @@ GroundTexel GroundLooks::shade_joint(const GroundPlace& here, float edge, const 
     texel.cover(mixed(0x96260e, 0xe2622a, hot * crust), std::min(1.6f * hot, 1.0f) * crust);
     texel.glow = 0.8f * hot * crust;
     return texel;
+}
+
+// What the drawing shows in earth without a joint: low stones that look out of it
+void GroundLooks::carve(const GroundPlace& here, const Style& style, float worn, GroundTexel& texel) const {
+    if (style.shape.carved == 0) return;
+    const float much = left_of(mark_at(here), worn, here);
+    texel.high += style.shape.carved * much;
+    texel.darken(1 + style.tint.line * much);
 }
 
 // Outdoors: that of a garden, a path that people and wheels have trodden into it, and what lies between the stones of a pavement. Their edges are

@@ -116,8 +116,9 @@ std::vector<Door> KeptFloor::holes() const {
     return {door};
 }
 
-void KeptFloor::put_hero(double x, double y) {
+void KeptFloor::put_hero(double x, double y, const Value& light) {
     if (!hero_) return;
+    hero_->set("LanternPlace", light);
     hero_->x = static_cast<float>(x);
     hero_->y = static_cast<float>(y);
 }

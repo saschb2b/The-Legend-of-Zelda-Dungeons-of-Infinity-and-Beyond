@@ -178,18 +178,14 @@ constexpr struct {
 Things::Known::Known(Names& names)
     : foot(names.number("y_base")), width(names.number("W")), height(names.number("H")), floor(names.number("FloorLevel")),
       state(names.number("State")), colour(names.number("Color")), lit(names.number("Lit")), lighting(names.number("Lighting")),
-      picture(names.number("ImgIndex")), which(names.number("Index")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
+      which(names.number("Index")), shows_price(names.number("ShowPrice")), price(names.number("Price")), player(names.number("Player")),
       player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")), load(names.number("RockIndex")),
-      ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
+      ring(names.number("InWaterSprW")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
-      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")),
-      corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
-      segments{names.number("Segment_L"), names.number("Segment_R"), names.number("Segment_T"), names.number("Segment_B")},
-      starts{names.number("Segment_L_Y"), names.number("Segment_R_Y"), names.number("Segment_T_X"), names.number("Segment_B_X")},
-      lengths{names.number("Segment_L_H"), names.number("Segment_R_H"), names.number("Segment_T_W"), names.number("Segment_B_W")} {}
+      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")) {}
 
 Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
-    : world_(world), rooms_(rooms), known_(world.memory.names), games_(games), types_(world.game.objects.size()) {
+    : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()) {
     const Game& game = world.game;
     link_ = find_object(game, "oLink");
     camera_ = find_object(game, "oCamera");
@@ -206,11 +202,13 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     pot_ = find_object(game, "oPot");
     floor_switch_ = find_object(game, "oFloorSwitch");
     waterfall_ = find_object(game, "oWaterfall");
+    charger_ = find_object(game, "oRodCharger");
     across_[0] = find_sprite(game, "sMineCart_Left");
     across_[1] = find_sprite(game, "sMineCart_Right");
     forward_ = find_sprite(game, "sMineCart_Down");
     eye_ = find_sprite(game, "sEnemy_Beamos_Eye");
     post_ = find_sprite(game, "sFinalBossGate_Pole");
+    rod_ = find_sprite(game, "sItem_Rod");
     for (int i = 0; i < kCartTurns; i++) turns_[i] = find_sprite(game, kCartTurnSprites[i]);
     for (int i = 0; i < kPosesOfDwarf; i++) poses_[i] = find_sprite(game, kDwarfPoses[i].sprite);
     mark(kSorted, &ThingType::sorted);
@@ -257,8 +255,12 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     for (const auto& [name, height] : kInFlight) {
         each_kind_of(find_object(game, name), [high = height](ThingType& type) { type.flight = high; });
     }
-    gear_type_.armed = gear_type_.held = gear_type_.casts = true;
-    gear_type_.matter = Matter::kVarnish;
+    for (ThingType& type : gear_types_) type.held = true;
+    for (ThingType* const type : {&gear_types_[0], &gear_types_[1]}) type->armed = type->casts = true, type->matter = Matter::kVarnish;
+    gear_types_[2].lantern = true;
+    gear_types_[2].matter = Matter::kFire;
+    lantern_ = find_sprite(game, "sNovaLantern");
+    flame_ = find_sprite(game, "sNovaLantern_Light");
     for (size_t sprite = 0; sprite < game.sprites.size(); sprite++) {
         for (const std::string_view name : kGearSprites) {
             if (game.sprites[sprite].name.compare(0, name.size(), name) == 0) gear_.push_back(static_cast<int>(sprite));
@@ -289,7 +291,11 @@ void Things::mark(const char* const (&names)[kCount], bool ThingType::*what) {
     for (const char* name : names) each_kind_of(find_object(world_.game, name), [what](ThingType& type) { type.*what = true; });
 }
 
-bool Things::is_gear(const ThingType& type, int sprite) const { return type.hero && std::find(gear_.begin(), gear_.end(), sprite) != gear_.end(); }
+Things::Piece Things::gear_of(const ThingType& type, int sprite) const {
+    if (!type.hero || sprite < 0) return kItself;
+    if (sprite == lantern_ || sprite == flame_) return sprite == flame_ ? kFlame : kLantern;
+    return std::find(gear_.begin(), gear_.end(), sprite) != gear_.end() ? kGear : kItself;
+}
 
 bool Things::is_shadow(int sprite, double& half) const {
     for (int i = 0; i < kShadows; i++) {

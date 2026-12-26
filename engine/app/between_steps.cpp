@@ -58,7 +58,7 @@ bool App::show_between() {
     screen_.begin();
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
     if (!play_.draw_again(clock_.part())) return false;
-    draw_touch();
+    draw_touch(false);
     const double drawn = Clock::now();
     double ahead = 0;
     if (!clock_.goes_on()) {

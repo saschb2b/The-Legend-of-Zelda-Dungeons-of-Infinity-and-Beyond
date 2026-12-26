@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/gleams.h"
 #include "view/models.h"
@@ -42,8 +44,9 @@ void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
     // Its point does not lie over its middle.
     Vector point = lean(crystal.high);
     point.x += radius * 0.30;
-    // Nobody sees those behind. The middle one is the last, so it lies over the edges of the other two. One is in the light and one in the shade.
-    for (const int side : {-1, 1, 0}) {
+    // Only an eye that goes around it sees those behind. The middle one is the last, so it lies over the edges of the other two. One is in the light and one in the shade.
+    for (const int side : {3, 2, -2, -1, 1, 0}) {
+        if (std::abs(side) > 1 && !AllAround::is_on()) continue;
         const double from = kPi * (0.5 - side / 3.0) + kPi / 6 + crystal.turned, till = from - kPi / 3;
         const Modeller::Paint paint = painted(crystal.colour, Matter::kCrystal, side ? (side < 0 ? 0.92 : 0.34) : 0.60, 0.5);
         to.surface(1, to.is_fine() ? 2 : 1, paint, [&](double across, double below) { return around(across < 0.5 ? from : till, shoulder * (1 - below), radius * (1 - 0.14 * below)); });

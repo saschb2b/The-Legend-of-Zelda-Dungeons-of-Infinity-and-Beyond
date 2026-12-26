@@ -142,10 +142,12 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     camera_.take(shot);
 
     stands_.clear();
-    const auto hero = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
-    if (hero != stands.end()) {
+    float ahead = 4;  // His light goes before him,
+    for (const Stand& one : stands) {
+        if (!one.type->hero && !one.type->held) continue;
+        if (one.type->lantern) ahead = -6;  // or it hangs at his belt, on the side that one sees from behind
         constexpr double kFeet = 2;  // so far below his place his picture ends
-        Stand stand = *hero;
+        Stand stand = one;
         stand.level = kLevelUpper;
         stand.low = stand.tall = stand.raised = false;
         stand.inside = 0;
@@ -159,7 +161,7 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
         stands_.push_back(stand);
     }
 
-    const float next = stair_.next, beat = static_cast<float>(time % 100000), around = light_around(stair_.light);
+    const float next = stair_.next, beat = static_cast<float>(time % 100000), around = light_around(stair_.light), burns = light_on_him(stair_.light);
     Mood mood = mix(mood_of(stair_.from), mood_of(stair_.to), next);
     mood.ambient = mood.ambient * (0.34f * around);
     mood.key = {};
@@ -184,9 +186,9 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     Place from = on_stair(-7.5f, 84, 108);
     from.x *= -stair_.side;
     const std::vector<Lamp> lamps = {lamp(from, 250, above, 0),
-                                     lamp({hero_.x + stair_.side * 4, hero_.y + 6, hero_.z + 14}, 104, Colour{1.45f, 1.10f, 0.74f} * (flicker * light_on_him(stair_.light)), 0),
+                                     lamp({hero_.x + stair_.side * ahead, hero_.y + 6, hero_.z + 14}, 104, Colour{1.45f, 1.10f, 0.74f} * (flicker * burns), 0),
                                      lamp({0, -20, hero_.z - 210}, 330, below, 0)};
-    lighting_.set(mood, 0, lamps, time);
+    lighting_.set(mood, 0, lamps, time, burns);
 
     stage_.clear();
     stage_.spot.at = hero_;

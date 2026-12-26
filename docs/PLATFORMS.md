@@ -36,7 +36,7 @@ If nothing happens when you open it, your system has no FUSE. Start the file in 
 
 Open the app's file on the phone, and allow your browser or file manager to install it. If Play Protect does not know it, choose **More details > Install anyway**. [Obtainium](https://obtainium.imranr.dev/) can follow this repository for you. It leaves pre-releases out until you turn on **Include prereleases** there.
 
-The game can be held upright or across, and shows buttons on the screen until a controller is there.
+The game can be held upright or across, and shows buttons on the screen until a controller is there. **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
 ## Nintendo Switch
 

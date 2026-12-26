@@ -2,6 +2,8 @@
 #include <cmath>
 #include <vector>
 
+#include "view/all_around.h"
+#include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/furniture.h"
 #include "view/solids.h"
@@ -35,11 +37,33 @@ struct Case {
     double level(double row) const { return (row - tall * 0.171 + high() * 0.559) / 0.829; }  // on its top
 };
 
+// Its ends and its back, as deep as its top is
+void close_case(Modeller& to, const Case& size) {
+    const double back = size.back() + 0.4, high = size.high() - 1.8, left = 0.9, wide = size.wide - 2 * left, deep = size.front() - 0.4 - back;
+    const bool is_shallow = deep < 10;
+    Boarding how{deep, high, is_shallow ? 1.8 : 2.8, 2.6};
+    how.frame = upright(Box::kBrown, 0.96);
+    how.plain = upright(Box::kDark, 0.98);
+    if (high > 36) how.middle = high * 0.56;
+    for (const Side side : {Side::kEast, Side::kWest}) {
+        Modeller there = seen_from(to, side, left, back, wide, deep);
+        add_boarding(there, how);
+    }
+    how.wide = wide;
+    how.frame = upright(Box::kDark, 1.05);
+    how.plain = upright(Box::kUmber, 1.1);
+    how.board = 6;
+    Modeller behind = seen_from(to, Side::kBack, left, back, wide, deep);
+    add_boarding(behind, how);
+}
+
 // It is open in front, and dark inside.
 void begin_case(Modeller& to, const Case& size) {
-    const double front = size.front(), back = front - 8;
-    to.block({0.8, back, 0}, {size.wide - 0.8, front - 0.6, 2.4}, 0.4, wood(Box::kUmber, 0.8));
-    to.surface(1, 2, painted(Box::kUmber, Matter::kWood, 0.5, 0.8, kGrownUp), [&](double across, double below) { return Vector{1.4 + (size.wide - 2.8) * across, front - 5, (size.high() - 1) * (1 - below)}; });
+    const double front = size.front(), back = AllAround::is_on() ? size.back() + 0.6 : front - 8;
+    const double left = AllAround::is_on() ? 2 : 0.8, inner = AllAround::is_on() ? std::max(front - 5, size.back() + 3.2) : front - 5;  // before the boards of its back
+    if (AllAround::is_on()) close_case(to, size);
+    to.block({left, back, 0}, {size.wide - left, front - 0.6, 2.4}, 0.4, wood(Box::kUmber, 0.8));
+    to.surface(1, 2, painted(Box::kUmber, Matter::kWood, 0.5, 0.8, kGrownUp), [&](double across, double below) { return Vector{1.4 + (size.wide - 2.8) * across, inner, (size.high() - 1) * (1 - below)}; });
 }
 // A board with its light edge on this row. The one above it leaves little light on its top. Returns how high something stands on it.
 double add_shelf_board(Modeller& to, const Case& size, double row, bool is_pale = false) {
@@ -98,13 +122,34 @@ void add_pull(Modeller& front, const Case& size, double x, double row, double ha
     front.block({x - half, size.line(row + 1), 0.4}, {x + half, size.line(row + 2) - 0.2, 1.5}, 0.35, honey());
 }
 
-// What stands on boards. `foot` is where, and a pot is `half` as wide to each side.
-void add_pot(Modeller& to, const Vector& foot, double half, double high, const Paint& paint, bool has_ears) {
+// What stands on boards. `foot` is where, and a pot is `half` as wide to each side. A large one has a lid. Of the others whoever looks down on them
+// sees the far rim as well, and between the two how dark it is inside.
+void add_pot(Modeller& to, const Vector& foot, double half, double high, const Paint& paint, bool has_ears, bool has_lid = false) {
     add_half(to, foot, {{half * 0.6, 0}, {half * 0.96, high * 0.24}, {half, high * 0.5}, {half * 0.8, high * 0.8}, {half * 0.66, high * 0.88}, {half * 0.74, high}}, paint);
-    to.plate(oval({foot.x, foot.y}, half * 0.7, half * 0.6, to.is_fine() ? 10 : 6), {foot.x, foot.y}, foot.z + high * 0.94, foot.z + high, 0.1, painted(Box::kUmber, Matter::kGlaze, 0.6));
+    // What goes around its upper end, from its middle outwards: how far, and how much higher than the pot is
+    const auto top = [&](std::initializer_list<Dot> steps, const Paint& own) {
+        const std::vector<Dot> all(steps);
+        const int rows = static_cast<int>(all.size()) - 1;
+        to.surface(to.is_fine() ? (half > 2.2 ? 12 : 8) : 6, rows, own, [&](double across, double below) {
+            const Dot& step = all[static_cast<size_t>(std::lround(below * rows))];
+            const double angle = -2 * kPi * across;
+            return Vector{foot.x + std::cos(angle) * half * step.x, foot.y + std::sin(angle) * half * step.x * 0.9, foot.z + high + half * step.y};
+        });
+    };
+    if (has_lid) {
+        top({{0.02, 0.32}, {0.4, 0.26}, {0.7, 0.06}, {0.78, 0}}, paint);
+        top({{0.02, 0.62}, {0.2, 0.52}, {0.14, 0.3}}, paint);
+    } else {
+        Paint inside = paint;
+        inside.light *= 0.5;
+        top({{0.02, -0.1}, {0.6, -0.02}}, inside);
+        top({{0.56, 0}, {0.76, 0.02}}, paint);
+    }
     if (!has_ears) return;
     for (const double side : {-1.0, 1.0}) to.rod({{{foot.x + side * half * 0.7, foot.y + 0.4, foot.z + high * 0.86}, 0.5}, {{foot.x + side * half * 0.96, foot.y + 0.6, foot.z + high * 1.02}, 0.6}, {{foot.x + side * half * 1.04, foot.y + 0.8, foot.z + high * 0.66}, 0.45}}, paint);
 }
+// The eye looks down into a shelf, and the next board would cut off what stands further in. So all of it stands close to the edge of its own.
+double at_edge(const Case& size) { return size.front() - 2.3; }
 // Of coloured glass, as pointed as a drop
 void add_drop_flask(Modeller& to, const Vector& foot, double high) {
     const Paint glass = painted(Box::kBlueGlass, Matter::kGlass, 1.15, 0.85), light = painted(Box::kPaleGlass, Matter::kGlass, 1.1, 1);
@@ -147,21 +192,21 @@ void add_books(Modeller& to, double left, double right, double front, double z, 
 void add_jar_shelf(Modeller& to, int) {
     const Case size{48, 38.6, 12, 0.8, 40};
     begin_case(to, size);
-    const double at = size.front() - 3.2;
+    const double at = at_edge(size);
     const Paint pale = painted(Box::kPaleMauve, Matter::kGlaze, 1), mauve = painted(Box::kMauve, Matter::kGlaze, 1.1);
     double z = add_shelf_board(to, size, 33);
-    for (const double x : {8.6, 16.6, 24.4, 31.6, 39.4}) add_pot(to, {x, at, z}, 2.9, 4.4, x > 15 && x < 32 ? pale : mauve, true);
+    for (const double x : {8.6, 16.6, 24.4, 31.6, 39.4}) add_pot(to, {x, at, z}, 2.8, 2.9, x > 15 && x < 32 ? pale : mauve, true);
     z = add_shelf_board(to, size, 28);
-    add_pot(to, {8, at, z}, 2, 6.2, pale, false);
-    add_pot(to, {11.8, at, z}, 1.2, 4.6, mauve, false);
-    add_pot(to, {17, at, z}, 2, 6.2, pale, false);
-    add_pot(to, {20.4, at, z}, 1.1, 4.4, mauve, false);
-    add_pot(to, {25, at, z}, 2.9, 6.4, pale, true);
-    add_pot(to, {33.4, at, z}, 2.6, 5, mauve, true);
-    add_pot(to, {40, at, z}, 2.9, 5, mauve, true);
+    add_pot(to, {8, at, z}, 2, 5.4, pale, false);
+    add_pot(to, {11.8, at, z}, 1.2, 4.4, mauve, false);
+    add_pot(to, {17, at, z}, 2, 5.4, pale, false);
+    add_pot(to, {20.4, at, z}, 1.1, 4.2, mauve, false);
+    add_pot(to, {25, at, z}, 2.8, 4.9, pale, true);
+    add_pot(to, {33.4, at, z}, 2.6, 4.2, mauve, true);
+    add_pot(to, {40, at, z}, 2.8, 4.2, mauve, true);
     z = add_shelf_board(to, size, 21, true);
-    for (const double x : {9.6, 18.8}) add_pot(to, {x, at, z}, 3.5, 9, pale, true);
-    for (const double x : {27.6, 33.8, 39.8}) add_drop_flask(to, {x, at, z}, 9.6);
+    for (const double x : {9.6, 18.8}) add_pot(to, {x, at, z}, 3.4, 4.7, pale, true, true);
+    for (const double x : {27.6, 33.8, 39.8}) add_drop_flask(to, {x, at, z}, 7.6);
     // Its foot has two panels.
     Modeller front = to.upright({0, size.front(), 0});
     for (const double left : {5.8, 26.0}) front.block({left, size.line(36), -1}, {left + 16.2, size.line(38.4), 0.3}, 0.5, wood(Box::kDark));
@@ -172,11 +217,11 @@ void add_jar_shelf(Modeller& to, int) {
 void add_jug_shelf(Modeller& to, int seed) {
     const Case size{48, 30.6, 18.2, 10.4, 32, 3};
     begin_case(to, size);
-    const double at = size.front() - 3, high = size.high();
+    const double at = at_edge(size), high = size.high();
     const Paint copper = painted(Box::kSpice, Matter::kGlaze, 1), rose = painted(Box::kRose, Matter::kGlaze, 1);
     for (const double row : {29.0, 24.0}) {
         const double z = add_shelf_board(to, size, row);
-        for (const double x : {11.6, 20.6, 27.8, 36.0}) add_pot(to, {x, at, z}, row > 25 ? 2.6 : 3, row > 25 ? 4 : 6, chance(seed, static_cast<int>(x + row), 212) < 0.5 ? copper : rose, false);
+        for (const double x : {11.6, 20.6, 27.8, 36.0}) add_pot(to, {x, at, z}, row > 25 ? 2.4 : 2.8, row > 25 ? 3.1 : 3.8, chance(seed, static_cast<int>(x + row), 212) < 0.5 ? copper : rose, false);
     }
     for (const double x : {0.8, 44.6}) to.block({x, size.front() - 4, 0}, {x + 2.6, size.front() - 0.1, high - 1}, 0.4, upright(Box::kBrown, 0.9));
     to.block({0.2, size.back(), high - 2}, {47.8, size.front() + 0.4, high}, 0.7, honey(0.96));
@@ -260,7 +305,7 @@ void add_niche(Modeller& to, int) {
     begin_case(to, size);
     const double z = add_shelf_board(to, size, 22);
     to.block({2.4, size.front() - 4.4, z}, {13.6, size.front() - 2.6, z + 3}, 0.4, wood(Box::kDark, 0.9));
-    add_ring_jug(to, {8, size.front() - 2.8, z + 0.2}, 3.2);
+    add_ring_jug(to, {8, size.front() - (AllAround::is_on() ? 2 : 2.8), z + 0.2}, 3.2);
     end_low_case(to, size, 3);
 }
 
@@ -310,6 +355,7 @@ void add_round_top(Modeller& to, const Case& size, double arch, double middle_wi
     outline.push_back({half, -low + 3});
     outline.push_back({-half, -low + 3});
     face.plate(outline, {0, -low - 1}, -1.4, 0.3, 0.3, wood(Box::kBrown, 1.04));
+    if (AllAround::is_on()) to.set({middle, back + 0.4, 0}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}).plate(outline, {0, -low - 1}, -1.4, 0.3, 0.3, wood(Box::kDark, 1.04));
     std::vector<Modeller::Knot> rim;
     for (int i = 0; i <= 12; i++) {
         const double at = -1 + i / 6.0;
@@ -412,26 +458,26 @@ void add_cabinet(Modeller& to, int) {
 void add_dishes(Modeller& to, int) {
     const Case size{24, 38.6, 12.6, 0.8, 40, 2.4};
     begin_case(to, size);
-    const double at = size.front() - 3.2;
+    const double at = at_edge(size);
     const Paint white = painted(Box::kRosy, Matter::kGlaze, 1.12), pale = painted(Box::kPaleMauve, Matter::kGlaze, 1.02), mauve = painted(Box::kMauve, Matter::kGlaze, 1.1);
     double z = add_shelf_board(to, size, 35);
-    for (const double x : {8, 16}) add_pot(to, {x, at, z}, 2.9, 5, mauve, true);
+    for (const double x : {8, 16}) add_pot(to, {x, at, z}, 2.8, 4.1, mauve, true);
     z = add_shelf_board(to, size, 28.6);
-    for (const double x : {7.0, 12.4, 17.0}) add_pot(to, {x, at, z}, x > 10 && x < 14 ? 1.4 : 1.9, x > 10 && x < 14 ? 5.4 : 7, pale, false);
+    for (const double x : {7.0, 12.4, 17.0}) add_pot(to, {x, at, z}, x > 10 && x < 14 ? 1.4 : 1.9, x > 10 && x < 14 ? 4.8 : 6.2, pale, false);
     z = add_shelf_board(to, size, 21.2, true);
-    for (const double x : {7.4, 16.6}) add_pot(to, {x, at, z}, 3.5, 9.4, white, true);
+    for (const double x : {7.4, 16.6}) add_pot(to, {x, at, z}, 3.4, 4.7, white, true, true);
     add_planks(to, size, 0.6, 23.4, {6.8, 10.6});
     for (const double x : {0.6, 21.4}) to.block({x, size.front() - 4, 0}, {x + 2, size.front() + 0.2, size.high() - 4}, 0.5, upright(Box::kBrown, 0.98));
 }
 void add_small_dishes(Modeller& to, int) {
     const Case size{24, 38.4, 20.4, 9, 40, 2.4};
     begin_case(to, size);
-    const double at = size.front() - 3.2;
+    const double at = at_edge(size);
     const Paint cream = painted(Box::kCream, Matter::kGlaze, 1.1), old = painted(Box::kSandStone, Matter::kGlaze, 0.9);
     double z = add_shelf_board(to, size, 35);
-    for (const double x : {7.6, 16.4}) add_pot(to, {x, at, z}, 2.9, 5.4, old, true);
+    for (const double x : {7.6, 16.4}) add_pot(to, {x, at, z}, 2.8, 4.4, old, true);
     z = add_shelf_board(to, size, 28.2, true);
-    for (const double x : {7.4, 16.6}) add_pot(to, {x, at, z}, 3.5, 9.4, cream, true);
+    for (const double x : {7.4, 16.6}) add_pot(to, {x, at, z}, 3.4, 4.7, cream, true, true);
     for (const double x : {0.8, 21.2}) to.block({x, size.front() - 4, 0}, {x + 2, size.front() + 0.2, size.high()}, 0.5, upright(Box::kBrown, 0.98));
     add_round_top(to, size, 4, 12);
 }
@@ -447,9 +493,10 @@ constexpr VillageBody kShelves[] = {
 void add_half(Modeller& to, const Vector& foot, std::initializer_list<Modeller::Ring> rings, const Paint& paint) {
     const std::vector<Modeller::Ring> all(rings);
     const int rows = static_cast<int>(all.size()) - 1;
-    to.surface(to.is_fine() ? 6 : 3, rows, paint, [&](double across, double below) {
+    const bool is_whole = AllAround::is_on();
+    to.surface((to.is_fine() ? 6 : 3) * (is_whole ? 2 : 1), rows, paint, [&](double across, double below) {
         const Modeller::Ring& ring = all[static_cast<size_t>(rows - std::lround(below * rows))];
-        const double angle = kPi * (1.06 - 1.12 * across);
+        const double angle = is_whole ? kPi * (1.5 - 2 * across) : kPi * (1.06 - 1.12 * across);
         return Vector{foot.x + std::cos(angle) * ring.radius, foot.y + std::sin(angle) * ring.radius * 0.9, foot.z + ring.z};
     });
 }

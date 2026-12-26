@@ -112,6 +112,7 @@ function NovaMenu_FreePieces(top, bottom) {
     var ui = global.NovaUI;
     var pieces = [[-ui.x / ui.pixels, (window_get_width() - ui.x) / ui.pixels]];
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
+        if (button <= NovaTouch.R && NovaTouch_IsAway(button)) continue; // during a message
         var place = NovaTouch_Place(button);
         var y = (place[1] - ui.y) / ui.pixels;
         if (y >= bottom || y + place[3] / ui.pixels <= top) continue;

@@ -305,6 +305,63 @@ void test_signs() {
     check(without == 0, "and all of its tubes have a colour");
 }
 
+// A curtain of roots that is cut opens from the side of the blade to the other. Its roots stay before the wall all the way down, and at the end they lie as
+// they do from then on.
+void test_falling_roots() {
+    constexpr int kWall = 8, kInside = 14;  // tiles
+    Rows rows;
+    const std::string solid(kInside + 2 * kWall, '#'), side(kWall, '#');
+    add(rows, kWall, solid);
+    add(rows, kInside, side + std::string(kInside, '.') + side);
+    add(rows, kWall, solid);
+    const CellGrid grid = read(rows);
+    const Relief relief = build_relief(grid, {}, false);
+    const WallFaceMap faces(relief);
+    int hung = 0, beside = 0, north = 0, wrong_side = 0, shut = 0;
+    double most = 0;
+    for (const Wall& wall : find_walls(grid)) {
+        for (const WallPicture& picture : kWallPictureTable) {
+            if (picture.kind != WallPicture::kCutOverDoor || picture.side != wall.side || !wall.whole) continue;
+            const double left = static_cast<double>(relief.x) + (wall.column - (wall.side == WallFrame::kEast ? 1 : 0)) * kTile;
+            const double top = static_cast<double>(relief.y) + (wall.row - (wall.side == WallFrame::kSouth ? 1 : 0)) * kTile;
+            WallFrame frame;
+            if (!picture.find_frame(*relief.walls_of(false), left, top, frame)) continue;
+            hung++;
+            const auto roots = [&](int step, bool to_right) {
+                std::vector<Corner> corners;
+                picture.add_faces(frame, 0, true, corners, {step, to_right});
+                return corners;
+            };
+            for (int step = 0; step <= RootFall::kSteps; step++) {
+                for (const Corner& corner : roots(step, false)) beside += !faces.has({static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)});
+            }
+            const std::vector<Corner> lies = roots(RootFall::kSteps, false), last = roots(RootFall::kSteps - 1, false);
+            for (size_t i = 0; i < lies.size(); i += 37) {
+                double nearest = 1000;
+                for (const Corner& other : last) nearest = std::min(nearest, std::hypot(static_cast<double>(lies[i].x - other.x), static_cast<double>(lies[i].y - other.y), static_cast<double>(lies[i].z - other.z)));
+                most = std::max(most, nearest);
+            }
+            if (wall.side != WallFrame::kNorth) continue;
+            north++;
+            // How much there is in the middle of the wall, on its left half or on the right one
+            const auto closed = [&](int step, bool to_right, bool right) {
+                int found = 0;
+                for (const Corner& corner : roots(step, to_right)) {
+                    const double z = static_cast<double>(corner.z);
+                    found += (static_cast<double>(corner.x) > frame.left() + frame.wide() / 2) == right && z < frame.at(0, 11, 0).z && z > frame.at(0, 19, 0).z;
+                }
+                return found;
+            };
+            wrong_side += closed(3, false, true) >= closed(3, false, false) || closed(3, true, false) >= closed(3, true, true);
+            shut += closed(8, false, true) + closed(8, false, false);
+        }
+    }
+    check(hung > 20 && north > 5, "curtains of roots hang on every side of a room");
+    check(beside == 0, "they stay before the wall while they fall");
+    check(wrong_side == 0 && shut == 0, "one that is cut opens from the side of the blade, and a moment later all of it is open");
+    check(most < 1, "and its roots lie at the end as they do from then on");
+}
+
 // What hangs somewhere asks for its wall once and not in every picture (view/answers.h).
 void test_answers() {
     struct Question {
@@ -338,6 +395,7 @@ void test_answers() {
 
 int main() {
     if (const char* const folder = std::getenv("ROOMS")) return test_files(folder);
+    test_falling_roots();
     test_answers();
     test_signs();
     test_room("a hall", hall('.'));

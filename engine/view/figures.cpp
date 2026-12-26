@@ -241,7 +241,9 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         put_ice(frame, stand, matter.in_ice);
         put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(stand.middle + stand.spot.aside, stand.spot.y) * kEdge);
     }
-    if (!card && shaders_.are_bright()) put(graphics_, "Shines", shines && !plain ? 1.0f : 0.0f);
+    // The flame at the player's belt burns as his light does. Turned down it is only a warm pixel.
+    const float burns = stand.type->lantern ? frame.lighting.player_burns() : 1;
+    if (!card && shaders_.are_bright()) put(graphics_, "Shines", shines && !plain && burns > 0 ? 1.0f : 0.0f);
     if (card && is_full()) {
         constexpr float kPlain = -3;
         const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
@@ -259,7 +261,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     }
     FigureLight light;
     if (plain) light.around = {own, own, own};
-    else if (shines) light.around = {1.05f, 1.05f, 1.05f};
+    else if (shines) light.around = Colour{1.05f, 1.05f, 1.05f} * (burns > 0 ? burns : 1);
     else if (stand.type->falls) light.around = frame.lighting.away_from_lamps(stand.middle, stand.spot.y) * clear;
     else light = light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade, &kept);
     if (!plain) light.around = light.around + Colour{matter.glow, matter.glow, matter.glow};

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/models.h"
@@ -179,18 +180,19 @@ Rectangle BridgeMaker::make(const Bridge& bridge) {
     return boards;
 }
 
-// The front half of a round stake and its cut end. Nobody sees more of it.
+// The front half of a round stake and its cut end. Nobody sees more of it but an eye that goes around it.
 void BridgeMaker::add_stake(double x, double y, double thick, double high) {
     const int seed_x = static_cast<int>(x), seed_y = static_cast<int>(y);
     const double own = chance(seed_x, seed_y, 173), lean = 1.1 * chance(seed_x, seed_y, 174) - 0.55, top = high + 2.4 * chance(seed_x, seed_y, 175) - 1.2;
     const double light = 0.60 + 0.24 * own;
     put(x, y, y, 0.70, [&](Modeller& to) {
         const int columns = fine_ ? 6 : 3;
+        const double first = AllAround::is_on() ? 1.5 : 1.06, wound = AllAround::is_on() ? 2 : 1.12;
         const auto around = [&](double across, double radius, double z) {
-            const double angle = kPi * (1.06 - 1.12 * across);
+            const double angle = kPi * (first - wound * across);
             return Vector{std::cos(angle) * radius + lean * z / top, std::sin(angle) * radius * 0.95, z};
         };
-        to.surface(columns, 2, painted(own < 0.6 ? Box::kOlive : Box::kBrown, Matter::kWood, light, 0.35, kGrownUp), [&](double across, double below) {
+        to.surface(AllAround::is_on() ? 2 * columns : columns, 2, painted(own < 0.6 ? Box::kOlive : Box::kBrown, Matter::kWood, light, 0.35, kGrownUp), [&](double across, double below) {
             return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - 1.1 : -5);
         });
         // Its end has weathered, and is no longer level.

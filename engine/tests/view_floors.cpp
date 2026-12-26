@@ -405,6 +405,26 @@ void test_lumps() {
     check(lines.count > 500 && lines.mean() < 0.55 * lumps.mean(), "where the rock is drawn dark there are joints: " + std::to_string(lines.mean() / lumps.mean()));
 }
 
+// The caves: red clay without a joint, in which low stones lie as they are drawn
+void test_clay() {
+    const TilePictures sheet = draw_sheet([](int, int y) { return y % kPattern < kTile ? 0x986860u : 0x583830u; });
+    Room room(20, 20);
+    room.lay(Map::kFloor, 1, 1, 18, 18, 44, 34);
+    const Painted floor = paint(room.read(false, true, sheet));
+    Light stones, clay;
+    int higher = 0;
+    for (int at = 0; at < square_of(16 * kTile); at++) {
+        const int x = 2 * kTile + at % (16 * kTile), y = 2 * kTile + at / (16 * kTile);
+        // What lies beside an edge of a stone is neither.
+        if (y % kPattern < 2 || y % kPattern >= kTile - 2) continue;
+        stones.add(floor, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f), clay.add(floor, static_cast<float>(x) + 0.5f, static_cast<float>(y + kTile) + 0.5f);
+        const auto high = [&](int row) { return floor.skin.texel(x * 3 + 1, row * 3 + 1) >> 16 & 255; };
+        higher += high(y) > high(y + kTile);
+    }
+    check(floor.plan.ground(80, 80) == Style::kClay && stones.mean() > 1.15 * clay.mean() && higher > stones.count * 9 / 10,
+          "stones look out of the clay of a cave: " + std::to_string(stones.mean() / clay.mean()));
+}
+
 // Where a roof ends over nothing one sees it from afar, but no wall has such a row of stones beside it.
 void test_verge() {
     constexpr int kEnd = 14;
@@ -485,6 +505,7 @@ int main() {
     test_slates();
     test_frames();
     test_lumps();
+    test_clay();
     test_verge();
     test_blood();
     test_dust();

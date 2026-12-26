@@ -2,14 +2,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "view/shader_tools.h"
 #include "view/stage.h"
 
 namespace beyond {
 
+void WallThings::close() {
+    meshes_.close();
+    for (const Curtain& curtain : curtains_) {
+        if (curtain.mesh) graphics_.remove_block(curtain.mesh);
+    }
+    curtains_.clear();
+}
+
 void WallThings::lay(const std::vector<Stand>& stands, const Atlas& atlas, Structure& structure) {
     hung_.clear();
+    for (Curtain& curtain : curtains_) curtain.is_seen = false;
     for (const Stand& stand : stands) {
         if (!stand.hung) continue;
         Hung hung{stand.hung, nullptr, {}};
@@ -25,8 +35,50 @@ void WallThings::lay(const std::vector<Stand>& stands, const Atlas& atlas, Struc
         graphics_.set_clip({});
         structure.leave(Atlas::kScenery, part);
         hung_.push_back(hung);
+        if (hung.picture->is_curtain()) follow(hung);
     }
+    const auto gone = std::stable_partition(curtains_.begin(), curtains_.end(), [](const Curtain& curtain) { return curtain.is_seen; });
+    std::for_each(gone, curtains_.end(), [&](const Curtain& curtain) {
+        if (curtain.mesh) graphics_.remove_block(curtain.mesh);
+    });
+    curtains_.erase(gone, curtains_.end());
     std::stable_sort(hung_.begin(), hung_.end(), [](const Hung& a, const Hung& b) { return a.frame.top() < b.frame.top(); });
+}
+
+// Whether a curtain was whole in the last picture. The blade goes around the hero from his right to his left, and only where he looks to the east from
+// his left to his right.
+void WallThings::follow(const Hung& hung) {
+    const double left = hung.frame.left(), top = hung.frame.top();
+    const bool is_cut = hung.picture->kind != WallPicture::kCurtain;
+    auto found = std::find_if(curtains_.begin(), curtains_.end(), [&](const Curtain& curtain) { return curtain.left == left && curtain.top == top; });
+    if (found == curtains_.end()) found = curtains_.insert(curtains_.end(), {left, top, is_cut, true, {}, 0, -1, 0});
+    Curtain& curtain = *found;
+    curtain.is_seen = true;
+    if (is_cut && !curtain.is_cut) curtain.fall = {0, hung.frame.side() == WallFrame::kEast};
+    else curtain.fall.step = std::min(curtain.fall.step + passed_, RootFall::kSteps);
+    curtain.is_cut = is_cut;
+}
+
+bool WallThings::draw_falling(const Frame& frame, const Hung& hung, int shape, bool fine) {
+    const double left = hung.frame.left(), top = hung.frame.top();
+    const auto found = std::find_if(curtains_.begin(), curtains_.end(), [&](const Curtain& one) { return one.left == left && one.top == top; });
+    if (found == curtains_.end() || !found->is_cut) return false;
+    Curtain& curtain = *found;
+    const int step = curtain.fall.step;
+    if (curtain.mesh && curtain.shown != step) graphics_.remove_block(std::exchange(curtain.mesh, 0));
+    if (step >= RootFall::kSteps) return false;
+    if (!curtain.mesh) {
+        std::vector<Corner> corners;
+        hung.picture->add_faces(hung.frame.moved(-left, -top), shape, fine, corners, curtain.fall);
+        curtain.faces = static_cast<uint32_t>(corners.size() / 4);
+        if (curtain.faces == 0) return true;
+        // A quad's corners go around it.
+        for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
+        curtain.mesh = graphics_.add_mesh(corners.data(), curtain.faces);
+        curtain.shown = step;
+    }
+    graphics_.draw_mesh(curtain.mesh, 0, curtain.faces, frame.flat);
+    return true;
 }
 
 bool WallThings::has(bool on_top) const {
@@ -44,6 +96,7 @@ void WallThings::draw(const Frame& frame, bool on_top) {
         const WallFrame::Place middle = hung.frame.at(16, 16, 0);
         const WallPicture* const picture = frame.stage.fire_at(middle.x, middle.y) < 0.3f ? &hung.picture->put_out() : hung.picture;
         const int shape = picture->shape_of(hung.frame, hung.room->relief.wall_kind);
+        if (picture->is_curtain() && draw_falling(frame, hung, shape, fine)) continue;
         const auto add = [&](const WallFrame& own, std::vector<Corner>& to) { picture->add_faces(own, shape, fine, to); };
         const WallMeshes::Mesh& mesh = meshes_.model(picture, shape * 2 + fine, hung.frame, add);
         graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);

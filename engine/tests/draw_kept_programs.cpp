@@ -22,6 +22,34 @@ bool has(const KeptPrograms& kept, uint64_t key, uint32_t format, const std::vec
     return found.format == format && std::vector<uint8_t>(found.code.data, found.code.data + found.code.size) == code;
 }
 
+// Whether taking back is worth its time, with seconds that nobody has to wait for.
+void check_worth(const std::vector<uint8_t>& file) {
+    KeptPrograms kept;
+    kept.open(file, "a driver");
+    check(!kept.took_back(0.1) && !kept.took_back(0.09) && !kept.took_back(0.02), "nobody asks while all of them together take no time");
+    int asked = 0;
+    for (; asked < 20 && kept.took_back(0.003); asked++) kept.compare(asked == 1 ? 0.001 : 0.1);
+    check(asked == 4 && kept.is_open(), "translating took longer three times of four, so what is kept stays");
+    const std::vector<uint8_t> stays = kept.take();
+    kept.open(stays, "a driver");
+    check(kept.find(1).code.size > 0 && !kept.took_back(5) && !kept.took_back(5), "which the next start knows");
+
+    kept.open(file, "a driver");
+    check(!kept.took_back(0.3), "the first one may take long, while the driver gets ready");
+    asked = 0;
+    for (; asked < 20 && kept.took_back(0.075); asked++) kept.compare(asked == 0 ? 0.1 : 0.002);
+    check(asked == 4 && !kept.is_open() && kept.find(1).code.size == 0, "translating was quicker three times of four, so nothing is taken back any more");
+    const std::vector<uint8_t> small = some_code(5, 1);
+    kept.add(5, 7, {small.data(), small.size()});
+    check(kept.find(5).code.size == 0 && kept.has_news(), "and nothing is kept for this driver");
+    const std::vector<uint8_t> goes = kept.take();
+    check(goes.size() < 100, "but the answer");
+    kept.open(goes, "a driver");
+    check(!kept.is_open() && kept.has_news() && kept.take() == goes, "which the next start knows and writes again");
+    kept.open(goes, "a newer driver");
+    check(kept.is_open(), "while another driver is asked anew");
+}
+
 }  // namespace
 
 int main() {
@@ -40,6 +68,7 @@ int main() {
     KeptPrograms next;
     next.open(file, "a driver");
     check(has(next, 1, 7, small) && has(next, 2, 8, large) && next.find(3).code.size == 0, "the next start finds all of it");
+    check_worth(file);
     check(next.has_news() && next.take() == file && !next.has_news(), "and writes it again, because the file is gone when it has been read");
     next.add(3, 7, {small.data(), small.size()});
     check(has(next, 2, 8, large) && has(next, 3, 7, small) && next.has_news() && next.take().size() > file.size(), "and adds to it");

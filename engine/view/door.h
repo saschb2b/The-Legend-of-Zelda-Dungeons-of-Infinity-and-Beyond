@@ -22,13 +22,22 @@ struct Door {
     int id = -1;               // the game's own number for it
     bool hole = false;         // blown into the castle's wall: it has no frame, and its picture shows all of it
 
+    // A place as one sees it who stands in the room and looks at the door: how far from the left end of its frame, and how deep in the wall
+    double aside_of(double at_x, double at_y) const { return across ? at_y - y : at_x - x; }
+    double deep_of(double at_x, double at_y) const { return across > 0 ? at_x - x : across < 0 ? x + kDeep - at_x : down > 0 ? at_y - y : y + kDeep - at_y; }
     // How deep in the way through the wall a place is. 0 if it is not in there.
     double inside(double at_x, double at_y) const {
-        const double aside = across ? at_y - y : at_x - x;
-        const double deep = across > 0 ? at_x - x : across < 0 ? x + kDeep - at_x : down > 0 ? at_y - y : y + kDeep - at_y;
+        const double aside = aside_of(at_x, at_y), deep = deep_of(at_x, at_y);
         // The next room begins 104 pixels further, or 152 where walls are six tiles deep.
         const double end = lower ? 88 : 64;
         return aside > 2 && aside < (across ? 32 : 30) && deep > 0 && deep < end ? deep : 0;
+    }
+    // Whether nothing can grow at a place: a post of its frame stands there, which reaches out of the wall, or its leaf comes down and everybody treads
+    // there who goes through it.
+    bool is_bare(double at_x, double at_y) const {
+        constexpr double kBeside = 3, kBefore = 10;
+        const double aside = aside_of(at_x, at_y), deep = deep_of(at_x, at_y);
+        return aside > -kBeside && aside < kWide + kBeside && deep > -kBefore && deep < 2 * kDeep;
     }
 
     // Whether they are the same way through the same wall.

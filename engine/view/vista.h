@@ -84,9 +84,10 @@ public:
 
     // Whether the wall is open already, as in a game that goes on.
     void open_wall(bool is_open);
-    // Between these two the hero is drawn as in a flat picture, where the game has him at this place.
+    // Between these two the hero is drawn as in a flat picture, where the game has him at this place, with his light there (Lighting::hang_on_player).
     void begin_hero();
-    void end_hero(double x, double y);
+    void end_hero(double x, double y, const Value& light);
+    float lantern() const { return lighting_.lantern(); }  // how large the flame in his lantern is, from 0 to 1
 
     // Draws the scene on its canvas. Not while a surface is being drawn that is shown in this picture.
     void draw(const View& view);
@@ -103,6 +104,7 @@ private:
     void measure();
     void draw_scene();
     void lay_board();
+    void turn_to(int sprite);
     void set_things();
     void look(const View& view);
     void draw_behind();
@@ -136,7 +138,12 @@ private:
     int canvas_ = 0;                    // of the last picture
     std::vector<Stand> stands_, scenery_;
     const std::vector<Fall> falls_;
-    Graphics::Recording hero_;
+    struct Drawn {
+        Graphics::Recording drawing;
+        Things::Piece piece = Things::kItself;
+    };
+    std::vector<Drawn> hero_;           // himself and what he has on him,
+    Things::Piece piece_ = Things::kItself;  // and which of these is being drawn
 };
 
 }  // namespace beyond

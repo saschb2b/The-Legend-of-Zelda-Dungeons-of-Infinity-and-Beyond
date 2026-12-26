@@ -187,3 +187,5 @@ global.Cursed = false;
 Link_SetStartingItems();
 
 UpdateState(LinkState.Standing);
+
+NovaLantern_Create();

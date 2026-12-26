@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/models.h"
+#include "view/models_backs.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
@@ -18,8 +20,9 @@ void add_idol(Modeller& to) {
     const Paint pale{14, 2, Matter::kGlaze, 0.9}, light{11, 2, Matter::kGlaze, 0.94}, blue{11, 1, Matter::kGlaze}, night{11, 0, Matter::kGlaze, 0.8}, shine{15, 8, Matter::kCrystal}, violet{15, 7, Matter::kCrystal}, plum{15, 6, Matter::kCrystal},
         pearl{14, 24, Matter::kMarble}, white{15, 25, Matter::kMarble, 0.9}, stone{1, 1, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, stone, edge);
-    to.tapered({3, 6.4, 29, 29.6, 2.6}, {5, 6.4, 27, 20, 12}, 2.4, night);
-    Modeller on = as_drawn(to);
+    add_under(to, {3, 6.4, 29, 29.6, 2.6}, {5, 6.4, 27, 20, 12}, 2.4, night);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_idol_back(on, {pale, blue, night});
     on.plate(softened({{10, 28}, {4.4, 26}, {2.4, 21}, {3, 15}, {6, 12}, {26, 12}, {29, 15}, {29.6, 21}, {27.6, 26}, {22, 28}}), {16, 20}, -2.4, 1.4, 1.2, night);
     // Ears, light on their inner side
     add_two_plates(on, softened({{4.8, 14}, {2.6, 12.4}, {1.8, 7}, {2.8, 1.4}, {5, 4.4}, {8, 6.6}, {8, 13}}), {4.8, 8.6}, -1, 2, 0.9, blue);
@@ -54,8 +57,9 @@ void add_one_eyed(Modeller& to) {
     const Paint pale{8, 2, Matter::kGlaze, 0.9}, light{7, 2, Matter::kGlaze, 0.94}, blue{6, 1, Matter::kGlaze}, night{6, 0, Matter::kGlaze, 0.8}, white{14, 11, Matter::kMarble, 0.84}, grey{1, 2, Matter::kMarble, 0.9},
         violet{15, 14, Matter::kCrystal}, plum{14, 14, Matter::kCrystal}, black{14, 15, Matter::kCrystal}, stone{2, 4, Matter::kStone}, edge{1, 29, Matter::kStone, 0.9};
     add_plinth(to, stone, edge);
-    to.tapered({2.6, 6.4, 29.4, 29.4, 2.6}, {4.6, 6.4, 27.4, 20, 12}, 2.4, night);
-    Modeller on = as_drawn(to);
+    add_under(to, {2.6, 6.4, 29.4, 29.4, 2.6}, {4.6, 6.4, 27.4, 20, 12}, 2.4, night);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_one_eyed_back(on, {light, blue, night});
     on.plate(softened({{9, 28}, {3, 25}, {1, 20}, {0.6, 14}, {3, 9}, {4, 3}, {8, 0.4}, {24, 0.4}, {28, 3}, {29, 9}, {31.4, 14}, {31, 20}, {29, 25}, {23, 28}}), {16, 15}, -2.4, 1, 1.2, night);
     add_two_balls(on, {7.4, 4.6, 0.6}, {4.3, 4.7, 2.2}, blue);
     add_two_plates(on, oval({7.8, 5}, 2.6, 2.9, 14), {7.8, 5}, 1.6, 2.8, 0.2, night);
@@ -90,7 +94,9 @@ void add_one_eyed(Modeller& to) {
 // A niche with a horned skull over the bowls of an altar, all of blue glaze
 void add_skull_back(Modeller& back, const ThroneTones& tones) {
     const Paint bone{14, 7, Matter::kBone, 0.86}, shade{14, 5, Matter::kBone}, night{14, 4, Matter::kGlaze, 0.8}, red{15, 14, Matter::kCloth}, eye{13, 11, Matter::kCrystal}, deep{13, 4, Matter::kGlaze};
-    back.plate(softened({{4, 19.4}, {1.6, 10}, {1, 4}, {4, 0.4}, {28, 0.4}, {31, 4}, {30.4, 10}, {28, 19.4}}), {16, 9}, -7, 0.6, 1, tones.dark);
+    const Outline niche = softened({{4, 19.4}, {1.6, 10}, {1, 4}, {4, 0.4}, {28, 0.4}, {31, 4}, {30.4, 10}, {28, 19.4}});
+    back.plate(niche, {16, 9}, panel_back(), 0.6, 1, tones.dark);
+    if (AllAround::is_on()) add_panel_back(back, niche, {16, 9}, -panel_back(), {tones.gold, tones.olive, tones.dark});
     // The rim above it, with a block in its middle
     back.rod({{{1.6, 5.6, 1}, 0.9}, {{4.2, 2.1, 1.6}, 1.3}, {{12, 2, 1.8}, 1.35}}, tones.gold);
     back.rod({{{30.4, 5.6, 1}, 0.9}, {{27.8, 2.1, 1.6}, 1.3}, {{20, 2, 1.8}, 1.35}}, tones.gold);
@@ -116,8 +122,9 @@ void add_altar(Modeller& to) {
     const Paint pale{4, 1, Matter::kGlaze, 0.92}, light{17, 1, Matter::kGlaze, 0.94}, blue{14, 1, Matter::kGlaze}, night{4, 0, Matter::kGlaze}, water{6, 9, Matter::kCrystal}, shine{8, 15, Matter::kCrystal}, grey{13, 26, Matter::kMarble}, dull{14, 27, Matter::kMarble};
     constexpr double kBowl = 9.6;
     to.block({1, 9, 0}, {31, 32, 3}, 1.2, night);
-    Modeller back = as_drawn(to);
+    Modeller back = as_statue(to, kPanelStands, kPanelHigh);
     add_skull_back(back, {pale, light, blue, night, water, shine, night});
+    if (AllAround::is_on()) to.block({4, 11, 2.6}, {28, 23, kBowl + 1.4}, 0.8, night);
     to.block({4, drawn_line(18.2, kBowl), 2.6}, {28, 30, kBowl}, 0.8, night);
     // Two bowls full of bright water, and what lies between them
     for (const double side : {-1.0, 1.0}) {

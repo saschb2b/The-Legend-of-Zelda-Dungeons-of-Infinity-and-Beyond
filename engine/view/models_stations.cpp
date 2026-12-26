@@ -1,7 +1,9 @@
 // The two pedestals that Link climbs from behind: that of a Kinstone, and the machine that charges rods.
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
+#include "view/all_around.h"
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
@@ -23,6 +25,15 @@ void add_steps(Modeller& to, double front, const Paint& tread, const Paint& rise
     constexpr int kSteps = 3;
     constexpr double kBack = 1.4, kRise = 1.4;
     const double deep = (front - kBack) / kSteps;
+    if (AllAround::is_on()) {
+        // Whoever stands behind it sees how high it is. So there they go up from the floor (Props::find_spot lifts who climbs them).
+        for (int i = 0; i < kSteps; i++) {
+            const double far = kBack + i * deep, high = (kHigh - 0.2) * (i + 1) / kSteps;
+            to.block({kLeft - 1.4, far + 0.5, 0}, {kRight + 1.4, front + 0.6, high - 0.7}, 0.3, riser);
+            to.block({kLeft - 1.2, far, high - 1.3}, {kRight + 1.2, far + deep + 1, high}, 0.5, tread);
+        }
+        return;
+    }
     to.block({kLeft - 1.4, kBack - 0.6, 0}, {kRight + 1.4, front + 0.6, kHigh - kSteps * kRise - 1.6}, 0.3, dark);
     for (int i = 0; i < kSteps; i++) {
         const double far = kBack + i * deep, high = kHigh - 0.2 - (kSteps - i) * kRise + 0.6;
@@ -73,15 +84,23 @@ void add_kinstone_pedestal(Modeller& to) {
     const double z = kHigh + 0.1, high = top_line(4.5);
     to.rod({{{7.2, high, z}, 0.4}, {{4.6, high, z}, 0.5}, {{4.5, top_line(12), z}, 0.55}, {{4.5, top_line(17), z}, 0.55}, {{7.4, top_line(19.8), z}, 0.55}, {{16, top_line(20), z}, 0.55}, {{24.6, top_line(19.8), z}, 0.55},
             {{27.5, top_line(17), z}, 0.55}, {{27.5, top_line(12), z}, 0.55}, {{27.4, high, z}, 0.5}, {{24.8, high, z}, 0.4}}, line);
-    // Its front, as it is drawn
-    Modeller seen = as_drawn(to);
-    seen.block({6.1, 21.2, -0.4}, {25.9, 31.3, 0.8}, 0.7, front_pale);
-    seen.block({7.8, 22.2, 0.5}, {24.2, 29.9, 0.9}, 0.1, black);
+    // Its front, as it is drawn. For an eye that goes around it, it lies on the front itself, which is steeper and so has longer rows, and its arms have walls.
+    const bool is_around = AllAround::is_on();
+    constexpr double kTop = kHigh - 0.4, kFirst = 21;
+    const double leans = std::atan2(foot[2].y - top[2].y, kTop), longer = is_around ? kTop / std::cos(leans) / (31.6 - kFirst) : 1;
+    Modeller seen = is_around ? to.leaning({0, front, kTop}, leans) : as_drawn(to);
+    const auto at = [&](double row) { return is_around ? (row - kFirst) * longer : row; };
+    if (is_around) {
+        to.tapered({0.7, kBack, 7.4, steps + 4, 0}, {3.1, kBack, 7.4, steps + 4, kHigh - 1}, 0.3, side);
+        to.tapered({24.6, kBack, 31.3, steps + 4, 0}, {24.6, kBack, 28.9, steps + 4, kHigh - 1}, 0.3, side);
+    }
+    seen.block({6.1, at(21.2), -0.4}, {25.9, at(31.3), 0.8}, 0.7, front_pale);
+    seen.block({7.8, at(22.2), 0.5}, {24.2, at(29.9), 0.9}, 0.1, black);
     for (int row = 0; row < 4; row++) {
         const bool is_between = row % 2 == 1;
         for (int i = 0; i < (is_between ? 4 : 3); i++) {
             const double x = 10.8 + i * 4 - (is_between ? 2 : 0), y = 23.3 + row * 1.5;
-            seen.block({x, y, 0.7}, {x + 2.4, y + 1.2, 1.4}, 0.3, square);
+            seen.block({x, at(y), 0.7}, {x + 2.4, at(y + 1.2), 1.4}, 0.3, square);
         }
     }
 }
@@ -93,8 +112,17 @@ void add_charger(Modeller& to) {
     constexpr double kBack = 1.2, kCore = kHigh - 2.8;
     const double steps = top_line(9.6), corner = top_line(17.4), front = top_line(20.6), before = top_line(22.4);
     // Its parts are plates on a black body. What one sees between them is the horseshoe.
-    to.block({0.9, kBack, 0}, {31.1, 30.4, 4}, 0.4, black);
-    to.block({0.9, kBack, 3}, {31.1, before + 1.4, kCore}, 0.4, black);
+    if (AllAround::is_on()) {
+        // Its steps go down to the floor between them, and its flanks have plates as well.
+        for (const auto& [from, until] : {std::pair{0.9, kLeft - 1.4}, {kRight + 1.4, 31.1}}) to.block({from, kBack, 0}, {until, before + 1.4, kCore}, 0.4, black);
+        to.block({0.9, steps, 0}, {31.1, before + 1.4, kCore}, 0.4, black);
+        for (const double x : {0.9, 31.1}) {
+            for (const auto& [from, until] : {std::pair{kBack + 0.8, top_line(8.6)}, {top_line(10.4), top_line(16.4)}, {top_line(18), before}}) to.block({x - 0.8, from, 1.4}, {x + 0.8, until, kCore - 1.8}, 0.7, casing);
+        }
+    } else {
+        to.block({0.9, kBack, 0}, {31.1, 30.4, 4}, 0.4, black);
+        to.block({0.9, kBack, 3}, {31.1, before + 1.4, kCore}, 0.4, black);
+    }
     add_steps(to, steps, tread, riser, black);
     on_both_sides([&](const auto& x) {
         // Its sides are three thick shells behind each other. The last one is the front corner.
@@ -112,7 +140,7 @@ void add_charger(Modeller& to) {
     to.plate(oval_at(0), middle, kHigh - 0.4, kHigh + 0.9, 0.6, white);
     to.plate(oval_at(1.3), middle, kHigh + 0.5, kHigh + 0.95, 0.2, dish, -0.7);
     // Its front, as it is drawn: a broad foot whose corners are braced with rods
-    Modeller seen = as_drawn(to);
+    Modeller seen = as_statue(to, before + 1.4, 31.8);
     const Outline face = {{5, 23}, {27, 23}, {31, 26}, {31.3, 31.4}, {0.7, 31.4}, {1, 26}};
     on_both_sides([&](const auto& x) {
         const Sides shell = sides_of(x, 0.6, 3.7);

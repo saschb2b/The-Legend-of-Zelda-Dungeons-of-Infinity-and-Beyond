@@ -40,7 +40,7 @@ public:
     // All but the hero, whom the scripts draw, and the night.
     const std::vector<Instance*>& scenery() const { return scenery_; }
 
-    void put_hero(double x, double y);
+    void put_hero(double x, double y, const Value& light);  // with his light there, as his LanternPlace says it in the game
     // The game's lightning: how many steps are left until it strikes, -1 if it does not, and whether it does so now.
     void set_night(int wait, bool strikes);
     // Whether somebody has blown a hole into it. The bushes before it went as well.

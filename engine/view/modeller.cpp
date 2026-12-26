@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/all_around.h"
 #include "view/props.h"
 #include "view/solids.h"
 
@@ -151,6 +152,22 @@ void Modeller::put_kept(const Paint& paint, bool sorted) {
     order_.clear();
 }
 
+void Modeller::put_back(const std::vector<Vector>& around, const Vector& middle, const Paint& paint) {
+    constexpr double kUp = 0.9;  // what faces up more than that lies on something
+    if (!AllAround::is_on() || unit(space_.out).z > kUp) return;
+    const auto edge_of = [&](const Vector& at) {
+        Edge edge;
+        edge.at = at;
+        edge.facing = facing_of({0, 0, -1});
+        return edge;
+    };
+    const size_t count = around.size();
+    for (size_t i = 0; i < count; i += 2) {
+        const size_t next = (i + 1) % count, last = i + 1 < count ? (i + 2) % count : next;
+        put({edge_of(around[last]), edge_of(around[next]), edge_of(around[i]), edge_of(middle)}, paint);
+    }
+}
+
 // --- Surfaces --------------------------------------------------------------------------------------------------------
 
 void Modeller::begin_grid(int columns, int rows) {
@@ -294,6 +311,11 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
         for (int row = 0; row <= rounds; row++) keep({edge_of(next, row), edge_of(here, row), edge_of(here, row + 1), edge_of(next, row + 1)});
     }
     put_kept(paint);
+    if (AllAround::is_on()) {
+        std::vector<Vector> back;
+        for (int i = 0; i < around; i++) back.push_back(edge_of(way_of(i), rounds + 1).at);
+        put_back(back, {(foot.left + foot.right) / 2, (foot.top + foot.bottom) / 2, foot.z}, paint);
+    }
     // Its top
     const int pieces = bulge > 0 ? (fine_ ? 4 : 2) : 1;
     begin_grid(pieces, pieces);
@@ -310,6 +332,20 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
         }
     }
     put_grid(paint);
+}
+
+void Modeller::gleam(const Vector& middle, const Vector& right, const Vector& down, const Paint& paint, double soft) {
+    const auto corner = [&](double across, double below) {
+        Edge edge;
+        edge.at = middle + right * across + down * below;
+        edge.facing = {across * soft, below * soft, 0};
+        return edge;
+    };
+    Paint light = paint;
+    light.matter = Matter::kShade;
+    light.flags = kGleams;
+    light.foot = 1;
+    put({corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)}, light);
 }
 
 // --- Turned bodies ---------------------------------------------------------------------------------------------------
@@ -492,6 +528,11 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
         for (int row = 0; row <= rounds; row++) keep({edge_of(i + 1, row), edge_of(i, row), edge_of(i, row + 1), edge_of(i + 1, row + 1)});
     }
     put_kept(paint);
+    if (AllAround::is_on()) {
+        std::vector<Vector> back;
+        for (const Dot& dot : outline) back.push_back({dot.x, dot.y, from});
+        put_back(back, {middle.x, middle.y, from}, paint);
+    }
     // Its front: a ring of faces around the middle for each step of the bulge
     const int rings = bulge > 0 && fine_ ? 3 : 1;
     const auto inner = [&](int i, int ring) {
@@ -533,6 +574,9 @@ void Modeller::rock(const Outline& outline, const Vector& peak, double from, dou
         add({place(i, true), place(i + 1, true), peak, peak});
     }
     put_kept(paint);
+    std::vector<Vector> back;
+    for (int i = 0; i < count; i++) back.push_back(place(i, false));
+    put_back(back, {peak.x, peak.y, from}, paint);
 }
 
 }  // namespace beyond

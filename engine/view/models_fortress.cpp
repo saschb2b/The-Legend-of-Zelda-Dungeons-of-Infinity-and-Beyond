@@ -3,7 +3,9 @@
 #include <cmath>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/models.h"
+#include "view/models_backs.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
@@ -19,8 +21,9 @@ void add_wizard(Modeller& to) {
     const Paint white{14, 1, Matter::kStone, 0.92}, grey{12, 1, Matter::kStone}, robe{8, 10, Matter::kCloth}, night{4, 0, Matter::kCloth}, amber{4, 1, Matter::kStone}, fire{7, 8, Matter::kStone}, red{5, 2, Matter::kStone},
         wine{8, 26, Matter::kCloth}, plate{2, 24, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
-    to.tapered({4, 7, 28, 29, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
-    Modeller on = as_drawn(to);
+    add_under(to, {4, 7, 28, 29, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_wizard_back(on, {grey, robe, night}, white, fire);
     on.plate(softened(mirrored({{8.6, 29}, {5.4, 26.6}, {4.4, 22}, {5, 16}, {7, 10}, {10, 6}}, 16)), {16, 18}, -1.8, 1.6, 1.6, night, 2.2);
     // Red shoes below the hems of his robe, which open in front of a pale strip
     add_two_balls(on, {10.4, 27.2, 2}, {2.3, 1.7, 1.7}, red);
@@ -64,8 +67,9 @@ void add_knight(Modeller& to) {
     const Paint white{15, 3, Matter::kArmour, 0.94}, steel{6, 1, Matter::kArmour}, iron{13, 1, Matter::kArmour}, night{5, 0, Matter::kArmour, 0.9}, blade{4, 5, Matter::kSteel, 0.94}, gold{4, 4, Matter::kGold}, brown{26, 8, Matter::kGold},
         red{12, 10, Matter::kCrystal}, plate{1, 29, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
-    to.tapered({3, 7, 29, 29.6, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
-    Modeller on = as_drawn(to);
+    add_under(to, {3, 7, 29, 29.6, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_knight_back(on, {steel, iron, night}, gold);
     on.plate(softened(mirrored({{11, 29.2}, {4, 28}, {1, 24}, {1.6, 19}, {6, 11}, {11, 7}}, 16)), {16, 18}, -1.7, 1.2, 1.6, night, 2);
     // Skirts of mail and his feet
     add_two_rods(on, {{{4.6, 20.4, 2}, 0.8}, {{2.6, 22.6, 2.6}, 1.2}, {{1.8, 25.4, 2}, 0.7}}, steel);
@@ -116,10 +120,11 @@ void add_demon(Modeller& to) {
     const Paint pale{10, 2, Matter::kStone, 0.96}, skin{9, 1, Matter::kStone}, dark{14, 1, Matter::kStone}, black{9, 0, Matter::kStone, 0.8}, red{1, 3, Matter::kCloth}, crimson{1, 2, Matter::kCloth}, maroon{4, 2, Matter::kCloth}, wine{1, 1, Matter::kCloth},
         eye{12, 9, Matter::kCrystal}, claw{4, 26, Matter::kStone}, plate{1, 24, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
-    to.tapered({3, 7, 29, 29, 2.6}, {4, 6.4, 28, 20, 12}, 2.4, wine);
-    Modeller on = as_drawn(to);
+    add_under(to, {3, 7, 29, 29, 2.6}, {4, 6.4, 28, 20, 12}, 2.4, wine);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_demon_back(on, {red, maroon, wine}, skin, pale);
     // The cape hangs in folds on both sides.
-    on.plate(softened({{3, 20}, {0.8, 14}, {0.4, 4}, {3, 1.4}, {29, 1.4}, {31.6, 4}, {31.2, 14}, {29, 20}}), {16, 10}, -7, 0.4, 0.8, wine);
+    on.plate(softened({{3, 20}, {0.8, 14}, {0.4, 4}, {3, 1.4}, {29, 1.4}, {31.6, 4}, {31.2, 14}, {29, 20}}), {16, 10}, panel_back(), 0.4, 0.8, wine);
     for (int i = 0; i < 3; i++) {
         const double x = 1.7 + i * 2.6;
         add_two_rods(on, {{{x + 0.5, 2 + (i % 2) * 0.5, 0.6}, 0.8}, {{x, 7, 1 + (i % 2) * 0.4}, 1.3}, {{x + 0.3, 14.6 - i * 0.3, 0.8}, 1}}, i % 2 ? maroon : i == 0 ? crimson : red);

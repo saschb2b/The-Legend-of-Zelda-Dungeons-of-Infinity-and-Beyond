@@ -102,5 +102,11 @@ constexpr bool kOutlivesProgram = true;
 #else
 constexpr bool kOutlivesProgram = false;
 #endif
+// Whether a program that leaves the display stands still from then on and may be ended there without a word. What it sends right before that still arrives.
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+constexpr bool kMayEndAway = true;
+#else
+constexpr bool kMayEndAway = false;
+#endif
 
 }  // namespace beyond

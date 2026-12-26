@@ -80,6 +80,11 @@ public:
     // picture, because the room changed in the middle of the step. Then the picture before stays.
     // For a display that is faster than the game it can lie between the last two steps, and others of the same step follow.
     bool draw(const ShownPart& part = {});
+    // What the next pictures are for, if not all of them are drawn (app/seen_pictures.h). With this exit code the game ends if a picture needs one that nobody
+    // can draw any more. Then all of them have to be drawn from the start.
+    static constexpr int kNeedsEveryPicture = 4;
+    void show_to(const std::optional<Graphics::Seen>& who) { seen_ = who; }
+    void draw_last();  // somebody looks at the picture before after all, because it stays
     // One of those, which shows so much of the way. The scripts have drawn already. False if there is none, as where the HD-2D view is off. Then the
     // picture before stays.
     bool draw_again(double much);
@@ -129,6 +134,7 @@ private:
     std::unique_ptr<Engine> engine_;
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
+    std::optional<Graphics::Seen> seen_;
     bool waits_ = false;  // that picture has been drawn, and this is another one
     uint32_t canvas_ = 0;  // stands for the window
     int room_ = -1;       // that was open at the last step

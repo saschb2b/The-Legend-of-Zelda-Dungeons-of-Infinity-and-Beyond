@@ -40,6 +40,10 @@ bool MeadowBuilder::is_before_light(double x, double y) const {
     return std::any_of(hung_.begin(), hung_.end(), [&](const Rectangle& light) { return x > light.left && x < light.right && y > light.top - kDeep && y < light.bottom; });
 }
 
+bool MeadowBuilder::is_at_door(double x, double y) const {
+    return std::any_of(doors_.begin(), doors_.end(), [&](const Door& door) { return door.is_bare(x, y); });
+}
+
 void MeadowBuilder::grow_wayside(int column, int row) {
     const Ground& here = ground(column, row);
     if (wayside_.much <= 0 || !here.free || here.shut || column < 0 || column >= props_.width) return;
@@ -102,6 +106,7 @@ void MeadowBuilder::drop_petals(int column, int row) {
 
 // One of the things that are found there. In the shelter of a wall there is more grass, and it is higher.
 void MeadowBuilder::grow_something(double x, double y, bool soft, bool sheltered, double which) {
+    if (is_at_door(x, y)) return;
     const Own own(x, y);
     const bool grass = soft || wayside_.cracks;
     const double part = sheltered ? 1 : 0.7, straw = grass ? wayside_.straw * part : 0, green = straw + (grass ? wayside_.green * part : 0);

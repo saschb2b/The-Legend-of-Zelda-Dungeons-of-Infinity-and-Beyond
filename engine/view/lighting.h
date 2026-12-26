@@ -66,8 +66,8 @@ public:
     void see_from(double low) { low_ = static_cast<float>(low); }
     void see_over(double rim) { rim_ = rim; }  // and for one that does not always look at the wall behind a room (TiltedCamera::rim)
     // Instead of an update for a place that is no room of the game: everything is as it is given here, and the first lamps are the strongest.
-    // It is so `wet`, from 0 to 1, and while it is a few clouds travel over it.
-    void set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time);
+    // It is so `wet`, from 0 to 1, and while it is a few clouds travel over it. So strongly `burns` the player's lamp.
+    void set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time, float burns);
     // Lamps that are not the game's, like the flash of an explosion. Set them before every update, with names below -100.
     struct Guest {
         int name;
@@ -130,6 +130,10 @@ public:
     // light of a window it is below 0.
     float shade_of_figure(double x, double y, bool lower, float kept) const;
     const Torches& torches() const { return torches_; }
+    // The player's lamp. So strongly does it burn at this moment, beside how it does in still air: a gust presses on its flame. 0 while it gives no light.
+    float player_burns() const { return player_burns_; }
+    // And so large is that flame, from 0 to 1: it grows with the light that the game fades in at a door.
+    float lantern() const { return lantern_; }
 
     Colour away_from_lamps(double x, double y) const;  // of rain and leaves, which are everywhere
     // How much of a place on the floor the game shows, from 0 to 1: in a dark room what its own light reaches. The rooms' light here leaves
@@ -167,7 +171,8 @@ private:
     struct Known;
     template <typename Work> void each_known(const Room& room, const Stage& stage, Work&& work) const;
     void add_patches(const Room& room, const RoomModel& model, double x, double y, const Stage& stage);
-    void add_player_light(int64_t time);
+    void add_player_light(int64_t time, int passed);
+    void hang_on_player(Instance& player, int passed, Lamp& lamp);
     void place_fireworks();
     void light_up(Mood& mood) const;
     void add_fireworks();
@@ -178,7 +183,7 @@ private:
 
     World& world_;
     const RoomModels& rooms_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_, midnight_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, lantern_place_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_, midnight_;
     const int link_, intro_;
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1), false, {}, plain_tone()};
@@ -189,6 +194,11 @@ private:
     float open_ = 1, walls_ = 0;
     float used_to_ = 1;   // as open_, what the eyes are used to
     float dimmed_ = 1;    // the lamps, while something found is held up
+    float player_burns_ = 0, lantern_ = 0;
+    struct Way {
+        float across = 0, down = 0, up = 0;
+    } way_;               // from the player to his light,
+    bool has_way_ = false;  // if there was one in the last picture
     Sun sun_ = kDay;
     Night night_;
     Fireworks fireworks_;

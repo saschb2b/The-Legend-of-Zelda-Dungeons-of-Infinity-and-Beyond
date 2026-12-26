@@ -326,6 +326,11 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
             NovaPad_DrawGamepad(px + shake, py - 35, 0.6);
             break;
+        case "touch_way": case "touch_size": NovaPadGlass_DrawWish(row, px, py - 34); break;
+        case "touch_clear":
+            NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6);
+            NovaPadGlass_DrawWish(row, px, py - 34);
+            break;
         case "gamepad": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;

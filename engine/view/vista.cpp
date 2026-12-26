@@ -147,11 +147,30 @@ void Vista::open_wall(bool is_open) {
 
 // --- What stands there -----------------------------------------------------------------------------------------------
 
-void Vista::begin_hero() { graphics_.begin_recording(); }
+// His lantern and what burns in it are pieces of their own, as in the rooms (HdView::leave_out).
+void Vista::begin_hero() {
+    hero_.clear();
+    piece_ = Things::kItself;
+    drawing_.filter = {[](void* self, int sprite, double, double) {
+                           static_cast<Vista*>(self)->turn_to(sprite);
+                           return false;
+                       }, this};
+    graphics_.begin_recording();
+}
 
-void Vista::end_hero(double x, double y) {
-    hero_ = graphics_.end_recording();
-    kept_.put_hero(x, y);
+void Vista::turn_to(int sprite) {
+    const Instance* const hero = kept_.first(things_.link());
+    const Things::Piece piece = hero ? things_.gear_of(things_.type_of(*hero), sprite) : Things::kItself;
+    if (piece == piece_) return;
+    hero_.push_back({graphics_.end_recording(), piece_});
+    graphics_.begin_recording();
+    piece_ = piece;
+}
+
+void Vista::end_hero(double x, double y, const Value& light) {
+    hero_.push_back({graphics_.end_recording(), piece_});
+    drawing_.filter = {};
+    kept_.put_hero(x, y, light);
 }
 
 // All but the hero stay where they are.
@@ -180,9 +199,13 @@ void Vista::set_things() {
     }
     Instance* const hero = kept_.first(things_.link());
     Stand stand;
-    if (hero && hero_.count > 0 && things_.find_stand(*hero, anywhere, stand)) {
-        stand.drawing = hero_;
-        things_.add(*hero, stand, stands_);
+    if (hero && !hero_.empty() && things_.find_stand(*hero, anywhere, stand)) {
+        for (const Drawn& drawn : hero_) {
+            if (drawn.drawing.count == 0) continue;
+            stand.drawing = drawn.drawing;
+            if (drawn.piece == Things::kItself) things_.add(*hero, stand, stands_);
+            else things_.add_gear(stand, drawn.piece, stands_);
+        }
     }
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) { return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order; });
 }
@@ -256,7 +279,7 @@ void Vista::draw(const View& view) {
     draw_scene();
     // What was recorded for this picture would be sent with every one after it.
     graphics_.release_recordings();
-    hero_ = {};
+    hero_.clear();
 }
 
 // Not all of them at once, because the light in the dark goes on breathing. Reading a pixel waits until the graphics chip is through with everything that

@@ -91,6 +91,7 @@ private:
     void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
     void plant_tree(const Tree& tree, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z);
     bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
+    bool is_behind_post(int plane, int column, int row, const Piece& piece) const;
     bool find_whole(int plane, int column, int row, int number) const;
     bool is_mirrored(int plane, int column, int row, int number) const;
     bool is_torn(int plane, int column, int row) const;

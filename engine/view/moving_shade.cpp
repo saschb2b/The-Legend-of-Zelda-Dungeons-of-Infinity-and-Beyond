@@ -142,8 +142,8 @@ void MovingShade::draw_fires(const Frame& frame, const Stand& stand, const Body&
         third = ranks[2];
     }
     for (int i = 0; i < Lamps::kShadows; i++) {
-        if (much[i] < kLeast) continue;
         const Lamp& lamp = frame.lighting.lamps().at(i);
+        if (much[i] < kLeast || (lamp.worn && stand.is_his())) continue;
         const Lamp::Arrival& arrival = arrivals[i];
         const float far = std::hypot(arrival.across, arrival.down), other = much[(i + 2) % Lamps::kShadows];
         // Right below one nothing falls to a side.

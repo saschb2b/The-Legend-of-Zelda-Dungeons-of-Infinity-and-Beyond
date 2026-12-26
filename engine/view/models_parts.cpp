@@ -5,6 +5,8 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/all_around.h"
+#include "view/models_backs.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
 
@@ -20,6 +22,16 @@ constexpr double kDrawn = 32, kAbove = 5.5;  // rows of a drawing, and how many 
 }  // namespace
 
 Modeller as_drawn(const Modeller& to) { return to.leaning({0, kDrawn - kDrawn * std::sin(kBack), kDrawn * std::cos(kBack)}, kBack); }
+
+Modeller as_statue(const Modeller& to, double stands, double high) { return AllAround::is_on() ? to.upright({0, stands, high}) : as_drawn(to); }
+
+double panel_back() { return AllAround::is_on() ? -2.4 : -7; }
+
+Modeller other_side(const Modeller& of) { return of.set({kDrawn, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}); }
+
+void add_under(Modeller& to, const Modeller::Level& foot, const Modeller::Level& top, double round, const Paint& paint) {
+    if (!AllAround::is_on()) to.tapered(foot, top, round, paint);
+}
 
 double drawn_line(double row, double height) { return (row - kAbove + height * 0.559) / 0.829; }
 
@@ -89,8 +101,9 @@ void add_throne(Modeller& to, const ThroneTones& tones, void (*add_back)(Modelle
     // What it stands on, and the box of the seat
     to.plate(softened({{3, 9}, {29, 9}, {30.4, 25}, {25, 31.8}, {7, 31.8}, {1.6, 25}}), {16, 20}, 0, 3, 0.8, tones.dark);
     to.plate(softened({{4.4, 9}, {27.6, 9}, {28.6, 25}, {24, 31}, {8, 31}, {3.4, 25}}), {16, 20}, 2.8, 5.4, 0.8, tones.olive);
-    Modeller back = as_drawn(to);
+    Modeller back = as_statue(to, kPanelStands, kPanelHigh);
     add_back(back, tones);
+    if (AllAround::is_on()) to.block({4.6, 11.4, 5}, {27.4, 17.6, 12.8}, 0.8, tones.olive);
     const auto seat = [](double in) {
         return Outline{{10 + in, 17.4 + in}, {22 - in, 17.4 + in}, {25 - in, 20.4 + in * 0.7}, {25 - in, 27 - in * 0.8}, {21.4 - in * 0.8, 30.8 - in}, {10.6 + in * 0.8, 30.8 - in}, {7 + in, 27 - in * 0.8}, {7 + in, 20.4 + in * 0.7}};
     };
@@ -152,8 +165,11 @@ void add_basin(Modeller& to, const BasinTones& tones) {
 }
 
 void add_boulder(Modeller& to, const BoulderTones& tones) {
-    to.tapered({5, 9, 27, 28, 0}, {7, 9, 25, 20, 9}, 4, tones.mid);
-    Modeller on = as_drawn(to).laid({16, 0, 0}, {0, 1, 0}, {0, 0, 1});
+    add_under(to, {5, 9, 27, 28, 0}, {7, 9, 25, 20, 9}, 4, tones.mid);
+    // An eye that goes around it sees the same stone lie on the floor and rise from there on all sides.
+    const bool is_around = AllAround::is_on();
+    Modeller on = (is_around ? to : as_drawn(to)).laid({16, is_around ? 1.0 : 0.0, 0}, {0, 1, 0}, {0, 0, 1});
+    const double rises = is_around ? 14 : 5.2;
     // The ridges of its left half, and those of its middle. All but the last go around a knot.
     const auto closed = [](std::initializer_list<Dot> dots, double wide) {
         Strokes strokes;
@@ -178,7 +194,7 @@ void add_boulder(Modeller& to, const BoulderTones& tones) {
     constexpr Knot kKnots[] = {{-6.2, 7, 2.7, 3, 1}, {-6.8, 14.8, 3, 3.5, 1.3}, {0, 5.3, 1.7, 1.2, 0.8}, {0, 11.6, 2.6, 2.6, 1.3}, {0, 19.4, 4.4, 3, 1.2}};
     const auto high = [&](double x, double y) {
         const double left = -std::fabs(x), side = std::min(-left / std::max(wide(y), 0.1), 1.0), end = std::min(std::fabs(y - 15.4) / 15.2, 1.0);
-        double out = 5.2 * std::sqrt(std::max((1 - side * side * side) * (1 - end * end * end * end), 0.0)) - 1;
+        double out = rises * std::sqrt(std::max((1 - side * side * side) * (1 - end * end * end * end), 0.0)) - 1;
         // Its lobes have grown into each other. Between them it is deep.
         const auto crease = [&](const Dot& from, const Dot& until, double much, double thick) {
             const double across = until.x - from.x, down = until.y - from.y, part = std::clamp(((left - from.x) * across + (y - from.y) * down) / (across * across + down * down), 0.0, 1.0);
@@ -192,10 +208,13 @@ void add_boulder(Modeller& to, const BoulderTones& tones) {
         }
         return std::max(out, -1.0);
     };
-    const int columns = on.is_fine() ? 30 : 12, rows = on.is_fine() ? 28 : 10;
+    const int columns = on.is_fine() ? 30 : 12, rows = (on.is_fine() ? 28 : 10) + (is_around ? 2 : 0);
     on.surface(columns, rows, tones.mid, [&](double across, double down) {
-        const double row = 0.4 + 29.8 * down, x = (across * 2 - 1) * wide(row), y = row + 1.4 * swell(x, row, 3, 3);
-        return Vector{x, y, high(x, y)};
+        // On the floor its upper and its lower end go down to that, too.
+        const bool is_end = is_around && (down <= 0 || down >= 1);
+        const double part = is_around ? std::clamp((down * rows - 1) / (rows - 2), 0.0, 1.0) : down;
+        const double row = 0.4 + 29.8 * part, x = (across * 2 - 1) * wide(row), y = row + 1.4 * swell(x, row, 3, 3);
+        return Vector{x, y, is_end ? -1 : high(x, y)};
     });
     Sculpted stone(on, high);
     stone.two_insides(brow, {-6.2, 7.4}, tones.light);
@@ -333,8 +352,9 @@ void add_bone(Modeller& to, const Vector& from, const Vector& until, double thic
 void add_skull_slab(Modeller& to) {
     const Paint bone{8, 3, Matter::kBone, 0.92}, mid{9, 1, Matter::kBone}, shade{8, 1, Matter::kStone}, dark{8, 0, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.5), edge{9, 1, Matter::kStone, 0.9};
     to.block({0.4, 5.2, 0}, {31.6, 32, 2.4}, 0.8, shade);
-    to.tapered({1.4, 5.8, 30.6, 31.4, 2.2}, {2.6, 5.8, 29.4, 20, 14}, 1.4, dark);
-    Modeller on = as_drawn(to);
+    add_under(to, {1.4, 5.8, 30.6, 31.4, 2.2}, {2.6, 5.8, 29.4, 20, 14}, 1.4, dark);
+    Modeller on = as_statue(to, 22);
+    if (AllAround::is_on()) add_skull_slab_back(on, {bone, mid, dark});
     on.plate(softened({{1.4, 30.6}, {1.4, 3}, {7, 1.2}, {25, 1.2}, {30.6, 3}, {30.6, 30.6}}), {16, 16}, -0.8, 0.4, 0.8, shade);
     for (const double side : {-1.0, 1.0}) {
         const auto rib = [&](std::initializer_list<Dot> dots, double thick, double out, const Paint& paint) {

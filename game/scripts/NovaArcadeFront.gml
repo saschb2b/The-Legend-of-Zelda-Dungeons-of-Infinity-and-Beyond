@@ -18,21 +18,21 @@ enum NovaKnob {
 
 // boards, edges, glass: their colours. strip: which ornament, `above` the name, `below` it or both. name: what the glass says, beside it `left`
 // and `right`: a picture of the game and its number. play: which controls are on the panel. button: the colour of the one that matters most, or
-// which of the four beside a stick that is
+// which of the four beside a stick that is. rail: how high the roll of leather for the arms is, in the colour of the edges
 function NovaArcadeFront_Looks() {
     if (!variable_struct_exists(global.NovaUI, "fronts")) {
         global.NovaUI.fronts = {
             oArcade_Pitfall: {name: "PITFALL", play: "stick", boards: [0.27, 0.44, 0.13], edges: [0.46, 0.45, 0.46], glass: [0.46, 0.66, 0.26], strip: 3, above: false, below: true,
-                left: [sPitfall_Harry_Running, 1, 1], right: [sPitfall_Scorpion, 0, 1], button: 0},
+                left: [sPitfall_Harry_Running, 1, 1], right: [sPitfall_Scorpion, 0, 1], button: 0, rail: 0},
             oArcade_Zerberk: {name: "ZERBERK", play: "stick", boards: [0.05, 0.37, 0.35], edges: [0.46, 0.45, 0.46], glass: [0.12, 0.56, 0.52], strip: 0, above: true, below: false,
-                left: [sZerberk_Hero_Shooting, 1, 1], right: [sZerberk_Robot_Standing, 0, 1], button: 1},
-            oArcade_Mothula: {name: "MOTHULA'S MONEY", play: "lever", boards: [0.52, 0.16, 0.20], edges: [0.46, 0.45, 0.46], glass: [0.98, 0.56, 0.22], strip: -1, above: false, below: false,
-                left: [sArcade_Mothula_Icon_Bell, 0, 0.6], right: [sArcade_Mothula_Icon_Cherry, 0, 0.6], button: #F03038},
+                left: [sZerberk_Hero_Shooting, 1, 1], right: [sZerberk_Robot_Standing, 0, 1], button: 1, rail: 0},
+            oArcade_Mothula: {name: "MOTHULA'S MONEY", play: "lever", boards: [0.31, 0.29, 0.60], edges: [0.62, 0.37, 0.39], glass: [0.42, 0.38, 0.80], strip: 5, above: true, below: true,
+                left: [sArcade_Mothula_Icon_Bell, 0, 0.6], right: [sArcade_Mothula_Icon_Cherry, 0, 0.6], button: #FF9A20, rail: 6},
             oArcade_Poker: {name: "VIDEO POKER", play: "cards", boards: [0.27, 0.44, 0.13], edges: [0.62, 0.37, 0.39], glass: [0.40, 0.58, 0.22], strip: 3, above: true, below: true,
-                left: [sPoker_CardBack, 0, 0.80], right: [sPoker_Cards, 12, 0.80], button: #F03038},
+                left: [sPoker_CardBack, 0, 0.80], right: [sPoker_Cards, 12, 0.80], button: #F03038, rail: 6},
             // Somebody has a television in the sewers. Its glass has no lamps, only the name of who made it
             oArcade_ShredderTV: {name: "CUCCOVISION", play: "dials", boards: [0.34, 0.21, 0.12], edges: [0.78, 0.58, 0.34], glass: [0.17, 0.13, 0.11], strip: -1, above: false, below: false,
-                left: [sEnemy_Chicken, 0, 0.9], right: [sEnemy_Chicken, 1, 0.9], button: #F03038}
+                left: [sEnemy_Chicken, 0, 0.9], right: [sEnemy_Chicken, 1, 0.9], button: #F03038, rail: 0}
         };
     }
     return global.NovaUI.fronts;
@@ -44,7 +44,7 @@ function NovaArcadeFront_Init() {
     ui.front = {middle: shader_get_uniform(shd_NovaCabinet, "u_Middle"), screen: shader_get_uniform(shd_NovaCabinet, "u_Screen"),
         boards: shader_get_uniform(shd_NovaCabinet, "u_Boards"), edges: shader_get_uniform(shd_NovaCabinet, "u_Edges"),
         glass: shader_get_uniform(shd_NovaCabinet, "u_Glass"), left: shader_get_uniform(shd_NovaCabinet, "u_Left"),
-        right: shader_get_uniform(shd_NovaCabinet, "u_Right")};
+        right: shader_get_uniform(shd_NovaCabinet, "u_Right"), rail: shader_get_uniform(shd_NovaCabinet, "u_Rail")};
     ui.knob = {middle: shader_get_uniform(shd_NovaKnob, "u_Middle"), knob: shader_get_uniform(shd_NovaKnob, "u_Knob"),
         colour: shader_get_uniform(shd_NovaKnob, "u_Colour"), to: shader_get_uniform(shd_NovaKnob, "u_To"), sign: shader_get_uniform(shd_NovaKnob, "u_Sign")};
 }
@@ -100,6 +100,7 @@ function NovaArcadeFront_DrawBody(front) {
     shader_set_uniform_f(u.boards, look.boards[0], look.boards[1], look.boards[2], front.sign);
     shader_set_uniform_f(u.edges, look.edges[0], look.edges[1], look.edges[2], front.lamp);
     shader_set_uniform_f(u.glass, look.glass[0], look.glass[1], look.glass[2]);
+    shader_set_uniform_f(u.rail, look.rail);
     if (hall) {
         shader_set_uniform_f(u.left, 0.85, 0.25, 0.75);
         shader_set_uniform_f(u.right, 0.20, 0.75, 0.80);

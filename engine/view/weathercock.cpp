@@ -5,6 +5,7 @@
 #include <iterator>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
@@ -81,9 +82,11 @@ void add_axle(Modeller& bird) {
     bird.rod({{kTail - axle, 0.66}, {kTail + axle * 1.5, 0.56}}, painted(Box::kWornCopper, Matter::kIron, 0.8, 0.9));
 }
 
+// The half of it that one sees from the south. An eye that goes around it (AllAround) needs the other one, too: the same mirrored in the plane of the
+// drawing, so that it has two wings.
 class BirdMaker {
 public:
-    explicit BirdMaker(const Modeller& to) : to_(to) {}
+    BirdMaker(const Modeller& to, double side) : to_(to), side_(side) {}
     void make();
 
 private:
@@ -99,8 +102,15 @@ private:
     void add_tail();
     void add_crest();
     void add_face();
+    Vector on_side(const Vector& there) const { return {there.x, there.y, there.z * side_}; }
+    // A surface of this half, whose places are given for the near one
+    template <typename Place>
+    void lay(int columns, int rows, const Paint& paint, Place&& place) {
+        to_.surface(columns, rows, paint, [&](double across, double below) { return on_side(place(side_ > 0 ? across : 1 - across, below)); });
+    }
 
     Modeller to_;
+    const double side_;  // 1 for the near half, and -1 for the far one
     const Paint body_ = painted(Box::kOldCopper, Matter::kGold, 1, 0.8), dark_ = painted(Box::kOldCopper, Matter::kGold, 0.72, 0.7), worn_ = painted(Box::kEmber, Matter::kArmour, 1, 1);
     const Paint clean_ = painted(Box::kWornCopper, Matter::kIron, 0.78, 0.45);
     const Paint green_ = painted(Box::kDarkStone, Matter::kStone, 0.6, 1);
@@ -113,12 +123,21 @@ void BirdMaker::add_body() {
     const int rows = fine ? 33 : 22, columns = fine ? 12 : 6, clean_rows = rows * 7 / 11;
     const auto border = [](double along) { return 1 - 0.40 * std::sqrt(std::max(std::sin(kPi * std::clamp((along - kFrom) / (kTill - kFrom), 0.0, 1.0)), 0.0)); };
     const auto within = [](double below) { return mix(kFrom, kTill, below); };
-    to_.shell(columns, rows, body_, [&](double across, double below) {
+    const auto metal = [&](double across, double below) {
         const double lower = border(below), dent = fine && across < 0.99 ? chance(static_cast<int>(std::lround(across * columns)), static_cast<int>(std::lround(below * rows)), 77) - 0.5 : 0;
         return body_at(below, mix(-0.22, lower, across)) + Vector{0, -0.10 * dent, 0.22 * dent};
-    });
-    to_.shell(fine ? 4 : 2, clean_rows, clean_, [&](double across, double below) { return body_at(within(below), mix(border(within(below)), 1, across)); });
-    if (fine) to_.shell(1, clean_rows, green_, [&](double across, double below) { return body_at(within(below), border(within(below)) + 0.03 * across - 0.02) + Vector{0, 0, 0.03}; });
+    };
+    const auto band = [&](double across, double below) { return body_at(within(below), mix(border(within(below)), 1, across)); };
+    const auto groove = [&](double across, double below) { return body_at(within(below), border(within(below)) + 0.03 * across - 0.02) + Vector{0, 0, 0.03}; };
+    if (AllAround::is_on()) {
+        lay(columns, rows, body_, metal);
+        lay(fine ? 4 : 2, clean_rows, clean_, band);
+        if (fine) lay(1, clean_rows, green_, groove);
+        return;
+    }
+    to_.shell(columns, rows, body_, metal);
+    to_.shell(fine ? 4 : 2, clean_rows, clean_, band);
+    if (fine) to_.shell(1, clean_rows, green_, groove);
 }
 
 // A thin plate, bent along its quill. Its upper edge runs on to the tip, and the lower one rises to it. Where wind and rain get to its edge that is worn.
@@ -134,10 +153,11 @@ void BirdMaker::add_feather(const Feather& one, const Paint& face) {
     };
     const int rows = to_.is_fine() ? 8 : 4;
     const auto along = [](double below) { return 1 - 0.995 * below * (0.55 + 0.45 * below); };  // more of them near its tip
-    to_.surface(1, rows, worn_, [&](double across, double below) { return place(along(below), -1, 0.30 * (1 - across), 0.5 * (1 - across)); });
+    lay(1, rows, worn_, [&](double across, double below) { return place(along(below), -1, 0.30 * (1 - across), 0.5 * (1 - across)); });
     // Both halves of it meet at the quill in a ridge.
-    to_.surface(1, rows, face, [&](double across, double below) { return place(along(below), across - 1, 0, -one.ridge * across); });
-    to_.surface(1, rows, face, [&](double across, double below) { return place(along(below), across, 0, -one.ridge * (1 - across)); });
+    lay(1, rows, face, [&](double across, double below) { return place(along(below), across - 1, 0, -one.ridge * across); });
+    lay(1, rows, face, [&](double across, double below) { return place(along(below), across, 0, -one.ridge * (1 - across)); });
+    if (AllAround::is_on()) lay(2, rows, dark_, [&](double across, double below) { return place(along(below), 1 - 2 * across, 0, 0.25); });  // and it has a back
 }
 
 void BirdMaker::add_tail() {
@@ -173,10 +193,15 @@ void BirdMaker::add_crest() {
 
 void BirdMaker::add_face() {
     const Paint pale = painted(Box::kPink, Matter::kArmour, 0.8, 0.8);
-    // Its beak, which hangs straight down and ends in a point
-    to_.rod({{at(4.0, 8.6, 1.5), 0.5}, {at(2.9, 9.9, 1.4), 1.25}, {at(1.9, 11.6, 1.6), 1.15}, {at(1.4, 14, 1.5), 0.8}, {at(1.25, 16.2, 1.2), 0.45}, {at(1.3, 18.2, 0.9), 0.06}}, pale);
+    // Its beak, which hangs straight down and ends in a point. Both halves have one together, in the middle.
+    const bool around = AllAround::is_on();
+    const auto beak = [&](double column, double row, double out, double thick) {
+        const Vector there = at(column, row, out);
+        return Knot{{there.x, there.y, around ? 0 : there.z}, thick * (around ? 1.25 : 1)};
+    };
+    if (side_ > 0) to_.rod({beak(4.0, 8.6, 1.5, 0.5), beak(2.9, 9.9, 1.4, 1.25), beak(1.9, 11.6, 1.6, 1.15), beak(1.4, 14, 1.5, 0.8), beak(1.25, 16.2, 1.2, 0.45), beak(1.3, 18.2, 0.9, 0.06)}, pale);
     // Its eye is a dark slit that lies in a pale ring, cut into the metal
-    Modeller side = to_.laid(at(4.0, 9.4, 3.0), {0, 1, 0}, {0, 0, 1});
+    Modeller side = to_.set(on_side(at(4.0, 9.4, 3.0)), {side_, 0, 0}, {0, 1, 0}, {0, 0, side_});
     side.plate(oval({0, 0}, 1.25, 0.62, side.is_fine() ? 16 : 8), {0, 0}, -0.9, -0.1, 0, painted(Box::kBlack, Matter::kStone, 0.6, 0.6));
     side.surface(side.is_fine() ? 28 : 12, side.is_fine() ? 6 : 3, pale, [](double across, double below) {
         const double turn = 2 * kPi * across, x = std::cos(turn), y = std::sin(turn), in = ease(below);
@@ -191,15 +216,15 @@ void BirdMaker::add_shoulder() {
                                    {14, 6.8, 4.7, 0.52}, {17.4, 5.0, 4.4, 0.42}, {20.6, 4.3, 4.2, 0.32}, {23.2, 4.35, 4.1, 0.14}};
     std::vector<Knot> bone, green;
     for (const auto& [column, row, out, thick] : kBone) {
-        bone.push_back({at(column, row, out), thick});
-        if (column < 15) green.push_back({at(column + 0.26, row + 0.16, out - 0.1), thick + 0.04});
+        bone.push_back({on_side(at(column, row, out)), thick});
+        if (column < 15) green.push_back({on_side(at(column + 0.26, row + 0.16, out - 0.1)), thick + 0.04});
     }
     if (to_.is_fine()) to_.rod(green, green_);
     to_.rod(bone, worn_);
 }
 
 void BirdMaker::make() {
-    add_axle(to_);
+    if (side_ > 0) add_axle(to_);
     add_crest();
     add_body();
     add_tail();
@@ -222,6 +247,7 @@ void add_blade(Modeller& to, double angle, const Paint& paint, const Paint& edge
     const auto far = [](double below) { return 1 - 0.99 * below * (0.6 + 0.4 * below); };
     to.surface(2, rows, paint, [&](double across, double below) { return place(far(below), 2 * across - 1, 0); });
     to.surface(1, rows, edge, [&](double across, double below) { return place(far(below), -1, -0.28 * (1 - across)); });
+    if (AllAround::is_on()) to.surface(2, rows, paint, [&](double across, double below) { return place(far(below), 1 - 2 * across, 0) - Vector{0, 0, 0.25}; });
 }
 
 void add_wheel(Modeller& bird) {
@@ -230,6 +256,7 @@ void add_wheel(Modeller& bird) {
     Modeller wheel = bird.set(kHub, front, cross(axle, front), axle), turns = wheel.moving(Weathercock::kWheel);
     // The one behind it, those above and below, and the one before it, each at the beginning of its quarter
     for (const double quarter : {0.75, 0.25, 1.25}) add_blade(turns, kPi * quarter, blade, edge);
+    if (AllAround::is_on()) wheel.turned(0, 0, {{0.01, -1.0}, {0.62, -1.0}}, hub);
     wheel.turned(0, 0, {{0.6, -1.0}, {0.95, -0.8}, {1.05, 0.5}, {0.8, 0.9}, {0.7, 1.2}, {0.3, 1.6}, {0.01, 1.7}}, hub);
     add_blade(turns, kPi * -0.25, blade, edge);
 }
@@ -244,7 +271,8 @@ void Weathercock::add(Modeller& to) {
     to.turned(pole.x, pole.y, {{1.3, pole.z - 3.6}, {1.9, pole.z - 3.2}, {2.0, pole.z - 1.7}, {1.6, pole.z - 1.0}, {0.9, pole.z - 0.7}, {0.01, pole.z - 0.6}}, collar);
     bird.rod({{at(kColumn, 23.8), 0.95}, {at(kColumn, 22), 0.95}, {at(kColumn, 19.6), 1.05}, {at(kColumn - 0.2, 17.4), 1.25}}, painted(Box::kOldCopper, Matter::kGold, 1, 0.8));
     // The wheel is further away than its tail.
-    BirdMaker(bird).make();
+    if (AllAround::is_on()) BirdMaker(bird, -1).make();
+    BirdMaker(bird, 1).make();
     add_wheel(bird);
 }
 

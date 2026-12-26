@@ -41,4 +41,6 @@ FadeToWhite_Alpha = 0;
 
 FadeToGame = false;
 
+NovaOver_Init(); //how far he came, and what is pressed meanwhile
+
 alarm[0] = 40;

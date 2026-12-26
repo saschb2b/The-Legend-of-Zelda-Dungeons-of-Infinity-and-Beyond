@@ -15,6 +15,7 @@ constexpr float kLeast = 0.2f;  // of what has faded (body_shaders.h knows it, t
 
 void Mirror::open(Quality quality, const TiltedCamera& camera, int height) {
     close();
+    if (quality == Quality::kSmallest) return;
     constexpr int kFinest = 2;  // what is seen in water is never sharp
     const int wide = static_cast<int>(std::lround(camera.width())), high = static_cast<int>(std::lround(camera.height()));
     has_floors_ = is_full(quality);
@@ -22,6 +23,7 @@ void Mirror::open(Quality quality, const TiltedCamera& camera, int height) {
     width_ = wide * density;
     height_ = high * density;
     canvas_ = has_floors_ ? graphics_.add_surface(2 * width_, 2 * height_) : graphics_.add_surface(width_, height_);
+    graphics_.set_fleeting(canvas_);
 }
 
 void Mirror::close() {
@@ -58,7 +60,8 @@ void Mirror::draw(const Frame& frame) {
 }
 
 void Mirror::leave() {
-    if (!graphics_.is_blank(canvas_)) return;
+    if (!canvas_) return;
+    if (!graphics_.is_blank(canvas_)) return graphics_.let_go(canvas_);  // no floor shows anything of it
     graphics_.set_target(canvas_);
     graphics_.clear(0);
     graphics_.reset_target();

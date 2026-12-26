@@ -25,6 +25,7 @@ void Shadows::open(Quality quality, const Size& size) {
     size_ = size;
     below_ = !is_full(quality) ? 0 : size.height > Atlas::kHeight ? kNoPrints : kKept + kThrown + kPrints;
     canvas_ = graphics_.add_surface(size.width, size.height + below_);
+    graphics_.set_fleeting(canvas_);
     storm_.open(quality, size);
     lamps_.open(quality);
     thrown_.open(quality);

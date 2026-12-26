@@ -3,6 +3,8 @@
 #include <cmath>
 #include <initializer_list>
 
+#include "view/all_around.h"
+#include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/furniture.h"
 #include "view/rocks.h"
@@ -35,6 +37,17 @@ void add_fireplace(Modeller& to, int seed) {
     constexpr double kBack = 21.4, kFront = 28.8, kFoot = 29.4;
     const auto line = [](double row) { return front_line(row, kFoot); };
     const Paint soot = stone(Box::kCoal, 0.16), sand = stone(Box::kQuartz, 0.36), cream = stone(Box::kQuartz, 0.52), olive = stone(Box::kMossyStone, 0.62), shade = stone(Box::kMossyStone, 0.3), iron_dark = iron(Box::kCoal);
+    if (AllAround::is_on()) {
+        // Its chimney, from behind and from both sides
+        constexpr double kEnd = 16.6, kDeep = kBack + 0.4 - kEnd;
+        const Paint own = stone(Box::kMossyStone, 0.52), pale = stone(Box::kQuartz, 0.33);
+        close_with_stones(to, {1.8, kEnd, 28.4, kDeep, -line(12.4)}, {own, stone(Box::kMossyStone, 0.6), shade, 6.2, 9}, seed);
+        for (const double x : {1.8, 25.8}) to.block({x, kBack - 0.4, 0}, {x + 4.4, kFront - 4, -line(12.4)}, 0.5, own);
+        close_with_stones(to, {2.2, kEnd + 0.4, 27.6, kDeep, -line(2.8), -line(11)}, {pale, stone(Box::kQuartz, 0.4), stone(Box::kQuartz, 0.16), 6.4, 11}, seed + 1);
+        for (const double x : {2.2, 25.4}) to.block({x, kBack - 0.4, -line(12)}, {x + 4.4, kFront - 5, -line(2.8)}, 0.5, pale);
+        to.block({0.3, kEnd - 1, -line(12.8)}, {31.7, kBack + 0.5, -line(10.8)}, 0.9, sand);
+        to.block({-0.2, kEnd - 0.6, -line(4)}, {32.2, kFront + 0.6, -line(1.6)}, 0.9, sand);
+    }
     to.surface(1, 2, soot, [&](double across, double below) { return Vector{6 + 20 * across, kBack + 0.6, 40 * (1 - below)}; });
     to.block({6, kBack + 0.4, 0}, {26, kFront - 0.4, 1.2}, 0.4, shade);
     add_coals(to, {9.4, kBack + 1.4}, {22.6, kFront - 1}, 1, 1.4, seed);
@@ -60,7 +73,7 @@ void add_fireplace(Modeller& to, int seed) {
         double left, top, bottom;
     };
     for (const double side : {-1.0, 1.0}) {
-        front.block({16 + side * 11.8 - 3.6, line(13), -5}, {16 + side * 11.8 + 3.6, 0, -1.4}, 0.6, stone(Box::kMossyStone, 0.14));
+        front.block({16 + side * 11.8 - 3.6, line(13), -5}, {16 + side * 11.8 + 3.6, 0, -1.4}, 0.6, stone(Box::kMossyStone, AllAround::is_on() ? 0.5 : 0.14));
         int number = 0;
         for (const Course& course : {Course{0.9, 13, 17.8}, {1.8, 18.8, 21.8}, {2.2, 22.8, 25.8}, {3, 26.8, 29.4}}) {
             const double inner = 6.9, own = 0.56 + 0.12 * chance(seed + (side > 0 ? 40 : 0), number++, 222);
@@ -166,6 +179,13 @@ void add_kitchen(Modeller& to, int seed) {
     }
 }
 
+// How far a hoop goes around a barrel: half of it is all that one sees from the south.
+struct Hoop {
+    double from = AllAround::is_on() ? 1.5 : 1.08, turn = AllAround::is_on() ? 2 : 1.16;
+    double angle(double across) const { return 3.14159 * (from - turn * across); }
+    int pieces(int half) const { return AllAround::is_on() ? half * 7 / 4 : half; }
+};
+
 // Staves between broad wooden hoops, a rim of the same wood, and a lid of upright boards that lies a little deeper
 struct StaveTones {
     Paint stave, hoop, foot, board, gap;
@@ -176,14 +196,15 @@ void add_staved(Modeller& to, const StaveTones& tones, int seed) {
     to.turned(kX, kY, {{5.8, 0}, {6.4, 2.6}, {6.7, 4.4}}, tones.foot, kFlat);
     to.turned(kX, kY, {{6.7, 4}, {7.1, 8.6}, {6.9, 14}, {6.4, 18.6}}, tones.stave, kFlat);
     if (to.is_fine()) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < (AllAround::is_on() ? 16 : 8); i++) {
             const double angle = 3.14159 * (0.05 + 0.9 * i / 7.0), side = std::cos(angle), out = std::sin(angle) * kFlat;
             to.rod({{{kX + side * 6, kY + out * 6, 0.4}, 0.13}, {{kX + side * 7.14, kY + out * 7.14, 8.8}, 0.17}, {{kX + side * 6.5, kY + out * 6.5, 18.6}, 0.13}}, tones.gap);
         }
     }
+    const Hoop hoop;
     const auto add_hoop = [&](double z, double radius, double high) {
-        to.surface(to.is_fine() ? 16 : 6, to.is_fine() ? 3 : 1, tones.hoop, [&](double across, double below) {
-            const double angle = 3.14159 * (1.08 - 1.16 * across), out = radius + 0.55 * std::sin(below * 3.14159);
+        to.surface(hoop.pieces(to.is_fine() ? 16 : 6), to.is_fine() ? 3 : 1, tones.hoop, [&](double across, double below) {
+            const double angle = hoop.angle(across), out = radius + 0.55 * std::sin(below * 3.14159);
             return Vector{kX + std::cos(angle) * out, kY + std::sin(angle) * out * kFlat, z + high * (0.5 - below)};
         });
     };
@@ -199,7 +220,8 @@ void add_staved(Modeller& to, const StaveTones& tones, int seed) {
     if (!to.is_fine()) return;
     for (const double x : {-6.0, 6.0}) to.block({kX + x - 0.7, kY - 0.6, 19.9}, {kX + x + 0.7, kY + 0.2, 20.4}, 0.1, tones.gap);
 }
-void add_old_barrel(Modeller& to, int seed) { add_staved(to, {upright(Box::kBark, 0.98), wood(Box::kOlive, 1.05), upright(Box::kUmber, 0.75), wood(Box::kOlive, 1.05), wood(Box::kUmber, 0.55)}, seed); }
+// It has stood there for so long that it is dark and a little green, most of all at its foot.
+void add_old_barrel(Modeller& to, int seed) { add_staved(to, {upright(Box::kBark, 0.74), wood(Box::kOlive, 0.70), upright(Box::kMossyStone, 0.70), wood(Box::kOlive, 0.76), wood(Box::kHollow, 0.8)}, seed); }
 void add_light_barrel(Modeller& to, int seed) { add_staved(to, {upright(Box::kBrown, 1.02), wood(Box::kHoney, 0.95), upright(Box::kDark, 0.9), wood(Box::kHoney, 0.95), wood(Box::kDark, 0.8)}, seed); }
 
 // Somebody has painted this one rose red, down to a wavy edge. Its two hoops have pale clasps.
@@ -208,15 +230,16 @@ void add_red_barrel(Modeller& to, int seed) {
     const Paint rose = painted(Box::kRed, Matter::kVarnish, 1.08), deep = painted(Box::kDarkRed, Matter::kVarnish, 1), bare = upright(Box::kDark, 0.95), clasp = painted(Box::kCream, Matter::kGold, 0.95), hollow = wood(Box::kUmber, 0.55);
     to.turned(kX, kY, {{5.6, 0}, {6.4, 2.6}, {7, 7}}, bare, kFlat);
     // The paint: it has run down between the staves, and stopped.
-    to.surface(to.is_fine() ? 28 : 8, to.is_fine() ? 4 : 2, deep, [&](double across, double below) {
-        const double angle = 3.14159 * (1.08 - 1.16 * across), low = 4.6 + 1.3 * std::cos(across * 3.14159 * 7) + 1.4 * std::fabs(across - 0.5), z = 18.6 + (low - 18.6) * below;
+    const Hoop hoop;
+    to.surface(hoop.pieces(to.is_fine() ? 28 : 8), to.is_fine() ? 4 : 2, deep, [&](double part, double below) {
+        const double angle = hoop.angle(part), across = (1.08 - angle / 3.14159) / 1.16, low = 4.6 + 1.3 * std::cos(across * 3.14159 * 7) + 1.4 * std::fabs(across - 0.5), z = 18.6 + (low - 18.6) * below;
         const double radius = 6.5 + 0.75 * std::sin(std::clamp((18.6 - z) / 16, 0.0, 1.0) * 2.6) + 0.12;
         return Vector{kX + std::cos(angle) * radius, kY + std::sin(angle) * radius * kFlat, z};
     });
     for (const double z : {7.6, 13.6}) {
         const double radius = z < 10 ? 7.2 : 7.15;
-        to.surface(to.is_fine() ? 16 : 6, to.is_fine() ? 3 : 1, rose, [&](double across, double below) {
-            const double angle = 3.14159 * (1.08 - 1.16 * across), out = radius + 0.55 * std::sin(below * 3.14159);
+        to.surface(hoop.pieces(to.is_fine() ? 16 : 6), to.is_fine() ? 3 : 1, rose, [&](double across, double below) {
+            const double angle = hoop.angle(across), out = radius + 0.55 * std::sin(below * 3.14159);
             return Vector{kX + std::cos(angle) * out, kY + std::sin(angle) * out * kFlat, z + 2.4 * (0.5 - below)};
         });
         to.block({kX - 1.2, kY + radius * kFlat - 0.4, z - 0.9}, {kX + 1.2, kY + radius * kFlat + 0.95, z + 1}, 0.35, clasp);

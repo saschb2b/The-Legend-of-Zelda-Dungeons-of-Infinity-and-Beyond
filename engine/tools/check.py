@@ -23,6 +23,8 @@ from fnmatch import fnmatch
 from itertools import zip_longest
 from pathlib import Path
 
+from scene import every_picture
+
 ROOT = Path(__file__).resolve().parents[2]
 PLACES = [Path(p) for p in (os.environ.get('BEYOND_REFERENCE'), ROOT / '.build/reference', ROOT.parent / 'own-reference') if p]
 KNOWN = json.loads((Path(__file__).parent / 'known.json').read_text())
@@ -189,10 +191,11 @@ def main():
         sys.exit(f'No case in {folder} begins so, --list has all names' if every else f'There are no recordings in {folder}, so nothing was compared')
     if not options.program.exists():
         sys.exit(f'{options.program} is not built yet, see engine/docs/TESTS.md')
+    more = [*every_picture(options.program.resolve()), *options.options]
     counts = dict.fromkeys(('ok', 'near', 'BAD'), 0)
     with ThreadPoolExecutor(options.jobs) as pool:
         for name, state, seconds, report in pool.map(
-                lambda n: run(options.reference, options.program.resolve(), n, options.keep.resolve(), options.more, options.limit, options.options), names):
+                lambda n: run(options.reference, options.program.resolve(), n, options.keep.resolve(), options.more, options.limit, more), names):
             counts[state] += 1
             print(f'{state:4} {name}  {seconds:.1f} s' + (f'  ({known_for(name, KNOWN)["why"]})' if state == 'near' else ''), flush=True)
             for line in report:

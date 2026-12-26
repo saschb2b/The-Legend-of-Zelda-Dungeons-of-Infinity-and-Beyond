@@ -660,7 +660,7 @@ function State() {
     else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos) + (oSave.Trouble == "" ? "" : " " + oSave.Trouble);
     else if (instance_exists(oMap)) text = "map";
     else if (instance_exists(oDialogueBox)) text = "dialogue" + (oDialogueBox.Status == DialogueBoxStatus.Input ? " asks " + string(oDialogueBox.InputChoice) + " below " + string(MessageLines()) : "") + MessageButtons();
-    else if (instance_exists(oLinkDeath) && oLinkDeath.ShowMenu) text = "over row " + string(oLinkDeath.Selector_Index);
+    else if (instance_exists(oLinkDeath) && oLinkDeath.ShowMenu) text = "over row " + string(oLinkDeath.Selector_Index) + " told " + oLinkDeath.Told;
     else if (instance_exists(oChessBoard)) text = ChessState();
     var items = global.Inventory.ItemData;
     var facings = ["?", "up", "down", "left", "right"];

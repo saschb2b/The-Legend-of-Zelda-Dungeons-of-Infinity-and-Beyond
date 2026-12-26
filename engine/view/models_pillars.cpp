@@ -1,7 +1,9 @@
 // What stands free in halls and is two tiles wide: square pillars, the stone knights of castle, basement and prison, the pearl of the temple
 // and the crystal of the fortress.
 #include <cmath>
+#include <vector>
 
+#include "view/all_around.h"
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
@@ -66,11 +68,20 @@ void add_knight(Modeller& hall) {
     add_footing(hall, 2.2, shade);
     hall.block({0.9, 17.2, 2}, {15.1, 31.4, 3.4}, 0.5, dark);
     Modeller to = hall.sized({kMiddle, 26, 3.4}, 1.15);
-    // The cloak behind him reaches to the ground.
-    to.surface(8, 4, dark, [](double across, double below) {
-        const double turn = (across - 0.5) * 3.4, wide = 3.8 + below * 2.4 + 0.35 * std::cos(across * 25);
+    // The cloak behind him reaches to the ground. Its outer side is seen by an eye that goes around him.
+    const auto cloak = [](double across, double below, double more) {
+        const double turn = (across - 0.5) * 3.4, wide = 3.8 + below * 2.4 + 0.35 * std::cos(across * 25) + more;
         return Vector{kMiddle + std::sin(turn) * wide, 24.6 - std::cos(turn) * wide * 0.5, 18.6 - below * 15.2};
-    });
+    };
+    to.surface(8, 4, dark, [&](double across, double below) { return cloak(across, below, 0); });
+    if (AllAround::is_on()) {
+        to.surface(to.is_fine() ? 20 : 8, 4, shade, [&](double across, double below) { return cloak(1 - across, below, 0.35); });
+        // Its hem, and the clasps on his shoulders
+        std::vector<Modeller::Knot> hem;
+        for (int i = 0; i <= 16; i++) hem.push_back({cloak(i / 16.0, 0.985, 0.2), 0.42});
+        to.rod(hem, body);
+        to.rod({{{kMiddle - 3.6, 24.9, 18.8}, 0.6}, {{kMiddle, 22.9, 19}, 0.7}, {{kMiddle + 3.6, 24.9, 18.8}, 0.6}}, mid);
+    }
     for (const double side : {-1.0, 1.0}) {
         const double x = kMiddle + side * 2.1;
         to.block({x - 1.3, 25, 3.3}, {x + 1.3, 29.8, 5}, 0.9, body);
@@ -135,11 +146,13 @@ void add_pearl(Modeller& to) {
     to.turned(kMiddle, kDown, {{7.2, 11.4}, {7.9, 12}, {7.9, 13.6}, {7.2, 14.2}, {0.1, 14.3}}, mid, 0.96);
     to.turned(kMiddle, kDown, {{7.7, 13.2}, {7.9, 13.7}, {7.3, 14.2}}, pale, 0.96);
     // A shell holds the pearl: its back stands, its front is low.
-    to.surface(12, 3, body, [](double across, double below) {
+    const auto shell = [](double across, double below, double thick) {
         const double turn = across * 2 * kPi, back = 0.5 - 0.5 * std::cos(turn), wave = 0.5 + 0.5 * std::cos(turn * 7);
-        const double far = 6.6 - below * 2.2 - 0.5 * wave * (1 - below), high = 14 + (2.2 + 6.6 * back + 0.8 * wave) * (1 - below);
+        const double far = 6.6 - thick - below * 2.2 - 0.5 * wave * (1 - below), high = 14 + (2.2 + 6.6 * back + 0.8 * wave) * (1 - below);
         return Vector{kMiddle + std::sin(turn) * far, kDown + std::cos(turn) * far, high};
-    });
+    };
+    to.surface(12, 3, body, [&](double across, double below) { return shell(across, below, 0); });
+    to.surface(12, 3, mid, [&](double across, double below) { return shell(1 - across, below, 0.35); });
     to.turned(kMiddle, kDown, {{3.4, 15.5}, {4.8, 17.3}, {5.4, 19.6}, {5, 21.8}, {3.8, 23.5}, {2, 24.6}, {0.05, 25}}, pearl);
     to.ball({kMiddle - 1.6, kDown + 2.2, 23}, {1.3, 1.1, 0.8}, shine);
     std::vector<Modeller::Knot> edge;

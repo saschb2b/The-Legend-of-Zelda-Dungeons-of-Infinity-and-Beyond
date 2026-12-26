@@ -61,7 +61,7 @@ void test_leaves() {
             for (const Corner& corner : fine) halves = halves && (left ? static_cast<double>(corner.x) <= kMiddle : static_cast<double>(corner.x) >= kMiddle);
         }
         // The skins take black lines out of the drawing (Structure::take_lines), so keyholes and eyes have a colour of the view.
-        if (leaf.part == DoorLeaf::kLock || leaf.part == DoorLeaf::kShutter) {
+        if (leaf.part == DoorLeaf::kLocked || leaf.part == DoorLeaf::kLock || leaf.part == DoorLeaf::kShutter) {
             dark = dark && std::any_of(fine.begin(), fine.end(), [](const Corner& corner) { return corner.z > 0.9f && corner.u >= Props::kOnCanvas; });
         }
         for (const double line : {0.0, 7.3, 22.0}) {

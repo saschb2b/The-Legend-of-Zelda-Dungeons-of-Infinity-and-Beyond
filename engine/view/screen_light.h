@@ -23,7 +23,9 @@ public:
         ThingShape shape;
         Vector middle, half;
         double front, wide, far;
-        float patch = 1;  // how bright it is there
+        float patch = 1;   // how bright it is there
+        float own = 1;     // and on the machine itself,
+        double over = 0;   // where so much around the screen has all of it
     };
     static const Glass* glass_of(ThingShape shape);  // nullptr if it has none, or one that looks up
 

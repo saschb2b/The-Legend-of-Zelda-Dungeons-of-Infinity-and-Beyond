@@ -1,7 +1,8 @@
 // The title. These are functions of oTitle, which only counts its steps: everything that is seen and heard follows from `Time`, because
 // the music has fixed places.
 //
-//    44  the light in the dark waits until the place is there. On a slow computer that takes some seconds, and it breathes
+//    44  the light in the dark waits until the place is there. On a slow computer that takes some seconds, and it breathes. A player has seen it since
+//        the program began, and here it goes on: `Waits` counts all of these steps
 //    45  it flares up: it is the light at the end of the gates in our logo. We go backwards, and one gate after the other joins the row, until
 //        the castle's front stands there at 180
 //   174  its wall comes out of the ground to both sides, battlement after battlement, until 232
@@ -47,7 +48,7 @@ function NovaTitle_Flash(from, length, at) { return at < from ? 0 : max(0, 1 - (
 
 function NovaTitle_Init() {
     Time = 0;
-    Waits = 0;
+    Waits = beyond_waited();
     PlaceIsThere = false;
     NovaVista_Remember();
     Music = noone;
@@ -68,10 +69,8 @@ function NovaTitle_Step() {
         room_goto_next();
         exit;
     }
-    if (Time == NovaTitle_Spark - 1 && !PlaceIsThere) {
-        Waits++;
-        return;
-    }
+    if (Time < NovaTitle_Spark) Waits++;
+    if (Time == NovaTitle_Spark - 1 && !PlaceIsThere) return;
     Time++;
     if (Time == NovaTitle_Spark) audio_play_sound(Sound_RupeeGet, 1, false);
     if (Time == NovaTitle_Intro) Music = audio_play_sound(Music_Title_Intro, 1, false);

@@ -115,24 +115,41 @@ const vec3 kHotAir = vec3(0.46, 0.18, 0.02);
 )";
 
 // The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all
-// light through. Of what lies in the corners of a room only the mean is known.
+// light through, and nothing comes back from a floor.
 constexpr const char* kKeptAtCorners = R"(
 uniform vec4 Between;       // as above
 #ifdef CORNERS_READ
 uniform sampler2D Kept;
-uniform vec4 OnKept;
-float see_walls(vec2 at, float high) {
+uniform sampler2D Thrown;
+uniform vec4 OnKept, OnThrown;
+vec3 thrown = vec3(0.0);    // what comes back from the floor before it
+float see_walls(vec2 at, vec2 before, float high) {
     if (Between.x <= 0.0) return 1.0;
     kept_first = kept_there(texture2DLod(Kept, OnKept.xy + at * OnKept.zw, 0.0), high);
     kept_second = kept_there(texture2DLod(Kept, OnKept.xy + vec2(0.5, 0.0) + at * OnKept.zw, 0.0), high);
     raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
-    return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, 0.35);
+    // The better qualities follow what comes back from all floors and walls (returned_light.h). Here the floor before a wall stands for that, so many
+    // times as light as it is.
+    vec4 back = texture2DLod(Thrown, OnThrown.xy + before * OnThrown.zw, 0.0);
+    thrown = back.rgb * (Between.z * 8.0 * (1.0 - 0.6 * smoothstep(22.0, 34.0, high)));
+    // Less light from everywhere gets into a corner, where there is little floor around.
+    return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, max(smoothstep(0.30, 0.92, back.a), 0.35));
+}
+// It has the same limit as there. There it takes the place of most of the light from no side. Here that light stays, so only what is more than that comes
+// on top of it, and nothing gets darker.
+vec3 with_returned(vec3 light, float open) {
+    const vec3 kGrey = vec3(0.30, 0.59, 0.11);
+    float more = max(1.0 - 0.75 * dot(around(open), kGrey) / max(dot(thrown, kGrey), 0.0001), 0.0);
+    vec3 all = light + with_lamps(thrown * more, vec3(0.0), all_lamps);
+    float times = max(dot(all, kGrey) / max(dot(light, kGrey), 0.0001), 1.0), lit = allowed(times);
+    return mix(light * lit, all * (lit / times), 0.4);
 }
 #else
-float see_walls(vec2 at, float high) {
+float see_walls(vec2 at, vec2 before, float high) {
     if (Between.x > 0.0) raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
     return 1.0;
 }
+vec3 with_returned(vec3 light, float open) { return light; }
 #endif
 )";
 

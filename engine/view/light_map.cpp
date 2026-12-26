@@ -9,6 +9,7 @@ void LightMap::open(Quality quality, const Size& size) {
     if (is_full(quality)) return;
     coarse_ = quality == Quality::kSmallest ? 4 : 1;
     canvas_ = graphics_.add_surface(size.width / coarse_, size.height / coarse_);
+    graphics_.set_fleeting(canvas_);
 }
 
 void LightMap::close() {

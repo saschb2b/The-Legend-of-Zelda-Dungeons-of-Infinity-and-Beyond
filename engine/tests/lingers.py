@@ -33,8 +33,8 @@ def play(given, folder, moment, quality, every, more, film):
     lines = ['2 play 0', *commands, *(f'{step} state' for step in range(205, steps))]
     (folder / 'nova-stage.txt').write_text('\n'.join(sorted(lines, key=lambda line: int(line.split()[0]))) + '\n')
     (folder / 'options.ini').write_text(f'[Display]\r\nHD2D="{int(quality > 0)}"\r\nHD2DQuality="{max(quality, 1)}"\r\n')
-    call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '6', '--screen', f'{WIDE}x{HIGH}',
-            '--steps', str(steps), '--every', str(every), '--input', buttons, '--film', f'{film[0]}:{film[1]}', '-', *more, given.original]
+    call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--every-picture', '--fast', '--strict', '--seed', '6',
+            '--screen', f'{WIDE}x{HIGH}', '--steps', str(steps), '--every', str(every), '--input', buttons, '--film', f'{film[0]}:{film[1]}', '-', *more, given.original]
     with (folder / 'log.txt').open('w+') as log, subprocess.Popen(call, stdout=subprocess.PIPE, stderr=log) as game:
         length = sum(len(part) for part in iter(lambda: game.stdout.read(1 << 20), b''))
         code = game.wait(timeout=900)

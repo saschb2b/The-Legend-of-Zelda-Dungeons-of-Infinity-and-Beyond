@@ -214,15 +214,21 @@ def app_image(program, out):
     return result_of(work, out / f'{NAME}-Linux.AppImage')
 
 
+AT_THE_BEGINNING = 'advapi32|gdi32|imm32|kernel32|msvcrt|ole32|oleaut32|setupapi|shell32|user32'  # everything else is loaded late
+
+
 def windows(version, program=None, out=DIST):
     if not program:
         program = compile('windows', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake', '-DCMAKE_PREFIX_PATH=/opt/sdl2',
-                          "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o'", result='beyond.exe',
+                          "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o /out/late.o -L/opt/late'", result='beyond.exe',
                           # CMake does not know that the program needs the resources, so it always has to be linked anew
                           before='rm -f /out/beyond.exe\nx86_64-w64-mingw32-windres --include-dir /source/platforms/windows '
                                  f'-DNUMBERS={",".join(map(str, numbers(version)))} -DVERSION={version} '
-                                 '/source/platforms/windows/beyond.rc /out/resources.o',
-                          after='x86_64-w64-mingw32-strip /out/beyond.exe')
+                                 '/source/platforms/windows/beyond.rc /out/resources.o\n'
+                                 'x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -c /source/platforms/windows/late.c -o /out/late.o',
+                          after='x86_64-w64-mingw32-strip /out/beyond.exe\n'
+                                f'if x86_64-w64-mingw32-objdump -p /out/beyond.exe | grep "DLL Name" | grep -viE " ({AT_THE_BEGINNING})\\.dll"; '
+                                'then echo "The program needs these before it begins. Add them to /opt/late."; exit 1; fi')
     write_zip(out / f'{NAME}-Windows.zip', {
         f'{TITLE}.exe': program, 'LICENSE.txt': licenses('windows'), 'recomplauncher.json': HERE / 'recomplauncher.json'})
     return setup(version, program, out)

@@ -132,7 +132,8 @@ void Statistics::rest(AboutProgram& about, double now) {
     if (!can()) return;
     hear(about, now);
     leave(about.pace, now);
-    if (kCalledByDisplay && !sends_ && queue_.is_worth_a_last_try()) send(now);  // the browser brings it there, whatever becomes of the page
+    if (kMayEndAway && !sends_ && queue_.is_worth_a_last_try()) send(now);
+    write_will(about.pace, now);  // without the stay that has just been told
     keep(now);
 }
 

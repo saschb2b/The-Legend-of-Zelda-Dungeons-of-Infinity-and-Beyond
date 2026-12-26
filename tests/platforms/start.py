@@ -8,7 +8,8 @@ Without --play the program only says its version, on Linux both when the system 
 --play the program loads the original from PortMaster, unless FILE is PortMaster's zeldadoi.zip, and plays into the first field, on to the next
 part of the forest and back. With the saves in FOLDER, a folder savedata, it goes on with their adventure. With --update the program then
 finds a higher version in its menu and replaces itself, on Linux only, where it can be told to trust github.py. NEXT are the packages of
-these versions, one after the other. Without one it is PACKAGE again as 99.0.0. Each of them has to keep the saves. No window appears. On a
+these versions, one after the other, and PACKAGE is the one from before them. Without one it is PACKAGE again as 99.0.0. Each of them has to
+keep the saves. No window appears. On a
 Mac both halves of the program have to start. On Windows the game keeps its files in the real place for them. The folder in an AppImage is
 shown by a second process: the game has to play on without it, and to end well if both are ended at once, as Steam does it. It also puts itself
 into the list of apps, goes along when it is moved, and takes itself out again. desktop-file-validate and python3-gi, GNOME's reader, look at that
@@ -101,6 +102,12 @@ def version_of(program, *before):
     return subprocess.run([*before, program, '--version'], stdout=subprocess.PIPE, text=True, check=True, timeout=120).stdout.strip()
 
 
+def as_on_a_screen(program):
+    """Hidden, the game leaves out the pictures that nobody saves, unless it is told not to. Versions up to 3.0.0-beta.3 draw them all and do not know the word."""
+    word = '--every-picture'
+    return [word] * (word in subprocess.run([program, '--help'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=120).stdout)
+
+
 def shorter(text):
     """What the first thread does, out of what `sample` or gdb say about all of them. `sample` looks at a program for three seconds, and here are
     the calls that took most of these, and the functions in which all threads were most often."""
@@ -184,8 +191,9 @@ def data_of(program, home):
     return (Path(os.environ['APPDATA']) if os.name == 'nt' else home / ('Library/Application Support' if MAC else '.local/share')) / name
 
 
-def play(program, out, original, saves):
-    """The first start ends when the original is there. The second one goes through title and menu, and the last picture shows where to."""
+def play(program, out, original, saves, old):
+    """The first start ends when the original is there. The second one goes through title and menu, and the last picture shows where to. An old version
+    only has to get that far: what the new one can do better is not asked of it."""
     home = out / 'home'
     data = data_of(program, home)
     if data.exists() and data != program.parent:
@@ -198,7 +206,7 @@ def play(program, out, original, saves):
     if MAC:
         (data / 'savedata/options.ini').write_text(LOW)
     before = hashes(data / 'savedata')
-    start = {'args': [program, '--mute', *(['--data', data] if data == program.parent else [])], 'stdout': subprocess.DEVNULL,
+    start = {'args': [program, '--mute', *as_on_a_screen(program), *(['--data', data] if data == program.parent else [])], 'stdout': subprocess.DEVNULL,
              'env': {**os.environ, 'DO_NOT_TRACK': '1', 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share'), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
     if os.name != 'nt':
         start['start_new_session'] = True
@@ -221,13 +229,14 @@ def play(program, out, original, saves):
         time.sleep(0.1)
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
-    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 600, out)
+    # The same short walk took 440, 570 and more than 600 seconds on GitHub's Macs within one morning
+    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 1200 if MAC else 600, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]
     if len(set(places)) < 2:
         raise SystemExit(f'The game did not get beyond {places}.')
-    if program.suffix == '.AppImage':
+    if program.suffix == '.AppImage' and not old:
         lose_folder(program, data, start, out)
         be_listed(program, data, start['env'])
     compare(saves, data)
@@ -422,7 +431,7 @@ def main():
         if args.version and said != args.version:
             raise SystemExit(f'It should be {args.version}.')
     if args.play or args.update is not None:
-        start = play(program, out, args.original, args.saves)
+        start = play(program, out, args.original, args.saves, old=bool(args.update))
     if args.update == []:
         update(program, one_byte_more(args.package, out), out, start, '99.0.0')
     for package in args.update or ():

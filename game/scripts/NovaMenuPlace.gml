@@ -33,6 +33,7 @@ function NovaMenuPlace_Step(waits) {
         PlaceDark = 1;
     }
     global.NovaVista_Who = NovaMenu_Hero();
+    global.NovaVista_Lamp = NovaMenu_Lamp();
 }
 
 function NovaMenuPlace_Leave() {

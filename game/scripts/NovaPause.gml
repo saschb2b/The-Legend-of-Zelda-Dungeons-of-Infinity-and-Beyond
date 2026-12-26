@@ -112,8 +112,9 @@ function NovaPause_Play(close) {
             NovaPause_OpenOptions();
             Options.origin = "controls";
             Options.tab = array_get_index(Options.tabs, "Controls");
-            Options.focus = input_profile_get() == "keyboard" ? 1 : 0;
-            NovaOptions_OpenDevice(Options, Options.focus == 1 ? Input_Index.Keyboard : Input_Index.Gamepad);
+            var keys = input_profile_get() == "keyboard";
+            Options.focus = array_get_index(NovaOptions_Rows(Options), keys ? "keyboard" : "gamepad");
+            NovaOptions_OpenDevice(Options, keys ? Input_Index.Keyboard : Input_Index.Gamepad);
             break;
         default:
             Dialog = true;
@@ -267,7 +268,7 @@ function NovaPause_DrawRows(layout) {
 
 // Draws the menu over the finished picture, in the pixels of the window
 function NovaPause_DrawOver() {
-    NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha));
+    NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha) * (OptionsOpen ? 1 - NovaOptions_Away() : 1));
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
     NovaMenu_Fit();
     if (OptionsOpen) NovaOptions_Draw(Options, Alpha);

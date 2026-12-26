@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
+#include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/crystals.h"
 #include "view/furniture.h"
@@ -22,20 +24,24 @@ Paint clay(PaintBox::Colour colour, double light = 1) { return painted(colour, M
 Paint glass(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kGlass, light, 0.8); }
 
 // A bottle is known by its outline, and from above one sees little more than its cork. So those of odd shapes lean back like the drawing of a statue,
-// until they face the viewer. Here y goes to the viewer and z from the foot to the cork. It stands there, and is as thick as this.
-Modeller as_seen(const Modeller& to, double x, double y, double thick) { return to.laid({x, y + 0.559 * thick, 0.829 * thick}, {0, 0.559, 0.829}, {0, -0.829, 0.559}); }
+// until they face the viewer. Here y goes to the viewer and z from the foot to the cork. It stands there, and is as thick as this. For an eye that goes
+// around them they stand upright.
+Modeller as_seen(const Modeller& to, double x, double y, double thick) {
+    if (AllAround::is_on()) return to.laid({x, y - 0.6, 0}, {0, 1, 0}, {0, 0, 1});
+    return to.laid({x, y + 0.559 * thick, 0.829 * thick}, {0, 0.559, 0.829}, {0, -0.829, 0.559});
+}
 
 // A round flask with two green bands around what glows in it like a fire. Its neck is thin and as light as that, and the light on its belly is there in
 // every quality: or else, from above, it is a bun with a thick lid.
 void add_potion(Modeller& to, int) {
-    const Paint red = clay(Box::kGarnet, 1.2), fire = clay(Box::kTopaz, 0.95), green = clay(Box::kLeaf), white = clay(Box::kLinen, 1.25), grey = clay(Box::kGreyLinen, 0.8);
+    const Paint red = glass(Box::kScarlet, 1.05), fire = glass(Box::kAmber, 1.25), green = glass(Box::kLeaf, 1.1), white = glass(Box::kLinen, 1.2), grey = glass(Box::kGreyLinen, 0.75);
     Modeller on = as_seen(to, 4.4, -1.6, 3.2);
     on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.5}, {1.2, 7}}, red);
-    on.turned(0, 0, {{1.5, 6.6}, {1.1, 7.3}, {1.05, 9.8}}, fire);
+    on.turned(0, 0, {{1.5, 6.6}, {1.1, 7.3}, {1.05, 9.8}}, red);
     on.turned(0, 0, {{3.6, 1}, {3.94, 1.6}, {3.96, 2.1}, {3.8, 2.2}}, green);
     on.turned(0, 0, {{3.3, 5.3}, {2.8, 6}, {2.4, 6.4}, {2.1, 6.5}}, green);
-    on.ball({-0.2, 2.6, 3.8}, {2.3, 1.5, 1.3}, fire);
-    on.ball({-0.7, 3.8, 4.3}, {0.8, 0.6, 0.6}, white);
+    on.ball({-0.2, 2.7, 3.8}, {2.3, 1.32, 1.3}, fire);
+    on.ball({-0.7, 3.55, 4.3}, {0.8, 0.5, 0.6}, white);
     on.turned(0, 0, {{1.4, 9.4}, {2.2, 9.9}, {2.3, 11.7}, {1.9, 12.2}, {0.1, 12.3}}, white);
     on.ball({0, 1.6, 11.4}, {1.2, 0.8, 0.45}, grey);
 }
@@ -107,6 +113,16 @@ void add_till(Modeller& to, int) {
     }
     to.surface(1, 1, dark, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kBack + (kFront - kBack) * below, kHigh + (kLow - kHigh) * below}; });
     to.surface(1, 1, body, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kFront, kLow + (3.6 - kLow) * below}; });
+    if (AllAround::is_on()) {
+        // Its ends and its back, with a slit for the paper
+        constexpr double kFoot = 3.6, kTop = kHigh + 0.5, kStep = kLow + 0.5;
+        add_sheet(to, {14, kFront, kStep}, {14, kBack, kTop}, {14, kFront, kFoot}, {14, kBack, kFoot}, body);
+        add_sheet(to, {2, kBack, kTop}, {2, kFront, kStep}, {2, kBack, kFoot}, {2, kFront, kFoot}, body);
+        add_sheet(to, {14, kBack, kTop}, {2, kBack, kTop}, {14, kBack, kFoot}, {2, kBack, kFoot}, body);
+        Modeller behind = seen_from(to, Side::kBack, 2, kBack, 12, 8);
+        behind.block({1.4, -kHigh + 0.4, -0.4}, {10.6, -kFoot - 1.2, 0.35}, 0.3, low);
+        behind.block({3, -kHigh + 1.6, 0}, {9, -kHigh + 2.3, 0.5}, 0.1, dark);
+    }
     const auto slope = [&](double down) { return Vector{0, kBack + (kFront - kBack) * down, kHigh + (kLow - kHigh) * down}; };
     const int rows = to.is_fine() ? 4 : 2, columns = to.is_fine() ? 4 : 2;
     for (int i = 0; i < rows * columns; i++) {

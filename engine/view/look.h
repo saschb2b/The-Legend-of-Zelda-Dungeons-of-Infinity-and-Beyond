@@ -68,6 +68,7 @@ public:
     // The same for a thing. The game's own pictures are dark where it is dark, but a chest is painted by this view, so it has to be told.
     float hidden(const Stand& stand) const;
     void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
+    void put_returned(int room, float share) const;               // and how much of what comes back there (returned_light.h): all of it, if nobody says less
     void put_tone(const Tone& tone) const { beyond::put_tone(graphics_, tone); }  // the colours of its area. put_room does that, too,
     void put_sunlight(const Lighting::Room& room) const;          // and how light falls in there
     void put_back() const;                                        // what is behind all rooms

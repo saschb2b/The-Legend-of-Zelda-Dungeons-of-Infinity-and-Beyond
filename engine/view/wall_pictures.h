@@ -11,6 +11,7 @@
 #include "draw/graphics.h"
 #include "view/vector.h"
 #include "view/wall_frame.h"
+#include "view/wall_roots.h"
 #include "view/walls.h"
 
 namespace beyond {
@@ -22,6 +23,7 @@ struct WallPicture {
     WallFrame::Side side;
 
     bool is_light() const { return kind <= kDark; }
+    bool is_curtain() const { return kind >= kCurtain && kind <= kCutOverDoor; }
     // The same light without its fire.
     const WallPicture& put_out() const;
     // Where it hangs, if this is the upper left corner of its sprite. False if there is no wall.
@@ -30,8 +32,9 @@ struct WallPicture {
     Rectangle coloured(const WallFrame& frame) const;
     // Which of its shapes it has there, on a wall of this kind (wall_styles.h). Two curtains beside each other should not be the same.
     int shape_of(const WallFrame& frame, int wall_kind) const;
-    // Four corners for each face, in the order of solids.h, and the faces in that in which they have to be drawn. `fine` is as for models.
-    void add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to) const;
+    // Four corners for each face, in the order of solids.h, and the faces in that in which they have to be drawn. `fine` is as for models. A curtain that
+    // has been cut falls as `fall` says (wall_roots.h).
+    void add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to, const RootFall& fall = {}) const;
     // The foot of each of the two flames of a light. One that would be in another wall is not there.
     static constexpr int kFlames = 2;
     static bool has_flame(const WallFrame& frame, int number);

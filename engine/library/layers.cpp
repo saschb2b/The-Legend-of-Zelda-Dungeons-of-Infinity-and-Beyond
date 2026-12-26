@@ -54,6 +54,10 @@ Value layer_sequence_pause(Call& call) {
     if (SequenceThing* const sequence = find_sequence(call)) sequence->paused = true;
     return {};
 }
+Value layer_sequence_speedscale(Call& call) {
+    if (SequenceThing* const sequence = find_sequence(call)) sequence->pace = call.real(1);
+    return {};
+}
 Value layer_sequence_is_finished(Call& call) {
     const SequenceThing* const sequence = find_sequence(call);
     return sequence && sequence->finished ? 1 : 0;
@@ -169,6 +173,7 @@ const Function layer_functions[] = {
     {"layer_sequence_create", 4, 4, layer_sequence_create},
     {"layer_sequence_play", 1, 1, layer_sequence_play},
     {"layer_sequence_pause", 1, 1, layer_sequence_pause},
+    {"layer_sequence_speedscale", 2, 2, layer_sequence_speedscale},
     {"layer_sequence_is_finished", 1, 1, layer_sequence_is_finished},
     {"layer_tilemap_get_id", 1, 1, layer_tilemap_get_id},
     {"tilemap_get", 3, 3, tilemap_get},
