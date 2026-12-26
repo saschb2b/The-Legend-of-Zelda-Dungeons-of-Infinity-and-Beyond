@@ -25,9 +25,16 @@ float most_above(const Lighting& lighting) {
 }
 
 void Lens::open(int width, int height) {
-    for (int i = 0; i < kLightAcross; i++) canvases_[i] = graphics_.add_surface(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
+    for (int i = 0; i < kLightAcross; i++) canvases_[i] = add_canvas(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
     first_ = kFirstSharp;
     last_ = kLastSharp;
+}
+
+// One that is covered by the first thing that is drawn on it in every picture
+int Lens::add_canvas(int width, int height) {
+    const int canvas = graphics_.add_surface(width, height);
+    graphics_.set_fleeting(canvas, true);
+    return canvas;
 }
 
 void Lens::close() {
@@ -102,7 +109,7 @@ void Lens::enlarge(const Sources& from, const Rectangle& to) {
         graphics_.remove_texture(small_);
         small_ = 0;
     }
-    if (!small_) small_ = graphics_.add_surface(width, height);
+    if (!small_) small_ = add_canvas(width, height);
     graphics_.set_bright(small_, shaders_.are_bright());
     graphics_.set_target(small_);
     put_picture(graphics_, from.scene, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 16);
@@ -122,7 +129,7 @@ int Lens::reduce(const Sources& from, bool is_far) {
 
 int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most, const Sources* far) {
     const int width = graphics_.width(canvases_[kSoft]), height = graphics_.height(canvases_[kSoft]);
-    if (!canvas) canvas = graphics_.add_surface(width, height);
+    if (!canvas) canvas = add_canvas(width, height);
     graphics_.set_bright(canvas, shader == ShaderSet::kBrightLight);
     graphics_.set_target(canvas);
     graphics_.set_shader(shaders_[shader]);
@@ -136,7 +143,7 @@ int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most, con
 
 // Blurs a picture in one direction. Gives the canvas.
 int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* from) {
-    if (!canvases_[canvas]) canvases_[canvas] = graphics_.add_surface(graphics_.width(source), graphics_.height(source));  // those for HDR
+    if (!canvases_[canvas]) canvases_[canvas] = add_canvas(graphics_.width(source), graphics_.height(source));  // those for HDR
     const int target = canvases_[canvas];
     graphics_.set_bright(target, canvas == kLightAcross || canvas == kLight);
     const float width = static_cast<float>(graphics_.width(target)), height = static_cast<float>(graphics_.height(target));

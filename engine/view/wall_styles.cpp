@@ -37,7 +37,7 @@ constexpr Course kLedges[] = {
     {0.680, 0.810, 16, kBand, 2, 1, -0.4, 0.30},
     {0.810, 0.895, 16, kBand, 0, 1, -1.2, 0.00},
     {0.895, 1.000, 16, kBand, 4, 4, 1.4, 0.60},
-    {1.000, 1.000, 16, kSleek, 3, 3, -0.2, 0.85},
+    {1.000, 1.000, 16, kSleek, 3, 3, 0.2, 0.85},
 };
 // Stone that hangs down in folds and points, and over it a wavy crown
 constexpr Course kDrapes[] = {

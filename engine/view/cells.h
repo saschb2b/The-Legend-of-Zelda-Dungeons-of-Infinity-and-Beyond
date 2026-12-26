@@ -61,6 +61,7 @@ struct CellGrid {
     std::vector<uint8_t> matters;
     std::vector<uint8_t> walls[kTops];  // of the first two storeys (WallMark). Empty: nobody knows
     int wall_kind = -1;                 // of dungeon that these walls belong to
+    uint32_t beam = 0;                  // of a house: the first tile of the sheet that shows the beam on its walls (Sheet::beam_of)
     std::vector<WallCrack> cracks;      // in these walls
 
     size_t at(int column, int row) const { return static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column); }

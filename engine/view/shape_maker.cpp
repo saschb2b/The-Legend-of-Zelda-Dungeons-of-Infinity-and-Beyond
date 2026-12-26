@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "view/all_around.h"
+
 namespace beyond {
 
 namespace {
@@ -37,10 +39,11 @@ Vector way_at_end(const Part* parts, int pieces, int at, bool at_last, const Alo
 
 void ShapeMaker::add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer) {
     if (length(cross(d.at - a.at, c.at - b.at)) < 0.003) return;
-    Face face{{a, b, c, d}, matter, layer, layer_, -1, -1, 0, 0};
+    Face face{{a, b, c, d}, matter, layer, layer_, -1, -1, 0, 0, 0};
     for (const Point& point : face.corners) {
         face.facing = std::max(face.facing, dot(point.normal, kEye));
         face.below = std::max(face.below, dot(point.normal, kEyeBelow));
+        face.x += point.at.x / 4;
         face.y += point.at.y / 4;
         face.z += point.at.z / 4;
     }
@@ -145,6 +148,11 @@ void ShapeMaker::draw_out(const std::vector<Step>& steps, const Span& span, Matt
             for (Point& point : edge) point.normal = {side ? 1.0 : -1.0, 0, 0};
             add(edge[0], edge[1], edge[2], edge[3], matter, layer);
         }
+        if (AllAround::is_on()) {
+            Point under[4] = {low[1], low[0], low[3], low[2]};
+            for (Point& point : under) point.normal = point.normal * -1;
+            add(under[0], under[1], under[2], under[3], matter, layer);
+        }
         if (i > 0) continue;
         Point back[4] = {low[0], low[1], high[0], high[1]};
         for (Point& point : back) point.normal = along(0) * -1;
@@ -164,6 +172,9 @@ void ShapeMaker::close(const std::vector<Step>& steps, double x, bool right, con
         add(point(from, kFrame, inside), point(to, kFrame, inside), point(from, 0, inside), point(to, 0, inside), held);
     }
 }
+
+// The rows of a room go to the south, so its three ways are those of a left hand.
+Vector ShapeMaker::facing(const Vector& left, const Vector& right, const Vector& below, const Vector& above) { return unit(cross(above - below, right - left)); }
 
 // --- Cloth, wheels and spikes ----------------------------------------------------------------------------------------
 
@@ -240,10 +251,12 @@ void ShapeMaker::lie() { place_.flags |= kLies; }
 
 void ShapeMaker::put(const Face& face, std::vector<Corner>& to) const {
     for (const Point& point : face.corners) {
-        // A corner cannot say that it faces down.
-        const Vector normal = point.normal.z < 0 ? unit({point.normal.x, point.normal.y, 0}) : point.normal;
+        // A corner cannot say that it faces down, or up if one sees the thing from below. Then nothing is left of the floor's shade around its foot either.
+        const bool is_over = place_.eye[2] < 0;
+        const Vector normal = point.normal.z * (is_over ? -1 : 1) < 0 ? unit({point.normal.x, point.normal.y, 0}) : point.normal;
+        const double light = std::clamp(is_over ? mix(point.light, 1, 0.75) : point.light, 0.0, 1.0);
         to.push_back({static_cast<float>(place_.x + point.at.x), static_cast<float>(place_.y + point.at.y), static_cast<float>(place_.z + point.at.z),
-                      body_colour(normal.x, normal.y, 255 * std::clamp(point.light, 0.0, 1.0), face.matter | place_.flags),
+                      body_colour(normal.x, normal.y, 255 * light, face.matter | place_.flags),
                       static_cast<float>(place_.u + point.column), static_cast<float>(place_.v + point.row)});
     }
 }
@@ -252,12 +265,21 @@ void ShapeMaker::finish() {
     constexpr double kAway = -0.05;  // of something round one sees a little of the pieces that already turn away
     if (place_.mirrored > 0) {
         for (Face& face : faces_) {
+            face.x = place_.mirrored - face.x;
             for (Point& point : face.corners) {
                 point.at.x = place_.mirrored - point.at.x;
                 point.normal.x = -point.normal.x;
                 point.column = place_.mirrored - point.column;
             }
         }
+    }
+    if (const Vector eye{place_.eye[0], place_.eye[1], place_.eye[2]}; length(eye) > 0) {
+        // What lies on another face is drawn after it, but not after those on the near side, when it is on the far one.
+        constexpr double kOver = 1.5;
+        for (Face& face : faces_) face.facing = dot({face.x, face.y, face.z}, eye) + face.layer * kOver;
+        std::stable_sort(faces_.begin(), faces_.end(), [](const Face& a, const Face& b) { return a.facing < b.facing; });
+        for (const Face& face : faces_) put(face, to_.seen);
+        return;
     }
     // Who looks up from below sees what stands on something behind it.
     const auto sort = [&](int way, double towards_z) {

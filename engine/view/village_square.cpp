@@ -198,8 +198,8 @@ void add_gate_post(Modeller& to, int) {
     }
     to.turned(kPostX, kPostY, {{6.8, 17.4}, {8.6, 18.4}, {8.8, 19.6}, {7.8, 20.4}}, body, kFlat);
     to.turned(kPostX, kPostY, {{7.8, 19.8}, {9.6, 20.8}, {9.8, 22.4}, {8.8, 23.8}, {7.2, 24.2}}, rim, kFlat);
-    // The bowl, with a dark groove between its leaves
-    to.turned(kPostX, kPostY, {{7.4, 23.6}, {9.6, 26}, {11.8, 29.4}, {13, 34}, {13.2, kPostHigh - 1}}, dark, kFlat);
+    // The bowl, with a dark groove between its leaves. One looks down into it.
+    to.turned(kPostX, kPostY, {{7.4, 23.6}, {9.6, 26}, {11.8, 29.4}, {13, 34}, {13.2, kPostHigh - 1}, {8.4, kPostHigh - 0.6}, {7.9, 35}, {5.6, 31}, {0.01, 29.6}}, dark, kFlat);
     for (const double angle : {0.14, 0.34, 0.66, 0.86}) {
         const auto place = [&](double out, double z) { return Vector{kPostX - std::cos(kPi * angle) * out, kPostY + std::sin(kPi * angle) * out * kFlat, z}; };
         to.rod({{place(7.6, 23.8), 0.35}, {place(11.8, 29.4), 0.5}, {place(13.1, 36), 0.6}}, hollow);

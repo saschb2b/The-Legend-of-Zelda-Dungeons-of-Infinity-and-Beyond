@@ -36,7 +36,7 @@ const Hearth* find_hearth(int column, int row);
 void add_coals(Modeller& to, const Dot& from, const Dot& till, double z, double size, int seed, PaintBox::Colour black = PaintBox::kBlack);
 // A smith's, `at` in its picture
 void add_anvil(Modeller& to, const Vector& at, int seed);
-// The half of a turned body that the viewer sees. Nobody sees more of what stands on a shelf.
+// The half of a turned body that the viewer sees. Nobody sees more of what stands on a shelf, but for an eye that goes around it (all_around.h).
 void add_half(Modeller& to, const Vector& foot, std::initializer_list<Modeller::Ring> rings, const Modeller::Paint& paint);
 // What people have at home, the same in every house. All stand on `foot`: a round jug that one lifts by a ring, beer, and the dish that everybody eats.
 void add_ring_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour ring = PaintBox::kRose);

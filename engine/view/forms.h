@@ -37,14 +37,15 @@ extern const Form kFormTable[kForms];
 
 // The same with what it costs, which the game writes below it.
 Form form_with_price(const Form& form);
-// A piece of a ring of blocks that rise out of the floor and sink into it again: `deep` rows from its frame's first or last edge on.
+// A piece of a ring of blocks that rise out of the floor and sink into it again (switch_walls.h): `deep` rows from its frame's first or last edge on.
 Form form_of_ring(int wide, int deep, bool first, bool last, int raised);
 // A roller with spikes, as large as the way that it blocks. It has rolled so far to the right or to the front, in pixels.
 Form form_of_roller(int wide, int deep, double rolled, int frame);
 // The cart of a mine, which looks like this (mine_carts.h).
 Form form_of_cart(bool across, const MineCart& cart);
-// The eye of a statue, which has gone around it by so many of its steps, and a post of the last gate (still_things.h).
+// The eye of a statue, which has gone around it by so many of its steps, a post of the last gate, and one of the game's rods in its ring (still_things.h).
 Form form_of_eye(int step);
 Form form_of_gate_post();
+Form form_of_rod(int which);
 
 }  // namespace beyond

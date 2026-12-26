@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/arcade_joinery.h"
 #include "view/chance.h"
 #include "view/crystals.h"
@@ -48,11 +49,10 @@ Paint steel(PaintBox::Colour colour, double light = 1) { return painted(colour, 
 constexpr int kSpokes = 5;
 double angle_of(int spoke, int step) { return 2 * kPi / kSpokes * (spoke + step / static_cast<double>(MineCart::kSteps)); }
 
-// One that looks at us. This is the middle of its outer side.
-void add_near_wheel(Modeller& to, const Vector& middle, double radius, int step) {
-    Modeller face = to.upright(middle);
+// One that looks at us. It begins in the middle of its outer side.
+void add_near_wheel(Modeller face, double radius, int step) {
     const double inner = radius - 0.65;
-    face.plate(oval({0, 0}, inner + 0.1, inner + 0.1, to.is_fine() ? 14 : 8), {0, 0}, -0.8, -0.6, 0.05, iron(Box::kOre));
+    face.plate(oval({0, 0}, inner + 0.1, inner + 0.1, face.is_fine() ? 14 : 8), {0, 0}, -0.8, -0.6, 0.05, iron(Box::kOre));
     for (int spoke = 0; spoke < kSpokes; spoke++) {
         const double angle = angle_of(spoke, step), x = std::cos(angle), y = std::sin(angle);
         const auto at = [&](double out, double beside) { return Dot{x * out - y * beside, y * out + x * beside}; };
@@ -60,15 +60,20 @@ void add_near_wheel(Modeller& to, const Vector& middle, double radius, int step)
         face.plate({at(0, -kHalf), at(inner, -kHalf), at(inner, kHalf), at(0, kHalf)}, at(inner / 2, 0), -0.6, -0.2, 0.1, steel(Box::kSteel, 0.95));
     }
     face.ball({0, 0, -0.2}, {0.6, 0.6, 0.4}, steel(Box::kQuartz, 0.9));
-    face.turned(0, 0, {{radius, -1}, {radius, -0.3}, {radius - 0.25, 0}, {inner, 0}, {inner - 0.05, -0.4}}, iron(Box::kPaleOre, 1.15));
+    face.turned(0, 0, {{inner, -0.8}, {radius, -1}, {radius, -0.3}, {radius - 0.25, 0}, {inner, 0}, {inner - 0.05, -0.4}}, iron(Box::kPaleOre, 1.15));
 }
-// And one that shows its edge. Bars go across that, so one sees it turn.
+// And one that shows its edge. Bars go across that, so one sees it turn. An eye that goes around it sees its spokes, too.
 void add_side_wheel(Modeller& to, const Vector& middle, bool is_east, double radius, int step) {
     const double way = is_east ? 1 : -1;
-    add_level_turned(to, middle, is_east, {{radius - 0.3, -1.7}, {radius, -1.4}, {radius, -0.3}, {radius - 0.3, 0}, {0.3, 0.1}}, iron(Box::kPaleOre, 1.1));
+    if (AllAround::is_on()) {
+        add_level_turned(to, middle, is_east, {{0.3, -1.6}, {radius - 0.3, -1.7}, {radius, -1.4}, {radius, -1}}, iron(Box::kPaleOre, 1.1));
+        add_near_wheel(to.set(middle, {0, -way, 0}, {0, 0, -1}, {way, 0, 0}), radius, is_east ? -step : step);
+    } else {
+        add_level_turned(to, middle, is_east, {{0.3, -1.6}, {radius - 0.3, -1.7}, {radius, -1.4}, {radius, -0.3}, {radius - 0.3, 0}, {0.3, 0.1}}, iron(Box::kPaleOre, 1.1));
+    }
     for (int spoke = 0; spoke < kSpokes; spoke++) {
         const double angle = angle_of(spoke, step), y = std::sin(angle) * (radius - 0.08), z = std::cos(angle) * (radius - 0.08);
-        if (y * 0.559 + z * 0.829 < 0.2) continue;  // nobody sees that one
+        if (y * 0.559 + z * 0.829 < 0.2 && !AllAround::is_on()) continue;  // nobody sees that one
         to.rod({{{middle.x - way * 1.4, middle.y + y, middle.z + z}, 0.3}, {{middle.x - way * 0.3, middle.y + y, middle.z + z}, 0.3}}, steel(Box::kQuartz, 0.85));
     }
 }
@@ -155,8 +160,12 @@ Paint rim() { return steel(Box::kSteel, 0.72); }
 void add_tub(Modeller& to, const Tub& tub, bool is_across, const MineCart& cart, int step) {
     constexpr double kNarrow = 1.2, kWorn = 0.45;
     const Paint body = iron(Box::kPaleOre, 1.4), dark = iron(Box::kOre);
-    // Nobody sees the wheels on its far side. This throws a shadow for them.
-    to.surface(1, 1, dark, [&](double across, double below) { return Vector{kX + (1 - 2 * across) * (is_across ? 6.7 : 7.5), tub.back + 0.6, 2 * kWheel * (1 - below)}; });
+    if (!AllAround::is_on()) {
+        // Nobody sees the wheels on its far side. This throws a shadow for them.
+        to.surface(1, 1, dark, [&](double across, double below) { return Vector{kX + (1 - 2 * across) * (is_across ? 6.7 : 7.5), tub.back + 0.6, 2 * kWheel * (1 - below)}; });
+    } else if (is_across) {
+        for (const double x : {3.6, 12.4}) add_near_wheel(to.set({x, tub.back + 0.1, kWheel}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}), kWheel, -step);
+    }
     if (!is_across) {
         for (const double y : {-12.4, -4.4}) {
             add_side_wheel(to, {0.5, y, kWheel + 0.1}, false, kWheel + 0.1, step);
@@ -166,6 +175,10 @@ void add_tub(Modeller& to, const Tub& tub, bool is_across, const MineCart& cart,
     to.block({tub.left + 2, tub.back + 2, 1.4}, {tub.right - 2, tub.front - 1.4, 3}, 0.3, dark);
     to.tapered({tub.left + kNarrow, tub.back + kNarrow, tub.right - kNarrow, tub.front - kNarrow, tub.low}, {tub.left + kWorn, tub.back + kWorn, tub.right - kWorn, tub.front - kWorn, tub.high - 0.6}, 1.2, body);
     add_front(to, tub, kNarrow, kWorn, cart.reversed ? -1 : 1);
+    if (AllAround::is_on()) {
+        Modeller behind = to.set({2 * kX, tub.front + tub.back, 0}, {-1, 0, 0}, {0, -1, 0}, {0, 0, 1});
+        add_front(behind, tub, kNarrow, kWorn, cart.reversed ? 1 : -1);
+    }
     const auto within = [&](double much) { return rounded(tub.left + much, tub.back + much, tub.right - much, tub.front - much, std::max(kRound - much / 2, 0.4)); };
     to.plate(within(0.8), {kX, (tub.back + tub.front) / 2}, tub.high - 1.6, tub.high - 0.5, 0.05, dark);
     to.cord(within(kThick), tub.high - 0.2, kThick, rim());
@@ -179,7 +192,7 @@ void add_front_rim(Modeller& to, const Tub& tub, bool is_across, const MineCart&
         to.rod({{{kX + side * worn.x * wide, y + 0.25, z + 0.3}, 0.2}, {{kX + side * (worn.x + worn.y) / 2 * wide, y + 0.3, z + 0.36}, 0.45}, {{kX + side * worn.y * wide, y + 0.25, z + 0.3}, 0.2}}, steel(Box::kQuartz));
     }
     if (!is_across) return;
-    for (const double x : {3.6, 12.4}) add_near_wheel(to, {x, tub.front - 0.1, kWheel}, kWheel, step);
+    for (const double x : {3.6, 12.4}) add_near_wheel(to.upright({x, tub.front - 0.1, kWheel}), kWheel, step);
 }
 
 }  // namespace

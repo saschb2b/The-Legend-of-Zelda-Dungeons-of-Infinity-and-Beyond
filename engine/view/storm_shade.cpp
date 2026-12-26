@@ -51,7 +51,9 @@ void StormShade::close() {
 void StormShade::prepare(const Frame& frame) {
     if (!is_full(quality_)) return;
     for (int& canvas : canvases_) {
-        if (!canvas) canvas = graphics_.add_surface(size_.width, size_.height);
+        if (canvas) continue;
+        canvas = graphics_.add_surface(size_.width, size_.height);
+        graphics_.set_fleeting(canvas, true);
     }
     // Whoever sees the whole forest at once does not see its shadows move.
     if (frame.camera.low() >= 1) {
@@ -217,7 +219,7 @@ void StormShade::draw_lamp(const Frame& frame, bool upper, int number) {
     }
     use_shapes();
     for (const Stand& stand : frame.stands) {
-        if (stand.form || !throws_shadow(stand, upper)) continue;
+        if (stand.form || !throws_shadow(stand, upper) || (lamp.worn && stand.is_his())) continue;
         const float z = static_cast<float>(stand.spot.z);
         const Lamp::Arrival light = lamp.arrive(static_cast<float>(stand.middle + stand.spot.aside), static_cast<float>(stand.spot.y), z);
         const float far = std::hypot(light.across, light.down);

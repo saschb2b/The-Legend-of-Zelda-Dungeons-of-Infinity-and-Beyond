@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/pieces.h"
 #include "view/prop_builder.h"
@@ -175,6 +176,13 @@ bool Props::find_spot(double at_x, double at_y, bool lower, Spot& spot) const {
         const SolidSpot found = find_solid(piece->parts, piece->count_parts(), tall, mirrored ? piece->width * kTile - across : across, at_y - y - top * kTile);
         if (found.kind == SolidSpot::kNothing) return false;
         spot = {end - found.north, base + found.rise, found.kind == SolidSpot::kCard ? end : at_y, end, 0, piece->step, false};
+        if (piece->step && AllAround::is_on()) {
+            // The game has whoever climbs it on its top at once, and from the south that looks right. An eye behind him sees the steps that he goes up.
+            constexpr double kSteps = 9.4, kSooner = 1.25;  // rows of its drawing, and how much before their end he is up there
+            const double part = std::clamp((at_y - y - top * kTile) / kSteps, 0.0, 1.0);
+            spot.y = at_y + (spot.y - at_y) * part;
+            spot.z = base + found.rise * std::min(part * kSooner, 1.0);
+        }
         return true;
     }
     const Prop& prop = cell(plane, column, row).prop;

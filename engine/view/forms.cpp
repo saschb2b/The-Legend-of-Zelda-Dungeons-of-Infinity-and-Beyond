@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/switch_walls.h"
+
 namespace beyond {
 
 namespace {
@@ -27,11 +29,6 @@ constexpr Solid ball(Matter::Kind matter, int left, int right, int top, int fron
     part.back = part.top = static_cast<uint8_t>(top);
     part.front = static_cast<uint8_t>(front);
     part.foot = static_cast<uint8_t>(foot);
-    return part;
-}
-
-constexpr Solid lower(Solid part, int top) {
-    part.back = part.top = static_cast<uint8_t>(top);
     return part;
 }
 
@@ -151,21 +148,13 @@ Form form_with_price(const Form& form) {
     return wide;
 }
 
-// The frame lies on the floor, and the block stands in it.
 Form form_of_ring(int wide, int deep, bool first, bool last, int raised) {
-    const int back = first ? 0 : 4, front = deep + 4 + (last ? 0 : 2), rows = last ? deep + 7 : front;
     Form form;
     form.width = static_cast<uint8_t>(wide);
-    form.height = static_cast<uint8_t>(rows);
-    const int edge = last ? rows : deep + 4;
-    Solid& frame = form.parts[0];
-    frame.body = Solid::kFlat;
-    frame.right = static_cast<uint8_t>(wide);
-    frame.back = frame.top = static_cast<uint8_t>(back);
-    frame.front = frame.foot = static_cast<uint8_t>(edge);
-    Solid& block = form.parts[1];
-    block = lower(box(Matter::kStone, wide - 2, front - raised, front, 1 + 2 * raised), 4 - raised);
-    block.left = 2;
+    form.height = form.foot = static_cast<uint8_t>(last ? deep + SwitchWall::kFoot : deep + SwitchWall::kJoint + 2);
+    form.shape = ThingShape::kSwitchWall;
+    form.turned = SwitchWall::ends(first, last);
+    form.frame = static_cast<int8_t>(raised);
     return form;
 }
 
@@ -175,6 +164,7 @@ Form form_of_cart(bool across, const MineCart& cart) {
 
 Form form_of_eye(int step) { return shaped("", 8, ThingShape::kBeamosEye, 8, step); }
 Form form_of_gate_post() { return with_height(shaped("", 7, ThingShape::kGatePost, 16), 16); }
+Form form_of_rod(int which) { return with_height(shaped("", 16, ThingShape::kRod, 17, which), 17); }
 
 Form form_of_roller(int wide, int deep, double rolled, int frame) {
     constexpr double kQuarter = 5.3 * 1.5708;  // of the way around it

@@ -22,7 +22,7 @@ public:
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
         kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
-        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kScreenLight, kFringe, kFringeThing, kStairwell,
+        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kScreenLight, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kMark, kStillOnFloor, kStillOnSkin,  // shadows
         kWindow, kSunPatch, kThrown, kSpread,                          // light between walls,

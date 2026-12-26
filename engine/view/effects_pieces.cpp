@@ -243,11 +243,11 @@ void Effects::add_motes(const Particle& from, int count, float far, const Colour
 }
 
 // It is torn off, turns over while it falls, and lies there for a while.
-void Effects::add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig, float matters) {
-    constexpr int kTwigs = 6;  // particle_shaders.h
+void Effects::add_leaf(const Particle& from, float size, const Colour& colour, Leaf what, float matters) {
+    constexpr int kPetals = 4, kLeaves = 6, kEnd = 63;  // of the seeds, from the twigs on (particle_shaders.h)
     Particle leaf = from;
     leaf.shape = Particle::kLeaf;
-    leaf.seed = static_cast<uint8_t>(is_twig ? between(0, kTwigs) : between(kTwigs, 63));
+    leaf.seed = static_cast<uint8_t>(what == Leaf::kTwig ? between(0, kPetals) : what == Leaf::kPetal ? between(kPetals, kLeaves) : between(kLeaves, kEnd));
     leaf.size = size;
     leaf.weight = 0.050f;
     leaf.drag = 0.055f;
@@ -299,8 +299,8 @@ Particle Effects::piece_of(const Particle& middle, float way, float half) {
     piece.x += std::cos(way) * half * 0.6f;
     piece.y += std::sin(way) * half * 0.4f;
     piece.z += around(0, 0.7f) * half * kUpright;
-    piece.across = std::cos(way) * fast;
-    piece.down = std::sin(way) * fast * 0.7f;
+    piece.across = middle.across + std::cos(way) * fast;
+    piece.down = middle.down + std::sin(way) * fast * 0.7f;
     piece.up = between(0.7f, 2.3f);
     piece.weight = 0.2f;
     piece.bounce = 0.35f;

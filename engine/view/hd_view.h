@@ -30,6 +30,7 @@
 #include "view/stairwell.h"
 #include "view/steady_time.h"
 #include "view/things.h"
+#include "view/tossing.h"
 #include "view/workshop.h"
 #include "world/picture.h"
 
@@ -129,6 +130,8 @@ public:
     void uncover();
     // How far the player has walked on the stair between two floors (stairwell.h), below 0 if that leads down to the left. 0: he is not there.
     double stair() const;
+    // How large the flame is in the lantern that he has at his belt, from 0 to 1 (NovaLantern.gml).
+    double lantern() const { return on_ ? static_cast<double>((stair() != 0 ? stairwell_.lighting() : lighting_).lantern()) : 0; }
     // How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1.
     double light_beside(bool is_beside) const;
 
@@ -186,6 +189,7 @@ private:
     Lighting lighting_;
     Staging staging_;
     Stairwell stairwell_;
+    Tossing tossing_;
     Effects effects_;
     Scene scene_;
     Workshop workshop_;

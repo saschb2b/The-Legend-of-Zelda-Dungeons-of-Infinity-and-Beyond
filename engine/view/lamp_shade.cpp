@@ -82,9 +82,10 @@ LampShade::Known LampShade::look_around(const Frame& frame) const {
     for (int i = 0; i < Lamps::kMost; i++) {
         const Lamp& lamp = frame.lighting.lamps().at(i);
         if (!lamp.fixed || lamp.sum() <= 0) continue;
+        const Lamps::Place& rests = frame.lighting.lamps().rests(i);
         const float (&before)[4] = known_.lamps[i];
-        const bool same = before[0] == lamp.x && before[1] == lamp.y && before[2] == lamp.z && before[3] * kMore >= lamp.reach;
-        const float place[4] = {lamp.x, lamp.y, lamp.z, same ? before[3] : lamp.reach};
+        const bool same = before[0] == rests.x && before[1] == rests.y && before[2] == rests.z && before[3] * kMore >= lamp.reach;
+        const float place[4] = {rests.x, rests.y, rests.z, same ? before[3] : lamp.reach};
         std::copy_n(place, 4, now.lamps[i]);
     }
     return now;

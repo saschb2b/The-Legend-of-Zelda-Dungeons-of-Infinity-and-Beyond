@@ -205,6 +205,14 @@ bool PropBuilder::has_part(int plane, int column, int row, int number, int at, b
     return !mirrored && cell.decor && cell.decor == piece.tile(at) && find_village_body(piece.left, piece.top);
 }
 
+// Posts can stand so close behind each other that the upper tile of one lies where the lower one of another would be.
+bool PropBuilder::is_behind_post(int plane, int column, int row, const Piece& piece) const {
+    const Prop& below = prop(plane, column, row + 1);
+    if (piece.width != 1 || piece.height != 2 || !below.piece || below.at) return false;
+    const Piece& other = kPieceTable[below.piece - 1];
+    return other.width == 1 && other.height == 2 && find_village_body(other.left, other.top);
+}
+
 // Whether every tile of a piece lies on this plane or over it. Of what has a body of its own most are enough: the level has a wrong tile here
 // and there. But one of them has to be on the plane, unless all lie over it.
 bool PropBuilder::find_whole(int plane, int column, int row, int number) const {
@@ -217,7 +225,8 @@ bool PropBuilder::find_whole(int plane, int column, int row, int number) const {
         own += here;
         found += here || has_part(Props::kOver, column, row, number, at, mirrored);
     }
-    return find_village_body(piece.left, piece.top) ? found * 4 >= all * 3 && (own || found == all) : found == all;
+    if (!find_village_body(piece.left, piece.top)) return found == all;
+    return (found * 4 >= all * 3 && (own || found == all)) || (own && is_behind_post(plane, column, row, piece));
 }
 
 // Whether the room has the one that begins there, on this plane or over it, the other way round

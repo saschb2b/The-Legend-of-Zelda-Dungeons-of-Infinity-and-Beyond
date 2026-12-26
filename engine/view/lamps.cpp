@@ -58,7 +58,8 @@ void Lamps::hold() {
     for (Candidate& candidate : candidates_) {
         const auto held = find(candidate.name);
         if (held == held_.end()) continue;
-        const float across = candidate.lamp.x - held->lamp.x, down = candidate.lamp.y - held->lamp.y, up = candidate.lamp.z - held->lamp.z;
+        const Place now = light_of(candidate.lamp), last = light_of(held->lamp);
+        const float across = now.x - last.x, down = now.y - last.y, up = now.z - last.z;
         const float steps = static_cast<float>(std::max(passed_, 1)), part = std::hypot(across, down, up) <= kFurthest * steps ? 1 / steps : 0;
         held->across = across * part;
         held->down = down * part;
@@ -143,12 +144,14 @@ void Lamps::place(float early) {
     }
     for (int i = 0; i < kMost; i++) {
         shown_[i] = places[i] ? places[i]->lamp : Lamp{};
+        rests_[i] = {shown_[i].x, shown_[i].y, shown_[i].z};
         if (!places[i]) continue;
         Colour& colour = shown_[i].colour;
         const float strength = places[i]->strength;
-        shown_[i].x -= places[i]->across * early;
-        shown_[i].y -= places[i]->down * early;
-        shown_[i].z -= places[i]->up * early;
+        const Place light = light_of(shown_[i]);
+        shown_[i].x = light.x - places[i]->across * early;
+        shown_[i].y = light.y - places[i]->down * early;
+        shown_[i].z = light.z - places[i]->up * early;
         colour = {colour.red * strength, colour.green * strength, colour.blue * strength};
         shown_[i].halo *= strength;
     }

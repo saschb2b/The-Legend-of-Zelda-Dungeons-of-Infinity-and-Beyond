@@ -47,6 +47,7 @@ struct Solid {
     uint8_t front = 0, foot = 0;  // those down to `front` are level, those down to `foot` upright at the near edge
     uint8_t on = 0;               // 1 for what stands on the first part, 2 on the second. 0: on the floor
     uint8_t high = 0;             // of its front in the room, 0: as its picture says
+    uint8_t lined = 0;            // so many columns at both ends of its picture are lines around it. Its sides show the middle of its top then
 
     bool is_card() const { return body == kCard || body == kBall; }
     bool operator==(const Solid& other) const;
@@ -63,6 +64,8 @@ struct SolidPlace {
     int joined[2] = {-1, -1};
     int scene = -1;              // the game on its screen (arcade_scenes.h). -1: that shows its picture, like everything else
     int mirrored = 0;            // how wide its picture is, if that and the body are the other way round (shape_maker.h)
+    // The way to who looks at it, if it does not stand upright. Then all its faces are in the order for that one, and nothing else is made (shape_maker.h).
+    double eye[3] = {0, 0, 0};
 };
 
 struct SolidFaces {

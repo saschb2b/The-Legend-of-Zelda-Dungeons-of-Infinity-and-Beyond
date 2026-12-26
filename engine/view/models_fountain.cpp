@@ -1,7 +1,9 @@
 // The basin of golden stone in the caves of the fairies: eight-sided, and in its water stands a figure with a hood and two raised wings.
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/models.h"
+#include "view/models_backs.h"
 #include "view/models_parts.h"
 
 namespace beyond {
@@ -30,7 +32,17 @@ void add_feather(Modeller& to, const Dot& root, const Dot& tip, double wide, dou
 }
 
 void add_figure(Modeller& to, const Paint& pale, const Paint& gold, const Paint& brown, const Paint& black) {
-    Modeller seen = as_drawn(to);
+    Modeller seen = as_statue(to, drawn_line(18.6, kBrim + 1), kBrim + 21);
+    if (AllAround::is_on()) {
+        add_fairy_back(seen, {pale, gold, brown});
+        Modeller behind = other_side(seen);
+        for (const bool right : {false, true}) {
+            const auto x = [right](double left) { return right ? 32 - left : left; };
+            add_feather(behind, {x(10.8), 7.2}, {x(3.5), 0.5}, 1.5, 1.6, gold, pale);
+            add_feather(behind, {x(10.4), 8.8}, {x(1.3), 1.9}, 1.55, 2.2, gold, gold);
+            add_feather(behind, {x(10), 10.2}, {x(1), 3.7}, 1.5, 2.8, brown, gold);
+        }
+    }
     // Three feathers to a wing. The upper one lies before the others.
     for (const bool right : {false, true}) {
         const auto x = [right](double left) { return right ? 32 - left : left; };

@@ -12,6 +12,9 @@ namespace beyond {
 
 struct Lamp {
     float x = 0, y = 0, z = 0;  // in the room, z over the upper floor
+    // So far from there its light comes in this picture, across, down and up: a flame wanders by a pixel or two, what hangs on a chain swings. Whoever makes a lamp sets it and leaves
+    // the place itself alone, because what stands around that is only found once (lamp_shade.h). Lamps::at gives the place with it, Lamps::rests the one without.
+    float strays[3] = {};
     float reach = 1;            // pixels to where nothing of it arrives any more
     Colour colour;
     float halo = 0;             // how much the air around it shines
@@ -20,6 +23,7 @@ struct Lamp {
     bool casts = false;         // shadows
     bool on_scenery = false;    // stands on a table or the like, which must not throw a shadow then
     bool fixed = false;         // stands still, so that walls can keep its light away (lamp_shade.h)
+    bool worn = false;          // by the player: nothing that is his throws a shadow in it, or a dark wedge would turn with him and hide who stands there
     bool broad = false;         // fills a whole room from nowhere, so nothing keeps it away. It stands still, too
     bool slow = false;          // was announced before it shines, so the one that has to make room for it can fade
 
@@ -48,6 +52,10 @@ public:
 
     // What has been chosen, with the colours faded. Places without a lamp are black.
     const Lamp& at(int place) const { return shown_[place]; }
+    struct Place {
+        float x = 0, y = 0, z = 0;
+    };
+    const Place& rests(int place) const { return rests_[place]; }
     float shadow(int place) const { return shadows_[place]; }  // how strong the shadows of one of the first are
 
     // Every one, in its full colour
@@ -76,6 +84,7 @@ private:
         Lamp lamp;
         float weight;
     };
+    static Place light_of(const Lamp& lamp) { return {lamp.x + lamp.strays[0], lamp.y + lamp.strays[1], lamp.z + lamp.strays[2]}; }
     void hold();
     void give_channels();
     void place(float early = 0);
@@ -88,6 +97,7 @@ private:
     int passed_ = 1;
     float fade_ = 0;          // so much of a lamp comes or goes in them
     Lamp shown_[kMost];
+    Place rests_[kMost];
     float shadows_[kShadows] = {};
 };
 

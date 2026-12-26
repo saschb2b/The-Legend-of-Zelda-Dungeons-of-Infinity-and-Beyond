@@ -9,6 +9,7 @@
 #include "view/figures.h"
 #include "view/fire_drawing.h"
 #include "view/fog.h"
+#include "view/glaze.h"
 #include "view/glows.h"
 #include "view/grove.h"
 #include "view/look.h"
@@ -28,7 +29,7 @@ public:
     // light that belongs to some things.
     Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, DoorDrawing& doors, WallThings& hung, Glows& glows)
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), doors_(doors), hung_(hung),
-          glows_(glows), fog_(graphics, shaders), fires_(graphics, shaders, rooms) {}
+          glows_(glows), fog_(graphics, shaders), fires_(graphics, shaders, rooms), glaze_(graphics) {}
 
     void close() { fires_.close(); }
 
@@ -57,6 +58,7 @@ private:
     void prepare(const Frame& frame, Using what);
     void put_weathercock(const Frame& frame);
     void put_veil(double row);
+    Area below_load(const Frame& frame) const;
     void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_near_trees(const Frame& frame, RoomModels::Which which, double from, double to, float mark);
@@ -70,6 +72,8 @@ private:
     void draw_leaves(const Frame& frame, Props::Group group);
     void draw_thing(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand);
+    void draw_glaze(const Frame& frame, const Stand& stand);
+    void draw_light_on(const Frame& frame, const Stand& stand, int flat);
     void draw_flame(const Frame& frame, const Stand& stand);
     void look_at(const Frame& frame, const Matrix& view);
     float row_of(const Frame& frame, double x, double y, double z) const;
@@ -86,6 +90,7 @@ private:
     Glows& glows_;
     Fog fog_;
     FireDrawing fires_;
+    Glaze glaze_;
     AirMarks marks_;
     Using using_ = kNothing;
     Using known_[3] = {kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants and the meadow have in this picture

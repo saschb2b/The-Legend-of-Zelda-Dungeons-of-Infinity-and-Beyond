@@ -68,14 +68,18 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "FromGround", mood.ground);
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
     put(graphics_, "Present", present);
-    const ReturnedLight::Taken taken = frame_.returned.taken(room.index);
-    put(graphics_, "Taken", {taken.light.red, taken.light.green, taken.light.blue, taken.there});
-    put(graphics_, "Burns", taken.burns ? 1.0f : 0.0f);
+    put_returned(room.index, 1);
     put_tone(room.tone);
     put_sunlight(room);
     put(graphics_, "Nets", mood.nets);
     // In the dark every corner has to be found that the flat picture shows.
     put(graphics_, "Between", {room.walls ? mood.walls : 0.0f, mood.corner + (0.9f - mood.corner) * (1 - room.open), mood.thrown, 0.6f - 0.45f * room.open});
+}
+
+void Look::put_returned(int room, float share) const {
+    const ReturnedLight::Taken taken = frame_.returned.taken(room);
+    put(graphics_, "Taken", {taken.light.red * share, taken.light.green * share, taken.light.blue * share, taken.there * share});
+    put(graphics_, "Burns", taken.burns ? 1.0f : 0.0f);
 }
 
 void Look::put_sunlight(const Lighting::Room& room) const {
@@ -190,6 +194,7 @@ void Look::put_flat(Atlas::Place place, Density density) const {
 
 void Look::put_scenery() const {
     put(graphics_, "Stands", {0, 0, 0});
+    put(graphics_, "Tumbled", {0, 0, 0, 0});
     put(graphics_, "Shaded", {0, 0});
     put(graphics_, "Own", 0.0f);
     put(graphics_, "ScreenHue", Colour{});

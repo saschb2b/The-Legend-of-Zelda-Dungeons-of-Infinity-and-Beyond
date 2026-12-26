@@ -140,7 +140,7 @@ void WallCourses::add_rock(const Run& run, const Crag::Wall& wall, bool on_top, 
             stone.lit = 0.985 - 0.19 * chance(lump.number, wall.seed, 99);
             stone.top = {tops.x + 0.5 + static_cast<double>(kRoof), tops.y + 0.5};
             Stone::Colour tones[kTones];
-            for (int tone = 0; tone < kTones && !behind; tone++) tones[tone] = colour_of(run, lump.along, tone);
+            for (int tone = 0; tone < kTones && !on_top; tone++) tones[tone] = colour_of(run, lump.along, tone);
             for (const Crag::Face& face : lump.faces) {
                 if (face.is_edge != on_top || face.is_top != behind) continue;
                 nodes.clear();
@@ -154,7 +154,9 @@ void WallCourses::add_rock(const Run& run, const Crag::Wall& wall, bool on_top, 
                 if (length(normal) < 1e-6) continue;
                 // The broken edge along the top catches the light like the first ledge.
                 const double light = on_top ? kOfEdges : lump.row->light;
-                if (!behind) stone.front = tones[std::clamp(static_cast<int>(std::lround(mix(lump.row->dark, light, (dot(unit(normal), kLight) - 0.10) / 0.72))), 0, kTones - 1)];
+                const int tone = std::clamp(static_cast<int>(std::lround(mix(lump.row->dark, light, (dot(unit(normal), kLight) - 0.10) / 0.72))), 0, kTones - 1);
+                // It is drawn with the tops, whose picture has no pixel of the wall.
+                if (!behind) stone.front = !on_top ? tones[tone] : on_top_of(tone > 3 ? WallStones::kOfEdges : tone > 2 ? WallStones::kOfCrests : WallStones::kOfTops);
                 put_flat(run, stone, nodes, behind, true, from, to, corners);
             }
         }

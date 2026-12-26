@@ -72,6 +72,17 @@ void add_skull(Modeller& to, int kind) {
     to.plate({{10.8, 1.9}, {21.2, 1.9}, {22.2, 4}, {21.4, 6.9}, {10.6, 6.9}, {9.8, 4}}, {kMiddle, 4.4}, 1.4, 3.5, 0.9, light, 0.5);
 }
 
+// The same beast in a wall at the side that is of rubble (Moldorm's rocks). There one looks along it, and whatever is small would be rubble, too: so it is
+// one pale bone from edge to edge, and only its eyes are holes.
+void add_plain_skull(Modeller& to, int kind) {
+    const Paint black = hole_paint(), shade = wall_paint(kind, 3, 0.9), main = painted(PaintBox::kGreyLinen, Matter::kClay), light = painted(PaintBox::kPaleSteel, Matter::kClay);
+    to.block({kLeft, -0.6, -2.6}, {kRight, kHigh, 0}, 0.4, shade);
+    to.plate(mirrored({{11.4, 22.8}, {9.8, 17}, {6.8, 12.6}, {6.8, 1}, {8.4, -0.6}, {kMiddle, -0.6}}, kMiddle), {kMiddle, 9}, -0.4, 1.8, 0.9, main, 0.6);
+    for (const double side : {-1.0, 1.0}) to.plate(on_side(side, {{8.8, 8.6}, {12.2, 8.6}, {13.8, 11}, {13.4, 13.8}, {11.2, 13.8}, {9.2, 11.6}}), {kMiddle + side * 4.6, 11.2}, 1.2, 2.5, 0.1, black);
+    for (const double x : {-3.0, 0.0, 3.0}) to.plate({{kMiddle + x - 1.2, 17.4}, {kMiddle + x + 1.2, 17.4}, {kMiddle + x + 0.9, 22.6}, {kMiddle + x - 0.9, 22.6}}, {kMiddle + x, 20}, 1.4, 2.4, 0.5, main);
+    to.plate({{9, 1.4}, {23, 1.4}, {24.2, 3.4}, {22.8, 6.4}, {9.2, 6.4}, {7.8, 3.4}}, {kMiddle, 3.9}, 1.6, 3.2, 0.8, light, 0.4);
+}
+
 // --- Locked doors ------------------------------------------------------------------------------------------------------------------------
 
 struct Woods {
@@ -135,7 +146,7 @@ void add_crossed(Modeller& to, const Paint& wood, const Paint& dark_wood, const 
 // Which face their shutters have, and which of them have old boards: catacombs, ruins, mines and Moldorm's rocks
 constexpr bool kHasSkull[kFloorKinds] = {false, false, false, true, false, false, false, false, true, true, true, true};
 constexpr bool kIsOld[kFloorKinds] = {false, false, false, true, false, false, false, true, false, true, true, false};
-constexpr int kCaves = 5;
+constexpr int kCaves = 5, kRocks = 10;
 
 }  // namespace
 
@@ -158,7 +169,8 @@ ModelSpace leaf_space(const WallFrame& frame) {
 void build_door_leaf(Modeller& to, const DoorLeaf& leaf) {
     const int kind = std::clamp(leaf.kind, 0, kFloorKinds - 1);
     if (leaf.part == DoorLeaf::kShutter) {
-        if (kHasSkull[kind]) add_skull(to, kind);
+        if (kind == kRocks && (leaf.side == WallFrame::kWest || leaf.side == WallFrame::kEast)) add_plain_skull(to, kind);
+        else if (kHasSkull[kind]) add_skull(to, kind);
         else add_demon(to);
         return;
     }
@@ -167,11 +179,11 @@ void build_door_leaf(Modeller& to, const DoorLeaf& leaf) {
     const Woods woods = old ? Woods{gap, colour_of(12, 2, Matter::kWood), colour_of(8, 2, Matter::kWood), colour_of(8, 10, Matter::kWood), colour_of(10, 2, Matter::kIron), colour_of(8, 10, Matter::kIron)}
         : Woods{gap, colour_of(8, 6, Matter::kWood), colour_of(7, 6, Matter::kWood), colour_of(8, 1, Matter::kIron), colour_of(8, 2, Matter::kIron), colour_of(8, 11, Matter::kIron)};
     for (const double side : {-1.0, 1.0}) {
-        if (leaf.part == (side < 0 ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf)) continue;
+        if (leaf.part == DoorLeaf::kLock || leaf.part == (side < 0 ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf)) continue;
         if (old) add_old(to, side, woods);
         else add_banded(to, side, woods);
     }
-    if (leaf.part != DoorLeaf::kLock) return;
+    if (leaf.part == DoorLeaf::kLeftHalf || leaf.part == DoorLeaf::kRightHalf) return;
     if (crossed) add_crossed(to, colour_of(12, 8, Matter::kWood), colour_of(11, 8, Matter::kWood), hole_paint());
     else add_lock(to, woods.lock, colour_of(13, 8, Matter::kGold), colour_of(15, 6, Matter::kGold), hole_paint());
 }

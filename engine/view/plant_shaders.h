@@ -25,6 +25,8 @@ float take(inout float from, float most) {
 
 constexpr const char* kPlantCorner = R"(
 uniform vec3 Stands;     // where a thing stands whose corners start at 0. 0 for scenery
+uniform vec4 Tumbled;   // how it is turned (turn.h). 0 for whatever stands
+vec3 tumbled(vec3 way) { return Tumbled.xyz == vec3(0.0) ? way : way + 2.0 * cross(Tumbled.xyz, cross(Tumbled.xyz, way) + Tumbled.w * way); }
 vec3 normal = vec3(0.0, 0.0, 1.0);
 float light = 0.0, shape = 0.0, colours = 0.0, across = 0.0, along = 0.0, own = 0.0, flex = 0.0, bough = 0.0, beside = 0.0, sway = 0.0, form = 0.0;
 float blow = 0.0, turned = 0.0;  // how hard the wind blows there, and how far it turns a leaf over
@@ -58,7 +60,8 @@ vec3 place() {
     sway = take(numbers, 16.0) / 15.0;
     form = numbers;
 
-    vec3 at = in_Position + Stands;
+    vec3 at = tumbled(in_Position) + Stands;
+    normal = tumbled(normal);
     float time = Wind.x, passed = gust_passed(at.xy, time - bough * 13.0);
     blow = gust_of(passed) * Wind.y;
     turned = 0.0;

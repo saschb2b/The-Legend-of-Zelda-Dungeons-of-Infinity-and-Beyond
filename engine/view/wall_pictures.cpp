@@ -6,7 +6,6 @@
 #include "view/arcade_neon.h"
 #include "view/modeller.h"
 #include "view/wall_lights.h"
-#include "view/wall_roots.h"
 
 namespace beyond {
 
@@ -81,8 +80,8 @@ int WallPicture::shape_of(const WallFrame& frame, int wall_kind) const {
     return is_light() ? wall_kind + 1 : kind == kNeon ? 0 : static_cast<int>(std::lround((frame.left() + frame.top()) / frame.wide())) & 1;
 }
 
-void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to) const {
-    constexpr double kBeforePosts = 3;
+void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to, const RootFall& fall) const {
+    constexpr double kBeforePosts = 3, kComes = 5;  // steps in which one that falls gets so far out
     if (is_light()) {
         Modeller model(light_space(frame), fine, to);
         build_wall_light(model, frame, kind == kLit, shape - 1);
@@ -90,7 +89,7 @@ void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::v
     } else if (kind == kNeon) {
         add_neon(sprite, frame, fine, to);
     } else {
-        add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts : 0, fine}, to);
+        add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts * std::min((fall.step + 1) / kComes, 1.0) : 0, fine, fall}, to);
     }
 }
 

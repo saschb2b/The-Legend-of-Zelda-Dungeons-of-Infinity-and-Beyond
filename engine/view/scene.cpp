@@ -71,6 +71,7 @@ void Scene::set_size(const Size& size) {
         if (canvas_) graphics_.remove_texture(canvas_);
         size_ = size;
         canvas_ = graphics_.add_surface(size_.width, size_.height);
+        graphics_.set_fleeting(canvas_, true);
         mirror_.open(quality_, camera, size_.height);
     }
     graphics_.set_bright(canvas_, shaders_.are_bright());
@@ -110,6 +111,7 @@ void Scene::begin(double x, double y, int passed) {
     structure_.begin();
     plants_.begin();
     doors_.update(passed);
+    hung_.begin(passed);
     graphics_.set_target(flat_);
     graphics_.clear(0);
     graphics_.reset_target();
@@ -172,6 +174,7 @@ int Scene::draw(const Contents& contents) {
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), returned_, flat_,
                       density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.link_x, contents.link_y, contents.link_x - contents.left_x,
                       contents.link_y - contents.left_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_, contents.last};
+    doors_.look_back(contents.early);
     if (contents.again) passed_ = 0, figures_.follow(contents.stands);
     else lay(frame, contents);
     const RoomModel* const his = room_of_player(contents);
@@ -179,8 +182,8 @@ int Scene::draw(const Contents& contents) {
     shadows_.draw(frame, structure_, prints_, contents.lighting.rain() ? 1 : his && his->snows ? kSnowy : kDry);
     glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
     if (light_map_.canvas()) light_map_.draw(frame, shadows_, water);
-    // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
-    if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5) mirror_.draw(frame);
+    // In the light quality puddles only show the far castle, and none of them while one sees the real one.
+    if (mirror_.canvas() && (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5)) mirror_.draw(frame);
     else mirror_.leave();
 
     const std::vector<Particle>& particles = contents.flying ? *contents.flying : contents.effects.particles();

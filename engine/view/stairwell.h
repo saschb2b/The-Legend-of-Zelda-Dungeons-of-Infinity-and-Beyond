@@ -33,7 +33,7 @@ public:
     const TiltedCamera& camera() const { return camera_; }
     const Lighting& lighting() const { return lighting_; }
     const Stage& stage() const { return stage_; }
-    std::vector<Stand>& stands() { return stands_; }  // only he
+    std::vector<Stand>& stands() { return stands_; }  // only he, and what he has on him
     // Everything but him.
     void draw(const Frame& frame);
 

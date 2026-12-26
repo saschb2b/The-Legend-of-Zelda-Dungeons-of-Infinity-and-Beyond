@@ -150,6 +150,10 @@ public:
     void pillar(double x, double y, const Outline& plan, std::initializer_list<Slice> slices, const Paint& paint) { pillar(x, y, plan, std::vector<Slice>(slices), paint); }
     void pillar(double x, double y, const Outline& plan, const std::vector<Slice>& slices, const Paint& paint);
 
+    // Light that lies on what was added before, in one colour and as strong as the paint is light: brightest around `middle`, and nothing where these two
+    // ways from there end. `soft` 0 makes it the same all over, like a window that one sees in glass.
+    void gleam(const Vector& middle, const Vector& right, const Vector& down, const Paint& paint, double soft = 1);
+
     // The same model in another space (ModelSpace).
     Modeller upright(const Vector& from) const { return {space_.upright(from), fine_, to_}; }
     Modeller laid(const Vector& from, const Vector& down, const Vector& out) const { return {space_.laid(from, down, out), fine_, to_}; }
@@ -190,6 +194,8 @@ private:
     void put(const Edge (&around)[4], const Paint& paint);
     void keep(const Edge (&around)[4]);  // of a body without a hollow. They are put together, those that face the viewer last
     void put_kept(const Paint& paint, bool sorted = true);
+    // For an eye that goes around it (all_around.h): what stands upright or leans has its underside as its back. The places go around it as the hands of a clock do.
+    void put_back(const std::vector<Vector>& around, const Vector& middle, const Paint& paint);
     void bend_rod(const std::vector<Knot>& knots, const Paint& paint);
     void light_from(double foot_z, double top_z, const Paint& paint);
     double light_of(const Edge& edge, const Paint& paint) const;

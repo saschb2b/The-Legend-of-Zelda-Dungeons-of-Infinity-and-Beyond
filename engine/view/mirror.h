@@ -3,7 +3,8 @@
 // polished stone does not show. Indoors it fades with the height of a
 // thing over the floor: polished stone is no mirror, and shows best what is close to it.
 //
-// In the two lighter qualities nothing mirrors but the puddles of the forest, and all they show is the castle far behind it.
+// In the light quality nothing mirrors but the puddles of the forest, and all they show is the castle far behind it. In the smallest they show nothing
+// but the sky, and there is no canvas.
 #pragma once
 
 #include "draw/graphics.h"
@@ -27,7 +28,7 @@ public:
     void close();
     void draw(const Frame& frame);
     void leave();  // for a picture in which nothing mirrors
-    int canvas() const { return canvas_; }
+    int canvas() const { return canvas_; }  // 0: there is none
 
 private:
     void draw_floor(const Frame& frame, bool upper);

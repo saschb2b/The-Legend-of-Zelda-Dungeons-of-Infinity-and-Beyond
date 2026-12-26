@@ -5,6 +5,7 @@
 #include <iterator>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/models.h"
 #include "view/paint_box.h"
 #include "view/prop_builder.h"
@@ -117,6 +118,7 @@ void add_hem(Modeller& to, const CounterTile& tile) {
     if (tile.ends & kE) hang({kSize - kIn, kSize}, {0, -1}, {1, 0});
     if (tile.ends & kW) hang({kIn, 0}, {0, 1}, {-1, 0});
     if (tile.ends & kS) hang({0, kSize - kIn}, {1, 0}, {0, 1});
+    if (tile.ends & kN && AllAround::is_on()) hang({kSize, kIn}, {-1, 0}, {0, -1});
 }
 
 // --- The chest -------------------------------------------------------------------------------------------------------
@@ -142,6 +144,34 @@ void add_side(Modeller& to, bool is_east) {
     });
 }
 
+// What the one behind it sees: a board for what is sold here, below the top and in the shade
+void add_shelf_behind(Modeller& to, const CounterTile& tile) {
+    const auto line = [&](std::initializer_list<Fold> folds, const Paint& paint) {
+        const int rows = static_cast<int>(folds.size()) - 1;
+        to.mantle(1, rows, paint, [&](double across, double above) {
+            const Fold& fold = folds.begin()[std::lround(above * rows)];
+            return Vector{kSize * (1 - across), fold.inside, fold.z};
+        });
+    };
+    constexpr double kDeep = 5, kFloor = 2.6, kShelf = 6.4, kRail = kHigh - 3.4;
+    line({{kDeep, kFloor}, {kDeep, kRail}}, shade());
+    line({{0.9, 0}, {0.9, 1.2}, {0.4, 1.4}, {0.4, kFloor}, {kDeep, kFloor}}, wood(0.9));
+    line({{kDeep, kShelf - 0.9}, {0.9, kShelf - 0.9}, {0.9, kShelf}, {kDeep, kShelf}}, wood(0.8));
+    line({{kDeep, kRail}, {0.5, kRail}, {0.5, kHigh - 1.4}}, wood(0.9));
+    for (const bool is_east : {false, true}) {
+        constexpr double kPost = 2.1;
+        const double left = is_east ? kSize - 0.1 - kPost : 0.1;
+        if (tile.ends & (is_east ? kE : kW)) to.block({left, 0.1, 0}, {left + kPost, kDeep, kHigh - 1.4}, 0.6, wood());
+    }
+}
+
+// And where that board ends at another arm of the counter, a post
+void add_inner_post(Modeller& to, const CounterTile& tile) {
+    constexpr double kPost = 2.2, kOut = 0.2, kDeep = 5;
+    const double left = tile.corner & kE ? kSize + kOut - kPost : -kOut;
+    to.block({left, -kOut, 0}, {left + kPost, kDeep, kHigh - 1.4}, 0.4, wood(0.9));
+}
+
 }  // namespace
 
 CounterTile counter_tile(int tile) {
@@ -159,6 +189,8 @@ void add_counter_top(Modeller& to, const CounterTile& tile) {
     for (const bool is_east : {false, true}) {
         if (tile.ends & (is_east ? kE : kW)) add_side(to, is_east);
     }
+    if (tile.ends & kN && AllAround::is_on()) add_shelf_behind(to, tile);
+    if (tile.corner & kN && AllAround::is_on()) add_inner_post(to, tile);
     add_level_part(to, tile, 0.6, kHigh - 0.3);  // no gap between two faces is one
     add_hem(to, tile);
     add_level_part(to, tile, kFlat, kHigh);

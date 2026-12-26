@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 
 namespace beyond {
@@ -107,6 +108,8 @@ void build_jail(Modeller& to, const Jail& jail) {
         to.block({x - 4, kLine + 1, kLow - 0.6}, {x + 4, kLine + 2.9, kUp + 4}, 0.8, iron.shade);
         to.ball({x, kLine + 2.9, 15.4}, {1.5, 0.5, 1.6}, iron.dark);
         to.block({x - 0.7, kLine + 2.4, 11.4}, {x + 0.7, kLine + 3.2, 15}, 0.2, iron.dark);
+        // Its other half, which holds it on the bars
+        if (AllAround::is_on()) to.block({x - 3.4, kLine - 1.9, kLow}, {x + 3.4, kLine - 0.6, kUp + 3.4}, 0.4, iron.shade);
     }
     // It ends below the tops of the walls at both sides.
     constexpr double kPiece = 16, kEnd = Jail::kAside * kTile - 14;
@@ -116,7 +119,9 @@ void build_jail(Modeller& to, const Jail& jail) {
         to.block({x, kLine - 2.4, kBeam}, {until, kLine + 2.6, kHigh}, 0.7, iron.dark);
         for (const double z : {kBeam, kHigh - 1.5}) to.block({x, kLine - 2.8, z}, {until, kLine + 3.2, z + 1.5}, 0.4, iron.shade);
         for (const double rivet : {x + 4, x + 12}) {
-            if (rivet < until) to.ball({rivet, kLine + 2.8, (kBeam + kHigh) / 2}, {0.9, 0.7, 0.9}, iron.mid);
+            if (rivet >= until) continue;
+            to.ball({rivet, kLine + 2.8, (kBeam + kHigh) / 2}, {0.9, 0.7, 0.9}, iron.mid);
+            if (AllAround::is_on()) to.ball({rivet, kLine - 2.6, (kBeam + kHigh) / 2}, {0.9, 0.7, 0.9}, iron.mid);
         }
     }
 }

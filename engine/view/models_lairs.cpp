@@ -1,7 +1,9 @@
 // The lairs of Lanmola and Moldorm: beasts in shells, a skull, split rock, a face with green eyes and gems below arches.
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/models.h"
+#include "view/models_backs.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
@@ -17,9 +19,10 @@ void add_beast(Modeller& to) {
     const Paint light{8, 1, Matter::kStone, 0.9}, fill{8, 2, Matter::kStone}, seam{7, 1, Matter::kStone}, skin{6, 1, Matter::kStone}, black{6, 0, Matter::kStone, 0.8}, white{9, 19, Matter::kBone, 0.86}, grey{2, 1, Matter::kStone, 0.86},
         edge{2, 30, Matter::kStone, 0.9};
     add_plinth(to, grey, edge);
-    to.tapered({3.6, 6, 28.4, 31, 2}, {6, 7, 26, 20, 13}, 2, skin);
-    Modeller on = as_drawn(to);
-    on.plate(softened({{4.4, 17}, {3.8, 9}, {4.8, 2.6}, {8, 0}, {24, 0}, {27.2, 2.6}, {28.2, 9}, {27.6, 17}}), {16, 8.6}, -7, 1.2, 2.4, seam, 3.4);
+    add_under(to, {3.6, 6, 28.4, 31, 2}, {6, 7, 26, 20, 13}, 2, skin);
+    Modeller on = as_statue(to);
+    if (AllAround::is_on()) add_beast_back(on, {light, fill, seam});
+    on.plate(softened({{4.4, 17}, {3.8, 9}, {4.8, 2.6}, {8, 0}, {24, 0}, {27.2, 2.6}, {28.2, 9}, {27.6, 17}}), {16, 8.6}, panel_back(), 1.2, 2.4, seam, 3.4);
     // They stand on a dome.
     const auto add_scute = [&](const Outline& outline, const Dot& middle, double high) {
         const auto inner = [&](double part) {

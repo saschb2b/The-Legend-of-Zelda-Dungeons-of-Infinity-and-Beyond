@@ -63,6 +63,17 @@ constexpr const char* kReturns = "#define RETURNS\n";  // before kLight: it know
 
 std::string written(const Vector& way) { return " vec3(" + std::to_string(way.x) + ", " + std::to_string(way.y) + ", " + std::to_string(way.z) + ")"; }
 
+std::string replaced(std::string text, std::string_view what, std::string_view with) {
+    for (size_t at = 0; (at = text.find(what, at)) != text.npos; at += with.size()) text.replace(at, what.size(), with);
+    return text;
+}
+// Whoever only wants to know where a corner is on the screen takes one matrix instead of all five that the game's shaders have. Those are 20 rows of
+// numbers, and OpenGL ES 2 promises no more than 128 for the corners of a shader.
+std::string with_one_matrix(const std::string& text) {
+    const std::string one = replaced(replaced(text, "uniform mat4 gm_Matrices[5];", "uniform mat4 ToScreen;"), "gm_Matrices[4]", "ToScreen");
+    return one.find("gm_Matrices") == one.npos ? one : text;
+}
+
 // What a text asks for comes before it: the quality, how high the blades in a floor are and the quads that show them, and how many matters there are,
 // because some shaders have numbers for each of them. One past the end of such a list would get whatever lies there.
 std::string complete(Quality quality, bool is_bright, const std::string& text) {
@@ -79,7 +90,7 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
     define("BLADE_QUAD", true, " " + std::to_string(GroundForm::kBladeQuad));
     define("WHEEL_AT", true, written(Weathercock::hub() + Vector{0, 0, kLowerFloor + Weathercock::kPole.z}));
     define("AXLE", true, written(Weathercock::axle()));
-    return defines + text;
+    return defines + with_one_matrix(text);
 }
 
 }  // namespace
@@ -143,6 +154,7 @@ void ShaderSet::add_all(Quality quality) {
     add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kTongue, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
+    add(kBodyOfLight, "body of light", {kGusts, kBodyCorner, kBodyOfLightVertex}, {kShoulder, kBrighter, kBodyOfLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});
     add(kFringeThing, "what drifts in it", {kFringeThingVertex}, {kFringeThingFragment});
