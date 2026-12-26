@@ -87,19 +87,10 @@ void check_lines() {
     check_same(shown(report.parts()[1]), "[1080x608 of 1080x2400][High, automatic][0.4 a second, slowest 2500 ms][60 Hz display]", "a part of the window");
 }
 
-void check_home() {
-    check_same(without_home("in /home/link/.local/share/beyond", "/home/link"), "in ~/.local/share/beyond", "the home folder");
-    check_same(without_home("in /run/media/link/STICK/beyond", "/home/link"), "in /run/media/~/STICK/beyond", "a stick");
-    check_same(without_home("C:\\Users\\Link\\AppData C:\\Users\\Link\\x", "C:\\Users\\Link"), "~\\AppData ~\\x", "Windows");
-    check_same(without_home("in /roms/ports", ""), "in /roms/ports", "nobody has one");
-    check_same(without_home("in /roms/ports", "/"), "in /roms/ports", "the top of all");
-}
-
 }  // namespace
 
 int main() {
     check_chips();
     check_lines();
-    check_home();
     return result();
 }

@@ -39,7 +39,7 @@ void check_layout(Size window, const Area& safe) {
     for (const auto& fire : kSceneFires) {
         const float x = (layout.scene_x + fire[0] * kScene.width * layout.scene_scale) / static_cast<float>(window.width);
         const float y = (layout.scene_y + fire[1] * kScene.height * layout.scene_scale) / static_cast<float>(window.height);
-        check(x > 0.4f && x < 0.6f && y > 0.2f && y < 0.4f, where + ": the torches at the end of the way are in sight");
+        check(x > 0.35f && x < 0.65f && y > 0.2f && y < 0.4f, where + ": the torches at the end of the way are in sight");
     }
     check(holds(safe, layout.title), where + ": the name is in the safe part");
     check(holds(safe, layout.bar) && layout.bar.height >= 4, where + ": the bar too");

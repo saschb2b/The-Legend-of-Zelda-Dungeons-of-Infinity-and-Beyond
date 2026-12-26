@@ -25,7 +25,7 @@ MOST = 1.2  # times the mean without HDR
 LIGHTNING = {('title', 411), ('title', 413), ('storm', 378), ('storm', 380)}  # which fills all of the picture
 ALONE = '--do "204 clear" --do "206 face right"'
 KEPT = '--do "1 safe"'
-FIREWORKS = '--do "3 set global NovaFireworks 1"'
+EVENING, MIDNIGHT = '--do "1 day 12 31"', '--do "1 day 1 1 0 3"'
 # Options for scene.py
 PLACES = {
     # What burns, runs or shines in the rooms of every floor
@@ -33,11 +33,11 @@ PLACES = {
     'sewer': '--at 5:3 --shots 260', 'village': '--at 6:0 --shots 260', 'arcade': '--at 6:7 --shots 260', 'desert': '--at 7:5 --shots 260', 'woods': '--at 8:5 --shots 260',
     'church': '--at 9:5 --shots 260', 'lava': '--at 10:1 --shots 260', 'forge': '--at 10:0 --shots 260', 'ice': '--at 11:5 --shots 260', 'basement': '--at 12:15 --shots 260',
     'tower': '--at 13:1 --shots 260', 'crystals': '--at 10:4 --shots 260',
-    'winter': '--at 6:1 --shots 260 --do "196 set global NovaSnow 1" --do "200 room 1"',
-    'new-year': '--at 6:1 --shots 531,536,552,580 --do "196 set global NovaSnow 1" --do "196 set global NovaFireworks 1" --do "200 room 1"',
-    'new-year-houses': '--at 6:0 --shots 536,552,700,860 --do "196 set global NovaSnow 1" --do "196 set global NovaFireworks 1" --do "200 room 0"',
-    'new-year-river': '--at 6:1 --shots 535,560,694,712 --do "196 set global NovaSnow 1" --do "196 set global NovaFireworks 1" --do "200 room 1" --do "240 place 128 400"',
-    'new-year-forest': f'--shots 542,570,710,990 {FIREWORKS}', 'new-year-title': f'--raw --shots 566,572,590,712,986,1000,1512 {FIREWORKS}',
+    'winter': '--at 6:1 --shots 260 --do "1 day 12 2"',
+    'new-year': f'--at 6:1 --shots 531,536,552,580 {EVENING}', 'new-year-houses': f'--at 6:0 --shots 536,552,700,860 {EVENING}',
+    'new-year-river': f'--at 6:1 --shots 535,560,694,712 {EVENING} --do "240 place 128 400"',
+    'new-year-forest': f'--shots 542,570,710,990 {EVENING}', 'new-year-title': f'--raw --shots 566,572,590,712,986,1000,1512 {EVENING}',
+    'midnight': f'--at 6:0 --shots 552,640,720,860 {MIDNIGHT}', 'midnight-title': f'--raw --shots 590,712,860,1000 {MIDNIGHT}',
     'pub': '--at 6:19 --shots 260', 'shop': '--at 6:12 --shots 260', 'house': '--at 6:8 --shots 260', 'cave': '--at 6:10 --shots 260', 'night': '--at 6:3 --shots 260',
     # What Link does
     'fire': f'--at 1:4 --shots 246,252,262 {ALONE} --do "210 give Rod 2" --do "212 equip Rod" --input 240:2:244',

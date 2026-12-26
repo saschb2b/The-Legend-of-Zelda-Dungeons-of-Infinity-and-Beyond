@@ -112,6 +112,7 @@ struct Tester {
     void marks();
     void clipped();
     void detail();
+    void rest();
 };
 
 void Tester::kept() {
@@ -412,6 +413,60 @@ void Tester::detail() {
     failures.check(graphics.count_surfaces() == surfaces, "nothing is left of it");
 }
 
+// The last part of a picture lies over another one as well, just as it was. Only what is tied to something below it goes with that.
+void Tester::rest() {
+    struct Box {
+        Area at;
+        uint32_t colour;
+    };
+    const auto look = [&](uint32_t ground, const std::vector<Box>& boxes, const char* what) {
+        std::vector<uint32_t> wanted(static_cast<size_t>(kSize * kSize), ground), found(wanted.size());
+        for (const Box& one : boxes) {
+            for (int i = 0; i < one.at.width * one.at.height; i++) wanted[static_cast<size_t>((one.at.y + i / one.at.width) * kSize + one.at.x + i % one.at.width)] = one.colour;
+        }
+        graphics.read(0, {0, 0, kSize, kSize}, reinterpret_cast<uint8_t*>(found.data()));
+        failures.check(std::equal(wanted.begin(), wanted.end(), found.begin(), is_near), what);
+    };
+    const int painted = graphics.add_surface(4, 4);
+    graphics.set_view(0, 0, kSize, kSize, {0, 0, kSize, kSize});
+    graphics.clear(kGreen);
+    graphics.keep_rest();
+    box(1, 1, 4, 3, kRed);
+    graphics.tie({2, 1});
+    graphics.set_target(painted);
+    graphics.clear(kBlack);
+    box(0, 0, 2, 4, kWhite);
+    graphics.reset_target();
+    Vertex* const corner = graphics.quads(1, painted);
+    for (int i = 0; i < 4; i++) {
+        const float right = i == 1 || i == 2 ? 1.0f : 0.0f, down = i > 1 ? 1.0f : 0.0f;
+        corner[i] = {6 + 4 * right, 6 + 4 * down, kWhite, right, down};
+    }
+    graphics.untie();
+    graphics.tie({0, 0});
+    graphics.set_clip({12, 0, 2, 16});
+    box(10, 2, 16, 4, kBlue);
+    graphics.set_view(0, 0, kSize, kSize, {0, 0, kSize, kSize});
+    graphics.untie();
+    box(0, 15, 16, 16, kRed);
+    graphics.end_rest();
+    const Box beside{{1, 1, 3, 2}, kRed}, last{{0, 15, 16, 1}, kRed};
+    look(kGreen, {beside, {{8, 7, 2, 4}, kWhite}, {{10, 7, 2, 4}, kBlack}, {{12, 2, 2, 2}, kBlue}, last}, "what is tied is drawn where it belongs in this picture");
+    failures.check(graphics.has_rest(), "and it is kept");
+    graphics.clear(kWhite);
+    graphics.draw_rest({{-3, 4}, {1, 5}});
+    look(kWhite, {beside, {{3, 10, 2, 4}, kWhite}, {{5, 10, 2, 4}, kBlack}, {{13, 7, 2, 2}, kBlue}, last}, "once more over another picture: it goes with that, also its clipping, but nothing on its surface does");
+    graphics.clear(kBlue);
+    graphics.draw_rest({{0, 0}, {0, 0}});
+    look(kBlue, {beside, {{6, 6, 2, 4}, kWhite}, {{8, 6, 2, 4}, kBlack}, last}, "and back, as often as anybody wants");
+    graphics.forget_rest();
+    failures.check(!graphics.has_rest(), "nothing of it is left");
+    graphics.clear(kGreen);
+    box(1, 1, 4, 3, kRed);
+    look(kGreen, {beside}, "and the next picture knows nothing of it");
+    graphics.remove_texture(painted);
+}
+
 }  // namespace
 
 int main() {
@@ -434,6 +489,7 @@ int main() {
     tester.marks();
     tester.clipped();
     tester.detail();
+    tester.rest();
     tester.graphics.stop();
     test::close_context();
     printf("%s, %d wrong\n", tester.failures.count ? "FAILED" : "good", tester.failures.count);

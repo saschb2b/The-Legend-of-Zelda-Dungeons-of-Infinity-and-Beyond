@@ -66,8 +66,9 @@ void check_pc(const fs::path& root) {
     check(read(before / "savedata/save.ini") == "older" && !fs::exists(now / "savedata/save.ini"), "somebody has played both: nothing changes");
 
     write(root / "other/beyond/list", "of another program");
+    write(root / "other/beyond/savedata/slot1.sav", "of another program");
     check_renamed(folder_at(root / "other/our game", true), false, root / "other/our game/savedata", "another program with that name");
-    check(read(root / "other/beyond/list") == "of another program", "another program with that name: nothing changes");
+    check(read(root / "other/beyond/savedata/slot1.sav") == "of another program", "another program with that name: nothing changes");
 }
 
 void check_phone(const fs::path& root) {
@@ -95,7 +96,7 @@ void check_handheld(const fs::path& root) {
 
 void check_without_permission(const fs::path& root) {
     const fs::path before = root / "beyond", now = root / "our game";
-    write(before / "savedata/save.ini", "older");
+    write(before / "savedata/Users", "older");
     fs::create_directories(now);
     std::error_code problem;
     fs::permissions(root, fs::perms::owner_read | fs::perms::owner_exec, problem);

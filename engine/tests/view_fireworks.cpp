@@ -1,7 +1,8 @@
-// The fireworks at New Year (view/fireworks.h): the evening, their sparks, their light and what one hears, and where they open over the village
-// (view/over_roofs.h).
+// The fireworks at New Year (view/fireworks.h): the evening, the first ten minutes of the year, their sparks, their light and what one hears, and where
+// they open over the village (view/over_roofs.h).
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -63,6 +64,10 @@ void test_seen() {
     check(sky.bursts().size() == 1 && sky.bursts()[0].age == -30 && sky.light().red == 0, "a rocket rises without a light on the land");
     sky.update(565 + 12, true);
     check(sky.light().red > 0.5f && sky.light().red <= 1, "then its light is there");
+    sky.look_back(0.25f);
+    check(sky.bursts()[0].age == 11.75f, "between two steps its sparks are on their way");
+    sky.look_back(0);
+    check(sky.bursts()[0].age == 12, "and then where the newer one has them");
     sky.update(565 + 12, false);
     check(sky.bursts().empty() && sky.light().red == 0, "and on any other day there is nothing");
     // In no step more than a small part of it comes, so it is a wave and no flash.
@@ -141,6 +146,111 @@ void test_sound(const std::vector<Fireworks::Burst>& all) {
     check(heard == all[0].opens + Fireworks::delay(all[0], true) && heard > 565 + 15 && heard < 565 + 30, "also in the village, where they are near: " + std::to_string(heard));
 }
 
+// --- At midnight -----------------------------------------------------------------------------------------------------
+
+constexpr int64_t kYear = 9000, kAll = Fireworks::kMidnight;  // The year begins at this step
+Fireworks::Clock clock_at(int64_t time) { return {time, time < kYear ? -1 : time - kYear}; }
+// All that open from a while before midnight until a while after the ten minutes, if the year begins there.
+std::vector<Fireworks::Burst> night_of(int64_t year) { return Fireworks::opening({year + kAll + 3000, kAll + 3000}, year - 3000, year + kAll + 3000); }
+
+int64_t between(const std::vector<Fireworks::Burst>& all, int64_t from, int64_t to) {
+    return std::count_if(all.begin(), all.end(), [&](const Fireworks::Burst& burst) { return burst.opens >= from && burst.opens < to; });
+}
+
+// Whenever the year begins: the same limits as for the evening, also where that becomes midnight and comes back, and it swells and sinks.
+void test_every_midnight() {
+    int64_t begins = 0, soon = 0, late = 0, ends = 0;
+    for (int64_t year = 4000; year < 4000 + 12 * Fireworks::kPart; year += 41) {
+        const std::vector<Fireworks::Burst> all = night_of(year);
+        for (size_t i = 0; i < all.size(); i++) {
+            size_t end = i;
+            while (end < all.size() && all[end].opens < all[i].opens + 60) end++;
+            const bool is_one = all[end - 1].opens == all[i].opens;
+            check(end - i <= (is_one ? 3 : 2), "two open within a second at most, or three at once: " + std::to_string(end - i));
+        }
+        const auto first = std::find_if(all.begin(), all.end(), [&](const auto& burst) { return burst.is_of_midnight(); });
+        const int64_t rises = first->opens - Fireworks::kRises - year;
+        check(first->number == Fireworks::kOfMidnight && first->kind == Fireworks::kWillow && rises >= 0 && rises < 70, "the year begins with a golden willow: " + std::to_string(rises));
+        check((first + 1)->opens >= first->opens + 60, "which is alone");
+        begins += between(all, year, year + 300);
+        soon += between(all, year + 600, year + 900);
+        late += between(all, year + kAll - 900, year + kAll - 600);
+        ends += between(all, year + kAll - 300, year + kAll);
+    }
+    check(3 * begins < 2 * soon && 3 * ends < 2 * late, "more and more in the first ten seconds, and fewer in the last ones: " + std::to_string(begins) + " " + std::to_string(soon) + " " + std::to_string(late) + " " + std::to_string(ends));
+}
+
+void test_midnight() {
+    const std::vector<Fireworks::Burst> all = night_of(kYear);
+    double longest = 0;
+    int shapes[2] = {};
+    std::set<int> numbers;
+    for (size_t i = 0; i < all.size(); i++) {
+        const int64_t since = all[i].opens - Fireworks::kRises - kYear;
+        check(all[i].is_of_midnight() == (since >= 0 && since < kAll), "for ten minutes, and before and after them it is the evening");
+        check(std::fabs(all[i].aside) <= 1 && all[i].high >= 0 && all[i].high <= 1, "each has a place in the sky");
+        numbers.insert(all[i].number);
+        if (since < 600 || since > kAll - 600) continue;
+        longest = std::max(longest, static_cast<double>(all[i].opens - all[i - 1].opens) / 60);
+        if (all[i].kind == Fireworks::kTriangles) shapes[0]++;
+        if (all[i].kind == Fireworks::kHeart) shapes[1]++;
+    }
+    check(longest < 2, "there are no pauses: " + std::to_string(longest));
+    check(shapes[0] >= 20 && shapes[1] >= 20, "triangles and hearts in turn: " + std::to_string(shapes[0]) + " and " + std::to_string(shapes[1]));
+    check(numbers.size() == all.size(), "no two have the same number");
+    const double more = static_cast<double>(between(all, kYear, kYear + kAll)) / static_cast<double>(between(whole_evening(), kYear, kYear + kAll));
+    check(more > 3 && more < 5, "several times as many as otherwise: " + std::to_string(more));
+}
+
+// Step by step from the evening through midnight and back.
+void test_seen_at_midnight() {
+    Fireworks sky;
+    std::map<int, Fireworks::Burst> before;
+    float last = 0, most = 0, brightest = 0;
+    size_t at_once = 0;
+    for (int64_t time = kYear - 900; time < kYear + kAll + 900; time++) {
+        sky.update(clock_at(time), true);
+        std::map<int, Fireworks::Burst> now;
+        int lit = 0;
+        for (const Fireworks::Burst& burst : sky.bursts()) {
+            now[burst.number] = burst;
+            lit += burst.is_lamp && Fireworks::glow(burst) > 0.22f;
+            const auto found = before.find(burst.number);
+            check(before.empty() || (found == before.end() ? burst.age == -Fireworks::kRises : burst.age == found->second.age + 1), "none comes on its way");
+        }
+        for (const auto& [number, burst] : before) check(now.count(number) || burst.age + 1 >= static_cast<float>(Fireworks::life(burst.kind)), "and none goes");
+        check(lit <= 2, "two lamps at most");
+        at_once = std::max(at_once, sky.bursts().size());
+        const float light = std::max({sky.light().red, sky.light().green, sky.light().blue});
+        most = std::max(most, light - last);
+        brightest = std::max(brightest, light);
+        last = light;
+        before = std::move(now);
+    }
+    check(at_once > 4 && at_once <= 8, "several at once, and never too many: " + std::to_string(at_once));
+    check(most < 0.25f && brightest <= 1, "light comes softly: " + std::to_string(most));
+}
+
+void test_sound_at_midnight() {
+    const int64_t from = kYear - 1200, end = kYear + 6000;
+    std::vector<Fireworks::Burst> all = Fireworks::opening({end, end - kYear}, from, end);
+    for (const bool is_near : {false, true}) {
+        const auto expected = std::count_if(all.begin(), all.end(), [&](const auto& burst) { return burst.opens + Fireworks::delay(burst, is_near) <= end; });
+        Fireworks::Ear ear;
+        Fireworks::Sound sound;
+        int booms = 0;
+        float loudest = 0;
+        for (int64_t time = from; time <= end; time++) {
+            while (ear.hear(clock_at(time), sound, is_near)) {
+                booms += sound.which != Fireworks::Sound::kCrackling;
+                if (time > kYear + 300) loudest = std::max(loudest, sound.loud);
+            }
+        }
+        check(std::abs(booms - static_cast<int>(expected)) <= 1, "every one is heard once: " + std::to_string(booms) + " of " + std::to_string(expected));
+        check(loudest > 0.4f && loudest <= 0.6f, "where there are many each is softer: " + std::to_string(loudest));
+    }
+}
+
 // --- Over the village -----------------------------------------------------------------------------------------------
 
 constexpr float kLand = -22, kWide = 256, kHigh = 224;
@@ -164,7 +274,7 @@ TiltedCamera::Point seen_at(const OverRoofs::Seen& seen, const OverRoofs::Opened
 }
 
 void test_places(const std::vector<Fireworks::Burst>& all) {
-    const size_t many = 400;
+    const size_t many = std::min<size_t>(all.size(), 400);
     const OverRoofs::Seen dry = village_with([](float, float) { return false; }), river = village_with([](float x, float) { return x > 200; });
     int in_water = 0, inside = 0, west = 0;
     std::set<std::pair<int, int>> places;
@@ -187,8 +297,37 @@ void test_places(const std::vector<Fireworks::Burst>& all) {
     check(in_water * 2 > static_cast<int>(many) && in_water * 20 < static_cast<int>(many) * 19, "a river shows more than half of them, and not all: " + std::to_string(in_water));
 }
 
-// No more than two lamps at a time throw their light on the village, and each keeps its place.
-void test_lamps_over_village() {
+// The first one of the year is whole in the picture, in its upper half, and not only where water is.
+void test_first_over_village() {
+    const std::vector<Fireworks::Burst> all = night_of(kYear);
+    const auto first = std::find_if(all.begin(), all.end(), [](const auto& burst) { return burst.is_of_midnight(); });
+    const OverRoofs::Seen seen = village_with([](float, float y) { return y > 150; });
+    const OverRoofs::Opened opened = OverRoofs::find_place(*first, seen, {});
+    const TiltedCamera::Point at = seen_at(seen, opened, opened.z);
+    const double radius = 0.8 * static_cast<double>(opened.radius) * at.size;
+    check(at.x > radius && at.x < static_cast<double>(kWide) - radius && at.y > radius && at.y < static_cast<double>(kHigh) / 2, "the first one of the year is whole: " + std::to_string(at.x) + " " + std::to_string(at.y));
+}
+
+// The lamps of the evening are strong. Together those of one second never make much of the snow lighter, but the darker ones may open low over it.
+void test_glare(const std::vector<Fireworks::Burst>& all) {
+    const OverRoofs::Seen seen = village_with([](float, float) { return false; });
+    std::vector<OverRoofs::Opened> opened;
+    float most = 0;
+    size_t low = 0;
+    for (const Fireworks::Burst& burst : all) {
+        opened.push_back(OverRoofs::find_place(burst, seen, opened));
+        if (opened.size() > 3) opened.erase(opened.begin());
+        float glares = 0;
+        for (const OverRoofs::Opened& one : opened) glares += burst.opens - one.opens < 60 ? one.glare : 0;
+        most = std::max(most, glares);
+        low += opened.back().z - kLand < 90;
+    }
+    check(most > 0.2f && most < 0.55f, "never much of the snow gets lighter at once: " + std::to_string(most));
+    check(low * 10 > all.size(), "and some are low over it: " + std::to_string(low) + " of " + std::to_string(all.size()));
+}
+
+// No more than two lamps at a time throw their light on the village, and each keeps its place. `is_midnight` for the time when many of them are none.
+void test_lamps_over_village(bool is_midnight) {
     const OverRoofs::Seen seen = village_with([](float, float) { return false; });
     Fireworks sky;
     OverRoofs roofs;
@@ -196,7 +335,7 @@ void test_lamps_over_village() {
     float last_x = 0;
     int last = -1;
     for (int time = 400; time < 40000; time++) {
-        sky.update(time, true);
+        sky.update({time, is_midnight ? time + 1000 : -1}, true);
         if (roofs.wants(sky.bursts())) roofs.add(sky.bursts(), seen);
         check(!roofs.wants(sky.bursts()), "every one has a place");
         int lit = 0;
@@ -212,7 +351,8 @@ void test_lamps_over_village() {
         }
         check(lit <= 2, "two lamps at most");
     }
-    check(bright > 6 * dark && dark > 0, "nearly every one has its own light: " + std::to_string(bright) + " and " + std::to_string(dark));
+    if (is_midnight) check(2 * bright > dark && bright < 2 * dark, "one of two has its own light: " + std::to_string(bright) + " and " + std::to_string(dark));
+    else check(bright > 6 * dark && dark > 0, "nearly every one has its own light: " + std::to_string(bright) + " and " + std::to_string(dark));
     sky.update(40000, false);
     check(!roofs.wants(sky.bursts()) && roofs.is_empty(), "and in the end nothing is left");
     const OverRoofs::Opened opened{1, 0, 100, 100, 80, kLand, 42, true};
@@ -229,7 +369,14 @@ int main() {
     test_seen();
     test_sparks();
     test_sound(all);
+    test_every_midnight();
+    test_midnight();
+    test_seen_at_midnight();
+    test_sound_at_midnight();
     test_places(all);
-    test_lamps_over_village();
+    test_places(night_of(kYear));
+    test_first_over_village();
+    test_glare(all);
+    for (const bool is_midnight : {false, true}) test_lamps_over_village(is_midnight);
     return result();
 }

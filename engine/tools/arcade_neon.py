@@ -44,43 +44,36 @@ def ring(x, y, wide, high, dots=12):
     return [(x + math.cos(2 * math.pi * i / dots) * wide, y + math.sin(2 * math.pi * i / dots) * high) for i in range(dots)]
 
 
-def infinity(x, y, wide, high, aside, dots=32):
-    """A line beside the eight that lies on its side: so far to the left of the way along it."""
-    def on(turn):
-        return x + wide * math.cos(turn), y + high * math.sin(2 * turn)
-    line = []
-    for i in range(dots):
-        turn = 2 * math.pi * i / dots
-        (ax, ay), (bx, by), here = on(turn - 0.02), on(turn + 0.02), on(turn)
-        size = math.hypot(bx - ax, by - ay)
-        line.append((here[0] + (by - ay) / size * aside, here[1] - (bx - ax) / size * aside))
-    return line
+def travels(place, count):
+    """How bright a tube is at this place of so many, through which a light travels."""
+    return tuple(max(0.68, 1 - 0.16 * min((step - place) % count, (place - step) % count)) for step in range(count))
 
 
-def pieces(own, points, count, thick=1.0, closed=False):
+def pieces(own, points, count, thick=1.0):
     """A line in so many tubes, through which a light travels."""
-    if closed:
-        points = points + points[:1]
     tubes, last = [], len(points) - 1
     for i in range(count):
         first, end = round(i * last / count), round((i + 1) * last / count)
-        lit = tuple(max(0.68, 1 - 0.16 * min((step - i) % count, (i - step) % count)) for step in range(count))
-        tubes.append(Tube(own, points[first:end + 1], lit, thick, goes_on=True))
+        tubes.append(Tube(own, points[first:end + 1], travels(i, count), thick, goes_on=True))
     return tubes
 
 
-def keys():
-    """The sign of our own logo: the bows of two keys are the two lines of an infinity."""
-    middle, y = 56, 11.5
-    tubes = pieces(CYAN, infinity(middle, y, 17, 7.4, 1.9), 8, 1.1, True) + pieces(MAGENTA, infinity(middle, y, 17, 7.4, -1.9), 8, 1.1, True)
-    for side in (-1, 1):
-        def x(far, side=side):
-            return middle + side * far
-        tubes.append(Tube(AMBER, [(x(21), y), (x(50.6), y)]))
-        for near, far, down in ((36, 40, 8.6), (43.4, 47.4, 6.4)):  # its two teeth
-            tubes.append(Tube(AMBER, [(x(near), y + 1.8), (x(near), y + down), (x(far), y + down), (x(far), y + 1.8)], thick=0.8))
-        tubes.append(Tube(AMBER, [(x(24), y - 3.2), (x(24), y + 3.2)], thick=0.9))
-        tubes.append(Tube(AMBER, [(x(27.5), y - 2.4), (x(27.5), y + 2.4)], thick=0.9))
+def gates():
+    """The sign of our own logo: the low wall of a castle with its gatehouse, and in that a gate behind a gate behind a gate. The light comes from the
+    last of them and runs along the wall to both sides."""
+    middle, wide, foot = 56, 12.5, 18.7  # What hangs lower is behind the machines
+    tubes = []
+    for place, (own, half, top, low, thick) in enumerate(((WHITE, 1.2, 12.7, 14.6, 1.1), (MAGENTA, 4.5, 9.9, 16.5, 0.8), (CYAN, 7.6, 7.2, foot, 0.8))):
+        arch = [(middle - half * math.cos(math.pi * i / 8), top + half - half * math.sin(math.pi * i / 8)) for i in range(9)]
+        tubes.append(Tube(own, [(middle - half, low), *arch, (middle + half, low)], travels(place, 7), thick, closed=True))
+    battlements = [(middle - wide + 2 * wide * (i + side) / 7, 4.3 if i % 2 else 1.3) for i in range(7) for side in (0, 1)]
+    tubes.append(Tube(AMBER, [(middle - wide, foot), *battlements, (middle + wide, foot)], thick=0.8, goes_on=True))
+    # The upper edge of the wall in four pieces, each further from the gatehouse and lower
+    wall = (((1.1, 14.4), (3.2, 14.4), (3.2, 11.3), (6.8, 11.3), (6.8, 14.4), (8.5, 14.4)), ((8.5, 14.4), (10.2, 14.4), (10.2, 11.3), (13.8, 11.3), (13.8, 15.4), (15.5, 15.4)),
+            ((15.5, 15.4), (17.2, 15.4), (17.2, 12.9), (20.8, 12.9), (20.8, 16.4), (22.5, 16.4)), ((22.5, 16.4), (24.2, 16.4), (24.2, 14.5), (27.8, 14.5), (27.8, 17.2), (38, foot)))
+    for side, own in ((-1, MAGENTA), (1, CYAN)):
+        for place, points in enumerate((*wall, ((1.1, foot), (38, foot)))):
+            tubes.append(Tube(own, [(middle + side * (wide + x), y) for x, y in points], travels(3 + place % 4, 7), 0.8, goes_on=True))
     return 112, tubes
 
 
@@ -152,7 +145,7 @@ def rows_of(sign):
 
 
 # Its name, the wall it hangs on, and what draws it
-SIGNS = [('Keys', NORTH, keys), ('Cucco', NORTH, cucco), ('Sword', NORTH, sword), ('Heart', WEST, heart), ('Rupee', WEST, rupee), ('Boomerang', EAST, boomerang),
+SIGNS = [('Gates', NORTH, gates), ('Cucco', NORTH, cucco), ('Sword', NORTH, sword), ('Heart', WEST, heart), ('Rupee', WEST, rupee), ('Boomerang', EAST, boomerang),
          ('Arrow', EAST, arrow), ('LineWest', WEST, lambda: line(432, 9, 0.25, 1)), ('LineEast', EAST, lambda: line(432, 9, 1, 0.25)),
          ('LineLeft', SOUTH, lambda: line(190, 4, 0, 0.25)), ('LineRight', SOUTH, lambda: line(190, 4, 0.25, 0))]
 

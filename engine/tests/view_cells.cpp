@@ -205,6 +205,8 @@ void test_bars() {
     check(prop(cells, Props::kUpper, 9, 7).prop.shape == Prop::kBars && prop(cells, Props::kUpper, 9, 7).matter == Matter::kIron, "a prison has bars of iron");
     check(prop(cells, Props::kUpper, 5, 8).inside && !prop(cells, Props::kUpper, 7, 8).inside && !prop(cells, Props::kUpper, 9, 8).inside,
           "which nobody sees inside of the walls that hold them");
+    const std::vector<uint8_t>& marks = cells.grid.walls[CellGrid::kUpper];
+    check(marks[cells.grid.at(7 + kRim, 8 + kRim)] != WallMark::kElse && marks[cells.grid.at(7 + kRim, 8 + kRim)] == marks[cells.grid.at(1 + kRim, 8 + kRim)], "and the wall goes on up to them");
 }
 
 void test_doors() {

@@ -1,4 +1,4 @@
-// A hall of every kind of dungeon as tiles, for the tests of its walls and of what is on them (view_stones.cpp, view_feet.cpp).
+// A hall of every kind of dungeon as tiles, for the tests of its walls and of what is on them (view_stones.cpp, view_feet.cpp, view_ridges.cpp).
 #pragma once
 
 #include <algorithm>
@@ -41,6 +41,34 @@ inline Room make_hall(int kind, bool two) {
         }
     }
     return room;
+}
+
+// Another wall in the hall, so many tiles wide and long: from the northern or the western one on, or alone.
+struct InnerWall {
+    enum From : uint8_t { kNorth, kWest, kNowhere };
+    int wide, tall;
+    From from;
+    static constexpr int kInside = 11;  // so far from the edge of the hall it begins
+    int left() const { return from == kWest ? kHallRoof + kHallWall : kInside; }
+    int top() const { return from == kNorth ? kHallRoof + kHallWall : kInside; }
+};
+
+// The game draws a ceiling on it where it is thick.
+inline void add_wall(Room& room, int kind, const InnerWall& wall) {
+    const int first = left_of(kind), line = top_of(kind), left = wall.left(), top = wall.top();
+    for (int row = top; row < top + wall.tall; row++) {
+        for (int column = left; column < left + wall.wide; column++) {
+            const int west = wall.from == InnerWall::kWest ? kHallSize : column - left, east = left + wall.wide - 1 - column;
+            const int north = wall.from == InnerWall::kNorth ? kHallSize : row - top, south = top + wall.tall - 1 - row;
+            const int near = std::min({west, east, south, north}), deep = kHallWall - 1 - near;
+            uint32_t& tile = room.at(near < kHallWall ? Map::kWalls : Map::kCeiling, column, row);
+            if (near >= kHallWall) tile = sheet_tile(first + 8, line + 2);
+            else if (near == south) tile = sheet_tile(6 + first + column % 2, line + deep);
+            else if (near == north) tile = sheet_tile(9 + first + column % 2, line + 4 - deep);
+            else if (near == west) tile = sheet_tile(10 + first - deep, line + row % 2);
+            else tile = sheet_tile(6 + first + deep, line + 3 + row % 2);
+        }
+    }
 }
 
 struct BuiltHall {

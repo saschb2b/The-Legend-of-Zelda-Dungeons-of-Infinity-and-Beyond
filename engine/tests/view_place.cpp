@@ -179,7 +179,7 @@ bool is_hidden(const Rooms& place, const TiltedCamera& camera, const Vector& at)
 
 // On the way into the game its own trees take the place of those that were made for the low camera (view/grove.h).
 void test_exchange() {
-    const Props title = make_props(true, {0.287, 0.958}), game = make_props(true, {});
+    const Props title = make_props(true, {0.256, 0.967}), game = make_props(true, {});
     const auto is_same = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.colour == b.colour && a.u == b.u && a.v == b.v; };
     const auto feet = [](const Props& props) {
         const auto of = [&](int group) { return props.starts[static_cast<size_t>(((Props::kBodies * Props::kGroups + group + 1) * props.rows))] - props.starts[static_cast<size_t>((Props::kBodies * Props::kGroups + group) * props.rows)]; };

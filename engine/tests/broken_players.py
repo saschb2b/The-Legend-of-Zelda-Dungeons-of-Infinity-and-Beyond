@@ -3,9 +3,9 @@
 
 Takes a good file of tests/players and breaks it in some thousand ways: cut off, empty, full of zeros, something else, and then every field of a player
 and of a run once missing and once of another kind. With each the program starts, looks at the players, goes on with the run if there is one, and opens
-the bag, the map and the pause. It has to end by itself, without an error of a script. All of it takes hours, --every 7 half an hour, and the first
-66 alone (--first 66), which are whole files, four minutes. PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder
-`stage`. --keep has a folder for each file that is wrong.
+the bag, the map and the pause. It has to end by itself, without an error of a script, and whatever it could not read lies beside the new file, also
+that of an earlier start. All of it takes hours, --every 7 half an hour, and the first 66 alone (--first 66), which are whole files, four minutes.
+PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. --keep has a folder for each file that is wrong.
 """
 import argparse
 import base64
@@ -98,6 +98,8 @@ def play(given, file, folder):
     folder.mkdir(parents=True)
     if file is not None:
         (folder / 'Users').write_bytes(file)
+    earlier, kept = folder / 'Users_Unreadable', folder / 'Users_Unreadable_2'
+    earlier.write_text('of an earlier start')
     (folder / 'nova-stage.txt').write_text(''.join(f'{step} state\n' for step in STATES))
     (folder / 'options.ini').write_text('[Display]\r\nHD2D="0"\r\n')
     done = subprocess.run(['timeout', '60', given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--fast', '--strict', '--seed', '1',
@@ -107,6 +109,8 @@ def play(given, file, folder):
     if done.returncode or done.stdout.count('[state]') < len(STATES):
         errors = [line for line in done.stdout.splitlines() if line.startswith('error')]
         return f'ended with {done.returncode}, {(errors or done.stdout.splitlines()[-1:] or ["silent"])[0][:200]}'
+    if earlier.read_bytes() != b'of an earlier start' or (kept.exists() and kept.read_bytes() != file):
+        return 'a file that it could not read is gone'
     return ''
 
 

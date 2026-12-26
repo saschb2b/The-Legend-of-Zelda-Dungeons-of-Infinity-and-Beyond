@@ -289,7 +289,7 @@ bool Tour::open_game(const Given& given) {
 #else
         return printf("this program has no scripts\n"), false;
 #endif
-        if (given.floor == "flight") input.controllers.add_script({{60, 9, 61}, {130, 1, 132}, {180, 1, 182}, {230, 1, 232}});
+        if (given.floor == "flight") input.controllers.add_script({{130, 1, 132}, {180, 1, 182}, {230, 1, 232}});
         // Always the same strokes of lightning and the same ways of all enemies, so that one state of the program can be compared with another.
         commands = "1 seed 7\n";
         if (!title) commands += "2 play 0\n" + (night ? "318 seed 7\n" + gate : "16 floor " + given.floor + "\n318 seed 7\n");

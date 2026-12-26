@@ -159,6 +159,12 @@ void Tour::add_sprite() {
     check(files.set_added(view(pack), {"buttons/two.png"}, error), "set_added: " + error);
     const Value sprite = call("sprite_add", {"buttons/two.png", 2, 0, 0, 1, 2});
     check(sprite.is_reference() && call("sprite_get_number", {sprite}).real() == 2 && call("sprite_get_width", {sprite}).real() == 3, "sprite_add from the pack");
+    for (const auto& [width, height] : {std::pair(4096, 1), std::pair(1, 4096), std::pair(4097, 1), std::pair(1, 4097)}) {
+        const std::vector<uint8_t> large = make_archive({{"large.png", write_png({width, height, std::vector<uint8_t>(static_cast<size_t>(4 * width * height), 200)})}});
+        check(files.set_added(view(large), {"large.png"}, error), "set_added: " + error);
+        const bool is_there = call("sprite_add", {"large.png", 1, 0, 0, 0, 0}).is_reference();
+        check(is_there == (width + height == 4097), "sprite_add with " + std::to_string(width) + " x " + std::to_string(height) + " pixels");
+    }
     files.set_added({}, {}, error);
 }
 

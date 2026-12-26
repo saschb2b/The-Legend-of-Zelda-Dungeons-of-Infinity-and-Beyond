@@ -32,7 +32,7 @@ KINDS = {
 }
 # The signs: what they throw on the wall and on the floor below it, how far and how strong
 SIGNS = {
-    'Keys': (((-22, MAGENTA), (22, CYAN)), 58, 1.0), 'Cucco': (((0, rgb('ff70b0')),), 46, 0.8), 'Sword': (((-14, rgb('4c90ff')), (18, rgb('8070ff'))), 48, 0.9),
+    'Gates': (((-22, MAGENTA), (22, CYAN)), 58, 1.0), 'Cucco': (((0, rgb('ff70b0')),), 46, 0.8), 'Sword': (((-14, rgb('4c90ff')), (18, rgb('8070ff'))), 48, 0.9),
     'Heart': (((0, rgb('ff3890')),), 62, 1.15), 'Rupee': (((0, rgb('70e048')),), 52, 0.75), 'Boomerang': (((0, CYAN),), 60, 0.95), 'Arrow': (((0, AMBER),), 56, 0.95),
 }
 
@@ -45,7 +45,8 @@ def smooth(low, high, at):
 def plan(script):
     text = Path(script).read_text()
     things = [(name, int(look), int(x), int(y)) for name, look, x, y in re.findall(r'\["(\w+)", (\d+), (\d+), (\d+)', text)]
-    signs = [(name, int(x), int(y)) for name, x, y in re.findall(r'sNovaArcade_Neon_(\w+), (\d+), (\d+)', text)]
+    # Without the line along the foot of the walls, which tube() has
+    signs = [(name, int(x), int(y)) for name, x, y in re.findall(r'sNovaArcade_Neon_(\w+), (\d+), (\d+)', text) if name in SIGNS]
     if len(things) < 30 or len(signs) < 5:
         raise SystemExit(f'{script}: there are too few things in it')
     return things, signs

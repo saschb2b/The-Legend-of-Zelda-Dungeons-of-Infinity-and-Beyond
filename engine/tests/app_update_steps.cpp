@@ -20,7 +20,7 @@ std::string release(const std::string& tag, const std::vector<std::string>& file
     std::string text = R"({"tag_name":")" + tag + R"(","html_url":"https://a.b/)" + tag + R"(","body":"- What is new in )" + tag + "\"" + more + R"(,"assets":[)";
     for (const std::string& name : files) {
         if (text.back() != '[') text += ",";
-        text += R"({"name":")" + name + R"(","state":"uploaded","size":1000,"digest":"sha256:)" + std::string(64, 'a') + R"(","browser_download_url":"https://a.b/)" + tag + "/" + name + "\"}";
+        text += R"({"name":")" + name + R"(","state":"uploaded","size":100000,"digest":"sha256:)" + std::string(64, 'a') + R"(","browser_download_url":"https://a.b/)" + tag + "/" + name + "\"}";
     }
     return text + "]}";
 }
@@ -129,9 +129,9 @@ void check_good_way() {
     check(steps.next(1) == UpdateSteps::kLoadFile && steps.next(1) == UpdateSteps::kNothing, "it loads once");
     steps.arrived(0);
     check_same(steps.state().percent, 0, "nothing yet");
-    steps.arrived(999);
+    steps.arrived(99'999);
     check_same(steps.state().percent, 99, "nearly all");
-    steps.arrived(1000);
+    steps.arrived(100'000);
     check_same(steps.state().percent, 100, "all");
     for (const char* action : {"check", "install", "restart"}) steps.ask(action);
     check(steps.next(2) == UpdateSteps::kNothing && !steps.restarts(), "nothing disturbs it");
@@ -204,14 +204,16 @@ void check_problems() {
     steps.next(0);
     double now = 0;
     for (int part = 1; part <= 5; part++) {
-        steps.arrived(static_cast<uint64_t>(part) * 100);
+        steps.arrived(static_cast<uint64_t>(part) * 10'000);
         steps.broke_off(Problem::kBrokenOff, now);
         check(steps.next(now) == UpdateSteps::kNothing, "a short pause");
         now += 1;
         check(steps.next(now) == UpdateSteps::kGoOn, "then it goes on");
     }
     check_same(steps.state().percent, 50, "half of it");
+    uint64_t count = 50'000;
     for (const double pause : {3.0, 8.0}) {
+        steps.arrived(count += 100);  // next to nothing does not count
         steps.broke_off(Problem::kNoAnswer, now);
         now += pause - 0.1;
         check(steps.next(now) == UpdateSteps::kNothing, "a longer pause");

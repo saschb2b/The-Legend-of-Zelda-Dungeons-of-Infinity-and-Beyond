@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/log.h"
+#include "system/platform.h"
 #include "system/real_files.h"
 #include "tests/system_checks.h"
 
@@ -40,6 +41,69 @@ void start(const std::string& words, bool lost) {
     check_same(log.substr(log.find('\n') + 1), (lost ? says_so : "") + words + "\n", words + ": the rest of the log");
 }
 
+// Only one program plays with these saves. The second one has changed nothing when it hears of that, and tests may always look.
+void check_second() {
+    const std::string before = read("log.txt");
+    Options options;
+    options.data = kFolder;
+    Options other = options, looks = options, third = options;
+    looks.hidden = true;
+    {
+        Home home, second, test;
+        check(home.open(options), "the first one plays");
+        log_line("The first one.");
+        const std::string log = read("log.txt");
+        check(!second.open(other), "the second one hears of it");
+        check(read("log.txt") == log && read("log-before.txt") == before && other.folder.empty(), "the second one has changed nothing");
+        check(test.open(looks), "a test looks at the same folder");
+        home.leave_saves();
+        check(second.open(third), "the first one has let them go");
+    }
+    Options again;
+    again.data = kFolder;
+    Home home, second;
+    check(home.open(again) && second.open(other, true), "one that cannot tell anybody goes on");
+#if !defined(_WIN32)  // which can always show its box, and lets nobody read a log that is open
+    check(read("log.txt").find("Another program has these saves open.") != std::string::npos, "and its log says so: " + read("log.txt"));
+#endif
+}
+
+// What holds the saves on Windows is a file, and one that a power cut has left there holds nothing, also if nobody may write into it.
+void check_left_lock() {
+    namespace fs = std::filesystem;
+    const fs::path left = kFolder + "/savedata/beyond.lock";
+    std::string error;
+    std::error_code unknown;
+    check(write_file(left.string(), {}, error), "a lock of a program that has gone: " + error);
+    fs::permissions(left, fs::perms::owner_read, unknown);
+    Options options;
+    options.data = kFolder;
+    check(Home().open(options), "it keeps nobody out");
+    fs::permissions(left, fs::perms::owner_all, unknown);
+    fs::remove(left, unknown);
+}
+
+// Players send us their log. It does not say who they are.
+void check_privacy() {
+#if defined(_WIN32)
+    const std::string variable = "USERPROFILE", home = "C:\\Users\\otto";
+#else
+    const std::string variable = "HOME", home = "/home/otto";
+#endif
+    const std::string before = environment(variable);
+    set_environment(variable, home);
+    {
+        Options options;
+        options.data = kFolder;
+        Home start;
+        start.open(options);
+        log_line("%s/beyond/data_r.cache cannot be kept for the next start", home.c_str());
+    }
+    check(read("log.txt").find("\n~/beyond/data_r.cache cannot be kept") != std::string::npos, "no line says it: " + read("log.txt"));
+    check(log_home() == nullptr, "it is forgotten with the log");
+    set_environment(variable, before);
+}
+
 // What the game has kept of the player's choices for the window counts from the first picture on.
 void check_choices(const std::string& text, bool window, bool hdr, float white) {
     std::string error;
@@ -66,6 +130,9 @@ int main() {
     start("Phones may end an app in the background,\n" + rests + "\nbut not when it is back.", false);
     start("Now it says so.\n" + rests + "\n" + ends, true);
     start("And this one ended.", false);
+    check_second();
+    check_left_lock();
+    check_privacy();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
     check_choices("", false, true, 0);
     check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, true, 0);
