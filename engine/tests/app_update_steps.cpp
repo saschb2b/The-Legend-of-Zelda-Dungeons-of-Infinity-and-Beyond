@@ -14,7 +14,7 @@ using Problem = Download::Problem;
 
 const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "Handheld.zip", "folder/game"},
                             kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""},
-                            kLaunched = {Way::kLauncher, "PC.zip", "Game"};
+                            kLaunched = {Way::kLauncher, "PC.zip", "Game"}, kStore = {Way::kOpensPage, "game.apk", "", "A store brings it."};
 
 std::string release(const std::string& tag, const std::vector<std::string>& files, const std::string& more = {}) {
     std::string text = R"({"tag_name":")" + tag + R"(","html_url":"https://a.b/)" + tag + R"(","body":"- What is new in )" + tag + "\"" + more + R"(,"assets":[)";
@@ -62,6 +62,8 @@ void check_choice() {
     check(phone.next(0) == UpdateSteps::kOpenPage, "it opens the page");
     check_same(phone.page(), "https://a.b/v2.4.1", "of that version");
     check_same(phone.state().state, "available", "and stays");
+
+    check_state(checked("2.3.0", kStore), "available", "A store brings it.", "a system on which somebody else brings it");
 
     UpdateSteps website = checked("2.3.0", kWebsite);
     check_state(website, "available", "", "a website has everything of a release");

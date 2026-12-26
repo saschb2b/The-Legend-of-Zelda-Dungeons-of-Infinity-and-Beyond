@@ -105,6 +105,8 @@ public:
     bool focused() const;
     // False while the window is minimised or the app is in the background, and as long as there is no context. Then nothing should run or draw.
     bool visible() const { return visible_ && has_context_; }
+    // Whether OpenGL may be used now to load something. iOS ends an app that does while nobody sees it.
+    bool may_load() const;
     // Whether the size, the display or its rate may have changed since the last call.
     bool take_change();
     // The display's refreshes per second, 0 if unknown.

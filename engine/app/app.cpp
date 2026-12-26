@@ -158,6 +158,7 @@ bool App::begin() {
     const double before = went_on_ = Clock::now();
     wait_for_own_pages();  // from here on there is something to lose
     if (game_there_ == 0) game_there_ = before;
+    if (opening_.goes_on()) leave_out_of_backups(options_.folder + "/" + Files::kPackage);
     hurry(true);
     if (!options_.counted()) note_picture();
     clock_.start(before);
@@ -191,6 +192,10 @@ void App::go_on() {
     const double passed = Clock::now() - went_on_;
     if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < kBetween) return;
     take_events(window_, input_);
+    while (!window_.may_load() && !window_.closing()) {
+        Clock::sleep(0.05);
+        take_events(window_, input_);
+    }
     if (!window_.visible() || waits_for_context()) return play_.resume(), standstill_.interrupt();
     went_on_ += passed;
     steps_ += std::lround(passed * 60);

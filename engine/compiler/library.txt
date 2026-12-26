@@ -63,7 +63,7 @@ looks A: NovaHD_Point/2 NovaHD_Follow/2 NovaHD_Beside/2 matrix_get/1 matrix_mult
     array_unique/1-3 application_get_position/0 sprite_get_uvs/2 string_split/2-4 string_split_ext/2-4 window_get_visible_rects/4
 looks ?: ds_grid_get/3 ds_grid_get_max/5 struct_get_from_hash/2* variable_struct_get/2* variable_instance_get/2* array_first/1 array_get/2
     array_last/1 ds_list_find_value/2 ds_map_find_value/2 ds_map_find_first/1 ds_queue_head/1 ds_priority_find_min/1
-looks B: beyond_statistics/0 beyond_app_list/0 beyond_bench_asked/0 beyond_bench_ready/0 NovaAnything_Pressed/0 NovaTouch_Tapped/0 NovaPad_Expected/0 NovaPad_Has/1 NovaSteam_There/0 NovaKey_ControlLeaves/0 NovaHD_Native/0 NovaHD_On/0 NovaHD_Shines/0 NovaHD_Lingers/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
+looks B: beyond_can_quit/0 beyond_statistics/0 beyond_app_list/0 beyond_bench_asked/0 beyond_bench_ready/0 NovaAnything_Pressed/0 NovaTouch_Tapped/0 NovaPad_Expected/0 NovaPad_Has/1 NovaSteam_There/0 NovaKey_ControlLeaves/0 NovaHD_Native/0 NovaHD_On/0 NovaHD_Shines/0 NovaHD_Lingers/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
     array_equals/2 ds_exists/2 object_exists/1 audio_group_is_loaded/1
 looks F: layer_get_id/1 object_get_parent/1
 looks S: beyond_update_state/0 beyond_device/0

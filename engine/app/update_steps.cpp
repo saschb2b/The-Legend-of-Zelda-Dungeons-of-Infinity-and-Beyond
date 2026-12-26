@@ -76,7 +76,7 @@ void UpdateSteps::listed(std::string_view json) {
         switch (platform_.way) {
             case Way::kReplaces:
             case Way::kReloads: return change("available");
-            case Way::kOpensPage: return change("available", "Its page opens in your browser.");
+            case Way::kOpensPage: return change("available", platform_.words);
             case Way::kLauncher: return;
         }
     }

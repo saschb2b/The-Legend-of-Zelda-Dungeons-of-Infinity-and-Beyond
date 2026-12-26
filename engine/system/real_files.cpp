@@ -178,6 +178,10 @@ void keep_names(const std::string& folder) {
 #endif
 }
 
+#if !defined(__IPHONEOS__)  // ios.mm
+void leave_out_of_backups(const std::string&) {}
+#endif
+
 bool write_quickly(const std::string& path, Bytes contents, std::string& error) {
     FILE* file = open_to_write(path, error);
     if (!file) return false;
@@ -329,8 +333,8 @@ bool FolderLock::hold([[maybe_unused]] const std::string& path, [[maybe_unused]]
     if (left == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
     CloseHandle(left);
     return true;
-#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__ANDROID__)
-    return true;  // there is only this one
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__ANDROID__) || defined(__IPHONEOS__)
+    return true;  // there is only this one, and iOS ends an app that holds a file while it rests
 #else
     const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) return true;
@@ -347,7 +351,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__ANDROID__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

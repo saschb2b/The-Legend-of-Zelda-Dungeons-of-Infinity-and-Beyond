@@ -18,7 +18,7 @@ namespace fs = std::filesystem;
 
 constexpr const char* kSaves = "/savedata";
 #if defined(_WIN32) || defined(__APPLE__)
-constexpr const char* kName = "Dungeons of Infinity and Beyond";
+[[maybe_unused]] constexpr const char* kName = "Dungeons of Infinity and Beyond";
 #else
 constexpr const char* kName = "dungeons-of-infinity-and-beyond";
 #endif
@@ -40,9 +40,9 @@ bool has_game(const std::string& folder) { return exists(folder + kSaves) || exi
 bool has_beta(const std::string& folder) { return exists(folder + kSaves + "/Users") || exists(folder + "/" + Files::kPackage); }
 
 // Where the player may keep things beside the program. On macOS that lies deep inside of its app, and what the player sees is the folder with the
-// app. On the Switch all homebrew lies in one folder, and nobody wants our files among those of others.
+// app. On the Switch all homebrew lies in one folder, and nobody wants our files among those of others. On iOS nobody can put anything there.
 std::string folder_beside_program() {
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__IPHONEOS__)
     return {};
 #else
     const std::string folder = program_folder();
@@ -54,6 +54,8 @@ std::string folder_beside_program() {
 std::string systems_place() {
 #if defined(__SWITCH__)
     return kSwitchFolder;
+#elif defined(__IPHONEOS__)
+    return environment("HOME") + "/Documents";  // the player sees it in Files, under the name of the app
 #else
     char* path = SDL_GetPrefPath("", kName);  // makes it, too
     const std::string place = path ? path : kName;

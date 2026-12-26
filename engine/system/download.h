@@ -11,6 +11,8 @@
 // How a system does it is in a file of its own: connection.h.
 #pragma once
 
+#include <SDL_platform.h>
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -97,7 +99,7 @@ bool can_be_loaded(const std::string& address);
 // Whether this device can send something to a server that has to prove who it is. Linux and macOS need a program for that, and certificates.
 bool can_send();
 // Whether something that is sent gets there also when this program has ended at once.
-#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__APPLE__) || defined(__EMSCRIPTEN__)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__MACOSX__) || defined(__EMSCRIPTEN__)
 constexpr bool kOutlivesProgram = true;
 #else
 constexpr bool kOutlivesProgram = false;

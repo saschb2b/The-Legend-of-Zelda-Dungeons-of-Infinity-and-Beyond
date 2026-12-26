@@ -12,5 +12,5 @@ static const beyond::NativeCode* const scripts = nullptr;
 int main(int count, char** arguments) {
     static beyond::App app(scripts);  // the browser goes on with it after main() has ended
     const int code = app.start(count, arguments);
-    return code == beyond::App::kGoesOn ? beyond::run(app) : code;
+    return beyond::leave_main(code == beyond::App::kGoesOn ? beyond::run(app) : code);
 }

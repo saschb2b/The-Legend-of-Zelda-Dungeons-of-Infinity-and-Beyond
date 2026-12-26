@@ -29,6 +29,7 @@ enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
 void ask_for(int kind) {
     SDL_GL_ResetAttributes();
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_RETAINED_BACKING, 0);  // iOS would keep a copy of each picture for the next one, and we draw all of it anew
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
     if (kind != kAnyColours) {
@@ -85,6 +86,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     // The hints of newer versions of SDL are given as text, older ones ignore them.
     SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+    SDL_SetHint("SDL_IOS_HIDE_HOME_INDICATOR", "2");  // a finger that comes from an edge belongs to the game, and only the second one to iOS
 #if !defined(__EMSCRIPTEN__) && !defined(_WIN32) && !defined(__APPLE__)  // there it needs what the system lacks
     if (settings.hidden) SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
 #endif
@@ -95,6 +97,9 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     SDL_DisableScreenSaver();
     // Without a window system there is only the whole display.
     if (SDL_strcasecmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) settings_.full_screen = settings_.fixed = true;
+#if defined(__IPHONEOS__)
+    settings_.full_screen = settings_.fixed = true;  // the clock of a phone would lie over a window
+#endif
     unsigned flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI;
 #if defined(__SWITCH__)
     settings_.full_screen = false;
@@ -415,7 +420,7 @@ void Window::show_message(const std::string& text) { show_box(text, 1); }
 bool Window::ask(const std::string& question) { return show_box(question, 2) == 1; }
 
 bool Window::focused() const {
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
     constexpr bool is_phone = true;
 #else
     const bool is_phone = settings_.pretends;
@@ -424,10 +429,20 @@ bool Window::focused() const {
     return focused_ || (is_phone && visible_ && SDL_GetTicks() - lost_ < kMoment);
 }
 
+bool Window::may_load() const {
+#if defined(__IPHONEOS__)
+    return visible_;
+#else
+    return true;
+#endif
+}
+
 void Window::handle(const SDL_Event& event) {
     switch (event.type) {
-        case SDL_QUIT:
+#if !defined(__IPHONEOS__)  // It ends the app by itself then. Everything is stored since the player has looked away, and the rest would need OpenGL
         case SDL_APP_TERMINATING:
+#endif
+        case SDL_QUIT:
             closing_ = true;
             break;
         case SDL_APP_WILLENTERBACKGROUND:

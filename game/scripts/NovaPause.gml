@@ -10,7 +10,8 @@ enum NovaPauseRow {
     QuitTitle,
     QuitDesktop
 }
-global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title", "Quit game"];
+global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title"];
+if (beyond_can_quit()) array_push(global.NovaPauseRows, "Quit game");
 
 function NovaPause_Init() {
     Focus = NovaPauseRow.Resume;

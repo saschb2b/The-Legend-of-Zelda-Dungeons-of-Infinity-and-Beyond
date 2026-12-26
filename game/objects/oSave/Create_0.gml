@@ -8,13 +8,6 @@ Close = false;
 
 audio_play_sound(Sound_Antidote, 1, false);
 
-var i = 0;
-MenuText[i++] = "Keep playing"
-MenuText[i++] = "Quit to Title"
-MenuText[i++] = "Quit to Desktop"
-
-MenuItems = array_length(MenuText);
-
 SelectorPos = 0;
 
 QuitTo = 0;

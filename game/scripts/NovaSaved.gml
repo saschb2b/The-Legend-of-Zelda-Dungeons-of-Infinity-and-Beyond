@@ -39,6 +39,12 @@ function NovaSaved_TryAgain() {
     Trouble = "asked";
 }
 
+// Whoever quits the game after it was not saved would lose what the program still has
+function NovaSaved_Answers() {
+    if (Trouble != "") return ["Try again", "Keep playing", "Quit to title"];
+    return beyond_can_quit() ? ["Keep playing", "Quit to title", "Quit game"] : ["Keep playing", "Quit to title"];
+}
+
 function NovaSaved_Free() {
     NovaUI_FreeBackdrop();
     NovaPostcard_Forget(global.UserIndex);
@@ -87,11 +93,9 @@ function NovaSaved_Draw() {
     if (Trouble == "") NovaSaved_DrawRun(run.x, run.y, run.x + 143);
     else NovaSaved_DrawTrouble(run.x, run.y, 143);
 
-    // Whoever quits the game now would lose what the program still has
-    var answers = Trouble == "" ? ["Keep playing", "Quit to title", "Quit game"] : ["Try again", "Keep playing", "Quit to title"];
     // Above the buttons of a phone
-    var step = layout.step;
-    for (var i = 0; i < 3; i++) {
+    var step = layout.step, answers = NovaSaved_Answers();
+    for (var i = 0; i < array_length(answers); i++) {
         var press = NovaPress_On(NovaTap_Place(layout.answers_x, layout.answers_y + i * step, 150, step));
         SelectorPos = NovaPress_Chosen(i, SelectorPos, press);
         if (press == NovaPress.Up) NovaTap_Confirm();
@@ -105,7 +109,8 @@ function NovaSaved_Draw() {
 function NovaSaved_Layout() {
     var step = NovaMenu_Finger();
     if (step <= 24) return {x: 58, y: 34, width: 284, height: 98, card: {x: 67, y: 43}, run: {x: 187, y: 34}, answers_x: 125, answers_y: 135, step: 24};
-    return {x: 36, y: 38, width: 164, height: 172, card: {x: 64.5, y: 47}, run: {x: 47, y: 124}, answers_x: 212, answers_y: 124 - 1.5 * step, step: step};
+    var answers_y = 124 - array_length(NovaSaved_Answers()) / 2 * step;
+    return {x: 36, y: 38, width: 164, height: 172, card: {x: 64.5, y: 47}, run: {x: 47, y: 124}, answers_x: 212, answers_y: answers_y, step: step};
 }
 
 function NovaSaved_DrawRun(left, top, right) {

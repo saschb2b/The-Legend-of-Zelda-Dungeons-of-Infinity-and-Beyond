@@ -52,6 +52,9 @@ bool says_full(const std::string& reason);
 // Waits until the disk has the names in this folder as they are now. It can take half a minute until it gets them by itself.
 void keep_names(const std::string& folder);
 
+// For a file that can be loaded again: iOS copies whatever an app has into the player's iCloud, but not this then. Elsewhere it does nothing.
+void leave_out_of_backups(const std::string& path);
+
 // For what a test leaves behind: writes from the beginning, without a care for an older file and without waiting for the disk.
 bool write_quickly(const std::string& path, Bytes contents, std::string& error);
 // The same for more than fits into memory. The path can also be a pipe. nullptr with a reason if it cannot be opened.

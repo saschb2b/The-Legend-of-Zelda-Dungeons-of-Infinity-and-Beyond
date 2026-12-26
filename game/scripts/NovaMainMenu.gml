@@ -118,7 +118,8 @@ function NovaMenu_QuitStep(close) {
 }
 
 function NovaMenu_HomeRows() {
-    var rows = ["New adventure", "Change player", "Options", "Quit game"];
+    var rows = ["New adventure", "Change player", "Options"];
+    if (beyond_can_quit()) array_push(rows, "Quit game");
     if (is_struct(global.Users[global.UserIndex].SaveData)) array_insert(rows, 0, "Continue");
     return rows;
 }

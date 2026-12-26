@@ -33,6 +33,9 @@ constexpr const char* kArgumentsFile = "arguments.txt";
 constexpr const char* kArgumentsFile = nullptr;
 #endif
 
+// What main() gives back at its end. iOS goes on after that and leaves the last picture there for ever, so there the program ends in here.
+int leave_main(int exit_code);
+
 // Calls frame() again and again as long as it gives true, then stop(), and gives stop()'s exit code.
 // The browser must never be blocked. There this returns at once, main() ends, and the browser goes on calling frame() for each
 // picture. So `program` must stay when main() ends.

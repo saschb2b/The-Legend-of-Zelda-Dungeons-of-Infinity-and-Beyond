@@ -271,6 +271,10 @@ void try_system(TestEngine& test) {
     check_value(test.call("asset_get_index", {"show_message"}), -1, "a function of GameMaker is no asset");
 
     // The game makes `show_error` end it only when it says so.
+    check_value(test.call("beyond_can_quit"), true, "the game may end the program");
+    set_environment("BEYOND_CAN_QUIT", "0");
+    check_value(test.call("beyond_can_quit"), false, "and as on an iPhone it does not");
+    set_environment("BEYOND_CAN_QUIT", "");
     test.call("show_error", {"an error that is only shown", false});
     check(!test.engine->world.ended(), "show_error goes on");
     test.call("show_error", {"an error that ends the game", true});
