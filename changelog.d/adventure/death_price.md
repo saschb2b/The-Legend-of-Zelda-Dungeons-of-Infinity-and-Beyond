@@ -1,0 +1,1 @@
+- **"Game saved" says what a death costs: this save is lost.**

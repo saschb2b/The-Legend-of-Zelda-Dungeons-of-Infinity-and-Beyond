@@ -53,23 +53,25 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 
 ## Controls
 
-| Button | In the dungeon | In the inventory |
-| --- | --- | --- |
-| A | Talk, open, lift | Open an item's actions, confirm |
-| B | Sword | Close |
-| X | Use the item in hand | Take the chosen item in hand |
-| Y | Map | |
-| ZR | Strafe | |
-| L, R | | Change the page |
-| Start | Inventory | Close |
-| Select | Pause | Close |
-| Right stick, pressed | Show or hide Status | |
+| Button | Keys | In the dungeon | In the inventory |
+| --- | --- | --- | --- |
+| Stick or cross | W, A, S, D or arrows | Walk | Choose |
+| A | K or Alt | Talk, open, lift | Open an item's actions, confirm |
+| B | J or Ctrl | Sword | Close |
+| X | L or Z | Use the item in hand | Take the chosen item in hand |
+| Y | M | Map | |
+| ZR | Shift | Strafe | |
+| L, R | Q, E or Page Up, Page Down | | Change the page |
+| Start | Enter or I | Inventory | Close |
+| Select | Escape | Pause | Close |
+| Right stick, pressed | Tab or F1 | Show or hide Status | |
 
 Hold B after a swing to poke while you walk. With a sword of level three or better, hold it until the blade flashes and let go to spin.
-**Options > Controls** changes every button. On a keyboard the arrow keys move, Enter confirms and Ctrl swings the sword, and phones have buttons
-on the glass.
+In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key, and phones have buttons on the
+glass.
 
-**The game saves at Save Tents.** What you do after one is lost if you leave before the next.
+**The game saves at Save Tents.** What you do after one is lost if you leave before the next, and a death ends the adventure and
+its save.
 
 ## How it is made
 

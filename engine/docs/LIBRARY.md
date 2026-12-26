@@ -53,7 +53,7 @@ Only these answer with bools: `object_exists`, `ds_exists`, `buffer_exists`, `st
 - `buffer_string` ends with a 0 and reading goes on behind it. `buffer_text` is written without one.
 - `buffer_seek` stays inside of the buffer and gives the new place.
 - Every piece begins at a multiple of the buffer's alignment. `buffer_peek` outside of the buffer gives `undefined`. Both are from GameMaker's manual.
-- `buffer_load` without such a file and `buffer_decompress` of something else than a zlib stream give -1. `buffer_save` writes up to the last byte that was written, not the room behind it.
+- `buffer_load` without such a file and `buffer_decompress` of something else than a zlib stream give -1. So does one with more than 64 MB in it, which no save has. `buffer_save` writes up to the last byte that was written, not the room behind it.
 - `buffer_compress` gives a zlib stream like GameMaker's, but not the same bytes: zlib finds other repetitions than `core/zip`. Both read what the other one wrote.
 - *Assumed:* a piece that has no room in a fixed buffer is left out as a whole and the answer is -2, in one of kind `buffer_wrap` it begins at 0. `buffer_f16` is an error, because no script of the game uses it. So is a buffer above 1 GiB.
 

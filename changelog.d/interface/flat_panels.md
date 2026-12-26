@@ -1,0 +1,1 @@
+- **With the HD-2D view off, the panels at the sides lie clear of the buttons of a touch screen.**

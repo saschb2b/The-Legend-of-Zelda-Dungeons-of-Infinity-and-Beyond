@@ -1,0 +1,1 @@
+- **The first tap on a setting only chooses it, so you can read what it does before the next one changes it.**

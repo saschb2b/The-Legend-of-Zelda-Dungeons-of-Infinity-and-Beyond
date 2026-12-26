@@ -1,0 +1,1 @@
+- **The pale posts of the fortress have their stern brow and their grey foot.** Both were lost in the dark in the HD-2D view.

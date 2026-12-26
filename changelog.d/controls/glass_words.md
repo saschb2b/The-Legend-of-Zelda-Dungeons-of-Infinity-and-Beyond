@@ -1,0 +1,1 @@
+- **On a touch screen the two long buttons say what they do: "Pause" and "Bag".**

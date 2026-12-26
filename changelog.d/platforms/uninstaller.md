@@ -1,0 +1,1 @@
+- **The uninstaller for Windows leaves everything alone that does not belong to the game, also in a folder with other things.**

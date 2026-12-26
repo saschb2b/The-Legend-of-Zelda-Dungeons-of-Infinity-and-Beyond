@@ -229,8 +229,8 @@ The HD-2D view is here: every room has depth, light and weather, and the pixel f
 
 - **The code is free software** under the GNU General Public License, version 3.
 - **Something wrong?** **Options > About > Copy** takes along what a report needs: version, device, speed and what went wrong before.
-- **Players, adventures, records, options and changed buttons of version 2.2.4 stay.** Handhelds and Android go on with them. Windows, Linux,
-  macOS and the browser begin with a copy.
+- **Players, records, options and changed buttons of version 2.2.4 stay.** Handhelds and Android go on with them. Windows, Linux, macOS and the
+  browser begin with a copy. An adventure that has begun there cannot go on.
 - **New versions come from the game itself.** **Updates** in the first menu says what is new. Handhelds, Windows and Linux install it from
   there, Android and macOS open its page, and the browser has it with the next visit.
 

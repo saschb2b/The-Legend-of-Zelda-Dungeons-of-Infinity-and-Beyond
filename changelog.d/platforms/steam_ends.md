@@ -1,0 +1,1 @@
+- **On Linux the game ends well when Steam ends it.** After "Exit game" in Steam's Game Mode, or when the computer was shut down, the AppImage crashed instead of closing, sometimes before it had saved.

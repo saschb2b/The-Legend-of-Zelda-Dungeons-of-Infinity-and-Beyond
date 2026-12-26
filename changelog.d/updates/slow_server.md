@@ -1,0 +1,1 @@
+- **A server that hardly sends anything no longer keeps you waiting for hours: after a few tries the game says what is wrong and lets you try again.**

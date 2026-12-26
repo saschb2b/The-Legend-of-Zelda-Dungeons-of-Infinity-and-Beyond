@@ -1,0 +1,1 @@
+- **The bones of the cattle in the desert stand in the sand.** In the HD-2D view they lay flat in it, and yet nobody could walk over them.

@@ -1,0 +1,1 @@
+- **No line of the log that you send us says the name of your home folder any more.**

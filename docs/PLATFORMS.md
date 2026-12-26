@@ -28,9 +28,9 @@ Open the file, drag the game onto **Applications** beside it, and open it there.
 
 ## Linux and Steam Deck
 
-The file is the game itself and can lie anywhere. Make it executable, which is in its **Properties** or done with `chmod +x`, and open it. On a Steam Deck do that in Desktop Mode, and add the game to Steam as a non-Steam game for Gaming Mode.
+The file is the game itself and can lie anywhere. Make it executable, which is in its **Properties** or done with `chmod +x`, and open it. On a Steam Deck do that in Desktop Mode, and add the game to Steam as a non-Steam game for Gaming Mode. After its first start the game is also among your apps, unless you turn that off under **Options > Game > App list**.
 
-If nothing happens then, your system has no FUSE. Start the file in a terminal, with `--appimage-extract-and-run` behind its name.
+If nothing happens when you open it, your system has no FUSE. Start the file in a terminal, with `--appimage-extract-and-run` behind its name.
 
 ## Android
 
@@ -44,7 +44,9 @@ Copy the file into the folder `switch` of the SD card. Hold **R** while you open
 
 ## Browser
 
-Open the page and press **Start game**. The browser's menu can install it as an app of its own. Your saves belong to this browser on this device. A private window or clearing the site's data loses them.
+Open the page and press **Start game**. The browser's menu can install it as an app of its own. Your saves belong to this browser on this device. A private window or clearing the site's data loses them. The game plays in one tab at a time: if it is still open in another one, **Play here** goes on with what was saved there.
+
+**F11**, or the button in the corner, fills the screen. In Chrome and Edge every key belongs to the game there. Without it Ctrl and W closes the page, as in every browser, but in the middle of an adventure it asks first.
 
 **On an iPhone or iPad** open the page in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
 
@@ -72,6 +74,8 @@ In the folder `savedata` of the game's own folder:
 | Android, browser | Inside of the app. Removing it deletes them |
 
 On Windows, macOS and Linux a folder `savedata` beside the program keeps everything together there, for example on a USB stick.
+
+The game opens once at a time, so that none saves over what you have played in another.
 
 ## Without a network
 

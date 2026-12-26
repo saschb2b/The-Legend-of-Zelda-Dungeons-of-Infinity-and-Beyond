@@ -1,0 +1,1 @@
+- **The Rings of Bombs and Arrows fill your bag and your quiver,** and no ring, potion or food is used up when it could give you nothing.

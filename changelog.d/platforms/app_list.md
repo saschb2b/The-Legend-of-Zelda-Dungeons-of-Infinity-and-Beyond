@@ -1,0 +1,1 @@
+- **On Linux the game is among your apps.** The AppImage puts itself there with its picture when you open it for the first time, and goes along when you move the file. Options > Game > App list takes it out again.

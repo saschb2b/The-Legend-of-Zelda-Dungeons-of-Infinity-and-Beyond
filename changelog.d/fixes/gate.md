@@ -1,0 +1,1 @@
+- **The hole in the castle's gate lets you in at its edges too.** Link walks to its middle by himself, as at every other door.

@@ -1,0 +1,1 @@
+- **The frog no longer sends you to a manual that does not exist.**

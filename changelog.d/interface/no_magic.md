@@ -1,0 +1,1 @@
+- **Without enough magic the bar blinks twice when you use an item, and an empty bar is easy to see.**

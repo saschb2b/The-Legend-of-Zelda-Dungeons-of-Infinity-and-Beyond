@@ -1,0 +1,1 @@
+- **With the challenge "No lights" no chest and no shop holds an Oil Lamp any more.**

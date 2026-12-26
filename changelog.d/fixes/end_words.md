@@ -1,0 +1,1 @@
+- **Nothing covers the words of the end any more.** With the HD-2D view off, hearts and counters lay over the thanks to Link.

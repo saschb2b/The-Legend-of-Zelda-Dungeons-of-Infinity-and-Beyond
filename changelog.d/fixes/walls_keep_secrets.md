@@ -1,0 +1,1 @@
+- **The HD-2D view keeps every secret that the flat view keeps.** In some walls one could see what nobody should know.

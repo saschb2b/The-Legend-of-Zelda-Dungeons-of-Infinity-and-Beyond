@@ -1,0 +1,1 @@
+- **A tap on a hero takes that hero, wherever they stand.**

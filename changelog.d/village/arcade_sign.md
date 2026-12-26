@@ -1,0 +1,1 @@
+- **The big neon sign in the arcade shows the new logo.** The light comes out of the last gate and runs along the castle's wall to both sides.

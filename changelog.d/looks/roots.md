@@ -1,0 +1,1 @@
+- **In the forest Link stops at the roots of a tree.** In the HD-2D view a strip of grass lay between them, as if something invisible held him.

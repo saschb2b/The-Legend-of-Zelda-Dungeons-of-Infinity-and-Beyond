@@ -1,0 +1,1 @@
+- **While you play with the buttons on the screen, the list of the controls leaves out what has no button there, and shows where each one lies.**

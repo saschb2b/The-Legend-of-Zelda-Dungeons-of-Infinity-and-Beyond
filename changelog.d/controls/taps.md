@@ -1,1 +1,1 @@
-- **You can answer every question with a finger.** Tap Yes, No, Buy or what else a message asks, and tap the message itself to read on. The items and the map of the flat view and "Game Over" take taps too. A click of the mouse does the same.
+- **You can answer every question with a finger.** Tap Yes, No, Buy or what else a message asks, and tap the message itself to read on. An answer counts when you lift your finger, so you can still slide away from it. The items and the map of the flat view and "Game Over" take taps too. A click of the mouse does the same.
