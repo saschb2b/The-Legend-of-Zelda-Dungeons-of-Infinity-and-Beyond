@@ -1,0 +1,1 @@
+- **A shut door in a side wall of Moldorm's rocks is pale, an open one dark.** In the HD-2D view both looked like rubble in the wall.

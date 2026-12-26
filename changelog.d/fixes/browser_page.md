@@ -1,0 +1,1 @@
+- **The page of the browser version shows the castle, the way and the hero again.** Beside the name there was only dark forest to be seen, on phones as well, because the picture stood too far to one side.

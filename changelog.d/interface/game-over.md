@@ -1,0 +1,1 @@
+- **After a death nobody has to wait any more.** Once the hero has fallen, any button or tap leads on to "Start over" and the other ways, and in the HD-2D view stands below "Game Over" how far the adventure went: the floor and the minutes.

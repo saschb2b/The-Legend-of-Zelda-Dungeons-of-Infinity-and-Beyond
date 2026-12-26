@@ -67,8 +67,8 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 | Right stick, pressed | Tab or F1 | Show or hide Status | |
 
 Hold B after a swing to poke while you walk. With a sword of level three or better, hold it until the blade flashes and let go to spin.
-In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key, and phones have buttons on the
-glass.
+In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key. Phones have buttons on the glass.
+There you also choose how large and how clear they are, and whether you walk with a stick or a D-pad.
 
 **The game saves at Save Tents.** What you do after one is lost if you leave before the next, and a death ends the adventure and
 its save.

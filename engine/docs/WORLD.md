@@ -121,7 +121,7 @@ The game asks for collisions thousands of times in a step, mostly against walls.
 
 ## Paths, curves, sequences
 
-Paths, animation curves and the two sequences are only used in a few places: `path_get_y`, `animcurve_channel_evaluate`, `layer_sequence_create`, `_play`, `_pause`, `_is_finished`. The title and the game over screen are the sequences. Write just what these need.
+Paths, animation curves and the two sequences are only used in a few places: `path_get_y`, `animcurve_channel_evaluate`, `layer_sequence_create`, `_play`, `_pause`, `_speedscale`, `_is_finished`. The title and the game over screen are the sequences. Write just what these need.
 
 *Measured* (`screens/title`, `screens/death`):
 

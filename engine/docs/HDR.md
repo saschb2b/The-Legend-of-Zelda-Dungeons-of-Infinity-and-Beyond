@@ -91,7 +91,7 @@ engine/tools/candelas.py build/scenes/NAME/hdr_260.png --sheet sheet.png
 
 For a new light look at a room without any other, at `--quality 1` to `4`, and at one that is dark. A step below a flame no floor may be above white.
 
-`engine/tools/bright.py` plays 42 places with HDR and without, from the title to the last fight, in about two minutes. It says how bright each is, and it is wrong if one is more than a fifth brighter than without HDR where there is no lightning, or if a single pixel is no colour. After a change to a shader run it with `--software` too, for a few places: that counts with [16 bits](PICTURE.md#shaders) like the chips of AMD, which are in Steam's own machines.
+`engine/tools/bright.py` plays 49 places with HDR and without, from the title to the last fight, in about two minutes. It says how bright each is, and it is wrong if one is more than a fifth brighter than without HDR where there is no lightning, or if a single pixel is no colour. After a change to a shader run it with `--software` too, for a few places: that counts with [16 bits](PICTURE.md#shaders) like the chips of AMD, which are in Steam's own machines.
 
 ## Tests
 
