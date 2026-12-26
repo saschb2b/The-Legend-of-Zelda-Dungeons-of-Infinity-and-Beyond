@@ -71,10 +71,12 @@ struct Options {
     bool impatient = false;            // the HD-2D view shows nothing for longer than the game does (view/linger.h)
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
     bool benchmark = false;            // only the journey that shows how fast the game runs here (library/journey.h)
+    bool every_picture = false;        // draw also those that nobody sees (app/seen_pictures.h)
     bool help = false, version = false;  // only wants to know the options, or the number
 
     // Whether every run has to give the same result: then the time is the number of steps, and pictures come after as many as asked for.
     bool counted() const { return fast || steps >= 0; }
+    bool saves_pictures() const { return !shots.empty() || !film.file.empty(); }
     // Whether to say at once what draws here, and each time the HD-2D view finds that another quality suits it.
     bool reports() const { return time || !log.empty(); }
     // Whether no sound device is used. The voices' time runs with the steps then.

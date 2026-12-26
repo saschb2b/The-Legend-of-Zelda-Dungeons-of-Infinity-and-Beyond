@@ -70,6 +70,8 @@ Value beside(Call& call) {
 
 // How far the player has walked on the stair between two floors.
 Value stair(Call& call) { return view(call).stair(); }
+// How large the flame is in the lantern at his belt.
+Value lantern(Call& call) { return view(call).lantern(); }
 // Whether the game waits after this picture, because the view shows a moment for longer.
 Value lingers(Call& call) { return view(call).linger().goes_on(); }
 // How much of the light at the edges of the picture goes on beside it, or above and below it.
@@ -117,6 +119,7 @@ const Function view_functions[] = {
     {"NovaHD_Untie", 0, 0, untie},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
+    {"NovaHD_Lantern", 0, 0, lantern},
     {"NovaHD_Lingers", 0, 0, lingers},
     {"NovaHD_LightBeside", 1, 1, light_beside},
     {"NovaHD_Heard", 1, 1, heard},

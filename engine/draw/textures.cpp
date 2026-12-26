@@ -85,6 +85,7 @@ void Graphics::fill_texture(int texture, const Area& part, const void* pixels) {
     Texture& one = textures_[slot];
     if (slot == 0 || part.x < 0 || part.y < 0 || part.width <= 0 || part.height <= 0 || part.x + part.width > one.width || part.y + part.height > one.height) return;
     bring_back(one);
+    if (watches_) one.changed = ++serial_;
     const size_t bytes = one.small ? 2 : 4, line = static_cast<size_t>(part.width) * bytes, whole = static_cast<size_t>(one.width) * bytes;
     for (size_t row = 0; !one.copy.empty() && row < static_cast<size_t>(part.height); row++) {
         std::memcpy(&one.copy[(static_cast<size_t>(part.y) + row) * whole + static_cast<size_t>(part.x) * bytes], static_cast<const uint8_t*>(pixels) + row * line, line);
@@ -101,6 +102,7 @@ void Graphics::add_smaller(int texture) {
     if (gl_.is_nouveau && is_surface(texture)) make_room(texture);
     Texture& one = textures_[slot];
     bring_back(one);
+    draw_after_all(slot);
     bind_texture(0, one.name);
     gl_.GenerateMipmap(gl::kTexture2D);
     one.has_smaller = true;
@@ -146,6 +148,7 @@ void Graphics::remove_texture(int texture) {
     }
     // From now on its number names nothing. But what is noted down may still need the texture itself.
     textures_[slot].uses = (textures_[slot].uses + 1) % (kPlaces / 2);
+    textures_[slot].removed = picture_;
     (textures_[slot].framebuffer ? spare_surfaces_ : removed_textures_).push_back(slot);
     if (recorded_.empty() && rest_goes_ == kNoRest) free_spares_ = spare_surfaces_.size();
 }
@@ -161,6 +164,7 @@ int Graphics::add_surface(int width, int height, bool small) {
     for (size_t i = 0; i < free_spares_; i++) {
         const Texture& spare = textures_[spare_surfaces_[i]];
         if (spare.width != width || spare.height != height || spare.small != small || spare.bright || spare.detail != Detail{}) continue;
+        if (watches_ && spare.removed + 2 > picture_) continue;  // What is left out still draws with it.
         slot = spare_surfaces_[i];
         spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
         free_spares_--;
@@ -172,6 +176,7 @@ int Graphics::add_surface(int width, int height, bool small) {
     }
     if (std::exchange(textures_[slot].has_smaller, false)) textures_[slot].sampling = kUnknown;  // those of its last picture
     textures_[slot].fate = Fate::kBlank;
+    textures_[slot].is_fleeting = textures_[slot].is_covered = false;
     empty_surface(slot);
     return number_of(static_cast<int>(slot));
 }
@@ -285,6 +290,8 @@ void Graphics::give_pixels(size_t slot) {
     Texture& texture = textures_[slot];
     if (texture.has_smaller) texture.sampling = kUnknown;
     texture.has_smaller = false;
+    if (watches_) texture.changed = ++serial_;
+    texture.echoes = kAll;
     bind_texture(0, texture.name);
     set_pixels(texture, nullptr);
     sent_.state.port = sent_.state.clip = {};  // the same port is another part of it now
@@ -328,6 +335,8 @@ void Graphics::read(int surface, const Area& part, uint8_t* rgba) {
 void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
     const bool window = surface == 0;
     if (!window && !is_surface(surface)) return;
+    draw_after_all(slot_of(surface));
+    has_missed_ = has_missed_ || textures_[slot_of(surface)].echoes < kEchoes;
     gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot_of(surface)].framebuffer);
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
@@ -363,6 +372,7 @@ size_t Graphics::new_block() {
 // Also once more, for one that was lost
 void Graphics::fill(Block& block, const void* corners, size_t size) {
     if (size == 0) return;
+    if (watches_ && block.buffer) remove_later(0, std::exchange(block.buffer, 0u));
     if (!block.buffer) gl_.GenBuffers(1, &block.buffer);
     gl_.BindBuffer(gl::kArrayBuffer, block.buffer);
     gl_.BufferData(gl::kArrayBuffer, static_cast<ptrdiff_t>(size), corners, gl::kStaticDraw);
@@ -391,7 +401,8 @@ void Graphics::remove_block(int block) {
     Block& one = blocks_[index(block)];
     if (is_waiting(block)) submit();
     if (sent_.buffer == one.buffer) sent_.buffer = 0;
-    if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
+    if (one.buffer && watches_) remove_later(0, one.buffer);
+    else if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
     one = {};
 }
 

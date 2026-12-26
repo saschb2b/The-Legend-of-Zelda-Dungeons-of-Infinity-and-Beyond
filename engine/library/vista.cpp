@@ -63,9 +63,11 @@ Value begin(Call& call) {
 }
 
 Value hero(Call& call) {
-    place(call).end_hero(call.real(0), call.real(1));
+    place(call).end_hero(call.real(0), call.real(1), call[2]);
     return {};
 }
+
+Value lantern(Call& call) { return Value(static_cast<double>(place(call).lantern())); }
 
 Value wall(Call& call) {
     place(call).open_wall(call.yes(0));
@@ -123,7 +125,8 @@ const Function place_functions[] = {
     {"NovaVista_Close", 0, 0, close},
     {"NovaVista_Expect", 3, 3, expect},
     {"NovaVista_Begin", 0, 0, begin},
-    {"NovaVista_Hero", 2, 2, hero},
+    {"NovaVista_Hero", 3, 3, hero},
+    {"NovaVista_Lantern", 0, 0, lantern},
     {"NovaVista_OpenWall", 1, 1, wall},
     {"NovaVista_IsWallOpen", 0, 0, is_wall_open},
     {"NovaVista_HasPicture", 0, 0, has_picture},

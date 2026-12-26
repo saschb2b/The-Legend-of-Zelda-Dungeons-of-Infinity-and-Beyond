@@ -1,6 +1,9 @@
 // Translated programs of the last start, for the next one. Most systems keep them by themselves: Mesa, Android, browsers. The drivers of many
 // handhelds do not, and there every start would take as long as the first.
 //
+// Where the system does it, ours can cost more than they save: AMD's driver for Windows needs 75 ms to take one back and 2 ms to translate it again.
+// Nobody knows all drivers, so as soon as taking back takes long, a few programs are translated as well, and the way that is quicker more often stays.
+//
 // Plain bytes in and out, so it can be tested by itself.
 #pragma once
 
@@ -24,7 +27,7 @@ public:
     // programs are kept.
     void open(std::vector<uint8_t> file, std::string_view maker);
     void close();
-    bool is_open() const { return is_open_; }
+    bool is_open() const { return is_open_; }  // also false for a maker who is quicker without us
 
     static uint64_t key_of(std::string_view vertex, std::string_view fragment);
     Program find(uint64_t key) const;
@@ -32,6 +35,10 @@ public:
     void add(uint64_t key, uint32_t format, Bytes code);
     // The driver does not want its own programs any more.
     void forget();
+    // The driver has taken one back in so many seconds. True if the same one shall be translated now as well, and compare() hears how long that took.
+    // Once it is known which way is the quicker one, the file says so and nobody asks again.
+    bool took_back(double seconds);
+    void compare(double seconds);
 
     // Whether there is something that is not on the disk: whoever reads the file removes it, too. And all of it.
     bool has_news() const { return has_news_; }
@@ -44,10 +51,17 @@ private:
         size_t at;  // of its bytes
     };
 
+    // What the last byte of the head says: whether taking back is quicker than translating again.
+    enum Answer : uint8_t { kUnknown = '?', kQuicker = 'y', kSlower = 'n' };
+    Answer answer() const { return static_cast<Answer>(file_[head_ - 1]); }
+    void give_up();
+
     bool is_open_ = false, has_news_ = false;
     size_t head_ = 0;             // so long is what stands before the first of them
     std::vector<uint8_t> file_;
     std::vector<Entry> entries_;
+    double all_ = 0, last_ = 0;   // seconds for taking back: all of them, and the last one
+    int quicker_ = 0, slower_ = 0;  // so often it was that, compared with translating
 };
 
 }  // namespace beyond

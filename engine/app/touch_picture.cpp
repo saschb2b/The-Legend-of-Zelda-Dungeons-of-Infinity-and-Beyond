@@ -133,7 +133,7 @@ void TouchPicture::draw_corners(uint32_t program, size_t first, size_t end) {
     gl_.DrawArrays(gl::kTriangles, static_cast<int>(first), static_cast<int>(end - first));
 }
 
-void TouchPicture::draw(TouchControls& touch, Window& window, double time) {
+void TouchPicture::draw(TouchControls& touch, Window& window, double time, bool is_new) {
     if (!buttons_ || !around_) return;
     width_ = static_cast<float>(window.whole_width());
     height_ = static_cast<float>(window.whole_height());
@@ -148,7 +148,7 @@ void TouchPicture::draw(TouchControls& touch, Window& window, double time) {
         if (x1 < x2 && y1 < y2) add(x1, y1, x2 - x1, y2 - y1, x1 / unit, y1 / unit, (x2 - x1) / unit, (y2 - y1) / unit, 1);
     }
     const size_t buttons = corners_.size();
-    for (const TouchControls::Piece& piece : touch.pieces(time)) {
+    for (const TouchControls::Piece& piece : touch.pieces(time, is_new)) {
         const float column = static_cast<float>(piece.place % 8), row = static_cast<float>(piece.place / 8);
         if (!texture_) break;
         add(piece.x, piece.y, piece.width, piece.height, (column + piece.left) / 8, (row + piece.top) * row_height_,

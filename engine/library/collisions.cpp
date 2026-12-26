@@ -49,7 +49,9 @@ Value answer(Call& call, const Box& area, int target, const Instance* except, To
         if (!into) return {};
         std::vector<Instance*>& found = find_all<kOrder>(call, area, target, except, touches);
         if (call.yes(list + 1)) {
-            const auto distance = [&](const Instance* instance) { return std::hypot(instance->x - x, instance->y - y); };
+            const auto distance = [&](const Instance* instance) {  // no std::hypot, which rounds in another way on every system
+                return std::sqrt((instance->x - x) * (instance->x - x) + (instance->y - y) * (instance->y - y));
+            };
             std::stable_sort(found.begin(), found.end(), [&](const Instance* a, const Instance* b) { return distance(a) < distance(b); });
         }
         for (const Instance* const instance : found) into->values.push_back(reference_to(instance));

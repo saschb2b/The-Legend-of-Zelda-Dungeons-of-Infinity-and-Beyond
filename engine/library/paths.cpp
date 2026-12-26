@@ -20,7 +20,9 @@ const Game::Path* path(Call& call) {
 
 double length_of(const Game::Path& path, size_t part) {
     const Game::Point &from = path.points[part], &to = path.points[(part + 1) % path.points.size()];
-    return std::hypot(to.x - from.x, to.y - from.y);
+    // The plain root, which is the same on every chip. std::hypot is not: Android's and the browser's C library round it in their own ways.
+    const double across = to.x - from.x, down = to.y - from.y;
+    return static_cast<float>(std::sqrt(across * across + down * down));
 }
 size_t parts_of(const Game::Path& path) { return path.points.empty() ? 0 : path.points.size() - (path.closed ? 0 : 1); }
 

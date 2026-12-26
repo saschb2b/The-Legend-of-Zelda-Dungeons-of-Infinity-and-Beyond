@@ -67,6 +67,7 @@ struct SequenceThing : LayerThing {
     float x = 0, y = 0;                    // from the layer's position
     float xscale = 1, yscale = 1, angle = 0;
     double time = 0;                       // where it stands, in frames of the sequence. Goes on in every step
+    double pace = 1;                       // times its own speed
     bool paused = false;
     bool finished = false;                 // it stays at its end
 };

@@ -288,7 +288,7 @@ void Layers::step_sequences(double steps_per_second) {
         if (thing->paused || thing->finished || thing->sequence < 0) continue;
         const Game::Sequence& sequence = game_.sequences[static_cast<size_t>(thing->sequence)];
         // In 32 bits the small errors of every step add up, and the title's triangles come to lie beside GameMaker's.
-        thing->time += sequence.speed_kind == 0 ? sequence.speed / steps_per_second : sequence.speed;
+        thing->time += thing->pace * (sequence.speed_kind == 0 ? sequence.speed / steps_per_second : sequence.speed);
         if (thing->time < sequence.length) continue;
         thing->time = sequence.length;
         thing->finished = true;

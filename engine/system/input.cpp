@@ -64,16 +64,32 @@ void Input::begin_step(int64_t step) {
     follow_hand(step);
 }
 
+// One that is to press a button comes down in its middle. The stick has to be pushed from there, the D-pad is pressed beside it.
+void Input::press_button(ScriptedFinger& finger, int64_t number) {
+    const TouchControls::Shape& shape = touch.shape(static_cast<TouchControls::Control>(finger.control));
+    const float x = shape.x + shape.width / 2, y = shape.y + shape.height / 2;
+    finger.x = finger.end_x = static_cast<int>(x + 0.3f * shape.width * static_cast<float>(finger.right));
+    finger.y = finger.end_y = static_cast<int>(y + 0.3f * shape.width * static_cast<float>(finger.down));
+    if (touch.choice().stick && touch.down(number, x, y)) touch.move(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+    else touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+}
+
 void Input::play_fingers(int64_t step) {
     for (size_t i = 0; i < fingers_.size(); i++) {
-        const ScriptedFinger& finger = fingers_[i];
-        if (step < finger.begin || step > finger.end) continue;
-        const int64_t number = -1 - static_cast<int64_t>(i);
-        const float way = finger.end > finger.begin ? static_cast<float>(step - finger.begin) / static_cast<float>(finger.end - finger.begin) : 0;
-        const float x = static_cast<float>(finger.x) + way * static_cast<float>(finger.end_x - finger.x);
-        const float y = static_cast<float>(finger.y) + way * static_cast<float>(finger.end_y - finger.y);
-        const bool comes = step == finger.begin, leaves = step == finger.end;
+        ScriptedFinger& finger = fingers_[i];
+        const int64_t number = -1 - static_cast<int64_t>(i), end = finger.more.empty() ? finger.end : finger.more.back().step;
+        if (step < finger.begin || step > end) continue;
+        const bool comes = step == finger.begin, leaves = step == end;
         tapped_ |= comes;
+        if (comes && finger.control >= 0) {
+            press_button(finger, number);
+            continue;
+        }
+        ScriptedFinger::Stop from = {finger.begin, finger.x, finger.y}, to = {finger.end, finger.end_x, finger.end_y};
+        for (size_t stop = 0; stop < finger.more.size() && step > to.step; stop++) from = to, to = finger.more[stop];
+        const float way = to.step > from.step ? static_cast<float>(step - from.step) / static_cast<float>(to.step - from.step) : 0;
+        const float x = static_cast<float>(from.x) + way * static_cast<float>(to.x - from.x);
+        const float y = static_cast<float>(from.y) + way * static_cast<float>(to.y - from.y);
         if (comes ? touch.down(number, x, y) : leaves ? touch.up(number) : touch.move(number, x, y)) continue;
         const TouchControls::Part game = touch.game();
         pointers.follow_finger(number, x - static_cast<float>(game.x), y - static_cast<float>(game.y), comes, leaves);

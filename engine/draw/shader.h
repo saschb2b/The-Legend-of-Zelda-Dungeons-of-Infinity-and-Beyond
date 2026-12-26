@@ -12,9 +12,9 @@
 namespace beyond {
 
 struct Shader {
-    // Textures that a shader can use at once: eight in its second half, as every OpenGL ES 2 has, and one more in its first half where the system
+    // Textures that a shader can use at once: eight in its second half, as every OpenGL ES 2 has, and two more in its first half where the system
     // allows that (Graphics::corners_read).
-    static constexpr int kStages = 9;
+    static constexpr int kOfPixels = 8, kOfCorners = 2, kStages = kOfPixels + kOfCorners;
 
     struct Uniform {
         std::string name;
@@ -34,6 +34,7 @@ struct Shader {
     uint64_t key = 0;                     // of it among those that are kept
     int asked = 0;                        // so many times whether that is so
     int matrices = -1;                    // OpenGL's place of gm_Matrices, or -1
+    int to_screen = -1;                   // and of the last of them alone, for whoever needs no other: `uniform mat4 ToScreen`
     std::vector<Uniform> uniforms;        // without the matrices and the samplers
     std::vector<std::string> samplers;    // the one at place n reads texture stage n, the first is always gm_BaseTexture
     std::vector<uint32_t> wanted;         // the uniforms' numbers as scripts set them last, floats or ints
@@ -46,7 +47,7 @@ struct Shader {
     uint32_t matrices_sent = 0;           // the number of those that OpenGL has
     int original = -1;                    // the shader that this one was made from
     std::vector<int> shared;              // for each uniform its number there, or -1
-    int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
+    int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
 
     // -1 if there is none. Those who draw ask for the same names again and again, and always with the same text, so the answers are kept where
     // that lies.

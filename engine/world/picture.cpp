@@ -24,7 +24,7 @@ Picture::Picture(World& world, Scripts& scripts, Drawing& drawing)
 
 void Picture::start(int window_width, int window_height) {
     set_window(window_width, window_height);
-    application_surface_ = drawing_.graphics.add_surface(window_width_, window_height_);
+    add_application_surface();
     const int count = static_cast<int>(world_.game.objects.size());
     draws_itself_.assign(world_.game.objects.size(), false);
     for (int object = 0; object < count; object++) {
@@ -33,6 +33,11 @@ void Picture::start(int window_width, int window_height) {
         }
         draws_itself_[static_cast<size_t>(object)] = world_.has_event(object, kDrawEvent, kDraw);
     }
+}
+
+void Picture::add_application_surface() {
+    application_surface_ = drawing_.graphics.add_surface(window_width_, window_height_);
+    drawing_.graphics.set_fleeting(application_surface_);
 }
 
 void Picture::stop() {
@@ -127,7 +132,7 @@ bool Picture::run_events(int number) {
 
 bool Picture::draw_views() {
     Graphics& graphics = drawing_.graphics;
-    if (!graphics.is_surface(application_surface_)) application_surface_ = graphics.add_surface(window_width_, window_height_);
+    if (!graphics.is_surface(application_surface_)) add_application_surface();
     graphics.set_bright(application_surface_, is_bright_);
     Room& room = world_.room;
     graphics.set_target(application_surface_);

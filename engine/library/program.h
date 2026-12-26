@@ -6,6 +6,7 @@
 // waits in `statistics` for app/statistics.h.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -53,6 +54,7 @@ struct AboutProgram {
     std::string chip;   // that draws, as its driver calls it
     std::string start;  // how long the program took to begin, in a sentence. Empty until that is known
     double opened = 0;  // the same in seconds, until the first picture of the game
+    int64_t waited = 0;  // so many steps, with this one, the player has already seen the small light with which the title begins (app/opening.h)
     Pace pace;
     StatisticsTalk statistics;
     AppListTalk app_list;
