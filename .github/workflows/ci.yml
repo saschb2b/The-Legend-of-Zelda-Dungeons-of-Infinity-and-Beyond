@@ -34,23 +34,31 @@ jobs:
             start
             dist
           retention-days: 3
-  more:
+  chip:
     runs-on: macos-15
-    timeout-minutes: 80
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    env:
+      ANGLE: metal
+      CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - run: python platforms/build.py ios --simulator
-      - run: python trial/more.py .build/packages/iphonesimulator/Payload/*.app more
-      - run: mkdir -p more/crashes; cp -r ~/Library/Logs/DiagnosticReports/. more/crashes || true
+      - run: |
+          node --version; "$CHROME" --version; system_profiler SPDisplaysDataType | head -n 30
+          gh run download 51890207670 --name web --dir web
+          curl -fsSL --retry 5 -o zeldadoi.zip https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip
+          unzip -p zeldadoi.zip zeldadoi/zeldadoi.port > original.port
+      - run: node trial/chip.mjs web/web original.port chip/across 874x402@3
+      - run: node trial/chip.mjs web/web original.port chip/upright 402x874@3
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: more
-          path: more
+          name: chip
+          path: chip
           retention-days: 3

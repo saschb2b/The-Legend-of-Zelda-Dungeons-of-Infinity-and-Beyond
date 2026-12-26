@@ -8,7 +8,6 @@ FILE is PortMaster's zeldadoi.zip. While its title is there, somebody looks at i
 menu into the forest, held upright and across. NAME is a kind of device, "iPhone 16 Pro". Without one it is the first iPhone and the first iPad of this Mac.
 """
 import argparse
-import hashlib
 import json
 import os
 import shutil
@@ -42,7 +41,7 @@ def devices(names):
 
 class Phone:
     def __init__(self, name, number, out):
-        self.name, self.number, self.out, self.last = name, number, out, None
+        self.name, self.number, self.out = name, number, out
         out.mkdir(parents=True, exist_ok=True)
 
     def begin(self, app):
@@ -59,17 +58,16 @@ class Phone:
         world = {'DO_NOT_TRACK': '1', 'SDL_JOYSTICK_MFI': '0', 'SDL_IOS_ORIENTATIONS': way}
         said = simctl('launch', f'--stdout={self.out}/said.txt', f'--stderr={self.out}/errors.txt', self.number, PACKAGE, '--mute', *words,
                       env={**os.environ, **{f'SIMCTL_CHILD_{name}': value for name, value in world.items()}})
-        return int(said.split(':')[1])
+        number = int(said.split(':')[1])
+        os.setpriority(os.PRIO_PROCESS, number, 20)  # it draws without a graphics chip, and the Simulator itself has to go on
+        return number
 
     def picture(self, name):
-        """Only if it is not the one before."""
         file = self.out / f'{name}.png'
         simctl('io', self.number, 'screenshot', file, check=False, stderr=subprocess.DEVNULL)
         if file.exists():
-            sum = hashlib.sha256(file.read_bytes()).digest()
-            if sum == self.last:
-                file.unlink()
-            self.last = sum
+            return file.read_bytes()
+        print(f'{self.name}: there is no picture {name}', flush=True)
 
     def runs(self):
         return PACKAGE in simctl('spawn', self.number, 'launchctl', 'list')
@@ -79,10 +77,14 @@ class Phone:
         return file.read_text(errors='replace') if file.exists() else ''
 
     def wait(self, what, until, seconds, name):
-        """Takes pictures until this is true."""
-        began = time.monotonic()
+        """Takes pictures until this is true, and keeps each that is not the same as the one before."""
+        began, last = time.monotonic(), None
         while not until():
-            self.picture(f'{name}-{time.monotonic() - began:03.0f}')
+            now = f'{name}-{time.monotonic() - began:03.0f}'
+            seen = self.picture(now)
+            if seen and seen == last:
+                (self.out / f'{now}.png').unlink()
+            last = seen
             if time.monotonic() - began > seconds or not self.runs() and not until():
                 raise SystemExit(f'{self.name}: {what} is not there after {time.monotonic() - began:.0f} s.\n{self.log()}')
             time.sleep(1)
@@ -97,8 +99,10 @@ def play(phone, original):
     phone.wait('the title', lambda: 'The start: ' in phone.log(), 300, 'title')
     time.sleep(30)
     phone.picture('title')
-    simctl('openurl', phone.number, f'shareddocuments://{phone.folder}')
+    simctl('launch', phone.number, 'com.apple.DocumentsApp')
     time.sleep(20)
+    simctl('openurl', phone.number, f'shareddocuments://{phone.folder}', check=False)
+    time.sleep(10)
     phone.picture('files')
     if phone.open() != number:
         raise SystemExit(f'{phone.name}: the app has ended while another one was open.\n{phone.log()}')
@@ -113,6 +117,8 @@ def play(phone, original):
         (phone.out / f'log-{name}.txt').write_text(phone.log())
         if 'The program ends.' not in phone.log():
             raise SystemExit(f'{phone.name}: the app has not ended well.\n{phone.log()}')
+    time.sleep(5)
+    phone.picture('home')
 
 
 def main():
