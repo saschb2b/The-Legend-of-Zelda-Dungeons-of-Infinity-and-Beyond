@@ -4,10 +4,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pad-${{ github.ref }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  pad:
+  windows:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -18,10 +18,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python platforms/build.py ios --simulator
-      - run: python trial/pad.py .build/packages/iphonesimulator/Payload/*.app pad
+      - run: brew install cliclick
+      - run: python trial/windows.py .build/packages/iphonesimulator/Payload/*.app windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pad
-          path: pad
+          name: windows
+          path: windows
           retention-days: 3
