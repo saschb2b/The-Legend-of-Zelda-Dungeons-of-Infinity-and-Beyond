@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   old:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -17,21 +17,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      # The oldest version of iOS that a Mac of today can still simulate, up to macOS 14. Its installer wants to be in the system's volume, so it gets another place
+      # The oldest version of iOS that this Mac can get for its Simulator
       - run: |
-          df -h /
-          curl -fsSL -o old.dmg https://devimages-cdn.apple.com/downloads/xcode/simulators/com.apple.pkg.iPhoneSimulatorSDK15_0-15.0.1.1633542405.dmg
-          hdiutil attach -nobrowse -mountpoint "$PWD/disk" old.dmg
-          pkgutil --expand disk/*.pkg open
-          hdiutil detach disk && rm old.dmg
-          sed -i '' 's|<pkg-info|<pkg-info install-location="/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 15.0.simruntime"|' open/PackageInfo
-          pkgutil --flatten open old.pkg && rm -r open
-          sudo installer -pkg old.pkg -target / && rm old.pkg
-          xcrun simctl list runtimes
-          xcrun simctl create 'iPhone SE of 2016' 'iPhone SE (1st generation)' com.apple.CoreSimulator.SimRuntime.iOS-15-0
-          xcrun simctl create 'iPad of 2021' 'iPad (9th generation)' com.apple.CoreSimulator.SimRuntime.iOS-15-0
+          df -h / | tail -n 1
+          for version in 16.0 16.4 17.0.1 17.5; do xcodebuild -downloadPlatform iOS -buildVersion $version | tail -n 3 && xcrun simctl list runtimes | grep "iOS ${version%%.*}" && break; done
+          xcrun simctl list runtimes | grep iOS
+          oldest=$(xcrun simctl list runtimes available --json | python -c "import json, sys; print(min((r for r in json.load(sys.stdin)['runtimes'] if 'iOS' in r['identifier']), key=lambda r: [int(n) for n in r['version'].split('.')])['identifier'])")
+          echo "$oldest"
+          xcrun simctl create 'iPhone 8 of 2017' 'iPhone 8' "$oldest"
+          xcrun simctl create 'iPad of 2021' 'iPad (9th generation)' "$oldest"
       - run: python platforms/build.py ios --simulator
-      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app old --device 'iPhone SE of 2016' --device 'iPad of 2021'
+      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app old --device 'iPhone 8 of 2017' --device 'iPad of 2021'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
